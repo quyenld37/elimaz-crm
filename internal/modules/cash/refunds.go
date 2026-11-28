@@ -192,9 +192,9 @@ type RefundFilter struct {
 	OrderID *uuid.UUID
 }
 
-// ListRefundObligations đọc nghĩa vụ mới nhất trước theo bộ lọc f (trạng thái khác open, paid, waived →
-// ErrInvalidInput), limit dòng sau mã before; next là mã của dòng cuối khi còn trang sau.
-func (*Service) ListRefundObligations(ctx context.Context, tx pgx.Tx, f RefundFilter, before *uuid.UUID, limit int) (
+// ListRefundObligations đọc nghĩa vụ của đơn của người bán seller (ADR-29) mới nhất trước theo bộ lọc f (trạng thái
+// khác open, paid, waived → ErrInvalidInput), limit dòng sau mã before; next là mã của dòng cuối khi còn trang sau.
+func (*Service) ListRefundObligations(ctx context.Context, tx pgx.Tx, seller uuid.UUID, f RefundFilter, before *uuid.UUID, limit int) (
 	items []RefundObligation, next *uuid.UUID, err error,
 ) {
 	status := f.Status
@@ -206,7 +206,7 @@ func (*Service) ListRefundObligations(ctx context.Context, tx pgx.Tx, f RefundFi
 	}
 	limit = min(max(limit, 1), maxListLimit)
 	rows, err := store.New(tx).ListRefundObligations(ctx, store.ListRefundObligationsParams{
-		Status: st, OrderID: db.NullUUID(f.OrderID), Before: db.NullUUID(before), Lim: int32(limit + 1),
+		SellerID: seller, Status: st, OrderID: db.NullUUID(f.OrderID), Before: db.NullUUID(before), Lim: int32(limit + 1),
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("đọc nghĩa vụ hoàn: %w", err)
