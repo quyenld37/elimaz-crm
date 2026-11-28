@@ -299,3 +299,43 @@ func TestWarehousePickupAPI_Get(t *testing.T) {
 		t.Errorf("kho lạ: %d", code)
 	}
 }
+
+// Task 536: địa chỉ lấy hàng là cài đặt toàn shop (fulfillment.settings.manage là ScopeShop). Người chỉ được gán quyền
+// đó theo kho — kể cả đúng kho MAIN — bị 403 ở GET và PUT, PUT không ghi gì; quản lý toàn shop của tenant B đọc, ghi
+// kho của tenant A → 404, dữ liệu của A không đổi.
+func TestWarehousePickupAPI_ScopeAndTenant(t *testing.T) {
+	t.Parallel()
+	e := newCAEnv(t)
+	const scoped, managerB = "cai-dat-theo-kho@elimaz.test", "quan-ly-hang-b@elimaz.test"
+	tenant := e.shop.Tenant
+	e.staff.Grant(t, tenant, e.staff.User(t, tenant, scoped, "active"), []string{"fulfillment.settings.manage"},
+		"warehouse", e.shop.Warehouse.String())
+	other := e.staff.Tenant(t, "B")
+	e.staff.Grant(t, other, e.staff.User(t, other, managerB, "active"), []string{"fulfillment.settings.manage"}, "all", "")
+	path := "/api/v1/inventory/warehouses/" + e.shop.Warehouse.String() + "/pickup"
+	put := `{"version":1,"name":"Kho MAIN","phone":"0901234567","line":"1 Hàng Bài","provinceCode":"01","wardCode":"00070"}`
+	for _, c := range []struct {
+		name, method, email, body string
+		want                      int
+	}{
+		{"theo kho, đọc", http.MethodGet, scoped, "", http.StatusForbidden},
+		{"theo kho, ghi", http.MethodPut, scoped, put, http.StatusForbidden},
+		{"tenant B, đọc", http.MethodGet, managerB, "", http.StatusNotFound},
+		{"tenant B, ghi", http.MethodPut, managerB, put, http.StatusNotFound},
+	} {
+		if code, b, raw := e.send(c.method, path, c.email, c.body); code != c.want || strings.Contains(raw, "Hàng Bài") {
+			t.Errorf("%s: %d %v", c.name, code, b)
+		}
+	}
+	if n := e.count(`SELECT count(*) FROM inventory.warehouses_v WHERE warehouse_id = $1 AND pickup_phone = ''`,
+		e.shop.Warehouse); n != 1 {
+		t.Errorf("kho của A bị ghi: %d", n)
+	}
+	if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'inventory.warehouse.pickup'`); n != 0 {
+		t.Errorf("có audit ghi địa chỉ: %d", n)
+	}
+	code, b, _ := e.send(http.MethodGet, path, caManager, "")
+	if code != http.StatusOK || b["version"] != float64(1) {
+		t.Errorf("quản lý toàn shop của A: %d %v", code, b)
+	}
+}
