@@ -41,6 +41,11 @@ func (s *Seed) insertBulkStock(ctx context.Context, tx pgx.Tx, own, wh uuid.UUID
 		}
 		return nil
 	}
+	// Quy mô đủ (50.000 biến thể, Task 244): câu biến thể qua trigger của catalog quá hạn giờ của chủ bảng (run
+	// 46190798771); bỏ hạn giờ trong transaction dựng dữ liệu đo, chỉ cho transaction này.
+	if err := run("bỏ hạn giờ", `SET LOCAL statement_timeout = 0`); err != nil {
+		return err
+	}
 	if err := run("mẫu", `INSERT INTO catalog.products (tenant_id, seller_id, code, name, name_search, status)
 		VALUES ($1, $2, 'PERF', 'Mẫu đo tải', 'mau do tai', 'active')`, s.tenant, own); err != nil {
 		return err

@@ -6,6 +6,9 @@
 # internal/modules/channel, internal/adapters/facebook/{signature,policy,send,download}.go,
 # internal/modules/conversation/internal/{inbound,send,automation,live,access}; cách chạy trên GitHub Actions và kết
 # quả: docs/mutation.md, mục "Lần chạy M4".
+# Vùng cao M6 (kế hoạch M6, Task 244) cũng chưa nằm trong HIGH_RISK_DIRS: internal/modules/reporting/{scope,runs,
+# customers_export,customers_export_dynsql}.go và internal/platform/xlsx; chạy cùng cách, kết quả: docs/mutation.md,
+# mục "Lần chạy M6".
 unleash:
   # Hiệu quả của bộ test (đột biến bị giết / (bị giết + còn sống)) phải từ 80% trở lên.
   threshold:

@@ -335,16 +335,23 @@ func stockFileName(p Params) string {
 }
 
 // stockExportRows đọc hết báo cáo tồn theo trang MaxStockLimit bằng stockReport (bỏ cursor, limit của tham số; ngày giữ
-// đúng ngày của trang đầu).
+// đúng ngày của trang đầu), với mốc "bây giờ" lấy một lần (stockExportRowsAt).
 func stockExportRows(ctx context.Context, tx pgx.Tx, s DataScope, p Params, emit func([]xlsx.Cell) error) error {
+	return stockExportRowsAt(ctx, tx, s, p, time.Now, emit)
+}
+
+// stockExportRowsAt là stockExportRows với đồng hồ clock (review độc lập M6, Task 244: tệp tồn "hôm nay" chạy qua 24:00
+// không được đổi sang "ngày đã qua" giữa chừng — chưa có bản chụp thì lỗi, có thì trộn hai nguồn).
+func stockExportRowsAt(ctx context.Context, tx pgx.Tx, s DataScope, p Params, clock func() time.Time, emit func([]xlsx.Cell) error) error {
 	sp, err := typed[StockParams](p)
 	if err != nil {
 		return err
 	}
 	page := *sp
 	page.Cursor, page.Limit = "", MaxStockLimit
+	now := clock() // một mốc cho mọi trang
 	for {
-		r, err := stockReport(ctx, tx, s, &page, time.Now())
+		r, err := stockReport(ctx, tx, s, &page, now)
 		if err != nil {
 			return err
 		}

@@ -237,3 +237,40 @@ func TestSeed_RefusesForeignData(t *testing.T) {
 		t.Errorf("đã nạp %d khách vào database có dữ liệu khác", got)
 	}
 }
+
+// TestSeed_StatusHistory (Task 244): StatusHistory nạp hai dòng lịch sử mỗi đơn — lên đơn (rỗng → confirmed, lúc tạo)
+// và trạng thái cuối (confirmed → trạng thái của đơn: hủy sau 2 giờ, giao hay hoàn sau 72 giờ) — để báo cáo M6 của bài
+// tải BC05 có tập đơn thật; không bật thì không có dòng nào (bài M2 giữ nguyên dữ liệu).
+func TestSeed_StatusHistory(t *testing.T) {
+	t.Parallel()
+	for _, on := range []bool{true, false} {
+		s := openSeedable(t)
+		o := smallOptions()
+		o.StatusHistory = on
+		if _, err := Seed(t.Context(), s.adminURL, o, quietLogger()); err != nil {
+			t.Fatal(err)
+		}
+		want := map[bool]int64{true: int64(2 * o.Orders), false: 0}[on]
+		if got := count(t, s.owner, s.tenant, `SELECT count(*) FROM ord.order_status_history`); got != want {
+			t.Fatalf("StatusHistory=%v: %d dòng lịch sử, muốn %d", on, got, want)
+		}
+		if !on {
+			continue
+		}
+		for _, c := range []struct {
+			what string
+			q    string
+		}{
+			{"đơn không có đúng một dòng lên đơn lúc tạo", `SELECT count(*) FROM ord.orders o WHERE (SELECT count(*)
+				FROM ord.order_status_history h WHERE h.order_id = o.id AND h.from_status IS NULL AND h.to_status = 'confirmed'
+				AND h.occurred_at = o.created_at) <> 1`},
+			{"dòng cuối khác trạng thái đơn hay sai giờ", `SELECT count(*) FROM ord.orders o WHERE NOT EXISTS (SELECT 1
+				FROM ord.order_status_history h WHERE h.order_id = o.id AND h.from_status = 'confirmed' AND h.to_status = o.status
+				AND h.occurred_at = o.created_at + CASE o.status WHEN 'cancelled' THEN interval '2 hours' ELSE interval '72 hours' END)`},
+		} {
+			if got := count(t, s.owner, s.tenant, c.q); got != 0 {
+				t.Errorf("%s: %d", c.what, got)
+			}
+		}
+	}
+}

@@ -23,7 +23,7 @@ import (
 
 // Vùng báo cáo: lần chạy nền và tệp xuất (BC04, BC05, Task M6-12 = 235, M6-14 = 237). Tạo lần chạy trong WriteTx
 // (chống trùng, một transaction: lần chạy, lệnh, audit); xem, liệt kê theo luật của module (người tạo hoặc
-// report.exports.manage). …/file (Task 237): đường dẫn tải ký sẵn có hạn, ghi audit mỗi lần gọi.
+// report.exports.manage kèm quyền đọc toàn shop của họ đó, Task 244). …/file (Task 237): đường dẫn tải ký sẵn có hạn, ghi audit mỗi lần gọi.
 
 // Giá trị mặc định khi cấu hình rỗng (test): như mặc định của config (REPORT_MAX_PENDING_PER_USER 5, REPORT_FILE_TTL
 // 168h, CUSTOMER_EXPORT_TTL 24h).

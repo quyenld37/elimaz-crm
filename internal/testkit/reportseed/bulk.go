@@ -178,6 +178,11 @@ func (s *Seed) bulkOrder(c *bulkCols, r bulkRefs, rnd *rand.Rand, code string, p
 // insertBulk chèn các cột của c, mỗi bảng một câu, rồi gắn vận đơn hiện hành.
 func (s *Seed) insertBulk(ctx context.Context, tx pgx.Tx, c bulkCols, own, wh, cust uuid.UUID) error {
 	o := c.order
+	// Máy CI bận: câu chèn đơn hàng loạt quá hạn giờ 60 s của chủ bảng (TestOrderSet_ExplainNoSeqScan đỏ ở ci-task của
+	// Task 244, run 46200566808); bỏ hạn giờ trong transaction dựng dữ liệu thử này.
+	if _, err := tx.Exec(ctx, `SET LOCAL statement_timeout = 0`); err != nil {
+		return fmt.Errorf("bỏ hạn giờ: %w", err)
+	}
 	if _, err := tx.Exec(ctx, `INSERT INTO ord.orders (id, tenant_id, seller_id, code, customer_id, channel, idempotency_key, status,
 			ship_address, subtotal, shipping_fee_charged, cod_amount, grand_total, care_by, created_by, channel_account_id,
 			traffic_source_id, warehouse_id, created_at, updated_at, confirmed_at, cancelled_at, cancel_reason, draft_expires_at)

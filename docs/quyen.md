@@ -145,7 +145,7 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `report.sales.read` | theo đích: page | M6 | owner, manager, sale, accountant | Xem báo cáo bán hàng (tổng quan, đơn, hãng, bán chạy) và lần chạy nền của mình; đơn không gắn Page chỉ người gán toàn shop thấy (Task 225) |
 | `report.inventory.read` | theo đích: warehouse | M6 | owner, manager, warehouse | Xem báo cáo tồn hôm nay, tồn ngày đã qua, xuất nhập tồn của kho được giao (Task 225) |
 | `report.export` | toàn shop | M6 | owner, manager, accountant | Xuất báo cáo bán hàng, tồn kho, danh sách sản phẩm ra Excel, tải tệp của mình (Task 225) |
-| `report.exports.manage` | toàn shop | M6 | owner, manager | Xem, tải lần chạy và tệp xuất của mọi nhân viên (Task 225) |
+| `report.exports.manage` | toàn shop | M6 | owner, manager | Xem, tải lần chạy và tệp xuất của mọi nhân viên, chỉ ở họ báo cáo mà người đó đọc được toàn shop: bán hàng cần `report.sales.read` toàn shop, tồn cần `report.inventory.read` toàn shop, khách cần `customer.export` (Task 225; review độc lập M6, Task 244) |
 | `customer.export` | toàn shop | M6 | owner, manager | Xuất danh sách khách ra Excel (có SĐT; mỗi lần tạo, tải ghi nhật ký; tệp giữ 24 giờ) (Task 225) |
 | `catalog.launch.publish` | none | M7 | owner, manager | Hiện hàng loạt sản phẩm nháp đủ điều kiện lên kệ, ẩn lại sản phẩm đang bán (đêm mở; Task 260, 261) |
 | `inventory.stocktake.opening` | theo đích: warehouse | M7 | owner, manager, warehouse | Tạo, đăng, kiểm lại phiên kiểm kho mở sổ của kho trống được giao (đếm thêm dùng `inventory.stocktake`; Task 260, 262) |

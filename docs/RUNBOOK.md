@@ -633,6 +633,113 @@ token Page:
 - Kiểm: yêu cầu kẹt chưa xong quá 1 ngày → xem lệnh `dead` của lịch `platform.data_deletion`; sửa nguyên nhân rồi
   `retry`. Không xóa tay dòng yêu cầu (là bằng chứng đã xử lý cho Meta).
 
+## Báo cáo và tệp xuất Excel (M6; Task M6-21)
+
+Báo cáo đọc dữ liệu bằng transaction chỉ đọc của `crm_app`, không có bảng tổng hợp (ADR-20). Xem tại chỗ chạy trong
+`api` (tối đa `REPORT_API_SLOTS` báo cáo cùng lúc mỗi tiến trình, hạn `REPORT_INTERACTIVE_TIMEOUT`); quá hạn hay hết
+chỗ thì màn hình tự tạo **lần chạy nền** (`reporting.report_runs` + lệnh `command.report_run`) do `worker` chạy. Mọi lần
+xuất Excel đều chạy nền; tệp nằm ở bucket `crm-exports` (mục "Kho tệp xuất crm-exports"). **Chờ server thử của hệ mới:**
+các bước dưới chưa chạy trên staging; SQL đã chạy trên database thử của máy dev (kết quả trích dưới mỗi lệnh).
+
+### Cảnh báo của M6
+
+Không có luật cảnh báo riêng: M6 dùng hai luật chung `dead:<kind>`, `in-doubt:<kind>` (mục "Đọc cảnh báo và việc phải
+làm"). Văn bản chỉ có loại việc và mã việc; không có tham số báo cáo, không có SĐT.
+
+| Key | Nghĩa | Việc phải làm |
+|---|---|---|
+| `dead:command.report_run` | Một lần chạy nền lỗi đủ 8 lượt (lỗi database lặp lại, kho tệp không ghi được). Lần chạy đã thành `failed` (`error`), người tạo thấy "Lỗi" ở màn Tệp xuất | Đọc `last_error` (`GET /api/v1/platform/jobs?status=dead`). Kho tệp lỗi: xem mục "Kho tệp xuất crm-exports" (bucket, chính sách của `crm-app`). Sửa xong thì `…/abandon` việc đó (retry không làm gì: lần chạy đã `failed`) và báo người tạo bấm xuất lại. |
+| `in-doubt:command.report_run` | Worker chết giữa lúc chạy, lệnh quá 120 s chưa rõ | **Thường tự hết:** bộ tra lại đọc `report_runs` (`RunHandler.Lookup`): lần chạy còn `queued`/`running` → chạy lại (an toàn: khóa tệp theo mã băm nội dung, tệp mồ côi tự xóa theo hạn bucket); đã `ready`/`failed` → xong. Còn mãi: kiểm `worker` sống (`/health/deep`), database nối được; rồi `retry` (an toàn, khác lệnh gửi Meta/hãng). |
+| `dead:reporting.stock_snapshot` | Chụp tồn hằng ngày (24:00 giờ Việt Nam) lỗi đủ 8 lượt cho một tenant | Đọc `last_error`; sửa nguyên nhân rồi `retry`. Không mất ngày: lượt sau (mỗi 15 phút) **tự bù tối đa 7 ngày thiếu mỗi lượt** (`SnapshotMaxDays`), ngày đã chụp không chụp lại (`UNIQUE (tenant_id, day)`). Khi chưa bù xong, báo cáo "Tồn ngày đã qua" của ngày thiếu trả 404 `no_snapshot` (màn hiện "Chưa có số tồn của ngày này"). |
+| `dead:reporting.cleanup` | Lịch dọn mỗi giờ (lần chạy hết hạn → `expired`, xóa kết quả bảng sau 24 giờ, dòng sau 90 ngày) lỗi | Đọc `last_error`, sửa, `retry`. Chậm dọn không hở dữ liệu: tải tệp vẫn kiểm `expires_at` (410 sau hạn) và kho tự xóa theo tiền tố. |
+
+### Chụp tồn có chạy đủ không
+
+Chỉ số `stock_snapshot_lag_days` (theo tenant; 0 là đủ) ghi ở mỗi lượt chụp. Kiểm bằng SQL (chủ bảng, `psql`):
+
+```sql
+BEGIN; SELECT set_config('app.tenant_id', '<mã tenant>', true);
+SELECT max(day) AS ngay_chup_cuoi, count(*) AS so_ngay FROM reporting.stock_snapshot_days;
+ROLLBACK;
+-- dev (database thử, tenant có 2 ngày chụp): 2026-11-27 | 2
+```
+
+`ngay_chup_cuoi` phải là hôm qua (giờ Việt Nam) sau 00:10. Cũ hơn mà không có `dead:reporting.stock_snapshot`: worker
+không chạy lịch (xem `queue-lag`, `worker-heartbeat`).
+
+### Lần chạy nền kẹt, người dùng hỏi "sao chưa xong"
+
+```sql
+BEGIN; SELECT set_config('app.tenant_id', '<mã tenant>', true);
+SELECT report, format, status, reason, created_at, finished_at FROM reporting.report_runs
+WHERE status IN ('queued', 'running') ORDER BY created_at LIMIT 20;
+ROLLBACK;
+-- dev (database thử, một lần chờ): stock | xlsx | queued |  | 2026-11-29 … |
+```
+
+- `queued` lâu: worker bận (tối đa `REPORT_WORKER_SLOTS` lần cùng lúc; hết chỗ thì chờ 15 s rồi thử lại, không tính
+  lượt) hay worker ngừng. Lệnh hết hạn sau 1 giờ chờ → lần chạy `failed` (`busy`), màn hiện "Máy đang bận, thử lại sau".
+- `failed` `too_heavy`: câu chạy quá `REPORT_BACKGROUND_TIMEOUT` hay kết quả bảng quá 5 MiB → người dùng thu hẹp kỳ.
+- `failed` `forbidden`: người tạo bị khóa hay mất quyền giữa lúc chờ (kiểm lại quyền lúc chạy, đúng ý).
+- Mỗi người tối đa `REPORT_MAX_PENDING_PER_USER` (5) lần đang chờ/chạy; lần thứ 6 nhận 429 `too_many_runs`.
+
+### Tệp tạm đầy đĩa
+
+Worker ghi tệp Excel vào `REPORT_TMP_DIR` (rỗng: thư mục tạm của hệ thống; trong `compose.prod.yml` là `tmpfs /tmp`
+của container, tính vào `mem_limit` 512 MiB), tải lên kho rồi xóa ngay, kể cả khi lỗi. Tệp 200.000 dòng ~10 MB.
+
+- Dấu hiệu: lần chạy `failed` `error` liên tiếp, `last_error` có `no space left on device`.
+- Việc làm: xem `docker compose … exec crm-worker du -sh /tmp` (hay thư mục `REPORT_TMP_DIR`); tệp `report-*.xlsx` còn
+  lại chỉ khi tiến trình bị giết giữa chừng — khởi động lại `crm-worker` (tmpfs được làm trống), lần chạy dở tự chạy lại
+  qua tra lại. Đặt `REPORT_TMP_DIR` (đường dẫn tuyệt đối) lên một volume nếu cần chỗ lớn hơn.
+
+### Đổi giới hạn chạy báo cáo (Q8)
+
+Bốn biến môi trường, đặt trong tệp giá trị của máy chủ (`/srv/crm/crm.env`) rồi khởi động lại đúng vai trò:
+
+| Biến | Vai trò | Mặc định | Cho phép | Khi nào đổi |
+|---|---|---|---|---|
+| `REPORT_API_SLOTS` | api | 2 | 1–8 | Mỗi chỗ là một kết nối của `api` (20 kết nối, ADR-42). Tăng chỉ khi lên đơn không chậm lúc nhiều người xem báo cáo |
+| `REPORT_INTERACTIVE_TIMEOUT` | api | 30s | 1s–60s | Quá hạn thì tự chuyển chạy nền |
+| `REPORT_WORKER_SLOTS` | worker | 2 | 1–8 | Giữ 6 trên 8 chỗ của worker cho tin nhắn và vận đơn |
+| `REPORT_BACKGROUND_TIMEOUT` | worker | 60s | 1s–<75s | Worker từ chối khởi động nếu ≥ 75 s (hạn giữ chỗ 90 s của hàng đợi trừ thời gian ghi tệp) |
+
+Khác: `REPORT_MAX_ROWS` (200.000), `REPORT_FILE_TTL` (168h), `CUSTOMER_EXPORT_TTL` (24h), `REPORT_LINK_TTL` (5m),
+`REPORT_MAX_PENDING_PER_USER` (5). Sai miền giá trị thì vai trò không khởi động và in tên biến.
+
+### Gán quyền báo cáo (gợi ý, `PUT /api/v1/identity/users/{id}/grants` hay màn Nhân viên)
+
+| Vai trò | Quyền | Phạm vi |
+|---|---|---|
+| Chủ, Quản lý | `report.sales.read`, `report.inventory.read`, `report.export`, `report.exports.manage`, `customer.export` | toàn shop (`all`) |
+| Kế toán | `report.sales.read`, `report.export` | toàn shop |
+| Sale | `report.sales.read` | theo Page được giao (chỉ thấy đơn của Page đó; đơn web, nhập tay chỉ người toàn shop thấy) |
+| Kho | `report.inventory.read` | theo kho được giao |
+
+`customer.export` (danh sách khách có SĐT) chỉ Chủ, Quản lý (H11; Claude chốt thay chủ shop 27/11); quyền này, `report.export`,
+`report.exports.manage` chỉ có hiệu lực ở phạm vi toàn shop. Vai trò mẫu ở `docs/quyen.md` đã đúng bảng trên.
+
+### Ai đã xuất danh sách khách (PQ06)
+
+Ba bước đều ghi `identity.audit_logs`: `customer.export_requested` (người bấm), `customer.export_ready` (worker), mỗi lần
+tải `customer.export_downloaded`. Báo cáo khác: `report.run_requested`, `report.export_ready`, `report.file_downloaded`.
+Nhật ký chỉ có mã lần chạy và bộ lọc (không chữ tự do), không có SĐT hay tên khách.
+
+```sql
+BEGIN; SELECT set_config('app.tenant_id', '<mã tenant>', true);
+SELECT created_at, actor_type, actor_id, action, entity_id FROM identity.audit_logs
+WHERE action LIKE 'customer.export%' ORDER BY created_at DESC LIMIT 50;
+ROLLBACK;
+-- dev (database thử): 2026-11-29 … | staff | <mã nhân viên> | customer.export_requested | <mã lần chạy>
+```
+
+### Đưa M6 lên máy thử / máy thật
+
+Thứ tự `migrate` → `worker` → `api`, ngoài khung giờ live (migration `0601`–`0606` chỉ thêm). Trước khi bật tệp xuất:
+làm bước "Máy thử / máy thật" của mục "Kho tệp xuất crm-exports" (bucket, luật `reports/` 7 ngày, `customers/` 1 ngày).
+Sau deploy: gán quyền theo bảng trên; mở Tổng quan; xuất thử một tệp nhỏ, tải, mở bằng Excel. Lùi bản: lùi `api` rồi
+`worker` (bảng `reporting.*` để nguyên, bản cũ không đọc). **Chờ server thử của hệ mới.**
+
 ## Tra log và dấu vết
 
 - Log là JSON (`log/slog`) ra stdout của container; máy chủ giữ bằng volume log của nền tảng (chốt ở staging).

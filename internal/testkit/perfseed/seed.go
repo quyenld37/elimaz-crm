@@ -56,6 +56,9 @@ type Options struct {
 	Months             int    // đơn rải trong ngần ấy tháng trước Now
 	Seed               uint64 // hạt giống: cùng hạt giống, cùng dữ liệu
 	Now                time.Time
+	// StatusHistory: nạp thêm hai dòng ord.order_status_history mỗi đơn (lên đơn, trạng thái cuối) cho báo cáo M6 của
+	// bài tải BC05 (Task 244: không có lịch sử thì báo cáo đọc tập đơn rỗng). Bài M2 không bật.
+	StatusHistory bool
 }
 
 // Sample là kết quả cho k6 và báo cáo (m2-sample.json): công thức SĐT, mẫu mã khách, mã, tên. Không ghi vào repo.
@@ -122,6 +125,12 @@ func Seed(ctx context.Context, adminURL string, o Options, logger *slog.Logger) 
 		return Sample{}, err
 	}
 	logger.Info("seedperf: đã nạp đơn, dòng đơn, SĐT", slog.Duration("sau", time.Since(started)))
+	if o.StatusHistory {
+		if err := seedHistory(ctx, admin, t1); err != nil {
+			return Sample{}, err
+		}
+		logger.Info("seedperf: đã nạp lịch sử trạng thái đơn", slog.Duration("sau", time.Since(started)))
+	}
 	if err := l.copyCustomers(ctx, stats); err != nil {
 		return Sample{}, err
 	}
@@ -132,6 +141,27 @@ func Seed(ctx context.Context, adminURL string, o Options, logger *slog.Logger) 
 	s := l.sample()
 	s.SeedSeconds = time.Since(started).Seconds()
 	return s, nil
+}
+
+// sqlHistory dựng lịch sử trạng thái từ đơn đã nạp: lên đơn (rỗng → confirmed, lúc tạo) và trạng thái cuối (confirmed →
+// trạng thái của đơn; hủy sau 2 giờ như cancelled_at của copyOrders, giao hay hoàn sau 72 giờ như updated_at).
+const sqlHistory = `INSERT INTO ord.order_status_history (tenant_id, order_id, from_status, to_status, actor_type, occurred_at, recorded_at)
+SELECT tenant_id, id, NULL, 'confirmed', 'system', created_at, created_at FROM ord.orders WHERE tenant_id = $1
+UNION ALL
+SELECT tenant_id, id, 'confirmed', status, 'system', h.at, h.at FROM ord.orders,
+	LATERAL (SELECT created_at + CASE status WHEN 'cancelled' THEN interval '2 hours' ELSE interval '72 hours' END AS at) AS h
+WHERE tenant_id = $1`
+
+// seedHistory nạp lịch sử trạng thái của mọi đơn tenant đo trong một transaction tenant.
+func seedHistory(ctx context.Context, admin *db.DB, tenant uuid.UUID) error {
+	err := tenancy.WithTenant(ctx, admin, tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, sqlHistory, tenant)
+		return err //nolint:wrapcheck // bọc ở dưới
+	})
+	if err != nil {
+		return fmt.Errorf("nạp lịch sử trạng thái đơn: %w", err)
+	}
+	return nil
 }
 
 const (

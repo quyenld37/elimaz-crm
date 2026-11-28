@@ -21429,7 +21429,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = ListSalesReportRunsOperation
-											r.summary = "Lần chạy nền báo cáo bán hàng: của mình, hay của mọi người khi có report.exports.manage; mới nhất trước (Task M6-12)"
+											r.summary = "Lần chạy nền báo cáo bán hàng: của mình, hay của mọi người khi có report.exports.manage và report.sales.read toàn shop; mới nhất trước (Task M6-12, 244)"
 											r.operationID = "listSalesReportRuns"
 											r.operationGroup = ""
 											r.pathPattern = "/api/v1/reports/sales/runs"

@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"elimaz.com.vn/crm/internal/testkit"
 	"elimaz.com.vn/crm/internal/testkit/shoptest"
 )
@@ -23,7 +25,11 @@ func TestLaunchReadinessPerf_3000Variants(t *testing.T) {
 	for range 50 {
 		e.seed.Staff("Nhân viên")
 	}
-	if n := e.count(`SELECT count(*) FROM catalog.variants`); n != 3000 {
+	var n int
+	e.s.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `SELECT count(*) FROM catalog.variants`).Scan(&n) //nolint:wrapcheck // test
+	})
+	if n != 3000 {
 		t.Fatalf("biến thể: %d, mong 3000", n)
 	}
 	e.eval() // làm nóng
