@@ -181,7 +181,7 @@ func drilldownColumns(p Params) []xlsx.Column {
 	}
 }
 
-// drilldownRows: mọi đơn của tập (theo trang MaxDrillLimit, con trỏ của Drilldown; bỏ cursor, limit của tham số).
+// drilldownRows: mọi đơn của tập, một câu duy nhất đọc dần (streamDrill; bỏ cursor, limit của tham số).
 func drilldownRows(ctx context.Context, tx pgx.Tx, s DataScope, p Params, emit func([]xlsx.Cell) error) error {
 	dp, err := typed[DrilldownParams](p)
 	if err != nil {
@@ -192,22 +192,7 @@ func drilldownRows(ctx context.Context, tx pgx.Tx, s DataScope, p Params, emit f
 		return err
 	}
 	completed := a.f.Basis == BasisCompleted
-	var cursor *DrillCursor
-	for {
-		page, err := Drilldown(ctx, tx, s, a.f, dp.Metric, a.cell, cursor, MaxDrillLimit)
-		if err != nil {
-			return err
-		}
-		for _, it := range page.Items {
-			if err := emit(drillCells(it, completed)); err != nil {
-				return err
-			}
-		}
-		if page.Next == nil {
-			return nil
-		}
-		cursor = page.Next
-	}
+	return streamDrill(ctx, tx, s, a.f, dp.Metric, a.cell, func(it DrillItem) error { return emit(drillCells(it, completed)) })
 }
 
 // drillCells là một dòng của danh sách chi tiết: mốc hoàn tất khi cơ sở completed (không có thì mốc lên đơn, như màn).

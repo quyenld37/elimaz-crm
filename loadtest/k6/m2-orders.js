@@ -41,7 +41,7 @@ let badLogged = 0; // mỗi VU
 
 // newPhoneIndex: SĐT mới của lượt (ngoài dải đã nạp, không trùng giữa hai kịch bản lên đơn).
 function newPhoneIndex() {
-  const base = exec.scenario.name === 'burst' ? 4000000 : 2000000;
+  const base = { burst: 4000000, phaseB: 6000000 }[exec.scenario.name] || 2000000; // phaseB: reports.js
   return base + exec.scenario.iterationInTest;
 }
 
@@ -73,6 +73,7 @@ function body() {
   return b;
 }
 
+// create, list cũng là điểm vào của reports.js (BC05).
 export function create() {
   const res = http.post(`${API}/api/v1/orders`, JSON.stringify(body()), {
     headers: auth(token(), { 'Content-Type': 'application/json', 'Idempotency-Key': uuid4() }),

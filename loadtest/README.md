@@ -267,3 +267,20 @@ bấm (`arrival_s`).
   ghi ở "Việc phát hiện thêm" của Task 219.
 - p95 phía máy chủ đọc từ histogram theo phút (cận ngăn 50, 100, 200, 300, 400, 500, 1000 ms…): "≤ 300 ms" là chấm chặt
   nhất có được.
+
+# Bộ thử tải báo cáo M6 — báo cáo nặng giữa giờ bán (BC05; kế hoạch M6 Task 243, M6-20)
+
+Hai phần, ngoài `make ci`. Số đo và kết luận ghi ở `docs/do-luong/bao-cao-m6.md`.
+
+- `make perf-reports` — test Go nhãn `perf` (`internal/modules/reporting/reports_perf_test.go`): dựng dữ liệu gấp 10 lần
+  (730.000 đơn trong 365 ngày, tenant thứ hai cùng cỡ, 50.000 biến thể, 2 triệu dòng sổ tồn, 365 ngày chụp), rồi đo p95 của
+  20 lần mỗi báo cáo (kỳ 31 ngày, dưới 2 s), kế hoạch không Seq Scan trên sáu bảng lớn, kỳ 366 ngày (ghi giờ; quá hạn thì ra
+  chạy nền), xuất `order_drilldown` 200.000 dòng (dưới 60 s, bộ nhớ tăng dưới 100 MB), chụp tồn một ngày (dưới 10 s).
+  `REPORT_PERF_SCALE=0.1` chạy 1/10 trên máy nhỏ; số đo luôn in kèm quy mô (các dòng `PERF`).
+- `make perf-reports-load` (`loadtest/reports_run.sh`, dùng lại `m2_run.sh` với `M2_PHASE=reports`) — như bài M2 (compose dev
+  riêng, `api`, `worker`, `seedperf` 730.000 đơn) rồi `k6/reports.js`: giai đoạn A 3 phút 5 đơn/giây; giai đoạn B 3 phút cùng tải
+  cộng 4 người, mỗi người cứ 5 giây một báo cáo kỳ 366 ngày (báo cáo ra `run_in_background` thì tạo lần chạy nền và chờ tới
+  `ready`/`failed`). Chấm (`report.md`): p95 tạo đơn B dưới 400 ms và không quá 1,25 lần A; không lần tạo đơn nào ra mã ngoài
+  201/409/422; số phiên `application_name = 'crm-report'` (lấy mẫu mỗi giây) không quá 4 (2 cho `api` cộng 2 cho `worker`);
+  mọi lần chạy nền kết thúc. `A_DUR`, `B_DUR` (ví dụ `20s`) rút ngắn hai giai đoạn để chạy khói; bể từ xa:
+  `CRM_CI_LOADTEST=reports[:<tỉ lệ>]` (đo Go, `make perf-reports`) hay `reportsload[:<thời lượng>]` (k6), như bài M2.

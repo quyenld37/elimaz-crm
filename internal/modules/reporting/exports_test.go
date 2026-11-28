@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math/rand/v2"
 	"regexp"
 	"slices"
 	"strconv"
@@ -323,6 +324,58 @@ func TestExport_DrilldownPlaced(t *testing.T) {
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
 		t.Errorf("mã đơn = %v, mong %v", got, want)
+	}
+}
+
+// Xuất danh sách chi tiết nhiều hơn một trang 200 dòng (450 đơn ngẫu nhiên): tệp có đúng các đơn, đúng thứ tự, như đi hết
+// các trang của Drilldown (Task 243: xuất đi bằng một câu duy nhất, không đi từng trang con trỏ).
+func TestExport_DrilldownBeyondOnePage(t *testing.T) {
+	t.Parallel()
+	e := newExportEnv(t)
+	from := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	e.seed.Bulk(450, rand.New(rand.NewPCG(3, 243)), from, from.AddDate(0, 0, 7)) //nolint:gosec // G404: dữ liệu thử lặp lại được
+	const day1, day2 = "2026-10-01", "2026-10-08"
+	run := e.mustCreate(t, e.exporter(t, "lon@elimaz.test"), xlsxInput(reporting.FamilySales, reporting.KeyOrderDrilldown,
+		`{"from":"`+day1+`","to":"`+day2+`","metric":"placed"}`))
+	e.exec(t, e.xhandler(config.ReportConfig{}, nil, nil, nil), run.ID)
+	r := e.exportRow(t, run.ID)
+
+	period, err := reporting.ParsePeriod(day1, day2, reporting.MaxDays)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope := reporting.DataScope{TenantID: e.tenant, SellerID: e.seed.Own(), AllPages: true}
+	var want []string
+	var cur *reporting.DrillCursor
+	e.st.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		want = want[:0]
+		for pages := 0; pages < 100; pages++ {
+			page, err := reporting.Drilldown(t.Context(), tx, scope, reporting.OrderFilter{Period: period, Basis: reporting.BasisPlaced}, reporting.MetricPlaced, nil, cur, reporting.MaxDrillLimit)
+			if err != nil {
+				return err //nolint:wrapcheck // test
+			}
+			for _, it := range page.Items {
+				want = append(want, it.Code)
+			}
+			if page.Next == nil {
+				return nil
+			}
+			cur = page.Next
+		}
+		return errors.New("quá 100 trang")
+	})
+	if len(want) <= reporting.MaxDrillLimit {
+		t.Fatalf("dữ liệu thử chỉ có %d đơn, cần hơn một trang %d", len(want), reporting.MaxDrillLimit)
+	}
+	if r.status != "ready" || r.rowCount == nil || *r.rowCount != len(want) || r.truncated {
+		t.Fatalf("lần chạy = %+v, mong %d dòng", r, len(want))
+	}
+	var got []string
+	for _, row := range sheetRows(t, mustBook(t, e, r.key))[2:] {
+		got = append(got, row.Cells[0].Value)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("mã đơn trong tệp (%d dòng) khác thứ tự và tập của Drilldown (%d dòng)", len(got), len(want))
 	}
 }
 

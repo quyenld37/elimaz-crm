@@ -16,6 +16,7 @@
 # Task 180: CRM_CI_LOADTEST=live|chaos[:<thời lượng>] chạy thêm job loadtest (bài thử tải M4, loadtest/fb_run.sh) ở máy
 # đã chọn; thường đi cùng tệp gói rỗng và CRM_CI_STATIC=false. Bảng chấm nằm trong tóm tắt của run. Task 88:
 # CRM_CI_LOADTEST=m2[:<thời lượng>] chạy bài thử tải M2 (make perf-m2: tìm khách trên 1 triệu khách, lên đơn 10×).
+# Task 243: CRM_CI_LOADTEST=reports[:<tỉ lệ>] đo báo cáo M6 (make perf-reports), reportsload[:<thời lượng>] tải BC05 (make perf-reports-load).
 # Task 139: CRM_CI_LOADTEST=carrier[:<thời lượng>] chạy bài thử tải webhook hãng M3 (loadtest/carrier_run.sh) thay bài M4.
 # Task 219: m5:all hay m5:<bài>[,<bài>…][@<thời lượng>] chạy bài M5 (loadtest/m5_run.sh: flash sale, lượt đọc web).
 # Task 499: CRM_CI_E2E=1 chạy thêm job e2e (go test -race ./tests/e2e/... trên compose dev đủ profile) và console-e2e
@@ -35,10 +36,11 @@ case $runner in
   *) echo "CRM_CI_RUNNER=$runner không phải máy từ xa (github, blacksmith, ubicloud, vps)" >&2; exit 2 ;;
 esac
 case $loadtest in
-  ""|live|chaos|m2|carrier|live:[0-9]*[smh]|chaos:[0-9]*[smh]|m2:[0-9]*[smh]|carrier:[0-9]*[smh]) ;;
+  ""|live|chaos|m2|carrier|reports|reportsload|live:[0-9]*[smh]|chaos:[0-9]*[smh]|m2:[0-9]*[smh]|carrier:[0-9]*[smh]|reportsload:[0-9]*[smh]) ;;
+  reports:0.[0-9]*|reports:1) ;;
   m5:*[!a-z_,@0-9smh:]*) echo "CRM_CI_LOADTEST=$loadtest: bài M5 chỉ gồm chữ thường, _, dấu phẩy, @<thời lượng>" >&2; exit 2 ;;
   m5:?*) ;;
-  *) echo "CRM_CI_LOADTEST=$loadtest không phải live|chaos|m2|carrier[:<thời lượng>] hay m5:all|m5:<bài>[,<bài>…][@<thời lượng>]" >&2; exit 2 ;;
+  *) echo "CRM_CI_LOADTEST=$loadtest không phải live|chaos|m2|carrier|reportsload[:<thời lượng>], reports[:<tỉ lệ 0.x>] hay m5:all|m5:<bài>[,<bài>…][@<thời lượng>]" >&2; exit 2 ;;
 esac
 case ${CRM_CI_E2E:-0} in
   1) e2e=true ;;
