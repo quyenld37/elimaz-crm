@@ -18,7 +18,7 @@ import (
 )
 
 // SendModeAlertKind là lệnh cảnh báo "Page bắt đầu gửi thật" (key send-mode:<id>, mức thường), ghi trong tx của
-// Writer.SetSendMode khi chuyển sang enabled; worker gửi qua Alerter sau commit (không gọi Telegram trong tx).
+// Writer.SwitchSendMode khi chuyển sang enabled (mở gửi, Task 267); worker gửi qua Alerter sau commit (không gọi Telegram trong tx).
 const SendModeAlertKind = "channel.send_mode_alert"
 
 // SubscribeAlertKind là lệnh cảnh báo "Page không đăng ký nhận tin được" (key channel-subscribe:<id>, mức gấp), ghi

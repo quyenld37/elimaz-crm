@@ -30,6 +30,9 @@ type ChannelAccount struct {
 	SubscribedFields []string
 	// TokenCheckedAt, LastWebhookAt, LastFeedAt: mốc kiểm token, mốc webhook gần nhất (mọi loại, feed) — Task 150 dùng.
 	TokenCheckedAt, LastWebhookAt, LastFeedAt *time.Time
+	// LiveSince là lúc Page được mở gửi qua mở gửi (M7, Task 267); nil: chưa qua mở gửi hay đã trả về chỉ xem. Tự động
+	// không chạy cho sự kiện xảy ra trước mốc này.
+	LiveSince *time.Time
 }
 
 // Credentials là token của tài khoản kênh, chỉ giải mã ngay trước khi gọi kênh; kiểu Secret tự che khi ghi log.

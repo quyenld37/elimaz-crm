@@ -3,6 +3,7 @@ package channel
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -24,14 +25,18 @@ type Writer struct {
 	RequestID string
 }
 
-// SetSendMode đổi chế độ gửi của tài khoản id sang mode (read_only, enabled) khi expectedVersion khớp; version tăng
-// 1, audit channel.send_mode_changed. Chuyển sang enabled ghi lệnh cảnh báo thường send-mode:<id> (Page bắt đầu gửi
-// thật). Cùng giá trị hiện tại → trả tài khoản, không đổi gì. Lỗi: ErrInvalidSendMode, ErrAccountNotFound,
-// ErrVersionConflict. Mốc sau (M7) mở rộng chính hàm này, không thêm đường thứ hai (B13).
+// SetSendMode đổi chế độ gửi của tài khoản id sang mode khi expectedVersion khớp; version tăng 1, audit
+// channel.send_mode_changed. Từ M7 chỉ còn đường về: sang read_only (đặt live_since NULL); sang enabled → ErrUseGoLive
+// (bật gửi chỉ qua SwitchSendMode của mở gửi, Task 267). Cùng giá trị hiện tại → trả tài khoản, không đổi gì. Lỗi:
+// ErrInvalidSendMode, ErrUseGoLive, ErrAccountNotFound, ErrVersionConflict.
 func (w Writer) SetSendMode(ctx context.Context, tx pgx.Tx, id uuid.UUID, mode string, expectedVersion int32,
 	actor identity.AuthUser,
 ) (ChannelAccount, error) {
-	if mode != SendModeReadOnly && mode != SendModeEnabled {
+	switch mode {
+	case SendModeEnabled:
+		return ChannelAccount{}, ErrUseGoLive
+	case SendModeReadOnly:
+	default:
 		return ChannelAccount{}, ErrInvalidSendMode
 	}
 	return w.change(ctx, tx, id, expectedVersion, actor, change{
@@ -41,13 +46,50 @@ func (w Writer) SetSendMode(ctx context.Context, tx pgx.Tx, id uuid.UUID, mode s
 		apply: func(q *store.Queries) (int32, error) {
 			return q.SetSendMode(ctx, store.SetSendModeParams{SendMode: mode, ID: id})
 		},
-		after: func(a ChannelAccount) error {
-			if mode != SendModeEnabled {
-				return nil
-			}
-			return enqueueSendModeAlert(ctx, tx, a)
-		},
 	})
+}
+
+// SwitchSendMode đổi chế độ gửi của tài khoản id từ from sang to (read_only ⇄ enabled) bằng một câu UPDATE có điều
+// kiện chế độ nguồn (Task 267; không đổi chữ ký SetSendMode, Q-X1): sang enabled đặt live_since = now, về read_only đặt
+// NULL; version tăng 1; audit channel.send_mode_changed, báo hiệu channel.status như SetSendMode; sang enabled ghi
+// lệnh cảnh báo thường send-mode:<id>. Khóa dòng tài khoản (ADR-46 nhóm 3) trước khi so chế độ. Lỗi:
+// ErrInvalidSendMode (from, to lạ hay bằng nhau), ErrAccountNotFound, ErrModeMismatch (chế độ hiện tại ≠ from, không
+// đổi gì). Bên gọi (mở gửi) khóa quy tắc tự động (nhóm 6) sau hàm này.
+func (w Writer) SwitchSendMode(ctx context.Context, tx pgx.Tx, id uuid.UUID, from, to string, actor identity.AuthUser,
+	now time.Time,
+) (ChannelAccount, error) {
+	valid := func(m string) bool { return m == SendModeReadOnly || m == SendModeEnabled }
+	if !valid(from) || !valid(to) || from == to {
+		return ChannelAccount{}, ErrInvalidSendMode
+	}
+	q := store.New(tx)
+	if _, err := q.LockAccount(ctx, id); err != nil {
+		return ChannelAccount{}, notFound(err, "khóa tài khoản kênh")
+	}
+	n, err := q.SwitchSendMode(ctx, store.SwitchSendModeParams{ToMode: to, FromMode: from, Now: now.UTC(), ID: id})
+	if err != nil {
+		return ChannelAccount{}, fmt.Errorf("đổi chế độ gửi: %w", err)
+	}
+	if n == 0 {
+		return ChannelAccount{}, ErrModeMismatch
+	}
+	after, err := Account(ctx, tx, id)
+	if err != nil {
+		return ChannelAccount{}, err
+	}
+	if err := identity.RecordAudit(ctx, tx, w.auditEntry(actor, "channel.send_mode_changed", id,
+		map[string]any{"send_mode": from}, map[string]any{"send_mode": to})); err != nil {
+		return ChannelAccount{}, fmt.Errorf("ghi audit channel.send_mode_changed: %w", err)
+	}
+	if err := w.signal(ctx, tx, after); err != nil {
+		return ChannelAccount{}, err
+	}
+	if to == SendModeEnabled {
+		if err := enqueueSendModeAlert(ctx, tx, after); err != nil {
+			return ChannelAccount{}, err
+		}
+	}
+	return after, nil
 }
 
 // SetHumanAgent bật, tắt trả lời "nhân viên" (thẻ HUMAN_AGENT, Q19) của tài khoản id khi expectedVersion khớp; như
@@ -66,14 +108,13 @@ func (w Writer) SetHumanAgent(ctx context.Context, tx pgx.Tx, id uuid.UUID, enab
 }
 
 // change là một lần đổi một cột cài đặt: field là tên cột trong audit, old/val là giá trị trước/sau, apply ghi và trả
-// version mới, after chạy sau khi ghi (nil: không có).
+// version mới.
 type change struct {
 	action, field string
 	same          func(ChannelAccount) bool
 	old           func(ChannelAccount) any
 	val           any
 	apply         func(*store.Queries) (int32, error)
-	after         func(ChannelAccount) error
 }
 
 func (w Writer) change(ctx context.Context, tx pgx.Tx, id uuid.UUID, expectedVersion int32, actor identity.AuthUser,
@@ -105,11 +146,6 @@ func (w Writer) change(ctx context.Context, tx pgx.Tx, id uuid.UUID, expectedVer
 	}
 	if err := w.signal(ctx, tx, after); err != nil {
 		return ChannelAccount{}, err
-	}
-	if c.after != nil {
-		if err := c.after(after); err != nil {
-			return ChannelAccount{}, err
-		}
 	}
 	return after, nil
 }

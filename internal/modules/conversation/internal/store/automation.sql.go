@@ -331,6 +331,81 @@ func (q *Queries) LockAutomationRule(ctx context.Context, arg LockAutomationRule
 	return i, err
 }
 
+const lockEnabledRules = `-- name: LockEnabledRules :many
+SELECT id, kind
+FROM conversation.automation_rules
+WHERE channel_account_id = $1
+  AND enabled
+ORDER BY id
+FOR UPDATE
+`
+
+type LockEnabledRulesRow struct {
+	ID   uuid.UUID
+	Kind string
+}
+
+// Trả về chỉ xem (Task 267): khóa mọi quy tắc đang bật của Page, theo id tăng dần.
+func (q *Queries) LockEnabledRules(ctx context.Context, channelAccountID uuid.UUID) ([]LockEnabledRulesRow, error) {
+	rows, err := q.db.Query(ctx, lockEnabledRules, channelAccountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockEnabledRulesRow{}
+	for rows.Next() {
+		var i LockEnabledRulesRow
+		if err := rows.Scan(&i.ID, &i.Kind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockRulesByKinds = `-- name: LockRulesByKinds :many
+SELECT id, kind
+FROM conversation.automation_rules
+WHERE channel_account_id = $1
+  AND kind = ANY($2::text[])
+ORDER BY id
+FOR UPDATE
+`
+
+type LockRulesByKindsParams struct {
+	ChannelAccountID uuid.UUID
+	Kinds            []string
+}
+
+type LockRulesByKindsRow struct {
+	ID   uuid.UUID
+	Kind string
+}
+
+// Mở gửi (Task 267): khóa các quy tắc đã lưu của Page theo loại, theo id tăng dần (ADR-46 nhóm 6, sau tài khoản kênh).
+func (q *Queries) LockRulesByKinds(ctx context.Context, arg LockRulesByKindsParams) ([]LockRulesByKindsRow, error) {
+	rows, err := q.db.Query(ctx, lockRulesByKinds, arg.ChannelAccountID, arg.Kinds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockRulesByKindsRow{}
+	for rows.Next() {
+		var i LockRulesByKindsRow
+		if err := rows.Scan(&i.ID, &i.Kind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const saveAutomationRule = `-- name: SaveAutomationRule :one
 INSERT INTO conversation.automation_rules (tenant_id, channel_account_id, kind, config, enabled, updated_by)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3::jsonb, $4,
@@ -404,5 +479,29 @@ type SetAutomationRunJobParams struct {
 // Gắn lệnh vừa ghi vào lượt chạy (outcome enqueued), hay đổi lượt sang kết quả bỏ qua do điều kiện riêng của loại.
 func (q *Queries) SetAutomationRunJob(ctx context.Context, arg SetAutomationRunJobParams) error {
 	_, err := q.db.Exec(ctx, setAutomationRunJob, arg.CommandJobID, arg.Outcome, arg.ID)
+	return err
+}
+
+const setRulesEnabled = `-- name: SetRulesEnabled :exec
+UPDATE conversation.automation_rules
+SET enabled = $1, version = version + 1, updated_by = $2, updated_at = $3::timestamptz
+WHERE id = ANY($4::uuid[])
+`
+
+type SetRulesEnabledParams struct {
+	Enabled   bool
+	UpdatedBy pgtype.UUID
+	Now       time.Time
+	Ids       []uuid.UUID
+}
+
+// Bật hay tắt các quy tắc đã khóa (ids); version + 1.
+func (q *Queries) SetRulesEnabled(ctx context.Context, arg SetRulesEnabledParams) error {
+	_, err := q.db.Exec(ctx, setRulesEnabled,
+		arg.Enabled,
+		arg.UpdatedBy,
+		arg.Now,
+		arg.Ids,
+	)
 	return err
 }

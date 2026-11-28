@@ -44,6 +44,11 @@ var (
 	ErrVersionConflict = errors.New("channel: tài khoản kênh đã đổi, tải lại rồi thử lại")
 	// ErrInvalidSendMode báo chế độ gửi không phải read_only, enabled.
 	ErrInvalidSendMode = errors.New("channel: chế độ gửi không hợp lệ")
+	// ErrUseGoLive báo bật gửi (sang enabled) chỉ qua mở gửi từng Page (409 use_go_live, từ M7).
+	ErrUseGoLive = errors.New("channel: bật gửi chỉ qua mở gửi Page")
+	// ErrModeMismatch báo chế độ gửi hiện tại không phải chế độ nguồn của thao tác (409 mode_mismatch): Page đã được
+	// mở hay trả về bởi yêu cầu khác.
+	ErrModeMismatch = errors.New("channel: chế độ gửi của Page đã khác")
 	// ErrInvalidStatus báo trạng thái không phải active, degraded, disconnected.
 	ErrInvalidStatus = errors.New("channel: trạng thái tài khoản kênh không hợp lệ")
 )
@@ -57,7 +62,7 @@ func accountFrom(r accountRow) ChannelAccount {
 		Status: r.Status, SendMode: r.SendMode, HumanAgentEnabled: r.HumanAgentEnabled, BlockedUntil: r.BlockedUntil,
 		Version: r.Version, StatusReason: r.StatusReason.String, TokenKind: r.TokenKind.String,
 		SubscribedFields: slices.Clone(r.SubscribedFields), TokenCheckedAt: r.TokenCheckedAt, LastWebhookAt: r.LastWebhookAt,
-		LastFeedAt: r.LastFeedAt,
+		LastFeedAt: r.LastFeedAt, LiveSince: r.LiveSince,
 	}
 }
 
@@ -75,6 +80,12 @@ func Account(ctx context.Context, tx pgx.Tx, id uuid.UUID) (ChannelAccount, erro
 		return ChannelAccount{}, notFound(err, "đọc tài khoản kênh")
 	}
 	return accountFrom(r), nil
+}
+
+// LockedAccount đọc tài khoản kênh id và khóa dòng tới hết tx (ADR-46 nhóm 3, bảng đầu nhóm): bên gọi cần chế độ gửi
+// không đổi giữa lúc đọc và lúc ghi quy tắc tự động (nhóm 6). Không có → ErrAccountNotFound.
+func LockedAccount(ctx context.Context, tx pgx.Tx, id uuid.UUID) (ChannelAccount, error) {
+	return lockAccount(ctx, tx, id)
 }
 
 // AccountByExternal đọc tài khoản theo khóa kênh (facebook, fakechat) và mã Page trên kênh; không có →

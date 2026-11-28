@@ -269,7 +269,9 @@ func TestConnect_Reconnect(t *testing.T) {
 	e := newConnEnv(t)
 	a := e.mustConnect("1001", "Shop Một", "EAAB-page-1", channel.TokenPageUser)
 	if err := e.in(t.Context(), func(tx pgx.Tx) error {
-		if _, err := (channel.Writer{}).SetSendMode(t.Context(), tx, a.ID, channel.SendModeEnabled, 1, e.actor); err != nil {
+		// Từ M7 bật gửi chỉ qua mở gửi (SetSendMode → ErrUseGoLive): dựng Page đang enabled bằng SQL, version+1 như bản cũ.
+		if _, err := tx.Exec(t.Context(), `UPDATE channel.channel_accounts SET send_mode = 'enabled', version = version + 1
+			WHERE id = $1`, a.ID); err != nil {
 			return err //nolint:wrapcheck // test
 		}
 		_, err := channel.MarkStatus(t.Context(), tx, a.ID, channel.StatusDegraded, "auth")

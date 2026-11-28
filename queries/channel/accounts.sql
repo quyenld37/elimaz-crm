@@ -3,28 +3,28 @@
 
 -- name: GetAccount :one
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
-    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version
+    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since
 FROM channel.channel_accounts
 WHERE id = @id;
 
 -- name: LockAccount :one
 -- Khóa dòng trước khi so version (ADR-46 nhóm 3, bảng đầu nhóm).
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
-    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version
+    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since
 FROM channel.channel_accounts
 WHERE id = @id
 FOR UPDATE;
 
 -- name: GetAccountByExternal :one
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
-    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version
+    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since
 FROM channel.channel_accounts
 WHERE channel = @channel AND external_id = @external_id;
 
 -- name: ListAccounts :many
 -- all_accounts = true: mọi tài khoản; không thì chỉ các id trong ids (rỗng → không dòng nào).
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
-    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version
+    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since
 FROM channel.channel_accounts
 WHERE @all_accounts::boolean OR id = ANY(@ids::uuid[])
 ORDER BY name, id;
@@ -45,10 +45,20 @@ SET credential_enc = NULL, credential_kid = NULL, token_kind = NULL, updated_at 
 WHERE id = @id;
 
 -- name: SetSendMode :one
+-- Chỉ dùng cho về read_only (M7: bật gửi qua SwitchSendMode): live_since về NULL.
 UPDATE channel.channel_accounts
-SET send_mode = @send_mode, version = version + 1, updated_at = now()
+SET send_mode = @send_mode, live_since = NULL, version = version + 1, updated_at = now()
 WHERE id = @id
 RETURNING version;
+
+-- name: SwitchSendMode :execrows
+-- Đổi chế độ gửi có điều kiện chế độ nguồn (0 dòng: không đúng chế độ nguồn). Sang enabled đặt live_since = now (mốc
+-- của bên gọi); sang read_only đặt NULL.
+UPDATE channel.channel_accounts
+SET send_mode = @to_mode,
+    live_since = CASE WHEN @to_mode::text = 'enabled' THEN @now::timestamptz ELSE NULL END,
+    version = version + 1, updated_at = @now::timestamptz
+WHERE id = @id AND send_mode = @from_mode;
 
 -- name: SetHumanAgent :one
 UPDATE channel.channel_accounts

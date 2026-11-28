@@ -477,6 +477,7 @@ type ChannelChannelAccount struct {
 	Version           int32
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	LiveSince         pgtype.Timestamptz
 }
 
 type ChannelChannelAccountsV struct {
@@ -499,6 +500,7 @@ type ChannelChannelAccountsV struct {
 	Version           int32
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	LiveSince         pgtype.Timestamptz
 }
 
 type ChannelOauthSession struct {

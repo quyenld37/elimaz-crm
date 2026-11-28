@@ -166,7 +166,7 @@ func TestM7Contract_LockOrder(t *testing.T) {
 }
 
 // Dòng docs/views.md của hai view mới M7 (Task 261, 262 tạo; test viewsdoc bỏ qua tới khi migration tạo) đúng cột của
-// kế hoạch. Dòng channel.channel_accounts_v không đổi ở đây (live_since nối ở Task 267 cùng 0709, R13).
+// kế hoạch. Dòng channel.channel_accounts_v có live_since là cột CUỐI (Task 267 nối cùng migration 0709, R13).
 func TestM7Contract_ViewsDoc(t *testing.T) {
 	t.Parallel()
 	doc := readViewsDoc(t, repoRoot(t))
@@ -176,7 +176,7 @@ func TestM7Contract_ViewsDoc(t *testing.T) {
 			"applied_at",
 	}
 	checkViewsDocCols(t, doc, want)
-	if slices.Contains(doc.views["channel.channel_accounts_v"], "live_since") {
-		t.Error("channel.channel_accounts_v: live_since chỉ nối ở Task 267 cùng migration 0709 (R13)")
+	if cols := doc.views["channel.channel_accounts_v"]; len(cols) == 0 || cols[len(cols)-1] != "live_since" {
+		t.Errorf("channel.channel_accounts_v: live_since phải là cột cuối (Task 267, 0709, R13), có %v", cols)
 	}
 }
