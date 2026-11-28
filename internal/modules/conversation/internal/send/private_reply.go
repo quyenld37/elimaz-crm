@@ -77,7 +77,7 @@ func PrivateReply(ctx context.Context, tx pgx.Tx, env Env, u identity.AuthUser, 
 		return Message{}, err
 	}
 	if _, err := policyFor(env.Registry, acc, privateState(acc, cm.SentAt, used != nil), now); err != nil {
-		return Message{}, privateUsed(err)
+		return Message{}, privateUsed(env.countBlocked(acc.ID, err))
 	}
 	if inbox, err = ensureInbox(ctx, tx, th, inbox, now); err != nil {
 		return Message{}, err

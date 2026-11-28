@@ -703,6 +703,20 @@ type ConversationConversationsV struct {
 	CreatedAt             time.Time
 }
 
+type ConversationDeliveryAudit struct {
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	ChannelAccountID uuid.UUID
+	WindowStart      time.Time
+	WindowEnd        time.Time
+	Status           string
+	Checked          int32
+	Missing          int32
+	Truncated        bool
+	CreatedAt        time.Time
+	FinishedAt       *time.Time
+}
+
 type ConversationLiveCommentClaim struct {
 	TenantID       uuid.UUID
 	MessageID      uuid.UUID

@@ -176,7 +176,9 @@ func (e *env) exec(sql string, args ...any) {
 	e.staff.Exec(e.t, e.tenant, run)
 }
 
-func (e *env) env() send.Env { return send.Env{Registry: e.d.Registry, Queue: e.d.Queue, Bus: e.bus} }
+func (e *env) env() send.Env {
+	return send.Env{Registry: e.d.Registry, Queue: e.d.Queue, Bus: e.bus, Metrics: e.reg}
+}
 
 // inTx chạy fn trong một transaction tenant của env (gán lại kết quả mỗi lần chạy) và trả kết quả của nó.
 func inTx[T any](e *env, fn func(tx pgx.Tx) (T, error)) (T, error) { //nolint:ireturn // T là kiểu cụ thể của bên gọi

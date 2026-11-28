@@ -20,7 +20,9 @@ import (
 
 	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/deps"
+	"elimaz.com.vn/crm/internal/modules/conversation/internal/t2"
 	"elimaz.com.vn/crm/internal/platform/commands"
+	"elimaz.com.vn/crm/internal/platform/metrics"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/realtime"
 	"elimaz.com.vn/crm/internal/platform/schedules"
@@ -131,6 +133,17 @@ type Env struct {
 	Registry *channel.Registry
 	Queue    queue.JobQueue
 	Bus      realtime.Bus
+	// Metrics đếm lần gửi bị chặn vì Page chỉ xem (báo cáo T2, Task 266); nil: không đếm.
+	Metrics *metrics.Registry
+}
+
+// countBlocked đếm một lần gửi của nhân viên bị chặn vì Page accID chỉ xem (err là lỗi của chính sách gửi; lỗi khác
+// không đếm). Trả err nguyên vẹn để dùng ngay trong câu return.
+func (e Env) countBlocked(accID uuid.UUID, err error) error {
+	if e.Metrics != nil && errors.Is(err, ErrReadOnly) {
+		e.Metrics.Inc(t2.MetricBlockedSends, accID.String(), 1)
+	}
+	return err
 }
 
 // Input là yêu cầu gửi: đúng một trong Text, AttachmentFileID; HumanAgent: nhân viên bấm "Trả lời (nhân viên)".

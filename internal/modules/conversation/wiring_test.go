@@ -20,7 +20,7 @@ import (
 // nền đọc comment live (Task 171), command.fb.fetch_history (Task 164, đọc được lịch sử) khi có adapter Facebook.
 // Phần chạy nền luôn có lịch conversation.send_reveal mỗi 15 s (Task 157), conversation.presence_cleanup (Task 163),
 // conversation.reminders (Task 169) mỗi 60 s, conversation.follow_up (Task 168) mỗi 300 s, channel.comment_poll
-// (Task 150, đọc comment định kỳ) mỗi 30 s và conversation.retention (Task 164, dọn theo hạn giữ) mỗi giờ, theo
+// (Task 150, đọc comment định kỳ) mỗi 30 s và conversation.retention (Task 164, dọn theo hạn giữ) và conversation.delivery_audit (Task 266, đối chiếu tin nhắn) mỗi giờ, theo
 // tenant, đúng một handler cùng Kind.
 func TestWiring(t *testing.T) {
 	t.Parallel()
@@ -98,6 +98,7 @@ func checkCommands(t *testing.T, d conversation.Deps) {
 		want = append(append(append(slices.Clone(reads), "command.fb.fetch_post"), sends...), "command.fb.live_detect",
 			"command.fb.live_reconcile", conversation.FetchHistoryKind)
 	}
+	want = append(want, conversation.DeliveryAuditKind, conversation.T2AlertKind) // đối chiếu tin nhắn (Task 266, luôn có)
 	var got []string
 	for _, h := range conversation.CommandHandlers(d) {
 		got = append(got, h.Kind().Name)
@@ -127,7 +128,7 @@ func checkReminders(t *testing.T, d conversation.Deps) {
 	}
 	want := []string{
 		conversation.SendRevealSchedule, conversation.FollowUpSchedule, conversation.PresenceCleanupSchedule,
-		"conversation.reminders", "channel.comment_poll", conversation.RetentionSchedule,
+		"conversation.reminders", "channel.comment_poll", conversation.RetentionSchedule, conversation.DeliveryAuditSchedule,
 	}
 	if len(s) != len(want) || len(j) != len(want) {
 		t.Fatalf("lịch %+v, việc %d", s, len(j))
@@ -139,7 +140,7 @@ func checkReminders(t *testing.T, d conversation.Deps) {
 			every = 30 * time.Second
 		case conversation.SendRevealSchedule:
 			every = 15 * time.Second
-		case conversation.RetentionSchedule:
+		case conversation.RetentionSchedule, conversation.DeliveryAuditSchedule:
 			every = time.Hour
 		case conversation.FollowUpSchedule:
 			every = 300 * time.Second
