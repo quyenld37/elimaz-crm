@@ -22,3 +22,14 @@ func ApplyTransition(ctx context.Context, tx pgx.Tx, w Writer, o *Order, to, pen
 
 // MergeLines cho test gói order_test gọi hàm gộp dòng cùng biến thể (mutation testing, Task 403).
 func MergeLines(items []LineInput) ([]LineInput, error) { return mergeLines(items) }
+
+// SetFallbackHooks đặt móc test của lệnh nhập đơn dự phòng: afterOrder sau mỗi đơn đã commit, inOrderTx cuối
+// transaction của một đơn; budget > 0 thay ngân sách một lượt.
+func (i *FallbackImporter) SetFallbackHooks(afterOrder func(n int) error, inOrderTx func(ctx context.Context) error,
+	budget time.Duration,
+) {
+	i.afterOrder, i.inOrderTx = afterOrder, inOrderTx
+	if budget > 0 {
+		i.budget = budget
+	}
+}

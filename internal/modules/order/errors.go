@@ -94,7 +94,22 @@ var (
 	ErrRequestLimit = errors.New("order: quá nhiều yêu cầu cho một đơn")
 	// ErrCannotCancel: khách không hủy được đơn web ở trạng thái này (đã giao, đã hoàn, đã hủy; Task 196).
 	ErrCannotCancel = errors.New("order: đơn web không hủy được")
+	// ErrFallbackImportExists: tệp bảng tính dự phòng (cùng nội dung) đã nhập; lỗi cụ thể là *FallbackImportExistsError
+	// (Task 268).
+	ErrFallbackImportExists = errors.New("order: tệp đơn dự phòng đã nhập")
 )
+
+// FallbackImportExistsError là chi tiết của ErrFallbackImportExists: bản nhập đã có của cùng tệp.
+type FallbackImportExistsError struct {
+	ExistingID uuid.UUID
+}
+
+func (e *FallbackImportExistsError) Error() string {
+	return "order: tệp đơn dự phòng đã nhập ở bản nhập " + e.ExistingID.String()
+}
+
+// Is cho errors.Is(err, ErrFallbackImportExists).
+func (e *FallbackImportExistsError) Is(target error) bool { return target == ErrFallbackImportExists }
 
 // OutOfStockError là chi tiết của ErrOutOfStock: dòng đầu tiên (theo thứ tự khóa) không đủ hàng.
 type OutOfStockError struct {
