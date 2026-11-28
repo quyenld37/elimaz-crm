@@ -13,6 +13,8 @@
 # In "MERGE-TEST XANH (<bể>) …" (thoát 0) hoặc "MERGE-TEST ĐỎ (<bể>) …" (thoát 1); 2 sai tham số; 3 không máy nào chạy được.
 # Biến: như pool.py (CRM_CI_RUNNER ép bể…) và remote-test.sh (CRM_CI_STATIC=false bỏ cổng tĩnh, cả ở máy dev);
 # CRM_CI_LABEL mặc định merge-<tên thư mục>.
+# Task 532: tên lượt trên GitHub Actions do remote-test.sh dựng từ CRM_CI_LABEL: đặt merge-main-NN hay integrate-main-NN thì lượt
+# tên "Gộp Task NN vào main" (kèm CRM_CI_E2E=1: "E2E sau gộp Task NN"); CRM_CI_TITLE đặt tên tùy ý.
 # Task 499: CRM_CI_E2E=1 chạy "toàn bộ + e2e" trên một bản bằng một lệnh (thêm job e2e của tests/e2e và console-e2e của
 # Playwright, remote-test.sh); lượt e2e chỉ chạy ở bể từ xa blacksmith/ubicloud/github — không Mac (chủ shop 26/11: máy
 # Mac chỉ làm task), không vps — hết chỗ thì chờ, không bể nào dùng được thì mã 3.
