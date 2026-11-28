@@ -139,6 +139,10 @@ QĐ-531-4.
 - Bước 2 (tài khoản người bán): tài khoản hãng, cài đặt hãng cho website, sự kiện hãng không khớp
   (`/carrier-events/unmatched`, có `carrier_account_id`), dòng phiếu kho, kiểm kê theo biến thể của mọi người bán cần
   phạm vi người bán (QĐ-531-4); hôm nay là cấu hình/vận hành cấp shop.
+- Chống trùng bảng kê theo `(tenant, carrier_key, file_sha256)` (`cod_statements_file_key`): nhập đúng tệp mà người bán
+  khác đã nhập qua tài khoản cùng hãng trả 409 `statement_duplicate` kèm mã bảng kê của người bán kia (GET mã đó → 404).
+  Cần đúng từng byte tệp; bước 0 không xảy ra (mỗi tài khoản hãng một bảng kê riêng). Sửa gốc: khóa theo tài khoản hãng
+  (migration) hoặc che mã khi bảng kê trùng của người bán khác — để bước 2 (hook bảo mật nêu sau commit f397e276).
 - `GET /warehouses/{id}/pickup` đọc qua `catalogRead` không kiểm phạm vi kho (agent rà phát hiện, không thuộc chiều
   người bán, chưa kiểm sâu) — để điều phối xem.
 
