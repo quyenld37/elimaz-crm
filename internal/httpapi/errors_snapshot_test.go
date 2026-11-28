@@ -238,6 +238,8 @@ func domainErrorSnapshot() []snapshotCase {
 		// Gửi tin (M4, Task 156).
 		{"conversation.ErrSendInvalid", conversation.ErrSendInvalid, http.StatusBadRequest, "invalid_input"},
 		{"conversation.ErrChannelReadOnly", conversation.ErrChannelReadOnly, http.StatusConflict, "channel_read_only"},
+		{"conversation.ErrT2BadRange", conversation.ErrT2BadRange, http.StatusBadRequest, "bad_date"},
+		{"conversation.ErrT2RangeTooLong", conversation.ErrT2RangeTooLong, http.StatusBadRequest, "range_too_long"},
 		{"conversation.ErrAttachmentNotReady", conversation.ErrAttachmentNotReady, http.StatusUnprocessableEntity, "attachment_not_ready"},
 		{"conversation.ErrAttachmentRejected", conversation.ErrAttachmentRejected, http.StatusUnprocessableEntity, "attachment_rejected"},
 		{"conversation.ErrInvalidStatus", conversation.ErrInvalidStatus, http.StatusUnprocessableEntity, "invalid_input"},

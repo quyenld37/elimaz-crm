@@ -504,6 +504,12 @@ func EnqueueCommentPoll(ctx context.Context, tx pgx.Tx, a ChannelAccount, since,
 	return enqueueKeyed(ctx, tx, a, CommentPollKind, a.ID.String()+":"+period, readPayload{AccountID: a.ID, Since: since.UTC()})
 }
 
+// EnqueueBackfill ghi lệnh hỏi bù (command.fb.backfill) của tài khoản a từ since trong tx của bên gọi; dedupe là khóa chống
+// trùng của loại lệnh (đã có → không thêm). Dùng cho đối chiếu tin nhắn của conversation (Task 266).
+func EnqueueBackfill(ctx context.Context, tx pgx.Tx, a ChannelAccount, since time.Time, dedupe string) error {
+	return enqueueKeyed(ctx, tx, a, BackfillKind, dedupe, readPayload{AccountID: a.ID, Since: since.UTC()})
+}
+
 // commentPollPeriod là kỳ của lịch đọc comment định kỳ (khóa chống trùng của lệnh).
 const commentPollPeriod = 30 * time.Second
 

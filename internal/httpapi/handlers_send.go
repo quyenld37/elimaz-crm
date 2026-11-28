@@ -33,7 +33,7 @@ func (h *handler) SendMessage(ctx context.Context, req *gen.SendMessageRequest, 
 
 // sendEnv là phụ thuộc của đường gửi tin: bộ adapter kênh, hàng đợi, bus báo hiệu.
 func (h *handler) sendEnv() conversation.SendEnv {
-	return conversation.SendEnv{Registry: h.d.Channels, Queue: queue.NewQueue(), Bus: h.d.Realtime}
+	return conversation.SendEnv{Registry: h.d.Channels, Queue: queue.NewQueue(), Bus: h.d.Realtime, Metrics: h.d.Metrics}
 }
 
 // writeChatMessage chạy fn trong đường ghi có khóa chống trùng của hộp chat (lỗi nghiệp vụ không lưu) và trả tin của

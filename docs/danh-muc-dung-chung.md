@@ -797,6 +797,17 @@ func HeartbeatAge(ctx context.Context, d *db.DB, process string) (time.Duration,
 func Middleware(reg *Registry, next http.Handler) http.Handler
 func ProcessName(role config.Role) string
 func QuantileFromHist(hist []int, pct int) float64
+type DayCount struct {
+	Day   string
+	Count int64
+}
+func DailyCount(ctx context.Context, d *db.DB, name, label string, from, to time.Time, loc *time.Location) ([]DayCount, error)
+type DayP95 struct {
+	Day   string
+	Count int64
+	P95Ms float64
+}
+func DailyP95(ctx context.Context, d *db.DB, name, label string, from, to time.Time, loc *time.Location) ([]DayP95, error)
 type Flusher struct {
 	DB      *db.DB
 	Reg     *Registry
