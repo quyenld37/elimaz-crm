@@ -66,8 +66,8 @@ type FlashBuyResult struct {
 //
 //  1. Kiểm đầu vào (ErrInvalidInput). promotion.GetFlashItemForBuy (không có → promotion.ErrNotFound); đợt không ở
 //     scheduled/open hay Now ngoài [StartsAt, EndsAt) → not_open (QĐ8); Qty > giới hạn mỗi khách → over_limit.
-//  2. Đã có đơn web của ExternalRef: đơn flash của món này và của CustomerID → bought với đơn đó (không ghi gì); đơn
-//     khác (kể cả đơn của khách khác, Task 520) → ErrDuplicateOrder. Đọc không khóa nguồn web, biến thể (ảnh chụp mã, tên; không bán được → ErrNotForSale).
+//  2. Đã có đơn web của ExternalRef: đơn flash chưa hủy của món này và của CustomerID → bought với đơn đó (không ghi
+//     gì); đơn khác (kể cả đơn của khách khác, Task 520) hay đơn đã hủy (Task 221) → ErrDuplicateOrder. Đọc không khóa nguồn web, biến thể (ảnh chụp mã, tên; không bán được → ErrNotForSale).
 //  3. promotion.Claim; vượt giới hạn → đọc lại đơn theo ExternalRef (lượt cùng mã vừa commit), không có → over_limit.
 //  4. inventory.TakeFlashUnits; thiếu → promotion.Unclaim rồi: không còn đơn vị trống nào khác → sold_out; còn (đang bị
 //     tx khác khóa) → ErrFlashRetry.
@@ -195,9 +195,9 @@ func sameRefOrder(ctx context.Context, tx pgx.Tx, b flashBuy) (FlashBuyResult, e
 	return FlashBuyResult{}, ErrFlashRetry
 }
 
-// flashOrderByRef: đơn web đã có của mã ngoài ref → (bought với đơn đó, true) khi là đơn flash của món it và của
-// khách customerID; đơn khác (món khác, không phải đơn flash, hay của khách khác — website gửi lại mã đơn với SĐT khác,
-// Task 520) → ErrDuplicateOrder, không trả gì của đơn đó.
+// flashOrderByRef: đơn web đã có của mã ngoài ref → (bought với đơn đó, true) khi là đơn flash chưa hủy của món it và
+// của khách customerID; đơn khác (món khác, không phải đơn flash, hay của khách khác — website gửi lại mã đơn với SĐT
+// khác, Task 520) hay đơn đã hủy (Task 221) → ErrDuplicateOrder, không trả gì của đơn đó.
 func flashOrderByRef(ctx context.Context, tx pgx.Tx, it promotion.FlashItemForBuy, customerID uuid.UUID, ref string,
 ) (FlashBuyResult, bool, error) {
 	r, err := store.New(tx).FlashOrderByExternalRef(ctx, store.FlashOrderByExternalRefParams{
@@ -211,6 +211,10 @@ func flashOrderByRef(ctx context.Context, tx pgx.Tx, it promotion.FlashItemForBu
 	}
 	if r.FlashSaleItemID != it.ItemID || r.CustomerID != customerID {
 		return FlashBuyResult{}, false, fmt.Errorf("%w: mã ngoài đã dùng cho đơn khác", ErrDuplicateOrder)
+	}
+	if r.Status == StatusCancelled {
+		// Đơn nháp đã hủy (hết hạn giữ, nhân viên hủy): không phải "đã mua"; mã ngoài không dùng lại được (Task 221).
+		return FlashBuyResult{}, false, fmt.Errorf("%w: mã ngoài thuộc đơn đã hủy", ErrDuplicateOrder)
 	}
 	res := FlashBuyResult{Result: FlashBought, OrderID: r.ID, Code: r.Code, ExternalRef: ref}
 	if r.DraftExpiresAt.Valid {
