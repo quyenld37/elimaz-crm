@@ -1074,3 +1074,77 @@ func TestRemoteTest_LoadtestInput(t *testing.T) {
 		t.Errorf("CRM_CI_LOADTEST lạ: mã 2, có %d:\n%s", code, out)
 	}
 }
+
+// Task 532: mỗi lượt GitHub Actions có tên ngắn nói rõ đang test gì (run-name + input title); chỉ số task và tên task.
+func TestRemoteWorkflow_RunNameAndTitleInput(t *testing.T) {
+	b, err := os.ReadFile(remoteWorkflow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`(?m)^run-name: \$\{\{ inputs\.title \|\| 'test-remote' \}\}\s*$`).Match(b) {
+		t.Error("test-remote.yml thiếu dòng `run-name: ${{ inputs.title || 'test-remote' }}` ở cấp gốc")
+	}
+	w := readWorkflowFile(t, remoteWorkflow)
+	d, _ := w.On["workflow_dispatch"].(map[string]any)
+	inputs, _ := d["inputs"].(map[string]any)
+	title, ok := inputs["title"].(map[string]any)
+	if !ok {
+		t.Fatal("workflow_dispatch thiếu input title")
+	}
+	if title["type"] != "string" || title["required"] == true {
+		t.Errorf("input title phải là string, không bắt buộc: %v", title)
+	}
+}
+
+func lastTitle(t *testing.T, r remoteEnv) string {
+	t.Helper()
+	log, _ := os.ReadFile(r.log)
+	last := string(log)[strings.LastIndex(string(log), "workflow run"):]
+	m := regexp.MustCompile(`-f title=([^\n]*)`).FindStringSubmatch(last)
+	if m == nil {
+		t.Fatalf("gh workflow run thiếu -f title=:\n%s", last)
+	}
+	return m[1]
+}
+
+func TestRemoteTest_TitleByCaller(t *testing.T) {
+	taskDir := t.TempDir()
+	taskFile := filepath.Join(taskDir, "task-532.md")
+	if err := os.WriteFile(taskFile, []byte("# Task 532 — Tên lượt GitHub Actions nói rõ đang test gì\n\nx\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("dài", 100)
+	cases := []struct {
+		name  string
+		extra []string
+		want  string
+	}{
+		{"ci-task: số task và tên task", []string{"TASK_FILE=" + taskFile, "CRM_CI_KIND=task"}, "Task 532 · Tên lượt GitHub Actions nói rõ đang test gì · kiểm task"},
+		{"merge-main", []string{"CRM_CI_LABEL=merge-main-262"}, "Gộp Task 262 vào main"},
+		{"integrate-main", []string{"CRM_CI_LABEL=integrate-main-137"}, "Gộp Task 137 vào main"},
+		{"e2e sau gộp", []string{"CRM_CI_LABEL=merge-main-262", "CRM_CI_E2E=1"}, "E2E sau gộp Task 262"},
+		{"e2e không có số task", []string{"CRM_CI_E2E=1"}, "E2E sau gộp"},
+		{"thử tải", []string{"CRM_CI_LOADTEST=m5:all@5m", "CRM_CI_LABEL=merge-main-219"}, "Thử tải m5:all@5m"},
+		{"không có gợi ý", nil, "test-remote"},
+		{"CRM_CI_TITLE thắng, bỏ ký tự điều khiển, cắt độ dài", []string{"CRM_CI_TITLE=A\x1b[31m\tB" + long}, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := newRemoteEnv(t)
+			base := git(t, r.dir, "rev-parse", "HEAD")
+			if out, code := r.run(t, c.extra, "HEAD", base, "ALL", "ALL"); code != 0 {
+				t.Fatalf("muốn xanh, có %d:\n%s", code, out)
+			}
+			got := lastTitle(t, r)
+			if c.want == "" { // ca làm sạch
+				if strings.ContainsAny(got, "\x1b\t") || len([]rune(got)) > 80 || !strings.HasPrefix(got, "A[31m") {
+					t.Errorf("tên phải bỏ ký tự điều khiển và ≤ 80 ký tự: %q", got)
+				}
+				return
+			}
+			if got != c.want {
+				t.Errorf("tên lượt = %q, muốn %q", got, c.want)
+			}
+		})
+	}
+}

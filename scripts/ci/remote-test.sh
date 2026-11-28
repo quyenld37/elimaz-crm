@@ -20,6 +20,10 @@
 # Task 219: m5:all hay m5:<bài>[,<bài>…][@<thời lượng>] chạy bài M5 (loadtest/m5_run.sh: flash sale, lượt đọc web).
 # Task 499: CRM_CI_E2E=1 chạy thêm job e2e (go test -race ./tests/e2e/... trên compose dev đủ profile) và console-e2e
 # (Playwright) ở máy đã chọn (mặc định 0: lượt của task không chạy e2e). Không nhận vps (hai job đó bỏ qua ở vps: xanh giả).
+# Task 532: tên lượt trong danh sách Actions (input title, run-name của workflow): CRM_CI_TITLE nếu có, không thì dựng theo
+# cách gọi — thử tải "Thử tải <bài>", CRM_CI_E2E=1 "E2E sau gộp Task NN", nhãn merge-main-NN/integrate-main-NN "Gộp Task NN
+# vào main", còn lại "Task NN · <tên task> · kiểm task" (NN, tên lấy từ tệp task). Chỉ số task và tên task; bỏ ký tự điều
+# khiển, tối đa 80 ký tự.
 # Không đổi nhánh nào: commit tạm dựng bằng git commit-tree, đẩy -f lên refs/heads/ci/<nhãn>, xóa khi xong (cả khi lỗi).
 # Thoát 0: xanh. 1: đỏ (in các dòng FAIL của job đỏ). 2: sai tham số. 3: không chạy được từ xa (gh, mạng) — bên gọi lùi
 # về chạy máy.
@@ -62,6 +66,24 @@ if [ -z "$task_file" ]; then
   if [ -n "$cur" ] && [ -f "docs/tasks/task-$cur.md" ]; then task_file="docs/tasks/task-$cur.md"; fi
 fi
 
+# Task 532: dựng tên lượt. Chuỗi ra luôn một dòng, không ký tự điều khiển, ≤ 80 ký tự (cắt theo ký tự, không theo byte).
+clean_title() { python3 -I -c 'import sys; print("".join(c for c in sys.argv[1] if c.isprintable())[:int(sys.argv[2])], end="")' "$1" "$2"; }
+make_title() {
+  local num="" name="" t
+  case $label in merge-main-[0-9]*|integrate-main-[0-9]*) num=${label##*-}; num=${num%%[!0-9]*} ;; esac
+  if [ -z "$num" ] && [ -n "$task_file" ]; then
+    num=$(basename "$task_file" | sed -n 's/^task-\([0-9][0-9]*\)\.md$/\1/p')
+    [ -f "$task_file" ] && name=$(sed -n '1s/^# Task [0-9][0-9]* [^ ][^ ]* *//p' "$task_file")
+  fi
+  if [ -n "${CRM_CI_TITLE:-}" ]; then t=$CRM_CI_TITLE
+  elif [ -n "$loadtest" ]; then t="Thử tải $loadtest"
+  elif [ "$e2e" = true ]; then t="E2E sau gộp${num:+ Task $num}"
+  elif [ "${label#merge-main-}" != "$label" ] || [ "${label#integrate-main-}" != "$label" ]; then t="Gộp Task $num vào main"
+  elif [ -n "$num" ]; then t="Task $num · $(clean_title "$name" 50) · kiểm task"
+  else t="test-remote"; fi
+  clean_title "$t" 80
+}
+
 infra() { echo "REMOTE-TEST KHÔNG CHẠY ĐƯỢC: $*" >&2; exit 3; }
 # words: nội dung tệp gói trên một dòng. Chữ ALL viết thẳng làm tham số cũng nhận; tệp không có là sai tham số (mã 2),
 # không bao giờ hiểu thành "không test" (review Task 493: gõ ALL hay sai đường dẫn từng cho XANH mà không gói nào chạy).
@@ -97,7 +119,7 @@ git push -q -f origin "$sha:refs/heads/$branch" || infra "git push lỗi"
 pushed=1
 
 "$gh" workflow run test-remote.yml --ref "$branch" -f base="$base" -f packages="$pkgs" -f race_packages="$race" \
-  -f static="$static" -f task_file="$task_file" -f runner="$runner" -f loadtest="$loadtest" -f e2e="$e2e" || infra "gh workflow run lỗi"
+  -f static="$static" -f task_file="$task_file" -f runner="$runner" -f loadtest="$loadtest" -f e2e="$e2e" -f title="$(make_title)" || infra "gh workflow run lỗi"
 
 for _ in $(seq 1 36); do
   id=$("$gh" run list --workflow test-remote.yml --branch "$branch" --event workflow_dispatch --limit 20 \

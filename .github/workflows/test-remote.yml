@@ -10,6 +10,8 @@
 # Task 499 (chủ shop 26/11: gộp m4 vào main phải test đủ cả e2e; máy Mac chỉ làm task): input e2e bật job e2e (tests/e2e
 # trên compose dev đủ profile) và job console-e2e (Playwright) ở máy đã chọn; lượt của task (ci-task) không bật.
 name: test-remote
+# Task 532: tên lượt ngắn nói rõ đang test gì (remote-test.sh dựng từ chỉ số task + tên task; không dữ liệu khách).
+run-name: ${{ inputs.title || 'test-remote' }}
 
 on:
   # GitHub chỉ cho bấm chạy (workflow_dispatch) workflow đã biết; tệp này chưa có trên main (không push main khi chưa có
@@ -53,6 +55,11 @@ on:
         description: "'true' chạy thêm job e2e (go test -race ./tests/e2e/...) và console-e2e (Playwright); không chạy trên vps"
         required: false
         default: "false"
+        type: string
+      title:
+        description: "tên lượt hiện trong danh sách Actions (vd 'Task 532 · … · kiểm task'); rỗng: test-remote"
+        required: false
+        default: ""
         type: string
       loadtest:
         description: "bài thử tải: live | chaos (M4, Task 180), m2 (Task 88: make perf-m2), carrier (M3, Task 139: webhook hãng), kèm :<thời lượng> khi chạy khói (vd live:1m); M5 (Task 219): m5:all | m5:<bài>[,<bài>…][@<thời lượng>]; rỗng: không chạy"
