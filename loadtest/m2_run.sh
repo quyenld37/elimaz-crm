@@ -51,6 +51,59 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Bài BC05 (Task 243, reports_run.sh): k6 reports.js giai đoạn A (5 đơn/giây) rồi B (cùng tải + 4 người xem báo cáo kỳ 366
+# ngày); lấy mẫu pg_stat_activity mỗi giây (số phiên application_name = 'crm-report'); chấm: p95 tạo đơn B < 400 ms và
+# không quá 1,25 × p95 A, k6 không có ngưỡng đỏ, số phiên báo cáo lớn nhất không quá 2 × (api + worker) = 4, mọi lần chạy
+# nền kết thúc (k6: run_stuck = 0). Ghi $OUT/report.md.
+run_reports_phase() {
+	local sessions="$OUT/crm-report-sessions.csv" k6exit
+	: >"$sessions"
+	(while true; do
+		echo "$(date +%s),$(admin_q "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'crm-report'" 2>/dev/null || echo -1)" >>"$sessions"
+		sleep 1
+	done) &
+	local sampler=$!
+	PIDS+=("$sampler")
+	log "k6 reports.js (A ${A_DUR:-3m}, B ${B_DUR:-3m})"
+	set +e
+	env "${K6ENV[@]}" SUMMARY_OUT="$OUT/reports.json" k6 run -q --no-color "$ROOT/loadtest/k6/reports.js" \
+		>"$OUT/k6-reports.txt" 2>"$OUT/k6-reports.log"
+	k6exit=$?
+	set -e
+	kill "$sampler" 2>/dev/null || true
+	python3 - "$OUT/reports.json" "$sessions" "$k6exit" "$OUT/may.txt" >"$OUT/report.md" <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1]))
+sess = [int(l.split(",")[1]) for l in open(sys.argv[2]) if "," in l and l.strip().split(",")[1].lstrip("-").isdigit()]
+k6exit = int(sys.argv[3])
+p = lambda k: m.get(k, {}).get("values", {}).get("p(95)")
+a = p("http_req_duration{name:create_order,scenario:phaseA}"); b = p("http_req_duration{name:create_order,scenario:phaseB}")
+cnt = lambda k: int(m.get(k, {}).get("values", {}).get("count", 0))
+peak = max(sess) if sess else -1
+rows = [
+    ("p95 tạo đơn giai đoạn A (ms)", a, a is not None),
+    ("p95 tạo đơn giai đoạn B (ms), ngưỡng < 400", b, b is not None and b < 400),
+    ("B / A, ngưỡng <= 1,25", None if not a or b is None else round(b / a, 2), bool(a) and b is not None and b <= 1.25 * a),
+    ("số phiên crm-report lớn nhất, ngưỡng <= 4", peak, 0 <= peak <= 4),
+    ("lần gọi báo cáo ra kết quả", cnt("report_ok"), True),
+    ("lần gọi báo cáo ra chạy nền", cnt("report_bg"), True),
+    ("lần gọi báo cáo lỗi (ngưỡng 0)", cnt("report_bad"), cnt("report_bad") == 0),
+    ("lần chạy nền ready", cnt("run_done"), True),
+    ("lần chạy nền failed/too_heavy", cnt("run_too_heavy"), True),
+    ("lần chạy nền không kết thúc (ngưỡng 0)", cnt("run_stuck"), cnt("run_stuck") == 0),
+    ("mã thoát k6 (0 = mọi ngưỡng k6 đạt)", k6exit, k6exit == 0),
+]
+print("| Tiêu chí | Số đo | Kết quả |\n|---|---|---|")
+for n, v, ok in rows:
+    print(f"| {n} | {v} | {'ĐẠT' if ok else 'KHÔNG ĐẠT'} |")
+print("\nMáy:", open(sys.argv[4]).read().replace("\n", "; "))
+sys.exit(0 if all(ok for _, _, ok in rows) else 1)
+PY
+	local rc=$?
+	cat "$OUT/report.md"
+	return "$rc"
+}
+
 log "máy: $(nproc 2>/dev/null || sysctl -n hw.ncpu) lõi; $(uptime)"
 { echo "lõi: $(nproc 2>/dev/null || sysctl -n hw.ncpu)"; uptime; } >"$OUT/may.txt"
 (cd "$ROOT" && go build -o "$BIN/crm" ./cmd/crm && go build -o "$BIN/loadkit" ./tools/loadkit &&
@@ -78,6 +131,7 @@ wait_healthy 60
 
 log "seedperf: nạp dữ liệu đo"
 SIZE=(1000000 5000000 100000)
+[ "${M2_PHASE:-}" = reports ] && SIZE=(100000 730000 10000) # BC05: 730.000 đơn (2.000 đơn/ngày × 365)
 [ -n "${DURATION:-}" ] && SIZE=(20000 50000 2000) # chạy khói
 "$BIN/seedperf" -admin "$ADMIN_URL" -out "$OUT/m2-sample.json" -customers "${SEED_CUSTOMERS:-${SIZE[0]}}" \
 	-orders "${SEED_ORDERS:-${SIZE[1]}}" -tenant2 "${SEED_TENANT2:-${SIZE[2]}}" 2>&1 | tee "$OUT/seedperf.log" >&2
@@ -85,6 +139,10 @@ admin_q "SELECT pg_size_pretty(pg_database_size(current_database()))" >"$OUT/db-
 log "dung lượng database sau khi nạp: $(cat "$OUT/db-size.txt")"
 
 K6ENV=(API="$API" TOKENS="$OUT/access/tokens.json" SAMPLE="$OUT/m2-sample.json" M2_FIXTURE="$OUT/m2.json")
+if [ "${M2_PHASE:-}" = reports ]; then # BC05 (Task 243): reports_run.sh đặt; thay hai bài M2 bằng k6/reports.js
+	run_reports_phase
+	exit $?
+fi
 if [ -n "${DURATION:-}" ]; then K6ENV+=(BURST_AT=10s BURST_FOR=10s); fi
 START_SEARCH="$(iso)"
 log "k6 m2-search.js"

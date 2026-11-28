@@ -3,6 +3,7 @@ package reporting
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -149,6 +150,10 @@ func orderSetSelect(s DataScope, f OrderFilter, m Metric, cell *Cell, b *sqlBuil
 	}
 	inner := "SELECT DISTINCT ON (o.id) " + fmt.Sprintf(orderSetColumns, at) + "\n\tFROM " + from +
 		"\n\tWHERE " + strings.Join(conds, "\n\t  AND ") + "\n\tORDER BY o.id, " + at
+	if rule.anchor == anchorCurrent {
+		// Không nối bảng sự kiện nên mỗi đơn đã đúng một dòng: bỏ DISTINCT ON để khỏi sắp xếp cả tập (Task 243).
+		inner = "SELECT " + fmt.Sprintf(orderSetColumns, at) + "\n\tFROM " + from + "\n\tWHERE " + strings.Join(conds, "\n\t  AND ")
+	}
 	if outer == "" {
 		return inner, nil
 	}
@@ -432,25 +437,61 @@ LEFT JOIN identity.users_v u ON u.id = p.care_by
 ORDER BY p.event_at DESC, p.order_id DESC`, nil
 }
 
-// drillRows chạy câu của drilldownSQL và đọc các dòng (nhãn gộp bằng orderview.Label) cùng Total của trang đầu.
+// scanDrillItem đọc một dòng của câu drilldownSQL (nhãn gộp bằng orderview.Label) và ghi Total của dòng vào total.
+func scanDrillItem(r pgx.CollectableRow, total *int64) (DrillItem, error) {
+	var it DrillItem
+	var ax orderview.Axes
+	if err := r.Scan(&it.OrderID, &it.EventAt, &it.Code, &it.CustomerCode, &it.PlacedAt, &it.CompletedAt, &ax.Status,
+		&ax.PendingReason, &ax.PackingStatus, &ax.ShipmentStatus, &it.Channel, &it.SourceName, &it.CareByName,
+		&it.CarrierKey, &it.GoodsAmount, &it.ShippingFeeCharged, total); err != nil {
+		return it, err //nolint:wrapcheck // bên gọi bọc
+	}
+	it.StatusLabel = orderview.Label(ax)
+	return it, nil
+}
+
+// drillRows chạy câu của drilldownSQL và đọc các dòng cùng Total của trang đầu.
 func drillRows(ctx context.Context, tx pgx.Tx, q string, args []any) (items []DrillItem, total int64, err error) {
 	rows, err := tx.Query(ctx, q, args...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("đọc danh sách chi tiết: %w", err)
 	}
-	items, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (DrillItem, error) {
-		var it DrillItem
-		var ax orderview.Axes
-		if err := r.Scan(&it.OrderID, &it.EventAt, &it.Code, &it.CustomerCode, &it.PlacedAt, &it.CompletedAt, &ax.Status,
-			&ax.PendingReason, &ax.PackingStatus, &ax.ShipmentStatus, &it.Channel, &it.SourceName, &it.CareByName,
-			&it.CarrierKey, &it.GoodsAmount, &it.ShippingFeeCharged, &total); err != nil {
-			return it, err //nolint:wrapcheck // CollectRows bọc dưới đây
-		}
-		it.StatusLabel = orderview.Label(ax)
-		return it, nil
-	})
+	items, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (DrillItem, error) { return scanDrillItem(r, &total) })
 	if err != nil {
 		return nil, 0, fmt.Errorf("đọc dòng danh sách chi tiết: %w", err)
 	}
 	return items, total, nil
+}
+
+// streamDrill chạy một câu duy nhất của drilldownSQL cho cả tập (không con trỏ, LIMIT là cỡ tối đa của int32) và đưa từng
+// dòng cho emit khi đọc (không giữ cả tập trong bộ nhớ); emit trả lỗi thì dừng và trả lỗi đó. Xuất Excel dùng đường này:
+// đi từng trang con trỏ thì mỗi trang dựng lại cả tập (bình phương theo số dòng, Task 243).
+func streamDrill(ctx context.Context, tx pgx.Tx, s DataScope, f OrderFilter, m Metric, cell *Cell, emit func(DrillItem) error) error {
+	if err := checkPageFilter(s, f); err != nil {
+		return err
+	}
+	b := &sqlBuilder{}
+	q, err := drilldownSQL(s, f, m, cell, nil, math.MaxInt32-1, b)
+	if err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, q, b.args...)
+	if err != nil {
+		return fmt.Errorf("đọc danh sách chi tiết: %w", err)
+	}
+	defer rows.Close()
+	var total int64
+	for rows.Next() {
+		it, err := scanDrillItem(rows, &total)
+		if err != nil {
+			return fmt.Errorf("đọc dòng danh sách chi tiết: %w", err)
+		}
+		if err := emit(it); err != nil {
+			return err
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("đọc danh sách chi tiết: %w", err)
+	}
+	return nil
 }

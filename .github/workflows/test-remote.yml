@@ -275,6 +275,25 @@ jobs:
               rc=${PIPESTATUS[0]}
               out=$(ls -d loadtest/out/m2-* | tail -1)
               title="Thử tải M2"
+            elif [ "$MODE" = reports ]; then
+              # Task 243: đo báo cáo M6 trên dữ liệu gấp 10 lần (make perf-reports); reports:<tỉ lệ> chạy cỡ nhỏ (0.1).
+              case "$SPEC" in *:*) export REPORT_PERF_SCALE=${SPEC#*:}; unset DURATION ;; esac
+              set +e
+              make perf-reports 2>&1 | tee loadtest.log
+              rc=${PIPESTATUS[0]}
+              set -e
+              out=loadtest/out/reports-go; mkdir -p "$out"
+              grep -E 'PERF|--- (PASS|FAIL)|^(ok|FAIL)' loadtest.log | grep -v 'kế hoạch chạy' > "$out/report.md" || true
+              title="Đo báo cáo M6"
+            elif [ "$MODE" = reportsload ]; then
+              # Task 243: tải báo cáo nặng giữa giờ bán (loadtest/reports_run.sh); reportsload:<thời lượng> chạy khói.
+              case "$SPEC" in *:*) export A_DUR=$DURATION B_DUR=$DURATION ;; esac
+              set +e
+              make perf-reports-load 2>&1 | tee loadtest.log
+              rc=${PIPESTATUS[0]}
+              set -e
+              out=$(ls -d loadtest/out/m2-* | tail -1)
+              title="Thử tải báo cáo M6 (BC05)"
             elif [ "$MODE" = carrier ]; then
               # Task 139: bài thử tải webhook hãng M3; chạy khói (có thời lượng) thì số vận đơn = 20 tin/giây × giây / 6.
               case "$SPEC" in *:*)
@@ -296,7 +315,7 @@ jobs:
             ;;
           esac
           { echo "### $title: $SPEC"; cat "$out/report.md" 2>/dev/null || tail -60 loadtest.log; } >> "$GITHUB_STEP_SUMMARY"
-          for f in chaos.log chaos.csv live.csv k6-live.txt k6-staff.txt k6-search.txt k6-orders.txt k6-orders.log seedperf.log db-size.txt; do [ -f "$out/$f" ] && { echo "== $f"; cat "$out/$f"; }; done
+          for f in chaos.log chaos.csv live.csv k6-live.txt k6-staff.txt k6-search.txt k6-orders.txt k6-orders.log k6-reports.txt k6-reports.log crm-report-sessions.csv seedperf.log db-size.txt; do [ -f "$out/$f" ] && { echo "== $f"; cat "$out/$f"; }; done
           for f in k6.txt loadkit.log fakecarrier.log; do [ -f "$out/$f" ] && { echo "== $f"; tail -100 "$out/$f"; }; done
           for d in "$out"/*/; do [ -f "$d/k6.txt" ] && { echo "== $d k6"; cat "$d/k6.txt"; tail -20 "$d/k6.log"; }; done
           if [ "$rc" != 0 ]; then for r in ingest api worker; do [ -f "$out/$r.log" ] || continue; echo "== $r.log (đuôi)"; grep -v webcache "$out/$r.log" | tail -30; done; fi

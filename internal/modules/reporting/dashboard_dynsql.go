@@ -45,6 +45,28 @@ const cellBranch = `(WITH order_set AS (
 	FROM order_set os%s
 	GROUP BY 2)`
 
+// placedTrioBranch là nhánh chung của ba ô Placed, Active, Cancelled (cùng một tập đơn lên trong kỳ; Active, Cancelled
+// chỉ khác điều kiện trạng thái hiện tại của đơn, đúng quy tắc metricRules): quét tập một lần (order_set), nhóm theo kênh
+// với số FILTER, rồi tách thành ba hàng (Metric, kênh); kênh không có đơn của ô thì không có hàng, như nhánh riêng.
+// Tham số: %s thân tập, %[2]s Metric placed, %[3]s khóa unknown, %[4]s Metric placed_active, %[5]s Metric cancelled.
+const placedTrioBranch = `(WITH order_set AS (
+	%s
+), g AS (
+	SELECT coalesce(os.channel, %[3]s::text) AS ch,
+		count(*)::bigint AS n, coalesce(sum(os.goods_amount), 0)::bigint AS gs, coalesce(sum(os.shipping_fee_charged), 0)::bigint AS ss,
+		count(*) FILTER (WHERE os.status <> 'cancelled')::bigint AS an,
+		coalesce(sum(os.goods_amount) FILTER (WHERE os.status <> 'cancelled'), 0)::bigint AS ag,
+		coalesce(sum(os.shipping_fee_charged) FILTER (WHERE os.status <> 'cancelled'), 0)::bigint AS asum,
+		count(*) FILTER (WHERE os.status = 'cancelled')::bigint AS cn,
+		coalesce(sum(os.goods_amount) FILTER (WHERE os.status = 'cancelled'), 0)::bigint AS cg,
+		coalesce(sum(os.shipping_fee_charged) FILTER (WHERE os.status = 'cancelled'), 0)::bigint AS cs
+	FROM order_set os
+	GROUP BY 1
+)
+	SELECT %[2]s::text, g.ch, g.n, g.gs, g.ss, 0::bigint FROM g
+	UNION ALL SELECT %[4]s::text, g.ch, g.an, g.ag, g.asum, 0::bigint FROM g WHERE g.an > 0
+	UNION ALL SELECT %[5]s::text, g.ch, g.cn, g.cg, g.cs, 0::bigint FROM g WHERE g.cn > 0)`
+
 // dayBranch là một nhánh của câu theo ngày: tập order_set, Metric, ngày giờ VN của mốc (UTC+7 cố định như reporting.VN),
 // số đơn, doanh số, ship; %s lần lượt: thân tập, tham số Metric.
 const dayBranch = `(WITH order_set AS (
@@ -55,15 +77,24 @@ const dayBranch = `(WITH order_set AS (
 	FROM order_set os
 	GROUP BY 2)`
 
-// dashboardSQL dựng một câu cho mọi ô số: mỗi ô một nhánh cellBranch nối UNION ALL, tập của nhánh dựng bằng
-// orderSetSelect (thân của orderSet) với Metric của ô. Nhánh customer_returned cộng thêm tiền hoàn của các phiếu khách
+// dashboardSQL dựng một câu cho mọi ô số: mỗi ô một nhánh cellBranch nối UNION ALL (riêng ba ô Placed, Active, Cancelled
+// chung một nhánh placedTrioBranch: cùng một tập đơn), tập của nhánh dựng bằng orderSetSelect (thân của orderSet) với
+// Metric của ô. Nhánh customer_returned cộng thêm tiền hoàn của các phiếu khách
 // trả nhận trong kỳ (cùng điều kiện anchorSQL của tập).
 func dashboardSQL(s DataScope, p Period, b *sqlBuilder) (string, error) {
 	parts := make([]string, 0, len(dashboardCellSet))
 	for _, c := range dashboardCellSet {
+		if c.m == MetricPlacedActive || c.m == MetricCancelled {
+			continue // cùng tập với MetricPlaced: một lần quét cho ba ô (placedTrioBranch)
+		}
 		sel, err := orderSetSelect(s, OrderFilter{Period: p, Basis: c.basis}, c.m, nil, b)
 		if err != nil {
 			return "", err
+		}
+		if c.m == MetricPlaced {
+			parts = append(parts, fmt.Sprintf(placedTrioBranch, sel, b.Arg(string(MetricPlaced)), b.Arg(UnknownKey),
+				b.Arg(string(MetricPlacedActive)), b.Arg(string(MetricCancelled))))
+			continue
 		}
 		refund, join := "0::bigint", ""
 		if c.m == MetricCustomerReturned {

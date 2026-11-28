@@ -139,3 +139,34 @@ func TestBulk(t *testing.T) {
 		}
 	}
 }
+
+// BulkStock dựng đúng số biến thể, số dòng sổ, số dư bằng tổng sổ, và bản chụp từng ngày khớp số ngày; số liệu chụp
+// ngày cuối bằng số dư.
+func TestBulkStock(t *testing.T) {
+	t.Parallel()
+	st := testkit.OpenStaff(t)
+	tenant := st.Tenant(t, "a")
+	seed := reportseed.New(t, st.Owner, tenant)
+	wh := seed.BulkStock(40, 400, 5, time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC))
+	for _, c := range []struct {
+		name, q string
+		want    int64
+	}{
+		{"biến thể", `SELECT count(*) FROM catalog.variants WHERE barcode LIKE 'PF%'`, 40},
+		{"dòng sổ", `SELECT count(*) FROM inventory.stock_ledger WHERE step = 'bulk'`, 400},
+		{"số dư lệch tổng sổ", `SELECT count(*) FROM inventory.stock_balances b WHERE b.on_hand <>
+			(SELECT sum(delta) FROM inventory.stock_ledger l WHERE l.variant_id = b.variant_id AND l.bucket = 'on_hand')`, 0},
+		{"ngày chụp", `SELECT count(*) FROM reporting.stock_snapshot_days`, 5},
+		{"dòng chụp", `SELECT count(*) FROM reporting.stock_daily_snapshots`, 200},
+		{"chụp ngày cuối khác số dư", `SELECT count(*) FROM reporting.stock_daily_snapshots s JOIN inventory.stock_balances b
+			ON b.variant_id = s.variant_id WHERE s.day = '2026-11-14' AND s.on_hand <> b.on_hand`, 0},
+		{"dòng sổ ngoài kỳ dựng", `SELECT count(*) FROM inventory.stock_ledger WHERE created_at < '2026-11-09T17:00:00Z' OR created_at >= '2026-11-14T17:00:00Z'`, 0},
+	} {
+		if got := count(t, st, tenant, c.q); got != c.want {
+			t.Errorf("%s = %d, mong %d", c.name, got, c.want)
+		}
+	}
+	if wh == uuid.Nil {
+		t.Error("kho rỗng")
+	}
+}

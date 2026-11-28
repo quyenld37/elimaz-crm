@@ -65,17 +65,24 @@ type snapResult struct {
 	Rows int      `json:"rows"`
 }
 
-// run chạy một lượt chụp bằng crm_app trong ngữ cảnh tenant (như worker) và trả kết quả.
-func (e *snapEnv) run(t *testing.T, h *reporting.SnapshotHandler) snapResult {
+// runSnapshotJob chạy một lượt chụp bằng crm_app trong ngữ cảnh tenant (như worker), trả kết quả thô.
+func runSnapshotJob(t *testing.T, app *db.DB, tenant uuid.UUID, h *reporting.SnapshotHandler) json.RawMessage {
 	t.Helper()
 	var out json.RawMessage
-	if err := tenancy.WithTenant(t.Context(), e.s.App, e.tenant, func(tx pgx.Tx) error {
+	if err := tenancy.WithTenant(t.Context(), app, tenant, func(tx pgx.Tx) error {
 		var err error
-		out, err = h.Handle(t.Context(), queue.Job{ID: uuid.New(), TenantID: &e.tenant, Kind: reporting.SnapshotKindName}, tx)
+		out, err = h.Handle(t.Context(), queue.Job{ID: uuid.New(), TenantID: &tenant, Kind: reporting.SnapshotKindName}, tx)
 		return err //nolint:wrapcheck // test
 	}); err != nil {
 		t.Fatalf("chụp tồn: %v", err)
 	}
+	return out
+}
+
+// run chạy một lượt chụp bằng crm_app trong ngữ cảnh tenant (như worker) và trả kết quả.
+func (e *snapEnv) run(t *testing.T, h *reporting.SnapshotHandler) snapResult {
+	t.Helper()
+	out := runSnapshotJob(t, e.s.App, e.tenant, h)
 	var r snapResult
 	if err := json.Unmarshal(out, &r); err != nil {
 		t.Fatalf("kết quả %s: %v", out, err)
