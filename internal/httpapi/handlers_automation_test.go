@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 func autoHideBody(mode string, version int) string {
@@ -20,6 +21,7 @@ func autoHideBody(mode string, version int) string {
 func TestAutomationRulesAPI(t *testing.T) {
 	t.Parallel()
 	e := newAssignAPIEnv(t)
+	e.openPages() // từ M7 bật quy tắc chỉ khi Page đã mở gửi (Task 267)
 	base := "/api/v1/channels/" + e.page1.String() + "/automation-rules"
 	code, s := e.do(http.MethodGet, base, cvAn, "", "")
 	items, _ := s["items"].([]any)
@@ -80,6 +82,7 @@ func greetingBody(buttons []string, version int) string {
 func TestGreetingRuleAPI(t *testing.T) {
 	t.Parallel()
 	e := newAssignAPIEnv(t)
+	e.openPages()
 	path := "/api/v1/channels/" + e.page1.String() + "/automation-rules/greeting"
 	fourteen := make([]string, 14)
 	for i := range fourteen {
@@ -95,4 +98,14 @@ func TestGreetingRuleAPI(t *testing.T) {
 	if code != http.StatusOK || s["version"] != float64(1) || len(qrs) != 2 {
 		t.Fatalf("lưu: %d %v", code, s)
 	}
+}
+
+// openPages đặt hai Page của môi trường đã mở gửi (enabled có live_since), như sau goLivePage (Task 267): từ M7 bật quy
+// tắc tự động trên Page chỉ xem bị chặn (page_read_only).
+func (e *assignAPIEnv) openPages() {
+	e.t.Helper()
+	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(e.t.Context(), `UPDATE channel.channel_accounts SET send_mode = 'enabled', live_since = now()`)
+		return err //nolint:wrapcheck // test
+	})
 }

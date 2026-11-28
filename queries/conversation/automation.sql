@@ -38,6 +38,30 @@ SET config     = EXCLUDED.config,
 WHERE conversation.automation_rules.version = @expected_version::int
 RETURNING id, channel_account_id, kind, config, enabled, version, updated_at;
 
+-- name: LockRulesByKinds :many
+-- Mở gửi (Task 267): khóa các quy tắc đã lưu của Page theo loại, theo id tăng dần (ADR-46 nhóm 6, sau tài khoản kênh).
+SELECT id, kind
+FROM conversation.automation_rules
+WHERE channel_account_id = @channel_account_id
+  AND kind = ANY(@kinds::text[])
+ORDER BY id
+FOR UPDATE;
+
+-- name: LockEnabledRules :many
+-- Trả về chỉ xem (Task 267): khóa mọi quy tắc đang bật của Page, theo id tăng dần.
+SELECT id, kind
+FROM conversation.automation_rules
+WHERE channel_account_id = @channel_account_id
+  AND enabled
+ORDER BY id
+FOR UPDATE;
+
+-- name: SetRulesEnabled :exec
+-- Bật hay tắt các quy tắc đã khóa (ids); version + 1.
+UPDATE conversation.automation_rules
+SET enabled = @enabled, version = version + 1, updated_by = @updated_by, updated_at = @now::timestamptz
+WHERE id = ANY(@ids::uuid[]);
+
 -- name: InsertAutomationRun :one
 -- Ghi lượt chạy của quy tắc với sự kiện external_ref; đã có lượt (xử lý lại) → không dòng nào (pgx.ErrNoRows).
 INSERT INTO conversation.automation_runs (tenant_id, rule_id, external_ref, subject_ref, outcome)

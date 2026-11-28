@@ -223,18 +223,15 @@ func TestAccounts_StatusAndBlocked(t *testing.T) {
 	}
 }
 
-// SetSendMode: version khớp → đổi, version+1, một dòng audit changed_fields {send_mode}, một báo hiệu channel.status
-// theo Page, chuyển sang enabled ghi đúng một lệnh cảnh báo; version cũ → ErrVersionConflict, không đổi gì; giá trị
-// lạ → ErrInvalidSendMode; cùng giá trị → không đổi, không audit.
+// SetSendMode (từ M7, Task 267): sang enabled → ErrUseGoLive, không đổi gì (bật gửi chỉ qua mở gửi); về read_only khi
+// version khớp → đổi, version+1, live_since NULL, một dòng audit changed_fields {send_mode}, một báo hiệu channel.status
+// theo Page, không lệnh cảnh báo; version cũ → ErrVersionConflict; giá trị lạ → ErrInvalidSendMode; cùng giá trị →
+// không đổi, không audit.
 func TestWriter_SetSendMode(t *testing.T) {
 	t.Parallel()
 	e := newChEnv(t)
-	id := e.staff.ChannelAccount(t, e.tenant, "fakechat", "p-1", "P")
-	user := e.staff.User(t, e.tenant, "chu@elimaz.test", "active")
-	actor := identity.AuthUser{TenantID: e.tenant, UserID: user}
-	bus := &realtimetest.RecordingBus{}
-	w := channel.Writer{Realtime: bus, RequestID: "req-1"}
-	ctx := t.Context()
+	p := e.newPageEnv("req-1")
+	id, actor, bus, w, ctx := p.id, p.actor, p.bus, p.w, t.Context()
 	set := func(mode string, ver int32) (channel.ChannelAccount, error) {
 		var a channel.ChannelAccount
 		err := e.in(ctx, func(tx pgx.Tx) (err error) {
@@ -243,31 +240,42 @@ func TestWriter_SetSendMode(t *testing.T) {
 		})
 		return a, err
 	}
-	a, err := set(channel.SendModeEnabled, 1)
-	if err != nil || a.SendMode != channel.SendModeEnabled || a.Version != 2 {
-		t.Fatalf("SetSendMode = %+v, %v", a, err)
+	if _, err := set(channel.SendModeEnabled, 1); !errors.Is(err, channel.ErrUseGoLive) {
+		t.Fatalf("sang enabled: %v, muốn ErrUseGoLive", err)
 	}
+	if a := e.account(id); a.SendMode != channel.SendModeReadOnly || a.Version != 1 || a.LiveSince != nil {
+		t.Fatalf("sau ErrUseGoLive: %+v", a)
+	}
+	// Page đang enabled có live_since (dựng bằng SQL như sau khi mở gửi).
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE channel.channel_accounts SET send_mode = 'enabled', live_since = now(), version = 2 WHERE id = $1`, id)
+		return err //nolint:wrapcheck // test
+	})
 	if _, err := set(channel.SendModeReadOnly, 1); !errors.Is(err, channel.ErrVersionConflict) {
 		t.Fatalf("version cũ: %v", err)
 	}
 	if _, err := set("lạ", 2); !errors.Is(err, channel.ErrInvalidSendMode) {
 		t.Fatalf("chế độ lạ: %v", err)
 	}
-	if _, err := e.setNoop(w, id, actor); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := e.inErr(ctx, func(tx pgx.Tx) error {
-		_, err := w.SetSendMode(ctx, tx, uuid.New(), channel.SendModeEnabled, 1, actor)
+		_, err := w.SetSendMode(ctx, tx, uuid.New(), channel.SendModeReadOnly, 1, actor)
 		return err //nolint:wrapcheck // test
 	}); !errors.Is(err, channel.ErrAccountNotFound) {
 		t.Fatalf("không có tài khoản: %v", err)
+	}
+	a, err := set(channel.SendModeReadOnly, 2)
+	if err != nil || a.SendMode != channel.SendModeReadOnly || a.Version != 3 || a.LiveSince != nil {
+		t.Fatalf("về read_only = %+v, %v", a, err)
+	}
+	if _, err := e.setNoop(w, id, actor); err != nil {
+		t.Fatal(err)
 	}
 	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs WHERE action = 'channel.send_mode_changed'
 		AND entity_id = $1 AND changed_fields = '{send_mode}' AND request_id = 'req-1'`, id.String()); n != 1 {
 		t.Fatalf("audit = %d dòng, muốn 1", n)
 	}
-	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM platform.jobs WHERE kind = $1`, channel.SendModeAlertKind); n != 1 {
-		t.Fatalf("lệnh cảnh báo = %d, muốn 1", n)
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM platform.jobs WHERE kind = $1`, channel.SendModeAlertKind); n != 0 {
+		t.Fatalf("lệnh cảnh báo = %d, muốn 0 (về read_only không cảnh báo)", n)
 	}
 	sig := bus.Signals()
 	want := realtime.Signal{
@@ -277,13 +285,6 @@ func TestWriter_SetSendMode(t *testing.T) {
 	if len(sig) != 1 || sig[0].Topic != want.Topic || sig[0].Requires != want.Requires || *sig[0].Scope != *want.Scope ||
 		sig[0].Entity != want.Entity || sig[0].TenantID != e.tenant {
 		t.Fatalf("báo hiệu = %+v", sig)
-	}
-	// Về read_only: không thêm lệnh cảnh báo.
-	if a, err := set(channel.SendModeReadOnly, 2); err != nil || a.Version != 3 {
-		t.Fatalf("về read_only: %+v %v", a, err)
-	}
-	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM platform.jobs WHERE kind = $1`, channel.SendModeAlertKind); n != 1 {
-		t.Fatalf("lệnh cảnh báo sau khi về read_only = %d, muốn 1", n)
 	}
 }
 

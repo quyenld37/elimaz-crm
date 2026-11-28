@@ -102,42 +102,52 @@ func TestChannelAPI_ListByScope(t *testing.T) {
 	}
 }
 
-// Đổi chế độ gửi: thiếu channel.manage → 403; owner → 200 version+1, một audit {send_mode}, một lệnh cảnh báo, một báo
-// hiệu channel.status; gửi lại cùng khóa → Idempotent-Replayed, không thêm gì; version cũ → 409; Page không có → 404.
+// Đổi chế độ gửi (từ M7, Task 267): thiếu channel.manage → 403; sang enabled → 409 use_go_live, không đổi gì (bật gửi
+// chỉ qua goLivePage); Page đang enabled về read_only → 200 version+1, live_since NULL, một audit {send_mode}, không lệnh
+// cảnh báo, một báo hiệu channel.status; gửi lại cùng khóa → Idempotent-Replayed; version cũ → 409; Page không có → 404.
 func TestChannelAPI_SetSendMode(t *testing.T) {
 	t.Parallel()
 	e := newChAPIEnv(t)
 	path := "/api/v1/channels/" + e.pageA.String() + "/send-mode"
-	body := `{"mode":"enabled","expectedVersion":1}`
-	expect(t, "sale không có channel.manage", serveAs(e.srv, e.keys, http.MethodPut, path, chReaderA, "k0", body),
-		http.StatusForbidden, "forbidden")
-	rec := serveAs(e.srv, e.keys, http.MethodPut, path, chOwner, "k1", body)
+	expect(t, "sale không có channel.manage", serveAs(e.srv, e.keys, http.MethodPut, path, chReaderA, "k0",
+		`{"mode":"enabled","expectedVersion":1}`), http.StatusForbidden, "forbidden")
+	expect(t, "sang enabled", serveAs(e.srv, e.keys, http.MethodPut, path, chOwner, "k1", `{"mode":"enabled","expectedVersion":1}`),
+		http.StatusConflict, "use_go_live")
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error { // Page đang enabled như sau khi mở gửi
+		_, err := tx.Exec(t.Context(), `UPDATE channel.channel_accounts SET send_mode = 'enabled', live_since = now() WHERE id = $1`, e.pageA)
+		return err //nolint:wrapcheck // test
+	})
+	body := `{"mode":"read_only","expectedVersion":1}`
+	rec := serveAs(e.srv, e.keys, http.MethodPut, path, chOwner, "k2", body)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("owner: %d %s", rec.Code, rec.Body.String())
 	}
-	if got := decodeJSON(t, rec); got["sendMode"] != "enabled" || got["version"] != float64(2) {
+	if got := decodeJSON(t, rec); got["sendMode"] != "read_only" || got["version"] != float64(2) {
 		t.Fatalf("kết quả = %v", got)
 	}
-	again := serveAs(e.srv, e.keys, http.MethodPut, path, chOwner, "k1", body)
+	again := serveAs(e.srv, e.keys, http.MethodPut, path, chOwner, "k2", body)
 	if again.Code != http.StatusOK || again.Header().Get("Idempotent-Replayed") != "true" {
 		t.Fatalf("gửi lại cùng khóa: %d %v", again.Code, again.Header())
 	}
-	expect(t, "version cũ", serveAs(e.srv, e.keys, http.MethodPut, path, chOwner, "k2", body), http.StatusConflict, "version_conflict")
+	expect(t, "version cũ", serveAs(e.srv, e.keys, http.MethodPut, path, chOwner, "k3", body), http.StatusConflict, "version_conflict")
 	expect(t, "Page không có", serveAs(e.srv, e.keys, http.MethodPut, "/api/v1/channels/"+uuid.NewString()+"/send-mode",
-		chOwner, "k3", body), http.StatusNotFound, "not_found")
+		chOwner, "k4", body), http.StatusNotFound, "not_found")
 	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs WHERE action = 'channel.send_mode_changed'
 		AND entity_id = $1 AND changed_fields = '{send_mode}'`, e.pageA.String()); n != 1 {
 		t.Fatalf("audit = %d", n)
 	}
-	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM platform.jobs WHERE kind = $1`, channel.SendModeAlertKind); n != 1 {
+	if n := e.alertJobs(); n != 0 {
 		t.Fatalf("lệnh cảnh báo = %d", n)
+	}
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM channel.channel_accounts WHERE id = $1 AND live_since IS NULL`, e.pageA); n != 1 {
+		t.Fatalf("live_since chưa về NULL")
 	}
 	sig := e.bus.Signals()
 	if len(sig) != 1 || sig[0].Topic != "channel.status" || sig[0].Scope == nil || sig[0].Scope.ID != e.pageA.String() {
 		t.Fatalf("báo hiệu = %+v", sig)
 	}
 	_, items, _ := e.list(chReaderA)
-	if a, _ := items[0].(map[string]any); a["sendMode"] != "enabled" || a["version"] != float64(2) {
+	if a, _ := items[0].(map[string]any); a["sendMode"] != "read_only" || a["version"] != float64(2) {
 		t.Fatalf("sau khi đổi = %v", a)
 	}
 }

@@ -54,7 +54,7 @@ func ListAutomationRules(ctx context.Context, tx pgx.Tx, actor identity.AuthUser
 }
 
 // UpdateAutomationRule bật, tắt, sửa quy tắc loại kind của Page pageID khi expectedVersion khớp (0: chưa có dòng) —
-// cần conversation.settings trên Page. Lỗi: ErrInvalidInput (loại lạ, cấu hình sai, config.kind khác kind), ErrVersionConflict, ErrNotFound,
+// cần conversation.settings trên Page; bật (enabled) khi Page còn read_only → ErrPageReadOnly (từ M7; tắt vẫn được). Lỗi: ErrInvalidInput (loại lạ, cấu hình sai, config.kind khác kind), ErrVersionConflict, ErrNotFound,
 // channel.ErrAccountNotFound. Audit conversation.automation_rule_updated (loại, cờ bật, chế độ ẩn, số bài ngoại lệ;
 // không chép chữ cấu hình), báo hiệu conversation.changed thực thể automation_rule.
 func (w Writer) UpdateAutomationRule(ctx context.Context, tx pgx.Tx, actor identity.AuthUser, pageID uuid.UUID,
@@ -62,6 +62,15 @@ func (w Writer) UpdateAutomationRule(ctx context.Context, tx pgx.Tx, actor ident
 ) (AutomationRule, error) {
 	if err := requirePage(ctx, tx, actor, permSettings, pageID); err != nil {
 		return AutomationRule{}, err
+	}
+	if enabled { // bật chỉ khi Page đã mở gửi; khóa tài khoản (nhóm 3) trước quy tắc (nhóm 6) để không lệch với trả về chỉ xem
+		acc, err := channel.LockedAccount(ctx, tx, pageID)
+		if err != nil {
+			return AutomationRule{}, err //nolint:wrapcheck // channel đã bọc
+		}
+		if acc.SendMode != channel.SendModeEnabled {
+			return AutomationRule{}, ErrPageReadOnly
+		}
 	}
 	before, after, err := automation.SaveRule(ctx, tx, pageID, kind, enabled, config, expectedVersion, actor.UserID)
 	switch {

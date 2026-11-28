@@ -129,6 +129,10 @@ func TestFollowUpsAPI_LastStaffSnippet(t *testing.T) {
 func TestFollowUpsAPI_RuleNeedsTemplate(t *testing.T) {
 	t.Parallel()
 	e := newChAPIEnv(t)
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error { // Page đã mở gửi: từ M7 bật quy tắc trên Page chỉ xem bị chặn
+		_, err := tx.Exec(t.Context(), `UPDATE channel.channel_accounts SET send_mode = 'enabled', live_since = now()`)
+		return err //nolint:wrapcheck // test
+	})
 	path := "/api/v1/channels/" + e.pageA.String() + "/automation-rules/follow_up"
 	body := func(enabled string) string {
 		return `{"enabled":` + enabled + `,"config":{"kind":"follow_up","afterHours":3,"templateId":"` + uuid.NewString() +

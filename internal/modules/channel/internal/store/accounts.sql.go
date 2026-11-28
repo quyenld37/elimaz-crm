@@ -30,7 +30,7 @@ func (q *Queries) ClearCredentials(ctx context.Context, id uuid.UUID) (int64, er
 const getAccount = `-- name: GetAccount :one
 
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
-    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version
+    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since
 FROM channel.channel_accounts
 WHERE id = $1
 `
@@ -53,6 +53,7 @@ type GetAccountRow struct {
 	LastFeedAt        *time.Time
 	BlockedUntil      *time.Time
 	Version           int32
+	LiveSince         *time.Time
 }
 
 // Tài khoản kênh (kế hoạch M4, Task 145). Mọi câu chạy trong tx tenant của bên gọi (RLS). Không câu đọc nào trả
@@ -78,13 +79,14 @@ func (q *Queries) GetAccount(ctx context.Context, id uuid.UUID) (GetAccountRow, 
 		&i.LastFeedAt,
 		&i.BlockedUntil,
 		&i.Version,
+		&i.LiveSince,
 	)
 	return i, err
 }
 
 const getAccountByExternal = `-- name: GetAccountByExternal :one
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
-    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version
+    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since
 FROM channel.channel_accounts
 WHERE channel = $1 AND external_id = $2
 `
@@ -112,6 +114,7 @@ type GetAccountByExternalRow struct {
 	LastFeedAt        *time.Time
 	BlockedUntil      *time.Time
 	Version           int32
+	LiveSince         *time.Time
 }
 
 func (q *Queries) GetAccountByExternal(ctx context.Context, arg GetAccountByExternalParams) (GetAccountByExternalRow, error) {
@@ -135,6 +138,7 @@ func (q *Queries) GetAccountByExternal(ctx context.Context, arg GetAccountByExte
 		&i.LastFeedAt,
 		&i.BlockedUntil,
 		&i.Version,
+		&i.LiveSince,
 	)
 	return i, err
 }
@@ -173,7 +177,7 @@ func (q *Queries) GetCredentials(ctx context.Context, id uuid.UUID) (GetCredenti
 
 const listAccounts = `-- name: ListAccounts :many
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
-    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version
+    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since
 FROM channel.channel_accounts
 WHERE $1::boolean OR id = ANY($2::uuid[])
 ORDER BY name, id
@@ -202,6 +206,7 @@ type ListAccountsRow struct {
 	LastFeedAt        *time.Time
 	BlockedUntil      *time.Time
 	Version           int32
+	LiveSince         *time.Time
 }
 
 // all_accounts = true: mọi tài khoản; không thì chỉ các id trong ids (rỗng → không dòng nào).
@@ -232,6 +237,7 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]L
 			&i.LastFeedAt,
 			&i.BlockedUntil,
 			&i.Version,
+			&i.LiveSince,
 		); err != nil {
 			return nil, err
 		}
@@ -245,7 +251,7 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]L
 
 const lockAccount = `-- name: LockAccount :one
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
-    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version
+    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since
 FROM channel.channel_accounts
 WHERE id = $1
 FOR UPDATE
@@ -269,6 +275,7 @@ type LockAccountRow struct {
 	LastFeedAt        *time.Time
 	BlockedUntil      *time.Time
 	Version           int32
+	LiveSince         *time.Time
 }
 
 // Khóa dòng trước khi so version (ADR-46 nhóm 3, bảng đầu nhóm).
@@ -293,6 +300,7 @@ func (q *Queries) LockAccount(ctx context.Context, id uuid.UUID) (LockAccountRow
 		&i.LastFeedAt,
 		&i.BlockedUntil,
 		&i.Version,
+		&i.LiveSince,
 	)
 	return i, err
 }
@@ -419,7 +427,7 @@ func (q *Queries) SetHumanAgent(ctx context.Context, arg SetHumanAgentParams) (i
 
 const setSendMode = `-- name: SetSendMode :one
 UPDATE channel.channel_accounts
-SET send_mode = $1, version = version + 1, updated_at = now()
+SET send_mode = $1, live_since = NULL, version = version + 1, updated_at = now()
 WHERE id = $2
 RETURNING version
 `
@@ -429,6 +437,7 @@ type SetSendModeParams struct {
 	ID       uuid.UUID
 }
 
+// Chỉ dùng cho về read_only (M7: bật gửi qua SwitchSendMode): live_since về NULL.
 func (q *Queries) SetSendMode(ctx context.Context, arg SetSendModeParams) (int32, error) {
 	row := q.db.QueryRow(ctx, setSendMode, arg.SendMode, arg.ID)
 	var version int32
@@ -469,6 +478,36 @@ type SetTokenCheckedParams struct {
 // Mốc kiểm sức khỏe gần nhất (Task 150); không tăng version.
 func (q *Queries) SetTokenChecked(ctx context.Context, arg SetTokenCheckedParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setTokenChecked, arg.CheckedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const switchSendMode = `-- name: SwitchSendMode :execrows
+UPDATE channel.channel_accounts
+SET send_mode = $1,
+    live_since = CASE WHEN $1::text = 'enabled' THEN $2::timestamptz ELSE NULL END,
+    version = version + 1, updated_at = $2::timestamptz
+WHERE id = $3 AND send_mode = $4
+`
+
+type SwitchSendModeParams struct {
+	ToMode   string
+	Now      time.Time
+	ID       uuid.UUID
+	FromMode string
+}
+
+// Đổi chế độ gửi có điều kiện chế độ nguồn (0 dòng: không đúng chế độ nguồn). Sang enabled đặt live_since = now (mốc
+// của bên gọi); sang read_only đặt NULL.
+func (q *Queries) SwitchSendMode(ctx context.Context, arg SwitchSendModeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, switchSendMode,
+		arg.ToMode,
+		arg.Now,
+		arg.ID,
+		arg.FromMode,
+	)
 	if err != nil {
 		return 0, err
 	}

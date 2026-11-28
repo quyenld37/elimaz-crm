@@ -206,6 +206,8 @@ func domainErrorSnapshot() []snapshotCase {
 		{"channel.ErrAccountNotFound", channel.ErrAccountNotFound, http.StatusNotFound, "not_found"},
 		{"channel.ErrVersionConflict", channel.ErrVersionConflict, http.StatusConflict, "version_conflict"},
 		{"channel.ErrInvalidSendMode", channel.ErrInvalidSendMode, http.StatusBadRequest, "invalid_input"},
+		{"channel.ErrUseGoLive", channel.ErrUseGoLive, http.StatusConflict, "use_go_live"},
+		{"channel.ErrModeMismatch", channel.ErrModeMismatch, http.StatusConflict, "mode_mismatch"},
 		{"channel.ErrOAuthStateInvalid", channel.ErrOAuthStateInvalid, http.StatusBadRequest, "oauth_state_invalid"},
 		{"channel.ErrPageNotAccessible", channel.ErrPageNotAccessible, http.StatusUnprocessableEntity, "page_not_accessible"},
 		{"channel.ErrPageConnectedElsewhere", channel.ErrPageConnectedElsewhere, http.StatusConflict, "page_connected_elsewhere"},
@@ -238,6 +240,10 @@ func domainErrorSnapshot() []snapshotCase {
 		// Gửi tin (M4, Task 156).
 		{"conversation.ErrSendInvalid", conversation.ErrSendInvalid, http.StatusBadRequest, "invalid_input"},
 		{"conversation.ErrChannelReadOnly", conversation.ErrChannelReadOnly, http.StatusConflict, "channel_read_only"},
+		// Mở gửi từng Page (M7, Task 267).
+		{"conversation.ErrPageReadOnly", conversation.ErrPageReadOnly, http.StatusConflict, "page_read_only"},
+		{"conversation.ErrOldToolNotConfirmed", conversation.ErrOldToolNotConfirmed, http.StatusUnprocessableEntity, "old_tool_not_confirmed"},
+		{"conversation.ErrRuleNotConfigured", conversation.ErrRuleNotConfigured, http.StatusUnprocessableEntity, "rule_not_configured"},
 		{"conversation.ErrAttachmentNotReady", conversation.ErrAttachmentNotReady, http.StatusUnprocessableEntity, "attachment_not_ready"},
 		{"conversation.ErrAttachmentRejected", conversation.ErrAttachmentRejected, http.StatusUnprocessableEntity, "attachment_rejected"},
 		{"conversation.ErrInvalidStatus", conversation.ErrInvalidStatus, http.StatusUnprocessableEntity, "invalid_input"},

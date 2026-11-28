@@ -37,6 +37,8 @@ const (
 	OutcomeSkippedPolicy   Outcome = "skipped_policy"
 	OutcomeSkippedReadOnly Outcome = "skipped_read_only"
 	OutcomeSkippedLive     Outcome = "skipped_live"
+	// OutcomeSkippedBeforeLive: sự kiện xảy ra trước lúc Page được mở gửi (channel_accounts.live_since, Task 267, Q16).
+	OutcomeSkippedBeforeLive Outcome = "skipped_before_live"
 )
 
 // TriggerCommentCreated là Trigger.Kind của comment khách mới.
@@ -69,7 +71,8 @@ func Skip(o Outcome) error { return &skipError{outcome: o} }
 
 // Run chạy quy tắc rule với sự kiện t trong tx của sự kiện (kế hoạch M4, Task 165; 04 mục 5.3, 05 mục 3). Cổng theo
 // thứ tự: quy tắc tắt → OutcomeNone (không ghi); FromPage hoặc IsHistory → OutcomeNone (chống vòng lặp, ADR-13); sự
-// kiện cũ hơn automation_max_age_minutes của Page → skipped_stale; Page read_only → skipped_read_only; quy tắc gửi tin
+// kiện cũ hơn automation_max_age_minutes của Page → skipped_stale; Page read_only → skipped_read_only; sự kiện xảy ra
+// trước live_since của Page (lúc mở gửi) → skipped_before_live (không bao giờ chạy lại: lượt đã ghi); quy tắc gửi tin
 // (không phải ẩn) và khách do_not_contact → skipped_dnc; rồi chèn lượt (ON CONFLICT DO NOTHING: đã có → dừng,
 // OutcomeAlreadyRun); cổng bỏ qua cũng ghi lượt. Qua mọi cổng: gọi act (ghi lệnh trong tx) rồi gắn mã lệnh vào lượt
 // (enqueued); act trả Skip(o) → lượt thành o. Lỗi của act, database: trả lên (tx lùi, sự kiện chạy lại).
@@ -123,6 +126,8 @@ func gateOutcome(ctx context.Context, tx pgx.Tx, d deps.Deps, rule Rule, t Trigg
 		return OutcomeSkippedStale, nil
 	case t.Account.SendMode != channel.SendModeEnabled:
 		return OutcomeSkippedReadOnly, nil
+	case t.Account.LiveSince != nil && t.OccurredAt.Before(*t.Account.LiveSince):
+		return OutcomeSkippedBeforeLive, nil
 	case rule.Kind == KindAutoHide || t.CustomerID == uuid.Nil:
 		return OutcomeEnqueued, nil
 	}

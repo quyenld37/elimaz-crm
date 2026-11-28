@@ -14,6 +14,8 @@ const (
 	codeOAuthStateInvalid      = "oauth_state_invalid"
 	codePageNotAccessible      = "page_not_accessible"
 	codePageConnectedElsewhere = "page_connected_elsewhere"
+	codeUseGoLive              = "use_go_live"   // bật gửi chỉ qua goLivePage (Task 267)
+	codeModeMismatch           = "mode_mismatch" // Page không ở chế độ nguồn của thao tác mở gửi, trả về (Task 267)
 )
 
 // channelError: không có tài khoản kênh → 404 not_found; version cũ → 409 version_conflict; chế độ gửi lạ (hợp đồng đã
@@ -26,6 +28,8 @@ func channelError(err error) (status int, code string, ok bool) {
 		{channel.ErrAccountNotFound, http.StatusNotFound, codeNotFound},
 		{channel.ErrVersionConflict, http.StatusConflict, codeVersionConflict},
 		{channel.ErrInvalidSendMode, http.StatusBadRequest, codeInvalidInput},
+		{channel.ErrUseGoLive, http.StatusConflict, codeUseGoLive},
+		{channel.ErrModeMismatch, http.StatusConflict, codeModeMismatch},
 		{channel.ErrOAuthStateInvalid, http.StatusBadRequest, codeOAuthStateInvalid},
 		{channel.ErrPageNotAccessible, http.StatusUnprocessableEntity, codePageNotAccessible},
 		{channel.ErrPageConnectedElsewhere, http.StatusConflict, codePageConnectedElsewhere},

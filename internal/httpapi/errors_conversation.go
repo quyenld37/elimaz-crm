@@ -26,6 +26,9 @@ const (
 	codeOpenDraftExists         = "open_draft_exists"              // khách đã có đơn nháp trong phiên (Task 172, LV09), kèm drafts
 	codeSellerMismatch          = "seller_mismatch"                // hàng không thuộc người bán của Page (Task 172, ADR-29)
 	codeConvCustomerMismatch    = "conversation_customer_mismatch" // khách của đơn ≠ khách của hội thoại (Task 501)
+	codePageReadOnly            = "page_read_only"                 // bật quy tắc tự động khi Page còn chỉ xem (Task 267)
+	codeOldToolNotConfirmed     = "old_tool_not_confirmed"         // mở gửi khi chưa xác nhận tắt tự động ở công cụ cũ (Task 267)
+	codeRuleNotConfigured       = "rule_not_configured"            // loại quy tắc chưa cấu hình cho Page (Task 267)
 )
 
 // conversationError đổi lỗi nghiệp vụ của hộp chat sang mã HTTP. ErrNotFound: không có, hay trên Page người gọi không
@@ -71,6 +74,9 @@ func sendErrorMappings() []errorMapping {
 		// gửi: thân chi tiết ở conversationDetail). Đường dẫn tệp đính kèm (Task 155) dùng cùng hai lỗi 422.
 		{conversation.ErrSendInvalid, http.StatusBadRequest, codeInvalidInput},
 		{conversation.ErrChannelReadOnly, http.StatusConflict, codeChannelReadOnly},
+		{conversation.ErrPageReadOnly, http.StatusConflict, codePageReadOnly},
+		{conversation.ErrOldToolNotConfirmed, http.StatusUnprocessableEntity, codeOldToolNotConfirmed},
+		{conversation.ErrRuleNotConfigured, http.StatusUnprocessableEntity, codeRuleNotConfigured},
 		{conversation.ErrAttachmentNotReady, http.StatusUnprocessableEntity, codeAttachmentNotReady},
 		{conversation.ErrAttachmentRejected, http.StatusUnprocessableEntity, codeAttachmentRejected},
 		// Đọc hộp chat, đổi trạng thái (Task 159): trạng thái lạ → 422 invalid_input.
