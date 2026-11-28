@@ -495,6 +495,7 @@ func Register(ctx context.Context, tx pgx.Tx, f NewFile) (uuid.UUID, error)
 func RegisterPrivateImage(ctx context.Context, tx pgx.Tx, q queue.JobQueue, in NewPrivateImage) (uuid.UUID, error)
 func RegisterPurpose(p Purpose)
 func ServerKey(tenantID, fileID uuid.UUID) string
+func SniffImageType(b []byte) string
 func TmpKey(tenantID, fileID uuid.UUID) string
 func VariantKey(sha256Hex string, preset, width int, format string) string
 func VerifyKind() queue.Kind
