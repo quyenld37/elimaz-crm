@@ -58,6 +58,35 @@ func (q *Queries) FallbackImportBySHA(ctx context.Context, fileSha256 string) (u
 	return id, err
 }
 
+const fallbackImportFilesToExpire = `-- name: FallbackImportFilesToExpire :many
+SELECT file_id
+FROM ord.fallback_imports
+WHERE status IN ('done', 'failed') AND finished_at < $1::timestamptz
+ORDER BY finished_at, id
+`
+
+// Tệp của các lô đã kết thúc trước @before (hạn giữ tệp có dữ liệu người nhận, mô hình đe dọa M7 B6). Số lô nhỏ (vài
+// lần mỗi sự cố) nên không phân trang; tệp đã đánh dấu xóa được bỏ qua ở Go (files.Status).
+func (q *Queries) FallbackImportFilesToExpire(ctx context.Context, before time.Time) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, fallbackImportFilesToExpire, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var file_id uuid.UUID
+		if err := rows.Scan(&file_id); err != nil {
+			return nil, err
+		}
+		items = append(items, file_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const fallbackImportRowCodes = `-- name: FallbackImportRowCodes :many
 SELECT row_code
 FROM ord.fallback_import_rows

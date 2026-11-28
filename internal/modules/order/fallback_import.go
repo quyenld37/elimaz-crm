@@ -234,3 +234,35 @@ func GetFallbackImport(ctx context.Context, tx pgx.Tx, id uuid.UUID) (FallbackIm
 	}
 	return imp, nil
 }
+
+// FallbackFileRetention là thời gian giữ tệp bảng tính dự phòng (có tên, SĐT, địa chỉ người nhận) sau khi lô kết thúc
+// (done hay failed); quá hạn thì FallbackFilesCleanup đánh dấu xóa (mô hình đe dọa M7, B6: tệp không nằm lại mãi).
+const FallbackFileRetention = 30 * 24 * time.Hour
+
+// FallbackFilesCleanup là hàm dọn theo tenant (schedules.CleanupFunc, lịch platform.cleanup_tenant): đánh dấu xóa
+// (files.MarkDeleted, người xóa là hệ thống) tệp của mọi lô đã kết thúc trước now − FallbackFileRetention; trả số tệp
+// vừa đánh dấu. Tệp đã xóa hay không còn bị bỏ qua; lô queued, running không bao giờ bị chạm. Đối tượng trên kho do
+// việc dọn của files xóa sau (Q16).
+func FallbackFilesCleanup(ctx context.Context, tx pgx.Tx, now time.Time) (int64, error) {
+	ids, err := store.New(tx).FallbackImportFilesToExpire(ctx, now.Add(-FallbackFileRetention).UTC())
+	if err != nil {
+		return 0, fmt.Errorf("đọc tệp đơn dự phòng quá hạn: %w", err)
+	}
+	var n int64
+	for _, id := range ids {
+		st, err := files.Status(ctx, tx, id)
+		switch {
+		case errors.Is(err, files.ErrNotFound):
+			continue
+		case err != nil:
+			return n, fmt.Errorf("đọc tệp đơn dự phòng: %w", err)
+		case st.Deleted:
+			continue
+		}
+		if err := files.MarkDeleted(ctx, tx, id, uuid.Nil); err != nil {
+			return n, fmt.Errorf("xóa tệp đơn dự phòng quá hạn: %w", err)
+		}
+		n++
+	}
+	return n, nil
+}

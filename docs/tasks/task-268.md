@@ -11,6 +11,7 @@ Kế hoạch: `../../docs/superpowers/plans/2026-11-18-crm-m7-dang-nhap-khoi-don
 - Câu sqlc, bảng, pha migration: migration mới `0710_order_fallback_imports.sql` pha mở rộng: hai bảng mới `ord.fallback_imports`, `ord.fallback_import_rows` (RLS, unique và khóa ngoại ghép `tenant_id`), một dòng `platform.file_purposes` `order_fallback_import`/`private`. Câu mới `queries/ord/fallback.sql`: biến thể bán được của người bán (mẫu), tra SKU, nguồn theo key, chèn nguồn hệ thống, ghi/đọc/bắt đầu/kết thúc bản nhập, chèn/đọc dòng kết quả. Câu sửa `queries/ord/sources.sql`: không. Bảng chạm: `ord.traffic_sources` (đọc, chèn dòng `key = 'fallback'`), `ord.fallback_imports`, `ord.fallback_import_rows`, đọc `catalog.variants_v`, `ord.orders` (mã đơn của dòng kết quả); qua `order.Create`: như tạo đơn tay.
 - Đổi lỗi sang HTTP: `errors_order.go` thêm nhánh chi tiết `import_exists` (409, `existingId`) gọi từ `detailedError` (`errors.go`); dòng mới ở `errors_snapshot_test.go`.
 - Mã sinh: `make gen` sinh `internal/modules/order/internal/store/fallback.sql.go`, cập nhật `models.go` các gói store.
+- Commit 2 (mô hình đe dọa B6): thêm `order.FallbackFileRetention`, `order.FallbackFilesCleanup` (mới, 1 chỗ dùng `cmd/crm/wire_m7.go`), câu sqlc `FallbackImportFilesToExpire` (chỉ đọc `ord.fallback_imports`), trường `m7Parts.Cleanups` (1 chỗ dùng `cmd/crm/main.go:313`, `RegisterTenantCleanup`); ghi `platform.files.deleted_at` qua public API `files.MarkDeleted`.
 - Test sẽ chạy: `go test -race -run` các test mới ở `internal/modules/order` (`fallback_template_test.go`, `fallback_import_test.go`), `internal/httpapi` (`handlers_order_fallback_test.go`, `errors_snapshot_test.go`, `TestM7Contract_StatusCodes`), `internal/platform/files` (`TestPurposes_GoMatchesTable`), `internal/modules/conversation` (mục đích tệp); `go build`, `go vet` `cmd/crm`. Cả gói order (vùng rủi ro cao) ở ci-task.
 
 ## Tái dùng
@@ -81,6 +82,15 @@ Kế hoạch: `../../docs/superpowers/plans/2026-11-18-crm-m7-dang-nhap-khoi-don
 | Build, vet sau gộp main | — | `go build ./... && go vet ./cmd/crm/ ./internal/modules/order/ ./internal/httpapi/ ./internal/platform/files/ ./internal/modules/conversation/` | không lỗi |
 | Cổng tĩnh + test gói bị ảnh hưởng (race: cmd/crm, httpapi, conversation, order + gói con, files; thường: mọi gói phụ thuộc vì có migration mới) | ci-task | `scripts/agent/ci-task.sh` (lần 3) | `REMOTE-TEST XANH https://github.com/quyenld37/elimaz-crm/actions/runs/46198070932`; `CI-TASK XANH (từ xa trên github, so với điểm tách nhánh 40df17fc…)`; static + test (1)–(6) success |
 
+### Commit 2 (mô hình đe dọa M7 B6, `docs/threat-model-m7.md` dòng 148–149: hai test "(thêm)" giao cho Task 268, phát hiện sau commit 1)
+
+| Tiêu chí | Test | Lệnh | Kết quả |
+|---|---|---|---|
+| Tệp đơn dự phòng không nằm lại mãi: giữ `FallbackFileRetention` (30 ngày) từ lúc lô kết thúc; trước hạn lượt dọn không chạm; sau hạn `files.MarkDeleted` đúng 1 tệp; lượt sau không đánh dấu lại; tệp của lô queued không bị chạm | `TestFallbackImport_FileExpiresAfterRetention` | `go test -race -count=1 -run '^(TestFallbackTemplate_ThreeSheetsCodesAndSanitizedNames|TestFallbackImport_.*)$' ./internal/modules/order/` | `ok … 18.745s` (mọi test của task) |
+| Mẫu: trang "Đơn" chỉ có Mã dòng, mọi ô khác trống; không trang nào chứa tên, SĐT, địa chỉ của khách và đơn đã có trong tenant | `TestFallbackTemplate_ThreeSheetsCodesAndSanitizedNames` (thêm khách + đơn "Khách Mẫu Thử" trước khi dựng mẫu; `checkOrderSheet`, `sheetWith`) | như trên | `ok` |
+| Nối dọn: `m7Parts.Cleanups` → `cleanup.RegisterTenantCleanup` (lịch `platform.cleanup_tenant`) | build | `go build -o /dev/null ./cmd/crm/ && go vet ./cmd/crm/` | không lỗi |
+| Cổng tĩnh + test gói bị ảnh hưởng | ci-task | `scripts/agent/ci-task.sh` (lần 5; lần 4 đỏ gocognit của test mẫu → tách `checkOrderSheet`) | `REMOTE-TEST XANH https://github.com/quyenld37/elimaz-crm/actions/runs/46200132388`; `CI-TASK XANH` |
+
 ## E2E viết sẵn, chưa chạy
 
 (không có — kế hoạch không có e2e cho task này)
@@ -99,13 +109,18 @@ Kế hoạch: `../../docs/superpowers/plans/2026-11-18-crm-m7-dang-nhap-khoi-don
 - Thứ tự viết: test và mã viết trong cùng lượt; không có lần chạy "đỏ vì chưa có mã" riêng (các lần đỏ thật: trang ẩn `_lists`, hai ca sai của test `SameFile…`, `Rerun…` rồi sửa test).
 - ci-task lần 1 bị dừng ở hạn 10 phút của lệnh nền trên máy (lỗi của tôi khi gọi, lượt từ xa bị hủy theo); lượt đó có 3 test EXPLAIN của `reporting` hết giờ câu lệnh khi nạp dữ liệu lớn (Task 243), chạy riêng trên máy thì qua (`TestCarriersExplainNoSeqScan` ok 24 s) → coi là runner quá tải; chạy lại ci-task.
 - ci-task lần 2 đỏ ở cổng tĩnh, đã sửa: `ListFallbackImportRows` thiếu điều kiện người bán trên `ord.orders` (TestSellerFilterProductCode, ADR-29) → thêm `o.seller_id = @seller_id` (người bán mặc định); savepoint tự mở bằng `tx.Begin` (TestTxUsageProductCode) → `db.Savepoint`; gocognit > 20 ở `Execute`, `begin`, `checkFallbackOrder` và ba test → tách hàm (`load`, `process`, `loadRunTables`, `checkFallbackHead`; test nguồn tách thành ba test; `checkNoRecipientData`, `deadlockRound`, `manualOrder`); wrapcheck ở helper test; 4 mã lặp jscpd → `db.NullUUID`, `orderEnv.get`, `recordAudit`, helper `uploadXlsx` dùng chung với `uploadCount`.
+- Commit 2 (mô hình đe dọa B6): hạn giữ tệp tính từ `finished_at` của lô (30 ngày, `FallbackFileRetention`) thay cho cột/`expires_at` trên tệp mà mô hình đề xuất — migration 0710 đã commit (không sửa), `files` chưa có hàm đặt hạn cho tệp đã có; câu mới `FallbackImportFilesToExpire`, hàm dọn `order.FallbackFilesCleanup` (đánh dấu xóa qua `files.MarkDeleted`, đối tượng trên kho do việc dọn của files), nối ở `wire_m7.go` (`m7Parts.Cleanups`) và `main.go` (`RegisterTenantCleanup`). Lô `failed` cũng hết hạn như `done`. Không phân trang (vài lô mỗi sự cố).
 
 ## Việc phát hiện thêm
 
 - (Reviewer) Bản nhập `failed` (`import_abandoned`, `file_unreadable`) không nhập lại được cùng tệp: unique `(tenant_id, file_sha256)` trả 409 `import_exists`. Nhân viên phải sửa một ô để đổi mã băm (vẫn an toàn: khóa theo Mã dòng chặn trùng đơn). Màn Task 274 nên hướng dẫn, hoặc một task sau cho phép nhập lại khi bản cũ `failed`.
 - (Reviewer) Mã dòng do nhân viên tự gõ (vd "1", "2") ở hai ngày khác nhau trùng khóa → đơn sau thành `duplicate` của đơn cũ, không tạo. Đúng thiết kế kế hoạch; trang "Hướng dẫn" của mẫu đã dặn không tự đặt mã. Cần nói rõ khi hướng dẫn nhân viên (sổ tay Task 276).
+- (Reviewer commit 2) `files.MarkDeleted` chỉ đặt `deleted_at`; xóa đối tượng thật trên kho phụ thuộc việc dọn Q16 của `files` (chung với tệp xuất M6, lịch sử hội thoại) — reviewer chưa thấy câu dọn đối tượng nào; mục tiêu "tệp không nằm lại trên kho" chỉ đủ khi Q16 chạy thật. Việc nền tảng, ngoài Task 268.
+- (Reviewer commit 2) `FallbackFilesCleanup` đọc lại mọi lô đã kết thúc mỗi lượt dọn (5 phút/tenant); không đáng kể với vài lô, nếu nhiều thì lọc tệp đã xóa ngay trong câu.
 - (Reviewer) `OnTerminal` đặt `failed` cả khi lệnh thành `in_doubt`; với `LeaseRetry` và Execute không trả lỗi ngoài móc test, trường hợp này hiện không xảy ra.
 
 ## Reviewer
 
-Kết luận: ĐẠT (agent reviewer, trên phần đã stage sau ci-task xanh run 46198070932). Phát hiện phải sửa: không có. Ghi chú không bắt buộc: (1) các QĐ và lệch kế hoạch hợp lý (lệnh `commands`, giá CRM, `FOR NO KEY UPDATE` trong test C17 đã kiểm ngược); (2) bản nhập failed không nhập lại cùng tệp; (3) Mã dòng tự gõ trùng giữa các ngày; (4) tệp task: bỏ `SourceByKey` khỏi "viết mới", sửa `main.go:327` → 323 — đã sửa; (5) `OnTerminal` với `in_doubt` — (2), (3), (5) ghi ở "Việc phát hiện thêm".
+Commit 2 — Kết luận: ĐẠT (agent reviewer, phần đã stage sau ci-task xanh run 46200132388). Phát hiện phải sửa: không có. Ghi chú: (1) mục Ảnh hưởng thiếu ký hiệu của commit 2 — đã thêm; (2) chép kết luận — đây; (3) hàm dọn đọc lại mọi lô đã kết thúc mỗi lượt (không đáng kể với vài lô) và (4) xóa đối tượng thật trên kho phụ thuộc việc dọn Q16 của files — ghi ở "Việc phát hiện thêm"; (5) lô `failed` hết hạn không có ca test riêng (câu SQL đã gồm, quyết định đã ghi).
+
+Commit 1 — Kết luận: ĐẠT (agent reviewer, trên phần đã stage sau ci-task xanh run 46198070932). Phát hiện phải sửa: không có. Ghi chú không bắt buộc: (1) các QĐ và lệch kế hoạch hợp lý (lệnh `commands`, giá CRM, `FOR NO KEY UPDATE` trong test C17 đã kiểm ngược); (2) bản nhập failed không nhập lại cùng tệp; (3) Mã dòng tự gõ trùng giữa các ngày; (4) tệp task: bỏ `SourceByKey` khỏi "viết mới", sửa `main.go:327` → 323 — đã sửa; (5) `OnTerminal` với `in_doubt` — (2), (3), (5) ghi ở "Việc phát hiện thêm".

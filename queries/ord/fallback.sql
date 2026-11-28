@@ -105,3 +105,11 @@ FROM ord.fallback_import_rows AS r
 LEFT JOIN ord.orders AS o ON o.tenant_id = r.tenant_id AND o.id = r.order_id AND o.seller_id = @seller_id
 WHERE r.import_id = @import_id
 ORDER BY r.first_row, r.row_code;
+
+-- name: FallbackImportFilesToExpire :many
+-- Tệp của các lô đã kết thúc trước @before (hạn giữ tệp có dữ liệu người nhận, mô hình đe dọa M7 B6). Số lô nhỏ (vài
+-- lần mỗi sự cố) nên không phân trang; tệp đã đánh dấu xóa được bỏ qua ở Go (files.Status).
+SELECT file_id
+FROM ord.fallback_imports
+WHERE status IN ('done', 'failed') AND finished_at < @before::timestamptz
+ORDER BY finished_at, id;

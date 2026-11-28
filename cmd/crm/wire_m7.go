@@ -13,6 +13,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/files"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/realtime"
+	"elimaz.com.vn/crm/internal/platform/schedules"
 )
 
 // m7Parts là phần chạy nền của phần khởi động M7 cần kho tệp mà module chưa có chỗ nối: nhập số đếm (Task 263, việc
@@ -21,6 +22,8 @@ import (
 type m7Parts struct {
 	Jobs     []queue.Handler
 	Commands []commands.Handler
+	// Cleanups là hàm dọn theo tenant: tệp bảng tính dự phòng quá hạn giữ (Task 268).
+	Cleanups []schedules.CleanupFunc
 }
 
 // wireM7 gọi một lần hàm nối dây của inventory, order (khung Task 260); task sau chỉ sửa tệp của mình trong module.
@@ -33,5 +36,6 @@ func wireM7(d *db.DB, fs files.FileStore, evs *events.Registry, bus realtime.Bus
 		Commands: order.FallbackImportCommands(order.FallbackImportDeps{
 			DB: d, Files: fs, Writer: w, Audit: httpapi.RecordOrderAudit, Now: time.Now,
 		}),
+		Cleanups: []schedules.CleanupFunc{order.FallbackFilesCleanup},
 	}
 }

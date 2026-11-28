@@ -681,3 +681,52 @@ func (e *fbEnv) manualOrder(v uuid.UUID, phone string) error {
 		return err //nolint:wrapcheck // test
 	})
 }
+
+// Mô hình đe dọa M7 (B6, dòng "tệp nằm lại trên kho mãi"): tệp của lô đã xong giữ FallbackFileRetention kể từ lúc lô
+// kết thúc; trước hạn lượt dọn không chạm, sau hạn đánh dấu xóa đúng một lần; lô chưa chạy (queued) không bị chạm.
+func TestFallbackImport_FileExpiresAfterRetention(t *testing.T) {
+	t.Parallel()
+	e := newFbEnv(t)
+	e.sku("FB-A", 100_000, 10)
+	done := e.importAll(line("S1", "FB-A", "1"))
+	queued, err := e.start(line("S2", "FB-A", "1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	finished := *done.FinishedAt
+	clean := func(now time.Time) int64 {
+		var n int64
+		if err := e.app(func(tx pgx.Tx) error {
+			var err error
+			n, err = order.FallbackFilesCleanup(t.Context(), tx, now)
+			return err //nolint:wrapcheck // test
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	deleted := func(id uuid.UUID) bool {
+		var st files.FileStatus
+		if err := e.app(func(tx pgx.Tx) error {
+			var err error
+			st, err = files.Status(t.Context(), tx, id)
+			return err //nolint:wrapcheck // test
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return st.Deleted
+	}
+	if n := clean(finished.Add(order.FallbackFileRetention - time.Minute)); n != 0 || deleted(done.FileID) {
+		t.Fatalf("trước hạn: dọn %d, tệp đã xóa = %v", n, deleted(done.FileID))
+	}
+	later := finished.Add(order.FallbackFileRetention + time.Minute)
+	if n := clean(later); n != 1 || !deleted(done.FileID) {
+		t.Fatalf("sau hạn: dọn %d (mong 1), tệp đã xóa = %v", n, deleted(done.FileID))
+	}
+	if n := clean(later.Add(time.Hour)); n != 0 {
+		t.Errorf("lượt dọn sau đánh dấu lại %d tệp", n)
+	}
+	if deleted(queued.FileID) {
+		t.Errorf("tệp của lô queued bị xóa")
+	}
+}

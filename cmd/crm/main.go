@@ -310,7 +310,7 @@ func runWorker(ctx context.Context, d *db.DB, reg *metrics.Registry, flusher *me
 	if err != nil {
 		return err
 	}
-	for _, fn := range mods.M3.Cleanups {
+	for _, fn := range slices.Concat(mods.M3.Cleanups, mods.M7.Cleanups) {
 		cleanup.RegisterTenantCleanup(fn)
 	}
 	// Lịch platform.data_deletion (Task 179): xóa dữ liệu đăng nhập Facebook theo yêu cầu của Meta, không tenant, 60 s.
