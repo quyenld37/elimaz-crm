@@ -118,7 +118,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	case len(args) > 0:
 		_, _ = fmt.Fprintf(stderr, "lệnh lạ %q; chỉ có `crm`, `crm healthcheck`, `crm seed-dev <email>`, "+
 			"`crm %s <mã khách>`, `crm %s create|revoke …`, `crm %s --file … --staff-email …` hoặc "+
-			"`crm %s --dir … --tenant … --dry-run|--apply`, `crm %s …`, `crm %s --sale <mã đợt>`, `crm nhanh-snapshot …`\n", args,
+			"`crm %s --dir … --tenant … --dry-run|--apply`, `crm %s …`, `crm %s --sale <mã đợt>`, `crm nhanh-snapshot …`, `crm nhanh-import-products prepare|finish …`\n", args,
 			recomputeCommand, serviceKeyCommand, seedFixtureCommand, importWebsiteCommand, seedStagingCommand,
 			verifyFlashCommand)
 		return exitConfig
@@ -141,7 +141,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		}
 		return exitOK
 	case isOneOffCommand(args):
-		return runOneOffCommand(ctx, cfg, args, stdout, stderr, logger)
+		return runOneOffCommand(ctx, cfg, args, getenv, stdout, stderr, logger)
 	case len(args) == 2 && args[0] == recomputeCommand:
 		if err := runRecompute(ctx, cfg, uuid.MustParse(args[1]), stdout, logger); err != nil {
 			_, _ = fmt.Fprintln(stderr, recomputeCommand+":", err)

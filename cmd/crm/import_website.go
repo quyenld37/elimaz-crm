@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,11 +18,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/content"
 	"elimaz.com.vn/crm/internal/platform/config"
-	"elimaz.com.vn/crm/internal/platform/files"
-	"elimaz.com.vn/crm/internal/platform/metrics"
 	"elimaz.com.vn/crm/internal/platform/queue"
-	"elimaz.com.vn/crm/internal/platform/realtime"
-	"elimaz.com.vn/crm/internal/platform/tenancy"
 )
 
 // importWebsiteCommand là lệnh vận hành `crm import-website-data --dir <thư mục xuất> --tenant <mã tenant>
@@ -382,14 +377,17 @@ func isImportWebsiteCommand(args []string) bool {
 // isOneOffCommand: args là một lệnh chạy một lần mà runOneOffCommand nhận.
 func isOneOffCommand(args []string) bool {
 	return isServiceKeyCommand(args) || isSeedFixtureCommand(args) || isImportWebsiteCommand(args) ||
-		isSeedStagingCommand(args) || isVerifyFlashCommand(args)
+		isSeedStagingCommand(args) || isVerifyFlashCommand(args) || isNhanhImportProductsCommand(args)
 }
 
 // runOneOffCommand chạy một lệnh chạy một lần rồi thoát: import-website-data, seed-staging, verify-flash (vận hành),
-// còn lại là lệnh dev (runDevCommand: service-key, seed-web-fixture); trả mã thoát.
-func runOneOffCommand(ctx context.Context, cfg config.Config, args []string, stdout, stderr io.Writer, logger *slog.Logger) int {
+// nhanh-import-products (ADR-48), còn lại là lệnh dev (runDevCommand: service-key, seed-web-fixture); trả mã thoát.
+func runOneOffCommand(ctx context.Context, cfg config.Config, args []string, getenv func(string) string, stdout, stderr io.Writer, logger *slog.Logger) int {
 	if isImportWebsiteCommand(args) {
 		return importWebsiteExit(runImportWebsite(ctx, cfg, args[1:], stdout, logger), stderr)
+	}
+	if isNhanhImportProductsCommand(args) {
+		return nhanhImportExit(runNhanhImportProducts(ctx, cfg, args[1:], getenv, stdout, logger), stderr)
 	}
 	if isSeedStagingCommand(args) {
 		return seedStagingExit(runSeedStaging(ctx, cfg, args[1:]), stderr)
@@ -456,31 +454,15 @@ func runImportWebsite(ctx context.Context, cfg config.Config, args []string, std
 	if err != nil {
 		return err
 	}
-	d, err := openCommandDB(ctx, cfg)
-	if err != nil {
-		return err
-	}
-	defer d.Pool.Close()
-	tenants, err := tenancy.ListTenantIDs(ctx, d)
-	if err != nil {
-		return err //nolint:wrapcheck // tenancy đã bọc
-	}
-	if !slices.Contains(tenants, fl.Tenant) {
-		return fmt.Errorf("%s: %w", fl.Tenant, errImportTenant)
-	}
-	var store files.FileStore
 	if !fl.DryRun {
 		content.RegisterFilePurposes() // web_banner: lệnh không đi qua bước khởi động của tiến trình
-
-		if store, err = files.NewS3Store(s3Config(cfg)); err != nil {
-			return fmt.Errorf("dựng kho tệp: %w", err)
-		}
 	}
-	hub := realtime.NewPGHub(realtime.PGHubOptions{URL: cfg.DatabaseURL, Logger: logger})
-	mods, err := newModules(cfg, d, hub, metrics.NewRegistry(), store)
+	env, err := openCommandEnv(ctx, cfg, fl.Tenant, !fl.DryRun, logger)
 	if err != nil {
 		return err
 	}
+	d, mods, hub, store := env.DB, env.Mods, env.Hub, env.Store
+	defer d.Pool.Close()
 	im := &websiteImporter{
 		DB: d, Tenant: fl.Tenant, DryRun: fl.DryRun, Events: mods.Events, Queue: queue.NewQueue(), Bus: hub, Files: store,
 		ImageView: catalog.ImageView{BaseURL: cfg.FilesPublicBaseURL, Preset: cfg.ImagePresetVersion},
