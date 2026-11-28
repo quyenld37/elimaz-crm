@@ -103,8 +103,9 @@ Kế hoạch: `../../docs/superpowers/plans/2026-11-18-crm-m5-website-flash-sale
 
 ## E2E viết sẵn, chưa chạy
 
-Không thêm e2e mới. E2E Go đóng mốc (`CRM_CI_E2E=1 remote-test.sh HEAD <merge-base> ALL ALL`) chạy một lần sau commit;
-kết quả ghi `docs/nghiem-thu/m5.md` "Lượt chạy máy".
+Không thêm e2e mới. E2E Go đóng mốc đã chạy sau commit 9ecf15d3 (`CRM_CI_E2E=1 remote-test.sh HEAD 33a10367 ALL ALL`,
+run 46195076414): mọi gói xanh 6/6; `tests/e2e` 37/45 qua, 8 đỏ (M1/M3/M6) — **đỏ sẵn trên `main`**, cùng 8 ca đỏ trên
+commit gốc 33a10367 (run 46196170593). Chi tiết: `docs/nghiem-thu/m5.md` "Lượt chạy máy".
 
 ## Việc phát hiện thêm
 
@@ -118,6 +119,11 @@ kết quả ghi `docs/nghiem-thu/m5.md` "Lượt chạy máy".
 - Thêm `internal/httpapi/servicekey.go`, `admission.go` vào `HIGH_RISK_DIRS` (tệp hook, chủ shop sửa).
 - Đo trọn mutation nhóm `order` flash và `httpapi` admission (lượt 2 chạm hạn 27 phút: test chờ khóa chậm, mỗi đột
   biến dựng lại gói httpapi) — cần job dài hơn hay chạy gremlins từng phần.
+- **8 e2e đỏ sẵn trên `main` 33a10367** (không do M5; giao điều phối viên): `TestM3Chaos_StatementBatchRestart`,
+  `TestM3FullFlow`, `TestM3FullFlow_CarrierReturn`, `TestM3TwoSellers` (429 `rate_limited` đọc bảng kê COD, quá 5 s chờ
+  vận đơn `returned`), `TestMotDonDiTron_Script` (409 `invalid_transition` ở `POST /carrier-accounts/{id}/locations/sync`),
+  `TestReportsGolden`, `…_MatchIndependentCounts`, `…_ExcelExportMatchesJSON` (chờ vận đơn `returned`). M5 chỉ ghi "đã
+  đóng" khi lượt e2e đóng mốc chạy lại xanh.
 - `TestSearchPlans` (customer, `search_explain_test.go:149`) chập chờn theo planner trên máy CI (Seq Scan ở ca đuôi số 4 chữ số).
 - ADR-21 còn nhắc `TestSourceSignatureAndSplit` (không còn trong mã) — dòng của M1/M4.
 - Website: ba bộ e2e Playwright nguồn CRM (Task 218) chưa chạy lần nào; nhánh `crm/remove-nhanh` thiếu 3 commit mới nhất
