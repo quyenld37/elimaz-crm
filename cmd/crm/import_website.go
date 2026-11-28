@@ -382,7 +382,7 @@ func isImportWebsiteCommand(args []string) bool {
 // isOneOffCommand: args là một lệnh chạy một lần mà runOneOffCommand nhận.
 func isOneOffCommand(args []string) bool {
 	return isServiceKeyCommand(args) || isSeedFixtureCommand(args) || isImportWebsiteCommand(args) ||
-		isSeedStagingCommand(args) || isVerifyFlashCommand(args)
+		isSeedStagingCommand(args) || isVerifyFlashCommand(args) || isNhanhImportCustomersCommand(args)
 }
 
 // runOneOffCommand chạy một lệnh chạy một lần rồi thoát: import-website-data, seed-staging, verify-flash (vận hành),
@@ -394,6 +394,9 @@ func runOneOffCommand(ctx context.Context, cfg config.Config, args []string, std
 	if isSeedStagingCommand(args) {
 		return seedStagingExit(runSeedStaging(ctx, cfg, args[1:]), stderr)
 	}
+	if isNhanhImportCustomersCommand(args) {
+		return nhanhImportExit(runNhanhImportCustomers(ctx, cfg, args[1:], stdout, logger), stderr)
+	}
 	if isVerifyFlashCommand(args) {
 		return runVerifyFlash(ctx, cfg, args[2], stdout, stderr)
 	}
@@ -403,11 +406,17 @@ func runOneOffCommand(ctx context.Context, cfg config.Config, args []string, std
 // importWebsiteExit in lỗi ra stderr và trả mã thoát: sai cách gọi, thư mục sai, version lạ, tenant lạ → exitConfig;
 // có bản ghi lỗi, lỗi database → exitFail.
 func importWebsiteExit(err error, stderr io.Writer) int {
+	return oneOffExit(importWebsiteCommand, []error{errImportWebsiteUsage, errBadExport, errImportVersion, errImportTenant, errImportNoFiles},
+		err, stderr)
+}
+
+// oneOffExit in lỗi của lệnh name ra stderr và trả mã thoát: lỗi trong cfgErrs → exitConfig, lỗi khác → exitFail.
+func oneOffExit(name string, cfgErrs []error, err error, stderr io.Writer) int {
 	if err == nil {
 		return exitOK
 	}
-	_, _ = fmt.Fprintln(stderr, importWebsiteCommand+":", err)
-	for _, cfgErr := range []error{errImportWebsiteUsage, errBadExport, errImportVersion, errImportTenant, errImportNoFiles} {
+	_, _ = fmt.Fprintln(stderr, name+":", err)
+	for _, cfgErr := range cfgErrs {
 		if errors.Is(err, cfgErr) {
 			return exitConfig
 		}
