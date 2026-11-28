@@ -83,6 +83,9 @@ type CreateInput struct {
 	ReferralRef                      json.RawMessage
 	OrderType                        string
 	ReplacedReturnID                 *uuid.UUID
+	// AllowInactiveSource (Task 268): nhận nguồn đơn đã tắt. Chỉ việc nhập bảng tính dự phòng đặt (nguồn hệ thống
+	// "fallback" bị nhân viên tắt không làm hỏng cả lô, D4-1); mọi đường khác để false.
+	AllowInactiveSource bool
 }
 
 // Warning là cảnh báo kèm đơn vừa tạo (đơn vẫn tạo): Code (WarningPhoneBelongsToOtherCustomer, possible_duplicate) và
@@ -424,7 +427,7 @@ type drafted struct {
 // draft đọc (không khóa) nguồn đơn, biến thể, đơn vị hành chính, cài đặt; tính tiền và xét ngưỡng duyệt giảm giá
 // của người gọi a.
 func (p prepared) draft(ctx context.Context, tx pgx.Tx, a Actor, now time.Time) (drafted, error) {
-	if p.in.TrafficSourceID != nil {
+	if p.in.TrafficSourceID != nil && !p.in.AllowInactiveSource {
 		if err := ActiveSource(ctx, tx, *p.in.TrafficSourceID); err != nil {
 			return drafted{}, err
 		}

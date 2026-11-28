@@ -4,9 +4,6 @@
 getT2Report
 goLivePage
 pageBackToReadOnly
-getFallbackTemplate
-createFallbackImport
-getFallbackImport
 createLaunchRun
 listLaunchRuns
 getLaunchRun

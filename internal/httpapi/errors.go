@@ -102,7 +102,8 @@ type errorBody struct {
 	Shortages []flashShortageBody `json:"shortages,omitempty"`
 	// Chỉ có ở uncounted_lines (M7, Task 262): số biến thể phải đếm mà chưa có dòng.
 	Count *int32 `json:"count,omitempty"`
-	// Chỉ có ở legacy_return_exists (M7, Task 264): phiếu hàng hoàn đã có cùng tham chiếu.
+	// Chỉ có ở legacy_return_exists (M7, Task 264): phiếu hàng hoàn đã có cùng tham chiếu; import_exists (Task 268): bản
+	// nhập đơn dự phòng đã có của cùng tệp.
 	ExistingID *string `json:"existingId,omitempty"`
 	// Chỉ có ở ambiguous_code (M7, Task 263): các biến thể trùng mã quét giữa người bán (AmbiguousCodeCandidate).
 	Candidates []ambiguousCandidateBody `json:"candidates,omitempty"`
@@ -282,6 +283,9 @@ func detailedError(err error) (errorBody, int, bool) {
 		return body, status, true
 	}
 	if body, status, ok := inventoryDetail(err); ok {
+		return body, status, true
+	}
+	if body, status, ok := orderFallbackDetail(err); ok {
 		return body, status, true
 	}
 	if e, ok := errors.AsType[*order.SettingOutOfRangeError](err); ok {

@@ -71,13 +71,18 @@ func (e *invAPIEnv) uploadCount(store *files.MemStore, rows [][]string) uuid.UUI
 		e.t.Fatal(err)
 	}
 	_ = f.Close()
-	body := buf.Bytes()
+	return e.uploadXlsx(store, inventory.CountImportPurposeKey, "dem.xlsx", buf.Bytes())
+}
+
+// uploadXlsx tải body (.xlsx) với mục đích purpose, tên name vào kho tệp như nhân viên (CreateUpload, đặt nội dung,
+// CompleteUpload); trả mã tệp.
+func (e *invAPIEnv) uploadXlsx(store *files.MemStore, purpose, name string, body []byte) uuid.UUID {
+	e.t.Helper()
 	var file files.File
 	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
 		var err error
 		file, _, err = files.CreateUpload(e.t.Context(), tx, store, files.UploadInput{
-			TenantID: e.tenant, Purpose: inventory.CountImportPurposeKey, FileName: "dem.xlsx", ContentType: countXlsx,
-			SizeBytes: int64(len(body)),
+			TenantID: e.tenant, Purpose: purpose, FileName: name, ContentType: countXlsx, SizeBytes: int64(len(body)),
 		}, uuid.New())
 		return err //nolint:wrapcheck // test
 	})

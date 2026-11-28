@@ -1791,6 +1791,36 @@ type InventoryWarehousesV struct {
 	PickupPhone        string
 }
 
+type OrdFallbackImport struct {
+	ID              uuid.UUID
+	TenantID        uuid.UUID
+	FileID          uuid.UUID
+	FileSha256      string
+	Status          string
+	OrdersTotal     int32
+	OrdersCreated   int32
+	OrdersDuplicate int32
+	OrdersFailed    int32
+	Warnings        []string
+	CreatedBy       uuid.UUID
+	CreatedAt       time.Time
+	FinishedAt      *time.Time
+}
+
+type OrdFallbackImportRow struct {
+	ID                uuid.UUID
+	TenantID          uuid.UUID
+	ImportID          uuid.UUID
+	RowCode           string
+	FirstRow          int32
+	Outcome           string
+	OrderID           pgtype.UUID
+	VariantID         pgtype.UUID
+	ErrorCodes        []string
+	NeedsTrackingCode bool
+	CreatedAt         time.Time
+}
+
 type OrdOrder struct {
 	ID                 uuid.UUID
 	TenantID           uuid.UUID

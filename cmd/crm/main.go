@@ -249,7 +249,7 @@ func newInbound(reg *metrics.Registry, bus selftest.Publisher, m3 m3Parts, m4 m4
 // gửi gì thật, chỉ khi CRM_ENV khác production) và lệnh của M3 (m3.Commands, gồm hai lệnh vận chuyển của M1
 // fulfillment.create_shipment, fulfillment.refresh_status với hãng giả khi carrier.FakeOn; Task M1-31, M3-04).
 func newCommands(cfg config.Config, d *db.DB, reg *metrics.Registry, bus realtime.Bus, evs *events.Registry,
-	m3 m3Parts, m4 m4Parts, m6 m6Parts, logger *slog.Logger,
+	m3 m3Parts, m4 m4Parts, m6 m6Parts, m7 m7Parts, logger *slog.Logger,
 ) ([]commands.Handler, error) {
 	fs, err := files.NewS3Store(s3Config(cfg))
 	if err != nil {
@@ -285,7 +285,7 @@ func newCommands(cfg config.Config, d *db.DB, reg *metrics.Registry, bus realtim
 	if cfg.Env != "production" {
 		hs = append(hs, selftest.NewCommand(selftest.Loopback{}))
 	}
-	return slices.Concat(hs, m3.Commands, m4.Commands, m6.Commands), nil
+	return slices.Concat(hs, m3.Commands, m4.Commands, m6.Commands, m7.Commands), nil
 }
 
 // runWorker chạy hàng đợi (queue.Worker) với handler của sự kiện nội bộ và dọn dữ liệu, lệnh ra ngoài (Runner, kèm
@@ -320,7 +320,7 @@ func runWorker(ctx context.Context, d *db.DB, reg *metrics.Registry, flusher *me
 			return fmt.Errorf("định nghĩa lịch %s: %w", s.Name, err)
 		}
 	}
-	cmds, err := newCommands(cfg, d, reg, hub, mods.Events, mods.M3, mods.M4, mods.M6, logger)
+	cmds, err := newCommands(cfg, d, reg, hub, mods.Events, mods.M3, mods.M4, mods.M6, mods.M7, logger)
 	if err != nil {
 		return err
 	}
