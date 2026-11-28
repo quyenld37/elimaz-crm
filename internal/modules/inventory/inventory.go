@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -142,12 +143,28 @@ func DefaultWarehouse(ctx context.Context, tx pgx.Tx) (uuid.UUID, error) {
 // EnsureDefaultWarehouse tạo kho MAIN "Kho chính" do sellerID vận hành nếu tenant chưa có, và trả mã kho. Chạy bằng
 // chủ bảng (seed-dev; crm_app không ghi được warehouses), trong tenancy.WithTenant của tenantID. Chạy lại được.
 func EnsureDefaultWarehouse(ctx context.Context, tx pgx.Tx, tenantID, sellerID uuid.UUID) (uuid.UUID, error) {
-	if err := store.New(tx).InsertWarehouseIfMissing(ctx, store.InsertWarehouseIfMissingParams{
-		TenantID: tenantID, OperatedBySellerID: sellerID, Code: DefaultWarehouseCode, Name: defaultWarehouseName,
-	}); err != nil {
-		return uuid.Nil, fmt.Errorf("ghi kho mặc định: %w", err)
+	return EnsureWarehouse(ctx, tx, tenantID, sellerID, DefaultWarehouseCode, defaultWarehouseName)
+}
+
+// EnsureWarehouse tạo kho mã code, tên name do sellerID vận hành nếu tenant chưa có mã đó, và trả mã kho (kho đã có thì
+// giữ nguyên tên, người vận hành). Cùng điều kiện chạy như EnsureDefaultWarehouse (chủ bảng, trong tenancy.WithTenant;
+// lệnh seed-staging dùng cho kho trống thứ hai). code hay name rỗng (sau khi bỏ khoảng trắng) → ErrInvalidInput.
+func EnsureWarehouse(ctx context.Context, tx pgx.Tx, tenantID, sellerID uuid.UUID, code, name string) (uuid.UUID, error) {
+	code, name = strings.TrimSpace(code), strings.TrimSpace(name)
+	if code == "" || name == "" {
+		return uuid.Nil, fmt.Errorf("%w: mã, tên kho", ErrInvalidInput)
 	}
-	return DefaultWarehouse(ctx, tx)
+	q := store.New(tx)
+	if err := q.InsertWarehouseIfMissing(ctx, store.InsertWarehouseIfMissingParams{
+		TenantID: tenantID, OperatedBySellerID: sellerID, Code: code, Name: name,
+	}); err != nil {
+		return uuid.Nil, fmt.Errorf("ghi kho %s: %w", code, err)
+	}
+	id, err := q.GetWarehouseByCode(ctx, code)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("đọc kho %s: %w", code, err)
+	}
+	return id, nil
 }
 
 // compareUUID so hai uuid như PostgreSQL (16 byte theo thứ tự), để thứ tự khóa trong Go trùng ORDER BY của SQL.
