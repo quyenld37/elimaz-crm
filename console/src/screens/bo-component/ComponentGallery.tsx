@@ -30,6 +30,7 @@ import {
 } from "../../ui";
 import { ApiError } from "../../app/errors";
 import { GalleryFields } from "./GalleryFields";
+import { GalleryTables } from "./GalleryTables";
 
 const DOMAINS: readonly { key: StatusDomain; title: string }[] = [
   { key: "order", title: "Đơn (nhãn)" },
@@ -121,6 +122,7 @@ export function ComponentGallery() {
       </section>
 
       <GalleryFields />
+      <GalleryTables />
 
       <section aria-labelledby="g-hien">
         <h2 id="g-hien">3. Hiển thị</h2>

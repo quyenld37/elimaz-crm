@@ -131,6 +131,35 @@ describe("MoneyField", () => {
     expect(input.value).toBe("150.001");
   });
 
+  it("kéo thả hay trình duyệt tự điền chữ lạ vào ô tiền thì bị chặn (Task 569)", () => {
+    render(<Money initial={350000} />);
+    const input = screen.getByLabelText<HTMLInputElement>(/Giá bán/u);
+    const drop = (text: string) => fireEvent.drop(input, { dataTransfer: { getData: () => text } });
+    expect(drop("1800000.50")).toBe(false);
+    expect(drop("abc")).toBe(false);
+    expect(drop("1.800.000")).toBe(true);
+    // Tự điền (insertReplacementText) kiểu lạ: giữ giá trị cũ; kiểu đúng: nhận.
+    fireEvent.input(input, { target: { value: "1800000.50" }, inputType: "insertReplacementText" });
+    expect(input.value).toBe("350.000");
+    fireEvent.input(input, { target: { value: "1800000" }, inputType: "insertReplacementText" });
+    expect(input.value).toBe("1.800.000");
+  });
+
+  it("Backspace ngay sau dấu chấm nhóm nhảy qua dấu chấm thay vì kẹt con trỏ; Delete trước dấu chấm cũng vậy", () => {
+    render(<Money initial={1800000} />);
+    const input = screen.getByLabelText<HTMLInputElement>(/Giá bán/u);
+    input.setSelectionRange(2, 2); // "1.|800.000"
+    expect(fireEvent.keyDown(input, { key: "Backspace" })).toBe(false);
+    expect(input.selectionStart).toBe(1);
+    input.setSelectionRange(1, 1); // "1|.800.000"
+    expect(fireEvent.keyDown(input, { key: "Delete" })).toBe(false);
+    expect(input.selectionStart).toBe(2);
+    input.setSelectionRange(3, 3); // "1.8|00.000": Backspace thường không bị chặn
+    expect(fireEvent.keyDown(input, { key: "Backspace" })).toBe(true);
+    input.setSelectionRange(1, 3); // đang bôi đen: không can thiệp
+    expect(fireEvent.keyDown(input, { key: "Backspace" })).toBe(true);
+  });
+
   it("quá 15 chữ số thì bỏ lần gõ đó", () => {
     render(<Money initial={999999999999999} />);
     const input = screen.getByLabelText<HTMLInputElement>(/Giá bán/u);

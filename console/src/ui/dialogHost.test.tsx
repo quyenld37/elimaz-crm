@@ -76,7 +76,7 @@ describe("confirmDelete", () => {
     });
     await screen.findByRole("alertdialog");
     const del = screen.getByRole<HTMLButtonElement>("button", { name: "Xóa vĩnh viễn" });
-    const input = screen.getByRole<HTMLInputElement>("textbox");
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: /Gõ XOA 200 MA/u });
     expect(document.activeElement).toBe(input);
     expect(del.disabled).toBe(true);
     fireEvent.change(input, { target: { value: "XOA 200" } });
@@ -85,6 +85,17 @@ describe("confirmDelete", () => {
     expect(del.disabled).toBe(false);
     fireEvent.click(del);
     expect(await p).toBe(true);
+  });
+  it("hộp xóa dùng biểu tượng thùng rác, không phải dấu chấm than; ô gõ chữ là TextField của ui/", async () => {
+    const { container } = render(<DialogHost />);
+    const p = confirmDelete({ title: "Xóa vĩnh viễn?", typeToConfirm: "XOA" });
+    await screen.findByRole("alertdialog");
+    const ic = container.ownerDocument.querySelector(".ui-dlg-ic-danger");
+    expect(ic?.textContent).not.toBe("!");
+    expect(ic?.querySelector("svg.ui-trash")).not.toBeNull();
+    expect(container.ownerDocument.querySelector(".ui-fld .ui-ctl")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Không xóa" }));
+    expect(await p).toBe(false);
   });
   it("typeToConfirm: chưa gõ mà bấm Không xóa trả false", async () => {
     render(<DialogHost />);

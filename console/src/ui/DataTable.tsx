@@ -1,0 +1,290 @@
+// Bảng dữ liệu duy nhất của CRM (Task 569, mockup bộ component mục 4): sắp xếp, chọn nhiều, ⋯ mỗi dòng, tải thêm, đủ
+// trạng thái tải / trống / lỗi. Đầu bảng dính khi cuộn; tên dài cắt "…" một dòng; cột số canh phải. Tải lại khi đã có
+// dữ liệu thì giữ bảng cũ, có thanh mảnh chạy trên đầu và khóa mọi thao tác (không ghi chồng).
+import { useId, type ReactNode } from "react";
+import { ActionMenu, type ActionMenuItem } from "./ActionMenu";
+import { Button } from "./Button";
+import { Checkbox } from "./Choice";
+import { EmptyState, ErrorState, type EmptyAction } from "./PageState";
+
+export interface DataColumn<T> {
+  key: string;
+  header: ReactNode;
+  cell: (row: T) => ReactNode;
+  align?: "right";
+  /** Bấm tiêu đề để sắp xếp (gọi `onSort(key)`; bên gọi quyết định chiều). */
+  sortable?: boolean;
+  /** Cắt chữ dài "…" ở một dòng (đọc đủ ở màn chi tiết). */
+  truncate?: boolean;
+  width?: string;
+  /** Ô ở chân bảng (tổng); không cột nào khai thì không có chân bảng. */
+  footer?: ReactNode;
+}
+
+export interface DataTableSort {
+  key: string;
+  dir: "asc" | "desc";
+}
+
+export interface DataTableMore {
+  shown: number;
+  total?: number;
+  /** Máy chủ còn trang tiếp (còn nextCursor): chưa được coi là "hết". */
+  hasMore: boolean;
+  noun: string;
+  /** Số dòng mỗi lần tải thêm, để ghi lên nút ("Tải thêm 50"). */
+  step?: number;
+  onMore: () => void;
+  loading?: boolean;
+}
+
+export interface DataTableProps<T> {
+  /** Tên bảng cho trình đọc màn hình. */
+  caption: string;
+  columns: readonly DataColumn<T>[];
+  /** undefined khi chưa có dữ liệu (đang tải lần đầu hoặc lỗi). */
+  rows: readonly T[] | undefined;
+  rowKey: (row: T) => string;
+  sort?: DataTableSort;
+  onSort?: (key: string) => void;
+  selection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void; rowLabel: (row: T) => string };
+  rowActions?: (row: T) => readonly ActionMenuItem[];
+  actionsLabel?: (row: T) => string;
+  /** Đang tải lần đầu (chưa có dữ liệu): khung xương đúng số cột. */
+  loading?: boolean;
+  loadingLabel?: string;
+  /** Tải lại khi đã có dữ liệu: giữ bảng, thanh chạy, khóa thao tác. */
+  refreshing?: boolean;
+  error?: unknown;
+  onRetry?: () => void;
+  empty?: { title: string; text?: ReactNode; action?: EmptyAction; secondary?: EmptyAction };
+  /** Rỗng vì đang lọc (khác rỗng thật). */
+  filtered?: boolean;
+  filteredText?: ReactNode;
+  onClearFilters?: () => void;
+  more?: DataTableMore;
+}
+
+const SKELETON_ROWS = 3;
+
+export function DataTable<T>(p: DataTableProps<T>) {
+  const base = useId();
+  const locked = p.refreshing === true;
+  const hasError = p.error !== undefined && p.error !== null;
+
+  if (hasError) return <ErrorState error={p.error} title="Không tải được danh sách" onRetry={p.onRetry} />;
+  if (p.rows === undefined) {
+    if (p.loading !== true) return null;
+    return <Skeleton cols={p.columns.length + (p.selection ? 1 : 0)} label={p.loadingLabel ?? "Đang tải"} />;
+  }
+  if (p.rows.length === 0) {
+    if (p.filtered === true) {
+      return (
+        <EmptyState
+          title="Không có kết quả nào khớp"
+          text={p.filteredText ?? "Bỏ bớt bộ lọc để xem thêm."}
+          action={p.onClearFilters ? { label: "Bỏ mọi bộ lọc", onClick: p.onClearFilters } : undefined}
+        />
+      );
+    }
+    return (
+      <EmptyState
+        title={p.empty?.title ?? "Chưa có dữ liệu"}
+        text={p.empty?.text}
+        action={p.empty?.action}
+        secondary={p.empty?.secondary}
+      />
+    );
+  }
+
+  const rows = p.rows;
+  const sel = p.selection;
+  const keys = rows.map(p.rowKey);
+  const chosen = sel ? keys.filter((k) => sel.selected.has(k)).length : 0;
+  const allOn = rows.length > 0 && chosen === rows.length;
+  const hasFooter = p.columns.some((c) => c.footer !== undefined);
+  const toggleAll = (on: boolean) => {
+    if (!sel) return;
+    const next = new Set(sel.selected);
+    for (const k of keys) {
+      if (on) next.add(k);
+      else next.delete(k);
+    }
+    sel.onChange(next);
+  };
+  const toggleOne = (k: string, on: boolean) => {
+    if (!sel) return;
+    const next = new Set(sel.selected);
+    if (on) next.add(k);
+    else next.delete(k);
+    sel.onChange(next);
+  };
+
+  return (
+    <div className="ui-dt-wrap">
+      {locked && <div className="ui-dt-bar" aria-hidden="true" />}
+      <div className="ui-dt-scroll">
+        <table className="ui-dt" aria-label={p.caption} aria-busy={locked ? true : undefined}>
+          <thead>
+            <tr>
+              {sel && (
+                <th scope="col" className="ui-dt-ck">
+                  <span className="ui-dt-cell-ck">
+                    <Checkbox
+                      label="Chọn tất cả"
+                      checked={allOn}
+                      indeterminate={chosen > 0 && !allOn}
+                      disabled={locked}
+                      onChange={toggleAll}
+                    />
+                  </span>
+                </th>
+              )}
+              {p.columns.map((c) => {
+                const active = p.sort?.key === c.key ? p.sort : undefined;
+                return (
+                  <th
+                    key={c.key}
+                    scope="col"
+                    className={`${c.align === "right" ? "ui-dt-r " : ""}${active ? "ui-dt-sorted" : ""}`}
+                    style={c.width ? { width: c.width } : undefined}
+                    aria-sort={active ? (active.dir === "asc" ? "ascending" : "descending") : undefined}
+                  >
+                    {c.sortable === true ? (
+                      <button
+                        type="button"
+                        className="ui-dt-sort"
+                        disabled={locked}
+                        onClick={() => {
+                          p.onSort?.(c.key);
+                        }}
+                      >
+                        {c.header}
+                        <span aria-hidden="true">{active ? (active.dir === "asc" ? " ▲" : " ▼") : ""}</span>
+                      </button>
+                    ) : (
+                      c.header
+                    )}
+                  </th>
+                );
+              })}
+              {p.rowActions && (
+                <th scope="col" className="ui-dt-act">
+                  <span className="sr-only">Thao tác</span>
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const k = p.rowKey(row);
+              const on = sel?.selected.has(k) === true;
+              return (
+                <tr key={k} className={on ? "ui-dt-sel" : undefined}>
+                  {sel && (
+                    <td className="ui-dt-ck">
+                      <span className="ui-dt-cell-ck">
+                        <Checkbox
+                          label={sel.rowLabel(row)}
+                          checked={on}
+                          disabled={locked}
+                          onChange={(v) => {
+                            toggleOne(k, v);
+                          }}
+                        />
+                      </span>
+                    </td>
+                  )}
+                  {p.columns.map((c) => {
+                    const content = c.cell(row);
+                    return (
+                      <td
+                        key={c.key}
+                        className={`${c.align === "right" ? "ui-dt-r " : ""}${c.truncate === true ? "ui-dt-trunc" : ""}`}
+                        title={c.truncate === true && typeof content === "string" ? content : undefined}
+                      >
+                        {content}
+                      </td>
+                    );
+                  })}
+                  {p.rowActions && (
+                    <td className="ui-dt-act">
+                      <ActionMenu
+                        label={p.actionsLabel?.(row) ?? "Thao tác"}
+                        items={p.rowActions(row)}
+                        disabled={locked}
+                      />
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+          {hasFooter && (
+            <tfoot>
+              <tr>
+                {sel && <td />}
+                {p.columns.map((c) => (
+                  <td key={c.key} className={c.align === "right" ? "ui-dt-r" : undefined}>
+                    {c.footer}
+                  </td>
+                ))}
+                {p.rowActions && <td />}
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+      {p.more && <MoreBar more={p.more} locked={locked} id={`${base}-more`} />}
+    </div>
+  );
+}
+
+function MoreBar({ more, locked, id }: { more: DataTableMore; locked: boolean; id: string }) {
+  const left = more.total !== undefined ? Math.max(0, more.total - more.shown) : undefined;
+  const n = more.step !== undefined ? (left !== undefined ? Math.min(more.step, left) : more.step) : left;
+  const text =
+    more.total !== undefined
+      ? `Đang xem ${String(more.shown)} / ${String(more.total)} ${more.noun}`
+      : more.hasMore
+        ? `Đang xem ${String(more.shown)} ${more.noun}, còn nữa`
+        : `Đã xem hết ${String(more.shown)} ${more.noun}`;
+  return (
+    <div className="ui-dt-more">
+      <span id={id}>{text}</span>
+      {more.hasMore && (
+        <Button
+          size="sm"
+          loading={more.loading === true}
+          loadingLabel="Đang tải thêm…"
+          disabled={locked}
+          onClick={more.onMore}
+          aria-describedby={id}
+        >
+          {n !== undefined && n > 0 ? `Tải thêm ${String(n)}` : "Tải thêm"}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function Skeleton({ cols, label }: { cols: number; label: string }) {
+  return (
+    <div className="ui-dt-wrap" role="status" aria-busy="true">
+      <span className="sr-only">{label}</span>
+      <div className="ui-dt-sk" aria-hidden="true">
+        {Array.from({ length: SKELETON_ROWS }, (_, r) => (
+          <div
+            className="ui-dt-skrow"
+            key={r}
+            style={{ gridTemplateColumns: `repeat(${String(cols)}, minmax(0, 1fr))` }}
+          >
+            {Array.from({ length: cols }, (_, c) => (
+              <span className="ui-sk" key={c} style={{ width: `${String(40 + ((r * 3 + c * 7) % 5) * 12)}%` }} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
