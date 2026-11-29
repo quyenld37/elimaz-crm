@@ -1,0 +1,610 @@
+package fulfillment_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"pgregory.net/rapid"
+
+	"elimaz.com.vn/crm/internal/modules/fulfillment"
+	"elimaz.com.vn/crm/internal/modules/fulfillment/internal/carriers/fake"
+	"elimaz.com.vn/crm/internal/modules/order"
+	"elimaz.com.vn/crm/internal/platform/commands"
+	"elimaz.com.vn/crm/internal/platform/events"
+	"elimaz.com.vn/crm/internal/platform/queue"
+	"elimaz.com.vn/crm/internal/platform/realtime/realtimetest"
+	"elimaz.com.vn/crm/internal/platform/settings"
+)
+
+var vnTest = time.FixedZone("ICT", 7*3600) //nolint:gochecknoglobals // múi giờ cố định của test
+
+// vnAt là giờ Việt Nam ngày 30/11/2026 (thứ Hai) h:m.
+func vnAt(h, m int) time.Time { return time.Date(2026, 11, 30, h, m, 0, 0, vnTest) }
+
+// Mốc lô theo khung giờ làm, chu kỳ, Chủ nhật và giờ chốt (đề xuất mục 1, 1.2).
+func TestBatchBound(t *testing.T) {
+	t.Parallel()
+	base := fulfillment.DefaultAutoDispatchSettings() // 08:00–20:00, 30 phút, không Chủ nhật, không giờ chốt
+	cutoff := base
+	cutoff.CutoffMinute = new(14 * 60)
+	sunday := base
+	sunday.WorkOnSunday = true
+	cases := []struct {
+		name string
+		s    fulfillment.AutoDispatchSettings
+		now  time.Time
+		want time.Time // zero: không có lô
+	}{
+		{"trước giờ làm", base, vnAt(7, 59), time.Time{}},
+		{"đầu giờ làm", base, vnAt(8, 0), vnAt(8, 0)},
+		{"giữa kỳ", base, vnAt(10, 5), vnAt(10, 0)},
+		{"cuối kỳ", base, vnAt(10, 29), vnAt(10, 0)},
+		{"đúng kỳ", base, vnAt(10, 30), vnAt(10, 30)},
+		{"kỳ cuối", base, vnAt(19, 59), vnAt(19, 30)},
+		{"hết giờ làm", base, vnAt(20, 0), time.Time{}},
+		{"Chủ nhật nghỉ", base, vnAt(10, 5).AddDate(0, 0, -1), time.Time{}},
+		{"Chủ nhật làm", sunday, vnAt(10, 5).AddDate(0, 0, -1), vnAt(10, 0).AddDate(0, 0, -1)},
+		{"trước giờ chốt", cutoff, vnAt(13, 40), vnAt(13, 30)},
+		{"sau giờ chốt giữ mốc giờ chốt", cutoff, vnAt(15, 10), vnAt(14, 0)},
+		{"sáng hôm sau", cutoff, vnAt(8, 1).AddDate(0, 0, 1), vnAt(8, 0).AddDate(0, 0, 1)},
+	}
+	for _, c := range cases {
+		got, ok := fulfillment.BatchBound(c.s, c.now.UTC())
+		if ok != !c.want.IsZero() || (ok && !got.Equal(c.want)) {
+			t.Errorf("%s: %v %v, muốn %v", c.name, got.In(vnTest), ok, c.want)
+		}
+	}
+}
+
+// Quy luật: mốc ≤ now, trong khung giờ làm của cùng ngày, cách đầu giờ làm bội số chu kỳ (hay đúng giờ chốt), không
+// vượt giờ chốt, và mọi đơn vào hàng trước kỳ hiện tại (cách now không quá một chu kỳ khi chưa tới giờ chốt) đều tới hạn.
+func TestBatchBoundProperty(t *testing.T) {
+	t.Parallel()
+	rapid.Check(t, func(t *rapid.T) {
+		s := fulfillment.DefaultAutoDispatchSettings()
+		s.WorkStartMinute = rapid.IntRange(0, 23*60).Draw(t, "start")
+		s.WorkEndMinute = rapid.IntRange(s.WorkStartMinute+1, 24*60).Draw(t, "end")
+		s.BatchEveryMinutes = rapid.IntRange(10, 120).Draw(t, "every")
+		s.WorkOnSunday = rapid.Bool().Draw(t, "sunday")
+		if rapid.Bool().Draw(t, "hasCutoff") {
+			s.CutoffMinute = new(rapid.IntRange(s.WorkStartMinute, s.WorkEndMinute).Draw(t, "cutoff"))
+		}
+		now := vnAt(0, 0).Add(time.Duration(rapid.IntRange(0, 14*24*60-1).Draw(t, "minute")) * time.Minute)
+		bound, ok := fulfillment.BatchBound(s, now.UTC())
+		l := now.In(vnTest)
+		m := l.Hour()*60 + l.Minute()
+		inWindow := m >= s.WorkStartMinute && m < s.WorkEndMinute && (l.Weekday() != time.Sunday || s.WorkOnSunday)
+		if ok != inWindow {
+			t.Fatalf("ok %v, trong khung %v", ok, inWindow)
+		}
+		if !ok {
+			return
+		}
+		b := bound.In(vnTest)
+		bm := b.Hour()*60 + b.Minute()
+		if bound.After(now) || b.YearDay() != l.YearDay() || bm < s.WorkStartMinute {
+			t.Fatalf("mốc %v, lúc %v", b, l)
+		}
+		if c := s.CutoffMinute; c != nil && bm > *c {
+			t.Fatalf("mốc %v vượt giờ chốt %d", b, *c)
+		}
+		onCutoff := s.CutoffMinute != nil && bm == *s.CutoffMinute
+		if !onCutoff && ((bm-s.WorkStartMinute)%s.BatchEveryMinutes != 0 || now.Sub(bound) >= time.Duration(s.BatchEveryMinutes)*time.Minute) {
+			t.Fatalf("mốc %v không phải kỳ hiện tại (lúc %v)", b, l)
+		}
+	})
+}
+
+// quoteFake là hãng giả có báo phí (fake.Carrier không báo phí): phí fee, hay lỗi err.
+type quoteFake struct {
+	*fake.Carrier
+	mu  sync.Mutex
+	fee int64
+	err error
+}
+
+func (q *quoteFake) Capabilities() fulfillment.Capabilities {
+	c := q.Carrier.Capabilities()
+	c.Quote = true
+	return c
+}
+
+func (q *quoteFake) Quote(context.Context, fulfillment.Account, fulfillment.QuoteInput) ([]fulfillment.QuoteResult, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.err != nil {
+		return nil, q.err
+	}
+	return []fulfillment.QuoteResult{{Service: "STD", Total: q.fee}}, nil
+}
+
+func (q *quoteFake) set(fee int64, err error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.fee, q.err = fee, err
+}
+
+// autoEnv: shipEnv cộng việc nền tự gửi với đồng hồ chỉnh được và hãng giả có báo phí; tài khoản hãng của ELIMAZ là
+// tài khoản mặc định của kho; cài đặt tự gửi BẬT cho hãng giả (ghi thẳng, bỏ qua Validate chỉ cho viettelpost).
+type autoEnv struct {
+	*shipEnv
+	clock   atomic.Int64
+	quote   *quoteFake
+	cmd     *fulfillment.AutoDispatchCommand
+	setVer  int64
+	setting fulfillment.AutoDispatchSettings
+}
+
+func newAutoEnv(t *testing.T, shadow bool) *autoEnv {
+	t.Helper()
+	a := &autoEnv{shipEnv: newShipEnv(t)}
+	a.quote = &quoteFake{Carrier: a.carrier, fee: 30000}
+	a.setNow(vnAt(10, 5))
+	svc := fulfillment.New(fulfillment.Deps{
+		DB: a.staff.App, Queue: queue.NewQueue(), Events: events.NewRegistry(), Bus: &realtimetest.RecordingBus{},
+		Carriers: mustRegistry(t, a.quote), Now: func() time.Time { return time.Unix(0, a.clock.Load()) },
+	}).Service
+	a.cmd = fulfillment.NewAutoDispatchCommand(svc)
+	a.ownerExec(`UPDATE fulfillment.carrier_accounts SET is_default_for_warehouse = true, status = 'active' WHERE id = $1`, a.account)
+	s := fulfillment.DefaultAutoDispatchSettings()
+	s.Enabled, s.Shadow = true, shadow
+	s.Carriers = map[string]bool{"viettelpost": true, fake.Key: true}
+	a.save(s)
+	return a
+}
+
+func (a *autoEnv) setNow(t time.Time) { a.clock.Store(t.UTC().UnixNano()) }
+
+func (a *autoEnv) now() time.Time { return time.Unix(0, a.clock.Load()).UTC() }
+
+func (a *autoEnv) save(s fulfillment.AutoDispatchSettings) {
+	a.t.Helper()
+	if err := a.app(func(tx pgx.Tx) error {
+		return settings.Put(a.t.Context(), tx, fulfillment.AutoDispatchKey, a.setVer, s, "")
+	}); err != nil {
+		a.t.Fatal(err)
+	}
+	a.setVer++
+	a.setting = s
+}
+
+// webOrder tạo đơn web sạch (SĐT riêng phone, địa chỉ có số nhà) tạo lúc createdAt.
+func (a *autoEnv) webOrder(phone string, createdAt time.Time) order.Order {
+	a.t.Helper()
+	o := a.orderTo(dispatchAddr("Chị Lan", phone, "Số 12 Lê Lợi"), 1)
+	a.ownerExec(`UPDATE ord.orders SET channel = 'web', created_at = $2 WHERE id = $1`, o.ID, createdAt.UTC())
+	return o
+}
+
+func (a *autoEnv) run() fulfillment.AutoDispatchSummary {
+	a.t.Helper()
+	sum, err := a.cmd.Run(a.t.Context(), a.tenant)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	if sum.Failed != 0 {
+		a.t.Fatalf("lượt có đơn lỗi: %+v", sum)
+	}
+	return sum
+}
+
+func (a *autoEnv) record(id uuid.UUID) (fulfillment.AutoDispatchRecord, error) {
+	var r fulfillment.AutoDispatchRecord
+	err := a.app(func(tx pgx.Tx) (err error) {
+		r, err = fulfillment.ReadAutoDispatch(a.t.Context(), tx, a.seller, id)
+		return err //nolint:wrapcheck // test
+	})
+	return r, err
+}
+
+func (a *autoEnv) stateIs(id uuid.UUID, state, reason string) fulfillment.AutoDispatchRecord {
+	a.t.Helper()
+	r, err := a.record(id)
+	if err != nil {
+		a.t.Fatalf("đọc trạng thái tự gửi: %v", err)
+	}
+	if r.State != state || r.Reason != reason {
+		a.t.Fatalf("trạng thái %s/%s, muốn %s/%s", r.State, r.Reason, state, reason)
+	}
+	return r
+}
+
+func (a *autoEnv) decisions(id uuid.UUID) []fulfillment.AutoDispatchDecisionRow {
+	a.t.Helper()
+	return readAs(a.shipEnv, func(ctx context.Context, tx pgx.Tx) ([]fulfillment.AutoDispatchDecisionRow, error) {
+		return fulfillment.ListAutoDispatchDecisions(ctx, tx, a.seller, id)
+	})
+}
+
+// stagesAre so (bước, kết quả) của nhật ký quyết định.
+func (a *autoEnv) stagesAre(id uuid.UUID, want ...string) {
+	a.t.Helper()
+	got := []string{}
+	for _, d := range a.decisions(id) {
+		got = append(got, d.Stage+":"+d.Outcome)
+	}
+	if !slices.Equal(got, want) {
+		a.t.Fatalf("nhật ký %v, muốn %v", got, want)
+	}
+}
+
+func (a *autoEnv) shipmentOfOrder(orderID uuid.UUID) fulfillment.ShipmentView {
+	a.t.Helper()
+	r, err := a.record(orderID)
+	if err != nil || r.ShipmentID == nil {
+		a.t.Fatalf("đơn chưa có vận đơn tự gửi: %v", err)
+	}
+	return readAs(a.shipEnv, func(ctx context.Context, tx pgx.Tx) (fulfillment.ShipmentView, error) {
+		return a.svc.ShipmentView(ctx, tx, *r.ShipmentID)
+	})
+}
+
+// createJobs đếm lệnh fulfillment.create_shipment đã ghi của tenant.
+func (a *autoEnv) createJobs() int {
+	a.t.Helper()
+	return readAs(a.shipEnv, func(ctx context.Context, tx pgx.Tx) (int, error) {
+		var n int
+		err := tx.QueryRow(ctx, `SELECT count(*) FROM platform.jobs WHERE kind = $1`, fulfillment.CreateCommandKind().Name).Scan(&n)
+		return n, err //nolint:wrapcheck // test
+	})
+}
+
+func (a *autoEnv) shipmentCount(orderID uuid.UUID) int {
+	a.t.Helper()
+	return readAs(a.shipEnv, func(ctx context.Context, tx pgx.Tx) (int, error) {
+		var n int
+		err := tx.QueryRow(ctx, `SELECT count(*) FROM fulfillment.shipments WHERE order_id = $1`, orderID).Scan(&n)
+		return n, err //nolint:wrapcheck // test
+	})
+}
+
+// Luồng gửi thật: đơn còn trong thời gian giữ không được chấm; hết giữ → chấm sạch, vào hàng; lô của kỳ đang chạy chỉ
+// lấy đơn vào hàng trước mốc; lô kế tiếp kiểm lại rồi gửi bằng Ship (đơn web new được xác nhận trước); hãng nhận vận
+// đơn → done. Nhật ký đủ bốn bước. Tắt tự gửi → lượt không làm gì.
+func TestAutoDispatchFlow(t *testing.T) {
+	t.Parallel()
+	a := newAutoEnv(t, false)
+	a.staff.SeedAdminUnits(t)
+	clean := a.webOrder("0901000001", a.now().Add(-50*time.Minute))
+	a.ownerExec(`UPDATE ord.orders SET status = 'new', confirmed_at = NULL, confirmed_by = NULL WHERE id = $1`, clean.ID)
+	holding := a.webOrder("0901000002", a.now().Add(-20*time.Minute))
+
+	sum := a.run()
+	if sum.Queued != 1 || sum.Holding != 1 || sum.Sent != 0 || sum.Batch == nil || !sum.Batch.Equal(vnAt(10, 0).UTC()) {
+		t.Fatalf("lượt 1: %+v", sum)
+	}
+	a.stateIs(clean.ID, fulfillment.AutoDispatchQueued, "")
+	if _, err := a.record(holding.ID); !errors.Is(err, fulfillment.ErrNotFound) {
+		t.Fatalf("đơn đang giữ không được chấm: %v", err)
+	}
+	if d := a.decisions(clean.ID); len(d) != 1 || len(d[0].Results) != len(fulfillment.RuleCatalog()) || d[0].Shadow {
+		t.Fatalf("nhật ký chấm: %+v", d)
+	}
+
+	a.setNow(vnAt(10, 31))
+	if sum = a.run(); sum.Sent != 1 || sum.Queued != 1 { // đơn thứ hai hết giữ (51 phút), vào hàng sau mốc 10:30
+		t.Fatalf("lượt 2: %+v", sum)
+	}
+	r := a.stateIs(clean.ID, fulfillment.AutoDispatchSent, "")
+	o := a.getOrder(clean.ID)
+	if r.ShipmentID == nil || o.CurrentShipmentID == nil || *o.CurrentShipmentID != *r.ShipmentID || o.Status != order.StatusConfirmed {
+		t.Fatalf("đơn sau khi gửi: %+v / %+v", r, o)
+	}
+	if a.createJobs() != 1 {
+		t.Fatalf("phải ghi đúng một lệnh tạo vận đơn: %d", a.createJobs())
+	}
+	a.drain() // lệnh tạo vận đơn có sẵn gửi hãng giả
+	if sum = a.run(); sum.Followed != 1 {
+		t.Fatalf("lượt 3: %+v", sum)
+	}
+	a.stateIs(clean.ID, fulfillment.AutoDispatchDone, "")
+	a.stagesAre(clean.ID, "evaluate:dispatch", "recheck:dispatch", "send:sent", "send:done")
+	if n := a.shipmentCount(clean.ID); n != 1 {
+		t.Fatalf("số vận đơn %d", n)
+	}
+
+	s := a.setting
+	s.Enabled = false
+	a.save(s)
+	a.setNow(vnAt(11, 1))
+	if sum = a.run(); !sum.Disabled || sum.Sent != 0 {
+		t.Fatalf("tắt: %+v", sum)
+	}
+	a.stateIs(holding.ID, fulfillment.AutoDispatchQueued, "")
+}
+
+// Chạy thử bóng: cùng đường tới bước gửi, chỉ ghi shadow_sent; không xác nhận, không vận đơn; lượt sau không chấm lại.
+func TestAutoDispatchShadow(t *testing.T) {
+	t.Parallel()
+	a := newAutoEnv(t, true)
+	a.staff.SeedAdminUnits(t)
+	o := a.webOrder("0901000003", a.now().Add(-50*time.Minute))
+	a.run()
+	a.setNow(vnAt(10, 31))
+	if sum := a.run(); sum.ShadowSent != 1 || !sum.Shadow || sum.Sent != 0 {
+		t.Fatalf("bóng: %+v", sum)
+	}
+	r := a.stateIs(o.ID, fulfillment.AutoDispatchShadowSent, "")
+	if r.BatchAt == nil || !r.BatchAt.Equal(vnAt(10, 30).UTC()) || r.ShipmentID != nil {
+		t.Fatalf("bản ghi bóng: %+v", r)
+	}
+	if n := a.shipmentCount(o.ID); n != 0 || a.getOrder(o.ID).CurrentShipmentID != nil {
+		t.Fatalf("bóng không được tạo vận đơn: %d", n)
+	}
+	a.setNow(vnAt(11, 1))
+	a.run()
+	a.stagesAre(o.ID, "evaluate:dispatch", "recheck:dispatch")
+	for _, d := range a.decisions(o.ID) {
+		if !d.Shadow {
+			t.Fatal("nhật ký phải ghi chạy bóng")
+		}
+	}
+}
+
+// Cần duyệt và thiếu dữ liệu: ghi chú cho hãng (D3) → review kèm lý do; báo phí lỗi tạm (A3 thiếu dữ liệu) → review;
+// đơn hủy trong lúc giữ → không chấm; review không bị chấm lại khi đơn đổi.
+func TestAutoDispatchReview(t *testing.T) {
+	t.Parallel()
+	a := newAutoEnv(t, false)
+	a.staff.SeedAdminUnits(t)
+	noted := a.webOrder("0901000004", a.now().Add(-50*time.Minute))
+	a.ownerExec(`UPDATE ord.orders SET carrier_note = 'gọi trước' WHERE id = $1`, noted.ID)
+	cancelled := a.webOrder("0901000005", a.now().Add(-50*time.Minute))
+	a.ownerExec(`UPDATE ord.orders SET status = 'cancelled', cancelled_at = now(), cancel_reason = 'customer_changed_mind' WHERE id = $1`, cancelled.ID)
+	if sum := a.run(); sum.Review != 1 || sum.Queued != 0 {
+		t.Fatalf("lượt 1: %+v", sum)
+	}
+	a.stateIs(noted.ID, fulfillment.AutoDispatchReview, "")
+	if d := a.decisions(noted.ID); len(d) != 1 || d[0].Outcome != fulfillment.OutcomeReview || !hasResult(d[0].Results, "D3", fulfillment.RuleStatusBlock) {
+		t.Fatalf("lý do D3: %+v", d)
+	}
+	if _, err := a.record(cancelled.ID); !errors.Is(err, fulfillment.ErrNotFound) {
+		t.Fatalf("đơn hủy trong lúc giữ: %v", err)
+	}
+
+	a.quote.set(0, &fulfillment.CarrierError{Class: fulfillment.ClassUnknownOutcome, Code: "timeout"})
+	lost := a.webOrder("0901000006", a.now().Add(-50*time.Minute))
+	a.ownerExec(`UPDATE ord.orders SET version = version + 1 WHERE id = $1`, noted.ID)
+	if sum := a.run(); sum.Review != 1 {
+		t.Fatalf("lượt 2: %+v", sum)
+	}
+	d := a.decisions(lost.ID)
+	if len(d) != 1 || !hasResult(d[0].Results, "A3", fulfillment.RuleStatusMissing) {
+		t.Fatalf("báo phí lỗi tạm phải là thiếu dữ liệu: %+v", d)
+	}
+	a.stagesAre(noted.ID, "evaluate:review")
+}
+
+func hasResult(rs []fulfillment.RuleResult, code, status string) bool {
+	for _, r := range rs {
+		if r.Code == code {
+			return r.Status == status
+		}
+	}
+	return false
+}
+
+// Sửa đơn khi đơn đang trong lô: kiểm lại thấy version đổi → bỏ khỏi lô (stale), lượt sau chấm lại theo version mới;
+// đơn bị hủy khi đang trong lô → stale rồi không còn là ứng viên.
+func TestAutoDispatchStaleInBatch(t *testing.T) {
+	t.Parallel()
+	a := newAutoEnv(t, false)
+	a.staff.SeedAdminUnits(t)
+	edited := a.webOrder("0901000007", a.now().Add(-50*time.Minute))
+	gone := a.webOrder("0901000008", a.now().Add(-50*time.Minute))
+	a.run()
+	a.ownerExec(`UPDATE ord.orders SET version = version + 1 WHERE id = $1`, edited.ID)
+	a.ownerExec(`UPDATE ord.orders SET status = 'cancelled', cancelled_at = now(), cancel_reason = 'customer_changed_mind',
+		version = version + 1 WHERE id = $1`, gone.ID)
+	a.setNow(vnAt(10, 31))
+	if sum := a.run(); sum.Stale != 2 || sum.Sent != 0 || sum.Queued != 0 { // bước chấm chạy trước bước lô
+		t.Fatalf("lượt kiểm lại: %+v", sum)
+	}
+	a.stateIs(gone.ID, fulfillment.AutoDispatchExcluded, fulfillment.AutoDispatchReasonStale)
+	r := a.stateIs(edited.ID, fulfillment.AutoDispatchExcluded, fulfillment.AutoDispatchReasonStale)
+	if r.DecidedVersion != edited.Version {
+		t.Fatalf("decided_version %d", r.DecidedVersion)
+	}
+	a.setNow(vnAt(10, 32))
+	if sum := a.run(); sum.Queued != 1 {
+		t.Fatalf("chấm lại: %+v", sum)
+	}
+	r = a.stateIs(edited.ID, fulfillment.AutoDispatchQueued, "")
+	if r.DecidedVersion != edited.Version+1 {
+		t.Fatalf("chấm lại theo version mới: %d", r.DecidedVersion)
+	}
+	if _, err := a.record(gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	a.stagesAre(gone.ID, "evaluate:dispatch", "recheck:stale")
+}
+
+// Hai lượt chạy cùng lúc trên cùng đơn trong lô: đúng một vận đơn, đúng một lần gửi trong nhật ký.
+func TestAutoDispatchConcurrentBatches(t *testing.T) {
+	t.Parallel()
+	a := newAutoEnv(t, false)
+	a.staff.SeedAdminUnits(t)
+	o := a.webOrder("0901000009", a.now().Add(-50*time.Minute))
+	a.run()
+	a.setNow(vnAt(10, 31))
+	var wg sync.WaitGroup
+	sums := make([]fulfillment.AutoDispatchSummary, 4)
+	errs := make([]error, 4)
+	for i := range 4 {
+		wg.Go(func() { sums[i], errs[i] = a.cmd.Run(t.Context(), a.tenant) })
+	}
+	wg.Wait()
+	sent := 0
+	for i := range 4 {
+		if errs[i] != nil {
+			t.Fatal(errs[i])
+		}
+		sent += sums[i].Sent
+	}
+	if sent != 1 || a.shipmentCount(o.ID) != 1 {
+		t.Fatalf("gửi %d lần, %d vận đơn", sent, a.shipmentCount(o.ID))
+	}
+	a.stagesAre(o.ID, "evaluate:dispatch", "recheck:dispatch", "send:sent")
+}
+
+// Kết quả của hãng: từ chối → Cần duyệt (carrier_rejected); chắc chưa nhận → gửi lại MỘT lần bằng Resend, lần hai →
+// Cần duyệt (carrier_not_sent); không rõ đã tạo (in_doubt) → giữ sent, không gửi lại (lệnh tạo tra theo mã CRM).
+func TestAutoDispatchCarrierOutcomes(t *testing.T) {
+	t.Parallel()
+	a := newAutoEnv(t, false)
+	a.staff.SeedAdminUnits(t)
+	send := func(phone string, mode string) uuid.UUID {
+		t.Helper()
+		a.setNow(vnAt(10, 5))
+		o := a.webOrder(phone, a.now().Add(-50*time.Minute))
+		a.run()
+		a.setNow(vnAt(10, 31))
+		if sum := a.run(); sum.Sent != 1 {
+			t.Fatalf("%s: %+v", mode, sum)
+		}
+		a.carrier.SetMode(mode)
+		a.drain()
+		return o.ID
+	}
+
+	rejected := send("0901000010", fake.ModeReject)
+	a.run()
+	a.stateIs(rejected, fulfillment.AutoDispatchReview, fulfillment.AutoDispatchReasonCarrierRejected)
+
+	notSent := send("0901000011", fake.ModeFailBeforeCreate)
+	a.run()
+	r := a.stateIs(notSent, fulfillment.AutoDispatchSent, "")
+	if !r.Resent {
+		t.Fatal("phải gửi lại một lần")
+	}
+	a.drain() // hãng vẫn lỗi
+	a.run()
+	a.stateIs(notSent, fulfillment.AutoDispatchReview, fulfillment.AutoDispatchReasonCarrierNotSent)
+	a.stagesAre(notSent, "evaluate:dispatch", "recheck:dispatch", "send:sent", "send:resent", "send:carrier_not_sent")
+
+	unknown := send("0901000012", fake.ModeTimeoutAfterCreate)
+	a.run()
+	a.stateIs(unknown, fulfillment.AutoDispatchSent, "")
+	if st := a.shipmentOfOrder(unknown); st.CreateState != "unknown" {
+		t.Fatalf("vận đơn phải ở không rõ đã tạo: %+v", st)
+	}
+	if n := a.shipmentCount(unknown); n != 1 {
+		t.Fatalf("in_doubt không được tạo vận đơn mới: %d", n)
+	}
+	a.stagesAre(unknown, "evaluate:dispatch", "recheck:dispatch", "send:sent")
+}
+
+// Hàng giữ của đơn bị nhả khi đơn đang trong lô (H1 ở bước kiểm lại): order.ReadStockHeld báo thiếu → Cần duyệt, không
+// gửi; đơn còn đủ hàng thì ReadStockHeld đúng.
+func TestAutoDispatchStockShort(t *testing.T) {
+	t.Parallel()
+	a := newAutoEnv(t, false)
+	a.staff.SeedAdminUnits(t)
+	o := a.webOrder("0901000013", a.now().Add(-50*time.Minute))
+	held := func() bool {
+		return readAs(a.shipEnv, func(ctx context.Context, tx pgx.Tx) (bool, error) {
+			full, err := order.Get(ctx, tx, a.seller, o.ID)
+			if err != nil {
+				return false, err //nolint:wrapcheck // test
+			}
+			return order.ReadStockHeld(ctx, tx, full)
+		})
+	}
+	if !held() {
+		t.Fatal("đơn mới phải còn đủ hàng giữ")
+	}
+	a.run()
+	a.ownerExec(`UPDATE inventory.stock_reservations SET state = 'released', release_reason = 'test'
+		WHERE order_item_id = ANY (SELECT id FROM ord.order_items WHERE order_id = $1)`, o.ID)
+	if held() {
+		t.Fatal("hàng giữ đã nhả")
+	}
+	a.setNow(vnAt(10, 31))
+	if sum := a.run(); sum.Review != 1 || sum.Sent != 0 {
+		t.Fatalf("lô: %+v", sum)
+	}
+	a.stateIs(o.ID, fulfillment.AutoDispatchReview, "")
+	d := a.decisions(o.ID)
+	if len(d) != 2 || !hasResult(d[1].Results, "H1", fulfillment.RuleStatusBlock) || a.shipmentCount(o.ID) != 0 {
+		t.Fatalf("kiểm lại H1: %+v", d)
+	}
+}
+
+// Nối: module có hãng thì có lịch và lệnh fulfillment.auto_dispatch (60 s, theo tenant), không trùng tên; cài đặt mặc
+// định TẮT → lệnh chạy xong mà không làm gì; lệnh không tenant → rejected.
+func TestAutoDispatchWiring(t *testing.T) {
+	t.Parallel()
+	e := newShipEnv(t)
+	mod := fulfillment.New(fulfillment.Deps{
+		DB: e.staff.App, Queue: queue.NewQueue(), Events: events.NewRegistry(), Carriers: mustRegistry(t, e.carrier),
+	})
+	if err := mod.Check(); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, s := range mod.Schedules() {
+		if s.Name == fulfillment.AutoDispatchScheduleName {
+			found = s.PerTenant && s.Every == time.Minute && s.Kind.Name == fulfillment.AutoDispatchScheduleName
+		}
+	}
+	var cmd commands.Handler
+	for _, h := range mod.CommandHandlers() {
+		if h.Kind().Name == fulfillment.AutoDispatchScheduleName {
+			cmd = h
+		}
+	}
+	if !found || cmd == nil {
+		t.Fatalf("lịch %v, lệnh %v", found, cmd)
+	}
+	if none := fulfillment.New(fulfillment.Deps{DB: e.staff.App}); len(none.Schedules()) > 0 {
+		for _, s := range none.Schedules() {
+			if s.Name == fulfillment.AutoDispatchScheduleName {
+				t.Fatal("không có hãng thì không nối tự gửi")
+			}
+		}
+	}
+	out, err := cmd.Execute(t.Context(), queue.Job{ID: uuid.New(), TenantID: &e.tenant})
+	if err != nil || out.Status != commands.StatusDone || !strings.Contains(string(out.Result), `"disabled":true`) {
+		t.Fatalf("mặc định tắt: %+v %v", out, err)
+	}
+	if out, _ := cmd.Execute(t.Context(), queue.Job{ID: uuid.New()}); out.Status != commands.StatusRejected {
+		t.Fatalf("không tenant: %+v", out)
+	}
+}
+
+// Ship từ chối lúc gửi (tài khoản hãng đổi sang nhập tay sau khi đơn vào lô: Ship đòi mã nhập tay → ErrShipInvalid):
+// savepoint lùi cả xác nhận lẫn vận đơn — đơn web vẫn new, không vận đơn, không lệnh tạo — đơn sang Cần duyệt
+// ship_refused, nhật ký send:ship_refused; lượt sau không thử lại.
+func TestAutoDispatchShipRefused(t *testing.T) {
+	t.Parallel()
+	a := newAutoEnv(t, false)
+	a.staff.SeedAdminUnits(t)
+	o := a.webOrder("0901000014", a.now().Add(-50*time.Minute))
+	a.ownerExec(`UPDATE ord.orders SET status = 'new', confirmed_at = NULL, confirmed_by = NULL WHERE id = $1`, o.ID)
+	a.run()
+	a.stateIs(o.ID, fulfillment.AutoDispatchQueued, "")
+	a.ownerExec(`UPDATE fulfillment.carrier_accounts SET mode = 'manual' WHERE id = $1`, a.account)
+	a.setNow(vnAt(10, 31))
+	if sum := a.run(); sum.Review != 1 || sum.Sent != 0 {
+		t.Fatalf("lô: %+v", sum)
+	}
+	a.stateIs(o.ID, fulfillment.AutoDispatchReview, fulfillment.AutoDispatchReasonShipRefused)
+	got := a.getOrder(o.ID)
+	if got.Status != order.StatusNew || got.ConfirmedAt != nil || got.CurrentShipmentID != nil || a.shipmentCount(o.ID) != 0 {
+		t.Fatalf("savepoint phải lùi xác nhận và vận đơn: %s %v %v", got.Status, got.ConfirmedAt, got.CurrentShipmentID)
+	}
+	if jobs := a.createJobs(); jobs != 0 {
+		t.Fatalf("không được ghi lệnh tạo vận đơn: %d", jobs)
+	}
+	a.setNow(vnAt(11, 1))
+	a.run()
+	a.stagesAre(o.ID, "evaluate:dispatch", "recheck:dispatch", "send:ship_refused")
+}

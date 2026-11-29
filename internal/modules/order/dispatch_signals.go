@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/modules/order/internal/store"
 	"elimaz.com.vn/crm/internal/platform/logging"
 )
@@ -95,4 +96,26 @@ func ReadDispatchSignals(ctx context.Context, tx pgx.Tx, o Order, w DispatchWind
 		})
 	}
 	return s, nil
+}
+
+// ReadStockHeld báo hàng giữ cho đơn o (đã đọc bằng Get) còn đủ (luật H1 của tự gửi hãng, Task 582): đơn có dòng và
+// mỗi dòng đơn có đúng một dòng giữ hàng ở trạng thái held, không dòng nào đã chuyển trạng thái khác (nhả, đang giao,
+// đã dùng). Chỉ đọc, không khóa (inventory.ReservationStatesByItems); bên gọi kiểm lại dưới khóa khi gửi hãng.
+func ReadStockHeld(ctx context.Context, tx pgx.Tx, o Order) (bool, error) {
+	if len(o.Items) == 0 {
+		return false, nil
+	}
+	ids := make([]uuid.UUID, 0, len(o.Items))
+	for _, it := range o.Items {
+		ids = append(ids, it.ID)
+	}
+	states, err := inventory.ReservationStatesByItems(ctx, tx, ids)
+	if err != nil {
+		return false, fmt.Errorf("đọc hàng giữ của đơn: %w", err)
+	}
+	total := 0
+	for _, n := range states {
+		total += n
+	}
+	return states["held"] == len(ids) && total == len(ids), nil
 }

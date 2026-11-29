@@ -145,10 +145,14 @@ type DispatchFacts struct {
 	// hiện trên web, lựa chọn không có vấn đề; không có lựa chọn thì tài khoản mặc định của kho active. nil: không có
 	// tài khoản nào (CarrierKey rỗng → LOẠI; còn hãng mà nil → thiếu dữ liệu).
 	AccountAvailable *bool
-	WarehouseID      uuid.UUID // uuid.Nil: chưa có kho gửi (H3 missing)
-	StocktakeOpen    *bool     // H2
-	StockHeld        *bool     // H1: hàng giữ cho đơn còn đủ ở kho gửi (bên gọi kiểm)
-	Quote            *DispatchQuote
+	// AccountID, Service: tài khoản hãng và dịch vụ sẽ gửi (lựa chọn web, hay tài khoản mặc định của kho với dịch vụ
+	// rỗng = dịch vụ mặc định của tài khoản); uuid.Nil khi chưa rõ tài khoản (Task 582 gửi bằng Service.Ship).
+	AccountID     uuid.UUID
+	Service       string
+	WarehouseID   uuid.UUID // uuid.Nil: chưa có kho gửi (H3 missing)
+	StocktakeOpen *bool     // H2
+	StockHeld     *bool     // H1: hàng giữ cho đơn còn đủ ở kho gửi (bên gọi kiểm)
+	Quote         *DispatchQuote
 }
 
 // RuleResult là kết quả một luật: Value là giá trị đo (vd "2/5"), Reason là câu cho nhân viên khi CHẶN, CẢNH BÁO hay

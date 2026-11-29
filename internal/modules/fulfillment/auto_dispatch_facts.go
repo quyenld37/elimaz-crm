@@ -154,7 +154,7 @@ func loadAccountFacts(ctx context.Context, q *store.Queries, f *DispatchFacts, o
 		case err != nil:
 			return err
 		}
-		f.CarrierKey = r.CarrierKey
+		f.CarrierKey, f.AccountID, f.Service = r.CarrierKey, r.ID, ws.Service
 		f.AccountAvailable = new(r.SellerID == o.SellerID && r.Status == AccountActive && r.ShowOnWeb && ws.Problem == "")
 		return nil
 	}
@@ -168,7 +168,7 @@ func loadAccountFacts(ctx context.Context, q *store.Queries, f *DispatchFacts, o
 	if len(rows) == 0 {
 		return nil
 	}
-	f.CarrierKey = rows[0].CarrierKey
+	f.CarrierKey, f.AccountID = rows[0].CarrierKey, rows[0].ID
 	f.AccountAvailable = new(rows[0].Status == AccountActive)
 	return nil
 }
