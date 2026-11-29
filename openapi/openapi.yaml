@@ -8380,6 +8380,13 @@ paths:
             minimum: 1
             maximum: 500
             default: 50
+        - name: warehouseId
+          in: query
+          required: false
+          description: Thêm available (có thể bán ở kho này) cho mỗi dòng; cần inventory.read ở kho đó (thiếu → 403) (Task 587)
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: getSalesBestSellers
@@ -14213,9 +14220,28 @@ components:
           type: integer
           format: int64
           description: Số cái đã bán của mọi biến thể trong 30 ngày qua (đơn lên trong 30 ngày, trừ nháp, đã hủy, đã hoàn; luôn có từ Task 576)
+        sizes:
+          type: array
+          description: Còn bán được theo size ở kho warehouseId (biến thể đang bán, cộng mọi màu, thứ tự theo vị trí biến thể); chỉ có khi gửi warehouseId (Task 587)
+          items:
+            $ref: "#/components/schemas/ProductSizeStock"
+        colorCount:
+          type: integer
+          format: int32
+          description: Số màu của các biến thể đang bán; chỉ có khi gửi warehouseId (Task 587)
         updatedAt:
           type: string
           format: date-time
+    ProductSizeStock:
+      type: object
+      required: [size, available]
+      properties:
+        size:
+          type: string
+        available:
+          type: integer
+          format: int64
+          description: Có thể bán (có thể âm) ở kho của bộ lọc
     VariantSearchHit:
       type: object
       required: [variantId, productId, sku, barcode, productCode, productName, color, size, price, sellable]
@@ -21352,6 +21378,11 @@ components:
           $ref: "#/components/schemas/ReportAmounts"
         avgGoodsAmount:
           $ref: "#/components/schemas/ReportMoneyOrNull"
+        byHour:
+          type: array
+          description: Đủ 24 giờ của kỳ trước; chỉ khi kỳ một ngày (Task 587)
+          items:
+            $ref: "#/components/schemas/SalesDashboardHourRow"
     SalesDashboardReport:
       type: object
       required: [status, period, generatedAt, placed, active, cancelled, delivered, returned, avgGoodsAmount, customerReturns, pending, byChannel, byDay]
@@ -21405,6 +21436,11 @@ components:
           description: Chỉ khi kỳ dài hơn một ngày
           items:
             $ref: "#/components/schemas/SalesDashboardDayRow"
+        byHour:
+          type: array
+          description: Đủ 24 giờ VN (0–23) của đơn lên chưa hủy (cùng tập với active); chỉ khi kỳ một ngày (Task 587, biểu đồ doanh số theo giờ)
+          items:
+            $ref: "#/components/schemas/SalesDashboardHourRow"
         previous:
           $ref: "#/components/schemas/SalesDashboardPrevious"
     SalesDashboardChannelRow:
@@ -21416,6 +21452,17 @@ components:
           description: facebook, web, manual, unknown
         placed:
           $ref: "#/components/schemas/ReportAmounts"
+        active:
+          $ref: "#/components/schemas/ReportAmounts"
+    SalesDashboardHourRow:
+      type: object
+      required: [hour, active]
+      properties:
+        hour:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 23
         active:
           $ref: "#/components/schemas/ReportAmounts"
     SalesDashboardDayRow:
@@ -21713,6 +21760,12 @@ components:
           $ref: "#/components/schemas/Money"
         returnedQuantity:
           $ref: "#/components/schemas/ReportCount"
+        cover:
+          $ref: "#/components/schemas/ProductCover"
+        available:
+          type: integer
+          format: int64
+          description: 'Có thể bán ở kho warehouseId (có thể âm): biến thể ở mức sku, tổng mọi biến thể (như available của listProducts) ở mức product; chỉ khi gửi warehouseId và xem tại chỗ (Task 587)'
     SalesBestSellersReport:
       type: object
       required: [status, period, level, basis, rows, totalRows]

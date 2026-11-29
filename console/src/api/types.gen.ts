@@ -2379,7 +2379,23 @@ export type ProductListItem = {
      * Số cái đã bán của mọi biến thể trong 30 ngày qua (đơn lên trong 30 ngày, trừ nháp, đã hủy, đã hoàn; luôn có từ Task 576)
      */
     sold30d?: number;
+    /**
+     * Còn bán được theo size ở kho warehouseId (biến thể đang bán, cộng mọi màu, thứ tự theo vị trí biến thể); chỉ có khi gửi warehouseId (Task 587)
+     */
+    sizes?: Array<ProductSizeStock>;
+    /**
+     * Số màu của các biến thể đang bán; chỉ có khi gửi warehouseId (Task 587)
+     */
+    colorCount?: number;
     updatedAt: string;
+};
+
+export type ProductSizeStock = {
+    size: string;
+    /**
+     * Có thể bán (có thể âm) ở kho của bộ lọc
+     */
+    available: number;
 };
 
 export type VariantSearchHit = {
@@ -6310,6 +6326,10 @@ export type SalesDashboardPrevious = {
     delivered: ReportAmounts;
     returned: ReportAmounts;
     avgGoodsAmount: ReportMoneyOrNull;
+    /**
+     * Đủ 24 giờ của kỳ trước; chỉ khi kỳ một ngày (Task 587)
+     */
+    byHour?: Array<SalesDashboardHourRow>;
 };
 
 export type SalesDashboardReport = {
@@ -6342,6 +6362,10 @@ export type SalesDashboardReport = {
      * Chỉ khi kỳ dài hơn một ngày
      */
     byDay: Array<SalesDashboardDayRow>;
+    /**
+     * Đủ 24 giờ VN (0–23) của đơn lên chưa hủy (cùng tập với active); chỉ khi kỳ một ngày (Task 587, biểu đồ doanh số theo giờ)
+     */
+    byHour?: Array<SalesDashboardHourRow>;
     previous?: SalesDashboardPrevious;
 };
 
@@ -6351,6 +6375,11 @@ export type SalesDashboardChannelRow = {
      */
     channel: string;
     placed: ReportAmounts;
+    active: ReportAmounts;
+};
+
+export type SalesDashboardHourRow = {
+    hour: number;
     active: ReportAmounts;
 };
 
@@ -6528,6 +6557,11 @@ export type SalesBestSellerRow = {
     orders: ReportCount;
     goodsAmount: Money;
     returnedQuantity: ReportCount;
+    cover?: ProductCover;
+    /**
+     * Có thể bán ở kho warehouseId (có thể âm): biến thể ở mức sku, tổng mọi biến thể (như available của listProducts) ở mức product; chỉ khi gửi warehouseId và xem tại chỗ (Task 587)
+     */
+    available?: number;
 };
 
 export type SalesBestSellersReport = {
@@ -18752,6 +18786,10 @@ export type GetSalesBestSellersData = {
         level?: 'sku' | 'product';
         basis?: 'placed' | 'delivered';
         limit?: number;
+        /**
+         * Thêm available (có thể bán ở kho này) cho mỗi dòng; cần inventory.read ở kho đó (thiếu → 403) (Task 587)
+         */
+        warehouseId?: string;
     };
     url: '/api/v1/reports/sales/best-sellers';
 };

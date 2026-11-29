@@ -70482,12 +70482,28 @@ func (s *ProductListItem) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Sizes != nil {
+			e.FieldStart("sizes")
+			e.ArrStart()
+			for _, elem := range s.Sizes {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
+		if s.ColorCount.Set {
+			e.FieldStart("colorCount")
+			s.ColorCount.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("updatedAt")
 		json.EncodeDateTime(e, s.UpdatedAt)
 	}
 }
 
-var jsonFieldsNameOfProductListItem = [13]string{
+var jsonFieldsNameOfProductListItem = [15]string{
 	0:  "id",
 	1:  "code",
 	2:  "name",
@@ -70500,7 +70516,9 @@ var jsonFieldsNameOfProductListItem = [13]string{
 	9:  "available",
 	10: "cover",
 	11: "sold30d",
-	12: "updatedAt",
+	12: "sizes",
+	13: "colorCount",
+	14: "updatedAt",
 }
 
 // Decode decodes ProductListItem from json.
@@ -70650,8 +70668,35 @@ func (s *ProductListItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"sold30d\"")
 			}
+		case "sizes":
+			if err := func() error {
+				s.Sizes = make([]ProductSizeStock, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ProductSizeStock
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Sizes = append(s.Sizes, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sizes\"")
+			}
+		case "colorCount":
+			if err := func() error {
+				s.ColorCount.Reset()
+				if err := s.ColorCount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"colorCount\"")
+			}
 		case "updatedAt":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.UpdatedAt = v
@@ -70673,7 +70718,7 @@ func (s *ProductListItem) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b01101111,
-		0b00010000,
+		0b01000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -71186,6 +71231,119 @@ func (s *ProductReadinessPage) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ProductReadinessPage) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ProductSizeStock) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ProductSizeStock) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("size")
+		e.Str(s.Size)
+	}
+	{
+		e.FieldStart("available")
+		e.Int64(s.Available)
+	}
+}
+
+var jsonFieldsNameOfProductSizeStock = [2]string{
+	0: "size",
+	1: "available",
+}
+
+// Decode decodes ProductSizeStock from json.
+func (s *ProductSizeStock) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProductSizeStock to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "size":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Size = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"size\"")
+			}
+		case "available":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int64()
+				s.Available = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"available\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProductSizeStock")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfProductSizeStock) {
+					name = jsonFieldsNameOfProductSizeStock[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ProductSizeStock) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProductSizeStock) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -80683,19 +80841,33 @@ func (s *SalesBestSellerRow) encodeFields(e *jx.Encoder) {
 		e.FieldStart("returnedQuantity")
 		s.ReturnedQuantity.Encode(e)
 	}
+	{
+		if s.Cover.Set {
+			e.FieldStart("cover")
+			s.Cover.Encode(e)
+		}
+	}
+	{
+		if s.Available.Set {
+			e.FieldStart("available")
+			s.Available.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfSalesBestSellerRow = [10]string{
-	0: "productId",
-	1: "variantId",
-	2: "sku",
-	3: "name",
-	4: "color",
-	5: "size",
-	6: "quantity",
-	7: "orders",
-	8: "goodsAmount",
-	9: "returnedQuantity",
+var jsonFieldsNameOfSalesBestSellerRow = [12]string{
+	0:  "productId",
+	1:  "variantId",
+	2:  "sku",
+	3:  "name",
+	4:  "color",
+	5:  "size",
+	6:  "quantity",
+	7:  "orders",
+	8:  "goodsAmount",
+	9:  "returnedQuantity",
+	10: "cover",
+	11: "available",
 }
 
 // Decode decodes SalesBestSellerRow from json.
@@ -80810,6 +80982,26 @@ func (s *SalesBestSellerRow) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"returnedQuantity\"")
+			}
+		case "cover":
+			if err := func() error {
+				s.Cover.Reset()
+				if err := s.Cover.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cover\"")
+			}
+		case "available":
+			if err := func() error {
+				s.Available.Reset()
+				if err := s.Available.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"available\"")
 			}
 		default:
 			return d.Skip()
@@ -82141,6 +82333,117 @@ func (s *SalesDashboardDayRow) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *SalesDashboardHourRow) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SalesDashboardHourRow) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("hour")
+		e.Int32(s.Hour)
+	}
+	{
+		e.FieldStart("active")
+		s.Active.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfSalesDashboardHourRow = [2]string{
+	0: "hour",
+	1: "active",
+}
+
+// Decode decodes SalesDashboardHourRow from json.
+func (s *SalesDashboardHourRow) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SalesDashboardHourRow to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "hour":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int32()
+				s.Hour = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hour\"")
+			}
+		case "active":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Active.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"active\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SalesDashboardHourRow")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfSalesDashboardHourRow) {
+					name = jsonFieldsNameOfSalesDashboardHourRow[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SalesDashboardHourRow) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SalesDashboardHourRow) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *SalesDashboardPrevious) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -82177,9 +82480,19 @@ func (s *SalesDashboardPrevious) encodeFields(e *jx.Encoder) {
 		e.FieldStart("avgGoodsAmount")
 		s.AvgGoodsAmount.Encode(e)
 	}
+	{
+		if s.ByHour != nil {
+			e.FieldStart("byHour")
+			e.ArrStart()
+			for _, elem := range s.ByHour {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
 }
 
-var jsonFieldsNameOfSalesDashboardPrevious = [7]string{
+var jsonFieldsNameOfSalesDashboardPrevious = [8]string{
 	0: "period",
 	1: "placed",
 	2: "active",
@@ -82187,6 +82500,7 @@ var jsonFieldsNameOfSalesDashboardPrevious = [7]string{
 	4: "delivered",
 	5: "returned",
 	6: "avgGoodsAmount",
+	7: "byHour",
 }
 
 // Decode decodes SalesDashboardPrevious from json.
@@ -82267,6 +82581,23 @@ func (s *SalesDashboardPrevious) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"avgGoodsAmount\"")
+			}
+		case "byHour":
+			if err := func() error {
+				s.ByHour = make([]SalesDashboardHourRow, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem SalesDashboardHourRow
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.ByHour = append(s.ByHour, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"byHour\"")
 			}
 		default:
 			return d.Skip()
@@ -82394,6 +82725,16 @@ func (s *SalesDashboardReport) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
+		if s.ByHour != nil {
+			e.FieldStart("byHour")
+			e.ArrStart()
+			for _, elem := range s.ByHour {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		if s.Previous.Set {
 			e.FieldStart("previous")
 			s.Previous.Encode(e)
@@ -82401,7 +82742,7 @@ func (s *SalesDashboardReport) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfSalesDashboardReport = [14]string{
+var jsonFieldsNameOfSalesDashboardReport = [15]string{
 	0:  "status",
 	1:  "period",
 	2:  "generatedAt",
@@ -82415,7 +82756,8 @@ var jsonFieldsNameOfSalesDashboardReport = [14]string{
 	10: "pending",
 	11: "byChannel",
 	12: "byDay",
-	13: "previous",
+	13: "byHour",
+	14: "previous",
 }
 
 // Decode decodes SalesDashboardReport from json.
@@ -82574,6 +82916,23 @@ func (s *SalesDashboardReport) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"byDay\"")
+			}
+		case "byHour":
+			if err := func() error {
+				s.ByHour = make([]SalesDashboardHourRow, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem SalesDashboardHourRow
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.ByHour = append(s.ByHour, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"byHour\"")
 			}
 		case "previous":
 			if err := func() error {
@@ -82982,6 +83341,16 @@ func (s SalesDashboardResponse) encodeFields(e *jx.Encoder) {
 					elem.Encode(e)
 				}
 				e.ArrEnd()
+			}
+			{
+				if s.ByHour != nil {
+					e.FieldStart("byHour")
+					e.ArrStart()
+					for _, elem := range s.ByHour {
+						elem.Encode(e)
+					}
+					e.ArrEnd()
+				}
 			}
 			{
 				if s.Previous.Set {

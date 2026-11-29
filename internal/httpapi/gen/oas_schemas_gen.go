@@ -37166,8 +37166,13 @@ type ProductListItem struct {
 	Cover     OptProductCover `json:"cover"`
 	// Số cái đã bán của mọi biến thể trong 30 ngày qua (đơn lên trong 30 ngày, trừ
 	// nháp, đã hủy, đã hoàn; luôn có từ Task 576).
-	Sold30d   OptInt64  `json:"sold30d"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	Sold30d OptInt64 `json:"sold30d"`
+	// Còn bán được theo size ở kho warehouseId (biến thể đang bán, cộng mọi màu, thứ
+	// tự theo vị trí biến thể); chỉ có khi gửi warehouseId (Task 587).
+	Sizes []ProductSizeStock `json:"sizes"`
+	// Số màu của các biến thể đang bán; chỉ có khi gửi warehouseId (Task 587).
+	ColorCount OptInt32  `json:"colorCount"`
+	UpdatedAt  time.Time `json:"updatedAt"`
 }
 
 // GetID returns the value of ID.
@@ -37228,6 +37233,16 @@ func (s *ProductListItem) GetCover() OptProductCover {
 // GetSold30d returns the value of Sold30d.
 func (s *ProductListItem) GetSold30d() OptInt64 {
 	return s.Sold30d
+}
+
+// GetSizes returns the value of Sizes.
+func (s *ProductListItem) GetSizes() []ProductSizeStock {
+	return s.Sizes
+}
+
+// GetColorCount returns the value of ColorCount.
+func (s *ProductListItem) GetColorCount() OptInt32 {
+	return s.ColorCount
 }
 
 // GetUpdatedAt returns the value of UpdatedAt.
@@ -37293,6 +37308,16 @@ func (s *ProductListItem) SetCover(val OptProductCover) {
 // SetSold30d sets the value of Sold30d.
 func (s *ProductListItem) SetSold30d(val OptInt64) {
 	s.Sold30d = val
+}
+
+// SetSizes sets the value of Sizes.
+func (s *ProductListItem) SetSizes(val []ProductSizeStock) {
+	s.Sizes = val
+}
+
+// SetColorCount sets the value of ColorCount.
+func (s *ProductListItem) SetColorCount(val OptInt32) {
+	s.ColorCount = val
 }
 
 // SetUpdatedAt sets the value of UpdatedAt.
@@ -37453,6 +37478,33 @@ func (s *ProductReadinessPage) SetNotReadyCount(val int32) {
 }
 
 func (*ProductReadinessPage) getCatalogLaunchReadinessRes() {}
+
+// Ref: #/components/schemas/ProductSizeStock
+type ProductSizeStock struct {
+	Size string `json:"size"`
+	// Có thể bán (có thể âm) ở kho của bộ lọc.
+	Available int64 `json:"available"`
+}
+
+// GetSize returns the value of Size.
+func (s *ProductSizeStock) GetSize() string {
+	return s.Size
+}
+
+// GetAvailable returns the value of Available.
+func (s *ProductSizeStock) GetAvailable() int64 {
+	return s.Available
+}
+
+// SetSize sets the value of Size.
+func (s *ProductSizeStock) SetSize(val string) {
+	s.Size = val
+}
+
+// SetAvailable sets the value of Available.
+func (s *ProductSizeStock) SetAvailable(val int64) {
+	s.Available = val
+}
 
 // Ref: #/components/schemas/ProductStatus
 type ProductStatus string
@@ -41487,15 +41539,20 @@ func (s *RunInBackgroundStatus) UnmarshalText(data []byte) error {
 type SalesBestSellerRow struct {
 	ProductId uuid.UUID `json:"productId"`
 	// Không có ở mức product.
-	VariantId        OptUUID     `json:"variantId"`
-	Sku              OptString   `json:"sku"`
-	Name             string      `json:"name"`
-	Color            OptString   `json:"color"`
-	Size             OptString   `json:"size"`
-	Quantity         ReportCount `json:"quantity"`
-	Orders           ReportCount `json:"orders"`
-	GoodsAmount      Money       `json:"goodsAmount"`
-	ReturnedQuantity ReportCount `json:"returnedQuantity"`
+	VariantId        OptUUID         `json:"variantId"`
+	Sku              OptString       `json:"sku"`
+	Name             string          `json:"name"`
+	Color            OptString       `json:"color"`
+	Size             OptString       `json:"size"`
+	Quantity         ReportCount     `json:"quantity"`
+	Orders           ReportCount     `json:"orders"`
+	GoodsAmount      Money           `json:"goodsAmount"`
+	ReturnedQuantity ReportCount     `json:"returnedQuantity"`
+	Cover            OptProductCover `json:"cover"`
+	// Có thể bán ở kho warehouseId (có thể âm): biến thể ở mức sku, tổng mọi biến
+	// thể (như available của listProducts) ở mức product; chỉ khi gửi warehouseId và xem
+	// tại chỗ (Task 587).
+	Available OptInt64 `json:"available"`
 }
 
 // GetProductId returns the value of ProductId.
@@ -41548,6 +41605,16 @@ func (s *SalesBestSellerRow) GetReturnedQuantity() ReportCount {
 	return s.ReturnedQuantity
 }
 
+// GetCover returns the value of Cover.
+func (s *SalesBestSellerRow) GetCover() OptProductCover {
+	return s.Cover
+}
+
+// GetAvailable returns the value of Available.
+func (s *SalesBestSellerRow) GetAvailable() OptInt64 {
+	return s.Available
+}
+
 // SetProductId sets the value of ProductId.
 func (s *SalesBestSellerRow) SetProductId(val uuid.UUID) {
 	s.ProductId = val
@@ -41596,6 +41663,16 @@ func (s *SalesBestSellerRow) SetGoodsAmount(val Money) {
 // SetReturnedQuantity sets the value of ReturnedQuantity.
 func (s *SalesBestSellerRow) SetReturnedQuantity(val ReportCount) {
 	s.ReturnedQuantity = val
+}
+
+// SetCover sets the value of Cover.
+func (s *SalesBestSellerRow) SetCover(val OptProductCover) {
+	s.Cover = val
+}
+
+// SetAvailable sets the value of Available.
+func (s *SalesBestSellerRow) SetAvailable(val OptInt64) {
+	s.Available = val
 }
 
 // Ref: #/components/schemas/SalesBestSellersReport
@@ -42245,6 +42322,32 @@ func (s *SalesDashboardDayRow) SetDelivered(val ReportAmounts) {
 	s.Delivered = val
 }
 
+// Ref: #/components/schemas/SalesDashboardHourRow
+type SalesDashboardHourRow struct {
+	Hour   int32         `json:"hour"`
+	Active ReportAmounts `json:"active"`
+}
+
+// GetHour returns the value of Hour.
+func (s *SalesDashboardHourRow) GetHour() int32 {
+	return s.Hour
+}
+
+// GetActive returns the value of Active.
+func (s *SalesDashboardHourRow) GetActive() ReportAmounts {
+	return s.Active
+}
+
+// SetHour sets the value of Hour.
+func (s *SalesDashboardHourRow) SetHour(val int32) {
+	s.Hour = val
+}
+
+// SetActive sets the value of Active.
+func (s *SalesDashboardHourRow) SetActive(val ReportAmounts) {
+	s.Active = val
+}
+
 // Kỳ liền trước cùng số ngày (để so ▲▼).
 // Ref: #/components/schemas/SalesDashboardPrevious
 type SalesDashboardPrevious struct {
@@ -42255,6 +42358,8 @@ type SalesDashboardPrevious struct {
 	Delivered      ReportAmounts        `json:"delivered"`
 	Returned       ReportAmounts        `json:"returned"`
 	AvgGoodsAmount NilReportMoneyOrNull `json:"avgGoodsAmount"`
+	// Đủ 24 giờ của kỳ trước; chỉ khi kỳ một ngày (Task 587).
+	ByHour []SalesDashboardHourRow `json:"byHour"`
 }
 
 // GetPeriod returns the value of Period.
@@ -42292,6 +42397,11 @@ func (s *SalesDashboardPrevious) GetAvgGoodsAmount() NilReportMoneyOrNull {
 	return s.AvgGoodsAmount
 }
 
+// GetByHour returns the value of ByHour.
+func (s *SalesDashboardPrevious) GetByHour() []SalesDashboardHourRow {
+	return s.ByHour
+}
+
 // SetPeriod sets the value of Period.
 func (s *SalesDashboardPrevious) SetPeriod(val ReportPeriod) {
 	s.Period = val
@@ -42327,6 +42437,11 @@ func (s *SalesDashboardPrevious) SetAvgGoodsAmount(val NilReportMoneyOrNull) {
 	s.AvgGoodsAmount = val
 }
 
+// SetByHour sets the value of ByHour.
+func (s *SalesDashboardPrevious) SetByHour(val []SalesDashboardHourRow) {
+	s.ByHour = val
+}
+
 // Ref: #/components/schemas/SalesDashboardReport
 type SalesDashboardReport struct {
 	Status         SalesDashboardReportStatus `json:"status"`
@@ -42344,7 +42459,10 @@ type SalesDashboardReport struct {
 	Pending   SalesDashboardReportPending `json:"pending"`
 	ByChannel []SalesDashboardChannelRow  `json:"byChannel"`
 	// Chỉ khi kỳ dài hơn một ngày.
-	ByDay    []SalesDashboardDayRow    `json:"byDay"`
+	ByDay []SalesDashboardDayRow `json:"byDay"`
+	// Đủ 24 giờ VN (0–23) của đơn lên chưa hủy (cùng tập với active); chỉ khi kỳ
+	// một ngày (Task 587, biểu đồ doanh số theo giờ).
+	ByHour   []SalesDashboardHourRow   `json:"byHour"`
 	Previous OptSalesDashboardPrevious `json:"previous"`
 }
 
@@ -42411,6 +42529,11 @@ func (s *SalesDashboardReport) GetByChannel() []SalesDashboardChannelRow {
 // GetByDay returns the value of ByDay.
 func (s *SalesDashboardReport) GetByDay() []SalesDashboardDayRow {
 	return s.ByDay
+}
+
+// GetByHour returns the value of ByHour.
+func (s *SalesDashboardReport) GetByHour() []SalesDashboardHourRow {
+	return s.ByHour
 }
 
 // GetPrevious returns the value of Previous.
@@ -42481,6 +42604,11 @@ func (s *SalesDashboardReport) SetByChannel(val []SalesDashboardChannelRow) {
 // SetByDay sets the value of ByDay.
 func (s *SalesDashboardReport) SetByDay(val []SalesDashboardDayRow) {
 	s.ByDay = val
+}
+
+// SetByHour sets the value of ByHour.
+func (s *SalesDashboardReport) SetByHour(val []SalesDashboardHourRow) {
+	s.ByHour = val
 }
 
 // SetPrevious sets the value of Previous.

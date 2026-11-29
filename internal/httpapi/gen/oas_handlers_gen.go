@@ -13981,6 +13981,10 @@ func (s *Server) handleGetSalesBestSellersRequest(args [0]string, argsEscaped bo
 					Name: "limit",
 					In:   "query",
 				}: params.Limit,
+				{
+					Name: "warehouseId",
+					In:   "query",
+				}: params.WarehouseId,
 			},
 			Raw: r,
 		}

@@ -2,6 +2,7 @@ package customer_test
 
 import (
 	"log/slog"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -30,7 +31,8 @@ func TestPersonalDataLogsRedacted(t *testing.T) {
 			"city":           "giữ-lại",
 		},
 	}))
-	out := buf.String()
+	// Bỏ trường time trước khi dò: phần nano giây của giờ log có thể trùng chuỗi dò (vd "1990" trong "…32.199062134Z").
+	out := regexp.MustCompile(`"time":"[^"]*",?`).ReplaceAllString(buf.String(), "")
 	for _, leak := range []string{
 		"912345", "Hồng Nhung", "1990", "Trần Văn Bình", "1991-02-03", "Lê Thị Cúc", "khach@example.test", "giờ hành chính",
 	} {
