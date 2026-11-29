@@ -69,14 +69,7 @@ func TestBatchBound(t *testing.T) {
 func TestBatchBoundProperty(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
-		s := fulfillment.DefaultAutoDispatchSettings()
-		s.WorkStartMinute = rapid.IntRange(0, 23*60).Draw(t, "start")
-		s.WorkEndMinute = rapid.IntRange(s.WorkStartMinute+1, 24*60).Draw(t, "end")
-		s.BatchEveryMinutes = rapid.IntRange(10, 120).Draw(t, "every")
-		s.WorkOnSunday = rapid.Bool().Draw(t, "sunday")
-		if rapid.Bool().Draw(t, "hasCutoff") {
-			s.CutoffMinute = new(rapid.IntRange(s.WorkStartMinute, s.WorkEndMinute).Draw(t, "cutoff"))
-		}
+		s := drawBatchSettings(t, 23*60)
 		now := vnAt(0, 0).Add(time.Duration(rapid.IntRange(0, 14*24*60-1).Draw(t, "minute")) * time.Minute)
 		bound, ok := fulfillment.BatchBound(s, now.UTC())
 		l := now.In(vnTest)
@@ -103,12 +96,26 @@ func TestBatchBoundProperty(t *testing.T) {
 	})
 }
 
+// drawBatchSettings sinh khung giờ làm (bắt đầu ≤ maxStart phút), chu kỳ, Chủ nhật, giờ chốt ngẫu nhiên.
+func drawBatchSettings(t *rapid.T, maxStart int) fulfillment.AutoDispatchSettings {
+	s := fulfillment.DefaultAutoDispatchSettings()
+	s.WorkStartMinute = rapid.IntRange(0, maxStart).Draw(t, "start")
+	s.WorkEndMinute = rapid.IntRange(s.WorkStartMinute+1, 24*60).Draw(t, "end")
+	s.BatchEveryMinutes = rapid.IntRange(10, 120).Draw(t, "every")
+	s.WorkOnSunday = rapid.Bool().Draw(t, "sunday")
+	if rapid.Bool().Draw(t, "hasCutoff") {
+		s.CutoffMinute = new(rapid.IntRange(s.WorkStartMinute, s.WorkEndMinute).Draw(t, "cutoff"))
+	}
+	return s
+}
+
 // quoteFake là hãng giả có báo phí (fake.Carrier không báo phí): phí fee, hay lỗi err.
 type quoteFake struct {
 	*fake.Carrier
-	mu  sync.Mutex
-	fee int64
-	err error
+	mu    sync.Mutex
+	fee   int64
+	err   error
+	calls int
 }
 
 func (q *quoteFake) Capabilities() fulfillment.Capabilities {
@@ -120,6 +127,7 @@ func (q *quoteFake) Capabilities() fulfillment.Capabilities {
 func (q *quoteFake) Quote(context.Context, fulfillment.Account, fulfillment.QuoteInput) ([]fulfillment.QuoteResult, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	q.calls++
 	if q.err != nil {
 		return nil, q.err
 	}
@@ -136,11 +144,12 @@ func (q *quoteFake) set(fee int64, err error) {
 // tài khoản mặc định của kho; cài đặt tự gửi BẬT cho hãng giả (ghi thẳng, bỏ qua Validate chỉ cho viettelpost).
 type autoEnv struct {
 	*shipEnv
-	clock   atomic.Int64
-	quote   *quoteFake
-	cmd     *fulfillment.AutoDispatchCommand
-	setVer  int64
-	setting fulfillment.AutoDispatchSettings
+	clock     atomic.Int64
+	quote     *quoteFake
+	cmd       *fulfillment.AutoDispatchCommand
+	reconcile commands.Handler
+	setVer    int64
+	setting   fulfillment.AutoDispatchSettings
 }
 
 func newAutoEnv(t *testing.T, shadow bool) *autoEnv {
@@ -153,6 +162,7 @@ func newAutoEnv(t *testing.T, shadow bool) *autoEnv {
 		Carriers: mustRegistry(t, a.quote), Now: func() time.Time { return time.Unix(0, a.clock.Load()) },
 	}).Service
 	a.cmd = fulfillment.NewAutoDispatchCommand(svc)
+	a.reconcile = fulfillment.NewAutoDispatchReconcileCommand(svc)
 	a.ownerExec(`UPDATE fulfillment.carrier_accounts SET is_default_for_warehouse = true, status = 'active' WHERE id = $1`, a.account)
 	s := fulfillment.DefaultAutoDispatchSettings()
 	s.Enabled, s.Shadow = true, shadow
@@ -186,12 +196,19 @@ func (a *autoEnv) webOrder(phone string, createdAt time.Time) order.Order {
 
 func (a *autoEnv) run() fulfillment.AutoDispatchSummary {
 	a.t.Helper()
+	sum := a.runRaw()
+	if sum.Failed != 0 {
+		a.t.Fatalf("lượt có đơn lỗi: %+v", sum)
+	}
+	return sum
+}
+
+// runRaw chạy một lượt, không đòi Failed = 0.
+func (a *autoEnv) runRaw() fulfillment.AutoDispatchSummary {
+	a.t.Helper()
 	sum, err := a.cmd.Run(a.t.Context(), a.tenant)
 	if err != nil {
 		a.t.Fatal(err)
-	}
-	if sum.Failed != 0 {
-		a.t.Fatalf("lượt có đơn lỗi: %+v", sum)
 	}
 	return sum
 }
@@ -224,13 +241,20 @@ func (a *autoEnv) decisions(id uuid.UUID) []fulfillment.AutoDispatchDecisionRow 
 	})
 }
 
-// stagesAre so (bước, kết quả) của nhật ký quyết định.
-func (a *autoEnv) stagesAre(id uuid.UUID, want ...string) {
+// stages trả (bước, kết quả) của nhật ký quyết định, theo thứ tự ghi.
+func (a *autoEnv) stages(id uuid.UUID) []string {
 	a.t.Helper()
 	got := []string{}
 	for _, d := range a.decisions(id) {
 		got = append(got, d.Stage+":"+d.Outcome)
 	}
+	return got
+}
+
+// stagesAre so (bước, kết quả) của nhật ký quyết định.
+func (a *autoEnv) stagesAre(id uuid.UUID, want ...string) {
+	a.t.Helper()
+	got := a.stages(id)
 	if !slices.Equal(got, want) {
 		a.t.Fatalf("nhật ký %v, muốn %v", got, want)
 	}
@@ -492,14 +516,14 @@ func TestAutoDispatchCarrierOutcomes(t *testing.T) {
 
 	unknown := send("0901000012", fake.ModeTimeoutAfterCreate)
 	a.run()
-	a.stateIs(unknown, fulfillment.AutoDispatchSent, "")
+	a.stateIs(unknown, fulfillment.AutoDispatchSent, fulfillment.AutoDispatchReasonInDoubt) // Task 584: đã đếm vào cầu dao
 	if st := a.shipmentOfOrder(unknown); st.CreateState != "unknown" {
 		t.Fatalf("vận đơn phải ở không rõ đã tạo: %+v", st)
 	}
 	if n := a.shipmentCount(unknown); n != 1 {
 		t.Fatalf("in_doubt không được tạo vận đơn mới: %d", n)
 	}
-	a.stagesAre(unknown, "evaluate:dispatch", "recheck:dispatch", "send:sent")
+	a.stagesSetIs(unknown, "evaluate:dispatch", "recheck:dispatch", "send:sent", "send:in_doubt")
 }
 
 // Hàng giữ của đơn bị nhả khi đơn đang trong lô (H1 ở bước kiểm lại): order.ReadStockHeld báo thiếu → Cần duyệt, không
@@ -543,27 +567,8 @@ func TestAutoDispatchStockShort(t *testing.T) {
 func TestAutoDispatchWiring(t *testing.T) {
 	t.Parallel()
 	e := newShipEnv(t)
-	mod := fulfillment.New(fulfillment.Deps{
-		DB: e.staff.App, Queue: queue.NewQueue(), Events: events.NewRegistry(), Carriers: mustRegistry(t, e.carrier),
-	})
-	if err := mod.Check(); err != nil {
-		t.Fatal(err)
-	}
-	found := false
-	for _, s := range mod.Schedules() {
-		if s.Name == fulfillment.AutoDispatchScheduleName {
-			found = s.PerTenant && s.Every == time.Minute && s.Kind.Name == fulfillment.AutoDispatchScheduleName
-		}
-	}
-	var cmd commands.Handler
-	for _, h := range mod.CommandHandlers() {
-		if h.Kind().Name == fulfillment.AutoDispatchScheduleName {
-			cmd = h
-		}
-	}
-	if !found || cmd == nil {
-		t.Fatalf("lịch %v, lệnh %v", found, cmd)
-	}
+	mod := wiredModule(t, e)
+	cmd := scheduledCommand(t, mod, fulfillment.AutoDispatchScheduleName, time.Minute)
 	if none := fulfillment.New(fulfillment.Deps{DB: e.staff.App}); len(none.Schedules()) > 0 {
 		for _, s := range none.Schedules() {
 			if s.Name == fulfillment.AutoDispatchScheduleName {
@@ -575,6 +580,45 @@ func TestAutoDispatchWiring(t *testing.T) {
 	if err != nil || out.Status != commands.StatusDone || !strings.Contains(string(out.Result), `"disabled":true`) {
 		t.Fatalf("mặc định tắt: %+v %v", out, err)
 	}
+	rejectsNoTenant(t, cmd)
+}
+
+// wiredModule dựng module có database, hàng đợi, hãng giả của e; Check phải qua.
+func wiredModule(t *testing.T, e *shipEnv) *fulfillment.Module {
+	t.Helper()
+	mod := fulfillment.New(fulfillment.Deps{
+		DB: e.staff.App, Queue: queue.NewQueue(), Events: events.NewRegistry(), Carriers: mustRegistry(t, e.carrier),
+	})
+	if err := mod.Check(); err != nil {
+		t.Fatal(err)
+	}
+	return mod
+}
+
+// scheduledCommand đòi module có lịch name (theo tenant, chu kỳ every, loại lệnh cùng tên) và lệnh của nó; trả lệnh.
+func scheduledCommand(t *testing.T, mod *fulfillment.Module, name string, every time.Duration) commands.Handler { //nolint:ireturn // Handler của module
+	t.Helper()
+	found := false
+	for _, s := range mod.Schedules() {
+		if s.Name == name {
+			found = s.PerTenant && s.Every == every && s.Kind.Name == name
+		}
+	}
+	var cmd commands.Handler
+	for _, h := range mod.CommandHandlers() {
+		if h.Kind().Name == name {
+			cmd = h
+		}
+	}
+	if !found || cmd == nil {
+		t.Fatalf("lịch %s: %v, lệnh %v", name, found, cmd)
+	}
+	return cmd
+}
+
+// rejectsNoTenant: lệnh của lịch theo tenant từ chối việc không có tenant.
+func rejectsNoTenant(t *testing.T, cmd commands.Handler) {
+	t.Helper()
 	if out, _ := cmd.Execute(t.Context(), queue.Job{ID: uuid.New()}); out.Status != commands.StatusRejected {
 		t.Fatalf("không tenant: %+v", out)
 	}
