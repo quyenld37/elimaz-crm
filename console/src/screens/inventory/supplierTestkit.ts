@@ -15,6 +15,8 @@ export interface FakeSuppliers {
   /** Tham số của mọi lần gọi listSuppliers. */
   reads: URLSearchParams[];
   writes: SupplierWrite[];
+  /** Mục "Đã xóa" (Task 570): xóa chuyển từ list sang đây, khôi phục chuyển ngược. */
+  deleted: Supplier[];
   /** Lỗi trả cho lần ghi kế tiếp (một lần). */
   failNext: { status: number; code: string } | null;
 }
@@ -45,13 +47,25 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 
 /** Cài fetch giả: listSuppliers lọc q (chứa, không phân biệt hoa thường) và includeArchived; create, update theo version. */
 export function stubSupplierApi(list: Supplier[]): FakeSuppliers {
-  const fake: FakeSuppliers = { list, reads: [], writes: [], failNext: null };
+  const fake: FakeSuppliers = { list, deleted: [], reads: [], writes: [], failNext: null };
   const reply = (status: number, b: unknown) =>
     Promise.resolve(new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } }));
   vi.stubGlobal(
     "fetch",
     vi.fn(async (req: Request) => {
       const url = new URL(req.url);
+      if (url.pathname === "/api/v1/inventory/deleted-suppliers") {
+        return reply(
+          200,
+          fake.deleted.map((s) => ({
+            id: s.id,
+            name: s.name,
+            version: s.version,
+            deletedAt: "2026-11-29T03:00:00Z",
+            restoreUntil: "2026-12-29T03:00:00Z",
+          })),
+        );
+      }
       if (!url.pathname.startsWith("/api/v1/inventory/suppliers")) return reply(501, { error: "not_implemented" });
       if (req.method === "GET") {
         fake.reads.push(url.searchParams);
@@ -69,6 +83,29 @@ export function stubSupplierApi(list: Supplier[]): FakeSuppliers {
       if (f !== null) {
         fake.failNext = null;
         return reply(f.status, { error: f.code, request_id: "t1" });
+      }
+      const soft = /\/suppliers\/([^/]+)\/(delete|restore)$/.exec(url.pathname);
+      if (soft !== null) {
+        const [, sid, what] = soft;
+        const from = what === "delete" ? fake.list : fake.deleted;
+        const hit = from.find((s) => s.id === sid);
+        if (hit === undefined) return reply(404, { error: "not_found", request_id: "t1" });
+        if (body.version !== hit.version) return reply(409, { error: "version_conflict", request_id: "t1" });
+        const moved: Supplier = { ...hit, version: hit.version + 1 };
+        if (what === "delete") {
+          fake.list = fake.list.filter((s) => s.id !== sid);
+          fake.deleted = [...fake.deleted, moved];
+          return reply(200, {
+            id: moved.id,
+            name: moved.name,
+            version: moved.version,
+            deletedAt: "2026-11-29T03:00:00Z",
+            restoreUntil: "2026-12-29T03:00:00Z",
+          });
+        }
+        fake.deleted = fake.deleted.filter((s) => s.id !== sid);
+        fake.list = [...fake.list, moved];
+        return reply(200, moved);
       }
       if (req.method === "POST") {
         const s = sup(String(body.name).trim(), {

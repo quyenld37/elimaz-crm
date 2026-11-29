@@ -326,3 +326,61 @@
     gap: var(--space-sm);
   }
 }
+
+/* Task 572: thanh chọn của màn Sản phẩm, ô size, lưới ảnh (HV17). Màu theo biến sẵn có. */
+.pl-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+.pl-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.pl-size {
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pl-size-low {
+  border-color: var(--buy);
+  color: var(--buy);
+}
+.pl-size-out {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.pl-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 16px;
+}
+.pl-card a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-decoration: none;
+  color: inherit;
+}
+.pl-card .ui-thumb {
+  width: 100%;
+}
+.pl-card .code {
+  font-size: 13px;
+  color: var(--muted);
+}
+.pl-more {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 16px;
+}
