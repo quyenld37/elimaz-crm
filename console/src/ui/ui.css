@@ -1241,6 +1241,20 @@
   overflow-y: hidden;
   max-height: none;
 }
+/* Từ 1000px (dưới đó cuộn ngang trong khung): bảng ảo không tạo khung cuộn nên đầu bảng dính theo cửa sổ (mockup mục 4);
+   dưới đó giữ cuộn ngang. Dùng visible, không cắt: bảng rộng hơn khung thì tràn ra chứ không mất cột. */
+@media (min-width: 1000px) {
+  .ui-dt-wrap.ui-dt-wrap-win {
+    overflow: visible;
+  }
+  .ui-dt-wrap-win .ui-dt-scroll-win {
+    overflow: visible;
+  }
+  /* Thanh .top (cao tối thiểu 56px, dính ở top:0) luôn hiện: đầu bảng dính ngay dưới nó. */
+  .ui-dt-wrap-win .ui-dt th {
+    top: 56px;
+  }
+}
 .ui-dt {
   width: 100%;
   border-collapse: collapse;

@@ -21,7 +21,6 @@ export const COD_TOPIC = "cod_statement.changed";
 export const STATEMENT_PURPOSE = "cod_statement";
 export const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 export const CSV_TYPE = "text/csv";
-export const ACCEPT = `.xlsx,.csv,${XLSX_TYPE},${CSV_TYPE}`;
 /** Bảng kê lớn nhất máy chủ nhận (cash.MaxStatementBytes). */
 export const MAX_BYTES = 10 * 1024 * 1024;
 /** Định dạng chung của CRM (formats.ElimazV1Key); rỗng là mặc định của hãng (máy chủ chọn). */

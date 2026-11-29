@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Cell } from "./cells";
-import { DrilldownPanel } from "./DrilldownPanel";
+import { DrilldownPanel, TEXT_DRILL_BUSY } from "./DrilldownPanel";
 import { LONG_NAME, fakeReports, orderRow, stubReports } from "./reportsTestkit";
 
 afterEach(() => {
@@ -68,6 +68,17 @@ describe("DrilldownPanel", () => {
     expect(f.gets.length).toBe(2);
     expect(new URLSearchParams(f.gets[1]?.split("?")[1]).get("cursor")).toBe("200");
     expect(screen.getAllByRole("row").length).toBe(401); // đầu bảng + 400 dòng
+  });
+
+  it("trang sau bận: giữ 200 dòng đã có và nói rõ vì sao không tải thêm", async () => {
+    const all = Array.from({ length: 412 }, (_, i) => orderRow(i + 1, { code: `DH${String(100000 + i)}` }));
+    const f = fakeReports({ drill: { placed: all } });
+    f.drillBusyCursor = "200";
+    mount(f, { metric: "placed" });
+    await screen.findByText("Đang hiện 200 / 412 đơn");
+    fireEvent.click(screen.getByRole("button", { name: "Xem thêm" }));
+    expect(await screen.findByText(TEXT_DRILL_BUSY)).toBeTruthy();
+    expect(screen.getByText("Đang hiện 200 / 412 đơn")).toBeTruthy();
   });
 
   it("tên nhân viên 120 ký tự cắt bằng dấu ba chấm (class nm), đủ tên ở title", async () => {

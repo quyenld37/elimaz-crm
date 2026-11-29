@@ -111,6 +111,12 @@
   gap: var(--space-md);
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 }
+.rp .kpis.is-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.rp .kpis.is-4 .v {
+  overflow-wrap: anywhere;
+}
 .rp .kpis.is-6 {
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
 }
@@ -150,6 +156,7 @@
 }
 @media (max-width: 759px) {
   .rp .kpis,
+  .rp .kpis.is-4,
   .rp .kpis.is-6 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-sm);
@@ -157,7 +164,8 @@
   .rp .kpi {
     padding: 8px 12px;
   }
-  .rp .kpi .v {
+  .rp .kpi .v,
+  .rp .kpis.is-4 .v {
     font-size: 18px;
   }
 }
@@ -270,6 +278,34 @@
   .rp .bar.is-day {
     min-width: 72px;
   }
+}
+
+/* Thanh tỷ lệ doanh số theo kênh (mockup man-chinh): các đoạn nối nhau, đổi màu theo thứ tự. */
+.rp .bar.chan-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+}
+.rp .bar.chan-bar > i {
+  border-radius: 0;
+}
+.rp .bar.chan-bar > i:nth-child(2) {
+  background: var(--edge);
+}
+.rp .bar.chan-bar > i:nth-child(3) {
+  background: var(--rule);
+}
+.rp .bar.chan-bar > i:nth-child(4) {
+  background: var(--label);
+}
+.rp .chan-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-lg);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
 }
 
 /* Thông báo chạy nền và tệp xuất. */

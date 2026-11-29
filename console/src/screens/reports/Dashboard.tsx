@@ -1,17 +1,11 @@
 // Màn Tổng quan /bao-cao/tong-quan (Task 239, M6-16; mockup docs/m6/mockup/tong-quan.html trạng thái A–H; BC01, BC05).
-// Bảy ô số theo kỳ (có so kỳ trước ▲▼ khi máy chủ trả `previous`), khối "Việc cần làm ngay" (HV12, số hiện tại, không
-// theo kỳ; người không có quyền xem doanh số chỉ thấy khối này, HV13), bảng theo kênh, bảng theo ngày khi kỳ dài hơn một
+// Bốn số chính theo kỳ (mockup man-chinh, tỷ lệ hoàn trong kỳ là số thứ tư) (có so kỳ trước ▲▼ khi máy chủ trả `previous`), khối "Việc cần làm ngay" (HV12, số hiện tại, không
+// theo kỳ; người không có quyền xem doanh số chỉ thấy khối này, HV13), thanh tỷ lệ theo kênh, bảng theo ngày khi kỳ dài hơn một
 // ngày (thanh ngang bằng CSS, Q15). Mọi số do máy chủ tính (kể cả dòng Tổng); màn chỉ định dạng. Bấm ô số mở danh sách
 // chi tiết (ngăn bên phải; điện thoại: trang riêng). Tự tải lại mỗi 60 s khi tab đang hiện (Q21).
 import { createContext, useContext, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import {
-  getSalesDashboard,
-  type ReportAmounts,
-  type SalesDashboardChannelRow,
-  type SalesDashboardDayRow,
-  type SalesDashboardReport,
-} from "../../api";
+import { getSalesDashboard, type SalesDashboardDayRow, type SalesDashboardReport } from "../../api";
 import { unwrap } from "../../app/errors";
 import { Button, DataTable, EmptyState, Notice, type DataColumn } from "../../ui";
 import { DrilldownPanel } from "./DrilldownPanel";
@@ -123,6 +117,20 @@ interface BodyProps {
   canStock: boolean;
 }
 
+/** Tỷ lệ hoàn trong kỳ = hoàn ÷ (thành công + hoàn), cùng ngày hoàn tất; chưa có đơn xong thì "—". */
+/** Địa chỉ Báo cáo đơn giữ nguyên kỳ đang xem. */
+function ordersReportHref(p: Period): string {
+  const next = new URLSearchParams();
+  writePeriod(next, p);
+  return `/bao-cao/don?${next.toString()}`;
+}
+
+function returnRate(d: SalesDashboardReport): string {
+  const done = d.delivered.orders + d.returned.orders;
+  if (done === 0) return "—";
+  return `${(Math.floor((d.returned.orders * 1000) / done) / 10).toLocaleString("vi-VN")}%`;
+}
+
 const money = (v: number) => <span className="money">{vnd(v)}</span>;
 
 /** Hai cột "Chưa hủy" và "Doanh số" (đơn chưa hủy) dùng chung cho bảng theo kênh và theo ngày. */
@@ -148,29 +156,38 @@ function activeColumns<R extends { active: { orders: number; goodsAmount: number
   ];
 }
 
-function channelColumns(d: SalesDashboardReport): DataColumn<SalesDashboardChannelRow>[] {
-  const cells = (r: SalesDashboardChannelRow) => ({
-    placed: { metric: "placed", dimension: "channel", key: r.channel } as const,
-    active: { metric: "placed_active", dimension: "channel", key: r.channel } as const,
-  });
-  return [
-    { key: "channel", header: "Kênh", footer: "Tổng", cell: (r) => channelName(r.channel) },
-    {
-      key: "placed",
-      header: "Đơn lên",
-      align: "right",
-      footer: count(d.placed.orders),
-      cell: (r) => <NumCell n={r.placed.orders} text={count(r.placed.orders)} cell={cells(r).placed} />,
-    },
-    ...activeColumns<SalesDashboardChannelRow>(d, (r) => cells(r).active),
-    {
-      key: "ship",
-      header: "Phí ship thu khách",
-      align: "right",
-      footer: money(d.active.shippingFeeCharged),
-      cell: (r) => money(r.active.shippingFeeCharged),
-    },
-  ];
+/** Tỷ lệ doanh số (đơn chưa hủy) theo kênh: một thanh chia đoạn và một dòng chữ mỗi kênh (mockup man-chinh, HV21). */
+function ChannelShare({ d }: { d: SalesDashboardReport }) {
+  const total = d.byChannel.reduce((sum, r) => sum + r.active.goodsAmount, 0);
+  return (
+    <div className="stack-sm">
+      <h3>Theo kênh</h3>
+      <ul className="chan-list">
+        {d.byChannel.map((r) => (
+          <li key={r.channel}>
+            <b>{channelName(r.channel)}</b>{" "}
+            <NumCell
+              n={r.active.orders}
+              text={`${count(r.active.orders)} đơn · ${vnd(r.active.goodsAmount)}`}
+              money
+              cell={{ metric: "placed_active", dimension: "channel", key: r.channel }}
+            />
+          </li>
+        ))}
+      </ul>
+      <div className="bar chan-bar" role="img" aria-label="Tỷ lệ doanh số theo kênh">
+        {total > 0 &&
+          d.byChannel.map((r) => (
+            <i key={r.channel} style={{ width: `${String((r.active.goodsAmount * 100) / total)}%` }} />
+          ))}
+      </div>
+      {d.byChannel.some((r) => r.channel === "unknown") && (
+        <p className="xs muted">
+          &quot;Không xác định&quot; là đơn thiếu kênh (dữ liệu cũ, lỗi nhập); không tự gán vào Facebook.
+        </p>
+      )}
+    </div>
+  );
 }
 
 function dayColumns(d: SalesDashboardReport): DataColumn<SalesDashboardDayRow>[] {
@@ -226,7 +243,6 @@ function dayColumns(d: SalesDashboardReport): DataColumn<SalesDashboardDayRow>[]
 
 function Overview({ d, period, at, canTop, canStock }: BodyProps) {
   const completed: Cell["basis"] = "completed";
-  const amount = (a: ReportAmounts) => money(a.goodsAmount);
   return (
     <>
       <div className="meta">
@@ -239,14 +255,7 @@ function Overview({ d, period, at, canTop, canStock }: BodyProps) {
         </span>
       </div>
 
-      <div className="kpis is-6">
-        <Kpi
-          label="Đơn lên"
-          value={count(d.placed.orders)}
-          sub={`gồm ${count(d.cancelled.orders)} đơn đã hủy`}
-          delta={<Delta cur={d.placed.orders} prev={d.previous?.placed.orders} />}
-          cell={orNone(d.placed.orders, PLACED)}
-        />
+      <div className="kpis is-4">
         <Kpi
           label="Doanh số"
           value={vnd(d.active.goodsAmount)}
@@ -254,6 +263,13 @@ function Overview({ d, period, at, canTop, canStock }: BodyProps) {
           sub={`${count(d.active.orders)} đơn chưa hủy`}
           delta={<Delta cur={d.active.goodsAmount} prev={d.previous?.active.goodsAmount} />}
           cell={orNone(d.active.orders, ACTIVE)}
+        />
+        <Kpi
+          label="Đơn lên"
+          value={count(d.placed.orders)}
+          sub={`gồm ${count(d.cancelled.orders)} đơn đã hủy`}
+          delta={<Delta cur={d.placed.orders} prev={d.previous?.placed.orders} />}
+          cell={orNone(d.placed.orders, PLACED)}
         />
         <Kpi
           label="Giá trị TB"
@@ -268,37 +284,15 @@ function Overview({ d, period, at, canTop, canStock }: BodyProps) {
           cell={orNone(d.active.orders, ACTIVE)}
         />
         <Kpi
-          label="Đơn hủy"
-          value={count(d.cancelled.orders)}
-          sub="theo ngày lên đơn"
-          delta={<Delta cur={d.cancelled.orders} prev={d.previous?.cancelled.orders} badUp />}
-          cell={orNone(d.cancelled.orders, { metric: "cancelled" })}
-        />
-        <Kpi
-          label="Thành công"
-          value={count(d.delivered.orders)}
-          sub={<>{amount(d.delivered)} · theo ngày hoàn tất</>}
-          delta={<Delta cur={d.delivered.orders} prev={d.previous?.delivered.orders} />}
-          cell={orNone(d.delivered.orders, { metric: "delivered", basis: completed })}
-        />
-        <Kpi
-          label="Hoàn"
-          value={count(d.returned.orders)}
-          sub={<>{amount(d.returned)} · theo ngày hoàn tất</>}
-          delta={<Delta cur={d.returned.orders} prev={d.previous?.returned.orders} badUp />}
+          label="Tỷ lệ hoàn"
+          value={returnRate(d)}
+          sub={`${count(d.returned.orders)} hoàn / ${count(d.delivered.orders + d.returned.orders)} đơn đã xong`}
           cell={orNone(d.returned.orders, { metric: "returned", basis: completed })}
         />
-        <Kpi
-          label="Hàng khách trả"
-          value={`${count(d.customerReturns.items)} cái`}
-          sub={
-            <>
-              <span className="money">{vnd(d.customerReturns.refundAmount)}</span> hoàn tiền · theo ngày nhận trả
-            </>
-          }
-          cell={orNone(d.customerReturns.items, { metric: "customer_returned" })}
-        />
       </div>
+      <p className="xs muted">
+        Đơn hủy, thành công, hoàn và hàng khách trả xem ở <Link to={ordersReportHref(period)}>Báo cáo đơn</Link>.
+      </p>
 
       {d.placed.orders === 0 && (
         <EmptyState title={emptyText(period)} text="Đơn nháp chưa chốt không tính. Chọn kỳ khác để xem số cũ." />
@@ -315,24 +309,10 @@ function Overview({ d, period, at, canTop, canStock }: BodyProps) {
         />
       )}
 
+      {d.byChannel.length > 0 && <ChannelShare d={d} />}
+
       {canTop && <TopSellers day={period.from} today={vnToday(at)} canStock={canStock} />}
 
-      {d.byChannel.length > 0 && (
-        <div className="stack-sm">
-          <h3>Theo kênh</h3>
-          <DataTable<SalesDashboardChannelRow>
-            caption="Theo kênh"
-            columns={channelColumns(d)}
-            rows={d.byChannel}
-            rowKey={(r) => r.channel}
-          />
-          {d.byChannel.some((r) => r.channel === "unknown") && (
-            <p className="xs muted">
-              &quot;Không xác định&quot; là đơn thiếu kênh (dữ liệu cũ, lỗi nhập); không tự gán vào Facebook.
-            </p>
-          )}
-        </div>
-      )}
       <p className="small muted">Doanh số = tiền hàng sau giảm giá, chưa gồm ship; chưa phải doanh thu kế toán.</p>
 
       {d.byDay.length > 0 && (

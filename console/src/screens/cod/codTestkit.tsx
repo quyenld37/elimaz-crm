@@ -196,6 +196,8 @@ export interface Fake {
   /** Trả lần lượt cho mỗi yêu cầu ghi không phải tải tệp: mã HTTP và thân. */
   replies: { status: number; body: unknown }[];
   failReads: RegExp[];
+  /** Bảng kê có trang sau (con trỏ "c2"): trang sau trả `page2` hoặc lỗi 500. */
+  more?: { page2: CodStatement[]; fail: boolean };
 }
 
 type Handler = (m: RegExpExecArray, q: URLSearchParams) => Response;
@@ -203,7 +205,16 @@ type Handler = (m: RegExpExecArray, q: URLSearchParams) => Response;
 function readRoutes(fake: Fake): [RegExp, Handler][] {
   return [
     [/^\/api\/v1\/me$/, () => reply({ userId: ME, email: "ke@elimaz.vn", grants: fake.grants } satisfies Me)],
-    [/^\/api\/v1\/cod-statements$/, () => reply({ items: fake.statements })],
+    [
+      /^\/api\/v1\/cod-statements$/,
+      (_m, q) => {
+        const more = fake.more;
+        if (more === undefined) return reply({ items: fake.statements });
+        if (q.get("cursor") === "c2")
+          return more.fail ? reply({ error: "internal", request_id: "t" }, 500) : reply({ items: more.page2 });
+        return reply({ items: fake.statements, nextCursor: "c2" });
+      },
+    ],
     [
       /^\/api\/v1\/cod-statements\/([^/]+)$/,
       (m, q) => {
