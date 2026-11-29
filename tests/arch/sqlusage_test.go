@@ -233,6 +233,8 @@ func viewReadExceptions() map[string][]string {
 			// Báo cáo sẵn sàng dữ liệu (Task 269, M7-24): chỉ đếm, đọc view công bố của module chủ.
 			"catalog.product_readiness_v", "catalog.images_processing_v", "conversation.automation_rules_v",
 			"conversation.reply_templates_v", "conversation.tags_v", "promotion.coupons_v",
+			// Sổ đêm mở (Task 270, M7-25): mốc A (phiên mở sổ), bước 4 (sự kiện webhook của hãng).
+			"inventory.opening_status_v", "fulfillment.shipment_events_v",
 		},
 	}
 }

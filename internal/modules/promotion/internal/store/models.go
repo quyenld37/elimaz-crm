@@ -2603,6 +2603,52 @@ type PromotionWebCampaignsV struct {
 	UpdatedAt   time.Time
 }
 
+type ReportingLaunchCheckpoint struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	RunID       uuid.UUID
+	Key         string
+	Passed      bool
+	EvaluatedAt time.Time
+	Result      []byte
+}
+
+type ReportingLaunchRun struct {
+	ID                   uuid.UUID
+	TenantID             uuid.UUID
+	Mode                 string
+	Status               string
+	PlannedStartAt       time.Time
+	PlannedWindowMinutes int32
+	DeciderUserID        uuid.UUID
+	PreCheck             []byte
+	StartedAt            pgtype.Timestamptz
+	FinishedAt           pgtype.Timestamptz
+	StopReason           pgtype.Text
+	PointOfNoReturnAt    pgtype.Timestamptz
+	WatchClosedAt        pgtype.Timestamptz
+	WatchClosedBy        *uuid.UUID
+	Version              int32
+	CreatedBy            uuid.UUID
+	CreatedAt            time.Time
+}
+
+type ReportingLaunchStep struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	RunID          uuid.UUID
+	StepNo         int32
+	Key            string
+	PlannedMinutes int32
+	Status         string
+	StartedAt      pgtype.Timestamptz
+	FinishedAt     pgtype.Timestamptz
+	Note           pgtype.Text
+	ActorID        *uuid.UUID
+	Result         []byte
+	Version        int32
+}
+
 type ReportingReportRun struct {
 	ID          uuid.UUID
 	TenantID    uuid.UUID

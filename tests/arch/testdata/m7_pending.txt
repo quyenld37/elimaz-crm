@@ -5,13 +5,5 @@ getT2Report
 getFallbackTemplate
 createFallbackImport
 getFallbackImport
-createLaunchRun
-listLaunchRuns
-getLaunchRun
-startLaunchStep
-finishLaunchStep
-evaluateLaunchCheckpoint
-decideLaunchRun
-openSales
 getWatch
 closeWatch
