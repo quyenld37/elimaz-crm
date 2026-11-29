@@ -6445,6 +6445,48 @@ export type SalesCarriersReportResponse = ({
     status: 'run_in_background';
 } & RunInBackground);
 
+export type SalesDiscountRow = {
+    /**
+     * coupon: một mã giảm giá; campaign: một chiến dịch web; manual: phần giảm tay và giảm khác còn lại của đơn
+     */
+    kind: 'coupon' | 'campaign' | 'manual';
+    /**
+     * Mã giảm giá (coupon), mã chiến dịch (campaign), "manual"
+     */
+    key: string;
+    /**
+     * Tên đợt mã, tên chiến dịch; rỗng khi chiến dịch đã xóa và ở dòng manual
+     */
+    name: string;
+    orders: ReportCount;
+    goods: Money;
+    discount: Money;
+    rateBp: ReportRateBp;
+    avgDiscount: ReportMoneyOrNull;
+};
+
+export type SalesDiscountsTotals = {
+    orders: ReportCount;
+    discountedOrders: ReportCount;
+    goods: Money;
+    discount: Money;
+    rateBp: ReportRateBp;
+    avgDiscount: ReportMoneyOrNull;
+};
+
+export type SalesDiscountsReport = {
+    status: 'ready';
+    period: ReportPeriod;
+    rows: Array<SalesDiscountRow>;
+    totals: SalesDiscountsTotals;
+};
+
+export type SalesDiscountsReportResponse = ({
+    status: 'ready';
+} & SalesDiscountsReport) | ({
+    status: 'run_in_background';
+} & RunInBackground);
+
 export type SalesBestSellerRow = {
     productId: string;
     /**
@@ -6567,9 +6609,9 @@ export type InventoryMovementsResponse = ({
 } & RunInBackground);
 
 /**
- * Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers; họ inventory: stock, stock_movements, products; họ customers: customers
+ * Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts; họ inventory: stock, stock_movements, products; họ customers: customers
  */
-export type ReportKey = 'dashboard' | 'orders' | 'order_drilldown' | 'carriers' | 'best_sellers' | 'stock' | 'stock_movements' | 'products' | 'customers';
+export type ReportKey = 'dashboard' | 'orders' | 'order_drilldown' | 'carriers' | 'best_sellers' | 'stock' | 'stock_movements' | 'products' | 'customers' | 'discounts';
 
 /**
  * Tham số của báo cáo, cùng tên với tham số query của GET tương ứng (from, to, basis, groupBy, channel, sourceId,
@@ -18360,6 +18402,40 @@ export type GetSalesCarriersReportResponses = {
 };
 
 export type GetSalesCarriersReportResponse = GetSalesCarriersReportResponses[keyof GetSalesCarriersReportResponses];
+
+export type GetSalesDiscountsReportData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày)
+         */
+        from: string;
+        /**
+         * Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        to: string;
+    };
+    url: '/api/v1/reports/sales/discounts';
+};
+
+export type GetSalesDiscountsReportErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetSalesDiscountsReportError = GetSalesDiscountsReportErrors[keyof GetSalesDiscountsReportErrors];
+
+export type GetSalesDiscountsReportResponses = {
+    /**
+     * getSalesDiscountsReport
+     */
+    200: SalesDiscountsReportResponse;
+};
+
+export type GetSalesDiscountsReportResponse = GetSalesDiscountsReportResponses[keyof GetSalesDiscountsReportResponses];
 
 export type GetSalesBestSellersData = {
     body?: never;

@@ -13887,6 +13887,95 @@ func (s *Server) handleGetSalesDashboardRequest(args [0]string, argsEscaped bool
 	}
 }
 
+// handleGetSalesDiscountsReportRequest handles getSalesDiscountsReport operation.
+//
+// Báo cáo chiết khấu theo mã giảm giá, chiến dịch web, giảm tay, theo kỳ lên đơn
+// (Task 578, N5).
+//
+// GET /api/v1/reports/sales/discounts
+func (s *Server) handleGetSalesDiscountsReportRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetSalesDiscountsReportOperation,
+			ID:   "getSalesDiscountsReport",
+		}
+	)
+	params, err := decodeGetSalesDiscountsReportParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetSalesDiscountsReportRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetSalesDiscountsReportOperation,
+			OperationSummary: "Báo cáo chiết khấu theo mã giảm giá, chiến dịch web, giảm tay, theo kỳ lên đơn (Task 578, N5)",
+			OperationID:      "getSalesDiscountsReport",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetSalesDiscountsReportParams
+			Response = GetSalesDiscountsReportRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetSalesDiscountsReportParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetSalesDiscountsReport(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetSalesDiscountsReport(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetSalesDiscountsReportResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetSalesOrdersReportRequest handles getSalesOrdersReport operation.
 //
 // Báo cáo đơn theo trạng thái, nguồn, nhân viên, kênh, Page, hãng, ngày (BC02, Task

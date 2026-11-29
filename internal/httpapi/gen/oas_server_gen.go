@@ -1033,6 +1033,13 @@ type Handler interface {
 	//
 	// GET /api/v1/reports/sales/dashboard
 	GetSalesDashboard(ctx context.Context, params GetSalesDashboardParams) (GetSalesDashboardRes, error)
+	// GetSalesDiscountsReport implements getSalesDiscountsReport operation.
+	//
+	// Báo cáo chiết khấu theo mã giảm giá, chiến dịch web, giảm tay, theo kỳ lên đơn
+	// (Task 578, N5).
+	//
+	// GET /api/v1/reports/sales/discounts
+	GetSalesDiscountsReport(ctx context.Context, params GetSalesDiscountsReportParams) (GetSalesDiscountsReportRes, error)
 	// GetSalesOrdersReport implements getSalesOrdersReport operation.
 	//
 	// Báo cáo đơn theo trạng thái, nguồn, nhân viên, kênh, Page, hãng, ngày (BC02, Task

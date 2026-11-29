@@ -238,6 +238,8 @@ func viewReadExceptions() map[string][]string {
 			// Theo dõi sát 14 ngày (Task 271, M7-26): đối chiếu tồn, COD, số đếm của ngày.
 			"inventory.reconcile_runs_v", "cash.reconcile_runs_v", "conversation.delivery_audits_v",
 			"fulfillment.unmatched_carrier_events_v", "inventory.legacy_returns_v",
+			// Báo cáo chiết khấu (Task 578): lượt dùng mã, chiến dịch web và giảm của chiến dịch trên dòng đơn.
+			"promotion.coupon_redemptions_v", "promotion.web_campaigns_v", "ord.order_campaign_lines_v",
 		},
 	}
 }

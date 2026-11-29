@@ -1488,6 +1488,16 @@ func (UnimplementedHandler) GetSalesDashboard(ctx context.Context, params GetSal
 	return r, ht.ErrNotImplemented
 }
 
+// GetSalesDiscountsReport implements getSalesDiscountsReport operation.
+//
+// Báo cáo chiết khấu theo mã giảm giá, chiến dịch web, giảm tay, theo kỳ lên đơn
+// (Task 578, N5).
+//
+// GET /api/v1/reports/sales/discounts
+func (UnimplementedHandler) GetSalesDiscountsReport(ctx context.Context, params GetSalesDiscountsReportParams) (r GetSalesDiscountsReportRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetSalesOrdersReport implements getSalesOrdersReport operation.
 //
 // Báo cáo đơn theo trạng thái, nguồn, nhân viên, kênh, Page, hãng, ngày (BC02, Task

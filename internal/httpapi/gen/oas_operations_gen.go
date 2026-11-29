@@ -156,6 +156,7 @@ const (
 	GetSalesBestSellersOperation         OperationName = "GetSalesBestSellers"
 	GetSalesCarriersReportOperation      OperationName = "GetSalesCarriersReport"
 	GetSalesDashboardOperation           OperationName = "GetSalesDashboard"
+	GetSalesDiscountsReportOperation     OperationName = "GetSalesDiscountsReport"
 	GetSalesOrdersReportOperation        OperationName = "GetSalesOrdersReport"
 	GetSalesReportFiltersOperation       OperationName = "GetSalesReportFilters"
 	GetSalesReportRunOperation           OperationName = "GetSalesReportRun"

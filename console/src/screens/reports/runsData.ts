@@ -86,6 +86,7 @@ export const REPORT_LABEL: Readonly<Record<ReportKey, string>> = {
   order_drilldown: "Danh sách đơn chi tiết",
   carriers: "Hãng vận chuyển",
   best_sellers: "Bán chạy",
+  discounts: "Chiết khấu",
   stock: "Tồn",
   stock_movements: "Xuất nhập tồn",
   products: "Danh sách sản phẩm",
@@ -180,6 +181,8 @@ export function viewPath(r: ReportRun): string {
       return `/bao-cao/van-chuyen${tail()}`;
     case "best_sellers":
       return `/bao-cao/ban-chay${tail()}`;
+    case "discounts":
+      return `/bao-cao/chiet-khau${tail()}`;
     case "stock_movements":
       return `/bao-cao/ton-kho${tail({ tab: "xuat-nhap-ton" })}`;
     default:

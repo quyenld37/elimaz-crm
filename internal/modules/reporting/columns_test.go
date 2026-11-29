@@ -52,6 +52,7 @@ func TestDefs_XLSX(t *testing.T) {
 		},
 		{KeyCarriers, &CarriersParams{PeriodParams: period}, "hang-van-chuyen_2026-11-01_2026-11-30.xlsx"},
 		{KeyBestSellers, &BestSellersParams{PeriodParams: period}, "ban-chay_2026-11-01_2026-11-30.xlsx"},
+		{KeyDiscounts, &DiscountsParams{PeriodParams: period}, "chiet-khau_2026-11-01_2026-11-30.xlsx"},
 		{KeyStock, &StockParams{Date: "2026-11-18"}, "ton-kho_2026-11-18.xlsx"},
 		{KeyStockMovements, &MovementsParams{PeriodParams: period}, "xuat-nhap-ton_2026-11-01_2026-11-30.xlsx"},
 	} {

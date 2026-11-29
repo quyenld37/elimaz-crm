@@ -601,6 +601,10 @@ type GetSalesDashboardRes interface {
 	getSalesDashboardRes()
 }
 
+type GetSalesDiscountsReportRes interface {
+	getSalesDiscountsReportRes()
+}
+
 type GetSalesOrdersReportRes interface {
 	getSalesOrdersReportRes()
 }
