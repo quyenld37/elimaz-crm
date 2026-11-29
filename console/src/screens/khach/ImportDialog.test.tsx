@@ -77,7 +77,7 @@ describe("Nhập khách từ Excel", () => {
       },
     ];
     const res = await importFile();
-    expect(within(res).getByRole("heading").textContent).toBe("Kết quả nhập · khach-live-thang-11.xlsx");
+    expect(screen.getByRole("dialog", { name: "Kết quả nhập · khach-live-thang-11.xlsx" })).toBe(res);
     expect(fake.writes.map((w) => w.path)).toEqual([
       "/api/v1/files/uploads",
       `/api/v1/files/${FILE}/complete`,

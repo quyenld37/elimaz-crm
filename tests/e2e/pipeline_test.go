@@ -133,13 +133,10 @@ func TestBinaryWorkerHandlesSelftest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	port := freePort(t)
-	_, _, istdout, istderr := startRole(t, bin, append(roleEnv("ingest", appURL, port), "SPOOL_DIR="+t.TempDir()))
-	rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	if err := waitReady(rctx, "http://127.0.0.1:"+strconv.Itoa(port)+"/health/ready"); err != nil {
-		t.Fatalf("ingest: %v\n%s\n%s", err, istdout.String(), istderr.String())
-	}
+	spool := t.TempDir()
+	port, _, _, _, _ := startRoleOnFreePort(t, bin, func(p int) []string {
+		return append(roleEnv("ingest", appURL, p), "SPOOL_DIR="+spool)
+	}, "/health/ready")
 	cmd, done, stdout, stderr := startRole(t, bin, roleEnv("worker", appURL, 0))
 	if status := postPingTo(t, "http://127.0.0.1:"+strconv.Itoa(port), "bin-1"); status != http.StatusOK {
 		t.Fatalf("POST = %d", status)

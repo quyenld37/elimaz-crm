@@ -1227,6 +1227,41 @@ type FulfillmentAutoDispatchChange struct {
 	Changes       []byte
 }
 
+type FulfillmentAutoDispatchDecision struct {
+	TenantID        uuid.UUID
+	ID              uuid.UUID
+	OrderID         uuid.UUID
+	SellerID        uuid.UUID
+	Stage           string
+	Outcome         string
+	ExcludeReason   pgtype.Text
+	Shadow          bool
+	SettingsVersion int64
+	OrderVersion    int64
+	HoldMinutes     int32
+	BatchAt         *time.Time
+	ShipmentID      pgtype.UUID
+	Results         []byte
+	DecidedAt       time.Time
+}
+
+type FulfillmentAutoDispatchOrder struct {
+	TenantID       uuid.UUID
+	OrderID        uuid.UUID
+	SellerID       uuid.UUID
+	State          string
+	DecidedVersion int64
+	DecisionID     uuid.UUID
+	Reason         pgtype.Text
+	QueuedAt       *time.Time
+	BatchAt        *time.Time
+	ShipmentID     pgtype.UUID
+	Resent         bool
+	SentAt         *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
 type FulfillmentCallbackTask struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID

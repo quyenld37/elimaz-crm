@@ -5,6 +5,7 @@
 import { confirmCodStatement, type CodMatchTotal, type CodStatement, type CodStatementConfirmed } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
+import { Button, Notice } from "../../ui";
 import { headers } from "./codData";
 import { confirmSummary, formatMoney, timeDay } from "./codRules";
 
@@ -44,41 +45,35 @@ export function ConfirmBar({ statement, totals, frozen, onSubmit, onConflict, on
   };
 
   return (
-    <div className="box box-info">
-      <div className="row-between">
-        <div className="grow">
-          <b>Chốt bảng kê</b>
-          <p className="small">
-            {`Ghi tiền về shop cho ${String(s.matched)} dòng khớp`}
-            {s.mismatched > 0 && ` và ${String(s.mismatched)} dòng lệch theo số hãng thu`}
-            {s.short > 0 && (
-              <>
-                {"; phần thiếu "}
-                <span className="money">{formatMoney(s.short)}</span>
-                {' vẫn mở và vào "Lệch đối soát"'}
-              </>
-            )}
-            {". Tách phí hãng "}
-            <span className="money">{formatMoney(s.fee)}</span>
-            {". Dòng ngoài hệ thống, trùng không ghi."}
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn btn-dark"
-          disabled={frozen || write.pending}
+    <div className="confirm-bar">
+      <Notice tone="info" title="Chốt bảng kê">
+        {`Ghi tiền về shop cho ${String(s.matched)} dòng khớp`}
+        {s.mismatched > 0 && ` và ${String(s.mismatched)} dòng lệch theo số hãng thu`}
+        {s.short > 0 && (
+          <>
+            {"; phần thiếu "}
+            <span className="money">{formatMoney(s.short)}</span>
+            {' vẫn mở và vào "Lệch đối soát"'}
+          </>
+        )}
+        {". Tách phí hãng "}
+        <span className="money">{formatMoney(s.fee)}</span>
+        {". Dòng ngoài hệ thống, trùng không ghi."}
+      </Notice>
+      <div className="confirm-act">
+        <Button
+          variant="primary"
+          disabled={frozen}
+          loading={write.pending}
+          loadingLabel="Đang chốt…"
           onClick={() => {
             void submit();
           }}
         >
           Chốt bảng kê
-        </button>
+        </Button>
       </div>
-      {write.message !== null && (
-        <p className="small err-text" role="alert">
-          {write.message}
-        </p>
-      )}
+      {write.message !== null && <Notice tone="err">{write.message}</Notice>}
     </div>
   );
 }
@@ -87,14 +82,13 @@ export function ConfirmBar({ statement, totals, frozen, onSubmit, onConflict, on
 export function ConfirmedBox({ result }: { result: CodStatementConfirmed }) {
   const st = result.statement;
   return (
-    <div className="box box-ok small" role="status">
-      <b className="ok-text">Đã chốt</b>
-      {` ${st.confirmedAt === undefined ? "" : timeDay(st.confirmedAt)}${
+    <Notice tone="ok" title="Đã chốt">
+      {`${st.confirmedAt === undefined ? "" : timeDay(st.confirmedAt)}${
         st.confirmedBy === undefined ? "" : ` bởi ${st.confirmedBy.name}`
       }.`}
       {result.warnings.map((w) => (
         <span key={w}>{` Cảnh báo: ${w}; kiểm lại với hãng.`}</span>
       ))}
-    </div>
+    </Notice>
   );
 }

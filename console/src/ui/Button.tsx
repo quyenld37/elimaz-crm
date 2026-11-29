@@ -21,6 +21,8 @@ export type ButtonProps = CommonProps &
   Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "className" | "style"> & {
     /** Có `to` thì là liên kết trong ứng dụng, trông như nút (onClick không áp dụng cho liên kết). */
     to?: string;
+    /** Có `href` thì là liên kết ngoài ứng dụng (vd. `tel:` mở ứng dụng gọi điện), trông như nút. */
+    href?: string;
   };
 
 function classes(variant: ButtonVariant, size: "md" | "sm", loading: boolean): string {
@@ -37,6 +39,7 @@ export function Button({
   disabledReason,
   disabled = false,
   to,
+  href,
   children,
   type = "button",
   ...rest
@@ -55,6 +58,13 @@ export function Button({
       <Link className={classes(variant, size, false)} to={to}>
         {body}
       </Link>
+    );
+  }
+  if (href !== undefined && !blocked) {
+    return (
+      <a className={classes(variant, size, false)} href={href}>
+        {body}
+      </a>
     );
   }
   const button = (

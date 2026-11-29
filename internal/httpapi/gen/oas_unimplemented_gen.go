@@ -436,8 +436,8 @@ func (UnimplementedHandler) CountCoupons(ctx context.Context) (r CountCouponsRes
 
 // CountCustomers implements countCustomers operation.
 //
-// Số khách gốc theo nhóm dựng sẵn (khách quen, mua lần đầu, lâu chưa mua, tiềm
-// năng) và theo nhãn (Task 576, HV19).
+// Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua
+// nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19).
 //
 // GET /api/v1/customers/counts
 func (UnimplementedHandler) CountCustomers(ctx context.Context) (r CountCustomersRes, _ error) {
@@ -1199,6 +1199,15 @@ func (UnimplementedHandler) GetCustomerImportTemplate(ctx context.Context) (r Ge
 	return r, ht.ErrNotImplemented
 }
 
+// GetCustomerSegmentSettings implements getCustomerSegmentSettings operation.
+//
+// Ngưỡng nhóm khách của shop; chưa lưu thì mặc định, version 0 (Task 573, HV19).
+//
+// GET /api/v1/customer-segment-settings
+func (UnimplementedHandler) GetCustomerSegmentSettings(ctx context.Context) (r GetCustomerSegmentSettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetCustomerTagRule implements getCustomerTagRule operation.
 //
 // Quy tắc tự gắn nhãn theo chỉ số khách; chưa có → 404 (Task M2-25).
@@ -1919,6 +1928,16 @@ func (UnimplementedHandler) ListCampaignTargets(ctx context.Context, params List
 //
 // GET /api/v1/carrier-accounts
 func (UnimplementedHandler) ListCarrierAccounts(ctx context.Context, params ListCarrierAccountsParams) (r ListCarrierAccountsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListCarrierCancelledShipments implements listCarrierCancelledShipments operation.
+//
+// Vận đơn bị hãng hủy ("HVC hủy đơn"), mới nhất trước; lọc theo phạm vi kho
+// (Task 571).
+//
+// GET /api/v1/shipments/carrier-cancelled
+func (UnimplementedHandler) ListCarrierCancelledShipments(ctx context.Context, params ListCarrierCancelledShipmentsParams) (r ListCarrierCancelledShipmentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3541,6 +3560,16 @@ func (UnimplementedHandler) UpdateCustomer(ctx context.Context, req *UpdateCusto
 //
 // PATCH /api/v1/customers/{id}/addresses/{addressId}
 func (UnimplementedHandler) UpdateCustomerAddress(ctx context.Context, req *UpdateCustomerAddressRequest, params UpdateCustomerAddressParams) (r UpdateCustomerAddressRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateCustomerSegmentSettings implements updateCustomerSegmentSettings operation.
+//
+// Ghi ngưỡng nhóm khách khi version còn khớp (sai → 409 version_conflict); ngoài khoảng
+// → 422 setting_out_of_range (Task 573).
+//
+// PUT /api/v1/customer-segment-settings
+func (UnimplementedHandler) UpdateCustomerSegmentSettings(ctx context.Context, req *UpdateCustomerSegmentSettingsRequest, params UpdateCustomerSegmentSettingsParams) (r UpdateCustomerSegmentSettingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

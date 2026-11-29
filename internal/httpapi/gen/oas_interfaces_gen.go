@@ -481,6 +481,10 @@ type GetCustomerRes interface {
 	getCustomerRes()
 }
 
+type GetCustomerSegmentSettingsRes interface {
+	getCustomerSegmentSettingsRes()
+}
+
 type GetCustomerTagRuleRes interface {
 	getCustomerTagRuleRes()
 }
@@ -767,6 +771,10 @@ type ListCampaignTargetsRes interface {
 
 type ListCarrierAccountsRes interface {
 	listCarrierAccountsRes()
+}
+
+type ListCarrierCancelledShipmentsRes interface {
+	listCarrierCancelledShipmentsRes()
 }
 
 type ListCategoriesRes interface {
@@ -1423,6 +1431,10 @@ type UpdateCustomerAddressRes interface {
 
 type UpdateCustomerRes interface {
 	updateCustomerRes()
+}
+
+type UpdateCustomerSegmentSettingsRes interface {
+	updateCustomerSegmentSettingsRes()
 }
 
 type UpdateCustomerTagRes interface {

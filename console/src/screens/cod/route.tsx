@@ -26,7 +26,7 @@ export const screens: readonly ScreenRoute[] = [
   },
   {
     path: "/cod/overdue",
-    label: "Quá hạn chưa có tiền",
+    label: "Chưa chuyển tiền",
     group: "Tiền",
     permission: "cash.cod.read",
     order: 30,

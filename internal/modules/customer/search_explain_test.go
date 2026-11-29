@@ -123,10 +123,10 @@ func TestSearchPlans(t *testing.T) {
 	app, a := explainFixture(t)
 	tag := uuid.New()
 	roots := []uuid.UUID{uuid.New(), uuid.New(), uuid.New()}
-	// Tham số của listRoots: after_created, after_id, tag_id, regular_min, lapsed_before, prospect_only, first_since, lim
-	// (nhóm dựng sẵn: Task 576).
-	after := []any{nil, nil, nil, nil, nil, false, nil, int32(51)}
-	since := time.Now().AddDate(0, 0, -30)
+	// Tham số của listRoots: after_created, after_id, tag_id, segment, lapsed_before, big_spend_min, frequent_min, lim
+	// (nhóm dựng sẵn: Task 576, 573).
+	lapsed := time.Now().AddDate(0, 0, -90)
+	after := []any{nil, nil, nil, nil, lapsed, int64(5_000_000), int32(3), int32(51)}
 	cases := []struct {
 		name string
 		sql  string
@@ -142,9 +142,9 @@ func TestSearchPlans(t *testing.T) {
 		{"dòng gốc của kết quả lọc nhãn", storeSQL(t, "listSearchRoots"), []any{roots, tag, int32(20)}},
 		{"SĐT của nhóm", storeSQL(t, "listGroupPhones"), []any{roots}},
 		{"danh sách trang đầu", storeSQL(t, "listRoots"), after},
-		{"danh sách lọc nhãn", storeSQL(t, "listRoots"), []any{nil, nil, tag, nil, nil, false, nil, int32(51)}},
-		{"danh sách khách quen", storeSQL(t, "listRoots"), []any{nil, nil, nil, int32(3), nil, false, nil, int32(51)}},
-		{"danh sách mua lần đầu", storeSQL(t, "listRoots"), []any{nil, nil, nil, nil, nil, false, since, int32(51)}},
+		{"danh sách lọc nhãn", storeSQL(t, "listRoots"), []any{nil, nil, tag, nil, lapsed, int64(5_000_000), int32(3), int32(51)}},
+		{"danh sách mua thường xuyên", storeSQL(t, "listRoots"), []any{nil, nil, nil, "frequent", lapsed, int64(5_000_000), int32(3), int32(51)}},
+		{"danh sách lâu không mua", storeSQL(t, "listRoots"), []any{nil, nil, nil, "lapsed", lapsed, int64(5_000_000), int32(3), int32(51)}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

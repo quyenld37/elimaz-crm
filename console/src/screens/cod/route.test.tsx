@@ -7,7 +7,7 @@ it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order",
   expect(routeRows(screens)).toEqual([
     ["/cod/statements", "Đối soát COD", "Tiền", "cash.cod.read", false, ["/cod/statements/:id"], 10],
     ["/cod/discrepancies", "Lệch đối soát", "Tiền", "cash.cod.read", false, [], 20],
-    ["/cod/overdue", "Quá hạn chưa có tiền", "Tiền", "cash.cod.read", false, [], 30],
+    ["/cod/overdue", "Chưa chuyển tiền", "Tiền", "cash.cod.read", false, [], 30],
     ["/cod/statements/:id", "Bảng kê COD", "Tiền", "cash.cod.read", true, [], 900],
   ]);
 });

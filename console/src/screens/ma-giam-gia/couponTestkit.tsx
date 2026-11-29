@@ -1,5 +1,5 @@
 // API giả (fetch) và cách dựng cho test vitest của màn Mã giảm giá. Chỉ test nhập tệp này. Trả đúng kiểu của client sinh.
-import type { Coupon, CouponBatch, CouponRedemption, Grant } from "../../api";
+import type { Coupon, CouponBatch, CouponCounts, CouponRedemption, Grant } from "../../api";
 import {
   NOT_FOUND,
   ORDER_PAGE,
@@ -83,6 +83,7 @@ export interface Fake extends WriteQueue {
   /** Mã của đợt (listCoupons?batchId=…), trả theo trang `limit`. */
   batchCodes: string[];
   redemptions: CouponRedemption[];
+  counts: CouponCounts;
 }
 
 function batchPage(fake: Fake, q: URLSearchParams): Response {
@@ -97,6 +98,7 @@ function read(fake: Fake, p: string, q: URLSearchParams): Response {
     if (q.get("batchId") !== null && fake.batchCodes.length > 0) return batchPage(fake, q);
     return reply({ items: fake.coupons });
   }
+  if (p === "/api/v1/coupons/counts") return reply(fake.counts);
   const red = /^\/api\/v1\/coupons\/([^/]+)\/redemptions$/.exec(p);
   if (red !== null) return reply({ items: fake.redemptions });
   const one = /^\/api\/v1\/coupons\/([^/]+)$/.exec(p);
@@ -135,6 +137,7 @@ export function installFake(): Fake {
     batches: new Map(),
     batchCodes: [],
     redemptions: [],
+    counts: { total: 5, running: 1, upcoming: 0, nearlyUsedUp: 0, ended: 2, disabled: 1 },
     ...emptyWrites(),
   };
   return stubApi(fake, read, writeReply);

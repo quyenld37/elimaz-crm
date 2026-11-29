@@ -8,6 +8,7 @@ import { resendShipment, resolveShipmentCreate, type Shipment } from "../../api"
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
+import { Button } from "../../ui";
 import { reloadOrder } from "../don/orderData";
 import { shipmentKey } from "./useShipment";
 
@@ -125,24 +126,14 @@ function Unknown({ s, canShip, orderId }: { s: Shipment; canShip: boolean; order
       </label>
       <div className="acts">
         <Act reason={madeWhy}>
-          <button
-            type="button"
-            className="btn btn-line"
-            disabled={madeWhy !== null || resolve.pending}
-            onClick={() => void run("created")}
-          >
+          <Button disabled={madeWhy !== null || resolve.pending} onClick={() => void run("created")}>
             Hãng đã tạo
-          </button>
+          </Button>
         </Act>
         <Act reason={notMadeWhy}>
-          <button
-            type="button"
-            className="btn btn-line"
-            disabled={!canShip || noReason || resolve.pending}
-            onClick={() => void run("not_created")}
-          >
+          <Button disabled={!canShip || noReason || resolve.pending} onClick={() => void run("not_created")}>
             Hãng chưa tạo
-          </button>
+          </Button>
         </Act>
       </div>
       {resolve.message !== null && <div className="box box-err small">{resolve.message}</div>}
@@ -165,9 +156,9 @@ function NotSent({ s, canShip, orderId }: { s: Shipment; canShip: boolean; order
         {". Phí và COD có thể đã đổi: kiểm lại rồi gửi lại."}
       </div>
       <Act wide reason={canShip ? null : TEXT_NO_SHIP_PERM}>
-        <button
-          type="button"
-          className="btn btn-dark btn-wide"
+        <Button
+          variant="primary"
+
           disabled={!canShip || resend.pending}
           onClick={() => {
             void resend.run({ id: s.id }).then((r) => {
@@ -176,7 +167,7 @@ function NotSent({ s, canShip, orderId }: { s: Shipment; canShip: boolean; order
           }}
         >
           Gửi lại
-        </button>
+        </Button>
       </Act>
       {resend.message !== null && <div className="box box-err small">{resend.message}</div>}
       <p className="hint">
@@ -198,11 +189,7 @@ export function RejectedNote({ s, onEdit }: { s: Shipment; onEdit?: (() => void)
         <span className="num">{s.code}</span>
         {` (${account(s)}) đã hủy. Sửa đơn rồi báo phí, gửi lại.`}
       </div>
-      {onEdit !== undefined && (
-        <button type="button" className="btn btn-line btn-wide" onClick={onEdit}>
-          Sửa đơn
-        </button>
-      )}
+      {onEdit !== undefined && <Button onClick={onEdit}>Sửa đơn</Button>}
     </>
   );
 }

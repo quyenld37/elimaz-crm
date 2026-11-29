@@ -1,6 +1,6 @@
 // Thanh trạng thái chung của báo cáo tồn (Task 241, M6-18; mockup ton-kho.html trạng thái D, tong-quan.html trạng thái G):
 // đang tải, lỗi tải (Thử lại), chạy nền (mời mở Tệp xuất), lần chạy nền hỏng; và nút "Tải lại".
-import { Link } from "react-router";
+import { Button } from "../../ui";
 import { EXPORTS_PATH } from "./ExportButton";
 import { RunNotice } from "./RunNotice";
 import type { ReportState } from "./useReport";
@@ -12,14 +12,13 @@ type Status = Pick<ReportState<{ status: string }>, "phase" | "message" | "reloa
 
 export function ReloadButton({ rep, disabled = false }: { rep: Status; disabled?: boolean }) {
   return (
-    <button
-      type="button"
-      className="btn btn-quiet"
+    <Button
+      variant="text"
       disabled={disabled || rep.phase === "loading" || rep.phase === "background"}
       onClick={rep.reload}
     >
       Tải lại
-    </button>
+    </Button>
   );
 }
 
@@ -37,9 +36,9 @@ export function ReportBanners({ rep, failedHint }: { rep: Status; failedHint: st
           <b>Không tải được báo cáo.</b>
           <p className="small">{rep.message}</p>
           <div className="row">
-            <button type="button" className="btn btn-line" onClick={rep.reload}>
+            <Button size="sm" onClick={rep.reload}>
               Thử lại
-            </button>
+            </Button>
           </div>
         </div>
       );
@@ -49,9 +48,9 @@ export function ReportBanners({ rep, failedHint }: { rep: Status; failedHint: st
           <RunNotice
             text={TEXT_BACKGROUND}
             action={
-              <Link className="btn btn-line" to={EXPORTS_PATH}>
+              <Button size="sm" to={EXPORTS_PATH}>
                 Tệp xuất
-              </Link>
+              </Button>
             }
           />
           {/* Không tạo được lần chạy nền (mất mạng, bận): nói rõ và cho gửi lại cùng khóa chống trùng. */}
@@ -59,9 +58,9 @@ export function ReportBanners({ rep, failedHint }: { rep: Status; failedHint: st
             <div className="box box-err stack-sm" role="alert">
               <b>{rep.message}</b>
               <div className="row">
-                <button type="button" className="btn btn-line" onClick={rep.retryRun}>
+                <Button size="sm" onClick={rep.retryRun}>
                   Thử lại
-                </button>
+                </Button>
               </div>
             </div>
           )}

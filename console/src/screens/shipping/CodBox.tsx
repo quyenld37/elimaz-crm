@@ -10,6 +10,7 @@ import { shortTime } from "../../app/time";
 import { CodAdjustmentDialog } from "../payments/CodAdjustmentDialog";
 import { KIND_TEXT, entriesText, newestFirst } from "../payments/codLedger";
 import { formatMoney } from "../products/productRules";
+import { Button } from "../../ui";
 import { useShipmentCod } from "./useShipment";
 
 const CELLS: readonly { key: keyof CodBalances; text: string; flow: boolean }[] = [
@@ -38,15 +39,13 @@ export function CodBox({
       <div className="row-between">
         <h2>Tiền thu hộ (COD)</h2>
         {canRead === true && canAdjust && (
-          <button
-            type="button"
-            className="btn btn-line"
+          <Button
             onClick={() => {
               setAdjust(true);
             }}
           >
             Điều chỉnh COD
-          </button>
+          </Button>
         )}
       </div>
       {canRead === null ? (

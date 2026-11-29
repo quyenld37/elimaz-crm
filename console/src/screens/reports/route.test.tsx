@@ -10,16 +10,26 @@ function grantsOf(...names: string[]): Grant[] {
   return names.map((permission) => ({ permission, scope: { type: "all", id: "shop" } }));
 }
 
+const TABS = [
+  "/bao-cao/don",
+  "/bao-cao/ban-chay",
+  "/bao-cao/van-chuyen",
+  "/bao-cao/chiet-khau",
+  "/bao-cao/ton-kho",
+  "/bao-cao/tep-xuat",
+];
+
 describe("route.tsx của màn Báo cáo", () => {
   it("khai đúng path, nhãn, nhóm Báo cáo, quyền, trang ẩn, also, order", () => {
     expect(routeRows(screens)).toEqual([
       ["/bao-cao/tong-quan", "Tổng quan", "Báo cáo", "report.sales.read", false, [], 10],
-      ["/bao-cao/don", "Báo cáo đơn", "Báo cáo", "report.sales.read", false, [], 20],
-      ["/bao-cao/van-chuyen", "Hãng vận chuyển", "Báo cáo", "report.sales.read", false, [], 30],
-      ["/bao-cao/chiet-khau", "Chiết khấu", "Báo cáo", "report.sales.read", false, [], 35],
-      ["/bao-cao/ban-chay", "Bán chạy", "Báo cáo", "report.sales.read", false, [], 40],
-      ["/bao-cao/ton-kho", "Tồn và xuất nhập tồn", "Báo cáo", "report.inventory.read", false, [], 50],
-      ["/bao-cao/tep-xuat", "Tệp xuất", "Báo cáo", "report.sales.read", false, [], 60],
+      ["/bao-cao", "Báo cáo", "Báo cáo", "report.sales.read", false, TABS, 20],
+      ["/bao-cao/don", "Báo cáo đơn", "Báo cáo", "report.sales.read", true, [], 21],
+      ["/bao-cao/van-chuyen", "Hãng vận chuyển", "Báo cáo", "report.sales.read", true, [], 30],
+      ["/bao-cao/chiet-khau", "Chiết khấu", "Báo cáo", "report.sales.read", true, [], 35],
+      ["/bao-cao/ban-chay", "Bán chạy", "Báo cáo", "report.sales.read", true, [], 40],
+      ["/bao-cao/ton-kho", "Tồn và xuất nhập tồn", "Báo cáo", "report.inventory.read", true, [], 50],
+      ["/bao-cao/tep-xuat", "Tệp xuất", "Báo cáo", "report.sales.read", true, [], 60],
     ]);
   });
 
@@ -30,9 +40,11 @@ describe("route.tsx của màn Báo cáo", () => {
     expect(canSee(grantsOf("report.inventory.read"), files)).toBe(true);
     expect(canSee(grantsOf("report.sales.read"), files)).toBe(true);
     expect(canSee(grantsOf("customer.export"), files)).toBe(false);
+    // HV21: chỉ một mục "Báo cáo" trên menu (Tệp xuất là nút ở góc trang), vai kho vẫn thấy mục đó.
     expect(navSections(screens, grantsOf("report.inventory.read")).flatMap((g) => g.items.map((i) => i.label))).toEqual(
-      ["Tồn và xuất nhập tồn", "Tệp xuất"],
+      ["Báo cáo"],
     );
+    expect(files.hidden).toBe(true);
   });
 
   it("nhóm Báo cáo nằm giữa Kho và Hệ thống", () => {
@@ -52,8 +64,15 @@ describe("route.tsx của màn Báo cáo", () => {
     }
     expect(canSee(grantsOf("report.sales.read"), overview)).toBe(true);
     expect(canSee(grantsOf("report.inventory.read"), overview)).toBe(false);
+    // HV12/HV13: vai chỉ đọc đơn vào được Tổng quan (chỉ thấy "Việc cần làm ngay"), vai không có quyền nào thì không.
+    expect(canSee(grantsOf("order.read"), overview)).toBe(true);
+    expect(canSee(grantsOf("customer.export"), overview)).toBe(false);
     expect(canSee(grantsOf("report.inventory.read"), stock)).toBe(true);
     expect(navSections(screens, grantsOf("report.sales.read")).map((s) => s.group)).toEqual(["Báo cáo"]);
+    expect(navSections(screens, grantsOf("report.sales.read"))[0]?.items.map((i) => i.label)).toEqual([
+      "Tổng quan",
+      "Báo cáo",
+    ]);
     expect(navSections(screens, [])).toEqual([]);
   });
 });

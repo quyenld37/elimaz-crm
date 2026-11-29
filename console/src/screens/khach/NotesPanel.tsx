@@ -12,6 +12,7 @@ import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
+import { Button, Notice } from "../../ui";
 import { STATUS_TEXT } from "../don/labels";
 import { conversationKindText, outcomeText } from "../inbox/side-panel/labels";
 import { formatMoney } from "../products/productRules";
@@ -110,7 +111,7 @@ export function CustomerTimeline({ customer }: { customer: Customer }) {
         <h2>Dòng thời gian</h2>
         {n > 1 && <span className="small muted">{`Của cả ${String(n)} hồ sơ`}</span>}
       </div>
-      {tl.isError && <div className="box box-err">{errorMessage(tl.error)}</div>}
+      {tl.isError && <Notice tone="err">{errorMessage(tl.error)}</Notice>}
       {tl.isSuccess && items.length === 0 && (
         <div className="empty" style={{ marginTop: 12 }}>
           <p className="muted">Chưa có hoạt động.</p>
@@ -143,16 +144,15 @@ export function CustomerTimeline({ customer }: { customer: Customer }) {
         <div className="more">
           <span>Mới nhất trước</span>
           {tl.hasNextPage && (
-            <button
-              type="button"
-              className="btn btn-line"
-              disabled={tl.isFetchingNextPage}
+            <Button
+              size="sm"
+              loading={tl.isFetchingNextPage}
               onClick={() => {
                 void tl.fetchNextPage();
               }}
             >
               Xem cũ hơn
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -191,22 +191,18 @@ export function NotesPanel({ customerId }: { customerId: string }) {
           }}
         />
       </label>
-      {add.message !== null && (
-        <p className="err-text" role="alert">
-          {add.message}
-        </p>
-      )}
+      {add.message !== null && <Notice tone="err">{add.message}</Notice>}
       <div className="row" style={{ justifyContent: "flex-end", marginTop: 8 }}>
-        <button
-          type="button"
-          className="btn btn-line"
-          disabled={add.pending || text.trim() === ""}
+        <Button
+          loading={add.pending}
+          loadingLabel="Đang lưu…"
+          disabled={text.trim() === ""}
           onClick={() => {
             void save();
           }}
         >
           Lưu ghi chú
-        </button>
+        </Button>
       </div>
     </div>
   );

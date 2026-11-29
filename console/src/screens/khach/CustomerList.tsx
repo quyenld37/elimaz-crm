@@ -1,20 +1,24 @@
-// Danh sách khách /khach (kế hoạch M2 Task M2-29; mockup docs/mockups/m2/khach-danh-sach.html trạng thái A–C; HV26).
-// Mỗi dòng là một khách gốc (các hồ sơ đã gộp là một dòng). Tìm cùng luật như ô tìm khách ở Lên đơn (customerQuery:
-// mã KH, SĐT đủ hay 4 số cuối trở lên, tên không dấu); đuôi SĐT khớp được đánh dấu. Tải thêm theo con trỏ.
+// Danh sách khách /khach (kế hoạch M2 Task M2-29; mockup docs/mockups/m2/khach-danh-sach.html trạng thái A–C; HV26; rà UI
+// 29/11 HV19, Task 573). Mỗi dòng là một khách gốc (các hồ sơ đã gộp là một dòng). Thẻ nhóm khách có số: Tất cả, bốn
+// nhóm của Nhanh (Phổ thông, Mua thường xuyên, Mua nhiều, Lâu không mua), Tiềm năng, Hay hoàn (nhãn quy tắc) và Đã xóa
+// (xóa mềm 30 ngày, Task 570). Tìm cùng luật như ô tìm khách ở Lên đơn (customerQuery: mã KH, SĐT đủ hay 4 số cuối trở
+// lên, tên không dấu); đang tìm thì tìm trong mọi khách (máy chủ không cho nhóm đi cùng chuỗi tìm). Tải thêm theo con trỏ.
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { listCustomers, type CustomerListItem, type CustomerPage } from "../../api";
-import { errorMessage, unwrap } from "../../app/errors";
+import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
+import { Button, DataTable, FilterBar, PageHeader, Select, Tabs, type DataColumn, type TabItem } from "../../ui";
 import { customerQuery, displayPhone, shortDate } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
 import { CreateCustomerDialog } from "./CreateCustomerDialog";
-import { CUSTOMER_TOPIC, usePerms, useTags } from "./customerData";
-import { markTail } from "./customerRules";
+import { CUSTOMER_TOPIC, useCustomerCounts, usePerms, useTags } from "./customerData";
+import { RETURNS_TAG, SEGMENT_TABS, isSegmentKey, markTail, segmentHint, type CustomerView } from "./customerRules";
+import { DeletedCustomers } from "./DeletedCustomers";
 import { ExportCustomersButton } from "./ExportCustomersButton";
 import { ImportDialog } from "./ImportDialog";
+import { SegmentSettingsDialog } from "./SegmentSettingsDialog";
 import { TagsDialog } from "./TagRuleEditor";
 import "../don/don.css";
 import "./khach.css";
@@ -47,197 +51,228 @@ function Phone({ c, q }: { c: CustomerListItem; q: string }) {
   );
 }
 
-type Open = "tags" | "import" | "create" | null;
+type Open = "tags" | "import" | "create" | "segments" | null;
 
 export function CustomerList() {
   const perms = usePerms();
   const tags = useTags();
-  const [text, setText] = useState("");
+  const counts = useCustomerCounts();
+  const [q, setQ] = useState("");
+  const [typedText, setTypedText] = useState("");
   const [tagId, setTagId] = useState("");
+  const [view, setView] = useState<CustomerView>("all");
   const [open, setOpen] = useState<Open>(null);
-  const tagOptions = (tags.data?.items ?? []).map((t) => (
-    <option key={t.id} value={t.id}>
-      {t.name}
-    </option>
-  ));
-  const typed = customerQuery(text);
-  const q = useDebounced(typed.kind === "query" ? typed.q : "", SEARCH_DELAY_MS);
 
-  const query = { ...(q === "" ? {} : { q }), ...(tagId === "" ? {} : { tagId }), limit: PAGE };
+  const typed = customerQuery(typedText);
+  const returnsTag = (tags.data?.items ?? []).find((t) => t.name === RETURNS_TAG);
+  const searching = q !== "";
+  // Thẻ "Hay hoàn" lọc theo nhãn cùng tên; bộ lọc nhãn riêng chỉ dùng ở các thẻ khác.
+  const effectiveTag = view === "returns" ? (returnsTag?.id ?? "") : tagId;
+  const segment = !searching && isSegmentKey(view) ? view : undefined;
+
+  const query = {
+    ...(q === "" ? {} : { q }),
+    ...(effectiveTag === "" ? {} : { tagId: effectiveTag }),
+    ...(segment === undefined ? {} : { segment }),
+    limit: PAGE,
+  };
   const list = useInfiniteQuery({
     queryKey: queryKey(CUSTOMER_TOPIC, "list", query),
     initialPageParam: "",
     getNextPageParam: (last: CustomerPage) => last.nextCursor,
     queryFn: ({ pageParam }) =>
       unwrap(listCustomers({ query: { ...query, ...(pageParam === "" ? {} : { cursor: pageParam }) } })),
+    enabled: view !== "deleted",
   });
-  const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const rows = list.isSuccess ? list.data.pages.flatMap((p) => p.items) : undefined;
   const canImport = perms.can("customer.import") && perms.can("files.upload");
   const canCreate = perms.can("customer.write");
+  const canSegments = perms.can("order.settings.manage");
+
+  const c = counts.data;
+  const returnsCount = c?.tags.find((t) => t.tagId === returnsTag?.id)?.count;
+  const tabs: TabItem[] = [
+    { key: "all", label: "Tất cả", count: c?.total },
+    ...SEGMENT_TABS.map((s) => ({
+      key: s.key,
+      label: s.label,
+      count: c === undefined ? undefined : segmentCount(c, s.key),
+      disabled: searching,
+    })),
+    ...(returnsTag === undefined ? [] : [{ key: "returns", label: RETURNS_TAG, count: returnsCount }]),
+    { key: "deleted", label: "Đã xóa" },
+  ];
+  const shownView: CustomerView = searching && isSegmentKey(view) ? "all" : view;
+  const hint = segmentHint(shownView, c?.thresholds);
+  const filtered = searching || effectiveTag !== "" || segment !== undefined;
+
+  const columns: DataColumn<CustomerListItem>[] = [
+    {
+      key: "name",
+      header: "Khách",
+      cell: (r) => (
+        <div className="c-cus">
+          <Link className="cell-a bold clamp2" to={`/khach/${r.id}`}>
+            {r.fullName}
+          </Link>
+          <span className="small muted num">{r.code}</span>
+        </div>
+      ),
+    },
+    { key: "phone", header: "SĐT", cell: (r) => <Phone c={r} q={q} /> },
+    ...(searching
+      ? [
+          {
+            key: "match",
+            header: "Khớp theo",
+            cell: (r: CustomerListItem) => (r.matchedBy === undefined ? "—" : MATCH_TEXT[r.matchedBy]),
+          },
+        ]
+      : []),
+    { key: "orders", header: "Đơn", align: "right", cell: (r) => r.stats.orderCount },
+    { key: "spent", header: "Đã chi", align: "right", cell: (r) => formatMoney(r.stats.totalSpent) },
+    {
+      key: "last",
+      header: "Mua gần nhất",
+      cell: (r) => (r.stats.lastOrderAt === undefined ? "—" : shortDate(r.stats.lastOrderAt)),
+    },
+  ];
 
   const actions = (
     <>
       {canImport && (
-        <button
-          type="button"
-          className="btn btn-line"
+        <Button
           onClick={() => {
             setOpen("import");
           }}
         >
           Nhập Excel
-        </button>
+        </Button>
       )}
       <ExportCustomersButton />
       {canCreate && (
-        <button
-          type="button"
-          className="btn btn-dark"
+        <Button
+          variant="primary"
           onClick={() => {
             setOpen("create");
           }}
         >
           Thêm khách
-        </button>
+        </Button>
       )}
     </>
   );
+  const rowsEmptyTitle =
+    searching || effectiveTag !== "" || segment !== undefined ? "Không có khách nào khớp" : "Chưa có khách nào";
 
   return (
     <div>
-      <div className="page-h">
-        <div>
-          <h1>Khách hàng</h1>
-          <p className="sub">Mỗi dòng là một khách (các hồ sơ đã gộp tính là một)</p>
-        </div>
-        <div className="row">
-          {perms.can("customer.tags.manage") && (
-            <button
-              type="button"
-              className="btn btn-line"
-              onClick={() => {
-                setOpen("tags");
-              }}
-            >
-              Nhãn
-            </button>
-          )}
-          {actions}
-        </div>
-      </div>
+      <PageHeader
+        title="Khách hàng"
+        actions={
+          <>
+            {perms.can("customer.tags.manage") && (
+              <Button
+                onClick={() => {
+                  setOpen("tags");
+                }}
+              >
+                Nhãn
+              </Button>
+            )}
+            {canSegments && (
+              <Button
+                onClick={() => {
+                  setOpen("segments");
+                }}
+              >
+                Ngưỡng nhóm
+              </Button>
+            )}
+            {actions}
+          </>
+        }
+      />
+      <p className="sub">Mỗi dòng là một khách (các hồ sơ đã gộp tính là một)</p>
 
-      <div className="toolbar">
-        <input
-          className="input is-search"
-          type="search"
-          placeholder="4 số cuối SĐT trở lên, tên không dấu hoặc mã KH"
-          aria-label="Tìm khách"
-          maxLength={100}
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-          }}
-        />
-        <div className="select-wrap">
-          <select
-            aria-label="Nhãn"
-            value={tagId}
-            onChange={(e) => {
-              setTagId(e.target.value);
-            }}
-          >
-            <option value="">Mọi nhãn</option>
-            {tagOptions}
-          </select>
-        </div>
-      </div>
-      {typed.kind === "short" && (
-        <p className="field-err" style={{ marginBottom: 12 }}>
-          {typed.text}
+      <Tabs
+        label="Nhóm khách"
+        tabs={tabs}
+        value={shownView}
+        onChange={(k) => {
+          setView(k === "all" || k === "returns" || k === "deleted" || isSegmentKey(k) ? k : "all");
+          setTagId("");
+        }}
+      />
+      {hint !== "" && (
+        <p className="muted small" style={{ margin: "8px 0" }}>
+          {hint}
         </p>
       )}
 
-      {list.isError && <div className="box box-err">{errorMessage(list.error)}</div>}
-      {list.isSuccess && rows.length === 0 && (
-        <div className="empty">
-          {q === "" && tagId === "" ? (
-            <>
-              <h2>Chưa có khách nào</h2>
-              <p className="muted">Khách tự có khi lên đơn, hoặc nhập từ Excel.</p>
-              <div className="row">{actions}</div>
-            </>
-          ) : q === "" ? (
-            <h2>Không có khách nào mang nhãn này</h2>
-          ) : (
-            <>
-              <h2>{`Không tìm thấy "${q}"`}</h2>
-              <p className="muted">Tên tìm không dấu, đủ mọi từ. Thử tìm bằng 4 số cuối SĐT.</p>
-            </>
-          )}
-        </div>
-      )}
-      {rows.length > 0 && (
+      {view !== "deleted" && (
         <>
-          <div className="tbl-frame">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>Khách</th>
-                  <th>SĐT</th>
-                  {q !== "" && <th>Khớp theo</th>}
-                  <th className="r">Đơn</th>
-                  <th className="r">Đã chi</th>
-                  <th>Mua gần nhất</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((c) => (
-                  <tr key={c.id}>
-                    <td className="lead">
-                      <div className="c-cus">
-                        <Link className="cell-a bold clamp2" to={`/khach/${c.id}`}>
-                          {c.fullName}
-                        </Link>
-                        <span className="small muted num">{c.code}</span>
-                      </div>
-                    </td>
-                    <td data-label="SĐT" className="num">
-                      <Phone c={c} q={q} />
-                    </td>
-                    {q !== "" && (
-                      <td data-label="Khớp theo">{c.matchedBy === undefined ? "—" : MATCH_TEXT[c.matchedBy]}</td>
-                    )}
-                    <td data-label="Đơn" className="r num">
-                      {c.stats.orderCount}
-                    </td>
-                    <td data-label="Đã chi" className="r">
-                      <span className="money">{formatMoney(c.stats.totalSpent)}</span>
-                    </td>
-                    <td data-label="Mua gần nhất" className={c.stats.lastOrderAt === undefined ? "muted" : "num"}>
-                      {c.stats.lastOrderAt === undefined ? "—" : shortDate(c.stats.lastOrderAt)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="more">
-            <span>{q === "" ? `${String(rows.length)} khách mới nhất` : `${String(rows.length)} khách khớp`}</span>
-            {list.hasNextPage && (
-              <button
-                type="button"
-                className="btn btn-line"
-                disabled={list.isFetchingNextPage}
-                onClick={() => {
-                  void list.fetchNextPage();
-                }}
-              >
-                Tải thêm
-              </button>
-            )}
-          </div>
+          <FilterBar
+            search={{
+              label: "Tìm khách",
+              placeholder: "4 số cuối SĐT trở lên, tên không dấu hoặc mã KH",
+              onSearch: (text) => {
+                setTypedText(text);
+                const t = customerQuery(text);
+                setQ(t.kind === "query" ? t.q : "");
+              },
+            }}
+          />
+          {view !== "returns" && (tags.data?.items.length ?? 0) > 0 && (
+            <Select
+              label="Nhãn"
+              placeholder="Mọi nhãn"
+              value={tagId}
+              onChange={setTagId}
+              options={(tags.data?.items ?? []).map((t) => ({ value: t.id, label: t.name }))}
+            />
+          )}
+          {typed.kind === "short" && (
+            <p className="field-err" style={{ marginBottom: 12 }}>
+              {typed.text}
+            </p>
+          )}
+          {searching && isSegmentKey(view) && (
+            <p className="muted small">Đang tìm trong mọi khách; xóa chữ tìm để quay lại nhóm.</p>
+          )}
+          <DataTable
+            caption="Danh sách khách"
+            columns={columns}
+            rows={rows}
+            rowKey={(r) => r.id}
+            loading={list.isPending}
+            error={list.isError ? list.error : undefined}
+            onRetry={() => void list.refetch()}
+            empty={{
+              title: rowsEmptyTitle,
+              text:
+                view === "all" && !filtered
+                  ? "Khách tự có khi lên đơn, hoặc nhập từ Excel."
+                  : "Tên tìm không dấu, đủ mọi từ. Thử tìm bằng 4 số cuối SĐT.",
+            }}
+            filtered={filtered && q !== ""}
+            filteredText={`Không tìm thấy "${q}". Tên tìm không dấu, đủ mọi từ. Thử tìm bằng 4 số cuối SĐT.`}
+            more={
+              rows === undefined
+                ? undefined
+                : {
+                    shown: rows.length,
+                    hasMore: list.hasNextPage,
+                    noun: "khách",
+                    step: PAGE,
+                    onMore: () => void list.fetchNextPage(),
+                    loading: list.isFetchingNextPage,
+                  }
+            }
+          />
         </>
       )}
+      {view === "deleted" && <DeletedCustomers canRestore={canCreate} />}
 
       {open === "tags" && (
         <TagsDialog
@@ -260,6 +295,31 @@ export function CustomerList() {
           }}
         />
       )}
+      {open === "segments" && (
+        <SegmentSettingsDialog
+          onClose={() => {
+            setOpen(null);
+          }}
+        />
+      )}
     </div>
   );
+}
+
+function segmentCount(
+  c: { common: number; frequent: number; bigSpender: number; lapsed: number; prospect: number },
+  key: (typeof SEGMENT_TABS)[number]["key"],
+): number {
+  switch (key) {
+    case "common":
+      return c.common;
+    case "frequent":
+      return c.frequent;
+    case "big_spender":
+      return c.bigSpender;
+    case "lapsed":
+      return c.lapsed;
+    case "prospect":
+      return c.prospect;
+  }
 }

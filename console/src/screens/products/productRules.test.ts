@@ -5,12 +5,16 @@ import {
   availableView,
   categoryOptions,
   coverPicture,
+  coverUrl,
   DEFAULT_FILTERS,
   filterSummary,
   formatMoney,
   hasFilters,
   priceText,
   readFilters,
+  readTab,
+  readView,
+  sizeChips,
   warehouseOptions,
   writeFilters,
 } from "./productRules";
@@ -177,5 +181,58 @@ describe("coverPicture", () => {
       src: "/f/160.jpeg",
       srcSet: "/f/160.jpeg 160w, /f/640.jpeg 640w",
     });
+  });
+});
+
+describe("coverUrl (Task 572, lưới ảnh HV17)", () => {
+  const cover = (widths: number[]): ProductListItem["cover"] => ({
+    imageId: "i1",
+    status: "ready",
+    variants: widths.map((w) => ({ width: w, format: "jpeg", url: `/f/${String(w)}.jpeg` })),
+  });
+  it("lấy bản nhỏ nhất đủ rộng; không bản nào đủ thì lấy bản to nhất", () => {
+    expect(coverUrl(cover([160, 480, 960]), 400)).toBe("/f/480.jpeg");
+    expect(coverUrl(cover([160, 320]), 600)).toBe("/f/320.jpeg");
+  });
+  it("chưa có ảnh hoặc ảnh mất → undefined", () => {
+    expect(coverUrl(undefined, 400)).toBeUndefined();
+    expect(coverUrl({ imageId: "i", status: "lost" }, 400)).toBeUndefined();
+  });
+});
+
+describe("sizeChips (Task 572, cột Size còn bán được)", () => {
+  it("size hết (0) gạch, size ≤ 2 là sắp hết, âm là thiếu", () => {
+    expect(
+      sizeChips([
+        { size: "S", available: 12 },
+        { size: "M", available: 2 },
+        { size: "L", available: 0 },
+        { size: "XL", available: -2 },
+      ]),
+    ).toEqual([
+      { size: "S", text: "S 12", tone: "ok" },
+      { size: "M", text: "M 2", tone: "low" },
+      { size: "L", text: "L", tone: "out" },
+      { size: "XL", text: "XL −2", tone: "low" },
+    ]);
+  });
+  it("thiếu mảng sizes → rỗng", () => {
+    expect(sizeChips(undefined)).toEqual([]);
+  });
+});
+
+describe("view và tab trên URL (Task 572)", () => {
+  it("xem=luoi → lưới ảnh; không có hay lạ → bảng; tab=da-xoa → Đã xóa", () => {
+    expect(readView(new URLSearchParams("xem=luoi"))).toBe("grid");
+    expect(readView(new URLSearchParams("xem=x"))).toBe("table");
+    expect(readView(new URLSearchParams(""))).toBe("table");
+    expect(readTab(new URLSearchParams("tab=da-xoa"))).toBe("deleted");
+    expect(readTab(new URLSearchParams(""))).toBe("list");
+  });
+  it("writeFilters giữ xem và tab", () => {
+    const sp = writeFilters({ ...DEFAULT_FILTERS, q: "đầm" }, { view: "grid", tab: "deleted" });
+    expect(sp.get("xem")).toBe("luoi");
+    expect(sp.get("tab")).toBe("da-xoa");
+    expect(writeFilters(DEFAULT_FILTERS).toString()).toBe("");
   });
 });

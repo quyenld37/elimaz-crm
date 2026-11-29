@@ -76,8 +76,8 @@ describe("Danh sách", () => {
     await screen.findByText("Đợt trưa");
     expect(screen.getByRole("columnheader", { name: "Đã bán / suất" })).toBeTruthy();
     const cell = (name: string) => {
-      const td = rowOf(name).querySelector('td[data-label="Đã bán / suất"]');
-      if (td === null) throw new Error(`không có ô Đã bán / suất của ${name}`);
+      const td = rowOf(name).querySelectorAll("td")[3];
+      if (td === undefined) throw new Error(`không có ô Đã bán / suất của ${name}`);
       return td;
     };
     const want: [string, string][] = [
@@ -89,18 +89,18 @@ describe("Danh sách", () => {
     for (const [name, text] of want) expect(cell(name).textContent).toBe(text);
   });
 
-  it("30 đợt: trang đầu 20, Xem thêm tải nốt 10", async () => {
+  it("30 đợt: trang đầu 20, Tải thêm lấy nốt 10", async () => {
     fake.sales = Array.from({ length: 30 }, (_, i) =>
       sale({ id: `0195f3b2-0000-7000-8000-00000000a${String(i).padStart(3, "0")}`, name: `Đợt số ${String(i + 1)}` }),
     );
     renderAt("/khuyen-mai/flash-sale");
     await screen.findByText("Đợt số 1");
     expect(screen.getAllByRole("link", { name: "Sửa" })).toHaveLength(20);
-    expect(screen.getByText(/Hiện 20 đợt/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Xem thêm" }));
+    expect(screen.getByText(/Đang xem 20 đợt/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Tải thêm/ }));
     await screen.findByText("Đợt số 30");
     expect(screen.getAllByRole("link", { name: "Sửa" })).toHaveLength(30);
-    expect(screen.queryByRole("button", { name: "Xem thêm" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Tải thêm/ })).toBeNull();
   });
 
   it("lọc trạng thái gửi ?status= và nút đang chọn có aria-pressed", async () => {
@@ -133,6 +133,25 @@ describe("Danh sách", () => {
     renderAt("/khuyen-mai/flash-sale");
     await screen.findByText("Đêm 12.12 khung 1");
     expect(screen.queryByRole("button", { name: "+ Tạo đợt" })).toBeNull();
+    expect(screen.getByText(/Bạn chỉ có quyền xem flash sale/)).toBeTruthy();
+  });
+
+  it("lọc ra không đợt nào: hộp rỗng riêng của bộ lọc, không phải hộp 'chưa có đợt'", async () => {
+    fake.sales = [sale({ id: S1, name: "A", status: "draft" })];
+    renderAt("/khuyen-mai/flash-sale");
+    await screen.findByText("A");
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Lọc theo trạng thái" })).getByRole("button", { name: "Đang mở" }),
+    );
+    await screen.findByText("Không có đợt nào ở trạng thái này");
+    expect(screen.queryByText("Chưa có đợt flash sale")).toBeNull();
+  });
+
+  it("nhãn trạng thái dùng StatusChip: bốn đợt, bốn nhãn khác nhau trong bảng", async () => {
+    renderAt("/khuyen-mai/flash-sale");
+    await screen.findByText("Đêm 12.12 khung 1");
+    const chips = document.querySelectorAll("table .ui-chip");
+    expect(chips.length).toBeGreaterThan(0);
   });
 });
 

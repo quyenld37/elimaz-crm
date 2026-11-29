@@ -7,7 +7,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Me } from "../../api";
 import { queryKey } from "../../app/queryClient";
-import { Suppliers } from "./Suppliers";
+import { clearToasts, DialogHost, ToastHost } from "../../ui";
+import { Suppliers, TEXT_DELETED_EMPTY } from "./Suppliers";
 import {
   TEXT_BAD_PHONE,
   TEXT_CONFLICT_DETAIL,
@@ -36,6 +37,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  clearToasts();
   vi.unstubAllGlobals();
 });
 
@@ -47,6 +49,8 @@ function renderScreen(me: Me = MANAGER) {
   return render(
     <QueryClientProvider client={qc}>
       <Suppliers />
+      <DialogHost />
+      <ToastHost />
     </QueryClientProvider>,
   );
 }
@@ -55,6 +59,12 @@ const rowOf = async (name: string) => {
   const row = (await screen.findByText(name)).closest("tr");
   if (row === null) throw new Error(`không có dòng ${name}`);
   return within(row);
+};
+
+/** Mở menu ⋯ của dòng và bấm một mục. */
+const pick = (rowName: string, item: string) => {
+  fireEvent.click(screen.getByRole("button", { name: `Thao tác với ${rowName}` }));
+  fireEvent.click(screen.getByRole("menuitem", { name: item }));
 };
 
 describe("Suppliers", () => {
@@ -71,7 +81,6 @@ describe("Suppliers", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Hiện cả đã lưu trữ" }));
     const old = await rowOf("Vải Ninh Hiệp cô Thủy");
     expect(old.getByText("Đã lưu trữ")).toBeTruthy();
-    expect(old.getByRole("button", { name: "Dùng lại" })).toBeTruthy();
     expect(fake.reads.at(-1)?.get("includeArchived")).toBe("true");
   });
 
@@ -87,10 +96,9 @@ describe("Suppliers", () => {
     renderScreen();
     await rowOf("Xưởng Hoa");
     fireEvent.click(screen.getByRole("button", { name: "Thêm nhà cung cấp" }));
-    const dlg = within(screen.getByRole("dialog", { name: "Thêm nhà cung cấp" }));
-    fireEvent.change(dlg.getByLabelText("Tên *"), { target: { value: "Xưởng Hoa" } });
+    const dlg = within(await screen.findByRole("dialog", { name: "Thêm nhà cung cấp" }));
+    fireEvent.change(dlg.getByLabelText(/^Tên/), { target: { value: "Xưởng Hoa" } });
     fireEvent.change(dlg.getByLabelText("Điện thoại"), { target: { value: "09123" } });
-    expect(dlg.getByText("0 / 1.000 ký tự")).toBeTruthy();
     fireEvent.click(dlg.getByRole("button", { name: "Lưu" }));
     expect(await dlg.findByText(TEXT_BAD_PHONE)).toBeTruthy();
     expect(fake.writes).toHaveLength(0);
@@ -99,9 +107,9 @@ describe("Suppliers", () => {
     fake.failNext = { status: 409, code: "supplier_name_taken" };
     fireEvent.click(dlg.getByRole("button", { name: "Lưu" }));
     expect(await dlg.findByText(TEXT_NAME_TAKEN)).toBeTruthy();
-    expect(dlg.getByLabelText("Tên *").getAttribute("aria-invalid")).toBe("true");
+    expect(dlg.getByLabelText(/^Tên/).getAttribute("aria-invalid")).toBe("true");
 
-    fireEvent.change(dlg.getByLabelText("Tên *"), { target: { value: "Xưởng Hoa 2" } });
+    fireEvent.change(dlg.getByLabelText(/^Tên/), { target: { value: "Xưởng Hoa 2" } });
     fireEvent.change(dlg.getByLabelText("Ghi chú"), { target: { value: "Lụa" } });
     fireEvent.click(dlg.getByRole("button", { name: "Lưu" }));
     await waitFor(() => {
@@ -116,10 +124,10 @@ describe("Suppliers", () => {
 
   it("sửa khi người khác vừa sửa: hộp trạng thái C, Tải lại mở lại bản mới", async () => {
     renderScreen();
-    const row = await rowOf("Xưởng may Hoa Sen");
-    fireEvent.click(row.getByRole("button", { name: "Sửa" }));
-    const dlg = within(screen.getByRole("dialog", { name: "Sửa nhà cung cấp" }));
-    expect(dlg.getByLabelText<HTMLInputElement>("Tên *").value).toBe("Xưởng may Hoa Sen");
+    await rowOf("Xưởng may Hoa Sen");
+    pick("Xưởng may Hoa Sen", "Sửa");
+    const dlg = within(await screen.findByRole("dialog", { name: "Sửa nhà cung cấp" }));
+    expect(dlg.getByLabelText<HTMLInputElement>(/^Tên/).value).toBe("Xưởng may Hoa Sen");
     // Người khác sửa trước: version trên máy chủ thành 5.
     fake.list = fake.list.map((s) => (s.name === "Xưởng may Hoa Sen" ? { ...s, note: "Bản mới", version: 5 } : s));
     fireEvent.change(dlg.getByLabelText("Ghi chú"), { target: { value: "Của tôi" } });
@@ -139,9 +147,9 @@ describe("Suppliers", () => {
 
   it("lưu trữ có xác nhận, gửi status archived với version; dùng lại gửi active", async () => {
     renderScreen();
-    const row = await rowOf("Xưởng may Hoa Sen");
-    fireEvent.click(row.getByRole("button", { name: "Lưu trữ" }));
-    const dlg = within(screen.getByRole("dialog", { name: 'Lưu trữ "Xưởng may Hoa Sen"?' }));
+    await rowOf("Xưởng may Hoa Sen");
+    pick("Xưởng may Hoa Sen", "Lưu trữ");
+    const dlg = within(await screen.findByRole("alertdialog", { name: 'Lưu trữ "Xưởng may Hoa Sen"?' }));
     expect(dlg.getByText(/không còn hiện trong ô chọn của phiếu nhập mới/)).toBeTruthy();
     fireEvent.click(dlg.getByRole("button", { name: "Lưu trữ" }));
     await waitFor(() => {
@@ -150,8 +158,8 @@ describe("Suppliers", () => {
     expect(fake.writes.at(-1)).toMatchObject({ method: "PATCH", body: { version: 4, status: "archived" } });
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Hiện cả đã lưu trữ" }));
-    const old = await rowOf("Vải Ninh Hiệp cô Thủy");
-    fireEvent.click(old.getByRole("button", { name: "Dùng lại" }));
+    await rowOf("Vải Ninh Hiệp cô Thủy");
+    pick("Vải Ninh Hiệp cô Thủy", "Dùng lại");
     await waitFor(() => {
       expect(fake.writes.at(-1)).toMatchObject({ method: "PATCH", body: { version: 1, status: "active" } });
     });
@@ -159,11 +167,13 @@ describe("Suppliers", () => {
 
   it("lưu trữ khi người khác vừa sửa: hộp trạng thái C trên trang", async () => {
     renderScreen();
-    const row = await rowOf("Xưởng Hoa");
+    await rowOf("Xưởng Hoa");
     fake.list = fake.list.map((s) => (s.name === "Xưởng Hoa" ? { ...s, version: 2 } : s));
-    fireEvent.click(row.getByRole("button", { name: "Lưu trữ" }));
+    pick("Xưởng Hoa", "Lưu trữ");
     fireEvent.click(
-      within(screen.getByRole("dialog", { name: 'Lưu trữ "Xưởng Hoa"?' })).getByRole("button", { name: "Lưu trữ" }),
+      within(await screen.findByRole("alertdialog", { name: 'Lưu trữ "Xưởng Hoa"?' })).getByRole("button", {
+        name: "Lưu trữ",
+      }),
     );
     expect(await screen.findByText(TEXT_CONFLICT_TITLE)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Tải lại" }));
@@ -172,10 +182,62 @@ describe("Suppliers", () => {
     });
   });
 
-  it("chỉ có quyền xem: không có nút Thêm, Sửa, Lưu trữ", async () => {
+  it("xóa: hộp xác nhận nêu khôi phục 30 ngày, gửi version, toast Hoàn tác khôi phục lại", async () => {
+    renderScreen();
+    await rowOf("Xưởng may Hoa Sen");
+    pick("Xưởng may Hoa Sen", "Xóa");
+    const dlg = within(await screen.findByRole("alertdialog", { name: 'Xóa "Xưởng may Hoa Sen"?' }));
+    expect(dlg.getByText(/khôi phục được trong 30 ngày/)).toBeTruthy();
+    fireEvent.click(dlg.getByRole("button", { name: "Xóa" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Xưởng may Hoa Sen", { selector: "b" })).toBeNull();
+    });
+    expect(fake.writes.at(-1)?.path).toMatch(/\/delete$/);
+    expect(fake.writes.at(-1)?.body).toEqual({ version: 4 });
+    expect(fake.writes.at(-1)?.key).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Hoàn tác" }));
+    await waitFor(() => {
+      expect(fake.writes.at(-1)?.path).toMatch(/\/restore$/);
+      expect(fake.writes.at(-1)?.body).toEqual({ version: 5 });
+    });
+    expect(await screen.findByText("Xưởng may Hoa Sen", { selector: "b" })).toBeTruthy();
+  });
+
+  it("xóa bị chặn vì còn phiếu nhập nháp: báo bằng câu tiếng Việt, mẫu vẫn còn", async () => {
+    renderScreen();
+    await rowOf("Xưởng Hoa");
+    fake.failNext = { status: 409, code: "supplier_in_use" };
+    pick("Xưởng Hoa", "Xóa");
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog", { name: 'Xóa "Xưởng Hoa"?' })).getByRole("button", { name: "Xóa" }),
+    );
+    expect(await screen.findByText(/đang có phiếu nhập nháp/)).toBeTruthy();
+    expect(screen.getByText("Xưởng Hoa", { selector: "b" })).toBeTruthy();
+  });
+
+  it("thẻ Đã xóa: liệt kê mục xóa trong 30 ngày với ngày khôi phục; Khôi phục đưa về danh sách; trống có câu riêng", async () => {
+    fake.deleted = [sup("Vải Hà Đông", { version: 3 })];
+    renderScreen();
+    await rowOf("Xưởng Hoa");
+    fireEvent.click(screen.getByRole("tab", { name: "Đã xóa" }));
+    const row = await rowOf("Vải Hà Đông");
+    expect(row.getByText("Xóa ngày 29/11, khôi phục được tới 29/12")).toBeTruthy();
+    pick("Vải Hà Đông", "Khôi phục");
+    await waitFor(() => {
+      expect(fake.writes.at(-1)?.path).toMatch(/\/restore$/);
+      expect(fake.writes.at(-1)?.body).toEqual({ version: 3 });
+    });
+    expect(await screen.findByRole("heading", { name: TEXT_DELETED_EMPTY })).toBeTruthy();
+  });
+
+  it("chỉ có quyền xem: không có nút Thêm, không có menu thao tác; vẫn xem được Đã xóa nhưng không Khôi phục", async () => {
+    fake.deleted = [sup("Vải Hà Đông")];
     renderScreen(READER);
     const row = await rowOf("Xưởng Hoa");
     expect(row.queryByRole("button")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Đã xóa" }));
+    const gone = await rowOf("Vải Hà Đông");
+    expect(gone.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("button", { name: "Thêm nhà cung cấp" })).toBeNull();
   });
 

@@ -18,7 +18,7 @@ import { ProductsExportButton } from "./ProductsExportButton";
 import { ReportsPage } from "./ReportsLayout";
 import { PagedReport } from "./PagedReport";
 import { ReloadButton, ReportBanners } from "./ReportBanners";
-import type { VColumn } from "./VirtualTable";
+import type { DataColumn } from "../../ui";
 import { clockTime, count, dayLabel } from "./format";
 import { STOCK_PAGE, inventoryRunApi, inventoryRunFile, parseStock } from "./inventoryData";
 import { isDay, vnToday } from "./period";
@@ -58,27 +58,29 @@ async function loadStock(query: StockQuery): Promise<StockView | RunInBackground
   }
 }
 
-const COLUMNS: readonly VColumn<InventoryStockRow>[] = [
-  { header: "SKU", cell: (r) => r.sku },
+const COLUMNS: readonly DataColumn<InventoryStockRow>[] = [
+  { key: "SKU", header: "SKU", cell: (r) => r.sku },
   {
+    key: "Tên",
     header: "Tên",
-    left: true,
+    truncate: true,
     cell: (r) => (
       <span className="nm is-wide" title={r.productName}>
         {r.productName}
       </span>
     ),
   },
-  { header: "Màu / size", left: true, cell: (r) => `${r.color} / ${r.size}` },
-  { header: "Kho", left: true, cell: (r) => r.warehouseName },
-  { header: "Tồn sổ", cell: (r) => count(r.onHand) },
-  { header: "Đang giữ", cell: (r) => count(r.held) },
-  { header: "Đang giao", cell: (r) => count(r.inTransit) },
-  { header: "Hàng lỗi", cell: (r) => count(r.damaged) },
+  { key: "Màu / size", header: "Màu / size", cell: (r) => `${r.color} / ${r.size}` },
+  { key: "Kho", header: "Kho", cell: (r) => r.warehouseName },
+  { key: "Tồn sổ", header: "Tồn sổ", align: "right", cell: (r) => count(r.onHand) },
+  { key: "Đang giữ", header: "Đang giữ", align: "right", cell: (r) => count(r.held) },
+  { key: "Đang giao", header: "Đang giao", align: "right", cell: (r) => count(r.inTransit) },
+  { key: "Hàng lỗi", header: "Hàng lỗi", align: "right", cell: (r) => count(r.damaged) },
   {
+    key: "Có thể bán",
     header: "Có thể bán",
-    bold: true,
-    cell: (r) => (r.available <= 0 ? <span className="err-text">{count(r.available)}</span> : count(r.available)),
+    align: "right",
+    cell: (r) => <b className={r.available <= 0 ? "err-text" : undefined}>{count(r.available)}</b>,
   },
 ];
 
@@ -163,6 +165,7 @@ export function StockReport() {
   return (
     <ReportsPage
       title="Tồn và xuất nhập tồn"
+      tab="ton-kho"
       sub={SUB}
       actions={
         <>

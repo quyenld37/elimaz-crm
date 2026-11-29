@@ -66,21 +66,52 @@ describe("Danh sách mã", () => {
     expect(within(sn).getByText("Dành riêng một khách")).toBeTruthy();
   });
 
-  it("tìm và lọc gửi q, status, batchId lên API", async () => {
+  it("tìm và lọc gửi q, state (nhãn tình trạng), batchId lên API", async () => {
     renderAt("/ma-giam-gia");
     await screen.findByRole("row", { name: /THU10/ });
     type(screen.getByRole("searchbox", { name: "Tìm mã" }), "thu");
-    fireEvent.change(screen.getByRole("combobox", { name: "Trạng thái" }), { target: { value: "disabled" } });
+    fireEvent.click(await screen.findByRole("tab", { name: /^Đã tắt/ }));
     await waitFor(() => {
       const last = fake.listCalls.at(-1);
       expect(last?.get("q")).toBe("thu");
-      expect(last?.get("status")).toBe("disabled");
+      expect(last?.get("state")).toBe("disabled");
     });
     await screen.findByRole("option", { name: "Sinh nhật tháng 12" });
     fireEvent.change(screen.getByRole("combobox", { name: "Đợt mã" }), { target: { value: BATCH } });
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("batchId")).toBe(BATCH);
     });
+  });
+
+  it("nhãn tình trạng có số đếm từ countCoupons; bấm nhãn gửi state; chọn lại Tất cả bỏ state", async () => {
+    renderAt("/ma-giam-gia");
+    await screen.findByRole("row", { name: /THU10/ });
+    const tab = await screen.findByRole("tab", { name: /^Đã kết thúc/ });
+    expect(tab.textContent).toContain("2");
+    expect(screen.getByRole("tab", { name: /^Sắp bắt đầu/ })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /^Sắp hết lượt/ })).toBeTruthy();
+    fireEvent.click(tab);
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.get("state")).toBe("ended");
+    });
+    fireEvent.click(screen.getByRole("tab", { name: /^Tất cả/ }));
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.get("state")).toBeNull();
+    });
+  });
+
+  it("cột Đã dùng: thanh tiến độ, đỏ khi còn dưới 10% lượt; Doanh số mang về có số hay —", async () => {
+    fake.coupons = [
+      coupon({ revenue: 12_500_000 }),
+      coupon({ id: "c9", code: "SAPHET", usedCount: 195, maxUses: 200, remainingUses: 5 }),
+    ];
+    renderAt("/ma-giam-gia");
+    const thu = await screen.findByRole("row", { name: /THU10/ });
+    expect(within(thu).getByRole("progressbar").className).not.toContain("red");
+    expect(within(thu).getByText("12.500.000 ₫")).toBeTruthy();
+    const gan = screen.getByRole("row", { name: /SAPHET/ });
+    expect(within(gan).getByRole("progressbar").className).toContain("red");
+    expect(within(gan).getByText("—")).toBeTruthy();
   });
 
   it("không có promotion.manage: không có nút tạo", async () => {

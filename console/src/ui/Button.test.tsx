@@ -87,6 +87,18 @@ describe("Button", () => {
     expect(screen.getByRole<HTMLButtonElement>("button").disabled).toBe(true);
   });
 
+  it("có `href`: là liên kết ngoài (tel:); khóa thì là nút khóa", () => {
+    const { rerender } = render(<Button href="tel:0912888000">Gọi 0912 888 000</Button>);
+    expect(screen.getByRole("link", { name: "Gọi 0912 888 000" }).getAttribute("href")).toBe("tel:0912888000");
+    rerender(
+      <Button href="tel:0912888000" disabledReason="Chưa có số">
+        Gọi
+      </Button>,
+    );
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Gọi" }).disabled).toBe(true);
+  });
+
   it("IconButton có tên đọc được", () => {
     render(<IconButton label="Mở đơn" icon="↗" />);
     expect(screen.getByRole("button", { name: "Mở đơn" })).toBeTruthy();
