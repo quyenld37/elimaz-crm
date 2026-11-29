@@ -24,8 +24,3 @@
   color: var(--muted);
   cursor: not-allowed;
 }
-
-/* Hộp Tạo mã, Tạo đợt mã: rộng như thẻ của mockup trạng thái B (860px). */
-dialog.dlg.dlg-coupon {
-  max-width: 860px;
-}

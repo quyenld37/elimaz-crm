@@ -145,8 +145,8 @@ describe("Gộp hai khách", () => {
 async function undoRow(mergeId: string) {
   renderAt(`/khach/${C1}/gop`);
   await screen.findAllByRole("button", { name: "Hoàn tác" });
-  const row = document.getElementById(`gop-${mergeId}`);
-  if (row === null) throw new Error(`không thấy dòng ${mergeId}`);
+  const row = document.getElementById(`gop-${mergeId}`)?.closest("tr");
+  if (row === null || row === undefined) throw new Error(`không thấy dòng ${mergeId}`);
   fireEvent.click(within(row).getByRole("button", { name: "Hoàn tác" }));
 }
 

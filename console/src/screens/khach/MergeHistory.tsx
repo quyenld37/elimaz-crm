@@ -9,6 +9,7 @@ import { undoCustomerMerge, type Customer } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
+import { Button, DataTable, Notice, type DataColumn } from "../../ui";
 import { headers, reloadCustomers, useTimeline } from "./customerData";
 import { mergeEntries, undoState, type MergeEntry } from "./customerRules";
 
@@ -46,100 +47,94 @@ export function MergeHistory({ customer, canMerge }: { customer: Customer; canMe
       : undefined;
   const blocking = typeof blockingId === "string" ? entries.find((x) => x.id === blockingId) : undefined;
 
+  const columns: readonly DataColumn<MergeEntry>[] = [
+    {
+      key: "at",
+      header: "Lúc",
+      cell: (e) => (
+        <span id={`gop-${e.id}`} className="num">
+          {timeText(e.at)}
+        </span>
+      ),
+    },
+    { key: "merge", header: "Gộp", cell: (e) => `${label(e.mergedId)} vào ${label(e.survivorId)}` },
+    { key: "actor", header: "Người làm", cell: (e) => (e.actor === "" ? "—" : e.actor) },
+    {
+      key: "undo",
+      header: "Hoàn tác",
+      cell: (e) => {
+        const st = undoState(e, now);
+        if (st === "open") {
+          return canMerge ? (
+            <Button
+              size="sm"
+              disabled={undo.pending}
+              onClick={() => {
+                void run(e);
+              }}
+            >
+              Hoàn tác
+            </Button>
+          ) : (
+            <span className="muted">—</span>
+          );
+        }
+        return (
+          <span className="reason">
+            {st === "undone" ? `Đã hoàn tác lúc ${timeText(e.undoneAt ?? "")}.` : "Quá 30 ngày, không hoàn tác được."}
+          </span>
+        );
+      },
+    },
+  ];
+
   return (
     <div className="card" id="lan-gop">
       <h2>Các lần gộp</h2>
-      {tl.isError && <div className="box box-err">{errorMessage(tl.error)}</div>}
+      {tl.isError && <Notice tone="err">{errorMessage(tl.error)}</Notice>}
       {tl.isSuccess && entries.length === 0 && <p className="muted">Chưa có lần gộp nào.</p>}
       {entries.length > 0 && (
-        <div className="tbl-frame" style={{ marginTop: 8 }}>
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Lúc</th>
-                <th>Gộp</th>
-                <th>Người làm</th>
-                <th>Hoàn tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((e) => {
-                const st = undoState(e, now);
-                return (
-                  <tr key={e.id} id={`gop-${e.id}`} className={st === "open" ? undefined : "is-muted"}>
-                    <td className="lead num">{timeText(e.at)}</td>
-                    <td data-label="Gộp">{`${label(e.mergedId)} vào ${label(e.survivorId)}`}</td>
-                    <td data-label="Người làm">{e.actor === "" ? "—" : e.actor}</td>
-                    {st === "open" ? (
-                      <td data-label="Hoàn tác" className="c-act">
-                        {canMerge ? (
-                          <button
-                            type="button"
-                            className="btn btn-line"
-                            disabled={undo.pending}
-                            onClick={() => {
-                              void run(e);
-                            }}
-                          >
-                            Hoàn tác
-                          </button>
-                        ) : (
-                          <span className="muted">—</span>
-                        )}
-                      </td>
-                    ) : (
-                      <td className="full">
-                        <span className="reason">
-                          {st === "undone"
-                            ? `Đã hoàn tác lúc ${timeText(e.undoneAt ?? "")}.`
-                            : "Quá 30 ngày, không hoàn tác được."}
-                        </span>
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div style={{ marginTop: 8 }}>
+          <DataTable caption="Các lần gộp" columns={columns} rows={entries} rowKey={(e) => e.id} />
         </div>
       )}
       {tl.hasNextPage && (
         <div className="more">
           <span>Mới nhất trước</span>
-          <button
-            type="button"
-            className="btn btn-line"
-            disabled={tl.isFetchingNextPage}
+          <Button
+            size="sm"
+            loading={tl.isFetchingNextPage}
             onClick={() => {
               void tl.fetchNextPage();
             }}
           >
             Xem cũ hơn
-          </button>
+          </Button>
         </div>
       )}
       {failed !== null && (
-        <div className="box box-err" role="alert" style={{ marginTop: 12 }}>
-          <b>Chưa hoàn tác được.</b>{" "}
-          {typeof blockingId === "string" ? (
-            blocking === undefined ? (
-              "Sau lần gộp này còn một lần gộp khác chạm các hồ sơ đó. Hoàn tác lần gộp đó trước."
+        <div style={{ marginTop: 12 }}>
+          <Notice tone="err" title="Chưa hoàn tác được.">
+            {typeof blockingId === "string" ? (
+              blocking === undefined ? (
+                "Sau lần gộp này còn một lần gộp khác chạm các hồ sơ đó. Hoàn tác lần gộp đó trước."
+              ) : (
+                <>
+                  {`Sau lần gộp này còn lần gộp lúc ${timeText(blocking.at)} chạm các hồ sơ đó. Hoàn tác lần gộp ${timeText(blocking.at)} trước. `}
+                  <a className="cell-a" href={`#gop-${blocking.id}`}>
+                    Mở lần gộp đó
+                  </a>
+                </>
+              )
             ) : (
-              <>
-                {`Sau lần gộp này còn lần gộp lúc ${timeText(blocking.at)} chạm các hồ sơ đó. Hoàn tác lần gộp ${timeText(blocking.at)} trước. `}
-                <a className="cell-a" href={`#gop-${blocking.id}`}>
-                  Mở lần gộp đó
-                </a>
-              </>
-            )
-          ) : (
-            errorMessage(failed.error)
-          )}
+              errorMessage(failed.error)
+            )}
+          </Notice>
         </div>
       )}
       {done !== null && (
-        <div className="toast" role="status" style={{ marginTop: 12 }}>
-          <span className="grow">{`Đã hoàn tác lần gộp ${timeText(done.at)}: hai hồ sơ tách lại như trước.`}</span>
+        <div style={{ marginTop: 12 }}>
+          <Notice tone="ok">{`Đã hoàn tác lần gộp ${timeText(done.at)}: hai hồ sơ tách lại như trước.`}</Notice>
         </div>
       )}
     </div>

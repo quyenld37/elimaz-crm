@@ -157,6 +157,8 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/customer-imports/template", OperationID: "getCustomerImportTemplate", Permission: "customer.import", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/customer-imports/{importId}", OperationID: "getCustomerImport", Permission: "customer.import", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/customer-merges/{mergeId}/undo", OperationID: "undoCustomerMerge", Permission: "customer.merge", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/customer-segment-settings", OperationID: "getCustomerSegmentSettings", Permission: "customer.read", Auth: "access"},
+	{Method: "PUT", Pattern: "PUT /api/v1/customer-segment-settings", OperationID: "updateCustomerSegmentSettings", Permission: "order.settings.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/customer-tags", OperationID: "listCustomerTags", Permission: "customer.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/customer-tags", OperationID: "createCustomerTag", Permission: "customer.tags.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "PATCH", Pattern: "PATCH /api/v1/customer-tags/{tagId}", OperationID: "updateCustomerTag", Permission: "customer.tags.manage", Write: true, IdempotencyMode: "required", Auth: "access"},

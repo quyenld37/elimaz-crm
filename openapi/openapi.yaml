@@ -2253,10 +2253,10 @@ paths:
         - name: segment
           in: query
           required: false
-          description: 'Nhóm khách dựng sẵn như countCustomers (Task 576); không đi cùng q (→ 400 invalid_input)'
+          description: 'Nhóm khách dựng sẵn như countCustomers, bốn nhóm của Nhanh + Tiềm năng (Task 576, 573); không đi cùng q (→ 400 invalid_input)'
           schema:
             type: string
-            enum: [regular, first_purchase, lapsed, prospect]
+            enum: [common, lapsed, frequent, big_spender, prospect]
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -2289,10 +2289,45 @@ paths:
                 $ref: "#/components/schemas/Customer"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/customer-segment-settings:
+    get:
+      operationId: getCustomerSegmentSettings
+      summary: 'Ngưỡng nhóm khách của shop; chưa lưu thì mặc định, version 0 (Task 573, HV19)'
+      x-permission: customer.read
+      responses:
+        "200":
+          description: getCustomerSegmentSettings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerSegmentSettings"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: updateCustomerSegmentSettings
+      summary: 'Ghi ngưỡng nhóm khách khi version còn khớp (sai → 409 version_conflict); ngoài khoảng → 422 setting_out_of_range (Task 573)'
+      x-permission: order.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCustomerSegmentSettingsRequest"
+      responses:
+        "200":
+          description: updateCustomerSegmentSettings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerSegmentSettings"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/customers/counts:
     get:
       operationId: countCustomers
-      summary: 'Số khách gốc theo nhóm dựng sẵn (khách quen, mua lần đầu, lâu chưa mua, tiềm năng) và theo nhãn (Task 576, HV19)'
+      summary: 'Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19)'
       x-permission: customer.read
       responses:
         "200":
@@ -13137,27 +13172,32 @@ components:
               format: int32
     CustomerCounts:
       type: object
-      required: [total, regular, firstPurchase, lapsed, prospect, tags, thresholds]
+      required: [total, common, lapsed, frequent, bigSpender, prospect, tags, thresholds]
+      description: Mỗi khách gốc (chưa xóa) thuộc đúng một nhóm theo thứ tự prospect, lapsed, bigSpender, frequent, common; cộng năm nhóm bằng total
       properties:
         total:
           type: integer
           format: int32
-        regular:
+        common:
           type: integer
           format: int32
-          description: Khách quen (giao thành công ≥ thresholds.regularMinDelivered đơn)
-        firstPurchase:
-          type: integer
-          format: int32
-          description: Đơn đầu tiên trong thresholds.firstPurchaseDays ngày qua
+          description: Phổ thông (đã mua, không thuộc nhóm nào khác)
         lapsed:
           type: integer
           format: int32
-          description: Đã mua, đơn gần nhất trước thresholds.lapsedDays ngày
+          description: Lâu không mua (đơn gần nhất trước thresholds.lapsedDays ngày)
+        frequent:
+          type: integer
+          format: int32
+          description: Mua thường xuyên (giao thành công ≥ thresholds.frequentMinDelivered đơn)
+        bigSpender:
+          type: integer
+          format: int32
+          description: Mua nhiều (đã chi ≥ thresholds.bigSpendMin đồng)
         prospect:
           type: integer
           format: int32
-          description: Chưa có đơn nào (trừ nháp, đã hủy)
+          description: Tiềm năng (chưa có đơn nào, trừ nháp và đã hủy)
         tags:
           type: array
           description: Số khách gốc mang từng nhãn (ở bất kỳ hồ sơ nào của nhóm); nhãn chưa ai mang là 0
@@ -13172,18 +13212,58 @@ components:
                 type: integer
                 format: int32
         thresholds:
-          type: object
-          required: [regularMinDelivered, firstPurchaseDays, lapsedDays]
-          properties:
-            regularMinDelivered:
-              type: integer
-              format: int32
-            firstPurchaseDays:
-              type: integer
-              format: int32
-            lapsedDays:
-              type: integer
-              format: int32
+          $ref: "#/components/schemas/CustomerSegmentThresholds"
+    CustomerSegmentThresholds:
+      type: object
+      required: [frequentMinDelivered, bigSpendMin, lapsedDays]
+      properties:
+        frequentMinDelivered:
+          type: integer
+          format: int32
+          description: Mua thường xuyên từ số đơn giao thành công này (1–1000)
+        bigSpendMin:
+          type: integer
+          format: int64
+          description: Mua nhiều từ số tiền đã chi này, đồng (1–10^12)
+        lapsedDays:
+          type: integer
+          format: int32
+          description: Lâu không mua khi đơn gần nhất cách quá số ngày này (1–3650)
+    CustomerSegmentSettings:
+      type: object
+      required: [frequentMinDelivered, bigSpendMin, lapsedDays, version]
+      description: Ngưỡng nhóm khách của shop; chưa lưu lần nào → mặc định, version 0
+      properties:
+        frequentMinDelivered:
+          type: integer
+          format: int32
+        bigSpendMin:
+          type: integer
+          format: int64
+        lapsedDays:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+    UpdateCustomerSegmentSettingsRequest:
+      type: object
+      additionalProperties: false
+      required: [frequentMinDelivered, bigSpendMin, lapsedDays, version]
+      description: Ghi cả bộ; ngoài khoảng → 422 setting_out_of_range, version cũ → 409 version_conflict
+      properties:
+        frequentMinDelivered:
+          type: integer
+          format: int32
+        bigSpendMin:
+          type: integer
+          format: int64
+        lapsedDays:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
     CouponCounts:
       type: object
       required: [total, running, upcoming, nearlyUsedUp, ended, disabled]
