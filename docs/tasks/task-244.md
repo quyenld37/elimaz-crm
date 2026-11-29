@@ -116,7 +116,7 @@ Ghi chú thứ tự: mục này điền trước test; phần sửa của review
 | Sửa test chập chờn M7 | `TestCountImport_ReplaceAddAndRowErrors` | `go test -count=1 -run '^TestCountImport_ReplaceAddAndRowErrors$' ./internal/modules/inventory/` | nguyên nhân: tìm "abc" trong cả JSON bản nhập, mã người tạo ngẫu nhiên "28bc1abf-ef67-4186-**abc6**-…" khớp nhầm; bỏ UUID, mã băm khỏi chuỗi trước khi tìm (vẫn kiểm ba ô); sau sửa `ok` |
 | E2E đóng mốc, lần 2 (commit 3298d314) | như trên | run 46205150422 | job e2e đỏ đúng 3 ca golden (`POST /api/v1/orders` = 500, thiếu `ord.order_settings` — lỗi test, Task 538 sửa); 6 phần test xanh (gồm `TestCountImport_ReplaceAddAndRowErrors`); static đỏ funlen `scenario` 83 > 80 → QĐ-244-10 |
 | Cổng kiểm commit thứ ba | ci-task | ci-task.sh | `CI-TASK XANH`, run 46218723266 (static xanh: không còn funlen; test inventory xanh) |
-| E2E đóng mốc, lần 3 (commit trả golden) | như trên | ghi ở `docs/nghiem-thu/m6.md` | (điền sau lượt) |
+| E2E đóng mốc, lần 3 (commit be7783db) | như trên | run 46219519324 | static, 6 phần test xanh; job e2e chỉ đỏ 3 ca golden ("quá 5s chờ vận đơn returned", bản `main`, chờ Task 538); nhánh tạm `ci/task-244` còn trên GitHub (lệnh chờ bị dừng trước bước tự xóa; hook cấm push xóa) |
 
 ## E2E viết sẵn, chưa chạy
 
