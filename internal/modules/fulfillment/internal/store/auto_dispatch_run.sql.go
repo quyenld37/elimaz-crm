@@ -123,6 +123,73 @@ func (q *Queries) AutoDispatchDue(ctx context.Context, arg AutoDispatchDueParams
 	return items, nil
 }
 
+const autoDispatchEarlyShipped = `-- name: AutoDispatchEarlyShipped :many
+SELECT o.id, o.seller_id, o.created_at, o.version, sh.first_at::timestamptz AS shipped_at
+FROM ord.orders_v AS o
+JOIN LATERAL (
+    SELECT min(s.created_at) AS first_at
+    FROM fulfillment.shipments AS s
+    WHERE s.order_id = o.id
+) AS sh ON sh.first_at IS NOT NULL
+LEFT JOIN fulfillment.auto_dispatch_orders AS a ON a.order_id = o.id
+WHERE o.channel = ANY ($1::text[])
+  AND o.status <> 'cancelled'
+  AND o.created_at >= $2::timestamptz
+  AND sh.first_at >= $3::timestamptz
+  AND a.order_id IS NULL
+ORDER BY sh.first_at, o.id
+LIMIT $4
+`
+
+type AutoDispatchEarlyShippedParams struct {
+	Channels     []string
+	Since        time.Time
+	ShippedSince time.Time
+	RowLimit     int32
+}
+
+type AutoDispatchEarlyShippedRow struct {
+	ID        uuid.UUID
+	SellerID  uuid.UUID
+	CreatedAt time.Time
+	Version   int64
+	ShippedAt time.Time
+}
+
+// Đơn của các kênh channels mà nhân viên đã gửi tay (có vận đơn, vận đơn đầu tạo từ shipped_since) trước khi việc nền
+// kịp chấm: chưa có dòng trạng thái tự gửi, chưa hủy, tạo từ since. Việc nền chấm bóng "như đang chờ gửi" để báo cáo
+// khớp/lệch có cả các đơn nhân viên gửi sớm hơn hệ thống (Task 599). Cũ nhất trước.
+func (q *Queries) AutoDispatchEarlyShipped(ctx context.Context, arg AutoDispatchEarlyShippedParams) ([]AutoDispatchEarlyShippedRow, error) {
+	rows, err := q.db.Query(ctx, autoDispatchEarlyShipped,
+		arg.Channels,
+		arg.Since,
+		arg.ShippedSince,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AutoDispatchEarlyShippedRow{}
+	for rows.Next() {
+		var i AutoDispatchEarlyShippedRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SellerID,
+			&i.CreatedAt,
+			&i.Version,
+			&i.ShippedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const autoDispatchSentRows = `-- name: AutoDispatchSentRows :many
 SELECT a.order_id, a.seller_id, a.decided_version, a.shipment_id, a.resent, s.status, s.create_state, s.cancel_kind,
        s.carrier_key, coalesce(o.channel, '')::text AS channel

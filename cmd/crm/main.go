@@ -428,6 +428,8 @@ func alertSchedules(plan *schedules.Registry, d *db.DB, cfg config.Config, logge
 		// Cảnh báo tự gửi hãng (Task 584): cầu dao, đơn rơi, tỷ lệ Cần duyệt, đối soát 07:00 — lệnh do việc nền
 		// fulfillment.auto_dispatch và lịch fulfillment.auto_dispatch_reconcile ghi.
 		fulfillment.NewAutoDispatchAlertCommand(alerter, logger),
+		// Tin tóm tắt chạy thử bóng tự gửi hãng 07:00 (Task 599): lệnh do việc fulfillment.auto_dispatch ghi.
+		fulfillment.NewShadowDigestAlertCommand(d, alerter, logger),
 		// Cảnh báo Page bắt đầu gửi thật (kế hoạch M4, Task 145): lệnh do channel.Writer.SetSendMode ghi.
 		channel.NewSendModeAlertCommand(alerter, logger),
 		channel.NewSubscribeAlertCommand(alerter, logger),
