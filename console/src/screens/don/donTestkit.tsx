@@ -192,6 +192,8 @@ export interface Fake {
   writes: Write[];
   /** Trả lần lượt cho mỗi yêu cầu ghi: mã HTTP và thân. Hết thì 200 (201 cho tạo) với đơn hiện tại hay phiếu. */
   replies: { status: number; body: unknown }[];
+  /** Có thì mọi yêu cầu ghi chờ lời hứa này rồi mới trả (giữ một lần ghi "đang chạy" trong test). */
+  gate: Promise<void> | undefined;
   returnWarningDays: number;
   /** Kết quả tìm biến thể (ô thêm sản phẩm của hộp thoại đổi hàng); mặc định rỗng. */
   variantHits: VariantSearchHit[];
@@ -230,6 +232,7 @@ export function installFake(): Fake {
     duplicates: [],
     writes: [],
     replies: [],
+    gate: undefined,
     returnWarningDays: 7,
     variantHits: [],
     couponChecks: 0,
@@ -248,6 +251,7 @@ export function installFake(): Fake {
       key: req.headers.get("Idempotency-Key"),
       body: isRecord(parsed) ? parsed : {},
     });
+    if (fake.gate !== undefined) await fake.gate;
     const r = fake.replies.shift();
     if (r !== undefined) return json(r.body, r.status);
     if (p.endsWith("/payments")) {

@@ -66,7 +66,7 @@ async function saveAndWait() {
 async function readyOrder() {
   renderForm();
   await pickCustomerByKeys();
-  await screen.findByText("KH000231", { selector: ".chip" });
+  await screen.findByText("KH000231", { selector: ".ui-chip" });
   await addProduct("DAM0123-BE-M");
   await fillAddress();
   await waitFor(() => {
@@ -87,7 +87,7 @@ describe("bàn phím (HV03)", () => {
     fireEvent.keyDown(box, { key: "ArrowDown" });
     expect(within(list).getAllByRole("option")[1]?.getAttribute("aria-selected")).toBe("true");
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(await screen.findByText("KH004410", { selector: ".chip" })).toBeTruthy();
+    expect(await screen.findByText("KH004410", { selector: ".ui-chip" })).toBeTruthy();
     expect(screen.queryByRole("listbox", { name: "Kết quả tìm khách" })).toBeNull();
   });
 
@@ -223,7 +223,7 @@ describe("chọn khách, sản phẩm, tiền (trạng thái A, B)", () => {
     // Ô "Số này là của khách" không còn (số đã có chủ).
     expect(screen.queryByRole("checkbox", { name: "Số này là của khách (gắn vào hồ sơ)" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Dùng hồ sơ Nguyễn Văn Tùng" }));
-    expect(await screen.findByText("KH001877", { selector: ".chip" })).toBeTruthy();
+    expect(await screen.findByText("KH001877", { selector: ".ui-chip" })).toBeTruthy();
   });
 
   it("A-01: Vẫn tạo khách mới: ghi nhận lựa chọn, khách vẫn là khách mới và gửi phoneIsCustomers (máy chủ không gắn số)", async () => {
@@ -249,7 +249,7 @@ describe("chọn khách, sản phẩm, tiền (trạng thái A, B)", () => {
       renderForm();
       fireEvent.change(customerBox(), { target: { value: "Lead Chưa Số" } });
       fireEvent.click(await screen.findByRole("option", { name: /^Lead Chưa Số/ }));
-      await screen.findByText("KH000999", { selector: ".chip" });
+      await screen.findByText("KH000999", { selector: ".ui-chip" });
       await addProduct("DAM0123-BE-M");
       await fillAddress();
     };
@@ -469,7 +469,7 @@ describe("gửi đơn (useWriteAction, trạng thái D–H)", () => {
 
   it("khách được truyền sẵn (initialCustomer, dùng lại ở M4): không phải tìm", async () => {
     renderForm({ initialCustomer: { id: C1, code: "KH000231", fullName: "Trần Thị Thu Hà" } });
-    expect(await screen.findByText("KH000231", { selector: ".chip" })).toBeTruthy();
+    expect(await screen.findByText("KH000231", { selector: ".ui-chip" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Đổi khách" })).toBeTruthy();
   });
 });

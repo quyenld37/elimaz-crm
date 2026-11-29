@@ -639,136 +639,141 @@ export function OrderForm({
                 <p className="muted">Chưa có sản phẩm. Gõ mã hoặc tên ở ô trên, hoặc quét barcode.</p>
               </div>
             ) : (
-              <DataTable<{ l: (typeof lines)[number]; i: number }>
-                caption="Dòng sản phẩm"
-                rows={lines.map((l, i) => ({ l, i }))}
-                rowKey={(r) => r.l.variantId}
-                rowClass={(r) => (r.l.variantId === errVariant ? "is-err" : undefined)}
-                columns={[
-                  {
-                    key: "sp",
-                    header: "Sản phẩm",
-                    cell: ({ l }) => {
-                      const isErr = l.variantId === errVariant;
-                      const avail = isErr
-                        ? errorMessage(err)
-                        : l.available === null
-                          ? null
-                          : `Có thể bán: ${String(l.available)}`;
-                      return (
-                        <span className="sp">
-                          <span className="code">{[l.sku, l.option].filter(Boolean).join(" · ")}</span>
-                          <span className="nm clamp2">{l.name}</span>
-                          {avail !== null && (
-                            <span
-                              className={isErr || (l.available !== null && l.available <= 2) ? "avail is-low" : "avail"}
-                            >
-                              {avail}
-                            </span>
-                          )}
-                        </span>
-                      );
+              // Lớp ltbl (len-don.css): nền đỏ của dòng lỗi tồn, cỡ ô nhập trên điện thoại.
+              <div className="ltbl">
+                <DataTable<{ l: (typeof lines)[number]; i: number }>
+                  caption="Dòng sản phẩm"
+                  rows={lines.map((l, i) => ({ l, i }))}
+                  rowKey={(r) => r.l.variantId}
+                  rowClass={(r) => (r.l.variantId === errVariant ? "is-err" : undefined)}
+                  columns={[
+                    {
+                      key: "sp",
+                      header: "Sản phẩm",
+                      cell: ({ l }) => {
+                        const isErr = l.variantId === errVariant;
+                        const avail = isErr
+                          ? errorMessage(err)
+                          : l.available === null
+                            ? null
+                            : `Có thể bán: ${String(l.available)}`;
+                        return (
+                          <span className="sp">
+                            <span className="code">{[l.sku, l.option].filter(Boolean).join(" · ")}</span>
+                            <span className="nm clamp2">{l.name}</span>
+                            {avail !== null && (
+                              <span
+                                className={
+                                  isErr || (l.available !== null && l.available <= 2) ? "avail is-low" : "avail"
+                                }
+                              >
+                                {avail}
+                              </span>
+                            )}
+                          </span>
+                        );
+                      },
                     },
-                  },
-                  { key: "gia", header: "Đơn giá", align: "right", cell: ({ l }) => <Money amount={l.unitPrice} /> },
-                  {
-                    key: "sl",
-                    header: "Số lượng",
-                    cell: ({ l, i }) => {
-                      const q = qtys[i] ?? null;
-                      return (
-                        <span className="stepper">
-                          <button
-                            type="button"
-                            className="ibtn"
-                            aria-label={`Bớt 1 ${l.sku}`}
-                            disabled={q === null || q <= 1}
-                            onClick={() => {
-                              setLine(i, { qty: String((q ?? 2) - 1) });
-                            }}
-                          >
-                            −
-                          </button>
+                    { key: "gia", header: "Đơn giá", align: "right", cell: ({ l }) => <Money amount={l.unitPrice} /> },
+                    {
+                      key: "sl",
+                      header: "Số lượng",
+                      cell: ({ l, i }) => {
+                        const q = qtys[i] ?? null;
+                        return (
+                          <span className="stepper">
+                            <button
+                              type="button"
+                              className="ibtn"
+                              aria-label={`Bớt 1 ${l.sku}`}
+                              disabled={q === null || q <= 1}
+                              onClick={() => {
+                                setLine(i, { qty: String((q ?? 2) - 1) });
+                              }}
+                            >
+                              −
+                            </button>
+                            <input
+                              className={q === null ? "input is-err" : "input"}
+                              inputMode="numeric"
+                              autoComplete="off"
+                              aria-label={`Số lượng ${l.sku}`}
+                              aria-invalid={q === null}
+                              value={l.qty}
+                              onChange={(e) => {
+                                setLine(i, { qty: e.target.value });
+                              }}
+                              onKeyDown={onNumberKey}
+                            />
+                            <button
+                              type="button"
+                              className="ibtn"
+                              aria-label={`Thêm 1 ${l.sku}`}
+                              disabled={q === null || q >= MAX_QTY}
+                              onClick={() => {
+                                setLine(i, { qty: String((q ?? 0) + 1) });
+                              }}
+                            >
+                              +
+                            </button>
+                          </span>
+                        );
+                      },
+                    },
+                    {
+                      key: "giam",
+                      header: "Giảm dòng",
+                      cell: ({ l, i }) => {
+                        const d = lineDiscounts[i] ?? null;
+                        return (
                           <input
-                            className={q === null ? "input is-err" : "input"}
+                            className={d === null ? "input num is-err" : "input num"}
                             inputMode="numeric"
                             autoComplete="off"
-                            aria-label={`Số lượng ${l.sku}`}
-                            aria-invalid={q === null}
-                            value={l.qty}
+                            placeholder="0"
+                            aria-label={`Giảm dòng ${l.sku} (đồng)`}
+                            aria-invalid={d === null}
+                            disabled={!can("discounts")}
+                            value={l.discount}
                             onChange={(e) => {
-                              setLine(i, { qty: e.target.value });
+                              setLine(i, { discount: e.target.value });
+                            }}
+                            onBlur={() => {
+                              if (d !== null && d > 0) setLine(i, { discount: moneyInput(d) });
                             }}
                             onKeyDown={onNumberKey}
                           />
-                          <button
-                            type="button"
-                            className="ibtn"
-                            aria-label={`Thêm 1 ${l.sku}`}
-                            disabled={q === null || q >= MAX_QTY}
-                            onClick={() => {
-                              setLine(i, { qty: String((q ?? 0) + 1) });
-                            }}
-                          >
-                            +
-                          </button>
-                        </span>
-                      );
+                        );
+                      },
                     },
-                  },
-                  {
-                    key: "giam",
-                    header: "Giảm dòng",
-                    cell: ({ l, i }) => {
-                      const d = lineDiscounts[i] ?? null;
-                      return (
-                        <input
-                          className={d === null ? "input num is-err" : "input num"}
-                          inputMode="numeric"
-                          autoComplete="off"
-                          placeholder="0"
-                          aria-label={`Giảm dòng ${l.sku} (đồng)`}
-                          aria-invalid={d === null}
-                          disabled={!can("discounts")}
-                          value={l.discount}
-                          onChange={(e) => {
-                            setLine(i, { discount: e.target.value });
+                    {
+                      key: "tt",
+                      header: "Thành tiền",
+                      align: "right",
+                      cell: ({ i }) => {
+                        const lt = totals?.lines[i];
+                        return lt === undefined ? "—" : <Money amount={lt.base} />;
+                      },
+                    },
+                    {
+                      key: "x",
+                      header: <span className="sr-only">Bỏ dòng</span>,
+                      cell: ({ l, i }) => (
+                        <button
+                          type="button"
+                          className="ibtn"
+                          aria-label={`Bỏ dòng ${l.sku}`}
+                          onClick={() => {
+                            setLines((ls) => ls.filter((_, j) => j !== i));
                           }}
-                          onBlur={() => {
-                            if (d !== null && d > 0) setLine(i, { discount: moneyInput(d) });
-                          }}
-                          onKeyDown={onNumberKey}
-                        />
-                      );
+                        >
+                          ×
+                        </button>
+                      ),
                     },
-                  },
-                  {
-                    key: "tt",
-                    header: "Thành tiền",
-                    align: "right",
-                    cell: ({ i }) => {
-                      const lt = totals?.lines[i];
-                      return lt === undefined ? "—" : <Money amount={lt.base} />;
-                    },
-                  },
-                  {
-                    key: "x",
-                    header: <span className="sr-only">Bỏ dòng</span>,
-                    cell: ({ l, i }) => (
-                      <button
-                        type="button"
-                        className="ibtn"
-                        aria-label={`Bỏ dòng ${l.sku}`}
-                        onClick={() => {
-                          setLines((ls) => ls.filter((_, j) => j !== i));
-                        }}
-                      >
-                        ×
-                      </button>
-                    ),
-                  },
-                ]}
-              />
+                  ]}
+                />
+              </div>
             )}
             <p className="hint" style={{ marginTop: 8 }}>
               {eo === undefined

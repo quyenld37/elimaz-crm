@@ -62,7 +62,7 @@ async function open(perms: string[] = ALL) {
 }
 
 describe("Chi tiết đơn — nút theo trạng thái và quyền", () => {
-  it("chờ duyệt giảm giá, người xem có quyền duyệt: nút Duyệt; Xác nhận, Chờ khách mờ kèm lý do", async () => {
+  it("chờ duyệt giảm giá, người xem có quyền duyệt: nút Duyệt; Chờ khách trong Thêm khóa kèm lý do", async () => {
     fake.orders.set(O1, order({ label: "awaiting_discount_approval", pendingReason: "discount_approval" }));
     await open();
     const a = within(actions());
@@ -102,8 +102,39 @@ describe("Chi tiết đơn — nút theo trạng thái và quyền", () => {
     fake.orders.set(O1, order({ status: "draft", label: "draft", addressComplete: false }));
     cleanup();
     await open();
-    expect(within(actions()).getByRole<HTMLButtonElement>("button", { name: "Xác nhận" }).disabled).toBe(true);
-    expect(within(actions()).getByText("Cần đủ địa chỉ giao (tỉnh, xã/phường) trước")).toBeTruthy();
+    // Mockup mục 4: nút không dùng được thì không hiện trên thanh; mục khóa kèm lý do nằm trong "Thêm".
+    expect(within(actions()).queryByRole("button", { name: "Xác nhận" })).toBeNull();
+    fireEvent.click(within(actions()).getByRole("button", { name: "Thêm" }));
+    expect(screen.getByRole("menuitem", { name: /Xác nhận/ }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText(/Cần đủ địa chỉ giao \(tỉnh, xã\/phường\) trước/)).toBeTruthy();
+  });
+
+  it("chờ duyệt, người xem chỉ có quyền xác nhận: Xác nhận khóa nằm trong Thêm, không trên thanh", async () => {
+    fake.orders.set(O1, order({ label: "awaiting_discount_approval", pendingReason: "discount_approval" }));
+    await open(["order.update", "order.confirm", "order.cancel"]);
+    expect(within(actions()).queryByRole("button", { name: "Xác nhận" })).toBeNull();
+    fireEvent.click(within(actions()).getByRole("button", { name: "Thêm" }));
+    expect(screen.getByRole("menuitem", { name: /Xác nhận/ }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText(/Cần duyệt giảm giá trước/)).toBeTruthy();
+  });
+
+  it("đang gửi Xác nhận: nút Thêm khóa (không chọn được Chờ khách, Hủy đơn giữa chừng)", async () => {
+    let release: (() => void) | undefined;
+    fake.gate = new Promise<void>((r) => {
+      release = r;
+    });
+    await open();
+    fireEvent.click(within(actions()).getByRole("button", { name: "Xác nhận" }));
+    await waitFor(() => {
+      expect(within(actions()).getByRole<HTMLButtonElement>("button", { name: "Thêm" }).disabled).toBe(true);
+    });
+    fireEvent.click(within(actions()).getByRole("button", { name: "Thêm" }));
+    expect(screen.queryByRole("menu")).toBeNull();
+    release?.();
+    fake.gate = undefined;
+    await waitFor(() => {
+      expect(within(actions()).getByRole<HTMLButtonElement>("button", { name: "Thêm" }).disabled).toBe(false);
+    });
   });
 
   it("đơn mới: Xác nhận và Chờ khách gửi version; đơn đang chờ khách có nút Bỏ chờ", async () => {

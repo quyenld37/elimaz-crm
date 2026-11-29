@@ -222,6 +222,7 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
   // Một nút chính theo bước đang tới; việc ít dùng (Chờ khách, Hủy đơn) vào menu "Thêm" (HV16); nút không dùng được thì
   // không hiện trên thanh, lý do hiện cạnh mục khóa khi mở "Thêm".
   let primary: ReactNode = null;
+  const more: ActionMenuItem[] = [];
   if (open && waitsApproval && can("order.discount.approve")) {
     primary = (
       <Button variant="primary" disabled={act.pending} onClick={() => void run({ kind: "approve", id: o.id, version })}>
@@ -234,16 +235,19 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
       : st === "draft" && o.addressComplete !== true
         ? "Cần đủ địa chỉ giao (tỉnh, xã/phường) trước"
         : undefined;
-    primary = (
-      <Button
-        variant="primary"
-        disabled={act.pending}
-        disabledReason={why}
-        onClick={() => void run({ kind: "confirm", id: o.id, version })}
-      >
-        Xác nhận
-      </Button>
-    );
+    if (why === undefined) {
+      primary = (
+        <Button
+          variant="primary"
+          disabled={act.pending}
+          onClick={() => void run({ kind: "confirm", id: o.id, version })}
+        >
+          Xác nhận
+        </Button>
+      );
+    } else {
+      more.push({ label: "Xác nhận", disabledReason: why, onSelect: () => undefined });
+    }
   } else if (st === "delivered" && can("order.return")) {
     primary = (
       <Button
@@ -260,7 +264,6 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
       </Button>
     );
   }
-  const more: ActionMenuItem[] = [];
   if (st === "new" && can("order.confirm")) {
     const waiting = pr === "awaiting_customer" || pr === "out_of_stock";
     more.push({
@@ -338,7 +341,7 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
                 Sửa đơn
               </Button>
             )}
-            {more.length > 0 && <ActionMenu label="Thêm" items={more} />}
+            {more.length > 0 && <ActionMenu label="Thêm" items={more} disabled={act.pending} />}
           </div>
         }
       />
