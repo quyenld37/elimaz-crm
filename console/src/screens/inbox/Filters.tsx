@@ -1,9 +1,10 @@
-// Bộ lọc của danh sách hội thoại (mockup inbox.html trạng thái A, B; HV06 đã sửa): tìm tên hoặc SĐT khách, trạng
-// thái, người phụ trách (Của tôi, Chưa ai nhận, tên nhân viên khi người xem quản lý nhân viên), nhãn, loại, "Chỉ chưa
-// đọc", "Khách chưa trả lời" (CH16, Task 175); "Bỏ lọc" hiện khi khác mặc định. Chữ tìm gửi sau khi ngừng gõ 300 ms.
-import { useEffect, useRef, useState } from "react";
+// Bộ lọc của danh sách hội thoại (mockup inbox.html trạng thái A, B; HV06 đã sửa; rà UI 29/11 Task 563, mockup ux-2911
+// HV6): một ô tìm tên hoặc SĐT khách + nút Lọc (kèm số bộ lọc đang bật), dưới là 4 nhãn lọc nhanh hay dùng nhất (Tất
+// cả, Chưa đọc, Của tôi, Chưa trả lời). Trạng thái, người phụ trách, nhãn, loại tin nằm trong nút Lọc. "Bỏ lọc" hiện
+// khi khác mặc định. Chữ tìm gửi sau khi ngừng gõ 300 ms (SearchField của src/ui).
+import { useState } from "react";
 import type { ConversationTag, StaffMember } from "../../api";
-import { SEARCH_DELAY_MS } from "../inventory/Balances";
+import { Button, Count, FilterBar, Select, type FilterChip } from "../../ui";
 import { DEFAULT_FILTERS, KIND_OPTIONS, STATUS_OPTIONS, isDefault, searchable, type InboxFilters } from "./inboxRules";
 
 export interface FiltersProps {
@@ -12,158 +13,174 @@ export interface FiltersProps {
   tags: readonly ConversationTag[];
   /** Nhân viên khác để chọn (rỗng khi người xem không có quyền xem danh sách nhân viên). */
   staff: readonly StaffMember[];
+  /** Tổng hội thoại chưa đọc (ghi cạnh nhãn "Chưa đọc"); chưa biết thì không ghi số. */
+  unreadTotal?: number | undefined;
 }
 
-export function Filters({ value, onChange, tags, staff }: FiltersProps) {
-  const [text, setText] = useState(value.q);
-  // Bỏ lọc hay quay lại trang có q khác: ô tìm theo URL.
+/** Số bộ lọc nằm trong nút Lọc đang khác mặc định (trạng thái, người phụ trách, nhãn, loại tin). */
+function panelChips(v: InboxFilters, tags: readonly ConversationTag[], staff: readonly StaffMember[]): FilterChip[] {
+  const chips: FilterChip[] = [];
+  if (v.status !== DEFAULT_FILTERS.status) {
+    chips.push({ key: "status", label: STATUS_OPTIONS.find(([k]) => k === v.status)?.[1] ?? v.status });
+  }
+  // "Của tôi" đã có nhãn lọc nhanh riêng, không lặp thành thẻ.
+  if (v.assignee !== "" && v.assignee !== "me") {
+    const name =
+      v.assignee === "none" ? "Chưa ai nhận" : (staff.find((u) => u.id === v.assignee)?.displayName ?? "Nhân viên");
+    chips.push({ key: "assignee", label: name });
+  }
+  if (v.tag !== "") chips.push({ key: "tag", label: tags.find((t) => t.id === v.tag)?.name ?? "Nhãn" });
+  if (v.kind !== "all") chips.push({ key: "kind", label: KIND_OPTIONS.find(([k]) => k === v.kind)?.[1] ?? v.kind });
+  return chips;
+}
+
+export function Filters({ value, onChange, tags, staff, unreadTotal }: FiltersProps) {
+  const [open, setOpen] = useState(false);
+  // Ô tìm theo URL: bỏ lọc hay quay lại trang có q khác thì dựng lại ô với chữ mới.
+  // Chỉ dựng lại khi URL đổi sang chữ khác chữ ô đã gửi (cập nhật URL có thể đến chậm hơn lần gõ).
+  const [sentQ, setSentQ] = useState(value.q);
   const [seenQ, setSeenQ] = useState(value.q);
+  const [gen, setGen] = useState(0);
   if (seenQ !== value.q) {
     setSeenQ(value.q);
-    setText(value.q);
+    if (sentQ !== value.q) {
+      setSentQ(value.q);
+      setGen(gen + 1);
+    }
   }
-  // Gửi chữ tìm khi ngừng gõ: hẹn giờ trong lúc gõ, gửi với bộ lọc mới nhất (ref), hủy khi rời màn.
-  const latest = useRef({ value, onChange });
-  useEffect(() => {
-    latest.current = { value, onChange };
-  });
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
-    },
-    [],
-  );
-  const typed = (t: string) => {
-    setText(t);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      const l = latest.current;
-      if (l.value.q !== t) l.onChange({ ...l.value, q: t });
-    }, SEARCH_DELAY_MS);
-  };
-
   const set = (p: Partial<InboxFilters>) => {
     onChange({ ...value, ...p });
   };
-  const short = text.trim() !== "" && !searchable(text);
+  const chips = panelChips(value, tags, staff);
+  const quickAll = !value.unread && value.assignee !== "me" && !value.followUp;
+  const short = value.q.trim() !== "" && !searchable(value.q);
+  const clearChip = (key: string) => {
+    if (key === "status") set({ status: DEFAULT_FILTERS.status });
+    else if (key === "assignee") set({ assignee: "" });
+    else if (key === "tag") set({ tag: "" });
+    else if (key === "kind") set({ kind: "all" });
+  };
   return (
-    <>
-      <input
-        className="input is-search"
-        type="search"
-        aria-label="Tìm theo tên hoặc SĐT khách"
-        placeholder="Tìm tên hoặc SĐT khách"
-        maxLength={100}
-        value={text}
-        onChange={(e) => {
-          typed(e.target.value);
+    <div className="stack-sm">
+      <FilterBar
+        key={gen}
+        search={{
+          label: "Tìm theo tên hoặc SĐT khách",
+          placeholder: "Tìm tên, SĐT",
+          defaultValue: value.q,
+          onSearch: (q) => {
+            setSentQ(q);
+            if (value.q !== q) set({ q });
+          },
         }}
+        filterCount={chips.length}
+        filtersOpen={open}
+        onToggleFilters={() => {
+          setOpen(!open);
+        }}
+        chips={chips}
+        onRemoveChip={clearChip}
+        panel={
+          <div className="f-panel">
+            <Select
+              label="Trạng thái"
+              value={value.status}
+              options={STATUS_OPTIONS.map(([k, label]) => ({ value: k, label }))}
+              onChange={(v) => {
+                const s = STATUS_OPTIONS.find(([k]) => k === v);
+                if (s !== undefined) set({ status: s[0] });
+              }}
+            />
+            <Select
+              label="Người phụ trách"
+              placeholder="Mọi người"
+              value={value.assignee}
+              options={[
+                { value: "me", label: "Của tôi" },
+                { value: "none", label: "Chưa ai nhận" },
+                ...staff.map((u) => ({ value: u.id, label: u.displayName })),
+              ]}
+              onChange={(v) => {
+                set({ assignee: v });
+              }}
+            />
+            <Select
+              label="Nhãn"
+              placeholder="Mọi nhãn"
+              value={value.tag}
+              options={tags.map((t) => ({ value: t.id, label: t.name }))}
+              onChange={(v) => {
+                set({ tag: v });
+              }}
+            />
+            <Select
+              label="Loại"
+              value={value.kind}
+              options={KIND_OPTIONS.map(([k, label]) => ({ value: k, label }))}
+              onChange={(v) => {
+                const k = KIND_OPTIONS.find(([x]) => x === v);
+                if (k !== undefined) set({ kind: k[0] });
+              }}
+            />
+          </div>
+        }
       />
       {short && <p className="small muted">Nhập từ 2 chữ của tên hoặc từ 4 số cuối SĐT.</p>}
-      <div className="row f-row">
-        <span className="select-wrap grow">
-          <select
-            aria-label="Trạng thái"
-            value={value.status}
-            onChange={(e) => {
-              const s = STATUS_OPTIONS.find(([k]) => k === e.target.value);
-              if (s !== undefined) set({ status: s[0] });
-            }}
-          >
-            {STATUS_OPTIONS.map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </span>
-        <span className="select-wrap grow">
-          <select
-            aria-label="Người phụ trách"
-            value={value.assignee}
-            onChange={(e) => {
-              set({ assignee: e.target.value });
-            }}
-          >
-            <option value="">Mọi người</option>
-            <option value="me">Của tôi</option>
-            <option value="none">Chưa ai nhận</option>
-            {staff.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.displayName}
-              </option>
-            ))}
-          </select>
-        </span>
-      </div>
-      <div className="row f-row">
-        <span className="select-wrap grow">
-          <select
-            aria-label="Nhãn"
-            value={value.tag}
-            onChange={(e) => {
-              set({ tag: e.target.value });
-            }}
-          >
-            <option value="">Mọi nhãn</option>
-            {tags.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </span>
-        <span className="select-wrap grow">
-          <select
-            aria-label="Loại"
-            value={value.kind}
-            onChange={(e) => {
-              const k = KIND_OPTIONS.find(([x]) => x === e.target.value);
-              if (k !== undefined) set({ kind: k[0] });
-            }}
-          >
-            {KIND_OPTIONS.map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </span>
-      </div>
-      <div className="row f-row">
-        <button
-          type="button"
-          className="toggle"
+      <div className="q-chips" role="group" aria-label="Lọc nhanh">
+        <Button
+          size="sm"
+          aria-pressed={quickAll}
+          onClick={() => {
+            set({ unread: false, followUp: false, assignee: value.assignee === "me" ? "" : value.assignee });
+          }}
+        >
+          Tất cả
+        </Button>
+        <Button
+          size="sm"
           aria-pressed={value.unread}
           onClick={() => {
             set({ unread: !value.unread });
           }}
         >
-          Chỉ chưa đọc
-        </button>
-        <button
-          type="button"
-          className="toggle"
+          Chưa đọc
+          {unreadTotal !== undefined && unreadTotal > 0 && (
+            <>
+              {" "}
+              <Count n={unreadTotal} />
+            </>
+          )}
+        </Button>
+        <Button
+          size="sm"
+          aria-pressed={value.assignee === "me"}
+          onClick={() => {
+            set({ assignee: value.assignee === "me" ? "" : "me" });
+          }}
+        >
+          Của tôi
+        </Button>
+        <Button
+          size="sm"
           aria-pressed={value.followUp}
           onClick={() => {
             set({ followUp: !value.followUp });
           }}
         >
-          Khách chưa trả lời
-        </button>
+          Chưa trả lời
+        </Button>
         {!isDefault(value) && (
-          <button
-            type="button"
-            className="btn btn-text"
+          <Button
+            size="sm"
+            variant="text"
             onClick={() => {
               onChange(DEFAULT_FILTERS);
             }}
           >
             Bỏ lọc
-          </button>
+          </Button>
         )}
       </div>
-    </>
+    </div>
   );
 }

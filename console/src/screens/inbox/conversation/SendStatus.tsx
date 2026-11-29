@@ -7,9 +7,9 @@ import { discardMessage, resendMessage, type ChatMessage } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { shortTime } from "../../../app/time";
-import { Dialog } from "../../staff/staffData";
 import { statusView } from "./conversationRules";
 import { idem, sendErrorText } from "./messageWrites";
+import { Button, Dialog } from "../../../ui";
 
 const time = (iso: string) => shortTime(iso).split(" ")[0] ?? "";
 
@@ -53,14 +53,12 @@ export function SendStatus({ m, canReply, onChanged }: { m: ChatMessage; canRepl
         {canReply && (v.resend || v.discard) && (
           <div className="acts">
             {v.discard && (
-              <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void doDiscard()}>
+              <Button disabled={busy} onClick={() => void doDiscard()}>
                 Bỏ
-              </button>
+              </Button>
             )}
             {v.resend && (
-              <button
-                type="button"
-                className="btn btn-line"
+              <Button
                 disabled={busy}
                 onClick={() => {
                   if (v.confirm) setConfirm(true);
@@ -68,7 +66,7 @@ export function SendStatus({ m, canReply, onChanged }: { m: ChatMessage; canRepl
                 }}
               >
                 Gửi lại
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -81,24 +79,23 @@ export function SendStatus({ m, canReply, onChanged }: { m: ChatMessage; canRepl
       <div className="meta">{at}</div>
       {confirm && (
         <Dialog
+          open
+          tone="warn"
           title="Gửi lại tin này?"
           onClose={() => {
             setConfirm(false);
           }}
           footer={
             <>
-              <button
-                type="button"
-                className="btn btn-quiet"
+              <Button
+                data-autofocus
                 onClick={() => {
                   setConfirm(false);
                 }}
               >
                 Thôi
-              </button>
-              <button type="button" className="btn btn-line" onClick={() => void doResend()}>
-                Vẫn gửi lại
-              </button>
+              </Button>
+              <Button onClick={() => void doResend()}>Vẫn gửi lại</Button>
             </>
           }
         >

@@ -308,6 +308,11 @@
   gap: 8px;
   align-items: start;
 }
+.ui-notice-acts {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
 .ui-notice-ic {
   width: 20px;
   height: 20px;

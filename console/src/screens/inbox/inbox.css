@@ -361,3 +361,21 @@
   margin: 0;
   padding: 0;
 }
+
+/* HV6 (Task 563): khung lọc chi tiết trong nút Lọc và 4 nhãn lọc nhanh. */
+.f-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-sm);
+}
+.q-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs, 4px);
+  align-items: center;
+}
+.q-chips .ui-btn[aria-pressed="true"] {
+  background: var(--title);
+  border-color: var(--title);
+  color: var(--paper);
+}

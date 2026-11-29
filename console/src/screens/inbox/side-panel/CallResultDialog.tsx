@@ -5,10 +5,10 @@ import { useId, useState } from "react";
 import { createCallLog, type CallOutcome, type CreateCallLogRequest } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
-import { Dialog } from "../../staff/staffData";
 import { CALL_OUTCOMES, CALL_OUTCOME_TEXT, localInputToIso } from "./labels";
 import { timeError } from "./ReminderForm";
 import { TimeField } from "./TimeField";
+import { Button, Dialog } from "../../../ui";
 
 const MAX_NOTE = 1000;
 
@@ -50,32 +50,31 @@ export function CallResultDialog({ customerId, conversationId, who, onSaved, onC
   };
   return (
     <Dialog
+      open
       title="Kết quả cuộc gọi"
-      closeButton
       onClose={onClose}
+      busy={write.pending}
       footer={
         <>
-          <button type="button" className="btn btn-quiet" onClick={onClose}>
-            Hủy
-          </button>
-          <button
-            type="button"
-            className="btn btn-dark"
+          <Button onClick={onClose}>Hủy</Button>
+          <Button
+            variant="primary"
             disabled={outcome === null || write.pending}
             onClick={() => {
               void save();
             }}
           >
             Lưu
-          </button>
+          </Button>
         </>
       }
     >
       <p className="small muted">{who}</p>
       <div className="radios" role="radiogroup" aria-label="Kết quả">
-        {CALL_OUTCOMES.map((o) => (
+        {CALL_OUTCOMES.map((o, i) => (
           <label key={o} className="check">
             <input
+              {...(i === 0 ? { "data-autofocus": true } : {})}
               type="radio"
               name={`${id}-kq`}
               checked={outcome === o}

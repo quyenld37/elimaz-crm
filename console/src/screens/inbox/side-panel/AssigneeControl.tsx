@@ -16,9 +16,9 @@ import {
 import { errorMessage, unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { queryKey } from "../../../app/queryClient";
-import { Dialog } from "../../staff/staffData";
 import { CONVERSATION_TOPIC } from "../useConversationList";
 import { canOnPage, detailKey } from "./sidePanelData";
+import { Button, Dialog } from "../../../ui";
 
 export interface AssigneeControlProps {
   detail: ConversationDetail;
@@ -71,29 +71,28 @@ function AssignDialog({
   };
   return (
     <Dialog
+      open
       title="Giao cho"
-      closeButton
       onClose={onClose}
+      busy={assign.pending}
       footer={
         <>
-          <button type="button" className="btn btn-quiet" onClick={onClose}>
-            Hủy
-          </button>
-          <button
-            type="button"
-            className="btn btn-dark"
+          <Button onClick={onClose}>Hủy</Button>
+          <Button
+            variant="primary"
             disabled={pick === null || assign.pending}
             onClick={() => {
               void submit();
             }}
           >
             Giao
-          </button>
+          </Button>
         </>
       }
     >
       <input
         className="input is-search"
+        data-autofocus
         type="search"
         aria-label="Tìm nhân viên"
         placeholder="Tìm nhân viên"
@@ -170,9 +169,7 @@ export function AssigneeControl({ detail, grants, meId }: AssigneeControlProps) 
       </p>
       <div className="row">
         {assignee === undefined && canReply && (
-          <button
-            type="button"
-            className="btn btn-line"
+          <Button
             disabled={claim.pending}
             onClick={() => {
               void claim.run(convId).then((r) => {
@@ -181,23 +178,19 @@ export function AssigneeControl({ detail, grants, meId }: AssigneeControlProps) 
             }}
           >
             Nhận
-          </button>
+          </Button>
         )}
         {canAssign && (
-          <button
-            type="button"
-            className="btn btn-quiet"
+          <Button
             onClick={() => {
               setOpen(true);
             }}
           >
             Giao cho…
-          </button>
+          </Button>
         )}
         {canAssign && assignee !== undefined && (
-          <button
-            type="button"
-            className="btn btn-quiet"
+          <Button
             disabled={unassign.pending}
             onClick={() => {
               void unassign.run(detail.conversation.version).then((r) => {
@@ -206,7 +199,7 @@ export function AssigneeControl({ detail, grants, meId }: AssigneeControlProps) 
             }}
           >
             Trả lại (bỏ nhận)
-          </button>
+          </Button>
         )}
       </div>
       {message !== null && (

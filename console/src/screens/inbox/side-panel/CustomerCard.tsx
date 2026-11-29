@@ -14,6 +14,7 @@ import { displayPhone, shortDate } from "../../len-don/orderRules";
 import { formatMoney } from "../../products/productRules";
 import { floorPercent } from "./labels";
 import { cardKey } from "./sidePanelData";
+import { Button } from "../../../ui";
 
 /** Nhãn khách của M2 làm ô Hoàn tô đỏ (HV24). */
 const RETURNS_TAG = "Hay hoàn";
@@ -78,11 +79,7 @@ export function CustomerCard({ card, profile, canWriteCustomer, conversationId, 
             </b>
             <span className="small muted num">{sub.join(" · ")}</span>
           </div>
-          {profile !== undefined && (
-            <Link className="btn btn-quiet" to={`/khach/${c.rootId}`}>
-              Hồ sơ
-            </Link>
-          )}
+          {profile !== undefined && <Button to={`/khach/${c.rootId}`}>Hồ sơ</Button>}
         </div>
         {(tags.length > 0 || newLead) && (
           <div className="lbs">
@@ -112,16 +109,14 @@ export function CustomerCard({ card, profile, canWriteCustomer, conversationId, 
         ) : null}
         {canWriteCustomer && (
           <div className="row">
-            <button
-              type="button"
-              className="btn btn-quiet"
+            <Button
               disabled={dnc.pending}
               onClick={() => {
                 void toggle(!c.doNotContact);
               }}
             >
               {c.doNotContact ? "Bỏ cờ không liên hệ" : "Đặt không liên hệ"}
-            </button>
+            </Button>
           </div>
         )}
         {dnc.message !== null && (
@@ -135,9 +130,7 @@ export function CustomerCard({ card, profile, canWriteCustomer, conversationId, 
           <div className="box box-soft small">
             <b>Có thể là cùng một khách.</b> Một hồ sơ khác có cùng SĐT hoặc thông tin trùng. Không tự gộp.
             <div className="row" style={{ marginTop: 8 }}>
-              <Link className="btn btn-line" to={`/khach/${c.rootId}/gop?voi=${card.mergeSuggestionCustomerId}`}>
-                Xem hai hồ sơ
-              </Link>
+              <Button to={`/khach/${c.rootId}/gop?voi=${card.mergeSuggestionCustomerId}`}>Xem hai hồ sơ</Button>
             </div>
           </div>
         </div>
@@ -154,9 +147,9 @@ export function CustomerCard({ card, profile, canWriteCustomer, conversationId, 
             ))}
           </ul>
           {profile !== undefined && c.orderCount > card.recentOrders.length && (
-            <Link className="btn btn-text" to={`/khach/${c.rootId}`}>
+            <Button variant="text" to={`/khach/${c.rootId}`}>
               {`Xem cả ${String(c.orderCount)} đơn`}
-            </Link>
+            </Button>
           )}
         </div>
       )}

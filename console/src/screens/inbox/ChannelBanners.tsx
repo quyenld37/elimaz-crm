@@ -3,9 +3,9 @@
 // - status degraded: "Page {tên} mất kết nối, cần quản trị kết nối lại." kèm lý do theo statusReason (Task 149, 150);
 // - còn kết nối mà sendMode read_only: "Page {tên} đang ở chế độ chỉ xem." (CRM không gửi gì ra ngoài).
 // Tài khoản quản trị đã ngắt (disconnected) không có băng. Nút sang Kênh kết nối chỉ hiện khi có channel.manage.
-import { Link } from "react-router";
 import type { ChannelAccount } from "../../api";
 import { accountNoun, channelName, degradedReason } from "./inboxRules";
+import { Button } from "../../ui";
 
 export const CHANNELS_PATH = "/settings/channels";
 
@@ -27,11 +27,7 @@ export function ChannelBanners({ accounts, canManage }: ChannelBannersProps) {
           <span className="grow">
             {`${degradedReason(a)} CRM chưa gửi được gì ra ${channelName(a)} cho tới khi kết nối lại.`}
           </span>
-          {canManage && (
-            <Link className="btn btn-quiet" to={CHANNELS_PATH}>
-              Mở Kênh kết nối
-            </Link>
-          )}
+          {canManage && <Button to={CHANNELS_PATH}>Mở Kênh kết nối</Button>}
         </div>
       ))}
       {readOnly.map((a) => (

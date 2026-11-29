@@ -15,6 +15,7 @@ import { useUploads, type UploadOptions } from "../../products/useUpload";
 import { composerPolicy } from "./conversationRules";
 import { idem, sendErrorText, useRenderTemplate, useSendMessage } from "./messageWrites";
 import { slashQuery, TemplateMenu, useTemplates } from "./TemplateMenu";
+import { Button } from "../../../ui";
 
 /** Mục đích tệp của ảnh nhân viên gửi khách (máy chủ: conversation.OutgoingImagePurpose, Task 156). */
 export const CHAT_IMAGE_PURPOSE = "chat_outgoing";
@@ -197,14 +198,13 @@ export function Composer({ detail, canReply, nowMs, onTyping, onSent, uploadOpti
                 ? 'Chỉ nhân viên thấy. Trả lời khách bằng "Trả lời công khai" hoặc "Nhắn riêng" dưới từng comment.'
                 : "Chỉ nhân viên thấy, không bao giờ gửi cho khách."}
             </span>
-            <button
-              type="button"
-              className="btn btn-dark"
+            <Button
+              variant="primary"
               disabled={!canReply || addNote.pending || note.trim() === ""}
               onClick={() => void saveNote()}
             >
               Lưu ghi chú
-            </button>
+            </Button>
           </div>
           {addNote.message !== null && (
             <p className="small err-text" role="alert">
@@ -259,15 +259,13 @@ export function Composer({ detail, canReply, nowMs, onTyping, onSent, uploadOpti
                   {u.phase === "failed" ? (
                     <>
                       <span className="small err-text">{u.message}</span>
-                      <button
-                        type="button"
-                        className="btn btn-quiet"
+                      <Button
                         onClick={() => {
                           dismiss(u.key);
                         }}
                       >
                         Bỏ
-                      </button>
+                      </Button>
                     </>
                   ) : (
                     <span className="small st-wait">{u.phase === "attaching" ? "Đang gửi…" : "Đang tải ảnh lên…"}</span>
@@ -290,17 +288,10 @@ export function Composer({ detail, canReply, nowMs, onTyping, onSent, uploadOpti
                 e.target.value = "";
               }}
             />
-            <button
-              type="button"
-              className="btn btn-quiet"
-              disabled={policy.locked}
-              onClick={() => fileRef.current?.click()}
-            >
+            <Button disabled={policy.locked} onClick={() => fileRef.current?.click()}>
               Ảnh
-            </button>
-            <button
-              type="button"
-              className="btn btn-quiet"
+            </Button>
+            <Button
               disabled={policy.locked}
               onClick={() => {
                 setText("/");
@@ -309,7 +300,7 @@ export function Composer({ detail, canReply, nowMs, onTyping, onSent, uploadOpti
               }}
             >
               Mẫu /
-            </button>
+            </Button>
             <span className={!policy.locked && policy.humanAgent ? "grow clock is-low" : "grow clock"}>
               {!policy.locked && policy.clock !== null
                 ? policy.humanAgent
@@ -317,14 +308,13 @@ export function Composer({ detail, canReply, nowMs, onTyping, onSent, uploadOpti
                   : `Còn ${policy.clock} để trả lời`
                 : ""}
             </span>
-            <button
-              type="button"
-              className="btn btn-dark"
+            <Button
+              variant="primary"
               disabled={policy.locked || send.pending || text.trim() === ""}
               onClick={() => void submit()}
             >
               {sendLabel}
-            </button>
+            </Button>
           </div>
           {err !== null && (
             <p className="small err-text" role="alert">

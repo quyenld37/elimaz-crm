@@ -15,6 +15,7 @@ import { unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { privateReplyLock } from "./conversationRules";
 import { idem, sendErrorText } from "./messageWrites";
+import { Button } from "../../../ui";
 
 interface ReplyBody {
   conversationId: string;
@@ -90,9 +91,7 @@ export function CommentActions({ conversationId, m, features, readOnly, nowMs, o
   return (
     <div className="cacts-w">
       <div className="cacts">
-        <button
-          type="button"
-          className="btn btn-quiet"
+        <Button
           aria-pressed={box === "public"}
           disabled={readOnly}
           onClick={() => {
@@ -100,12 +99,10 @@ export function CommentActions({ conversationId, m, features, readOnly, nowMs, o
           }}
         >
           Trả lời công khai
-        </button>
+        </Button>
         {canPrivate && (
           <div className="act">
-            <button
-              type="button"
-              className={lock === null ? "btn btn-quiet" : "btn"}
+            <Button
               aria-pressed={box === "private"}
               disabled={readOnly || lock !== null}
               onClick={() => {
@@ -113,14 +110,12 @@ export function CommentActions({ conversationId, m, features, readOnly, nowMs, o
               }}
             >
               Nhắn riêng
-            </button>
+            </Button>
             {lock !== null && <span className="reason">{LOCK_TEXT[lock]}</span>}
           </div>
         )}
         {canHide && (
-          <button
-            type="button"
-            className="btn btn-quiet"
+          <Button
             disabled={readOnly || hide.pending}
             onClick={() =>
               void hide.run({ id: m.id, hidden: m.isHidden }).then((r) => {
@@ -129,7 +124,7 @@ export function CommentActions({ conversationId, m, features, readOnly, nowMs, o
             }
           >
             {m.isHidden ? "Hiện lại trên Page" : "Ẩn trên Page"}
-          </button>
+          </Button>
         )}
       </div>
       {readOnly && <span className="reason">Page chỉ xem: CRM không gửi gì ra Facebook.</span>}
@@ -149,23 +144,16 @@ export function CommentActions({ conversationId, m, features, readOnly, nowMs, o
             <span className="grow small muted">
               {box === "private" ? "Facebook chỉ cho một tin riêng mỗi comment, trong 7 ngày." : ""}
             </span>
-            <button
-              type="button"
-              className="btn btn-quiet"
+            <Button
               onClick={() => {
                 setBox(null);
               }}
             >
               Thôi
-            </button>
-            <button
-              type="button"
-              className="btn btn-dark"
-              disabled={write.pending || text.trim() === ""}
-              onClick={() => void send()}
-            >
+            </Button>
+            <Button variant="primary" disabled={write.pending || text.trim() === ""} onClick={() => void send()}>
               {box === "public" ? "Gửi trả lời" : "Gửi tin riêng"}
-            </button>
+            </Button>
           </div>
         </div>
       )}

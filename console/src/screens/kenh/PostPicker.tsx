@@ -8,6 +8,7 @@ import { listPagePosts, type PagePost } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { CONVERSATION_TOPIC } from "./kenhData";
+import { Button } from "../../ui";
 
 /** Tối đa bài mỗi danh sách (hợp đồng: maxItems 200). */
 export const POSTS_MAX = 200;
@@ -65,17 +66,16 @@ export function PostPicker({ pageId, label, value, onChange, disabled, error }: 
       )}
       {error !== undefined && <span className="field-err">{error}</span>}
       {!disabled && (
-        <button
-          type="button"
-          className="btn btn-quiet"
-          style={{ justifySelf: "start" }}
-          aria-expanded={open}
-          onClick={() => {
-            setOpen(!open);
-          }}
-        >
-          {open ? "Đóng danh sách bài" : "+ Chọn bài"}
-        </button>
+        <div style={{ justifySelf: "start" }}>
+          <Button
+            aria-expanded={open}
+            onClick={() => {
+              setOpen(!open);
+            }}
+          >
+            {open ? "Đóng danh sách bài" : "+ Chọn bài"}
+          </Button>
+        </div>
       )}
       {open && !disabled && (
         <div className="stack-sm">
@@ -93,9 +93,7 @@ export function PostPicker({ pageId, label, value, onChange, disabled, error }: 
             {choices.map((p) => (
               <li key={p.id}>
                 <span className="ellip">{nameOf(p, p.externalId)}</span>
-                <button
-                  type="button"
-                  className="btn btn-quiet"
+                <Button
                   disabled={full}
                   aria-label={`Chọn bài ${nameOf(p, p.externalId)}`}
                   onClick={() => {
@@ -103,20 +101,16 @@ export function PostPicker({ pageId, label, value, onChange, disabled, error }: 
                   }}
                 >
                   Chọn
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
           {q.hasNextPage && (
-            <button
-              type="button"
-              className="btn btn-quiet"
-              style={{ justifySelf: "start" }}
-              disabled={q.isFetchingNextPage}
-              onClick={() => void q.fetchNextPage()}
-            >
-              Tải thêm bài
-            </button>
+            <div style={{ justifySelf: "start" }}>
+              <Button loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
+                Tải thêm bài
+              </Button>
+            </div>
           )}
         </div>
       )}

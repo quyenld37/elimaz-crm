@@ -9,6 +9,7 @@ import { displayPhone, shortDate } from "../../len-don/orderRules";
 import { CallResultDialog } from "./CallResultDialog";
 import { outcomeText } from "./labels";
 import { callsKey, remindersKey } from "./sidePanelData";
+import { Button } from "../../../ui";
 
 export interface CallButtonProps {
   card: ConversationCustomerCard;
@@ -32,21 +33,15 @@ export function CallButton({ card, conversationId, canReply }: CallButtonProps) 
     <section className="sec" aria-label="Gọi điện">
       <h3>Gọi điện</h3>
       <div className="row">
-        {phone !== undefined && (
-          <a className="btn btn-line" href={`tel:${shown.replace(/\s/g, "")}`}>
-            {`Gọi ${shown}`}
-          </a>
-        )}
+        {phone !== undefined && <Button href={`tel:${shown.replace(/\s/g, "")}`}>{`Gọi ${shown}`}</Button>}
         {canReply && (
-          <button
-            type="button"
-            className="btn btn-quiet"
+          <Button
             onClick={() => {
               setOpen(true);
             }}
           >
             Ghi kết quả cuộc gọi
-          </button>
+          </Button>
         )}
       </div>
       {c.phones?.length === 0 && <p className="xs muted">Hồ sơ chưa có SĐT để gọi.</p>}

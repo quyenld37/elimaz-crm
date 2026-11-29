@@ -25,6 +25,26 @@ describe("Notice", () => {
   });
 });
 
+describe("Notice việc phụ", () => {
+  it("có hai nút: việc chính và việc phụ, mỗi nút gọi đúng hàm của nó", () => {
+    const retry = vi.fn();
+    const close = vi.fn();
+    render(
+      <Notice
+        tone="err"
+        title="Chưa nối được."
+        action={{ label: "Thử lại", onClick: retry }}
+        secondaryAction={{ label: "Đóng", onClick: close }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(retry).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("Banner", () => {
   it("băng có nút hành động", () => {
     const onClick = vi.fn();

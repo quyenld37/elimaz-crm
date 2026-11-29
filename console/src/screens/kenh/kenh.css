@@ -83,19 +83,13 @@
 }
 
 /* Dòng tài khoản kênh (m4.css .chrow, .ch-ic, .feats) */
-.chat-set .ch-ic {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.chat-set .pg-av {
   width: 40px;
   height: 40px;
-  border-radius: var(--r-box);
-  background: var(--surface);
-  border: 1px solid var(--edge);
-  color: var(--title);
-  font: 700 12px/1 var(--font-body);
+  border-radius: 50%;
+  object-fit: cover;
   flex: none;
-  letter-spacing: 0.02em;
+  background: var(--surface);
 }
 .chat-set .chrow {
   display: grid;
@@ -103,8 +97,24 @@
   gap: var(--space-sm) var(--space-md);
   padding: var(--space-md);
   border-bottom: 1px solid var(--rule);
-  align-items: start;
+  align-items: center;
   min-width: 0;
+}
+.chat-set .chrow.is-fresh {
+  animation: chrow-fresh 4s ease-out;
+}
+@keyframes chrow-fresh {
+  from {
+    background: var(--surface);
+  }
+  to {
+    background: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-set .chrow.is-fresh {
+    animation: none;
+  }
 }
 .chat-set .chrow:last-child {
   border-bottom: 0;
@@ -316,4 +326,48 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-sm);
   align-items: center;
+}
+
+/* Hộp chọn Page: mỗi Page một thẻ (Task 563, HV3, HV4; thẻ cao 56px trên điện thoại cho dễ chạm). */
+.pg-list {
+  display: grid;
+  gap: var(--space-sm);
+}
+.pg-card {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: center;
+  min-height: 56px;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-box);
+  cursor: pointer;
+}
+.pg-card.is-chosen {
+  border-color: var(--title);
+  background: var(--surface);
+}
+.pg-card:has(input:focus-visible) {
+  outline: 2px solid var(--title);
+  outline-offset: 2px;
+}
+.pg-card.is-off {
+  cursor: default;
+  background: var(--surface);
+}
+.pg-card.is-off .pg-name {
+  color: var(--muted);
+}
+.pg-txt {
+  display: grid;
+  min-width: 0;
+}
+.pg-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-why {
+  color: var(--ink);
 }

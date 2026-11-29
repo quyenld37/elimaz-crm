@@ -11,6 +11,7 @@ import { lastInbound, mergeMessages } from "./conversationRules";
 import { MessageBubble, type BubbleContext } from "./MessageBubble";
 import { PostCard } from "./PostCard";
 import { MESSAGE_PAGE, idem, latestMessagesQuery } from "./messageWrites";
+import { Button } from "../../../ui";
 
 /** Tin cũ hơn đã tải bằng "Xem tin cũ hơn" (trang nối nhau), kèm con trỏ của trang kế. */
 interface Older {
@@ -67,14 +68,11 @@ export function MessageList({ ctx, unreadCount, post }: MessageListProps) {
   return (
     <div className="thread" role="log" aria-label="Tin của hội thoại">
       {cursor !== undefined && (
-        <button
-          type="button"
-          className="btn btn-quiet more-btn"
-          disabled={older.loading}
-          onClick={() => void loadOlder()}
-        >
-          {older.loading ? "Đang tải tin cũ…" : "Xem tin cũ hơn"}
-        </button>
+        <div className="more-btn">
+          <Button loading={older.loading} onClick={() => void loadOlder()}>
+            {older.loading ? "Đang tải tin cũ…" : "Xem tin cũ hơn"}
+          </Button>
+        </div>
       )}
       {older.error !== null && (
         <p className="small err-text" role="alert">

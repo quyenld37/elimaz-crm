@@ -13,6 +13,7 @@ import { shortTime } from "../../app/time";
 import { canOnPage } from "./conversation/conversationRules";
 import { sendErrorText, useRenderTemplate, useSendMessage } from "./conversation/messageWrites";
 import { CONVERSATION_TOPIC } from "./useConversationList";
+import { Button } from "../../ui";
 
 const HOURS = [1, 3, 6, 12] as const;
 const DEFAULT_HOURS = 3;
@@ -172,14 +173,9 @@ export function FollowUps({ pageId, search, now: nowMs, grants }: FollowUpsProps
                   ) : !canSend ? (
                     <span className="small muted">Bạn chưa được cấp quyền trả lời ở Page này</span>
                   ) : tpl === undefined ? null : fit ? (
-                    <button
-                      type="button"
-                      className="btn btn-dark"
-                      disabled={busy !== null}
-                      onClick={() => void sendTo(r, tpl)}
-                    >
+                    <Button variant="primary" disabled={busy !== null} onClick={() => void sendTo(r, tpl)}>
                       {`Gửi mẫu /${tpl.shortcut}`}
-                    </button>
+                    </Button>
                   ) : (
                     <span className="small muted">{`Mẫu /${tpl.shortcut} chỉ dùng cho Page khác`}</span>
                   )}
