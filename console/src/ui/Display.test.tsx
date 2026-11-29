@@ -91,6 +91,14 @@ describe("ProductThumb", () => {
   });
 });
 
+describe("ProductThumb ảnh mất (Task 572)", () => {
+  it("lost → khung Mất ảnh có tên đọc được, không phải khung chưa có ảnh", () => {
+    render(<ProductThumb lost alt="Đầm" />);
+    expect(screen.getByRole("img", { name: "Đầm (ảnh mất)" }).textContent).toBe("Mất ảnh");
+    expect(screen.queryByRole("img", { name: "Đầm (chưa có ảnh)" })).toBeNull();
+  });
+});
+
 describe("ProductThumb đổi ảnh", () => {
   it("ảnh trước mất rồi đổi sang ảnh khác: bắt đầu lại từ trạng thái đang tải, không dính 'Mất ảnh'", () => {
     const { rerender } = render(<ProductThumb src="/a.jpg" alt="Váy" />);

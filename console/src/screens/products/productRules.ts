@@ -1,6 +1,14 @@
 // Luật hiển thị của màn Danh sách sản phẩm (kế hoạch M1 Task 50; mockup docs/mockups/m1/san-pham-danh-sach.html).
 // Tìm không dấu, lọc danh mục gồm con, tính "có thể bán" đều ở API (catalog.ListProducts); ở đây chỉ dựng chữ.
-import type { Category, FileVariant, ProductCover, ProductListItem, ProductStatus, Warehouse } from "../../api";
+import type {
+  Category,
+  FileVariant,
+  ProductCover,
+  ProductListItem,
+  ProductSizeStock,
+  ProductStatus,
+  Warehouse,
+} from "../../api";
 
 const NUM = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
 
@@ -114,8 +122,23 @@ export function readFilters(sp: URLSearchParams, warehouses: readonly string[]):
   };
 }
 
-export function writeFilters(f: Filters): URLSearchParams {
+export type ListView = "table" | "grid";
+export type ListTab = "list" | "deleted";
+
+/** Cách xem trên URL (HV17): "?xem=luoi" là lưới ảnh; thiếu hay lạ là bảng. */
+export function readView(sp: URLSearchParams): ListView {
+  return sp.get("xem") === "luoi" ? "grid" : "table";
+}
+
+/** Thẻ trên URL (HV23): "?tab=da-xoa" là Đã xóa. */
+export function readTab(sp: URLSearchParams): ListTab {
+  return sp.get("tab") === "da-xoa" ? "deleted" : "list";
+}
+
+export function writeFilters(f: Filters, mode: { view?: ListView; tab?: ListTab } = {}): URLSearchParams {
   const sp = new URLSearchParams();
+  if (mode.view === "grid") sp.set("xem", "luoi");
+  if (mode.tab === "deleted") sp.set("tab", "da-xoa");
   if (f.q !== "") sp.set("q", f.q);
   if (f.status !== "") sp.set("status", f.status);
   if (f.categoryId !== "") sp.set("category", f.categoryId);
@@ -167,4 +190,27 @@ export function coverPicture(cover: ProductCover | undefined): CoverPicture {
   const smallest = [...base].sort((a, b) => a.width - b.width).at(0);
   if (smallest === undefined) return { kind: "lost" };
   return { kind: "ready", sources, src: smallest.url, srcSet: srcSetOf(base) };
+}
+
+/** Địa chỉ ảnh bìa cho lưới ảnh: bản jpeg nhỏ nhất rộng từ `target` px trở lên, không có thì bản to nhất; không có ảnh → undefined. */
+export function coverUrl(cover: ProductCover | undefined, target: number): string | undefined {
+  const vs = cover?.status === "ready" ? (cover.variants ?? []) : [];
+  const base = vs.filter((v) => v.format === "jpeg");
+  const pool = [...(base.length > 0 ? base : vs)].sort((a, b) => a.width - b.width);
+  return (pool.find((v) => v.width >= target) ?? pool.at(-1))?.url;
+}
+
+export interface SizeChip {
+  size: string;
+  text: string;
+  tone: "ok" | "low" | "out";
+}
+
+/** Ô size của cột "Size còn bán được": hết (0) chỉ ghi tên size, từ 2 trở xuống (kể cả âm) là sắp hết. */
+export function sizeChips(sizes: readonly ProductSizeStock[] | undefined): SizeChip[] {
+  return (sizes ?? []).map((s) => {
+    if (s.available === 0) return { size: s.size, text: s.size, tone: "out" };
+    const n = s.available < 0 ? `−${NUM.format(-s.available)}` : NUM.format(s.available);
+    return { size: s.size, text: `${s.size} ${n}`, tone: s.available <= 2 ? "low" : "ok" };
+  });
 }

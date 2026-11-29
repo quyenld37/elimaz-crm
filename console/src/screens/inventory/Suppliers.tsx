@@ -1,16 +1,40 @@
-// Màn Kho — danh bạ nhà cung cấp (kế hoạch M1 Task 327; mockup đã duyệt docs/mockups/m1/kho-nha-cung-cap.html, trạng
-// thái A–D). Không xóa, chỉ lưu trữ (phiếu cũ giữ tên). Sửa, lưu trữ gửi version đang xem; người khác vừa sửa →
-// version_conflict → hộp "Nhà cung cấp đã thay đổi, tải lại.". Nút ghi chỉ hiện khi có inventory.suppliers.manage; API
-// vẫn kiểm từng yêu cầu.
+// Màn Kho — danh bạ nhà cung cấp (kế hoạch M1 Task 327; chuyển sang src/ui ở Task 572, mockup ux-2911). Lưu trữ (ẩn khỏi
+// ô chọn, dùng lại được) khác Xóa (Task 570, HV23: vào "Đã xóa", khôi phục trong 30 ngày, còn phiếu nhập nháp thì chặn).
+// Sửa, lưu trữ, xóa, khôi phục gửi version đang xem; người khác vừa sửa → version_conflict → "Nhà cung cấp đã thay đổi,
+// tải lại.". Nút ghi chỉ hiện khi có inventory.suppliers.manage; API vẫn kiểm từng yêu cầu.
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState, type SyntheticEvent } from "react";
-import { createSupplier, getMe, listSuppliers, updateSupplier, type Supplier, type SupplierStatus } from "../../api";
+import { useState } from "react";
+import {
+  createSupplier,
+  deleteSupplier,
+  getMe,
+  listDeletedSuppliers,
+  listSuppliers,
+  restoreSupplier,
+  updateSupplier,
+  type Supplier,
+  type SupplierStatus,
+} from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
+import { DeletedItemsTable, useSoftDelete } from "../../app/softDelete";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
-import { Dialog } from "../staff/staffData";
-import { SEARCH_DELAY_MS, useDebounced } from "./Balances";
+import {
+  Button,
+  Checkbox,
+  DataTable,
+  FormDialog,
+  Notice,
+  PageHeader,
+  SearchField,
+  StatusChip,
+  Tabs,
+  TextField,
+  confirm,
+  type ActionMenuItem,
+  type DataColumn,
+} from "../../ui";
 import {
   NAME_MAX,
   NOTE_MAX,
@@ -23,48 +47,39 @@ import {
   TEXT_NAME_TAKEN,
   TEXT_NO_MATCH,
   formatPhone,
-  noteCount,
   phoneValid,
 } from "./supplierRules";
 import "./inventory.css";
 
 const PERM_MANAGE = "inventory.suppliers.manage";
 const TEXT_ADD = "Thêm nhà cung cấp";
+export const TEXT_DELETED_EMPTY = "Chưa có nhà cung cấp nào bị xóa";
 
 type Editing = { mode: "new" } | { mode: "edit"; s: Supplier };
+type TabKey = "list" | "deleted";
 
 const isConflict = (e: unknown) => e instanceof ApiError && e.code === "version_conflict";
 
-/** Hộp báo khi máy chủ chặn (mockup trạng thái C): người khác vừa sửa → câu riêng và nút Tải lại. */
+/** Hộp báo khi máy chủ chặn: người khác vừa sửa → câu riêng và nút Tải lại. */
 function Refusal({ error, message, onReload }: { error: unknown; message: string | null; onReload: () => void }) {
   if (isConflict(error)) {
     return (
-      <div className="box box-err" role="alert">
-        <b>{TEXT_CONFLICT_TITLE}</b> <span>{TEXT_CONFLICT_DETAIL}</span>
-        <div className="row" style={{ marginTop: 8 }}>
-          <button type="button" className="btn btn-dark" onClick={onReload}>
-            Tải lại
-          </button>
-        </div>
-      </div>
+      <Notice tone="err" title={TEXT_CONFLICT_TITLE} action={{ label: "Tải lại", onClick: onReload }}>
+        {TEXT_CONFLICT_DETAIL}
+      </Notice>
     );
   }
-  return (
-    <div className="box box-err" role="alert">
-      <b>{message ?? errorMessage(error)}</b>
-    </div>
-  );
+  return <Notice tone="err" title={message ?? errorMessage(error)} />;
 }
 
 export function Suppliers() {
   const qc = useQueryClient();
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
   const canManage = hasPermission(me.data?.grants ?? [], PERM_MANAGE);
-  const [q, setQ] = useState("");
+  const [tab, setTab] = useState<TabKey>("list");
+  const [term, setTerm] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [archiving, setArchiving] = useState<Supplier | null>(null);
-  const term = useDebounced(q.trim(), SEARCH_DELAY_MS);
 
   const list = useQuery({
     queryKey: [...SUPPLIERS_KEY, "list", { q: term, includeArchived: showArchived }],
@@ -76,6 +91,11 @@ export function Suppliers() {
       ),
     placeholderData: keepPreviousData,
   });
+  const deleted = useQuery({
+    queryKey: [...SUPPLIERS_KEY, "deleted"],
+    queryFn: () => unwrap(listDeletedSuppliers()),
+    enabled: tab === "deleted",
+  });
 
   const setStatus = useWriteAction((key, b: { id: string; version: number; status: SupplierStatus }) =>
     unwrap(
@@ -86,132 +106,176 @@ export function Suppliers() {
       }),
     ),
   );
+  const soft = useSoftDelete<Supplier, Supplier>({
+    prepare: (s) => Promise.resolve(s),
+    remove: (key, s) =>
+      unwrap(deleteSupplier({ path: { id: s.id }, body: { version: s.version }, headers: { "Idempotency-Key": key } })),
+    restore: (key, d) =>
+      unwrap(
+        restoreSupplier({ path: { id: d.id }, body: { version: d.version }, headers: { "Idempotency-Key": key } }),
+      ),
+    refresh: () => qc.invalidateQueries({ queryKey: SUPPLIERS_KEY }),
+    ask: (s) => ({
+      title: `Xóa "${s.name}"?`,
+      body: "Chuyển vào Đã xóa, khôi phục được trong 30 ngày. Phiếu cũ vẫn giữ tên. Còn phiếu nhập nháp thì chưa xóa được.",
+      confirmLabel: "Xóa",
+    }),
+    removedText: (s) => `Đã xóa "${s.name}"`,
+    restoredText: (d) => `Đã khôi phục "${d.name}"`,
+  });
+  const busy = setStatus.pending || soft.pending;
+  const refresh = () => qc.invalidateQueries({ queryKey: SUPPLIERS_KEY });
+
   const runStatus = async (s: Supplier, status: SupplierStatus) => {
     const r = await setStatus.run({ id: s.id, version: s.version, status });
-    setArchiving(null);
-    if (r.ok) await qc.invalidateQueries({ queryKey: SUPPLIERS_KEY });
+    if (r.ok) await refresh();
   };
-
-  const rows = list.data ?? [];
+  const archive = async (s: Supplier) => {
+    setStatus.reset();
+    const ok = await confirm({
+      title: `Lưu trữ "${s.name}"?`,
+      body: "Nhà cung cấp này không còn hiện trong ô chọn của phiếu nhập mới. Phiếu cũ vẫn giữ tên. Dùng lại được bất cứ lúc nào.",
+      confirmLabel: "Lưu trữ",
+      cancelLabel: "Quay lại",
+    });
+    if (ok) await runStatus(s, "archived");
+  };
+  const rows = list.data;
   const searching = term !== "";
-  const addButton = canManage && (
-    <button
-      type="button"
-      className="btn btn-dark"
-      onClick={() => {
-        setEditing({ mode: "new" });
-      }}
-    >
-      {TEXT_ADD}
-    </button>
-  );
+  const err = setStatus.error !== null ? setStatus : null;
 
+  const columns: DataColumn<Supplier>[] = [
+    { key: "name", header: "Tên", cell: (s) => <b>{s.name}</b> },
+    {
+      key: "phone",
+      header: "Điện thoại",
+      cell: (s) =>
+        s.phone === "" ? <span className="muted">—</span> : <span className="num">{formatPhone(s.phone)}</span>,
+    },
+    {
+      key: "note",
+      header: "Ghi chú",
+      truncate: true,
+      cell: (s) => (s.note === "" ? <span className="muted">—</span> : s.note),
+    },
+    {
+      key: "status",
+      header: "Trạng thái",
+      cell: (s) =>
+        s.status === "archived" ? (
+          <StatusChip tone="off">Đã lưu trữ</StatusChip>
+        ) : (
+          <StatusChip tone="success">Đang dùng</StatusChip>
+        ),
+    },
+  ];
+  const actions = (s: Supplier): ActionMenuItem[] => [
+    {
+      label: "Sửa",
+      onSelect: () => {
+        setEditing({ mode: "edit", s });
+      },
+    },
+    s.status === "archived"
+      ? { label: "Dùng lại", onSelect: () => void runStatus(s, "active") }
+      : { label: "Lưu trữ", onSelect: () => void archive(s) },
+    { label: "Xóa", danger: true, onSelect: () => void soft.remove(s) },
+  ];
   return (
     <>
-      <div className="page-h">
-        <div>
-          <h1>Nhà cung cấp</h1>
-          <p className="sub">Dùng trên phiếu nhập. Nhà cung cấp không xóa được, chỉ lưu trữ: phiếu cũ vẫn giữ tên.</p>
-        </div>
-        {addButton !== false && <div className="row">{addButton}</div>}
-      </div>
+      <PageHeader
+        title="Nhà cung cấp"
+        actions={
+          canManage && tab === "list" ? (
+            <Button
+              variant="primary"
+              onClick={() => {
+                setEditing({ mode: "new" });
+              }}
+            >
+              {TEXT_ADD}
+            </Button>
+          ) : undefined
+        }
+      />
+      <p className="muted">
+        Dùng trên phiếu nhập. Lưu trữ để ẩn khỏi ô chọn; xóa thì vào "Đã xóa" và khôi phục được trong 30 ngày. Phiếu cũ
+        vẫn giữ tên.
+      </p>
+      <Tabs
+        label="Nhóm nhà cung cấp"
+        value={tab}
+        onChange={(k) => {
+          setTab(k === "deleted" ? "deleted" : "list");
+        }}
+        tabs={[
+          { key: "list", label: "Nhà cung cấp" },
+          { key: "deleted", label: "Đã xóa" },
+        ]}
+      />
 
-      <div className="toolbar">
-        <input
-          className="input is-search"
-          type="search"
-          // API chỉ tìm theo tên (bỏ dấu); mockup ghi "tên hoặc số điện thoại" — xem tệp task, Quyết định thay chủ shop.
-          placeholder="Tìm theo tên"
-          aria-label="Tìm nhà cung cấp"
-          maxLength={200}
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-          }}
-        />
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={showArchived}
-            onChange={(e) => {
-              setShowArchived(e.target.checked);
-            }}
-          />{" "}
-          Hiện cả đã lưu trữ
-        </label>
-      </div>
-
-      {setStatus.error !== null && (
-        <div style={{ marginBottom: 16 }}>
-          <Refusal
-            error={setStatus.error}
-            message={setStatus.message}
-            onReload={() => {
-              setStatus.reset();
-              void qc.invalidateQueries({ queryKey: SUPPLIERS_KEY });
+      {tab === "list" && (
+        <>
+          <div className="stk-bar">
+            <SearchField
+              label="Tìm nhà cung cấp"
+              // API chỉ tìm theo tên (bỏ dấu), không tìm theo số điện thoại.
+              placeholder="Tìm theo tên"
+              onSearch={(q) => {
+                setTerm(q.trim());
+              }}
+            />
+            <Checkbox label="Hiện cả đã lưu trữ" checked={showArchived} onChange={setShowArchived} />
+          </div>
+          {err !== null && (
+            <Refusal
+              error={err.error}
+              message={err.message}
+              onReload={() => {
+                err.reset();
+                void refresh();
+              }}
+            />
+          )}
+          <DataTable
+            caption="Nhà cung cấp"
+            columns={columns}
+            rows={rows}
+            rowKey={(s) => s.id}
+            rowActions={canManage ? actions : undefined}
+            actionsLabel={(s) => `Thao tác với ${s.name}`}
+            loading={list.isPending}
+            refreshing={(list.isFetching && rows !== undefined) || busy}
+            error={list.isError ? list.error : undefined}
+            onRetry={() => void list.refetch()}
+            empty={{
+              title: searching ? TEXT_NO_MATCH : TEXT_EMPTY,
+              text: searching ? undefined : 'Thêm ở đây, hoặc gõ tên ngay trong ô "Nhà cung cấp" khi soạn phiếu nhập.',
+              action:
+                !searching && canManage
+                  ? {
+                      label: TEXT_ADD,
+                      onClick: () => {
+                        setEditing({ mode: "new" });
+                      },
+                    }
+                  : undefined,
             }}
           />
-        </div>
+        </>
       )}
 
-      {list.isPending && <p className="muted">Đang tải…</p>}
-      {list.isError && (
-        <div className="box box-err" role="alert">
-          {errorMessage(list.error)}
-        </div>
-      )}
-
-      {list.isSuccess && rows.length === 0 && (
-        <div className="empty">
-          <h2>{searching ? TEXT_NO_MATCH : TEXT_EMPTY}</h2>
-          {!searching && (
-            <>
-              <p className="muted">Thêm ở đây, hoặc gõ tên ngay trong ô "Nhà cung cấp" khi soạn phiếu nhập.</p>
-              {addButton}
-            </>
-          )}
-        </div>
-      )}
-
-      {rows.length > 0 && (
-        <div className="tbl-frame">
-          <table className="tbl stbl">
-            <thead>
-              <tr>
-                <th>Tên</th>
-                <th>Điện thoại</th>
-                <th>Ghi chú</th>
-                <th>Trạng thái</th>
-                {canManage && (
-                  <th className="c-act">
-                    <span className="sr">Thao tác</span>
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((s) => (
-                <SupplierRow
-                  key={s.id}
-                  s={s}
-                  canManage={canManage}
-                  busy={setStatus.pending}
-                  onEdit={() => {
-                    setEditing({ mode: "edit", s });
-                  }}
-                  onArchive={() => {
-                    setStatus.reset();
-                    setArchiving(s);
-                  }}
-                  onRestore={() => {
-                    setStatus.reset();
-                    void runStatus(s, "active");
-                  }}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {tab === "deleted" && (
+        <DeletedItemsTable
+          caption="Nhà cung cấp đã xóa"
+          nameColumn={{ key: "name", header: "Tên", cell: (d) => <b>{d.name}</b> }}
+          query={deleted}
+          busy={busy}
+          emptyTitle={TEXT_DELETED_EMPTY}
+          emptyText="Nhà cung cấp xóa trong 30 ngày gần nhất hiện ở đây."
+          label={(d) => `Thao tác với ${d.name}`}
+          onRestore={canManage ? (d) => void soft.undo(d) : undefined}
+        />
       )}
 
       {editing !== null && (
@@ -229,104 +293,7 @@ export function Suppliers() {
           }}
         />
       )}
-      {archiving !== null && (
-        <Dialog
-          title={`Lưu trữ "${archiving.name}"?`}
-          onClose={() => {
-            setArchiving(null);
-          }}
-          footer={
-            <>
-              <button
-                type="button"
-                className="btn btn-line"
-                onClick={() => {
-                  setArchiving(null);
-                }}
-              >
-                Quay lại
-              </button>
-              <button
-                type="button"
-                className="btn btn-dark"
-                disabled={setStatus.pending}
-                onClick={() => void runStatus(archiving, "archived")}
-              >
-                Lưu trữ
-              </button>
-            </>
-          }
-        >
-          <p>
-            Nhà cung cấp này không còn hiện trong ô chọn của phiếu nhập mới. Phiếu cũ vẫn giữ tên. Dùng lại được bất cứ
-            lúc nào.
-          </p>
-        </Dialog>
-      )}
     </>
-  );
-}
-
-interface SupplierRowProps {
-  s: Supplier;
-  canManage: boolean;
-  busy: boolean;
-  onEdit: () => void;
-  onArchive: () => void;
-  onRestore: () => void;
-}
-
-function SupplierRow({ s, canManage, busy, onEdit, onArchive, onRestore }: SupplierRowProps) {
-  const archived = s.status === "archived";
-  return (
-    <tr className={archived ? "is-muted" : undefined}>
-      <td className="full">
-        <span className="s-name">{s.name}</span>
-      </td>
-      {s.phone === "" ? (
-        <td data-label="Điện thoại" className="muted">
-          —
-        </td>
-      ) : (
-        <td data-label="Điện thoại" className="num nowrap">
-          {formatPhone(s.phone)}
-        </td>
-      )}
-      {s.note === "" ? (
-        <td data-label="Ghi chú" className="muted">
-          —
-        </td>
-      ) : (
-        <td data-label="Ghi chú" className="wrap-any">
-          {s.note}
-        </td>
-      )}
-      <td data-label="Trạng thái">
-        {archived ? (
-          <span className="chip chip-line">Đã lưu trữ</span>
-        ) : (
-          <span className="chip chip-ok">Đang dùng</span>
-        )}
-      </td>
-      {canManage && (
-        <td className="c-act">
-          <div className="row">
-            <button type="button" className="btn btn-quiet" onClick={onEdit}>
-              Sửa
-            </button>
-            {archived ? (
-              <button type="button" className="btn btn-quiet" disabled={busy} onClick={onRestore}>
-                Dùng lại
-              </button>
-            ) : (
-              <button type="button" className="btn btn-quiet" disabled={busy} onClick={onArchive}>
-                Lưu trữ
-              </button>
-            )}
-          </div>
-        </td>
-      )}
-    </tr>
   );
 }
 
@@ -340,12 +307,6 @@ interface Form {
 
 function SupplierDialog(p: { editing: Editing; onReload: () => Promise<void>; onDone: () => void }) {
   const qc = useQueryClient();
-  const formId = useId();
-  const nameId = useId();
-  const phoneId = useId();
-  const noteId = useId();
-  const nameErrId = useId();
-  const phoneErrId = useId();
   const old = p.editing.mode === "edit" ? p.editing.s : null;
   const [name, setName] = useState(old?.name ?? "");
   const [phone, setPhone] = useState(old?.phone ?? "");
@@ -359,9 +320,9 @@ function SupplierDialog(p: { editing: Editing; onReload: () => Promise<void>; on
       : unwrap(updateSupplier({ path: { id: b.id }, body: { ...body, version: b.version }, headers }));
   });
   const nameTaken = save.error instanceof ApiError && save.error.code === "supplier_name_taken";
+  const dirty = name !== (old?.name ?? "") || phone !== (old?.phone ?? "") || note !== (old?.note ?? "");
 
-  const submit = async (e: SyntheticEvent) => {
-    e.preventDefault();
+  const submit = async () => {
     if (!phoneValid(phone)) {
       setPhoneBad(true);
       return;
@@ -379,84 +340,41 @@ function SupplierDialog(p: { editing: Editing; onReload: () => Promise<void>; on
   };
 
   return (
-    <Dialog
+    <FormDialog
+      open
       title={old === null ? TEXT_ADD : "Sửa nhà cung cấp"}
-      drawer
-      closeButton
       onClose={p.onDone}
-      footer={
-        <>
-          <button type="button" className="btn btn-line" onClick={p.onDone}>
-            Hủy
-          </button>
-          <button type="submit" form={formId} className="btn btn-dark" disabled={save.pending}>
-            Lưu
-          </button>
-        </>
-      }
+      onSubmit={() => void submit()}
+      submitLabel="Lưu"
+      submitDisabledReason={name.trim() === "" ? "Nhập tên nhà cung cấp" : undefined}
+      busy={save.pending}
+      dirty={dirty}
     >
-      <form id={formId} className="stack" onSubmit={(e) => void submit(e)}>
-        <div className="field">
-          <label htmlFor={nameId}>Tên *</label>
-          <input
-            id={nameId}
-            className={nameTaken ? "input is-err" : "input"}
-            required
-            maxLength={NAME_MAX}
-            value={name}
-            aria-invalid={nameTaken}
-            aria-describedby={nameTaken ? nameErrId : undefined}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (nameTaken) save.reset();
-            }}
-          />
-          {nameTaken && (
-            <span id={nameErrId} className="field-err">
-              {TEXT_NAME_TAKEN}
-            </span>
-          )}
-          <span className="hint">Tối đa 200 ký tự</span>
-        </div>
-        <div className="field">
-          <label htmlFor={phoneId}>Điện thoại</label>
-          <input
-            id={phoneId}
-            className={phoneBad ? "input is-err num" : "input num"}
-            type="tel"
-            inputMode="tel"
-            maxLength={PHONE_MAX}
-            value={phone}
-            aria-invalid={phoneBad}
-            aria-describedby={phoneBad ? phoneErrId : undefined}
-            onChange={(e) => {
-              setPhone(e.target.value);
-              setPhoneBad(false);
-            }}
-          />
-          {phoneBad && (
-            <span id={phoneErrId} className="field-err">
-              {TEXT_BAD_PHONE}
-            </span>
-          )}
-        </div>
-        <div className="field">
-          <label htmlFor={noteId}>Ghi chú</label>
-          <textarea
-            id={noteId}
-            className="input"
-            maxLength={NOTE_MAX}
-            value={note}
-            onChange={(e) => {
-              setNote(e.target.value);
-            }}
-          />
-          <span className="hint">{noteCount(note)}</span>
-        </div>
-        {save.error !== null && !nameTaken && (
-          <Refusal error={save.error} message={save.message} onReload={() => void p.onReload()} />
-        )}
-      </form>
-    </Dialog>
+      <TextField
+        label="Tên"
+        required
+        maxLength={NAME_MAX}
+        value={name}
+        error={nameTaken ? TEXT_NAME_TAKEN : undefined}
+        onChange={(v) => {
+          setName(v);
+          if (nameTaken) save.reset();
+        }}
+      />
+      <TextField
+        label="Điện thoại"
+        maxLength={PHONE_MAX}
+        value={phone}
+        error={phoneBad ? TEXT_BAD_PHONE : undefined}
+        onChange={(v) => {
+          setPhone(v);
+          setPhoneBad(false);
+        }}
+      />
+      <TextField label="Ghi chú" multiline maxLength={NOTE_MAX} value={note} onChange={setNote} />
+      {save.error !== null && !nameTaken && (
+        <Refusal error={save.error} message={save.message} onReload={() => void p.onReload()} />
+      )}
+    </FormDialog>
   );
 }

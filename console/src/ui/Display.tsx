@@ -44,7 +44,16 @@ export function Avatar({ name }: { name: string }) {
 }
 
 /** Ảnh hàng khung 4:5 cố định (không nhảy trang): đang tải khung xám, ảnh mất khung đỏ nét đứt, không có ảnh khung trống. */
-export function ProductThumb({ src, alt }: { src?: string; alt: string }) {
+export function ProductThumb({ src, alt, lost = false }: { src?: string; alt: string; lost?: boolean }) {
+  // `lost`: mẫu có ảnh bìa nhưng tệp đã mất (Task 572) → khung "Mất ảnh" như ảnh tải lỗi, không lẫn với chưa có ảnh.
+  if (lost)
+    return (
+      <span className="ui-thumb ui-thumb-broken">
+        <span role="img" aria-label={`${alt} (ảnh mất)`}>
+          Mất ảnh
+        </span>
+      </span>
+    );
   if (src === undefined || src === "")
     return <span className="ui-thumb ui-thumb-none" role="img" aria-label={`${alt} (chưa có ảnh)`} />;
   // key theo src: đổi ảnh thì trạng thái tải/mất bắt đầu lại, không dính trạng thái của ảnh trước.

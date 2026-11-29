@@ -41,8 +41,11 @@ let warehouses: Warehouse[];
 let pages: Record<string, Balance[]>;
 let calls: URLSearchParams[];
 let me: Me;
+/** Máy chủ còn trang sau (có nextCursor). */
+let more = false;
 
 beforeEach(() => {
+  more = false;
   warehouses = [
     { id: W1, code: "MAIN", name: "Kho chính", status: "active" },
     { id: W2, code: "PHU", name: "Kho phụ", status: "active" },
@@ -60,7 +63,7 @@ beforeEach(() => {
       calls.push(url.searchParams);
       let items = pages[url.searchParams.get("warehouseId") ?? ""] ?? [];
       if (url.searchParams.get("onlyShort") === "true") items = items.filter((b) => b.available < 0);
-      const page: BalancePage = { items };
+      const page: BalancePage = { items, ...(more ? { nextCursor: "c1" } : {}) };
       return body(page);
     }),
   );
@@ -91,25 +94,26 @@ function renderScreen(grants: Grant[] = grantsOf()) {
 describe("Balances", () => {
   it("gọi tồn của kho đầu tiên; dòng âm có chữ thiếu so với phần giữ", async () => {
     renderScreen();
-    const row = (await screen.findByText(/QU1 ·/)).closest("tr");
+    // Theo mẫu (mặc định): mỗi mã là một mẫu riêng vì productCode khác nhau.
+    fireEvent.click(await screen.findByRole("radio", { name: "Theo mã" }));
+    const row = (await screen.findByText(/QU1 · 2000/)).closest("tr");
     expect(row).not.toBeNull();
     const r = within(row as HTMLElement);
     expect(r.getByText("−2")).toBeTruthy();
     expect(r.getByText("Thiếu 2 so với phần giữ")).toBeTruthy();
-    expect(row?.className).toContain("is-err");
     expect(calls[0]?.get("warehouseId")).toBe(W1);
     expect(calls[0]?.get("onlyShort")).toBeNull();
   });
 
   it('bật lọc "Thiếu so với phần giữ" gửi onlyShort=true; kho không có dòng thiếu → câu trống và Tắt lọc', async () => {
     renderScreen();
-    await screen.findByText(/AO2 ·/);
+    await screen.findByRole("table", { name: "Tồn kho" });
     fireEvent.click(screen.getByRole("button", { name: "Thiếu so với phần giữ" }));
     await waitFor(() => {
       expect(calls.at(-1)?.get("onlyShort")).toBe("true");
     });
     await waitFor(() => {
-      expect(screen.queryByText(/AO2 ·/)).toBeNull();
+      expect(screen.queryByText("AO2")).toBeNull();
     });
     fireEvent.change(screen.getByRole("combobox", { name: "Kho" }), { target: { value: W2 } });
     expect(await screen.findByText(TEXT_NO_SHORT)).toBeTruthy();
@@ -121,7 +125,7 @@ describe("Balances", () => {
   it("chỉ có kho API trả (phạm vi w1): không có lựa chọn w2, không gọi w2", async () => {
     warehouses = [{ id: W1, code: "MAIN", name: "Kho chính", status: "active" }];
     renderScreen();
-    await screen.findByText(/QU1 ·/);
+    await screen.findByRole("table", { name: "Tồn kho" });
     const opts = within(screen.getByRole("combobox", { name: "Kho" })).getAllByRole("option");
     expect(opts.map((o) => o.textContent)).toEqual(["Kho chính"]);
     expect(calls.every((p) => p.get("warehouseId") === W1)).toBe(true);
@@ -136,7 +140,7 @@ describe("Balances", () => {
 
   it("quyền xem: không có nút tạo phiếu; quyền soạn phiếu (Task 328): Tạo phiếu kho, kho trống có Tạo phiếu nhập", async () => {
     renderScreen();
-    await screen.findByText(/QU1 ·/);
+    await screen.findByRole("table", { name: "Tồn kho" });
     expect(screen.queryByRole("link", { name: "Tạo phiếu kho" })).toBeNull();
     cleanup();
     renderScreen(grantsOf("inventory.documents.create"));
@@ -161,6 +165,58 @@ describe("Balances", () => {
     renderScreen([...grantsOf(), atW2]);
     fireEvent.change(await screen.findByRole("combobox", { name: "Kho" }), { target: { value: W2 } });
     expect(await screen.findByRole("link", { name: "Tạo phiếu nhập" })).toBeTruthy();
+  });
+
+  it("mặc định gom theo mẫu: dòng mẫu có số cộng, Tạm giữ, Tồn trong kho; bấm ▸ mở các mã", async () => {
+    pages = {
+      [W1]: [
+        bal("DAM-S", {
+          productCode: "DAM0123",
+          productName: "Đầm suông",
+          size: "S",
+          onHand: 10,
+          damaged: 1,
+          held: 2,
+          inTransit: 3,
+        }),
+        bal("DAM-M", { productCode: "DAM0123", productName: "Đầm suông", size: "M", onHand: 12, held: 1 }),
+      ],
+      [W2]: [],
+    };
+    renderScreen();
+    const table = await screen.findByRole("table", { name: "Tồn kho" });
+    const heads = within(table)
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent);
+    expect(heads).toEqual(["Mẫu", "Tồn", "Tồn trong kho", "Lỗi", "Tạm giữ", "Đang giao", "Có thể bán"]);
+    const group = (await screen.findByText("Đầm suông")).closest("tr") as HTMLElement;
+    const cells = within(group)
+      .getAllByRole("cell")
+      .map((c) => c.textContent);
+    // Tồn 22, Tồn trong kho 22 − 3 = 19, Lỗi 1, Tạm giữ 3, Đang giao 3, Có thể bán 15.
+    expect(cells.slice(1)).toEqual(["22", "19", "1", "3", "3", "15"]);
+    expect(within(group).getByText(/DAM0123 · 2 mã/)).toBeTruthy();
+    expect(screen.queryByText(/DAM-S ·/)).toBeNull();
+    fireEvent.click(within(group).getByRole("button", { name: "Mở DAM0123" }));
+    expect(await screen.findByText(/DAM-S ·/)).toBeTruthy();
+    expect(screen.getByText(/DAM-M ·/)).toBeTruthy();
+  });
+
+  it("dòng mẫu có mã thiếu ghi số mã thiếu; Theo mã không có cột Mẫu mà là Mã hàng", async () => {
+    renderScreen();
+    expect(await screen.findByText(/QU1 · 1 mã · 1 mã thiếu/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Theo mã" }));
+    expect(await screen.findByRole("columnheader", { name: "Mã hàng" })).toBeTruthy();
+  });
+
+  it("còn trang sau: theo mẫu có dòng nhắc số cộng chỉ tính mã đã tải; theo mã thì không", async () => {
+    more = true;
+    renderScreen();
+    expect(await screen.findByText(/Số cộng theo mẫu chỉ tính các mã đã tải/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Theo mã" }));
+    await waitFor(() => {
+      expect(screen.queryByText(/Số cộng theo mẫu chỉ tính các mã đã tải/)).toBeNull();
+    });
   });
 
   it("dấu trừ thật và ngừng bán", () => {
