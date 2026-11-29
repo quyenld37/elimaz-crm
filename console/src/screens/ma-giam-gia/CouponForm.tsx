@@ -1,87 +1,45 @@
 // Ô điều khoản của mã (mockup ma-giam-gia.html trạng thái B, C, D) và hộp "Tạo mã". Ô % nhập theo %, gửi phần vạn;
 // ô tiền theo đồng. Ô bị khóa (mã đã có lượt dùng, coupon_locked_after_use) hiện "· khóa" ở nhãn và không sửa được.
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 import { useNavigate } from "react-router";
 import { createCoupon, type CreateCouponRequest } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, Dialog } from "../../ui";
+import { Button, Checkbox, Dialog, FieldShell, Segmented, TextField } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import { headers, reloadCoupons } from "./couponData";
 import { CHANNELS, CODE_PATTERN, EMPTY_TERMS, readTerms, type TermsDraft, type TermsErrors } from "./couponRules";
 import "./ma-giam-gia.css";
 
-export interface FieldProps {
-  label: string;
-  /** Ô bị khóa vì mã đã dùng: nhãn có "· khóa". */
-  locked?: boolean;
-  hint?: string;
-  error?: string | undefined;
-  children: (p: { id: string; "aria-invalid"?: true }) => ReactNode;
-}
+const lockedLabel = (label: string, locked: boolean) => (locked ? `${label} · khóa` : label);
 
-/** Một ô có nhãn (gắn bằng htmlFor), gợi ý hoặc lỗi ngay dưới. */
-export function Field({ label, locked = false, hint, error, children }: FieldProps) {
-  const id = useId();
-  return (
-    <div className="field">
-      <label htmlFor={id}>
-        {label}
-        {locked && <span className="locked"> · khóa</span>}
-      </label>
-      {children({ id, ...(error === undefined ? {} : { "aria-invalid": true as const }) })}
-      {error !== undefined ? (
-        <span className="field-err">{error}</span>
-      ) : (
-        hint !== undefined && <span className="hint">{hint}</span>
-      )}
-    </div>
-  );
-}
-
-export interface TextFieldProps {
+/** Ô ngày giờ theo giờ Việt Nam (datetime-local; ui/ chưa có ô ngày giờ): khung nhãn, gợi ý, lỗi của ui/. */
+function DateTimeField(o: {
   label: string;
   value: string;
   onChange: (v: string) => void;
-  hint?: string;
+  hint?: string | undefined;
   error?: string | undefined;
-  maxLength?: number;
-  placeholder?: string;
-  /** Ô số (chữ số căn phải, bàn phím số). */
-  num?: boolean;
-  disabled?: boolean;
-}
-
-/** Ô chữ một dòng có nhãn (tên, mã, tiền tố, số mã). */
-export function TextField({
-  label,
-  value,
-  onChange,
-  hint,
-  error,
-  maxLength,
-  placeholder,
-  num = false,
-  disabled,
-}: TextFieldProps) {
+  disabled: boolean;
+}) {
+  const id = useId();
   return (
-    <Field label={label} hint={hint} error={error}>
-      {(p) => (
+    <FieldShell id={id} label={o.label} hint={o.hint} error={o.error}>
+      <div className={o.error === undefined ? "ui-inp" : "ui-inp ui-inp-bad"}>
         <input
-          {...p}
-          className={num ? "input num" : "input"}
-          inputMode={num ? "numeric" : undefined}
-          maxLength={maxLength}
-          placeholder={placeholder}
-          disabled={disabled}
-          value={value}
+          id={id}
+          type="datetime-local"
+          className="ui-ctl"
+          aria-invalid={o.error === undefined ? undefined : true}
+          disabled={o.disabled}
+          value={o.value}
           onChange={(e) => {
-            onChange(e.target.value);
+            o.onChange(e.target.value);
           }}
         />
-      )}
-    </Field>
+      </div>
+    </FieldShell>
   );
 }
 
@@ -127,50 +85,35 @@ export function termFields({ draft, set, errors, locked = false, readOnly = fals
   const text = (
     key: keyof TermsDraft,
     label: string,
-    o: { hint?: string; num?: boolean; isLocked?: boolean; type?: string } = {},
+    o: { hint?: string; isLocked?: boolean; datetime?: boolean } = {},
   ) => {
     const v = draft[key];
-    return (
-      <Field label={label} locked={o.isLocked === true && locked} hint={o.hint} error={errors[key]}>
-        {(p) => (
-          <input
-            {...p}
-            className={o.num === false ? "input" : "input num"}
-            type={o.type ?? "text"}
-            inputMode={
-              o.type === undefined ? (key === "value" && draft.kind === "percent" ? "decimal" : "numeric") : undefined
-            }
-            disabled={o.isLocked === true ? lockedOff : readOnly}
-            value={typeof v === "string" ? v : ""}
-            onChange={(e) => {
-              set({ [key]: e.target.value });
-            }}
-          />
-        )}
-      </Field>
-    );
+    const shown = lockedLabel(label, o.isLocked === true && locked);
+    const props = {
+      label: shown,
+      ...(o.hint === undefined ? {} : { hint: o.hint }),
+      ...(errors[key] === undefined ? {} : { error: errors[key] }),
+      disabled: o.isLocked === true ? lockedOff : readOnly,
+      value: typeof v === "string" ? v : "",
+      onChange: (x: string) => {
+        set({ [key]: x });
+      },
+    };
+    return o.datetime === true ? <DateTimeField key={key} {...props} /> : <TextField key={key} {...props} />;
   };
   return {
     kind: (
-      <div className="field">
-        <span>Kiểu giảm{locked && <span className="locked"> · khóa</span>}</span>
-        <div className="row">
-          {(["percent", "fixed"] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              className="toggle"
-              aria-pressed={draft.kind === k}
-              disabled={lockedOff}
-              onClick={() => {
-                set({ kind: k, value: "" });
-              }}
-            >
-              {k === "percent" ? "Phần trăm" : "Số tiền"}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Segmented
+        label={lockedLabel("Kiểu giảm", locked)}
+        value={draft.kind}
+        onChange={(k) => {
+          if (k === "percent" || k === "fixed") set({ kind: k, value: "" });
+        }}
+        options={[
+          { value: "percent", label: "Phần trăm", disabled: lockedOff },
+          { value: "fixed", label: "Số tiền", disabled: lockedOff },
+        ]}
+      />
     ),
     value:
       draft.kind === "percent"
@@ -181,47 +124,42 @@ export function termFields({ draft, set, errors, locked = false, readOnly = fals
       hint: "Tính sau giảm dòng và giảm tay cấp đơn",
       isLocked: true,
     }),
-    from: text("from", "Từ", { type: "datetime-local", isLocked: true, hint: "Giờ Việt Nam" }),
-    to: text("to", "Đến", { type: "datetime-local", hint: "Giờ Việt Nam" }),
+    from: text("from", "Từ", { datetime: true, isLocked: true, hint: "Giờ Việt Nam" }),
+    to: text("to", "Đến", { datetime: true, hint: "Giờ Việt Nam" }),
     maxUses: (label: string, hint?: string) => text("maxUses", label, hint === undefined ? {} : { hint }),
     perCustomer: text("perCustomer", "Lượt mỗi khách", { isLocked: true, hint: "Để trống: không giới hạn" }),
     channels: (
-      <div className="field">
-        <span>Kênh{locked && <span className="locked"> · khóa</span>}</span>
+      <div className="field" role="group" aria-label={lockedLabel("Kênh", locked)}>
+        <span>{lockedLabel("Kênh", locked)}</span>
         <div className="row">
           {CHANNELS.map((c) => (
-            <label key={c.key} className="check">
-              <input
-                type="checkbox"
-                disabled={lockedOff}
-                checked={draft.channels.includes(c.key)}
-                onChange={(e) => {
-                  set({
-                    channels: e.target.checked
-                      ? CHANNELS.map((x) => x.key).filter((k) => k === c.key || draft.channels.includes(k))
-                      : draft.channels.filter((k) => k !== c.key),
-                  });
-                }}
-              />{" "}
-              {c.label}
-            </label>
+            <Checkbox
+              key={c.key}
+              label={c.label}
+              disabled={lockedOff}
+              checked={draft.channels.includes(c.key)}
+              onChange={(on) => {
+                set({
+                  channels: on
+                    ? CHANNELS.map((x) => x.key).filter((k) => k === c.key || draft.channels.includes(k))
+                    : draft.channels.filter((k) => k !== c.key),
+                });
+              }}
+            />
           ))}
         </div>
-        <span className="hint">Không chọn kênh nào = mọi kênh</span>
+        <span className="ui-hint">Không chọn kênh nào = mọi kênh</span>
       </div>
     ),
     release: (
-      <label className="check">
-        <input
-          type="checkbox"
-          disabled={lockedOff}
-          checked={draft.releaseOnCancel}
-          onChange={(e) => {
-            set({ releaseOnCancel: e.target.checked });
-          }}
-        />{" "}
-        Trả lại lượt khi đơn bị hủy trước khi giao{locked && <span className="locked"> · khóa</span>}
-      </label>
+      <Checkbox
+        label={lockedLabel("Trả lại lượt khi đơn bị hủy trước khi giao", locked)}
+        disabled={lockedOff}
+        checked={draft.releaseOnCancel}
+        onChange={(on) => {
+          set({ releaseOnCancel: on });
+        }}
+      />
     ),
   };
 }
@@ -269,6 +207,7 @@ export function CreateCouponDialog({ onClose }: { onClose: () => void }) {
       open
       title="Tạo mã"
       busy={create.pending}
+      dirty={code !== "" || name !== "" || JSON.stringify(draft) !== JSON.stringify(EMPTY_TERMS)}
       onClose={onClose}
       footer={
         <CreateFooter

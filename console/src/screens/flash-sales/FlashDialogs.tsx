@@ -26,10 +26,19 @@ import {
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { formatMoney } from "../products/productRules";
-import { Button, DataTable, Dialog, FormDialog, Notice, type DataColumn } from "../../ui";
-import { Field } from "../web-campaigns/CampaignEditor";
+import { DateTimeField } from "../web-campaigns/CampaignEditor";
+import {
+  Button,
+  DataTable,
+  Dialog,
+  FormDialog,
+  Notice,
+  RadioGroup,
+  SearchField,
+  TextField,
+  type DataColumn,
+} from "../../ui";
 import { FLASH_TOPIC, headers, reloadFlash } from "./flashData";
 import {
   SLOT_MAX,
@@ -58,26 +67,19 @@ function UnitField(o: {
   label: string;
   value: string;
   note: string;
+  required?: boolean;
   error?: string | undefined;
   onChange: (v: string) => void;
 }) {
   return (
-    <Field label={o.label} error={o.error}>
-      {(id) => (
-        <span className="fs-unit">
-          <input
-            id={id}
-            className={o.error === undefined ? "input" : "input is-err"}
-            inputMode="numeric"
-            value={o.value}
-            onChange={(e) => {
-              o.onChange(e.target.value);
-            }}
-          />
-          <span>{o.note}</span>
-        </span>
-      )}
-    </Field>
+    <TextField
+      label={o.label}
+      required={o.required}
+      value={o.value}
+      suffix={o.note}
+      {...(o.error === undefined ? {} : { error: o.error })}
+      onChange={o.onChange}
+    />
   );
 }
 
@@ -240,49 +242,33 @@ export function SaleFormDialog(o: DialogProps & { sale?: FlashSaleSummary; onDon
       submitDisabledReason={ready ? undefined : "Nhập đủ tên và giờ hợp lệ"}
     >
       <fieldset className="fs-fs" disabled={write.pending}>
-        <Field
-          label="Tên đợt *"
-          error={shown(errors.name, d.name)}
-          hint={<span className="hint">1–120 ký tự; khách thấy tên này trên website</span>}
-        >
-          {(id) => (
-            <input
-              id={id}
-              className={errors.name !== undefined && d.name !== "" ? "input is-err" : "input"}
-              value={d.name}
-              onChange={(e) => {
-                set({ name: e.target.value });
-              }}
-            />
-          )}
-        </Field>
+        <TextField
+          label="Tên đợt"
+          required
+          value={d.name}
+          hint="1–120 ký tự; khách thấy tên này trên website"
+          {...(shown(errors.name, d.name) === undefined ? {} : { error: shown(errors.name, d.name) })}
+          onChange={(v) => {
+            set({ name: v });
+          }}
+        />
         <div className="grid-f">
-          <Field label="Giờ mở (giờ VN) *" error={shown(errors.start, d.start)}>
-            {(id) => (
-              <input
-                id={id}
-                className="input num"
-                type="datetime-local"
-                value={d.start}
-                onChange={(e) => {
-                  set({ start: e.target.value });
-                }}
-              />
-            )}
-          </Field>
-          <Field label="Giờ đóng (giờ VN) *" error={shown(errors.end, d.end)}>
-            {(id) => (
-              <input
-                id={id}
-                className={errors.end !== undefined && d.end !== "" ? "input num is-err" : "input num"}
-                type="datetime-local"
-                value={d.end}
-                onChange={(e) => {
-                  set({ end: e.target.value });
-                }}
-              />
-            )}
-          </Field>
+          <DateTimeField
+            label="Giờ mở (giờ VN)"
+            value={d.start}
+            error={shown(errors.start, d.start)}
+            onChange={(v) => {
+              set({ start: v });
+            }}
+          />
+          <DateTimeField
+            label="Giờ đóng (giờ VN)"
+            value={d.end}
+            error={shown(errors.end, d.end)}
+            onChange={(v) => {
+              set({ end: v });
+            }}
+          />
         </div>
         <p className="hint">
           Đợt dài tối đa 7 ngày. Đợt tạo ra ở trạng thái Nháp: chưa giữ suất, chưa hiện trên website.
@@ -301,61 +287,52 @@ function VariantSearch(o: {
   picked: VariantSearchHit | null;
   onPick: (h: VariantSearchHit) => void;
 }) {
-  const [text, setText] = useState("");
-  const term = useDebounced(text.trim(), SEARCH_DELAY_MS);
+  const [term, setTerm] = useState("");
   const found = useQuery({
     queryKey: queryKey(FLASH_TOPIC, "variant-search", term),
     enabled: term !== "",
     queryFn: () => unwrap(searchVariants({ query: { q: term, limit: 8 } })),
     placeholderData: keepPreviousData,
   });
-  const hits = term === "" || text.trim() === "" ? [] : (found.data ?? []);
+  const hits = term === "" ? [] : (found.data ?? []);
+  const label = (h: VariantSearchHit) => {
+    const dup = o.taken.has(h.variantId);
+    const name = [h.productName, h.color, h.size].filter(Boolean).join(" · ");
+    const note = dup
+      ? `${h.sku} · đã có trong đợt này`
+      : !h.sellable
+        ? `${h.sku} · đang ngừng bán, không thêm được`
+        : `${h.sku} · đang bán · ${formatMoney(h.price)}`;
+    return `${name} — ${note}`;
+  };
   return (
     <div className="stack-sm">
-      <Field label="Tìm biến thể theo tên hoặc mã hàng">
-        {(id) => (
-          <input
-            id={id}
-            className="input is-search"
-            type="search"
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-            }}
-          />
-        )}
-      </Field>
+      <SearchField
+        label="Tìm biến thể theo tên hoặc mã hàng"
+        placeholder="Tìm biến thể theo tên hoặc mã hàng"
+        onSearch={(v) => {
+          setTerm(v.trim());
+        }}
+      />
       {found.isError && <Notice tone="err">Chưa tìm được biến thể. Thử lại sau ít giây.</Notice>}
+      {term !== "" && found.isFetching && <p className="small muted">Đang tìm…</p>}
+      {term !== "" && found.isSuccess && !found.isFetching && hits.length === 0 && (
+        <p className="small muted">Không có biến thể nào khớp "{term}".</p>
+      )}
       {hits.length > 0 && (
-        <div className="res">
-          {hits.map((h) => {
-            const dup = o.taken.has(h.variantId);
-            const off = !h.sellable;
-            return (
-              <label key={h.variantId} className={dup || off ? "check is-off" : "check"}>
-                <input
-                  type="radio"
-                  name="flash-variant"
-                  disabled={dup || off}
-                  checked={o.picked?.variantId === h.variantId}
-                  onChange={() => {
-                    o.onPick(h);
-                  }}
-                />{" "}
-                <span className="sp">
-                  <span className="nm">{[h.productName, h.color, h.size].filter(Boolean).join(" · ")}</span>
-                  <span className="code">
-                    {dup
-                      ? `${h.sku} · đã có trong đợt này`
-                      : off
-                        ? `${h.sku} · đang ngừng bán, không thêm được`
-                        : `${h.sku} · đang bán · ${formatMoney(h.price)}`}
-                  </span>
-                </span>
-              </label>
-            );
-          })}
-        </div>
+        <RadioGroup
+          legend="Chọn biến thể"
+          value={o.picked?.variantId ?? ""}
+          onChange={(v) => {
+            const h = hits.find((x) => x.variantId === v);
+            if (h !== undefined) o.onPick(h);
+          }}
+          options={hits.map((h) => ({
+            value: h.variantId,
+            label: label(h),
+            disabled: o.taken.has(h.variantId) || !h.sellable,
+          }))}
+        />
       )}
     </div>
   );
@@ -432,7 +409,8 @@ export function ItemFormDialog(
         )}
         <div className="grid-f">
           <UnitField
-            label="Giá flash *"
+            label="Giá flash"
+            required
             value={d.price}
             note="₫"
             error={shown(errors.price, d.price)}
@@ -441,7 +419,8 @@ export function ItemFormDialog(
             }}
           />
           <UnitField
-            label="Số suất *"
+            label="Số suất"
+            required
             value={d.qty}
             note="1–20.000"
             error={shown(errors.qty, d.qty)}
@@ -607,23 +586,17 @@ export function AddSlotsDialog(
     >
       <p className="small">{`${o.item.name} · đang có ${num(o.item.quantity)} suất${o.live === undefined ? "" : `, còn trống ${num(o.live.available)}`}`}</p>
       <fieldset className="fs-fs" disabled={write.pending}>
-        <Field label="Thêm *" error={fieldError}>
-          {(id) => (
-            <span className="fs-unit">
-              <input
-                id={id}
-                className={fieldError === undefined ? "input" : "input is-err"}
-                inputMode="numeric"
-                value={text}
-                onChange={(e) => {
-                  write.reset();
-                  setText(e.target.value);
-                }}
-              />
-              <span>suất · 1–20.000</span>
-            </span>
-          )}
-        </Field>
+        <TextField
+          label="Thêm"
+          required
+          value={text}
+          suffix="suất · 1–20.000"
+          {...(fieldError === undefined ? {} : { error: fieldError })}
+          onChange={(v) => {
+            write.reset();
+            setText(v);
+          }}
+        />
       </fieldset>
       {valid && short === undefined && (
         <Notice tone="info">

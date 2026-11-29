@@ -104,3 +104,9 @@
   color: var(--buy);
   font-weight: 600;
 }
+
+.k-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}

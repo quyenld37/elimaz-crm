@@ -7,7 +7,7 @@ import { createCustomer, type CreateCustomerRequest } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { cleanPhone } from "../len-don/orderRules";
-import { Button, Dialog } from "../../ui";
+import { Button, Dialog, Notice, TextField } from "../../ui";
 import { headers, reloadCustomers } from "./customerData";
 
 const MAX_NAME = 120;
@@ -23,18 +23,13 @@ export function NameField({
   error?: string | null;
 }) {
   return (
-    <label className="field">
-      <span className="label">Họ tên</span>
-      <input
-        className="input"
-        maxLength={MAX_NAME}
-        value={value}
-        onChange={(e) => {
-          onChange(e.target.value);
-        }}
-      />
-      {error !== null && <span className="field-err">{error}</span>}
-    </label>
+    <TextField
+      label="Họ tên"
+      maxLength={MAX_NAME}
+      value={value}
+      onChange={onChange}
+      {...(error === null ? {} : { error })}
+    />
   );
 }
 
@@ -95,19 +90,9 @@ export function CreateCustomerDialog({ onClose }: { onClose: () => void }) {
           }}
           error={needName ? "Điền họ tên khách" : null}
         />
-        <label className="field">
-          <span className="label">SĐT</span>
-          <input
-            className="input num"
-            inputMode="tel"
-            value={phone}
-            onChange={(e) => {
-              setPhone(e.target.value);
-            }}
-          />
-        </label>
+        <TextField label="SĐT" name="phone" value={phone} onChange={setPhone} />
         {create.message !== null && (
-          <div className="box box-err" role="alert">
+          <Notice tone="err">
             <b>{create.message}.</b>
             {typeof owner === "string" && (
               <>
@@ -117,7 +102,7 @@ export function CreateCustomerDialog({ onClose }: { onClose: () => void }) {
                 </Link>
               </>
             )}
-          </div>
+          </Notice>
         )}
       </div>
     </Dialog>

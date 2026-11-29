@@ -17,7 +17,7 @@ import {
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { Button, Dialog } from "../../ui";
+import { Button, Checkbox, Dialog, Notice, Select, TextField } from "../../ui";
 import { CUSTOMER_TOPIC, headers, reloadCustomers, useTags } from "./customerData";
 import {
   OP_TEXT,
@@ -81,38 +81,20 @@ function TagForm({ tag, onDone }: { tag: CustomerTag | null; onDone: () => void 
     <div className="card">
       <h2>{tag === null ? "Tạo nhãn" : `Đổi tên, màu: ${tag.name}`}</h2>
       <div className="row" style={{ marginTop: 8 }}>
-        <input
-          className="input"
-          aria-label="Tên nhãn"
-          maxLength={MAX_TAG_NAME}
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-          }}
-          style={{ flex: "1 1 180px" }}
-        />
-        <span className="select-wrap" style={{ flex: "0 1 160px" }}>
-          <select
-            aria-label="Màu"
+        <div style={{ flex: "1 1 180px" }}>
+          <TextField label="Tên nhãn" maxLength={MAX_TAG_NAME} value={name} onChange={setName} />
+        </div>
+        <div style={{ flex: "0 1 160px" }}>
+          <Select
+            label="Màu"
             value={color}
-            onChange={(e) => {
-              setColor(e.target.value);
-            }}
-          >
-            {TAG_COLORS.map((c) => (
-              <option key={c.key} value={c.key}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </span>
+            options={TAG_COLORS.map((c) => ({ value: c.key, label: c.name }))}
+            onChange={setColor}
+          />
+        </div>
         <span className={tagChip(color)}>{name.trim() === "" ? "Nhãn" : name.trim()}</span>
       </div>
-      {message !== null && (
-        <div className="box box-err" role="alert" style={{ marginTop: 8 }}>
-          {message}
-        </div>
-      )}
+      {message !== null && <Notice tone="err">{message}</Notice>}
       <div className="savebar" style={{ marginTop: 12 }}>
         <Button variant="secondary" onClick={onDone}>
           Hủy
@@ -186,16 +168,7 @@ export function TagRuleEditor({ tag, rule, onDone }: TagRuleEditorProps) {
     <div className="card">
       <div className="row-between">
         <h2>{`Quy tắc: ${tag.name}`}</h2>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={enabled}
-            onChange={(e) => {
-              setEnabled(e.target.checked);
-            }}
-          />{" "}
-          Đang bật
-        </label>
+        <Checkbox label="Đang bật" checked={enabled} onChange={setEnabled} />
       </div>
       <p className="small muted">
         Khách đạt <b>mọi</b> điều kiện thì tự gắn; không còn đạt thì tự gỡ. Tính lại khi đơn của khách đổi và mỗi đêm.
@@ -205,43 +178,38 @@ export function TagRuleEditor({ tag, rule, onDone }: TagRuleEditorProps) {
           const n = String(i + 1);
           return (
             <div className="row" key={r.key}>
-              <span className="select-wrap" style={{ flex: "1 1 180px" }}>
-                <select
-                  aria-label={`Chỉ số ${n}`}
+              <div style={{ flex: "1 1 180px" }}>
+                <Select
+                  label={`Chỉ số ${n}`}
                   value={r.field}
-                  onChange={(e) => {
-                    if (isField(e.target.value)) set(r.key, { field: e.target.value });
+                  options={TAG_FIELDS.map((f) => ({ value: f.field, label: f.label }))}
+                  onChange={(v) => {
+                    if (isField(v)) set(r.key, { field: v });
                   }}
-                >
-                  {TAG_FIELDS.map((f) => (
-                    <option key={f.field} value={f.field}>
-                      {f.label}
-                    </option>
-                  ))}
-                </select>
-              </span>
-              <span className="select-wrap" style={{ flex: "0 1 120px" }}>
-                <select
-                  aria-label={`Phép so ${n}`}
+                />
+              </div>
+              <div style={{ flex: "0 1 120px" }}>
+                <Select
+                  label={`Phép so ${n}`}
                   value={r.op}
-                  onChange={(e) => {
-                    if (isOp(e.target.value)) set(r.key, { op: e.target.value });
+                  options={[
+                    { value: "gte", label: OP_TEXT.gte },
+                    { value: "lte", label: OP_TEXT.lte },
+                  ]}
+                  onChange={(v) => {
+                    if (isOp(v)) set(r.key, { op: v });
                   }}
-                >
-                  <option value="gte">{OP_TEXT.gte}</option>
-                  <option value="lte">{OP_TEXT.lte}</option>
-                </select>
-              </span>
-              <input
-                className="input num"
-                inputMode="decimal"
-                aria-label={`Giá trị ${n}`}
-                value={r.value}
-                onChange={(e) => {
-                  set(r.key, { value: e.target.value });
-                }}
-                style={{ flex: "0 1 140px" }}
-              />
+                />
+              </div>
+              <div style={{ flex: "0 1 140px" }}>
+                <TextField
+                  label={`Giá trị ${n}`}
+                  value={r.value}
+                  onChange={(v) => {
+                    set(r.key, { value: v });
+                  }}
+                />
+              </div>
               <button
                 type="button"
                 className="ibtn"
@@ -270,22 +238,22 @@ export function TagRuleEditor({ tag, rule, onDone }: TagRuleEditorProps) {
       </div>
       {invalid !== null && <p className="field-err">{invalid}</p>}
       {put.message !== null && (
-        <div className="box box-err" role="alert" style={{ marginTop: 8 }}>
+        <Notice
+          tone="err"
+          action={
+            conflict
+              ? {
+                  label: "Tải lại",
+                  onClick: () => {
+                    void qc.invalidateQueries({ queryKey: ruleKey(tag.id) });
+                    onDone();
+                  },
+                }
+              : undefined
+          }
+        >
           {conflict ? "Quy tắc vừa được người khác sửa, tải lại." : put.message}
-          {conflict && (
-            <div className="row" style={{ marginTop: 8 }}>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  void qc.invalidateQueries({ queryKey: ruleKey(tag.id) });
-                  onDone();
-                }}
-              >
-                Tải lại
-              </Button>
-            </div>
-          )}
-        </div>
+        </Notice>
       )}
       <div className="savebar" style={{ marginTop: 16 }}>
         <Button variant="secondary" onClick={onDone}>
@@ -343,11 +311,7 @@ export function TagsDialog({ onClose }: { onClose: () => void }) {
             + Tạo nhãn
           </Button>
         </div>
-        {tags.isError && (
-          <div className="box box-err" role="alert">
-            {`Chưa đọc được danh sách nhãn. ${errorMessage(tags.error)}`}
-          </div>
-        )}
+        {tags.isError && <Notice tone="err">{`Chưa đọc được danh sách nhãn. ${errorMessage(tags.error)}`}</Notice>}
         {editing?.kind === "tag" && <TagForm key={editing.tag?.id ?? "new"} tag={editing.tag} onDone={done} />}
         {items.length > 0 && (
           <div className="olist">

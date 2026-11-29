@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // Form chiến dịch giảm giá (mockup docs/mockups/m5/web-campaigns.html trạng thái B, D). Kế hoạch M5 Task 458 Step 1:
 // 409 giữ form; không promotion.manage → không nút ghi; chọn đích tối đa 30; giờ Việt Nam; xem trước giá.
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CampaignTarget } from "../../api";
+import { DialogHost, clearDialogs } from "../../ui";
 import {
   C1,
   C2,
@@ -27,13 +28,16 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  clearDialogs();
   vi.unstubAllGlobals();
 });
 
 const type = (el: HTMLElement, v: string) => {
   fireEvent.change(el, { target: { value: v } });
 };
-const field = (name: string) => screen.getByLabelText(name);
+/** Ô theo nhãn (bỏ " *": ui/ vẽ dấu * riêng, ẩn với trình đọc) khớp từ đầu nhãn. */
+const field = (name: string) =>
+  screen.getByLabelText(new RegExp(`^${name.replace(/ \*$/, "").replace(/[()]/g, "\\$&")}`));
 /** Ô bị khóa: chính ô hay fieldset bao nó (jsdom không đổi thuộc tính disabled của ô trong fieldset khóa). */
 const locked = (el: HTMLElement) =>
   el.closest("fieldset")?.disabled === true || (el instanceof HTMLInputElement && el.disabled);
@@ -111,14 +115,14 @@ describe("Tạo chiến dịch", () => {
     fake.targets = many;
     await openNew();
     for (let i = 0; i < 30; i++) {
-      fireEvent.click(await screen.findByRole("checkbox", { name: new RegExp(`Danh mục ${String(i)} ·`) }));
+      fireEvent.click(await screen.findByRole("checkbox", { name: new RegExp(`^Danh mục ${String(i)}$`) }));
     }
     expect(screen.getByText("Đã chọn 30/30 — bỏ bớt một mục để chọn thêm.")).toBeTruthy();
-    const last = screen.getByRole("checkbox", { name: /Danh mục 30 ·/ });
+    const last = screen.getByRole("checkbox", { name: /^Danh mục 30$/ });
     expect(last).toHaveProperty("disabled", true);
     fireEvent.click(screen.getByRole("button", { name: "Bỏ Danh mục 0" }));
     expect(screen.getByText("Đã chọn 29/30")).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: /Danh mục 30 ·/ })).toHaveProperty("disabled", false);
+    expect(screen.getByRole("checkbox", { name: /^Danh mục 30$/ })).toHaveProperty("disabled", false);
   });
 
   it("danh sách chọn danh mục hiện mã kèm số mẫu (cả 0); ô phần trăm nêu trần của shop", async () => {
@@ -168,39 +172,100 @@ describe("Sửa chiến dịch", () => {
     expect(await screen.findByText(`Mục không còn (…${CAT2.slice(-8)})`)).toBeTruthy();
   });
 
-  it("lưu gửi revision đã đọc và nội dung; 409 version_conflict → giữ nguyên chữ, hộp báo, liên kết mở bản mới", async () => {
+  async function conflictOnSave() {
+    render(<DialogHost />);
     renderAt(`/khuyen-mai/chien-dich/${C2}`);
     const name = await screen.findByDisplayValue("Tri ân khách quen tháng 11");
     await screen.findByRole("button", { name: "Bỏ Đầm công sở" });
     type(name, "Tri ân khách quen tháng 12");
     type(field("Phần trăm giảm *"), "20");
     // Người khác vừa lưu: máy chủ đã ở revision 6.
-    fake.rows = fake.rows.map((r) => (r.id === C2 ? { ...r, revision: 6 } : r));
+    fake.rows = fake.rows.map((r) => (r.id === C2 ? { ...r, revision: 6, name: "Tri ân do người khác sửa" } : r));
     fake.replies.push({ status: 409, body: { error: "version_conflict", request_id: "t" } });
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
-    expect(await screen.findByText("Chiến dịch vừa được người khác đổi.")).toBeTruthy();
+    return screen.findByRole("alertdialog", { name: "Có người vừa sửa chiến dịch này" });
+  }
+
+  it("lưu gửi revision đã đọc và nội dung; 409 version_conflict → hộp useConflict, giữ nguyên chữ đang gõ", async () => {
+    const dlg = await conflictOnSave();
     expect(fake.writes[0]).toMatchObject({
       method: "PUT",
       path: `/api/v1/web-campaigns/${C2}`,
       body: { revision: 5, campaign: { name: "Tri ân khách quen tháng 12", percent: 20, targetIds: [CAT1, CAT2] } },
     });
+    expect(within(dlg).getByText(/Phần bạn sửa chưa lưu/)).toBeTruthy();
     expect(screen.getByDisplayValue("Tri ân khách quen tháng 12")).toBeTruthy();
     expect(field("Phần trăm giảm *")).toHaveProperty("value", "20");
-    const open = screen.getByRole("link", { name: "Mở bản mới" });
-    expect(open.getAttribute("href")).toBe(`/khuyen-mai/chien-dich/${C2}`);
-    expect(open.getAttribute("target")).toBe("_blank");
+    // Chưa chọn tải bản mới thì chưa ghi đè gì.
     expect(fake.writes).toHaveLength(1);
-    // Lưu lại: đã đọc bản mới (revision 6), gửi đúng chữ đang gõ.
+  });
+
+  it("409: Xem bản mới mở chiến dịch ở tab khác, form giữ nguyên chữ", async () => {
+    const open = vi.fn();
+    vi.stubGlobal("open", open);
+    const dlg = await conflictOnSave();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Xem bản mới" }));
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Lưu" })).toHaveProperty("disabled", false);
+      expect(open).toHaveBeenCalledWith(`/khuyen-mai/chien-dich/${C2}`, "_blank", "noopener");
     });
+    expect(screen.getByDisplayValue("Tri ân khách quen tháng 12")).toBeTruthy();
+  });
+
+  it("409: Tải bản mới rồi sửa lại dựng form từ bản mới, lưu gửi revision mới", async () => {
+    const dlg = await conflictOnSave();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Tải bản mới rồi sửa lại" }));
+    expect(await screen.findByDisplayValue("Tri ân do người khác sửa")).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    type(field("Phần trăm giảm *"), "25");
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
     await waitFor(() => {
       expect(fake.writes).toHaveLength(2);
     });
-    expect(fake.writes[1]?.body).toMatchObject({ revision: 6, campaign: { name: "Tri ân khách quen tháng 12" } });
+    expect(fake.writes[1]?.body).toMatchObject({
+      revision: 6,
+      campaign: { name: "Tri ân do người khác sửa", percent: 25 },
+    });
     expect(await screen.findByText("Đã lưu.")).toBeTruthy();
-    expect(screen.queryByText("Chiến dịch vừa được người khác đổi.")).toBeNull();
+  });
+
+  it("409 xem trước giá cũng mở hộp useConflict", async () => {
+    render(<DialogHost />);
+    renderAt(`/khuyen-mai/chien-dich/${C2}`);
+    await screen.findByRole("button", { name: "Bỏ Đầm công sở" });
+    fake.replies.push({ status: 409, body: { error: "version_conflict", request_id: "t" } });
+    fireEvent.click(screen.getByRole("button", { name: "Xem trước giá" }));
+    expect(await screen.findByRole("alertdialog", { name: "Có người vừa sửa chiến dịch này" })).toBeTruthy();
+  });
+
+  it("Hủy khi đang sửa dở: hỏi Bỏ thay đổi chưa lưu; Ở lại giữ form, Bỏ thay đổi về danh sách; form chưa sửa thì không hỏi", async () => {
+    render(<DialogHost />);
+    renderAt(`/khuyen-mai/chien-dich/${C2}`);
+    const name = await screen.findByDisplayValue("Tri ân khách quen tháng 11");
+    await screen.findByRole("button", { name: "Bỏ Đầm công sở" });
+    type(name, "Tri ân khác");
+    fireEvent.click(screen.getByRole("link", { name: "Hủy" }));
+    const ask = await screen.findByRole("alertdialog", { name: /thay đổi chưa lưu/ });
+    fireEvent.click(within(ask).getByRole("button", { name: "Ở lại" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+    expect(screen.getByDisplayValue("Tri ân khác")).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Hủy" }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog", { name: /thay đổi chưa lưu/ })).getByRole("button", {
+        name: "Bỏ thay đổi",
+      }),
+    );
+    expect(await screen.findByRole("heading", { name: "Chiến dịch giảm giá", level: 1 })).toBeTruthy();
+  });
+
+  it("form chưa sửa: Hủy về danh sách ngay, không hỏi", async () => {
+    render(<DialogHost />);
+    renderAt(`/khuyen-mai/chien-dich/${C2}`);
+    await screen.findByRole("button", { name: "Bỏ Đầm công sở" });
+    fireEvent.click(screen.getByRole("link", { name: "Hủy" }));
+    expect(await screen.findByRole("heading", { name: "Chiến dịch giảm giá", level: 1 })).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("vượt trần khi lưu → câu dưới ô phần trăm", async () => {

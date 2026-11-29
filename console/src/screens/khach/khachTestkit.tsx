@@ -164,6 +164,8 @@ export interface Fake {
   failReads: RegExp[];
   /** Trả lần lượt cho mỗi yêu cầu ghi: mã HTTP và thân. Hết thì trả đối tượng hiện tại. */
   replies: { status: number; body: unknown }[];
+  /** Khác null: mọi yêu cầu ghi chờ cho tới khi promise này xong (giữ một lần ghi đang chạy để thử khóa nút). */
+  gate: Promise<void> | null;
 }
 
 const found = (v: unknown) => (v === undefined ? reply(NOT_FOUND, 404) : reply(v));
@@ -262,6 +264,7 @@ export function installFake(): Fake {
     segmentSettings: { frequentMinDelivered: 3, bigSpendMin: 5_000_000, lapsedDays: 90, version: 0 },
     writes: [],
     replies: [],
+    gate: null,
     failReads: [],
   };
   const routes = readRoutes(fake);
@@ -280,6 +283,7 @@ export function installFake(): Fake {
       }
       const body = await bodyOf(req);
       fake.writes.push({ method: req.method, path: p, key: req.headers.get("Idempotency-Key"), body });
+      if (fake.gate !== null) await fake.gate;
       const queued = fake.replies.shift();
       return queued === undefined ? writeReply(fake, p) : reply(queued.body, queued.status);
     }),

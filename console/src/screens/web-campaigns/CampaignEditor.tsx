@@ -5,8 +5,9 @@
 // Gửi revision đã đọc; 409 version_conflict giữ nguyên form và mời mở bản mới ở tab khác. Chiến dịch đang bật không
 // sửa được (máy chủ trả campaign_running): form khóa, nút Tạm dừng và sửa. Không promotion.manage: form chỉ đọc.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useLocation, useNavigate, useParams } from "react-router";
 import {
   createWebCampaign,
   getWebCampaign,
@@ -22,7 +23,24 @@ import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { formatMoney } from "../products/productRules";
-import { Button, DataTable, LoadingState, Notice, PageState, StatusChip, type DataColumn } from "../../ui";
+import {
+  Button,
+  Checkbox,
+  DataTable,
+  FieldShell,
+  IconButton,
+  LoadingState,
+  Notice,
+  PageHeader,
+  PageState,
+  Select,
+  StatusChip,
+  TextField,
+  toast,
+  useConflict,
+  useUnsavedGuard,
+  type DataColumn,
+} from "../../ui";
 import { StateDialog, usePreview } from "./CampaignDialogs";
 import {
   campaignKey,
@@ -65,19 +83,29 @@ const LIST = "/khuyen-mai/chien-dich";
 const isCode = (e: unknown, code: string) => e instanceof ApiError && e.code === code;
 const asScope = (v: string): WebCampaignScope => SCOPES.find((s) => s === v) ?? "categories";
 
-export function Field(o: {
+/** Ô ngày giờ (datetime-local, giờ Việt Nam) trong khung ô của ui/: nhãn, dấu *, lỗi dưới ô. */
+export function DateTimeField(o: {
   label: string;
+  value: string;
   error?: string | undefined;
-  hint?: ReactNode;
-  children: (id: string) => ReactNode;
+  onChange: (v: string) => void;
 }) {
   const id = useId();
   return (
-    <div className="field">
-      <label htmlFor={id}>{o.label}</label>
-      {o.children(id)}
-      {o.error !== undefined ? <span className="field-err">{o.error}</span> : o.hint}
-    </div>
+    <FieldShell id={id} label={o.label} required {...(o.error === undefined ? {} : { error: o.error })}>
+      <div className={o.error === undefined ? "ui-inp" : "ui-inp ui-inp-bad"}>
+        <input
+          id={id}
+          className="ui-ctl num"
+          type="datetime-local"
+          value={o.value}
+          aria-invalid={o.error === undefined ? undefined : true}
+          onChange={(e) => {
+            o.onChange(e.target.value);
+          }}
+        />
+      </div>
+    </FieldShell>
   );
 }
 
@@ -102,39 +130,28 @@ function TargetPicker(o: {
   const n = o.picked.length;
   return (
     <div className="stack-sm">
-      <Field label={o.scope === "products" ? "Tìm sản phẩm theo mã hoặc tên" : "Tìm trong toàn bộ danh mục"}>
-        {(id) => (
-          <input
-            id={id}
-            className="input is-search"
-            type="search"
-            maxLength={120}
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-            }}
-          />
-        )}
-      </Field>
+      <TextField
+        label={o.scope === "products" ? "Tìm sản phẩm theo mã hoặc tên" : "Tìm trong toàn bộ danh mục"}
+        maxLength={120}
+        value={text}
+        onChange={setText}
+      />
       {found.isError && <Notice tone="err">{errorMessage(found.error)}</Notice>}
       {found.data !== undefined && found.data.items.length > 0 && (
         <div className="res">
           {found.data.items.map((t) => {
             const on = ids.has(t.id);
             return (
-              <label key={t.id} className={!on && full ? "check is-off" : "check"}>
-                <input
-                  type="checkbox"
-                  checked={on}
-                  disabled={!on && full}
-                  onChange={() => {
-                    toggle(t);
-                  }}
-                />
-                <span>
-                  <b>{t.name}</b> · <span className="small muted">{targetSub(t)}</span>
-                </span>
-              </label>
+              <Checkbox
+                key={t.id}
+                label={t.name}
+                description={targetSub(t)}
+                checked={on}
+                disabled={!on && full}
+                onChange={() => {
+                  toggle(t);
+                }}
+              />
             );
           })}
         </div>
@@ -148,21 +165,21 @@ function TargetPicker(o: {
           ? `Đã chọn ${String(n)}/${String(TARGET_MAX)} — bỏ bớt một mục để chọn thêm.`
           : `Đã chọn ${String(n)}/${String(TARGET_MAX)}`}
       </p>
-      {o.error !== undefined && <span className="field-err">{o.error}</span>}
+      {o.error !== undefined && <div className="ui-err">{o.error}</div>}
       {n > 0 && (
         <div className="picks">
           {o.picked.map((t) => (
             <span key={t.id} className="tag">
               {t.name}{" "}
-              <button
-                type="button"
-                aria-label={`Bỏ ${t.name}`}
+              <IconButton
+                label={`Bỏ ${t.name}`}
+                icon="×"
+                variant="text"
+                size="sm"
                 onClick={() => {
                   toggle(t);
                 }}
-              >
-                ×
-              </button>
+              />
             </span>
           ))}
         </div>
@@ -245,13 +262,15 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
   // Bản đọc đầu tiên: props đổi sau đó (báo hiệu tải lại) không dựng lại form.
   const [initial] = useState(o.base);
   const [base, setBase] = useState(o.base);
-  const [draft, setDraft] = useState<CampaignDraft>(() =>
-    initial === null ? emptyDraft() : draftOf(initial, o.targets),
-  );
+  const [draft0] = useState<CampaignDraft>(() => (initial === null ? emptyDraft() : draftOf(initial, o.targets)));
+  const [draft, setDraft] = useState<CampaignDraft>(draft0);
   const [tried, setTried] = useState(false);
   const [preview, setPreview] = useState<WebCampaignPreview | null>(null);
   const [conflict, setConflict] = useState(false);
   const [saved, setSaved] = useState(false);
+  // Bản đã lưu gần nhất của form: "chưa lưu" là khác bản này (hỏi trước khi rời trang).
+  const [savedDraft, setSavedDraft] = useState<CampaignDraft>(draft0);
+  const conflictBox = useConflict();
   const [pausing, setPausing] = useState(false);
   const create = useWriteAction((key: string, input: WebCampaignInput) =>
     unwrap(createWebCampaign({ body: input, headers: headers(key) })),
@@ -291,19 +310,37 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
   };
 
   /**
-   * 409 version_conflict: giữ nguyên chữ đang gõ, đọc bản mới làm gốc (revision mới) để lần Lưu sau ghi đè có chủ ý;
-   * bản mới đang bật thì form tự khóa. Đọc lỗi thì giữ gốc cũ (lần lưu sau lại báo 409).
+   * 409 version_conflict: hộp "Có người vừa sửa chiến dịch này" (useConflict). Chữ đang gõ giữ nguyên; "Tải bản mới
+   * rồi sửa lại" đọc bản mới làm gốc (revision mới) và dựng lại form từ nó; "Xem bản mới" mở tab khác.
    */
-  const onConflict = (id: string) => {
+  const onConflict = (id: string, err: unknown) => {
     setConflict(true);
     setPreview(null);
-    void qc
-      .query({
-        queryKey: campaignKey(id),
-        staleTime: 0,
-        queryFn: () => unwrap(getWebCampaign({ path: { campaignId: id } })),
-      })
-      .then(setBase, () => undefined);
+    void conflictBox.handle(err, {
+      what: "chiến dịch này",
+      onView: () => {
+        window.open(`${LIST}/${id}`, "_blank", "noopener");
+      },
+      onReload: async () => {
+        let fresh: WebCampaign;
+        try {
+          fresh = await qc.query({
+            queryKey: campaignKey(id),
+            staleTime: 0,
+            queryFn: () => unwrap(getWebCampaign({ path: { campaignId: id } })),
+          });
+        } catch (e) {
+          toast(errorMessage(e), { tone: "err" });
+          return;
+        }
+        const next = draftOf(fresh, pickedTargets(fresh));
+        setBase(fresh);
+        setDraft(next);
+        setSavedDraft(next);
+        setConflict(false);
+        save.reset();
+      },
+    });
   };
 
   /** Lưu form (tạo khi chưa có); trả bản đã lưu hay null khi form sai, lỗi. */
@@ -315,15 +352,20 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
     if (base === null) {
       const r = await create.run(input);
       if (!r.ok) return null;
+      // Đã lưu: không còn gì chưa lưu trước khi chuyển sang trang của chiến dịch vừa tạo.
+      flushSync(() => {
+        setSavedDraft(draft);
+      });
       after(r.data);
       return r.data;
     }
     const r = await save.run({ id: base.id, revision: base.revision, campaign: input });
     if (!r.ok) {
-      if (isCode(r.error, "version_conflict")) onConflict(base.id);
+      if (isCode(r.error, "version_conflict")) onConflict(base.id, r.error);
       return null;
     }
     setBase(r.data);
+    setSavedDraft(draft);
     setPreview(null);
     after(r.data);
     return r.data;
@@ -332,7 +374,7 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
   const runPreview = async (c: WebCampaign) => {
     const r = await previewAction.run({ id: c.id, revision: c.revision });
     if (r.ok) setPreview(r.data);
-    else if (isCode(r.error, "version_conflict")) onConflict(c.id);
+    else if (isCode(r.error, "version_conflict")) onConflict(c.id, r.error);
   };
   const runPreviewRef = useRef(runPreview);
   useEffect(() => {
@@ -362,20 +404,18 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
     else await runPreview(c);
   };
 
+  const dirty = !locked && JSON.stringify(draft) !== JSON.stringify(savedDraft);
+  useUnsavedGuard(dirty, { detail: "Nội dung chiến dịch đang nhập chưa được lưu." });
   const chip = base === null ? null : statusChip(base.status);
   const stale = preview !== null && base !== null && !sameAsSaved(draft, base);
 
   return (
     <div className="wc">
-      <div className="page-h">
-        <div className="grow">
-          <p className="crumb">
-            <Link to={LIST}>Khuyến mãi / Chiến dịch giảm giá</Link>
-          </p>
-          <h1>{base === null ? "Tạo chiến dịch" : "Sửa chiến dịch"}</h1>
-        </div>
-        {chip !== null && <StatusChip tone={chip.tone}>{chip.label}</StatusChip>}
-      </div>
+      <PageHeader
+        title={base === null ? "Tạo chiến dịch" : "Sửa chiến dịch"}
+        crumbs={[{ label: "Khuyến mãi" }, { label: "Chiến dịch giảm giá", to: LIST }]}
+        actions={chip !== null && <StatusChip tone={chip.tone}>{chip.label}</StatusChip>}
+      />
       {perms.loaded && !canManage && <p className="reason">{TEXT_READ_ONLY}</p>}
       {canManage && running && (
         <Notice
@@ -391,80 +431,45 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
           Kích hoạt ở danh sách để chạy lại.
         </Notice>
       )}
-      {conflict && base !== null && (
-        <Notice tone="err" title="Chiến dịch vừa được người khác đổi.">
-          Chưa lưu gì. Nội dung bạn đang nhập vẫn giữ trên form; mở bản mới ở tab khác để so rồi lưu lại.{" "}
-          {/* Button không có target; cần mở tab khác để không mất chữ đang nhập. */}
-          <Link className="ui-btn ui-btn-secondary ui-btn-sm" to={`${LIST}/${base.id}`} target="_blank" rel="noopener">
-            Mở bản mới
-          </Link>
-        </Notice>
-      )}
-
       <div className="cols">
         <section className="card stack">
           <h2>{base === null ? "Chiến dịch mới" : "Nội dung chiến dịch"}</h2>
           <fieldset className="wc-fs stack" disabled={locked || busy}>
-            <Field
-              label="Tên chiến dịch *"
+            <TextField
+              label="Tên chiến dịch"
+              required
               error={errors.name}
-              hint={<span className="hint">1–120 ký tự; phần đầu tên thành liên kết /uu-dai/… trên website</span>}
-            >
-              {(id) => (
-                <input
-                  id={id}
-                  className="input"
-                  maxLength={NAME_MAX + 20}
-                  value={draft.name}
-                  onChange={(e) => {
-                    edit({ name: e.target.value });
-                  }}
-                />
-              )}
-            </Field>
+              hint="1–120 ký tự; phần đầu tên thành liên kết /uu-dai/… trên website"
+              maxLength={NAME_MAX + 20}
+              value={draft.name}
+              onChange={(v) => {
+                edit({ name: v });
+              }}
+            />
             <div className="grid-f">
-              <Field label="Phạm vi">
-                {(id) => (
-                  <span className="select-wrap">
-                    <select
-                      id={id}
-                      value={draft.scope}
-                      onChange={(e) => {
-                        edit({ scope: asScope(e.target.value), targets: [] });
-                      }}
-                    >
-                      {SCOPES.map((s) => (
-                        <option key={s} value={s}>
-                          {SCOPE_TEXT[s]}
-                        </option>
-                      ))}
-                    </select>
-                  </span>
-                )}
-              </Field>
-              <Field
-                label="Phần trăm giảm *"
+              <Select
+                label="Phạm vi"
+                value={draft.scope}
+                options={SCOPES.map((v) => ({ value: v, label: SCOPE_TEXT[v] }))}
+                onChange={(v) => {
+                  edit({ scope: asScope(v), targets: [] });
+                }}
+              />
+              <TextField
+                label="Phần trăm giảm"
+                required
                 error={
                   errors.percent ??
                   (tooHigh ? `${percentTooHighText(draft.percent, maxPercent)} ${TEXT_RAISE_CAP}` : undefined)
                 }
-              >
-                {(id) => (
-                  <span className="wc-unit">
-                    <input
-                      id={id}
-                      className="input num"
-                      inputMode="numeric"
-                      maxLength={3}
-                      value={draft.percent}
-                      onChange={(e) => {
-                        edit({ percent: e.target.value });
-                      }}
-                    />
-                    <span>{percentHint(maxPercent)}</span>
-                  </span>
-                )}
-              </Field>
+                hint={percentHint(maxPercent)}
+                maxLength={3}
+                suffix="%"
+                value={draft.percent}
+                onChange={(v) => {
+                  edit({ percent: v });
+                }}
+              />
             </div>
             {draft.scope !== "all" && !locked && (
               <TargetPicker
@@ -487,54 +492,38 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
               </div>
             )}
             <div className="grid-f">
-              <Field label="Bắt đầu (giờ Việt Nam) *" error={errors.start}>
-                {(id) => (
-                  <input
-                    id={id}
-                    className="input num"
-                    type="datetime-local"
-                    value={draft.start}
-                    onChange={(e) => {
-                      edit({ start: e.target.value });
-                    }}
-                  />
-                )}
-              </Field>
-              <Field label="Kết thúc (giờ Việt Nam) *" error={errors.end}>
-                {(id) => (
-                  <input
-                    id={id}
-                    className="input num"
-                    type="datetime-local"
-                    value={draft.end}
-                    onChange={(e) => {
-                      edit({ end: e.target.value });
-                    }}
-                  />
-                )}
-              </Field>
+              <DateTimeField
+                label="Bắt đầu (giờ Việt Nam)"
+                value={draft.start}
+                error={errors.start}
+                onChange={(v) => {
+                  edit({ start: v });
+                }}
+              />
+              <DateTimeField
+                label="Kết thúc (giờ Việt Nam)"
+                value={draft.end}
+                error={errors.end}
+                onChange={(v) => {
+                  edit({ end: v });
+                }}
+              />
             </div>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={draft.allowCoupon}
-                onChange={(e) => {
-                  edit({ allowCoupon: e.target.checked });
-                }}
-              />{" "}
-              Cho dùng mã giảm giá cùng chiến dịch
-            </label>
-            <p className="hint">Tắt: món đang có giá chiến dịch không tính vào tiền được giảm của mã.</p>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={draft.clearance}
-                onChange={(e) => {
-                  edit({ clearance: e.target.checked });
-                }}
-              />{" "}
-              Hàng cắt mã: hiện các mẫu này trong mục &quot;Siêu ưu đãi&quot; trên website
-            </label>
+            <Checkbox
+              label="Cho dùng mã giảm giá cùng chiến dịch"
+              description="Tắt: món đang có giá chiến dịch không tính vào tiền được giảm của mã."
+              checked={draft.allowCoupon}
+              onChange={(v) => {
+                edit({ allowCoupon: v });
+              }}
+            />
+            <Checkbox
+              label='Hàng cắt mã: hiện các mẫu này trong mục "Siêu ưu đãi" trên website'
+              checked={draft.clearance}
+              onChange={(v) => {
+                edit({ clearance: v });
+              }}
+            />
           </fieldset>
           {otherError !== null && <Notice tone="err">{otherError}</Notice>}
           {previewAction.message !== null && !conflict && <Notice tone="err">{previewAction.message}</Notice>}

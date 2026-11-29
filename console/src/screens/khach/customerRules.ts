@@ -2,6 +2,7 @@
 // phần vạn, màn nhập %), màu nhãn → lớp chip có sẵn, câu cho mã lỗi nhập khách, đánh dấu đuôi SĐT khớp, các lần gộp
 // đọc từ dòng thời gian và hạn hoàn tác 30 ngày (Q14).
 import type { CustomerTagLink, TagCondition, TimelineItem } from "../../api";
+import type { Tone } from "../../ui";
 
 export type TagField = TagCondition["field"];
 export type TagOp = TagCondition["op"];
@@ -233,4 +234,35 @@ export function segmentHint(view: CustomerView, th: Thresholds | undefined): str
 /** Hạn khôi phục còn lại: số ngày làm tròn lên, tối thiểu 0. */
 export function daysLeft(untilIso: string, now: Date): number {
   return Math.max(0, Math.ceil((new Date(untilIso).getTime() - now.getTime()) / 86_400_000));
+}
+
+/** Từ 20% hoàn trở lên tô đỏ và gắn chip "Hay hoàn" (mockup HV19). */
+export const RETURN_WARN_BP = 2000;
+
+export interface SegmentChip {
+  label: string;
+  tone: Tone;
+}
+
+/**
+ * Chip ở cột Nhãn của danh sách (mockup man-chinh mục 7). API danh sách không trả nhãn của khách, nên chip suy từ số
+ * liệu có sẵn cùng luật với máy chủ (ưu tiên: lâu không mua > mua nhiều > mua thường xuyên > phổ thông; chưa có đơn là
+ * tiềm năng) và "Hay hoàn" khi tỷ lệ hoàn từ 20%. Chưa có ngưỡng thì chỉ chip không cần ngưỡng.
+ */
+export function segmentChips(
+  s: { orderCount: number; deliveredCount: number; totalSpent: number; lastOrderAt?: string; returnRateBp: number },
+  th: Thresholds | undefined,
+  now: Date,
+): SegmentChip[] {
+  const out: SegmentChip[] = [];
+  if (s.orderCount === 0) out.push({ label: "Tiềm năng", tone: "off" });
+  else if (th !== undefined) {
+    const idle = s.lastOrderAt === undefined ? 0 : (now.getTime() - Date.parse(s.lastOrderAt)) / 86_400_000;
+    if (idle > th.lapsedDays) out.push({ label: "Lâu không mua", tone: "off" });
+    else if (s.totalSpent >= th.bigSpendMin) out.push({ label: "Mua nhiều", tone: "success" });
+    else if (s.deliveredCount >= th.frequentMinDelivered) out.push({ label: "Mua thường xuyên", tone: "success" });
+    else out.push({ label: "Phổ thông", tone: "off" });
+  }
+  if (s.returnRateBp >= RETURN_WARN_BP) out.push({ label: "Hay hoàn", tone: "danger" });
+  return out;
 }

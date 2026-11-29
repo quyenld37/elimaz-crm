@@ -32,7 +32,9 @@ const MS_MINUTE = 60_000;
 const MS_HOUR = 60 * MS_MINUTE;
 const MS_DAY = 24 * MS_HOUR;
 
-export const STATUS_FILTERS: readonly (FlashSaleStatus | "")[] = ["", "open", "scheduled", "draft", "closed"];
+/** Thẻ lọc của danh sách (mockup 8): mặc định "Đang mở", "Tất cả" cuối. */
+export const STATUS_FILTERS: readonly (FlashSaleStatus | "")[] = ["open", "scheduled", "draft", "closed", ""];
+export const DEFAULT_FILTER: FlashSaleStatus = "open";
 
 const CHIPS: Readonly<Record<FlashSaleStatus, { label: string; className: string }>> = {
   draft: { label: "Nháp", className: "chip" },
@@ -54,6 +56,34 @@ export function remainingText(endsAt: string, now: number): string {
   const minutes = Math.floor((left % MS_HOUR) / MS_MINUTE);
   if (hours > 0) return `còn ${String(hours)} giờ ${String(minutes)} phút`;
   return minutes > 0 ? `còn ${String(minutes)} phút` : "còn dưới 1 phút";
+}
+
+/** "2 ngày 2 giờ", "1 giờ 29 phút", "15 phút", "dưới 1 phút" (làm tròn xuống, bỏ phần bằng 0 ở đơn vị nhỏ). */
+function spanText(ms: number): string {
+  const days = Math.floor(ms / MS_DAY);
+  const hours = Math.floor((ms % MS_DAY) / MS_HOUR);
+  const minutes = Math.floor((ms % MS_HOUR) / MS_MINUTE);
+  if (days > 0) return hours > 0 ? `${String(days)} ngày ${String(hours)} giờ` : `${String(days)} ngày`;
+  if (hours > 0) return `${String(hours)} giờ ${String(minutes)} phút`;
+  return minutes > 0 ? `${String(minutes)} phút` : "dưới 1 phút";
+}
+
+/** Cột "Còn" của danh sách (mockup 8): đang mở tới giờ đóng, đã lên lịch tới giờ mở, nháp "—", đã đóng "đã đóng". */
+export function leftText(s: Pick<FlashSaleSummary, "status" | "startsAt" | "endsAt">, now: number): string {
+  switch (s.status) {
+    case "open": {
+      const left = Date.parse(s.endsAt) - now;
+      return left > 0 ? `còn ${spanText(left)}` : "đã quá giờ đóng";
+    }
+    case "scheduled": {
+      const left = Date.parse(s.startsAt) - now;
+      return left > 0 ? `mở sau ${spanText(left)}` : "sắp mở";
+    }
+    case "draft":
+      return "—";
+    case "closed":
+      return "đã đóng";
+  }
 }
 
 /** Dòng phụ dưới tên đợt trong danh sách (mockup A). */

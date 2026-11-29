@@ -4,7 +4,7 @@
 // (máy chủ vẫn chặn). Mọi hộp thoại ở FlashDialogs.tsx.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import type { FlashItem } from "../../api";
 import { ApiError, errorMessage } from "../../app/errors";
 import { useNow } from "../live/LivePage";
@@ -14,6 +14,7 @@ import {
   LoadingState,
   NotFoundState,
   Notice,
+  PageHeader,
   StatusChip,
   statusTone,
   DataTable,
@@ -150,9 +151,10 @@ export function FlashSaleEditor() {
     const gone = q.error instanceof ApiError && q.error.status === 404;
     return (
       <div className="fs">
-        <p className="crumb">
-          <Link to="/khuyen-mai/flash-sale">Khuyến mãi / Flash sale</Link>
-        </p>
+        <PageHeader
+          title="Flash sale"
+          crumbs={[{ label: "Khuyến mãi" }, { label: "Flash sale", to: "/khuyen-mai/flash-sale" }]}
+        />
         {gone ? (
           <NotFoundState
             title="Không tìm thấy đợt flash sale."
@@ -207,72 +209,68 @@ export function FlashSaleEditor() {
           {errorMessage(q.error)} Đang hiện dữ liệu đã tải trước đó.
         </Notice>
       )}
-      <div className="page-h">
-        <div className="grow">
-          <p className="crumb">
-            <Link to="/khuyen-mai/flash-sale">Khuyến mãi / Flash sale</Link>
-          </p>
-          <h1 className="wrap-any">
-            {sale.name} <StatusChip tone={statusTone("flashSale", sale.status)}>{chip.label}</StatusChip>
-          </h1>
-          <p className="sub num">
-            {sub}
-            {sale.status === "open" && live.isSuccess
-              ? ` · cập nhật ${clock(live.dataUpdatedAt)}, tự làm mới mỗi 5 giây`
-              : ""}
-          </p>
-        </div>
-        <div className="row">
-          {sale.status === "open" && (
-            <Button
-              onClick={() => {
-                reloadFlash(qc);
-              }}
-            >
-              Tải lại
-            </Button>
-          )}
-          {act.edit && (
-            <>
+      <PageHeader
+        title={sale.name}
+        crumbs={[{ label: "Khuyến mãi" }, { label: "Flash sale", to: "/khuyen-mai/flash-sale" }]}
+        actions={
+          <>
+            {sale.status === "open" && (
               <Button
                 onClick={() => {
-                  setDlg({ kind: "sale" });
+                  reloadFlash(qc);
                 }}
               >
-                Sửa tên, giờ
+                Tải lại
               </Button>
+            )}
+            {act.edit && (
+              <>
+                <Button
+                  onClick={() => {
+                    setDlg({ kind: "sale" });
+                  }}
+                >
+                  Sửa tên, giờ
+                </Button>
+                <Button
+                  onClick={() => {
+                    setDlg({ kind: "add" });
+                  }}
+                >
+                  + Thêm món
+                </Button>
+              </>
+            )}
+            {act.schedule && (
               <Button
+                variant="primary"
+                disabled={items.length === 0}
                 onClick={() => {
-                  setDlg({ kind: "add" });
+                  setDlg({ kind: "schedule" });
                 }}
               >
-                + Thêm món
+                Lên lịch
               </Button>
-            </>
-          )}
-          {act.schedule && (
-            <Button
-              variant="primary"
-              disabled={items.length === 0}
-              onClick={() => {
-                setDlg({ kind: "schedule" });
-              }}
-            >
-              Lên lịch
-            </Button>
-          )}
-          {act.close && (
-            <Button
-              variant="danger"
-              onClick={() => {
-                setDlg({ kind: "close" });
-              }}
-            >
-              Đóng sớm
-            </Button>
-          )}
-        </div>
-      </div>
+            )}
+            {act.close && (
+              <Button
+                variant="danger"
+                onClick={() => {
+                  setDlg({ kind: "close" });
+                }}
+              >
+                Đóng sớm
+              </Button>
+            )}
+          </>
+        }
+      />
+      <p className="sub num">
+        <StatusChip tone={statusTone("flashSale", sale.status)}>{chip.label}</StatusChip> {sub}
+        {sale.status === "open" && live.isSuccess
+          ? ` · cập nhật ${clock(live.dataUpdatedAt)}, tự làm mới mỗi 5 giây`
+          : ""}
+      </p>
 
       {perms.loaded && !canManage && (
         <Notice tone="info">Bạn chỉ có quyền xem flash sale (thiếu quyền "Quản lý flash sale").</Notice>

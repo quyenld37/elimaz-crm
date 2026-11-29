@@ -98,6 +98,30 @@ export function conditionText(c: Coupon): string {
 /** "01/11–30/11" theo giờ Việt Nam. */
 export const periodText = (c: Coupon) => `${shortDate(c.validFrom)}–${shortDate(c.validTo)}`;
 
+const HOUR_MS = 3_600_000;
+const FAR_DAYS = 30;
+
+/** Cột "Còn" (mockup mục 8): "còn 3 ngày", "còn 5 giờ", "tới 30/12" khi còn xa hơn 30 ngày; mã không chạy được thì nói lý do. */
+export function remainingText(c: Coupon, now: number): string {
+  switch (couponState(c, now)) {
+    case "disabled":
+      return "đã tắt";
+    case "expired":
+      return "đã hết hạn";
+    case "upcoming":
+      return `bắt đầu ${shortDate(c.validFrom)}`;
+    case "exhausted":
+      return "hết lượt";
+    case "active":
+      break;
+  }
+  const left = Date.parse(c.validTo) - now;
+  if (left < HOUR_MS) return "còn dưới 1 giờ";
+  if (left < 24 * HOUR_MS) return `còn ${String(Math.floor(left / HOUR_MS))} giờ`;
+  const days = Math.ceil(left / (24 * HOUR_MS));
+  return days > FAR_DAYS ? `tới ${shortDate(c.validTo)}` : `còn ${String(days)} ngày`;
+}
+
 /** "87 / 200", hay "87" khi không giới hạn lượt. */
 export const usesText = (c: Coupon) =>
   c.maxUses === undefined ? String(c.usedCount) : `${String(c.usedCount)} / ${String(c.maxUses)}`;

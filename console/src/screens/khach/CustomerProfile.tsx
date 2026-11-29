@@ -27,6 +27,10 @@ import {
   FormDialog,
   LoadingState,
   Notice,
+  DateField,
+  PageHeader,
+  Select,
+  TextField,
   NotFoundState,
   ErrorState,
   StatusChip,
@@ -116,17 +120,7 @@ function EditDialog({ c, onClose }: { c: Customer; onClose: () => void }) {
     >
       <div className="stack-sm">
         <NameField value={name} onChange={setName} />
-        <label className="field">
-          <span className="label">Ngày sinh</span>
-          <input
-            className="input num"
-            type="date"
-            value={birthday}
-            onChange={(e) => {
-              setBirthday(e.target.value);
-            }}
-          />
-        </label>
+        <DateField label="Ngày sinh" value={birthday} onChange={setBirthday} />
         {conflict ? (
           <Notice
             tone="err"
@@ -228,31 +222,19 @@ function Contacts({ c, canWrite }: { c: Customer; canWrite: boolean }) {
       )}
       {adding && (
         <div className="row" style={{ marginTop: 8 }}>
-          <span className="select-wrap" style={{ flex: "0 1 120px" }}>
-            <select
-              aria-label="Loại liên hệ"
+          <div style={{ flex: "0 1 140px" }}>
+            <Select
+              label="Loại liên hệ"
               value={kind}
-              onChange={(e) => {
-                if (isAddKind(e.target.value)) setKind(e.target.value);
+              options={ADD_KINDS.map((k) => ({ value: k, label: KIND_TEXT[k] }))}
+              onChange={(v) => {
+                if (isAddKind(v)) setKind(v);
               }}
-            >
-              {ADD_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {KIND_TEXT[k]}
-                </option>
-              ))}
-            </select>
-          </span>
-          <input
-            className="input"
-            aria-label="Liên hệ mới"
-            maxLength={MAX_IDENTITY}
-            value={value}
-            onChange={(e) => {
-              setValue(e.target.value);
-            }}
-            style={{ flex: "1 1 160px" }}
-          />
+            />
+          </div>
+          <div style={{ flex: "1 1 160px" }}>
+            <TextField label="Liên hệ mới" maxLength={MAX_IDENTITY} value={value} onChange={setValue} />
+          </div>
           <Button
             size="sm"
             onClick={() => {
@@ -504,48 +486,48 @@ export function CustomerProfile() {
 
   return (
     <div>
-      <p className="crumb">
-        <Link to="/khach">Khách hàng</Link> / {c.code}
-      </p>
-      <div className="page-h">
-        <div className="grow" style={{ maxWidth: 860 }}>
-          <div className="row">
-            <h1>{c.fullName}</h1>
-            <StatusChip tone={c.lifecycle === "customer" ? "success" : "off"}>
-              {c.lifecycle === "customer" ? "Đã mua" : "Tiềm năng"}
-            </StatusChip>
-          </div>
-          <p className="sub">{sub.join(" · ")}</p>
-        </div>
-        <div className="row">
-          {perms.can("customer.merge") && !deleted && <Button to={`/khach/${c.rootId}/gop`}>Gộp với khách khác</Button>}
-          {canWrite && (
-            <Button
-              onClick={() => {
-                setEditing(true);
-              }}
-            >
-              Sửa
-            </Button>
-          )}
-          {canWrite && (
-            <Button
-              variant="danger-line"
-              loading={del.pending}
-              loadingLabel="Đang xóa…"
-              onClick={() => {
-                void doDelete();
-              }}
-            >
-              Xóa khách
-            </Button>
-          )}
-          {perms.can("order.create") && !deleted && (
-            <Button variant="primary" to="/don/moi">
-              Lên đơn
-            </Button>
-          )}
-        </div>
+      <PageHeader
+        title={c.fullName}
+        crumbs={[{ label: "Khách hàng", to: "/khach" }, { label: c.code }]}
+        actions={
+          <>
+            {perms.can("customer.merge") && !deleted && (
+              <Button to={`/khach/${c.rootId}/gop`}>Gộp với khách khác</Button>
+            )}
+            {canWrite && (
+              <Button
+                onClick={() => {
+                  setEditing(true);
+                }}
+              >
+                Sửa
+              </Button>
+            )}
+            {canWrite && (
+              <Button
+                variant="danger-line"
+                loading={del.pending}
+                loadingLabel="Đang xóa…"
+                onClick={() => {
+                  void doDelete();
+                }}
+              >
+                Xóa khách
+              </Button>
+            )}
+            {perms.can("order.create") && !deleted && (
+              <Button variant="primary" to="/don/moi">
+                Lên đơn
+              </Button>
+            )}
+          </>
+        }
+      />
+      <div className="row" style={{ marginBottom: 16 }}>
+        <StatusChip tone={c.lifecycle === "customer" ? "success" : "off"}>
+          {c.lifecycle === "customer" ? "Đã mua" : "Tiềm năng"}
+        </StatusChip>
+        <p className="sub">{sub.join(" · ")}</p>
       </div>
 
       {c.deletedAt !== undefined && (
