@@ -4808,6 +4808,75 @@ export type AutoDispatchChangePage = {
     nextBeforeVersion?: number;
 };
 
+export type AutoDispatchShadowDay = {
+    /**
+     * Ngày giờ Việt Nam
+     */
+    date: string;
+    /**
+     * Bóng gửi
+     */
+    matchSend: number;
+    /**
+     * Bóng giữ lại
+     */
+    matchHold: number;
+    /**
+     * Bóng gửi mà nhân viên không gửi (tự gửi nhầm)
+     */
+    wrongSend: number;
+    /**
+     * Bóng giữ lại mà nhân viên gửi (giữ nhầm)
+     */
+    overHold: number;
+    /**
+     * Nhân viên chưa làm gì và chưa hết thời gian chờ; không tính vào tỷ lệ
+     */
+    pending: number;
+    /**
+     * Số đơn đã rõ (không tính pending)
+     */
+    resolved: number;
+    /**
+     * Tỷ lệ khớp tính bằng điểm cơ bản (9800 = 98%); không có khi chưa có đơn nào rõ
+     */
+    matchRateBp?: number;
+};
+
+export type AutoDispatchShadowRuleCount = {
+    code: string;
+    count: number;
+};
+
+export type AutoDispatchShadowHour = {
+    /**
+     * Giờ trong ngày
+     */
+    hour: number;
+    count: number;
+};
+
+export type AutoDispatchShadowReport = {
+    days: Array<AutoDispatchShadowDay>;
+    total: AutoDispatchShadowDay;
+    /**
+     * Luật CHẶN đã giữ lại những đơn nhân viên vẫn gửi, nhiều nhất trước (gợi ý ngưỡng quá chặt)
+     */
+    overHoldRules: Array<AutoDispatchShadowRuleCount>;
+    /**
+     * Số đơn nhân viên gửi theo giờ trong ngày (để chốt giờ chốt)
+     */
+    sentHours: Array<AutoDispatchShadowHour>;
+    /**
+     * Đủ điều kiện đề nghị chủ shop bật gửi thật
+     */
+    ready: boolean;
+    notReadyReasons: Array<string>;
+    requiredMatchRateBp: number;
+    requiredDays: number;
+    requiredResolved: number;
+};
+
 export type FulfillmentSettings = {
     /**
      * Số giờ không cập nhật thì coi là kẹt, theo trạng thái vận đơn
@@ -15605,6 +15674,36 @@ export type ListAutoDispatchChangesResponses = {
 };
 
 export type ListAutoDispatchChangesResponse = ListAutoDispatchChangesResponses[keyof ListAutoDispatchChangesResponses];
+
+export type GetAutoDispatchShadowReportData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Số ngày gần nhất (1–31, mặc định 14)
+         */
+        days?: number;
+    };
+    url: '/api/v1/fulfillment-auto-dispatch/shadow-report';
+};
+
+export type GetAutoDispatchShadowReportErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetAutoDispatchShadowReportError = GetAutoDispatchShadowReportErrors[keyof GetAutoDispatchShadowReportErrors];
+
+export type GetAutoDispatchShadowReportResponses = {
+    /**
+     * getAutoDispatchShadowReport
+     */
+    200: AutoDispatchShadowReport;
+};
+
+export type GetAutoDispatchShadowReportResponse = GetAutoDispatchShadowReportResponses[keyof GetAutoDispatchShadowReportResponses];
 
 export type WebCatalogProductsData = {
     body?: never;

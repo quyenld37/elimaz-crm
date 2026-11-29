@@ -1,6 +1,6 @@
 // API giả (fetch) cho test vitest của màn Tự gửi hãng (Task 580). Chỉ test nhập tệp này.
 import { vi } from "vitest";
-import type { AutoDispatchChange, AutoDispatchSettings, Grant, Me } from "../../api";
+import type { AutoDispatchChange, AutoDispatchSettings, AutoDispatchShadowReport, Grant, Me } from "../../api";
 import { NOT_FOUND, bodyOf, renderScreens, reply, type Write } from "../../app/screenTestkit";
 import { screens } from "./route";
 
@@ -62,22 +62,47 @@ export function defaults(): AutoDispatchSettings {
   };
 }
 
+const zeroDay = { date: "", matchSend: 0, matchHold: 0, wrongSend: 0, overHold: 0, pending: 0, resolved: 0 };
+
+export function emptyShadow(): AutoDispatchShadowReport {
+  return {
+    days: [],
+    total: zeroDay,
+    overHoldRules: [],
+    sentHours: [],
+    ready: false,
+    notReadyReasons: ["mới có 0 ngày có đơn, cần ≥ 7 ngày"],
+    requiredMatchRateBp: 9800,
+    requiredDays: 7,
+    requiredResolved: 30,
+  };
+}
+
 export interface Fake {
   grants: Grant[];
   settings: AutoDispatchSettings;
   changes: AutoDispatchChange[];
+  shadow: AutoDispatchShadowReport;
   replies: { status: number; body: unknown }[];
   writes: Write[];
 }
 
 export function installFake(): Fake {
-  const fake: Fake = { grants: grantsOf(...MANAGER), settings: defaults(), changes: [], replies: [], writes: [] };
+  const fake: Fake = {
+    grants: grantsOf(...MANAGER),
+    settings: defaults(),
+    changes: [],
+    shadow: emptyShadow(),
+    replies: [],
+    writes: [],
+  };
   const handle = async (req: Request): Promise<Response> => {
     const url = new URL(req.url);
     if (req.method === "GET") {
       if (url.pathname === "/api/v1/me")
         return reply({ userId: "u1", email: "a@elimaz.vn", grants: fake.grants } satisfies Me);
       if (url.pathname === "/api/v1/fulfillment-auto-dispatch/settings") return reply(fake.settings);
+      if (url.pathname === "/api/v1/fulfillment-auto-dispatch/shadow-report") return reply(fake.shadow);
       if (url.pathname === "/api/v1/fulfillment-auto-dispatch/changes") {
         const before = Number(url.searchParams.get("beforeVersion") ?? "0");
         const rows = fake.changes.filter((c) => before === 0 || c.versionAfter < before);

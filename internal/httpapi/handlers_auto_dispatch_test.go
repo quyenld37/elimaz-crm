@@ -120,3 +120,31 @@ func adHistory(t *testing.T, e *m3Env) {
 		t.Errorf("audit: mong 3 dòng, có %d", n)
 	}
 }
+
+// Báo cáo chạy thử bóng (Task 585): Kho 403; Quản lý đọc được; chưa có đơn → không ngày nào, chưa ready kèm lý do và
+// ngưỡng bật thật; days ngoài 1–31 dùng mặc định thay vì lỗi.
+func TestAutoDispatchShadowReportAPI(t *testing.T) {
+	t.Parallel()
+	e := newM3Env(t)
+	const path = "/api/v1/fulfillment-auto-dispatch/shadow-report"
+	if code, _ := e.send(http.MethodGet, path, m3Warehouse, ""); code != http.StatusForbidden {
+		t.Fatalf("Kho đọc: mong 403, có %d", code)
+	}
+	for _, q := range []string{"", "?days=1", "?days=31", "?days=0", "?days=99"} {
+		code, got := e.send(http.MethodGet, path+q, m3Manager, "")
+		if q == "?days=0" || q == "?days=99" {
+			if code != http.StatusBadRequest && code != http.StatusUnprocessableEntity {
+				t.Fatalf("%s: mong lỗi tham số, có %d %v", q, code, got)
+			}
+			continue
+		}
+		days, _ := got["days"].([]any)
+		total, _ := got["total"].(map[string]any)
+		why, _ := got["notReadyReasons"].([]any)
+		if code != http.StatusOK || len(days) != 0 || got["ready"] != false || len(why) == 0 ||
+			total["resolved"] != float64(0) || total["matchRateBp"] != nil ||
+			got["requiredMatchRateBp"] != float64(9800) || got["requiredDays"] != float64(7) {
+			t.Fatalf("%s: %d %v", q, code, got)
+		}
+	}
+}
