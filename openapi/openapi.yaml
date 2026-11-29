@@ -5248,6 +5248,23 @@ paths:
                 $ref: "#/components/schemas/StuckShipmentPage"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/shipments/carrier-cancelled:
+    get:
+      operationId: listCarrierCancelledShipments
+      summary: 'Vận đơn bị hãng hủy ("HVC hủy đơn"), mới nhất trước; lọc theo phạm vi kho (Task 571)'
+      x-permission: fulfillment.read
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listCarrierCancelledShipments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CarrierCancelledShipmentPage"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/shipments/review:
     get:
       operationId: listShipmentsForReview
@@ -17575,6 +17592,40 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StuckShipment"
+        nextCursor:
+          type: string
+    CarrierCancelledShipment:
+      type: object
+      required: [shipmentId, orderId, orderCode, carrierKey, cancelledAt]
+      properties:
+        shipmentId:
+          type: string
+          format: uuid
+        orderId:
+          type: string
+          format: uuid
+        orderCode:
+          type: string
+        carrierKey:
+          type: string
+        accountName:
+          type: string
+        trackingCode:
+          type: string
+        subStatus:
+          type: string
+          description: Mã lý do hãng trả (không dữ liệu cá nhân)
+        cancelledAt:
+          type: string
+          format: date-time
+    CarrierCancelledShipmentPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CarrierCancelledShipment"
         nextCursor:
           type: string
     ShipmentReviewItem:

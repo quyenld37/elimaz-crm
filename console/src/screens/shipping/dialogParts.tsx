@@ -1,5 +1,6 @@
 // Phần chung của các hộp thoại trong khối Vận chuyển sau khi gửi (Task 134): chân hộp (Đóng + nút chính mờ khi còn lý
 // do), dòng lý do mờ và câu lỗi của lần ghi cuối.
+import { Button } from "../../ui";
 
 /** Chân hộp: "Đóng" và nút chính; why khác null thì nút mờ, lý do ở title. */
 export function DialogActions(props: {
@@ -12,18 +13,18 @@ export function DialogActions(props: {
 }) {
   return (
     <>
-      <button type="button" className="btn btn-quiet" onClick={props.onClose}>
+      <Button variant="text" onClick={props.onClose}>
         Đóng
-      </button>
-      <button
-        type="button"
-        className={props.danger === true ? "btn btn-danger" : "btn btn-dark"}
-        disabled={props.why !== null || props.pending}
+      </Button>
+      <Button
+        variant={props.danger === true ? "danger" : "primary"}
+        loading={props.pending}
+        disabled={props.why !== null}
         title={props.why ?? undefined}
         onClick={props.onSubmit}
       >
         {props.label}
-      </button>
+      </Button>
     </>
   );
 }

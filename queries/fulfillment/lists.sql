@@ -71,6 +71,23 @@ WHERE s.stuck_since IS NOT NULL
 ORDER BY s.stuck_since, s.id
 LIMIT sqlc.arg(lim)::int;
 
+-- name: ListCarrierCancelledShipments :many
+-- Một trang "HVC hủy đơn" (Task 571): vận đơn đã hủy do hãng (cancel_kind carrier_cancelled) của người bán seller_id trong
+-- phạm vi kho, mới nhất trước (last_status_at, id); after_at/after_id: con trỏ trang trước (lấy dòng cũ hơn nó).
+-- lim = cỡ trang + 1 (bên gọi biết còn trang sau).
+SELECT s.id, s.order_id, o.code AS order_code, s.carrier_key, a.name AS account_name, s.tracking_code, s.sub_status,
+       s.last_status_at
+FROM fulfillment.shipments s
+JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
+JOIN ord.orders_v o ON o.tenant_id = s.tenant_id AND o.id = s.order_id
+WHERE s.status = 'cancelled' AND s.cancel_kind = 'carrier_cancelled'
+  AND s.seller_id = @seller_id
+  AND (sqlc.arg(all_warehouses)::bool OR a.warehouse_id = ANY (sqlc.arg(warehouse_ids)::uuid[]))
+  AND (sqlc.narg(after_at)::timestamptz IS NULL
+       OR (s.last_status_at, s.id) < (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
+ORDER BY s.last_status_at DESC, s.id DESC
+LIMIT sqlc.arg(lim)::int;
+
 -- name: ListOpenAnomalies :many
 -- Một trang việc "Cần xem" (anomaly mở) của người bán seller_id trong phạm vi kho, cũ nhất trước (created_at, id); con trỏ như
 -- ListStuckShipments. detail chỉ mang mã, trạng thái, số tiền.

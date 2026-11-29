@@ -1344,6 +1344,13 @@ type Handler interface {
 	//
 	// GET /api/v1/carrier-accounts
 	ListCarrierAccounts(ctx context.Context, params ListCarrierAccountsParams) (ListCarrierAccountsRes, error)
+	// ListCarrierCancelledShipments implements listCarrierCancelledShipments operation.
+	//
+	// Vận đơn bị hãng hủy ("HVC hủy đơn"), mới nhất trước; lọc theo phạm vi kho
+	// (Task 571).
+	//
+	// GET /api/v1/shipments/carrier-cancelled
+	ListCarrierCancelledShipments(ctx context.Context, params ListCarrierCancelledShipmentsParams) (ListCarrierCancelledShipmentsRes, error)
 	// ListCategories implements listCategories operation.
 	//
 	// Mọi danh mục của shop (cả đã lưu trữ) theo cấp, vị trí, tên; màn hình dựng

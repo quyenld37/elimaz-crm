@@ -87,6 +87,80 @@ func (q *Queries) CountStuckByStatus(ctx context.Context) ([]CountStuckByStatusR
 	return items, nil
 }
 
+const listCarrierCancelledShipments = `-- name: ListCarrierCancelledShipments :many
+SELECT s.id, s.order_id, o.code AS order_code, s.carrier_key, a.name AS account_name, s.tracking_code, s.sub_status,
+       s.last_status_at
+FROM fulfillment.shipments s
+JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
+JOIN ord.orders_v o ON o.tenant_id = s.tenant_id AND o.id = s.order_id
+WHERE s.status = 'cancelled' AND s.cancel_kind = 'carrier_cancelled'
+  AND s.seller_id = $1
+  AND ($2::bool OR a.warehouse_id = ANY ($3::uuid[]))
+  AND ($4::timestamptz IS NULL
+       OR (s.last_status_at, s.id) < ($4::timestamptz, $5::uuid))
+ORDER BY s.last_status_at DESC, s.id DESC
+LIMIT $6::int
+`
+
+type ListCarrierCancelledShipmentsParams struct {
+	SellerID      uuid.UUID
+	AllWarehouses bool
+	WarehouseIds  []uuid.UUID
+	AfterAt       pgtype.Timestamptz
+	AfterID       pgtype.UUID
+	Lim           int32
+}
+
+type ListCarrierCancelledShipmentsRow struct {
+	ID           uuid.UUID
+	OrderID      uuid.UUID
+	OrderCode    string
+	CarrierKey   string
+	AccountName  string
+	TrackingCode pgtype.Text
+	SubStatus    string
+	LastStatusAt time.Time
+}
+
+// Một trang "HVC hủy đơn" (Task 571): vận đơn đã hủy do hãng (cancel_kind carrier_cancelled) của người bán seller_id trong
+// phạm vi kho, mới nhất trước (last_status_at, id); after_at/after_id: con trỏ trang trước (lấy dòng cũ hơn nó).
+// lim = cỡ trang + 1 (bên gọi biết còn trang sau).
+func (q *Queries) ListCarrierCancelledShipments(ctx context.Context, arg ListCarrierCancelledShipmentsParams) ([]ListCarrierCancelledShipmentsRow, error) {
+	rows, err := q.db.Query(ctx, listCarrierCancelledShipments,
+		arg.SellerID,
+		arg.AllWarehouses,
+		arg.WarehouseIds,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCarrierCancelledShipmentsRow{}
+	for rows.Next() {
+		var i ListCarrierCancelledShipmentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderID,
+			&i.OrderCode,
+			&i.CarrierKey,
+			&i.AccountName,
+			&i.TrackingCode,
+			&i.SubStatus,
+			&i.LastStatusAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOpenAnomalies = `-- name: ListOpenAnomalies :many
 SELECT x.id, x.shipment_id, s.order_id, o.code AS order_code, x.kind, x.detail, x.created_at
 FROM fulfillment.shipment_anomalies x

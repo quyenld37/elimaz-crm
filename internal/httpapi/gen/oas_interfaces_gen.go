@@ -773,6 +773,10 @@ type ListCarrierAccountsRes interface {
 	listCarrierAccountsRes()
 }
 
+type ListCarrierCancelledShipmentsRes interface {
+	listCarrierCancelledShipmentsRes()
+}
+
 type ListCategoriesRes interface {
 	listCategoriesRes()
 }

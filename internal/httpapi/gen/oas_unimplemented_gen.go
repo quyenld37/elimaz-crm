@@ -1931,6 +1931,16 @@ func (UnimplementedHandler) ListCarrierAccounts(ctx context.Context, params List
 	return r, ht.ErrNotImplemented
 }
 
+// ListCarrierCancelledShipments implements listCarrierCancelledShipments operation.
+//
+// Vận đơn bị hãng hủy ("HVC hủy đơn"), mới nhất trước; lọc theo phạm vi kho
+// (Task 571).
+//
+// GET /api/v1/shipments/carrier-cancelled
+func (UnimplementedHandler) ListCarrierCancelledShipments(ctx context.Context, params ListCarrierCancelledShipmentsParams) (r ListCarrierCancelledShipmentsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListCategories implements listCategories operation.
 //
 // Mọi danh mục của shop (cả đã lưu trữ) theo cấp, vị trí, tên; màn hình dựng

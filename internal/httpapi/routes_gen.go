@@ -366,6 +366,7 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/returns/{returnId}/close", OperationID: "closeReturn", Permission: "order.return", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/returns/{returnId}/receive", OperationID: "receiveReturn", Permission: "order.return.receive", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/shipment-anomalies/{id}/resolve", OperationID: "resolveShipmentAnomaly", Permission: "fulfillment.correct", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/shipments/carrier-cancelled", OperationID: "listCarrierCancelledShipments", Permission: "fulfillment.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/shipments/review", OperationID: "listShipmentsForReview", Permission: "fulfillment.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/shipments/stuck", OperationID: "listStuckShipments", Permission: "fulfillment.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/shipments/{id}", OperationID: "getShipment", Permission: "fulfillment.read", Auth: "access"},

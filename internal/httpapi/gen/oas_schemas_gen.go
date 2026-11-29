@@ -5815,6 +5815,127 @@ func (s *CarrierAccountStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/CarrierCancelledShipment
+type CarrierCancelledShipment struct {
+	ShipmentId   uuid.UUID `json:"shipmentId"`
+	OrderId      uuid.UUID `json:"orderId"`
+	OrderCode    string    `json:"orderCode"`
+	CarrierKey   string    `json:"carrierKey"`
+	AccountName  OptString `json:"accountName"`
+	TrackingCode OptString `json:"trackingCode"`
+	// Mã lý do hãng trả (không dữ liệu cá nhân).
+	SubStatus   OptString `json:"subStatus"`
+	CancelledAt time.Time `json:"cancelledAt"`
+}
+
+// GetShipmentId returns the value of ShipmentId.
+func (s *CarrierCancelledShipment) GetShipmentId() uuid.UUID {
+	return s.ShipmentId
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *CarrierCancelledShipment) GetOrderId() uuid.UUID {
+	return s.OrderId
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *CarrierCancelledShipment) GetOrderCode() string {
+	return s.OrderCode
+}
+
+// GetCarrierKey returns the value of CarrierKey.
+func (s *CarrierCancelledShipment) GetCarrierKey() string {
+	return s.CarrierKey
+}
+
+// GetAccountName returns the value of AccountName.
+func (s *CarrierCancelledShipment) GetAccountName() OptString {
+	return s.AccountName
+}
+
+// GetTrackingCode returns the value of TrackingCode.
+func (s *CarrierCancelledShipment) GetTrackingCode() OptString {
+	return s.TrackingCode
+}
+
+// GetSubStatus returns the value of SubStatus.
+func (s *CarrierCancelledShipment) GetSubStatus() OptString {
+	return s.SubStatus
+}
+
+// GetCancelledAt returns the value of CancelledAt.
+func (s *CarrierCancelledShipment) GetCancelledAt() time.Time {
+	return s.CancelledAt
+}
+
+// SetShipmentId sets the value of ShipmentId.
+func (s *CarrierCancelledShipment) SetShipmentId(val uuid.UUID) {
+	s.ShipmentId = val
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *CarrierCancelledShipment) SetOrderId(val uuid.UUID) {
+	s.OrderId = val
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *CarrierCancelledShipment) SetOrderCode(val string) {
+	s.OrderCode = val
+}
+
+// SetCarrierKey sets the value of CarrierKey.
+func (s *CarrierCancelledShipment) SetCarrierKey(val string) {
+	s.CarrierKey = val
+}
+
+// SetAccountName sets the value of AccountName.
+func (s *CarrierCancelledShipment) SetAccountName(val OptString) {
+	s.AccountName = val
+}
+
+// SetTrackingCode sets the value of TrackingCode.
+func (s *CarrierCancelledShipment) SetTrackingCode(val OptString) {
+	s.TrackingCode = val
+}
+
+// SetSubStatus sets the value of SubStatus.
+func (s *CarrierCancelledShipment) SetSubStatus(val OptString) {
+	s.SubStatus = val
+}
+
+// SetCancelledAt sets the value of CancelledAt.
+func (s *CarrierCancelledShipment) SetCancelledAt(val time.Time) {
+	s.CancelledAt = val
+}
+
+// Ref: #/components/schemas/CarrierCancelledShipmentPage
+type CarrierCancelledShipmentPage struct {
+	Items      []CarrierCancelledShipment `json:"items"`
+	NextCursor OptString                  `json:"nextCursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *CarrierCancelledShipmentPage) GetItems() []CarrierCancelledShipment {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *CarrierCancelledShipmentPage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *CarrierCancelledShipmentPage) SetItems(val []CarrierCancelledShipment) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *CarrierCancelledShipmentPage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*CarrierCancelledShipmentPage) listCarrierCancelledShipmentsRes() {}
+
 // Việc adapter của hãng làm được (fulfillment.Capabilities).
 // Ref: #/components/schemas/CarrierCapabilities
 type CarrierCapabilities struct {
@@ -16412,6 +16533,7 @@ func (*ErrorStatusCode) listBirthdayTodoRes()              {}
 func (*ErrorStatusCode) listCallbackTasksRes()             {}
 func (*ErrorStatusCode) listCampaignTargetsRes()           {}
 func (*ErrorStatusCode) listCarrierAccountsRes()           {}
+func (*ErrorStatusCode) listCarrierCancelledShipmentsRes() {}
 func (*ErrorStatusCode) listCategoriesRes()                {}
 func (*ErrorStatusCode) listChannelAccountsRes()           {}
 func (*ErrorStatusCode) listCodDiscrepanciesRes()          {}

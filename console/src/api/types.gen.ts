@@ -4188,6 +4188,25 @@ export type StuckShipmentPage = {
     nextCursor?: string;
 };
 
+export type CarrierCancelledShipment = {
+    shipmentId: string;
+    orderId: string;
+    orderCode: string;
+    carrierKey: string;
+    accountName?: string;
+    trackingCode?: string;
+    /**
+     * Mã lý do hãng trả (không dữ liệu cá nhân)
+     */
+    subStatus?: string;
+    cancelledAt: string;
+};
+
+export type CarrierCancelledShipmentPage = {
+    items: Array<CarrierCancelledShipment>;
+    nextCursor?: string;
+};
+
 export type ShipmentReviewItem = {
     anomalyId: string;
     shipmentId: string;
@@ -14707,6 +14726,37 @@ export type ListStuckShipmentsResponses = {
 };
 
 export type ListStuckShipmentsResponse = ListStuckShipmentsResponses[keyof ListStuckShipmentsResponses];
+
+export type ListCarrierCancelledShipmentsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/shipments/carrier-cancelled';
+};
+
+export type ListCarrierCancelledShipmentsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListCarrierCancelledShipmentsError = ListCarrierCancelledShipmentsErrors[keyof ListCarrierCancelledShipmentsErrors];
+
+export type ListCarrierCancelledShipmentsResponses = {
+    /**
+     * listCarrierCancelledShipments
+     */
+    200: CarrierCancelledShipmentPage;
+};
+
+export type ListCarrierCancelledShipmentsResponse = ListCarrierCancelledShipmentsResponses[keyof ListCarrierCancelledShipmentsResponses];
 
 export type ListShipmentsForReviewData = {
     body?: never;

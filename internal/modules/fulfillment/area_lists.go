@@ -323,6 +323,58 @@ func (s *Service) ListStuck(ctx context.Context, tx pgx.Tx, f StuckFilter) ([]St
 	return out, next, nil
 }
 
+// CarrierCancelledFilter là trang "HVC hủy đơn" cần đọc (phạm vi người bán, kho, con trỏ, cỡ trang như StuckFilter).
+type CarrierCancelledFilter struct {
+	SellerID      uuid.UUID
+	AllWarehouses bool
+	WarehouseIDs  []uuid.UUID
+	Cursor        string
+	Limit         int
+}
+
+// CarrierCancelledShipment là một dòng "HVC hủy đơn": chỉ mã, hãng, mốc giờ (không địa chỉ, không tên khách).
+type CarrierCancelledShipment struct {
+	ShipmentID, OrderID                          uuid.UUID
+	OrderCode, CarrierKey, AccountName, Tracking string
+	// SubStatus là mã lý do hãng trả (không dữ liệu cá nhân), có thể rỗng.
+	SubStatus   string
+	CancelledAt time.Time
+}
+
+// ListCarrierCancelled trả một trang vận đơn đã bị hãng hủy (cancel_kind carrier_cancelled), mới nhất trước, và con trỏ
+// trang sau ("" khi hết); tx của bên gọi (tenancy.WithTenant). Con trỏ hỏng → ErrInvalidPage.
+func (s *Service) ListCarrierCancelled(ctx context.Context, tx pgx.Tx, f CarrierCancelledFilter) ([]CarrierCancelledShipment, string, error) {
+	after, err := parseListCursor(f.Cursor)
+	if err != nil {
+		return nil, "", err
+	}
+	limit := pageLimit(f.Limit)
+	p := store.ListCarrierCancelledShipmentsParams{
+		SellerID: f.SellerID, AllWarehouses: f.AllWarehouses, WarehouseIds: f.WarehouseIDs,
+		Lim: int32(limit + 1), //nolint:gosec // limit ≤ listMax
+	}
+	p.AfterAt, p.AfterID = cursorAfter(after)
+	rows, err := store.New(tx).ListCarrierCancelledShipments(ctx, p)
+	if err != nil {
+		return nil, "", fmt.Errorf("đọc đơn hãng hủy: %w", err)
+	}
+	next := ""
+	if len(rows) > limit {
+		rows = rows[:limit]
+		last := rows[limit-1]
+		next = lists.Cursor{At: last.LastStatusAt.UTC(), ID: last.ID}.String()
+	}
+	out := make([]CarrierCancelledShipment, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, CarrierCancelledShipment{
+			ShipmentID: r.ID, OrderID: r.OrderID, OrderCode: r.OrderCode, CarrierKey: r.CarrierKey,
+			AccountName: r.AccountName, Tracking: r.TrackingCode.String,
+			SubStatus: r.SubStatus, CancelledAt: r.LastStatusAt.UTC(),
+		})
+	}
+	return out, next, nil
+}
+
 // ReviewFilter là trang Cần xem cần đọc (phạm vi kho, con trỏ, cỡ trang như StuckFilter).
 type ReviewFilter struct {
 	// SellerID: chỉ việc của vận đơn của người bán này, cả số đếm (ADR-29; bắt buộc).
