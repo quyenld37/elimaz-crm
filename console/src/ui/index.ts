@@ -13,6 +13,7 @@ export {
   Money,
   ProductThumb,
   Progress,
+  RemovableChip,
   StatTile,
   StatTiles,
   StatusChip,
@@ -77,7 +78,7 @@ export { Tabs } from "./Tabs";
 export type { TabItem, TabsProps } from "./Tabs";
 export { FilterBar } from "./FilterBar";
 export type { FilterBarProps, FilterChip } from "./FilterBar";
-export { SaveBar } from "./SaveBar";
+export { ActionBar, SaveBar } from "./SaveBar";
 export type { SaveBarProps } from "./SaveBar";
 export { Steps } from "./Steps";
 export { FileDrop, ImageUpload } from "./FileDrop";

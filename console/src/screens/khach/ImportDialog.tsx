@@ -3,7 +3,7 @@
 // → completeUpload → startCustomerImport), kết quả (hỏi lại getCustomerImport tới khi xong). Kết quả chỉ có số đếm và lỗi
 // theo dòng, cột, mã lỗi: máy chủ không trả giá trị ô, màn cũng không đọc tệp. Mọi đường ghi qua useWriteAction.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   completeUpload,
   createUpload,
@@ -17,17 +17,15 @@ import {
 import { errorMessage, unwrap } from "../../app/errors";
 import { useAbortOnUnmount, useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { POLL_MS, XLSX_TYPE, checkLocalFile, fileNameFrom, fmtInt, rowText } from "../imports/importRules";
+import { MAX_BYTES, POLL_MS, XLSX_TYPE, fileNameFrom, fmtInt, rowText } from "../imports/importRules";
 import { xhrPut } from "../products/useUpload";
-import { Button, DataTable, Dialog, Notice, Steps } from "../../ui";
+import { Button, DataTable, Dialog, FileDrop, Notice, Steps } from "../../ui";
 import { headers, reloadCustomers } from "./customerData";
 import { importErrorText } from "./customerRules";
 import "../imports/imports.css";
 
 const PURPOSE = "customer_import";
-const ACCEPT = `.xlsx,${XLSX_TYPE}`;
 const STEPS = ["Tải mẫu", "Chọn tệp", "Kết quả"] as const;
-const TEXT_NOT_XLSX = "Chỉ nhận tệp Excel .xlsx (lưu lại từ tệp mẫu), tối đa 5 MB.";
 const TEXT_UPLOAD_INCOMPLETE = "Tải lên chưa trọn. Chọn lại tệp để tải lên lần nữa.";
 
 type Put = (url: string, h: Readonly<Record<string, string>>, file: File, signal: AbortSignal) => Promise<void>;
@@ -94,7 +92,6 @@ export function ImportDialog({ onClose, put = xhrPut, pollMs = POLL_MS }: Import
   const [downloaded, setDownloaded] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
   const [started, setStarted] = useState<{ id: string; name: string } | null>(null);
 
   // Ba bước ghi, mỗi bước một khóa chống trùng riêng (gửi lại cùng bước thì cùng khóa).
@@ -162,8 +159,8 @@ export function ImportDialog({ onClose, put = xhrPut, pollMs = POLL_MS }: Import
 
   const pick = async (file: File | undefined) => {
     if (file === undefined || busy !== null) return;
-    if (checkLocalFile(file) !== null) {
-      setProblem(TEXT_NOT_XLSX);
+    if (file.size === 0) {
+      setProblem("Tệp trống. Chọn tệp đã điền dữ liệu.");
       return;
     }
     setProblem(null);
@@ -204,33 +201,17 @@ export function ImportDialog({ onClose, put = xhrPut, pollMs = POLL_MS }: Import
             Cột: Họ tên*, SĐT*, Ngày sinh, Tỉnh/thành, Xã/phường, Số nhà đường, Nhãn, Ghi chú. Tối đa 20.000 dòng, 5 MB.
           </p>
           <p className="hint">Cột SĐT để định dạng Văn bản (Text) trước khi dán số, để Excel không bỏ mất số 0 đầu.</p>
-          <div className="drop">
-            <p>
-              <b>{busy === null ? "Chọn tệp đã điền" : `Đang tải lên ${busy}…`}</b>
-            </p>
-            <Button
-              variant="secondary"
-              disabled={busy !== null}
-              onClick={() => {
-                fileInput.current?.click();
-              }}
-            >
-              Chọn tệp .xlsx
-            </Button>
-            <input
-              ref={fileInput}
-              type="file"
-              aria-label="Chọn tệp .xlsx"
-              accept={ACCEPT}
-              hidden
-              disabled={busy !== null}
-              onChange={(e) => {
-                const f = e.currentTarget.files?.[0];
-                e.currentTarget.value = "";
-                void pick(f);
-              }}
-            />
-          </div>
+          <FileDrop
+            label="Chọn tệp .xlsx"
+            accept={[XLSX_TYPE]}
+            extensions={[".xlsx"]}
+            maxBytes={MAX_BYTES}
+            disabled={busy !== null}
+            disabledReason={busy === null ? undefined : `Đang tải lên ${busy}…`}
+            onFiles={(files) => {
+              void pick(files[0]);
+            }}
+          />
           <p className="small muted">
             SĐT đã có trong CRM thì bỏ qua dòng đó, không ghi đè hồ sơ cũ. Nhập lại cùng tệp không tạo trùng.
           </p>

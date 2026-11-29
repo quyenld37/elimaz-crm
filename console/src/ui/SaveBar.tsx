@@ -1,6 +1,6 @@
 // Thanh lưu dính đáy màn cho form dài (Task 569, HV24, mockup mục 8). Ctrl/⌘ S lưu: luôn chặn hộp "Lưu trang" của
 // trình duyệt, nhưng chỉ chạy `onSave` khi có thay đổi, không đang lưu và không bị khóa lý do.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "./Button";
 
 export interface SaveBarProps {
@@ -14,6 +14,21 @@ export interface SaveBarProps {
   savingLabel?: string;
   /** Lưu đang bị khóa vì sao (vd. "2 ô cần sửa"): hiện cạnh nút, Ctrl/⌘ S cũng không lưu. */
   blockedReason?: string;
+  /** Nút phụ cạnh Lưu (Task 603: "Xem trước giá", "Hủy"…): đặt trước nút Lưu, màn tự khóa theo `saving`. */
+  extra?: ReactNode;
+}
+
+/**
+ * Thanh việc dính đáy cho màn không có khái niệm "chưa lưu" (Task 603: Gộp khách, Hủy/Lưu nhãn): một dòng ghi chú
+ * tùy chọn và các nút do màn đưa vào, cùng khung và cỡ nút phone với SaveBar.
+ */
+export function ActionBar({ note, children }: { note?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="ui-sb" role="region" aria-label="Thao tác">
+      {note !== undefined && <span className="ui-sb-note">{note}</span>}
+      {children}
+    </div>
+  );
 }
 
 function pad(n: number): string {
@@ -30,6 +45,7 @@ export function SaveBar({
   saveLabel = "Lưu",
   savingLabel = "Đang lưu…",
   blockedReason,
+  extra,
 }: SaveBarProps) {
   const canSave = dirty && !saving && blockedReason === undefined;
   const live = useRef({ canSave, onSave });
@@ -64,6 +80,7 @@ export function SaveBar({
           Bỏ thay đổi
         </Button>
       )}
+      {extra}
       <Button
         variant="primary"
         loading={saving}

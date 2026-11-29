@@ -15,9 +15,7 @@ import { formatMoney } from "../../products/productRules";
 import { floorPercent } from "./labels";
 import { cardKey } from "./sidePanelData";
 import { Button } from "../../../ui";
-
-/** Nhãn khách của M2 làm ô Hoàn tô đỏ (HV24). */
-const RETURNS_TAG = "Hay hoàn";
+import { RETURNS_TAG } from "../../khach/customerRules";
 
 export interface CustomerCardProps {
   card: ConversationCustomerCard;

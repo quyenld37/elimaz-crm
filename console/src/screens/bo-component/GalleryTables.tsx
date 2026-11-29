@@ -6,6 +6,9 @@ import {
   FilterBar,
   PageHeader,
   Pager,
+  ActionBar,
+  Button,
+  RemovableChip,
   SaveBar,
   StatusChip,
   Steps,
@@ -188,7 +191,15 @@ export function GalleryTables() {
           onDiscard={() => {
             setDirty(false);
           }}
+          extra={<Button>Xem trước</Button>}
         />
+        <ActionBar note="Chọn hồ sơ giữ lại">
+          <Button>Không gộp</Button>
+          <Button variant="primary">Gộp</Button>
+        </ActionBar>
+        <RemovableChip removeLabel="Bỏ nhãn VIP" onRemove={() => undefined}>
+          VIP
+        </RemovableChip>
         <Steps label="Tiến trình đơn" steps={["Tạo đơn", "Xác nhận", "Gửi hãng", "Giao xong"]} current={1} />
       </section>
     </>

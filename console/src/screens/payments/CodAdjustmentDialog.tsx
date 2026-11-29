@@ -18,11 +18,19 @@ import {
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { parseMoney } from "../products/editRules";
 import { formatMoney } from "../products/productRules";
-import { DialogNotes } from "../shipping/dialogParts";
 import { SHIPMENT_TOPIC, shipmentKey, useShipmentCod } from "../shipping/useShipment";
-import { Dialog } from "../staff/staffData";
+import {
+  Button,
+  DataTable,
+  Dialog,
+  MoneyField,
+  Notice,
+  RadioGroup,
+  Select,
+  TextField,
+  type DataColumn,
+} from "../../ui";
 import { ACCOUNTS, ACCOUNT_TEXT, TEXT_NEW_PREVIEW } from "./paymentRules";
 import { reversible, transferText } from "./codLedger";
 
@@ -47,7 +55,7 @@ interface Form {
   transferId: string;
   from: CodAccount;
   to: CodAccount;
-  amount: string;
+  amount: number | null;
   reason: string;
 }
 
@@ -59,7 +67,7 @@ function toRequest(shipmentId: string, f: Form): { req: CodAdjustmentRequest | n
     if (reason === "") return { req: null, why: "Ghi lý do điều chỉnh" };
     return { req: { shipmentId, mode: "reverse", reversesTransferId: f.transferId, reason }, why: null };
   }
-  const n = parseMoney(f.amount);
+  const n = f.amount;
   if (f.from === f.to) return { req: null, why: "Hai ngăn phải khác nhau" };
   if (n === null || n <= 0) return { req: null, why: "Nhập số tiền (đồng)" };
   if (reason === "") return { req: null, why: "Ghi lý do điều chỉnh" };
@@ -68,142 +76,92 @@ function toRequest(shipmentId: string, f: Form): { req: CodAdjustmentRequest | n
 
 function Step1({ f, set, transfers }: { f: Form; set: (p: Partial<Form>) => void; transfers: readonly CodTransfer[] }) {
   const options = reversible(transfers);
+  const accountOptions = ACCOUNTS.map((a) => ({ value: a, label: ACCOUNT_TEXT[a] }));
+  const account = (v: string) => ACCOUNTS.find((a) => a === v);
   return (
     <>
-      <div className="radios" role="radiogroup" aria-label="Cách điều chỉnh">
-        {(
-          [
-            ["reverse", "Đảo một bút toán đã ghi"],
-            ["move", "Chuyển tiền giữa hai ngăn"],
-          ] as const
-        ).map(([m, text]) => (
-          <button
-            key={m}
-            type="button"
-            role="radio"
-            className="toggle"
-            aria-checked={f.mode === m}
-            aria-pressed={f.mode === m}
-            onClick={() => {
-              set({ mode: m });
-            }}
-          >
-            {text}
-          </button>
-        ))}
-      </div>
+      <RadioGroup
+        legend="Cách điều chỉnh"
+        value={f.mode}
+        options={[
+          { value: "reverse", label: "Đảo một bút toán đã ghi" },
+          { value: "move", label: "Chuyển tiền giữa hai ngăn" },
+        ]}
+        onChange={(v) => {
+          if (v === "reverse" || v === "move") set({ mode: v });
+        }}
+      />
       {f.mode === "reverse" ? (
-        <label className="field">
-          <span>Bút toán cần đảo *</span>
-          <span className="select-wrap">
-            <select
-              aria-label="Bút toán cần đảo"
-              value={f.transferId}
-              onChange={(e) => {
-                set({ transferId: e.target.value });
-              }}
-            >
-              <option value="">Chọn bút toán</option>
-              {options.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {transferText(t)}
-                </option>
-              ))}
-            </select>
-          </span>
-        </label>
-      ) : (
-        <>
-          {(["from", "to"] as const).map((k) => (
-            <label key={k} className="field">
-              <span>{k === "from" ? "Từ ngăn" : "Sang ngăn"}</span>
-              <span className="select-wrap">
-                <select
-                  aria-label={k === "from" ? "Từ ngăn" : "Sang ngăn"}
-                  value={f[k]}
-                  onChange={(e) => {
-                    const v = ACCOUNTS.find((a) => a === e.target.value);
-                    if (v !== undefined) set(k === "from" ? { from: v } : { to: v });
-                  }}
-                >
-                  {ACCOUNTS.map((a) => (
-                    <option key={a} value={a}>
-                      {ACCOUNT_TEXT[a]}
-                    </option>
-                  ))}
-                </select>
-              </span>
-            </label>
-          ))}
-          <label className="field">
-            <span>Số tiền *</span>
-            <input
-              className="input"
-              inputMode="numeric"
-              aria-label="Số tiền"
-              value={f.amount}
-              onChange={(e) => {
-                set({ amount: e.target.value });
-              }}
-            />
-          </label>
-        </>
-      )}
-      <label className="field">
-        <span>Lý do *</span>
-        <input
-          className="input"
-          maxLength={500}
-          aria-label="Lý do"
-          value={f.reason}
-          onChange={(e) => {
-            set({ reason: e.target.value });
+        <Select
+          label="Bút toán cần đảo"
+          required
+          placeholder="Chọn bút toán"
+          value={f.transferId}
+          options={options.map((t) => ({ value: t.id, label: transferText(t) }))}
+          onChange={(v) => {
+            set({ transferId: v });
           }}
         />
-      </label>
+      ) : (
+        <>
+          <Select
+            label="Từ ngăn"
+            value={f.from}
+            options={accountOptions}
+            onChange={(v) => {
+              const a = account(v);
+              if (a !== undefined) set({ from: a });
+            }}
+          />
+          <Select
+            label="Sang ngăn"
+            value={f.to}
+            options={accountOptions}
+            onChange={(v) => {
+              const a = account(v);
+              if (a !== undefined) set({ to: a });
+            }}
+          />
+          <MoneyField
+            label="Số tiền"
+            required
+            value={f.amount}
+            onChange={(v) => {
+              set({ amount: v });
+            }}
+          />
+        </>
+      )}
+      <TextField
+        label="Lý do"
+        required
+        maxLength={500}
+        value={f.reason}
+        onChange={(v) => {
+          set({ reason: v });
+        }}
+      />
     </>
   );
 }
 
 function Step2({ p, fresh }: { p: CodAdjustmentPreview; fresh: boolean }) {
   const changed = ACCOUNTS.filter((a) => p.before[BAL_KEY[a]] !== p.after[BAL_KEY[a]]);
+  const columns: DataColumn<CodAccount>[] = [
+    { key: "account", header: "Ngăn", cell: (a) => ACCOUNT_TEXT[a] },
+    { key: "before", header: "Trước", align: "right", cell: (a) => signed(p.before[BAL_KEY[a]]) },
+    { key: "after", header: "Sau", align: "right", cell: (a) => signed(p.after[BAL_KEY[a]]) },
+  ];
   return (
     <>
-      {fresh && (
-        <div className="box box-soft small" role="status">
-          {TEXT_NEW_PREVIEW} Xem lại trước khi xác nhận.
-        </div>
-      )}
-      <div className="tbl-frame">
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th>Ngăn</th>
-              <th className="r">Trước</th>
-              <th className="r">Sau</th>
-            </tr>
-          </thead>
-          <tbody>
-            {changed.map((a) => (
-              <tr key={a}>
-                <td className="lead">{ACCOUNT_TEXT[a]}</td>
-                <td data-label="Trước" className="r">
-                  <span className="money">{signed(p.before[BAL_KEY[a]])}</span>
-                </td>
-                <td data-label="Sau" className="r">
-                  <span className="money">{signed(p.after[BAL_KEY[a]])}</span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {fresh && <Notice tone="info">{TEXT_NEW_PREVIEW} Xem lại trước khi xác nhận.</Notice>}
+      <DataTable caption="Số dư các ngăn đổi" columns={columns} rows={changed} rowKey={(a) => a} />
       {p.warnings.map((w) => (
-        <div key={w} className="box box-err small">
+        <Notice key={w} tone="err">
           {`${w}. Kiểm lại số tiền; vẫn xác nhận được nếu đúng.`}
-        </div>
+        </Notice>
       ))}
-      <p className="hint">Ghi một bút toán điều chỉnh hai vế, kèm lý do và người làm. Không xóa bút toán cũ.</p>
+      <p className="ui-hint">Ghi một bút toán điều chỉnh hai vế, kèm lý do và người làm. Không xóa bút toán cũ.</p>
     </>
   );
 }
@@ -216,7 +174,7 @@ export function CodAdjustmentDialog({ s, orderCode, onClose }: CodAdjustmentDial
     transferId: "",
     from: "carrier_holding",
     to: "carrier_fee",
-    amount: "",
+    amount: null,
     reason: "",
   });
   const [preview, setPreview] = useState<{ p: CodAdjustmentPreview; req: CodAdjustmentRequest } | null>(null);
@@ -253,31 +211,29 @@ export function CodAdjustmentDialog({ s, orderCode, onClose }: CodAdjustmentDial
   const where = `${s.accountName ?? s.carrierKey} ${s.trackingCode ?? s.code}`;
   return (
     <Dialog
+      open
       title={`Điều chỉnh COD · ${orderCode}`}
       closeButton
       onClose={onClose}
+      busy={busy}
       footer={
         preview === null ? (
           <>
-            <button type="button" className="btn btn-quiet" onClick={onClose}>
-              Đóng
-            </button>
-            <button
-              type="button"
-              className="btn btn-dark"
+            <Button onClick={onClose}>Đóng</Button>
+            <Button
+              variant="primary"
               disabled={req === null || busy}
+              loading={look.pending}
               onClick={() => {
                 if (req !== null) void runPreview(req, false);
               }}
             >
               Xem trước
-            </button>
+            </Button>
           </>
         ) : (
           <>
-            <button
-              type="button"
-              className="btn btn-quiet"
+            <Button
               disabled={busy}
               onClick={() => {
                 setPreview(null);
@@ -286,19 +242,19 @@ export function CodAdjustmentDialog({ s, orderCode, onClose }: CodAdjustmentDial
               }}
             >
               Quay lại
-            </button>
-            <button type="button" className="btn btn-dark" disabled={busy} onClick={() => void confirm()}>
+            </Button>
+            <Button variant="primary" disabled={busy} loading={save.pending} onClick={() => void confirm()}>
               Xác nhận điều chỉnh
-            </button>
+            </Button>
           </>
         )
       }
     >
       {preview === null ? (
         <>
-          <p className="small muted">{`Bước 1/2 · ${where}`}</p>
+          <p className="ui-hint">{`Bước 1/2 · ${where}`}</p>
           {cod.isError ? (
-            <div className="box box-err small">{errorMessage(cod.error)}</div>
+            <Notice tone="err">{errorMessage(cod.error)}</Notice>
           ) : (
             <Step1
               f={f}
@@ -308,13 +264,14 @@ export function CodAdjustmentDialog({ s, orderCode, onClose }: CodAdjustmentDial
               transfers={cod.data?.transfers ?? []}
             />
           )}
-          <DialogNotes why={why} message={look.message} />
+          {why !== null && <p className="ui-hint">{why}</p>}
+          {look.message !== null && <Notice tone="err">{look.message}</Notice>}
         </>
       ) : (
         <>
-          <p className="small muted">{`Bước 2/2 · chưa ghi gì · ${where}`}</p>
+          <p className="ui-hint">{`Bước 2/2 · chưa ghi gì · ${where}`}</p>
           <Step2 p={preview.p} fresh={fresh} />
-          <DialogNotes why={null} message={save.message ?? look.message} />
+          {(save.message ?? look.message) !== null && <Notice tone="err">{save.message ?? look.message}</Notice>}
         </>
       )}
     </Dialog>

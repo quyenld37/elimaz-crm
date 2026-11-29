@@ -27,10 +27,10 @@ import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { formatMoney } from "../products/productRules";
-import { DateTimeField } from "../web-campaigns/CampaignEditor";
 import {
   Button,
   DataTable,
+  DateTimeField,
   Dialog,
   FormDialog,
   Notice,
@@ -254,6 +254,7 @@ export function SaleFormDialog(o: DialogProps & { sale?: FlashSaleSummary; onDon
         />
         <div className="grid-f">
           <DateTimeField
+            required
             label="Giờ mở (giờ VN)"
             value={d.start}
             error={shown(errors.start, d.start)}
@@ -262,6 +263,7 @@ export function SaleFormDialog(o: DialogProps & { sale?: FlashSaleSummary; onDon
             }}
           />
           <DateTimeField
+            required
             label="Giờ đóng (giờ VN)"
             value={d.end}
             error={shown(errors.end, d.end)}

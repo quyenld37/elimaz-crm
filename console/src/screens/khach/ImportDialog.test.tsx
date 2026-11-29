@@ -53,7 +53,14 @@ describe("Nhập khách từ Excel", () => {
     fireEvent.change(within(dlg).getByLabelText("Chọn tệp .xlsx"), {
       target: { files: [new File(["a"], "khach.csv", { type: "text/csv" })] },
     });
-    expect(within(dlg).getByText(/Chỉ nhận tệp Excel \.xlsx/)).toBeTruthy();
+    expect(within(dlg).getByText("khach.csv: Chỉ nhận Excel")).toBeTruthy();
+    expect(fake.writes).toHaveLength(0);
+  });
+
+  it("tệp .xlsx rỗng: báo ngay, không tải lên", () => {
+    const dlg = show();
+    fireEvent.change(within(dlg).getByLabelText("Chọn tệp .xlsx"), { target: { files: [xlsx("rong.xlsx", 0)] } });
+    expect(within(dlg).getByText(/Tệp trống/)).toBeTruthy();
     expect(fake.writes).toHaveLength(0);
   });
 

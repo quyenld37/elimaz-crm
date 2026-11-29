@@ -5,7 +5,7 @@
 // Gửi revision đã đọc; 409 version_conflict giữ nguyên form và mời mở bản mới ở tab khác. Chiến dịch đang bật không
 // sửa được (máy chủ trả campaign_running): form khóa, nút Tạm dừng và sửa. Không promotion.manage: form chỉ đọc.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useLocation, useNavigate, useParams } from "react-router";
 import {
@@ -24,10 +24,11 @@ import { queryKey } from "../../app/queryClient";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { formatMoney } from "../products/productRules";
 import {
+  ActionBar,
   Button,
   Checkbox,
   DataTable,
-  FieldShell,
+  DateTimeField,
   IconButton,
   LoadingState,
   Notice,
@@ -82,32 +83,6 @@ const LIST = "/khuyen-mai/chien-dich";
 
 const isCode = (e: unknown, code: string) => e instanceof ApiError && e.code === code;
 const asScope = (v: string): WebCampaignScope => SCOPES.find((s) => s === v) ?? "categories";
-
-/** Ô ngày giờ (datetime-local, giờ Việt Nam) trong khung ô của ui/: nhãn, dấu *, lỗi dưới ô. */
-export function DateTimeField(o: {
-  label: string;
-  value: string;
-  error?: string | undefined;
-  onChange: (v: string) => void;
-}) {
-  const id = useId();
-  return (
-    <FieldShell id={id} label={o.label} required {...(o.error === undefined ? {} : { error: o.error })}>
-      <div className={o.error === undefined ? "ui-inp" : "ui-inp ui-inp-bad"}>
-        <input
-          id={id}
-          className="ui-ctl num"
-          type="datetime-local"
-          value={o.value}
-          aria-invalid={o.error === undefined ? undefined : true}
-          onChange={(e) => {
-            o.onChange(e.target.value);
-          }}
-        />
-      </div>
-    </FieldShell>
-  );
-}
 
 function TargetPicker(o: {
   scope: Exclude<WebCampaignScope, "all">;
@@ -493,6 +468,7 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
             )}
             <div className="grid-f">
               <DateTimeField
+                required
                 label="Bắt đầu (giờ Việt Nam)"
                 value={draft.start}
                 error={errors.start}
@@ -501,6 +477,7 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
                 }}
               />
               <DateTimeField
+                required
                 label="Kết thúc (giờ Việt Nam)"
                 value={draft.end}
                 error={errors.end}
@@ -527,12 +504,15 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
           </fieldset>
           {otherError !== null && <Notice tone="err">{otherError}</Notice>}
           {previewAction.message !== null && !conflict && <Notice tone="err">{previewAction.message}</Notice>}
-          <div className="savebar">
-            {saved && (
-              <span className="small" role="status">
-                Đã lưu.
-              </span>
-            )}
+          <ActionBar
+            note={
+              saved ? (
+                <span className="small" role="status">
+                  Đã lưu.
+                </span>
+              ) : undefined
+            }
+          >
             <Button variant="text" to={LIST}>
               {locked ? "Quay lại" : "Hủy"}
             </Button>
@@ -546,7 +526,7 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
                 </Button>
               </>
             )}
-          </div>
+          </ActionBar>
         </section>
         <aside className="stack">
           <PreviewCard preview={preview} base={base} stale={stale} />
