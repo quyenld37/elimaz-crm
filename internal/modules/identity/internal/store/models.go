@@ -1953,6 +1953,7 @@ type OrdOrder struct {
 	WebQuote           []byte
 	SubmittedVia       pgtype.Text
 	WebShipping        []byte
+	EditedFields       []string
 }
 
 type OrdOrderCampaignLinesV struct {
