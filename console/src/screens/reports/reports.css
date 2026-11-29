@@ -411,3 +411,39 @@
   font-size: 16px;
   margin: 0;
 }
+
+/* Task 591: ô tóm tắt Báo cáo đơn (5 ô), biểu đồ giờ, khối Bán chạy có ảnh. */
+.rp .kpis.is-5 {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.rp .hour-chart svg,
+.rp section[aria-label="Tóm tắt kỳ"] svg {
+  display: block;
+  max-width: 100%;
+}
+.rp .top-product {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  min-width: 0;
+}
+.rp .top-name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.rp .top-name .nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 420px;
+}
+@media (max-width: 759px) {
+  .rp .top-name .nm {
+    max-width: 200px;
+  }
+}
+.rp .avail.is-low {
+  color: var(--buy);
+  font-weight: 600;
+}

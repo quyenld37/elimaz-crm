@@ -4,7 +4,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, vi } from "vitest";
-import type { Grant, Me, ReportRun, SalesDashboardReport, SalesOrdersDrilldownItem, Todo } from "../../api";
+import type {
+  Grant,
+  Me,
+  ProductListItem,
+  ReportRun,
+  SalesBestSellerRow,
+  SalesDashboardHourRow,
+  SalesDashboardReport,
+  SalesOrdersDrilldownItem,
+  Todo,
+  Warehouse,
+} from "../../api";
 import { onRealtimeChanged } from "../../app/queryClient";
 import { NOT_FOUND, ORDER_PAGE, bodyOf, page, renderScreens, reply, type Write } from "../../app/screenTestkit";
 import { screens } from "./route";
@@ -37,6 +48,100 @@ export const DASH: SalesDashboardReport = {
   byDay: [],
 };
 
+const hex = (n: number) => n.toString(16).padStart(12, "0");
+
+/** 24 giờ VN: doanh số theo giờ của `vals` (giờ không nêu = 0); mỗi giờ có doanh số thì có 1 đơn. */
+export const hoursOf = (vals: Record<number, number>): SalesDashboardHourRow[] =>
+  Array.from({ length: 24 }, (_, hour) => ({
+    hour,
+    active: amounts(vals[hour] === undefined ? 0 : 1, vals[hour] ?? 0),
+  }));
+
+/** Hôm nay (tới 14h) so với hôm qua, đúng hình mockup man-chinh.html; tổng hôm nay 1.910.000. */
+export const DASH_HOURS: SalesDashboardReport = {
+  ...DASH,
+  byHour: hoursOf({ 8: 100000, 9: 300000, 10: 600000, 11: 410000, 14: 500000 }),
+  previous: {
+    period: { from: "2026-11-26", to: "2026-11-26" },
+    placed: amounts(10, 1900000),
+    active: amounts(9, 1618000),
+    cancelled: amounts(1, 282000),
+    delivered: amounts(3, 900000),
+    returned: amounts(0, 0),
+    avgGoodsAmount: 179777,
+    byHour: hoursOf({ 9: 200000, 12: 400000, 17: 700000, 20: 318000 }),
+  },
+};
+
+export const WH_ID = "0195f3b2-0000-7000-8000-00000000e001";
+export const WAREHOUSES: Warehouse[] = [
+  { id: "0195f3b2-0000-7000-8000-00000000e000", code: "OLD", name: "Kho cũ", status: "closed" },
+  { id: WH_ID, code: "HN", name: "Kho Hà Nội", status: "active" },
+];
+const pid = (n: number) => `0195f3b2-0000-7000-8000-${hex(0xe100 + n)}`;
+export const LONG_PRODUCT =
+  "Đầm suông công sở cổ vuông tay lỡ phối nút ngọc trai dáng dài qua gối màu be sữa, chất liệu lụa Hàn mềm mát";
+const cover = (n: number): SalesBestSellerRow["cover"] => ({
+  imageId: `img-${String(n)}`,
+  status: "ready",
+  variants: [{ width: 480, format: "jpeg", url: `https://img.example.test/p${String(n)}.jpg` }],
+});
+/** Mẫu bán chạy hôm nay (mockup man-chinh.html): đầm 4 cái còn 46, áo sơ mi 2 cái còn 2 (sắp hết), mẫu thứ ba mất ảnh. */
+export const BEST_TODAY: SalesBestSellerRow[] = [
+  {
+    productId: pid(1),
+    name: LONG_PRODUCT,
+    quantity: 4,
+    orders: 3,
+    goodsAmount: 1520000,
+    returnedQuantity: 0,
+    cover: cover(1),
+    available: 46,
+  },
+  {
+    productId: pid(2),
+    name: "Áo sơ mi lụa cổ đức tay dài",
+    quantity: 2,
+    orders: 2,
+    goodsAmount: 578000,
+    returnedQuantity: 0,
+    cover: cover(2),
+    available: 2,
+  },
+  {
+    productId: pid(3),
+    name: "Quần ống rộng",
+    quantity: 1,
+    orders: 1,
+    goodsAmount: 250000,
+    returnedQuantity: 0,
+    cover: { imageId: "x", status: "lost" },
+    available: -3,
+  },
+];
+const prod = (n: number, name: string, available: number, sizes: ProductListItem["sizes"]): ProductListItem => ({
+  id: pid(n),
+  code: `M${String(n)}`,
+  name,
+  status: "active",
+  categoryPath: [],
+  variantCount: 3,
+  available,
+  sizes,
+  updatedAt: "2026-11-27T01:00:00Z",
+});
+export const PRODUCTS_SIZES: ProductListItem[] = [
+  prod(1, LONG_PRODUCT, 46, [
+    { size: "S", available: 10 },
+    { size: "M", available: 30 },
+    { size: "L", available: 6 },
+  ]),
+  prod(2, "Áo sơ mi lụa cổ đức tay dài", 2, [
+    { size: "S", available: 0 },
+    { size: "M", available: 2 },
+  ]),
+];
+
 export const TODO: Todo = {
   items: [
     { kind: "callbacks", count: 5, overdue: 2 },
@@ -63,7 +168,6 @@ export const EMPTY_DASH: SalesDashboardReport = {
 export const LONG_NAME =
   "Trần Nguyễn Hoàng Bảo Bình — trưởng ca live tối thứ Bảy và Chủ nhật, phụ trách đơn đặt trước của khách Hà Nội và các tỉnh";
 
-const hex = (n: number) => n.toString(16).padStart(12, "0");
 export const orderId = (n: number) => `0195f3b2-0000-7000-8000-${hex(0xd000 + n)}`;
 
 export function orderRow(n: number, p: Partial<SalesOrdersDrilldownItem> = {}): SalesOrdersDrilldownItem {
@@ -85,6 +189,8 @@ export const OWNER: Grant[] = [
   { permission: "report.sales.read", scope: { type: "all", id: "" } },
   { permission: "report.export", scope: { type: "all", id: "" } },
 ];
+/** Chủ shop có thêm quyền đọc kho (để tính "Còn bán được" ở kho). */
+export const INVENTORY_OWNER: Grant[] = [...OWNER, { permission: "inventory.read", scope: { type: "all", id: "" } }];
 export const ONE_PAGE: Grant[] = [{ permission: "report.sales.read", scope: { type: "page", id: "p1" } }];
 
 /** Một bước trả lời của GET tổng quan; retryAfter (giây) đặt header Retry-After. */
@@ -148,6 +254,11 @@ export interface ReportsFake {
   todo: Todo | null;
   /** Số lần GET /api/v1/todo đã nhận. */
   todoCalls: number;
+  warehouses: Warehouse[];
+  /** Bán chạy hôm nay (mức mẫu); `null` = lỗi 500. */
+  best: SalesBestSellerRow[] | null;
+  /** listProducts có warehouseId (size theo kho). */
+  products: ProductListItem[];
 }
 
 export function fakeReports(p: Partial<ReportsFake> = {}): ReportsFake {
@@ -167,6 +278,9 @@ export function fakeReports(p: Partial<ReportsFake> = {}): ReportsFake {
     fileUrl: "https://files.example.test/reports/run-1.xlsx",
     todo: TODO,
     todoCalls: 0,
+    warehouses: WAREHOUSES,
+    best: BEST_TODAY,
+    products: PRODUCTS_SIZES,
     ...p,
   };
 }
@@ -194,6 +308,26 @@ export function readRoute(f: ReportsFake, path: string, q: URLSearchParams): Res
   if (path === "/api/v1/todo") {
     f.todoCalls++;
     return f.todo === null ? reply({ error: "internal", request_id: "t" }, 500) : reply(f.todo);
+  }
+  if (path === "/api/v1/inventory/warehouses") return reply(f.warehouses);
+  if (path === "/api/v1/catalog/products") {
+    f.gets.push(`${path}?${q.toString()}`);
+    return reply({ items: f.products });
+  }
+  if (path === "/api/v1/reports/sales/best-sellers") {
+    f.gets.push(`${path}?${q.toString()}`);
+    if (f.best === null) return reply({ error: "internal", request_id: "b" }, 500);
+    const limit = Number(q.get("limit") ?? "50");
+    const withStock = q.get("warehouseId") !== null;
+    const rows = f.best.slice(0, limit).map((r) => (withStock ? r : { ...r, available: undefined }));
+    return reply({
+      status: "ready",
+      period: { from: q.get("from"), to: q.get("to") },
+      level: "product",
+      basis: "placed",
+      rows,
+      totalRows: f.best.length,
+    });
   }
   if (path.startsWith("/api/v1/reports/")) f.gets.push(`${path}?${q.toString()}`);
   if (path === "/api/v1/reports/sales/dashboard") {

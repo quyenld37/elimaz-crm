@@ -23,8 +23,11 @@ import { ReportsPage } from "./ReportsLayout";
 import { RunNotice } from "./RunNotice";
 import { channelName, parseCell, sameCell, writeCell, type Cell } from "./cells";
 import { isDashboard } from "./dashboardData";
+import { Delta } from "./Delta";
+import { HourChart } from "./HourChart";
+import { TopSellers } from "./TopSellers";
 import { clockTime, count, dayLabel, periodText, vnd } from "./format";
-import { periodError, parsePeriod, vnToday, weekday, writePeriod, type Period } from "./period";
+import { periodError, parsePeriod, vnHour, vnToday, weekday, writePeriod, type Period } from "./period";
 import { useExportRun } from "./useRunNotice";
 import { useReport } from "./useReport";
 
@@ -51,24 +54,6 @@ interface CellActions {
 }
 
 const CellContext = createContext<CellActions>({ open: null, href: () => "", onOpen: () => undefined });
-
-/** So với kỳ trước: ▲ tăng, ▼ giảm theo phần trăm (làm tròn); kỳ trước 0 thì không có phần trăm để so. `badUp`: tăng là xấu (hoàn). */
-export function deltaText(
-  cur: number,
-  prev: number | undefined,
-): { text: string; tone: "up" | "down" | "flat" } | null {
-  if (prev === undefined || prev <= 0) return null;
-  const pct = Math.round(((cur - prev) * 100) / prev);
-  if (pct === 0) return { text: "= kỳ trước", tone: "flat" };
-  return { text: `${pct > 0 ? "▲" : "▼"} ${String(Math.abs(pct))}% so kỳ trước`, tone: pct > 0 ? "up" : "down" };
-}
-
-function Delta({ cur, prev, badUp = false }: { cur: number; prev: number | undefined; badUp?: boolean }) {
-  const d = deltaText(cur, prev);
-  if (d === null) return null;
-  const bad = d.tone === "flat" ? false : (d.tone === "up") === badUp;
-  return <span className={d.tone === "flat" ? "delta" : bad ? "delta delta-bad" : "delta delta-good"}>{d.text}</span>;
-}
 
 interface KpiProps {
   label: string;
@@ -133,6 +118,9 @@ interface BodyProps {
   d: SalesDashboardReport;
   period: Period;
   at: Date;
+  /** Kỳ một ngày: có khối Bán chạy; canStock: người xem đọc được tồn kho (cột Còn bán được). */
+  canTop: boolean;
+  canStock: boolean;
 }
 
 const money = (v: number) => <span className="money">{vnd(v)}</span>;
@@ -236,7 +224,7 @@ function dayColumns(d: SalesDashboardReport): DataColumn<SalesDashboardDayRow>[]
   ];
 }
 
-function Overview({ d, period, at }: BodyProps) {
+function Overview({ d, period, at, canTop, canStock }: BodyProps) {
   const completed: Cell["basis"] = "completed";
   const amount = (a: ReportAmounts) => money(a.goodsAmount);
   return (
@@ -315,6 +303,19 @@ function Overview({ d, period, at }: BodyProps) {
       {d.placed.orders === 0 && (
         <EmptyState title={emptyText(period)} text="Đơn nháp chưa chốt không tính. Chọn kỳ khác để xem số cũ." />
       )}
+
+      {d.byHour !== undefined && period.from === period.to && (
+        <HourChart
+          rows={d.byHour}
+          previous={d.previous?.byHour}
+          upTo={period.to === vnToday(at) ? vnHour(at) : 23}
+          labels={
+            period.to === vnToday(at) ? { cur: "hôm nay", prev: "hôm qua" } : { cur: "ngày này", prev: "ngày trước" }
+          }
+        />
+      )}
+
+      {canTop && <TopSellers day={period.from} today={vnToday(at)} canStock={canStock} />}
 
       {d.byChannel.length > 0 && (
         <div className="stack-sm">
@@ -457,7 +458,13 @@ export function Dashboard() {
               )}
               {rep.phase === "ready" && rep.data !== null && rep.updatedAt !== null && (
                 <CellContext value={actions}>
-                  <Overview d={rep.data} period={period} at={rep.updatedAt} />
+                  <Overview
+                    d={rep.data}
+                    period={period}
+                    at={rep.updatedAt}
+                    canTop={period.from === period.to}
+                    canStock={access.can("inventory.read")}
+                  />
                 </CellContext>
               )}
             </>

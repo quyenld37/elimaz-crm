@@ -118,3 +118,18 @@ export function weekday(iso: string): string {
   const ms = utc(iso);
   return ms === null ? "" : (WEEKDAY[new Date(ms).getUTCDay()] ?? "");
 }
+
+const VN_HOUR = new Intl.DateTimeFormat("en-GB", { timeZone: VN_TIME_ZONE, hour: "2-digit", hourCycle: "h23" });
+
+/** Giờ hiện tại theo giờ Việt Nam (0–23). */
+export function vnHour(now: Date): number {
+  return Number(VN_HOUR.format(now));
+}
+
+/** Kỳ liền trước, cùng số ngày (so kỳ trước của Báo cáo đơn). Kỳ không hợp lệ → chính kỳ đó. */
+export function previousRange(from: string, to: string): { from: string; to: string } {
+  const n = daysBetween(from, to);
+  if (n === 0) return { from, to };
+  const prevTo = addDays(from, -1);
+  return { from: addDays(prevTo, -(n - 1)), to: prevTo };
+}
