@@ -27,7 +27,7 @@ func TestDefaultRoles_Content(t *testing.T) {
 	}
 	for _, p := range all {
 		// M7 (Task 260): quyết đêm mở chỉ Chủ.
-		if p != "identity.users.manage" && p != "reporting.launch.decide" && p != "identity.roles.manage" && p != "identity.service_keys.manage" && (len(p) < 9 || p[:9] != "platform.") &&
+		if p != "identity.users.manage" && p != "reporting.launch.decide" && p != "fulfillment.auto_dispatch.go_live" && p != "identity.roles.manage" && p != "identity.service_keys.manage" && (len(p) < 9 || p[:9] != "platform.") &&
 			!slices.Contains(cashOnlyOwner, p) {
 			manager = append(manager, p)
 		}

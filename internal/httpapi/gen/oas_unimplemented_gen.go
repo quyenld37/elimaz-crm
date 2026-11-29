@@ -1025,6 +1025,16 @@ func (UnimplementedHandler) GetAttachmentUrl(ctx context.Context, params GetAtta
 	return r, ht.ErrNotImplemented
 }
 
+// GetAutoDispatchSettings implements getAutoDispatchSettings operation.
+//
+// Cài đặt tự gửi hãng của shop kèm danh mục luật; chưa lưu → mặc định (TẮT,
+// chạy bóng), version 0 (Task 580).
+//
+// GET /api/v1/fulfillment-auto-dispatch/settings
+func (UnimplementedHandler) GetAutoDispatchSettings(ctx context.Context) (r GetAutoDispatchSettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetBanners implements getBanners operation.
 //
 // Danh sách banner trang chủ theo thứ tự hiện, kèm revision, trạng thái hiện/ẩn (lý
@@ -1828,6 +1838,15 @@ func (UnimplementedHandler) ListAuditActors(ctx context.Context) (r ListAuditAct
 //
 // GET /api/v1/identity/audit-logs
 func (UnimplementedHandler) ListAuditLogs(ctx context.Context, params ListAuditLogsParams) (r ListAuditLogsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListAutoDispatchChanges implements listAutoDispatchChanges operation.
+//
+// Nhật ký đổi cài đặt tự gửi, mới nhất trước (Task 580).
+//
+// GET /api/v1/fulfillment-auto-dispatch/changes
+func (UnimplementedHandler) ListAutoDispatchChanges(ctx context.Context, params ListAutoDispatchChangesParams) (r ListAutoDispatchChangesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3429,6 +3448,18 @@ func (UnimplementedHandler) UnlockStaff(ctx context.Context, params UnlockStaffP
 //
 // POST /api/v1/catalog/launch/unpublish
 func (UnimplementedHandler) UnpublishProducts(ctx context.Context, req *UnpublishProductsRequest, params UnpublishProductsParams) (r UnpublishProductsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateAutoDispatchSettings implements updateAutoDispatchSettings operation.
+//
+// Mỗi lần đổi ghi nhật ký (ai, khi nào, trường đổi cũ/mới) và audit. Không
+// trường nào đổi → không ghi gì, trả version hiện tại. Chuyển sang gửi thật
+// (enabled và shadow=false, từ trạng thái chưa như vậy) cần thêm quyền
+// fulfillment.auto_dispatch.go_live (chỉ Chủ), không đủ quyền → 403 forbidden.
+//
+// PUT /api/v1/fulfillment-auto-dispatch/settings
+func (UnimplementedHandler) UpdateAutoDispatchSettings(ctx context.Context, req *UpdateAutoDispatchSettingsRequest, params UpdateAutoDispatchSettingsParams) (r UpdateAutoDispatchSettingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

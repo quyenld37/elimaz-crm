@@ -42,6 +42,8 @@ func defaultRoles() []RoleDef {
 		"cash.statements.import", "cash.statements.confirm", "cash.adjust", "cash.refunds.record", "cash.refunds.waive",
 		// M7 (Task 260): quyết đêm mở (tạo lượt, đi/dừng, mở bán, đóng theo dõi) chỉ Chủ (Q25).
 		"reporting.launch.decide",
+		// Tự gửi hãng (Task 580): bật gửi thật (hết chạy bóng) chỉ Chủ.
+		"fulfillment.auto_dispatch.go_live",
 	}
 	for _, d := range Permissions {
 		all = append(all, d.Key)
@@ -593,7 +595,7 @@ func permissionLabels() map[Permission][3]string {
 	return labels
 }
 
-// launchPermissionLabels là nhãn của quyền phần khởi động M7 (Task 260).
+// launchPermissionLabels là nhãn của quyền phần khởi động M7 (Task 260) và quyền tự gửi hãng (Task 580).
 func launchPermissionLabels() map[Permission][3]string {
 	return map[Permission][3]string{
 		"catalog.launch.publish":         {groupCatalog, "Hiện, ẩn sản phẩm hàng loạt (mở bán)", ""},
@@ -606,6 +608,9 @@ func launchPermissionLabels() map[Permission][3]string {
 		"reporting.launch.read":          {groupPromo, "Xem báo cáo sẵn sàng, đêm mở, theo dõi sau mở", ""},
 		"reporting.launch.run":           {groupPromo, "Chạy các bước của đêm mở", ""},
 		"reporting.launch.decide":        {groupPromo, "Quyết đi/dừng, mở bán đêm mở", ""},
+		// Tự gửi hãng (Task 580).
+		"fulfillment.auto_dispatch.manage":  {groupShipping, "Cài đặt tự gửi hãng, xem nhật ký đổi cài đặt", ""},
+		"fulfillment.auto_dispatch.go_live": {groupShipping, "Bật tự gửi hãng thật (hết chạy thử bóng)", ""},
 	}
 }
 

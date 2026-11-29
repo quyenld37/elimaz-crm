@@ -409,6 +409,10 @@ type GetAttachmentUrlRes interface {
 	getAttachmentUrlRes()
 }
 
+type GetAutoDispatchSettingsRes interface {
+	getAutoDispatchSettingsRes()
+}
+
 type GetBannersRes interface {
 	getBannersRes()
 }
@@ -731,6 +735,10 @@ type ListAuditActorsRes interface {
 
 type ListAuditLogsRes interface {
 	listAuditLogsRes()
+}
+
+type ListAutoDispatchChangesRes interface {
+	listAutoDispatchChangesRes()
 }
 
 type ListAutomationRulesRes interface {
@@ -1379,6 +1387,10 @@ type UnlockStaffRes interface {
 
 type UnpublishProductsRes interface {
 	unpublishProductsRes()
+}
+
+type UpdateAutoDispatchSettingsRes interface {
+	updateAutoDispatchSettingsRes()
 }
 
 type UpdateAutomationRuleRes interface {

@@ -105,6 +105,7 @@ func TestPermissionsList(t *testing.T) {
 		"promotion.manage": identity.ScopeShop,
 		// M3 (kế hoạch M3 Task M3-04; kết nối hãng và cài đặt vận chuyển là chính sách toàn shop: ScopeShop).
 		"fulfillment.carrier_accounts.read": identity.ScopeNone, "fulfillment.carrier_accounts.manage": identity.ScopeShop,
+		"fulfillment.auto_dispatch.manage": identity.ScopeShop, "fulfillment.auto_dispatch.go_live": identity.ScopeShop,
 		"fulfillment.settings.manage": identity.ScopeShop, "fulfillment.quote": identity.ScopeByTarget,
 		"fulfillment.cancel": identity.ScopeByTarget, "fulfillment.print": identity.ScopeByTarget,
 		"fulfillment.pack": identity.ScopeByTarget, "fulfillment.manual_status": identity.ScopeByTarget,
