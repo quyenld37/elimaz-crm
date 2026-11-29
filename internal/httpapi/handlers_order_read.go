@@ -78,6 +78,9 @@ func orderPageItemOut(r queries.OrderListRow, names map[uuid.UUID]string, ln que
 		CustomerId: r.CustomerRootID, CustomerName: r.CustomerName, ShipPhone: nonEmpty(string(r.ShipPhone)),
 		GrandTotal: gen.Money(r.GrandTotal), CodAmount: gen.Money(r.CodAmount), ItemCount: int32(r.ItemCount), //nolint:gosec // tổng số lượng của một đơn
 		Channel: nonEmpty(r.Channel), CreatedAt: r.CreatedAt, DuplicateSuspect: r.DuplicateSuspect,
+		CancelledViaCarrier:    gen.NewOptBool(r.CancelledViaCarrier),
+		CustomerDeliveredCount: gen.NewOptInt32(int32n(r.CustomerDelivered)),
+		CustomerReturnedCount:  gen.NewOptInt32(int32n(r.CustomerReturned)),
 	}
 	if r.PendingReason != "" {
 		item.PendingReason = gen.NewOptPendingReason(gen.PendingReason(r.PendingReason))
@@ -165,6 +168,30 @@ func (h *handler) orderThumbs(ctx context.Context, tx pgx.Tx, seller uuid.UUID, 
 		out[owners[i]] = append(out[owners[i]], img)
 	}
 	return lines, out, nil
+}
+
+// orderItemThumbs đọc ảnh món của từng dòng đơn orderID (queries.OrderItemImages) rồi lấy đường dẫn ảnh bằng một lời
+// gọi catalog.ResolveImages; trả theo mã dòng (chi tiết đơn, Task 593).
+func (h *handler) orderItemThumbs(ctx context.Context, tx pgx.Tx, seller, orderID uuid.UUID,
+) (map[uuid.UUID]catalog.Image, error) {
+	byItem, err := queries.OrderItemImages(ctx, tx, seller, orderID)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // queries đã bọc
+	}
+	items := make([]uuid.UUID, 0, len(byItem))
+	imgs := make([]catalog.Image, 0, len(byItem))
+	for item, t := range byItem {
+		items = append(items, item)
+		imgs = append(imgs, catalog.Image{ID: t.ImageID, FileID: t.FileID})
+	}
+	if err := catalog.ResolveImages(ctx, tx, imgs, h.imageView()); err != nil {
+		return nil, err //nolint:wrapcheck // catalog đã bọc
+	}
+	out := make(map[uuid.UUID]catalog.Image, len(items))
+	for i, item := range items {
+		out[item] = imgs[i]
+	}
+	return out, nil
 }
 
 // orderShipmentOut là khối vận đơn hiện hành của một dòng danh sách đơn.
@@ -320,9 +347,15 @@ func (h *handler) AddOrderNote(ctx context.Context, req *gen.AddOrderNoteRequest
 }
 
 // orderDetailOut là thân getOrder (Task M2-24): orderOut của đơn cộng nhãn, phạm vi sửa, khách, mã, cảnh báo, phiếu trả,
-// lý do hủy, người phụ trách, người tạo (tên từ names).
-func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string) *gen.Order {
+// lý do hủy, người phụ trách, người tạo (tên từ names), ảnh từng dòng (thumbs theo mã dòng, Task 593).
+func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[uuid.UUID]catalog.Image) *gen.Order {
 	out := orderOut(d.Order)
+	out.CancelledViaCarrier = gen.NewOptBool(d.CancelledViaCarrier)
+	for i := range out.Items {
+		if img, ok := thumbs[out.Items[i].ID]; ok {
+			out.Items[i].Thumbnail = gen.NewOptProductCover(thumbnailsOut([]catalog.Image{img})[0])
+		}
+	}
 	out.Label = gen.NewOptOrderLabel(gen.OrderLabel(d.Label))
 	s := d.EditScope
 	out.EditScope = gen.NewOptEditScope(gen.EditScope{

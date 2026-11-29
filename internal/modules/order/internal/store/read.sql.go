@@ -85,6 +85,24 @@ func (q *Queries) ListOrderReturns(ctx context.Context, orderID uuid.UUID) ([]Li
 	return items, nil
 }
 
+const orderCancelledViaCarrier = `-- name: OrderCancelledViaCarrier :one
+SELECT cancelled_via_carrier FROM ord.orders WHERE seller_id = $1 AND id = $2
+`
+
+type OrderCancelledViaCarrierParams struct {
+	SellerID uuid.UUID
+	ID       uuid.UUID
+}
+
+// Cờ "HVC hủy" của đơn (Task 593, 0551). Câu riêng, không nằm trong GetOrderBase: test migrate dữ liệu cũ (trước
+// 0551) dựng đơn bằng mã hiện tại (như edited_fields của 0547).
+func (q *Queries) OrderCancelledViaCarrier(ctx context.Context, arg OrderCancelledViaCarrierParams) (bool, error) {
+	row := q.db.QueryRow(ctx, orderCancelledViaCarrier, arg.SellerID, arg.ID)
+	var cancelled_via_carrier bool
+	err := row.Scan(&cancelled_via_carrier)
+	return cancelled_via_carrier, err
+}
+
 const orderExists = `-- name: OrderExists :one
 
 SELECT EXISTS (SELECT 1 FROM ord.orders WHERE seller_id = $1 AND id = $2)

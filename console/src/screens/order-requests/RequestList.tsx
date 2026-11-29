@@ -22,6 +22,7 @@ import { KINDS, KIND_TEXT, OPEN_STATUSES, STATUSES, STATUS_TEXT, isClosed, statu
 import "../don/don.css";
 import "./order-requests.css";
 
+const Q_MAX = 100;
 const asKind = (v: string): OrderRequestKind | "" => KINDS.find((k) => k === v) ?? "";
 
 /** Bộ lọc trạng thái của thanh nhãn: "open" là nhãn "Đang mở", "" là "Tất cả". */
@@ -75,10 +76,13 @@ export function RequestList() {
     const n = countOf(value);
     return { key: value === "" ? "all" : value, label: name, ...(n === undefined ? {} : { count: n }) };
   };
+  // Ô tìm tự giữ chữ (SearchField): đổi khóa để dựng lại ô rỗng khi bỏ mọi bộ lọc.
+  const [searchKey, setSearchKey] = useState(0);
   const showAll = () => {
     setStatus("");
     setKind("");
     setQ("");
+    setSearchKey((n) => n + 1);
   };
 
   const columns: DataColumn<OrderRequestSummary>[] = [
@@ -133,11 +137,13 @@ export function RequestList() {
         tabs={[tab("open", "Đang mở"), ...STATUSES.map((s) => tab(s, STATUS_TEXT[s])), tab("", "Tất cả")]}
       />
       <FilterBar
+        key={searchKey}
         search={{
           label: "Tìm yêu cầu",
           placeholder: "Tìm mã yêu cầu, mã đơn, tên khách (gõ không dấu cũng được)",
           onSearch: (v) => {
-            setQ(v.trim());
+            // Hợp đồng listOrderRequests: q tối đa 100 ký tự (quá thì 400 và bảng lỗi mãi).
+            setQ(v.trim().slice(0, Q_MAX));
           },
         }}
       />

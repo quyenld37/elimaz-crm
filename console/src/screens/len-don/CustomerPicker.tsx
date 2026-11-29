@@ -1,7 +1,7 @@
 // Ô tìm và chọn khách của màn Lên đơn (mockup docs/mockups/m2/len-don.html trạng thái A; HV03, HV05). Tìm bằng
 // listCustomers (mã KH, SĐT đủ hay đuôi 4 số trở lên, tên không dấu; luật ở customer.Search). Gợi ý che giữa SĐT tới khi
 // chọn. Dòng cuối "+ Khách mới" để lên đơn cho khách chưa có hồ sơ (tên, SĐT lấy từ người nhận).
-import { Button } from "../../ui";
+import { Button, StatusChip } from "../../ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useState, type RefObject } from "react";
 import { getCustomer, listCustomers, type CustomerListItem } from "../../api";
@@ -199,11 +199,11 @@ function Picked({ value, onClear }: { value: CustomerChoice; onClear: () => void
       <div className="grow stack-sm" style={{ gap: 4, minWidth: 0 }}>
         <div className="row">
           <b className="wrap-any">{value.fullName}</b>
-          <span className="chip">{value.code}</span>
+          <StatusChip tone="off">{value.code}</StatusChip>
           {c?.tags.map((t) => (
-            <span key={t.tag.id} className="chip chip-line">
+            <StatusChip key={t.tag.id} tone="off">
               {t.tag.name}
-            </span>
+            </StatusChip>
           ))}
         </div>
         <DeliveryStatsBadge customerId={value.id} />

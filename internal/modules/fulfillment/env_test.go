@@ -186,6 +186,14 @@ func (e *shipEnv) getOrder(id uuid.UUID) order.Order {
 	})
 }
 
+// getOrderDetail đọc chi tiết đơn id (order.GetDetail: có cờ hủy qua hãng, Task 593).
+func (e *shipEnv) getOrderDetail(id uuid.UUID) order.OrderDetail {
+	e.t.Helper()
+	return readAs(e, func(ctx context.Context, tx pgx.Tx) (order.OrderDetail, error) {
+		return order.GetDetail(ctx, tx, e.seller, id)
+	})
+}
+
 // stock trả (on_hand, held, in_transit) của biến thể v ở kho MAIN.
 func (e *shipEnv) stock(v uuid.UUID) [3]int32 {
 	e.t.Helper()

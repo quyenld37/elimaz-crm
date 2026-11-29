@@ -11428,6 +11428,9 @@ components:
           $ref: "#/components/schemas/CancelReason"
         cancelNote:
           type: string
+        cancelledViaCarrier:
+          type: boolean
+          description: Đơn hủy qua hãng (đang yêu cầu hủy, hãng xác nhận) — màn hiện HVC hủy; cancelReason vẫn là lý do nhân viên chọn. Chỉ getOrder điền (Task 593)
         duplicateSuspect:
           type: boolean
         editScope:
@@ -11469,6 +11472,9 @@ components:
         allocatedOrderDiscount:
           $ref: "#/components/schemas/Money"
           description: Phần giảm cấp đơn và mã chia về dòng (M2 thêm)
+        thumbnail:
+          $ref: "#/components/schemas/ProductCover"
+          description: Ảnh món của dòng (ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu); chỉ getOrder điền, dòng không có ảnh thì bỏ (Task 593)
     CreateShipmentRequest:
       type: object
       required: [carrierAccountId]
@@ -16042,12 +16048,23 @@ components:
           $ref: "#/components/schemas/PendingReason"
         cancelReason:
           $ref: "#/components/schemas/CancelReason"
+        cancelledViaCarrier:
+          type: boolean
+          description: Đơn hủy qua hãng — màn hiện HVC hủy (Task 593)
         customerId:
           type: string
           format: uuid
           description: Gốc của khách
         customerName:
           type: string
+        customerDeliveredCount:
+          type: integer
+          format: int32
+          description: Số đơn giao xong của khách gốc (số M2); màn hiện Nhận d/n với n = giao xong + hoàn (Task 593)
+        customerReturnedCount:
+          type: integer
+          format: int32
+          description: Số đơn hoàn của khách gốc (số M2, Task 593)
         shipPhone:
           type: string
         grandTotal:

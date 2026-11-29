@@ -190,6 +190,18 @@ function useRowRefresh(key: QueryKey, labels: readonly OrderLabel[]) {
   return flash;
 }
 
+// Dòng dưới tên khách (mockup mục 3): SĐT · "Nhận d/n" — d giao xong, n giao xong + hoàn của khách gốc (Task 593);
+// khách chưa có đơn kết thúc thì không hiện phần nhận.
+function CustomerSub({ o }: { o: OrderListItem }) {
+  const done = o.customerDeliveredCount ?? 0;
+  const ended = done + (o.customerReturnedCount ?? 0);
+  const parts = [
+    o.shipPhone === undefined || o.shipPhone === "" ? "" : displayPhone(o.shipPhone),
+    ended > 0 ? `Nhận ${String(done)}/${String(ended)}` : "",
+  ].filter((x) => x !== "");
+  return parts.length === 0 ? null : <span className="small muted num">{parts.join(" · ")}</span>;
+}
+
 function Thumbs({ o }: { o: OrderListItem }) {
   const shown = o.thumbnails ?? [];
   const extra = (o.lineCount ?? shown.length) - shown.length;
@@ -367,9 +379,7 @@ export function OrderList() {
       cell: (o) => (
         <span className="o-cus">
           <span className="ellip">{o.customerName}</span>
-          {o.shipPhone !== undefined && o.shipPhone !== "" && (
-            <span className="small muted num">{displayPhone(o.shipPhone)}</span>
-          )}
+          <CustomerSub o={o} />
         </span>
       ),
     },
@@ -378,11 +388,7 @@ export function OrderList() {
       key: "status",
       header: "Trạng thái",
       cell: (o) => {
-        const c = rowChip({
-          label: o.label,
-          ...(o.cancelReason === undefined ? {} : { cancelReason: o.cancelReason }),
-          ...(o.careBy === undefined ? {} : { careBy: o.careBy }),
-        });
+        const c = rowChip(o);
         return <StatusChip tone={c.tone}>{c.text}</StatusChip>;
       },
     },

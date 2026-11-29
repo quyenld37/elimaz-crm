@@ -140,6 +140,22 @@ describe("Danh sách yêu cầu", () => {
     expect(fake.listCalls.at(-1)?.get("status")).toBe("needs_info");
   });
 
+  it("tìm quá 100 ký tự: chỉ gửi 100 ký tự đầu (hợp đồng q ≤ 100); Bỏ mọi bộ lọc làm rỗng ô tìm", async () => {
+    renderAt("/don/yeu-cau");
+    await row("YC0000148");
+    const box = () => screen.getByRole<HTMLInputElement>("searchbox", { name: "Tìm yêu cầu" });
+    fireEvent.change(box(), { target: { value: "a".repeat(130) } });
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.get("q")).toBe("a".repeat(100));
+    });
+    expect(await screen.findByText("Không có kết quả nào khớp")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ mọi bộ lọc" }));
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.get("q")).toBeNull();
+    });
+    expect(box().value).toBe("");
+  });
+
   it("200 yêu cầu: tải 50 dòng mỗi lần theo con trỏ; còn nextCursor thì còn nút Tải thêm", async () => {
     fake.rows = Array.from({ length: 200 }, (_, i) => summary({ id: `x${String(i)}`, ref: `YC${String(10000 + i)}` }));
     renderAt("/don/yeu-cau");

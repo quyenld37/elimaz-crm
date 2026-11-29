@@ -8,6 +8,10 @@
     width: 150px;
   }
 }
+/* Yêu cầu đã đóng mờ đi (bảng ui-dt không nhận luật .tbl tr.is-muted của styles.css). */
+.ui-dt tr.is-muted td {
+  color: var(--muted);
+}
 .rq .who {
   display: grid;
   gap: 2px;

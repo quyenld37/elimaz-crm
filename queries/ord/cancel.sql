@@ -10,8 +10,10 @@ SET cancel_reason = sqlc.narg(reason)::text,
 WHERE seller_id = @seller_id AND id = @id AND version = @version;
 
 -- name: ClearShipmentOfCancelled :execrows
--- Đơn vừa sang cancelled thì không còn vận đơn hiện hành (WB12: không có đơn cancelled còn vận đơn).
+-- Đơn vừa sang cancelled thì không còn vận đơn hiện hành (WB12: không có đơn cancelled còn vận đơn). Đơn hủy lúc còn
+-- vận đơn là đơn hủy qua hãng (cancel_requested → cancelled, Task 593: "HVC hủy").
 UPDATE ord.orders
-SET current_shipment_id = NULL
+SET current_shipment_id = NULL,
+    cancelled_via_carrier = true
 WHERE seller_id = @seller_id AND id = @id AND version = @version AND status = 'cancelled'
   AND current_shipment_id IS NOT NULL;

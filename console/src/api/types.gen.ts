@@ -578,6 +578,10 @@ export type Order = {
     cancelledAt?: string;
     cancelReason?: CancelReason;
     cancelNote?: string;
+    /**
+     * Đơn hủy qua hãng (đang yêu cầu hủy, hãng xác nhận) — màn hiện HVC hủy; cancelReason vẫn là lý do nhân viên chọn. Chỉ getOrder điền (Task 593)
+     */
+    cancelledViaCarrier?: boolean;
     duplicateSuspect?: boolean;
     editScope?: EditScope;
     replacedReturnId?: string;
@@ -595,6 +599,7 @@ export type OrderItem = {
     netAmount: Money;
     lineDiscount?: Money;
     allocatedOrderDiscount?: Money;
+    thumbnail?: ProductCover;
 };
 
 /**
@@ -3300,10 +3305,22 @@ export type OrderListItem = {
     pendingReason?: PendingReason;
     cancelReason?: CancelReason;
     /**
+     * Đơn hủy qua hãng — màn hiện HVC hủy (Task 593)
+     */
+    cancelledViaCarrier?: boolean;
+    /**
      * Gốc của khách
      */
     customerId: string;
     customerName: string;
+    /**
+     * Số đơn giao xong của khách gốc (số M2); màn hiện Nhận d/n với n = giao xong + hoàn (Task 593)
+     */
+    customerDeliveredCount?: number;
+    /**
+     * Số đơn hoàn của khách gốc (số M2, Task 593)
+     */
+    customerReturnedCount?: number;
     shipPhone?: string;
     grandTotal: Money;
     codAmount: Money;

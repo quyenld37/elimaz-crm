@@ -125,6 +125,17 @@ func OrderLineThumbs(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, orderID
 	return out, nil
 }
 
+// variantImageJoin chọn ảnh món của biến thể v (catalog.variants_v): ảnh cùng màu với biến thể trước, rồi theo vị
+// trí; mẫu không ảnh → img NULL. Dùng chung cho ảnh của danh sách đơn (orderThumbsSQL) và của từng dòng chi tiết đơn
+// (orderItemImagesSQL).
+const variantImageJoin = `LEFT JOIN LATERAL (
+    SELECT pi.image_id, pi.file_id
+    FROM catalog.product_images_v AS pi
+    WHERE pi.product_id = v.product_id
+    ORDER BY coalesce(pi.color = v.color, false) DESC, pi.position, pi.image_id
+    LIMIT 1
+) AS img ON true`
+
 // orderThumbsSQL: $1 người bán, $2 mã các đơn, $3 số dòng đầu lấy ảnh. Mỗi dòng kết quả là một trong $3 dòng đầu của
 // một đơn kèm tổng số dòng của đơn đó; ảnh NULL khi mẫu chưa có ảnh (hay dòng không còn biến thể).
 const orderThumbsSQL = `SELECT l.order_id, l.n, img.image_id, img.file_id
@@ -136,15 +147,37 @@ FROM (
     WHERE i.seller_id = $1 AND i.order_id = ANY ($2::uuid[])
 ) AS l
 LEFT JOIN catalog.variants_v AS v ON v.variant_id = l.variant_id AND v.seller_id = $1
-LEFT JOIN LATERAL (
-    SELECT pi.image_id, pi.file_id
-    FROM catalog.product_images_v AS pi
-    WHERE pi.product_id = v.product_id
-    ORDER BY coalesce(pi.color = v.color, false) DESC, pi.position, pi.image_id
-    LIMIT 1
-) AS img ON true
+` + variantImageJoin + `
 WHERE l.rn <= $3
 ORDER BY l.order_id, l.rn`
+
+// orderItemImagesSQL: $1 người bán, $2 mã đơn. Mỗi dòng đơn có ảnh một dòng kết quả (mã dòng, ảnh).
+const orderItemImagesSQL = `SELECT i.id, img.image_id, img.file_id
+FROM ord.order_items_v AS i
+JOIN catalog.variants_v AS v ON v.variant_id = i.variant_id AND v.seller_id = $1
+` + variantImageJoin + `
+WHERE i.seller_id = $1 AND i.order_id = $2 AND img.image_id IS NOT NULL
+ORDER BY i.position, i.id`
+
+// OrderItemImages trả ảnh món của từng dòng đơn orderID của người bán sellerID theo mã dòng (chi tiết đơn, Task 593;
+// cùng luật chọn ảnh với OrderLineThumbs). Dòng của mẫu không ảnh: không có khóa. Đơn của người bán, tenant khác: rỗng.
+// Chạy trong tenancy.WithTenant.
+func OrderItemImages(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID) (map[uuid.UUID]OrderThumb, error) {
+	rows, err := tx.Query(ctx, orderItemImagesSQL, sellerID, orderID)
+	if err != nil {
+		return nil, fmt.Errorf("đọc ảnh dòng đơn: %w", err)
+	}
+	out := map[uuid.UUID]OrderThumb{}
+	var item uuid.UUID
+	var t OrderThumb
+	if _, err := pgx.ForEachRow(rows, []any{&item, &t.ImageID, &t.FileID}, func() error {
+		out[item] = t
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("đọc ảnh dòng đơn: %w", err)
+	}
+	return out, nil
+}
 
 // DeliveredGoods trả tiền hàng sau giảm (subtotal − discount_total, như doanh số của báo cáo) của các đơn orderIDs của
 // người bán sellerID đã giao thành công; đơn khác trạng thái, của người bán hay tenant khác: không có khóa. Dùng cho

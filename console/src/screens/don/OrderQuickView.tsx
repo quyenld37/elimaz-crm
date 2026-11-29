@@ -10,11 +10,7 @@ export function OrderQuickView({ id }: { id: string }) {
   return (
     <PageState query={q} label="Đang tải đơn" what="tải đơn">
       {(o) => {
-        const chip = rowChip({
-          label: o.label ?? "new",
-          ...(o.cancelReason === undefined ? {} : { cancelReason: o.cancelReason }),
-          ...(o.careBy === undefined ? {} : { careBy: o.careBy }),
-        });
+        const chip = rowChip({ ...o, label: o.label ?? "new" });
         const a = o.shipAddress;
         const where =
           a === undefined

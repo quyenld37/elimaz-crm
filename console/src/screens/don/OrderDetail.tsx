@@ -10,6 +10,7 @@ import {
   Button,
   DataTable,
   Money,
+  ProductThumb,
   Notice,
   PageState,
   Select,
@@ -37,7 +38,7 @@ import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
 import { displayPhone } from "../len-don/orderRules";
 import { manualDiscountBP } from "../len-don/pricing";
-import { formatMoney } from "../products/productRules";
+import { coverPicture, formatMoney } from "../products/productRules";
 import { CancelDialog } from "./CancelDialog";
 import { EditOrderDialog } from "./EditOrderDialog";
 import { FIELD_TEXT, PENDING_REASON_TEXT, STATUS_TEXT, historyReasonText, rowChip } from "./labels";
@@ -74,7 +75,20 @@ function ItemName({ sku, name }: { sku: string; name: string }) {
 }
 
 const ITEM_COLUMNS: DataColumn<OrderItem>[] = [
-  { key: "sp", header: "Sản phẩm", cell: (it) => <ItemName sku={it.sku} name={it.name} /> },
+  {
+    key: "sp",
+    header: "Sản phẩm",
+    // Ảnh món của dòng (Task 593, getOrder.items[].thumbnail); dòng không có ảnh hiện ô trống "chưa có ảnh".
+    cell: (it) => {
+      const pic = it.thumbnail === undefined ? undefined : coverPicture(it.thumbnail);
+      return (
+        <span className="o-line">
+          <ProductThumb src={pic?.kind === "ready" ? pic.src : undefined} alt={`Ảnh ${it.sku}`} />
+          <ItemName sku={it.sku} name={it.name} />
+        </span>
+      );
+    },
+  },
   { key: "gia", header: "Đơn giá", align: "right", cell: (it) => <Money amount={it.unitPrice} /> },
   { key: "sl", header: "SL", align: "right", cell: (it) => it.qty },
   { key: "giam", header: "Giảm dòng", align: "right", cell: (it) => <Money amount={it.lineDiscount ?? 0} /> },
@@ -223,6 +237,7 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
   // Một nút chính theo bước đang tới; việc ít dùng (Chờ khách, Hủy đơn) vào menu "Thêm" (HV16); nút không dùng được thì
   // không hiện trên thanh, lý do hiện cạnh mục khóa khi mở "Thêm".
   let primary: ReactNode = null;
+  const more: ActionMenuItem[] = [];
   if (open && waitsApproval && can("order.discount.approve")) {
     primary = (
       <Button variant="primary" disabled={act.pending} onClick={() => void run({ kind: "approve", id: o.id, version })}>
@@ -235,16 +250,19 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
       : st === "draft" && o.addressComplete !== true
         ? "Cần đủ địa chỉ giao (tỉnh, xã/phường) trước"
         : undefined;
-    primary = (
-      <Button
-        variant="primary"
-        disabled={act.pending}
-        disabledReason={why}
-        onClick={() => void run({ kind: "confirm", id: o.id, version })}
-      >
-        Xác nhận
-      </Button>
-    );
+    if (why === undefined) {
+      primary = (
+        <Button
+          variant="primary"
+          disabled={act.pending}
+          onClick={() => void run({ kind: "confirm", id: o.id, version })}
+        >
+          Xác nhận
+        </Button>
+      );
+    } else {
+      more.push({ label: "Xác nhận", disabledReason: why, onSelect: () => undefined });
+    }
   } else if (st === "delivered" && can("order.return")) {
     primary = (
       <Button
@@ -261,7 +279,6 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
       </Button>
     );
   }
-  const more: ActionMenuItem[] = [];
   if (st === "new" && can("order.confirm")) {
     const waiting = pr === "awaiting_customer" || pr === "out_of_stock";
     more.push({
@@ -309,11 +326,7 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
       .map((u) => ({ id: u.id, name: u.displayName })),
   ];
   const sourceOptions = sources.items.filter((s) => s.active || s.id === o.trafficSourceId);
-  const chip = rowChip({
-    label,
-    ...(o.cancelReason === undefined ? {} : { cancelReason: o.cancelReason }),
-    ...(o.careBy === undefined ? {} : { careBy: o.careBy }),
-  });
+  const chip = rowChip({ ...o, label });
   const steps = orderSteps(st, label, waitsApproval);
   const channel = o.channel === "manual" ? "Nhập tay" : (o.channel ?? "");
   const sub = [
@@ -339,7 +352,7 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
                 Sửa đơn
               </Button>
             )}
-            {more.length > 0 && <ActionMenu label="Thêm" items={more} />}
+            {more.length > 0 && <ActionMenu label="Thêm" items={more} disabled={act.pending} />}
           </div>
         }
       />

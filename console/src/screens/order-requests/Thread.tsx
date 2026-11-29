@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { replyOrderRequest, type OrderRequest, type ReplyOrderRequestRequest } from "../../api";
 import { unwrap } from "../../app/errors";
-import { Button, Notice } from "../../ui";
+import { Button, Notice, StatusChip } from "../../ui";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
 import { headers, reloadRequests } from "./requestData";
@@ -37,9 +37,9 @@ function Messages({ r }: { r: OrderRequest }) {
               <span className="grow">{who}</span>
               {m.authorType !== "customer" &&
                 (m.visibleToCustomer ? (
-                  <span className="chip chip-ok">Khách thấy</span>
+                  <StatusChip tone="success">Khách thấy</StatusChip>
                 ) : (
-                  <span className="chip chip-line">Nội bộ · khách không thấy</span>
+                  <StatusChip tone="off">Nội bộ · khách không thấy</StatusChip>
                 ))}
               <span className="xs muted num">{shortTime(m.createdAt)}</span>
             </div>

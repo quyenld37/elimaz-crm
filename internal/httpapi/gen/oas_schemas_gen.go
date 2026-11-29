@@ -33908,10 +33908,13 @@ type Order struct {
 	CancelledAt       OptDateTime           `json:"cancelledAt"`
 	CancelReason      OptCancelReason       `json:"cancelReason"`
 	CancelNote        OptString             `json:"cancelNote"`
-	DuplicateSuspect  OptBool               `json:"duplicateSuspect"`
-	EditScope         OptEditScope          `json:"editScope"`
-	ReplacedReturnId  OptUUID               `json:"replacedReturnId"`
-	Returns           []ReturnSummary       `json:"returns"`
+	// Đơn hủy qua hãng (đang yêu cầu hủy, hãng xác nhận) — màn hiện HVC hủy;
+	// cancelReason vẫn là lý do nhân viên chọn. Chỉ getOrder điền (Task 593).
+	CancelledViaCarrier OptBool         `json:"cancelledViaCarrier"`
+	DuplicateSuspect    OptBool         `json:"duplicateSuspect"`
+	EditScope           OptEditScope    `json:"editScope"`
+	ReplacedReturnId    OptUUID         `json:"replacedReturnId"`
+	Returns             []ReturnSummary `json:"returns"`
 }
 
 // GetID returns the value of ID.
@@ -34112,6 +34115,11 @@ func (s *Order) GetCancelReason() OptCancelReason {
 // GetCancelNote returns the value of CancelNote.
 func (s *Order) GetCancelNote() OptString {
 	return s.CancelNote
+}
+
+// GetCancelledViaCarrier returns the value of CancelledViaCarrier.
+func (s *Order) GetCancelledViaCarrier() OptBool {
+	return s.CancelledViaCarrier
 }
 
 // GetDuplicateSuspect returns the value of DuplicateSuspect.
@@ -34332,6 +34340,11 @@ func (s *Order) SetCancelReason(val OptCancelReason) {
 // SetCancelNote sets the value of CancelNote.
 func (s *Order) SetCancelNote(val OptString) {
 	s.CancelNote = val
+}
+
+// SetCancelledViaCarrier sets the value of CancelledViaCarrier.
+func (s *Order) SetCancelledViaCarrier(val OptBool) {
+	s.CancelledViaCarrier = val
 }
 
 // SetDuplicateSuspect sets the value of DuplicateSuspect.
@@ -34709,6 +34722,9 @@ type OrderItem struct {
 	LineDiscount OptMoney `json:"lineDiscount"`
 	// Phần giảm cấp đơn và mã chia về dòng (M2 thêm).
 	AllocatedOrderDiscount OptMoney `json:"allocatedOrderDiscount"`
+	// Ảnh món của dòng (ảnh cùng màu với biến thể, không có thì ảnh đầu của
+	// mẫu); chỉ getOrder điền, dòng không có ảnh thì bỏ (Task 593).
+	Thumbnail OptProductCover `json:"thumbnail"`
 }
 
 // GetID returns the value of ID.
@@ -34761,6 +34777,11 @@ func (s *OrderItem) GetAllocatedOrderDiscount() OptMoney {
 	return s.AllocatedOrderDiscount
 }
 
+// GetThumbnail returns the value of Thumbnail.
+func (s *OrderItem) GetThumbnail() OptProductCover {
+	return s.Thumbnail
+}
+
 // SetID sets the value of ID.
 func (s *OrderItem) SetID(val uuid.UUID) {
 	s.ID = val
@@ -34809,6 +34830,11 @@ func (s *OrderItem) SetLineDiscount(val OptMoney) {
 // SetAllocatedOrderDiscount sets the value of AllocatedOrderDiscount.
 func (s *OrderItem) SetAllocatedOrderDiscount(val OptMoney) {
 	s.AllocatedOrderDiscount = val
+}
+
+// SetThumbnail sets the value of Thumbnail.
+func (s *OrderItem) SetThumbnail(val OptProductCover) {
+	s.Thumbnail = val
 }
 
 // Nhãn gộp của đơn (internal/queries/orderview, Task M2-08; sending từ M3 Task M3-28), đúng
@@ -35022,18 +35048,25 @@ type OrderListItem struct {
 	Status        OrderStatus      `json:"status"`
 	PendingReason OptPendingReason `json:"pendingReason"`
 	CancelReason  OptCancelReason  `json:"cancelReason"`
+	// Đơn hủy qua hãng — màn hiện HVC hủy (Task 593).
+	CancelledViaCarrier OptBool `json:"cancelledViaCarrier"`
 	// Gốc của khách.
-	CustomerId       uuid.UUID `json:"customerId"`
-	CustomerName     string    `json:"customerName"`
-	ShipPhone        OptString `json:"shipPhone"`
-	GrandTotal       Money     `json:"grandTotal"`
-	CodAmount        Money     `json:"codAmount"`
-	ItemCount        int32     `json:"itemCount"`
-	Channel          OptString `json:"channel"`
-	TrafficSourceId  OptUUID   `json:"trafficSourceId"`
-	CareBy           OptActor  `json:"careBy"`
-	CreatedAt        time.Time `json:"createdAt"`
-	DuplicateSuspect bool      `json:"duplicateSuspect"`
+	CustomerId   uuid.UUID `json:"customerId"`
+	CustomerName string    `json:"customerName"`
+	// Số đơn giao xong của khách gốc (số M2); màn hiện Nhận d/n với n = giao xong +
+	// hoàn (Task 593).
+	CustomerDeliveredCount OptInt32 `json:"customerDeliveredCount"`
+	// Số đơn hoàn của khách gốc (số M2, Task 593).
+	CustomerReturnedCount OptInt32  `json:"customerReturnedCount"`
+	ShipPhone             OptString `json:"shipPhone"`
+	GrandTotal            Money     `json:"grandTotal"`
+	CodAmount             Money     `json:"codAmount"`
+	ItemCount             int32     `json:"itemCount"`
+	Channel               OptString `json:"channel"`
+	TrafficSourceId       OptUUID   `json:"trafficSourceId"`
+	CareBy                OptActor  `json:"careBy"`
+	CreatedAt             time.Time `json:"createdAt"`
+	DuplicateSuspect      bool      `json:"duplicateSuspect"`
 	// Trạng thái đóng gói (Task M3-45).
 	PackingStatus OptOrderListItemPackingStatus `json:"packingStatus"`
 	Shipment      OptOrderShipmentSummary       `json:"shipment"`
@@ -35075,6 +35108,11 @@ func (s *OrderListItem) GetCancelReason() OptCancelReason {
 	return s.CancelReason
 }
 
+// GetCancelledViaCarrier returns the value of CancelledViaCarrier.
+func (s *OrderListItem) GetCancelledViaCarrier() OptBool {
+	return s.CancelledViaCarrier
+}
+
 // GetCustomerId returns the value of CustomerId.
 func (s *OrderListItem) GetCustomerId() uuid.UUID {
 	return s.CustomerId
@@ -35083,6 +35121,16 @@ func (s *OrderListItem) GetCustomerId() uuid.UUID {
 // GetCustomerName returns the value of CustomerName.
 func (s *OrderListItem) GetCustomerName() string {
 	return s.CustomerName
+}
+
+// GetCustomerDeliveredCount returns the value of CustomerDeliveredCount.
+func (s *OrderListItem) GetCustomerDeliveredCount() OptInt32 {
+	return s.CustomerDeliveredCount
+}
+
+// GetCustomerReturnedCount returns the value of CustomerReturnedCount.
+func (s *OrderListItem) GetCustomerReturnedCount() OptInt32 {
+	return s.CustomerReturnedCount
 }
 
 // GetShipPhone returns the value of ShipPhone.
@@ -35185,6 +35233,11 @@ func (s *OrderListItem) SetCancelReason(val OptCancelReason) {
 	s.CancelReason = val
 }
 
+// SetCancelledViaCarrier sets the value of CancelledViaCarrier.
+func (s *OrderListItem) SetCancelledViaCarrier(val OptBool) {
+	s.CancelledViaCarrier = val
+}
+
 // SetCustomerId sets the value of CustomerId.
 func (s *OrderListItem) SetCustomerId(val uuid.UUID) {
 	s.CustomerId = val
@@ -35193,6 +35246,16 @@ func (s *OrderListItem) SetCustomerId(val uuid.UUID) {
 // SetCustomerName sets the value of CustomerName.
 func (s *OrderListItem) SetCustomerName(val string) {
 	s.CustomerName = val
+}
+
+// SetCustomerDeliveredCount sets the value of CustomerDeliveredCount.
+func (s *OrderListItem) SetCustomerDeliveredCount(val OptInt32) {
+	s.CustomerDeliveredCount = val
+}
+
+// SetCustomerReturnedCount sets the value of CustomerReturnedCount.
+func (s *OrderListItem) SetCustomerReturnedCount(val OptInt32) {
+	s.CustomerReturnedCount = val
 }
 
 // SetShipPhone sets the value of ShipPhone.

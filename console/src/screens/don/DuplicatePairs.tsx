@@ -64,11 +64,7 @@ function Side({
   const a = detail?.shipAddress;
   const where = a === undefined ? "" : [a.line, a.wardName, a.provinceName].filter(Boolean).join(", ");
   const src = sources.nameOf(row.trafficSourceId);
-  const chip = rowChip({
-    label: row.label,
-    ...(row.cancelReason === undefined ? {} : { cancelReason: row.cancelReason }),
-    ...(row.careBy === undefined ? {} : { careBy: row.careBy }),
-  });
+  const chip = rowChip(row);
   return (
     <div className="side-c">
       <div className="row-between">

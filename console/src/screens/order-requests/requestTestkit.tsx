@@ -152,11 +152,13 @@ function listPage(fake: Fake, q: URLSearchParams): Response {
   const status = q.get("status");
   const statuses = q.getAll("statuses");
   const kind = q.get("kind");
+  const text = q.get("q");
   const all = fake.rows.filter(
     (r) =>
       (status === null || r.status === status) &&
       (statuses.length === 0 || statuses.includes(r.status)) &&
-      (kind === null || r.kind === kind),
+      (kind === null || r.kind === kind) &&
+      (text === null || `${r.ref} ${r.orderCode} ${r.customerName ?? ""}`.toLowerCase().includes(text.toLowerCase())),
   );
   return reply(page(all, q));
 }

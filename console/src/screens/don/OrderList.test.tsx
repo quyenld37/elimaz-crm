@@ -166,6 +166,34 @@ describe("Danh sách đơn", () => {
     expect(within(rowOf(/DH0000004/)).getByText("Chờ hàng")).toBeTruthy();
   });
 
+  it("đơn hủy qua hãng hiện 'HVC hủy'; dưới tên khách: SĐT · Nhận d/n (d giao xong, n giao xong + hoàn), chưa có đơn kết thúc thì chỉ SĐT", async () => {
+    const noPhone = listItem({ id: O3, code: "DH0000003", customerDeliveredCount: 1, customerReturnedCount: 0 });
+    delete noPhone.shipPhone;
+    fake.list = [
+      listItem({
+        id: O1,
+        code: "DH0000001",
+        label: "cancelled",
+        status: "cancelled",
+        cancelReason: "unreachable",
+        cancelledViaCarrier: true,
+        customerDeliveredCount: 3,
+        customerReturnedCount: 2,
+      }),
+      listItem({ id: O2, code: "DH0000002", customerDeliveredCount: 0, customerReturnedCount: 0 }),
+      noPhone,
+    ];
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0000001/ });
+    const r1 = within(rowOf(/DH0000001/));
+    expect(r1.getByText("HVC hủy")).toBeTruthy();
+    expect(r1.queryByText("Khách hủy")).toBeNull();
+    expect(r1.getByText("0987 654 321 · Nhận 3/5")).toBeTruthy();
+    expect(within(rowOf(/DH0000002/)).getByText("0987 654 321")).toBeTruthy();
+    expect(within(rowOf(/DH0000002/)).queryByText(/Nhận/)).toBeNull();
+    expect(within(rowOf(/DH0000003/)).getByText("Nhận 1/1")).toBeTruthy();
+  });
+
   it("báo hiệu cho đơn X đang có trong danh sách: chỉ tải lại đơn X (tìm theo mã), không tải lại cả trang", async () => {
     const { qc } = renderAt("/don");
     await screen.findByRole("row", { name: /DH0001236/ });
