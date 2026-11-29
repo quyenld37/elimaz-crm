@@ -14,9 +14,9 @@ import (
 func TestLaunchDrill_GatesAndStop(t *testing.T) {
 	r := newOrderRun(t)
 	me := r.mustCall("GET", "/api/v1/me", nil, 200)
-	userID, _ := me["id"].(string)
+	userID, _ := me["userId"].(string)
 	if userID == "" {
-		t.Fatalf("/me không có id: %v", me)
+		t.Fatalf("/me không có userId: %v", me)
 	}
 	var wh string
 	r.inTenant(func(tx pgx.Tx) error {
