@@ -26,6 +26,7 @@ import { detailKey, idem, refreshConversation } from "./messageWrites";
 import { PresenceBar } from "./PresenceBar";
 import { usePresenceHeartbeat } from "./usePresenceHeartbeat";
 import "./conversation.css";
+import { Button } from "../../../ui";
 
 /** Thôi gõ bao lâu thì nhịp tim về "đang xem". */
 const TYPING_IDLE_MS = 5_000;
@@ -140,9 +141,9 @@ export function ConversationView({ conversationId, backTo, uploadOptions }: Conv
             {`${d.page.name} · ${c.kind === "comment" ? "Comment" : "Tin nhắn"} · ${who}`}
           </span>
         </div>
-        <a className="btn btn-quiet only-phone" href="#khach">
-          Khách
-        </a>
+        <span className="only-phone">
+          <Button href="#khach">Khách</Button>
+        </span>
         {canReply && (
           <div className="acts">
             <span className="select-wrap conv-st">
@@ -165,14 +166,13 @@ export function ConversationView({ conversationId, backTo, uploadOptions }: Conv
             </span>
             {c.assignee === undefined && (
               <>
-                <button
-                  type="button"
-                  className="btn btn-dark"
+                <Button
+                  variant="primary"
                   disabled={claim.pending}
                   onClick={() => void claim.run({ id: conversationId }).then(refresh)}
                 >
                   Nhận
-                </button>
+                </Button>
                 <span className="reason">
                   Chưa ai nhận: bấm "Nhận" để thành người phụ trách (hội thoại vào "Của tôi").
                 </span>

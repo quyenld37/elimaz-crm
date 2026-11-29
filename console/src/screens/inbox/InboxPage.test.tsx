@@ -68,7 +68,8 @@ it("chọn Của tôi → yêu cầu có assignee=me, URL có tham số, Bỏ l�
   const { router } = renderScreens(screens, "/inbox");
   await screen.findByText("Phạm Thu Trang");
   expect(screen.queryByRole("button", { name: "Bỏ lọc" })).toBeNull();
-  fireEvent.change(screen.getByLabelText("Người phụ trách"), { target: { value: "me" } });
+  // HV6: "Của tôi" là nhãn lọc nhanh; nhãn, trạng thái, loại tin nằm trong nút Lọc.
+  fireEvent.click(screen.getByRole("button", { name: "Của tôi" }));
   await waitFor(() => {
     expect(lastList(f).get("assignee")).toBe("me");
   });
@@ -79,6 +80,7 @@ it("chọn Của tôi → yêu cầu có assignee=me, URL có tham số, Bỏ l�
   expect(screen.getByText("Lê Hà My")).toBeTruthy();
   expect(screen.getAllByRole("button", { name: "Bỏ lọc" }).length).toBeGreaterThan(0);
 
+  fireEvent.click(screen.getByRole("button", { name: "Lọc" }));
   fireEvent.change(screen.getByLabelText("Nhãn"), { target: { value: tag(1).id } });
   await waitFor(() => {
     expect(lastList(f).get("tagId")).toBe(tag(1).id);
@@ -90,7 +92,7 @@ it("HV06: bộ lọc nhớ trên máy; mở /inbox không tham số → dùng b�
   const f = fakeWithRows();
   const first = renderScreens(screens, "/inbox");
   await screen.findByText("Phạm Thu Trang");
-  fireEvent.click(screen.getByRole("button", { name: "Chỉ chưa đọc" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Chưa đọc/ }));
   await waitFor(() => {
     expect(lastList(f).get("unread")).toBe("true");
   });
@@ -102,7 +104,7 @@ it("HV06: bộ lọc nhớ trên máy; mở /inbox không tham số → dùng b�
   await screen.findByText("Phạm Thu Trang");
   expect(f.listCalls.every((q) => q.get("unread") === "true")).toBe(true);
   expect(second.router.state.location.search).toContain("unread=1");
-  expect(screen.getByRole("button", { name: "Chỉ chưa đọc" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("button", { name: /^Chưa đọc/ }).getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc" }));
   await waitFor(() => {
     expect(lastList(f).get("unread")).toBeNull();
@@ -150,10 +152,10 @@ it("HV04: âm báo tắt mặc định; bấm → bật, nhớ trên máy", asyn
   fakeWithRows();
   renderScreens(screens, "/inbox");
   await screen.findByText("Phạm Thu Trang");
-  const btn = screen.getByRole("button", { name: "Âm báo tin mới" });
-  expect(btn.getAttribute("aria-pressed")).toBe("false");
+  const btn = screen.getByRole("switch", { name: "Âm báo tin mới" });
+  expect(btn.getAttribute("aria-checked")).toBe("false");
   fireEvent.click(btn);
-  expect(btn.getAttribute("aria-pressed")).toBe("true");
+  expect(btn.getAttribute("aria-checked")).toBe("true");
   expect(localStorage.getItem(SOUND_STORAGE_KEY)).toBe("1");
 });
 
@@ -222,4 +224,53 @@ it("lỗi API danh sách → câu lỗi tiếng Việt, không vẽ như danh s�
   await screen.findByRole("alert");
   expect(screen.queryByText("Không có hội thoại nào")).toBeNull();
   expect(screen.queryByText("Đang tải hội thoại…")).toBeNull();
+});
+
+it("HV6: ô tìm + nút Lọc; 4 nhãn lọc nhanh; trạng thái, người, nhãn, loại tin chỉ hiện khi mở nút Lọc", async () => {
+  const f = fakeWithRows();
+  renderScreens(screens, "/inbox");
+  await screen.findByText("Phạm Thu Trang");
+  expect(screen.getByRole("searchbox", { name: "Tìm theo tên hoặc SĐT khách" })).toBeTruthy();
+  const quick = within(screen.getByRole("group", { name: "Lọc nhanh" }));
+  for (const n of ["Tất cả", "Chưa đọc", "Của tôi", "Chưa trả lời"]) {
+    expect(quick.getByRole("button", { name: new RegExp(`^${n}`) })).toBeTruthy();
+  }
+  // Số chưa đọc ghi cạnh nhãn Chưa đọc (120 + 9 = 129 → 99+).
+  expect(quick.getByRole("button", { name: /^Chưa đọc/ }).textContent).toContain("99+");
+  expect(quick.getByRole("button", { name: "Tất cả" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.queryByLabelText("Trạng thái")).toBeNull();
+  expect(screen.queryByLabelText("Loại")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Lọc" }));
+  fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "pending" } });
+  await waitFor(() => {
+    expect(lastList(f).get("status")).toBe("pending");
+  });
+  // Bộ lọc trong nút Lọc được đếm trên nút và hiện thành thẻ bỏ riêng.
+  expect(screen.getByRole("button", { name: "Lọc · 1" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc Chờ khách" }));
+  await waitFor(() => {
+    expect(lastList(f).get("status")).toBe("open");
+  });
+});
+
+it("HV6: chưa nối Page nào → ô trống chỉ đường nối Page (có channel.manage); không có quyền thì chỉ nói nhờ quản trị", async () => {
+  stubInbox(inboxFake({ accounts: [], grants: [all("conversation.read"), all("channel.manage")] }));
+  renderScreens(screens, "/inbox");
+  expect(await screen.findByText("Chưa nối Page nào")).toBeTruthy();
+  const link = screen.getByRole("link", { name: "Kết nối Page Facebook" });
+  expect(link.getAttribute("href")).toBe("/settings/channels");
+  cleanup();
+  stubInbox(inboxFake({ accounts: [], grants: [all("conversation.read")] }));
+  renderScreens(screens, "/inbox");
+  expect(await screen.findByText("Chưa nối Page nào")).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Kết nối Page Facebook" })).toBeNull();
+  expect(screen.getByText(/Nhờ quản trị nối Page Facebook/)).toBeTruthy();
+});
+
+it("HV6: đã nối Page nhưng chưa có tin → ô trống nói chưa có tin, không bảo nối Page", async () => {
+  stubInbox(inboxFake({ rows: [] }));
+  renderScreens(screens, "/inbox");
+  expect(await screen.findByText("Không có hội thoại nào")).toBeTruthy();
+  expect(screen.getByText(/Chưa có tin nhắn hay comment nào/)).toBeTruthy();
+  expect(screen.queryByText("Chưa nối Page nào")).toBeNull();
 });

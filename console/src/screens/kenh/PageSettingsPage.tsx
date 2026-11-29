@@ -42,6 +42,7 @@ import {
 } from "./kenhRules";
 import { Block, DirtyGuard, NumField, OnOff, Seg, useBlock } from "./settingsKit";
 import "./kenh.css";
+import { Button } from "../../ui";
 
 /** Mẫu dùng được trên Page: mẫu chung và mẫu của chính Page. */
 export const templatesForPage = (all: readonly ReplyTemplate[], pageId: string) =>
@@ -289,9 +290,9 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
       {...blockProps}
       extra={
         p.canReadOrders ? (
-          <Link className="btn btn-text" to="/cai-dat/don">
+          <Button variant="text" to="/cai-dat/don">
             Mở Cài đặt đơn
-          </Link>
+          </Button>
         ) : null
       }
       onSave={() => {
@@ -372,16 +373,14 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
           })}
         </div>
         <div className="act">
-          <button
-            type="button"
-            className="btn btn-quiet"
+          <Button
             disabled={!p.canEdit || full}
             onClick={() => {
               b.setInputs((x) => ({ ...x, slots: [...x.slots, { from: "", to: "", trafficSourceId: "" }] }));
             }}
           >
             + Thêm khung giờ
-          </button>
+          </Button>
           {full && <span className="reason">Tối đa {String(LIVE_SLOTS_MAX)} khung giờ.</span>}
         </div>
         {!p.canReadOrders && <span className="hint">Cần quyền xem đơn để chọn nguồn đơn.</span>}

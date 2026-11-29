@@ -1,9 +1,11 @@
-// Kênh kết nối /settings/channels (kế hoạch M4 Task 178; mockup docs/mockups/m4/ket-noi-page.html trạng thái A, C;
-// HV32, HV34–HV38). Mỗi dòng là một tài khoản kênh (M4 chỉ Facebook Page): tính năng kênh, trạng thái, chế độ gửi, lần
-// kiểm, webhook; công tắc chỉ xem (tắt phải xác nhận), Human Agent (chỉ bật khi Meta đã cấp), kiểm tra, ngắt (hỏi lại).
-// "Kết nối Page Facebook" mở Facebook trong cùng tab (startFacebookOAuth → window.location.assign).
+// Kênh kết nối /settings/channels (kế hoạch M4 Task 178; mockup docs/mockups/m4/ket-noi-page.html; rà UI 29/11 Task 563,
+// mockup ux-2911 index.html HV1, HV3). Mỗi dòng là một Page gọn: ảnh, tên, trạng thái, một dòng tóm tắt, nút Chi tiết.
+// Công tắc Chỉ xem (tắt phải xác nhận), Human Agent (chỉ bật khi Meta đã cấp), kiểm tra, ngắt (hỏi lại), webhook nằm
+// trong khung Chi tiết bên phải; Page có lỗi giữ nút "Kết nối lại" ở ngoài. "Kết nối bằng mã system user" nằm trong
+// nút ⋯ (HV1). "Kết nối Page Facebook" mở Facebook trong cùng tab (startFacebookOAuth → window.location.assign).
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router";
 import {
   disconnectChannel,
   runChannelHealthCheck,
@@ -13,20 +15,26 @@ import {
   type ChannelAccount,
   type ChannelSendMode,
 } from "../../api";
-import { errorMessage, unwrap } from "../../app/errors";
+import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { fullTime } from "../../app/time";
+import {
+  ActionMenu,
+  Button,
+  Drawer,
+  InfoList,
+  Notice,
+  PageHeader,
+  PageState,
+  StatusChip,
+  Switch,
+  statusTone,
+} from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import { ConfirmDialog } from "./settingsKit";
 import { CHANNELS_KEY, useChannels } from "./kenhData";
-import {
-  FEATURE_LABELS,
-  WEBHOOK_FIELDS_TOTAL,
-  channelIcon,
-  channelKind,
-  featuresOf,
-  isFacebookAuthorizeUrl,
-} from "./kenhRules";
+import { FEATURE_LABELS, WEBHOOK_FIELDS_TOTAL, channelKind, featuresOf, isFacebookAuthorizeUrl } from "./kenhRules";
+import { PageAvatar } from "./PageAvatar";
 import { SystemTokenForm } from "./SystemTokenForm";
 import "./kenh.css";
 
@@ -74,20 +82,36 @@ function degradedText(reason: string | undefined): { chip: string; title: string
   };
 }
 
-function StatusChip({ a }: { a: ChannelAccount }) {
-  if (a.status === "active") return <span className="chip chip-ok">Đang hoạt động</span>;
-  if (a.status === "disconnected") return <span className="chip">Đã ngắt</span>;
-  return <span className="chip chip-err">{degradedText(a.statusReason).chip}</span>;
-}
-
 type Ask = "enable-send" | "disconnect" | null;
+
+/** Một dòng tóm tắt: tính năng chính của kênh, hoặc việc cần làm khi Page lỗi. */
+function summaryOf(a: ChannelAccount): string {
+  if (a.status === "degraded") return "Cần quản trị Page kết nối lại";
+  if (a.status === "disconnected") return "Đã ngắt, kết nối lại để nhận tin";
+  const f = featuresOf(a);
+  const short: [boolean, string][] = [
+    [f.messages, "nhắn tin"],
+    [f.comments, "comment"],
+    [f.liveComments, "Live"],
+  ];
+  const on = short.filter(([yes]) => yes).map(([, t]) => t);
+  return `${channelKind(a.channel)}${on.length > 0 ? ` · ${on.join(", ")}` : ""}`;
+}
 
 function ChannelRow({
   a,
+  fresh,
+  enableRequested,
+  onEnableHandled,
   onReconnect,
   reconnecting,
 }: {
   a: ChannelAccount;
+  /** Vừa nối xong: dòng tô nhạt vài giây (CSS). */
+  fresh: boolean;
+  /** Thanh "Bật gửi thật" ở đầu trang đã bấm cho Page này: mở hộp xác nhận. */
+  enableRequested: boolean;
+  onEnableHandled: () => void;
   onReconnect: () => void;
   reconnecting: boolean;
 }) {
@@ -125,7 +149,13 @@ function ChannelRow({
   const health = useWriteAction((key, b: { id: string; nonce: number }) =>
     unwrap(runChannelHealthCheck({ path: { id: b.id }, headers: { "Idempotency-Key": key } })),
   );
-  const [ask, setAsk] = useState<Ask>(null);
+  const [askLocal, setAskLocal] = useState<Ask>(null);
+  const ask: Ask = askLocal ?? (enableRequested ? "enable-send" : null);
+  const setAsk = (v: Ask) => {
+    setAskLocal(v);
+    if (v === null) onEnableHandled();
+  };
+  const [detail, setDetail] = useState(false);
   // Kiểm tra kết nối: nhớ tokenCheckedAt (giờ máy chủ) lúc bấm; xong khi máy chủ ghi một lần kiểm khác (kết quả về
   // qua báo hiệu channel.status) hoặc hết giờ chờ. Không so với giờ máy nhân viên (hai đồng hồ lệch nhau).
   const [checkFrom, setCheckFrom] = useState<{ before: string | undefined } | null>(null);
@@ -147,6 +177,12 @@ function ChannelRow({
   const f = featuresOf(a);
   const lastError = [sendMode, humanAgent, disconnect, health].find((w) => w.error !== null);
   const deg = a.status === "degraded" ? degradedText(a.statusReason) : null;
+  const chip =
+    a.status === "active"
+      ? "Đang hoạt động"
+      : a.status === "disconnected"
+        ? "Đã ngắt"
+        : degradedText(a.statusReason).chip;
 
   const setMode = async (mode: ChannelSendMode) => {
     const r = await sendMode.run({ id: a.id, mode, expectedVersion: a.version });
@@ -155,143 +191,156 @@ function ChannelRow({
   };
 
   return (
-    <div className="chrow">
-      <span className="ch-ic" aria-hidden="true">
-        {channelIcon(a.channel)}
-      </span>
+    <div className={fresh ? "chrow is-fresh" : "chrow"}>
+      <PageAvatar name={a.name} url={a.pictureUrl} />
       <div className="stack-sm">
         <div className="row" style={{ gap: 6 }}>
-          <b className="ellip">{a.name}</b>
-          <StatusChip a={a} />
+          <b className="ellip" title={a.name}>
+            {a.name}
+          </b>
+          <StatusChip tone={statusTone("channelAccount", a.status)}>{chip}</StatusChip>
           {connected &&
-            (readOnly ? <span className="chip">Chỉ xem</span> : <span className="chip chip-dark">Đang gửi thật</span>)}
+            (readOnly ? (
+              <StatusChip tone="off">Chỉ xem</StatusChip>
+            ) : (
+              <StatusChip tone="current">Đang gửi thật</StatusChip>
+            ))}
         </div>
-        <span className="small muted num">
-          {channelKind(a.channel)} · Page ID {a.externalId}
-        </span>
-        <div className="feats" aria-label="Tính năng kênh hỗ trợ">
-          {FEATURE_LABELS.filter((x) => f[x.key]).map((x) => (
-            <span key={x.key} className="chip chip-line">
-              ✓ {x.label}
-            </span>
-          ))}
-        </div>
-        {deg !== null && (
-          <div className="box box-err small" role="alert">
-            <b>{deg.title}</b> {deg.detail}
-          </div>
-        )}
-        <dl className="kv">
-          <dt>Lần kiểm gần nhất</dt>
-          <dd>
-            {a.tokenCheckedAt === undefined
-              ? "Chưa kiểm"
-              : `${fullTime(a.tokenCheckedAt)} · ${a.status === "active" ? "mã truy cập còn hiệu lực · đủ quyền" : "có lỗi"}`}
-          </dd>
-          <dt>Webhook</dt>
-          <dd>
-            Đã đăng ký {String(a.subscribedFields.length)}/{String(WEBHOOK_FIELDS_TOTAL)} trường
-          </dd>
-        </dl>
-        {checkDone && a.status === "active" && (
-          <div className="box box-ok small" role="status">
-            <b className="ok-text">
-              {a.name} ổn · {a.tokenCheckedAt === undefined ? "" : fullTime(a.tokenCheckedAt)}
-            </b>
-            <br />
-            Mã truy cập còn hiệu lực, đủ quyền, {String(a.subscribedFields.length)}/{String(WEBHOOK_FIELDS_TOTAL)}{" "}
-            trường webhook.
-          </div>
-        )}
-        {checkTimedOut && !checkDone && (
-          <div className="box box-soft small" role="status">
-            Chưa có kết quả kiểm tra sau 60 giây. CRM tự kiểm mỗi giờ; tải lại trang để xem kết quả mới.
-          </div>
-        )}
-        {lastError !== undefined && (
-          <RefusalBox
-            error={lastError.error}
-            message={lastError.message}
-            conflictTitle="Có người vừa đổi cài đặt Page này, tải lại"
-            onReload={reload}
-          />
-        )}
+        <span className="small muted">{summaryOf(a)}</span>
       </div>
-      <div className="stack-sm c-end">
+      <div className="row c-end">
         {!connected || a.status === "degraded" ? (
-          <button type="button" className="btn btn-dark" disabled={reconnecting} onClick={onReconnect}>
+          <Button variant="primary" size="sm" disabled={reconnecting} onClick={onReconnect}>
             Kết nối lại
-          </button>
+          </Button>
         ) : null}
-        {connected && (
-          <>
-            <button
-              type="button"
-              className="toggle"
-              aria-pressed={readOnly}
-              disabled={sendMode.pending}
-              onClick={() => {
-                if (readOnly) setAsk("enable-send");
-                else void setMode("read_only");
-              }}
+        <Button
+          size="sm"
+          aria-label={`Chi tiết ${a.name}`}
+          onClick={() => {
+            setDetail(true);
+          }}
+        >
+          Chi tiết
+        </Button>
+      </div>
+      <Drawer
+        open={detail}
+        title={a.name}
+        onClose={() => {
+          setDetail(false);
+        }}
+      >
+        <div className="stack">
+          {deg !== null && (
+            <Notice tone="err" title={deg.title}>
+              {deg.detail}
+            </Notice>
+          )}
+          <InfoList
+            items={[
+              { label: "Loại", value: `${channelKind(a.channel)} · Page ID ${a.externalId}` },
+              {
+                label: "Lần kiểm gần nhất",
+                value:
+                  a.tokenCheckedAt === undefined
+                    ? "Chưa kiểm"
+                    : `${fullTime(a.tokenCheckedAt)} · ${a.status === "active" ? "mã truy cập còn hiệu lực · đủ quyền" : "có lỗi"}`,
+              },
+              {
+                label: "Webhook",
+                value: `Đã đăng ký ${String(a.subscribedFields.length)}/${String(WEBHOOK_FIELDS_TOTAL)} trường`,
+              },
+            ]}
+          />
+          <div className="feats" aria-label="Tính năng kênh hỗ trợ">
+            {FEATURE_LABELS.filter((x) => f[x.key]).map((x) => (
+              <StatusChip key={x.key} tone="off">
+                ✓ {x.label}
+              </StatusChip>
+            ))}
+          </div>
+          {checkDone && a.status === "active" && (
+            <Notice
+              tone="ok"
+              title={`${a.name} ổn · ${a.tokenCheckedAt === undefined ? "" : fullTime(a.tokenCheckedAt)}`}
             >
-              Chỉ xem: {readOnly ? "bật" : "tắt"}
-            </button>
-            {f.humanAgent && (
-              <div className="act">
-                <button
-                  type="button"
-                  className="toggle"
-                  aria-pressed={a.humanAgentEnabled}
-                  disabled={humanAgent.pending}
-                  onClick={() => {
-                    void humanAgent
-                      .run({ id: a.id, enabled: !a.humanAgentEnabled, expectedVersion: a.version })
-                      .then((r) => {
+              Mã truy cập còn hiệu lực, đủ quyền, {String(a.subscribedFields.length)}/{String(WEBHOOK_FIELDS_TOTAL)}{" "}
+              trường webhook.
+            </Notice>
+          )}
+          {checkTimedOut && !checkDone && (
+            <Notice tone="info">
+              Chưa có kết quả kiểm tra sau 60 giây. CRM tự kiểm mỗi giờ; tải lại trang để xem kết quả mới.
+            </Notice>
+          )}
+          {lastError !== undefined && (
+            <RefusalBox
+              error={lastError.error}
+              message={lastError.message}
+              conflictTitle="Có người vừa đổi cài đặt Page này, tải lại"
+              onReload={reload}
+            />
+          )}
+          {connected && (
+            <>
+              <Switch
+                label="Chỉ xem (CRM nhận tin, không gửi gì ra Facebook)"
+                checked={readOnly}
+                busy={sendMode.pending}
+                onChange={(on) => {
+                  if (on) void setMode("read_only");
+                  else setAsk("enable-send");
+                }}
+              />
+              {f.humanAgent && (
+                <div className="act">
+                  <Switch
+                    label="Human Agent"
+                    checked={a.humanAgentEnabled}
+                    busy={humanAgent.pending}
+                    onChange={(on) => {
+                      void humanAgent.run({ id: a.id, enabled: on, expectedVersion: a.version }).then((r) => {
                         if (r.ok) done(r.data);
                       });
+                    }}
+                  />
+                  <span className="reason">
+                    Chỉ bật khi Meta đã cấp. Bật: trả lời được tới 7 ngày sau tin cuối của khách.
+                  </span>
+                </div>
+              )}
+              <div className="row">
+                <Button
+                  loading={checking || health.pending}
+                  onClick={() => {
+                    const before = a.tokenCheckedAt;
+                    setCheckTimedOut(false);
+                    setCheckFrom(null);
+                    // nonce: mỗi lần bấm là một thao tác mới (khóa chống trùng mới).
+                    void health.run({ id: a.id, nonce: Date.now() }).then((r) => {
+                      if (r.ok) {
+                        setCheckFrom({ before });
+                        reload();
+                      }
+                    });
                   }}
                 >
-                  Human Agent: {a.humanAgentEnabled ? "bật" : "tắt"}
-                </button>
-                <span className="reason">
-                  Chỉ bật khi Meta đã cấp. Bật: trả lời được tới 7 ngày sau tin cuối của khách.
-                </span>
+                  {checking || health.pending ? "Đang kiểm tra…" : "Kiểm tra kết nối"}
+                </Button>
+                <Button
+                  variant="danger-line"
+                  onClick={() => {
+                    setAsk("disconnect");
+                  }}
+                >
+                  Ngắt kết nối
+                </Button>
               </div>
-            )}
-            <div className="row">
-              <button
-                type="button"
-                className="btn btn-quiet"
-                disabled={checking || health.pending}
-                onClick={() => {
-                  const before = a.tokenCheckedAt;
-                  setCheckTimedOut(false);
-                  setCheckFrom(null);
-                  // nonce: mỗi lần bấm là một thao tác mới (khóa chống trùng mới).
-                  void health.run({ id: a.id, nonce: Date.now() }).then((r) => {
-                    if (r.ok) {
-                      setCheckFrom({ before });
-                      reload();
-                    }
-                  });
-                }}
-              >
-                {checking || health.pending ? "Đang kiểm tra…" : "Kiểm tra kết nối"}
-              </button>
-              <button
-                type="button"
-                className="btn btn-quiet btn-danger"
-                onClick={() => {
-                  setAsk("disconnect");
-                }}
-              >
-                Ngắt kết nối
-              </button>
-            </div>
-          </>
-        )}
-      </div>
+            </>
+          )}
+        </div>
+      </Drawer>
       {ask === "enable-send" && (
         <ConfirmDialog
           title={`Bật gửi thật cho Page ${a.name}?`}
@@ -337,70 +386,116 @@ function ChannelRow({
   );
 }
 
-/** Trang Kênh kết nối; `children` là phần vẽ thêm trên trang (hộp chọn Page của callback Facebook). */
-export function ChannelsPage({ children }: { children?: ReactNode }) {
+/** Dữ liệu FacebookCallback gửi theo lần chuyển trang sau khi nối xong (location.state). */
+interface JustConnected {
+  id: string;
+  name: string;
+}
+function readJustConnected(state: unknown): JustConnected | null {
+  if (typeof state !== "object" || state === null) return null;
+  const c: unknown = Reflect.get(state, "connected");
+  if (typeof c !== "object" || c === null) return null;
+  const id: unknown = Reflect.get(c, "id");
+  const name: unknown = Reflect.get(c, "name");
+  return typeof id === "string" && typeof name === "string" ? { id, name } : null;
+}
+
+/**
+ * Trang Kênh kết nối. `top` là chỗ báo lỗi ngay dưới tiêu đề (lỗi quay về từ Facebook); `children` là phần vẽ thêm
+ * trên trang (hộp chọn Page của callback Facebook).
+ */
+export function ChannelsPage({ top, children }: { top?: ReactNode; children?: ReactNode }) {
   const channels = useChannels();
   const oauth = useStartFacebookOAuth();
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [systemUser, setSystemUser] = useState(false);
-  const items = channels.data?.items ?? [];
+  // Đọc một lần lúc dựng trang rồi xóa khỏi lịch sử trình duyệt (tải lại trang không hiện lại thanh báo).
+  const [justConnected, setJustConnected] = useState(() => readJustConnected(location.state));
+  const [enableFor, setEnableFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (readJustConnected(location.state) !== null) void navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, location.state, navigate]);
+  const connectNow = () => {
+    void oauth.run();
+  };
   return (
     <div className="chat-set">
-      <div className="page-h">
-        <div>
-          <h1>Kênh kết nối</h1>
-          <p className="sub">
-            Mỗi dòng là một tài khoản của một kênh nhắn tin, đổ tin vào Hộp chat. Hiện có Facebook Page.
-          </p>
-        </div>
-        <div className="row">
-          <button
-            type="button"
-            className="btn btn-dark"
-            disabled={oauth.pending}
-            onClick={() => {
-              void oauth.run();
-            }}
-          >
-            Kết nối Page Facebook
-          </button>
-          <button
-            type="button"
-            className="btn btn-quiet"
-            onClick={() => {
-              setSystemUser(true);
-            }}
-          >
-            Kết nối bằng mã system user
-          </button>
-        </div>
-      </div>
-      {oauth.message !== null && (
-        <div className="box box-err small" role="alert" style={{ marginBottom: 16 }}>
-          {oauth.message}
-        </div>
+      <PageHeader
+        title="Kênh kết nối"
+        actions={
+          <>
+            <Button variant="primary" loading={oauth.pending} onClick={connectNow}>
+              {oauth.pending ? "Đang mở Facebook…" : "Kết nối Page Facebook"}
+            </Button>
+            <ActionMenu
+              label="Thêm cách kết nối"
+              items={[
+                {
+                  label: "Kết nối bằng mã system user",
+                  onSelect: () => {
+                    setSystemUser(true);
+                  },
+                },
+              ]}
+            />
+          </>
+        }
+      />
+      <p className="sub">
+        Mỗi dòng là một tài khoản của một kênh nhắn tin, đổ tin vào Hộp chat. Hiện có Facebook Page.
+      </p>
+      {top}
+      {oauth.message !== null && <Notice tone="err" title={oauth.message} />}
+      {justConnected !== null && (
+        <Notice
+          tone="ok"
+          title={`Đã nối ${justConnected.name} · đang chỉ xem`}
+          action={{
+            label: "Bật gửi thật",
+            onClick: () => {
+              setEnableFor(justConnected.id);
+            },
+          }}
+          secondaryAction={{
+            label: "Đóng",
+            onClick: () => {
+              setJustConnected(null);
+            },
+          }}
+        />
       )}
-      {channels.isError && <div className="box box-err">{errorMessage(channels.error)}</div>}
-      {channels.isPending && <p className="muted">Đang tải…</p>}
-      {channels.data !== undefined &&
-        (items.length === 0 ? (
-          <div className="card">
-            <p className="muted">Chưa có tài khoản kênh nào. Bấm "Kết nối Page Facebook" để kết nối Page đầu tiên.</p>
-          </div>
-        ) : (
+      <PageState
+        query={channels}
+        label="Đang tải kênh kết nối"
+        what="tải kênh kết nối"
+        skeleton={{ kind: "lines", rows: 3 }}
+        isEmpty={(d) => d.items.length === 0}
+        empty={{
+          title: "Chưa nối kênh nào",
+          text: "Nối Page Facebook để tin nhắn và comment đổ về Hộp chat. Cần tài khoản Facebook là quản trị của Page.",
+          action: { label: "Kết nối Page Facebook", onClick: connectNow },
+        }}
+      >
+        {(d) => (
           <div className="card" style={{ padding: 0 }}>
-            {items.map((a) => (
+            {d.items.map((a) => (
               <ChannelRow
                 key={a.id}
                 a={a}
-                reconnecting={oauth.pending}
-                onReconnect={() => {
-                  void oauth.run();
+                fresh={justConnected?.id === a.id}
+                enableRequested={enableFor === a.id}
+                onEnableHandled={() => {
+                  setEnableFor(null);
                 }}
+                reconnecting={oauth.pending}
+                onReconnect={connectNow}
               />
             ))}
           </div>
-        ))}
+        )}
+      </PageState>
       {children}
       {systemUser && (
         <SystemTokenForm

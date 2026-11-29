@@ -7,7 +7,8 @@ import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { ApiError } from "../../app/errors";
 import type { WriteAction } from "../../app/idempotency";
-import { Dialog, RefusalBox } from "../staff/staffData";
+import { Button, Dialog } from "../../ui";
+import { RefusalBox } from "../staff/staffData";
 
 export const TEXT_CONFLICT = "Có người vừa sửa, tải lại trang";
 export const TEXT_NO_EDIT = "Chưa có quyền sửa.";
@@ -74,15 +75,16 @@ export function DirtyGuard({ children }: { children: ReactNode }) {
       {children}
       {leaveTo !== null && (
         <Dialog
+          open
           title="Bỏ thay đổi?"
+          tone="warn"
           onClose={() => {
             setLeaveTo(null);
           }}
           footer={
             <>
-              <button
-                type="button"
-                className="btn btn-quiet"
+              <Button
+                variant="secondary"
                 onClick={() => {
                   const to = leaveTo;
                   anyRef.current = false;
@@ -92,16 +94,16 @@ export function DirtyGuard({ children }: { children: ReactNode }) {
                 }}
               >
                 Bỏ thay đổi
-              </button>
-              <button
-                type="button"
-                className="btn btn-dark"
+              </Button>
+              <Button
+                variant="primary"
+                data-autofocus
                 onClick={() => {
                   setLeaveTo(null);
                 }}
               >
                 Ở lại
-              </button>
+              </Button>
             </>
           }
         >
@@ -211,14 +213,14 @@ export function Block(p: BlockProps) {
         <div className="card-f">
           {p.extra}
           {p.canEdit ? (
-            <button type="button" className="btn btn-dark" disabled={p.pending} onClick={p.onSave}>
+            <Button variant="primary" loading={p.pending} onClick={p.onSave}>
               {p.pending ? "Đang lưu…" : (p.saveLabel ?? "Lưu")}
-            </button>
+            </Button>
           ) : (
             <span className="act">
-              <button type="button" className="btn btn-dark" disabled>
+              <Button variant="primary" disabled>
                 {p.saveLabel ?? "Lưu"}
-              </button>
+              </Button>
               <span className="reason">{TEXT_NO_EDIT}</span>
             </span>
           )}
@@ -328,22 +330,19 @@ export function ConfirmDialog(p: {
 }) {
   return (
     <Dialog
+      open
       title={p.title}
-      closeButton
+      tone={p.danger === true ? "danger" : "warn"}
+      busy={p.pending}
       onClose={p.onCancel}
       footer={
         <>
-          <button type="button" className="btn btn-quiet" onClick={p.onCancel}>
+          <Button variant="secondary" disabled={p.pending} onClick={p.onCancel}>
             Hủy
-          </button>
-          <button
-            type="button"
-            className={p.danger === true ? "btn btn-danger" : "btn btn-dark"}
-            disabled={p.pending}
-            onClick={p.onConfirm}
-          >
+          </Button>
+          <Button variant={p.danger === true ? "danger" : "primary"} loading={p.pending} onClick={p.onConfirm}>
             {p.confirmLabel}
-          </button>
+          </Button>
         </>
       }
     >

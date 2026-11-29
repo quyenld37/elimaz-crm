@@ -35,6 +35,7 @@ import {
 } from "./kenhRules";
 import { PostPicker } from "./PostPicker";
 import { Block, Cnt, NumField, OnOff, Seg, useBlock, type BlockState } from "./settingsKit";
+import { Button } from "../../ui";
 
 /** uuid rỗng: "chưa chọn mẫu" của nhắn lại chưa cấu hình (Task 165 quyết định 5). */
 export const NIL_UUID = "00000000-0000-0000-0000-000000000000";
@@ -307,16 +308,14 @@ export function AutoReplyForm(p: RuleFormProps) {
         </div>
         {errs.replies !== undefined && <span className="field-err">{errs.replies}</span>}
         <div className="act">
-          <button
-            type="button"
-            className="btn btn-quiet"
+          <Button
             disabled={!p.canEdit || full}
             onClick={() => {
               set((x) => ({ ...x, replies: [...x.replies, ""] }));
             }}
           >
             + Thêm câu
-          </button>
+          </Button>
           {full && <span className="reason">Tối đa {String(REPLIES_MAX)} câu.</span>}
         </div>
       </div>
@@ -548,9 +547,9 @@ export function GreetingForm(p: RuleFormProps) {
             </div>
           )}
           <div className="act">
-            <button type="button" className="btn btn-quiet" disabled={!p.canEdit || full} onClick={addQr}>
+            <Button disabled={!p.canEdit || full} onClick={addQr}>
               + Thêm nút
-            </button>
+            </Button>
             {full && <span className="reason">Đã đủ {String(QR_MAX)} nút.</span>}
           </div>
         </div>

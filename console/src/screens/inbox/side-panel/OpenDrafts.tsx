@@ -4,6 +4,7 @@
 import type { ChatOrderRef } from "../../../api";
 import { shortTime } from "../../../app/time";
 import { formatMoney } from "../../products/productRules";
+import { Button } from "../../../ui";
 
 export interface OpenDraftsProps {
   drafts: readonly ChatOrderRef[];
@@ -29,16 +30,14 @@ export function OpenDrafts({ drafts, canComplete, onComplete }: OpenDraftsProps)
           )}
           {canComplete && (
             <div className="row" style={{ marginTop: 8 }}>
-              <button
-                type="button"
-                className="btn btn-line"
+              <Button
                 aria-label={`Hoàn tất ${d.code}`}
                 onClick={() => {
                   onComplete(d);
                 }}
               >
                 Hoàn tất
-              </button>
+              </Button>
             </div>
           )}
         </div>

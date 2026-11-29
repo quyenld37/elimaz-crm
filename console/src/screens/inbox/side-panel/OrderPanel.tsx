@@ -29,6 +29,7 @@ import { addressSuggestion, type AddressSuggestion } from "./addressRules";
 import { OpenDrafts } from "./OpenDrafts";
 import { canCreateOrder, canOnPage, cardKey, hasPermission } from "./sidePanelData";
 import { TagSuggestion } from "./TagSuggestion";
+import { Button } from "../../../ui";
 
 /** Nhịp tim "đang lên đơn" (máy chủ giữ 30 giây). */
 export const HEARTBEAT_MS = 20_000;
@@ -154,9 +155,9 @@ function CompleteDraft({
         <div className="box box-err" role="alert">
           <b>{TEXT_DRAFT_CONFLICT}</b>
           <div className="row" style={{ marginTop: 8 }}>
-            <button type="button" className="btn btn-dark" onClick={reload}>
+            <Button variant="primary" onClick={reload}>
               Tải lại đơn nháp
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
@@ -223,15 +224,14 @@ export function OrderPanel({ conversationId, pageId, customer, drafts, grants }:
         <div className="row-between">
           <h3>{draftCode === undefined ? "Lên đơn" : `Hoàn tất đơn ${draftCode}`}</h3>
           {mode !== null && (
-            <button
-              type="button"
-              className="btn btn-text"
+            <Button
+              variant="text"
               onClick={() => {
                 setMode(null);
               }}
             >
               Đóng
-            </button>
+            </Button>
           )}
         </div>
         {mode === null && !canCreate && (
@@ -241,9 +241,9 @@ export function OrderPanel({ conversationId, pageId, customer, drafts, grants }:
               đó (hoặc toàn shop); quyền gán theo Page không đủ. Nhờ quản lý cấp ở Quản trị → Nhân viên.
             </div>
             <div className="act">
-              <button type="button" className="btn btn-dark" disabled>
+              <Button variant="primary" disabled>
                 Lưu và xác nhận
-              </button>
+              </Button>
               <span className="reason">Chưa có quyền tạo đơn ở kho giữ hàng.</span>
             </div>
             <p className="xs muted">Vẫn trả lời, gắn nhãn, ghi chú, nhắc việc được.</p>
@@ -251,16 +251,15 @@ export function OrderPanel({ conversationId, pageId, customer, drafts, grants }:
         )}
         {mode === null && canCreate && (
           <div className="row">
-            <button
-              type="button"
-              className="btn btn-dark"
+            <Button
+              variant="primary"
               onClick={() => {
                 setSaved(null);
                 setMode({ kind: "new" });
               }}
             >
               Lên đơn
-            </button>
+            </Button>
             <span className="xs muted">Đơn tự gắn với hội thoại này và Page của nó.</span>
           </div>
         )}

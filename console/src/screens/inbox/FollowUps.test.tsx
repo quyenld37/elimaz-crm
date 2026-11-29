@@ -59,7 +59,7 @@ it("CH16: bật 'Khách chưa trả lời' → danh sách listFollowUps (afterHo
     windowEndsAt: hoursAhead(20),
   });
   const { router } = renderScreens(screens, "/inbox");
-  fireEvent.click(await screen.findByRole("button", { name: "Khách chưa trả lời" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Chưa trả lời" }));
   const list = await screen.findByRole("list", { name: "Khách chưa trả lời" });
   expect(within(list).getByText("Vũ Thị Lan Anh")).toBeTruthy();
   expect(within(list).getByText("Còn 19 giờ để nhắn")).toBeTruthy();

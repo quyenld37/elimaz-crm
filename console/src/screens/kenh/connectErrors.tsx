@@ -1,6 +1,8 @@
-// Hộp lỗi khi kết nối Page (mockup ket-noi-page.html trạng thái B "Lỗi khi kết nối"): câu theo mã lỗi của máy chủ
-// (Task 149: page_connected_elsewhere 409, page_not_accessible 422, oauth_state_invalid 400); mã khác dùng câu chung.
+// Lỗi khi kết nối Page (mockup ux-2911 index.html mục "Lỗi"; HV2): mỗi loại lỗi một câu và một việc cần làm.
+// Câu theo mã lỗi của máy chủ (Task 149: page_connected_elsewhere 409, page_not_accessible 422, oauth_state_invalid 400);
+// mã khác dùng câu chung. `action`/`secondaryAction` là Thử lại / Đóng ở đầu trang.
 import { ApiError, errorMessage } from "../../app/errors";
+import { Notice, type NoticeAction } from "../../ui";
 
 function texts(code: string, pageName: string): [string, string] | null {
   switch (code) {
@@ -21,17 +23,27 @@ function texts(code: string, pageName: string): [string, string] | null {
   }
 }
 
-export function ConnectError({ error, pageName }: { error: unknown; pageName: string }) {
+export function ConnectError({
+  error,
+  pageName,
+  action,
+  secondaryAction,
+}: {
+  error: unknown;
+  pageName: string;
+  action?: NoticeAction;
+  secondaryAction?: NoticeAction;
+}) {
   const t = error instanceof ApiError ? texts(error.code, pageName) : null;
-  return (
-    <div className="box box-err small" role="alert">
-      {t === null ? (
-        <b>{errorMessage(error)}</b>
-      ) : (
-        <>
-          <b>{t[0]}</b> {t[1]}
-        </>
-      )}
-    </div>
+  const acts = {
+    ...(action === undefined ? {} : { action }),
+    ...(secondaryAction === undefined ? {} : { secondaryAction }),
+  };
+  return t === null ? (
+    <Notice tone="err" title={errorMessage(error)} {...acts} />
+  ) : (
+    <Notice tone="err" title={t[0]} {...acts}>
+      {t[1]}
+    </Notice>
   );
 }

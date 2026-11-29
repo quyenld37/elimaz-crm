@@ -4,7 +4,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderScreens } from "../../app/screenTestkit";
 import { TEXT_BAD_AUTHORIZE_URL } from "./ChannelsPage";
-import { P2, account, newFake, stubDialog, stubKenh, type KenhFake } from "./kenhTestkit";
+import { P1, P2, account, newFake, stubDialog, stubKenh, type KenhFake } from "./kenhTestkit";
 import { screens } from "./route";
 
 let fake: KenhFake;
@@ -40,20 +40,47 @@ const row = async (name: string) => {
   if (!(r instanceof HTMLElement)) throw new Error("không thấy dòng");
   return r;
 };
+/** Mở khung Chi tiết bên phải của Page (HV3): công tắc, kiểm tra, ngắt nằm ở đó. */
+const detail = async (name: string) => {
+  const r = await row(name);
+  fireEvent.click(within(r).getByRole("button", { name: `Chi tiết ${name}` }));
+  return screen.getByRole("dialog", { name });
+};
 
 describe("danh sách tài khoản kênh", () => {
-  it("dòng Page: biểu tượng, trạng thái, chế độ, Page ID, tính năng kênh, lần kiểm, webhook", async () => {
+  it("dòng Page gọn (HV3): ảnh/chữ viết tắt, tên, trạng thái, một dòng tóm tắt, nút Chi tiết; không công tắc, không chữ webhook", async () => {
     renderPage();
     const r = await row("ELIMAZ");
-    expect(within(r).getByText("FB")).toBeTruthy();
+    expect(within(r).getByRole("img", { name: "ELIMAZ" }).textContent).toBe("E");
     expect(within(r).getByText("Đang hoạt động")).toBeTruthy();
     expect(within(r).getByText("Chỉ xem")).toBeTruthy();
-    expect(within(r).getByText("Facebook Page · Page ID 256660660862565")).toBeTruthy();
+    expect(within(r).getByText("Facebook Page · nhắn tin, comment, Live")).toBeTruthy();
+    expect(within(r).getByRole("button", { name: "Chi tiết ELIMAZ" })).toBeTruthy();
+    expect(within(r).queryByRole("switch")).toBeNull();
+    expect(within(r).queryByText(/Webhook|trường/)).toBeNull();
+    expect(within(r).queryByRole("button", { name: /Kiểm tra|Ngắt/ })).toBeNull();
+  });
+
+  it("có pictureUrl thì vẽ ảnh Page; ảnh lỗi thì lùi về chữ viết tắt", async () => {
+    fake.channels = [account({ pictureUrl: "https://scontent.example/p.jpg" })];
+    renderPage();
+    const r = await row("ELIMAZ");
+    const img = within(r).getByRole("img", { name: "ELIMAZ" });
+    expect(img.tagName).toBe("IMG");
+    expect(img.getAttribute("src")).toBe("https://scontent.example/p.jpg");
+    fireEvent.error(img);
+    expect(within(r).getByRole("img", { name: "ELIMAZ" }).textContent).toBe("E");
+  });
+
+  it("Chi tiết mở khung bên phải: Page ID, tính năng, lần kiểm, webhook", async () => {
+    renderPage();
+    const d = await detail("ELIMAZ");
+    expect(within(d).getByText("Facebook Page · Page ID 256660660862565")).toBeTruthy();
     for (const f of ["Tin nhắn", "Comment", "Live", "Nhắn riêng comment", "Ẩn comment", "Nút trả lời nhanh"]) {
-      expect(within(r).getByText(`✓ ${f}`)).toBeTruthy();
+      expect(within(d).getByText(`✓ ${f}`)).toBeTruthy();
     }
-    expect(within(r).getByText("Đã đăng ký 11/11 trường")).toBeTruthy();
-    expect(within(r).getByText(/mã truy cập còn hiệu lực · đủ quyền/)).toBeTruthy();
+    expect(within(d).getByText("Đã đăng ký 11/11 trường")).toBeTruthy();
+    expect(within(d).getByText(/mã truy cập còn hiệu lực · đủ quyền/)).toBeTruthy();
   });
 
   it("Page mất quyền (HT15): chip đỏ, hộp đỏ nói tin vẫn được nhận, nút chính Kết nối lại mở Facebook cùng tab", async () => {
@@ -62,9 +89,12 @@ describe("danh sách tài khoản kênh", () => {
     renderPage();
     const r = await row("ELIMAZ Sale");
     expect(within(r).getByText("Mất quyền")).toBeTruthy();
-    const box = within(r).getByRole("alert");
+    expect(within(r).getByText("Cần quản trị Page kết nối lại")).toBeTruthy();
+    const d = await detail("ELIMAZ Sale");
+    const box = within(d).getByRole("alert");
     expect(box.textContent).toContain("Mã truy cập không còn hiệu lực");
     expect(box.textContent).toContain("CRM vẫn nhận và lưu tin, comment mới nhưng không gửi được");
+    // Page lỗi giữ nút Kết nối lại ở ngoài (HV3).
     fireEvent.click(within(r).getByRole("button", { name: "Kết nối lại" }));
     await waitFor(() => {
       expect(assign).toHaveBeenCalledWith("https://www.facebook.com/v23.0/dialog/oauth?state=s");
@@ -78,13 +108,24 @@ describe("danh sách tài khoản kênh", () => {
     const r = await row("ELIMAZ");
     expect(within(r).getByText("Đã ngắt")).toBeTruthy();
     expect(within(r).getByRole("button", { name: "Kết nối lại" })).toBeTruthy();
-    expect(within(r).queryByRole("button", { name: /Chỉ xem/ })).toBeNull();
+    const d = await detail("ELIMAZ");
+    expect(within(d).queryByRole("switch")).toBeNull();
   });
 
-  it("chưa có tài khoản → câu hướng dẫn", async () => {
+  it("chưa có tài khoản → ô trống nói cần quyền quản trị Page, có nút nối ngay trong ô", async () => {
     fake.channels = [];
+    fake.replies.push({ status: 200, body: { authorizeUrl: "https://www.facebook.com/dialog/oauth?x=2" } });
     renderPage();
-    expect(await screen.findByText(/Chưa có tài khoản kênh nào/)).toBeTruthy();
+    expect(await screen.findByText("Chưa nối kênh nào")).toBeTruthy();
+    expect(screen.getByText(/Cần tài khoản Facebook là quản trị của Page/)).toBeTruthy();
+    const buttons = screen.getAllByRole("button", { name: "Kết nối Page Facebook" });
+    expect(buttons).toHaveLength(2);
+    const [, second] = buttons;
+    if (second === undefined) throw new Error("thiếu nút trong ô trống");
+    fireEvent.click(second);
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith("https://www.facebook.com/dialog/oauth?x=2");
+    });
   });
 });
 
@@ -99,6 +140,40 @@ describe("Kết nối Page Facebook", () => {
     expect(fake.writes[0]?.key).not.toBeNull();
   });
 
+  it("lúc đang mở Facebook nút đổi chữ 'Đang mở Facebook…', khóa bấm lại", async () => {
+    let release: () => void = () => undefined;
+    fake.hold = new Promise((r) => {
+      release = r;
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Kết nối Page Facebook" }));
+    const busy = await screen.findByRole("button", { name: "Đang mở Facebook…" });
+    expect(busy).toHaveProperty("disabled", true);
+    release();
+  });
+
+  it("HV1: 'Kết nối bằng mã system user' không nổi ở đầu trang, chỉ nằm trong nút ⋯", async () => {
+    renderPage();
+    await screen.findByRole("button", { name: "Kết nối Page Facebook" });
+    expect(screen.queryByRole("button", { name: "Kết nối bằng mã system user" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Thêm cách kết nối" }));
+    expect(screen.getByRole("menuitem", { name: "Kết nối bằng mã system user" })).toBeTruthy();
+  });
+
+  it("vừa nối xong (state của lần chuyển trang): thanh 'Đã nối … · đang chỉ xem', dòng tô nhạt, Bật gửi thật mở hộp xác nhận", async () => {
+    renderScreens(screens, "/settings/channels", [], { state: { connected: { id: P1, name: "ELIMAZ" } } });
+    expect(await screen.findByText("Đã nối ELIMAZ · đang chỉ xem")).toBeTruthy();
+    const r = await row("ELIMAZ");
+    expect(r.className).toContain("is-fresh");
+    fireEvent.click(screen.getByRole("button", { name: "Bật gửi thật" }));
+    const dlg = screen.getByRole("dialog", { name: "Bật gửi thật cho Page ELIMAZ?" });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Hủy" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(fake.writes).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+    expect(screen.queryByText("Đã nối ELIMAZ · đang chỉ xem")).toBeNull();
+  });
+
   it("địa chỉ không phải facebook.com → không chuyển trang, báo lỗi", async () => {
     fake.replies.push({ status: 200, body: { authorizeUrl: "https://evil.example/oauth" } });
     renderPage();
@@ -111,21 +186,24 @@ describe("Kết nối Page Facebook", () => {
 describe("chế độ chỉ xem (MO03, HV34)", () => {
   it("tắt chỉ xem → hộp xác nhận đúng câu; Hủy → không gọi API", async () => {
     renderPage();
-    const r = await row("ELIMAZ");
-    fireEvent.click(within(r).getByRole("button", { name: "Chỉ xem: bật" }));
+    const d = await detail("ELIMAZ");
+    fireEvent.click(within(d).getByRole("switch", { name: /^Chỉ xem/ }));
     const dlg = screen.getByRole("dialog", { name: "Bật gửi thật cho Page ELIMAZ?" });
     expect(within(dlg).getByText("Khách sẽ nhận tin từ CRM.")).toBeTruthy();
     fireEvent.click(within(dlg).getByRole("button", { name: "Hủy" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /Bật gửi thật/ })).toBeNull();
     expect(fake.writes).toHaveLength(0);
   });
 
   it("xác nhận → setChannelSendMode enabled kèm version; dòng thành Đang gửi thật", async () => {
     renderPage();
     const r = await row("ELIMAZ");
-    fireEvent.click(within(r).getByRole("button", { name: "Chỉ xem: bật" }));
+    const d = await detail("ELIMAZ");
+    fireEvent.click(within(d).getByRole("switch", { name: /^Chỉ xem/ }));
     fake.channels = [account({ sendMode: "enabled", version: 4 })];
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Bật gửi thật" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: /Bật gửi thật/ })).getByRole("button", { name: "Bật gửi thật" }),
+    );
     await waitFor(() => {
       expect(within(r).getByText("Đang gửi thật")).toBeTruthy();
     });
@@ -139,31 +217,31 @@ describe("chế độ chỉ xem (MO03, HV34)", () => {
   it("bật lại chỉ xem không cần xác nhận", async () => {
     fake.channels = [account({ sendMode: "enabled" })];
     renderPage();
-    const r = await row("ELIMAZ");
-    fireEvent.click(within(r).getByRole("button", { name: "Chỉ xem: tắt" }));
+    const d = await detail("ELIMAZ");
+    fireEvent.click(within(d).getByRole("switch", { name: /^Chỉ xem/ }));
     await waitFor(() => {
       expect(fake.writes[0]?.body).toEqual({ mode: "read_only", expectedVersion: 3 });
     });
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /Bật gửi thật/ })).toBeNull();
   });
 
   it("409 version_conflict → báo có người vừa đổi, nút Tải lại", async () => {
     fake.channels = [account({ sendMode: "enabled" })];
     fake.replies.push({ status: 409, body: { error: "version_conflict", request_id: "r" } });
     renderPage();
-    const r = await row("ELIMAZ");
-    fireEvent.click(within(r).getByRole("button", { name: "Chỉ xem: tắt" }));
-    expect(await within(r).findByText(/Có người vừa đổi cài đặt Page này, tải lại/)).toBeTruthy();
-    expect(within(r).getByRole("button", { name: "Tải lại" })).toBeTruthy();
+    const d = await detail("ELIMAZ");
+    fireEvent.click(within(d).getByRole("switch", { name: /^Chỉ xem/ }));
+    expect(await within(d).findByText(/Có người vừa đổi cài đặt Page này, tải lại/)).toBeTruthy();
+    expect(within(d).getByRole("button", { name: "Tải lại" })).toBeTruthy();
   });
 });
 
 describe("Human Agent, kiểm tra, ngắt kết nối", () => {
   it("Human Agent là công tắc riêng kèm câu 'Chỉ bật khi Meta đã cấp'; bấm gửi enabled true", async () => {
     renderPage();
-    const r = await row("ELIMAZ");
+    const r = await detail("ELIMAZ");
     expect(within(r).getByText(/Chỉ bật khi Meta đã cấp/)).toBeTruthy();
-    fireEvent.click(within(r).getByRole("button", { name: "Human Agent: tắt" }));
+    fireEvent.click(within(r).getByRole("switch", { name: "Human Agent" }));
     await waitFor(() => {
       expect(fake.writes[0]?.body).toEqual({ enabled: true, expectedVersion: 3 });
     });
@@ -175,15 +253,15 @@ describe("Human Agent, kiểm tra, ngắt kết nối", () => {
     if (f === undefined) throw new Error("thiếu features");
     fake.channels = [account({ features: { ...f, humanAgent: false } })];
     renderPage();
-    const r = await row("ELIMAZ");
-    expect(within(r).queryByRole("button", { name: /Human Agent/ })).toBeNull();
+    const r = await detail("ELIMAZ");
+    expect(within(r).queryByRole("switch", { name: /Human Agent/ })).toBeNull();
   });
 
   it("Kiểm tra kết nối: khóa 'Đang kiểm tra…' tới khi có lần kiểm mới, rồi hiện kết quả", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       renderPage();
-      const r = await row("ELIMAZ");
+      const r = await detail("ELIMAZ");
       fake.channels = [account({ tokenCheckedAt: "2099-01-01T00:00:00Z" })];
       fireEvent.click(within(r).getByRole("button", { name: "Kiểm tra kết nối" }));
       await waitFor(() => {
@@ -201,7 +279,7 @@ describe("Human Agent, kiểm tra, ngắt kết nối", () => {
     try {
       vi.setSystemTime(new Date("2026-11-26T15:00:00Z"));
       renderPage();
-      const r = await row("ELIMAZ");
+      const r = await detail("ELIMAZ");
       // Máy chủ chậm hơn máy nhân viên 5 phút: lần kiểm mới mang giờ 14:55 (vẫn khác lần trước 13:00).
       fake.channels = [account({ tokenCheckedAt: "2026-11-26T14:55:00Z" })];
       fireEvent.click(within(r).getByRole("button", { name: "Kiểm tra kết nối" }));
@@ -216,7 +294,7 @@ describe("Human Agent, kiểm tra, ngắt kết nối", () => {
     try {
       vi.setSystemTime(new Date("2026-11-26T12:00:00Z"));
       renderPage();
-      const r = await row("ELIMAZ");
+      const r = await detail("ELIMAZ");
       fireEvent.click(within(r).getByRole("button", { name: "Kiểm tra kết nối" }));
       expect(await within(r).findByRole("button", { name: "Đang kiểm tra…" })).toBeTruthy();
       expect(within(r).queryByText(/ELIMAZ ổn/)).toBeNull();
@@ -229,7 +307,7 @@ describe("Human Agent, kiểm tra, ngắt kết nối", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       renderPage();
-      const r = await row("ELIMAZ");
+      const r = await detail("ELIMAZ");
       fireEvent.click(within(r).getByRole("button", { name: "Kiểm tra kết nối" }));
       const busy = await within(r).findByRole("button", { name: "Đang kiểm tra…" });
       expect(busy).toHaveProperty("disabled", true);
@@ -243,7 +321,7 @@ describe("Human Agent, kiểm tra, ngắt kết nối", () => {
 
   it("Ngắt kết nối hỏi lại; Hủy → không gọi; xác nhận → disconnectChannel", async () => {
     renderPage();
-    const r = await row("ELIMAZ");
+    const r = await detail("ELIMAZ");
     fireEvent.click(within(r).getByRole("button", { name: "Ngắt kết nối" }));
     let dlg = screen.getByRole("dialog", { name: "Ngắt kết nối Page ELIMAZ?" });
     expect(within(dlg).getByText(/Hội thoại, tin và comment đã nhận vẫn giữ/)).toBeTruthy();

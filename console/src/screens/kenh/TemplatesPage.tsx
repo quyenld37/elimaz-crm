@@ -31,6 +31,7 @@ import {
 } from "./kenhRules";
 import { SettingsShell } from "./PageSettingsPage";
 import { Block, Cnt, DeleteDialog, useBlock } from "./settingsKit";
+import { Button, DataTable } from "../../ui";
 
 const EMPTY: ReplyTemplate = { id: "", shortcut: "", title: "", body: "", quickReplies: [], version: 0, createdAt: "" };
 
@@ -153,19 +154,16 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
         extra={
           <>
             {!isNew && canEdit && (
-              <button
-                type="button"
-                className="btn btn-quiet btn-danger"
+              <Button
+                variant="danger-line"
                 onClick={() => {
                   setAskDelete(true);
                 }}
               >
                 Xóa mẫu
-              </button>
+              </Button>
             )}
-            <button type="button" className="btn btn-quiet" onClick={onDone}>
-              Hủy
-            </button>
+            <Button onClick={onDone}>Hủy</Button>
           </>
         }
       >
@@ -232,26 +230,15 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
           />
           {errs.body !== undefined && <span className="field-err">{errs.body}</span>}
         </label>
-        <div className="tbl-frame">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Biến</th>
-                <th>Thay bằng</th>
-              </tr>
-            </thead>
-            <tbody>
-              {TEMPLATE_VARIABLES.map((x) => (
-                <tr key={x.name}>
-                  <td data-label="Biến">
-                    <code>{`{${x.name}}`}</code>
-                  </td>
-                  <td data-label="Thay bằng">{x.desc}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          caption="Biến dùng trong mẫu"
+          rows={TEMPLATE_VARIABLES}
+          rowKey={(x) => x.name}
+          columns={[
+            { key: "name", header: "Biến", cell: (x) => <code>{`{${x.name}}`}</code> },
+            { key: "desc", header: "Thay bằng", cell: (x) => x.desc },
+          ]}
+        />
       </Block>
       {askDelete && (
         <DeleteDialog
@@ -293,15 +280,13 @@ export function TemplatesPage() {
               Mẫu trả lời <span className="small muted">{String(items.length)}</span>
             </h2>
             {canCreate && (
-              <button
-                type="button"
-                className="btn btn-quiet"
+              <Button
                 onClick={() => {
                   setEditing("new");
                 }}
               >
                 + Mẫu
-              </button>
+              </Button>
             )}
           </div>
           {templates.isError && <div className="box box-err small">{errorMessage(templates.error)}</div>}
@@ -309,15 +294,14 @@ export function TemplatesPage() {
           <ul className="olines">
             {items.map((t) => (
               <li key={t.id}>
-                <button
-                  type="button"
-                  className="btn-text olines-b"
+                <Button
+                  variant="text"
                   onClick={() => {
                     setEditing(t);
                   }}
                 >
                   <b>/{t.shortcut}</b> · {t.title}
-                </button>
+                </Button>
                 <span className="small muted">{scopeName(t)}</span>
               </li>
             ))}
