@@ -147,7 +147,7 @@ describe("OrdersReport — cơ sở ngày hoàn tất", () => {
     await screen.findByText("Nguyễn Thị An");
     expect(screen.getByRole("columnheader", { name: "Đơn lên" })).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Ngày hoàn tất" }));
-    await screen.findByText("Facebook");
+    await screen.findByRole("table", { name: "Báo cáo đơn" });
     expect(screen.queryByRole("columnheader", { name: "Đơn lên" })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "Hủy" })).toBeNull();
     expect(screen.getByRole("columnheader", { name: "Số đơn" })).toBeTruthy();
@@ -162,7 +162,7 @@ describe("OrdersReport — cơ sở ngày hoàn tất", () => {
   it("bấm ô Thành công của cơ sở hoàn tất gửi basis=completed", async () => {
     const f = fakeSales({ cells: { "delivered|facebook": [] } });
     renderSales(f, `${PATH}?tinh=completed&nhom=channel`);
-    await screen.findByText("Facebook");
+    await screen.findByRole("table", { name: "Báo cáo đơn" });
     fireEvent.click(within(rowOf("Facebook")).getByRole("button", { name: "2" }));
     await waitFor(() => {
       expect(f.gets.some((g) => g.includes("/drilldown"))).toBe(true);

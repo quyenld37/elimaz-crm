@@ -25,7 +25,7 @@ describe("cài đặt vận chuyển (trạng thái F)", () => {
     expect(screen.getByText("Đang dùng mặc định (chưa lưu lần nào)")).toBeTruthy();
     expect((field("Chờ thu gom (giờ)") as HTMLInputElement).value).toBe("48");
     expect((field("Đang chuyển hoàn (giờ)") as HTMLInputElement).value).toBe("168");
-    expect((field("Quá hạn chưa có tiền sau khi giao (ngày)") as HTMLInputElement).value).toBe("14");
+    expect((field("Chưa chuyển tiền / Chậm chuyển tiền sau khi giao (ngày)") as HTMLInputElement).value).toBe("14");
     expect((rate() as HTMLInputElement).value).toBe("30");
     expect(screen.queryByText(/chu kỳ tra/i, { selector: "label *" })).toBeNull();
     expect(saveBtn().hasAttribute("disabled")).toBe(true);
@@ -102,9 +102,9 @@ describe("cài đặt vận chuyển (trạng thái F)", () => {
     renderAt("/settings/fulfillment");
     await screen.findByLabelText("Chờ thu gom (giờ)");
     expect(screen.queryByText("Đang dùng mặc định (chưa lưu lần nào)")).toBeNull();
-    expect((field("Quá hạn chưa có tiền sau khi giao (ngày)") as HTMLInputElement).value).toBe("30");
+    expect((field("Chưa chuyển tiền / Chậm chuyển tiền sau khi giao (ngày)") as HTMLInputElement).value).toBe("30");
     fireEvent.click(screen.getByRole("button", { name: "Về mặc định" }));
-    expect((field("Quá hạn chưa có tiền sau khi giao (ngày)") as HTMLInputElement).value).toBe("14");
+    expect((field("Chưa chuyển tiền / Chậm chuyển tiền sau khi giao (ngày)") as HTMLInputElement).value).toBe("14");
     expect(fake.writes).toHaveLength(0);
     expect(saveBtn().hasAttribute("disabled")).toBe(false);
   });
@@ -113,10 +113,10 @@ describe("cài đặt vận chuyển (trạng thái F)", () => {
     fake.replies.push({ status: 200, body: { ...fake.settings, codOverdueDays: 21, version: 1 } });
     renderAt("/settings/fulfillment");
     await screen.findByLabelText("Chờ thu gom (giờ)");
-    fireEvent.change(field("Quá hạn chưa có tiền sau khi giao (ngày)"), { target: { value: "21" } });
+    fireEvent.change(field("Chưa chuyển tiền / Chậm chuyển tiền sau khi giao (ngày)"), { target: { value: "21" } });
     fireEvent.click(saveBtn());
     expect(await screen.findByText("Đã lưu cài đặt.")).toBeTruthy();
-    expect((field("Quá hạn chưa có tiền sau khi giao (ngày)") as HTMLInputElement).value).toBe("21");
+    expect((field("Chưa chuyển tiền / Chậm chuyển tiền sau khi giao (ngày)") as HTMLInputElement).value).toBe("21");
     expect(screen.queryByText("Đang dùng mặc định (chưa lưu lần nào)")).toBeNull();
   });
 });
