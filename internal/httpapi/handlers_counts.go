@@ -1,0 +1,238 @@
+package httpapi
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/catalog"
+	"elimaz.com.vn/crm/internal/modules/conversation"
+	"elimaz.com.vn/crm/internal/modules/customer"
+	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/modules/order"
+	"elimaz.com.vn/crm/internal/modules/promotion"
+	"elimaz.com.vn/crm/internal/queries"
+	"elimaz.com.vn/crm/internal/queries/orderview"
+)
+
+// Số liệu cho các màn rà UI 29/11 vòng 2 (Task 576): số đếm của nhãn lọc nhanh (đơn, mẫu, khách, mã) và Việc cần làm
+// ngay. Handler mỏng: mỗi số đi qua public API của module sở hữu hay gói đọc queries.
+
+// CountOrders (GET /api/v1/orders/counts, order.read): số đơn theo 17 nhãn cùng bộ lọc của listOrders trừ nhãn; q
+// (không ghi log) và customerId giải như listOrders (q không khớp khách nào → mọi nhãn 0).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) CountOrders(ctx context.Context, params gen.CountOrdersParams) (gen.CountOrdersRes, error) {
+	u, ok := authUser(ctx)
+	if !ok {
+		return nil, errNoAuthUser
+	}
+	f := listOrdersFilter(gen.ListOrdersParams{
+		Channel: params.Channel, TrafficSourceId: params.TrafficSourceId, CareBy: params.CareBy,
+		CreatedFrom: params.CreatedFrom, CreatedTo: params.CreatedTo, DuplicateSuspect: params.DuplicateSuspect,
+		WarehouseId: params.WarehouseId,
+	})
+	var counts map[orderview.LabelKey]int64
+	err := h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) (err error) {
+		counts, err = queries.OrderLabelCounts(ctx, tx, f)
+		return orderListErr(err)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("đếm đơn theo nhãn: %w", err)
+	}
+	out := &gen.OrderCounts{Labels: make([]gen.OrderCountsLabelsItem, 0, len(orderview.Labels()))}
+	for _, l := range orderview.Labels() {
+		n := int32n(int(counts[l]))
+		out.Labels = append(out.Labels, gen.OrderCountsLabelsItem{Label: gen.OrderLabel(l), Count: n})
+		out.Total += n
+	}
+	return out, nil
+}
+
+// CountProducts (GET /api/v1/catalog/products/counts, catalog.read): số mẫu theo trạng thái, thiếu ảnh; warehouseId
+// thêm số theo tồn ở kho đó, cần inventory.read ở kho (thiếu → 403 như listProducts).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) CountProducts(ctx context.Context, params gen.CountProductsParams) (gen.CountProductsRes, error) {
+	u, ok := authUser(ctx)
+	if !ok {
+		return nil, errNoAuthUser
+	}
+	wh := params.WarehouseId.Or(uuid.Nil)
+	if wh != uuid.Nil {
+		if err := canAt(u, wh, permInvRead); err != nil {
+			return nil, err
+		}
+	}
+	var c queries.ProductCountsResult
+	if err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) (err error) {
+		c, err = queries.ProductCounts(ctx, tx, seller, wh)
+		return err //nolint:wrapcheck // queries đã bọc
+	}); err != nil {
+		return nil, fmt.Errorf("đếm mẫu: %w", err)
+	}
+	out := &gen.ProductCounts{
+		Total: int32n(c.Total), Draft: int32n(c.Draft), Active: int32n(c.Active), Discontinued: int32n(c.Discontinued),
+		MissingImage: int32n(c.MissingImage),
+	}
+	if s := c.Stock; s != nil {
+		out.Stock = gen.NewOptProductCountsStock(gen.ProductCountsStock{
+			LowStock: int32n(s.Low), OutOfStock: int32n(s.Out), Shortage: int32n(s.Shortage),
+		})
+	}
+	return out, nil
+}
+
+// CountCustomers (GET /api/v1/customers/counts, customer.read): số khách gốc theo nhóm dựng sẵn (ngưỡng mặc định chủ
+// shop chốt 29/11) và theo nhãn.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) CountCustomers(ctx context.Context) (gen.CountCustomersRes, error) {
+	th := customer.DefaultSegmentThresholds()
+	var c customer.SegmentCounts
+	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
+		c, err = customer.CountSegments(ctx, tx, h.now(), th)
+		return err //nolint:wrapcheck // customer đã bọc
+	}); err != nil {
+		return nil, fmt.Errorf("đếm nhóm khách: %w", err)
+	}
+	out := &gen.CustomerCounts{
+		Total: int32n(c.Total), Regular: int32n(c.Regular), FirstPurchase: int32n(c.FirstPurchase),
+		Lapsed: int32n(c.Lapsed), Prospect: int32n(c.Prospect), Tags: make([]gen.CustomerCountsTagsItem, 0, len(c.Tags)),
+		Thresholds: gen.CustomerCountsThresholds{
+			RegularMinDelivered: int32n(th.RegularMinDelivered), FirstPurchaseDays: int32n(th.FirstPurchaseDays),
+			LapsedDays: int32n(th.LapsedDays),
+		},
+	}
+	for _, t := range c.Tags {
+		out.Tags = append(out.Tags, gen.CustomerCountsTagsItem{TagId: t.TagID, Count: int32n(t.Count)})
+	}
+	return out, nil
+}
+
+// CountCoupons (GET /api/v1/coupons/counts, promotion.read): số mã theo tình trạng tính lúc đọc.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) CountCoupons(ctx context.Context) (gen.CountCouponsRes, error) {
+	var c promotion.CouponCounts
+	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
+		c, err = promotion.CountCoupons(ctx, tx, h.now())
+		return err //nolint:wrapcheck // promotion đã bọc
+	}); err != nil {
+		return nil, fmt.Errorf("đếm mã giảm giá: %w", err)
+	}
+	return &gen.CouponCounts{
+		Total: int32n(c.Total), Running: int32n(c.Running), Upcoming: int32n(c.Upcoming),
+		NearlyUsedUp: int32n(c.NearlyUsedUp), Ended: int32n(c.Ended), Disabled: int32n(c.Disabled),
+	}, nil
+}
+
+const (
+	permConvRead = identity.Permission("conversation.read")
+	permOrdRead  = identity.Permission("order.read")
+)
+
+// GetTodo (GET /api/v1/todo, order.read): Việc cần làm ngay (HV12) của người gọi, trong một transaction đọc. Mỗi mục
+// chỉ có khi người gọi có quyền của danh sách tương ứng, số trong đúng phạm vi của danh sách đó: gọi lại, đơn kẹt, cần
+// xem theo kho có fulfillment.read; tin chưa đọc theo Page có conversation.read; mã sắp hết theo kho có
+// inventory.read; đơn chờ duyệt giảm giá, chờ gửi hãng theo order.read (người bán mặc định).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) GetTodo(ctx context.Context) (gen.GetTodoRes, error) {
+	out := &gen.Todo{Items: []gen.TodoItemsItem{}}
+	if err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) error {
+		seller, err := catalog.DefaultSeller(ctx, tx)
+		if err != nil {
+			return err //nolint:wrapcheck // sentinel của catalog
+		}
+		for _, part := range []func(context.Context, pgx.Tx, identity.AuthUser, uuid.UUID, *gen.Todo) error{
+			h.todoShipping, todoConversations, todoOrders, todoStock,
+		} {
+			if err := part(ctx, tx, u, seller, out); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("đọc việc cần làm: %w", err)
+	}
+	return out, nil
+}
+
+func todoAdd(out *gen.Todo, k gen.TodoItemsItemKind, n int) {
+	out.Items = append(out.Items, gen.TodoItemsItem{Kind: k, Count: int32n(n)})
+}
+
+// todoConversations: tin chưa đọc trên các Page người gọi có conversation.read.
+func todoConversations(ctx context.Context, tx pgx.Tx, u identity.AuthUser, _ uuid.UUID, out *gen.Todo) error {
+	if !identity.Can(u, permConvRead, nil) {
+		return nil
+	}
+	c, err := conversation.CountConversations(ctx, tx, u)
+	if err != nil {
+		return err //nolint:wrapcheck // conversation đã bọc
+	}
+	unread := 0
+	for _, p := range c.ByPage {
+		unread += int(p.Unread)
+	}
+	todoAdd(out, gen.TodoItemsItemKindUnreadConversations, unread)
+	return nil
+}
+
+// todoOrders: đơn chờ duyệt giảm giá, chờ gửi hãng (xác nhận, đang gói, đã gói) của người bán seller; chỉ đếm hai
+// trạng thái đang xử lý (index orders_status_created).
+func todoOrders(ctx context.Context, tx pgx.Tx, u identity.AuthUser, seller uuid.UUID, out *gen.Todo) error {
+	if !identity.Can(u, permOrdRead, nil) {
+		return nil
+	}
+	labels, err := queries.OrderLabelCounts(ctx, tx, queries.OrderFilter{
+		SellerID: seller, Statuses: []string{order.StatusNew, order.StatusConfirmed},
+	})
+	if err != nil {
+		return err //nolint:wrapcheck // queries đã bọc
+	}
+	todoAdd(out, gen.TodoItemsItemKindDiscountApproval, int(labels[orderview.LabelAwaitingDiscountApproval]))
+	todoAdd(out, gen.TodoItemsItemKindAwaitingShipment,
+		int(labels[orderview.LabelConfirmed]+labels[orderview.LabelPacking]+labels[orderview.LabelPacked]))
+	return nil
+}
+
+// todoStock: mã sắp hết ở các kho người gọi có inventory.read.
+func todoStock(ctx context.Context, tx pgx.Tx, u identity.AuthUser, seller uuid.UUID, out *gen.Todo) error {
+	all, ids := readableWarehouses(u, permInvRead)
+	if !all && len(ids) == 0 {
+		return nil
+	}
+	n, err := queries.LowStockVariants(ctx, tx, seller, all, ids)
+	if err != nil {
+		return err //nolint:wrapcheck // queries đã bọc
+	}
+	todoAdd(out, gen.TodoItemsItemKindLowStock, n)
+	return nil
+}
+
+// todoShipping thêm gọi lại (kèm quá hạn), đơn kẹt, cần xem khi người gọi có fulfillment.read ở ít nhất một kho (số
+// trong các kho đó, như các danh sách vận hành); máy chủ chưa nối fulfillment thì bỏ qua.
+func (h *handler) todoShipping(ctx context.Context, tx pgx.Tx, u identity.AuthUser, seller uuid.UUID, out *gen.Todo) error {
+	all, ids := readableWarehouses(u, permShipRead)
+	if h.d.Fulfillment == nil || (!all && len(ids) == 0) {
+		return nil
+	}
+	c, err := h.d.Fulfillment.OpsCounts(ctx, tx, seller, all, ids)
+	if err != nil {
+		return err //nolint:wrapcheck // fulfillment đã bọc
+	}
+	out.Items = append(out.Items,
+		gen.TodoItemsItem{
+			Kind: gen.TodoItemsItemKindCallbacks, Count: int32n(c.CallbacksOpen),
+			Overdue: gen.NewOptInt32(int32n(c.CallbacksOverdue)),
+		},
+		gen.TodoItemsItem{Kind: gen.TodoItemsItemKindStuckShipments, Count: int32n(c.Stuck)},
+		gen.TodoItemsItem{Kind: gen.TodoItemsItemKindReviewShipments, Count: int32n(c.Review)},
+	)
+	return nil
+}

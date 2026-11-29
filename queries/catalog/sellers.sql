@@ -15,3 +15,7 @@ ON CONFLICT (tenant_id, code) DO NOTHING;
 
 -- name: GetSellerByCode :one
 SELECT id FROM catalog.sellers WHERE tenant_id = @tenant_id AND code = @code;
+
+-- name: ListSellerIDs :many
+-- Mọi người bán của tenant (hàm dọn mẫu đã xóa quá hạn, Task 570).
+SELECT id FROM catalog.sellers ORDER BY id;

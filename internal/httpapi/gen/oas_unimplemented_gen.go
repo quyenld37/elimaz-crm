@@ -424,6 +424,26 @@ func (UnimplementedHandler) CountConversations(ctx context.Context) (r CountConv
 	return r, ht.ErrNotImplemented
 }
 
+// CountCoupons implements countCoupons operation.
+//
+// Số mã giảm giá theo tình trạng tính lúc đọc: đang chạy, sắp bắt đầu, sắp
+// hết lượt, đã kết thúc, đã tắt (Task 576).
+//
+// GET /api/v1/coupons/counts
+func (UnimplementedHandler) CountCoupons(ctx context.Context) (r CountCouponsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CountCustomers implements countCustomers operation.
+//
+// Số khách gốc theo nhóm dựng sẵn (khách quen, mua lần đầu, lâu chưa mua, tiềm
+// năng) và theo nhãn (Task 576, HV19).
+//
+// GET /api/v1/customers/counts
+func (UnimplementedHandler) CountCustomers(ctx context.Context) (r CountCustomersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CountFeedback implements countFeedback operation.
 //
 // Số góp ý theo trạng thái (đủ 3 trạng thái) và tổng, cho thanh lọc của màn Góp
@@ -440,6 +460,31 @@ func (UnimplementedHandler) CountFeedback(ctx context.Context) (r CountFeedbackR
 //
 // GET /api/v1/order-requests/counts
 func (UnimplementedHandler) CountOrderRequests(ctx context.Context) (r CountOrderRequestsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CountOrders implements countOrders operation.
+//
+// Đếm trên các đơn của người bán mặc định khớp bộ lọc (kênh, nguồn,
+// người phụ trách, khách, ngày lên, q, nghi trùng, kho); mỗi nhãn đếm bằng đúng
+// điều kiện nhãn của listOrders. total là tổng mọi nhãn. q như listOrders, không ghi
+// vào log.
+//
+// GET /api/v1/orders/counts
+func (UnimplementedHandler) CountOrders(ctx context.Context, params CountOrdersParams) (r CountOrdersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CountProducts implements countProducts operation.
+//
+// Nhãn lọc nhanh của màn Sản phẩm. lowStock, outOfStock chỉ đếm mẫu đang bán: sắp
+// hết là có ít nhất một biến thể còn 1–2 cái có thể bán; hết hàng là không
+// biến thể nào còn có thể bán. shortage: có biến thể có thể bán âm (thiếu so
+// với phần giữ). stock chỉ có khi gửi warehouseId; cần inventory.read ở kho đó,
+// không có → 403.
+//
+// GET /api/v1/catalog/products/counts
+func (UnimplementedHandler) CountProducts(ctx context.Context, params CountProductsParams) (r CountProductsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -823,12 +868,32 @@ func (UnimplementedHandler) DeleteConversationTag(ctx context.Context, params De
 	return r, ht.ErrNotImplemented
 }
 
+// DeleteCustomer implements deleteCustomer operation.
+//
+// Chuyển cả nhóm khách (gốc hay hồ sơ con) vào "Đã xóa" khi version của gốc còn
+// khớp; SĐT, PSID được nhả (Task 570, HV23).
+//
+// POST /api/v1/customers/{id}/delete
+func (UnimplementedHandler) DeleteCustomer(ctx context.Context, req *SoftDeleteRequest, params DeleteCustomerParams) (r DeleteCustomerRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeleteCustomerAddress implements deleteCustomerAddress operation.
 //
 // Xóa mềm một địa chỉ (Task M2-09).
 //
 // DELETE /api/v1/customers/{id}/addresses/{addressId}
 func (UnimplementedHandler) DeleteCustomerAddress(ctx context.Context, params DeleteCustomerAddressParams) (r DeleteCustomerAddressRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteProduct implements deleteProduct operation.
+//
+// Chuyển mẫu vào "Đã xóa" khi version còn khớp (khôi phục được 30 ngày; website
+// gỡ mẫu; mã, SKU, barcode vẫn giữ chỗ; Task 570, HV23).
+//
+// POST /api/v1/catalog/products/{id}/delete
+func (UnimplementedHandler) DeleteProduct(ctx context.Context, req *SoftDeleteRequest, params DeleteProductParams) (r DeleteProductRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -848,6 +913,16 @@ func (UnimplementedHandler) DeleteProductImage(ctx context.Context, params Delet
 //
 // DELETE /api/v1/reply-templates/{id}
 func (UnimplementedHandler) DeleteReplyTemplate(ctx context.Context, params DeleteReplyTemplateParams) (r DeleteReplyTemplateRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteSupplier implements deleteSupplier operation.
+//
+// Chuyển nhà cung cấp vào "Đã xóa" khi version còn khớp; còn phiếu nhập nháp → 409
+// supplier_in_use (Task 570, HV23).
+//
+// POST /api/v1/inventory/suppliers/{id}/delete
+func (UnimplementedHandler) DeleteSupplier(ctx context.Context, req *SoftDeleteRequest, params DeleteSupplierParams) (r DeleteSupplierRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1548,6 +1623,19 @@ func (UnimplementedHandler) GetT2Report(ctx context.Context, params GetT2ReportP
 	return r, ht.ErrNotImplemented
 }
 
+// GetTodo implements getTodo operation.
+//
+// Callbacks (gọi lại còn mở, overdue là quá hạn) cần fulfillment.read; stuck_shipments,
+// review_shipments cần fulfillment.read (theo kho đọc được); unread_conversations cần
+// conversation.read (theo Page); discount_approval, awaiting_shipment theo order.read; low_stock
+// (biến thể đang bán còn 1–2 cái có thể bán) cần inventory.read (theo kho). Mục
+// không có quyền không có trong danh sách.
+//
+// GET /api/v1/todo
+func (UnimplementedHandler) GetTodo(ctx context.Context) (r GetTodoRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetWarehousePickup implements getWarehousePickup operation.
 //
 // Địa chỉ lấy hàng đang lưu của kho và version để ghi (chưa ghi lần nào: chỉ
@@ -1982,6 +2070,33 @@ func (UnimplementedHandler) ListCustomerTags(ctx context.Context) (r ListCustome
 //
 // GET /api/v1/customers
 func (UnimplementedHandler) ListCustomers(ctx context.Context, params ListCustomersParams) (r ListCustomersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListDeletedCustomers implements listDeletedCustomers operation.
+//
+// "Đã xóa" của khách (theo gốc): xóa trong 30 ngày gần nhất (Task 570).
+//
+// GET /api/v1/deleted-customers
+func (UnimplementedHandler) ListDeletedCustomers(ctx context.Context) (r ListDeletedCustomersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListDeletedProducts implements listDeletedProducts operation.
+//
+// "Đã xóa" của mẫu: xóa trong 30 ngày gần nhất (Task 570).
+//
+// GET /api/v1/catalog/deleted-products
+func (UnimplementedHandler) ListDeletedProducts(ctx context.Context) (r ListDeletedProductsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListDeletedSuppliers implements listDeletedSuppliers operation.
+//
+// "Đã xóa" của nhà cung cấp: xóa trong 30 ngày gần nhất (Task 570).
+//
+// GET /api/v1/inventory/deleted-suppliers
+func (UnimplementedHandler) ListDeletedSuppliers(ctx context.Context) (r ListDeletedSuppliersRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2874,6 +2989,26 @@ func (UnimplementedHandler) ResolveShipmentCreate(ctx context.Context, req *Reso
 	return r, ht.ErrNotImplemented
 }
 
+// RestoreCustomer implements restoreCustomer operation.
+//
+// Khôi phục nhóm khách đã xóa; SĐT đã thuộc khách khác → 409 identity_taken kèm
+// ownerId; quá 30 ngày → 410 restore_expired (Task 570).
+//
+// POST /api/v1/customers/{id}/restore
+func (UnimplementedHandler) RestoreCustomer(ctx context.Context, req *SoftDeleteRequest, params RestoreCustomerParams) (r RestoreCustomerRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RestoreProduct implements restoreProduct operation.
+//
+// Khôi phục mẫu đã xóa khi version còn khớp; quá 30 ngày → 410 restore_expired (Task
+// 570).
+//
+// POST /api/v1/catalog/products/{id}/restore
+func (UnimplementedHandler) RestoreProduct(ctx context.Context, req *SoftDeleteRequest, params RestoreProductParams) (r RestoreProductRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RestoreProductImage implements restoreProductImage operation.
 //
 // Khôi phục ảnh đã xóa về vị trí cũ; quá 30 ngày → 410 restore_expired; ảnh đang
@@ -2881,6 +3016,16 @@ func (UnimplementedHandler) ResolveShipmentCreate(ctx context.Context, req *Reso
 //
 // POST /api/v1/catalog/products/{id}/images/{imageId}/restore
 func (UnimplementedHandler) RestoreProductImage(ctx context.Context, params RestoreProductImageParams) (r RestoreProductImageRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RestoreSupplier implements restoreSupplier operation.
+//
+// Khôi phục nhà cung cấp đã xóa; tên đã có người dùng → 409 supplier_name_taken;
+// quá 30 ngày → 410 restore_expired (Task 570).
+//
+// POST /api/v1/inventory/suppliers/{id}/restore
+func (UnimplementedHandler) RestoreSupplier(ctx context.Context, req *SoftDeleteRequest, params RestoreSupplierParams) (r RestoreSupplierRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -24,7 +24,11 @@ func (h *handler) ListCustomers(ctx context.Context, params gen.ListCustomersPar
 	limit := int(params.Limit.Or(0)) // ogen điền mặc định của hợp đồng (50); 0 → mặc định của customer
 	var hits []customer.SearchHit
 	var next *customer.ListCursor
-	err := h.catalogRead(ctx, func(tx pgx.Tx) error {
+	segment, err := customerSegment(params)
+	if err != nil {
+		return nil, err
+	}
+	err = h.catalogRead(ctx, func(tx pgx.Tx) error {
 		var err error
 		if params.Q.Value != "" {
 			if tag != nil {
@@ -34,7 +38,7 @@ func (h *handler) ListCustomers(ctx context.Context, params gen.ListCustomersPar
 			}
 			return err //nolint:wrapcheck // lỗi của customer đã bọc
 		}
-		f := customer.ListFilter{TagID: tag, Limit: limit}
+		f := customer.ListFilter{TagID: tag, Segment: segment, Now: h.now(), Limit: limit}
 		if params.Cursor.Set {
 			c, err := customer.ParseListCursor(params.Cursor.Value)
 			if err != nil {
@@ -66,4 +70,14 @@ func (h *handler) ListCustomers(ctx context.Context, params gen.ListCustomersPar
 		out.NextCursor = gen.NewOptString(next.String())
 	}
 	return out, nil
+}
+
+// customerSegment là nhóm dựng sẵn của listCustomers (Task 576); nhóm không đi cùng q (tìm theo chuỗi không lọc nhóm)
+// → customer.ErrInvalidInput (400).
+func customerSegment(params gen.ListCustomersParams) (string, error) {
+	segment := string(params.Segment.Or(""))
+	if segment != "" && params.Q.Value != "" {
+		return "", fmt.Errorf("tìm khách theo nhóm và chuỗi tìm cùng lúc: %w", customer.ErrInvalidInput)
+	}
+	return segment, nil
 }

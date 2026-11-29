@@ -112,6 +112,8 @@ type Customer struct {
 	Stats      Stats
 	Version    int64
 	CreatedAt  time.Time
+	// DeletedAt có khi nhóm đang ở "Đã xóa" (Task 570): hồ sơ vẫn đọc được theo mã (đơn cũ), không sửa được.
+	DeletedAt *time.Time
 }
 
 // CreateInput là dữ liệu tạo khách. Phone rỗng → không danh tính. Source là nguồn của danh tính phone (rỗng →
@@ -262,12 +264,9 @@ func (w Writer) Update(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int
 		return Customer{}, err
 	}
 	q := store.New(tx)
-	cur, err := q.LockCustomer(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Customer{}, ErrNotFound
-	}
+	cur, err := lockOwner(ctx, tx, id)
 	if err != nil {
-		return Customer{}, fmt.Errorf("khóa khách: %w", err)
+		return Customer{}, err
 	}
 	if cur.Version != version {
 		return Customer{}, ErrVersionConflict
@@ -318,14 +317,17 @@ func (w Writer) Update(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int
 	return getOne(ctx, tx, id)
 }
 
-// lockOwner khóa dòng khách id (đầu nhóm 5 của ADR-46) trước khi đổi danh tính, địa chỉ của nó.
+// lockOwner khóa dòng khách id (đầu nhóm 5 của ADR-46) trước khi đổi hồ sơ, danh tính, địa chỉ của nó; hồ sơ đã xóa
+// mềm (Task 570) → ErrNotFound.
 func lockOwner(ctx context.Context, tx pgx.Tx, id uuid.UUID) (store.LockCustomerRow, error) {
 	row, err := store.New(tx).LockCustomer(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
 		return store.LockCustomerRow{}, ErrNotFound
-	}
-	if err != nil {
+	case err != nil:
 		return store.LockCustomerRow{}, fmt.Errorf("khóa khách: %w", err)
+	case !row.Live: // đã xóa mềm (Task 570): kiểm dưới khóa dòng, xóa song song phải chờ
+		return store.LockCustomerRow{}, ErrNotFound
 	}
 	return row, nil
 }

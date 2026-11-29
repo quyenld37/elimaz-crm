@@ -463,6 +463,7 @@ SET send_status         = 'sent',
     read_at             = coalesce(m.read_at, $4::timestamptz),
     reactions           = coalesce(m.reactions, $5::jsonb),
     fail_reason         = NULL,
+    fail_detail         = NULL,
     send_checking_since = NULL
 WHERE m.id = $6
   AND m.send_status <> 'sent'
@@ -496,20 +497,22 @@ func (q *Queries) MarkOwnMessageSent(ctx context.Context, arg MarkOwnMessageSent
 
 const noteSendRejection = `-- name: NoteSendRejection :execrows
 UPDATE conversation.messages
-SET fail_reason = $1
-WHERE id = $2
+SET fail_reason = $1,
+    fail_detail = $2::text
+WHERE id = $3
   AND send_status = 'queued'
 `
 
 type NoteSendRejectionParams struct {
 	FailReason pgtype.Text
+	FailDetail pgtype.Text
 	ID         uuid.UUID
 }
 
 // Lệnh gửi biết lý do bị từ chối hay chưa gửi được (chính sách, token, kênh bận) trước khi Runner ghi kết quả: ghi mã
 // lý do khi tin còn queued; OnTerminal giữ mã đó khi đổi tin sang failed, expired (tệp task-156, Quyết định 3).
 func (q *Queries) NoteSendRejection(ctx context.Context, arg NoteSendRejectionParams) (int64, error) {
-	result, err := q.db.Exec(ctx, noteSendRejection, arg.FailReason, arg.ID)
+	result, err := q.db.Exec(ctx, noteSendRejection, arg.FailReason, arg.FailDetail, arg.ID)
 	if err != nil {
 		return 0, err
 	}

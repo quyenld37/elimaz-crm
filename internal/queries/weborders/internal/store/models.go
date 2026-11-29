@@ -308,6 +308,8 @@ type CatalogProduct struct {
 	LengthMm    pgtype.Int4
 	WidthMm     pgtype.Int4
 	HeightMm    pgtype.Int4
+	DeletedBy   pgtype.UUID
+	PurgedAt    *time.Time
 	PublishedAt *time.Time
 }
 
@@ -800,6 +802,7 @@ type ConversationMessage struct {
 	Reactions         []byte
 	SentAt            time.Time
 	CreatedAt         time.Time
+	FailDetail        pgtype.Text
 }
 
 type ConversationMessageRevision struct {
@@ -986,6 +989,9 @@ type CustomerCustomer struct {
 	DoNotContact   bool
 	DoNotContactAt *time.Time
 	NameSource     string
+	DeletedAt      *time.Time
+	DeletedBy      pgtype.UUID
+	PurgedAt       *time.Time
 }
 
 type CustomerCustomerAddress struct {
@@ -1014,6 +1020,20 @@ type CustomerCustomerAddressesV struct {
 	WardCode      string
 	Street        string
 	IsDefault     bool
+}
+
+type CustomerCustomerDeletedIdentity struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	CustomerID    uuid.UUID
+	Kind          string
+	Scope         string
+	Value         string
+	ValueReversed string
+	VerifiedAt    *time.Time
+	Source        string
+	CreatedBy     pgtype.UUID
+	CreatedAt     time.Time
 }
 
 type CustomerCustomerIdentitiesV struct {
@@ -1140,6 +1160,7 @@ type CustomerCustomersV struct {
 	DoNotContact   bool
 	NameSource     string
 	ReturnRateBp   int32
+	DeletedAt      *time.Time
 }
 
 type CustomerFeedback struct {
@@ -1819,6 +1840,9 @@ type InventorySupplier struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	Version    int64
+	DeletedAt  *time.Time
+	DeletedBy  pgtype.UUID
+	PurgedAt   *time.Time
 }
 
 type InventoryWarehouse struct {

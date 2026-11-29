@@ -299,3 +299,45 @@ func TestDashboard_ExplainNoSeqScan(t *testing.T) {
 		}
 	}
 }
+
+// Kỳ trước (Task 576): kỳ liền trước cùng số ngày, cùng câu và phạm vi. Hôm 18/11 so 17/11 (chín đơn); kỳ 18–19/11 so
+// 16–17/11; kỳ 17/11 so 16/11 (rỗng: số 0, trung bình nil).
+func TestDashboard_Previous(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	reportseed.NineOrders(e.seed, "2026-11-17")
+	for _, c := range []struct {
+		from, to, pFrom, pTo string
+		placed               Amounts
+	}{
+		{"2026-11-18", "2026-11-18", "2026-11-17", "2026-11-17", Amounts{8, 2_110_000, 150_000}},
+		{"2026-11-18", "2026-11-19", "2026-11-16", "2026-11-17", Amounts{8, 2_110_000, 150_000}},
+		{"2026-11-17", "2026-11-17", "2026-11-16", "2026-11-16", Amounts{}},
+	} {
+		r := mustDashboard(t, e, e.all, c.from, c.to)
+		p := r.Previous
+		if p == nil || p.Period.FromDay != c.pFrom || p.Period.ToDay != c.pTo || !p.Period.End.Equal(r.Period.Start) ||
+			p.Period.Days() != r.Period.Days() {
+			t.Fatalf("%s–%s: kỳ trước %+v", c.from, c.to, p)
+		}
+		expectAmounts(t, c.from+" kỳ trước Placed", p.Placed, c.placed)
+		if c.placed.Orders == 0 {
+			if p.AvgGoodsAmount != nil || p.Active != (Amounts{}) {
+				t.Errorf("kỳ trước rỗng: %+v", p)
+			}
+			continue
+		}
+		expectAmounts(t, "kỳ trước Active", p.Active, Amounts{7, 1_910_000, 150_000})
+		expectAmounts(t, "kỳ trước Cancelled", p.Cancelled, Amounts{1, 200_000, 0})
+		expectAmounts(t, "kỳ trước Delivered", p.Delivered, Amounts{2, 750_000, 60_000})
+		expectAmounts(t, "kỳ trước Returned", p.Returned, Amounts{1, 250_000, 30_000})
+		if p.AvgGoodsAmount == nil || *p.AvgGoodsAmount != 272_857 {
+			t.Errorf("kỳ trước trung bình %v", p.AvgGoodsAmount)
+		}
+	}
+	// Kỳ dài tối đa: kỳ trước vẫn tính được (không đi qua ParsePeriod nên không bị chặn MaxDays).
+	if r := mustDashboard(t, e, e.all, "2026-10-01", "2026-10-31"); r.Previous == nil || r.Previous.Period.FromDay != "2026-08-31" ||
+		r.Previous.Period.ToDay != "2026-09-30" {
+		t.Errorf("kỳ 31 ngày: %+v", r.Previous)
+	}
+}

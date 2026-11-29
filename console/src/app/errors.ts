@@ -63,6 +63,9 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   supplier_archived: "Nhà cung cấp đã lưu trữ",
   supplier_name_taken: "Đã có nhà cung cấp cùng tên",
   supplier_not_for_kind: "Chỉ phiếu nhập mới có nhà cung cấp",
+  supplier_in_use: "Nhà cung cấp đang có phiếu nhập nháp: ghi sổ hay hủy phiếu trước khi xóa",
+  product_code_deleted: "Mã này thuộc một mẫu trong Đã xóa: khôi phục mẫu đó hoặc dùng mã khác",
+  customer_deleted: "Khách này đã bị xóa: khôi phục ở mục Đã xóa trước khi lên đơn",
   // Đơn, vận chuyển
   mixed_sellers: "Đơn có sản phẩm của người bán khác",
   out_of_stock: "Không đủ hàng: còn {available}",

@@ -66,7 +66,8 @@ FOR UPDATE;
 -- Lệnh gửi biết lý do bị từ chối hay chưa gửi được (chính sách, token, kênh bận) trước khi Runner ghi kết quả: ghi mã
 -- lý do khi tin còn queued; OnTerminal giữ mã đó khi đổi tin sang failed, expired (tệp task-156, Quyết định 3).
 UPDATE conversation.messages
-SET fail_reason = @fail_reason
+SET fail_reason = @fail_reason,
+    fail_detail = sqlc.narg(fail_detail)::text
 WHERE id = @id
   AND send_status = 'queued';
 
@@ -98,6 +99,7 @@ SET send_status         = 'sent',
     read_at             = coalesce(m.read_at, sqlc.narg(read_at)::timestamptz),
     reactions           = coalesce(m.reactions, sqlc.narg(reactions)::jsonb),
     fail_reason         = NULL,
+    fail_detail         = NULL,
     send_checking_since = NULL
 WHERE m.id = @id
   AND m.send_status <> 'sent';

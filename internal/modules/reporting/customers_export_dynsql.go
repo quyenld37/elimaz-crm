@@ -42,7 +42,7 @@ func customerRows(ctx context.Context, tx pgx.Tx, p *CustomerExportParams, after
 		return nil, err
 	}
 	b := &sqlBuilder{}
-	where := "c.id = c.root_id"
+	where := "c.id = c.root_id AND c.deleted_at IS NULL" // khách đã xóa không xuất (Task 570)
 	rangeCond := func(column string, r timeRange) {
 		if !r.Start.IsZero() {
 			where += " AND " + column + " >= " + b.Arg(r.Start)

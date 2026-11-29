@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -122,7 +123,10 @@ func TestSearchPlans(t *testing.T) {
 	app, a := explainFixture(t)
 	tag := uuid.New()
 	roots := []uuid.UUID{uuid.New(), uuid.New(), uuid.New()}
-	after := []any{nil, nil, nil, int32(51)}
+	// Tham số của listRoots: after_created, after_id, tag_id, regular_min, lapsed_before, prospect_only, first_since, lim
+	// (nhóm dựng sẵn: Task 576).
+	after := []any{nil, nil, nil, nil, nil, false, nil, int32(51)}
+	since := time.Now().AddDate(0, 0, -30)
 	cases := []struct {
 		name string
 		sql  string
@@ -138,7 +142,9 @@ func TestSearchPlans(t *testing.T) {
 		{"dòng gốc của kết quả lọc nhãn", storeSQL(t, "listSearchRoots"), []any{roots, tag, int32(20)}},
 		{"SĐT của nhóm", storeSQL(t, "listGroupPhones"), []any{roots}},
 		{"danh sách trang đầu", storeSQL(t, "listRoots"), after},
-		{"danh sách lọc nhãn", storeSQL(t, "listRoots"), []any{nil, nil, tag, int32(51)}},
+		{"danh sách lọc nhãn", storeSQL(t, "listRoots"), []any{nil, nil, tag, nil, nil, false, nil, int32(51)}},
+		{"danh sách khách quen", storeSQL(t, "listRoots"), []any{nil, nil, nil, int32(3), nil, false, nil, int32(51)}},
+		{"danh sách mua lần đầu", storeSQL(t, "listRoots"), []any{nil, nil, nil, nil, nil, false, since, int32(51)}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
