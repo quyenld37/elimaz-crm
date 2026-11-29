@@ -9834,9 +9834,12 @@ type Coupon struct {
 	// Mã đơn của lượt dùng còn hiệu lực mới nhất (Task 487).
 	UsedOrderCode OptString `json:"usedOrderCode"`
 	// Đơn của lượt dùng còn hiệu lực mới nhất, đi cùng usedOrderCode (Task 487).
-	UsedOrderId OptUUID   `json:"usedOrderId"`
-	CreatedAt   time.Time `json:"createdAt"`
-	Version     int64     `json:"version"`
+	UsedOrderId OptUUID `json:"usedOrderId"`
+	// Doanh số mang về — tổng tiền hàng sau giảm của các đơn giao thành công dùng mã
+	// (chỉ ở listCoupons; Task 576).
+	Revenue   OptMoney  `json:"revenue"`
+	CreatedAt time.Time `json:"createdAt"`
+	Version   int64     `json:"version"`
 }
 
 // GetGivenAt returns the value of GivenAt.
@@ -9947,6 +9950,11 @@ func (s *Coupon) GetUsedOrderCode() OptString {
 // GetUsedOrderId returns the value of UsedOrderId.
 func (s *Coupon) GetUsedOrderId() OptUUID {
 	return s.UsedOrderId
+}
+
+// GetRevenue returns the value of Revenue.
+func (s *Coupon) GetRevenue() OptMoney {
+	return s.Revenue
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -10067,6 +10075,11 @@ func (s *Coupon) SetUsedOrderCode(val OptString) {
 // SetUsedOrderId sets the value of UsedOrderId.
 func (s *Coupon) SetUsedOrderId(val OptUUID) {
 	s.UsedOrderId = val
+}
+
+// SetRevenue sets the value of Revenue.
+func (s *Coupon) SetRevenue(val OptMoney) {
+	s.Revenue = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
@@ -10331,6 +10344,79 @@ func (s *CouponCheck) SetRemainingUses(val OptInt32) {
 }
 
 func (*CouponCheck) checkCouponRes() {}
+
+// Ref: #/components/schemas/CouponCounts
+type CouponCounts struct {
+	Total    int32 `json:"total"`
+	Running  int32 `json:"running"`
+	Upcoming int32 `json:"upcoming"`
+	// Đang chạy, còn dưới 10% lượt (nằm trong running).
+	NearlyUsedUp int32 `json:"nearlyUsedUp"`
+	Ended        int32 `json:"ended"`
+	Disabled     int32 `json:"disabled"`
+}
+
+// GetTotal returns the value of Total.
+func (s *CouponCounts) GetTotal() int32 {
+	return s.Total
+}
+
+// GetRunning returns the value of Running.
+func (s *CouponCounts) GetRunning() int32 {
+	return s.Running
+}
+
+// GetUpcoming returns the value of Upcoming.
+func (s *CouponCounts) GetUpcoming() int32 {
+	return s.Upcoming
+}
+
+// GetNearlyUsedUp returns the value of NearlyUsedUp.
+func (s *CouponCounts) GetNearlyUsedUp() int32 {
+	return s.NearlyUsedUp
+}
+
+// GetEnded returns the value of Ended.
+func (s *CouponCounts) GetEnded() int32 {
+	return s.Ended
+}
+
+// GetDisabled returns the value of Disabled.
+func (s *CouponCounts) GetDisabled() int32 {
+	return s.Disabled
+}
+
+// SetTotal sets the value of Total.
+func (s *CouponCounts) SetTotal(val int32) {
+	s.Total = val
+}
+
+// SetRunning sets the value of Running.
+func (s *CouponCounts) SetRunning(val int32) {
+	s.Running = val
+}
+
+// SetUpcoming sets the value of Upcoming.
+func (s *CouponCounts) SetUpcoming(val int32) {
+	s.Upcoming = val
+}
+
+// SetNearlyUsedUp sets the value of NearlyUsedUp.
+func (s *CouponCounts) SetNearlyUsedUp(val int32) {
+	s.NearlyUsedUp = val
+}
+
+// SetEnded sets the value of Ended.
+func (s *CouponCounts) SetEnded(val int32) {
+	s.Ended = val
+}
+
+// SetDisabled sets the value of Disabled.
+func (s *CouponCounts) SetDisabled(val int32) {
+	s.Disabled = val
+}
+
+func (*CouponCounts) countCouponsRes() {}
 
 // Ref: #/components/schemas/CouponPage
 type CouponPage struct {
@@ -13314,6 +13400,156 @@ func (s *CustomerAddressInput) SetIsDefault(val OptBool) {
 	s.IsDefault = val
 }
 
+// Ref: #/components/schemas/CustomerCounts
+type CustomerCounts struct {
+	Total int32 `json:"total"`
+	// Khách quen (giao thành công ≥ thresholds.regularMinDelivered đơn).
+	Regular int32 `json:"regular"`
+	// Đơn đầu tiên trong thresholds.firstPurchaseDays ngày qua.
+	FirstPurchase int32 `json:"firstPurchase"`
+	// Đã mua, đơn gần nhất trước thresholds.lapsedDays ngày.
+	Lapsed int32 `json:"lapsed"`
+	// Chưa có đơn nào (trừ nháp, đã hủy).
+	Prospect int32 `json:"prospect"`
+	// Số khách gốc mang từng nhãn (ở bất kỳ hồ sơ nào của nhóm); nhãn chưa ai mang
+	// là 0.
+	Tags       []CustomerCountsTagsItem `json:"tags"`
+	Thresholds CustomerCountsThresholds `json:"thresholds"`
+}
+
+// GetTotal returns the value of Total.
+func (s *CustomerCounts) GetTotal() int32 {
+	return s.Total
+}
+
+// GetRegular returns the value of Regular.
+func (s *CustomerCounts) GetRegular() int32 {
+	return s.Regular
+}
+
+// GetFirstPurchase returns the value of FirstPurchase.
+func (s *CustomerCounts) GetFirstPurchase() int32 {
+	return s.FirstPurchase
+}
+
+// GetLapsed returns the value of Lapsed.
+func (s *CustomerCounts) GetLapsed() int32 {
+	return s.Lapsed
+}
+
+// GetProspect returns the value of Prospect.
+func (s *CustomerCounts) GetProspect() int32 {
+	return s.Prospect
+}
+
+// GetTags returns the value of Tags.
+func (s *CustomerCounts) GetTags() []CustomerCountsTagsItem {
+	return s.Tags
+}
+
+// GetThresholds returns the value of Thresholds.
+func (s *CustomerCounts) GetThresholds() CustomerCountsThresholds {
+	return s.Thresholds
+}
+
+// SetTotal sets the value of Total.
+func (s *CustomerCounts) SetTotal(val int32) {
+	s.Total = val
+}
+
+// SetRegular sets the value of Regular.
+func (s *CustomerCounts) SetRegular(val int32) {
+	s.Regular = val
+}
+
+// SetFirstPurchase sets the value of FirstPurchase.
+func (s *CustomerCounts) SetFirstPurchase(val int32) {
+	s.FirstPurchase = val
+}
+
+// SetLapsed sets the value of Lapsed.
+func (s *CustomerCounts) SetLapsed(val int32) {
+	s.Lapsed = val
+}
+
+// SetProspect sets the value of Prospect.
+func (s *CustomerCounts) SetProspect(val int32) {
+	s.Prospect = val
+}
+
+// SetTags sets the value of Tags.
+func (s *CustomerCounts) SetTags(val []CustomerCountsTagsItem) {
+	s.Tags = val
+}
+
+// SetThresholds sets the value of Thresholds.
+func (s *CustomerCounts) SetThresholds(val CustomerCountsThresholds) {
+	s.Thresholds = val
+}
+
+func (*CustomerCounts) countCustomersRes() {}
+
+type CustomerCountsTagsItem struct {
+	TagId uuid.UUID `json:"tagId"`
+	Count int32     `json:"count"`
+}
+
+// GetTagId returns the value of TagId.
+func (s *CustomerCountsTagsItem) GetTagId() uuid.UUID {
+	return s.TagId
+}
+
+// GetCount returns the value of Count.
+func (s *CustomerCountsTagsItem) GetCount() int32 {
+	return s.Count
+}
+
+// SetTagId sets the value of TagId.
+func (s *CustomerCountsTagsItem) SetTagId(val uuid.UUID) {
+	s.TagId = val
+}
+
+// SetCount sets the value of Count.
+func (s *CustomerCountsTagsItem) SetCount(val int32) {
+	s.Count = val
+}
+
+type CustomerCountsThresholds struct {
+	RegularMinDelivered int32 `json:"regularMinDelivered"`
+	FirstPurchaseDays   int32 `json:"firstPurchaseDays"`
+	LapsedDays          int32 `json:"lapsedDays"`
+}
+
+// GetRegularMinDelivered returns the value of RegularMinDelivered.
+func (s *CustomerCountsThresholds) GetRegularMinDelivered() int32 {
+	return s.RegularMinDelivered
+}
+
+// GetFirstPurchaseDays returns the value of FirstPurchaseDays.
+func (s *CustomerCountsThresholds) GetFirstPurchaseDays() int32 {
+	return s.FirstPurchaseDays
+}
+
+// GetLapsedDays returns the value of LapsedDays.
+func (s *CustomerCountsThresholds) GetLapsedDays() int32 {
+	return s.LapsedDays
+}
+
+// SetRegularMinDelivered sets the value of RegularMinDelivered.
+func (s *CustomerCountsThresholds) SetRegularMinDelivered(val int32) {
+	s.RegularMinDelivered = val
+}
+
+// SetFirstPurchaseDays sets the value of FirstPurchaseDays.
+func (s *CustomerCountsThresholds) SetFirstPurchaseDays(val int32) {
+	s.FirstPurchaseDays = val
+}
+
+// SetLapsedDays sets the value of LapsedDays.
+func (s *CustomerCountsThresholds) SetLapsedDays(val int32) {
+	s.LapsedDays = val
+}
+
 // Ref: #/components/schemas/CustomerIdentity
 type CustomerIdentity struct {
 	ID uuid.UUID `json:"id"`
@@ -15243,8 +15479,12 @@ func (*ErrorStatusCode) confirmCodStatementRes()         {}
 func (*ErrorStatusCode) confirmOrderRes()                {}
 func (*ErrorStatusCode) connectFacebookPageRes()         {}
 func (*ErrorStatusCode) countConversationsRes()          {}
+func (*ErrorStatusCode) countCouponsRes()                {}
+func (*ErrorStatusCode) countCustomersRes()              {}
 func (*ErrorStatusCode) countFeedbackRes()               {}
 func (*ErrorStatusCode) countOrderRequestsRes()          {}
+func (*ErrorStatusCode) countOrdersRes()                 {}
+func (*ErrorStatusCode) countProductsRes()               {}
 func (*ErrorStatusCode) createAttributeRes()             {}
 func (*ErrorStatusCode) createCallLogRes()               {}
 func (*ErrorStatusCode) createCarrierAccountRes()        {}
@@ -15357,6 +15597,7 @@ func (*ErrorStatusCode) getStockDocumentRes()            {}
 func (*ErrorStatusCode) getStocktakeCountImportRes()     {}
 func (*ErrorStatusCode) getStocktakeRes()                {}
 func (*ErrorStatusCode) getT2ReportRes()                 {}
+func (*ErrorStatusCode) getTodoRes()                     {}
 func (*ErrorStatusCode) getWarehousePickupRes()          {}
 func (*ErrorStatusCode) getWatchRes()                    {}
 func (*ErrorStatusCode) getWebCampaignRes()              {}
@@ -21404,6 +21645,123 @@ type ListCategoriesOKApplicationJSON []Category
 
 func (*ListCategoriesOKApplicationJSON) listCategoriesRes() {}
 
+type ListCouponsState string
+
+const (
+	ListCouponsStateRunning      ListCouponsState = "running"
+	ListCouponsStateUpcoming     ListCouponsState = "upcoming"
+	ListCouponsStateNearlyUsedUp ListCouponsState = "nearly_used_up"
+	ListCouponsStateEnded        ListCouponsState = "ended"
+	ListCouponsStateDisabled     ListCouponsState = "disabled"
+)
+
+// AllValues returns all ListCouponsState values.
+func (ListCouponsState) AllValues() []ListCouponsState {
+	return []ListCouponsState{
+		ListCouponsStateRunning,
+		ListCouponsStateUpcoming,
+		ListCouponsStateNearlyUsedUp,
+		ListCouponsStateEnded,
+		ListCouponsStateDisabled,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListCouponsState) MarshalText() ([]byte, error) {
+	switch s {
+	case ListCouponsStateRunning:
+		return []byte(s), nil
+	case ListCouponsStateUpcoming:
+		return []byte(s), nil
+	case ListCouponsStateNearlyUsedUp:
+		return []byte(s), nil
+	case ListCouponsStateEnded:
+		return []byte(s), nil
+	case ListCouponsStateDisabled:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListCouponsState) UnmarshalText(data []byte) error {
+	switch ListCouponsState(data) {
+	case ListCouponsStateRunning:
+		*s = ListCouponsStateRunning
+		return nil
+	case ListCouponsStateUpcoming:
+		*s = ListCouponsStateUpcoming
+		return nil
+	case ListCouponsStateNearlyUsedUp:
+		*s = ListCouponsStateNearlyUsedUp
+		return nil
+	case ListCouponsStateEnded:
+		*s = ListCouponsStateEnded
+		return nil
+	case ListCouponsStateDisabled:
+		*s = ListCouponsStateDisabled
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListCustomersSegment string
+
+const (
+	ListCustomersSegmentRegular       ListCustomersSegment = "regular"
+	ListCustomersSegmentFirstPurchase ListCustomersSegment = "first_purchase"
+	ListCustomersSegmentLapsed        ListCustomersSegment = "lapsed"
+	ListCustomersSegmentProspect      ListCustomersSegment = "prospect"
+)
+
+// AllValues returns all ListCustomersSegment values.
+func (ListCustomersSegment) AllValues() []ListCustomersSegment {
+	return []ListCustomersSegment{
+		ListCustomersSegmentRegular,
+		ListCustomersSegmentFirstPurchase,
+		ListCustomersSegmentLapsed,
+		ListCustomersSegmentProspect,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListCustomersSegment) MarshalText() ([]byte, error) {
+	switch s {
+	case ListCustomersSegmentRegular:
+		return []byte(s), nil
+	case ListCustomersSegmentFirstPurchase:
+		return []byte(s), nil
+	case ListCustomersSegmentLapsed:
+		return []byte(s), nil
+	case ListCustomersSegmentProspect:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListCustomersSegment) UnmarshalText(data []byte) error {
+	switch ListCustomersSegment(data) {
+	case ListCustomersSegmentRegular:
+		*s = ListCustomersSegmentRegular
+		return nil
+	case ListCustomersSegmentFirstPurchase:
+		*s = ListCustomersSegmentFirstPurchase
+		return nil
+	case ListCustomersSegmentLapsed:
+		*s = ListCustomersSegmentLapsed
+		return nil
+	case ListCustomersSegmentProspect:
+		*s = ListCustomersSegmentProspect
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type ListJobsOKApplicationJSON []Job
 
 func (*ListJobsOKApplicationJSON) listJobsRes() {}
@@ -21603,6 +21961,54 @@ func (s *ListOrdersPackingStatus) UnmarshalText(data []byte) error {
 type ListPermissionsOKApplicationJSON []PermissionInfo
 
 func (*ListPermissionsOKApplicationJSON) listPermissionsRes() {}
+
+type ListProductsStock string
+
+const (
+	ListProductsStockLow      ListProductsStock = "low"
+	ListProductsStockOut      ListProductsStock = "out"
+	ListProductsStockShortage ListProductsStock = "shortage"
+)
+
+// AllValues returns all ListProductsStock values.
+func (ListProductsStock) AllValues() []ListProductsStock {
+	return []ListProductsStock{
+		ListProductsStockLow,
+		ListProductsStockOut,
+		ListProductsStockShortage,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListProductsStock) MarshalText() ([]byte, error) {
+	switch s {
+	case ListProductsStockLow:
+		return []byte(s), nil
+	case ListProductsStockOut:
+		return []byte(s), nil
+	case ListProductsStockShortage:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListProductsStock) UnmarshalText(data []byte) error {
+	switch ListProductsStock(data) {
+	case ListProductsStockLow:
+		*s = ListProductsStockLow
+		return nil
+	case ListProductsStockOut:
+		*s = ListProductsStockOut
+		return nil
+	case ListProductsStockShortage:
+		*s = ListProductsStockShortage
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 type ListRefundObligationsStatus string
 
@@ -27318,6 +27724,98 @@ func (o OptListCallbackTasksStatus) Or(d ListCallbackTasksStatus) ListCallbackTa
 	return d
 }
 
+// NewOptListCouponsState returns new OptListCouponsState with value set to v.
+func NewOptListCouponsState(v ListCouponsState) OptListCouponsState {
+	return OptListCouponsState{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListCouponsState is optional ListCouponsState.
+type OptListCouponsState struct {
+	Value ListCouponsState
+	Set   bool
+}
+
+// IsSet returns true if OptListCouponsState was set.
+func (o OptListCouponsState) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListCouponsState) Reset() {
+	var v ListCouponsState
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListCouponsState) SetTo(v ListCouponsState) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListCouponsState) Get() (v ListCouponsState, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListCouponsState) Or(d ListCouponsState) ListCouponsState {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListCustomersSegment returns new OptListCustomersSegment with value set to v.
+func NewOptListCustomersSegment(v ListCustomersSegment) OptListCustomersSegment {
+	return OptListCustomersSegment{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListCustomersSegment is optional ListCustomersSegment.
+type OptListCustomersSegment struct {
+	Value ListCustomersSegment
+	Set   bool
+}
+
+// IsSet returns true if OptListCustomersSegment was set.
+func (o OptListCustomersSegment) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListCustomersSegment) Reset() {
+	var v ListCustomersSegment
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListCustomersSegment) SetTo(v ListCustomersSegment) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListCustomersSegment) Get() (v ListCustomersSegment, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListCustomersSegment) Or(d ListCustomersSegment) ListCustomersSegment {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptListJobsStatus returns new OptListJobsStatus with value set to v.
 func NewOptListJobsStatus(v ListJobsStatus) OptListJobsStatus {
 	return OptListJobsStatus{
@@ -27496,6 +27994,52 @@ func (o OptListOrdersPackingStatus) Get() (v ListOrdersPackingStatus, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListOrdersPackingStatus) Or(d ListOrdersPackingStatus) ListOrdersPackingStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListProductsStock returns new OptListProductsStock with value set to v.
+func NewOptListProductsStock(v ListProductsStock) OptListProductsStock {
+	return OptListProductsStock{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListProductsStock is optional ListProductsStock.
+type OptListProductsStock struct {
+	Value ListProductsStock
+	Set   bool
+}
+
+// IsSet returns true if OptListProductsStock was set.
+func (o OptListProductsStock) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListProductsStock) Reset() {
+	var v ListProductsStock
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListProductsStock) SetTo(v ListProductsStock) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListProductsStock) Get() (v ListProductsStock, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListProductsStock) Or(d ListProductsStock) ListProductsStock {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -29154,6 +29698,52 @@ func (o OptPosition) Or(d Position) Position {
 	return d
 }
 
+// NewOptProductCountsStock returns new OptProductCountsStock with value set to v.
+func NewOptProductCountsStock(v ProductCountsStock) OptProductCountsStock {
+	return OptProductCountsStock{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProductCountsStock is optional ProductCountsStock.
+type OptProductCountsStock struct {
+	Value ProductCountsStock
+	Set   bool
+}
+
+// IsSet returns true if OptProductCountsStock was set.
+func (o OptProductCountsStock) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProductCountsStock) Reset() {
+	var v ProductCountsStock
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProductCountsStock) SetTo(v ProductCountsStock) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProductCountsStock) Get() (v ProductCountsStock, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProductCountsStock) Or(d ProductCountsStock) ProductCountsStock {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptProductCover returns new OptProductCover with value set to v.
 func NewOptProductCover(v ProductCover) OptProductCover {
 	return OptProductCover{
@@ -29608,6 +30198,52 @@ func (o OptReturnStatus) Get() (v ReturnStatus, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptReturnStatus) Or(d ReturnStatus) ReturnStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSalesDashboardPrevious returns new OptSalesDashboardPrevious with value set to v.
+func NewOptSalesDashboardPrevious(v SalesDashboardPrevious) OptSalesDashboardPrevious {
+	return OptSalesDashboardPrevious{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSalesDashboardPrevious is optional SalesDashboardPrevious.
+type OptSalesDashboardPrevious struct {
+	Value SalesDashboardPrevious
+	Set   bool
+}
+
+// IsSet returns true if OptSalesDashboardPrevious was set.
+func (o OptSalesDashboardPrevious) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSalesDashboardPrevious) Reset() {
+	var v SalesDashboardPrevious
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSalesDashboardPrevious) SetTo(v SalesDashboardPrevious) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSalesDashboardPrevious) Get() (v SalesDashboardPrevious, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSalesDashboardPrevious) Or(d SalesDashboardPrevious) SalesDashboardPrevious {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -31668,6 +32304,60 @@ func (s *OrderCodSummary) SetShopReceived(val SignedMoney) {
 	s.ShopReceived = val
 }
 
+// Ref: #/components/schemas/OrderCounts
+type OrderCounts struct {
+	// Đủ 17 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0.
+	Labels []OrderCountsLabelsItem `json:"labels"`
+	Total  int32                   `json:"total"`
+}
+
+// GetLabels returns the value of Labels.
+func (s *OrderCounts) GetLabels() []OrderCountsLabelsItem {
+	return s.Labels
+}
+
+// GetTotal returns the value of Total.
+func (s *OrderCounts) GetTotal() int32 {
+	return s.Total
+}
+
+// SetLabels sets the value of Labels.
+func (s *OrderCounts) SetLabels(val []OrderCountsLabelsItem) {
+	s.Labels = val
+}
+
+// SetTotal sets the value of Total.
+func (s *OrderCounts) SetTotal(val int32) {
+	s.Total = val
+}
+
+func (*OrderCounts) countOrdersRes() {}
+
+type OrderCountsLabelsItem struct {
+	Label OrderLabel `json:"label"`
+	Count int32      `json:"count"`
+}
+
+// GetLabel returns the value of Label.
+func (s *OrderCountsLabelsItem) GetLabel() OrderLabel {
+	return s.Label
+}
+
+// GetCount returns the value of Count.
+func (s *OrderCountsLabelsItem) GetCount() int32 {
+	return s.Count
+}
+
+// SetLabel sets the value of Label.
+func (s *OrderCountsLabelsItem) SetLabel(val OrderLabel) {
+	s.Label = val
+}
+
+// SetCount sets the value of Count.
+func (s *OrderCountsLabelsItem) SetCount(val int32) {
+	s.Count = val
+}
+
 // Ref: #/components/schemas/OrderCustomer
 type OrderCustomer struct {
 	ID       uuid.UUID        `json:"id"`
@@ -32251,6 +32941,11 @@ type OrderListItem struct {
 	PackingStatus OptOrderListItemPackingStatus `json:"packingStatus"`
 	Shipment      OptOrderShipmentSummary       `json:"shipment"`
 	Cod           OptOrderCodSummary            `json:"cod"`
+	// Số dòng của đơn (Task 576).
+	LineCount OptInt32 `json:"lineCount"`
+	// Ảnh của tối đa 2 dòng đầu (ảnh cùng màu với biến thể, không có thì ảnh
+	// đầu của mẫu); dòng không có ảnh thì bỏ (Task 576).
+	Thumbnails []ProductCover `json:"thumbnails"`
 }
 
 // GetID returns the value of ID.
@@ -32348,6 +33043,16 @@ func (s *OrderListItem) GetCod() OptOrderCodSummary {
 	return s.Cod
 }
 
+// GetLineCount returns the value of LineCount.
+func (s *OrderListItem) GetLineCount() OptInt32 {
+	return s.LineCount
+}
+
+// GetThumbnails returns the value of Thumbnails.
+func (s *OrderListItem) GetThumbnails() []ProductCover {
+	return s.Thumbnails
+}
+
 // SetID sets the value of ID.
 func (s *OrderListItem) SetID(val uuid.UUID) {
 	s.ID = val
@@ -32441,6 +33146,16 @@ func (s *OrderListItem) SetShipment(val OptOrderShipmentSummary) {
 // SetCod sets the value of Cod.
 func (s *OrderListItem) SetCod(val OptOrderCodSummary) {
 	s.Cod = val
+}
+
+// SetLineCount sets the value of LineCount.
+func (s *OrderListItem) SetLineCount(val OptInt32) {
+	s.LineCount = val
+}
+
+// SetThumbnails sets the value of Thumbnails.
+func (s *OrderListItem) SetThumbnails(val []ProductCover) {
+	s.Thumbnails = val
 }
 
 // Trạng thái đóng gói (Task M3-45).
@@ -35954,6 +36669,117 @@ func (s *ProductClassification) SetTagIds(val []uuid.UUID) {
 func (*ProductClassification) getProductClassificationRes() {}
 func (*ProductClassification) setProductClassificationRes() {}
 
+// Ref: #/components/schemas/ProductCounts
+type ProductCounts struct {
+	Total        int32 `json:"total"`
+	Draft        int32 `json:"draft"`
+	Active       int32 `json:"active"`
+	Discontinued int32 `json:"discontinued"`
+	// Mẫu nháp hay đang bán chưa có ảnh nào.
+	MissingImage int32 `json:"missingImage"`
+	// Chỉ khi gửi warehouseId.
+	Stock OptProductCountsStock `json:"stock"`
+}
+
+// GetTotal returns the value of Total.
+func (s *ProductCounts) GetTotal() int32 {
+	return s.Total
+}
+
+// GetDraft returns the value of Draft.
+func (s *ProductCounts) GetDraft() int32 {
+	return s.Draft
+}
+
+// GetActive returns the value of Active.
+func (s *ProductCounts) GetActive() int32 {
+	return s.Active
+}
+
+// GetDiscontinued returns the value of Discontinued.
+func (s *ProductCounts) GetDiscontinued() int32 {
+	return s.Discontinued
+}
+
+// GetMissingImage returns the value of MissingImage.
+func (s *ProductCounts) GetMissingImage() int32 {
+	return s.MissingImage
+}
+
+// GetStock returns the value of Stock.
+func (s *ProductCounts) GetStock() OptProductCountsStock {
+	return s.Stock
+}
+
+// SetTotal sets the value of Total.
+func (s *ProductCounts) SetTotal(val int32) {
+	s.Total = val
+}
+
+// SetDraft sets the value of Draft.
+func (s *ProductCounts) SetDraft(val int32) {
+	s.Draft = val
+}
+
+// SetActive sets the value of Active.
+func (s *ProductCounts) SetActive(val int32) {
+	s.Active = val
+}
+
+// SetDiscontinued sets the value of Discontinued.
+func (s *ProductCounts) SetDiscontinued(val int32) {
+	s.Discontinued = val
+}
+
+// SetMissingImage sets the value of MissingImage.
+func (s *ProductCounts) SetMissingImage(val int32) {
+	s.MissingImage = val
+}
+
+// SetStock sets the value of Stock.
+func (s *ProductCounts) SetStock(val OptProductCountsStock) {
+	s.Stock = val
+}
+
+func (*ProductCounts) countProductsRes() {}
+
+// Chỉ khi gửi warehouseId.
+type ProductCountsStock struct {
+	LowStock   int32 `json:"lowStock"`
+	OutOfStock int32 `json:"outOfStock"`
+	Shortage   int32 `json:"shortage"`
+}
+
+// GetLowStock returns the value of LowStock.
+func (s *ProductCountsStock) GetLowStock() int32 {
+	return s.LowStock
+}
+
+// GetOutOfStock returns the value of OutOfStock.
+func (s *ProductCountsStock) GetOutOfStock() int32 {
+	return s.OutOfStock
+}
+
+// GetShortage returns the value of Shortage.
+func (s *ProductCountsStock) GetShortage() int32 {
+	return s.Shortage
+}
+
+// SetLowStock sets the value of LowStock.
+func (s *ProductCountsStock) SetLowStock(val int32) {
+	s.LowStock = val
+}
+
+// SetOutOfStock sets the value of OutOfStock.
+func (s *ProductCountsStock) SetOutOfStock(val int32) {
+	s.OutOfStock = val
+}
+
+// SetShortage sets the value of Shortage.
+func (s *ProductCountsStock) SetShortage(val int32) {
+	s.Shortage = val
+}
+
 // Ref: #/components/schemas/ProductCover
 type ProductCover struct {
 	ImageId  uuid.UUID          `json:"imageId"`
@@ -36163,7 +36989,10 @@ type ProductListItem struct {
 	// Tổng có thể bán ở kho của warehouseId (có thể âm); chỉ có khi gửi warehouseId.
 	Available OptInt64        `json:"available"`
 	Cover     OptProductCover `json:"cover"`
-	UpdatedAt time.Time       `json:"updatedAt"`
+	// Số cái đã bán của mọi biến thể trong 30 ngày qua (đơn lên trong 30 ngày, trừ
+	// nháp, đã hủy, đã hoàn; luôn có từ Task 576).
+	Sold30d   OptInt64  `json:"sold30d"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // GetID returns the value of ID.
@@ -36219,6 +37048,11 @@ func (s *ProductListItem) GetAvailable() OptInt64 {
 // GetCover returns the value of Cover.
 func (s *ProductListItem) GetCover() OptProductCover {
 	return s.Cover
+}
+
+// GetSold30d returns the value of Sold30d.
+func (s *ProductListItem) GetSold30d() OptInt64 {
+	return s.Sold30d
 }
 
 // GetUpdatedAt returns the value of UpdatedAt.
@@ -36279,6 +37113,11 @@ func (s *ProductListItem) SetAvailable(val OptInt64) {
 // SetCover sets the value of Cover.
 func (s *ProductListItem) SetCover(val OptProductCover) {
 	s.Cover = val
+}
+
+// SetSold30d sets the value of Sold30d.
+func (s *ProductListItem) SetSold30d(val OptInt64) {
+	s.Sold30d = val
 }
 
 // SetUpdatedAt sets the value of UpdatedAt.
@@ -41224,6 +42063,88 @@ func (s *SalesDashboardDayRow) SetDelivered(val ReportAmounts) {
 	s.Delivered = val
 }
 
+// Kỳ liền trước cùng số ngày (để so ▲▼).
+// Ref: #/components/schemas/SalesDashboardPrevious
+type SalesDashboardPrevious struct {
+	Period         ReportPeriod         `json:"period"`
+	Placed         ReportAmounts        `json:"placed"`
+	Active         ReportAmounts        `json:"active"`
+	Cancelled      ReportAmounts        `json:"cancelled"`
+	Delivered      ReportAmounts        `json:"delivered"`
+	Returned       ReportAmounts        `json:"returned"`
+	AvgGoodsAmount NilReportMoneyOrNull `json:"avgGoodsAmount"`
+}
+
+// GetPeriod returns the value of Period.
+func (s *SalesDashboardPrevious) GetPeriod() ReportPeriod {
+	return s.Period
+}
+
+// GetPlaced returns the value of Placed.
+func (s *SalesDashboardPrevious) GetPlaced() ReportAmounts {
+	return s.Placed
+}
+
+// GetActive returns the value of Active.
+func (s *SalesDashboardPrevious) GetActive() ReportAmounts {
+	return s.Active
+}
+
+// GetCancelled returns the value of Cancelled.
+func (s *SalesDashboardPrevious) GetCancelled() ReportAmounts {
+	return s.Cancelled
+}
+
+// GetDelivered returns the value of Delivered.
+func (s *SalesDashboardPrevious) GetDelivered() ReportAmounts {
+	return s.Delivered
+}
+
+// GetReturned returns the value of Returned.
+func (s *SalesDashboardPrevious) GetReturned() ReportAmounts {
+	return s.Returned
+}
+
+// GetAvgGoodsAmount returns the value of AvgGoodsAmount.
+func (s *SalesDashboardPrevious) GetAvgGoodsAmount() NilReportMoneyOrNull {
+	return s.AvgGoodsAmount
+}
+
+// SetPeriod sets the value of Period.
+func (s *SalesDashboardPrevious) SetPeriod(val ReportPeriod) {
+	s.Period = val
+}
+
+// SetPlaced sets the value of Placed.
+func (s *SalesDashboardPrevious) SetPlaced(val ReportAmounts) {
+	s.Placed = val
+}
+
+// SetActive sets the value of Active.
+func (s *SalesDashboardPrevious) SetActive(val ReportAmounts) {
+	s.Active = val
+}
+
+// SetCancelled sets the value of Cancelled.
+func (s *SalesDashboardPrevious) SetCancelled(val ReportAmounts) {
+	s.Cancelled = val
+}
+
+// SetDelivered sets the value of Delivered.
+func (s *SalesDashboardPrevious) SetDelivered(val ReportAmounts) {
+	s.Delivered = val
+}
+
+// SetReturned sets the value of Returned.
+func (s *SalesDashboardPrevious) SetReturned(val ReportAmounts) {
+	s.Returned = val
+}
+
+// SetAvgGoodsAmount sets the value of AvgGoodsAmount.
+func (s *SalesDashboardPrevious) SetAvgGoodsAmount(val NilReportMoneyOrNull) {
+	s.AvgGoodsAmount = val
+}
+
 // Ref: #/components/schemas/SalesDashboardReport
 type SalesDashboardReport struct {
 	Status         SalesDashboardReportStatus `json:"status"`
@@ -41241,7 +42162,8 @@ type SalesDashboardReport struct {
 	Pending   SalesDashboardReportPending `json:"pending"`
 	ByChannel []SalesDashboardChannelRow  `json:"byChannel"`
 	// Chỉ khi kỳ dài hơn một ngày.
-	ByDay []SalesDashboardDayRow `json:"byDay"`
+	ByDay    []SalesDashboardDayRow    `json:"byDay"`
+	Previous OptSalesDashboardPrevious `json:"previous"`
 }
 
 // GetStatus returns the value of Status.
@@ -41309,6 +42231,11 @@ func (s *SalesDashboardReport) GetByDay() []SalesDashboardDayRow {
 	return s.ByDay
 }
 
+// GetPrevious returns the value of Previous.
+func (s *SalesDashboardReport) GetPrevious() OptSalesDashboardPrevious {
+	return s.Previous
+}
+
 // SetStatus sets the value of Status.
 func (s *SalesDashboardReport) SetStatus(val SalesDashboardReportStatus) {
 	s.Status = val
@@ -41372,6 +42299,11 @@ func (s *SalesDashboardReport) SetByChannel(val []SalesDashboardChannelRow) {
 // SetByDay sets the value of ByDay.
 func (s *SalesDashboardReport) SetByDay(val []SalesDashboardDayRow) {
 	s.ByDay = val
+}
+
+// SetPrevious sets the value of Previous.
+func (s *SalesDashboardReport) SetPrevious(val OptSalesDashboardPrevious) {
+	s.Previous = val
 }
 
 // Phiếu khách trả nhận trong kỳ (theo Page của đơn gốc).
@@ -47547,6 +48479,136 @@ func (s *TimelinePage) SetNextCursor(val OptString) {
 }
 
 func (*TimelinePage) getCustomerTimelineRes() {}
+
+// Ref: #/components/schemas/Todo
+type Todo struct {
+	Items []TodoItemsItem `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *Todo) GetItems() []TodoItemsItem {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *Todo) SetItems(val []TodoItemsItem) {
+	s.Items = val
+}
+
+func (*Todo) getTodoRes() {}
+
+type TodoItemsItem struct {
+	Kind  TodoItemsItemKind `json:"kind"`
+	Count int32             `json:"count"`
+	// Chỉ có ở callbacks.
+	Overdue OptInt32 `json:"overdue"`
+}
+
+// GetKind returns the value of Kind.
+func (s *TodoItemsItem) GetKind() TodoItemsItemKind {
+	return s.Kind
+}
+
+// GetCount returns the value of Count.
+func (s *TodoItemsItem) GetCount() int32 {
+	return s.Count
+}
+
+// GetOverdue returns the value of Overdue.
+func (s *TodoItemsItem) GetOverdue() OptInt32 {
+	return s.Overdue
+}
+
+// SetKind sets the value of Kind.
+func (s *TodoItemsItem) SetKind(val TodoItemsItemKind) {
+	s.Kind = val
+}
+
+// SetCount sets the value of Count.
+func (s *TodoItemsItem) SetCount(val int32) {
+	s.Count = val
+}
+
+// SetOverdue sets the value of Overdue.
+func (s *TodoItemsItem) SetOverdue(val OptInt32) {
+	s.Overdue = val
+}
+
+type TodoItemsItemKind string
+
+const (
+	TodoItemsItemKindCallbacks           TodoItemsItemKind = "callbacks"
+	TodoItemsItemKindUnreadConversations TodoItemsItemKind = "unread_conversations"
+	TodoItemsItemKindStuckShipments      TodoItemsItemKind = "stuck_shipments"
+	TodoItemsItemKindReviewShipments     TodoItemsItemKind = "review_shipments"
+	TodoItemsItemKindDiscountApproval    TodoItemsItemKind = "discount_approval"
+	TodoItemsItemKindAwaitingShipment    TodoItemsItemKind = "awaiting_shipment"
+	TodoItemsItemKindLowStock            TodoItemsItemKind = "low_stock"
+)
+
+// AllValues returns all TodoItemsItemKind values.
+func (TodoItemsItemKind) AllValues() []TodoItemsItemKind {
+	return []TodoItemsItemKind{
+		TodoItemsItemKindCallbacks,
+		TodoItemsItemKindUnreadConversations,
+		TodoItemsItemKindStuckShipments,
+		TodoItemsItemKindReviewShipments,
+		TodoItemsItemKindDiscountApproval,
+		TodoItemsItemKindAwaitingShipment,
+		TodoItemsItemKindLowStock,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s TodoItemsItemKind) MarshalText() ([]byte, error) {
+	switch s {
+	case TodoItemsItemKindCallbacks:
+		return []byte(s), nil
+	case TodoItemsItemKindUnreadConversations:
+		return []byte(s), nil
+	case TodoItemsItemKindStuckShipments:
+		return []byte(s), nil
+	case TodoItemsItemKindReviewShipments:
+		return []byte(s), nil
+	case TodoItemsItemKindDiscountApproval:
+		return []byte(s), nil
+	case TodoItemsItemKindAwaitingShipment:
+		return []byte(s), nil
+	case TodoItemsItemKindLowStock:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *TodoItemsItemKind) UnmarshalText(data []byte) error {
+	switch TodoItemsItemKind(data) {
+	case TodoItemsItemKindCallbacks:
+		*s = TodoItemsItemKindCallbacks
+		return nil
+	case TodoItemsItemKindUnreadConversations:
+		*s = TodoItemsItemKindUnreadConversations
+		return nil
+	case TodoItemsItemKindStuckShipments:
+		*s = TodoItemsItemKindStuckShipments
+		return nil
+	case TodoItemsItemKindReviewShipments:
+		*s = TodoItemsItemKindReviewShipments
+		return nil
+	case TodoItemsItemKindDiscountApproval:
+		*s = TodoItemsItemKindDiscountApproval
+		return nil
+	case TodoItemsItemKindAwaitingShipment:
+		*s = TodoItemsItemKindAwaitingShipment
+		return nil
+	case TodoItemsItemKindLowStock:
+		*s = TodoItemsItemKindLowStock
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/TrafficSource
 type TrafficSource struct {

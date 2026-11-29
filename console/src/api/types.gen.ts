@@ -1723,6 +1723,91 @@ export type OrderRequestEvent = {
     at: string;
 };
 
+export type OrderCounts = {
+    /**
+     * Đủ 17 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0
+     */
+    labels: Array<{
+        label: OrderLabel;
+        count: number;
+    }>;
+    total: number;
+};
+
+export type ProductCounts = {
+    total: number;
+    draft: number;
+    active: number;
+    discontinued: number;
+    /**
+     * Mẫu nháp hay đang bán chưa có ảnh nào
+     */
+    missingImage: number;
+    /**
+     * Chỉ khi gửi warehouseId
+     */
+    stock?: {
+        lowStock: number;
+        outOfStock: number;
+        shortage: number;
+    };
+};
+
+export type CustomerCounts = {
+    total: number;
+    /**
+     * Khách quen (giao thành công ≥ thresholds.regularMinDelivered đơn)
+     */
+    regular: number;
+    /**
+     * Đơn đầu tiên trong thresholds.firstPurchaseDays ngày qua
+     */
+    firstPurchase: number;
+    /**
+     * Đã mua, đơn gần nhất trước thresholds.lapsedDays ngày
+     */
+    lapsed: number;
+    /**
+     * Chưa có đơn nào (trừ nháp, đã hủy)
+     */
+    prospect: number;
+    /**
+     * Số khách gốc mang từng nhãn (ở bất kỳ hồ sơ nào của nhóm); nhãn chưa ai mang là 0
+     */
+    tags: Array<{
+        tagId: string;
+        count: number;
+    }>;
+    thresholds: {
+        regularMinDelivered: number;
+        firstPurchaseDays: number;
+        lapsedDays: number;
+    };
+};
+
+export type CouponCounts = {
+    total: number;
+    running: number;
+    upcoming: number;
+    /**
+     * Đang chạy, còn dưới 10% lượt (nằm trong running)
+     */
+    nearlyUsedUp: number;
+    ended: number;
+    disabled: number;
+};
+
+export type Todo = {
+    items: Array<{
+        kind: 'callbacks' | 'unread_conversations' | 'stuck_shipments' | 'review_shipments' | 'discount_approval' | 'awaiting_shipment' | 'low_stock';
+        count: number;
+        /**
+         * Chỉ có ở callbacks
+         */
+        overdue?: number;
+    }>;
+};
+
 export type OrderRequestCounts = {
     /**
      * Đủ 8 trạng thái theo thứ tự sơ đồ, kể cả số 0
@@ -2290,6 +2375,10 @@ export type ProductListItem = {
      */
     available?: number;
     cover?: ProductCover;
+    /**
+     * Số cái đã bán của mọi biến thể trong 30 ngày qua (đơn lên trong 30 ngày, trừ nháp, đã hủy, đã hoàn; luôn có từ Task 576)
+     */
+    sold30d?: number;
     updatedAt: string;
 };
 
@@ -3106,6 +3195,14 @@ export type OrderListItem = {
     packingStatus?: 'none' | 'picking' | 'packed';
     shipment?: OrderShipmentSummary;
     cod?: OrderCodSummary;
+    /**
+     * Số dòng của đơn (Task 576)
+     */
+    lineCount?: number;
+    /**
+     * Ảnh của tối đa 2 dòng đầu (ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu); dòng không có ảnh thì bỏ (Task 576)
+     */
+    thumbnails?: Array<ProductCover>;
 };
 
 export type OrderPage = {
@@ -3322,6 +3419,7 @@ export type Coupon = {
      * Đơn của lượt dùng còn hiệu lực mới nhất, đi cùng usedOrderCode (Task 487)
      */
     usedOrderId?: string;
+    revenue?: Money;
     createdAt: string;
     version: number;
 };
@@ -6158,6 +6256,19 @@ export type ReportAmounts = {
     shippingFeeCharged: Money;
 };
 
+/**
+ * Kỳ liền trước cùng số ngày (để so ▲▼)
+ */
+export type SalesDashboardPrevious = {
+    period: ReportPeriod;
+    placed: ReportAmounts;
+    active: ReportAmounts;
+    cancelled: ReportAmounts;
+    delivered: ReportAmounts;
+    returned: ReportAmounts;
+    avgGoodsAmount: ReportMoneyOrNull;
+};
+
 export type SalesDashboardReport = {
     status: 'ready';
     period: ReportPeriod;
@@ -6188,6 +6299,7 @@ export type SalesDashboardReport = {
      * Chỉ khi kỳ dài hơn một ngày
      */
     byDay: Array<SalesDashboardDayRow>;
+    previous?: SalesDashboardPrevious;
 };
 
 export type SalesDashboardChannelRow = {
@@ -8112,6 +8224,14 @@ export type ListProductsData = {
         categoryId?: string;
         tagId?: string;
         warehouseId?: string;
+        /**
+         * Lọc theo tồn ở kho warehouseId (bắt buộc đi cùng, thiếu → 400): low sắp hết, out hết hàng (hai lọc này chỉ mẫu đang bán), shortage thiếu so với phần giữ (Task 576)
+         */
+        stock?: 'low' | 'out' | 'shortage';
+        /**
+         * true = chỉ mẫu nháp hay đang bán chưa có ảnh (Task 576)
+         */
+        missingImage?: boolean;
         cursor?: string;
         limit?: number;
     };
@@ -8166,6 +8286,33 @@ export type CreateProductResponses = {
 };
 
 export type CreateProductResponse = CreateProductResponses[keyof CreateProductResponses];
+
+export type CountProductsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        warehouseId?: string;
+    };
+    url: '/api/v1/catalog/products/counts';
+};
+
+export type CountProductsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountProductsError = CountProductsErrors[keyof CountProductsErrors];
+
+export type CountProductsResponses = {
+    /**
+     * countProducts
+     */
+    200: ProductCounts;
+};
+
+export type CountProductsResponse = CountProductsResponses[keyof CountProductsResponses];
 
 export type GetProductData = {
     body?: never;
@@ -9439,6 +9586,47 @@ export type CreateOrderResponses = {
 
 export type CreateOrderResponse = CreateOrderResponses[keyof CreateOrderResponses];
 
+export type CountOrdersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        channel?: Array<OrderChannel>;
+        trafficSourceId?: Array<string>;
+        careBy?: string;
+        /**
+         * Cả nhóm gốc của khách
+         */
+        customerId?: string;
+        createdFrom?: string;
+        createdTo?: string;
+        /**
+         * Mã đơn DH…, SĐT người nhận (đủ hay đuôi) hoặc tên khách; không ghi vào log
+         */
+        q?: string;
+        duplicateSuspect?: boolean;
+        warehouseId?: string;
+    };
+    url: '/api/v1/orders/counts';
+};
+
+export type CountOrdersErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountOrdersError = CountOrdersErrors[keyof CountOrdersErrors];
+
+export type CountOrdersResponses = {
+    /**
+     * countOrders
+     */
+    200: OrderCounts;
+};
+
+export type CountOrdersResponse = CountOrdersResponses[keyof CountOrdersResponses];
+
 export type GetOrderData = {
     body?: never;
     path: {
@@ -9760,6 +9948,10 @@ export type ListCustomersData = {
         q?: string;
         tagId?: string;
         /**
+         * Nhóm khách dựng sẵn như countCustomers (Task 576); không đi cùng q (→ 400 invalid_input)
+         */
+        segment?: 'regular' | 'first_purchase' | 'lapsed' | 'prospect';
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -9816,6 +10008,31 @@ export type CreateCustomerResponses = {
 };
 
 export type CreateCustomerResponse = CreateCustomerResponses[keyof CreateCustomerResponses];
+
+export type CountCustomersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/customers/counts';
+};
+
+export type CountCustomersErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountCustomersError = CountCustomersErrors[keyof CountCustomersErrors];
+
+export type CountCustomersResponses = {
+    /**
+     * countCustomers
+     */
+    200: CustomerCounts;
+};
+
+export type CountCustomersResponse = CountCustomersResponses[keyof CountCustomersResponses];
 
 export type GetCustomerData = {
     body?: never;
@@ -11261,6 +11478,10 @@ export type ListCouponsData = {
         status?: CouponStatus;
         batchId?: string;
         /**
+         * Tình trạng tính lúc đọc như countCoupons (Task 576)
+         */
+        state?: 'running' | 'upcoming' | 'nearly_used_up' | 'ended' | 'disabled';
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -11317,6 +11538,31 @@ export type CreateCouponResponses = {
 };
 
 export type CreateCouponResponse = CreateCouponResponses[keyof CreateCouponResponses];
+
+export type CountCouponsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/coupons/counts';
+};
+
+export type CountCouponsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountCouponsError = CountCouponsErrors[keyof CountCouponsErrors];
+
+export type CountCouponsResponses = {
+    /**
+     * countCoupons
+     */
+    200: CouponCounts;
+};
+
+export type CountCouponsResponse = CountCouponsResponses[keyof CountCouponsResponses];
 
 export type GetCouponData = {
     body?: never;
@@ -17903,6 +18149,31 @@ export type GetSalesDashboardResponses = {
 };
 
 export type GetSalesDashboardResponse = GetSalesDashboardResponses[keyof GetSalesDashboardResponses];
+
+export type GetTodoData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/todo';
+};
+
+export type GetTodoErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetTodoError = GetTodoErrors[keyof GetTodoErrors];
+
+export type GetTodoResponses = {
+    /**
+     * getTodo
+     */
+    200: Todo;
+};
+
+export type GetTodoResponse = GetTodoResponses[keyof GetTodoResponses];
 
 export type GetSalesOrdersReportData = {
     body?: never;

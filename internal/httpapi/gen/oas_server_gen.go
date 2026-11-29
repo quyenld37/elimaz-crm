@@ -293,6 +293,20 @@ type Handler interface {
 	//
 	// GET /api/v1/conversations/counts
 	CountConversations(ctx context.Context) (CountConversationsRes, error)
+	// CountCoupons implements countCoupons operation.
+	//
+	// Số mã giảm giá theo tình trạng tính lúc đọc: đang chạy, sắp bắt đầu, sắp
+	// hết lượt, đã kết thúc, đã tắt (Task 576).
+	//
+	// GET /api/v1/coupons/counts
+	CountCoupons(ctx context.Context) (CountCouponsRes, error)
+	// CountCustomers implements countCustomers operation.
+	//
+	// Số khách gốc theo nhóm dựng sẵn (khách quen, mua lần đầu, lâu chưa mua, tiềm
+	// năng) và theo nhãn (Task 576, HV19).
+	//
+	// GET /api/v1/customers/counts
+	CountCustomers(ctx context.Context) (CountCustomersRes, error)
 	// CountFeedback implements countFeedback operation.
 	//
 	// Số góp ý theo trạng thái (đủ 3 trạng thái) và tổng, cho thanh lọc của màn Góp
@@ -306,6 +320,25 @@ type Handler interface {
 	//
 	// GET /api/v1/order-requests/counts
 	CountOrderRequests(ctx context.Context) (CountOrderRequestsRes, error)
+	// CountOrders implements countOrders operation.
+	//
+	// Đếm trên các đơn của người bán mặc định khớp bộ lọc (kênh, nguồn,
+	// người phụ trách, khách, ngày lên, q, nghi trùng, kho); mỗi nhãn đếm bằng đúng
+	// điều kiện nhãn của listOrders. total là tổng mọi nhãn. q như listOrders, không ghi
+	// vào log.
+	//
+	// GET /api/v1/orders/counts
+	CountOrders(ctx context.Context, params CountOrdersParams) (CountOrdersRes, error)
+	// CountProducts implements countProducts operation.
+	//
+	// Nhãn lọc nhanh của màn Sản phẩm. lowStock, outOfStock chỉ đếm mẫu đang bán: sắp
+	// hết là có ít nhất một biến thể còn 1–2 cái có thể bán; hết hàng là không
+	// biến thể nào còn có thể bán. shortage: có biến thể có thể bán âm (thiếu so
+	// với phần giữ). stock chỉ có khi gửi warehouseId; cần inventory.read ở kho đó,
+	// không có → 403.
+	//
+	// GET /api/v1/catalog/products/counts
+	CountProducts(ctx context.Context, params CountProductsParams) (CountProductsRes, error)
 	// CreateAttribute implements createAttribute operation.
 	//
 	// Tạo thuộc tính (mã chữ thường, không trùng).
@@ -1065,6 +1098,16 @@ type Handler interface {
 	//
 	// GET /api/v1/channels/{id}/t2-report
 	GetT2Report(ctx context.Context, params GetT2ReportParams) (GetT2ReportRes, error)
+	// GetTodo implements getTodo operation.
+	//
+	// Callbacks (gọi lại còn mở, overdue là quá hạn) cần fulfillment.read; stuck_shipments,
+	// review_shipments cần fulfillment.read (theo kho đọc được); unread_conversations cần
+	// conversation.read (theo Page); discount_approval, awaiting_shipment theo order.read; low_stock
+	// (biến thể đang bán còn 1–2 cái có thể bán) cần inventory.read (theo kho). Mục
+	// không có quyền không có trong danh sách.
+	//
+	// GET /api/v1/todo
+	GetTodo(ctx context.Context) (GetTodoRes, error)
 	// GetWarehousePickup implements getWarehousePickup operation.
 	//
 	// Địa chỉ lấy hàng đang lưu của kho và version để ghi (chưa ghi lần nào: chỉ

@@ -13,6 +13,40 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const activeRedemptionOrders = `-- name: ActiveRedemptionOrders :many
+SELECT coupon_id, order_id
+FROM promotion.coupon_redemptions
+WHERE coupon_id = ANY ($1::uuid[]) AND status = 'active'
+ORDER BY coupon_id, order_id
+`
+
+type ActiveRedemptionOrdersRow struct {
+	CouponID uuid.UUID
+	OrderID  uuid.UUID
+}
+
+// Đơn của mọi lượt dùng còn hiệu lực của các mã (Task 576: doanh số mang về; lớp HTTP đọc tiền của đơn qua
+// internal/queries — promotion không gọi order).
+func (q *Queries) ActiveRedemptionOrders(ctx context.Context, couponIds []uuid.UUID) ([]ActiveRedemptionOrdersRow, error) {
+	rows, err := q.db.Query(ctx, activeRedemptionOrders, couponIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ActiveRedemptionOrdersRow{}
+	for rows.Next() {
+		var i ActiveRedemptionOrdersRow
+		if err := rows.Scan(&i.CouponID, &i.OrderID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const couponByID = `-- name: CouponByID :one
 SELECT id, code::text AS code, batch_id, name, discount_kind, value, max_discount, min_subtotal, channels, seller_id,
        bound_customer_id, bound_phone, max_uses, used_count, per_customer_limit, release_on_cancel, valid_from,
@@ -76,6 +110,47 @@ func (q *Queries) CouponByID(ctx context.Context, id uuid.UUID) (CouponByIDRow, 
 		&i.UpdatedAt,
 		&i.Version,
 		&i.GivenAt,
+	)
+	return i, err
+}
+
+const couponStateCounts = `-- name: CouponStateCounts :one
+SELECT
+    count(*)::int AS total,
+    (count(*) FILTER (WHERE status = 'disabled'))::int AS disabled,
+    (count(*) FILTER (WHERE status = 'active' AND valid_from > $1::timestamptz))::int AS upcoming,
+    (count(*) FILTER (WHERE status = 'active' AND valid_from <= $1::timestamptz AND valid_to > $1::timestamptz
+                        AND (max_uses IS NULL OR used_count < max_uses)))::int AS running,
+    (count(*) FILTER (WHERE status = 'active' AND valid_from <= $1::timestamptz AND valid_to > $1::timestamptz
+                        AND max_uses IS NOT NULL AND used_count < max_uses
+                        AND (max_uses - used_count) * 10 < max_uses))::int AS nearly_used_up,
+    (count(*) FILTER (WHERE status = 'active' AND valid_from <= $1::timestamptz
+                        AND (valid_to <= $1::timestamptz OR (max_uses IS NOT NULL AND used_count >= max_uses))))::int AS ended
+FROM promotion.coupons
+`
+
+type CouponStateCountsRow struct {
+	Total        int32
+	Disabled     int32
+	Upcoming     int32
+	Running      int32
+	NearlyUsedUp int32
+	Ended        int32
+}
+
+// Số mã theo tình trạng tính lúc now (Task 576): disabled (đã tắt); upcoming (bật, chưa tới valid_from); running (bật,
+// trong [valid_from, valid_to), còn lượt); nearly_used_up (running và còn dưới 10% lượt; nằm trong running); ended (bật,
+// đã tới valid_from và hết hạn hay hết lượt). disabled + upcoming + running + ended = total.
+func (q *Queries) CouponStateCounts(ctx context.Context, now time.Time) (CouponStateCountsRow, error) {
+	row := q.db.QueryRow(ctx, couponStateCounts, now)
+	var i CouponStateCountsRow
+	err := row.Scan(
+		&i.Total,
+		&i.Disabled,
+		&i.Upcoming,
+		&i.Running,
+		&i.NearlyUsedUp,
+		&i.Ended,
 	)
 	return i, err
 }
@@ -400,17 +475,30 @@ FROM promotion.coupons
 WHERE ($1::uuid IS NULL OR id < $1::uuid)
   AND ($2::text IS NULL OR status = $2::text)
   AND ($3::uuid IS NULL OR batch_id = $3::uuid)
-  AND ($4::text IS NULL
-       OR strpos(lower(code::text), lower($4::text)) > 0
-       OR strpos(lower(name), lower($4::text)) > 0)
+  -- Tình trạng tính lúc đọc (Task 576), đúng các ô của CouponStateCounts.
+  AND ($4::text IS NULL OR CASE $4::text
+        WHEN 'disabled' THEN status = 'disabled'
+        WHEN 'upcoming' THEN status = 'active' AND valid_from > $5::timestamptz
+        WHEN 'running' THEN status = 'active' AND valid_from <= $5::timestamptz AND valid_to > $5::timestamptz
+                            AND (max_uses IS NULL OR used_count < max_uses)
+        WHEN 'nearly_used_up' THEN status = 'active' AND valid_from <= $5::timestamptz AND valid_to > $5::timestamptz
+                            AND max_uses IS NOT NULL AND used_count < max_uses AND (max_uses - used_count) * 10 < max_uses
+        WHEN 'ended' THEN status = 'active' AND valid_from <= $5::timestamptz
+                          AND (valid_to <= $5::timestamptz OR (max_uses IS NOT NULL AND used_count >= max_uses))
+        ELSE false END)
+  AND ($6::text IS NULL
+       OR strpos(lower(code::text), lower($6::text)) > 0
+       OR strpos(lower(name), lower($6::text)) > 0)
 ORDER BY id DESC
-LIMIT $5::int
+LIMIT $7::int
 `
 
 type ListCouponsParams struct {
 	After    *uuid.UUID
 	Status   pgtype.Text
 	BatchID  *uuid.UUID
+	State    pgtype.Text
+	Now      time.Time
 	Q        pgtype.Text
 	RowLimit int32
 }
@@ -449,6 +537,8 @@ func (q *Queries) ListCoupons(ctx context.Context, arg ListCouponsParams) ([]Lis
 		arg.After,
 		arg.Status,
 		arg.BatchID,
+		arg.State,
+		arg.Now,
 		arg.Q,
 		arg.RowLimit,
 	)

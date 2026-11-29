@@ -40,24 +40,22 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 		cursor = queries.OrderCursor{CreatedAt: c.CreatedAt, ID: c.ID}
 	}
 	var (
-		rows  []queries.OrderListRow
-		next  queries.OrderCursor
-		names map[uuid.UUID]string
+		rows   []queries.OrderListRow
+		next   queries.OrderCursor
+		names  map[uuid.UUID]string
+		lines  map[uuid.UUID]queries.OrderLines
+		thumbs map[uuid.UUID][]catalog.Image
 	)
-	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
-		s, err := order.ResolveListSearch(ctx, tx, params.Q.Or(""), optUUID(params.CustomerId))
-		if err != nil || s.Empty {
-			return err //nolint:wrapcheck // lỗi của order đã bọc
-		}
-		f.SellerID = seller
-		f.Search = queries.OrderSearch{
-			CustomerRoots: s.CustomerRoots, NameRoots: s.NameRoots, Code: s.Code, Phone: s.Phone, PhoneTail: s.PhoneTail,
-		}
+	err := h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) (err error) {
 		rows, next, err = queries.OrderList(ctx, tx, f, cursor, int(params.Limit.Or(0)))
 		if err != nil {
 			return orderListErr(err)
 		}
 		names, err = actorNamesOf(ctx, tx, rows, func(r queries.OrderListRow) *uuid.UUID { return r.CareBy })
+		if err != nil {
+			return err
+		}
+		lines, thumbs, err = h.orderThumbs(ctx, tx, f.SellerID, rows)
 		return err
 	})
 	if err != nil {
@@ -89,12 +87,76 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 				ShopReceived: gen.SignedMoney(c.ShopReceived),
 			})
 		}
+		item.LineCount = gen.NewOptInt32(int32n(lines[r.ID].LineCount))
+		item.Thumbnails = thumbnailsOut(thumbs[r.ID])
 		out.Items = append(out.Items, item)
 	}
 	if next != (queries.OrderCursor{}) {
 		out.NextCursor = gen.NewOptString(order.Cursor{CreatedAt: next.CreatedAt, ID: next.ID}.String())
 	}
 	return out, nil
+}
+
+// readOrders chạy read trong transaction đọc của người bán mặc định sau khi giải phần tìm của danh sách đơn (q, khách:
+// order.ResolveListSearch) vào f cùng SellerID; q không khớp khách nào thì không gọi read (danh sách rỗng, mọi số đếm
+// 0). Dùng chung cho listOrders và countOrders.
+func (h *handler) readOrders(ctx context.Context, u identity.AuthUser, q string, customerID gen.OptUUID,
+	f *queries.OrderFilter, read func(tx pgx.Tx) error,
+) error {
+	return h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
+		s, err := order.ResolveListSearch(ctx, tx, q, optUUID(customerID))
+		if err != nil || s.Empty {
+			return err //nolint:wrapcheck // lỗi của order đã bọc
+		}
+		f.SellerID = seller
+		f.Search = queries.OrderSearch{
+			CustomerRoots: s.CustomerRoots, NameRoots: s.NameRoots, Code: s.Code, Phone: s.Phone, PhoneTail: s.PhoneTail,
+		}
+		return read(tx)
+	})
+}
+
+// thumbnailsOut là ảnh món của một dòng danh sách đơn (mảng rỗng khi không có ảnh).
+func thumbnailsOut(imgs []catalog.Image) []gen.ProductCover {
+	out := make([]gen.ProductCover, 0, len(imgs))
+	for _, img := range imgs {
+		out = append(out, gen.ProductCover{
+			ImageId: img.ID, Status: gen.ProductCoverStatus(img.Status), Variants: imageVariantsOut(img.Variants),
+		})
+	}
+	return out
+}
+
+// orderThumbs đọc số dòng và ảnh món của các đơn trong trang (một câu queries.OrderLineThumbs) rồi lấy đường dẫn ảnh
+// bằng một lời gọi catalog.ResolveImages (như ảnh bìa của danh sách mẫu); trả theo mã đơn.
+func (h *handler) orderThumbs(ctx context.Context, tx pgx.Tx, seller uuid.UUID, rows []queries.OrderListRow,
+) (map[uuid.UUID]queries.OrderLines, map[uuid.UUID][]catalog.Image, error) {
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.ID)
+	}
+	lines, err := queries.OrderLineThumbs(ctx, tx, seller, ids)
+	if err != nil {
+		return nil, nil, err //nolint:wrapcheck // queries đã bọc
+	}
+	var (
+		imgs   []catalog.Image
+		owners []uuid.UUID
+	)
+	for _, id := range ids {
+		for _, t := range lines[id].Thumbs {
+			imgs = append(imgs, catalog.Image{ID: t.ImageID, FileID: t.FileID})
+			owners = append(owners, id)
+		}
+	}
+	if err := catalog.ResolveImages(ctx, tx, imgs, h.imageView()); err != nil {
+		return nil, nil, err //nolint:wrapcheck // catalog đã bọc
+	}
+	out := make(map[uuid.UUID][]catalog.Image, len(ids))
+	for i, img := range imgs {
+		out[owners[i]] = append(out[owners[i]], img)
+	}
+	return lines, out, nil
 }
 
 // orderShipmentOut là khối vận đơn hiện hành của một dòng danh sách đơn.

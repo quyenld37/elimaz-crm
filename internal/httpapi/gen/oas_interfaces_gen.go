@@ -169,12 +169,28 @@ type CountConversationsRes interface {
 	countConversationsRes()
 }
 
+type CountCouponsRes interface {
+	countCouponsRes()
+}
+
+type CountCustomersRes interface {
+	countCustomersRes()
+}
+
 type CountFeedbackRes interface {
 	countFeedbackRes()
 }
 
 type CountOrderRequestsRes interface {
 	countOrderRequestsRes()
+}
+
+type CountOrdersRes interface {
+	countOrdersRes()
+}
+
+type CountProductsRes interface {
+	countProductsRes()
 }
 
 type CreateAttributeRes interface {
@@ -623,6 +639,10 @@ type GetStocktakeRes interface {
 
 type GetT2ReportRes interface {
 	getT2ReportRes()
+}
+
+type GetTodoRes interface {
+	getTodoRes()
 }
 
 type GetWarehousePickupRes interface {
