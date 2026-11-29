@@ -2,7 +2,6 @@ package e2e
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -221,19 +220,27 @@ func newOrderRun(t *testing.T) *orderRun {
 // hãng giả.
 func newOrderRunWith(t *testing.T, o stackOptions, env ...string) *orderRun {
 	t.Helper()
-	port := freePort(t)
-	fc := "http://127.0.0.1:" + strconv.Itoa(port)
-	o.fakeCarrierURL = fc
-	s := newStack(t, o)
 	bin := buildPackage(t, "./tools/fakecarrier")
-	_, _, stdout, stderr := startRole(t, bin, append([]string{
-		"PORT=" + strconv.Itoa(port), "FAKECARRIER_WEBHOOK_SECRET=" + secret32, "FAKECARRIER_DATA=-",
-		"FAKECARRIER_WEBHOOK_URL=" + s.ingest.URL + "/hooks/fake",
-	}, env...))
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	if err := waitReady(ctx, fc+"/health"); err != nil {
-		t.Fatalf("hãng giả chưa sẵn sàng: %v\n%s\n%s", err, stdout.String(), stderr.String())
+	// Địa chỉ hãng giả phải có trước khi dựng stack (ingest, client nối tới nó), nên khi cổng chọn trùng (tiến trình thoát
+	// trước lúc sẵn sàng) phải dựng lại cả stack với cổng khác.
+	var s *stack
+	var fc string
+	for attempt := 1; ; attempt++ {
+		port := freePort(t)
+		fc = "http://127.0.0.1:" + strconv.Itoa(port)
+		o.fakeCarrierURL = fc
+		s = newStack(t, o)
+		_, _, _, _, exited := tryStartOnPort(t, bin, append([]string{
+			"PORT=" + strconv.Itoa(port), "FAKECARRIER_WEBHOOK_SECRET=" + secret32, "FAKECARRIER_DATA=-",
+			"FAKECARRIER_WEBHOOK_URL=" + s.ingest.URL + "/hooks/fake",
+		}, env...), port, "/health")
+		if !exited {
+			break
+		}
+		if attempt >= maxPortAttempts {
+			t.Fatalf("hãng giả thoát trước khi sẵn sàng sau %d lần thử cổng", attempt)
+		}
+		t.Logf("cổng hãng giả %d không dùng được, dựng lại với cổng khác (lần %d)", port, attempt+1)
 	}
 	return &orderRun{t: t, s: s, fc: fc}
 }
