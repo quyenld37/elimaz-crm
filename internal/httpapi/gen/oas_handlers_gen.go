@@ -10064,6 +10064,94 @@ func (s *Server) handleGetAutoDispatchSettingsRequest(args [0]string, argsEscape
 	}
 }
 
+// handleGetAutoDispatchShadowReportRequest handles getAutoDispatchShadowReport operation.
+//
+// Mỗi kết luận chạy bóng (lẽ ra gửi / lẽ ra giữ lại) đối chiếu với việc
+// nhân viên đã làm với đơn (có tạo vận đơn không). Gom theo ngày giờ Việt Nam
+// của kết luận, `days` ngày gần nhất kể cả hôm nay. Chỉ đọc, tính từ sổ
+// quyết định; ready = đủ điều kiện đề nghị chủ shop bật gửi thật (khớp ≥
+// 98%, ≥ 7 ngày có đơn đã rõ và 30 đơn, không đơn tự gửi nhầm).
+//
+// GET /api/v1/fulfillment-auto-dispatch/shadow-report
+func (s *Server) handleGetAutoDispatchShadowReportRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetAutoDispatchShadowReportOperation,
+			ID:   "getAutoDispatchShadowReport",
+		}
+	)
+	params, err := decodeGetAutoDispatchShadowReportParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetAutoDispatchShadowReportRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetAutoDispatchShadowReportOperation,
+			OperationSummary: "Báo cáo chạy thử bóng tự gửi: khớp/lệch với nhân viên gửi tay, theo ngày (Task 585)",
+			OperationID:      "getAutoDispatchShadowReport",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "days",
+					In:   "query",
+				}: params.Days,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetAutoDispatchShadowReportParams
+			Response = GetAutoDispatchShadowReportRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetAutoDispatchShadowReportParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetAutoDispatchShadowReport(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetAutoDispatchShadowReport(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetAutoDispatchShadowReportResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetBannersRequest handles getBanners operation.
 //
 // Danh sách banner trang chủ theo thứ tự hiện, kèm revision, trạng thái hiện/ẩn (lý

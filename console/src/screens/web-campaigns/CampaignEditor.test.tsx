@@ -5,6 +5,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CampaignTarget } from "../../api";
 import {
+  C1,
   C2,
   C3,
   CAT1,
@@ -266,6 +267,17 @@ describe("Sửa chiến dịch", () => {
 
   it("không có chiến dịch → câu không tìm thấy", async () => {
     renderAt("/khuyen-mai/chien-dich/0195f3b2-0000-7000-8000-00000000ffff");
-    expect(await screen.findByText(/Không tìm thấy/)).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Không tìm thấy chiến dịch" })).toBeTruthy();
+  });
+
+  it("lỗi đọc chiến dịch (500): hộp lỗi có nút Thử lại, không chỉ một dòng chữ", async () => {
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+      /\/api\/v1\/web-campaigns\/[^/]+$/.test(input instanceof Request ? input.url : String(input))
+        ? Promise.resolve(new Response(JSON.stringify({ error: "internal", request_id: "t" }), { status: 500 }))
+        : real(input, init),
+    );
+    renderAt(`/khuyen-mai/chien-dich/${C1}`);
+    expect(await screen.findByRole("button", { name: /Thử lại/ })).toBeTruthy();
   });
 });

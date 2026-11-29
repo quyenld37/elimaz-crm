@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-// Khung điều hướng theo mockup M1 (docs/mockups/m1/khung.js): menu trái theo bốn nhóm, chỉ mục có quyền; thanh trên
-// và menu trượt trên điện thoại; trang không có hoặc không có quyền.
+// Khung điều hướng K1 (Task 577, mockup docs/mockups/ux-2911): menu 12 mục có biểu tượng và số, mục mở xuống, Cài đặt gom,
+// ⌘K, nút + Lên đơn, thanh dưới điện thoại, Tổng quan là trang mở đầu; thanh trên và menu trượt; trang không có quyền.
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
@@ -53,43 +54,47 @@ const screens: Screen[] = [
 
 function renderAt(path: string, grants: Grant[], list: Screen[] = screens) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Layout screens={list} grants={grants} email="lan@elimaz.vn" banner={<p>băng</p>}>
-        <AppRoutes screens={list} grants={grants} />
-      </Layout>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[path]}>
+        <Layout screens={list} grants={grants} email="lan@elimaz.vn" banner={<p>băng</p>}>
+          <AppRoutes screens={list} grants={grants} />
+        </Layout>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
 const nav = () => screen.getByRole("navigation", { name: "Menu chính" });
+const linkNames = () =>
+  within(nav())
+    .getAllByRole("link")
+    .map((a) => a.textContent);
 
 describe("menu trái", () => {
-  it("nhóm theo thứ tự mockup; chỉ mục có quyền; mục ẩn không lên menu", () => {
+  it("mục theo mockup; chỉ mục có quyền; mục ẩn không lên menu; Nhân viên, Sức khỏe gom vào Cài đặt", () => {
     renderAt("/san-pham", [grant("catalog.read"), grant("platform.health.read"), grant("identity.users.manage")]);
     const groups = within(nav())
       .getAllByRole("group")
       .map((g) => g.getAttribute("aria-label"));
-    expect(groups).toEqual(["Sản phẩm", "Hệ thống", "Quản trị"]);
-    const links = within(nav())
-      .getAllByRole("link")
-      .map((a) => a.textContent);
-    expect(links).toEqual(["Danh sách sản phẩm", "Sức khỏe hệ thống", "Nhân viên"]);
+    expect(groups).toEqual(["Hàng hóa", "Cài đặt"]);
+    expect(linkNames()).toEqual(["Sản phẩm", "Cài đặt"]);
   });
 
   it("quyền theo kho (phạm vi warehouse) vẫn hiện mục Kho", () => {
     renderAt("/kho/ton", [grant("inventory.read", { type: "warehouse", id: "w1" })]);
-    expect(within(nav()).getByRole("link", { name: "Tồn kho" })).toBeTruthy();
+    expect(within(nav()).getByRole("link", { name: "Kho" })).toBeTruthy();
   });
 
-  it("không có quyền nào → menu rỗng; vào trang chủ thấy câu trống", () => {
+  it("không có quyền nào → menu rỗng, không thanh dưới; vào trang chủ thấy câu trống", () => {
     renderAt("/", []);
     expect(within(nav()).queryAllByRole("link")).toHaveLength(0);
+    expect(screen.queryByRole("navigation", { name: "Menu nhanh" })).toBeNull();
     expect(screen.getByText(TEXT_EMPTY_HOME)).toBeTruthy();
   });
 
-  it("mục đang mở có aria-current, kể cả trang con (sửa mẫu → Danh sách sản phẩm)", () => {
+  it("mục đang mở có aria-current, kể cả trang con (sửa mẫu → Sản phẩm)", () => {
     renderAt("/san-pham/abc", [grant("catalog.read")]);
-    expect(within(nav()).getByRole("link", { name: "Danh sách sản phẩm" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav()).getByRole("link", { name: "Sản phẩm" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("heading", { name: "Màn sửa" })).toBeTruthy();
   });
 
@@ -163,6 +168,197 @@ describe("menu trái", () => {
     const main = screen.getByRole("main");
     expect(main.firstElementChild?.textContent).toBe("băng");
   });
+
+  it("mỗi mục có biểu tượng (chỉ trang trí, ẩn với trình đọc màn hình)", () => {
+    renderAt("/san-pham", [grant("catalog.read")]);
+    const icon = within(nav()).getByRole("link", { name: "Sản phẩm" }).querySelector("svg.nav-ic");
+    expect(icon?.getAttribute("aria-hidden")).toBe("true");
+  });
+});
+
+describe("Tổng quan là trang mở đầu (HV13)", () => {
+  const withHome: Screen[] = [
+    { path: "/inbox", label: "Hộp chat", group: "Hộp chat", permission: "inbox.read", element: <h1>Màn chat</h1> },
+    {
+      path: "/bao-cao/tong-quan",
+      label: "Tổng quan",
+      group: "Báo cáo",
+      permission: "report.sales.read",
+      element: <h1>Màn tổng quan</h1>,
+    },
+  ];
+  it("có quyền doanh số → mở Tổng quan, đứng đầu menu", () => {
+    renderAt("/", [grant("inbox.read"), grant("report.sales.read")], withHome);
+    expect(screen.getByRole("heading", { name: "Màn tổng quan" })).toBeTruthy();
+    expect(linkNames()[0]).toBe("Tổng quan");
+  });
+  it("không có quyền doanh số → mở mục đầu tiên có quyền, không có Tổng quan", () => {
+    renderAt("/", [grant("inbox.read")], withHome);
+    expect(screen.getByRole("heading", { name: "Màn chat" })).toBeTruthy();
+    expect(linkNames()).toEqual(["Hộp chat"]);
+  });
+});
+
+describe("mục mở xuống (HV7)", () => {
+  const sub: Screen[] = [
+    { path: "/don", label: "Danh sách đơn", group: "Đơn hàng", permission: "order.read", element: <h1>Đơn</h1> },
+    { path: "/don/trung", label: "Đơn trùng", group: "Đơn hàng", permission: "order.read", element: <h1>Trùng</h1> },
+    { path: "/live", label: "Live", group: "Hộp chat", permission: "live.read", element: <h1>Live</h1> },
+    { path: "/ops/stuck", label: "Đơn kẹt", group: "Vận chuyển", permission: "ful.read", element: <h1>Kẹt</h1> },
+    { path: "/ops/review", label: "Cần xem", group: "Vận chuyển", permission: "ful.read", element: <h1>Xem</h1> },
+  ];
+  const perms = ["order.read", "live.read", "ful.read"].map((p) => grant(p));
+
+  it("chỉ mục đang đứng mở sẵn; bấm mục khác thì mở, bấm lại thì đóng", () => {
+    renderAt("/don/trung", perms, sub);
+    const orders = within(nav()).getByRole("button", { name: /^Đơn hàng/ });
+    const delivery = within(nav()).getByRole("button", { name: /^Giao hàng/ });
+    expect(orders.getAttribute("aria-expanded")).toBe("true");
+    expect(delivery.getAttribute("aria-expanded")).toBe("false");
+    expect(within(nav()).getByRole("link", { name: "Đơn trùng" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav()).queryByRole("link", { name: "Đơn kẹt" })).toBeNull();
+    fireEvent.click(delivery);
+    expect(delivery.getAttribute("aria-expanded")).toBe("true");
+    expect(within(nav()).getByRole("link", { name: "Đơn kẹt" })).toBeTruthy();
+    fireEvent.click(orders);
+    expect(orders.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("mục chỉ có một màn là liên kết thẳng, không có mũi tên", () => {
+    renderAt("/live", perms, sub);
+    expect(within(nav()).getByRole("link", { name: "Live" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav()).queryByRole("button", { name: /^Live/ })).toBeNull();
+  });
+});
+
+describe("Cài đặt gom một chỗ (HV8)", () => {
+  const set: Screen[] = [
+    {
+      path: "/settings/channels",
+      label: "Kênh kết nối",
+      group: "Hộp chat",
+      permission: "ch.read",
+      element: <h1>Kênh</h1>,
+    },
+    { path: "/nhan-vien", label: "Nhân viên", group: "Quản trị", permission: "id.manage", element: <h1>NV</h1> },
+  ];
+  const g = [grant("ch.read"), grant("id.manage")];
+
+  it("mục Cài đặt dẫn tới trang /cai-dat liệt kê mọi cài đặt có quyền", () => {
+    renderAt("/cai-dat", g, set);
+    expect(screen.getByRole("heading", { name: "Cài đặt" })).toBeTruthy();
+    const toc = screen.getAllByRole("link", { name: "Kênh kết nối" });
+    expect(toc.length).toBeGreaterThan(0);
+    expect(within(nav()).getByRole("link", { name: "Cài đặt" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav()).queryByRole("link", { name: "Kênh kết nối" })).toBeNull();
+  });
+
+  it("màn cài đặt có mục lục bên trái; mục đang mở sáng; thanh trên ghi tên màn", () => {
+    renderAt("/nhan-vien", g, set);
+    const toc = screen.getByRole("navigation", { name: "Mục lục cài đặt" });
+    expect(within(toc).getByRole("link", { name: "Nhân viên" }).getAttribute("aria-current")).toBe("page");
+    expect(within(toc).getByRole("link", { name: "Kênh kết nối" }).getAttribute("aria-current")).toBeNull();
+    expect(within(nav()).getByRole("link", { name: "Cài đặt" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("heading", { name: "NV" })).toBeTruthy();
+  });
+
+  it("màn không phải cài đặt thì không có mục lục", () => {
+    renderAt("/san-pham", [grant("catalog.read"), ...g], [...screens, ...set]);
+    expect(screen.queryByRole("navigation", { name: "Mục lục cài đặt" })).toBeNull();
+  });
+});
+
+describe("nút + Lên đơn (HV10)", () => {
+  const withNew: Screen[] = [
+    { path: "/don", label: "Danh sách đơn", group: "Đơn hàng", permission: "order.read", element: <h1>Đơn</h1> },
+    { path: "/don/moi", label: "Lên đơn", group: "Đơn hàng", permission: "order.create", element: <h1>Lên đơn</h1> },
+  ];
+  it("có quyền → nút cố định ở thanh trên, không có trên menu", () => {
+    renderAt("/don", [grant("order.read"), grant("order.create")], withNew);
+    const btn = within(screen.getByRole("banner")).getByRole("link", { name: "Lên đơn" });
+    expect(btn.getAttribute("href")).toBe("/don/moi");
+    expect(within(nav()).queryByRole("link", { name: "Lên đơn" })).toBeNull();
+  });
+  it("không có quyền lên đơn → không có nút", () => {
+    renderAt("/don", [grant("order.read")], withNew);
+    expect(screen.queryByRole("link", { name: "Lên đơn" })).toBeNull();
+  });
+});
+
+describe("thanh 4 mục dưới đáy điện thoại (HV11)", () => {
+  const phone: Screen[] = [
+    { path: "/bao-cao/tong-quan", label: "Tổng quan", group: "Báo cáo", permission: "r", element: <h1>TQ</h1> },
+    { path: "/inbox", label: "Hộp chat", group: "Hộp chat", permission: "i", element: <h1>Chat</h1> },
+    { path: "/don", label: "Danh sách đơn", group: "Đơn hàng", permission: "o", element: <h1>Đơn</h1> },
+    { path: "/ops/stuck", label: "Đơn kẹt", group: "Vận chuyển", permission: "f", element: <h1>Kẹt</h1> },
+    { path: "/kho/ton", label: "Tồn kho", group: "Kho", permission: "k", element: <h1>Tồn</h1> },
+  ];
+  const tabs = () => screen.getByRole("navigation", { name: "Menu nhanh" });
+
+  it("Tổng quan, Chat, Đơn, Giao + Thêm; mục đang đứng sáng; Thêm mở menu đầy đủ", () => {
+    renderAt(
+      "/don",
+      ["r", "i", "o", "f", "k"].map((p) => grant(p)),
+      phone,
+    );
+    expect(
+      within(tabs())
+        .getAllByRole("link")
+        .map((a) => a.textContent),
+    ).toEqual(["Tổng quan", "Chat", "Đơn", "Giao"]);
+    expect(within(tabs()).getByRole("link", { name: "Đơn" }).getAttribute("aria-current")).toBe("page");
+    expect(within(tabs()).getByRole("link", { name: "Giao" }).getAttribute("href")).toBe("/ops/stuck");
+    fireEvent.click(within(tabs()).getByRole("button", { name: "Thêm" }));
+    expect(screen.getByRole("button", { name: "Mở menu" }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("mục không có quyền thì ẩn khỏi thanh dưới; Thêm luôn có", () => {
+    renderAt("/inbox", [grant("i"), grant("k")], phone);
+    expect(
+      within(tabs())
+        .getAllByRole("link")
+        .map((a) => a.textContent),
+    ).toEqual(["Chat"]);
+    expect(within(tabs()).getByRole("button", { name: "Thêm" })).toBeTruthy();
+  });
+});
+
+describe("ô tìm mọi thứ (HV9)", () => {
+  it("⌘K và Ctrl K mở hộp tìm ở mọi màn; gõ tên màn thấy liên kết tới màn; Esc đóng", async () => {
+    renderAt("/san-pham", [grant("catalog.read"), grant("inventory.read")]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.keyDown(document, { key: "k", metaKey: true });
+    const dlg = await screen.findByRole("dialog", { name: "Tìm mọi thứ" });
+    fireEvent.change(within(dlg).getByRole("searchbox"), { target: { value: "ton kho" } });
+    fireEvent.keyDown(within(dlg).getByRole("searchbox"), { key: "Enter" });
+    const hit = await within(dlg).findByRole("link", { name: "Tồn kho" });
+    expect(hit.getAttribute("href")).toBe("/kho/ton");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.keyDown(document, { key: "k", ctrlKey: true });
+    expect(await screen.findByRole("dialog", { name: "Tìm mọi thứ" })).toBeTruthy();
+  });
+
+  it("nút ô tìm trên menu mở hộp tìm", async () => {
+    renderAt("/san-pham", [grant("catalog.read")]);
+    fireEvent.click(screen.getByRole("button", { name: /Tìm đơn, khách, mã/ }));
+    expect(await screen.findByRole("dialog", { name: "Tìm mọi thứ" })).toBeTruthy();
+  });
+});
+
+describe("băng mất mạng", () => {
+  it("máy mất mạng → băng Mất kết nối trong khung; có lại mạng thì tắt", () => {
+    renderAt("/san-pham", [grant("catalog.read")]);
+    expect(screen.queryByText(/Mất kết nối/)).toBeNull();
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
+    expect(screen.getByText(/Mất kết nối/)).toBeTruthy();
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(screen.queryByText(/Mất kết nối/)).toBeNull();
+  });
 });
 
 describe("thanh trên và menu trượt (điện thoại)", () => {
@@ -190,7 +386,7 @@ describe("thanh trên và menu trượt (điện thoại)", () => {
     renderAt("/san-pham", [grant("catalog.read"), grant("inventory.read")]);
     fireEvent.click(screen.getByRole("button", { name: "Mở menu" }));
     act(() => {
-      fireEvent.click(within(nav()).getByRole("link", { name: "Tồn kho" }));
+      fireEvent.click(within(nav()).getByRole("link", { name: "Kho" }));
     });
     expect(screen.getByRole("heading", { name: "Màn tồn" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Mở menu" }).getAttribute("aria-expanded")).toBe("false");
@@ -245,33 +441,63 @@ describe("nhóm Vận chuyển, Tiền và số đếm trên menu (M3)", () => {
   ];
   const perms = ["order.read", "customer.read", "cash.read", "fulfillment.read", "fulfillment.carrier_accounts.read"];
 
-  it("Vận chuyển rồi Tiền đứng ngay sau Đơn hàng, trước Khách hàng", () => {
+  it("Giao hàng đứng sau Đơn hàng; Tiền COD ở khu Tiền và số liệu sau Khách hàng (mockup)", () => {
     renderAt(
       "/don",
       perms.map((p) => grant(p)),
       m3,
     );
-    const groups = within(nav())
-      .getAllByRole("group")
-      .map((g) => g.getAttribute("aria-label"));
-    expect(groups).toEqual(["Đơn hàng", "Vận chuyển", "Tiền", "Khách hàng"]);
+    const order = linkNames()
+      .map((t) => /^(Đơn hàng|Giao hàng|Tiền COD|Khách hàng)/.exec(t)?.[1])
+      .filter((t) => t !== undefined);
+    expect(order).toEqual(["Đơn hàng", "Giao hàng", "Khách hàng", "Tiền COD"]);
   });
 
-  it("số đếm cạnh tên mục; quá hạn → nền đỏ và câu có số quá hạn; 0 → không hiện số", () => {
+  it("số đếm cạnh tên mục cha là tổng số của mục con; quá hạn → nền đỏ và câu có số quá hạn; 0 → không hiện số", () => {
     renderAt(
       "/don",
       perms.map((p) => grant(p)),
       m3,
     );
-    const call = within(nav()).getByRole("link", { name: /^Cần gọi lại/ });
+    const call = within(nav()).getByRole("link", { name: /^Giao hàng/ });
     const n = call.querySelector(".nav-n");
     expect(n?.textContent).toBe("12");
     expect(n?.classList.contains("is-late")).toBe(true);
     expect(call.textContent).toContain("12 việc, 3 quá hạn");
-    const cod = within(nav()).getByRole("link", { name: /^Đối soát COD/ });
+    const cod = within(nav()).getByRole("link", { name: /^Tiền COD/ });
     expect(cod.querySelector(".nav-n")?.classList.contains("is-late")).toBe(false);
     expect(cod.textContent).toContain("3 việc");
-    const acc = within(nav()).getByRole("link", { name: "Kết nối vận chuyển" });
-    expect(acc.querySelector(".nav-n")).toBeNull();
+    // Kết nối vận chuyển (số 0) nằm trong Cài đặt: không số.
+    expect(within(nav()).getByRole("link", { name: "Cài đặt" }).querySelector(".nav-n")).toBeNull();
+  });
+
+  it("mục cha có nhiều màn con: tổng số của các con; mỗi dòng con có số của mình", () => {
+    const two: Screen[] = [
+      {
+        path: "/ops/callbacks",
+        label: "Cần gọi lại",
+        group: "Vận chuyển",
+        permission: "f",
+        badge: <NavCount n={12} late={3} />,
+        element: <h1>a</h1>,
+      },
+      {
+        path: "/ops/stuck",
+        label: "Đơn kẹt",
+        group: "Vận chuyển",
+        permission: "f",
+        badge: <NavCount n={4} />,
+        element: <h1>b</h1>,
+      },
+    ];
+    renderAt("/ops/stuck", [grant("f")], two);
+    const parent = within(nav()).getByRole("button", { name: /^Giao hàng/ });
+    expect(parent.querySelector(".nav-n")?.textContent).toBe("16");
+    expect(parent.querySelector(".nav-n")?.classList.contains("is-late")).toBe(true);
+    expect(
+      within(nav())
+        .getByRole("link", { name: /^Đơn kẹt/ })
+        .querySelector(".nav-n")?.textContent,
+    ).toBe("4");
   });
 });

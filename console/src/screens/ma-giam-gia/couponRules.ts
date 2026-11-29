@@ -222,6 +222,30 @@ export function termsOf(c: Coupon): TermsDraft {
   };
 }
 
+const TERM_KEYS = [
+  "discountKind",
+  "value",
+  "maxDiscount",
+  "minSubtotal",
+  "validFrom",
+  "validTo",
+  "maxUses",
+  "perCustomerLimit",
+  "channels",
+  "releaseOnCancel",
+] as const;
+
+/** Thân PATCH chỉ gồm điều khoản khác bản đã lưu của mã (Task 85): so cùng đường đọc ô → điều khoản của `termsOf(c)`. */
+export function changedTerms(c: Coupon, terms: Terms): Partial<Terms> {
+  const orig = readTerms(termsOf(c)).terms;
+  if (orig === null) return terms;
+  const out: Partial<Terms> = {};
+  for (const k of TERM_KEYS) {
+    if (JSON.stringify(terms[k]) !== JSON.stringify(orig[k])) Object.assign(out, { [k]: terms[k] });
+  }
+  return out;
+}
+
 /** Mã do người dùng đặt (hợp đồng: ^[A-Za-z0-9-]{3,32}$). */
 export const CODE_PATTERN = /^[A-Za-z0-9-]{3,32}$/;
 

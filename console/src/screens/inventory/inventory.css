@@ -152,3 +152,15 @@
     padding: 8px 0;
   }
 }
+
+/* Task 572: thanh chọn kho, tìm, cách xem, lọc của màn Tồn kho (thành phần ui/ xếp hàng ngang, xuống dòng khi hẹp). */
+.stk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.stk-bar > :first-child {
+  min-width: 160px;
+}

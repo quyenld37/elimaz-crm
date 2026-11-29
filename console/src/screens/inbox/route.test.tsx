@@ -8,4 +8,6 @@ it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order",
     ["/inbox", "Hộp chat", "Hộp chat", "conversation.read", false, ["/inbox/:conversationId"], 10],
     ["/inbox/:conversationId", "Hội thoại", "Hộp chat", "conversation.read", true, [], 900],
   ]);
+  // Số đỏ chưa đọc cạnh mục menu (Task 592) nằm ở màn chính, không ở trang hội thoại ẩn.
+  expect(screens.map((s) => s.badge !== undefined)).toEqual([true, false]);
 });

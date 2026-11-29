@@ -1035,6 +1035,19 @@ func (UnimplementedHandler) GetAutoDispatchSettings(ctx context.Context) (r GetA
 	return r, ht.ErrNotImplemented
 }
 
+// GetAutoDispatchShadowReport implements getAutoDispatchShadowReport operation.
+//
+// Mỗi kết luận chạy bóng (lẽ ra gửi / lẽ ra giữ lại) đối chiếu với việc
+// nhân viên đã làm với đơn (có tạo vận đơn không). Gom theo ngày giờ Việt Nam
+// của kết luận, `days` ngày gần nhất kể cả hôm nay. Chỉ đọc, tính từ sổ
+// quyết định; ready = đủ điều kiện đề nghị chủ shop bật gửi thật (khớp ≥
+// 98%, ≥ 7 ngày có đơn đã rõ và 30 đơn, không đơn tự gửi nhầm).
+//
+// GET /api/v1/fulfillment-auto-dispatch/shadow-report
+func (UnimplementedHandler) GetAutoDispatchShadowReport(ctx context.Context, params GetAutoDispatchShadowReportParams) (r GetAutoDispatchShadowReportRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetBanners implements getBanners operation.
 //
 // Danh sách banner trang chủ theo thứ tự hiện, kèm revision, trạng thái hiện/ẩn (lý

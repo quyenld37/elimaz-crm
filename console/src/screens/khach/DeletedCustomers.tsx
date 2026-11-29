@@ -2,6 +2,7 @@
 // có "Khôi phục" (customer.write). Khôi phục lỗi 409 identity_taken (SĐT đã thuộc khách khác) hay 410 restore_expired
 // hiện đúng câu của bảng lỗi. Quá 30 ngày máy chủ dọn đi, không còn trong danh sách.
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router";
 import { restoreCustomer, type DeletedItem } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
@@ -18,7 +19,10 @@ export function DeletedCustomers({ canRestore }: { canRestore: boolean }) {
     unwrap(restoreCustomer({ path: { id: body.id }, body: { version: body.version }, headers: headers(key) })),
   );
 
+  const [busyId, setBusyId] = useState("");
+
   const run = async (c: DeletedItem) => {
+    setBusyId(c.id);
     const r = await restore.run({ id: c.id, version: c.version });
     if (!r.ok) {
       toast(errorMessage(r.error), { tone: "err" });
@@ -57,7 +61,12 @@ export function DeletedCustomers({ canRestore }: { canRestore: boolean }) {
       header: "",
       align: "right",
       cell: (c) => (
-        <Button size="sm" loading={restore.pending} onClick={() => void run(c)}>
+        <Button
+          size="sm"
+          loading={restore.pending && busyId === c.id}
+          disabled={restore.pending && busyId !== c.id}
+          onClick={() => void run(c)}
+        >
           Khôi phục
         </Button>
       ),

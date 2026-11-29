@@ -16,6 +16,7 @@ import { queryKey } from "../../app/queryClient";
 import { CellNumber, MoneyCell } from "./CellNumber";
 import { DrilldownPanel } from "./DrilldownPanel";
 import { MultiFilter } from "./MultiFilter";
+import { OrdersSummary } from "./OrdersSummary";
 import { ReportBanners } from "./ReportBanners";
 import { ReportPeriodPicker, SalesReportPage } from "./SalesReportPage";
 import { parseCell, writeCell, type Basis, type Cell } from "./cells";
@@ -262,16 +263,19 @@ export function OrdersReport() {
                     : {})}
                 />
               ) : (
-                <OrdersTable
-                  d={data}
-                  basis={basis}
-                  open={open}
-                  onOpen={(c) => {
-                    const next = new URLSearchParams(sp);
-                    writeCell(next, c);
-                    setSp(next);
-                  }}
-                />
+                <>
+                  <OrdersSummary d={data} params={params} />
+                  <OrdersTable
+                    d={data}
+                    basis={basis}
+                    open={open}
+                    onOpen={(c) => {
+                      const next = new URLSearchParams(sp);
+                      writeCell(next, c);
+                      setSp(next);
+                    }}
+                  />
+                </>
               )}
               <p className="xs muted">
                 {basis === "completed"

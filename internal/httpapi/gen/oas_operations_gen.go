@@ -109,6 +109,7 @@ const (
 	FlashSaleLiveOperation                 OperationName = "FlashSaleLive"
 	GetAttachmentUrlOperation              OperationName = "GetAttachmentUrl"
 	GetAutoDispatchSettingsOperation       OperationName = "GetAutoDispatchSettings"
+	GetAutoDispatchShadowReportOperation   OperationName = "GetAutoDispatchShadowReport"
 	GetBannersOperation                    OperationName = "GetBanners"
 	GetBirthdaySettingsOperation           OperationName = "GetBirthdaySettings"
 	GetCatalogImportOperation              OperationName = "GetCatalogImport"

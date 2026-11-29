@@ -4,14 +4,17 @@
 // Không truyền chuỗi lấy từ dữ liệu ngoài (API, URL) vào navigate hay <Link to> mà không kiểm là đường nội bộ.
 import { Link, Navigate, Route, Routes } from "react-router";
 import type { Grant } from "../api";
+import { SettingsHub } from "../shell/SettingsHub";
+import { buildMenu, homePath, SETTINGS_PATH } from "./menu";
 import { allowedScreens, canSee, type Screen } from "./nav";
 
 export const TEXT_EMPTY_HOME = "Tài khoản này chưa được giao màn hình nào. Nhờ Chủ shop cấp quyền";
 export const TEXT_NOT_FOUND = "Không có trang này, hoặc bạn chưa được cấp quyền xem";
 export const TEXT_FORBIDDEN = "Không có quyền";
 
-function Home({ first }: { first: Screen | undefined }) {
-  if (first !== undefined) return <Navigate to={first.path} replace />;
+// HV13: trang mở đầu là Tổng quan nếu người dùng được thấy, không thì màn đầu tiên của menu.
+function Home({ to }: { to: string | undefined }) {
+  if (to !== undefined) return <Navigate to={to} replace />;
   return <p className="muted">{TEXT_EMPTY_HOME}</p>;
 }
 
@@ -48,10 +51,15 @@ export interface AppRoutesProps {
 
 export function AppRoutes({ screens, grants }: AppRoutesProps) {
   const allowed = allowedScreens(screens, grants);
+  const settings = buildMenu(screens, grants)
+    .flatMap((sec) => sec.items)
+    .filter((i) => i.key === "settings")
+    .flatMap((i) => i.children);
   const first = allowed.find((s) => s.hidden !== true && !s.path.includes(":"));
   return (
     <Routes>
-      <Route index element={<Home first={first} />} />
+      <Route index element={<Home to={homePath(screens, grants)} />} />
+      <Route path={SETTINGS_PATH} element={<SettingsHub items={settings} />} />
       {screens.map((s) => (
         <Route
           key={s.path}

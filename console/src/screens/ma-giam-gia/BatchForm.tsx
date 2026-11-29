@@ -131,6 +131,7 @@ export function useBatchJob() {
     unwrap(createCouponBatch({ body: b, headers: headers(key) })),
   );
   const start = async (b: CreateCouponBatchRequest) => {
+    if (act.pending) return; // một đợt đang sinh: không đổi thân hiển thị sang đợt khác
     setBody(b);
     setDone(null);
     const r = await act.run(b);

@@ -83,6 +83,17 @@ describe("Danh sách mã", () => {
     });
   });
 
+  it("Bỏ mọi bộ lọc xóa luôn chữ trong ô tìm", async () => {
+    renderAt("/ma-giam-gia");
+    await screen.findByRole("row", { name: /THU10/ });
+    type(screen.getByRole("searchbox", { name: "Tìm mã" }), "khongco");
+    fake.coupons = [];
+    fireEvent.click(await screen.findByRole("button", { name: /Bỏ mọi bộ lọc/ }));
+    await waitFor(() => {
+      expect(screen.getByRole<HTMLInputElement>("searchbox", { name: "Tìm mã" }).value).toBe("");
+    });
+  });
+
   it("nhãn tình trạng có số đếm từ countCoupons; bấm nhãn gửi state; chọn lại Tất cả bỏ state", async () => {
     renderAt("/ma-giam-gia");
     await screen.findByRole("row", { name: /THU10/ });

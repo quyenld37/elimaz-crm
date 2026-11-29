@@ -6,9 +6,9 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { listWebCampaigns, type WebCampaign, type WebCampaignPage, type WebCampaignStatus } from "../../api";
-import { unwrap } from "../../app/errors";
+import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { Button, DataTable, Notice, SearchField, Select, StatusChip, type DataColumn } from "../../ui";
+import { Button, DataTable, SearchField, Select, StatusChip, toast, type DataColumn } from "../../ui";
 import { CAMPAIGN_TOPIC, reloadCampaigns, storeCampaign, usePerms } from "./campaignData";
 import { DeleteDialog, StateDialog, type StateMode } from "./CampaignDialogs";
 import {
@@ -124,7 +124,6 @@ export function CampaignList() {
   const [status, setStatus] = useState<WebCampaignStatus | "">("");
   const [size, setSize] = useState(DEFAULT_PAGE_SIZE);
   const [open, setOpen] = useState<Open>(null);
-  const [toast, setToast] = useState<string | null>(null);
   const canManage = perms.can("promotion.manage");
 
   const query = { ...(q === "" ? {} : { q }), ...(status === "" ? {} : { status }), limit: size };
@@ -137,14 +136,16 @@ export function CampaignList() {
   });
   const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
   const filtered = q !== "" || status !== "";
+  // Hộp thoại dùng bản mới nhất của dòng (sau 409 danh sách tải lại, revision đổi): không kẹt ở bản chụp lúc bấm.
+  const openCampaign = open === null ? null : (rows.find((r) => r.id === open.campaign.id) ?? open.campaign);
 
   const copy = (c: WebCampaign) => {
     navigator.clipboard.writeText(campaignLink(c)).then(
       () => {
-        setToast(`Đã chép liên kết: ${linkText(c)}`);
+        toast(`Đã chép liên kết: ${linkText(c)}`);
       },
       () => {
-        setToast(`Trình duyệt không cho chép; liên kết: ${linkText(c)}`);
+        toast(`Trình duyệt không cho chép; liên kết: ${linkText(c)}`, { tone: "err" });
       },
     );
   };
@@ -210,11 +211,11 @@ export function CampaignList() {
       <DataTable
         caption="Chiến dịch giảm giá"
         columns={cols}
-        rows={list.isSuccess ? rows : undefined}
+        rows={list.data === undefined ? undefined : rows}
         rowKey={(c) => c.id}
         loading={list.isPending}
         loadingLabel="Đang tải chiến dịch"
-        error={list.isError ? list.error : undefined}
+        error={list.isError && list.data === undefined ? list.error : undefined}
         onRetry={() => void list.refetch()}
         empty={{
           title: "Chưa có chiến dịch",
@@ -227,18 +228,17 @@ export function CampaignList() {
           hasMore: list.hasNextPage,
           noun: "chiến dịch",
           loading: list.isFetchingNextPage,
-          onMore: () => void list.fetchNextPage(),
+          onMore: () => {
+            void list.fetchNextPage().then((r) => {
+              if (r.isError) toast(errorMessage(r.error), { tone: "err" });
+            });
+          },
         }}
       />
-      {toast !== null && (
-        <div className="wc-toast">
-          <Notice tone="ok">{toast}</Notice>
-        </div>
-      )}
 
-      {open !== null && open.kind !== "delete" && (
+      {open !== null && openCampaign !== null && open.kind !== "delete" && (
         <StateDialog
-          campaign={open.campaign}
+          campaign={openCampaign}
           mode={open.kind}
           onClose={close}
           onDone={(c) => {
@@ -250,9 +250,9 @@ export function CampaignList() {
           }}
         />
       )}
-      {open?.kind === "delete" && (
+      {open?.kind === "delete" && openCampaign !== null && (
         <DeleteDialog
-          campaign={open.campaign}
+          campaign={openCampaign}
           onClose={close}
           onDone={() => {
             setOpen(null);

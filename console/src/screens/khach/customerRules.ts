@@ -61,6 +61,12 @@ export function percentText(bp: number): string {
   return `${toDisplayValue("return_rate_bp", bp)}%`;
 }
 
+/** Cột "Nhận / hoàn" của danh sách khách (mockup HV19): "Nhận 9 · hoàn 2 (18,18%)"; chưa có đơn nào xong thì "—". */
+export function receiveReturnText(s: { deliveredCount: number; returnedCount: number; returnRateBp: number }): string {
+  if (s.deliveredCount + s.returnedCount === 0) return "—";
+  return `Nhận ${String(s.deliveredCount)} · hoàn ${String(s.returnedCount)} (${percentText(s.returnRateBp)})`;
+}
+
 /** 10 khóa màu nhãn (customer.TagColors của máy chủ) và tên hiện trong ô chọn. */
 export const TAG_COLORS: readonly { key: string; name: string }[] = [
   { key: "gray", name: "Xám" },

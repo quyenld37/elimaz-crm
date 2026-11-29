@@ -5845,6 +5845,35 @@ paths:
                 $ref: "#/components/schemas/AutoDispatchChangePage"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/fulfillment-auto-dispatch/shadow-report:
+    get:
+      operationId: getAutoDispatchShadowReport
+      summary: 'Báo cáo chạy thử bóng tự gửi: khớp/lệch với nhân viên gửi tay, theo ngày (Task 585)'
+      description: |
+        Mỗi kết luận chạy bóng (lẽ ra gửi / lẽ ra giữ lại) đối chiếu với việc nhân viên đã làm với đơn (có tạo vận đơn
+        không). Gom theo ngày giờ Việt Nam của kết luận, `days` ngày gần nhất kể cả hôm nay. Chỉ đọc, tính từ sổ quyết
+        định; ready = đủ điều kiện đề nghị chủ shop bật gửi thật (khớp ≥ 98%, ≥ 7 ngày có đơn đã rõ và 30 đơn, không đơn tự gửi nhầm).
+      x-permission: fulfillment.auto_dispatch.manage
+      parameters:
+        - name: days
+          in: query
+          required: false
+          description: Số ngày gần nhất (1–31, mặc định 14)
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 31
+            default: 14
+      responses:
+        "200":
+          description: getAutoDispatchShadowReport
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoDispatchShadowReport"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/web/catalog/products:
     get:
       operationId: webCatalogProducts
@@ -18652,6 +18681,60 @@ components:
           type: integer
           format: int64
           description: Gửi lại làm beforeVersion để lấy trang sau; không có khi hết
+    AutoDispatchShadowDay:
+      type: object
+      required: [date, matchSend, matchHold, wrongSend, overHold, pending, resolved]
+      properties:
+        date: {type: string, description: Ngày giờ Việt Nam, dạng yyyy-mm-dd}
+        matchSend: {type: integer, format: int32, description: Bóng gửi, nhân viên gửi}
+        matchHold: {type: integer, format: int32, description: Bóng giữ lại, nhân viên không gửi}
+        wrongSend: {type: integer, format: int32, description: Bóng gửi mà nhân viên không gửi (tự gửi nhầm)}
+        overHold: {type: integer, format: int32, description: Bóng giữ lại mà nhân viên gửi (giữ nhầm)}
+        pending: {type: integer, format: int32, description: Nhân viên chưa làm gì và chưa hết thời gian chờ; không tính vào tỷ lệ}
+        resolved: {type: integer, format: int32, description: Số đơn đã rõ (không tính pending)}
+        matchRateBp:
+          type: integer
+          format: int32
+          description: Tỷ lệ khớp tính bằng điểm cơ bản (9800 = 98%); không có khi chưa có đơn nào rõ
+    AutoDispatchShadowRuleCount:
+      type: object
+      required: [code, count]
+      properties:
+        code: {type: string}
+        count: {type: integer, format: int32}
+    AutoDispatchShadowHour:
+      type: object
+      required: [hour, count]
+      properties:
+        hour: {type: integer, format: int32, minimum: 0, maximum: 23, description: Giờ trong ngày, giờ Việt Nam}
+        count: {type: integer, format: int32}
+    AutoDispatchShadowReport:
+      type: object
+      required: [days, total, overHoldRules, sentHours, ready, notReadyReasons, requiredMatchRateBp, requiredDays, requiredResolved]
+      properties:
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutoDispatchShadowDay"
+        total:
+          $ref: "#/components/schemas/AutoDispatchShadowDay"
+        overHoldRules:
+          type: array
+          description: Luật CHẶN đã giữ lại những đơn nhân viên vẫn gửi, nhiều nhất trước (gợi ý ngưỡng quá chặt)
+          items:
+            $ref: "#/components/schemas/AutoDispatchShadowRuleCount"
+        sentHours:
+          type: array
+          description: Số đơn nhân viên gửi theo giờ trong ngày (để chốt giờ chốt)
+          items:
+            $ref: "#/components/schemas/AutoDispatchShadowHour"
+        ready: {type: boolean, description: Đủ điều kiện đề nghị chủ shop bật gửi thật}
+        notReadyReasons:
+          type: array
+          items: {type: string}
+        requiredMatchRateBp: {type: integer, format: int32}
+        requiredDays: {type: integer, format: int32}
+        requiredResolved: {type: integer, format: int32}
     FulfillmentSettings:
       type: object
       required: [stuckHours, callbackDeadlineHours, pollMinutes, defaultWeightGramsPerItem, quoteValidMinutes, returnRisk, codOverdueDays, agedDays, version]

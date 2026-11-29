@@ -2570,6 +2570,269 @@ func (s *AutoDispatchSettingsRules) init() AutoDispatchSettingsRules {
 	return m
 }
 
+// Ref: #/components/schemas/AutoDispatchShadowDay
+type AutoDispatchShadowDay struct {
+	// Ngày giờ Việt Nam.
+	Date string `json:"date"`
+	// Bóng gửi.
+	MatchSend int32 `json:"matchSend"`
+	// Bóng giữ lại.
+	MatchHold int32 `json:"matchHold"`
+	// Bóng gửi mà nhân viên không gửi (tự gửi nhầm).
+	WrongSend int32 `json:"wrongSend"`
+	// Bóng giữ lại mà nhân viên gửi (giữ nhầm).
+	OverHold int32 `json:"overHold"`
+	// Nhân viên chưa làm gì và chưa hết thời gian chờ; không tính vào tỷ lệ.
+	Pending int32 `json:"pending"`
+	// Số đơn đã rõ (không tính pending).
+	Resolved int32 `json:"resolved"`
+	// Tỷ lệ khớp tính bằng điểm cơ bản (9800 = 98%); không có khi chưa có đơn nào
+	// rõ.
+	MatchRateBp OptInt32 `json:"matchRateBp"`
+}
+
+// GetDate returns the value of Date.
+func (s *AutoDispatchShadowDay) GetDate() string {
+	return s.Date
+}
+
+// GetMatchSend returns the value of MatchSend.
+func (s *AutoDispatchShadowDay) GetMatchSend() int32 {
+	return s.MatchSend
+}
+
+// GetMatchHold returns the value of MatchHold.
+func (s *AutoDispatchShadowDay) GetMatchHold() int32 {
+	return s.MatchHold
+}
+
+// GetWrongSend returns the value of WrongSend.
+func (s *AutoDispatchShadowDay) GetWrongSend() int32 {
+	return s.WrongSend
+}
+
+// GetOverHold returns the value of OverHold.
+func (s *AutoDispatchShadowDay) GetOverHold() int32 {
+	return s.OverHold
+}
+
+// GetPending returns the value of Pending.
+func (s *AutoDispatchShadowDay) GetPending() int32 {
+	return s.Pending
+}
+
+// GetResolved returns the value of Resolved.
+func (s *AutoDispatchShadowDay) GetResolved() int32 {
+	return s.Resolved
+}
+
+// GetMatchRateBp returns the value of MatchRateBp.
+func (s *AutoDispatchShadowDay) GetMatchRateBp() OptInt32 {
+	return s.MatchRateBp
+}
+
+// SetDate sets the value of Date.
+func (s *AutoDispatchShadowDay) SetDate(val string) {
+	s.Date = val
+}
+
+// SetMatchSend sets the value of MatchSend.
+func (s *AutoDispatchShadowDay) SetMatchSend(val int32) {
+	s.MatchSend = val
+}
+
+// SetMatchHold sets the value of MatchHold.
+func (s *AutoDispatchShadowDay) SetMatchHold(val int32) {
+	s.MatchHold = val
+}
+
+// SetWrongSend sets the value of WrongSend.
+func (s *AutoDispatchShadowDay) SetWrongSend(val int32) {
+	s.WrongSend = val
+}
+
+// SetOverHold sets the value of OverHold.
+func (s *AutoDispatchShadowDay) SetOverHold(val int32) {
+	s.OverHold = val
+}
+
+// SetPending sets the value of Pending.
+func (s *AutoDispatchShadowDay) SetPending(val int32) {
+	s.Pending = val
+}
+
+// SetResolved sets the value of Resolved.
+func (s *AutoDispatchShadowDay) SetResolved(val int32) {
+	s.Resolved = val
+}
+
+// SetMatchRateBp sets the value of MatchRateBp.
+func (s *AutoDispatchShadowDay) SetMatchRateBp(val OptInt32) {
+	s.MatchRateBp = val
+}
+
+// Ref: #/components/schemas/AutoDispatchShadowHour
+type AutoDispatchShadowHour struct {
+	// Giờ trong ngày.
+	Hour  int32 `json:"hour"`
+	Count int32 `json:"count"`
+}
+
+// GetHour returns the value of Hour.
+func (s *AutoDispatchShadowHour) GetHour() int32 {
+	return s.Hour
+}
+
+// GetCount returns the value of Count.
+func (s *AutoDispatchShadowHour) GetCount() int32 {
+	return s.Count
+}
+
+// SetHour sets the value of Hour.
+func (s *AutoDispatchShadowHour) SetHour(val int32) {
+	s.Hour = val
+}
+
+// SetCount sets the value of Count.
+func (s *AutoDispatchShadowHour) SetCount(val int32) {
+	s.Count = val
+}
+
+// Ref: #/components/schemas/AutoDispatchShadowReport
+type AutoDispatchShadowReport struct {
+	Days  []AutoDispatchShadowDay `json:"days"`
+	Total AutoDispatchShadowDay   `json:"total"`
+	// Luật CHẶN đã giữ lại những đơn nhân viên vẫn gửi, nhiều nhất trước (gợi
+	// ý ngưỡng quá chặt).
+	OverHoldRules []AutoDispatchShadowRuleCount `json:"overHoldRules"`
+	// Số đơn nhân viên gửi theo giờ trong ngày (để chốt giờ chốt).
+	SentHours []AutoDispatchShadowHour `json:"sentHours"`
+	// Đủ điều kiện đề nghị chủ shop bật gửi thật.
+	Ready               bool     `json:"ready"`
+	NotReadyReasons     []string `json:"notReadyReasons"`
+	RequiredMatchRateBp int32    `json:"requiredMatchRateBp"`
+	RequiredDays        int32    `json:"requiredDays"`
+	RequiredResolved    int32    `json:"requiredResolved"`
+}
+
+// GetDays returns the value of Days.
+func (s *AutoDispatchShadowReport) GetDays() []AutoDispatchShadowDay {
+	return s.Days
+}
+
+// GetTotal returns the value of Total.
+func (s *AutoDispatchShadowReport) GetTotal() AutoDispatchShadowDay {
+	return s.Total
+}
+
+// GetOverHoldRules returns the value of OverHoldRules.
+func (s *AutoDispatchShadowReport) GetOverHoldRules() []AutoDispatchShadowRuleCount {
+	return s.OverHoldRules
+}
+
+// GetSentHours returns the value of SentHours.
+func (s *AutoDispatchShadowReport) GetSentHours() []AutoDispatchShadowHour {
+	return s.SentHours
+}
+
+// GetReady returns the value of Ready.
+func (s *AutoDispatchShadowReport) GetReady() bool {
+	return s.Ready
+}
+
+// GetNotReadyReasons returns the value of NotReadyReasons.
+func (s *AutoDispatchShadowReport) GetNotReadyReasons() []string {
+	return s.NotReadyReasons
+}
+
+// GetRequiredMatchRateBp returns the value of RequiredMatchRateBp.
+func (s *AutoDispatchShadowReport) GetRequiredMatchRateBp() int32 {
+	return s.RequiredMatchRateBp
+}
+
+// GetRequiredDays returns the value of RequiredDays.
+func (s *AutoDispatchShadowReport) GetRequiredDays() int32 {
+	return s.RequiredDays
+}
+
+// GetRequiredResolved returns the value of RequiredResolved.
+func (s *AutoDispatchShadowReport) GetRequiredResolved() int32 {
+	return s.RequiredResolved
+}
+
+// SetDays sets the value of Days.
+func (s *AutoDispatchShadowReport) SetDays(val []AutoDispatchShadowDay) {
+	s.Days = val
+}
+
+// SetTotal sets the value of Total.
+func (s *AutoDispatchShadowReport) SetTotal(val AutoDispatchShadowDay) {
+	s.Total = val
+}
+
+// SetOverHoldRules sets the value of OverHoldRules.
+func (s *AutoDispatchShadowReport) SetOverHoldRules(val []AutoDispatchShadowRuleCount) {
+	s.OverHoldRules = val
+}
+
+// SetSentHours sets the value of SentHours.
+func (s *AutoDispatchShadowReport) SetSentHours(val []AutoDispatchShadowHour) {
+	s.SentHours = val
+}
+
+// SetReady sets the value of Ready.
+func (s *AutoDispatchShadowReport) SetReady(val bool) {
+	s.Ready = val
+}
+
+// SetNotReadyReasons sets the value of NotReadyReasons.
+func (s *AutoDispatchShadowReport) SetNotReadyReasons(val []string) {
+	s.NotReadyReasons = val
+}
+
+// SetRequiredMatchRateBp sets the value of RequiredMatchRateBp.
+func (s *AutoDispatchShadowReport) SetRequiredMatchRateBp(val int32) {
+	s.RequiredMatchRateBp = val
+}
+
+// SetRequiredDays sets the value of RequiredDays.
+func (s *AutoDispatchShadowReport) SetRequiredDays(val int32) {
+	s.RequiredDays = val
+}
+
+// SetRequiredResolved sets the value of RequiredResolved.
+func (s *AutoDispatchShadowReport) SetRequiredResolved(val int32) {
+	s.RequiredResolved = val
+}
+
+func (*AutoDispatchShadowReport) getAutoDispatchShadowReportRes() {}
+
+// Ref: #/components/schemas/AutoDispatchShadowRuleCount
+type AutoDispatchShadowRuleCount struct {
+	Code  string `json:"code"`
+	Count int32  `json:"count"`
+}
+
+// GetCode returns the value of Code.
+func (s *AutoDispatchShadowRuleCount) GetCode() string {
+	return s.Code
+}
+
+// GetCount returns the value of Count.
+func (s *AutoDispatchShadowRuleCount) GetCount() int32 {
+	return s.Count
+}
+
+// SetCode sets the value of Code.
+func (s *AutoDispatchShadowRuleCount) SetCode(val string) {
+	s.Code = val
+}
+
+// SetCount sets the value of Count.
+func (s *AutoDispatchShadowRuleCount) SetCount(val int32) {
+	s.Count = val
+}
+
 // Ref: #/components/schemas/AutoHideConfig
 type AutoHideConfig struct {
 	Kind          AutoHideConfigKind `json:"kind"`
@@ -16444,6 +16707,7 @@ func (*ErrorStatusCode) finishLaunchStepRes()              {}
 func (*ErrorStatusCode) flashSaleLiveRes()                 {}
 func (*ErrorStatusCode) getAttachmentUrlRes()              {}
 func (*ErrorStatusCode) getAutoDispatchSettingsRes()       {}
+func (*ErrorStatusCode) getAutoDispatchShadowReportRes()   {}
 func (*ErrorStatusCode) getBannersRes()                    {}
 func (*ErrorStatusCode) getBirthdaySettingsRes()           {}
 func (*ErrorStatusCode) getCatalogImportRes()              {}
