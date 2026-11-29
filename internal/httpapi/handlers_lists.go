@@ -38,6 +38,7 @@ func (h *handler) ListProducts(ctx context.Context, params gen.ListProductsParam
 	var next *queries.Cursor
 	var covers map[uuid.UUID]catalog.Image
 	var sold map[uuid.UUID]int64
+	var sizes map[uuid.UUID]queries.ProductSizeStock
 	err = h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		f.SellerID = seller
 		var err error
@@ -52,13 +53,34 @@ func (h *handler) ListProducts(ctx context.Context, params gen.ListProductsParam
 		if sold, err = queries.ProductSold30(ctx, tx, seller, ids, h.now()); err != nil {
 			return err //nolint:wrapcheck // queries đã bọc
 		}
+		if f.WarehouseID != uuid.Nil {
+			if sizes, err = queries.ProductSizes(ctx, tx, seller, f.WarehouseID, ids); err != nil {
+				return err //nolint:wrapcheck // queries đã bọc
+			}
+		}
 		covers, err = h.productCovers(ctx, tx, rows)
 		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc danh sách mẫu: %w", err)
 	}
-	return productPageOut(rows, next, covers, sold), nil
+	page := productPageOut(rows, next, covers, sold)
+	if f.WarehouseID != uuid.Nil {
+		for i := range page.Items {
+			setProductSizes(&page.Items[i], sizes[page.Items[i].ID])
+		}
+	}
+	return page, nil
+}
+
+// setProductSizes điền còn bán theo size và số màu (Task 587) của một dòng danh sách mẫu có kho (mẫu không biến thể
+// đang bán: mảng rỗng, 0 màu).
+func setProductSizes(it *gen.ProductListItem, s queries.ProductSizeStock) {
+	it.Sizes = make([]gen.ProductSizeStock, 0, len(s.Sizes))
+	for _, z := range s.Sizes {
+		it.Sizes = append(it.Sizes, gen.ProductSizeStock{Size: z.Size, Available: z.Available})
+	}
+	it.ColorCount = gen.NewOptInt32(int32n(s.Colors))
 }
 
 // productCovers lấy biến thể ảnh bìa của cả trang bằng một lời gọi catalog.ResolveImages (một câu PublicVariants), theo

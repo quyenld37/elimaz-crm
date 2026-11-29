@@ -153,9 +153,15 @@ func TestReportsDashboard_Ready(t *testing.T) {
 // checkDashboardAll kiểm thân tổng quan ngày 17/11 của người phạm vi all trên kịch bản chín đơn.
 func checkDashboardAll(t *testing.T, all map[string]any, num func(any) string, amounts func(any) string) {
 	t.Helper()
-	// 13 khóa của Task 229 + previous (kỳ liền trước, Task 576).
-	if len(all) != 14 || all["status"] != "ready" || all["previous"] == nil {
+	// 13 khóa của Task 229 + previous (kỳ liền trước, Task 576) + byHour (kỳ một ngày, Task 587).
+	if len(all) != 15 || all["status"] != "ready" || all["previous"] == nil {
 		t.Fatalf("thân: %v", all)
+	}
+	if h, _ := all["byHour"].([]any); len(h) != 24 {
+		t.Errorf("byHour = %v", all["byHour"])
+	}
+	if p, _ := all["previous"].(map[string]any); p == nil || len(p["byHour"].([]any)) != 24 { //nolint:forcetypeassert // test
+		t.Errorf("previous.byHour = %v", all["previous"])
 	}
 	if p, _ := all["period"].(map[string]any); p["from"] != "2026-11-17" || p["to"] != "2026-11-17" {
 		t.Errorf("period = %v", all["period"])

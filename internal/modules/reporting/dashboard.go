@@ -56,6 +56,12 @@ type DayRow struct {
 	Delivered Amounts `json:"delivered"`
 }
 
+// HourRow là số đơn lên chưa hủy (cùng tập với ô Active) của một giờ VN (0–23) của kỳ một ngày.
+type HourRow struct {
+	Hour   int     `json:"hour"`
+	Active Amounts `json:"active"`
+}
+
 // DashboardReport là kết quả của tổng quan; JSON đúng SalesDashboardReport của hợp đồng (lần chạy nền dạng json).
 // Placed: đơn lên trong kỳ; Active: Placed trừ đơn đang hủy; Cancelled: Placed đang hủy; Delivered, Returned: theo ngày
 // hoàn tất; AvgGoodsAmount = Active.GoodsAmount / Active.Orders làm tròn nửa lên, nil khi 0 đơn; ByDay chỉ có khi kỳ
@@ -74,6 +80,9 @@ type DashboardReport struct {
 	Pending         Pending         `json:"pending"`
 	ByChannel       []ChannelRow    `json:"byChannel"`
 	ByDay           []DayRow        `json:"byDay"`
+	// ByHour: đủ 24 giờ VN, chỉ khi kỳ một ngày (Task 587, biểu đồ doanh số theo giờ); nil với kỳ dài hơn và ở kết quả
+	// cũ đã lưu.
+	ByHour []HourRow `json:"byHour,omitempty"`
 	// Previous: kỳ liền trước cùng số ngày (Task 576, so ▲▼); nil ở kết quả cũ đã lưu trước Task 576.
 	Previous *DashboardPrevious `json:"previous,omitempty"`
 }
@@ -87,6 +96,8 @@ type DashboardPrevious struct {
 	Delivered      Amounts `json:"delivered"`
 	Returned       Amounts `json:"returned"`
 	AvgGoodsAmount *int64  `json:"avgGoodsAmount"`
+	// ByHour: như DashboardReport.ByHour của kỳ trước (hôm qua khi kỳ là một ngày).
+	ByHour []HourRow `json:"byHour,omitempty"`
 }
 
 // PreviousPeriod là kỳ liền trước p cùng số ngày (kết thúc ngay trước ngày đầu của p).
@@ -149,6 +160,14 @@ func dashboard(ctx context.Context, tx pgx.Tx, s DataScope, p *DashboardParams) 
 	r.Previous = &DashboardPrevious{
 		Period: prev, Placed: pr.Placed, Active: pr.Active, Cancelled: pr.Cancelled, Delivered: pr.Delivered,
 		Returned: pr.Returned, AvgGoodsAmount: pr.AvgGoodsAmount,
+	}
+	if period.Days() == 1 {
+		if r.ByHour, err = dashboardHours(ctx, tx, s, period); err != nil {
+			return DashboardReport{}, err
+		}
+		if r.Previous.ByHour, err = dashboardHours(ctx, tx, s, prev); err != nil {
+			return DashboardReport{}, err
+		}
 	}
 	if period.Days() > 1 {
 		days, err := dashboardDays(ctx, tx, s, period)
@@ -231,6 +250,23 @@ func fillDays(p Period, rows []dayRow) []DayRow {
 		case MetricDelivered:
 			out[i].Delivered = out[i].Delivered.add(row.Amounts)
 		default:
+		}
+	}
+	return out
+}
+
+// hoursPerDay là số dòng của ByHour.
+const hoursPerDay = 24
+
+// fillHours dựng đủ 24 giờ (giờ không có đơn là 0) từ các dòng (giờ, số) của câu theo giờ.
+func fillHours(rows []hourRow) []HourRow {
+	out := make([]HourRow, hoursPerDay)
+	for h := range out {
+		out[h].Hour = h
+	}
+	for _, row := range rows {
+		if row.Hour >= 0 && row.Hour < hoursPerDay {
+			out[row.Hour].Active = out[row.Hour].Active.add(row.Amounts)
 		}
 	}
 	return out

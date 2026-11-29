@@ -8,7 +8,7 @@ Kế hoạch: `../../docs/superpowers/plans/2026-11-29-crm-tu-gui-hang-de-xuat.m
 - Gói phụ thuộc ngược (`go list`): `fulfillment` ← `httpapi`, `cmd/crm` (không đổi API cũ); `identity` ← mọi module (chỉ thêm 2 quyền).
 - Operation OpenAPI: thêm 3 operation mới: `getAutoDispatchSettings`, `updateAutoDispatchSettings`, `listAutoDispatchChanges` (đường `/api/v1/fulfillment-auto-dispatch/...`); không đổi operation cũ (oasdiff chỉ thêm).
 - Chỗ dùng trên màn hình: màn mới "Tự gửi hãng" (`/settings/auto-dispatch`, nhóm Vận chuyển, sau "Cài đặt vận chuyển") ở `console/src/screens/auto-dispatch/`; không đổi màn cũ.
-- Câu sqlc, bảng, pha migration: migration mới `0545_fulfillment_auto_dispatch_changes.sql` (pha mở rộng: CREATE TABLE + RLS + GRANT SELECT, INSERT; sổ chỉ ghi thêm). Câu sqlc mới `queries/fulfillment/auto_dispatch.sql` (2 câu). Cài đặt lưu ở `platform.settings` khóa `fulfillment_auto_dispatch` (không bảng mới).
+- Câu sqlc, bảng, pha migration: migration mới `0546_fulfillment_auto_dispatch_changes.sql` (pha mở rộng: CREATE TABLE + RLS + GRANT SELECT, INSERT; sổ chỉ ghi thêm). Câu sqlc mới `queries/fulfillment/auto_dispatch.sql` (2 câu). Cài đặt lưu ở `platform.settings` khóa `fulfillment_auto_dispatch` (không bảng mới).
 - Test sẽ chạy: `-run` các test mới ở `fulfillment` (settings), `httpapi` (route), `identity` (permissions_test), vitest màn hình; ci-task chạy cả gói bị ảnh hưởng.
 
 ## Tái dùng
@@ -53,7 +53,7 @@ Task thuộc đề xuất tự gửi hãng (mở rộng M3), không có trong t�
 - **QĐ-580-3 Quyền**: `fulfillment.auto_dispatch.manage` (ScopeShop, Chủ + Quản lý) cho đọc/sửa/nhật ký; thêm `fulfillment.auto_dispatch.go_live` (ScopeShop, chỉ Chủ) cho việc chuyển sang gửi thật, vì đề xuất ghi "bật thật cần chủ shop OK sau chạy thử bóng". Quản lý vẫn tắt, sửa ngưỡng, bật chạy bóng. Phương án khác: một quyền cho cả hai (bỏ chốt an toàn).
 - **QĐ-580-4 Chỉ Viettel Post, chỉ kênh Website** cứng ở mã (`autoDispatchCarriers/Channels`): khóa lạ → 422 (ràng buộc giao). Thêm hãng/kênh = đổi mã kèm test.
 - **QĐ-580-5 Thẻ chặn/ưu tiên lưu theo TÊN thẻ** (so không phân biệt hoa thường), không theo mã thẻ: `fulfillment` không đọc bảng khách; đổi tên thẻ làm luật không khớp (ghi cho Task 581 xử lý khi chấm: thẻ không tồn tại coi như không khách nào có). Phương án khác: lưu mã thẻ (cần API danh sách thẻ + màn chọn).
-- **QĐ-580-6 Nhật ký đổi cài đặt = bảng riêng** `fulfillment.auto_dispatch_changes` (migration 0545, sổ chỉ ghi thêm, trong cùng tx) vì `audit_logs` không trả giá trị cũ/mới qua API. Vẫn ghi audit `fulfillment.auto_dispatch.update` (tên trường đổi). Lưu y nguyên không ghi gì, không đổi version.
+- **QĐ-580-6 Nhật ký đổi cài đặt = bảng riêng** `fulfillment.auto_dispatch_changes` (migration 0546, sổ chỉ ghi thêm, trong cùng tx) vì `audit_logs` không trả giá trị cũ/mới qua API. Vẫn ghi audit `fulfillment.auto_dispatch.update` (tên trường đổi). Lưu y nguyên không ghi gì, không đổi version.
 - **QĐ-580-7 Danh mục luật ở Go** (`RuleCatalog`, 27 luật; D9, D10, A5 là điều kiện LOẠI nên không phải luật, A7 chưa có dữ liệu): API trả danh mục để màn tự vẽ; Task 581 đọc cùng danh mục. Bật/tắt từng luật cho phép cả luật "Chặn" (đề xuất 2.4); thiếu dữ liệu → chặn do 581 xử lý, không phải cài đặt.
 - **QĐ-580-8 Giờ chốt**: `cutoffMinute` null = tắt lô cuối (mặc định), trong khung giờ làm khi bật.
 - **QĐ-580-9 Mockup**: luật console 1 đòi mockup; chủ shop vắng, task giao "mockup theo hệ hiện có": màn dựng bằng `console/src/ui` và lớp của màn Cài đặt vận chuyển (carriers), không màu/kiểu chữ mới. Chờ chủ shop/điều phối xem màn khi lên server thử.
@@ -65,4 +65,7 @@ Task thuộc đề xuất tự gửi hãng (mở rộng M3), không có trong t�
 
 ## Reviewer
 
-Kết luận: ĐẠT (reviewer, 29/11). Không có phát hiện ảnh hưởng tính đúng. Đã kiểm: khoảng và biên, CAS version + nhật ký cùng tx, go_live chỉ Chủ (kể cả trạng thái đã lưu shadow=false/enabled=false), mặc định TẮT, hãng/kênh cứng, migration 0545 (RLS, chỉ thêm), tenant khác. Ghi chú nhỏ đã sửa: tên tệp trong mục Ảnh hưởng.
+Kết luận: ĐẠT (reviewer, 29/11). Không có phát hiện ảnh hưởng tính đúng. Đã kiểm: khoảng và biên, CAS version + nhật ký cùng tx, go_live chỉ Chủ (kể cả trạng thái đã lưu shadow=false/enabled=false), mặc định TẮT, hãng/kênh cứng, migration 0546 (RLS, chỉ thêm), tenant khác. Ghi chú nhỏ đã sửa: tên tệp trong mục Ảnh hưởng.
+
+## Reviewer (đổi số migration 0545 → 0546, 29/11)
+Kết luận: ĐẠT. Số 0546 trống ở main và nhánh task-*; nội dung migration không đổi; remote ci-task run 46248090109 xanh (static + 6 phần test). Lưu ý: task-581 giữ bản sao cùng tên 0546 (cùng nội dung).

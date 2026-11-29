@@ -40,6 +40,7 @@ func (m *Module) CommandHandlers() []commands.Handler {
 		m.partialHandlers(),
 		m.correctionsHandlers(),
 		m.returnsHandlers(),
+		m.autoDispatchHandlers(),
 	)
 }
 
@@ -124,6 +125,7 @@ func (m *Module) Schedules() []schedules.Schedule {
 		m.partialSchedules(),
 		m.correctionsSchedules(),
 		m.returnsSchedules(),
+		m.autoDispatchSchedules(),
 	)
 }
 

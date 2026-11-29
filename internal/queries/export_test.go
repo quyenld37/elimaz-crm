@@ -24,4 +24,8 @@ func OrderCountSQL(f OrderFilter) (string, []any, error) { return orderCountSQL(
 const (
 	ProductSold30SQL = productSold30SQL
 	OrderThumbsSQL   = orderThumbsSQL
+	ProductSizesSQL  = productSizesSQL
 )
+
+// ItemExtrasSQL cho explain_test đọc câu mà ItemExtras chạy (withWarehouse: có cột có thể bán).
+func ItemExtrasSQL(withWarehouse bool) string { return itemExtrasSQL(withWarehouse) }

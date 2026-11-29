@@ -15264,6 +15264,9 @@ type GetSalesBestSellersParams struct {
 	Level OptGetSalesBestSellersLevel `json:",omitempty,omitzero"`
 	Basis OptGetSalesBestSellersBasis `json:",omitempty,omitzero"`
 	Limit OptInt32                    `json:",omitempty,omitzero"`
+	// Thêm available (có thể bán ở kho này) cho mỗi dòng; cần inventory.read ở kho đó
+	// (thiếu → 403) (Task 587).
+	WarehouseId OptUUID `json:",omitempty,omitzero"`
 }
 
 func unpackGetSalesBestSellersParams(packed middleware.Parameters) (params GetSalesBestSellersParams) {
@@ -15306,6 +15309,15 @@ func unpackGetSalesBestSellersParams(packed middleware.Parameters) (params GetSa
 		}
 		if v, ok := packed[key]; ok {
 			params.Limit = v.(OptInt32)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "warehouseId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.WarehouseId = v.(OptUUID)
 		}
 	}
 	return params
@@ -15574,6 +15586,47 @@ func decodeGetSalesBestSellersParams(args [0]string, argsEscaped bool, r *http.R
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "limit",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: warehouseId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "warehouseId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotWarehouseIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotWarehouseIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.WarehouseId.SetTo(paramsDotWarehouseIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "warehouseId",
 			In:   "query",
 			Err:  err,
 		}
