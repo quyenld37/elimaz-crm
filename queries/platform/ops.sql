@@ -107,3 +107,16 @@ LIMIT sqlc.arg(max_rows);
 -- Đồng hồ database của một lượt luật cảnh báo (mốc do PostgreSQL ghi so với đồng hồ này, Task 446).
 -- name: DBNow :one
 SELECT now()::timestamptz AS now;
+
+-- Số liệu vận hành của một shop trong ngày [from_at, to_at) cho theo dõi sát sau mở bán (Task 271): việc in_doubt của
+-- tenant còn mở từ trước to_at - 24 giờ (finished_at = lúc thành in_doubt), việc dead của tenant tạo trước to_at, cảnh
+-- báo gấp toàn hệ thống gửi trong ngày. Không đọc payload hay last_error.
+-- name: TenantOpsDay :one
+SELECT (SELECT count(*) FROM platform.jobs
+        WHERE tenant_id = sqlc.arg(want_tenant)::uuid AND status = 'in_doubt'
+          AND finished_at <= sqlc.arg(to_at)::timestamptz - interval '24 hours')::int AS in_doubt_over_24h,
+       (SELECT count(*) FROM platform.jobs
+        WHERE tenant_id = sqlc.arg(want_tenant)::uuid AND status = 'dead' AND created_at < sqlc.arg(to_at)::timestamptz)::int AS dead_open,
+       (SELECT count(*) FROM platform.alert_events
+        WHERE severity = 'urgent' AND sent_at >= sqlc.arg(from_at)::timestamptz
+          AND sent_at < sqlc.arg(to_at)::timestamptz)::int AS urgent_alerts;

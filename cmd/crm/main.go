@@ -421,6 +421,8 @@ func alertSchedules(plan *schedules.Registry, d *db.DB, cfg config.Config, logge
 		fulfillment.NewCorrectedAlertCommand(alerter, logger),
 		cash.NewRemittedReturnedAlertCommand(alerter),
 		cash.NewReconcileAlertCommand(alerter),
+		// Cảnh báo theo dõi sát sau mở bán (Task 271): lệnh do việc reporting.watch_day ghi, key "watch:<ngày>".
+		reporting.NewWatchAlertCommand(alerter),
 		// Cảnh báo đơn kẹt mỗi ngày (Task M3-20): lệnh do lịch fulfillment.stuck ghi.
 		fulfillment.NewStuckAlertCommand(d, alerter, logger),
 		// Cảnh báo Page bắt đầu gửi thật (kế hoạch M4, Task 145): lệnh do channel.Writer.SetSendMode ghi.

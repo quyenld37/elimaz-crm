@@ -41,13 +41,14 @@ func JobHandlers(d Deps) []commands.Handler {
 }
 
 // TxHandlers là việc giao dịch của M6 cho hàng đợi của worker: reporting.stock_snapshot (snapshot.go),
-// reporting.cleanup (runs.go).
+// reporting.cleanup (runs.go), reporting.watch_day (watch.go; M7, Task 271).
 func TxHandlers(d Deps) []queue.Handler {
-	return []queue.Handler{NewSnapshotHandler(d), NewCleanupHandler(d)}
+	return []queue.Handler{NewSnapshotHandler(d), NewCleanupHandler(d), NewWatchHandler(d)}
 }
 
-// Schedules là lịch theo tenant của M6: reporting.stock_snapshot (snapshot.go), reporting.cleanup (runs.go). Mỗi tệp tự
+// Schedules là lịch theo tenant của M6 và M7: reporting.stock_snapshot (snapshot.go), reporting.cleanup (runs.go),
+// reporting.watch_day (watch.go). Mỗi tệp tự
 // trả lịch của mình khi task của nó làm xong thân việc.
 func Schedules() []schedules.Schedule {
-	return slices.Concat(snapshotSchedules(), cleanupSchedules())
+	return slices.Concat(snapshotSchedules(), cleanupSchedules(), watchSchedules())
 }

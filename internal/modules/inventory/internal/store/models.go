@@ -717,6 +717,17 @@ type ConversationDeliveryAudit struct {
 	FinishedAt       pgtype.Timestamptz
 }
 
+type ConversationDeliveryAuditsV struct {
+	ID               uuid.UUID
+	ChannelAccountID uuid.UUID
+	WindowStart      time.Time
+	WindowEnd        time.Time
+	Status           string
+	Checked          int32
+	Missing          int32
+	Truncated        bool
+}
+
 type ConversationLiveCommentClaim struct {
 	TenantID       uuid.UUID
 	MessageID      uuid.UUID
@@ -1473,6 +1484,15 @@ type FulfillmentUnmatchedCarrierEvent struct {
 	EventCount       int32
 }
 
+type FulfillmentUnmatchedCarrierEventsV struct {
+	ID           uuid.UUID
+	CarrierKey   string
+	TrackingCode string
+	FirstSeenAt  time.Time
+	LastSeenAt   time.Time
+	EventCount   int32
+}
+
 type IdentityAuditLog struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID
@@ -1601,6 +1621,13 @@ type InventoryLegacyReturn struct {
 	DamageDocumentID pgtype.UUID
 	CreatedBy        uuid.UUID
 	CreatedAt        time.Time
+}
+
+type InventoryLegacyReturnsV struct {
+	ID              uuid.UUID
+	WarehouseID     uuid.UUID
+	StockDocumentID uuid.UUID
+	CreatedAt       time.Time
 }
 
 type InventoryOpeningExpected struct {
@@ -2736,4 +2763,23 @@ type ReportingStockSnapshotDay struct {
 	CutoffAt time.Time
 	RowCount int32
 	TakenAt  time.Time
+}
+
+type ReportingWatchDay struct {
+	ID                      uuid.UUID
+	TenantID                uuid.UUID
+	Day                     pgtype.Date
+	ComputedAt              time.Time
+	StockOk                 pgtype.Bool
+	CodOk                   pgtype.Bool
+	InDoubtOver24h          int32
+	DeadOpen                int32
+	UrgentAlerts            int32
+	InboxP95Ms              pgtype.Int4
+	MsgMissing              int32
+	UnmatchedCarrierEvents  int32
+	LegacyReturns           int32
+	AdjustmentsSinceOpening int32
+	Orders                  int32
+	Green                   bool
 }

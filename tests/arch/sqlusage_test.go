@@ -235,6 +235,9 @@ func viewReadExceptions() map[string][]string {
 			"conversation.reply_templates_v", "conversation.tags_v", "promotion.coupons_v",
 			// Sổ đêm mở (Task 270, M7-25): mốc A (phiên mở sổ), bước 4 (sự kiện webhook của hãng).
 			"inventory.opening_status_v", "fulfillment.shipment_events_v",
+			// Theo dõi sát 14 ngày (Task 271, M7-26): đối chiếu tồn, COD, số đếm của ngày.
+			"inventory.reconcile_runs_v", "cash.reconcile_runs_v", "conversation.delivery_audits_v",
+			"fulfillment.unmatched_carrier_events_v", "inventory.legacy_returns_v",
 		},
 	}
 }
