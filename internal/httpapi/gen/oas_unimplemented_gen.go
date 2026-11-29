@@ -415,6 +415,18 @@ func (UnimplementedHandler) ConnectFacebookPage(ctx context.Context, req *Connec
 	return r, ht.ErrNotImplemented
 }
 
+// CountBalances implements countBalances operation.
+//
+// Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số
+// dư ở kho (như listBalances). variants: số mã; availableUnits, availableVariants: tổng cái
+// và số mã đang bán có thể bán > 0; heldUnits: tổng đang giữ cho đơn; lowStock,
+// outOfStock: như lọc stock=low, stock=out; shortage: như onlyShort=true (có thể bán âm).
+//
+// GET /api/v1/inventory/balances/counts
+func (UnimplementedHandler) CountBalances(ctx context.Context, params CountBalancesParams) (r CountBalancesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CountConversations implements countConversations operation.
 //
 // Số hội thoại chưa đọc, đang mở theo Page; của tôi; chưa ai nhận (Task 159).

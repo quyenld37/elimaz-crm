@@ -2643,6 +2643,48 @@ export type BalancePage = {
      * Có khi còn trang sau; gửi lại nguyên ở tham số cursor
      */
     nextCursor?: string;
+    /**
+     * Một dòng cho mỗi mẫu có mặt ở items (Task 597): số cộng trên MỌI mã của mẫu có số dư ở kho (không chỉ mã của trang, không theo lọc), kèm ảnh bìa
+     */
+    products?: Array<BalanceProduct>;
+};
+
+export type BalanceStockFilter = 'low' | 'out';
+
+export type BalanceProduct = {
+    productId: string;
+    productCode: string;
+    /**
+     * Số mã của mẫu có dòng số dư ở kho
+     */
+    variantCount: number;
+    onHand: number;
+    held: number;
+    inTransit: number;
+    damaged: number;
+    /**
+     * Tổng có thể bán (cộng cả mã âm)
+     */
+    available: number;
+    /**
+     * Số mã có thể bán âm
+     */
+    shortCount: number;
+    /**
+     * Mọi mã đều ngừng bán (mẫu hay biến thể)
+     */
+    discontinued: boolean;
+    cover?: ProductCover;
+};
+
+export type BalanceCounts = {
+    variants: number;
+    availableUnits: number;
+    availableVariants: number;
+    heldUnits: number;
+    lowStock: number;
+    outOfStock: number;
+    shortage: number;
 };
 
 export type Balance = {
@@ -9806,6 +9848,10 @@ export type ListBalancesData = {
         warehouseId: string;
         q?: string;
         onlyShort?: boolean;
+        /**
+         * Lọc nhanh theo tồn (Task 597, cùng điều kiện với countBalances): low = mã đang bán còn 1–2 cái có thể bán; out = mã đang bán có thể bán đúng 0. Không gửi cùng onlyShort=true (→ 400).
+         */
+        stock?: BalanceStockFilter;
         cursor?: string;
         limit?: number;
     };
@@ -9829,6 +9875,33 @@ export type ListBalancesResponses = {
 };
 
 export type ListBalancesResponse = ListBalancesResponses[keyof ListBalancesResponses];
+
+export type CountBalancesData = {
+    body?: never;
+    path?: never;
+    query: {
+        warehouseId: string;
+    };
+    url: '/api/v1/inventory/balances/counts';
+};
+
+export type CountBalancesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountBalancesError = CountBalancesErrors[keyof CountBalancesErrors];
+
+export type CountBalancesResponses = {
+    /**
+     * countBalances
+     */
+    200: BalanceCounts;
+};
+
+export type CountBalancesResponse = CountBalancesResponses[keyof CountBalancesResponses];
 
 export type ListStockDocumentsData = {
     body?: never;

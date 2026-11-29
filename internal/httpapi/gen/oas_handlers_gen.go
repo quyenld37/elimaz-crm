@@ -4120,6 +4120,93 @@ func (s *Server) handleConnectFacebookPageRequest(args [0]string, argsEscaped bo
 	}
 }
 
+// handleCountBalancesRequest handles countBalances operation.
+//
+// Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số
+// dư ở kho (như listBalances). variants: số mã; availableUnits, availableVariants: tổng cái
+// và số mã đang bán có thể bán > 0; heldUnits: tổng đang giữ cho đơn; lowStock,
+// outOfStock: như lọc stock=low, stock=out; shortage: như onlyShort=true (có thể bán âm).
+//
+// GET /api/v1/inventory/balances/counts
+func (s *Server) handleCountBalancesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CountBalancesOperation,
+			ID:   "countBalances",
+		}
+	)
+	params, err := decodeCountBalancesParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response CountBalancesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CountBalancesOperation,
+			OperationSummary: "Ô tóm tắt và số của nhãn lọc nhanh màn Tồn kho ở một kho, tính trên mọi mã của kho (Task 597)",
+			OperationID:      "countBalances",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "warehouseId",
+					In:   "query",
+				}: params.WarehouseId,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = CountBalancesParams
+			Response = CountBalancesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCountBalancesParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CountBalances(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CountBalances(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCountBalancesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCountConversationsRequest handles countConversations operation.
 //
 // Số hội thoại chưa đọc, đang mở theo Page; của tôi; chưa ai nhận (Task 159).
@@ -17136,6 +17223,10 @@ func (s *Server) handleListBalancesRequest(args [0]string, argsEscaped bool, w h
 					Name: "onlyShort",
 					In:   "query",
 				}: params.OnlyShort,
+				{
+					Name: "stock",
+					In:   "query",
+				}: params.Stock,
 				{
 					Name: "cursor",
 					In:   "query",

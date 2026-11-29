@@ -69,3 +69,46 @@ describe("groupByProduct", () => {
     expect(g[0]).toMatchObject({ discontinuedAll: true, available: 0 });
   });
 });
+
+describe("groupByProduct với tổng của máy chủ (Task 597)", () => {
+  it("số của dòng mẫu lấy từ products (mọi mã của mẫu ở kho), mã đã tải vẫn là các dòng con; kèm ảnh bìa", () => {
+    const cover = { imageId: "i1", status: "ready" as const, variants: [] };
+    const g = groupByProduct(
+      [bal("A-S", "A", { onHand: 1 })],
+      [
+        {
+          productId: "p1",
+          productCode: "A",
+          variantCount: 8,
+          onHand: 58,
+          held: 6,
+          inTransit: 3,
+          damaged: 3,
+          available: 46,
+          shortCount: 1,
+          discontinued: false,
+          cover,
+        },
+      ],
+    );
+    expect(g[0]).toMatchObject({
+      variantCount: 8,
+      onHand: 58,
+      held: 6,
+      inTransit: 3,
+      damaged: 3,
+      available: 46,
+      inShelf: 55,
+      shortCount: 1,
+      discontinuedAll: false,
+      cover,
+    });
+    expect(g[0]?.variants.map((v) => v.sku)).toEqual(["A-S"]);
+  });
+
+  it("mẫu không có trong products: cộng các mã đã tải, số mã là số mã đã tải", () => {
+    const g = groupByProduct([bal("B-S", "B", { onHand: 2 }), bal("B-M", "B", { onHand: 3 })], []);
+    expect(g[0]).toMatchObject({ variantCount: 2, onHand: 5, available: 5 });
+    expect(g[0]?.cover).toBeUndefined();
+  });
+});

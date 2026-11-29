@@ -1,13 +1,40 @@
 // Màn Kho — tồn kho (kế hoạch M1 Task 51; chuyển sang src/ui ở Task 572, mockup ux-2911 mục 6, HV18, đối chiếu Nhanh 8).
 // Mặc định gom theo mẫu (bấm ▸ mở các mã size-màu), "Theo mã" quay về mỗi dòng một mã để quét barcode. Cột: Tồn, Tồn trong
-// kho (= Tồn − Đang giao), Lỗi, Tạm giữ, Đang giao, Có thể bán. Lọc "Thiếu so với phần giữ" (Q8) gửi onlyShort=true. Ô
-// chọn kho chỉ có kho người xem được đọc (máy chủ lọc theo phạm vi; API vẫn kiểm từng yêu cầu).
+// kho (= Tồn − Đang giao), Lỗi, Tạm giữ, Đang giao, Có thể bán. Task 597: 4 ô tóm tắt và nhãn lọc nhanh có số
+// (countBalances, cả kho); Sắp hết/Hết hàng gửi stock=low/out, "Thiếu so với phần giữ" (Q8) gửi onlyShort=true; dòng mẫu
+// lấy tổng và ảnh bìa của máy chủ (BalancePage.products: mọi mã của mẫu ở kho). Ô chọn kho chỉ có kho người xem được đọc
+// (máy chủ lọc theo phạm vi; API vẫn kiểm từng yêu cầu).
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { getMe, listBalances, listWarehouses, type Balance, type Warehouse } from "../../api";
+import {
+  countBalances,
+  getMe,
+  listBalances,
+  listWarehouses,
+  type Balance,
+  type BalanceCounts,
+  type Warehouse,
+} from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
-import { Button, DataTable, PageHeader, SearchField, Segmented, Select, StatusChip, type DataColumn } from "../../ui";
+import {
+  Button,
+  DataTable,
+  Notice,
+  PageHeader,
+  ProductThumb,
+  SearchField,
+  Segmented,
+  Select,
+  StatTile,
+  StatTiles,
+  StatusChip,
+  Tabs,
+  groupDigits,
+  type DataColumn,
+  type TabItem,
+} from "../../ui";
+import { coverUrl } from "../products/productRules";
 import { groupByProduct, inShelf, type ProductGroup } from "./stockRules";
 import { canAt } from "./stocktakeRules";
 import "./inventory.css";
@@ -18,6 +45,14 @@ export const SEARCH_DELAY_MS = 300;
 
 export const TEXT_SHORT_TOGGLE = "Thiếu so với phần giữ";
 export const TEXT_NO_SHORT = "Không có mã hàng nào thiếu so với phần giữ";
+export const TEXT_NO_LOW = "Không có mã hàng nào sắp hết";
+export const TEXT_NO_OUT = "Không có mã hàng nào hết hàng";
+export const TEXT_COUNTS_ERR = "Không tải được số tóm tắt";
+
+/** Lọc nhanh: "" là tất cả; low, out gửi stock; short gửi onlyShort=true. */
+export type Quick = "" | "low" | "out" | "short";
+const QUICK_KEYS: readonly Quick[] = ["", "low", "out", "short"];
+const asQuick = (k: string): Quick => QUICK_KEYS.find((q) => q === k) ?? "";
 export const TEXT_NO_MATCH = "Không có mã hàng nào khớp";
 export const TEXT_NO_WAREHOUSE = "Bạn chưa được xem kho nào";
 
@@ -67,15 +102,21 @@ export function Balances() {
   );
   const [picked, setPicked] = useState<string | null>(null);
   const [term, setTerm] = useState("");
-  const [onlyShort, setOnlyShort] = useState(false);
+  const [quick, setQuick] = useState<Quick>("");
   const [view, setView] = useState<"model" | "code">("model");
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
 
   const list = warehouses.data ?? [];
   const wh: Warehouse | undefined = list.find((w) => w.id === picked) ?? list[0];
 
+  const counts = useQuery({
+    queryKey: queryKey(TOPICS.balance, "counts", { warehouseId: wh?.id }),
+    enabled: wh !== undefined,
+    queryFn: () => unwrap(countBalances({ query: { warehouseId: wh?.id ?? "" } })),
+  });
+  const onlyShort = quick === "short";
   const balances = useInfiniteQuery({
-    queryKey: queryKey(TOPICS.balance, "list", { warehouseId: wh?.id, q: term, onlyShort }),
+    queryKey: queryKey(TOPICS.balance, "list", { warehouseId: wh?.id, q: term, quick }),
     enabled: wh !== undefined,
     // "" là trang đầu (không gửi cursor).
     initialPageParam: "",
@@ -87,6 +128,7 @@ export function Balances() {
             limit: PAGE_SIZE,
             ...(term !== "" && { q: term }),
             ...(onlyShort && { onlyShort: true }),
+            ...((quick === "low" || quick === "out") && { stock: quick }),
             ...(pageParam !== "" && { cursor: pageParam }),
           },
         }),
@@ -96,14 +138,15 @@ export function Balances() {
   });
 
   const loaded = balances.data?.pages.flatMap((p) => p.items);
+  const totals = balances.data?.pages.flatMap((p) => p.products ?? []);
   const rows = useMemo<Row[] | undefined>(() => {
     if (loaded === undefined) return undefined;
     if (view === "code") return loaded.map((b) => ({ kind: "variant", b, indent: false }));
-    return groupByProduct(loaded).flatMap<Row>((g) => [
+    return groupByProduct(loaded, totals).flatMap<Row>((g) => [
       { kind: "group", g },
       ...(open.has(g.code) ? g.variants.map((b): Row => ({ kind: "variant", b, indent: true })) : []),
     ]);
-  }, [loaded, view, open]);
+  }, [loaded, totals, view, open]);
   const name = wh?.name ?? "";
   const toggle = (code: string) => {
     setOpen((prev) => {
@@ -170,6 +213,13 @@ export function Balances() {
 
       {wh !== undefined && (
         <>
+          <SummaryTiles
+            query={counts}
+            quick={quick}
+            onQuick={(q) => {
+              setQuick(quick === q ? "" : q);
+            }}
+          />
           <div className="stk-bar">
             <Select
               label="Kho"
@@ -198,24 +248,20 @@ export function Balances() {
                 { value: "code", label: "Theo mã" },
               ]}
             />
-            <Button
-              variant={onlyShort ? "primary" : "secondary"}
-              aria-pressed={onlyShort}
-              onClick={() => {
-                setOnlyShort(!onlyShort);
-              }}
-            >
-              {onlyShort ? `${TEXT_SHORT_TOGGLE} ×` : TEXT_SHORT_TOGGLE}
-            </Button>
           </div>
+          <Tabs
+            label="Lọc nhanh"
+            tabs={quickTabs(counts.data)}
+            value={quick}
+            onChange={(k) => {
+              setQuick(asQuick(k));
+            }}
+          />
           {onlyShort && (rows?.length ?? 0) > 0 && (
             <div className="box box-soft" style={{ marginBottom: 16 }}>
               <b>Các mã dưới đang thiếu so với hàng đã giữ cho đơn.</b> Các đơn đã giữ vẫn giữ nguyên. Cần nhập thêm
               hàng, hoặc báo khách đổi mẫu và hủy phần giữ ở đơn.
             </div>
-          )}
-          {view === "model" && balances.hasNextPage && (
-            <p className="xs muted">Số cộng theo mẫu chỉ tính các mã đã tải; bấm "Tải thêm" để đủ mã của mẫu.</p>
           )}
           <DataTable
             caption="Tồn kho"
@@ -228,11 +274,11 @@ export function Balances() {
             onRetry={() => void balances.refetch()}
             empty={emptyOf({
               name,
-              onlyShort,
+              quick,
               searching: term !== "",
               canCreate: canAt(grants, PERM_CREATE_DOC, wh.id),
-              clearShort: () => {
-                setOnlyShort(false);
+              clearQuick: () => {
+                setQuick("");
               },
             })}
             more={
@@ -266,14 +312,14 @@ function variantNumber(b: Balance, k: keyof typeof COLUMN_TITLE): number {
   return k === "inShelf" ? inShelf(b) : b[k];
 }
 
-function emptyOf(p: {
-  name: string;
-  onlyShort: boolean;
-  searching: boolean;
-  canCreate: boolean;
-  clearShort: () => void;
-}) {
-  if (p.onlyShort) return { title: TEXT_NO_SHORT, action: { label: "Tắt lọc", onClick: p.clearShort } };
+const NO_QUICK: Readonly<Record<Exclude<Quick, "">, string>> = {
+  low: TEXT_NO_LOW,
+  out: TEXT_NO_OUT,
+  short: TEXT_NO_SHORT,
+};
+
+function emptyOf(p: { name: string; quick: Quick; searching: boolean; canCreate: boolean; clearQuick: () => void }) {
+  if (p.quick !== "") return { title: NO_QUICK[p.quick], action: { label: "Tắt lọc", onClick: p.clearQuick } };
   if (p.searching) return { title: TEXT_NO_MATCH };
   return {
     title: `${p.name} chưa có hàng`,
@@ -296,9 +342,12 @@ function GroupCell({ g, open, onToggle }: { g: ProductGroup; open: boolean; onTo
       >
         {open ? "▾" : "▸"}
       </button>{" "}
+      <ProductThumbOf g={g} />
       <b>{g.name}</b>
       <span className="sku">
-        {g.code} · {g.variants.length} mã{g.shortCount > 0 ? ` · ${String(g.shortCount)} mã thiếu` : ""}
+        {g.code} · {g.variantCount} mã
+        {g.variants.length < g.variantCount ? ` · đã tải ${String(g.variants.length)}` : ""}
+        {g.shortCount > 0 ? ` · ${String(g.shortCount)} mã thiếu` : ""}
       </span>
       {g.discontinuedAll && <StatusChip tone="off">Ngừng bán</StatusChip>}
     </span>
@@ -343,4 +392,70 @@ function AvailableCell({ n, strong }: { n: number; strong: boolean }) {
     );
   }
   return strong ? <b className="num">{n}</b> : <span className="num">{n}</span>;
+}
+
+/** Nhãn lọc nhanh; chưa có số (đang tải, lỗi) thì không vẽ số. */
+function quickTabs(c: BalanceCounts | undefined): TabItem[] {
+  const n = (v: number | undefined) => (v === undefined ? {} : { count: v });
+  return [
+    { key: "", label: "Tất cả", ...n(c?.variants) },
+    { key: "low", label: "Sắp hết", ...n(c?.lowStock) },
+    { key: "out", label: "Hết hàng", ...n(c?.outOfStock) },
+    { key: "short", label: TEXT_SHORT_TOGGLE, ...n(c?.shortage) },
+  ];
+}
+
+/** 4 ô tóm tắt (mockup mục 6): Hết hàng, Thiếu là nút lọc; đang tải không vẽ số; lỗi có Thử lại riêng. */
+function SummaryTiles({
+  query,
+  quick,
+  onQuick,
+}: {
+  query: { data?: BalanceCounts; isError: boolean; refetch: () => unknown };
+  quick: Quick;
+  onQuick: (q: Quick) => void;
+}) {
+  if (query.isError)
+    return (
+      <Notice tone="err" action={{ label: "Thử lại", onClick: () => void query.refetch() }}>
+        {TEXT_COUNTS_ERR}
+      </Notice>
+    );
+  const c = query.data;
+  if (c === undefined) return <p className="xs muted">Đang tải số tóm tắt…</p>;
+  return (
+    <StatTiles label="Tóm tắt tồn kho">
+      <StatTile
+        label="Có thể bán"
+        value={groupDigits(c.availableUnits)}
+        sub={`cái · ${groupDigits(c.availableVariants)} mã`}
+      />
+      <StatTile label="Tạm giữ cho đơn" value={groupDigits(c.heldUnits)} sub="cái" />
+      <StatTile
+        label="Hết hàng"
+        value={groupDigits(c.outOfStock)}
+        sub="mã"
+        pressed={quick === "out"}
+        onClick={() => {
+          onQuick("out");
+        }}
+      />
+      <StatTile
+        label={TEXT_SHORT_TOGGLE}
+        value={groupDigits(c.shortage)}
+        sub="mã · cần nhập hoặc hủy giữ"
+        alert={c.shortage > 0}
+        pressed={quick === "short"}
+        onClick={() => {
+          onQuick("short");
+        }}
+      />
+    </StatTiles>
+  );
+}
+
+/** Ảnh bìa của mẫu (máy chủ gửi kèm tổng theo mẫu): mất ảnh khác chưa có ảnh. */
+function ProductThumbOf({ g }: { g: ProductGroup }) {
+  if (g.cover?.status === "lost") return <ProductThumb lost alt={g.name} />;
+  return <ProductThumb src={coverUrl(g.cover, 80)} alt={g.name} />;
 }

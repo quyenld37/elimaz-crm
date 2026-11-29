@@ -3348,11 +3348,97 @@ func (s *Balance) SetAvailable(val int64) {
 	s.Available = val
 }
 
+// Ref: #/components/schemas/BalanceCounts
+type BalanceCounts struct {
+	Variants          int32 `json:"variants"`
+	AvailableUnits    int64 `json:"availableUnits"`
+	AvailableVariants int32 `json:"availableVariants"`
+	HeldUnits         int64 `json:"heldUnits"`
+	LowStock          int32 `json:"lowStock"`
+	OutOfStock        int32 `json:"outOfStock"`
+	Shortage          int32 `json:"shortage"`
+}
+
+// GetVariants returns the value of Variants.
+func (s *BalanceCounts) GetVariants() int32 {
+	return s.Variants
+}
+
+// GetAvailableUnits returns the value of AvailableUnits.
+func (s *BalanceCounts) GetAvailableUnits() int64 {
+	return s.AvailableUnits
+}
+
+// GetAvailableVariants returns the value of AvailableVariants.
+func (s *BalanceCounts) GetAvailableVariants() int32 {
+	return s.AvailableVariants
+}
+
+// GetHeldUnits returns the value of HeldUnits.
+func (s *BalanceCounts) GetHeldUnits() int64 {
+	return s.HeldUnits
+}
+
+// GetLowStock returns the value of LowStock.
+func (s *BalanceCounts) GetLowStock() int32 {
+	return s.LowStock
+}
+
+// GetOutOfStock returns the value of OutOfStock.
+func (s *BalanceCounts) GetOutOfStock() int32 {
+	return s.OutOfStock
+}
+
+// GetShortage returns the value of Shortage.
+func (s *BalanceCounts) GetShortage() int32 {
+	return s.Shortage
+}
+
+// SetVariants sets the value of Variants.
+func (s *BalanceCounts) SetVariants(val int32) {
+	s.Variants = val
+}
+
+// SetAvailableUnits sets the value of AvailableUnits.
+func (s *BalanceCounts) SetAvailableUnits(val int64) {
+	s.AvailableUnits = val
+}
+
+// SetAvailableVariants sets the value of AvailableVariants.
+func (s *BalanceCounts) SetAvailableVariants(val int32) {
+	s.AvailableVariants = val
+}
+
+// SetHeldUnits sets the value of HeldUnits.
+func (s *BalanceCounts) SetHeldUnits(val int64) {
+	s.HeldUnits = val
+}
+
+// SetLowStock sets the value of LowStock.
+func (s *BalanceCounts) SetLowStock(val int32) {
+	s.LowStock = val
+}
+
+// SetOutOfStock sets the value of OutOfStock.
+func (s *BalanceCounts) SetOutOfStock(val int32) {
+	s.OutOfStock = val
+}
+
+// SetShortage sets the value of Shortage.
+func (s *BalanceCounts) SetShortage(val int32) {
+	s.Shortage = val
+}
+
+func (*BalanceCounts) countBalancesRes() {}
+
 // Ref: #/components/schemas/BalancePage
 type BalancePage struct {
 	Items []Balance `json:"items"`
 	// Có khi còn trang sau; gửi lại nguyên ở tham số cursor.
 	NextCursor OptString `json:"nextCursor"`
+	// Một dòng cho mỗi mẫu có mặt ở items (Task 597): số cộng trên MỌI mã của mẫu
+	// có số dư ở kho (không chỉ mã của trang, không theo lọc), kèm ảnh bìa.
+	Products []BalanceProduct `json:"products"`
 }
 
 // GetItems returns the value of Items.
@@ -3365,6 +3451,11 @@ func (s *BalancePage) GetNextCursor() OptString {
 	return s.NextCursor
 }
 
+// GetProducts returns the value of Products.
+func (s *BalancePage) GetProducts() []BalanceProduct {
+	return s.Products
+}
+
 // SetItems sets the value of Items.
 func (s *BalancePage) SetItems(val []Balance) {
 	s.Items = val
@@ -3375,7 +3466,183 @@ func (s *BalancePage) SetNextCursor(val OptString) {
 	s.NextCursor = val
 }
 
+// SetProducts sets the value of Products.
+func (s *BalancePage) SetProducts(val []BalanceProduct) {
+	s.Products = val
+}
+
 func (*BalancePage) listBalancesRes() {}
+
+// Ref: #/components/schemas/BalanceProduct
+type BalanceProduct struct {
+	ProductId   uuid.UUID `json:"productId"`
+	ProductCode string    `json:"productCode"`
+	// Số mã của mẫu có dòng số dư ở kho.
+	VariantCount int32 `json:"variantCount"`
+	OnHand       int64 `json:"onHand"`
+	Held         int64 `json:"held"`
+	InTransit    int64 `json:"inTransit"`
+	Damaged      int64 `json:"damaged"`
+	// Tổng có thể bán (cộng cả mã âm).
+	Available int64 `json:"available"`
+	// Số mã có thể bán âm.
+	ShortCount int32 `json:"shortCount"`
+	// Mọi mã đều ngừng bán (mẫu hay biến thể).
+	Discontinued bool            `json:"discontinued"`
+	Cover        OptProductCover `json:"cover"`
+}
+
+// GetProductId returns the value of ProductId.
+func (s *BalanceProduct) GetProductId() uuid.UUID {
+	return s.ProductId
+}
+
+// GetProductCode returns the value of ProductCode.
+func (s *BalanceProduct) GetProductCode() string {
+	return s.ProductCode
+}
+
+// GetVariantCount returns the value of VariantCount.
+func (s *BalanceProduct) GetVariantCount() int32 {
+	return s.VariantCount
+}
+
+// GetOnHand returns the value of OnHand.
+func (s *BalanceProduct) GetOnHand() int64 {
+	return s.OnHand
+}
+
+// GetHeld returns the value of Held.
+func (s *BalanceProduct) GetHeld() int64 {
+	return s.Held
+}
+
+// GetInTransit returns the value of InTransit.
+func (s *BalanceProduct) GetInTransit() int64 {
+	return s.InTransit
+}
+
+// GetDamaged returns the value of Damaged.
+func (s *BalanceProduct) GetDamaged() int64 {
+	return s.Damaged
+}
+
+// GetAvailable returns the value of Available.
+func (s *BalanceProduct) GetAvailable() int64 {
+	return s.Available
+}
+
+// GetShortCount returns the value of ShortCount.
+func (s *BalanceProduct) GetShortCount() int32 {
+	return s.ShortCount
+}
+
+// GetDiscontinued returns the value of Discontinued.
+func (s *BalanceProduct) GetDiscontinued() bool {
+	return s.Discontinued
+}
+
+// GetCover returns the value of Cover.
+func (s *BalanceProduct) GetCover() OptProductCover {
+	return s.Cover
+}
+
+// SetProductId sets the value of ProductId.
+func (s *BalanceProduct) SetProductId(val uuid.UUID) {
+	s.ProductId = val
+}
+
+// SetProductCode sets the value of ProductCode.
+func (s *BalanceProduct) SetProductCode(val string) {
+	s.ProductCode = val
+}
+
+// SetVariantCount sets the value of VariantCount.
+func (s *BalanceProduct) SetVariantCount(val int32) {
+	s.VariantCount = val
+}
+
+// SetOnHand sets the value of OnHand.
+func (s *BalanceProduct) SetOnHand(val int64) {
+	s.OnHand = val
+}
+
+// SetHeld sets the value of Held.
+func (s *BalanceProduct) SetHeld(val int64) {
+	s.Held = val
+}
+
+// SetInTransit sets the value of InTransit.
+func (s *BalanceProduct) SetInTransit(val int64) {
+	s.InTransit = val
+}
+
+// SetDamaged sets the value of Damaged.
+func (s *BalanceProduct) SetDamaged(val int64) {
+	s.Damaged = val
+}
+
+// SetAvailable sets the value of Available.
+func (s *BalanceProduct) SetAvailable(val int64) {
+	s.Available = val
+}
+
+// SetShortCount sets the value of ShortCount.
+func (s *BalanceProduct) SetShortCount(val int32) {
+	s.ShortCount = val
+}
+
+// SetDiscontinued sets the value of Discontinued.
+func (s *BalanceProduct) SetDiscontinued(val bool) {
+	s.Discontinued = val
+}
+
+// SetCover sets the value of Cover.
+func (s *BalanceProduct) SetCover(val OptProductCover) {
+	s.Cover = val
+}
+
+// Ref: #/components/schemas/BalanceStockFilter
+type BalanceStockFilter string
+
+const (
+	BalanceStockFilterLow BalanceStockFilter = "low"
+	BalanceStockFilterOut BalanceStockFilter = "out"
+)
+
+// AllValues returns all BalanceStockFilter values.
+func (BalanceStockFilter) AllValues() []BalanceStockFilter {
+	return []BalanceStockFilter{
+		BalanceStockFilterLow,
+		BalanceStockFilterOut,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s BalanceStockFilter) MarshalText() ([]byte, error) {
+	switch s {
+	case BalanceStockFilterLow:
+		return []byte(s), nil
+	case BalanceStockFilterOut:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *BalanceStockFilter) UnmarshalText(data []byte) error {
+	switch BalanceStockFilter(data) {
+	case BalanceStockFilterLow:
+		*s = BalanceStockFilterLow
+		return nil
+	case BalanceStockFilterOut:
+		*s = BalanceStockFilterOut
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/BannerPreview
 type BannerPreview struct {
@@ -16382,6 +16649,7 @@ func (*ErrorStatusCode) completeUploadRes()                {}
 func (*ErrorStatusCode) confirmCodStatementRes()           {}
 func (*ErrorStatusCode) confirmOrderRes()                  {}
 func (*ErrorStatusCode) connectFacebookPageRes()           {}
+func (*ErrorStatusCode) countBalancesRes()                 {}
 func (*ErrorStatusCode) countConversationsRes()            {}
 func (*ErrorStatusCode) countCouponsRes()                  {}
 func (*ErrorStatusCode) countCustomersRes()                {}
@@ -26072,6 +26340,52 @@ func (o OptAutoReplyPrivateMessage) Get() (v AutoReplyPrivateMessage, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAutoReplyPrivateMessage) Or(d AutoReplyPrivateMessage) AutoReplyPrivateMessage {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptBalanceStockFilter returns new OptBalanceStockFilter with value set to v.
+func NewOptBalanceStockFilter(v BalanceStockFilter) OptBalanceStockFilter {
+	return OptBalanceStockFilter{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptBalanceStockFilter is optional BalanceStockFilter.
+type OptBalanceStockFilter struct {
+	Value BalanceStockFilter
+	Set   bool
+}
+
+// IsSet returns true if OptBalanceStockFilter was set.
+func (o OptBalanceStockFilter) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptBalanceStockFilter) Reset() {
+	var v BalanceStockFilter
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptBalanceStockFilter) SetTo(v BalanceStockFilter) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptBalanceStockFilter) Get() (v BalanceStockFilter, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptBalanceStockFilter) Or(d BalanceStockFilter) BalanceStockFilter {
 	if v, ok := o.Get(); ok {
 		return v
 	}

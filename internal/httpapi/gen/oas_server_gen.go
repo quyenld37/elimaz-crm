@@ -287,6 +287,15 @@ type Handler interface {
 	//
 	// POST /api/v1/channels/facebook/pages
 	ConnectFacebookPage(ctx context.Context, req *ConnectFacebookPageRequest, params ConnectFacebookPageParams) (ConnectFacebookPageRes, error)
+	// CountBalances implements countBalances operation.
+	//
+	// Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số
+	// dư ở kho (như listBalances). variants: số mã; availableUnits, availableVariants: tổng cái
+	// và số mã đang bán có thể bán > 0; heldUnits: tổng đang giữ cho đơn; lowStock,
+	// outOfStock: như lọc stock=low, stock=out; shortage: như onlyShort=true (có thể bán âm).
+	//
+	// GET /api/v1/inventory/balances/counts
+	CountBalances(ctx context.Context, params CountBalancesParams) (CountBalancesRes, error)
 	// CountConversations implements countConversations operation.
 	//
 	// Số hội thoại chưa đọc, đang mở theo Page; của tôi; chưa ai nhận (Task 159).

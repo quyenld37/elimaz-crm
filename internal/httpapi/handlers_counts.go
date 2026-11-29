@@ -86,6 +86,31 @@ func (h *handler) CountProducts(ctx context.Context, params gen.CountProductsPar
 	return out, nil
 }
 
+// CountBalances (GET /api/v1/inventory/balances/counts, inventory.read ở đúng kho warehouseId): ô tóm tắt và số của nhãn
+// lọc nhanh màn Tồn kho, trên mọi mã của người bán mặc định ở kho đó (Task 597).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) CountBalances(ctx context.Context, params gen.CountBalancesParams) (gen.CountBalancesRes, error) {
+	u, ok := authUser(ctx)
+	if !ok {
+		return nil, errNoAuthUser
+	}
+	if err := canAt(u, params.WarehouseId, permInvRead); err != nil {
+		return nil, err
+	}
+	var c queries.BalanceCountsResult
+	if err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) (err error) {
+		c, err = queries.BalanceCounts(ctx, tx, seller, params.WarehouseId)
+		return err //nolint:wrapcheck // queries đã bọc
+	}); err != nil {
+		return nil, fmt.Errorf("đếm tồn kho: %w", err)
+	}
+	return &gen.BalanceCounts{
+		Variants: int32n(c.Variants), AvailableUnits: c.AvailableUnits, AvailableVariants: int32n(c.AvailableVariants),
+		HeldUnits: c.HeldUnits, LowStock: int32n(c.Low), OutOfStock: int32n(c.Out), Shortage: int32n(c.Shortage),
+	}, nil
+}
+
 // CountCustomers (GET /api/v1/customers/counts, customer.read): số khách gốc theo nhóm dựng sẵn (ngưỡng của shop, chưa
 // sửa thì mặc định) và theo nhãn.
 //

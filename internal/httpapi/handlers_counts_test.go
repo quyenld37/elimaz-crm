@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/adapters/cfaccess/cfaccesstest"
+	"elimaz.com.vn/crm/internal/platform/files/filestest"
 	"elimaz.com.vn/crm/internal/testkit"
 	"elimaz.com.vn/crm/internal/testkit/reportseed"
 )
@@ -231,5 +233,68 @@ func TestDashboardAPI_Previous(t *testing.T) {
 	if period["from"] != "2026-11-17" || period["to"] != "2026-11-17" || placed["orders"] != float64(8) ||
 		prev["avgGoodsAmount"] != float64(272857) {
 		t.Errorf("previous: %v", prev)
+	}
+}
+
+// countBalances, listBalances?stock và products (Task 597): quyền đúng kho (thiếu → 403, kho khác → 403); số tính trên
+// mọi mã của kho; lowStock bằng số dòng stock=low; stock cùng onlyShort, stock lạ → 400; tổng theo mẫu của trang 1 dòng
+// vẫn cộng đủ 3 mã của mẫu, kèm ảnh bìa; tenant khác 0.
+func TestCountsAPI_Balances(t *testing.T) {
+	t.Parallel()
+	e := newInvAPIEnv(t)
+	e.variant(e.w1, 2)
+	e.variant(e.w1, 9)
+	short := e.variant(e.w1, 1)
+	e.variant(e.w2, 40)
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(t.Context(), `UPDATE inventory.stock_balances SET held = 3 WHERE variant_id = $1 AND warehouse_id = $2`,
+			short, e.w1); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		_, err := tx.Exec(t.Context(), `INSERT INTO catalog.product_images (tenant_id, product_id, file_id, position)
+			VALUES ($1, $2, $3, 1)`, e.tenant, e.product, filestest.Image(t, tx, e.tenant, "product_image"))
+		return err //nolint:wrapcheck // test
+	})
+	e.listUsers(false, "inventory.read")
+	counts := "/api/v1/inventory/balances/counts?warehouseId="
+	expect(t, "không có inventory.read", e.do(http.MethodGet, counts+e.w1.String(), listCatalogOnly, "", ""),
+		http.StatusForbidden, "forbidden")
+	expect(t, "kho w2 bằng quyền kho w1", e.do(http.MethodGet, counts+e.w2.String(), listReaderW1, "", ""),
+		http.StatusForbidden, "forbidden")
+	c := mustOK(t, "countBalances w1", e.do(http.MethodGet, counts+e.w1.String(), listReaderW1, "", ""), http.StatusOK)
+	want := map[string]any{
+		"variants": float64(3), "availableUnits": float64(11), "availableVariants": float64(2), "heldUnits": float64(3),
+		"lowStock": float64(1), "outOfStock": float64(0), "shortage": float64(1),
+	}
+	for k, v := range want {
+		if c[k] != v {
+			t.Errorf("countBalances %s = %v, muốn %v (%v)", k, c[k], v, c)
+		}
+	}
+	base := "/api/v1/inventory/balances?warehouseId=" + e.w1.String()
+	low := mustOK(t, "stock=low", e.do(http.MethodGet, base+"&stock=low", listReaderW1, "", ""), http.StatusOK)
+	if items, _ := low["items"].([]any); len(items) != 1 {
+		t.Errorf("stock=low: %v", low)
+	}
+	expect(t, "stock cùng onlyShort", e.do(http.MethodGet, base+"&stock=low&onlyShort=true", listReaderW1, "", ""),
+		http.StatusBadRequest, "invalid_input")
+	expect(t, "stock lạ", e.do(http.MethodGet, base+"&stock=x", listReaderW1, "", ""), http.StatusBadRequest, "bad_request")
+
+	page := mustOK(t, "trang 1 dòng", e.do(http.MethodGet, base+"&limit=1", listReaderW1, "", ""), http.StatusOK)
+	ps, _ := page["products"].([]any)
+	if len(ps) != 1 {
+		t.Fatalf("products của trang: %v", page)
+	}
+	p, _ := ps[0].(map[string]any)
+	cover, _ := p["cover"].(map[string]any)
+	if p["productId"] != e.product.String() || p["variantCount"] != float64(3) || p["onHand"] != float64(12) ||
+		p["held"] != float64(3) || p["available"] != float64(9) || p["shortCount"] != float64(1) || p["discontinued"] != false ||
+		cover == nil || cover["status"] != "ready" {
+		t.Errorf("tổng theo mẫu phải cộng đủ 3 mã: %v", p)
+	}
+
+	b := mustOK(t, "tenant B", e.do(http.MethodGet, counts+e.w1.String(), listOtherB, "", ""), http.StatusOK)
+	if b["variants"] != float64(0) || b["heldUnits"] != float64(0) {
+		t.Errorf("tenant B thấy số dư của A: %v", b)
 	}
 }
