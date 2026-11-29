@@ -226,14 +226,7 @@ func TestWebCampaign_MaxPercent(t *testing.T) {
 	in.Percent = 60
 	_, err := e.createCampaign(in)
 	wantErr(t, "60 % trần 50", err, promotion.ErrPercentTooHigh)
-	setMax := func(v int) {
-		e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-			_, err := tx.Exec(t.Context(), `INSERT INTO platform.settings (tenant_id, key, value)
-				VALUES (current_setting('app.tenant_id')::uuid, 'promotion.web_campaigns', jsonb_build_object('maxPercent', $1::int))
-				ON CONFLICT (tenant_id, key) DO UPDATE SET value = excluded.value`, v)
-			return err //nolint:wrapcheck // test
-		})
-	}
+	setMax := e.setMaxPercent
 	setMax(70)
 	c := e.mustCampaign(in)
 	p, err := e.preview(c.ID, c.Revision)
