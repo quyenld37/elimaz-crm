@@ -13,6 +13,8 @@ import (
 
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/reporting"
+	"elimaz.com.vn/crm/internal/platform/tenancy"
+	"elimaz.com.vn/crm/internal/platform/xlsx"
 )
 
 // stockEnv là snapEnv (kho W, áo A-S) cộng kho W2 và bộ chạy tại chỗ trên crm_app.
@@ -342,5 +344,36 @@ func TestStock_NoInventoryScope(t *testing.T) {
 	r := e.mustStock(t, u, reporting.StockParams{})
 	if len(r.Rows) != 0 {
 		t.Errorf("không phạm vi: %+v", r.Rows)
+	}
+}
+
+// Review độc lập M6 (Task 244): tệp tồn "hôm nay" nhiều trang (1.200 dòng, ba trang 500) chạy qua 24:00 dùng một mốc
+// giờ cho mọi trang: đồng hồ trả 23:59:59 lần đầu, 00:00:30 hôm sau từ lần thứ hai. Đọc lại giờ ở trang 2 thì ngày
+// của trang đầu đã thành "ngày đã qua" chưa có bản chụp → ErrNoSnapshot.
+func TestStockExport_OneClockAllPages(t *testing.T) {
+	t.Parallel()
+	e := newStockEnv(t)
+	e.bulkVariants(t, 1200)
+	u := e.invUser()
+	calls := 0
+	clock := func() time.Time {
+		calls++
+		if calls == 1 {
+			return time.Date(2026, 1, 5, 23, 59, 59, 0, reporting.VN)
+		}
+		return time.Date(2026, 1, 6, 0, 0, 30, 0, reporting.VN)
+	}
+	n := 0
+	err := tenancy.WithTenant(t.Context(), e.s.App, e.tenant, func(tx pgx.Tx) error {
+		n = 0 // WithTenant có thể chạy lại
+		seller, err := reporting.OwnSeller(t.Context(), tx)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		return reporting.StockExportRowsAt(t.Context(), tx, reporting.ScopeFor(u, seller), &reporting.StockParams{}, clock,
+			func([]xlsx.Cell) error { n++; return nil })
+	})
+	if err != nil || n != 1200 {
+		t.Fatalf("xuất tồn qua 24:00: %d dòng, %v; mong 1200 dòng, không lỗi", n, err)
 	}
 }

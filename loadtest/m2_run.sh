@@ -131,10 +131,13 @@ wait_healthy 60
 
 log "seedperf: nạp dữ liệu đo"
 SIZE=(1000000 5000000 100000)
-[ "${M2_PHASE:-}" = reports ] && SIZE=(100000 730000 10000) # BC05: 730.000 đơn (2.000 đơn/ngày × 365)
+# BC05: 730.000 đơn (2.000 đơn/ngày × 365, đơn rải 12 tháng) kèm lịch sử trạng thái (báo cáo đọc ord.order_status_history;
+# Task 244: thiếu lịch sử thì báo cáo đọc tập rỗng và bài không đo gì).
+SEED_EXTRA=()
+[ "${M2_PHASE:-}" = reports ] && SIZE=(100000 730000 10000) && SEED_EXTRA=(-months 12 -status-history)
 [ -n "${DURATION:-}" ] && SIZE=(20000 50000 2000) # chạy khói
 "$BIN/seedperf" -admin "$ADMIN_URL" -out "$OUT/m2-sample.json" -customers "${SEED_CUSTOMERS:-${SIZE[0]}}" \
-	-orders "${SEED_ORDERS:-${SIZE[1]}}" -tenant2 "${SEED_TENANT2:-${SIZE[2]}}" 2>&1 | tee "$OUT/seedperf.log" >&2
+	-orders "${SEED_ORDERS:-${SIZE[1]}}" -tenant2 "${SEED_TENANT2:-${SIZE[2]}}" ${SEED_EXTRA[@]+"${SEED_EXTRA[@]}"} 2>&1 | tee "$OUT/seedperf.log" >&2
 admin_q "SELECT pg_size_pretty(pg_database_size(current_database()))" >"$OUT/db-size.txt"
 log "dung lượng database sau khi nạp: $(cat "$OUT/db-size.txt")"
 

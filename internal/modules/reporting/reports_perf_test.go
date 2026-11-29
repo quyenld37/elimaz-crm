@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/identity"
@@ -95,8 +96,10 @@ func perfCases() []perfCase {
 		}},
 	}
 	for _, basis := range []reporting.Basis{reporting.BasisPlaced, reporting.BasisCompleted} {
-		for _, dim := range []reporting.Dimension{reporting.DimStatus, reporting.DimSource, reporting.DimCareBy, reporting.DimCreatedBy,
-			reporting.DimChannel, reporting.DimPage, reporting.DimCarrier, reporting.DimDay} {
+		for _, dim := range []reporting.Dimension{
+			reporting.DimStatus, reporting.DimSource, reporting.DimCareBy, reporting.DimCreatedBy,
+			reporting.DimChannel, reporting.DimPage, reporting.DimCarrier, reporting.DimDay,
+		} {
 			cs = append(cs, perfCase{fmt.Sprintf("đơn %s/%s", basis, dim), reporting.KeyOrders, orders(basis, dim)})
 		}
 	}
@@ -158,16 +161,21 @@ func TestReportsPerf(t *testing.T) {
 	t.Run("kỳ 366 ngày", func(t *testing.T) { e.longPeriod(t, u, end.AddDate(0, 0, -365).Format("2006-01-02"), to) })
 	t.Run("xuất 200.000 dòng", func(t *testing.T) { e.exportDrill(t, scale, end.AddDate(0, 0, -365).Format("2006-01-02"), to) })
 	t.Run("chụp tồn một ngày", func(t *testing.T) { e.snapshotOne(t, end) })
+	t.Run("xuất danh sách khách", func(t *testing.T) { e.exportCustomers(t) })
 }
 
 // logCounts in số dòng từng bảng của tenant của e.
 func (e *exportEnv) logCounts(t *testing.T) {
 	t.Helper()
 	for _, c := range []struct{ name, q string }{
-		{"đơn", "SELECT count(*) FROM ord.orders"}, {"lịch sử đơn", "SELECT count(*) FROM ord.order_status_history"},
-		{"dòng hàng", "SELECT count(*) FROM ord.order_items"}, {"vận đơn", "SELECT count(*) FROM fulfillment.shipments"},
-		{"biến thể", "SELECT count(*) FROM catalog.variants"}, {"sổ tồn", "SELECT count(*) FROM inventory.stock_ledger"},
-		{"ngày chụp", "SELECT count(*) FROM reporting.stock_snapshot_days"}, {"dòng chụp", "SELECT count(*) FROM reporting.stock_daily_snapshots"},
+		{"đơn", "SELECT count(*) FROM ord.orders"},
+		{"lịch sử đơn", "SELECT count(*) FROM ord.order_status_history"},
+		{"dòng hàng", "SELECT count(*) FROM ord.order_items"},
+		{"vận đơn", "SELECT count(*) FROM fulfillment.shipments"},
+		{"biến thể", "SELECT count(*) FROM catalog.variants"},
+		{"sổ tồn", "SELECT count(*) FROM inventory.stock_ledger"},
+		{"ngày chụp", "SELECT count(*) FROM reporting.stock_snapshot_days"},
+		{"dòng chụp", "SELECT count(*) FROM reporting.stock_daily_snapshots"},
 	} {
 		var n int64
 		e.st.Exec(t, e.tenant, func(tx pgx.Tx) error { return tx.QueryRow(t.Context(), c.q).Scan(&n) })
@@ -299,8 +307,18 @@ func (e *exportEnv) exportDrill(t *testing.T, scale float64, from, to string) {
 	u := e.exporter(t, "xuat@elimaz.test")
 	run := e.mustCreate(t, u, xlsxInput(reporting.FamilySales, reporting.KeyOrderDrilldown,
 		`{"from":"`+from+`","to":"`+to+`","metric":"placed"}`))
+	row := e.measureExport(t, "order_drilldown", run.ID)
+	if scale >= 0.5 && (*row.rowCount != reporting.DefaultMaxRows || !row.truncated) {
+		t.Errorf("quy mô %g: mong đủ %d dòng và cắt bớt, được %d (cắt %v)", scale, reporting.DefaultMaxRows, *row.rowCount, row.truncated)
+	}
+}
+
+// measureExport chạy lần xuất id bằng RunHandler (hạn 74 s), ghi thời gian, cỡ tệp, bộ nhớ tăng (HeapInuse đỉnh − trước);
+// đòi xong ready, dưới 60 s, bộ nhớ tăng dưới 100 MB. Trả dòng lần chạy.
+func (e *exportEnv) measureExport(t *testing.T, name string, id uuid.UUID) exportRow {
+	t.Helper()
 	h := e.xhandler(config.ReportConfig{BackgroundTimeout: 74 * time.Second}, nil, nil, nil)
-	job := e.job(t, run.ID)
+	job := e.job(t, id)
 	runtime.GC()
 	var base runtime.MemStats
 	runtime.ReadMemStats(&base)
@@ -310,23 +328,21 @@ func (e *exportEnv) exportDrill(t *testing.T, scale float64, from, to string) {
 	d := time.Since(t0)
 	peak := stop()
 	if err != nil || out.Status != commands.StatusDone {
-		t.Fatalf("xuất: %+v, %v", out, err)
+		t.Fatalf("xuất %s: %+v, %v", name, out, err)
 	}
-	row := e.exportRow(t, run.ID)
+	row := e.exportRow(t, id)
 	if row.status != "ready" || row.rowCount == nil || row.fileBytes == nil {
-		t.Fatalf("lần chạy sau %s: %+v", d.Round(time.Millisecond), row)
+		t.Fatalf("lần chạy %s sau %s: %+v", name, d.Round(time.Millisecond), row)
 	}
 	grow := (int64(peak) - int64(base.HeapInuse)) >> 20
-	t.Logf("PERF xuất order_drilldown: %d dòng (cắt bớt: %v), %d byte, %s, bộ nhớ tăng %d MB", *row.rowCount, row.truncated, *row.fileBytes, d.Round(time.Millisecond), grow)
+	t.Logf("PERF xuất %s: %d dòng (cắt bớt: %v), %d byte, %s, bộ nhớ tăng %d MB", name, *row.rowCount, row.truncated, *row.fileBytes, d.Round(time.Millisecond), grow)
 	if d >= 60*time.Second {
-		t.Errorf("xuất mất %s, ngưỡng 60 s", d)
+		t.Errorf("xuất %s mất %s, ngưỡng 60 s", name, d)
 	}
 	if grow >= 100 {
-		t.Errorf("bộ nhớ tăng %d MB, ngưỡng 100 MB", grow)
+		t.Errorf("xuất %s: bộ nhớ tăng %d MB, ngưỡng 100 MB", name, grow)
 	}
-	if scale >= 0.5 && (*row.rowCount != reporting.DefaultMaxRows || !row.truncated) {
-		t.Errorf("quy mô %g: mong đủ %d dòng và cắt bớt, được %d (cắt %v)", scale, reporting.DefaultMaxRows, *row.rowCount, row.truncated)
-	}
+	return row
 }
 
 // snapshotOne chụp tồn đúng một ngày (day) trên toàn bộ biến thể: dưới 10 s.
@@ -343,5 +359,35 @@ func (e *exportEnv) snapshotOne(t *testing.T, day time.Time) {
 	var r struct{ Days []string }
 	if err := json.Unmarshal(out, &r); err != nil || len(r.Days) != 1 || r.Days[0] != day.Format("2006-01-02") {
 		t.Errorf("mong chụp đúng ngày %s, được %s (%v)", day.Format("2006-01-02"), out, err)
+	}
+}
+
+// exportCustomers xuất danh sách khách (PQ06, Task 238) trên 50.000 hồ sơ gốc có SĐT (cùng các khách của đơn đã dựng;
+// không theo REPORT_PERF_SCALE): dưới 60 s, bộ nhớ tăng dưới 100 MB; số dòng = số hồ sơ gốc (câu đếm độc lập). Dựng
+// 100.000 khách trở lên bằng câu SQL dưới không xong trong vài phút (đo 29/11, Task 244: nghi chỉ mục GIN của tên khi mọi
+// tên cùng mẫu), nên trần 200.000 dòng của tệp khách chưa đo ở đây (Việc phát hiện thêm của Task 244).
+func (e *exportEnv) exportCustomers(t *testing.T) {
+	const n = 50_000
+	t0 := time.Now()
+	e.st.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(t.Context(), `SET LOCAL statement_timeout = 0`); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		_, err := tx.Exec(t.Context(), `WITH g AS (SELECT uuidv7() AS id, k FROM generate_series(1, $2::int) AS k),
+			c AS (INSERT INTO customer.customers (id, tenant_id, root_id, full_name, name_search, lifecycle, order_count,
+					delivered_count, returned_count, total_spent, last_order_at, created_at)
+				SELECT id, $1, id, 'Khách đo ' || k, 'khach do ' || k, 'customer', 3, 2, 1, 450000,
+					now() - make_interval(days => k % 365), now() - make_interval(days => 365 + k % 365) FROM g RETURNING id)
+			INSERT INTO customer.customer_identities (tenant_id, customer_id, kind, value, source)
+			SELECT $1, id, 'phone', '09' || lpad((row_number() OVER ())::text, 8, '0'), 'staff' FROM c`, e.tenant, n)
+		return err //nolint:wrapcheck // test
+	})
+	t.Logf("PERF dựng %d khách: %s", n, time.Since(t0).Round(time.Millisecond))
+	e.ownerExec(t, "ANALYZE customer.customers, customer.customer_identities")
+	want := min(e.st.CountIn(t, e.tenant, `SELECT count(*) FROM customer.customers WHERE id = root_id`), reporting.DefaultMaxRows)
+	u := e.customersUser(t, "chu-do@elimaz.test")
+	run := e.mustCreate(t, u, xlsxInput(reporting.FamilyCustomers, reporting.KeyCustomers, `{}`))
+	if row := e.measureExport(t, "danh sách khách", run.ID); *row.rowCount != want {
+		t.Errorf("số dòng %d, mong %d (hồ sơ gốc, trần %d)", *row.rowCount, want, reporting.DefaultMaxRows)
 	}
 }

@@ -439,3 +439,56 @@ Mỗi test mới được kiểm bằng `go test -overlay` (bản có đột bi�
 - **Không phủ, chấp nhận:** `identity/servicekeys.go:251:12` (lỗi database giữa hai câu cùng tx — cần chỗ cắm lỗi).
 - Đo trọn nhóm `order` flash và `httpapi` admission ở lượt sau, khi có bể máy rảnh và hạn job dài hơn (Việc phát hiện
   thêm của Task 221).
+
+## Lần chạy M6 — 29/11/2026 (Task 244, M6-21)
+
+Vùng cao M6 theo kế hoạch M6 Task 244 Step 1: `internal/modules/reporting/{scope.go,runs.go,customers_export.go,
+customers_export_dynsql.go}` và cả gói `internal/platform/xlsx` (gồm bộ đọc của M1). Chưa có trong `HIGH_RISK_DIRS`
+(QĐ-244-7), nên chạy như lần M4: bộ chạy tạm `tests/mutationrun/<nhóm>` (không commit) đẩy bằng `scripts/ci/remote-test.sh
+<tree> HEAD <tệp gói>` (`CRM_CI_STATIC=false`, máy `ubuntu-24.04` của GitHub, `--workers 4 --timeout-coefficient 10`,
+`GOFLAGS=-count=1`, dừng ở 27 phút). Mỗi đột biến chạy lại cả bộ test của gói reporting (~1 phút 45 giây trên máy đó),
+nên `runs.go` tách hai nhóm theo loại đột biến (`--conditionals-negation` riêng; các loại còn lại riêng) và
+`customers_export*` tách theo tệp ở lượt 2.
+
+| Nhóm | Run | Bị giết / sống | Không phủ | Hiệu quả | Ghi chú |
+|---|---|---|---|---|---|
+| `reporting/scope.go` | 46190587612 | 10 / 0 | 4 | **100%** | đủ mọi đột biến được phủ (14 chỗ) |
+| `reporting/runs.go` (đảo điều kiện) | 46190587536 | 27 / 0 | 7 | **100%** phần đã chạy | dừng ở 27 phút; phần chưa chạy chưa đo |
+| `reporting/runs.go` (biên, số học, logic, vòng lặp) | 46190587697 | 33 / 0 | 10 | **100%** | đủ |
+| `reporting/customers_export*.go` lượt 1 | 46190588567 | 42 / 0 | 2 | **100%** phần đã chạy | dừng ở 27 phút |
+| `reporting/customers_export.go` lượt 2 | 46193263158 | 32 / 0 | 2 | **100%** | đủ |
+| `reporting/customers_export_dynsql.go` lượt 2 | 46193267737 | 26 / 0 | 0 | **100%** | đủ (phần lớn là nối chuỗi không biên dịch, xem dưới) |
+| `platform/xlsx` (cả gói) | 46190587818 | 253 / 50 | 7 | **83,50%** | sau test thêm: 277 / 26 = **91,42%** (24 đột biến giết thêm, kiểm bằng overlay) |
+
+Đọc số như lần M4: đột biến `+` → `-` trên phép nối chuỗi (dựng SQL ở `customers_export_dynsql.go`) không biên dịch được
+mà vẫn ghi KILLED; gremlins chỉ chạy test của chính gói (test của `internal/httpapi`, `tests/e2e` không tính). Lượt chạy
+trên mã **trước** khi sửa phát hiện của review độc lập (`canSeeRun` → `canSeeOthers` ở `runs.go`); nhánh mới có test
+riêng `TestRuns_ManagerNeedsFullScope` (sáu ca và liệt kê, đỏ trước khi sửa).
+
+### Test thêm (M6)
+
+`internal/platform/xlsx/mutation_m6_test.go` (không cần database). Mỗi test kiểm bằng `go test -overlay` (bản có đột biến
+→ đỏ, mã thật → xanh). Worktree có dấu trong đường dẫn: chạy với `PWD` của shell, không đặt `PWD` bằng `os.getcwd()` của
+Python (macOS trả dạng NFD, Go không khớp khóa overlay và mọi đột biến trông như còn sống).
+
+| Test | Giết |
+|---|---|
+| `TestMutM6_SanitizeXMLCharBounds` | `sanitize.go:42` sáu biên của ký tự XML 1.0 (0x20, 0xD7FF, 0xE000, 0xFFFD, 0x10000, 0x10FFFF) |
+| `TestMutM6_UnsanitizeShortest` | `sanitize.go:47` `len(s) >= 2` → `> 2` (`'=` đọc lại thành `=`) |
+| `TestMutM6_XstringChainsDigitsAndMarkers` | `writer.go:307` (hai phép "hoặc" → "và"), `writer.go:319` (mười một biên, phép logic của chữ số thập lục phân) |
+| `TestMutM6_MaxColumnsBound` | `writer.go:104` `> MaxColumns` → `>=` |
+| `TestMutM6_ColumnWidthAndStyle` | `writer.go:136` `Width > 0` → `>= 0` (cột thành độ rộng 0, bị ẩn); `writer.go:141` `s != 0` → `== 0` (cột tiền, ngày mất định dạng) |
+| `TestMutM6_DateSerialNanos` | `writer.go:268` phần lẻ giây cộng → trừ |
+
+### Đột biến còn sống và vì sao chấp nhận (M6; xlsx sau test thêm còn 26)
+
+- **Tương đương:** `writer.go:297` (`i+7 <= len(s)` → `<`: vị trí cuối không thể là chỗ nối vì cần thêm 6 byte);
+  `writer.go:284` (sức chứa ban đầu của slice); `write.go:93` (`continue` → `break` khi ô rỗng ở bộ ghi M1: ô rỗng chỉ
+  nằm cuối dòng).
+- **Chỉ đổi chữ của thông báo lỗi:** `writer.go:109`, `177`, `read.go:217` (số thứ tự cột, ô `i+1`).
+- **Bộ đọc của M1 (nhập tệp Excel, không thuộc đường xuất của M6), khoảng trống thật ghi lại:** `formulas.go:130`, `142`,
+  `170`, `183`, `212` (giới hạn ô của bộ dò công thức, tệp không có trang), `read.go:73`, `100`, `124`, `128`, `129`,
+  `131`, `147`, `156`, `236`, `243` (biên của giới hạn kích thước nén, giải nén; tệp thiếu phần bắt buộc; cột thừa).
+  Các giới hạn có test "vượt hẳn → lỗi" (`read_test.go`), chưa có ca đúng bằng biên. Viết khi có task sửa bộ đọc (Việc
+  phát hiện thêm của Task 244).
+- `reporting`: không có đột biến sống trong mọi phần đã chạy.

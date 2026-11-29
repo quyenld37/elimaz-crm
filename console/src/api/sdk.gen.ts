@@ -3236,7 +3236,7 @@ export const getInventoryStock = <ThrowOnError extends boolean = false>(options?
 export const getInventoryMovements = <ThrowOnError extends boolean = false>(options: Options<GetInventoryMovementsData, ThrowOnError>): RequestResult<GetInventoryMovementsResponses, GetInventoryMovementsErrors, ThrowOnError> => (options.client ?? client).get<GetInventoryMovementsResponses, GetInventoryMovementsErrors, ThrowOnError>({ url: '/api/v1/reports/inventory/movements', ...options });
 
 /**
- * Lần chạy nền báo cáo bán hàng: của mình, hay của mọi người khi có report.exports.manage; mới nhất trước (Task M6-12)
+ * Lần chạy nền báo cáo bán hàng: của mình, hay của mọi người khi có report.exports.manage và report.sales.read toàn shop; mới nhất trước (Task M6-12, 244)
  */
 export const listSalesReportRuns = <ThrowOnError extends boolean = false>(options?: Options<ListSalesReportRunsData, ThrowOnError>): RequestResult<ListSalesReportRunsResponses, ListSalesReportRunsErrors, ThrowOnError> => (options?.client ?? client).get<ListSalesReportRunsResponses, ListSalesReportRunsErrors, ThrowOnError>({ url: '/api/v1/reports/sales/runs', ...options });
 
@@ -3260,7 +3260,7 @@ export const createSalesReportRun = <ThrowOnError extends boolean = false>(optio
 /**
  * Một lần chạy nền báo cáo bán hàng; kèm result khi format json đã xong (Task M6-12)
  *
- * Không phải người tạo và không có report.exports.manage → 404 run_not_found.
+ * Không phải người tạo và không có report.exports.manage cùng quyền đọc toàn shop của họ đó (Task 244) → 404 run_not_found.
  */
 export const getSalesReportRun = <ThrowOnError extends boolean = false>(options: Options<GetSalesReportRunData, ThrowOnError>): RequestResult<GetSalesReportRunResponses, GetSalesReportRunErrors, ThrowOnError> => (options.client ?? client).get<GetSalesReportRunResponses, GetSalesReportRunErrors, ThrowOnError>({ url: '/api/v1/reports/sales/runs/{id}', ...options });
 

@@ -9,7 +9,7 @@ import (
 
 // Vùng báo cáo: xuất danh sách khách (PQ06, Task M6-15 = 238). Bốn operation dùng lại đường lần chạy nền của
 // handlers_reports_runs.go với họ customers, báo cáo customers, luôn xlsx: tạo (WriteTx, chống trùng, audit
-// customer.export_requested), xem, liệt kê (người tạo hoặc report.exports.manage), đường dẫn tải (audit
+// customer.export_requested), xem, liệt kê (người tạo hoặc report.exports.manage kèm customer.export), đường dẫn tải (audit
 // customer.export_downloaded mỗi lần gọi). Quyền customer.export (toàn shop) kiểm ở guard theo x-permission và ở module.
 
 // CreateCustomerExport (POST /api/v1/reports/customers/exports).

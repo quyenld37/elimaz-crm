@@ -8098,7 +8098,7 @@ paths:
           $ref: "#/components/responses/Error"
     get:
       operationId: listSalesReportRuns
-      summary: 'Lần chạy nền báo cáo bán hàng: của mình, hay của mọi người khi có report.exports.manage; mới nhất trước (Task M6-12)'
+      summary: 'Lần chạy nền báo cáo bán hàng: của mình, hay của mọi người khi có report.exports.manage và report.sales.read toàn shop; mới nhất trước (Task M6-12, 244)'
       x-permission: report.sales.read
       parameters:
         - $ref: "#/components/parameters/Cursor"
@@ -8116,7 +8116,7 @@ paths:
     get:
       operationId: getSalesReportRun
       summary: 'Một lần chạy nền báo cáo bán hàng; kèm result khi format json đã xong (Task M6-12)'
-      description: Không phải người tạo và không có report.exports.manage → 404 run_not_found.
+      description: Không phải người tạo và không có report.exports.manage cùng quyền đọc toàn shop của họ đó (Task 244) → 404 run_not_found.
       x-permission: report.sales.read
       parameters:
         - $ref: "#/components/parameters/ReportRunID"

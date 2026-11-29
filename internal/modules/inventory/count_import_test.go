@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -196,7 +197,10 @@ func TestCountImport_ReplaceAddAndRowErrors(t *testing.T) {
 	if a, b, c := e.countedOf(s.ID, vs[0]), e.countedOf(s.ID, vs[1]), e.countedOf(s.ID, vs[2]); a != 7 || b != 10 || c != -1 {
 		t.Fatalf("A=%d B=%d C=%d, mong 7, 10, chưa có", a, b, c)
 	}
-	raw := e.rawImport(imp.ID)
+	// Bỏ mã UUID và mã băm (chữ thập lục phân ngẫu nhiên) trước khi tìm: "abc" từng khớp nhầm mã người tạo "…-abc6-…"
+	// (e2e đóng mốc M6, Task 244, run 46204003649).
+	hexIDs := regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{64}`)
+	raw := hexIDs.ReplaceAllString(e.rawImport(imp.ID), "")
 	for _, cell := range []string{"KHONGCO", "abc", "1+1"} {
 		if strings.Contains(raw, cell) {
 			t.Fatalf("bản nhập lưu nội dung ô %q: %s", cell, raw)

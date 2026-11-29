@@ -246,14 +246,33 @@ func scopeAllows(f Family, s DataScope) bool {
 	}
 }
 
-// canSeeRun: người tạo, hoặc người có report.exports.manage.
-func canSeeRun(u identity.AuthUser, requestedBy uuid.UUID) bool {
-	return requestedBy == u.UserID || identity.Can(u, permExportsManage, nil)
+// canSeeRun: người tạo, hoặc người xem được lần chạy của mọi người ở họ f (canSeeOthers).
+func canSeeRun(u identity.AuthUser, f Family, requestedBy uuid.UUID) bool {
+	return requestedBy == u.UserID || canSeeOthers(u, f)
+}
+
+// canSeeOthers: u có report.exports.manage và đọc được toàn bộ dữ liệu của họ f (review độc lập M6, Task 244: quyền
+// quản lý tệp không vượt phạm vi Page, kho — Q14): bán hàng cần report.sales.read toàn shop, tồn cần
+// report.inventory.read toàn shop, khách cần customer.export.
+func canSeeOthers(u identity.AuthUser, f Family) bool {
+	if !identity.Can(u, permExportsManage, nil) {
+		return false
+	}
+	switch f {
+	case FamilySales:
+		all, _ := scopeIDs(u.Grants, permSalesRead, identity.ScopePage)
+		return all
+	case FamilyInventory:
+		all, _ := scopeIDs(u.Grants, permInventoryRead, identity.ScopeWarehouse)
+		return all
+	default:
+		return identity.Can(u, permCustomerExport, nil)
+	}
 }
 
 // GetRun đọc lần chạy id của họ f cho u trong tx của bên gọi (ngữ cảnh tenant): kèm kết quả bảng khi đã ready. Không
-// có, thuộc họ khác, của tenant khác, hay u không phải người tạo và không có report.exports.manage → ErrRunNotFound
-// (không lộ sự tồn tại).
+// có, thuộc họ khác, của tenant khác, hay u không phải người tạo và không xem được lần chạy của người khác (canSeeRun)
+// → ErrRunNotFound (không lộ sự tồn tại).
 func GetRun(ctx context.Context, tx pgx.Tx, u identity.AuthUser, f Family, id uuid.UUID) (Run, error) {
 	r, err := store.New(tx).GetRun(ctx, store.GetRunParams{ID: id, Family: string(f)})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -262,7 +281,7 @@ func GetRun(ctx context.Context, tx pgx.Tx, u identity.AuthUser, f Family, id uu
 	if err != nil {
 		return Run{}, fmt.Errorf("đọc lần chạy: %w", err)
 	}
-	if !canSeeRun(u, r.RequestedBy) {
+	if !canSeeRun(u, f, r.RequestedBy) {
 		return Run{}, fmt.Errorf("lần chạy %s: %w", id, ErrRunNotFound)
 	}
 	out := runOut(store.ListRunsAllRow{
@@ -309,7 +328,7 @@ func ParseRunCursor(s string) (RunCursor, error) {
 // MaxRunsLimit là số dòng tối đa một trang lần chạy (hợp đồng Limit: 1–100).
 const MaxRunsLimit = 100
 
-// ListRuns liệt kê lần chạy của họ f, mới nhất trước: của u, hoặc của mọi người khi u có report.exports.manage; tối đa
+// ListRuns liệt kê lần chạy của họ f, mới nhất trước: của u, hoặc của mọi người khi u xem được (canSeeOthers); tối đa
 // limit dòng (ngoài 1–MaxRunsLimit → ErrBadParams), next khác nil khi còn trang sau. Không kèm kết quả.
 func ListRuns(ctx context.Context, tx pgx.Tx, u identity.AuthUser, f Family, cursor *RunCursor, limit int) ([]Run, *RunCursor, error) {
 	if limit < 1 || limit > MaxRunsLimit {
@@ -322,7 +341,7 @@ func ListRuns(ctx context.Context, tx pgx.Tx, u identity.AuthUser, f Family, cur
 	st := store.New(tx)
 	lim := int32(limit + 1)
 	var rows []store.ListRunsAllRow
-	if identity.Can(u, permExportsManage, nil) {
+	if canSeeOthers(u, f) {
 		r, err := st.ListRunsAll(ctx, store.ListRunsAllParams{
 			Family: string(f), HasCursor: cursor != nil, CursorAt: c.CreatedAt, CursorID: c.ID, Lim: lim,
 		})

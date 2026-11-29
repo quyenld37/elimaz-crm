@@ -579,6 +579,59 @@ func TestRuns_Get(t *testing.T) {
 	}
 }
 
+// Review độc lập M6 (Task 244): report.exports.manage chỉ cho xem lần chạy của người khác khi người xem đọc được toàn bộ
+// dữ liệu của họ đó — bán hàng: report.sales.read toàn shop; tồn: report.inventory.read toàn shop; khách:
+// customer.export. Quản lý chỉ có Page P1 (kho K1) hay thiếu customer.export → ErrRunNotFound; người tạo vẫn thấy.
+func TestRuns_ManagerNeedsFullScope(t *testing.T) {
+	t.Parallel()
+	e := newExportEnv(t)
+	creator := e.user(t, "an@elimaz.test", []string{
+		"report.sales.read", "report.inventory.read", "report.export",
+		"customer.export",
+	}, "all", "")
+	sales := e.mustCreate(t, creator, dashboardInput())
+	stock := e.mustCreate(t, creator, xlsxInput(reporting.FamilyInventory, reporting.KeyProducts, `{}`))
+	cust := e.mustCreate(t, creator, xlsxInput(reporting.FamilyCustomers, reporting.KeyCustomers, `{}`))
+	scoped := func(email, perm, typ string) identity.AuthUser {
+		id := e.st.User(t, e.tenant, email, "active")
+		e.st.Grant(t, e.tenant, id, []string{"report.exports.manage", "report.export"}, "all", "")
+		e.st.Grant(t, e.tenant, id, []string{perm}, typ, uuid.NewString())
+		return e.reload(t, id)
+	}
+	pageMgr := scoped("ql-page@elimaz.test", "report.sales.read", "page")
+	whMgr := scoped("ql-kho@elimaz.test", "report.inventory.read", "warehouse")
+	fullMgr := e.user(t, "ql@elimaz.test", []string{
+		"report.exports.manage", "report.export", "report.sales.read",
+		"report.inventory.read",
+	}, "all", "")
+	for _, c := range []struct {
+		name string
+		u    identity.AuthUser
+		f    reporting.Family
+		id   uuid.UUID
+		ok   bool
+	}{
+		{"bán hàng: quản lý một Page", pageMgr, reporting.FamilySales, sales.ID, false},
+		{"bán hàng: quản lý toàn shop", fullMgr, reporting.FamilySales, sales.ID, true},
+		{"tồn: quản lý một kho", whMgr, reporting.FamilyInventory, stock.ID, false},
+		{"tồn: quản lý toàn shop", fullMgr, reporting.FamilyInventory, stock.ID, true},
+		{"khách: quản lý thiếu customer.export", fullMgr, reporting.FamilyCustomers, cust.ID, false},
+		{"khách: người tạo", creator, reporting.FamilyCustomers, cust.ID, true},
+	} {
+		got, err := e.get(t, c.u, c.f, c.id)
+		if c.ok && (err != nil || got.ID != c.id) || !c.ok && !errors.Is(err, reporting.ErrRunNotFound) {
+			t.Errorf("%s: %+v, %v", c.name, got.ID, err)
+		}
+	}
+	// Liệt kê theo cùng luật: quản lý một Page chỉ thấy lần chạy của mình (0), quản lý toàn shop thấy lần của người tạo.
+	if ids := e.listAll(t, pageMgr); len(ids) != 0 {
+		t.Errorf("quản lý một Page liệt kê thấy %d lần chạy, mong 0", len(ids))
+	}
+	if ids := e.listAll(t, fullMgr); len(ids) != 1 || ids[0] != sales.ID {
+		t.Errorf("quản lý toàn shop liệt kê %v, mong [%s]", ids, sales.ID)
+	}
+}
+
 // listAll đọc mọi trang (50 dòng) lần chạy bán hàng mà viewer thấy; kiểm mới nhất trước, không kèm result, con trỏ đọc
 // lại được.
 func (e *runsEnv) listAll(t *testing.T, viewer identity.AuthUser) []uuid.UUID {

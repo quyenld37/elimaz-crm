@@ -13737,7 +13737,8 @@ func (s *Server) handleGetSalesReportFiltersRequest(args [0]string, argsEscaped 
 
 // handleGetSalesReportRunRequest handles getSalesReportRun operation.
 //
-// Không phải người tạo và không có report.exports.manage → 404 run_not_found.
+// Không phải người tạo và không có report.exports.manage cùng quyền đọc toàn shop
+// của họ đó (Task 244) → 404 run_not_found.
 //
 // GET /api/v1/reports/sales/runs/{id}
 func (s *Server) handleGetSalesReportRunRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -21011,7 +21012,7 @@ func (s *Server) handleListSalesOrdersDrilldownRequest(args [0]string, argsEscap
 // handleListSalesReportRunsRequest handles listSalesReportRuns operation.
 //
 // Lần chạy nền báo cáo bán hàng: của mình, hay của mọi người khi có
-// report.exports.manage; mới nhất trước (Task M6-12).
+// report.exports.manage và report.sales.read toàn shop; mới nhất trước (Task M6-12, 244).
 //
 // GET /api/v1/reports/sales/runs
 func (s *Server) handleListSalesReportRunsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -21044,7 +21045,7 @@ func (s *Server) handleListSalesReportRunsRequest(args [0]string, argsEscaped bo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListSalesReportRunsOperation,
-			OperationSummary: "Lần chạy nền báo cáo bán hàng: của mình, hay của mọi người khi có report.exports.manage; mới nhất trước (Task M6-12)",
+			OperationSummary: "Lần chạy nền báo cáo bán hàng: của mình, hay của mọi người khi có report.exports.manage và report.sales.read toàn shop; mới nhất trước (Task M6-12, 244)",
 			OperationID:      "listSalesReportRuns",
 			Body:             nil,
 			RawBody:          rawBody,

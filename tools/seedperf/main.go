@@ -53,6 +53,7 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	fs.IntVar(&o.ExtraPhonePermille, "extra-phone-permille", 300, "phần nghìn số khách có SĐT thứ hai")
 	fs.IntVar(&o.Months, "months", 24, "đơn rải trong ngần ấy tháng")
 	fs.Uint64Var(&o.Seed, "seed", 88, "hạt giống")
+	fs.BoolVar(&o.StatusHistory, "status-history", false, "nạp lịch sử trạng thái đơn (bài tải báo cáo BC05, Task 244)")
 	if err := fs.Parse(args); err != nil {
 		return fmt.Errorf("đọc cờ: %w", err)
 	}

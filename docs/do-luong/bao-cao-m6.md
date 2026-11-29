@@ -96,13 +96,41 @@ xuất nhập tồn 1,0 s. Mọi báo cáo ra kết quả dưới hạn 30 s t�
 Chụp tồn chỉ đọc một ngày sổ nên tăng theo số biến thể và số dòng sổ, không theo số ngày chụp; 50.000 biến thể ước dưới 1 s.
 Bộ nhớ tăng ~60 MB ở cả 73.000 và 200.000 dòng: không tăng theo số dòng (tệp ghi vào đĩa dần, `streamDrill` không giữ tập).
 
-## Giai đoạn A, B (BC05, `reports.js`)
+## Giai đoạn A, B (BC05, `reports.js`) — 29/11, Task 244
 
-Chưa chạy: cần compose dev riêng và 730.000 đơn (bể từ xa `CRM_CI_LOADTEST=reportsload`); `k6 inspect` đã kiểm cú pháp. Điền
-vào đây khi có: p95 tạo đơn A, B, tỉ số B/A, số phiên `crm-report` lớn nhất, CPU PostgreSQL.
+Bể GitHub Actions `ubuntu-24.04` (4 nhân, 16 GB), PostgreSQL 18 của compose dev, api, worker, ingest, k6 chung một máy;
+`seedperf` 730.000 đơn rải 12 tháng **kèm lịch sử trạng thái** (`-status-history`, Task 244), 100.000 khách. Bài 180 s
+(A: 5 đơn/giây) + 180 s (B: cùng tải + 4 người xem báo cáo kỳ 366 ngày mỗi 5 giây).
 
-## Quy mô đủ
+| Lượt | Run | p95 tạo đơn A / B | B/A | Phiên `crm-report` lớn nhất | Báo cáo: tại chỗ / chạy nền / lỗi | Ghi chú |
+|---|---|---|---|---|---|---|
+| Dữ liệu thiếu lịch sử (trước sửa) | 46190413416 | 12,5 / 12,5 ms | 1,0 | 0 | 144 / 0 / 0 (p95 15,8 ms) | **không hợp lệ**: báo cáo đọc tập rỗng |
+| Mặc định 2 + 2 chỗ | 46191773337 | 13,2 / 40,0 ms | **3,0** | 4 | 78 / 62 / 0 (p95 10,2 s); 62 lần chạy nền xong | B < 400 ms đạt; B/A không đạt |
+| Thử 1 + 1 chỗ (bản tạm) | 46192752540 | 12,6 / 17,3 ms | 1,38 | 2 | 40 / 79 / 0 (p95 7,5 s); 2 lần chạy nền chưa xong khi hết bài | không đạt cả hai |
 
-Chưa đo (xem trên). Lệnh: `CRM_CI_RUNNER=github CRM_CI_STATIC=false CRM_CI_LOADTEST=reports scripts/ci/remote-test.sh <commit>
+Phiên báo cáo lấy mẫu mỗi giây (`pg_stat_activity`, `application_name = 'crm-report'`): lượt mặc định 185 giây 0 phiên,
+23 giây 1, 49 giây 2, 66 giây 3, 45 giây 4. CPU PostgreSQL không đo riêng (máy dùng chung với k6). Quyết định giữ mặc
+định: `docs/tasks/task-244.md` QĐ-244-8; đo lại trên server thử.
+
+## Quy mô đủ (29/11, Task 244)
+
+Run 46192709095 (`CRM_CI_LOADTEST=reports`, `ubuntu-24.04` 4 nhân, PostgreSQL 18 compose dev). Dữ liệu: 730.009 đơn,
+1.825.149 dòng lịch sử, 730.009 dòng hàng, 456.106 vận đơn, 50.043 biến thể, 2.000.000 dòng sổ, 364 ngày chụp,
+18.200.000 dòng chụp; dựng 26 phút 25 giây. (Lượt trước đỏ ở bước dựng: `BulkStock` quá hạn giờ, sửa ở Task 244.)
+
+| Phép đo | Kết quả | Ngưỡng |
+|---|---|---|
+| p95 31 ngày: **tổng quan** | **3.817 ms** | < 2 s — vượt |
+| p95 31 ngày: đơn 16 tổ hợp | 348–942 ms (lớn nhất placed/status) | < 2 s |
+| p95 31 ngày: hãng / xuất nhập tồn / bán chạy SKU / mẫu | 309 / 183 / 730 / 632 ms | |
+| p95: tồn hôm nay / ngày đã qua | 87 / 66 ms | |
+| Kế hoạch: 53 câu | 0 Seq Scan bảng lớn | 0 |
+| Kỳ 366 ngày: tổng quan; đơn; bán chạy; hãng; xuất nhập tồn | 20,2 s; 4,4–7,6 s; 7,6–8,5 s; 1,8 s; 1,8 s | dưới 30 s (quá thì chạy nền) |
+| Xuất `order_drilldown` 366 ngày | 200.000 dòng (cắt), 10,05 MB, 16,4 s, bộ nhớ tăng 68 MB | < 60 s, < 100 MB |
+| Chụp tồn một ngày | 656 ms (50.000 dòng) | < 10 s |
+| Xuất danh sách khách (Task 238) | 50.000 hồ sơ (máy dev, 29/11): 50.001 dòng, 2,6 MB, **0,49 s**, bộ nhớ tăng 59 MB; 200.000 hồ sơ **chưa đo** (dựng dữ liệu đo ≥ 100.000 khách bằng SQL không xong, Việc phát hiện thêm của Task 244) | < 60 s, < 100 MB |
+
+Tổng quan vượt 2 s: xử lý theo ADR-20 "Xem lại khi" ở `docs/nghiem-thu/m6.md`, QĐ-244-9 (không thêm bảng tổng hợp ở M6,
+mặc định màn là "Hôm nay", đo lại trên server thử, phương án khi số đơn thật gấp ~5 lần hôm nay). Lệnh: `CRM_CI_RUNNER=github CRM_CI_STATIC=false CRM_CI_LOADTEST=reports scripts/ci/remote-test.sh <commit>
 <base> <tệp gói rỗng>`; `reports:0.5` chạy nửa quy mô. Nếu tổng quan vẫn vượt 2 s sau khi sửa câu, **không** thêm bảng tổng
 hợp: dừng và báo chủ shop theo mục "Xem lại khi" của ADR-20.

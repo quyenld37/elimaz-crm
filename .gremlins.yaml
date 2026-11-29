@@ -12,6 +12,9 @@
 # chạy riêng `gremlins unleash --config .gremlins.yaml -E '/' -E '^<tệp khác>\.go$' … ./internal/httpapi`. Đột biến
 # từng nhóm tệp, test lọc bằng GOFLAGS='-count=1 -run=^(<test của tệp>)$' (gói order chạy cả bộ 3–7 phút mỗi đột
 # biến): docs/mutation.md, mục "Lần chạy M5".
+# Vùng cao M6 (kế hoạch M6, Task 244) cũng chưa nằm trong HIGH_RISK_DIRS: internal/modules/reporting/{scope,runs,
+# customers_export,customers_export_dynsql}.go và internal/platform/xlsx; chạy cùng cách, kết quả: docs/mutation.md,
+# mục "Lần chạy M6".
 unleash:
   # Hiệu quả của bộ test (đột biến bị giết / (bị giết + còn sống)) phải từ 80% trở lên.
   threshold:

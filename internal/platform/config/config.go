@@ -173,7 +173,7 @@ type ReportConfig struct {
 	// worker: số lần chạy nền cùng lúc (REPORT_WORKER_SLOTS, 2, 1–8); hạn mỗi câu chạy nền (REPORT_BACKGROUND_TIMEOUT,
 	// 60s, phải dưới 75s: hạn giữ chỗ 90 s của hàng đợi trừ thời gian ghi tệp); thư mục tệp tạm (REPORT_TMP_DIR, đường
 	// dẫn tuyệt đối; chưa bắt buộc tới Task M6-14, tệp task 225); số dòng tối đa mỗi tệp (REPORT_MAX_ROWS, 200000, tới
-	// 1.048.575 của Excel); hạn giữ tệp báo cáo (REPORT_FILE_TTL, 168h, 1h–ReportExportObjectTTL) và danh sách khách
+	// maxReportRows); hạn giữ tệp báo cáo (REPORT_FILE_TTL, 168h, 1h–ReportExportObjectTTL) và danh sách khách
 	// (CUSTOMER_EXPORT_TTL, 24h, 1h–CustomerExportObjectTTL): không quá hạn kho tự xóa (Task 515).
 	WorkerSlots       int
 	BackgroundTimeout time.Duration
@@ -182,6 +182,10 @@ type ReportConfig struct {
 	FileTTL           time.Duration
 	CustomerExportTTL time.Duration
 }
+
+// maxReportRows là trần của REPORT_MAX_ROWS: 1.048.575 dòng dữ liệu của một trang Excel (xlsx.MaxDataRows) trừ dòng kỳ
+// đầu tệp và dòng "Đã cắt…" cuối tệp (review độc lập M6, Task 244: trần cũ để tệp đủ dòng lỗi ErrTooManyRows).
+const maxReportRows = 1_048_573
 
 // maxBackgroundTimeout: REPORT_BACKGROUND_TIMEOUT phải nhỏ hơn mức này (kế hoạch M6 Q8).
 const maxBackgroundTimeout = 75 * time.Second
@@ -626,7 +630,7 @@ func (r *reader) reportWorker(cfg *Config) {
 	if cfg.Report.TmpDir != "" && !filepath.IsAbs(cfg.Report.TmpDir) {
 		r.problems = append(r.problems, "REPORT_TMP_DIR phải là đường dẫn tuyệt đối")
 	}
-	cfg.Report.MaxRows = r.integer("REPORT_MAX_ROWS", 200_000, 1, 1_048_575)
+	cfg.Report.MaxRows = r.integer("REPORT_MAX_ROWS", 200_000, 1, maxReportRows)
 	cfg.Report.FileTTL = r.duration("REPORT_FILE_TTL", 168*time.Hour, time.Hour, ReportExportObjectTTL)
 	cfg.Report.CustomerExportTTL = r.duration("CUSTOMER_EXPORT_TTL", 24*time.Hour, time.Hour, CustomerExportObjectTTL)
 }

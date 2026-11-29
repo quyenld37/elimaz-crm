@@ -1016,7 +1016,8 @@ type Handler interface {
 	GetSalesReportFilters(ctx context.Context) (GetSalesReportFiltersRes, error)
 	// GetSalesReportRun implements getSalesReportRun operation.
 	//
-	// Không phải người tạo và không có report.exports.manage → 404 run_not_found.
+	// Không phải người tạo và không có report.exports.manage cùng quyền đọc toàn shop
+	// của họ đó (Task 244) → 404 run_not_found.
 	//
 	// GET /api/v1/reports/sales/runs/{id}
 	GetSalesReportRun(ctx context.Context, params GetSalesReportRunParams) (GetSalesReportRunRes, error)
@@ -1573,7 +1574,7 @@ type Handler interface {
 	// ListSalesReportRuns implements listSalesReportRuns operation.
 	//
 	// Lần chạy nền báo cáo bán hàng: của mình, hay của mọi người khi có
-	// report.exports.manage; mới nhất trước (Task M6-12).
+	// report.exports.manage và report.sales.read toàn shop; mới nhất trước (Task M6-12, 244).
 	//
 	// GET /api/v1/reports/sales/runs
 	ListSalesReportRuns(ctx context.Context, params ListSalesReportRunsParams) (ListSalesReportRunsRes, error)

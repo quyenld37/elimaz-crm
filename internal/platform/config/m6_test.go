@@ -66,6 +66,11 @@ func TestLoad_ReportOverrides(t *testing.T) {
 		r.FileTTL != 48*time.Hour || r.CustomerExportTTL != time.Hour {
 		t.Errorf("worker: %+v", r)
 	}
+	// Trần REPORT_MAX_ROWS (Task 244): 1.048.573 = 1.048.575 dòng của trang trừ dòng kỳ và dòng "Đã cắt…".
+	if w, err := config.Load(config.RoleWorker, env(with(workerEnv(), "REPORT_MAX_ROWS", "1048573"))); err != nil ||
+		w.Report.MaxRows != 1_048_573 {
+		t.Errorf("REPORT_MAX_ROWS=1048573: %v", err)
+	}
 }
 
 // Giá trị sai báo lỗi nêu tên biến (kế hoạch Task M6-02 Step 1): hạn chạy nền ≥ 75 s (phải dưới hạn giữ chỗ 90 s của
@@ -81,6 +86,8 @@ func TestLoad_ReportBadValues(t *testing.T) {
 		{"REPORT_WORKER_SLOTS", "9"},
 		{"REPORT_MAX_ROWS", "0"},
 		{"REPORT_MAX_ROWS", "1048576"},
+		// Task 244 (review độc lập M6): dòng kỳ và dòng "Đã cắt…" cùng nằm trong 1.048.575 dòng của trang.
+		{"REPORT_MAX_ROWS", "1048574"},
 		{"REPORT_FILE_TTL", "30m"},
 		// Task 515: hạn ứng dụng không vượt hạn kho tự xóa của crm-exports (reports/ 7 ngày, customers/ 1 ngày).
 		{"REPORT_FILE_TTL", "169h"},
