@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRM so với Nhanh</title>
+<style>
+:root{--paper:#fff;--surface:#f5f2ef;--rule:#e8e2dc;--ink:#2b2624;--label:#58504d;--muted:#6e6560;--title:#1a1614;--buy:#c0392b;--soft:#f9ebe7;--success:#3e6252;--edge:#8f857f;
+--font-display:"Mulish",Arial,sans-serif;--font-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--r-box:8px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 var(--font-body)}
+h1,h2,h3{font-family:var(--font-display);color:var(--title);margin:0}
+h1{font-size:28px;line-height:1.2} h2{font-size:22px;margin-top:8px} h3{font-size:16px;margin-top:20px}
+p{margin:8px 0 0;max-width:76ch}
+.wrap{max-width:1080px;margin:0 auto;padding:40px 16px 80px}
+.muted{color:var(--muted)} .small{font-size:13px}
+section{margin-top:48px;padding-top:24px;border-top:1px solid var(--rule)}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.toc a{border:1px solid var(--rule);border-radius:999px;padding:5px 13px;text-decoration:none;color:var(--ink);font-weight:600;font-size:13px}
+.tw{overflow-x:auto;margin-top:12px;border:1px solid var(--rule);border-radius:var(--r-box)}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:640px}
+th{font-size:12px;color:var(--muted);text-align:left;padding:8px 10px;background:var(--surface);border-bottom:1px solid var(--rule);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.chip{display:inline-block;border:1px solid var(--rule);border-radius:999px;padding:0 8px;font:600 12px/1.8 var(--font-body);white-space:nowrap}
+.ok{border-color:var(--success);color:var(--success)} .bad{border-color:var(--buy);color:var(--buy)} .add{background:var(--surface);border-color:var(--surface)}
+.box{border-radius:var(--r-box);padding:14px 16px;margin-top:14px}
+.box-soft{background:var(--surface)} .box-err{background:var(--soft);border-left:3px solid var(--buy)} .box-ok{background:#eef3f0;border-left:3px solid var(--success)}
+.box p:first-child{margin-top:0}
+ul,ol{margin:8px 0 0;padding-left:20px;max-width:78ch} li{margin:4px 0}
+.groups{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ask{border:1px solid var(--ink);border-radius:var(--r-box);padding:16px;margin-top:12px}
+.ask ol{margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="small muted" style="margin:0">CRM ELIMAZ · rà soát 29/11 · đối chiếu với Nhanh shop đang dùng</p>
+  <h1>CRM mới so với Nhanh: giống, khác, và vì sao</h1>
+  <p>Đối chiếu với ảnh chụp thật Nhanh của shop (thư mục khảo sát Nhanh), spec CRM và mã đang chạy. Chỗ nào chỉ là suy đoán thì có ghi "chưa chắc".</p>
+  <div class="box box-soft">
+    <p><b>Tóm tắt:</b> phần lớn CRM bám đúng cách gọi của Nhanh (Chờ thu gom, Đang chuyển, Thất bại, Thành công, Có thể bán…). Nhưng có <b>4 chỗ lệch cần sửa</b>, <b>4 chỗ CRM thêm có chủ ý</b> cần anh/chị xác nhận, và <b>2 đề xuất giao diện của em phải chỉnh lại</b> cho khớp Nhanh (nhãn đơn HV5, nhóm khách HV19).</p>
+  </div>
+  <nav class="toc"><a href="#don">1. Trạng thái đơn</a><a href="#duyet">2. "Chờ duyệt giảm giá"</a><a href="#nhom">3. Nhóm nhãn trên danh sách</a><a href="#module">4. Các module khác</a><a href="#hoi">5. Cần anh/chị quyết</a></nav>
+
+  <section id="don">
+    <h2>1. Trạng thái đơn: Nhanh 18, CRM 17</h2>
+    <p>Bộ 18 trạng thái lấy từ trang "Báo cáo đơn hàng theo trạng thái" trên Nhanh của shop. CRM lưu trạng thái theo 3 trục riêng (đơn, đóng gói, vận đơn) rồi ghép thành <b>một nhãn</b> cho nhân viên thấy. Spec yêu cầu nhãn này "đặt tên đúng cách gọi quen trên Nhanh".</p>
+    <div class="tw"><table>
+      <tr><th>Nhanh</th><th>CRM</th><th></th><th>Giải thích</th></tr>
+      <tr><td>Mới</td><td>Mới</td><td><span class="chip ok">Giống</span></td><td></td></tr>
+      <tr><td>Chờ xác nhận</td><td>Chờ khách xác nhận</td><td><span class="chip ok">Gần giống</span></td><td>Đơn đợi khách trả lời. CRM thêm chữ "khách" cho rõ.</td></tr>
+      <tr><td>Đang xác nhận</td><td>—</td><td><span class="chip bad">Thiếu</span></td><td>Bên Nhanh là "nhân viên đang gọi chốt". CRM không có trạng thái này, đơn vẫn là "Mới" kèm người phụ trách. Cần biết nhân viên có dùng không.</td></tr>
+      <tr><td>Đã xác nhận</td><td>Đã xác nhận</td><td><span class="chip ok">Giống</span></td><td></td></tr>
+      <tr><td>Đang đóng gói, Đã đóng gói</td><td>Đang đóng gói, Đã đóng gói</td><td><span class="chip ok">Giống</span></td><td></td></tr>
+      <tr><td>Đổi kho hàng</td><td>—</td><td><span class="chip">Bỏ có chủ ý</span></td><td>Shop đang 1 kho; chuyển kho để giai đoạn 2.</td></tr>
+      <tr><td>Chờ thu gom, Đang chuyển, Thất bại, Thành công</td><td>Giống hệt</td><td><span class="chip ok">Giống</span></td><td></td></tr>
+      <tr><td><b>Hết hàng</b> (thuộc nhóm <b>Hủy</b>)</td><td><b>Hết hàng</b> (đơn Mới <b>đang chờ hàng</b>, chưa hủy)</td><td><span class="chip bad">Cùng tên, khác nghĩa</span></td><td><b>Lỗi đáng sửa nhất.</b> Bên Nhanh "Hết hàng" là đơn đã hủy vì hết hàng. Bên CRM là đơn còn sống, đợi hàng về. Nhân viên quen Nhanh sẽ hiểu sai, và báo cáo so hai bên sẽ lệch.</td></tr>
+      <tr><td>Khách hủy, Hệ thống hủy, HVC hủy đơn</td><td>Đã hủy + lý do (khách đổi ý, hết hàng, không liên lạc được, sai thông tin, nháp quá hạn, đơn trùng, khác)</td><td><span class="chip bad">Gộp lại</span></td><td>CRM có một trạng thái "Đã hủy", lý do lưu riêng để báo cáo. Đúng về dữ liệu, nhưng nhân viên mất cách nhìn quen "Khách hủy / Hệ thống hủy / HVC hủy".</td></tr>
+      <tr><td>Đang hoàn, Xác nhận hoàn, Đã hoàn</td><td>Đang chuyển hoàn, Đã hoàn (đơn); "Đã hoàn về kho" (vận đơn); phiếu hoàn: Chờ nhận hàng → Đã nhận → Đã nhập kho</td><td><span class="chip bad">Khác tên</span></td><td>Bước "Xác nhận hoàn" của Nhanh (kho xác nhận đã nhận hàng hoàn) nằm ở phiếu hoàn của CRM. Một việc đang có 3 tên khác nhau: nên thống nhất một tên.</td></tr>
+      <tr><td>—</td><td>Nháp</td><td><span class="chip add">CRM thêm</span></td><td>Đơn chốt từ comment Live khi chưa có địa chỉ. Tự hủy khi quá hạn và nhả hàng giữ.</td></tr>
+      <tr><td>—</td><td>Chờ duyệt giảm giá</td><td><span class="chip add">CRM thêm</span></td><td>Xem mục 2.</td></tr>
+      <tr><td>—</td><td>Đang gửi hãng</td><td><span class="chip add">CRM thêm</span></td><td>Vài giây lúc CRM đang tạo vận đơn ở hãng, để không bấm gửi hai lần. Thường không thấy.</td></tr>
+      <tr><td>—</td><td>Đang yêu cầu hủy</td><td><span class="chip add">CRM thêm</span></td><td>Đơn đã giao cho hãng mà muốn hủy: phải chờ hãng đồng ý. Nhanh không tách, nên có lúc báo "đã hủy" trong khi hãng vẫn đi giao (khảo sát thấy ca hủy phải nhờ hãng hỗ trợ).</td></tr>
+    </table></div>
+  </section>
+
+  <section id="duyet">
+    <h2>2. "Chờ duyệt giảm giá": vì sao có, có vấn đề gì</h2>
+    <h3>Nó làm gì</h3>
+    <p>Khi nhân viên <b>giảm tay</b> trên đơn quá ngưỡng (mặc định <b>10% tiền hàng</b>, đổi được trong Cài đặt đơn), đơn chưa xác nhận được. Đơn nằm ở "Mới" kèm lý do chờ, cho tới khi người có quyền duyệt (mặc định Chủ, Quản lý) bấm "Duyệt giảm giá và xác nhận". Mã giảm giá không tính vào ngưỡng. Người có quyền duyệt tự giảm thì không phải chờ.</p>
+    <h3>Vì sao thêm</h3>
+    <ul>
+      <li>Bên Nhanh, nhân viên giảm tay bao nhiêu cũng được, không ai biết, trừ khi xem lại từng đơn. Đây là chỗ hở về tiền thường gặp ở shop bán qua chat và Live.</li>
+      <li>Spec có ca kiểm DH16: "Nhân viên giảm giá quá mức được phép → đơn chưa xác nhận cho tới khi người có quyền duyệt".</li>
+      <li>Ghi lại ai duyệt, lúc nào, để sau này tính hoa hồng và đối chiếu đúng.</li>
+    </ul>
+    <h3>Vấn đề</h3>
+    <ul>
+      <li><b>Chưa được anh/chị chốt chính thức.</b> Spec ghi câu hỏi Q08 (mức giảm và ai duyệt) là "còn mở". Con số 10% và người duyệt là mặc định của đội làm.</li>
+      <li><b>Có thể làm kẹt đơn</b> lúc Live đông nếu không có Quản lý trực để duyệt.</li>
+      <li><b>Nhân viên chưa quen</b> vì Nhanh không có.</li>
+      <li>Hiện đang hiện như một <b>trạng thái riêng</b> trên thanh nhãn. Thật ra nó chỉ là "Mới + đang chờ duyệt", nên làm thanh nhãn dài và lệch với Nhanh.</li>
+    </ul>
+    <div class="box box-ok"><p><b>Em đề xuất:</b> giữ chặn giảm giá (bảo vệ tiền), nhưng <b>hiện như Nhanh</b>: đơn vẫn nằm ở "Mới" (nhóm Xác nhận), kèm chip nhỏ "chờ duyệt giảm" và đếm trong "Việc cần làm ngay". Anh/chị chốt ngưỡng (10%? hay theo số tiền?) và ai được duyệt. Muốn tắt hẳn thì đặt ngưỡng 100%.</p></div>
+  </section>
+
+  <section id="nhom">
+    <h2>3. Nhóm nhãn trên danh sách đơn: em xin sửa đề xuất HV5</h2>
+    <p>HV5 em vẽ trước đây (Cần xử lý / Mới / Đã xác nhận / Đang giao / Xong) <b>không theo cách gom của Nhanh</b>. Chính Nhanh của shop gom 18 trạng thái thành các nhóm rút gọn như sau:</p>
+    <div class="tw"><table>
+      <tr><th>Nhóm của Nhanh</th><th>Gồm</th><th>Trong CRM sẽ gồm</th></tr>
+      <tr><td><b>Xác nhận</b></td><td>Mới, Chờ xác nhận, Đang xác nhận</td><td>Nháp, Mới (cả đơn chờ duyệt giảm), Chờ khách xác nhận, Chờ hàng</td></tr>
+      <tr><td><b>Đóng gói</b></td><td>Đã xác nhận, Đang đóng gói, Đã đóng gói, Đổi kho</td><td>Đã xác nhận, Đang đóng gói, Đã đóng gói, Đang gửi hãng</td></tr>
+      <tr><td><b>Đang chuyển</b></td><td>Chờ thu gom, Đang chuyển</td><td>Chờ thu gom, Đang chuyển, Thất bại (chờ giao lại)</td></tr>
+      <tr><td><b>Thành công</b></td><td>Thành công</td><td>Thành công</td></tr>
+      <tr><td><b>Chuyển hoàn</b></td><td>Đang hoàn, Xác nhận hoàn, Đã hoàn</td><td>Đang chuyển hoàn, Đã hoàn</td></tr>
+      <tr><td><b>Hủy</b></td><td>Hết hàng, Khách hủy, Hệ thống hủy, HVC hủy</td><td>Đang yêu cầu hủy, Đã hủy (theo lý do)</td></tr>
+    </table></div>
+    <p><b>Đề xuất HV5 mới:</b> thanh nhãn dùng đúng 6 nhóm của Nhanh, có số đếm. Bấm một nhóm thì hiện nhãn con bên dưới (ví dụ Hủy → Khách hủy / Hệ thống hủy / HVC hủy). Việc cần người xử lý (chờ duyệt giảm, chờ hàng, thất bại, đang yêu cầu hủy) dồn vào "Việc cần làm ngay" và tô đỏ trong nhóm của nó, không tách nhóm riêng.</p>
+    <div class="groups"><span class="chip" style="background:var(--ink);color:#fff;border-color:var(--ink)">Xác nhận 23</span><span class="chip">Đóng gói 42</span><span class="chip">Đang chuyển 54</span><span class="chip">Thành công 1.180</span><span class="chip">Chuyển hoàn 12</span><span class="chip">Hủy 31</span><span class="chip">Tất cả</span></div>
+    <p class="small muted">Nhãn chi tiết trên từng đơn đổi về tên Nhanh: "Hết hàng" của CRM đổi thành <b>"Chờ hàng"</b>; đơn đã hủy hiện <b>"Khách hủy" / "Hệ thống hủy" / "HVC hủy"</b> theo lý do; "Đang chuyển hoàn" đổi thành <b>"Đang hoàn"</b>.</p>
+  </section>
+
+  <section id="module">
+    <h2>4. Các module khác</h2>
+    <div class="tw"><table>
+      <tr><th>Module</th><th>Giống Nhanh</th><th>Lệch cần sửa / hỏi</th><th>Khác có chủ ý</th></tr>
+      <tr><td><b>Vận chuyển</b></td><td>Chờ thu gom, Đang chuyển, Thất bại, Thành công; các hãng VTP, Best, SPX</td><td>Nhanh có danh sách "HVC hủy đơn" (117 đơn) và "Vượt cân"; CRM chưa có danh sách riêng. Khiếu nại hãng, biên bản bàn giao chưa có màn.</td><td>Cần gọi lại, Đơn kẹt, Cần xem: CRM thêm (đã duyệt 11/11). Khiếu nại, bàn giao để giai đoạn 2. "Tự vận chuyển" gọi là "Tự giao".</td></tr>
+      <tr><td><b>Kho</b></td><td>Tồn, Lỗi, Đang giao, Có thể bán; cùng công thức; kiểm kho; nhà cung cấp</td><td><b>"Tạm giữ" của Nhanh, CRM gọi "Đang giữ"</b> (em cũng vẽ theo tên này trong mockup). Thiếu cột "Tồn trong kho" (trên kệ còn bao nhiêu). Chữ "Trả từ đơn" không còn.</td><td>Chuyển kho, Chờ nhập hàng, Đặt trước, Bảo hành: chưa làm vì shop 1 kho, không đặt trước.</td></tr>
+      <tr><td><b>Sản phẩm</b></td><td>Mã cha + biến thể màu/size</td><td>"Mới" của Nhanh = "Đang nhập · ẩn với khách" của CRM. Thuộc tính đơn giản hơn (chưa chắc có cờ "bắt buộc nhập"). Chưa có giá vốn, giá sỉ.</td><td>"Hết hàng" tính từ tồn, không phải trạng thái. Giá vốn chờ chốt cách tính (Q05).</td></tr>
+      <tr><td><b>Khách hàng</b></td><td>Số đơn, đã chi, mua gần nhất</td><td>Nhanh có <b>4 nhóm: Phổ thông, Lâu không mua, Mua thường xuyên, Mua nhiều</b>. CRM dùng "nhãn tự gắn". <b>HV19 em nên đổi theo đúng 4 tên này.</b></td><td>Cấp độ, tích điểm: giai đoạn 2–3 (Nhanh không thấy dữ liệu).</td></tr>
+      <tr><td><b>Khuyến mãi</b></td><td>Coupon = Mã giảm giá; Chiết khấu ≈ Chiến dịch giảm giá</td><td>Khác tên. Báo cáo chiết khấu shop có dùng nhưng đang xếp giai đoạn 2.</td><td>Flash sale, Quà sinh nhật: CRM thêm (web đang có). Quà tặng, Bảng giá, Tích điểm: không thấy shop dùng.</td></tr>
+      <tr><td><b>Tiền COD</b></td><td>Phân biệt "giao thành công" với "đã nhận tiền"</td><td>Nhanh có danh sách <b>"Chưa chuyển tiền" (9.595)</b>, "Chậm chuyển tiền" (7.114); CRM gọi "Quá hạn chưa có tiền". Số dư cũ từ Nhanh có chuyển sang không: chưa thấy kế hoạch.</td><td>CRM tự khớp bảng kê của hãng theo mã vận đơn, thay vì bấm tay.</td></tr>
+      <tr><td><b>Đổi trả</b></td><td>Nhập lại kho từ đơn</td><td>—</td><td>CRM có phiếu trả riêng (hãng hoàn, khách trả, đổi, giao một phần), "Nghĩa vụ hoàn", "Hàng hoàn đơn cũ": chặt hơn Nhanh.</td></tr>
+      <tr><td><b>Báo cáo</b></td><td>Đơn, hãng vận chuyển, bán chạy, tồn</td><td>Thiếu lợi nhuận theo hãng (chờ giá vốn), báo cáo chiết khấu, giá trị đơn theo khoảng giá.</td><td>Khoảng 80 báo cáo Nhanh khác để giai đoạn 3.</td></tr>
+    </table></div>
+  </section>
+
+  <section id="hoi">
+    <h2>5. Cần anh/chị quyết</h2>
+    <div class="ask"><ol>
+      <li><b>Chờ duyệt giảm giá:</b> giữ và hiện như "Mới + chip chờ duyệt" (em đề xuất), hay bỏ? Nếu giữ: ngưỡng bao nhiêu (10%?) và ai được duyệt?</li>
+      <li><b>"Hết hàng":</b> đổi nhãn đơn chờ hàng của CRM thành "Chờ hàng", để "Hết hàng" chỉ dùng cho đơn hủy như Nhanh?</li>
+      <li><b>Hủy:</b> hiện "Khách hủy / Hệ thống hủy / HVC hủy" thay một nhãn "Đã hủy"?</li>
+      <li><b>Hoàn:</b> thống nhất một tên: "Đang hoàn / Đã hoàn" như Nhanh?</li>
+      <li><b>"Đang xác nhận":</b> nhân viên có dùng bên Nhanh không? Có cần thêm không?</li>
+      <li><b>HV5 sửa lại</b> theo 6 nhóm của Nhanh (mục 3) thay bản đã chốt?</li>
+      <li><b>HV19 sửa lại</b> theo 4 nhóm khách của Nhanh (Phổ thông, Lâu không mua, Mua thường xuyên, Mua nhiều)?</li>
+      <li><b>Kho:</b> đổi "Đang giữ" về "Tạm giữ"; thêm cột "Tồn trong kho"?</li>
+      <li><b>Vận chuyển:</b> cần danh sách "HVC hủy đơn", "Vượt cân" trước ngày mở không? Khiếu nại, bàn giao để giai đoạn 2 được không?</li>
+      <li><b>Tiền:</b> đổi tên "Quá hạn chưa có tiền" thành "Chưa chuyển tiền / Chậm chuyển tiền" như Nhanh? Có chuyển số dư COD cũ từ Nhanh sang không?</li>
+      <li><b>Báo cáo chiết khấu:</b> cần có ngay ngày mở không?</li>
+    </ol></div>
+  </section>
+</div>
+</body>
+</html>
