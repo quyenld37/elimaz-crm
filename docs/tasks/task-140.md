@@ -112,6 +112,11 @@ Không thêm e2e mới. E2E đóng mốc (mọi `tests/e2e`, gồm `TestM3FullFl
 `TestM3ReverseDelivered_*`, `TestMotDonDiTron_Script`) chạy một lần sau commit: `CRM_CI_E2E=1 … remote-test.sh HEAD
 <merge-base> ALL ALL`; kết quả ghi ở `docs/nghiem-thu/m3.md`.
 
+Đã chạy (29/11): lần 1 run 46205403884 đỏ 3 ca `TestReportsGolden*` (lỗi test, sửa ở Task 538); sau khi gộp `main`
+(b5458687) lần 2 run 46220971237: job `e2e` `success` (`ok elimaz.com.vn/crm/tests/e2e 173.312s`, 0 FAIL), 6 phần test và
+`static` `success`; `console-e2e` (Playwright) không tính. Nhánh tạm `ci/task-140` còn trên GitHub: lệnh chờ bị dừng ở hạn
+10 phút nên không tự xóa, hook chặn `git push --delete` — điều phối viên xóa.
+
 ## Test bị xóa hoặc tắt
 
 (không có)
