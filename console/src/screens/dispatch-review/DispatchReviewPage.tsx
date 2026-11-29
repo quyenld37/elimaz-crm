@@ -76,6 +76,9 @@ export function DispatchReviewPage() {
       <PageHeader
         title="Cần duyệt trước khi gửi"
         crumbs={[{ label: "Vận chuyển" }, { label: "Cần duyệt trước khi gửi" }]}
+        actions={
+          shadow.data?.shadow === true ? <StatusChip tone="off">Chạy bóng: chưa gửi thật</StatusChip> : undefined
+        }
       />
       <p className="small muted">
         Đơn Website bị luật tự gửi chặn. Gửi, sửa hoặc hủy từng đơn; không có nút gửi hàng loạt.

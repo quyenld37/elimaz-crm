@@ -1,10 +1,10 @@
 // Hộp "Gửi…" và "Hủy đơn" của màn Cần duyệt trước khi gửi (Task 583, mockup docs/mockups/tu-gui-hang/can-duyet.html).
 // Gửi = createShipment (đường gửi hãng có sẵn: quyền fulfillment.ship, khóa chống trùng, 409 khi đơn đã có vận đơn);
 // Hủy = cancelOrder (gửi version đang xem; 409 version_conflict hiện câu báo, không tự gửi lại).
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { cancelOrder, createShipment, listOrderShippingAccounts, type DispatchReviewItem } from "../../api";
-import { unwrap } from "../../app/errors";
+import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { FormDialog, Notice, Select, TextField, toast } from "../../ui";
@@ -13,6 +13,11 @@ import { CANCEL_REASON_TEXT, STAFF_CANCEL_REASONS, type StaffCancelReason } from
 import { ACCOUNT_TOPIC } from "../shipping/useShipment";
 
 const REVIEW_PREFIX = [ORDER_TOPIC, "dispatch-review"];
+
+/** Máy chủ báo 409 (đơn đã có vận đơn, đã hủy, đã đổi version): danh sách đang xem đã cũ nên đọc lại để đơn biến mất. */
+function reloadOn409(qc: QueryClient, error: unknown) {
+  if (error instanceof ApiError && error.status === 409) void qc.invalidateQueries({ queryKey: REVIEW_PREFIX });
+}
 
 /** Các lý do chặn (không kể cảnh báo) để nhắc lại trong hộp. */
 export function blockReasons(it: DispatchReviewItem) {
@@ -58,7 +63,10 @@ export function SendDialog({ item, onClose }: { item: DispatchReviewItem; onClos
         : undefined;
   async function submit() {
     const r = await write.run({ orderId: item.orderId, accountId: account });
-    if (!r.ok) return;
+    if (!r.ok) {
+      reloadOn409(qc, r.error);
+      return;
+    }
     void qc.invalidateQueries({ queryKey: REVIEW_PREFIX });
     toast(`Đã gửi đơn ${item.orderCode} sang hãng`);
     onClose();
@@ -70,6 +78,7 @@ export function SendDialog({ item, onClose }: { item: DispatchReviewItem; onClos
       title={`Gửi đơn ${item.orderCode} dù bị chặn?`}
       onSubmit={() => void submit()}
       submitLabel="Gửi hãng"
+      cancelLabel="Quay lại"
       submitDisabledReason={disabledReason}
       busy={write.pending}
     >
@@ -105,7 +114,10 @@ export function CancelDialog({ item, onClose }: { item: DispatchReviewItem; onCl
   );
   async function submit() {
     const r = await write.run({ orderId: item.orderId, version: item.orderVersion, reason, note: note.trim() });
-    if (!r.ok) return;
+    if (!r.ok) {
+      reloadOn409(qc, r.error);
+      return;
+    }
     void qc.invalidateQueries({ queryKey: REVIEW_PREFIX });
     toast(`Đã hủy đơn ${item.orderCode}`);
     onClose();
@@ -117,6 +129,8 @@ export function CancelDialog({ item, onClose }: { item: DispatchReviewItem; onCl
       title={`Hủy đơn ${item.orderCode}?`}
       onSubmit={() => void submit()}
       submitLabel="Hủy đơn"
+      submitVariant="danger"
+      cancelLabel="Quay lại"
       busy={write.pending}
       dirty={note !== ""}
     >

@@ -12,6 +12,8 @@ export interface FormDialogProps {
   onSubmit: () => void;
   submitLabel: string;
   cancelLabel?: string;
+  /** Nút chính dạng nguy hiểm (hủy, xóa) cho thao tác không hoàn tác. Mặc định "primary". */
+  submitVariant?: "primary" | "danger";
   /** Câu lý do khi nút chính khóa (vd. "Nhập tên nhà cung cấp"). */
   submitDisabledReason?: string;
   busy?: boolean;
@@ -28,6 +30,7 @@ export function FormDialog({
   onSubmit,
   submitLabel,
   cancelLabel = "Hủy",
+  submitVariant = "primary",
   submitDisabledReason,
   busy = false,
   dirty = false,
@@ -65,7 +68,7 @@ export function FormDialog({
             {cancelLabel}
           </Button>
           <Button
-            variant="primary"
+            variant={submitVariant}
             type="submit"
             loading={busy}
             loadingLabel="Đang lưu…"
