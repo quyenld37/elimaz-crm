@@ -22,7 +22,7 @@ import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { formatMoney } from "../products/productRules";
-import { Button, DataTable, Notice, StatusChip, type DataColumn } from "../../ui";
+import { Button, DataTable, LoadingState, Notice, PageState, StatusChip, type DataColumn } from "../../ui";
 import { StateDialog, usePreview } from "./CampaignDialogs";
 import {
   campaignKey,
@@ -590,17 +590,25 @@ function wantsPreview(state: unknown): boolean {
 function ExistingEditor({ id }: { id: string }) {
   const location = useLocation();
   const c = useCampaign(id);
-  if (c.isError) return <Notice tone="err">{errorMessage(c.error)}</Notice>;
-  if (c.data === undefined) return <p className="muted">Đang tải…</p>;
-  // EditorForm dựng form một lần từ bản đọc đầu tiên; đọc lại sau đó không ghi đè chữ đang gõ.
-  return <EditorForm base={c.data} targets={pickedTargets(c.data)} autoPreview={wantsPreview(location.state)} />;
+  return (
+    <PageState
+      query={c}
+      label="Đang tải chiến dịch"
+      what="xem chiến dịch"
+      skeleton={{ kind: "lines" }}
+      notFound={{ title: "Không tìm thấy chiến dịch", back: { label: "← Chiến dịch giảm giá", to: LIST } }}
+    >
+      {/* EditorForm dựng form một lần từ bản đọc đầu tiên; đọc lại sau đó không ghi đè chữ đang gõ. */}
+      {(base) => <EditorForm base={base} targets={pickedTargets(base)} autoPreview={wantsPreview(location.state)} />}
+    </PageState>
+  );
 }
 
 export function CampaignEditor() {
   const { id } = useParams();
   // Chờ biết quyền: form khóa hay mở theo promotion.manage, không vẽ form khóa rồi mở ra.
   const perms = usePerms();
-  if (!perms.loaded) return <p className="muted">Đang tải…</p>;
+  if (!perms.loaded) return <LoadingState active label="Đang tải quyền" kind="lines" />;
   return id === undefined ? (
     <EditorForm base={null} targets={[]} autoPreview={false} />
   ) : (

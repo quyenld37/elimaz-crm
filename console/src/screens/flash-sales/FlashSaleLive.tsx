@@ -3,7 +3,7 @@
 // trả, người mua) với thanh chia phần. Màn không hiện tên, SĐT khách. Đang tải hay lỗi không vẽ như số 0.
 import type { FlashItem, FlashLiveItem, FlashSaleStatus } from "../../api";
 import { errorMessage } from "../../app/errors";
-import { Button, DataTable, LoadingState, type DataColumn } from "../../ui";
+import { Button, DataTable, LoadingState, Notice, type DataColumn } from "../../ui";
 import { formatMoney } from "../products/productRules";
 import { barPercents, liveTotals } from "./flashRules";
 import { RetryBox } from "./RetryBox";
@@ -117,8 +117,18 @@ export function FlashSaleLive(o: {
   }
   const t = liveTotals({ items: [...o.live] });
   const byId = new Map(o.live.map((l) => [l.itemId, l]));
+  const stale = o.error !== null && o.error !== undefined;
   return (
     <>
+      {stale && (
+        <Notice
+          tone="err"
+          title="Chưa làm mới được số liệu trực tiếp."
+          action={{ label: "Thử lại", onClick: o.onRetry }}
+        >
+          {errorMessage(o.error)} Đang hiện số liệu đã tải trước đó, đừng dựa vào nó để đóng sớm hay thêm suất.
+        </Notice>
+      )}
       <div className="kpis">
         <Kpi label="Suất" value={t.quantity} />
         {o.status !== "closed" && <Kpi label="Còn trống" value={t.available} />}

@@ -71,10 +71,6 @@
   padding: 0;
   min-width: 0;
 }
-.wc-toast {
-  margin-top: 8px;
-  overflow-wrap: anywhere;
-}
 /* Tên chiến dịch 120 ký tự trong tiêu đề hộp thoại: tối đa hai dòng */
 .wc-dlg .dlg-h h3 {
   display: -webkit-box;

@@ -4,6 +4,7 @@ import type { Coupon } from "../../api";
 import {
   EMPTY_TERMS,
   couponState,
+  changedTerms,
   codesCsv,
   conditionText,
   discountText,
@@ -155,4 +156,16 @@ describe("readTerms: kiểm ô điều khoản, dựng thân gửi", () => {
 
 it("codesCsv: có BOM cho Excel, một mã một dòng", () => {
   expect(codesCsv(["SN-A", "SN-B"])).toBe("﻿Mã\r\nSN-A\r\nSN-B\r\n");
+});
+
+describe("changedTerms: PATCH chỉ gửi trường người dùng đổi (Task 85, 595)", () => {
+  it("không đổi gì thì rỗng; đổi một trường thì chỉ trường đó; giờ không đổi không bị làm tròn gửi lại", () => {
+    const c: Coupon = { ...base, validTo: "2099-11-30T16:59:59Z" };
+    const same = readTerms(termsOf(c)).terms;
+    expect(same).not.toBeNull();
+    if (same === null) return;
+    expect(changedTerms(c, same)).toEqual({});
+    expect(changedTerms(c, { ...same, maxUses: 250 })).toEqual({ maxUses: 250 });
+    expect(changedTerms(c, { ...same, channels: ["facebook"] })).toEqual({ channels: ["facebook"] });
+  });
 });

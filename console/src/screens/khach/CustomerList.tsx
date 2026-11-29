@@ -14,7 +14,15 @@ import { customerQuery, displayPhone, shortDate } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
 import { CreateCustomerDialog } from "./CreateCustomerDialog";
 import { CUSTOMER_TOPIC, useCustomerCounts, usePerms, useTags } from "./customerData";
-import { RETURNS_TAG, SEGMENT_TABS, isSegmentKey, markTail, segmentHint, type CustomerView } from "./customerRules";
+import {
+  RETURNS_TAG,
+  SEGMENT_TABS,
+  isSegmentKey,
+  markTail,
+  receiveReturnText,
+  segmentHint,
+  type CustomerView,
+} from "./customerRules";
 import { DeletedCustomers } from "./DeletedCustomers";
 import { ExportCustomersButton } from "./ExportCustomersButton";
 import { ImportDialog } from "./ImportDialog";
@@ -50,6 +58,9 @@ function Phone({ c, q }: { c: CustomerListItem; q: string }) {
     </>
   );
 }
+
+/** Từ 20% hoàn trở lên tô đỏ (mockup HV19: "Hay hoàn"). */
+const RETURN_WARN_BP = 2000;
 
 type Open = "tags" | "import" | "create" | "segments" | null;
 
@@ -130,6 +141,15 @@ export function CustomerList() {
         ]
       : []),
     { key: "orders", header: "Đơn", align: "right", cell: (r) => r.stats.orderCount },
+    {
+      key: "receive",
+      header: "Nhận / hoàn",
+      cell: (r) => (
+        <span className={r.stats.returnRateBp >= RETURN_WARN_BP ? "k-return-hi" : undefined}>
+          {receiveReturnText(r.stats)}
+        </span>
+      ),
+    },
     { key: "spent", header: "Đã chi", align: "right", cell: (r) => formatMoney(r.stats.totalSpent) },
     {
       key: "last",
@@ -202,6 +222,11 @@ export function CustomerList() {
         onChange={(k) => {
           setView(k === "all" || k === "returns" || k === "deleted" || isSegmentKey(k) ? k : "all");
           setTagId("");
+          // Thẻ Đã xóa gỡ ô tìm khỏi màn: bỏ luôn chữ đã gõ, không để danh sách lọc ngầm khi quay lại.
+          if (k === "deleted") {
+            setQ("");
+            setTypedText("");
+          }
         }}
       />
       {hint !== "" && (
