@@ -3,7 +3,7 @@
 // truy vấn đang mở (src/app/queryClient.ts). Khung vẫn tải và hiện băng báo khi API tạm ngừng (ADR-34).
 import { QueryClientProvider, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { BrowserRouter } from "react-router";
+import { RouterProvider, createBrowserRouter } from "react-router";
 import { getMe } from "../api";
 import { unwrap } from "../app/errors";
 import type { Screen } from "../app/nav";
@@ -14,7 +14,7 @@ import { createRealtimeClient, type RealtimeState } from "../realtime/client";
 import { watchApiLive } from "./apiHealth";
 import { Banner } from "./Banner";
 import { Layout } from "./Layout";
-import { ToastHost } from "../ui";
+import { DialogHost, ToastHost } from "../ui";
 import { RealtimeStateContext } from "./realtimeState";
 
 export interface AppProps {
@@ -26,11 +26,11 @@ export interface AppProps {
 
 export function App({ queryClient, screens = SCREENS }: AppProps) {
   const [qc] = useState(() => queryClient ?? createQueryClient());
+  // Router dạng dữ liệu (Task 568): useUnsavedGuard cần useBlocker, không chạy trong BrowserRouter. Không dùng loader.
+  const [router] = useState(() => createBrowserRouter([{ path: "*", element: <Shell screens={screens} /> }]));
   return (
     <QueryClientProvider client={qc}>
-      <BrowserRouter>
-        <Shell screens={screens} />
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>
   );
 }
@@ -73,6 +73,7 @@ function Shell({ screens }: { screens: readonly Screen[] }) {
         {me.data !== undefined && <AppRoutes screens={screens} grants={grants} />}
       </Layout>
       <ToastHost />
+      <DialogHost />
     </RealtimeStateContext>
   );
 }

@@ -7,9 +7,11 @@ import {
   Banner,
   Button,
   Count,
+  Drawer,
   EmptyState,
   ErrorState,
   ForbiddenState,
+  FormDialog,
   IconButton,
   InfoList,
   LoadingState,
@@ -20,6 +22,8 @@ import {
   Progress,
   STATUS_TONE,
   StatusChip,
+  confirm,
+  confirmDelete,
   toast,
   type StatusDomain,
   type Tone,
@@ -48,6 +52,9 @@ function toneRows(d: StatusDomain): [string, Tone][] {
 export function ComponentGallery() {
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState("");
+  const [form, setForm] = useState(false);
+  const [name, setName] = useState("");
+  const [drawer, setDrawer] = useState(false);
   return (
     <div className="ui-gallery">
       <h1>Bộ component</h1>
@@ -226,6 +233,109 @@ export function ComponentGallery() {
             Toast lỗi
           </Button>
         </div>
+      </section>
+
+      <section aria-labelledby="g-hop">
+        <h2 id="g-hop">6. Hộp thoại</h2>
+        <p className="muted">
+          Esc hoặc bấm nền để đóng (trừ khi đang lưu hay có chữ chưa lưu). Dưới 760px thành tấm trượt từ đáy.
+        </p>
+        <div className="ui-gallery-row">
+          <Button
+            onClick={() => {
+              void confirm({
+                title: "Xác nhận 3 đơn?",
+                body: "Đơn chuyển sang “Đã xác nhận” và giữ hàng trong kho.",
+                confirmLabel: "Xác nhận 3 đơn",
+              }).then((ok) => toast(ok ? "Đã xác nhận" : "Đã hủy"));
+            }}
+          >
+            Xác nhận
+          </Button>
+          <Button
+            onClick={() => {
+              void confirmDelete({
+                title: "Xóa mã THU10?",
+                body: "87 đơn đã dùng mã vẫn giữ giảm giá.",
+                confirmLabel: "Xóa mã",
+              }).then((ok) => toast(ok ? "Đã xóa" : "Không xóa"));
+            }}
+          >
+            Xóa
+          </Button>
+          <Button
+            onClick={() => {
+              void confirmDelete({
+                title: "Xóa vĩnh viễn 200 mã?",
+                body: "Không hoàn tác được.",
+                confirmLabel: "Xóa vĩnh viễn",
+                typeToConfirm: "XOA 200 MA",
+              }).then((ok) => toast(ok ? "Đã xóa" : "Không xóa"));
+            }}
+          >
+            Xóa phải gõ chữ
+          </Button>
+          <Button
+            onClick={() => {
+              setForm(true);
+            }}
+          >
+            Hộp có form
+          </Button>
+          <Button
+            onClick={() => {
+              setDrawer(true);
+            }}
+          >
+            Khung bên
+          </Button>
+        </div>
+        <FormDialog
+          open={form}
+          onClose={() => {
+            setForm(false);
+            setName("");
+          }}
+          title="Thêm nhà cung cấp"
+          submitLabel="Thêm nhà cung cấp"
+          submitDisabledReason={name.trim() === "" ? "Nhập tên nhà cung cấp" : undefined}
+          dirty={name !== ""}
+          onSubmit={() => {
+            toast(`Đã thêm ${name}`);
+            setForm(false);
+            setName("");
+          }}
+        >
+          <label>
+            Tên
+            <input
+              className="ui-dlg-input"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+              }}
+            />
+          </label>
+        </FormDialog>
+        <Drawer
+          open={drawer}
+          onClose={() => {
+            setDrawer(false);
+          }}
+          title="DH0001236 · Trần Thị Thu Hà"
+          footer={
+            <Button size="sm" variant="primary">
+              Xác nhận
+            </Button>
+          }
+        >
+          <InfoList
+            items={[
+              { label: "Thu khách", value: <Money amount={1800000} /> },
+              { label: "Món", value: "4 món" },
+            ]}
+          />
+        </Drawer>
       </section>
 
       <section aria-labelledby="g-trang">
