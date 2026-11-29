@@ -47,7 +47,7 @@ async function chooseFile(dlg: HTMLElement, f = csv()) {
 describe("Nhập bảng kê COD", () => {
   it("tài khoản hãng (đã thu hồi ghi rõ), hai định dạng, gợi ý; Nhập khóa tới khi có tệp", async () => {
     const { dlg } = show();
-    const acc = await within(dlg).findByRole("combobox", { name: /^Tài khoản hãng \*/ });
+    const acc = await within(dlg).findByRole("combobox", { name: /^Tài khoản hãng/ });
     await within(acc).findByRole("option", { name: "Viettel Post — Kho chính" });
     const opts = within(acc)
       .getAllByRole("option")
@@ -73,7 +73,7 @@ describe("Nhập bảng kê COD", () => {
     expect(
       within(dlg)
         .getByText(/BK_VTP_08-14_11\.csv/)
-        .closest(".oitem")?.textContent,
+        .closest(".cod-oitem")?.textContent,
     ).toContain("84 KB");
     fireEvent.change(within(dlg).getByRole("combobox", { name: /^Định dạng/ }), { target: { value: "elimaz_v1" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Nhập" }));
@@ -98,12 +98,13 @@ describe("Nhập bảng kê COD", () => {
     await chooseFile(dlg);
     fireEvent.click(within(dlg).getByRole("button", { name: "Nhập" }));
     const box = await within(dlg).findByText(/Tệp này đã nhập ngày 18\/11/);
-    expect(box.closest(".box")?.textContent).toBe(
+    expect((box.closest(".ui-notice")?.textContent ?? "").replace(/^!/, "")).toBe(
       "Tệp này đã nhập ngày 18/11 (bảng kê SPX — Kho chính, kỳ 01/11–07/11). Không nhập lần hai.Xem bảng kê đó",
     );
     fireEvent.click(within(dlg).getByRole("link", { name: "Xem bảng kê đó" }));
     expect(router.state.location.pathname).toBe(`/cod/statements/${S_CONFIRMED}`);
-    expect(onClose).toHaveBeenCalled();
+    // Hộp thuộc trang danh sách: sang trang bảng kê thì trang đó (và hộp) được gỡ, không cần onClose.
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("tệp không phải .xlsx/.csv hay quá 10 MB: báo ngay, không tải lên", async () => {
@@ -121,7 +122,7 @@ describe("Nhập bảng kê COD", () => {
 
   it("Nhập lại từ dòng lỗi: chọn sẵn tài khoản của bảng kê, hiện lỗi cũ kèm cách sửa", async () => {
     const { dlg } = show({ accountId: ACC_SPX, problem: 'Tệp lỗi: thiếu cột "Tiền thu hộ".' });
-    const acc = await within(dlg).findByRole("combobox", { name: /^Tài khoản hãng \*/ });
+    const acc = await within(dlg).findByRole("combobox", { name: /^Tài khoản hãng/ });
     await waitFor(() => {
       expect(acc).toHaveProperty("value", ACC_SPX);
     });

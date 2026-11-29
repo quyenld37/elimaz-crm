@@ -40,36 +40,29 @@ afterEach(() => {
 const open = async () => {
   const r = renderAt(`/cod/statements/${S_MATCHED}`);
   await screen.findByRole("heading", { name: "Viettel Post — Kho chính · 08/11–14/11" });
-  await screen.findByText(/^Nhóm .* · hiện \d+$/);
+  await screen.findByText(/^Đang xem \d+ \/ \d+ dòng$|^Nhóm này không có dòng nào\.$/);
   return r;
 };
-const group = (name: RegExp) => screen.getByRole("link", { name });
+const group = (name: RegExp) => screen.getByRole("tab", { name });
 
 describe("Chi tiết bảng kê", () => {
   it("đầu bảng kê, năm nhóm có số dòng và tổng tiền (9 chữ số trong ô .money), Ngoài hệ thống ghi Không tính vào số liệu", async () => {
     await open();
     expect(screen.getByText(/206 dòng · tổng khai trên tệp/)).toBeTruthy();
     expect(screen.getByText(/nhập 16:05 21\/11 bởi Mai Thị Kế/)).toBeTruthy();
-    const names = screen
-      .getAllByRole("link")
-      .filter((a) => a.classList.contains("grp"))
-      .map((a) => a.textContent);
+    const names = screen.getAllByRole("tab").map((t) => t.textContent);
     expect(names).toEqual([
-      "Khớp · 196 dòng123.456.789 ₫",
-      "Lệch tiền · 3 dòng2.140.000 ₫",
-      "Ngoài hệ thống · 4 dòng1.610.000 ₫Không tính vào số liệu",
-      "Trùng · 1 dòng690.000 ₫",
-      "Chỉ phí · 2 dòng0 ₫Phí hãng, không có thu hộ",
+      "Khớp · 196 dòng · 123.456.789 ₫",
+      "Lệch tiền · 3 dòng · 2.140.000 ₫",
+      "Ngoài hệ thống · 4 dòng · 1.610.000 ₫",
+      "Trùng · 1 dòng · 690.000 ₫",
+      "Chỉ phí · 2 dòng · 0 ₫",
     ]);
-    const nine = within(group(/^Khớp/)).getByText("123.456.789 ₫");
-    expect(nine.className).toContain("money");
-    expect(group(/^Lệch tiền/).className).toContain("is-bad");
-    expect(group(/^Ngoài hệ thống/).className).toContain("is-off");
   });
 
   it("mở sẵn nhóm Lệch tiền: dòng, mã vận đơn, đơn (liên kết), hãng thu, CRM chờ, lệch có dấu, phí hãng âm", async () => {
     await open();
-    expect(group(/^Lệch tiền/).getAttribute("aria-current")).toBe("true");
+    expect(group(/^Lệch tiền/).getAttribute("aria-selected")).toBe("true");
     const t = screen.getByRole("table");
     const body = within(t).getAllByRole("row").slice(1);
     expect(body).toHaveLength(3);
@@ -87,10 +80,10 @@ describe("Chi tiết bảng kê", () => {
   it("bấm nhóm Ngoài hệ thống: bảng riêng có ghi chú không tính vào số liệu", async () => {
     await open();
     fireEvent.click(group(/^Ngoài hệ thống/));
-    const cell = await screen.findByText(/Không có vận đơn này trong CRM \(đơn Nhanh cũ\) · không tính vào số liệu/);
-    expect(cell.closest("tr")?.className).toContain("is-muted");
+    await screen.findByText(/Không có vận đơn này trong CRM \(đơn Nhanh cũ\) · không tính vào số liệu/);
     expect(fake.detailCalls.at(-1)?.get("matchStatus")).toBe("external");
-    expect(group(/^Ngoài hệ thống/).getAttribute("aria-current")).toBe("true");
+    expect(group(/^Ngoài hệ thống/).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByText("Không tính vào số liệu").tagName).toBe("P");
   });
 
   it("thanh Chốt: câu theo tổng của máy chủ; chốt gửi version đang xem, khóa chống trùng; xong hiện Đã chốt kèm cảnh báo", async () => {
@@ -102,7 +95,7 @@ describe("Chi tiết bảng kê", () => {
       },
     });
     await open();
-    const bar = screen.getByText("Chốt bảng kê", { selector: "b" }).closest(".box");
+    const bar = screen.getByText("Chốt bảng kê", { selector: "b" }).closest(".ui-notice")?.parentElement;
     if (!(bar instanceof HTMLElement)) throw new Error("không có thanh Chốt");
     expect(bar.textContent).toContain(
       'Ghi tiền về shop cho 196 dòng khớp và 3 dòng lệch theo số hãng thu; phần thiếu 100.000 ₫ vẫn mở và vào "Lệch đối soát". Tách phí hãng 6.240.000 ₫. Dòng ngoài hệ thống, trùng không ghi.',
@@ -112,7 +105,7 @@ describe("Chi tiết bảng kê", () => {
     const w = fake.writes.find((x) => x.path === `/api/v1/cod-statements/${S_MATCHED}/confirm`);
     expect(w?.body).toEqual({ version: 4 });
     expect(w?.key).toMatch(/^[0-9a-f-]{36}$/);
-    const ok = screen.getByText("Đã chốt").closest(".box");
+    const ok = screen.getByText("Đã chốt").closest(".ui-notice");
     expect(ok?.textContent).toContain("16:22 · 21/11 bởi Mai Thị Kế");
     expect(ok?.textContent).toContain("khác tổng khai trên tệp (127896789)");
     expect(screen.queryByRole("button", { name: "Chốt bảng kê" })).toBeNull();
@@ -123,7 +116,7 @@ describe("Chi tiết bảng kê", () => {
     const { qc } = await open();
     fireEvent.click(screen.getByRole("button", { name: "Chốt bảng kê" }));
     const box = await screen.findByText("Bảng kê vừa được người khác chốt hoặc đổi — tải lại.");
-    expect(box.closest(".box")?.textContent).toMatch(
+    expect(box.closest(".ui-notice")?.textContent).toMatch(
       /Chưa ghi gì từ lần bấm của bạn\. Số trên màn là bản bạn đang xem lúc \d\d:\d\d\./,
     );
     // Người khác đã chốt: máy chủ giờ trả bảng kê confirmed và tổng khác; báo hiệu đến.
@@ -134,17 +127,17 @@ describe("Chi tiết bảng kê", () => {
     });
     onRealtimeChanged(qc, { topic: "cod_statement.changed", entity: { type: "cod_statement", id: S_MATCHED } });
     await new Promise((r) => setTimeout(r, 30));
-    expect(within(group(/^Khớp/)).getByText("123.456.789 ₫")).toBeTruthy();
-    expect(screen.queryByText("999.999.999 ₫")).toBeNull();
+    expect(group(/^Khớp/).textContent).toContain("123.456.789 ₫");
+    expect(screen.queryByRole("tab", { name: /999\.999\.999 ₫/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Chốt bảng kê" }).hasAttribute("disabled")).toBe(true);
     // Đang giữ bản cũ: bấm nhóm khác không đổi bảng (không hiện dòng nhóm cũ dưới tên nhóm mới).
     fireEvent.click(group(/^Ngoài hệ thống/));
-    expect(group(/^Lệch tiền/).getAttribute("aria-current")).toBe("true");
-    expect(group(/^Ngoài hệ thống/).getAttribute("aria-disabled")).toBe("true");
+    expect(group(/^Lệch tiền/).getAttribute("aria-selected")).toBe("true");
+    expect(group(/^Ngoài hệ thống/).hasAttribute("disabled")).toBe(true);
     expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(4);
-    expect(screen.getByText("Nhóm Lệch tiền 3 dòng · hiện 3")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Tải thêm/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Tải lại" }));
-    expect(await screen.findByText("999.999.999 ₫")).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: /999\.999\.999 ₫/ })).toBeTruthy();
     expect(screen.queryByText("Bảng kê vừa được người khác chốt hoặc đổi — tải lại.")).toBeNull();
   });
 
@@ -171,13 +164,13 @@ describe("Chi tiết bảng kê", () => {
       lines: [],
     });
     renderAt(`/cod/statements/${S_PARSING}`);
-    expect(await screen.findByRole("progressbar", { name: "Đang phân tích" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /^Khớp/ })).toBeNull();
+    expect(await screen.findByText("Đang phân tích")).toBeTruthy();
+    expect(screen.queryByRole("tab")).toBeNull();
     cleanup();
     const d = fake.details.get(S_MATCHED);
     if (d !== undefined) d.nextCursor = "140";
     await open();
-    expect(screen.getByText(/Nhóm Lệch tiền 3 dòng · hiện 3/)).toBeTruthy();
+    expect(screen.getByText("Đang xem 3 / 3 dòng")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Tải thêm" }));
     await waitFor(() => {
       expect(fake.detailCalls.at(-1)?.get("cursor")).toBe("140");

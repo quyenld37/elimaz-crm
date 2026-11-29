@@ -10,7 +10,7 @@ import { PeriodPicker } from "./PeriodPicker";
 import { ReportsPage } from "./ReportsLayout";
 import { PagedReport } from "./PagedReport";
 import { ReloadButton, ReportBanners } from "./ReportBanners";
-import type { VColumn } from "./VirtualTable";
+import type { DataColumn } from "../../ui";
 import { count, dayLabel } from "./format";
 import { STOCK_PAGE, inventoryRunApi, inventoryRunFile, parseMovements, useReportWarehouses } from "./inventoryData";
 import { parsePeriod, periodError, vnToday, writePeriod, type Period } from "./period";
@@ -71,24 +71,26 @@ export function MovementsReport() {
     setSp(next);
   };
 
-  const columns: readonly VColumn<InventoryMovementRow>[] = [
+  const columns: readonly DataColumn<InventoryMovementRow>[] = [
     {
+      key: "SKU",
       header: "SKU",
       cell: (r) => <span title={r.productName}>{r.sku}</span>,
     },
-    { header: "Kho", left: true, cell: (r) => names.get(r.warehouseId) ?? "—" },
-    { header: "Đầu kỳ", cell: (r) => count(r.opening) },
-    { header: "Nhập", cell: (r) => count(r.imported) },
-    { header: "Nhập trả", cell: (r) => count(r.returnedIn) },
-    { header: "Xuất bán", cell: (r) => count(r.sold) },
-    { header: "Xuất khác", cell: (r) => count(r.exportedOther) },
-    { header: "Kiểm kho / điều chỉnh", cell: (r) => signed(r.adjusted) },
-    { header: "Cuối kỳ", bold: true, cell: (r) => count(r.closing) },
+    { key: "Kho", header: "Kho", cell: (r) => names.get(r.warehouseId) ?? "—" },
+    { key: "Đầu kỳ", header: "Đầu kỳ", align: "right", cell: (r) => count(r.opening) },
+    { key: "Nhập", header: "Nhập", align: "right", cell: (r) => count(r.imported) },
+    { key: "Nhập trả", header: "Nhập trả", align: "right", cell: (r) => count(r.returnedIn) },
+    { key: "Xuất bán", header: "Xuất bán", align: "right", cell: (r) => count(r.sold) },
+    { key: "Xuất khác", header: "Xuất khác", align: "right", cell: (r) => count(r.exportedOther) },
+    { key: "Kiểm kho / điều chỉnh", header: "Kiểm kho / điều chỉnh", align: "right", cell: (r) => signed(r.adjusted) },
+    { key: "Cuối kỳ", header: "Cuối kỳ", align: "right", cell: (r) => <b>{count(r.closing)}</b> },
   ];
 
   return (
     <ReportsPage
       title="Tồn và xuất nhập tồn"
+      tab="ton-kho"
       sub={SUB}
       actions={
         <>

@@ -5,106 +5,99 @@
 import { Link } from "react-router";
 import { listCodDiscrepancies, type CodDiscrepancy } from "../../api";
 import { unwrap } from "../../app/errors";
+import { Button, PageHeader } from "../../ui";
 import { discrepanciesKey, usePerms } from "./codData";
 import { carrierLine, discrepancyKind, formatMoney, signedMoney } from "./codRules";
-import { Paged, usePaged } from "./Paged";
+import { PagedTable, usePaged } from "./Paged";
 import "./cod.css";
 
-function Row({ d, canAdjust }: { d: CodDiscrepancy; canAdjust: boolean }) {
-  const kind = discrepancyKind(d);
-  const fromLine = d.kind === "statement_line" && d.statementId !== undefined && d.lineNo !== undefined;
-  const adjustable = canAdjust && d.orderId !== undefined && d.matchStatus !== "external";
-  return (
-    <tr>
-      <td className="lead">
-        <span className="who-c">
-          {d.orderId === undefined ? (
-            <span className="num bold">{d.orderCode ?? d.trackingCode ?? "—"}</span>
-          ) : (
-            <Link className="cell-a num bold" to={`/don/${d.orderId}`}>
-              {d.orderCode ?? "Đơn"}
-            </Link>
-          )}
-          <span className="xs muted num">{carrierLine(d.carrierKey, d.trackingCode)}</span>
-        </span>
-      </td>
-      <td data-label="Loại">
-        <span className="small">
-          {kind}
-          {fromLine && (
-            <>
-              {" · "}
-              <Link to={`/cod/statements/${d.statementId ?? ""}`}>{`bảng kê dòng ${String(d.lineNo)}`}</Link>
-            </>
-          )}
-        </span>
-      </td>
-      <td data-label="CRM chờ" className="r">
-        {d.expectedAmount === undefined ? (
-          <span className="muted">—</span>
-        ) : (
-          <span className="money">{formatMoney(d.expectedAmount)}</span>
-        )}
-      </td>
-      <td data-label="Lệch" className="r">
-        {d.diff === undefined ? (
-          <span className="muted">—</span>
-        ) : (
-          <span className={d.diff < 0 ? "money err-text" : "money"}>{signedMoney(d.diff)}</span>
-        )}
-      </td>
-      <td className="c-act">
-        {adjustable && (
-          <Link className="btn btn-line" to={`/don/${d.orderId ?? ""}`}>
-            Điều chỉnh
-          </Link>
-        )}
-      </td>
-    </tr>
-  );
-}
+const rowKey = (d: CodDiscrepancy, i: number) =>
+  `${d.kind}-${d.statementId ?? ""}-${String(d.lineNo ?? i)}-${d.shipmentId ?? ""}`;
 
 export function DiscrepanciesPage() {
   const perms = usePerms();
+  const canAdjust = perms.can("cash.adjust");
   const paged = usePaged(discrepanciesKey(), (query) => unwrap(listCodDiscrepancies({ query })));
+  // DataTable cần khóa từng dòng; dòng thiếu mã dòng lấy số thứ tự trong danh sách đã tải.
+  const keys = new Map(paged.rows.map((d, i) => [d, rowKey(d, i)] as const));
   return (
     <div className="cod">
-      <div className="page-h">
-        <div>
-          <p className="crumb">Tiền / Lệch đối soát</p>
-          <h1>Lệch đối soát</h1>
-          <p className="sub">Dòng lệch tiền, phần thiếu còn mở, hãng chuyển tiền rồi báo hoàn.</p>
-        </div>
-      </div>
-      <Paged
+      <PageHeader title="Lệch đối soát" crumbs={[{ label: "Tiền COD" }, { label: "Lệch đối soát" }]} />
+      <p className="sub">Dòng lệch tiền, phần thiếu còn mở, hãng chuyển tiền rồi báo hoàn.</p>
+      <PagedTable<CodDiscrepancy>
         paged={paged}
+        caption="Lệch đối soát"
+        rowKey={(d) => keys.get(d) ?? rowKey(d, 0)}
         emptyTitle="Không có lệch đối soát"
         emptyText="Dòng bảng kê lệch tiền, trùng, ngoài hệ thống sau khi chốt sẽ vào đây."
-        countText={(n) => `${String(n)} mục mới nhất`}
-      >
-        <div className="tbl-frame">
-          <table className="tbl cod-t">
-            <thead>
-              <tr>
-                <th>Đơn · mã vận đơn</th>
-                <th>Loại</th>
-                <th className="r">CRM chờ</th>
-                <th className="r">Lệch</th>
-                <th className="c-act" />
-              </tr>
-            </thead>
-            <tbody>
-              {paged.rows.map((d, i) => (
-                <Row
-                  key={`${d.kind}-${d.statementId ?? ""}-${String(d.lineNo ?? i)}-${d.shipmentId ?? ""}`}
-                  d={d}
-                  canAdjust={perms.can("cash.adjust")}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Paged>
+        noun="mục mới nhất"
+        columns={[
+          {
+            key: "order",
+            header: "Đơn · mã vận đơn",
+            cell: (d) => (
+              <span className="who-c">
+                {d.orderId === undefined ? (
+                  <span className="num bold">{d.orderCode ?? d.trackingCode ?? "—"}</span>
+                ) : (
+                  <Link className="cell-a num bold" to={`/don/${d.orderId}`}>
+                    {d.orderCode ?? "Đơn"}
+                  </Link>
+                )}
+                <span className="xs muted num">{carrierLine(d.carrierKey, d.trackingCode)}</span>
+              </span>
+            ),
+          },
+          {
+            key: "kind",
+            header: "Loại",
+            cell: (d) => (
+              <span className="small">
+                {discrepancyKind(d)}
+                {d.kind === "statement_line" && d.statementId !== undefined && d.lineNo !== undefined && (
+                  <>
+                    {" · "}
+                    <Link to={`/cod/statements/${d.statementId}`}>{`bảng kê dòng ${String(d.lineNo)}`}</Link>
+                  </>
+                )}
+              </span>
+            ),
+          },
+          {
+            key: "expected",
+            header: "CRM chờ",
+            align: "right",
+            cell: (d) =>
+              d.expectedAmount === undefined ? (
+                <span className="muted">—</span>
+              ) : (
+                <span className="money">{formatMoney(d.expectedAmount)}</span>
+              ),
+          },
+          {
+            key: "diff",
+            header: "Lệch",
+            align: "right",
+            cell: (d) =>
+              d.diff === undefined ? (
+                <span className="muted">—</span>
+              ) : (
+                <span className={d.diff < 0 ? "money err-text" : "money"}>{signedMoney(d.diff)}</span>
+              ),
+          },
+          {
+            key: "act",
+            header: <span className="sr-only">Thao tác</span>,
+            align: "right",
+            cell: (d) =>
+              canAdjust && d.orderId !== undefined && d.matchStatus !== "external" ? (
+                <Button size="sm" to={`/don/${d.orderId}`}>
+                  Điều chỉnh
+                </Button>
+              ) : null,
+          },
+        ]}
+      />
       <p className="hint">Không có nút "bỏ qua": lệch chỉ đóng khi có bảng kê bù hoặc điều chỉnh COD có lý do.</p>
     </div>
   );

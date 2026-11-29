@@ -4,8 +4,7 @@
 // "Đang phân tích" hiện ở danh sách. Tệp đã nhập → 409 statement_duplicate kèm statementId: câu có ngày, tên, kỳ của
 // bảng kê cũ và nút sang đó. Mọi đường ghi qua useWriteAction (khóa chống trùng giữ nguyên khi gửi lại).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState, type DragEvent } from "react";
-import { Link } from "react-router";
+import { useRef, useState, type DragEvent } from "react";
 import {
   completeUpload,
   createUpload,
@@ -18,9 +17,9 @@ import {
 } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useAbortOnUnmount, useWriteAction } from "../../app/idempotency";
+import { Button, FormDialog, Notice, Select } from "../../ui";
 import { queryKey } from "../../app/queryClient";
 import { xhrPut } from "../products/useUpload";
-import { Dialog } from "../staff/staffData";
 import { headers, reloadCod } from "./codData";
 import {
   ACCEPT,
@@ -64,35 +63,31 @@ interface Uploaded {
 }
 
 /** Câu tệp trùng: đọc bảng kê cũ để có ngày nhập, tên, kỳ. */
-function Duplicate({ id, onOpen }: { id: string; onOpen: () => void }) {
+function Duplicate({ id }: { id: string }) {
   const old = useQuery({
     queryKey: queryKey("cod_statement.changed", "detail", id, "head"),
     queryFn: () => unwrap(getCodStatement({ path: { id }, query: { limit: 1 } })),
   });
   const st = old.data?.statement;
   return (
-    <div className="box box-err small" role="alert">
-      {st === undefined ? (
-        <b>Tệp này đã được nhập trước đó.</b>
-      ) : (
-        <>
-          <b>{`Tệp này đã nhập ngày ${vnDay(st.createdAt)}`}</b>
-          {` (bảng kê ${accountTitle(st)}, kỳ ${periodText(st)}). Không nhập lần hai.`}
-        </>
-      )}
-      <div className="row" style={{ marginTop: 8 }}>
-        <Link className="btn btn-line" to={`/cod/statements/${id}`} onClick={onOpen}>
+    <Notice
+      tone="err"
+      title={st === undefined ? "Tệp này đã được nhập trước đó." : `Tệp này đã nhập ngày ${vnDay(st.createdAt)}`}
+    >
+      {st !== undefined && `(bảng kê ${accountTitle(st)}, kỳ ${periodText(st)}). Không nhập lần hai.`}
+      <span className="dup-act">
+        <Button size="sm" to={`/cod/statements/${id}`}>
           Xem bảng kê đó
-        </Link>
-      </div>
-    </div>
+        </Button>
+      </span>
+    </Notice>
   );
 }
 
 export function ImportDialog({ onClose, put = xhrPut, accountId, problem: first }: ImportDialogProps) {
   const qc = useQueryClient();
   const abort = useAbortOnUnmount();
-  const ids = useId();
+  const input = useRef<HTMLInputElement>(null);
   const [account, setAccount] = useState(accountId ?? "");
   const [format, setFormat] = useState("");
   const [file, setFile] = useState<Uploaded | null>(null);
@@ -196,67 +191,46 @@ export function ImportDialog({ onClose, put = xhrPut, accountId, problem: first 
   const ready = file !== null && chosen !== "" && !forbidden && busy === null && !steps.statement.pending;
 
   return (
-    <Dialog
+    <FormDialog
+      open
       title="Nhập bảng kê COD"
       onClose={onClose}
-      closeButton
-      className="cod-dlg"
-      footer={
-        <>
-          <button type="button" className="btn btn-quiet" onClick={onClose}>
-            Đóng
-          </button>
-          <button
-            type="button"
-            className="btn btn-dark"
-            disabled={!ready}
-            onClick={() => {
-              void submit();
-            }}
-          >
-            Nhập
-          </button>
-        </>
-      }
+      onSubmit={() => {
+        if (ready) void submit();
+      }}
+      submitLabel="Nhập"
+      cancelLabel="Đóng"
+      busy={steps.statement.pending}
+      submitDisabledReason={ready ? undefined : file === null ? "Chọn tệp bảng kê trước" : "Chưa nhập được"}
     >
       {forbidden ? (
-        <div className="box box-err small" role="alert">
-          {TEXT_NO_ACCOUNTS}
-        </div>
+        <Notice tone="err">{TEXT_NO_ACCOUNTS}</Notice>
       ) : (
-        <label className="field">
-          <span>Tài khoản hãng *</span>
-          <span className="select-wrap">
-            <select
-              value={chosen}
-              disabled={accounts.isPending}
-              onChange={(e) => {
-                setAccount(e.currentTarget.value);
-              }}
-            >
-              {items.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {accountLabel(a)}
-                </option>
-              ))}
-            </select>
-          </span>
-          <span className="hint">Mỗi dòng chỉ khớp với vận đơn của đúng tài khoản này.</span>
-        </label>
+        <Select
+          label="Tài khoản hãng"
+          required
+          hint="Mỗi dòng chỉ khớp với vận đơn của đúng tài khoản này."
+          value={chosen}
+          disabled={accounts.isPending}
+          options={items.map((a) => ({ value: a.id, label: accountLabel(a) }))}
+          onChange={setAccount}
+        />
       )}
-      {accounts.isError && !forbidden && (
-        <div className="box box-err small" role="alert">
-          {errorMessage(accounts.error)}
-        </div>
-      )}
-      <div className={over ? "drop is-over" : "drop"} {...dropZone}>
+      {accounts.isError && !forbidden && <Notice tone="err">{errorMessage(accounts.error)}</Notice>}
+      <div className={over ? "cod-drop is-over" : "cod-drop"} {...dropZone}>
         <b>{busy === null ? "Kéo tệp vào đây" : `Đang tải lên ${busy}…`}</b>
         <span className="small muted">Excel (.xlsx) hoặc CSV, tối đa 10 MB, 20.000 dòng</span>
-        <label className="btn btn-line" htmlFor={`${ids}-tep`}>
+        <Button
+          size="sm"
+          disabled={busy !== null}
+          onClick={() => {
+            input.current?.click();
+          }}
+        >
           Chọn tệp
-        </label>
+        </Button>
         <input
-          id={`${ids}-tep`}
+          ref={input}
           type="file"
           accept={ACCEPT}
           hidden
@@ -270,46 +244,34 @@ export function ImportDialog({ onClose, put = xhrPut, accountId, problem: first 
         />
       </div>
       {file !== null && (
-        <div className="oitem">
+        <div className="cod-oitem">
           <span className="grow small">
             <b>{file.name}</b>
             {` · ${sizeText(file.size)} · đã tải lên`}
           </span>
-          <button
-            type="button"
-            className="btn btn-quiet"
+          <Button
+            size="sm"
+            variant="text"
             onClick={() => {
               setFile(null);
             }}
           >
             Bỏ
-          </button>
+          </Button>
         </div>
       )}
-      <label className="field">
-        <span>Định dạng</span>
-        <span className="select-wrap">
-          <select
-            value={format}
-            onChange={(e) => {
-              setFormat(e.currentTarget.value);
-            }}
-          >
-            <option value="">Mặc định của hãng</option>
-            <option value={ELIMAZ_FORMAT}>Mẫu chung ELIMAZ</option>
-          </select>
-        </span>
-        <span className="hint">
-          Hãng đổi mẫu hoặc tài khoản nhập mã tay: dán số vào mẫu chung ELIMAZ (cột ma_van_don, tien_cod,
-          phi_van_chuyen, thuc_nhan; phi_khac, ngay_chuyen tùy chọn).
-        </span>
-      </label>
-      {duplicateOf !== null && <Duplicate id={duplicateOf} onOpen={onClose} />}
-      {problem !== null && (
-        <div className="box box-err small" role="alert">
-          {problem}
-        </div>
-      )}
-    </Dialog>
+      <Select
+        label="Định dạng"
+        hint="Hãng đổi mẫu hoặc tài khoản nhập mã tay: dán số vào mẫu chung ELIMAZ (cột ma_van_don, tien_cod, phi_van_chuyen, thuc_nhan; phi_khac, ngay_chuyen tùy chọn)."
+        value={format}
+        options={[
+          { value: "", label: "Mặc định của hãng" },
+          { value: ELIMAZ_FORMAT, label: "Mẫu chung ELIMAZ" },
+        ]}
+        onChange={setFormat}
+      />
+      {duplicateOf !== null && <Duplicate id={duplicateOf} />}
+      {problem !== null && <Notice tone="err">{problem}</Notice>}
+    </FormDialog>
   );
 }
