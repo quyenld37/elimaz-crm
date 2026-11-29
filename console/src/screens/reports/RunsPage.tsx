@@ -4,12 +4,12 @@
 // chạy dạng bảng. Tự tải lại khi có báo hiệu report.run_finished và mỗi 20 giây (lưới an toàn của 04 mục 6). Hạn tải lấy
 // từ expiresAt của máy chủ.
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
 import type { ReportRun } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useQuery } from "@tanstack/react-query";
 import { listCustomerTags } from "../../api";
 import { tagsKey } from "../khach/customerData";
+import { Button, DataTable, Notice, type DataColumn } from "../../ui";
 import { ReportsPage } from "./ReportsLayout";
 import { markSeen } from "./ExportsNavCount";
 import { count } from "./format";
@@ -56,47 +56,65 @@ function DownloadButton({ run, def }: { run: ReportRun; def: FamilyDef }) {
   };
   return (
     <>
-      <button type="button" className="btn btn-line" disabled={busy} onClick={go}>
+      <Button size="sm" loading={busy} loadingLabel="Đang lấy đường dẫn…" onClick={go}>
         Tải về
-      </button>
+      </Button>
       {err !== null && <p className="field-err">{err}</p>}
     </>
   );
 }
 
-function RunRow({ run, def, tags }: { run: ReportRun; def: FamilyDef; tags: ReadonlyMap<string, string> }) {
-  const scope = scopeText(run, tags);
-  return (
-    <tr>
-      <td>{reportName(run)}</td>
-      <td className="l">{scope}</td>
-      <td className="l">
-        <span className="nm" title={run.requestedByName}>
-          {run.requestedByName}
-        </span>
-      </td>
-      <td className="l">
-        <span>{statusText(run)}</span>
-        {run.status === "ready" && run.truncated && run.rowCount !== undefined && (
-          <span className="small muted block">{`Đã cắt ở ${count(run.rowCount)} dòng`}</span>
-        )}
-      </td>
-      <td>{run.rowCount === undefined ? "—" : count(run.rowCount)}</td>
-      <td className="l">
-        {run.status === "queued" || run.status === "running" || run.status === "failed"
+function columnsOf(def: FamilyDef, tags: ReadonlyMap<string, string>): readonly DataColumn<ReportRun>[] {
+  return [
+    { key: "report", header: "Báo cáo", cell: (run) => reportName(run) },
+    { key: "scope", header: def.scopeHeader, cell: (run) => scopeText(run, tags) },
+    {
+      key: "by",
+      header: "Người tạo",
+      truncate: true,
+      cell: (run) => <span title={run.requestedByName}>{run.requestedByName}</span>,
+    },
+    {
+      key: "status",
+      header: "Trạng thái",
+      cell: (run) => (
+        <>
+          <span>{statusText(run)}</span>
+          {run.status === "ready" && run.truncated && run.rowCount !== undefined && (
+            <span className="small muted block">{`Đã cắt ở ${count(run.rowCount)} dòng`}</span>
+          )}
+        </>
+      ),
+    },
+    {
+      key: "rows",
+      header: "Số dòng",
+      align: "right",
+      cell: (run) => (run.rowCount === undefined ? "—" : count(run.rowCount)),
+    },
+    {
+      key: "expires",
+      header: "Hạn tải",
+      cell: (run) =>
+        run.status === "queued" || run.status === "running" || run.status === "failed"
           ? "—"
-          : stampText(run.expiresAt)}
-      </td>
-      <td className="l">
-        {run.status === "ready" && run.format === "xlsx" && <DownloadButton run={run} def={def} />}
-        {run.status === "ready" && run.format === "json" && (
-          <Link className="btn btn-line" to={viewPath(run)}>
-            Xem
-          </Link>
-        )}
-      </td>
-    </tr>
-  );
+          : stampText(run.expiresAt),
+    },
+    {
+      key: "act",
+      header: "Thao tác",
+      cell: (run) => (
+        <>
+          {run.status === "ready" && run.format === "xlsx" && <DownloadButton run={run} def={def} />}
+          {run.status === "ready" && run.format === "json" && (
+            <Button size="sm" to={viewPath(run)}>
+              Xem
+            </Button>
+          )}
+        </>
+      ),
+    },
+  ];
 }
 
 function Group({ def, tags }: { def: FamilyDef; tags: ReadonlyMap<string, string> }) {
@@ -107,62 +125,43 @@ function Group({ def, tags }: { def: FamilyDef; tags: ReadonlyMap<string, string
       <h2>{def.title}</h2>
       {list.isPending && <p className="muted">Đang tải danh sách…</p>}
       {list.isError && (
-        <div className="box box-err stack-sm" role="alert">
-          <b>Không tải được danh sách tệp xuất.</b>
-          <p className="small">{errorMessage(list.error)}</p>
-          <div className="row">
-            <button
-              type="button"
-              className="btn btn-line"
-              onClick={() => {
-                void list.refetch();
-              }}
-            >
-              Thử lại
-            </button>
-          </div>
-        </div>
+        <Notice
+          tone="err"
+          title="Không tải được danh sách tệp xuất."
+          action={{
+            label: "Thử lại",
+            onClick: () => {
+              void list.refetch();
+            },
+          }}
+        >
+          {errorMessage(list.error)}
+        </Notice>
       )}
       {list.isSuccess && runs.length === 0 && (
-        <div className="box box-info stack-sm">
-          <b>Chưa có tệp xuất nào</b>
-          <p className="small">Bấm "Xuất Excel" trên một màn báo cáo; tệp sẽ hiện ở đây.</p>
-        </div>
+        <Notice tone="info" title="Chưa có tệp xuất nào">
+          Bấm "Xuất Excel" trên một màn báo cáo; tệp sẽ hiện ở đây.
+        </Notice>
       )}
       {runs.length > 0 && (
-        <div className="rt-frame scroll-x">
-          <table className="rt" aria-label={def.title}>
-            <thead>
-              <tr>
-                <th>Báo cáo</th>
-                <th className="l">{def.scopeHeader}</th>
-                <th className="l">Người tạo</th>
-                <th className="l">Trạng thái</th>
-                <th>Số dòng</th>
-                <th className="l">Hạn tải</th>
-                <th className="l">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runs.map((r) => (
-                <RunRow key={r.id} run={r} def={def} tags={tags} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable<ReportRun>
+          caption={def.title}
+          columns={columnsOf(def, tags)}
+          rows={runs}
+          rowKey={(r) => r.id}
+        />
       )}
       {list.hasNextPage && (
         <div className="row">
-          <button
-            type="button"
-            className="btn btn-line"
-            disabled={list.isFetchingNextPage}
+          <Button
+            loading={list.isFetchingNextPage}
+            loadingLabel="Đang tải thêm…"
             onClick={() => {
               void list.fetchNextPage();
             }}
           >
             Tải thêm
-          </button>
+          </Button>
         </div>
       )}
     </section>
@@ -182,7 +181,7 @@ export function RunsPage() {
     markSeen(new Date());
   }, []);
   return (
-    <ReportsPage title="Tệp xuất" sub={SUB}>
+    <ReportsPage title="Tệp xuất" sub={SUB} underReports>
       {groups.map((d) => (
         <Group key={d.family} def={d} tags={tagNames} />
       ))}

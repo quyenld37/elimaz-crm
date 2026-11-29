@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Lệch đối soát và Quá hạn chưa có tiền (mockup docs/mockups/m3/doi-soat-cod.html trạng thái E, F; HV32; TI05).
+// Lệch đối soát và Chưa chuyển tiền (Task 574: tên mới của "Quá hạn chưa có tiền") (mockup docs/mockups/m3/doi-soat-cod.html trạng thái E, F; HV32; TI05).
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ORDER, S_MATCHED, SHIP, grantsOf, installFake, renderAt, type Fake } from "./codTestkit";
@@ -115,8 +115,8 @@ describe("Lệch đối soát", () => {
   });
 });
 
-describe("Quá hạn chưa có tiền", () => {
-  it("đơn, hãng, ngày giao kèm số ngày đỏ, hãng đang giữ 9 chữ số", async () => {
+describe("Chưa chuyển tiền", () => {
+  it("đơn, hãng, ngày giao kèm số ngày và nhãn Chưa chuyển / Chậm chuyển tiền, hãng đang giữ 9 chữ số", async () => {
     fake.overdue = [
       {
         shipmentId: SHIP,
@@ -128,19 +128,33 @@ describe("Quá hạn chưa có tiền", () => {
         carrierHolding: 112_450_000,
         days: 19,
       },
+      {
+        shipmentId: `${SHIP}-2`,
+        orderCode: "DH0000999",
+        carrierKey: "spx",
+        trackingCode: "SPX999",
+        deliveredAt: "2026-10-20T05:00:00Z",
+        carrierHolding: 5_000,
+        days: 31,
+      },
     ];
     renderAt("/cod/overdue");
     const row = (await screen.findByText("DH0001001")).closest("tr");
     if (row === null) throw new Error("không có dòng");
     expect(within(row).getByText("Viettel Post · 1234567812345")).toBeTruthy();
-    expect(within(row).getByText("19 ngày").className).toContain("err-text");
     expect(row.textContent).toContain("03/11 · 19 ngày");
+    // Dưới 30 ngày: "Chưa chuyển tiền"; từ 30 ngày: "Chậm chuyển tiền".
+    expect(within(row).getByText("Chưa chuyển tiền")).toBeTruthy();
+    const late = (await screen.findByText("DH0000999")).closest("tr");
+    if (late === null) throw new Error("không có dòng chậm");
+    expect(within(late).getByText("Chậm chuyển tiền").className).toContain("ui-chip-danger");
+    expect(within(row).queryByText("Chậm chuyển tiền")).toBeNull();
     expect(within(row).getByText("112.450.000 ₫").className).toContain("money");
   });
 
   it("0 dòng: câu rỗng của mockup; API lỗi: hộp lỗi", async () => {
     renderAt("/cod/overdue");
-    expect(await screen.findByText("Không có đơn quá hạn chưa có tiền")).toBeTruthy();
+    expect(await screen.findByText("Không có đơn chưa chuyển tiền")).toBeTruthy();
     expect(screen.getByText("Đơn giao quá 14 ngày mà hãng chưa chuyển tiền sẽ vào đây.")).toBeTruthy();
     cleanup();
     fake.failReads = [/overdue$/];

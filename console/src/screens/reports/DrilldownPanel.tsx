@@ -9,6 +9,7 @@ import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
 import { LABEL_TEXT } from "../don/labels";
+import { Button, DataTable, IconButton, Notice, type DataColumn } from "../../ui";
 import { MoreBar } from "../ma-giam-gia/MoreBar";
 import { METRIC_TITLE, basisText, cellTitle, channelName, type Cell } from "./cells";
 import { count, periodText, vnd } from "./format";
@@ -41,38 +42,6 @@ export interface DrilldownPanelProps {
 }
 
 type PageResult = SalesOrdersDrilldown | "busy";
-
-function Row({ r, completed }: { r: SalesOrdersDrilldownItem; completed: boolean }) {
-  const at = completed ? (r.completedAt ?? r.placedAt) : r.placedAt;
-  return (
-    <tr>
-      <td>
-        <Link className="cell-a" to={`/don/${encodeURIComponent(r.orderId)}`}>
-          {r.code}
-        </Link>
-      </td>
-      <td className="l">{r.customerCode ?? "—"}</td>
-      <td className="l">{at === undefined ? "—" : shortTime(at)}</td>
-      <td className="l">{LABEL_TEXT[r.statusLabel]}</td>
-      <td className="l">{channelName(r.channel)}</td>
-      <td className="l">
-        {r.careByName === undefined || r.careByName === "" ? (
-          <span className="nm muted">Chưa phân công</span>
-        ) : (
-          <span className="nm" title={r.careByName}>
-            {r.careByName}
-          </span>
-        )}
-      </td>
-      <td>
-        <span className="money">{vnd(r.goodsAmount)}</span>
-      </td>
-      <td>
-        <span className="money">{vnd(r.shippingFeeCharged)}</span>
-      </td>
-    </tr>
-  );
-}
 
 export function DrilldownPanel({
   cell,
@@ -107,6 +76,48 @@ export function DrilldownPanel({
     getNextPageParam: (last) => (last === "busy" ? undefined : last.nextCursor),
   });
 
+  const columns: DataColumn<SalesOrdersDrilldownItem>[] = [
+    {
+      key: "code",
+      header: "Mã đơn",
+      cell: (r) => (
+        <Link className="cell-a" to={`/don/${encodeURIComponent(r.orderId)}`}>
+          {r.code}
+        </Link>
+      ),
+    },
+    { key: "customer", header: "Mã khách", cell: (r) => r.customerCode ?? "—" },
+    {
+      key: "at",
+      header: completed ? "Hoàn tất lúc" : "Lên lúc",
+      cell: (r) => {
+        const at = completed ? (r.completedAt ?? r.placedAt) : r.placedAt;
+        return at === undefined ? "—" : shortTime(at);
+      },
+    },
+    { key: "status", header: "Trạng thái", cell: (r) => LABEL_TEXT[r.statusLabel] },
+    { key: "channel", header: "Kênh", cell: (r) => channelName(r.channel) },
+    {
+      key: "care",
+      header: "Phụ trách",
+      truncate: true,
+      cell: (r) =>
+        r.careByName === undefined || r.careByName === "" ? (
+          <span className="nm muted">Chưa phân công</span>
+        ) : (
+          <span className="nm" title={r.careByName}>
+            {r.careByName}
+          </span>
+        ),
+    },
+    { key: "goods", header: "Tiền hàng", align: "right", cell: (r) => <span className="money">{vnd(r.goodsAmount)}</span> },
+    {
+      key: "ship",
+      header: "Ship",
+      align: "right",
+      cell: (r) => <span className="money">{vnd(r.shippingFeeCharged)}</span>,
+    },
+  ];
   const first = q.data?.pages[0];
   const pages = q.data?.pages.filter((p): p is SalesOrdersDrilldown => p !== "busy") ?? [];
   const items = pages.flatMap((p) => p.items);
@@ -115,9 +126,11 @@ export function DrilldownPanel({
 
   return (
     <aside className="dd-panel" aria-label="Danh sách chi tiết">
-      <button type="button" className="btn btn-quiet dd-back" onClick={onClose}>
-        ← {backLabel}
-      </button>
+      <span className="dd-back">
+        <Button variant="text" onClick={onClose}>
+          ← {backLabel}
+        </Button>
+      </span>
       <div className="dd-h">
         <div className="grow">
           <h3>{total === undefined ? title : `${title} · ${count(total)} đơn`}</h3>
@@ -126,52 +139,34 @@ export function DrilldownPanel({
             {filterNote === undefined ? "" : ` · ${filterNote}`}
           </p>
         </div>
-        <button type="button" className="ibtn dd-close" aria-label="Đóng" onClick={onClose}>
-          ✕
-        </button>
+        <span className="dd-close">
+          <IconButton variant="text" label="Đóng" icon="✕" onClick={onClose} />
+        </span>
       </div>
       {q.isPending && <p className="muted">Đang tải danh sách…</p>}
       {q.isError && (
-        <div className="box box-err stack-sm">
-          <b>Không tải được danh sách.</b>
-          <p className="small">{errorMessage(q.error)}</p>
-          <div className="row">
-            <button
-              type="button"
-              className="btn btn-line"
-              onClick={() => {
-                void q.refetch();
-              }}
-            >
-              Thử lại
-            </button>
-          </div>
-        </div>
+        <Notice
+          tone="err"
+          title="Không tải được danh sách."
+          action={{
+            label: "Thử lại",
+            onClick: () => {
+              void q.refetch();
+            },
+          }}
+        >
+          {errorMessage(q.error)}
+        </Notice>
       )}
-      {first === "busy" && <p className="box box-info small">{TEXT_DRILL_BUSY}</p>}
+      {first === "busy" && <Notice tone="info">{TEXT_DRILL_BUSY}</Notice>}
       {total !== undefined && items.length === 0 && <p className="muted">{TEXT_DRILL_EMPTY}</p>}
       {items.length > 0 && (
-        <div className="rt-frame scroll-x">
-          <table className="rt">
-            <thead>
-              <tr>
-                <th>Mã đơn</th>
-                <th className="l">Mã khách</th>
-                <th className="l">{completed ? "Hoàn tất lúc" : "Lên lúc"}</th>
-                <th className="l">Trạng thái</th>
-                <th className="l">Kênh</th>
-                <th className="l">Phụ trách</th>
-                <th>Tiền hàng</th>
-                <th>Ship</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((r) => (
-                <Row key={r.orderId} r={r} completed={completed} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable<SalesOrdersDrilldownItem>
+          caption="Danh sách đơn của ô"
+          columns={columns}
+          rows={items}
+          rowKey={(r) => r.orderId}
+        />
       )}
       {total !== undefined && items.length > 0 && (
         <MoreBar

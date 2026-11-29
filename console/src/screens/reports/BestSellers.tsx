@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { getSalesBestSellers, type SalesBestSellerRow, type SalesBestSellersReport } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
+import { Button, DataTable, EmptyState, Segmented, type DataColumn } from "../../ui";
 import { ExportButton } from "./ExportButton";
 import { ReportBanners } from "./ReportBanners";
 import { ReportPeriodPicker, SalesReportPage } from "./SalesReportPage";
@@ -35,43 +36,32 @@ function Name({ text }: { text: string }) {
 
 function BestTable({ rows, level }: { rows: readonly SalesBestSellerRow[]; level: Level }) {
   const sku = level === "sku";
+  const cols: DataColumn<SalesBestSellerRow & { rank: number }>[] = [
+    { key: "rank", header: "#", align: "right", cell: (r) => r.rank },
+    ...(sku ? [{ key: "sku", header: "SKU", cell: (r: SalesBestSellerRow) => r.sku ?? "—" }] : []),
+    { key: "name", header: sku ? "Tên" : "Mẫu", truncate: true, cell: (r) => <Name text={r.name} /> },
+    ...(sku
+      ? [
+          {
+            key: "variant",
+            header: "Màu / size",
+            cell: (r: SalesBestSellerRow) =>
+              [r.color, r.size].filter((x) => x !== undefined && x !== "").join(" / ") || "—",
+          },
+        ]
+      : []),
+    { key: "qty", header: "Số lượng", align: "right", cell: (r) => count(r.quantity) },
+    { key: "orders", header: "Số đơn", align: "right", cell: (r) => count(r.orders) },
+    { key: "goods", header: "Doanh số", align: "right", cell: (r) => <span className="money">{vnd(r.goodsAmount)}</span> },
+    { key: "ret", header: "Hàng khách trả", align: "right", cell: (r) => count(r.returnedQuantity) },
+  ];
   return (
-    <div className="rt-frame scroll-x">
-      <table className="rt" aria-label="Bán chạy">
-        <thead>
-          <tr>
-            <th>#</th>
-            {sku && <th className="l">SKU</th>}
-            <th className="l">{sku ? "Tên" : "Mẫu"}</th>
-            {sku && <th className="l">Màu / size</th>}
-            <th>Số lượng</th>
-            <th>Số đơn</th>
-            <th>Doanh số</th>
-            <th>Hàng khách trả</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={`${r.productId}|${r.variantId ?? ""}`}>
-              <td>{i + 1}</td>
-              {sku && <td className="l">{r.sku ?? "—"}</td>}
-              <td className="l">
-                <Name text={r.name} />
-              </td>
-              {sku && (
-                <td className="l">{[r.color, r.size].filter((x) => x !== undefined && x !== "").join(" / ") || "—"}</td>
-              )}
-              <td>{count(r.quantity)}</td>
-              <td>{count(r.orders)}</td>
-              <td>
-                <span className="money">{vnd(r.goodsAmount)}</span>
-              </td>
-              <td>{count(r.returnedQuantity)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable<SalesBestSellerRow & { rank: number }>
+      caption="Bán chạy"
+      columns={cols}
+      rows={rows.map((r, i) => ({ ...r, rank: i + 1 }))}
+      rowKey={(r) => `${r.productId}|${r.variantId ?? ""}`}
+    />
   );
 }
 
@@ -134,46 +124,35 @@ export function BestSellers() {
   const unit = level === "sku" ? "SKU" : "mẫu";
 
   return (
-    <SalesReportPage title="Bán chạy" sub={SUB} rep={rep} exp={exp} periodBad={bad !== null}>
+    <SalesReportPage title="Bán chạy" tab="ban-chay" sub={SUB} rep={rep} exp={exp} periodBad={bad !== null}>
       <ReportPeriodPicker rp={rp} disabled={loading} />
       <div className="rep-f">
-        <div className="field">
-          <span>Xem theo</span>
-          <div className="row" role="group" aria-label="Xem theo">
-            {(["sku", "product"] as const).map((l) => (
-              <button
-                key={l}
-                type="button"
-                className="toggle"
-                aria-pressed={level === l}
-                onClick={() => {
-                  update((n) => {
-                    n.set("xem", l);
-                  });
-                }}
-              >
-                {l === "sku" ? "SKU" : "Mẫu"}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="field">
-          <label htmlFor="rp-best-basis">Tính trên</label>
-          <span className="select-wrap">
-            <select
-              id="rp-best-basis"
-              value={basis}
-              onChange={(e) => {
-                update((n) => {
-                  n.set("tinh", parseBasis(e.target.value));
-                });
-              }}
-            >
-              <option value="placed">Đơn lên chưa hủy</option>
-              <option value="delivered">Đơn thành công</option>
-            </select>
-          </span>
-        </div>
+        <Segmented
+          label="Xem theo"
+          value={level}
+          options={[
+            { value: "sku", label: "SKU" },
+            { value: "product", label: "Mẫu" },
+          ]}
+          onChange={(v) => {
+            update((n) => {
+              n.set("xem", parseLevel(v));
+            });
+          }}
+        />
+        <Segmented
+          label="Tính trên"
+          value={basis}
+          options={[
+            { value: "placed", label: "Đơn lên chưa hủy" },
+            { value: "delivered", label: "Đơn thành công" },
+          ]}
+          onChange={(v) => {
+            update((n) => {
+              n.set("tinh", parseBasis(v));
+            });
+          }}
+        />
       </div>
       <ReportBanners rep={rep} failedHint="Thu hẹp kỳ, rồi bấm Tải lại." />
       {shown !== null && rep.updatedAt !== null && (
@@ -188,10 +167,7 @@ export function BestSellers() {
             </span>
           </div>
           {shown.rows.length === 0 ? (
-            <div className="empty">
-              <h2>{TEXT_EMPTY}</h2>
-              <p className="muted">Chọn kỳ khác hoặc đổi sang &quot;Đơn lên chưa hủy&quot;.</p>
-            </div>
+            <EmptyState title={TEXT_EMPTY} text="Chọn kỳ khác hoặc đổi sang &quot;Đơn lên chưa hủy&quot;." />
           ) : (
             <>
               <BestTable rows={shown.rows} level={level} />
@@ -246,9 +222,9 @@ function BestBar({ shown, total, unit, busy, onMore, exportButton }: BarProps) {
   return (
     <div className="more">
       <span>{`Đang hiện ${count(shown)} dòng đầu / ${count(total)} ${unit} có bán trong kỳ`}</span>
-      <button type="button" className="btn btn-quiet" disabled={busy} onClick={onMore}>
+      <Button variant="text" loading={busy} loadingLabel="Đang tải thêm…" onClick={onMore}>
         {`Xem thêm (tới ${String(MAX_LIMIT)} dòng)`}
-      </button>
+      </Button>
     </div>
   );
 }

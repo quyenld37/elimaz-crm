@@ -1,8 +1,7 @@
-// Khung chung của ba danh sách COD (bảng kê, lệch đối soát, quá hạn): đọc theo trang bằng con trỏ, trạng thái đang tải,
-// lỗi API (không vẽ như rỗng), rỗng, và nút Tải thêm. Còn nextCursor thì chưa coi là hết.
+// Khung chung của ba danh sách COD (bảng kê, lệch đối soát, quá hạn): đọc theo trang bằng con trỏ, dựng bằng DataTable
+// của src/ui (đang tải, lỗi API không vẽ như rỗng, rỗng, "Tải thêm"). Còn nextCursor thì chưa coi là hết.
 import { useInfiniteQuery, type QueryKey } from "@tanstack/react-query";
-import type { ReactNode } from "react";
-import { errorMessage } from "../../app/errors";
+import { DataTable, type DataColumn } from "../../ui";
 import { PAGE } from "./codRules";
 
 interface Page<T> {
@@ -21,52 +20,44 @@ export function usePaged<T>(key: QueryKey, fetch: (q: { limit: number; cursor?: 
   return { list, rows: list.data?.pages.flatMap((p) => p.items) ?? [] };
 }
 
-export interface PagedProps<T> {
+export interface PagedTableProps<T> {
   paged: ReturnType<typeof usePaged<T>>;
+  caption: string;
+  columns: readonly DataColumn<T>[];
+  rowKey: (row: T) => string;
   /** Tiêu đề và câu của trạng thái rỗng. */
   emptyTitle: string;
   emptyText: string;
-  /** Chữ cạnh nút Tải thêm, theo số dòng đã tải. */
-  countText: (n: number) => string;
-  children: ReactNode;
+  /** Danh từ ghi cạnh số dòng đã tải ("đơn", "bảng kê mới nhất"). */
+  noun: string;
 }
 
-export function Paged<T>({ paged, emptyTitle, emptyText, countText, children }: PagedProps<T>) {
+export function PagedTable<T>({ paged, caption, columns, rowKey, emptyTitle, emptyText, noun }: PagedTableProps<T>) {
   const { list, rows } = paged;
-  if (list.isPending) return <p className="muted">Đang tải…</p>;
-  if (list.isError && list.data === undefined) {
-    return (
-      <div className="box box-err" role="alert">
-        {errorMessage(list.error)}
-      </div>
-    );
-  }
-  if (rows.length === 0) {
-    return (
-      <div className="empty">
-        <h2>{emptyTitle}</h2>
-        <p className="small muted">{emptyText}</p>
-      </div>
-    );
-  }
+  const failed = list.isError && list.data === undefined;
   return (
-    <>
-      {children}
-      {list.hasNextPage && (
-        <div className="more">
-          <span>{countText(rows.length)}</span>
-          <button
-            type="button"
-            className="btn btn-line"
-            disabled={list.isFetchingNextPage}
-            onClick={() => {
-              void list.fetchNextPage();
-            }}
-          >
-            Tải thêm
-          </button>
-        </div>
-      )}
-    </>
+    <DataTable
+      caption={caption}
+      columns={columns}
+      rows={list.isPending || failed ? undefined : rows}
+      rowKey={rowKey}
+      loading={list.isPending}
+      loadingLabel="Đang tải"
+      error={failed ? list.error : undefined}
+      onRetry={() => {
+        void list.refetch();
+      }}
+      empty={{ title: emptyTitle, text: emptyText }}
+      more={{
+        shown: rows.length,
+        hasMore: list.hasNextPage,
+        noun,
+        step: PAGE,
+        loading: list.isFetchingNextPage,
+        onMore: () => {
+          void list.fetchNextPage();
+        },
+      }}
+    />
   );
 }

@@ -2,9 +2,9 @@
 // HV30). Mới nhất trước, tải thêm theo con trỏ. Máy chủ đọc tệp, khớp dòng chạy nền: dòng "Đang phân tích" đổi theo báo
 // hiệu cod_statement.changed (khóa truy vấn theo chủ đề). Lỗi tệp hiện câu tiếng Việt và "Nhập lại".
 import { useState } from "react";
-import { Link } from "react-router";
 import { listCodStatements, type CodStatement } from "../../api";
 import { unwrap } from "../../app/errors";
+import { Button, PageHeader, StatusChip } from "../../ui";
 import { listKey, usePerms } from "./codData";
 import {
   accountTitle,
@@ -17,31 +17,21 @@ import {
   statusView,
 } from "./codRules";
 import { ImportDialog, type PutFile } from "./ImportDialog";
-import { Paged, usePaged } from "./Paged";
+import { PagedTable, usePaged } from "./Paged";
 import "./cod.css";
 
-/** Ô trạng thái: chip; đang phân tích thêm thanh chạy; lỗi tệp thêm câu lỗi. */
+/** Ô trạng thái: nhãn theo bảng tông của src/ui; lỗi tệp thêm câu lỗi dưới nhãn. */
 export function StatusCell({ st }: { st: CodStatement }) {
   const v = statusView(st);
-  if (v.tone === "busy") {
-    return (
-      <span className="st-busy">
-        <span className="chip">{v.text}</span>
-        <span className="bar" role="progressbar" aria-label={v.text} aria-busy="true">
-          <i />
-        </span>
-      </span>
-    );
-  }
-  if (v.tone === "err") {
+  if (st.status === "parse_failed") {
     return (
       <span className="st-err">
-        <span className="chip chip-err">{v.text}</span>
+        <StatusChip tone={v.tone}>{v.text}</StatusChip>
         <span className="xs err-text">{parseErrorText(st.parseError)}</span>
       </span>
     );
   }
-  return <span className={v.tone === "ok" ? "chip chip-ok" : "chip chip-dark"}>{v.text}</span>;
+  return <StatusChip tone={v.tone}>{v.text}</StatusChip>;
 }
 
 interface Reimport {
@@ -52,27 +42,27 @@ interface Reimport {
 function Action({ st, canImport, onReimport }: { st: CodStatement; canImport: boolean; onReimport: () => void }) {
   if (isWorking(st)) {
     return (
-      <button type="button" className="btn btn-quiet" disabled>
+      <Button size="sm" variant="text" disabled>
         Xem
-      </button>
+      </Button>
     );
   }
   if (st.status === "parse_failed") {
     return canImport ? (
-      <button type="button" className="btn btn-line" onClick={onReimport}>
+      <Button size="sm" onClick={onReimport}>
         Nhập lại
-      </button>
+      </Button>
     ) : null;
   }
   const href = `/cod/statements/${st.id}`;
   return st.status === "matched" ? (
-    <Link className="btn btn-dark" to={href}>
+    <Button size="sm" variant="primary" to={href}>
       Xem và chốt
-    </Link>
+    </Button>
   ) : (
-    <Link className="btn btn-quiet" to={href}>
+    <Button size="sm" variant="text" to={href}>
       Xem
-    </Link>
+    </Button>
   );
 }
 
@@ -84,91 +74,81 @@ export function StatementsPage({ put }: { put?: PutFile }) {
 
   return (
     <div className="cod">
-      <div className="page-h">
-        <div>
-          <p className="crumb">Tiền / Đối soát COD</p>
-          <h1>Đối soát COD</h1>
-          <p className="sub">
-            Bảng kê tiền thu hộ của hãng: nhập tệp, CRM tự khớp từng dòng theo mã vận đơn và tài khoản hãng, kế toán
-            chốt.
-          </p>
-        </div>
-        {canImport && (
-          <button
-            type="button"
-            className="btn btn-dark"
-            onClick={() => {
-              setDialog("new");
-            }}
-          >
-            Nhập bảng kê
-          </button>
-        )}
-      </div>
-      <Paged
+      <PageHeader
+        title="Đối soát COD"
+        crumbs={[{ label: "Tiền COD" }, { label: "Đối soát COD" }]}
+        actions={
+          canImport ? (
+            <Button
+              variant="primary"
+              onClick={() => {
+                setDialog("new");
+              }}
+            >
+              Nhập bảng kê
+            </Button>
+          ) : undefined
+        }
+      />
+      <p className="sub">
+        Bảng kê tiền thu hộ của hãng: nhập tệp, CRM tự khớp từng dòng theo mã vận đơn và tài khoản hãng, kế toán chốt.
+      </p>
+      <PagedTable<CodStatement>
         paged={paged}
+        caption="Bảng kê COD"
+        rowKey={(st) => st.id}
         emptyTitle="Chưa có bảng kê nào"
         emptyText="Nhập tệp bảng kê tiền thu hộ của hãng để CRM tự khớp theo mã vận đơn."
-        countText={(n) => `${String(n)} bảng kê mới nhất`}
-      >
-        <div className="tbl-frame">
-          <table className="tbl cod-t">
-            <thead>
-              <tr>
-                <th>Bảng kê</th>
-                <th>Kỳ</th>
-                <th className="r">Dòng</th>
-                <th className="r">Tổng khai trên tệp</th>
-                <th>Trạng thái</th>
-                <th className="c-act" />
-              </tr>
-            </thead>
-            <tbody>
-              {paged.rows.map((st) => {
-                const counted = !isWorking(st) && st.status !== "parse_failed";
-                return (
-                  <tr key={st.id} className={st.status === "parse_failed" ? "is-err" : undefined}>
-                    <td className="lead">
-                      <div className="who-c">
-                        <b>{accountTitle(st)}</b>
-                        <span className="xs muted">{importedText(st)}</span>
-                      </div>
-                    </td>
-                    <td data-label="Kỳ">
-                      <span className="small num">{periodText(st)}</span>
-                    </td>
-                    <td data-label="Dòng" className="r num">
-                      {counted ? String(st.lineCount) : "—"}
-                    </td>
-                    <td data-label="Tổng khai trên tệp" className="r">
-                      {st.declaredTotal === undefined ? (
-                        <span className="small muted">—</span>
-                      ) : (
-                        <span className="money">{formatMoney(st.declaredTotal)}</span>
-                      )}
-                    </td>
-                    <td data-label="Trạng thái">
-                      <StatusCell st={st} />
-                    </td>
-                    <td className="c-act">
-                      <Action
-                        st={st}
-                        canImport={canImport}
-                        onReimport={() => {
-                          setDialog({
-                            accountId: st.carrierAccountId,
-                            problem: `Tệp lỗi: ${lowerFirst(parseErrorText(st.parseError))}. ${parseErrorHelp(st.parseError)}`,
-                          });
-                        }}
-                      />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </Paged>
+        noun="bảng kê mới nhất"
+        columns={[
+          {
+            key: "statement",
+            header: "Bảng kê",
+            cell: (st) => (
+              <span className="who-c">
+                <b>{accountTitle(st)}</b>
+                <span className="xs muted">{importedText(st)}</span>
+              </span>
+            ),
+          },
+          { key: "period", header: "Kỳ", cell: (st) => <span className="small num">{periodText(st)}</span> },
+          {
+            key: "lines",
+            header: "Dòng",
+            align: "right",
+            cell: (st) => (!isWorking(st) && st.status !== "parse_failed" ? String(st.lineCount) : "—"),
+          },
+          {
+            key: "declared",
+            header: "Tổng khai trên tệp",
+            align: "right",
+            cell: (st) =>
+              st.declaredTotal === undefined ? (
+                <span className="small muted">—</span>
+              ) : (
+                <span className="money">{formatMoney(st.declaredTotal)}</span>
+              ),
+          },
+          { key: "status", header: "Trạng thái", cell: (st) => <StatusCell st={st} /> },
+          {
+            key: "act",
+            header: <span className="sr-only">Thao tác</span>,
+            align: "right",
+            cell: (st) => (
+              <Action
+                st={st}
+                canImport={canImport}
+                onReimport={() => {
+                  setDialog({
+                    accountId: st.carrierAccountId,
+                    problem: `Tệp lỗi: ${lowerFirst(parseErrorText(st.parseError))}. ${parseErrorHelp(st.parseError)}`,
+                  });
+                }}
+              />
+            ),
+          },
+        ]}
+      />
       {dialog !== null && (
         <ImportDialog
           {...(dialog === "new" ? {} : dialog)}

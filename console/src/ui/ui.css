@@ -1224,6 +1224,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ui-dt-pad td {
+  padding: 0;
+  border: 0;
+}
 .ui-dt-sel td {
   background: var(--surface);
 }

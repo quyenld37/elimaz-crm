@@ -19,14 +19,14 @@ describe("PeriodPicker", () => {
   it("hiện năm lựa chọn, Hôm nay đang bấm", () => {
     setup();
     const names = ["Hôm nay", "Hôm qua", "7 ngày", "Tháng này", "Tùy chọn"];
-    for (const n of names) expect(screen.getByRole("button", { name: n })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Hôm nay" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: "Tùy chọn" }).getAttribute("aria-pressed")).toBe("false");
+    for (const n of names) expect(screen.getByRole("radio", { name: n })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Hôm nay" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("radio", { name: "Tùy chọn" }).getAttribute("aria-checked")).toBe("false");
   });
 
   it("bấm 7 ngày → báo kỳ 21/11–27/11", () => {
     const onChange = setup();
-    fireEvent.click(screen.getByRole("button", { name: "7 ngày" }));
+    fireEvent.click(screen.getByRole("radio", { name: "7 ngày" }));
     expect(onChange).toHaveBeenCalledWith({ preset: "7d", from: "2026-11-21", to: TODAY });
   });
 
@@ -58,13 +58,13 @@ describe("PeriodPicker", () => {
 
   it("bấm Tùy chọn mở hai ô ngày (chưa gọi báo cáo)", () => {
     const onChange = setup();
-    fireEvent.click(screen.getByRole("button", { name: "Tùy chọn" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Tùy chọn" }));
     expect(screen.getByLabelText("Từ ngày")).toBeTruthy();
     expect(onChange).not.toHaveBeenCalled();
   });
 
   it("đang tải (disabled) → mọi nút khóa", () => {
     setup(presetPeriod("today", TODAY), true);
-    for (const b of screen.getAllByRole("button")) expect((b as HTMLButtonElement).disabled).toBe(true);
+    for (const b of screen.getAllByRole("radio")) expect((b as HTMLButtonElement).disabled).toBe(true);
   });
 });

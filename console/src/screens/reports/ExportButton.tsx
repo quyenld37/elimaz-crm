@@ -1,7 +1,7 @@
 // Nút "Xuất Excel" và thông báo của nó (Task 239, M6-16; hành vi (b), chủ shop chốt thay 27/11/2026): nút chỉ hiện khi
 // /api/v1/me có report.export phạm vi toàn shop (máy chủ vẫn kiểm: 403 export_forbidden); bấm là tạo lần chạy nền,
 // thông báo "Đang tạo tệp, xem ở Tệp xuất" có nút "Mở Tệp xuất"; tệp xong hiện "Tệp … đã sẵn sàng — Tải về".
-import { Link } from "react-router";
+import { Button } from "../../ui";
 import { RunNotice } from "./RunNotice";
 import { useReportAccess } from "./reportAccess";
 import type { ExportRun } from "./useRunNotice";
@@ -13,9 +13,9 @@ export function ExportButton({ exp, disabled = false }: { exp: ExportRun; disabl
   const access = useReportAccess();
   if (!access.canExport) return null;
   return (
-    <button type="button" className="btn btn-line" disabled={disabled || exp.pending} onClick={exp.start}>
+    <Button disabled={disabled || exp.pending} onClick={exp.start}>
       Xuất Excel
-    </button>
+    </Button>
   );
 }
 
@@ -26,9 +26,9 @@ export function ExportNotice({ exp }: { exp: ExportRun }) {
         <RunNotice
           text="Đang tạo tệp, xem ở Tệp xuất"
           action={
-            <Link className="btn btn-line" to={EXPORTS_PATH}>
+            <Button size="sm" to={EXPORTS_PATH}>
               Mở Tệp xuất
-            </Link>
+            </Button>
           }
         />
       );
@@ -38,9 +38,9 @@ export function ExportNotice({ exp }: { exp: ExportRun }) {
           <RunNotice
             text={`Tệp ${exp.title} đã sẵn sàng —`}
             action={
-              <button type="button" className="btn btn-line" onClick={exp.download}>
+              <Button size="sm" onClick={exp.download}>
                 Tải về
-              </button>
+              </Button>
             }
           />
           {exp.downloadError !== null && <p className="field-err">{exp.downloadError}</p>}
