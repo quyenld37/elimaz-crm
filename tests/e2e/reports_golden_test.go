@@ -51,8 +51,23 @@ type reportsRun struct {
 	dl     *httptest.Server
 }
 
+// midnightGuard: dữ liệu của kịch bản chạy hết trong vài chục giây; còn dưới ngần này tới 00:00 giờ Việt Nam thì chờ
+// qua nửa đêm trước khi dựng, để kỳ báo cáo (một ngày) và mọi mốc ghi cùng một ngày.
+const midnightGuard = 6 * time.Minute
+
+// untilVNMidnight: thời gian còn lại tới 00:00 kế tiếp giờ Việt Nam.
+func untilVNMidnight(now time.Time) time.Duration {
+	n := now.In(reporting.VN)
+	next := time.Date(n.Year(), n.Month(), n.Day()+1, 0, 0, 0, 0, reporting.VN)
+	return next.Sub(n)
+}
+
 func newReportsRun(t *testing.T) *reportsRun {
 	t.Helper()
+	if d := untilVNMidnight(time.Now()); d < midnightGuard {
+		t.Logf("còn %v tới 00:00 giờ VN: chờ qua nửa đêm rồi mới dựng dữ liệu", d)
+		time.Sleep(d + 2*time.Second)
+	}
 	r := newOrderRunWith(t, stackOptions{m3: true, m6: true})
 	c := &reportsRun{
 		orderRun: r, day: time.Now().In(reporting.VN).Format(time.DateOnly), names: map[string]string{},
@@ -62,6 +77,12 @@ func newReportsRun(t *testing.T) *reportsRun {
 	if !ok {
 		t.Fatalf("kho tệp của stack là %T, muốn *files.MemStore", r.s.m3.files)
 	}
+	// Tenant của stack chưa có dòng cài đặt đơn: lên đơn đọc cửa sổ đơn trùng nên 500 "đọc cài đặt đơn: no rows". Chỉ
+	// tạo dòng cài đặt (như order.EnsureDefaults), không thêm 10 nguồn mặc định: golden đếm theo nguồn và tự tạo "Website".
+	c.inTenant(func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `INSERT INTO ord.order_settings (tenant_id) VALUES ($1) ON CONFLICT (tenant_id) DO NOTHING`, r.s.tenant)
+		return err //nolint:wrapcheck // test
+	})
 	c.store = store
 	c.dl = httptest.NewServer(store)
 	t.Cleanup(c.dl.Close)
@@ -242,8 +263,9 @@ func (c *reportsRun) scenario() (p1, p2 uuid.UUID) {
 	c.advance(t2, fake.RawReturning)
 	c.shipmentIs(s2, "returning")
 	c.advance(t2, fake.RawReturned)
-	c.shipmentIs(s2, "returned")
+	c.carrierReportedReturned(s2) // Q-9: vẫn returning tới khi kho nhận
 	c.receiveReturn(o2, s2)
+	c.shipmentIs(s2, "returned")
 
 	// O3: facebook P2, 1 × áo A-M, miễn ship: vận đơn đầu hủy trước khi lấy (đổi hãng), vận đơn sau hãng đã lấy.
 	o3 := c.create(orderSpec{
@@ -306,7 +328,16 @@ func (c *reportsRun) scenario() (p1, p2 uuid.UUID) {
 	c.mustCall(http.MethodPost, "/api/v1/orders/"+o8+"/cancel",
 		map[string]any{"version": c.orderVersion(o8), "reason": "customer_changed_mind"}, http.StatusOK)
 	c.orderIs(o8, "cancel_requested")
+	c.sameDay()
 	return p1, p2
+}
+
+// sameDay báo lỗi rõ khi kịch bản chạy qua nửa đêm giờ VN (kỳ báo cáo là ngày bắt đầu, dữ liệu rơi sang ngày sau).
+func (c *reportsRun) sameDay() {
+	c.t.Helper()
+	if now := time.Now().In(reporting.VN).Format(time.DateOnly); now != c.day {
+		c.t.Fatalf("kịch bản chạy qua nửa đêm giờ VN (%s → %s): kỳ báo cáo lệch dữ liệu, chạy lại", c.day, now)
+	}
 }
 
 // cancelNew hủy đơn mới (chưa gửi hãng) và chờ cancelled.
@@ -442,9 +473,10 @@ func (c *reportsRun) countsOf(dim string) map[string]any {
 
 const vnDayStart = `(date_trunc('day', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh')`
 
-// placedIDs: đơn lên hôm nay = có dòng lịch sử sang new/confirmed từ rỗng/nháp (Task 227), đọc thẳng bảng gốc.
+// placedIDs: đơn lên hôm nay = có dòng lịch sử sang new/confirmed từ rỗng/nháp (Task 227), đọc thẳng bảng gốc (dòng
+// tạo đơn ở bảng gốc ghi from_status NULL; chỉ view đổi thành chuỗi rỗng).
 const placedIDs = `SELECT DISTINCT order_id FROM ord.order_status_history
-	WHERE to_status IN ('new', 'confirmed') AND from_status IN ('', 'draft') AND occurred_at >= ` + vnDayStart
+	WHERE to_status IN ('new', 'confirmed') AND coalesce(from_status, '') IN ('', 'draft') AND occurred_at >= ` + vnDayStart
 
 // rawCounts đếm trực tiếp trên bảng gốc, không qua view hay mã của reporting.
 type rawCounts struct {
@@ -757,5 +789,21 @@ func TestReportsGolden_ExcelExportMatchesJSON(t *testing.T) {
 	}
 	if want["Tổng"] != 8 {
 		t.Errorf("dòng tổng = %v, muốn 8 đơn lên", want)
+	}
+}
+
+// untilVNMidnight tính theo giờ Việt Nam, không theo UTC: 16:59 UTC là 23:59 VN.
+func TestUntilVNMidnight(t *testing.T) {
+	for _, x := range []struct {
+		now  time.Time
+		want time.Duration
+	}{
+		{time.Date(2026, 11, 29, 16, 59, 0, 0, time.UTC), time.Minute},
+		{time.Date(2026, 11, 29, 17, 0, 0, 0, time.UTC), 24 * time.Hour},
+		{time.Date(2026, 11, 29, 5, 0, 0, 0, time.UTC), 12 * time.Hour},
+	} {
+		if got := untilVNMidnight(x.now); got != x.want {
+			t.Errorf("untilVNMidnight(%v) = %v, muốn %v", x.now, got, x.want)
+		}
 	}
 }

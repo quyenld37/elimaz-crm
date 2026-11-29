@@ -105,11 +105,7 @@ func TestM3FullFlow_CarrierReturn(t *testing.T) {
 	r.advance(tracking, fake.RawReturning)
 	r.shipmentIs(shipmentID, "returning")
 	r.advance(tracking, fake.RawReturned)
-	// Q-9: hãng báo "đã hoàn" chỉ ghi mốc carrier_reported_returned_at, vận đơn vẫn returning tới khi kho nhận (TD02).
-	waitFor(t, stepBudget, "mốc hãng báo đã hoàn", func() bool {
-		return r.count(`SELECT count(*) FROM fulfillment.shipments WHERE id = $1 AND status = 'returning'
-			AND carrier_reported_returned_at IS NOT NULL`, shipmentID) == 1
-	})
+	r.carrierReportedReturned(shipmentID)
 	// Hàng về chưa vào tồn bán được tới khi kho bấm nhận (TD02).
 	if got := r.stock(v); got.onHand != 5 || got.available != 4 {
 		t.Fatalf("trước khi kho nhận: tồn %+v, muốn on_hand 5 (in_transit 1), available 4", got)
@@ -213,6 +209,16 @@ func (r *orderRun) pickedUp(orderID string) (shipmentID, tracking string) {
 	r.advance(tracking, fake.RawPickedUp)
 	r.shipmentIs(shipmentID, "shipping")
 	return shipmentID, tracking
+}
+
+// carrierReportedReturned chờ mốc hãng báo "đã hoàn". Q-9: tin đó chỉ ghi carrier_reported_returned_at, vận đơn vẫn
+// returning tới khi kho nhận (TD02); sang returned chỉ sau receiveReturn.
+func (r *orderRun) carrierReportedReturned(shipmentID string) {
+	r.t.Helper()
+	waitFor(r.t, stepBudget, "mốc hãng báo đã hoàn", func() bool {
+		return r.count(`SELECT count(*) FROM fulfillment.shipments WHERE id = $1 AND status = 'returning'
+			AND carrier_reported_returned_at IS NOT NULL`, shipmentID) == 1
+	})
 }
 
 // shipmentIs chờ vận đơn sang trạng thái status.
