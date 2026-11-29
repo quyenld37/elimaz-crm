@@ -120,6 +120,7 @@ type AutoDispatchSummary struct {
 	Sent       int        `json:"sent"`
 	ShadowSent int        `json:"shadowSent"`
 	Stale      int        `json:"stale"`
+	Early      int        `json:"early"` // đơn nhân viên gửi tay đã chấm bóng (Task 599)
 	Followed   int        `json:"followed"`
 	Failed     int        `json:"failed"`
 }
@@ -159,6 +160,14 @@ func (c *AutoDispatchCommand) Run(ctx context.Context, tenant uuid.UUID) (AutoDi
 	if bound, ok := BatchBound(r.set, r.now); ok {
 		r.sum.Batch = &bound
 		if err := r.batch(ctx, bound); err != nil {
+			return r.sum, err
+		}
+	}
+	if r.set.Shadow {
+		if err := r.scoreEarly(ctx); err != nil {
+			return r.sum, err
+		}
+		if err := r.enqueueShadowDigest(ctx); err != nil {
 			return r.sum, err
 		}
 	}
@@ -353,16 +362,16 @@ func (r *adRun) evaluate(ctx context.Context) error {
 		return err
 	}
 	for _, c := range cands {
-		if err := r.evaluateOne(ctx, c); err != nil {
+		if err := r.evaluateOne(ctx, c, false); err != nil {
 			r.sum.Failed++
 		}
 	}
 	return nil
 }
 
-// evaluateOne: dữ kiện (transaction đọc) → báo phí (ngoài transaction) → chấm → ghi dưới khóa.
-func (r *adRun) evaluateOne(ctx context.Context, c store.AutoDispatchCandidatesRow) error {
-	f, holding, err := r.factsForEvaluate(ctx, c)
+// evaluateOne (early: đơn nhân viên đã gửi tay, chỉ đếm Early): dữ kiện (transaction đọc) → báo phí (ngoài transaction) → chấm → ghi dưới khóa.
+func (r *adRun) evaluateOne(ctx context.Context, c store.AutoDispatchCandidatesRow, early bool) error {
+	f, holding, err := r.factsForEvaluate(ctx, c, early)
 	if err != nil {
 		return err
 	}
@@ -373,10 +382,16 @@ func (r *adRun) evaluateOne(ctx context.Context, c store.AutoDispatchCandidatesR
 	d := EvaluateDispatch(r.set, r.ver, f)
 	var wrote string
 	if err := r.tx(ctx, func(tx pgx.Tx) (err error) {
-		wrote, err = r.recordEvaluation(ctx, tx, c, f, d)
+		wrote, err = r.recordEvaluation(ctx, tx, c, f, d, early)
 		return err
 	}); err != nil {
 		return err
+	}
+	if early {
+		if wrote != "" {
+			r.sum.Early++
+		}
+		return nil
 	}
 	switch wrote {
 	case AutoDispatchQueued:
@@ -389,9 +404,10 @@ func (r *adRun) evaluateOne(ctx context.Context, c store.AutoDispatchCandidatesR
 	return nil
 }
 
-// factsForEvaluate đọc dữ kiện của ứng viên c; còn trong thời gian giữ → holding; không bị LOẠI → báo phí của hãng
+// factsForEvaluate đọc dữ kiện của ứng viên c (early: đơn nhân viên đã gửi tay, chấm như đang chờ gửi, bỏ qua thời
+// gian giữ, xem auto_dispatch_early.go); còn trong thời gian giữ → holding; không bị LOẠI → báo phí của hãng
 // NGOÀI transaction (Quote nil khi không báo được: bộ chấm coi là thiếu dữ liệu).
-func (r *adRun) factsForEvaluate(ctx context.Context, c store.AutoDispatchCandidatesRow) (DispatchFacts, bool, error) {
+func (r *adRun) factsForEvaluate(ctx context.Context, c store.AutoDispatchCandidatesRow, early bool) (DispatchFacts, bool, error) {
 	var (
 		f       DispatchFacts
 		qt      dispatchQuoteTarget
@@ -407,7 +423,9 @@ func (r *adRun) factsForEvaluate(ctx context.Context, c store.AutoDispatchCandid
 		if f, o, err = r.readFacts(ctx, tx, c.SellerID, c.ID); err != nil {
 			return err
 		}
-		if r.now.Before(c.CreatedAt.Add(time.Duration(HoldMinutesFor(r.set, f)) * time.Minute)) {
+		if early {
+			f = asIfWaiting(f) // đơn nhân viên đã gửi: chấm như đang chờ gửi
+		} else if r.now.Before(c.CreatedAt.Add(time.Duration(HoldMinutesFor(r.set, f)) * time.Minute)) {
 			holding = true
 			return nil
 		}
@@ -428,9 +446,10 @@ func (r *adRun) factsForEvaluate(ctx context.Context, c store.AutoDispatchCandid
 }
 
 // recordEvaluation ghi quyết định d của ứng viên c dưới khóa đơn và dòng trạng thái; đơn đổi trong lúc chấm (version
-// khác dữ kiện) hay lượt khác đã chấm → không ghi (trả rỗng). Trả trạng thái đã ghi.
+// khác dữ kiện) hay lượt khác đã chấm → không ghi (trả rỗng). Trả trạng thái đã ghi. early (chấm bóng đơn nhân viên đã
+// gửi, auto_dispatch_early.go): đã có dòng trạng thái là bỏ qua, và kết luận "gửi" ghi thẳng shadow_sent (không vào hàng).
 func (r *adRun) recordEvaluation(ctx context.Context, tx pgx.Tx, c store.AutoDispatchCandidatesRow, f DispatchFacts,
-	d DispatchDecision,
+	d DispatchDecision, early bool,
 ) (string, error) {
 	q := store.New(tx)
 	snap, ok, err := lockOrder(ctx, tx, c.SellerID, c.ID)
@@ -438,7 +457,7 @@ func (r *adRun) recordEvaluation(ctx context.Context, tx pgx.Tx, c store.AutoDis
 		return "", err
 	}
 	cur, exists, err := lockState(ctx, q, c.ID)
-	if err != nil || (exists && (cur.State != AutoDispatchExcluded || cur.DecidedVersion == f.Version)) {
+	if err != nil || (exists && (early || cur.State != AutoDispatchExcluded || cur.DecidedVersion == f.Version)) {
 		return "", err // lượt khác đã chấm (hay đã chấm đúng version này)
 	}
 	id, err := r.log(ctx, q, adEntry{
@@ -451,7 +470,11 @@ func (r *adRun) recordEvaluation(ctx context.Context, tx pgx.Tx, c store.AutoDis
 	st := adState{OrderID: c.ID, SellerID: c.SellerID, DecisionID: id, DecidedVersion: f.Version}
 	switch d.Outcome {
 	case OutcomeDispatch:
-		st.State, st.QueuedAt = AutoDispatchQueued, at(r.now)
+		if early {
+			st.State = AutoDispatchShadowSent
+		} else {
+			st.State, st.QueuedAt = AutoDispatchQueued, at(r.now)
+		}
 	case OutcomeReview:
 		st.State = AutoDispatchReview
 	default:

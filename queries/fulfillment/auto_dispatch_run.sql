@@ -85,3 +85,23 @@ SELECT id, order_id, stage, outcome, exclude_reason, shadow, settings_version, o
 FROM fulfillment.auto_dispatch_decisions
 WHERE order_id = @order_id
 ORDER BY decided_at, id;
+
+-- name: AutoDispatchEarlyShipped :many
+-- Đơn của các kênh channels mà nhân viên đã gửi tay (có vận đơn, vận đơn đầu tạo từ shipped_since) trước khi việc nền
+-- kịp chấm: chưa có dòng trạng thái tự gửi, chưa hủy, tạo từ since. Việc nền chấm bóng "như đang chờ gửi" để báo cáo
+-- khớp/lệch có cả các đơn nhân viên gửi sớm hơn hệ thống (Task 599). Cũ nhất trước.
+SELECT o.id, o.seller_id, o.created_at, o.version, sh.first_at::timestamptz AS shipped_at
+FROM ord.orders_v AS o
+JOIN LATERAL (
+    SELECT min(s.created_at) AS first_at
+    FROM fulfillment.shipments AS s
+    WHERE s.order_id = o.id
+) AS sh ON sh.first_at IS NOT NULL
+LEFT JOIN fulfillment.auto_dispatch_orders AS a ON a.order_id = o.id
+WHERE o.channel = ANY (@channels::text[])
+  AND o.status <> 'cancelled'
+  AND o.created_at >= @since::timestamptz
+  AND sh.first_at >= @shipped_since::timestamptz
+  AND a.order_id IS NULL
+ORDER BY sh.first_at, o.id
+LIMIT @row_limit;
