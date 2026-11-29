@@ -40,7 +40,7 @@ func (w Writer) AddNote(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, bo
 	}
 	// Ghi chú giữ customer_id của hồ sơ được mở (05 mục 1, B5: gộp, hoàn tác không dời ghi chú); dòng thời gian đọc
 	// theo cả nhóm. Báo hiệu và audit theo gốc hiện tại.
-	root, err := RootOf(ctx, tx, customerID)
+	root, err := liveRootOf(ctx, tx, customerID) // khách đã xóa (Task 570) → ErrNotFound
 	if err != nil {
 		return Note{}, err
 	}

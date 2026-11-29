@@ -65,9 +65,9 @@ func (q *Queries) InsertCustomerProfile(ctx context.Context, arg InsertCustomerP
 }
 
 const lockCustomer = `-- name: LockCustomer :one
-SELECT tenant_id, root_id, full_name, birthday, version
-FROM customer.customers
-WHERE id = $1
+SELECT c.tenant_id, c.root_id, c.full_name, c.birthday, c.version, (to_jsonb(c) ->> 'deleted_at' IS NULL)::bool AS live
+FROM customer.customers AS c
+WHERE c.id = $1
 FOR UPDATE
 `
 
@@ -77,8 +77,11 @@ type LockCustomerRow struct {
 	FullName string
 	Birthday pgtype.Date
 	Version  int64
+	Live     bool
 }
 
+// live: hồ sơ chưa xóa mềm (Task 570, ADR-49); bên gọi coi hồ sơ đã xóa là không có. Đọc deleted_at qua to_jsonb để câu
+// chạy được cả trên lược đồ trước 0545 (test di trú dữ liệu cũ dựng đơn bằng mã hiện tại, như Task 516).
 func (q *Queries) LockCustomer(ctx context.Context, id uuid.UUID) (LockCustomerRow, error) {
 	row := q.db.QueryRow(ctx, lockCustomer, id)
 	var i LockCustomerRow
@@ -88,6 +91,7 @@ func (q *Queries) LockCustomer(ctx context.Context, id uuid.UUID) (LockCustomerR
 		&i.FullName,
 		&i.Birthday,
 		&i.Version,
+		&i.Live,
 	)
 	return i, err
 }

@@ -120,6 +120,9 @@ func (w Writer) mergeOnce(ctx context.Context, tx pgx.Tx, survivorID, mergedID u
 	if !stableGroups(locked, s, m, members) {
 		return Merge{}, errMergeRetry
 	}
+	if anyDeleted(locked) { // khách đã xóa (Task 570): đường ghi coi là không có
+		return Merge{}, ErrNotFound
+	}
 	// Dưới khóa: gốc của hai mã đầu vào và thành viên của nhóm bị gộp phải như lúc đọc.
 	if s2, err := RootOf(ctx, tx, survivorID); err != nil || s2 != s {
 		return Merge{}, retryOr(err)
@@ -211,6 +214,11 @@ func stableGroups(locked []store.LockCustomersRow, s, m uuid.UUID, members []uui
 	return true
 }
 
+// anyDeleted cho biết trong các hồ sơ đã khóa có hồ sơ đã xóa mềm không.
+func anyDeleted(locked []store.LockCustomersRow) bool {
+	return slices.ContainsFunc(locked, func(r store.LockCustomersRow) bool { return r.Deleted })
+}
+
 // retryOr: lỗi đọc thật thì trả lỗi đó, không thì làm lại (gốc đổi).
 func retryOr(err error) error {
 	if err != nil {
@@ -242,6 +250,9 @@ func (w Writer) UndoMerge(ctx context.Context, tx pgx.Tx, mergeID uuid.UUID, a A
 	locked, err := q.LockCustomers(ctx, mg.MovedIDs)
 	if err != nil {
 		return fmt.Errorf("khóa các hồ sơ của lần gộp: %w", err)
+	}
+	if anyDeleted(locked) { // nhóm đã xóa (Task 570): khôi phục trước rồi mới hoàn tác gộp
+		return ErrNotFound
 	}
 	undone, err := q.LockMerge(ctx, mergeID)
 	if err != nil {

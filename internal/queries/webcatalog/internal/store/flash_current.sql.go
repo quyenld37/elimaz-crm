@@ -53,6 +53,7 @@ SELECT s.id AS sale_id, s.name, s.starts_at, s.ends_at,
 FROM promotion.flash_sales_v AS s
 JOIN promotion.flash_sale_items_v AS i ON i.flash_sale_id = s.id
 JOIN catalog.variants_v AS v ON v.variant_id = i.variant_id
+JOIN catalog.products_v AS p ON p.product_id = v.product_id AND p.deleted_at IS NULL
 WHERE s.status IN ('scheduled', 'open') AND s.ends_at > $1::timestamptz
 ORDER BY s.starts_at, s.id, i.id
 `
@@ -74,7 +75,7 @@ type FlashCurrentItemsRow struct {
 
 // Đợt flash sale cho website (kế hoạch M5, Task 204 / M5-21). Chỉ đọc view _v đã công bố.
 // Món của đợt scheduled/open chưa quá ends_at (now), kèm đợt, mẫu và giá thường của biến thể; theo giờ mở, mã đợt,
-// mã món. Đợt không còn món nào thì không có dòng.
+// mã món. Đợt không còn món nào thì không có dòng. Món của mẫu đã xóa không hiện (Task 570, ADR-49).
 func (q *Queries) FlashCurrentItems(ctx context.Context, now time.Time) ([]FlashCurrentItemsRow, error) {
 	rows, err := q.db.Query(ctx, flashCurrentItems, now)
 	if err != nil {

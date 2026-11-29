@@ -277,3 +277,25 @@ func TestPrivateReply_RecipientIdentity(t *testing.T) {
 		t.Fatalf("có %d tin hệ thống gợi ý, muốn 1", n)
 	}
 }
+
+// Khách của hộp thư đã xóa mềm (Task 570, ADR-49) khi tin riêng vừa gửi xong: tin vẫn sent, luồng hộp thư vẫn đổi khóa
+// sang PSID, không gắn danh tính fb_psid cho hồ sơ đang ẩn (không lùi lần ghi done thành in_doubt).
+func TestPrivateReply_RecipientOfDeletedCustomer(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	const psidNew = "7000000000000777"
+	th := e.commentThread(postExt+"_p8", commenterID, time.Now().Add(-time.Hour))
+	e.fg.AddComment(fakegraph.Comment{ID: th.commentExt, ParentID: postExt, FromID: psidNew, Message: "x", Created: time.Now().UTC()})
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE customer.customers SET deleted_at = now() WHERE root_id = $1`, th.customer)
+		return err //nolint:wrapcheck // test
+	})
+	m := e.privateSent(th)
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM customer.customer_identities WHERE customer_id = $1
+		AND kind = 'fb_psid' AND value = $2`, th.customer, psidNew); n != 0 {
+		t.Fatalf("hồ sơ đã xóa được gắn %d danh tính fb_psid", n)
+	}
+	if ref := e.inboxOf(th.customer)[m.ConversationID]; ref != psidNew {
+		t.Fatalf("khóa luồng hộp thư = %q, muốn PSID", ref)
+	}
+}

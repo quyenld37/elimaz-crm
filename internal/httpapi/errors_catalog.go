@@ -13,17 +13,17 @@ import (
 
 // Mã lỗi chỉ vùng catalog trả.
 const (
-	codeSKUTaken        = "sku_taken"
-	codeBarcodeTaken    = "barcode_taken"
-	codeDuplicateOption = "duplicate_option"
-	codeNotForSale      = "not_for_sale"
-	codeInvalidPrice    = "invalid_price"
-	codeInvalidArticle  = "invalid_article"
-	codeCategoryCycle   = "category_cycle"
-	codeCategoryTooDeep = "category_too_deep"
-	codeCategoryInUse   = "category_in_use"
-	codeImportNotReady  = "import_not_ready"
-	codeRestoreExpired  = "restore_expired"
+	codeSKUTaken           = "sku_taken"
+	codeBarcodeTaken       = "barcode_taken"
+	codeDuplicateOption    = "duplicate_option"
+	codeNotForSale         = "not_for_sale"
+	codeInvalidPrice       = "invalid_price"
+	codeInvalidArticle     = "invalid_article"
+	codeCategoryCycle      = "category_cycle"
+	codeCategoryTooDeep    = "category_too_deep"
+	codeCategoryInUse      = "category_in_use"
+	codeImportNotReady     = "import_not_ready"
+	codeProductCodeDeleted = "product_code_deleted"
 )
 
 // catalogError đổi lỗi nghiệp vụ của catalog sang mã HTTP. ErrNotFound: không có, của người bán hay tenant khác (không
@@ -35,6 +35,7 @@ func catalogError(err error) (status int, code string, ok bool) {
 		{catalog.ErrBarcodeTaken, http.StatusConflict, codeBarcodeTaken},
 		{catalog.ErrDuplicateOption, http.StatusConflict, codeDuplicateOption},
 		{catalog.ErrCodeTaken, http.StatusConflict, codeCodeTaken},
+		{catalog.ErrCodeDeleted, http.StatusConflict, codeProductCodeDeleted},
 		{catalog.ErrVersionConflict, http.StatusConflict, codeVersionConflict},
 		{catalog.ErrNotForSale, http.StatusConflict, codeNotForSale},
 		{catalog.ErrInvalidPrice, http.StatusUnprocessableEntity, codeInvalidPrice},

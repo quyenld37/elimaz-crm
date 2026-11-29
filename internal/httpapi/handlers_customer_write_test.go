@@ -54,14 +54,19 @@ func newCustomerAPIEnv(t *testing.T) *customerAPIEnv {
 	e.tenant, e.other = e.staff.Tenant(t, "A"), e.staff.Tenant(t, "B")
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, customerWriter, "active"), []string{"customer.read", "customer.write"}, "all", "")
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, customerReader, "active"), []string{"customer.read"}, "all", "")
-	logger, logs := testkit.CaptureLog(t)
+	e.serve()
+	return e
+}
+
+// serve dựng máy chủ thử của e (log ghi lại, khóa Access thử, báo hiệu ghi lại).
+func (e *customerAPIEnv) serve() {
+	logger, logs := testkit.CaptureLog(e.t)
 	e.logs = logs
-	authE := &authEnv{t: t, keys: e.keys}
+	authE := &authEnv{t: e.t, keys: e.keys}
 	e.srv = NewServer(Deps{
 		Config: config.Config{ConsoleOrigins: []string{testOrigin}}, DB: e.staff.App, Logger: logger,
 		Access: authE.verifier(), Realtime: &realtimetest.RecordingBus{},
 	})
-	return e
 }
 
 // send gửi yêu cầu của nhân viên email; yêu cầu ghi có khóa chống trùng mới.

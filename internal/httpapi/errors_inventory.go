@@ -20,6 +20,7 @@ const (
 	codeSupplierNameTaken  = "supplier_name_taken"
 	codeSupplierArchived   = "supplier_archived"
 	codeSupplierNotForKind = "supplier_not_for_kind"
+	codeSupplierInUse      = "supplier_in_use"
 	codeOpeningExists      = "opening_exists"
 	codeWarehouseNotEmpty  = "warehouse_not_empty"
 	codeUncountedLines     = "uncounted_lines"
@@ -54,6 +55,8 @@ func inventoryError(err error) (status int, code string, ok bool) {
 		{inventory.ErrSupplierNameTaken, http.StatusConflict, codeSupplierNameTaken},
 		{inventory.ErrSupplierArchived, http.StatusUnprocessableEntity, codeSupplierArchived},
 		{inventory.ErrSupplierNotForKind, http.StatusUnprocessableEntity, codeSupplierNotForKind},
+		{inventory.ErrSupplierInUse, http.StatusConflict, codeSupplierInUse},
+		{inventory.ErrRestoreExpired, http.StatusGone, codeRestoreExpired},
 		{inventory.ErrDuplicateReference, http.StatusConflict, codeLegacyReturnExists},
 		{inventory.ErrInvalidInput, http.StatusBadRequest, codeInvalidInput},
 	})
