@@ -8,9 +8,7 @@ export function OrderPage() {
       <div className="page-h">
         <div>
           <h1>Lên đơn</h1>
-          <p className="sub">
-            Đơn nhập tay: khách gọi điện, nhắn Zalo, Messenger. Khung này dùng lại cạnh hội thoại ở M4.
-          </p>
+          <p className="sub">Đơn nhập tay: khách gọi điện, nhắn Zalo, Messenger.</p>
         </div>
         <div className="row keys-desk">
           <span className="kbd">F2</span>

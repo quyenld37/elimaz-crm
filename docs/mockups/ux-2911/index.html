@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rà UI CRM 29/11</title>
+<style>
+/* Token chép nguyên từ console/src/styles.css: không màu, cỡ chữ, bo góc mới. */
+:root{--paper:#fff;--surface:#f5f2ef;--rule:#e8e2dc;--ink:#2b2624;--label:#58504d;--muted:#6e6560;--title:#1a1614;--buy:#c0392b;--soft:#f9ebe7;--success:#3e6252;--edge:#8f857f;--band:#58504d;
+--font-display:"Mulish",Arial,sans-serif;--font-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--space-xs:4px;--space-sm:8px;--space-md:16px;--space-lg:24px;--space-xl:40px;--r:2px;--r-box:8px;--r-card:14px;--field:40px;--shadow:0 8px 24px rgba(43,38,36,.16);--scrim:rgba(43,38,36,.4)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.55 var(--font-body)}
+p{margin:0}
+h1,h2,h3{font-family:var(--font-display);color:var(--title);margin:0}
+h1{font-size:28px;line-height:1.2}
+h2{font-size:22px;line-height:1.25}
+h3{font-size:16px}
+.muted{color:var(--muted)} .small{font-size:13px} .xs{font-size:12px}
+.wrap{max-width:1200px;margin:0 auto;padding:var(--space-xl) var(--space-md) 80px}
+.lead{max-width:68ch;margin-top:var(--space-sm);color:var(--label)}
+.toc{display:flex;flex-wrap:wrap;gap:var(--space-sm);margin:var(--space-lg) 0 0}
+.toc a{border:1px solid var(--rule);border-radius:999px;padding:6px 14px;text-decoration:none;color:var(--ink);font-weight:600;font-size:13px}
+section{margin-top:56px}
+.sec-h{display:grid;gap:6px;margin-bottom:var(--space-lg);max-width:72ch}
+.step{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-lg);padding:var(--space-lg) 0;border-top:1px solid var(--rule)}
+.step-h{grid-column:1/-1;display:flex;gap:var(--space-sm);align-items:baseline;flex-wrap:wrap}
+.step-n{font:700 12px/1 var(--font-body);letter-spacing:.06em;color:var(--label);text-transform:uppercase}
+.col{display:grid;gap:var(--space-sm);align-content:start;min-width:0}
+.tag{font:700 12px/1 var(--font-body);letter-spacing:.04em;text-transform:uppercase}
+.tag.now{color:var(--muted)} .tag.new{color:var(--success)}
+.note{font-size:13px;color:var(--label)}
+.note li{margin:2px 0}
+.note ul{margin:0;padding-left:18px}
+.hv{display:inline-block;border:1px solid var(--buy);color:var(--buy);border-radius:999px;padding:1px 8px;font:700 11px/1.6 var(--font-body);margin-right:4px}
+@media (max-width:759px){.step{grid-template-columns:minmax(0,1fr)}h1{font-size:24px}}
+
+/* Khung giả lập màn console */
+.scr{border:1px solid var(--rule);border-radius:var(--r-box);background:var(--paper);overflow:hidden;position:relative;min-height:220px}
+.scr-bar{display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--rule);background:var(--surface);font-size:12px;color:var(--muted)}
+.scr-bar i{width:8px;height:8px;border-radius:50%;background:var(--rule);display:inline-block}
+.scr-b{padding:var(--space-md);display:grid;gap:var(--space-sm)}
+.ph{display:flex;justify-content:space-between;gap:var(--space-sm);align-items:flex-start;flex-wrap:wrap}
+.ph h4{font:700 18px/1.2 var(--font-display);margin:0;color:var(--title)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border:1px solid var(--ink);border-radius:var(--r);background:var(--paper);font:600 13px/1 var(--font-body);color:var(--ink);white-space:nowrap}
+.btn-dark{background:var(--ink);color:var(--paper)}
+.btn-quiet{border-color:var(--rule)}
+.btn-off{background:var(--surface);border-color:var(--rule);color:var(--muted)}
+.btn-wide{width:100%}
+.card{border:1px solid var(--rule);border-radius:var(--r-box);padding:var(--space-md)}
+.box{border-radius:var(--r-box);padding:10px 12px;font-size:13px}
+.box-err{background:var(--soft);color:var(--ink);border-left:3px solid var(--buy)}
+.box-ok{background:#eef3f0;border-left:3px solid var(--success)}
+.box-soft{background:var(--surface)}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--rule);border-radius:999px;padding:1px 8px;font:600 12px/1.6 var(--font-body);white-space:nowrap}
+.chip-ok{border-color:var(--success);color:var(--success)}
+.chip-err{border-color:var(--buy);color:var(--buy)}
+.chip-dark{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.chip-on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}.sk{animation:none}}
+.sk{background:linear-gradient(90deg,var(--surface) 0,#ece7e2 50%,var(--surface) 100%);background-size:200% 100%;animation:shim 1.4s ease-in-out infinite;border-radius:var(--r)}
+@keyframes shim{to{background-position:-200% 0}}
+.dim{opacity:.35;pointer-events:none}
+.scrim{position:absolute;inset:0;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:var(--space-md)}
+/* Khung có hộp: hộp nằm trong luồng để khung cao theo hộp, không bị cắt. */
+.scr:has(> .scrim .dlg){display:grid;grid-template-rows:auto 1fr}
+.scr > .scrim:has(.dlg){position:relative;inset:auto;grid-row:2;grid-column:1}
+.scr:has(> .scrim .dlg) > .scr-b{grid-row:2;grid-column:1}
+.dlg{background:var(--paper);border-radius:var(--r-box);box-shadow:var(--shadow);width:100%;max-width:440px;overflow:hidden}
+.dlg-h{padding:12px 16px;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dlg-h b{font:700 15px/1.3 var(--font-display)}
+.dlg-b{padding:12px 16px;display:grid;gap:10px}
+.dlg-f{padding:12px 16px;border-top:1px solid var(--rule);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.x{width:28px;height:28px;border:1px solid var(--rule);border-radius:var(--r);display:inline-flex;align-items:center;justify-content:center;font-size:14px}
+.radio-row{font-size:13px;display:flex;gap:6px;align-items:flex-start}
+.radio-row.off{color:var(--muted)}
+.o{width:14px;height:14px;border:1.5px solid var(--edge);border-radius:50%;flex:none;margin-top:3px}
+.o.on{border:4px solid var(--ink)}
+/* Thẻ Page đề xuất */
+.pg{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--rule);border-radius:var(--r-box)}
+.pg.sel{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.pg.off{background:var(--surface)}
+.pg.off .av{filter:grayscale(1);opacity:.6}
+.av{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 14px/1 var(--font-display);color:var(--paper);flex:none}
+.av-a{background:#58504d}.av-b{background:#c0392b}.av-c{background:#3e6252}.av-d{background:#8f857f}
+.pg-n{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pg-m{font-size:12px;color:var(--muted)}
+.pg-why{font-size:12px;color:var(--buy)}
+.pgl{display:grid;gap:8px;max-height:260px;overflow:auto}
+.srch{height:36px;border:1px solid var(--rule);border-radius:var(--r);background:var(--surface);padding:0 10px;display:flex;align-items:center;color:var(--muted);font-size:13px}
+.toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:var(--ink);color:var(--paper);border-radius:var(--r-box);padding:10px 14px;font-size:13px;display:flex;gap:12px;align-items:center;box-shadow:var(--shadow);white-space:nowrap}
+.toast u{color:var(--paper);font-weight:700}
+.chrow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;padding:12px;border-bottom:1px solid var(--rule);align-items:center}
+.chrow:last-child{border-bottom:0}
+.chrow.new{background:#eef3f0}
+.fbic{width:40px;height:40px;border-radius:var(--r-box);border:1px solid var(--edge);background:var(--surface);display:flex;align-items:center;justify-content:center;font:700 12px/1 var(--font-body)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.kv{font-size:12px;color:var(--muted)}
+.lines{display:grid;gap:4px}
+/* Điện thoại */
+.phone{width:300px;max-width:100%;border:1px solid var(--edge);border-radius:28px;padding:10px;background:var(--surface);margin:0 auto}
+.phone .scr{border-radius:20px;min-height:520px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);border-radius:14px 14px 0 0;box-shadow:var(--shadow);max-height:88%;display:grid;grid-template-rows:auto 1fr auto}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--rule);margin:8px auto 0}
+/* Bảng đơn */
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl td,.tbl th{padding:8px 6px;border-bottom:1px solid var(--rule);text-align:left}
+.tbl th{color:var(--muted);font-weight:600}
+.chips{display:flex;gap:6px;overflow:hidden;white-space:nowrap;position:relative}
+.chips.fade::after{content:"";position:absolute;right:0;top:0;bottom:0;width:40px;background:linear-gradient(90deg,rgba(255,255,255,0),var(--paper))}
+.n{font-variant-numeric:tabular-nums;opacity:.8;margin-left:4px}
+.leak{background:#fff3c4;outline:2px dashed var(--buy);outline-offset:2px}
+.mark{position:absolute;border:2px solid var(--buy);border-radius:var(--r-box);pointer-events:none}
+.legend{font-size:12px;color:var(--buy);font-weight:700}
+.issues{width:100%;border-collapse:collapse;font-size:13px}
+.issues th,.issues td{text-align:left;vertical-align:top;padding:10px 8px;border-bottom:1px solid var(--rule)}
+.issues th{font-size:12px;color:var(--muted);font-weight:700}
+.lv{font:700 11px/1.6 var(--font-body);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.lv1{background:var(--buy);color:var(--paper)}.lv2{background:var(--ink);color:var(--paper)}.lv3{border:1px solid var(--edge)}
+@media (max-width:759px){.issues thead{display:none}.issues tr{display:grid;padding:8px 0;border-bottom:1px solid var(--rule)}.issues td{border:0;padding:2px 0}}
+.ask{border:1px solid var(--ink);border-radius:var(--r-box);padding:var(--space-md);display:grid;gap:8px}
+.ask ol{margin:0;padding-left:20px}
+.ask li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="xs muted">CRM ELIMAZ · màn nhân viên · rà ngày 29/11 · bản để duyệt, chưa sửa code</p>
+  <h1>Rà soát giao diện CRM: hiện tại và đề xuất</h1>
+  <p class="lead">Mỗi phần có cột <b>Hiện tại</b> (đúng như bản thử đang chạy) và <b>Đề xuất</b>. Màu, chữ, bo góc giữ nguyên bộ đã duyệt ở M1–M4. Mục có nhãn <span class="hv">HV</span> là thay đổi cách dùng (cách mở, vị trí nút), cần anh/chị OK riêng từng mục.</p>
+  <nav class="toc">
+    <a href="#fb">1. Kết nối Page Facebook</a>
+    <a href="#tai">2. Đang tải, trống, lỗi</a>
+    <a href="#don">3. Danh sách đơn</a>
+    <a href="#chat">4. Hộp chat</a>
+    <a href="#ds">5. Bảng vấn đề</a>
+    <a href="#chot">6. Cần anh/chị chốt</a>
+  </nav>
+
+  <!-- ============ 1. FACEBOOK ============ -->
+  <section id="fb">
+    <div class="sec-h">
+      <h2>1. Kết nối Page Facebook</h2>
+      <p class="muted">Đường: Hệ thống › Kênh kết nối. Đi từng bước như nhân viên thấy. Dữ liệu mẫu: 5 Page, có Page tên dài, Page thiếu quyền, Page đã nối ở nơi khác.</p>
+    </div>
+
+    <!-- Bước 1 -->
+    <div class="step">
+      <div class="step-h"><span class="step-n">Bước 1</span><h3>Bấm "Kết nối Page Facebook"</h3></div>
+      <div class="col">
+        <span class="tag now">Hiện tại</span>
+        <div class="scr"><div class="scr-bar"><i></i><i></i><i></i> crm › Kênh kết nối</div>
+          <div class="scr-b">
+            <div class="ph"><h4>Kênh kết nối</h4><div class="row"><span class="btn btn-off">Kết nối Page Facebook</span><span class="btn btn-quiet">Kết nối bằng mã system user</span></div></div>
+            <div class="card small muted">Chưa có tài khoản kênh nào. Bấm "Kết nối Page Facebook" để kết nối Page đầu tiên.</div>
+          </div></div>
+        <ul class="note"><li>Nút chỉ chuyển sang màu xám 1–3 giây rồi trang mới nhảy sang Facebook. Không có chữ nào cho biết đang làm gì, dễ bấm lại.</li><li>Hai nút ngang nhau; nút "mã system user" là việc của kỹ thuật nhưng nổi ngang nút chính.</li></ul>
+      </div>
+      <div class="col">
+        <span class="tag new">Đề xuất</span>
+        <div class="scr"><div class="scr-bar"><i></i><i></i><i></i> crm › Kênh kết nối</div>
+          <div class="scr-b">
+            <div class="ph"><h4>Kênh kết nối</h4><div class="row"><span class="btn btn-dark"><span class="spin"></span>Đang mở Facebook…</span><span class="btn btn-quiet">⋯</span></div></div>
+            <div class="card" style="display:grid;gap:10px;justify-items:start">
+              <b>Chưa nối kênh nào</b>
+              <p class="small muted">Nối Page Facebook để tin nhắn và comment đổ về Hộp chat. Cần tài khoản Facebook là quản trị của Page.</p>
+              <span class="btn btn-dark"><span class="spin"></span>Đang mở Facebook…</span>
+            </div>
+          </div></div>
+        <ul class="note"><li>Nút đổi chữ thành "Đang mở Facebook…" có vòng quay, khóa bấm lại.</li><li>Ô trống nói rõ cần gì (quyền quản trị Page) và có nút ngay trong ô.</li><li><span class="hv">HV1</span>"Kết nối bằng mã system user" chuyển vào nút <b>⋯</b> (ít dùng, chỉ cho kỹ thuật).</li></ul>
+      </div>
+    </div>
+
+    <!-- Bước 2 -->
+    <div class="step">
+      <div class="step-h"><span class="step-n">Bước 2</span><h3>Từ Facebook quay về CRM</h3></div>
+      <div class="col">
+        <span class="tag now">Hiện tại</span>
+        <div class="scr"><div class="scr-bar"><i></i><i></i><i></i> crm › Kênh kết nối</div>
+          <div class="scr-b">
+            <div class="ph"><h4>Kênh kết nối</h4><div class="row"><span class="btn btn-dark">Kết nối Page Facebook</span></div></div>
+            <p class="small muted">Đang tải…</p>
+            <p class="small muted" style="margin-top:40px">Đang lấy danh sách Page từ Facebook…</p>
+          </div></div>
+        <ul class="note"><li>Trang trông như chưa có gì xảy ra. Dòng "Đang lấy danh sách Page…" chữ nhỏ, xám, nằm dưới cùng; khi đã có Page nối thì nó bị đẩy xuống dưới màn, không thấy.</li><li>Nút "Kết nối Page Facebook" vẫn bấm được trong lúc chờ.</li></ul>
+      </div>
+      <div class="col">
+        <span class="tag new">Đề xuất</span>
+        <div class="scr" style="min-height:330px"><div class="scr-bar"><i></i><i></i><i></i> crm › Kênh kết nối</div>
+          <div class="scr-b dim"><div class="ph"><h4>Kênh kết nối</h4></div><div class="card" style="height:80px"></div></div>
+          <div class="scrim"><div class="dlg">
+            <div class="dlg-h"><b>Chọn Page để kết nối</b><span class="x">×</span></div>
+            <div class="dlg-b">
+              <p class="small" style="display:flex;gap:8px;align-items:center"><span class="spin"></span>Đang lấy danh sách Page từ Facebook…</p>
+              <div class="pgl">
+                <div class="pg"><span class="av sk"></span><div class="lines"><span class="sk" style="height:12px;width:60%"></span><span class="sk" style="height:10px;width:35%"></span></div><span></span></div>
+                <div class="pg"><span class="av sk"></span><div class="lines"><span class="sk" style="height:12px;width:75%"></span><span class="sk" style="height:10px;width:30%"></span></div><span></span></div>
+                <div class="pg"><span class="av sk"></span><div class="lines"><span class="sk" style="height:12px;width:50%"></span><span class="sk" style="height:10px;width:40%"></span></div><span></span></div>
+              </div>
+            </div>
+            <div class="dlg-f"><span class="btn btn-quiet">Hủy</span><span class="btn btn-off">Kết nối</span></div>
+          </div></div>
+        </div>
+        <ul class="note"><li><span class="hv">HV2</span>Hộp chọn Page mở <b>ngay khi quay về</b>, bên trong là khung xương 3 dòng và chữ "Đang lấy…". Hiện tại hộp chỉ mở khi đã có danh sách.</li><li>Quá 15 giây chưa xong: thêm dòng "Facebook đang chậm, vẫn đang chờ…" và nút "Thử lại".</li></ul>
+      </div>
+    </div>
+
+    <!-- Bước 3 -->
+    <div class="step">
+      <div class="step-h"><span class="step-n">Bước 3</span><h3>Chọn Page</h3></div>
+      <div class="col">
+        <span class="tag now">Hiện tại</span>
+        <div class="scr" style="min-height:360px"><div class="scr-bar"><i></i><i></i><i></i> crm › Kênh kết nối</div>
+          <div class="scrim"><div class="dlg">
+            <div class="dlg-h"><b>Chọn Page để kết nối</b><span class="x">×</span></div>
+            <div class="dlg-b">
+              <p class="small muted">Facebook cho CRM thấy 5 Page bạn quản trị. Chọn một Page.</p>
+              <div class="radio-row"><span class="o on"></span>Nàng Công Sở · đủ quyền nhắn tin và kiểm duyệt</div>
+              <div class="radio-row"><span class="o"></span>ELIMAZ - Thời trang công sở nữ thiết kế cao cấp Hà Nội · đủ quyền nhắn tin và kiểm duyệt</div>
+              <div class="radio-row"><span class="o"></span>ELIMAZ Outlet · đủ quyền nhắn tin và kiểm duyệt</div>
+              <div class="radio-row off"><span class="o"></span>My Page 1 · thiếu quyền nhắn tin</div>
+              <div class="radio-row"><span class="o"></span>Shop Thử · đủ quyền nhắn tin và kiểm duyệt</div>
+              <div class="box box-soft"><b>Page mới kết nối ở chế độ chỉ xem.</b> CRM nhận tin và comment nhưng không gửi gì ra Facebook…</div>
+              <p class="xs muted">Danh sách này hết hạn sau 30 phút; quá hạn thì bấm "Kết nối Page Facebook" lại.</p>
+            </div>
+            <div class="dlg-f"><span class="btn btn-quiet">Hủy</span><span class="btn btn-dark">Kết nối Nàng Công Sở</span></div>
+          </div></div>
+        </div>
+        <ul class="note"><li>Không có ảnh đại diện: các Page tên giống nhau (ELIMAZ, ELIMAZ Outlet) khó phân biệt.</li><li>Mỗi dòng lặp "đủ quyền nhắn tin và kiểm duyệt", chữ dài, tên dài xuống dòng lộn xộn.</li><li>Page thiếu quyền chỉ mờ, không nói phải làm gì. Page đã nối ở CRM khác vẫn chọn được, bấm rồi mới báo lỗi.</li><li>Nút tròn nhỏ 14px, khó bấm trên điện thoại.</li></ul>
+      </div>
+      <div class="col">
+        <span class="tag new">Đề xuất</span>
+        <div class="scr" style="min-height:460px"><div class="scr-bar"><i></i><i></i><i></i> crm › Kênh kết nối</div>
+          <div class="scrim"><div class="dlg">
+            <div class="dlg-h"><b>Chọn Page để kết nối</b><span class="x">×</span></div>
+            <div class="dlg-b">
+              <div class="srch">Tìm Page (hiện khi có từ 6 Page)</div>
+              <div class="pgl">
+                <div class="pg sel"><span class="av av-b">NC</span><div style="min-width:0"><div class="pg-n">Nàng Công Sở</div><div class="pg-m">Quần áo · ID 1487628587763358</div></div><span class="o on"></span></div>
+                <div class="pg"><span class="av av-a">E</span><div style="min-width:0"><div class="pg-n">ELIMAZ - Thời trang công sở nữ thiết kế cao cấp Hà Nội</div><div class="pg-m">Thương hiệu · ID 256660660862565</div></div><span class="o"></span></div>
+                <div class="pg"><span class="av av-c">EO</span><div style="min-width:0"><div class="pg-n">ELIMAZ Outlet</div><div class="pg-m">Cửa hàng · ID 102938475610293</div></div><span class="o"></span></div>
+                <div class="pg off"><span class="av av-d">M</span><div style="min-width:0"><div class="pg-n">My Page 1</div><div class="pg-why">Thiếu quyền nhắn tin. Nhờ quản trị Page cấp quyền "Tin nhắn" cho bạn rồi kết nối lại.</div></div><span></span></div>
+                <div class="pg off"><span class="av av-d">ST</span><div style="min-width:0"><div class="pg-n">Shop Thử</div><div class="pg-why">Đang nối với một CRM khác.</div></div><span></span></div>
+              </div>
+              <p class="xs muted">Page mới vào ở chế độ <b>chỉ xem</b>: nhận tin, chưa gửi gì ra Facebook.</p>
+            </div>
+            <div class="dlg-f"><span class="btn btn-quiet">Hủy</span><span class="btn btn-dark">Kết nối Nàng Công Sở</span></div>
+          </div></div>
+        </div>
+        <ul class="note"><li>Mỗi Page một thẻ: <b>ảnh đại diện</b>, tên (dài thì cắt "…", rê hay chạm giữ xem đủ), loại Page, ID. Bấm cả thẻ là chọn.</li><li>Page dùng được xếp trên, Page không dùng được xếp dưới, ghi lý do và cách sửa.</li><li>Page đã nối ở CRM khác báo ngay trong danh sách (cần máy chủ trả thêm thông tin này).</li><li>Chỉ có 1 Page dùng được: chọn sẵn. 0 Page: hộp nói "Tài khoản này không quản trị Page nào" + nút "Đăng nhập tài khoản Facebook khác".</li><li>Hạn 30 phút chỉ báo khi đã hết hạn, không ghi sẵn.</li></ul>
+      </div>
+    </div>
+
+    <!-- Bước 4-5 -->
+    <div class="step">
+      <div class="step-h"><span class="step-n">Bước 4–5</span><h3>Bấm "Kết nối" và xong</h3></div>
+      <div class="col">
+        <span class="tag now">Hiện tại</span>
+        <div class="scr"><div class="scr-bar"><i></i><i></i><i></i> crm › Kênh kết nối</div>
+          <div class="scr-b">
+            <div class="ph"><h4>Kênh kết nối</h4></div>
+            <div class="card" style="padding:0"><div class="chrow"><span class="fbic">FB</span><div style="min-width:0"><div class="row"><b>Nàng Công Sở</b><span class="chip chip-ok">Đang hoạt động</span><span class="chip">Chỉ xem</span></div><div class="kv">Facebook Page · Page ID 1487628587763358</div><div class="row" style="margin-top:4px"><span class="chip">✓ Nhắn tin</span><span class="chip">✓ Comment</span><span class="chip">✓ Live</span><span class="chip">✓ Ẩn comment</span></div><div class="kv" style="margin-top:4px">Lần kiểm gần nhất: Chưa kiểm · Webhook: Đã đăng ký 11/11 trường</div></div><span></span></div></div>
+          </div></div>
+        <ul class="note"><li>Lúc đang nối, nút chỉ xám (nối mất vài giây vì CRM đăng ký nhận tin với Facebook).</li><li>Xong thì hộp đóng, Page mới lẫn vào danh sách, không có câu "đã nối xong" và không chỉ bước tiếp theo (bật gửi thật).</li><li>Biểu tượng chữ "FB" thay vì ảnh Page; các chữ kỹ thuật "Webhook 11/11 trường" nổi ngang tên.</li></ul>
+      </div>
+      <div class="col">
+        <span class="tag new">Đề xuất</span>
+        <div class="scr" style="min-height:280px"><div class="scr-bar"><i></i><i></i><i></i> crm › Kênh kết nối</div>
+          <div class="scr-b">
+            <div class="ph"><h4>Kênh kết nối</h4><div class="row"><span class="btn btn-dark">Kết nối Page Facebook</span><span class="btn btn-quiet">⋯</span></div></div>
+            <div class="card" style="padding:0">
+              <div class="chrow new"><span class="av av-b">NC</span><div style="min-width:0"><div class="row"><b>Nàng Công Sở</b><span class="chip chip-ok">Đang hoạt động</span><span class="chip">Chỉ xem</span></div><div class="kv">Facebook Page · nhắn tin, comment, Live · vừa nối</div></div><span class="btn btn-quiet">Chi tiết</span></div>
+              <div class="chrow"><span class="av av-a">E</span><div style="min-width:0"><div class="row"><b>ELIMAZ</b><span class="chip chip-err">Mất quyền</span></div><div class="kv">Cần quản trị Page kết nối lại</div></div><span class="btn btn-dark">Kết nối lại</span></div>
+            </div>
+          </div>
+          <div class="toast">Đã nối Nàng Công Sở · đang chỉ xem <u>Bật gửi thật</u></div>
+        </div>
+        <ul class="note"><li>Nút trong hộp đổi thành "Đang kết nối…" có vòng quay; lỗi hiện ngay dưới Page đã chọn, hộp không đóng.</li><li>Xong: hộp đóng, dòng Page mới tô xanh nhạt vài giây, thanh báo "Đã nối … · đang chỉ xem" kèm lối tắt <b>Bật gửi thật</b> (vẫn hỏi xác nhận như bây giờ).</li><li><span class="hv">HV3</span>Mỗi dòng Page gọn lại: ảnh, tên, trạng thái, một dòng tóm tắt. Công tắc Chỉ xem, Human Agent, Kiểm tra, Ngắt, chữ webhook dời vào <b>Chi tiết</b> (mở khung bên phải). Page có lỗi giữ nút "Kết nối lại" ở ngoài.</li></ul>
+      </div>
+    </div>
+
+    <!-- Lỗi -->
+    <div class="step">
+      <div class="step-h"><span class="step-n">Lỗi</span><h3>Hủy trên Facebook, hết hạn, lỗi mạng</h3></div>
+      <div class="col">
+        <span class="tag now">Hiện tại</span>
+        <div class="scr"><div class="scr-bar"><i></i><i></i><i></i> crm › Kênh kết nối</div>
+          <div class="scr-b"><div class="ph"><h4>Kênh kết nối</h4></div>
+            <div class="card"><h3>Lỗi khi kết nối</h3><div class="box box-err" style="margin-top:8px"><b>Facebook không trả mã đăng nhập (có thể bạn đã hủy).</b> Bấm "Kết nối Page Facebook" để làm lại.</div></div>
+          </div></div>
+        <ul class="note"><li>Thẻ "Lỗi khi kết nối" nằm dưới danh sách, nằm mãi tới khi tải lại trang.</li><li>Phải kéo lên đầu trang tìm nút để làm lại.</li></ul>
+      </div>
+      <div class="col">
+        <span class="tag new">Đề xuất</span>
+        <div class="scr"><div class="scr-bar"><i></i><i></i><i></i> crm › Kênh kết nối</div>
+          <div class="scr-b"><div class="ph"><h4>Kênh kết nối</h4></div>
+            <div class="box box-err" style="display:grid;gap:8px;justify-items:start"><b>Chưa nối được: bạn đã hủy trên Facebook.</b><span>Muốn nối Page thì làm lại; nhớ tích Page cần nối ở bước Facebook hỏi quyền.</span><div class="row"><span class="btn btn-dark">Thử lại</span><span class="btn btn-quiet">Đóng</span></div></div>
+          </div></div>
+        <ul class="note"><li>Báo lỗi ở đầu trang, ngay dưới tiêu đề, có nút <b>Thử lại</b> và <b>Đóng</b>.</li><li>Mỗi loại lỗi một câu và một việc cần làm: hủy, hết 30 phút, Page nối nơi khác, thiếu quyền, mạng chập chờn.</li></ul>
+      </div>
+    </div>
+
+    <!-- Điện thoại -->
+    <div class="step">
+      <div class="step-h"><span class="step-n">Điện thoại 390px</span><h3>Chọn Page trên điện thoại</h3></div>
+      <div class="col">
+        <span class="tag now">Hiện tại</span>
+        <div class="phone"><div class="scr"><div class="scrim" style="align-items:center"><div class="dlg">
+          <div class="dlg-h"><b>Chọn Page để kết nối</b><span class="x">×</span></div>
+          <div class="dlg-b"><div class="radio-row"><span class="o on"></span>Nàng Công Sở · đủ quyền nhắn tin và kiểm duyệt</div><div class="radio-row"><span class="o"></span>ELIMAZ - Thời trang công sở nữ thiết kế cao cấp Hà Nội · đủ quyền nhắn tin và kiểm duyệt</div><div class="radio-row off"><span class="o"></span>My Page 1 · thiếu quyền nhắn tin</div><div class="box box-soft"><b>Page mới kết nối ở chế độ chỉ xem.</b> CRM nhận tin…</div></div>
+          <div class="dlg-f"><span class="btn btn-quiet">Hủy</span><span class="btn btn-dark">Kết nối Nàng Công Sở</span></div></div></div></div></div>
+        <ul class="note"><li>Hộp nổi giữa màn, chữ dày, nút tròn nhỏ.</li></ul>
+      </div>
+      <div class="col">
+        <span class="tag new">Đề xuất</span>
+        <div class="phone"><div class="scr"><div class="scrim" style="padding:0;align-items:flex-end"></div>
+          <div class="sheet"><div><div class="grab"></div><div class="dlg-h" style="border:0"><b>Chọn Page</b><span class="x">×</span></div></div>
+            <div class="pgl" style="padding:0 12px;max-height:none">
+              <div class="pg sel"><span class="av av-b">NC</span><div style="min-width:0"><div class="pg-n">Nàng Công Sở</div><div class="pg-m">Quần áo</div></div><span class="o on"></span></div>
+              <div class="pg"><span class="av av-a">E</span><div style="min-width:0"><div class="pg-n">ELIMAZ - Thời trang công sở nữ thiết kế cao cấp Hà Nội</div><div class="pg-m">Thương hiệu</div></div><span class="o"></span></div>
+              <div class="pg off"><span class="av av-d">M</span><div style="min-width:0"><div class="pg-n">My Page 1</div><div class="pg-why">Thiếu quyền nhắn tin</div></div><span></span></div>
+            </div>
+            <div class="dlg-f" style="display:grid"><span class="btn btn-dark btn-wide" style="min-height:44px">Kết nối Nàng Công Sở</span></div>
+          </div></div></div>
+        <ul class="note"><li><span class="hv">HV4</span>Trên điện thoại hộp trượt lên từ dưới (như Shopee, Zalo), thẻ Page cao 56px dễ chạm, nút Kết nối to hết chiều ngang.</li></ul>
+      </div>
+    </div>
+    <div class="box box-soft small">Cần máy chủ trả thêm: ảnh đại diện và loại Page (Facebook có sẵn ở <code>me/accounts</code>, trường <code>picture</code>, <code>category</code>), và cờ "đã nối ở CRM khác". Đây là việc nhỏ ở bộ nối Facebook, đi cùng task sửa màn.</div>
+  </section>
+
+  <!-- ============ 2. TẢI / TRỐNG / LỖI ============ -->
+  <section id="tai">
+    <div class="sec-h">
+      <h2>2. Đang tải, trống, lỗi (mọi màn)</h2>
+      <p class="muted">95 chỗ trong console chỉ ghi chữ "Đang tải…". Màn trắng gần hết, chữ nằm lạc chỗ (màn Đối soát COD: chữ nằm giữa thanh tiêu đề).</p>
+    </div>
+    <div class="step">
+      <div class="col">
+        <span class="tag now">Hiện tại · Tồn kho, Đối soát COD, Báo cáo</span>
+        <div class="scr"><div class="scr-bar"><i></i><i></i><i></i> crm › Tồn kho</div>
+          <div class="scr-b"><h4 style="font:700 18px var(--font-display);margin:0">Tồn kho</h4><p class="xs muted">Có thể bán = Tồn − Lỗi − Đang giữ − Đang giao</p><p class="small muted">Đang tải…</p></div></div>
+        <ul class="note"><li>Không biết bảng sắp có gì, khi số liệu về cả trang nhảy.</li><li>Lỗi mạng chỉ là một dòng chữ đỏ, không có nút Thử lại ở nhiều màn.</li></ul>
+      </div>
+      <div class="col">
+        <span class="tag new">Đề xuất · một khuôn chung</span>
+        <div class="scr"><div class="scr-bar"><i></i><i></i><i></i> crm › Tồn kho</div>
+          <div class="scr-b"><h4 style="font:700 18px var(--font-display);margin:0">Tồn kho</h4><p class="xs muted">Có thể bán = Tồn − Lỗi − Đang giữ − Đang giao</p>
+            <table class="tbl"><tr><th>Mã</th><th>Sản phẩm</th><th>Tồn</th><th>Có thể bán</th></tr>
+              <tr><td><span class="sk" style="display:block;height:10px;width:50px"></span></td><td><span class="sk" style="display:block;height:10px;width:80%"></span></td><td><span class="sk" style="display:block;height:10px;width:24px"></span></td><td><span class="sk" style="display:block;height:10px;width:24px"></span></td></tr>
+              <tr><td><span class="sk" style="display:block;height:10px;width:44px"></span></td><td><span class="sk" style="display:block;height:10px;width:60%"></span></td><td><span class="sk" style="display:block;height:10px;width:24px"></span></td><td><span class="sk" style="display:block;height:10px;width:24px"></span></td></tr>
+              <tr><td><span class="sk" style="display:block;height:10px;width:56px"></span></td><td><span class="sk" style="display:block;height:10px;width:70%"></span></td><td><span class="sk" style="display:block;height:10px;width:24px"></span></td><td><span class="sk" style="display:block;height:10px;width:24px"></span></td></tr>
+            </table>
+            <div class="box box-err" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Không tải được tồn kho (mất mạng).</span><span class="btn btn-quiet">Thử lại</span></div>
+          </div></div>
+        <ul class="note"><li>Một bộ ba dùng chung cho mọi màn: <b>khung xương</b> đúng hình bảng/thẻ, <b>ô trống</b> có câu và nút việc tiếp theo, <b>hộp lỗi</b> có nút Thử lại.</li><li>Dưới 0,3 giây không hiện khung xương (tránh nháy).</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. ĐƠN ============ -->
+  <section id="don">
+    <div class="sec-h"><h2>3. Danh sách đơn</h2><p class="muted">1512 × 767 (laptop của anh/chị).</p></div>
+    <div class="step">
+      <div class="col">
+        <span class="tag now">Hiện tại</span>
+        <div class="scr"><div class="scr-bar"><i></i><i></i><i></i> crm › Đơn hàng</div>
+          <div class="scr-b">
+            <div class="chips fade"><span class="chip">Nháp</span><span class="chip chip-on">Mới</span><span class="chip chip-err">Chờ duyệt giảm giá</span><span class="chip">Chờ khách xác nhận</span><span class="chip chip-err">Hết hàng</span><span class="chip">Đã xác nhận</span><span class="chip chip-err">Đang yêu cầu hủy</span><span class="chip">Đã hủy</span><span class="chip">Thành công</span><span class="chip">Đã hoàn</span><span class="chip">Tất c</span></div>
+            <p class="xs muted leak">Nhãn của vận chuyển (Đang đóng gói, Chờ thu gom…) thêm ở M3. Nhãn viền đỏ là nhãn cần người xử lý.</p>
+          </div></div>
+        <ul class="note"><li>11 nhãn một hàng, nhãn cuối bị cắt ("Tất c"), không có dấu hiệu kéo ngang được.</li><li>Không có số đơn trên nhãn: phải bấm từng nhãn mới biết có việc.</li><li>Ô vàng: <b>chữ ghi chú nội bộ của đội làm</b> ("thêm ở M3") lộ ra cho nhân viên. Còn 2 chỗ nữa: Lên đơn ("dùng lại cạnh hội thoại ở M4"), Phiếu đổi trả ("cấn trừ… ở M3").</li></ul>
+      </div>
+      <div class="col">
+        <span class="tag new">Đề xuất</span>
+        <div class="scr"><div class="scr-bar"><i></i><i></i><i></i> crm › Đơn hàng</div>
+          <div class="scr-b">
+            <div class="row"><span class="chip chip-on">Cần xử lý<span class="n">12</span></span><span class="chip">Mới<span class="n">8</span></span><span class="chip">Đã xác nhận<span class="n">31</span></span><span class="chip">Đang giao<span class="n">54</span></span><span class="chip">Xong<span class="n">1.204</span></span><span class="chip">Tất cả</span></div>
+            <p class="xs muted">Cần xử lý = Chờ duyệt giảm giá 3 · Hết hàng 6 · Đang yêu cầu hủy 3</p>
+          </div></div>
+        <ul class="note"><li>Xóa 3 chỗ chữ nội bộ (sửa chữ, không đổi cách dùng).</li><li>Nhãn có số đơn.</li><li><span class="hv">HV5</span>Gom thành 6 nhãn: <b>Cần xử lý</b> (gộp 3 nhãn viền đỏ) đứng đầu, Mới, Đã xác nhận, Đang giao, Xong (Thành công + Đã hoàn + Đã hủy, lọc thêm bên trong), Tất cả. Nháp, Chờ khách xác nhận vào "Tất cả" + bộ lọc.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. CHAT ============ -->
+  <section id="chat">
+    <div class="sec-h"><h2>4. Hộp chat, cột danh sách</h2><p class="muted">Bản thử chưa có hội thoại nào nên chỉ rà phần khung; nội dung tin sẽ rà ở vòng 2.</p></div>
+    <div class="step">
+      <div class="col">
+        <span class="tag now">Hiện tại</span>
+        <div class="scr" style="max-width:300px"><div class="scr-b">
+          <div class="ph"><b>Tài khoản kênh</b><span class="btn btn-quiet">Âm báo</span></div>
+          <div class="srch">Tìm tên hoặc SĐT khách</div>
+          <div class="row"><span class="srch" style="flex:1">Đang mở ▾</span><span class="srch" style="flex:1">Mọi người ▾</span></div>
+          <div class="row"><span class="srch" style="flex:1">Mọi nhãn ▾</span><span class="srch" style="flex:1">Tin và comment ▾</span></div>
+          <div class="row"><span class="chip">Chỉ chưa đọc</span><span class="chip">Khách chưa trả lời</span></div>
+          <div class="card small muted" style="border-style:dashed;text-align:center"><b style="color:var(--ink)">Không có hội thoại nào</b><br>Chưa có tin nhắn hay comment nào.</div>
+        </div></div>
+        <ul class="note"><li>7 ô lọc chiếm nửa cột trước khi tới hội thoại đầu tiên; laptop 767px cao chỉ còn chỗ cho ~4 hội thoại.</li><li>Chưa nối Page mà ô trống chỉ nói "chưa có tin", không chỉ đường đi nối Page.</li></ul>
+      </div>
+      <div class="col">
+        <span class="tag new">Đề xuất</span>
+        <div class="scr" style="max-width:300px"><div class="scr-b">
+          <div class="row" style="flex-wrap:nowrap"><span class="srch" style="flex:1">Tìm tên, SĐT</span><span class="btn btn-quiet">Lọc · 2</span></div>
+          <div class="row"><span class="chip chip-on">Tất cả</span><span class="chip">Chưa đọc<span class="n">9</span></span><span class="chip">Của tôi</span><span class="chip">Chưa trả lời</span></div>
+          <div class="card small" style="border-style:dashed;text-align:center;display:grid;gap:8px;justify-items:center"><b>Chưa nối Page nào</b><span class="muted">Nối Page Facebook để tin nhắn và comment về đây.</span><span class="btn btn-dark">Kết nối Page Facebook</span></div>
+        </div></div>
+        <ul class="note"><li><span class="hv">HV6</span>Ô tìm + nút <b>Lọc</b> (số bộ lọc đang bật); 4 nhãn lọc nhanh hay dùng nhất ngay dưới. Trạng thái, người, nhãn, loại tin vào trong nút Lọc. Nút Âm báo dời lên thanh trên.</li><li>Ô trống phân biệt "chưa nối Page" (có nút nối) với "đã nối, chưa có tin".</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. BẢNG ============ -->
+  <section id="ds">
+    <div class="sec-h"><h2>5. Bảng vấn đề theo mức độ</h2><p class="muted">Mức 1: làm nhân viên kẹt hay hiểu sai. Mức 2: chậm, khó dùng. Mức 3: chưa đẹp.</p></div>
+    <table class="issues">
+      <thead><tr><th>Mức</th><th>Màn</th><th>Vấn đề</th><th>Loại</th><th>Đề xuất</th></tr></thead>
+      <tbody>
+        <tr><td><span class="lv lv1">1</span></td><td>Kết nối Page</td><td>Quay về từ Facebook không thấy đang xử lý</td><td>Luồng, tải</td><td>Bước 2 (HV2)</td></tr>
+        <tr><td><span class="lv lv1">1</span></td><td>Kết nối Page</td><td>Page đã nối nơi khác chọn được, bấm mới báo lỗi; lỗi không có nút làm lại</td><td>Luồng, lỗi</td><td>Bước 3, Lỗi</td></tr>
+        <tr><td><span class="lv lv1">1</span></td><td>Đơn, Lên đơn, Đổi trả</td><td>Chữ ghi chú nội bộ ("ở M3", "ở M4") lộ ra</td><td>Chữ</td><td>Xóa</td></tr>
+        <tr><td><span class="lv lv2">2</span></td><td>Kết nối Page</td><td>Không ảnh đại diện; dòng chữ quyền lặp; nút chọn nhỏ</td><td>Ảnh, bố cục</td><td>Bước 3</td></tr>
+        <tr><td><span class="lv lv2">2</span></td><td>Mọi màn (95 chỗ)</td><td>"Đang tải…" trơn, trang nhảy khi số về; lỗi thiếu Thử lại</td><td>Tải, lỗi</td><td>Mục 2</td></tr>
+        <tr><td><span class="lv lv2">2</span></td><td>Danh sách đơn</td><td>11 nhãn tràn, bị cắt, không số đếm</td><td>Bố cục</td><td>Mục 3 (HV5)</td></tr>
+        <tr><td><span class="lv lv2">2</span></td><td>Hộp chat</td><td>7 ô lọc chiếm nửa cột; ô trống không chỉ đường nối Page</td><td>Bố cục, trống</td><td>Mục 4 (HV6)</td></tr>
+        <tr><td><span class="lv lv2">2</span></td><td>Kết nối Page</td><td>Xong không báo; không chỉ bước "bật gửi thật"</td><td>Luồng</td><td>Bước 4–5</td></tr>
+        <tr><td><span class="lv lv3">3</span></td><td>Kênh kết nối</td><td>Mỗi dòng Page quá nhiều chip, chữ kỹ thuật</td><td>Bố cục</td><td>HV3</td></tr>
+        <tr><td><span class="lv lv3">3</span></td><td>Hộp chọn (mọi màn)</td><td>Trên điện thoại hộp nổi giữa màn, nút nhỏ</td><td>Điện thoại</td><td>HV4</td></tr>
+      </tbody>
+    </table>
+    <div class="box box-soft small" style="margin-top:16px"><b>Chưa rà được kỹ:</b> Lên đơn, Vận chuyển/COD, Kho, Báo cáo, nội dung hội thoại. Bản thử đang trống dữ liệu (0 đơn, 0 hội thoại, 0 sản phẩm), nên không thấy được tên dài, nhiều dòng, số tiền lớn. Đề xuất vòng 2: nạp dữ liệu mẫu (giả, không phải khách thật) vào bản thử rồi rà tiếp các màn này.</div>
+  </section>
+
+  <!-- ============ 6. CHỐT ============ -->
+  <section id="chot">
+    <div class="sec-h"><h2>6. Cần anh/chị chốt</h2></div>
+    <div class="ask">
+      <p><b>Sửa không đổi cách dùng</b> (chỉ cần một OK chung): trạng thái đang tải/đang kết nối, thẻ Page có ảnh, báo lỗi có Thử lại, báo đã nối xong, xóa chữ nội bộ, khuôn tải/trống/lỗi chung.</p>
+      <p><b>Đổi cách dùng</b> (OK từng mục):</p>
+      <ol>
+        <li><b>HV1</b> Nút "Kết nối bằng mã system user" vào nút ⋯</li>
+        <li><b>HV2</b> Hộp chọn Page mở ngay khi quay về, có khung xương</li>
+        <li><b>HV3</b> Dòng Page gọn; công tắc và Ngắt dời vào "Chi tiết"</li>
+        <li><b>HV4</b> Trên điện thoại hộp chọn trượt từ dưới lên</li>
+        <li><b>HV5</b> Gom nhãn đơn còn 6, có "Cần xử lý" và số đếm</li>
+        <li><b>HV6</b> Hộp chat: ô tìm + nút Lọc, 4 nhãn lọc nhanh</li>
+      </ol>
+      <p class="small muted">Và: có làm vòng 2 (nạp dữ liệu mẫu vào bản thử, rà Lên đơn, Vận chuyển/COD, Kho, Báo cáo) không.</p>
+    </div>
+  </section>
+</div>
+</body>
+</html>

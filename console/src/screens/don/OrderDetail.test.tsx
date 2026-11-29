@@ -421,6 +421,14 @@ describe("Chi tiết đơn — phiếu trả", () => {
     });
   };
 
+  it('không lộ chữ ghi chú nội bộ của đội làm ("ở M3") ra nhân viên; vẫn giữ câu giải thích tồn', async () => {
+    delivered();
+    await open(["order.return"]);
+    await screen.findByRole("row", { name: /TH0000012/ });
+    expect(screen.getByText(/tồn chỉ tăng khi kho bấm nhận/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/ở M\d/);
+  });
+
   it("thiếu order.return.receive: không có nút Nhận hàng trả; có thì có", async () => {
     delivered();
     await open(["order.return"]);

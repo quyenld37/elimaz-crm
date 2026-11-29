@@ -157,7 +157,7 @@ export function ReturnsCard({ order, returns, error, can }: ReturnsCardProps) {
       )}
       {receiving === null && write.message !== null && <div className="box box-err">{write.message}</div>}
       <p className="hint" style={{ marginTop: 8 }}>
-        Tạo phiếu không đổi tồn; tồn chỉ tăng khi kho bấm nhận. Tiền hoàn của phiếu đổi được cấn trừ với đơn đổi ở M3.
+        Tạo phiếu không đổi tồn; tồn chỉ tăng khi kho bấm nhận.
       </p>
       {receiving !== null && (
         <ReceiveReturnDialog

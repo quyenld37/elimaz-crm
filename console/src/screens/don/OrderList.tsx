@@ -244,8 +244,7 @@ export function OrderList() {
         </div>
       </div>
       <p className="hint" style={{ margin: "4px 0 16px" }}>
-        Nhãn của vận chuyển (Đang đóng gói, Chờ thu gom, Đang chuyển, Thất bại, Đang chuyển hoàn) thêm ở M3. Nhãn viền
-        đỏ là nhãn cần người xử lý.
+        Nhãn viền đỏ là nhãn cần người xử lý.
       </p>
 
       <div className="toolbar">
