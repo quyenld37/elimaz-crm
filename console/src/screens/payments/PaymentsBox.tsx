@@ -9,9 +9,9 @@ import { listOrderPayments, type Order, type Payment, type PaymentPage } from ".
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
+import { Button, Notice } from "../../ui";
 import { ORDER_TOPIC, entityMeta, reloadOrder } from "../don/orderData";
 import { formatMoney } from "../products/productRules";
-import { Act } from "../shipping/CreateStateBanner";
 import { useReplacedReturn } from "./exchangeData";
 import { RecordPaymentDialog } from "./RecordPaymentDialog";
 import { METHOD_TEXT, paymentBlock, shortCredit } from "./paymentRules";
@@ -56,9 +56,9 @@ function ShortCreditNote({ o, payments, complete }: { o: Order; payments: readon
       ? `thu thêm ${formatMoney(short)} của khách bằng "Ghi phiếu thu" trước khi gửi hãng`
       : `đơn đã gửi hãng nên COD không đổi được; kế toán thu riêng ${formatMoney(short)} của khách, hoặc ghi chú vào đơn nếu shop bỏ qua phần này`;
   return (
-    <div className="box box-err small" role="alert">
+    <Notice tone="err">
       {`Kho nhận thiếu hàng của phiếu đổi ${r.code}: đã cấn trừ ${formatMoney(credited)} nhưng tiền hoàn cuối chỉ ${formatMoney(r.refundAmount)} — khách được cấn nhiều hơn ${formatMoney(short)}. CRM không tự sửa phiếu cấn trừ (sổ phiếu chỉ ghi thêm). Cách xử lý: ${how}.`}
-    </div>
+    </Notice>
   );
 }
 
@@ -84,23 +84,19 @@ export function PaymentsBox({ order: o }: { order: Order }) {
     <section className="card" aria-label="Tiền đã thu">
       <div className="row-between">
         <h2>Tiền đã thu</h2>
-        <Act reason={why}>
-          <button
-            type="button"
-            className="btn btn-line"
-            disabled={why !== null}
-            onClick={() => {
-              setOpen(true);
-            }}
-          >
-            Ghi phiếu thu
-          </button>
-        </Act>
+        <Button
+          disabledReason={why ?? undefined}
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          Ghi phiếu thu
+        </Button>
       </div>
       {list.isPending ? (
         <p className="small muted">Đang tải phiếu thu…</p>
       ) : list.isError && list.data === undefined ? (
-        <div className="box box-err small">{errorMessage(list.error)}</div>
+        <Notice tone="err">{errorMessage(list.error)}</Notice>
       ) : rows.length === 0 ? (
         <p className="small muted">Chưa có phiếu thu, cọc nào.</p>
       ) : (
@@ -111,16 +107,15 @@ export function PaymentsBox({ order: o }: { order: Order }) {
         </ul>
       )}
       {list.hasNextPage && (
-        <button
-          type="button"
-          className="btn btn-quiet"
-          disabled={list.isFetchingNextPage}
+        <Button
+          variant="text"
+          loading={list.isFetchingNextPage}
           onClick={() => {
             void list.fetchNextPage();
           }}
         >
           Xem thêm phiếu
-        </button>
+        </Button>
       )}
       <ShortCreditNote o={o} payments={rows} complete={list.isSuccess && !list.hasNextPage} />
       <div className="sum" style={{ marginTop: 8 }}>

@@ -10,7 +10,7 @@ import { getOrder, recordCallbackOutcome, type CallbackTask, type RecordCallback
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { useWriteAction } from "../../shared";
-import { Button, Drawer, Notice, RadioGroup, TextField } from "../../ui";
+import { Button, DateTimeField, Drawer, Notice, RadioGroup, TextField } from "../../ui";
 import { ProvinceField, WardField } from "../len-don/AddressFields";
 import type { AddressInput } from "../len-don/orderRules";
 import { carrierName } from "../shipping/QuoteTable";
@@ -188,17 +188,7 @@ export function CallbackDrawer(props: {
       />
       {outcome !== "" && <p className="small muted">{outcomeHelp(outcome)}</p>}
       {outcome !== "" && needsCallTime(outcome) && (
-        <label className="field">
-          <span>{outcome === "reschedule" ? "Gọi lại lúc *" : "Gọi lại lúc"}</span>
-          <input
-            className="input"
-            type="datetime-local"
-            value={when}
-            onChange={(e) => {
-              setWhen(e.target.value);
-            }}
-          />
-        </label>
+        <DateTimeField label="Gọi lại lúc" required={outcome === "reschedule"} value={when} onChange={setWhen} />
       )}
       {newAddress && (
         <>

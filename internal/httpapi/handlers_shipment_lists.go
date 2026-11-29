@@ -143,6 +143,7 @@ func (h *handler) ListShipmentsForReview(ctx context.Context, params gen.ListShi
 		Counts: gen.ShipmentReviewCounts{
 			Review: int32n(c.Review), Stuck: int32n(c.Stuck), CallbacksOpen: int32n(c.CallbacksOpen),
 			CallbacksOverdue: int32n(c.CallbacksOverdue), InDoubt: int32n(c.InDoubt),
+			CarrierCancelled: int32n(c.CarrierCancelled),
 		},
 	}
 	for _, it := range p.Items {

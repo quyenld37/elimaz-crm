@@ -3321,6 +3321,10 @@ export type OrderListItem = {
      * Số đơn hoàn của khách gốc (số M2, Task 593)
      */
     customerReturnedCount?: number;
+    /**
+     * Khách gốc ở mức "Hay hoàn" theo ngưỡng returnRisk của cài đặt vận chuyển (cùng quy tắc với getCustomerDeliveryStats, Task 594)
+     */
+    customerOftenReturns?: boolean;
     shipPhone?: string;
     grandTotal: Money;
     codAmount: Money;
@@ -4290,6 +4294,10 @@ export type ShipmentReviewItem = {
 };
 
 export type ShipmentReviewCounts = {
+    /**
+     * Số vận đơn hãng đã hủy (thẻ "HVC hủy đơn", Task 594)
+     */
+    carrierCancelled: number;
     review: number;
     stuck: number;
     callbacksOpen: number;

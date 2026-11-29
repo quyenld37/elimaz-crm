@@ -141,7 +141,7 @@ describe("cài đặt vận chuyển", () => {
 
   it("tên trường của lỗi máy chủ (highRateBP) khớp ô không phân biệt hoa thường", () => {
     expect(rowOfServerField("returnRisk.highRateBP")?.label).toBe("và tỷ lệ hoàn từ");
-    expect(rowOfServerField("stuckHours.returning")?.label).toBe("Đang chuyển hoàn");
+    expect(rowOfServerField("stuckHours.returning")?.label).toBe("Đang hoàn");
     expect(rowOfServerField("pollMinutes.shipping")).toBeUndefined();
   });
 });

@@ -54,6 +54,16 @@ func DeliveryStatsFor(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, rr R
 	return classify(s, rr), nil
 }
 
+// RiskOfCounts phân mức hay hoàn từ số giao xong, số hoàn đã có (danh sách đơn, Task 594) bằng đúng quy tắc của
+// DeliveryStatsFor, không đọc database.
+func RiskOfCounts(delivered, returned int, rr ReturnRisk) string {
+	s := Stats{DeliveredCount: delivered, ReturnedCount: returned}
+	if done := delivered + returned; done > 0 {
+		s.ReturnRateBP = returned * 10000 / done
+	}
+	return classify(s, rr).Risk
+}
+
 func classify(s Stats, rr ReturnRisk) DeliveryStats {
 	out := DeliveryStats{Delivered: s.DeliveredCount, Returned: s.ReturnedCount, ReturnRateBP: s.ReturnRateBP, Risk: RiskNone}
 	switch {

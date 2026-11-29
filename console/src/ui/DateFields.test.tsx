@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DateField, DateRange, type DateRangeValue } from "./DateFields";
+import { DateField, DateRange, DateTimeField, type DateRangeValue } from "./DateFields";
 
 afterEach(cleanup);
 
@@ -27,6 +27,27 @@ describe("DateField", () => {
     render(<DateField label="Ngày sinh" required value="" onChange={vi.fn()} />);
     fireEvent.blur(screen.getByLabelText(/Ngày sinh/u));
     expect(screen.getByText("Chưa nhập ngày sinh.")).toBeTruthy();
+  });
+});
+
+describe("DateTimeField (Task 594)", () => {
+  it("ô ngày giờ gốc, giá trị YYYY-MM-DDTHH:mm, đổi gọi onChange", () => {
+    const onChange = vi.fn();
+    render(<DateTimeField label="Gọi lại lúc" value="" onChange={onChange} />);
+    const input = screen.getByLabelText<HTMLInputElement>("Gọi lại lúc");
+    expect(input.type).toBe("datetime-local");
+    fireEvent.change(input, { target: { value: "2026-11-23T15:00" } });
+    expect(onChange).toHaveBeenCalledWith("2026-11-23T15:00");
+  });
+
+  it("min: giờ sớm hơn báo lỗi nói rõ giới hạn; bắt buộc mà trống báo chưa nhập", () => {
+    render(<DateTimeField label="Gọi lại lúc" value="2026-11-01T08:00" min="2026-11-29T09:30" onChange={vi.fn()} />);
+    fireEvent.blur(screen.getByLabelText("Gọi lại lúc"));
+    expect(screen.getByText("Chọn giờ không sớm hơn 09:30 29/11/2026.")).toBeTruthy();
+    cleanup();
+    render(<DateTimeField label="Gọi lại lúc" required value="" onChange={vi.fn()} />);
+    fireEvent.blur(screen.getByLabelText(/Gọi lại lúc/u));
+    expect(screen.getByText("Chưa nhập gọi lại lúc.")).toBeTruthy();
   });
 });
 

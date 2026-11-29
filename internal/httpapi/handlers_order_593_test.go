@@ -58,9 +58,21 @@ func TestOrderRead_DeliveryCountsCarrierCancelThumbnails(t *testing.T) {
 	}
 	row := items[0].(map[string]any)
 	if row["customerDeliveredCount"] != float64(3) || row["customerReturnedCount"] != float64(2) ||
-		row["cancelledViaCarrier"] != true {
+		row["cancelledViaCarrier"] != true || row["customerOftenReturns"] != true { // 2/5 = 40% ≥ 30% mặc định (Task 594)
 		t.Errorf("dòng danh sách: nhận %v, hoàn %v, qua hãng %v", row["customerDeliveredCount"],
 			row["customerReturnedCount"], row["cancelledViaCarrier"])
+	}
+
+	// Cùng ngưỡng returnRisk của cài đặt vận chuyển với getCustomerDeliveryStats: 2 hoàn / 11 đơn = 18% < 30% → không.
+	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE customer.customers SET delivered_count = 9, returned_count = 2
+			WHERE id = (SELECT c.root_id FROM customer.customers c JOIN ord.orders o ON o.customer_id = c.id WHERE o.id = $1)`, id)
+		return err //nolint:wrapcheck // test
+	})
+	rec = e.get(orderViewer, "/api/v1/orders?limit=10")
+	items, _ = decodeJSON(t, rec)["items"].([]any)
+	if row, _ := items[0].(map[string]any); row["customerOftenReturns"] != false {
+		t.Errorf("2/11 đơn hoàn không phải Hay hoàn: %v", row["customerOftenReturns"])
 	}
 
 	rec = e.get(orderViewer, "/api/v1/orders/"+id)
@@ -84,6 +96,58 @@ func TestOrderRead_DeliveryCountsCarrierCancelThumbnails(t *testing.T) {
 			if has {
 				t.Errorf("dòng của mẫu không ảnh có thumbnail: %v", th)
 			}
+		}
+	}
+}
+
+// Task 594 (ghi chú 593): ảnh món theo màu. Biến thể có ảnh cùng màu lấy ảnh đó; biến thể màu chưa có ảnh lấy ảnh đầu của
+// mẫu (vị trí nhỏ nhất), ở cả danh sách đơn lẫn chi tiết đơn.
+func TestOrderRead_ThumbnailFallsBackToFirstProductImage(t *testing.T) {
+	t.Parallel()
+	e := newOrderReadEnv(t)
+	var vBlue, vBlack, imgRed, imgBlue uuid.UUID
+	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
+		p := catalogtest.Product(t, tx, e.shop.Tenant, e.shop.Seller, "NHIEUMAU")
+		vBlue = catalogtest.Variant(t, tx, e.shop.Tenant, e.shop.Seller, p, 901, 180000)
+		vBlack = catalogtest.Variant(t, tx, e.shop.Tenant, e.shop.Seller, p, 902, 180000)
+		invtest.SeedStock(t, tx, vBlue, e.shop.Warehouse, 5)
+		invtest.SeedStock(t, tx, vBlack, e.shop.Warehouse, 5)
+		if _, err := tx.Exec(t.Context(), `UPDATE catalog.variants SET color = 'Xanh' WHERE id = $1`, vBlue); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		if _, err := tx.Exec(t.Context(), `UPDATE catalog.variants SET color = 'Đen' WHERE id = $1`, vBlack); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		add := func(color string, pos int) (id uuid.UUID, err error) {
+			f := filestest.Image(t, tx, e.shop.Tenant, "product_image")
+			err = tx.QueryRow(t.Context(), `INSERT INTO catalog.product_images (tenant_id, product_id, file_id, color, position)
+				VALUES ($1, $2, $3, $4, $5) RETURNING id`, e.shop.Tenant, p, f, color, pos).Scan(&id)
+			return id, err //nolint:wrapcheck // test
+		}
+		var err error
+		if imgRed, err = add("Đỏ", 1); err != nil {
+			return err
+		}
+		imgBlue, err = add("Xanh", 2)
+		return err
+	})
+	o := e.mustCreate("r594a", m2Body("new", fullAddr, 0, m2Line(vBlue, 1, 0), m2Line(vBlack, 1, 0)))
+	id := fmt.Sprint(o["id"])
+
+	rec := e.get(orderViewer, "/api/v1/orders/"+id)
+	lines, _ := decodeJSON(t, rec)["items"].([]any)
+	if rec.Code != http.StatusOK || len(lines) != 2 {
+		t.Fatalf("getOrder: %d %s", rec.Code, rec.Body.String())
+	}
+	for _, l := range lines {
+		m := l.(map[string]any)
+		th, _ := m["thumbnail"].(map[string]any)
+		want := imgRed // màu Đen chưa có ảnh: ảnh đầu của mẫu
+		if m["variantId"] == vBlue.String() {
+			want = imgBlue
+		}
+		if th["imageId"] != want.String() {
+			t.Errorf("biến thể %v: ảnh %v, muốn %s", m["variantId"], th["imageId"], want)
 		}
 	}
 }

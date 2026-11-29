@@ -65651,6 +65651,12 @@ func (s *OrderListItem) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CustomerOftenReturns.Set {
+			e.FieldStart("customerOftenReturns")
+			s.CustomerOftenReturns.Encode(e)
+		}
+	}
+	{
 		if s.ShipPhone.Set {
 			e.FieldStart("shipPhone")
 			s.ShipPhone.Encode(e)
@@ -65730,7 +65736,7 @@ func (s *OrderListItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOrderListItem = [25]string{
+var jsonFieldsNameOfOrderListItem = [26]string{
 	0:  "id",
 	1:  "code",
 	2:  "label",
@@ -65742,20 +65748,21 @@ var jsonFieldsNameOfOrderListItem = [25]string{
 	8:  "customerName",
 	9:  "customerDeliveredCount",
 	10: "customerReturnedCount",
-	11: "shipPhone",
-	12: "grandTotal",
-	13: "codAmount",
-	14: "itemCount",
-	15: "channel",
-	16: "trafficSourceId",
-	17: "careBy",
-	18: "createdAt",
-	19: "duplicateSuspect",
-	20: "packingStatus",
-	21: "shipment",
-	22: "cod",
-	23: "lineCount",
-	24: "thumbnails",
+	11: "customerOftenReturns",
+	12: "shipPhone",
+	13: "grandTotal",
+	14: "codAmount",
+	15: "itemCount",
+	16: "channel",
+	17: "trafficSourceId",
+	18: "careBy",
+	19: "createdAt",
+	20: "duplicateSuspect",
+	21: "packingStatus",
+	22: "shipment",
+	23: "cod",
+	24: "lineCount",
+	25: "thumbnails",
 }
 
 // Decode decodes OrderListItem from json.
@@ -65885,6 +65892,16 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"customerReturnedCount\"")
 			}
+		case "customerOftenReturns":
+			if err := func() error {
+				s.CustomerOftenReturns.Reset()
+				if err := s.CustomerOftenReturns.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"customerOftenReturns\"")
+			}
 		case "shipPhone":
 			if err := func() error {
 				s.ShipPhone.Reset()
@@ -65896,7 +65913,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"shipPhone\"")
 			}
 		case "grandTotal":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.GrandTotal.Decode(d); err != nil {
 					return err
@@ -65906,7 +65923,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"grandTotal\"")
 			}
 		case "codAmount":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				if err := s.CodAmount.Decode(d); err != nil {
 					return err
@@ -65916,7 +65933,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"codAmount\"")
 			}
 		case "itemCount":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int32()
 				s.ItemCount = int32(v)
@@ -65958,7 +65975,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"careBy\"")
 			}
 		case "createdAt":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -65970,7 +65987,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"createdAt\"")
 			}
 		case "duplicateSuspect":
-			requiredBitSet[2] |= 1 << 3
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.DuplicateSuspect = bool(v)
@@ -66049,8 +66066,8 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [4]uint8{
 		0b10001111,
-		0b01110001,
-		0b00001100,
+		0b11100001,
+		0b00011000,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -96337,6 +96354,10 @@ func (s *ShipmentReviewCounts) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ShipmentReviewCounts) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("carrierCancelled")
+		e.Int32(s.CarrierCancelled)
+	}
+	{
 		e.FieldStart("review")
 		e.Int32(s.Review)
 	}
@@ -96358,12 +96379,13 @@ func (s *ShipmentReviewCounts) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfShipmentReviewCounts = [5]string{
-	0: "review",
-	1: "stuck",
-	2: "callbacksOpen",
-	3: "callbacksOverdue",
-	4: "inDoubt",
+var jsonFieldsNameOfShipmentReviewCounts = [6]string{
+	0: "carrierCancelled",
+	1: "review",
+	2: "stuck",
+	3: "callbacksOpen",
+	4: "callbacksOverdue",
+	5: "inDoubt",
 }
 
 // Decode decodes ShipmentReviewCounts from json.
@@ -96375,8 +96397,20 @@ func (s *ShipmentReviewCounts) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "review":
+		case "carrierCancelled":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int32()
+				s.CarrierCancelled = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"carrierCancelled\"")
+			}
+		case "review":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int32()
 				s.Review = int32(v)
@@ -96388,7 +96422,7 @@ func (s *ShipmentReviewCounts) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"review\"")
 			}
 		case "stuck":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int32()
 				s.Stuck = int32(v)
@@ -96400,7 +96434,7 @@ func (s *ShipmentReviewCounts) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"stuck\"")
 			}
 		case "callbacksOpen":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int32()
 				s.CallbacksOpen = int32(v)
@@ -96412,7 +96446,7 @@ func (s *ShipmentReviewCounts) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"callbacksOpen\"")
 			}
 		case "callbacksOverdue":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int32()
 				s.CallbacksOverdue = int32(v)
@@ -96424,7 +96458,7 @@ func (s *ShipmentReviewCounts) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"callbacksOverdue\"")
 			}
 		case "inDoubt":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int32()
 				s.InDoubt = int32(v)
@@ -96445,7 +96479,7 @@ func (s *ShipmentReviewCounts) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

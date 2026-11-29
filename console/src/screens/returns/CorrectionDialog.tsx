@@ -112,7 +112,7 @@ export function CorrectionDialog({ s, order: o, canAdjust, onClose, onAdjust }: 
         </>
       }
     >
-      <p className="small muted">{`Vận đơn ${s.trackingCode ?? s.code} · Thành công → Đang chuyển hoàn`}</p>
+      <p className="small muted">{`Vận đơn ${s.trackingCode ?? s.code} · Thành công → Đang hoàn`}</p>
       <label className="field">
         <span>Lý do *</span>
         <input

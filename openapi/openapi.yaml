@@ -16065,6 +16065,9 @@ components:
           type: integer
           format: int32
           description: Số đơn hoàn của khách gốc (số M2, Task 593)
+        customerOftenReturns:
+          type: boolean
+          description: Khách gốc ở mức "Hay hoàn" theo ngưỡng returnRisk của cài đặt vận chuyển (cùng quy tắc với getCustomerDeliveryStats, Task 594)
         shipPhone:
           type: string
         grandTotal:
@@ -17854,8 +17857,12 @@ components:
           format: date-time
     ShipmentReviewCounts:
       type: object
-      required: [review, stuck, callbacksOpen, callbacksOverdue, inDoubt]
+      required: [review, stuck, callbacksOpen, callbacksOverdue, inDoubt, carrierCancelled]
       properties:
+        carrierCancelled:
+          type: integer
+          format: int32
+          description: Số vận đơn hãng đã hủy (thẻ "HVC hủy đơn", Task 594)
         review:
           type: integer
           format: int32

@@ -135,7 +135,10 @@ describe("Cần xem", () => {
   ];
 
   it("mỗi dòng một câu hướng dẫn theo loại; lọc theo loại; nút theo loại", async () => {
-    installFake({ review: five(), counts: { review: 5, stuck: 0, callbacksOpen: 0, callbacksOverdue: 0, inDoubt: 1 } });
+    installFake({
+      review: five(),
+      counts: { review: 5, stuck: 0, callbacksOpen: 0, callbacksOverdue: 0, inDoubt: 1, carrierCancelled: 0 },
+    });
     renderAt("/ops/review");
     await screen.findByText(/Tìm mã E261121K7Q2MX/);
     expect(screen.getByRole("radio", { name: "Mọi loại 5" })).toBeTruthy();
@@ -259,7 +262,9 @@ describe("Số đếm cạnh mục menu", () => {
       </QueryClientProvider>,
     );
   it("Cần gọi lại 12 có 3 quá hạn (nền đỏ), Đơn kẹt 4, Cần xem 6; số 0 thì không vẽ", async () => {
-    const fake = installFake({ counts: { review: 6, stuck: 4, callbacksOpen: 12, callbacksOverdue: 3, inDoubt: 0 } });
+    const fake = installFake({
+      counts: { review: 6, stuck: 4, callbacksOpen: 12, callbacksOverdue: 3, inDoubt: 0, carrierCancelled: 0 },
+    });
     const a = view("callbacks");
     await screen.findByText(", 12 việc, 3 quá hạn");
     expect(a.container.querySelector(".nav-n.is-late")?.textContent).toBe("12");
@@ -270,7 +275,7 @@ describe("Số đếm cạnh mục menu", () => {
     view("review");
     await screen.findByText(", 6 việc");
     cleanup();
-    fake.counts = { review: 0, stuck: 0, callbacksOpen: 0, callbacksOverdue: 0, inDoubt: 0 };
+    fake.counts = { review: 0, stuck: 0, callbacksOpen: 0, callbacksOverdue: 0, inDoubt: 0, carrierCancelled: 0 };
     const reads = fake.listCalls.length;
     const z = view("review");
     await waitFor(() => {
@@ -305,6 +310,22 @@ describe("HVC hủy đơn (Task 571)", () => {
     expect(within(a).getByRole("link", { name: "Mở đơn" }).getAttribute("href")).toBe(`/don/${ORDER}`);
     expect(within(rowOfCode("DH0001301")).getByText("Hãng không ghi lý do")).toBeTruthy();
     expect(screen.getByRole("tab", { name: "HVC hủy đơn" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("thẻ HVC hủy đơn hiện số vận đơn hãng đã hủy (Task 594); số 0 thì không vẽ", async () => {
+    installFake({
+      counts: { review: 0, stuck: 0, callbacksOpen: 0, callbacksOverdue: 0, inDoubt: 0, carrierCancelled: 7 },
+    });
+    renderAt("/ops/carrier-cancelled");
+    const tab = await screen.findByRole("tab", { name: /HVC hủy đơn/ });
+    await waitFor(() => {
+      expect(tab.textContent).toContain("7");
+    });
+    cleanup();
+    installFake({});
+    renderAt("/ops/carrier-cancelled");
+    const zero = await screen.findByRole("tab", { name: /HVC hủy đơn/ });
+    expect(zero.textContent).toBe("HVC hủy đơn");
   });
 
   it("rỗng có câu riêng; lỗi 403 không vẽ như rỗng; còn trang sau thì có 'Tải thêm'", async () => {

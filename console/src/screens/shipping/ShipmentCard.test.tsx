@@ -186,7 +186,8 @@ describe("Hủy / đổi hãng (VC11, TD03, HV12)", () => {
     fireEvent.change(within(d).getByLabelText("Lý do *"), {
       target: { value: "Viettel Post báo không lấy hàng được hôm nay" },
     });
-    fireEvent.click(send);
+    // Nút chính được dựng lại khi hết khóa (có/không câu lý do): lấy lại nút trước khi bấm.
+    fireEvent.click(within(d).getByRole("button", { name: "Gửi yêu cầu hủy" }));
     expect(await cancelBody()).toEqual({ reason: "Viettel Post báo không lấy hàng được hôm nay" });
     expect(writesTo(`/orders/${O1}/cancel`)).toHaveLength(0);
     await waitFor(() => {
@@ -241,7 +242,8 @@ describe("Hủy / đổi hãng (VC11, TD03, HV12)", () => {
     const send = within(d).getByRole<HTMLButtonElement>("button", { name: "Gửi yêu cầu hủy" });
     expect(send.disabled).toBe(true);
     fireEvent.click(within(d).getByRole("checkbox"));
-    fireEvent.click(send);
+    // Nút chính được dựng lại khi hết khóa (có/không câu lý do): lấy lại nút trước khi bấm.
+    fireEvent.click(within(d).getByRole("button", { name: "Gửi yêu cầu hủy" }));
     expect(await cancelBody()).toEqual({ reason: "Đã tra trang VTP", carrierChecked: true });
   });
 
@@ -364,7 +366,7 @@ describe("Cập nhật trạng thái tay (VC14, HV16)", () => {
     const save = within(d).getByRole("button", { name: "Lưu" });
     expect((save as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(within(d).getByLabelText("Lý do *"), { target: { value: "Shipper GHN báo qua Zalo" } });
-    fireEvent.click(save);
+    fireEvent.click(within(d).getByRole("button", { name: "Lưu" }));
     await waitFor(() => {
       expect(writesTo(`/shipments/${SH1}/manual-status`)).toHaveLength(1);
     });

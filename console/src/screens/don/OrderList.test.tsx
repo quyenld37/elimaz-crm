@@ -16,6 +16,7 @@ import {
   listItem,
   order,
   renderAt,
+  stubDialog,
   type Fake,
 } from "./donTestkit";
 
@@ -177,8 +178,8 @@ describe("Danh sách đơn", () => {
         status: "cancelled",
         cancelReason: "unreachable",
         cancelledViaCarrier: true,
-        customerDeliveredCount: 3,
-        customerReturnedCount: 2,
+        customerDeliveredCount: 4,
+        customerReturnedCount: 1,
       }),
       listItem({ id: O2, code: "DH0000002", customerDeliveredCount: 0, customerReturnedCount: 0 }),
       noPhone,
@@ -188,10 +189,37 @@ describe("Danh sách đơn", () => {
     const r1 = within(rowOf(/DH0000001/));
     expect(r1.getByText("HVC hủy")).toBeTruthy();
     expect(r1.queryByText("Khách hủy")).toBeNull();
-    expect(r1.getByText("0987 654 321 · Nhận 3/5")).toBeTruthy();
+    expect(r1.getByText("0987 654 321 · Nhận 4/5")).toBeTruthy();
     expect(within(rowOf(/DH0000002/)).getByText("0987 654 321")).toBeTruthy();
     expect(within(rowOf(/DH0000002/)).queryByText(/Nhận/)).toBeNull();
     expect(within(rowOf(/DH0000003/)).getByText("Nhận 1/1")).toBeTruthy();
+  });
+
+  it("khách máy chủ báo customerOftenReturns (ngưỡng ở Cài đặt vận chuyển) có nhãn 'Hay hoàn' cạnh Nhận d/n; không báo thì không", async () => {
+    fake.list = [
+      listItem({
+        id: O1,
+        code: "DH0000001",
+        customerDeliveredCount: 3,
+        customerReturnedCount: 2,
+        customerOftenReturns: true,
+      }),
+      listItem({
+        id: O2,
+        code: "DH0000002",
+        customerDeliveredCount: 9,
+        customerReturnedCount: 2,
+        customerOftenReturns: false,
+      }),
+      listItem({ id: O3, code: "DH0000003", customerDeliveredCount: 0, customerReturnedCount: 1 }),
+    ];
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0000001/ });
+    const r1 = within(rowOf(/DH0000001/));
+    expect(r1.getByText("Hay hoàn")).toBeTruthy();
+    expect(r1.getByText(/Nhận 3\/5/)).toBeTruthy();
+    expect(within(rowOf(/DH0000002/)).queryByText("Hay hoàn")).toBeNull();
+    expect(within(rowOf(/DH0000003/)).queryByText("Hay hoàn")).toBeNull();
   });
 
   it("báo hiệu cho đơn X đang có trong danh sách: chỉ tải lại đơn X (tìm theo mã), không tải lại cả trang", async () => {
@@ -355,6 +383,46 @@ describe("Danh sách đơn: chọn nhiều đơn (HV14)", () => {
     expect(screen.getByText(/DH0001235: /)).toBeTruthy();
     // Đơn lỗi vẫn được chọn để làm lại; đơn xong thì bỏ chọn.
     expect(within(screen.getByRole("region", { name: "Thao tác hàng loạt" })).getByText("1 đơn đã chọn")).toBeTruthy();
+  });
+
+  it("In phiếu (Task 594): In nhãn gửi mã vận đơn của các đơn đã chọn (đơn chưa có vận đơn bị bỏ qua); không quyền in thì nút khóa có lý do; In phiếu nhặt mở trang in ở tab mới", async () => {
+    stubDialog();
+    const SH1 = "0195f3b2-0000-7000-8000-000000000a01";
+    fake.list = [
+      listItem({
+        id: O1,
+        code: "DH0000001",
+        shipment: { id: SH1, code: "VD1", carrierKey: "best", status: "awaiting_pickup" },
+      }),
+      listItem({ id: O2, code: "DH0000002" }),
+    ];
+    fake.grants = grantsOf("order.confirm");
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0000001/ });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn đơn DH0000001" }));
+    const bar = screen.getByRole("region", { name: "Thao tác hàng loạt" });
+    const noPerm = within(bar).getByRole("button", { name: "In nhãn" });
+    expect(noPerm.hasAttribute("disabled") || noPerm.getAttribute("aria-disabled") === "true").toBe(true);
+    cleanup();
+
+    fake.grants = grantsOf("order.confirm", "fulfillment.print");
+    fake.replies = [{ status: 202, body: { batches: [], skipped: [] } }];
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0000001/ });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn đơn DH0000001" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn đơn DH0000002" }));
+    const bar2 = screen.getByRole("region", { name: "Thao tác hàng loạt" });
+    fireEvent.click(within(bar2).getByRole("button", { name: "In phiếu nhặt" }));
+    expect(open).toHaveBeenCalledWith(`/warehouse/picking-list?shipmentIds=${SH1}`, "_blank", "noopener");
+    fireEvent.click(within(bar2).getByRole("button", { name: "In nhãn" }));
+    await waitFor(() => {
+      expect(fake.writes.filter((w) => w.path === "/api/v1/label-batches")).toHaveLength(1);
+    });
+    const w = fake.writes.find((x) => x.path === "/api/v1/label-batches");
+    expect(w?.body).toEqual({ shipmentIds: [SH1] });
+    expect(w?.key).not.toBeNull();
+    open.mockRestore();
   });
 
   it("Giao cho… đổi người phụ trách của các đơn đã chọn bằng version đã đọc", async () => {

@@ -35057,16 +35057,19 @@ type OrderListItem struct {
 	// hoàn (Task 593).
 	CustomerDeliveredCount OptInt32 `json:"customerDeliveredCount"`
 	// Số đơn hoàn của khách gốc (số M2, Task 593).
-	CustomerReturnedCount OptInt32  `json:"customerReturnedCount"`
-	ShipPhone             OptString `json:"shipPhone"`
-	GrandTotal            Money     `json:"grandTotal"`
-	CodAmount             Money     `json:"codAmount"`
-	ItemCount             int32     `json:"itemCount"`
-	Channel               OptString `json:"channel"`
-	TrafficSourceId       OptUUID   `json:"trafficSourceId"`
-	CareBy                OptActor  `json:"careBy"`
-	CreatedAt             time.Time `json:"createdAt"`
-	DuplicateSuspect      bool      `json:"duplicateSuspect"`
+	CustomerReturnedCount OptInt32 `json:"customerReturnedCount"`
+	// Khách gốc ở mức "Hay hoàn" theo ngưỡng returnRisk của cài đặt vận chuyển (cùng
+	// quy tắc với getCustomerDeliveryStats, Task 594).
+	CustomerOftenReturns OptBool   `json:"customerOftenReturns"`
+	ShipPhone            OptString `json:"shipPhone"`
+	GrandTotal           Money     `json:"grandTotal"`
+	CodAmount            Money     `json:"codAmount"`
+	ItemCount            int32     `json:"itemCount"`
+	Channel              OptString `json:"channel"`
+	TrafficSourceId      OptUUID   `json:"trafficSourceId"`
+	CareBy               OptActor  `json:"careBy"`
+	CreatedAt            time.Time `json:"createdAt"`
+	DuplicateSuspect     bool      `json:"duplicateSuspect"`
 	// Trạng thái đóng gói (Task M3-45).
 	PackingStatus OptOrderListItemPackingStatus `json:"packingStatus"`
 	Shipment      OptOrderShipmentSummary       `json:"shipment"`
@@ -35131,6 +35134,11 @@ func (s *OrderListItem) GetCustomerDeliveredCount() OptInt32 {
 // GetCustomerReturnedCount returns the value of CustomerReturnedCount.
 func (s *OrderListItem) GetCustomerReturnedCount() OptInt32 {
 	return s.CustomerReturnedCount
+}
+
+// GetCustomerOftenReturns returns the value of CustomerOftenReturns.
+func (s *OrderListItem) GetCustomerOftenReturns() OptBool {
+	return s.CustomerOftenReturns
 }
 
 // GetShipPhone returns the value of ShipPhone.
@@ -35256,6 +35264,11 @@ func (s *OrderListItem) SetCustomerDeliveredCount(val OptInt32) {
 // SetCustomerReturnedCount sets the value of CustomerReturnedCount.
 func (s *OrderListItem) SetCustomerReturnedCount(val OptInt32) {
 	s.CustomerReturnedCount = val
+}
+
+// SetCustomerOftenReturns sets the value of CustomerOftenReturns.
+func (s *OrderListItem) SetCustomerOftenReturns(val OptBool) {
+	s.CustomerOftenReturns = val
 }
 
 // SetShipPhone sets the value of ShipPhone.
@@ -48569,11 +48582,18 @@ func (*ShipmentPage) listOrderShipmentsRes() {}
 
 // Ref: #/components/schemas/ShipmentReviewCounts
 type ShipmentReviewCounts struct {
+	// Số vận đơn hãng đã hủy (thẻ "HVC hủy đơn", Task 594).
+	CarrierCancelled int32 `json:"carrierCancelled"`
 	Review           int32 `json:"review"`
 	Stuck            int32 `json:"stuck"`
 	CallbacksOpen    int32 `json:"callbacksOpen"`
 	CallbacksOverdue int32 `json:"callbacksOverdue"`
 	InDoubt          int32 `json:"inDoubt"`
+}
+
+// GetCarrierCancelled returns the value of CarrierCancelled.
+func (s *ShipmentReviewCounts) GetCarrierCancelled() int32 {
+	return s.CarrierCancelled
 }
 
 // GetReview returns the value of Review.
@@ -48599,6 +48619,11 @@ func (s *ShipmentReviewCounts) GetCallbacksOverdue() int32 {
 // GetInDoubt returns the value of InDoubt.
 func (s *ShipmentReviewCounts) GetInDoubt() int32 {
 	return s.InDoubt
+}
+
+// SetCarrierCancelled sets the value of CarrierCancelled.
+func (s *ShipmentReviewCounts) SetCarrierCancelled(val int32) {
+	s.CarrierCancelled = val
 }
 
 // SetReview sets the value of Review.

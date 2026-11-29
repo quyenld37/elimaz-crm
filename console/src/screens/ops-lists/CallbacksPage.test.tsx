@@ -294,7 +294,7 @@ describe("Cần gọi lại", () => {
   it("bộ lọc 'Chưa ai nhận' bỏ các việc đã có người; số trên thẻ theo báo hiệu callback_task.changed", async () => {
     const fake = installFake({
       tasks: [task(1, 5), task(2, 6, { assignee: { id: AN, name: "Trần Minh An" } })],
-      counts: { review: 6, stuck: 4, callbacksOpen: 1, callbacksOverdue: 0, inDoubt: 0 },
+      counts: { review: 6, stuck: 4, callbacksOpen: 1, callbacksOverdue: 0, inDoubt: 0, carrierCancelled: 0 },
     });
     const { qc } = renderAt("/ops/callbacks");
     await rowOf("DH0001001");
@@ -305,7 +305,7 @@ describe("Cần gọi lại", () => {
     await waitFor(() => {
       expect(codes()).toEqual(["DH0001001"]);
     });
-    fake.counts = { review: 6, stuck: 4, callbacksOpen: 12, callbacksOverdue: 3, inDoubt: 0 };
+    fake.counts = { review: 6, stuck: 4, callbacksOpen: 12, callbacksOverdue: 3, inDoubt: 0, carrierCancelled: 0 };
     act(() => {
       onRealtimeChanged(qc, { topic: "callback_task.changed", entity: { type: "callback_task", id: "x" } });
     });

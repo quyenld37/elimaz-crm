@@ -20,13 +20,20 @@ export interface DateFieldProps {
   disabled?: boolean;
 }
 
-export function DateField(p: DateFieldProps) {
+interface NativeProps extends DateFieldProps {
+  type: "date" | "datetime-local";
+  /** Cách viết một giá trị giới hạn trong câu lỗi: ngày "29/11/2026", ngày giờ "09:30 29/11/2026". */
+  show: (v: string) => string;
+  noun: "ngày" | "giờ";
+}
+
+function NativeField(p: NativeProps) {
   const f = useField(p, {
     empty: p.value === "",
     verb: "nhập",
     check: () => {
-      if (p.max !== undefined && p.value > p.max) return `Chọn ngày không muộn hơn ${dmy(p.max)}.`;
-      if (p.min !== undefined && p.value < p.min) return `Chọn ngày không sớm hơn ${dmy(p.min)}.`;
+      if (p.max !== undefined && p.value > p.max) return `Chọn ${p.noun} không muộn hơn ${p.show(p.max)}.`;
+      if (p.min !== undefined && p.value < p.min) return `Chọn ${p.noun} không sớm hơn ${p.show(p.min)}.`;
       return undefined;
     },
   });
@@ -34,7 +41,7 @@ export function DateField(p: DateFieldProps) {
     <FieldBox {...f.box}>
       <input
         id={f.id}
-        type="date"
+        type={p.type}
         className="ui-ctl"
         value={p.value}
         min={p.min}
@@ -48,6 +55,23 @@ export function DateField(p: DateFieldProps) {
       />
     </FieldBox>
   );
+}
+
+export function DateField(p: DateFieldProps) {
+  return <NativeField {...p} type="date" noun="ngày" show={dmy} />;
+}
+
+/** `value` dạng "YYYY-MM-DDTHH:mm" giờ Việt Nam. */
+export type DateTimeFieldProps = DateFieldProps;
+
+const dmyHm = (v: string) => {
+  const [d = "", t = ""] = v.split("T");
+  return `${t} ${dmy(d)}`.trim();
+};
+
+/** Ô ngày giờ (Task 594, "Gọi lại lúc"): cùng khung, câu lỗi và nhãn * với DateField; giờ là giờ Việt Nam. */
+export function DateTimeField(p: DateTimeFieldProps) {
+  return <NativeField {...p} type="datetime-local" noun="giờ" show={dmyHm} />;
 }
 
 export interface DateRangeValue {

@@ -10,9 +10,9 @@ import { Link } from "react-router";
 import { listRefundObligations, type Order, type RefundObligation } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
+import { Button, Notice, StatusChip, type Tone } from "../../ui";
 import { reloadOrder, usePerms } from "../don/orderData";
 import { formatMoney } from "../products/productRules";
-import { Act } from "../shipping/CreateStateBanner";
 import { paymentsKey } from "./PaymentsBox";
 import { PayRefundDialog, WaiveRefundDialog } from "./RefundDialogs";
 import { OBLIGATION_TOPIC } from "./RefundObligationsPage";
@@ -21,8 +21,8 @@ import { SOURCE_TEXT, TEXT_NOT_COUNTED, obligationState } from "./paymentRules";
 const LIMIT = 50;
 export const orderObligationsKey = (orderId: string) => queryKey(OBLIGATION_TOPIC, "order", orderId);
 
-const chipOf = (o: RefundObligation) =>
-  o.status === "paid" ? "chip chip-ok" : o.status === "waived" ? "chip chip-line" : "chip chip-err";
+const toneOf = (o: RefundObligation): Tone =>
+  o.status === "paid" ? "success" : o.status === "waived" ? "off" : "danger";
 
 function Obligation({
   ob,
@@ -41,7 +41,7 @@ function Obligation({
     <div className="stack-sm" aria-label={`Nghĩa vụ ${SOURCE_TEXT[ob.source]}`}>
       <div className="row-between">
         <h3>{`Nghĩa vụ hoàn · ${ob.orderCode ?? "đơn"}`}</h3>
-        <span className={chipOf(ob)}>{st.chip}</span>
+        <StatusChip tone={toneOf(ob)}>{st.chip}</StatusChip>
       </div>
       <p className="small">
         {`${SOURCE_TEXT[ob.source]}. Phải hoàn `}
@@ -50,27 +50,23 @@ function Obligation({
         <span className="money">{formatMoney(ob.paidAmount)}</span>.
       </p>
       {ob.status === "open" ? (
-        <div className="box box-err small">
-          {ob.paidAmount === 0 ? <b>{`${TEXT_NOT_COUNTED}.`}</b> : <b>{`${st.note}.`}</b>} Còn phải hoàn{" "}
+        <Notice tone="err" title={ob.paidAmount === 0 ? `${TEXT_NOT_COUNTED}.` : `${st.note}.`}>
+          {"Còn phải hoàn "}
           <span className="money">{formatMoney(st.remaining)}</span>.
-        </div>
+        </Notice>
       ) : (
         <p className="small muted wrap-any">{st.note}</p>
       )}
       {ob.status === "open" && (
         <div className="acts">
           {onPay !== null && (
-            <div className="act">
-              <button type="button" className="btn btn-dark" onClick={onPay}>
-                Ghi phiếu chi
-              </button>
-            </div>
+            <Button variant="primary" onClick={onPay}>
+              Ghi phiếu chi
+            </Button>
           )}
-          <Act reason={waiveReason}>
-            <button type="button" className="btn btn-line" disabled={onWaive === null} onClick={onWaive ?? undefined}>
-              Miễn hoàn
-            </button>
-          </Act>
+          <Button disabled={onWaive === null} disabledReason={waiveReason ?? undefined} onClick={onWaive ?? undefined}>
+            Miễn hoàn
+          </Button>
         </div>
       )}
     </div>
@@ -90,7 +86,7 @@ export function OrderRefundsCard({ order: o }: { order: Order }) {
     return (
       <section className="card" aria-label="Nghĩa vụ hoàn">
         <h2>Nghĩa vụ hoàn</h2>
-        <div className="box box-err small">{errorMessage(list.error)}</div>
+        <Notice tone="err">{errorMessage(list.error)}</Notice>
       </section>
     );
   }
