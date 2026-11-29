@@ -14,6 +14,7 @@ import { createRealtimeClient, type RealtimeState } from "../realtime/client";
 import { watchApiLive } from "./apiHealth";
 import { Banner } from "./Banner";
 import { Layout } from "./Layout";
+import { ToastHost } from "../ui";
 import { RealtimeStateContext } from "./realtimeState";
 
 export interface AppProps {
@@ -71,6 +72,7 @@ function Shell({ screens }: { screens: readonly Screen[] }) {
           nhầm "chưa được giao màn hình" hay "không tìm thấy"; băng báo nói lý do. */}
         {me.data !== undefined && <AppRoutes screens={screens} grants={grants} />}
       </Layout>
+      <ToastHost />
     </RealtimeStateContext>
   );
 }

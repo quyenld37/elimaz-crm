@@ -4,9 +4,17 @@
 // typescript-eslint đọc kiểu qua API TypeScript 6 (gói `typescript` là bí danh của @typescript/typescript6);
 // cổng kiểu `tsc --noEmit` chạy TypeScript 7.0.2. Lý do: docs/chon-cong-cu-console.md.
 import js from "@eslint/js";
+import { readFileSync } from "node:fs";
 import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import tseslint from "typescript-eslint";
+
+// Tệp chưa chuyển sang src/ui (Task 562, C1): được tạm dùng <dialog>, <table>, lớp `btn` viết tay. Giảm dần theo M1–M7;
+// M7 xóa danh sách. Tệp mới không được thêm vào đây.
+const legacyUiFiles = JSON.parse(readFileSync(new URL("./eslint-legacy-ui.json", import.meta.url), "utf8"));
+const BTN = "(^|\\s)btn(-[\\w-]+)?(\\s|$)";
+const USE_UI =
+  "Dùng thành phần của src/ui (Button, StatusChip, PageState…); tệp chưa chuyển thì liệt kê ở eslint-legacy-ui.json.";
 
 export default tseslint.config(
   { ignores: ["dist/**", "src/api/**", "node_modules/**"] },
@@ -52,6 +60,25 @@ export default tseslint.config(
           property: "fetch",
           message: "Gọi API qua client sinh trong src/api (luật console 2); chỉ src/realtime được fetch thẳng.",
         })),
+      ],
+    },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/ui/**", "src/**/*.test.{ts,tsx}", ...legacyUiFiles],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: 'JSXOpeningElement[name.name="dialog"]', message: `<dialog> viết tay bị chặn. ${USE_UI}` },
+        { selector: 'JSXOpeningElement[name.name="table"]', message: `<table> viết tay bị chặn. ${USE_UI}` },
+        {
+          selector: `JSXAttribute[name.name="className"] Literal[value=/${BTN}/]`,
+          message: `Lớp btn viết tay bị chặn. ${USE_UI}`,
+        },
+        {
+          selector: `JSXAttribute[name.name="className"] TemplateElement[value.raw=/${BTN}/]`,
+          message: `Lớp btn viết tay bị chặn. ${USE_UI}`,
+        },
       ],
     },
   },
