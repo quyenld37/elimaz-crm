@@ -3,6 +3,7 @@
 // trả, người mua) với thanh chia phần. Màn không hiện tên, SĐT khách. Đang tải hay lỗi không vẽ như số 0.
 import type { FlashItem, FlashLiveItem, FlashSaleStatus } from "../../api";
 import { errorMessage } from "../../app/errors";
+import { Button, DataTable, LoadingState, type DataColumn } from "../../ui";
 import { formatMoney } from "../products/productRules";
 import { barPercents, liveTotals } from "./flashRules";
 import { RetryBox } from "./RetryBox";
@@ -18,70 +19,84 @@ function Kpi(o: { label: string; value: number; className?: string }) {
   );
 }
 
-function ItemRow(o: {
-  item: FlashItem;
-  live: FlashLiveItem | undefined;
+function liveColumns(o: {
   status: FlashSaleStatus;
+  byId: ReadonlyMap<string, FlashLiveItem>;
   canAddSlots: boolean;
   onAddSlots: (i: FlashItem) => void;
-}) {
-  const { item: i, live: l } = o;
-  const bar = l === undefined ? null : barPercents(l);
-  const cell = (label: string, v: number | undefined, extra = "") => (
-    <td data-label={label} className={`r num${extra}`}>
-      {v === undefined ? "—" : num(v)}
-    </td>
-  );
-  return (
-    <tr className={o.status === "open" && l?.available === 0 ? "is-err" : undefined}>
-      <td className="lead">
-        <div className="hold-l">
-          <div className="sp">
-            <span className="nm clamp2" title={i.name}>
-              {i.name}
-            </span>
-            <span className="code">
-              <span>{i.sku}</span>
-              {" · "}
-              <span className="money">{formatMoney(i.salePrice)}</span>
-            </span>
-            <span className="small muted">{`Mỗi khách ${String(i.perCustomerLimit)} · giữ ${String(i.holdMinutes)} phút`}</span>
+}): DataColumn<FlashItem>[] {
+  const out = (i: FlashItem) => o.status === "open" && o.byId.get(i.id)?.available === 0;
+  const cell = (
+    key: string,
+    header: string,
+    pick: (i: FlashItem, l: FlashLiveItem | undefined) => number | undefined,
+  ) => ({
+    key,
+    header,
+    align: "right" as const,
+    cell: (i: FlashItem) => {
+      const v = pick(i, o.byId.get(i.id));
+      const text = v === undefined ? "—" : num(v);
+      return <span className={key === "available" && out(i) ? "num err-text" : "num"}>{text}</span>;
+    },
+  });
+  return [
+    {
+      key: "name",
+      header: "Món",
+      cell: (i) => {
+        const l = o.byId.get(i.id);
+        const bar = l === undefined ? null : barPercents(l);
+        return (
+          <div className="hold-l">
+            <div className="sp">
+              <span className="nm clamp2" title={i.name}>
+                {i.name}
+              </span>
+              <span className="code">
+                <span>{i.sku}</span>
+                {" · "}
+                <span className="money">{formatMoney(i.salePrice)}</span>
+              </span>
+              <span className="small muted">{`Mỗi khách ${String(i.perCustomerLimit)} · giữ ${String(i.holdMinutes)} phút`}</span>
+            </div>
+            {l !== undefined && bar !== null && (
+              <span
+                className="fs-bar"
+                role="img"
+                aria-label={`Đã bán ${String(l.sold)}, đang giữ ${String(l.held)}, còn trống ${String(l.available)} trên ${String(l.quantity)}`}
+              >
+                <i className="is-sold" style={{ width: `${String(bar.sold)}%` }} />
+                <i className="is-held" style={{ width: `${String(bar.held)}%` }} />
+              </span>
+            )}
           </div>
-          {l !== undefined && bar !== null && (
-            <span
-              className="fs-bar"
-              role="img"
-              aria-label={`Đã bán ${String(l.sold)}, đang giữ ${String(l.held)}, còn trống ${String(l.available)} trên ${String(l.quantity)}`}
-            >
-              <i className="is-sold" style={{ width: `${String(bar.sold)}%` }} />
-              <i className="is-held" style={{ width: `${String(bar.held)}%` }} />
-            </span>
-          )}
-        </div>
-      </td>
-      {cell("Suất", l?.quantity ?? i.quantity)}
-      {cell("Còn trống", l?.available, o.status === "open" && l?.available === 0 ? " err-text" : "")}
-      {cell("Đang giữ", l?.held)}
-      {cell("Đã bán", l?.sold)}
-      {cell("Đã trả", l?.released)}
-      {cell("Người mua", l?.buyers)}
-      <td className="c-act">
-        <div className="row">
-          {o.canAddSlots && (
-            <button
-              type="button"
-              className="btn btn-quiet"
-              onClick={() => {
-                o.onAddSlots(i);
-              }}
-            >
-              Thêm suất
-            </button>
-          )}
-        </div>
-      </td>
-    </tr>
-  );
+        );
+      },
+    },
+    cell("quantity", "Suất", (i, l) => l?.quantity ?? i.quantity),
+    cell("available", "Còn trống", (_i, l) => l?.available),
+    cell("held", "Đang giữ", (_i, l) => l?.held),
+    cell("sold", "Đã bán", (_i, l) => l?.sold),
+    cell("released", "Đã trả", (_i, l) => l?.released),
+    cell("buyers", "Người mua", (_i, l) => l?.buyers),
+    {
+      key: "act",
+      header: "Thao tác",
+      cell: (i) =>
+        o.canAddSlots && (
+          <Button
+            variant="text"
+            size="sm"
+            onClick={() => {
+              o.onAddSlots(i);
+            }}
+          >
+            Thêm suất
+          </Button>
+        ),
+    },
+  ];
 }
 
 export function FlashSaleLive(o: {
@@ -95,9 +110,7 @@ export function FlashSaleLive(o: {
 }) {
   if (o.live === undefined) {
     return o.error === null || o.error === undefined ? (
-      <p className="muted" role="status">
-        Đang tải số liệu…
-      </p>
+      <LoadingState active label="Đang tải số liệu" kind="lines" rows={2} />
     ) : (
       <RetryBox title="Chưa tải được số liệu trực tiếp." text={errorMessage(o.error)} onRetry={o.onRetry} />
     );
@@ -115,22 +128,13 @@ export function FlashSaleLive(o: {
         <Kpi label="Người mua (cộng theo món)" value={t.buyers} />
       </div>
       {o.status !== "closed" && (
-        <div className="tbl-frame fs-gap">
-          <table className="tbl fsi">
-            <LiveHead />
-            <tbody>
-              {o.items.map((i) => (
-                <ItemRow
-                  key={i.id}
-                  item={i}
-                  live={byId.get(i.id)}
-                  status={o.status}
-                  canAddSlots={o.canAddSlots}
-                  onAddSlots={o.onAddSlots}
-                />
-              ))}
-            </tbody>
-          </table>
+        <div className="fs-gap">
+          <DataTable
+            caption="Số liệu từng món"
+            columns={liveColumns({ status: o.status, byId, canAddSlots: o.canAddSlots, onAddSlots: o.onAddSlots })}
+            rows={o.items}
+            rowKey={(i) => i.id}
+          />
         </div>
       )}
       {o.status !== "closed" && (
@@ -141,22 +145,5 @@ export function FlashSaleLive(o: {
         </p>
       )}
     </>
-  );
-}
-
-function LiveHead() {
-  return (
-    <thead>
-      <tr>
-        <th>Món</th>
-        <th className="r">Suất</th>
-        <th className="r">Còn trống</th>
-        <th className="r">Đang giữ</th>
-        <th className="r">Đã bán</th>
-        <th className="r">Đã trả</th>
-        <th className="r">Người mua</th>
-        <th className="c-act">Thao tác</th>
-      </tr>
-    </thead>
   );
 }

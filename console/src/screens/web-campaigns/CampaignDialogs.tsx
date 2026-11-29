@@ -14,7 +14,7 @@ import {
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { formatMoney } from "../products/productRules";
-import { Dialog } from "../staff/staffData";
+import { Button, Dialog, Notice, TextField } from "../../ui";
 import { headers, reloadCampaigns, useCampaign, useMaxPercent } from "./campaignData";
 import {
   REASON_MAX,
@@ -46,25 +46,15 @@ const reasonOk = (r: string) => {
 function ReasonField(o: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   const n = runeCount(o.value.trim());
   return (
-    <div className="field">
-      <label className="field">
-        <span>Lý do *</span>
-        <input
-          className="input"
-          value={o.value}
-          maxLength={REASON_MAX + 100}
-          placeholder={o.placeholder}
-          onChange={(e) => {
-            o.onChange(e.target.value);
-          }}
-        />
-      </label>
-      {n > REASON_MAX ? (
-        <span className="field-err">Lý do tối đa 300 ký tự.</span>
-      ) : (
-        <span className="hint">1–300 ký tự, ghi vào nhật ký thao tác</span>
-      )}
-    </div>
+    <TextField
+      label="Lý do"
+      required
+      value={o.value}
+      onChange={o.onChange}
+      placeholder={o.placeholder}
+      hint="1–300 ký tự, ghi vào nhật ký thao tác"
+      error={n > REASON_MAX ? "Lý do tối đa 300 ký tự." : undefined}
+    />
   );
 }
 
@@ -89,7 +79,7 @@ export function usePreview() {
 function PreviewSummary({ p }: { p: WebCampaignPreview }) {
   const s = p.samples[0];
   return (
-    <div className="box box-info">
+    <Notice tone="info">
       <b>{`${String(p.modelCount)} mẫu · ${String(p.variantCount)} biến thể`}</b> sẽ đổi giá trên website trong khoảng
       thời gian đã đặt.
       {s !== undefined && (
@@ -99,7 +89,7 @@ function PreviewSummary({ p }: { p: WebCampaignPreview }) {
           <span className="money">{formatMoney(s.salePrice)}</span>.
         </>
       )}
-    </div>
+    </Notice>
   );
 }
 
@@ -172,18 +162,18 @@ export function StateDialog(o: {
 
   return (
     <Dialog
+      open
       title={`${TITLE[mode]}: ${c.name}`}
-      className="wc-dlg"
-      closeButton
       onClose={o.onClose}
+      busy={busy}
       footer={
         <>
-          <button type="button" className="btn btn-quiet" onClick={o.onClose}>
+          <Button variant="text" onClick={o.onClose}>
             Hủy
-          </button>
-          <button type="button" className="btn btn-dark" disabled={!ready || !reasonOk(reason) || busy} onClick={go}>
+          </Button>
+          <Button variant="primary" disabled={!ready || !reasonOk(reason) || busy} onClick={go}>
             {GO[mode]}
-          </button>
+          </Button>
         </>
       }
     >
@@ -196,31 +186,23 @@ export function StateDialog(o: {
           {preview.pending && <p className="small muted">Đang xem trước giá…</p>}
           {seen !== null && !needPreview && <PreviewSummary p={seen} />}
           {preview.message !== null && (
-            <div className="box box-err stack-sm">
-              <p>{preview.message}</p>
-              <div>
-                <button type="button" className="btn btn-line" disabled={busy} onClick={loadPreview}>
-                  Xem trước lại
-                </button>
-              </div>
-            </div>
+            <Notice tone="err" action={{ label: "Xem trước lại", onClick: loadPreview }}>
+              {preview.message}
+            </Notice>
           )}
           {needPreview && (
-            <div className="box box-err stack-sm">
-              <b>Danh sách sản phẩm đã đổi kể từ lúc xem trước.</b>
-              <p>Xem trước lại rồi mới kích hoạt.</p>
-              <div>
-                <button type="button" className="btn btn-line" disabled={busy} onClick={loadPreview}>
-                  Xem trước lại
-                </button>
-              </div>
-            </div>
+            <Notice
+              tone="err"
+              title="Danh sách sản phẩm đã đổi kể từ lúc xem trước."
+              action={{ label: "Xem trước lại", onClick: loadPreview }}
+            >
+              Xem trước lại rồi mới kích hoạt.
+            </Notice>
           )}
           {tooHigh && (
-            <div className="box box-err stack-sm">
-              <b>{percentTooHighText(c.percent, maxPercent)}</b>
-              <p>{TEXT_RAISE_CAP}</p>
-            </div>
+            <Notice tone="err" title={percentTooHighText(c.percent, maxPercent)}>
+              {TEXT_RAISE_CAP}
+            </Notice>
           )}
         </>
       )}
@@ -236,7 +218,7 @@ export function StateDialog(o: {
         onChange={setReason}
         placeholder={mode === "pause" ? "Ví dụ: đổi phạm vi trước ngày chạy" : undefined}
       />
-      {setState.message !== null && !needPreview && !tooHigh && <div className="box box-err">{setState.message}</div>}
+      {setState.message !== null && !needPreview && !tooHigh && <Notice tone="err">{setState.message}</Notice>}
     </Dialog>
   );
 }
@@ -273,28 +255,28 @@ export function DeleteDialog(o: { campaign: WebCampaign; onDone: () => void; onC
   };
   return (
     <Dialog
+      open
       title={`Xóa chiến dịch "${c.name}"?`}
-      className="wc-dlg"
-      closeButton
       onClose={o.onClose}
+      busy={del.pending}
       footer={
         <>
-          <button type="button" className="btn btn-quiet" onClick={o.onClose}>
+          <Button variant="text" onClick={o.onClose}>
             Hủy
-          </button>
-          <button type="button" className="btn btn-danger" disabled={!reasonOk(reason) || del.pending} onClick={go}>
+          </Button>
+          <Button variant="danger" disabled={!reasonOk(reason) || del.pending} onClick={go}>
             Xóa chiến dịch
-          </button>
+          </Button>
         </>
       }
     >
       <p>Chiến dịch biến mất khỏi danh sách. Đơn đã đặt vẫn giữ giá lúc đặt; nhật ký thao tác vẫn lưu.</p>
-      <div className="box box-soft">
+      <Notice tone="warn">
         <b>{bannerWarning(positions)}</b>
         {positions?.length === 0 ? "." : `${positions === undefined ? "" : " và"}${BANNER_HIDE}`}
-      </div>
+      </Notice>
       <ReasonField value={reason} onChange={setReason} />
-      {del.message !== null && <div className="box box-err">{del.message}</div>}
+      {del.message !== null && <Notice tone="err">{del.message}</Notice>}
     </Dialog>
   );
 }

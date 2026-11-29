@@ -12718,11 +12718,13 @@ func (s ListCouponsState) Validate() error {
 
 func (s ListCustomersSegment) Validate() error {
 	switch s {
-	case "regular":
-		return nil
-	case "first_purchase":
+	case "common":
 		return nil
 	case "lapsed":
+		return nil
+	case "frequent":
+		return nil
+	case "big_spender":
 		return nil
 	case "prospect":
 		return nil

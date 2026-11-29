@@ -6,12 +6,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { updateCoupon, type Coupon, type UpdateCouponRequest } from "../../api";
-import { errorMessage, unwrap } from "../../app/errors";
+import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { formatMoney } from "../products/productRules";
-import { Dialog, RefusalBox } from "../staff/staffData";
+import { Button, DataTable, Dialog, ErrorState, Notice, PageHeader, StatusChip, type DataColumn } from "../../ui";
+import { RefusalBox } from "../staff/staffData";
 import { headers, reloadCoupons, useCoupon, usePerms, useRedemptions } from "./couponData";
-import { MoreBar } from "./MoreBar";
 import { MAX_NAME, TEXT_NEED_NAME, TextField, discountRow, termFields } from "./CouponForm";
 import { STATE_CHIP, couponState, readTerms, termsOf, type TermsDraft, type TermsErrors } from "./couponRules";
 import "../don/don.css";
@@ -116,8 +116,10 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
   return (
     <div className="card">
       {locked && (
-        <div className="box box-info" style={{ marginTop: 12 }}>
-          {`Mã đã có lượt dùng: chỉ đổi được tên, ngày hết hạn, tổng lượt (không dưới ${String(c.usedCount)}) và tắt mã. Muốn đổi mức giảm thì tạo mã mới.`}
+        <div style={{ marginTop: 12 }}>
+          <Notice tone="info">
+            {`Mã đã có lượt dùng: chỉ đổi được tên, ngày hết hạn, tổng lượt (không dưới ${String(c.usedCount)}) và tắt mã. Muốn đổi mức giảm thì tạo mã mới.`}
+          </Notice>
         </div>
       )}
       {locked ? (
@@ -157,38 +159,36 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
       {canManage && (
         <div className="savebar" style={{ marginTop: 16 }}>
           {c.status === "active" ? (
-            <button
-              type="button"
-              className="btn btn-danger"
+            <Button
+              variant="danger-line"
               disabled={toggle.pending}
               onClick={() => {
                 setAskOff(true);
               }}
             >
               Tắt mã
-            </button>
+            </Button>
           ) : (
-            <button
-              type="button"
-              className="btn btn-line"
-              disabled={toggle.pending}
+            <Button
+              loading={toggle.pending}
+              loadingLabel="Đang bật…"
               onClick={() => {
                 void setStatus("active");
               }}
             >
               Bật lại
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            className="btn btn-dark"
-            disabled={save.pending}
+          <Button
+            variant="primary"
+            loading={save.pending}
+            loadingLabel="Đang lưu…"
             onClick={() => {
               void onSave();
             }}
           >
             Lưu
-          </button>
+          </Button>
         </div>
       )}
       {saved && (
@@ -210,31 +210,33 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
       )}
       {askOff && (
         <Dialog
+          open
+          tone="danger"
+          busy={toggle.pending}
           title={`Tắt mã ${c.code}?`}
           onClose={() => {
             setAskOff(false);
           }}
           footer={
             <>
-              <button
-                type="button"
-                className="btn btn-line"
+              <Button
+                disabled={toggle.pending}
                 onClick={() => {
                   setAskOff(false);
                 }}
               >
                 Quay lại
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={toggle.pending}
+              </Button>
+              <Button
+                variant="danger"
+                loading={toggle.pending}
+                loadingLabel="Đang tắt…"
                 onClick={() => {
                   void setStatus("disabled");
                 }}
               >
                 Tắt mã
-              </button>
+              </Button>
             </>
           }
         >
@@ -245,49 +247,63 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
   );
 }
 
+type Redemption = NonNullable<ReturnType<typeof useRedemptions>["data"]>["pages"][number]["items"][number];
+
+const REDEMPTION_COLUMNS: readonly DataColumn<Redemption>[] = [
+  {
+    key: "order",
+    header: "Đơn",
+    cell: (x) => (
+      <Link className="num" to={`/don/${x.orderId}`}>
+        {x.orderCode}
+      </Link>
+    ),
+  },
+  {
+    key: "discount",
+    header: "Giảm",
+    align: "right",
+    cell: (x) => <span className="money">{formatMoney(x.discount)}</span>,
+  },
+  {
+    key: "status",
+    header: "Trạng thái",
+    cell: (x) =>
+      x.status === "active" ? (
+        <StatusChip tone="success">Đang tính</StatusChip>
+      ) : (
+        <StatusChip tone="off">Đã trả lượt (đơn hủy)</StatusChip>
+      ),
+  },
+];
+
 function Redemptions({ id }: { id: string }) {
   const r = useRedemptions(id);
-  const rows = r.data?.pages.flatMap((p) => p.items) ?? [];
+  const rows = r.data?.pages.flatMap((p) => p.items);
   return (
     <div className="card">
       <h2>Lượt dùng</h2>
-      {r.isError && <div className="box box-err">{errorMessage(r.error)}</div>}
-      {r.isSuccess && rows.length === 0 && <p className="muted">Chưa có đơn nào dùng mã này.</p>}
-      {rows.length > 0 && (
-        <div className="tbl-frame">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Đơn</th>
-                <th className="r">Giảm</th>
-                <th>Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((x) => (
-                <tr key={x.id} className={x.status === "released" ? "is-muted" : undefined}>
-                  <td className="lead">
-                    <Link className="cell-a num" to={`/don/${x.orderId}`}>
-                      {x.orderCode}
-                    </Link>
-                  </td>
-                  <td data-label="Giảm" className="r">
-                    <span className="money">{formatMoney(x.discount)}</span>
-                  </td>
-                  <td data-label="Trạng thái">
-                    {x.status === "active" ? (
-                      <span className="chip chip-ok">Đang tính</span>
-                    ) : (
-                      <span className="chip">Đã trả lượt (đơn hủy)</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {rows.length > 0 && <MoreBar text={`${String(rows.length)} lượt mới nhất`} pages={r} />}
+      <DataTable
+        caption="Lượt dùng của mã"
+        columns={REDEMPTION_COLUMNS}
+        rows={rows}
+        rowKey={(x) => x.id}
+        loading={r.isPending}
+        error={r.isError ? r.error : undefined}
+        onRetry={() => void r.refetch()}
+        empty={{ title: "Chưa có đơn nào dùng mã này." }}
+        more={
+          rows === undefined
+            ? undefined
+            : {
+                shown: rows.length,
+                hasMore: r.hasNextPage,
+                noun: "lượt",
+                onMore: () => void r.fetchNextPage(),
+                loading: r.isFetchingNextPage,
+              }
+        }
+      />
     </div>
   );
 }
@@ -305,19 +321,26 @@ export function CouponDetail() {
 
   return (
     <div>
-      <p className="small" style={{ marginBottom: 8 }}>
-        <Link className="cell-a" to="/ma-giam-gia">
-          ← Mã giảm giá
-        </Link>
-      </p>
-      {coupon.isError && <div className="box box-err">{errorMessage(coupon.error)}</div>}
+      {c === undefined && (
+        <p style={{ marginBottom: 8 }}>
+          <Button variant="text" size="sm" to="/ma-giam-gia">
+            ← Mã giảm giá
+          </Button>
+        </p>
+      )}
+      {coupon.isError && (
+        <ErrorState
+          error={coupon.error}
+          title="Không tải được mã giảm giá"
+          onRetry={() => void coupon.refetch()}
+          retrying={coupon.isFetching}
+        />
+      )}
       {c !== undefined && chip !== undefined && (
         <>
+          <PageHeader title={c.code} crumbs={[{ label: "Mã giảm giá", to: "/ma-giam-gia" }, { label: c.code }]} />
           <div className="row-between" style={{ marginBottom: 12 }}>
-            <div className="row">
-              <h2 className="num">{c.code}</h2>
-              <span className={chip.className}>{chip.label}</span>
-            </div>
+            <StatusChip tone={chip.tone}>{chip.label}</StatusChip>
             <span className="small muted">{usesLine(c)}</span>
           </div>
           <div className="cols">

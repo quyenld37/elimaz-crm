@@ -247,7 +247,7 @@ describe("Sửa chiến dịch", () => {
     expect(screen.queryByRole("button", { name: "Lưu" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Tạm dừng và sửa" }));
     const dlg = screen.getByRole("dialog");
-    type(within(dlg).getByLabelText("Lý do *"), "Thêm mẫu");
+    type(within(dlg).getByLabelText(/^Lý do/), "Thêm mẫu");
     fireEvent.click(within(dlg).getByRole("button", { name: "Tạm dừng và sửa" }));
     await waitFor(() => {
       expect(locked(screen.getByDisplayValue("Xả hàng thu đông"))).toBe(false);

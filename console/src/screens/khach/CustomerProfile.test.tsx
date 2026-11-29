@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // Hồ sơ khách theo gốc (mockup docs/mockups/m2/khach-ho-so.html trạng thái A, B; HV28). Kế hoạch M2 Task M2-29:
 // nhãn rule có dấu riêng và không gỡ tay được; SĐT hiện đủ cho người có customer.read, không ghi vào log trình duyệt.
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastHost, DialogHost, clearDialogs, clearToasts } from "../../ui";
 import { C1, C2, C3, T1, T3, customer, grantsOf, installFake, renderAt, stubDialog, type Fake } from "./khachTestkit";
 
 let fake: Fake;
@@ -324,5 +325,167 @@ describe("hội thoại và cuộc gọi trong dòng thời gian (C7, Task 176)"
     const tl = card("Dòng thời gian");
     expect(await within(tl).findByText(/Hội thoại tin nhắn/)).toBeTruthy();
     expect(within(tl).queryByText(/ELIMAZ Official/)).toBeNull();
+  });
+});
+
+const openDeleteDialog = async () => {
+  await screen.findByRole("heading", { name: "Trần Thị Thu Hà", level: 1 });
+  fireEvent.click(screen.getByRole("button", { name: "Xóa khách" }));
+  return screen.findByRole("alertdialog");
+};
+
+describe("Xóa và khôi phục khách (Task 570, HV23)", () => {
+  const renderHosts = () => {
+    render(
+      <>
+        <DialogHost />
+        <ToastHost />
+      </>,
+    );
+  };
+  beforeEach(() => {
+    clearToasts();
+  });
+  afterEach(() => {
+    clearDialogs();
+    clearToasts();
+  });
+
+  it("không có customer.write thì không có nút Xóa khách", async () => {
+    renderAt(`/khach/${C1}`);
+    await screen.findByRole("heading", { name: "Trần Thị Thu Hà", level: 1 });
+    expect(screen.queryByRole("button", { name: "Xóa khách" })).toBeNull();
+  });
+
+  it("Xóa khách: phải gõ đúng mã; gửi version của gốc kèm khóa; về danh sách, toast có Hoàn tác gọi khôi phục", async () => {
+    fake.grants = grantsOf("customer.write");
+    renderHosts();
+    renderAt(`/khach/${C1}`);
+    const dlg = await openDeleteDialog();
+    expect(within(dlg).getByText(/Đã xóa" trong 30 ngày/)).toBeTruthy();
+    const confirmBtn = within(dlg).getByRole("button", { name: "Xóa khách" });
+    expect(confirmBtn.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(within(dlg).getByRole("textbox"), { target: { value: "KH000231" } });
+    expect(confirmBtn.hasAttribute("disabled")).toBe(false);
+    fake.replies.push({
+      status: 200,
+      body: {
+        id: C1,
+        code: "KH000231",
+        name: "Trần Thị Thu Hà",
+        version: 5,
+        deletedAt: "2026-11-29T01:00:00Z",
+        restoreUntil: "2026-12-29T01:00:00Z",
+      },
+    });
+    fireEvent.click(confirmBtn);
+    await waitFor(() => {
+      expect(fake.writes.at(-1)).toMatchObject({
+        method: "POST",
+        path: `/api/v1/customers/${C1}/delete`,
+        body: { version: 4 },
+      });
+    });
+    expect(fake.writes.at(-1)?.key).not.toBeNull();
+    expect(await screen.findByText("Đã chuyển vào Đã xóa")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.queryByRole("heading", { name: "Trần Thị Thu Hà", level: 1 })).toBeNull();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Hoàn tác" }));
+    await waitFor(() => {
+      expect(fake.writes.at(-1)).toMatchObject({
+        method: "POST",
+        path: `/api/v1/customers/${C1}/restore`,
+        body: { version: 5 },
+      });
+    });
+    expect(await screen.findByText("Đã khôi phục khách")).toBeTruthy();
+  });
+
+  it("hủy hộp xác nhận thì không gửi gì", async () => {
+    fake.grants = grantsOf("customer.write");
+    renderHosts();
+    renderAt(`/khach/${C1}`);
+    const dlg = await openDeleteDialog();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Không xóa" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+    expect(fake.writes).toHaveLength(0);
+  });
+
+  it("lỗi 409 version_conflict khi xóa: toast lỗi, vẫn ở hồ sơ", async () => {
+    fake.grants = grantsOf("customer.write");
+    renderHosts();
+    renderAt(`/khach/${C1}`);
+    const dlg = await openDeleteDialog();
+    fireEvent.change(within(dlg).getByRole("textbox"), { target: { value: "kh000231" } });
+    fake.replies.push({ status: 409, body: { error: "version_conflict", request_id: "r" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Xóa khách" }));
+    await waitFor(() => {
+      expect(fake.writes).toHaveLength(1);
+    });
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByText(/Người khác vừa sửa mục này/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Trần Thị Thu Hà", level: 1 })).toBeTruthy();
+  });
+
+  const deletedCustomer = () => customer({ deletedAt: "2026-11-10T03:00:00Z", version: 7 });
+
+  it("hồ sơ đã xóa: băng báo kèm hạn khôi phục, nút Khôi phục; mọi nút sửa biến mất", async () => {
+    fake.grants = grantsOf("customer.write", "customer.merge", "order.create");
+    fake.customers.set(C1, deletedCustomer());
+    renderHosts();
+    renderAt(`/khach/${C1}`);
+    await screen.findByRole("heading", { name: "Trần Thị Thu Hà", level: 1 });
+    const note = screen.getByText(/Khách này nằm trong Đã xóa từ 10\/11\/2026/);
+    expect(note.closest("div")?.textContent).toMatch(/tới khoảng 10\/12\/2026/);
+    expect(screen.getByRole("button", { name: "Khôi phục" })).toBeTruthy();
+    for (const name of ["Sửa", "Xóa khách", "Lưu ghi chú", "Gỡ nhãn Khách quen", "+ Thêm SĐT hoặc email"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    expect(screen.queryByRole("link", { name: "Gộp với khách khác" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Lên đơn" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Thêm nhãn" })).toBeNull();
+  });
+
+  it("hồ sơ đã xóa, không có customer.write: có băng báo nhưng không có nút Khôi phục", async () => {
+    fake.customers.set(C1, deletedCustomer());
+    renderAt(`/khach/${C1}`);
+    await screen.findByText(/Khách này nằm trong Đã xóa/);
+    expect(screen.queryByRole("button", { name: "Khôi phục" })).toBeNull();
+  });
+
+  it("Khôi phục gửi version của gốc kèm khóa rồi tải lại hồ sơ", async () => {
+    fake.grants = grantsOf("customer.write");
+    fake.customers.set(C1, deletedCustomer());
+    renderHosts();
+    renderAt(`/khach/${C1}`);
+    const btn = await screen.findByRole("button", { name: "Khôi phục" });
+    fake.customers.set(C1, customer({ version: 8 }));
+    fireEvent.click(btn);
+    await waitFor(() => {
+      expect(fake.writes.at(-1)).toMatchObject({
+        method: "POST",
+        path: `/api/v1/customers/${C1}/restore`,
+        body: { version: 7 },
+      });
+    });
+    expect(fake.writes.at(-1)?.key).not.toBeNull();
+    expect(await screen.findByText("Đã khôi phục khách")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.queryByText(/Khách này nằm trong Đã xóa/)).toBeNull();
+    });
+  });
+
+  it("khôi phục bị 409 identity_taken: hiện đúng câu tiếng Việt, băng báo còn", async () => {
+    fake.grants = grantsOf("customer.write");
+    fake.customers.set(C1, deletedCustomer());
+    renderHosts();
+    renderAt(`/khach/${C1}`);
+    fake.replies.push({ status: 409, body: { error: "identity_taken", request_id: "r" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Khôi phục" }));
+    expect(await screen.findByText("Thông tin này đã thuộc một khách khác")).toBeTruthy();
+    expect(screen.getByText(/Khách này nằm trong Đã xóa/)).toBeTruthy();
   });
 });

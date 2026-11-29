@@ -81,10 +81,10 @@ describe("Danh sách", () => {
     ).toEqual(["Kích hoạt", "Xóa"]);
     expect(within(await row(/Bộ sưu tập Tết/)).getByText("Bản nháp")).toBeTruthy();
     const e = await row(/Sale 11.11/);
-    expect(e.className).toContain("is-muted");
+    expect(within(e).getByText("Đã hết hạn")).toBeTruthy();
     expect(within(e).getByText("Toàn bộ sản phẩm · Hàng cắt mã")).toBeTruthy();
     expect(within(e).queryByRole("button", { name: "Chép liên kết" })).toBeNull();
-    expect(screen.getByText("5 chiến dịch")).toBeTruthy();
+    expect(screen.getByText("Đã xem hết 5 chiến dịch")).toBeTruthy();
   });
 
   it("tên 120 ký tự: cắt hai dòng (clamp2), tên đủ trong title; không tràn ngang", async () => {
@@ -123,7 +123,7 @@ describe("Danh sách", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), { target: { value: "10" } });
     fireEvent.click(await screen.findByRole("button", { name: "Tải thêm" }));
     expect(await row(/^Đợt 11 cuối tuần/)).toBeTruthy();
-    expect(screen.getByText("12 chiến dịch")).toBeTruthy();
+    expect(screen.getByText("Đã xem hết 12 chiến dịch")).toBeTruthy();
   });
 
   it("chép liên kết: đúng url máy chủ trả (<gốc website>/uu-dai/<tên>-<khóa>), báo đã chép", async () => {
@@ -178,7 +178,7 @@ describe("Kích hoạt", () => {
     });
     const dlg = await openEnable();
     const go = within(dlg).getByRole("button", { name: "Kích hoạt" });
-    type(within(dlg).getByLabelText("Lý do *"), "Gửi tin tri ân tối nay");
+    type(within(dlg).getByLabelText(/^Lý do/), "Gửi tin tri ân tối nay");
     expect(within(dlg).getByText("Đang xem trước giá…")).toBeTruthy();
     expect(go).toHaveProperty("disabled", true);
     release();
@@ -212,14 +212,14 @@ describe("Kích hoạt", () => {
     const dlg = await openEnable();
     await within(dlg).findByText("142 mẫu · 610 biến thể");
     expect(within(dlg).getByRole("button", { name: "Kích hoạt" })).toHaveProperty("disabled", true);
-    type(within(dlg).getByLabelText("Lý do *"), "   ");
+    type(within(dlg).getByLabelText(/^Lý do/), "   ");
     expect(within(dlg).getByRole("button", { name: "Kích hoạt" })).toHaveProperty("disabled", true);
   });
 
   it("422 preview_required → câu phải xem trước lại, nút khóa; Xem trước lại → bật được", async () => {
     const dlg = await openEnable();
     await within(dlg).findByText("142 mẫu · 610 biến thể");
-    type(within(dlg).getByLabelText("Lý do *"), "Mở bán");
+    type(within(dlg).getByLabelText(/^Lý do/), "Mở bán");
     fake.replies.push({ status: 422, body: { error: "preview_required", request_id: "t" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Kích hoạt" }));
     expect(await within(dlg).findByText("Danh sách sản phẩm đã đổi kể từ lúc xem trước.")).toBeTruthy();
@@ -239,7 +239,7 @@ describe("Kích hoạt", () => {
     fake.maxPercent = cap;
     const dlg = await openEnable();
     await within(dlg).findByText("142 mẫu · 610 biến thể");
-    type(within(dlg).getByLabelText("Lý do *"), "Mở bán");
+    type(within(dlg).getByLabelText(/^Lý do/), "Mở bán");
     fake.replies.push({ status: 422, body: { error: "percent_too_high", request_id: "t" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Kích hoạt" }));
     expect(await within(dlg).findByText(text)).toBeTruthy();
@@ -263,7 +263,7 @@ describe("Tạm dừng, sửa khi đang chạy, xóa", () => {
     expect(within(dlg).getByText(/Giá trên website trở về giá gốc ngay/)).toBeTruthy();
     const go = within(dlg).getByRole("button", { name: "Tạm dừng" });
     expect(go).toHaveProperty("disabled", true);
-    type(within(dlg).getByLabelText("Lý do *"), "Đổi phạm vi");
+    type(within(dlg).getByLabelText(/^Lý do/), "Đổi phạm vi");
     fireEvent.click(go);
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);
@@ -279,7 +279,7 @@ describe("Tạm dừng, sửa khi đang chạy, xóa", () => {
     renderAt("/khuyen-mai/chien-dich");
     fireEvent.click(within(await row(/Xả hàng thu đông/)).getByRole("button", { name: "Tạm dừng" }));
     const dlg = screen.getByRole("dialog");
-    type(within(dlg).getByLabelText("Lý do *"), "Đổi phạm vi");
+    type(within(dlg).getByLabelText(/^Lý do/), "Đổi phạm vi");
     const before = fake.listCalls.length;
     fake.replies.push({ status: 409, body: { error: "version_conflict", request_id: "t" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Tạm dừng" }));
@@ -294,7 +294,7 @@ describe("Tạm dừng, sửa khi đang chạy, xóa", () => {
     fireEvent.click(within(await row(/Xả hàng thu đông/)).getByRole("button", { name: "Sửa" }));
     const dlg = screen.getByRole("dialog", { name: "Sửa: Xả hàng thu đông" });
     expect(within(dlg).getByText(/Chiến dịch đang chạy/)).toBeTruthy();
-    type(within(dlg).getByLabelText("Lý do *"), "Thêm 4 mẫu áo khoác");
+    type(within(dlg).getByLabelText(/^Lý do/), "Thêm 4 mẫu áo khoác");
     fireEvent.click(within(dlg).getByRole("button", { name: "Tạm dừng và sửa" }));
     expect(await screen.findByRole("heading", { name: "Sửa chiến dịch", level: 1 })).toBeTruthy();
     expect(fake.writes[0]?.body).toMatchObject({ state: "paused", reason: "Thêm 4 mẫu áo khoác" });
@@ -312,7 +312,7 @@ describe("Tạm dừng, sửa khi đang chạy, xóa", () => {
     expect(within(dlg).getByText(/và sẽ tự ẩn/)).toBeTruthy();
     const go = within(dlg).getByRole("button", { name: "Xóa chiến dịch" });
     expect(go).toHaveProperty("disabled", true);
-    type(within(dlg).getByLabelText("Lý do *"), "Gộp vào Black Friday");
+    type(within(dlg).getByLabelText(/^Lý do/), "Gộp vào Black Friday");
     fireEvent.click(go);
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);
@@ -335,7 +335,7 @@ describe("Tạm dừng, sửa khi đang chạy, xóa", () => {
     renderAt("/khuyen-mai/chien-dich");
     fireEvent.click(within(await row(/Tri ân khách quen/)).getByRole("button", { name: "Xóa" }));
     const dlg = screen.getByRole("dialog");
-    type(within(dlg).getByLabelText("Lý do *"), "Không chạy nữa");
+    type(within(dlg).getByLabelText(/^Lý do/), "Không chạy nữa");
     fake.replies.push({ status: 409, body: { error: "campaign_running", request_id: "t" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Xóa chiến dịch" }));
     expect(await within(dlg).findByText(/Chiến dịch đang bật/)).toBeTruthy();

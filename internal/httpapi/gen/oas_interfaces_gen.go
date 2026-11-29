@@ -481,6 +481,10 @@ type GetCustomerRes interface {
 	getCustomerRes()
 }
 
+type GetCustomerSegmentSettingsRes interface {
+	getCustomerSegmentSettingsRes()
+}
+
 type GetCustomerTagRuleRes interface {
 	getCustomerTagRuleRes()
 }
@@ -1419,6 +1423,10 @@ type UpdateCustomerAddressRes interface {
 
 type UpdateCustomerRes interface {
 	updateCustomerRes()
+}
+
+type UpdateCustomerSegmentSettingsRes interface {
+	updateCustomerSegmentSettingsRes()
 }
 
 type UpdateCustomerTagRes interface {

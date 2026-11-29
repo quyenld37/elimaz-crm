@@ -1753,22 +1753,29 @@ export type ProductCounts = {
     };
 };
 
+/**
+ * Mỗi khách gốc (chưa xóa) thuộc đúng một nhóm theo thứ tự prospect, lapsed, bigSpender, frequent, common; cộng năm nhóm bằng total
+ */
 export type CustomerCounts = {
     total: number;
     /**
-     * Khách quen (giao thành công ≥ thresholds.regularMinDelivered đơn)
+     * Phổ thông (đã mua, không thuộc nhóm nào khác)
      */
-    regular: number;
+    common: number;
     /**
-     * Đơn đầu tiên trong thresholds.firstPurchaseDays ngày qua
-     */
-    firstPurchase: number;
-    /**
-     * Đã mua, đơn gần nhất trước thresholds.lapsedDays ngày
+     * Lâu không mua (đơn gần nhất trước thresholds.lapsedDays ngày)
      */
     lapsed: number;
     /**
-     * Chưa có đơn nào (trừ nháp, đã hủy)
+     * Mua thường xuyên (giao thành công ≥ thresholds.frequentMinDelivered đơn)
+     */
+    frequent: number;
+    /**
+     * Mua nhiều (đã chi ≥ thresholds.bigSpendMin đồng)
+     */
+    bigSpender: number;
+    /**
+     * Tiềm năng (chưa có đơn nào, trừ nháp và đã hủy)
      */
     prospect: number;
     /**
@@ -1778,11 +1785,42 @@ export type CustomerCounts = {
         tagId: string;
         count: number;
     }>;
-    thresholds: {
-        regularMinDelivered: number;
-        firstPurchaseDays: number;
-        lapsedDays: number;
-    };
+    thresholds: CustomerSegmentThresholds;
+};
+
+export type CustomerSegmentThresholds = {
+    /**
+     * Mua thường xuyên từ số đơn giao thành công này (1–1000)
+     */
+    frequentMinDelivered: number;
+    /**
+     * Mua nhiều từ số tiền đã chi này, đồng (1–10^12)
+     */
+    bigSpendMin: number;
+    /**
+     * Lâu không mua khi đơn gần nhất cách quá số ngày này (1–3650)
+     */
+    lapsedDays: number;
+};
+
+/**
+ * Ngưỡng nhóm khách của shop; chưa lưu lần nào → mặc định, version 0
+ */
+export type CustomerSegmentSettings = {
+    frequentMinDelivered: number;
+    bigSpendMin: number;
+    lapsedDays: number;
+    version: number;
+};
+
+/**
+ * Ghi cả bộ; ngoài khoảng → 422 setting_out_of_range, version cũ → 409 version_conflict
+ */
+export type UpdateCustomerSegmentSettingsRequest = {
+    frequentMinDelivered: number;
+    bigSpendMin: number;
+    lapsedDays: number;
+    version: number;
 };
 
 export type CouponCounts = {
@@ -10433,9 +10471,9 @@ export type ListCustomersData = {
         q?: string;
         tagId?: string;
         /**
-         * Nhóm khách dựng sẵn như countCustomers (Task 576); không đi cùng q (→ 400 invalid_input)
+         * Nhóm khách dựng sẵn như countCustomers, bốn nhóm của Nhanh + Tiềm năng (Task 576, 573); không đi cùng q (→ 400 invalid_input)
          */
-        segment?: 'regular' | 'first_purchase' | 'lapsed' | 'prospect';
+        segment?: 'common' | 'lapsed' | 'frequent' | 'big_spender' | 'prospect';
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
@@ -10493,6 +10531,62 @@ export type CreateCustomerResponses = {
 };
 
 export type CreateCustomerResponse = CreateCustomerResponses[keyof CreateCustomerResponses];
+
+export type GetCustomerSegmentSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/customer-segment-settings';
+};
+
+export type GetCustomerSegmentSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetCustomerSegmentSettingsError = GetCustomerSegmentSettingsErrors[keyof GetCustomerSegmentSettingsErrors];
+
+export type GetCustomerSegmentSettingsResponses = {
+    /**
+     * getCustomerSegmentSettings
+     */
+    200: CustomerSegmentSettings;
+};
+
+export type GetCustomerSegmentSettingsResponse = GetCustomerSegmentSettingsResponses[keyof GetCustomerSegmentSettingsResponses];
+
+export type UpdateCustomerSegmentSettingsData = {
+    body: UpdateCustomerSegmentSettingsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/customer-segment-settings';
+};
+
+export type UpdateCustomerSegmentSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateCustomerSegmentSettingsError = UpdateCustomerSegmentSettingsErrors[keyof UpdateCustomerSegmentSettingsErrors];
+
+export type UpdateCustomerSegmentSettingsResponses = {
+    /**
+     * updateCustomerSegmentSettings
+     */
+    200: CustomerSegmentSettings;
+};
+
+export type UpdateCustomerSegmentSettingsResponse = UpdateCustomerSegmentSettingsResponses[keyof UpdateCustomerSegmentSettingsResponses];
 
 export type CountCustomersData = {
     body?: never;

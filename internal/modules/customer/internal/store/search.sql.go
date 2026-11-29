@@ -61,18 +61,12 @@ WHERE c.id = c.root_id
                   FROM customer.customer_tag_links AS l
                   JOIN customer.customers AS m ON m.tenant_id = l.tenant_id AND m.id = l.customer_id
                   WHERE l.tag_id = $3::uuid AND m.root_id = c.id))
-  AND ($4::int IS NULL OR c.delivered_count >= $4::int)
-  AND ($5::timestamptz IS NULL
-       OR (c.order_count > 0 AND c.last_order_at < $5::timestamptz))
-  AND (NOT $6::bool OR c.order_count = 0)
-  AND ($7::timestamptz IS NULL
-       OR (c.order_count > 0 AND c.last_order_at >= $7::timestamptz
-           AND NOT EXISTS (SELECT 1
-                           FROM customer.customers AS m
-                           JOIN ord.orders_v AS o ON o.customer_id = m.id
-                           WHERE m.tenant_id = c.tenant_id AND m.root_id = c.id
-                             AND o.status NOT IN ('draft', 'cancelled')
-                             AND o.created_at < $7::timestamptz)))
+  AND ($4::text IS NULL
+       OR (CASE WHEN c.order_count = 0 THEN 'prospect'
+                WHEN c.last_order_at < $5::timestamptz THEN 'lapsed'
+                WHEN c.total_spent >= $6::bigint THEN 'big_spender'
+                WHEN c.delivered_count >= $7::int THEN 'frequent'
+                ELSE 'common' END) = $4::text)
 ORDER BY c.created_at DESC, c.id DESC
 LIMIT $8::int
 `
@@ -81,10 +75,10 @@ type ListRootsParams struct {
 	AfterCreated pgtype.Timestamptz
 	AfterID      pgtype.UUID
 	TagID        pgtype.UUID
-	RegularMin   pgtype.Int4
-	LapsedBefore pgtype.Timestamptz
-	ProspectOnly bool
-	FirstSince   pgtype.Timestamptz
+	Segment      pgtype.Text
+	LapsedBefore time.Time
+	BigSpendMin  int64
+	FrequentMin  int32
 	Lim          int32
 }
 
@@ -101,17 +95,17 @@ type ListRootsRow struct {
 }
 
 // Danh sách khách gốc mới nhất trước, trang theo (created_at, id) (index customers_roots_created); tag_id: chỉ nhóm có
-// nhãn ở bất kỳ hồ sơ nào trong nhóm. Nhóm dựng sẵn (Task 576; đúng điều kiện của CountSegments, segments.sql):
-// regular_min, lapsed_before, first_since khác NULL, prospect_only đúng thì lọc theo nhóm đó.
+// nhãn ở bất kỳ hồ sơ nào trong nhóm. Nhóm dựng sẵn (Task 576, 573; đúng biểu thức CASE của CountSegments,
+// segments.sql): segment khác NULL thì chỉ khách thuộc nhóm đó, với ngưỡng lapsed_before, big_spend_min, frequent_min.
 func (q *Queries) ListRoots(ctx context.Context, arg ListRootsParams) ([]ListRootsRow, error) {
 	rows, err := q.db.Query(ctx, listRoots,
 		arg.AfterCreated,
 		arg.AfterID,
 		arg.TagID,
-		arg.RegularMin,
+		arg.Segment,
 		arg.LapsedBefore,
-		arg.ProspectOnly,
-		arg.FirstSince,
+		arg.BigSpendMin,
+		arg.FrequentMin,
 		arg.Lim,
 	)
 	if err != nil {

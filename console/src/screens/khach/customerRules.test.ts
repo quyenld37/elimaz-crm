@@ -5,10 +5,14 @@ import { describe, expect, it } from "vitest";
 import type { TimelineItem } from "../../api";
 import {
   IMPORT_ERROR_TEXT,
+  SEGMENT_TABS,
   TAG_COLORS,
   TAG_FIELDS,
+  daysLeft,
   importErrorText,
+  isSegmentKey,
   markTail,
+  segmentHint,
   mergeEntries,
   tagChip,
   toDisplayValue,
@@ -128,5 +132,35 @@ describe("lần gộp", () => {
     expect(m1 && undoState(m1, now)).toBe("open");
     expect(m0 && undoState(m0, now)).toBe("undone");
     expect(m1 && undoState(m1, Date.parse("2026-12-01T08:00:01Z"))).toBe("expired");
+  });
+});
+
+describe("nhóm khách dựng sẵn (Task 573, HV19)", () => {
+  const th = { frequentMinDelivered: 3, bigSpendMin: 5_000_000, lapsedDays: 90 };
+  it("năm thẻ nhóm theo thứ tự Nhanh; isSegmentKey nhận đúng khóa", () => {
+    expect(SEGMENT_TABS.map((s) => s.label)).toEqual([
+      "Phổ thông",
+      "Mua thường xuyên",
+      "Mua nhiều",
+      "Lâu không mua",
+      "Tiềm năng",
+    ]);
+    expect(isSegmentKey("big_spender")).toBe(true);
+    expect(isSegmentKey("regular")).toBe(false);
+    expect(isSegmentKey("deleted")).toBe(false);
+  });
+  it("câu giải thích dùng ngưỡng của shop", () => {
+    expect(segmentHint("lapsed", th)).toBe("Đã mua, đơn gần nhất cách đây hơn 90 ngày.");
+    expect(segmentHint("big_spender", { ...th, bigSpendMin: 12_000_000 })).toContain("12.000.000 ₫");
+    expect(segmentHint("frequent", { ...th, frequentMinDelivered: 5 })).toContain("từ 5 đơn");
+    expect(segmentHint("frequent", undefined)).toBe("");
+    expect(segmentHint("all", th)).toBe("");
+    expect(segmentHint("deleted", th)).toContain("30 ngày");
+  });
+  it("daysLeft làm tròn lên, không âm", () => {
+    const now = new Date("2026-11-29T00:00:00Z");
+    expect(daysLeft("2026-12-29T00:00:00Z", now)).toBe(30);
+    expect(daysLeft("2026-11-29T01:00:00Z", now)).toBe(1);
+    expect(daysLeft("2026-11-01T00:00:00Z", now)).toBe(0);
   });
 });

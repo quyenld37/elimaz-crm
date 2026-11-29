@@ -167,3 +167,64 @@ export function undoState(e: MergeEntry, now: number): "undone" | "expired" | "o
   if (e.undoneAt !== undefined) return "undone";
   return now > undoDeadline(e.at).getTime() ? "expired" : "open";
 }
+
+/** Nhóm khách dựng sẵn (Task 573, HV19; bốn nhóm của Nhanh + Tiềm năng) theo thứ tự thẻ trên màn Khách. */
+export const SEGMENT_TABS = [
+  { key: "common", label: "Phổ thông" },
+  { key: "frequent", label: "Mua thường xuyên" },
+  { key: "big_spender", label: "Mua nhiều" },
+  { key: "lapsed", label: "Lâu không mua" },
+  { key: "prospect", label: "Tiềm năng" },
+] as const;
+
+export type SegmentKey = (typeof SEGMENT_TABS)[number]["key"];
+
+/** Thẻ đang xem: tất cả, một nhóm dựng sẵn, nhãn "Hay hoàn" (theo quy tắc), hay "Đã xóa". */
+export type CustomerView = "all" | SegmentKey | "returns" | "deleted";
+
+/** Tên nhãn quy tắc "Hay hoàn" (nhãn khách có sẵn của shop; thẻ hiện khi shop có nhãn này). */
+export const RETURNS_TAG = "Hay hoàn";
+
+const SEGMENT_KEYS: readonly string[] = SEGMENT_TABS.map((s) => s.key);
+
+export function isSegmentKey(v: string): v is SegmentKey {
+  return SEGMENT_KEYS.includes(v);
+}
+
+interface Thresholds {
+  frequentMinDelivered: number;
+  bigSpendMin: number;
+  lapsedDays: number;
+}
+
+const vnNumber = (n: number) => n.toLocaleString("vi-VN");
+
+/** Câu giải thích nhóm đang xem, theo ngưỡng của shop (đổi trong "Ngưỡng nhóm"); "" khi không cần. */
+export function segmentHint(view: CustomerView, th: Thresholds | undefined): string {
+  switch (view) {
+    case "prospect":
+      return "Khách chưa có đơn nào (không tính đơn nháp, đơn đã hủy).";
+    case "returns":
+      return "Khách mang nhãn Hay hoàn, gắn tự động theo quy tắc nhãn.";
+    case "deleted":
+      return "Khách đã xóa giữ 30 ngày, khôi phục được trong thời gian đó.";
+    case "all":
+      return "";
+  }
+  if (th === undefined) return "";
+  switch (view) {
+    case "lapsed":
+      return `Đã mua, đơn gần nhất cách đây hơn ${vnNumber(th.lapsedDays)} ngày.`;
+    case "big_spender":
+      return `Đã chi từ ${vnNumber(th.bigSpendMin)} ₫ (chưa thuộc nhóm lâu không mua).`;
+    case "frequent":
+      return `Giao thành công từ ${vnNumber(th.frequentMinDelivered)} đơn (chưa thuộc nhóm mua nhiều, lâu không mua).`;
+    case "common":
+      return "Đã mua, chưa thuộc nhóm nào khác.";
+  }
+}
+
+/** Hạn khôi phục còn lại: số ngày làm tròn lên, tối thiểu 0. */
+export function daysLeft(untilIso: string, now: Date): number {
+  return Math.max(0, Math.ceil((new Date(untilIso).getTime() - now.getTime()) / 86_400_000));
+}
