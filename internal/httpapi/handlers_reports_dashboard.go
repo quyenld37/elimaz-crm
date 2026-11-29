@@ -74,6 +74,13 @@ func dashboardResponse(r reporting.DashboardReport) (gen.SalesDashboardReport, e
 		}
 		out.Previous = gen.NewOptSalesDashboardPrevious(prev)
 	}
+	if rr := r.ReturnRate30; rr != nil {
+		rate, err := returnRateOut(*rr)
+		if err != nil {
+			return gen.SalesDashboardReport{}, err
+		}
+		out.ReturnRate30 = gen.NewOptSalesDashboardReturnRate30(rate)
+	}
 	for _, c := range r.ByChannel {
 		out.ByChannel = append(out.ByChannel, gen.SalesDashboardChannelRow{
 			Channel: c.Channel, Placed: reportAmounts(c.Placed), Active: reportAmounts(c.Active),
@@ -144,4 +151,21 @@ func hoursOut(rows []reporting.HourRow) []gen.SalesDashboardHourRow {
 		out = append(out, gen.SalesDashboardHourRow{Hour: int32n(h.Hour), Active: reportAmounts(h.Active)})
 	}
 	return out
+}
+
+// returnRateOut đổi tỷ lệ hoàn 30 ngày của module sang kiểu của hợp đồng.
+func returnRateOut(r reporting.ReturnRate30) (gen.SalesDashboardReturnRate30, error) {
+	from, err := reportDate(r.Period.FromDay)
+	if err != nil {
+		return gen.SalesDashboardReturnRate30{}, err
+	}
+	to, err := reportDate(r.Period.ToDay)
+	if err != nil {
+		return gen.SalesDashboardReturnRate30{}, err
+	}
+	return gen.SalesDashboardReturnRate30{
+		Period: gen.ReportPeriod{From: from, To: to}, Delivered: gen.ReportCount(r.Delivered),
+		Returned: gen.ReportCount(r.Returned), PreviousDelivered: gen.ReportCount(r.PreviousDelivered),
+		PreviousReturned: gen.ReportCount(r.PreviousReturned),
+	}, nil
 }

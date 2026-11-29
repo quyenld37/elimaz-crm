@@ -1,5 +1,5 @@
 // Khối "Bán chạy hôm nay" của Tổng quan (Task 591; mockup ux-2911/man-chinh.html mục 2): năm mẫu bán nhiều nhất của ngày
-// đang xem, có ảnh, số đã bán, doanh số và số còn bán được (đỏ khi ≤ 2 hay âm), kèm còn bán theo size dưới tên mẫu.
+// đang xem, có ảnh, số đã bán, doanh số và số còn bán được (đỏ khi ≤ 2 hay âm), kèm cột Size còn bán được (chip theo size).
 // Còn bán được tính ở kho đầu tiên đang hoạt động mà người xem đọc được (QĐ-591-b); không có quyền đọc kho thì không
 // có cột này. Size lấy từ listProducts cùng kho, ghép theo mã mẫu.
 import { useQuery } from "@tanstack/react-query";
@@ -33,9 +33,22 @@ export function topTitle(day: string, today: string): string {
 
 const minus = (n: number) => (n < 0 ? `−${count(-n)}` : count(n));
 
-function sizesText(p: ProductListItem | undefined): string | null {
+/** Ô size (mockup man-chinh mục 6): mỗi size một chip có số; hết (≤ 0) gạch ngang, sắp hết (≤ LOW_STOCK) viền đỏ. */
+function SizeChips({ p }: { p: ProductListItem | undefined }) {
   const s = p?.sizes ?? [];
-  return s.length === 0 ? null : s.map((x) => `${x.size} ${minus(x.available)}`).join(" · ");
+  if (s.length === 0) return <span className="muted">—</span>;
+  return (
+    <span className="top-sizes">
+      {s.map((x) => (
+        <span
+          key={x.size}
+          className={x.available <= 0 ? "top-size is-out" : x.available <= LOW_STOCK ? "top-size is-low" : "top-size"}
+        >
+          {`${x.size} ${minus(x.available)}`}
+        </span>
+      ))}
+    </span>
+  );
 }
 
 interface Props {
@@ -86,7 +99,7 @@ export function TopSellers({ day, today, canStock }: Props) {
     {
       key: "name",
       header: title,
-      cell: (r) => <Product r={r} sizes={sizesText(byId.get(r.productId))} />,
+      cell: (r) => <Product r={r} />,
     },
     { key: "qty", header: "Đã bán", align: "right", cell: (r) => count(r.quantity) },
     {
@@ -97,6 +110,11 @@ export function TopSellers({ day, today, canStock }: Props) {
     },
     ...(showStock
       ? [
+          {
+            key: "sizes",
+            header: "Size còn bán được",
+            cell: (r: SalesBestSellerRow) => <SizeChips p={byId.get(r.productId)} />,
+          },
           {
             key: "available",
             header: "Còn bán được",
@@ -139,7 +157,7 @@ export function TopSellers({ day, today, canStock }: Props) {
   );
 }
 
-function Product({ r, sizes }: { r: SalesBestSellerRow; sizes: string | null }) {
+function Product({ r }: { r: SalesBestSellerRow }) {
   const pic = coverPicture(r.cover);
   return (
     <span className="top-product">
@@ -148,7 +166,6 @@ function Product({ r, sizes }: { r: SalesBestSellerRow; sizes: string | null }) 
         <span className="nm is-wide" title={r.name}>
           {r.name}
         </span>
-        {sizes !== null && <span className="xs muted">{sizes}</span>}
       </span>
     </span>
   );

@@ -153,8 +153,8 @@ func TestReportsDashboard_Ready(t *testing.T) {
 // checkDashboardAll kiểm thân tổng quan ngày 17/11 của người phạm vi all trên kịch bản chín đơn.
 func checkDashboardAll(t *testing.T, all map[string]any, num func(any) string, amounts func(any) string) {
 	t.Helper()
-	// 13 khóa của Task 229 + previous (kỳ liền trước, Task 576) + byHour (kỳ một ngày, Task 587).
-	if len(all) != 15 || all["status"] != "ready" || all["previous"] == nil {
+	// 13 khóa của Task 229 + previous (kỳ liền trước, Task 576) + byHour (kỳ một ngày, Task 587) + returnRate30 (Task 601).
+	if len(all) != 16 || all["status"] != "ready" || all["previous"] == nil {
 		t.Fatalf("thân: %v", all)
 	}
 	if h, _ := all["byHour"].([]any); len(h) != 24 {
@@ -163,6 +163,7 @@ func checkDashboardAll(t *testing.T, all map[string]any, num func(any) string, a
 	if p, _ := all["previous"].(map[string]any); p == nil || len(p["byHour"].([]any)) != 24 { //nolint:forcetypeassert // test
 		t.Errorf("previous.byHour = %v", all["previous"])
 	}
+	checkReturnRate30(t, all, num)
 	if p, _ := all["period"].(map[string]any); p["from"] != "2026-11-17" || p["to"] != "2026-11-17" {
 		t.Errorf("period = %v", all["period"])
 	}
@@ -210,5 +211,16 @@ func expectRunInBackground(t *testing.T, name string, rec *httptest.ResponseReco
 	}
 	if len(body) != 2 || body["status"] != "run_in_background" || body["reason"] != reason {
 		t.Fatalf("%s: thân %s, mong run_in_background/%s", name, rec.Body.String(), reason)
+	}
+}
+
+// checkReturnRate30: 30 ngày 19/10–17/11 chứa 2 đơn thành công, 1 hoàn; 30 ngày trước đó trống.
+func checkReturnRate30(t *testing.T, all map[string]any, num func(any) string) {
+	t.Helper()
+	rr, _ := all["returnRate30"].(map[string]any)
+	if rp, _ := rr["period"].(map[string]any); rp["from"] != "2026-10-19" || rp["to"] != "2026-11-17" ||
+		num(rr["delivered"]) != "2" || num(rr["returned"]) != "1" ||
+		num(rr["previousDelivered"]) != "0" || num(rr["previousReturned"]) != "0" {
+		t.Errorf("returnRate30 = %v", all["returnRate30"])
 	}
 }

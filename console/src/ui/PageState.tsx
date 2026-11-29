@@ -156,19 +156,27 @@ export function EmptyState({
 
 export interface ErrorStateProps {
   /** Lỗi bắt được; câu tiếng Việt lấy qua errorMessage, mã yêu cầu hiện ở dòng nhỏ để gửi kỹ thuật. */
-  error: unknown;
+  error?: unknown;
+  /** Câu đã có sẵn (vd. báo cáo chạy nền đã đổi lỗi thành chữ): hiện thay cho `errorMessage(error)` (Task 601). */
+  message?: string;
   title?: string;
   onRetry?: () => void;
   /** Đang thử lại: khóa nút, chống bấm dồn. */
   retrying?: boolean;
 }
 
-export function ErrorState({ error, title = "Không tải được dữ liệu", onRetry, retrying = false }: ErrorStateProps) {
+export function ErrorState({
+  error,
+  message,
+  title = "Không tải được dữ liệu",
+  onRetry,
+  retrying = false,
+}: ErrorStateProps) {
   const requestId = error instanceof ApiError ? error.requestId : undefined;
   return (
     <div className="ui-state ui-state-err" role="alert">
       <h2>{title}</h2>
-      <p className="small muted">{errorMessage(error)}</p>
+      <p className="small muted">{message ?? errorMessage(error)}</p>
       {onRetry !== undefined && (
         <div className="ui-state-acts">
           <Button variant="secondary" loading={retrying} loadingLabel="Đang thử lại" onClick={onRetry}>

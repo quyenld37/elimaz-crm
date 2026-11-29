@@ -32346,6 +32346,52 @@ func (o OptSalesDashboardPrevious) Or(d SalesDashboardPrevious) SalesDashboardPr
 	return d
 }
 
+// NewOptSalesDashboardReturnRate30 returns new OptSalesDashboardReturnRate30 with value set to v.
+func NewOptSalesDashboardReturnRate30(v SalesDashboardReturnRate30) OptSalesDashboardReturnRate30 {
+	return OptSalesDashboardReturnRate30{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSalesDashboardReturnRate30 is optional SalesDashboardReturnRate30.
+type OptSalesDashboardReturnRate30 struct {
+	Value SalesDashboardReturnRate30
+	Set   bool
+}
+
+// IsSet returns true if OptSalesDashboardReturnRate30 was set.
+func (o OptSalesDashboardReturnRate30) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSalesDashboardReturnRate30) Reset() {
+	var v SalesDashboardReturnRate30
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSalesDashboardReturnRate30) SetTo(v SalesDashboardReturnRate30) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSalesDashboardReturnRate30) Get() (v SalesDashboardReturnRate30, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSalesDashboardReturnRate30) Or(d SalesDashboardReturnRate30) SalesDashboardReturnRate30 {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSendDenyReason returns new OptSendDenyReason with value set to v.
 func NewOptSendDenyReason(v SendDenyReason) OptSendDenyReason {
 	return OptSendDenyReason{
@@ -44395,8 +44441,9 @@ type SalesDashboardReport struct {
 	ByDay []SalesDashboardDayRow `json:"byDay"`
 	// Đủ 24 giờ VN (0–23) của đơn lên chưa hủy (cùng tập với active); chỉ khi kỳ
 	// một ngày (Task 587, biểu đồ doanh số theo giờ).
-	ByHour   []SalesDashboardHourRow   `json:"byHour"`
-	Previous OptSalesDashboardPrevious `json:"previous"`
+	ByHour       []SalesDashboardHourRow       `json:"byHour"`
+	Previous     OptSalesDashboardPrevious     `json:"previous"`
+	ReturnRate30 OptSalesDashboardReturnRate30 `json:"returnRate30"`
 }
 
 // GetStatus returns the value of Status.
@@ -44474,6 +44521,11 @@ func (s *SalesDashboardReport) GetPrevious() OptSalesDashboardPrevious {
 	return s.Previous
 }
 
+// GetReturnRate30 returns the value of ReturnRate30.
+func (s *SalesDashboardReport) GetReturnRate30() OptSalesDashboardReturnRate30 {
+	return s.ReturnRate30
+}
+
 // SetStatus sets the value of Status.
 func (s *SalesDashboardReport) SetStatus(val SalesDashboardReportStatus) {
 	s.Status = val
@@ -44547,6 +44599,11 @@ func (s *SalesDashboardReport) SetByHour(val []SalesDashboardHourRow) {
 // SetPrevious sets the value of Previous.
 func (s *SalesDashboardReport) SetPrevious(val OptSalesDashboardPrevious) {
 	s.Previous = val
+}
+
+// SetReturnRate30 sets the value of ReturnRate30.
+func (s *SalesDashboardReport) SetReturnRate30(val OptSalesDashboardReturnRate30) {
+	s.ReturnRate30 = val
 }
 
 // Phiếu khách trả nhận trong kỳ (theo Page của đơn gốc).
@@ -44717,6 +44774,68 @@ func NewRunInBackgroundSalesDashboardResponse(v RunInBackground) SalesDashboardR
 }
 
 func (*SalesDashboardResponse) getSalesDashboardRes() {}
+
+// Đơn giao thành công và đơn hoàn (theo ngày hoàn tất, cùng tập ô delivered, returned)
+// của 30 ngày kết thúc cuối kỳ, và của 30 ngày liền trước; tỷ lệ = returned /
+// (delivered + returned). Không đổi theo độ dài kỳ (Task 601).
+// Ref: #/components/schemas/SalesDashboardReturnRate30
+type SalesDashboardReturnRate30 struct {
+	Period            ReportPeriod `json:"period"`
+	Delivered         ReportCount  `json:"delivered"`
+	Returned          ReportCount  `json:"returned"`
+	PreviousDelivered ReportCount  `json:"previousDelivered"`
+	PreviousReturned  ReportCount  `json:"previousReturned"`
+}
+
+// GetPeriod returns the value of Period.
+func (s *SalesDashboardReturnRate30) GetPeriod() ReportPeriod {
+	return s.Period
+}
+
+// GetDelivered returns the value of Delivered.
+func (s *SalesDashboardReturnRate30) GetDelivered() ReportCount {
+	return s.Delivered
+}
+
+// GetReturned returns the value of Returned.
+func (s *SalesDashboardReturnRate30) GetReturned() ReportCount {
+	return s.Returned
+}
+
+// GetPreviousDelivered returns the value of PreviousDelivered.
+func (s *SalesDashboardReturnRate30) GetPreviousDelivered() ReportCount {
+	return s.PreviousDelivered
+}
+
+// GetPreviousReturned returns the value of PreviousReturned.
+func (s *SalesDashboardReturnRate30) GetPreviousReturned() ReportCount {
+	return s.PreviousReturned
+}
+
+// SetPeriod sets the value of Period.
+func (s *SalesDashboardReturnRate30) SetPeriod(val ReportPeriod) {
+	s.Period = val
+}
+
+// SetDelivered sets the value of Delivered.
+func (s *SalesDashboardReturnRate30) SetDelivered(val ReportCount) {
+	s.Delivered = val
+}
+
+// SetReturned sets the value of Returned.
+func (s *SalesDashboardReturnRate30) SetReturned(val ReportCount) {
+	s.Returned = val
+}
+
+// SetPreviousDelivered sets the value of PreviousDelivered.
+func (s *SalesDashboardReturnRate30) SetPreviousDelivered(val ReportCount) {
+	s.PreviousDelivered = val
+}
+
+// SetPreviousReturned sets the value of PreviousReturned.
+func (s *SalesDashboardReturnRate30) SetPreviousReturned(val ReportCount) {
+	s.PreviousReturned = val
+}
 
 // Ref: #/components/schemas/SalesDiscountRow
 type SalesDiscountRow struct {

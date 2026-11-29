@@ -44,6 +44,18 @@ async function chooseFile(dlg: HTMLElement, f = csv()) {
   await within(dlg).findByText(/đã tải lên/);
 }
 
+function pickFormat(dlg: HTMLElement) {
+  fireEvent.change(within(dlg).getByRole("combobox", { name: /^Định dạng/ }), { target: { value: "elimaz_v1" } });
+}
+
+/** Mở hộp, chờ danh sách tài khoản, chọn tệp CSV. */
+async function showWithFile() {
+  const r = show();
+  await within(r.dlg).findByRole("option", { name: "Viettel Post — Kho chính" });
+  await chooseFile(r.dlg);
+  return r;
+}
+
 describe("Nhập bảng kê COD", () => {
   it("tài khoản hãng (đã thu hồi ghi rõ), hai định dạng, gợi ý; Nhập khóa tới khi có tệp", async () => {
     const { dlg } = show();
@@ -67,15 +79,13 @@ describe("Nhập bảng kê COD", () => {
 
   it("tải tệp CSV lên (cod_statement, text/csv) rồi Nhập gửi tài khoản, tệp, định dạng với khóa chống trùng; xong thì đóng", async () => {
     fake.replies.push({ status: 202, body: statement({ status: "imported" }) });
-    const { dlg, onClose } = show();
-    await within(dlg).findByRole("option", { name: "Viettel Post — Kho chính" });
-    await chooseFile(dlg);
+    const { dlg, onClose } = await showWithFile();
     expect(
       within(dlg)
         .getByText(/BK_VTP_08-14_11\.csv/)
         .closest(".cod-oitem")?.textContent,
     ).toContain("84 KB");
-    fireEvent.change(within(dlg).getByRole("combobox", { name: /^Định dạng/ }), { target: { value: "elimaz_v1" } });
+    pickFormat(dlg);
     fireEvent.click(within(dlg).getByRole("button", { name: "Nhập" }));
     await waitFor(() => {
       expect(onClose).toHaveBeenCalled();
@@ -134,5 +144,18 @@ describe("Nhập bảng kê COD", () => {
     const { dlg } = show();
     expect(await within(dlg).findByText(/chưa có quyền xem tài khoản hãng/)).toBeTruthy();
     expect(within(dlg).getByRole("button", { name: "Nhập" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("bấm đúp Nhập: chỉ một yêu cầu nhập được gửi", async () => {
+    fake.replies.push({ status: 202, body: statement({ status: "imported" }) });
+    const { dlg, onClose } = await showWithFile();
+    pickFormat(dlg);
+    const btn = within(dlg).getByRole("button", { name: "Nhập" });
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
+    expect(fake.writes.filter((w) => w.path === "/api/v1/cod-statements")).toHaveLength(1);
   });
 });

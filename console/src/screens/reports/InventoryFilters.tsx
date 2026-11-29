@@ -1,6 +1,7 @@
 // Thanh tab và bộ lọc dùng chung của màn Tồn và xuất nhập tồn (Task 241, M6-18; mockup ton-kho.html: .tabs, .rep-f).
 import { useState } from "react";
 import { useSearchParams } from "react-router";
+import { Notice } from "../../ui";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { useReportWarehouses } from "./inventoryData";
 import { useReportAccess } from "./reportAccess";
@@ -129,8 +130,8 @@ export function WarehouseScope() {
     (id) => warehouses.data?.find((w) => w.id === id)?.name ?? "kho được giao",
   );
   return (
-    <div className="box box-info small">
+    <Notice tone="info">
       {`Phạm vi: ${names.join(", ")}. Ô chọn kho chỉ có kho của bạn. Xuất tệp cần quyền xuất ở phạm vi toàn shop.`}
-    </div>
+    </Notice>
   );
 }

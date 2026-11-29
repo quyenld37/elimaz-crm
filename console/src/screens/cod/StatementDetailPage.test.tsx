@@ -10,6 +10,7 @@ import {
   KE,
   MISMATCH_LINES,
   ORDER,
+  S_FAILED,
   S_MATCHED,
   S_PARSING,
   TOTALS_C,
@@ -175,5 +176,82 @@ describe("Chi tiết bảng kê", () => {
     await waitFor(() => {
       expect(fake.detailCalls.at(-1)?.get("cursor")).toBe("140");
     });
+  });
+
+  it("lỗi trang đầu (đầu bảng kê 500): hộp lỗi có Thử lại, không vẽ như bảng kê rỗng; Thử lại đọc được", async () => {
+    fake.failReads.push(/^\/api\/v1\/cod-statements\/[^/]+$/);
+    renderAt(`/cod/statements/${S_MATCHED}`);
+    const box = await screen.findByRole("alert");
+    expect(box.textContent).toContain("Không tải được dữ liệu");
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Chốt bảng kê" })).toBeNull();
+    fake.failReads.length = 0;
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByRole("heading", { name: "Viettel Post — Kho chính · 08/11–14/11" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("lỗi trang dòng đầu tiên của nhóm (đầu bảng kê đọc được): lỗi ngay trong bảng có Thử lại; vẫn thấy các nhóm", async () => {
+    fake.failLines = true;
+    renderAt(`/cod/statements/${S_MATCHED}`);
+    await screen.findByRole("heading", { name: "Viettel Post — Kho chính · 08/11–14/11" });
+    const err = await screen.findByRole("alert");
+    expect(err.textContent).toContain("Không tải được");
+    expect(screen.getAllByRole("tab").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Nhóm này không có dòng nào.")).toBeNull();
+    fake.failLines = false;
+    fireEvent.click(within(err).getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByText("Đang xem 3 / 3 dòng")).toBeTruthy();
+  });
+
+  it("chốt bị 403: báo lỗi, không hiện Đã chốt, nút Chốt dùng lại được, một lần gửi", async () => {
+    fake.replies.push({ status: 403, body: { error: "forbidden", request_id: "t" } });
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Chốt bảng kê" }));
+    await waitFor(() => {
+      expect(screen.getAllByRole("alert").length).toBeGreaterThan(0);
+    });
+    expect(screen.queryByText("Đã chốt")).toBeNull();
+    expect(screen.queryByText("Bảng kê vừa được người khác chốt hoặc đổi — tải lại.")).toBeNull();
+    const btn = screen.getByRole("button", { name: "Chốt bảng kê" });
+    expect(btn.hasAttribute("disabled")).toBe(false);
+    expect(fake.writes.filter((w) => w.path.endsWith("/confirm"))).toHaveLength(1);
+  });
+
+  it("bấm đúp Chốt: chỉ một yêu cầu chốt được gửi", async () => {
+    fake.replies.push({
+      status: 200,
+      body: {
+        statement: statement({ status: "confirmed", confirmedAt: "2026-11-21T09:22:00Z", confirmedBy: KE, version: 5 }),
+        warnings: [],
+      },
+    });
+    await open();
+    const btn = screen.getByRole("button", { name: "Chốt bảng kê" });
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    expect(await screen.findByText("Đã chốt")).toBeTruthy();
+    expect(fake.writes.filter((w) => w.path.endsWith("/confirm"))).toHaveLength(1);
+  });
+
+  it("bảng kê lỗi đọc tệp (parse_failed): hộp Tệp lỗi kèm cách sửa; không nhóm dòng, không nút Chốt", async () => {
+    fake.details.set(S_FAILED, {
+      statement: statement({
+        id: S_FAILED,
+        status: "parse_failed",
+        lineCount: 0,
+        periodFrom: undefined,
+        periodTo: undefined,
+        declaredTotal: undefined,
+        parseError: { code: "missing_column", column: "tien_cod" },
+      }),
+      totals: [],
+      lines: [],
+    });
+    renderAt(`/cod/statements/${S_FAILED}`);
+    const box = (await screen.findByText(/^Tệp lỗi: /)).closest(".ui-notice");
+    expect(box?.textContent).toContain("Kiểm lại định dạng đã chọn hoặc dùng mẫu chung ELIMAZ.");
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Chốt bảng kê" })).toBeNull();
   });
 });

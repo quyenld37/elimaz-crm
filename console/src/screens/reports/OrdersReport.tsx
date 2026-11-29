@@ -11,7 +11,7 @@ import {
   type SalesOrdersRow,
 } from "../../api";
 import { unwrap } from "../../app/errors";
-import { DataTable, EmptyState, Segmented, type DataColumn } from "../../ui";
+import { DataTable, EmptyState, Notice, Segmented, type DataColumn } from "../../ui";
 import { queryKey } from "../../app/queryClient";
 import { CellNumber, MoneyCell } from "./CellNumber";
 import { DrilldownPanel } from "./DrilldownPanel";
@@ -233,7 +233,7 @@ export function OrdersReport() {
             />
           </div>
           <MultiFilter value={filters} lists={lists.data} onChange={onFilters} disabled={loading} />
-          {lists.isError && <p className="field-err">Không tải được danh sách bộ lọc. Tải lại trang để thử lại.</p>}
+          {lists.isError && <Notice tone="err">Không tải được danh sách bộ lọc. Tải lại trang để thử lại.</Notice>}
           <ReportBanners rep={rep} failedHint="Thu hẹp kỳ hay thêm bộ lọc, rồi bấm Tải lại." />
           {data !== null && rep.updatedAt !== null && (
             <>

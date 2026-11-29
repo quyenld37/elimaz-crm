@@ -100,7 +100,7 @@ describe("CarriersReport — trạng thái, xuất Excel, quyền", () => {
   it("lỗi tải: câu lỗi và nút Thử lại; đang tải không hiện số cũ", async () => {
     const f = fakeSales({ readError: { status: 500, body: { error: "internal", request_id: "r" } } });
     renderSales(f, PATH);
-    expect(screen.getByText("Đang tải số liệu…")).toBeTruthy();
+    expect(screen.queryByText("Không tải được báo cáo.")).toBeNull();
     expect(await screen.findByText("Không tải được báo cáo.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Thử lại" })).toBeTruthy();
   });

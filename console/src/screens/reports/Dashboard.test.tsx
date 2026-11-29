@@ -44,7 +44,7 @@ describe("Dashboard — số liệu kịch bản chín đơn", () => {
     expect(within(kpi(/^Tỷ lệ hoàn/)).getByText("33,3%")).toBeTruthy();
     expect(within(kpi(/^Tỷ lệ hoàn/)).getByText("1 hoàn / 3 đơn đã xong")).toBeTruthy();
     // Bốn số chính (mockup man-chinh); bốn ô còn lại ở Báo cáo đơn.
-    expect(document.querySelectorAll(".kpis.is-4 .kpi").length).toBe(4);
+    expect(document.querySelectorAll(".ui-stats .ui-stat").length).toBe(4);
     expect(screen.queryByRole("link", { name: /^Đơn hủy/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /^Hàng khách trả/ })).toBeNull();
     expect(screen.getByRole("link", { name: "Báo cáo đơn" }).getAttribute("href")).toBe("/bao-cao/don?ky=today");
@@ -95,8 +95,8 @@ describe("Dashboard — số liệu kịch bản chín đơn", () => {
         },
       }),
     );
-    await screen.findByText("—", { selector: ".v" });
-    expect(within(owner(screen.getByText("Tỷ lệ hoàn").closest(".kpi"))).getByText("—")).toBeTruthy();
+    await screen.findByText("—", { selector: ".ui-stat-v" });
+    expect(within(owner(screen.getByText("Tỷ lệ hoàn").closest(".ui-stat"))).getByText("—")).toBeTruthy();
     expect(screen.getByRole("img", { name: "Tỷ lệ doanh số theo kênh" }).children.length).toBe(0);
   });
 });
@@ -197,18 +197,17 @@ describe("Dashboard — trạng thái", () => {
   it("không có đơn: số 0, giá trị TB '—', thông báo trống của mockup", async () => {
     renderDashboard(fakeReports({ dashboard: EMPTY_DASH }));
     expect(await screen.findByText("Chưa có đơn nào lên hôm nay")).toBeTruthy();
-    const tb = screen.getByText("Giá trị TB").closest<HTMLElement>(".kpi");
+    const tb = screen.getByText("Giá trị TB").closest<HTMLElement>(".ui-stat");
     expect(within(tb ?? document.body).getByText("—")).toBeTruthy();
-    const placed = screen.getByText("Đơn lên").closest<HTMLElement>(".kpi");
+    const placed = screen.getByText("Đơn lên").closest<HTMLElement>(".ui-stat");
     expect(within(placed ?? document.body).getByText("0")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /^Đơn lên/ })).toBeNull(); // 0 đơn: không có gì để mở
   });
 
-  it("đang tải: 'Đang tải số liệu…', không hiện số cũ, chọn kỳ khóa", async () => {
+  it("đang tải: không hiện số cũ, chọn kỳ khóa (nhãn tải: ReportBanners.test)", async () => {
     renderDashboard(fakeReports());
     // Chờ đúng lúc đang tải (sau khi biết quyền, trước khi số về): không số cũ, chọn kỳ khóa.
     await waitFor(() => {
-      expect(screen.getByText("Đang tải số liệu…")).toBeTruthy();
       expect(screen.queryByText("1.910.000 ₫")).toBeNull();
       expect(screen.getByRole<HTMLButtonElement>("radio", { name: "7 ngày" }).disabled).toBe(true);
     });
@@ -427,5 +426,40 @@ describe("Dashboard — so với kỳ trước", () => {
     renderDashboard(fakeReports());
     await screen.findByRole("link", { name: /^Đơn lên/ });
     expect(screen.queryByText(/so kỳ trước/)).toBeNull();
+  });
+});
+
+describe("Dashboard — tỷ lệ hoàn 30 ngày (Task 601)", () => {
+  const rr = (returned: number, delivered: number, pr: number, pd: number) => ({
+    period: { from: "2026-10-28", to: "2026-11-26" },
+    returned,
+    delivered,
+    previousReturned: pr,
+    previousDelivered: pd,
+  });
+  const tileOf = (name: string) => owner(screen.getByText(name).closest(".ui-stat"));
+
+  it("ô thứ tư là tỷ lệ 30 ngày, hoàn giảm ▼ điểm (tốt), không phải liên kết", async () => {
+    renderDashboard(fakeReports({ dashboard: { ...DASH, returnRate30: rr(5, 75, 8, 72) } }));
+    await screen.findByRole("link", { name: /^Đơn lên/ });
+    const t = tileOf("Tỷ lệ hoàn 30 ngày");
+    expect(within(t).getByText("6,2%")).toBeTruthy();
+    expect(within(t).getByText("5 hoàn / 80 đơn đã xong")).toBeTruthy();
+    // kỳ trước 8/80 = 10,0% → 6,2 − 10,0 = −3,8 điểm
+    expect(within(t).getByText("▼ 3,8 điểm so 30 ngày trước").className).toContain("delta-good");
+    expect(t.tagName).toBe("DIV");
+    expect(screen.queryByText("Tỷ lệ hoàn")).toBeNull();
+  });
+
+  it("hoàn tăng là xấu (đỏ); kỳ trước chưa có đơn xong thì không có dòng so; chưa có đơn xong → —", async () => {
+    renderDashboard(fakeReports({ dashboard: { ...DASH, returnRate30: rr(10, 70, 1, 79) } }));
+    await screen.findByRole("link", { name: /^Đơn lên/ });
+    expect(within(tileOf("Tỷ lệ hoàn 30 ngày")).getByText(/^▲ 11,3 điểm/).className).toContain("delta-bad");
+    cleanup();
+    renderDashboard(fakeReports({ dashboard: { ...DASH, returnRate30: rr(0, 0, 0, 0) } }));
+    await screen.findByRole("link", { name: /^Đơn lên/ });
+    const t = tileOf("Tỷ lệ hoàn 30 ngày");
+    expect(within(t).getByText("—")).toBeTruthy();
+    expect(within(t).queryByText(/điểm/)).toBeNull();
   });
 });

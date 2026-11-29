@@ -92,8 +92,23 @@ const hourBranch = `WITH order_set AS (
 // Metric của ô. Nhánh customer_returned cộng thêm tiền hoàn của các phiếu khách
 // trả nhận trong kỳ (cùng điều kiện anchorSQL của tập).
 func dashboardSQL(s DataScope, p Period, b *sqlBuilder) (string, error) {
-	parts := make([]string, 0, len(dashboardCellSet))
-	for _, c := range dashboardCellSet {
+	return cellsSQL(dashboardCellSet, s, p, b)
+}
+
+// returnRateCellSet: hai ô của tỷ lệ hoàn 30 ngày (theo ngày hoàn tất, cùng tập với ô Delivered, Returned).
+//
+//nolint:gochecknoglobals // bảng hằng chỉ đọc
+var returnRateCellSet = []dashboardCell{{MetricDelivered, BasisCompleted}, {MetricReturned, BasisCompleted}}
+
+// returnRateSQL dựng câu của tỷ lệ hoàn: chỉ hai nhánh của returnRateCellSet.
+func returnRateSQL(s DataScope, p Period, b *sqlBuilder) (string, error) {
+	return cellsSQL(returnRateCellSet, s, p, b)
+}
+
+// cellsSQL nối các nhánh của set bằng UNION ALL (xem dashboardSQL).
+func cellsSQL(set []dashboardCell, s DataScope, p Period, b *sqlBuilder) (string, error) {
+	parts := make([]string, 0, len(set))
+	for _, c := range set {
 		if c.m == MetricPlacedActive || c.m == MetricCancelled {
 			continue // cùng tập với MetricPlaced: một lần quét cho ba ô (placedTrioBranch)
 		}
@@ -162,7 +177,19 @@ func dashboardHours(ctx context.Context, tx pgx.Tx, s DataScope, p Period) ([]Ho
 
 // dashboardCells chạy câu ô số.
 func dashboardCells(ctx context.Context, tx pgx.Tx, s DataScope, p Period) ([]cellRow, error) {
-	return dashboardQuery(ctx, tx, s, p, dashboardSQL, "ô số tổng quan", func(r pgx.CollectableRow) (cellRow, error) {
+	return cellRows(ctx, tx, s, p, dashboardSQL, "ô số tổng quan")
+}
+
+// returnRateCells chạy câu của tỷ lệ hoàn cho cửa sổ p (Task 601).
+func returnRateCells(ctx context.Context, tx pgx.Tx, s DataScope, p Period) ([]cellRow, error) {
+	return cellRows(ctx, tx, s, p, returnRateSQL, "tỷ lệ hoàn 30 ngày")
+}
+
+// cellRows chạy câu build và đọc các dòng (Metric, kênh, số) thành cellRow.
+func cellRows(ctx context.Context, tx pgx.Tx, s DataScope, p Period,
+	build func(DataScope, Period, *sqlBuilder) (string, error), what string,
+) ([]cellRow, error) {
+	return dashboardQuery(ctx, tx, s, p, build, what, func(r pgx.CollectableRow) (cellRow, error) {
 		var c cellRow
 		err := r.Scan(&c.Metric, &c.Channel, &c.Amounts.Orders, &c.Amounts.GoodsAmount, &c.Amounts.ShippingFeeCharged, &c.Refund)
 		return c, err //nolint:wrapcheck // dashboardQuery bọc

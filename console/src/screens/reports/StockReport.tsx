@@ -18,7 +18,7 @@ import { ProductsExportButton } from "./ProductsExportButton";
 import { ReportsPage } from "./ReportsLayout";
 import { PagedReport } from "./PagedReport";
 import { ReloadButton, ReportBanners } from "./ReportBanners";
-import type { DataColumn } from "../../ui";
+import { Notice, type DataColumn } from "../../ui";
 import { clockTime, count, dayLabel } from "./format";
 import { STOCK_PAGE, inventoryRunApi, inventoryRunFile, parseStock } from "./inventoryData";
 import { isDay, vnToday } from "./period";
@@ -88,19 +88,15 @@ function NoSnapshot({ view }: { view: Extract<StockView, { kind: "no_snapshot" }
   const first = view.firstSnapshotDay;
   if (first !== undefined && view.date < first) {
     return (
-      <div className="box box-info stack-sm">
-        <b>{`Chưa có bản chụp trước ngày ${dayLabel(first)}.`}</b>
-        <p className="small">
-          {`Bạn chọn ${dayLabel(view.date)}. Hệ thống bắt đầu chụp tồn từ ${dayLabel(first)}; chọn từ ngày đó trở đi.`}
-        </p>
-      </div>
+      <Notice tone="info" title={`Chưa có bản chụp trước ngày ${dayLabel(first)}.`}>
+        {`Bạn chọn ${dayLabel(view.date)}. Hệ thống bắt đầu chụp tồn từ ${dayLabel(first)}; chọn từ ngày đó trở đi.`}
+      </Notice>
     );
   }
   return (
-    <div className="box box-info stack-sm">
-      <b>{`Chưa có số tồn của ngày ${dayLabel(view.date)}.`}</b>
-      <p className="small">Chọn ngày khác.</p>
-    </div>
+    <Notice tone="info" title={`Chưa có số tồn của ngày ${dayLabel(view.date)}.`}>
+      Chọn ngày khác.
+    </Notice>
   );
 }
 
@@ -236,7 +232,7 @@ export function StockReport() {
           more={more}
           columns={COLUMNS}
           rowKey={(r) => `${r.variantId}|${r.warehouseId}`}
-          empty={<div className="box box-info">Không có mã hàng nào còn tồn theo bộ lọc này.</div>}
+          empty={<Notice tone="info">Không có mã hàng nào còn tồn theo bộ lọc này.</Notice>}
           footnote="Có thể bán = Tồn sổ − Đang giữ − Đang giao − Hàng lỗi (cùng công thức màn Tồn kho của Kho)."
         />
       )}

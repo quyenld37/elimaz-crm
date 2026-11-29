@@ -29,6 +29,11 @@ export function isDashboard(v: unknown): v is SalesDashboardReport {
     if (!isRecord(pv) || !isAmounts(pv.placed) || !isAmounts(pv.active) || !Array.isArray(pv.byHour)) return false;
     if (pv.avgGoodsAmount !== null && !isCount(pv.avgGoodsAmount)) return false;
   }
+  if (v.returnRate30 !== undefined) {
+    const r = v.returnRate30;
+    if (!isRecord(r) || !["delivered", "returned", "previousDelivered", "previousReturned"].every((k) => isCount(r[k])))
+      return false;
+  }
   const rowsOk = (rows: unknown[], key: string, fields: string[]) =>
     rows.every((r) => isRecord(r) && typeof r[key] === "string" && fields.every((f) => isAmounts(r[f])));
   return rowsOk(v.byChannel, "channel", ["placed", "active"]) && rowsOk(v.byDay, "day", ["active", "delivered"]);

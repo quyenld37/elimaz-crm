@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   Avatar,
@@ -182,5 +183,23 @@ describe("StatTile", () => {
     expect(b.className).toContain("ui-stat-alert");
     fireEvent.click(b);
     expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("ô liên kết (Task 601): là link có aria-current khi đang mở, kèm dòng so kỳ trước", () => {
+    render(
+      <MemoryRouter>
+        <StatTile label="Đơn lên" value="8" sub="gồm 1 đơn đã hủy" delta={<b>▲ 60%</b>} to="/bao-cao/don" current />
+      </MemoryRouter>,
+    );
+    const a = screen.getByRole("link", { name: /Đơn lên/ });
+    expect(a.getAttribute("href")).toBe("/bao-cao/don");
+    expect(a.getAttribute("aria-current")).toBe("true");
+    expect(a.textContent).toBe("Đơn lên8gồm 1 đơn đã hủy▲ 60%");
+  });
+
+  it("ô không liên kết có delta vẫn là khối tĩnh, không aria-current", () => {
+    render(<StatTile label="Tỷ lệ hoàn" value="6,2%" delta={<i>▼ 0,8 điểm</i>} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText("▼ 0,8 điểm")).toBeTruthy();
   });
 });

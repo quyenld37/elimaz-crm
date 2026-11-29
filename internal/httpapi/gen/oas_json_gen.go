@@ -62168,6 +62168,39 @@ func (s *OptSalesDashboardPrevious) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes SalesDashboardReturnRate30 as json.
+func (o OptSalesDashboardReturnRate30) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes SalesDashboardReturnRate30 from json.
+func (o *OptSalesDashboardReturnRate30) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptSalesDashboardReturnRate30 to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptSalesDashboardReturnRate30) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptSalesDashboardReturnRate30) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes SendDenyReason as json.
 func (o OptSendDenyReason) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -86914,9 +86947,15 @@ func (s *SalesDashboardReport) encodeFields(e *jx.Encoder) {
 			s.Previous.Encode(e)
 		}
 	}
+	{
+		if s.ReturnRate30.Set {
+			e.FieldStart("returnRate30")
+			s.ReturnRate30.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfSalesDashboardReport = [15]string{
+var jsonFieldsNameOfSalesDashboardReport = [16]string{
 	0:  "status",
 	1:  "period",
 	2:  "generatedAt",
@@ -86932,6 +86971,7 @@ var jsonFieldsNameOfSalesDashboardReport = [15]string{
 	12: "byDay",
 	13: "byHour",
 	14: "previous",
+	15: "returnRate30",
 }
 
 // Decode decodes SalesDashboardReport from json.
@@ -87117,6 +87157,16 @@ func (s *SalesDashboardReport) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"previous\"")
+			}
+		case "returnRate30":
+			if err := func() error {
+				s.ReturnRate30.Reset()
+				if err := s.ReturnRate30.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"returnRate30\"")
 			}
 		default:
 			return d.Skip()
@@ -87532,6 +87582,12 @@ func (s SalesDashboardResponse) encodeFields(e *jx.Encoder) {
 					s.Previous.Encode(e)
 				}
 			}
+			{
+				if s.ReturnRate30.Set {
+					e.FieldStart("returnRate30")
+					s.ReturnRate30.Encode(e)
+				}
+			}
 		}
 	case RunInBackgroundSalesDashboardResponse:
 		e.FieldStart("status")
@@ -87612,6 +87668,160 @@ func (s SalesDashboardResponse) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *SalesDashboardResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *SalesDashboardReturnRate30) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SalesDashboardReturnRate30) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("period")
+		s.Period.Encode(e)
+	}
+	{
+		e.FieldStart("delivered")
+		s.Delivered.Encode(e)
+	}
+	{
+		e.FieldStart("returned")
+		s.Returned.Encode(e)
+	}
+	{
+		e.FieldStart("previousDelivered")
+		s.PreviousDelivered.Encode(e)
+	}
+	{
+		e.FieldStart("previousReturned")
+		s.PreviousReturned.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfSalesDashboardReturnRate30 = [5]string{
+	0: "period",
+	1: "delivered",
+	2: "returned",
+	3: "previousDelivered",
+	4: "previousReturned",
+}
+
+// Decode decodes SalesDashboardReturnRate30 from json.
+func (s *SalesDashboardReturnRate30) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SalesDashboardReturnRate30 to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "period":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Period.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"period\"")
+			}
+		case "delivered":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Delivered.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"delivered\"")
+			}
+		case "returned":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Returned.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"returned\"")
+			}
+		case "previousDelivered":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.PreviousDelivered.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"previousDelivered\"")
+			}
+		case "previousReturned":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.PreviousReturned.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"previousReturned\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SalesDashboardReturnRate30")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfSalesDashboardReturnRate30) {
+					name = jsonFieldsNameOfSalesDashboardReturnRate30[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SalesDashboardReturnRate30) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SalesDashboardReturnRate30) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

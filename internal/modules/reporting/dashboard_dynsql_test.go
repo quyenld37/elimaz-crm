@@ -399,3 +399,60 @@ func TestDashboard_ByHour(t *testing.T) {
 		t.Errorf("kỳ hai ngày có ByHour: %d, %d", len(m.ByHour), len(m.Previous.ByHour))
 	}
 }
+
+// Tỷ lệ hoàn 30 ngày (Task 601): cửa sổ 30 ngày kết thúc cuối kỳ đang xem (theo ngày hoàn tất, cùng tập Delivered,
+// Returned của ô số) và cửa sổ 30 ngày liền trước. Không đổi theo độ dài kỳ; theo phạm vi; không lẫn người bán khác,
+// tenant khác.
+func TestDashboard_ReturnRate30(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	sc := reportseed.NineOrders(e.seed, "2026-11-17")
+	e.outsiders(t, sc.P1)
+	rate := func(s DataScope, from, to string) *ReturnRate30 {
+		t.Helper()
+		r := mustDashboard(t, e, s, from, to).ReturnRate30
+		if r == nil {
+			t.Fatalf("%s–%s: thiếu ReturnRate30", from, to)
+		}
+		return r
+	}
+	// Kỳ một ngày 18/11: cửa sổ 20/10–18/11 chứa 17/11 (2 thành công, 1 hoàn); 30 ngày trước đó trống.
+	r := rate(e.all, "2026-11-18", "2026-11-18")
+	if r.Period.FromDay != "2026-10-20" || r.Period.ToDay != "2026-11-18" || r.Delivered != 2 || r.Returned != 1 ||
+		r.PreviousDelivered != 0 || r.PreviousReturned != 0 {
+		t.Errorf("18/11: %+v", r)
+	}
+	// Độ dài kỳ không đổi cửa sổ: kỳ 17–18/11 cùng cuối kỳ → cùng số.
+	if w := rate(e.all, "2026-11-17", "2026-11-18"); w.Delivered != 2 || w.Returned != 1 || w.Period.ToDay != "2026-11-18" {
+		t.Errorf("kỳ hai ngày: %+v", w)
+	}
+	// Cuối kỳ 20/12: cửa sổ 21/11–20/12 trống, 30 ngày trước (22/10–20/11) có 2 và 1.
+	if w := rate(e.all, "2026-12-20", "2026-12-20"); w.Delivered != 0 || w.Returned != 0 || w.PreviousDelivered != 2 ||
+		w.PreviousReturned != 1 || w.Period.FromDay != "2026-11-21" {
+		t.Errorf("20/12: %+v", w)
+	}
+	// Mép: cửa sổ 30 ngày kết thúc 16/12 bắt đầu 17/11 (còn tính), kết thúc 17/12 bắt đầu 18/11 (mất).
+	if w := rate(e.all, "2026-12-16", "2026-12-16"); w.Delivered != 2 {
+		t.Errorf("mép trong: %+v", w)
+	}
+	if w := rate(e.all, "2026-12-17", "2026-12-17"); w.Delivered != 0 || w.PreviousDelivered != 2 {
+		t.Errorf("mép ngoài: %+v", w)
+	}
+	// Phạm vi: chỉ P1 chỉ đếm đơn của P1 (không vượt số của all); không grant nào → 0 mà vẫn có đối tượng.
+	if p := rate(DataScope{TenantID: e.tenant, SellerID: e.all.SellerID, PageIDs: []uuid.UUID{sc.P1}}, "2026-11-18", "2026-11-18"); p.Delivered > 2 || p.Returned > 1 {
+		t.Errorf("P1 vượt tổng: %+v", p)
+	}
+	if n := rate(DataScope{TenantID: e.tenant, SellerID: e.all.SellerID}, "2026-11-18", "2026-11-18"); n.Delivered != 0 || n.Returned != 0 {
+		t.Errorf("không phạm vi: %+v", n)
+	}
+	// Đối chiếu độc lập trên bảng gốc (người bán own, tenant hiện tại): cùng số đơn thành công và hoàn.
+	w := mustPeriod(t, "2026-10-20", "2026-11-18")
+	for _, c := range []struct {
+		status string
+		want   int64
+	}{{"delivered", r.Delivered}, {"returned", r.Returned}} {
+		if n := ownerCount(t, e, indepDone, e.all.SellerID, w.Start, w.End, c.status); n != c.want {
+			t.Errorf("%s: API %d, bảng gốc %d", c.status, c.want, n)
+		}
+	}
+}

@@ -22178,6 +22178,25 @@ components:
             $ref: "#/components/schemas/SalesDashboardHourRow"
         previous:
           $ref: "#/components/schemas/SalesDashboardPrevious"
+        returnRate30:
+          $ref: "#/components/schemas/SalesDashboardReturnRate30"
+    SalesDashboardReturnRate30:
+      type: object
+      required: [period, delivered, returned, previousDelivered, previousReturned]
+      description: >-
+        Đơn giao thành công và đơn hoàn (theo ngày hoàn tất, cùng tập ô delivered, returned) của 30 ngày kết thúc cuối
+        kỳ, và của 30 ngày liền trước; tỷ lệ = returned / (delivered + returned). Không đổi theo độ dài kỳ (Task 601)
+      properties:
+        period:
+          $ref: "#/components/schemas/ReportPeriod"
+        delivered:
+          $ref: "#/components/schemas/ReportCount"
+        returned:
+          $ref: "#/components/schemas/ReportCount"
+        previousDelivered:
+          $ref: "#/components/schemas/ReportCount"
+        previousReturned:
+          $ref: "#/components/schemas/ReportCount"
     SalesDashboardChannelRow:
       type: object
       required: [channel, placed, active]

@@ -123,6 +123,14 @@ describe("EmptyState", () => {
 });
 
 describe("ErrorState", () => {
+  it("có message sẵn (Task 601): hiện câu đó, không cần lỗi, Thử lại gọi onRetry", () => {
+    const onRetry = vi.fn();
+    render(<ErrorState message="Báo cáo nặng, thử lại sau." title="Không tải được báo cáo." onRetry={onRetry} />);
+    expect(screen.getByRole("alert").textContent).toContain("Báo cáo nặng, thử lại sau.");
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
   it("câu tiếng Việt từ mã lỗi, mã yêu cầu để gửi kỹ thuật, Thử lại gọi lại", () => {
     const onRetry = vi.fn();
     const err = new ApiError({ status: 503, code: "retry_later", requestId: "7f3a2c", details: {} });

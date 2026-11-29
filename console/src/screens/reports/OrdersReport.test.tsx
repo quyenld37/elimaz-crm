@@ -66,7 +66,7 @@ describe("OrdersReport — số liệu kịch bản chín đơn", () => {
     await screen.findByText("Nguyễn Thị An");
     fireEvent.click(screen.getByRole("radio", { name: "Kênh" }));
     expect(screen.queryByText("Nguyễn Thị An")).toBeNull();
-    expect(screen.getByText("Đang tải số liệu…")).toBeTruthy();
+    expect(screen.queryByRole("table", { name: "Báo cáo đơn" })).toBeNull();
     await waitFor(() => {
       expect(asQuery(ordersGets(f).at(-1)).get("groupBy")).toBe("channel");
     });

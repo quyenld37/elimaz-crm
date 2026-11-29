@@ -345,8 +345,9 @@ function GroupCell({ g, open, onToggle }: { g: ProductGroup; open: boolean; onTo
       <ProductThumbOf g={g} />
       <b>{g.name}</b>
       <span className="sku">
-        {g.code} · {g.variantCount} mã
-        {g.variants.length < g.variantCount ? ` · đã tải ${String(g.variants.length)}` : ""}
+        {g.variants.length < g.variantCount
+          ? `${g.code} · đang hiện ${String(g.variants.length)}/${String(g.variantCount)} mã (do bộ lọc hoặc chưa tải hết)`
+          : `${g.code} · ${String(g.variantCount)} mã`}
         {g.shortCount > 0 ? ` · ${String(g.shortCount)} mã thiếu` : ""}
       </span>
       {g.discontinuedAll && <StatusChip tone="off">Ngừng bán</StatusChip>}
