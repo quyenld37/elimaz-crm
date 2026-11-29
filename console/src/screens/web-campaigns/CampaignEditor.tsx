@@ -22,6 +22,7 @@ import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { formatMoney } from "../products/productRules";
+import { Button, DataTable, Notice, StatusChip, type DataColumn } from "../../ui";
 import { StateDialog, usePreview } from "./CampaignDialogs";
 import {
   campaignKey,
@@ -115,7 +116,7 @@ function TargetPicker(o: {
           />
         )}
       </Field>
-      {found.isError && <div className="box box-err">{errorMessage(found.error)}</div>}
+      {found.isError && <Notice tone="err">{errorMessage(found.error)}</Notice>}
       {found.data !== undefined && found.data.items.length > 0 && (
         <div className="res">
           {found.data.items.map((t) => {
@@ -170,6 +171,33 @@ function TargetPicker(o: {
   );
 }
 
+type Sample = WebCampaignPreview["samples"][number];
+
+const SAMPLE_COLUMNS: readonly DataColumn<Sample>[] = [
+  {
+    key: "product",
+    header: "Sản phẩm",
+    cell: (r) => (
+      <div className="sp">
+        <span className="nm clamp2">{r.productName}</span>
+        <span className="code">{r.sku}</span>
+      </div>
+    ),
+  },
+  {
+    key: "list",
+    header: "Giá gốc",
+    align: "right",
+    cell: (r) => <span className="money">{formatMoney(r.listPrice)}</span>,
+  },
+  {
+    key: "sale",
+    header: "Giá chiến dịch",
+    align: "right",
+    cell: (r) => <span className="money">{formatMoney(r.salePrice)}</span>,
+  },
+];
+
 function PreviewCard(o: { preview: WebCampaignPreview | null; base: WebCampaign | null; stale: boolean }) {
   const p = o.preview;
   if (p === null) {
@@ -193,35 +221,12 @@ function PreviewCard(o: { preview: WebCampaignPreview | null; base: WebCampaign 
       </p>
       {o.stale && <p className="small">Form đã sửa sau lần xem này; bấm Xem trước giá để xem lại.</p>}
       {p.samples.length > 0 && (
-        <div className="tbl-frame">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Sản phẩm</th>
-                <th className="r">Giá gốc</th>
-                <th className="r">Giá chiến dịch</th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.samples.map((s) => (
-                <tr key={s.variantId}>
-                  <td className="lead">
-                    <div className="sp">
-                      <span className="nm clamp2">{s.productName}</span>
-                      <span className="code">{s.sku}</span>
-                    </div>
-                  </td>
-                  <td data-label="Giá gốc" className="r">
-                    <span className="money">{formatMoney(s.listPrice)}</span>
-                  </td>
-                  <td data-label="Giá chiến dịch" className="r">
-                    <span className="money">{formatMoney(s.salePrice)}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          caption="Giá mẫu theo chiến dịch"
+          columns={SAMPLE_COLUMNS}
+          rows={p.samples}
+          rowKey={(r) => r.variantId}
+        />
       )}
     </section>
   );
@@ -369,38 +374,31 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
           </p>
           <h1>{base === null ? "Tạo chiến dịch" : "Sửa chiến dịch"}</h1>
         </div>
-        {chip !== null && <span className={chip.className}>{chip.label}</span>}
+        {chip !== null && <StatusChip tone={chip.tone}>{chip.label}</StatusChip>}
       </div>
       {perms.loaded && !canManage && <p className="reason">{TEXT_READ_ONLY}</p>}
       {canManage && running && (
-        <div className="box box-soft stack-sm">
-          <p>
-            Chiến dịch đang chạy. <b>Tạm dừng để sửa</b>: trong lúc sửa, giá trên website trở về giá gốc. Sửa xong bấm
-            Kích hoạt ở danh sách để chạy lại.
-          </p>
-          <div>
-            <button
-              type="button"
-              className="btn btn-line"
-              onClick={() => {
-                setPausing(true);
-              }}
-            >
-              Tạm dừng và sửa
-            </button>
-          </div>
-        </div>
+        <Notice
+          tone="warn"
+          action={{
+            label: "Tạm dừng và sửa",
+            onClick: () => {
+              setPausing(true);
+            },
+          }}
+        >
+          Chiến dịch đang chạy. <b>Tạm dừng để sửa</b>: trong lúc sửa, giá trên website trở về giá gốc. Sửa xong bấm
+          Kích hoạt ở danh sách để chạy lại.
+        </Notice>
       )}
       {conflict && base !== null && (
-        <div className="box box-err stack-sm">
-          <b>Chiến dịch vừa được người khác đổi.</b>
-          <p>Chưa lưu gì. Nội dung bạn đang nhập vẫn giữ trên form; mở bản mới ở tab khác để so rồi lưu lại.</p>
-          <div className="row">
-            <Link className="btn btn-line" to={`${LIST}/${base.id}`} target="_blank" rel="noopener">
-              Mở bản mới
-            </Link>
-          </div>
-        </div>
+        <Notice tone="err" title="Chiến dịch vừa được người khác đổi.">
+          Chưa lưu gì. Nội dung bạn đang nhập vẫn giữ trên form; mở bản mới ở tab khác để so rồi lưu lại.{" "}
+          {/* Button không có target; cần mở tab khác để không mất chữ đang nhập. */}
+          <Link className="ui-btn ui-btn-secondary ui-btn-sm" to={`${LIST}/${base.id}`} target="_blank" rel="noopener">
+            Mở bản mới
+          </Link>
+        </Notice>
       )}
 
       <div className="cols">
@@ -538,25 +536,25 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
               Hàng cắt mã: hiện các mẫu này trong mục &quot;Siêu ưu đãi&quot; trên website
             </label>
           </fieldset>
-          {otherError !== null && <div className="box box-err">{otherError}</div>}
-          {previewAction.message !== null && !conflict && <div className="box box-err">{previewAction.message}</div>}
+          {otherError !== null && <Notice tone="err">{otherError}</Notice>}
+          {previewAction.message !== null && !conflict && <Notice tone="err">{previewAction.message}</Notice>}
           <div className="savebar">
             {saved && (
               <span className="small" role="status">
                 Đã lưu.
               </span>
             )}
-            <Link className="btn btn-quiet" to={LIST}>
+            <Button variant="text" to={LIST}>
               {locked ? "Quay lại" : "Hủy"}
-            </Link>
+            </Button>
             {!locked && (
               <>
-                <button type="button" className="btn btn-line" disabled={busy} onClick={() => void onPreview()}>
+                <Button disabled={busy} onClick={() => void onPreview()}>
                   Xem trước giá
-                </button>
-                <button type="button" className="btn btn-dark" disabled={busy} onClick={() => void onSave()}>
+                </Button>
+                <Button variant="primary" disabled={busy} onClick={() => void onSave()}>
                   {base === null || base.state === "draft" ? "Lưu bản nháp" : "Lưu"}
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -592,7 +590,7 @@ function wantsPreview(state: unknown): boolean {
 function ExistingEditor({ id }: { id: string }) {
   const location = useLocation();
   const c = useCampaign(id);
-  if (c.isError) return <div className="box box-err">{errorMessage(c.error)}</div>;
+  if (c.isError) return <Notice tone="err">{errorMessage(c.error)}</Notice>;
   if (c.data === undefined) return <p className="muted">Đang tải…</p>;
   // EditorForm dựng form một lần từ bản đọc đầu tiên; đọc lại sau đó không ghi đè chữ đang gõ.
   return <EditorForm base={c.data} targets={pickedTargets(c.data)} autoPreview={wantsPreview(location.state)} />;

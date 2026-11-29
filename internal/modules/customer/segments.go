@@ -12,25 +12,28 @@ import (
 	"elimaz.com.vn/crm/internal/modules/customer/internal/store"
 )
 
-// Nhóm khách dựng sẵn của màn Khách hàng (Task 576, HV19 rà UI 29/11): bộ lọc segment của List và các ô của
-// CountSegments dùng cùng một định nghĩa (queries/customer/segments.sql, search.sql).
+// Nhóm khách dựng sẵn của màn Khách hàng (Task 576, HV19 rà UI 29/11; bốn nhóm của Nhanh từ Task 573, QĐ-573-1): mỗi khách
+// gốc thuộc đúng một nhóm theo thứ tự ưu tiên của biểu thức CASE trong queries/customer/segments.sql và search.sql
+// (bộ lọc segment của List và các ô của CountSegments dùng cùng một định nghĩa).
 const (
-	SegmentRegular       = "regular"        // khách quen: giao thành công ≥ RegularMinDelivered đơn
-	SegmentFirstPurchase = "first_purchase" // đơn đầu tiên (trừ nháp, đã hủy) trong FirstPurchaseDays ngày qua
-	SegmentLapsed        = "lapsed"         // đã mua, đơn gần nhất trước LapsedDays ngày
-	SegmentProspect      = "prospect"       // chưa có đơn nào (trừ nháp, đã hủy)
+	SegmentProspect   = "prospect"    // Tiềm năng: chưa có đơn nào (trừ nháp, đã hủy)
+	SegmentLapsed     = "lapsed"      // Lâu không mua: đơn gần nhất trước LapsedDays ngày
+	SegmentBigSpender = "big_spender" // Mua nhiều: đã chi ≥ BigSpendMin đồng
+	SegmentFrequent   = "frequent"    // Mua thường xuyên: giao thành công ≥ FrequentMinDelivered đơn
+	SegmentCommon     = "common"      // Phổ thông: còn lại
 )
 
-// SegmentThresholds là ngưỡng của các nhóm khách. Chủ shop chốt mặc định 29/11 (DefaultSegmentThresholds); sửa trong
-// Cài đặt là việc của task màn Khách hàng (M5 rà UI).
+// SegmentThresholds là ngưỡng của các nhóm khách; sửa được (LoadSegmentSettings, SaveSegmentSettings).
 type SegmentThresholds struct {
-	RegularMinDelivered, FirstPurchaseDays, LapsedDays int
+	FrequentMinDelivered int   `json:"frequentMinDelivered"`
+	BigSpendMin          int64 `json:"bigSpendMin"` // đồng
+	LapsedDays           int   `json:"lapsedDays"`
 }
 
-// DefaultSegmentThresholds trả ngưỡng mặc định: khách quen ≥ 3 đơn thành công; mua lần đầu trong 30 ngày; lâu chưa
-// mua > 90 ngày.
+// DefaultSegmentThresholds trả ngưỡng mặc định: mua thường xuyên ≥ 3 đơn giao thành công; mua nhiều ≥ 5.000.000 đ
+// (QĐ-573-2); lâu không mua > 90 ngày (chủ shop chốt 29/11).
 func DefaultSegmentThresholds() SegmentThresholds {
-	return SegmentThresholds{RegularMinDelivered: 3, FirstPurchaseDays: 30, LapsedDays: 90}
+	return SegmentThresholds{FrequentMinDelivered: 3, BigSpendMin: 5_000_000, LapsedDays: 90}
 }
 
 // TagCount là số khách gốc mang một nhãn (ở bất kỳ hồ sơ nào của nhóm).
@@ -41,17 +44,17 @@ type TagCount struct {
 
 // SegmentCounts là số khách gốc của tenant theo nhóm dựng sẵn và theo nhãn (mọi nhãn, theo tên; nhãn chưa ai mang là 0).
 type SegmentCounts struct {
-	Total, Regular, FirstPurchase, Lapsed, Prospect int
-	Tags                                            []TagCount
+	Total, Common, Lapsed, Frequent, BigSpender, Prospect int
+	Tags                                                  []TagCount
 }
 
 // CountSegments đếm khách gốc theo nhóm dựng sẵn với ngưỡng th, mốc now (tx của tenancy.WithTenant).
 func CountSegments(ctx context.Context, tx pgx.Tx, now time.Time, th SegmentThresholds) (SegmentCounts, error) {
 	q := store.New(tx)
 	r, err := q.CountSegments(ctx, store.CountSegmentsParams{
-		RegularMin:   int32(th.RegularMinDelivered), //nolint:gosec // ngưỡng nhỏ
+		FrequentMin:  int32(th.FrequentMinDelivered), //nolint:gosec // ngưỡng đã qua Validate
 		LapsedBefore: now.AddDate(0, 0, -th.LapsedDays),
-		Since:        now.AddDate(0, 0, -th.FirstPurchaseDays),
+		BigSpendMin:  th.BigSpendMin,
 	})
 	if err != nil {
 		return SegmentCounts{}, fmt.Errorf("đếm nhóm khách: %w", err)
@@ -61,8 +64,8 @@ func CountSegments(ctx context.Context, tx pgx.Tx, now time.Time, th SegmentThre
 		return SegmentCounts{}, fmt.Errorf("đếm khách theo nhãn: %w", err)
 	}
 	out := SegmentCounts{
-		Total: int(r.Total), Regular: int(r.Regular), FirstPurchase: int(r.FirstPurchase), Lapsed: int(r.Lapsed),
-		Prospect: int(r.Prospect), Tags: make([]TagCount, 0, len(tags)),
+		Total: int(r.Total), Common: int(r.Common), Lapsed: int(r.Lapsed), Frequent: int(r.Frequent),
+		BigSpender: int(r.BigSpender), Prospect: int(r.Prospect), Tags: make([]TagCount, 0, len(tags)),
 	}
 	for _, t := range tags {
 		out.Tags = append(out.Tags, TagCount{TagID: t.TagID, Count: int(t.N)})
@@ -70,21 +73,18 @@ func CountSegments(ctx context.Context, tx pgx.Tx, now time.Time, th SegmentThre
 	return out, nil
 }
 
-// segmentParams đặt điều kiện nhóm segment (mốc now, ngưỡng th) vào tham số của ListRoots; segment rỗng: không lọc,
-// lạ → ErrInvalidInput.
+// segmentParams đặt nhóm segment (mốc now, ngưỡng th) vào tham số của ListRoots; segment rỗng: không lọc, lạ →
+// ErrInvalidInput.
 func segmentParams(p *store.ListRootsParams, segment string, now time.Time, th SegmentThresholds) error {
 	switch segment {
 	case "":
-	case SegmentRegular:
-		p.RegularMin = pgtype.Int4{Int32: int32(th.RegularMinDelivered), Valid: true} //nolint:gosec // ngưỡng nhỏ
-	case SegmentFirstPurchase:
-		p.FirstSince = pgtype.Timestamptz{Time: now.AddDate(0, 0, -th.FirstPurchaseDays), Valid: true}
-	case SegmentLapsed:
-		p.LapsedBefore = pgtype.Timestamptz{Time: now.AddDate(0, 0, -th.LapsedDays), Valid: true}
-	case SegmentProspect:
-		p.ProspectOnly = true
+	case SegmentProspect, SegmentLapsed, SegmentBigSpender, SegmentFrequent, SegmentCommon:
+		p.Segment = pgtype.Text{String: segment, Valid: true}
 	default:
 		return fmt.Errorf("nhóm khách %q: %w", segment, ErrInvalidInput)
 	}
+	p.LapsedBefore = now.AddDate(0, 0, -th.LapsedDays)
+	p.BigSpendMin = th.BigSpendMin
+	p.FrequentMin = int32(th.FrequentMinDelivered) //nolint:gosec // ngưỡng đã qua Validate
 	return nil
 }

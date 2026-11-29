@@ -787,6 +787,42 @@ Lệnh ra ngoài của M3 (`fulfillment.create_shipment`, `command.shipment.canc
 `command.shipment.redeliver`, `fulfillment.refresh_status`, `command.carrier.locations`) dùng chung `in-doubt:<kind>`, `dead:<kind>`
 của M0.
 
+### Tự gửi hãng: cảnh báo, nút tắt (Task 580–584)
+
+Việc nền `fulfillment.auto_dispatch` (60 s, theo shop) tự chấm luật và gửi Viettel Post cho đơn Website. Mặc định
+**TẮT** và **chạy thử bóng** (chỉ ghi quyết định); bật gửi thật chỉ sau tuần chạy bóng khớp ≥ 98% và chủ shop OK.
+**Chờ server thử của hệ mới:** chưa chạy với hãng thật; các bước dưới đã kiểm bằng hãng giả và test của gói
+`fulfillment` (`TestAutoDispatchBreaker*`, `TestAutoDispatchPause`, `TestAutoDispatchDropped`, `TestAutoDispatchReconcile`).
+
+**Nút tắt** (màn "Tự gửi hãng" `/settings/auto-dispatch`, quyền `fulfillment.auto_dispatch.manage`; mọi lần đổi có
+nhật ký ai/khi nào/cũ–mới):
+
+- Tắt toàn shop (`enabled`): lượt chạy không làm gì; đơn giữ nguyên chỗ (chờ chấm, chờ lô), bật lại thì đi tiếp.
+- Tắt theo hãng (`carriers.viettelpost`) hay theo kênh (`channels.web`): đơn của hãng/kênh đó **đứng chờ** (không bị
+  loại sang luồng tay, không gọi hãng, không gửi lại); bật lại thì đi tiếp. Nhân viên vẫn gửi tay như cũ bất cứ lúc nào
+  (đơn đã có vận đơn tự rời việc nền).
+- Muốn dừng ngay khi nghi ngờ hãng hay luật sai: tắt toàn shop trước, xem nguyên nhân, rồi bật lại.
+
+Cảnh báo (Telegram, mức `normal`; văn bản chỉ có tên hãng, mã lỗi, số đơn — không mã đơn, SĐT, địa chỉ):
+
+| Key | Nghĩa | Việc phải làm |
+|---|---|---|
+| `auto-dispatch:breaker_open:<shop>:<hãng>:<lúc mở>` | **Cầu dao**: hãng lỗi 3 lần liền (báo phí quá hạn/5xx/429/khóa sai, hãng chắc chưa nhận vận đơn, không rõ đã tạo). Việc nền dừng gọi hãng đó 10 phút, đơn đứng chờ; hết 10 phút tự thử 1 đơn, lỗi thì dừng tiếp 10 phút (không báo lại) | Xem trang trạng thái hãng, `carrier-auth:*` nếu khóa sai. Lỗi kéo dài > 30 phút: tắt hãng trong "Tự gửi hãng" và gửi tay; xem "Không rõ đã gửi" (mục dưới) cho vận đơn `in_doubt`. Không cần làm gì để mở lại: cầu dao tự đóng khi hãng trả lời được. |
+| `auto-dispatch:breaker_closed:<shop>:<hãng>:<lúc mở>` | Hãng đã trả lời lại, cầu dao đóng, đơn chờ đi tiếp | Không cần làm gì; nếu đã tắt hãng thì bật lại. |
+| `auto-dispatch:dropped:<shop>:<giờ>` | **Đơn rơi** (mỗi giờ tối đa một tin): đơn chờ lô quá 60 phút kể từ lô lẽ ra đã nhận nó; đơn đã gửi hãng quá 60 phút chưa có mã vận đơn; đơn lỗi lặp lại 3 lần đã **tách sang "Cần duyệt"** (lý do `auto_failed`, để không nằm lại làm nghẽn lô) | Đơn chờ lô lâu: cầu dao có đang mở không (tin trên), việc nền có chạy không (màn Nền tảng → Việc nền, hay `GET /api/v1/platform/jobs?status=dead`). Đơn chưa có mã: danh sách "Đơn kẹt", "Không rõ đã gửi". Đơn đã tách: mở "Cần duyệt", gửi tay; báo kỹ thuật kèm mã đơn — bước lỗi cuối và lúc lỗi nằm ở `fulfillment.auto_dispatch_failures` (`last_stage`, `last_failed_at`, `failures`), nhật ký quyết định của đơn có dòng `evaluate:review` / `recheck:review` / `send:review` lúc tách (lỗi chi tiết không ghi log). |
+| `auto-dispatch:review_rate:<shop>:<khung 2 giờ>` | > 40% số lần chấm trong 2 giờ ra "Cần duyệt" (từ 10 lần chấm) — luật hay ngưỡng có thể sai, hoặc nguồn dữ liệu (tỷ lệ hoàn, báo phí) đang lỗi | Mở "Cần duyệt" xem lý do chung (cùng một luật? "Không đủ dữ liệu"?). Ngưỡng sai: sửa trong "Tự gửi hãng" (có nhật ký). Dữ liệu lỗi: báo kỹ thuật. |
+| `auto-dispatch:reconcile:<shop>:<ngày>` | **Đối soát 07:00** (lịch `fulfillment.auto_dispatch_reconcile`, chạy cả khi tự gửi tắt; chỉ đơn gửi thật trong 24 giờ tới 07:00): khớp / chưa có mã vận đơn / vận đơn đã hủy / đơn không còn mang vận đơn tự gửi (hủy đơn, gửi tay lại) / hãng chưa cập nhật 12 giờ | "Khớp hết": không làm gì. Chưa có mã, hãng chưa cập nhật: "Đồng bộ" vận đơn ở "Đơn kẹt", tra trang hãng. Vận đơn hủy, đơn không còn mang vận đơn: kiểm đơn có cần gửi lại không, có vận đơn treo ở hãng cần hủy không. |
+
+Xem cầu dao đang thế nào (SQL trong ngữ cảnh shop, chỉ đọc; thay `<tenant>`):
+
+```sql
+BEGIN; SELECT set_config('app.tenant_id', '<tenant>', true);
+SELECT carrier_key, failures, open_until, probe_at, last_failure FROM fulfillment.auto_dispatch_breakers;
+COMMIT;
+```
+
+Không sửa tay `auto_dispatch_breakers`, `auto_dispatch_orders`: muốn dừng thì dùng nút tắt.
+
 ### Vận đơn "không rõ hãng đã tạo chưa"
 
 Lệnh tạo vận đơn hết giờ chờ hay mất kết nối sau khi gửi → vận đơn `in_doubt`; CRM tự tra hãng theo mã nội bộ (mã tham

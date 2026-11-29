@@ -3,6 +3,9 @@ import { vi } from "vitest";
 import type {
   ChannelAccount,
   Customer,
+  CustomerCounts,
+  CustomerSegmentSettings,
+  DeletedItem,
   CustomerImport,
   CustomerListItem,
   CustomerTag,
@@ -40,6 +43,17 @@ export const STATS = {
   totalSpent: 8_450_000,
   lastOrderAt: "2026-11-18T07:31:00Z",
   returnRateBp: 1818,
+};
+
+export const COUNTS: CustomerCounts = {
+  total: 4511,
+  common: 2300,
+  lapsed: 640,
+  frequent: 312,
+  bigSpender: 55,
+  prospect: 1204,
+  tags: [{ tagId: T2, count: 27 }],
+  thresholds: { frequentMinDelivered: 3, bigSpendMin: 5_000_000, lapsedDays: 90 },
 };
 
 export function listItem(p: Partial<CustomerListItem> = {}): CustomerListItem {
@@ -139,6 +153,12 @@ export interface Fake {
   feedbackCalls: URLSearchParams[];
   /** Lỗi trả cho mọi lần đọc góp ý (ví dụ 403). */
   feedbackError: { status: number; body: unknown } | null;
+  /** Số nhóm khách của countCustomers (Task 573). */
+  counts: CustomerCounts;
+  /** "Đã xóa" của khách (listDeletedCustomers). */
+  deleted: DeletedItem[];
+  /** Ngưỡng nhóm khách (getCustomerSegmentSettings); PUT thành công tăng version. */
+  segmentSettings: CustomerSegmentSettings;
   writes: Write[];
   /** Đường đọc trả 500 internal (ca lỗi API). */
   failReads: RegExp[];
@@ -163,6 +183,9 @@ function readRoutes(fake: Fake): [RegExp, Handler][] {
         return reply({ items: q.get("tagId") === null ? items : items.slice(0, 1) });
       },
     ],
+    [/^\/api\/v1\/customers\/counts$/, () => reply(fake.counts)],
+    [/^\/api\/v1\/deleted-customers$/, () => reply(fake.deleted)],
+    [/^\/api\/v1\/customer-segment-settings$/, () => reply(fake.segmentSettings)],
     [/^\/api\/v1\/customers\/[^/]+\/timeline$/, () => reply({ items: fake.timeline })],
     [/^\/api\/v1\/customers\/[^/]+\/merge-candidates$/, () => reply({ items: fake.candidates })],
     [/^\/api\/v1\/customers\/([^/]+)$/, (m) => found(fake.customers.get(m[1] ?? ""))],
@@ -192,6 +215,9 @@ function writeReply(fake: Fake, p: string): Response {
   }
   if (p.startsWith("/api/v1/files/")) return reply({ id: FILE, status: "ready" });
   if (p === "/api/v1/customer-imports") return reply({ importId: IMP }, 202);
+  if (p === "/api/v1/customer-segment-settings")
+    return reply({ ...fake.segmentSettings, version: fake.segmentSettings.version + 1 });
+  if (/^\/api\/v1\/customers\/[^/]+\/restore$/.test(p)) return reply({}, 200);
   if (p.endsWith("/notes")) {
     return reply({ id: "n1", body: "x", author: { id: ME, name: "Tôi" }, createdAt: "2026-11-19T01:00:00Z" }, 201);
   }
@@ -231,6 +257,9 @@ export function installFake(): Fake {
     feedback: [],
     feedbackCalls: [],
     feedbackError: null,
+    counts: COUNTS,
+    deleted: [],
+    segmentSettings: { frequentMinDelivered: 3, bigSpendMin: 5_000_000, lapsedDays: 90, version: 0 },
     writes: [],
     replies: [],
     failReads: [],

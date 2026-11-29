@@ -1217,6 +1217,17 @@ type FulfillmentAddressChangeRequest struct {
 	Note        pgtype.Text
 }
 
+type FulfillmentAutoDispatchBreaker struct {
+	TenantID    uuid.UUID
+	CarrierKey  string
+	Failures    int32
+	OpenedAt    pgtype.Timestamptz
+	OpenUntil   pgtype.Timestamptz
+	ProbeAt     pgtype.Timestamptz
+	LastFailure pgtype.Text
+	UpdatedAt   time.Time
+}
+
 type FulfillmentAutoDispatchChange struct {
 	TenantID      uuid.UUID
 	ID            uuid.UUID
@@ -1243,6 +1254,15 @@ type FulfillmentAutoDispatchDecision struct {
 	ShipmentID      pgtype.UUID
 	Results         []byte
 	DecidedAt       time.Time
+}
+
+type FulfillmentAutoDispatchFailure struct {
+	TenantID     uuid.UUID
+	OrderID      uuid.UUID
+	SellerID     uuid.UUID
+	Failures     int32
+	LastStage    string
+	LastFailedAt time.Time
 }
 
 type FulfillmentAutoDispatchOrder struct {

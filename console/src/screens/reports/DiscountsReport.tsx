@@ -1,8 +1,9 @@
 // Báo cáo chiết khấu /bao-cao/chiet-khau (Task 578, N5; rà UI 29/11 đối chiếu Nhanh). Tiền giảm của các đơn lên trong
 // kỳ và chưa hủy, theo nguồn giảm: mã giảm giá, chiến dịch web, giảm tay và khác. Màn không tính số nào: tỷ lệ (làm
 // tròn xuống), trung bình, tổng do máy chủ trả.
-import { getSalesDiscountsReport, type SalesDiscountRow, type SalesDiscountsReport } from "../../api";
 import { unwrap } from "../../app/errors";
+import { getSalesDiscountsReport, type SalesDiscountRow, type SalesDiscountsReport } from "../../api";
+import { DataTable, type DataColumn } from "../../ui";
 import { MoneyCell } from "./CellNumber";
 import { PeriodReportFrame, ReportEmpty, ReportMeta } from "./ReportBlocks";
 import { count, periodText, rate } from "./format";
@@ -44,46 +45,40 @@ function SourceCell({ r }: { r: SalesDiscountRow }) {
 
 function DiscountTable({ d }: { d: SalesDiscountsReport }) {
   const t = d.totals;
+  const cols: DataColumn<SalesDiscountRow>[] = [
+    { key: "source", header: "Nguồn giảm", footer: "Tổng cả kỳ", truncate: true, cell: (r) => <SourceCell r={r} /> },
+    { key: "kind", header: "Loại", cell: (r) => KIND_LABEL[r.kind] },
+    { key: "orders", header: "Số đơn", align: "right", footer: count(t.orders), cell: (r) => count(r.orders) },
+    {
+      key: "goods",
+      header: "Tiền hàng",
+      align: "right",
+      footer: <MoneyCell v={t.goods} />,
+      cell: (r) => <MoneyCell v={r.goods} />,
+    },
+    {
+      key: "discount",
+      header: "Tiền giảm",
+      align: "right",
+      footer: <MoneyCell v={t.discount} />,
+      cell: (r) => <MoneyCell v={r.discount} />,
+    },
+    { key: "rate", header: "Tỷ lệ chiết khấu", align: "right", footer: rate(t.rateBp), cell: (r) => rate(r.rateBp) },
+    {
+      key: "avg",
+      header: "Giảm TB mỗi đơn",
+      align: "right",
+      footer: <MoneyCell v={t.avgDiscount} />,
+      cell: (r) => <MoneyCell v={r.avgDiscount} />,
+    },
+  ];
   return (
-    <div className="rt-frame scroll-x">
-      <table className="rt" aria-label="Chiết khấu">
-        <thead>
-          <tr>
-            <th>Nguồn giảm</th>
-            <th>Loại</th>
-            <th>Số đơn</th>
-            <th>Tiền hàng</th>
-            <th>Tiền giảm</th>
-            <th>Tỷ lệ chiết khấu</th>
-            <th>Giảm TB mỗi đơn</th>
-          </tr>
-        </thead>
-        <tbody>
-          {d.rows.map((r) => (
-            <tr key={`${r.kind}|${r.key}`}>
-              <td>
-                <SourceCell r={r} />
-              </td>
-              <td>{KIND_LABEL[r.kind]}</td>
-              <td>{count(r.orders)}</td>
-              <MoneyCell v={r.goods} />
-              <MoneyCell v={r.discount} />
-              <td>{rate(r.rateBp)}</td>
-              <MoneyCell v={r.avgDiscount} />
-            </tr>
-          ))}
-          <tr className="is-total">
-            <td>Tổng cả kỳ</td>
-            <td />
-            <td>{count(t.orders)}</td>
-            <MoneyCell v={t.goods} />
-            <MoneyCell v={t.discount} />
-            <td>{rate(t.rateBp)}</td>
-            <MoneyCell v={t.avgDiscount} />
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <DataTable<SalesDiscountRow>
+      caption="Chiết khấu"
+      columns={cols}
+      rows={d.rows}
+      rowKey={(r) => `${r.kind}|${r.key}`}
+    />
   );
 }
 
@@ -106,7 +101,7 @@ export function DiscountsReport() {
   const data = rep.phase === "ready" ? rep.data : null;
 
   return (
-    <PeriodReportFrame title="Chiết khấu" sub={SUB} rep={rep} exp={exp} rp={rp}>
+    <PeriodReportFrame title="Chiết khấu" tab="chiet-khau" sub={SUB} rep={rep} exp={exp} rp={rp}>
       {data !== null && rep.updatedAt !== null && (
         <>
           <ReportMeta updatedAt={rep.updatedAt}>

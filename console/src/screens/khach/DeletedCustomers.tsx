@@ -1,0 +1,78 @@
+// Thẻ "Đã xóa" của danh sách khách (Task 573 + Task 570, HV23): khách xóa trong 30 ngày gần nhất, mới xóa trước; mỗi dòng
+// có "Khôi phục" (customer.write). Khôi phục lỗi 409 identity_taken (SĐT đã thuộc khách khác) hay 410 restore_expired
+// hiện đúng câu của bảng lỗi. Quá 30 ngày máy chủ dọn đi, không còn trong danh sách.
+import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router";
+import { restoreCustomer, type DeletedItem } from "../../api";
+import { errorMessage, unwrap } from "../../app/errors";
+import { useWriteAction } from "../../app/idempotency";
+import { Button, DataTable, toast, type DataColumn } from "../../ui";
+import { shortDate } from "../len-don/orderRules";
+import { headers, reloadCustomers, useDeletedCustomers } from "./customerData";
+import { daysLeft } from "./customerRules";
+
+export function DeletedCustomers({ canRestore }: { canRestore: boolean }) {
+  const qc = useQueryClient();
+  const list = useDeletedCustomers(true);
+  const restore = useWriteAction((key, body: { id: string; version: number }) =>
+    unwrap(restoreCustomer({ path: { id: body.id }, body: { version: body.version }, headers: headers(key) })),
+  );
+
+  const run = async (c: DeletedItem) => {
+    const r = await restore.run({ id: c.id, version: c.version });
+    if (!r.ok) {
+      toast(errorMessage(r.error), { tone: "err" });
+      return;
+    }
+    reloadCustomers(qc);
+    toast(`Đã khôi phục ${c.name}`);
+  };
+
+  const now = new Date();
+  const columns: DataColumn<DeletedItem>[] = [
+    {
+      key: "name",
+      header: "Khách",
+      truncate: true,
+      cell: (c) => (
+        <>
+          <Link to={`/khach/${c.id}`}>{c.name}</Link>
+          {c.code !== undefined && <span className="small muted num"> {c.code}</span>}
+        </>
+      ),
+    },
+    { key: "deletedAt", header: "Xóa lúc", cell: (c) => shortDate(c.deletedAt) },
+    {
+      key: "left",
+      header: "Còn khôi phục",
+      cell: (c) => {
+        const d = daysLeft(c.restoreUntil, now);
+        return d === 0 ? "Hết hạn hôm nay" : `${String(d)} ngày`;
+      },
+    },
+  ];
+  if (canRestore) {
+    columns.push({
+      key: "restore",
+      header: "",
+      align: "right",
+      cell: (c) => (
+        <Button size="sm" loading={restore.pending} onClick={() => void run(c)}>
+          Khôi phục
+        </Button>
+      ),
+    });
+  }
+  return (
+    <DataTable
+      caption="Khách đã xóa"
+      empty={{ title: "Chưa có khách nào trong Đã xóa", text: "Khách bị xóa nằm ở đây 30 ngày rồi mới mất hẳn." }}
+      columns={columns}
+      rows={list.data}
+      loading={list.isPending}
+      error={list.isError ? list.error : undefined}
+      rowKey={(c) => c.id}
+      onRetry={() => void list.refetch()}
+    />
+  );
+}

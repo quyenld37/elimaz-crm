@@ -1,8 +1,7 @@
 // Khung chung của hai hộp xuất (Task 241, M6-18): "Xuất danh sách sản phẩm" và "Xuất danh sách khách". Hộp có nút Hủy /
 // Xuất; xuất xong hiện "Đang tạo tệp, xem ở Tệp xuất" kèm "Mở Tệp xuất" và nút Đóng; lỗi của lần gửi hiện dưới ô.
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router";
-import { Dialog } from "../staff/staffData";
+import { Button, Dialog } from "../../ui";
 import { EXPORTS_PATH } from "./ExportButton";
 import { RunNotice } from "./RunNotice";
 
@@ -22,24 +21,21 @@ export interface ExportDialogProps {
 export function ExportDialog({ title, disabled, error, done, onSubmit, onClose, children }: ExportDialogProps) {
   return (
     <Dialog
+      open
       title={title}
       closeButton
       onClose={onClose}
       footer={
         <>
-          {!done && (
-            <button type="button" className="btn btn-line" onClick={onClose}>
-              Hủy
-            </button>
-          )}
+          {!done && <Button onClick={onClose}>Hủy</Button>}
           {done ? (
-            <button type="button" className="btn btn-dark" onClick={onClose}>
+            <Button variant="primary" onClick={onClose}>
               Đóng
-            </button>
+            </Button>
           ) : (
-            <button type="button" className="btn btn-dark" disabled={disabled} onClick={onSubmit}>
+            <Button variant="primary" disabled={disabled} onClick={onSubmit}>
               Xuất
-            </button>
+            </Button>
           )}
         </>
       }
@@ -48,9 +44,9 @@ export function ExportDialog({ title, disabled, error, done, onSubmit, onClose, 
         <RunNotice
           text="Đang tạo tệp, xem ở Tệp xuất"
           action={
-            <Link className="btn btn-line" to={EXPORTS_PATH}>
+            <Button size="sm" to={EXPORTS_PATH}>
               Mở Tệp xuất
-            </Link>
+            </Button>
           }
         />
       ) : (
@@ -75,15 +71,13 @@ export function ExportLauncher({ label, dialog }: { label: string; dialog: (clos
   };
   return (
     <>
-      <button
-        type="button"
-        className="btn btn-line"
+      <Button
         onClick={() => {
           setOpen(true);
         }}
       >
         {label}
-      </button>
+      </Button>
       {open && dialog(close)}
     </>
   );

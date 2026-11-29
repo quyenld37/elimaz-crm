@@ -1,6 +1,7 @@
 // Hai khối chung của các màn báo cáo bảng (Task 578; rút từ Hãng vận chuyển để Chiết khấu không chép lại): dòng
 // "Theo … · cập nhật lúc …" trên bảng và khối "không có dòng nào" thay bảng.
 import type { ReactNode } from "react";
+import { EmptyState } from "../../ui";
 import { ReportBanners } from "./ReportBanners";
 import { ReportPeriodPicker, SalesReportPage, type SalesReportPageProps } from "./SalesReportPage";
 import { clockTime } from "./format";
@@ -38,10 +39,5 @@ export function ReportMeta({ updatedAt, children }: { updatedAt: Date; children:
 
 /** Khối thay bảng khi kỳ không có dòng nào. */
 export function ReportEmpty({ title, hint }: { title: string; hint: string }) {
-  return (
-    <div className="empty">
-      <h2>{title}</h2>
-      <p className="muted">{hint}</p>
-    </div>
-  );
+  return <EmptyState title={title} text={hint} />;
 }

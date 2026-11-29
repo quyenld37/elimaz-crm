@@ -6,7 +6,8 @@ import { useState } from "react";
 import { createCouponBatch, type CouponBatch, type CreateCouponBatchRequest } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Dialog, RefusalBox } from "../staff/staffData";
+import { Button, Dialog } from "../../ui";
+import { RefusalBox } from "../staff/staffData";
 import { batchCodes, headers, reloadCoupons, saveTextFile } from "./couponData";
 import { CreateFooter, MAX_NAME, TextField, discountRow, termFields } from "./CouponForm";
 import {
@@ -77,8 +78,8 @@ export function BatchDialog({
 
   return (
     <Dialog
+      open
       title="Tạo đợt mã"
-      className="dlg-coupon"
       onClose={onClose}
       footer={
         <CreateFooter
@@ -181,15 +182,13 @@ export function BatchProgress({ job, onShow }: { job: BatchJob; onShow: (batchId
         <>
           <RefusalBox error={act.error} message={act.message} />
           <div className="row">
-            <button
-              type="button"
-              className="btn btn-line"
+            <Button
               onClick={() => {
                 void job.start(body);
               }}
             >
               Gửi lại
-            </button>
+            </Button>
           </div>
         </>
       ) : (
@@ -209,29 +208,26 @@ export function BatchProgress({ job, onShow }: { job: BatchJob; onShow: (batchId
           </p>
           {done === null && <p className="small muted">Giữ trang này mở; xong sẽ có nút tải.</p>}
           <div className="row">
-            <button
-              type="button"
-              className="btn btn-line"
-              disabled={done === null || loaded !== null}
+            <Button
+              disabled={loaded !== null}
+              {...(done === null ? { disabledReason: "Có khi sinh xong" } : {})}
               onClick={() => {
                 void download();
               }}
             >
               Tải danh sách mã (.csv)
-            </button>
+            </Button>
             {done !== null && (
-              <button
-                type="button"
-                className="btn btn-quiet"
+              <Button
+                variant="text"
                 onClick={() => {
                   onShow(done.id);
                 }}
               >
                 Xem các mã của đợt
-              </button>
+              </Button>
             )}
           </div>
-          {done === null && <span className="reason">Có khi sinh xong</span>}
           {loaded !== null && (
             <p className="small muted num">{`Đang tải ${NUM.format(loaded)} / ${NUM.format(total)} mã`}</p>
           )}

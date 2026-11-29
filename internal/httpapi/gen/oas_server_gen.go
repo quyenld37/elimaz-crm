@@ -302,8 +302,8 @@ type Handler interface {
 	CountCoupons(ctx context.Context) (CountCouponsRes, error)
 	// CountCustomers implements countCustomers operation.
 	//
-	// Số khách gốc theo nhóm dựng sẵn (khách quen, mua lần đầu, lâu chưa mua, tiềm
-	// năng) và theo nhãn (Task 576, HV19).
+	// Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua
+	// nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19).
 	//
 	// GET /api/v1/customers/counts
 	CountCustomers(ctx context.Context) (CountCustomersRes, error)
@@ -834,6 +834,12 @@ type Handler interface {
 	//
 	// GET /api/v1/customer-imports/template
 	GetCustomerImportTemplate(ctx context.Context) (GetCustomerImportTemplateRes, error)
+	// GetCustomerSegmentSettings implements getCustomerSegmentSettings operation.
+	//
+	// Ngưỡng nhóm khách của shop; chưa lưu thì mặc định, version 0 (Task 573, HV19).
+	//
+	// GET /api/v1/customer-segment-settings
+	GetCustomerSegmentSettings(ctx context.Context) (GetCustomerSegmentSettingsRes, error)
 	// GetCustomerTagRule implements getCustomerTagRule operation.
 	//
 	// Quy tắc tự gắn nhãn theo chỉ số khách; chưa có → 404 (Task M2-25).
@@ -1338,6 +1344,13 @@ type Handler interface {
 	//
 	// GET /api/v1/carrier-accounts
 	ListCarrierAccounts(ctx context.Context, params ListCarrierAccountsParams) (ListCarrierAccountsRes, error)
+	// ListCarrierCancelledShipments implements listCarrierCancelledShipments operation.
+	//
+	// Vận đơn bị hãng hủy ("HVC hủy đơn"), mới nhất trước; lọc theo phạm vi kho
+	// (Task 571).
+	//
+	// GET /api/v1/shipments/carrier-cancelled
+	ListCarrierCancelledShipments(ctx context.Context, params ListCarrierCancelledShipmentsParams) (ListCarrierCancelledShipmentsRes, error)
 	// ListCategories implements listCategories operation.
 	//
 	// Mọi danh mục của shop (cả đã lưu trữ) theo cấp, vị trí, tên; màn hình dựng
@@ -2458,6 +2471,13 @@ type Handler interface {
 	//
 	// PATCH /api/v1/customers/{id}/addresses/{addressId}
 	UpdateCustomerAddress(ctx context.Context, req *UpdateCustomerAddressRequest, params UpdateCustomerAddressParams) (UpdateCustomerAddressRes, error)
+	// UpdateCustomerSegmentSettings implements updateCustomerSegmentSettings operation.
+	//
+	// Ghi ngưỡng nhóm khách khi version còn khớp (sai → 409 version_conflict); ngoài khoảng
+	// → 422 setting_out_of_range (Task 573).
+	//
+	// PUT /api/v1/customer-segment-settings
+	UpdateCustomerSegmentSettings(ctx context.Context, req *UpdateCustomerSegmentSettingsRequest, params UpdateCustomerSegmentSettingsParams) (UpdateCustomerSegmentSettingsRes, error)
 	// UpdateCustomerTag implements updateCustomerTag operation.
 	//
 	// Đổi tên, màu nhãn khi version còn khớp (Task M2-12).

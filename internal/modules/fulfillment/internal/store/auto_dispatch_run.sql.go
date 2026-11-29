@@ -124,9 +124,11 @@ func (q *Queries) AutoDispatchDue(ctx context.Context, arg AutoDispatchDueParams
 }
 
 const autoDispatchSentRows = `-- name: AutoDispatchSentRows :many
-SELECT a.order_id, a.seller_id, a.decided_version, a.shipment_id, a.resent, s.status, s.create_state, s.cancel_kind
+SELECT a.order_id, a.seller_id, a.decided_version, a.shipment_id, a.resent, s.status, s.create_state, s.cancel_kind,
+       s.carrier_key, coalesce(o.channel, '')::text AS channel
 FROM fulfillment.auto_dispatch_orders AS a
 JOIN fulfillment.shipments AS s ON s.id = a.shipment_id
+LEFT JOIN ord.orders_v AS o ON o.id = a.order_id
 WHERE a.state = 'sent'
   AND NOT (s.status = 'creating' AND s.create_state IN ('pending', 'unknown'))
 ORDER BY a.sent_at, a.order_id
@@ -142,10 +144,12 @@ type AutoDispatchSentRowsRow struct {
 	Status         string
 	CreateState    string
 	CancelKind     pgtype.Text
+	CarrierKey     string
+	Channel        string
 }
 
 // Đơn việc nền đã gửi hãng mà vận đơn đã có kết quả cần xử lý (bỏ vận đơn còn chờ hãng hay không rõ đã tạo: lệnh tạo
-// tự tra, không chiếm chỗ của lượt), kèm trạng thái vận đơn; gửi sớm nhất trước.
+// tự tra, không chiếm chỗ của lượt), kèm trạng thái và hãng của vận đơn, kênh của đơn (cầu dao, nút tắt; Task 584); gửi sớm nhất trước.
 func (q *Queries) AutoDispatchSentRows(ctx context.Context, rowLimit int32) ([]AutoDispatchSentRowsRow, error) {
 	rows, err := q.db.Query(ctx, autoDispatchSentRows, rowLimit)
 	if err != nil {
@@ -164,6 +168,8 @@ func (q *Queries) AutoDispatchSentRows(ctx context.Context, rowLimit int32) ([]A
 			&i.Status,
 			&i.CreateState,
 			&i.CancelKind,
+			&i.CarrierKey,
+			&i.Channel,
 		); err != nil {
 			return nil, err
 		}

@@ -2,6 +2,7 @@
 // của mã (khoảng giá trị, trường khóa sau khi dùng, lượt) ở máy chủ (promotion, Task 71); ở đây chỉ đổi đơn vị ô nhập,
 // dựng chữ và chặn ô sai dạng trước khi gửi.
 import type { Coupon, DiscountKind } from "../../api";
+import type { Tone } from "../../ui";
 import { shortDate } from "../len-don/orderRules";
 import { parseMoney } from "../products/editRules";
 import { formatMoney } from "../products/productRules";
@@ -57,12 +58,12 @@ export function couponState(c: Coupon, now: number): CouponState {
   return "active";
 }
 
-export const STATE_CHIP: Readonly<Record<CouponState, { label: string; className: string }>> = {
-  active: { label: "Đang chạy", className: "chip chip-ok" },
-  upcoming: { label: "Chưa tới ngày", className: "chip" },
-  exhausted: { label: "Hết lượt", className: "chip chip-err" },
-  expired: { label: "Hết hạn", className: "chip" },
-  disabled: { label: "Đã tắt", className: "chip" },
+export const STATE_CHIP: Readonly<Record<CouponState, { label: string; tone: Tone }>> = {
+  active: { label: "Đang chạy", tone: "success" },
+  upcoming: { label: "Chưa tới ngày", tone: "new" },
+  exhausted: { label: "Hết lượt", tone: "danger" },
+  expired: { label: "Hết hạn", tone: "off" },
+  disabled: { label: "Đã tắt", tone: "off" },
 };
 
 /** Dòng mờ trên danh sách: mã không còn dùng được nữa (trừ khi sửa). */

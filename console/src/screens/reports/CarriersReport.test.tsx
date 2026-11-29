@@ -52,7 +52,7 @@ describe("CarriersReport — bảng theo hãng và tài khoản", () => {
     expect(table().getAllByRole("link", { name: "GHN" })).toHaveLength(2);
     const name = table().getByTitle(LONG_ACCOUNT);
     expect(name.className).toContain("nm");
-    expect(name.closest(".scroll-x")).not.toBeNull();
+    expect(name.closest(".ui-dt-scroll")).not.toBeNull();
   });
 
   it("bấm tên hãng mở Báo cáo đơn nhóm theo Hãng, lọc đúng hãng và đúng kỳ", async () => {

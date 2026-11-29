@@ -4,6 +4,7 @@
 // do máy chủ trả. Bấm tên hãng mở Báo cáo đơn nhóm theo Hãng, lọc đúng hãng, cùng kỳ.
 import { Link } from "react-router";
 import { getSalesCarriersReport, type SalesCarrierRow, type SalesCarriersReport } from "../../api";
+import { DataTable, type DataColumn } from "../../ui";
 import { unwrap } from "../../app/errors";
 import { MoneyCell } from "./CellNumber";
 import { PeriodReportFrame, ReportEmpty, ReportMeta } from "./ReportBlocks";
@@ -29,66 +30,71 @@ export function ordersOfCarrier(period: Period, carrierKey: string): string {
 }
 
 function CarrierTable({ d, period }: { d: SalesCarriersReport; period: Period }) {
-  const cells = (r: SalesCarrierRow) => (
-    <>
-      <td>{count(r.created)}</td>
-      <td>{count(r.cancelled)}</td>
-      <td>{count(r.inProgress)}</td>
-      <td>{count(r.returning)}</td>
-      <td>{count(r.deliveryFailed)}</td>
-      <td>{count(r.delivered)}</td>
-      <td>{count(r.returned)}</td>
-      <td>{rate(r.successRateBp)}</td>
-      <MoneyCell v={r.feeTotal} />
-      <MoneyCell v={r.feeAvg} />
-      <MoneyCell v={r.codTotal} />
-    </>
-  );
+  const t = d.totals;
+  const num = (key: string, header: string, pick: (r: SalesCarrierRow) => number): DataColumn<SalesCarrierRow> => ({
+    key,
+    header,
+    align: "right",
+    footer: count(pick(t)),
+    cell: (r) => count(pick(r)),
+  });
+  const money = (
+    key: string,
+    header: string,
+    pick: (r: SalesCarrierRow) => number | null,
+  ): DataColumn<SalesCarrierRow> => ({
+    key,
+    header,
+    align: "right",
+    footer: <MoneyCell v={pick(t)} />,
+    cell: (r) => <MoneyCell v={pick(r)} />,
+  });
+  const cols: DataColumn<SalesCarrierRow>[] = [
+    {
+      key: "carrier",
+      header: "Hãng / tài khoản",
+      footer: "Tổng",
+      cell: (r) => (
+        <>
+          <Link className="cell-a bold" to={ordersOfCarrier(period, r.carrierKey)}>
+            {carrierLabel(r.carrierKey)}
+          </Link>
+          {r.accountName !== undefined && r.accountName !== "" && (
+            <>
+              {" "}
+              <span className="nm muted" title={r.accountName}>
+                {r.accountName}
+              </span>
+            </>
+          )}
+        </>
+      ),
+    },
+    num("created", "Vận đơn tạo", (r) => r.created),
+    num("cancelled", "Đã hủy", (r) => r.cancelled),
+    num("inProgress", "Đang đi", (r) => r.inProgress),
+    num("returning", "Đang hoàn", (r) => r.returning),
+    num("failed", "Giao thất bại chờ xử lý", (r) => r.deliveryFailed),
+    num("delivered", "Thành công", (r) => r.delivered),
+    num("returned", "Hoàn", (r) => r.returned),
+    {
+      key: "rate",
+      header: "Tỷ lệ thành công",
+      align: "right",
+      footer: rate(t.successRateBp),
+      cell: (r) => rate(r.successRateBp),
+    },
+    money("fee", "Tổng phí", (r) => r.feeTotal),
+    money("feeAvg", "Phí TB", (r) => r.feeAvg),
+    money("cod", "Tổng COD", (r) => r.codTotal),
+  ];
   return (
-    <div className="rt-frame scroll-x">
-      <table className="rt" aria-label="Hãng vận chuyển">
-        <thead>
-          <tr>
-            <th>Hãng / tài khoản</th>
-            <th>Vận đơn tạo</th>
-            <th>Đã hủy</th>
-            <th>Đang đi</th>
-            <th>Đang hoàn</th>
-            <th>Giao thất bại chờ xử lý</th>
-            <th>Thành công</th>
-            <th>Hoàn</th>
-            <th>Tỷ lệ thành công</th>
-            <th>Tổng phí</th>
-            <th>Phí TB</th>
-            <th>Tổng COD</th>
-          </tr>
-        </thead>
-        <tbody>
-          {d.rows.map((r) => (
-            <tr key={`${r.carrierKey}|${r.carrierAccountId ?? ""}`}>
-              <td>
-                <Link className="cell-a bold" to={ordersOfCarrier(period, r.carrierKey)}>
-                  {carrierLabel(r.carrierKey)}
-                </Link>
-                {r.accountName !== undefined && r.accountName !== "" && (
-                  <>
-                    {" "}
-                    <span className="nm muted" title={r.accountName}>
-                      {r.accountName}
-                    </span>
-                  </>
-                )}
-              </td>
-              {cells(r)}
-            </tr>
-          ))}
-          <tr className="is-total">
-            <td>Tổng</td>
-            {cells(d.totals)}
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <DataTable<SalesCarrierRow>
+      caption="Hãng vận chuyển"
+      columns={cols}
+      rows={d.rows}
+      rowKey={(r) => `${r.carrierKey}|${r.carrierAccountId ?? ""}`}
+    />
   );
 }
 
@@ -111,7 +117,7 @@ export function CarriersReport() {
   const data = rep.phase === "ready" ? rep.data : null;
 
   return (
-    <PeriodReportFrame title="Hãng vận chuyển" sub={SUB} rep={rep} exp={exp} rp={rp}>
+    <PeriodReportFrame title="Hãng vận chuyển" tab="van-chuyen" sub={SUB} rep={rep} exp={exp} rp={rp}>
       {data !== null && rep.updatedAt !== null && (
         <>
           <ReportMeta updatedAt={rep.updatedAt}>

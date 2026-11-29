@@ -122,6 +122,11 @@ type AutoDispatchSummary struct {
 	Stale      int        `json:"stale"`
 	Followed   int        `json:"followed"`
 	Failed     int        `json:"failed"`
+	// Paused: đơn đứng chờ vì nút tắt theo hãng/kênh hay cầu dao đang mở (Task 584); Separated: đơn lỗi lạ lặp lại vừa
+	// tách sang Cần duyệt; Dropped: đơn rơi (chờ lô quá 60 phút, đã gửi quá 60 phút chưa có mã).
+	Paused    int `json:"paused"`
+	Separated int `json:"separated"`
+	Dropped   int `json:"dropped"`
 }
 
 // Execute chạy một lượt cho tenant của lệnh; lỗi đọc danh sách → not_sent (kỳ còn hạn thì chạy lại).
@@ -138,12 +143,19 @@ func (c *AutoDispatchCommand) Execute(ctx context.Context, j queue.Job) (command
 
 // Run chạy một lượt tự gửi cho tenant (theo dõi, chấm, lô) theo đồng hồ của Service.
 func (c *AutoDispatchCommand) Run(ctx context.Context, tenant uuid.UUID) (AutoDispatchSummary, error) {
-	r := &adRun{s: c.s, tenant: tenant, now: c.s.d.Now().UTC()}
+	r := &adRun{s: c.s, tenant: tenant, now: c.s.d.Now().UTC(), breakers: map[string]BreakerState{}}
+	var breakers []BreakerState
 	if err := r.tx(ctx, func(tx pgx.Tx) (err error) {
-		r.set, r.ver, err = LoadAutoDispatch(ctx, tx)
+		if r.set, r.ver, err = LoadAutoDispatch(ctx, tx); err != nil {
+			return err
+		}
+		breakers, err = ReadAutoDispatchBreakers(ctx, tx)
 		return err
 	}); err != nil {
 		return AutoDispatchSummary{}, err
+	}
+	for _, b := range breakers {
+		r.breakers[b.CarrierKey] = b
 	}
 	r.sum.Shadow = r.set.Shadow
 	if !r.set.Enabled {
@@ -151,6 +163,9 @@ func (c *AutoDispatchCommand) Run(ctx context.Context, tenant uuid.UUID) (AutoDi
 		return r.sum, nil
 	}
 	if err := r.follow(ctx); err != nil {
+		return r.sum, err
+	}
+	if err := r.followInDoubt(ctx); err != nil {
 		return r.sum, err
 	}
 	if err := r.evaluate(ctx); err != nil {
@@ -162,7 +177,8 @@ func (c *AutoDispatchCommand) Run(ctx context.Context, tenant uuid.UUID) (AutoDi
 			return r.sum, err
 		}
 	}
-	return r.sum, nil
+	err := r.watch(ctx) // gọi trước khi đọc r.sum: watch ghi r.sum.Dropped
+	return r.sum, err
 }
 
 // adRun là một lượt chạy: cài đặt đã đọc, đồng hồ cố định của lượt, số đếm.
@@ -173,6 +189,8 @@ type adRun struct {
 	set    AutoDispatchSettings
 	ver    int64
 	sum    AutoDispatchSummary
+	// breakers: cầu dao theo hãng đọc đầu lượt, cập nhật sau mỗi transaction ghi cầu dao đã commit.
+	breakers map[string]BreakerState
 }
 
 func (r *adRun) tx(ctx context.Context, fn func(pgx.Tx) error) error {
@@ -354,7 +372,7 @@ func (r *adRun) evaluate(ctx context.Context) error {
 	}
 	for _, c := range cands {
 		if err := r.evaluateOne(ctx, c); err != nil {
-			r.sum.Failed++
+			r.fail(ctx, stageEvaluate, c.SellerID, c.ID)
 		}
 	}
 	return nil
@@ -362,12 +380,16 @@ func (r *adRun) evaluate(ctx context.Context) error {
 
 // evaluateOne: dữ kiện (transaction đọc) → báo phí (ngoài transaction) → chấm → ghi dưới khóa.
 func (r *adRun) evaluateOne(ctx context.Context, c store.AutoDispatchCandidatesRow) error {
-	f, holding, err := r.factsForEvaluate(ctx, c)
+	f, skip, err := r.factsForEvaluate(ctx, c)
 	if err != nil {
 		return err
 	}
-	if holding {
+	switch skip {
+	case skipHolding:
 		r.sum.Holding++
+		return nil
+	case skipPaused:
+		r.sum.Paused++
 		return nil
 	}
 	d := EvaluateDispatch(r.set, r.ver, f)
@@ -389,17 +411,25 @@ func (r *adRun) evaluateOne(ctx context.Context, c store.AutoDispatchCandidatesR
 	return nil
 }
 
-// factsForEvaluate đọc dữ kiện của ứng viên c; còn trong thời gian giữ → holding; không bị LOẠI → báo phí của hãng
-// NGOÀI transaction (Quote nil khi không báo được: bộ chấm coi là thiếu dữ liệu).
-func (r *adRun) factsForEvaluate(ctx context.Context, c store.AutoDispatchCandidatesRow) (DispatchFacts, bool, error) {
+// Lý do bỏ qua một đơn ở bước chấm (factsForEvaluate).
+const (
+	skipHolding = "holding" // còn trong thời gian giữ
+	skipPaused  = "paused"  // hãng/kênh tắt tạm hay cầu dao mở: đứng chờ, không chấm
+)
+
+// factsForEvaluate đọc dữ kiện của ứng viên c; còn trong thời gian giữ → skipHolding; hãng hay kênh tắt tạm → skipPaused;
+// không bị LOẠI → qua cầu dao của hãng (đang mở hay không nhận được lượt thử → skipPaused) rồi báo phí NGOÀI
+// transaction (Quote nil khi không báo được: bộ chấm coi là thiếu dữ liệu) và ghi kết quả gọi hãng vào cầu dao; lỗi của
+// hãng làm cầu dao mở → skipPaused (đơn chờ, không vào Cần duyệt).
+func (r *adRun) factsForEvaluate(ctx context.Context, c store.AutoDispatchCandidatesRow) (DispatchFacts, string, error) {
 	var (
-		f       DispatchFacts
-		qt      dispatchQuoteTarget
-		quote   bool
-		holding bool
+		f     DispatchFacts
+		qt    dispatchQuoteTarget
+		quote bool
+		skip  string
 	)
 	if err := r.tx(ctx, func(tx pgx.Tx) error {
-		qt, quote, holding = dispatchQuoteTarget{}, false, false // RetryTx có thể chạy lại
+		qt, quote, skip = dispatchQuoteTarget{}, false, "" // RetryTx có thể chạy lại
 		var (
 			o   order.Order
 			err error
@@ -408,23 +438,51 @@ func (r *adRun) factsForEvaluate(ctx context.Context, c store.AutoDispatchCandid
 			return err
 		}
 		if r.now.Before(c.CreatedAt.Add(time.Duration(HoldMinutesFor(r.set, f)) * time.Minute)) {
-			holding = true
+			skip = skipHolding
+			return nil
+		}
+		if r.paused(f.CarrierKey, f.Channel) {
+			skip = skipPaused
 			return nil
 		}
 		if EvaluateDispatch(r.set, r.ver, f).Outcome == OutcomeExcluded {
 			return nil
 		}
+		if allow, _ := BreakerAllows(r.breakers[f.CarrierKey], r.now); !allow {
+			skip = skipPaused // cầu dao mở: không cần dựng báo phí
+			return nil
+		}
 		qt, quote, err = r.s.quoteTarget(ctx, tx, f, o)
 		return err
 	}); err != nil {
-		return f, false, err
+		return f, "", err
 	}
-	if quote && !holding {
-		fq := r.s.QuoteNow(ctx, []Account{qt.acc}, qt.in, autoDispatchQuoteTimeout)[0]
-		dq := DispatchQuoteFrom(fq, qt.service)
-		f.Quote = &dq
+	if !quote || skip != "" {
+		return f, skip, nil
 	}
-	return f, holding, nil
+	skip, err := r.quoteFacts(ctx, &f, qt)
+	return f, skip, err
+}
+
+// quoteFacts qua cầu dao của hãng (không nhận được lượt → skipPaused), báo phí qt NGOÀI transaction, gán f.Quote và
+// ghi kết quả gọi hãng vào cầu dao; lỗi của hãng làm cầu dao mở → skipPaused.
+func (r *adRun) quoteFacts(ctx context.Context, f *DispatchFacts, qt dispatchQuoteTarget) (string, error) {
+	ok, err := r.gate(ctx, f.CarrierKey)
+	if err != nil || !ok {
+		return skipPaused, err
+	}
+	fq := r.s.QuoteNow(ctx, []Account{qt.acc}, qt.in, autoDispatchQuoteTimeout)[0]
+	dq := DispatchQuoteFrom(fq, qt.service)
+	f.Quote = &dq
+	if failure, neutral := quoteFailure(fq.ErrorCode); !neutral {
+		if err := r.signalTx(ctx, f.CarrierKey, failure); err != nil {
+			return "", err
+		}
+		if allow, _ := BreakerAllows(r.breakers[f.CarrierKey], r.now); failure != "" && !allow {
+			return skipPaused, nil
+		}
+	}
+	return "", nil
 }
 
 // recordEvaluation ghi quyết định d của ứng viên c dưới khóa đơn và dòng trạng thái; đơn đổi trong lúc chấm (version
@@ -474,7 +532,7 @@ func (r *adRun) batch(ctx context.Context, bound time.Time) error {
 	}
 	for _, d := range due {
 		if err := r.sendOne(ctx, d, bound); err != nil {
-			r.sum.Failed++
+			r.fail(ctx, stageRecheck, d.SellerID, d.OrderID)
 		}
 	}
 	return nil
@@ -489,7 +547,21 @@ func (r *adRun) sendOne(ctx context.Context, due store.AutoDispatchDueRow, bound
 	}); err != nil {
 		return err
 	}
+	if r.paused(f.CarrierKey, f.Channel) {
+		r.sum.Paused++ // nút tắt theo hãng/kênh: ở lại lô
+		return nil
+	}
 	d := RecheckDispatch(r.set, r.ver, due.DecidedVersion, f)
+	if d.Outcome == OutcomeDispatch && !r.set.Shadow { // chạy bóng không gọi hãng: không qua cầu dao
+		ok, err := r.gate(ctx, f.CarrierKey)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			r.sum.Paused++ // cầu dao mở: ở lại lô
+			return nil
+		}
+	}
 	var wrote string
 	if err := r.tx(ctx, func(tx pgx.Tx) error {
 		wrote = ""
@@ -641,8 +713,23 @@ func (r *adRun) follow(ctx context.Context) error {
 		if act == "" {
 			continue
 		}
+		if act == autoDispatchResent {
+			if r.paused(row.CarrierKey, row.Channel) {
+				r.sum.Paused++ // nút tắt theo hãng/kênh: chưa gửi lại
+				continue
+			}
+			ok, err := r.gate(ctx, row.CarrierKey)
+			if err != nil {
+				r.fail(ctx, stageSend, row.SellerID, row.OrderID)
+				continue
+			}
+			if !ok {
+				r.sum.Paused++ // cầu dao mở: gửi lại sau
+				continue
+			}
+		}
 		if err := r.followOne(ctx, row, act); err != nil {
-			r.sum.Failed++
+			r.fail(ctx, stageSend, row.SellerID, row.OrderID)
 			continue
 		}
 		r.sum.Followed++
@@ -672,28 +759,20 @@ func followAction(status, createState, cancelKind string, resent bool) string {
 // followOne ghi bước theo dõi act cho đơn đã gửi row (dưới khóa đơn, dòng trạng thái).
 func (r *adRun) followOne(ctx context.Context, row store.AutoDispatchSentRowsRow, act string) error {
 	shipID := uuid.UUID(row.ShipmentID.Bytes)
-	return r.tx(ctx, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		snap, ok, err := lockOrder(ctx, tx, row.SellerID, row.OrderID)
-		if err != nil || !ok {
-			return err
-		}
-		cur, exists, err := lockState(ctx, q, row.OrderID)
-		if err != nil || !exists || cur.State != AutoDispatchSent || uuid.UUID(cur.ShipmentID.Bytes) != shipID ||
-			cur.Resent != row.Resent {
-			return err // lượt khác đã xử lý
+	skip := func(cur store.LockAutoDispatchOrderRow) bool { return cur.Resent != row.Resent }
+	return r.sentStep(ctx, row.SellerID, row.OrderID, shipID, row.CarrierKey, skip, func(tx pgx.Tx, q *store.Queries,
+		snap order.Snapshot, cur store.LockAutoDispatchOrderRow, sig func(string) error,
+	) (err error) {
+		// Cầu dao ghi trước khi gửi lại (thứ tự khóa: auto_dispatch_breakers trước carrier_accounts, shipments).
+		if failure, signal := followSignal(act); signal {
+			if err := sig(failure); err != nil {
+				return err
+			}
 		}
 		outcome := act
 		if act == autoDispatchResent {
-			err := db.Savepoint(ctx, tx, func(sp pgx.Tx) error {
-				_, err := r.s.Resend(ctx, sp, shipID, r.actor(), nil)
+			if outcome, err = r.resend(ctx, tx, shipID); err != nil {
 				return err
-			})
-			switch {
-			case errors.Is(err, ErrCreateInProgress), errors.Is(err, ErrOrderNotShippable), errors.Is(err, ErrNotFound):
-				outcome = AutoDispatchReasonCarrierNotSent
-			case err != nil:
-				return fmt.Errorf("tự gửi lại vận đơn: %w", err)
 			}
 		}
 		id, err := r.log(ctx, q, adEntry{
@@ -718,6 +797,34 @@ func (r *adRun) followOne(ctx context.Context, row store.AutoDispatchSentRowsRow
 		}
 		return r.upsert(ctx, q, st)
 	})
+}
+
+// resend gửi lại vận đơn shipID (hãng chắc chưa nhận) trong savepoint; không gửi lại được (đang gửi, đơn không còn
+// gửi được, không thấy vận đơn) → carrier_not_sent; lỗi khác trả lên.
+func (r *adRun) resend(ctx context.Context, tx pgx.Tx, shipID uuid.UUID) (string, error) {
+	err := db.Savepoint(ctx, tx, func(sp pgx.Tx) error {
+		_, err := r.s.Resend(ctx, sp, shipID, r.actor(), nil)
+		return err
+	})
+	switch {
+	case errors.Is(err, ErrCreateInProgress), errors.Is(err, ErrOrderNotShippable), errors.Is(err, ErrNotFound):
+		return AutoDispatchReasonCarrierNotSent, nil
+	case err != nil:
+		return "", fmt.Errorf("tự gửi lại vận đơn: %w", err)
+	}
+	return autoDispatchResent, nil
+}
+
+// followSignal là tín hiệu cầu dao của bước theo dõi act: hãng chắc chưa nhận (gửi lại, chưa nhận lần hai) → lỗi;
+// hãng đã nhận hay đã trả lời từ chối → thành công; vận đơn bị hủy trước khi hãng nhận → không tín hiệu.
+func followSignal(act string) (failure string, signal bool) {
+	switch act {
+	case autoDispatchResent, AutoDispatchReasonCarrierNotSent:
+		return codeCarrierNotSent, true
+	case AutoDispatchDone, AutoDispatchReasonCarrierRejected:
+		return "", true
+	}
+	return "", false
 }
 
 // AutoDispatchRecord là trạng thái tự gửi của một đơn.

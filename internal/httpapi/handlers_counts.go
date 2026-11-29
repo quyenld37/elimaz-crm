@@ -86,25 +86,27 @@ func (h *handler) CountProducts(ctx context.Context, params gen.CountProductsPar
 	return out, nil
 }
 
-// CountCustomers (GET /api/v1/customers/counts, customer.read): số khách gốc theo nhóm dựng sẵn (ngưỡng mặc định chủ
-// shop chốt 29/11) và theo nhãn.
+// CountCustomers (GET /api/v1/customers/counts, customer.read): số khách gốc theo nhóm dựng sẵn (ngưỡng của shop, chưa
+// sửa thì mặc định) và theo nhãn.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CountCustomers(ctx context.Context) (gen.CountCustomersRes, error) {
-	th := customer.DefaultSegmentThresholds()
+	var th customer.SegmentThresholds
 	var c customer.SegmentCounts
 	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
+		if th, _, err = customer.LoadSegmentSettings(ctx, tx); err != nil {
+			return err //nolint:wrapcheck // customer đã bọc
+		}
 		c, err = customer.CountSegments(ctx, tx, h.now(), th)
 		return err //nolint:wrapcheck // customer đã bọc
 	}); err != nil {
 		return nil, fmt.Errorf("đếm nhóm khách: %w", err)
 	}
 	out := &gen.CustomerCounts{
-		Total: int32n(c.Total), Regular: int32n(c.Regular), FirstPurchase: int32n(c.FirstPurchase),
-		Lapsed: int32n(c.Lapsed), Prospect: int32n(c.Prospect), Tags: make([]gen.CustomerCountsTagsItem, 0, len(c.Tags)),
-		Thresholds: gen.CustomerCountsThresholds{
-			RegularMinDelivered: int32n(th.RegularMinDelivered), FirstPurchaseDays: int32n(th.FirstPurchaseDays),
-			LapsedDays: int32n(th.LapsedDays),
+		Total: int32n(c.Total), Common: int32n(c.Common), Lapsed: int32n(c.Lapsed), Frequent: int32n(c.Frequent),
+		BigSpender: int32n(c.BigSpender), Prospect: int32n(c.Prospect), Tags: make([]gen.CustomerCountsTagsItem, 0, len(c.Tags)),
+		Thresholds: gen.CustomerSegmentThresholds{
+			FrequentMinDelivered: int32n(th.FrequentMinDelivered), BigSpendMin: th.BigSpendMin, LapsedDays: int32n(th.LapsedDays),
 		},
 	}
 	for _, t := range c.Tags {

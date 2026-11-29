@@ -20,6 +20,7 @@ import {
 import { errorMessage, unwrap } from "../../app/errors";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
+import { useNow } from "../../app/useNow";
 import { useRealtimeState } from "../../shell/realtimeState";
 import { ChannelBanners } from "./ChannelBanners";
 import { ConversationList } from "./ConversationList";
@@ -72,20 +73,6 @@ function useInboxFilters() {
     setSp(next, { replace: true });
   };
   return { filters, setFilters, search: text === "" ? "" : `?${text}` };
-}
-
-/** Giờ hiện tại cho chữ "vừa xong", "n phút", làm mới mỗi 30 giây. */
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => {
-      setNow(Date.now());
-    }, 30_000);
-    return () => {
-      clearInterval(t);
-    };
-  }, []);
-  return now;
 }
 
 export function InboxPage() {

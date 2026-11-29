@@ -8,6 +8,17 @@ import { Link, useParams } from "react-router";
 import type { FlashItem } from "../../api";
 import { ApiError, errorMessage } from "../../app/errors";
 import { useNow } from "../live/LivePage";
+import {
+  Button,
+  EmptyState,
+  LoadingState,
+  NotFoundState,
+  Notice,
+  StatusChip,
+  statusTone,
+  DataTable,
+  type DataColumn,
+} from "../../ui";
 import { formatMoney } from "../products/productRules";
 import { PERM_MANAGE, reloadFlash, useFlashLive, useFlashSale, usePerms } from "./flashData";
 import {
@@ -41,82 +52,79 @@ function DraftTable(o: {
   onEdit: (i: FlashItem) => void;
   onRemove: (i: FlashItem) => void;
 }) {
-  return (
-    <div className="tbl-frame">
-      <table className="tbl fsi">
-        <thead>
-          <tr>
-            <th>Món</th>
-            <th className="r">Giá thường</th>
-            <th className="r">Giá flash</th>
-            <th className="r">Suất</th>
-            <th className="r">Mỗi khách</th>
-            <th className="r">Hạn giữ</th>
-            <th className="r">Có thể bán lúc này</th>
-            <th className="c-act">Thao tác</th>
-          </tr>
-        </thead>
-        <tbody>
-          {o.items.map((i) => (
-            <tr key={i.id}>
-              <td className="lead">
-                <div className="sp">
-                  <span className="nm clamp2" title={i.name}>
-                    {i.name}
-                  </span>
-                  <span className="code">{i.sku}</span>
-                </div>
-              </td>
-              <td data-label="Giá thường" className="r">
-                <span className="money">{formatMoney(i.listPrice)}</span>
-              </td>
-              <td data-label="Giá flash" className="r">
-                <b className="money">{formatMoney(i.salePrice)}</b>
-              </td>
-              <td data-label="Suất" className="r num">
-                {num(i.quantity)}
-              </td>
-              <td data-label="Mỗi khách" className="r num">
-                {i.perCustomerLimit}
-              </td>
-              <td data-label="Hạn giữ" className="r num">
-                {`${String(i.holdMinutes)} phút`}
-              </td>
-              <td data-label="Có thể bán lúc này" className={i.sellable < i.quantity ? "r num err-text" : "r num"}>
-                {num(i.sellable)}
-              </td>
-              <td className="c-act">
-                <div className="row">
-                  {o.canEdit && (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-quiet"
-                        onClick={() => {
-                          o.onEdit(i);
-                        }}
-                      >
-                        Sửa
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-quiet"
-                        onClick={() => {
-                          o.onRemove(i);
-                        }}
-                      >
-                        Bỏ
-                      </button>
-                    </>
-                  )}
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+  const columns: DataColumn<FlashItem>[] = [
+    {
+      key: "name",
+      header: "Món",
+      cell: (i) => (
+        <div className="sp">
+          <span className="nm clamp2" title={i.name}>
+            {i.name}
+          </span>
+          <span className="code">{i.sku}</span>
+        </div>
+      ),
+    },
+    {
+      key: "list",
+      header: "Giá thường",
+      align: "right",
+      cell: (i) => <span className="money">{formatMoney(i.listPrice)}</span>,
+    },
+    {
+      key: "sale",
+      header: "Giá flash",
+      align: "right",
+      cell: (i) => <b className="money">{formatMoney(i.salePrice)}</b>,
+    },
+    { key: "qty", header: "Suất", align: "right", cell: (i) => <span className="num">{num(i.quantity)}</span> },
+    {
+      key: "limit",
+      header: "Mỗi khách",
+      align: "right",
+      cell: (i) => <span className="num">{i.perCustomerLimit}</span>,
+    },
+    {
+      key: "hold",
+      header: "Hạn giữ",
+      align: "right",
+      cell: (i) => <span className="num">{`${String(i.holdMinutes)} phút`}</span>,
+    },
+    {
+      key: "sellable",
+      header: "Có thể bán lúc này",
+      align: "right",
+      cell: (i) => <span className={i.sellable < i.quantity ? "num err-text" : "num"}>{num(i.sellable)}</span>,
+    },
+    {
+      key: "act",
+      header: "Thao tác",
+      cell: (i) =>
+        o.canEdit && (
+          <span className="row">
+            <Button
+              variant="text"
+              size="sm"
+              onClick={() => {
+                o.onEdit(i);
+              }}
+            >
+              Sửa
+            </Button>
+            <Button
+              variant="text"
+              size="sm"
+              onClick={() => {
+                o.onRemove(i);
+              }}
+            >
+              Bỏ
+            </Button>
+          </span>
+        ),
+    },
+  ];
+  return <DataTable caption="Món của đợt" columns={columns} rows={o.items} rowKey={(i) => i.id} />;
 }
 
 export function FlashSaleEditor() {
@@ -146,12 +154,10 @@ export function FlashSaleEditor() {
           <Link to="/khuyen-mai/flash-sale">Khuyến mãi / Flash sale</Link>
         </p>
         {gone ? (
-          <div className="empty">
-            <h2>Không tìm thấy đợt flash sale.</h2>
-            <Link className="btn btn-line" to="/khuyen-mai/flash-sale">
-              Về danh sách
-            </Link>
-          </div>
+          <NotFoundState
+            title="Không tìm thấy đợt flash sale."
+            back={{ label: "Về danh sách", to: "/khuyen-mai/flash-sale" }}
+          />
         ) : (
           <RetryBox
             title="Chưa tải được đợt."
@@ -167,9 +173,7 @@ export function FlashSaleEditor() {
   if (sale === undefined) {
     return (
       <div className="fs">
-        <p className="muted" role="status">
-          Đang tải đợt…
-        </p>
+        <LoadingState active label="Đang tải đợt" kind="lines" rows={3} />
       </div>
     );
   }
@@ -199,7 +203,7 @@ export function FlashSaleEditor() {
             <Link to="/khuyen-mai/flash-sale">Khuyến mãi / Flash sale</Link>
           </p>
           <h1 className="wrap-any">
-            {sale.name} <span className={chip.className}>{chip.label}</span>
+            {sale.name} <StatusChip tone={statusTone("flashSale", sale.status)}>{chip.label}</StatusChip>
           </h1>
           <p className="sub num">
             {sub}
@@ -210,85 +214,74 @@ export function FlashSaleEditor() {
         </div>
         <div className="row">
           {sale.status === "open" && (
-            <button
-              type="button"
-              className="btn btn-line"
+            <Button
               onClick={() => {
                 reloadFlash(qc);
               }}
             >
               Tải lại
-            </button>
+            </Button>
           )}
           {act.edit && (
             <>
-              <button
-                type="button"
-                className="btn btn-line"
+              <Button
                 onClick={() => {
                   setDlg({ kind: "sale" });
                 }}
               >
                 Sửa tên, giờ
-              </button>
-              <button
-                type="button"
-                className="btn btn-line"
+              </Button>
+              <Button
                 onClick={() => {
                   setDlg({ kind: "add" });
                 }}
               >
                 + Thêm món
-              </button>
+              </Button>
             </>
           )}
           {act.schedule && (
-            <button
-              type="button"
-              className="btn btn-dark"
+            <Button
+              variant="primary"
               disabled={items.length === 0}
               onClick={() => {
                 setDlg({ kind: "schedule" });
               }}
             >
               Lên lịch
-            </button>
+            </Button>
           )}
           {act.close && (
-            <button
-              type="button"
-              className="btn btn-danger"
+            <Button
+              variant="danger"
               onClick={() => {
                 setDlg({ kind: "close" });
               }}
             >
               Đóng sớm
-            </button>
+            </Button>
           )}
         </div>
       </div>
 
       {perms.loaded && !canManage && (
-        <p className="reason">Bạn chỉ có quyền xem flash sale (thiếu quyền "Quản lý flash sale").</p>
+        <Notice tone="info">Bạn chỉ có quyền xem flash sale (thiếu quyền "Quản lý flash sale").</Notice>
       )}
       {sale.status === "scheduled" && (
-        <p className="reason">
+        <Notice tone="info">
           Đợt đã lên lịch nên không sửa được món, giá, giờ. Cần đổi thì Đóng sớm (suất trả về bán thường) rồi tạo đợt
           mới.
-        </p>
+        </Notice>
       )}
       {sale.status === "open" && (
-        <p className="reason">Đợt đang mở nên không sửa được món, giá, giờ; chỉ Thêm suất hoặc Đóng sớm.</p>
+        <Notice tone="info">Đợt đang mở nên không sửa được món, giá, giờ; chỉ Thêm suất hoặc Đóng sớm.</Notice>
       )}
-      {sale.status === "closed" && <p className="reason">Đợt đã đóng: chỉ xem. Muốn bán tiếp thì tạo đợt mới.</p>}
+      {sale.status === "closed" && <Notice tone="info">Đợt đã đóng: chỉ xem. Muốn bán tiếp thì tạo đợt mới.</Notice>}
 
       {sale.status === "draft" ? (
         <>
           {items.length === 0 ? (
-            <div className="empty">
-              <h2>Đợt chưa có món</h2>
-              <p className="muted">Thêm ít nhất một món rồi bấm Lên lịch.</p>
-            </div>
+            <EmptyState title="Đợt chưa có món" text="Thêm ít nhất một món rồi bấm Lên lịch." />
           ) : (
             <DraftTable
               items={items}

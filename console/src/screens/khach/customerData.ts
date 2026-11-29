@@ -1,7 +1,15 @@
 // Dữ liệu dùng chung của màn Khách: khóa truy vấn theo chủ đề customer.changed (cùng chủ đề với ô tìm khách của Lên
 // đơn), hồ sơ, dòng thời gian, nhãn, và cách đọc lại sau một lệnh ghi.
 import { useInfiniteQuery, useQuery, type QueryClient } from "@tanstack/react-query";
-import { getCustomer, getCustomerTimeline, listCustomerTags, type TimelinePage } from "../../api";
+import {
+  countCustomers,
+  getCustomer,
+  getCustomerSegmentSettings,
+  getCustomerTimeline,
+  listCustomerTags,
+  listDeletedCustomers,
+  type TimelinePage,
+} from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { CUSTOMER_TOPIC } from "../len-don/CustomerPicker";
@@ -39,6 +47,32 @@ export function useTimeline(id: string) {
 
 export function useTags() {
   return useQuery({ queryKey: tagsKey(), queryFn: () => unwrap(listCustomerTags()) });
+}
+
+/** Số khách theo nhóm dựng sẵn và nhãn, kèm ngưỡng đang dùng (Task 576, 573). */
+export function useCustomerCounts() {
+  return useQuery({
+    queryKey: queryKey(CUSTOMER_TOPIC, "counts"),
+    queryFn: () => unwrap(countCustomers()),
+  });
+}
+
+/** Ngưỡng nhóm khách của shop (version 0: chưa sửa lần nào, đang dùng mặc định). */
+export function useSegmentSettings(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKey(CUSTOMER_TOPIC, "segment-settings"),
+    queryFn: () => unwrap(getCustomerSegmentSettings()),
+    enabled,
+  });
+}
+
+/** "Đã xóa" của khách: xóa trong 30 ngày gần nhất, mới xóa trước (tối đa 200). */
+export function useDeletedCustomers(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKey(CUSTOMER_TOPIC, "deleted"),
+    queryFn: () => unwrap(listDeletedCustomers()),
+    enabled,
+  });
 }
 
 /** Sau một lệnh ghi: đọc lại mọi dữ liệu khách (hồ sơ, dòng thời gian, danh sách, nhãn). */

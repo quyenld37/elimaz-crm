@@ -31,9 +31,5 @@ export function CellNumber({ n, text, cell, open, onOpen, money = false }: CellN
 
 /** Ô tiền chỉ để xem của bảng báo cáo: "1.150.000 ₫", hay "—" khi máy chủ trả null (mẫu số 0). */
 export function MoneyCell({ v }: { v: number | null }) {
-  return (
-    <td>
-      <span className="money">{v === null ? "—" : vnd(v)}</span>
-    </td>
-  );
+  return <span className="money">{v === null ? "—" : vnd(v)}</span>;
 }

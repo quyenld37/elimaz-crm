@@ -6,7 +6,8 @@ import { useNavigate } from "react-router";
 import { createCoupon, type CreateCouponRequest } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Dialog, RefusalBox } from "../staff/staffData";
+import { Button, Dialog } from "../../ui";
+import { RefusalBox } from "../staff/staffData";
 import { headers, reloadCoupons } from "./couponData";
 import { CHANNELS, CODE_PATTERN, EMPTY_TERMS, readTerms, type TermsDraft, type TermsErrors } from "./couponRules";
 import "./ma-giam-gia.css";
@@ -88,12 +89,12 @@ export function TextField({
 export function CreateFooter(o: { onClose: () => void; onSubmit: () => void; busy: boolean; label: string }) {
   return (
     <>
-      <button type="button" className="btn btn-line" onClick={o.onClose}>
+      <Button disabled={o.busy} onClick={o.onClose}>
         Hủy
-      </button>
-      <button type="button" className="btn btn-dark" disabled={o.busy} onClick={o.onSubmit}>
+      </Button>
+      <Button variant="primary" loading={o.busy} loadingLabel="Đang lưu…" onClick={o.onSubmit}>
         {o.label}
-      </button>
+      </Button>
     </>
   );
 }
@@ -265,8 +266,9 @@ export function CreateCouponDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog
+      open
       title="Tạo mã"
-      className="dlg-coupon"
+      busy={create.pending}
       onClose={onClose}
       footer={
         <CreateFooter

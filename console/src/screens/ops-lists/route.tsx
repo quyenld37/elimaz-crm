@@ -2,6 +2,7 @@
 // docs/mockups/m3/van-hanh.html (màn 4); nhóm menu "Vận chuyển" (HV01), số đếm cạnh mục (HV02).
 import type { ScreenRoute } from "../../app/loadScreens";
 import { AgedHoldsPage } from "./AgedHoldsPage";
+import { CarrierCancelledPage } from "./CarrierCancelledPage";
 import { CallbacksPage } from "./CallbacksPage";
 import { OpsNavCount } from "./OpsNavCount";
 import { ReviewPage } from "./ReviewPage";
@@ -36,11 +37,19 @@ export const screens: readonly ScreenRoute[] = [
     element: <ReviewPage />,
   },
   {
+    path: "/ops/carrier-cancelled",
+    label: "HVC hủy đơn",
+    group: "Vận chuyển",
+    permission: "fulfillment.read",
+    order: 43,
+    element: <CarrierCancelledPage />,
+  },
+  {
     path: "/ops/aged-holds",
     label: "Giữ hàng quá hạn",
     group: "Vận chuyển",
     permission: "inventory.aged.read",
-    order: 43,
+    order: 44,
     element: <AgedHoldsPage />,
   },
 ];

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, vi } from "vitest";
-import type { Grant, Me, ReportRun, SalesDashboardReport, SalesOrdersDrilldownItem } from "../../api";
+import type { Grant, Me, ReportRun, SalesDashboardReport, SalesOrdersDrilldownItem, Todo } from "../../api";
 import { onRealtimeChanged } from "../../app/queryClient";
 import { NOT_FOUND, ORDER_PAGE, bodyOf, page, renderScreens, reply, type Write } from "../../app/screenTestkit";
 import { screens } from "./route";
@@ -35,6 +35,16 @@ export const DASH: SalesDashboardReport = {
     { channel: "manual", placed: amounts(1, 250000), active: amounts(1, 250000) },
   ],
   byDay: [],
+};
+
+export const TODO: Todo = {
+  items: [
+    { kind: "callbacks", count: 5, overdue: 2 },
+    { kind: "unread_conversations", count: 12 },
+    { kind: "stuck_shipments", count: 0 },
+    { kind: "awaiting_shipment", count: 3 },
+    { kind: "low_stock", count: 7 },
+  ],
 };
 
 export const EMPTY_DASH: SalesDashboardReport = {
@@ -134,6 +144,10 @@ export interface ReportsFake {
   runs: Map<string, ReportRun>;
   /** Có thì trả đường tải của getSalesReportRunFile. */
   fileUrl: string;
+  /** Câu trả lời của GET /api/v1/todo (HV12); `null` = lỗi 500. */
+  todo: Todo | null;
+  /** Số lần GET /api/v1/todo đã nhận. */
+  todoCalls: number;
 }
 
 export function fakeReports(p: Partial<ReportsFake> = {}): ReportsFake {
@@ -151,6 +165,8 @@ export function fakeReports(p: Partial<ReportsFake> = {}): ReportsFake {
     },
     runs: new Map(),
     fileUrl: "https://files.example.test/reports/run-1.xlsx",
+    todo: TODO,
+    todoCalls: 0,
     ...p,
   };
 }
@@ -175,6 +191,10 @@ const RUN_PATH = /^\/api\/v1\/reports\/sales\/runs\/([^/]+)(\/file)?$/;
 
 export function readRoute(f: ReportsFake, path: string, q: URLSearchParams): Response {
   if (path === "/api/v1/me") return reply({ userId: "me", email: "a@elimaz.vn", grants: f.grants } satisfies Me);
+  if (path === "/api/v1/todo") {
+    f.todoCalls++;
+    return f.todo === null ? reply({ error: "internal", request_id: "t" }, 500) : reply(f.todo);
+  }
   if (path.startsWith("/api/v1/reports/")) f.gets.push(`${path}?${q.toString()}`);
   if (path === "/api/v1/reports/sales/dashboard") {
     const step = f.steps.shift();
