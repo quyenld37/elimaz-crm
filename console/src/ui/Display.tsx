@@ -9,6 +9,29 @@ export function StatusChip({ tone, children }: { tone: Tone; children: ReactNode
   return <span className={`ui-chip ui-chip-${tone}`}>{children}</span>;
 }
 
+/** Chip có nút × (Task 603): bộ lọc đang áp, mục đã chọn. Nút × là nút thật, có tên đọc được. */
+export function RemovableChip({
+  children,
+  onRemove,
+  removeLabel,
+  disabled = false,
+}: {
+  children: ReactNode;
+  onRemove: () => void;
+  /** Tên nút ×, vd "Bỏ lọc Đang chạy". */
+  removeLabel: string;
+  disabled?: boolean;
+}) {
+  return (
+    <span className="ui-chip ui-chip-soft">
+      {children}
+      <button type="button" className="ui-chip-x" aria-label={removeLabel} disabled={disabled} onClick={onRemove}>
+        ×
+      </button>
+    </span>
+  );
+}
+
 /** Số đếm trong huy hiệu: từ 100 trở lên hiện "99+"; `alert` tô đỏ (việc quá hạn). */
 export function Count({ n, alert = false }: { n: number; alert?: boolean }) {
   const text = n > 99 ? "99+" : String(Math.max(0, Math.trunc(n)));

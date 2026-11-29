@@ -239,6 +239,12 @@ export function daysLeft(untilIso: string, now: Date): number {
 /** Từ 20% hoàn trở lên tô đỏ và gắn chip "Hay hoàn" (mockup HV19). */
 export const RETURN_WARN_BP = 2000;
 
+/**
+ * Một nguồn cho chip và thẻ "Hay hoàn" (Task 603): cùng tên (`RETURNS_TAG`) và cùng ngưỡng. Chip suy từ tỷ lệ hoàn vì
+ * API danh sách không trả nhãn; thẻ lọc theo nhãn quy tắc cùng tên, nên quy tắc nhãn nên đặt "tỷ lệ hoàn ≥ 20%".
+ */
+export const isReturnsRisk = (returnRateBp: number): boolean => returnRateBp >= RETURN_WARN_BP;
+
 export interface SegmentChip {
   label: string;
   tone: Tone;
@@ -263,6 +269,6 @@ export function segmentChips(
     else if (s.deliveredCount >= th.frequentMinDelivered) out.push({ label: "Mua thường xuyên", tone: "success" });
     else out.push({ label: "Phổ thông", tone: "off" });
   }
-  if (s.returnRateBp >= RETURN_WARN_BP) out.push({ label: "Hay hoàn", tone: "danger" });
+  if (isReturnsRisk(s.returnRateBp)) out.push({ label: RETURNS_TAG, tone: "danger" });
   return out;
 }

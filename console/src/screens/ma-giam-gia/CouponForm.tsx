@@ -1,47 +1,18 @@
 // Ô điều khoản của mã (mockup ma-giam-gia.html trạng thái B, C, D) và hộp "Tạo mã". Ô % nhập theo %, gửi phần vạn;
 // ô tiền theo đồng. Ô bị khóa (mã đã có lượt dùng, coupon_locked_after_use) hiện "· khóa" ở nhãn và không sửa được.
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { createCoupon, type CreateCouponRequest } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, Checkbox, Dialog, FieldShell, Segmented, TextField } from "../../ui";
+import { Button, Checkbox, DateTimeField, Dialog, Segmented, TextField } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import { headers, reloadCoupons } from "./couponData";
 import { CHANNELS, CODE_PATTERN, EMPTY_TERMS, readTerms, type TermsDraft, type TermsErrors } from "./couponRules";
 import "./ma-giam-gia.css";
 
 const lockedLabel = (label: string, locked: boolean) => (locked ? `${label} · khóa` : label);
-
-/** Ô ngày giờ theo giờ Việt Nam (datetime-local; ui/ chưa có ô ngày giờ): khung nhãn, gợi ý, lỗi của ui/. */
-function DateTimeField(o: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  hint?: string | undefined;
-  error?: string | undefined;
-  disabled: boolean;
-}) {
-  const id = useId();
-  return (
-    <FieldShell id={id} label={o.label} hint={o.hint} error={o.error}>
-      <div className={o.error === undefined ? "ui-inp" : "ui-inp ui-inp-bad"}>
-        <input
-          id={id}
-          type="datetime-local"
-          className="ui-ctl"
-          aria-invalid={o.error === undefined ? undefined : true}
-          disabled={o.disabled}
-          value={o.value}
-          onChange={(e) => {
-            o.onChange(e.target.value);
-          }}
-        />
-      </div>
-    </FieldShell>
-  );
-}
 
 /** Chân hộp tạo (Hủy + nút chính), dùng cho Tạo mã và Tạo đợt mã. */
 export function CreateFooter(o: { onClose: () => void; onSubmit: () => void; busy: boolean; label: string }) {

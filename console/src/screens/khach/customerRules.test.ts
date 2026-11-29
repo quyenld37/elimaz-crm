@@ -15,6 +15,9 @@ import {
   segmentHint,
   mergeEntries,
   receiveReturnText,
+  RETURNS_TAG,
+  RETURN_WARN_BP,
+  isReturnsRisk,
   segmentChips,
   tagChip,
   toDisplayValue,
@@ -212,5 +215,21 @@ describe("segmentChips (cột Nhãn của danh sách, Task 600)", () => {
     const hi = segmentChips(stats({ deliveredCount: 4, returnRateBp: 2000 }), TH, NOW);
     expect(hi.at(-1)).toEqual({ label: "Hay hoàn", tone: "danger" });
     expect(labels(stats({ returnRateBp: 1999 }), TH)).not.toContain("Hay hoàn");
+  });
+});
+
+describe("Hay hoàn một nguồn (Task 603)", () => {
+  it("chip dùng đúng tên của thẻ và đúng ngưỡng của isReturnsRisk (19,99% không, 20% có)", () => {
+    const th = { frequentMinDelivered: 3, bigSpendMin: 5_000_000, lapsedDays: 90 };
+    const at = (returnRateBp: number) =>
+      segmentChips(
+        { orderCount: 2, deliveredCount: 1, totalSpent: 100, lastOrderAt: "2026-11-20T00:00:00Z", returnRateBp },
+        th,
+        new Date("2026-11-30T00:00:00Z"),
+      ).map((c) => c.label);
+    expect(at(RETURN_WARN_BP - 1)).not.toContain(RETURNS_TAG);
+    expect(at(RETURN_WARN_BP)).toContain(RETURNS_TAG);
+    expect(isReturnsRisk(RETURN_WARN_BP - 1)).toBe(false);
+    expect(isReturnsRisk(RETURN_WARN_BP)).toBe(true);
   });
 });

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { recordPayment, type Order, type RecordPaymentRequest } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
+import { DateTimeField } from "../../ui";
 import { parseMoney } from "../products/editRules";
 import { formatMoney } from "../products/productRules";
 import { DialogActions, DialogNotes } from "../shipping/dialogParts";
@@ -109,19 +110,7 @@ export function RecordPaymentDialog({ order: o, onClose, onDone }: RecordPayment
           }}
         />
       </label>
-      <label className="field">
-        <span>Lúc nhận</span>
-        <input
-          className="input"
-          type="datetime-local"
-          aria-label="Lúc nhận"
-          value={at}
-          onChange={(e) => {
-            setAt(e.target.value);
-          }}
-        />
-        <span className="hint">Bỏ trống là lúc ghi.</span>
-      </label>
+      <DateTimeField label="Lúc nhận" value={at} onChange={setAt} hint="Bỏ trống là lúc ghi." />
       {n !== null && why === null && (
         <div className="box box-soft small">
           {`COD của đơn tự tính lại: ${formatMoney(o.codAmount)} → ${formatMoney(codAfter(o.grandTotal, prepaid, n))}.`}

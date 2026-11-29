@@ -2,6 +2,7 @@
 // riêng, "Bỏ mọi bộ lọc" khi có từ hai thẻ. Khung lọc chi tiết (`panel`) do màn dựng, chỉ hiện khi mở.
 import type { ReactNode } from "react";
 import { Button } from "./Button";
+import { RemovableChip } from "./Display";
 import { SearchField, type SearchFieldProps } from "./Fields";
 
 export interface FilterChip {
@@ -46,23 +47,23 @@ export function FilterBar({
       {filtersOpen && panel !== undefined && <div className="ui-fb-panel">{panel}</div>}
       {chips.length > 0 && (
         <div className="ui-fb-chips">
-          {chips.map((c) => (
-            <span className="ui-chip ui-chip-soft" key={c.key}>
-              {c.label}
-              {onRemoveChip !== undefined && (
-                <button
-                  type="button"
-                  className="ui-chip-x"
-                  aria-label={`Bỏ lọc ${c.label}`}
-                  onClick={() => {
-                    onRemoveChip(c.key);
-                  }}
-                >
-                  ×
-                </button>
-              )}
-            </span>
-          ))}
+          {chips.map((c) =>
+            onRemoveChip === undefined ? (
+              <span className="ui-chip ui-chip-soft" key={c.key}>
+                {c.label}
+              </span>
+            ) : (
+              <RemovableChip
+                key={c.key}
+                removeLabel={`Bỏ lọc ${c.label}`}
+                onRemove={() => {
+                  onRemoveChip(c.key);
+                }}
+              >
+                {c.label}
+              </RemovableChip>
+            ),
+          )}
           {chips.length >= 2 && onClearAll !== undefined && (
             <Button size="sm" variant="text" onClick={onClearAll}>
               Bỏ mọi bộ lọc

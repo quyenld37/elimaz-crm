@@ -20,7 +20,7 @@ import { VN_TIME_ZONE } from "../../app/time";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { customerQuery, displayPhone } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
-import { Button, ErrorState, FormDialog, LoadingState, Notice, PageHeader } from "../../ui";
+import { ActionBar, Button, ErrorState, FormDialog, LoadingState, Notice, PageHeader } from "../../ui";
 import { CUSTOMER_TOPIC, headers, reloadCustomers, useCustomer, usePerms } from "./customerData";
 import { undoDeadline } from "./customerRules";
 import { MergeHistory } from "./MergeHistory";
@@ -232,7 +232,7 @@ function Compare({ a, otherId, byStaff }: { a: Customer; otherId: string; byStaf
           />
         ))}
       </div>
-      <div className="savebar is-sticky" style={{ marginTop: 16 }}>
+      <ActionBar>
         <Button to={`/khach/${a.rootId}`}>Không gộp</Button>
         <Button
           variant="primary"
@@ -244,7 +244,7 @@ function Compare({ a, otherId, byStaff }: { a: Customer; otherId: string; byStaf
         >
           {survivor === null ? "Chọn hồ sơ giữ lại" : `Gộp vào ${survivor.code}…`}
         </Button>
-      </div>
+      </ActionBar>
       {survivor !== null && merged !== null && (
         <FormDialog
           open={confirm}

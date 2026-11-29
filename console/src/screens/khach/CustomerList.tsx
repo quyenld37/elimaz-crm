@@ -27,7 +27,7 @@ import { CreateCustomerDialog } from "./CreateCustomerDialog";
 import { CUSTOMER_TOPIC, useCustomerCounts, usePerms, useTags } from "./customerData";
 import {
   RETURNS_TAG,
-  RETURN_WARN_BP,
+  isReturnsRisk,
   SEGMENT_TABS,
   isSegmentKey,
   markTail,
@@ -174,7 +174,7 @@ export function CustomerList() {
       key: "receive",
       header: "Nhận / hoàn",
       cell: (r) => (
-        <span className={r.stats.returnRateBp >= RETURN_WARN_BP ? "k-return-hi" : undefined}>
+        <span className={isReturnsRisk(r.stats.returnRateBp) ? "k-return-hi" : undefined}>
           {receiveReturnText(r.stats)}
         </span>
       ),

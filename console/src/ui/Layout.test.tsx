@@ -7,7 +7,8 @@ import { BulkBar } from "./BulkBar";
 import { FilterBar } from "./FilterBar";
 import { PageHeader } from "./PageHeader";
 import { Pager, pageWindow } from "./Pager";
-import { SaveBar } from "./SaveBar";
+import { ActionBar, SaveBar } from "./SaveBar";
+import { RemovableChip } from "./Display";
 import { Steps } from "./Steps";
 import { Tabs } from "./Tabs";
 
@@ -316,5 +317,41 @@ describe("Steps", () => {
     ).toBe(true);
     rerender(<Steps label="x" steps={["A", "B"]} current={2} />);
     expect(screen.getAllByRole("listitem").every((li) => li.textContent.includes("✓"))).toBe(true);
+  });
+});
+
+describe("SaveBar nhiều nút, ActionBar, RemovableChip (Task 603)", () => {
+  it("extra nằm cạnh Lưu và vẫn bấm được; ActionBar đặt ghi chú và nút", () => {
+    const preview = vi.fn();
+    render(<SaveBar dirty onSave={() => undefined} extra={<button onClick={preview}>Xem trước giá</button>} />);
+    fireEvent.click(screen.getByRole("button", { name: "Xem trước giá" }));
+    expect(preview).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Lưu" })).toBeTruthy();
+  });
+  it("ActionBar: ghi chú và các nút", () => {
+    render(
+      <ActionBar note="Chọn hồ sơ giữ lại">
+        <button>Không gộp</button>
+      </ActionBar>,
+    );
+    expect(screen.getByText("Chọn hồ sơ giữ lại")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Thao tác" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Không gộp" })).toBeTruthy();
+  });
+  it("RemovableChip: bấm × gọi onRemove với tên đọc được; khóa thì không bấm được", () => {
+    const rm = vi.fn();
+    const { rerender } = render(
+      <RemovableChip removeLabel="Bỏ nhãn VIP" onRemove={rm}>
+        VIP
+      </RemovableChip>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ nhãn VIP" }));
+    expect(rm).toHaveBeenCalledTimes(1);
+    rerender(
+      <RemovableChip removeLabel="Bỏ nhãn VIP" onRemove={rm} disabled>
+        VIP
+      </RemovableChip>,
+    );
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Bỏ nhãn VIP" }).disabled).toBe(true);
   });
 });

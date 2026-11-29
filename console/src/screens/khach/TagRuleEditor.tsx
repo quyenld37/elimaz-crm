@@ -17,7 +17,7 @@ import {
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { Button, Checkbox, Dialog, Notice, Select, TextField } from "../../ui";
+import { ActionBar, Button, Checkbox, Dialog, IconButton, Notice, Select, TextField } from "../../ui";
 import { CUSTOMER_TOPIC, headers, reloadCustomers, useTags } from "./customerData";
 import {
   OP_TEXT,
@@ -95,7 +95,7 @@ function TagForm({ tag, onDone }: { tag: CustomerTag | null; onDone: () => void 
         <span className={tagChip(color)}>{name.trim() === "" ? "Nhãn" : name.trim()}</span>
       </div>
       {message !== null && <Notice tone="err">{message}</Notice>}
-      <div className="savebar" style={{ marginTop: 12 }}>
+      <ActionBar>
         <Button variant="secondary" onClick={onDone}>
           Hủy
         </Button>
@@ -108,7 +108,7 @@ function TagForm({ tag, onDone }: { tag: CustomerTag | null; onDone: () => void 
         >
           Lưu nhãn
         </Button>
-      </div>
+      </ActionBar>
     </div>
   );
 }
@@ -210,16 +210,13 @@ export function TagRuleEditor({ tag, rule, onDone }: TagRuleEditorProps) {
                   }}
                 />
               </div>
-              <button
-                type="button"
-                className="ibtn"
-                aria-label={`Bỏ điều kiện ${n}`}
+              <IconButton
+                label={`Bỏ điều kiện ${n}`}
+                icon="×"
                 onClick={() => {
                   setRows((rs) => rs.filter((x) => x.key !== r.key));
                 }}
-              >
-                ×
-              </button>
+              />
             </div>
           );
         })}
@@ -255,7 +252,7 @@ export function TagRuleEditor({ tag, rule, onDone }: TagRuleEditorProps) {
           {conflict ? "Quy tắc vừa được người khác sửa, tải lại." : put.message}
         </Notice>
       )}
-      <div className="savebar" style={{ marginTop: 16 }}>
+      <ActionBar>
         <Button variant="secondary" onClick={onDone}>
           Hủy
         </Button>
@@ -268,7 +265,7 @@ export function TagRuleEditor({ tag, rule, onDone }: TagRuleEditorProps) {
         >
           Lưu quy tắc
         </Button>
-      </div>
+      </ActionBar>
     </div>
   );
 }
