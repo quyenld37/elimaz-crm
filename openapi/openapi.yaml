@@ -5874,6 +5874,47 @@ paths:
                 $ref: "#/components/schemas/AutoDispatchShadowReport"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/fulfillment-dispatch-reviews:
+    get:
+      operationId: listDispatchReviews
+      summary: 'Đơn "Cần duyệt trước khi gửi": đơn bị bộ chấm luật tự gửi chặn, cũ nhất trước, kèm mọi lý do và số đếm theo nhóm (Task 583)'
+      description: |
+        Chỉ đơn còn mở (new/confirmed, chưa có vận đơn) của người bán mặc định, trong phạm vi kho người gọi có
+        fulfillment.read; số đếm cùng phạm vi, không theo bộ lọc nhóm. Lý do không có SĐT, địa chỉ, nội dung ghi chú.
+        Nhóm lạ hay con trỏ hỏng → 400. Gửi, sửa, hủy đơn đi qua createShipment, cập nhật đơn, cancelOrder.
+      x-permission: fulfillment.read
+      parameters:
+        - name: group
+          in: query
+          required: false
+          description: 'Nhóm luật chặn: customer, order, address, stock'
+          schema:
+            type: string
+            enum: [customer, order, address, stock]
+        - name: changed
+          in: query
+          required: false
+          description: true chỉ lấy đơn đã đổi sau khi chấm
+          schema:
+            type: boolean
+        - name: code
+          in: query
+          required: false
+          description: Mã đơn bắt đầu bằng (không phân biệt hoa thường)
+          schema:
+            type: string
+            maxLength: 40
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listDispatchReviews
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DispatchReviewPage"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/web/catalog/products:
     get:
       operationId: webCatalogProducts
@@ -17717,6 +17758,94 @@ components:
             $ref: "#/components/schemas/ShipmentReviewItem"
         counts:
           $ref: "#/components/schemas/ShipmentReviewCounts"
+        nextCursor:
+          type: string
+    DispatchReviewReason:
+      type: object
+      required: [code, status, reason]
+      properties:
+        code:
+          type: string
+          description: Mã luật (K1, D1, A2, H1…)
+        status:
+          type: string
+          enum: [block, missing, warn]
+          description: block là CHẶN, missing là không đủ dữ liệu (tính như CHẶN), warn là CẢNH BÁO đi kèm
+        reason:
+          type: string
+        value:
+          type: string
+          description: Giá trị đo được (vd 2/5)
+    DispatchReviewItem:
+      type: object
+      required: [orderId, orderCode, orderVersion, channel, codAmount, carrierKey, groups, reasons, decidedAt, changed]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        orderCode:
+          type: string
+        orderVersion:
+          type: integer
+          format: int64
+          description: Version hiện tại của đơn (để hủy đơn đúng bản đang xem)
+        channel:
+          type: string
+        codAmount:
+          $ref: "#/components/schemas/Money"
+        warehouseId:
+          type: string
+          format: uuid
+        carrierKey:
+          type: string
+          description: Hãng dự kiến gửi (rỗng nếu chưa rõ)
+        groups:
+          type: array
+          items:
+            type: string
+            enum: [customer, order, address, stock]
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/DispatchReviewReason"
+        decidedAt:
+          type: string
+          format: date-time
+        changed:
+          type: boolean
+          description: Đơn đã đổi sau lần chấm này, quyết định có thể cũ
+    DispatchReviewCounts:
+      type: object
+      required: [total, customer, order, address, stock, changed]
+      properties:
+        total:
+          type: integer
+          format: int32
+        customer:
+          type: integer
+          format: int32
+        order:
+          type: integer
+          format: int32
+        address:
+          type: integer
+          format: int32
+        stock:
+          type: integer
+          format: int32
+        changed:
+          type: integer
+          format: int32
+    DispatchReviewPage:
+      type: object
+      required: [items, counts]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DispatchReviewItem"
+        counts:
+          $ref: "#/components/schemas/DispatchReviewCounts"
         nextCursor:
           type: string
     ResolveShipmentAnomalyRequest:

@@ -210,6 +210,7 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/fulfillment-auto-dispatch/settings", OperationID: "getAutoDispatchSettings", Permission: "fulfillment.auto_dispatch.manage", Auth: "access"},
 	{Method: "PUT", Pattern: "PUT /api/v1/fulfillment-auto-dispatch/settings", OperationID: "updateAutoDispatchSettings", Permission: "fulfillment.auto_dispatch.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/fulfillment-auto-dispatch/shadow-report", OperationID: "getAutoDispatchShadowReport", Permission: "fulfillment.auto_dispatch.manage", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/fulfillment-dispatch-reviews", OperationID: "listDispatchReviews", Permission: "fulfillment.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/fulfillment-settings", OperationID: "getFulfillmentSettings", Permission: "fulfillment.read", Auth: "access"},
 	{Method: "PUT", Pattern: "PUT /api/v1/fulfillment-settings", OperationID: "updateFulfillmentSettings", Permission: "fulfillment.settings.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/fulfillment/unmatched-events", OperationID: "listUnmatchedCarrierEvents", Permission: "fulfillment.unmatched.read", Auth: "access"},

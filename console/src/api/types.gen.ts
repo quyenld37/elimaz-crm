@@ -4244,6 +4244,60 @@ export type ShipmentReviewPage = {
     nextCursor?: string;
 };
 
+export type DispatchReviewReason = {
+    /**
+     * Mã luật (K1, D1, A2, H1…)
+     */
+    code: string;
+    /**
+     * block là CHẶN, missing là không đủ dữ liệu (tính như CHẶN), warn là CẢNH BÁO đi kèm
+     */
+    status: 'block' | 'missing' | 'warn';
+    reason: string;
+    /**
+     * Giá trị đo được (vd 2/5)
+     */
+    value?: string;
+};
+
+export type DispatchReviewItem = {
+    orderId: string;
+    orderCode: string;
+    /**
+     * Version hiện tại của đơn (để hủy đơn đúng bản đang xem)
+     */
+    orderVersion: number;
+    channel: string;
+    codAmount: Money;
+    warehouseId?: string;
+    /**
+     * Hãng dự kiến gửi (rỗng nếu chưa rõ)
+     */
+    carrierKey: string;
+    groups: Array<'customer' | 'order' | 'address' | 'stock'>;
+    reasons: Array<DispatchReviewReason>;
+    decidedAt: string;
+    /**
+     * Đơn đã đổi sau lần chấm này, quyết định có thể cũ
+     */
+    changed: boolean;
+};
+
+export type DispatchReviewCounts = {
+    total: number;
+    customer: number;
+    order: number;
+    address: number;
+    stock: number;
+    changed: number;
+};
+
+export type DispatchReviewPage = {
+    items: Array<DispatchReviewItem>;
+    counts: DispatchReviewCounts;
+    nextCursor?: string;
+};
+
 export type ResolveShipmentAnomalyRequest = {
     resolution: string;
 };
@@ -15705,6 +15759,49 @@ export type GetAutoDispatchShadowReportResponses = {
 };
 
 export type GetAutoDispatchShadowReportResponse = GetAutoDispatchShadowReportResponses[keyof GetAutoDispatchShadowReportResponses];
+
+export type ListDispatchReviewsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Nhóm luật chặn: customer, order, address, stock
+         */
+        group?: 'customer' | 'order' | 'address' | 'stock';
+        /**
+         * true chỉ lấy đơn đã đổi sau khi chấm
+         */
+        changed?: boolean;
+        /**
+         * Mã đơn bắt đầu bằng (không phân biệt hoa thường)
+         */
+        code?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/fulfillment-dispatch-reviews';
+};
+
+export type ListDispatchReviewsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListDispatchReviewsError = ListDispatchReviewsErrors[keyof ListDispatchReviewsErrors];
+
+export type ListDispatchReviewsResponses = {
+    /**
+     * listDispatchReviews
+     */
+    200: DispatchReviewPage;
+};
+
+export type ListDispatchReviewsResponse = ListDispatchReviewsResponses[keyof ListDispatchReviewsResponses];
 
 export type WebCatalogProductsData = {
     body?: never;

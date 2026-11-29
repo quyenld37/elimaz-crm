@@ -1489,6 +1489,16 @@ type Handler interface {
 	//
 	// GET /api/v1/inventory/deleted-suppliers
 	ListDeletedSuppliers(ctx context.Context) (ListDeletedSuppliersRes, error)
+	// ListDispatchReviews implements listDispatchReviews operation.
+	//
+	// Chỉ đơn còn mở (new/confirmed, chưa có vận đơn) của người bán mặc định,
+	// trong phạm vi kho người gọi có fulfillment.read; số đếm cùng phạm vi, không theo
+	// bộ lọc nhóm. Lý do không có SĐT, địa chỉ, nội dung ghi chú. Nhóm lạ hay con
+	// trỏ hỏng → 400. Gửi, sửa, hủy đơn đi qua createShipment, cập nhật đơn,
+	// cancelOrder.
+	//
+	// GET /api/v1/fulfillment-dispatch-reviews
+	ListDispatchReviews(ctx context.Context, params ListDispatchReviewsParams) (ListDispatchReviewsRes, error)
 	// ListFeedback implements listFeedback operation.
 	//
 	// CustomerId là gốc hay hồ sơ con: trả mọi góp ý gắn với nhóm của khách đó

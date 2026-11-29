@@ -19525,6 +19525,110 @@ func (s *Server) handleListDeletedSuppliersRequest(args [0]string, argsEscaped b
 	}
 }
 
+// handleListDispatchReviewsRequest handles listDispatchReviews operation.
+//
+// Chỉ đơn còn mở (new/confirmed, chưa có vận đơn) của người bán mặc định,
+// trong phạm vi kho người gọi có fulfillment.read; số đếm cùng phạm vi, không theo
+// bộ lọc nhóm. Lý do không có SĐT, địa chỉ, nội dung ghi chú. Nhóm lạ hay con
+// trỏ hỏng → 400. Gửi, sửa, hủy đơn đi qua createShipment, cập nhật đơn,
+// cancelOrder.
+//
+// GET /api/v1/fulfillment-dispatch-reviews
+func (s *Server) handleListDispatchReviewsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListDispatchReviewsOperation,
+			ID:   "listDispatchReviews",
+		}
+	)
+	params, err := decodeListDispatchReviewsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListDispatchReviewsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListDispatchReviewsOperation,
+			OperationSummary: "Đơn \"Cần duyệt trước khi gửi\": đơn bị bộ chấm luật tự gửi chặn, cũ nhất trước, kèm mọi lý do và số đếm theo nhóm (Task 583)",
+			OperationID:      "listDispatchReviews",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "group",
+					In:   "query",
+				}: params.Group,
+				{
+					Name: "changed",
+					In:   "query",
+				}: params.Changed,
+				{
+					Name: "code",
+					In:   "query",
+				}: params.Code,
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListDispatchReviewsParams
+			Response = ListDispatchReviewsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListDispatchReviewsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListDispatchReviews(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListDispatchReviews(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListDispatchReviewsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListFeedbackRequest handles listFeedback operation.
 //
 // CustomerId là gốc hay hồ sơ con: trả mọi góp ý gắn với nhóm của khách đó
