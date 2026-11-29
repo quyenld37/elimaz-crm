@@ -26,7 +26,7 @@ CHƯA ĐIỀN
 
 | Tiêu chí | Test | Lệnh | Kết quả |
 |---|---|---|---|
-| Không lộ bí mật | quét chuỗi | gitleaks và grep token | xem báo cáo |
+| Không lộ bí mật | gitleaks trong cổng tĩnh; grep `EAA`, `secret`, `access_token=` trên task-181.md | ci-task (từ xa, github); grep | `CI-TASK XANH`, run 46229977332; grep chỉ thấy ID app, Page, cấu hình (không bí mật) |
 
 ## Test bị xóa hoặc tắt
 
