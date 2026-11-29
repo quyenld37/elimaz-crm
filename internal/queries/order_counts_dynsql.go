@@ -1,0 +1,163 @@
+package queries
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"elimaz.com.vn/crm/internal/queries/orderview"
+)
+
+// Số đếm theo nhãn và ảnh món của danh sách đơn (Task 576, rà UI 29/11: nhãn có số đơn, cột Món có ảnh).
+
+// OrderLabelCounts trả số đơn của người bán f.SellerID khớp f theo từng nhãn gộp (đủ 17 nhãn của orderview.Labels(),
+// nhãn không có đơn là 0). f.Labels bị bỏ qua (đếm mọi nhãn); các điều kiện khác đúng như OrderList (orderWhere). Đếm
+// theo bốn trục (trạng thái, lý do chờ, đóng gói, trạng thái vận đơn hiện hành) rồi gán nhãn bằng orderview.Label —
+// cùng một hàm với cột Label của OrderList. Lỗi: ErrInvalidOrderFilter. Chạy trong tenancy.WithTenant.
+func OrderLabelCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (map[orderview.LabelKey]int64, error) {
+	sql, args, err := orderCountSQL(f)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("đếm đơn theo nhãn: %w", err)
+	}
+	out := make(map[orderview.LabelKey]int64, len(orderview.Labels()))
+	for _, l := range orderview.Labels() {
+		out[l] = 0
+	}
+	var (
+		a orderview.Axes
+		n int64
+	)
+	if _, err := pgx.ForEachRow(rows, []any{&a.Status, &a.PendingReason, &a.PackingStatus, &a.ShipmentStatus, &n}, func() error {
+		if l := orderview.Label(a); l != "" {
+			out[l] += n
+		}
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("đếm đơn theo nhãn: %w", err)
+	}
+	return out, nil
+}
+
+// orderCountSQL dựng câu đếm theo bốn trục trên cùng bộ điều kiện với danh sách (orderWhere, bỏ nhãn). Không nối khách
+// (điều kiện tìm theo khách là câu con trên o.customer_id); số dư COD chỉ nối khi lọc CODState. Vận đơn hiện hành đọc
+// bằng LATERAL … LIMIT 1 theo khóa chính (không có LIMIT ngoài như danh sách, phép nối thường — kể cả LATERAL không
+// LIMIT, bị kéo phẳng — làm planner băm cả bảng vận đơn); cột của
+// s đủ cho shipmentConds (id, status, carrier_key, label_printed_at).
+func orderCountSQL(f OrderFilter) (string, []any, error) {
+	f.Labels = nil
+	a := &sqlArgs{}
+	where, err := orderWhere(f, a)
+	if err != nil {
+		return "", nil, err
+	}
+	var b strings.Builder
+	b.WriteString(`SELECT o.status, o.pending_reason, o.packing_status, COALESCE(s.status, ''), count(*)
+FROM ord.orders_v AS o
+LEFT JOIN LATERAL (
+    SELECT sh.id, sh.status, sh.carrier_key, sh.label_printed_at
+    FROM fulfillment.shipments_v AS sh
+    WHERE sh.id = o.current_shipment_id AND sh.seller_id = o.seller_id
+    LIMIT 1
+) AS s ON true
+`)
+	if f.CODState != "" {
+		b.WriteString(`LEFT JOIN LATERAL (
+    SELECT bal.shipment_id, bal.to_collect, bal.carrier_holding, bal.shop_received
+    FROM cash.shipment_cod_v AS bal
+    WHERE bal.shipment_id = s.id
+) AS cod ON true
+`)
+	}
+	b.WriteString("WHERE " + strings.Join(where, "\n  AND ") + "\nGROUP BY 1, 2, 3, 4")
+	return b.String(), a.args, nil
+}
+
+// MaxThumbs là số ảnh món tối đa của một đơn trong danh sách (2 ảnh đầu + "+n").
+const MaxThumbs = 2
+
+// OrderThumb là ảnh của một dòng đơn: ảnh cùng màu với biến thể của dòng, không có thì ảnh đầu của mẫu
+// (catalog.product_images_v). Bên gọi lấy đường dẫn bằng catalog.ResolveImages.
+type OrderThumb struct {
+	ImageID, FileID uuid.UUID
+}
+
+// OrderLines là số dòng của một đơn và ảnh của tối đa MaxThumbs dòng đầu (theo position; dòng không có ảnh thì bỏ).
+type OrderLines struct {
+	LineCount int
+	Thumbs    []OrderThumb
+}
+
+// OrderLineThumbs trả số dòng và ảnh món của các đơn orderIDs của người bán sellerID (đơn của người bán khác, tenant
+// khác: không có trong kết quả). Một câu cho cả trang: dòng đơn theo đơn (index của order_items theo đơn), ảnh theo mẫu.
+// Chạy trong tenancy.WithTenant.
+func OrderLineThumbs(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, orderIDs []uuid.UUID) (map[uuid.UUID]OrderLines, error) {
+	out := make(map[uuid.UUID]OrderLines, len(orderIDs))
+	if len(orderIDs) == 0 {
+		return out, nil
+	}
+	rows, err := tx.Query(ctx, orderThumbsSQL, sellerID, orderIDs, MaxThumbs)
+	if err != nil {
+		return nil, fmt.Errorf("đọc ảnh món của đơn: %w", err)
+	}
+	var (
+		id            uuid.UUID
+		n             int64
+		image, fileID *uuid.UUID
+	)
+	if _, err := pgx.ForEachRow(rows, []any{&id, &n, &image, &fileID}, func() error {
+		l := out[id]
+		l.LineCount = int(n)
+		if image != nil && fileID != nil {
+			l.Thumbs = append(l.Thumbs, OrderThumb{ImageID: *image, FileID: *fileID})
+		}
+		out[id] = l
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("đọc ảnh món của đơn: %w", err)
+	}
+	return out, nil
+}
+
+// orderThumbsSQL: $1 người bán, $2 mã các đơn, $3 số dòng đầu lấy ảnh. Mỗi dòng kết quả là một trong $3 dòng đầu của
+// một đơn kèm tổng số dòng của đơn đó; ảnh NULL khi mẫu chưa có ảnh (hay dòng không còn biến thể).
+const orderThumbsSQL = `SELECT l.order_id, l.n, img.image_id, img.file_id
+FROM (
+    SELECT i.order_id, i.variant_id, i.position, i.id,
+           row_number() OVER (PARTITION BY i.order_id ORDER BY i.position, i.id) AS rn,
+           count(*) OVER (PARTITION BY i.order_id) AS n
+    FROM ord.order_items_v AS i
+    WHERE i.seller_id = $1 AND i.order_id = ANY ($2::uuid[])
+) AS l
+LEFT JOIN catalog.variants_v AS v ON v.variant_id = l.variant_id AND v.seller_id = $1
+LEFT JOIN LATERAL (
+    SELECT pi.image_id, pi.file_id
+    FROM catalog.product_images_v AS pi
+    WHERE pi.product_id = v.product_id
+    ORDER BY coalesce(pi.color = v.color, false) DESC, pi.position, pi.image_id
+    LIMIT 1
+) AS img ON true
+WHERE l.rn <= $3
+ORDER BY l.order_id, l.rn`
+
+// DeliveredGoods trả tiền hàng sau giảm (subtotal − discount_total, như doanh số của báo cáo) của các đơn orderIDs của
+// người bán sellerID đã giao thành công; đơn khác trạng thái, của người bán hay tenant khác: không có khóa. Dùng cho
+// "doanh số mang về" của mã giảm giá (Task 576). Chạy trong tenancy.WithTenant.
+func DeliveredGoods(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, orderIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
+	out := make(map[uuid.UUID]int64, len(orderIDs))
+	if len(orderIDs) == 0 {
+		return out, nil
+	}
+	if err := idAmounts(ctx, tx, out, `SELECT o.id, o.subtotal - o.discount_total
+FROM ord.orders_v AS o
+WHERE o.seller_id = $1 AND o.id = ANY ($2::uuid[]) AND o.status = 'delivered'`, sellerID, orderIDs); err != nil {
+		return nil, fmt.Errorf("đọc tiền hàng của đơn đã giao: %w", err)
+	}
+	return out, nil
+}

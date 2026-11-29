@@ -15,6 +15,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/modules/promotion"
 	"elimaz.com.vn/crm/internal/platform/logging"
+	"elimaz.com.vn/crm/internal/queries"
 )
 
 // Mã giảm giá và đợt mã (kế hoạch M2, Task M2-14). Đọc cần promotion.read, ghi promotion.manage, kiểm mã order.create
@@ -26,7 +27,7 @@ import (
 func (h *handler) ListCoupons(ctx context.Context, params gen.ListCouponsParams) (gen.ListCouponsRes, error) {
 	f := promotion.CouponFilter{
 		Q: params.Q.Value, Status: string(params.Status.Value), BatchID: params.BatchId.Value,
-		Limit: int(params.Limit.Or(defaultDocLimit)),
+		State: string(params.State.Or("")), Now: h.now(), Limit: int(params.Limit.Or(defaultDocLimit)),
 	}
 	after, err := couponCursor(params.Cursor)
 	if err != nil {
@@ -36,6 +37,7 @@ func (h *handler) ListCoupons(ctx context.Context, params gen.ListCouponsParams)
 	var cs []promotion.Coupon
 	var next *uuid.UUID
 	var orders map[uuid.UUID]usedOrder
+	var revenue map[uuid.UUID]int64
 	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
 		if cs, next, err = promotion.ListCoupons(ctx, tx, f); err != nil {
 			return err //nolint:wrapcheck // promotion đã bọc
@@ -45,6 +47,9 @@ func (h *handler) ListCoupons(ctx context.Context, params gen.ListCouponsParams)
 			if c.UsedCount > 0 {
 				used = append(used, c.ID)
 			}
+		}
+		if revenue, err = couponRevenue(ctx, tx, used); err != nil {
+			return err
 		}
 		orders, err = couponOrderCodes(ctx, tx, used)
 		return err
@@ -58,6 +63,7 @@ func (h *handler) ListCoupons(ctx context.Context, params gen.ListCouponsParams)
 			it.UsedOrderCode = gen.NewOptString(o.Code)
 			it.UsedOrderId = gen.NewOptUUID(o.ID)
 		}
+		it.Revenue = gen.NewOptMoney(gen.Money(revenue[c.ID])) // mã chưa dùng lượt nào: 0
 		page.Items = append(page.Items, *it)
 	}
 	if next != nil {
@@ -221,6 +227,35 @@ func couponOrderCodes(ctx context.Context, tx pgx.Tx, couponIDs []uuid.UUID) (ma
 	for c, o := range orders {
 		if code := codes[o]; code != "" {
 			out[c] = usedOrder{ID: o, Code: code}
+		}
+	}
+	return out, nil
+}
+
+// couponRevenue là doanh số mang về của các mã couponIDs (Task 576): đơn của lượt dùng còn hiệu lực (promotion), tiền
+// hàng sau giảm của những đơn đã giao thành công của người bán mặc định (queries.DeliveredGoods); mã không có đơn
+// giao thành công là 0.
+func couponRevenue(ctx context.Context, tx pgx.Tx, couponIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
+	out := make(map[uuid.UUID]int64, len(couponIDs))
+	byCoupon, err := promotion.RedemptionOrders(ctx, tx, couponIDs)
+	if err != nil || len(byCoupon) == 0 {
+		return out, err //nolint:wrapcheck // promotion đã bọc
+	}
+	seller, err := catalog.DefaultSeller(ctx, tx)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // sentinel của catalog
+	}
+	var ids []uuid.UUID
+	for _, orders := range byCoupon {
+		ids = append(ids, orders...)
+	}
+	goods, err := queries.DeliveredGoods(ctx, tx, seller, ids)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // queries đã bọc
+	}
+	for c, orders := range byCoupon {
+		for _, o := range orders {
+			out[c] += goods[o]
 		}
 	}
 	return out, nil
