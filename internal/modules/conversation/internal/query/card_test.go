@@ -13,7 +13,9 @@ import (
 	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/platform/events"
 	"elimaz.com.vn/crm/internal/platform/logging"
+	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
 // order chèn đơn của khách cust trạng thái status lúc at (người bán ELIMAZ của Page, kho MAIN); trả mã.
@@ -232,5 +234,60 @@ func TestPageScope_PQ04(t *testing.T) {
 				t.Errorf("%s của %s: lỗi %v, muốn ErrNotFound", name, id, err)
 			}
 		}
+	}
+}
+
+// [Task 592] Số chưa đọc cho huy hiệu Hộp chat (tổng Unread của ByPage = SỐ HỘI THOẠI còn tin chưa đọc, không phải số
+// tin): hội thoại đã đọc không tính, Page ngoài phạm vi và tenant khác không lọt vào; người xem toàn shop thấy cả hai
+// Page của tenant mình, người không có quyền trên Page nào thấy rỗng.
+func TestUnreadBadgeCounts_Task592(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	cust := e.customer("Khách huy hiệu", "")
+	e.conv(conv{page: e.pageA, customer: cust, unread: 3})
+	e.conv(conv{page: e.pageA, customer: cust, unread: 0})
+	e.conv(conv{page: e.pageB, customer: cust, unread: 2})
+
+	// tenant khác có hội thoại chưa đọc: không được lọt vào số của tenant A.
+	tenantB := e.s.Tenant(t, "B")
+	pageOther := e.s.ChannelAccount(t, tenantB, "fakechat", "page-other", "Page khác")
+	e.s.Exec(t, tenantB, func(tx pgx.Tx) error {
+		var custB uuid.UUID
+		w := customer.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}
+		c, err := w.CreateCustomer(t.Context(), tx, customer.CreateInput{FullName: "Khách tenant B"},
+			customer.Actor{Type: customer.ActorSystem}, time.Now().UTC())
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		custB = c.ID
+		_, err = tx.Exec(t.Context(), `INSERT INTO conversation.conversations (tenant_id, channel_account_id, customer_id,
+			kind, external_thread_ref, status, unread_count, last_message_at)
+			VALUES (current_setting('app.tenant_id')::uuid, $1, $2, 'inbox', 'thread-b', 'open', 9, now())`, pageOther, custB)
+		return err //nolint:wrapcheck // test
+	})
+
+	unread := func(u identity.AuthUser) int {
+		t.Helper()
+		var c conversation.Counts
+		if err := e.read(func(tx pgx.Tx) (err error) {
+			c, err = conversation.CountConversations(t.Context(), tx, u)
+			return err //nolint:wrapcheck // test
+		}); err != nil {
+			t.Fatalf("đếm: %v", err)
+		}
+		n := 0
+		for _, p := range c.ByPage {
+			n += int(p.Unread)
+		}
+		return n
+	}
+	if got := unread(e.user("all@elimaz.test", uuid.Nil, "conversation.read")); got != 2 {
+		t.Errorf("toàn shop: %d hội thoại chưa đọc, muốn 2 (một ở mỗi Page, không tính tenant khác)", got)
+	}
+	if got := unread(e.user("a@elimaz.test", e.pageA, "conversation.read")); got != 1 {
+		t.Errorf("chỉ Page A: %d chưa đọc, muốn 1", got)
+	}
+	if got := unread(e.user("none@elimaz.test", e.pageB, "order.read")); got != 0 {
+		t.Errorf("không có conversation.read: %d chưa đọc, muốn 0", got)
 	}
 }
