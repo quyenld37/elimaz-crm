@@ -32,6 +32,14 @@ const changed = (id: string) => ({ topic: "order.changed", entity: { type: "orde
 const table = () => screen.getByRole("table");
 
 describe("Danh sách đơn", () => {
+  it('không lộ chữ ghi chú nội bộ của đội làm ("ở M3") ra nhân viên; vẫn giải thích nhãn viền đỏ', async () => {
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    expect(screen.getByText(/Nhãn viền đỏ là nhãn cần người xử lý/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/ở M\d/);
+    expect(document.body.textContent).not.toMatch(/Nhãn của vận chuyển/);
+  });
+
   it("mặc định nhãn Mới, 7 ngày qua; dòng có mã, khách, SĐT, nhãn, tiền, nguồn, phụ trách, dấu Nghi trùng", async () => {
     renderAt("/don");
     const row = await screen.findByRole("row", { name: /DH0001236/ });
