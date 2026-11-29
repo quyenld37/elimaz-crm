@@ -108,6 +108,31 @@ func TestOriginRejectsWrites(t *testing.T) {
 	}
 }
 
+// Task 539: qua NewServer, lệnh ghi không thân (retry job, không requestBody) thiếu Content-Type vẫn 403 bad_origin
+// (máy chủ không nới); có Content-Type JSON và thân {} (console/src/app/apiClient.ts gửi) qua được origin, tới lớp auth (401).
+func TestOriginBodylessWriteNeedsJSONContentType(t *testing.T) {
+	t.Parallel()
+	var buf bytes.Buffer
+	srv := NewServer(testDeps(t, &buf))
+	send := func(ctype, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost,
+			"/api/v1/platform/jobs/0195f3a0-0000-7000-8000-000000000001/retry", strings.NewReader(body))
+		req.Header.Set("Origin", testOrigin)
+		if ctype != "" {
+			req.Header.Set("Content-Type", ctype)
+		}
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := send("", ""); rec.Code != http.StatusForbidden || decodeErr(t, rec).Error != "bad_origin" {
+		t.Fatalf("không Content-Type: mong 403 bad_origin, có %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := send("application/json", "{}"); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("JSON + {}: phải qua origin tới auth (401), có %d %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestOriginSkipsReads(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
