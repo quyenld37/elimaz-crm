@@ -1,13 +1,23 @@
 // Màn Tổng quan /bao-cao/tong-quan (Task 239, M6-16; mockup docs/m6/mockup/tong-quan.html trạng thái A–H; BC01, BC05).
-// Bảy ô số theo kỳ, khối "Chờ xử lý" (số hiện tại, không theo kỳ), bảng theo kênh, bảng theo ngày khi kỳ dài hơn một
+// Bảy ô số theo kỳ (có so kỳ trước ▲▼ khi máy chủ trả `previous`), khối "Việc cần làm ngay" (HV12, số hiện tại, không
+// theo kỳ; người không có quyền xem doanh số chỉ thấy khối này, HV13), bảng theo kênh, bảng theo ngày khi kỳ dài hơn một
 // ngày (thanh ngang bằng CSS, Q15). Mọi số do máy chủ tính (kể cả dòng Tổng); màn chỉ định dạng. Bấm ô số mở danh sách
 // chi tiết (ngăn bên phải; điện thoại: trang riêng). Tự tải lại mỗi 60 s khi tab đang hiện (Q21).
 import { createContext, useContext, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import { getSalesDashboard, type ReportAmounts, type SalesDashboardReport } from "../../api";
+import {
+  getSalesDashboard,
+  type ReportAmounts,
+  type SalesDashboardChannelRow,
+  type SalesDashboardDayRow,
+  type SalesDashboardReport,
+} from "../../api";
 import { unwrap } from "../../app/errors";
+import { Button, DataTable, EmptyState, Notice, type DataColumn } from "../../ui";
 import { DrilldownPanel } from "./DrilldownPanel";
 import { ExportButton, ExportNotice, EXPORTS_PATH } from "./ExportButton";
+import { TodoBlock } from "./TodoBlock";
+import { useReportAccess } from "./reportAccess";
 import { PeriodPicker } from "./PeriodPicker";
 import { ReportsPage } from "./ReportsLayout";
 import { RunNotice } from "./RunNotice";
@@ -22,7 +32,7 @@ export const REFRESH_MS = 60_000;
 export const TEXT_BACKGROUND = "Báo cáo nặng, đang chạy nền. Sẽ báo khi xong.";
 
 const SUB =
-  "Số đơn và doanh số của shop theo kỳ, cùng số đơn đang chờ xử lý lúc này. Bấm một ô số để xem danh sách đơn tạo nên số đó.";
+  "Việc cần làm ngay, cùng số đơn và doanh số của shop theo kỳ. Bấm một ô số để xem danh sách đơn tạo nên số đó.";
 
 const PLACED: Cell = { metric: "placed" };
 const ACTIVE: Cell = { metric: "placed_active" };
@@ -42,22 +52,40 @@ interface CellActions {
 
 const CellContext = createContext<CellActions>({ open: null, href: () => "", onOpen: () => undefined });
 
+/** So với kỳ trước: ▲ tăng, ▼ giảm theo phần trăm (làm tròn); kỳ trước 0 thì không có phần trăm để so. `badUp`: tăng là xấu (hoàn). */
+export function deltaText(cur: number, prev: number | undefined): { text: string; tone: "up" | "down" | "flat" } | null {
+  if (prev === undefined || prev <= 0) return null;
+  const pct = Math.round(((cur - prev) * 100) / prev);
+  if (pct === 0) return { text: "= kỳ trước", tone: "flat" };
+  return { text: `${pct > 0 ? "▲" : "▼"} ${String(Math.abs(pct))}% so kỳ trước`, tone: pct > 0 ? "up" : "down" };
+}
+
+function Delta({ cur, prev, badUp = false }: { cur: number; prev: number | undefined; badUp?: boolean }) {
+  const d = deltaText(cur, prev);
+  if (d === null) return null;
+  const bad = d.tone === "flat" ? false : (d.tone === "up") === badUp;
+  return <span className={d.tone === "flat" ? "delta" : bad ? "delta delta-bad" : "delta delta-good"}>{d.text}</span>;
+}
+
 interface KpiProps {
   label: string;
   value: string;
   money?: boolean;
   sub?: ReactNode;
+  /** Dòng so kỳ trước (Delta). */
+  delta?: ReactNode;
   cell: Cell | null;
 }
 
 /** Một ô số: liên kết mở danh sách chi tiết khi có đơn; ô 0 đơn là khối tĩnh (không có gì để mở). */
-function Kpi({ label, value, money = false, sub, cell }: KpiProps) {
+function Kpi({ label, value, money = false, sub, delta, cell }: KpiProps) {
   const { open, href } = useContext(CellContext);
   const body = (
     <>
       <span className="k">{label}</span>
       <span className={money ? "v money" : "v"}>{value}</span>
       {sub !== undefined && <span className="s">{sub}</span>}
+      {delta}
     </>
   );
   if (cell === null) return <div className="kpi">{body}</div>;
@@ -92,29 +120,6 @@ function CellButton({ value, money = false, cell }: CellButtonProps) {
 
 const orNone = (n: number, cell: Cell) => (n > 0 ? cell : null);
 
-/** Một ô tiền chỉ để xem (không mở được). */
-function MoneyTd({ v }: { v: number }) {
-  return (
-    <td>
-      <span className="money">{vnd(v)}</span>
-    </td>
-  );
-}
-
-/** Hai ô liền nhau của một dòng bảng: số đơn và tiền hàng của cùng một ô số (cùng danh sách chi tiết). */
-function CountMoneyTds({ orders, goods, cell }: { orders: number; goods: number; cell: Cell }) {
-  return (
-    <>
-      <td>
-        <NumCell n={orders} text={count(orders)} cell={cell} />
-      </td>
-      <td>
-        <NumCell n={orders} text={vnd(goods)} money cell={cell} />
-      </td>
-    </>
-  );
-}
-
 /** Ô số của bảng: nút mở danh sách khi có đơn, chữ tĩnh khi 0 đơn. */
 function NumCell({ n, text, money = false, cell }: { n: number; text: string; money?: boolean; cell: Cell }) {
   if (n > 0) return <CellButton value={text} money={money} cell={cell} />;
@@ -127,10 +132,113 @@ interface BodyProps {
   at: Date;
 }
 
+const money = (v: number) => <span className="money">{vnd(v)}</span>;
+
+function channelColumns(d: SalesDashboardReport): DataColumn<SalesDashboardChannelRow>[] {
+  const cells = (r: SalesDashboardChannelRow) => ({
+    placed: { metric: "placed", dimension: "channel", key: r.channel } as const,
+    active: { metric: "placed_active", dimension: "channel", key: r.channel } as const,
+  });
+  return [
+    { key: "channel", header: "Kênh", footer: "Tổng", cell: (r) => channelName(r.channel) },
+    {
+      key: "placed",
+      header: "Đơn lên",
+      align: "right",
+      footer: count(d.placed.orders),
+      cell: (r) => <NumCell n={r.placed.orders} text={count(r.placed.orders)} cell={cells(r).placed} />,
+    },
+    {
+      key: "active",
+      header: "Chưa hủy",
+      align: "right",
+      footer: count(d.active.orders),
+      cell: (r) => <NumCell n={r.active.orders} text={count(r.active.orders)} cell={cells(r).active} />,
+    },
+    {
+      key: "goods",
+      header: "Doanh số",
+      align: "right",
+      footer: money(d.active.goodsAmount),
+      cell: (r) => <NumCell n={r.active.orders} text={vnd(r.active.goodsAmount)} money cell={cells(r).active} />,
+    },
+    {
+      key: "ship",
+      header: "Phí ship thu khách",
+      align: "right",
+      footer: money(d.active.shippingFeeCharged),
+      cell: (r) => money(r.active.shippingFeeCharged),
+    },
+  ];
+}
+
+function dayColumns(d: SalesDashboardReport): DataColumn<SalesDashboardDayRow>[] {
+  const maxDay = Math.max(0, ...d.byDay.map((r) => r.active.goodsAmount));
+  const completed: Cell["basis"] = "completed";
+  const active = (r: SalesDashboardDayRow): Cell => ({ metric: "placed_active", dimension: "day", key: r.day });
+  const done = (r: SalesDashboardDayRow): Cell => ({
+    metric: "delivered",
+    basis: completed,
+    dimension: "day",
+    key: r.day,
+  });
+  return [
+    {
+      key: "day",
+      header: "Ngày",
+      footer: "Tổng",
+      cell: (r) => (
+        <>
+          <span>{dayLabel(r.day)}</span> <span className="muted">{weekday(r.day)}</span>
+        </>
+      ),
+    },
+    {
+      key: "bar",
+      header: "Doanh số",
+      cell: (r) => {
+        const pct = maxDay === 0 ? 0 : Math.round((r.active.goodsAmount * 100) / maxDay);
+        return (
+          <div className="bar is-day">
+            <i style={{ width: `${String(pct)}%` }} />
+          </div>
+        );
+      },
+    },
+    {
+      key: "active",
+      header: "Chưa hủy",
+      align: "right",
+      footer: count(d.active.orders),
+      cell: (r) => <NumCell n={r.active.orders} text={count(r.active.orders)} cell={active(r)} />,
+    },
+    {
+      key: "goods",
+      header: "Doanh số",
+      align: "right",
+      footer: money(d.active.goodsAmount),
+      cell: (r) => <NumCell n={r.active.orders} text={vnd(r.active.goodsAmount)} money cell={active(r)} />,
+    },
+    {
+      key: "delivered",
+      header: "Thành công",
+      align: "right",
+      footer: count(d.delivered.orders),
+      cell: (r) => <NumCell n={r.delivered.orders} text={count(r.delivered.orders)} cell={done(r)} />,
+    },
+    {
+      key: "deliveredGoods",
+      header: "Doanh số thành công",
+      align: "right",
+      footer: money(d.delivered.goodsAmount),
+      cell: (r) => <NumCell n={r.delivered.orders} text={vnd(r.delivered.goodsAmount)} money cell={done(r)} />,
+    },
+  ];
+}
+
 function Overview({ d, period, at }: BodyProps) {
   const completed: Cell["basis"] = "completed";
-  const money = (a: ReportAmounts) => <span className="money">{vnd(a.goodsAmount)}</span>;
-  const maxDay = Math.max(0, ...d.byDay.map((r) => r.active.goodsAmount));
+  const amount = (a: ReportAmounts) => money(a.goodsAmount);
   return (
     <>
       <div className="meta">
@@ -148,6 +256,7 @@ function Overview({ d, period, at }: BodyProps) {
           label="Đơn lên"
           value={count(d.placed.orders)}
           sub={`gồm ${count(d.cancelled.orders)} đơn đã hủy`}
+          delta={<Delta cur={d.placed.orders} prev={d.previous?.placed.orders} />}
           cell={orNone(d.placed.orders, PLACED)}
         />
         <Kpi
@@ -155,6 +264,7 @@ function Overview({ d, period, at }: BodyProps) {
           value={vnd(d.active.goodsAmount)}
           money
           sub={`${count(d.active.orders)} đơn chưa hủy`}
+          delta={<Delta cur={d.active.goodsAmount} prev={d.previous?.active.goodsAmount} />}
           cell={orNone(d.active.orders, ACTIVE)}
         />
         <Kpi
@@ -162,24 +272,32 @@ function Overview({ d, period, at }: BodyProps) {
           value={d.avgGoodsAmount === null ? "—" : vnd(d.avgGoodsAmount)}
           money
           sub={d.avgGoodsAmount === null ? undefined : `doanh số ÷ ${count(d.active.orders)} đơn`}
+          delta={
+            d.avgGoodsAmount === null ? undefined : (
+              <Delta cur={d.avgGoodsAmount} prev={d.previous?.avgGoodsAmount ?? undefined} />
+            )
+          }
           cell={orNone(d.active.orders, ACTIVE)}
         />
         <Kpi
           label="Đơn hủy"
           value={count(d.cancelled.orders)}
           sub="theo ngày lên đơn"
+          delta={<Delta cur={d.cancelled.orders} prev={d.previous?.cancelled.orders} badUp />}
           cell={orNone(d.cancelled.orders, { metric: "cancelled" })}
         />
         <Kpi
           label="Thành công"
           value={count(d.delivered.orders)}
-          sub={<>{money(d.delivered)} · theo ngày hoàn tất</>}
+          sub={<>{amount(d.delivered)} · theo ngày hoàn tất</>}
+          delta={<Delta cur={d.delivered.orders} prev={d.previous?.delivered.orders} />}
           cell={orNone(d.delivered.orders, { metric: "delivered", basis: completed })}
         />
         <Kpi
           label="Hoàn"
           value={count(d.returned.orders)}
-          sub={<>{money(d.returned)} · theo ngày hoàn tất</>}
+          sub={<>{amount(d.returned)} · theo ngày hoàn tất</>}
+          delta={<Delta cur={d.returned.orders} prev={d.previous?.returned.orders} badUp />}
           cell={orNone(d.returned.orders, { metric: "returned", basis: completed })}
         />
         <Kpi
@@ -194,76 +312,19 @@ function Overview({ d, period, at }: BodyProps) {
         />
       </div>
 
-      <div className="now">
-        <div className="row-between">
-          <h3>Chờ xử lý</h3>
-          <span className="xs muted">Số hiện tại lúc {clockTime(at)}, không theo kỳ đã chọn</span>
-        </div>
-        <div className="kpis">
-          <Kpi
-            label="Chờ xác nhận"
-            value={count(d.pending.confirm)}
-            cell={orNone(d.pending.confirm, { metric: "pending_confirm" })}
-          />
-          <Kpi
-            label="Chờ gửi hãng"
-            value={count(d.pending.ship)}
-            cell={orNone(d.pending.ship, { metric: "pending_ship" })}
-          />
-          <Kpi
-            label="Đang yêu cầu hủy"
-            value={count(d.pending.cancelRequested)}
-            cell={orNone(d.pending.cancelRequested, { metric: "cancel_requested" })}
-          />
-        </div>
-      </div>
-
       {d.placed.orders === 0 && (
-        <div className="empty">
-          <h2>{emptyText(period)}</h2>
-          <p className="muted">Đơn nháp chưa chốt không tính. Chọn kỳ khác để xem số cũ.</p>
-        </div>
+        <EmptyState title={emptyText(period)} text="Đơn nháp chưa chốt không tính. Chọn kỳ khác để xem số cũ." />
       )}
 
       {d.byChannel.length > 0 && (
         <div className="stack-sm">
           <h3>Theo kênh</h3>
-          <div className="rt-frame scroll-x">
-            <table className="rt" aria-label="Theo kênh">
-              <thead>
-                <tr>
-                  <th>Kênh</th>
-                  <th>Đơn lên</th>
-                  <th>Chưa hủy</th>
-                  <th>Doanh số</th>
-                  <th>Phí ship thu khách</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.byChannel.map((r) => {
-                  const placed: Cell = { metric: "placed", dimension: "channel", key: r.channel };
-                  const active: Cell = { metric: "placed_active", dimension: "channel", key: r.channel };
-                  return (
-                    <tr key={r.channel}>
-                      <td>{channelName(r.channel)}</td>
-                      <td>
-                        <NumCell n={r.placed.orders} text={count(r.placed.orders)} cell={placed} />
-                      </td>
-                      <CountMoneyTds orders={r.active.orders} goods={r.active.goodsAmount} cell={active} />
-                      <MoneyTd v={r.active.shippingFeeCharged} />
-                    </tr>
-                  );
-                })}
-                <tr className="is-total">
-                  <td>Tổng</td>
-                  <td>{count(d.placed.orders)}</td>
-                  <td>{count(d.active.orders)}</td>
-                  <MoneyTd v={d.active.goodsAmount} />
-                  <MoneyTd v={d.active.shippingFeeCharged} />
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <DataTable<SalesDashboardChannelRow>
+            caption="Theo kênh"
+            columns={channelColumns(d)}
+            rows={d.byChannel}
+            rowKey={(r) => r.channel}
+          />
           {d.byChannel.some((r) => r.channel === "unknown") && (
             <p className="xs muted">
               &quot;Không xác định&quot; là đơn thiếu kênh (dữ liệu cũ, lỗi nhập); không tự gán vào Facebook.
@@ -276,50 +337,7 @@ function Overview({ d, period, at }: BodyProps) {
       {d.byDay.length > 0 && (
         <div className="stack-sm">
           <h3>Theo ngày</h3>
-          <div className="rt-frame scroll-x">
-            <table className="rt" aria-label="Theo ngày">
-              <thead>
-                <tr>
-                  <th>Ngày</th>
-                  <th className="l">Doanh số</th>
-                  <th>Chưa hủy</th>
-                  <th>Doanh số</th>
-                  <th>Thành công</th>
-                  <th>Doanh số thành công</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.byDay.map((r) => {
-                  const pct = maxDay === 0 ? 0 : Math.round((r.active.goodsAmount * 100) / maxDay);
-                  const base = { dimension: "day", key: r.day } as const;
-                  const active: Cell = { metric: "placed_active", ...base };
-                  const done: Cell = { metric: "delivered", basis: completed, ...base };
-                  return (
-                    <tr key={r.day}>
-                      <td>
-                        <span>{dayLabel(r.day)}</span> <span className="muted">{weekday(r.day)}</span>
-                      </td>
-                      <td className="l">
-                        <div className="bar is-day">
-                          <i style={{ width: `${String(pct)}%` }} />
-                        </div>
-                      </td>
-                      <CountMoneyTds orders={r.active.orders} goods={r.active.goodsAmount} cell={active} />
-                      <CountMoneyTds orders={r.delivered.orders} goods={r.delivered.goodsAmount} cell={done} />
-                    </tr>
-                  );
-                })}
-                <tr className="is-total">
-                  <td>Tổng</td>
-                  <td className="l" />
-                  <td>{count(d.active.orders)}</td>
-                  <MoneyTd v={d.active.goodsAmount} />
-                  <td>{count(d.delivered.orders)}</td>
-                  <MoneyTd v={d.delivered.goodsAmount} />
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <DataTable<SalesDashboardDayRow> caption="Theo ngày" columns={dayColumns(d)} rows={d.byDay} rowKey={(r) => r.day} />
           <p className="xs muted">
             Đơn chưa hủy, doanh số theo ngày lên đơn; thành công theo ngày hoàn tất. Thanh dài nhất = ngày có doanh số
             lớn nhất của kỳ.
@@ -332,6 +350,9 @@ function Overview({ d, period, at }: BodyProps) {
 
 export function Dashboard() {
   const [sp, setSp] = useSearchParams();
+  const access = useReportAccess();
+  // Chưa biết quyền (me đang tải) thì chưa gọi báo cáo; không có quyền xem doanh số thì chỉ có khối Việc cần làm (HV13).
+  const canSales = access.known && access.can("report.sales.read");
   const today = vnToday(new Date());
   const period = parsePeriod(sp, today);
   const bad = periodError(period, today);
@@ -344,7 +365,7 @@ export function Dashboard() {
     load: () => unwrap(getSalesDashboard({ query: params })),
     parse: (v) => (isDashboard(v) ? v : null),
     refreshMs: REFRESH_MS,
-    enabled: bad === null,
+    enabled: bad === null && canSales,
   });
   const exp = useExportRun({ report: "dashboard", params, title: `Tổng quan ${periodText(period.from, period.to)}` });
 
@@ -369,84 +390,72 @@ export function Dashboard() {
     setSp(next);
   };
 
-  const showPanel = open !== null && rep.phase === "ready";
+  const showPanel = canSales && open !== null && rep.phase === "ready";
   return (
     <ReportsPage
       title="Tổng quan"
-      sub={SUB}
+      sub={canSales ? SUB : "Việc cần làm ngay của bạn."}
       salesScope
       actions={
-        <>
-          <button
-            type="button"
-            className="btn btn-quiet"
-            disabled={loading || bad !== null || rep.phase === "background"}
-            onClick={rep.reload}
-          >
-            Tải lại
-          </button>
-          <ExportButton exp={exp} disabled={loading || bad !== null} />
-        </>
+        canSales ? (
+          <>
+            <Button
+              variant="text"
+              disabled={loading || bad !== null || rep.phase === "background"}
+              onClick={rep.reload}
+            >
+              Tải lại
+            </Button>
+            <ExportButton exp={exp} disabled={loading || bad !== null} />
+          </>
+        ) : undefined
       }
     >
       <ExportNotice exp={exp} />
       <div className={showPanel ? "dd is-open" : "dd"}>
         <div className="rep-main stack">
-          <PeriodPicker
-            key={`${period.preset}|${period.from}|${period.to}`}
-            value={period}
-            today={today}
-            onChange={onPeriod}
-            disabled={loading}
-          />
-          {loading && (
-            <div className="box box-info stack-sm">
-              <b>Đang tải số liệu…</b>
-            </div>
-          )}
-          {rep.phase === "error" && (
-            <div className="box box-err stack-sm">
-              <b>Không tải được báo cáo.</b>
-              <p className="small">{rep.message}</p>
-              <div className="row">
-                <button type="button" className="btn btn-line" onClick={rep.reload}>
-                  Thử lại
-                </button>
-              </div>
-            </div>
-          )}
-          {rep.phase === "background" && (
+          <TodoBlock />
+          {canSales && (
             <>
-              <RunNotice
-                text={TEXT_BACKGROUND}
-                action={
-                  <Link className="btn btn-line" to={EXPORTS_PATH}>
-                    Tệp xuất
-                  </Link>
-                }
+              <PeriodPicker
+                key={`${period.preset}|${period.from}|${period.to}`}
+                value={period}
+                today={today}
+                onChange={onPeriod}
+                disabled={loading}
               />
-              {rep.message !== null && (
-                <div className="box box-err stack-sm">
-                  <b>{rep.message}</b>
-                  <div className="row">
-                    <button type="button" className="btn btn-line" onClick={rep.retryRun}>
-                      Thử lại
-                    </button>
-                  </div>
-                </div>
+              {loading && <Notice tone="info" title="Đang tải số liệu…" />}
+              {rep.phase === "error" && (
+                <Notice tone="err" title="Không tải được báo cáo." action={{ label: "Thử lại", onClick: rep.reload }}>
+                  {rep.message}
+                </Notice>
+              )}
+              {rep.phase === "background" && (
+                <>
+                  <RunNotice
+                    text={TEXT_BACKGROUND}
+                    action={
+                      <Button size="sm" to={EXPORTS_PATH}>
+                        Tệp xuất
+                      </Button>
+                    }
+                  />
+                  {rep.message !== null && (
+                    <Notice tone="err" title={rep.message} action={{ label: "Thử lại", onClick: rep.retryRun }} />
+                  )}
+                </>
+              )}
+              {rep.phase === "failed" && (
+                <Notice tone="err" title={rep.message ?? undefined}>
+                  Thử kỳ ngắn hơn (ví dụ một tháng), rồi bấm Tải lại.
+                </Notice>
+              )}
+              {rep.phase === "ready" && rep.data !== null && rep.updatedAt !== null && (
+                <CellContext value={actions}>
+                  <Overview d={rep.data} period={period} at={rep.updatedAt} />
+                </CellContext>
               )}
             </>
-          )}
-          {rep.phase === "failed" && (
-            <div className="box box-err stack-sm">
-              <b>{rep.message}</b>
-              <p className="small">Thử kỳ ngắn hơn (ví dụ một tháng), rồi bấm Tải lại.</p>
-            </div>
-          )}
-          {rep.phase === "ready" && rep.data !== null && rep.updatedAt !== null && (
-            <CellContext value={actions}>
-              <Overview d={rep.data} period={period} at={rep.updatedAt} />
-            </CellContext>
           )}
         </div>
         {showPanel && (

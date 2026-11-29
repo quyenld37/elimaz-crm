@@ -162,22 +162,47 @@
   }
 }
 
-/* Khối "Chờ xử lý": số hiện tại, không theo kỳ (viền đậm để khác ô theo kỳ). */
-.rp .now {
+/* Khối "Việc cần làm ngay" (HV12): số hiện tại, không theo kỳ (viền đậm để khác ô theo kỳ). */
+.rp .todo {
   border: 1px solid var(--ink);
   border-radius: var(--r-box);
   padding: var(--space-md);
-  display: grid;
-  gap: var(--space-sm);
   min-width: 0;
 }
-.rp .now .kpis {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.rp .todo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.rp .todo-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.rp .todo-list li:last-child {
+  border-bottom: 0;
 }
 @media (max-width: 759px) {
-  .rp .now {
+  .rp .todo {
     padding: var(--space-sm) 12px;
   }
+}
+
+/* So kỳ trước trong ô số: tốt đậm, xấu đỏ (chỉ dùng màu đã có). */
+.rp .kpi .delta {
+  font-size: 12px;
+  color: var(--muted);
+}
+.rp .kpi .delta-good {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rp .kpi .delta-bad {
+  color: var(--buy);
+  font-weight: 600;
 }
 
 /* Chọn kỳ: các nút .toggle cùng hai ô ngày khi chọn Tùy chọn. */
@@ -379,4 +404,10 @@
 .rp .ms .ms-actions {
   justify-content: flex-end;
   padding: 8px 0;
+}
+
+/* HV21 (Task 574): tên báo cáo dưới hàng thẻ của trang Báo cáo. */
+.rp .rp-tab-title {
+  font-size: 16px;
+  margin: 0;
 }

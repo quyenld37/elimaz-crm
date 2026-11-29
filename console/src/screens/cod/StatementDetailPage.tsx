@@ -12,7 +12,8 @@ import {
   type CodStatementDetail,
   type CodStatementLine,
 } from "../../api";
-import { errorMessage, unwrap } from "../../app/errors";
+import { unwrap } from "../../app/errors";
+import { DataTable, ErrorState, LoadingState, Notice, PageHeader, Tabs, type DataColumn } from "../../ui";
 import { detailKey, entityMeta, usePerms } from "./codData";
 import {
   COD_TOPIC,
@@ -45,101 +46,59 @@ interface Frozen {
   at: number;
 }
 
-function LineRow({ l }: { l: CodStatementLine }) {
-  const diff = l.diffAmount;
-  return (
-    <tr className={l.matchStatus === "amount_mismatch" ? "is-err" : undefined}>
-      <td className="lead">
-        <span className="who-c">
-          <span className="num bold">{l.trackingCode}</span>
-          <span className="xs muted">{`Dòng ${String(l.lineNo)}`}</span>
-        </span>
-      </td>
-      <td data-label="Đơn">
-        {l.orderId === undefined ? (
-          <span className="muted">—</span>
-        ) : (
-          <Link className="cell-a num" to={`/don/${l.orderId}`}>
-            {l.orderCode ?? "Đơn"}
-          </Link>
-        )}
-      </td>
-      <td data-label="Hãng thu" className="r">
-        <span className="money">{formatMoney(l.codAmount)}</span>
-      </td>
-      <td data-label="CRM chờ" className="r">
-        {l.expectedAmount === undefined ? (
-          <span className="muted">—</span>
-        ) : (
-          <span className="money">{formatMoney(l.expectedAmount)}</span>
-        )}
-      </td>
-      <td data-label="Lệch" className="r">
-        {diff === undefined ? (
-          <span className="muted">—</span>
-        ) : (
-          <span className={diff < 0 ? "money err-text" : "money"}>{signedMoney(diff)}</span>
-        )}
-      </td>
-      <td data-label="Phí hãng" className="r">
-        <span className="money">{feeMoney(l.feeAmount + l.otherFee)}</span>
-      </td>
-    </tr>
+const orderCell = (l: CodStatementLine) =>
+  l.orderId === undefined ? (
+    <span className="muted">—</span>
+  ) : (
+    <Link className="cell-a num" to={`/don/${l.orderId}`}>
+      {l.orderCode ?? "Đơn"}
+    </Link>
   );
-}
+const optionalMoney = (n: number | undefined) =>
+  n === undefined ? <span className="muted">—</span> : <span className="money">{formatMoney(n)}</span>;
 
-function LinesTable({ group, lines, count }: { group: CodMatchStatus; lines: CodStatementLine[]; count: number }) {
-  if (lines.length === 0) return <p className="small muted">Nhóm này không có dòng nào.</p>;
-  if (group === "external") {
-    return (
-      <div className="tbl-frame">
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th>{`Ngoài hệ thống (${String(lines.length)} trong ${String(count)} dòng)`}</th>
-              <th className="r">Hãng thu</th>
-              <th>Ghi chú</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((l) => (
-              <tr key={l.id} className="is-muted">
-                <td className="lead num">{l.trackingCode}</td>
-                <td data-label="Hãng thu" className="r">
-                  <span className="money">{formatMoney(l.codAmount)}</span>
-                </td>
-                <td data-label="Ghi chú">
-                  <span className="small">Không có vận đơn này trong CRM (đơn Nhanh cũ) · không tính vào số liệu</span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  }
-  return (
-    <div className="tbl-frame">
-      <table className="tbl">
-        <thead>
-          <tr>
-            <th>Dòng · mã vận đơn</th>
-            <th>Đơn</th>
-            <th className="r">Hãng thu</th>
-            <th className="r">CRM chờ</th>
-            <th className="r">Lệch</th>
-            <th className="r">Phí hãng</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((l) => (
-            <LineRow key={l.id} l={l} />
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+const LINE_COLUMNS: DataColumn<CodStatementLine>[] = [
+  {
+    key: "line",
+    header: "Dòng · mã vận đơn",
+    cell: (l) => (
+      <span className="who-c">
+        <span className="num bold">{l.trackingCode}</span>
+        <span className="xs muted">{`Dòng ${String(l.lineNo)}`}</span>
+      </span>
+    ),
+  },
+  { key: "order", header: "Đơn", cell: orderCell },
+  { key: "cod", header: "Hãng thu", align: "right", cell: (l) => <span className="money">{formatMoney(l.codAmount)}</span> },
+  { key: "expected", header: "CRM chờ", align: "right", cell: (l) => optionalMoney(l.expectedAmount) },
+  {
+    key: "diff",
+    header: "Lệch",
+    align: "right",
+    cell: (l) =>
+      l.diffAmount === undefined ? (
+        <span className="muted">—</span>
+      ) : (
+        <span className={l.diffAmount < 0 ? "money err-text" : "money"}>{signedMoney(l.diffAmount)}</span>
+      ),
+  },
+  {
+    key: "fee",
+    header: "Phí hãng",
+    align: "right",
+    cell: (l) => <span className="money">{feeMoney(l.feeAmount + l.otherFee)}</span>,
+  },
+];
+
+const EXTERNAL_COLUMNS: DataColumn<CodStatementLine>[] = [
+  { key: "tracking", header: "Ngoài hệ thống", cell: (l) => <span className="num bold">{l.trackingCode}</span> },
+  { key: "cod", header: "Hãng thu", align: "right", cell: (l) => <span className="money">{formatMoney(l.codAmount)}</span> },
+  {
+    key: "note",
+    header: "Ghi chú",
+    cell: () => <span className="small">Không có vận đơn này trong CRM (đơn Nhanh cũ) · không tính vào số liệu</span>,
+  },
+];
 
 export function StatementDetailPage() {
   const id = useParams().id ?? "";
@@ -179,11 +138,14 @@ export function StatementDetailPage() {
     return (
       <div className="cod">
         {head.isError ? (
-          <div className="box box-err" role="alert">
-            {errorMessage(head.error)}
-          </div>
+          <ErrorState
+            error={head.error}
+            onRetry={() => {
+              void head.refetch();
+            }}
+          />
         ) : (
-          <p className="muted">Đang tải…</p>
+          <LoadingState active label="Đang tải bảng kê" kind="lines" />
         )}
       </div>
     );
@@ -201,15 +163,8 @@ export function StatementDetailPage() {
 
   return (
     <div className="cod">
-      <div className="page-h">
-        <div>
-          <p className="crumb">
-            Tiền / <Link to="/cod/statements">Đối soát COD</Link>
-          </p>
-          <h1>Bảng kê COD</h1>
-        </div>
-      </div>
-      <div className="card stack">
+      <PageHeader title="Bảng kê COD" crumbs={[{ label: "Tiền COD" }, { label: "Đối soát COD", to: "/cod/statements" }, { label: "Bảng kê COD" }]} />
+      <div className="stack">
         <div className="row-between">
           <div>
             <h2>{period === "—" ? accountTitle(st) : `${accountTitle(st)} · ${period}`}</h2>
@@ -229,80 +184,66 @@ export function StatementDetailPage() {
           <StatusCell st={st} />
         </div>
         {st.status === "parse_failed" && (
-          <div className="box box-err small" role="alert">
-            <b>{`Tệp lỗi: ${parseErrorText(st.parseError)}.`}</b> {parseErrorHelp(st.parseError)}
-          </div>
+          <Notice tone="err" title={`Tệp lỗi: ${parseErrorText(st.parseError)}.`}>
+            {parseErrorHelp(st.parseError)}
+          </Notice>
         )}
         {!working && st.status !== "parse_failed" && (
           <>
-            <div className="grps">
-              {visibleGroups(totals).map((g) => {
+            <Tabs
+              label="Nhóm dòng"
+              value={group}
+              tabs={visibleGroups(totals).map((g) => {
                 const t = totalOf(totals, g.status);
-                return (
-                  <Link
-                    key={g.status}
-                    className={g.tone === undefined ? "grp" : `grp is-${g.tone}`}
-                    to={`?nhom=${g.status}`}
-                    aria-current={g.status === group ? "true" : undefined}
-                    aria-disabled={frozen === null ? undefined : "true"}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      // Đang giữ bản cũ sau 409: chỉ có dòng của nhóm đang xem, không đổi nhóm tới khi Tải lại.
-                      if (frozen === null) setParams({ nhom: g.status }, { replace: true });
-                    }}
-                  >
-                    <span className="small">{`${g.label} · ${String(t.count)} dòng`}</span>
-                    <span className="money">{formatMoney(t.codAmount)}</span>
-                    {g.note !== undefined && <span className="xs muted">{g.note}</span>}
-                  </Link>
-                );
+                return {
+                  key: g.status,
+                  label: `${g.label} · ${String(t.count)} dòng · ${formatMoney(t.codAmount)}`,
+                  // Đang giữ bản cũ sau 409: chỉ có dòng của nhóm đang xem, không đổi nhóm tới khi Tải lại.
+                  disabled: frozen !== null && g.status !== group,
+                };
               })}
-            </div>
-            {lines.isError && frozen === null ? (
-              <div className="box box-err" role="alert">
-                {errorMessage(lines.error)}
-              </div>
-            ) : lines.isPending && frozen === null ? (
-              <p className="muted">Đang tải…</p>
-            ) : (
-              <>
-                <LinesTable group={group} lines={shownLines} count={totalOf(totals, group).count} />
-                <div className="more">
-                  <span>
-                    {`Nhóm ${groupOf(group).label} ${String(totalOf(totals, group).count)} dòng · hiện ${String(shownLines.length)}`}
-                  </span>
-                  {frozen === null && lines.hasNextPage && (
-                    <button
-                      type="button"
-                      className="btn btn-line"
-                      disabled={lines.isFetchingNextPage}
-                      onClick={() => {
+              onChange={(k) => {
+                if (frozen === null && isGroup(k)) setParams({ nhom: k }, { replace: true });
+              }}
+            />
+            {groupOf(group).note !== undefined && <p className="xs muted">{groupOf(group).note}</p>}
+            <DataTable
+              caption={`Dòng bảng kê nhóm ${groupOf(group).label}`}
+              columns={group === "external" ? EXTERNAL_COLUMNS : LINE_COLUMNS}
+              rows={frozen === null && !lines.isSuccess ? undefined : shownLines}
+              rowKey={(l) => l.id}
+              loading={lines.isPending && frozen === null}
+              loadingLabel="Đang tải dòng bảng kê"
+              error={lines.isError && frozen === null ? lines.error : undefined}
+              onRetry={() => {
+                void lines.refetch();
+              }}
+              empty={{ title: "Nhóm này không có dòng nào." }}
+              more={
+                frozen === null
+                  ? {
+                      shown: shownLines.length,
+                      total: totalOf(totals, group).count,
+                      hasMore: lines.hasNextPage,
+                      noun: "dòng",
+                      step: PAGE,
+                      loading: lines.isFetchingNextPage,
+                      onMore: () => {
                         void lines.fetchNextPage();
-                      }}
-                    >
-                      Tải thêm
-                    </button>
-                  )}
-                  <span>Lệch tiền tính bằng hãng thu − CRM chờ</span>
-                </div>
-              </>
-            )}
+                      },
+                    }
+                  : undefined
+              }
+            />
+            <p className="hint">Lệch tiền tính bằng hãng thu − CRM chờ</p>
           </>
         )}
         {frozen !== null && (
-          <div className="box box-err" role="alert">
-            <b>{TEXT_CHANGED}</b>{" "}
-            <span className="small">
-              {`Chưa ghi gì từ lần bấm của bạn. Số trên màn là bản bạn đang xem lúc ${
-                timeDay(new Date(frozen.at).toISOString()).split(" · ")[0] ?? ""
-              }.`}
-            </span>
-            <div className="row" style={{ marginTop: 8 }}>
-              <button type="button" className="btn btn-line" onClick={reload}>
-                Tải lại
-              </button>
-            </div>
-          </div>
+          <Notice tone="err" title={TEXT_CHANGED} action={{ label: "Tải lại", onClick: reload }}>
+            {`Chưa ghi gì từ lần bấm của bạn. Số trên màn là bản bạn đang xem lúc ${
+              timeDay(new Date(frozen.at).toISOString()).split(" · ")[0] ?? ""
+            }.`}
+          </Notice>
         )}
         {canConfirm && (
           <ConfirmBar

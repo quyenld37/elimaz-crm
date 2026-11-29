@@ -9,7 +9,7 @@ import { Link } from "react-router";
 import { listRefundObligations, type RefundObligation } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { Paged, usePaged } from "../cod/Paged";
+import { PagedTable, usePaged } from "../cod/Paged";
 import { usePerms } from "../don/orderData";
 import { formatMoney } from "../products/productRules";
 import { Act } from "../shipping/CreateStateBanner";
@@ -70,83 +70,83 @@ export function RefundObligationsPage() {
           ))}
         </div>
       </div>
-      <Paged
+      <PagedTable<RefundObligation>
         paged={paged}
+        caption="Nghĩa vụ hoàn"
+        rowKey={(o) => o.id}
         emptyTitle="Không có nghĩa vụ hoàn nào ở mục này."
         emptyText="Hủy đơn đã thu tiền, kho nhận hàng khách trả, đổi hàng dư tiền sẽ mở nghĩa vụ ở đây."
-        countText={(n) => `${String(n)} nghĩa vụ`}
-      >
-        <div className="tbl-frame">
-          <table className="tbl cod-t">
-            <thead>
-              <tr>
-                <th>Đơn</th>
-                <th>Nguồn</th>
-                <th className="r">Phải hoàn</th>
-                <th className="r">Đã chi</th>
-                <th>Trạng thái</th>
-                <th>
-                  <span className="sr">Thao tác</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {paged.rows.map((o) => {
-                const st = obligationState(o);
-                return (
-                  <tr key={o.id}>
-                    <td className="lead">
-                      <Link className="cell-a num bold" to={`/don/${o.orderId}`}>
-                        {o.orderCode ?? "Đơn"}
-                      </Link>
-                    </td>
-                    <td data-label="Nguồn">{SOURCE_TEXT[o.source]}</td>
-                    <td data-label="Phải hoàn" className="r">
-                      <span className="money">{formatMoney(o.amount)}</span>
-                    </td>
-                    <td data-label="Đã chi" className="r">
-                      <span className="money">{formatMoney(o.paidAmount)}</span>
-                    </td>
-                    <td data-label="Trạng thái">
-                      <span className={chipOf(o)}>{st.chip}</span>
-                      {o.status !== "paid" && <span className="xs muted wrap-any">{` ${st.note}`}</span>}
-                    </td>
-                    <td className="c-act">
-                      {o.status === "open" && (
-                        <div className="row">
-                          {canPay && (
-                            <button
-                              type="button"
-                              className="btn btn-line"
-                              onClick={() => {
-                                setOpen({ kind: "pay", ob: o });
-                              }}
-                            >
-                              Ghi phiếu chi
-                            </button>
-                          )}
-                          <Act reason={loaded && !canWaive ? "Chỉ Chủ được miễn hoàn" : null}>
-                            <button
-                              type="button"
-                              className="btn btn-quiet"
-                              disabled={!canWaive}
-                              onClick={() => {
-                                setOpen({ kind: "waive", ob: o });
-                              }}
-                            >
-                              Miễn hoàn
-                            </button>
-                          </Act>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </Paged>
+        noun="nghĩa vụ"
+        columns={[
+          {
+            key: "order",
+            header: "Đơn",
+            cell: (o) => (
+              <Link className="cell-a num bold" to={`/don/${o.orderId}`}>
+                {o.orderCode ?? "Đơn"}
+              </Link>
+            ),
+          },
+          { key: "source", header: "Nguồn", cell: (o) => SOURCE_TEXT[o.source] },
+          {
+            key: "amount",
+            header: "Phải hoàn",
+            align: "right",
+            cell: (o) => <span className="money">{formatMoney(o.amount)}</span>,
+          },
+          {
+            key: "paid",
+            header: "Đã chi",
+            align: "right",
+            cell: (o) => <span className="money">{formatMoney(o.paidAmount)}</span>,
+          },
+          {
+            key: "state",
+            header: "Trạng thái",
+            cell: (o) => {
+              const st = obligationState(o);
+              return (
+                <>
+                  <span className={chipOf(o)}>{st.chip}</span>
+                  {o.status !== "paid" && <span className="xs muted wrap-any">{` ${st.note}`}</span>}
+                </>
+              );
+            },
+          },
+          {
+            key: "act",
+            header: <span className="sr">Thao tác</span>,
+            cell: (o) =>
+              o.status === "open" ? (
+                <div className="row">
+                  {canPay && (
+                    <button
+                      type="button"
+                      className="btn btn-line"
+                      onClick={() => {
+                        setOpen({ kind: "pay", ob: o });
+                      }}
+                    >
+                      Ghi phiếu chi
+                    </button>
+                  )}
+                  <Act reason={loaded && !canWaive ? "Chỉ Chủ được miễn hoàn" : null}>
+                    <button
+                      type="button"
+                      className="btn btn-quiet"
+                      disabled={!canWaive}
+                      onClick={() => {
+                        setOpen({ kind: "waive", ob: o });
+                      }}
+                    >
+                      Miễn hoàn
+                    </button>
+                  </Act>
+                </div>
+              ) : null,
+          },
+        ]}
+      />
       <p className="hint">
         Nghĩa vụ chỉ đóng khi đã chi đủ hoặc được miễn kèm lý do; chi một phần thì nghĩa vụ vẫn mở.
       </p>

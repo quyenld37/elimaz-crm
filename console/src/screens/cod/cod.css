@@ -95,7 +95,7 @@
 }
 
 /* Hộp nhập: ô kéo thả, tệp đã tải lên. */
-.cod-dlg .drop {
+.cod-drop {
   border: 1px dashed var(--edge);
   border-radius: var(--r-box);
   padding: var(--space-lg);
@@ -105,10 +105,10 @@
   justify-items: center;
   background: var(--paper);
 }
-.cod-dlg .drop.is-over {
+.cod-drop.is-over {
   border-color: var(--ink);
 }
-.cod-dlg .oitem {
+.cod-oitem {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -117,7 +117,21 @@
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
 }
-.cod-dlg .oitem .grow {
+.cod-oitem .grow {
   min-width: 140px;
   overflow-wrap: anywhere;
+}
+
+/* Thanh Chốt bảng kê: hộp thông tin, nút chính ngay dưới. */
+.cod .confirm-bar {
+  display: grid;
+  gap: var(--space-sm);
+}
+.cod .confirm-act {
+  display: flex;
+  justify-content: flex-end;
+}
+.dup-act {
+  display: block;
+  margin-top: var(--space-sm);
 }

@@ -218,11 +218,11 @@ async function codApi(api: FakeApi, overdue: CodOverdue[] = OVERDUE) {
 const shot = (page: Page, name: string, w: number) =>
   page.screenshot({ path: `test-results/cod-${name}-${String(w)}.png`, fullPage: true });
 
-/** Mọi ô tiền nằm trọn trong ô bảng hay ô nhóm chứa nó (kể cả 9 chữ số). */
+/** Mọi ô tiền nằm trọn trong ô bảng hay thẻ nhóm chứa nó (kể cả 9 chữ số). */
 async function moneyInside(page: Page) {
   const bad = await page.evaluate(() =>
     [...document.querySelectorAll(".money")].flatMap((m) => {
-      const box = m.closest("td, .grp, p, .box");
+      const box = m.closest("td, .ui-tabs, p, .ui-notice");
       if (box === null) return [];
       const a = m.getBoundingClientRect();
       const b = box.getBoundingClientRect();
@@ -237,7 +237,7 @@ forEachViewport((vp) => {
     await codApi(api);
     await page.goto("/cod/statements");
     await expect(page.getByText('Thiếu cột "Tiền thu hộ"')).toBeVisible();
-    await expect(page.getByRole("progressbar", { name: "Đang phân tích" })).toBeVisible();
+    await expect(page.getByText("Đang phân tích").first()).toBeVisible();
     await noHorizontalScroll(page);
     await moneyInside(page);
     await shot(page, "danh-sach", vp.width);
@@ -264,7 +264,7 @@ forEachViewport((vp) => {
     await codApi(api);
     await page.goto(`/cod/statements/${id(3)}`);
     await expect(page.getByRole("link", { name: "DH0001101" })).toBeVisible();
-    await expect(page.getByText("Không tính vào số liệu")).toBeVisible();
+    await expect(page.getByRole("tab", { name: /^Ngoài hệ thống/ })).toBeVisible();
     await noHorizontalScroll(page);
     await moneyInside(page);
     await shot(page, "chi-tiet", vp.width);
@@ -295,7 +295,7 @@ test.describe("360 × 800", () => {
     await moneyInside(page);
     await shot(page, "chi-tiet", 360);
     await page.goto("/cod/overdue");
-    await expect(page.getByText("Không có đơn quá hạn chưa có tiền")).toBeVisible();
+    await expect(page.getByText("Không có đơn chưa chuyển tiền")).toBeVisible();
     await noHorizontalScroll(page);
   });
 });

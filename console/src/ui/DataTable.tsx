@@ -1,7 +1,8 @@
 // Bảng dữ liệu duy nhất của CRM (Task 569, mockup bộ component mục 4): sắp xếp, chọn nhiều, ⋯ mỗi dòng, tải thêm, đủ
 // trạng thái tải / trống / lỗi. Đầu bảng dính khi cuộn; tên dài cắt "…" một dòng; cột số canh phải. Tải lại khi đã có
 // dữ liệu thì giữ bảng cũ, có thanh mảnh chạy trên đầu và khóa mọi thao tác (không ghi chồng).
-import { useId, type ReactNode } from "react";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { ActionMenu, type ActionMenuItem } from "./ActionMenu";
 import { Button } from "./Button";
 import { Checkbox } from "./Choice";
@@ -63,15 +64,53 @@ export interface DataTableProps<T> {
   filteredText?: ReactNode;
   onClearFilters?: () => void;
   more?: DataTableMore;
+  /** Bảng rất dài (hàng trăm dòng): chỉ dựng dòng đang thấy (cộng `overscan` mỗi phía), hai dòng đệm giữ chiều cao.
+   * Mọi dòng phải cao cố định `rowHeight` (tên dài cắt "…"). Cuộn tới dòng cuối thì gọi `onNearEnd`. */
+  virtual?: { rowHeight: number; overscan?: number; onNearEnd?: () => void };
 }
 
 const SKELETON_ROWS = 3;
 
+interface Win {
+  items: readonly { index: number; start: number; end: number }[];
+  margin: number;
+  total: number;
+  bodyRef: (el: HTMLTableSectionElement | null) => void;
+}
+
+/** Khung cuộn ảo: hook của virtualizer chỉ chạy khi bảng khai `virtual` (bảng thường không đụng cuộn trang). */
+function VirtualHost<T>(p: DataTableProps<T>) {
+  const virt = p.virtual;
+  const [margin, setMargin] = useState(0);
+  const bodyRef = useCallback((el: HTMLTableSectionElement | null) => {
+    if (el !== null) setMargin(el.getBoundingClientRect().top + window.scrollY);
+  }, []);
+  const count = p.rows?.length ?? 0;
+  const v = useWindowVirtualizer({
+    count,
+    estimateSize: () => virt?.rowHeight ?? 0,
+    overscan: virt?.overscan ?? 8,
+    scrollMargin: margin,
+  });
+  const items = v.getVirtualItems();
+  const lastIndex = items.at(-1)?.index ?? -1;
+  const onNearEnd = virt?.onNearEnd;
+  useEffect(() => {
+    if (onNearEnd !== undefined && count > 0 && lastIndex >= count - 1) onNearEnd();
+  }, [onNearEnd, lastIndex, count]);
+  return <DataTableView {...p} win={{ items, margin, total: v.getTotalSize(), bodyRef }} />;
+}
+
 export function DataTable<T>(p: DataTableProps<T>) {
+  return p.virtual === undefined ? <DataTableView {...p} /> : <VirtualHost {...p} />;
+}
+
+function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
   const base = useId();
   const locked = p.refreshing === true;
   const hasError = p.error !== undefined && p.error !== null;
-
+  const virt = p.virtual;
+  const win = p.win;
   if (hasError) return <ErrorState error={p.error} title="Không tải được danh sách" onRetry={p.onRetry} />;
   if (p.rows === undefined) {
     if (p.loading !== true) return null;
@@ -97,11 +136,23 @@ export function DataTable<T>(p: DataTableProps<T>) {
     );
   }
 
-  const rows = p.rows;
+  const all = p.rows;
+  const rows =
+    win === undefined
+      ? all
+      : win.items.flatMap((it) => {
+          const r = all.at(it.index);
+          return r === undefined ? [] : [r];
+        });
+  const vFirst = win?.items.at(0);
+  const vLast = win?.items.at(-1);
+  const padTop = win === undefined || vFirst === undefined ? 0 : vFirst.start - win.margin;
+  const padBottom = win === undefined || vLast === undefined ? 0 : win.total - (vLast.end - win.margin);
+  const cols = p.columns.length + (p.selection ? 1 : 0) + (p.rowActions ? 1 : 0);
   const sel = p.selection;
-  const keys = rows.map(p.rowKey);
+  const keys = all.map(p.rowKey);
   const chosen = sel ? keys.filter((k) => sel.selected.has(k)).length : 0;
-  const allOn = rows.length > 0 && chosen === rows.length;
+  const allOn = all.length > 0 && chosen === all.length;
   const hasFooter = p.columns.some((c) => c.footer !== undefined);
   const toggleAll = (on: boolean) => {
     if (!sel) return;
@@ -123,7 +174,9 @@ export function DataTable<T>(p: DataTableProps<T>) {
   return (
     <div className="ui-dt-wrap">
       {locked && <div className="ui-dt-bar" aria-hidden="true" />}
-      <div className="ui-dt-scroll">
+      {/* Bảng ảo cuộn theo cửa sổ (useWindowVirtualizer): khung không được tự cuộn dọc, nếu không bộ ảo hóa không thấy
+          cuộn và chỉ dựng vài chục dòng đầu (reviewer gộp Task 574). */}
+      <div className={win === undefined ? "ui-dt-scroll" : "ui-dt-scroll ui-dt-scroll-win"}>
         <table className="ui-dt" aria-label={p.caption} aria-busy={locked ? true : undefined}>
           <thead>
             <tr>
@@ -175,12 +228,17 @@ export function DataTable<T>(p: DataTableProps<T>) {
               )}
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={win?.bodyRef}>
+            {padTop > 0 && (
+              <tr className="ui-dt-pad" aria-hidden="true">
+                <td colSpan={cols} style={{ height: padTop }} />
+              </tr>
+            )}
             {rows.map((row) => {
               const k = p.rowKey(row);
               const on = sel?.selected.has(k) === true;
               return (
-                <tr key={k} className={on ? "ui-dt-sel" : undefined}>
+                <tr key={k} className={on ? "ui-dt-sel" : undefined} style={virt ? { height: virt.rowHeight } : undefined}>
                   {sel && (
                     <td className="ui-dt-ck">
                       <span className="ui-dt-cell-ck">
@@ -219,6 +277,11 @@ export function DataTable<T>(p: DataTableProps<T>) {
                 </tr>
               );
             })}
+            {padBottom > 0 && (
+              <tr className="ui-dt-pad" aria-hidden="true">
+                <td colSpan={cols} style={{ height: padBottom }} />
+              </tr>
+            )}
           </tbody>
           {hasFooter && (
             <tfoot>

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ExportButton, ExportNotice } from "./ExportButton";
 import { PeriodPicker } from "./PeriodPicker";
 import { ReloadButton } from "./ReportBanners";
-import { ReportsPage } from "./ReportsLayout";
+import { ReportsPage, type ReportTab } from "./ReportsLayout";
 import type { ReportPeriod } from "./useReportPeriod";
 import type { ReportState } from "./useReport";
 import type { ExportRun } from "./useRunNotice";
@@ -12,6 +12,8 @@ import type { ExportRun } from "./useRunNotice";
 export interface SalesReportPageProps {
   title: string;
   sub: string;
+  /** Thẻ của báo cáo trong trang Báo cáo (HV21). */
+  tab: ReportTab;
   rep: Pick<ReportState<{ status: string }>, "phase" | "message" | "reload">;
   exp: ExportRun;
   /** Kỳ không hợp lệ: khóa Tải lại và Xuất Excel. */
@@ -19,11 +21,12 @@ export interface SalesReportPageProps {
   children: ReactNode;
 }
 
-export function SalesReportPage({ title, sub, rep, exp, periodBad, children }: SalesReportPageProps) {
+export function SalesReportPage({ title, sub, tab, rep, exp, periodBad, children }: SalesReportPageProps) {
   return (
     <ReportsPage
       title={title}
       sub={sub}
+      tab={tab}
       salesScope
       actions={
         <>

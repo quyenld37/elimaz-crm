@@ -208,3 +208,43 @@ describe("DataTable: tải thêm", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: /Tải thêm/u }).disabled).toBe(true);
   });
 });
+
+describe("DataTable: cuộn ảo", () => {
+  it("1.200 dòng: chỉ dựng phần đang thấy; hai dòng đệm giữ chiều cao; chưa cuộn thì chưa gọi onNearEnd", () => {
+    const many: Row[] = Array.from({ length: 1200 }, (_, i) => ({ id: `r${String(i)}`, name: `Mẫu ${String(i)}`, price: i }));
+    const near = vi.fn();
+    render(
+      <DataTable<Row>
+        caption="Dài"
+        columns={COLS}
+        rows={many}
+        rowKey={(r) => r.id}
+        virtual={{ rowHeight: 41, onNearEnd: near }}
+      />,
+    );
+    const n = screen.getAllByRole("row").length;
+    expect(n).toBeGreaterThan(1);
+    expect(n).toBeLessThan(100);
+    expect(screen.getByText("Mẫu 0")).toBeTruthy();
+    expect(screen.queryByText("Mẫu 1199")).toBeNull();
+    expect(near).not.toHaveBeenCalled();
+  });
+
+  it("bảng ảo cuộn theo cửa sổ: khung không tự cuộn dọc (không có giới hạn 70vh)", () => {
+    const many: Row[] = Array.from({ length: 300 }, (_, i) => ({ id: `r${String(i)}`, name: `Mẫu ${String(i)}`, price: i }));
+    const { container } = render(
+      <DataTable<Row> caption="Dài" columns={COLS} rows={many} rowKey={(r) => r.id} virtual={{ rowHeight: 41 }} />,
+    );
+    expect(container.querySelector(".ui-dt-scroll")?.classList.contains("ui-dt-scroll-win")).toBe(true);
+  });
+
+  it("bảng thường giữ khung cuộn riêng", () => {
+    const two: Row[] = [
+      { id: "a", name: "Mẫu A", price: 1 },
+      { id: "b", name: "Mẫu B", price: 2 },
+    ];
+    const { container } = render(<DataTable<Row> caption="Ngắn" columns={COLS} rows={two} rowKey={(r) => r.id} />);
+    expect(container.querySelector(".ui-dt-scroll")).not.toBeNull();
+    expect(container.querySelector(".ui-dt-scroll-win")).toBeNull();
+  });
+});
