@@ -128,6 +128,7 @@
   "src/screens/products/VariantGrid.tsx",
   "src/screens/reports/BestSellers.tsx",
   "src/screens/reports/CarriersReport.tsx",
+  "src/screens/reports/DiscountsReport.tsx",
   "src/screens/reports/Dashboard.tsx",
   "src/screens/reports/DrilldownPanel.tsx",
   "src/screens/reports/ExportButton.tsx",

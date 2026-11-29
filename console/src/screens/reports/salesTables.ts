@@ -8,6 +8,8 @@ import type {
   SalesBestSellersReport,
   SalesCarrierRow,
   SalesCarriersReport,
+  SalesDiscountRow,
+  SalesDiscountsReport,
   SalesOrdersReport,
   SalesOrdersRow,
 } from "../../api";
@@ -64,6 +66,34 @@ export function isCarriersReport(v: unknown): v is SalesCarriersReport {
     Array.isArray(v.rows) &&
     v.rows.every(isCarrierRow) &&
     isCarrierRow(v.totals)
+  );
+}
+
+function isDiscountRow(v: unknown): v is SalesDiscountRow {
+  return (
+    isRecord(v) &&
+    (v.kind === "coupon" || v.kind === "campaign" || v.kind === "manual") &&
+    isText(v.key) &&
+    isText(v.name) &&
+    isCount(v.orders) &&
+    allOk(v, ["goods", "discount"], isInt) &&
+    isCountOrNull(v.rateBp) &&
+    isIntOrNull(v.avgDiscount)
+  );
+}
+
+export function isDiscountsReport(v: unknown): v is SalesDiscountsReport {
+  return (
+    isRecord(v) &&
+    v.status === "ready" &&
+    hasPeriod(v) &&
+    Array.isArray(v.rows) &&
+    v.rows.every(isDiscountRow) &&
+    isRecord(v.totals) &&
+    allOk(v.totals, ["orders", "discountedOrders"], isCount) &&
+    allOk(v.totals, ["goods", "discount"], isInt) &&
+    isCountOrNull(v.totals.rateBp) &&
+    isIntOrNull(v.totals.avgDiscount)
   );
 }
 

@@ -3,5 +3,14 @@
 #   - {operationId: <id>, reason: "<lý do bằng lời nghiệp vụ>", approvedOn: YYYY-MM-DD}
 # Dòng thiếu một trong ba trường không được tính. Xóa dòng sau khi thay đổi đã gộp vào main (dòng còn lại sẽ cho
 # qua mọi thay đổi phá vỡ sau này của cùng operation).
-approved: []
+approved:
+  - {operationId: listCustomerExports, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
+  - {operationId: createCustomerExport, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
+  - {operationId: getCustomerExport, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
+  - {operationId: listInventoryReportRuns, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
+  - {operationId: createInventoryReportRun, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
+  - {operationId: getInventoryReportRun, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
+  - {operationId: listSalesReportRuns, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
+  - {operationId: createSalesReportRun, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
+  - {operationId: getSalesReportRun, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
 

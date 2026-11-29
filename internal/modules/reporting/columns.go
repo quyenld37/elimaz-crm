@@ -259,6 +259,45 @@ func carriersRows(ctx context.Context, tx pgx.Tx, s DataScope, p Params, emit fu
 	return nil
 }
 
+// ---------------------------------------------------------------- Chiết khấu
+
+func discountsColumns(Params) []xlsx.Column {
+	return []xlsx.Column{
+		col("Loại", xlsx.KindString), col("Mã / chiến dịch", xlsx.KindString), col("Tên", xlsx.KindString),
+		col("Số đơn", xlsx.KindInt), col("Tiền hàng", xlsx.KindMoney), col("Tiền giảm", xlsx.KindMoney),
+		col("Tỷ lệ chiết khấu", xlsx.KindString), col("Giảm TB mỗi đơn", xlsx.KindMoney),
+	}
+}
+
+// discountKindLabel là nhãn loại dòng của báo cáo chiết khấu.
+var discountKindLabel = map[string]string{ //nolint:gochecknoglobals // bảng hằng chỉ đọc
+	DiscountCoupon: "Mã giảm giá", DiscountCampaign: "Chiến dịch web", DiscountManual: "Giảm tay và khác",
+}
+
+func discountsRows(ctx context.Context, tx pgx.Tx, s DataScope, p Params, emit func([]xlsx.Cell) error) error {
+	dp, err := typed[DiscountsParams](p)
+	if err != nil {
+		return err
+	}
+	r, err := discountsReport(ctx, tx, s, *dp)
+	if err != nil {
+		return err
+	}
+	for _, row := range r.Rows {
+		if err := emit([]xlsx.Cell{
+			xlsx.Str(discountKindLabel[row.Kind]), xlsx.Str(row.Key), xlsx.Str(row.Name), xlsx.Int(row.Orders),
+			xlsx.Money(row.Goods), xlsx.Money(row.Discount), xlsx.Str(rateText(row.RateBp)), optMoney(row.AvgDiscount),
+		}); err != nil {
+			return err
+		}
+	}
+	t := r.Totals
+	return emit([]xlsx.Cell{
+		xlsx.Str(totalLabel), xlsx.Str(""), xlsx.Str(""), xlsx.Int(t.Orders), xlsx.Money(t.Goods), xlsx.Money(t.Discount),
+		xlsx.Str(rateText(t.RateBp)), optMoney(t.AvgDiscount),
+	})
+}
+
 // ---------------------------------------------------------------- Bán chạy
 
 func bestSellersColumns(p Params) []xlsx.Column {

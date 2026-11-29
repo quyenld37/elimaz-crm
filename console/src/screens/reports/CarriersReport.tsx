@@ -6,9 +6,8 @@ import { Link } from "react-router";
 import { getSalesCarriersReport, type SalesCarrierRow, type SalesCarriersReport } from "../../api";
 import { unwrap } from "../../app/errors";
 import { MoneyCell } from "./CellNumber";
-import { ReportBanners } from "./ReportBanners";
-import { ReportPeriodPicker, SalesReportPage } from "./SalesReportPage";
-import { clockTime, count, periodText, rate } from "./format";
+import { PeriodReportFrame, ReportEmpty, ReportMeta } from "./ReportBlocks";
+import { count, periodText, rate } from "./format";
 import { writePeriod, type Period } from "./period";
 import { carrierLabel, isCarriersReport } from "./salesTables";
 import { useReport } from "./useReport";
@@ -112,25 +111,15 @@ export function CarriersReport() {
   const data = rep.phase === "ready" ? rep.data : null;
 
   return (
-    <SalesReportPage title="Hãng vận chuyển" sub={SUB} rep={rep} exp={exp} periodBad={rp.bad !== null}>
-      <ReportPeriodPicker rp={rp} disabled={rep.phase === "loading" && rp.bad === null} />
-      <ReportBanners rep={rep} failedHint="Thu hẹp kỳ, rồi bấm Tải lại." />
+    <PeriodReportFrame title="Hãng vận chuyển" sub={SUB} rep={rep} exp={exp} rp={rp}>
       {data !== null && rep.updatedAt !== null && (
         <>
-          <div className="meta">
-            <span>
-              Theo <b>ngày tạo vận đơn</b> · {periodText(period.from, period.to)}, giờ Việt Nam · trạng thái là trạng
-              thái hiện tại của vận đơn
-            </span>
-            <span>
-              Cập nhật lúc <b>{clockTime(rep.updatedAt)}</b>
-            </span>
-          </div>
+          <ReportMeta updatedAt={rep.updatedAt}>
+            Theo <b>ngày tạo vận đơn</b> · {periodText(period.from, period.to)}, giờ Việt Nam · trạng thái là trạng thái
+            hiện tại của vận đơn
+          </ReportMeta>
           {data.rows.length === 0 ? (
-            <div className="empty">
-              <h2>{TEXT_EMPTY}</h2>
-              <p className="muted">Vận đơn tính theo ngày tạo. Chọn kỳ khác.</p>
-            </div>
+            <ReportEmpty title={TEXT_EMPTY} hint="Vận đơn tính theo ngày tạo. Chọn kỳ khác." />
           ) : (
             <CarrierTable d={data} period={period} />
           )}
@@ -142,6 +131,6 @@ export function CarriersReport() {
           </p>
         </>
       )}
-    </SalesReportPage>
+    </PeriodReportFrame>
   );
 }

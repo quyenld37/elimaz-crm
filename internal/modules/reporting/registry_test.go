@@ -22,6 +22,7 @@ func TestDefs(t *testing.T) {
 		"order_drilldown": {"sales", "report.sales.read"},
 		"carriers":        {"sales", "report.sales.read"},
 		"best_sellers":    {"sales", "report.sales.read"},
+		"discounts":       {"sales", "report.sales.read"},
 		"stock":           {"inventory", "report.inventory.read"},
 		"stock_movements": {"inventory", "report.inventory.read"},
 		"products":        {"inventory", "report.inventory.read"},

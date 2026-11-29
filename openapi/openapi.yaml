@@ -8332,6 +8332,23 @@ paths:
                 $ref: "#/components/schemas/SalesCarriersReportResponse"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/reports/sales/discounts:
+    get:
+      operationId: getSalesDiscountsReport
+      summary: 'Báo cáo chiết khấu theo mã giảm giá, chiến dịch web, giảm tay, theo kỳ lên đơn (Task 578, N5)'
+      x-permission: report.sales.read
+      parameters:
+        - $ref: "#/components/parameters/ReportFrom"
+        - $ref: "#/components/parameters/ReportTo"
+      responses:
+        "200":
+          description: getSalesDiscountsReport
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesDiscountsReportResponse"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/reports/sales/best-sellers:
     get:
       operationId: getSalesBestSellers
@@ -21605,6 +21622,70 @@ components:
         mapping:
           ready: "#/components/schemas/SalesCarriersReport"
           run_in_background: "#/components/schemas/RunInBackground"
+    SalesDiscountRow:
+      type: object
+      required: [kind, key, name, orders, goods, discount, rateBp, avgDiscount]
+      properties:
+        kind:
+          type: string
+          enum: [coupon, campaign, manual]
+          description: 'coupon: một mã giảm giá; campaign: một chiến dịch web; manual: phần giảm tay và giảm khác còn lại của đơn'
+        key:
+          type: string
+          description: 'Mã giảm giá (coupon), mã chiến dịch (campaign), "manual"'
+        name:
+          type: string
+          description: 'Tên đợt mã, tên chiến dịch; rỗng khi chiến dịch đã xóa và ở dòng manual'
+        orders:
+          $ref: "#/components/schemas/ReportCount"
+        goods:
+          $ref: "#/components/schemas/Money"
+        discount:
+          $ref: "#/components/schemas/Money"
+        rateBp:
+          $ref: "#/components/schemas/ReportRateBp"
+        avgDiscount:
+          $ref: "#/components/schemas/ReportMoneyOrNull"
+    SalesDiscountsTotals:
+      type: object
+      required: [orders, discountedOrders, goods, discount, rateBp, avgDiscount]
+      properties:
+        orders:
+          $ref: "#/components/schemas/ReportCount"
+        discountedOrders:
+          $ref: "#/components/schemas/ReportCount"
+        goods:
+          $ref: "#/components/schemas/Money"
+        discount:
+          $ref: "#/components/schemas/Money"
+        rateBp:
+          $ref: "#/components/schemas/ReportRateBp"
+        avgDiscount:
+          $ref: "#/components/schemas/ReportMoneyOrNull"
+    SalesDiscountsReport:
+      type: object
+      required: [status, period, rows, totals]
+      properties:
+        status:
+          type: string
+          enum: [ready]
+        period:
+          $ref: "#/components/schemas/ReportPeriod"
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesDiscountRow"
+        totals:
+          $ref: "#/components/schemas/SalesDiscountsTotals"
+    SalesDiscountsReportResponse:
+      oneOf:
+        - $ref: "#/components/schemas/SalesDiscountsReport"
+        - $ref: "#/components/schemas/RunInBackground"
+      discriminator:
+        propertyName: status
+        mapping:
+          ready: "#/components/schemas/SalesDiscountsReport"
+          run_in_background: "#/components/schemas/RunInBackground"
     SalesBestSellerRow:
       type: object
       required: [productId, name, quantity, orders, goodsAmount, returnedQuantity]
@@ -21831,8 +21912,8 @@ components:
           run_in_background: "#/components/schemas/RunInBackground"
     ReportKey:
       type: string
-      enum: [dashboard, orders, order_drilldown, carriers, best_sellers, stock, stock_movements, products, customers]
-      description: 'Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers; họ inventory: stock, stock_movements, products; họ customers: customers'
+      enum: [dashboard, orders, order_drilldown, carriers, best_sellers, stock, stock_movements, products, customers, discounts]
+      description: 'Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts; họ inventory: stock, stock_movements, products; họ customers: customers'
     ReportParams:
       type: object
       additionalProperties: {}

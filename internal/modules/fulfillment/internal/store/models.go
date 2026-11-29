@@ -1945,6 +1945,15 @@ type OrdOrder struct {
 	WebShipping        []byte
 }
 
+type OrdOrderCampaignLinesV struct {
+	ID                  uuid.UUID
+	TenantID            uuid.UUID
+	SellerID            uuid.UUID
+	OrderID             uuid.UUID
+	WebCampaignID       pgtype.UUID
+	WebCampaignDiscount pgtype.Int8
+}
+
 type OrdOrderDuplicateLink struct {
 	TenantID     uuid.UUID
 	OrderID      uuid.UUID
@@ -2549,6 +2558,16 @@ type PromotionCouponRedemption struct {
 	ReleasedAt    pgtype.Timestamptz
 	ReleaseReason pgtype.Text
 	CreatedAt     time.Time
+}
+
+type PromotionCouponRedemptionsV struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	CouponID  uuid.UUID
+	OrderID   uuid.UUID
+	Discount  int64
+	Status    string
+	CreatedAt time.Time
 }
 
 type PromotionCouponsV struct {
