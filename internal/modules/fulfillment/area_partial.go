@@ -180,7 +180,8 @@ func (r *applyRun) deliverPartial(ctx context.Context, plan partial.Plan, collec
 	return r.emitPartial(ctx, from, effects, collected)
 }
 
-// emitPartial phát shipment.status_changed của lần giao một phần (Seq = version mới).
+// emitPartial phát shipment.status_changed của lần giao một phần (Seq = version mới). Lần ghi luôn do nhân viên làm
+// (RecordPartialDelivery): nguồn staff và người ghi, để bút toán COD mang đúng tác nhân (Task 524, Task 140).
 func (r *applyRun) emitPartial(ctx context.Context, from shipstate.Status, effects []string, collected int64) error {
 	at := r.now
 	if _, _, err := r.s.d.Events.Emit(ctx, r.tx, r.s.d.Queue, events.Event{
@@ -189,6 +190,7 @@ func (r *applyRun) emitPartial(ctx context.Context, from shipstate.Status, effec
 		Payload: StatusChanged{
 			ShipmentID: r.sh.ID, Status: StatusDelivered, CODAmount: r.sh.CodAmount, OrderID: r.sh.OrderID,
 			From: Status(from), Effects: effects, CODCollected: &collected, Partial: true, OccurredAt: &at,
+			Source: string(SrcStaff), ActorID: r.actor.UserID,
 		},
 	}); err != nil {
 		return fmt.Errorf("phát %s: %w", TopicShipmentStatusChanged, err)

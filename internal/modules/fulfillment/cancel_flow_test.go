@@ -217,6 +217,8 @@ func TestCancel_PendingThenTrack(t *testing.T) {
 	}{
 		{"hãng hủy", fake.RawCancelled, "cancelled", order.StatusCancelled, [3]int32{5, 0, 0}},
 		{"hãng lấy hàng", fake.RawPickedUp, "shipping", order.StatusConfirmed, [3]int32{5, 0, 1}},
+		// Task 140 (review độc lập M3, T1): hãng báo thẳng "đã giao", không qua "đã lấy" → hủy không thành, giao như thường.
+		{"hãng giao luôn", fake.RawDelivered, "delivered", order.StatusDelivered, [3]int32{4, 0, 0}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			e := newCancelEnv(t)

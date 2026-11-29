@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/google/uuid"
 	ht "github.com/ogen-go/ogen/http"
 	"github.com/ogen-go/ogen/ogenerrors"
 	"github.com/ogen-go/ogen/validate"
@@ -269,8 +270,12 @@ func detailedError(err error) (errorBody, int, bool) {
 		return errorBody{Error: codeCouponRejected, Reason: &reason}, http.StatusUnprocessableEntity, true
 	}
 	if e, ok := errors.AsType[*cash.DuplicateStatementError](err); ok {
-		id := e.StatementID.String()
-		return errorBody{Error: codeStatementDuplicate, StatementID: &id}, http.StatusConflict, true
+		body := errorBody{Error: codeStatementDuplicate}
+		if e.StatementID != uuid.Nil { // bảng kê của người bán khác: không trả mã (Task 140)
+			id := e.StatementID.String()
+			body.StatementID = &id
+		}
+		return body, http.StatusConflict, true
 	}
 	if body, status, ok := webOrderDetail(err); ok {
 		return body, status, true

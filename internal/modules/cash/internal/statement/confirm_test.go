@@ -191,6 +191,32 @@ func TestConfirm_Duplicate(t *testing.T) {
 	}
 }
 
+// Task 140 (review độc lập M3, T2): vận đơn chưa nhận tin "đã giao" mà hãng đã chuyển tiền — bảng kê đầu ghi tiền
+// (amount_mismatch, carrier_holding âm); bảng kê thứ hai (tệp khác) có lại dòng đó trước khi tin giao về → duplicate,
+// không ghi tiền lần hai.
+func TestConfirm_DuplicateBeforeDelivered(t *testing.T) {
+	t.Parallel()
+	e := newFlowEnv(t)
+	v := e.shipment(ship{tracking: "FK0003", cod: 300000, status: fulfillment.StatusShipping})
+	first := e.statement(uuid.Nil, nil, line{"FK0003", 300000, 20000, 0})
+	if l := lineOf(t, e.get(first), "FK0003"); l.MatchStatus != statement.MatchAmountMismatch {
+		t.Fatalf("bảng kê 1: %s, mong amount_mismatch (chưa giao)", l.MatchStatus)
+	}
+	e.mustConfirm(first)
+	after1 := e.bal(v)
+	second := e.statement(uuid.Nil, nil, line{"FK0003", 300000, 20000, 0}, line{"PAD3", 1, 0, 0})
+	if l := lineOf(t, e.get(second), "FK0003"); l.MatchStatus != statement.MatchDuplicate {
+		t.Fatalf("bảng kê 2: %s, mong duplicate", l.MatchStatus)
+	}
+	e.mustConfirm(second)
+	if l := lineOf(t, e.get(second), "FK0003"); l.MatchStatus != statement.MatchDuplicate || l.PostedTransferID != nil {
+		t.Errorf("bảng kê 2 sau chốt: %s %v, mong duplicate không bút toán", l.MatchStatus, l.PostedTransferID)
+	}
+	if got := e.bal(v); got != after1 {
+		t.Errorf("sổ sau bảng kê 2 %v, mong giữ %v (không ghi hai lần)", got, after1)
+	}
+}
+
 // Bảng kê nhiều hơn một lô (PostBatchSize + 5 dòng, nhiều dòng cùng vận đơn): mọi dòng có vận đơn ghi đúng một lần,
 // lô sau nối tiếp lô trước; sự kiện lô giao lại không ghi thêm.
 func TestConfirm_ManyBatches(t *testing.T) {

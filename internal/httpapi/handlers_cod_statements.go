@@ -39,7 +39,8 @@ func isCashRefusal(err error) bool {
 
 // ImportCodStatement (POST /api/v1/cod-statements, cash.statements.import): đọc tệp đã tải lên (mục đích
 // cod_statement) và băm nội dung ngoài transaction, rồi trong WriteTx ghi bảng kê imported, xếp lệnh đọc tệp, audit
-// → 202. Cùng tệp (băm nội dung) của cùng hãng đã nhập → 409 statement_duplicate kèm statementId; tài khoản hãng
+// → 202. Cùng tệp (băm nội dung) của cùng hãng đã nhập → 409 statement_duplicate kèm statementId (không kèm khi bảng
+// kê đó của người bán khác); tài khoản hãng
 // không có → 404; định dạng lạ → 422 invalid_input; tệp chưa tải xong → 409 file_not_ready; quá 10 MiB → 422
 // file_too_large. Từ chối không lưu theo khóa chống trùng.
 //

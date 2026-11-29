@@ -116,6 +116,19 @@ func tableEdges() []edgeCase {
 			"cancel_requested+returning, đã lấy hàng", in(ss.CancelRequested, ss.CanonReturning, pickedUp),
 			applied(ss.Returning, ss.EffCancelRejected, ss.EffReturning),
 		},
+		// Task 140 (review độc lập M3, T1): hãng báo thẳng kết quả giao khi đang yêu cầu hủy → hủy không thành.
+		{
+			"cancel_requested+delivered", in(ss.CancelRequested, ss.CanonDelivered),
+			applied(ss.Delivered, ss.EffPickedUp, ss.EffCancelRejected, ss.EffDelivered),
+		},
+		{
+			"cancel_requested+delivered, đã lấy hàng", in(ss.CancelRequested, ss.CanonDelivered, pickedUp),
+			applied(ss.Delivered, ss.EffCancelRejected, ss.EffDelivered),
+		},
+		{
+			"cancel_requested+delivery_failed", in(ss.CancelRequested, ss.CanonDeliveryFailed),
+			applied(ss.DeliveryFailed, ss.EffPickedUp, ss.EffCancelRejected, ss.EffDeliveryFailed),
+		},
 		{
 			"shipping+delivered", in(ss.Shipping, ss.CanonDelivered, pickedUp),
 			applied(ss.Delivered, ss.EffDelivered, ss.EffCloseCallbacks),
