@@ -9,7 +9,7 @@ import { errorMessage, unwrap } from "../../app/errors";
 import { useQuery } from "@tanstack/react-query";
 import { listCustomerTags } from "../../api";
 import { tagsKey } from "../khach/customerData";
-import { Button, DataTable, Notice, type DataColumn } from "../../ui";
+import { Button, DataTable, LoadingState, Notice, type DataColumn } from "../../ui";
 import { ReportsPage } from "./ReportsLayout";
 import { markSeen } from "./ExportsNavCount";
 import { count } from "./format";
@@ -121,7 +121,7 @@ function Group({ def, tags }: { def: FamilyDef; tags: ReadonlyMap<string, string
   return (
     <section className="stack-sm" aria-label={def.title}>
       <h2>{def.title}</h2>
-      {list.isPending && <p className="muted">Đang tải danh sách…</p>}
+      <LoadingState active={list.isPending} label="Đang tải danh sách…" kind="lines" rows={3} />
       {list.isError && (
         <Notice
           tone="err"

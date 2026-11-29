@@ -85,6 +85,51 @@ type DashboardReport struct {
 	ByHour []HourRow `json:"byHour,omitempty"`
 	// Previous: kỳ liền trước cùng số ngày (Task 576, so ▲▼); nil ở kết quả cũ đã lưu trước Task 576.
 	Previous *DashboardPrevious `json:"previous,omitempty"`
+	// ReturnRate30: tỷ lệ hoàn 30 ngày kết thúc cuối kỳ (Task 601); nil ở kết quả cũ đã lưu.
+	ReturnRate30 *ReturnRate30 `json:"returnRate30,omitempty"`
+}
+
+// returnRateDays là độ dài cửa sổ của tỷ lệ hoàn.
+const returnRateDays = 30
+
+// ReturnRate30 là số đơn giao thành công và đơn hoàn (theo ngày hoàn tất, cùng tập ô Delivered, Returned) của 30 ngày
+// kết thúc cuối kỳ đang xem, và của 30 ngày liền trước nó. Tỷ lệ = Returned / (Delivered + Returned); không đổi theo
+// độ dài kỳ, cùng phạm vi người xem.
+type ReturnRate30 struct {
+	Period            Period `json:"period"`
+	Delivered         int64  `json:"delivered"`
+	Returned          int64  `json:"returned"`
+	PreviousDelivered int64  `json:"previousDelivered"`
+	PreviousReturned  int64  `json:"previousReturned"`
+}
+
+// trailingPeriod là kỳ days ngày kết thúc ngay trước end (end là đầu ngày giờ VN).
+func trailingPeriod(end time.Time, days int) Period {
+	start := end.AddDate(0, 0, -days)
+	return Period{
+		FromDay: start.In(VN).Format(dayLayout), ToDay: end.Add(-time.Nanosecond).In(VN).Format(dayLayout),
+		Start: start, End: end,
+	}
+}
+
+// returnRate30 tính ReturnRate30 cho cửa sổ kết thúc cuối kỳ period.
+func returnRate30(ctx context.Context, tx pgx.Tx, s DataScope, period Period) (*ReturnRate30, error) {
+	win := trailingPeriod(period.End, returnRateDays)
+	cur, err := returnRateCells(ctx, tx, s, win)
+	if err != nil {
+		return nil, err
+	}
+	prev, err := returnRateCells(ctx, tx, s, PreviousPeriod(win))
+	if err != nil {
+		return nil, err
+	}
+	var c, p DashboardReport
+	fillCells(&c, cur)
+	fillCells(&p, prev)
+	return &ReturnRate30{
+		Period: win, Delivered: c.Delivered.Orders, Returned: c.Returned.Orders,
+		PreviousDelivered: p.Delivered.Orders, PreviousReturned: p.Returned.Orders,
+	}, nil
 }
 
 // DashboardPrevious là các ô theo kỳ của tổng quan tính cho kỳ liền trước cùng số ngày (cùng câu, cùng phạm vi).
@@ -160,6 +205,9 @@ func dashboard(ctx context.Context, tx pgx.Tx, s DataScope, p *DashboardParams) 
 	r.Previous = &DashboardPrevious{
 		Period: prev, Placed: pr.Placed, Active: pr.Active, Cancelled: pr.Cancelled, Delivered: pr.Delivered,
 		Returned: pr.Returned, AvgGoodsAmount: pr.AvgGoodsAmount,
+	}
+	if r.ReturnRate30, err = returnRate30(ctx, tx, s, period); err != nil {
+		return DashboardReport{}, err
 	}
 	if period.Days() == 1 {
 		if r.ByHour, err = dashboardHours(ctx, tx, s, period); err != nil {

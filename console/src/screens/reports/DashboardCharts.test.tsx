@@ -127,12 +127,26 @@ describe("Dashboard — Bán chạy hôm nay", () => {
     expect(within(neg).getByRole("img", { name: "Quần ống rộng (chưa có ảnh)" })).toBeTruthy();
   });
 
-  it("còn bán theo size dưới tên mẫu; mẫu không có trong danh sách size thì chỉ có tổng", async () => {
+  it("cột Size còn bán được: mỗi size một chip; ≤ 2 viền đỏ, ≤ 0 gạch; mẫu không có trong danh sách size thì —", async () => {
     renderDashboard(fakeReports({ grants: INVENTORY_OWNER, dashboard: DASH_HOURS }));
     await table();
-    expect(await within(rowOf(LONG_PRODUCT)).findByText("S 10 · M 30 · L 6")).toBeTruthy();
-    expect(within(rowOf("Áo sơ mi lụa cổ đức tay dài")).getByText("S 0 · M 2")).toBeTruthy();
-    expect(within(rowOf("Quần ống rộng")).queryByText(/^S /)).toBeNull();
+    expect(screen.getByRole("columnheader", { name: "Size còn bán được" })).toBeTruthy();
+    const chips = (name: string) =>
+      Array.from(rowOf(name).querySelectorAll(".top-size"), (c) => [c.textContent, c.className]);
+    await waitFor(() => {
+      expect(rowOf(LONG_PRODUCT).querySelectorAll(".top-size").length).toBe(3);
+    });
+    expect(chips(LONG_PRODUCT)).toEqual([
+      ["S 10", "top-size"],
+      ["M 30", "top-size"],
+      ["L 6", "top-size"],
+    ]);
+    expect(chips("Áo sơ mi lụa cổ đức tay dài")).toEqual([
+      ["S 0", "top-size is-out"],
+      ["M 2", "top-size is-low"],
+    ]);
+    expect(rowOf("Quần ống rộng").querySelectorAll(".top-size").length).toBe(0);
+    expect(within(rowOf("Quần ống rộng")).getByText("—", { selector: ".muted" })).toBeTruthy();
   });
 
   it("không có quyền đọc kho: không gọi kho, không gọi listProducts, không cột 'Còn bán được'", async () => {
@@ -140,6 +154,7 @@ describe("Dashboard — Bán chạy hôm nay", () => {
     renderDashboard(f);
     await table();
     expect(screen.queryByRole("columnheader", { name: "Còn bán được" })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Size còn bán được" })).toBeNull();
     expect(asQuery(bestGets(f)[0]).has("warehouseId")).toBe(false);
     expect(f.gets.some((g) => g.startsWith("/api/v1/catalog/products"))).toBe(false);
     expect(screen.getByRole("columnheader", { name: "Đã bán" })).toBeTruthy();

@@ -373,7 +373,7 @@ describe("Balances", () => {
     renderScreen();
     const { group, cells } = await groupRow("Đầm suông");
     expect(cells.slice(1)).toEqual(["58", "55", "3", "6", "3", "46"]);
-    expect(within(group).getByText(/DAM0123 · 8 mã · đã tải 1/)).toBeTruthy();
+    expect(within(group).getByText(/DAM0123 · đang hiện 1\/8 mã/)).toBeTruthy();
     expect(within(group).getByRole("img", { name: "Đầm suông" }).getAttribute("src")).toBe("https://img.test/d160.jpg");
     expect(screen.queryByText(/Số cộng theo mẫu chỉ tính/)).toBeNull();
     fireEvent.click(within(group).getByRole("button", { name: "Mở DAM0123" }));

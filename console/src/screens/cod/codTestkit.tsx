@@ -196,6 +196,8 @@ export interface Fake {
   /** Trả lần lượt cho mỗi yêu cầu ghi không phải tải tệp: mã HTTP và thân. */
   replies: { status: number; body: unknown }[];
   failReads: RegExp[];
+  /** Trang dòng của một nhóm (có matchStatus) trả 500; trang đầu (không matchStatus) vẫn đọc được. */
+  failLines?: boolean;
   /** Bảng kê có trang sau (con trỏ "c2"): trang sau trả `page2` hoặc lỗi 500. */
   more?: { page2: CodStatement[]; fail: boolean };
 }
@@ -225,6 +227,7 @@ function readRoutes(fake: Fake): [RegExp, Handler][] {
           return st === undefined ? reply(NOT_FOUND, 404) : reply({ statement: st, totals: [], lines: [] });
         }
         const ms = q.get("matchStatus");
+        if (ms !== null && fake.failLines === true) return reply({ error: "internal", request_id: "t" }, 500);
         const lines = ms === null ? d.lines : d.lines.filter((l) => l.matchStatus === ms);
         return reply({ ...d, lines, ...(d.nextCursor === undefined ? {} : { nextCursor: d.nextCursor }) });
       },

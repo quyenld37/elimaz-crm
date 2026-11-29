@@ -6799,6 +6799,18 @@ export type SalesDashboardReport = {
      */
     byHour?: Array<SalesDashboardHourRow>;
     previous?: SalesDashboardPrevious;
+    returnRate30?: SalesDashboardReturnRate30;
+};
+
+/**
+ * Đơn giao thành công và đơn hoàn (theo ngày hoàn tất, cùng tập ô delivered, returned) của 30 ngày kết thúc cuối kỳ, và của 30 ngày liền trước; tỷ lệ = returned / (delivered + returned). Không đổi theo độ dài kỳ (Task 601)
+ */
+export type SalesDashboardReturnRate30 = {
+    period: ReportPeriod;
+    delivered: ReportCount;
+    returned: ReportCount;
+    previousDelivered: ReportCount;
+    previousReturned: ReportCount;
 };
 
 export type SalesDashboardChannelRow = {

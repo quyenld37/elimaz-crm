@@ -9,7 +9,7 @@ import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
 import { LABEL_TEXT } from "../don/labels";
-import { Button, DataTable, IconButton, Notice, type DataColumn } from "../../ui";
+import { Button, DataTable, IconButton, LoadingState, Notice, type DataColumn } from "../../ui";
 import { MoreBar } from "../ma-giam-gia/MoreBar";
 import { METRIC_TITLE, basisText, cellTitle, channelName, type Cell } from "./cells";
 import { count, periodText, vnd } from "./format";
@@ -147,7 +147,7 @@ export function DrilldownPanel({
           <IconButton variant="text" label="Đóng" icon="✕" onClick={onClose} />
         </span>
       </div>
-      {q.isPending && <p className="muted">Đang tải danh sách…</p>}
+      <LoadingState active={q.isPending} label="Đang tải danh sách…" kind="lines" rows={3} />
       {q.isError && (
         <Notice
           tone="err"

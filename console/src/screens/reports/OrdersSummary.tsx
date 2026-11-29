@@ -10,6 +10,7 @@ import {
   type SalesOrdersRow,
 } from "../../api";
 import { unwrap } from "../../app/errors";
+import { StatTile, StatTiles } from "../../ui";
 import { queryKey } from "../../app/queryClient";
 import { Delta } from "./Delta";
 import { count, vnd } from "./format";
@@ -82,15 +83,16 @@ export function OrdersSummary({ d, params }: { d: SalesOrdersReport; params: Par
   const prev = usePrevious(params);
   return (
     <section className="stack-sm" aria-label="Tóm tắt kỳ">
-      <div className="kpis is-5">
+      <StatTiles label="Số của kỳ">
         {tiles(d.totals, prev ?? undefined).map((t) => (
-          <div className="kpi" key={t.label}>
-            <span className="k">{t.label}</span>
-            <span className={t.money === true ? "v money" : "v"}>{t.value}</span>
-            <Delta cur={t.cur} prev={t.prev} {...(t.badUp === true ? { badUp: true } : {})} />
-          </div>
+          <StatTile
+            key={t.label}
+            label={t.label}
+            value={t.money === true ? <span className="money">{t.value}</span> : t.value}
+            delta={<Delta cur={t.cur} prev={t.prev} {...(t.badUp === true ? { badUp: true } : {})} />}
+          />
         ))}
-      </div>
+      </StatTiles>
       <BarChart d={d} />
     </section>
   );

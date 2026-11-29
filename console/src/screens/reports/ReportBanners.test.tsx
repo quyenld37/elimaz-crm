@@ -1,32 +1,65 @@
 // @vitest-environment jsdom
-// Thanh trạng thái chung của báo cáo (Task 240, M6-17 thêm): khi tạo lần chạy nền hỏng (mất mạng, bận), thanh chạy nền
-// nói rõ lý do và cho "Thử lại" (gửi lại cùng khóa chống trùng, việc của useReport.retryRun).
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+// Thanh trạng thái của báo cáo (Task 601): đang tải dùng khung xương của ui/ (hiện sau 0,3 s), lỗi tải có Thử lại, lần
+// chạy nền lỗi có Thử lại, báo cáo hỏng nói rõ kèm gợi ý.
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SKELETON_DELAY_MS } from "../../ui";
 import { ReportBanners } from "./ReportBanners";
 
-afterEach(cleanup);
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
-const view = (rep: Parameters<typeof ReportBanners>[0]["rep"]) =>
+const rep = (phase: "loading" | "error" | "background" | "failed", message: string | null = null) => ({
+  phase,
+  message,
+  reload: vi.fn(),
+  retryRun: vi.fn(),
+});
+const show = (r: ReturnType<typeof rep>) =>
   render(
     <MemoryRouter>
-      <ReportBanners rep={rep} failedHint="gợi ý" />
+      <ReportBanners rep={r} failedHint="Thu hẹp kỳ." />
     </MemoryRouter>,
   );
 
-describe("ReportBanners — chạy nền", () => {
-  it("không lỗi: chỉ báo 'đang chạy nền' và nút Tệp xuất, không có Thử lại", () => {
-    view({ phase: "background", message: null, reload: vi.fn(), retryRun: vi.fn() });
-    expect(screen.getByText(/Báo cáo nặng, đang chạy nền/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+describe("ReportBanners", () => {
+  it("đang tải: nhãn cho trình đọc màn hình chỉ hiện sau ngưỡng khung xương", () => {
+    show(rep("loading"));
+    expect(screen.queryByText("Đang tải số liệu…")).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+    expect(screen.getByText("Đang tải số liệu…")).toBeTruthy();
+    expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
   });
 
-  it("tạo lần chạy hỏng: hiện câu lỗi và Thử lại gọi retryRun", () => {
-    const retryRun = vi.fn();
-    view({ phase: "background", message: "Mất kết nối. Thử lại.", reload: vi.fn(), retryRun });
-    expect(screen.getByText("Mất kết nối. Thử lại.")).toBeTruthy();
+  it("lỗi tải: tiêu đề, câu lỗi và Thử lại gọi reload", () => {
+    const r = rep("error", "Không kết nối được máy chủ.");
+    show(r);
+    expect(screen.getByRole("alert").textContent).toContain("Không tải được báo cáo.");
+    expect(screen.getByRole("alert").textContent).toContain("Không kết nối được máy chủ.");
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    expect(retryRun).toHaveBeenCalledOnce();
+    expect(r.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("chạy nền không tạo được: câu lỗi và Thử lại gọi retryRun", () => {
+    const r = rep("background", "Không tạo được lần chạy nền.");
+    show(r);
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(r.retryRun).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert").textContent).toContain("Không tạo được lần chạy nền.");
+  });
+
+  it("báo cáo chạy nền hỏng: câu lỗi kèm gợi ý, không có Thử lại", () => {
+    show(rep("failed", "Báo cáo chạy quá lâu."));
+    expect(screen.getByRole("alert").textContent).toContain("Báo cáo chạy quá lâu.");
+    expect(screen.getByRole("alert").textContent).toContain("Thu hẹp kỳ.");
+    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
   });
 });

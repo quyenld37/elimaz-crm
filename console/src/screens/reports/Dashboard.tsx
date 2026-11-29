@@ -7,7 +7,17 @@ import { createContext, useContext, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { getSalesDashboard, type SalesDashboardDayRow, type SalesDashboardReport } from "../../api";
 import { unwrap } from "../../app/errors";
-import { Button, DataTable, EmptyState, Notice, type DataColumn } from "../../ui";
+import {
+  Button,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Notice,
+  StatTile,
+  StatTiles,
+  type DataColumn,
+} from "../../ui";
 import { DrilldownPanel } from "./DrilldownPanel";
 import { ExportButton, ExportNotice, EXPORTS_PATH } from "./ExportButton";
 import { TodoBlock } from "./TodoBlock";
@@ -17,7 +27,7 @@ import { ReportsPage } from "./ReportsLayout";
 import { RunNotice } from "./RunNotice";
 import { channelName, parseCell, sameCell, writeCell, type Cell } from "./cells";
 import { isDashboard } from "./dashboardData";
-import { Delta } from "./Delta";
+import { Delta, PointsDelta, rateText } from "./Delta";
 import { HourChart } from "./HourChart";
 import { TopSellers } from "./TopSellers";
 import { clockTime, count, dayLabel, periodText, vnd } from "./format";
@@ -59,23 +69,12 @@ interface KpiProps {
   cell: Cell | null;
 }
 
-/** Một ô số: liên kết mở danh sách chi tiết khi có đơn; ô 0 đơn là khối tĩnh (không có gì để mở). */
+/** Một ô số (StatTile): liên kết mở danh sách chi tiết khi có đơn; ô 0 đơn là khối tĩnh (không có gì để mở). */
 function Kpi({ label, value, money = false, sub, delta, cell }: KpiProps) {
   const { open, href } = useContext(CellContext);
-  const body = (
-    <>
-      <span className="k">{label}</span>
-      <span className={money ? "v money" : "v"}>{value}</span>
-      {sub !== undefined && <span className="s">{sub}</span>}
-      {delta}
-    </>
-  );
-  if (cell === null) return <div className="kpi">{body}</div>;
-  return (
-    <Link className="kpi" to={href(cell)} aria-current={sameCell(cell, open) ? "true" : undefined}>
-      {body}
-    </Link>
-  );
+  const v = money ? <span className="money">{value}</span> : value;
+  if (cell === null) return <StatTile label={label} value={v} sub={sub} delta={delta} />;
+  return <StatTile label={label} value={v} sub={sub} delta={delta} to={href(cell)} current={sameCell(cell, open)} />;
 }
 
 interface CellButtonProps {
@@ -117,7 +116,6 @@ interface BodyProps {
   canStock: boolean;
 }
 
-/** Tỷ lệ hoàn trong kỳ = hoàn ÷ (thành công + hoàn), cùng ngày hoàn tất; chưa có đơn xong thì "—". */
 /** Địa chỉ Báo cáo đơn giữ nguyên kỳ đang xem. */
 function ordersReportHref(p: Period): string {
   const next = new URLSearchParams();
@@ -125,10 +123,9 @@ function ordersReportHref(p: Period): string {
   return `/bao-cao/don?${next.toString()}`;
 }
 
+/** Tỷ lệ hoàn trong kỳ = hoàn ÷ (thành công + hoàn), cùng ngày hoàn tất; chưa có đơn xong thì "—". */
 function returnRate(d: SalesDashboardReport): string {
-  const done = d.delivered.orders + d.returned.orders;
-  if (done === 0) return "—";
-  return `${(Math.floor((d.returned.orders * 1000) / done) / 10).toLocaleString("vi-VN")}%`;
+  return rateText(d.returned.orders, d.delivered.orders);
 }
 
 const money = (v: number) => <span className="money">{vnd(v)}</span>;
@@ -255,7 +252,7 @@ function Overview({ d, period, at, canTop, canStock }: BodyProps) {
         </span>
       </div>
 
-      <div className="kpis is-4">
+      <StatTiles label="Số chính của kỳ">
         <Kpi
           label="Doanh số"
           value={vnd(d.active.goodsAmount)}
@@ -283,13 +280,23 @@ function Overview({ d, period, at, canTop, canStock }: BodyProps) {
           }
           cell={orNone(d.active.orders, ACTIVE)}
         />
-        <Kpi
-          label="Tỷ lệ hoàn"
-          value={returnRate(d)}
-          sub={`${count(d.returned.orders)} hoàn / ${count(d.delivered.orders + d.returned.orders)} đơn đã xong`}
-          cell={orNone(d.returned.orders, { metric: "returned", basis: completed })}
-        />
-      </div>
+        {d.returnRate30 === undefined ? (
+          <Kpi
+            label="Tỷ lệ hoàn"
+            value={returnRate(d)}
+            sub={`${count(d.returned.orders)} hoàn / ${count(d.delivered.orders + d.returned.orders)} đơn đã xong`}
+            cell={orNone(d.returned.orders, { metric: "returned", basis: completed })}
+          />
+        ) : (
+          <Kpi
+            label="Tỷ lệ hoàn 30 ngày"
+            value={rateText(d.returnRate30.returned, d.returnRate30.delivered)}
+            sub={`${count(d.returnRate30.returned)} hoàn / ${count(d.returnRate30.delivered + d.returnRate30.returned)} đơn đã xong`}
+            delta={<PointsDelta rr={d.returnRate30} />}
+            cell={null}
+          />
+        )}
+      </StatTiles>
       <p className="xs muted">
         Đơn hủy, thành công, hoàn và hàng khách trả xem ở <Link to={ordersReportHref(period)}>Báo cáo đơn</Link>.
       </p>
@@ -410,11 +417,9 @@ export function Dashboard() {
                 onChange={onPeriod}
                 disabled={loading}
               />
-              {loading && <Notice tone="info" title="Đang tải số liệu…" />}
+              <LoadingState active={loading} label="Đang tải số liệu…" kind="lines" rows={3} />
               {rep.phase === "error" && (
-                <Notice tone="err" title="Không tải được báo cáo." action={{ label: "Thử lại", onClick: rep.reload }}>
-                  {rep.message}
-                </Notice>
+                <ErrorState message={rep.message ?? undefined} title="Không tải được báo cáo." onRetry={rep.reload} />
               )}
               {rep.phase === "background" && (
                 <>

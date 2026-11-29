@@ -1,6 +1,7 @@
 // Thành phần hiển thị (Task 562, mockup bộ component mục 3): nhãn trạng thái, số đếm, ảnh người và hàng, tiền, tiến độ,
 // danh sách thông tin. Chỉ dùng màu, cỡ chữ, bo góc đã duyệt (styles.css, :root).
 import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import type { Tone } from "./statusTone";
 
 /** Nhãn trạng thái: tông lấy từ bảng `statusTone` (statusTone.ts), không tự chọn màu ở màn. */
@@ -29,18 +30,41 @@ export interface StatTileProps {
   /** Bấm ô là lọc (Task 597): ô thành nút, `pressed` là đang lọc theo ô này. */
   onClick?: () => void;
   pressed?: boolean;
+  /** Dòng so kỳ trước (▲▼) dưới dòng nhỏ. */
+  delta?: ReactNode;
+  /** Ô là liên kết tới `to` (Task 601, Tổng quan); `current`: đang mở danh sách của ô này. */
+  to?: string;
+  current?: boolean;
 }
 
 /** Ô tóm tắt một con số (mockup ux-2911 mục 6: 4 ô trên đầu Tồn kho); đặt nhiều ô trong `StatTiles`. */
-export function StatTile({ label, value, sub, alert = false, onClick, pressed = false }: StatTileProps) {
-  const cls = `ui-stat${alert ? " ui-stat-alert" : ""}${pressed ? " ui-stat-on" : ""}`;
+export function StatTile({
+  label,
+  value,
+  sub,
+  alert = false,
+  onClick,
+  pressed = false,
+  delta,
+  to,
+  current = false,
+}: StatTileProps) {
+  const cls = `ui-stat${alert ? " ui-stat-alert" : ""}${pressed || current ? " ui-stat-on" : ""}`;
   const body = (
     <>
       <span className="ui-stat-l">{label}</span>
       <span className="ui-stat-v num">{value}</span>
       {sub !== undefined && <span className="xs muted">{sub}</span>}
+      {delta}
     </>
   );
+  if (to !== undefined) {
+    return (
+      <Link className={`${cls} ui-stat-btn`} to={to} aria-current={current ? "true" : undefined}>
+        {body}
+      </Link>
+    );
+  }
   if (onClick === undefined) return <div className={cls}>{body}</div>;
   return (
     <button type="button" className={`${cls} ui-stat-btn`} aria-pressed={pressed} onClick={onClick}>

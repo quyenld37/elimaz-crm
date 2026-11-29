@@ -1,6 +1,6 @@
 // Thanh trạng thái chung của báo cáo tồn (Task 241, M6-18; mockup ton-kho.html trạng thái D, tong-quan.html trạng thái G):
 // đang tải, lỗi tải (Thử lại), chạy nền (mời mở Tệp xuất), lần chạy nền hỏng; và nút "Tải lại".
-import { Button } from "../../ui";
+import { Button, ErrorState, LoadingState, Notice } from "../../ui";
 import { EXPORTS_PATH } from "./ExportButton";
 import { RunNotice } from "./RunNotice";
 import type { ReportState } from "./useReport";
@@ -25,23 +25,9 @@ export function ReloadButton({ rep, disabled = false }: { rep: Status; disabled?
 export function ReportBanners({ rep, failedHint }: { rep: Status; failedHint: string }) {
   switch (rep.phase) {
     case "loading":
-      return (
-        <div className="box box-info stack-sm">
-          <b>Đang tải số liệu…</b>
-        </div>
-      );
+      return <LoadingState active label="Đang tải số liệu…" kind="lines" rows={3} />;
     case "error":
-      return (
-        <div className="box box-err stack-sm" role="alert">
-          <b>Không tải được báo cáo.</b>
-          <p className="small">{rep.message}</p>
-          <div className="row">
-            <Button size="sm" onClick={rep.reload}>
-              Thử lại
-            </Button>
-          </div>
-        </div>
-      );
+      return <ErrorState message={rep.message ?? undefined} title="Không tải được báo cáo." onRetry={rep.reload} />;
     case "background":
       return (
         <>
@@ -55,23 +41,15 @@ export function ReportBanners({ rep, failedHint }: { rep: Status; failedHint: st
           />
           {/* Không tạo được lần chạy nền (mất mạng, bận): nói rõ và cho gửi lại cùng khóa chống trùng. */}
           {rep.message !== null && rep.retryRun !== undefined && (
-            <div className="box box-err stack-sm" role="alert">
-              <b>{rep.message}</b>
-              <div className="row">
-                <Button size="sm" onClick={rep.retryRun}>
-                  Thử lại
-                </Button>
-              </div>
-            </div>
+            <Notice tone="err" title={rep.message} action={{ label: "Thử lại", onClick: rep.retryRun }} />
           )}
         </>
       );
     case "failed":
       return (
-        <div className="box box-err stack-sm" role="alert">
-          <b>{rep.message}</b>
-          <p className="small">{failedHint}</p>
-        </div>
+        <Notice tone="err" title={rep.message ?? undefined}>
+          {failedHint}
+        </Notice>
       );
     default:
       return null;

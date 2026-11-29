@@ -44,7 +44,7 @@ const withPrevious = (extra: Partial<SalesTablesFake> = {}) =>
   });
 const summary = async () => screen.findByRole("region", { name: "Tóm tắt kỳ" });
 const tile = (s: HTMLElement, label: string) => {
-  const t = within(s).getByText(label).closest(".kpi");
+  const t = within(s).getByText(label).closest(".ui-stat");
   if (!(t instanceof HTMLElement)) throw new Error(`thiếu ô ${label}`);
   return t;
 };

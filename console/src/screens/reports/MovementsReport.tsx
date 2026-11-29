@@ -10,7 +10,7 @@ import { PeriodPicker } from "./PeriodPicker";
 import { ReportsPage } from "./ReportsLayout";
 import { PagedReport } from "./PagedReport";
 import { ReloadButton, ReportBanners } from "./ReportBanners";
-import type { DataColumn } from "../../ui";
+import { Notice, type DataColumn } from "../../ui";
 import { count, dayLabel } from "./format";
 import { STOCK_PAGE, inventoryRunApi, inventoryRunFile, parseMovements, useReportWarehouses } from "./inventoryData";
 import { parsePeriod, periodError, vnToday, writePeriod, type Period } from "./period";
@@ -120,10 +120,9 @@ export function MovementsReport() {
           columns={columns}
           rowKey={(r) => `${r.variantId}|${r.warehouseId}`}
           empty={
-            <div className="box box-info stack-sm">
-              <b>Không có nhập, xuất trong kỳ.</b>
-              <p className="small">Tồn đầu kỳ bằng cuối kỳ. Chọn kỳ khác.</p>
-            </div>
+            <Notice tone="info" title="Không có nhập, xuất trong kỳ.">
+              Tồn đầu kỳ bằng cuối kỳ. Chọn kỳ khác.
+            </Notice>
           }
           footnote="Cuối kỳ = Đầu kỳ + Nhập + Nhập trả − Xuất bán − Xuất khác ± Kiểm kho. Xuất khác: phiếu xuất hủy, xuất trả nhà cung cấp, chuyển kho đi."
         />
