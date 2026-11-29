@@ -1971,6 +1971,171 @@ func (s *AuditLogPage) SetNextCursor(val OptString) {
 
 func (*AuditLogPage) listAuditLogsRes() {}
 
+// Ref: #/components/schemas/AutoDispatchBreaker
+type AutoDispatchBreaker struct {
+	CarrierKey string                    `json:"carrierKey"`
+	Status     AutoDispatchBreakerStatus `json:"status"`
+	// Số lỗi liên tiếp việc nền thấy ở hãng này.
+	Failures int32 `json:"failures"`
+	// Lúc mở đầu tiên của đợt lỗi hiện tại.
+	OpenedAt OptDateTime `json:"openedAt"`
+	// Hết lúc dừng (hãng được thử lại một đơn sau lúc này).
+	OpenUntil OptDateTime `json:"openUntil"`
+	// Mã lỗi cuối (không có dữ liệu khách).
+	LastFailure OptString `json:"lastFailure"`
+}
+
+// GetCarrierKey returns the value of CarrierKey.
+func (s *AutoDispatchBreaker) GetCarrierKey() string {
+	return s.CarrierKey
+}
+
+// GetStatus returns the value of Status.
+func (s *AutoDispatchBreaker) GetStatus() AutoDispatchBreakerStatus {
+	return s.Status
+}
+
+// GetFailures returns the value of Failures.
+func (s *AutoDispatchBreaker) GetFailures() int32 {
+	return s.Failures
+}
+
+// GetOpenedAt returns the value of OpenedAt.
+func (s *AutoDispatchBreaker) GetOpenedAt() OptDateTime {
+	return s.OpenedAt
+}
+
+// GetOpenUntil returns the value of OpenUntil.
+func (s *AutoDispatchBreaker) GetOpenUntil() OptDateTime {
+	return s.OpenUntil
+}
+
+// GetLastFailure returns the value of LastFailure.
+func (s *AutoDispatchBreaker) GetLastFailure() OptString {
+	return s.LastFailure
+}
+
+// SetCarrierKey sets the value of CarrierKey.
+func (s *AutoDispatchBreaker) SetCarrierKey(val string) {
+	s.CarrierKey = val
+}
+
+// SetStatus sets the value of Status.
+func (s *AutoDispatchBreaker) SetStatus(val AutoDispatchBreakerStatus) {
+	s.Status = val
+}
+
+// SetFailures sets the value of Failures.
+func (s *AutoDispatchBreaker) SetFailures(val int32) {
+	s.Failures = val
+}
+
+// SetOpenedAt sets the value of OpenedAt.
+func (s *AutoDispatchBreaker) SetOpenedAt(val OptDateTime) {
+	s.OpenedAt = val
+}
+
+// SetOpenUntil sets the value of OpenUntil.
+func (s *AutoDispatchBreaker) SetOpenUntil(val OptDateTime) {
+	s.OpenUntil = val
+}
+
+// SetLastFailure sets the value of LastFailure.
+func (s *AutoDispatchBreaker) SetLastFailure(val OptString) {
+	s.LastFailure = val
+}
+
+func (*AutoDispatchBreaker) resetAutoDispatchBreakerRes() {}
+
+// Ref: #/components/schemas/AutoDispatchBreakerList
+type AutoDispatchBreakerList struct {
+	Items []AutoDispatchBreaker `json:"items"`
+	// Số lỗi liên tiếp làm cầu dao mở.
+	Threshold int32 `json:"threshold"`
+	// Số phút dừng hãng mỗi lần cầu dao mở.
+	OpenForMinutes int32 `json:"openForMinutes"`
+}
+
+// GetItems returns the value of Items.
+func (s *AutoDispatchBreakerList) GetItems() []AutoDispatchBreaker {
+	return s.Items
+}
+
+// GetThreshold returns the value of Threshold.
+func (s *AutoDispatchBreakerList) GetThreshold() int32 {
+	return s.Threshold
+}
+
+// GetOpenForMinutes returns the value of OpenForMinutes.
+func (s *AutoDispatchBreakerList) GetOpenForMinutes() int32 {
+	return s.OpenForMinutes
+}
+
+// SetItems sets the value of Items.
+func (s *AutoDispatchBreakerList) SetItems(val []AutoDispatchBreaker) {
+	s.Items = val
+}
+
+// SetThreshold sets the value of Threshold.
+func (s *AutoDispatchBreakerList) SetThreshold(val int32) {
+	s.Threshold = val
+}
+
+// SetOpenForMinutes sets the value of OpenForMinutes.
+func (s *AutoDispatchBreakerList) SetOpenForMinutes(val int32) {
+	s.OpenForMinutes = val
+}
+
+func (*AutoDispatchBreakerList) getAutoDispatchBreakersRes() {}
+
+type AutoDispatchBreakerStatus string
+
+const (
+	AutoDispatchBreakerStatusClosed   AutoDispatchBreakerStatus = "closed"
+	AutoDispatchBreakerStatusOpen     AutoDispatchBreakerStatus = "open"
+	AutoDispatchBreakerStatusHalfOpen AutoDispatchBreakerStatus = "half_open"
+)
+
+// AllValues returns all AutoDispatchBreakerStatus values.
+func (AutoDispatchBreakerStatus) AllValues() []AutoDispatchBreakerStatus {
+	return []AutoDispatchBreakerStatus{
+		AutoDispatchBreakerStatusClosed,
+		AutoDispatchBreakerStatusOpen,
+		AutoDispatchBreakerStatusHalfOpen,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AutoDispatchBreakerStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case AutoDispatchBreakerStatusClosed:
+		return []byte(s), nil
+	case AutoDispatchBreakerStatusOpen:
+		return []byte(s), nil
+	case AutoDispatchBreakerStatusHalfOpen:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AutoDispatchBreakerStatus) UnmarshalText(data []byte) error {
+	switch AutoDispatchBreakerStatus(data) {
+	case AutoDispatchBreakerStatusClosed:
+		*s = AutoDispatchBreakerStatusClosed
+		return nil
+	case AutoDispatchBreakerStatusOpen:
+		*s = AutoDispatchBreakerStatusOpen
+		return nil
+	case AutoDispatchBreakerStatusHalfOpen:
+		*s = AutoDispatchBreakerStatusHalfOpen
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/AutoDispatchChange
 type AutoDispatchChange struct {
 	ID            uuid.UUID `json:"id"`
@@ -17368,6 +17533,7 @@ func (*ErrorStatusCode) exportBirthdayCustomersRes()       {}
 func (*ErrorStatusCode) finishLaunchStepRes()              {}
 func (*ErrorStatusCode) flashSaleLiveRes()                 {}
 func (*ErrorStatusCode) getAttachmentUrlRes()              {}
+func (*ErrorStatusCode) getAutoDispatchBreakersRes()       {}
 func (*ErrorStatusCode) getAutoDispatchSettingsRes()       {}
 func (*ErrorStatusCode) getAutoDispatchShadowReportRes()   {}
 func (*ErrorStatusCode) getBannersRes()                    {}
@@ -17568,6 +17734,7 @@ func (*ErrorStatusCode) requestAddressChangeRes()          {}
 func (*ErrorStatusCode) requestShippingQuotesRes()         {}
 func (*ErrorStatusCode) resendMessageRes()                 {}
 func (*ErrorStatusCode) resendShipmentRes()                {}
+func (*ErrorStatusCode) resetAutoDispatchBreakerRes()      {}
 func (*ErrorStatusCode) resolveAddressChangeRes()          {}
 func (*ErrorStatusCode) resolveOrderDuplicateRes()         {}
 func (*ErrorStatusCode) resolveShipmentAnomalyRes()        {}

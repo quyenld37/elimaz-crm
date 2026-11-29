@@ -5878,6 +5878,51 @@ paths:
                 $ref: "#/components/schemas/AutoDispatchChangePage"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/fulfillment-auto-dispatch/breakers:
+    get:
+      operationId: getAutoDispatchBreakers
+      summary: 'Cầu dao tự gửi theo hãng: đang đóng, mở hay nửa mở, lý do, lúc mở (Task 602)'
+      description: |
+        Mỗi hãng việc nền đã ghi nhận có một dòng; hãng chưa từng có lỗi hay lần trả lời nào thì không có dòng (màn coi
+        là đóng). Trạng thái tính ở máy chủ theo giờ máy chủ: closed (< ngưỡng lỗi liên tiếp), open (đang dừng tới
+        openUntil, hay đang có một lượt thử), half_open (hết lúc dừng, lượt chạy tới thử một đơn). lastFailure là mã lỗi
+        (timeout, rate_limited, auth...), không có dữ liệu khách.
+      x-permission: fulfillment.auto_dispatch.manage
+      responses:
+        "200":
+          description: getAutoDispatchBreakers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoDispatchBreakerList"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/fulfillment-auto-dispatch/breakers/{carrierKey}/reset:
+    post:
+      operationId: resetAutoDispatchBreaker
+      summary: 'Mở lại hãng sau sự cố: đóng cầu dao, về 0 lỗi (chỉ Chủ, Task 602)'
+      description: |
+        Chỉ Chủ (fulfillment.auto_dispatch.go_live). Việc nền gọi hãng lại ở lượt chạy tới. Cầu dao đang đóng vẫn trả
+        200. Hãng chưa có dòng cầu dao → 404 not_found. Ghi audit fulfillment.auto_dispatch.breaker_reset.
+      x-permission: fulfillment.auto_dispatch.go_live
+      parameters:
+        - name: carrierKey
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 50
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Cầu dao sau khi mở lại
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoDispatchBreaker"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/fulfillment-auto-dispatch/shadow-report:
     get:
       operationId: getAutoDispatchShadowReport
@@ -18894,6 +18939,46 @@ components:
           type: integer
           format: int64
           minimum: 0
+    AutoDispatchBreaker:
+      type: object
+      required: [carrierKey, status, failures]
+      properties:
+        carrierKey:
+          type: string
+        status:
+          type: string
+          enum: [closed, open, half_open]
+        failures:
+          type: integer
+          format: int32
+          description: Số lỗi liên tiếp việc nền thấy ở hãng này
+        openedAt:
+          type: string
+          format: date-time
+          description: Lúc mở đầu tiên của đợt lỗi hiện tại
+        openUntil:
+          type: string
+          format: date-time
+          description: Hết lúc dừng (hãng được thử lại một đơn sau lúc này)
+        lastFailure:
+          type: string
+          description: Mã lỗi cuối (không có dữ liệu khách)
+    AutoDispatchBreakerList:
+      type: object
+      required: [items, threshold, openForMinutes]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutoDispatchBreaker"
+        threshold:
+          type: integer
+          format: int32
+          description: Số lỗi liên tiếp làm cầu dao mở
+        openForMinutes:
+          type: integer
+          format: int32
+          description: Số phút dừng hãng mỗi lần cầu dao mở
     AutoDispatchFieldChange:
       type: object
       required: [field, old, new]

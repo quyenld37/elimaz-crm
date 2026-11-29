@@ -413,6 +413,10 @@ type GetAttachmentUrlRes interface {
 	getAttachmentUrlRes()
 }
 
+type GetAutoDispatchBreakersRes interface {
+	getAutoDispatchBreakersRes()
+}
+
 type GetAutoDispatchSettingsRes interface {
 	getAutoDispatchSettingsRes()
 }
@@ -1215,6 +1219,10 @@ type ResendMessageRes interface {
 
 type ResendShipmentRes interface {
 	resendShipmentRes()
+}
+
+type ResetAutoDispatchBreakerRes interface {
+	resetAutoDispatchBreakerRes()
 }
 
 type ResolveAddressChangeRes interface {

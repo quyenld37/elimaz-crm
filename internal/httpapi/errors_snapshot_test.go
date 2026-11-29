@@ -367,6 +367,7 @@ func domainErrorSnapshot() []snapshotCase {
 		{"fulfillment.ErrOrderNotFound", fulfillment.ErrOrderNotFound, http.StatusNotFound, "not_found"},
 		{"fulfillment.ErrAccountNotFound", fulfillment.ErrAccountNotFound, http.StatusNotFound, "not_found"},
 		{"fulfillment.ErrNotFound", fulfillment.ErrNotFound, http.StatusNotFound, "not_found"},
+		{"fulfillment.ErrBreakerNotFound", fulfillment.ErrBreakerNotFound, http.StatusNotFound, "not_found"},
 		{"fulfillment.ErrSettingOutOfRange", fulfillment.ErrSettingOutOfRange, http.StatusUnprocessableEntity, "setting_out_of_range"},
 		{"fulfillment.ErrVersionConflict", fulfillment.ErrVersionConflict, http.StatusConflict, "version_conflict"},
 		{"fulfillment.ErrCarrierNotSupported", fulfillment.ErrCarrierNotSupported, http.StatusUnprocessableEntity, "capability_not_supported"},

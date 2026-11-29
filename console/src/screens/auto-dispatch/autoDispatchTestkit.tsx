@@ -1,6 +1,13 @@
 // API giả (fetch) cho test vitest của màn Tự gửi hãng (Task 580). Chỉ test nhập tệp này.
 import { vi } from "vitest";
-import type { AutoDispatchChange, AutoDispatchSettings, AutoDispatchShadowReport, Grant, Me } from "../../api";
+import type {
+  AutoDispatchBreakerList,
+  AutoDispatchChange,
+  AutoDispatchSettings,
+  AutoDispatchShadowReport,
+  Grant,
+  Me,
+} from "../../api";
 import { NOT_FOUND, bodyOf, renderScreens, reply, type Write } from "../../app/screenTestkit";
 import { screens } from "./route";
 
@@ -83,6 +90,9 @@ export interface Fake {
   settings: AutoDispatchSettings;
   changes: AutoDispatchChange[];
   shadow: AutoDispatchShadowReport;
+  breakers: AutoDispatchBreakerList;
+  /** Mã trả về của GET cầu dao (mặc định 200). */
+  breakersStatus: number;
   replies: { status: number; body: unknown }[];
   writes: Write[];
 }
@@ -93,6 +103,8 @@ export function installFake(): Fake {
     settings: defaults(),
     changes: [],
     shadow: emptyShadow(),
+    breakers: { items: [], threshold: 3, openForMinutes: 10 },
+    breakersStatus: 200,
     replies: [],
     writes: [],
   };
@@ -102,6 +114,10 @@ export function installFake(): Fake {
       if (url.pathname === "/api/v1/me")
         return reply({ userId: "u1", email: "a@elimaz.vn", grants: fake.grants } satisfies Me);
       if (url.pathname === "/api/v1/fulfillment-auto-dispatch/settings") return reply(fake.settings);
+      if (url.pathname === "/api/v1/fulfillment-auto-dispatch/breakers")
+        return fake.breakersStatus === 200
+          ? reply(fake.breakers)
+          : reply({ error: "internal", request_id: "t" }, fake.breakersStatus);
       if (url.pathname === "/api/v1/fulfillment-auto-dispatch/shadow-report") return reply(fake.shadow);
       if (url.pathname === "/api/v1/fulfillment-auto-dispatch/changes") {
         const before = Number(url.searchParams.get("beforeVersion") ?? "0");
@@ -120,6 +136,15 @@ export function installFake(): Fake {
     });
     const next = fake.replies.shift();
     if (next !== undefined) return reply(next.body, next.status);
+    const reset = /\/breakers\/([^/]+)\/reset$/.exec(url.pathname);
+    if (reset !== null) {
+      const closed = { carrierKey: decodeURIComponent(reset[1] ?? ""), status: "closed" as const, failures: 0 };
+      fake.breakers = {
+        ...fake.breakers,
+        items: fake.breakers.items.map((b) => (b.carrierKey === closed.carrierKey ? closed : b)),
+      };
+      return reply(closed);
+    }
     return reply({ ...fake.settings, version: fake.settings.version + 1 });
   };
   vi.stubGlobal("fetch", vi.fn(handle));

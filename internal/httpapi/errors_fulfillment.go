@@ -36,6 +36,7 @@ func fulfillmentError(err error) (status int, code string, ok bool) {
 		{fulfillment.ErrOrderNotFound, http.StatusNotFound, codeNotFound},
 		{fulfillment.ErrAccountNotFound, http.StatusNotFound, codeNotFound},
 		{fulfillment.ErrNotFound, http.StatusNotFound, codeNotFound},
+		{fulfillment.ErrBreakerNotFound, http.StatusNotFound, codeNotFound}, // mở lại cầu dao tự gửi (Task 602)
 		// Cài đặt vận chuyển (M3, Task M3-04).
 		{fulfillment.ErrSettingOutOfRange, http.StatusUnprocessableEntity, codeSettingOutOfRange},
 		{fulfillment.ErrVersionConflict, http.StatusConflict, codeVersionConflict},

@@ -723,6 +723,16 @@ type Handler interface {
 	//
 	// GET /api/v1/conversations/{id}/attachments/{fileId}/url
 	GetAttachmentUrl(ctx context.Context, params GetAttachmentUrlParams) (GetAttachmentUrlRes, error)
+	// GetAutoDispatchBreakers implements getAutoDispatchBreakers operation.
+	//
+	// Mỗi hãng việc nền đã ghi nhận có một dòng; hãng chưa từng có lỗi hay lần
+	// trả lời nào thì không có dòng (màn coi là đóng). Trạng thái tính ở máy chủ
+	// theo giờ máy chủ: closed (< ngưỡng lỗi liên tiếp), open (đang dừng tới openUntil,
+	// hay đang có một lượt thử), half_open (hết lúc dừng, lượt chạy tới thử một
+	// đơn). lastFailure là mã lỗi (timeout, rate_limited, auth...), không có dữ liệu khách.
+	//
+	// GET /api/v1/fulfillment-auto-dispatch/breakers
+	GetAutoDispatchBreakers(ctx context.Context) (GetAutoDispatchBreakersRes, error)
 	// GetAutoDispatchSettings implements getAutoDispatchSettings operation.
 	//
 	// Cài đặt tự gửi hãng của shop kèm danh mục luật; chưa lưu → mặc định (TẮT,
@@ -2095,6 +2105,14 @@ type Handler interface {
 	//
 	// POST /api/v1/shipments/{id}/resend
 	ResendShipment(ctx context.Context, params ResendShipmentParams) (ResendShipmentRes, error)
+	// ResetAutoDispatchBreaker implements resetAutoDispatchBreaker operation.
+	//
+	// Chỉ Chủ (fulfillment.auto_dispatch.go_live). Việc nền gọi hãng lại ở lượt chạy
+	// tới. Cầu dao đang đóng vẫn trả 200. Hãng chưa có dòng cầu dao → 404 not_found.
+	// Ghi audit fulfillment.auto_dispatch.breaker_reset.
+	//
+	// POST /api/v1/fulfillment-auto-dispatch/breakers/{carrierKey}/reset
+	ResetAutoDispatchBreaker(ctx context.Context, params ResetAutoDispatchBreakerParams) (ResetAutoDispatchBreakerRes, error)
 	// ResolveAddressChange implements resolveAddressChange operation.
 	//
 	// Nhân viên xác nhận kết quả đổi địa chỉ (yêu cầu manual, sent hoặc unknown)

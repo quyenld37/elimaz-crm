@@ -4886,6 +4886,39 @@ export type UpdateAutoDispatchSettingsRequest = {
     version: number;
 };
 
+export type AutoDispatchBreaker = {
+    carrierKey: string;
+    status: 'closed' | 'open' | 'half_open';
+    /**
+     * Số lỗi liên tiếp việc nền thấy ở hãng này
+     */
+    failures: number;
+    /**
+     * Lúc mở đầu tiên của đợt lỗi hiện tại
+     */
+    openedAt?: string;
+    /**
+     * Hết lúc dừng (hãng được thử lại một đơn sau lúc này)
+     */
+    openUntil?: string;
+    /**
+     * Mã lỗi cuối (không có dữ liệu khách)
+     */
+    lastFailure?: string;
+};
+
+export type AutoDispatchBreakerList = {
+    items: Array<AutoDispatchBreaker>;
+    /**
+     * Số lỗi liên tiếp làm cầu dao mở
+     */
+    threshold: number;
+    /**
+     * Số phút dừng hãng mỗi lần cầu dao mở
+     */
+    openForMinutes: number;
+};
+
 export type AutoDispatchFieldChange = {
     /**
      * Đường dẫn trường, vd holdMinutes hay rules.D1.params.codAmount
@@ -15819,6 +15852,64 @@ export type ListAutoDispatchChangesResponses = {
 };
 
 export type ListAutoDispatchChangesResponse = ListAutoDispatchChangesResponses[keyof ListAutoDispatchChangesResponses];
+
+export type GetAutoDispatchBreakersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/fulfillment-auto-dispatch/breakers';
+};
+
+export type GetAutoDispatchBreakersErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetAutoDispatchBreakersError = GetAutoDispatchBreakersErrors[keyof GetAutoDispatchBreakersErrors];
+
+export type GetAutoDispatchBreakersResponses = {
+    /**
+     * getAutoDispatchBreakers
+     */
+    200: AutoDispatchBreakerList;
+};
+
+export type GetAutoDispatchBreakersResponse = GetAutoDispatchBreakersResponses[keyof GetAutoDispatchBreakersResponses];
+
+export type ResetAutoDispatchBreakerData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        carrierKey: string;
+    };
+    query?: never;
+    url: '/api/v1/fulfillment-auto-dispatch/breakers/{carrierKey}/reset';
+};
+
+export type ResetAutoDispatchBreakerErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ResetAutoDispatchBreakerError = ResetAutoDispatchBreakerErrors[keyof ResetAutoDispatchBreakerErrors];
+
+export type ResetAutoDispatchBreakerResponses = {
+    /**
+     * Cầu dao sau khi mở lại
+     */
+    200: AutoDispatchBreaker;
+};
+
+export type ResetAutoDispatchBreakerResponse = ResetAutoDispatchBreakerResponses[keyof ResetAutoDispatchBreakerResponses];
 
 export type GetAutoDispatchShadowReportData = {
     body?: never;
