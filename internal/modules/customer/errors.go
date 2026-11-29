@@ -36,6 +36,8 @@ var (
 	ErrImportFileInvalid = errors.New("customer: tệp nhập không dùng được")
 	// ErrInvalidTagRule: quy tắc nhãn có trường hay phép so sánh không hỗ trợ.
 	ErrInvalidTagRule = errors.New("customer: quy tắc nhãn không hợp lệ")
+	// ErrSettingOutOfRange: ngưỡng nhóm khách ngoài khoảng cho phép (Task 573); lỗi cụ thể là *SettingOutOfRangeError.
+	ErrSettingOutOfRange = errors.New("customer: ngưỡng nhóm khách ngoài khoảng cho phép")
 	// ErrTagNameTaken: đã có nhãn khách cùng tên trong shop (Task M2-12).
 	ErrTagNameTaken = errors.New("customer: đã có nhãn cùng tên")
 	// ErrTagRuleManaged: nhãn trên khách do quy tắc gắn, không gỡ tay được (Task M2-12; quy tắc: Task M2-25).

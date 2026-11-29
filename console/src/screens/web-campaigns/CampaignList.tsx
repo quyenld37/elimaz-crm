@@ -4,13 +4,11 @@
 // trên danh sách. Báo hiệu promotion.web_campaign tải lại danh sách.
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { listWebCampaigns, type WebCampaign, type WebCampaignPage, type WebCampaignStatus } from "../../api";
-import { errorMessage, unwrap } from "../../app/errors";
+import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
-import { ActCell, ActLink } from "../../shared/ActCell";
-import { MoreBar } from "../ma-giam-gia/MoreBar";
+import { Button, DataTable, Notice, SearchField, Select, StatusChip, type DataColumn } from "../../ui";
 import { CAMPAIGN_TOPIC, reloadCampaigns, storeCampaign, usePerms } from "./campaignData";
 import { DeleteDialog, StateDialog, type StateMode } from "./CampaignDialogs";
 import {
@@ -44,53 +42,7 @@ const ACTION_TEXT: Readonly<Record<RowAction, string>> = {
 const asStatus = (v: string): WebCampaignStatus | "" => STATUSES.find((s) => s === v) ?? "";
 const asSize = (v: string): number => PAGE_SIZES.find((n) => String(n) === v) ?? DEFAULT_PAGE_SIZE;
 
-function Row(o: { c: WebCampaign; canManage: boolean; onAction: (a: RowAction, c: WebCampaign) => void }) {
-  const { c } = o;
-  const chip = statusChip(c.status);
-  return (
-    <tr className={c.status === "ended" ? "is-muted" : undefined}>
-      <td className="lead">
-        <div className="nm">
-          <b className="clamp2" title={c.name}>
-            {c.name}
-          </b>
-          <span className="small muted">{rowSub(c)}</span>
-        </div>
-      </td>
-      <td data-label="Giảm" className="num">
-        <b>{`${String(c.percent)}%`}</b>
-      </td>
-      <td data-label="Thời gian (giờ VN)">
-        <span className="small num">{periodText(c)}</span>
-      </td>
-      <td data-label="Trạng thái">
-        <span className={chip.className}>{chip.label}</span>
-      </td>
-      <ActCell>
-        {rowActions(c, o.canManage).map((a) =>
-          a === "edit" ? (
-            <ActLink key={a} to={`/khuyen-mai/chien-dich/${c.id}`}>
-              {ACTION_TEXT[a]}
-            </ActLink>
-          ) : (
-            <button
-              key={a}
-              type="button"
-              className="btn btn-quiet"
-              onClick={() => {
-                o.onAction(a, c);
-              }}
-            >
-              {ACTION_TEXT[a]}
-            </button>
-          ),
-        )}
-      </ActCell>
-    </tr>
-  );
-}
-
-/** Ô chọn của thanh lọc: options là [giá trị, chữ]. */
+/** Ô chọn của thanh lọc: options là [giá trị, chữ]. Còn dùng ở birthday-gifts (BatchList, CustomersTab). */
 export function Pick(o: { label: string; value: string; options: [string, string][]; onPick: (v: string) => void }) {
   return (
     <div className="select-wrap">
@@ -111,16 +63,68 @@ export function Pick(o: { label: string; value: string; options: [string, string
   );
 }
 
+function columns(canManage: boolean, onAction: (a: RowAction, c: WebCampaign) => void): DataColumn<WebCampaign>[] {
+  return [
+    {
+      key: "name",
+      header: "Chiến dịch",
+      cell: (c) => (
+        <div className="nm">
+          <b className="clamp2" title={c.name}>
+            {c.name}
+          </b>
+          <span className="small muted">{rowSub(c)}</span>
+        </div>
+      ),
+    },
+    { key: "percent", header: "Giảm", align: "right", cell: (c) => <b>{`${String(c.percent)}%`}</b> },
+    { key: "period", header: "Thời gian (giờ VN)", cell: (c) => <span className="small num">{periodText(c)}</span> },
+    {
+      key: "status",
+      header: "Trạng thái",
+      cell: (c) => {
+        const chip = statusChip(c.status);
+        return <StatusChip tone={chip.tone}>{chip.label}</StatusChip>;
+      },
+    },
+    {
+      key: "act",
+      header: "Thao tác",
+      cell: (c) => (
+        <div className="row">
+          {rowActions(c, canManage).map((a) =>
+            a === "edit" ? (
+              <Button key={a} variant="text" size="sm" to={`/khuyen-mai/chien-dich/${c.id}`}>
+                {ACTION_TEXT[a]}
+              </Button>
+            ) : (
+              <Button
+                key={a}
+                variant="text"
+                size="sm"
+                onClick={() => {
+                  onAction(a, c);
+                }}
+              >
+                {ACTION_TEXT[a]}
+              </Button>
+            ),
+          )}
+        </div>
+      ),
+    },
+  ];
+}
+
 export function CampaignList() {
   const perms = usePerms();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [text, setText] = useState("");
+  const [q, setQ] = useState("");
   const [status, setStatus] = useState<WebCampaignStatus | "">("");
   const [size, setSize] = useState(DEFAULT_PAGE_SIZE);
   const [open, setOpen] = useState<Open>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const q = useDebounced(text.trim(), SEARCH_DELAY_MS);
   const canManage = perms.can("promotion.manage");
 
   const query = { ...(q === "" ? {} : { q }), ...(status === "" ? {} : { status }), limit: size };
@@ -154,51 +158,11 @@ export function CampaignList() {
   };
 
   const create = canManage && (
-    <Link className="btn btn-dark" to="/khuyen-mai/chien-dich/moi">
+    <Button variant="primary" to="/khuyen-mai/chien-dich/moi">
       + Tạo chiến dịch
-    </Link>
+    </Button>
   );
-
-  function body() {
-    if (list.isError) return <div className="box box-err">{errorMessage(list.error)}</div>;
-    if (list.isSuccess && rows.length === 0) {
-      return filtered ? (
-        <div className="empty">
-          <h2>Không có chiến dịch nào khớp</h2>
-        </div>
-      ) : (
-        <div className="empty">
-          <h2>Chưa có chiến dịch</h2>
-          <p className="muted">Tạo chiến dịch để giảm giá theo phần trăm trên website.</p>
-          {create}
-        </div>
-      );
-    }
-    if (rows.length === 0) return null;
-    return (
-      <>
-        <div className="tbl-frame">
-          <table className="tbl cp">
-            <thead>
-              <tr>
-                <th>Chiến dịch</th>
-                <th>Giảm</th>
-                <th>Thời gian (giờ VN)</th>
-                <th>Trạng thái</th>
-                <th className="c-act">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((c) => (
-                <Row key={c.id} c={c} canManage={canManage} onAction={onAction} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <MoreBar text={`${String(rows.length)} chiến dịch`} pages={list} />
-      </>
-    );
-  }
+  const cols = columns(canManage, onAction);
 
   return (
     <div className="wc">
@@ -216,38 +180,59 @@ export function CampaignList() {
       {perms.loaded && !canManage && <p className="reason">{TEXT_READ_ONLY}</p>}
 
       <div className="toolbar">
-        <input
-          className="input is-search"
-          type="search"
-          aria-label="Tìm chiến dịch"
+        <SearchField
+          label="Tìm chiến dịch"
           placeholder="Tìm chiến dịch theo tên"
-          value={text}
-          maxLength={120}
-          onChange={(e) => {
-            setText(e.target.value);
+          onSearch={(v) => {
+            setQ(v.trim());
           }}
         />
-        <Pick
+        <Select
           label="Trạng thái"
           value={status}
-          options={[["", "Mọi trạng thái"], ...STATUSES.map((s): [string, string] => [s, statusText(s)])]}
-          onPick={(v) => {
+          options={[
+            { value: "", label: "Mọi trạng thái" },
+            ...STATUSES.map((v) => ({ value: v, label: statusText(v) })),
+          ]}
+          onChange={(v) => {
             setStatus(asStatus(v));
           }}
         />
-        <Pick
+        <Select
           label="Số dòng mỗi trang"
           value={String(size)}
-          options={PAGE_SIZES.map((n): [string, string] => [String(n), `${String(n)} / trang`])}
-          onPick={(v) => {
+          options={PAGE_SIZES.map((n) => ({ value: String(n), label: `${String(n)} / trang` }))}
+          onChange={(v) => {
             setSize(asSize(v));
           }}
         />
       </div>
-      {body()}
+      <DataTable
+        caption="Chiến dịch giảm giá"
+        columns={cols}
+        rows={list.isSuccess ? rows : undefined}
+        rowKey={(c) => c.id}
+        loading={list.isPending}
+        loadingLabel="Đang tải chiến dịch"
+        error={list.isError ? list.error : undefined}
+        onRetry={() => void list.refetch()}
+        empty={{
+          title: "Chưa có chiến dịch",
+          text: "Tạo chiến dịch để giảm giá theo phần trăm trên website.",
+          action: canManage ? { label: "+ Tạo chiến dịch", to: "/khuyen-mai/chien-dich/moi" } : undefined,
+        }}
+        filtered={filtered}
+        more={{
+          shown: rows.length,
+          hasMore: list.hasNextPage,
+          noun: "chiến dịch",
+          loading: list.isFetchingNextPage,
+          onMore: () => void list.fetchNextPage(),
+        }}
+      />
       {toast !== null && (
-        <div className="toast wc-toast" role="status">
-          <span className="grow">{toast}</span>
+        <div className="wc-toast">
+          <Notice tone="ok">{toast}</Notice>
         </div>
       )}
 

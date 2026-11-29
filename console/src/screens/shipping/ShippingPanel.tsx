@@ -53,6 +53,7 @@ import {
   useNowUntil,
   useQuotes,
 } from "./useShipment";
+import { Button } from "../../ui";
 import "./shipping.css";
 
 export const TEXT_QUOTE_STALE_REQUOTED = "Giá đã cũ hoặc đơn vừa đổi: đã báo phí lại. Kiểm lại giá rồi gửi.";
@@ -309,9 +310,9 @@ function Compose({
         <div className="row-between">
           <h3>So phí</h3>
           {!stale && (
-            <button
-              type="button"
-              className="btn btn-quiet"
+            <Button
+              variant="text"
+
               disabled={busy || params === null}
               onClick={() => {
                 if (params === null) return;
@@ -320,7 +321,7 @@ function Compose({
               }}
             >
               Báo phí lại
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -385,14 +386,14 @@ function Compose({
         </label>
       )}
       <Act wide reason={why}>
-        <button
-          type="button"
-          className="btn btn-dark btn-wide"
+        <Button
+          variant="primary"
+
           disabled={why !== null || onClick === null || busy}
           onClick={onClick ?? undefined}
         >
           {label}
-        </button>
+        </Button>
       </Act>
       {error !== null && <div className="box box-err small">{error}</div>}
       <p className="hint">
@@ -440,16 +441,16 @@ function Current({ id, o, onEdit }: { id: string; o: Order; onEdit?: (() => void
           />
           {replaceable && (
             <Act reason={loaded && !canReplace ? "Bạn không có quyền hủy vận đơn ở kho của đơn này" : null}>
-              <button
-                type="button"
-                className="btn btn-quiet"
+              <Button
+                variant="text"
+
                 disabled={!canReplace}
                 onClick={() => {
                   setCancel(true);
                 }}
               >
                 Hủy để đổi hãng
-              </button>
+              </Button>
             </Act>
           )}
           {cancel && (

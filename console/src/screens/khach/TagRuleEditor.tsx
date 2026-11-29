@@ -17,7 +17,7 @@ import {
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { Dialog } from "../staff/staffData";
+import { Button, Dialog } from "../../ui";
 import { CUSTOMER_TOPIC, headers, reloadCustomers, useTags } from "./customerData";
 import {
   OP_TEXT,
@@ -114,19 +114,18 @@ function TagForm({ tag, onDone }: { tag: CustomerTag | null; onDone: () => void 
         </div>
       )}
       <div className="savebar" style={{ marginTop: 12 }}>
-        <button type="button" className="btn btn-line" onClick={onDone}>
+        <Button variant="secondary" onClick={onDone}>
           Hủy
-        </button>
-        <button
-          type="button"
-          className="btn btn-dark"
+        </Button>
+        <Button
+          variant="primary"
           disabled={name.trim() === "" || create.pending || update.pending}
           onClick={() => {
             void save();
           }}
         >
           Lưu nhãn
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -256,18 +255,18 @@ export function TagRuleEditor({ tag, rule, onDone }: TagRuleEditorProps) {
             </div>
           );
         })}
-        <button
-          type="button"
-          className="btn btn-quiet"
-          style={{ justifySelf: "start" }}
-          disabled={rows.length >= MAX_CONDITIONS}
-          onClick={() => {
-            setRows((rs) => [...rs, { key: next, field: "order_count", op: "gte", value: "" }]);
-            setNext(next + 1);
-          }}
-        >
-          + Thêm điều kiện (VÀ)
-        </button>
+        <div>
+          <Button
+            variant="text"
+            disabled={rows.length >= MAX_CONDITIONS}
+            onClick={() => {
+              setRows((rs) => [...rs, { key: next, field: "order_count", op: "gte", value: "" }]);
+              setNext(next + 1);
+            }}
+          >
+            + Thêm điều kiện (VÀ)
+          </Button>
+        </div>
       </div>
       {invalid !== null && <p className="field-err">{invalid}</p>}
       {put.message !== null && (
@@ -275,34 +274,32 @@ export function TagRuleEditor({ tag, rule, onDone }: TagRuleEditorProps) {
           {conflict ? "Quy tắc vừa được người khác sửa, tải lại." : put.message}
           {conflict && (
             <div className="row" style={{ marginTop: 8 }}>
-              <button
-                type="button"
-                className="btn btn-dark"
+              <Button
+                variant="primary"
                 onClick={() => {
                   void qc.invalidateQueries({ queryKey: ruleKey(tag.id) });
                   onDone();
                 }}
               >
                 Tải lại
-              </button>
+              </Button>
             </div>
           )}
         </div>
       )}
       <div className="savebar" style={{ marginTop: 16 }}>
-        <button type="button" className="btn btn-line" onClick={onDone}>
+        <Button variant="secondary" onClick={onDone}>
           Hủy
-        </button>
-        <button
-          type="button"
-          className="btn btn-dark"
+        </Button>
+        <Button
+          variant="primary"
           disabled={put.pending}
           onClick={() => {
             void save();
           }}
         >
           Lưu quy tắc
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -325,27 +322,26 @@ export function TagsDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog
+      open
       title="Nhãn khách"
-      className="dlg-wide"
       onClose={onClose}
       footer={
-        <button type="button" className="btn btn-dark" onClick={onClose}>
+        <Button variant="primary" onClick={onClose}>
           Xong
-        </button>
+        </Button>
       }
     >
       <div className="stack">
         <div className="row-between">
           <p className="small muted">{`${String(items.length)} nhãn`}</p>
-          <button
-            type="button"
-            className="btn btn-line"
+          <Button
+            variant="secondary"
             onClick={() => {
               setEditing({ kind: "tag", tag: null });
             }}
           >
             + Tạo nhãn
-          </button>
+          </Button>
         </div>
         {tags.isError && (
           <div className="box box-err" role="alert">
@@ -368,25 +364,23 @@ export function TagsDialog({ onClose }: { onClose: () => void }) {
                       </span>
                     )}
                   </span>
-                  <button
-                    type="button"
-                    className="btn btn-quiet"
+                  <Button
+                    variant="text"
                     onClick={() => {
                       setEditing({ kind: "tag", tag: t });
                     }}
                   >
                     Đổi tên, màu
-                  </button>
+                  </Button>
                   {rule !== undefined && (
-                    <button
-                      type="button"
-                      className={rule === null ? "btn btn-quiet" : "btn btn-line"}
+                    <Button
+                      variant={rule === null ? "text" : "secondary"}
                       onClick={() => {
                         setEditing({ kind: "rule", tag: t });
                       }}
                     >
                       {rule === null ? "Thêm quy tắc" : "Sửa quy tắc"}
-                    </button>
+                    </Button>
                   )}
                 </div>
               );

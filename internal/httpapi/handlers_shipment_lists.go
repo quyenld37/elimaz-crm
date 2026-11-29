@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
@@ -57,6 +58,56 @@ func (h *handler) ListStuckShipments(ctx context.Context, params gen.ListStuckSh
 		}
 		if r.LastSyncedAt != nil {
 			it.LastSyncedAt = gen.NewOptDateTime(*r.LastSyncedAt)
+		}
+		out.Items = append(out.Items, it)
+	}
+	if next != "" {
+		out.NextCursor = gen.NewOptString(next)
+	}
+	return out, nil
+}
+
+// scopedListRead đọc trong phạm vi người bán và kho của người gọi (listScope) rồi gọi fn với phạm vi đó.
+func (h *handler) scopedListRead(ctx context.Context, fn func(tx pgx.Tx, seller uuid.UUID, all bool, ids []uuid.UUID) error) error {
+	return h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) error {
+		seller, all, ids, err := listScope(ctx, tx, u)
+		if err != nil {
+			return err
+		}
+		return fn(tx, seller, all, ids)
+	})
+}
+
+// ListCarrierCancelledShipments (GET /api/v1/shipments/carrier-cancelled, fulfillment.read theo kho): vận đơn bị hãng
+// hủy ("HVC hủy đơn", Task 571), mới nhất trước.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) ListCarrierCancelledShipments(ctx context.Context, params gen.ListCarrierCancelledShipmentsParams) (gen.ListCarrierCancelledShipmentsRes, error) {
+	svc, err := h.fulfillmentService()
+	if err != nil {
+		return nil, err
+	}
+	f := fulfillment.CarrierCancelledFilter{Cursor: params.Cursor.Or(""), Limit: int(params.Limit.Or(0))}
+	var rows []fulfillment.CarrierCancelledShipment
+	var next string
+	if err := h.scopedListRead(ctx, func(tx pgx.Tx, seller uuid.UUID, all bool, ids []uuid.UUID) (err error) {
+		f.SellerID, f.AllWarehouses, f.WarehouseIDs = seller, all, ids
+		rows, next, err = svc.ListCarrierCancelled(ctx, tx, f)
+		return err //nolint:wrapcheck // sentinel của fulfillment
+	}); err != nil {
+		return nil, fmt.Errorf("đọc đơn hãng hủy: %w", err)
+	}
+	out := &gen.CarrierCancelledShipmentPage{Items: make([]gen.CarrierCancelledShipment, 0, len(rows))}
+	for _, r := range rows {
+		it := gen.CarrierCancelledShipment{
+			ShipmentId: r.ShipmentID, OrderId: r.OrderID, OrderCode: r.OrderCode, CarrierKey: r.CarrierKey,
+			AccountName: gen.NewOptString(r.AccountName), CancelledAt: r.CancelledAt,
+		}
+		if r.Tracking != "" {
+			it.TrackingCode = gen.NewOptString(r.Tracking)
+		}
+		if r.SubStatus != "" {
+			it.SubStatus = gen.NewOptString(r.SubStatus)
 		}
 		out.Items = append(out.Items, it)
 	}

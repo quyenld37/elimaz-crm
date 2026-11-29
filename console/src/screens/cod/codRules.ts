@@ -9,6 +9,7 @@ import type {
   CodStatementStatus,
 } from "../../api";
 import { VN_TIME_ZONE } from "../../app/time";
+import { statusTone, type Tone } from "../../ui";
 import { formatMoney } from "../products/productRules";
 
 export { formatMoney };
@@ -26,6 +27,9 @@ export const MAX_BYTES = 10 * 1024 * 1024;
 /** Định dạng chung của CRM (formats.ElimazV1Key); rỗng là mặc định của hãng (máy chủ chọn). */
 export const ELIMAZ_FORMAT = "elimaz_v1";
 export const PAGE = 50;
+/** Từ số ngày này (kể từ lúc giao) mà hãng chưa chuyển tiền thì ghi "Chậm chuyển tiền"; dưới đó là "Chưa chuyển tiền". */
+export const LATE_TRANSFER_DAYS = 30;
+export const isLateTransfer = (days: number): boolean => days >= LATE_TRANSFER_DAYS;
 
 export const TEXT_CHANGED = "Bảng kê vừa được người khác chốt hoặc đổi — tải lại.";
 export const TEXT_BAD_FILE = "Chỉ nhận tệp Excel (.xlsx) hoặc CSV, tối đa 10 MB.";
@@ -101,27 +105,22 @@ export function feeMoney(fee: number): string {
   return signedMoney(-fee);
 }
 
-export type Tone = "busy" | "err" | "dark" | "ok" | "line";
-
 export interface StatusView {
   text: string;
   tone: Tone;
 }
 
-/** Nhãn trạng thái bảng kê. */
+/** Nhãn trạng thái bảng kê (tông lấy từ bảng statusTone của src/ui). */
 export function statusView(st: CodStatement): StatusView {
-  const by: Record<CodStatementStatus, StatusView> = {
-    imported: { text: "Đang phân tích", tone: "busy" },
-    parsing: { text: "Đang phân tích", tone: "busy" },
-    parse_failed: { text: "Lỗi tệp", tone: "err" },
-    parsed: { text: "Đang khớp", tone: "busy" },
-    matched: { text: "Đã khớp · chờ chốt", tone: "dark" },
-    confirmed: {
-      text: st.confirmedAt === undefined ? "Đã chốt" : `Đã chốt ${vnDay(st.confirmedAt)}`,
-      tone: "ok",
-    },
+  const text: Record<CodStatementStatus, string> = {
+    imported: "Đang phân tích",
+    parsing: "Đang phân tích",
+    parse_failed: "Lỗi tệp",
+    parsed: "Đang khớp",
+    matched: "Đã khớp · chờ chốt",
+    confirmed: st.confirmedAt === undefined ? "Đã chốt" : `Đã chốt ${vnDay(st.confirmedAt)}`,
   };
-  return by[st.status];
+  return { text: text[st.status], tone: statusTone("codStatement", st.status) };
 }
 
 /** Máy chủ còn đọc tệp hoặc đang khớp (màn chờ báo hiệu). */

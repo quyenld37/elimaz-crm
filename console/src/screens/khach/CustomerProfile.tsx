@@ -3,11 +3,13 @@
 // customer.read (màn nội bộ); màn không ghi gì vào log của trình duyệt. Nút ghi hiện theo quyền; máy chủ vẫn chặn.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import {
   addCustomerIdentity,
+  deleteCustomer,
   listCustomerMergeCandidates,
   removeCustomerIdentity,
+  restoreCustomer,
   updateCustomer,
   type AddCustomerIdentityRequest,
   type Customer,
@@ -15,12 +17,22 @@ import {
   type UpdateCustomerRequest,
 } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
-import { useWriteAction } from "../../app/idempotency";
+import { useWriteAction, type WriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { VN_TIME_ZONE } from "../../app/time";
 import { cleanPhone, displayPhone, shortDate } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
-import { Dialog } from "../staff/staffData";
+import {
+  Button,
+  FormDialog,
+  LoadingState,
+  Notice,
+  NotFoundState,
+  ErrorState,
+  StatusChip,
+  confirmDelete,
+  toast,
+} from "../../ui";
 import { CUSTOMER_TOPIC, customerKey, headers, reloadCustomers, useCustomer, usePerms } from "./customerData";
 import { percentText } from "./customerRules";
 import { NameField } from "./CreateCustomerDialog";
@@ -90,26 +102,17 @@ function EditDialog({ c, onClose }: { c: Customer; onClose: () => void }) {
     onClose();
   };
   return (
-    <Dialog
+    <FormDialog
+      open
       title="Sửa hồ sơ khách"
       onClose={onClose}
-      footer={
-        <>
-          <button type="button" className="btn btn-line" onClick={onClose}>
-            Hủy
-          </button>
-          <button
-            type="button"
-            className="btn btn-dark"
-            disabled={!changed || name.trim() === "" || save.pending}
-            onClick={() => {
-              void submit();
-            }}
-          >
-            Lưu
-          </button>
-        </>
-      }
+      onSubmit={() => {
+        if (changed && name.trim() !== "" && !save.pending) void submit();
+      }}
+      submitLabel="Lưu"
+      submitDisabledReason={!changed || name.trim() === "" ? "Sửa tên hoặc ngày sinh trước" : undefined}
+      busy={save.pending}
+      dirty={changed}
     >
       <div className="stack-sm">
         <NameField value={name} onChange={setName} />
@@ -125,31 +128,25 @@ function EditDialog({ c, onClose }: { c: Customer; onClose: () => void }) {
           />
         </label>
         {conflict ? (
-          <div className="box box-err" role="alert">
-            <b>Hồ sơ đã thay đổi, tải lại.</b> Có người vừa lưu hồ sơ này. Phần bạn đang sửa chưa được lưu.
-            <div className="row" style={{ marginTop: 8 }}>
-              <button
-                type="button"
-                className="btn btn-dark"
-                onClick={() => {
-                  void qc.invalidateQueries({ queryKey: customerKey(c.rootId) });
-                  reloadCustomers(qc);
-                  onClose();
-                }}
-              >
-                Tải lại hồ sơ
-              </button>
-            </div>
-          </div>
+          <Notice
+            tone="err"
+            title="Hồ sơ đã thay đổi, tải lại."
+            action={{
+              label: "Tải lại hồ sơ",
+              onClick: () => {
+                void qc.invalidateQueries({ queryKey: customerKey(c.rootId) });
+                reloadCustomers(qc);
+                onClose();
+              },
+            }}
+          >
+            Có người vừa lưu hồ sơ này. Phần bạn đang sửa chưa được lưu.
+          </Notice>
         ) : (
-          save.message !== null && (
-            <div className="box box-err" role="alert">
-              {save.message}
-            </div>
-          )
+          save.message !== null && <Notice tone="err">{save.message}</Notice>
         )}
       </div>
-    </Dialog>
+    </FormDialog>
   );
 }
 
@@ -200,9 +197,9 @@ function Contacts({ c, canWrite }: { c: Customer; canWrite: boolean }) {
                 <span className="xs muted">{meta}</span>
               </span>
               {canWrite && REMOVABLE.has(i.kind) && (
-                <button
-                  type="button"
-                  className="btn btn-quiet"
+                <Button
+                  variant="text"
+                  size="sm"
                   aria-label={`Gỡ ${shown}`}
                   disabled={remove.pending}
                   onClick={() => {
@@ -210,23 +207,24 @@ function Contacts({ c, canWrite }: { c: Customer; canWrite: boolean }) {
                   }}
                 >
                   Gỡ
-                </button>
+                </Button>
               )}
             </div>
           );
         })}
       </div>
       {canWrite && !adding && (
-        <button
-          type="button"
-          className="btn btn-quiet"
-          style={{ marginTop: 8 }}
-          onClick={() => {
-            setAdding(true);
-          }}
-        >
-          + Thêm SĐT hoặc email
-        </button>
+        <div style={{ marginTop: 8 }}>
+          <Button
+            variant="text"
+            size="sm"
+            onClick={() => {
+              setAdding(true);
+            }}
+          >
+            + Thêm SĐT hoặc email
+          </Button>
+        </div>
       )}
       {adding && (
         <div className="row" style={{ marginTop: 8 }}>
@@ -255,26 +253,26 @@ function Contacts({ c, canWrite }: { c: Customer; canWrite: boolean }) {
             }}
             style={{ flex: "1 1 160px" }}
           />
-          <button
-            type="button"
-            className="btn btn-line"
+          <Button
+            size="sm"
             onClick={() => {
               setAdding(false);
               add.reset();
             }}
           >
             Hủy
-          </button>
-          <button
-            type="button"
-            className="btn btn-dark"
-            disabled={add.pending || value.trim() === ""}
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            loading={add.pending}
+            disabled={value.trim() === ""}
             onClick={() => {
               void doAdd();
             }}
           >
             Thêm
-          </button>
+          </Button>
         </div>
       )}
       {message !== null && (
@@ -306,7 +304,7 @@ function Addresses({ c }: { c: Customer }) {
               <b>
                 {a.address.name} · <span className="num">{displayPhone(a.address.phone)}</span>
               </b>{" "}
-              {a.isDefault && <span className="chip">Mặc định</span>}
+              {a.isDefault && <StatusChip tone="off">Mặc định</StatusChip>}
               <br />
               <span className="small">
                 {[a.address.line, a.address.wardName, a.address.provinceName].filter(Boolean).join(", ")}
@@ -353,9 +351,11 @@ function Members({ c }: { c: Customer }) {
           </div>
         ))}
       </div>
-      <Link className="btn btn-quiet" style={{ marginTop: 8 }} to={`/khach/${c.rootId}/gop#lan-gop`}>
-        Các lần gộp
-      </Link>
+      <div style={{ marginTop: 8 }}>
+        <Button variant="text" size="sm" to={`/khach/${c.rootId}/gop#lan-gop`}>
+          Các lần gộp
+        </Button>
+      </div>
     </div>
   );
 }
@@ -368,9 +368,9 @@ function Candidates({ c, canMerge }: { c: Customer; canMerge: boolean }) {
   const items = q.data?.items ?? [];
   if (q.isError) {
     return (
-      <p className="err-text" role="alert" style={{ marginBottom: 16 }}>
-        {`Chưa đọc được gợi ý "có thể là cùng một khách". ${errorMessage(q.error)}`}
-      </p>
+      <div style={{ marginBottom: 16 }}>
+        <Notice tone="err">{`Chưa đọc được gợi ý "có thể là cùng một khách". ${errorMessage(q.error)}`}</Notice>
+      </div>
     );
   }
   if (items.length === 0) return null;
@@ -381,9 +381,12 @@ function Candidates({ c, canMerge }: { c: Customer; canMerge: boolean }) {
           <b>Có thể là cùng một khách:</b>{" "}
           <span>{`${m.code} · ${m.fullName} có SĐT ${m.matchedPhones.map(displayPhone).join(", ")}, trùng SĐT với khách này.`}</span>
           {canMerge && (
-            <Link className="btn btn-line" style={{ marginLeft: 8 }} to={`/khach/${c.rootId}/gop?voi=${m.rootId}`}>
-              So sánh và gộp
-            </Link>
+            <>
+              {" "}
+              <Button size="sm" to={`/khach/${c.rootId}/gop?voi=${m.rootId}`}>
+                So sánh và gộp
+              </Button>
+            </>
           )}
         </div>
       ))}
@@ -391,31 +394,113 @@ function Candidates({ c, canMerge }: { c: Customer; canMerge: boolean }) {
   );
 }
 
+/** Số ngày giữ khách trong "Đã xóa" (HV23); máy chủ giữ restoreUntil, hồ sơ chỉ có deletedAt nên ghi "khoảng". */
+const RESTORE_DAYS = 30;
+
+function dateText(iso: string): string {
+  return new Intl.DateTimeFormat("vi-VN", {
+    timeZone: VN_TIME_ZONE,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(new Date(iso));
+}
+
+const restoreByText = (deletedAt: string) =>
+  dateText(new Date(new Date(deletedAt).getTime() + RESTORE_DAYS * 86_400_000).toISOString());
+
+/** Khôi phục một nhóm khách đã xóa (version của hồ sơ gốc). Gọi trực tiếp: dùng được cả khi màn đã đóng (Hoàn tác). */
+const restoreRequest = (id: string, version: number, key: string) =>
+  unwrap(restoreCustomer({ path: { id }, headers: headers(key), body: { version } }));
+
 export function CustomerProfile() {
   const { id = "" } = useParams();
   const perms = usePerms();
   const q = useCustomer(id);
+  const qc = useQueryClient();
+  const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
+  const del = useWriteAction((key, b: { id: string; version: number }) =>
+    unwrap(deleteCustomer({ path: { id: b.id }, headers: headers(key), body: { version: b.version } })),
+  );
+  const restore = useWriteAction((key, b: { id: string; version: number }) => restoreRequest(b.id, b.version, key));
+  // Ghi xong: lỗi → toast; được → tải lại danh sách khách.
+  const runWrite = async <T,>(
+    a: WriteAction<{ id: string; version: number }, T>,
+    c: { rootId: string; version: number },
+  ) => {
+    const r = await a.run({ id: c.rootId, version: c.version });
+    if (r.ok) reloadCustomers(qc);
+    else toast(errorMessage(r.error), { tone: "err" });
+    return r;
+  };
   if (q.isError) {
     const gone = q.error instanceof ApiError && q.error.status === 404;
-    return (
-      <div className="box box-err">
-        {gone ? "Không có khách này, hoặc bạn không được xem." : errorMessage(q.error)}{" "}
-        <Link className="cell-a" to="/khach">
-          Về danh sách khách
-        </Link>
-      </div>
+    return gone ? (
+      <NotFoundState
+        title="Không có khách này, hoặc bạn không được xem."
+        back={{ label: "Về danh sách khách", to: "/khach" }}
+      />
+    ) : (
+      <ErrorState
+        error={q.error}
+        onRetry={() => {
+          void q.refetch();
+        }}
+      />
     );
   }
   const c = q.data;
-  if (c === undefined) return <p className="muted">Đang tải…</p>;
+  if (c === undefined) return <LoadingState active label="Đang tải hồ sơ khách" kind="lines" />;
   const s = c.stats;
-  const canWrite = perms.can("customer.write");
+  const deleted = c.deletedAt !== undefined;
+  const mayWrite = perms.can("customer.write");
+  // Khách đã xóa chỉ đọc: máy chủ từ chối sửa bằng 409 customer_deleted, nên màn không vẽ nút sửa nào.
+  const canWrite = mayWrite && !deleted;
   const sub = [
     c.code,
     `tạo ${monthYear(c.createdAt)}`,
     ...(c.birthday === undefined ? [] : [`ngày sinh ${birthdayText(c.birthday)}`]),
   ];
+
+  const doDelete = async () => {
+    const ok = await confirmDelete({
+      title: `Xóa khách ${c.code}?`,
+      body: (
+        <>
+          <p>{`${c.fullName} và các hồ sơ đã gộp vào "Đã xóa" trong 30 ngày. SĐT của khách được nhả ra, khách khác dùng được ngay.`}</p>
+          <p>Khôi phục được trong 30 ngày; quá hạn thì xóa hẳn.</p>
+        </>
+      ),
+      confirmLabel: "Xóa khách",
+      typeToConfirm: c.code,
+    });
+    if (!ok) return;
+    const r = await runWrite(del, c);
+    if (!r.ok) return;
+    const rootId = c.rootId;
+    const version = r.data.version;
+    toast("Đã chuyển vào Đã xóa", {
+      action: {
+        label: "Hoàn tác",
+        onClick: () => {
+          restoreRequest(rootId, version, crypto.randomUUID()).then(
+            () => {
+              reloadCustomers(qc);
+              toast("Đã khôi phục khách");
+            },
+            (e: unknown) => {
+              toast(errorMessage(e), { tone: "err" });
+            },
+          );
+        },
+      },
+    });
+    void navigate("/khach");
+  };
+  const doRestore = async () => {
+    if ((await runWrite(restore, c)).ok) toast("Đã khôi phục khách");
+  };
 
   return (
     <div>
@@ -426,38 +511,65 @@ export function CustomerProfile() {
         <div className="grow" style={{ maxWidth: 860 }}>
           <div className="row">
             <h1>{c.fullName}</h1>
-            <span className={c.lifecycle === "customer" ? "chip chip-ok" : "chip"}>
+            <StatusChip tone={c.lifecycle === "customer" ? "success" : "off"}>
               {c.lifecycle === "customer" ? "Đã mua" : "Tiềm năng"}
-            </span>
+            </StatusChip>
           </div>
           <p className="sub">{sub.join(" · ")}</p>
         </div>
         <div className="row">
-          {perms.can("customer.merge") && (
-            <Link className="btn btn-line" to={`/khach/${c.rootId}/gop`}>
-              Gộp với khách khác
-            </Link>
-          )}
+          {perms.can("customer.merge") && !deleted && <Button to={`/khach/${c.rootId}/gop`}>Gộp với khách khác</Button>}
           {canWrite && (
-            <button
-              type="button"
-              className="btn btn-line"
+            <Button
               onClick={() => {
                 setEditing(true);
               }}
             >
               Sửa
-            </button>
+            </Button>
           )}
-          {perms.can("order.create") && (
-            <Link className="btn btn-dark" to="/don/moi">
+          {canWrite && (
+            <Button
+              variant="danger-line"
+              loading={del.pending}
+              loadingLabel="Đang xóa…"
+              onClick={() => {
+                void doDelete();
+              }}
+            >
+              Xóa khách
+            </Button>
+          )}
+          {perms.can("order.create") && !deleted && (
+            <Button variant="primary" to="/don/moi">
               Lên đơn
-            </Link>
+            </Button>
           )}
         </div>
       </div>
 
-      <Candidates c={c} canMerge={perms.can("customer.merge")} />
+      {c.deletedAt !== undefined && (
+        <div style={{ marginBottom: 16 }}>
+          <Notice
+            tone="warn"
+            title={`Khách này nằm trong Đã xóa từ ${dateText(c.deletedAt)}.`}
+            action={
+              mayWrite && !restore.pending
+                ? {
+                    label: "Khôi phục",
+                    onClick: () => {
+                      void doRestore();
+                    },
+                  }
+                : undefined
+            }
+          >
+            {`Khôi phục được tới khoảng ${restoreByText(c.deletedAt)}, sau đó xóa hẳn. Hồ sơ chỉ xem, chưa sửa được.`}
+          </Notice>
+        </div>
+      )}
+
+      <Candidates c={c} canMerge={perms.can("customer.merge") && !deleted} />
 
       <div className="kpis" style={{ marginBottom: 24 }}>
         <div className="kpi">

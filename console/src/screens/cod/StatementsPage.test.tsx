@@ -23,7 +23,7 @@ const rows = async () => {
 };
 
 describe("Danh sách bảng kê", () => {
-  it("bốn trạng thái: đang phân tích (thanh chạy, Xem khóa), lỗi tệp (tên cột tiếng Việt, Nhập lại), chờ chốt, đã chốt", async () => {
+  it("bốn trạng thái: đang phân tích (nhãn, Xem khóa), lỗi tệp (tên cột tiếng Việt, Nhập lại), chờ chốt, đã chốt", async () => {
     renderAt("/cod/statements");
     const [parsing, failed, matched, confirmed] = await rows();
     if (parsing === undefined || failed === undefined || matched === undefined || confirmed === undefined) {
@@ -32,19 +32,17 @@ describe("Danh sách bảng kê", () => {
     expect(within(parsing).getByText("Viettel Post — Kho chính")).toBeTruthy();
     expect(within(parsing).getByText("Nhập 09:40 · 22/11 · Mai Thị Kế")).toBeTruthy();
     expect(within(parsing).getByText("Đang phân tích")).toBeTruthy();
-    const bar = within(parsing).getByRole("progressbar", { name: "Đang phân tích" });
-    expect(bar.getAttribute("aria-busy")).toBe("true");
     expect(within(parsing).getByRole("button", { name: "Xem" }).hasAttribute("disabled")).toBe(true);
     expect(within(parsing).getAllByText("—").length).toBeGreaterThanOrEqual(3);
 
     expect(within(failed).getByText("Lỗi tệp")).toBeTruthy();
     expect(within(failed).getByText('Thiếu cột "Tiền thu hộ"')).toBeTruthy();
-    expect(failed.className).toContain("is-err");
     expect(within(failed).getByRole("button", { name: "Nhập lại" })).toBeTruthy();
 
     expect(within(matched).getByText("08/11–14/11")).toBeTruthy();
     expect(within(matched).getByText("206")).toBeTruthy();
     expect(within(matched).getByText("127.896.789 ₫").className).toContain("money");
+    expect(within(matched).getByText("Đã khớp · chờ chốt").className).toContain("ui-chip");
     expect(within(matched).getByText("Đã khớp · chờ chốt")).toBeTruthy();
     expect(within(matched).getByRole("link", { name: "Xem và chốt" }).getAttribute("href")).toBe(
       `/cod/statements/${S_MATCHED}`,
@@ -72,7 +70,7 @@ describe("Danh sách bảng kê", () => {
     await waitFor(() => {
       expect(screen.getAllByRole("link", { name: "Xem và chốt" })).toHaveLength(2);
     });
-    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.queryByText("Đang phân tích")).toBeNull();
   });
 
   it("không có quyền nhập (cash.statements.import hay files.upload): không có nút Nhập, Nhập lại", async () => {

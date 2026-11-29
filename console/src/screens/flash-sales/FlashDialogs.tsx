@@ -28,7 +28,7 @@ import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { formatMoney } from "../products/productRules";
-import { Dialog } from "../staff/staffData";
+import { Button, DataTable, Dialog, FormDialog, Notice, type DataColumn } from "../../ui";
 import { Field } from "../web-campaigns/CampaignEditor";
 import { FLASH_TOPIC, headers, reloadFlash } from "./flashData";
 import {
@@ -94,71 +94,53 @@ function WriteError(o: { error: unknown; message: string | null; lead: string; o
   const shortages = shortagesOf(error);
   if (shortages.length > 0) {
     return (
-      <div className="box box-err stack-sm" role="alert">
-        <b>{`${o.lead}: ${String(shortages.length)} món không đủ hàng để giữ.`}</b>
+      <Notice tone="err" title={`${o.lead}: ${String(shortages.length)} món không đủ hàng để giữ.`}>
         <p>Không món nào bị giữ. Giảm số suất hoặc nhập thêm hàng rồi thử lại.</p>
-        <div className="tbl-frame">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Mã hàng</th>
-                <th className="r">Cần</th>
-                <th className="r">Có thể bán</th>
-                <th className="r">Thiếu</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shortages.map((s) => (
-                <tr key={s.variantId}>
-                  <td className="lead">
-                    <b>{s.sku}</b>
-                  </td>
-                  <td data-label="Cần" className="r num">
-                    {num(s.need)}
-                  </td>
-                  <td data-label="Có thể bán" className="r num">
-                    {num(s.sellable)}
-                  </td>
-                  <td data-label="Thiếu" className="r num err-text">
-                    {num(s.missing)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+        <DataTable caption="Món thiếu hàng" columns={SHORTAGE_COLUMNS} rows={shortages} rowKey={(s) => s.variantId} />
+      </Notice>
     );
   }
   if (error instanceof ApiError && error.code === "version_conflict") {
     return (
-      <div className="box box-err stack-sm" role="alert">
-        <b>Đợt vừa được người khác sửa, tải lại.</b>
-        <p>Chưa lưu gì. Tải lại để thấy món, số suất, trạng thái mới nhất rồi làm lại.</p>
-        <div className="row">
-          <button type="button" className="btn btn-line" onClick={o.onReload}>
-            Tải lại
-          </button>
-        </div>
-      </div>
+      <Notice
+        tone="err"
+        title="Đợt vừa được người khác sửa, tải lại."
+        action={{ label: "Tải lại", onClick: o.onReload }}
+      >
+        Chưa lưu gì. Tải lại để thấy món, số suất, trạng thái mới nhất rồi làm lại.
+      </Notice>
     );
   }
   if (error instanceof ApiError && error.code === "flash_overlap") {
     return (
-      <div className="box box-err stack-sm" role="alert">
-        <b>{`${o.lead}: một món của đợt đã nằm trong đợt flash sale khác trùng giờ.`}</b>
-        <p>Một biến thể không được bán flash ở hai đợt cùng lúc. Bỏ món khỏi một đợt hoặc dời giờ cho không chồng.</p>
-      </div>
+      <Notice tone="err" title={`${o.lead}: một món của đợt đã nằm trong đợt flash sale khác trùng giờ.`}>
+        Một biến thể không được bán flash ở hai đợt cùng lúc. Bỏ món khỏi một đợt hoặc dời giờ cho không chồng.
+      </Notice>
     );
   }
-  return (
-    <div className="box box-err" role="alert">
-      {message}
-    </div>
-  );
+  return <Notice tone="err">{message}</Notice>;
 }
 
-/** Nút Hủy và nút chính của chân hộp; khóa cả hai khi đang ghi. */
+type Shortage = ReturnType<typeof shortagesOf>[number];
+
+const SHORTAGE_COLUMNS: DataColumn<Shortage>[] = [
+  { key: "sku", header: "Mã hàng", cell: (s) => <b>{s.sku}</b> },
+  { key: "need", header: "Cần", align: "right", cell: (s) => <span className="num">{num(s.need)}</span> },
+  {
+    key: "sellable",
+    header: "Có thể bán",
+    align: "right",
+    cell: (s) => <span className="num">{num(s.sellable)}</span>,
+  },
+  {
+    key: "missing",
+    header: "Thiếu",
+    align: "right",
+    cell: (s) => <span className="num err-text">{num(s.missing)}</span>,
+  },
+];
+
+/** Nút Hủy và nút chính của hộp xác nhận; khóa cả hai khi đang ghi. */
 function Footer(o: {
   pending: boolean;
   onCancel: () => void;
@@ -169,17 +151,18 @@ function Footer(o: {
 }) {
   return (
     <>
-      <button type="button" className="btn btn-quiet" disabled={o.pending} onClick={o.onCancel}>
+      <Button disabled={o.pending} onClick={o.onCancel}>
         Hủy
-      </button>
-      <button
-        type="button"
-        className={o.danger === true ? "btn btn-danger" : "btn btn-dark"}
-        disabled={o.pending || o.disabled === true}
+      </Button>
+      <Button
+        variant={o.danger === true ? "danger" : "primary"}
+        loading={o.pending}
+        loadingLabel="Đang gửi…"
+        disabled={o.disabled === true}
         onClick={o.onGo}
       >
-        {o.pending ? "Đang gửi…" : o.go}
-      </button>
+        {o.go}
+      </Button>
     </>
   );
 }
@@ -245,20 +228,14 @@ export function SaleFormDialog(o: DialogProps & { sale?: FlashSaleSummary; onDon
     setD((x) => ({ ...x, ...p }));
   };
   return (
-    <Dialog
+    <FormDialog
+      open
       title={edit === undefined ? "Tạo đợt flash sale" : "Sửa tên, giờ"}
-      className="fs-dlg"
-      closeButton
-      onClose={write.pending ? () => undefined : o.onClose}
-      footer={
-        <Footer
-          pending={write.pending}
-          onCancel={o.onClose}
-          go={edit === undefined ? "Tạo đợt nháp" : "Lưu"}
-          disabled={!ready}
-          onGo={() => void submit()}
-        />
-      }
+      onClose={o.onClose}
+      busy={write.pending}
+      onSubmit={() => void submit()}
+      submitLabel={edit === undefined ? "Tạo đợt nháp" : "Lưu"}
+      submitDisabledReason={ready ? undefined : "Nhập đủ tên và giờ hợp lệ"}
     >
       <fieldset className="fs-fs" disabled={write.pending}>
         <Field
@@ -310,7 +287,7 @@ export function SaleFormDialog(o: DialogProps & { sale?: FlashSaleSummary; onDon
         </p>
       </fieldset>
       <WriteError error={write.error} message={write.message} lead="Chưa lưu" onReload={reload} />
-    </Dialog>
+    </FormDialog>
   );
 }
 
@@ -346,7 +323,7 @@ function VariantSearch(o: {
           />
         )}
       </Field>
-      {found.isError && <div className="box box-err">Chưa tìm được biến thể. Thử lại sau ít giây.</div>}
+      {found.isError && <Notice tone="err">Chưa tìm được biến thể. Thử lại sau ít giây.</Notice>}
       {hits.length > 0 && (
         <div className="res">
           {hits.map((h) => {
@@ -436,20 +413,14 @@ export function ItemFormDialog(
     setD((x) => ({ ...x, ...p }));
   };
   return (
-    <Dialog
+    <FormDialog
+      open
       title={edit === undefined ? `Thêm món vào "${o.sale.name}"` : `Sửa món: ${edit.sku}`}
-      className="fs-dlg"
-      closeButton
-      onClose={write.pending ? () => undefined : o.onClose}
-      footer={
-        <Footer
-          pending={write.pending}
-          onCancel={o.onClose}
-          go={edit === undefined ? "Thêm món" : "Lưu món"}
-          disabled={body === null}
-          onGo={() => void submit()}
-        />
-      }
+      onClose={o.onClose}
+      busy={write.pending}
+      onSubmit={() => void submit()}
+      submitLabel={edit === undefined ? "Thêm món" : "Lưu món"}
+      submitDisabledReason={body === null ? "Chọn món và nhập số hợp lệ" : undefined}
     >
       <fieldset className="fs-fs" disabled={write.pending}>
         {edit === undefined ? (
@@ -501,7 +472,7 @@ export function ItemFormDialog(
         </p>
       </fieldset>
       <WriteError error={write.error} message={write.message} lead="Chưa lưu" onReload={reload} />
-    </Dialog>
+    </FormDialog>
   );
 }
 
@@ -516,10 +487,10 @@ export function RemoveItemDialog(o: DialogProps & { sale: FlashSaleSummary; item
   };
   return (
     <Dialog
+      open
       title={`Bỏ món ${o.item.sku} khỏi đợt?`}
-      className="fs-dlg"
-      closeButton
-      onClose={write.pending ? () => undefined : o.onClose}
+      onClose={o.onClose}
+      busy={write.pending}
       footer={<Footer pending={write.pending} onCancel={o.onClose} go="Bỏ món" danger onGo={() => void go()} />}
     >
       <p>Đợt còn nháp nên chưa giữ suất nào; bỏ món không đổi tồn.</p>
@@ -550,10 +521,10 @@ export function ScheduleDialog(
   };
   return (
     <Dialog
+      open
       title={`Lên lịch "${o.sale.name}"?`}
-      className="fs-dlg"
-      closeButton
-      onClose={write.pending ? () => undefined : o.onClose}
+      onClose={o.onClose}
+      busy={write.pending}
       footer={
         <Footer
           pending={write.pending}
@@ -563,10 +534,10 @@ export function ScheduleDialog(
         />
       }
     >
-      <div className="box box-info">
+      <Notice tone="info">
         <b>{`${num(sum.total)} suất của ${String(sum.count)} món sẽ bị giữ khỏi bán thường ngay khi bấm`}</b>
         {` (lên đơn, chat, website đều không bán vào phần này). Đợt tự mở lúc ${longTime(o.sale.startsAt).slice(0, 11)} và tự đóng lúc ${longTime(o.sale.endsAt).slice(0, 11)}.`}
-      </div>
+      </Notice>
       <ul className="small num fs-list">
         {sum.top.map((l) => (
           <li key={l.sku}>
@@ -623,20 +594,14 @@ export function AddSlotsDialog(
     if (res.ok) o.onDone();
   };
   return (
-    <Dialog
+    <FormDialog
+      open
       title={`Thêm suất: ${o.item.sku}`}
-      className="fs-dlg"
-      closeButton
-      onClose={write.pending ? () => undefined : o.onClose}
-      footer={
-        <Footer
-          pending={write.pending}
-          onCancel={o.onClose}
-          go={n !== null ? `Thêm ${String(n)} suất` : "Thêm suất"}
-          disabled={!valid}
-          onGo={() => void go()}
-        />
-      }
+      onClose={o.onClose}
+      busy={write.pending}
+      onSubmit={() => void go()}
+      submitLabel={n !== null ? `Thêm ${String(n)} suất` : "Thêm suất"}
+      submitDisabledReason={valid ? undefined : "Nhập số suất từ 1 đến 20.000"}
     >
       <p className="small">{`${o.item.name} · đang có ${num(o.item.quantity)} suất${o.live === undefined ? "" : `, còn trống ${num(o.live.available)}`}`}</p>
       <fieldset className="fs-fs" disabled={write.pending}>
@@ -659,7 +624,7 @@ export function AddSlotsDialog(
         </Field>
       </fieldset>
       {valid && short === undefined && (
-        <div className="box box-info">
+        <Notice tone="info">
           {`Sau khi thêm: `}
           <b>{`${num(o.item.quantity + n)} suất`}</b>
           {`${o.live === undefined ? "" : `, còn trống ${num(o.live.available + n)}`}. `}
@@ -672,9 +637,9 @@ export function AddSlotsDialog(
           ) : (
             `Chỉ còn ${num(o.item.sellable)} có thể bán thường, máy chủ sẽ báo thiếu hàng.`
           )}
-        </div>
+        </Notice>
       )}
-    </Dialog>
+    </FormDialog>
   );
 }
 
@@ -692,10 +657,10 @@ export function CloseDialog(
   };
   return (
     <Dialog
+      open
       title={`Đóng sớm "${o.sale.name}"?`}
-      className="fs-dlg"
-      closeButton
-      onClose={write.pending ? () => undefined : o.onClose}
+      onClose={o.onClose}
+      busy={write.pending}
       footer={<Footer pending={write.pending} onCancel={o.onClose} go="Đóng đợt" danger onGo={() => void go()} />}
     >
       <p>

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -214,6 +215,65 @@ func autoDispatchOut(s fulfillment.AutoDispatchSettings, version int64) *gen.Aut
 			})
 		}
 		out.Catalog = append(out.Catalog, def)
+	}
+	return out
+}
+
+const (
+	shadowDaysDefault = fulfillment.ShadowDefaultDays
+	shadowDaysMax     = fulfillment.ShadowMaxDays
+)
+
+// GetAutoDispatchShadowReport (GET /api/v1/fulfillment-auto-dispatch/shadow-report): báo cáo khớp/lệch của chạy thử
+// bóng cho `days` ngày giờ Việt Nam gần nhất (Task 585). Chỉ đọc.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) GetAutoDispatchShadowReport(ctx context.Context, params gen.GetAutoDispatchShadowReportParams) (gen.GetAutoDispatchShadowReportRes, error) {
+	days := int(params.Days.Or(shadowDaysDefault))
+	if days < 1 || days > shadowDaysMax {
+		days = shadowDaysDefault
+	}
+	now := time.Now().UTC()
+	local := now.In(time.FixedZone("ICT", 7*3600))
+	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, local.Location())
+	var rep fulfillment.ShadowReport
+	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
+		rep, err = fulfillment.ShadowReportFor(ctx, tx, today.AddDate(0, 0, 1-days), today.AddDate(0, 0, 1), now, 0)
+		return err //nolint:wrapcheck // fulfillment đã bọc
+	}); err != nil {
+		return nil, fmt.Errorf("đọc báo cáo chạy thử bóng: %w", err)
+	}
+	return shadowReportOut(rep), nil
+}
+
+func shadowDayOut(d fulfillment.ShadowDay) gen.AutoDispatchShadowDay {
+	out := gen.AutoDispatchShadowDay{
+		Date: d.Date, MatchSend: int32(d.MatchSend), MatchHold: int32(d.MatchHold), WrongSend: int32(d.WrongSend), //nolint:gosec // ≤ 5000 đơn
+		OverHold: int32(d.OverHold), Pending: int32(d.Pending), Resolved: int32(d.Resolved()), //nolint:gosec // ≤ 5000 đơn
+	}
+	if d.Rated {
+		out.MatchRateBp = gen.NewOptInt32(int32(d.MatchRateBP)) //nolint:gosec // ≤ 10000
+	}
+	return out
+}
+
+func shadowReportOut(r fulfillment.ShadowReport) *gen.AutoDispatchShadowReport {
+	out := &gen.AutoDispatchShadowReport{
+		Days: make([]gen.AutoDispatchShadowDay, 0, len(r.Days)), Total: shadowDayOut(r.Sum),
+		OverHoldRules: make([]gen.AutoDispatchShadowRuleCount, 0, len(r.OverHoldRules)),
+		SentHours:     make([]gen.AutoDispatchShadowHour, 0, len(r.SentHours)),
+		Ready:         r.Ready, NotReadyReasons: append([]string{}, r.Why...),
+		RequiredMatchRateBp: fulfillment.ShadowMatchRateBP, RequiredDays: fulfillment.ShadowMinDays,
+		RequiredResolved: fulfillment.ShadowMinResolved,
+	}
+	for _, d := range r.Days {
+		out.Days = append(out.Days, shadowDayOut(d))
+	}
+	for _, c := range r.OverHoldRules {
+		out.OverHoldRules = append(out.OverHoldRules, gen.AutoDispatchShadowRuleCount{Code: c.Code, Count: int32(c.Count)}) //nolint:gosec // ≤ 5000
+	}
+	for _, x := range r.SentHours {
+		out.SentHours = append(out.SentHours, gen.AutoDispatchShadowHour{Hour: int32(x.Hour), Count: int32(x.Count)}) //nolint:gosec // ≤ 5000
 	}
 	return out
 }

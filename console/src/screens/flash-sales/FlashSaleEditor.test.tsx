@@ -64,8 +64,8 @@ describe("Đợt nháp", () => {
     await open();
     expect(screen.getByRole("columnheader", { name: "Có thể bán lúc này" })).toBeTruthy();
     const cell = (sku: string) => {
-      const td = rowOf(sku).querySelector('td[data-label="Có thể bán lúc này"]');
-      if (td === null) throw new Error(`không có ô Có thể bán của ${sku}`);
+      const td = rowOf(sku).querySelectorAll("td")[6]?.querySelector("span");
+      if (td === null || td === undefined) throw new Error(`không có ô Có thể bán của ${sku}`);
       return td;
     };
     expect(cell("SP0001-DEN-M").textContent).toBe("820");
@@ -355,7 +355,8 @@ describe("Đợt đang mở", () => {
     expect(within(kpi("Suất đã bán")).getByText("194")).toBeTruthy();
     expect(within(kpi("Người mua (cộng theo món)")).getByText("190")).toBeTruthy();
     const row = rowOf("SP0002-DEN-M");
-    expect(row.className).toContain("is-err");
+    expect(row.querySelectorAll("td")[2]?.querySelector(".err-text")).not.toBeNull();
+    expect(rowOf("SP0001-DEN-M").querySelectorAll("td")[2]?.querySelector(".err-text")).toBeNull();
     expect(within(row).getByText("134")).toBeTruthy();
     expect(screen.getByText(/tự làm mới mỗi 5 giây/)).toBeTruthy();
   });
@@ -427,7 +428,7 @@ describe("Đợt đang mở", () => {
     fake.items[S1] = [{ ...a, quantity: 400, sellable: 118 }, b];
     const d = await openSlots();
     type(within(d).getByLabelText("Thêm *"), "50");
-    const box = () => d.querySelector(".box-info")?.textContent;
+    const box = () => d.querySelector(".ui-notice-info > div")?.textContent;
     expect(box()).toBe("Sau khi thêm: 450 suất, còn trống 76. Có thể bán thường của mã này 118 → 68 ngay khi bấm.");
     expect(within(d).getByText("118 → 68").tagName).toBe("B");
     type(within(d).getByLabelText("Thêm *"), "200");
@@ -439,7 +440,7 @@ describe("Đợt đang mở", () => {
   it("thêm suất: hiện số sau khi thêm, gửi add; thiếu hàng hiện 'cần 600, có thể bán 85' và không thêm", async () => {
     const d = await openSlots();
     type(within(d).getByLabelText("Thêm *"), "600");
-    expect(d.querySelector(".box-info")?.textContent).toMatch(/^Sau khi thêm: 700 suất/);
+    expect(d.querySelector(".ui-notice-info > div")?.textContent).toMatch(/^Sau khi thêm: 700 suất/);
     fake.replies.push({
       status: 409,
       body: {

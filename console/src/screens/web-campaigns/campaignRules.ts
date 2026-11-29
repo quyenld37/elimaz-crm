@@ -3,6 +3,7 @@
 // dựng thân WebCampaignInput. Máy chủ kiểm lại mọi luật (tên 1–120, phần trăm 1–99 và trần, đích 1–30, giờ).
 import type { WebCampaign, WebCampaignInput, WebCampaignScope, WebCampaignStatus } from "../../api";
 import { shortTime } from "../../app/time";
+import { statusTone, type Tone } from "../../ui";
 import { isoToVnLocal, vnLocalToIso } from "../ma-giam-gia/couponRules";
 
 /**
@@ -34,9 +35,8 @@ const STATUS_TEXT: Readonly<Record<WebCampaignStatus, string>> = {
 
 export const statusText = (s: WebCampaignStatus): string => STATUS_TEXT[s];
 
-export function statusChip(s: WebCampaignStatus): { label: string; className: string } {
-  const className = s === "active" ? "chip chip-ok" : s === "scheduled" ? "chip chip-line" : "chip";
-  return { label: STATUS_TEXT[s], className };
+export function statusChip(s: WebCampaignStatus): { label: string; tone: Tone } {
+  return { label: STATUS_TEXT[s], tone: statusTone("webCampaign", s) };
 }
 
 /** "2 danh mục", "18 sản phẩm", "Toàn bộ sản phẩm". */

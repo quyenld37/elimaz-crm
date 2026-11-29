@@ -31,7 +31,7 @@ describe("MovementsReport", () => {
     const f = fakeInventory({ movements: [movementRow(1)] });
     renderReports(f, PATH);
     await screen.findByText("XNT-00001");
-    fireEvent.click(screen.getByRole("button", { name: "Hôm qua" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Hôm qua" }));
     await waitFor(() => {
       expect(f.gets.at(-1)).toContain("from=2026-11-26&to=2026-11-26");
     });

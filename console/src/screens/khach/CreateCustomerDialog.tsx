@@ -7,7 +7,7 @@ import { createCustomer, type CreateCustomerRequest } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { cleanPhone } from "../len-don/orderRules";
-import { Dialog } from "../staff/staffData";
+import { Button, Dialog } from "../../ui";
 import { headers, reloadCustomers } from "./customerData";
 
 const MAX_NAME = 120;
@@ -66,23 +66,23 @@ export function CreateCustomerDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog
+      open
       title="Thêm khách"
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn btn-line" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Hủy
-          </button>
-          <button
-            type="button"
-            className="btn btn-dark"
+          </Button>
+          <Button
+            variant="primary"
             disabled={create.pending}
             onClick={() => {
               void save();
             }}
           >
             Thêm khách
-          </button>
+          </Button>
         </>
       }
     >

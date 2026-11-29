@@ -1,13 +1,13 @@
 // Hộp "Giao việc cho người khác" (mockup docs/mockups/m3/van-hanh.html trạng thái B). Danh sách nhân viên đọc bằng
 // listStaff và listRoles (đòi identity.users.manage nên nút chỉ hiện cho người có quyền đó, QĐ-135-a); chỉ hiện nhân
-// viên đang hoạt động có vai trò mang quyền gọi lại khách. Gửi `version` của việc đang xem.
+// viên đang hoạt động có vai trò mang quyền gọi lại khách. Gửi `version` của việc đang xem. Dựng bằng FormDialog (Task 571).
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { assignCallbackTask, type CallbackTask } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../shared";
-import { DialogActions, DialogNotes } from "../shipping/dialogParts";
-import { Dialog, useStaffData } from "../staff/staffData";
+import { FormDialog, Notice, Select } from "../../ui";
+import { useStaffData } from "../staff/staffData";
 import { headers, reloadOps } from "./opsData";
 
 export const CALLBACK_PERMISSION = "fulfillment.callbacks.work";
@@ -30,54 +30,44 @@ export function AssignDialog({ task, onClose }: { task: CallbackTask; onClose: (
     (s) => s.status === "active" && s.grants.some((g) => allowed.has(g.roleKey)),
   );
   const loading = staff.isPending || roles.isPending;
-  const why = to === "" ? "Chọn người nhận việc" : null;
+  const failed = staff.isError || roles.isError;
   const submit = async () => {
     const r = await write.run(to);
     reloadOps(qc);
     if (r.ok) onClose();
   };
   return (
-    <Dialog
-      title="Giao việc cho người khác"
-      closeButton
+    <FormDialog
+      open
       onClose={onClose}
-      footer={
-        <DialogActions
-          label="Giao"
-          why={why}
-          pending={write.pending}
-          onSubmit={() => void submit()}
-          onClose={onClose}
-        />
+      title="Giao việc cho người khác"
+      submitLabel="Giao"
+      submitDisabledReason={
+        loading
+          ? "Đang tải nhân viên"
+          : failed
+            ? "Chưa tải được nhân viên"
+            : to === ""
+              ? "Chọn người nhận việc"
+              : undefined
       }
+      busy={write.pending}
+      onSubmit={() => void submit()}
     >
       {loading && <p className="small muted">Đang tải nhân viên…</p>}
-      {!loading && (staff.isError || roles.isError) && (
-        <div className="box box-err small" role="alert">
-          Chưa tải được danh sách nhân viên.
-        </div>
-      )}
-      {!loading && !staff.isError && !roles.isError && (
-        <label className="field">
-          <span>Người nhận việc *</span>
-          <select
-            className="input"
-            value={to}
-            onChange={(e) => {
-              setTo(e.target.value);
-            }}
-          >
-            <option value="">Chọn nhân viên</option>
-            {people.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.displayName}
-              </option>
-            ))}
-          </select>
-        </label>
+      {!loading && failed && <Notice tone="err">Chưa tải được danh sách nhân viên.</Notice>}
+      {!loading && !failed && (
+        <Select
+          label="Người nhận việc"
+          required
+          placeholder="Chọn nhân viên"
+          value={to}
+          onChange={setTo}
+          options={people.map((s) => ({ value: s.id, label: s.displayName }))}
+        />
       )}
       <p className="small muted">Chỉ hiện nhân viên có quyền gọi lại khách.</p>
-      <DialogNotes why={why} message={write.message} />
-    </Dialog>
+      {write.message !== null && <Notice tone="err">{write.message}</Notice>}
+    </FormDialog>
   );
 }
