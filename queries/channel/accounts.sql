@@ -3,28 +3,32 @@
 
 -- name: GetAccount :one
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
-    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since
+    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since,
+    picture_url
 FROM channel.channel_accounts
 WHERE id = @id;
 
 -- name: LockAccount :one
 -- Khóa dòng trước khi so version (ADR-46 nhóm 3, bảng đầu nhóm).
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
-    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since
+    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since,
+    picture_url
 FROM channel.channel_accounts
 WHERE id = @id
 FOR UPDATE;
 
 -- name: GetAccountByExternal :one
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
-    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since
+    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since,
+    picture_url
 FROM channel.channel_accounts
 WHERE channel = @channel AND external_id = @external_id;
 
 -- name: ListAccounts :many
 -- all_accounts = true: mọi tài khoản; không thì chỉ các id trong ids (rỗng → không dòng nào).
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
-    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since
+    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since,
+    picture_url
 FROM channel.channel_accounts
 WHERE @all_accounts::boolean OR id = ANY(@ids::uuid[])
 ORDER BY name, id;
@@ -97,12 +101,12 @@ WHERE id = sqlc.arg(id)
        OR (sqlc.arg(feed)::boolean AND coalesce(last_feed_at < sqlc.arg(cutoff)::timestamptz, true)));
 
 -- name: UpsertAccount :one
--- Kết nối Page (Task 149): mới → read_only, active (mặc định của bảng); đã có → đổi tên, về active, xóa lý do; giữ
--- send_mode, seller_id, version. inserted = true khi là dòng mới. Khóa dòng (ADR-46 nhóm 3).
-INSERT INTO channel.channel_accounts (tenant_id, seller_id, channel, external_id, name)
-VALUES (@tenant_id, @seller_id, @channel, @external_id, @name)
+-- Kết nối Page (Task 149): mới → read_only, active (mặc định của bảng); đã có → đổi tên, ảnh (Task 561), về active,
+-- xóa lý do; giữ send_mode, seller_id, version. inserted = true khi là dòng mới. Khóa dòng (ADR-46 nhóm 3).
+INSERT INTO channel.channel_accounts (tenant_id, seller_id, channel, external_id, name, picture_url)
+VALUES (@tenant_id, @seller_id, @channel, @external_id, @name, sqlc.narg('picture_url')::text)
 ON CONFLICT (tenant_id, channel, external_id) DO UPDATE
-SET name = EXCLUDED.name, status = 'active', status_reason = NULL, updated_at = now()
+SET name = EXCLUDED.name, picture_url = EXCLUDED.picture_url, status = 'active', status_reason = NULL, updated_at = now()
 RETURNING id, (xmax = 0) AS inserted;
 
 -- name: SetSubscribedFields :execrows

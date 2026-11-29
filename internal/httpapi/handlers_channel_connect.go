@@ -71,7 +71,8 @@ func (h *handler) StartFacebookOAuth(ctx context.Context, _ gen.StartFacebookOAu
 
 // ExchangeFacebookOAuth (POST /api/v1/channels/facebook/oauth/exchange): kiểm state (cùng người gọi, còn hạn, chưa
 // dùng), đổi mã lấy token người dùng, mã người dùng app và danh sách Page ngoài transaction, rồi đánh dấu state đã
-// dùng (một lần thắng) và lưu phiên Page (token mã hóa, băm mã người dùng app, hạn 30 phút).
+// dùng (một lần thắng) và lưu phiên Page (token mã hóa, băm mã người dùng app, hạn 30 phút). Mỗi Page kèm ảnh, loại
+// Page và cờ đã nối shop khác (đọc tuyến trong cùng transaction, Task 561).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ExchangeFacebookOAuth(ctx context.Context, req *gen.ExchangeFacebookOAuthRequest, _ gen.ExchangeFacebookOAuthParams) (gen.ExchangeFacebookOAuthRes, error) {
@@ -96,11 +97,27 @@ func (h *handler) ExchangeFacebookOAuth(ctx context.Context, req *gen.ExchangeFa
 			if err != nil {
 				return nil, err //nolint:wrapcheck // channel đã bọc
 			}
+			ids := make([]string, 0, len(login.Pages))
+			for _, p := range login.Pages {
+				ids = append(ids, p.PageID)
+			}
+			elsewhere, err := channel.PagesConnectedElsewhere(ctx, tx, facebookKey, u.TenantID, ids)
+			if err != nil {
+				return nil, err //nolint:wrapcheck // channel đã bọc
+			}
 			body := &gen.FacebookOAuthPages{SessionId: id, Pages: make([]gen.FacebookPageOption, 0, len(login.Pages))}
 			for _, p := range login.Pages {
-				body.Pages = append(body.Pages, gen.FacebookPageOption{
+				o := gen.FacebookPageOption{
 					PageId: p.PageID, Name: p.Name, CanMessage: p.CanMessage, CanModerate: p.CanModerate,
-				})
+					ConnectedElsewhere: elsewhere[p.PageID],
+				}
+				if pic, ok := pictureURL(p.PictureURL); ok {
+					o.PictureUrl = gen.NewOptURI(pic)
+				}
+				if p.Category != "" {
+					o.Category = gen.NewOptString(p.Category)
+				}
+				body.Pages = append(body.Pages, o)
 			}
 			return body, nil
 		})
@@ -143,9 +160,22 @@ func (h *handler) ConnectFacebookPage(ctx context.Context, req *gen.ConnectFaceb
 			return channel.ChannelAccount{}, fmt.Errorf("đọc người bán của shop: %w", err)
 		}
 		return w.Connect(ctx, tx, h.d.ChannelKeys, channel.ConnectInput{
-			Channel: facebookKey, PageID: req.PageId, Name: info.Name, SellerID: seller, Token: pageToken, TokenKind: kind,
+			Channel: facebookKey, PageID: req.PageId, Name: info.Name, PictureURL: info.PictureURL, SellerID: seller,
+			Token: pageToken, TokenKind: kind,
 		}, u)
 	})
+}
+
+// pictureURL đọc URL ảnh Page (adapter đã kiểm an toàn) cho câu trả lời; rỗng hay không đọc được → không có ảnh.
+func pictureURL(raw string) (url.URL, bool) {
+	if raw == "" {
+		return url.URL{}, false
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return url.URL{}, false
+	}
+	return *u, true
 }
 
 // DisconnectChannel (POST /api/v1/channels/{id}/disconnect): ngắt Page (tin cũ giữ nguyên, tuyến giữ), ghi lệnh hủy

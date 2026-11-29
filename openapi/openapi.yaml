@@ -19065,6 +19065,10 @@ components:
           format: int32
         features:
           $ref: "#/components/schemas/ChannelFeatures"
+        pictureUrl:
+          type: string
+          format: uri
+          description: Ảnh đại diện Page lúc nối gần nhất (máy chủ tệp của Meta, có thể hết hạn; ảnh lỗi thì vẽ chữ viết tắt)
     ChannelFeatures:
       type: object
       description: 'Tính năng kênh hỗ trợ (theo adapter của kênh; chủ shop 26/11): màn hình ẩn phần kênh không có'
@@ -19137,7 +19141,7 @@ components:
           maxLength: 256
     FacebookPageOption:
       type: object
-      required: [pageId, name, canMessage, canModerate]
+      required: [pageId, name, canMessage, canModerate, connectedElsewhere]
       properties:
         pageId:
           type: string
@@ -19147,6 +19151,16 @@ components:
           type: boolean
         canModerate:
           type: boolean
+        pictureUrl:
+          type: string
+          format: uri
+          description: Ảnh đại diện Page 128 px (máy chủ tệp của Meta, không token); không có thì màn hình vẽ chữ viết tắt
+        category:
+          type: string
+          description: Loại Page Meta trả, nguyên chuỗi (vd Clothing (Brand))
+        connectedElsewhere:
+          type: boolean
+          description: Page đã nối với shop khác trên CRM này; nối sẽ bị từ chối (409 page_connected_elsewhere)
     FacebookOAuthPages:
       type: object
       required: [sessionId, pages]

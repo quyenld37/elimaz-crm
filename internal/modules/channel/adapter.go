@@ -60,9 +60,12 @@ type LiveVideo struct {
 	StartedAt                                   time.Time
 }
 
-// PageInfo là một Page người dùng quản trị (khi kết nối).
+// PageInfo là một Page người dùng quản trị (khi kết nối). PictureURL là ảnh đại diện (URL https công khai của máy chủ
+// tệp của kênh, không token; rỗng khi không có hay không an toàn), Category là loại Page kênh trả (nguyên chuỗi; rỗng
+// khi không có) — Task 561.
 type PageInfo struct {
 	PageID, Name            string
+	PictureURL, Category    string
 	CanMessage, CanModerate bool
 }
 

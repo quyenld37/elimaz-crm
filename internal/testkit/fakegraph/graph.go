@@ -64,7 +64,9 @@ func (s *Server) meAccounts(w http.ResponseWriter, c *Call, ti *tokenInfo) {
 	all := []map[string]any{}
 	for _, pid := range ti.user.PageIDs {
 		if p := s.st.pages[pid]; p != nil {
-			all = append(all, map[string]any{"id": p.ID, "name": p.Name, "access_token": p.Token, "tasks": pageTasks()})
+			m := map[string]any{"id": p.ID, "name": p.Name, "access_token": p.Token, "tasks": pageTasks()}
+			pageExtras(p, c.Query.Get("fields"), m)
+			all = append(all, m)
 		}
 	}
 	s.mu.Unlock()
@@ -84,6 +86,21 @@ func (s *Server) meAccounts(w http.ResponseWriter, c *Call, ti *tokenInfo) {
 		out["paging"] = paging
 	}
 	writeJSON(w, out)
+}
+
+// pageExtras thêm category, picture{data{url}} của Page p vào m khi fields hỏi (Graph chỉ trả trường được hỏi; picture
+// có thể kèm bộ chỉnh như picture.width(128).height(128){url}) và Page có giá trị.
+func pageExtras(p *Page, fields string, m map[string]any) {
+	for f := range strings.SplitSeq(fields, ",") {
+		name, _, _ := strings.Cut(f, ".")
+		name, _, _ = strings.Cut(name, "{")
+		switch {
+		case name == "category" && p.Category != "":
+			m["category"] = p.Category
+		case name == "picture" && p.PictureURL != "":
+			m["picture"] = map[string]any{"data": map[string]any{"url": p.PictureURL, "is_silhouette": false}}
+		}
+	}
 }
 
 // accountsPageSize là số Page mỗi trang me/accounts khi không có limit (mặc định của Graph).
@@ -137,7 +154,9 @@ func (s *Server) page(w http.ResponseWriter, c *Call, ti *tokenInfo, id, edge st
 		s.mu.Lock()
 		p := *s.st.pages[id]
 		s.mu.Unlock()
-		writeJSON(w, map[string]any{"id": p.ID, "name": p.Name, "access_token": p.Token})
+		m := map[string]any{"id": p.ID, "name": p.Name, "access_token": p.Token}
+		pageExtras(&p, c.Query.Get("fields"), m)
+		writeJSON(w, m)
 	case "subscribed_apps":
 		s.subscribedApps(w, c, id)
 	case "messages":

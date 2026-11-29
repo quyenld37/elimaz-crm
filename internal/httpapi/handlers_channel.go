@@ -125,5 +125,8 @@ func channelAccountOut(a channel.ChannelAccount) *gen.ChannelAccount {
 	if a.TokenCheckedAt != nil {
 		o.TokenCheckedAt = gen.NewOptDateTime(*a.TokenCheckedAt)
 	}
+	if pic, ok := pictureURL(a.PictureURL); ok {
+		o.PictureUrl = gen.NewOptURI(pic)
+	}
 	return o
 }

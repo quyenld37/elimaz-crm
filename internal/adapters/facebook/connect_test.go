@@ -35,7 +35,7 @@ func TestPageToken_TasksFromAccounts(t *testing.T) {
 		t.Fatalf("lời gọi me/accounts = %+v", acc)
 	}
 	node := e.fg.Calls(last)
-	if len(node) != 1 || node[0].Query.Get("fields") != "access_token,name" {
+	if len(node) != 1 || node[0].Query.Get("fields") != "access_token,name,picture.width(128).height(128){url}" {
 		t.Fatalf("lời gọi node Page = %+v", node)
 	}
 	if _, _, err := e.ch.PageToken(t.Context(), "EAAB-user-many", testPageID); !errors.Is(err, channel.ErrPageNotAccessible) {
@@ -100,5 +100,54 @@ func TestPageToken_IntegrationErrors(t *testing.T) {
 	e.fg.FailNext("me/accounts", fakegraph.GraphErrorSpec{Code: 100, Type: "OAuthException", Message: "(#100) bad field"})
 	if _, err := e.ch.ListPages(t.Context(), user); !errors.Is(err, channel.ErrConnectRequestInvalid) {
 		t.Errorf("ListPages lỗi 100: %v, muốn ErrConnectRequestInvalid", err)
+	}
+}
+
+// ListPages (Task 561): hỏi me/accounts kèm category và picture 128 px; trả ảnh (URL https của máy Meta), loại Page.
+// URL ảnh không an toàn (http, máy lạ, IP, có user:pass, có access_token, quá 2048 ký tự) → bỏ ảnh, Page vẫn có.
+// PageToken đọc ảnh trên node Page (access_token,name,picture…) cho tài khoản kênh.
+func TestListPages_PictureCategory(t *testing.T) {
+	t.Parallel()
+	e := newOutEnv(t)
+	const good = "https://scontent.xx.fbcdn.net/v/t39/p128x128/page.jpg?oh=abc&oe=6800"
+	bad := map[string]string{
+		"2001": "http://scontent.xx.fbcdn.net/page.jpg",
+		"2002": "https://evil.example/page.jpg",
+		"2003": "https://10.0.0.1/page.jpg",
+		"2004": "https://u:p@scontent.xx.fbcdn.net/page.jpg",
+		"2005": "https://scontent.xx.fbcdn.net/page.jpg?access_token=EAAB-leak",
+		"2006": "https://scontent.xx.fbcdn.net/" + strings.Repeat("a", 2048),
+		"2007": "https://scontent.xx.fbcdn.net/%zz",
+		"2008": "https://notfbcdn.net/page.jpg",
+	}
+	ids := []string{"2000"}
+	e.fg.AddPage(fakegraph.Page{ID: "2000", Name: "Shop ảnh", Token: "EAAB-page-2000", Category: "Clothing (Brand)", PictureURL: good})
+	for id, u := range bad {
+		e.fg.AddPage(fakegraph.Page{ID: id, Name: "Shop " + id, Token: "EAAB-page-" + id, PictureURL: u})
+		ids = append(ids, id)
+	}
+	e.fg.AddUser(fakegraph.User{Code: "c1", Token: "EAAB-user-pic", PageIDs: ids})
+	pages, err := e.ch.ListPages(t.Context(), "EAAB-user-pic")
+	if err != nil || len(pages) != len(ids) {
+		t.Fatalf("ListPages: %+v, %v", pages, err)
+	}
+	if p := pages[0]; p.PageID != "2000" || p.PictureURL != good || p.Category != "Clothing (Brand)" || !p.CanMessage {
+		t.Errorf("Page có ảnh = %+v", p)
+	}
+	for _, p := range pages[1:] {
+		if p.PictureURL != "" || p.Name == "" {
+			t.Errorf("Page %s ảnh không an toàn vẫn nhận: %q (URL gốc %q)", p.PageID, p.PictureURL, bad[p.PageID])
+		}
+	}
+	f := e.fg.Calls("me/accounts")[0].Query.Get("fields")
+	if f != "id,name,tasks,category,picture.width(128).height(128){url}" {
+		t.Errorf("fields me/accounts = %q", f)
+	}
+	_, info, err := e.ch.PageToken(t.Context(), "EAAB-user-pic", "2000")
+	if err != nil || info.PictureURL != good || info.Name != "Shop ảnh" {
+		t.Errorf("PageToken: %+v, %v", info, err)
+	}
+	if _, info, err := e.ch.PageToken(t.Context(), "EAAB-user-pic", "2005"); err != nil || info.PictureURL != "" {
+		t.Errorf("PageToken ảnh có token: %+v, %v", info, err)
 	}
 }

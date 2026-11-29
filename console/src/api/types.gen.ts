@@ -5294,6 +5294,10 @@ export type ChannelAccount = {
     tokenCheckedAt?: string;
     version: number;
     features?: ChannelFeatures;
+    /**
+     * Ảnh đại diện Page lúc nối gần nhất (máy chủ tệp của Meta, có thể hết hạn; ảnh lỗi thì vẽ chữ viết tắt)
+     */
+    pictureUrl?: string;
 };
 
 /**
@@ -5349,6 +5353,18 @@ export type FacebookPageOption = {
     name: string;
     canMessage: boolean;
     canModerate: boolean;
+    /**
+     * Ảnh đại diện Page 128 px (máy chủ tệp của Meta, không token); không có thì màn hình vẽ chữ viết tắt
+     */
+    pictureUrl?: string;
+    /**
+     * Loại Page Meta trả, nguyên chuỗi (vd Clothing (Brand))
+     */
+    category?: string;
+    /**
+     * Page đã nối với shop khác trên CRM này; nối sẽ bị từ chối (409 page_connected_elsewhere)
+     */
+    connectedElsewhere: boolean;
 };
 
 export type FacebookOAuthPages = {

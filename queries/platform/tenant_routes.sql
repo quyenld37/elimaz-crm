@@ -28,3 +28,10 @@ LIMIT 1;
 -- INSERT trên bảng). Khóa đã thuộc tenant khác → SQLSTATE 23505.
 -- name: PutTenantRoute :exec
 SELECT platform.put_tenant_route(@kind::text, @external_key::text);
+
+-- name: ListTenantRouteOwners :many
+-- Tenant của nhiều khóa cùng loại (Task 561: Page đã nối shop khác trong danh sách chọn Page); khóa chưa có tuyến
+-- không có dòng.
+SELECT external_key, tenant_id
+FROM platform.tenant_routes
+WHERE kind = @kind AND external_key = ANY(@external_keys::text[]);

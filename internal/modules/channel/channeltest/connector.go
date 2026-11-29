@@ -38,10 +38,19 @@ const (
 	OpCommentPoll = "comment_poll"
 )
 
-// FakePage là một Page token thấy được: Token là token Page Meta trả khi xin bằng token đó.
+// FakePage là một Page token thấy được: Token là token Page Meta trả khi xin bằng token đó; PictureURL, Category như
+// channel.PageInfo (rỗng: không có).
 type FakePage struct {
 	PageID, Name, Token     string
+	PictureURL, Category    string
 	CanMessage, CanModerate bool
+}
+
+func (p FakePage) info() channel.PageInfo {
+	return channel.PageInfo{
+		PageID: p.PageID, Name: p.Name, PictureURL: p.PictureURL, Category: p.Category, CanMessage: p.CanMessage,
+		CanModerate: p.CanModerate,
+	}
 }
 
 // Call là một lần ConnectorAdapter được gọi: thao tác, Page, token đã dùng, trường đăng ký.
@@ -188,7 +197,7 @@ func (a *ConnectorAdapter) ListPages(_ context.Context, userToken logging.Secret
 	}
 	var out []channel.PageInfo
 	for _, p := range a.pages[string(userToken)] {
-		out = append(out, channel.PageInfo{PageID: p.PageID, Name: p.Name, CanMessage: p.CanMessage, CanModerate: p.CanModerate})
+		out = append(out, p.info())
 	}
 	slices.SortFunc(out, func(x, y channel.PageInfo) int {
 		if x.PageID < y.PageID {
@@ -210,7 +219,7 @@ func (a *ConnectorAdapter) PageToken(_ context.Context, token logging.Secret, pa
 	if !ok {
 		return "", channel.PageInfo{}, channel.ErrPageNotAccessible
 	}
-	return logging.Secret(p.Token), channel.PageInfo{PageID: p.PageID, Name: p.Name, CanMessage: p.CanMessage, CanModerate: p.CanModerate}, nil
+	return logging.Secret(p.Token), p.info(), nil
 }
 
 // Subscribe đăng ký fields cho Page của acc bằng token cred.

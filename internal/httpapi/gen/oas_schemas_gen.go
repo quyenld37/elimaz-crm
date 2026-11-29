@@ -5930,6 +5930,9 @@ type ChannelAccount struct {
 	TokenCheckedAt    OptDateTime          `json:"tokenCheckedAt"`
 	Version           int32                `json:"version"`
 	Features          OptChannelFeatures   `json:"features"`
+	// Ảnh đại diện Page lúc nối gần nhất (máy chủ tệp của Meta, có thể hết
+	// hạn; ảnh lỗi thì vẽ chữ viết tắt).
+	PictureUrl OptURI `json:"pictureUrl"`
 }
 
 // GetID returns the value of ID.
@@ -5992,6 +5995,11 @@ func (s *ChannelAccount) GetFeatures() OptChannelFeatures {
 	return s.Features
 }
 
+// GetPictureUrl returns the value of PictureUrl.
+func (s *ChannelAccount) GetPictureUrl() OptURI {
+	return s.PictureUrl
+}
+
 // SetID sets the value of ID.
 func (s *ChannelAccount) SetID(val uuid.UUID) {
 	s.ID = val
@@ -6050,6 +6058,11 @@ func (s *ChannelAccount) SetVersion(val int32) {
 // SetFeatures sets the value of Features.
 func (s *ChannelAccount) SetFeatures(val OptChannelFeatures) {
 	s.Features = val
+}
+
+// SetPictureUrl sets the value of PictureUrl.
+func (s *ChannelAccount) SetPictureUrl(val OptURI) {
+	s.PictureUrl = val
 }
 
 func (*ChannelAccount) connectFacebookPageRes()   {}
@@ -15752,6 +15765,14 @@ type FacebookPageOption struct {
 	Name        string `json:"name"`
 	CanMessage  bool   `json:"canMessage"`
 	CanModerate bool   `json:"canModerate"`
+	// Ảnh đại diện Page 128 px (máy chủ tệp của Meta, không token); không có thì màn
+	// hình vẽ chữ viết tắt.
+	PictureUrl OptURI `json:"pictureUrl"`
+	// Loại Page Meta trả, nguyên chuỗi (vd Clothing (Brand)).
+	Category OptString `json:"category"`
+	// Page đã nối với shop khác trên CRM này; nối sẽ bị từ chối (409
+	// page_connected_elsewhere).
+	ConnectedElsewhere bool `json:"connectedElsewhere"`
 }
 
 // GetPageId returns the value of PageId.
@@ -15774,6 +15795,21 @@ func (s *FacebookPageOption) GetCanModerate() bool {
 	return s.CanModerate
 }
 
+// GetPictureUrl returns the value of PictureUrl.
+func (s *FacebookPageOption) GetPictureUrl() OptURI {
+	return s.PictureUrl
+}
+
+// GetCategory returns the value of Category.
+func (s *FacebookPageOption) GetCategory() OptString {
+	return s.Category
+}
+
+// GetConnectedElsewhere returns the value of ConnectedElsewhere.
+func (s *FacebookPageOption) GetConnectedElsewhere() bool {
+	return s.ConnectedElsewhere
+}
+
 // SetPageId sets the value of PageId.
 func (s *FacebookPageOption) SetPageId(val string) {
 	s.PageId = val
@@ -15792,6 +15828,21 @@ func (s *FacebookPageOption) SetCanMessage(val bool) {
 // SetCanModerate sets the value of CanModerate.
 func (s *FacebookPageOption) SetCanModerate(val bool) {
 	s.CanModerate = val
+}
+
+// SetPictureUrl sets the value of PictureUrl.
+func (s *FacebookPageOption) SetPictureUrl(val OptURI) {
+	s.PictureUrl = val
+}
+
+// SetCategory sets the value of Category.
+func (s *FacebookPageOption) SetCategory(val OptString) {
+	s.Category = val
+}
+
+// SetConnectedElsewhere sets the value of ConnectedElsewhere.
+func (s *FacebookPageOption) SetConnectedElsewhere(val bool) {
+	s.ConnectedElsewhere = val
 }
 
 // Ref: #/components/schemas/FallbackImport

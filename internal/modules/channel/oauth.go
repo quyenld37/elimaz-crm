@@ -162,7 +162,8 @@ func SaveOAuthPages(ctx context.Context, tx pgx.Tx, kr *fieldcrypt.Keyring, star
 	}
 	ps := make([]oauthPage, 0, len(login.Pages))
 	for _, p := range login.Pages {
-		ps = append(ps, oauthPage(p))
+		// Ảnh, loại Page không vào phiên: chỉ cần mã Page để kiểm lúc nối (OAuthUserToken).
+		ps = append(ps, oauthPage{PageID: p.PageID, Name: p.Name, CanMessage: p.CanMessage, CanModerate: p.CanModerate})
 	}
 	// state_hash của dòng phiên Page: băm của byte ngẫu nhiên không lộ ra ngoài (cột bắt buộc, duy nhất).
 	if err := insertSession(ctx, q, id, userID, stateHash(rand.Text()), ct, kid, ps, now.Add(oauthPagesTTL),

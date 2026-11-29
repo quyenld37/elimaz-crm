@@ -13425,9 +13425,15 @@ func (s *ChannelAccount) encodeFields(e *jx.Encoder) {
 			s.Features.Encode(e)
 		}
 	}
+	{
+		if s.PictureUrl.Set {
+			e.FieldStart("pictureUrl")
+			s.PictureUrl.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfChannelAccount = [12]string{
+var jsonFieldsNameOfChannelAccount = [13]string{
 	0:  "id",
 	1:  "channel",
 	2:  "externalId",
@@ -13440,6 +13446,7 @@ var jsonFieldsNameOfChannelAccount = [12]string{
 	9:  "tokenCheckedAt",
 	10: "version",
 	11: "features",
+	12: "pictureUrl",
 }
 
 // Decode decodes ChannelAccount from json.
@@ -13592,6 +13599,16 @@ func (s *ChannelAccount) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"features\"")
+			}
+		case "pictureUrl":
+			if err := func() error {
+				s.PictureUrl.Reset()
+				if err := s.PictureUrl.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pictureUrl\"")
 			}
 		default:
 			return d.Skip()
@@ -35172,13 +35189,32 @@ func (s *FacebookPageOption) encodeFields(e *jx.Encoder) {
 		e.FieldStart("canModerate")
 		e.Bool(s.CanModerate)
 	}
+	{
+		if s.PictureUrl.Set {
+			e.FieldStart("pictureUrl")
+			s.PictureUrl.Encode(e)
+		}
+	}
+	{
+		if s.Category.Set {
+			e.FieldStart("category")
+			s.Category.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("connectedElsewhere")
+		e.Bool(s.ConnectedElsewhere)
+	}
 }
 
-var jsonFieldsNameOfFacebookPageOption = [4]string{
+var jsonFieldsNameOfFacebookPageOption = [7]string{
 	0: "pageId",
 	1: "name",
 	2: "canMessage",
 	3: "canModerate",
+	4: "pictureUrl",
+	5: "category",
+	6: "connectedElsewhere",
 }
 
 // Decode decodes FacebookPageOption from json.
@@ -35238,6 +35274,38 @@ func (s *FacebookPageOption) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"canModerate\"")
 			}
+		case "pictureUrl":
+			if err := func() error {
+				s.PictureUrl.Reset()
+				if err := s.PictureUrl.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pictureUrl\"")
+			}
+		case "category":
+			if err := func() error {
+				s.Category.Reset()
+				if err := s.Category.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"category\"")
+			}
+		case "connectedElsewhere":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Bool()
+				s.ConnectedElsewhere = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"connectedElsewhere\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -35248,7 +35316,7 @@ func (s *FacebookPageOption) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b01001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
