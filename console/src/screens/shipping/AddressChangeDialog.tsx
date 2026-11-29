@@ -21,6 +21,7 @@ import type { AddressInput } from "../len-don/orderRules";
 import { Dialog } from "../staff/staffData";
 import { DialogActions, DialogNotes } from "./dialogParts";
 import { Act, TEXT_NO_SHIP_PERM } from "./CreateStateBanner";
+import { Button } from "../../ui";
 import { shipmentCarrier } from "./CancelDialog";
 import { addressChangeKey, shipmentKey } from "./useShipment";
 
@@ -181,23 +182,18 @@ export function AddressChangeBox(props: { c: AddressChange; s: Shipment; orderId
       {n.confirm && (
         <div className="row">
           <Act reason={why}>
-            <button
-              type="button"
-              className="btn btn-dark"
+            <Button
+              variant="primary"
+
               disabled={why !== null || write.pending}
               onClick={() => void run("confirmed")}
             >
               Hãng đã nhận
-            </button>
+            </Button>
           </Act>
-          <button
-            type="button"
-            className="btn btn-line"
-            disabled={why !== null || write.pending}
-            onClick={() => void run("rejected")}
-          >
+          <Button disabled={why !== null || write.pending} onClick={() => void run("rejected")}>
             Hãng không đổi được
-          </button>
+          </Button>
         </div>
       )}
       {write.message !== null && <div className="box box-err small">{write.message}</div>}

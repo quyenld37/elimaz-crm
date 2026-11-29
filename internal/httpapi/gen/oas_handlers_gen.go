@@ -17446,6 +17446,95 @@ func (s *Server) handleListCarrierAccountsRequest(args [0]string, argsEscaped bo
 	}
 }
 
+// handleListCarrierCancelledShipmentsRequest handles listCarrierCancelledShipments operation.
+//
+// Vận đơn bị hãng hủy ("HVC hủy đơn"), mới nhất trước; lọc theo phạm vi kho
+// (Task 571).
+//
+// GET /api/v1/shipments/carrier-cancelled
+func (s *Server) handleListCarrierCancelledShipmentsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListCarrierCancelledShipmentsOperation,
+			ID:   "listCarrierCancelledShipments",
+		}
+	)
+	params, err := decodeListCarrierCancelledShipmentsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListCarrierCancelledShipmentsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListCarrierCancelledShipmentsOperation,
+			OperationSummary: "Vận đơn bị hãng hủy (\"HVC hủy đơn\"), mới nhất trước; lọc theo phạm vi kho (Task 571)",
+			OperationID:      "listCarrierCancelledShipments",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListCarrierCancelledShipmentsParams
+			Response = ListCarrierCancelledShipmentsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListCarrierCancelledShipmentsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListCarrierCancelledShipments(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListCarrierCancelledShipments(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListCarrierCancelledShipmentsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListCategoriesRequest handles listCategories operation.
 //
 // Mọi danh mục của shop (cả đã lưu trữ) theo cấp, vị trí, tên; màn hình dựng

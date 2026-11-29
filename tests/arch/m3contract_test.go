@@ -66,6 +66,13 @@ func m3Operations() [][3]string {
 	}
 }
 
+// m3Later là operation thêm sau bảng kế hoạch M3 (không tính vào 52): giữ đường, quyền như bảng.
+func m3Later() [][3]string {
+	return [][3]string{
+		{"listCarrierCancelledShipments", "GET /api/v1/shipments/carrier-cancelled", "fulfillment.read"}, // Task 571
+	}
+}
+
 // m3Extended là operation của M1, M2 mà M3 mở rộng (Q-X2): chỉ thêm trường tùy chọn, giữ đường, operationId, quyền.
 func m3Extended() [][3]string {
 	return [][3]string{
@@ -83,7 +90,7 @@ func TestM3Contract_Operations(t *testing.T) {
 	if n := len(m3Operations()); n != 52 {
 		t.Fatalf("bảng kế hoạch M3 có 52 operation mới, bảng test có %d", n)
 	}
-	checkContractOps(t, "M3", append(m3Operations(), m3Extended()...))
+	checkContractOps(t, "M3", append(append(m3Operations(), m3Later()...), m3Extended()...))
 }
 
 // Danh sách tạm trả 501 (testdata/m3_pending.txt) chỉ chứa operation mới của M3, không trùng dòng; hai operation cài

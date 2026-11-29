@@ -7,7 +7,6 @@
 // thấy nút mờ kèm lý do).
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
 import { syncShipment, type Order, type Shipment } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
@@ -24,6 +23,7 @@ import { CodAdjustmentDialog } from "../payments/CodAdjustmentDialog";
 import { CorrectionDialog } from "../returns/CorrectionDialog";
 import { PartialDeliveryDialog } from "../returns/PartialDeliveryDialog";
 import { ADDRESS_CHANGE_STATUSES, hoursSilent, isClosed, statusChip, statusText, syncErrorText } from "./shipmentRules";
+import { Button } from "../../ui";
 import { shipmentKey, useFulfillmentSettings, useGrants, useOpenAddressChange } from "./useShipment";
 
 const account = (s: Shipment) => s.accountName ?? s.carrierKey;
@@ -185,9 +185,7 @@ export function ShipmentCard({ s, order: o }: { s: Shipment; order: Order }) {
       {!closed && (
         <div className="row">
           {!manual && (
-            <button
-              type="button"
-              className="btn btn-line"
+            <Button
               disabled={sync.pending}
               onClick={() => {
                 setSynced(false);
@@ -199,82 +197,70 @@ export function ShipmentCard({ s, order: o }: { s: Shipment; order: Order }) {
               }}
             >
               Đồng bộ lại
-            </button>
+            </Button>
           )}
-          {canPrint && !manual && (
-            <Link className="btn btn-line" to="/warehouse/pack">
-              In nhãn
-            </Link>
-          )}
+          {canPrint && !manual && <Button to="/warehouse/pack">In nhãn</Button>}
           {manual && (
             <Act reason={manualWhy}>
-              <button
-                type="button"
-                className="btn btn-line"
+              <Button
                 disabled={manualWhy !== null || !loaded}
                 onClick={() => {
                   setOpen("manual");
                 }}
               >
                 Cập nhật trạng thái
-              </button>
+              </Button>
             </Act>
           )}
           {canAddress && (
             <Act reason={addressWhy}>
-              <button
-                type="button"
-                className="btn btn-line"
+              <Button
                 disabled={addressWhy !== null}
                 onClick={() => {
                   setOpen("address");
                 }}
               >
                 Đổi địa chỉ
-              </button>
+              </Button>
             </Act>
           )}
           {partialAllowed(s) && (
             <Act reason={correctWhy}>
-              <button
-                type="button"
-                className="btn btn-line"
+              <Button
                 disabled={correctWhy !== null}
                 onClick={() => {
                   setOpen("partial");
                 }}
               >
                 Ghi giao một phần
-              </button>
+              </Button>
             </Act>
           )}
           <Act reason={cancelWhy}>
-            <button
-              type="button"
-              className="btn btn-danger"
+            <Button
+              variant="danger"
+
               disabled={cancelWhy !== null}
               onClick={() => {
                 setOpen("cancel");
               }}
             >
               Hủy / đổi hãng
-            </button>
+            </Button>
           </Act>
         </div>
       )}
       {s.status === "delivered" && (
         <div className="row">
           <Act reason={correctWhy}>
-            <button
-              type="button"
-              className="btn btn-line"
+            <Button
               disabled={correctWhy !== null}
               onClick={() => {
                 setOpen("correct");
               }}
             >
               Đảo &quot;Thành công&quot;
-            </button>
+            </Button>
           </Act>
         </div>
       )}

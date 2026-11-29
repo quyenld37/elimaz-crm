@@ -4,7 +4,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AgedReservation, ShipmentReviewItem, StuckShipment } from "../../api";
+import type { AgedReservation, CarrierCancelledShipment, ShipmentReviewItem, StuckShipment } from "../../api";
 import { OpsNavCount } from "./OpsNavCount";
 import { LONG_NAME, ORDER, SHIP, WORKER, grantsOf, installFake, renderAt, stubDialog } from "./opsTestkit";
 
@@ -138,8 +138,8 @@ describe("Cần xem", () => {
     installFake({ review: five(), counts: { review: 5, stuck: 0, callbacksOpen: 0, callbacksOverdue: 0, inDoubt: 1 } });
     renderAt("/ops/review");
     await screen.findByText(/Tìm mã E261121K7Q2MX/);
-    expect(screen.getByRole("button", { name: "Mọi loại 5" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Kiện hoàn thiếu món 2" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Mọi loại 5" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Kiện hoàn thiếu món 2" })).toBeTruthy();
     expect(within(rowOfCode("DH0001240")).getByRole("button", { name: "Đã tạo" })).toBeTruthy();
     expect(within(rowOfCode("DH0001240")).getByRole("button", { name: "Chưa tạo" })).toBeTruthy();
     expect(within(rowOfCode("DH0001088")).getByRole("button", { name: "Đã xử lý" })).toBeTruthy();
@@ -147,7 +147,7 @@ describe("Cần xem", () => {
     expect(within(rowOfCode("DH0001150")).getByRole("link", { name: "Ghi giao một phần" }).getAttribute("href")).toBe(
       `/don/${ORDER}`,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Kiện hoàn thiếu món 2" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Kiện hoàn thiếu món 2" }));
     expect(screen.getAllByRole("link", { name: /^DH/ })).toHaveLength(2);
     expect(screen.queryByText(/Tìm mã E261121K7Q2MX/)).toBeNull();
   });
@@ -157,13 +157,13 @@ describe("Cần xem", () => {
     renderAt("/ops/review");
     await screen.findByText(/Kho nhận thiếu 1 món/);
     fireEvent.click(within(rowOfCode("DH0001088")).getByRole("button", { name: "Đã xử lý" }));
-    const dlg = await screen.findByRole("dialog", { hidden: true });
-    const save = within(dlg).getByRole<HTMLButtonElement>("button", { name: "Lưu", hidden: true });
-    expect(save.disabled).toBe(true);
-    fireEvent.change(within(dlg).getByLabelText("Đã làm gì *"), { target: { value: "  Đã gửi khiếu nại KN-2211 " } });
-    expect(save.disabled).toBe(false);
+    const dlg = await screen.findByRole("dialog");
+    expect(within(dlg).getByRole<HTMLButtonElement>("button", { name: "Lưu" }).disabled).toBe(true);
+    expect(within(dlg).getByText("Ghi cách đã xử lý")).toBeTruthy();
+    fireEvent.change(within(dlg).getByLabelText(/^Đã làm gì/), { target: { value: "  Đã gửi khiếu nại KN-2211 " } });
+    expect(within(dlg).getByRole<HTMLButtonElement>("button", { name: "Lưu" }).disabled).toBe(false);
     fake.replies.push({ status: 409, body: { error: "invalid_transition", request_id: "t" } });
-    fireEvent.click(save);
+    fireEvent.click(within(dlg).getByRole("button", { name: "Lưu" }));
     await within(dlg).findByText(/Đơn đang ở trạng thái không làm được việc này/);
     expect(fake.writes[0]?.path).toBe("/api/v1/shipment-anomalies/a2/resolve");
     expect(fake.writes[0]?.body).toEqual({ resolution: "Đã gửi khiếu nại KN-2211" });
@@ -174,11 +174,11 @@ describe("Cần xem", () => {
     renderAt("/ops/review");
     await screen.findByText(/Tìm mã E261121K7Q2MX/);
     fireEvent.click(screen.getByRole("button", { name: "Đã tạo" }));
-    let dlg = await screen.findByRole("dialog", { hidden: true });
+    let dlg = await screen.findByRole("dialog");
     expect(within(dlg).getByText("Nhập mã vận đơn của hãng")).toBeTruthy();
-    fireEvent.change(within(dlg).getByLabelText("Mã vận đơn của hãng *"), { target: { value: "E261121K7Q2MX" } });
-    fireEvent.change(within(dlg).getByLabelText("Đã kiểm ở đâu *"), { target: { value: "Trang Viettel Post" } });
-    fireEvent.click(within(dlg).getByRole("button", { name: "Ghi đã tạo", hidden: true }));
+    fireEvent.change(within(dlg).getByLabelText(/^Mã vận đơn của hãng/), { target: { value: "E261121K7Q2MX" } });
+    fireEvent.change(within(dlg).getByLabelText(/^Đã kiểm ở đâu/), { target: { value: "Trang Viettel Post" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Ghi đã tạo" }));
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);
     });
@@ -193,10 +193,10 @@ describe("Cần xem", () => {
     renderAt("/ops/review");
     await screen.findByText(/Tìm mã E261121K7Q2MX/);
     fireEvent.click(screen.getByRole("button", { name: "Chưa tạo" }));
-    dlg = await screen.findByRole("dialog", { hidden: true });
-    expect(within(dlg).queryByLabelText("Mã vận đơn của hãng *")).toBeNull();
-    fireEvent.change(within(dlg).getByLabelText("Đã kiểm ở đâu *"), { target: { value: "Không có trên trang hãng" } });
-    fireEvent.click(within(dlg).getByRole("button", { name: "Ghi chưa tạo, gửi lại", hidden: true }));
+    dlg = await screen.findByRole("dialog");
+    expect(within(dlg).queryByLabelText(/^Mã vận đơn của hãng/)).toBeNull();
+    fireEvent.change(within(dlg).getByLabelText(/^Đã kiểm ở đâu/), { target: { value: "Không có trên trang hãng" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Ghi chưa tạo, gửi lại" }));
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);
     });
@@ -238,7 +238,7 @@ describe("Giữ hàng quá hạn", () => {
     expect(within(rowOfCode("DH0000412")).getByText("Đang giao · 184 ngày")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /nhả/i })).toBeNull();
     expect(within(a).getByRole("link", { name: "Mở đơn" }).getAttribute("href")).toBe(`/don/${ORDER}`);
-    fireEvent.click(screen.getByRole("button", { name: "Đang giao" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Đang giao" }));
     await waitFor(() => {
       expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2);
     });
@@ -277,5 +277,55 @@ describe("Số đếm cạnh mục menu", () => {
       expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(reads);
     });
     expect(z.container.querySelector(".nav-n")).toBeNull();
+  });
+});
+
+describe("HVC hủy đơn (Task 571)", () => {
+  const cancelled = (p: Partial<CarrierCancelledShipment> = {}): CarrierCancelledShipment => ({
+    shipmentId: SHIP,
+    orderId: ORDER,
+    orderCode: "DH0001300",
+    carrierKey: "best",
+    trackingCode: "BE0098812999VN",
+    subStatus: "carrier_cancel",
+    cancelledAt: "2026-11-22T03:00:00Z",
+    ...p,
+  });
+
+  it("mỗi dòng có mã đơn, hãng · mã vận đơn, giờ hãng hủy, lý do hãng báo và 'Mở đơn'", async () => {
+    installFake({
+      cancelled: [cancelled(), cancelled({ shipmentId: "s9", orderCode: "DH0001301", subStatus: undefined })],
+    });
+    renderAt("/ops/carrier-cancelled");
+    await screen.findByRole("table");
+    const a = rowOfCode("DH0001300");
+    expect(within(a).getByText("Best Express · BE0098812999VN")).toBeTruthy();
+    expect(within(a).getByText("10:00 · 22/11")).toBeTruthy();
+    expect(within(a).getByText("carrier_cancel")).toBeTruthy();
+    expect(within(a).getByRole("link", { name: "Mở đơn" }).getAttribute("href")).toBe(`/don/${ORDER}`);
+    expect(within(rowOfCode("DH0001301")).getByText("Hãng không ghi lý do")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "HVC hủy đơn" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("rỗng có câu riêng; lỗi 403 không vẽ như rỗng; còn trang sau thì có 'Tải thêm'", async () => {
+    installFake({});
+    renderAt("/ops/carrier-cancelled");
+    await screen.findByText("Không có đơn hãng hủy");
+    cleanup();
+    const fake = installFake({});
+    fake.failReads.push(/shipments\/carrier-cancelled/);
+    renderAt("/ops/carrier-cancelled");
+    await screen.findByRole("alert");
+    expect(screen.queryByText("Không có đơn hãng hủy")).toBeNull();
+    cleanup();
+    installFake({
+      cancelled: Array.from({ length: 60 }, (_, i) =>
+        cancelled({ shipmentId: `s${String(i)}`, orderCode: `DH${String(2000 + i).padStart(7, "0")}` }),
+      ),
+    });
+    renderAt("/ops/carrier-cancelled");
+    await screen.findByText(/Đang xem 50 vận đơn, còn nữa/);
+    fireEvent.click(screen.getByRole("button", { name: /Tải thêm/ }));
+    await screen.findByText(/Đã xem hết 60 vận đơn/);
   });
 });
