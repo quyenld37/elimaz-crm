@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -68,6 +69,8 @@ type prepared struct {
 	cred      channel.Credentials
 	cmd       channel.OutboundCommand
 	clickedAt time.Time
+	// noCustomerMsg: hội thoại nhận tin chưa có tin nào của khách (nhắn riêng dựng hộp thư mới).
+	noCustomerMsg bool
 }
 
 // Execute gửi tin của lệnh j: (1) transaction chỉ đọc: tin còn queued (không thì rejected, không đổi tin), dựng lại
@@ -105,7 +108,7 @@ func (c sendCommand) run(ctx context.Context, j queue.Job, prep prepareFunc) (co
 	case refusal == outcomeNotQueued:
 		return commands.Outcome{Status: commands.StatusRejected, Reason: refusal}, nil
 	case refusal != "":
-		return c.refuse(ctx, tenant, p.MessageID, refusal), nil
+		return c.refuse(ctx, tenant, p.MessageID, refusal, ""), nil
 	}
 	ok, wait, err := channel.AcquireSendToken(ctx, c.d.DB, tenant, pr.acc.ID, now)
 	switch {
@@ -123,11 +126,11 @@ func (c sendCommand) run(ctx context.Context, j queue.Job, prep prepareFunc) (co
 	if pr.cmd.Purpose != channel.PurposePrivateReply {
 		out.RecipientID = "" // PSID chỉ cần cho nhắn riêng (gắn danh tính, OnDone); không lưu thừa ở jobs.result
 	}
-	return c.outcome(ctx, tenant, p.MessageID, pr.adapter, out, sendErr), nil
+	return c.outcome(ctx, tenant, p.MessageID, pr, out, sendErr), nil
 }
 
 // outcome đổi kết quả của kênh sang kết quả lệnh; lý do bị từ chối, chưa gửi được ghi vào tin để OnTerminal dùng.
-func (c sendCommand) outcome(ctx context.Context, tenant, msgID uuid.UUID, ad channel.MessagingAdapter,
+func (c sendCommand) outcome(ctx context.Context, tenant, msgID uuid.UUID, pr prepared,
 	out channel.SendOutcome, sendErr error,
 ) commands.Outcome {
 	switch out.Status {
@@ -142,18 +145,20 @@ func (c sendCommand) outcome(ctx context.Context, tenant, msgID uuid.UUID, ad ch
 	case channel.OutcomeRejected:
 		code := string(out.Reason)
 		switch {
-		case sendErr != nil && ad.ClassifyError(sendErr) == channel.ErrorAuth:
+		case sendErr != nil && pr.adapter.ClassifyError(sendErr) == channel.ErrorAuth:
 			code = reasonAuth
 		case code == "":
 			code = reasonRejected
+		case code == string(channel.DenyWindowClosed) && pr.cmd.Purpose == channel.PurposePrivateReply && pr.noCustomerMsg:
+			code = reasonNoCustomerMessage
 		}
-		return c.refuse(ctx, tenant, msgID, code)
+		return c.refuse(ctx, tenant, msgID, code, metaCode(out))
 	case channel.OutcomeNotSent:
 		code := reasonNotSent
 		if out.RetryAfter > 0 {
 			code = reasonRateLimited
 		}
-		c.note(ctx, tenant, msgID, code)
+		c.note(ctx, tenant, msgID, code, "")
 		return commands.Outcome{Status: commands.StatusNotSent, Reason: code, RetryAfter: out.RetryAfter}
 	case channel.OutcomeUnknown:
 	}
@@ -161,17 +166,30 @@ func (c sendCommand) outcome(ctx context.Context, tenant, msgID uuid.UUID, ad ch
 }
 
 // refuse ghi mã lý do code vào tin rồi trả rejected (Runner ghi dead, OnTerminal đổi tin sang failed).
-func (c sendCommand) refuse(ctx context.Context, tenant, msgID uuid.UUID, code string) commands.Outcome {
-	c.note(ctx, tenant, msgID, code)
-	return commands.Outcome{Status: commands.StatusRejected, Reason: code}
+// detail ("<mã>/<subcode>" của Meta, hay rỗng) ghi vào tin và nối vào lý do của lệnh (jobs.last_error).
+func (c sendCommand) refuse(ctx context.Context, tenant, msgID uuid.UUID, code, detail string) commands.Outcome {
+	c.note(ctx, tenant, msgID, code, detail)
+	reason := code
+	if detail != "" {
+		reason += " meta=" + detail
+	}
+	return commands.Outcome{Status: commands.StatusRejected, Reason: reason}
+}
+
+// metaCode là "<mã>/<subcode>" lỗi Graph của kênh trong out (chỉ hai số, không message gốc); rỗng khi kênh không báo mã.
+func metaCode(out channel.SendOutcome) string {
+	if out.Code == 0 {
+		return ""
+	}
+	return strconv.Itoa(out.Code) + "/" + strconv.Itoa(out.Subcode)
 }
 
 // note ghi mã lý do vào tin còn queued, trong transaction ngắn riêng. Ghi lỗi thì bỏ qua: OnTerminal vẫn đổi tin với
 // lý do chung (mã lý do chỉ để hiện câu cho nhân viên).
-func (c sendCommand) note(ctx context.Context, tenant, msgID uuid.UUID, code string) {
+func (c sendCommand) note(ctx context.Context, tenant, msgID uuid.UUID, code, detail string) {
 	_ = tenancy.WithTenant(ctx, c.d.DB, tenant, func(tx pgx.Tx) error {
 		_, err := store.New(tx).NoteSendRejection(ctx, store.NoteSendRejectionParams{
-			FailReason: pgtype.Text{String: code, Valid: true}, ID: msgID,
+			FailReason: pgtype.Text{String: code, Valid: true}, FailDetail: pgtype.Text{String: detail, Valid: detail != ""}, ID: msgID,
 		})
 		return err //nolint:wrapcheck // bỏ qua ở trên
 	})

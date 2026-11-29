@@ -269,17 +269,33 @@ func (a *sqlArgs) add(v any) string {
 // đẩy xuống dưới GROUP BY của view, index cod_ledger_entries_shipment_account). Khách: hồ sơ thuộc nhóm gốc
 // (customer.customers_v, index customers_root rồi orders_customer_created). Lấy limit + 1 dòng để biết còn trang sau.
 func orderListSQL(f OrderFilter, c OrderCursor, limit int) (string, []any, error) {
-	if f.SellerID == uuid.Nil {
-		return "", nil, fmt.Errorf("danh sách đơn thiếu người bán: %w", ErrInvalidOrderFilter)
-	}
 	a := &sqlArgs{}
+	where, err := orderWhere(f, a)
+	if err != nil {
+		return "", nil, err
+	}
+	if c != (OrderCursor{}) {
+		where = append(where, "(o.created_at, o.id) < ("+a.add(c.CreatedAt)+"::timestamptz, "+a.add(c.ID)+"::uuid)")
+	}
+	return orderListSelect + strings.Join(where, "\n  AND ") + `
+ORDER BY o.created_at DESC, o.id DESC
+LIMIT ` + a.add(limit+1), a.args, nil
+}
+
+// orderWhere trả mọi điều kiện của bộ lọc f trên hai bí danh o (ord.orders_v), s (vận đơn hiện hành), cod (số dư COD,
+// chỉ khi lọc CODState): người bán luôn có (ADR-29; thiếu → ErrInvalidOrderFilter), nhãn, cột của đơn, vận đơn, tìm.
+// Danh sách (orderListSQL) và số đếm theo nhãn (orderCountSQL) dùng chung một bộ điều kiện.
+func orderWhere(f OrderFilter, a *sqlArgs) ([]string, error) {
+	if f.SellerID == uuid.Nil {
+		return nil, fmt.Errorf("danh sách đơn thiếu người bán: %w", ErrInvalidOrderFilter)
+	}
 	where := []string{"o.seller_id = " + a.add(f.SellerID)}
 	if len(f.Labels) > 0 {
 		conds := make([]string, 0, len(f.Labels))
 		for _, l := range f.Labels {
 			cond, err := OrderLabelCond(l)
 			if err != nil {
-				return "", nil, err
+				return nil, err
 			}
 			conds = append(conds, cond)
 		}
@@ -288,15 +304,9 @@ func orderListSQL(f OrderFilter, c OrderCursor, limit int) (string, []any, error
 	where = append(where, orderFieldConds(f, a)...)
 	ship, err := shipmentConds(f, a)
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
-	where = append(append(where, ship...), searchConds(f.Search, a)...)
-	if c != (OrderCursor{}) {
-		where = append(where, "(o.created_at, o.id) < ("+a.add(c.CreatedAt)+"::timestamptz, "+a.add(c.ID)+"::uuid)")
-	}
-	return orderListSelect + strings.Join(where, "\n  AND ") + `
-ORDER BY o.created_at DESC, o.id DESC
-LIMIT ` + a.add(limit+1), a.args, nil
+	return append(append(where, ship...), searchConds(f.Search, a)...), nil
 }
 
 // orderFieldConds: điều kiện trên cột của đơn (trạng thái, lý do chờ, kênh, nguồn, người phụ trách, ngày, nghi trùng,

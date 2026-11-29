@@ -37,6 +37,7 @@ func (h *handler) ListProducts(ctx context.Context, params gen.ListProductsParam
 	var rows []queries.ProductRow
 	var next *queries.Cursor
 	var covers map[uuid.UUID]catalog.Image
+	var sold map[uuid.UUID]int64
 	err = h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		f.SellerID = seller
 		var err error
@@ -44,13 +45,20 @@ func (h *handler) ListProducts(ctx context.Context, params gen.ListProductsParam
 		if err != nil {
 			return err //nolint:wrapcheck // sentinel của queries
 		}
+		ids := make([]uuid.UUID, 0, len(rows))
+		for _, r := range rows {
+			ids = append(ids, r.ProductID)
+		}
+		if sold, err = queries.ProductSold30(ctx, tx, seller, ids, h.now()); err != nil {
+			return err //nolint:wrapcheck // queries đã bọc
+		}
 		covers, err = h.productCovers(ctx, tx, rows)
 		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc danh sách mẫu: %w", err)
 	}
-	return productPageOut(rows, next, covers), nil
+	return productPageOut(rows, next, covers, sold), nil
 }
 
 // productCovers lấy biến thể ảnh bìa của cả trang bằng một lời gọi catalog.ResolveImages (một câu PublicVariants), theo
@@ -93,6 +101,7 @@ func productFilter(u identity.AuthUser, params gen.ListProductsParams) (queries.
 		}
 		f.WarehouseID = params.WarehouseId.Value
 	}
+	f.Stock, f.MissingImage = string(params.Stock.Or("")), params.MissingImage.Or(false)
 	if params.Cursor.Set {
 		c, err := queries.ParseCursor(params.Cursor.Value)
 		if err != nil {
@@ -103,12 +112,15 @@ func productFilter(u identity.AuthUser, params gen.ListProductsParams) (queries.
 	return f, nil
 }
 
-func productPageOut(rows []queries.ProductRow, next *queries.Cursor, covers map[uuid.UUID]catalog.Image) *gen.ProductPage {
+func productPageOut(rows []queries.ProductRow, next *queries.Cursor, covers map[uuid.UUID]catalog.Image,
+	sold map[uuid.UUID]int64,
+) *gen.ProductPage {
 	page := &gen.ProductPage{Items: make([]gen.ProductListItem, 0, len(rows))}
 	for _, r := range rows {
 		it := gen.ProductListItem{
 			ID: r.ProductID, Code: r.Code, Name: r.Name, Status: gen.ProductStatus(r.Status), CategoryPath: r.CategoryPath,
 			VariantCount: int32(r.VariantCount), UpdatedAt: r.UpdatedAt, //nolint:gosec // số biến thể của một mẫu nhỏ
+			Sold30d: gen.NewOptInt64(sold[r.ProductID]),
 		}
 		if it.CategoryPath == nil {
 			it.CategoryPath = []string{}

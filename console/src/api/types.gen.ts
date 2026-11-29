@@ -1723,6 +1723,91 @@ export type OrderRequestEvent = {
     at: string;
 };
 
+export type OrderCounts = {
+    /**
+     * Đủ 17 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0
+     */
+    labels: Array<{
+        label: OrderLabel;
+        count: number;
+    }>;
+    total: number;
+};
+
+export type ProductCounts = {
+    total: number;
+    draft: number;
+    active: number;
+    discontinued: number;
+    /**
+     * Mẫu nháp hay đang bán chưa có ảnh nào
+     */
+    missingImage: number;
+    /**
+     * Chỉ khi gửi warehouseId
+     */
+    stock?: {
+        lowStock: number;
+        outOfStock: number;
+        shortage: number;
+    };
+};
+
+export type CustomerCounts = {
+    total: number;
+    /**
+     * Khách quen (giao thành công ≥ thresholds.regularMinDelivered đơn)
+     */
+    regular: number;
+    /**
+     * Đơn đầu tiên trong thresholds.firstPurchaseDays ngày qua
+     */
+    firstPurchase: number;
+    /**
+     * Đã mua, đơn gần nhất trước thresholds.lapsedDays ngày
+     */
+    lapsed: number;
+    /**
+     * Chưa có đơn nào (trừ nháp, đã hủy)
+     */
+    prospect: number;
+    /**
+     * Số khách gốc mang từng nhãn (ở bất kỳ hồ sơ nào của nhóm); nhãn chưa ai mang là 0
+     */
+    tags: Array<{
+        tagId: string;
+        count: number;
+    }>;
+    thresholds: {
+        regularMinDelivered: number;
+        firstPurchaseDays: number;
+        lapsedDays: number;
+    };
+};
+
+export type CouponCounts = {
+    total: number;
+    running: number;
+    upcoming: number;
+    /**
+     * Đang chạy, còn dưới 10% lượt (nằm trong running)
+     */
+    nearlyUsedUp: number;
+    ended: number;
+    disabled: number;
+};
+
+export type Todo = {
+    items: Array<{
+        kind: 'callbacks' | 'unread_conversations' | 'stuck_shipments' | 'review_shipments' | 'discount_approval' | 'awaiting_shipment' | 'low_stock';
+        count: number;
+        /**
+         * Chỉ có ở callbacks
+         */
+        overdue?: number;
+    }>;
+};
+
 export type OrderRequestCounts = {
     /**
      * Đủ 8 trạng thái theo thứ tự sơ đồ, kể cả số 0
@@ -2290,6 +2375,10 @@ export type ProductListItem = {
      */
     available?: number;
     cover?: ProductCover;
+    /**
+     * Số cái đã bán của mọi biến thể trong 30 ngày qua (đơn lên trong 30 ngày, trừ nháp, đã hủy, đã hoàn; luôn có từ Task 576)
+     */
+    sold30d?: number;
     updatedAt: string;
 };
 
@@ -2792,6 +2881,29 @@ export type CustomerTagList = {
 };
 
 /**
+ * Xóa hay khôi phục khi version còn khớp (khách — version của hồ sơ gốc)
+ */
+export type SoftDeleteRequest = {
+    version: number;
+};
+
+/**
+ * Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil
+ */
+export type DeletedItem = {
+    id: string;
+    /**
+     * Mã mẫu hay mã khách (nhà cung cấp không có)
+     */
+    code?: string;
+    name: string;
+    version: number;
+    deletedAt: string;
+    restoreUntil: string;
+    deletedBy?: string;
+};
+
+/**
  * Hồ sơ theo gốc (id là gốc); chỉ số chỉ đúng ở gốc
  */
 export type Customer = {
@@ -2804,6 +2916,10 @@ export type Customer = {
     fullName: string;
     lifecycle: 'lead' | 'customer';
     birthday?: string;
+    /**
+     * Có khi nhóm đang ở "Đã xóa" (Task 570); hồ sơ vẫn đọc được, không sửa được
+     */
+    deletedAt?: string;
     stats: CustomerStats;
     /**
      * Mọi hồ sơ trong nhóm (gồm gốc)
@@ -3106,6 +3222,14 @@ export type OrderListItem = {
     packingStatus?: 'none' | 'picking' | 'packed';
     shipment?: OrderShipmentSummary;
     cod?: OrderCodSummary;
+    /**
+     * Số dòng của đơn (Task 576)
+     */
+    lineCount?: number;
+    /**
+     * Ảnh của tối đa 2 dòng đầu (ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu); dòng không có ảnh thì bỏ (Task 576)
+     */
+    thumbnails?: Array<ProductCover>;
 };
 
 export type OrderPage = {
@@ -3322,6 +3446,7 @@ export type Coupon = {
      * Đơn của lượt dùng còn hiệu lực mới nhất, đi cùng usedOrderCode (Task 487)
      */
     usedOrderId?: string;
+    revenue?: Money;
     createdAt: string;
     version: number;
 };
@@ -6358,6 +6483,19 @@ export type ReportAmounts = {
     shippingFeeCharged: Money;
 };
 
+/**
+ * Kỳ liền trước cùng số ngày (để so ▲▼)
+ */
+export type SalesDashboardPrevious = {
+    period: ReportPeriod;
+    placed: ReportAmounts;
+    active: ReportAmounts;
+    cancelled: ReportAmounts;
+    delivered: ReportAmounts;
+    returned: ReportAmounts;
+    avgGoodsAmount: ReportMoneyOrNull;
+};
+
 export type SalesDashboardReport = {
     status: 'ready';
     period: ReportPeriod;
@@ -6388,6 +6526,7 @@ export type SalesDashboardReport = {
      * Chỉ khi kỳ dài hơn một ngày
      */
     byDay: Array<SalesDashboardDayRow>;
+    previous?: SalesDashboardPrevious;
 };
 
 export type SalesDashboardChannelRow = {
@@ -6517,6 +6656,48 @@ export type SalesCarriersReportResponse = ({
     status: 'run_in_background';
 } & RunInBackground);
 
+export type SalesDiscountRow = {
+    /**
+     * coupon: một mã giảm giá; campaign: một chiến dịch web; manual: phần giảm tay và giảm khác còn lại của đơn
+     */
+    kind: 'coupon' | 'campaign' | 'manual';
+    /**
+     * Mã giảm giá (coupon), mã chiến dịch (campaign), "manual"
+     */
+    key: string;
+    /**
+     * Tên đợt mã, tên chiến dịch; rỗng khi chiến dịch đã xóa và ở dòng manual
+     */
+    name: string;
+    orders: ReportCount;
+    goods: Money;
+    discount: Money;
+    rateBp: ReportRateBp;
+    avgDiscount: ReportMoneyOrNull;
+};
+
+export type SalesDiscountsTotals = {
+    orders: ReportCount;
+    discountedOrders: ReportCount;
+    goods: Money;
+    discount: Money;
+    rateBp: ReportRateBp;
+    avgDiscount: ReportMoneyOrNull;
+};
+
+export type SalesDiscountsReport = {
+    status: 'ready';
+    period: ReportPeriod;
+    rows: Array<SalesDiscountRow>;
+    totals: SalesDiscountsTotals;
+};
+
+export type SalesDiscountsReportResponse = ({
+    status: 'ready';
+} & SalesDiscountsReport) | ({
+    status: 'run_in_background';
+} & RunInBackground);
+
 export type SalesBestSellerRow = {
     productId: string;
     /**
@@ -6639,9 +6820,9 @@ export type InventoryMovementsResponse = ({
 } & RunInBackground);
 
 /**
- * Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers; họ inventory: stock, stock_movements, products; họ customers: customers
+ * Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts; họ inventory: stock, stock_movements, products; họ customers: customers
  */
-export type ReportKey = 'dashboard' | 'orders' | 'order_drilldown' | 'carriers' | 'best_sellers' | 'stock' | 'stock_movements' | 'products' | 'customers';
+export type ReportKey = 'dashboard' | 'orders' | 'order_drilldown' | 'carriers' | 'best_sellers' | 'stock' | 'stock_movements' | 'products' | 'customers' | 'discounts';
 
 /**
  * Tham số của báo cáo, cùng tên với tham số query của GET tương ứng (from, to, basis, groupBy, channel, sourceId,
@@ -8312,6 +8493,14 @@ export type ListProductsData = {
         categoryId?: string;
         tagId?: string;
         warehouseId?: string;
+        /**
+         * Lọc theo tồn ở kho warehouseId (bắt buộc đi cùng, thiếu → 400): low sắp hết, out hết hàng (hai lọc này chỉ mẫu đang bán), shortage thiếu so với phần giữ (Task 576)
+         */
+        stock?: 'low' | 'out' | 'shortage';
+        /**
+         * true = chỉ mẫu nháp hay đang bán chưa có ảnh (Task 576)
+         */
+        missingImage?: boolean;
         cursor?: string;
         limit?: number;
     };
@@ -8366,6 +8555,33 @@ export type CreateProductResponses = {
 };
 
 export type CreateProductResponse = CreateProductResponses[keyof CreateProductResponses];
+
+export type CountProductsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        warehouseId?: string;
+    };
+    url: '/api/v1/catalog/products/counts';
+};
+
+export type CountProductsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountProductsError = CountProductsErrors[keyof CountProductsErrors];
+
+export type CountProductsResponses = {
+    /**
+     * countProducts
+     */
+    200: ProductCounts;
+};
+
+export type CountProductsResponse = CountProductsResponses[keyof CountProductsResponses];
 
 export type GetProductData = {
     body?: never;
@@ -8558,6 +8774,97 @@ export type ReorderProductImagesResponses = {
 };
 
 export type ReorderProductImagesResponse = ReorderProductImagesResponses[keyof ReorderProductImagesResponses];
+
+export type DeleteProductData = {
+    body: SoftDeleteRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/catalog/products/{id}/delete';
+};
+
+export type DeleteProductErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteProductError = DeleteProductErrors[keyof DeleteProductErrors];
+
+export type DeleteProductResponses = {
+    /**
+     * Mẫu vừa xóa
+     */
+    200: DeletedItem;
+};
+
+export type DeleteProductResponse = DeleteProductResponses[keyof DeleteProductResponses];
+
+export type RestoreProductData = {
+    body: SoftDeleteRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/catalog/products/{id}/restore';
+};
+
+export type RestoreProductErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RestoreProductError = RestoreProductErrors[keyof RestoreProductErrors];
+
+export type RestoreProductResponses = {
+    /**
+     * Mẫu sau khi khôi phục
+     */
+    200: Product;
+};
+
+export type RestoreProductResponse = RestoreProductResponses[keyof RestoreProductResponses];
+
+export type ListDeletedProductsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/catalog/deleted-products';
+};
+
+export type ListDeletedProductsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListDeletedProductsError = ListDeletedProductsErrors[keyof ListDeletedProductsErrors];
+
+export type ListDeletedProductsResponses = {
+    /**
+     * Mục trong "Đã xóa", mới xóa trước (tối đa 200)
+     */
+    200: Array<DeletedItem>;
+};
+
+export type ListDeletedProductsResponse = ListDeletedProductsResponses[keyof ListDeletedProductsResponses];
 
 export type DeleteProductImageData = {
     body?: never;
@@ -9285,6 +9592,97 @@ export type UpdateSupplierResponses = {
 
 export type UpdateSupplierResponse = UpdateSupplierResponses[keyof UpdateSupplierResponses];
 
+export type DeleteSupplierData = {
+    body: SoftDeleteRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/inventory/suppliers/{id}/delete';
+};
+
+export type DeleteSupplierErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteSupplierError = DeleteSupplierErrors[keyof DeleteSupplierErrors];
+
+export type DeleteSupplierResponses = {
+    /**
+     * Nhà cung cấp vừa xóa
+     */
+    200: DeletedItem;
+};
+
+export type DeleteSupplierResponse = DeleteSupplierResponses[keyof DeleteSupplierResponses];
+
+export type RestoreSupplierData = {
+    body: SoftDeleteRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/inventory/suppliers/{id}/restore';
+};
+
+export type RestoreSupplierErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RestoreSupplierError = RestoreSupplierErrors[keyof RestoreSupplierErrors];
+
+export type RestoreSupplierResponses = {
+    /**
+     * Nhà cung cấp sau khi khôi phục
+     */
+    200: Supplier;
+};
+
+export type RestoreSupplierResponse = RestoreSupplierResponses[keyof RestoreSupplierResponses];
+
+export type ListDeletedSuppliersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/inventory/deleted-suppliers';
+};
+
+export type ListDeletedSuppliersErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListDeletedSuppliersError = ListDeletedSuppliersErrors[keyof ListDeletedSuppliersErrors];
+
+export type ListDeletedSuppliersResponses = {
+    /**
+     * Mục trong "Đã xóa", mới xóa trước (tối đa 200)
+     */
+    200: Array<DeletedItem>;
+};
+
+export type ListDeletedSuppliersResponse = ListDeletedSuppliersResponses[keyof ListDeletedSuppliersResponses];
+
 export type ListWarehousesData = {
     body?: never;
     path?: never;
@@ -9639,6 +10037,47 @@ export type CreateOrderResponses = {
 
 export type CreateOrderResponse = CreateOrderResponses[keyof CreateOrderResponses];
 
+export type CountOrdersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        channel?: Array<OrderChannel>;
+        trafficSourceId?: Array<string>;
+        careBy?: string;
+        /**
+         * Cả nhóm gốc của khách
+         */
+        customerId?: string;
+        createdFrom?: string;
+        createdTo?: string;
+        /**
+         * Mã đơn DH…, SĐT người nhận (đủ hay đuôi) hoặc tên khách; không ghi vào log
+         */
+        q?: string;
+        duplicateSuspect?: boolean;
+        warehouseId?: string;
+    };
+    url: '/api/v1/orders/counts';
+};
+
+export type CountOrdersErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountOrdersError = CountOrdersErrors[keyof CountOrdersErrors];
+
+export type CountOrdersResponses = {
+    /**
+     * countOrders
+     */
+    200: OrderCounts;
+};
+
+export type CountOrdersResponse = CountOrdersResponses[keyof CountOrdersResponses];
+
 export type GetOrderData = {
     body?: never;
     path: {
@@ -9960,6 +10399,10 @@ export type ListCustomersData = {
         q?: string;
         tagId?: string;
         /**
+         * Nhóm khách dựng sẵn như countCustomers (Task 576); không đi cùng q (→ 400 invalid_input)
+         */
+        segment?: 'regular' | 'first_purchase' | 'lapsed' | 'prospect';
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -10016,6 +10459,122 @@ export type CreateCustomerResponses = {
 };
 
 export type CreateCustomerResponse = CreateCustomerResponses[keyof CreateCustomerResponses];
+
+export type CountCustomersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/customers/counts';
+};
+
+export type CountCustomersErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountCustomersError = CountCustomersErrors[keyof CountCustomersErrors];
+
+export type CountCustomersResponses = {
+    /**
+     * countCustomers
+     */
+    200: CustomerCounts;
+};
+
+export type CountCustomersResponse = CountCustomersResponses[keyof CountCustomersResponses];
+
+export type DeleteCustomerData = {
+    body: SoftDeleteRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}/delete';
+};
+
+export type DeleteCustomerErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteCustomerError = DeleteCustomerErrors[keyof DeleteCustomerErrors];
+
+export type DeleteCustomerResponses = {
+    /**
+     * Nhóm khách vừa xóa (theo gốc)
+     */
+    200: DeletedItem;
+};
+
+export type DeleteCustomerResponse = DeleteCustomerResponses[keyof DeleteCustomerResponses];
+
+export type RestoreCustomerData = {
+    body: SoftDeleteRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}/restore';
+};
+
+export type RestoreCustomerErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RestoreCustomerError = RestoreCustomerErrors[keyof RestoreCustomerErrors];
+
+export type RestoreCustomerResponses = {
+    /**
+     * Hồ sơ sau khi khôi phục
+     */
+    200: Customer;
+};
+
+export type RestoreCustomerResponse = RestoreCustomerResponses[keyof RestoreCustomerResponses];
+
+export type ListDeletedCustomersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/deleted-customers';
+};
+
+export type ListDeletedCustomersErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListDeletedCustomersError = ListDeletedCustomersErrors[keyof ListDeletedCustomersErrors];
+
+export type ListDeletedCustomersResponses = {
+    /**
+     * Mục trong "Đã xóa", mới xóa trước (tối đa 200)
+     */
+    200: Array<DeletedItem>;
+};
+
+export type ListDeletedCustomersResponse = ListDeletedCustomersResponses[keyof ListDeletedCustomersResponses];
 
 export type GetCustomerData = {
     body?: never;
@@ -11461,6 +12020,10 @@ export type ListCouponsData = {
         status?: CouponStatus;
         batchId?: string;
         /**
+         * Tình trạng tính lúc đọc như countCoupons (Task 576)
+         */
+        state?: 'running' | 'upcoming' | 'nearly_used_up' | 'ended' | 'disabled';
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -11517,6 +12080,31 @@ export type CreateCouponResponses = {
 };
 
 export type CreateCouponResponse = CreateCouponResponses[keyof CreateCouponResponses];
+
+export type CountCouponsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/coupons/counts';
+};
+
+export type CountCouponsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountCouponsError = CountCouponsErrors[keyof CountCouponsErrors];
+
+export type CountCouponsResponses = {
+    /**
+     * countCoupons
+     */
+    200: CouponCounts;
+};
+
+export type CountCouponsResponse = CountCouponsResponses[keyof CountCouponsResponses];
 
 export type GetCouponData = {
     body?: never;
@@ -18191,6 +18779,31 @@ export type GetSalesDashboardResponses = {
 
 export type GetSalesDashboardResponse = GetSalesDashboardResponses[keyof GetSalesDashboardResponses];
 
+export type GetTodoData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/todo';
+};
+
+export type GetTodoErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetTodoError = GetTodoErrors[keyof GetTodoErrors];
+
+export type GetTodoResponses = {
+    /**
+     * getTodo
+     */
+    200: Todo;
+};
+
+export type GetTodoResponse = GetTodoResponses[keyof GetTodoResponses];
+
 export type GetSalesOrdersReportData = {
     body?: never;
     path?: never;
@@ -18360,6 +18973,40 @@ export type GetSalesCarriersReportResponses = {
 };
 
 export type GetSalesCarriersReportResponse = GetSalesCarriersReportResponses[keyof GetSalesCarriersReportResponses];
+
+export type GetSalesDiscountsReportData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày)
+         */
+        from: string;
+        /**
+         * Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        to: string;
+    };
+    url: '/api/v1/reports/sales/discounts';
+};
+
+export type GetSalesDiscountsReportErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetSalesDiscountsReportError = GetSalesDiscountsReportErrors[keyof GetSalesDiscountsReportErrors];
+
+export type GetSalesDiscountsReportResponses = {
+    /**
+     * getSalesDiscountsReport
+     */
+    200: SalesDiscountsReportResponse;
+};
+
+export type GetSalesDiscountsReportResponse = GetSalesDiscountsReportResponses[keyof GetSalesDiscountsReportResponses];
 
 export type GetSalesBestSellersData = {
     body?: never;

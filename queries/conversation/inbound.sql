@@ -67,6 +67,7 @@ SET external_id         = @external_id,
     send_status         = 'sent',
     sent_at             = @sent_at,
     fail_reason         = NULL,
+    fail_detail         = NULL,
     send_checking_since = NULL
 FROM prev
 WHERE m.id = prev.id

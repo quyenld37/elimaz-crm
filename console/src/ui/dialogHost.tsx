@@ -4,6 +4,7 @@
 import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, type ButtonVariant } from "./Button";
 import { Dialog, type DialogTone } from "./Dialog";
+import { TextField } from "./Fields";
 
 export interface AskAction {
   value: string;
@@ -116,21 +117,13 @@ function AskDialog({ pending }: { pending: Pending }) {
         {spec.body}
       </div>
       {mustType !== undefined && (
-        <label className="ui-dlg-type">
-          <span>
-            Gõ <b>{mustType}</b> để xác nhận
-          </span>
-          <input
-            className="ui-dlg-input"
-            data-autofocus=""
-            value={typed}
-            placeholder={mustType}
-            autoComplete="off"
-            onChange={(e) => {
-              setTyped(e.target.value);
-            }}
-          />
-        </label>
+        <TextField
+          label={`Gõ ${mustType} để xác nhận`}
+          value={typed}
+          placeholder={mustType}
+          autoComplete="off"
+          onChange={setTyped}
+        />
       )}
     </Dialog>
   );

@@ -617,7 +617,7 @@ func (e *editRun) writeOrder(ctx context.Context) error {
 		DiscountTotal: t.DiscountTotal, ShippingFeeCharged: t.ShippingFee, GrandTotal: t.GrandTotal,
 		CarrierNote: e.p.carrierNote, CareBy: db.NullUUID(e.p.careBy), TrafficSourceID: db.NullUUID(e.p.trafficSource),
 		RecordApproval: e.record, ApprovedBy: e.a.id(), Now: e.now, SellerID: e.cur.SellerID, ID: e.cur.ID,
-		Version: e.cur.Version, PaymentStatus: editedPaymentStatus(e.cur, t.GrandTotal),
+		Version: e.cur.Version, PaymentStatus: editedPaymentStatus(e.cur, t.GrandTotal), FieldsEdited: e.p.fields,
 	}
 	if prm.SetAddress {
 		var err error

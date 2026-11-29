@@ -71,8 +71,12 @@ type ProductFilter struct {
 	CategoryID  *uuid.UUID
 	TagID       *uuid.UUID
 	WarehouseID uuid.UUID
-	Cursor      *Cursor
-	Limit       int
+	// Stock: một trong StockLow, StockOut, StockShortage ở kho WarehouseID (bắt buộc đi cùng); rỗng không lọc. MissingImage:
+	// chỉ mẫu nháp hay đang bán chưa có ảnh (Task 576).
+	Stock        string
+	MissingImage bool
+	Cursor       *Cursor
+	Limit        int
 }
 
 // ProductRow là một mẫu của danh sách. CategoryPath: tên danh mục từ gốc tới lá (rỗng khi chưa gán). MinPrice,
@@ -255,6 +259,19 @@ WHERE p.seller_id = $1 AND p.deleted_at IS NULL`)
 	if f.TagID != nil {
 		b.WriteString("\n\tAND EXISTS (SELECT 1 FROM catalog.product_tags_v AS t WHERE t.product_id = p.product_id AND t.tag_id = " +
 			arg(*f.TagID) + ")")
+	}
+	if f.Stock != "" {
+		if f.WarehouseID == uuid.Nil {
+			return "", nil, fmt.Errorf("lọc tồn thiếu kho: %w", ErrInvalidInput)
+		}
+		cond, err := stockCond(f.Stock, arg(f.WarehouseID))
+		if err != nil {
+			return "", nil, err
+		}
+		b.WriteString("\n\tAND " + cond)
+	}
+	if f.MissingImage {
+		b.WriteString("\n\tAND " + missingImageCond)
 	}
 	if q := strings.TrimSpace(f.Q); q != "" {
 		folded, err := foldQuery(q)

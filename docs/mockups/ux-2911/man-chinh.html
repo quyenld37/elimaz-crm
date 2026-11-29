@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup màn chính CRM</title>
+<style>
+/* Token chép nguyên console/src/styles.css: không màu, cỡ chữ, bo góc mới. */
+:root{--paper:#fff;--surface:#f5f2ef;--rule:#e8e2dc;--ink:#2b2624;--label:#58504d;--muted:#6e6560;--title:#1a1614;--buy:#c0392b;--soft:#f9ebe7;--success:#3e6252;--edge:#8f857f;--band:#58504d;--name:#4a423e;
+--font-display:"Mulish",Arial,sans-serif;--font-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--font-logo:"Playfair Display",Georgia,serif;
+--space-xs:4px;--space-sm:8px;--space-md:16px;--space-lg:24px;--space-xl:40px;--r:2px;--r-box:8px;--r-card:14px;--shadow:0 8px 24px rgba(43,38,36,.16);--scrim:rgba(43,38,36,.4)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.55 var(--font-body)}
+p{margin:0}
+h1,h2,h3{font-family:var(--font-display);color:var(--title);margin:0}
+h1{font-size:28px;line-height:1.2} h2{font-size:22px;line-height:1.25} h3{font-size:16px}
+.muted{color:var(--muted)} .small{font-size:13px} .xs{font-size:12px} .num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto;padding:var(--space-xl) var(--space-md) 80px}
+.lead{max-width:70ch;margin-top:var(--space-sm);color:var(--label)}
+.toc{display:flex;flex-wrap:wrap;gap:var(--space-sm);margin-top:var(--space-lg)}
+.toc a{border:1px solid var(--rule);border-radius:999px;padding:6px 14px;text-decoration:none;color:var(--ink);font-weight:600;font-size:13px}
+section{margin-top:64px;padding-top:var(--space-lg);border-top:1px solid var(--rule)}
+.sec-h{display:grid;gap:6px;margin-bottom:var(--space-md);max-width:76ch}
+.tag{font:700 12px/1 var(--font-body);letter-spacing:.04em;text-transform:uppercase;display:block;margin:var(--space-lg) 0 var(--space-sm)}
+.tag.now{color:var(--muted)} .tag.new{color:var(--success)}
+.shot{display:block;width:100%;max-width:760px;border:1px solid var(--rule);border-radius:var(--r-box)}
+.cap{font-size:12px;color:var(--muted);margin-top:4px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--space-md);margin-top:var(--space-md)}
+.notes h4{margin:0 0 4px;font:700 13px/1.4 var(--font-body);color:var(--label)}
+.notes ul{margin:0;padding-left:18px;font-size:13px}
+.notes li{margin:3px 0}
+.hv{display:inline-block;border:1px solid var(--buy);color:var(--buy);border-radius:999px;padding:0 7px;font:700 11px/1.6 var(--font-body);margin-right:4px}
+/* Khung 1200px thu nhỏ cho vừa trang */
+.fit{width:100%;overflow:hidden;border:1px solid var(--edge);border-radius:var(--r-box)}
+.fit > .app{width:1200px;transform-origin:0 0}
+.app{display:grid;grid-template-columns:224px minmax(0,1fr);background:var(--paper);min-height:640px}
+.main{padding:20px 28px;display:grid;gap:14px;align-content:start;min-width:0}
+.top{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.crumb{font-size:12px;color:var(--muted)}
+.ph{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.ph h5{font:700 24px/1.15 var(--font-display);margin:0;color:var(--title)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 13px;border:1px solid var(--ink);border-radius:var(--r);background:var(--paper);font:600 13px/1 var(--font-body);color:var(--ink);white-space:nowrap}
+.btn-dark{background:var(--ink);color:var(--paper)} .btn-quiet{border-color:var(--rule)} .btn-sm{min-height:28px;padding:0 9px;font-size:12px}
+.btn-danger{border-color:var(--buy);color:var(--buy)}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--rule);border-radius:999px;padding:0 9px;font:600 12px/1.8 var(--font-body);white-space:nowrap;color:var(--ink)}
+.chip-on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.chip-ok{border-color:var(--success);color:var(--success)} .chip-err{border-color:var(--buy);color:var(--buy)} .chip-soft{background:var(--surface);border-color:var(--surface)}
+.chip .n{opacity:.75;font-variant-numeric:tabular-nums}
+.chip-on .n{opacity:.85}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.field{height:34px;border:1px solid var(--rule);border-radius:var(--r);background:var(--surface);padding:0 10px;display:flex;align-items:center;color:var(--muted);font-size:13px;gap:6px}
+.sel{background:var(--paper);justify-content:space-between}
+.card{border:1px solid var(--rule);border-radius:var(--r-box);background:var(--paper)}
+.pad{padding:14px 16px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpi{padding:14px 16px;display:grid;gap:2px}
+.kpi .l{font-size:12px;color:var(--muted);font-weight:600}
+.kpi .v{font:800 26px/1.15 var(--font-display);color:var(--title)}
+.up{color:var(--success);font-size:12px;font-weight:700} .down{color:var(--buy);font-size:12px;font-weight:700}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{font-size:12px;color:var(--muted);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);background:var(--surface);white-space:nowrap}
+.tbl td{padding:9px 10px;border-bottom:1px solid var(--rule);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .r{text-align:right}
+#don .tbl td:nth-child(n+6){white-space:nowrap}
+.tbl .sub{font-size:12px;color:var(--muted)}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block}
+.cb{width:15px;height:15px;border:1.5px solid var(--edge);border-radius:3px;display:inline-block;vertical-align:middle}
+.cb.on{background:var(--ink);border-color:var(--ink);position:relative}
+.cb.on::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid var(--paper);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.th{width:36px;height:44px;border-radius:4px;flex:none;background:linear-gradient(160deg,#d9cfc6,#efe9e3)}
+.th.s{width:28px;height:34px}
+.t1{background:linear-gradient(160deg,#2b2624,#58504d)} .t2{background:linear-gradient(160deg,#e8ddd2,#cbbcae)} .t3{background:linear-gradient(160deg,#9d3f35,#c0392b)} .t4{background:linear-gradient(160deg,#3e6252,#6f8f80)} .t5{background:linear-gradient(160deg,#f5f2ef,#ddd3ca)}
+.av{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font:700 11px/1 var(--font-display);color:var(--paper);flex:none;background:var(--band)}
+.bulk{display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--paper);border-radius:var(--r-box);padding:8px 12px;font-size:13px}
+.bulk .btn{background:transparent;color:var(--paper);border-color:rgba(255,255,255,.35)}
+.bar{height:6px;border-radius:3px;background:var(--surface);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink)}
+.bar.red i{background:var(--buy)}
+.task{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--rule)}
+.task:last-child{border-bottom:0}
+.task b.n{font:800 20px/1 var(--font-display);min-width:34px}
+.task b.n.red{color:var(--buy)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--success)}
+.dot.red{background:var(--buy)} .dot.grey{background:var(--edge)}
+.size{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:22px;border-radius:4px;font:600 11px/1 var(--font-body);border:1px solid var(--rule);padding:0 4px}
+.size.out{color:var(--muted);background:var(--surface);text-decoration:line-through}
+.size.low{border-color:var(--buy);color:var(--buy)}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:430px;background:var(--paper);box-shadow:var(--shadow);border-left:1px solid var(--rule);display:grid;grid-template-rows:auto 1fr auto}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:var(--r);overflow:hidden}
+.seg span{padding:5px 11px;font:600 12px/1.4 var(--font-body);border-right:1px solid var(--rule)}
+.seg span:last-child{border-right:0}
+.seg .on{background:var(--ink);color:var(--paper)}
+/* Menu hiện tại / đề xuất */
+.side{border-right:1px solid var(--rule);padding:14px 0;display:flex;flex-direction:column;gap:2px;background:var(--paper);min-height:100%}
+.brand{display:flex;align-items:baseline;gap:8px;padding:2px 18px 12px}
+.wm{font-family:var(--font-logo);font-size:17px;letter-spacing:.18em;color:var(--title)}
+.brand .xs{color:var(--label);font-weight:700;letter-spacing:.08em}
+.kbar{margin:0 12px 8px;height:34px;border:1px solid var(--rule);border-radius:var(--r);display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--muted);font-size:13px}
+.kbar kbd{margin-left:auto;font:600 11px/1 var(--font-body);border:1px solid var(--rule);border-radius:3px;padding:2px 5px;color:var(--label)}
+.ng{padding:10px 18px 4px;font:700 11px/1.4 var(--font-body);color:var(--label);letter-spacing:.06em;text-transform:uppercase}
+.ni{display:flex;align-items:center;gap:10px;margin:0 8px;padding:0 10px;min-height:34px;border-radius:6px;font-size:14px;color:var(--ink)}
+.ni svg{width:18px;height:18px;flex:none;stroke:var(--label);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ni.on{background:var(--surface);font-weight:700}
+.ni.on svg{stroke:var(--title)}
+.ni .c{margin-left:auto;font:700 11px/1 var(--font-body);border-radius:999px;padding:3px 7px;background:var(--surface);color:var(--label)}
+.ni .c.red{background:var(--buy);color:var(--paper)}
+.ni .chev{margin-left:auto;color:var(--muted);font-size:11px}
+.ni .c + .chev{margin-left:6px}
+.sub{display:grid;margin:0 8px 4px 36px;border-left:1px solid var(--rule)}
+.sub a{display:flex;align-items:center;min-height:30px;padding:0 10px;font-size:13px;color:var(--label);text-decoration:none}
+.sub a.on{color:var(--title);font-weight:700;box-shadow:inset 2px 0 0 var(--buy)}
+.sub a .c{margin-left:auto;font:700 11px/1 var(--font-body);color:var(--label)}
+.sub a .c.red{color:var(--buy)}
+.me{margin-top:auto;display:flex;gap:10px;align-items:center;padding:12px 18px 0;border-top:1px solid var(--rule)}
+.side-mini{width:224px}
+.cmp{display:grid;grid-template-columns:240px 240px minmax(0,1fr);gap:var(--space-lg);align-items:start}
+.cmp .menu-now{width:240px;border:1px solid var(--rule);border-radius:var(--r-box);display:block}
+@media (max-width:899px){.cmp{grid-template-columns:minmax(0,1fr)}.cmp .menu-now{max-height:520px;object-fit:cover;object-position:top}}
+/* Điện thoại */
+.phones{display:flex;gap:var(--space-lg);flex-wrap:wrap;margin-top:var(--space-md)}
+.phone{width:300px;max-width:100%;border:1px solid var(--edge);border-radius:28px;padding:9px;background:var(--surface)}
+.phone .scr{border-radius:20px;overflow:hidden;background:var(--paper);height:600px;position:relative;display:flex;flex-direction:column}
+.pbar{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--rule)}
+.pbar b{font:700 16px/1.2 var(--font-display);flex:1}
+.ocard{border-bottom:1px solid var(--rule);padding:10px 12px;display:grid;gap:4px;font-size:13px}
+.ocard .l1{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.tabbar{margin-top:auto;display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--rule);font-size:10px;text-align:center;color:var(--muted)}
+.tabbar div{padding:6px 0 8px;display:grid;justify-items:center;gap:2px}
+.tabbar svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tabbar .on{color:var(--title);font-weight:700}
+.list-ask{border:1px solid var(--ink);border-radius:var(--r-box);padding:var(--space-md);display:grid;gap:8px}
+.list-ask ol{margin:0;padding-left:22px}
+.list-ask li{margin:4px 0}
+@media (max-width:759px){h1{font-size:24px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 6h11v10H2zM13 10h4l4 4v2h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="i-shirt" viewBox="0 0 24 24"><path d="M8 3l4 3 4-3 5 4-3 3v11H6V10L3 7z"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></symbol>
+  <symbol id="i-cash" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="1"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+</svg>
+
+<div class="wrap">
+  <p class="xs muted">CRM ELIMAZ · vòng 2 · 29/11 · bản để duyệt, chưa sửa code</p>
+  <h1>Menu và các màn dùng hằng ngày: hiện tại và đề xuất</h1>
+  <p class="lead">Ảnh "Hiện tại" là các màn đã duyệt ở M1–M6, có dữ liệu mẫu, code đang vẽ đúng như vậy; dòng "Trạng thái A…" trên ảnh là ghi chú của mockup cũ, không có trên màn thật. "Đề xuất" vẽ ở khổ laptop 1512 (thu nhỏ cho vừa trang), cuối mỗi phần có bản điện thoại khi cần. Vẫn chỉ dùng màu, chữ, bo góc đã duyệt. Mục <span class="hv">HV</span> là đổi cách dùng, cần OK riêng; số HV nối tiếp vòng 1 (HV1–HV6 đã chốt).</p>
+  <nav class="toc">
+    <a href="#menu">1. Menu trái</a><a href="#tq">2. Tổng quan</a><a href="#don">3. Đơn hàng</a><a href="#dct">4. Chi tiết đơn</a><a href="#sp">5. Sản phẩm</a><a href="#kho">6. Tồn kho</a><a href="#kh">7. Khách hàng</a><a href="#km">8. Khuyến mãi</a><a href="#vc">9. Vận chuyển</a><a href="#bc">10. Báo cáo</a><a href="#chot">Cần chốt</a>
+  </nav>
+
+  <!-- ================= 1. MENU ================= -->
+  <section id="menu">
+    <div class="sec-h"><h2>1. Menu trái</h2><p class="muted">Hiện tại 52 mục trong 12 nhóm, không biểu tượng. Việc hằng ngày (đơn, chat, giao hàng) lẫn với cài đặt và kỹ thuật (Khóa dịch vụ, Sự kiện lỗi, Tệp bị mất). "Tổng quan" nằm tận nhóm Báo cáo gần cuối.</p></div>
+    <div class="cmp">
+      <div><span class="tag now" style="margin-top:0">Hiện tại</span><img class="menu-now" src="hien-tai/menu.jpg" alt="Menu hiện tại: nhiều nhóm chữ, không biểu tượng"></div>
+      <div>
+        <span class="tag new" style="margin-top:0">Đề xuất</span>
+        <div class="card" style="overflow:hidden;width:240px">
+          <nav class="side" style="border-right:0">
+            <div class="brand"><span class="wm">ELIMAZ</span><span class="xs">CRM</span></div>
+            <div class="kbar"><svg width="15" height="15" style="stroke:currentColor;fill:none;stroke-width:2"><use href="#i-search"/></svg>Tìm đơn, khách, mã…<kbd>⌘K</kbd></div>
+            <div class="ni on"><svg><use href="#i-home"/></svg>Tổng quan</div>
+            <div class="ni"><svg><use href="#i-chat"/></svg>Hộp chat<span class="c red">9</span></div>
+            <div class="ni"><svg><use href="#i-bag"/></svg>Đơn hàng<span class="c">18</span><span class="chev">▾</span></div>
+            <div class="sub"><a>Danh sách đơn</a><a>Đơn trùng<span class="c">2</span></a><a>Yêu cầu của khách<span class="c">8</span></a></div>
+            <div class="ni"><svg><use href="#i-truck"/></svg>Giao hàng<span class="c red">25</span><span class="chev">▸</span></div>
+            <div class="ni"><svg><use href="#i-live"/></svg>Live<span class="chev">▸</span></div>
+            <div class="ng">Hàng hóa</div>
+            <div class="ni"><svg><use href="#i-shirt"/></svg>Sản phẩm</div>
+            <div class="ni"><svg><use href="#i-box"/></svg>Kho<span class="chev">▸</span></div>
+            <div class="ng">Khách và bán</div>
+            <div class="ni"><svg><use href="#i-user"/></svg>Khách hàng</div>
+            <div class="ni"><svg><use href="#i-tag"/></svg>Khuyến mãi<span class="chev">▸</span></div>
+            <div class="ni"><svg><use href="#i-web"/></svg>Website<span class="chev">▸</span></div>
+            <div class="ng">Tiền và số liệu</div>
+            <div class="ni"><svg><use href="#i-cash"/></svg>Tiền COD<span class="c">5</span><span class="chev">▸</span></div>
+            <div class="ni"><svg><use href="#i-chart"/></svg>Báo cáo<span class="chev">▸</span></div>
+            <div class="ni" style="margin-top:8px"><svg><use href="#i-gear"/></svg>Cài đặt</div>
+            <div class="me"><span class="av">NL</span><div><b class="small">Nguyễn Thị Lan</b><div class="xs muted">Chủ · Toàn shop</div></div></div>
+          </nav>
+        </div>
+      </div>
+      <div class="notes" style="grid-template-columns:1fr;margin-top:0">
+        <div><h4>Sắp xếp lại</h4><ul>
+          <li><b>12 mục chính</b> thay cho 52 mục, chia 4 nhóm theo việc: làm hằng ngày (không tiêu đề, luôn trên cùng), Hàng hóa, Khách và bán, Tiền và số liệu.</li>
+          <li>Mỗi mục có <b>biểu tượng</b> và <b>số việc cần làm</b>; số đỏ khi có việc quá hạn (Hộp chat chưa đọc, Giao hàng cần gọi lại).</li>
+          <li><b>Tổng quan</b> lên đầu, là trang mở ra khi đăng nhập.</li>
+          <li>"Vận chuyển" đổi tên <b>Giao hàng</b>; "Tiền" đổi tên <b>Tiền COD</b> cho rõ.</li>
+        </ul></div>
+        <div><h4>Cách dùng mới</h4><ul>
+          <li><span class="hv">HV7</span>Mục có màn con <b>mở xuống khi bấm</b> (mũi tên ▾), chỉ mục đang đứng mở sẵn. Ví dụ Giao hàng ▸ Cần gọi lại 12, Đơn kẹt 4, Cần xem 6, Giữ hàng quá hạn 3.</li>
+          <li><span class="hv">HV8</span>Mọi cài đặt (Kênh kết nối, Cài đặt hộp chat, Cài đặt đơn, Kết nối và Cài đặt vận chuyển, Khóa dịch vụ, Nhân viên, Vai trò, Nhật ký, Sức khỏe hệ thống, Sự kiện lỗi, Tệp bị mất) gom vào <b>một trang Cài đặt</b> có mục lục bên trái.</li>
+          <li><span class="hv">HV9</span>Ô <b>tìm mọi thứ</b> trên đầu menu (⌘K / Ctrl K): gõ mã đơn, 4 số cuối SĐT, mã mẫu là nhảy thẳng tới.</li>
+          <li><span class="hv">HV10</span>"Lên đơn" không còn là mục menu; thành nút <b>+ Lên đơn</b> cố định ở thanh trên mọi màn (xem các màn bên dưới).</li>
+          <li>Nhân viên chỉ thấy mục mình có quyền, như bây giờ.</li>
+        </ul></div>
+      </div>
+    </div>
+    <div class="phones">
+      <div>
+        <span class="tag new">Đề xuất · điện thoại 390</span>
+        <div class="phone"><div class="scr">
+          <div class="pbar"><svg width="22" height="22" style="stroke:var(--ink);fill:none;stroke-width:1.8"><use href="#i-menu"/></svg><b>Đơn hàng</b><svg width="20" height="20" style="stroke:var(--ink);fill:none;stroke-width:1.8"><use href="#i-search"/></svg></div>
+          <div class="ocard"><div class="l1"><b>DH0001236</b><span class="chip">Mới</span></div><span>Trần Thị Thu Hà · 4 món</span><div class="l1"><span class="muted xs">Điện thoại · 14:31</span><b class="num">1.800.000 đ</b></div></div>
+          <div class="ocard"><div class="l1"><b>DH0001235</b><span class="chip chip-err">Chờ duyệt giảm giá</span></div><span class="ell">Công ty TNHH Thương mại Dịch vụ Thời trang Hoàng Gia Minh Châu</span><div class="l1"><span class="muted xs">Zalo · 13:05</span><b class="num">11.060.000 đ</b></div></div>
+          <div class="ocard"><div class="l1"><b>DH0001198</b><span class="chip">Mới</span></div><span>Trần Thị Thu Hà · 2 món</span><div class="l1"><span class="muted xs">Live tối · 09:12</span><b class="num">1.330.000 đ</b></div></div>
+          <div class="tabbar">
+            <div><svg><use href="#i-home"/></svg>Tổng quan</div>
+            <div><svg><use href="#i-chat"/></svg>Chat</div>
+            <div class="on"><svg><use href="#i-bag"/></svg>Đơn</div>
+            <div><svg><use href="#i-truck"/></svg>Giao</div>
+            <div><svg><use href="#i-menu"/></svg>Thêm</div>
+          </div>
+        </div></div>
+      </div>
+      <div class="notes" style="flex:1;min-width:260px;align-content:start">
+        <div><h4>Trên điện thoại</h4><ul>
+          <li><span class="hv">HV11</span>Thanh <b>4 mục hay dùng</b> dưới đáy (Tổng quan, Chat, Đơn, Giao) + "Thêm" mở menu đầy đủ. Hiện tại phải mở menu ☰ mới đi được.</li>
+          <li>Danh sách (đơn, khách, sản phẩm) thành <b>thẻ</b> thay cho bảng cuộn ngang.</li>
+        </ul></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 2. TỔNG QUAN ================= -->
+  <section id="tq">
+    <div class="sec-h"><h2>2. Tổng quan</h2><p class="muted">Trang đầu tiên mỗi sáng: "hôm nay bán thế nào, việc gì đang chờ".</p></div>
+    <span class="tag now">Hiện tại</span>
+    <img class="shot" src="hien-tai/tong-quan.jpg" alt="Tổng quan hiện tại">
+    <p class="cap">7 ô số to bằng nhau, không so với hôm qua; khối "Chờ xử lý" nằm dưới; bảng theo kênh chỉ là số.</p>
+    <span class="tag new">Đề xuất</span>
+    <div class="fit"><div class="app">
+      <nav class="side">
+        <div class="brand"><span class="wm">ELIMAZ</span><span class="xs">CRM</span></div>
+        <div class="kbar">Tìm đơn, khách, mã…<kbd>⌘K</kbd></div>
+        <div class="ni on"><svg><use href="#i-home"/></svg>Tổng quan</div>
+        <div class="ni"><svg><use href="#i-chat"/></svg>Hộp chat<span class="c red">9</span></div>
+        <div class="ni"><svg><use href="#i-bag"/></svg>Đơn hàng<span class="c">18</span></div>
+        <div class="ni"><svg><use href="#i-truck"/></svg>Giao hàng<span class="c red">25</span></div>
+        <div class="ni"><svg><use href="#i-live"/></svg>Live</div>
+        <div class="ng">Hàng hóa</div>
+        <div class="ni"><svg><use href="#i-shirt"/></svg>Sản phẩm</div>
+        <div class="ni"><svg><use href="#i-box"/></svg>Kho</div>
+        <div class="ng">Khách và bán</div>
+        <div class="ni"><svg><use href="#i-user"/></svg>Khách hàng</div>
+        <div class="ni"><svg><use href="#i-tag"/></svg>Khuyến mãi</div>
+      </nav>
+      <div class="main">
+        <div class="top"><span class="crumb">Thứ Bảy, 29/11 · cập nhật 14:32</span><div class="row"><span class="btn btn-dark"><svg width="14" height="14" style="stroke:currentColor;fill:none;stroke-width:2.2"><use href="#i-plus"/></svg>Lên đơn</span></div></div>
+        <div class="ph"><h5>Chào chị Lan</h5><div class="seg"><span class="on">Hôm nay</span><span>Hôm qua</span><span>7 ngày</span><span>Tháng này</span><span>Tùy chọn</span></div></div>
+        <div class="kpis">
+          <div class="card kpi"><span class="l">Doanh số</span><span class="v num">1.910.000 đ</span><span class="up">▲ 18% so với hôm qua</span></div>
+          <div class="card kpi"><span class="l">Đơn lên</span><span class="v num">8</span><span class="down">▼ 2 đơn</span></div>
+          <div class="card kpi"><span class="l">Giá trị TB</span><span class="v num">272.857 đ</span><span class="xs muted">7 đơn chưa hủy</span></div>
+          <div class="card kpi"><span class="l">Tỷ lệ hoàn 30 ngày</span><span class="v num">6,2%</span><span class="up">▼ 0,8 điểm</span></div>
+        </div>
+        <div class="split">
+          <div class="card pad" style="display:grid;gap:10px">
+            <div class="row" style="justify-content:space-between"><b>Doanh số theo giờ</b><span class="xs muted">— hôm nay &nbsp;┄ hôm qua</span></div>
+            <svg viewBox="0 0 600 170" width="100%" height="170" aria-label="Biểu đồ doanh số theo giờ">
+              <g stroke="var(--rule)" stroke-width="1"><line x1="30" y1="20" x2="600" y2="20"/><line x1="30" y1="70" x2="600" y2="70"/><line x1="30" y1="120" x2="600" y2="120"/><line x1="30" y1="150" x2="600" y2="150"/></g>
+              <g font-size="10" fill="var(--muted)" font-family="sans-serif"><text x="0" y="24">600k</text><text x="0" y="74">400k</text><text x="0" y="124">200k</text><text x="40" y="166">8h</text><text x="160" y="166">11h</text><text x="280" y="166">14h</text><text x="400" y="166">17h</text><text x="520" y="166">20h</text></g>
+              <polyline fill="none" stroke="var(--edge)" stroke-width="1.6" stroke-dasharray="4 4" points="40,148 100,140 160,120 220,110 280,128 340,118 400,96 460,60 520,40 580,90"/>
+              <polyline fill="none" stroke="var(--ink)" stroke-width="2.4" points="40,146 100,132 160,98 220,104 280,72"/>
+              <circle cx="280" cy="72" r="4" fill="var(--ink)"/>
+            </svg>
+            <div class="row" style="gap:18px">
+              <span class="small"><b>Facebook</b> 6 đơn · 1.300.000 đ</span><span class="small"><b>Website</b> 1 · 360.000 đ</span><span class="small"><b>Nhập tay</b> 1 · 250.000 đ</span>
+            </div>
+            <div class="bar" style="display:flex;height:8px"><i style="width:68%"></i><i style="width:19%;background:var(--edge)"></i><i style="width:13%;background:var(--rule)"></i></div>
+          </div>
+          <div class="card" style="overflow:hidden">
+            <div class="pad" style="padding-bottom:6px"><b>Việc cần làm ngay</b></div>
+            <div class="task"><b class="n red num">12</b><span class="small">Cần gọi lại<br><span class="xs muted">3 quá hạn</span></span><span class="btn btn-sm">Mở</span></div>
+            <div class="task"><b class="n red num">9</b><span class="small">Tin chưa đọc</span><span class="btn btn-sm">Mở</span></div>
+            <div class="task"><b class="n num">4</b><span class="small">Đơn kẹt ở hãng</span><span class="btn btn-sm">Mở</span></div>
+            <div class="task"><b class="n num">2</b><span class="small">Chờ duyệt giảm giá</span><span class="btn btn-sm">Mở</span></div>
+            <div class="task"><b class="n num">1</b><span class="small">Chờ gửi hãng</span><span class="btn btn-sm">Mở</span></div>
+            <div class="task"><b class="n num">3</b><span class="small">Mã sắp hết hàng<br><span class="xs muted">≤ 2 cái có thể bán</span></span><span class="btn btn-sm">Mở</span></div>
+          </div>
+        </div>
+        <div class="card" style="overflow:hidden">
+          <table class="tbl"><tr><th>Bán chạy hôm nay</th><th class="r">Đã bán</th><th class="r">Doanh số</th><th class="r">Còn bán được</th></tr>
+            <tr><td><div class="row" style="flex-wrap:nowrap"><span class="th s t1"></span><span class="ell" style="max-width:420px">Đầm suông công sở cổ vuông tay lỡ phối nút ngọc trai dáng dài qua gối màu be sữa</span></div></td><td class="r num">4</td><td class="r num">1.520.000 đ</td><td class="r num">46</td></tr>
+            <tr><td><div class="row" style="flex-wrap:nowrap"><span class="th s t2"></span>Áo sơ mi lụa cổ đức tay dài</div></td><td class="r num">2</td><td class="r num">578.000 đ</td><td class="r num" style="color:var(--buy)">2</td></tr>
+          </table>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div><h4>Thay đổi</h4><ul>
+        <li><b>4 số chính</b> to, có so với kỳ trước (▲▼); Đơn hủy, Thành công, Hoàn, Hàng khách trả vẫn ở trang Báo cáo.</li>
+        <li><b>Biểu đồ doanh số theo giờ</b> (hôm nay so với hôm qua), vẽ bằng SVG, không thêm thư viện. 7 ngày/tháng thì theo ngày.</li>
+        <li>Thanh <b>tỷ lệ theo kênh</b> thay bảng 4 dòng.</li>
+        <li><b>Bán chạy hôm nay</b> có ảnh, số còn bán được (đỏ khi sắp hết).</li>
+      </ul></div>
+      <div><h4>Cách dùng mới</h4><ul>
+        <li><span class="hv">HV12</span>Khối <b>Việc cần làm ngay</b> ở cột phải, gom việc từ mọi nơi (gọi lại, chat chưa đọc, đơn kẹt, chờ duyệt, chờ gửi hãng, sắp hết hàng), mỗi dòng một nút Mở. Thay khối "Chờ xử lý" 3 ô hiện tại.</li>
+        <li><span class="hv">HV13</span>Tổng quan là <b>trang mở đầu</b> khi đăng nhập (hiện tại mở Hộp chat). Nhân viên không có quyền xem doanh số thì chỉ thấy khối Việc cần làm.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- ================= 3. ĐƠN HÀNG ================= -->
+  <section id="don">
+    <div class="sec-h"><h2>3. Danh sách đơn</h2><p class="muted">Nhãn trạng thái đã chốt ở HV5 (6 nhãn, có "Cần xử lý"). Phần này thêm bảng và thao tác nhiều đơn.</p></div>
+    <span class="tag now">Hiện tại</span>
+    <img class="shot" src="hien-tai/don.jpg" alt="Danh sách đơn hiện tại">
+    <p class="cap">Cột Tổng và COD gần như trùng nhau; không có ảnh món; muốn xác nhận 10 đơn phải mở từng đơn; 5 ô lọc + nút Nghi trùng chiếm 2 hàng.</p>
+    <span class="tag new">Đề xuất</span>
+    <div class="fit"><div class="app">
+      <nav class="side">
+        <div class="brand"><span class="wm">ELIMAZ</span><span class="xs">CRM</span></div>
+        <div class="kbar">Tìm đơn, khách, mã…<kbd>⌘K</kbd></div>
+        <div class="ni"><svg><use href="#i-home"/></svg>Tổng quan</div>
+        <div class="ni"><svg><use href="#i-chat"/></svg>Hộp chat<span class="c red">9</span></div>
+        <div class="ni on"><svg><use href="#i-bag"/></svg>Đơn hàng<span class="c">18</span><span class="chev">▾</span></div>
+        <div class="sub"><a class="on">Danh sách đơn</a><a>Đơn trùng<span class="c">2</span></a><a>Yêu cầu của khách<span class="c">8</span></a></div>
+        <div class="ni"><svg><use href="#i-truck"/></svg>Giao hàng<span class="c red">25</span></div>
+        <div class="ni"><svg><use href="#i-live"/></svg>Live</div>
+      </nav>
+      <div class="main">
+        <div class="ph"><h5>Đơn hàng</h5><div class="row"><span class="btn btn-quiet">Xuất Excel</span><span class="btn btn-dark">+ Lên đơn</span></div></div>
+        <div class="row"><span class="chip chip-on">Cần xử lý <span class="n">12</span></span><span class="chip">Mới <span class="n">18</span></span><span class="chip">Đã xác nhận <span class="n">42</span></span><span class="chip">Đang giao <span class="n">54</span></span><span class="chip">Xong <span class="n">1.204</span></span><span class="chip">Tất cả</span></div>
+        <div class="row" style="flex-wrap:nowrap"><span class="field" style="flex:1"><svg width="14" height="14" style="stroke:currentColor;fill:none;stroke-width:2"><use href="#i-search"/></svg>Mã đơn, 4 số cuối SĐT, tên khách</span><span class="field sel" style="width:150px">7 ngày qua ▾</span><span class="btn btn-quiet">Lọc · 1</span><span class="chip chip-soft">Nguồn: Live tối ×</span></div>
+        <div class="bulk"><span class="cb on" style="border-color:var(--paper)"></span><b>3 đơn đã chọn</b><span class="btn btn-sm">Xác nhận 3 đơn</span><span class="btn btn-sm">Giao cho…</span><span class="btn btn-sm">In phiếu</span><span style="margin-left:auto;opacity:.8">Bỏ chọn</span></div>
+        <div class="card" style="overflow:hidden">
+          <table class="tbl">
+            <tr><th style="width:30px"><span class="cb"></span></th><th>Đơn</th><th>Khách</th><th>Món</th><th>Trạng thái</th><th class="r">Thu khách</th><th>Phụ trách</th><th class="r">Lúc</th></tr>
+            <tr><td><span class="cb on"></span></td><td><b>DH0001236</b><div class="sub"><span class="chip chip-err" style="line-height:1.5">Nghi trùng</span></div></td><td>Trần Thị Thu Hà<div class="sub num">0987 654 321 · Nhận 3/5</div></td><td><div class="row" style="flex-wrap:nowrap;gap:3px"><span class="th s t1"></span><span class="th s t3"></span><span class="xs muted">+2</span></div></td><td><span class="chip">Mới</span></td><td class="r num"><b>1.800.000 đ</b><div class="sub">COD</div></td><td>Phạm Thu Trang</td><td class="r num">14:31</td></tr>
+            <tr><td><span class="cb on"></span></td><td><b>DH0001235</b></td><td style="max-width:220px"><span class="ell">Công ty TNHH Thương mại Dịch vụ Thời trang Hoàng Gia Minh Châu</span><div class="sub num">0903 111 222 · Khách sỉ</div></td><td><div class="row" style="flex-wrap:nowrap;gap:3px"><span class="th s t2"></span><span class="th s t5"></span><span class="xs muted">+62</span></div></td><td><span class="chip chip-err">Chờ duyệt giảm giá</span></td><td class="r num"><b>11.060.000 đ</b><div class="sub">COD</div></td><td>Lê Văn Đức</td><td class="r num">13:05</td></tr>
+            <tr><td><span class="cb on"></span></td><td><b>DH0001198</b></td><td>Trần Thị Thu Hà<div class="sub num">0912 345 678</div></td><td><div class="row" style="flex-wrap:nowrap;gap:3px"><span class="th s t4"></span><span class="th s t2"></span></div></td><td><span class="chip">Mới</span></td><td class="r num"><b>1.330.000 đ</b><div class="sub">Đã cọc 200.000 đ</div></td><td class="muted">Chưa giao ai</td><td class="r num">09:12</td></tr>
+            <tr><td><span class="cb"></span></td><td><b>DH0001187</b></td><td>Vũ Minh<div class="sub num">0977 123 456 · <span style="color:var(--buy)">Hay hoàn</span></div></td><td><div class="row" style="flex-wrap:nowrap;gap:3px"><span class="th s t3"></span><span class="th s t1"></span></div></td><td><span class="chip chip-err">Hết hàng</span></td><td class="r num"><b>720.000 đ</b><div class="sub">COD</div></td><td>Lê Văn Đức</td><td class="r num">Hôm qua</td></tr>
+          </table>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div><h4>Thay đổi</h4><ul>
+        <li>Cột <b>Món</b> có ảnh nhỏ (2 ảnh đầu + "+n"): nhìn là biết đơn gì.</li>
+        <li>Gộp Tổng và COD thành <b>Thu khách</b>, dưới ghi "COD" hay "Đã cọc …".</li>
+        <li>Dưới tên khách: tỷ lệ nhận (Nhận 3/5) hoặc nhãn "Hay hoàn", để quyết xác nhận nhanh.</li>
+        <li>Lọc: ô tìm + kỳ + nút <b>Lọc</b>; bộ lọc đang bật hiện thành chip có ×.</li>
+        <li>Giờ trong ngày chỉ ghi giờ; ngày khác ghi "Hôm qua", "18/11".</li>
+      </ul></div>
+      <div><h4>Cách dùng mới</h4><ul>
+        <li><span class="hv">HV14</span><b>Chọn nhiều đơn</b> (ô vuông đầu dòng) rồi Xác nhận / Giao cho / In phiếu cùng lúc. Máy chủ vẫn kiểm từng đơn; đơn không làm được thì báo lại tên đơn và lý do.</li>
+        <li><span class="hv">HV15</span>Bấm dòng đơn mở <b>khung chi tiết bên phải</b>, danh sách vẫn giữ nguyên chỗ; nút "Mở trang đầy đủ" khi cần. Hiện tại mở sang trang khác, quay lại mất chỗ đang xem.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- ================= 4. CHI TIẾT ĐƠN ================= -->
+  <section id="dct">
+    <div class="sec-h"><h2>4. Chi tiết đơn</h2></div>
+    <span class="tag now">Hiện tại</span>
+    <img class="shot" src="hien-tai/don-chi-tiet.jpg" alt="Chi tiết đơn hiện tại">
+    <p class="cap">5 nút cùng hàng, nút không dùng được vẫn hiện kèm chữ nhỏ bên dưới; dòng giải thích dài; không thấy ngay đơn đang ở bước nào.</p>
+    <span class="tag new">Đề xuất</span>
+    <div class="fit"><div class="app" style="grid-template-columns:minmax(0,1fr)">
+      <div class="main" style="padding:20px 32px">
+        <div class="crumb">Đơn hàng / DH0001235</div>
+        <div class="ph">
+          <div style="display:grid;gap:4px"><div class="row"><h5>DH0001235</h5><span class="chip chip-err">Chờ duyệt giảm giá</span></div><span class="xs muted">Tạo 13:05 · 18/11 bởi Lê Văn Đức · Zalo · Kho chính</span></div>
+          <div class="row"><span class="btn btn-quiet">Sửa đơn</span><span class="btn btn-quiet">Thêm ▾</span><span class="btn btn-dark">Duyệt giảm giá và xác nhận</span></div>
+        </div>
+        <div class="row" style="gap:0;font-size:12px;font-weight:600">
+          <span class="chip chip-on">1 · Tạo đơn</span><span style="width:28px;height:1px;background:var(--ink)"></span>
+          <span class="chip chip-err">2 · Duyệt giảm giá</span><span style="width:28px;height:1px;background:var(--rule)"></span>
+          <span class="chip">3 · Xác nhận</span><span style="width:28px;height:1px;background:var(--rule)"></span>
+          <span class="chip">4 · Gửi hãng</span><span style="width:28px;height:1px;background:var(--rule)"></span>
+          <span class="chip">5 · Giao xong</span>
+        </div>
+        <div class="split" style="grid-template-columns:minmax(0,1fr) 320px">
+          <div class="card" style="overflow:hidden">
+            <div class="pad row" style="justify-content:space-between;padding-bottom:6px"><b>Sản phẩm</b><span class="xs muted">5 dòng · 64 món</span></div>
+            <table class="tbl">
+              <tr><th>Sản phẩm</th><th class="r">Đơn giá</th><th class="r">SL</th><th class="r">Thành tiền</th></tr>
+              <tr><td><div class="row" style="flex-wrap:nowrap"><span class="th t5"></span><div style="min-width:0"><b class="ell">Áo thun cổ tròn basic</b><span class="sub">AO0101 · Đen · M</span></div></div></td><td class="r num">150.000 đ</td><td class="r num">20</td><td class="r num">2.700.000 đ<div class="sub">−300.000 đ</div></td></tr>
+              <tr><td><div class="row" style="flex-wrap:nowrap"><span class="th t3"></span><div style="min-width:0;max-width:330px"><b class="ell">Đầm maxi lụa Hàn cao cấp cổ yếm phối ren hoa thủ công tay phồng nhẹ</b><span class="sub">DAM0123 · Be · M</span></div></div></td><td class="r num">690.000 đ</td><td class="r num">4</td><td class="r num">2.760.000 đ</td></tr>
+              <tr><td colspan="3" class="r">Giảm tay 16% <span class="chip chip-err" style="line-height:1.5">cần Quản lý duyệt</span></td><td class="r num">−1.780.000 đ</td></tr>
+              <tr><td colspan="3" class="r"><b>Thu khách (COD)</b></td><td class="r num"><b style="font-size:16px">11.060.000 đ</b></td></tr>
+            </table>
+          </div>
+          <div style="display:grid;gap:12px">
+            <div class="card pad" style="display:grid;gap:6px"><div class="row" style="justify-content:space-between"><b>Khách</b><span class="btn btn-sm btn-quiet">Hồ sơ</span></div><span class="small"><b>Công ty TNHH Thương mại Dịch vụ Thời trang Hoàng Gia Minh Châu</b></span><span class="xs muted num">0903 111 222 · KH000877</span><div class="row"><span class="chip">23 đơn</span><span class="chip chip-ok">Hoàn 5%</span><span class="chip">Đã chi 96.400.000 đ</span></div></div>
+            <div class="card pad" style="display:grid;gap:6px"><b>Giao tới</b><span class="small">Trần Thị Thu Hà · 0912 345 678</span><span class="small muted">12 ngõ 45 Trần Duy Hưng, Trung Hòa, Hà Nội</span></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div><h4>Thay đổi</h4><ul>
+        <li><b>Một nút chính</b> theo bước đang tới (ở đây "Duyệt giảm giá và xác nhận"), Sửa đơn, còn lại (Hủy đơn, Chờ khách, In…) vào nút <b>Thêm ▾</b>. Nút không dùng được thì ẩn; lý do hiện khi mở Thêm.</li>
+        <li><b>Thanh 5 bước</b> cho biết đơn đang ở đâu, bước cần người xử lý tô đỏ.</li>
+        <li>Dòng sản phẩm có ảnh; giảm giá ghi ngay trong bảng, kèm "cần Quản lý duyệt".</li>
+        <li>Thẻ khách gọn: số đơn, tỷ lệ hoàn, đã chi.</li>
+      </ul></div>
+      <div><h4>Cách dùng mới</h4><ul><li><span class="hv">HV16</span>Hủy đơn và các thao tác ít dùng chuyển vào menu "Thêm ▾" (hiện tại là nút đỏ luôn hiện).</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ================= 5. SẢN PHẨM ================= -->
+  <section id="sp">
+    <div class="sec-h"><h2>5. Sản phẩm</h2></div>
+    <span class="tag now">Hiện tại</span>
+    <img class="shot" src="hien-tai/san-pham.jpg" alt="Sản phẩm hiện tại">
+    <p class="cap">Ảnh nhỏ; chỉ một số "Có thể bán" cho cả mẫu, không biết size nào hết; cột Trạng thái lặp "Đang bán" mọi dòng.</p>
+    <span class="tag new">Đề xuất</span>
+    <div class="fit"><div class="app">
+      <nav class="side">
+        <div class="brand"><span class="wm">ELIMAZ</span><span class="xs">CRM</span></div>
+        <div class="kbar">Tìm đơn, khách, mã…<kbd>⌘K</kbd></div>
+        <div class="ni"><svg><use href="#i-home"/></svg>Tổng quan</div>
+        <div class="ni"><svg><use href="#i-bag"/></svg>Đơn hàng<span class="c">18</span></div>
+        <div class="ng">Hàng hóa</div>
+        <div class="ni on"><svg><use href="#i-shirt"/></svg>Sản phẩm</div>
+        <div class="ni"><svg><use href="#i-box"/></svg>Kho</div>
+      </nav>
+      <div class="main">
+        <div class="ph"><h5>Sản phẩm</h5><div class="row"><span class="btn btn-quiet">Nhập Excel</span><span class="btn btn-dark">+ Thêm mẫu</span></div></div>
+        <div class="row"><span class="chip chip-on">Đang bán <span class="n">186</span></span><span class="chip">Sắp hết <span class="n">14</span></span><span class="chip">Hết hàng <span class="n">9</span></span><span class="chip chip-err">Thiếu so với phần giữ <span class="n">2</span></span><span class="chip">Ngừng bán <span class="n">13</span></span><span class="chip">Thiếu ảnh <span class="n">1</span></span></div>
+        <div class="row" style="flex-wrap:nowrap"><span class="field" style="flex:1">Tìm mã mẫu, tên, SKU, barcode</span><span class="field sel" style="width:160px">Mọi danh mục ▾</span><span class="field sel" style="width:140px">Kho chính ▾</span><span class="seg"><span class="on">Bảng</span><span>Lưới ảnh</span></span></div>
+        <div class="card" style="overflow:hidden">
+          <table class="tbl">
+            <tr><th>Mẫu</th><th>Size còn bán được</th><th class="r">Giá bán</th><th class="r">Bán 30 ngày</th><th class="r">Có thể bán</th></tr>
+            <tr><td style="max-width:360px"><div class="row" style="flex-wrap:nowrap"><span class="th t2" style="width:44px;height:56px"></span><div style="min-width:0"><span class="xs muted">DAM0123 · Váy › Váy dài</span><b style="display:block">Đầm suông công sở cổ vuông tay lỡ phối nút ngọc trai dáng dài qua gối màu be sữa</b></div></div></td><td><div class="row"><span class="size">S 12</span><span class="size">M 20</span><span class="size low">L 2</span><span class="size">XL 12</span></div><span class="xs muted">2 màu</span></td><td class="r num">350.000 –<br>420.000 đ</td><td class="r num">38</td><td class="r num"><b>46</b></td></tr>
+            <tr><td><div class="row" style="flex-wrap:nowrap"><span class="th t1" style="width:44px;height:56px"></span><div><span class="xs muted">QU0789 · Quần › Quần âu</span><b style="display:block">Quần âu ống đứng cạp cao</b></div></div></td><td><div class="row"><span class="size out">S</span><span class="size low">M −2</span><span class="size">L 4</span></div><span class="xs" style="color:var(--buy)">Thiếu 2 so với phần giữ</span></td><td class="r num">320.000 đ</td><td class="r num">21</td><td class="r num" style="color:var(--buy)"><b>−2</b></td></tr>
+            <tr><td><div class="row" style="flex-wrap:nowrap"><span class="th" style="width:44px;height:56px;border:1px dashed var(--edge);background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--muted);text-align:center">Ảnh<br>bị mất</span><div><span class="xs muted">SET0012 · Set › Set vest</span><b style="display:block">Set vest blazer và chân váy chữ A</b></div></div></td><td><div class="row"><span class="size">S 3</span><span class="size">M 5</span><span class="size out">L</span></div></td><td class="r num">690.000 đ</td><td class="r num">6</td><td class="r num"><b>8</b></td></tr>
+            <tr><td><div class="row" style="flex-wrap:nowrap"><span class="th t4" style="width:44px;height:56px"></span><div><span class="xs muted">VAY0101 · Váy › Chân váy</span><b style="display:block">Chân váy bút chì xẻ sau</b></div></div></td><td><div class="row"><span class="size out">S</span><span class="size out">M</span><span class="size out">L</span></div></td><td class="r num">259.000 đ</td><td class="r num">0</td><td class="r num muted">Hết hàng</td></tr>
+          </table>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div><h4>Thay đổi</h4><ul>
+        <li>Ảnh lớn hơn (44×56, đúng tỷ lệ ảnh áo quần dọc).</li>
+        <li>Cột <b>Size còn bán được</b>: mỗi size một ô có số; size hết gạch ngang, size ≤ 2 viền đỏ.</li>
+        <li>Cột <b>Bán 30 ngày</b> để biết mẫu nào chạy.</li>
+        <li>Nhãn lọc nhanh có số: Sắp hết, Hết hàng, Thiếu so với phần giữ, Ngừng bán, Thiếu ảnh. Cột Trạng thái bỏ (đã có nhãn lọc).</li>
+      </ul></div>
+      <div><h4>Cách dùng mới</h4><ul><li><span class="hv">HV17</span>Nút chuyển <b>Bảng / Lưới ảnh</b>: lưới ảnh to như trang web, để soát ảnh và chọn mẫu đăng bài.</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ================= 6. TỒN KHO ================= -->
+  <section id="kho">
+    <div class="sec-h"><h2>6. Tồn kho</h2></div>
+    <span class="tag now">Hiện tại</span>
+    <img class="shot" src="hien-tai/ton-kho.jpg" alt="Tồn kho hiện tại">
+    <p class="cap">Mỗi dòng một mã size-màu, 200 mẫu thành hơn 1.000 dòng; 5 cột số giống nhau, mắt không biết nhìn cột nào.</p>
+    <span class="tag new">Đề xuất</span>
+    <div class="fit"><div class="app">
+      <nav class="side">
+        <div class="brand"><span class="wm">ELIMAZ</span><span class="xs">CRM</span></div>
+        <div class="kbar">Tìm đơn, khách, mã…<kbd>⌘K</kbd></div>
+        <div class="ni"><svg><use href="#i-home"/></svg>Tổng quan</div>
+        <div class="ng">Hàng hóa</div>
+        <div class="ni"><svg><use href="#i-shirt"/></svg>Sản phẩm</div>
+        <div class="ni on"><svg><use href="#i-box"/></svg>Kho<span class="chev">▾</span></div>
+        <div class="sub"><a class="on">Tồn kho</a><a>Đóng gói<span class="c">7</span></a><a>Nhận hàng hoàn<span class="c">3</span></a><a>Phiếu kho</a><a>Kiểm kho</a><a>Nhà cung cấp</a></div>
+      </nav>
+      <div class="main">
+        <div class="ph"><h5>Tồn kho</h5><div class="row"><span class="btn btn-quiet">Kiểm kho</span><span class="btn btn-dark">+ Tạo phiếu kho</span></div></div>
+        <div class="kpis" style="grid-template-columns:repeat(4,1fr)">
+          <div class="card kpi"><span class="l">Có thể bán</span><span class="v num">2.418</span><span class="xs muted">cái · 1.062 mã</span></div>
+          <div class="card kpi"><span class="l">Đang giữ cho đơn</span><span class="v num">96</span><span class="xs muted">cái</span></div>
+          <div class="card kpi"><span class="l">Hết hàng</span><span class="v num">41</span><span class="xs muted">mã</span></div>
+          <div class="card kpi" style="border-color:var(--buy)"><span class="l" style="color:var(--buy)">Thiếu so với phần giữ</span><span class="v num" style="color:var(--buy)">2</span><span class="xs muted">mã · cần nhập hoặc hủy giữ</span></div>
+        </div>
+        <div class="row" style="flex-wrap:nowrap"><span class="field" style="flex:1">Tìm SKU, barcode, mã mẫu, tên</span><span class="field sel" style="width:140px">Kho chính ▾</span><span class="seg"><span class="on">Theo mẫu</span><span>Theo mã</span></span></div>
+        <div class="card" style="overflow:hidden">
+          <table class="tbl">
+            <tr><th>Mẫu</th><th class="r">Tồn</th><th class="r">Lỗi</th><th class="r">Đang giữ</th><th class="r">Đang giao</th><th class="r" style="color:var(--title)">Có thể bán</th></tr>
+            <tr style="background:var(--surface)"><td><div class="row" style="flex-wrap:nowrap"><span class="muted">▾</span><span class="th s t2"></span><div style="min-width:0;max-width:330px"><b class="ell">Đầm suông công sở cổ vuông tay lỡ phối nút ngọc trai dáng dài</b><span class="sub">DAM0123 · 8 mã</span></div></div></td><td class="r num">58</td><td class="r num">3</td><td class="r num">6</td><td class="r num">3</td><td class="r num"><b style="font-size:15px">46</b></td></tr>
+            <tr><td style="padding-left:58px"><span class="small">Đen · S</span> <span class="sub">2000000000015</span></td><td class="r num">10</td><td class="r num">1</td><td class="r num">2</td><td class="r num">3</td><td class="r num"><b>4</b></td></tr>
+            <tr><td style="padding-left:58px"><span class="small">Đen · M</span></td><td class="r num">12</td><td class="r num">0</td><td class="r num">1</td><td class="r num">0</td><td class="r num"><b>11</b></td></tr>
+            <tr><td style="padding-left:58px"><span class="small">Be · L</span></td><td class="r num">2</td><td class="r num">0</td><td class="r num">0</td><td class="r num">0</td><td class="r num" style="color:var(--buy)"><b>2</b> <span class="xs">sắp hết</span></td></tr>
+            <tr style="background:var(--soft)"><td><div class="row" style="flex-wrap:nowrap"><span class="muted">▸</span><span class="th s t1"></span><div><b>Quần âu ống đứng cạp cao</b><span class="sub">QU0789 · 6 mã · 1 mã thiếu</span></div></div></td><td class="r num">6</td><td class="r num">0</td><td class="r num">8</td><td class="r num">0</td><td class="r num" style="color:var(--buy)"><b>−2</b></td></tr>
+            <tr><td><div class="row" style="flex-wrap:nowrap"><span class="muted">▸</span><span class="th s t4"></span><div><b>Chân váy bút chì xẻ sau</b><span class="sub">VAY0101 · 3 mã</span></div></div></td><td class="r num">0</td><td class="r num">0</td><td class="r num">0</td><td class="r num">0</td><td class="r num muted">Hết hàng</td></tr>
+          </table>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div><h4>Thay đổi</h4><ul>
+        <li><b>4 ô tóm tắt</b> trên cùng; ô "Thiếu so với phần giữ" viền đỏ, bấm vào là lọc.</li>
+        <li>Cột <b>Có thể bán</b> đậm và to nhất (là số nhân viên cần); 4 cột kia chữ thường.</li>
+        <li>Ảnh mẫu ở mỗi dòng.</li>
+      </ul></div>
+      <div><h4>Cách dùng mới</h4><ul><li><span class="hv">HV18</span>Mặc định <b>gom theo mẫu</b>, bấm ▸ mở các mã size-màu; nút "Theo mã" quay về kiểu cũ (mỗi dòng một mã) để quét barcode.</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ================= 7. KHÁCH ================= -->
+  <section id="kh">
+    <div class="sec-h"><h2>7. Khách hàng</h2></div>
+    <span class="tag now">Hiện tại</span>
+    <img class="shot" src="hien-tai/khach.jpg" alt="Khách hàng hiện tại">
+    <p class="cap">Chỉ ô tìm và lọc nhãn; không biết nhanh ai là khách quen, ai hay hoàn; không có tỷ lệ nhận/hoàn trên danh sách.</p>
+    <span class="tag new">Đề xuất</span>
+    <div class="fit"><div class="app">
+      <nav class="side">
+        <div class="brand"><span class="wm">ELIMAZ</span><span class="xs">CRM</span></div>
+        <div class="kbar">Tìm đơn, khách, mã…<kbd>⌘K</kbd></div>
+        <div class="ni"><svg><use href="#i-home"/></svg>Tổng quan</div>
+        <div class="ng">Khách và bán</div>
+        <div class="ni on"><svg><use href="#i-user"/></svg>Khách hàng</div>
+        <div class="ni"><svg><use href="#i-tag"/></svg>Khuyến mãi</div>
+      </nav>
+      <div class="main">
+        <div class="ph"><h5>Khách hàng</h5><div class="row"><span class="btn btn-quiet">Nhãn</span><span class="btn btn-quiet">Nhập Excel</span><span class="btn btn-dark">+ Thêm khách</span></div></div>
+        <div class="row"><span class="chip chip-on">Tất cả <span class="n">4.511</span></span><span class="chip">Khách quen <span class="n">312</span></span><span class="chip">Mua lần đầu 30 ngày <span class="n">88</span></span><span class="chip">Lâu chưa mua (&gt; 90 ngày) <span class="n">640</span></span><span class="chip chip-err">Hay hoàn <span class="n">27</span></span><span class="chip">Khách sỉ <span class="n">14</span></span><span class="chip">Tiềm năng (chưa mua) <span class="n">1.204</span></span></div>
+        <div class="row" style="flex-wrap:nowrap"><span class="field" style="flex:1">4 số cuối SĐT trở lên, tên hoặc mã KH</span><span class="field sel" style="width:170px">Mới mua gần nhất ▾</span></div>
+        <div class="card" style="overflow:hidden">
+          <table class="tbl">
+            <tr><th>Khách</th><th>Nhãn</th><th class="r">Đơn</th><th style="width:150px">Nhận / hoàn</th><th class="r">Đã chi</th><th class="r">Mua gần nhất</th></tr>
+            <tr><td><div class="row" style="flex-wrap:nowrap"><span class="av">TH</span><div><b>Trần Thị Thu Hà</b><span class="sub num">0912 345 678 · 2 hồ sơ đã gộp</span></div></div></td><td><span class="chip">Khách quen</span> <span class="chip chip-err">Hay hoàn</span></td><td class="r num">12</td><td><div class="bar red"><i style="width:40%"></i></div><span class="xs muted">Nhận 9 · hoàn 2 (18%)</span></td><td class="r num">8.450.000 đ</td><td class="r">18/11</td></tr>
+            <tr><td style="max-width:290px"><div class="row" style="flex-wrap:nowrap"><span class="av" style="background:var(--success)">HG</span><div style="min-width:0"><b class="ell">Công ty TNHH Thương mại Dịch vụ Thời trang Hoàng Gia Minh Châu</b><span class="sub num">0903 111 222</span></div></div></td><td><span class="chip">Khách sỉ</span></td><td class="r num">23</td><td><div class="bar"><i style="width:95%"></i></div><span class="xs muted">Nhận 21 · hoàn 1 (5%)</span></td><td class="r num">96.400.000 đ</td><td class="r">18/11</td></tr>
+            <tr><td><div class="row" style="flex-wrap:nowrap"><span class="av" style="background:var(--edge)">M</span><div><b>Mai (fb)</b><span class="sub">Chưa có SĐT · từ Messenger</span></div></div></td><td><span class="chip chip-soft">Tiềm năng</span></td><td class="r num">0</td><td><span class="xs muted">—</span></td><td class="r num">0 đ</td><td class="r muted">—</td></tr>
+          </table>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div><h4>Thay đổi</h4><ul>
+        <li>Nhãn lọc nhanh theo <b>nhóm khách</b> có số: Khách quen, Mua lần đầu, Lâu chưa mua, Hay hoàn, Khách sỉ, Tiềm năng.</li>
+        <li>Cột <b>Nhận / hoàn</b> có thanh và %; đỏ khi hay hoàn.</li>
+        <li>Ảnh chữ cái đầu tên; khách từ Facebook có ảnh Facebook khi đã nối Page.</li>
+      </ul></div>
+      <div><h4>Cách dùng mới</h4><ul><li><span class="hv">HV19</span>Các nhóm khách là <b>bộ lọc dựng sẵn</b>; ngưỡng (khách quen từ mấy đơn, lâu chưa mua bao nhiêu ngày) đặt trong Cài đặt. Cần anh/chị chốt ngưỡng.</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ================= 8. KHUYẾN MÃI ================= -->
+  <section id="km">
+    <div class="sec-h"><h2>8. Khuyến mãi (Mã giảm giá)</h2></div>
+    <span class="tag now">Hiện tại</span>
+    <img class="shot" src="hien-tai/ma-giam-gia.jpg" alt="Mã giảm giá hiện tại">
+    <p class="cap">"Đã dùng 87/200" chỉ là số; mã đang chạy, hết hạn, đã tắt lẫn chung một bảng; không thấy mã mang về bao nhiêu doanh số.</p>
+    <span class="tag new">Đề xuất</span>
+    <div class="fit"><div class="app">
+      <nav class="side">
+        <div class="brand"><span class="wm">ELIMAZ</span><span class="xs">CRM</span></div>
+        <div class="kbar">Tìm đơn, khách, mã…<kbd>⌘K</kbd></div>
+        <div class="ni"><svg><use href="#i-home"/></svg>Tổng quan</div>
+        <div class="ng">Khách và bán</div>
+        <div class="ni"><svg><use href="#i-user"/></svg>Khách hàng</div>
+        <div class="ni on"><svg><use href="#i-tag"/></svg>Khuyến mãi<span class="chev">▾</span></div>
+        <div class="sub"><a class="on">Mã giảm giá</a><a>Chiến dịch giảm giá</a><a>Flash sale</a><a>Quà sinh nhật</a></div>
+      </nav>
+      <div class="main">
+        <div class="ph"><h5>Mã giảm giá</h5><div class="row"><span class="btn btn-quiet">Tạo đợt mã</span><span class="btn btn-dark">+ Tạo mã</span></div></div>
+        <div class="row"><span class="chip chip-on">Đang chạy <span class="n">6</span></span><span class="chip">Sắp bắt đầu <span class="n">2</span></span><span class="chip">Sắp hết lượt <span class="n">1</span></span><span class="chip">Đã kết thúc <span class="n">41</span></span><span class="chip">Đã tắt <span class="n">3</span></span></div>
+        <div class="card" style="overflow:hidden">
+          <table class="tbl">
+            <tr><th>Mã</th><th>Giảm</th><th>Điều kiện</th><th style="width:170px">Đã dùng</th><th class="r">Doanh số mang về</th><th>Còn</th><th></th></tr>
+            <tr><td><b>THU10</b><div class="sub">Mùa thu cho khách quay lại</div></td><td>10%, tối đa 150.000 đ</td><td class="small">Đơn từ 500.000 đ</td><td><div class="bar"><i style="width:43%"></i></div><span class="xs muted num">87 / 200 lượt</span></td><td class="r num">54.300.000 đ</td><td class="small">còn 1 ngày</td><td><span class="btn btn-sm btn-quiet">⋯</span></td></tr>
+            <tr><td><b>FLASH50</b><div class="sub">Live tối 15/11</div></td><td>50.000 đ</td><td class="small">1 lượt mỗi khách</td><td><div class="bar red"><i style="width:96%"></i></div><span class="xs num" style="color:var(--buy)">96 / 100 · sắp hết</span></td><td class="r num">31.200.000 đ</td><td class="small">còn 3 ngày</td><td><span class="btn btn-sm btn-quiet">⋯</span></td></tr>
+            <tr><td><b>SN-7KQ2M9XA</b><div class="sub">Đợt Sinh nhật tháng 11 (500 mã)</div></td><td>15%, tối đa 100.000 đ</td><td class="small">Một SĐT</td><td><div class="bar"><i style="width:12%"></i></div><span class="xs muted num">61 / 500 mã của đợt</span></td><td class="r num">18.900.000 đ</td><td class="small">tới 30/11</td><td><span class="btn btn-sm btn-quiet">⋯</span></td></tr>
+          </table>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div><h4>Thay đổi</h4><ul>
+        <li>Nhãn lọc theo tình trạng có số; mặc định "Đang chạy".</li>
+        <li>Cột Đã dùng có <b>thanh tiến độ</b>; đỏ khi còn dưới 10% lượt.</li>
+        <li>Cột <b>Doanh số mang về</b> (tổng đơn thành công dùng mã) và <b>Còn bao lâu</b>.</li>
+        <li>Chiến dịch giảm giá, Flash sale, Quà sinh nhật dùng cùng khuôn: nhãn tình trạng + thanh tiến độ.</li>
+      </ul></div>
+      <div><h4>Lưu ý</h4><ul><li>"Doanh số mang về" cần máy chủ cộng thêm số này (hiện chưa có).</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ================= 9. VẬN CHUYỂN ================= -->
+  <section id="vc">
+    <div class="sec-h"><h2>9. Giao hàng (Cần gọi lại, Đơn kẹt, Cần xem)</h2></div>
+    <span class="tag now">Hiện tại</span>
+    <img class="shot" src="hien-tai/van-hanh.jpg" alt="Danh sách vận hành hiện tại">
+    <p class="cap">Mỗi dòng 3 nút ngang nhau (Hiện số, Nhận việc, Ghi kết quả); hạn gọi và lý do giao thất bại chữ nhỏ; muốn xem lịch sử gọi phải mở đơn.</p>
+    <span class="tag new">Đề xuất</span>
+    <div class="fit"><div class="app">
+      <nav class="side">
+        <div class="brand"><span class="wm">ELIMAZ</span><span class="xs">CRM</span></div>
+        <div class="kbar">Tìm đơn, khách, mã…<kbd>⌘K</kbd></div>
+        <div class="ni"><svg><use href="#i-home"/></svg>Tổng quan</div>
+        <div class="ni"><svg><use href="#i-bag"/></svg>Đơn hàng<span class="c">18</span></div>
+        <div class="ni on"><svg><use href="#i-truck"/></svg>Giao hàng<span class="c red">25</span><span class="chev">▾</span></div>
+        <div class="sub"><a class="on">Cần gọi lại<span class="c red">12</span></a><a>Đơn kẹt<span class="c">4</span></a><a>Cần xem<span class="c">6</span></a><a>Giữ hàng quá hạn<span class="c">3</span></a></div>
+      </nav>
+      <div class="main" style="position:relative;overflow:hidden">
+        <div class="ph"><h5>Cần gọi lại</h5><div class="row"><span class="chip chip-on">Của tôi <span class="n">3</span></span><span class="chip">Chưa ai nhận <span class="n">5</span></span><span class="chip">Tất cả <span class="n">12</span></span></div></div>
+        <div class="card" style="overflow:hidden;margin-right:440px">
+          <table class="tbl">
+            <tr><th>Hạn gọi</th><th>Đơn · khách</th><th>Giao thất bại</th></tr>
+            <tr style="background:var(--soft)"><td><span class="chip chip-err">Quá 3 giờ</span><div class="sub">hạn 10:00</div></td><td><b>DH0001231</b><div class="sub">Trần Thị Thu Hà · hoàn 40%</div></td><td class="small">Lần 2 · Viettel Post<div class="sub">Khách hẹn giao lại</div></td></tr>
+            <tr><td><span class="chip chip-err">Quá 1 giờ</span><div class="sub">hạn 12:00</div></td><td style="max-width:160px"><b>DH0001188</b><span class="sub ell">NguyễnThịThuHàShopThờiTrangCôngSởXinhĐẹp</span></td><td class="small">Lần 1 · Best Express<div class="sub">Không liên lạc được</div></td></tr>
+            <tr><td><span class="chip">còn 40 phút</span><div class="sub">hạn 15:00</div></td><td><b>DH0001240</b><div class="sub">Vũ Thanh Bình</div></td><td class="small">Lần 1 · Viettel Post<div class="sub">Sai địa chỉ</div></td></tr>
+          </table>
+        </div>
+        <div class="drawer" style="top:0">
+          <div class="pad" style="border-bottom:1px solid var(--rule);display:grid;gap:4px"><div class="row" style="justify-content:space-between"><b>DH0001231 · Trần Thị Thu Hà</b><span class="muted">×</span></div><span class="xs muted">Viettel Post · giao thất bại lần 2 · khách hẹn giao lại</span></div>
+          <div class="pad" style="display:grid;gap:12px;align-content:start">
+            <span class="btn btn-dark btn-wide" style="min-height:44px;font-size:15px">Gọi 0912 345 678</span>
+            <div style="display:grid;gap:6px"><b class="small">Kết quả cuộc gọi</b><div class="row"><span class="chip chip-on">Hẹn giao lại</span><span class="chip">Đổi địa chỉ</span><span class="chip">Không nghe máy</span><span class="chip">Khách hủy</span></div><span class="field">Ghi chú (không bắt buộc)</span></div>
+            <div style="display:grid;gap:4px"><b class="small">Lịch sử</b><span class="xs muted">09:05 · An gọi, không nghe máy</span><span class="xs muted">Hôm qua 16:20 · Hãng: khách hẹn giao lại</span></div>
+          </div>
+          <div class="pad row" style="border-top:1px solid var(--rule);justify-content:space-between"><span class="btn btn-quiet">Giao cho…</span><span class="btn btn-dark">Lưu và sang đơn tiếp</span></div>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div><h4>Thay đổi</h4><ul>
+        <li>Cột đầu là <b>hạn gọi</b>: "Quá 3 giờ" đỏ, "còn 40 phút"; xếp việc gấp lên đầu.</li>
+        <li>Nhãn lọc <b>Của tôi / Chưa ai nhận / Tất cả</b> thay ô chọn người.</li>
+        <li>Tên khách dài không dấu cách: cắt "…", không đẩy vỡ bảng.</li>
+      </ul></div>
+      <div><h4>Cách dùng mới</h4><ul>
+        <li><span class="hv">HV20</span>Bấm dòng mở <b>khung gọi bên phải</b>: một nút Gọi to (hiện số khi bấm, như nút "Hiện số" bây giờ), chọn nhanh kết quả, lịch sử gọi, rồi <b>Lưu và sang đơn tiếp</b>. Nhận việc tự động khi bấm Gọi. Thay 3 nút trên mỗi dòng.</li>
+        <li>Đơn kẹt, Cần xem, Giữ hàng quá hạn dùng cùng khuôn.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- ================= 10. BÁO CÁO ================= -->
+  <section id="bc">
+    <div class="sec-h"><h2>10. Báo cáo (Báo cáo đơn, Bán chạy, Hãng, Tồn)</h2></div>
+    <span class="tag now">Hiện tại</span>
+    <img class="shot" src="hien-tai/bao-cao-don.jpg" alt="Báo cáo đơn hiện tại">
+    <p class="cap">Hai ô chọn "Tính theo / Nhóm theo" và 6 nút lọc trước khi thấy số; bảng toàn số, không biểu đồ; 6 trang báo cáo rời nhau trên menu.</p>
+    <span class="tag new">Đề xuất</span>
+    <div class="fit"><div class="app">
+      <nav class="side">
+        <div class="brand"><span class="wm">ELIMAZ</span><span class="xs">CRM</span></div>
+        <div class="kbar">Tìm đơn, khách, mã…<kbd>⌘K</kbd></div>
+        <div class="ni"><svg><use href="#i-home"/></svg>Tổng quan</div>
+        <div class="ng">Tiền và số liệu</div>
+        <div class="ni"><svg><use href="#i-cash"/></svg>Tiền COD<span class="c">5</span></div>
+        <div class="ni on"><svg><use href="#i-chart"/></svg>Báo cáo</div>
+      </nav>
+      <div class="main">
+        <div class="ph"><h5>Báo cáo</h5><div class="row"><span class="btn btn-quiet">Tệp đã xuất</span><span class="btn btn-quiet">Xuất Excel</span></div></div>
+        <div class="row" style="border-bottom:1px solid var(--rule);gap:0;font:600 13px/1 var(--font-body)"><span style="padding:10px 14px;box-shadow:inset 0 -2px 0 var(--buy);color:var(--title)">Đơn</span><span style="padding:10px 14px;color:var(--muted)">Bán chạy</span><span style="padding:10px 14px;color:var(--muted)">Hãng vận chuyển</span><span style="padding:10px 14px;color:var(--muted)">Tồn và xuất nhập tồn</span></div>
+        <div class="row" style="justify-content:space-between"><div class="seg"><span>Hôm nay</span><span>Hôm qua</span><span class="on">7 ngày</span><span>Tháng này</span><span>Tùy chọn</span></div><div class="row"><span class="xs muted">Nhóm theo</span><div class="seg"><span class="on">Ngày</span><span>Nhân viên</span><span>Kênh</span><span>Hãng</span></div><span class="btn btn-quiet btn-sm">Lọc</span></div></div>
+        <div class="kpis" style="grid-template-columns:repeat(5,1fr)">
+          <div class="card kpi"><span class="l">Đơn lên</span><span class="v num" style="font-size:22px">96</span><span class="up">▲ 12%</span></div>
+          <div class="card kpi"><span class="l">Doanh số</span><span class="v num" style="font-size:22px">28.734.000 đ</span><span class="up">▲ 9%</span></div>
+          <div class="card kpi"><span class="l">Thành công</span><span class="v num" style="font-size:22px">71</span><span class="xs muted">21.880.000 đ</span></div>
+          <div class="card kpi"><span class="l">Hoàn</span><span class="v num" style="font-size:22px">5</span><span class="down">▲ 2 đơn</span></div>
+          <div class="card kpi"><span class="l">Hủy</span><span class="v num" style="font-size:22px">4</span><span class="xs muted">4,2%</span></div>
+        </div>
+        <div class="card pad">
+          <svg viewBox="0 0 700 150" width="100%" height="150" aria-label="Cột doanh số 7 ngày">
+            <g fill="var(--ink)"><rect x="40" y="88" width="50" height="50"/><rect x="135" y="85" width="50" height="53"/><rect x="230" y="135" width="50" height="3" fill="var(--rule)"/><rect x="325" y="84" width="50" height="54"/><rect x="420" y="18" width="50" height="120"/><rect x="515" y="76" width="50" height="62"/><rect x="610" y="114" width="50" height="24"/></g>
+            <g fill="var(--edge)"><rect x="40" y="92" width="50" height="46" opacity=".0"/></g>
+            <g font-size="11" fill="var(--muted)" font-family="sans-serif" text-anchor="middle"><text x="65" y="150">21/11</text><text x="160" y="150">22/11</text><text x="255" y="150">23/11</text><text x="350" y="150">24/11</text><text x="445" y="150">25/11</text><text x="540" y="150">26/11</text><text x="635" y="150">27/11</text><text x="445" y="12" fill="var(--title)" font-weight="700">9,8 tr</text></g>
+          </svg>
+        </div>
+        <div class="card" style="overflow:hidden">
+          <table class="tbl"><tr><th>Ngày</th><th class="r">Đơn lên</th><th class="r">Doanh số</th><th class="r">Thành công</th><th class="r">Hoàn</th><th class="r">Tỷ lệ thành công</th></tr>
+            <tr><td>25/11 (T4)</td><td class="r num">31</td><td class="r num">9.844.000 đ</td><td class="r num">18</td><td class="r num">1</td><td class="r num">94,7%</td></tr>
+            <tr><td>23/11 (CN)</td><td class="r num muted">0</td><td class="r num muted">0 đ</td><td class="r num muted">0</td><td class="r num muted">0</td><td class="r muted">—</td></tr>
+          </table>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div><h4>Thay đổi</h4><ul>
+        <li>Ô số tóm tắt có so với kỳ trước, rồi <b>biểu đồ cột</b> (SVG, không thư viện), rồi bảng.</li>
+        <li>"Nhóm theo" thành nút bấm 4 lựa chọn thay ô chọn; 6 nút lọc gom vào một nút <b>Lọc</b>.</li>
+        <li>Số vẫn bấm được để mở danh sách đơn như bây giờ.</li>
+      </ul></div>
+      <div><h4>Cách dùng mới</h4><ul><li><span class="hv">HV21</span>Các báo cáo thành <b>thẻ trong một trang Báo cáo</b> (Đơn, Bán chạy, Hãng, Tồn); menu chỉ còn một mục "Báo cáo". Tệp xuất là nút "Tệp đã xuất" góc phải.</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ================= CHỐT ================= -->
+  <section id="chot">
+    <div class="sec-h"><h2>Cần anh/chị chốt</h2><p class="muted">Sửa không đổi cách dùng (ảnh, số đếm, thanh tiến độ, biểu đồ, cột gộp, chữ…) cần một OK chung. Đổi cách dùng thì OK từng mục:</p></div>
+    <div class="list-ask"><ol style="columns:2 320px;column-gap:32px">
+      <li><b>HV7</b> Menu mở xuống theo mục, chỉ mục đang đứng mở sẵn</li>
+      <li><b>HV8</b> Gom mọi cài đặt vào một trang Cài đặt</li>
+      <li><b>HV9</b> Ô tìm mọi thứ (⌘K) đầu menu</li>
+      <li><b>HV10</b> "Lên đơn" thành nút cố định trên thanh trên</li>
+      <li><b>HV11</b> Thanh 4 mục dưới đáy trên điện thoại</li>
+      <li><b>HV12</b> Khối "Việc cần làm ngay" trên Tổng quan</li>
+      <li><b>HV13</b> Tổng quan là trang mở đầu</li>
+      <li><b>HV14</b> Chọn nhiều đơn để xác nhận / giao / in</li>
+      <li><b>HV15</b> Bấm đơn mở khung chi tiết bên phải</li>
+      <li><b>HV16</b> Hủy đơn vào menu "Thêm ▾"</li>
+      <li><b>HV17</b> Sản phẩm: chuyển Bảng / Lưới ảnh</li>
+      <li><b>HV18</b> Tồn kho gom theo mẫu</li>
+      <li><b>HV19</b> Nhóm khách dựng sẵn (cần chốt ngưỡng)</li>
+      <li><b>HV20</b> Giao hàng: khung gọi bên phải, "Lưu và sang đơn tiếp"</li>
+      <li><b>HV21</b> Báo cáo gom thành thẻ trong một trang</li>
+    </ol></div>
+    <p class="small muted" style="margin-top:12px">Cần thêm ở máy chủ: số đếm cho nhãn (đơn, sản phẩm, khách, mã), bán 30 ngày theo mẫu, doanh số mang về theo mã, so với kỳ trước, ảnh món trong danh sách đơn.</p>
+  </section>
+</div>
+<script>
+// Thu nhỏ khung 1200px cho vừa bề ngang trang (chỉ để xem mockup).
+function fit(){document.querySelectorAll('.fit').forEach(f=>{const a=f.firstElementChild;const s=Math.min(1,f.clientWidth/1200);a.style.transform='scale('+s+')';f.style.height=(a.offsetHeight*s)+'px';});}
+addEventListener('resize',fit);addEventListener('load',fit);fit();
+</script>
+</body>
+</html>

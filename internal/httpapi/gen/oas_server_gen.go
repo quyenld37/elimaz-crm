@@ -293,6 +293,20 @@ type Handler interface {
 	//
 	// GET /api/v1/conversations/counts
 	CountConversations(ctx context.Context) (CountConversationsRes, error)
+	// CountCoupons implements countCoupons operation.
+	//
+	// Số mã giảm giá theo tình trạng tính lúc đọc: đang chạy, sắp bắt đầu, sắp
+	// hết lượt, đã kết thúc, đã tắt (Task 576).
+	//
+	// GET /api/v1/coupons/counts
+	CountCoupons(ctx context.Context) (CountCouponsRes, error)
+	// CountCustomers implements countCustomers operation.
+	//
+	// Số khách gốc theo nhóm dựng sẵn (khách quen, mua lần đầu, lâu chưa mua, tiềm
+	// năng) và theo nhãn (Task 576, HV19).
+	//
+	// GET /api/v1/customers/counts
+	CountCustomers(ctx context.Context) (CountCustomersRes, error)
 	// CountFeedback implements countFeedback operation.
 	//
 	// Số góp ý theo trạng thái (đủ 3 trạng thái) và tổng, cho thanh lọc của màn Góp
@@ -306,6 +320,25 @@ type Handler interface {
 	//
 	// GET /api/v1/order-requests/counts
 	CountOrderRequests(ctx context.Context) (CountOrderRequestsRes, error)
+	// CountOrders implements countOrders operation.
+	//
+	// Đếm trên các đơn của người bán mặc định khớp bộ lọc (kênh, nguồn,
+	// người phụ trách, khách, ngày lên, q, nghi trùng, kho); mỗi nhãn đếm bằng đúng
+	// điều kiện nhãn của listOrders. total là tổng mọi nhãn. q như listOrders, không ghi
+	// vào log.
+	//
+	// GET /api/v1/orders/counts
+	CountOrders(ctx context.Context, params CountOrdersParams) (CountOrdersRes, error)
+	// CountProducts implements countProducts operation.
+	//
+	// Nhãn lọc nhanh của màn Sản phẩm. lowStock, outOfStock chỉ đếm mẫu đang bán: sắp
+	// hết là có ít nhất một biến thể còn 1–2 cái có thể bán; hết hàng là không
+	// biến thể nào còn có thể bán. shortage: có biến thể có thể bán âm (thiếu so
+	// với phần giữ). stock chỉ có khi gửi warehouseId; cần inventory.read ở kho đó,
+	// không có → 403.
+	//
+	// GET /api/v1/catalog/products/counts
+	CountProducts(ctx context.Context, params CountProductsParams) (CountProductsRes, error)
 	// CreateAttribute implements createAttribute operation.
 	//
 	// Tạo thuộc tính (mã chữ thường, không trùng).
@@ -572,12 +605,26 @@ type Handler interface {
 	//
 	// DELETE /api/v1/conversation-tags/{id}
 	DeleteConversationTag(ctx context.Context, params DeleteConversationTagParams) (DeleteConversationTagRes, error)
+	// DeleteCustomer implements deleteCustomer operation.
+	//
+	// Chuyển cả nhóm khách (gốc hay hồ sơ con) vào "Đã xóa" khi version của gốc còn
+	// khớp; SĐT, PSID được nhả (Task 570, HV23).
+	//
+	// POST /api/v1/customers/{id}/delete
+	DeleteCustomer(ctx context.Context, req *SoftDeleteRequest, params DeleteCustomerParams) (DeleteCustomerRes, error)
 	// DeleteCustomerAddress implements deleteCustomerAddress operation.
 	//
 	// Xóa mềm một địa chỉ (Task M2-09).
 	//
 	// DELETE /api/v1/customers/{id}/addresses/{addressId}
 	DeleteCustomerAddress(ctx context.Context, params DeleteCustomerAddressParams) (DeleteCustomerAddressRes, error)
+	// DeleteProduct implements deleteProduct operation.
+	//
+	// Chuyển mẫu vào "Đã xóa" khi version còn khớp (khôi phục được 30 ngày; website
+	// gỡ mẫu; mã, SKU, barcode vẫn giữ chỗ; Task 570, HV23).
+	//
+	// POST /api/v1/catalog/products/{id}/delete
+	DeleteProduct(ctx context.Context, req *SoftDeleteRequest, params DeleteProductParams) (DeleteProductRes, error)
 	// DeleteProductImage implements deleteProductImage operation.
 	//
 	// Xóa mềm một ảnh của mẫu (khôi phục được trong 30 ngày); ảnh đã xóa thì
@@ -591,6 +638,13 @@ type Handler interface {
 	//
 	// DELETE /api/v1/reply-templates/{id}
 	DeleteReplyTemplate(ctx context.Context, params DeleteReplyTemplateParams) (DeleteReplyTemplateRes, error)
+	// DeleteSupplier implements deleteSupplier operation.
+	//
+	// Chuyển nhà cung cấp vào "Đã xóa" khi version còn khớp; còn phiếu nhập nháp → 409
+	// supplier_in_use (Task 570, HV23).
+	//
+	// POST /api/v1/inventory/suppliers/{id}/delete
+	DeleteSupplier(ctx context.Context, req *SoftDeleteRequest, params DeleteSupplierParams) (DeleteSupplierRes, error)
 	// DeleteWebCampaign implements deleteWebCampaign operation.
 	//
 	// Xóa chiến dịch không đang bật, lý do bắt buộc; banner trỏ chiến dịch tự ẩn
@@ -1007,6 +1061,13 @@ type Handler interface {
 	//
 	// GET /api/v1/reports/sales/dashboard
 	GetSalesDashboard(ctx context.Context, params GetSalesDashboardParams) (GetSalesDashboardRes, error)
+	// GetSalesDiscountsReport implements getSalesDiscountsReport operation.
+	//
+	// Báo cáo chiết khấu theo mã giảm giá, chiến dịch web, giảm tay, theo kỳ lên đơn
+	// (Task 578, N5).
+	//
+	// GET /api/v1/reports/sales/discounts
+	GetSalesDiscountsReport(ctx context.Context, params GetSalesDiscountsReportParams) (GetSalesDiscountsReportRes, error)
 	// GetSalesOrdersReport implements getSalesOrdersReport operation.
 	//
 	// Báo cáo đơn theo trạng thái, nguồn, nhân viên, kênh, Page, hãng, ngày (BC02, Task
@@ -1072,6 +1133,16 @@ type Handler interface {
 	//
 	// GET /api/v1/channels/{id}/t2-report
 	GetT2Report(ctx context.Context, params GetT2ReportParams) (GetT2ReportRes, error)
+	// GetTodo implements getTodo operation.
+	//
+	// Callbacks (gọi lại còn mở, overdue là quá hạn) cần fulfillment.read; stuck_shipments,
+	// review_shipments cần fulfillment.read (theo kho đọc được); unread_conversations cần
+	// conversation.read (theo Page); discount_approval, awaiting_shipment theo order.read; low_stock
+	// (biến thể đang bán còn 1–2 cái có thể bán) cần inventory.read (theo kho). Mục
+	// không có quyền không có trong danh sách.
+	//
+	// GET /api/v1/todo
+	GetTodo(ctx context.Context) (GetTodoRes, error)
 	// GetWarehousePickup implements getWarehousePickup operation.
 	//
 	// Địa chỉ lấy hàng đang lưu của kho và version để ghi (chưa ghi lần nào: chỉ
@@ -1377,6 +1448,24 @@ type Handler interface {
 	//
 	// GET /api/v1/customers
 	ListCustomers(ctx context.Context, params ListCustomersParams) (ListCustomersRes, error)
+	// ListDeletedCustomers implements listDeletedCustomers operation.
+	//
+	// "Đã xóa" của khách (theo gốc): xóa trong 30 ngày gần nhất (Task 570).
+	//
+	// GET /api/v1/deleted-customers
+	ListDeletedCustomers(ctx context.Context) (ListDeletedCustomersRes, error)
+	// ListDeletedProducts implements listDeletedProducts operation.
+	//
+	// "Đã xóa" của mẫu: xóa trong 30 ngày gần nhất (Task 570).
+	//
+	// GET /api/v1/catalog/deleted-products
+	ListDeletedProducts(ctx context.Context) (ListDeletedProductsRes, error)
+	// ListDeletedSuppliers implements listDeletedSuppliers operation.
+	//
+	// "Đã xóa" của nhà cung cấp: xóa trong 30 ngày gần nhất (Task 570).
+	//
+	// GET /api/v1/inventory/deleted-suppliers
+	ListDeletedSuppliers(ctx context.Context) (ListDeletedSuppliersRes, error)
 	// ListFeedback implements listFeedback operation.
 	//
 	// CustomerId là gốc hay hồ sơ con: trả mọi góp ý gắn với nhóm của khách đó
@@ -1993,6 +2082,20 @@ type Handler interface {
 	//
 	// POST /api/v1/shipments/{id}/resolve-create
 	ResolveShipmentCreate(ctx context.Context, req *ResolveShipmentCreateRequest, params ResolveShipmentCreateParams) (ResolveShipmentCreateRes, error)
+	// RestoreCustomer implements restoreCustomer operation.
+	//
+	// Khôi phục nhóm khách đã xóa; SĐT đã thuộc khách khác → 409 identity_taken kèm
+	// ownerId; quá 30 ngày → 410 restore_expired (Task 570).
+	//
+	// POST /api/v1/customers/{id}/restore
+	RestoreCustomer(ctx context.Context, req *SoftDeleteRequest, params RestoreCustomerParams) (RestoreCustomerRes, error)
+	// RestoreProduct implements restoreProduct operation.
+	//
+	// Khôi phục mẫu đã xóa khi version còn khớp; quá 30 ngày → 410 restore_expired (Task
+	// 570).
+	//
+	// POST /api/v1/catalog/products/{id}/restore
+	RestoreProduct(ctx context.Context, req *SoftDeleteRequest, params RestoreProductParams) (RestoreProductRes, error)
 	// RestoreProductImage implements restoreProductImage operation.
 	//
 	// Khôi phục ảnh đã xóa về vị trí cũ; quá 30 ngày → 410 restore_expired; ảnh đang
@@ -2000,6 +2103,13 @@ type Handler interface {
 	//
 	// POST /api/v1/catalog/products/{id}/images/{imageId}/restore
 	RestoreProductImage(ctx context.Context, params RestoreProductImageParams) (RestoreProductImageRes, error)
+	// RestoreSupplier implements restoreSupplier operation.
+	//
+	// Khôi phục nhà cung cấp đã xóa; tên đã có người dùng → 409 supplier_name_taken;
+	// quá 30 ngày → 410 restore_expired (Task 570).
+	//
+	// POST /api/v1/inventory/suppliers/{id}/restore
+	RestoreSupplier(ctx context.Context, req *SoftDeleteRequest, params RestoreSupplierParams) (RestoreSupplierRes, error)
 	// RetryJob implements retryJob operation.
 	//
 	// Đưa việc dead, in_doubt hoặc expired về pending.

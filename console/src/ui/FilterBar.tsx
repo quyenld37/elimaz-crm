@@ -1,0 +1,75 @@
+// Thanh lọc (Task 569, mockup mục 8): ô tìm, nút Lọc (kèm số bộ lọc đang áp), mỗi bộ lọc đang áp là một thẻ có × bỏ
+// riêng, "Bỏ mọi bộ lọc" khi có từ hai thẻ. Khung lọc chi tiết (`panel`) do màn dựng, chỉ hiện khi mở.
+import type { ReactNode } from "react";
+import { Button } from "./Button";
+import { SearchField, type SearchFieldProps } from "./Fields";
+
+export interface FilterChip {
+  key: string;
+  label: string;
+}
+
+export interface FilterBarProps {
+  search: SearchFieldProps;
+  filterCount?: number;
+  filtersOpen?: boolean;
+  onToggleFilters?: () => void;
+  chips?: readonly FilterChip[];
+  onRemoveChip?: (key: string) => void;
+  onClearAll?: () => void;
+  /** Khung lọc chi tiết, hiện dưới thanh khi `filtersOpen`. */
+  panel?: ReactNode;
+}
+
+export function FilterBar({
+  search,
+  filterCount = 0,
+  filtersOpen = false,
+  onToggleFilters,
+  chips = [],
+  onRemoveChip,
+  onClearAll,
+  panel,
+}: FilterBarProps) {
+  return (
+    <div className="ui-fb">
+      <div className="ui-fb-row">
+        <div className="ui-fb-search">
+          <SearchField {...search} />
+        </div>
+        {onToggleFilters !== undefined && (
+          <Button aria-expanded={filtersOpen} onClick={onToggleFilters}>
+            {filterCount > 0 ? `Lọc · ${String(filterCount)}` : "Lọc"}
+          </Button>
+        )}
+      </div>
+      {filtersOpen && panel !== undefined && <div className="ui-fb-panel">{panel}</div>}
+      {chips.length > 0 && (
+        <div className="ui-fb-chips">
+          {chips.map((c) => (
+            <span className="ui-chip ui-chip-soft" key={c.key}>
+              {c.label}
+              {onRemoveChip !== undefined && (
+                <button
+                  type="button"
+                  className="ui-chip-x"
+                  aria-label={`Bỏ lọc ${c.label}`}
+                  onClick={() => {
+                    onRemoveChip(c.key);
+                  }}
+                >
+                  ×
+                </button>
+              )}
+            </span>
+          ))}
+          {chips.length >= 2 && onClearAll !== undefined && (
+            <Button size="sm" variant="text" onClick={onClearAll}>
+              Bỏ mọi bộ lọc
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

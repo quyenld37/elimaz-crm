@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bộ component CRM</title>
+<style>
+/* Token chép nguyên console/src/styles.css: không màu, cỡ chữ, bo góc mới. */
+:root{--paper:#fff;--surface:#f5f2ef;--rule:#e8e2dc;--ink:#2b2624;--label:#58504d;--muted:#6e6560;--title:#1a1614;--buy:#c0392b;--soft:#f9ebe7;--success:#3e6252;--edge:#8f857f;--band:#58504d;
+--font-display:"Mulish",Arial,sans-serif;--font-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--font-logo:"Playfair Display",Georgia,serif;
+--space-xs:4px;--space-sm:8px;--space-md:16px;--space-lg:24px;--space-xl:40px;--r:2px;--r-box:8px;--r-card:14px;--field:40px;--tap:32px;--shadow:0 8px 24px rgba(43,38,36,.16);--scrim:rgba(43,38,36,.4)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.55 var(--font-body)}
+p{margin:0}
+h1,h2,h3,h4{font-family:var(--font-display);color:var(--title);margin:0}
+h1{font-size:28px;line-height:1.2} h2{font-size:22px;line-height:1.25} h3{font-size:16px} h4{font-size:14px}
+.muted{color:var(--muted)} .small{font-size:13px} .xs{font-size:12px} .num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto;padding:var(--space-xl) var(--space-md) 80px}
+.lead{max-width:72ch;margin-top:var(--space-sm);color:var(--label)}
+.toc{display:flex;flex-wrap:wrap;gap:var(--space-sm);margin-top:var(--space-lg)}
+.toc a{border:1px solid var(--rule);border-radius:999px;padding:6px 14px;text-decoration:none;color:var(--ink);font-weight:600;font-size:13px}
+section{margin-top:56px;padding-top:var(--space-lg);border-top:1px solid var(--rule)}
+.sec-h{display:grid;gap:6px;margin-bottom:var(--space-lg);max-width:78ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:var(--space-md)}
+.spec{border:1px solid var(--rule);border-radius:var(--r-box);padding:var(--space-md);display:grid;gap:12px;align-content:start;min-width:0}
+.spec > .name{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.spec > .name code{font:600 12px/1 ui-monospace,Menlo,monospace;color:var(--label);background:var(--surface);padding:3px 6px;border-radius:3px}
+.spec .use{font-size:12px;color:var(--muted)}
+.var{display:grid;gap:4px}
+.var > .lab{font:700 11px/1.4 var(--font-body);color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wide{grid-column:1/-1}
+.hv{display:inline-block;border:1px solid var(--buy);color:var(--buy);border-radius:999px;padding:0 7px;font:700 11px/1.6 var(--font-body);margin-right:4px}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:var(--space-lg)}
+.stat > div{border:1px solid var(--rule);border-radius:var(--r-box);padding:12px 14px}
+.stat b{display:block;font:800 26px/1.1 var(--font-display);color:var(--title)}
+
+/* ===== Bộ component (đề xuất), tên lớp = tên component ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--field);padding:0 16px;border:1px solid var(--ink);border-radius:var(--r);background:var(--paper);font:600 14px/1 var(--font-body);color:var(--ink);white-space:nowrap;cursor:pointer}
+.btn-primary{background:var(--ink);color:var(--paper)}
+.btn-secondary{border-color:var(--rule)}
+.btn-danger{background:var(--buy);border-color:var(--buy);color:var(--paper)}
+.btn-danger-line{border-color:var(--buy);color:var(--buy)}
+.btn-text{border-color:transparent;padding:0 6px;text-decoration:underline;text-underline-offset:3px}
+.btn-sm{min-height:var(--tap);padding:0 11px;font-size:13px}
+.btn-icon{width:var(--field);padding:0}
+.btn[disabled]{background:var(--surface);border-color:var(--rule);color:var(--muted);cursor:not-allowed}
+.btn-split{display:inline-flex}
+.btn-split .btn:first-child{border-right-color:rgba(255,255,255,.25)}
+.btn-split .btn:last-child{width:34px;padding:0}
+.spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.sk{background:linear-gradient(90deg,var(--surface) 0,#ece7e2 50%,var(--surface) 100%);background-size:200% 100%;animation:shim 1.4s ease-in-out infinite;border-radius:var(--r);display:block}
+@keyframes shim{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.spin,.sk{animation:none}}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.fld{display:grid;gap:5px;min-width:0}
+.fld > label{font:600 13px/1.3 var(--font-body);color:var(--label)}
+.fld > label .req{color:var(--buy)}
+.fld .hint{font-size:12px;color:var(--muted)}
+.fld .err{font-size:12px;color:var(--buy);font-weight:600}
+.inp{display:flex;align-items:center;gap:8px;height:var(--field);border:1px solid var(--edge);border-radius:var(--r);background:var(--paper);padding:0 12px;font-size:14px;color:var(--ink);min-width:0}
+.inp .ph{color:var(--muted)}
+.inp.focus{border-color:var(--ink);box-shadow:0 0 0 2px var(--rule)}
+.inp.bad{border-color:var(--buy);box-shadow:0 0 0 2px var(--soft)}
+.inp.off{background:var(--surface);border-color:var(--rule);color:var(--muted)}
+.inp.ro{background:var(--surface);border-color:var(--surface)}
+.inp .aff{color:var(--muted);font-size:13px;margin-left:auto;white-space:nowrap}
+.inp .pre{color:var(--muted);font-size:13px;border-right:1px solid var(--rule);padding-right:8px;white-space:nowrap}
+.inp .val{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inp .x{margin-left:auto;color:var(--muted)}
+.inp.sel .chev{margin-left:auto;color:var(--label);font-size:12px}
+.area{height:auto;min-height:84px;align-items:flex-start;padding:10px 12px;position:relative}
+.area .cnt{position:absolute;right:10px;bottom:6px;font-size:11px;color:var(--muted)}
+.pop{border:1px solid var(--rule);border-radius:var(--r-box);box-shadow:var(--shadow);background:var(--paper);padding:6px;display:grid;gap:2px}
+.pop .opt{padding:8px 10px;border-radius:4px;font-size:13px;display:flex;justify-content:space-between;gap:8px}
+.pop .opt.on{background:var(--surface);font-weight:700}
+.pop .opt .m{color:var(--muted);font-size:12px}
+.tagin{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:var(--field);height:auto;padding:4px 8px}
+.ck{display:flex;gap:8px;align-items:flex-start;font-size:14px;min-height:var(--tap)}
+.box{width:18px;height:18px;border:1.5px solid var(--edge);border-radius:3px;flex:none;margin-top:1px;position:relative}
+.box.on{background:var(--ink);border-color:var(--ink)}
+.box.on::after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid var(--paper);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.box.mid{background:var(--ink);border-color:var(--ink)}
+.box.mid::after{content:"";position:absolute;left:3px;right:3px;top:7px;height:2px;background:var(--paper)}
+.rd{width:18px;height:18px;border:1.5px solid var(--edge);border-radius:50%;flex:none;margin-top:1px}
+.rd.on{border:5px solid var(--ink)}
+.sw{width:36px;height:20px;border-radius:999px;background:var(--rule);position:relative;flex:none}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:var(--paper);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw.on{background:var(--ink)} .sw.on::after{left:18px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:var(--r);overflow:hidden}
+.seg span{padding:0 12px;min-height:34px;display:inline-flex;align-items:center;font:600 13px/1 var(--font-body);border-right:1px solid var(--rule)}
+.seg span:last-child{border-right:0}
+.seg .on{background:var(--ink);color:var(--paper)}
+.drop{border:1.5px dashed var(--edge);border-radius:var(--r-box);padding:16px;text-align:center;display:grid;gap:6px;justify-items:center;font-size:13px;color:var(--label)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumb{width:56px;height:70px;border-radius:4px;background:linear-gradient(160deg,#d9cfc6,#efe9e3);position:relative;flex:none}
+.thumb .x{position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:var(--paper);font-size:11px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.thumb.up::after{content:"";position:absolute;left:6px;right:6px;bottom:6px;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--ink) 60%,var(--paper) 60%)}
+.thumb.bad{background:var(--soft);border:1px dashed var(--buy);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--buy);text-align:center}
+.t1{background:linear-gradient(160deg,#2b2624,#58504d)} .t3{background:linear-gradient(160deg,#9d3f35,#c0392b)} .t4{background:linear-gradient(160deg,#3e6252,#6f8f80)}
+
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--rule);border-radius:999px;padding:0 9px;font:600 12px/1.8 var(--font-body);white-space:nowrap;color:var(--ink)}
+.chip-dark{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.chip-ok{border-color:var(--success);color:var(--success)}
+.chip-err{border-color:var(--buy);color:var(--buy)}
+.chip-soft{background:var(--surface);border-color:var(--surface);color:var(--label)}
+.chip .rm{opacity:.7;margin-left:2px}
+.cnt-b{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;border-radius:999px;padding:0 6px;font:700 11px/1 var(--font-body);background:var(--surface);color:var(--label)}
+.cnt-b.red{background:var(--buy);color:var(--paper)}
+.av{width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font:700 12px/1 var(--font-display);color:var(--paper);background:var(--band);flex:none}
+.bar{height:6px;border-radius:3px;background:var(--surface);overflow:hidden;min-width:120px}
+.bar i{display:block;height:100%;background:var(--ink)}
+.bar.red i{background:var(--buy)}
+.kv{display:grid;grid-template-columns:130px minmax(0,1fr);gap:6px 12px;font-size:14px;margin:0}
+.kv dt{color:var(--muted);font-size:13px} .kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.money{font-variant-numeric:tabular-nums;font-weight:700}
+.money s{color:var(--muted);font-weight:400;margin-left:6px}
+.money.sale{color:var(--buy)}
+
+.tblw{border:1px solid var(--rule);border-radius:var(--r-box);overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{font-size:12px;color:var(--muted);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);background:var(--surface);white-space:nowrap}
+.tbl th.sort{color:var(--title)}
+.tbl td{padding:9px 10px;border-bottom:1px solid var(--rule);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .r{text-align:right}
+.tbl tr.selr td{background:var(--surface)}
+.tbl tfoot td{background:var(--surface);font-weight:700}
+.bulk{display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--paper);border-radius:var(--r-box);padding:8px 12px;font-size:13px;flex-wrap:wrap}
+.bulk .btn{background:transparent;color:var(--paper);border-color:rgba(255,255,255,.35)}
+.more{display:flex;justify-content:space-between;align-items:center;padding:10px;font-size:12px;color:var(--muted);border-top:1px solid var(--rule)}
+
+.note{border-radius:var(--r-box);padding:10px 12px;font-size:13px;display:grid;grid-template-columns:20px 1fr auto;gap:8px;align-items:start}
+.note .ic{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 12px/1 var(--font-body);color:var(--paper)}
+.note-info{background:var(--surface)} .note-info .ic{background:var(--label)}
+.note-ok{background:#eef3f0} .note-ok .ic{background:var(--success)}
+.note-warn{background:var(--paper);border:1px solid var(--edge)} .note-warn .ic{background:var(--ink)}
+.note-err{background:var(--soft)} .note-err .ic{background:var(--buy)}
+.toast{background:var(--ink);color:var(--paper);border-radius:var(--r-box);padding:10px 14px;font-size:13px;display:flex;gap:14px;align-items:center;box-shadow:var(--shadow);width:max-content;max-width:100%}
+.toast u{font-weight:700;text-underline-offset:3px}
+.toast.err{background:var(--buy)}
+.banner{display:flex;gap:10px;align-items:center;padding:8px 14px;background:var(--band);color:var(--paper);font-size:13px;border-radius:var(--r-box)}
+
+.stage{background:var(--scrim);border-radius:var(--r-box);padding:20px;display:flex;align-items:center;justify-content:center;min-height:240px}
+.dlg{background:var(--paper);border-radius:var(--r-box);box-shadow:var(--shadow);width:100%;max-width:440px;overflow:hidden}
+.dlg-h{padding:14px 18px 6px;display:flex;gap:12px;align-items:flex-start}
+.dlg-h .ic{width:32px;height:32px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:800 15px/1 var(--font-body);color:var(--paper)}
+.dlg-h b{font:700 16px/1.35 var(--font-display);color:var(--title)}
+.dlg-b{padding:4px 18px 14px 62px;display:grid;gap:10px;font-size:13px;color:var(--label)}
+.dlg-b.full{padding:12px 18px}
+.dlg-f{padding:12px 18px;border-top:1px solid var(--rule);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;background:var(--paper)}
+.dlg-x{margin-left:auto;width:30px;height:30px;border:1px solid var(--rule);border-radius:var(--r);display:flex;align-items:center;justify-content:center;color:var(--label);flex:none}
+.drawer{background:var(--paper);box-shadow:var(--shadow);width:min(360px,88%);margin-left:auto;display:grid;grid-template-rows:auto 1fr auto;min-height:300px;border-radius:var(--r-box) 0 0 var(--r-box)}
+.stage.right{justify-content:flex-end;padding:0;overflow:hidden}
+.stage.right .kv{grid-template-columns:90px minmax(0,1fr)}
+.sheet{background:var(--paper);border-radius:14px 14px 0 0;box-shadow:var(--shadow);width:100%;max-width:320px;align-self:flex-end}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--rule);margin:8px auto 0}
+
+.state{border:1px dashed var(--rule);border-radius:var(--r-box);padding:26px 16px;display:grid;gap:8px;justify-items:center;text-align:center}
+.state .big{width:44px;height:44px;border-radius:50%;background:var(--surface);display:flex;align-items:center;justify-content:center;color:var(--label)}
+.state .big svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.state b{font:700 15px/1.3 var(--font-display);color:var(--title)}
+.state p{font-size:13px;color:var(--muted);max-width:36ch}
+
+.tabs{display:flex;border-bottom:1px solid var(--rule);gap:0;font:600 13px/1 var(--font-body);overflow:hidden}
+.tabs span{padding:11px 14px;color:var(--muted);white-space:nowrap}
+.tabs .on{color:var(--title);box-shadow:inset 0 -2px 0 var(--buy)}
+.tabs .n{margin-left:4px;color:var(--muted);font-weight:700}
+.crumb{font-size:12px;color:var(--muted)}
+.crumb a{color:var(--muted)}
+.pagehead{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.pagehead h5{font:700 24px/1.15 var(--font-display);margin:0;color:var(--title)}
+.savebar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--rule);background:var(--paper);box-shadow:0 -6px 16px rgba(43,38,36,.08);flex-wrap:wrap}
+.savebar .dirty{font-size:13px;font-weight:700;color:var(--buy);margin-right:auto}
+.steps{display:flex;gap:0;align-items:center;font:600 12px/1 var(--font-body);flex-wrap:wrap}
+.steps .s{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.steps .s i{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--rule);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px}
+.steps .s.done{color:var(--ink)} .steps .s.done i{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.steps .s.cur{color:var(--title)} .steps .s.cur i{border-color:var(--ink);color:var(--title)}
+.steps .ln{width:28px;height:1px;background:var(--rule);margin:0 6px}
+.pager{display:flex;gap:6px;align-items:center;font-size:13px}
+.pager span{min-width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--rule);border-radius:var(--r)}
+.pager .on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.menu{border:1px solid var(--rule);border-radius:var(--r-box);box-shadow:var(--shadow);background:var(--paper);padding:6px;display:grid;width:230px}
+.menu div{padding:8px 10px;font-size:13px;border-radius:4px;display:flex;justify-content:space-between;gap:8px}
+.menu .dz{color:var(--buy)}
+.menu .off{color:var(--muted)}
+.menu .off small{font-size:11px}
+.menu hr{border:0;border-top:1px solid var(--rule);margin:4px 0}
+
+/* Khung màn CRUD */
+.screens{display:grid;grid-template-columns:repeat(auto-fill,minmax(540px,1fr));gap:var(--space-lg)}
+@media (max-width:620px){.screens{grid-template-columns:minmax(0,1fr)}}
+.frame{border:1px solid var(--edge);border-radius:var(--r-box);overflow:hidden;display:grid;align-content:start;position:relative;min-width:0}
+.frame .cap{padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--rule);font:700 12px/1.4 var(--font-body);color:var(--label);display:flex;gap:8px;align-items:center}
+.frame .cap .n{width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--paper);display:inline-flex;align-items:center;justify-content:center;font-size:11px}
+.frame .body{padding:16px;display:grid;gap:12px;min-width:0}
+.frame .flow{padding:8px 12px;border-top:1px solid var(--rule);font-size:12px;color:var(--label)}
+.form2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:520px){.form2{grid-template-columns:minmax(0,1fr)}}
+.fsec{display:grid;gap:12px;padding:14px;border:1px solid var(--rule);border-radius:var(--r-box)}
+.fsec > h4{font-size:14px}
+.phone{width:300px;max-width:100%;border:1px solid var(--edge);border-radius:28px;padding:9px;background:var(--surface)}
+.phone .scr{border-radius:20px;overflow:hidden;background:var(--paper);height:600px;position:relative;display:flex;flex-direction:column}
+.phones{display:flex;gap:var(--space-lg);flex-wrap:wrap}
+.pbar{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--rule)}
+.pbar b{font:700 16px/1.2 var(--font-display);flex:1}
+.ask{border:1px solid var(--ink);border-radius:var(--r-box);padding:var(--space-md);display:grid;gap:8px}
+.ask ol{margin:0;padding-left:22px}.ask li{margin:4px 0}
+.code{font:12px/1.6 ui-monospace,Menlo,monospace;background:var(--surface);border-radius:var(--r-box);padding:12px 14px;white-space:pre;overflow:auto;color:var(--ink)}
+@media (max-width:759px){h1{font-size:24px}.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 8v6l-4-2v-4z"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 8a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0M12 19h.01M3 3l18 18"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-q" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></symbol>
+</svg>
+
+<div class="wrap">
+  <p class="xs muted">CRM ELIMAZ · vòng 3 · 29/11 · bản để duyệt, chưa sửa code</p>
+  <h1>Bộ component dùng chung cho toàn CRM</h1>
+  <p class="lead">Mọi màn chỉ lắp từ bộ này: nút, ô nhập, bảng, hộp thoại, thông báo, trạng thái trang. Mỗi component vẽ đủ trạng thái (thường, đang chạy, khóa, lỗi, trống, dài). Phần cuối là mẫu Thêm / Xem / Sửa / Xóa dùng đúng bộ này, áp cho mọi danh mục (sản phẩm, khách, nhà cung cấp, mã giảm giá…). Màu, chữ, bo góc giữ nguyên bộ đã duyệt.</p>
+  <div class="stat">
+    <div><b class="num">42</b><span class="small muted">hộp thoại viết riêng từng màn</span></div>
+    <div><b class="num">11</b><span class="small muted">lần định nghĩa lại kiểu bảng</span></div>
+    <div><b class="num">95</b><span class="small muted">chỗ chỉ ghi "Đang tải…"</span></div>
+    <div><b class="num">5.232</b><span class="small muted">dòng CSS riêng của 35 màn</span></div>
+    <div><b class="num">52</b><span class="small muted">màn mượn hộp thoại từ màn Nhân viên</span></div>
+  </div>
+  <p class="small muted" style="margin-top:8px">Số đếm từ mã console hiện tại: mỗi màn tự vẽ lại thứ giống nhau, nên chỗ đẹp chỗ chưa, sửa một chỗ không ăn ra chỗ khác.</p>
+  <nav class="toc">
+    <a href="#nut">1. Nút</a><a href="#nhap">2. Ô nhập</a><a href="#hien">3. Hiển thị</a><a href="#bang">4. Bảng</a><a href="#bao">5. Thông báo</a><a href="#hop">6. Hộp thoại</a><a href="#trang">7. Trạng thái trang</a><a href="#khung">8. Khung trang</a><a href="#crud">9. Mẫu Thêm/Xem/Sửa/Xóa</a><a href="#dong-goi">10. Đóng gói</a><a href="#chot">Cần chốt</a>
+  </nav>
+
+  <!-- 1. NÚT -->
+  <section id="nut">
+    <div class="sec-h"><h2>1. Nút</h2><p class="muted">Mỗi màn tối đa một nút chính. Chữ nút là động từ + vật ("Lưu sản phẩm", "Xóa 3 đơn"), không "OK".</p></div>
+    <div class="grid">
+      <div class="spec"><div class="name"><h4>Button</h4><code>&lt;Button&gt;</code></div>
+        <div class="var"><span class="lab">Loại</span><div class="row"><span class="btn btn-primary">Lưu sản phẩm</span><span class="btn btn-secondary">Hủy</span><span class="btn">Xuất Excel</span></div></div>
+        <div class="var"><span class="lab">Nguy hiểm</span><div class="row"><span class="btn btn-danger">Xóa vĩnh viễn</span><span class="btn btn-danger-line">Hủy đơn</span><span class="btn btn-text">Bỏ lọc</span></div></div>
+        <div class="var"><span class="lab">Trạng thái</span><div class="row"><span class="btn btn-primary"><span class="spin"></span>Đang lưu…</span><span class="btn" disabled>Chưa đủ thông tin</span></div></div>
+        <p class="use">Đang chạy: giữ nguyên bề rộng, khóa bấm lại. Nút khóa luôn có câu lý do ngay cạnh hoặc trong hộp, không chỉ chuyển xám.</p>
+      </div>
+      <div class="spec"><div class="name"><h4>Cỡ và biểu tượng</h4><code>size · icon</code></div>
+        <div class="var"><span class="lab">Cỡ 40 / 32</span><div class="row"><span class="btn btn-primary"><svg class="i"><use href="#i-plus"/></svg>Thêm mẫu</span><span class="btn btn-sm btn-secondary"><svg class="i"><use href="#i-edit"/></svg>Sửa</span><span class="btn btn-sm btn-secondary">Mở</span></div></div>
+        <div class="var"><span class="lab">Chỉ biểu tượng (có tên đọc được)</span><div class="row"><span class="btn btn-secondary btn-icon" aria-label="Thao tác khác"><svg class="i"><use href="#i-dots"/></svg></span><span class="btn btn-secondary btn-icon" aria-label="Xóa"><svg class="i"><use href="#i-trash"/></svg></span></div></div>
+        <p class="use">Điện thoại: mọi nút cao tối thiểu 44px.</p>
+      </div>
+      <div class="spec"><div class="name"><h4>Nút kèm menu</h4><code>&lt;ActionMenu&gt;</code></div>
+        <div class="row" style="align-items:flex-start;gap:12px">
+          <div class="btn-split"><span class="btn btn-primary">Xác nhận đơn</span><span class="btn btn-primary">▾</span></div>
+          <div class="menu">
+            <div>In phiếu giao</div><div>Nhân bản đơn</div>
+            <div class="off">Chờ khách <small>Đơn đã xác nhận</small></div>
+            <hr><div class="dz">Hủy đơn…</div>
+          </div>
+        </div>
+        <p class="use">Thao tác phụ và nguy hiểm vào menu; mục không dùng được hiện mờ kèm lý do ngắn; mục nguy hiểm đỏ, đứng cuối, có "…" (sẽ hỏi lại).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Ô NHẬP -->
+  <section id="nhap">
+    <div class="sec-h"><h2>2. Ô nhập</h2><p class="muted">Mọi ô có nhãn ở trên (không dùng chữ mờ thay nhãn), chữ gợi ý (placeholder) là ví dụ thật, lỗi đỏ ngay dưới ô và nói cách sửa.</p></div>
+    <div class="grid">
+      <div class="spec"><div class="name"><h4>Ô chữ</h4><code>&lt;TextField&gt;</code></div>
+        <div class="fld"><label>Tên mẫu <span class="req">*</span></label><div class="inp"><span class="ph">VD: Đầm suông công sở cổ vuông</span></div><span class="hint">Hiện trên web và hóa đơn. Tối đa 150 ký tự.</span></div>
+        <div class="fld"><label>Mã mẫu <span class="req">*</span></label><div class="inp bad"><span class="val">DAM0123</span></div><span class="err">Mã DAM0123 đã có (Đầm suông công sở…). Đổi mã khác.</span></div>
+        <div class="row" style="gap:12px">
+          <div class="fld" style="flex:1"><label>Đang gõ</label><div class="inp focus"><span class="val">Áo sơ mi lụa</span></div></div>
+          <div class="fld" style="flex:1"><label>Khóa</label><div class="inp off"><span class="val">Kho chính</span></div></div>
+        </div>
+        <div class="fld"><label>Chỉ đọc</label><div class="inp ro"><span class="val">KH000231 · tạo 03/2026</span></div></div>
+      </div>
+      <div class="spec"><div class="name"><h4>Tiền, số, SĐT, tìm</h4><code>&lt;MoneyField&gt; …</code></div>
+        <div class="row" style="gap:12px;align-items:flex-start">
+          <div class="fld" style="flex:1"><label>Giá bán <span class="req">*</span></label><div class="inp"><span class="val num">350.000</span><span class="aff">đ</span></div></div>
+          <div class="fld" style="flex:1"><label>Giảm</label><div class="inp"><span class="ph">10</span><span class="aff">%</span></div></div>
+        </div>
+        <div class="fld"><label>Số điện thoại</label><div class="inp"><span class="pre">+84</span><span class="ph">0912 345 678</span></div><span class="hint">Tự bỏ dấu cách, dấu chấm khi lưu.</span></div>
+        <div class="fld"><label>Tìm</label><div class="inp"><svg class="i" style="color:var(--muted)"><use href="#i-search"/></svg><span class="val">5678</span><span class="x">✕</span></div><span class="hint">Tìm sau khi ngừng gõ 0,3 giây; ✕ xóa nhanh.</span></div>
+        <p class="use">Tiền tự thêm dấu chấm khi gõ; không nhận số âm, chữ.</p>
+      </div>
+      <div class="spec"><div class="name"><h4>Ô chọn</h4><code>&lt;Select&gt; &lt;Combobox&gt;</code></div>
+        <div class="fld"><label>Danh mục <span class="req">*</span></label><div class="inp sel"><span class="ph">Chọn danh mục</span><span class="chev">▼</span></div></div>
+        <div class="fld"><label>Nhà cung cấp (có tìm)</label><div class="inp sel focus"><span class="val">Xưởng</span><span class="chev">▲</span></div>
+          <div class="pop"><div class="opt on">Xưởng may Hoàng Gia <span class="m">NCC012</span></div><div class="opt">Xưởng lụa Vạn Phúc <span class="m">NCC004</span></div><div class="opt" style="color:var(--ink);font-weight:600">+ Thêm "Xưởng" làm nhà cung cấp mới</div></div></div>
+        <p class="use">Mũi tên nằm trong ô (không dính viền). Trên 7 lựa chọn thì có ô tìm; không thấy thì cho thêm mới ngay.</p>
+      </div>
+      <div class="spec"><div class="name"><h4>Chọn nhiều, nhãn</h4><code>&lt;MultiSelect&gt;</code></div>
+        <div class="fld"><label>Nhãn</label><div class="inp tagin"><span class="chip chip-soft">Khách quen <span class="rm">×</span></span><span class="chip chip-soft">Khách sỉ <span class="rm">×</span></span><span class="ph small">Thêm nhãn…</span></div></div>
+        <div class="fld"><label>Ô dài nhiều dòng</label><div class="inp area"><span class="ph">VD: Khách hay đổi size, tư vấn kỹ số đo trước khi chốt.</span><span class="cnt">0 / 500</span></div></div>
+      </div>
+      <div class="spec"><div class="name"><h4>Ngày, khoảng ngày</h4><code>&lt;DateField&gt; &lt;DateRange&gt;</code></div>
+        <div class="fld"><label>Ngày sinh</label><div class="inp"><span class="ph">dd/mm/yyyy</span><svg class="i" style="margin-left:auto;color:var(--label)"><use href="#i-cal"/></svg></div></div>
+        <div class="fld"><label>Thời gian chạy</label><div class="inp"><span class="val num">01/11/2026 00:00 → 30/11/2026 23:59</span><svg class="i" style="margin-left:auto;color:var(--label)"><use href="#i-cal"/></svg></div><div class="row"><span class="chip">Hôm nay</span><span class="chip">7 ngày</span><span class="chip chip-dark">Tháng này</span><span class="chip">Tùy chọn</span></div></div>
+        <p class="use">Giờ luôn là giờ Việt Nam, ghi rõ.</p>
+      </div>
+      <div class="spec"><div class="name"><h4>Tích, chọn một, công tắc</h4><code>&lt;Checkbox&gt; &lt;Radio&gt; &lt;Switch&gt; &lt;Segmented&gt;</code></div>
+        <div class="row" style="gap:16px"><span class="ck"><span class="box on"></span>Đang bán</span><span class="ck"><span class="box"></span>Hiện trên web</span><span class="ck"><span class="box mid"></span>Chọn một phần</span></div>
+        <div class="row" style="gap:16px"><span class="ck"><span class="rd on"></span>Giảm theo %</span><span class="ck"><span class="rd"></span>Giảm số tiền</span></div>
+        <div class="row" style="gap:10px"><span class="sw on"></span><span class="small">Tự ẩn comment có SĐT <span class="muted">· đang bật</span></span></div>
+        <div class="seg"><span class="on">Ngày</span><span>Nhân viên</span><span>Kênh</span></div>
+        <p class="use">Công tắc chỉ cho việc có hiệu lực ngay; việc cần bấm Lưu dùng ô tích.</p>
+      </div>
+      <div class="spec"><div class="name"><h4>Tải ảnh, tệp</h4><code>&lt;ImageUpload&gt; &lt;FileDrop&gt;</code></div>
+        <div class="drop"><svg class="i" style="width:22px;height:22px"><use href="#i-up"/></svg><b>Kéo ảnh vào đây hoặc bấm để chọn</b><span class="xs muted">JPG, PNG, WebP · tối đa 10 MB mỗi ảnh · ảnh dọc 4:5 đẹp nhất</span></div>
+        <div class="thumbs"><span class="thumb t1"><span class="x">✕</span></span><span class="thumb t3"><span class="x">✕</span></span><span class="thumb up"></span><span class="thumb bad">Quá<br>10 MB</span></div>
+        <p class="use">Ảnh đang tải có thanh tiến độ; ảnh lỗi nói lý do; kéo để đổi thứ tự, ảnh đầu là ảnh bìa.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. HIỂN THỊ -->
+  <section id="hien">
+    <div class="sec-h"><h2>3. Hiển thị</h2></div>
+    <div class="grid">
+      <div class="spec"><div class="name"><h4>Nhãn trạng thái</h4><code>&lt;StatusChip tone&gt;</code></div>
+        <div class="var"><span class="lab">5 tông, mỗi trạng thái một tông cố định</span><div class="row"><span class="chip">Mới</span><span class="chip chip-dark">Đang chọn</span><span class="chip chip-ok">Thành công</span><span class="chip chip-err">Cần xử lý</span><span class="chip chip-soft">Đã tắt</span></div></div>
+        <div class="var"><span class="lab">Số đếm</span><div class="row"><span class="cnt-b">18</span><span class="cnt-b red">12</span><span class="cnt-b">99+</span></div></div>
+        <p class="use">Một bảng tra "trạng thái → tông" dùng chung (đơn, vận đơn, mã, phiếu…), không mỗi màn tự chọn màu.</p>
+      </div>
+      <div class="spec"><div class="name"><h4>Người, ảnh hàng</h4><code>&lt;Avatar&gt; &lt;ProductThumb&gt;</code></div>
+        <div class="row"><span class="av">TH</span><span class="av" style="background:var(--success)">HG</span><span class="av" style="background:var(--edge)">?</span><span class="thumb t1" style="width:36px;height:44px"></span><span class="thumb t4" style="width:36px;height:44px"></span><span class="thumb bad" style="width:36px;height:44px">Mất<br>ảnh</span><span class="thumb" style="width:36px;height:44px;background:var(--surface);border:1px dashed var(--edge)"></span></div>
+        <p class="use">Ảnh chưa tải: khung xám đúng tỷ lệ (không nhảy trang); ảnh mất: khung đỏ nét đứt.</p>
+      </div>
+      <div class="spec"><div class="name"><h4>Tiền, tiến độ</h4><code>&lt;Money&gt; &lt;Progress&gt;</code></div>
+        <div class="row" style="gap:16px"><span class="money">1.800.000 đ</span><span class="money sale">289.000 đ<s>350.000 đ</s></span><span class="money" style="color:var(--buy)">−300.000 đ</span></div>
+        <div class="var"><div class="bar"><i style="width:43%"></i></div><span class="xs muted num">87 / 200 lượt</span></div>
+        <div class="var"><div class="bar red"><i style="width:96%"></i></div><span class="xs num" style="color:var(--buy)">96 / 100 · sắp hết</span></div>
+      </div>
+      <div class="spec"><div class="name"><h4>Danh sách thông tin</h4><code>&lt;InfoList&gt;</code></div>
+        <dl class="kv"><dt>Mã khách</dt><dd>KH000231</dd><dt>Điện thoại</dt><dd class="num">0912 345 678</dd><dt>Địa chỉ</dt><dd>12 ngõ 45 Trần Duy Hưng, Phường Trung Hòa, Quận Cầu Giấy, Hà Nội</dd><dt>Ghi chú</dt><dd class="muted">—</dd></dl>
+        <p class="use">Ô trống ghi "—", không để khoảng trắng.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. BẢNG -->
+  <section id="bang">
+    <div class="sec-h"><h2>4. Bảng</h2><p class="muted">Một component bảng cho mọi danh sách: sắp xếp, chọn nhiều, thao tác hàng loạt, tải thêm, đủ trạng thái tải / trống / lỗi.</p></div>
+    <div class="grid">
+      <div class="spec wide"><div class="name"><h4>DataTable · có dữ liệu, đang chọn 2 dòng</h4><code>&lt;DataTable&gt;</code></div>
+        <div class="bulk"><span class="box on" style="border-color:var(--paper)"></span><b>2 mẫu đã chọn</b><span class="btn btn-sm">Ngừng bán</span><span class="btn btn-sm">Gắn nhãn</span><span class="btn btn-sm">Xuất Excel</span><span style="margin-left:auto;opacity:.8">Bỏ chọn</span></div>
+        <div class="tblw"><table class="tbl">
+          <thead><tr><th style="width:34px"><span class="box mid" style="display:inline-block"></span></th><th>Mẫu</th><th class="sort">Giá bán ▼</th><th class="r">Có thể bán</th><th>Trạng thái</th><th style="width:44px"></th></tr></thead>
+          <tbody>
+            <tr class="selr"><td><span class="box on" style="display:inline-block"></span></td><td><div class="row" style="flex-wrap:nowrap"><span class="thumb t1" style="width:28px;height:34px"></span><div style="min-width:0;max-width:420px"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Đầm suông công sở cổ vuông tay lỡ phối nút ngọc trai dáng dài qua gối màu be sữa</b><span class="xs muted">DAM0123</span></div></div></td><td class="num">350.000 – 420.000 đ</td><td class="r num"><b>46</b></td><td><span class="chip chip-ok">Đang bán</span></td><td><span class="btn btn-sm btn-secondary btn-icon" aria-label="Thao tác"><svg class="i"><use href="#i-dots"/></svg></span></td></tr>
+            <tr class="selr"><td><span class="box on" style="display:inline-block"></span></td><td><div class="row" style="flex-wrap:nowrap"><span class="thumb t3" style="width:28px;height:34px"></span><div><b>Áo sơ mi lụa cổ đức tay dài</b><span class="xs muted" style="display:block">AO0456</span></div></div></td><td class="num">289.000 đ</td><td class="r num"><b>12</b></td><td><span class="chip chip-ok">Đang bán</span></td><td><span class="btn btn-sm btn-secondary btn-icon" aria-label="Thao tác"><svg class="i"><use href="#i-dots"/></svg></span></td></tr>
+            <tr><td><span class="box" style="display:inline-block"></span></td><td><div class="row" style="flex-wrap:nowrap"><span class="thumb t4" style="width:28px;height:34px"></span><div><b>Quần âu ống đứng cạp cao</b><span class="xs muted" style="display:block">QU0789</span></div></div></td><td class="num">320.000 đ</td><td class="r num" style="color:var(--buy)"><b>−2</b></td><td><span class="chip chip-err">Thiếu hàng</span></td><td><span class="btn btn-sm btn-secondary btn-icon" aria-label="Thao tác"><svg class="i"><use href="#i-dots"/></svg></span></td></tr>
+          </tbody>
+          <tfoot><tr><td></td><td>Tổng 3 mẫu</td><td></td><td class="r num">56</td><td colspan="2"></td></tr></tfoot>
+        </table><div class="more"><span>Đang xem 50 / 200 mẫu</span><span class="btn btn-sm btn-secondary">Tải thêm 50</span></div></div>
+        <p class="use">Đầu bảng dính khi cuộn; tên dài cắt "…" ở một dòng, đọc đủ ở màn chi tiết; cột số canh phải; nút ⋯ mỗi dòng mở menu Xem / Sửa / Nhân bản / Xóa…</p>
+      </div>
+      <div class="spec"><div class="name"><h4>Đang tải</h4><code>loading</code></div>
+        <div class="tblw"><table class="tbl"><thead><tr><th>Mẫu</th><th>Giá</th><th class="r">Có thể bán</th></tr></thead><tbody>
+          <tr><td><div class="row" style="flex-wrap:nowrap"><span class="sk" style="width:28px;height:34px"></span><span class="sk" style="height:11px;width:70%"></span></div></td><td><span class="sk" style="height:11px;width:60px"></span></td><td><span class="sk" style="height:11px;width:24px;margin-left:auto"></span></td></tr>
+          <tr><td><div class="row" style="flex-wrap:nowrap"><span class="sk" style="width:28px;height:34px"></span><span class="sk" style="height:11px;width:50%"></span></div></td><td><span class="sk" style="height:11px;width:70px"></span></td><td><span class="sk" style="height:11px;width:24px;margin-left:auto"></span></td></tr>
+          <tr><td><div class="row" style="flex-wrap:nowrap"><span class="sk" style="width:28px;height:34px"></span><span class="sk" style="height:11px;width:62%"></span></div></td><td><span class="sk" style="height:11px;width:56px"></span></td><td><span class="sk" style="height:11px;width:24px;margin-left:auto"></span></td></tr>
+        </tbody></table></div>
+        <p class="use">Khung xương đúng số cột; tải lại khi đã có dữ liệu thì giữ bảng cũ, thanh mảnh chạy trên đầu, khóa thao tác.</p>
+      </div>
+      <div class="spec"><div class="name"><h4>Trống do lọc</h4><code>empty · filtered</code></div>
+        <div class="state"><span class="big"><svg><use href="#i-filter"/></svg></span><b>Không có mẫu nào khớp</b><p>Đang lọc: "Hết hàng", danh mục "Áo sơ mi". Bỏ bớt bộ lọc để xem thêm.</p><span class="btn btn-sm btn-secondary">Bỏ mọi bộ lọc</span></div>
+      </div>
+      <div class="spec"><div class="name"><h4>Phân trang (báo cáo, nhật ký)</h4><code>&lt;Pager&gt;</code></div>
+        <div class="pager"><span>‹</span><span class="on">1</span><span>2</span><span>3</span><span style="border:0">…</span><span>24</span><span>›</span><span style="border:0;margin-left:8px" class="muted">50 dòng / trang</span></div>
+        <p class="use">Danh sách làm việc dùng "Tải thêm"; báo cáo, nhật ký cần nhảy trang thì dùng phân trang số.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. THÔNG BÁO -->
+  <section id="bao">
+    <div class="sec-h"><h2>5. Thông báo</h2><p class="muted">Bốn loại, mỗi loại một chỗ đứng cố định.</p></div>
+    <div class="grid">
+      <div class="spec"><div class="name"><h4>Hộp trong trang</h4><code>&lt;Notice tone&gt;</code></div>
+        <div class="note note-info"><span class="ic">i</span><span>Page mới vào ở chế độ chỉ xem: nhận tin, chưa gửi gì ra Facebook.</span><span></span></div>
+        <div class="note note-ok"><span class="ic">✓</span><span>Đã đối soát 128 dòng, khớp hết.</span><span></span></div>
+        <div class="note note-warn"><span class="ic">!</span><span><b>Đơn đã gửi hãng.</b> Sửa địa chỉ ở đây không báo hãng; gọi hãng hoặc dùng "Đổi địa chỉ giao".</span><span></span></div>
+        <div class="note note-err"><span class="ic">!</span><span><b>Không tải được tồn kho.</b> Mất kết nối máy chủ.</span><span class="btn btn-sm btn-secondary">Thử lại</span></div>
+      </div>
+      <div class="spec"><div class="name"><h4>Thông báo nhanh</h4><code>toast()</code></div>
+        <div class="toast">Đã lưu sản phẩm DAM0123</div>
+        <div class="toast">Đã xóa 3 mã giảm giá <u>Hoàn tác</u></div>
+        <div class="toast err">Chưa lưu được: mất mạng <u>Thử lại</u></div>
+        <p class="use">Góc dưới giữa màn, tự tắt sau 5 giây (lỗi không tự tắt). Việc xóa được thì có Hoàn tác trong 10 giây.</p>
+      </div>
+      <div class="spec"><div class="name"><h4>Băng đầu trang</h4><code>&lt;Banner&gt;</code></div>
+        <div class="banner"><span class="spin"></span>Mất kết nối, đang nối lại… dữ liệu có thể cũ.</div>
+        <div class="banner" style="background:var(--buy)">Page ELIMAZ mất quyền: không gửi được tin. <u style="margin-left:auto">Kết nối lại</u></div>
+        <p class="use">Chỉ cho tình trạng cả hệ thống (mạng, kênh hỏng, bảo trì); không dùng cho lỗi một thao tác.</p>
+      </div>
+      <div class="spec"><div class="name"><h4>Lỗi ngay ô nhập</h4><code>field error</code></div>
+        <div class="fld"><label>SĐT người nhận <span class="req">*</span></label><div class="inp bad"><span class="val num">091234</span></div><span class="err">SĐT cần 10 số, đang có 6.</span></div>
+        <p class="use">Kiểm khi rời ô và khi bấm Lưu; bấm Lưu lúc còn lỗi thì cuộn tới ô lỗi đầu tiên và báo "Còn 2 ô cần sửa".</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. HỘP THOẠI -->
+  <section id="hop">
+    <div class="sec-h"><h2>6. Hộp thoại, khung bên, popup</h2><p class="muted">Một component hộp thoại, 6 kiểu dùng. Esc hoặc bấm nền để đóng (trừ khi đang lưu hay có chữ chưa lưu). Nút chính bên phải, nút nguy hiểm đỏ.</p></div>
+    <div class="grid">
+      <div class="spec"><div class="name"><h4>Xác nhận</h4><code>confirm()</code></div>
+        <div class="stage"><div class="dlg"><div class="dlg-h"><span class="ic" style="background:var(--ink)">?</span><b>Xác nhận 3 đơn?</b></div><div class="dlg-b">Đơn chuyển sang "Đã xác nhận" và giữ hàng trong kho. Vẫn sửa được trước khi gửi hãng.</div><div class="dlg-f"><span class="btn btn-secondary">Hủy</span><span class="btn btn-primary">Xác nhận 3 đơn</span></div></div></div>
+      </div>
+      <div class="spec"><div class="name"><h4>Cảnh báo</h4><code>confirm({tone:"warn"})</code></div>
+        <div class="stage"><div class="dlg"><div class="dlg-h"><span class="ic" style="background:var(--ink)">!</span><b>Giá mới thấp hơn giá vốn</b></div><div class="dlg-b"><span>Giá bán 150.000 đ thấp hơn giá vốn 180.000 đ. Mỗi cái lỗ 30.000 đ.</span></div><div class="dlg-f"><span class="btn btn-secondary">Sửa lại giá</span><span class="btn btn-primary">Vẫn lưu</span></div></div></div>
+      </div>
+      <div class="spec"><div class="name"><h4>Xóa</h4><code>confirmDelete()</code></div>
+        <div class="stage"><div class="dlg"><div class="dlg-h"><span class="ic" style="background:var(--buy)"><svg class="i"><use href="#i-trash"/></svg></span><b>Xóa nhà cung cấp "Xưởng may Hoàng Gia"?</b></div><div class="dlg-b"><span>12 phiếu nhập cũ vẫn giữ tên này. Không chọn được nhà cung cấp này cho phiếu mới.</span></div><div class="dlg-f"><span class="btn btn-secondary">Không xóa</span><span class="btn btn-danger">Xóa nhà cung cấp</span></div></div></div>
+      </div>
+      <div class="spec"><div class="name"><h4>Xóa không lấy lại được</h4><code>confirmDelete({typeToConfirm})</code></div>
+        <div class="stage"><div class="dlg"><div class="dlg-h"><span class="ic" style="background:var(--buy)">!</span><b>Xóa vĩnh viễn 200 mã của đợt "Sinh nhật tháng 11"?</b></div><div class="dlg-b"><span>Không hoàn tác được. 61 mã đã dùng vẫn giữ trong đơn cũ.</span><div class="fld"><label>Gõ <b>XOA 200 MA</b> để xác nhận</label><div class="inp"><span class="ph">XOA 200 MA</span></div></div></div><div class="dlg-f"><span class="btn btn-secondary">Không xóa</span><span class="btn" disabled>Xóa vĩnh viễn</span></div></div></div>
+        <p class="use">Chỉ cho việc lớn không hoàn tác được. Việc nhỏ xóa được thì không hỏi, dùng toast Hoàn tác.</p>
+      </div>
+      <div class="spec"><div class="name"><h4>Có người vừa sửa</h4><code>conflict</code></div>
+        <div class="stage"><div class="dlg"><div class="dlg-h"><span class="ic" style="background:var(--ink)">!</span><b>Phạm Thu Trang vừa sửa đơn này</b></div><div class="dlg-b"><span>Lúc 14:32: đổi SĐT người nhận và thêm 1 món. Phần bạn sửa chưa lưu.</span></div><div class="dlg-f"><span class="btn btn-secondary">Xem bản mới</span><span class="btn btn-primary">Tải bản mới rồi sửa lại</span></div></div></div>
+      </div>
+      <div class="spec"><div class="name"><h4>Rời trang khi chưa lưu</h4><code>useUnsavedGuard()</code></div>
+        <div class="stage"><div class="dlg"><div class="dlg-h"><span class="ic" style="background:var(--ink)">!</span><b>Bỏ 3 thay đổi chưa lưu?</b></div><div class="dlg-b">Giá bán, tên mẫu, 1 ảnh mới.</div><div class="dlg-f"><span class="btn btn-secondary">Ở lại</span><span class="btn btn-danger-line">Bỏ thay đổi</span></div></div></div>
+      </div>
+      <div class="spec"><div class="name"><h4>Hộp có form</h4><code>&lt;FormDialog&gt;</code></div>
+        <div class="stage"><div class="dlg"><div class="dlg-h" style="padding-bottom:10px;border-bottom:1px solid var(--rule)"><b>Thêm nhà cung cấp</b><span class="dlg-x">✕</span></div><div class="dlg-b full">
+          <div class="fld"><label>Tên <span class="req">*</span></label><div class="inp"><span class="ph">VD: Xưởng may Hoàng Gia</span></div></div>
+          <div class="fld"><label>Số điện thoại</label><div class="inp"><span class="ph">0912 345 678</span></div></div>
+        </div><div class="dlg-f"><span class="btn btn-secondary">Hủy</span><span class="btn btn-primary">Thêm nhà cung cấp</span></div></div></div>
+        <p class="use">Form ≤ 5 ô dùng hộp; dài hơn dùng trang riêng.</p>
+      </div>
+      <div class="spec"><div class="name"><h4>Khung bên phải</h4><code>&lt;Drawer&gt;</code></div>
+        <div class="stage right" style="min-height:280px"><div class="drawer"><div style="padding:12px 16px;border-bottom:1px solid var(--rule);display:flex;gap:8px;align-items:center"><b class="small">DH0001236 · Trần Thị Thu Hà</b><span class="dlg-x">✕</span></div><div style="padding:12px 16px;display:grid;gap:8px;align-content:start"><dl class="kv"><dt>Trạng thái</dt><dd><span class="chip">Mới</span></dd><dt>Thu khách</dt><dd class="money">1.800.000 đ</dd><dt>Món</dt><dd>4 món</dd></dl></div><div style="padding:10px 16px;border-top:1px solid var(--rule);display:flex;gap:8px;justify-content:space-between"><span class="btn btn-sm btn-secondary">Mở trang đầy đủ</span><span class="btn btn-sm btn-primary">Xác nhận</span></div></div></div>
+        <p class="use">Xem nhanh, làm việc theo danh sách (đơn, cuộc gọi) mà không mất chỗ đang xem.</p>
+      </div>
+      <div class="spec"><div class="name"><h4>Trên điện thoại: trượt từ dưới</h4><code>Dialog &lt;760px</code></div>
+        <div class="stage" style="padding:0;min-height:280px;align-items:flex-end"><div class="sheet"><div class="grab"></div><div class="dlg-h"><span class="ic" style="background:var(--buy)"><svg class="i"><use href="#i-trash"/></svg></span><b>Xóa mã THU10?</b></div><div class="dlg-b">87 đơn đã dùng mã vẫn giữ giảm giá.</div><div style="padding:10px 16px 16px;display:grid;gap:8px"><span class="btn btn-danger" style="min-height:44px">Xóa mã</span><span class="btn btn-secondary" style="min-height:44px">Không xóa</span></div></div></div>
+        <p class="use">Mọi hộp thoại tự thành tấm trượt dưới &lt;760px, nút to hết bề ngang.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. TRẠNG THÁI TRANG -->
+  <section id="trang">
+    <div class="sec-h"><h2>7. Trạng thái của cả trang</h2><p class="muted">Mỗi màn có đủ 7 trạng thái này, viết một lần trong bộ component.</p></div>
+    <div class="grid">
+      <div class="spec"><div class="name"><h4>Lần đầu, chưa có gì</h4><code>empty · first</code></div><div class="state"><span class="big"><svg><use href="#i-box"/></svg></span><b>Chưa có nhà cung cấp</b><p>Thêm nhà cung cấp để ghi phiếu nhập và biết hàng nhập từ đâu.</p><div class="row"><span class="btn btn-sm btn-primary">+ Thêm nhà cung cấp</span><span class="btn btn-sm btn-secondary">Nhập Excel</span></div></div></div>
+      <div class="spec"><div class="name"><h4>Đang tải lần đầu</h4><code>loading</code></div><div style="display:grid;gap:10px"><span class="sk" style="height:22px;width:40%"></span><div class="row"><span class="sk" style="height:34px;width:120px"></span><span class="sk" style="height:34px;width:90px"></span><span class="sk" style="height:34px;width:110px"></span></div><span class="sk" style="height:38px"></span><span class="sk" style="height:38px"></span><span class="sk" style="height:38px"></span></div></div>
+      <div class="spec"><div class="name"><h4>Lỗi tải</h4><code>error</code></div><div class="state"><span class="big" style="background:var(--soft);color:var(--buy)"><svg><use href="#i-wifi"/></svg></span><b>Không tải được danh sách</b><p>Máy chủ không trả lời. Kiểm mạng rồi thử lại.</p><span class="btn btn-sm btn-primary">Thử lại</span><span class="xs muted">Mã lỗi: 7f3a2c (gửi kỹ thuật nếu lặp lại)</span></div></div>
+      <div class="spec"><div class="name"><h4>Không có quyền</h4><code>forbidden</code></div><div class="state"><span class="big"><svg><use href="#i-lock"/></svg></span><b>Bạn chưa có quyền xem báo cáo doanh số</b><p>Nhờ Chủ hoặc Quản lý cấp quyền "Báo cáo bán hàng" trong Cài đặt › Vai trò.</p></div></div>
+      <div class="spec"><div class="name"><h4>Không tìm thấy</h4><code>not-found</code></div><div class="state"><span class="big"><svg><use href="#i-q"/></svg></span><b>Không có đơn DH0009999</b><p>Có thể đơn đã bị gộp hoặc gõ nhầm mã.</p><span class="btn btn-sm btn-secondary">Về danh sách đơn</span></div></div>
+      <div class="spec"><div class="name"><h4>Mất mạng giữa chừng</h4><code>offline</code></div><div class="banner"><span class="spin"></span>Mất kết nối, đang nối lại… Các nút lưu tạm khóa.</div><p class="use">Đã nối lại: băng tự tắt, dữ liệu tự tải mới.</p></div>
+    </div>
+  </section>
+
+  <!-- 8. KHUNG TRANG -->
+  <section id="khung">
+    <div class="sec-h"><h2>8. Khung trang</h2></div>
+    <div class="grid">
+      <div class="spec wide"><div class="name"><h4>Đầu trang + thẻ + thanh lọc</h4><code>&lt;PageHeader&gt; &lt;Tabs&gt; &lt;FilterBar&gt;</code></div>
+        <div class="crumb"><a>Kho</a> / Nhà cung cấp</div>
+        <div class="pagehead"><h5>Nhà cung cấp</h5><div class="row"><span class="btn btn-secondary">Nhập Excel</span><span class="btn btn-primary"><svg class="i"><use href="#i-plus"/></svg>Thêm nhà cung cấp</span></div></div>
+        <div class="tabs"><span class="on">Đang dùng <span class="n">24</span></span><span>Đã ngừng <span class="n">3</span></span></div>
+        <div class="row" style="flex-wrap:nowrap"><div class="inp" style="flex:1"><svg class="i" style="color:var(--muted)"><use href="#i-search"/></svg><span class="ph">Tên, mã, SĐT nhà cung cấp</span></div><span class="btn btn-secondary"><svg class="i"><use href="#i-filter"/></svg>Lọc · 1</span><span class="chip chip-soft">Có công nợ <span class="rm">×</span></span></div>
+      </div>
+      <div class="spec"><div class="name"><h4>Thanh lưu (form dài)</h4><code>&lt;SaveBar&gt;</code></div>
+        <div class="savebar"><span class="dirty">3 thay đổi chưa lưu</span><span class="btn btn-secondary">Bỏ thay đổi</span><span class="btn btn-primary">Lưu</span></div>
+        <div class="savebar"><span class="dirty" style="color:var(--muted);font-weight:600">Đã lưu lúc 14:32</span><span class="btn" disabled>Lưu</span></div>
+        <p class="use">Dính đáy màn khi form dài; Ctrl/⌘ S để lưu.</p>
+      </div>
+      <div class="spec"><div class="name"><h4>Các bước</h4><code>&lt;Steps&gt;</code></div>
+        <div class="steps"><span class="s done"><i>✓</i>Tạo đơn</span><span class="ln"></span><span class="s cur"><i>2</i>Xác nhận</span><span class="ln"></span><span class="s"><i>3</i>Gửi hãng</span><span class="ln"></span><span class="s"><i>4</i>Giao xong</span></div>
+        <p class="use">Đơn, nhập Excel, kiểm kho, đối soát COD.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. CRUD -->
+  <section id="crud">
+    <div class="sec-h"><h2>9. Mẫu Thêm / Xem / Sửa / Xóa</h2><p class="muted">Ví dụ: Sản phẩm. Khách hàng, Nhà cung cấp, Mã giảm giá, Chiến dịch, Nhân viên, Vai trò, Banner… dùng y hệt khuôn này. Đi từng bước:</p></div>
+    <div class="screens">
+      <div class="frame"><div class="cap"><span class="n">1</span>Danh sách → bấm ⋯ của một dòng</div><div class="body">
+        <div class="pagehead"><h5>Sản phẩm</h5><span class="btn btn-primary"><svg class="i"><use href="#i-plus"/></svg>Thêm mẫu</span></div>
+        <div class="tblw"><table class="tbl"><tbody>
+          <tr><td><div class="row" style="flex-wrap:nowrap"><span class="thumb t1" style="width:28px;height:34px"></span><b>Áo sơ mi lụa cổ đức tay dài</b></div></td><td class="num">289.000 đ</td><td style="position:relative;width:44px"><span class="btn btn-sm btn-secondary btn-icon"><svg class="i"><use href="#i-dots"/></svg></span></td></tr>
+          <tr><td><div class="row" style="flex-wrap:nowrap"><span class="thumb t4" style="width:28px;height:34px"></span><b>Quần âu ống đứng cạp cao</b></div></td><td class="num">320.000 đ</td><td><span class="btn btn-sm btn-secondary btn-icon"><svg class="i"><use href="#i-dots"/></svg></span></td></tr>
+        </tbody></table></div>
+        <div class="menu" style="margin-left:auto"><div>Xem</div><div>Sửa</div><div>Nhân bản</div><div>Ngừng bán</div><hr><div class="dz">Xóa…</div></div>
+      </div><div class="flow">Bấm tên mẫu = Xem. Mọi thao tác của một dòng nằm trong ⋯.</div></div>
+
+      <div class="frame"><div class="cap"><span class="n">2</span>Xem chi tiết</div><div class="body">
+        <div class="crumb"><a>Sản phẩm</a> / AO0456</div>
+        <div class="pagehead"><div class="row"><h5>Áo sơ mi lụa cổ đức tay dài</h5><span class="chip chip-ok">Đang bán</span></div><div class="row"><span class="btn btn-secondary"><svg class="i"><use href="#i-edit"/></svg>Sửa</span><span class="btn btn-secondary btn-icon"><svg class="i"><use href="#i-dots"/></svg></span></div></div>
+        <div class="tabs"><span class="on">Thông tin</span><span>Biến thể <span class="n">6</span></span><span>Tồn kho</span><span>Lịch sử</span></div>
+        <div class="row" style="align-items:flex-start;gap:14px;flex-wrap:nowrap"><span class="thumb t3" style="width:96px;height:120px"></span>
+          <dl class="kv" style="flex:1"><dt>Mã mẫu</dt><dd>AO0456</dd><dt>Danh mục</dt><dd>Áo › Áo sơ mi</dd><dt>Giá bán</dt><dd class="money">289.000 đ</dd><dt>Nhà cung cấp</dt><dd>Xưởng lụa Vạn Phúc</dd><dt>Mô tả</dt><dd class="muted">—</dd></dl></div>
+      </div><div class="flow">Chỉ xem, không ô nhập. "Lịch sử": ai sửa gì, lúc nào.</div></div>
+
+      <div class="frame"><div class="cap"><span class="n">3</span>Thêm mới (trang riêng, form dài)</div><div class="body">
+        <div class="crumb"><a>Sản phẩm</a> / Thêm mẫu</div>
+        <h5 style="font:700 22px/1.2 var(--font-display);margin:0">Thêm mẫu</h5>
+        <div class="fsec"><h4>Thông tin chính</h4>
+          <div class="fld"><label>Tên mẫu <span class="req">*</span></label><div class="inp"><span class="ph">VD: Đầm suông công sở cổ vuông</span></div></div>
+          <div class="form2"><div class="fld"><label>Mã mẫu <span class="req">*</span></label><div class="inp"><span class="ph">VD: DAM0124</span></div><span class="hint">Để trống thì tự sinh.</span></div><div class="fld"><label>Danh mục <span class="req">*</span></label><div class="inp sel"><span class="ph">Chọn danh mục</span><span class="chev">▼</span></div></div></div>
+          <div class="form2"><div class="fld"><label>Giá bán <span class="req">*</span></label><div class="inp"><span class="ph">0</span><span class="aff">đ</span></div></div><div class="fld"><label>Giá vốn</label><div class="inp"><span class="ph">0</span><span class="aff">đ</span></div><span class="hint">Chỉ Chủ, Quản lý thấy.</span></div></div>
+        </div>
+        <div class="fsec"><h4>Ảnh</h4><div class="drop"><b>Kéo ảnh vào đây hoặc bấm để chọn</b><span class="xs muted">Ảnh dọc 4:5 · tối đa 10 MB</span></div></div>
+      </div><div class="savebar"><span class="dirty" style="color:var(--muted);font-weight:600">Mẫu mới chưa lưu</span><span class="btn btn-secondary">Hủy</span><span class="btn btn-primary">Thêm mẫu</span></div></div>
+
+      <div class="frame"><div class="cap"><span class="n">4</span>Bấm "Thêm mẫu" khi còn thiếu</div><div class="body">
+        <div class="note note-err"><span class="ic">!</span><span><b>Còn 2 ô cần sửa.</b> Đã cuộn tới ô đầu tiên.</span><span></span></div>
+        <div class="fld"><label>Tên mẫu <span class="req">*</span></label><div class="inp bad"><span class="ph">VD: Đầm suông công sở cổ vuông</span></div><span class="err">Nhập tên mẫu.</span></div>
+        <div class="fld"><label>Giá bán <span class="req">*</span></label><div class="inp bad"><span class="val">0</span><span class="aff">đ</span></div><span class="err">Giá bán phải lớn hơn 0.</span></div>
+      </div><div class="savebar"><span class="dirty">2 ô cần sửa</span><span class="btn btn-secondary">Hủy</span><span class="btn btn-primary"><span class="spin"></span>Đang thêm…</span></div><div class="flow">Đủ thì "Đang thêm…" → về trang Xem của mẫu mới + toast "Đã thêm mẫu DAM0124".</div></div>
+
+      <div class="frame"><div class="cap"><span class="n">5</span>Sửa (cùng form, có dữ liệu)</div><div class="body">
+        <div class="crumb"><a>Sản phẩm</a> / AO0456 / Sửa</div>
+        <div class="note note-warn"><span class="ic">!</span><span>Mẫu đang có trong <b>3 đơn chưa giao</b>. Đổi giá không đổi giá của các đơn đó.</span><span></span></div>
+        <div class="fld"><label>Tên mẫu <span class="req">*</span></label><div class="inp"><span class="val">Áo sơ mi lụa cổ đức tay dài</span></div></div>
+        <div class="form2"><div class="fld"><label>Giá bán <span class="req">*</span></label><div class="inp focus"><span class="val num">259.000</span><span class="aff">đ</span></div><span class="hint">Trước: 289.000 đ</span></div><div class="fld"><label>Danh mục</label><div class="inp sel"><span class="val">Áo › Áo sơ mi</span><span class="chev">▼</span></div></div></div>
+      </div><div class="savebar"><span class="dirty">1 thay đổi chưa lưu</span><span class="btn btn-secondary">Bỏ thay đổi</span><span class="btn btn-primary">Lưu</span></div><div class="flow">Rời trang khi chưa lưu → hỏi "Bỏ 1 thay đổi chưa lưu?". Có người sửa cùng lúc → hộp "vừa sửa".</div></div>
+
+      <div class="frame"><div class="cap"><span class="n">6</span>Xóa → hỏi → xong</div><div class="body">
+        <div class="stage" style="min-height:200px"><div class="dlg"><div class="dlg-h"><span class="ic" style="background:var(--buy)"><svg class="i"><use href="#i-trash"/></svg></span><b>Xóa mẫu "Áo sơ mi lụa cổ đức tay dài"?</b></div><div class="dlg-b">Mẫu ẩn khỏi danh sách và web. Đơn cũ vẫn giữ tên, giá. Lấy lại được trong 30 ngày ở "Đã xóa".</div><div class="dlg-f"><span class="btn btn-secondary">Không xóa</span><span class="btn btn-danger">Xóa mẫu</span></div></div></div>
+        <div class="toast" style="margin:0 auto">Đã xóa mẫu AO0456 <u>Hoàn tác</u></div>
+        <div class="note note-err"><span class="ic">!</span><span><b>Không xóa được:</b> mẫu còn 12 cái trong kho. Ngừng bán thay vì xóa, hoặc xuất hết tồn trước.</span><span class="btn btn-sm btn-secondary">Ngừng bán</span></div>
+      </div><div class="flow">Máy chủ từ chối thì nói lý do và việc làm thay, không chỉ "Lỗi".</div></div>
+    </div>
+
+    <div class="phones" style="margin-top:var(--space-lg)">
+      <div><span class="xs muted" style="display:block;margin-bottom:6px;font-weight:700;letter-spacing:.04em">ĐIỆN THOẠI 390 · SỬA</span>
+        <div class="phone"><div class="scr">
+          <div class="pbar"><span>‹</span><b>Sửa mẫu</b></div>
+          <div style="padding:12px;display:grid;gap:12px;overflow:hidden">
+            <div class="fld"><label>Tên mẫu <span class="req">*</span></label><div class="inp" style="height:44px"><span class="val">Áo sơ mi lụa cổ đức tay dài</span></div></div>
+            <div class="fld"><label>Giá bán <span class="req">*</span></label><div class="inp focus" style="height:44px"><span class="val num">259.000</span><span class="aff">đ</span></div></div>
+            <div class="fld"><label>Danh mục</label><div class="inp sel" style="height:44px"><span class="val">Áo › Áo sơ mi</span><span class="chev">▼</span></div></div>
+            <div class="thumbs"><span class="thumb t3"></span><span class="thumb t1"></span><span class="thumb" style="border:1.5px dashed var(--edge);background:var(--paper);display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--label)">+</span></div>
+          </div>
+          <div class="savebar" style="margin-top:auto"><span class="dirty">1 thay đổi</span><span class="btn btn-primary" style="min-height:44px">Lưu</span></div>
+        </div></div></div>
+      <div><span class="xs muted" style="display:block;margin-bottom:6px;font-weight:700;letter-spacing:.04em">ĐIỆN THOẠI 390 · XÓA</span>
+        <div class="phone"><div class="scr" style="background:var(--scrim);justify-content:flex-end">
+          <div class="sheet" style="max-width:none"><div class="grab"></div><div class="dlg-h"><span class="ic" style="background:var(--buy)"><svg class="i"><use href="#i-trash"/></svg></span><b>Xóa mẫu "Áo sơ mi lụa cổ đức tay dài"?</b></div><div class="dlg-b" style="padding-left:18px">Lấy lại được trong 30 ngày.</div><div style="padding:10px 16px 18px;display:grid;gap:8px"><span class="btn btn-danger" style="min-height:44px">Xóa mẫu</span><span class="btn btn-secondary" style="min-height:44px">Không xóa</span></div></div>
+        </div></div></div>
+    </div>
+  </section>
+
+  <!-- 10. ĐÓNG GÓI -->
+  <section id="dong-goi">
+    <div class="sec-h"><h2>10. Đóng gói và dùng lại trong code</h2><p class="muted">Phần kỹ thuật, để anh/chị biết sẽ làm thế nào.</p></div>
+    <div class="grid">
+      <div class="spec"><h4>Một thư mục bộ component</h4>
+        <div class="code">console/src/ui/
+  Button, ActionMenu
+  TextField, MoneyField, PhoneField, SearchField
+  Select, Combobox, MultiSelect, DateField, DateRange
+  Checkbox, Radio, Switch, Segmented
+  ImageUpload, FileDrop
+  StatusChip (+ bảng trạng thái → tông), Count
+  Avatar, ProductThumb, Money, Progress, InfoList
+  DataTable, Pager, BulkBar
+  Notice, toast(), Banner
+  Dialog, confirm(), confirmDelete(), FormDialog,
+  Drawer (tự thành tấm trượt dưới &lt;760px)
+  PageState: Loading, Empty, Error, Forbidden, NotFound
+  PageHeader, Tabs, FilterBar, SaveBar, Steps
+  useUnsavedGuard, useConflict</div>
+      </div>
+      <div class="spec"><h4>Luật giữ cho đồng bộ</h4><ul class="small" style="margin:0;padding-left:18px">
+        <li>Màn không tự viết nút, ô nhập, bảng, hộp thoại: chỉ lấy từ <code>ui/</code>. Lint chặn thẻ <code>&lt;dialog&gt;</code>, <code>&lt;table&gt;</code>, lớp <code>btn</code> viết tay ngoài <code>ui/</code>.</li>
+        <li>CSS riêng của màn chỉ được bố cục (lưới, khoảng cách), không màu, không viền nút.</li>
+        <li>Một trang "Bộ component" nội bộ trong console (chỉ Chủ thấy) vẽ mọi component bằng mã thật, để soát và chụp ảnh so sánh khi sửa.</li>
+        <li>Chuyển dần theo màn; màn chuyển xong thì xóa CSS cũ của màn đó.</li>
+      </ul></div>
+      <div class="spec"><h4>Thứ tự làm (đề xuất task)</h4><ol class="small" style="margin:0;padding-left:18px">
+        <li>Dựng <code>ui/</code>: nút, ô nhập, chip, thông báo, hộp thoại, trạng thái trang + trang Bộ component + lint.</li>
+        <li>DataTable, FilterBar, BulkBar, PageHeader, SaveBar.</li>
+        <li>Chuyển màn theo nhóm: Kênh + Hộp chat → Đơn → Giao hàng → Sản phẩm, Kho → Khách, Khuyến mãi → Báo cáo → Cài đặt.</li>
+        <li>Mỗi nhóm kèm mockup vòng 1–2 đã chốt (HV1–HV21).</li>
+      </ol><p class="use">Gộp U4 (khuôn tải/trống/lỗi) của vòng 1 vào bước 1.</p></div>
+    </div>
+  </section>
+
+  <section id="chot">
+    <div class="sec-h"><h2>Cần anh/chị chốt</h2></div>
+    <div class="ask"><ol>
+      <li><b>Bộ component</b> như trang này (một OK chung cho hình và trạng thái).</li>
+      <li><span class="hv">HV22</span>Xóa việc nhỏ không hỏi lại, có <b>Hoàn tác</b> 10 giây; việc lớn không hoàn tác được thì gõ chữ để xác nhận.</li>
+      <li><span class="hv">HV23</span>Xóa mẫu, khách, nhà cung cấp là <b>ẩn và lấy lại được trong 30 ngày</b> (thư mục "Đã xóa"), không xóa hẳn ngay.</li>
+      <li><span class="hv">HV24</span>Form ≤ 5 ô mở trong hộp; form dài mở trang riêng có thanh Lưu dính đáy; rời trang khi chưa lưu thì hỏi.</li>
+      <li><span class="hv">HV25</span>Mọi hộp thoại thành tấm trượt dưới trên điện thoại (mở rộng HV4 ra toàn bộ).</li>
+      <li><span class="hv">HV26</span>Lỗi kiểm ngay khi rời ô (không đợi bấm Lưu).</li>
+      <li><span class="hv">HV27</span>Thứ tự chuyển màn như mục 10.</li>
+    </ol></div>
+  </section>
+</div>
+</body>
+</html>

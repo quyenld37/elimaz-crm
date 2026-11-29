@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -117,7 +118,7 @@ func (c hideCommand) Execute(ctx context.Context, j queue.Job) (commands.Outcome
 		pr.clickedAt = now
 		return pr, "", nil
 	})
-	if err == nil && out.Status == commands.StatusRejected && out.Reason == reasonAuth {
+	if err == nil && out.Status == commands.StatusRejected && reasonCode(out.Reason) == reasonAuth {
 		c.reportAuth(ctx, j)
 	}
 	return out, err
@@ -229,3 +230,9 @@ func (c hideCommand) OnDone(ctx context.Context, j queue.Job, raw json.RawMessag
 
 // OnTerminal: lệnh ẩn không có tin queued để đổi (dead, expired, in_doubt chỉ ở trạng thái của việc).
 func (hideCommand) OnTerminal(context.Context, queue.Job, string, pgx.Tx) error { return nil }
+
+// reasonCode là mã lý do (từ đầu tới dấu cách đầu) của Outcome.Reason: phần sau là chi tiết của kênh ("meta=100/33").
+func reasonCode(reason string) string {
+	code, _, _ := strings.Cut(reason, " ")
+	return code
+}

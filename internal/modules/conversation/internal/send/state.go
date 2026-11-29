@@ -33,15 +33,18 @@ func state(c conversationRow, acc channel.ChannelAccount, automated bool) channe
 
 // Mã lý do của tin failed, expired (cột fail_reason; tệp task-156, Quyết định 3): DenyReason của kênh hoặc mã dưới.
 const (
-	reasonAuth          = "auth"            // kênh báo token hỏng
-	reasonRateLimited   = "rate_limited"    // kênh báo quá giới hạn, chờ rồi gửi lại
-	reasonNotSent       = "not_sent"        // chưa tới được kênh, gửi lại
-	reasonRejected      = "rejected"        // kênh từ chối yêu cầu (dữ liệu sai…)
-	reasonNoAdapter     = "no_adapter"      // tiến trình không có adapter của kênh
-	reasonNoAttachment  = "attachment_gone" // ảnh không còn biến thể công khai
-	reasonInDoubt       = "in_doubt"        // không rõ kênh đã nhận chưa
-	reasonExpiredQueued = "expired"         // quá hạn chờ của lệnh mà chưa gửi được
-	reasonAutoDropped   = "auto_dropped"    // tin tự động không rõ đã gửi hay quá 5 phút: đã bỏ
+	reasonAuth        = "auth"         // kênh báo token hỏng
+	reasonRateLimited = "rate_limited" // kênh báo quá giới hạn, chờ rồi gửi lại
+	reasonNotSent     = "not_sent"     // chưa tới được kênh, gửi lại
+	reasonRejected    = "rejected"     // kênh từ chối yêu cầu (dữ liệu sai…)
+	// reasonNoCustomerMessage: nhắn riêng bị kênh từ chối kiểu cửa sổ gửi mà khách chưa nhắn tin nào (hội thoại hộp thư
+	// dựng từ nhắn riêng): chỉ trả lời được khi khách nhắn.
+	reasonNoCustomerMessage = "no_customer_message"
+	reasonNoAdapter         = "no_adapter"      // tiến trình không có adapter của kênh
+	reasonNoAttachment      = "attachment_gone" // ảnh không còn biến thể công khai
+	reasonInDoubt           = "in_doubt"        // không rõ kênh đã nhận chưa
+	reasonExpiredQueued     = "expired"         // quá hạn chờ của lệnh mà chưa gửi được
+	reasonAutoDropped       = "auto_dropped"    // tin tự động không rõ đã gửi hay quá 5 phút: đã bỏ
 )
 
 // failTexts là câu tiếng Việt của từng mã lý do (màn hình hiện dưới tin).
@@ -55,6 +58,7 @@ var failTexts = map[string]string{
 	string(channel.DenyCommentRemoved):      "Comment đã bị xóa",
 	string(channel.DenyPrivateReplyUsed):    "Comment này đã được nhắn riêng: Facebook chỉ cho một tin riêng mỗi comment",
 	string(channel.DenyPrivateReplyExpired): "Đã quá 7 ngày kể từ lúc comment: Facebook không cho nhắn riêng",
+	reasonNoCustomerMessage:                 "Chưa có tin của khách — chỉ trả lời được khi khách nhắn",
 	reasonAuth:                              "Token của Page hết hiệu lực: quản trị cần kết nối lại Page",
 	reasonRateLimited:                       "Facebook đang giới hạn số tin gửi, thử lại sau ít phút",
 	reasonNotSent:                           "Chưa gửi được tới Facebook",

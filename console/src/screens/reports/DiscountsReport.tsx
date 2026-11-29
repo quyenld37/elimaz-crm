@@ -1,0 +1,132 @@
+// Báo cáo chiết khấu /bao-cao/chiet-khau (Task 578, N5; rà UI 29/11 đối chiếu Nhanh). Tiền giảm của các đơn lên trong
+// kỳ và chưa hủy, theo nguồn giảm: mã giảm giá, chiến dịch web, giảm tay và khác. Màn không tính số nào: tỷ lệ (làm
+// tròn xuống), trung bình, tổng do máy chủ trả.
+import { getSalesDiscountsReport, type SalesDiscountRow, type SalesDiscountsReport } from "../../api";
+import { unwrap } from "../../app/errors";
+import { MoneyCell } from "./CellNumber";
+import { PeriodReportFrame, ReportEmpty, ReportMeta } from "./ReportBlocks";
+import { count, periodText, rate } from "./format";
+import { isDiscountsReport } from "./salesTables";
+import { useReport } from "./useReport";
+import { useReportPeriod } from "./useReportPeriod";
+import { useExportRun } from "./useRunNotice";
+
+export const TEXT_EMPTY = "Chưa có đơn nào giảm giá trong kỳ";
+const SUB = "Tiền giảm của đơn lên trong kỳ (trừ đơn hủy) theo mã giảm giá, chiến dịch web và giảm tay.";
+const KIND_LABEL: Readonly<Record<SalesDiscountRow["kind"], string>> = {
+  coupon: "Mã giảm giá",
+  campaign: "Chiến dịch web",
+  manual: "Giảm tay và khác",
+};
+
+function SourceCell({ r }: { r: SalesDiscountRow }) {
+  if (r.kind === "coupon") {
+    return (
+      <>
+        <span className="bold">{r.key}</span>{" "}
+        <span className="nm muted" title={r.name}>
+          {r.name}
+        </span>
+      </>
+    );
+  }
+  if (r.kind === "campaign") {
+    return r.name === "" ? (
+      <span className="muted">Chiến dịch đã xóa</span>
+    ) : (
+      <span className="nm" title={r.name}>
+        {r.name}
+      </span>
+    );
+  }
+  return <>Giảm tay và giảm khác</>;
+}
+
+function DiscountTable({ d }: { d: SalesDiscountsReport }) {
+  const t = d.totals;
+  return (
+    <div className="rt-frame scroll-x">
+      <table className="rt" aria-label="Chiết khấu">
+        <thead>
+          <tr>
+            <th>Nguồn giảm</th>
+            <th>Loại</th>
+            <th>Số đơn</th>
+            <th>Tiền hàng</th>
+            <th>Tiền giảm</th>
+            <th>Tỷ lệ chiết khấu</th>
+            <th>Giảm TB mỗi đơn</th>
+          </tr>
+        </thead>
+        <tbody>
+          {d.rows.map((r) => (
+            <tr key={`${r.kind}|${r.key}`}>
+              <td>
+                <SourceCell r={r} />
+              </td>
+              <td>{KIND_LABEL[r.kind]}</td>
+              <td>{count(r.orders)}</td>
+              <MoneyCell v={r.goods} />
+              <MoneyCell v={r.discount} />
+              <td>{rate(r.rateBp)}</td>
+              <MoneyCell v={r.avgDiscount} />
+            </tr>
+          ))}
+          <tr className="is-total">
+            <td>Tổng cả kỳ</td>
+            <td />
+            <td>{count(t.orders)}</td>
+            <MoneyCell v={t.goods} />
+            <MoneyCell v={t.discount} />
+            <td>{rate(t.rateBp)}</td>
+            <MoneyCell v={t.avgDiscount} />
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function DiscountsReport() {
+  const rp = useReportPeriod();
+  const { period } = rp;
+  const params = { from: period.from, to: period.to };
+  const rep = useReport<SalesDiscountsReport>({
+    report: "discounts",
+    params,
+    load: () => unwrap(getSalesDiscountsReport({ query: params })),
+    parse: (v) => (isDiscountsReport(v) ? v : null),
+    enabled: rp.bad === null,
+  });
+  const exp = useExportRun({
+    report: "discounts",
+    params,
+    title: `Chiết khấu ${periodText(period.from, period.to)}`,
+  });
+  const data = rep.phase === "ready" ? rep.data : null;
+
+  return (
+    <PeriodReportFrame title="Chiết khấu" sub={SUB} rep={rep} exp={exp} rp={rp}>
+      {data !== null && rep.updatedAt !== null && (
+        <>
+          <ReportMeta updatedAt={rep.updatedAt}>
+            Theo <b>ngày lên đơn</b> · {periodText(period.from, period.to)}, giờ Việt Nam ·{" "}
+            <b>{count(data.totals.discountedOrders)}</b> trên {count(data.totals.orders)} đơn có giảm
+          </ReportMeta>
+          {data.rows.length === 0 ? (
+            <ReportEmpty title={TEXT_EMPTY} hint="Đơn tính theo ngày lên đơn. Chọn kỳ khác." />
+          ) : (
+            <DiscountTable d={data} />
+          )}
+          <p className="xs muted">
+            Tiền hàng là tiền hàng trước giảm. Tỷ lệ chiết khấu = tiền giảm ÷ tiền hàng. Một đơn dùng cả mã lẫn chiến
+            dịch được tính ở cả hai dòng, nên cộng các dòng &quot;Số đơn&quot; có thể lớn hơn số đơn thật; dòng Tổng
+            tính đúng theo từng đơn. &quot;Giảm tay và khác&quot; là phần giảm còn lại sau khi trừ mã và chiến dịch.
+            Chiến dịch tính theo số giảm lúc tạo đơn; nhân viên sửa đơn sau đó chỉ làm đổi phần giảm tay và khác. Giảm
+            TB ở dòng Tổng chia cho đơn có giảm.
+          </p>
+        </>
+      )}
+    </PeriodReportFrame>
+  );
+}

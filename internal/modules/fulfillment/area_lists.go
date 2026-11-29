@@ -354,6 +354,23 @@ type ReviewPage struct {
 	Next   string
 }
 
+// OpsCounts trả số đếm của các danh sách vận hành (Cần xem, đơn kẹt, gọi lại mở và quá hạn, không rõ) của người bán
+// sellerID trong phạm vi kho: allWarehouses, hoặc đúng các kho warehouseIDs (nil: không kho nào); tx của bên gọi.
+func (s *Service) OpsCounts(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, allWarehouses bool, warehouseIDs []uuid.UUID,
+) (ReviewCounts, error) {
+	c, err := store.New(tx).ReviewCounts(ctx, store.ReviewCountsParams{
+		SellerID: sellerID, Now: s.d.Now().UTC(), AllWarehouses: allWarehouses, WarehouseIds: warehouseIDs,
+		InDoubtKinds: lists.InDoubtKinds(),
+	})
+	if err != nil {
+		return ReviewCounts{}, fmt.Errorf("đếm việc vận hành: %w", err)
+	}
+	return ReviewCounts{
+		Review: int(c.Review), Stuck: int(c.Stuck), CallbacksOpen: int(c.CallbacksOpen),
+		CallbacksOverdue: int(c.CallbacksOverdue), InDoubt: int(c.InDoubt),
+	}, nil
+}
+
 // ListForReview trả một trang việc Cần xem, cũ nhất trước, kèm số đếm (cùng phạm vi kho); tx của bên gọi. Con trỏ hỏng
 // → ErrInvalidPage.
 func (s *Service) ListForReview(ctx context.Context, tx pgx.Tx, f ReviewFilter) (ReviewPage, error) {
@@ -373,16 +390,11 @@ func (s *Service) ListForReview(ctx context.Context, tx pgx.Tx, f ReviewFilter) 
 	if err != nil {
 		return ReviewPage{}, fmt.Errorf("đọc việc cần xem: %w", err)
 	}
-	c, err := q.ReviewCounts(ctx, store.ReviewCountsParams{
-		SellerID: f.SellerID, Now: s.d.Now().UTC(), AllWarehouses: f.AllWarehouses, WarehouseIds: ids, InDoubtKinds: lists.InDoubtKinds(),
-	})
+	c, err := s.OpsCounts(ctx, tx, f.SellerID, f.AllWarehouses, ids)
 	if err != nil {
-		return ReviewPage{}, fmt.Errorf("đếm việc vận hành: %w", err)
+		return ReviewPage{}, err
 	}
-	page := ReviewPage{Counts: ReviewCounts{
-		Review: int(c.Review), Stuck: int(c.Stuck), CallbacksOpen: int(c.CallbacksOpen),
-		CallbacksOverdue: int(c.CallbacksOverdue), InDoubt: int(c.InDoubt),
-	}}
+	page := ReviewPage{Counts: c}
 	if len(rows) > limit {
 		rows = rows[:limit]
 		last := rows[limit-1]

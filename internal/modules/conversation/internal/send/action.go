@@ -107,6 +107,11 @@ func (c sendCommand) executeAction(ctx context.Context, j queue.Job, purpose cha
 		if err != nil || refusal != "" {
 			return prepared{}, refusal, err
 		}
+		conv, err := store.New(tx).GetConversationForSend(ctx, m.ConversationID)
+		if err != nil {
+			return prepared{}, "", fmt.Errorf("đọc hội thoại nhận tin: %w", err)
+		}
+		pr.noCustomerMsg = !conv.LastCustomerMessageAt.Valid
 		pr.cmd = channel.OutboundCommand{
 			Purpose: purpose, CommentID: m.ParentExternalID.String, Text: m.Body.String, Mode: pol.Mode,
 			ClientRef: uuid.UUID(m.ClientRef.Bytes).String(),

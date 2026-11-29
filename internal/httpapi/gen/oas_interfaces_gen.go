@@ -169,12 +169,28 @@ type CountConversationsRes interface {
 	countConversationsRes()
 }
 
+type CountCouponsRes interface {
+	countCouponsRes()
+}
+
+type CountCustomersRes interface {
+	countCustomersRes()
+}
+
 type CountFeedbackRes interface {
 	countFeedbackRes()
 }
 
 type CountOrderRequestsRes interface {
 	countOrderRequestsRes()
+}
+
+type CountOrdersRes interface {
+	countOrdersRes()
+}
+
+type CountProductsRes interface {
+	countProductsRes()
 }
 
 type CreateAttributeRes interface {
@@ -333,12 +349,24 @@ type DeleteCustomerAddressRes interface {
 	deleteCustomerAddressRes()
 }
 
+type DeleteCustomerRes interface {
+	deleteCustomerRes()
+}
+
 type DeleteProductImageRes interface {
 	deleteProductImageRes()
 }
 
+type DeleteProductRes interface {
+	deleteProductRes()
+}
+
 type DeleteReplyTemplateRes interface {
 	deleteReplyTemplateRes()
+}
+
+type DeleteSupplierRes interface {
+	deleteSupplierRes()
 }
 
 type DeleteWebCampaignRes interface {
@@ -589,6 +617,10 @@ type GetSalesDashboardRes interface {
 	getSalesDashboardRes()
 }
 
+type GetSalesDiscountsReportRes interface {
+	getSalesDiscountsReportRes()
+}
+
 type GetSalesOrdersReportRes interface {
 	getSalesOrdersReportRes()
 }
@@ -627,6 +659,10 @@ type GetStocktakeRes interface {
 
 type GetT2ReportRes interface {
 	getT2ReportRes()
+}
+
+type GetTodoRes interface {
+	getTodoRes()
 }
 
 type GetWarehousePickupRes interface {
@@ -799,6 +835,18 @@ type ListCustomerTagsRes interface {
 
 type ListCustomersRes interface {
 	listCustomersRes()
+}
+
+type ListDeletedCustomersRes interface {
+	listDeletedCustomersRes()
+}
+
+type ListDeletedProductsRes interface {
+	listDeletedProductsRes()
+}
+
+type ListDeletedSuppliersRes interface {
+	listDeletedSuppliersRes()
 }
 
 type ListFeedbackRes interface {
@@ -1165,8 +1213,20 @@ type ResolveShipmentCreateRes interface {
 	resolveShipmentCreateRes()
 }
 
+type RestoreCustomerRes interface {
+	restoreCustomerRes()
+}
+
 type RestoreProductImageRes interface {
 	restoreProductImageRes()
+}
+
+type RestoreProductRes interface {
+	restoreProductRes()
+}
+
+type RestoreSupplierRes interface {
+	restoreSupplierRes()
 }
 
 type RetryJobRes interface {

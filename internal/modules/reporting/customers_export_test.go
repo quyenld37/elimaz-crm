@@ -15,7 +15,6 @@ import (
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/reporting"
 	"elimaz.com.vn/crm/internal/platform/config"
-	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/xlsx/xlsxtest"
 	"elimaz.com.vn/crm/internal/testkit"
 )
@@ -418,9 +417,8 @@ func TestMigration0605CustomersView(t *testing.T) {
 	testkit.MigrateBefore(t, ownerURL, "0605")
 	owner := testkit.OpenDB(t, ownerURL)
 	before := testkit.Columns(t, owner, "customer", "customers_v")
-	if _, err := db.Migrate(t.Context(), ownerURL); err != nil {
-		t.Fatalf("migrate 0605: %v", err)
-	}
+	// Chỉ chạy tới hết 0605: mốc sau còn nối cột vào cuối view (0743 nối deleted_at, Task 570).
+	testkit.MigrateBefore(t, ownerURL, "0606")
 	after := testkit.Columns(t, owner, "customer", "customers_v")
 	if len(after) != len(before)+1 || !slices.Equal(after[:len(before)], before) || after[len(before)].Name != "return_rate_bp" {
 		t.Fatalf("cột trước %v, sau %v", before, after)

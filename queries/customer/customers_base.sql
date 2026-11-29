@@ -3,6 +3,7 @@
 
 -- name: GetCustomerBase :one
 SELECT id, root_id, code, full_name, name_search, lifecycle, birthday, level_id, order_count, delivered_count,
-       returned_count, total_spent, last_order_at, stats_updated_at, created_by, created_at, updated_at, version
+       returned_count, total_spent, last_order_at, stats_updated_at, created_by, created_at, updated_at, version,
+       deleted_at
 FROM customer.customers
 WHERE id = @id;

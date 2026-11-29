@@ -199,3 +199,48 @@ type explainNode struct {
 	Relation string        `json:"Relation Name"`
 	Plans    []explainNode `json:"Plans"`
 }
+
+// Kế hoạch của số đếm theo nhãn, bán 30 ngày, ảnh món (Task 576) trên 200.000 đơn: không Seq Scan ord.orders,
+// fulfillment.shipments khi có kỳ (màn đơn luôn gửi kỳ, mặc định 7 ngày) hay chỉ các trạng thái đang xử lý (Việc cần
+// làm); bán 30 ngày đọc đơn theo người bán + ngày; ảnh món chỉ đọc dòng của các đơn trong trang.
+func TestOrderCountPlans(t *testing.T) {
+	app, a, seller, _ := listExplainFixture(t)
+	from, to := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 3, 8, 0, 0, 0, 0, time.UTC)
+	count := func(f queries.OrderFilter) (string, []any) {
+		f.SellerID = seller
+		sql, args, err := queries.OrderCountSQL(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sql, args
+	}
+	type plan struct {
+		name string
+		sql  string
+		args []any
+	}
+	var cases []plan
+	for _, c := range []struct {
+		name string
+		f    queries.OrderFilter
+	}{
+		{"đếm 7 ngày", queries.OrderFilter{CreatedFrom: &from, CreatedTo: &to}},
+		{"đếm 7 ngày, kênh web", queries.OrderFilter{CreatedFrom: &from, CreatedTo: &to, Channels: []string{"web"}}},
+		{"đếm việc chờ (mới)", queries.OrderFilter{Statuses: []string{"new"}}},
+		{"đếm đuôi SĐT", queries.OrderFilter{Search: queries.OrderSearch{PhoneTail: "8765"}}},
+	} {
+		sql, args := count(c.f)
+		cases = append(cases, plan{c.name, sql, args})
+	}
+	cases = append(cases,
+		plan{"bán 30 ngày", queries.ProductSold30SQL, []any{seller, from, from.Add(queries.SoldWindow), []uuid.UUID{uuid.New()}}},
+		plan{"ảnh món", queries.OrderThumbsSQL, []any{seller, []uuid.UUID{uuid.New(), uuid.New()}, queries.MaxThumbs}},
+	)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if seq := seqScans(t, app, a, c.sql, c.args...); slices.Contains(seq, "orders") || slices.Contains(seq, "shipments") {
+				t.Errorf("kế hoạch Seq Scan trên ord.orders hay fulfillment.shipments (bảng Seq Scan: %v)", seq)
+			}
+		})
+	}
+}

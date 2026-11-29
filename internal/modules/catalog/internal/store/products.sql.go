@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -31,6 +32,24 @@ func (q *Queries) BumpProductVersion(ctx context.Context, arg BumpProductVersion
 	var version int64
 	err := row.Scan(&version)
 	return version, err
+}
+
+const deletedProductCode = `-- name: DeletedProductCode :one
+SELECT EXISTS (SELECT 1 FROM catalog.products
+               WHERE seller_id = $1 AND code = $2 AND deleted_at IS NOT NULL)::bool AS held
+`
+
+type DeletedProductCodeParams struct {
+	SellerID uuid.UUID
+	Code     string
+}
+
+// Mã mẫu đang bị một mẫu đã xóa giữ chỗ (tạo mẫu mới trùng → ErrCodeDeleted thay cho ErrCodeTaken).
+func (q *Queries) DeletedProductCode(ctx context.Context, arg DeletedProductCodeParams) (bool, error) {
+	row := q.db.QueryRow(ctx, deletedProductCode, arg.SellerID, arg.Code)
+	var held bool
+	err := row.Scan(&held)
+	return held, err
 }
 
 const getProduct = `-- name: GetProduct :one
@@ -149,6 +168,93 @@ func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) (I
 	return i, err
 }
 
+const listDeletedProducts = `-- name: ListDeletedProducts :many
+SELECT id, code, name, status, version, deleted_at, deleted_by
+FROM catalog.products
+WHERE seller_id = $1 AND deleted_at IS NOT NULL AND purged_at IS NULL
+  AND deleted_at > now() - make_interval(days => $2::int)
+ORDER BY deleted_at DESC, id DESC
+LIMIT $3::int
+`
+
+type ListDeletedProductsParams struct {
+	SellerID uuid.UUID
+	KeepDays int32
+	Lim      int32
+}
+
+type ListDeletedProductsRow struct {
+	ID        uuid.UUID
+	Code      string
+	Name      string
+	Status    string
+	Version   int64
+	DeletedAt pgtype.Timestamptz
+	DeletedBy *uuid.UUID
+}
+
+// "Đã xóa": mẫu xóa trong keep_days ngày gần nhất, chưa dọn, mới xóa trước (index products_deleted); tối đa lim.
+func (q *Queries) ListDeletedProducts(ctx context.Context, arg ListDeletedProductsParams) ([]ListDeletedProductsRow, error) {
+	rows, err := q.db.Query(ctx, listDeletedProducts, arg.SellerID, arg.KeepDays, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDeletedProductsRow{}
+	for rows.Next() {
+		var i ListDeletedProductsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.Status,
+			&i.Version,
+			&i.DeletedAt,
+			&i.DeletedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockDeletedProduct = `-- name: LockDeletedProduct :one
+SELECT id, version, deleted_at, (purged_at IS NOT NULL OR deleted_at <= now() - make_interval(days => $1::int))::bool AS expired
+FROM catalog.products
+WHERE seller_id = $2 AND id = $3 AND deleted_at IS NOT NULL
+FOR UPDATE
+`
+
+type LockDeletedProductParams struct {
+	KeepDays int32
+	SellerID uuid.UUID
+	ID       uuid.UUID
+}
+
+type LockDeletedProductRow struct {
+	ID        uuid.UUID
+	Version   int64
+	DeletedAt pgtype.Timestamptz
+	Expired   bool
+}
+
+// Mẫu trong "Đã xóa" (chưa dọn) để khôi phục; expired: xóa quá keep_days ngày hay đã dọn.
+func (q *Queries) LockDeletedProduct(ctx context.Context, arg LockDeletedProductParams) (LockDeletedProductRow, error) {
+	row := q.db.QueryRow(ctx, lockDeletedProduct, arg.KeepDays, arg.SellerID, arg.ID)
+	var i LockDeletedProductRow
+	err := row.Scan(
+		&i.ID,
+		&i.Version,
+		&i.DeletedAt,
+		&i.Expired,
+	)
+	return i, err
+}
+
 const lockProduct = `-- name: LockProduct :one
 SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm
 FROM catalog.products
@@ -192,6 +298,60 @@ func (q *Queries) LockProduct(ctx context.Context, arg LockProductParams) (LockP
 		&i.HeightMm,
 	)
 	return i, err
+}
+
+const purgeExpiredProducts = `-- name: PurgeExpiredProducts :execrows
+UPDATE catalog.products
+SET purged_at = $1::timestamptz
+WHERE seller_id = ANY($2::uuid[]) AND id IN (
+    SELECT p.id FROM catalog.products AS p
+    WHERE p.seller_id = ANY($2::uuid[]) AND p.deleted_at IS NOT NULL AND p.purged_at IS NULL
+      AND p.deleted_at <= $3::timestamptz
+    ORDER BY p.deleted_at, p.id
+    LIMIT $4::int
+    FOR UPDATE SKIP LOCKED)
+`
+
+type PurgeExpiredProductsParams struct {
+	Now     time.Time
+	Sellers []uuid.UUID
+	Cutoff  time.Time
+	Lim     int32
+}
+
+// Hàm dọn theo tenant: mẫu xóa trước cutoff, chưa dọn, của các người bán sellers, tối đa lim dòng mỗi lần (SKIP LOCKED:
+// không chờ khôi phục đang chạy). Chỉ đặt purged_at; dòng còn cho chứng từ cũ, mã vẫn giữ chỗ (ADR-49 mục 5).
+func (q *Queries) PurgeExpiredProducts(ctx context.Context, arg PurgeExpiredProductsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeExpiredProducts,
+		arg.Now,
+		arg.Sellers,
+		arg.Cutoff,
+		arg.Lim,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const restoreDeletedProduct = `-- name: RestoreDeletedProduct :one
+UPDATE catalog.products
+SET deleted_at = NULL, deleted_by = NULL, version = version + 1, updated_at = now()
+WHERE seller_id = $1 AND id = $2 AND version = $3 AND deleted_at IS NOT NULL AND purged_at IS NULL
+RETURNING version
+`
+
+type RestoreDeletedProductParams struct {
+	SellerID uuid.UUID
+	ID       uuid.UUID
+	Version  int64
+}
+
+func (q *Queries) RestoreDeletedProduct(ctx context.Context, arg RestoreDeletedProductParams) (int64, error) {
+	row := q.db.QueryRow(ctx, restoreDeletedProduct, arg.SellerID, arg.ID, arg.Version)
+	var version int64
+	err := row.Scan(&version)
+	return version, err
 }
 
 const setProductCategory = `-- name: SetProductCategory :one
@@ -246,6 +406,40 @@ func (q *Queries) SetProductMeasure(ctx context.Context, arg SetProductMeasurePa
 		arg.ID,
 	)
 	return err
+}
+
+const softDeleteProduct = `-- name: SoftDeleteProduct :one
+
+UPDATE catalog.products
+SET deleted_at = now(), deleted_by = $1::uuid, version = version + 1, updated_at = now()
+WHERE seller_id = $2 AND id = $3 AND version = $4 AND deleted_at IS NULL
+RETURNING version, deleted_at
+`
+
+type SoftDeleteProductParams struct {
+	DeletedBy *uuid.UUID
+	SellerID  uuid.UUID
+	ID        uuid.UUID
+	Version   int64
+}
+
+type SoftDeleteProductRow struct {
+	Version   int64
+	DeletedAt pgtype.Timestamptz
+}
+
+// Xóa mềm 30 ngày (Task 570 / S1, HV23; ADR-49; migration 0545).
+// Mẫu đang dùng đã khóa (LockProduct) chuyển vào "Đã xóa"; version tăng (Seq của product.updated: website gỡ mẫu).
+func (q *Queries) SoftDeleteProduct(ctx context.Context, arg SoftDeleteProductParams) (SoftDeleteProductRow, error) {
+	row := q.db.QueryRow(ctx, softDeleteProduct,
+		arg.DeletedBy,
+		arg.SellerID,
+		arg.ID,
+		arg.Version,
+	)
+	var i SoftDeleteProductRow
+	err := row.Scan(&i.Version, &i.DeletedAt)
+	return i, err
 }
 
 const updateProduct = `-- name: UpdateProduct :one

@@ -133,7 +133,7 @@ type SendOutcome struct {
 	Status                  OutcomeStatus
 	ExternalID, RecipientID string
 	Reason                  DenyReason
-	Code                    int
+	Code, Subcode           int // mã và subcode lỗi Graph của kênh (0 khi không có)
 	RetryAfter              time.Duration
 	Detail                  string
 }

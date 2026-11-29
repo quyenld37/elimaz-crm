@@ -116,32 +116,36 @@ func (q *Queries) UpdateEditedItems(ctx context.Context, arg UpdateEditedItemsPa
 
 const updateOrderEdit = `-- name: UpdateOrderEdit :one
 UPDATE ord.orders
-SET ship_address         = CASE WHEN $1::boolean THEN $2::jsonb ELSE ship_address END,
-    ship_phone           = CASE WHEN $1::boolean THEN $3::text ELSE ship_phone END,
-    ship_phone_reversed  = CASE WHEN $1::boolean THEN $4::text ELSE ship_phone_reversed END,
-    address_complete     = CASE WHEN $1::boolean THEN $5::boolean ELSE address_complete END,
-    subtotal             = $6,
-    line_discount_total  = $7,
-    order_discount       = $8,
-    coupon_discount      = $9,
-    discount_total       = $10,
-    shipping_fee_charged = $11,
-    grand_total          = $12,
-    cod_amount           = GREATEST($12::bigint - prepaid_total, 0),
-    payment_status       = $13::text,
-    carrier_note         = $14,
-    care_by              = $15::uuid,
-    traffic_source_id    = $16::uuid,
-    discount_approved_by = CASE WHEN $17::boolean THEN $18::uuid
+SET edited_fields        = ARRAY(SELECT DISTINCT f
+                                 FROM unnest(edited_fields || $1::text[]) AS f
+                                 ORDER BY f),
+    ship_address         = CASE WHEN $2::boolean THEN $3::jsonb ELSE ship_address END,
+    ship_phone           = CASE WHEN $2::boolean THEN $4::text ELSE ship_phone END,
+    ship_phone_reversed  = CASE WHEN $2::boolean THEN $5::text ELSE ship_phone_reversed END,
+    address_complete     = CASE WHEN $2::boolean THEN $6::boolean ELSE address_complete END,
+    subtotal             = $7,
+    line_discount_total  = $8,
+    order_discount       = $9,
+    coupon_discount      = $10,
+    discount_total       = $11,
+    shipping_fee_charged = $12,
+    grand_total          = $13,
+    cod_amount           = GREATEST($13::bigint - prepaid_total, 0),
+    payment_status       = $14::text,
+    carrier_note         = $15,
+    care_by              = $16::uuid,
+    traffic_source_id    = $17::uuid,
+    discount_approved_by = CASE WHEN $18::boolean THEN $19::uuid
                                 ELSE discount_approved_by END,
-    discount_approved_at = CASE WHEN $17::boolean THEN $19::timestamptz ELSE discount_approved_at END,
+    discount_approved_at = CASE WHEN $18::boolean THEN $20::timestamptz ELSE discount_approved_at END,
     version              = version + 1,
-    updated_at           = $19::timestamptz
-WHERE seller_id = $20 AND id = $21 AND version = $22
+    updated_at           = $20::timestamptz
+WHERE seller_id = $21 AND id = $22 AND version = $23
 RETURNING version
 `
 
 type UpdateOrderEditParams struct {
+	FieldsEdited       []string
 	SetAddress         bool
 	NewAddress         []byte
 	ShipPhone          string
@@ -169,8 +173,10 @@ type UpdateOrderEditParams struct {
 // Ghi lần sửa khi version còn khớp; trả version mới (không dòng nào → pgx.ErrNoRows). Địa chỉ, người duyệt giảm giá
 // chỉ ghi khi set_address, record_approval; tiền là tổng mới bên gọi tính (pricing.Compute, trigger check_order_totals
 // kiểm lúc commit); COD còn thu = max(grand_total - prepaid_total, 0); payment_status bên gọi tính lại theo tổng mới.
+// edited_fields: hợp các trường đã sửa (tên EditField*), xếp tăng dần, không trùng (luật D4 của tự gửi hãng, Task 581).
 func (q *Queries) UpdateOrderEdit(ctx context.Context, arg UpdateOrderEditParams) (int64, error) {
 	row := q.db.QueryRow(ctx, updateOrderEdit,
+		arg.FieldsEdited,
 		arg.SetAddress,
 		arg.NewAddress,
 		arg.ShipPhone,

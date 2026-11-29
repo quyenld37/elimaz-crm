@@ -65,10 +65,13 @@ func dashboardResponse(r reporting.DashboardReport) (gen.SalesDashboardReport, e
 		ByChannel: make([]gen.SalesDashboardChannelRow, 0, len(r.ByChannel)),
 		ByDay:     make([]gen.SalesDashboardDayRow, 0, len(r.ByDay)),
 	}
-	if r.AvgGoodsAmount == nil {
-		out.AvgGoodsAmount.SetToNull()
-	} else {
-		out.AvgGoodsAmount.SetTo(gen.ReportMoneyOrNull(*r.AvgGoodsAmount))
+	out.AvgGoodsAmount = reportMoneyOrNull(r.AvgGoodsAmount)
+	if p := r.Previous; p != nil {
+		prev, err := dashboardPrevious(*p)
+		if err != nil {
+			return gen.SalesDashboardReport{}, err
+		}
+		out.Previous = gen.NewOptSalesDashboardPrevious(prev)
 	}
 	for _, c := range r.ByChannel {
 		out.ByChannel = append(out.ByChannel, gen.SalesDashboardChannelRow{
@@ -100,4 +103,32 @@ func reportAmounts(a reporting.Amounts) gen.ReportAmounts {
 	return gen.ReportAmounts{
 		Orders: gen.ReportCount(a.Orders), GoodsAmount: gen.Money(a.GoodsAmount), ShippingFeeCharged: gen.Money(a.ShippingFeeCharged),
 	}
+}
+
+// reportMoneyOrNull là số tiền có thể null của hợp đồng (nil → null).
+func reportMoneyOrNull(v *int64) gen.NilReportMoneyOrNull {
+	var out gen.NilReportMoneyOrNull
+	if v == nil {
+		out.SetToNull()
+	} else {
+		out.SetTo(gen.ReportMoneyOrNull(*v))
+	}
+	return out
+}
+
+// dashboardPrevious đổi khối kỳ trước của tổng quan (Task 576) sang kiểu của hợp đồng.
+func dashboardPrevious(p reporting.DashboardPrevious) (gen.SalesDashboardPrevious, error) {
+	from, err := reportDate(p.Period.FromDay)
+	if err != nil {
+		return gen.SalesDashboardPrevious{}, err
+	}
+	to, err := reportDate(p.Period.ToDay)
+	if err != nil {
+		return gen.SalesDashboardPrevious{}, err
+	}
+	return gen.SalesDashboardPrevious{
+		Period: gen.ReportPeriod{From: from, To: to}, Placed: reportAmounts(p.Placed), Active: reportAmounts(p.Active),
+		Cancelled: reportAmounts(p.Cancelled), Delivered: reportAmounts(p.Delivered), Returned: reportAmounts(p.Returned),
+		AvgGoodsAmount: reportMoneyOrNull(p.AvgGoodsAmount),
+	}, nil
 }

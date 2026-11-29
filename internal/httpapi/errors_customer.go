@@ -22,6 +22,7 @@ const (
 	codeImportTooLarge     = "import_too_large"
 	codeImportFileInvalid  = "import_file_invalid"
 	codeInvalidTagRule     = "invalid_tag_rule"
+	codeCustomerDeleted    = "customer_deleted"
 )
 
 // customerError đổi lỗi nghiệp vụ của khách (M2, Task M2-02) sang mã HTTP. ErrNotFound: không có hoặc của tenant khác
@@ -32,6 +33,8 @@ func customerError(err error) (status int, code string, ok bool) {
 		{customer.ErrVersionConflict, http.StatusConflict, codeVersionConflict},
 		{customer.ErrInvalidPhone, http.StatusUnprocessableEntity, codeInvalidPhone},
 		{customer.ErrIdentityTaken, http.StatusConflict, codeIdentityTaken},
+		{customer.ErrCustomerDeleted, http.StatusConflict, codeCustomerDeleted},
+		{customer.ErrRestoreExpired, http.StatusGone, codeRestoreExpired},
 		{customer.ErrWardNotInProvince, http.StatusUnprocessableEntity, codeWardNotInProvince},
 		{customer.ErrUnknownAdminUnit, http.StatusUnprocessableEntity, codeUnknownAdminUnit},
 		{customer.ErrQueryTooShort, http.StatusUnprocessableEntity, codeQueryTooShort},

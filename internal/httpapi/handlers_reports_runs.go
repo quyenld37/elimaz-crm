@@ -307,6 +307,8 @@ func ReportResultJSON(k reporting.Key, p reporting.Params, res any) (json.RawMes
 		v, err = marshalerOf(drilldownOut(res))
 	case reporting.KeyCarriers:
 		v, err = marshalerOf(carriersOut(res))
+	case reporting.KeyDiscounts:
+		v, err = marshalerOf(discountsOut(res))
 	case reporting.KeyBestSellers:
 		bp, ok := p.(*reporting.BestSellersParams)
 		if !ok {
