@@ -170,6 +170,7 @@ const lockRootsAfter = `-- name: LockRootsAfter :many
 SELECT id, tenant_id, order_count, delivered_count, returned_count, total_spent, last_order_at
 FROM customer.customers
 WHERE id = root_id
+  AND deleted_at IS NULL
   AND id > $1
 ORDER BY id
 LIMIT $2

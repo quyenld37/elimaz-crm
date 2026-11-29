@@ -168,6 +168,10 @@ func getOne(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Customer, error) {
 		Birthday: birthdayOf(r.Birthday), Version: r.Version, CreatedAt: r.CreatedAt,
 		Stats: statsOf(r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent, r.LastOrderAt),
 	}
+	if r.DeletedAt.Valid {
+		at := r.DeletedAt.Time
+		c.DeletedAt = &at
+	}
 	return c, nil
 }
 

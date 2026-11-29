@@ -111,9 +111,10 @@ func (q *Queries) InsertMerge(ctx context.Context, arg InsertMergeParams) (Inser
 
 const lockCustomers = `-- name: LockCustomers :many
 
-SELECT id, tenant_id, root_id, do_not_contact, do_not_contact_at
-FROM customer.customers
-WHERE id = ANY ($1::uuid[])
+SELECT c.id, c.tenant_id, c.root_id, c.do_not_contact, c.do_not_contact_at,
+       (to_jsonb(c) ->> 'deleted_at' IS NOT NULL)::bool AS deleted
+FROM customer.customers AS c
+WHERE c.id = ANY ($1::uuid[])
 ORDER BY id
 FOR UPDATE
 `
@@ -124,11 +125,13 @@ type LockCustomersRow struct {
 	RootID         uuid.UUID
 	DoNotContact   bool
 	DoNotContactAt pgtype.Timestamptz
+	Deleted        bool
 }
 
 // Gộp khách và hoàn tác (kế hoạch M2, Task M2-11; 05 mục 1, Q14). Gộp chỉ đổi root_id, không dời dữ liệu. Chạy trong
 // tenancy.WithTenant (RLS lọc tenant). Thứ tự khóa ADR-46 nhóm 5: customers (theo id tăng dần) → customer_merges.
 // Khóa cả tập hồ sơ theo id tăng dần (LockRows chạy trên kết quả đã sắp) và trả gốc đọc dưới khóa.
+// deleted: hồ sơ đã xóa (Task 570): gộp, hoàn tác gộp từ chối.
 func (q *Queries) LockCustomers(ctx context.Context, ids []uuid.UUID) ([]LockCustomersRow, error) {
 	rows, err := q.db.Query(ctx, lockCustomers, ids)
 	if err != nil {
@@ -144,6 +147,7 @@ func (q *Queries) LockCustomers(ctx context.Context, ids []uuid.UUID) ([]LockCus
 			&i.RootID,
 			&i.DoNotContact,
 			&i.DoNotContactAt,
+			&i.Deleted,
 		); err != nil {
 			return nil, err
 		}

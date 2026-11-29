@@ -349,12 +349,24 @@ type DeleteCustomerAddressRes interface {
 	deleteCustomerAddressRes()
 }
 
+type DeleteCustomerRes interface {
+	deleteCustomerRes()
+}
+
 type DeleteProductImageRes interface {
 	deleteProductImageRes()
 }
 
+type DeleteProductRes interface {
+	deleteProductRes()
+}
+
 type DeleteReplyTemplateRes interface {
 	deleteReplyTemplateRes()
+}
+
+type DeleteSupplierRes interface {
+	deleteSupplierRes()
 }
 
 type DeleteWebCampaignRes interface {
@@ -813,6 +825,18 @@ type ListCustomersRes interface {
 	listCustomersRes()
 }
 
+type ListDeletedCustomersRes interface {
+	listDeletedCustomersRes()
+}
+
+type ListDeletedProductsRes interface {
+	listDeletedProductsRes()
+}
+
+type ListDeletedSuppliersRes interface {
+	listDeletedSuppliersRes()
+}
+
 type ListFeedbackRes interface {
 	listFeedbackRes()
 }
@@ -1177,8 +1201,20 @@ type ResolveShipmentCreateRes interface {
 	resolveShipmentCreateRes()
 }
 
+type RestoreCustomerRes interface {
+	restoreCustomerRes()
+}
+
 type RestoreProductImageRes interface {
 	restoreProductImageRes()
+}
+
+type RestoreProductRes interface {
+	restoreProductRes()
+}
+
+type RestoreSupplierRes interface {
+	restoreSupplierRes()
 }
 
 type RetryJobRes interface {

@@ -20,6 +20,8 @@ var (
 	ErrDuplicateOption = errors.New("catalog: mẫu đã có biến thể cùng màu và size")
 	// ErrCodeTaken: mã mẫu đã có ở người bán này.
 	ErrCodeTaken = errors.New("catalog: mã mẫu đã được dùng")
+	// ErrCodeDeleted: mã mẫu đang bị một mẫu đã xóa giữ chỗ (khôi phục mẫu đó hoặc đổi mã; ADR-49 mục 3).
+	ErrCodeDeleted = errors.New("catalog: mã mẫu thuộc mẫu đã xóa")
 	// ErrVersionConflict: version gửi lên khác version hiện tại (người khác vừa sửa).
 	ErrVersionConflict = errors.New("catalog: vừa được người khác sửa")
 	// ErrNotForSale: biến thể có nhưng không bán được (mẫu nháp, mẫu hay biến thể ngừng bán, mẫu đã xóa; KH12).
@@ -49,7 +51,7 @@ var (
 	ErrFileNotReady = errors.New("catalog: tệp chưa sẵn sàng hoặc không phải ảnh sản phẩm")
 	// ErrImportNotReady: bản nhập không ở trạng thái ready (còn kiểm, có lỗi, trùng, đang hay đã áp; Task M1-47b).
 	ErrImportNotReady = errors.New("catalog: bản nhập chưa sẵn sàng để áp")
-	// ErrRestoreExpired: ảnh đã xóa quá RestoreDays ngày, không khôi phục được (TP06).
+	// ErrRestoreExpired: ảnh hay mẫu đã xóa quá RestoreDays ngày (hay đã dọn), không khôi phục được (TP06, ADR-49).
 	ErrRestoreExpired = errors.New("catalog: quá hạn khôi phục")
 	// ErrInvalidArticle: bài viết sai lược đồ hay vượt giới hạn (cùng giá trị với lỗi của gói article).
 	ErrInvalidArticle = article.ErrInvalid

@@ -52,6 +52,7 @@ const (
 	codeUnsupportedMedia       = "unsupported_media_type"
 	// Nhiều vùng cùng dùng.
 	codeVersionConflict     = "version_conflict"
+	codeRestoreExpired      = "restore_expired" // ảnh, mẫu, khách, nhà cung cấp đã xóa quá 30 ngày (Task 570)
 	codeInvalidInput        = "invalid_input"
 	codeCodeTaken           = "code_taken"
 	codeAlreadyExists       = "already_exists"

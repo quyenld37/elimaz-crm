@@ -2881,6 +2881,29 @@ export type CustomerTagList = {
 };
 
 /**
+ * Xóa hay khôi phục khi version còn khớp (khách — version của hồ sơ gốc)
+ */
+export type SoftDeleteRequest = {
+    version: number;
+};
+
+/**
+ * Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil
+ */
+export type DeletedItem = {
+    id: string;
+    /**
+     * Mã mẫu hay mã khách (nhà cung cấp không có)
+     */
+    code?: string;
+    name: string;
+    version: number;
+    deletedAt: string;
+    restoreUntil: string;
+    deletedBy?: string;
+};
+
+/**
  * Hồ sơ theo gốc (id là gốc); chỉ số chỉ đúng ở gốc
  */
 export type Customer = {
@@ -2893,6 +2916,10 @@ export type Customer = {
     fullName: string;
     lifecycle: 'lead' | 'customer';
     birthday?: string;
+    /**
+     * Có khi nhóm đang ở "Đã xóa" (Task 570); hồ sơ vẫn đọc được, không sửa được
+     */
+    deletedAt?: string;
     stats: CustomerStats;
     /**
      * Mọi hồ sơ trong nhóm (gồm gốc)
@@ -8522,6 +8549,97 @@ export type ReorderProductImagesResponses = {
 
 export type ReorderProductImagesResponse = ReorderProductImagesResponses[keyof ReorderProductImagesResponses];
 
+export type DeleteProductData = {
+    body: SoftDeleteRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/catalog/products/{id}/delete';
+};
+
+export type DeleteProductErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteProductError = DeleteProductErrors[keyof DeleteProductErrors];
+
+export type DeleteProductResponses = {
+    /**
+     * Mẫu vừa xóa
+     */
+    200: DeletedItem;
+};
+
+export type DeleteProductResponse = DeleteProductResponses[keyof DeleteProductResponses];
+
+export type RestoreProductData = {
+    body: SoftDeleteRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/catalog/products/{id}/restore';
+};
+
+export type RestoreProductErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RestoreProductError = RestoreProductErrors[keyof RestoreProductErrors];
+
+export type RestoreProductResponses = {
+    /**
+     * Mẫu sau khi khôi phục
+     */
+    200: Product;
+};
+
+export type RestoreProductResponse = RestoreProductResponses[keyof RestoreProductResponses];
+
+export type ListDeletedProductsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/catalog/deleted-products';
+};
+
+export type ListDeletedProductsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListDeletedProductsError = ListDeletedProductsErrors[keyof ListDeletedProductsErrors];
+
+export type ListDeletedProductsResponses = {
+    /**
+     * Mục trong "Đã xóa", mới xóa trước (tối đa 200)
+     */
+    200: Array<DeletedItem>;
+};
+
+export type ListDeletedProductsResponse = ListDeletedProductsResponses[keyof ListDeletedProductsResponses];
+
 export type DeleteProductImageData = {
     body?: never;
     headers: {
@@ -9247,6 +9365,97 @@ export type UpdateSupplierResponses = {
 };
 
 export type UpdateSupplierResponse = UpdateSupplierResponses[keyof UpdateSupplierResponses];
+
+export type DeleteSupplierData = {
+    body: SoftDeleteRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/inventory/suppliers/{id}/delete';
+};
+
+export type DeleteSupplierErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteSupplierError = DeleteSupplierErrors[keyof DeleteSupplierErrors];
+
+export type DeleteSupplierResponses = {
+    /**
+     * Nhà cung cấp vừa xóa
+     */
+    200: DeletedItem;
+};
+
+export type DeleteSupplierResponse = DeleteSupplierResponses[keyof DeleteSupplierResponses];
+
+export type RestoreSupplierData = {
+    body: SoftDeleteRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/inventory/suppliers/{id}/restore';
+};
+
+export type RestoreSupplierErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RestoreSupplierError = RestoreSupplierErrors[keyof RestoreSupplierErrors];
+
+export type RestoreSupplierResponses = {
+    /**
+     * Nhà cung cấp sau khi khôi phục
+     */
+    200: Supplier;
+};
+
+export type RestoreSupplierResponse = RestoreSupplierResponses[keyof RestoreSupplierResponses];
+
+export type ListDeletedSuppliersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/inventory/deleted-suppliers';
+};
+
+export type ListDeletedSuppliersErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListDeletedSuppliersError = ListDeletedSuppliersErrors[keyof ListDeletedSuppliersErrors];
+
+export type ListDeletedSuppliersResponses = {
+    /**
+     * Mục trong "Đã xóa", mới xóa trước (tối đa 200)
+     */
+    200: Array<DeletedItem>;
+};
+
+export type ListDeletedSuppliersResponse = ListDeletedSuppliersResponses[keyof ListDeletedSuppliersResponses];
 
 export type ListWarehousesData = {
     body?: never;
@@ -10049,6 +10258,97 @@ export type CountCustomersResponses = {
 };
 
 export type CountCustomersResponse = CountCustomersResponses[keyof CountCustomersResponses];
+
+export type DeleteCustomerData = {
+    body: SoftDeleteRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}/delete';
+};
+
+export type DeleteCustomerErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteCustomerError = DeleteCustomerErrors[keyof DeleteCustomerErrors];
+
+export type DeleteCustomerResponses = {
+    /**
+     * Nhóm khách vừa xóa (theo gốc)
+     */
+    200: DeletedItem;
+};
+
+export type DeleteCustomerResponse = DeleteCustomerResponses[keyof DeleteCustomerResponses];
+
+export type RestoreCustomerData = {
+    body: SoftDeleteRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}/restore';
+};
+
+export type RestoreCustomerErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RestoreCustomerError = RestoreCustomerErrors[keyof RestoreCustomerErrors];
+
+export type RestoreCustomerResponses = {
+    /**
+     * Hồ sơ sau khi khôi phục
+     */
+    200: Customer;
+};
+
+export type RestoreCustomerResponse = RestoreCustomerResponses[keyof RestoreCustomerResponses];
+
+export type ListDeletedCustomersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/deleted-customers';
+};
+
+export type ListDeletedCustomersErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListDeletedCustomersError = ListDeletedCustomersErrors[keyof ListDeletedCustomersErrors];
+
+export type ListDeletedCustomersResponses = {
+    /**
+     * Mục trong "Đã xóa", mới xóa trước (tối đa 200)
+     */
+    200: Array<DeletedItem>;
+};
+
+export type ListDeletedCustomersResponse = ListDeletedCustomersResponses[keyof ListDeletedCustomersResponses];
 
 export type GetCustomerData = {
     body?: never;
