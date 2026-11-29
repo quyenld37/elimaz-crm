@@ -242,8 +242,14 @@ func (c *reportsRun) scenario() (p1, p2 uuid.UUID) {
 	c.advance(t2, fake.RawReturning)
 	c.shipmentIs(s2, "returning")
 	c.advance(t2, fake.RawReturned)
-	c.shipmentIs(s2, "returned")
+	// Q-9 (M3, gộp sau Task 242): hãng báo "đã hoàn" chỉ ghi mốc, vận đơn vẫn returning tới khi kho nhận (TD02); như
+	// TestM3FullFlow_CarrierReturn (Task 527).
+	waitFor(c.t, stepBudget, "mốc hãng báo đã hoàn", func() bool {
+		return c.count(`SELECT count(*) FROM fulfillment.shipments WHERE id = $1 AND status = 'returning'
+			AND carrier_reported_returned_at IS NOT NULL`, s2) == 1
+	})
 	c.receiveReturn(o2, s2)
+	c.shipmentIs(s2, "returned")
 
 	// O3: facebook P2, 1 × áo A-M, miễn ship: vận đơn đầu hủy trước khi lấy (đổi hãng), vận đơn sau hãng đã lấy.
 	o3 := c.create(orderSpec{
