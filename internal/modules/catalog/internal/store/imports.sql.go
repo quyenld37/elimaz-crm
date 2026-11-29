@@ -260,6 +260,39 @@ func (q *Queries) InsertImport(ctx context.Context, arg InsertImportParams) (Ins
 	return i, err
 }
 
+const listDeletedProductCodes = `-- name: ListDeletedProductCodes :many
+SELECT p.code
+FROM catalog.products AS p
+WHERE p.seller_id = $1 AND p.code = ANY($2::text[]) AND p.deleted_at IS NOT NULL
+`
+
+type ListDeletedProductCodesParams struct {
+	SellerID uuid.UUID
+	Codes    []string
+}
+
+// Mã mẫu có trong tệp nhập (codes) đang bị một mẫu đã xóa mềm của người bán giữ chỗ, kể cả đã dọn (ADR-49 mục 3,
+// QĐ-570-1; Task 588: báo lỗi dòng ngay lúc kiểm).
+func (q *Queries) ListDeletedProductCodes(ctx context.Context, arg ListDeletedProductCodesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listDeletedProductCodes, arg.SellerID, arg.Codes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var code string
+		if err := rows.Scan(&code); err != nil {
+			return nil, err
+		}
+		items = append(items, code)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVariantSKUsByBarcodes = `-- name: ListVariantSKUsByBarcodes :many
 SELECT v.barcode, v.sku
 FROM catalog.variants AS v
@@ -348,7 +381,7 @@ func (q *Queries) ListVariantsByProductCodes(ctx context.Context, arg ListVarian
 
 const listVariantsBySKUs = `-- name: ListVariantsBySKUs :many
 SELECT v.id, v.product_id, p.code AS product_code, v.version, v.sku, v.barcode, v.color, v.color_hex, v.size, v.price,
-       v.cost_price
+       v.cost_price, (p.deleted_at IS NOT NULL)::bool AS product_deleted
 FROM catalog.variants AS v
 JOIN catalog.products AS p ON p.id = v.product_id AND p.seller_id = v.seller_id
 WHERE v.seller_id = $1 AND v.sku = ANY($2::text[])
@@ -360,20 +393,22 @@ type ListVariantsBySKUsParams struct {
 }
 
 type ListVariantsBySKUsRow struct {
-	ID          uuid.UUID
-	ProductID   uuid.UUID
-	ProductCode string
-	Version     int64
-	Sku         string
-	Barcode     string
-	Color       string
-	ColorHex    pgtype.Text
-	Size        string
-	Price       int64
-	CostPrice   *int64
+	ID             uuid.UUID
+	ProductID      uuid.UUID
+	ProductCode    string
+	Version        int64
+	Sku            string
+	Barcode        string
+	Color          string
+	ColorHex       pgtype.Text
+	Size           string
+	Price          int64
+	CostPrice      *int64
+	ProductDeleted bool
 }
 
-// Biến thể có sẵn của người bán theo SKU (chỉ SKU có trong tệp nhập), kèm mã mẫu.
+// Biến thể có sẵn của người bán theo SKU (chỉ SKU có trong tệp nhập), kèm mã mẫu và mẫu đã xóa mềm chưa (Task 588:
+// SKU của mẫu đã xóa là lỗi dòng, không sửa biến thể của mẫu đang ẩn).
 func (q *Queries) ListVariantsBySKUs(ctx context.Context, arg ListVariantsBySKUsParams) ([]ListVariantsBySKUsRow, error) {
 	rows, err := q.db.Query(ctx, listVariantsBySKUs, arg.SellerID, arg.Skus)
 	if err != nil {
@@ -395,6 +430,7 @@ func (q *Queries) ListVariantsBySKUs(ctx context.Context, arg ListVariantsBySKUs
 			&i.Size,
 			&i.Price,
 			&i.CostPrice,
+			&i.ProductDeleted,
 		); err != nil {
 			return nil, err
 		}

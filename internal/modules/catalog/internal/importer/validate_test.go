@@ -538,3 +538,66 @@ func TestMeasureMmFromCm_RoundTrip(t *testing.T) {
 		}
 	}
 }
+
+// Task 588: tệp chạm mẫu đã xóa mềm không bao giờ ra kế hoạch. SKU thuộc mẫu đã xóa (cùng mã hay mã khác) → lỗi SKU
+// product_deleted; mã mẫu của mẫu đã xóa (SKU mới) → lỗi Mã mẫu product_deleted ở dòng đầu của mẫu; mẫu chưa xóa vẫn
+// sửa được như cũ.
+func TestValidate_DeletedProduct(t *testing.T) {
+	t.Parallel()
+	deletedID, liveID := uuid.New(), uuid.New()
+	refs := func() importer.Refs {
+		return importer.Refs{
+			ExistingSKUs: map[string]importer.ExistingVariant{
+				"AO01-2": {
+					ID: uuid.New(), ProductID: deletedID, ProductCode: "AO01", Version: 1, Color: "Trắng", Size: "M",
+					Price: 350000, ProductDeleted: true,
+				},
+				"VAY09-1": {
+					ID: uuid.New(), ProductID: liveID, ProductCode: "VAY09", Version: 1, Color: "Trắng", Size: "M",
+					Price: 350000,
+				},
+			},
+			DeletedCodes: map[string]bool{"AO01": true},
+		}
+	}
+	for name, c := range map[string]struct {
+		rows []xlsx.Row
+		want []string
+	}{
+		"SKU của mẫu đã xóa, cùng mã mẫu": {
+			rows: []xlsx.Row{row(2, map[string]string{"SKU*": "ao01-2", "Giá bán*": "390000"})},
+			want: []string{"2:Mã mẫu*:product_deleted", "2:SKU*:product_deleted"},
+		},
+		"SKU của mẫu đã xóa, mã mẫu khác": {
+			rows: []xlsx.Row{row(2, map[string]string{"Mã mẫu*": "VAY09", "SKU*": "AO01-2", "Size*": "S"})},
+			want: []string{"2:SKU*:product_deleted"},
+		},
+		"mã mẫu đã xóa, SKU mới: báo một lần ở dòng đầu của mẫu": {
+			rows: []xlsx.Row{row(3, map[string]string{"SKU*": "AO01-NEW"}), row(4, map[string]string{"SKU*": "AO01-NEW2", "Size*": "L"})},
+			want: []string{"3:Mã mẫu*:product_deleted"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			plan, errs := importer.Validate(c.rows, refs())
+			if !slices.Equal(codes(errs), c.want) || len(plan.Products) != 0 {
+				t.Fatalf("lỗi %v, mong %v (plan %d mẫu)", codes(errs), c.want, len(plan.Products))
+			}
+			for _, e := range errs {
+				if !strings.Contains(e.Message, "đã xóa") || !strings.Contains(e.Message, "khôi phục") {
+					t.Fatalf("lời báo %q phải nói mẫu đã xóa và cách khôi phục", e.Message)
+				}
+			}
+		})
+	}
+	t.Run("mẫu chưa xóa vẫn sửa được", func(t *testing.T) {
+		t.Parallel()
+		plan, errs := importer.Validate([]xlsx.Row{row(2, map[string]string{
+			"Mã mẫu*": "VAY09", "SKU*": "VAY09-1",
+			"Giá bán*": "390000",
+		})}, refs())
+		if len(errs) != 0 || len(plan.Products) != 1 || plan.Products[0].Variants[0].Action != importer.ActionUpdate {
+			t.Fatalf("lỗi %v, plan %+v", codes(errs), plan)
+		}
+	})
+}
