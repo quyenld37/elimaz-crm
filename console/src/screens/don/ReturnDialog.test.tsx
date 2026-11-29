@@ -129,7 +129,7 @@ describe("Hộp thoại Trả/đổi", () => {
     expect(within(dlg).getByText(/9 ngày trước/)).toBeTruthy();
     const rowA = within(dlg).getByRole("row", { name: /DAM0123-BE-M/ });
     fireEvent.click(within(rowA).getByRole("checkbox"));
-    expect(within(rowA).getByText("620.000 ₫")).toBeTruthy();
+    expect(within(rowA).getByText("620.000 đ")).toBeTruthy();
     expect(within(dlg).getByText(/Tổng:/).textContent).toContain("620.000 ₫");
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Lý do trả" }), { target: { value: "Không vừa size" } });
     fake.replies.push({

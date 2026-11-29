@@ -64257,6 +64257,12 @@ func (s *OrderListItem) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CancelReason.Set {
+			e.FieldStart("cancelReason")
+			s.CancelReason.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("customerId")
 		json.EncodeUUID(e, s.CustomerId)
 	}
@@ -64344,28 +64350,29 @@ func (s *OrderListItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOrderListItem = [21]string{
+var jsonFieldsNameOfOrderListItem = [22]string{
 	0:  "id",
 	1:  "code",
 	2:  "label",
 	3:  "status",
 	4:  "pendingReason",
-	5:  "customerId",
-	6:  "customerName",
-	7:  "shipPhone",
-	8:  "grandTotal",
-	9:  "codAmount",
-	10: "itemCount",
-	11: "channel",
-	12: "trafficSourceId",
-	13: "careBy",
-	14: "createdAt",
-	15: "duplicateSuspect",
-	16: "packingStatus",
-	17: "shipment",
-	18: "cod",
-	19: "lineCount",
-	20: "thumbnails",
+	5:  "cancelReason",
+	6:  "customerId",
+	7:  "customerName",
+	8:  "shipPhone",
+	9:  "grandTotal",
+	10: "codAmount",
+	11: "itemCount",
+	12: "channel",
+	13: "trafficSourceId",
+	14: "careBy",
+	15: "createdAt",
+	16: "duplicateSuspect",
+	17: "packingStatus",
+	18: "shipment",
+	19: "cod",
+	20: "lineCount",
+	21: "thumbnails",
 }
 
 // Decode decodes OrderListItem from json.
@@ -64431,8 +64438,18 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"pendingReason\"")
 			}
+		case "cancelReason":
+			if err := func() error {
+				s.CancelReason.Reset()
+				if err := s.CancelReason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cancelReason\"")
+			}
 		case "customerId":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeUUID(d)
 				s.CustomerId = v
@@ -64444,7 +64461,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"customerId\"")
 			}
 		case "customerName":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.CustomerName = string(v)
@@ -64466,7 +64483,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"shipPhone\"")
 			}
 		case "grandTotal":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.GrandTotal.Decode(d); err != nil {
 					return err
@@ -64476,7 +64493,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"grandTotal\"")
 			}
 		case "codAmount":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.CodAmount.Decode(d); err != nil {
 					return err
@@ -64486,7 +64503,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"codAmount\"")
 			}
 		case "itemCount":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int32()
 				s.ItemCount = int32(v)
@@ -64528,7 +64545,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"careBy\"")
 			}
 		case "createdAt":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -64540,7 +64557,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"createdAt\"")
 			}
 		case "duplicateSuspect":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := d.Bool()
 				s.DuplicateSuspect = bool(v)
@@ -64618,9 +64635,9 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [3]uint8{
-		0b01101111,
-		0b11000111,
-		0b00000000,
+		0b11001111,
+		0b10001110,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

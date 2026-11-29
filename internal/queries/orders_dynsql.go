@@ -116,6 +116,8 @@ type OrderListRow struct {
 	DuplicateSuspect      bool
 	Shipment              *OrderShipment
 	COD                   *OrderCOD
+	// CancelReason là lý do hủy (Q18) của đơn cancelled, cancel_requested; rỗng khi không có.
+	CancelReason string
 }
 
 // LogValue chỉ ghi mã đơn (không tên khách, SĐT).
@@ -161,14 +163,16 @@ func scanOrderListRow(r pgx.CollectableRow) (OrderListRow, error) {
 		stuck, printed                             pgtype.Timestamptz
 		review                                     pgtype.Bool
 		toCollect, holding, received               pgtype.Int8
+		cancelReason                               pgtype.Text
 	)
 	if err := r.Scan(&o.ID, &o.Code, &o.Status, &o.PendingReason, &o.PackingStatus, &o.CustomerRootID, &o.CustomerName,
 		&o.ShipPhone, &o.GrandTotal, &o.CodAmount, &items, &o.Channel, &o.TrafficSource, &o.CareBy, &o.CreatedAt,
 		&o.DuplicateSuspect, &shipID, &code, &carrier, &tracking, &status, &sub, &stuck, &review,
-		&toCollect, &holding, &received, &accountID, &mode, &printed); err != nil {
+		&toCollect, &holding, &received, &accountID, &mode, &printed, &cancelReason); err != nil {
 		return OrderListRow{}, err //nolint:wrapcheck // bên gọi bọc
 	}
 	o.ItemCount = int(items)
+	o.CancelReason = cancelReason.String
 	axes := orderview.Axes{Status: o.Status, PendingReason: o.PendingReason, PackingStatus: o.PackingStatus}
 	if shipID.Valid {
 		o.Shipment = &OrderShipment{
@@ -404,7 +408,8 @@ const orderListSelect = `SELECT o.id, o.code, o.status, o.pending_reason, o.pack
                  WHERE i.tenant_id = o.tenant_id AND i.seller_id = o.seller_id AND i.order_id = o.id), 0)::bigint,
        o.channel, o.traffic_source_id, o.care_by, o.created_at, o.duplicate_suspect,
        s.id, s.code, s.carrier_key, s.tracking_code, s.status, s.sub_status, s.stuck_since, s.needs_review,
-       cod.to_collect, cod.carrier_holding, cod.shop_received, s.carrier_account_id, s.mode, s.label_printed_at
+       cod.to_collect, cod.carrier_holding, cod.shop_received, s.carrier_account_id, s.mode, s.label_printed_at,
+       o.cancel_reason
 FROM ord.orders_v AS o
 JOIN customer.customers_v AS c ON c.id = o.customer_id
 JOIN customer.customers_v AS r ON r.id = c.root_id

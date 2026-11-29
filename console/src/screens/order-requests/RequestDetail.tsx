@@ -6,6 +6,7 @@ import { Link, useParams } from "react-router";
 import type { Order, OrderRequest } from "../../api";
 import { errorMessage } from "../../app/errors";
 import { shortTime } from "../../app/time";
+import { Button, DataTable, Notice, StatusChip } from "../../ui";
 import { formatMoney } from "../products/productRules";
 import { useRequest, useRequestOrder, usePerms } from "./requestData";
 import {
@@ -15,7 +16,7 @@ import {
   lineReasonText,
   reasonText,
   safeImageUrl,
-  statusChip,
+  statusTone,
 } from "./requestRules";
 import { History } from "./History";
 import { StatusPanel } from "./StatusPanel";
@@ -65,42 +66,44 @@ function Lines({ r }: { r: OrderRequest }) {
   return (
     <section className="card">
       <h2>{exchange ? "Món khách muốn đổi" : "Món trong yêu cầu"}</h2>
-      <div className="tbl-frame">
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th>Món đã mua</th>
-              <th>SL</th>
-              <th>Lý do</th>
-              {exchange && <th>Muốn đổi sang</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {r.lines.map((l) => (
-              <tr key={l.variantId}>
-                <td className="lead">
-                  <div className="rq-sp">
-                    <span className="wrap-any">{l.name ?? "Biến thể"}</span>
-                    {l.sku !== undefined && <span className="small muted num">{l.sku}</span>}
-                  </div>
-                </td>
-                <td data-label="SL" className="num">
-                  {l.qty}
-                </td>
-                <td data-label="Lý do">
-                  <div className="rq-sp">
-                    <span>{lineReasonText(l.reason)}</span>
-                    {l.note !== undefined && l.note !== "" && <span className="small muted wrap-any">{l.note}</span>}
-                  </div>
-                </td>
-                {exchange && (
-                  <td data-label="Muốn đổi sang">
-                    {l.wantVariantId === undefined || l.wantVariantId === l.variantId ? (
+      <DataTable<OrderRequest["lines"][number]>
+        caption={exchange ? "Món khách muốn đổi" : "Món trong yêu cầu"}
+        rows={r.lines}
+        rowKey={(l) => l.variantId}
+        columns={[
+          {
+            key: "item",
+            header: "Món đã mua",
+            cell: (l) => (
+              <span className="rq-sp">
+                <span className="wrap-any">{l.name ?? "Biến thể"}</span>
+                {l.sku !== undefined && <span className="small muted num">{l.sku}</span>}
+              </span>
+            ),
+          },
+          { key: "qty", header: "SL", cell: (l) => <span className="num">{l.qty}</span> },
+          {
+            key: "reason",
+            header: "Lý do",
+            cell: (l) => (
+              <span className="rq-sp">
+                <span>{lineReasonText(l.reason)}</span>
+                {l.note !== undefined && l.note !== "" && <span className="small muted wrap-any">{l.note}</span>}
+              </span>
+            ),
+          },
+          ...(exchange
+            ? [
+                {
+                  key: "want",
+                  header: "Muốn đổi sang",
+                  cell: (l: OrderRequest["lines"][number]) =>
+                    l.wantVariantId === undefined || l.wantVariantId === l.variantId ? (
                       <span className="muted">Cùng biến thể</span>
                     ) : l.want === undefined ? (
                       <span>Biến thể khác (không còn trong danh mục)</span>
                     ) : (
-                      <div className="rq-sp">
+                      <span className="rq-sp">
                         <span className="wrap-any">{`${l.want.color} / ${l.want.size}`}</span>
                         <span className="small muted num">{l.want.sku}</span>
                         {l.want.available !== undefined && l.want.warehouseName !== undefined && (
@@ -110,15 +113,13 @@ function Lines({ r }: { r: OrderRequest }) {
                               : `hết ở ${l.want.warehouseName}`}
                           </span>
                         )}
-                      </div>
-                    )}
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                      </span>
+                    ),
+                },
+              ]
+            : []),
+        ]}
+      />
     </section>
   );
 }
@@ -136,7 +137,7 @@ function Photos({ r }: { r: OrderRequest }) {
               <div key={f.fileId} className="img-tile">
                 <div className="img-ph">{`Ảnh ${String(i + 1)}`}</div>
                 <div className="img-b">
-                  <a className="btn btn-quiet" href={url} target="_blank" rel="noopener noreferrer">
+                  <a className="ui-btn ui-btn-text ui-btn-sm" href={url} target="_blank" rel="noopener noreferrer">
                     Mở ảnh
                   </a>
                   <span className="xs muted">Mở ở tab mới · link có hạn 10 phút</span>
@@ -172,22 +173,21 @@ function StateBox({ r, o, canOrder }: { r: OrderRequest; o: Order | undefined; c
   return (
     <>
       {r.status === "cancelled" && (
-        <div className="box box-info">
-          <b>Khách đã rút yêu cầu trên website</b>
-          {r.resolvedAt === undefined ? "" : ` lúc ${shortTime(r.resolvedAt)}`}. Không cần xử lý.
-        </div>
+        <Notice tone="info" title="Khách đã rút yêu cầu trên website">
+          {r.resolvedAt === undefined ? "" : `lúc ${shortTime(r.resolvedAt)}`}. Không cần xử lý.
+        </Notice>
       )}
       {(r.status === "resolved" || r.status === "rejected") && (
-        <div className="box box-info wrap-any">
-          <b>Yêu cầu đã đóng.</b>
+        <Notice tone="info" title="Yêu cầu đã đóng.">
           {r.resolvedAt === undefined ? "" : ` ${STATUS_TEXT[r.status]} lúc ${shortTime(r.resolvedAt)}.`}
-          {r.outcome?.reason !== undefined && ` Lý do khách thấy: "${r.outcome.reason}"`}
+          {r.outcome?.reason !== undefined && (
+            <span className="wrap-any">{` Lý do khách thấy: "${r.outcome.reason}"`}</span>
+          )}
           {r.outcome?.trackingCode !== undefined && ` Mã vận đơn đơn đổi: ${r.outcome.trackingCode}.`}
-        </div>
+        </Notice>
       )}
       {r.shipBack !== undefined && (
-        <div className="box box-info stack-sm">
-          <b>Khách gửi hàng về</b>
+        <Notice tone="info" title="Khách gửi hàng về">
           <dl className="kv">
             <dt>Địa chỉ</dt>
             <dd className="wrap-any">{r.shipBack.address}</dd>
@@ -196,7 +196,7 @@ function StateBox({ r, o, canOrder }: { r: OrderRequest; o: Order | undefined; c
             <dt>Gửi trước</dt>
             <dd className="num">{shortTime(r.shipBack.deadline)}</dd>
           </dl>
-        </div>
+        </Notice>
       )}
       {shippedCancel && (
         <section className="card">
@@ -206,9 +206,9 @@ function StateBox({ r, o, canOrder }: { r: OrderRequest; o: Order | undefined; c
           </p>
           {canOrder && (
             <div className="acts">
-              <Link className="btn btn-dark" to={`/don/${r.orderId}`}>
+              <Button variant="primary" to={`/don/${r.orderId}`}>
                 Mở đơn để hủy vận đơn
-              </Link>
+              </Button>
             </div>
           )}
           <p className="hint">
@@ -236,15 +236,13 @@ function Body({ r, perms }: { r: OrderRequest; perms: ReturnType<typeof usePerms
         <div className="grow">
           <div className="row">
             <h1>{`${KIND_TITLE[r.kind]} ${r.ref}`}</h1>
-            <span className={statusChip(r.status)}>{STATUS_TEXT[r.status]}</span>
+            <StatusChip tone={statusTone(r.status)}>{STATUS_TEXT[r.status]}</StatusChip>
           </div>
           <p className="sub">{`Gửi từ website lúc ${shortTime(r.createdAt)} · cập nhật ${shortTime(r.updatedAt)}`}</p>
         </div>
         {canOrder && (
           <div className="row">
-            <Link className="btn btn-line" to={`/don/${r.orderId}`}>
-              {`Mở đơn ${r.orderCode}`}
-            </Link>
+            <Button to={`/don/${r.orderId}`}>{`Mở đơn ${r.orderCode}`}</Button>
           </div>
         )}
       </header>
@@ -280,15 +278,9 @@ export function RequestDetail() {
   const perms = usePerms();
   if (q.isError) {
     return (
-      <div className="box box-err stack-sm">
-        <b>Chưa tải được yêu cầu.</b>
-        <p>{errorMessage(q.error)}</p>
-        <div>
-          <Link className="btn btn-line" to="/don/yeu-cau">
-            Về danh sách yêu cầu
-          </Link>
-        </div>
-      </div>
+      <Notice tone="err" title="Chưa tải được yêu cầu.">
+        {errorMessage(q.error)} <Button to="/don/yeu-cau">Về danh sách yêu cầu</Button>
+      </Notice>
     );
   }
   // Chờ cả quyền: không vẽ tạm như "chỉ xem" rồi mới hiện thẻ xử lý.

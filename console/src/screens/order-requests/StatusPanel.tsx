@@ -12,7 +12,7 @@ import {
 } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Dialog } from "../staff/staffData";
+import { Button, Dialog, Notice } from "../../ui";
 import { headers, reloadRequests } from "./requestData";
 import {
   MSG_MAX,
@@ -89,22 +89,23 @@ function StatusDialog(o: {
         : trackLen > TRACKING_MAX;
   return (
     <Dialog
+      open
+      busy={o.pending}
       title={DIALOG_TITLE[status]}
-      closeButton
       onClose={o.onClose}
       footer={
         <>
-          <button type="button" className="btn btn-quiet" onClick={o.onClose}>
+          <Button variant="text" onClick={o.onClose}>
             Đóng
-          </button>
-          <button
-            type="button"
-            className={status === "rejected" ? "btn btn-danger" : "btn btn-dark"}
-            disabled={invalid || o.pending}
+          </Button>
+          <Button
+            variant={status === "rejected" ? "danger" : "primary"}
+            loading={o.pending}
+            disabled={invalid}
             onClick={o.onGo}
           >
             {DIALOG_GO[status]}
-          </button>
+          </Button>
         </>
       }
     >
@@ -166,7 +167,7 @@ function StatusDialog(o: {
           </Field>
         </>
       )}
-      {o.error !== null && <div className="box box-err">{o.error}</div>}
+      {o.error !== null && <Notice tone="err">{o.error}</Notice>}
     </Dialog>
   );
 }
@@ -300,21 +301,18 @@ export function StatusPanel(o: { r: OrderRequest; busy: boolean; onPending: (p: 
     <section className="card">
       <h2>Xử lý yêu cầu</h2>
       {conflict && (
-        <div className="box box-err stack-sm">
-          <b>Yêu cầu vừa được người khác đổi trạng thái.</b>
-          <p>{`Đã tải lại: yêu cầu giờ là "${STATUS_TEXT[r.status]}". Chữ bạn đang gõ vẫn giữ trong ô; xem lại rồi lưu.`}</p>
-          <div>
-            <button
-              type="button"
-              className="btn btn-line"
-              onClick={() => {
-                setConflict(false);
-              }}
-            >
-              Đã hiểu
-            </button>
-          </div>
-        </div>
+        <Notice
+          tone="err"
+          title="Yêu cầu vừa được người khác đổi trạng thái."
+          action={{
+            label: "Đã hiểu",
+            onClick: () => {
+              setConflict(false);
+            },
+          }}
+        >
+          {`Đã tải lại: yêu cầu giờ là "${STATUS_TEXT[r.status]}". Chữ bạn đang gõ vẫn giữ trong ô; xem lại rồi lưu.`}
+        </Notice>
       )}
       <Field label="Trạng thái tiếp theo">
         <span className="select-wrap">
@@ -360,12 +358,12 @@ export function StatusPanel(o: { r: OrderRequest; busy: boolean; onPending: (p: 
           />
         </Field>
       )}
-      {open === null && write.message !== null && <div className="box box-err">{write.message}</div>}
+      {open === null && write.message !== null && <Notice tone="err">{write.message}</Notice>}
       <div className="savebar">
         <span className="xs muted grow">Thay đổi được ghi vào nhật ký thao tác.</span>
-        <button type="button" className="btn btn-dark" disabled={!canSave} onClick={onSave}>
+        <Button variant="primary" disabled={!canSave} onClick={onSave}>
           Lưu xử lý
-        </button>
+        </Button>
       </div>
       {open !== null && (
         <StatusDialog

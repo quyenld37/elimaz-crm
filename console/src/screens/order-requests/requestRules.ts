@@ -3,6 +3,7 @@
 // chọn nút — máy chủ vẫn kiểm (422 invalid_transition); kiểm ô nhập theo đúng giới hạn của máy chủ.
 import type { OrderRequestFile, OrderRequestKind, OrderRequestStatus } from "../../api";
 import { VN_TIME_ZONE } from "../../app/time";
+import type { Tone } from "../../ui";
 
 export const KIND_TEXT: Readonly<Record<OrderRequestKind, string>> = {
   exchange: "Đổi hàng",
@@ -51,12 +52,12 @@ export const OPEN_STATUSES: readonly OrderRequestStatus[] = [
   "items_received",
 ];
 
-/** Lớp chip theo trạng thái (mockup A): mới tiếp nhận đỏ, đang làm viền, hoàn tất xanh, còn lại xám. */
-export function statusChip(s: OrderRequestStatus): string {
-  if (s === "received") return "chip chip-err";
-  if (s === "resolved") return "chip chip-ok";
-  if (s === "needs_info" || s === "confirmed" || s === "items_received") return "chip chip-line";
-  return "chip";
+/** Tông chip trạng thái (statusTone của src/ui): mới tiếp nhận cần xử lý, đang làm, hoàn tất, còn lại đã đóng. */
+export function statusTone(s: OrderRequestStatus): Tone {
+  if (s === "received") return "danger";
+  if (s === "resolved") return "success";
+  if (s === "needs_info" || s === "confirmed" || s === "items_received") return "current";
+  return "off";
 }
 
 /** Đã đóng: không đổi trạng thái, không gửi tin cho khách được nữa. */

@@ -15533,6 +15533,24 @@ func (s *OrderListItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.CancelReason.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cancelReason",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.GrandTotal.Validate(); err != nil {
 			return err
 		}

@@ -34211,6 +34211,7 @@ type OrderListItem struct {
 	Label         OrderLabel       `json:"label"`
 	Status        OrderStatus      `json:"status"`
 	PendingReason OptPendingReason `json:"pendingReason"`
+	CancelReason  OptCancelReason  `json:"cancelReason"`
 	// Gốc của khách.
 	CustomerId       uuid.UUID `json:"customerId"`
 	CustomerName     string    `json:"customerName"`
@@ -34257,6 +34258,11 @@ func (s *OrderListItem) GetStatus() OrderStatus {
 // GetPendingReason returns the value of PendingReason.
 func (s *OrderListItem) GetPendingReason() OptPendingReason {
 	return s.PendingReason
+}
+
+// GetCancelReason returns the value of CancelReason.
+func (s *OrderListItem) GetCancelReason() OptCancelReason {
+	return s.CancelReason
 }
 
 // GetCustomerId returns the value of CustomerId.
@@ -34362,6 +34368,11 @@ func (s *OrderListItem) SetStatus(val OrderStatus) {
 // SetPendingReason sets the value of PendingReason.
 func (s *OrderListItem) SetPendingReason(val OptPendingReason) {
 	s.PendingReason = val
+}
+
+// SetCancelReason sets the value of CancelReason.
+func (s *OrderListItem) SetCancelReason(val OptCancelReason) {
+	s.CancelReason = val
 }
 
 // SetCustomerId sets the value of CustomerId.

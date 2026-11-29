@@ -14,14 +14,14 @@ import {
   type OrderListItem,
   type ResolveOrderDuplicateRequest,
 } from "../../api";
-import { errorMessage, unwrap } from "../../app/errors";
+import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
 import { displayPhone } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
-import { Dialog } from "../staff/staffData";
-import { LABEL_TEXT, labelChip } from "./labels";
+import { Button, Dialog, Notice, PageHeader, PageState, StatusChip } from "../../ui";
+import { rowChip } from "./labels";
 import { ORDER_TOPIC, reloadOrder, useOrder, useOrderSettings, usePerms, useSources } from "./orderData";
 import "./don.css";
 
@@ -64,13 +64,18 @@ function Side({
   const a = detail?.shipAddress;
   const where = a === undefined ? "" : [a.line, a.wardName, a.provinceName].filter(Boolean).join(", ");
   const src = sources.nameOf(row.trafficSourceId);
+  const chip = rowChip({
+    label: row.label,
+    ...(row.cancelReason === undefined ? {} : { cancelReason: row.cancelReason }),
+    ...(row.careBy === undefined ? {} : { careBy: row.careBy }),
+  });
   return (
     <div className="side-c">
       <div className="row-between">
         <Link className="cell-a bold num" to={`/don/${row.id}`}>
           {row.code}
         </Link>
-        <span className={labelChip(row.label)}>{LABEL_TEXT[row.label]}</span>
+        <StatusChip tone={chip.tone}>{chip.text}</StatusChip>
       </div>
       <dl className="kv">
         <dt>Tạo lúc</dt>
@@ -109,9 +114,9 @@ function Side({
         <span className="money">{formatMoney(row.grandTotal)}</span>
       </div>
       {canResolve && CANCELLABLE.has(row.status) && (
-        <button type="button" className="btn btn-danger" disabled={detail === undefined} onClick={onCancel}>
+        <Button variant="danger-line" disabled={detail === undefined} onClick={onCancel}>
           Hủy đơn này
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -144,7 +149,7 @@ function Pair({
       <div className="row-between">
         <div className="row">
           <b>{p.matchedBy === "customer" ? "Cùng khách" : "Cùng SĐT người nhận"}</b>
-          {both && <span className="chip">{`Chung ${String(common.size)} sản phẩm`}</span>}
+          {both && <StatusChip tone="new">{`Chung ${String(common.size)} sản phẩm`}</StatusChip>}
         </div>
         <span className="small muted">{gapText(p.order.createdAt, p.otherOrder.createdAt)}</span>
       </div>
@@ -175,61 +180,57 @@ function Pair({
             : "Hai hồ sơ khách khác nhau dùng cùng một số: xem gợi ý gộp ở hồ sơ khách."}
         </span>
         {canResolve && (
-          <button
-            type="button"
-            className="btn btn-line"
+          <Button
             disabled={pending}
             onClick={() => {
               onResolve({ action: "not_duplicate" });
             }}
           >
             Không trùng
-          </button>
+          </Button>
         )}
       </div>
-      {confirm !== null && (
-        <Dialog
-          title={`Hủy đơn ${target.code}?`}
-          onClose={() => {
-            setConfirm(null);
-          }}
-          footer={
-            <>
-              <button
-                type="button"
-                className="btn btn-line"
-                onClick={() => {
-                  setConfirm(null);
-                }}
-              >
-                Quay lại
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={pending || targetDetail === undefined}
-                onClick={() => {
-                  if (targetDetail === undefined) return;
-                  onResolve({ action: confirm, version: targetDetail.version ?? 0 });
-                  setConfirm(null);
-                }}
-              >
-                {shipped ? `Gửi yêu cầu hủy ${target.code}` : `Hủy ${target.code}`}
-              </button>
-            </>
-          }
-        >
-          {shipped ? (
-            <p>
-              {`Đơn đã gửi hãng. Đơn sẽ thành "Đang yêu cầu hủy" với lý do "Đơn trùng"; hàng chưa trả về kho, mã giảm giá chưa được trả lượt cho tới khi hãng xác nhận hủy. Hãng từ chối thì đơn quay lại "Đã xác nhận" và cặp vẫn ở đây. Đơn ${kept.code} giữ nguyên.`}
-            </p>
-          ) : (
-            <p>
-              {`Đơn bị hủy với lý do "Đơn trùng". Hàng của đơn trả về có thể bán ngay; mã giảm giá (nếu có) được trả lượt. Đơn ${kept.code} giữ nguyên.`}
-            </p>
-          )}
-        </Dialog>
-      )}
+      <Dialog
+        open={confirm !== null}
+        tone="danger"
+        onClose={() => {
+          setConfirm(null);
+        }}
+        title={`Hủy đơn ${target.code}?`}
+        busy={pending}
+        footer={
+          <>
+            <Button
+              onClick={() => {
+                setConfirm(null);
+              }}
+            >
+              Quay lại
+            </Button>
+            <Button
+              variant="danger"
+              disabled={pending || targetDetail === undefined}
+              onClick={() => {
+                if (targetDetail === undefined || confirm === null) return;
+                onResolve({ action: confirm, version: targetDetail.version ?? 0 });
+                setConfirm(null);
+              }}
+            >
+              {shipped ? `Gửi yêu cầu hủy ${target.code}` : `Hủy ${target.code}`}
+            </Button>
+          </>
+        }
+      >
+        {shipped ? (
+          <p>
+            {`Đơn đã gửi hãng. Đơn sẽ thành "Đang yêu cầu hủy" với lý do "Đơn trùng"; hàng chưa trả về kho, mã giảm giá chưa được trả lượt cho tới khi hãng xác nhận hủy. Hãng từ chối thì đơn quay lại "Đã xác nhận" và cặp vẫn ở đây. Đơn ${kept.code} giữ nguyên.`}
+          </p>
+        ) : (
+          <p>
+            {`Đơn bị hủy với lý do "Đơn trùng". Hàng của đơn trả về có thể bán ngay; mã giảm giá (nếu có) được trả lượt. Đơn ${kept.code} giữ nguyên.`}
+          </p>
+        )}
+      </Dialog>
     </article>
   );
 }
@@ -271,55 +272,47 @@ export function DuplicatePairs() {
   };
 
   const hours = settings.data === undefined ? null : percent.format(settings.data.duplicateWindowMinutes / 60);
-  const items = list.data?.items ?? [];
   return (
     <div>
-      <div className="page-h">
-        <div>
-          <p className="crumb">
-            <Link to="/don">Đơn hàng</Link> / Đơn trùng
-          </p>
-          <h1>Đơn trùng</h1>
-          <p className="sub">
-            {`Cặp đơn cùng khách hoặc cùng SĐT người nhận, có ít nhất một sản phẩm chung, tạo cách nhau dưới ${
-              hours === null ? "khoảng cài đặt" : `${hours} giờ`
-            }. Hệ thống không tự hủy.`}
-          </p>
-        </div>
-      </div>
-      {toast !== null && (
-        <div className="toast" role="status" style={{ marginBottom: 16 }}>
-          <span className="grow">{toast}</span>
-        </div>
-      )}
-      {write.message !== null && (
-        <div className="box box-err" style={{ marginBottom: 16 }}>
-          {write.message}
-        </div>
-      )}
-      {list.isError && <div className="box box-err">{errorMessage(list.error)}</div>}
-      {list.isSuccess && items.length === 0 && (
-        <div className="empty">
-          <h2>Không có đơn trùng cần xem</h2>
-          <p className="muted">Cặp đã xử lý không hiện lại. Đổi khoảng thời gian ở Cài đặt đơn.</p>
-        </div>
-      )}
-      {items.map((p) => (
-        <Pair
-          key={`${p.order.id}-${p.otherOrder.id}`}
-          p={p}
-          canResolve={canResolve}
-          pending={write.pending}
-          onResolve={(req) => {
-            void resolve(p, req);
-          }}
-        />
-      ))}
-      {list.data?.nextCursor !== undefined && (
-        <p className="hint" style={{ marginTop: 16 }}>
-          Đang hiện 100 cặp mới nhất; xử lý bớt rồi tải lại trang để xem cặp cũ hơn.
-        </p>
-      )}
+      <PageHeader title="Đơn trùng" crumbs={[{ label: "Đơn hàng", to: "/don" }, { label: "Đơn trùng" }]} />
+      <p className="sub">
+        {`Cặp đơn cùng khách hoặc cùng SĐT người nhận, có ít nhất một sản phẩm chung, tạo cách nhau dưới ${
+          hours === null ? "khoảng cài đặt" : `${hours} giờ`
+        }. Hệ thống không tự hủy.`}
+      </p>
+      {toast !== null && <Notice tone="ok">{toast}</Notice>}
+      {write.message !== null && <Notice tone="err">{write.message}</Notice>}
+      <PageState
+        query={list}
+        label="Đang tải đơn trùng"
+        what="tải đơn trùng"
+        isEmpty={(d) => d.items.length === 0}
+        empty={{
+          title: "Không có đơn trùng cần xem",
+          text: "Cặp đã xử lý không hiện lại. Đổi khoảng thời gian ở Cài đặt đơn.",
+        }}
+      >
+        {(data) => (
+          <>
+            {data.items.map((p) => (
+              <Pair
+                key={`${p.order.id}-${p.otherOrder.id}`}
+                p={p}
+                canResolve={canResolve}
+                pending={write.pending}
+                onResolve={(req) => {
+                  void resolve(p, req);
+                }}
+              />
+            ))}
+            {data.nextCursor !== undefined && (
+              <p className="hint" style={{ marginTop: 16 }}>
+                Đang hiện 100 cặp mới nhất; xử lý bớt rồi tải lại trang để xem cặp cũ hơn.
+              </p>
+            )}
+          </>
+        )}
+      </PageState>
     </div>
   );
 }

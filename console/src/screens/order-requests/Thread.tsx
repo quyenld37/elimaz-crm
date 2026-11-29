@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { replyOrderRequest, type OrderRequest, type ReplyOrderRequestRequest } from "../../api";
 import { unwrap } from "../../app/errors";
+import { Button, Notice } from "../../ui";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
 import { headers, reloadRequests } from "./requestData";
@@ -109,20 +110,21 @@ function ReplyBox({ r, busy, onPending }: { r: OrderRequest; busy: boolean; onPe
         </div>
         <div className="row">
           <span className="xs muted num">{`${String(runeCount(text.trim()))} / ${String(MSG_MAX)}`}</span>
-          <button
-            type="button"
-            className="btn btn-dark"
-            disabled={err !== null || write.pending || busy}
+          <Button
+            variant="primary"
+            loading={write.pending}
+            loadingLabel="Đang gửi…"
+            disabled={err !== null || busy}
             onClick={() => {
               void send();
             }}
           >
-            {write.pending ? "Đang gửi…" : "Gửi"}
-          </button>
+            Gửi
+          </Button>
         </div>
       </div>
       {text.trim() !== "" && err !== null && <span className="field-err">{err}</span>}
-      {write.message !== null && <div className="box box-err">{write.message}</div>}
+      {write.message !== null && <Notice tone="err">{write.message}</Notice>}
       <p className="hint">
         Tin &quot;Khách thấy&quot; hiện ở trang đơn hàng của khách trên website. Nội dung hiện đúng chữ đã gõ (không
         chạy mã, không định dạng).

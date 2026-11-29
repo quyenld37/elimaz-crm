@@ -180,7 +180,7 @@ describe("Nhận hàng hoàn — theo món (TD04)", () => {
     fake.replies.push({ status: 409, body: { error: "version_conflict", request_id: "t" } });
     fireEvent.click(within(c).getByRole("button", { name: "Nhận vào kho" }));
     await waitFor(() => {
-      expect(c.querySelector(".box-err")).not.toBeNull();
+      expect(within(c).getByRole("alert")).toBeTruthy();
     });
     expect(screen.queryByRole("region", { name: "Đã nhận · TH0000031" })).toBeNull();
   });

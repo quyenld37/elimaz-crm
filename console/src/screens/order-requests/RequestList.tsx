@@ -13,14 +13,12 @@ import {
   type OrderRequestStatus,
   type OrderRequestSummary,
 } from "../../api";
-import { errorMessage, unwrap } from "../../app/errors";
+import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { shortTime, VN_TIME_ZONE } from "../../app/time";
-import { CountLabel } from "../don/CountLabel";
-import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
-import { MoreBar } from "../ma-giam-gia/MoreBar";
+import { DataTable, PageHeader, Select, StatusChip, Tabs, FilterBar, type DataColumn } from "../../ui";
 import { PAGE, REQUEST_TOPIC, usePerms, useRequestCounts } from "./requestData";
-import { KINDS, KIND_TEXT, OPEN_STATUSES, STATUSES, STATUS_TEXT, isClosed, statusChip } from "./requestRules";
+import { KINDS, KIND_TEXT, OPEN_STATUSES, STATUSES, STATUS_TEXT, isClosed, statusTone } from "./requestRules";
 import "../don/don.css";
 import "./order-requests.css";
 
@@ -46,8 +44,7 @@ export function RequestList() {
   const perms = usePerms();
   const [status, setStatus] = useState<StatusFilter>("open");
   const [kind, setKind] = useState<OrderRequestKind | "">("");
-  const [text, setText] = useState("");
-  const q = useDebounced(text.trim(), SEARCH_DELAY_MS);
+  const [q, setQ] = useState("");
   const query = {
     ...(status === "open" ? { statuses: [...OPEN_STATUSES] } : status === "" ? {} : { status }),
     ...(kind === "" ? {} : { kind }),
@@ -62,174 +59,127 @@ export function RequestList() {
     queryFn: ({ pageParam }) =>
       unwrap(listOrderRequests({ query: { ...query, ...(pageParam === "" ? {} : { cursor: pageParam }) } })),
   });
-  const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const rows = list.data?.pages.flatMap((p) => p.items);
   const counts = useRequestCounts();
   const filtered = (status !== "" && status !== "open") || kind !== "" || q !== "";
   const canOrder = perms.can("order.read");
 
-  const label = (value: StatusFilter, name: string) => {
+  const countOf = (value: StatusFilter): number | undefined => {
     const c = counts.data;
-    const n =
-      c === undefined
-        ? undefined
-        : value === "open"
-          ? c.open
-          : value === ""
-            ? c.total
-            : c.statuses.find((x) => x.status === value)?.count;
-    return (
-      <CountLabel
-        key={name}
-        text={name}
-        n={n}
-        pressed={status === value}
-        attention={value === "open"}
-        onSelect={() => {
-          setStatus(value);
-        }}
-      />
-    );
+    if (c === undefined) return undefined;
+    if (value === "open") return c.open;
+    if (value === "") return c.total;
+    return c.statuses.find((x) => x.status === value)?.count;
+  };
+  const tab = (value: StatusFilter, name: string) => {
+    const n = countOf(value);
+    return { key: value === "" ? "all" : value, label: name, ...(n === undefined ? {} : { count: n }) };
   };
   const showAll = () => {
     setStatus("");
     setKind("");
-    setText("");
+    setQ("");
   };
+
+  const columns: DataColumn<OrderRequestSummary>[] = [
+    {
+      key: "ref",
+      header: "Yêu cầu",
+      cell: (r) => (
+        <span className="who">
+          <Link className="bold num" to={`/don/yeu-cau/${r.id}`}>
+            {r.ref}
+          </Link>
+          <span className="small">{KIND_TEXT[r.kind]}</span>
+        </span>
+      ),
+    },
+    {
+      key: "order",
+      header: "Đơn",
+      cell: (r) =>
+        canOrder ? (
+          <Link className="num" to={`/don/${r.orderId}`}>
+            {r.orderCode}
+          </Link>
+        ) : (
+          <span className="num">{r.orderCode}</span>
+        ),
+    },
+    { key: "customer", header: "Khách", cell: (r) => <span className="clamp2 wrap-any">{r.customerName ?? "—"}</span> },
+    {
+      key: "status",
+      header: "Trạng thái",
+      cell: (r) => <StatusChip tone={statusTone(r.status)}>{statusLine(r)}</StatusChip>,
+    },
+    { key: "photos", header: "Ảnh", cell: (r) => <span className="num">{photos(r)}</span> },
+    { key: "updated", header: "Cập nhật", cell: (r) => <span className="small num">{shortTime(r.updatedAt)}</span> },
+  ];
 
   return (
     <div>
-      <div className="page-h">
-        <div className="grow">
-          <h1>Yêu cầu về đơn hàng</h1>
-          <p className="sub">
-            Khách gửi từ trang đơn hàng trên website: đổi hàng, trả hàng, hủy đơn, hỏi về đơn. Yêu cầu mới tự hiện
-            (không cần tải lại); số cạnh mục menu là số yêu cầu đang mở.
-          </p>
-        </div>
-      </div>
+      <PageHeader title="Yêu cầu về đơn hàng" />
+      <p className="sub">
+        Khách gửi từ trang đơn hàng trên website: đổi hàng, trả hàng, hủy đơn, hỏi về đơn. Yêu cầu mới tự hiện (không
+        cần tải lại); số cạnh mục menu là số yêu cầu đang mở.
+      </p>
 
-      <div className="scroll-x">
-        <div className="lblbar" role="group" aria-label="Lọc theo trạng thái">
-          {label("open", "Đang mở")}
-          {STATUSES.map((s) => label(s, STATUS_TEXT[s]))}
-          {label("", "Tất cả")}
-        </div>
-      </div>
-      <div className="toolbar">
-        <input
-          className="input is-search"
-          type="search"
-          placeholder="Tìm mã yêu cầu, mã đơn, tên khách (gõ không dấu cũng được)"
-          aria-label="Tìm yêu cầu"
-          maxLength={100}
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-          }}
-        />
-        <div className="select-wrap">
-          <select
-            aria-label="Loại yêu cầu"
-            value={kind}
-            onChange={(e) => {
-              setKind(asKind(e.target.value));
-            }}
-          >
-            <option value="">Mọi loại</option>
-            {KINDS.map((k) => (
-              <option key={k} value={k}>
-                {KIND_TEXT[k]}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <Tabs
+        label="Lọc theo trạng thái"
+        value={status === "" ? "all" : status}
+        onChange={(k) => {
+          setStatus(k === "all" ? "" : k === "open" ? "open" : (STATUSES.find((s) => s === k) ?? "open"));
+        }}
+        tabs={[tab("open", "Đang mở"), ...STATUSES.map((s) => tab(s, STATUS_TEXT[s])), tab("", "Tất cả")]}
+      />
+      <FilterBar
+        search={{
+          label: "Tìm yêu cầu",
+          placeholder: "Tìm mã yêu cầu, mã đơn, tên khách (gõ không dấu cũng được)",
+          onSearch: (v) => {
+            setQ(v.trim());
+          },
+        }}
+      />
+      <Select
+        label="Loại yêu cầu"
+        value={kind}
+        onChange={(v) => {
+          setKind(asKind(v));
+        }}
+        options={[{ value: "", label: "Mọi loại" }, ...KINDS.map((k) => ({ value: k, label: KIND_TEXT[k] }))]}
+      />
 
-      {list.isError ? (
-        <div className="box box-err stack-sm">
-          <b>Chưa tải được danh sách yêu cầu.</b>
-          <p>{errorMessage(list.error)}</p>
-          <div>
-            <button
-              type="button"
-              className="btn btn-line"
-              onClick={() => {
-                void list.refetch();
-              }}
-            >
-              Thử lại
-            </button>
-          </div>
-        </div>
-      ) : list.isPending ? (
-        <p className="muted">Đang tải danh sách yêu cầu…</p>
-      ) : rows.length === 0 ? (
-        <div className="empty">
-          <h2>
-            {filtered
-              ? "Không có yêu cầu nào khớp"
-              : status === "open"
-                ? "Không có yêu cầu đang mở"
-                : "Chưa có yêu cầu nào"}
-          </h2>
-          <p className="muted">Yêu cầu mới từ website sẽ tự hiện ở đây.</p>
-          {(filtered || status === "open") && (
-            <button type="button" className="btn btn-quiet" onClick={showAll}>
-              Xem tất cả yêu cầu
-            </button>
-          )}
-        </div>
-      ) : (
-        <>
-          <div className="tbl-frame">
-            <table className="tbl rq">
-              <thead>
-                <tr>
-                  {["Yêu cầu", "Đơn", "Khách", "Trạng thái", "Ảnh", "Cập nhật"].map((h) => (
-                    <th key={h}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id} className={isClosed(r.status) ? "is-muted" : undefined}>
-                    <td className="lead">
-                      <div className="who">
-                        <Link className="cell-a bold num" to={`/don/yeu-cau/${r.id}`}>
-                          {r.ref}
-                        </Link>
-                        <span className="small">{KIND_TEXT[r.kind]}</span>
-                      </div>
-                    </td>
-                    <td data-label="Đơn">
-                      {canOrder ? (
-                        <Link className="cell-a num" to={`/don/${r.orderId}`}>
-                          {r.orderCode}
-                        </Link>
-                      ) : (
-                        <span className="num">{r.orderCode}</span>
-                      )}
-                    </td>
-                    <td data-label="Khách">
-                      <span className="clamp2 wrap-any">{r.customerName ?? "—"}</span>
-                    </td>
-                    <td data-label="Trạng thái">
-                      <span className={statusChip(r.status)}>{statusLine(r)}</span>
-                    </td>
-                    <td data-label="Ảnh" className="num">
-                      {photos(r)}
-                    </td>
-                    <td data-label="Cập nhật">
-                      <span className="small num">{shortTime(r.updatedAt)}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <MoreBar text={`${String(rows.length)} yêu cầu${list.hasNextPage ? ", còn nữa" : ""}`} pages={list} />
-        </>
-      )}
+      <DataTable<OrderRequestSummary>
+        caption="Yêu cầu về đơn hàng"
+        columns={columns}
+        rows={rows}
+        rowKey={(r) => r.id}
+        rowClass={(r) => (isClosed(r.status) ? "is-muted" : undefined)}
+        loading={list.isPending}
+        loadingLabel="Đang tải danh sách yêu cầu"
+        error={list.isError ? list.error : undefined}
+        onRetry={() => void list.refetch()}
+        filtered={filtered}
+        filteredText="Không có yêu cầu nào khớp bộ lọc."
+        onClearFilters={showAll}
+        empty={{
+          title: status === "open" ? "Không có yêu cầu đang mở" : "Chưa có yêu cầu nào",
+          text: "Yêu cầu mới từ website sẽ tự hiện ở đây.",
+          ...(status === "open" ? { action: { label: "Xem tất cả yêu cầu", onClick: showAll } } : {}),
+        }}
+        more={
+          rows !== undefined && rows.length > 0
+            ? {
+                shown: rows.length,
+                hasMore: list.hasNextPage,
+                noun: "yêu cầu",
+                loading: list.isFetchingNextPage,
+                onMore: () => void list.fetchNextPage(),
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }

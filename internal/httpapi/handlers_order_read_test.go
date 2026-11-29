@@ -247,6 +247,38 @@ func TestOrderRead_EditCancelTimeline(t *testing.T) {
 	}
 }
 
+// listOrders trả cancelReason của đơn hủy (Task 564, N1: màn đọc "Khách hủy / Hết hàng / Hệ thống hủy" từ lý do); đơn
+// chưa hủy không có trường này; đơn hủy ở người bán/tenant khác không lọt vào.
+func TestOrderRead_ListCancelReason(t *testing.T) {
+	t.Parallel()
+	e := newOrderReadEnv(t)
+	e.grantCanceller()
+	v := e.variant(e.shop.Seller, 250000, 5)
+	live := e.mustCreate("cr1", m2Body("new", fullAddr, 0, m2Line(v, 1, 0)))
+	gone := e.mustCreate("cr2", m2Body("new", fullAddr, 0, m2Line(v, 1, 0)))
+	if rec := e.cancelOrder(orderCanceller, "cr3", fmt.Sprint(gone["id"]), gone["version"], "out_of_stock", ""); rec.Code != http.StatusOK {
+		t.Fatalf("hủy: %d %s", rec.Code, rec.Body.String())
+	}
+	rec := e.get(orderViewer, "/api/v1/orders?limit=10")
+	items, _ := decodeJSON(t, rec)["items"].([]any)
+	if rec.Code != http.StatusOK || len(items) != 2 {
+		t.Fatalf("danh sách: %d %s", rec.Code, rec.Body.String())
+	}
+	for _, it := range items {
+		row := it.(map[string]any)
+		switch row["code"] {
+		case gone["code"]:
+			if row["label"] != "cancelled" || row["cancelReason"] != "out_of_stock" {
+				t.Errorf("đơn hủy: %v", row)
+			}
+		case live["code"]:
+			if _, has := row["cancelReason"]; has {
+				t.Errorf("đơn chưa hủy không được có cancelReason: %v", row)
+			}
+		}
+	}
+}
+
 // timelineItemWant: một mục TimelineItem mong đợi: loại, tên người làm, các khóa summary (mục edit: đúng bằng các khóa đó).
 type timelineItemWant struct {
 	kind, actor string

@@ -50,6 +50,8 @@ export interface DataTableProps<T> {
   onSort?: (key: string) => void;
   selection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void; rowLabel: (row: T) => string };
   rowActions?: (row: T) => readonly ActionMenuItem[];
+  /** Lớp thêm của dòng (vd. `ui-dt-flash` tô nền dòng vừa đổi); không dùng để đổi bố cục. */
+  rowClass?: (row: T) => string | undefined;
   actionsLabel?: (row: T) => string;
   /** Đang tải lần đầu (chưa có dữ liệu): khung xương đúng số cột. */
   loading?: boolean;
@@ -240,7 +242,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
               return (
                 <tr
                   key={k}
-                  className={on ? "ui-dt-sel" : undefined}
+                  className={[on ? "ui-dt-sel" : "", p.rowClass?.(row) ?? ""].join(" ").trim() || undefined}
                   style={virt ? { height: virt.rowHeight } : undefined}
                 >
                   {sel && (

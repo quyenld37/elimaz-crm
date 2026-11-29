@@ -51,7 +51,7 @@ const row = (ref: string) => screen.findByRole("row", { name: new RegExp(ref) })
 describe("Danh sách yêu cầu", () => {
   it("mỗi dòng: mã yêu cầu dẫn tới chi tiết, loại, đơn dẫn tới trang đơn, khách, trạng thái, ảnh; đóng thì mờ", async () => {
     renderAt("/don/yeu-cau");
-    fireEvent.click(await screen.findByRole("button", { name: /^Tất cả/ }));
+    fireEvent.click(await screen.findByRole("tab", { name: /^Tất cả/ }));
     const r1 = await row("YC0000148");
     expect(within(r1).getByRole("link", { name: "YC0000148" }).getAttribute("href")).toBe(`/don/yeu-cau/${RQ1}`);
     expect(within(r1).getByText("Đổi hàng")).toBeTruthy();
@@ -95,13 +95,13 @@ describe("Danh sách yêu cầu", () => {
   it("thanh nhãn có số theo trạng thái (đếm cả shop); mặc định Đang mở gửi statuses của 5 trạng thái chưa đóng", async () => {
     renderAt("/don/yeu-cau");
     await row("YC0000148");
-    const open = screen.getByRole("button", { name: "Đang mở 6" });
-    expect(open.getAttribute("aria-pressed")).toBe("true");
+    const open = screen.getByRole("tab", { name: "Đang mở 6" });
+    expect(open.getAttribute("aria-selected")).toBe("true");
     expect(fake.listCalls[0]?.getAll("statuses")).toEqual(OPEN);
     expect(fake.listCalls[0]?.get("status")).toBeNull();
     expect(screen.queryByRole("row", { name: /YC0000131/ })).toBeNull();
     for (const name of ["Đã tiếp nhận 2", "Đang kiểm tra 1", "Hoàn tất 1", "Khách đã hủy 1", "Tất cả 9"]) {
-      expect(screen.getByRole("button", { name })).toBeTruthy();
+      expect(screen.getByRole("tab", { name })).toBeTruthy();
     }
   });
 
@@ -109,24 +109,24 @@ describe("Danh sách yêu cầu", () => {
     fake.countError = { status: 500, body: { error: "internal", request_id: "t" } };
     renderAt("/don/yeu-cau");
     await row("YC0000148");
-    expect(screen.getByRole("button", { name: "Đang mở" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Tất cả" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Đang mở" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Tất cả" })).toBeTruthy();
   });
 
   it("lọc trạng thái bằng thanh nhãn, lọc loại, tìm gửi status, kind, q lên API", async () => {
     renderAt("/don/yeu-cau");
     await row("YC0000148");
-    fireEvent.click(screen.getByRole("button", { name: /^Tất cả/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Tất cả/ }));
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.getAll("statuses")).toEqual([]);
     });
     expect(fake.listCalls.at(-1)?.get("status")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Cần bổ sung/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Cần bổ sung/ }));
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("status")).toBe("needs_info");
     });
     expect(fake.listCalls.at(-1)?.getAll("statuses")).toEqual([]);
-    expect(screen.getByRole("button", { name: /^Cần bổ sung/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("tab", { name: /^Cần bổ sung/ }).getAttribute("aria-selected")).toBe("true");
     expect(await row("YC0000143")).toBeTruthy();
     expect(screen.queryByRole("row", { name: /YC0000148/ })).toBeNull();
     fireEvent.change(screen.getByRole("combobox", { name: "Loại yêu cầu" }), { target: { value: "return" } });
@@ -145,7 +145,7 @@ describe("Danh sách yêu cầu", () => {
     renderAt("/don/yeu-cau");
     await row("YC10000");
     expect(screen.getAllByRole("row")).toHaveLength(51);
-    expect(screen.getByText("50 yêu cầu, còn nữa")).toBeTruthy();
+    expect(screen.getByText("Đang xem 50 yêu cầu, còn nữa")).toBeTruthy();
     for (let n = 100; n <= 200; n += 50) {
       fireEvent.click(screen.getByRole("button", { name: "Tải thêm" }));
       await waitFor(() => {
@@ -154,7 +154,7 @@ describe("Danh sách yêu cầu", () => {
     }
     expect(fake.listCalls.map((q) => q.get("cursor"))).toEqual([null, "50", "100", "150"]);
     expect(fake.listCalls.every((q) => q.get("limit") === "50")).toBe(true);
-    expect(screen.getByText("200 yêu cầu")).toBeTruthy();
+    expect(screen.getByText("Đã xem hết 200 yêu cầu")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Tải thêm" })).toBeNull();
   });
 
@@ -166,13 +166,13 @@ describe("Danh sách yêu cầu", () => {
       onRealtimeChanged(qc, { topic: "order_request.changed", entity: { type: "order_request", id: "new" } });
     });
     expect(await row("YC0000149")).toBeTruthy();
-    expect(await screen.findByRole("button", { name: "Đang mở 7" })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "Đang mở 7" })).toBeTruthy();
   });
 
   it("lỗi 403 hiện câu lỗi, không vẽ như danh sách rỗng", async () => {
     fake.listError = { status: 403, body: { error: "forbidden", request_id: "t" } };
     renderAt("/don/yeu-cau");
-    const box = await screen.findByText(/Chưa tải được danh sách yêu cầu/);
+    const box = await screen.findByText(/Không tải được danh sách/);
     expect(box).toBeTruthy();
     expect(screen.queryByText(/Chưa có yêu cầu/)).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
@@ -185,11 +185,11 @@ describe("Danh sách yêu cầu", () => {
     expect(await screen.findByText("Không có yêu cầu đang mở")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Xem tất cả yêu cầu" }));
     expect(await row("YC0000100")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Tất cả/ }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: /^Từ chối/ }));
-    expect(await screen.findByText("Không có yêu cầu nào khớp")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /^Tất cả/ }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(screen.getByRole("tab", { name: /^Từ chối/ }));
+    expect(await screen.findByText("Không có kết quả nào khớp")).toBeTruthy();
     fake.rows = [];
-    fireEvent.click(screen.getByRole("button", { name: "Xem tất cả yêu cầu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ mọi bộ lọc" }));
     expect(await screen.findByText("Chưa có yêu cầu nào")).toBeTruthy();
   });
 

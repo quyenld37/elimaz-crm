@@ -37,6 +37,17 @@ function Harness(p: Partial<DataTableProps<Row>> & { initial?: string[] }) {
   );
 }
 
+describe("DataTable: dòng", () => {
+  it("rowClass thêm lớp cho đúng dòng, giữ lớp chọn", () => {
+    render(<Harness initial={["a"]} rowClass={(r) => (r.id === "a" || r.id === "b" ? "ui-dt-flash" : undefined)} />);
+    const rows = screen.getAllByRole("row");
+    expect(rows[1]?.className).toContain("ui-dt-flash");
+    expect(rows[1]?.className).toContain("ui-dt-sel");
+    expect(rows[2]?.className).toBe("ui-dt-flash");
+    expect(rows[3]?.className).toBe("");
+  });
+});
+
 describe("DataTable: dữ liệu", () => {
   it("vẽ bảng có tên, tiêu đề cột, mỗi dòng một hàng; cột số canh phải; tên dài cắt một dòng", () => {
     render(<Harness />);

@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from "react";
 import type { OrderItem, ReceiveReturnRequest, Return } from "../../api";
 import { formatMoney } from "../products/productRules";
-import { Dialog } from "../staff/staffData";
+import { Button, Dialog, Notice, StatusChip } from "../../ui";
 import {
   EMPTY_SPLIT,
   QTY_KEYS,
@@ -91,23 +91,25 @@ export function ReceiveReturnDialog({ ret, items, pending, error, onClose, onRec
   const form = useReceiveForm({ ret, items });
   return (
     <Dialog
+      open
+      busy={pending}
       title={`Nhận hàng trả · ${ret.code}`}
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn btn-quiet" onClick={onClose}>
+          <Button variant="text" onClick={onClose}>
             Đóng
-          </button>
-          <button
-            type="button"
-            className="btn btn-dark"
-            disabled={pending || !form.ok}
+          </Button>
+          <Button
+            variant="primary"
+            loading={pending}
+            disabled={!form.ok}
             onClick={() => {
               onReceive(form.lines());
             }}
           >
             Nhận vào kho
-          </button>
+          </Button>
         </>
       }
     >
@@ -123,7 +125,7 @@ export function ReceiveReturnDialog({ ret, items, pending, error, onClose, onRec
           kế toán chi (món thiếu không hoàn).
         </p>
       )}
-      {error !== null && <div className="box box-err">{error}</div>}
+      {error !== null && <Notice tone="err">{error}</Notice>}
     </Dialog>
   );
 }
@@ -140,22 +142,21 @@ export function ReceiveReturnCard({ ret, items, pending, error, onReceive, sub }
     <section className="card" aria-label={`Nhận hàng hoàn · ${ret.code}`}>
       <div className="row-between">
         <h2>{`Nhận hàng hoàn · ${ret.code}`}</h2>
-        <span className="chip">Chờ nhận</span>
+        <StatusChip tone="new">Chờ nhận</StatusChip>
       </div>
       <p className="small muted">{sub}</p>
       {form.body}
-      {error !== null && <div className="box box-err">{error}</div>}
-      <button
-        type="button"
-        className="btn btn-dark btn-wide"
-        style={{ marginTop: 8 }}
-        disabled={pending || !form.ok}
+      {error !== null && <Notice tone="err">{error}</Notice>}
+      <Button
+        variant="primary"
+        loading={pending}
+        disabled={!form.ok}
         onClick={() => {
           onReceive(form.lines());
         }}
       >
         Nhận vào kho
-      </button>
+      </Button>
     </section>
   );
 }

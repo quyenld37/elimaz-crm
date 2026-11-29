@@ -1,7 +1,16 @@
 // Chữ tiếng Việt của nhãn đơn, trạng thái, lý do hủy, lý do chờ, phiếu trả (kế hoạch M2 Task M2-28; bảng nhãn ở Task
 // M2-08, lý do hủy Q18). 17 nhãn (sending của M3 Task M3-28) đúng thứ tự orderview.Labels()
 // (internal/queries/orderview/label.go): nguồn duy nhất của nhãn là máy chủ, màn chỉ đổi khóa sang chữ. Câu lý do từ chối mã: COUPON_REASON_MESSAGES (src/app/errors.ts).
-import type { CancelReason, OrderLabel, OrderStatus, PendingReason, ReturnKind, ReturnStatus } from "../../api";
+import type {
+  CancelReason,
+  OrderCounts,
+  OrderLabel,
+  OrderStatus,
+  PendingReason,
+  ReturnKind,
+  ReturnStatus,
+} from "../../api";
+import { statusTone, type Tone } from "../../ui";
 
 /** 17 nhãn theo thứ tự thanh nhãn (orderview.Labels()). */
 export const LABEL_ORDER: readonly OrderLabel[] = [
@@ -29,7 +38,7 @@ export const LABEL_TEXT: Readonly<Record<OrderLabel, string>> = {
   new: "Mới",
   awaiting_discount_approval: "Chờ duyệt giảm giá",
   awaiting_customer: "Chờ khách xác nhận",
-  out_of_stock: "Hết hàng",
+  out_of_stock: "Chờ hàng",
   confirmed: "Đã xác nhận",
   packing: "Đang đóng gói",
   packed: "Đã đóng gói",
@@ -37,35 +46,98 @@ export const LABEL_TEXT: Readonly<Record<OrderLabel, string>> = {
   awaiting_pickup: "Chờ thu gom",
   shipping: "Đang chuyển",
   delivery_failed: "Thất bại",
-  returning: "Đang chuyển hoàn",
+  returning: "Đang hoàn",
   cancel_requested: "Đang yêu cầu hủy",
   cancelled: "Đã hủy",
   delivered: "Thành công",
   returned: "Đã hoàn",
 };
 
-// Nhãn của vận chuyển (đóng gói, vận đơn) lọc được từ M3 (mockup trạng thái C; máy chủ trả 422 với nhãn vận đơn).
-const SHIPPING_LABELS: ReadonlySet<OrderLabel> = new Set([
-  "packing",
-  "packed",
-  "sending",
-  "awaiting_pickup",
-  "shipping",
+export type OrderGroupKey = "confirm" | "pack" | "ship" | "done" | "returns" | "cancel";
+
+export interface OrderGroup {
+  key: OrderGroupKey;
+  text: string;
+  /** Nhãn con của nhóm theo thứ tự thanh nhãn; chọn nhóm thì lọc đúng các nhãn này. */
+  labels: readonly OrderLabel[];
+}
+
+/**
+ * 6 nhóm của Nhanh trên thanh danh sách (Task 564, HV5 bản đã chốt 29/11): máy chủ vẫn trả 17 nhãn (API đếm của Task
+ * 576), màn gộp tại đây. Nhãn Nhanh không có ("Chờ duyệt giảm giá") nằm trong nhóm Xác nhận như chip của đơn Mới.
+ */
+export const ORDER_GROUPS: readonly OrderGroup[] = [
+  {
+    key: "confirm",
+    text: "Xác nhận",
+    labels: ["draft", "new", "awaiting_discount_approval", "awaiting_customer", "out_of_stock"],
+  },
+  { key: "pack", text: "Đóng gói", labels: ["confirmed", "packing", "packed", "sending"] },
+  { key: "ship", text: "Đang chuyển", labels: ["awaiting_pickup", "shipping", "delivery_failed"] },
+  { key: "done", text: "Thành công", labels: ["delivered"] },
+  { key: "returns", text: "Chuyển hoàn", labels: ["returning", "returned"] },
+  { key: "cancel", text: "Hủy", labels: ["cancel_requested", "cancelled"] },
+];
+
+export function groupOf(l: OrderLabel): OrderGroupKey {
+  const g = ORDER_GROUPS.find((x) => x.labels.includes(l));
+  // Bảng phủ đủ 17 nhãn (labels.test.ts); nhãn lạ của máy chủ mới rơi vào nhóm đầu thay vì mất khỏi thanh.
+  return g?.key ?? "confirm";
+}
+
+// Nhãn cần người xử lý: tô đỏ ở nhóm của nó (không tách nhóm riêng) và vào "Việc cần làm ngay" (HV5, đối chiếu Nhanh).
+const ATTENTION: ReadonlySet<OrderLabel> = new Set([
+  "awaiting_discount_approval",
+  "out_of_stock",
   "delivery_failed",
-  "returning",
+  "cancel_requested",
 ]);
-
-/** Nhãn trên thanh lọc của danh sách (mockup trạng thái A); sau cùng là nút "Tất cả". */
-export const LABEL_BAR: readonly OrderLabel[] = LABEL_ORDER.filter((l) => !SHIPPING_LABELS.has(l));
-
-// Nhãn cần người xử lý: viền đỏ trên thanh nhãn, chip đỏ ở dòng (HV14).
-const ATTENTION: ReadonlySet<OrderLabel> = new Set(["awaiting_discount_approval", "out_of_stock", "cancel_requested"]);
 export const isAttention = (l: OrderLabel): boolean => ATTENTION.has(l);
 
-/** Lớp chip của nhãn: đỏ cho nhãn cần xử lý và Thất bại, xanh cho Thành công. */
-export function labelChip(l: OrderLabel): string {
-  if (isAttention(l) || l === "delivery_failed") return "chip chip-err";
-  return l === "delivered" ? "chip chip-ok" : "chip";
+type GroupTotals = Record<OrderGroupKey, number>;
+const zeroTotals = (): GroupTotals => ({ confirm: 0, pack: 0, ship: 0, done: 0, returns: 0, cancel: 0 });
+
+/** Số đơn mỗi nhóm từ số đếm 17 nhãn của máy chủ. */
+export function groupCounts(c: Pick<OrderCounts, "labels">): GroupTotals {
+  const t = zeroTotals();
+  for (const x of c.labels) t[groupOf(x.label)] += x.count;
+  return t;
+}
+
+/** Số đơn cần xử lý của mỗi nhóm (để tô đỏ số của nhóm). */
+export function attentionByGroup(c: Pick<OrderCounts, "labels">): GroupTotals {
+  const t = zeroTotals();
+  for (const x of c.labels) if (isAttention(x.label)) t[groupOf(x.label)] += x.count;
+  return t;
+}
+
+// Hủy hiện theo lý do như Nhanh (Task 564, N1): "HVC hủy" chưa có lý do riêng ở máy chủ (đơn hủy qua hãng giữ lý do
+// nhân viên chọn), nên chưa hiện được; việc đó thuộc N3 của M3 (QĐ-564-3).
+const CANCEL_CHIP: Readonly<Record<CancelReason, string>> = {
+  customer_changed_mind: "Khách hủy",
+  unreachable: "Khách hủy",
+  wrong_info: "Khách hủy",
+  other: "Khách hủy",
+  out_of_stock: "Hết hàng",
+  draft_expired: "Hệ thống hủy",
+  duplicate: "Hệ thống hủy",
+};
+
+export interface RowChip {
+  text: string;
+  tone: Tone;
+}
+
+/**
+ * Chip trạng thái của một dòng đơn. Đơn hủy hiện theo lý do; đơn Mới đã có người nhận hiện "Đang xác nhận" (suy ra,
+ * không đổi dữ liệu, không thêm trạng thái); còn lại là nhãn của máy chủ.
+ */
+export function rowChip(o: { label: OrderLabel; cancelReason?: CancelReason; careBy?: unknown }): RowChip {
+  if (o.label === "cancelled" && o.cancelReason !== undefined) {
+    return { text: CANCEL_CHIP[o.cancelReason], tone: statusTone("order", "cancelled") };
+  }
+  if (o.label === "new" && o.careBy !== undefined) return { text: "Đang xác nhận", tone: "current" };
+  return { text: LABEL_TEXT[o.label], tone: statusTone("order", o.label) };
 }
 
 export const STATUS_TEXT: Readonly<Record<OrderStatus, string>> = {
@@ -126,8 +198,8 @@ const SERVER_REASON_TEXT: Readonly<Record<string, string>> = {
   discount_approved: "Đã duyệt giảm giá",
   carrier_rejected_cancel: "Hãng từ chối hủy",
   carrier_returned: "Hãng hoàn hàng",
-  carrier_corrected: "Hãng sửa trạng thái từ Thành công sang Đang chuyển hoàn",
-  staff_corrected: "Nhân viên đổi Thành công sang Đang chuyển hoàn",
+  carrier_corrected: "Hãng sửa trạng thái từ Thành công sang Đang hoàn",
+  staff_corrected: "Nhân viên đổi Thành công sang Đang hoàn",
 };
 
 /** Chữ của lý do ở mục đổi trạng thái; lý do lạ → null (không hiện mã máy). */

@@ -3256,6 +3256,7 @@ export type OrderListItem = {
     label: OrderLabel;
     status: OrderStatus;
     pendingReason?: PendingReason;
+    cancelReason?: CancelReason;
     /**
      * Gốc của khách
      */
