@@ -94,6 +94,7 @@ SET external_id         = $1,
     send_status         = 'sent',
     sent_at             = $2,
     fail_reason         = NULL,
+    fail_detail         = NULL,
     send_checking_since = NULL
 FROM prev
 WHERE m.id = prev.id

@@ -802,6 +802,7 @@ type ConversationMessage struct {
 	Reactions         []byte
 	SentAt            time.Time
 	CreatedAt         time.Time
+	FailDetail        pgtype.Text
 }
 
 type ConversationMessageRevision struct {

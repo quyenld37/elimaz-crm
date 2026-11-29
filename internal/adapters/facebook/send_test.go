@@ -278,25 +278,26 @@ func TestSend_Outcomes(t *testing.T) {
 		status channel.OutcomeStatus
 		reason channel.DenyReason
 		code   int
+		sub    int
 	}{
-		{"551", func() { e.fg.FailNext(messagesPath, fakegraph.GraphErrorSpec{Code: 551}) }, channel.OutcomeRejected, channel.DenyBlockedByUser, 551},
+		{"551", func() { e.fg.FailNext(messagesPath, fakegraph.GraphErrorSpec{Code: 551}) }, channel.OutcomeRejected, channel.DenyBlockedByUser, 551, 0},
 		{
 			"10/2018278", func() { e.fg.FailNext(messagesPath, fakegraph.GraphErrorSpec{Code: 10, Subcode: 2018278}) },
-			channel.OutcomeRejected, channel.DenyWindowClosed, 10,
+			channel.OutcomeRejected, channel.DenyWindowClosed, 10, 2018278,
 		},
-		{"613", func() { e.fg.FailNext(messagesPath, fakegraph.GraphErrorSpec{Code: 613}) }, channel.OutcomeNotSent, "", 613},
-		{"chưa gửi", e.refuseNext, channel.OutcomeNotSent, "", 0},
-		{"rớt sau khi đọc", func() { e.fg.DropAfterRead(messagesPath) }, channel.OutcomeUnknown, "", 0},
+		{"613", func() { e.fg.FailNext(messagesPath, fakegraph.GraphErrorSpec{Code: 613}) }, channel.OutcomeNotSent, "", 613, 0},
+		{"chưa gửi", e.refuseNext, channel.OutcomeNotSent, "", 0, 0},
+		{"rớt sau khi đọc", func() { e.fg.DropAfterRead(messagesPath) }, channel.OutcomeUnknown, "", 0, 0},
 		{
 			"502 HTML", func() {
 				e.fg.FailNext(messagesPath, fakegraph.GraphErrorSpec{HTTPStatus: 502, RawBody: "<html>Bad Gateway</html>"})
-			}, channel.OutcomeUnknown, "", 0,
+			}, channel.OutcomeUnknown, "", 0, 0,
 		},
-		{"100", func() { e.fg.FailNext(messagesPath, fakegraph.GraphErrorSpec{Code: 100}) }, channel.OutcomeRejected, "", 100},
+		{"100", func() { e.fg.FailNext(messagesPath, fakegraph.GraphErrorSpec{Code: 100, Subcode: 2018108}) }, channel.OutcomeRejected, "", 100, 2018108},
 	} {
 		c.fault()
 		out := e.send(t, textCmd("chào"))
-		if out.Status != c.status || out.Reason != c.reason || out.Code != c.code {
+		if out.Status != c.status || out.Reason != c.reason || out.Code != c.code || out.Subcode != c.sub {
 			t.Errorf("%s: %+v; muốn %s/%q/%d", c.name, out, c.status, c.reason, c.code)
 		}
 		if out.Status != channel.OutcomeSent && out.Detail == "" {
