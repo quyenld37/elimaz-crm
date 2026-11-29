@@ -3,6 +3,7 @@ package e2e
 import (
 	"bytes"
 	"errors"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,7 +41,23 @@ type m3Wiring struct {
 	// jobs là việc nền của ba module M2 (ngoài consumer).
 	jobs      []queue.Handler
 	schedules []schedules.Schedule
+	// clock là đồng hồ của module fulfillment (Deps.Now): giờ thật cho tới khi test đặt giờ (auto_dispatch_test.go).
+	clock *stepClock
 }
+
+// stepClock là đồng hồ chỉnh được: chưa đặt thì trả giờ thật.
+type stepClock struct{ ns atomic.Int64 }
+
+// Now trả giờ đã đặt, chưa đặt thì time.Now().
+func (c *stepClock) Now() time.Time {
+	if v := c.ns.Load(); v != 0 {
+		return time.Unix(0, v)
+	}
+	return time.Now()
+}
+
+// Set đặt giờ trả về của Now.
+func (c *stepClock) Set(t time.Time) { c.ns.Store(t.UnixNano()) }
 
 // wireM3 dựng hai module M3 và đăng ký consumer của chúng cùng consumer của ba module M2 vào evs (thay consumer sổ COD
 // cash.Consumer của M1: cash.Module đã gồm nó).
@@ -48,14 +65,14 @@ func (s *stack) wireM3(fakeCarrierURL string, hub realtime.Bus, evs *events.Regi
 	s.t.Helper()
 	cash.RegisterFilePurposes()
 	fulfillment.RegisterFilePurposes()
-	w := &m3Wiring{client: fake.NewClient(fakeCarrierURL, secret32, nil), files: filestest.MemFileStore(s.t)}
+	w := &m3Wiring{client: fake.NewClient(fakeCarrierURL, secret32, nil), files: filestest.MemFileStore(s.t), clock: &stepClock{}}
 	carriers, err := fulfillment.NewRegistry(w.client)
 	if err != nil {
 		s.t.Fatal(err)
 	}
 	w.ful = fulfillment.New(fulfillment.Deps{
 		DB: s.app, Queue: queue.NewQueue(), Bus: hub, Events: evs, Carriers: carriers, Metrics: reg, Files: w.files,
-		ManualCarriers: carrier.ManualKeys(),
+		ManualCarriers: carrier.ManualKeys(), Now: w.clock.Now,
 	})
 	w.csh = cash.New(cash.Deps{
 		DB: s.app, Queue: queue.NewQueue(), Bus: hub, Events: evs, Carriers: carriers, Metrics: reg, Files: w.files,
