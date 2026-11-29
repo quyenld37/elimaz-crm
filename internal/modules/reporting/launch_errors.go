@@ -23,3 +23,7 @@ var (
 	// ErrDeciderInvalid: người quyết không phải nhân viên đang hoạt động có reporting.launch.decide (422 decider_invalid).
 	ErrDeciderInvalid = errors.New("reporting: người quyết không hợp lệ")
 )
+
+// ErrExitNotMet báo theo dõi sát chưa đủ tiêu chí kết thúc (chưa đủ 14 ngày, hay 7 ngày gần nhất chưa liền nhau đều xanh;
+// 409 exit_not_met; Task 271).
+var ErrExitNotMet = errors.New("reporting: chưa đủ tiêu chí kết thúc theo dõi")

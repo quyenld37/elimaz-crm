@@ -919,6 +919,14 @@ func Summary(ctx context.Context, d *db.DB, now time.Time) (HealthSummary, error
 type IngestHealth struct {
 	SpoolFiles int64
 }
+type OpsSummary struct {
+	InDoubtOver24h int
+
+	DeadOpen int
+
+	UrgentAlerts int
+}
+func TenantOpsSummary(ctx context.Context, d *db.DB, tenantID uuid.UUID, from, to time.Time) (OpsSummary, error)
 type PanicError struct {
 	Value  any
 	Frames []runtime.Frame

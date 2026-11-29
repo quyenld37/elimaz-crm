@@ -286,6 +286,7 @@ func domainErrorSnapshot() []snapshotCase {
 		{"reporting.ErrLiveAlreadyCompleted", reporting.ErrLiveAlreadyCompleted, http.StatusConflict, "live_already_completed"},
 		{"reporting.ErrRunClosed", reporting.ErrRunClosed, http.StatusConflict, "run_closed"},
 		{"reporting.ErrDeciderInvalid", reporting.ErrDeciderInvalid, http.StatusUnprocessableEntity, "decider_invalid"},
+		{"reporting.ErrExitNotMet", reporting.ErrExitNotMet, http.StatusConflict, "exit_not_met"},
 		{"conversation.CommentClaimedError", &conversation.CommentClaimedError{ByName: "An"}, http.StatusConflict, "comment_claimed"},
 		{"conversation.OpenDraftExistsError", &conversation.OpenDraftExistsError{}, http.StatusConflict, "open_draft_exists"},
 		{"weborders.ErrBadLimit", weborders.ErrBadLimit, http.StatusBadRequest, "bad_request"},

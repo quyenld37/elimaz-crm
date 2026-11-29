@@ -23,15 +23,15 @@ func TestWireM6(t *testing.T) {
 	if !slices.Equal(cmds, []string{"command.report_run"}) {
 		t.Errorf("lệnh = %v", cmds)
 	}
-	if !slices.Equal(jobs, []string{"reporting.stock_snapshot", "reporting.cleanup"}) {
+	if !slices.Equal(jobs, []string{"reporting.stock_snapshot", "reporting.cleanup", "reporting.watch_day"}) {
 		t.Errorf("việc = %v", jobs)
 	}
 	var scheds []string
 	for _, s := range m.Schedules {
 		scheds = append(scheds, s.Name)
 	}
-	if !slices.Equal(scheds, []string{"reporting.stock_snapshot", "reporting.cleanup"}) {
-		t.Errorf("lịch = %v, mong reporting.stock_snapshot, reporting.cleanup", scheds)
+	if !slices.Equal(scheds, []string{"reporting.stock_snapshot", "reporting.cleanup", "reporting.watch_day"}) {
+		t.Errorf("lịch = %v, mong reporting.stock_snapshot, reporting.cleanup, reporting.watch_day (Task 271)", scheds)
 	}
 	if k := reporting.RunCommandKind(); k.Policy.Timeout != 80*time.Second || k.Policy.ExpiresAfter != time.Hour {
 		t.Errorf("chính sách lệnh chạy nền = %+v", k.Policy)

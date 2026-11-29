@@ -36,6 +36,7 @@ const (
 	codeLiveAlreadyDone     = "live_already_completed"
 	codeLaunchRunClosed     = "run_closed"
 	codeDeciderInvalid      = "decider_invalid"
+	codeExitNotMet          = "exit_not_met" // theo dõi sát (Task 271)
 )
 
 // reportsError đổi lỗi nghiệp vụ của báo cáo sang mã HTTP. ErrNotImplemented: phần của báo cáo mà task của nó chưa
@@ -65,6 +66,7 @@ func reportsError(err error) (status int, code string, ok bool) {
 		{reporting.ErrLiveAlreadyCompleted, http.StatusConflict, codeLiveAlreadyDone},
 		{reporting.ErrRunClosed, http.StatusConflict, codeLaunchRunClosed},
 		{reporting.ErrDeciderInvalid, http.StatusUnprocessableEntity, codeDeciderInvalid},
+		{reporting.ErrExitNotMet, http.StatusConflict, codeExitNotMet},
 		{reporting.ErrNotImplemented, http.StatusNotImplemented, codeNotImplemented},
 	})
 }
