@@ -1196,6 +1196,16 @@ type FulfillmentAddressChangeRequest struct {
 	Note        pgtype.Text
 }
 
+type FulfillmentAutoDispatchChange struct {
+	TenantID      uuid.UUID
+	ID            uuid.UUID
+	VersionBefore int64
+	VersionAfter  int64
+	ChangedBy     *uuid.UUID
+	ChangedAt     time.Time
+	Changes       []byte
+}
+
 type FulfillmentCallbackTask struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID

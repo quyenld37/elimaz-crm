@@ -5383,6 +5383,69 @@ paths:
                 $ref: "#/components/schemas/FulfillmentSettings"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/fulfillment-auto-dispatch/settings:
+    get:
+      operationId: getAutoDispatchSettings
+      summary: 'Cài đặt tự gửi hãng của shop kèm danh mục luật; chưa lưu → mặc định (TẮT, chạy bóng), version 0 (Task 580)'
+      x-permission: fulfillment.auto_dispatch.manage
+      responses:
+        "200":
+          description: getAutoDispatchSettings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoDispatchSettings"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: updateAutoDispatchSettings
+      summary: 'Ghi cả bộ cài đặt tự gửi khi version còn khớp (lệch → 409 version_conflict; ngoài khoảng → 422 setting_out_of_range) (Task 580)'
+      description: |
+        Mỗi lần đổi ghi nhật ký (ai, khi nào, trường đổi cũ/mới) và audit. Không trường nào đổi → không ghi gì, trả version
+        hiện tại. Chuyển sang gửi thật (enabled và shadow=false, từ trạng thái chưa như vậy) cần thêm quyền
+        fulfillment.auto_dispatch.go_live (chỉ Chủ), không đủ quyền → 403 forbidden.
+      x-permission: fulfillment.auto_dispatch.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAutoDispatchSettingsRequest"
+      responses:
+        "200":
+          description: updateAutoDispatchSettings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoDispatchSettings"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/fulfillment-auto-dispatch/changes:
+    get:
+      operationId: listAutoDispatchChanges
+      summary: 'Nhật ký đổi cài đặt tự gửi, mới nhất trước (Task 580)'
+      x-permission: fulfillment.auto_dispatch.manage
+      parameters:
+        - name: beforeVersion
+          in: query
+          required: false
+          description: Chỉ lấy các lần cũ hơn version này (nextBeforeVersion của trang trước)
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listAutoDispatchChanges
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoDispatchChangePage"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/web/catalog/products:
     get:
       operationId: webCatalogProducts
@@ -17624,6 +17687,227 @@ components:
         inTransit:
           type: integer
           format: int32
+    AutoDispatchRule:
+      type: object
+      additionalProperties: false
+      required: [enabled, params]
+      properties:
+        enabled:
+          type: boolean
+        params:
+          type: object
+          description: Ngưỡng theo khóa của AutoDispatchRuleDef.params
+          additionalProperties:
+            type: integer
+            format: int64
+    AutoDispatchRuleParamDef:
+      type: object
+      required: [key, label, unit, min, max, default]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        unit:
+          type: string
+          description: 'bp là phần vạn (hiện thành %); còn lại là chữ hiện sau số'
+        min: {type: integer, format: int64}
+        max: {type: integer, format: int64}
+        default: {type: integer, format: int64}
+    AutoDispatchRuleDef:
+      type: object
+      required: [code, group, level, title, params]
+      properties:
+        code: {type: string}
+        group: {type: string}
+        level:
+          type: string
+          enum: [block, warn, priority]
+        title: {type: string}
+        params:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutoDispatchRuleParamDef"
+    AutoDispatchSettings:
+      type: object
+      required: [catalog, enabled, shadow, carriers, channels, holdMinutes, prepaidHoldMinutes, batchEveryMinutes, workStartMinute, workEndMinute, workOnSunday, cutoffMinute, blockTags, trustTags, rules, version]
+      properties:
+        catalog:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutoDispatchRuleDef"
+        enabled:
+          type: boolean
+          description: Công tắc toàn shop (nút tắt khẩn cấp)
+        shadow:
+          type: boolean
+          description: Chạy thử bóng, chỉ ghi quyết định, không gửi
+        carriers:
+          type: object
+          description: Bật tự gửi theo hãng (khóa viettelpost)
+          additionalProperties:
+            type: boolean
+        channels:
+          type: object
+          description: Bật tự gửi theo kênh (khóa web)
+          additionalProperties:
+            type: boolean
+        holdMinutes:
+          type: integer
+          format: int32
+          description: Giữ đơn trước khi chấm luật, 30–60 phút
+        prepaidHoldMinutes:
+          type: integer
+          format: int32
+          description: Giữ đơn đã trả trước đủ, 5 đến holdMinutes
+        batchEveryMinutes:
+          type: integer
+          format: int32
+          description: Chu kỳ lô gửi, 10–120 phút
+        workStartMinute:
+          type: integer
+          format: int32
+          description: Đầu khung giờ làm, phút từ 00:00 giờ Việt Nam
+        workEndMinute:
+          type: integer
+          format: int32
+          description: Cuối khung giờ làm, phút từ 00:00 giờ Việt Nam
+        workOnSunday:
+          type: boolean
+        cutoffMinute:
+          type: integer
+          format: int32
+          nullable: true
+          description: Giờ chốt (phút từ 00:00) trong khung giờ làm; null = tắt lô cuối
+        blockTags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 50
+        trustTags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 50
+        rules:
+          type: object
+          description: Cài đặt từng luật theo mã (đủ mọi mã của catalog)
+          additionalProperties:
+            $ref: "#/components/schemas/AutoDispatchRule"
+        version:
+          type: integer
+          format: int64
+          description: 0 khi shop chưa lưu lần nào (đang dùng mặc định)
+    UpdateAutoDispatchSettingsRequest:
+      type: object
+      additionalProperties: false
+      required: [enabled, shadow, carriers, channels, holdMinutes, prepaidHoldMinutes, batchEveryMinutes, workStartMinute, workEndMinute, workOnSunday, cutoffMinute, blockTags, trustTags, rules, version]
+      properties:
+        enabled:
+          type: boolean
+          description: Công tắc toàn shop (nút tắt khẩn cấp)
+        shadow:
+          type: boolean
+          description: Chạy thử bóng, chỉ ghi quyết định, không gửi
+        carriers:
+          type: object
+          description: Bật tự gửi theo hãng (khóa viettelpost)
+          additionalProperties:
+            type: boolean
+        channels:
+          type: object
+          description: Bật tự gửi theo kênh (khóa web)
+          additionalProperties:
+            type: boolean
+        holdMinutes:
+          type: integer
+          format: int32
+          description: Giữ đơn trước khi chấm luật, 30–60 phút
+        prepaidHoldMinutes:
+          type: integer
+          format: int32
+          description: Giữ đơn đã trả trước đủ, 5 đến holdMinutes
+        batchEveryMinutes:
+          type: integer
+          format: int32
+          description: Chu kỳ lô gửi, 10–120 phút
+        workStartMinute:
+          type: integer
+          format: int32
+          description: Đầu khung giờ làm, phút từ 00:00 giờ Việt Nam
+        workEndMinute:
+          type: integer
+          format: int32
+          description: Cuối khung giờ làm, phút từ 00:00 giờ Việt Nam
+        workOnSunday:
+          type: boolean
+        cutoffMinute:
+          type: integer
+          format: int32
+          nullable: true
+          description: Giờ chốt (phút từ 00:00) trong khung giờ làm; null = tắt lô cuối
+        blockTags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 50
+        trustTags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 50
+        rules:
+          type: object
+          description: Cài đặt từng luật theo mã (đủ mọi mã của catalog)
+          additionalProperties:
+            $ref: "#/components/schemas/AutoDispatchRule"
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+    AutoDispatchFieldChange:
+      type: object
+      required: [field, old, new]
+      properties:
+        field:
+          type: string
+          description: Đường dẫn trường, vd holdMinutes hay rules.D1.params.codAmount
+        old:
+          type: string
+          description: Giá trị cũ dạng JSON (null khi chưa đặt)
+        new:
+          type: string
+          description: Giá trị mới dạng JSON
+    AutoDispatchChange:
+      type: object
+      required: [id, versionBefore, versionAfter, changedAt, changes]
+      properties:
+        id: {type: string, format: uuid}
+        versionBefore: {type: integer, format: int64}
+        versionAfter: {type: integer, format: int64}
+        changedAt: {type: string, format: date-time}
+        changedById: {type: string, format: uuid}
+        changedByName:
+          type: string
+          description: Tên nhân viên; không có khi không rõ người làm
+        changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutoDispatchFieldChange"
+    AutoDispatchChangePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutoDispatchChange"
+        nextBeforeVersion:
+          type: integer
+          format: int64
+          description: Gửi lại làm beforeVersion để lấy trang sau; không có khi hết
     FulfillmentSettings:
       type: object
       required: [stuckHours, callbackDeadlineHours, pollMinutes, defaultWeightGramsPerItem, quoteValidMinutes, returnRisk, codOverdueDays, agedDays, version]

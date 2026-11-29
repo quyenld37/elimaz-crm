@@ -149,6 +149,10 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"reporting.launch.read", ScopeNone},
 	{"reporting.launch.run", ScopeShop},
 	{"reporting.launch.decide", ScopeShop},
+	// Tự gửi hãng (đề xuất 29/11, Task 580): cài đặt tự gửi, xem nhật ký đổi là chính sách toàn shop (Chủ, Quản lý);
+	// chuyển sang gửi thật (hết chạy bóng) chỉ Chủ.
+	{"fulfillment.auto_dispatch.manage", ScopeShop},
+	{"fulfillment.auto_dispatch.go_live", ScopeShop},
 }
 
 // Loại phạm vi của một grant (cột user_role_grants.scope_type).

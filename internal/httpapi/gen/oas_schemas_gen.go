@@ -1971,6 +1971,605 @@ func (s *AuditLogPage) SetNextCursor(val OptString) {
 
 func (*AuditLogPage) listAuditLogsRes() {}
 
+// Ref: #/components/schemas/AutoDispatchChange
+type AutoDispatchChange struct {
+	ID            uuid.UUID `json:"id"`
+	VersionBefore int64     `json:"versionBefore"`
+	VersionAfter  int64     `json:"versionAfter"`
+	ChangedAt     time.Time `json:"changedAt"`
+	ChangedById   OptUUID   `json:"changedById"`
+	// Tên nhân viên; không có khi không rõ người làm.
+	ChangedByName OptString                 `json:"changedByName"`
+	Changes       []AutoDispatchFieldChange `json:"changes"`
+}
+
+// GetID returns the value of ID.
+func (s *AutoDispatchChange) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetVersionBefore returns the value of VersionBefore.
+func (s *AutoDispatchChange) GetVersionBefore() int64 {
+	return s.VersionBefore
+}
+
+// GetVersionAfter returns the value of VersionAfter.
+func (s *AutoDispatchChange) GetVersionAfter() int64 {
+	return s.VersionAfter
+}
+
+// GetChangedAt returns the value of ChangedAt.
+func (s *AutoDispatchChange) GetChangedAt() time.Time {
+	return s.ChangedAt
+}
+
+// GetChangedById returns the value of ChangedById.
+func (s *AutoDispatchChange) GetChangedById() OptUUID {
+	return s.ChangedById
+}
+
+// GetChangedByName returns the value of ChangedByName.
+func (s *AutoDispatchChange) GetChangedByName() OptString {
+	return s.ChangedByName
+}
+
+// GetChanges returns the value of Changes.
+func (s *AutoDispatchChange) GetChanges() []AutoDispatchFieldChange {
+	return s.Changes
+}
+
+// SetID sets the value of ID.
+func (s *AutoDispatchChange) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetVersionBefore sets the value of VersionBefore.
+func (s *AutoDispatchChange) SetVersionBefore(val int64) {
+	s.VersionBefore = val
+}
+
+// SetVersionAfter sets the value of VersionAfter.
+func (s *AutoDispatchChange) SetVersionAfter(val int64) {
+	s.VersionAfter = val
+}
+
+// SetChangedAt sets the value of ChangedAt.
+func (s *AutoDispatchChange) SetChangedAt(val time.Time) {
+	s.ChangedAt = val
+}
+
+// SetChangedById sets the value of ChangedById.
+func (s *AutoDispatchChange) SetChangedById(val OptUUID) {
+	s.ChangedById = val
+}
+
+// SetChangedByName sets the value of ChangedByName.
+func (s *AutoDispatchChange) SetChangedByName(val OptString) {
+	s.ChangedByName = val
+}
+
+// SetChanges sets the value of Changes.
+func (s *AutoDispatchChange) SetChanges(val []AutoDispatchFieldChange) {
+	s.Changes = val
+}
+
+// Ref: #/components/schemas/AutoDispatchChangePage
+type AutoDispatchChangePage struct {
+	Items []AutoDispatchChange `json:"items"`
+	// Gửi lại làm beforeVersion để lấy trang sau; không có khi hết.
+	NextBeforeVersion OptInt64 `json:"nextBeforeVersion"`
+}
+
+// GetItems returns the value of Items.
+func (s *AutoDispatchChangePage) GetItems() []AutoDispatchChange {
+	return s.Items
+}
+
+// GetNextBeforeVersion returns the value of NextBeforeVersion.
+func (s *AutoDispatchChangePage) GetNextBeforeVersion() OptInt64 {
+	return s.NextBeforeVersion
+}
+
+// SetItems sets the value of Items.
+func (s *AutoDispatchChangePage) SetItems(val []AutoDispatchChange) {
+	s.Items = val
+}
+
+// SetNextBeforeVersion sets the value of NextBeforeVersion.
+func (s *AutoDispatchChangePage) SetNextBeforeVersion(val OptInt64) {
+	s.NextBeforeVersion = val
+}
+
+func (*AutoDispatchChangePage) listAutoDispatchChangesRes() {}
+
+// Ref: #/components/schemas/AutoDispatchFieldChange
+type AutoDispatchFieldChange struct {
+	// Đường dẫn trường, vd holdMinutes hay rules.D1.params.codAmount.
+	Field string `json:"field"`
+	// Giá trị cũ dạng JSON (null khi chưa đặt).
+	Old string `json:"old"`
+	// Giá trị mới dạng JSON.
+	New string `json:"new"`
+}
+
+// GetField returns the value of Field.
+func (s *AutoDispatchFieldChange) GetField() string {
+	return s.Field
+}
+
+// GetOld returns the value of Old.
+func (s *AutoDispatchFieldChange) GetOld() string {
+	return s.Old
+}
+
+// GetNew returns the value of New.
+func (s *AutoDispatchFieldChange) GetNew() string {
+	return s.New
+}
+
+// SetField sets the value of Field.
+func (s *AutoDispatchFieldChange) SetField(val string) {
+	s.Field = val
+}
+
+// SetOld sets the value of Old.
+func (s *AutoDispatchFieldChange) SetOld(val string) {
+	s.Old = val
+}
+
+// SetNew sets the value of New.
+func (s *AutoDispatchFieldChange) SetNew(val string) {
+	s.New = val
+}
+
+// Ref: #/components/schemas/AutoDispatchRule
+type AutoDispatchRule struct {
+	Enabled bool `json:"enabled"`
+	// Ngưỡng theo khóa của AutoDispatchRuleDef.params.
+	Params AutoDispatchRuleParams `json:"params"`
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *AutoDispatchRule) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetParams returns the value of Params.
+func (s *AutoDispatchRule) GetParams() AutoDispatchRuleParams {
+	return s.Params
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *AutoDispatchRule) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetParams sets the value of Params.
+func (s *AutoDispatchRule) SetParams(val AutoDispatchRuleParams) {
+	s.Params = val
+}
+
+// Ref: #/components/schemas/AutoDispatchRuleDef
+type AutoDispatchRuleDef struct {
+	Code   string                     `json:"code"`
+	Group  string                     `json:"group"`
+	Level  AutoDispatchRuleDefLevel   `json:"level"`
+	Title  string                     `json:"title"`
+	Params []AutoDispatchRuleParamDef `json:"params"`
+}
+
+// GetCode returns the value of Code.
+func (s *AutoDispatchRuleDef) GetCode() string {
+	return s.Code
+}
+
+// GetGroup returns the value of Group.
+func (s *AutoDispatchRuleDef) GetGroup() string {
+	return s.Group
+}
+
+// GetLevel returns the value of Level.
+func (s *AutoDispatchRuleDef) GetLevel() AutoDispatchRuleDefLevel {
+	return s.Level
+}
+
+// GetTitle returns the value of Title.
+func (s *AutoDispatchRuleDef) GetTitle() string {
+	return s.Title
+}
+
+// GetParams returns the value of Params.
+func (s *AutoDispatchRuleDef) GetParams() []AutoDispatchRuleParamDef {
+	return s.Params
+}
+
+// SetCode sets the value of Code.
+func (s *AutoDispatchRuleDef) SetCode(val string) {
+	s.Code = val
+}
+
+// SetGroup sets the value of Group.
+func (s *AutoDispatchRuleDef) SetGroup(val string) {
+	s.Group = val
+}
+
+// SetLevel sets the value of Level.
+func (s *AutoDispatchRuleDef) SetLevel(val AutoDispatchRuleDefLevel) {
+	s.Level = val
+}
+
+// SetTitle sets the value of Title.
+func (s *AutoDispatchRuleDef) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetParams sets the value of Params.
+func (s *AutoDispatchRuleDef) SetParams(val []AutoDispatchRuleParamDef) {
+	s.Params = val
+}
+
+type AutoDispatchRuleDefLevel string
+
+const (
+	AutoDispatchRuleDefLevelBlock    AutoDispatchRuleDefLevel = "block"
+	AutoDispatchRuleDefLevelWarn     AutoDispatchRuleDefLevel = "warn"
+	AutoDispatchRuleDefLevelPriority AutoDispatchRuleDefLevel = "priority"
+)
+
+// AllValues returns all AutoDispatchRuleDefLevel values.
+func (AutoDispatchRuleDefLevel) AllValues() []AutoDispatchRuleDefLevel {
+	return []AutoDispatchRuleDefLevel{
+		AutoDispatchRuleDefLevelBlock,
+		AutoDispatchRuleDefLevelWarn,
+		AutoDispatchRuleDefLevelPriority,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AutoDispatchRuleDefLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case AutoDispatchRuleDefLevelBlock:
+		return []byte(s), nil
+	case AutoDispatchRuleDefLevelWarn:
+		return []byte(s), nil
+	case AutoDispatchRuleDefLevelPriority:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AutoDispatchRuleDefLevel) UnmarshalText(data []byte) error {
+	switch AutoDispatchRuleDefLevel(data) {
+	case AutoDispatchRuleDefLevelBlock:
+		*s = AutoDispatchRuleDefLevelBlock
+		return nil
+	case AutoDispatchRuleDefLevelWarn:
+		*s = AutoDispatchRuleDefLevelWarn
+		return nil
+	case AutoDispatchRuleDefLevelPriority:
+		*s = AutoDispatchRuleDefLevelPriority
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/AutoDispatchRuleParamDef
+type AutoDispatchRuleParamDef struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	// Bp là phần vạn (hiện thành %); còn lại là chữ hiện sau số.
+	Unit    string `json:"unit"`
+	Min     int64  `json:"min"`
+	Max     int64  `json:"max"`
+	Default int64  `json:"default"`
+}
+
+// GetKey returns the value of Key.
+func (s *AutoDispatchRuleParamDef) GetKey() string {
+	return s.Key
+}
+
+// GetLabel returns the value of Label.
+func (s *AutoDispatchRuleParamDef) GetLabel() string {
+	return s.Label
+}
+
+// GetUnit returns the value of Unit.
+func (s *AutoDispatchRuleParamDef) GetUnit() string {
+	return s.Unit
+}
+
+// GetMin returns the value of Min.
+func (s *AutoDispatchRuleParamDef) GetMin() int64 {
+	return s.Min
+}
+
+// GetMax returns the value of Max.
+func (s *AutoDispatchRuleParamDef) GetMax() int64 {
+	return s.Max
+}
+
+// GetDefault returns the value of Default.
+func (s *AutoDispatchRuleParamDef) GetDefault() int64 {
+	return s.Default
+}
+
+// SetKey sets the value of Key.
+func (s *AutoDispatchRuleParamDef) SetKey(val string) {
+	s.Key = val
+}
+
+// SetLabel sets the value of Label.
+func (s *AutoDispatchRuleParamDef) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *AutoDispatchRuleParamDef) SetUnit(val string) {
+	s.Unit = val
+}
+
+// SetMin sets the value of Min.
+func (s *AutoDispatchRuleParamDef) SetMin(val int64) {
+	s.Min = val
+}
+
+// SetMax sets the value of Max.
+func (s *AutoDispatchRuleParamDef) SetMax(val int64) {
+	s.Max = val
+}
+
+// SetDefault sets the value of Default.
+func (s *AutoDispatchRuleParamDef) SetDefault(val int64) {
+	s.Default = val
+}
+
+// Ngưỡng theo khóa của AutoDispatchRuleDef.params.
+type AutoDispatchRuleParams map[string]int64
+
+func (s *AutoDispatchRuleParams) init() AutoDispatchRuleParams {
+	m := *s
+	if m == nil {
+		m = map[string]int64{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/AutoDispatchSettings
+type AutoDispatchSettings struct {
+	Catalog []AutoDispatchRuleDef `json:"catalog"`
+	// Công tắc toàn shop (nút tắt khẩn cấp).
+	Enabled bool `json:"enabled"`
+	// Chạy thử bóng, chỉ ghi quyết định, không gửi.
+	Shadow bool `json:"shadow"`
+	// Bật tự gửi theo hãng (khóa viettelpost).
+	Carriers AutoDispatchSettingsCarriers `json:"carriers"`
+	// Bật tự gửi theo kênh (khóa web).
+	Channels AutoDispatchSettingsChannels `json:"channels"`
+	// Giữ đơn trước khi chấm luật, 30–60 phút.
+	HoldMinutes int32 `json:"holdMinutes"`
+	// Giữ đơn đã trả trước đủ, 5 đến holdMinutes.
+	PrepaidHoldMinutes int32 `json:"prepaidHoldMinutes"`
+	// Chu kỳ lô gửi, 10–120 phút.
+	BatchEveryMinutes int32 `json:"batchEveryMinutes"`
+	// Đầu khung giờ làm, phút từ 00:00 giờ Việt Nam.
+	WorkStartMinute int32 `json:"workStartMinute"`
+	// Cuối khung giờ làm, phút từ 00:00 giờ Việt Nam.
+	WorkEndMinute int32 `json:"workEndMinute"`
+	WorkOnSunday  bool  `json:"workOnSunday"`
+	// Giờ chốt (phút từ 00:00) trong khung giờ làm; null = tắt lô cuối.
+	CutoffMinute NilInt32 `json:"cutoffMinute"`
+	BlockTags    []string `json:"blockTags"`
+	TrustTags    []string `json:"trustTags"`
+	// Cài đặt từng luật theo mã (đủ mọi mã của catalog).
+	Rules AutoDispatchSettingsRules `json:"rules"`
+	// 0 khi shop chưa lưu lần nào (đang dùng mặc định).
+	Version int64 `json:"version"`
+}
+
+// GetCatalog returns the value of Catalog.
+func (s *AutoDispatchSettings) GetCatalog() []AutoDispatchRuleDef {
+	return s.Catalog
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *AutoDispatchSettings) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetShadow returns the value of Shadow.
+func (s *AutoDispatchSettings) GetShadow() bool {
+	return s.Shadow
+}
+
+// GetCarriers returns the value of Carriers.
+func (s *AutoDispatchSettings) GetCarriers() AutoDispatchSettingsCarriers {
+	return s.Carriers
+}
+
+// GetChannels returns the value of Channels.
+func (s *AutoDispatchSettings) GetChannels() AutoDispatchSettingsChannels {
+	return s.Channels
+}
+
+// GetHoldMinutes returns the value of HoldMinutes.
+func (s *AutoDispatchSettings) GetHoldMinutes() int32 {
+	return s.HoldMinutes
+}
+
+// GetPrepaidHoldMinutes returns the value of PrepaidHoldMinutes.
+func (s *AutoDispatchSettings) GetPrepaidHoldMinutes() int32 {
+	return s.PrepaidHoldMinutes
+}
+
+// GetBatchEveryMinutes returns the value of BatchEveryMinutes.
+func (s *AutoDispatchSettings) GetBatchEveryMinutes() int32 {
+	return s.BatchEveryMinutes
+}
+
+// GetWorkStartMinute returns the value of WorkStartMinute.
+func (s *AutoDispatchSettings) GetWorkStartMinute() int32 {
+	return s.WorkStartMinute
+}
+
+// GetWorkEndMinute returns the value of WorkEndMinute.
+func (s *AutoDispatchSettings) GetWorkEndMinute() int32 {
+	return s.WorkEndMinute
+}
+
+// GetWorkOnSunday returns the value of WorkOnSunday.
+func (s *AutoDispatchSettings) GetWorkOnSunday() bool {
+	return s.WorkOnSunday
+}
+
+// GetCutoffMinute returns the value of CutoffMinute.
+func (s *AutoDispatchSettings) GetCutoffMinute() NilInt32 {
+	return s.CutoffMinute
+}
+
+// GetBlockTags returns the value of BlockTags.
+func (s *AutoDispatchSettings) GetBlockTags() []string {
+	return s.BlockTags
+}
+
+// GetTrustTags returns the value of TrustTags.
+func (s *AutoDispatchSettings) GetTrustTags() []string {
+	return s.TrustTags
+}
+
+// GetRules returns the value of Rules.
+func (s *AutoDispatchSettings) GetRules() AutoDispatchSettingsRules {
+	return s.Rules
+}
+
+// GetVersion returns the value of Version.
+func (s *AutoDispatchSettings) GetVersion() int64 {
+	return s.Version
+}
+
+// SetCatalog sets the value of Catalog.
+func (s *AutoDispatchSettings) SetCatalog(val []AutoDispatchRuleDef) {
+	s.Catalog = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *AutoDispatchSettings) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetShadow sets the value of Shadow.
+func (s *AutoDispatchSettings) SetShadow(val bool) {
+	s.Shadow = val
+}
+
+// SetCarriers sets the value of Carriers.
+func (s *AutoDispatchSettings) SetCarriers(val AutoDispatchSettingsCarriers) {
+	s.Carriers = val
+}
+
+// SetChannels sets the value of Channels.
+func (s *AutoDispatchSettings) SetChannels(val AutoDispatchSettingsChannels) {
+	s.Channels = val
+}
+
+// SetHoldMinutes sets the value of HoldMinutes.
+func (s *AutoDispatchSettings) SetHoldMinutes(val int32) {
+	s.HoldMinutes = val
+}
+
+// SetPrepaidHoldMinutes sets the value of PrepaidHoldMinutes.
+func (s *AutoDispatchSettings) SetPrepaidHoldMinutes(val int32) {
+	s.PrepaidHoldMinutes = val
+}
+
+// SetBatchEveryMinutes sets the value of BatchEveryMinutes.
+func (s *AutoDispatchSettings) SetBatchEveryMinutes(val int32) {
+	s.BatchEveryMinutes = val
+}
+
+// SetWorkStartMinute sets the value of WorkStartMinute.
+func (s *AutoDispatchSettings) SetWorkStartMinute(val int32) {
+	s.WorkStartMinute = val
+}
+
+// SetWorkEndMinute sets the value of WorkEndMinute.
+func (s *AutoDispatchSettings) SetWorkEndMinute(val int32) {
+	s.WorkEndMinute = val
+}
+
+// SetWorkOnSunday sets the value of WorkOnSunday.
+func (s *AutoDispatchSettings) SetWorkOnSunday(val bool) {
+	s.WorkOnSunday = val
+}
+
+// SetCutoffMinute sets the value of CutoffMinute.
+func (s *AutoDispatchSettings) SetCutoffMinute(val NilInt32) {
+	s.CutoffMinute = val
+}
+
+// SetBlockTags sets the value of BlockTags.
+func (s *AutoDispatchSettings) SetBlockTags(val []string) {
+	s.BlockTags = val
+}
+
+// SetTrustTags sets the value of TrustTags.
+func (s *AutoDispatchSettings) SetTrustTags(val []string) {
+	s.TrustTags = val
+}
+
+// SetRules sets the value of Rules.
+func (s *AutoDispatchSettings) SetRules(val AutoDispatchSettingsRules) {
+	s.Rules = val
+}
+
+// SetVersion sets the value of Version.
+func (s *AutoDispatchSettings) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*AutoDispatchSettings) getAutoDispatchSettingsRes()    {}
+func (*AutoDispatchSettings) updateAutoDispatchSettingsRes() {}
+
+// Bật tự gửi theo hãng (khóa viettelpost).
+type AutoDispatchSettingsCarriers map[string]bool
+
+func (s *AutoDispatchSettingsCarriers) init() AutoDispatchSettingsCarriers {
+	m := *s
+	if m == nil {
+		m = map[string]bool{}
+		*s = m
+	}
+	return m
+}
+
+// Bật tự gửi theo kênh (khóa web).
+type AutoDispatchSettingsChannels map[string]bool
+
+func (s *AutoDispatchSettingsChannels) init() AutoDispatchSettingsChannels {
+	m := *s
+	if m == nil {
+		m = map[string]bool{}
+		*s = m
+	}
+	return m
+}
+
+// Cài đặt từng luật theo mã (đủ mọi mã của catalog).
+type AutoDispatchSettingsRules map[string]AutoDispatchRule
+
+func (s *AutoDispatchSettingsRules) init() AutoDispatchSettingsRules {
+	m := *s
+	if m == nil {
+		m = map[string]AutoDispatchRule{}
+		*s = m
+	}
+	return m
+}
+
 // Ref: #/components/schemas/AutoHideConfig
 type AutoHideConfig struct {
 	Kind          AutoHideConfigKind `json:"kind"`
@@ -15309,6 +15908,7 @@ func (*ErrorStatusCode) exportBirthdayCustomersRes()     {}
 func (*ErrorStatusCode) finishLaunchStepRes()            {}
 func (*ErrorStatusCode) flashSaleLiveRes()               {}
 func (*ErrorStatusCode) getAttachmentUrlRes()            {}
+func (*ErrorStatusCode) getAutoDispatchSettingsRes()     {}
 func (*ErrorStatusCode) getBannersRes()                  {}
 func (*ErrorStatusCode) getBirthdaySettingsRes()         {}
 func (*ErrorStatusCode) getCatalogImportRes()            {}
@@ -15387,6 +15987,7 @@ func (*ErrorStatusCode) listAssignableUsersRes()         {}
 func (*ErrorStatusCode) listAttributesRes()              {}
 func (*ErrorStatusCode) listAuditActorsRes()             {}
 func (*ErrorStatusCode) listAuditLogsRes()               {}
+func (*ErrorStatusCode) listAutoDispatchChangesRes()     {}
 func (*ErrorStatusCode) listAutomationRulesRes()         {}
 func (*ErrorStatusCode) listBalancesRes()                {}
 func (*ErrorStatusCode) listBirthdayCustomersRes()       {}
@@ -15543,6 +16144,7 @@ func (*ErrorStatusCode) undoCustomerMergeRes()           {}
 func (*ErrorStatusCode) unhideCommentRes()               {}
 func (*ErrorStatusCode) unlockStaffRes()                 {}
 func (*ErrorStatusCode) unpublishProductsRes()           {}
+func (*ErrorStatusCode) updateAutoDispatchSettingsRes()  {}
 func (*ErrorStatusCode) updateAutomationRuleRes()        {}
 func (*ErrorStatusCode) updateCarrierAccountRes()        {}
 func (*ErrorStatusCode) updateCategoryRes()              {}
@@ -23987,6 +24589,51 @@ func (s *MessageSendStatus) UnmarshalText(data []byte) error {
 }
 
 type Money int64
+
+// NewNilInt32 returns new NilInt32 with value set to v.
+func NewNilInt32(v int32) NilInt32 {
+	return NilInt32{
+		Value: v,
+	}
+}
+
+// NilInt32 is nullable int32.
+type NilInt32 struct {
+	Value int32
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilInt32) SetTo(v int32) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilInt32) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilInt32) SetToNull() {
+	o.Null = true
+	var v int32
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilInt32) Get() (v int32, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilInt32) Or(d int32) int32 {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
 
 // NewNilInt64 returns new NilInt64 with value set to v.
 func NewNilInt64(v int64) NilInt64 {
@@ -47961,6 +48608,222 @@ func (s *UnpublishProductsResult) SetUnpublished(val []uuid.UUID) {
 }
 
 func (*UnpublishProductsResult) unpublishProductsRes() {}
+
+// Ref: #/components/schemas/UpdateAutoDispatchSettingsRequest
+type UpdateAutoDispatchSettingsRequest struct {
+	// Công tắc toàn shop (nút tắt khẩn cấp).
+	Enabled bool `json:"enabled"`
+	// Chạy thử bóng, chỉ ghi quyết định, không gửi.
+	Shadow bool `json:"shadow"`
+	// Bật tự gửi theo hãng (khóa viettelpost).
+	Carriers UpdateAutoDispatchSettingsRequestCarriers `json:"carriers"`
+	// Bật tự gửi theo kênh (khóa web).
+	Channels UpdateAutoDispatchSettingsRequestChannels `json:"channels"`
+	// Giữ đơn trước khi chấm luật, 30–60 phút.
+	HoldMinutes int32 `json:"holdMinutes"`
+	// Giữ đơn đã trả trước đủ, 5 đến holdMinutes.
+	PrepaidHoldMinutes int32 `json:"prepaidHoldMinutes"`
+	// Chu kỳ lô gửi, 10–120 phút.
+	BatchEveryMinutes int32 `json:"batchEveryMinutes"`
+	// Đầu khung giờ làm, phút từ 00:00 giờ Việt Nam.
+	WorkStartMinute int32 `json:"workStartMinute"`
+	// Cuối khung giờ làm, phút từ 00:00 giờ Việt Nam.
+	WorkEndMinute int32 `json:"workEndMinute"`
+	WorkOnSunday  bool  `json:"workOnSunday"`
+	// Giờ chốt (phút từ 00:00) trong khung giờ làm; null = tắt lô cuối.
+	CutoffMinute NilInt32 `json:"cutoffMinute"`
+	BlockTags    []string `json:"blockTags"`
+	TrustTags    []string `json:"trustTags"`
+	// Cài đặt từng luật theo mã (đủ mọi mã của catalog).
+	Rules   UpdateAutoDispatchSettingsRequestRules `json:"rules"`
+	Version int64                                  `json:"version"`
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *UpdateAutoDispatchSettingsRequest) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetShadow returns the value of Shadow.
+func (s *UpdateAutoDispatchSettingsRequest) GetShadow() bool {
+	return s.Shadow
+}
+
+// GetCarriers returns the value of Carriers.
+func (s *UpdateAutoDispatchSettingsRequest) GetCarriers() UpdateAutoDispatchSettingsRequestCarriers {
+	return s.Carriers
+}
+
+// GetChannels returns the value of Channels.
+func (s *UpdateAutoDispatchSettingsRequest) GetChannels() UpdateAutoDispatchSettingsRequestChannels {
+	return s.Channels
+}
+
+// GetHoldMinutes returns the value of HoldMinutes.
+func (s *UpdateAutoDispatchSettingsRequest) GetHoldMinutes() int32 {
+	return s.HoldMinutes
+}
+
+// GetPrepaidHoldMinutes returns the value of PrepaidHoldMinutes.
+func (s *UpdateAutoDispatchSettingsRequest) GetPrepaidHoldMinutes() int32 {
+	return s.PrepaidHoldMinutes
+}
+
+// GetBatchEveryMinutes returns the value of BatchEveryMinutes.
+func (s *UpdateAutoDispatchSettingsRequest) GetBatchEveryMinutes() int32 {
+	return s.BatchEveryMinutes
+}
+
+// GetWorkStartMinute returns the value of WorkStartMinute.
+func (s *UpdateAutoDispatchSettingsRequest) GetWorkStartMinute() int32 {
+	return s.WorkStartMinute
+}
+
+// GetWorkEndMinute returns the value of WorkEndMinute.
+func (s *UpdateAutoDispatchSettingsRequest) GetWorkEndMinute() int32 {
+	return s.WorkEndMinute
+}
+
+// GetWorkOnSunday returns the value of WorkOnSunday.
+func (s *UpdateAutoDispatchSettingsRequest) GetWorkOnSunday() bool {
+	return s.WorkOnSunday
+}
+
+// GetCutoffMinute returns the value of CutoffMinute.
+func (s *UpdateAutoDispatchSettingsRequest) GetCutoffMinute() NilInt32 {
+	return s.CutoffMinute
+}
+
+// GetBlockTags returns the value of BlockTags.
+func (s *UpdateAutoDispatchSettingsRequest) GetBlockTags() []string {
+	return s.BlockTags
+}
+
+// GetTrustTags returns the value of TrustTags.
+func (s *UpdateAutoDispatchSettingsRequest) GetTrustTags() []string {
+	return s.TrustTags
+}
+
+// GetRules returns the value of Rules.
+func (s *UpdateAutoDispatchSettingsRequest) GetRules() UpdateAutoDispatchSettingsRequestRules {
+	return s.Rules
+}
+
+// GetVersion returns the value of Version.
+func (s *UpdateAutoDispatchSettingsRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *UpdateAutoDispatchSettingsRequest) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetShadow sets the value of Shadow.
+func (s *UpdateAutoDispatchSettingsRequest) SetShadow(val bool) {
+	s.Shadow = val
+}
+
+// SetCarriers sets the value of Carriers.
+func (s *UpdateAutoDispatchSettingsRequest) SetCarriers(val UpdateAutoDispatchSettingsRequestCarriers) {
+	s.Carriers = val
+}
+
+// SetChannels sets the value of Channels.
+func (s *UpdateAutoDispatchSettingsRequest) SetChannels(val UpdateAutoDispatchSettingsRequestChannels) {
+	s.Channels = val
+}
+
+// SetHoldMinutes sets the value of HoldMinutes.
+func (s *UpdateAutoDispatchSettingsRequest) SetHoldMinutes(val int32) {
+	s.HoldMinutes = val
+}
+
+// SetPrepaidHoldMinutes sets the value of PrepaidHoldMinutes.
+func (s *UpdateAutoDispatchSettingsRequest) SetPrepaidHoldMinutes(val int32) {
+	s.PrepaidHoldMinutes = val
+}
+
+// SetBatchEveryMinutes sets the value of BatchEveryMinutes.
+func (s *UpdateAutoDispatchSettingsRequest) SetBatchEveryMinutes(val int32) {
+	s.BatchEveryMinutes = val
+}
+
+// SetWorkStartMinute sets the value of WorkStartMinute.
+func (s *UpdateAutoDispatchSettingsRequest) SetWorkStartMinute(val int32) {
+	s.WorkStartMinute = val
+}
+
+// SetWorkEndMinute sets the value of WorkEndMinute.
+func (s *UpdateAutoDispatchSettingsRequest) SetWorkEndMinute(val int32) {
+	s.WorkEndMinute = val
+}
+
+// SetWorkOnSunday sets the value of WorkOnSunday.
+func (s *UpdateAutoDispatchSettingsRequest) SetWorkOnSunday(val bool) {
+	s.WorkOnSunday = val
+}
+
+// SetCutoffMinute sets the value of CutoffMinute.
+func (s *UpdateAutoDispatchSettingsRequest) SetCutoffMinute(val NilInt32) {
+	s.CutoffMinute = val
+}
+
+// SetBlockTags sets the value of BlockTags.
+func (s *UpdateAutoDispatchSettingsRequest) SetBlockTags(val []string) {
+	s.BlockTags = val
+}
+
+// SetTrustTags sets the value of TrustTags.
+func (s *UpdateAutoDispatchSettingsRequest) SetTrustTags(val []string) {
+	s.TrustTags = val
+}
+
+// SetRules sets the value of Rules.
+func (s *UpdateAutoDispatchSettingsRequest) SetRules(val UpdateAutoDispatchSettingsRequestRules) {
+	s.Rules = val
+}
+
+// SetVersion sets the value of Version.
+func (s *UpdateAutoDispatchSettingsRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// Bật tự gửi theo hãng (khóa viettelpost).
+type UpdateAutoDispatchSettingsRequestCarriers map[string]bool
+
+func (s *UpdateAutoDispatchSettingsRequestCarriers) init() UpdateAutoDispatchSettingsRequestCarriers {
+	m := *s
+	if m == nil {
+		m = map[string]bool{}
+		*s = m
+	}
+	return m
+}
+
+// Bật tự gửi theo kênh (khóa web).
+type UpdateAutoDispatchSettingsRequestChannels map[string]bool
+
+func (s *UpdateAutoDispatchSettingsRequestChannels) init() UpdateAutoDispatchSettingsRequestChannels {
+	m := *s
+	if m == nil {
+		m = map[string]bool{}
+		*s = m
+	}
+	return m
+}
+
+// Cài đặt từng luật theo mã (đủ mọi mã của catalog).
+type UpdateAutoDispatchSettingsRequestRules map[string]AutoDispatchRule
+
+func (s *UpdateAutoDispatchSettingsRequestRules) init() UpdateAutoDispatchSettingsRequestRules {
+	m := *s
+	if m == nil {
+		m = map[string]AutoDispatchRule{}
+		*s = m
+	}
+	return m
+}
 
 // Ref: #/components/schemas/UpdateAutomationRuleRequest
 type UpdateAutomationRuleRequest struct {

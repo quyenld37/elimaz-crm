@@ -4426,6 +4426,190 @@ export type AgedDaysSettings = {
     inTransit: number;
 };
 
+export type AutoDispatchRule = {
+    enabled: boolean;
+    /**
+     * Ngưỡng theo khóa của AutoDispatchRuleDef.params
+     */
+    params: {
+        [key: string]: number;
+    };
+};
+
+export type AutoDispatchRuleParamDef = {
+    key: string;
+    label: string;
+    /**
+     * bp là phần vạn (hiện thành %); còn lại là chữ hiện sau số
+     */
+    unit: string;
+    min: number;
+    max: number;
+    default: number;
+};
+
+export type AutoDispatchRuleDef = {
+    code: string;
+    group: string;
+    level: 'block' | 'warn' | 'priority';
+    title: string;
+    params: Array<AutoDispatchRuleParamDef>;
+};
+
+export type AutoDispatchSettings = {
+    catalog: Array<AutoDispatchRuleDef>;
+    /**
+     * Công tắc toàn shop (nút tắt khẩn cấp)
+     */
+    enabled: boolean;
+    /**
+     * Chạy thử bóng, chỉ ghi quyết định, không gửi
+     */
+    shadow: boolean;
+    /**
+     * Bật tự gửi theo hãng (khóa viettelpost)
+     */
+    carriers: {
+        [key: string]: boolean;
+    };
+    /**
+     * Bật tự gửi theo kênh (khóa web)
+     */
+    channels: {
+        [key: string]: boolean;
+    };
+    /**
+     * Giữ đơn trước khi chấm luật, 30–60 phút
+     */
+    holdMinutes: number;
+    /**
+     * Giữ đơn đã trả trước đủ, 5 đến holdMinutes
+     */
+    prepaidHoldMinutes: number;
+    /**
+     * Chu kỳ lô gửi, 10–120 phút
+     */
+    batchEveryMinutes: number;
+    /**
+     * Đầu khung giờ làm, phút từ 00:00 giờ Việt Nam
+     */
+    workStartMinute: number;
+    /**
+     * Cuối khung giờ làm, phút từ 00:00 giờ Việt Nam
+     */
+    workEndMinute: number;
+    workOnSunday: boolean;
+    /**
+     * Giờ chốt (phút từ 00:00) trong khung giờ làm; null = tắt lô cuối
+     */
+    cutoffMinute: number | null;
+    blockTags: Array<string>;
+    trustTags: Array<string>;
+    /**
+     * Cài đặt từng luật theo mã (đủ mọi mã của catalog)
+     */
+    rules: {
+        [key: string]: AutoDispatchRule;
+    };
+    /**
+     * 0 khi shop chưa lưu lần nào (đang dùng mặc định)
+     */
+    version: number;
+};
+
+export type UpdateAutoDispatchSettingsRequest = {
+    /**
+     * Công tắc toàn shop (nút tắt khẩn cấp)
+     */
+    enabled: boolean;
+    /**
+     * Chạy thử bóng, chỉ ghi quyết định, không gửi
+     */
+    shadow: boolean;
+    /**
+     * Bật tự gửi theo hãng (khóa viettelpost)
+     */
+    carriers: {
+        [key: string]: boolean;
+    };
+    /**
+     * Bật tự gửi theo kênh (khóa web)
+     */
+    channels: {
+        [key: string]: boolean;
+    };
+    /**
+     * Giữ đơn trước khi chấm luật, 30–60 phút
+     */
+    holdMinutes: number;
+    /**
+     * Giữ đơn đã trả trước đủ, 5 đến holdMinutes
+     */
+    prepaidHoldMinutes: number;
+    /**
+     * Chu kỳ lô gửi, 10–120 phút
+     */
+    batchEveryMinutes: number;
+    /**
+     * Đầu khung giờ làm, phút từ 00:00 giờ Việt Nam
+     */
+    workStartMinute: number;
+    /**
+     * Cuối khung giờ làm, phút từ 00:00 giờ Việt Nam
+     */
+    workEndMinute: number;
+    workOnSunday: boolean;
+    /**
+     * Giờ chốt (phút từ 00:00) trong khung giờ làm; null = tắt lô cuối
+     */
+    cutoffMinute: number | null;
+    blockTags: Array<string>;
+    trustTags: Array<string>;
+    /**
+     * Cài đặt từng luật theo mã (đủ mọi mã của catalog)
+     */
+    rules: {
+        [key: string]: AutoDispatchRule;
+    };
+    version: number;
+};
+
+export type AutoDispatchFieldChange = {
+    /**
+     * Đường dẫn trường, vd holdMinutes hay rules.D1.params.codAmount
+     */
+    field: string;
+    /**
+     * Giá trị cũ dạng JSON (null khi chưa đặt)
+     */
+    old: string;
+    /**
+     * Giá trị mới dạng JSON
+     */
+    new: string;
+};
+
+export type AutoDispatchChange = {
+    id: string;
+    versionBefore: number;
+    versionAfter: number;
+    changedAt: string;
+    changedById?: string;
+    /**
+     * Tên nhân viên; không có khi không rõ người làm
+     */
+    changedByName?: string;
+    changes: Array<AutoDispatchFieldChange>;
+};
+
+export type AutoDispatchChangePage = {
+    items: Array<AutoDispatchChange>;
+    /**
+     * Gửi lại làm beforeVersion để lấy trang sau; không có khi hết
+     */
+    nextBeforeVersion?: number;
+};
+
 export type FulfillmentSettings = {
     /**
      * Số giờ không cập nhật thì coi là kẹt, theo trạng thái vận đơn
@@ -14568,6 +14752,93 @@ export type UpdateFulfillmentSettingsResponses = {
 };
 
 export type UpdateFulfillmentSettingsResponse = UpdateFulfillmentSettingsResponses[keyof UpdateFulfillmentSettingsResponses];
+
+export type GetAutoDispatchSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/fulfillment-auto-dispatch/settings';
+};
+
+export type GetAutoDispatchSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetAutoDispatchSettingsError = GetAutoDispatchSettingsErrors[keyof GetAutoDispatchSettingsErrors];
+
+export type GetAutoDispatchSettingsResponses = {
+    /**
+     * getAutoDispatchSettings
+     */
+    200: AutoDispatchSettings;
+};
+
+export type GetAutoDispatchSettingsResponse = GetAutoDispatchSettingsResponses[keyof GetAutoDispatchSettingsResponses];
+
+export type UpdateAutoDispatchSettingsData = {
+    body: UpdateAutoDispatchSettingsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/fulfillment-auto-dispatch/settings';
+};
+
+export type UpdateAutoDispatchSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateAutoDispatchSettingsError = UpdateAutoDispatchSettingsErrors[keyof UpdateAutoDispatchSettingsErrors];
+
+export type UpdateAutoDispatchSettingsResponses = {
+    /**
+     * updateAutoDispatchSettings
+     */
+    200: AutoDispatchSettings;
+};
+
+export type UpdateAutoDispatchSettingsResponse = UpdateAutoDispatchSettingsResponses[keyof UpdateAutoDispatchSettingsResponses];
+
+export type ListAutoDispatchChangesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Chỉ lấy các lần cũ hơn version này (nextBeforeVersion của trang trước)
+         */
+        beforeVersion?: number;
+        limit?: number;
+    };
+    url: '/api/v1/fulfillment-auto-dispatch/changes';
+};
+
+export type ListAutoDispatchChangesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListAutoDispatchChangesError = ListAutoDispatchChangesErrors[keyof ListAutoDispatchChangesErrors];
+
+export type ListAutoDispatchChangesResponses = {
+    /**
+     * listAutoDispatchChanges
+     */
+    200: AutoDispatchChangePage;
+};
+
+export type ListAutoDispatchChangesResponse = ListAutoDispatchChangesResponses[keyof ListAutoDispatchChangesResponses];
 
 export type WebCatalogProductsData = {
     body?: never;
