@@ -1019,3 +1019,256 @@ dialog.drawer {
     display: none;
   }
 }
+
+/* Khung K1 (Task 577, mockup docs/mockups/ux-2911/man-chinh.html): ô tìm, mục có biểu tượng, mục con, thanh trên có
+   "+ Lên đơn", thanh 4 mục dưới đáy điện thoại, mục lục Cài đặt, ô tìm ⌘K. */
+.page {
+  min-width: 0;
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 56px;
+  padding: 0 var(--space-xl);
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.top .t {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--title);
+}
+.top-menu,
+.top-wm,
+.top-search,
+.top-user {
+  display: none;
+}
+.top-new {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs, 4px);
+  flex: none;
+  text-decoration: none;
+}
+.kbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: calc(100% - 2 * var(--space-md));
+  margin: 0 var(--space-md) var(--space-sm);
+  min-height: 40px;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: var(--paper);
+  color: var(--label);
+  font: 400 13px/1 var(--font-body);
+  cursor: pointer;
+  text-align: left;
+}
+.kbar .grow {
+  flex: 1 1 auto;
+}
+.kbar kbd {
+  font: 600 11px/1 var(--font-body);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+.nav-ic {
+  flex: none;
+  margin-right: var(--space-sm);
+}
+button.nav-a {
+  width: 100%;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+button.nav-a[data-active="true"] {
+  font-weight: 700;
+}
+.nav-a .chev {
+  margin-left: var(--space-sm);
+  color: var(--label);
+  font-size: 11px;
+}
+.nav-a .nav-n + .chev {
+  margin-left: var(--space-xs, 4px);
+}
+.nav-sub[hidden] {
+  display: none;
+}
+.nav-s {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--space-lg) 0 calc(var(--space-lg) + 28px);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 13px;
+}
+.nav-s:hover {
+  background: var(--surface);
+}
+.nav-s[aria-current="page"] {
+  font-weight: 700;
+  background: var(--surface);
+}
+.nav-s .grow {
+  min-width: 0;
+}
+.tabbar {
+  display: none;
+}
+.settings-frame {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+.settings-body {
+  min-width: 0;
+}
+.settings-toc {
+  display: grid;
+  gap: 2px;
+  position: sticky;
+  top: 72px;
+}
+.settings-toc a {
+  padding: 8px var(--space-sm);
+  border-radius: var(--r);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 14px;
+}
+.settings-toc a:hover {
+  background: var(--surface);
+}
+.settings-toc a[aria-current="page"] {
+  background: var(--surface);
+  font-weight: 700;
+}
+.settings-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-sm);
+}
+.settings-list a {
+  display: block;
+  padding: var(--space-md);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  text-decoration: none;
+  font-weight: 600;
+}
+.kpal {
+  display: grid;
+  gap: var(--space-sm);
+  min-width: min(480px, 100%);
+}
+.kpal-h {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--label);
+  margin: var(--space-sm) 0 4px;
+}
+.kpal-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+}
+.kpal-list a {
+  display: block;
+  padding: 8px var(--space-sm);
+  border-radius: var(--r);
+  color: var(--ink);
+  text-decoration: none;
+}
+.kpal-list a:hover,
+.kpal-list a:focus-visible {
+  background: var(--surface);
+}
+@media (max-width: 999px) {
+  .top {
+    padding: 0 var(--space-sm);
+  }
+  .top-menu,
+  .top-wm,
+  .top-search,
+  .top-user {
+    display: inline-flex;
+  }
+  .top-wm {
+    display: inline;
+  }
+  .top .t {
+    flex: 1 1 auto;
+  }
+  .page .top {
+    height: 56px;
+  }
+  .tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    border-top: 1px solid var(--rule);
+    background: var(--paper);
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+  .tabbar a,
+  .tabbar button {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    min-height: 56px;
+    align-content: center;
+    padding: 6px 0 8px;
+    border: 0;
+    background: transparent;
+    color: var(--label);
+    font: 500 10px/1 var(--font-body);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .tabbar a[aria-current="page"] {
+    color: var(--title);
+    font-weight: 700;
+  }
+  .tabbar .nav-ic {
+    margin: 0;
+  }
+  .nav-open .tabbar {
+    display: none;
+  }
+  .settings-frame {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-toc {
+    position: static;
+    grid-auto-flow: column;
+    overflow-x: auto;
+  }
+  .settings-toc a {
+    white-space: nowrap;
+  }
+}

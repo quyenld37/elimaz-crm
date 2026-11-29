@@ -337,7 +337,7 @@ export const screens: readonly ScreenRoute[] = [
         </MemoryRouter>,
       );
       const nav = screen.getByRole("navigation", { name: "Menu chính" });
-      expect(within(nav).getByRole("link", { name: "Màn thử" }).getAttribute("aria-current")).toBe("page");
+      expect(within(nav).getByRole("link", { name: "Kho" }).getAttribute("aria-current")).toBe("page");
       expect(screen.getByRole("heading", { name: "Nội dung màn thử" })).toBeTruthy();
     } finally {
       await rm(dir, { recursive: true, force: true });
