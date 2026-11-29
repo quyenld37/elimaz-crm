@@ -102,13 +102,7 @@ func (a *autoEnv) notRecorded(id uuid.UUID) {
 // báo lại, không đơn nào thêm vào Cần duyệt. Thử được → đóng, báo "hoạt động lại", đơn chờ được chấm tiếp.
 func TestAutoDispatchBreakerQuote(t *testing.T) {
 	t.Parallel()
-	a := newAutoEnv(t, false)
-	a.staff.SeedAdminUnits(t)
-	a.quote.set(0, &fulfillment.CarrierError{Class: fulfillment.ClassUnknownOutcome, Code: "timeout"})
-	ids := make([]uuid.UUID, 4)
-	for i := range ids {
-		ids[i] = a.webOrder("090200000"+string(rune('1'+i)), a.now().Add(time.Duration(-54+i)*time.Minute)).ID
-	}
+	a, ids := newTimeoutEnv(t, "090200000")
 	if sum := a.run(); sum.Review != 2 || sum.Paused != 2 || sum.Queued != 0 {
 		t.Fatalf("lượt 1: %+v", sum)
 	}

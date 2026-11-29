@@ -1037,6 +1037,19 @@ func (UnimplementedHandler) GetAttachmentUrl(ctx context.Context, params GetAtta
 	return r, ht.ErrNotImplemented
 }
 
+// GetAutoDispatchBreakers implements getAutoDispatchBreakers operation.
+//
+// Mỗi hãng việc nền đã ghi nhận có một dòng; hãng chưa từng có lỗi hay lần
+// trả lời nào thì không có dòng (màn coi là đóng). Trạng thái tính ở máy chủ
+// theo giờ máy chủ: closed (< ngưỡng lỗi liên tiếp), open (đang dừng tới openUntil,
+// hay đang có một lượt thử), half_open (hết lúc dừng, lượt chạy tới thử một
+// đơn). lastFailure là mã lỗi (timeout, rate_limited, auth...), không có dữ liệu khách.
+//
+// GET /api/v1/fulfillment-auto-dispatch/breakers
+func (UnimplementedHandler) GetAutoDispatchBreakers(ctx context.Context) (r GetAutoDispatchBreakersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetAutoDispatchSettings implements getAutoDispatchSettings operation.
 //
 // Cài đặt tự gửi hãng của shop kèm danh mục luật; chưa lưu → mặc định (TẮT,
@@ -3012,6 +3025,17 @@ func (UnimplementedHandler) ResendMessage(ctx context.Context, params ResendMess
 //
 // POST /api/v1/shipments/{id}/resend
 func (UnimplementedHandler) ResendShipment(ctx context.Context, params ResendShipmentParams) (r ResendShipmentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ResetAutoDispatchBreaker implements resetAutoDispatchBreaker operation.
+//
+// Chỉ Chủ (fulfillment.auto_dispatch.go_live). Việc nền gọi hãng lại ở lượt chạy
+// tới. Cầu dao đang đóng vẫn trả 200. Hãng chưa có dòng cầu dao → 404 not_found.
+// Ghi audit fulfillment.auto_dispatch.breaker_reset.
+//
+// POST /api/v1/fulfillment-auto-dispatch/breakers/{carrierKey}/reset
+func (UnimplementedHandler) ResetAutoDispatchBreaker(ctx context.Context, params ResetAutoDispatchBreakerParams) (r ResetAutoDispatchBreakerRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

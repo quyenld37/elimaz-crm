@@ -10085,6 +10085,75 @@ func (s *Server) handleGetAttachmentUrlRequest(args [2]string, argsEscaped bool,
 	}
 }
 
+// handleGetAutoDispatchBreakersRequest handles getAutoDispatchBreakers operation.
+//
+// Mỗi hãng việc nền đã ghi nhận có một dòng; hãng chưa từng có lỗi hay lần
+// trả lời nào thì không có dòng (màn coi là đóng). Trạng thái tính ở máy chủ
+// theo giờ máy chủ: closed (< ngưỡng lỗi liên tiếp), open (đang dừng tới openUntil,
+// hay đang có một lượt thử), half_open (hết lúc dừng, lượt chạy tới thử một
+// đơn). lastFailure là mã lỗi (timeout, rate_limited, auth...), không có dữ liệu khách.
+//
+// GET /api/v1/fulfillment-auto-dispatch/breakers
+func (s *Server) handleGetAutoDispatchBreakersRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetAutoDispatchBreakersRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetAutoDispatchBreakersOperation,
+			OperationSummary: "Cầu dao tự gửi theo hãng: đang đóng, mở hay nửa mở, lý do, lúc mở (Task 602)",
+			OperationID:      "getAutoDispatchBreakers",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetAutoDispatchBreakersRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetAutoDispatchBreakers(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetAutoDispatchBreakers(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetAutoDispatchBreakersResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetAutoDispatchSettingsRequest handles getAutoDispatchSettings operation.
 //
 // Cài đặt tự gửi hãng của shop kèm danh mục luật; chưa lưu → mặc định (TẮT,
@@ -27948,6 +28017,96 @@ func (s *Server) handleResendShipmentRequest(args [1]string, argsEscaped bool, w
 	}
 
 	if err := encodeResendShipmentResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleResetAutoDispatchBreakerRequest handles resetAutoDispatchBreaker operation.
+//
+// Chỉ Chủ (fulfillment.auto_dispatch.go_live). Việc nền gọi hãng lại ở lượt chạy
+// tới. Cầu dao đang đóng vẫn trả 200. Hãng chưa có dòng cầu dao → 404 not_found.
+// Ghi audit fulfillment.auto_dispatch.breaker_reset.
+//
+// POST /api/v1/fulfillment-auto-dispatch/breakers/{carrierKey}/reset
+func (s *Server) handleResetAutoDispatchBreakerRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ResetAutoDispatchBreakerOperation,
+			ID:   "resetAutoDispatchBreaker",
+		}
+	)
+	params, err := decodeResetAutoDispatchBreakerParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ResetAutoDispatchBreakerRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ResetAutoDispatchBreakerOperation,
+			OperationSummary: "Mở lại hãng sau sự cố: đóng cầu dao, về 0 lỗi (chỉ Chủ, Task 602)",
+			OperationID:      "resetAutoDispatchBreaker",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "carrierKey",
+					In:   "path",
+				}: params.CarrierKey,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ResetAutoDispatchBreakerParams
+			Response = ResetAutoDispatchBreakerRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackResetAutoDispatchBreakerParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ResetAutoDispatchBreaker(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ResetAutoDispatchBreaker(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeResetAutoDispatchBreakerResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

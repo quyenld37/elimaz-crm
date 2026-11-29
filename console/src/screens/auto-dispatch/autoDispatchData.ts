@@ -9,6 +9,7 @@ import type {
 
 export const SETTINGS_KEY = "fulfillment.auto_dispatch.settings";
 export const CHANGES_KEY = "fulfillment.auto_dispatch.changes";
+export const BREAKERS_KEY = "fulfillment.auto_dispatch.breakers";
 
 /** Hãng và kênh máy chủ cho phép tự gửi (nhãn hiện). */
 export const CARRIER_LABELS: Readonly<Record<string, string>> = { viettelpost: "Viettel Post" };

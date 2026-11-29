@@ -1,7 +1,8 @@
 // Tự gửi hãng /settings/auto-dispatch (Task 580; đề xuất docs/superpowers/plans/2026-11-29-crm-tu-gui-hang-de-xuat.md
 // mục 1–3): công tắc toàn shop / theo hãng / theo kênh, chạy thử bóng, thời gian giữ đơn, khung giờ và giờ chốt, thẻ
 // chặn/ưu tiên, ngưỡng từng luật, nhật ký đổi cài đặt. Ghi cả bộ kèm version (409 → tải lại); máy chủ kiểm khoảng
-// (422). Bật gửi thật (hết chạy bóng) cần quyền fulfillment.auto_dispatch.go_live (chỉ Chủ).
+// (422). Bật gửi thật (hết chạy bóng) cần quyền fulfillment.auto_dispatch.go_live (chỉ Chủ). Thẻ trạng thái từng hãng
+// (cầu dao, nút Mở lại chỉ Chủ) ở BreakerCard.tsx (Task 602).
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -30,6 +31,7 @@ import {
   validate,
   type Form,
 } from "./autoDispatchData";
+import { BreakerCard } from "./BreakerCard";
 import { ShadowReport } from "./ShadowReport";
 import "../carriers/carriers.css";
 
@@ -503,6 +505,7 @@ export function AutoDispatchPage() {
   const q = useQuery({ queryKey: settingsKey, queryFn: () => unwrap(getAutoDispatchSettings()) });
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
   const [saved, setSaved] = useState(false);
+  const canGoLive = hasPermission(me.data?.grants ?? [], GO_LIVE);
   return (
     <div className="carriers stack">
       <div className="page-h">
@@ -516,13 +519,8 @@ export function AutoDispatchPage() {
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data !== undefined && (
         <>
-          <SettingsForm
-            key={q.data.version}
-            s={q.data}
-            canGoLive={hasPermission(me.data?.grants ?? [], GO_LIVE)}
-            saved={saved}
-            setSaved={setSaved}
-          />
+          <BreakerCard settings={q.data} canReset={canGoLive} />
+          <SettingsForm key={q.data.version} s={q.data} canGoLive={canGoLive} saved={saved} setSaved={setSaved} />
           {q.data.shadow && <ShadowReport />}
           <ChangeLog catalog={q.data.catalog} />
         </>

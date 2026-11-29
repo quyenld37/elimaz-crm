@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // putBody dựng thân PUT từ kết quả GET: bỏ catalog, sửa bằng edit, đặt version.
@@ -146,5 +148,63 @@ func TestAutoDispatchShadowReportAPI(t *testing.T) {
 			got["requiredMatchRateBp"] != float64(9800) || got["requiredDays"] != float64(7) {
 			t.Fatalf("%s: %d %v", q, code, got)
 		}
+	}
+}
+
+// Cầu dao tự gửi trên màn (Task 602): Kho 403; chưa có dòng → danh sách rỗng kèm ngưỡng; cầu dao đang mở hiện trạng
+// thái open + mã lỗi, cầu dao hết hạn hiện half_open; mở lại chỉ Chủ (Quản lý 403, không đổi gì), đóng về 0 lỗi, ghi
+// audit, mở lại lần hai vẫn 200, hãng chưa có dòng 404.
+func TestAutoDispatchBreakersAPI(t *testing.T) {
+	t.Parallel()
+	e := newM3Env(t)
+	const list = "/api/v1/fulfillment-auto-dispatch/breakers"
+	if code, _ := e.send(http.MethodGet, list, m3Warehouse, ""); code != http.StatusForbidden {
+		t.Fatalf("Kho đọc: mong 403, có %d", code)
+	}
+	code, got := e.send(http.MethodGet, list, m3Manager, "")
+	if items, _ := got["items"].([]any); code != http.StatusOK || len(items) != 0 || got["threshold"] != float64(3) || got["openForMinutes"] != float64(10) {
+		t.Fatalf("chưa có cầu dao: %d %v", code, got)
+	}
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `INSERT INTO fulfillment.auto_dispatch_breakers (tenant_id, carrier_key, failures, opened_at, open_until, last_failure)
+			VALUES ($1, 'viettelpost', 3, now(), now() + interval '1 hour', 'timeout'),
+			       ($1, 'cu', 4, now() - interval '2 hour', now() - interval '1 hour', 'rate_limited')`, e.tenant)
+		return err //nolint:wrapcheck // test
+	})
+	_, got = e.send(http.MethodGet, list, m3Manager, "")
+	items, _ := got["items"].([]any)
+	if len(items) != 2 {
+		t.Fatalf("2 cầu dao: %v", got)
+	}
+	byKey := map[string]map[string]any{}
+	for _, it := range items {
+		m, _ := it.(map[string]any)
+		byKey[m["carrierKey"].(string)] = m //nolint:forcetypeassert // test
+	}
+	if v := byKey["viettelpost"]; v["status"] != "open" || v["failures"] != float64(3) || v["lastFailure"] != "timeout" || v["openUntil"] == nil {
+		t.Errorf("viettelpost: %v", v)
+	}
+	if v := byKey["cu"]; v["status"] != "half_open" {
+		t.Errorf("cu: %v", v)
+	}
+	reset := list + "/viettelpost/reset"
+	if code, _ := e.send(http.MethodPost, reset, m3Manager, ""); code != http.StatusForbidden {
+		t.Fatalf("Quản lý mở lại: mong 403, có %d", code)
+	}
+	if _, g := e.send(http.MethodGet, list, m3Manager, ""); g["items"].([]any)[0].(map[string]any)["status"] == "closed" { //nolint:forcetypeassert // test
+		t.Fatalf("lần bị từ chối không được đổi: %v", g)
+	}
+	code, b := e.send(http.MethodPost, reset, m3Owner, "")
+	if code != http.StatusOK || b["status"] != "closed" || b["failures"] != float64(0) || b["carrierKey"] != "viettelpost" {
+		t.Fatalf("Chủ mở lại: %d %v", code, b)
+	}
+	if code, b = e.send(http.MethodPost, reset, m3Owner, ""); code != http.StatusOK || b["status"] != "closed" {
+		t.Fatalf("mở lại lần hai: %d %v", code, b)
+	}
+	if code, b = e.send(http.MethodPost, list+"/khong-co/reset", m3Owner, ""); code != http.StatusNotFound || b["error"] != "not_found" {
+		t.Fatalf("hãng chưa có dòng: %d %v", code, b)
+	}
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs WHERE action = 'fulfillment.auto_dispatch.breaker_reset'`); n != 2 {
+		t.Errorf("audit: mong 2 dòng (hai lần mở lại thành công), có %d", n)
 	}
 }

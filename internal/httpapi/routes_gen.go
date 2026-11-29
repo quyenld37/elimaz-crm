@@ -206,6 +206,8 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/flash-sales/{flashSaleId}/live", OperationID: "flashSaleLive", Permission: "promotion.flash.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/flash-sales/{flashSaleId}/schedule", OperationID: "scheduleFlashSale", Permission: "promotion.flash.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/follow-ups", OperationID: "listFollowUps", Permission: "conversation.read", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/fulfillment-auto-dispatch/breakers", OperationID: "getAutoDispatchBreakers", Permission: "fulfillment.auto_dispatch.manage", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/fulfillment-auto-dispatch/breakers/{carrierKey}/reset", OperationID: "resetAutoDispatchBreaker", Permission: "fulfillment.auto_dispatch.go_live", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/fulfillment-auto-dispatch/changes", OperationID: "listAutoDispatchChanges", Permission: "fulfillment.auto_dispatch.manage", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/fulfillment-auto-dispatch/settings", OperationID: "getAutoDispatchSettings", Permission: "fulfillment.auto_dispatch.manage", Auth: "access"},
 	{Method: "PUT", Pattern: "PUT /api/v1/fulfillment-auto-dispatch/settings", OperationID: "updateAutoDispatchSettings", Permission: "fulfillment.auto_dispatch.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
