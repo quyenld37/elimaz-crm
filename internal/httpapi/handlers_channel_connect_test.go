@@ -226,6 +226,9 @@ func TestChannelConnect_Page(t *testing.T) {
 		http.StatusUnprocessableEntity, "invalid_input")
 	e.adapter.FailNext(channeltest.OpPageToken, channeltest.ErrConnectUnknown)
 	expect(t, "Meta lỗi tạm", e.post(ccOwner, path, `{"pageId":"1001","sessionId":"`+session+`"}`), http.StatusServiceUnavailable, "retry_later")
+	e.adapter.FailNext(channeltest.OpPageToken, channeltest.ErrConnectRequestInvalid)
+	expect(t, "Meta báo CRM gọi sai (Task 543)", e.post(ccOwner, path, `{"pageId":"1001","sessionId":"`+session+`"}`),
+		http.StatusInternalServerError, "internal")
 	rec = e.post(ccOwner, path, `{"pageId":"1001","sessionId":"`+session+`"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("nối Page: %d %s", rec.Code, rec.Body.String())

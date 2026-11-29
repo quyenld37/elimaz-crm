@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"elimaz.com.vn/crm/internal/modules/channel"
+	"elimaz.com.vn/crm/internal/platform/logging"
 )
 
 // Hành vi gửi mà Harness.SetSendBehavior nhận.
@@ -57,10 +58,18 @@ type Harness interface {
 	ErrorCases() []ErrorCase
 }
 
+// ConnectHarness là phần tùy chọn của Harness khi adapter có channel.Connector (kết nối Page, Task 543): Token là token
+// (người dùng hay system user) quản trị PageID với đủ quyền nhắn tin và kiểm duyệt; OtherPageID là Page có thật trên
+// kênh mà token không quản trị.
+type ConnectHarness interface {
+	ConnectTarget() (token logging.Secret, pageID, otherPageID string)
+}
+
 // RunContract chạy bảy luật chung của adapter trên h: (1) mỗi fixture tách đúng sự kiện mong đợi; (2) tách hai lần ra
 // cùng DedupeKey, OrderKey; (3) loại lạ vào Skipped, không lỗi; (4) thân sửa một byte → VerifySignature sai, thân
 // gốc → đúng; (5) SendPolicy từ chối khi quá cửa sổ, có Reason; (6) Send: ok → sent có ExternalID, reject_policy →
-// rejected có Reason, fail_before_send → not_sent, timeout_after_send → unknown; (7) ClassifyError khớp ErrorCases.
+// rejected có Reason, fail_before_send → not_sent, timeout_after_send → unknown; (7) ClassifyError khớp ErrorCases;
+// (8) khi h có ConnectHarness: lấy token Page kèm quyền, Page không quản trị bị từ chối.
 func RunContract(t *testing.T, h Harness) {
 	t.Helper()
 	t.Run("split", func(t *testing.T) { checkSplit(t, h) })
@@ -69,6 +78,27 @@ func RunContract(t *testing.T, h Harness) {
 	t.Run("policy", func(t *testing.T) { checkPolicy(t, h) })
 	t.Run("send", func(t *testing.T) { checkSend(t, h) })
 	t.Run("classify", func(t *testing.T) { checkClassify(t, h) })
+	if ch, ok := h.(ConnectHarness); ok {
+		t.Run("connect", func(t *testing.T) { checkConnect(t, h.Adapter(), ch) })
+	}
+}
+
+// checkConnect (luật 8, khi Harness có ConnectHarness): PageToken của Page token quản trị trả token Page, đúng mã, tên
+// và đủ quyền MESSAGING, MODERATE; Page token không quản trị → channel.ErrPageNotAccessible.
+func checkConnect(t *testing.T, a channel.MessagingAdapter, h ConnectHarness) {
+	t.Helper()
+	c, ok := a.(channel.Connector)
+	if !ok {
+		t.Fatal("Harness có ConnectHarness nhưng adapter không có channel.Connector")
+	}
+	token, pageID, other := h.ConnectTarget()
+	pt, info, err := c.PageToken(t.Context(), token, pageID)
+	if err != nil || pt == "" || info.PageID != pageID || info.Name == "" || !info.CanMessage || !info.CanModerate {
+		t.Errorf("PageToken(%s) = token rỗng %v, %+v, %v; muốn token Page, đủ quyền", pageID, pt == "", info, err)
+	}
+	if _, _, err := c.PageToken(t.Context(), token, other); !errors.Is(err, channel.ErrPageNotAccessible) {
+		t.Errorf("PageToken(Page không quản trị %s) = %v, muốn ErrPageNotAccessible", other, err)
+	}
 }
 
 func names(m map[string][]byte) []string {

@@ -50,7 +50,7 @@ xem cột "API calls" trong App Review → Permissions and Features đã có s�
 | `pages_read_engagement` | Đọc bài của Page, tên người tương tác, comment trong ca live | `GET /{post-id}?fields=…` (`facebook.FetchPost`); comment live (đường đọc live của M4) | 3.4, 3.5 |
 | `pages_read_user_content` | Đọc comment của khách dưới bài và video live | webhook `feed`; `GET /{comment-id}/comments` (`facebook.Lookup`) | 3.4, 3.5 |
 | `pages_manage_engagement` | Trả lời công khai, ẩn comment của khách | `POST /{comment-id}/comments`, `POST /{comment-id}` với `is_hidden` (`facebook.Send`) | 3.4 |
-| `business_management` | Đi kèm `pages_messaging` khi Page thuộc Business Manager; token system user | `GET /{page-id}?fields=access_token,name,tasks` bằng token system user (`facebook.PageToken`) | 3.1 (cách system user) |
+| `business_management` | Đi kèm `pages_messaging` khi Page thuộc Business Manager; token system user | `GET /me/accounts?fields=id,tasks` (quyền Page) rồi `GET /{page-id}?fields=access_token,name` bằng token system user hay token người dùng (`facebook.PageToken`; node Page không có trường `tasks`, Task 543) | 3.1 (cách system user) |
 | Human Agent (tính năng) | Nhân viên trả lời khách sau 24 giờ và trong 7 ngày kể từ tin cuối của khách; chỉ tin do người gõ, không tự động | `POST /{page-id}/messages` với thẻ `HUMAN_AGENT` (`facebook.Send`) | 3.6 |
 | Business Asset User Profile Access (tính năng) | Hiện tên, ảnh đại diện khách trong hộp chat và thẻ khách | `GET /{psid}?fields=first_name,last_name,profile_pic` (`facebook.FetchProfile`) | 3.2 |
 

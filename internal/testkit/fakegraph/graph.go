@@ -14,7 +14,7 @@ func (s *Server) dispatch(w http.ResponseWriter, c *Call, ti *tokenInfo) {
 	id, edge, _ := strings.Cut(c.Path, "/")
 	switch {
 	case id == "me" && edge == "accounts":
-		s.meAccounts(w, ti)
+		s.meAccounts(w, c, ti)
 	case id == "debug_token":
 		s.debugToken(w, c)
 	default:
@@ -53,23 +53,43 @@ func notFound(w http.ResponseWriter, what string) {
 	writeError(w, GraphErrorSpec{Code: 100, Type: "GraphMethodException", Message: "Unknown path components: /" + what})
 }
 
-func (s *Server) meAccounts(w http.ResponseWriter, ti *tokenInfo) {
+// meAccounts trả các Page token người dùng quản trị kèm tasks, theo thứ tự User.PageIDs, chia trang như Graph: limit
+// (mặc định 25), con trỏ after; paging.next chỉ có khi còn trang sau.
+func (s *Server) meAccounts(w http.ResponseWriter, c *Call, ti *tokenInfo) {
 	if ti.kind != tokenUser {
 		writeError(w, GraphErrorSpec{Code: 100, Type: "OAuthException", Message: "(#100) Tried accessing nonexisting field (accounts)"})
 		return
 	}
 	s.mu.Lock()
-	data := []map[string]any{}
+	all := []map[string]any{}
 	for _, pid := range ti.user.PageIDs {
 		if p := s.st.pages[pid]; p != nil {
-			data = append(data, map[string]any{"id": p.ID, "name": p.Name, "access_token": p.Token, "tasks": pageTasks()})
+			all = append(all, map[string]any{"id": p.ID, "name": p.Name, "access_token": p.Token, "tasks": pageTasks()})
 		}
 	}
 	s.mu.Unlock()
-	writeJSON(w, map[string]any{"data": data})
+	limit := accountsPageSize
+	if v, err := strconv.Atoi(c.Query.Get("limit")); err == nil && v > 0 {
+		limit = v
+	}
+	from, _ := strconv.Atoi(c.Query.Get("after"))
+	from = min(max(from, 0), len(all))
+	to := min(from+limit, len(all))
+	out := map[string]any{"data": all[from:to]}
+	if to > from {
+		paging := map[string]any{"cursors": map[string]any{"before": strconv.Itoa(from), "after": strconv.Itoa(to)}}
+		if to < len(all) {
+			paging["next"] = "https://graph.facebook.com/me/accounts?after=" + strconv.Itoa(to)
+		}
+		out["paging"] = paging
+	}
+	writeJSON(w, out)
 }
 
-// pageTasks là vai trò của người dùng quản trị trên mọi Page của máy giả (me/accounts và đọc {page-id}).
+// accountsPageSize là số Page mỗi trang me/accounts khi không có limit (mặc định của Graph).
+const accountsPageSize = 25
+
+// pageTasks là vai trò của người dùng quản trị trên mọi Page của máy giả; chỉ me/accounts trả (node Page không có tasks).
 func pageTasks() []string {
 	return []string{"MANAGE", "MODERATE", "MESSAGING", "ANALYZE", "ADVERTISE", "CREATE_CONTENT"}
 }
@@ -103,6 +123,11 @@ func canPage(ti *tokenInfo, id string) bool {
 }
 
 func (s *Server) page(w http.ResponseWriter, c *Call, ti *tokenInfo, id, edge string) {
+	if edge == "" && slices.Contains(strings.Split(c.Query.Get("fields"), ","), "tasks") {
+		// Graph thật (Task 181, Graph Explorer v27): node Page không có trường tasks, chỉ cạnh me/accounts có.
+		writeError(w, GraphErrorSpec{Code: 100, Type: "OAuthException", Message: "(#100) Tried accessing nonexisting field (tasks) on node type (Page)"})
+		return
+	}
 	if !canPage(ti, id) {
 		writeError(w, GraphErrorSpec{Code: 200, Type: "OAuthException", Message: "(#200) Requires pages_messaging permission to manage the object"})
 		return
@@ -112,7 +137,7 @@ func (s *Server) page(w http.ResponseWriter, c *Call, ti *tokenInfo, id, edge st
 		s.mu.Lock()
 		p := *s.st.pages[id]
 		s.mu.Unlock()
-		writeJSON(w, map[string]any{"id": p.ID, "name": p.Name, "access_token": p.Token, "tasks": pageTasks()})
+		writeJSON(w, map[string]any{"id": p.ID, "name": p.Name, "access_token": p.Token})
 	case "subscribed_apps":
 		s.subscribedApps(w, c, id)
 	case "messages":

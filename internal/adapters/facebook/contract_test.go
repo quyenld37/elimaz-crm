@@ -9,6 +9,7 @@ import (
 	"elimaz.com.vn/crm/internal/adapters/facebook"
 	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/channel/channeltest"
+	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/testkit/fakegraph"
 )
 
@@ -111,7 +112,20 @@ func (*fbHarness) ErrorCases() []channeltest.ErrorCase {
 	}
 }
 
-// 04 mục 4: adapter Facebook qua đủ bảy luật chung (1)–(7) của channeltest.
+// ConnectTarget: người dùng quản trị Page thử (máy giả trả tasks qua me/accounts, như Graph thật); Page thứ hai có thật
+// nhưng người dùng không quản trị.
+func (h *fbHarness) ConnectTarget() (logging.Secret, string, string) {
+	h.e.fg.AddPage(fakegraph.Page{ID: contractOtherPage, Name: "Shop người khác", Token: "EAAB-page-other"})
+	h.e.fg.AddUser(fakegraph.User{Code: "code-contract", Token: contractUserToken, PageIDs: []string{testPageID}})
+	return contractUserToken, testPageID, contractOtherPage
+}
+
+const (
+	contractUserToken = "EAAB-user-contract"
+	contractOtherPage = "1000999"
+)
+
+// 04 mục 4: adapter Facebook qua đủ tám luật chung (1)–(8) của channeltest.
 func TestContract(t *testing.T) {
 	t.Parallel()
 	channeltest.RunContract(t, &fbHarness{e: newOutEnv(t), rejected: map[int]bool{}})

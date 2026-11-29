@@ -27,6 +27,10 @@ var (
 	ErrPageConnectedElsewhere = errors.New("channel: Page đã nối với shop khác")
 	// ErrConnectUnavailable báo gọi kênh khi kết nối gặp lỗi tạm (mạng, quá tải, không rõ): chưa lưu gì, thử lại sau.
 	ErrConnectUnavailable = errors.New("channel: chưa gọi được kênh, thử lại sau")
+	// ErrConnectRequestInvalid báo kênh từ chối vì CRM gọi sai (trường không có, tham số sai — lỗi tích hợp, Task
+	// 543), không phải vì token thiếu quyền: không đổi thành ErrPageNotAccessible, ErrOAuthStateInvalid hay
+	// ErrConnectUnavailable. Adapter bọc lỗi gốc bằng sentinel này; lớp HTTP không ánh xạ (500 internal, log ở mép).
+	ErrConnectRequestInvalid = errors.New("channel: kênh báo yêu cầu kết nối sai (lỗi tích hợp)")
 )
 
 // routeKind: loại tuyến webhook (platform.tenant_routes.kind) của kênh kết nối được.
@@ -101,7 +105,8 @@ func ExchangeCode(ctx context.Context, reg *Registry, key, code string) (OAuthLo
 }
 
 // FetchPageToken lấy token Page pageID bằng token (người dùng hay system user) và kiểm Page có đủ MESSAGING, MODERATE.
-// Không thấy Page, thiếu quyền, kênh từ chối token → ErrPageNotAccessible; lỗi tạm → ErrConnectUnavailable. Gọi mạng.
+// Không thấy Page, thiếu quyền, kênh từ chối token → ErrPageNotAccessible; lỗi tạm → ErrConnectUnavailable; kênh báo
+// CRM gọi sai → ErrConnectRequestInvalid. Gọi mạng.
 func FetchPageToken(ctx context.Context, reg *Registry, key string, token logging.Secret, pageID string) (logging.Secret, PageInfo, error) {
 	a, c, err := connector(reg, key)
 	if err != nil {
@@ -119,8 +124,12 @@ func FetchPageToken(ctx context.Context, reg *Registry, key string, token loggin
 	return pt, info, nil
 }
 
-// connectError đổi lỗi gọi kênh: kênh từ chối → refusal; khác → ErrConnectUnavailable (kèm lỗi gốc, không token).
+// connectError đổi lỗi gọi kênh: lỗi tích hợp (ErrConnectRequestInvalid) giữ nguyên; kênh từ chối → refusal; khác →
+// ErrConnectUnavailable (kèm lỗi gốc, không token).
 func connectError(a MessagingAdapter, err, refusal error, what string) error {
+	if errors.Is(err, ErrConnectRequestInvalid) {
+		return fmt.Errorf("%s: %w", what, err)
+	}
 	if refused(a, err) {
 		return fmt.Errorf("%s: %w", what, refusal)
 	}

@@ -23,6 +23,8 @@ const (
 // dùng → 400 oauth_state_invalid; không quản trị được Page → 422 page_not_accessible; Page của shop khác → 409
 // page_connected_elsewhere; Meta lỗi tạm, hay tiến trình chưa bật kết nối (thiếu adapter, khóa mã hóa) → 503
 // retry_later (không lưu; 501 dành cho operation chưa làm); thiếu hay thừa nguồn token → 422 invalid_input.
+// channel.ErrConnectRequestInvalid (Meta báo CRM gọi sai, lỗi tích hợp, Task 543) cố ý không có dòng: 500 internal, log ở
+// mép.
 func channelError(err error) (status int, code string, ok bool) {
 	return matchError(err, []errorMapping{
 		{channel.ErrAccountNotFound, http.StatusNotFound, codeNotFound},
