@@ -25,6 +25,17 @@ const (
 	codeTooManyRuns   = "too_many_runs"
 	codeRunNotReady   = "run_not_ready"
 	codeRunExpired    = "run_expired"
+
+	// Sổ đêm mở (Task 270).
+	codeLaunchRunInProgress = "run_in_progress"
+	codeStepOutOfOrder      = "step_out_of_order"
+	codeStepNotSkippable    = "step_not_skippable"
+	codeCheckpointNotPassed = "checkpoint_not_passed"
+	codeCheckpointStale     = "checkpoint_stale"
+	codeNotDecider          = "not_decider"
+	codeLiveAlreadyDone     = "live_already_completed"
+	codeLaunchRunClosed     = "run_closed"
+	codeDeciderInvalid      = "decider_invalid"
 )
 
 // reportsError đổi lỗi nghiệp vụ của báo cáo sang mã HTTP. ErrNotImplemented: phần của báo cáo mà task của nó chưa
@@ -45,6 +56,15 @@ func reportsError(err error) (status int, code string, ok bool) {
 		{reporting.ErrRunNotFound, http.StatusNotFound, codeRunNotFound},
 		{reporting.ErrRunNotReady, http.StatusConflict, codeRunNotReady},
 		{reporting.ErrRunExpired, http.StatusGone, codeRunExpired},
+		{reporting.ErrRunInProgress, http.StatusConflict, codeLaunchRunInProgress},
+		{reporting.ErrStepOutOfOrder, http.StatusConflict, codeStepOutOfOrder},
+		{reporting.ErrStepNotSkippable, http.StatusUnprocessableEntity, codeStepNotSkippable},
+		{reporting.ErrCheckpointNotPassed, http.StatusConflict, codeCheckpointNotPassed},
+		{reporting.ErrCheckpointStale, http.StatusConflict, codeCheckpointStale},
+		{reporting.ErrNotDecider, http.StatusForbidden, codeNotDecider},
+		{reporting.ErrLiveAlreadyCompleted, http.StatusConflict, codeLiveAlreadyDone},
+		{reporting.ErrRunClosed, http.StatusConflict, codeLaunchRunClosed},
+		{reporting.ErrDeciderInvalid, http.StatusUnprocessableEntity, codeDeciderInvalid},
 		{reporting.ErrNotImplemented, http.StatusNotImplemented, codeNotImplemented},
 	})
 }
