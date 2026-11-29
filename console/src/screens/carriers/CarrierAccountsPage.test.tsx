@@ -61,7 +61,7 @@ describe("danh sách tài khoản (trạng thái A)", () => {
     await table();
     const r = rowOf(LONG_NAME);
     expect(r.className).toContain("is-err");
-    expect(within(r).getByText("Cần cấp quyền lại").className).toContain("chip-err");
+    expect(within(r).getByText("Cần cấp quyền lại").className).toContain("ui-chip-danger");
     expect(within(r).getByText("08:00 · 21/11 · Hãng từ chối khóa").className).toContain("err-text");
     expect(within(r).getByRole("button", { name: "Thay khóa" })).toBeTruthy();
     expect(within(r).getByText(LONG_NAME).className).toContain("clamp2 wrap-any");

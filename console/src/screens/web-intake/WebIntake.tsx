@@ -9,8 +9,8 @@ import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { fullTime } from "../../app/time";
+import { Button, Dialog } from "../../ui";
 import { usePerms } from "../don/orderData";
-import { Dialog } from "../staff/staffData";
 import "../don/don.css";
 
 export const INTAKE_KEY = queryKey("order.web_intake", "state");
@@ -61,29 +61,30 @@ function ChangeDialog({
   const busy = save.pending;
   const goLabel = pausing ? "Xác nhận tạm dừng" : "Mở lại nhận đơn";
   const goButton = (
-    <button
-      type="button"
-      className={pausing ? "btn btn-danger" : "btn btn-dark"}
+    <Button
+      variant={pausing ? "danger" : "primary"}
       disabled={missing || busy}
       onClick={() => {
         void go();
       }}
     >
       {busy ? "Đang lưu…" : goLabel}
-    </button>
+    </Button>
   );
   return (
     <Dialog
+      open
       title={title}
+      busy={busy}
       closeButton={!busy}
       onClose={() => {
         if (!busy) onClose();
       }}
       footer={
         <>
-          <button type="button" className="btn btn-quiet" disabled={busy} onClick={onClose}>
+          <Button variant="text" disabled={busy} onClick={onClose}>
             Đóng
-          </button>
+          </Button>
           {/* Cùng một khung với hay không có câu lý do: nút không bị dựng lại khi gõ. */}
           <div className="act" style={{ justifyItems: "end" }}>
             {goButton}
@@ -142,14 +143,13 @@ function StateCard({
   onChange: () => void;
 }) {
   const button = (
-    <button
-      type="button"
-      className={canManage ? (w.paused ? "btn btn-dark" : "btn btn-danger") : "btn"}
+    <Button
+      variant={canManage ? (w.paused ? "primary" : "danger") : "secondary"}
       disabled={!canManage}
       onClick={onChange}
     >
       {w.paused ? "Mở lại nhận đơn" : "Tạm dừng nhận đơn"}
-    </button>
+    </Button>
   );
   const when = w.changedAt === undefined ? "" : fullTime(w.changedAt);
   return (
@@ -217,15 +217,13 @@ export function WebIntakeScreen() {
           <b>Chưa tải được trạng thái nhận đơn web.</b>
           <p>{errorMessage(intake.error)}</p>
           <div>
-            <button
-              type="button"
-              className="btn btn-line"
+            <Button
               onClick={() => {
                 void intake.refetch();
               }}
             >
               Thử lại
-            </button>
+            </Button>
           </div>
         </div>
       );
@@ -240,15 +238,13 @@ export function WebIntakeScreen() {
             <b>Trạng thái vừa được người khác đổi.</b>
             <p className="wrap-any">{reloadedText(w)}</p>
             <div>
-              <button
-                type="button"
-                className="btn btn-line"
+              <Button
                 onClick={() => {
                   setConflict(false);
                 }}
               >
                 Đã hiểu
-              </button>
+              </Button>
             </div>
           </div>
         )}

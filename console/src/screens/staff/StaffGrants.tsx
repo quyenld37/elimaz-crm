@@ -7,6 +7,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { replaceStaffGrants, type Grant, type Role, type StaffGrant, type StaffMember } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
+import { ActionBar, Button, IconButton } from "../../ui";
 import { RefusalBox, STAFF_KEY, usePermissionKinds, useStaffData } from "./staffData";
 import {
   canGrant,
@@ -221,9 +222,7 @@ function GrantsEditor({ member, staff, roles, actorGrants, kinds, actorLine, rel
               </span>
             </div>
             <span />
-            <button type="button" className="btn btn-line" onClick={add}>
-              Thêm
-            </button>
+            <Button onClick={add}>Thêm</Button>
           </div>
         )}
 
@@ -232,13 +231,13 @@ function GrantsEditor({ member, staff, roles, actorGrants, kinds, actorLine, rel
             <RefusalBox error={save.error} message={save.message} onReload={() => void doReload()} />
           </div>
         )}
-        <div className="savebar is-sticky" style={{ marginTop: 16 }}>
-          <Link to="/nhan-vien" className="btn btn-line">
-            Hủy
-          </Link>
-          <button type="button" className="btn btn-dark" disabled={save.pending} onClick={() => void doSave()}>
-            Lưu quyền
-          </button>
+        <div style={{ marginTop: 16 }}>
+          <ActionBar>
+            <Button to="/nhan-vien">Hủy</Button>
+            <Button variant="primary" disabled={save.pending} onClick={() => void doSave()}>
+              Lưu quyền
+            </Button>
+          </ActionBar>
         </div>
       </div>
     </div>
@@ -315,9 +314,7 @@ function GrantRow({ g, roles, active, scopes, actorGrants, kinds, warnings, onCh
             </select>
           </span>
         </div>
-        <button type="button" className="ibtn" aria-label={`Gỡ vai trò ${name}`} onClick={onRemove}>
-          ×
-        </button>
+        <IconButton variant="text" label={`Gỡ vai trò ${name}`} icon="×" onClick={onRemove} />
       </div>
       {warnings.map((w) => (
         <p key={`${w.code}|${w.scopeType}|${w.scopeId}`} className="small err-text wrap-any grant-warn">

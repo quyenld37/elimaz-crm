@@ -17,6 +17,7 @@ import {
   TITLE_MAX,
   type PhotoOpt,
 } from "./lookRules";
+import { Button } from "../../ui";
 
 export interface LookFormProps {
   look: Look;
@@ -195,12 +196,12 @@ export function LookForm(p: LookFormProps) {
           Bộ {p.n} · {name}
         </h2>
         <div className="row">
-          <button type="button" className="btn btn-quiet" disabled={p.disabled || p.full} onClick={p.onClone}>
+          <Button variant="text" disabled={p.disabled || p.full} onClick={p.onClone}>
             Nhân bản
-          </button>
-          <button type="button" className="btn btn-danger" disabled={p.disabled} onClick={p.onRemove}>
+          </Button>
+          <Button variant="danger" disabled={p.disabled} onClick={p.onRemove}>
             Xóa
-          </button>
+          </Button>
         </div>
       </div>
       <fieldset className="fs" disabled={p.disabled}>
@@ -216,16 +217,15 @@ export function LookForm(p: LookFormProps) {
         />
         <div className="chips">
           {NAME_TEMPLATES.map((t) => (
-            <button
+            <Button
               key={t}
-              type="button"
-              className="btn btn-quiet"
+              variant="text"
               onClick={() => {
                 set({ name: t });
               }}
             >
               {t}
-            </button>
+            </Button>
           ))}
         </div>
         <Pieces {...p} set={set} />

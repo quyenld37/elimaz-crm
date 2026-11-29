@@ -12,7 +12,7 @@ import { parseMoney } from "../products/editRules";
 import { formatMoney } from "../products/productRules";
 import { DialogActions, DialogNotes } from "../shipping/dialogParts";
 import { shipmentKey } from "../shipping/useShipment";
-import { Dialog } from "../staff/staffData";
+import { Dialog } from "../../ui";
 
 export interface PartialDeliveryDialogProps {
   s: Shipment;
@@ -64,8 +64,8 @@ export function PartialDeliveryDialog({ s, order: o, onClose }: PartialDeliveryD
   const restQty = sent - delivered;
   return (
     <Dialog
+      open
       title={`Giao một phần · ${o.code}`}
-      className="dlg-wide"
       closeButton
       onClose={onClose}
       footer={

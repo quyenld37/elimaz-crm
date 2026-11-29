@@ -1,10 +1,11 @@
 // Dữ liệu và phần dùng chung giữa danh sách nhân viên và trang sửa quyền (kế hoạch M1 Task 54).
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useRef, type ReactNode } from "react";
+import { useMemo } from "react";
 import { getMe, listPermissions, listRoles, listStaff, type Grant } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
+import { Button } from "../../ui";
 import { permissionKinds, type PermissionKinds } from "./staffRules";
 
 /** Khóa truy vấn danh sách nhân viên; ghi xong thì làm mới khóa này. */
@@ -69,74 +70,11 @@ export function RefusalBox({ error, message, onReload, conflictTitle = TEXT_VERS
       {detail !== undefined && <span> {detail}</span>}
       {code === "version_conflict" && onReload !== undefined && (
         <div className="row" style={{ marginTop: 8 }}>
-          <button type="button" className="btn btn-dark" onClick={onReload}>
+          <Button variant="primary" onClick={onReload}>
             Tải lại
-          </button>
+          </Button>
         </div>
       )}
     </div>
-  );
-}
-
-export interface DialogProps {
-  title: string;
-  /** Tấm trượt bên phải (máy tính) thay vì hộp giữa màn; trên điện thoại cả hai là tấm trượt từ đáy. */
-  drawer?: boolean;
-  /** Có nút × ở đầu hộp. */
-  closeButton?: boolean;
-  /** Lớp thêm cho <dialog> (ví dụ độ rộng riêng của màn). */
-  className?: string;
-  onClose: () => void;
-  children: ReactNode;
-  footer: ReactNode;
-}
-
-/** Hộp thoại theo mockup M1 (.dlg): <dialog> mở bằng showModal nên trình duyệt giữ focus bên trong và đóng bằng Esc. */
-export function Dialog({
-  title,
-  drawer = false,
-  closeButton = false,
-  className,
-  onClose,
-  children,
-  footer,
-}: DialogProps) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  });
-  useEffect(() => {
-    const d = ref.current;
-    if (d === null) return;
-    if (!d.open) d.showModal();
-    const cancel = (e: Event) => {
-      e.preventDefault();
-      onCloseRef.current();
-    };
-    d.addEventListener("cancel", cancel);
-    return () => {
-      d.removeEventListener("cancel", cancel);
-      if (d.open) d.close();
-    };
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      className={[drawer ? "dlg drawer" : "dlg", className].filter(Boolean).join(" ")}
-      aria-labelledby={titleId}
-    >
-      <div className="dlg-h">
-        <h3 id={titleId}>{title}</h3>
-        {closeButton && (
-          <button type="button" className="ibtn" aria-label="Đóng" onClick={onClose}>
-            ×
-          </button>
-        )}
-      </div>
-      <div className="dlg-b">{children}</div>
-      <div className="dlg-f">{footer}</div>
-    </dialog>
   );
 }

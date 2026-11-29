@@ -41,6 +41,7 @@ import {
   type Slot,
 } from "./bannerRules";
 import "./web-banners.css";
+import { Button } from "../../ui";
 
 const TEXT_READ_ONLY = 'Bạn chỉ có quyền xem nội dung website (thiếu quyền "Quản lý nội dung website").';
 const isKind = (v: string): v is HomeBannerKind => KINDS.some((k) => k === v);
@@ -354,9 +355,9 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
                 ))}
               </select>
             </span>
-            <button type="button" className="btn btn-line" disabled={locked || full} onClick={add}>
+            <Button disabled={locked || full} onClick={add}>
               + Thêm banner
-            </button>
+            </Button>
           </div>
           {full && <p className="reason">Đã đủ 8 banner. Xóa một banner để thêm banner mới.</p>}
         </section>

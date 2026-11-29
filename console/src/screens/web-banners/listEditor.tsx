@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { shortTime } from "../../app/time";
 import { isoToVnLocal, vnLocalToIso } from "../ma-giam-gia/couponRules";
 import { runeCount } from "../web-campaigns/campaignRules";
-import { Dialog } from "../staff/staffData";
+import { Button, Dialog } from "../../ui";
 
 /** Ô chữ có bộ đếm "n / max" (đếm theo ký tự như máy chủ); hint nối sau bộ đếm; area = ô nhiều dòng. */
 export function Counted(p: {
@@ -109,12 +109,12 @@ export function SaveBar(p: {
               </>
             )}
           </span>
-          <button type="button" className="btn btn-quiet" disabled={p.locked} onClick={p.onDiscard}>
+          <Button variant="text" disabled={p.locked} onClick={p.onDiscard}>
             Bỏ thay đổi
-          </button>
-          <button type="button" className="btn btn-dark" disabled={p.locked || p.blocked !== null} onClick={p.onSave}>
+          </Button>
+          <Button variant="primary" disabled={p.locked || p.blocked !== null} onClick={p.onSave}>
             {p.saving ? "Đang lưu…" : p.saveLabel}
-          </button>
+          </Button>
         </div>
       )}
       {p.error !== null && <div className="box box-err">{p.error}</div>}
@@ -152,23 +152,23 @@ export function ConflictDialog(p: {
 }) {
   return (
     <Dialog
+      open
       title={p.title}
       onClose={p.onKeep}
       footer={
         <>
-          <button type="button" className="btn btn-quiet" onClick={p.onKeep}>
+          <Button variant="text" onClick={p.onKeep}>
             Giữ bản đang sửa
-          </button>
-          <button
-            type="button"
-            className="btn btn-dark"
+          </Button>
+          <Button
+            variant="primary"
             disabled={p.reloading}
             onClick={() => {
               void p.onReload();
             }}
           >
             Tải bản mới
-          </button>
+          </Button>
         </>
       }
     >

@@ -8,7 +8,8 @@ import { archiveRole, createRole, listStaff, updateRole, type Grant, type Permis
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
-import { Dialog, RefusalBox, STAFF_KEY } from "../staff/staffData";
+import { ActionBar, Button, Dialog, StatusChip } from "../../ui";
+import { RefusalBox, STAFF_KEY } from "../staff/staffData";
 import { ROLES_KEY, useRoleData } from "./roleData";
 import {
   OWNER_KEY,
@@ -79,7 +80,7 @@ function RoleView({ role, catalog }: { role: Role; catalog: readonly PermissionI
       <div className="card">
         <div className="row-between">
           <h2 className="wrap-any">{role.name}</h2>
-          <span className="chip">Chỉ xem</span>
+          <StatusChip tone="off">Chỉ xem</StatusChip>
         </div>
         <div className="box box-info">{owner ? TEXT_OWNER_INFO : TEXT_ARCHIVED_INFO}</div>
         <div className="stack" style={{ marginTop: 16 }}>
@@ -328,9 +329,7 @@ function RoleEditor({ role, catalog, actor, reload }: EditorProps) {
             </span>
             {canSeeStaff && (
               <div className="row" style={{ marginTop: 8 }}>
-                <Link className="btn btn-line" to="/nhan-vien">
-                  Mở màn Nhân viên
-                </Link>
+                <Button to="/nhan-vien">Mở màn Nhân viên</Button>
               </div>
             )}
           </div>
@@ -350,61 +349,47 @@ function RoleEditor({ role, catalog, actor, reload }: EditorProps) {
             Bạn không thể cấp quyền mà chính bạn không có: {blocked.map((p) => p.label).join(", ")}.
           </p>
         )}
-        <div className="savebar is-sticky" style={{ marginTop: 16 }}>
-          {base !== null && (
-            <button
-              type="button"
-              className="btn btn-danger"
-              disabled={archive.pending || save.pending}
-              onClick={() => void startArchive()}
-            >
-              Lưu trữ vai trò
-            </button>
-          )}
-          <Link to="/vai-tro" className="btn btn-line">
-            Hủy
-          </Link>
-          <button
-            type="button"
-            className="btn btn-dark"
-            disabled={save.pending || name.trim() === ""}
-            onClick={() => void doSave()}
-          >
-            Lưu
-          </button>
+        <div style={{ marginTop: 16 }}>
+          <ActionBar>
+            {base !== null && (
+              <Button
+                variant="danger-line"
+                disabled={archive.pending || save.pending}
+                onClick={() => void startArchive()}
+              >
+                Lưu trữ vai trò
+              </Button>
+            )}
+            <Button to="/vai-tro">Hủy</Button>
+            <Button variant="primary" disabled={save.pending || name.trim() === ""} onClick={() => void doSave()}>
+              Lưu
+            </Button>
+          </ActionBar>
         </div>
       </div>
-      {confirmArchive && base !== null && (
-        <Dialog
-          title={`Lưu trữ vai trò "${base.name}"?`}
-          onClose={() => {
-            setConfirmArchive(false);
-          }}
-          footer={
-            <>
-              <button
-                type="button"
-                className="btn btn-line"
-                onClick={() => {
-                  setConfirmArchive(false);
-                }}
-              >
-                Quay lại
-              </button>
-              <button
-                type="button"
-                className="btn btn-dark"
-                disabled={archive.pending}
-                onClick={() => void doArchive()}
-              >
-                Lưu trữ
-              </button>
-            </>
-          }
-        >
-          <p>Vai trò không còn trong danh sách gán ở màn Nhân viên. Không ai đang giữ vai trò này.</p>
-        </Dialog>
-      )}
+      <Dialog
+        open={confirmArchive && base !== null}
+        title={`Lưu trữ vai trò "${base?.name ?? ""}"?`}
+        onClose={() => {
+          setConfirmArchive(false);
+        }}
+        footer={
+          <>
+            <Button
+              onClick={() => {
+                setConfirmArchive(false);
+              }}
+            >
+              Quay lại
+            </Button>
+            <Button variant="primary" disabled={archive.pending} onClick={() => void doArchive()}>
+              Lưu trữ
+            </Button>
+          </>
+        }
+      >
+        <p>Vai trò không còn trong danh sách gán ở màn Nhân viên. Không ai đang giữ vai trò này.</p>
+      </Dialog>
     </div>
   );
 }

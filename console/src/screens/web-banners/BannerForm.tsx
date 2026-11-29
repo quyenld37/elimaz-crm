@@ -19,6 +19,7 @@ import {
 } from "./bannerRules";
 import { Counted, Step, VnTimeInput } from "./listEditor";
 import { ProductPicker, campaignFilter } from "./ProductPicker";
+import { Button } from "../../ui";
 
 const LINK_TEXT: Readonly<Record<HomeBannerLinkKind, string>> = {
   offers: "Trang Ưu đãi",
@@ -74,25 +75,23 @@ function Window({
         {time("Hiện đến (giờ Việt Nam)", b.endsAt, "endsAt")}
       </div>
       <div className="row">
-        <button
-          type="button"
-          className="btn btn-quiet"
+        <Button
+          variant="text"
           onClick={() => {
             set({ startsAt: undefined, endsAt: undefined });
           }}
         >
           Luôn hiện
-        </button>
+        </Button>
         {campaign !== undefined && (
-          <button
-            type="button"
-            className="btn btn-quiet"
+          <Button
+            variant="text"
             onClick={() => {
               set(campaignWindow(campaign));
             }}
           >
             Theo thời gian chiến dịch
-          </button>
+          </Button>
         )}
       </div>
     </>
@@ -424,12 +423,12 @@ export function BannerForm(p: BannerFormProps) {
           Banner {p.n} · {KIND_TEXT[b.kind]}
         </h2>
         <div className="row">
-          <button type="button" className="btn btn-quiet" onClick={p.onClone} disabled={p.disabled || p.full}>
+          <Button variant="text" onClick={p.onClone} disabled={p.disabled || p.full}>
             Nhân bản
-          </button>
-          <button type="button" className="btn btn-danger" onClick={p.onRemove} disabled={p.disabled}>
+          </Button>
+          <Button variant="danger" onClick={p.onRemove} disabled={p.disabled}>
             Xóa
-          </button>
+          </Button>
         </div>
       </div>
       <label className="field">

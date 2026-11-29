@@ -104,12 +104,6 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
-.etbl .c-row {
-  width: 80px;
-}
-.etbl .c-col {
-  width: 160px;
-}
 .imp-name {
   min-width: 0;
   overflow-wrap: anywhere;

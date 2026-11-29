@@ -136,7 +136,7 @@
   display: grid;
   gap: 4px;
 }
-.wbn .wbn-res .btn {
+.wbn .wbn-res .ui-btn {
   width: 100%;
   justify-content: flex-start;
   text-align: left;

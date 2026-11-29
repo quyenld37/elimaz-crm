@@ -6,7 +6,7 @@ import { useState } from "react";
 import { payRefundObligation, waiveRefundObligation, type RefundObligation } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Dialog } from "../staff/staffData";
+import { Dialog } from "../../ui";
 import { TEXT_NOT_COUNTED, obligationState } from "./paymentRules";
 import { DialogActions, DialogNotes } from "../shipping/dialogParts";
 import { formatMoney } from "../products/productRules";
@@ -56,6 +56,7 @@ export function PayRefundDialog({ ob, onClose, onDone }: DialogProps) {
   };
   return (
     <Dialog
+      open
       title={`Chi hoàn · ${codeOf(ob)}`}
       closeButton
       onClose={onClose}
@@ -121,6 +122,7 @@ export function WaiveRefundDialog({ ob, onClose, onDone }: DialogProps) {
   };
   return (
     <Dialog
+      open
       title={`Miễn hoàn · ${codeOf(ob)}`}
       closeButton
       onClose={onClose}

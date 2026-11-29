@@ -18,7 +18,7 @@ import { reloadOrder } from "../don/orderData";
 import { TEXT_NEW_PREVIEW } from "../payments/paymentRules";
 import { DialogNotes } from "../shipping/dialogParts";
 import { shipmentKey } from "../shipping/useShipment";
-import { Dialog } from "../staff/staffData";
+import { Dialog } from "../../ui";
 
 const RETRY_PREVIEW = new Set(["preview_stale", "correction_blocked"]);
 
@@ -81,6 +81,7 @@ export function CorrectionDialog({ s, order: o, canAdjust, onClose, onAdjust }: 
   const busy = look.pending || apply.pending;
   return (
     <Dialog
+      open
       title={`Đảo "Thành công" · ${o.code}`}
       closeButton
       onClose={onClose}

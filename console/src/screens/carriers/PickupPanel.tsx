@@ -2,6 +2,7 @@
 // Của kho, dùng cho mọi hãng gửi từ kho này; không phải địa chỉ khách. Đọc getWarehousePickup (địa chỉ đang lưu và
 // version), ghi setWarehousePickup kèm version (409 → tải lại). Quyền fulfillment.settings.manage (máy chủ kiểm); tỉnh,
 // xã theo danh mục listAdminUnits như màn Lên đơn.
+import { Button } from "../../ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import {
@@ -105,16 +106,16 @@ function PickupForm({ p, warehouseId, saved, setSaved }: PickupFormProps) {
         <span className="hint">Đang lưu xã/phường mã {v.wardCode}. Gõ tên để đổi.</span>
       )}
       {missing && <span className="field-err">Nhập đủ người giao, SĐT, địa chỉ, tỉnh, xã/phường</span>}
-      <button
+      <Button
         type="button"
-        className="btn btn-line"
+        variant="secondary"
         disabled={save.pending}
         onClick={() => {
           void onSave();
         }}
       >
         Lưu địa chỉ lấy hàng
-      </button>
+      </Button>
       {saved && (
         <span className="small ok-text" role="status">
           Đã lưu địa chỉ lấy hàng.

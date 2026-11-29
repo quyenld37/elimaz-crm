@@ -3,6 +3,7 @@
 // Máy chủ vẫn là nơi kiểm (fulfillment.Settings.Validate, 422 setting_out_of_range nêu tên trường).
 import type { CarrierAccount, FulfillmentSettings, UpdateFulfillmentSettingsRequest } from "../../api";
 import { shortTime } from "../../app/time";
+import { statusTone, type Tone } from "../../ui";
 import { percentInput, percentOrZero } from "../ma-giam-gia/couponRules";
 import { SELF_CARRIER, carrierName } from "../warehouse/warehouseRules";
 
@@ -35,6 +36,15 @@ export function statusChip(a: Pick<CarrierAccount, "status" | "hasCredentials" |
     case "revoked":
       return { text: "Đã thu hồi", cls: "chip chip-dark" };
   }
+}
+
+/** Chip của trạng thái trên màn (StatusChip): đang chờ kết quả kiểm thì luôn "Đang kiểm tra…". */
+export function accountChip(
+  a: Pick<CarrierAccount, "status" | "hasCredentials" | "mode">,
+  checking: boolean,
+): { text: string; tone: Tone } {
+  if (checking) return { text: "Đang kiểm tra…", tone: statusTone("carrierAccount", "checking") };
+  return { text: statusChip(a).text, tone: statusTone("carrierAccount", a.status) };
 }
 
 /** Đang chờ kết quả kiểm: máy chủ đặt checking (sau Thay khóa) hoặc màn vừa gửi lệnh kiểm mà lần kiểm chưa đổi. */

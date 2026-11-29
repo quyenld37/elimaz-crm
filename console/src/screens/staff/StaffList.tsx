@@ -2,12 +2,12 @@
 // B, D, E). Dòng của chính mình không có nút sửa quyền, khóa (API vẫn chặn: cannot_modify_self). Cảnh báo
 // admin_needs_shop_scope của Task 315 hiện dưới vai trò bị ảnh hưởng.
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState, type SyntheticEvent } from "react";
-import { Link } from "react-router";
+import { useId, useState } from "react";
 import { createStaff, lockStaff, unlockStaff, type Role, type StaffMember } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Dialog, RefusalBox, STAFF_KEY, useStaffData } from "./staffData";
+import { Button, DataTable, Dialog, FormDialog, StatusChip, type DataColumn } from "../../ui";
+import { RefusalBox, STAFF_KEY, useStaffData } from "./staffData";
 import { grantLabel, warningText } from "./staffRules";
 import "./staff.css";
 
@@ -31,6 +31,16 @@ export function StaffList() {
   };
 
   const roleList = roles.data ?? [];
+  const columns = staffColumns({
+    roles: roleList,
+    selfId: me.data?.userId,
+    busy: setLock.pending,
+    onLock: (m) => {
+      setLock.reset();
+      setLocking(m);
+    },
+    onUnlock: (m) => void runLock(m, false),
+  });
   return (
     <>
       <div className="page-h">
@@ -41,15 +51,14 @@ export function StaffList() {
             quyền của chính mình.
           </p>
         </div>
-        <button
-          type="button"
-          className="btn btn-dark"
+        <Button
+          variant="primary"
           onClick={() => {
             setAdding(true);
           }}
         >
           Thêm nhân viên
-        </button>
+        </Button>
       </div>
 
       {setLock.error !== null && (
@@ -58,39 +67,15 @@ export function StaffList() {
         </div>
       )}
 
-      {staff.isPending && <p className="muted">Đang tải…</p>}
       {staff.isError && <RefusalBox error={staff.error} message={null} />}
-      {staff.data !== undefined && (
-        <div className="tbl-frame">
-          <table className="tbl ntbl">
-            <thead>
-              <tr>
-                <th>Nhân viên</th>
-                <th>Vai trò · phạm vi</th>
-                <th>Trạng thái</th>
-                <th className="c-act">
-                  <span className="sr">Thao tác</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {staff.data.map((m) => (
-                <StaffRow
-                  key={m.id}
-                  m={m}
-                  roles={roleList}
-                  self={m.id === me.data?.userId}
-                  busy={setLock.pending}
-                  onLock={() => {
-                    setLock.reset();
-                    setLocking(m);
-                  }}
-                  onUnlock={() => void runLock(m, false)}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {!staff.isError && (
+        <DataTable
+          caption="Nhân viên"
+          columns={columns}
+          rows={staff.data}
+          loading={staff.isPending}
+          rowKey={(m) => m.id}
+        />
       )}
 
       {adding && (
@@ -100,74 +85,75 @@ export function StaffList() {
           }}
         />
       )}
-      {locking !== null && (
-        <Dialog
-          title={`Khóa ${locking.displayName}?`}
-          onClose={() => {
-            setLocking(null);
-          }}
-          footer={
-            <>
-              <button
-                type="button"
-                className="btn btn-line"
-                onClick={() => {
-                  setLocking(null);
-                }}
-              >
-                Quay lại
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={setLock.pending}
-                onClick={() => void runLock(locking, true)}
-              >
-                Khóa
-              </button>
-            </>
-          }
-        >
-          <p>
-            {locking.displayName} không dùng được CRM từ thao tác kế tiếp. Vai trò giữ nguyên; mở khóa là dùng lại được.
-          </p>
-        </Dialog>
-      )}
+      <Dialog
+        open={locking !== null}
+        title={`Khóa ${locking?.displayName ?? ""}?`}
+        onClose={() => {
+          setLocking(null);
+        }}
+        footer={
+          <>
+            <Button
+              onClick={() => {
+                setLocking(null);
+              }}
+            >
+              Quay lại
+            </Button>
+            <Button
+              variant="danger"
+              disabled={setLock.pending}
+              onClick={() => {
+                if (locking !== null) void runLock(locking, true);
+              }}
+            >
+              Khóa
+            </Button>
+          </>
+        }
+      >
+        <p>
+          {locking?.displayName} không dùng được CRM từ thao tác kế tiếp. Vai trò giữ nguyên; mở khóa là dùng lại được.
+        </p>
+      </Dialog>
     </>
   );
 }
 
-interface StaffRowProps {
-  m: StaffMember;
+interface ColumnsArgs {
   roles: readonly Role[];
-  self: boolean;
+  selfId: string | undefined;
   busy: boolean;
-  onLock: () => void;
-  onUnlock: () => void;
+  onLock: (m: StaffMember) => void;
+  onUnlock: (m: StaffMember) => void;
 }
 
-function StaffRow({ m, roles, self, busy, onLock, onUnlock }: StaffRowProps) {
-  const locked = m.status === "locked";
-  const noGrants = m.grants.length === 0;
-  return (
-    <tr className={locked ? "is-muted" : undefined}>
-      <td className="lead">
+function staffColumns({ roles, selfId, busy, onLock, onUnlock }: ColumnsArgs): readonly DataColumn<StaffMember>[] {
+  return [
+    {
+      key: "who",
+      header: "Nhân viên",
+      cell: (m) => (
         <span className="who">
           <b>{m.displayName}</b>
-          {self && (
+          {m.id === selfId && (
             <>
               {" "}
-              <span className="chip chip-dark">Bạn</span>
+              <StatusChip tone="current">Bạn</StatusChip>
             </>
           )}
           <br />
           <span className="small muted wrap-any">{m.email}</span>
         </span>
-      </td>
-      <td data-label="Vai trò">
+      ),
+    },
+    {
+      key: "grants",
+      header: "Vai trò · phạm vi",
+      cell: (m) => (
         <span className="grant-cell">
-          {noGrants ? (
-            <span className="chip chip-err">{TEXT_NO_GRANTS}</span>
+          {m.grants.length === 0 ? (
+            <StatusChip tone="danger">{TEXT_NO_GRANTS}</StatusChip>
           ) : (
             <span className="grants">
               {m.grants.map((g) => (
@@ -183,41 +169,60 @@ function StaffRow({ m, roles, self, busy, onLock, onUnlock }: StaffRowProps) {
             </span>
           ))}
         </span>
-      </td>
-      <td data-label="Trạng thái">
-        {locked ? (
-          <span className="chip chip-line">Đã khóa</span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Trạng thái",
+      cell: (m) =>
+        m.status === "locked" ? (
+          <StatusChip tone="off">Đã khóa</StatusChip>
         ) : (
-          <span className="chip chip-ok">Đang hoạt động</span>
-        )}
-      </td>
-      {self ? (
-        <td className="c-act small muted">{TEXT_SELF_ROW}</td>
-      ) : (
-        <td className="c-act">
+          <StatusChip tone="success">Đang hoạt động</StatusChip>
+        ),
+    },
+    {
+      key: "act",
+      header: <span className="sr-only">Thao tác</span>,
+      cell: (m) => {
+        if (m.id === selfId) return <span className="small muted">{TEXT_SELF_ROW}</span>;
+        const noGrants = m.grants.length === 0;
+        return (
           <div className="row">
-            <Link to={`/nhan-vien/${m.id}/quyen`} className={noGrants ? "btn btn-dark" : "btn btn-quiet"}>
+            <Button variant={noGrants ? "primary" : "text"} size="sm" to={`/nhan-vien/${m.id}/quyen`}>
               {noGrants ? "Gán vai trò" : "Sửa quyền"}
-            </Link>
-            {locked ? (
-              <button type="button" className="btn btn-line" disabled={busy} onClick={onUnlock}>
+            </Button>
+            {m.status === "locked" ? (
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() => {
+                  onUnlock(m);
+                }}
+              >
                 Mở khóa
-              </button>
+              </Button>
             ) : (
-              <button type="button" className="btn btn-quiet" disabled={busy} onClick={onLock}>
+              <Button
+                variant="text"
+                size="sm"
+                disabled={busy}
+                onClick={() => {
+                  onLock(m);
+                }}
+              >
                 Khóa
-              </button>
+              </Button>
             )}
           </div>
-        </td>
-      )}
-    </tr>
-  );
+        );
+      },
+    },
+  ];
 }
 
 function AddStaffDialog({ onDone }: { onDone: () => void }) {
   const qc = useQueryClient();
-  const formId = useId();
   const emailId = useId();
   const nameId = useId();
   const emailErrId = useId();
@@ -228,8 +233,7 @@ function AddStaffDialog({ onDone }: { onDone: () => void }) {
   );
   const emailTaken = create.error instanceof ApiError && create.error.code === "email_taken";
 
-  const submit = async (e: SyntheticEvent) => {
-    e.preventDefault();
+  const submit = async () => {
     const r = await create.run({ email: email.trim(), displayName: name.trim() });
     if (!r.ok) return;
     await qc.invalidateQueries({ queryKey: STAFF_KEY });
@@ -237,30 +241,23 @@ function AddStaffDialog({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <Dialog
+    <FormDialog
+      open
       title="Thêm nhân viên"
-      drawer
-      closeButton
       onClose={onDone}
-      footer={
-        <>
-          <button type="button" className="btn btn-line" onClick={onDone}>
-            Hủy
-          </button>
-          <button type="submit" form={formId} className="btn btn-dark" disabled={create.pending}>
-            Thêm
-          </button>
-        </>
-      }
+      onSubmit={() => void submit()}
+      submitLabel="Thêm"
+      submitDisabledReason={email.trim() === "" || name.trim() === "" ? "Nhập email và tên hiển thị" : undefined}
+      busy={create.pending}
+      dirty={email !== "" || name !== ""}
     >
-      <form id={formId} className="stack" onSubmit={(e) => void submit(e)}>
+      <div className="stack">
         <div className="field">
           <label htmlFor={emailId}>Email đăng nhập *</label>
           <input
             id={emailId}
             className={emailTaken ? "input is-err" : "input"}
             type="email"
-            required
             maxLength={254}
             autoComplete="off"
             value={email}
@@ -282,7 +279,6 @@ function AddStaffDialog({ onDone }: { onDone: () => void }) {
           <input
             id={nameId}
             className="input"
-            required
             maxLength={200}
             value={name}
             onChange={(e) => {
@@ -292,7 +288,7 @@ function AddStaffDialog({ onDone }: { onDone: () => void }) {
         </div>
         {create.error !== null && !emailTaken && <RefusalBox error={create.error} message={create.message} />}
         <p className="small muted">Thêm xong thì gán vai trò; trước đó người này chưa dùng được màn nào.</p>
-      </form>
-    </Dialog>
+      </div>
+    </FormDialog>
   );
 }

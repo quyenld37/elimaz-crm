@@ -15,7 +15,7 @@ import {
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { Dialog } from "../staff/staffData";
+import { Dialog } from "../../ui";
 import { carrierName, safeFileUrl, skippedMessages } from "./warehouseRules";
 
 /** Chủ đề báo hiệu lô nhãn xong (máy chủ: fulfillment signalLabelBatch). */
@@ -132,6 +132,8 @@ export function LabelBatchDialog({ created, rows, canReadAccounts, onClose }: La
 
   return (
     <Dialog
+      open
+      closeButton={false}
       title={`In nhãn · ${String(rows.length)} vận đơn`}
       onClose={onClose}
       footer={

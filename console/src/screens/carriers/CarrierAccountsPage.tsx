@@ -3,8 +3,8 @@
 // hộp thoại; sửa là trang riêng /settings/carriers/:id. Nút sửa, thêm, thay khóa chỉ cho quyền
 // fulfillment.carrier_accounts.manage (máy chủ vẫn kiểm). Cột "Hiện trên web" là nguồn duy nhất của danh sách hãng trên
 // website (Q-30).
+import { Button, DataTable, StatusChip, type DataColumn } from "../../ui";
 import { useState } from "react";
-import { Link } from "react-router";
 import type { CarrierAccount } from "../../api";
 import { errorMessage } from "../../app/errors";
 import { usePerms } from "../don/orderData";
@@ -12,7 +12,15 @@ import { WebCarriers } from "../web-carriers/WebCarriers";
 import { AddAccountDialog } from "./CarrierAccountForm";
 import { CredentialsDialog } from "./CredentialsDialog";
 import { useAccounts, usePendingChecks, useWarehouses } from "./carrierData";
-import { CARRIER_CHOICES, ENV_TEXT, accountKind, isChecking, lastCheckCell, statusChip, webText } from "./carrierRules";
+import {
+  CARRIER_CHOICES,
+  ENV_TEXT,
+  accountChip,
+  accountKind,
+  isChecking,
+  lastCheckCell,
+  webText,
+} from "./carrierRules";
 import "./carriers.css";
 
 export const PERM_MANAGE = "fulfillment.carrier_accounts.manage";
@@ -29,50 +37,42 @@ function RowAction({
   const to = `/settings/carriers/${a.id}`;
   if (!manage || a.status === "revoked") {
     return (
-      <Link className="btn btn-quiet" to={to}>
+      <Button variant="text" to={to}>
         Xem
-      </Link>
+      </Button>
     );
   }
   if (a.status === "auth_failed" && a.mode === "api") {
     return (
-      <button
+      <Button
         type="button"
-        className="btn btn-line"
+        variant="secondary"
         onClick={() => {
           onReplaceKey(a);
         }}
       >
         Thay khóa
-      </button>
+      </Button>
     );
   }
   return (
-    <Link className="btn btn-quiet" to={to}>
+    <Button variant="text" to={to}>
       {a.mode === "api" && !a.hasCredentials ? "Nhập khóa" : "Sửa"}
-    </Link>
+    </Button>
   );
 }
 
-function AccountRow({
-  a,
-  warehouse,
-  checking,
-  manage,
-  onReplaceKey,
-}: {
-  a: CarrierAccount;
-  warehouse: string;
-  checking: boolean;
-  manage: boolean;
-  onReplaceKey: (a: CarrierAccount) => void;
-}) {
-  const chip = checking ? { text: "Đang kiểm tra…", cls: "chip" } : statusChip(a);
-  const last = lastCheckCell(a, checking);
-  const cls = a.status === "auth_failed" ? "is-err" : a.status === "revoked" ? "is-muted" : undefined;
-  return (
-    <tr className={cls}>
-      <td className="lead">
+function accountColumns(
+  warehouses: { nameOf: (id: string) => string },
+  pending: Record<string, string | undefined>,
+  manage: boolean,
+  onReplaceKey: (a: CarrierAccount) => void,
+): DataColumn<CarrierAccount>[] {
+  return [
+    {
+      key: "name",
+      header: "Tài khoản",
+      cell: (a) => (
         <div className="ten">
           <b className="clamp2 wrap-any">{a.name}</b>
           <span className="small muted">
@@ -80,37 +80,52 @@ function AccountRow({
             {a.mode === "api" && (
               <>
                 {" · "}
-                <span className={a.environment === "production" ? "chip chip-line" : "chip"}>
-                  {ENV_TEXT[a.environment]}
-                </span>
+                <StatusChip tone={a.environment === "production" ? "new" : "off"}>{ENV_TEXT[a.environment]}</StatusChip>
               </>
             )}
           </span>
         </div>
-      </td>
-      <td data-label="Kho · mặc định">
-        {a.isDefaultForWarehouse ? (
+      ),
+    },
+    {
+      key: "warehouse",
+      header: "Kho · mặc định",
+      cell: (a) =>
+        a.isDefaultForWarehouse ? (
           <span>
-            {warehouse} · <b>Mặc định</b>
+            {warehouses.nameOf(a.warehouseId)} · <b>Mặc định</b>
           </span>
         ) : (
-          warehouse
-        )}
-      </td>
-      <td data-label="Trạng thái">
-        <span className={chip.cls}>{chip.text}</span>
-      </td>
-      <td data-label="Lần kiểm gần nhất">
-        <span className={["small", last.muted ? "muted" : "num", last.err ? "err-text" : ""].join(" ").trim()}>
-          {last.text}
-        </span>
-      </td>
-      <td data-label="Hiện trên web">{webText(a)}</td>
-      <td className="c-act">
-        <RowAction a={a} manage={manage} onReplaceKey={onReplaceKey} />
-      </td>
-    </tr>
-  );
+          warehouses.nameOf(a.warehouseId)
+        ),
+    },
+    {
+      key: "status",
+      header: "Trạng thái",
+      cell: (a) => {
+        const chip = accountChip(a, isChecking(a, pending[a.id]));
+        return <StatusChip tone={chip.tone}>{chip.text}</StatusChip>;
+      },
+    },
+    {
+      key: "lastCheck",
+      header: "Lần kiểm gần nhất",
+      cell: (a) => {
+        const last = lastCheckCell(a, isChecking(a, pending[a.id]));
+        return (
+          <span className={["small", last.muted ? "muted" : "num", last.err ? "err-text" : ""].join(" ").trim()}>
+            {last.text}
+          </span>
+        );
+      },
+    },
+    { key: "web", header: "Hiện trên web", cell: (a) => webText(a) },
+    {
+      key: "act",
+      header: <span className="sr-only">Thao tác</span>,
+      cell: (a) => <RowAction a={a} manage={manage} onReplaceKey={onReplaceKey} />,
+    },
+  ];
 }
 
 /** focusWeb: mở từ mục menu "Hãng trên web" (nhóm Website, Task 208) → cuộn tới thẻ Hãng trên website. */
@@ -137,16 +152,16 @@ export function CarrierAccountsPage({ focusWeb = false }: { focusWeb?: boolean }
       (term === "" || a.name.toLowerCase().includes(term)),
   );
   const addBtn = manage && (
-    <button
+    <Button
       type="button"
-      className="btn btn-dark"
+      variant="primary"
       disabled={!warehouses.isSuccess}
       onClick={() => {
         setAdding(true);
       }}
     >
       + Thêm tài khoản
-    </button>
+    </Button>
   );
 
   return (
@@ -162,9 +177,9 @@ export function CarrierAccountsPage({ focusWeb = false }: { focusWeb?: boolean }
         </div>
         <div className="row">
           {perms.can("fulfillment.settings.manage") && perms.can("fulfillment.read") && (
-            <Link className="btn btn-quiet" to="/settings/fulfillment">
+            <Button variant="text" to="/settings/fulfillment">
               Cài đặt vận chuyển
-            </Link>
+            </Button>
           )}
           {addBtn}
         </div>
@@ -230,41 +245,15 @@ export function CarrierAccountsPage({ focusWeb = false }: { focusWeb?: boolean }
               </select>
             </div>
           </div>
-          <div className="tbl-frame">
-            <table className="tbl acc" aria-label="Tài khoản hãng">
-              <thead>
-                <tr>
-                  <th>Tài khoản</th>
-                  <th>Kho · mặc định</th>
-                  <th>Trạng thái</th>
-                  <th>Lần kiểm gần nhất</th>
-                  <th>Hiện trên web</th>
-                  <th className="c-act">
-                    <span className="sr-only">Thao tác</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((a) => (
-                  <AccountRow
-                    key={a.id}
-                    a={a}
-                    warehouse={warehouses.nameOf(a.warehouseId)}
-                    checking={isChecking(a, pending[a.id])}
-                    manage={manage}
-                    onReplaceKey={setRekey}
-                  />
-                ))}
-                {rows.length === 0 && (
-                  <tr>
-                    <td className="full muted" colSpan={6}>
-                      Không có tài khoản khớp bộ lọc.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption="Tài khoản hãng"
+            columns={accountColumns(warehouses, pending, manage, setRekey)}
+            rows={rows}
+            rowKey={(a) => a.id}
+            rowClass={(a) => (a.status === "auth_failed" ? "is-err" : a.status === "revoked" ? "is-muted" : undefined)}
+            filtered
+            filteredText="Không có tài khoản khớp bộ lọc."
+          />
           <p className="hint" style={{ marginTop: 8 }}>
             Sáu trạng thái: Nháp · Đang kiểm tra · Đang hoạt động · Cần cấp quyền lại · Tạm ngừng · Đã thu hồi. Chỉ tài
             khoản "Đang hoạt động" được báo phí và gửi đơn mới. Tài khoản lỗi không bao giờ tự được thay bằng tài khoản
