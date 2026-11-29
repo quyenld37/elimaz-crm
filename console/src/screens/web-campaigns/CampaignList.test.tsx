@@ -3,8 +3,9 @@
 // docs/mockups/m5/web-campaigns.html trạng thái A, C, D; HV16, HV17). Kế hoạch M5 Task 458 Step 1: bật khi chưa xem
 // trước → nút khóa, máy chủ giả 422 hiện đúng câu; tên 120 ký tự; không promotion.manage → không nút ghi; liên kết
 // chép đúng dạng.
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastHost, clearToasts } from "../../ui";
 import {
   C1,
   C2,
@@ -50,6 +51,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  clearToasts();
   vi.unstubAllGlobals();
 });
 
@@ -129,6 +131,7 @@ describe("Danh sách", () => {
   it("chép liên kết: đúng url máy chủ trả (<gốc website>/uu-dai/<tên>-<khóa>), báo đã chép", async () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    render(<ToastHost />);
     renderAt("/khuyen-mai/chien-dich");
     fireEvent.click(within(await row(/Xả hàng thu đông/)).getByRole("button", { name: "Chép liên kết" }));
     expect(writeText).toHaveBeenCalledWith("https://shop.example.vn/uu-dai/xa-hang-thu-dong-0193a7c2");
@@ -275,18 +278,24 @@ describe("Tạm dừng, sửa khi đang chạy, xóa", () => {
     expect(fake.writes[0]?.body).not.toHaveProperty("preview");
   });
 
-  it("409 version_conflict trong hộp: hiện câu, tải lại danh sách để mở lại với bản mới", async () => {
+  it("409 version_conflict trong hộp: hiện câu, tải lại danh sách, bấm lại gửi revision mới (không kẹt ở bản cũ)", async () => {
     renderAt("/khuyen-mai/chien-dich");
     fireEvent.click(within(await row(/Xả hàng thu đông/)).getByRole("button", { name: "Tạm dừng" }));
     const dlg = screen.getByRole("dialog");
     type(within(dlg).getByLabelText(/^Lý do/), "Đổi phạm vi");
-    const before = fake.listCalls.length;
     fake.replies.push({ status: 409, body: { error: "version_conflict", request_id: "t" } });
+    fake.rows = fake.rows.map((r) => (r.id === C1 ? { ...r, revision: 9 } : r));
     fireEvent.click(within(dlg).getByRole("button", { name: "Tạm dừng" }));
     expect(await within(dlg).findByText(/Người khác vừa sửa mục này/)).toBeTruthy();
     await waitFor(() => {
-      expect(fake.listCalls.length).toBeGreaterThan(before);
+      expect(fake.listCalls.length).toBeGreaterThan(1);
     });
+    await new Promise((r) => setTimeout(r, 50));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Tạm dừng" }));
+    await waitFor(() => {
+      expect(fake.writes).toHaveLength(2);
+    });
+    expect(fake.writes[1]?.body).toMatchObject({ revision: 9 });
   });
 
   it("Sửa khi đang chạy: hộp Tạm dừng và sửa → tạm dừng rồi mở form", async () => {

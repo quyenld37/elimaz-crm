@@ -9,11 +9,30 @@ import { updateCoupon, type Coupon, type UpdateCouponRequest } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { formatMoney } from "../products/productRules";
-import { Button, DataTable, Dialog, ErrorState, Notice, PageHeader, StatusChip, type DataColumn } from "../../ui";
+import {
+  Button,
+  DataTable,
+  Dialog,
+  ErrorState,
+  LoadingState,
+  Notice,
+  PageHeader,
+  StatusChip,
+  type DataColumn,
+} from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import { headers, reloadCoupons, useCoupon, usePerms, useRedemptions } from "./couponData";
 import { MAX_NAME, TEXT_NEED_NAME, TextField, discountRow, termFields } from "./CouponForm";
-import { STATE_CHIP, couponState, readTerms, termsOf, type TermsDraft, type TermsErrors } from "./couponRules";
+import {
+  STATE_CHIP,
+  changedTerms,
+  couponState,
+  readTerms,
+  termsOf,
+  type Terms,
+  type TermsDraft,
+  type TermsErrors,
+} from "./couponRules";
 import "../don/don.css";
 import "./ma-giam-gia.css";
 
@@ -80,10 +99,19 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
       e.maxUses = `Tổng lượt không được thấp hơn số đã dùng (${String(c.usedCount)}).`;
     setErrors(e);
     if (r.terms === null || Object.keys(e).length > 0) return;
-    const { validTo, maxUses } = r.terms;
-    const body: UpdateCouponRequest = locked
-      ? { version: c.version, name: name.trim(), validTo, ...(maxUses === undefined ? {} : { maxUses }) }
-      : { version: c.version, name: name.trim(), ...r.terms };
+    // Chỉ gửi trường người dùng đã đổi. Mã đã có lượt dùng: máy chủ chỉ nhận tên, hạn cuối, tổng lượt.
+    const diff = changedTerms(c, r.terms);
+    const allowed: Partial<Terms> = locked
+      ? {
+          ...(diff.validTo === undefined ? {} : { validTo: diff.validTo }),
+          ...(diff.maxUses === undefined ? {} : { maxUses: diff.maxUses }),
+        }
+      : diff;
+    const body: UpdateCouponRequest = {
+      version: c.version,
+      ...(name.trim() === c.name ? {} : { name: name.trim() }),
+      ...allowed,
+    };
     const res = await save.run(body);
     if (!res.ok) return;
     setEdited(false);
@@ -161,7 +189,7 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
           {c.status === "active" ? (
             <Button
               variant="danger-line"
-              disabled={toggle.pending}
+              disabled={toggle.pending || save.pending}
               onClick={() => {
                 setAskOff(true);
               }}
@@ -171,6 +199,7 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
           ) : (
             <Button
               loading={toggle.pending}
+              disabled={save.pending}
               loadingLabel="Đang bật…"
               onClick={() => {
                 void setStatus("active");
@@ -182,6 +211,7 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
           <Button
             variant="primary"
             loading={save.pending}
+            disabled={toggle.pending}
             loadingLabel="Đang lưu…"
             onClick={() => {
               void onSave();
@@ -328,6 +358,7 @@ export function CouponDetail() {
           </Button>
         </p>
       )}
+      <LoadingState active={coupon.isPending} label="Đang tải mã giảm giá" kind="lines" />
       {coupon.isError && (
         <ErrorState
           error={coupon.error}
@@ -354,7 +385,7 @@ export function CouponDetail() {
                 onSaved={setSavedVersion}
               />
             ) : (
-              <div className="card muted">Đang tải…</div>
+              <LoadingState active label="Đang tải điều khoản mã" kind="lines" />
             )}
             <Redemptions id={id} />
           </div>

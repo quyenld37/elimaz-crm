@@ -87,6 +87,8 @@ export function CouponList() {
   const [batchId, setBatchId] = useState("");
   const [open, setOpen] = useState<Open>(null);
   const [now] = useState(() => Date.now());
+  // Đổi khóa để dựng lại ô tìm (ô giữ chữ riêng) khi "Bỏ mọi bộ lọc".
+  const [filterKey, setFilterKey] = useState(0);
 
   const query = {
     ...(q === "" ? {} : { q }),
@@ -146,6 +148,7 @@ export function CouponList() {
   const actions = canManage && (
     <>
       <Button
+        disabled={job.act.pending}
         onClick={() => {
           setOpen("batch");
         }}
@@ -175,6 +178,7 @@ export function CouponList() {
       <Tabs label="Tình trạng mã" tabs={tabs} value={state} onChange={onTab} />
 
       <FilterBar
+        key={filterKey}
         search={{
           label: "Tìm mã",
           placeholder: "Tìm theo mã hoặc tên",
@@ -218,6 +222,7 @@ export function CouponList() {
           setQ("");
           setState("");
           setBatchId("");
+          setFilterKey((k) => k + 1);
         }}
         more={
           rows === undefined || rows.length === 0

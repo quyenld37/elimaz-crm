@@ -99,3 +99,8 @@
 .kpi.is-bad .v {
   color: var(--buy);
 }
+
+.k-return-hi {
+  color: var(--buy);
+  font-weight: 600;
+}

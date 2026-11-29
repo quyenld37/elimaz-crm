@@ -171,7 +171,10 @@ export const itemDraftOf = (i: FlashItem): ItemDraft => ({
 
 /** "199.000" → 199000 (số nguyên đồng; dấu chấm là ngăn nghìn); sai dạng → null. */
 export function parseMoney(s: string): number | null {
-  const t = s.trim().replaceAll(".", "");
+  const raw = s.trim();
+  // Dấu chấm chỉ hợp lệ khi đúng nhóm ba số ("1.234.567"); "199.5" không được đọc thành 1995.
+  if (!/^\d{1,12}$/.test(raw) && !/^\d{1,3}(\.\d{3})+$/.test(raw)) return null;
+  const t = raw.replaceAll(".", "");
   return /^\d{1,12}$/.test(t) ? Number(t) : null;
 }
 
