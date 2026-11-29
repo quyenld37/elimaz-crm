@@ -99,4 +99,21 @@ describe("Danh sách bảng kê", () => {
     const name = await screen.findByText(long);
     expect(name.closest(".who-c")).not.toBeNull();
   });
+
+  it("còn nextCursor: có Tải thêm và gọi đúng con trỏ; trang sau lỗi thì giữ bảng, báo lỗi và Thử lại tải được", async () => {
+    fake.more = { page2: [statement({ id: S_FAILED, carrierAccountName: "Hãng trang hai" })], fail: true };
+    renderAt("/cod/statements");
+    await rows();
+    fireEvent.click(await screen.findByRole("button", { name: /Tải thêm/ }));
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText("Không tải thêm được.")).toBeTruthy();
+    // Bảng đã có vẫn còn.
+    expect(screen.getByText("SPX — Kho chính")).toBeTruthy();
+    fake.more.fail = false;
+    fireEvent.click(within(alert).getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByText("Hãng trang hai")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.queryByText("Không tải thêm được.")).toBeNull();
+    });
+  });
 });

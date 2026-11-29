@@ -32,6 +32,8 @@ export interface FileDropProps {
   label: string;
   /** Loại tệp nhận (MIME). */
   accept: string[];
+  /** Đuôi tệp (".csv") nhận thêm khi trình duyệt để trống hoặc báo sai loại (hay gặp với CSV). */
+  extensions?: string[];
   maxBytes: number;
   multiple?: boolean;
   /** Số tệp nhận thêm được tối đa trong một lần (chỗ còn lại); phần dư bị từ chối kèm lý do. */
@@ -57,7 +59,9 @@ export function FileDrop(p: FileDropProps) {
     const ok: File[] = [];
     const bad: RejectedFile[] = [];
     for (const file of incoming) {
-      if (!p.accept.includes(file.type)) bad.push({ file, reason: `Chỉ nhận ${p.accept.map(mimeName).join(", ")}` });
+      const name = file.name.toLowerCase();
+      const typeOk = p.accept.includes(file.type) || (p.extensions ?? []).some((x) => name.endsWith(x.toLowerCase()));
+      if (!typeOk) bad.push({ file, reason: `Chỉ nhận ${p.accept.map(mimeName).join(", ")}` });
       else if (file.size > p.maxBytes) bad.push({ file, reason: `Quá ${mbText(p.maxBytes)}` });
       else if (cap !== undefined && ok.length >= cap) {
         bad.push({
@@ -95,7 +99,7 @@ export function FileDrop(p: FileDropProps) {
           type="file"
           className="ui-drop-in"
           aria-label={p.label}
-          accept={p.accept.join(",")}
+          accept={[...p.accept, ...(p.extensions ?? [])].join(",")}
           multiple={p.multiple === true}
           disabled={off}
           onChange={(e) => {
