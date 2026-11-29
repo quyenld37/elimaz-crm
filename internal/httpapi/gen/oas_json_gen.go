@@ -6893,6 +6893,720 @@ func (s *AutoDispatchSettingsRules) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *AutoDispatchShadowDay) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AutoDispatchShadowDay) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("date")
+		e.Str(s.Date)
+	}
+	{
+		e.FieldStart("matchSend")
+		e.Int32(s.MatchSend)
+	}
+	{
+		e.FieldStart("matchHold")
+		e.Int32(s.MatchHold)
+	}
+	{
+		e.FieldStart("wrongSend")
+		e.Int32(s.WrongSend)
+	}
+	{
+		e.FieldStart("overHold")
+		e.Int32(s.OverHold)
+	}
+	{
+		e.FieldStart("pending")
+		e.Int32(s.Pending)
+	}
+	{
+		e.FieldStart("resolved")
+		e.Int32(s.Resolved)
+	}
+	{
+		if s.MatchRateBp.Set {
+			e.FieldStart("matchRateBp")
+			s.MatchRateBp.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfAutoDispatchShadowDay = [8]string{
+	0: "date",
+	1: "matchSend",
+	2: "matchHold",
+	3: "wrongSend",
+	4: "overHold",
+	5: "pending",
+	6: "resolved",
+	7: "matchRateBp",
+}
+
+// Decode decodes AutoDispatchShadowDay from json.
+func (s *AutoDispatchShadowDay) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AutoDispatchShadowDay to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "date":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Date = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"date\"")
+			}
+		case "matchSend":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int32()
+				s.MatchSend = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"matchSend\"")
+			}
+		case "matchHold":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int32()
+				s.MatchHold = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"matchHold\"")
+			}
+		case "wrongSend":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int32()
+				s.WrongSend = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"wrongSend\"")
+			}
+		case "overHold":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int32()
+				s.OverHold = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"overHold\"")
+			}
+		case "pending":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Int32()
+				s.Pending = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pending\"")
+			}
+		case "resolved":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int32()
+				s.Resolved = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"resolved\"")
+			}
+		case "matchRateBp":
+			if err := func() error {
+				s.MatchRateBp.Reset()
+				if err := s.MatchRateBp.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"matchRateBp\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AutoDispatchShadowDay")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b01111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAutoDispatchShadowDay) {
+					name = jsonFieldsNameOfAutoDispatchShadowDay[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AutoDispatchShadowDay) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AutoDispatchShadowDay) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AutoDispatchShadowHour) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AutoDispatchShadowHour) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("hour")
+		e.Int32(s.Hour)
+	}
+	{
+		e.FieldStart("count")
+		e.Int32(s.Count)
+	}
+}
+
+var jsonFieldsNameOfAutoDispatchShadowHour = [2]string{
+	0: "hour",
+	1: "count",
+}
+
+// Decode decodes AutoDispatchShadowHour from json.
+func (s *AutoDispatchShadowHour) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AutoDispatchShadowHour to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "hour":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int32()
+				s.Hour = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hour\"")
+			}
+		case "count":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int32()
+				s.Count = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"count\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AutoDispatchShadowHour")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAutoDispatchShadowHour) {
+					name = jsonFieldsNameOfAutoDispatchShadowHour[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AutoDispatchShadowHour) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AutoDispatchShadowHour) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AutoDispatchShadowReport) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AutoDispatchShadowReport) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("days")
+		e.ArrStart()
+		for _, elem := range s.Days {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("total")
+		s.Total.Encode(e)
+	}
+	{
+		e.FieldStart("overHoldRules")
+		e.ArrStart()
+		for _, elem := range s.OverHoldRules {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("sentHours")
+		e.ArrStart()
+		for _, elem := range s.SentHours {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("ready")
+		e.Bool(s.Ready)
+	}
+	{
+		e.FieldStart("notReadyReasons")
+		e.ArrStart()
+		for _, elem := range s.NotReadyReasons {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("requiredMatchRateBp")
+		e.Int32(s.RequiredMatchRateBp)
+	}
+	{
+		e.FieldStart("requiredDays")
+		e.Int32(s.RequiredDays)
+	}
+	{
+		e.FieldStart("requiredResolved")
+		e.Int32(s.RequiredResolved)
+	}
+}
+
+var jsonFieldsNameOfAutoDispatchShadowReport = [9]string{
+	0: "days",
+	1: "total",
+	2: "overHoldRules",
+	3: "sentHours",
+	4: "ready",
+	5: "notReadyReasons",
+	6: "requiredMatchRateBp",
+	7: "requiredDays",
+	8: "requiredResolved",
+}
+
+// Decode decodes AutoDispatchShadowReport from json.
+func (s *AutoDispatchShadowReport) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AutoDispatchShadowReport to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "days":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Days = make([]AutoDispatchShadowDay, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem AutoDispatchShadowDay
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Days = append(s.Days, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"days\"")
+			}
+		case "total":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Total.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"total\"")
+			}
+		case "overHoldRules":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				s.OverHoldRules = make([]AutoDispatchShadowRuleCount, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem AutoDispatchShadowRuleCount
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.OverHoldRules = append(s.OverHoldRules, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"overHoldRules\"")
+			}
+		case "sentHours":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.SentHours = make([]AutoDispatchShadowHour, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem AutoDispatchShadowHour
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.SentHours = append(s.SentHours, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sentHours\"")
+			}
+		case "ready":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Bool()
+				s.Ready = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ready\"")
+			}
+		case "notReadyReasons":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				s.NotReadyReasons = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.NotReadyReasons = append(s.NotReadyReasons, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"notReadyReasons\"")
+			}
+		case "requiredMatchRateBp":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int32()
+				s.RequiredMatchRateBp = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"requiredMatchRateBp\"")
+			}
+		case "requiredDays":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int32()
+				s.RequiredDays = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"requiredDays\"")
+			}
+		case "requiredResolved":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int32()
+				s.RequiredResolved = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"requiredResolved\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AutoDispatchShadowReport")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAutoDispatchShadowReport) {
+					name = jsonFieldsNameOfAutoDispatchShadowReport[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AutoDispatchShadowReport) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AutoDispatchShadowReport) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AutoDispatchShadowRuleCount) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AutoDispatchShadowRuleCount) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str(s.Code)
+	}
+	{
+		e.FieldStart("count")
+		e.Int32(s.Count)
+	}
+}
+
+var jsonFieldsNameOfAutoDispatchShadowRuleCount = [2]string{
+	0: "code",
+	1: "count",
+}
+
+// Decode decodes AutoDispatchShadowRuleCount from json.
+func (s *AutoDispatchShadowRuleCount) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AutoDispatchShadowRuleCount to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "count":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int32()
+				s.Count = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"count\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AutoDispatchShadowRuleCount")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAutoDispatchShadowRuleCount) {
+					name = jsonFieldsNameOfAutoDispatchShadowRuleCount[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AutoDispatchShadowRuleCount) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AutoDispatchShadowRuleCount) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *AutoHideConfig) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -63609,6 +64323,12 @@ func (s *OrderListItem) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CustomerOftenReturns.Set {
+			e.FieldStart("customerOftenReturns")
+			s.CustomerOftenReturns.Encode(e)
+		}
+	}
+	{
 		if s.ShipPhone.Set {
 			e.FieldStart("shipPhone")
 			s.ShipPhone.Encode(e)
@@ -63688,7 +64408,7 @@ func (s *OrderListItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOrderListItem = [25]string{
+var jsonFieldsNameOfOrderListItem = [26]string{
 	0:  "id",
 	1:  "code",
 	2:  "label",
@@ -63700,20 +64420,21 @@ var jsonFieldsNameOfOrderListItem = [25]string{
 	8:  "customerName",
 	9:  "customerDeliveredCount",
 	10: "customerReturnedCount",
-	11: "shipPhone",
-	12: "grandTotal",
-	13: "codAmount",
-	14: "itemCount",
-	15: "channel",
-	16: "trafficSourceId",
-	17: "careBy",
-	18: "createdAt",
-	19: "duplicateSuspect",
-	20: "packingStatus",
-	21: "shipment",
-	22: "cod",
-	23: "lineCount",
-	24: "thumbnails",
+	11: "customerOftenReturns",
+	12: "shipPhone",
+	13: "grandTotal",
+	14: "codAmount",
+	15: "itemCount",
+	16: "channel",
+	17: "trafficSourceId",
+	18: "careBy",
+	19: "createdAt",
+	20: "duplicateSuspect",
+	21: "packingStatus",
+	22: "shipment",
+	23: "cod",
+	24: "lineCount",
+	25: "thumbnails",
 }
 
 // Decode decodes OrderListItem from json.
@@ -63843,6 +64564,16 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"customerReturnedCount\"")
 			}
+		case "customerOftenReturns":
+			if err := func() error {
+				s.CustomerOftenReturns.Reset()
+				if err := s.CustomerOftenReturns.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"customerOftenReturns\"")
+			}
 		case "shipPhone":
 			if err := func() error {
 				s.ShipPhone.Reset()
@@ -63854,7 +64585,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"shipPhone\"")
 			}
 		case "grandTotal":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.GrandTotal.Decode(d); err != nil {
 					return err
@@ -63864,7 +64595,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"grandTotal\"")
 			}
 		case "codAmount":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				if err := s.CodAmount.Decode(d); err != nil {
 					return err
@@ -63874,7 +64605,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"codAmount\"")
 			}
 		case "itemCount":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int32()
 				s.ItemCount = int32(v)
@@ -63916,7 +64647,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"careBy\"")
 			}
 		case "createdAt":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -63928,7 +64659,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"createdAt\"")
 			}
 		case "duplicateSuspect":
-			requiredBitSet[2] |= 1 << 3
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.DuplicateSuspect = bool(v)
@@ -64007,8 +64738,8 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [4]uint8{
 		0b10001111,
-		0b01110001,
-		0b00001100,
+		0b11100001,
+		0b00011000,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -94295,6 +95026,10 @@ func (s *ShipmentReviewCounts) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ShipmentReviewCounts) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("carrierCancelled")
+		e.Int32(s.CarrierCancelled)
+	}
+	{
 		e.FieldStart("review")
 		e.Int32(s.Review)
 	}
@@ -94316,12 +95051,13 @@ func (s *ShipmentReviewCounts) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfShipmentReviewCounts = [5]string{
-	0: "review",
-	1: "stuck",
-	2: "callbacksOpen",
-	3: "callbacksOverdue",
-	4: "inDoubt",
+var jsonFieldsNameOfShipmentReviewCounts = [6]string{
+	0: "carrierCancelled",
+	1: "review",
+	2: "stuck",
+	3: "callbacksOpen",
+	4: "callbacksOverdue",
+	5: "inDoubt",
 }
 
 // Decode decodes ShipmentReviewCounts from json.
@@ -94333,8 +95069,20 @@ func (s *ShipmentReviewCounts) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "review":
+		case "carrierCancelled":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int32()
+				s.CarrierCancelled = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"carrierCancelled\"")
+			}
+		case "review":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int32()
 				s.Review = int32(v)
@@ -94346,7 +95094,7 @@ func (s *ShipmentReviewCounts) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"review\"")
 			}
 		case "stuck":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int32()
 				s.Stuck = int32(v)
@@ -94358,7 +95106,7 @@ func (s *ShipmentReviewCounts) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"stuck\"")
 			}
 		case "callbacksOpen":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int32()
 				s.CallbacksOpen = int32(v)
@@ -94370,7 +95118,7 @@ func (s *ShipmentReviewCounts) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"callbacksOpen\"")
 			}
 		case "callbacksOverdue":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int32()
 				s.CallbacksOverdue = int32(v)
@@ -94382,7 +95130,7 @@ func (s *ShipmentReviewCounts) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"callbacksOverdue\"")
 			}
 		case "inDoubt":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int32()
 				s.InDoubt = int32(v)
@@ -94403,7 +95151,7 @@ func (s *ShipmentReviewCounts) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

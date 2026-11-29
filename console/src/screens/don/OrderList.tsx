@@ -8,11 +8,13 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
   countOrders,
+  createLabelBatch,
   getOrder,
   listOrderDuplicates,
   listOrders,
   listStaff,
   type CountOrdersData,
+  type LabelBatchCreated,
   type ListOrdersData,
   type OrderLabel,
   type OrderListItem,
@@ -53,6 +55,8 @@ import {
 } from "./labels";
 import { ORDER_TOPIC, usePerms, useSources } from "./orderData";
 import { sendAct } from "./orderActions";
+import { LabelBatchDialog } from "../warehouse/LabelBatchDialog";
+import { pickingListPath } from "../warehouse/ShipmentsToPackPage";
 import { OrderQuickView } from "./OrderQuickView";
 
 const PAGE = 50;
@@ -199,7 +203,19 @@ function CustomerSub({ o }: { o: OrderListItem }) {
     o.shipPhone === undefined || o.shipPhone === "" ? "" : displayPhone(o.shipPhone),
     ended > 0 ? `Nhận ${String(done)}/${String(ended)}` : "",
   ].filter((x) => x !== "");
-  return parts.length === 0 ? null : <span className="small muted num">{parts.join(" · ")}</span>;
+  const often = o.customerOftenReturns === true;
+  if (parts.length === 0 && !often) return null;
+  return (
+    <span className="small muted num">
+      {parts.join(" · ")}
+      {often && (
+        <>
+          {parts.length > 0 && " · "}
+          <b className="o-often">Hay hoàn</b>
+        </>
+      )}
+    </span>
+  );
 }
 
 function Thumbs({ o }: { o: OrderListItem }) {
@@ -310,6 +326,23 @@ export function OrderList() {
 
   // Thao tác nhiều đơn: mỗi đơn đọc lại version rồi ghi, lần lượt; máy chủ kiểm từng đơn.
   const bulk = useWriteAction(sendAct);
+  // In phiếu hàng loạt (Task 594, HV14): vận đơn hiện hành của các đơn đã chọn; đơn chưa có vận đơn bị bỏ qua.
+  const printLabels = useWriteAction((key: string, shipmentIds: string[]) =>
+    unwrap(createLabelBatch({ body: { shipmentIds }, headers: { "Idempotency-Key": key } })),
+  );
+  const [printed, setPrinted] = useState<{ created: LabelBatchCreated; rows: OrderListItem[] } | null>(null);
+  const chosenRows = (rows ?? []).filter((r) => selected.has(r.id));
+  const shipmentIds = chosenRows.flatMap((o) => (o.shipment?.id === undefined ? [] : [o.shipment.id]));
+  const noPrint = !perms.can("fulfillment.print")
+    ? "Cần quyền in phiếu"
+    : shipmentIds.length === 0
+      ? "Các đơn đã chọn chưa có vận đơn"
+      : undefined;
+  async function runPrintLabels() {
+    setReport(null);
+    const r = await printLabels.run(shipmentIds);
+    if (r.ok) setPrinted({ created: r.data, rows: chosenRows });
+  }
   const [busy, setBusy] = useState(false);
   async function runBulk(kind: "confirm" | "assign") {
     const ids = [...selected];
@@ -538,7 +571,7 @@ export function OrderList() {
       <BulkBar
         count={selected.size}
         noun="đơn"
-        busy={busy}
+        busy={busy || printLabels.pending}
         onClear={resetSelection}
         actions={[
           {
@@ -553,8 +586,32 @@ export function OrderList() {
               setAssigning(true);
             },
           },
+          {
+            label: "In nhãn",
+            disabledReason: noPrint,
+            onClick: () => void runPrintLabels(),
+          },
+          {
+            label: "In phiếu nhặt",
+            disabledReason: noPrint,
+            onClick: () => {
+              window.open(pickingListPath(shipmentIds, ""), "_blank", "noopener");
+            },
+          },
         ]}
       />
+      {printLabels.error !== null && <Notice tone="warn">{errorMessage(printLabels.error)}</Notice>}
+      {printed !== null && (
+        <LabelBatchDialog
+          created={printed.created}
+          rows={printed.rows}
+          canReadAccounts={perms.can("fulfillment.carrier_accounts.read")}
+          onClose={() => {
+            setPrinted(null);
+            printLabels.reset();
+          }}
+        />
+      )}
       {report !== null && (
         <Notice tone={report.failed.length === 0 ? "ok" : "warn"}>
           {report.done > 0 && `${report.verb} ${String(report.done)} đơn. `}

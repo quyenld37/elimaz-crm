@@ -57,7 +57,7 @@ export const STATUS_TEXT: Readonly<Record<ShipmentStatus, string>> = {
   shipping: "Đang chuyển",
   delivery_failed: "Thất bại",
   delivered: "Thành công",
-  returning: "Đang chuyển hoàn",
+  returning: "Đang hoàn",
   returned: "Đã hoàn về kho",
   cancel_requested: "Đang yêu cầu hủy",
   cancelled: "Đã hủy",

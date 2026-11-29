@@ -145,7 +145,7 @@ export const STUCK_ROWS: readonly SettingRow[] = [
   { path: "stuckHours.awaiting_pickup", label: "Chờ thu gom", unit: "giờ" },
   { path: "stuckHours.shipping", label: "Đang chuyển", unit: "giờ" },
   { path: "stuckHours.delivery_failed", label: "Thất bại", unit: "giờ" },
-  { path: "stuckHours.returning", label: "Đang chuyển hoàn", unit: "giờ" },
+  { path: "stuckHours.returning", label: "Đang hoàn", unit: "giờ" },
   { path: "stuckHours.cancel_requested", label: "Đang yêu cầu hủy", unit: "giờ" },
 ];
 export const DEADLINE_ROWS: readonly SettingRow[] = [

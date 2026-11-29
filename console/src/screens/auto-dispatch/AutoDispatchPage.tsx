@@ -30,6 +30,7 @@ import {
   validate,
   type Form,
 } from "./autoDispatchData";
+import { ShadowReport } from "./ShadowReport";
 import "../carriers/carriers.css";
 
 const settingsKey = queryKey(SETTINGS_KEY);
@@ -522,6 +523,7 @@ export function AutoDispatchPage() {
             saved={saved}
             setSaved={setSaved}
           />
+          {q.data.shadow && <ShadowReport />}
           <ChangeLog catalog={q.data.catalog} />
         </>
       )}

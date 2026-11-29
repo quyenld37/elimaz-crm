@@ -64,6 +64,16 @@ import "./don.css";
 
 export const TEXT_CONFLICT = "Đơn đã thay đổi, tải lại để xem bản mới.";
 
+/** Ô "Sản phẩm" của dòng hàng: mã rồi tên (tối đa 2 dòng). */
+function ItemName({ sku, name }: { sku: string; name: string }) {
+  return (
+    <span className="sp">
+      <span className="code">{sku}</span>
+      <span className="nm clamp2">{name}</span>
+    </span>
+  );
+}
+
 const ITEM_COLUMNS: DataColumn<OrderItem>[] = [
   {
     key: "sp",
@@ -74,10 +84,7 @@ const ITEM_COLUMNS: DataColumn<OrderItem>[] = [
       return (
         <span className="o-line">
           <ProductThumb src={pic?.kind === "ready" ? pic.src : undefined} alt={`Ảnh ${it.sku}`} />
-          <span className="sp">
-            <span className="code">{it.sku}</span>
-            <span className="nm clamp2">{it.name}</span>
-          </span>
+          <ItemName sku={it.sku} name={it.name} />
         </span>
       );
     },

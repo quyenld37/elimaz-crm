@@ -9,20 +9,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
-import {
-  countConversations,
-  getMe,
-  listChannelAccounts,
-  listConversationTags,
-  listStaff,
-  type ConversationSummary,
-} from "../../api";
+import { getMe, listChannelAccounts, listConversationTags, listStaff, type ConversationSummary } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
 import { useNow } from "../../app/useNow";
 import { useRealtimeState } from "../../shell/realtimeState";
 import { ChannelBanners } from "./ChannelBanners";
+import { useConversationCounts } from "./useConversationCounts";
 import { ConversationList } from "./ConversationList";
 import { Filters } from "./Filters";
 import { FollowUps } from "./FollowUps";
@@ -36,7 +30,7 @@ import {
 } from "./inboxRules";
 import { PageColumn } from "./PageColumn";
 import { beep, readSavedFilters, readSound, saveFilters, writeSound } from "./prefs";
-import { CONVERSATION_TOPIC, useConversationList } from "./useConversationList";
+import { useConversationList } from "./useConversationList";
 import "./inbox.css";
 
 const ConversationPane = lazy(() => import("./conversation/index"));
@@ -98,10 +92,7 @@ export function InboxPage() {
   };
   const list = useConversationList(filters, { onFresh });
 
-  const counts = useQuery({
-    queryKey: queryKey(CONVERSATION_TOPIC, "counts"),
-    queryFn: () => unwrap(countConversations()),
-  });
+  const counts = useConversationCounts();
   const accounts = useQuery({
     queryKey: queryKey(CHANNEL_TOPIC, "accounts"),
     queryFn: () => unwrap(listChannelAccounts()),

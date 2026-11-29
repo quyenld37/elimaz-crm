@@ -146,7 +146,7 @@ export function FlashSaleEditor() {
     reloadFlash(qc);
   };
 
-  if (q.isError) {
+  if (q.isError && sale === undefined) {
     const gone = q.error instanceof ApiError && q.error.status === 404;
     return (
       <div className="fs">
@@ -193,10 +193,20 @@ export function FlashSaleEditor() {
     .filter((x): x is string => x !== null)
     .join(" · ");
   const liveItems = live.data?.items;
-  const slotsItem = dlg?.kind === "slots" ? dlg.item : undefined;
+  // Món của hộp Thêm suất lấy theo số mới nhất của đợt, không dùng bản chụp lúc bấm.
+  const slotsItem = dlg?.kind === "slots" ? (items.find((i) => i.id === dlg.item.id) ?? dlg.item) : undefined;
 
   return (
     <div className="fs">
+      {q.isError && (
+        <Notice
+          tone="err"
+          title="Chưa làm mới được đợt."
+          action={{ label: "Thử lại", onClick: () => void q.refetch() }}
+        >
+          {errorMessage(q.error)} Đang hiện dữ liệu đã tải trước đó.
+        </Notice>
+      )}
       <div className="page-h">
         <div className="grow">
           <p className="crumb">

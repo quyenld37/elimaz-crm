@@ -1,5 +1,5 @@
 // Khung chung của năm danh sách giao hàng (rà UI 29/11 bản 2, mockup man-chinh mục 9): đầu trang + thẻ chuyển giữa các
-// danh sách + các nút lọc chọn đoạn. Số đếm của cả shop; "Giữ hàng quá hạn" không có số (hợp đồng không trả, QĐ-135-c).
+// danh sách + các nút lọc chọn đoạn. Số đếm của cả shop; "Giữ hàng quá hạn" không có số; "HVC hủy đơn" đếm mọi vận đơn hãng đã hủy (Task 594) (hợp đồng không trả, QĐ-135-c).
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -23,6 +23,7 @@ export function OpsTabs() {
     "/ops/callbacks": counts?.callbacksOpen,
     "/ops/stuck": counts?.stuck,
     "/ops/review": counts?.review,
+    "/ops/carrier-cancelled": counts?.carrierCancelled,
   };
   return (
     <Tabs

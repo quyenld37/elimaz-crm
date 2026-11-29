@@ -197,6 +197,13 @@ func TestCarrierCancelledAPI(t *testing.T) {
 		row["shipmentId"] == stuck.String() {
 		t.Fatalf("dòng = %v", row)
 	}
+	// Số đếm của thẻ "HVC hủy đơn" (Task 594): 1 với toàn shop, 0 với kho w2.
+	for who, want := range map[string]float64{shipAll: 1, shipW2: 0} {
+		body := decodeJSON(t, serveAs(srv, e.keys, http.MethodGet, "/api/v1/shipments/review", who, "", ""))
+		if c, _ := body["counts"].(map[string]any); c["carrierCancelled"] != want {
+			t.Errorf("counts.carrierCancelled (%s) = %v, muốn %v", who, c["carrierCancelled"], want)
+		}
+	}
 	if rec := serveAs(srv, e.keys, http.MethodGet, url, shipW2, "", ""); !strings.Contains(rec.Body.String(), `"items":[]`) {
 		t.Fatalf("kho w2 = %d %s", rec.Code, rec.Body.String())
 	}

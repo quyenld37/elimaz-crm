@@ -33,6 +33,8 @@ afterEach(() => {
 const input = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
 const fill = (name: string, v: string) => fireEvent.change(input(name), { target: { value: v } });
 
+const urlOf = (i: RequestInfo | URL) => (i instanceof Request ? i.url : String(i));
+
 /** Mở chi tiết THU10, chờ tải xong. */
 async function openThu10() {
   renderAt(`/ma-giam-gia/${ID1}`);
@@ -66,16 +68,43 @@ describe("Mã đã có lượt dùng", () => {
     expect(screen.getByRole("checkbox", { name: "Facebook" }).hasAttribute("disabled")).toBe(true);
   });
 
-  it("lưu chỉ gửi tên, hạn cuối, tổng lượt kèm version", async () => {
+  it("đang tải mã: có trạng thái đang tải riêng, không để trang trống", async () => {
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+      urlOf(input).includes("/api/v1/coupons/") && !urlOf(input).includes("redemptions")
+        ? new Promise<Response>(() => undefined)
+        : real(input, init),
+    );
+    renderAt(`/ma-giam-gia/${ID1}`);
+    expect(await screen.findByText("Đang tải mã giảm giá")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "THU10" })).toBeNull();
+  });
+
+  it("lưu chỉ gửi trường đã đổi kèm version (không gửi lại hạn cuối khi không sửa)", async () => {
     await openThu10();
     fill("Tên", "Mùa thu");
     fill("Tổng lượt", "250");
-    expect(await saveOnce()).toEqual({
-      version: 3,
-      name: "Mùa thu",
-      validTo: "2099-11-30T16:59:00.000Z",
-      maxUses: 250,
+    expect(await saveOnce()).toEqual({ version: 3, name: "Mùa thu", maxUses: 250 });
+  });
+
+  it("đang lưu thì nút Tắt mã bị khóa (không gửi hai PATCH cùng version)", async () => {
+    await openThu10();
+    fill("Tên", "Mùa thu");
+    const real = globalThis.fetch;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => {
+      release = r;
     });
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = input instanceof Request ? input.method : (init?.method ?? "GET");
+      if (method === "PATCH") await gate;
+      return real(input, init);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Tắt mã" }).hasAttribute("disabled")).toBe(true);
+    });
+    release();
   });
 
   it("lưu xong: đọc lại mã và báo Đã lưu", async () => {
@@ -152,12 +181,8 @@ describe("Mã chưa dùng", () => {
     await openThu10();
     expect(screen.queryByText(/· khóa/)).toBeNull();
     fill("Giảm (%)", "12,5");
-    expect(await saveOnce()).toMatchObject({
-      version: 3,
-      discountKind: "percent",
-      value: 1250,
-      maxDiscount: 150_000,
-    });
+    // Chỉ trường đã đổi (Task 85): kiểu giảm và mức tối đa không đổi thì không gửi.
+    expect(await saveOnce()).toEqual({ version: 3, value: 1250 });
   });
 
   it("chưa dùng nhưng có lượt đã trả (đơn hủy): máy chủ vẫn coi là đã dùng → khóa", async () => {

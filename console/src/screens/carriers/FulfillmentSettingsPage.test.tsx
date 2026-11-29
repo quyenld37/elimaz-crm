@@ -24,7 +24,7 @@ describe("cài đặt vận chuyển (trạng thái F)", () => {
     await screen.findByLabelText("Chờ thu gom (giờ)");
     expect(screen.getByText("Đang dùng mặc định (chưa lưu lần nào)")).toBeTruthy();
     expect((field("Chờ thu gom (giờ)") as HTMLInputElement).value).toBe("48");
-    expect((field("Đang chuyển hoàn (giờ)") as HTMLInputElement).value).toBe("168");
+    expect((field("Đang hoàn (giờ)") as HTMLInputElement).value).toBe("168");
     expect((field("Chưa chuyển tiền / Chậm chuyển tiền sau khi giao (ngày)") as HTMLInputElement).value).toBe("14");
     expect((rate() as HTMLInputElement).value).toBe("30");
     expect(screen.queryByText(/chu kỳ tra/i, { selector: "label *" })).toBeNull();

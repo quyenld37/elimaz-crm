@@ -129,6 +129,11 @@ describe("parseMoney", () => {
     expect(parseMoney("abc")).toBeNull();
     expect(parseMoney("0")).toBe(0);
   });
+
+  it("dấu chấm chỉ là ngăn nghìn khi đúng nhóm 3 số: 199.5, 1.99, 19.9000 bị từ chối, không đọc thành 1995", () => {
+    for (const bad of ["199.5", "1.99", "19.9000", "1.2.3", ".500", "1.000."]) expect(parseMoney(bad)).toBeNull();
+    expect(parseMoney("1.234.567")).toBe(1234567);
+  });
 });
 
 describe("validateItem / toItemInput (HV31)", () => {

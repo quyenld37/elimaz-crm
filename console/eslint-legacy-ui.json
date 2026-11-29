@@ -71,8 +71,6 @@
   "src/screens/live/SessionPicker.tsx",
   "src/screens/lost-files/LostFilesPage.tsx",
   "src/screens/payments/CodAdjustmentDialog.tsx",
-  "src/screens/payments/OrderRefundsCard.tsx",
-  "src/screens/payments/PaymentsBox.tsx",
   "src/screens/payments/RefundObligationsPage.tsx",
   "src/screens/products/ArticleEditor.tsx",
   "src/screens/products/ImageManager.tsx",

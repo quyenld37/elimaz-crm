@@ -8,8 +8,8 @@ import { cancelOrder, cancelShipment, type Order, type Shipment } from "../../ap
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { reloadOrder } from "../don/orderData";
-import { Dialog } from "../staff/staffData";
-import { DialogActions, DialogNotes } from "./dialogParts";
+import { FormDialog } from "../../ui";
+import { DialogNotes } from "./dialogParts";
 import { carrierName } from "./QuoteTable";
 import { shipmentKey } from "./useShipment";
 
@@ -114,20 +114,15 @@ export function CancelDialog(props: {
   );
 
   return (
-    <Dialog
+    <FormDialog
+      open
       title={`Hủy vận đơn ${s.trackingCode ?? s.code}`}
-      closeButton
       onClose={onClose}
-      footer={
-        <DialogActions
-          label="Gửi yêu cầu hủy"
-          danger
-          why={why}
-          pending={write.pending}
-          onSubmit={() => void submit()}
-          onClose={onClose}
-        />
-      }
+      onSubmit={() => void submit()}
+      submitLabel="Gửi yêu cầu hủy"
+      cancelLabel="Đóng"
+      submitDisabledReason={why ?? undefined}
+      busy={write.pending}
     >
       <div className="radios" role="radiogroup" aria-label="Việc cần làm">
         {!replaceOnly && radio("order", "Hủy đơn (khách không lấy nữa)", props.canCancelOrder)}
@@ -163,7 +158,7 @@ export function CancelDialog(props: {
       {!replaceOnly && (
         <p className="small">Hủy đơn: đơn thành &quot;Đang yêu cầu hủy&quot;; hàng chỉ về sổ khi hãng xác nhận hủy.</p>
       )}
-      <DialogNotes why={why} message={write.message} />
-    </Dialog>
+      <DialogNotes why={null} message={write.message} />
+    </FormDialog>
   );
 }

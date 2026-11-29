@@ -5,6 +5,7 @@ import {
   Combobox,
   DateField,
   DateRange,
+  DateTimeField,
   ImageUpload,
   MoneyField,
   MultiSelect,
@@ -32,6 +33,7 @@ export function GalleryFields() {
   const [sup, setSup] = useState<string | null>(null);
   const [tags, setTags] = useState<string[]>(["quen"]);
   const [day, setDay] = useState("");
+  const [when, setWhen] = useState("");
   const [range, setRange] = useState<DateRangeValue>({ from: "", to: "" });
   const [sell, setSell] = useState(true);
   const [kind, setKind] = useState("pct");
@@ -87,6 +89,7 @@ export function GalleryFields() {
           placeholder="Thêm nhãn…"
         />
         <DateField label="Ngày sinh" value={day} onChange={setDay} />
+        <DateTimeField label="Gọi lại lúc" value={when} onChange={setWhen} />
         <DateRange label="Thời gian chạy" value={range} onChange={setRange} />
       </div>
       <div className="ui-gallery-row">

@@ -3,7 +3,7 @@
 // món, lên lịch (xác nhận, thiếu hàng liệt kê đủ mã, chồng giờ), đóng sớm cần xác nhận, thêm suất, số trực tiếp tải lại
 // khi có báo hiệu, 409 tải lại, không quyền không nút ghi, tên 120 ký tự.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { onRealtimeChanged } from "../../app/queryClient";
 import {
   HIT_BE,
@@ -346,6 +346,34 @@ describe("Đợt đang mở", () => {
     fireEvent.click(within(rowOf("SP0001-DEN-M")).getByRole("button", { name: "Thêm suất" }));
     return dlg("Thêm suất: SP0001-DEN-M");
   };
+
+  it("số trực tiếp tải lại lỗi: vẫn hiện số cũ nhưng có báo 'Chưa làm mới được' kèm Thử lại", async () => {
+    openSale();
+    const r = await open();
+    await screen.findByText("Suất đã bán");
+    fake.liveFails = true;
+    await r.qc.refetchQueries();
+    expect(await screen.findByText("Chưa làm mới được số liệu trực tiếp.")).toBeTruthy();
+    expect(within(kpi("Còn trống")).getByText("26")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Thử lại" })).toBeTruthy();
+  });
+
+  it("đọc lại đợt lỗi nền khi hộp đang mở: hộp không mất, trang báo lỗi nền", async () => {
+    openSale();
+    const r = await open();
+    await screen.findByText("Suất đã bán");
+    fireEvent.click(within(rowOf("SP0001-DEN-M")).getByRole("button", { name: "Thêm suất" }));
+    await dlg("Thêm suất: SP0001-DEN-M");
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+      new RegExp(`/flash-sales/${S1}$`).test(input instanceof Request ? input.url : String(input))
+        ? Promise.resolve(new Response(JSON.stringify({ error: "internal", request_id: "t" }), { status: 500 }))
+        : real(input, init),
+    );
+    await r.qc.refetchQueries();
+    expect(await screen.findByText("Chưa làm mới được đợt.")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Thêm suất: SP0001-DEN-M" })).toBeTruthy();
+  });
 
   it("số trực tiếp: tổng và từng món; món hết suất tô lỗi; không hiện tên, SĐT khách", async () => {
     await openLive();

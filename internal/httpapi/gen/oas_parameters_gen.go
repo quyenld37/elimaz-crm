@@ -11589,6 +11589,101 @@ func decodeGetAttachmentUrlParams(args [2]string, argsEscaped bool, r *http.Requ
 	return params, nil
 }
 
+// GetAutoDispatchShadowReportParams is parameters of getAutoDispatchShadowReport operation.
+type GetAutoDispatchShadowReportParams struct {
+	// Số ngày gần nhất (1–31, mặc định 14).
+	Days OptInt32 `json:",omitempty,omitzero"`
+}
+
+func unpackGetAutoDispatchShadowReportParams(packed middleware.Parameters) (params GetAutoDispatchShadowReportParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "days",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Days = v.(OptInt32)
+		}
+	}
+	return params
+}
+
+func decodeGetAutoDispatchShadowReportParams(args [0]string, argsEscaped bool, r *http.Request) (params GetAutoDispatchShadowReportParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Set default value for query: days.
+	{
+		val := int32(14)
+		params.Days.SetTo(val)
+	}
+	// Decode query: days.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "days",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotDaysVal int32
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt32(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotDaysVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Days.SetTo(paramsDotDaysVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Days.Get(); ok {
+					if err := func() error {
+						if err := (validate.Int{
+							MinSet:        true,
+							Min:           1,
+							MaxSet:        true,
+							Max:           31,
+							MinExclusive:  false,
+							MaxExclusive:  false,
+							MultipleOfSet: false,
+							MultipleOf:    0,
+							Pattern:       nil,
+						}).Validate(int64(value)); err != nil {
+							return errors.Wrap(err, "int")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "days",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetCatalogImportParams is parameters of getCatalogImport operation.
 type GetCatalogImportParams struct {
 	ID uuid.UUID

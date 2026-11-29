@@ -4,7 +4,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { updateCustomerSegmentSettings, type CustomerSegmentSettings } from "../../api";
-import { unwrap } from "../../app/errors";
+import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { FormDialog, MoneyField, toast } from "../../ui";
 import { headers, reloadCustomers, useSegmentSettings } from "./customerData";
@@ -53,7 +53,11 @@ export function SegmentSettingsDialog({ onClose }: { onClose: () => void }) {
       lapsedDays: form.lapsed,
       version: saved.version,
     });
-    if (!r.ok) return;
+    if (!r.ok) {
+      // Người khác vừa sửa: lấy version mới, giữ số đang gõ; bấm Lưu lại là gửi theo bản mới.
+      if (r.error instanceof ApiError && r.error.code === "version_conflict") void current.refetch();
+      return;
+    }
     reloadCustomers(qc);
     toast("Đã lưu ngưỡng nhóm khách");
     onClose();

@@ -18,10 +18,9 @@ import { useWriteAction } from "../../app/idempotency";
 import { reloadOrder } from "../don/orderData";
 import { ProvinceField, WardField } from "../len-don/AddressFields";
 import type { AddressInput } from "../len-don/orderRules";
-import { Dialog } from "../staff/staffData";
-import { DialogActions, DialogNotes } from "./dialogParts";
+import { DialogNotes } from "./dialogParts";
 import { Act, TEXT_NO_SHIP_PERM } from "./CreateStateBanner";
-import { Button } from "../../ui";
+import { Button, FormDialog } from "../../ui";
 import { shipmentCarrier } from "./CancelDialog";
 import { addressChangeKey, shipmentKey } from "./useShipment";
 
@@ -80,19 +79,15 @@ export function AddressChangeDialog({ s, order: o, onClose }: { s: Shipment; ord
   };
   const carrier = shipmentCarrier(s);
   return (
-    <Dialog
+    <FormDialog
+      open
       title="Đổi địa chỉ giao"
-      closeButton
       onClose={onClose}
-      footer={
-        <DialogActions
-          label="Gửi yêu cầu cho hãng"
-          why={why}
-          pending={write.pending}
-          onSubmit={() => void submit()}
-          onClose={onClose}
-        />
-      }
+      onSubmit={() => void submit()}
+      submitLabel="Gửi yêu cầu cho hãng"
+      cancelLabel="Đóng"
+      submitDisabledReason={why ?? undefined}
+      busy={write.pending}
     >
       <p className="small muted wrap-any">{`Đang giao tới: ${addressLine(o)}`}</p>
       <label className="field">
@@ -114,8 +109,8 @@ export function AddressChangeDialog({ s, order: o, onClose }: { s: Shipment; ord
       <p className="small">
         {`${carrier} sửa được qua CRM thì CRM gửi yêu cầu cho hãng; không thì CRM ghi yêu cầu, bạn gọi hãng rồi bấm "Hãng đã nhận". Hãng nhận thì địa chỉ trên đơn mới đổi; hãng từ chối thì giữ địa chỉ cũ.`}
       </p>
-      <DialogNotes why={why} message={write.message} />
-    </Dialog>
+      <DialogNotes why={null} message={write.message} />
+    </FormDialog>
   );
 }
 

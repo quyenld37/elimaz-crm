@@ -11,6 +11,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
 	"elimaz.com.vn/crm/internal/modules/catalog"
+	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
@@ -45,6 +46,7 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 		names  map[uuid.UUID]string
 		lines  map[uuid.UUID]queries.OrderLines
 		thumbs map[uuid.UUID][]catalog.Image
+		rr     customer.ReturnRisk
 	)
 	err := h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) (err error) {
 		rows, next, err = queries.OrderList(ctx, tx, f, cursor, int(params.Limit.Or(0)))
@@ -56,14 +58,28 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 			return err
 		}
 		lines, thumbs, err = h.orderThumbs(ctx, tx, f.SellerID, rows)
-		return err
+		if err != nil {
+			return err
+		}
+		// Ngưỡng "Hay hoàn" của cài đặt vận chuyển (cùng nguồn với getCustomerDeliveryStats).
+		set, _, err := fulfillment.LoadSettings(ctx, tx)
+		if err != nil {
+			return err //nolint:wrapcheck // fulfillment đã bọc
+		}
+		rr = customer.ReturnRisk{
+			WatchMinReturned: set.ReturnRisk.WatchMinReturned, HighMinReturned: set.ReturnRisk.HighMinReturned,
+			HighRateBP: set.ReturnRisk.HighRateBP,
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("danh sách đơn: %w", err)
 	}
 	out := &gen.OrderPage{Items: make([]gen.OrderListItem, 0, len(rows))}
 	for _, r := range rows {
-		out.Items = append(out.Items, orderPageItemOut(r, names, lines[r.ID], thumbs[r.ID]))
+		item := orderPageItemOut(r, names, lines[r.ID], thumbs[r.ID])
+		item.CustomerOftenReturns = gen.NewOptBool(customer.RiskOfCounts(r.CustomerDelivered, r.CustomerReturned, rr) == customer.RiskHigh)
+		out.Items = append(out.Items, item)
 	}
 	if next != (queries.OrderCursor{}) {
 		out.NextCursor = gen.NewOptString(order.Cursor{CreatedAt: next.CreatedAt, ID: next.ID}.String())

@@ -396,7 +396,7 @@ type ReviewItem struct {
 
 // ReviewCounts là số đếm của các danh sách vận hành trong phạm vi kho (tệp task 111, Quyết định 4).
 type ReviewCounts struct {
-	Review, Stuck, CallbacksOpen, CallbacksOverdue, InDoubt int
+	Review, Stuck, CallbacksOpen, CallbacksOverdue, InDoubt, CarrierCancelled int
 }
 
 // ReviewPage là một trang Cần xem kèm số đếm; Next: con trỏ trang sau ("" khi hết).
@@ -419,7 +419,7 @@ func (s *Service) OpsCounts(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, 
 	}
 	return ReviewCounts{
 		Review: int(c.Review), Stuck: int(c.Stuck), CallbacksOpen: int(c.CallbacksOpen),
-		CallbacksOverdue: int(c.CallbacksOverdue), InDoubt: int(c.InDoubt),
+		CallbacksOverdue: int(c.CallbacksOverdue), InDoubt: int(c.InDoubt), CarrierCancelled: int(c.CarrierCancelled),
 	}, nil
 }
 

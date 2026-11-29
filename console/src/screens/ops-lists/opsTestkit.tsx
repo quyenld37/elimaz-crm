@@ -165,7 +165,7 @@ export function installFake(p: Partial<Fake> = {}): Fake {
   const fake: Fake = {
     grants: grantsOf(...WORKER),
     tasks: [],
-    counts: { review: 0, stuck: 0, callbacksOpen: 0, callbacksOverdue: 0, inDoubt: 0 },
+    counts: { review: 0, stuck: 0, callbacksOpen: 0, callbacksOverdue: 0, inDoubt: 0, carrierCancelled: 0 },
     stuck: [],
     review: [],
     cancelled: [],

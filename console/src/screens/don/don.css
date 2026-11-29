@@ -291,3 +291,9 @@ dialog.dlg.dlg-form {
   gap: var(--space-sm);
   min-width: 0;
 }
+
+/* Nhãn "Hay hoàn" dưới tên khách (Task 594): chữ đậm màu mua hàng của mockup HV14. */
+.o-often {
+  color: var(--buy);
+  font-weight: 600;
+}

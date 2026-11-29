@@ -414,7 +414,11 @@ SELECT
      JOIN fulfillment.shipments s ON s.tenant_id = x.tenant_id AND s.id = x.shipment_id
      JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
      WHERE x.status = 'open' AND s.seller_id = $1::uuid AND x.kind = ANY ($5::text[])
-       AND ($2::bool OR a.warehouse_id = ANY ($3::uuid[]))) AS in_doubt
+       AND ($2::bool OR a.warehouse_id = ANY ($3::uuid[]))) AS in_doubt,
+    (SELECT count(*) FROM fulfillment.shipments s
+     JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
+     WHERE s.status = 'cancelled' AND s.cancel_kind = 'carrier_cancelled' AND s.seller_id = $1::uuid
+       AND ($2::bool OR a.warehouse_id = ANY ($3::uuid[]))) AS carrier_cancelled
 `
 
 type ReviewCountsParams struct {
@@ -431,10 +435,11 @@ type ReviewCountsRow struct {
 	CallbacksOpen    int64
 	CallbacksOverdue int64
 	InDoubt          int64
+	CarrierCancelled int64
 }
 
 // Số đếm của các danh sách vận hành của người bán seller_id trong phạm vi kho: anomaly mở, vận đơn mở kẹt, việc gọi lại mở (open, in_progress),
-// trong đó quá hạn (due_at < now), anomaly "không rõ" mở (loại thuộc in_doubt_kinds: lists.InDoubtKinds). Mỗi số đi
+// trong đó quá hạn (due_at < now), anomaly "không rõ" mở (loại thuộc in_doubt_kinds: lists.InDoubtKinds), vận đơn hãng hủy (thẻ HVC hủy đơn, Task 594). Mỗi số đi
 // từ tập nhỏ (anomaly mở, vận đơn có stuck_since, việc gọi lại mở) qua index rồi mới nối vận đơn, tài khoản hãng.
 func (q *Queries) ReviewCounts(ctx context.Context, arg ReviewCountsParams) (ReviewCountsRow, error) {
 	row := q.db.QueryRow(ctx, reviewCounts,
@@ -451,6 +456,7 @@ func (q *Queries) ReviewCounts(ctx context.Context, arg ReviewCountsParams) (Rev
 		&i.CallbacksOpen,
 		&i.CallbacksOverdue,
 		&i.InDoubt,
+		&i.CarrierCancelled,
 	)
 	return i, err
 }

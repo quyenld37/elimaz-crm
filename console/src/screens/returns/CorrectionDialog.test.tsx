@@ -50,7 +50,7 @@ function preview(p: Partial<ShipmentCorrectionPreview> = {}): ShipmentCorrection
     from: "delivered",
     to: "returning",
     effects: [
-      "Vận đơn từ Thành công sang Đang chuyển hoàn; đơn bỏ Thành công, mở phiếu Hãng hoàn chờ kho nhận",
+      "Vận đơn từ Thành công sang Đang hoàn; đơn bỏ Thành công, mở phiếu Hãng hoàn chờ kho nhận",
       "Đảo bút toán tiền hãng đã thu 1.960.000 đ",
     ],
     blocking: [],
@@ -72,7 +72,7 @@ describe('Đảo "Thành công" (TI08)', () => {
   it("lý do bắt buộc → xem trước hiện tác động → xác nhận gửi token của bản xem trước", async () => {
     renderPanel(sent({ status: "delivered", label: "Thành công" }, "fulfillment.correct"));
     const dlg = await openCorrection();
-    expect(dlg.textContent).toContain("Vận đơn 1234567890321 · Thành công → Đang chuyển hoàn");
+    expect(dlg.textContent).toContain("Vận đơn 1234567890321 · Thành công → Đang hoàn");
     const look = within(dlg).getByRole<HTMLButtonElement>("button", { name: "Xem trước" });
     expect(look.disabled).toBe(true);
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Lý do" }), {

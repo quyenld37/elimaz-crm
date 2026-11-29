@@ -413,6 +413,10 @@ type GetAutoDispatchSettingsRes interface {
 	getAutoDispatchSettingsRes()
 }
 
+type GetAutoDispatchShadowReportRes interface {
+	getAutoDispatchShadowReportRes()
+}
+
 type GetBannersRes interface {
 	getBannersRes()
 }

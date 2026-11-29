@@ -9,8 +9,8 @@ import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { reloadOrder } from "../don/orderData";
 import { parseMoney } from "../products/editRules";
-import { Dialog } from "../staff/staffData";
-import { DialogActions, DialogNotes } from "./dialogParts";
+import { FormDialog } from "../../ui";
+import { DialogNotes } from "./dialogParts";
 import { MANUAL_TARGETS, STATUS_TEXT, fromVnLocal, toVnLocal, type ManualTarget } from "./shipmentRules";
 import { shipmentKey } from "./useShipment";
 
@@ -70,13 +70,15 @@ export function ManualStatusDialog({ s, onClose }: { s: Shipment; onClose: () =>
     onClose();
   };
   return (
-    <Dialog
+    <FormDialog
+      open
       title="Cập nhật trạng thái"
-      closeButton
       onClose={onClose}
-      footer={
-        <DialogActions label="Lưu" why={why} pending={write.pending} onSubmit={() => void submit()} onClose={onClose} />
-      }
+      onSubmit={() => void submit()}
+      submitLabel="Lưu"
+      cancelLabel="Đóng"
+      submitDisabledReason={why ?? undefined}
+      busy={write.pending}
     >
       <label className="field">
         <span>Trạng thái mới *</span>
@@ -133,7 +135,7 @@ export function ManualStatusDialog({ s, onClose }: { s: Shipment; onClose: () =>
         />
       </label>
       <p className="hint">&quot;Đã hoàn về kho&quot; không chọn ở đây: chỉ khi kho bấm nhận hàng hoàn.</p>
-      <DialogNotes why={why} message={write.message} />
-    </Dialog>
+      <DialogNotes why={null} message={write.message} />
+    </FormDialog>
   );
 }

@@ -260,12 +260,44 @@ describe("Nhóm khách (Task 573, HV19; mockup man-chinh mục 7)", () => {
     expect(within(dlg).getByRole("button", { name: "Lưu ngưỡng" }).hasAttribute("disabled")).toBe(true);
     expect(within(dlg).getByText("Nhập ngưỡng trong khoảng cho phép")).toBeTruthy();
     fireEvent.change(lapsed, { target: { value: "100" } });
+    // Người khác đã đổi ngưỡng: sau 409 hộp tải bản mới (version 7), giữ số đang gõ.
+    fake.segmentSettings = { ...fake.segmentSettings, bigSpendMin: 6_000_000, version: 7 };
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu ngưỡng" }));
     await waitFor(() => {
       expect(fake.writes.length).toBe(1);
     });
     expect(await within(dlg).findByText(/đã đổi|tải lại/i)).toBeTruthy();
     expect(screen.getByRole("dialog", { name: "Ngưỡng nhóm khách" })).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 50));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Lưu ngưỡng" }));
+    await waitFor(() => {
+      expect(fake.writes.length).toBe(2);
+    });
+    expect(fake.writes[1]?.body).toMatchObject({ lapsedDays: 100, version: 7 });
+  });
+});
+
+describe("Danh sách khách: bổ sung sau review Task 595", () => {
+  it("cột Nhận / hoàn: số giao xong, hoàn và tỷ lệ; khách chưa có đơn xong ghi —", async () => {
+    renderAt("/khach");
+    const row = await screen.findByRole("row", { name: /KH000231/ });
+    expect(within(row).getByText(/^Nhận \d+ · hoàn \d+ \(/)).toBeTruthy();
+    expect(within(screen.getByRole("columnheader", { name: "Nhận / hoàn" })).getByText("Nhận / hoàn")).toBeTruthy();
+  });
+
+  it("tìm rồi qua thẻ Đã xóa rồi quay lại: chữ tìm bị bỏ cả ở ô lẫn ở danh sách (không lọc ngầm)", async () => {
+    renderAt("/khach");
+    await screen.findByRole("row", { name: /KH000231/ });
+    await searchFor("5678");
+    fireEvent.click(screen.getByRole("tab", { name: "Đã xóa" }));
+    await screen.findByText("Chưa có khách nào trong Đã xóa");
+    fireEvent.click(screen.getByRole("tab", { name: /^Tất cả/ }));
+    await screen.findByRole("row", { name: /KH000231/ });
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.get("q")).toBeNull();
+    });
+    expect((search() as HTMLInputElement).value).toBe("");
+    expect(screen.getByRole("tab", { name: /Mua nhiều/ }).hasAttribute("disabled")).toBe(false);
   });
 });
 

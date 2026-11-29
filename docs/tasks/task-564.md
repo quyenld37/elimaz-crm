@@ -81,3 +81,22 @@ Task không nằm trong tệp PLAN; theo brief rà UI 29/11 (xem đầu tệp). 
 ## Reviewer
 
 Kết luận: ĐẠT (reviewer, 29/11, sau ci-task xanh từ xa trên github, run 46258719673). Không có phát hiện phải sửa. Reviewer ghi chú: chỉ đọc kỹ phần máy chủ, OrderList, labels, orderActions; các màn còn lại đối chiếu diff stat. HV14 khóa chống trùng riêng theo từng đơn (body có id đơn).
+
+## Gộp vào main
+
+Gộp `task-564` vào `main` (29/11, phiên gộp tuần tự). Xung đột 3 tệp, mã sinh và `openapi.yaml` tự gộp được:
+
+- `console/eslint-legacy-ui.json`: main đã bỏ `cod/*`, `khach/*`, `ma-giam-gia/*`, `ops-lists/{AgedHolds,Callbacks,Review,Stuck}Page` (Task 574, 573…), nhánh bỏ `don/*`, `len-don/*`, `order-requests/*`. Giữ phần bỏ của cả hai bên (không còn tệp nào trong hai khối xung đột).
+- `console/src/ui/DataTable.tsx`: thẻ `<tr>` giữ cả `style` chiều cao dòng ảo của main (Task 574) và `rowClass` của nhánh.
+- `console/src/ui/ui.css`: giữ cả `.ui-dt-pad td` (main) và `.ui-dt-flash td` (nhánh).
+- `make gen` sau khi gộp: không chênh với mã sinh tự gộp.
+
+Bằng chứng trên máy: `go build ./...`, `go vet ./internal/httpapi/... ./cmd/crm/...` không lỗi; `npx tsc --noEmit` không lỗi.
+
+Merge-test lần 1 (`integrate-main-564`, run 46283947880, github): 6 phần test xanh (gói `internal/httpapi`, `internal/queries`, `cmd/crm`, `tests/arch`, -race cho hai gói đầu); cổng tĩnh ĐỎ ở jscpd: 1 đoạn trùng mới chỉ có sau khi gộp — ô "Sản phẩm" của `don/OrderDetail.tsx` (nhánh) giống `web-campaigns/CampaignEditor.tsx` (main) 6 dòng. Giữ riêng (hai module, khác lý do thay đổi, thứ tự mã/tên khác nhau); sửa bằng cách tách ô của OrderDetail thành hàm `ItemName` (không đổi hành vi). Kiểm trên máy: `npx tsc --noEmit`, `npx eslint src/screens/don/OrderDetail.tsx`, `npx vitest run src/screens/don/OrderDetail.test.tsx` 33 qua. Merge-test lần 2 chỉ cổng tĩnh (`integrate-main-564b`, tệp gói rỗng vì Go không đổi so với lần 1): xem dưới.
+
+Merge-test lần 2: `MERGE-TEST XANH (github)`, run 46286140324, static success 15 phút 57 giây. Không có test chập chờn.
+
+### Reviewer (gộp)
+
+Kết luận: ĐẠT (reviewer, 29–30/11, hai lượt: giải xung đột, rồi sau khi tách `ItemName`). Không có phát hiện phải sửa.

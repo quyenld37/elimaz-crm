@@ -192,7 +192,9 @@ interface SaleRequest {
 }
 
 export function SaleFormDialog(o: DialogProps & { sale?: FlashSaleSummary; onDone: (s: FlashSale) => void }) {
-  const edit = o.sale;
+  // Bản đợt lúc mở hộp (không đổi theo lần tải lại nền): version gửi đi là version người dùng đã thấy, người khác
+  // sửa giữa chừng thì máy chủ trả 409 thay vì bị ghi đè âm thầm.
+  const [edit] = useState(o.sale);
   const [d, setD] = useState<SaleDraft>(edit === undefined ? emptySaleDraft() : saleDraftOf(edit));
   const reload = useReloadClose(o.onClose);
   const write = useWriteAction((key, r: SaleRequest) =>
