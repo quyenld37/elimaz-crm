@@ -28,6 +28,10 @@ var (
 	ErrDocumentNotDraft = errors.New("inventory: phiếu không còn nháp")
 	// ErrSupplierNameTaken: tenant đã có nhà cung cấp cùng tên.
 	ErrSupplierNameTaken = errors.New("inventory: tên nhà cung cấp đã có")
+	// ErrSupplierInUse: nhà cung cấp đang có phiếu nhập nháp, không xóa được (ADR-49 mục 4).
+	ErrSupplierInUse = errors.New("inventory: nhà cung cấp đang có phiếu nhập nháp")
+	// ErrRestoreExpired: nhà cung cấp đã xóa quá SoftDeleteDays ngày (hay đã dọn), không khôi phục được.
+	ErrRestoreExpired = errors.New("inventory: quá hạn khôi phục")
 	// ErrSupplierArchived: nhà cung cấp đã lưu trữ, không dùng cho phiếu mới.
 	ErrSupplierArchived = errors.New("inventory: nhà cung cấp đã lưu trữ")
 	// ErrSupplierNotForKind: nhà cung cấp chỉ gắn với phiếu nhập.

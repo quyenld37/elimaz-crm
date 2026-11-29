@@ -71,6 +71,17 @@ FROM promotion.coupons
 WHERE (sqlc.narg(after)::uuid IS NULL OR id < sqlc.narg(after)::uuid)
   AND (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
   AND (sqlc.narg(batch_id)::uuid IS NULL OR batch_id = sqlc.narg(batch_id)::uuid)
+  -- Tình trạng tính lúc đọc (Task 576), đúng các ô của CouponStateCounts.
+  AND (sqlc.narg(state)::text IS NULL OR CASE sqlc.narg(state)::text
+        WHEN 'disabled' THEN status = 'disabled'
+        WHEN 'upcoming' THEN status = 'active' AND valid_from > @now::timestamptz
+        WHEN 'running' THEN status = 'active' AND valid_from <= @now::timestamptz AND valid_to > @now::timestamptz
+                            AND (max_uses IS NULL OR used_count < max_uses)
+        WHEN 'nearly_used_up' THEN status = 'active' AND valid_from <= @now::timestamptz AND valid_to > @now::timestamptz
+                            AND max_uses IS NOT NULL AND used_count < max_uses AND (max_uses - used_count) * 10 < max_uses
+        WHEN 'ended' THEN status = 'active' AND valid_from <= @now::timestamptz
+                          AND (valid_to <= @now::timestamptz OR (max_uses IS NOT NULL AND used_count >= max_uses))
+        ELSE false END)
   AND (sqlc.narg(q)::text IS NULL
        OR strpos(lower(code::text), lower(sqlc.narg(q)::text)) > 0
        OR strpos(lower(name), lower(sqlc.narg(q)::text)) > 0)
@@ -96,3 +107,28 @@ SELECT DISTINCT ON (coupon_id) coupon_id, order_id
 FROM promotion.coupon_redemptions
 WHERE coupon_id = ANY(sqlc.arg(coupon_ids)::uuid[]) AND status = 'active'
 ORDER BY coupon_id, id DESC;
+
+-- name: CouponStateCounts :one
+-- Số mã theo tình trạng tính lúc now (Task 576): disabled (đã tắt); upcoming (bật, chưa tới valid_from); running (bật,
+-- trong [valid_from, valid_to), còn lượt); nearly_used_up (running và còn dưới 10% lượt; nằm trong running); ended (bật,
+-- đã tới valid_from và hết hạn hay hết lượt). disabled + upcoming + running + ended = total.
+SELECT
+    count(*)::int AS total,
+    (count(*) FILTER (WHERE status = 'disabled'))::int AS disabled,
+    (count(*) FILTER (WHERE status = 'active' AND valid_from > @now::timestamptz))::int AS upcoming,
+    (count(*) FILTER (WHERE status = 'active' AND valid_from <= @now::timestamptz AND valid_to > @now::timestamptz
+                        AND (max_uses IS NULL OR used_count < max_uses)))::int AS running,
+    (count(*) FILTER (WHERE status = 'active' AND valid_from <= @now::timestamptz AND valid_to > @now::timestamptz
+                        AND max_uses IS NOT NULL AND used_count < max_uses
+                        AND (max_uses - used_count) * 10 < max_uses))::int AS nearly_used_up,
+    (count(*) FILTER (WHERE status = 'active' AND valid_from <= @now::timestamptz
+                        AND (valid_to <= @now::timestamptz OR (max_uses IS NOT NULL AND used_count >= max_uses))))::int AS ended
+FROM promotion.coupons;
+
+-- name: ActiveRedemptionOrders :many
+-- Đơn của mọi lượt dùng còn hiệu lực của các mã (Task 576: doanh số mang về; lớp HTTP đọc tiền của đơn qua
+-- internal/queries — promotion không gọi order).
+SELECT coupon_id, order_id
+FROM promotion.coupon_redemptions
+WHERE coupon_id = ANY (@coupon_ids::uuid[]) AND status = 'active'
+ORDER BY coupon_id, order_id;

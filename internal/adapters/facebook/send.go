@@ -192,7 +192,7 @@ func outcome(err error) (channel.SendOutcome, error) {
 	reason, text := Reason(err)
 	o := channel.SendOutcome{Detail: text}
 	if ge, ok := asGraphError(err); ok {
-		o.Code = ge.Code
+		o.Code, o.Subcode = ge.Code, ge.Subcode
 	}
 	switch Classify(err) {
 	case channel.ErrorPolicy:

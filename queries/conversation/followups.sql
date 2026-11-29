@@ -11,7 +11,7 @@ SELECT c.id, c.channel_account_id, c.customer_id, cu.full_name AS customer_name,
        s.id AS staff_message_id, s.sent_at AS staff_message_at, s.body AS staff_message_body
 FROM conversation.conversations AS c
 JOIN customer.customers_v AS cu ON cu.id = c.customer_id
-JOIN customer.customers_v AS root ON root.id = cu.root_id
+JOIN customer.customers_v AS root ON root.id = cu.root_id AND root.deleted_at IS NULL -- khách đã xóa: không nhắn (Task 570)
 JOIN LATERAL (
     SELECT m.id, m.sent_at, m.body
     FROM conversation.messages AS m

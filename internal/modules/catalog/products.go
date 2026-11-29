@@ -33,7 +33,7 @@ var codePattern = regexp.MustCompile(`^[A-Z0-9][A-Z0-9._-]{0,63}$`)
 // CreateProduct tạo mẫu (mặc định draft) kèm các biến thể trong tx (tenancy.WithTenant hay httpapi.WriteTx của
 // actor.TenantID). Mã mẫu, SKU viết hoa; barcode rỗng → EAN-13 tự sinh. Khối image của bài viết phải trỏ tệp ảnh
 // sản phẩm ready của tenant (ErrInvalidArticle). Ghi product.updated (Seq 1), báo hiệu, audit.
-// Lỗi: ErrInvalidInput, ErrInvalidPrice, ErrInvalidArticle, ErrCodeTaken, ErrSKUTaken, ErrBarcodeTaken,
+// Lỗi: ErrInvalidInput, ErrInvalidPrice, ErrInvalidArticle, ErrCodeTaken, ErrCodeDeleted (mã của mẫu đã xóa), ErrSKUTaken, ErrBarcodeTaken,
 // ErrDuplicateOption, ErrNotFound (người bán không có). Lỗi trả về thì tx phải lùi.
 func (w Writer) CreateProduct(ctx context.Context, tx pgx.Tx, in ProductInput, actor identity.AuthUser) (Product, error) {
 	if err := w.check(); err != nil {
@@ -44,6 +44,9 @@ func (w Writer) CreateProduct(ctx context.Context, tx pgx.Tx, in ProductInput, a
 		return Product{}, err
 	}
 	if err := checkArticleFiles(ctx, tx, p.Article, nil); err != nil {
+		return Product{}, err
+	}
+	if err := codeHeldByDeleted(ctx, tx, p.SellerID, p.Code); err != nil {
 		return Product{}, err
 	}
 	vs := make([]VariantInput, 0, len(in.Variants))

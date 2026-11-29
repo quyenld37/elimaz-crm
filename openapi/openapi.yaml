@@ -680,6 +680,19 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: stock
+          in: query
+          required: false
+          description: 'Lọc theo tồn ở kho warehouseId (bắt buộc đi cùng, thiếu → 400): low sắp hết, out hết hàng (hai lọc này chỉ mẫu đang bán), shortage thiếu so với phần giữ (Task 576)'
+          schema:
+            type: string
+            enum: [low, out, shortage]
+        - name: missingImage
+          in: query
+          required: false
+          description: 'true = chỉ mẫu nháp hay đang bán chưa có ảnh (Task 576)'
+          schema:
+            type: boolean
         - name: cursor
           in: query
           required: false
@@ -723,6 +736,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Product"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/catalog/products/counts:
+    get:
+      operationId: countProducts
+      summary: 'Số mẫu (chưa xóa) theo trạng thái, thiếu ảnh và, khi có warehouseId, theo tồn ở kho đó (Task 576)'
+      description: >-
+        Nhãn lọc nhanh của màn Sản phẩm. lowStock, outOfStock chỉ đếm mẫu đang bán: sắp hết là có ít nhất một biến thể
+        còn 1–2 cái có thể bán; hết hàng là không biến thể nào còn có thể bán. shortage: có biến thể có thể bán âm (thiếu
+        so với phần giữ). stock chỉ có khi gửi warehouseId; cần inventory.read ở kho đó, không có → 403.
+      x-permission: catalog.read
+      parameters:
+        - name: warehouseId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: countProducts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductCounts"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/catalog/products/{id}:
@@ -859,6 +897,68 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Product"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/catalog/products/{id}/delete:
+    post:
+      operationId: deleteProduct
+      summary: 'Chuyển mẫu vào "Đã xóa" khi version còn khớp (khôi phục được 30 ngày; website gỡ mẫu; mã, SKU, barcode vẫn giữ chỗ; Task 570, HV23)'
+      x-permission: catalog.manage
+      parameters:
+        - $ref: "#/components/parameters/ProductID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "200":
+          description: Mẫu vừa xóa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedItem"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/catalog/products/{id}/restore:
+    post:
+      operationId: restoreProduct
+      summary: 'Khôi phục mẫu đã xóa khi version còn khớp; quá 30 ngày → 410 restore_expired (Task 570)'
+      x-permission: catalog.manage
+      parameters:
+        - $ref: "#/components/parameters/ProductID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "200":
+          description: Mẫu sau khi khôi phục
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/catalog/deleted-products:
+    get:
+      operationId: listDeletedProducts
+      summary: '"Đã xóa" của mẫu: xóa trong 30 ngày gần nhất (Task 570)'
+      x-permission: catalog.read
+      responses:
+        "200":
+          description: Mục trong "Đã xóa", mới xóa trước (tối đa 200)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeletedItem"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/catalog/products/{id}/images/{imageId}:
@@ -1378,6 +1478,68 @@ paths:
                 $ref: "#/components/schemas/Supplier"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/inventory/suppliers/{id}/delete:
+    post:
+      operationId: deleteSupplier
+      summary: 'Chuyển nhà cung cấp vào "Đã xóa" khi version còn khớp; còn phiếu nhập nháp → 409 supplier_in_use (Task 570, HV23)'
+      x-permission: inventory.suppliers.manage
+      parameters:
+        - $ref: "#/components/parameters/SupplierID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "200":
+          description: Nhà cung cấp vừa xóa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedItem"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/inventory/suppliers/{id}/restore:
+    post:
+      operationId: restoreSupplier
+      summary: 'Khôi phục nhà cung cấp đã xóa; tên đã có người dùng → 409 supplier_name_taken; quá 30 ngày → 410 restore_expired (Task 570)'
+      x-permission: inventory.suppliers.manage
+      parameters:
+        - $ref: "#/components/parameters/SupplierID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "200":
+          description: Nhà cung cấp sau khi khôi phục
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Supplier"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/inventory/deleted-suppliers:
+    get:
+      operationId: listDeletedSuppliers
+      summary: '"Đã xóa" của nhà cung cấp: xóa trong 30 ngày gần nhất (Task 570)'
+      x-permission: inventory.read
+      responses:
+        "200":
+          description: Mục trong "Đã xóa", mới xóa trước (tối đa 200)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeletedItem"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/inventory/warehouses:
     get:
       operationId: listWarehouses
@@ -1777,6 +1939,87 @@ paths:
                 $ref: "#/components/schemas/OrderPage"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/orders/counts:
+    get:
+      operationId: countOrders
+      summary: 'Số đơn theo từng nhãn gộp (17 nhãn) cùng bộ lọc của listOrders trừ nhãn (Task 576, rà UI 29/11)'
+      description: >-
+        Đếm trên các đơn của người bán mặc định khớp bộ lọc (kênh, nguồn, người phụ trách, khách, ngày lên, q, nghi trùng,
+        kho); mỗi nhãn đếm bằng đúng điều kiện nhãn của listOrders. total là tổng mọi nhãn. q như listOrders, không ghi
+        vào log.
+      x-permission: order.read
+      parameters:
+        - name: channel
+          in: query
+          required: false
+          schema:
+            type: array
+            maxItems: 100
+            items:
+              $ref: "#/components/schemas/OrderChannel"
+          explode: true
+        - name: trafficSourceId
+          in: query
+          required: false
+          schema:
+            type: array
+            maxItems: 100
+            items:
+              type: string
+              format: uuid
+          explode: true
+        - name: careBy
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: customerId
+          in: query
+          required: false
+          description: 'Cả nhóm gốc của khách'
+          schema:
+            type: string
+            format: uuid
+        - name: createdFrom
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: createdTo
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: q
+          in: query
+          required: false
+          description: 'Mã đơn DH…, SĐT người nhận (đủ hay đuôi) hoặc tên khách; không ghi vào log'
+          schema:
+            type: string
+            maxLength: 100
+        - name: duplicateSuspect
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: warehouseId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: countOrders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderCounts"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/orders/{id}:
     get:
       operationId: getOrder
@@ -2007,6 +2250,13 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: segment
+          in: query
+          required: false
+          description: 'Nhóm khách dựng sẵn như countCustomers (Task 576); không đi cùng q (→ 400 invalid_input)'
+          schema:
+            type: string
+            enum: [regular, first_purchase, lapsed, prospect]
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -2037,6 +2287,82 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Customer"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/customers/counts:
+    get:
+      operationId: countCustomers
+      summary: 'Số khách gốc theo nhóm dựng sẵn (khách quen, mua lần đầu, lâu chưa mua, tiềm năng) và theo nhãn (Task 576, HV19)'
+      x-permission: customer.read
+      responses:
+        "200":
+          description: countCustomers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerCounts"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/customers/{id}/delete:
+    post:
+      operationId: deleteCustomer
+      summary: 'Chuyển cả nhóm khách (gốc hay hồ sơ con) vào "Đã xóa" khi version của gốc còn khớp; SĐT, PSID được nhả (Task 570, HV23)'
+      x-permission: customer.write
+      parameters:
+        - $ref: "#/components/parameters/CustomerID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "200":
+          description: Nhóm khách vừa xóa (theo gốc)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedItem"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/customers/{id}/restore:
+    post:
+      operationId: restoreCustomer
+      summary: 'Khôi phục nhóm khách đã xóa; SĐT đã thuộc khách khác → 409 identity_taken kèm ownerId; quá 30 ngày → 410 restore_expired (Task 570)'
+      x-permission: customer.write
+      parameters:
+        - $ref: "#/components/parameters/CustomerID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "200":
+          description: Hồ sơ sau khi khôi phục
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/deleted-customers:
+    get:
+      operationId: listDeletedCustomers
+      summary: '"Đã xóa" của khách (theo gốc): xóa trong 30 ngày gần nhất (Task 570)'
+      x-permission: customer.read
+      responses:
+        "200":
+          description: Mục trong "Đã xóa", mới xóa trước (tối đa 200)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeletedItem"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/customers/{id}:
@@ -3042,6 +3368,13 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: state
+          in: query
+          required: false
+          description: 'Tình trạng tính lúc đọc như countCoupons (Task 576)'
+          schema:
+            type: string
+            enum: [running, upcoming, nearly_used_up, ended, disabled]
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -3072,6 +3405,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Coupon"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/coupons/counts:
+    get:
+      operationId: countCoupons
+      summary: 'Số mã giảm giá theo tình trạng tính lúc đọc: đang chạy, sắp bắt đầu, sắp hết lượt, đã kết thúc, đã tắt (Task 576)'
+      x-permission: promotion.read
+      responses:
+        "200":
+          description: countCoupons
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CouponCounts"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/coupons/{couponId}:
@@ -7927,6 +8274,25 @@ paths:
                 $ref: "#/components/schemas/SalesDashboardResponse"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/todo:
+    get:
+      operationId: getTodo
+      summary: 'Việc cần làm ngay của người gọi: chỉ mục người gọi có quyền, số trong phạm vi kho, Page được gán (Task 576, HV12)'
+      description: >-
+        callbacks (gọi lại còn mở, overdue là quá hạn) cần fulfillment.read; stuck_shipments, review_shipments cần
+        fulfillment.read (theo kho đọc được); unread_conversations cần conversation.read (theo Page); discount_approval,
+        awaiting_shipment theo order.read; low_stock (biến thể đang bán còn 1–2 cái có thể bán) cần inventory.read (theo
+        kho). Mục không có quyền không có trong danh sách.
+      x-permission: order.read
+      responses:
+        "200":
+          description: getTodo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Todo"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/reports/sales/orders:
     get:
       operationId: getSalesOrdersReport
@@ -9713,6 +10079,10 @@ components:
         - supplier_archived
         - supplier_name_taken
         - supplier_not_for_kind
+        # Xóa mềm 30 ngày (Task 570, HV23)
+        - customer_deleted
+        - product_code_deleted
+        - supplier_in_use
         # Đơn, vận chuyển (M1-30, M1-31)
         - mixed_sellers
         - out_of_stock
@@ -12751,6 +13121,151 @@ components:
         at:
           type: string
           format: date-time
+    OrderCounts:
+      type: object
+      required: [labels, total]
+      properties:
+        labels:
+          type: array
+          description: Đủ 17 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0
+          items:
+            type: object
+            required: [label, count]
+            properties:
+              label:
+                $ref: "#/components/schemas/OrderLabel"
+              count:
+                type: integer
+                format: int32
+        total:
+          type: integer
+          format: int32
+    ProductCounts:
+      type: object
+      required: [total, draft, active, discontinued, missingImage]
+      properties:
+        total:
+          type: integer
+          format: int32
+        draft:
+          type: integer
+          format: int32
+        active:
+          type: integer
+          format: int32
+        discontinued:
+          type: integer
+          format: int32
+        missingImage:
+          type: integer
+          format: int32
+          description: Mẫu nháp hay đang bán chưa có ảnh nào
+        stock:
+          type: object
+          required: [lowStock, outOfStock, shortage]
+          description: Chỉ khi gửi warehouseId
+          properties:
+            lowStock:
+              type: integer
+              format: int32
+            outOfStock:
+              type: integer
+              format: int32
+            shortage:
+              type: integer
+              format: int32
+    CustomerCounts:
+      type: object
+      required: [total, regular, firstPurchase, lapsed, prospect, tags, thresholds]
+      properties:
+        total:
+          type: integer
+          format: int32
+        regular:
+          type: integer
+          format: int32
+          description: Khách quen (giao thành công ≥ thresholds.regularMinDelivered đơn)
+        firstPurchase:
+          type: integer
+          format: int32
+          description: Đơn đầu tiên trong thresholds.firstPurchaseDays ngày qua
+        lapsed:
+          type: integer
+          format: int32
+          description: Đã mua, đơn gần nhất trước thresholds.lapsedDays ngày
+        prospect:
+          type: integer
+          format: int32
+          description: Chưa có đơn nào (trừ nháp, đã hủy)
+        tags:
+          type: array
+          description: Số khách gốc mang từng nhãn (ở bất kỳ hồ sơ nào của nhóm); nhãn chưa ai mang là 0
+          items:
+            type: object
+            required: [tagId, count]
+            properties:
+              tagId:
+                type: string
+                format: uuid
+              count:
+                type: integer
+                format: int32
+        thresholds:
+          type: object
+          required: [regularMinDelivered, firstPurchaseDays, lapsedDays]
+          properties:
+            regularMinDelivered:
+              type: integer
+              format: int32
+            firstPurchaseDays:
+              type: integer
+              format: int32
+            lapsedDays:
+              type: integer
+              format: int32
+    CouponCounts:
+      type: object
+      required: [total, running, upcoming, nearlyUsedUp, ended, disabled]
+      properties:
+        total:
+          type: integer
+          format: int32
+        running:
+          type: integer
+          format: int32
+        upcoming:
+          type: integer
+          format: int32
+        nearlyUsedUp:
+          type: integer
+          format: int32
+          description: Đang chạy, còn dưới 10% lượt (nằm trong running)
+        ended:
+          type: integer
+          format: int32
+        disabled:
+          type: integer
+          format: int32
+    Todo:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [kind, count]
+            properties:
+              kind:
+                type: string
+                enum: [callbacks, unread_conversations, stuck_shipments, review_shipments, discount_approval, awaiting_shipment, low_stock]
+              count:
+                type: integer
+                format: int32
+              overdue:
+                type: integer
+                format: int32
+                description: Chỉ có ở callbacks
     OrderRequestCounts:
       type: object
       required: [statuses, open, total]
@@ -13740,6 +14255,10 @@ components:
           description: Tổng có thể bán ở kho của warehouseId (có thể âm); chỉ có khi gửi warehouseId
         cover:
           $ref: "#/components/schemas/ProductCover"
+        sold30d:
+          type: integer
+          format: int64
+          description: Số cái đã bán của mọi biến thể trong 30 ngày qua (đơn lên trong 30 ngày, trừ nháp, đã hủy, đã hoàn; luôn có từ Task 576)
         updatedAt:
           type: string
           format: date-time
@@ -14591,6 +15110,40 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CustomerTag"
+    SoftDeleteRequest:
+      type: object
+      required: [version]
+      description: Xóa hay khôi phục khi version còn khớp (khách — version của hồ sơ gốc)
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+    DeletedItem:
+      type: object
+      required: [id, name, version, deletedAt, restoreUntil]
+      description: Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          description: Mã mẫu hay mã khách (nhà cung cấp không có)
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
+        deletedAt:
+          type: string
+          format: date-time
+        restoreUntil:
+          type: string
+          format: date-time
+        deletedBy:
+          type: string
+          format: uuid
     Customer:
       type: object
       required: [id, rootId, code, fullName, lifecycle, stats, memberIds, identities, addresses, tags, version, createdAt]
@@ -14613,6 +15166,10 @@ components:
         birthday:
           type: string
           format: date
+        deletedAt:
+          type: string
+          format: date-time
+          description: Có khi nhóm đang ở "Đã xóa" (Task 570); hồ sơ vẫn đọc được, không sửa được
         stats:
           $ref: "#/components/schemas/CustomerStats"
         memberIds:
@@ -15202,6 +15759,16 @@ components:
           $ref: "#/components/schemas/OrderShipmentSummary"
         cod:
           $ref: "#/components/schemas/OrderCodSummary"
+        lineCount:
+          type: integer
+          format: int32
+          description: Số dòng của đơn (Task 576)
+        thumbnails:
+          type: array
+          maxItems: 2
+          description: Ảnh của tối đa 2 dòng đầu (ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu); dòng không có ảnh thì bỏ (Task 576)
+          items:
+            $ref: "#/components/schemas/ProductCover"
     OrderPage:
       type: object
       required: [items]
@@ -15613,6 +16180,9 @@ components:
           type: string
           format: uuid
           description: Đơn của lượt dùng còn hiệu lực mới nhất, đi cùng usedOrderCode (Task 487)
+        revenue:
+          $ref: "#/components/schemas/Money"
+          description: Doanh số mang về — tổng tiền hàng sau giảm của các đơn giao thành công dùng mã (chỉ ở listCoupons; Task 576)
         createdAt:
           type: string
           format: date-time
@@ -21030,6 +21600,25 @@ components:
           $ref: "#/components/schemas/Money"
         shippingFeeCharged:
           $ref: "#/components/schemas/Money"
+    SalesDashboardPrevious:
+      type: object
+      required: [period, placed, active, cancelled, delivered, returned, avgGoodsAmount]
+      description: Kỳ liền trước cùng số ngày (để so ▲▼)
+      properties:
+        period:
+          $ref: "#/components/schemas/ReportPeriod"
+        placed:
+          $ref: "#/components/schemas/ReportAmounts"
+        active:
+          $ref: "#/components/schemas/ReportAmounts"
+        cancelled:
+          $ref: "#/components/schemas/ReportAmounts"
+        delivered:
+          $ref: "#/components/schemas/ReportAmounts"
+        returned:
+          $ref: "#/components/schemas/ReportAmounts"
+        avgGoodsAmount:
+          $ref: "#/components/schemas/ReportMoneyOrNull"
     SalesDashboardReport:
       type: object
       required: [status, period, generatedAt, placed, active, cancelled, delivered, returned, avgGoodsAmount, customerReturns, pending, byChannel, byDay]
@@ -21083,6 +21672,8 @@ components:
           description: Chỉ khi kỳ dài hơn một ngày
           items:
             $ref: "#/components/schemas/SalesDashboardDayRow"
+        previous:
+          $ref: "#/components/schemas/SalesDashboardPrevious"
     SalesDashboardChannelRow:
       type: object
       required: [channel, placed, active]

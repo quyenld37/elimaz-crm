@@ -249,12 +249,15 @@ func pageOf[T any](rows []T, limit int, key func(T) ListCursor) ([]T, *ListCurso
 	return rows[:limit], &next
 }
 
-// ListFilter là bộ lọc của List. TagID: chỉ nhóm có nhãn đó ở bất kỳ hồ sơ nào. After: trang sau. Limit ≤ 0: 50; tối
-// đa MaxListLimit.
+// ListFilter là bộ lọc của List. TagID: chỉ nhóm có nhãn đó ở bất kỳ hồ sơ nào. Segment: một trong Segment… (rỗng:
+// không lọc) với ngưỡng DefaultSegmentThresholds tại mốc Now (Task 576). After: trang sau. Limit ≤ 0: 50; tối đa
+// MaxListLimit.
 type ListFilter struct {
-	TagID *uuid.UUID
-	After *ListCursor
-	Limit int
+	TagID   *uuid.UUID
+	Segment string
+	Now     time.Time
+	After   *ListCursor
+	Limit   int
 }
 
 // defaultListLimit khớp mặc định của tham số limit trong openapi.yaml.
@@ -265,6 +268,9 @@ func List(ctx context.Context, tx pgx.Tx, f ListFilter) ([]SearchHit, *ListCurso
 	limit := clampLimit(f.Limit, defaultListLimit)
 	p := store.ListRootsParams{TagID: db.NullUUID(f.TagID), Lim: int32(limit + 1)} //nolint:gosec // đã chặn ở clampLimit
 	p.AfterCreated, p.AfterID = f.After.params()
+	if err := segmentParams(&p, f.Segment, f.Now, DefaultSegmentThresholds()); err != nil {
+		return nil, nil, err
+	}
 	rows, err := store.New(tx).ListRoots(ctx, p)
 	if err != nil {
 		return nil, nil, fmt.Errorf("đọc danh sách khách: %w", err)

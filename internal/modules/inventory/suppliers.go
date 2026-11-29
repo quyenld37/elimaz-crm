@@ -87,15 +87,9 @@ func UpdateSupplier(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64,
 		return Supplier{}, fmt.Errorf("%w: tác nhân %q", ErrInvalidInput, a.Type)
 	}
 	q := store.New(tx)
-	cur, err := q.LockSupplier(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Supplier{}, ErrNotFound
-	}
+	cur, err := lockSupplier(ctx, q, id, version)
 	if err != nil {
-		return Supplier{}, fmt.Errorf("khóa nhà cung cấp: %w", err)
-	}
-	if cur.Version != version {
-		return Supplier{}, ErrVersionConflict
+		return Supplier{}, err
 	}
 	s := supplierOf(store.ListSuppliersRow(cur))
 	if p.Name != nil {
@@ -139,6 +133,21 @@ func ListSuppliers(ctx context.Context, tx pgx.Tx, q string, includeArchived boo
 		out = append(out, supplierOf(r))
 	}
 	return out, nil
+}
+
+// lockSupplier khóa dòng nhà cung cấp chưa xóa id (ADR-46 nhóm 11) rồi so version. Lỗi: ErrNotFound (không có, đã
+// xóa, tenant khác), ErrVersionConflict.
+func lockSupplier(ctx context.Context, q *store.Queries, id uuid.UUID, version int64) (store.LockSupplierRow, error) {
+	cur, err := q.LockSupplier(ctx, id)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return store.LockSupplierRow{}, ErrNotFound
+	case err != nil:
+		return store.LockSupplierRow{}, fmt.Errorf("khóa nhà cung cấp: %w", err)
+	case cur.Version != version:
+		return store.LockSupplierRow{}, ErrVersionConflict
+	}
+	return cur, nil
 }
 
 // normalizeSupplier cắt khoảng trắng, chuẩn hóa SĐT và kiểm giới hạn.

@@ -95,6 +95,11 @@ func (w Writer) useExisting(ctx context.Context, tx pgx.Tx, id uuid.UUID, linkPh
 	if err != nil {
 		return err
 	}
+	if _, err := liveRootOf(ctx, tx, id); errors.Is(err, ErrNotFound) {
+		return ErrCustomerDeleted // có hồ sơ (RootOf ở trên) mà không còn sống: đang ở "Đã xóa" (Task 570)
+	} else if err != nil {
+		return err
+	}
 	// ADR-46 nhóm 5: khóa dòng khách (hồ sơ và gốc, theo mã tăng dần) trước khi chạm danh tính, kể cả khi không gắn
 	// SĐT: promote và mã giảm giá của bên gọi dùng gốc đọc dưới khóa (gộp song song chờ đơn, Task 430).
 	if root, err = lockPair(ctx, tx, id, root); err != nil {

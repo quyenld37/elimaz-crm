@@ -74,6 +74,28 @@ type DashboardReport struct {
 	Pending         Pending         `json:"pending"`
 	ByChannel       []ChannelRow    `json:"byChannel"`
 	ByDay           []DayRow        `json:"byDay"`
+	// Previous: kỳ liền trước cùng số ngày (Task 576, so ▲▼); nil ở kết quả cũ đã lưu trước Task 576.
+	Previous *DashboardPrevious `json:"previous,omitempty"`
+}
+
+// DashboardPrevious là các ô theo kỳ của tổng quan tính cho kỳ liền trước cùng số ngày (cùng câu, cùng phạm vi).
+type DashboardPrevious struct {
+	Period         Period  `json:"period"`
+	Placed         Amounts `json:"placed"`
+	Active         Amounts `json:"active"`
+	Cancelled      Amounts `json:"cancelled"`
+	Delivered      Amounts `json:"delivered"`
+	Returned       Amounts `json:"returned"`
+	AvgGoodsAmount *int64  `json:"avgGoodsAmount"`
+}
+
+// PreviousPeriod là kỳ liền trước p cùng số ngày (kết thúc ngay trước ngày đầu của p).
+func PreviousPeriod(p Period) Period {
+	start := p.Start.AddDate(0, 0, -p.Days())
+	return Period{
+		FromDay: start.In(VN).Format(dayLayout), ToDay: p.Start.Add(-time.Nanosecond).In(VN).Format(dayLayout),
+		Start: start, End: p.Start,
+	}
 }
 
 // ReportRows là số dòng của kết quả cho thuộc tính report.rows của span.
@@ -104,7 +126,8 @@ func newDashboardReport(p Period) DashboardReport {
 	return DashboardReport{Status: StatusReady, Period: p, GeneratedAt: time.Now().UTC(), ByChannel: []ChannelRow{}, ByDay: []DayRow{}}
 }
 
-// dashboard tính tổng quan của kỳ p cho phạm vi s: một câu cho mọi ô số, một câu cho ByDay khi kỳ dài hơn một ngày.
+// dashboard tính tổng quan của kỳ p cho phạm vi s: một câu cho mọi ô số, cùng câu đó cho kỳ liền trước (Previous),
+// một câu cho ByDay khi kỳ dài hơn một ngày.
 func dashboard(ctx context.Context, tx pgx.Tx, s DataScope, p *DashboardParams) (DashboardReport, error) {
 	period, err := p.Period()
 	if err != nil {
@@ -116,6 +139,17 @@ func dashboard(ctx context.Context, tx pgx.Tx, s DataScope, p *DashboardParams) 
 	}
 	r := newDashboardReport(period)
 	fillCells(&r, rows)
+	prev := PreviousPeriod(period)
+	prevRows, err := dashboardCells(ctx, tx, s, prev)
+	if err != nil {
+		return DashboardReport{}, err
+	}
+	pr := newDashboardReport(prev)
+	fillCells(&pr, prevRows)
+	r.Previous = &DashboardPrevious{
+		Period: prev, Placed: pr.Placed, Active: pr.Active, Cancelled: pr.Cancelled, Delivered: pr.Delivered,
+		Returned: pr.Returned, AvgGoodsAmount: pr.AvgGoodsAmount,
+	}
 	if period.Days() > 1 {
 		days, err := dashboardDays(ctx, tx, s, period)
 		if err != nil {

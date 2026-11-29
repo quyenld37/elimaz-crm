@@ -16,3 +16,12 @@ func BalancesSQL(f BalanceFilter) (string, []any, error) {
 func OrderListSQL(f OrderFilter, c OrderCursor, limit int) (string, []any, error) {
 	return orderListSQL(f, c, limit)
 }
+
+// OrderCountSQL cho orders_dynsql_test đọc câu mà OrderLabelCounts chạy.
+func OrderCountSQL(f OrderFilter) (string, []any, error) { return orderCountSQL(f) }
+
+// ProductSold30SQL, OrderThumbsSQL: câu cố định của ProductSold30, OrderLineThumbs.
+const (
+	ProductSold30SQL = productSold30SQL
+	OrderThumbsSQL   = orderThumbsSQL
+)
