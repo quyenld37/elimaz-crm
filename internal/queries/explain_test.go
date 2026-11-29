@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/queries"
 	"elimaz.com.vn/crm/internal/testkit"
@@ -75,6 +76,7 @@ func TestPlansHaveNoSeqScan(t *testing.T) {
 			args []any
 		}{c.name, sql, args})
 	}
+	cases = append(cases, extraPlanCases(t, f)...)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			nodes, err := testkit.ExplainAsApp(t.Context(), f.app, f.tenantA, c.sql, c.args...)
@@ -92,4 +94,27 @@ func TestPlansHaveNoSeqScan(t *testing.T) {
 func withWarehouse(pf queries.ProductFilter, f *fixture) queries.ProductFilter {
 	pf.WarehouseID = f.warehouseA
 	return pf
+}
+
+// extraPlanCases: ảnh, có thể bán của dòng bán chạy và còn bán theo size (Task 587) cho 50 mẫu của một trang.
+func extraPlanCases(t *testing.T, f *fixture) []struct {
+	name string
+	sql  string
+	args []any
+} {
+	t.Helper()
+	var products, variants []uuid.UUID
+	f.inTenant(t, f.tenantA, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `SELECT array_agg(product_id), array_agg(variant_id) FROM (
+			SELECT DISTINCT ON (product_id) product_id, variant_id FROM catalog.variants_v WHERE seller_id = $1
+			ORDER BY product_id LIMIT 50) s`, f.sellerA).Scan(&products, &variants)
+	})
+	return []struct {
+		name string
+		sql  string
+		args []any
+	}{
+		{"ảnh, có thể bán của bán chạy", queries.ItemExtrasSQL(true), []any{f.sellerA, products, variants, f.warehouseA}},
+		{"còn bán theo size", queries.ProductSizesSQL, []any{f.sellerA, products, f.warehouseA}},
+	}
 }

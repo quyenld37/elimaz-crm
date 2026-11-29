@@ -5793,6 +5793,47 @@ paths:
                 $ref: "#/components/schemas/AutoDispatchChangePage"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/fulfillment-dispatch-reviews:
+    get:
+      operationId: listDispatchReviews
+      summary: 'Đơn "Cần duyệt trước khi gửi": đơn bị bộ chấm luật tự gửi chặn, cũ nhất trước, kèm mọi lý do và số đếm theo nhóm (Task 583)'
+      description: |
+        Chỉ đơn còn mở (new/confirmed, chưa có vận đơn) của người bán mặc định, trong phạm vi kho người gọi có
+        fulfillment.read; số đếm cùng phạm vi, không theo bộ lọc nhóm. Lý do không có SĐT, địa chỉ, nội dung ghi chú.
+        Nhóm lạ hay con trỏ hỏng → 400. Gửi, sửa, hủy đơn đi qua createShipment, cập nhật đơn, cancelOrder.
+      x-permission: fulfillment.read
+      parameters:
+        - name: group
+          in: query
+          required: false
+          description: 'Nhóm luật chặn: customer, order, address, stock'
+          schema:
+            type: string
+            enum: [customer, order, address, stock]
+        - name: changed
+          in: query
+          required: false
+          description: true chỉ lấy đơn đã đổi sau khi chấm
+          schema:
+            type: boolean
+        - name: code
+          in: query
+          required: false
+          description: Mã đơn bắt đầu bằng (không phân biệt hoa thường)
+          schema:
+            type: string
+            maxLength: 40
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listDispatchReviews
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DispatchReviewPage"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/web/catalog/products:
     get:
       operationId: webCatalogProducts
@@ -8443,6 +8484,13 @@ paths:
             minimum: 1
             maximum: 500
             default: 50
+        - name: warehouseId
+          in: query
+          required: false
+          description: Thêm available (có thể bán ở kho này) cho mỗi dòng; cần inventory.read ở kho đó (thiếu → 403) (Task 587)
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: getSalesBestSellers
@@ -14276,9 +14324,28 @@ components:
           type: integer
           format: int64
           description: Số cái đã bán của mọi biến thể trong 30 ngày qua (đơn lên trong 30 ngày, trừ nháp, đã hủy, đã hoàn; luôn có từ Task 576)
+        sizes:
+          type: array
+          description: Còn bán được theo size ở kho warehouseId (biến thể đang bán, cộng mọi màu, thứ tự theo vị trí biến thể); chỉ có khi gửi warehouseId (Task 587)
+          items:
+            $ref: "#/components/schemas/ProductSizeStock"
+        colorCount:
+          type: integer
+          format: int32
+          description: Số màu của các biến thể đang bán; chỉ có khi gửi warehouseId (Task 587)
         updatedAt:
           type: string
           format: date-time
+    ProductSizeStock:
+      type: object
+      required: [size, available]
+      properties:
+        size:
+          type: string
+        available:
+          type: integer
+          format: int64
+          description: Có thể bán (có thể âm) ở kho của bộ lọc
     VariantSearchHit:
       type: object
       required: [variantId, productId, sku, barcode, productCode, productName, color, size, price, sellable]
@@ -17529,6 +17596,94 @@ components:
             $ref: "#/components/schemas/ShipmentReviewItem"
         counts:
           $ref: "#/components/schemas/ShipmentReviewCounts"
+        nextCursor:
+          type: string
+    DispatchReviewReason:
+      type: object
+      required: [code, status, reason]
+      properties:
+        code:
+          type: string
+          description: Mã luật (K1, D1, A2, H1…)
+        status:
+          type: string
+          enum: [block, missing, warn]
+          description: block là CHẶN, missing là không đủ dữ liệu (tính như CHẶN), warn là CẢNH BÁO đi kèm
+        reason:
+          type: string
+        value:
+          type: string
+          description: Giá trị đo được (vd 2/5)
+    DispatchReviewItem:
+      type: object
+      required: [orderId, orderCode, orderVersion, channel, codAmount, carrierKey, groups, reasons, decidedAt, changed]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        orderCode:
+          type: string
+        orderVersion:
+          type: integer
+          format: int64
+          description: Version hiện tại của đơn (để hủy đơn đúng bản đang xem)
+        channel:
+          type: string
+        codAmount:
+          $ref: "#/components/schemas/Money"
+        warehouseId:
+          type: string
+          format: uuid
+        carrierKey:
+          type: string
+          description: Hãng dự kiến gửi (rỗng nếu chưa rõ)
+        groups:
+          type: array
+          items:
+            type: string
+            enum: [customer, order, address, stock]
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/DispatchReviewReason"
+        decidedAt:
+          type: string
+          format: date-time
+        changed:
+          type: boolean
+          description: Đơn đã đổi sau lần chấm này, quyết định có thể cũ
+    DispatchReviewCounts:
+      type: object
+      required: [total, customer, order, address, stock, changed]
+      properties:
+        total:
+          type: integer
+          format: int32
+        customer:
+          type: integer
+          format: int32
+        order:
+          type: integer
+          format: int32
+        address:
+          type: integer
+          format: int32
+        stock:
+          type: integer
+          format: int32
+        changed:
+          type: integer
+          format: int32
+    DispatchReviewPage:
+      type: object
+      required: [items, counts]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DispatchReviewItem"
+        counts:
+          $ref: "#/components/schemas/DispatchReviewCounts"
         nextCursor:
           type: string
     ResolveShipmentAnomalyRequest:
@@ -21636,6 +21791,11 @@ components:
           $ref: "#/components/schemas/ReportAmounts"
         avgGoodsAmount:
           $ref: "#/components/schemas/ReportMoneyOrNull"
+        byHour:
+          type: array
+          description: Đủ 24 giờ của kỳ trước; chỉ khi kỳ một ngày (Task 587)
+          items:
+            $ref: "#/components/schemas/SalesDashboardHourRow"
     SalesDashboardReport:
       type: object
       required: [status, period, generatedAt, placed, active, cancelled, delivered, returned, avgGoodsAmount, customerReturns, pending, byChannel, byDay]
@@ -21689,6 +21849,11 @@ components:
           description: Chỉ khi kỳ dài hơn một ngày
           items:
             $ref: "#/components/schemas/SalesDashboardDayRow"
+        byHour:
+          type: array
+          description: Đủ 24 giờ VN (0–23) của đơn lên chưa hủy (cùng tập với active); chỉ khi kỳ một ngày (Task 587, biểu đồ doanh số theo giờ)
+          items:
+            $ref: "#/components/schemas/SalesDashboardHourRow"
         previous:
           $ref: "#/components/schemas/SalesDashboardPrevious"
     SalesDashboardChannelRow:
@@ -21700,6 +21865,17 @@ components:
           description: facebook, web, manual, unknown
         placed:
           $ref: "#/components/schemas/ReportAmounts"
+        active:
+          $ref: "#/components/schemas/ReportAmounts"
+    SalesDashboardHourRow:
+      type: object
+      required: [hour, active]
+      properties:
+        hour:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 23
         active:
           $ref: "#/components/schemas/ReportAmounts"
     SalesDashboardDayRow:
@@ -21997,6 +22173,12 @@ components:
           $ref: "#/components/schemas/Money"
         returnedQuantity:
           $ref: "#/components/schemas/ReportCount"
+        cover:
+          $ref: "#/components/schemas/ProductCover"
+        available:
+          type: integer
+          format: int64
+          description: 'Có thể bán ở kho warehouseId (có thể âm): biến thể ở mức sku, tổng mọi biến thể (như available của listProducts) ở mức product; chỉ khi gửi warehouseId và xem tại chỗ (Task 587)'
     SalesBestSellersReport:
       type: object
       required: [status, period, level, basis, rows, totalRows]

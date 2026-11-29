@@ -32,6 +32,7 @@ const (
 	CodeCellTooLong               = xlsx.CodeCellTooLong
 	CodeInvalidBarcode            = "invalid_barcode"
 	CodeInvalidMeasure            = "invalid_measure" // số đo không phải cm 0,1–1000 một chữ số thập phân (Task 516, 517)
+	CodeProductDeleted            = "product_deleted" // mã mẫu hay SKU thuộc mẫu đã xóa mềm (Task 588, ADR-49)
 )
 
 // maxQuoted: lời báo chỉ chép nội dung ô khi ô không dài quá số ký tự này.

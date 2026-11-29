@@ -77,6 +77,16 @@ const dayBranch = `(WITH order_set AS (
 	FROM order_set os
 	GROUP BY 2)`
 
+// hourBranch là câu theo giờ: tập order_set của ô Active, giờ VN (UTC+7 cố định như dayBranch) của mốc lên đơn, số
+// đơn, doanh số, ship; %s: thân tập.
+const hourBranch = `WITH order_set AS (
+	%s
+)
+	SELECT extract(hour FROM (os.event_at AT TIME ZONE 'UTC') + interval '7 hours')::int, count(*)::bigint,
+		coalesce(sum(os.goods_amount), 0)::bigint, coalesce(sum(os.shipping_fee_charged), 0)::bigint
+	FROM order_set os
+	GROUP BY 1`
+
 // dashboardSQL dựng một câu cho mọi ô số: mỗi ô một nhánh cellBranch nối UNION ALL (riêng ba ô Placed, Active, Cancelled
 // chung một nhánh placedTrioBranch: cùng một tập đơn), tập của nhánh dựng bằng orderSetSelect (thân của orderSet) với
 // Metric của ô. Nhánh customer_returned cộng thêm tiền hoàn của các phiếu khách
@@ -120,6 +130,34 @@ func dashboardDaySQL(s DataScope, p Period, b *sqlBuilder) (string, error) {
 		parts = append(parts, fmt.Sprintf(dayBranch, sel, b.Arg(string(c.m))))
 	}
 	return strings.Join(parts, "\nUNION ALL\n"), nil
+}
+
+// dashboardHourSQL dựng câu theo giờ của kỳ p: tập đơn lên chưa hủy (MetricPlacedActive, cùng tập với ô Active).
+func dashboardHourSQL(s DataScope, p Period, b *sqlBuilder) (string, error) {
+	sel, err := orderSetSelect(s, OrderFilter{Period: p, Basis: BasisPlaced}, MetricPlacedActive, nil, b)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf(hourBranch, sel), nil
+}
+
+// hourRow là một dòng của câu theo giờ.
+type hourRow struct {
+	Hour    int
+	Amounts Amounts
+}
+
+// dashboardHours chạy câu theo giờ và dựng đủ 24 giờ.
+func dashboardHours(ctx context.Context, tx pgx.Tx, s DataScope, p Period) ([]HourRow, error) {
+	rows, err := dashboardQuery(ctx, tx, s, p, dashboardHourSQL, "tổng quan theo giờ", func(r pgx.CollectableRow) (hourRow, error) {
+		var h hourRow
+		err := r.Scan(&h.Hour, &h.Amounts.Orders, &h.Amounts.GoodsAmount, &h.Amounts.ShippingFeeCharged)
+		return h, err //nolint:wrapcheck // dashboardQuery bọc
+	})
+	if err != nil {
+		return nil, err
+	}
+	return fillHours(rows), nil
 }
 
 // dashboardCells chạy câu ô số.

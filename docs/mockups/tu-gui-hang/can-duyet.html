@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Cần duyệt trước khi gửi</title>
+<style>
+/* Token chép nguyên console/src/styles.css và mockup ux-2911: không màu, cỡ chữ, bo góc mới. */
+:root{--paper:#fff;--surface:#f5f2ef;--rule:#e8e2dc;--ink:#2b2624;--label:#58504d;--muted:#6e6560;--title:#1a1614;--buy:#c0392b;--soft:#f9ebe7;--success:#3e6252;--edge:#8f857f;
+--font-display:"Mulish",Arial,sans-serif;--font-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--space-xs:4px;--space-sm:8px;--space-md:16px;--space-lg:24px;--space-xl:40px;--r:2px;--r-box:8px;--shadow:0 8px 24px rgba(43,38,36,.16);--scrim:rgba(43,38,36,.4)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.55 var(--font-body)}
+p{margin:0} h1,h2,h3{font-family:var(--font-display);color:var(--title);margin:0}
+h1{font-size:28px} h2{font-size:22px} h3{font-size:16px}
+.muted{color:var(--muted)} .small{font-size:13px} .xs{font-size:12px} .num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto;padding:var(--space-xl) var(--space-md) 80px}
+section{margin-top:56px;padding-top:var(--space-lg);border-top:1px solid var(--rule)}
+.tag{font:700 12px/1 var(--font-body);letter-spacing:.04em;text-transform:uppercase;display:block;margin:var(--space-lg) 0 var(--space-sm)}
+.tag.now{color:var(--muted)} .tag.new{color:var(--success)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--space-md);margin-top:var(--space-md)}
+.notes h4{margin:0 0 4px;font:700 13px/1.4 var(--font-body);color:var(--label)} .notes ul{margin:0;padding-left:18px;font-size:13px} .notes li{margin:3px 0}
+.hv{display:inline-block;border:1px solid var(--buy);color:var(--buy);border-radius:999px;padding:0 7px;font:700 11px/1.6 var(--font-body);margin-right:4px}
+.frame{border:1px solid var(--edge);border-radius:var(--r-box);padding:20px 24px;display:grid;gap:14px;background:var(--paper);align-content:start}
+.frame.phone{width:390px;padding:14px}
+.ph{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.ph h5{font:700 24px/1.15 var(--font-display);margin:0;color:var(--title)}
+.crumb{font-size:12px;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 13px;border:1px solid var(--ink);border-radius:var(--r);background:var(--paper);font:600 13px/1 var(--font-body);color:var(--ink)}
+.btn-dark{background:var(--ink);color:var(--paper)} .btn-quiet{border-color:var(--rule)} .btn-sm{min-height:28px;padding:0 9px;font-size:12px} .btn-danger{border-color:var(--buy);color:var(--buy)}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--rule);border-radius:999px;padding:0 9px;font:600 12px/1.8 var(--font-body);white-space:nowrap;color:var(--ink)}
+.chip-on{background:var(--ink);border-color:var(--ink);color:var(--paper)} .chip-ok{border-color:var(--success);color:var(--success)} .chip-err{border-color:var(--buy);color:var(--buy)} .chip-soft{background:var(--surface);border-color:var(--surface)}
+.chip .n{opacity:.75}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.field{height:34px;border:1px solid var(--rule);border-radius:var(--r);background:var(--surface);padding:0 10px;display:flex;align-items:center;color:var(--muted);font-size:13px;min-width:220px}
+.card{border:1px solid var(--rule);border-radius:var(--r-box);background:var(--paper)}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-size:12px;color:var(--muted);font-weight:700;padding:8px 10px;border-bottom:1px solid var(--rule);background:var(--surface)}
+.tbl td{padding:10px;border-bottom:1px solid var(--rule);vertical-align:top}
+.tbl tr:last-child td{border-bottom:0}
+.why{display:grid;gap:3px}
+.why span{display:flex;gap:6px;align-items:baseline}
+.why b{font:700 11px/1.6 var(--font-body);border:1px solid var(--rule);border-radius:var(--r);padding:0 5px;color:var(--label);min-width:26px;text-align:center}
+.why b.k{border-color:var(--buy);color:var(--buy)}
+.banner{border:1px solid var(--rule);background:var(--surface);border-radius:var(--r-box);padding:10px 14px;font-size:13px;display:flex;gap:10px;justify-content:space-between;align-items:center}
+.banner.warn{border-color:var(--buy);background:var(--soft)}
+.cards{display:grid;gap:10px}
+.oc{padding:12px;display:grid;gap:8px}
+.oc .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.dlg{width:460px;border:1px solid var(--rule);border-radius:var(--r-box);box-shadow:var(--shadow);background:var(--paper);padding:20px;display:grid;gap:12px}
+.dlg h3{font-size:18px}
+.sel{height:34px;border:1px solid var(--rule);border-radius:var(--r);padding:0 10px;display:flex;align-items:center;justify-content:space-between;font-size:13px}
+.two{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tự gửi hãng · Cần duyệt trước khi gửi (Task 583, D)</h1>
+  <p class="muted" style="max-width:76ch;margin-top:8px">Danh sách các đơn mà bộ chấm luật (Task 581) đã chặn khỏi tự gửi. Nhân viên thấy <b>mọi lý do một lần</b>, rồi gửi, sửa đơn hay hủy đơn. Dựng bằng bộ <code>ui/</code> (DataTable, FilterBar, StatusChip, Dialog, Notice, PageState) theo mockup ux-2911, không thêm màu, cỡ chữ hay bo góc mới.</p>
+
+  <section id="hien-tai">
+    <h2>Hiện tại</h2>
+    <p class="muted small" style="max-width:76ch;margin-top:6px">Chưa có chỗ nào cho đơn bị chặn tự gửi. Việc gửi tay nằm ở chi tiết từng đơn; tab "Cần xem" của Giao hàng chỉ có việc về vận đơn đã tạo (kẹt, không rõ), không có đơn chưa gửi.</p>
+  </section>
+
+  <section id="de-xuat">
+    <h2>Đề xuất</h2>
+    <span class="tag new">1. Máy tính (1512) — danh sách có dữ liệu</span>
+    <div class="frame">
+      <div class="crumb">Vận chuyển › Cần duyệt trước khi gửi</div>
+      <div class="ph"><div><h5>Cần duyệt trước khi gửi</h5><p class="muted small">Đơn Website bị luật tự gửi chặn. Gửi, sửa hoặc hủy từng đơn; không có nút gửi hàng loạt.</p></div>
+        <span class="chip chip-soft">Chạy bóng: chưa gửi thật</span></div>
+      <div class="banner"><span><b>Chạy thử bóng đang bật.</b> Danh sách này là kết quả chấm thử; hệ thống chưa tự gửi đơn nào. Nhân viên vẫn gửi tay như cũ.</span></div>
+      <div class="row">
+        <span class="chip chip-on">Tất cả <span class="n">14</span></span>
+        <span class="chip">Khách <span class="n">6</span></span>
+        <span class="chip">Đơn <span class="n">7</span></span>
+        <span class="chip">Địa chỉ, hãng <span class="n">2</span></span>
+        <span class="chip">Kho <span class="n">1</span></span>
+        <span class="chip chip-err">Đơn đã đổi sau khi chấm <span class="n">2</span></span>
+        <span style="flex:1"></span>
+        <span class="field">Tìm mã đơn…</span>
+      </div>
+      <div class="card"><table class="tbl">
+        <thead><tr><th>Đơn</th><th>Tiền thu hộ</th><th>Lý do cần duyệt</th><th>Hãng dự kiến</th><th>Chờ</th><th style="width:230px">Thao tác</th></tr></thead>
+        <tbody>
+          <tr><td><b>WEB-20481</b><br><span class="muted xs">Website</span></td><td class="num">2.100.000đ</td>
+            <td><div class="why"><span><b class="k">D1</b>COD 2.100.000đ vượt 1.500.000đ</span><span><b class="k">K5</b>Khách mới, COD 2.100.000đ</span></div></td>
+            <td>Viettel Post</td><td class="num">42 phút</td>
+            <td><div class="row"><button class="btn btn-sm btn-dark">Gửi…</button><button class="btn btn-sm btn-quiet">Mở đơn</button><button class="btn btn-sm btn-danger">Hủy đơn</button></div></td></tr>
+          <tr><td><b>WEB-20475</b><br><span class="muted xs">Website</span></td><td class="num">890.000đ</td>
+            <td><div class="why"><span><b class="k">K1</b>Khách hoàn 2/5 đơn (40%)</span><span><b class="k">D3</b>Có 1 ghi chú của khách</span><span><b>K8</b>Địa chỉ này có khách khác từng hoàn <span class="muted">(cảnh báo)</span></span></div></td>
+            <td>Viettel Post</td><td class="num">1 giờ 10 phút</td>
+            <td><div class="row"><button class="btn btn-sm btn-dark">Gửi…</button><button class="btn btn-sm btn-quiet">Mở đơn</button><button class="btn btn-sm btn-danger">Hủy đơn</button></div></td></tr>
+          <tr><td><b>WEB-20470</b><br><span class="chip chip-err">Đơn đã đổi, chờ chấm lại</span></td><td class="num">450.000đ</td>
+            <td><div class="why"><span><b class="k">A1</b>Thiếu số nhà</span><span><b class="k">D4</b>Đơn đã sửa: địa chỉ</span></div></td>
+            <td>Viettel Post</td><td class="num">2 giờ</td>
+            <td><div class="row"><button class="btn btn-sm btn-dark">Gửi…</button><button class="btn btn-sm btn-quiet">Mở đơn</button><button class="btn btn-sm btn-danger">Hủy đơn</button></div></td></tr>
+          <tr><td><b>WEB-20466</b><br><span class="muted xs">Website</span></td><td class="num">320.000đ</td>
+            <td><div class="why"><span><b class="k">H1</b>Thiếu 1 hàng giữ ở Kho chính</span></div></td>
+            <td>Viettel Post</td><td class="num">3 giờ</td>
+            <td><div class="row"><button class="btn btn-sm btn-dark" disabled style="opacity:.45">Gửi…</button><button class="btn btn-sm btn-quiet">Mở đơn</button><button class="btn btn-sm btn-danger">Hủy đơn</button></div></td></tr>
+        </tbody></table></div>
+      <div class="row" style="justify-content:space-between"><span class="muted xs">Hiện 4 trong 14 đơn · cũ nhất trước</span><button class="btn btn-sm btn-quiet">Xem thêm</button></div>
+    </div>
+
+    <div class="notes">
+      <div><h4>Ghi chú thiết kế</h4><ul>
+        <li><span class="hv">HV1</span>Mỗi lý do là một dòng "mã luật + câu" lấy nguyên từ quyết định của bộ chấm; <b>mọi</b> lý do hiện cùng lúc, không rút gọn. Mã luật đỏ là CHẶN, viền xám là CẢNH BÁO đi kèm.</li>
+        <li><span class="hv">HV2</span>Lọc theo nhóm luật (Khách, Đơn, Địa chỉ/hãng, Kho) và chip "Đơn đã đổi sau khi chấm"; tìm theo mã đơn. Có số đếm trên chip; số đếm theo cùng phạm vi kho của người xem.</li>
+        <li><span class="hv">HV3</span>Lý do chỉ có số đếm và số tiền, không chép SĐT, địa chỉ, nội dung ghi chú (luật 6.12). Muốn đọc ghi chú thì "Mở đơn".</li>
+      </ul></div>
+      <div><h4>Thao tác</h4><ul>
+        <li><span class="hv">HV4</span><b>Gửi…</b> mở hộp chọn tài khoản hãng (mặc định tài khoản đơn sẽ đi), nhắc lại các lý do, rồi tạo vận đơn bằng lệnh gửi hãng sẵn có (quyền "Giao hàng", có khóa chống trùng). Đơn đã có vận đơn tự rời khỏi danh sách.</li>
+        <li><span class="hv">HV5</span><b>Mở đơn</b> = đổi: sửa địa chỉ, món, giảm giá, hãng ở màn chi tiết đơn như bình thường. Sửa xong đơn hiện nhãn "Đơn đã đổi, chờ chấm lại" tới lần chấm kế.</li>
+        <li><span class="hv">HV6</span><b>Hủy đơn</b> hỏi xác nhận (hộp nguy hiểm), nhập lý do, gọi lệnh hủy đơn sẵn có. Đơn mất khỏi danh sách.</li>
+        <li><span class="hv">HV7</span>Không có chọn nhiều đơn và gửi hàng loạt: đơn bị chặn là đơn rủi ro, xem từng đơn một.</li>
+        <li>Nút "Gửi…" mờ khi H1 (hết hàng giữ): hàng chưa đủ thì không tạo vận đơn được; người dùng thấy lý do.</li>
+      </ul></div>
+    </div>
+
+    <span class="tag new">2. Hộp "Gửi…" (xác nhận)</span>
+    <div class="two">
+      <div class="dlg">
+        <h3>Gửi đơn WEB-20481 dù bị chặn?</h3>
+        <div class="banner warn"><span>Bộ luật chặn đơn này vì:<br>• D1: COD 2.100.000đ vượt 1.500.000đ<br>• K5: Khách mới, COD 2.100.000đ</span></div>
+        <div><div class="xs muted" style="margin-bottom:4px">Tài khoản hãng</div><div class="sel"><span>Viettel Post · Kho chính (mặc định)</span><span>▾</span></div></div>
+        <div class="row" style="justify-content:flex-end"><button class="btn btn-quiet">Quay lại</button><button class="btn btn-dark">Gửi hãng</button></div>
+      </div>
+      <div class="dlg">
+        <h3>Hủy đơn WEB-20481?</h3>
+        <p class="small muted">Hàng giữ cho đơn được trả về kho. Không hoàn tác.</p>
+        <div><div class="xs muted" style="margin-bottom:4px">Lý do hủy</div><div class="sel"><span class="muted">Khách không xác nhận được</span><span>▾</span></div></div>
+        <div class="row" style="justify-content:flex-end"><button class="btn btn-quiet">Quay lại</button><button class="btn btn-danger">Hủy đơn</button></div>
+      </div>
+    </div>
+
+    <span class="tag new">3. Điện thoại (390) — mỗi đơn một thẻ</span>
+    <div class="frame phone">
+      <div class="ph"><h5 style="font-size:20px">Cần duyệt trước khi gửi</h5></div>
+      <div class="row"><span class="chip chip-on">Tất cả <span class="n">14</span></span><span class="chip">Khách <span class="n">6</span></span><span class="chip">Đơn <span class="n">7</span></span><span class="chip">Khác <span class="n">3</span></span></div>
+      <div class="cards">
+        <div class="card oc">
+          <div class="top"><b>WEB-20481</b><span class="num">2.100.000đ</span></div>
+          <div class="why"><span><b class="k">D1</b>COD 2.100.000đ vượt 1.500.000đ</span><span><b class="k">K5</b>Khách mới, COD 2.100.000đ</span></div>
+          <div class="muted xs">Viettel Post · chờ 42 phút</div>
+          <div class="row"><button class="btn btn-sm btn-dark">Gửi…</button><button class="btn btn-sm btn-quiet">Mở đơn</button><button class="btn btn-sm btn-danger">Hủy đơn</button></div>
+        </div>
+        <div class="card oc">
+          <div class="top"><b>WEB-20470</b><span class="num">450.000đ</span></div>
+          <span class="chip chip-err" style="justify-self:start">Đơn đã đổi, chờ chấm lại</span>
+          <div class="why"><span><b class="k">A1</b>Thiếu số nhà</span></div>
+          <div class="muted xs">Viettel Post · chờ 2 giờ</div>
+          <div class="row"><button class="btn btn-sm btn-dark">Gửi…</button><button class="btn btn-sm btn-quiet">Mở đơn</button><button class="btn btn-sm btn-danger">Hủy đơn</button></div>
+        </div>
+      </div>
+    </div>
+
+    <span class="tag new">4. Trạng thái khác</span>
+    <div class="two">
+      <div class="frame" style="width:560px"><div class="ph"><h5 style="font-size:18px">Cần duyệt trước khi gửi</h5></div>
+        <div class="card" style="padding:28px;text-align:center"><b>Không có đơn nào cần duyệt</b><p class="muted small" style="margin-top:4px">Mọi đơn đủ điều kiện đã đi lô gửi, hoặc chưa có đơn bị chặn.</p></div></div>
+      <div class="frame" style="width:560px"><div class="ph"><h5 style="font-size:18px">Cần duyệt trước khi gửi</h5></div>
+        <div class="banner warn"><span><b>Không tải được danh sách.</b> Thử lại, hoặc báo quản lý nếu vẫn lỗi.</span><button class="btn btn-sm">Thử lại</button></div></div>
+    </div>
+    <div class="notes"><div><h4>Trạng thái</h4><ul>
+      <li>Đang tải: khung bảng mờ (LoadingState); rỗng: câu trên; lỗi: ErrorState có "Thử lại"; không có quyền: ForbiddenState. Đang gửi/hủy một đơn thì khóa nút của đơn đó.</li>
+      <li>Còn trang sau thì hiện "Xem thêm", chưa gọi là hết (bẫy Task 84).</li>
+    </ul></div></div>
+  </section>
+
+  <section id="chot">
+    <h2>Quyết định (QĐ-583)</h2>
+    <p class="muted small" style="max-width:76ch">Chủ shop vắng, được giao toàn quyền (29/11): mockup này chốt theo đề xuất mục 1, 3, 6 và quy tắc ux-2911; ghi ở tệp task. Các điểm có thể đảo lại: chip nhóm luật (đổi cách gộp), không gửi hàng loạt (thêm sau nếu cần).</p>
+  </section>
+</div>
+</body>
+</html>

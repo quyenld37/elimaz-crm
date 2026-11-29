@@ -5,8 +5,13 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/reporting"
+	"elimaz.com.vn/crm/internal/queries"
 )
 
 // Vùng báo cáo: bán chạy (Task M6-09 = 232). Đọc kỳ, mức, cơ sở, limit; chạy tại chỗ qua runReport; đổi kết quả sang
@@ -22,6 +27,16 @@ func (h *handler) GetSalesBestSellers(ctx context.Context, params gen.GetSalesBe
 		Basis:        string(params.Basis.Or(gen.GetSalesBestSellersBasisPlaced)),
 		Limit:        int(params.Limit.Or(reporting.DefaultBestSellersLimit)),
 	}
+	wh, ok := params.WarehouseId.Get()
+	if ok {
+		u, authed := authUser(ctx)
+		if !authed {
+			return nil, errNoAuthUser
+		}
+		if err := canAt(u, wh, permInvRead); err != nil {
+			return nil, err
+		}
+	}
 	res, bg, err := h.runReport(ctx, reporting.KeyBestSellers, p)
 	if err != nil {
 		return nil, err
@@ -34,8 +49,61 @@ func (h *handler) GetSalesBestSellers(ctx context.Context, params gen.GetSalesBe
 	if err != nil {
 		return nil, err
 	}
+	if err := h.bestSellerExtras(ctx, wh, &out); err != nil {
+		return nil, err
+	}
 	r := gen.NewSalesBestSellersReportSalesBestSellersResponse(out)
 	return &r, nil
+}
+
+// bestSellerExtras thêm ảnh (cover) và, khi wh khác uuid.Nil (đã kiểm inventory.read ở kho đó), số có thể bán
+// (available) vào các dòng của bản xem tại chỗ (Task 587, "Bán chạy hôm nay" của Tổng quan): một câu
+// queries.ItemExtras trong transaction đọc của người bán mặc định, đường dẫn ảnh bằng một lời gọi catalog.ResolveImages.
+// Kết quả chạy nền giữ như cũ (không có hai trường này).
+func (h *handler) bestSellerExtras(ctx context.Context, wh uuid.UUID, out *gen.SalesBestSellersReport) error {
+	u, ok := authUser(ctx)
+	if !ok {
+		return errNoAuthUser
+	}
+	if len(out.Rows) == 0 {
+		return nil
+	}
+	keys := make([]queries.ItemKey, len(out.Rows))
+	for i, r := range out.Rows {
+		keys[i] = queries.ItemKey{ProductID: r.ProductId, VariantID: r.VariantId.Or(uuid.Nil)}
+	}
+	var (
+		extras map[queries.ItemKey]queries.ItemExtra
+		imgs   []catalog.Image
+		owners []int
+	)
+	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) (err error) {
+		if extras, err = queries.ItemExtras(ctx, tx, seller, wh, keys); err != nil {
+			return err //nolint:wrapcheck // queries đã bọc
+		}
+		imgs, owners = imgs[:0], owners[:0]
+		for i, k := range keys {
+			if c := extras[k].Cover; c != nil {
+				imgs = append(imgs, catalog.Image{ID: c.ImageID, FileID: c.FileID})
+				owners = append(owners, i)
+			}
+		}
+		return catalog.ResolveImages(ctx, tx, imgs, h.imageView())
+	})
+	if err != nil {
+		return fmt.Errorf("ảnh, tồn của bán chạy: %w", err)
+	}
+	for i, k := range keys {
+		if a := extras[k].Available; a != nil {
+			out.Rows[i].Available = gen.NewOptInt64(*a)
+		}
+	}
+	for j, img := range imgs {
+		out.Rows[owners[j]].Cover = gen.NewOptProductCover(gen.ProductCover{
+			ImageId: img.ID, Status: gen.ProductCoverStatus(img.Status), Variants: imageVariantsOut(img.Variants),
+		})
+	}
+	return nil
 }
 
 // bestSellersOut đổi kết quả bán chạy (tham số p) sang kiểu của hợp đồng (GET và lần chạy nền dùng chung); mức, cơ

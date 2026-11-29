@@ -66,6 +66,7 @@ func dashboardResponse(r reporting.DashboardReport) (gen.SalesDashboardReport, e
 		ByDay:     make([]gen.SalesDashboardDayRow, 0, len(r.ByDay)),
 	}
 	out.AvgGoodsAmount = reportMoneyOrNull(r.AvgGoodsAmount)
+	out.ByHour = hoursOut(r.ByHour)
 	if p := r.Previous; p != nil {
 		prev, err := dashboardPrevious(*p)
 		if err != nil {
@@ -129,6 +130,18 @@ func dashboardPrevious(p reporting.DashboardPrevious) (gen.SalesDashboardPreviou
 	return gen.SalesDashboardPrevious{
 		Period: gen.ReportPeriod{From: from, To: to}, Placed: reportAmounts(p.Placed), Active: reportAmounts(p.Active),
 		Cancelled: reportAmounts(p.Cancelled), Delivered: reportAmounts(p.Delivered), Returned: reportAmounts(p.Returned),
-		AvgGoodsAmount: reportMoneyOrNull(p.AvgGoodsAmount),
+		AvgGoodsAmount: reportMoneyOrNull(p.AvgGoodsAmount), ByHour: hoursOut(p.ByHour),
 	}, nil
+}
+
+// hoursOut đổi số theo giờ (Task 587) sang kiểu của hợp đồng; nil (kỳ nhiều ngày, kết quả cũ) → không có trường.
+func hoursOut(rows []reporting.HourRow) []gen.SalesDashboardHourRow {
+	if rows == nil {
+		return nil
+	}
+	out := make([]gen.SalesDashboardHourRow, 0, len(rows))
+	for _, h := range rows {
+		out = append(out, gen.SalesDashboardHourRow{Hour: int32n(h.Hour), Active: reportAmounts(h.Active)})
+	}
+	return out
 }

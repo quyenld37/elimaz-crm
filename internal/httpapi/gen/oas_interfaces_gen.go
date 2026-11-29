@@ -849,6 +849,10 @@ type ListDeletedSuppliersRes interface {
 	listDeletedSuppliersRes()
 }
 
+type ListDispatchReviewsRes interface {
+	listDispatchReviewsRes()
+}
+
 type ListFeedbackRes interface {
 	listFeedbackRes()
 }

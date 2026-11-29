@@ -68,6 +68,7 @@ func Validate(rows []xlsx.Row, refs Refs) (Plan, []RowError) {
 		lines[i] = v.parse(r)
 	}
 	groups := v.group(lines)
+	v.checkDeletedCodes(groups)
 	v.checkSKUs(lines)
 	v.checkExistingOptions(lines)
 	if len(v.errs) > 0 {
@@ -363,8 +364,27 @@ func (v *validator) checkSKU(l *line, skuRow map[string]int) {
 		return
 	}
 	skuRow[sku] = l.n
-	if ex, ok := v.refs.ExistingSKUs[sku]; ok && l.code != "" && ex.ProductCode != l.code {
+	ex, ok := v.refs.ExistingSKUs[sku]
+	switch {
+	case ok && ex.ProductDeleted:
+		v.fail(l, ColSKU, CodeProductDeleted, skuOfDeleted(sku, ex.ProductCode))
+	case ok && l.code != "" && ex.ProductCode != l.code:
 		v.fail(l, ColSKU, CodeSKUBelongsToOtherProduct, fmt.Sprintf("SKU %s đã thuộc mẫu %s", sku, ex.ProductCode))
+	}
+}
+
+// skuOfDeleted là lời báo SKU thuộc mẫu code đã xóa mềm.
+func skuOfDeleted(sku, code string) string {
+	return fmt.Sprintf("SKU %s thuộc mẫu %s đã xóa: khôi phục mẫu ở mục Đã xóa rồi tải tệp lên lại, hoặc đổi SKU", sku, code)
+}
+
+// checkDeletedCodes: mã mẫu thuộc mẫu đã xóa mềm (mã vẫn giữ chỗ) → một lỗi ở dòng đầu của mẫu.
+func (v *validator) checkDeletedCodes(groups [][]*line) {
+	for _, g := range groups {
+		if l := g[0]; v.refs.DeletedCodes[l.code] {
+			v.fail(l, ColCode, CodeProductDeleted, fmt.Sprintf(
+				"Mã mẫu %s thuộc mẫu đã xóa: khôi phục mẫu ở mục Đã xóa rồi tải tệp lên lại, hoặc đổi mã mẫu", l.code))
+		}
 	}
 }
 

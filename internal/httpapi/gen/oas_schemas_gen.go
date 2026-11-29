@@ -15640,6 +15640,400 @@ func (s *DiscountKind) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/DispatchReviewCounts
+type DispatchReviewCounts struct {
+	Total    int32 `json:"total"`
+	Customer int32 `json:"customer"`
+	Order    int32 `json:"order"`
+	Address  int32 `json:"address"`
+	Stock    int32 `json:"stock"`
+	Changed  int32 `json:"changed"`
+}
+
+// GetTotal returns the value of Total.
+func (s *DispatchReviewCounts) GetTotal() int32 {
+	return s.Total
+}
+
+// GetCustomer returns the value of Customer.
+func (s *DispatchReviewCounts) GetCustomer() int32 {
+	return s.Customer
+}
+
+// GetOrder returns the value of Order.
+func (s *DispatchReviewCounts) GetOrder() int32 {
+	return s.Order
+}
+
+// GetAddress returns the value of Address.
+func (s *DispatchReviewCounts) GetAddress() int32 {
+	return s.Address
+}
+
+// GetStock returns the value of Stock.
+func (s *DispatchReviewCounts) GetStock() int32 {
+	return s.Stock
+}
+
+// GetChanged returns the value of Changed.
+func (s *DispatchReviewCounts) GetChanged() int32 {
+	return s.Changed
+}
+
+// SetTotal sets the value of Total.
+func (s *DispatchReviewCounts) SetTotal(val int32) {
+	s.Total = val
+}
+
+// SetCustomer sets the value of Customer.
+func (s *DispatchReviewCounts) SetCustomer(val int32) {
+	s.Customer = val
+}
+
+// SetOrder sets the value of Order.
+func (s *DispatchReviewCounts) SetOrder(val int32) {
+	s.Order = val
+}
+
+// SetAddress sets the value of Address.
+func (s *DispatchReviewCounts) SetAddress(val int32) {
+	s.Address = val
+}
+
+// SetStock sets the value of Stock.
+func (s *DispatchReviewCounts) SetStock(val int32) {
+	s.Stock = val
+}
+
+// SetChanged sets the value of Changed.
+func (s *DispatchReviewCounts) SetChanged(val int32) {
+	s.Changed = val
+}
+
+// Ref: #/components/schemas/DispatchReviewItem
+type DispatchReviewItem struct {
+	OrderId   uuid.UUID `json:"orderId"`
+	OrderCode string    `json:"orderCode"`
+	// Version hiện tại của đơn (để hủy đơn đúng bản đang xem).
+	OrderVersion int64   `json:"orderVersion"`
+	Channel      string  `json:"channel"`
+	CodAmount    Money   `json:"codAmount"`
+	WarehouseId  OptUUID `json:"warehouseId"`
+	// Hãng dự kiến gửi (rỗng nếu chưa rõ).
+	CarrierKey string                         `json:"carrierKey"`
+	Groups     []DispatchReviewItemGroupsItem `json:"groups"`
+	Reasons    []DispatchReviewReason         `json:"reasons"`
+	DecidedAt  time.Time                      `json:"decidedAt"`
+	// Đơn đã đổi sau lần chấm này, quyết định có thể cũ.
+	Changed bool `json:"changed"`
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *DispatchReviewItem) GetOrderId() uuid.UUID {
+	return s.OrderId
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *DispatchReviewItem) GetOrderCode() string {
+	return s.OrderCode
+}
+
+// GetOrderVersion returns the value of OrderVersion.
+func (s *DispatchReviewItem) GetOrderVersion() int64 {
+	return s.OrderVersion
+}
+
+// GetChannel returns the value of Channel.
+func (s *DispatchReviewItem) GetChannel() string {
+	return s.Channel
+}
+
+// GetCodAmount returns the value of CodAmount.
+func (s *DispatchReviewItem) GetCodAmount() Money {
+	return s.CodAmount
+}
+
+// GetWarehouseId returns the value of WarehouseId.
+func (s *DispatchReviewItem) GetWarehouseId() OptUUID {
+	return s.WarehouseId
+}
+
+// GetCarrierKey returns the value of CarrierKey.
+func (s *DispatchReviewItem) GetCarrierKey() string {
+	return s.CarrierKey
+}
+
+// GetGroups returns the value of Groups.
+func (s *DispatchReviewItem) GetGroups() []DispatchReviewItemGroupsItem {
+	return s.Groups
+}
+
+// GetReasons returns the value of Reasons.
+func (s *DispatchReviewItem) GetReasons() []DispatchReviewReason {
+	return s.Reasons
+}
+
+// GetDecidedAt returns the value of DecidedAt.
+func (s *DispatchReviewItem) GetDecidedAt() time.Time {
+	return s.DecidedAt
+}
+
+// GetChanged returns the value of Changed.
+func (s *DispatchReviewItem) GetChanged() bool {
+	return s.Changed
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *DispatchReviewItem) SetOrderId(val uuid.UUID) {
+	s.OrderId = val
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *DispatchReviewItem) SetOrderCode(val string) {
+	s.OrderCode = val
+}
+
+// SetOrderVersion sets the value of OrderVersion.
+func (s *DispatchReviewItem) SetOrderVersion(val int64) {
+	s.OrderVersion = val
+}
+
+// SetChannel sets the value of Channel.
+func (s *DispatchReviewItem) SetChannel(val string) {
+	s.Channel = val
+}
+
+// SetCodAmount sets the value of CodAmount.
+func (s *DispatchReviewItem) SetCodAmount(val Money) {
+	s.CodAmount = val
+}
+
+// SetWarehouseId sets the value of WarehouseId.
+func (s *DispatchReviewItem) SetWarehouseId(val OptUUID) {
+	s.WarehouseId = val
+}
+
+// SetCarrierKey sets the value of CarrierKey.
+func (s *DispatchReviewItem) SetCarrierKey(val string) {
+	s.CarrierKey = val
+}
+
+// SetGroups sets the value of Groups.
+func (s *DispatchReviewItem) SetGroups(val []DispatchReviewItemGroupsItem) {
+	s.Groups = val
+}
+
+// SetReasons sets the value of Reasons.
+func (s *DispatchReviewItem) SetReasons(val []DispatchReviewReason) {
+	s.Reasons = val
+}
+
+// SetDecidedAt sets the value of DecidedAt.
+func (s *DispatchReviewItem) SetDecidedAt(val time.Time) {
+	s.DecidedAt = val
+}
+
+// SetChanged sets the value of Changed.
+func (s *DispatchReviewItem) SetChanged(val bool) {
+	s.Changed = val
+}
+
+type DispatchReviewItemGroupsItem string
+
+const (
+	DispatchReviewItemGroupsItemCustomer DispatchReviewItemGroupsItem = "customer"
+	DispatchReviewItemGroupsItemOrder    DispatchReviewItemGroupsItem = "order"
+	DispatchReviewItemGroupsItemAddress  DispatchReviewItemGroupsItem = "address"
+	DispatchReviewItemGroupsItemStock    DispatchReviewItemGroupsItem = "stock"
+)
+
+// AllValues returns all DispatchReviewItemGroupsItem values.
+func (DispatchReviewItemGroupsItem) AllValues() []DispatchReviewItemGroupsItem {
+	return []DispatchReviewItemGroupsItem{
+		DispatchReviewItemGroupsItemCustomer,
+		DispatchReviewItemGroupsItemOrder,
+		DispatchReviewItemGroupsItemAddress,
+		DispatchReviewItemGroupsItemStock,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DispatchReviewItemGroupsItem) MarshalText() ([]byte, error) {
+	switch s {
+	case DispatchReviewItemGroupsItemCustomer:
+		return []byte(s), nil
+	case DispatchReviewItemGroupsItemOrder:
+		return []byte(s), nil
+	case DispatchReviewItemGroupsItemAddress:
+		return []byte(s), nil
+	case DispatchReviewItemGroupsItemStock:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DispatchReviewItemGroupsItem) UnmarshalText(data []byte) error {
+	switch DispatchReviewItemGroupsItem(data) {
+	case DispatchReviewItemGroupsItemCustomer:
+		*s = DispatchReviewItemGroupsItemCustomer
+		return nil
+	case DispatchReviewItemGroupsItemOrder:
+		*s = DispatchReviewItemGroupsItemOrder
+		return nil
+	case DispatchReviewItemGroupsItemAddress:
+		*s = DispatchReviewItemGroupsItemAddress
+		return nil
+	case DispatchReviewItemGroupsItemStock:
+		*s = DispatchReviewItemGroupsItemStock
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/DispatchReviewPage
+type DispatchReviewPage struct {
+	Items      []DispatchReviewItem `json:"items"`
+	Counts     DispatchReviewCounts `json:"counts"`
+	NextCursor OptString            `json:"nextCursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *DispatchReviewPage) GetItems() []DispatchReviewItem {
+	return s.Items
+}
+
+// GetCounts returns the value of Counts.
+func (s *DispatchReviewPage) GetCounts() DispatchReviewCounts {
+	return s.Counts
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *DispatchReviewPage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *DispatchReviewPage) SetItems(val []DispatchReviewItem) {
+	s.Items = val
+}
+
+// SetCounts sets the value of Counts.
+func (s *DispatchReviewPage) SetCounts(val DispatchReviewCounts) {
+	s.Counts = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *DispatchReviewPage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*DispatchReviewPage) listDispatchReviewsRes() {}
+
+// Ref: #/components/schemas/DispatchReviewReason
+type DispatchReviewReason struct {
+	// Mã luật (K1, D1, A2, H1…).
+	Code string `json:"code"`
+	// Block là CHẶN, missing là không đủ dữ liệu (tính như CHẶN), warn là CẢNH BÁO đi
+	// kèm.
+	Status DispatchReviewReasonStatus `json:"status"`
+	Reason string                     `json:"reason"`
+	// Giá trị đo được (vd 2/5).
+	Value OptString `json:"value"`
+}
+
+// GetCode returns the value of Code.
+func (s *DispatchReviewReason) GetCode() string {
+	return s.Code
+}
+
+// GetStatus returns the value of Status.
+func (s *DispatchReviewReason) GetStatus() DispatchReviewReasonStatus {
+	return s.Status
+}
+
+// GetReason returns the value of Reason.
+func (s *DispatchReviewReason) GetReason() string {
+	return s.Reason
+}
+
+// GetValue returns the value of Value.
+func (s *DispatchReviewReason) GetValue() OptString {
+	return s.Value
+}
+
+// SetCode sets the value of Code.
+func (s *DispatchReviewReason) SetCode(val string) {
+	s.Code = val
+}
+
+// SetStatus sets the value of Status.
+func (s *DispatchReviewReason) SetStatus(val DispatchReviewReasonStatus) {
+	s.Status = val
+}
+
+// SetReason sets the value of Reason.
+func (s *DispatchReviewReason) SetReason(val string) {
+	s.Reason = val
+}
+
+// SetValue sets the value of Value.
+func (s *DispatchReviewReason) SetValue(val OptString) {
+	s.Value = val
+}
+
+// Block là CHẶN, missing là không đủ dữ liệu (tính như CHẶN), warn là CẢNH BÁO đi
+// kèm.
+type DispatchReviewReasonStatus string
+
+const (
+	DispatchReviewReasonStatusBlock   DispatchReviewReasonStatus = "block"
+	DispatchReviewReasonStatusMissing DispatchReviewReasonStatus = "missing"
+	DispatchReviewReasonStatusWarn    DispatchReviewReasonStatus = "warn"
+)
+
+// AllValues returns all DispatchReviewReasonStatus values.
+func (DispatchReviewReasonStatus) AllValues() []DispatchReviewReasonStatus {
+	return []DispatchReviewReasonStatus{
+		DispatchReviewReasonStatusBlock,
+		DispatchReviewReasonStatusMissing,
+		DispatchReviewReasonStatusWarn,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DispatchReviewReasonStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case DispatchReviewReasonStatusBlock:
+		return []byte(s), nil
+	case DispatchReviewReasonStatusMissing:
+		return []byte(s), nil
+	case DispatchReviewReasonStatusWarn:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DispatchReviewReasonStatus) UnmarshalText(data []byte) error {
+	switch DispatchReviewReasonStatus(data) {
+	case DispatchReviewReasonStatusBlock:
+		*s = DispatchReviewReasonStatusBlock
+		return nil
+	case DispatchReviewReasonStatusMissing:
+		*s = DispatchReviewReasonStatusMissing
+		return nil
+	case DispatchReviewReasonStatusWarn:
+		*s = DispatchReviewReasonStatusWarn
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/EditOrderLine
 type EditOrderLine struct {
 	// Dòng đang có (giữ đơn giá cũ); bỏ trống là dòng mới.
@@ -16361,6 +16755,7 @@ func (*ErrorStatusCode) listCustomersRes()               {}
 func (*ErrorStatusCode) listDeletedCustomersRes()        {}
 func (*ErrorStatusCode) listDeletedProductsRes()         {}
 func (*ErrorStatusCode) listDeletedSuppliersRes()        {}
+func (*ErrorStatusCode) listDispatchReviewsRes()         {}
 func (*ErrorStatusCode) listFeedbackRes()                {}
 func (*ErrorStatusCode) listFlashSalesRes()              {}
 func (*ErrorStatusCode) listFollowUpsRes()               {}
@@ -22538,6 +22933,61 @@ type ListDeletedSuppliersOKApplicationJSON []DeletedItem
 
 func (*ListDeletedSuppliersOKApplicationJSON) listDeletedSuppliersRes() {}
 
+type ListDispatchReviewsGroup string
+
+const (
+	ListDispatchReviewsGroupCustomer ListDispatchReviewsGroup = "customer"
+	ListDispatchReviewsGroupOrder    ListDispatchReviewsGroup = "order"
+	ListDispatchReviewsGroupAddress  ListDispatchReviewsGroup = "address"
+	ListDispatchReviewsGroupStock    ListDispatchReviewsGroup = "stock"
+)
+
+// AllValues returns all ListDispatchReviewsGroup values.
+func (ListDispatchReviewsGroup) AllValues() []ListDispatchReviewsGroup {
+	return []ListDispatchReviewsGroup{
+		ListDispatchReviewsGroupCustomer,
+		ListDispatchReviewsGroupOrder,
+		ListDispatchReviewsGroupAddress,
+		ListDispatchReviewsGroupStock,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListDispatchReviewsGroup) MarshalText() ([]byte, error) {
+	switch s {
+	case ListDispatchReviewsGroupCustomer:
+		return []byte(s), nil
+	case ListDispatchReviewsGroupOrder:
+		return []byte(s), nil
+	case ListDispatchReviewsGroupAddress:
+		return []byte(s), nil
+	case ListDispatchReviewsGroupStock:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListDispatchReviewsGroup) UnmarshalText(data []byte) error {
+	switch ListDispatchReviewsGroup(data) {
+	case ListDispatchReviewsGroupCustomer:
+		*s = ListDispatchReviewsGroupCustomer
+		return nil
+	case ListDispatchReviewsGroupOrder:
+		*s = ListDispatchReviewsGroupOrder
+		return nil
+	case ListDispatchReviewsGroupAddress:
+		*s = ListDispatchReviewsGroupAddress
+		return nil
+	case ListDispatchReviewsGroupStock:
+		*s = ListDispatchReviewsGroupStock
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type ListJobsOKApplicationJSON []Job
 
 func (*ListJobsOKApplicationJSON) listJobsRes() {}
@@ -28631,6 +29081,52 @@ func (o OptListCustomersSegment) Get() (v ListCustomersSegment, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListCustomersSegment) Or(d ListCustomersSegment) ListCustomersSegment {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListDispatchReviewsGroup returns new OptListDispatchReviewsGroup with value set to v.
+func NewOptListDispatchReviewsGroup(v ListDispatchReviewsGroup) OptListDispatchReviewsGroup {
+	return OptListDispatchReviewsGroup{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListDispatchReviewsGroup is optional ListDispatchReviewsGroup.
+type OptListDispatchReviewsGroup struct {
+	Value ListDispatchReviewsGroup
+	Set   bool
+}
+
+// IsSet returns true if OptListDispatchReviewsGroup was set.
+func (o OptListDispatchReviewsGroup) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListDispatchReviewsGroup) Reset() {
+	var v ListDispatchReviewsGroup
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListDispatchReviewsGroup) SetTo(v ListDispatchReviewsGroup) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListDispatchReviewsGroup) Get() (v ListDispatchReviewsGroup, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListDispatchReviewsGroup) Or(d ListDispatchReviewsGroup) ListDispatchReviewsGroup {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -37813,8 +38309,13 @@ type ProductListItem struct {
 	Cover     OptProductCover `json:"cover"`
 	// Số cái đã bán của mọi biến thể trong 30 ngày qua (đơn lên trong 30 ngày, trừ
 	// nháp, đã hủy, đã hoàn; luôn có từ Task 576).
-	Sold30d   OptInt64  `json:"sold30d"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	Sold30d OptInt64 `json:"sold30d"`
+	// Còn bán được theo size ở kho warehouseId (biến thể đang bán, cộng mọi màu, thứ
+	// tự theo vị trí biến thể); chỉ có khi gửi warehouseId (Task 587).
+	Sizes []ProductSizeStock `json:"sizes"`
+	// Số màu của các biến thể đang bán; chỉ có khi gửi warehouseId (Task 587).
+	ColorCount OptInt32  `json:"colorCount"`
+	UpdatedAt  time.Time `json:"updatedAt"`
 }
 
 // GetID returns the value of ID.
@@ -37875,6 +38376,16 @@ func (s *ProductListItem) GetCover() OptProductCover {
 // GetSold30d returns the value of Sold30d.
 func (s *ProductListItem) GetSold30d() OptInt64 {
 	return s.Sold30d
+}
+
+// GetSizes returns the value of Sizes.
+func (s *ProductListItem) GetSizes() []ProductSizeStock {
+	return s.Sizes
+}
+
+// GetColorCount returns the value of ColorCount.
+func (s *ProductListItem) GetColorCount() OptInt32 {
+	return s.ColorCount
 }
 
 // GetUpdatedAt returns the value of UpdatedAt.
@@ -37940,6 +38451,16 @@ func (s *ProductListItem) SetCover(val OptProductCover) {
 // SetSold30d sets the value of Sold30d.
 func (s *ProductListItem) SetSold30d(val OptInt64) {
 	s.Sold30d = val
+}
+
+// SetSizes sets the value of Sizes.
+func (s *ProductListItem) SetSizes(val []ProductSizeStock) {
+	s.Sizes = val
+}
+
+// SetColorCount sets the value of ColorCount.
+func (s *ProductListItem) SetColorCount(val OptInt32) {
+	s.ColorCount = val
 }
 
 // SetUpdatedAt sets the value of UpdatedAt.
@@ -38100,6 +38621,33 @@ func (s *ProductReadinessPage) SetNotReadyCount(val int32) {
 }
 
 func (*ProductReadinessPage) getCatalogLaunchReadinessRes() {}
+
+// Ref: #/components/schemas/ProductSizeStock
+type ProductSizeStock struct {
+	Size string `json:"size"`
+	// Có thể bán (có thể âm) ở kho của bộ lọc.
+	Available int64 `json:"available"`
+}
+
+// GetSize returns the value of Size.
+func (s *ProductSizeStock) GetSize() string {
+	return s.Size
+}
+
+// GetAvailable returns the value of Available.
+func (s *ProductSizeStock) GetAvailable() int64 {
+	return s.Available
+}
+
+// SetSize sets the value of Size.
+func (s *ProductSizeStock) SetSize(val string) {
+	s.Size = val
+}
+
+// SetAvailable sets the value of Available.
+func (s *ProductSizeStock) SetAvailable(val int64) {
+	s.Available = val
+}
 
 // Ref: #/components/schemas/ProductStatus
 type ProductStatus string
@@ -42134,15 +42682,20 @@ func (s *RunInBackgroundStatus) UnmarshalText(data []byte) error {
 type SalesBestSellerRow struct {
 	ProductId uuid.UUID `json:"productId"`
 	// Không có ở mức product.
-	VariantId        OptUUID     `json:"variantId"`
-	Sku              OptString   `json:"sku"`
-	Name             string      `json:"name"`
-	Color            OptString   `json:"color"`
-	Size             OptString   `json:"size"`
-	Quantity         ReportCount `json:"quantity"`
-	Orders           ReportCount `json:"orders"`
-	GoodsAmount      Money       `json:"goodsAmount"`
-	ReturnedQuantity ReportCount `json:"returnedQuantity"`
+	VariantId        OptUUID         `json:"variantId"`
+	Sku              OptString       `json:"sku"`
+	Name             string          `json:"name"`
+	Color            OptString       `json:"color"`
+	Size             OptString       `json:"size"`
+	Quantity         ReportCount     `json:"quantity"`
+	Orders           ReportCount     `json:"orders"`
+	GoodsAmount      Money           `json:"goodsAmount"`
+	ReturnedQuantity ReportCount     `json:"returnedQuantity"`
+	Cover            OptProductCover `json:"cover"`
+	// Có thể bán ở kho warehouseId (có thể âm): biến thể ở mức sku, tổng mọi biến
+	// thể (như available của listProducts) ở mức product; chỉ khi gửi warehouseId và xem
+	// tại chỗ (Task 587).
+	Available OptInt64 `json:"available"`
 }
 
 // GetProductId returns the value of ProductId.
@@ -42195,6 +42748,16 @@ func (s *SalesBestSellerRow) GetReturnedQuantity() ReportCount {
 	return s.ReturnedQuantity
 }
 
+// GetCover returns the value of Cover.
+func (s *SalesBestSellerRow) GetCover() OptProductCover {
+	return s.Cover
+}
+
+// GetAvailable returns the value of Available.
+func (s *SalesBestSellerRow) GetAvailable() OptInt64 {
+	return s.Available
+}
+
 // SetProductId sets the value of ProductId.
 func (s *SalesBestSellerRow) SetProductId(val uuid.UUID) {
 	s.ProductId = val
@@ -42243,6 +42806,16 @@ func (s *SalesBestSellerRow) SetGoodsAmount(val Money) {
 // SetReturnedQuantity sets the value of ReturnedQuantity.
 func (s *SalesBestSellerRow) SetReturnedQuantity(val ReportCount) {
 	s.ReturnedQuantity = val
+}
+
+// SetCover sets the value of Cover.
+func (s *SalesBestSellerRow) SetCover(val OptProductCover) {
+	s.Cover = val
+}
+
+// SetAvailable sets the value of Available.
+func (s *SalesBestSellerRow) SetAvailable(val OptInt64) {
+	s.Available = val
 }
 
 // Ref: #/components/schemas/SalesBestSellersReport
@@ -42892,6 +43465,32 @@ func (s *SalesDashboardDayRow) SetDelivered(val ReportAmounts) {
 	s.Delivered = val
 }
 
+// Ref: #/components/schemas/SalesDashboardHourRow
+type SalesDashboardHourRow struct {
+	Hour   int32         `json:"hour"`
+	Active ReportAmounts `json:"active"`
+}
+
+// GetHour returns the value of Hour.
+func (s *SalesDashboardHourRow) GetHour() int32 {
+	return s.Hour
+}
+
+// GetActive returns the value of Active.
+func (s *SalesDashboardHourRow) GetActive() ReportAmounts {
+	return s.Active
+}
+
+// SetHour sets the value of Hour.
+func (s *SalesDashboardHourRow) SetHour(val int32) {
+	s.Hour = val
+}
+
+// SetActive sets the value of Active.
+func (s *SalesDashboardHourRow) SetActive(val ReportAmounts) {
+	s.Active = val
+}
+
 // Kỳ liền trước cùng số ngày (để so ▲▼).
 // Ref: #/components/schemas/SalesDashboardPrevious
 type SalesDashboardPrevious struct {
@@ -42902,6 +43501,8 @@ type SalesDashboardPrevious struct {
 	Delivered      ReportAmounts        `json:"delivered"`
 	Returned       ReportAmounts        `json:"returned"`
 	AvgGoodsAmount NilReportMoneyOrNull `json:"avgGoodsAmount"`
+	// Đủ 24 giờ của kỳ trước; chỉ khi kỳ một ngày (Task 587).
+	ByHour []SalesDashboardHourRow `json:"byHour"`
 }
 
 // GetPeriod returns the value of Period.
@@ -42939,6 +43540,11 @@ func (s *SalesDashboardPrevious) GetAvgGoodsAmount() NilReportMoneyOrNull {
 	return s.AvgGoodsAmount
 }
 
+// GetByHour returns the value of ByHour.
+func (s *SalesDashboardPrevious) GetByHour() []SalesDashboardHourRow {
+	return s.ByHour
+}
+
 // SetPeriod sets the value of Period.
 func (s *SalesDashboardPrevious) SetPeriod(val ReportPeriod) {
 	s.Period = val
@@ -42974,6 +43580,11 @@ func (s *SalesDashboardPrevious) SetAvgGoodsAmount(val NilReportMoneyOrNull) {
 	s.AvgGoodsAmount = val
 }
 
+// SetByHour sets the value of ByHour.
+func (s *SalesDashboardPrevious) SetByHour(val []SalesDashboardHourRow) {
+	s.ByHour = val
+}
+
 // Ref: #/components/schemas/SalesDashboardReport
 type SalesDashboardReport struct {
 	Status         SalesDashboardReportStatus `json:"status"`
@@ -42991,7 +43602,10 @@ type SalesDashboardReport struct {
 	Pending   SalesDashboardReportPending `json:"pending"`
 	ByChannel []SalesDashboardChannelRow  `json:"byChannel"`
 	// Chỉ khi kỳ dài hơn một ngày.
-	ByDay    []SalesDashboardDayRow    `json:"byDay"`
+	ByDay []SalesDashboardDayRow `json:"byDay"`
+	// Đủ 24 giờ VN (0–23) của đơn lên chưa hủy (cùng tập với active); chỉ khi kỳ
+	// một ngày (Task 587, biểu đồ doanh số theo giờ).
+	ByHour   []SalesDashboardHourRow   `json:"byHour"`
 	Previous OptSalesDashboardPrevious `json:"previous"`
 }
 
@@ -43058,6 +43672,11 @@ func (s *SalesDashboardReport) GetByChannel() []SalesDashboardChannelRow {
 // GetByDay returns the value of ByDay.
 func (s *SalesDashboardReport) GetByDay() []SalesDashboardDayRow {
 	return s.ByDay
+}
+
+// GetByHour returns the value of ByHour.
+func (s *SalesDashboardReport) GetByHour() []SalesDashboardHourRow {
+	return s.ByHour
 }
 
 // GetPrevious returns the value of Previous.
@@ -43128,6 +43747,11 @@ func (s *SalesDashboardReport) SetByChannel(val []SalesDashboardChannelRow) {
 // SetByDay sets the value of ByDay.
 func (s *SalesDashboardReport) SetByDay(val []SalesDashboardDayRow) {
 	s.ByDay = val
+}
+
+// SetByHour sets the value of ByHour.
+func (s *SalesDashboardReport) SetByHour(val []SalesDashboardHourRow) {
+	s.ByHour = val
 }
 
 // SetPrevious sets the value of Previous.

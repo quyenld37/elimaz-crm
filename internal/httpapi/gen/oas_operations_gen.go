@@ -219,6 +219,7 @@ const (
 	ListDeletedCustomersOperation        OperationName = "ListDeletedCustomers"
 	ListDeletedProductsOperation         OperationName = "ListDeletedProducts"
 	ListDeletedSuppliersOperation        OperationName = "ListDeletedSuppliers"
+	ListDispatchReviewsOperation         OperationName = "ListDispatchReviews"
 	ListFeedbackOperation                OperationName = "ListFeedback"
 	ListFlashSalesOperation              OperationName = "ListFlashSales"
 	ListFollowUpsOperation               OperationName = "ListFollowUps"

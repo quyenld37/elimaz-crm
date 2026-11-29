@@ -2379,7 +2379,23 @@ export type ProductListItem = {
      * Số cái đã bán của mọi biến thể trong 30 ngày qua (đơn lên trong 30 ngày, trừ nháp, đã hủy, đã hoàn; luôn có từ Task 576)
      */
     sold30d?: number;
+    /**
+     * Còn bán được theo size ở kho warehouseId (biến thể đang bán, cộng mọi màu, thứ tự theo vị trí biến thể); chỉ có khi gửi warehouseId (Task 587)
+     */
+    sizes?: Array<ProductSizeStock>;
+    /**
+     * Số màu của các biến thể đang bán; chỉ có khi gửi warehouseId (Task 587)
+     */
+    colorCount?: number;
     updatedAt: string;
+};
+
+export type ProductSizeStock = {
+    size: string;
+    /**
+     * Có thể bán (có thể âm) ở kho của bộ lọc
+     */
+    available: number;
 };
 
 export type VariantSearchHit = {
@@ -4167,6 +4183,60 @@ export type ShipmentReviewCounts = {
 export type ShipmentReviewPage = {
     items: Array<ShipmentReviewItem>;
     counts: ShipmentReviewCounts;
+    nextCursor?: string;
+};
+
+export type DispatchReviewReason = {
+    /**
+     * Mã luật (K1, D1, A2, H1…)
+     */
+    code: string;
+    /**
+     * block là CHẶN, missing là không đủ dữ liệu (tính như CHẶN), warn là CẢNH BÁO đi kèm
+     */
+    status: 'block' | 'missing' | 'warn';
+    reason: string;
+    /**
+     * Giá trị đo được (vd 2/5)
+     */
+    value?: string;
+};
+
+export type DispatchReviewItem = {
+    orderId: string;
+    orderCode: string;
+    /**
+     * Version hiện tại của đơn (để hủy đơn đúng bản đang xem)
+     */
+    orderVersion: number;
+    channel: string;
+    codAmount: Money;
+    warehouseId?: string;
+    /**
+     * Hãng dự kiến gửi (rỗng nếu chưa rõ)
+     */
+    carrierKey: string;
+    groups: Array<'customer' | 'order' | 'address' | 'stock'>;
+    reasons: Array<DispatchReviewReason>;
+    decidedAt: string;
+    /**
+     * Đơn đã đổi sau lần chấm này, quyết định có thể cũ
+     */
+    changed: boolean;
+};
+
+export type DispatchReviewCounts = {
+    total: number;
+    customer: number;
+    order: number;
+    address: number;
+    stock: number;
+    changed: number;
+};
+
+export type DispatchReviewPage = {
+    items: Array<DispatchReviewItem>;
+    counts: DispatchReviewCounts;
     nextCursor?: string;
 };
 
@@ -6494,6 +6564,10 @@ export type SalesDashboardPrevious = {
     delivered: ReportAmounts;
     returned: ReportAmounts;
     avgGoodsAmount: ReportMoneyOrNull;
+    /**
+     * Đủ 24 giờ của kỳ trước; chỉ khi kỳ một ngày (Task 587)
+     */
+    byHour?: Array<SalesDashboardHourRow>;
 };
 
 export type SalesDashboardReport = {
@@ -6526,6 +6600,10 @@ export type SalesDashboardReport = {
      * Chỉ khi kỳ dài hơn một ngày
      */
     byDay: Array<SalesDashboardDayRow>;
+    /**
+     * Đủ 24 giờ VN (0–23) của đơn lên chưa hủy (cùng tập với active); chỉ khi kỳ một ngày (Task 587, biểu đồ doanh số theo giờ)
+     */
+    byHour?: Array<SalesDashboardHourRow>;
     previous?: SalesDashboardPrevious;
 };
 
@@ -6535,6 +6613,11 @@ export type SalesDashboardChannelRow = {
      */
     channel: string;
     placed: ReportAmounts;
+    active: ReportAmounts;
+};
+
+export type SalesDashboardHourRow = {
+    hour: number;
     active: ReportAmounts;
 };
 
@@ -6712,6 +6795,11 @@ export type SalesBestSellerRow = {
     orders: ReportCount;
     goodsAmount: Money;
     returnedQuantity: ReportCount;
+    cover?: ProductCover;
+    /**
+     * Có thể bán ở kho warehouseId (có thể âm): biến thể ở mức sku, tổng mọi biến thể (như available của listProducts) ở mức product; chỉ khi gửi warehouseId và xem tại chỗ (Task 587)
+     */
+    available?: number;
 };
 
 export type SalesBestSellersReport = {
@@ -15428,6 +15516,49 @@ export type ListAutoDispatchChangesResponses = {
 
 export type ListAutoDispatchChangesResponse = ListAutoDispatchChangesResponses[keyof ListAutoDispatchChangesResponses];
 
+export type ListDispatchReviewsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Nhóm luật chặn: customer, order, address, stock
+         */
+        group?: 'customer' | 'order' | 'address' | 'stock';
+        /**
+         * true chỉ lấy đơn đã đổi sau khi chấm
+         */
+        changed?: boolean;
+        /**
+         * Mã đơn bắt đầu bằng (không phân biệt hoa thường)
+         */
+        code?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/fulfillment-dispatch-reviews';
+};
+
+export type ListDispatchReviewsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListDispatchReviewsError = ListDispatchReviewsErrors[keyof ListDispatchReviewsErrors];
+
+export type ListDispatchReviewsResponses = {
+    /**
+     * listDispatchReviews
+     */
+    200: DispatchReviewPage;
+};
+
+export type ListDispatchReviewsResponse = ListDispatchReviewsResponses[keyof ListDispatchReviewsResponses];
+
 export type WebCatalogProductsData = {
     body?: never;
     headers?: {
@@ -19023,6 +19154,10 @@ export type GetSalesBestSellersData = {
         level?: 'sku' | 'product';
         basis?: 'placed' | 'delivered';
         limit?: number;
+        /**
+         * Thêm available (có thể bán ở kho này) cho mỗi dòng; cần inventory.read ở kho đó (thiếu → 403) (Task 587)
+         */
+        warehouseId?: string;
     };
     url: '/api/v1/reports/sales/best-sellers';
 };

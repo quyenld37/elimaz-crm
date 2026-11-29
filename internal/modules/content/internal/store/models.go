@@ -1325,6 +1325,19 @@ type FulfillmentChannelCarrierSetting struct {
 	UpdatedAt          time.Time
 }
 
+type FulfillmentDispatchReview struct {
+	TenantID        uuid.UUID
+	OrderID         uuid.UUID
+	SellerID        uuid.UUID
+	WarehouseID     *uuid.UUID
+	CarrierKey      string
+	OrderVersion    int64
+	SettingsVersion int64
+	Groups          []string
+	Decision        []byte
+	DecidedAt       time.Time
+}
+
 type FulfillmentLabelBatch struct {
 	ID               uuid.UUID
 	TenantID         uuid.UUID
