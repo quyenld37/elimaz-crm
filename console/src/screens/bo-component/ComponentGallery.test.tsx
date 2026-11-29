@@ -13,13 +13,21 @@ afterEach(() => {
 });
 
 describe("trang Bộ component", () => {
-  it("vẽ đủ 5 mục và mọi trạng thái của bảng tông (mỗi lĩnh vực một tiêu đề)", () => {
+  it("vẽ đủ 7 mục và mọi trạng thái của bảng tông (mỗi lĩnh vực một tiêu đề)", () => {
     render(
       <MemoryRouter>
         <ComponentGallery />
       </MemoryRouter>,
     );
-    for (const h of ["1. Nút", "2. Ô nhập", "3. Hiển thị", "5. Thông báo", "7. Trạng thái của cả trang"]) {
+    for (const h of [
+      "1. Nút",
+      "2. Ô nhập",
+      "3. Hiển thị",
+      "4. Bảng",
+      "5. Thông báo",
+      "7. Trạng thái của cả trang",
+      "8. Khung trang",
+    ]) {
       expect(screen.getByRole("heading", { name: h })).toBeTruthy();
     }
     const total = Object.values(STATUS_TONE).reduce((n, t) => n + Object.keys(t).length, 0);

@@ -9,7 +9,23 @@ export type DialogTone = "plain" | "info" | "warn" | "danger";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-const ICON: Record<DialogTone, string> = { plain: "", info: "?", warn: "!", danger: "!" };
+const TRASH = (
+  <svg
+    className="ui-trash"
+    viewBox="0 0 16 16"
+    width="16"
+    height="16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.6 9h6.8L12 4M6.5 6.5v4M9.5 6.5v4" />
+  </svg>
+);
+// Hộp xóa dùng thùng rác (mockup bộ component mục 6), không dùng "!" như hộp cảnh báo.
+const ICON: Record<DialogTone, ReactNode> = { plain: "", info: "?", warn: "!", danger: TRASH };
 
 /** Chồng các lớp đang mở: chỉ lớp trên cùng nhận Esc và Tab. */
 const stack: symbol[] = [];

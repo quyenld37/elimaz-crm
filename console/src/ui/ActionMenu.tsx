@@ -10,8 +10,18 @@ export interface ActionMenuItem {
   disabledReason?: string;
 }
 
-export function ActionMenu({ label, items }: { label: string; items: readonly ActionMenuItem[] }) {
-  const [open, setOpen] = useState(false);
+export function ActionMenu({
+  label,
+  items,
+  disabled = false,
+}: {
+  label: string;
+  items: readonly ActionMenuItem[];
+  /** Khóa cả nút (vd. bảng đang tải lại); menu đang mở thì tự đóng. */
+  disabled?: boolean;
+}) {
+  const [openRaw, setOpen] = useState(false);
+  const open = openRaw && !disabled;
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -57,6 +67,7 @@ export function ActionMenu({ label, items }: { label: string; items: readonly Ac
         aria-controls={open ? menuId : undefined}
         aria-label={label}
         title={label}
+        disabled={disabled}
         onClick={() => {
           setOpen((v) => !v);
         }}

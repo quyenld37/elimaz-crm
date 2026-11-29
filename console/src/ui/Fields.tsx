@@ -1,6 +1,6 @@
 // Ô chữ, tiền, SĐT, tìm, chọn (Task 567, mockup bộ component mục 2). Mỗi ô: nhãn ở trên, gợi ý hoặc lỗi dưới; lỗi
 // tại chỗ hiện khi rời ô (HV26). Ô chỉ giữ giá trị do màn đưa vào (controlled), không tự gọi API.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Combobox } from "./Combobox";
 import { FieldBox, useField } from "./Field";
 import { formatPhone, groupDigits, isPasteableMoney, normalizePhone, parseMoneyInput, phoneError } from "./fieldFormat";
@@ -81,6 +81,22 @@ export function TextField(p: TextFieldProps) {
   );
 }
 
+/**
+ * Backspace ngay sau dấu chấm nhóm (hay Delete ngay trước nó) chỉ xóa dấu chấm, mà dấu chấm tự mọc lại nên con trỏ
+ * kẹt: nhảy qua dấu chấm để lần bấm này xóa đúng chữ số.
+ */
+function skipGroupDot(e: KeyboardEvent<HTMLInputElement>) {
+  const el = e.currentTarget;
+  if (el.selectionStart !== el.selectionEnd || el.selectionStart === null) return;
+  const at = el.selectionStart;
+  const back = e.key === "Backspace" && el.value[at - 1] === ".";
+  const fwd = e.key === "Delete" && el.value[at] === ".";
+  if (!back && !fwd) return;
+  e.preventDefault();
+  const to = back ? at - 1 : at + 1;
+  el.setSelectionRange(to, to);
+}
+
 export interface MoneyFieldProps extends FieldBase {
   /** Số nguyên không âm (đồng, hoặc % khi `unit="%"`); null là trống. */
   value: number | null;
@@ -121,7 +137,14 @@ export function MoneyField(p: MoneyFieldProps) {
           onPaste={(e) => {
             if (!isPasteableMoney(e.clipboardData.getData("text"))) e.preventDefault();
           }}
+          onDrop={(e) => {
+            if (!isPasteableMoney(e.dataTransfer.getData("text"))) e.preventDefault();
+          }}
+          onKeyDown={skipGroupDot}
           onChange={(e) => {
+            // Trình duyệt tự điền (insertReplacementText) thay cả ô: chỉ nhận kiểu "1800000" hay "1.800.000".
+            const kind = e.nativeEvent instanceof InputEvent ? e.nativeEvent.inputType : undefined;
+            if (kind === "insertReplacementText" && !isPasteableMoney(e.target.value)) return;
             const parsed = parseMoneyInput(e.target.value);
             if (parsed !== undefined) p.onChange(parsed.value);
           }}

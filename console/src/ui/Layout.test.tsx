@@ -1,0 +1,320 @@
+// @vitest-environment jsdom
+// Pager, BulkBar, PageHeader, Tabs, FilterBar, SaveBar, Steps (Task 569, mockup bộ component mục 4 và 8).
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BulkBar } from "./BulkBar";
+import { FilterBar } from "./FilterBar";
+import { PageHeader } from "./PageHeader";
+import { Pager, pageWindow } from "./Pager";
+import { SaveBar } from "./SaveBar";
+import { Steps } from "./Steps";
+import { Tabs } from "./Tabs";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe("pageWindow", () => {
+  it("ít trang thì hiện hết; nhiều trang thì rút gọn bằng …", () => {
+    expect(pageWindow(1, 5)).toEqual([1, 2, 3, 4, 5]);
+    expect(pageWindow(1, 24)).toEqual([1, 2, 3, "…", 24]);
+    expect(pageWindow(12, 24)).toEqual([1, "…", 11, 12, 13, "…", 24]);
+    expect(pageWindow(24, 24)).toEqual([1, "…", 22, 23, 24]);
+    expect(pageWindow(4, 8)).toEqual([1, 2, 3, 4, 5, "…", 8]);
+  });
+});
+
+describe("Pager", () => {
+  it("trang hiện tại có aria-current; bấm số, ‹ ›; hai đầu thì ‹ hoặc › khóa", () => {
+    const onPage = vi.fn();
+    render(<Pager page={1} pageCount={24} onPage={onPage} />);
+    expect(screen.getByRole("button", { name: "Trang 1" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Trang trước" }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Trang 3" }));
+    expect(onPage).toHaveBeenLastCalledWith(3);
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    expect(onPage).toHaveBeenLastCalledWith(2);
+    fireEvent.click(screen.getByRole("button", { name: "Trang 24" }));
+    expect(onPage).toHaveBeenLastCalledWith(24);
+  });
+  it("đổi số dòng mỗi trang; chỉ một trang và không có cỡ trang thì không vẽ gì", () => {
+    const onSize = vi.fn();
+    const { container, rerender } = render(
+      <Pager
+        page={1}
+        pageCount={3}
+        onPage={() => undefined}
+        pageSize={50}
+        pageSizes={[20, 50, 100]}
+        onPageSize={onSize}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Số dòng mỗi trang"), { target: { value: "100" } });
+    expect(onSize).toHaveBeenCalledWith(100);
+    rerender(<Pager page={1} pageCount={1} onPage={() => undefined} />);
+    expect(container.firstChild).toBeNull();
+  });
+  it("khóa khi `disabled` (đang tải lại)", () => {
+    render(<Pager page={2} pageCount={5} onPage={() => undefined} disabled />);
+    for (const b of screen.getAllByRole<HTMLButtonElement>("button")) expect(b.disabled).toBe(true);
+  });
+});
+
+describe("BulkBar", () => {
+  it("không chọn gì thì không hiện; có chọn thì nói số lượng, chạy thao tác, bỏ chọn", () => {
+    const run = vi.fn();
+    const clear = vi.fn();
+    const { rerender } = render(<BulkBar count={0} noun="mẫu" actions={[]} onClear={clear} />);
+    expect(screen.queryByRole("region")).toBeNull();
+    rerender(
+      <BulkBar
+        count={2}
+        noun="mẫu"
+        actions={[
+          { label: "Ngừng bán", onClick: run },
+          { label: "Xuất Excel", onClick: () => undefined, disabledReason: "Cần quyền xuất" },
+        ]}
+        onClear={clear}
+      />,
+    );
+    expect(screen.getByRole("region", { name: "Thao tác hàng loạt" })).toBeTruthy();
+    expect(screen.getByText("2 mẫu đã chọn")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Ngừng bán" }));
+    expect(run).toHaveBeenCalled();
+    expect(screen.getByText("Cần quyền xuất")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ chọn" }));
+    expect(clear).toHaveBeenCalled();
+  });
+  it("đang chạy: khóa mọi nút kể cả Bỏ chọn", () => {
+    render(
+      <BulkBar
+        count={3}
+        noun="đơn"
+        busy
+        actions={[{ label: "Xác nhận 3 đơn", onClick: () => undefined }]}
+        onClear={() => undefined}
+      />,
+    );
+    for (const b of screen.getAllByRole<HTMLButtonElement>("button")) expect(b.disabled).toBe(true);
+  });
+});
+
+describe("PageHeader", () => {
+  it("tiêu đề h1, đường dẫn (mục cuối không là liên kết), chỗ nút bên phải", () => {
+    render(
+      <MemoryRouter>
+        <PageHeader
+          title="Nhà cung cấp"
+          crumbs={[{ label: "Kho", to: "/kho" }, { label: "Nhà cung cấp" }]}
+          actions={<button type="button">Thêm nhà cung cấp</button>}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "Nhà cung cấp" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Kho" }).getAttribute("href")).toBe("/kho");
+    const last = screen.getByText("Nhà cung cấp", { selector: "[aria-current]" });
+    expect(last.getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("button", { name: "Thêm nhà cung cấp" })).toBeTruthy();
+  });
+});
+
+describe("Tabs", () => {
+  const tabs = [
+    { key: "use", label: "Đang dùng", count: 24 },
+    { key: "off", label: "Đã ngừng", count: 3 },
+    { key: "x", label: "Khóa", disabled: true },
+  ];
+  it("thẻ đang chọn có aria-selected, kèm số đếm; bấm đổi", () => {
+    const onChange = vi.fn();
+    render(<Tabs label="Trạng thái" tabs={tabs} value="use" onChange={onChange} />);
+    expect(screen.getByRole("tab", { name: /Đang dùng/u }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: /Đã ngừng/u }).getAttribute("aria-selected")).toBe("false");
+    expect(screen.getByText("24")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Đã ngừng/u }));
+    expect(onChange).toHaveBeenCalledWith("off");
+  });
+  it("phím ← → Home End chuyển thẻ (bỏ qua thẻ khóa); chỉ thẻ đang chọn nằm trong thứ tự Tab", () => {
+    const onChange = vi.fn();
+    render(<Tabs label="Trạng thái" tabs={tabs} value="use" onChange={onChange} />);
+    const first = screen.getByRole("tab", { name: /Đang dùng/u });
+    expect(first.tabIndex).toBe(0);
+    expect(screen.getByRole("tab", { name: /Đã ngừng/u }).tabIndex).toBe(-1);
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(onChange).toHaveBeenLastCalledWith("off");
+    fireEvent.keyDown(first, { key: "ArrowLeft" });
+    expect(onChange).toHaveBeenLastCalledWith("off"); // vòng về thẻ dùng được cuối
+    fireEvent.keyDown(first, { key: "End" });
+    expect(onChange).toHaveBeenLastCalledWith("off");
+    fireEvent.keyDown(screen.getByRole("tab", { name: /Đã ngừng/u }), { key: "Home" });
+    expect(onChange).toHaveBeenLastCalledWith("use");
+  });
+});
+
+describe("FilterBar", () => {
+  it("ô tìm gọi onSearch sau khi ngừng gõ; nút Lọc kèm số bộ lọc, báo mở/đóng", () => {
+    const onSearch = vi.fn();
+    const toggle = vi.fn();
+    render(
+      <FilterBar
+        search={{ label: "Tìm nhà cung cấp", placeholder: "Tên, mã, SĐT", onSearch }}
+        filterCount={1}
+        filtersOpen={false}
+        onToggleFilters={toggle}
+      />,
+    );
+    fireEvent.change(screen.getByRole("searchbox", { name: "Tìm nhà cung cấp" }), { target: { value: "hoàng" } });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(onSearch).toHaveBeenCalledWith("hoàng");
+    const btn = screen.getByRole("button", { name: "Lọc · 1" });
+    expect(btn.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(btn);
+    expect(toggle).toHaveBeenCalled();
+  });
+  it("mỗi bộ lọc đang áp là một thẻ có × bỏ riêng; có từ hai thẻ thì có 'Bỏ mọi bộ lọc'", () => {
+    const remove = vi.fn();
+    const clear = vi.fn();
+    const { rerender } = render(
+      <FilterBar
+        search={{ label: "Tìm", onSearch: () => undefined }}
+        chips={[{ key: "debt", label: "Có công nợ" }]}
+        onRemoveChip={remove}
+        onClearAll={clear}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc Có công nợ" }));
+    expect(remove).toHaveBeenCalledWith("debt");
+    expect(screen.queryByRole("button", { name: "Bỏ mọi bộ lọc" })).toBeNull();
+    rerender(
+      <FilterBar
+        search={{ label: "Tìm", onSearch: () => undefined }}
+        chips={[
+          { key: "debt", label: "Có công nợ" },
+          { key: "st", label: "Đang dùng" },
+        ]}
+        onRemoveChip={remove}
+        onClearAll={clear}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ mọi bộ lọc" }));
+    expect(clear).toHaveBeenCalled();
+  });
+  it("khung lọc (panel) chỉ hiện khi mở", () => {
+    const { rerender } = render(
+      <FilterBar
+        search={{ label: "Tìm", onSearch: () => undefined }}
+        filtersOpen={false}
+        onToggleFilters={() => undefined}
+        panel={<p>Khung lọc</p>}
+      />,
+    );
+    expect(screen.queryByText("Khung lọc")).toBeNull();
+    rerender(
+      <FilterBar
+        search={{ label: "Tìm", onSearch: () => undefined }}
+        filtersOpen
+        onToggleFilters={() => undefined}
+        panel={<p>Khung lọc</p>}
+      />,
+    );
+    expect(screen.getByText("Khung lọc")).toBeTruthy();
+  });
+});
+
+describe("SaveBar", () => {
+  it("có thay đổi: nói số thay đổi, có Bỏ thay đổi và Lưu", () => {
+    const save = vi.fn();
+    const discard = vi.fn();
+    render(<SaveBar dirty dirtyCount={3} onSave={save} onDiscard={discard} />);
+    expect(screen.getByText("3 thay đổi chưa lưu")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ thay đổi" }));
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(discard).toHaveBeenCalledTimes(1);
+  });
+  it("chưa có thay đổi: nút Lưu khóa, báo 'Đã lưu lúc 14:32', không có Bỏ thay đổi", () => {
+    render(
+      <SaveBar
+        dirty={false}
+        savedAt={new Date(2026, 10, 29, 14, 32)}
+        onSave={() => undefined}
+        onDiscard={() => undefined}
+      />,
+    );
+    expect(screen.getByText("Đã lưu lúc 14:32")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Lưu" }).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Bỏ thay đổi" })).toBeNull();
+  });
+  it("đang lưu: nút quay, khóa cả Bỏ thay đổi, nhãn lưu đổi", () => {
+    render(
+      <SaveBar
+        dirty
+        saving
+        saveLabel="Thêm mẫu"
+        savingLabel="Đang thêm…"
+        onSave={() => undefined}
+        onDiscard={() => undefined}
+      />,
+    );
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: /Thêm mẫu/u }).disabled).toBe(true);
+    expect(screen.getAllByText("Đang thêm…").length).toBeGreaterThan(0);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Bỏ thay đổi" }).disabled).toBe(true);
+  });
+  it("Ctrl+S và ⌘S lưu một lần, chặn hộp Lưu trang của trình duyệt; không chạy khi không có thay đổi hay đang lưu", () => {
+    const save = vi.fn();
+    const { rerender } = render(<SaveBar dirty onSave={save} />);
+    const press = (init: KeyboardEventInit) =>
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "s", cancelable: true, ...init }));
+    expect(press({ ctrlKey: true })).toBe(false);
+    expect(press({ metaKey: true })).toBe(false);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(press({})).toBe(true); // không giữ Ctrl: là chữ s thường
+    expect(save).toHaveBeenCalledTimes(2);
+    rerender(<SaveBar dirty saving onSave={save} />);
+    press({ ctrlKey: true });
+    rerender(<SaveBar dirty={false} onSave={save} />);
+    expect(press({ ctrlKey: true })).toBe(false); // vẫn chặn hộp của trình duyệt
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+  it("gỡ khỏi trang thì thôi nghe phím; lý do khóa Lưu hiện cạnh nút", () => {
+    const save = vi.fn();
+    const { unmount } = render(<SaveBar dirty blockedReason="2 ô cần sửa" onSave={save} />);
+    expect(screen.getByText("2 ô cần sửa")).toBeTruthy();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true }));
+    expect(save).not.toHaveBeenCalled(); // đang bị khóa lý do
+    unmount();
+    expect(document.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, cancelable: true }))).toBe(
+      true,
+    );
+  });
+});
+
+describe("Steps", () => {
+  it("bước xong có ✓, bước hiện tại aria-current=step, bước sau chỉ có số; trình đọc nghe trạng thái", () => {
+    render(<Steps label="Tiến trình đơn" steps={["Tạo đơn", "Xác nhận", "Gửi hãng", "Giao xong"]} current={1} />);
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(4);
+    expect(items[0]?.textContent).toContain("✓");
+    expect(items[0]?.textContent).toContain("đã xong");
+    expect(items[1]?.getAttribute("aria-current")).toBe("step");
+    expect(items[1]?.textContent).toContain("2");
+    expect(items[2]?.getAttribute("aria-current")).toBeNull();
+    expect(screen.getByRole("list", { name: "Tiến trình đơn" })).toBeTruthy();
+  });
+  it("current ngoài khoảng: -1 là chưa bắt đầu, bằng số bước là xong hết", () => {
+    const { rerender } = render(<Steps label="x" steps={["A", "B"]} current={-1} />);
+    expect(
+      screen
+        .getAllByRole("listitem")
+        .every((li) => li.getAttribute("aria-current") === null && !li.textContent.includes("✓")),
+    ).toBe(true);
+    rerender(<Steps label="x" steps={["A", "B"]} current={2} />);
+    expect(screen.getAllByRole("listitem").every((li) => li.textContent.includes("✓"))).toBe(true);
+  });
+});
