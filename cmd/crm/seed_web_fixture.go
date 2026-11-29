@@ -21,6 +21,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/platform/config"
+	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/metrics"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/realtime"
@@ -347,15 +348,27 @@ func isSeedFixtureCommand(args []string) bool { return len(args) >= 1 && args[0]
 
 // seedFixtureExit in lỗi ra stderr và trả mã thoát: production, sai cách gọi, sai vai trò, tệp hỏng → exitConfig.
 func seedFixtureExit(err error, stderr io.Writer) int {
+	return seedCommandExit(seedFixtureCommand, err, stderr, errSeedFixtureProduction, errSeedFixtureUsage, errSeedRole, errBadFixture)
+}
+
+// seedCommandExit in lỗi của lệnh seed name ra stderr và trả mã thoát: lỗi nằm trong configErrs → exitConfig, lỗi khác →
+// exitFail, không lỗi → exitOK.
+func seedCommandExit(name string, err error, stderr io.Writer, configErrs ...error) int {
 	if err == nil {
 		return exitOK
 	}
-	_, _ = fmt.Fprintln(stderr, seedFixtureCommand+":", err)
-	if errors.Is(err, errSeedFixtureProduction) || errors.Is(err, errSeedFixtureUsage) || errors.Is(err, errSeedRole) ||
-		errors.Is(err, errBadFixture) {
+	_, _ = fmt.Fprintln(stderr, name+":", err)
+	if slices.ContainsFunc(configErrs, func(c error) bool { return errors.Is(err, c) }) {
 		return exitConfig
 	}
 	return exitFail
+}
+
+// seedModules mở bộ báo hiệu và dựng module đủ consumer cho lệnh seed (như tiến trình thật: bộ đệm web được làm mới).
+func seedModules(cfg config.Config, owner *db.DB, logger *slog.Logger) (modules, *realtime.PGHub, error) {
+	hub := realtime.NewPGHub(realtime.PGHubOptions{URL: cfg.DatabaseURL, Logger: logger})
+	mods, err := newModules(cfg, owner, hub, metrics.NewRegistry(), nil)
+	return mods, hub, err
 }
 
 // runSeedWebFixture chạy lệnh: chặn production trước mọi việc; đọc cờ; đòi vai trò migrate; đọc, kiểm tệp; rồi mới mở
@@ -398,8 +411,7 @@ func runSeedWebFixture(ctx context.Context, cfg config.Config, args []string, st
 	if err != nil {
 		return fmt.Errorf("nạp nhân viên ghi audit: %w", err)
 	}
-	hub := realtime.NewPGHub(realtime.PGHubOptions{URL: cfg.DatabaseURL, Logger: logger})
-	mods, err := newModules(cfg, owner, hub, metrics.NewRegistry(), nil)
+	mods, hub, err := seedModules(cfg, owner, logger)
 	if err != nil {
 		return err
 	}

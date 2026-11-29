@@ -391,7 +391,7 @@ func runOneOffCommand(ctx context.Context, cfg config.Config, args []string, get
 		return nhanhImportExit(runNhanhImportProducts(ctx, cfg, args[1:], getenv, stdout, logger), stderr)
 	}
 	if isSeedStagingCommand(args) {
-		return seedStagingExit(runSeedStaging(ctx, cfg, args[1:]), stderr)
+		return seedStagingExit(runSeedStaging(ctx, cfg, args[1:], stdout, logger), stderr)
 	}
 	if isNhanhImportCustomersCommand(args) {
 		return nhanhCustomersExit(runNhanhImportCustomers(ctx, cfg, args[1:], stdout, logger), stderr)
