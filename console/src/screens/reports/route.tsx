@@ -5,6 +5,7 @@ import type { ScreenRoute } from "../../app/loadScreens";
 import { BestSellers } from "./BestSellers";
 import { CarriersReport } from "./CarriersReport";
 import { Dashboard } from "./Dashboard";
+import { DiscountsReport } from "./DiscountsReport";
 import { ExportsNavCount } from "./ExportsNavCount";
 import { InventoryReports } from "./InventoryReports";
 import { OrdersReport } from "./OrdersReport";
@@ -34,6 +35,14 @@ export const screens: readonly ScreenRoute[] = [
     permission: "report.sales.read",
     order: 30,
     element: <CarriersReport />,
+  },
+  {
+    path: "/bao-cao/chiet-khau",
+    label: "Chiết khấu",
+    group: "Báo cáo",
+    permission: "report.sales.read",
+    order: 35,
+    element: <DiscountsReport />,
   },
   {
     path: "/bao-cao/ban-chay",

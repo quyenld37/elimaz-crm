@@ -16,6 +16,7 @@ describe("route.tsx của màn Báo cáo", () => {
       ["/bao-cao/tong-quan", "Tổng quan", "Báo cáo", "report.sales.read", false, [], 10],
       ["/bao-cao/don", "Báo cáo đơn", "Báo cáo", "report.sales.read", false, [], 20],
       ["/bao-cao/van-chuyen", "Hãng vận chuyển", "Báo cáo", "report.sales.read", false, [], 30],
+      ["/bao-cao/chiet-khau", "Chiết khấu", "Báo cáo", "report.sales.read", false, [], 35],
       ["/bao-cao/ban-chay", "Bán chạy", "Báo cáo", "report.sales.read", false, [], 40],
       ["/bao-cao/ton-kho", "Tồn và xuất nhập tồn", "Báo cáo", "report.inventory.read", false, [], 50],
       ["/bao-cao/tep-xuat", "Tệp xuất", "Báo cáo", "report.sales.read", false, [], 60],

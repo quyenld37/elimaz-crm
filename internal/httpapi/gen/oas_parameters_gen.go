@@ -15264,6 +15264,9 @@ type GetSalesBestSellersParams struct {
 	Level OptGetSalesBestSellersLevel `json:",omitempty,omitzero"`
 	Basis OptGetSalesBestSellersBasis `json:",omitempty,omitzero"`
 	Limit OptInt32                    `json:",omitempty,omitzero"`
+	// Thêm available (có thể bán ở kho này) cho mỗi dòng; cần inventory.read ở kho đó
+	// (thiếu → 403) (Task 587).
+	WarehouseId OptUUID `json:",omitempty,omitzero"`
 }
 
 func unpackGetSalesBestSellersParams(packed middleware.Parameters) (params GetSalesBestSellersParams) {
@@ -15306,6 +15309,15 @@ func unpackGetSalesBestSellersParams(packed middleware.Parameters) (params GetSa
 		}
 		if v, ok := packed[key]; ok {
 			params.Limit = v.(OptInt32)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "warehouseId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.WarehouseId = v.(OptUUID)
 		}
 	}
 	return params
@@ -15578,6 +15590,47 @@ func decodeGetSalesBestSellersParams(args [0]string, argsEscaped bool, r *http.R
 			Err:  err,
 		}
 	}
+	// Decode query: warehouseId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "warehouseId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotWarehouseIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotWarehouseIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.WarehouseId.SetTo(paramsDotWarehouseIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "warehouseId",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	return params, nil
 }
 
@@ -15711,6 +15764,109 @@ func unpackGetSalesDashboardParams(packed middleware.Parameters) (params GetSale
 }
 
 func decodeGetSalesDashboardParams(args [0]string, argsEscaped bool, r *http.Request) (params GetSalesDashboardParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: from.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "from",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToDate(val)
+				if err != nil {
+					return err
+				}
+
+				params.From = c
+				return nil
+			}); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "from",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: to.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "to",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToDate(val)
+				if err != nil {
+					return err
+				}
+
+				params.To = c
+				return nil
+			}); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "to",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetSalesDiscountsReportParams is parameters of getSalesDiscountsReport operation.
+type GetSalesDiscountsReportParams struct {
+	// Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày).
+	From time.Time
+	// Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu.
+	To time.Time
+}
+
+func unpackGetSalesDiscountsReportParams(packed middleware.Parameters) (params GetSalesDiscountsReportParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "from",
+			In:   "query",
+		}
+		params.From = packed[key].(time.Time)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "to",
+			In:   "query",
+		}
+		params.To = packed[key].(time.Time)
+	}
+	return params
+}
+
+func decodeGetSalesDiscountsReportParams(args [0]string, argsEscaped bool, r *http.Request) (params GetSalesDiscountsReportParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
 	// Decode query: from.
 	if err := func() error {

@@ -218,7 +218,16 @@ func existingRefs(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, skus, code
 		refs.ExistingSKUs[v.Sku] = importer.ExistingVariant{
 			ID: v.ID, ProductID: v.ProductID, ProductCode: v.ProductCode, Version: v.Version, Barcode: v.Barcode,
 			Color: v.Color, ColorHex: v.ColorHex.String, Size: v.Size, Price: v.Price, CostPrice: v.CostPrice,
+			ProductDeleted: v.ProductDeleted,
 		}
+	}
+	deleted, err := q.ListDeletedProductCodes(ctx, store.ListDeletedProductCodesParams{SellerID: sellerID, Codes: codes})
+	if err != nil {
+		return fmt.Errorf("đọc mã mẫu đã xóa: %w", err)
+	}
+	refs.DeletedCodes = make(map[string]bool, len(deleted))
+	for _, c := range deleted {
+		refs.DeletedCodes[c] = true
 	}
 	ps, err := q.ListVariantsByProductCodes(ctx, store.ListVariantsByProductCodesParams{SellerID: sellerID, Codes: codes})
 	if err != nil {

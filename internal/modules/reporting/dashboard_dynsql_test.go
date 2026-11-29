@@ -284,7 +284,7 @@ func TestDashboard_ExplainNoSeqScan(t *testing.T) {
 	period := mustPeriod(t, "2026-03-01", "2026-03-31")
 	for _, s := range []DataScope{e.all} {
 		for name, build := range map[string]func(DataScope, Period, *sqlBuilder) (string, error){
-			"ô số": dashboardSQL, "theo ngày": dashboardDaySQL,
+			"ô số": dashboardSQL, "theo ngày": dashboardDaySQL, "theo giờ": dashboardHourSQL,
 		} {
 			b := &sqlBuilder{}
 			q, err := build(s, period, b)
@@ -339,5 +339,63 @@ func TestDashboard_Previous(t *testing.T) {
 	if r := mustDashboard(t, e, e.all, "2026-10-01", "2026-10-31"); r.Previous == nil || r.Previous.Period.FromDay != "2026-08-31" ||
 		r.Previous.Period.ToDay != "2026-09-30" {
 		t.Errorf("kỳ 31 ngày: %+v", r.Previous)
+	}
+}
+
+// Theo giờ (Task 587): kỳ một ngày có đủ 24 dòng giờ VN 0–23 (giờ không đơn là 0), tổng bằng Active; kỳ trước (hôm qua)
+// cũng có 24 dòng, tổng bằng Active của kỳ trước; mốc sát biên giờ (8:59:59 thuộc giờ 8, 23:59:59 thuộc giờ 23 của đúng
+// ngày); kỳ nhiều ngày không có ByHour.
+func TestDashboard_ByHour(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	sc := reportseed.NineOrders(e.seed, "2026-11-17")
+	v := e.seed.Variant(e.seed.Own(), "Áo D", "AOD-1")
+	for _, at := range []time.Time{
+		time.Date(2026, 11, 18, 1, 59, 59, 0, time.UTC),  // 8:59:59 ngày 18/11 giờ VN
+		time.Date(2026, 11, 18, 16, 59, 59, 0, time.UTC), // 23:59:59 ngày 18/11 giờ VN
+		time.Date(2026, 11, 18, 17, 0, 0, 0, time.UTC),   // 0:00 ngày 19/11: ngoài kỳ
+	} {
+		e.seed.Order(reportseed.OrderSpec{
+			Channel: "manual", Items: []reportseed.Item{{Variant: v, Qty: 1, Price: 100_000}},
+			History: []reportseed.Step{{To: "new", At: at}},
+		})
+	}
+	r := mustDashboard(t, e, e.all, "2026-11-18", "2026-11-18")
+	if len(r.ByHour) != 24 || r.Previous == nil || len(r.Previous.ByHour) != 24 {
+		t.Fatalf("ByHour %d dòng, kỳ trước %+v", len(r.ByHour), r.Previous)
+	}
+	sum := func(rows []HourRow) Amounts {
+		var a Amounts
+		for i, h := range rows {
+			if h.Hour != i {
+				t.Errorf("dòng %d là giờ %d", i, h.Hour)
+			}
+			a = a.add(h.Active)
+		}
+		return a
+	}
+	expectAmounts(t, "tổng theo giờ", sum(r.ByHour), r.Active)
+	expectAmounts(t, "Active 18/11", r.Active, Amounts{2, 200_000, 0})
+	expectAmounts(t, "giờ 8", r.ByHour[8].Active, Amounts{1, 100_000, 0})
+	expectAmounts(t, "giờ 23", r.ByHour[23].Active, Amounts{1, 100_000, 0})
+	expectAmounts(t, "giờ 9", r.ByHour[9].Active, Amounts{})
+	// Hôm qua (17/11): chín đơn từ 8:00, mỗi đơn cách 20 phút → giờ 8, 9, 10; tổng = Active của kỳ trước.
+	expectAmounts(t, "tổng theo giờ hôm qua", sum(r.Previous.ByHour), r.Previous.Active)
+	for h, row := range r.Previous.ByHour {
+		if (h < 8 || h > 10) && row.Active != (Amounts{}) {
+			t.Errorf("hôm qua giờ %d = %+v", h, row.Active)
+		}
+	}
+	if r.Previous.ByHour[8].Active.Orders == 0 {
+		t.Errorf("hôm qua giờ 8 không có đơn: %+v", r.Previous.ByHour)
+	}
+	// Phạm vi một Page (P1): hôm nay 0 (đơn nhập tay không Page), hôm qua chỉ 4 đơn của P1, tổng theo giờ khớp.
+	p1 := DataScope{TenantID: e.tenant, SellerID: e.all.SellerID, PageIDs: []uuid.UUID{sc.P1}}
+	if p := mustDashboard(t, e, p1, "2026-11-18", "2026-11-18"); sum(p.ByHour) != (Amounts{}) ||
+		sum(p.Previous.ByHour) != (Amounts{4, 1_150_000, 120_000}) {
+		t.Errorf("phạm vi P1: hôm nay %+v, hôm qua %+v", sum(p.ByHour), sum(p.Previous.ByHour))
+	}
+	if m := mustDashboard(t, e, e.all, "2026-11-17", "2026-11-18"); m.ByHour != nil || m.Previous.ByHour != nil {
+		t.Errorf("kỳ hai ngày có ByHour: %d, %d", len(m.ByHour), len(m.Previous.ByHour))
 	}
 }

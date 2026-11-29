@@ -15704,6 +15704,7 @@ func (*ErrorStatusCode) getReturnRes()                   {}
 func (*ErrorStatusCode) getSalesBestSellersRes()         {}
 func (*ErrorStatusCode) getSalesCarriersReportRes()      {}
 func (*ErrorStatusCode) getSalesDashboardRes()           {}
+func (*ErrorStatusCode) getSalesDiscountsReportRes()     {}
 func (*ErrorStatusCode) getSalesOrdersReportRes()        {}
 func (*ErrorStatusCode) getSalesReportFiltersRes()       {}
 func (*ErrorStatusCode) getSalesReportRunFileRes()       {}
@@ -37165,8 +37166,13 @@ type ProductListItem struct {
 	Cover     OptProductCover `json:"cover"`
 	// Số cái đã bán của mọi biến thể trong 30 ngày qua (đơn lên trong 30 ngày, trừ
 	// nháp, đã hủy, đã hoàn; luôn có từ Task 576).
-	Sold30d   OptInt64  `json:"sold30d"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	Sold30d OptInt64 `json:"sold30d"`
+	// Còn bán được theo size ở kho warehouseId (biến thể đang bán, cộng mọi màu, thứ
+	// tự theo vị trí biến thể); chỉ có khi gửi warehouseId (Task 587).
+	Sizes []ProductSizeStock `json:"sizes"`
+	// Số màu của các biến thể đang bán; chỉ có khi gửi warehouseId (Task 587).
+	ColorCount OptInt32  `json:"colorCount"`
+	UpdatedAt  time.Time `json:"updatedAt"`
 }
 
 // GetID returns the value of ID.
@@ -37227,6 +37233,16 @@ func (s *ProductListItem) GetCover() OptProductCover {
 // GetSold30d returns the value of Sold30d.
 func (s *ProductListItem) GetSold30d() OptInt64 {
 	return s.Sold30d
+}
+
+// GetSizes returns the value of Sizes.
+func (s *ProductListItem) GetSizes() []ProductSizeStock {
+	return s.Sizes
+}
+
+// GetColorCount returns the value of ColorCount.
+func (s *ProductListItem) GetColorCount() OptInt32 {
+	return s.ColorCount
 }
 
 // GetUpdatedAt returns the value of UpdatedAt.
@@ -37292,6 +37308,16 @@ func (s *ProductListItem) SetCover(val OptProductCover) {
 // SetSold30d sets the value of Sold30d.
 func (s *ProductListItem) SetSold30d(val OptInt64) {
 	s.Sold30d = val
+}
+
+// SetSizes sets the value of Sizes.
+func (s *ProductListItem) SetSizes(val []ProductSizeStock) {
+	s.Sizes = val
+}
+
+// SetColorCount sets the value of ColorCount.
+func (s *ProductListItem) SetColorCount(val OptInt32) {
+	s.ColorCount = val
 }
 
 // SetUpdatedAt sets the value of UpdatedAt.
@@ -37452,6 +37478,33 @@ func (s *ProductReadinessPage) SetNotReadyCount(val int32) {
 }
 
 func (*ProductReadinessPage) getCatalogLaunchReadinessRes() {}
+
+// Ref: #/components/schemas/ProductSizeStock
+type ProductSizeStock struct {
+	Size string `json:"size"`
+	// Có thể bán (có thể âm) ở kho của bộ lọc.
+	Available int64 `json:"available"`
+}
+
+// GetSize returns the value of Size.
+func (s *ProductSizeStock) GetSize() string {
+	return s.Size
+}
+
+// GetAvailable returns the value of Available.
+func (s *ProductSizeStock) GetAvailable() int64 {
+	return s.Available
+}
+
+// SetSize sets the value of Size.
+func (s *ProductSizeStock) SetSize(val string) {
+	s.Size = val
+}
+
+// SetAvailable sets the value of Available.
+func (s *ProductSizeStock) SetAvailable(val int64) {
+	s.Available = val
+}
 
 // Ref: #/components/schemas/ProductStatus
 type ProductStatus string
@@ -39649,8 +39702,8 @@ func (s *ReportFilterOption) SetName(val string) {
 	s.Name = val
 }
 
-// Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers; họ
-// inventory: stock, stock_movements, products; họ customers: customers.
+// Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts;
+// họ inventory: stock, stock_movements, products; họ customers: customers.
 // Ref: #/components/schemas/ReportKey
 type ReportKey string
 
@@ -39664,6 +39717,7 @@ const (
 	ReportKeyStockMovements ReportKey = "stock_movements"
 	ReportKeyProducts       ReportKey = "products"
 	ReportKeyCustomers      ReportKey = "customers"
+	ReportKeyDiscounts      ReportKey = "discounts"
 )
 
 // AllValues returns all ReportKey values.
@@ -39678,6 +39732,7 @@ func (ReportKey) AllValues() []ReportKey {
 		ReportKeyStockMovements,
 		ReportKeyProducts,
 		ReportKeyCustomers,
+		ReportKeyDiscounts,
 	}
 }
 
@@ -39701,6 +39756,8 @@ func (s ReportKey) MarshalText() ([]byte, error) {
 	case ReportKeyProducts:
 		return []byte(s), nil
 	case ReportKeyCustomers:
+		return []byte(s), nil
+	case ReportKeyDiscounts:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -39736,6 +39793,9 @@ func (s *ReportKey) UnmarshalText(data []byte) error {
 		return nil
 	case ReportKeyCustomers:
 		*s = ReportKeyCustomers
+		return nil
+	case ReportKeyDiscounts:
+		*s = ReportKeyDiscounts
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -41479,15 +41539,20 @@ func (s *RunInBackgroundStatus) UnmarshalText(data []byte) error {
 type SalesBestSellerRow struct {
 	ProductId uuid.UUID `json:"productId"`
 	// Không có ở mức product.
-	VariantId        OptUUID     `json:"variantId"`
-	Sku              OptString   `json:"sku"`
-	Name             string      `json:"name"`
-	Color            OptString   `json:"color"`
-	Size             OptString   `json:"size"`
-	Quantity         ReportCount `json:"quantity"`
-	Orders           ReportCount `json:"orders"`
-	GoodsAmount      Money       `json:"goodsAmount"`
-	ReturnedQuantity ReportCount `json:"returnedQuantity"`
+	VariantId        OptUUID         `json:"variantId"`
+	Sku              OptString       `json:"sku"`
+	Name             string          `json:"name"`
+	Color            OptString       `json:"color"`
+	Size             OptString       `json:"size"`
+	Quantity         ReportCount     `json:"quantity"`
+	Orders           ReportCount     `json:"orders"`
+	GoodsAmount      Money           `json:"goodsAmount"`
+	ReturnedQuantity ReportCount     `json:"returnedQuantity"`
+	Cover            OptProductCover `json:"cover"`
+	// Có thể bán ở kho warehouseId (có thể âm): biến thể ở mức sku, tổng mọi biến
+	// thể (như available của listProducts) ở mức product; chỉ khi gửi warehouseId và xem
+	// tại chỗ (Task 587).
+	Available OptInt64 `json:"available"`
 }
 
 // GetProductId returns the value of ProductId.
@@ -41540,6 +41605,16 @@ func (s *SalesBestSellerRow) GetReturnedQuantity() ReportCount {
 	return s.ReturnedQuantity
 }
 
+// GetCover returns the value of Cover.
+func (s *SalesBestSellerRow) GetCover() OptProductCover {
+	return s.Cover
+}
+
+// GetAvailable returns the value of Available.
+func (s *SalesBestSellerRow) GetAvailable() OptInt64 {
+	return s.Available
+}
+
 // SetProductId sets the value of ProductId.
 func (s *SalesBestSellerRow) SetProductId(val uuid.UUID) {
 	s.ProductId = val
@@ -41588,6 +41663,16 @@ func (s *SalesBestSellerRow) SetGoodsAmount(val Money) {
 // SetReturnedQuantity sets the value of ReturnedQuantity.
 func (s *SalesBestSellerRow) SetReturnedQuantity(val ReportCount) {
 	s.ReturnedQuantity = val
+}
+
+// SetCover sets the value of Cover.
+func (s *SalesBestSellerRow) SetCover(val OptProductCover) {
+	s.Cover = val
+}
+
+// SetAvailable sets the value of Available.
+func (s *SalesBestSellerRow) SetAvailable(val OptInt64) {
+	s.Available = val
 }
 
 // Ref: #/components/schemas/SalesBestSellersReport
@@ -42237,6 +42322,32 @@ func (s *SalesDashboardDayRow) SetDelivered(val ReportAmounts) {
 	s.Delivered = val
 }
 
+// Ref: #/components/schemas/SalesDashboardHourRow
+type SalesDashboardHourRow struct {
+	Hour   int32         `json:"hour"`
+	Active ReportAmounts `json:"active"`
+}
+
+// GetHour returns the value of Hour.
+func (s *SalesDashboardHourRow) GetHour() int32 {
+	return s.Hour
+}
+
+// GetActive returns the value of Active.
+func (s *SalesDashboardHourRow) GetActive() ReportAmounts {
+	return s.Active
+}
+
+// SetHour sets the value of Hour.
+func (s *SalesDashboardHourRow) SetHour(val int32) {
+	s.Hour = val
+}
+
+// SetActive sets the value of Active.
+func (s *SalesDashboardHourRow) SetActive(val ReportAmounts) {
+	s.Active = val
+}
+
 // Kỳ liền trước cùng số ngày (để so ▲▼).
 // Ref: #/components/schemas/SalesDashboardPrevious
 type SalesDashboardPrevious struct {
@@ -42247,6 +42358,8 @@ type SalesDashboardPrevious struct {
 	Delivered      ReportAmounts        `json:"delivered"`
 	Returned       ReportAmounts        `json:"returned"`
 	AvgGoodsAmount NilReportMoneyOrNull `json:"avgGoodsAmount"`
+	// Đủ 24 giờ của kỳ trước; chỉ khi kỳ một ngày (Task 587).
+	ByHour []SalesDashboardHourRow `json:"byHour"`
 }
 
 // GetPeriod returns the value of Period.
@@ -42284,6 +42397,11 @@ func (s *SalesDashboardPrevious) GetAvgGoodsAmount() NilReportMoneyOrNull {
 	return s.AvgGoodsAmount
 }
 
+// GetByHour returns the value of ByHour.
+func (s *SalesDashboardPrevious) GetByHour() []SalesDashboardHourRow {
+	return s.ByHour
+}
+
 // SetPeriod sets the value of Period.
 func (s *SalesDashboardPrevious) SetPeriod(val ReportPeriod) {
 	s.Period = val
@@ -42319,6 +42437,11 @@ func (s *SalesDashboardPrevious) SetAvgGoodsAmount(val NilReportMoneyOrNull) {
 	s.AvgGoodsAmount = val
 }
 
+// SetByHour sets the value of ByHour.
+func (s *SalesDashboardPrevious) SetByHour(val []SalesDashboardHourRow) {
+	s.ByHour = val
+}
+
 // Ref: #/components/schemas/SalesDashboardReport
 type SalesDashboardReport struct {
 	Status         SalesDashboardReportStatus `json:"status"`
@@ -42336,7 +42459,10 @@ type SalesDashboardReport struct {
 	Pending   SalesDashboardReportPending `json:"pending"`
 	ByChannel []SalesDashboardChannelRow  `json:"byChannel"`
 	// Chỉ khi kỳ dài hơn một ngày.
-	ByDay    []SalesDashboardDayRow    `json:"byDay"`
+	ByDay []SalesDashboardDayRow `json:"byDay"`
+	// Đủ 24 giờ VN (0–23) của đơn lên chưa hủy (cùng tập với active); chỉ khi kỳ
+	// một ngày (Task 587, biểu đồ doanh số theo giờ).
+	ByHour   []SalesDashboardHourRow   `json:"byHour"`
 	Previous OptSalesDashboardPrevious `json:"previous"`
 }
 
@@ -42403,6 +42529,11 @@ func (s *SalesDashboardReport) GetByChannel() []SalesDashboardChannelRow {
 // GetByDay returns the value of ByDay.
 func (s *SalesDashboardReport) GetByDay() []SalesDashboardDayRow {
 	return s.ByDay
+}
+
+// GetByHour returns the value of ByHour.
+func (s *SalesDashboardReport) GetByHour() []SalesDashboardHourRow {
+	return s.ByHour
 }
 
 // GetPrevious returns the value of Previous.
@@ -42473,6 +42604,11 @@ func (s *SalesDashboardReport) SetByChannel(val []SalesDashboardChannelRow) {
 // SetByDay sets the value of ByDay.
 func (s *SalesDashboardReport) SetByDay(val []SalesDashboardDayRow) {
 	s.ByDay = val
+}
+
+// SetByHour sets the value of ByHour.
+func (s *SalesDashboardReport) SetByHour(val []SalesDashboardHourRow) {
+	s.ByHour = val
 }
 
 // SetPrevious sets the value of Previous.
@@ -42648,6 +42784,376 @@ func NewRunInBackgroundSalesDashboardResponse(v RunInBackground) SalesDashboardR
 }
 
 func (*SalesDashboardResponse) getSalesDashboardRes() {}
+
+// Ref: #/components/schemas/SalesDiscountRow
+type SalesDiscountRow struct {
+	// Coupon: một mã giảm giá; campaign: một chiến dịch web; manual: phần giảm tay và
+	// giảm khác còn lại của đơn.
+	Kind SalesDiscountRowKind `json:"kind"`
+	// Mã giảm giá (coupon), mã chiến dịch (campaign), "manual".
+	Key string `json:"key"`
+	// Tên đợt mã, tên chiến dịch; rỗng khi chiến dịch đã xóa và ở dòng manual.
+	Name        string               `json:"name"`
+	Orders      ReportCount          `json:"orders"`
+	Goods       Money                `json:"goods"`
+	Discount    Money                `json:"discount"`
+	RateBp      NilReportRateBp      `json:"rateBp"`
+	AvgDiscount NilReportMoneyOrNull `json:"avgDiscount"`
+}
+
+// GetKind returns the value of Kind.
+func (s *SalesDiscountRow) GetKind() SalesDiscountRowKind {
+	return s.Kind
+}
+
+// GetKey returns the value of Key.
+func (s *SalesDiscountRow) GetKey() string {
+	return s.Key
+}
+
+// GetName returns the value of Name.
+func (s *SalesDiscountRow) GetName() string {
+	return s.Name
+}
+
+// GetOrders returns the value of Orders.
+func (s *SalesDiscountRow) GetOrders() ReportCount {
+	return s.Orders
+}
+
+// GetGoods returns the value of Goods.
+func (s *SalesDiscountRow) GetGoods() Money {
+	return s.Goods
+}
+
+// GetDiscount returns the value of Discount.
+func (s *SalesDiscountRow) GetDiscount() Money {
+	return s.Discount
+}
+
+// GetRateBp returns the value of RateBp.
+func (s *SalesDiscountRow) GetRateBp() NilReportRateBp {
+	return s.RateBp
+}
+
+// GetAvgDiscount returns the value of AvgDiscount.
+func (s *SalesDiscountRow) GetAvgDiscount() NilReportMoneyOrNull {
+	return s.AvgDiscount
+}
+
+// SetKind sets the value of Kind.
+func (s *SalesDiscountRow) SetKind(val SalesDiscountRowKind) {
+	s.Kind = val
+}
+
+// SetKey sets the value of Key.
+func (s *SalesDiscountRow) SetKey(val string) {
+	s.Key = val
+}
+
+// SetName sets the value of Name.
+func (s *SalesDiscountRow) SetName(val string) {
+	s.Name = val
+}
+
+// SetOrders sets the value of Orders.
+func (s *SalesDiscountRow) SetOrders(val ReportCount) {
+	s.Orders = val
+}
+
+// SetGoods sets the value of Goods.
+func (s *SalesDiscountRow) SetGoods(val Money) {
+	s.Goods = val
+}
+
+// SetDiscount sets the value of Discount.
+func (s *SalesDiscountRow) SetDiscount(val Money) {
+	s.Discount = val
+}
+
+// SetRateBp sets the value of RateBp.
+func (s *SalesDiscountRow) SetRateBp(val NilReportRateBp) {
+	s.RateBp = val
+}
+
+// SetAvgDiscount sets the value of AvgDiscount.
+func (s *SalesDiscountRow) SetAvgDiscount(val NilReportMoneyOrNull) {
+	s.AvgDiscount = val
+}
+
+// Coupon: một mã giảm giá; campaign: một chiến dịch web; manual: phần giảm tay và
+// giảm khác còn lại của đơn.
+type SalesDiscountRowKind string
+
+const (
+	SalesDiscountRowKindCoupon   SalesDiscountRowKind = "coupon"
+	SalesDiscountRowKindCampaign SalesDiscountRowKind = "campaign"
+	SalesDiscountRowKindManual   SalesDiscountRowKind = "manual"
+)
+
+// AllValues returns all SalesDiscountRowKind values.
+func (SalesDiscountRowKind) AllValues() []SalesDiscountRowKind {
+	return []SalesDiscountRowKind{
+		SalesDiscountRowKindCoupon,
+		SalesDiscountRowKindCampaign,
+		SalesDiscountRowKindManual,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SalesDiscountRowKind) MarshalText() ([]byte, error) {
+	switch s {
+	case SalesDiscountRowKindCoupon:
+		return []byte(s), nil
+	case SalesDiscountRowKindCampaign:
+		return []byte(s), nil
+	case SalesDiscountRowKindManual:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SalesDiscountRowKind) UnmarshalText(data []byte) error {
+	switch SalesDiscountRowKind(data) {
+	case SalesDiscountRowKindCoupon:
+		*s = SalesDiscountRowKindCoupon
+		return nil
+	case SalesDiscountRowKindCampaign:
+		*s = SalesDiscountRowKindCampaign
+		return nil
+	case SalesDiscountRowKindManual:
+		*s = SalesDiscountRowKindManual
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/SalesDiscountsReport
+type SalesDiscountsReport struct {
+	Status SalesDiscountsReportStatus `json:"status"`
+	Period ReportPeriod               `json:"period"`
+	Rows   []SalesDiscountRow         `json:"rows"`
+	Totals SalesDiscountsTotals       `json:"totals"`
+}
+
+// GetStatus returns the value of Status.
+func (s *SalesDiscountsReport) GetStatus() SalesDiscountsReportStatus {
+	return s.Status
+}
+
+// GetPeriod returns the value of Period.
+func (s *SalesDiscountsReport) GetPeriod() ReportPeriod {
+	return s.Period
+}
+
+// GetRows returns the value of Rows.
+func (s *SalesDiscountsReport) GetRows() []SalesDiscountRow {
+	return s.Rows
+}
+
+// GetTotals returns the value of Totals.
+func (s *SalesDiscountsReport) GetTotals() SalesDiscountsTotals {
+	return s.Totals
+}
+
+// SetStatus sets the value of Status.
+func (s *SalesDiscountsReport) SetStatus(val SalesDiscountsReportStatus) {
+	s.Status = val
+}
+
+// SetPeriod sets the value of Period.
+func (s *SalesDiscountsReport) SetPeriod(val ReportPeriod) {
+	s.Period = val
+}
+
+// SetRows sets the value of Rows.
+func (s *SalesDiscountsReport) SetRows(val []SalesDiscountRow) {
+	s.Rows = val
+}
+
+// SetTotals sets the value of Totals.
+func (s *SalesDiscountsReport) SetTotals(val SalesDiscountsTotals) {
+	s.Totals = val
+}
+
+// Ref: #/components/schemas/SalesDiscountsReportResponse
+// SalesDiscountsReportResponse represents sum type.
+type SalesDiscountsReportResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 SalesDiscountsReportResponseType
+	SalesDiscountsReport SalesDiscountsReport
+	RunInBackground      RunInBackground
+}
+
+// SalesDiscountsReportResponseType is oneOf type of SalesDiscountsReportResponse.
+type SalesDiscountsReportResponseType string
+
+// Possible values for SalesDiscountsReportResponseType.
+const (
+	SalesDiscountsReportSalesDiscountsReportResponse SalesDiscountsReportResponseType = "ready"
+	RunInBackgroundSalesDiscountsReportResponse      SalesDiscountsReportResponseType = "run_in_background"
+)
+
+// IsSalesDiscountsReport reports whether SalesDiscountsReportResponse is SalesDiscountsReport.
+func (s SalesDiscountsReportResponse) IsSalesDiscountsReport() bool {
+	return s.Type == SalesDiscountsReportSalesDiscountsReportResponse
+}
+
+// IsRunInBackground reports whether SalesDiscountsReportResponse is RunInBackground.
+func (s SalesDiscountsReportResponse) IsRunInBackground() bool {
+	return s.Type == RunInBackgroundSalesDiscountsReportResponse
+}
+
+// SetSalesDiscountsReport sets SalesDiscountsReportResponse to SalesDiscountsReport.
+func (s *SalesDiscountsReportResponse) SetSalesDiscountsReport(v SalesDiscountsReport) {
+	s.Type = SalesDiscountsReportSalesDiscountsReportResponse
+	s.SalesDiscountsReport = v
+}
+
+// GetSalesDiscountsReport returns SalesDiscountsReport and true boolean if SalesDiscountsReportResponse is SalesDiscountsReport.
+func (s SalesDiscountsReportResponse) GetSalesDiscountsReport() (v SalesDiscountsReport, ok bool) {
+	if !s.IsSalesDiscountsReport() {
+		return v, false
+	}
+	return s.SalesDiscountsReport, true
+}
+
+// NewSalesDiscountsReportSalesDiscountsReportResponse returns new SalesDiscountsReportResponse from SalesDiscountsReport.
+func NewSalesDiscountsReportSalesDiscountsReportResponse(v SalesDiscountsReport) SalesDiscountsReportResponse {
+	var s SalesDiscountsReportResponse
+	s.SetSalesDiscountsReport(v)
+	return s
+}
+
+// SetRunInBackground sets SalesDiscountsReportResponse to RunInBackground.
+func (s *SalesDiscountsReportResponse) SetRunInBackground(v RunInBackground) {
+	s.Type = RunInBackgroundSalesDiscountsReportResponse
+	s.RunInBackground = v
+}
+
+// GetRunInBackground returns RunInBackground and true boolean if SalesDiscountsReportResponse is RunInBackground.
+func (s SalesDiscountsReportResponse) GetRunInBackground() (v RunInBackground, ok bool) {
+	if !s.IsRunInBackground() {
+		return v, false
+	}
+	return s.RunInBackground, true
+}
+
+// NewRunInBackgroundSalesDiscountsReportResponse returns new SalesDiscountsReportResponse from RunInBackground.
+func NewRunInBackgroundSalesDiscountsReportResponse(v RunInBackground) SalesDiscountsReportResponse {
+	var s SalesDiscountsReportResponse
+	s.SetRunInBackground(v)
+	return s
+}
+
+func (*SalesDiscountsReportResponse) getSalesDiscountsReportRes() {}
+
+type SalesDiscountsReportStatus string
+
+const (
+	SalesDiscountsReportStatusReady SalesDiscountsReportStatus = "ready"
+)
+
+// AllValues returns all SalesDiscountsReportStatus values.
+func (SalesDiscountsReportStatus) AllValues() []SalesDiscountsReportStatus {
+	return []SalesDiscountsReportStatus{
+		SalesDiscountsReportStatusReady,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SalesDiscountsReportStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case SalesDiscountsReportStatusReady:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SalesDiscountsReportStatus) UnmarshalText(data []byte) error {
+	switch SalesDiscountsReportStatus(data) {
+	case SalesDiscountsReportStatusReady:
+		*s = SalesDiscountsReportStatusReady
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/SalesDiscountsTotals
+type SalesDiscountsTotals struct {
+	Orders           ReportCount          `json:"orders"`
+	DiscountedOrders ReportCount          `json:"discountedOrders"`
+	Goods            Money                `json:"goods"`
+	Discount         Money                `json:"discount"`
+	RateBp           NilReportRateBp      `json:"rateBp"`
+	AvgDiscount      NilReportMoneyOrNull `json:"avgDiscount"`
+}
+
+// GetOrders returns the value of Orders.
+func (s *SalesDiscountsTotals) GetOrders() ReportCount {
+	return s.Orders
+}
+
+// GetDiscountedOrders returns the value of DiscountedOrders.
+func (s *SalesDiscountsTotals) GetDiscountedOrders() ReportCount {
+	return s.DiscountedOrders
+}
+
+// GetGoods returns the value of Goods.
+func (s *SalesDiscountsTotals) GetGoods() Money {
+	return s.Goods
+}
+
+// GetDiscount returns the value of Discount.
+func (s *SalesDiscountsTotals) GetDiscount() Money {
+	return s.Discount
+}
+
+// GetRateBp returns the value of RateBp.
+func (s *SalesDiscountsTotals) GetRateBp() NilReportRateBp {
+	return s.RateBp
+}
+
+// GetAvgDiscount returns the value of AvgDiscount.
+func (s *SalesDiscountsTotals) GetAvgDiscount() NilReportMoneyOrNull {
+	return s.AvgDiscount
+}
+
+// SetOrders sets the value of Orders.
+func (s *SalesDiscountsTotals) SetOrders(val ReportCount) {
+	s.Orders = val
+}
+
+// SetDiscountedOrders sets the value of DiscountedOrders.
+func (s *SalesDiscountsTotals) SetDiscountedOrders(val ReportCount) {
+	s.DiscountedOrders = val
+}
+
+// SetGoods sets the value of Goods.
+func (s *SalesDiscountsTotals) SetGoods(val Money) {
+	s.Goods = val
+}
+
+// SetDiscount sets the value of Discount.
+func (s *SalesDiscountsTotals) SetDiscount(val Money) {
+	s.Discount = val
+}
+
+// SetRateBp sets the value of RateBp.
+func (s *SalesDiscountsTotals) SetRateBp(val NilReportRateBp) {
+	s.RateBp = val
+}
+
+// SetAvgDiscount sets the value of AvgDiscount.
+func (s *SalesDiscountsTotals) SetAvgDiscount(val NilReportMoneyOrNull) {
+	s.AvgDiscount = val
+}
 
 // Ref: #/components/schemas/SalesOrdersDrilldown
 type SalesOrdersDrilldown struct {

@@ -8,6 +8,7 @@ import type {
   SalesBestSellerRow,
   SalesBestSellersReport,
   SalesCarriersReport,
+  SalesDiscountsReport,
   SalesOrdersDrilldownItem,
   SalesOrdersReport,
   SalesOrdersRow,
@@ -168,6 +169,55 @@ const carrierRow = (key: string, p: Partial<SalesCarriersReport["totals"]>): Sal
 
 export const LONG_ACCOUNT = "GHN — Kho Hà Nội — tài khoản chính dùng cho đơn live tối và đơn website khu vực miền Bắc";
 
+/** Báo cáo chiết khấu (Task 578): kịch bản golden của máy chủ, tổng 130.000 / 1.100.000 = 11,81% (làm tròn xuống). */
+export const DISCOUNTS: SalesDiscountsReport = {
+  status: "ready",
+  period: { from: "2026-11-21", to: "2026-11-27" },
+  rows: [
+    {
+      kind: "coupon",
+      key: "TET10",
+      name: "Tết 10%",
+      orders: 2,
+      goods: 500000,
+      discount: 50000,
+      rateBp: 1000,
+      avgDiscount: 25000,
+    },
+    {
+      kind: "campaign",
+      key: "c-1",
+      name: "Cuối tuần",
+      orders: 2,
+      goods: 500000,
+      discount: 40000,
+      rateBp: 800,
+      avgDiscount: 20000,
+    },
+    {
+      kind: "campaign",
+      key: "c-2",
+      name: "",
+      orders: 1,
+      goods: 400000,
+      discount: 30000,
+      rateBp: 750,
+      avgDiscount: 30000,
+    },
+    {
+      kind: "manual",
+      key: "manual",
+      name: "",
+      orders: 1,
+      goods: 300000,
+      discount: 10000,
+      rateBp: 333,
+      avgDiscount: 10000,
+    },
+  ],
+  totals: { orders: 5, discountedOrders: 4, goods: 1100000, discount: 130000, rateBp: 1181, avgDiscount: 32500 },
+};
+
 /** Báo cáo hãng (mockup van-chuyen.html trạng thái A, rút gọn): GHN hai tài khoản, VTP 66,66%, Best chưa có đơn kết thúc. */
 export const CARRIERS: SalesCarriersReport = {
   status: "ready",
@@ -292,6 +342,7 @@ export interface SalesTablesFake extends ReportsFake {
   orders: (q: URLSearchParams) => unknown;
   filters: SalesReportFilters;
   carriers: unknown;
+  discounts: unknown;
   /** Mọi dòng bán chạy theo mức; trả theo limit. */
   skuRows: SalesBestSellerRow[];
   productRows: SalesBestSellerRow[];
@@ -312,6 +363,7 @@ export function fakeSales(p: Partial<SalesTablesFake> = {}): SalesTablesFake {
     orders: defaultOrders,
     filters: FILTERS,
     carriers: CARRIERS,
+    discounts: DISCOUNTS,
     skuRows: Array.from({ length: 1200 }, (_, i) => skuRow(i + 1)),
     productRows: PRODUCTS_BEST,
     cells: {
@@ -360,6 +412,12 @@ function route(f: SalesTablesFake, path: string, q: URLSearchParams): Response {
     const step = f.steps.shift();
     if (step !== undefined) return Response.json(step.body, { status: step.status });
     return reply(f.carriers);
+  }
+  if (path === "/api/v1/reports/sales/discounts") {
+    f.gets.push(`${path}?${q.toString()}`);
+    const step = f.steps.shift();
+    if (step !== undefined) return Response.json(step.body, { status: step.status });
+    return reply(f.discounts);
   }
   if (path === "/api/v1/reports/sales/best-sellers") {
     f.gets.push(`${path}?${q.toString()}`);

@@ -62,19 +62,13 @@ func carrierRowOut(r reporting.CarrierRow) gen.SalesCarrierRow {
 		InProgress: gen.ReportCount(r.InProgress), Returning: gen.ReportCount(r.Returning),
 		DeliveryFailed: gen.ReportCount(r.DeliveryFailed), Delivered: gen.ReportCount(r.Delivered),
 		Returned:      gen.ReportCount(r.Returned),
-		SuccessRateBp: gen.NilReportRateBp{Null: true},
-		FeeTotal:      gen.Money(r.FeeTotal), FeeAvg: gen.NilReportMoneyOrNull{Null: true},
+		SuccessRateBp: rateOut(r.SuccessRateBp),
+		FeeTotal:      gen.Money(r.FeeTotal), FeeAvg: moneyOrNullOut(r.FeeAvg),
 		CodTotal: gen.Money(r.CODTotal),
 	}
 	if r.CarrierAccountID != uuid.Nil {
 		out.CarrierAccountId = gen.NewOptUUID(r.CarrierAccountID)
 		out.AccountName = gen.NewOptString(r.AccountName)
-	}
-	if r.SuccessRateBp != nil {
-		out.SuccessRateBp = gen.NewNilReportRateBp(gen.ReportRateBp(*r.SuccessRateBp))
-	}
-	if r.FeeAvg != nil {
-		out.FeeAvg = gen.NewNilReportMoneyOrNull(gen.ReportMoneyOrNull(*r.FeeAvg))
 	}
 	return out
 }
