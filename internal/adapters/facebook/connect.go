@@ -3,6 +3,7 @@ package facebook
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -69,8 +70,21 @@ func (p pageReply) info() channel.PageInfo {
 // ListPages liệt kê các Page người dùng quản trị (me/accounts, theo trang, tối đa 1 000 Page), kèm quyền nhắn tin
 // (task MESSAGING) và kiểm duyệt (MODERATE); task MANAGE gồm cả hai.
 func (c *Channel) ListPages(ctx context.Context, userToken logging.Secret) ([]channel.PageInfo, error) {
-	q := url.Values{"fields": {"id,name,tasks"}, "limit": {strconv.Itoa(listPagesLimit)}}
 	var pages []channel.PageInfo
+	err := c.eachAccount(ctx, userToken, "id,name,tasks", func(p pageReply) bool {
+		pages = append(pages, p.info())
+		return true
+	})
+	if err != nil {
+		return nil, connectGraphError(err)
+	}
+	return pages, nil
+}
+
+// eachAccount đọc cạnh me/accounts của token (người dùng hay system user) theo trang (listPagesLimit Page mỗi trang,
+// tối đa listPagesMax trang), gọi fn với từng Page tới khi fn trả false hay hết trang.
+func (c *Channel) eachAccount(ctx context.Context, token logging.Secret, fields string, fn func(pageReply) bool) error {
+	q := url.Values{"fields": {fields}, "limit": {strconv.Itoa(listPagesLimit)}}
 	for range listPagesMax {
 		var out struct {
 			Data   []pageReply `json:"data"`
@@ -81,34 +95,70 @@ func (c *Channel) ListPages(ctx context.Context, userToken logging.Secret) ([]ch
 				Next string `json:"next"`
 			} `json:"paging"`
 		}
-		if _, err := c.client.Do(ctx, http.MethodGet, "me/accounts", userToken, q, nil, &out); err != nil {
-			return nil, err
+		if _, err := c.client.Do(ctx, http.MethodGet, "me/accounts", token, q, nil, &out); err != nil {
+			return err
 		}
 		for _, p := range out.Data {
-			pages = append(pages, p.info())
+			if !fn(p) {
+				return nil
+			}
 		}
 		if out.Paging.Next == "" || out.Paging.Cursors.After == "" {
-			break
+			return nil
 		}
 		q.Set("after", out.Paging.Cursors.After)
 	}
-	return pages, nil
+	return nil
 }
 
-// PageToken lấy token Page pageID bằng token người dùng hay token system user ({page-id}?fields=access_token,name,tasks).
+// PageToken lấy token Page pageID bằng token người dùng hay token system user. Quyền (tasks) chỉ có trên cạnh
+// me/accounts, không có trên node Page (Graph trả lỗi 100 khi hỏi tasks trên {page-id}, Task 543): đọc me/accounts lọc
+// đúng pageID (không có → channel.ErrPageNotAccessible), rồi đọc {page-id}?fields=access_token,name.
 func (c *Channel) PageToken(ctx context.Context, token logging.Secret, pageID string) (logging.Secret, channel.PageInfo, error) {
+	var tasks []string
+	found := false
+	err := c.eachAccount(ctx, token, "id,tasks", func(p pageReply) bool {
+		if p.ID == pageID {
+			tasks, found = p.Tasks, true
+		}
+		return !found
+	})
+	switch {
+	case notUserToken(err):
+		return "", channel.PageInfo{}, fmt.Errorf("token không phải token người dùng hay system user: %w: %w", channel.ErrPageNotAccessible, err)
+	case err != nil:
+		return "", channel.PageInfo{}, connectGraphError(err)
+	case !found:
+		return "", channel.PageInfo{}, channel.ErrPageNotAccessible
+	}
 	var out pageReply
-	q := url.Values{"fields": {"access_token,name,tasks"}}
+	q := url.Values{"fields": {"access_token,name"}}
 	if _, err := c.client.Do(ctx, http.MethodGet, pageID, token, q, nil, &out); err != nil {
-		return "", channel.PageInfo{}, err
+		return "", channel.PageInfo{}, connectGraphError(err)
 	}
 	if out.AccessToken == "" {
 		return "", channel.PageInfo{}, ErrNoToken
 	}
-	if out.ID == "" {
-		out.ID = pageID
-	}
+	out.ID, out.Tasks = pageID, tasks
 	return logging.Secret(out.AccessToken), out.info(), nil
+}
+
+// notUserToken báo lỗi me/accounts vì token không phải token người dùng hay system user (vd dán nhầm token Page vào ô
+// mã system user): Graph trả mã 100 "Tried accessing nonexisting field (accounts) on node type (Page)" — lỗi nhập
+// của người dùng, không phải lỗi tích hợp. Graph không có phụ mã riêng cho ca này nên phải đọc thông điệp.
+func notUserToken(err error) bool {
+	ge, ok := asGraphError(err)
+	return ok && ge.Code == 100 && strings.Contains(ge.Message, "nonexisting field (accounts)")
+}
+
+// connectGraphError gắn channel.ErrConnectRequestInvalid cho lỗi Graph mã 100 (trường không có, tham số sai — lỗi tích
+// hợp của CRM, Task 543), trừ phụ mã 33 (đối tượng không có hay token không đọc được: từ chối thật); lỗi khác giữ
+// nguyên. Lỗi gốc đã che token (decodeError).
+func connectGraphError(err error) error {
+	if ge, ok := asGraphError(err); ok && ge.Code == 100 && ge.Subcode != 33 {
+		return fmt.Errorf("%w: %w", channel.ErrConnectRequestInvalid, err)
+	}
+	return err
 }
 
 // Subscribe đăng ký app CRM nhận webhook của Page với fields (nil: đủ 11 trường channel.WebhookFields).

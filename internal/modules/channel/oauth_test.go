@@ -285,4 +285,18 @@ func TestConnector_Classify(t *testing.T) {
 			t.Errorf("%s: %v, muốn %v", name, err, c.want)
 		}
 	}
+	// Task 543: kênh báo CRM gọi sai (lỗi tích hợp) → ErrConnectRequestInvalid nguyên vẹn, không thành từ chối quyền,
+	// phiên sai hay lỗi tạm.
+	a.FailNext(channeltest.OpPageToken, channeltest.ErrConnectRequestInvalid)
+	_, _, err = channel.FetchPageToken(ctx, reg, "facebook", "EAAB-user-1", "1001")
+	if !errors.Is(err, channel.ErrConnectRequestInvalid) || errors.Is(err, channel.ErrPageNotAccessible) ||
+		errors.Is(err, channel.ErrConnectUnavailable) {
+		t.Errorf("FetchPageToken lỗi tích hợp: %v", err)
+	}
+	a.FailNext(channeltest.OpListPages, channeltest.ErrConnectRequestInvalid)
+	_, err = channel.ExchangeCode(ctx, reg, "facebook", "code-1")
+	if !errors.Is(err, channel.ErrConnectRequestInvalid) || errors.Is(err, channel.ErrOAuthStateInvalid) ||
+		errors.Is(err, channel.ErrConnectUnavailable) {
+		t.Errorf("ExchangeCode lỗi tích hợp: %v", err)
+	}
 }

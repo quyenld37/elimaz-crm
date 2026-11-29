@@ -3,6 +3,7 @@ package channeltest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"iter"
 	"slices"
 	"sync"
@@ -19,6 +20,9 @@ var (
 	ErrConnectAuth      = errors.New("channeltest: token hỏng")
 	ErrConnectPermanent = errors.New("channeltest: yêu cầu sai")
 	ErrConnectUnknown   = errors.New("channeltest: không rõ đã gửi chưa")
+	// ErrConnectRequestInvalid giả lỗi tích hợp (kênh báo CRM gọi sai trường, tham số): bọc
+	// channel.ErrConnectRequestInvalid như adapter thật (Task 543).
+	ErrConnectRequestInvalid = fmt.Errorf("channeltest: kênh báo yêu cầu sai: %w", channel.ErrConnectRequestInvalid)
 )
 
 // Tên thao tác của ConnectorAdapter (Call.Op, FailNext).
@@ -251,14 +255,15 @@ func (a *ConnectorAdapter) HealthCheck(_ context.Context, acc channel.ChannelAcc
 	return channel.Health{TokenValid: true, PermissionsOK: true, WebhookSubscribed: len(missing) == 0, MissingFields: missing}, nil
 }
 
-// ClassifyError xếp lỗi mẫu vào lớp: chưa gửi → not_sent_retry, token hỏng → auth, sai → permanent, khác → unknown.
+// ClassifyError xếp lỗi mẫu vào lớp: chưa gửi → not_sent_retry, token hỏng → auth, sai và lỗi tích hợp → permanent,
+// khác → unknown.
 func (*ConnectorAdapter) ClassifyError(err error) channel.ErrorClass {
 	switch {
 	case errors.Is(err, ErrConnectNotSent):
 		return channel.ErrorNotSentRetry
 	case errors.Is(err, ErrConnectAuth):
 		return channel.ErrorAuth
-	case errors.Is(err, ErrConnectPermanent):
+	case errors.Is(err, ErrConnectPermanent), errors.Is(err, ErrConnectRequestInvalid):
 		return channel.ErrorPermanent
 	}
 	return channel.ErrorUnknown

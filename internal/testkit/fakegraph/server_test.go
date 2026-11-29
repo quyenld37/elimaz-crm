@@ -314,14 +314,65 @@ func TestServer_EmitWebhookSigned(t *testing.T) {
 	}
 }
 
-// Đọc một Page bằng token người dùng quản trị (đường "mã system user" của CRM, FetchPageToken) trả token Page và vai
-// trò tasks như me/accounts; thiếu tasks thì CRM coi Page không đủ quyền nhắn, kiểm duyệt (Task 180).
-func TestServer_PageTokenWithTasks(t *testing.T) {
+// Graph thật (bài thử Meta Task 181, Graph Explorer v27): node Page không có trường tasks — hỏi tasks trên {page-id} trả
+// (#100) Tried accessing nonexisting field (tasks); không hỏi tasks thì đọc được access_token, name bằng token người
+// dùng quản trị. Vai trò tasks chỉ có trên cạnh me/accounts (Task 543).
+func TestServer_PageNodeHasNoTasks(t *testing.T) {
 	t.Parallel()
 	fg := newServer(t)
 	r := call(t, fg, http.MethodGet, pageID, userToken, url.Values{"fields": {"access_token,name,tasks"}}, nil)
-	tasks, _ := r.Body["tasks"].([]any)
-	if r.Body["access_token"] != pageToken || !slices.Contains(tasks, any("MESSAGING")) || !slices.Contains(tasks, any("MODERATE")) {
+	if r.Status != http.StatusBadRequest || errCode(r) != 100 {
+		t.Fatalf("hỏi tasks trên node Page: %+v, muốn lỗi 100", r)
+	}
+	if msg, _ := r.Body["error"].(map[string]any)["message"].(string); !strings.Contains(msg, "nonexisting field (tasks)") {
+		t.Fatalf("thông điệp = %q", msg)
+	}
+	r = call(t, fg, http.MethodGet, pageID, userToken, url.Values{"fields": {"access_token,name"}}, nil)
+	if r.Status != http.StatusOK || r.Body["access_token"] != pageToken || r.Body["name"] != "Shop thử" {
 		t.Fatalf("Page đọc bằng token người dùng: %+v", r)
+	}
+	if _, has := r.Body["tasks"]; has {
+		t.Fatalf("node Page không được có tasks: %+v", r.Body)
+	}
+}
+
+// me/accounts trả tasks của từng Page và chia trang theo limit, con trỏ after (paging.cursors.after, paging.next chỉ có
+// khi còn trang sau).
+func TestServer_MeAccountsPaging(t *testing.T) {
+	t.Parallel()
+	fg := newServer(t)
+	ids := []string{pageID}
+	for i := range 4 {
+		id := "100020" + strconv.Itoa(i)
+		fg.AddPage(fakegraph.Page{ID: id, Name: "Shop " + id, Token: "EAAB-page-x" + id})
+		ids = append(ids, id)
+	}
+	fg.AddUser(fakegraph.User{Code: "code-2", Token: "EAAB-user-2", PageIDs: ids})
+	var got []string
+	q := url.Values{"fields": {"id,tasks"}, "limit": {"2"}}
+	for range 5 {
+		r := call(t, fg, http.MethodGet, "me/accounts", "EAAB-user-2", q, nil)
+		data, _ := r.Body["data"].([]any)
+		if r.Status != http.StatusOK || len(data) == 0 || len(data) > 2 {
+			t.Fatalf("trang me/accounts: %+v", r)
+		}
+		for _, d := range data {
+			m, _ := d.(map[string]any)
+			tasks, _ := m["tasks"].([]any)
+			if !slices.Contains(tasks, any("MESSAGING")) || !slices.Contains(tasks, any("MODERATE")) {
+				t.Fatalf("Page %v thiếu tasks", m)
+			}
+			got = append(got, m["id"].(string)) //nolint:forcetypeassert // máy giả luôn trả id chuỗi
+		}
+		paging, _ := r.Body["paging"].(map[string]any)
+		next, _ := paging["next"].(string)
+		if next == "" {
+			break
+		}
+		cursors, _ := paging["cursors"].(map[string]any)
+		q.Set("after", cursors["after"].(string)) //nolint:forcetypeassert // có next thì có after
+	}
+	if !slices.Equal(got, ids) {
+		t.Fatalf("Page qua các trang = %v, muốn %v", got, ids)
 	}
 }
