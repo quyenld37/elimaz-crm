@@ -54,3 +54,11 @@ Không áp dụng cho phần lớn (chỉ console, không database, tiền, quy�
 Kết luận: ĐẠT (reviewer, 30/11, hai lượt). Lượt 1 CẦN SỬA: nút "Xác nhận điều chỉnh" (CodAdjustmentDialog) mất khóa busy sau 409 preview_stale → đã thêm `disabled={busy}`; ghi chú tệp 0 byte ở Nhập khách → thêm chặn "Tệp trống" + 1 test. Lượt 2: ĐẠT.
 Tệp reviewer đã đọc: CodAdjustmentDialog.tsx và ImportDialog.tsx (toàn tệp); diff + ký hiệu ui/ liên quan của CampaignEditor, CouponForm, FlashDialogs, TimeField, CustomerCard, RecordPaymentDialog, ImportDialog.test, MergeView, TagRuleEditor, CustomerList, customerRules(.test), opsRules, GalleryTables, ui/{Display,FilterBar,SaveBar,index,Layout.test,DateFields,FileDrop,Button,Fields}.
 CI-TASK XANH từ xa (github, run 46313099951) trước hai sửa nhỏ sau review; sau sửa: vitest khach+payments 121 qua, tsc, eslint sạch. Không có test chạy cho khóa Xác nhận sau 409 (gợi ý reviewer, không bắt buộc).
+
+## Review bổ sung (luật review màn 29/11, 30/11)
+
+Hai lượt reviewer đọc TOÀN TỆP (so với `988acb12^`). Kết luận: không có lỗi tính đúng; không sửa mã.
+- Lượt A: `screens/flash-sales/FlashDialogs.tsx`, `screens/web-campaigns/CampaignEditor.tsx`, `screens/ma-giam-gia/CouponForm.tsx`, `screens/payments/RecordPaymentDialog.tsx`, `screens/inbox/side-panel/TimeField.tsx`, `screens/inbox/side-panel/CustomerCard.tsx`, `screens/bo-component/GalleryTables.tsx` (+ `ui/DateFields.tsx`, `ui/Field.tsx`, `ui/SaveBar.tsx`).
+- Lượt B: `screens/khach/CustomerList.tsx`, `MergeView.tsx`, `TagRuleEditor.tsx`, `customerRules.ts`, `screens/ops-lists/opsRules.ts`, `ui/Display.tsx`, `ui/FilterBar.tsx`, `ui/SaveBar.tsx`, `ui/index.ts` (+ `ui/ui.css` đoạn savebar, `IconButton`).
+- Cùng lượt trước: `CodAdjustmentDialog.tsx`, `ImportDialog.tsx` (toàn tệp).
+- Ghi chú không bắt buộc: chip "Hay hoàn" (tỷ lệ ≥ 20%) và thẻ (nhãn quy tắc) chỉ khớp khi quy tắc nhãn đặt ngưỡng 20% (QĐ-603-3); `DateTimeField` giờ báo "Chưa nhập …" khi rời ô trống; `CustomerCard.tsx` có hai dòng import cùng nguồn (eslint sạch ở ci-task).
