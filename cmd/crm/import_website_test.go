@@ -580,7 +580,8 @@ func TestRun_ImportWebsiteCommandLine(t *testing.T) {
 		"carriers": {"configured": false}}`), 0o600))
 	env := map[string]string{"CRM_ROLE": "migrate", "CRM_ENV": "dev", "DATABASE_URL": appURL, "DATABASE_OWNER_URL": ownerURL}
 	noLeak := func(all string) {
-		for _, bad := range []string{"0912", "912000111", "NOIDUNG-KIN"} {
+		// "0912 000" (dạng thô) và "912000111" (mọi dạng chuẩn hóa); không dò "0912" một mình: trùng được uuid, giờ log.
+		for _, bad := range []string{"0912 000", "912000111", "NOIDUNG-KIN"} {
 			if strings.Contains(all, bad) {
 				t.Errorf("lệnh in %q: %s", bad, all)
 			}
