@@ -63,38 +63,46 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 	}
 	out := &gen.OrderPage{Items: make([]gen.OrderListItem, 0, len(rows))}
 	for _, r := range rows {
-		item := gen.OrderListItem{
-			ID: r.ID, Code: r.Code, Label: gen.OrderLabel(r.Label), Status: gen.OrderStatus(r.Status),
-			CustomerId: r.CustomerRootID, CustomerName: r.CustomerName, ShipPhone: nonEmpty(string(r.ShipPhone)),
-			GrandTotal: gen.Money(r.GrandTotal), CodAmount: gen.Money(r.CodAmount), ItemCount: int32(r.ItemCount), //nolint:gosec // tổng số lượng của một đơn
-			Channel: nonEmpty(r.Channel), CreatedAt: r.CreatedAt, DuplicateSuspect: r.DuplicateSuspect,
-		}
-		if r.PendingReason != "" {
-			item.PendingReason = gen.NewOptPendingReason(gen.PendingReason(r.PendingReason))
-		}
-		// packing_status NOT NULL (none | picking | packed): luôn có.
-		item.PackingStatus = gen.NewOptOrderListItemPackingStatus(gen.OrderListItemPackingStatus(r.PackingStatus))
-		setOpt(&item.TrafficSourceId, r.TrafficSource)
-		if r.CareBy != nil {
-			item.CareBy = gen.NewOptActor(gen.Actor{ID: *r.CareBy, Name: names[*r.CareBy]})
-		}
-		if sh := r.Shipment; sh != nil {
-			item.Shipment = gen.NewOptOrderShipmentSummary(orderShipmentOut(sh))
-		}
-		if c := r.COD; c != nil {
-			item.Cod = gen.NewOptOrderCodSummary(gen.OrderCodSummary{
-				ToCollect: gen.SignedMoney(c.ToCollect), CarrierHolding: gen.SignedMoney(c.CarrierHolding),
-				ShopReceived: gen.SignedMoney(c.ShopReceived),
-			})
-		}
-		item.LineCount = gen.NewOptInt32(int32n(lines[r.ID].LineCount))
-		item.Thumbnails = thumbnailsOut(thumbs[r.ID])
-		out.Items = append(out.Items, item)
+		out.Items = append(out.Items, orderPageItemOut(r, names, lines[r.ID], thumbs[r.ID]))
 	}
 	if next != (queries.OrderCursor{}) {
 		out.NextCursor = gen.NewOptString(order.Cursor{CreatedAt: next.CreatedAt, ID: next.ID}.String())
 	}
 	return out, nil
+}
+
+// orderPageItemOut là một dòng danh sách đơn: nhãn, hủy, đóng gói, vận đơn, COD, số dòng và ảnh món.
+func orderPageItemOut(r queries.OrderListRow, names map[uuid.UUID]string, ln queries.OrderLines, th []catalog.Image) gen.OrderListItem {
+	item := gen.OrderListItem{
+		ID: r.ID, Code: r.Code, Label: gen.OrderLabel(r.Label), Status: gen.OrderStatus(r.Status),
+		CustomerId: r.CustomerRootID, CustomerName: r.CustomerName, ShipPhone: nonEmpty(string(r.ShipPhone)),
+		GrandTotal: gen.Money(r.GrandTotal), CodAmount: gen.Money(r.CodAmount), ItemCount: int32(r.ItemCount), //nolint:gosec // tổng số lượng của một đơn
+		Channel: nonEmpty(r.Channel), CreatedAt: r.CreatedAt, DuplicateSuspect: r.DuplicateSuspect,
+	}
+	if r.PendingReason != "" {
+		item.PendingReason = gen.NewOptPendingReason(gen.PendingReason(r.PendingReason))
+	}
+	if r.CancelReason != "" {
+		item.CancelReason = gen.NewOptCancelReason(gen.CancelReason(r.CancelReason))
+	}
+	// packing_status NOT NULL (none | picking | packed): luôn có.
+	item.PackingStatus = gen.NewOptOrderListItemPackingStatus(gen.OrderListItemPackingStatus(r.PackingStatus))
+	setOpt(&item.TrafficSourceId, r.TrafficSource)
+	if r.CareBy != nil {
+		item.CareBy = gen.NewOptActor(gen.Actor{ID: *r.CareBy, Name: names[*r.CareBy]})
+	}
+	if sh := r.Shipment; sh != nil {
+		item.Shipment = gen.NewOptOrderShipmentSummary(orderShipmentOut(sh))
+	}
+	if c := r.COD; c != nil {
+		item.Cod = gen.NewOptOrderCodSummary(gen.OrderCodSummary{
+			ToCollect: gen.SignedMoney(c.ToCollect), CarrierHolding: gen.SignedMoney(c.CarrierHolding),
+			ShopReceived: gen.SignedMoney(c.ShopReceived),
+		})
+	}
+	item.LineCount = gen.NewOptInt32(int32n(ln.LineCount))
+	item.Thumbnails = thumbnailsOut(th)
+	return item
 }
 
 // readOrders chạy read trong transaction đọc của người bán mặc định sau khi giải phần tìm của danh sách đơn (q, khách:

@@ -8,6 +8,7 @@ import type {
   Grant,
   Me,
   Order,
+  OrderCounts,
   OrderDuplicate,
   OrderItem,
   OrderListItem,
@@ -19,6 +20,7 @@ import type {
   TrafficSource,
   VariantSearchHit,
 } from "../../api";
+import { LABEL_ORDER } from "./labels";
 import { screens } from "./route";
 
 export const O1 = "0195f3b2-0000-7000-8000-00000000d001";
@@ -178,6 +180,9 @@ export interface Fake {
   list: OrderListItem[];
   listNextCursor: string | undefined;
   listCalls: URLSearchParams[];
+  /** Tham số của mỗi lần đếm đơn theo nhãn (countOrders); số đếm tính từ `list` theo nhãn khi `counts` để trống. */
+  countCalls: URLSearchParams[];
+  counts: OrderCounts | undefined;
   orders: Map<string, Order>;
   getCalls: string[];
   timeline: TimelineItem[];
@@ -215,6 +220,8 @@ export function installFake(): Fake {
     list: [],
     listNextCursor: undefined,
     listCalls: [],
+    countCalls: [],
+    counts: undefined,
     orders: new Map(),
     getCalls: [],
     timeline: [],
@@ -271,6 +278,16 @@ export function installFake(): Fake {
       if (p === "/api/v1/me") {
         const me: Me = { userId: ME, email: "sale@elimaz.vn", grants: fake.grants };
         return json(me);
+      }
+      if (p === "/api/v1/orders/counts") {
+        fake.countCalls.push(q);
+        if (fake.counts !== undefined) return json(fake.counts);
+        const by = new Map<string, number>();
+        for (const o of fake.list) by.set(o.label, (by.get(o.label) ?? 0) + 1);
+        return json({
+          labels: LABEL_ORDER.map((label) => ({ label, count: by.get(label) ?? 0 })),
+          total: fake.list.length,
+        });
       }
       if (p === "/api/v1/orders") {
         fake.listCalls.push(q);

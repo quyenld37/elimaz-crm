@@ -15704,6 +15704,8 @@ components:
           $ref: "#/components/schemas/OrderStatus"
         pendingReason:
           $ref: "#/components/schemas/PendingReason"
+        cancelReason:
+          $ref: "#/components/schemas/CancelReason"
         customerId:
           type: string
           format: uuid

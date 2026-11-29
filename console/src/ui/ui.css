@@ -1224,6 +1224,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Dòng vừa đổi theo báo hiệu realtime: tô nền nhẹ vài giây (màn gắn rồi gỡ lớp này). */
+.ui-dt-flash td {
+  background: var(--soft);
+}
 .ui-dt-sel td {
   background: var(--surface);
 }

@@ -8,16 +8,20 @@ import { COUPON_REASON_MESSAGES } from "../../app/errors";
 import { QTY_TEXT } from "./receiveRules";
 import {
   CANCEL_REASON_TEXT,
-  LABEL_BAR,
   LABEL_ORDER,
   LABEL_TEXT,
+  ORDER_GROUPS,
   PENDING_REASON_TEXT,
   RETURN_KIND_TEXT,
   RETURN_STATUS_TEXT,
   STAFF_CANCEL_REASONS,
   STATUS_TEXT,
+  attentionByGroup,
+  groupCounts,
+  groupOf,
   historyReasonText,
   isAttention,
+  rowChip,
 } from "./labels";
 
 const yaml = readFileSync(join(import.meta.dirname, "../../../../openapi/openapi.yaml"), "utf8").split("\n");
@@ -75,30 +79,74 @@ describe("labels", () => {
     expect(Object.keys(LABEL_TEXT).sort()).toEqual([...GO_LABELS].sort());
   });
 
-  it("chữ nhãn theo bảng Task M2-08", () => {
+  it('chữ nhãn theo Nhanh (Task 564, N1): đơn chờ hàng là "Chờ hàng", hoàn một tên "Đang hoàn / Đã hoàn"', () => {
     expect(LABEL_TEXT.awaiting_discount_approval).toBe("Chờ duyệt giảm giá");
     expect(LABEL_TEXT.awaiting_customer).toBe("Chờ khách xác nhận");
+    expect(LABEL_TEXT.out_of_stock).toBe("Chờ hàng");
     expect(LABEL_TEXT.delivery_failed).toBe("Thất bại");
-    expect(LABEL_TEXT.returning).toBe("Đang chuyển hoàn");
+    expect(LABEL_TEXT.returning).toBe("Đang hoàn");
     expect(LABEL_TEXT.delivered).toBe("Thành công");
     expect(LABEL_TEXT.returned).toBe("Đã hoàn");
     expect(LABEL_TEXT.sending).toBe("Đang gửi hãng");
+    expect(Object.values(LABEL_TEXT)).not.toContain("Hết hàng");
   });
 
-  it("thanh nhãn theo mockup: 10 nhãn lọc được ở M2 rồi Tất cả; nhãn cần người xử lý viền đỏ", () => {
-    expect(LABEL_BAR).toEqual([
-      "draft",
-      "new",
-      "awaiting_discount_approval",
-      "awaiting_customer",
-      "out_of_stock",
-      "confirmed",
-      "cancel_requested",
-      "cancelled",
-      "delivered",
-      "returned",
+  it("6 nhóm của Nhanh phủ đủ 17 nhãn, mỗi nhãn đúng một nhóm, thứ tự Xác nhận → Hủy", () => {
+    expect(ORDER_GROUPS.map((g) => g.text)).toEqual([
+      "Xác nhận",
+      "Đóng gói",
+      "Đang chuyển",
+      "Thành công",
+      "Chuyển hoàn",
+      "Hủy",
     ]);
-    expect(GO_LABELS.filter(isAttention)).toEqual(["awaiting_discount_approval", "out_of_stock", "cancel_requested"]);
+    const all = ORDER_GROUPS.flatMap((g) => g.labels);
+    expect([...all].sort()).toEqual([...GO_LABELS].sort());
+    expect(new Set(all).size).toBe(GO_LABELS.length);
+    expect(groupOf("out_of_stock")).toBe("confirm");
+    expect(groupOf("sending")).toBe("pack");
+    expect(groupOf("delivery_failed")).toBe("ship");
+    expect(groupOf("returning")).toBe("returns");
+    expect(groupOf("cancel_requested")).toBe("cancel");
+  });
+
+  it("số đếm theo nhóm cộng đúng các nhãn; nhãn cần xử lý tô đỏ ở nhóm của nó", () => {
+    const counts = {
+      total: 0,
+      labels: GO_LABELS.map((label, i) => ({ label, count: i + 1 })),
+    };
+    const t = groupCounts(counts);
+    // draft1 new2 discount3 customer4 stock5 = 15; confirmed6 packing7 packed8 sending9 = 30; pickup10 ship11 fail12 = 33;
+    // delivered16; returning13 returned17 = 30; cancel_requested14 cancelled15 = 29.
+    expect(t).toEqual({ confirm: 15, pack: 30, ship: 33, done: 16, returns: 30, cancel: 29 });
+    expect(GO_LABELS.filter(isAttention)).toEqual([
+      "awaiting_discount_approval",
+      "out_of_stock",
+      "delivery_failed",
+      "cancel_requested",
+    ]);
+    expect(attentionByGroup(counts)).toEqual({ confirm: 8, pack: 0, ship: 12, done: 0, returns: 0, cancel: 14 });
+  });
+
+  it("chip dòng đơn: hủy theo lý do, Đang xác nhận suy ra từ người phụ trách, nhãn khác giữ nhãn", () => {
+    const by = { id: "u1", name: "Lan" };
+    expect(rowChip({ label: "cancelled", cancelReason: "customer_changed_mind" }).text).toBe("Khách hủy");
+    expect(rowChip({ label: "cancelled", cancelReason: "unreachable" }).text).toBe("Khách hủy");
+    expect(rowChip({ label: "cancelled", cancelReason: "wrong_info" }).text).toBe("Khách hủy");
+    expect(rowChip({ label: "cancelled", cancelReason: "other" }).text).toBe("Khách hủy");
+    expect(rowChip({ label: "cancelled", cancelReason: "out_of_stock" }).text).toBe("Hết hàng");
+    expect(rowChip({ label: "cancelled", cancelReason: "draft_expired" }).text).toBe("Hệ thống hủy");
+    expect(rowChip({ label: "cancelled", cancelReason: "duplicate" }).text).toBe("Hệ thống hủy");
+    expect(rowChip({ label: "cancelled" }).text).toBe("Đã hủy");
+    expect(rowChip({ label: "new", careBy: by }).text).toBe("Đang xác nhận");
+    expect(rowChip({ label: "new" }).text).toBe("Mới");
+    // Không đổi dữ liệu, chỉ suy ra: chờ duyệt / chờ hàng có người nhận vẫn giữ nhãn của chúng.
+    expect(rowChip({ label: "awaiting_discount_approval", careBy: by }).text).toBe("Chờ duyệt giảm giá");
+    expect(rowChip({ label: "out_of_stock", careBy: by }).text).toBe("Chờ hàng");
+    expect(rowChip({ label: "cancel_requested", cancelReason: "other" }).text).toBe("Đang yêu cầu hủy");
+    expect(rowChip({ label: "delivered" }).tone).toBe("success");
+    expect(rowChip({ label: "cancelled", cancelReason: "other" }).tone).toBe("off");
+    expect(rowChip({ label: "awaiting_discount_approval" }).tone).toBe("danger");
   });
 
   it("mọi giá trị của OrderStatus, PendingReason, CancelReason, ReturnKind, ReturnStatus, tình trạng nhận có chữ", () => {
@@ -136,8 +184,8 @@ describe("labels", () => {
     expect(historyReasonText("manual_discount_over_threshold")).toBe("Giảm tay vượt mức duyệt");
     expect(historyReasonText("duplicate")).toBe("Đơn trùng");
     expect(historyReasonText("discount_approved")).toBe("Đã duyệt giảm giá");
-    expect(historyReasonText("carrier_corrected")).toBe("Hãng sửa trạng thái từ Thành công sang Đang chuyển hoàn");
-    expect(historyReasonText("staff_corrected")).toBe("Nhân viên đổi Thành công sang Đang chuyển hoàn");
+    expect(historyReasonText("carrier_corrected")).toBe("Hãng sửa trạng thái từ Thành công sang Đang hoàn");
+    expect(historyReasonText("staff_corrected")).toBe("Nhân viên đổi Thành công sang Đang hoàn");
     expect(historyReasonText("la_qua")).toBeNull();
     expect(historyReasonText(undefined)).toBeNull();
   });

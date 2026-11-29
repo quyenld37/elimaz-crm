@@ -1,10 +1,23 @@
 // @vitest-environment jsdom
-// Danh sách đơn (mockup docs/mockups/m2/don-danh-sach.html, trạng thái A–C; HV14, HV15). Báo hiệu order.changed cho
-// đơn X chỉ tải lại đúng đơn X (kế hoạch M2 Task M2-28, Step 1).
+// Danh sách đơn sau khi chuyển sang src/ui (Task 564; mockup docs/mockups/ux-2911/man-chinh.html mục 3; HV5 sáu nhóm của
+// Nhanh, HV14 chọn nhiều đơn, HV15 khung chi tiết bên phải, N1 nhãn theo Nhanh). Báo hiệu order.changed cho đơn X chỉ tải
+// lại đúng đơn X (kế hoạch M2 Task M2-28, Step 1).
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onRealtimeChanged } from "../../app/queryClient";
-import { LONG_COMPANY, O1, O2, O3, installFake, listItem, order, renderAt, type Fake } from "./donTestkit";
+import {
+  LONG_COMPANY,
+  ME,
+  grantsOf,
+  O1,
+  O2,
+  O3,
+  installFake,
+  listItem,
+  order,
+  renderAt,
+  type Fake,
+} from "./donTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -18,9 +31,23 @@ beforeEach(() => {
       label: "awaiting_discount_approval",
       pendingReason: "discount_approval",
       itemCount: 64,
+      lineCount: 5,
       careBy: undefined,
+      grandTotal: 11_060_000,
+      codAmount: 11_060_000,
     }),
   ];
+  fake.orders.set(O1, order({ id: O1, code: "DH0001236", version: 7 }));
+  fake.orders.set(
+    O2,
+    order({
+      id: O2,
+      code: "DH0001235",
+      version: 4,
+      label: "awaiting_discount_approval",
+      pendingReason: "discount_approval",
+    }),
+  );
 });
 afterEach(() => {
   cleanup();
@@ -29,54 +56,114 @@ afterEach(() => {
 });
 
 const changed = (id: string) => ({ topic: "order.changed", entity: { type: "order", id } });
-const table = () => screen.getByRole("table");
+const table = () => screen.getByRole("table", { name: "Danh sách đơn" });
+const rowOf = (code: RegExp) => screen.getByRole("row", { name: code });
+const CONFIRM_LABELS = ["draft", "new", "awaiting_discount_approval", "awaiting_customer", "out_of_stock"];
 
 describe("Danh sách đơn", () => {
-  it('không lộ chữ ghi chú nội bộ của đội làm ("ở M3") ra nhân viên; vẫn giải thích nhãn viền đỏ', async () => {
+  it('không lộ chữ ghi chú nội bộ của đội làm ("ở M3") ra nhân viên', async () => {
     renderAt("/don");
     await screen.findByRole("row", { name: /DH0001236/ });
-    expect(screen.getByText(/Nhãn viền đỏ là nhãn cần người xử lý/)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/ở M\d/);
     expect(document.body.textContent).not.toMatch(/Nhãn của vận chuyển/);
   });
 
-  it("mặc định nhãn Mới, 7 ngày qua; dòng có mã, khách, SĐT, nhãn, tiền, nguồn, phụ trách, dấu Nghi trùng", async () => {
+  it("mặc định nhóm Xác nhận, 7 ngày qua; dòng có mã, khách, SĐT, chip, Thu khách (COD), phụ trách, dấu Nghi trùng", async () => {
     renderAt("/don");
     const row = await screen.findByRole("row", { name: /DH0001236/ });
     const first = fake.listCalls[0];
-    expect(first?.getAll("label")).toEqual(["new"]);
+    expect(first?.getAll("label")).toEqual(CONFIRM_LABELS);
     expect(first?.get("createdFrom")).not.toBeNull();
     expect(first?.get("limit")).toBe("50");
     expect(within(row).getByText("Nghi trùng")).toBeTruthy();
     expect(within(row).getByText("0987 654 321")).toBeTruthy();
-    expect(within(row).getAllByText("1.800.000 ₫")).toHaveLength(2);
-    expect(within(row).getByText("Zalo")).toBeTruthy();
+    // Gộp Tổng và COD thành một cột "Thu khách": số tiền và dòng nhỏ "COD" (đơn không cọc).
+    expect(within(row).getByText("1.800.000 đ")).toBeTruthy();
+    expect(within(row).getByText("COD")).toBeTruthy();
     expect(within(row).getByText("Phạm Thu Trang")).toBeTruthy();
-    const row2 = screen.getByRole("row", { name: /DH0001235/ });
+    // Đơn Mới đã có người nhận hiện "Đang xác nhận" (suy ra từ người phụ trách).
+    expect(within(row).getByText("Đang xác nhận")).toBeTruthy();
+    const row2 = rowOf(/DH0001235/);
     expect(within(row2).getByText(LONG_COMPANY)).toBeTruthy();
     expect(within(row2).getByText("Chờ duyệt giảm giá")).toBeTruthy();
     expect(within(row2).getByText("Chưa giao ai")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Mới" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(table()).getByRole("columnheader", { name: "Thu khách" })).toBeTruthy();
+    expect(within(table()).queryByRole("columnheader", { name: "COD" })).toBeNull();
   });
 
-  it("thanh nhãn không có nhãn vận chuyển (M3); bấm nhãn lọc theo nhãn; Tất cả bỏ lọc nhãn", async () => {
+  it("đơn đã cọc ghi 'Đã cọc …' dưới số Thu khách; món có ảnh nhỏ, phần dư ghi '+n'", async () => {
+    fake.list = [
+      listItem({
+        grandTotal: 1_330_000,
+        codAmount: 1_130_000,
+        lineCount: 3,
+        thumbnails: [
+          { imageId: "i1", status: "ready", variants: [{ width: 240, format: "jpeg", url: "https://img.test/a.jpg" }] },
+          { imageId: "i2", status: "lost" },
+        ],
+      }),
+    ];
+    renderAt("/don");
+    const row = await screen.findByRole("row", { name: /DH0001236/ });
+    expect(within(row).getByText("1.130.000 đ")).toBeTruthy();
+    expect(within(row).getByText("Đã cọc 200.000 đ")).toBeTruthy();
+    expect(within(row).getByText("+1")).toBeTruthy();
+    expect(within(row).getAllByRole("img").length).toBe(2);
+  });
+
+  it("6 nhóm của Nhanh có số đếm từ API đếm đơn; nhãn cần xử lý tô đỏ trong nhóm của nó", async () => {
     renderAt("/don");
     await screen.findByRole("row", { name: /DH0001236/ });
-    const bar = screen.getByRole("group", { name: "Lọc theo nhãn đơn" });
-    const names = within(bar)
-      .getAllByRole("button")
-      .map((b) => b.textContent);
-    expect(names).not.toContain("Đang chuyển");
-    expect(names).not.toContain("Chờ thu gom");
-    expect(names.at(-1)).toBe("Tất cả");
-    fireEvent.click(within(bar).getByRole("button", { name: "Đang yêu cầu hủy" }));
+    const tabs = screen.getByRole("tablist", { name: "Nhóm đơn" });
+    expect(
+      within(tabs)
+        .getAllByRole("tab")
+        .map((t) => t.textContent.replace(/\d+/gu, "").trim()),
+    ).toEqual(["Xác nhận", "Đóng gói", "Đang chuyển", "Thành công", "Chuyển hoàn", "Hủy", "Tất cả"]);
+    // 1 đơn Mới + 1 đơn chờ duyệt giảm giá = 2 ở nhóm Xác nhận; "Tất cả" = tổng.
+    expect(within(tabs).getByRole("tab", { name: /Xác nhận/ }).textContent).toContain("2");
+    expect(within(tabs).getByRole("tab", { name: /Tất cả/ }).textContent).toContain("2");
+    // Bộ lọc đang chọn được gửi cho API đếm (đếm bằng cùng bộ lọc trừ nhãn).
+    expect(fake.countCalls[0]?.get("createdFrom")).not.toBeNull();
+    expect(fake.countCalls[0]?.getAll("label")).toEqual([]);
+    // Nhãn con của nhóm đang chọn: mỗi nhãn một nút có số; nhãn cần xử lý có chữ ẩn cho trình đọc màn hình.
+    const sub = screen.getByRole("group", { name: "Nhãn trong nhóm Xác nhận" });
+    expect(within(sub).getByRole("button", { name: /Chờ duyệt giảm giá/ }).textContent).toMatch(/cần xử lý/);
+    expect(within(sub).getByRole("button", { name: /^Mới/ }).textContent).not.toMatch(/cần xử lý/);
+  });
+
+  it("bấm nhóm Hủy lọc theo 2 nhãn của nhóm, bấm nhãn con lọc đúng một nhãn, Tất cả bỏ lọc nhãn", async () => {
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    fireEvent.click(screen.getByRole("tab", { name: /^Hủy/ }));
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.getAll("label")).toEqual(["cancel_requested", "cancelled"]);
+    });
+    const sub = await screen.findByRole("group", { name: "Nhãn trong nhóm Hủy" });
+    fireEvent.click(within(sub).getByRole("button", { name: /Đang yêu cầu hủy/ }));
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.getAll("label")).toEqual(["cancel_requested"]);
     });
-    fireEvent.click(within(bar).getByRole("button", { name: "Tất cả" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Tất cả/ }));
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.getAll("label")).toEqual([]);
     });
+    expect(screen.queryByRole("group", { name: /Nhãn trong nhóm/ })).toBeNull();
+  });
+
+  it("đơn hủy hiện theo lý do (Khách hủy, Hết hàng, Hệ thống hủy); chờ hàng hiện 'Chờ hàng', không phải 'Hết hàng'", async () => {
+    fake.list = [
+      listItem({ id: O1, code: "DH0000001", label: "cancelled", status: "cancelled", cancelReason: "unreachable" }),
+      listItem({ id: O2, code: "DH0000002", label: "cancelled", status: "cancelled", cancelReason: "out_of_stock" }),
+      listItem({ id: O3, code: "DH0000003", label: "cancelled", status: "cancelled", cancelReason: "draft_expired" }),
+      listItem({ id: "x4", code: "DH0000004", label: "out_of_stock", pendingReason: "out_of_stock" }),
+    ];
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0000001/ });
+    expect(within(rowOf(/DH0000001/)).getByText("Khách hủy")).toBeTruthy();
+    expect(within(rowOf(/DH0000002/)).getByText("Hết hàng")).toBeTruthy();
+    expect(within(rowOf(/DH0000003/)).getByText("Hệ thống hủy")).toBeTruthy();
+    expect(within(rowOf(/DH0000004/)).getByText("Chờ hàng")).toBeTruthy();
   });
 
   it("báo hiệu cho đơn X đang có trong danh sách: chỉ tải lại đơn X (tìm theo mã), không tải lại cả trang", async () => {
@@ -88,14 +175,14 @@ describe("Danh sách đơn", () => {
       onRealtimeChanged(qc, changed(O1));
     });
     await waitFor(() => {
-      expect(within(screen.getByRole("row", { name: /DH0001236/ })).getByText("Đã xác nhận")).toBeTruthy();
+      expect(within(rowOf(/DH0001236/)).getByText("Đã xác nhận")).toBeTruthy();
     });
     const calls = fake.listCalls.slice(before);
     expect(calls.map((c) => c.get("q"))).toEqual(["DH0001236"]);
     expect(fake.getCalls).toEqual([]);
-    // Dòng vừa đổi tô nền (HV15); đơn kia giữ nguyên.
-    expect(screen.getByRole("row", { name: /DH0001236/ }).className).toContain("is-new");
-    expect(screen.getByRole("row", { name: /DH0001235/ }).className).not.toContain("is-new");
+    // Dòng vừa đổi tô nền (HV15 cũ); đơn kia giữ nguyên.
+    expect(rowOf(/DH0001236/).className).toContain("ui-dt-flash");
+    expect(rowOf(/DH0001235/).className).not.toContain("ui-dt-flash");
   });
 
   it("báo hiệu cho đơn không có trong danh sách: đọc đơn đó; nhãn khớp bộ lọc → tải lại danh sách, không khớp → thôi", async () => {
@@ -123,10 +210,10 @@ describe("Danh sách đơn", () => {
     expect(fake.listCalls.at(-1)?.get("q")).toBeNull();
   });
 
-  it("nhãn không có đơn: câu riêng theo nhãn; tìm không ra: nút Tìm trong mọi ngày bỏ lọc ngày", async () => {
+  it("nhóm không có đơn: câu riêng theo nhóm; tìm không ra: nút Tìm trong mọi ngày bỏ lọc ngày", async () => {
     fake.list = [];
     renderAt("/don");
-    expect(await screen.findByText('Không có đơn "Mới"')).toBeTruthy();
+    expect(await screen.findByText('Không có đơn nhóm "Xác nhận"')).toBeTruthy();
     fireEvent.change(screen.getByRole("searchbox", { name: "Tìm đơn" }), { target: { value: "DH0009999" } });
     expect(await screen.findByText("Không tìm thấy đơn nào")).toBeTruthy();
     expect(screen.getByText('Không có đơn khớp "DH0009999" trong 7 ngày qua.')).toBeTruthy();
@@ -138,27 +225,27 @@ describe("Danh sách đơn", () => {
     });
   });
 
-  it("Tải thêm 50 đơn gửi con trỏ của trang trước; hết trang thì không còn nút", async () => {
+  it("Tải thêm 50 gửi con trỏ của trang trước; hết trang thì không còn nút", async () => {
     fake.listNextCursor = "c2";
     renderAt("/don");
-    fireEvent.click(await screen.findByRole("button", { name: "Tải thêm 50 đơn" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tải thêm 50" }));
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("cursor")).toBe("c2");
     });
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "Tải thêm 50 đơn" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Tải thêm 50" })).toBeNull();
     });
   });
 
-  it("lọc nghi trùng, nguồn; số cặp đơn trùng ở nút đầu trang; bấm dòng mở chi tiết", async () => {
+  it("nút Lọc mở khung nguồn, phụ trách, ngày, nghi trùng; bộ lọc đang bật thành thẻ có × bỏ riêng; số cặp trùng ở nút đầu trang", async () => {
     fake.duplicates = [
       { order: listItem(), otherOrder: listItem({ id: O2 }), matchedBy: "phone", createdAt: "2026-11-18T07:31:00Z" },
     ];
-    fake.orders.set(O1, order());
     renderAt("/don");
     await screen.findByRole("row", { name: /DH0001236/ });
     expect(await screen.findByRole("link", { name: "Đơn trùng (1)" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Nghi trùng" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lọc" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Nghi trùng" }));
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("duplicateSuspect")).toBe("true");
     });
@@ -168,8 +255,12 @@ describe("Danh sách đơn", () => {
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.getAll("trafficSourceId")).toEqual([fake.list[0]?.trafficSourceId]);
     });
-    fireEvent.click(within(table()).getAllByRole("row")[1] ?? table());
-    expect(await screen.findByRole("heading", { name: "DH0001235" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Lọc · 2" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc Nguồn: Zalo" }));
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.getAll("trafficSourceId")).toEqual([]);
+    });
+    expect(fake.listCalls.at(-1)?.get("duplicateSuspect")).toBe("true");
   });
 
   // Review độc lập M2, D-03: màn mở qua nửa đêm (giờ Việt Nam) thì "Hôm nay" chuyển sang ngày mới ở lần tải lại kế tiếp.
@@ -178,6 +269,7 @@ describe("Danh sách đơn", () => {
     vi.setSystemTime(new Date("2026-11-19T16:59:50Z")); // 23:59:50 ngày 19/11 giờ Việt Nam
     renderAt("/don");
     await screen.findByRole("row", { name: /DH0001236/ });
+    fireEvent.click(screen.getByRole("button", { name: "Lọc" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Ngày tạo" }), { target: { value: "today" } });
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("createdFrom")).toBe("2026-11-18T17:00:00.000Z");
@@ -190,15 +282,106 @@ describe("Danh sách đơn", () => {
     });
   });
 
-  it("tự tải lại cả trang mỗi 20 giây (khi không có báo hiệu)", async () => {
+  it("tự tải lại cả trang và số đếm mỗi 20 giây (khi không có báo hiệu)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderAt("/don");
     await screen.findByRole("row", { name: /DH0001236/ });
     const before = fake.listCalls.length;
+    const countsBefore = fake.countCalls.length;
     await act(async () => {
       await vi.advanceTimersByTimeAsync(20_500);
     });
     expect(fake.listCalls.length).toBeGreaterThan(before);
+    expect(fake.countCalls.length).toBeGreaterThan(countsBefore);
     expect(fake.listCalls.at(-1)?.get("q")).toBeNull();
+  });
+});
+
+describe("Danh sách đơn: chọn nhiều đơn (HV14)", () => {
+  it("chọn 2 đơn → thanh '2 đơn đã chọn' có Xác nhận 2 đơn; máy chủ kiểm từng đơn, đơn không làm được báo lại mã và lý do", async () => {
+    fake.grants = grantsOf("order.confirm", "order.update");
+    fake.replies = [
+      { status: 200, body: order({ id: O1, status: "confirmed", label: "confirmed" }) },
+      { status: 422, body: { error: "needs_approval", request_id: "r1" } },
+    ];
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    expect(screen.queryByRole("region", { name: "Thao tác hàng loạt" })).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn đơn DH0001236" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn đơn DH0001235" }));
+    const bar = screen.getByRole("region", { name: "Thao tác hàng loạt" });
+    expect(within(bar).getByText("2 đơn đã chọn")).toBeTruthy();
+    fireEvent.click(within(bar).getByRole("button", { name: "Xác nhận 2 đơn" }));
+    // Mỗi đơn đọc version rồi xác nhận với version đó; khóa chống trùng khác nhau cho từng đơn.
+    await waitFor(() => {
+      expect(fake.writes.filter((w) => w.path.endsWith("/confirm"))).toHaveLength(2);
+    });
+    const [w1, w2] = fake.writes;
+    expect(w1?.path).toBe(`/api/v1/orders/${O1}/confirm`);
+    expect(w1?.body).toEqual({ version: 7 });
+    expect(w2?.path).toBe(`/api/v1/orders/${O2}/confirm`);
+    expect(w2?.body).toEqual({ version: 4 });
+    expect(w1?.key).not.toBeNull();
+    expect(w1?.key).not.toBe(w2?.key);
+    expect(await screen.findByText(/Đã xác nhận 1 đơn/)).toBeTruthy();
+    expect(screen.getByText(/DH0001235: /)).toBeTruthy();
+    // Đơn lỗi vẫn được chọn để làm lại; đơn xong thì bỏ chọn.
+    expect(within(screen.getByRole("region", { name: "Thao tác hàng loạt" })).getByText("1 đơn đã chọn")).toBeTruthy();
+  });
+
+  it("Giao cho… đổi người phụ trách của các đơn đã chọn bằng version đã đọc", async () => {
+    fake.grants = grantsOf("order.confirm", "order.update");
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn đơn DH0001235" }));
+    const bar = screen.getByRole("region", { name: "Thao tác hàng loạt" });
+    fireEvent.click(within(bar).getByRole("button", { name: "Giao cho…" }));
+    const dlg = await screen.findByRole("dialog", { name: "Giao cho" });
+    fireEvent.change(within(dlg).getByRole("combobox", { name: "Người phụ trách" }), { target: { value: ME } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Giao 1 đơn" }));
+    await waitFor(() => {
+      expect(fake.writes).toHaveLength(1);
+    });
+    expect(fake.writes[0]?.method).toBe("PATCH");
+    expect(fake.writes[0]?.body).toMatchObject({ version: 4 });
+    expect(fake.writes[0]?.body).toHaveProperty("careBy");
+  });
+
+  it("không có quyền order.confirm: nút Xác nhận khóa kèm lý do; Bỏ chọn xóa lựa chọn", async () => {
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn đơn DH0001236" }));
+    const bar = screen.getByRole("region", { name: "Thao tác hàng loạt" });
+    const confirm = within(bar).getByRole("button", { name: "Xác nhận 1 đơn" });
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+    expect(within(bar).getByText(/Cần quyền xác nhận đơn/)).toBeTruthy();
+    fireEvent.click(within(bar).getByRole("button", { name: "Bỏ chọn" }));
+    expect(screen.queryByRole("region", { name: "Thao tác hàng loạt" })).toBeNull();
+  });
+});
+
+describe("Danh sách đơn: khung chi tiết bên phải (HV15)", () => {
+  it("bấm mã đơn mở khung bên phải, danh sách vẫn giữ nguyên chỗ; có nút Mở trang đầy đủ", async () => {
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    fireEvent.click(within(rowOf(/DH0001236/)).getByRole("button", { name: "DH0001236" }));
+    const drawer = await screen.findByRole("dialog", { name: "DH0001236" });
+    expect(await within(drawer).findByText(LONG_COMPANY)).toBeTruthy();
+    const full = within(drawer).getByRole("link", { name: "Mở trang đầy đủ" });
+    expect(full.getAttribute("href")).toBe(`/don/${O1}`);
+    // Danh sách vẫn còn sau lưng khung, không mất bộ lọc.
+    expect(table()).toBeTruthy();
+    fireEvent.click(within(drawer).getByRole("button", { name: /Đóng/ }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "DH0001236" })).toBeNull();
+    });
+  });
+
+  it("menu ⋯ của dòng: Xem nhanh và Mở trang đầy đủ", async () => {
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    fireEvent.click(within(rowOf(/DH0001236/)).getByRole("button", { name: "Thao tác DH0001236" }));
+    expect(screen.getByRole("menuitem", { name: "Xem nhanh" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Mở trang đầy đủ" })).toBeTruthy();
   });
 });

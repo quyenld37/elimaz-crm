@@ -6,19 +6,31 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import {
+  ActionMenu,
+  Button,
+  DataTable,
+  Money,
+  Notice,
+  PageState,
+  Select,
+  TextField,
+  type DataColumn,
+  PageHeader,
+  StatusChip,
+  Steps,
+  type ActionMenuItem,
+} from "../../ui";
+import {
   addOrderNote,
-  approveOrderDiscount,
-  confirmOrder,
   getOrderTimeline,
   getReturn,
   listStaff,
-  setOrderPending,
-  updateOrder,
   type Order,
+  type OrderItem,
   type Return,
   type TimelineItem,
-  type UpdateOrderRequest,
 } from "../../api";
+import { sendAct, type Act } from "./orderActions";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -28,7 +40,7 @@ import { manualDiscountBP } from "../len-don/pricing";
 import { formatMoney } from "../products/productRules";
 import { CancelDialog } from "./CancelDialog";
 import { EditOrderDialog } from "./EditOrderDialog";
-import { FIELD_TEXT, LABEL_TEXT, PENDING_REASON_TEXT, STATUS_TEXT, historyReasonText, labelChip } from "./labels";
+import { FIELD_TEXT, PENDING_REASON_TEXT, STATUS_TEXT, historyReasonText, rowChip } from "./labels";
 import {
   ORDER_TOPIC,
   entityMeta,
@@ -51,31 +63,27 @@ import "./don.css";
 
 export const TEXT_CONFLICT = "Đơn đã thay đổi, tải lại để xem bản mới.";
 
-type Act =
-  | { kind: "approve" | "confirm"; id: string; version: number }
-  | { kind: "pending"; id: string; version: number; reason?: "awaiting_customer" }
-  | { kind: "update"; id: string; req: UpdateOrderRequest };
-
-function sendAct(key: string, a: Act): Promise<Order> {
-  const headers = { "Idempotency-Key": key };
-  const path = { id: a.id };
-  switch (a.kind) {
-    case "approve":
-      return unwrap(approveOrderDiscount({ path, body: { version: a.version }, headers }));
-    case "confirm":
-      return unwrap(confirmOrder({ path, body: { version: a.version }, headers }));
-    case "pending":
-      return unwrap(
-        setOrderPending({
-          path,
-          body: { version: a.version, ...(a.reason === undefined ? {} : { reason: a.reason }) },
-          headers,
-        }),
-      );
-    case "update":
-      return unwrap(updateOrder({ path, body: a.req, headers }));
-  }
-}
+const ITEM_COLUMNS: DataColumn<OrderItem>[] = [
+  {
+    key: "sp",
+    header: "Sản phẩm",
+    cell: (it) => (
+      <span className="sp">
+        <span className="code">{it.sku}</span>
+        <span className="nm clamp2">{it.name}</span>
+      </span>
+    ),
+  },
+  { key: "gia", header: "Đơn giá", align: "right", cell: (it) => <Money amount={it.unitPrice} /> },
+  { key: "sl", header: "SL", align: "right", cell: (it) => it.qty },
+  { key: "giam", header: "Giảm dòng", align: "right", cell: (it) => <Money amount={it.lineDiscount ?? 0} /> },
+  {
+    key: "tt",
+    header: "Thành tiền",
+    align: "right",
+    cell: (it) => <Money amount={it.netAmount + (it.allocatedOrderDiscount ?? 0)} />,
+  },
+];
 
 const timeText = (iso: string) => shortTime(iso).replace(" ", " · ");
 const percent = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
@@ -134,30 +142,19 @@ function TimelineRow({ t }: { t: TimelineItem }) {
   );
 }
 
-function ActSlot({ children, reason }: { children: ReactNode; reason?: string | null }) {
-  return (
-    <div className="act">
-      {children}
-      {reason !== undefined && reason !== null && <span className="reason">{reason}</span>}
-    </div>
-  );
-}
-
 export function OrderDetail() {
   const { id = "" } = useParams();
   const order = useOrder(id);
-  if (order.isError) {
-    return (
-      <div>
-        <p className="crumb">
-          <Link to="/don">Đơn hàng</Link>
-        </p>
-        <div className="box box-err">{errorMessage(order.error)}</div>
-      </div>
-    );
-  }
-  if (order.data === undefined) return <p className="muted">Đang tải đơn…</p>;
-  return <OrderView o={order.data} refetch={() => void order.refetch()} />;
+  return (
+    <PageState
+      query={order}
+      label="Đang tải đơn"
+      what="tải đơn"
+      notFound={{ title: "Không tìm thấy đơn", back: { label: "Về danh sách đơn", to: "/don" } }}
+    >
+      {(data) => <OrderView o={data} refetch={() => void order.refetch()} />}
+    </PageState>
+  );
 }
 
 /** Mọi phiếu trả của đơn; items null khi còn phiếu chưa đọc xong; error là lỗi đọc đầu tiên (nếu có). */
@@ -221,111 +218,73 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
   const open = st === "draft" || st === "new";
   const waitsApproval = pr === "discount_approval";
 
-  const buttons: ReactNode[] = [];
-  if (open && waitsApproval && can("order.discount.approve")) {
-    buttons.push(
-      <ActSlot key="approve">
-        <button
-          type="button"
-          className="btn btn-dark"
-          disabled={act.pending}
-          onClick={() => void run({ kind: "approve", id: o.id, version })}
-        >
-          {st === "new" ? "Duyệt giảm giá và xác nhận" : "Duyệt giảm giá"}
-        </button>
-      </ActSlot>,
-    );
-  }
   const canEdit = can("order.update") && scope !== undefined && FORM_SCOPE.some((k) => scope[k]);
-  if (canEdit) {
-    buttons.push(
-      <ActSlot key="edit">
-        <button
-          type="button"
-          className="btn btn-line"
-          onClick={() => {
-            setDialog("edit");
-          }}
-        >
-          Sửa đơn
-        </button>
-      </ActSlot>,
+  // Một nút chính theo bước đang tới; việc ít dùng (Chờ khách, Hủy đơn) vào menu "Thêm" (HV16); nút không dùng được thì
+  // không hiện trên thanh, lý do hiện cạnh mục khóa khi mở "Thêm".
+  let primary: ReactNode = null;
+  if (open && waitsApproval && can("order.discount.approve")) {
+    primary = (
+      <Button variant="primary" disabled={act.pending} onClick={() => void run({ kind: "approve", id: o.id, version })}>
+        {st === "new" ? "Duyệt giảm giá và xác nhận" : "Duyệt giảm giá"}
+      </Button>
     );
-  }
-  if (open && can("order.confirm")) {
+  } else if (open && can("order.confirm")) {
     const why = waitsApproval
       ? "Cần duyệt giảm giá trước"
       : st === "draft" && o.addressComplete !== true
         ? "Cần đủ địa chỉ giao (tỉnh, xã/phường) trước"
-        : null;
-    buttons.push(
-      <ActSlot key="confirm" reason={why}>
-        <button
-          type="button"
-          className={buttons.length === 0 ? "btn btn-dark" : "btn btn-line"}
-          disabled={why !== null || act.pending}
-          onClick={() => void run({ kind: "confirm", id: o.id, version })}
-        >
-          Xác nhận
-        </button>
-      </ActSlot>,
+        : undefined;
+    primary = (
+      <Button
+        variant="primary"
+        disabled={act.pending}
+        disabledReason={why}
+        onClick={() => void run({ kind: "confirm", id: o.id, version })}
+      >
+        Xác nhận
+      </Button>
+    );
+  } else if (st === "delivered" && can("order.return")) {
+    primary = (
+      <Button
+        variant="primary"
+        disabled={returns === null}
+        disabledReason={
+          returns !== null ? undefined : returnsError === null ? "Đang tải phiếu trả" : "Chưa đọc được phiếu trả"
+        }
+        onClick={() => {
+          setDialog("return");
+        }}
+      >
+        Tạo phiếu trả/đổi
+      </Button>
     );
   }
+  const more: ActionMenuItem[] = [];
   if (st === "new" && can("order.confirm")) {
     const waiting = pr === "awaiting_customer" || pr === "out_of_stock";
-    buttons.push(
-      <ActSlot key="pending" reason={waitsApproval ? "Đơn đang chờ duyệt giảm giá" : null}>
-        <button
-          type="button"
-          className="btn btn-line"
-          disabled={waitsApproval || act.pending}
-          onClick={() =>
-            void run(
-              waiting
-                ? { kind: "pending", id: o.id, version }
-                : { kind: "pending", id: o.id, version, reason: "awaiting_customer" },
-            )
-          }
-        >
-          {waiting ? "Bỏ chờ" : "Chờ khách"}
-        </button>
-      </ActSlot>,
-    );
+    more.push({
+      label: waiting ? "Bỏ chờ" : "Chờ khách",
+      ...(waitsApproval ? { disabledReason: "Đơn đang chờ duyệt giảm giá" } : {}),
+      onSelect: () => {
+        void run(
+          waiting
+            ? { kind: "pending", id: o.id, version }
+            : { kind: "pending", id: o.id, version, reason: "awaiting_customer" },
+        );
+      },
+    });
   }
   if ((open || st === "confirmed") && can("order.cancel")) {
-    buttons.push(
-      <ActSlot key="cancel">
-        <button
-          type="button"
-          className="btn btn-danger"
-          onClick={() => {
-            setDialog("cancel");
-          }}
-        >
-          Hủy đơn
-        </button>
-      </ActSlot>,
-    );
+    more.push({
+      label: "Hủy đơn",
+      danger: true,
+      onSelect: () => {
+        setDialog("cancel");
+      },
+    });
   }
-  if (st === "delivered" && can("order.return")) {
-    buttons.push(
-      <ActSlot
-        key="return"
-        reason={returns !== null ? null : returnsError === null ? "Đang tải phiếu trả" : "Chưa đọc được phiếu trả"}
-      >
-        <button
-          type="button"
-          className="btn btn-dark"
-          disabled={returns === null}
-          onClick={() => {
-            setDialog("return");
-          }}
-        >
-          Tạo phiếu trả/đổi
-        </button>
-      </ActSlot>,
-    );
-  }
+  const hasActions = primary !== null || canEdit || more.length > 0;
 
   const conflict = act.error instanceof ApiError && act.error.code === "version_conflict";
   const t = { subtotal: o.subtotal, lineDiscountTotal: o.lineDiscountTotal ?? 0, orderDiscount: o.orderDiscount ?? 0 };
@@ -349,6 +308,12 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
       .map((u) => ({ id: u.id, name: u.displayName })),
   ];
   const sourceOptions = sources.items.filter((s) => s.active || s.id === o.trafficSourceId);
+  const chip = rowChip({
+    label,
+    ...(o.cancelReason === undefined ? {} : { cancelReason: o.cancelReason }),
+    ...(o.careBy === undefined ? {} : { careBy: o.careBy }),
+  });
+  const steps = orderSteps(st, label, waitsApproval);
   const channel = o.channel === "manual" ? "Nhập tay" : (o.channel ?? "");
   const sub = [
     `Tạo ${timeText(o.createdAt)}${o.createdBy === undefined ? "" : ` bởi ${o.createdBy.name}`}`,
@@ -358,68 +323,59 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
 
   return (
     <div>
-      <p className="crumb">
-        <Link to="/don">Đơn hàng</Link> / {o.code}
-      </p>
-      <div className="page-h">
-        <div className="grow">
-          <div className="row">
-            <h1 className="num">{o.code}</h1>
-            <span className={labelChip(label)}>{LABEL_TEXT[label]}</span>
-            {o.duplicateSuspect === true && (
-              <Link className="chip chip-err" to="/don/trung">
-                Nghi trùng
-              </Link>
-            )}
-          </div>
-          <p className="sub">{sub.join(" · ")}</p>
-        </div>
-      </div>
-
-      <div className="card" style={{ marginBottom: 24 }}>
-        <div className="acts" role="group" aria-label="Thao tác đơn" data-ready={perms.loaded ? "true" : "false"}>
-          {buttons}
-        </div>
-        {perms.loaded && buttons.length === 0 && (
-          <p className="muted">Không còn thao tác nào cho đơn ở trạng thái này với quyền của bạn.</p>
-        )}
-        {waitsApproval && perms.loaded && !can("order.discount.approve") && (
-          <p className="reason" style={{ marginTop: 8 }}>
-            Đang chờ Chủ hoặc Quản lý duyệt giảm giá
-          </p>
-        )}
-        <p className="hint" style={{ marginTop: 8 }}>
-          Nút hiện theo trạng thái đơn và quyền của người xem; máy chủ vẫn kiểm lại.
-        </p>
-        {conflict ? (
-          <div className="box box-err" style={{ marginTop: 8 }}>
-            <b>{TEXT_CONFLICT}</b> Thao tác chưa được lưu.
-            <div className="row" style={{ marginTop: 8 }}>
-              <button
-                type="button"
-                className="btn btn-dark"
+      <PageHeader
+        title={o.code}
+        crumbs={[{ label: "Đơn hàng", to: "/don" }, { label: o.code }]}
+        actions={
+          <div role="group" aria-label="Thao tác đơn" data-ready={perms.loaded ? "true" : "false"} className="o-acts">
+            {primary}
+            {canEdit && (
+              <Button
                 onClick={() => {
-                  act.reset();
-                  refetch();
+                  setDialog("edit");
                 }}
               >
-                Tải lại đơn
-              </button>
-            </div>
+                Sửa đơn
+              </Button>
+            )}
+            {more.length > 0 && <ActionMenu label="Thêm" items={more} />}
           </div>
-        ) : (
-          act.message !== null && (
-            <div className="box box-err" style={{ marginTop: 8 }}>
-              {act.message}
-            </div>
-          )
+        }
+      />
+      <p className="o-chips">
+        <StatusChip tone={chip.tone}>{chip.text}</StatusChip>
+        {o.duplicateSuspect === true && (
+          <Link className="ui-chip ui-chip-danger" to="/don/trung">
+            Nghi trùng
+          </Link>
         )}
-        {notice !== null && (
-          <div className="box box-ok" style={{ marginTop: 8 }}>
-            {notice}
-          </div>
-        )}
-      </div>
+        <span className="small muted">{sub.join(" · ")}</span>
+      </p>
+      {steps !== null && <Steps label="Tiến trình đơn" steps={steps.names} current={steps.current} />}
+      {perms.loaded && !hasActions && (
+        <p className="muted">Không còn thao tác nào cho đơn ở trạng thái này với quyền của bạn.</p>
+      )}
+      {waitsApproval && perms.loaded && !can("order.discount.approve") && (
+        <Notice tone="warn">Đang chờ Chủ hoặc Quản lý duyệt giảm giá</Notice>
+      )}
+      {conflict ? (
+        <Notice
+          tone="err"
+          title={TEXT_CONFLICT}
+          action={{
+            label: "Tải lại đơn",
+            onClick: () => {
+              act.reset();
+              refetch();
+            },
+          }}
+        >
+          Thao tác chưa được lưu.
+        </Notice>
+      ) : (
+        act.message !== null && <Notice tone="err">{act.message}</Notice>
+      )}
+      {notice !== null && <Notice tone="ok">{notice}</Notice>}
 
       <div className="cols">
         <div className="stack">
@@ -428,43 +384,7 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
               <h2>Sản phẩm</h2>
               <span className="small muted">{`${String(items.length)} dòng · ${String(qtyTotal)} món`}</span>
             </div>
-            <div className="tbl-frame">
-              <table className="tbl ltbl">
-                <thead>
-                  <tr>
-                    <th className="c-sp">Sản phẩm</th>
-                    <th className="c-gia r">Đơn giá</th>
-                    <th className="c-sl r">SL</th>
-                    <th className="c-giam r">Giảm dòng</th>
-                    <th className="c-tt r">Thành tiền</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((it) => (
-                    <tr key={it.id}>
-                      <td className="c-sp">
-                        <div className="sp">
-                          <span className="code">{it.sku}</span>
-                          <span className="nm clamp2">{it.name}</span>
-                        </div>
-                      </td>
-                      <td data-label="Đơn giá" className="r">
-                        <span className="money">{formatMoney(it.unitPrice)}</span>
-                      </td>
-                      <td data-label="SL" className="r num">
-                        {it.qty}
-                      </td>
-                      <td data-label="Giảm dòng" className="r">
-                        <span className="money">{formatMoney(it.lineDiscount ?? 0)}</span>
-                      </td>
-                      <td data-label="Thành tiền" className="r">
-                        <span className="money">{formatMoney(it.netAmount + (it.allocatedOrderDiscount ?? 0))}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable<OrderItem> caption="Dòng sản phẩm" columns={ITEM_COLUMNS} rows={items} rowKey={(it) => it.id} />
             <div className="sum" style={{ marginTop: 12, maxWidth: 420, marginLeft: "auto" }}>
               <div className="sum-r">
                 <span>Tạm tính</span>
@@ -521,7 +441,7 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
               <span className="small muted">Ai làm, lúc nào, đổi gì</span>
             </div>
             {timeline.isError ? (
-              <div className="box box-err">{errorMessage(timeline.error)}</div>
+              <Notice tone="err">{errorMessage(timeline.error)}</Notice>
             ) : (
               <ul className="tl" aria-label="Lịch sử thao tác">
                 {(timeline.data?.items ?? []).map((x) => (
@@ -544,24 +464,17 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
               ))}
               {can("order.update") && (
                 <>
-                  <label className="field">
-                    <span className="sr">Thêm ghi chú</span>
-                    <textarea
-                      className="input"
-                      style={{ minHeight: 72 }}
-                      maxLength={2000}
-                      placeholder="Ghi chú cho người trong shop, không gửi hãng vận chuyển"
-                      value={noteText}
-                      onChange={(e) => {
-                        setNoteText(e.target.value);
-                      }}
-                    />
-                  </label>
-                  {note.message !== null && <div className="box box-err">{note.message}</div>}
+                  <TextField
+                    label="Thêm ghi chú"
+                    multiline
+                    maxLength={2000}
+                    placeholder="Ghi chú cho người trong shop, không gửi hãng vận chuyển"
+                    value={noteText}
+                    onChange={setNoteText}
+                  />
+                  {note.message !== null && <Notice tone="err">{note.message}</Notice>}
                   <div className="row" style={{ justifyContent: "flex-end" }}>
-                    <button
-                      type="button"
-                      className="btn btn-line"
+                    <Button
                       disabled={noteText.trim() === "" || note.pending}
                       onClick={() => {
                         void note.run({ id: o.id, body: noteText.trim() }).then((r) => {
@@ -572,7 +485,7 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
                       }}
                     >
                       Thêm ghi chú
-                    </button>
+                    </Button>
                   </div>
                 </>
               )}
@@ -585,9 +498,9 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
             <div className="row-between">
               <h2>Khách</h2>
               {o.customer !== undefined && (
-                <Link className="btn btn-quiet" to={`/khach/${o.customer.rootId}`}>
+                <Button variant="text" size="sm" to={`/khach/${o.customer.rootId}`}>
                   Hồ sơ
-                </Link>
+                </Button>
               )}
             </div>
             <p className="bold clamp2">{o.customer?.fullName ?? ""}</p>
@@ -652,46 +565,26 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
           <section className="card">
             <h2>Phụ trách, nguồn</h2>
             <div className="stack-sm">
-              <label className="field">
-                <span>Người phụ trách</span>
-                <span className="select-wrap">
-                  <select
-                    disabled={!canCare || act.pending}
-                    value={o.careBy?.id ?? ""}
-                    onChange={(e) => {
-                      if (e.target.value !== "")
-                        void run({ kind: "update", id: o.id, req: { version, careBy: e.target.value } });
-                    }}
-                  >
-                    {o.careBy === undefined && <option value="">Chưa giao ai</option>}
-                    {careOptions.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name}
-                      </option>
-                    ))}
-                  </select>
-                </span>
-              </label>
-              <label className="field">
-                <span>Nguồn đơn</span>
-                <span className="select-wrap">
-                  <select
-                    disabled={!canSource || act.pending}
-                    value={o.trafficSourceId ?? ""}
-                    onChange={(e) => {
-                      if (e.target.value !== "")
-                        void run({ kind: "update", id: o.id, req: { version, trafficSourceId: e.target.value } });
-                    }}
-                  >
-                    {o.trafficSourceId === undefined && <option value="">Chưa có</option>}
-                    {sourceOptions.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </span>
-              </label>
+              <Select
+                label="Người phụ trách"
+                disabled={!canCare || act.pending}
+                value={o.careBy?.id ?? ""}
+                placeholder={o.careBy === undefined ? "Chưa giao ai" : undefined}
+                onChange={(v) => {
+                  if (v !== "") void run({ kind: "update", id: o.id, req: { version, careBy: v } });
+                }}
+                options={careOptions.map((u) => ({ value: u.id, label: u.name }))}
+              />
+              <Select
+                label="Nguồn đơn"
+                disabled={!canSource || act.pending}
+                value={o.trafficSourceId ?? ""}
+                placeholder={o.trafficSourceId === undefined ? "Chưa có" : undefined}
+                onChange={(v) => {
+                  if (v !== "") void run({ kind: "update", id: o.id, req: { version, trafficSourceId: v } });
+                }}
+                options={sourceOptions.map((x) => ({ value: x.id, label: x.name }))}
+              />
               {!canStaff && canCare && (
                 <p className="hint">Chỉ người quản lý nhân viên thấy đủ danh sách; bạn có thể nhận đơn về mình.</p>
               )}
@@ -733,4 +626,21 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
       )}
     </div>
   );
+}
+
+const AFTER_CONFIRM: ReadonlySet<string> = new Set(["awaiting_pickup", "shipping", "delivery_failed", "returning"]);
+
+/** Các bước của đơn (mockup man-chinh mục 4); đơn hủy, đã hoàn không vẽ bước. current = bước đang tới. */
+export function orderSteps(
+  status: string,
+  label: string,
+  waitsApproval: boolean,
+): { names: string[]; current: number } | null {
+  if (status === "cancelled" || status === "cancel_requested" || status === "returned") return null;
+  const names = ["Tạo đơn", ...(waitsApproval ? ["Duyệt giảm giá"] : []), "Xác nhận", "Gửi hãng", "Giao xong"];
+  const confirmAt = names.indexOf("Xác nhận");
+  if (status === "delivered") return { names, current: names.length };
+  if (status === "draft" || status === "new") return { names, current: waitsApproval ? 1 : confirmAt };
+  if (AFTER_CONFIRM.has(label) || label === "sending") return { names, current: names.indexOf("Giao xong") };
+  return { names, current: names.indexOf("Gửi hãng") };
 }

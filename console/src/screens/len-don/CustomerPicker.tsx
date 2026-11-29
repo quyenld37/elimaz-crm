@@ -1,6 +1,7 @@
 // Ô tìm và chọn khách của màn Lên đơn (mockup docs/mockups/m2/len-don.html trạng thái A; HV03, HV05). Tìm bằng
 // listCustomers (mã KH, SĐT đủ hay đuôi 4 số trở lên, tên không dấu; luật ở customer.Search). Gợi ý che giữa SĐT tới khi
 // chọn. Dòng cuối "+ Khách mới" để lên đơn cho khách chưa có hồ sơ (tên, SĐT lấy từ người nhận).
+import { Button } from "../../ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useState, type RefObject } from "react";
 import { getCustomer, listCustomers, type CustomerListItem } from "../../api";
@@ -181,9 +182,9 @@ function Picked({ value, onClear }: { value: CustomerChoice; onClear: () => void
           <b>Khách mới</b>
           <p className="small muted">Tên và SĐT lấy từ người nhận ở phần Giao tới; hồ sơ tạo khi lưu đơn.</p>
         </div>
-        <button type="button" className="btn btn-quiet" onClick={onClear}>
+        <Button variant="text" onClick={onClear}>
           Đổi khách
-        </button>
+        </Button>
       </div>
     );
   }
@@ -214,9 +215,9 @@ function Picked({ value, onClear }: { value: CustomerChoice; onClear: () => void
           </p>
         )}
       </div>
-      <button type="button" className="btn btn-quiet" onClick={onClear}>
+      <Button variant="text" onClick={onClear}>
         Đổi khách
-      </button>
+      </Button>
     </div>
   );
 }

@@ -4,6 +4,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onRealtimeChanged } from "../../app/queryClient";
+import { orderSteps } from "./OrderDetail";
 import {
   CARE_ONLY,
   I1,
@@ -43,6 +44,12 @@ const ALL = [
 const CONFLICT = { status: 409, body: { error: "version_conflict", request_id: "t" } };
 const actions = () => screen.getByRole("group", { name: "Thao tác đơn" });
 
+// HV16: Chờ khách, Hủy đơn nằm trong menu "Thêm"; mở menu rồi chọn mục.
+const clickMore = (name: string) => {
+  fireEvent.click(within(actions()).getByRole("button", { name: "Thêm" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: new RegExp(name) }));
+};
+
 async function open(perms: string[] = ALL) {
   fake.grants = grantsOf(...perms);
   const r = renderAt(`/don/${O1}`);
@@ -61,11 +68,14 @@ describe("Chi tiết đơn — nút theo trạng thái và quyền", () => {
     const a = within(actions());
     expect(a.getByRole("button", { name: "Duyệt giảm giá và xác nhận" })).toBeTruthy();
     expect(a.getByRole("button", { name: "Sửa đơn" })).toBeTruthy();
-    expect(a.getByRole<HTMLButtonElement>("button", { name: "Xác nhận" }).disabled).toBe(true);
-    expect(a.getByText("Cần duyệt giảm giá trước")).toBeTruthy();
-    expect(a.getByRole<HTMLButtonElement>("button", { name: "Chờ khách" }).disabled).toBe(true);
-    expect(a.getByText("Đơn đang chờ duyệt giảm giá")).toBeTruthy();
-    expect(a.getByRole("button", { name: "Hủy đơn" })).toBeTruthy();
+    // Một nút chính theo bước đang tới: đơn chờ duyệt thì chỉ có Duyệt (không có Xác nhận song song).
+    expect(a.queryByRole("button", { name: "Xác nhận" })).toBeNull();
+    // Việc ít dùng vào "Thêm"; mục khóa nói lý do.
+    fireEvent.click(a.getByRole("button", { name: "Thêm" }));
+    expect(screen.getByRole("menuitem", { name: /Chờ khách/ }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText(/Đơn đang chờ duyệt giảm giá/)).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /Hủy đơn/ })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.click(a.getByRole("button", { name: "Duyệt giảm giá và xác nhận" }));
     await waitFor(() => {
       expect(fake.writes.at(-1)).toMatchObject({ path: `/api/v1/orders/${O1}/approve-discount`, body: { version: 3 } });
@@ -102,7 +112,7 @@ describe("Chi tiết đơn — nút theo trạng thái và quyền", () => {
     await waitFor(() => {
       expect(fake.writes.at(-1)).toMatchObject({ path: `/api/v1/orders/${O1}/confirm`, body: { version: 3 } });
     });
-    fireEvent.click(within(actions()).getByRole("button", { name: "Chờ khách" }));
+    clickMore("Chờ khách");
     await waitFor(() => {
       expect(fake.writes.at(-1)).toMatchObject({
         path: `/api/v1/orders/${O1}/pending`,
@@ -112,7 +122,7 @@ describe("Chi tiết đơn — nút theo trạng thái và quyền", () => {
     cleanup();
     fake.orders.set(O1, order({ label: "awaiting_customer", pendingReason: "awaiting_customer" }));
     await open();
-    fireEvent.click(within(actions()).getByRole("button", { name: "Bỏ chờ" }));
+    clickMore("Bỏ chờ");
     await waitFor(() => {
       expect(fake.writes.at(-1)).toMatchObject({ path: `/api/v1/orders/${O1}/pending`, body: { version: 3 } });
     });
@@ -370,7 +380,7 @@ describe("Chi tiết đơn — sửa đơn giữ mã giảm giá", () => {
 describe("Chi tiết đơn — hủy", () => {
   it("chưa gửi hãng: 5 lý do, ghi chú; gửi version, lý do, ghi chú", async () => {
     await open();
-    fireEvent.click(within(actions()).getByRole("button", { name: "Hủy đơn" }));
+    clickMore("Hủy đơn");
     const dlg = await screen.findByRole("dialog", { name: "Hủy đơn DH0001235?" });
     expect(within(dlg).getAllByRole("radio")).toHaveLength(5);
     fireEvent.click(within(dlg).getByRole("radio", { name: "Không liên lạc được" }));
@@ -387,7 +397,7 @@ describe("Chi tiết đơn — hủy", () => {
   it("đã gửi hãng: hộp Yêu cầu hủy, nút Gửi yêu cầu hủy", async () => {
     fake.orders.set(O1, order({ status: "confirmed", label: "awaiting_pickup", currentShipmentId: R1 }));
     await open();
-    fireEvent.click(within(actions()).getByRole("button", { name: "Hủy đơn" }));
+    clickMore("Hủy đơn");
     const dlg = await screen.findByRole("dialog", { name: "Yêu cầu hủy DH0001235?" });
     expect(within(dlg).getByText(/hàng chưa trả về kho cho tới khi hãng xác nhận hủy/)).toBeTruthy();
     fireEvent.click(within(dlg).getByRole("button", { name: "Gửi yêu cầu hủy" }));
@@ -434,7 +444,7 @@ describe("Chi tiết đơn — phiếu trả", () => {
     await open(["order.return"]);
     const row = await screen.findByRole("row", { name: /TH0000012/ });
     expect(within(row).getByText("Chờ nhận hàng")).toBeTruthy();
-    expect(within(row).getByText("1.240.000 ₫")).toBeTruthy();
+    expect(within(row).getByText("1.240.000 đ")).toBeTruthy();
     expect(within(row).queryByRole("button", { name: "Nhận hàng trả" })).toBeNull();
     expect(within(row).getByRole("button", { name: "Hủy phiếu" })).toBeTruthy();
     cleanup();
@@ -572,5 +582,38 @@ describe("Chi tiết đơn — thẻ khách có mức nhận/hoàn (M3 Task 134,
     const badge = await screen.findByLabelText("Nhận, hoàn của khách");
     expect(badge.textContent).toBe("Nhận 3 · Hoàn 2 (40%)Hay hoàn");
     expect(name.parentElement?.contains(badge)).toBe(true);
+  });
+});
+
+describe("Chi tiết đơn — các bước và chip (Task 564, HV16)", () => {
+  it("đơn chờ duyệt giảm giá: 5 bước, đang ở Duyệt giảm giá; chip Chờ duyệt giảm giá", async () => {
+    fake.orders.set(O1, order({ label: "awaiting_discount_approval", pendingReason: "discount_approval" }));
+    await open();
+    const steps = screen.getByRole("list", { name: "Tiến trình đơn" });
+    expect(
+      within(steps)
+        .getAllByRole("listitem")
+        .map((l) => l.textContent.replace(/[\d✓]|\(.*\)/gu, "").trim()),
+    ).toEqual(["Tạo đơn", "Duyệt giảm giá", "Xác nhận", "Gửi hãng", "Giao xong"]);
+    expect(within(steps).getByText("Duyệt giảm giá").closest("li")?.getAttribute("aria-current")).toBe("step");
+    expect(screen.getAllByText("Chờ duyệt giảm giá").length).toBeGreaterThan(0);
+  });
+
+  it("đơn hủy theo lý do hiện chip Khách hủy và không vẽ các bước", async () => {
+    fake.orders.set(O1, order({ status: "cancelled", label: "cancelled", cancelReason: "wrong_info" }));
+    await open();
+    expect(screen.getByText("Khách hủy")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Tiến trình đơn" })).toBeNull();
+  });
+
+  it("orderSteps: đơn mới → Xác nhận; đã giao hãng → Giao xong; thành công → hết bước", () => {
+    expect(orderSteps("new", "new", false)).toEqual({
+      names: ["Tạo đơn", "Xác nhận", "Gửi hãng", "Giao xong"],
+      current: 1,
+    });
+    expect(orderSteps("confirmed", "shipping", false)?.current).toBe(3);
+    expect(orderSteps("confirmed", "confirmed", false)?.current).toBe(2);
+    expect(orderSteps("delivered", "delivered", false)?.current).toBe(4);
+    expect(orderSteps("returned", "returned", false)).toBeNull();
   });
 });

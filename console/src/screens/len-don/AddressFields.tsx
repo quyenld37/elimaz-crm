@@ -1,9 +1,9 @@
 // Phần "Giao tới" của màn Lên đơn (mockup docs/mockups/m2/len-don.html trạng thái A; HV06, HV07). Địa chỉ hai cấp
 // (tỉnh, xã/phường) theo danh mục listAdminUnits. SĐT người nhận đang là SĐT của hồ sơ khác → cảnh báo "Có thể là cùng
 // một khách" kèm liên kết xem hai hồ sơ; không bao giờ tự gộp.
+import { Button } from "../../ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { Link } from "react-router";
 import { getCustomer, listAdminUnits, listCustomers } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
@@ -67,16 +67,16 @@ export function AddressFields({
       <div className="row-between">
         <h2 id={`${id}-h`}>Giao tới</h2>
         {saved.length > 0 && (
-          <button
-            type="button"
-            className="btn btn-quiet"
+          <Button
+            variant="text"
+
             aria-expanded={showSaved}
             onClick={() => {
               setShowSaved(!showSaved);
             }}
           >
             Chọn địa chỉ đã lưu ({saved.length})
-          </button>
+          </Button>
         )}
       </div>
       {showSaved && (
@@ -147,24 +147,22 @@ export function AddressFields({
                 <p className="hint">Đã chọn: vẫn tạo khách mới, không gắn số {displayPhone(phone)}.</p>
               ) : (
                 <div className="row" style={{ marginTop: 8 }}>
-                  <button
-                    type="button"
-                    className="btn btn-line"
+                  <Button
                     onClick={() => {
                       onUseCustomer({ id: other.id, code: other.code, fullName: other.fullName });
                     }}
                   >
                     Dùng hồ sơ {other.fullName}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-quiet"
+                  </Button>
+                  <Button
+                    variant="text"
+
                     onClick={() => {
                       setKeepNewFor(phone);
                     }}
                   >
                     Vẫn tạo khách mới
-                  </button>
+                  </Button>
                 </div>
               )}
             </>
@@ -177,9 +175,7 @@ export function AddressFields({
                 : "Không tự gộp."}
               {customer?.kind === "existing" && (
                 <div className="row" style={{ marginTop: 8 }}>
-                  <Link className="btn btn-line" to={`/khach/${customer.id}/gop?voi=${other.id}`}>
-                    Xem hai hồ sơ
-                  </Link>
+                  <Button to={`/khach/${customer.id}/gop?voi=${other.id}`}>Xem hai hồ sơ</Button>
                 </div>
               )}
             </>

@@ -21,7 +21,7 @@ import { useWriteAction } from "../../app/idempotency";
 import { VariantPicker, optionText } from "../len-don/VariantPicker";
 import { exchangeMoney } from "../payments/paymentRules";
 import { formatMoney } from "../products/productRules";
-import { Dialog } from "../staff/staffData";
+import { Button, DataTable, Dialog, Money, Notice, TextField, type DataColumn } from "../../ui";
 import { orderKey, timelineKey, useOrderSettings } from "./orderData";
 import { daysSince, deliveredAt, returnableLines } from "./returnRules";
 
@@ -146,26 +146,125 @@ export function ReturnDialog({
     onClose();
   };
 
+  const pickedOf = (l: (typeof lines)[number]) => {
+    const t = picked.get(l.item.id);
+    const n = t === undefined ? null : parseQty(t);
+    const ok = n !== null && n >= 1 && n <= l.remaining;
+    return { t, n, ok, valid: ok ? n : 0 };
+  };
+
+  const columns: DataColumn<(typeof lines)[number]>[] = [
+    {
+      key: "sku",
+      header: "Dòng",
+      cell: (l) => {
+        const t = picked.get(l.item.id);
+        const none = l.remaining === 0;
+        return (
+          <label className={none ? "check is-off" : "check"}>
+            <input
+              type="checkbox"
+              disabled={none}
+              checked={t !== undefined}
+              onChange={(e) => {
+                toggle(l.item.id, e.target.checked);
+              }}
+            />{" "}
+            <span>{l.item.sku}</span>
+          </label>
+        );
+      },
+    },
+    { key: "bought", header: "Đã mua", align: "right", cell: (l) => l.item.qty },
+    { key: "returned", header: "Đã/đang trả", align: "right", cell: (l) => l.returned },
+    {
+      key: "remaining",
+      header: "Còn được trả",
+      align: "right",
+      cell: (l) => (
+        <>
+          <span className="num">{l.remaining}</span>
+          {l.remaining === 0 && l.openCodes.length > 0 && (
+            <span className="xs muted wrap-any">{` Đang có phiếu ${l.openCodes.join(", ")}`}</span>
+          )}
+        </>
+      ),
+    },
+    {
+      key: "qty",
+      header: "Trả lần này",
+      cell: (l) => {
+        const { t, n, ok } = pickedOf(l);
+        if (l.remaining === 0) return <span className="muted">Đã trả hết</span>;
+        if (t === undefined) return "—";
+        return (
+          <span className="stepper">
+            <button
+              type="button"
+              className="ibtn"
+              aria-label="Bớt 1"
+              disabled={n === null || n <= 1}
+              onClick={() => {
+                setQty(l.item.id, String((n ?? 2) - 1));
+              }}
+            >
+              −
+            </button>
+            <input
+              className={ok ? "input" : "input is-err"}
+              inputMode="numeric"
+              aria-label={`Số lượng trả ${l.item.sku}`}
+              aria-invalid={!ok}
+              value={t}
+              onChange={(e) => {
+                setQty(l.item.id, e.target.value);
+              }}
+            />
+            <button
+              type="button"
+              className="ibtn"
+              aria-label="Thêm 1"
+              disabled={n === null || n >= l.remaining}
+              onClick={() => {
+                setQty(l.item.id, String((n ?? 0) + 1));
+              }}
+            >
+              +
+            </button>
+          </span>
+        );
+      },
+    },
+    {
+      key: "refund",
+      header: "Hoàn dự kiến",
+      align: "right",
+      cell: (l) => {
+        const { ok, valid } = pickedOf(l);
+        return <Money amount={ok ? l.refund(valid) : 0} />;
+      },
+    },
+  ];
+
   return (
     <Dialog
+      open
+      busy={write.pending}
       title={`Trả/đổi hàng · ${order.code}`}
-      className="dlg-wide"
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn btn-line" onClick={onClose}>
-            Quay lại
-          </button>
-          <button
-            type="button"
-            className="btn btn-dark"
-            disabled={block !== null || write.pending}
+          <Button onClick={onClose}>Quay lại</Button>
+          <Button
+            variant="primary"
+            loading={write.pending}
+            disabled={block !== null}
             onClick={() => {
               void submit();
             }}
           >
             {kind === "exchange" ? "Tạo phiếu đổi" : "Tạo phiếu trả"}
-          </button>
+          </Button>
         </>
       }
     >
@@ -189,117 +288,22 @@ export function ReturnDialog({
       </div>
       {!canExchange && <p className="hint">Đổi hàng cần quyền lên đơn ở kho của đơn này.</p>}
       {late && (
-        <div className="box box-soft">
+        <Notice tone="warn">
           {`Đơn giao thành công ${String(days)} ngày trước, quá ${String(limit)} ngày đổi trả của shop. Vẫn tạo được phiếu.`}
-        </div>
+        </Notice>
       )}
-      <div className="tbl-frame">
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th>Dòng</th>
-              <th className="r">Đã mua</th>
-              <th className="r">Đã/đang trả</th>
-              <th className="r">Còn được trả</th>
-              <th>Trả lần này</th>
-              <th className="r">Hoàn dự kiến</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((l) => {
-              const t = picked.get(l.item.id);
-              const n = t === undefined ? null : parseQty(t);
-              const ok = n !== null && n >= 1 && n <= l.remaining;
-              const none = l.remaining === 0;
-              return (
-                <tr key={l.item.id} className={none ? "is-muted" : undefined}>
-                  <td className="lead">
-                    <label className={none ? "check is-off" : "check"}>
-                      <input
-                        type="checkbox"
-                        disabled={none}
-                        checked={t !== undefined}
-                        onChange={(e) => {
-                          toggle(l.item.id, e.target.checked);
-                        }}
-                      />{" "}
-                      <span>{l.item.sku}</span>
-                    </label>
-                  </td>
-                  <td data-label="Đã mua" className="r num">
-                    {l.item.qty}
-                  </td>
-                  <td data-label="Đã/đang trả" className="r num">
-                    {l.returned}
-                  </td>
-                  <td data-label="Còn được trả" className="r">
-                    <span className="num">{l.remaining}</span>
-                    {none && l.openCodes.length > 0 && (
-                      <span className="xs muted wrap-any">{` Đang có phiếu ${l.openCodes.join(", ")}`}</span>
-                    )}
-                  </td>
-                  <td data-label="Trả lần này" className={none ? "muted" : undefined}>
-                    {none ? (
-                      "Đã trả hết"
-                    ) : t === undefined ? (
-                      "—"
-                    ) : (
-                      <span className="stepper">
-                        <button
-                          type="button"
-                          className="ibtn"
-                          aria-label="Bớt 1"
-                          disabled={n === null || n <= 1}
-                          onClick={() => {
-                            setQty(l.item.id, String((n ?? 2) - 1));
-                          }}
-                        >
-                          −
-                        </button>
-                        <input
-                          className={ok ? "input" : "input is-err"}
-                          inputMode="numeric"
-                          aria-label={`Số lượng trả ${l.item.sku}`}
-                          aria-invalid={!ok}
-                          value={t}
-                          onChange={(e) => {
-                            setQty(l.item.id, e.target.value);
-                          }}
-                        />
-                        <button
-                          type="button"
-                          className="ibtn"
-                          aria-label="Thêm 1"
-                          disabled={n === null || n >= l.remaining}
-                          onClick={() => {
-                            setQty(l.item.id, String((n ?? 0) + 1));
-                          }}
-                        >
-                          +
-                        </button>
-                      </span>
-                    )}
-                  </td>
-                  <td data-label="Hoàn dự kiến" className="r">
-                    <span className="money">{formatMoney(ok ? l.refund(n) : 0)}</span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <DataTable<(typeof lines)[number]> caption="Dòng trả" columns={columns} rows={lines} rowKey={(l) => l.item.id} />
       {bad !== undefined && <p className="field-err">{block}</p>}
       <p className="small">
         Hoàn dự kiến chia theo giá sau giảm của từng món; món cuối của dòng nhận phần lẻ (&quot;Đã/đang trả&quot; tính
         cả phiếu đang mở). Tổng: <span className="money">{formatMoney(total)}</span>.
       </p>
       {chosen.length > 0 && bad === undefined && (
-        <div className="box box-soft small">
+        <Notice tone="info">
           {kind === "exchange"
             ? "Tạo phiếu là đã duyệt. Tồn chưa tăng: kho bấm nhận món trả thì tồn mới tăng; tiền món trả cấn trừ vào đơn mới."
             : `Tạo phiếu là đã duyệt. Tồn chưa tăng, chưa hoàn tiền: kho bấm nhận hàng thì tồn mới tăng và mở nghĩa vụ hoàn ${formatMoney(total)} cho kế toán chi.`}
-        </div>
+        </Notice>
       )}
       {kind === "exchange" && (
         <div className="stack-sm">
@@ -312,15 +316,15 @@ export function ReturnDialog({
               {swaps.map((s) => (
                 <li key={s.variantId}>
                   <span>{`${s.sku} × ${String(s.qty)}`}</span>
-                  <button
-                    type="button"
-                    className="btn btn-quiet"
+                  <Button
+                    variant="text"
+                    size="sm"
                     onClick={() => {
                       setSwaps((ss) => ss.filter((x) => x.variantId !== s.variantId));
                     }}
                   >
                     Bỏ
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -329,18 +333,8 @@ export function ReturnDialog({
           <p className="hint">Đơn đổi cùng khách, giao tới địa chỉ của đơn này, không dùng mã giảm giá.</p>
         </div>
       )}
-      <label className="field">
-        <span>Lý do trả</span>
-        <input
-          className="input"
-          maxLength={500}
-          value={reason}
-          onChange={(e) => {
-            setReason(e.target.value);
-          }}
-        />
-      </label>
-      {write.message !== null && <div className="box box-err">{write.message}</div>}
+      <TextField label="Lý do trả" maxLength={500} value={reason} onChange={setReason} />
+      {write.message !== null && <Notice tone="err">{write.message}</Notice>}
     </Dialog>
   );
 }
@@ -368,11 +362,11 @@ function ExchangeSum({ refund, total }: { refund: number; total: number }) {
           <span className="money">{formatMoney(m.cod)}</span>
         </div>
       </div>
-      <div className="box box-soft small">
+      <Notice tone="info">
         {m.surplus > 0
           ? `Dư ${formatMoney(m.surplus)} cho khách. Thành nghĩa vụ hoàn khi kho đã nhận món trả; kế toán chi hoặc Chủ miễn kèm lý do.`
           : `Cấn trừ ${formatMoney(m.credit)} — khách trả thêm ${formatMoney(m.cod)}. Tạo phiếu đổi và đơn mới; đơn gốc giữ nguyên.`}
-      </div>
+      </Notice>
       <p className="hint">
         COD đơn mới không bao giờ âm. Số cuối do CRM ghi khi tạo đơn mới và tính lại khi kho nhận món trả; đơn mới chỉ
         gửi hãng sau khi có phiếu cấn trừ.

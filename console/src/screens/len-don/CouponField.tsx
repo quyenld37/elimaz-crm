@@ -1,5 +1,6 @@
 // Ô mã giảm giá của màn Lên đơn (mockup docs/mockups/m2/len-don.html trạng thái A, F; HV10). Kiểm bằng checkCoupon khi
 // gõ xong (rời ô hoặc Enter): không trừ lượt; lý do từ chối bằng chữ ngay dưới ô. Mỗi đơn tối đa một mã (Q27).
+import { Button } from "../../ui";
 import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { checkCoupon, type CouponCheck } from "../../api";
@@ -91,9 +92,9 @@ export function CouponField({ text, onText, onCommit, onClear, check, failed, re
             }}
           />
           {text !== "" && (
-            <button type="button" className="btn btn-quiet" onClick={onClear}>
+            <Button variant="text" onClick={onClear}>
               Bỏ mã
-            </button>
+            </Button>
           )}
         </div>
         <span id={`${id}-m`}>
