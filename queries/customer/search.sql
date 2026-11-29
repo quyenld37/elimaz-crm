@@ -39,6 +39,7 @@ SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_c
 FROM customer.customers AS c
 WHERE c.id = ANY (@root_ids::uuid[])
   AND c.id = c.root_id
+  AND c.deleted_at IS NULL
   AND (sqlc.narg(tag_id)::uuid IS NULL
        OR EXISTS (SELECT 1
                   FROM customer.customer_tag_links AS l
@@ -54,6 +55,7 @@ SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_c
        c.created_at
 FROM customer.customers AS c
 WHERE c.id = c.root_id
+  AND c.deleted_at IS NULL
   AND (sqlc.narg(after_created)::timestamptz IS NULL
        OR (c.created_at, c.id) < (sqlc.narg(after_created)::timestamptz, sqlc.narg(after_id)::uuid))
   AND (sqlc.narg(tag_id)::uuid IS NULL

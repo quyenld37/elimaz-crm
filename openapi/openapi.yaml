@@ -861,6 +861,68 @@ paths:
                 $ref: "#/components/schemas/Product"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/catalog/products/{id}/delete:
+    post:
+      operationId: deleteProduct
+      summary: 'Chuyển mẫu vào "Đã xóa" khi version còn khớp (khôi phục được 30 ngày; website gỡ mẫu; mã, SKU, barcode vẫn giữ chỗ; Task 570, HV23)'
+      x-permission: catalog.manage
+      parameters:
+        - $ref: "#/components/parameters/ProductID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "200":
+          description: Mẫu vừa xóa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedItem"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/catalog/products/{id}/restore:
+    post:
+      operationId: restoreProduct
+      summary: 'Khôi phục mẫu đã xóa khi version còn khớp; quá 30 ngày → 410 restore_expired (Task 570)'
+      x-permission: catalog.manage
+      parameters:
+        - $ref: "#/components/parameters/ProductID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "200":
+          description: Mẫu sau khi khôi phục
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/catalog/deleted-products:
+    get:
+      operationId: listDeletedProducts
+      summary: '"Đã xóa" của mẫu: xóa trong 30 ngày gần nhất (Task 570)'
+      x-permission: catalog.read
+      responses:
+        "200":
+          description: Mục trong "Đã xóa", mới xóa trước (tối đa 200)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeletedItem"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/catalog/products/{id}/images/{imageId}:
     delete:
       operationId: deleteProductImage
@@ -1376,6 +1438,68 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Supplier"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/inventory/suppliers/{id}/delete:
+    post:
+      operationId: deleteSupplier
+      summary: 'Chuyển nhà cung cấp vào "Đã xóa" khi version còn khớp; còn phiếu nhập nháp → 409 supplier_in_use (Task 570, HV23)'
+      x-permission: inventory.suppliers.manage
+      parameters:
+        - $ref: "#/components/parameters/SupplierID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "200":
+          description: Nhà cung cấp vừa xóa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedItem"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/inventory/suppliers/{id}/restore:
+    post:
+      operationId: restoreSupplier
+      summary: 'Khôi phục nhà cung cấp đã xóa; tên đã có người dùng → 409 supplier_name_taken; quá 30 ngày → 410 restore_expired (Task 570)'
+      x-permission: inventory.suppliers.manage
+      parameters:
+        - $ref: "#/components/parameters/SupplierID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "200":
+          description: Nhà cung cấp sau khi khôi phục
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Supplier"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/inventory/deleted-suppliers:
+    get:
+      operationId: listDeletedSuppliers
+      summary: '"Đã xóa" của nhà cung cấp: xóa trong 30 ngày gần nhất (Task 570)'
+      x-permission: inventory.read
+      responses:
+        "200":
+          description: Mục trong "Đã xóa", mới xóa trước (tối đa 200)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeletedItem"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/inventory/warehouses:
@@ -2037,6 +2161,68 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Customer"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/customers/{id}/delete:
+    post:
+      operationId: deleteCustomer
+      summary: 'Chuyển cả nhóm khách (gốc hay hồ sơ con) vào "Đã xóa" khi version của gốc còn khớp; SĐT, PSID được nhả (Task 570, HV23)'
+      x-permission: customer.write
+      parameters:
+        - $ref: "#/components/parameters/CustomerID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "200":
+          description: Nhóm khách vừa xóa (theo gốc)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedItem"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/customers/{id}/restore:
+    post:
+      operationId: restoreCustomer
+      summary: 'Khôi phục nhóm khách đã xóa; SĐT đã thuộc khách khác → 409 identity_taken kèm ownerId; quá 30 ngày → 410 restore_expired (Task 570)'
+      x-permission: customer.write
+      parameters:
+        - $ref: "#/components/parameters/CustomerID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoftDeleteRequest"
+      responses:
+        "200":
+          description: Hồ sơ sau khi khôi phục
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/deleted-customers:
+    get:
+      operationId: listDeletedCustomers
+      summary: '"Đã xóa" của khách (theo gốc): xóa trong 30 ngày gần nhất (Task 570)'
+      x-permission: customer.read
+      responses:
+        "200":
+          description: Mục trong "Đã xóa", mới xóa trước (tối đa 200)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeletedItem"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/customers/{id}:
@@ -9650,6 +9836,10 @@ components:
         - supplier_archived
         - supplier_name_taken
         - supplier_not_for_kind
+        # Xóa mềm 30 ngày (Task 570, HV23)
+        - customer_deleted
+        - product_code_deleted
+        - supplier_in_use
         # Đơn, vận chuyển (M1-30, M1-31)
         - mixed_sellers
         - out_of_stock
@@ -14528,6 +14718,40 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CustomerTag"
+    SoftDeleteRequest:
+      type: object
+      required: [version]
+      description: Xóa hay khôi phục khi version còn khớp (khách — version của hồ sơ gốc)
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+    DeletedItem:
+      type: object
+      required: [id, name, version, deletedAt, restoreUntil]
+      description: Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          description: Mã mẫu hay mã khách (nhà cung cấp không có)
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
+        deletedAt:
+          type: string
+          format: date-time
+        restoreUntil:
+          type: string
+          format: date-time
+        deletedBy:
+          type: string
+          format: uuid
     Customer:
       type: object
       required: [id, rootId, code, fullName, lifecycle, stats, memberIds, identities, addresses, tags, version, createdAt]
@@ -14550,6 +14774,10 @@ components:
         birthday:
           type: string
           format: date
+        deletedAt:
+          type: string
+          format: date-time
+          description: Có khi nhóm đang ở "Đã xóa" (Task 570); hồ sơ vẫn đọc được, không sửa được
         stats:
           $ref: "#/components/schemas/CustomerStats"
         memberIds:

@@ -181,6 +181,9 @@ func customerOut(p customer.Profile) *gen.Customer {
 	if p.Birthday != nil {
 		out.Birthday = gen.NewOptDate(time.Time(*p.Birthday))
 	}
+	if p.DeletedAt != nil {
+		out.DeletedAt = gen.NewOptDateTime(*p.DeletedAt)
+	}
 	for _, i := range p.Identities {
 		item := gen.CustomerIdentity{
 			ID: i.ID, CustomerId: i.CustomerID, Kind: gen.CustomerIdentityKind(i.Kind), Value: string(i.Value),

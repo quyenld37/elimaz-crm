@@ -10,9 +10,11 @@ VALUES (@id, NULLIF(current_setting('app.tenant_id', true), '')::uuid, @full_nam
 RETURNING tenant_id, root_id, code, version, created_at;
 
 -- name: LockCustomer :one
-SELECT tenant_id, root_id, full_name, birthday, version
-FROM customer.customers
-WHERE id = @id
+-- live: hồ sơ chưa xóa mềm (Task 570, ADR-49); bên gọi coi hồ sơ đã xóa là không có. Đọc deleted_at qua to_jsonb để câu
+-- chạy được cả trên lược đồ trước 0544 (test di trú dữ liệu cũ dựng đơn bằng mã hiện tại, như Task 516).
+SELECT c.tenant_id, c.root_id, c.full_name, c.birthday, c.version, (to_jsonb(c) ->> 'deleted_at' IS NULL)::bool AS live
+FROM customer.customers AS c
+WHERE c.id = @id
 FOR UPDATE;
 
 -- name: UpdateCustomerProfile :one

@@ -350,7 +350,11 @@ func (c privateCommand) attach(ctx context.Context, tx pgx.Tx, accID, inbox, com
 	if _, ok := errors.AsType[*customer.IdentityTakenError](err); ok {
 		return nil, true, nil
 	}
-	if err != nil {
+	switch {
+	case errors.Is(err, customer.ErrNotFound):
+		// Khách của hộp thư đã xóa mềm (Task 570, ADR-49): không gắn PSID cho hồ sơ đang ẩn; tin đã gửi vẫn ghi sent,
+		// luồng hộp thư vẫn đổi khóa sang PSID. Không trả lỗi: lỗi ở đây làm lần ghi done lùi, lệnh thành in_doubt.
+	case err != nil:
 		return nil, false, err //nolint:wrapcheck // customer đã bọc việc đang làm
 	}
 	return &store.RekeyInboxConversationParams{Psid: psid, ID: inbox, OldRef: commenter}, false, nil

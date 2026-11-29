@@ -308,6 +308,8 @@ type CatalogProduct struct {
 	LengthMm    pgtype.Int4
 	WidthMm     pgtype.Int4
 	HeightMm    pgtype.Int4
+	DeletedBy   *uuid.UUID
+	PurgedAt    pgtype.Timestamptz
 	PublishedAt pgtype.Timestamptz
 }
 
@@ -985,6 +987,9 @@ type CustomerCustomer struct {
 	DoNotContact   bool
 	DoNotContactAt pgtype.Timestamptz
 	NameSource     string
+	DeletedAt      pgtype.Timestamptz
+	DeletedBy      *uuid.UUID
+	PurgedAt       pgtype.Timestamptz
 }
 
 type CustomerCustomerAddress struct {
@@ -1013,6 +1018,20 @@ type CustomerCustomerAddressesV struct {
 	WardCode      string
 	Street        string
 	IsDefault     bool
+}
+
+type CustomerCustomerDeletedIdentity struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	CustomerID    uuid.UUID
+	Kind          string
+	Scope         string
+	Value         string
+	ValueReversed string
+	VerifiedAt    pgtype.Timestamptz
+	Source        string
+	CreatedBy     *uuid.UUID
+	CreatedAt     time.Time
 }
 
 type CustomerCustomerIdentitiesV struct {
@@ -1139,6 +1158,7 @@ type CustomerCustomersV struct {
 	DoNotContact   bool
 	NameSource     string
 	ReturnRateBp   int32
+	DeletedAt      pgtype.Timestamptz
 }
 
 type CustomerFeedback struct {
@@ -1808,6 +1828,9 @@ type InventorySupplier struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	Version    int64
+	DeletedAt  pgtype.Timestamptz
+	DeletedBy  *uuid.UUID
+	PurgedAt   pgtype.Timestamptz
 }
 
 type InventoryWarehouse struct {

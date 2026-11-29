@@ -135,3 +135,18 @@ func readCustomers(t *testing.T, e setEnv, limit int) []customerRow {
 	}
 	return out
 }
+
+// Khách đã xóa mềm (Task 570, ADR-49: customers_v.deleted_at) không có trong tệp xuất; khách khác vẫn đủ.
+func TestCustomerRows_SkipsDeleted(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	ids := seedKeysetCustomers(t, e)
+	e.st.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE customer.customers SET deleted_at = now() WHERE root_id = $1`, ids[0])
+		return err //nolint:wrapcheck // test
+	})
+	all := readCustomers(t, e, 1000)
+	if len(all) != 4 || slices.ContainsFunc(all, func(r customerRow) bool { return r.ID == ids[0] }) {
+		t.Fatalf("xuất %d khách, có khách đã xóa: %v", len(all), slices.ContainsFunc(all, func(r customerRow) bool { return r.ID == ids[0] }))
+	}
+}

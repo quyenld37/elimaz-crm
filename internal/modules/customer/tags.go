@@ -152,7 +152,7 @@ func (w Writer) AddTag(ctx context.Context, tx pgx.Tx, customerID, tagID uuid.UU
 	if source != TagSourceStaff && source != TagSourceRule {
 		return ErrInvalidInput
 	}
-	root, err := RootOf(ctx, tx, customerID)
+	root, err := liveRootOf(ctx, tx, customerID) // khách đã xóa (Task 570) → ErrNotFound
 	if err != nil {
 		return err
 	}
@@ -179,7 +179,7 @@ func (w Writer) RemoveTag(ctx context.Context, tx pgx.Tx, customerID, tagID uuid
 	if err := w.check(); err != nil {
 		return err
 	}
-	root, err := RootOf(ctx, tx, customerID)
+	root, err := liveRootOf(ctx, tx, customerID) // khách đã xóa (Task 570) → ErrNotFound
 	if err != nil {
 		return err
 	}

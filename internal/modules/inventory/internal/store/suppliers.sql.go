@@ -7,8 +7,10 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const insertSupplier = `-- name: InsertSupplier :one
@@ -54,10 +56,61 @@ func (q *Queries) InsertSupplier(ctx context.Context, arg InsertSupplierParams) 
 	return i, err
 }
 
+const listDeletedSuppliers = `-- name: ListDeletedSuppliers :many
+SELECT id, name, status, version, deleted_at, deleted_by
+FROM inventory.suppliers
+WHERE deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at > now() - make_interval(days => $1::int)
+ORDER BY deleted_at DESC, id DESC
+LIMIT $2::int
+`
+
+type ListDeletedSuppliersParams struct {
+	KeepDays int32
+	Lim      int32
+}
+
+type ListDeletedSuppliersRow struct {
+	ID        uuid.UUID
+	Name      string
+	Status    string
+	Version   int64
+	DeletedAt pgtype.Timestamptz
+	DeletedBy pgtype.UUID
+}
+
+// "Đã xóa": xóa trong keep_days ngày gần nhất, chưa dọn, mới xóa trước (index suppliers_deleted); tối đa lim.
+func (q *Queries) ListDeletedSuppliers(ctx context.Context, arg ListDeletedSuppliersParams) ([]ListDeletedSuppliersRow, error) {
+	rows, err := q.db.Query(ctx, listDeletedSuppliers, arg.KeepDays, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDeletedSuppliersRow{}
+	for rows.Next() {
+		var i ListDeletedSuppliersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Status,
+			&i.Version,
+			&i.DeletedAt,
+			&i.DeletedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSuppliers = `-- name: ListSuppliers :many
 SELECT id, name, phone, note, status, version
 FROM inventory.suppliers
-WHERE ($1::text = '' OR name_search LIKE '%' || $1::text || '%' ESCAPE '\')
+WHERE deleted_at IS NULL
+  AND ($1::text = '' OR name_search LIKE '%' || $1::text || '%' ESCAPE '\')
   AND ($2::bool OR status = 'active')
 ORDER BY name, id
 LIMIT 200
@@ -105,10 +158,36 @@ func (q *Queries) ListSuppliers(ctx context.Context, arg ListSuppliersParams) ([
 	return items, nil
 }
 
+const lockDeletedSupplier = `-- name: LockDeletedSupplier :one
+SELECT id, version, (purged_at IS NOT NULL OR deleted_at <= now() - make_interval(days => $1::int))::bool AS expired
+FROM inventory.suppliers
+WHERE id = $2 AND deleted_at IS NOT NULL
+FOR UPDATE
+`
+
+type LockDeletedSupplierParams struct {
+	KeepDays int32
+	ID       uuid.UUID
+}
+
+type LockDeletedSupplierRow struct {
+	ID      uuid.UUID
+	Version int64
+	Expired bool
+}
+
+// Nhà cung cấp trong "Đã xóa" để khôi phục; expired: xóa quá keep_days ngày hay đã dọn.
+func (q *Queries) LockDeletedSupplier(ctx context.Context, arg LockDeletedSupplierParams) (LockDeletedSupplierRow, error) {
+	row := q.db.QueryRow(ctx, lockDeletedSupplier, arg.KeepDays, arg.ID)
+	var i LockDeletedSupplierRow
+	err := row.Scan(&i.ID, &i.Version, &i.Expired)
+	return i, err
+}
+
 const lockSupplier = `-- name: LockSupplier :one
 SELECT id, name, phone, note, status, version
 FROM inventory.suppliers
-WHERE id = $1
+WHERE id = $1 AND deleted_at IS NULL
 FOR UPDATE
 `
 
@@ -121,7 +200,7 @@ type LockSupplierRow struct {
 	Version int64
 }
 
-// Khóa dòng nhà cung cấp trước khi so version (ADR-46 nhóm 11: suppliers trước stock_documents).
+// Khóa dòng nhà cung cấp chưa xóa trước khi so version (ADR-46 nhóm 11: suppliers trước stock_documents).
 func (q *Queries) LockSupplier(ctx context.Context, id uuid.UUID) (LockSupplierRow, error) {
 	row := q.db.QueryRow(ctx, lockSupplier, id)
 	var i LockSupplierRow
@@ -136,19 +215,132 @@ func (q *Queries) LockSupplier(ctx context.Context, id uuid.UUID) (LockSupplierR
 	return i, err
 }
 
+const purgeExpiredSuppliers = `-- name: PurgeExpiredSuppliers :execrows
+UPDATE inventory.suppliers
+SET purged_at = $1::timestamptz, phone = '', note = ''
+WHERE id IN (
+    SELECT s.id FROM inventory.suppliers AS s
+    WHERE s.deleted_at IS NOT NULL AND s.purged_at IS NULL AND s.deleted_at <= $2::timestamptz
+    ORDER BY s.deleted_at, s.id
+    LIMIT $3::int
+    FOR UPDATE SKIP LOCKED)
+`
+
+type PurgeExpiredSuppliersParams struct {
+	Now    time.Time
+	Cutoff time.Time
+	Lim    int32
+}
+
+// Hàm dọn theo tenant: đặt purged_at, xóa SĐT, ghi chú (dữ liệu cá nhân) của tối đa lim nhà cung cấp xóa trước cutoff;
+// giữ tên cho phiếu cũ (ADR-49 mục 5).
+func (q *Queries) PurgeExpiredSuppliers(ctx context.Context, arg PurgeExpiredSuppliersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeExpiredSuppliers, arg.Now, arg.Cutoff, arg.Lim)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const restoreDeletedSupplier = `-- name: RestoreDeletedSupplier :one
+UPDATE inventory.suppliers
+SET deleted_at = NULL, deleted_by = NULL, version = version + 1, updated_at = now()
+WHERE id = $1 AND version = $2 AND deleted_at IS NOT NULL AND purged_at IS NULL
+RETURNING id, name, phone, note, status, version
+`
+
+type RestoreDeletedSupplierParams struct {
+	ID      uuid.UUID
+	Version int64
+}
+
+type RestoreDeletedSupplierRow struct {
+	ID      uuid.UUID
+	Name    string
+	Phone   string
+	Note    string
+	Status  string
+	Version int64
+}
+
+// Tên đã có nhà cung cấp chưa xóa khác dùng → unique suppliers_name_key (ErrSupplierNameTaken).
+func (q *Queries) RestoreDeletedSupplier(ctx context.Context, arg RestoreDeletedSupplierParams) (RestoreDeletedSupplierRow, error) {
+	row := q.db.QueryRow(ctx, restoreDeletedSupplier, arg.ID, arg.Version)
+	var i RestoreDeletedSupplierRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Phone,
+		&i.Note,
+		&i.Status,
+		&i.Version,
+	)
+	return i, err
+}
+
 const shareSupplier = `-- name: ShareSupplier :one
 SELECT status
 FROM inventory.suppliers
-WHERE id = $1
+WHERE id = $1 AND deleted_at IS NULL
 FOR SHARE
 `
 
 // Khóa chia sẻ khi tạo phiếu nhập: không ai lưu trữ nhà cung cấp tới hết transaction.
+// Nhà cung cấp đã xóa coi là không có (Task 570).
 func (q *Queries) ShareSupplier(ctx context.Context, id uuid.UUID) (string, error) {
 	row := q.db.QueryRow(ctx, shareSupplier, id)
 	var status string
 	err := row.Scan(&status)
 	return status, err
+}
+
+const softDeleteSupplier = `-- name: SoftDeleteSupplier :one
+UPDATE inventory.suppliers
+SET deleted_at = now(), deleted_by = $1::uuid, version = version + 1, updated_at = now()
+WHERE id = $2 AND version = $3 AND deleted_at IS NULL
+RETURNING id, name, status, version, deleted_at
+`
+
+type SoftDeleteSupplierParams struct {
+	DeletedBy pgtype.UUID
+	ID        uuid.UUID
+	Version   int64
+}
+
+type SoftDeleteSupplierRow struct {
+	ID        uuid.UUID
+	Name      string
+	Status    string
+	Version   int64
+	DeletedAt pgtype.Timestamptz
+}
+
+func (q *Queries) SoftDeleteSupplier(ctx context.Context, arg SoftDeleteSupplierParams) (SoftDeleteSupplierRow, error) {
+	row := q.db.QueryRow(ctx, softDeleteSupplier, arg.DeletedBy, arg.ID, arg.Version)
+	var i SoftDeleteSupplierRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Status,
+		&i.Version,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const supplierHasDraftImport = `-- name: SupplierHasDraftImport :one
+
+SELECT EXISTS (SELECT 1 FROM inventory.stock_documents
+               WHERE supplier_id = $1 AND status = 'draft')::bool AS in_use
+`
+
+// Xóa mềm 30 ngày (Task 570 / S1, HV23; ADR-49; migration 0544).
+// Có phiếu nhập nháp dùng nhà cung cấp (dòng nhà cung cấp đã khóa; phiếu mới giữ FOR SHARE nên không chen được).
+func (q *Queries) SupplierHasDraftImport(ctx context.Context, supplierID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, supplierHasDraftImport, supplierID)
+	var in_use bool
+	err := row.Scan(&in_use)
+	return in_use, err
 }
 
 const updateSupplier = `-- name: UpdateSupplier :one

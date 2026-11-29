@@ -13078,7 +13078,10 @@ type Customer struct {
 	FullName  string            `json:"fullName"`
 	Lifecycle CustomerLifecycle `json:"lifecycle"`
 	Birthday  OptDate           `json:"birthday"`
-	Stats     CustomerStats     `json:"stats"`
+	// Có khi nhóm đang ở "Đã xóa" (Task 570); hồ sơ vẫn đọc được, không sửa
+	// được.
+	DeletedAt OptDateTime   `json:"deletedAt"`
+	Stats     CustomerStats `json:"stats"`
 	// Mọi hồ sơ trong nhóm (gồm gốc).
 	MemberIds  []uuid.UUID        `json:"memberIds"`
 	Identities []CustomerIdentity `json:"identities"`
@@ -13116,6 +13119,11 @@ func (s *Customer) GetLifecycle() CustomerLifecycle {
 // GetBirthday returns the value of Birthday.
 func (s *Customer) GetBirthday() OptDate {
 	return s.Birthday
+}
+
+// GetDeletedAt returns the value of DeletedAt.
+func (s *Customer) GetDeletedAt() OptDateTime {
+	return s.DeletedAt
 }
 
 // GetStats returns the value of Stats.
@@ -13183,6 +13191,11 @@ func (s *Customer) SetBirthday(val OptDate) {
 	s.Birthday = val
 }
 
+// SetDeletedAt sets the value of DeletedAt.
+func (s *Customer) SetDeletedAt(val OptDateTime) {
+	s.DeletedAt = val
+}
+
 // SetStats sets the value of Stats.
 func (s *Customer) SetStats(val CustomerStats) {
 	s.Stats = val
@@ -13226,6 +13239,7 @@ func (*Customer) deleteCustomerAddressRes()  {}
 func (*Customer) getCustomerRes()            {}
 func (*Customer) removeCustomerIdentityRes() {}
 func (*Customer) removeCustomerTagRes()      {}
+func (*Customer) restoreCustomerRes()        {}
 func (*Customer) updateCustomerAddressRes()  {}
 func (*Customer) updateCustomerRes()         {}
 
@@ -14538,6 +14552,93 @@ func (s *DeleteWebCampaignRequest) SetReason(val string) {
 	s.Reason = val
 }
 
+// Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil.
+// Ref: #/components/schemas/DeletedItem
+type DeletedItem struct {
+	ID uuid.UUID `json:"id"`
+	// Mã mẫu hay mã khách (nhà cung cấp không có).
+	Code         OptString `json:"code"`
+	Name         string    `json:"name"`
+	Version      int64     `json:"version"`
+	DeletedAt    time.Time `json:"deletedAt"`
+	RestoreUntil time.Time `json:"restoreUntil"`
+	DeletedBy    OptUUID   `json:"deletedBy"`
+}
+
+// GetID returns the value of ID.
+func (s *DeletedItem) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetCode returns the value of Code.
+func (s *DeletedItem) GetCode() OptString {
+	return s.Code
+}
+
+// GetName returns the value of Name.
+func (s *DeletedItem) GetName() string {
+	return s.Name
+}
+
+// GetVersion returns the value of Version.
+func (s *DeletedItem) GetVersion() int64 {
+	return s.Version
+}
+
+// GetDeletedAt returns the value of DeletedAt.
+func (s *DeletedItem) GetDeletedAt() time.Time {
+	return s.DeletedAt
+}
+
+// GetRestoreUntil returns the value of RestoreUntil.
+func (s *DeletedItem) GetRestoreUntil() time.Time {
+	return s.RestoreUntil
+}
+
+// GetDeletedBy returns the value of DeletedBy.
+func (s *DeletedItem) GetDeletedBy() OptUUID {
+	return s.DeletedBy
+}
+
+// SetID sets the value of ID.
+func (s *DeletedItem) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetCode sets the value of Code.
+func (s *DeletedItem) SetCode(val OptString) {
+	s.Code = val
+}
+
+// SetName sets the value of Name.
+func (s *DeletedItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetVersion sets the value of Version.
+func (s *DeletedItem) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetDeletedAt sets the value of DeletedAt.
+func (s *DeletedItem) SetDeletedAt(val time.Time) {
+	s.DeletedAt = val
+}
+
+// SetRestoreUntil sets the value of RestoreUntil.
+func (s *DeletedItem) SetRestoreUntil(val time.Time) {
+	s.RestoreUntil = val
+}
+
+// SetDeletedBy sets the value of DeletedBy.
+func (s *DeletedItem) SetDeletedBy(val OptUUID) {
+	s.DeletedBy = val
+}
+
+func (*DeletedItem) deleteCustomerRes() {}
+func (*DeletedItem) deleteProductRes()  {}
+func (*DeletedItem) deleteSupplierRes() {}
+
 // Ref: #/components/schemas/DeliveryStats
 type DeliveryStats struct {
 	Delivered int32 `json:"delivered"`
@@ -15284,8 +15385,11 @@ func (*ErrorStatusCode) createWebCampaignRes()           {}
 func (*ErrorStatusCode) decideLaunchRunRes()             {}
 func (*ErrorStatusCode) deleteConversationTagRes()       {}
 func (*ErrorStatusCode) deleteCustomerAddressRes()       {}
+func (*ErrorStatusCode) deleteCustomerRes()              {}
 func (*ErrorStatusCode) deleteProductImageRes()          {}
+func (*ErrorStatusCode) deleteProductRes()               {}
 func (*ErrorStatusCode) deleteReplyTemplateRes()         {}
+func (*ErrorStatusCode) deleteSupplierRes()              {}
 func (*ErrorStatusCode) deleteWebCampaignRes()           {}
 func (*ErrorStatusCode) discardMessageRes()              {}
 func (*ErrorStatusCode) disconnectChannelRes()           {}
@@ -15398,6 +15502,9 @@ func (*ErrorStatusCode) listCustomerExportsRes()         {}
 func (*ErrorStatusCode) listCustomerMergeCandidatesRes() {}
 func (*ErrorStatusCode) listCustomerTagsRes()            {}
 func (*ErrorStatusCode) listCustomersRes()               {}
+func (*ErrorStatusCode) listDeletedCustomersRes()        {}
+func (*ErrorStatusCode) listDeletedProductsRes()         {}
+func (*ErrorStatusCode) listDeletedSuppliersRes()        {}
 func (*ErrorStatusCode) listFeedbackRes()                {}
 func (*ErrorStatusCode) listFlashSalesRes()              {}
 func (*ErrorStatusCode) listFollowUpsRes()               {}
@@ -15489,7 +15596,10 @@ func (*ErrorStatusCode) resolveAddressChangeRes()        {}
 func (*ErrorStatusCode) resolveOrderDuplicateRes()       {}
 func (*ErrorStatusCode) resolveShipmentAnomalyRes()      {}
 func (*ErrorStatusCode) resolveShipmentCreateRes()       {}
+func (*ErrorStatusCode) restoreCustomerRes()             {}
 func (*ErrorStatusCode) restoreProductImageRes()         {}
+func (*ErrorStatusCode) restoreProductRes()              {}
+func (*ErrorStatusCode) restoreSupplierRes()             {}
 func (*ErrorStatusCode) retryJobRes()                    {}
 func (*ErrorStatusCode) revokeServiceKeyRes()            {}
 func (*ErrorStatusCode) runBirthdayGiftsRes()            {}
@@ -21403,6 +21513,18 @@ func (s *ListCampaignTargetsKind) UnmarshalText(data []byte) error {
 type ListCategoriesOKApplicationJSON []Category
 
 func (*ListCategoriesOKApplicationJSON) listCategoriesRes() {}
+
+type ListDeletedCustomersOKApplicationJSON []DeletedItem
+
+func (*ListDeletedCustomersOKApplicationJSON) listDeletedCustomersRes() {}
+
+type ListDeletedProductsOKApplicationJSON []DeletedItem
+
+func (*ListDeletedProductsOKApplicationJSON) listDeletedProductsRes() {}
+
+type ListDeletedSuppliersOKApplicationJSON []DeletedItem
+
+func (*ListDeletedSuppliersOKApplicationJSON) listDeletedSuppliersRes() {}
 
 type ListJobsOKApplicationJSON []Job
 
@@ -35888,6 +36010,7 @@ func (*Product) getProductRes()             {}
 func (*Product) reorderProductImagesRes()   {}
 func (*Product) reorderProductVariantsRes() {}
 func (*Product) restoreProductImageRes()    {}
+func (*Product) restoreProductRes()         {}
 func (*Product) setProductImageColorRes()   {}
 func (*Product) updateProductRes()          {}
 
@@ -45563,6 +45686,22 @@ func (s *SignedUrl) SetExpiresAt(val time.Time) {
 
 func (*SignedUrl) getOriginalImageURLRes() {}
 
+// Xóa hay khôi phục khi version còn khớp (khách — version của hồ sơ gốc).
+// Ref: #/components/schemas/SoftDeleteRequest
+type SoftDeleteRequest struct {
+	Version int64 `json:"version"`
+}
+
+// GetVersion returns the value of Version.
+func (s *SoftDeleteRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetVersion sets the value of Version.
+func (s *SoftDeleteRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
 // Ref: #/components/schemas/StaffGrant
 type StaffGrant struct {
 	RoleKey   string              `json:"roleKey"`
@@ -46937,8 +47076,9 @@ func (s *Supplier) SetVersion(val int64) {
 	s.Version = val
 }
 
-func (*Supplier) createSupplierRes() {}
-func (*Supplier) updateSupplierRes() {}
+func (*Supplier) createSupplierRes()  {}
+func (*Supplier) restoreSupplierRes() {}
+func (*Supplier) updateSupplierRes()  {}
 
 // Ref: #/components/schemas/SupplierStatus
 type SupplierStatus string
