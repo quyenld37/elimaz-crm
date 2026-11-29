@@ -122,3 +122,36 @@ func TestPutRouteConcurrent(t *testing.T) {
 	}
 	mustResolve(t, s, "fb_page", "race-1", winner)
 }
+
+// RouteOwners (Task 561): một câu đọc tenant của nhiều khóa cùng loại trên tx của bên gọi; khóa chưa có tuyến, khóa
+// cùng chuỗi ở loại khác không có trong kết quả; danh sách rỗng → map rỗng.
+func TestRouteOwners(t *testing.T) {
+	t.Parallel()
+	s := testkit.OpenStaff(t)
+	ctx := t.Context()
+	a, b := s.Tenant(t, "a"), s.Tenant(t, "b")
+	for _, c := range []struct {
+		tenant    uuid.UUID
+		kind, key string
+	}{{a, "fb_page", "501"}, {b, "fb_page", "502"}, {b, "service_key", "503"}} {
+		if err := putAs(ctx, s, c.tenant, c.kind, c.key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got, empty map[string]uuid.UUID
+	if err := tenancy.WithTenant(ctx, s.App, a, func(tx pgx.Tx) (err error) {
+		if got, err = tenancy.RouteOwners(ctx, tx, "fb_page", []string{"501", "502", "503", "504"}); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		empty, err = tenancy.RouteOwners(ctx, tx, "fb_page", nil)
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["501"] != a || got["502"] != b {
+		t.Fatalf("RouteOwners = %v, muốn 501→%v, 502→%v", got, a, b)
+	}
+	if empty == nil || len(empty) != 0 {
+		t.Fatalf("danh sách rỗng = %v", empty)
+	}
+}

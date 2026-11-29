@@ -477,6 +477,7 @@ type ChannelChannelAccount struct {
 	Version           int32
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	PictureUrl        pgtype.Text
 	LiveSince         *time.Time
 }
 

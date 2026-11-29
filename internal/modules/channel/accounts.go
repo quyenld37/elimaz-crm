@@ -62,7 +62,7 @@ func accountFrom(r accountRow) ChannelAccount {
 		Status: r.Status, SendMode: r.SendMode, HumanAgentEnabled: r.HumanAgentEnabled, BlockedUntil: r.BlockedUntil,
 		Version: r.Version, StatusReason: r.StatusReason.String, TokenKind: r.TokenKind.String,
 		SubscribedFields: slices.Clone(r.SubscribedFields), TokenCheckedAt: r.TokenCheckedAt, LastWebhookAt: r.LastWebhookAt,
-		LastFeedAt: r.LastFeedAt, LiveSince: r.LiveSince,
+		LastFeedAt: r.LastFeedAt, LiveSince: r.LiveSince, PictureURL: r.PictureUrl.String,
 	}
 }
 

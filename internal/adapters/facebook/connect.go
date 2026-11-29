@@ -18,6 +18,10 @@ import (
 var ErrNoToken = errors.New("facebook: Meta không trả token")
 
 const (
+	// pictureField: ảnh đại diện Page 128 px (thẻ chọn Page 56 px trên màn hình 2x), chỉ lấy url.
+	pictureField = "picture.width(128).height(128){url}"
+	// maxPictureURL: URL ảnh dài hơn bị bỏ (cột channel_accounts.picture_url giới hạn cùng độ dài).
+	maxPictureURL = 2048
 	// listPagesLimit, listPagesMax: số Page mỗi trang me/accounts và số trang đọc tối đa.
 	listPagesLimit = 100
 	listPagesMax   = 10
@@ -60,19 +64,42 @@ type pageReply struct {
 	Name        string   `json:"name"`
 	AccessToken string   `json:"access_token"`
 	Tasks       []string `json:"tasks"`
+	Category    string   `json:"category"`
+	Picture     struct {
+		Data struct {
+			URL string `json:"url"`
+		} `json:"data"`
+	} `json:"picture"`
 }
 
-func (p pageReply) info() channel.PageInfo {
+func (c *Channel) info(p pageReply) channel.PageInfo {
 	has := func(t string) bool { return slices.Contains(p.Tasks, t) || slices.Contains(p.Tasks, "MANAGE") }
-	return channel.PageInfo{PageID: p.ID, Name: p.Name, CanMessage: has("MESSAGING"), CanModerate: has("MODERATE")}
+	return channel.PageInfo{
+		PageID: p.ID, Name: p.Name, Category: p.Category, PictureURL: c.pictureURL(p.Picture.Data.URL),
+		CanMessage: has("MESSAGING"), CanModerate: has("MODERATE"),
+	}
+}
+
+// pictureURL trả raw khi là URL ảnh an toàn để lưu và cho màn hình mở: không quá maxPictureURL, đọc được, qua kiểm tên
+// máy của bộ tải tệp (https, không user:pass, không IP, máy thuộc AttachmentHosts), không có tham số access_token; không
+// thì rỗng (Page vẫn dùng được, màn hình vẽ chữ viết tắt).
+func (c *Channel) pictureURL(raw string) string {
+	if raw == "" || len(raw) > maxPictureURL {
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil || c.client.dl.checkURL(u) != nil || u.Query().Has("access_token") {
+		return ""
+	}
+	return raw
 }
 
 // ListPages liệt kê các Page người dùng quản trị (me/accounts, theo trang, tối đa 1 000 Page), kèm quyền nhắn tin
-// (task MESSAGING) và kiểm duyệt (MODERATE); task MANAGE gồm cả hai.
+// (task MESSAGING) và kiểm duyệt (MODERATE; task MANAGE gồm cả hai), loại Page và ảnh đại diện 128 px (Task 561).
 func (c *Channel) ListPages(ctx context.Context, userToken logging.Secret) ([]channel.PageInfo, error) {
 	var pages []channel.PageInfo
-	err := c.eachAccount(ctx, userToken, "id,name,tasks", func(p pageReply) bool {
-		pages = append(pages, p.info())
+	err := c.eachAccount(ctx, userToken, "id,name,tasks,category,"+pictureField, func(p pageReply) bool {
+		pages = append(pages, c.info(p))
 		return true
 	})
 	if err != nil {
@@ -132,7 +159,7 @@ func (c *Channel) PageToken(ctx context.Context, token logging.Secret, pageID st
 		return "", channel.PageInfo{}, channel.ErrPageNotAccessible
 	}
 	var out pageReply
-	q := url.Values{"fields": {"access_token,name"}}
+	q := url.Values{"fields": {"access_token,name," + pictureField}}
 	if _, err := c.client.Do(ctx, http.MethodGet, pageID, token, q, nil, &out); err != nil {
 		return "", channel.PageInfo{}, connectGraphError(err)
 	}
@@ -140,7 +167,7 @@ func (c *Channel) PageToken(ctx context.Context, token logging.Secret, pageID st
 		return "", channel.PageInfo{}, ErrNoToken
 	}
 	out.ID, out.Tasks = pageID, tasks
-	return logging.Secret(out.AccessToken), out.info(), nil
+	return logging.Secret(out.AccessToken), c.info(out), nil
 }
 
 // notUserToken báo lỗi me/accounts vì token không phải token người dùng hay system user (vd dán nhầm token Page vào ô

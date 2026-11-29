@@ -376,3 +376,50 @@ func TestServer_MeAccountsPaging(t *testing.T) {
 		t.Fatalf("Page qua các trang = %v, muốn %v", got, ids)
 	}
 }
+
+// me/accounts và node Page trả category và picture{data{url}} chỉ khi fields hỏi (như Graph thật: trường không hỏi
+// không có); Page không có ảnh, loại → không trả trường.
+func TestServer_AccountsPictureCategory(t *testing.T) {
+	t.Parallel()
+	fg := newServer(t)
+	fg.AddPage(fakegraph.Page{
+		ID: "1000333", Name: "Shop ảnh", Token: "EAAB-page-pic", Category: "Clothing (Brand)",
+		PictureURL: "https://scontent.xx.fbcdn.net/v/p128.jpg",
+	})
+	fg.AddUser(fakegraph.User{Code: "code-pic", Token: "EAAB-user-pic", PageIDs: []string{pageID, "1000333"}})
+	r := call(t, fg, http.MethodGet, "me/accounts", "EAAB-user-pic",
+		url.Values{"fields": {"id,name,tasks,category,picture.width(128).height(128){url}"}}, nil)
+	data, _ := r.Body["data"].([]any)
+	if r.Status != http.StatusOK || len(data) != 2 {
+		t.Fatalf("me/accounts: %+v", r)
+	}
+	first, _ := data[0].(map[string]any)
+	if _, has := first["picture"]; has {
+		t.Errorf("Page không ảnh vẫn có picture: %v", first)
+	}
+	if _, has := first["category"]; has {
+		t.Errorf("Page không loại vẫn có category: %v", first)
+	}
+	second, _ := data[1].(map[string]any)
+	pic, _ := second["picture"].(map[string]any)
+	inner, _ := pic["data"].(map[string]any)
+	if second["category"] != "Clothing (Brand)" || inner["url"] != "https://scontent.xx.fbcdn.net/v/p128.jpg" {
+		t.Errorf("Page có ảnh = %v", second)
+	}
+	r = call(t, fg, http.MethodGet, "me/accounts", "EAAB-user-pic", url.Values{"fields": {"id,tasks"}}, nil)
+	data, _ = r.Body["data"].([]any)
+	second, _ = data[1].(map[string]any)
+	if _, has := second["picture"]; has {
+		t.Errorf("fields không hỏi picture vẫn trả: %v", second)
+	}
+	r = call(t, fg, http.MethodGet, "1000333", "EAAB-user-pic", url.Values{"fields": {"access_token,name,picture.width(128).height(128){url}"}}, nil)
+	pic, _ = r.Body["picture"].(map[string]any)
+	inner, _ = pic["data"].(map[string]any)
+	if r.Status != http.StatusOK || inner["url"] != "https://scontent.xx.fbcdn.net/v/p128.jpg" {
+		t.Errorf("node Page có ảnh = %+v", r)
+	}
+	r = call(t, fg, http.MethodGet, "1000333", "EAAB-user-pic", url.Values{"fields": {"access_token,name"}}, nil)
+	if _, has := r.Body["picture"]; has {
+		t.Errorf("node Page không hỏi ảnh vẫn trả: %v", r.Body)
+	}
+}

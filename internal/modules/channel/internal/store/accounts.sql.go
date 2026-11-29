@@ -30,7 +30,8 @@ func (q *Queries) ClearCredentials(ctx context.Context, id uuid.UUID) (int64, er
 const getAccount = `-- name: GetAccount :one
 
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
-    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since
+    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since,
+    picture_url
 FROM channel.channel_accounts
 WHERE id = $1
 `
@@ -54,6 +55,7 @@ type GetAccountRow struct {
 	BlockedUntil      *time.Time
 	Version           int32
 	LiveSince         *time.Time
+	PictureUrl        pgtype.Text
 }
 
 // Tài khoản kênh (kế hoạch M4, Task 145). Mọi câu chạy trong tx tenant của bên gọi (RLS). Không câu đọc nào trả
@@ -80,13 +82,15 @@ func (q *Queries) GetAccount(ctx context.Context, id uuid.UUID) (GetAccountRow, 
 		&i.BlockedUntil,
 		&i.Version,
 		&i.LiveSince,
+		&i.PictureUrl,
 	)
 	return i, err
 }
 
 const getAccountByExternal = `-- name: GetAccountByExternal :one
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
-    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since
+    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since,
+    picture_url
 FROM channel.channel_accounts
 WHERE channel = $1 AND external_id = $2
 `
@@ -115,6 +119,7 @@ type GetAccountByExternalRow struct {
 	BlockedUntil      *time.Time
 	Version           int32
 	LiveSince         *time.Time
+	PictureUrl        pgtype.Text
 }
 
 func (q *Queries) GetAccountByExternal(ctx context.Context, arg GetAccountByExternalParams) (GetAccountByExternalRow, error) {
@@ -139,6 +144,7 @@ func (q *Queries) GetAccountByExternal(ctx context.Context, arg GetAccountByExte
 		&i.BlockedUntil,
 		&i.Version,
 		&i.LiveSince,
+		&i.PictureUrl,
 	)
 	return i, err
 }
@@ -177,7 +183,8 @@ func (q *Queries) GetCredentials(ctx context.Context, id uuid.UUID) (GetCredenti
 
 const listAccounts = `-- name: ListAccounts :many
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
-    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since
+    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since,
+    picture_url
 FROM channel.channel_accounts
 WHERE $1::boolean OR id = ANY($2::uuid[])
 ORDER BY name, id
@@ -207,6 +214,7 @@ type ListAccountsRow struct {
 	BlockedUntil      *time.Time
 	Version           int32
 	LiveSince         *time.Time
+	PictureUrl        pgtype.Text
 }
 
 // all_accounts = true: mọi tài khoản; không thì chỉ các id trong ids (rỗng → không dòng nào).
@@ -238,6 +246,7 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]L
 			&i.BlockedUntil,
 			&i.Version,
 			&i.LiveSince,
+			&i.PictureUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -251,7 +260,8 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]L
 
 const lockAccount = `-- name: LockAccount :one
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
-    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since
+    human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since,
+    picture_url
 FROM channel.channel_accounts
 WHERE id = $1
 FOR UPDATE
@@ -276,6 +286,7 @@ type LockAccountRow struct {
 	BlockedUntil      *time.Time
 	Version           int32
 	LiveSince         *time.Time
+	PictureUrl        pgtype.Text
 }
 
 // Khóa dòng trước khi so version (ADR-46 nhóm 3, bảng đầu nhóm).
@@ -301,6 +312,7 @@ func (q *Queries) LockAccount(ctx context.Context, id uuid.UUID) (LockAccountRow
 		&i.BlockedUntil,
 		&i.Version,
 		&i.LiveSince,
+		&i.PictureUrl,
 	)
 	return i, err
 }
@@ -515,10 +527,10 @@ func (q *Queries) SwitchSendMode(ctx context.Context, arg SwitchSendModeParams) 
 }
 
 const upsertAccount = `-- name: UpsertAccount :one
-INSERT INTO channel.channel_accounts (tenant_id, seller_id, channel, external_id, name)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO channel.channel_accounts (tenant_id, seller_id, channel, external_id, name, picture_url)
+VALUES ($1, $2, $3, $4, $5, $6::text)
 ON CONFLICT (tenant_id, channel, external_id) DO UPDATE
-SET name = EXCLUDED.name, status = 'active', status_reason = NULL, updated_at = now()
+SET name = EXCLUDED.name, picture_url = EXCLUDED.picture_url, status = 'active', status_reason = NULL, updated_at = now()
 RETURNING id, (xmax = 0) AS inserted
 `
 
@@ -528,6 +540,7 @@ type UpsertAccountParams struct {
 	Channel    string
 	ExternalID string
 	Name       string
+	PictureUrl pgtype.Text
 }
 
 type UpsertAccountRow struct {
@@ -535,8 +548,8 @@ type UpsertAccountRow struct {
 	Inserted bool
 }
 
-// Kết nối Page (Task 149): mới → read_only, active (mặc định của bảng); đã có → đổi tên, về active, xóa lý do; giữ
-// send_mode, seller_id, version. inserted = true khi là dòng mới. Khóa dòng (ADR-46 nhóm 3).
+// Kết nối Page (Task 149): mới → read_only, active (mặc định của bảng); đã có → đổi tên, ảnh (Task 561), về active,
+// xóa lý do; giữ send_mode, seller_id, version. inserted = true khi là dòng mới. Khóa dòng (ADR-46 nhóm 3).
 func (q *Queries) UpsertAccount(ctx context.Context, arg UpsertAccountParams) (UpsertAccountRow, error) {
 	row := q.db.QueryRow(ctx, upsertAccount,
 		arg.TenantID,
@@ -544,6 +557,7 @@ func (q *Queries) UpsertAccount(ctx context.Context, arg UpsertAccountParams) (U
 		arg.Channel,
 		arg.ExternalID,
 		arg.Name,
+		arg.PictureUrl,
 	)
 	var i UpsertAccountRow
 	err := row.Scan(&i.ID, &i.Inserted)

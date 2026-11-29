@@ -64,6 +64,44 @@ func (q *Queries) ListTenantIDs(ctx context.Context) ([]uuid.UUID, error) {
 	return items, nil
 }
 
+const listTenantRouteOwners = `-- name: ListTenantRouteOwners :many
+SELECT external_key, tenant_id
+FROM platform.tenant_routes
+WHERE kind = $1 AND external_key = ANY($2::text[])
+`
+
+type ListTenantRouteOwnersParams struct {
+	Kind         string
+	ExternalKeys []string
+}
+
+type ListTenantRouteOwnersRow struct {
+	ExternalKey string
+	TenantID    uuid.UUID
+}
+
+// Tenant của nhiều khóa cùng loại (Task 561: Page đã nối shop khác trong danh sách chọn Page); khóa chưa có tuyến
+// không có dòng.
+func (q *Queries) ListTenantRouteOwners(ctx context.Context, arg ListTenantRouteOwnersParams) ([]ListTenantRouteOwnersRow, error) {
+	rows, err := q.db.Query(ctx, listTenantRouteOwners, arg.Kind, arg.ExternalKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTenantRouteOwnersRow{}
+	for rows.Next() {
+		var i ListTenantRouteOwnersRow
+		if err := rows.Scan(&i.ExternalKey, &i.TenantID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const putTenantRoute = `-- name: PutTenantRoute :exec
 SELECT platform.put_tenant_route($1::text, $2::text)
 `

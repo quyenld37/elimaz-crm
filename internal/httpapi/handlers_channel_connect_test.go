@@ -33,6 +33,9 @@ const (
 	ccSale   = "sale-cc@elimaz.test"
 )
 
+// ccPicture là ảnh đại diện của Page 1001 (Task 561).
+const ccPicture = "https://scontent.xx.fbcdn.net/v/p128/1001.jpg"
+
 var ccStateRe = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 
 type ccEnv struct {
@@ -63,7 +66,10 @@ func newCCEnv(t *testing.T) *ccEnv {
 	e.kr = kr
 	e.adapter.AddCode("code-1", "EAAB-user-1")
 	e.adapter.AddPages("EAAB-user-1",
-		channeltest.FakePage{PageID: "1001", Name: "Shop Một", Token: "EAAB-page-1", CanMessage: true, CanModerate: true},
+		channeltest.FakePage{
+			PageID: "1001", Name: "Shop Một", Token: "EAAB-page-1", CanMessage: true, CanModerate: true,
+			PictureURL: ccPicture, Category: "Clothing (Brand)",
+		},
 		channeltest.FakePage{PageID: "1002", Name: "Shop Hai", Token: "EAAB-page-2", CanMessage: true})
 	e.adapter.AddPages("EAAB-system-9",
 		channeltest.FakePage{PageID: "1003", Name: "Shop Ba", Token: "EAAB-page-3", CanMessage: true, CanModerate: true})
@@ -180,13 +186,45 @@ func TestChannelConnect_Exchange(t *testing.T) {
 		t.Fatalf("kết quả = %v", got)
 	}
 	p0, _ := pages[0].(map[string]any)
-	if p0["pageId"] != "1001" || p0["name"] != "Shop Một" || p0["canMessage"] != true || p0["canModerate"] != true {
+	if p0["pageId"] != "1001" || p0["name"] != "Shop Một" || p0["canMessage"] != true || p0["canModerate"] != true ||
+		p0["pictureUrl"] != ccPicture || p0["category"] != "Clothing (Brand)" || p0["connectedElsewhere"] != false {
 		t.Fatalf("Page 1 = %v", p0)
+	}
+	p1, _ := pages[1].(map[string]any)
+	if _, has := p1["pictureUrl"]; has || p1["connectedElsewhere"] != false {
+		t.Fatalf("Page 2 (không ảnh, chưa nối) = %v", p1)
 	}
 	expect(t, "dùng lần hai", e.exchange(ccOwner, "code-1", state), http.StatusBadRequest, "oauth_state_invalid")
 	late := e.startState(ccOwner)
 	e.advance(16 * time.Minute)
 	expect(t, "sau 16 phút", e.exchange(ccOwner, "code-1", late), http.StatusBadRequest, "oauth_state_invalid")
+}
+
+// exchange (Task 561): Page đã là tuyến của shop B → connectedElsewhere true; Page đã nối ở chính shop A → false.
+func TestChannelConnect_ExchangeConnectedElsewhere(t *testing.T) {
+	t.Parallel()
+	e := newCCEnv(t)
+	b := e.staff.Tenant(t, "B")
+	for tenant, page := range map[uuid.UUID]string{b: "1002", e.tenant: "1001"} {
+		if err := tenancy.WithTenant(t.Context(), e.staff.App, tenant, func(tx pgx.Tx) error {
+			return tenancy.PutRoute(t.Context(), tx, "fb_page", page)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec := e.exchange(ccOwner, "code-1", e.startState(ccOwner))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("exchange: %d %s", rec.Code, rec.Body.String())
+	}
+	pages, _ := decodeJSON(t, rec)["pages"].([]any)
+	got := map[string]any{}
+	for _, p := range pages {
+		m, _ := p.(map[string]any)
+		got[m["pageId"].(string)] = m["connectedElsewhere"] //nolint:forcetypeassert // pageId luôn là chuỗi
+	}
+	if len(got) != 2 || got["1001"] != false || got["1002"] != true {
+		t.Fatalf("connectedElsewhere = %v, muốn 1001 false, 1002 true", got)
+	}
 }
 
 // Hai exchange song song cùng state, khác khóa chống trùng → đúng một 200, một 400.
@@ -235,7 +273,7 @@ func TestChannelConnect_Page(t *testing.T) {
 	}
 	noSecrets(t, "connect", rec.Body.String())
 	if got := decodeJSON(t, rec); got["sendMode"] != "read_only" || got["status"] != "active" || got["externalId"] != "1001" ||
-		got["name"] != "Shop Một" || got["channel"] != "facebook" {
+		got["name"] != "Shop Một" || got["channel"] != "facebook" || got["pictureUrl"] != ccPicture {
 		t.Fatalf("tài khoản = %v", got)
 	}
 	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM platform.jobs WHERE kind = $1`, channel.SubscribePageKind); n != 1 {

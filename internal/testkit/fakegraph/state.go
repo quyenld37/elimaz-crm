@@ -13,6 +13,8 @@ const graphTime = "2006-01-02T15:04:05-0700"
 type Page struct {
 	ID, Name, Token string
 	Scopes          []string
+	// Category, PictureURL: loại Page và URL ảnh đại diện (picture{data{url}}); rỗng → không trả trường.
+	Category, PictureURL string
 }
 
 // User là một người dùng Facebook quản trị các Page; Code là mã đăng nhập đổi được lấy Token (oauth/access_token).

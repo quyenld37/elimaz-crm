@@ -459,3 +459,70 @@ func TestSubscribe_Lookup(t *testing.T) {
 		t.Fatalf("đã ngắt, không còn token: unsubscribe = %s", got)
 	}
 }
+
+// Ảnh Page (Task 561): nối có ảnh → PictureURL đọc lại được ở Account, ListAccounts; nối lại ảnh khác → ảnh mới; nối
+// lại không ảnh → rỗng (cột NULL, không giữ URL cũ đã có thể hết hạn).
+func TestConnect_Picture(t *testing.T) {
+	t.Parallel()
+	e := newConnEnv(t)
+	connect := func(pic string) channel.ChannelAccount {
+		t.Helper()
+		var a channel.ChannelAccount
+		if err := e.in(t.Context(), func(tx pgx.Tx) (err error) {
+			a, err = channel.Writer{Realtime: e.bus, RequestID: "req-p"}.Connect(t.Context(), tx, e.kr, channel.ConnectInput{
+				Channel: "facebook", PageID: "1001", Name: "Shop Một", PictureURL: pic, SellerID: e.seller,
+				Token: "EAAB-page-1", TokenKind: channel.TokenPageUser,
+			}, e.actor)
+			return err //nolint:wrapcheck // test
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	const p1, p2 = "https://scontent.xx.fbcdn.net/p1.jpg", "https://scontent.xx.fbcdn.net/p2.jpg"
+	if a := connect(p1); a.PictureURL != p1 || e.account(a.ID).PictureURL != p1 {
+		t.Fatalf("nối có ảnh = %+v", a)
+	}
+	if a := connect(p2); a.PictureURL != p2 {
+		t.Fatalf("nối lại ảnh khác = %+v", a)
+	}
+	a := connect("")
+	if a.PictureURL != "" {
+		t.Fatalf("nối lại không ảnh = %+v", a)
+	}
+	if n := e.count(`SELECT count(*) FROM channel.channel_accounts WHERE id = $1 AND picture_url IS NULL`, a.ID); n != 1 {
+		t.Fatal("nối lại không ảnh vẫn giữ URL cũ")
+	}
+}
+
+// PagesConnectedElsewhere (Task 561): Page có tuyến của shop khác → true; Page của chính shop, Page chưa nối → không có
+// trong kết quả; kênh không kết nối được → ErrNoConnector.
+func TestPagesConnectedElsewhere(t *testing.T) {
+	t.Parallel()
+	e := newConnEnv(t)
+	e.mustConnect("1001", "Shop Một", "EAAB-page-1", channel.TokenPageUser)
+	b := e.staff.Tenant(t, "B")
+	if err := tenancy.WithTenant(t.Context(), e.staff.App, b, func(tx pgx.Tx) error {
+		return tenancy.PutRoute(t.Context(), tx, "fb_page", "2002")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]bool
+	err := e.in(t.Context(), func(tx pgx.Tx) (err error) {
+		got, err = channel.PagesConnectedElsewhere(t.Context(), tx, "facebook", e.tenant, []string{"1001", "2002", "3003"})
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		_, err = channel.PagesConnectedElsewhere(t.Context(), tx, "fakechat", e.tenant, []string{"1001"})
+		if !errors.Is(err, channel.ErrNoConnector) {
+			t.Errorf("kênh fakechat: %v, muốn ErrNoConnector", err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || !got["2002"] {
+		t.Fatalf("PagesConnectedElsewhere = %v, muốn chỉ 2002", got)
+	}
+}

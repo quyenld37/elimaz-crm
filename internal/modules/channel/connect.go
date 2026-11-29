@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/channel/internal/store"
 	"elimaz.com.vn/crm/internal/modules/identity"
@@ -136,10 +137,33 @@ func connectError(a MessagingAdapter, err, refusal error, what string) error {
 	return fmt.Errorf("%s: %w: %w", what, ErrConnectUnavailable, err)
 }
 
-// ConnectInput là một lần nối Page: kênh, mã Page, tên, người bán own của shop (bên gọi đọc catalog.DefaultSeller),
-// token Page và loại token (page_user, system_user).
+// PagesConnectedElsewhere trả các Page trong pageIDs (kênh key) đã là tuyến webhook của shop khác tenantID — nối sẽ bị
+// từ chối (ErrPageConnectedElsewhere); Page của chính shop, Page chưa nối không có trong map. Chỉ đọc, trên tx của bên
+// gọi (danh sách chọn Page, Task 561); cờ chỉ là gợi ý lúc đọc, Connect vẫn kiểm lại bằng tuyến. Kênh không kết nối
+// được → ErrNoConnector.
+func PagesConnectedElsewhere(ctx context.Context, tx pgx.Tx, key string, tenantID uuid.UUID, pageIDs []string) (map[string]bool, error) {
+	kind, ok := routeKind(key)
+	if !ok {
+		return nil, ErrNoConnector
+	}
+	owners, err := tenancy.RouteOwners(ctx, tx, kind, pageIDs)
+	if err != nil {
+		return nil, fmt.Errorf("đọc tuyến Page: %w", err)
+	}
+	out := map[string]bool{}
+	for id, owner := range owners {
+		if owner != tenantID {
+			out[id] = true
+		}
+	}
+	return out, nil
+}
+
+// ConnectInput là một lần nối Page: kênh, mã Page, tên, ảnh đại diện (PageInfo.PictureURL, rỗng: không ảnh), người
+// bán own của shop (bên gọi đọc catalog.DefaultSeller), token Page và loại token (page_user, system_user).
 type ConnectInput struct {
 	Channel, PageID, Name string
+	PictureURL            string
 	SellerID              uuid.UUID
 	Token                 logging.Secret
 	TokenKind             string
@@ -169,6 +193,7 @@ func (w Writer) Connect(ctx context.Context, tx pgx.Tx, kr *fieldcrypt.Keyring, 
 	}
 	r, err := store.New(tx).UpsertAccount(ctx, store.UpsertAccountParams{
 		TenantID: actor.TenantID, SellerID: in.SellerID, Channel: in.Channel, ExternalID: in.PageID, Name: in.Name,
+		PictureUrl: pgtype.Text{String: in.PictureURL, Valid: in.PictureURL != ""},
 	})
 	if err != nil {
 		return ChannelAccount{}, fmt.Errorf("ghi tài khoản kênh: %w", err)

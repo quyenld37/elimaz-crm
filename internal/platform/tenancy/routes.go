@@ -35,6 +35,23 @@ func resolve(ctx context.Context, q *store.Queries, kind, externalKey string) (u
 	return id, true, nil
 }
 
+// RouteOwners trả tenant của từng khóa trong keys (cùng loại kind) có tuyến, đọc trên tx của bên gọi (một câu, bảng
+// không RLS); khóa chưa có tuyến không có trong map. keys rỗng → map rỗng, không truy vấn.
+func RouteOwners(ctx context.Context, tx pgx.Tx, kind string, keys []string) (map[string]uuid.UUID, error) {
+	out := make(map[string]uuid.UUID, len(keys))
+	if len(keys) == 0 {
+		return out, nil
+	}
+	rows, err := store.New(tx).ListTenantRouteOwners(ctx, store.ListTenantRouteOwnersParams{Kind: kind, ExternalKeys: keys})
+	if err != nil {
+		return nil, fmt.Errorf("tìm tenant của các khóa %s: %w", kind, err)
+	}
+	for _, r := range rows {
+		out[r.ExternalKey] = r.TenantID
+	}
+	return out, nil
+}
+
 // ListTenantIDs trả mã mọi tenant, tăng dần (việc định kỳ tạo một việc cho từng tenant, ADR-29).
 func ListTenantIDs(ctx context.Context, d *db.DB) ([]uuid.UUID, error) {
 	ids, err := store.New(d.Pool).ListTenantIDs(ctx)

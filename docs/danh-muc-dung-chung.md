@@ -1245,6 +1245,7 @@ func ListTenantIDs(ctx context.Context, d *db.DB) ([]uuid.UUID, error)
 func PutRoute(ctx context.Context, tx pgx.Tx, kind, key string) error
 func Resolve(ctx context.Context, d *db.DB, kind, externalKey string) (uuid.UUID, bool, error)
 func ResolveTx(ctx context.Context, tx pgx.Tx, kind, externalKey string) (uuid.UUID, bool, error)
+func RouteOwners(ctx context.Context, tx pgx.Tx, kind string, keys []string) (map[string]uuid.UUID, error)
 func SeedTenant(ctx context.Context, owner *db.DB, name string) (uuid.UUID, error)
 func SetTenant(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID) error
 func WithTenant(ctx context.Context, d *db.DB, tenantID uuid.UUID, fn func(pgx.Tx) error, o ...db.TxOptions) error

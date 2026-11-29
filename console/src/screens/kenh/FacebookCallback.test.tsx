@@ -35,9 +35,21 @@ afterEach(() => {
 const PAGES = {
   sessionId: SESSION,
   pages: [
-    { pageId: "256660660862565", name: "ELIMAZ", canMessage: true, canModerate: true },
-    { pageId: "100000000000003", name: "ELIMAZ Outlet", canMessage: true, canModerate: false },
-    { pageId: "100000000000004", name: "Shop Thử Nghiệm", canMessage: true, canModerate: true },
+    { pageId: "256660660862565", name: "ELIMAZ", canMessage: true, canModerate: true, connectedElsewhere: false },
+    {
+      pageId: "100000000000003",
+      name: "ELIMAZ Outlet",
+      canMessage: true,
+      canModerate: false,
+      connectedElsewhere: false,
+    },
+    {
+      pageId: "100000000000004",
+      name: "Shop Thử Nghiệm",
+      canMessage: true,
+      canModerate: true,
+      connectedElsewhere: false,
+    },
   ],
 };
 

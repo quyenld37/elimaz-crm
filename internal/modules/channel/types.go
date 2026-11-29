@@ -33,6 +33,8 @@ type ChannelAccount struct {
 	// LiveSince là lúc Page được mở gửi qua mở gửi (M7, Task 267); nil: chưa qua mở gửi hay đã trả về chỉ xem. Tự động
 	// không chạy cho sự kiện xảy ra trước mốc này.
 	LiveSince *time.Time
+	// PictureURL là ảnh đại diện Page lúc nối gần nhất (URL máy chủ tệp của kênh, có thể hết hạn); rỗng khi không có.
+	PictureURL string
 }
 
 // Credentials là token của tài khoản kênh, chỉ giải mã ngay trước khi gọi kênh; kiểu Secret tự che khi ghi log.
