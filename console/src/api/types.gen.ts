@@ -578,6 +578,10 @@ export type Order = {
     cancelledAt?: string;
     cancelReason?: CancelReason;
     cancelNote?: string;
+    /**
+     * Đơn hủy qua hãng (đang yêu cầu hủy, hãng xác nhận) — màn hiện HVC hủy; cancelReason vẫn là lý do nhân viên chọn. Chỉ getOrder điền (Task 593)
+     */
+    cancelledViaCarrier?: boolean;
     duplicateSuspect?: boolean;
     editScope?: EditScope;
     replacedReturnId?: string;
@@ -595,6 +599,7 @@ export type OrderItem = {
     netAmount: Money;
     lineDiscount?: Money;
     allocatedOrderDiscount?: Money;
+    thumbnail?: ProductCover;
 };
 
 /**
@@ -1753,22 +1758,29 @@ export type ProductCounts = {
     };
 };
 
+/**
+ * Mỗi khách gốc (chưa xóa) thuộc đúng một nhóm theo thứ tự prospect, lapsed, bigSpender, frequent, common; cộng năm nhóm bằng total
+ */
 export type CustomerCounts = {
     total: number;
     /**
-     * Khách quen (giao thành công ≥ thresholds.regularMinDelivered đơn)
+     * Phổ thông (đã mua, không thuộc nhóm nào khác)
      */
-    regular: number;
+    common: number;
     /**
-     * Đơn đầu tiên trong thresholds.firstPurchaseDays ngày qua
-     */
-    firstPurchase: number;
-    /**
-     * Đã mua, đơn gần nhất trước thresholds.lapsedDays ngày
+     * Lâu không mua (đơn gần nhất trước thresholds.lapsedDays ngày)
      */
     lapsed: number;
     /**
-     * Chưa có đơn nào (trừ nháp, đã hủy)
+     * Mua thường xuyên (giao thành công ≥ thresholds.frequentMinDelivered đơn)
+     */
+    frequent: number;
+    /**
+     * Mua nhiều (đã chi ≥ thresholds.bigSpendMin đồng)
+     */
+    bigSpender: number;
+    /**
+     * Tiềm năng (chưa có đơn nào, trừ nháp và đã hủy)
      */
     prospect: number;
     /**
@@ -1778,11 +1790,42 @@ export type CustomerCounts = {
         tagId: string;
         count: number;
     }>;
-    thresholds: {
-        regularMinDelivered: number;
-        firstPurchaseDays: number;
-        lapsedDays: number;
-    };
+    thresholds: CustomerSegmentThresholds;
+};
+
+export type CustomerSegmentThresholds = {
+    /**
+     * Mua thường xuyên từ số đơn giao thành công này (1–1000)
+     */
+    frequentMinDelivered: number;
+    /**
+     * Mua nhiều từ số tiền đã chi này, đồng (1–10^12)
+     */
+    bigSpendMin: number;
+    /**
+     * Lâu không mua khi đơn gần nhất cách quá số ngày này (1–3650)
+     */
+    lapsedDays: number;
+};
+
+/**
+ * Ngưỡng nhóm khách của shop; chưa lưu lần nào → mặc định, version 0
+ */
+export type CustomerSegmentSettings = {
+    frequentMinDelivered: number;
+    bigSpendMin: number;
+    lapsedDays: number;
+    version: number;
+};
+
+/**
+ * Ghi cả bộ; ngoài khoảng → 422 setting_out_of_range, version cũ → 409 version_conflict
+ */
+export type UpdateCustomerSegmentSettingsRequest = {
+    frequentMinDelivered: number;
+    bigSpendMin: number;
+    lapsedDays: number;
+    version: number;
 };
 
 export type CouponCounts = {
@@ -3220,10 +3263,22 @@ export type OrderListItem = {
     pendingReason?: PendingReason;
     cancelReason?: CancelReason;
     /**
+     * Đơn hủy qua hãng — màn hiện HVC hủy (Task 593)
+     */
+    cancelledViaCarrier?: boolean;
+    /**
      * Gốc của khách
      */
     customerId: string;
     customerName: string;
+    /**
+     * Số đơn giao xong của khách gốc (số M2); màn hiện Nhận d/n với n = giao xong + hoàn (Task 593)
+     */
+    customerDeliveredCount?: number;
+    /**
+     * Số đơn hoàn của khách gốc (số M2, Task 593)
+     */
+    customerReturnedCount?: number;
     shipPhone?: string;
     grandTotal: Money;
     codAmount: Money;
@@ -4151,6 +4206,25 @@ export type StuckShipmentPage = {
     nextCursor?: string;
 };
 
+export type CarrierCancelledShipment = {
+    shipmentId: string;
+    orderId: string;
+    orderCode: string;
+    carrierKey: string;
+    accountName?: string;
+    trackingCode?: string;
+    /**
+     * Mã lý do hãng trả (không dữ liệu cá nhân)
+     */
+    subStatus?: string;
+    cancelledAt: string;
+};
+
+export type CarrierCancelledShipmentPage = {
+    items: Array<CarrierCancelledShipment>;
+    nextCursor?: string;
+};
+
 export type ShipmentReviewItem = {
     anomalyId: string;
     shipmentId: string;
@@ -4566,6 +4640,190 @@ export type ReturnRiskSettings = {
 export type AgedDaysSettings = {
     held: number;
     inTransit: number;
+};
+
+export type AutoDispatchRule = {
+    enabled: boolean;
+    /**
+     * Ngưỡng theo khóa của AutoDispatchRuleDef.params
+     */
+    params: {
+        [key: string]: number;
+    };
+};
+
+export type AutoDispatchRuleParamDef = {
+    key: string;
+    label: string;
+    /**
+     * bp là phần vạn (hiện thành %); còn lại là chữ hiện sau số
+     */
+    unit: string;
+    min: number;
+    max: number;
+    default: number;
+};
+
+export type AutoDispatchRuleDef = {
+    code: string;
+    group: string;
+    level: 'block' | 'warn' | 'priority';
+    title: string;
+    params: Array<AutoDispatchRuleParamDef>;
+};
+
+export type AutoDispatchSettings = {
+    catalog: Array<AutoDispatchRuleDef>;
+    /**
+     * Công tắc toàn shop (nút tắt khẩn cấp)
+     */
+    enabled: boolean;
+    /**
+     * Chạy thử bóng, chỉ ghi quyết định, không gửi
+     */
+    shadow: boolean;
+    /**
+     * Bật tự gửi theo hãng (khóa viettelpost)
+     */
+    carriers: {
+        [key: string]: boolean;
+    };
+    /**
+     * Bật tự gửi theo kênh (khóa web)
+     */
+    channels: {
+        [key: string]: boolean;
+    };
+    /**
+     * Giữ đơn trước khi chấm luật, 30–60 phút
+     */
+    holdMinutes: number;
+    /**
+     * Giữ đơn đã trả trước đủ, 5 đến holdMinutes
+     */
+    prepaidHoldMinutes: number;
+    /**
+     * Chu kỳ lô gửi, 10–120 phút
+     */
+    batchEveryMinutes: number;
+    /**
+     * Đầu khung giờ làm, phút từ 00:00 giờ Việt Nam
+     */
+    workStartMinute: number;
+    /**
+     * Cuối khung giờ làm, phút từ 00:00 giờ Việt Nam
+     */
+    workEndMinute: number;
+    workOnSunday: boolean;
+    /**
+     * Giờ chốt (phút từ 00:00) trong khung giờ làm; null = tắt lô cuối
+     */
+    cutoffMinute: number | null;
+    blockTags: Array<string>;
+    trustTags: Array<string>;
+    /**
+     * Cài đặt từng luật theo mã (đủ mọi mã của catalog)
+     */
+    rules: {
+        [key: string]: AutoDispatchRule;
+    };
+    /**
+     * 0 khi shop chưa lưu lần nào (đang dùng mặc định)
+     */
+    version: number;
+};
+
+export type UpdateAutoDispatchSettingsRequest = {
+    /**
+     * Công tắc toàn shop (nút tắt khẩn cấp)
+     */
+    enabled: boolean;
+    /**
+     * Chạy thử bóng, chỉ ghi quyết định, không gửi
+     */
+    shadow: boolean;
+    /**
+     * Bật tự gửi theo hãng (khóa viettelpost)
+     */
+    carriers: {
+        [key: string]: boolean;
+    };
+    /**
+     * Bật tự gửi theo kênh (khóa web)
+     */
+    channels: {
+        [key: string]: boolean;
+    };
+    /**
+     * Giữ đơn trước khi chấm luật, 30–60 phút
+     */
+    holdMinutes: number;
+    /**
+     * Giữ đơn đã trả trước đủ, 5 đến holdMinutes
+     */
+    prepaidHoldMinutes: number;
+    /**
+     * Chu kỳ lô gửi, 10–120 phút
+     */
+    batchEveryMinutes: number;
+    /**
+     * Đầu khung giờ làm, phút từ 00:00 giờ Việt Nam
+     */
+    workStartMinute: number;
+    /**
+     * Cuối khung giờ làm, phút từ 00:00 giờ Việt Nam
+     */
+    workEndMinute: number;
+    workOnSunday: boolean;
+    /**
+     * Giờ chốt (phút từ 00:00) trong khung giờ làm; null = tắt lô cuối
+     */
+    cutoffMinute: number | null;
+    blockTags: Array<string>;
+    trustTags: Array<string>;
+    /**
+     * Cài đặt từng luật theo mã (đủ mọi mã của catalog)
+     */
+    rules: {
+        [key: string]: AutoDispatchRule;
+    };
+    version: number;
+};
+
+export type AutoDispatchFieldChange = {
+    /**
+     * Đường dẫn trường, vd holdMinutes hay rules.D1.params.codAmount
+     */
+    field: string;
+    /**
+     * Giá trị cũ dạng JSON (null khi chưa đặt)
+     */
+    old: string;
+    /**
+     * Giá trị mới dạng JSON
+     */
+    new: string;
+};
+
+export type AutoDispatchChange = {
+    id: string;
+    versionBefore: number;
+    versionAfter: number;
+    changedAt: string;
+    changedById?: string;
+    /**
+     * Tên nhân viên; không có khi không rõ người làm
+     */
+    changedByName?: string;
+    changes: Array<AutoDispatchFieldChange>;
+};
+
+export type AutoDispatchChangePage = {
+    items: Array<AutoDispatchChange>;
+    /**
+     * Gửi lại làm beforeVersion để lấy trang sau; không có khi hết
+     */
+    nextBeforeVersion?: number;
 };
 
 export type FulfillmentSettings = {
@@ -10250,9 +10508,9 @@ export type ListCustomersData = {
         q?: string;
         tagId?: string;
         /**
-         * Nhóm khách dựng sẵn như countCustomers (Task 576); không đi cùng q (→ 400 invalid_input)
+         * Nhóm khách dựng sẵn như countCustomers, bốn nhóm của Nhanh + Tiềm năng (Task 576, 573); không đi cùng q (→ 400 invalid_input)
          */
-        segment?: 'regular' | 'first_purchase' | 'lapsed' | 'prospect';
+        segment?: 'common' | 'lapsed' | 'frequent' | 'big_spender' | 'prospect';
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
@@ -10310,6 +10568,62 @@ export type CreateCustomerResponses = {
 };
 
 export type CreateCustomerResponse = CreateCustomerResponses[keyof CreateCustomerResponses];
+
+export type GetCustomerSegmentSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/customer-segment-settings';
+};
+
+export type GetCustomerSegmentSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetCustomerSegmentSettingsError = GetCustomerSegmentSettingsErrors[keyof GetCustomerSegmentSettingsErrors];
+
+export type GetCustomerSegmentSettingsResponses = {
+    /**
+     * getCustomerSegmentSettings
+     */
+    200: CustomerSegmentSettings;
+};
+
+export type GetCustomerSegmentSettingsResponse = GetCustomerSegmentSettingsResponses[keyof GetCustomerSegmentSettingsResponses];
+
+export type UpdateCustomerSegmentSettingsData = {
+    body: UpdateCustomerSegmentSettingsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/customer-segment-settings';
+};
+
+export type UpdateCustomerSegmentSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateCustomerSegmentSettingsError = UpdateCustomerSegmentSettingsErrors[keyof UpdateCustomerSegmentSettingsErrors];
+
+export type UpdateCustomerSegmentSettingsResponses = {
+    /**
+     * updateCustomerSegmentSettings
+     */
+    200: CustomerSegmentSettings;
+};
+
+export type UpdateCustomerSegmentSettingsResponse = UpdateCustomerSegmentSettingsResponses[keyof UpdateCustomerSegmentSettingsResponses];
 
 export type CountCustomersData = {
     body?: never;
@@ -14431,6 +14745,37 @@ export type ListStuckShipmentsResponses = {
 
 export type ListStuckShipmentsResponse = ListStuckShipmentsResponses[keyof ListStuckShipmentsResponses];
 
+export type ListCarrierCancelledShipmentsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/shipments/carrier-cancelled';
+};
+
+export type ListCarrierCancelledShipmentsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListCarrierCancelledShipmentsError = ListCarrierCancelledShipmentsErrors[keyof ListCarrierCancelledShipmentsErrors];
+
+export type ListCarrierCancelledShipmentsResponses = {
+    /**
+     * listCarrierCancelledShipments
+     */
+    200: CarrierCancelledShipmentPage;
+};
+
+export type ListCarrierCancelledShipmentsResponse = ListCarrierCancelledShipmentsResponses[keyof ListCarrierCancelledShipmentsResponses];
+
 export type ListShipmentsForReviewData = {
     body?: never;
     path?: never;
@@ -15191,6 +15536,93 @@ export type UpdateFulfillmentSettingsResponses = {
 };
 
 export type UpdateFulfillmentSettingsResponse = UpdateFulfillmentSettingsResponses[keyof UpdateFulfillmentSettingsResponses];
+
+export type GetAutoDispatchSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/fulfillment-auto-dispatch/settings';
+};
+
+export type GetAutoDispatchSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetAutoDispatchSettingsError = GetAutoDispatchSettingsErrors[keyof GetAutoDispatchSettingsErrors];
+
+export type GetAutoDispatchSettingsResponses = {
+    /**
+     * getAutoDispatchSettings
+     */
+    200: AutoDispatchSettings;
+};
+
+export type GetAutoDispatchSettingsResponse = GetAutoDispatchSettingsResponses[keyof GetAutoDispatchSettingsResponses];
+
+export type UpdateAutoDispatchSettingsData = {
+    body: UpdateAutoDispatchSettingsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/fulfillment-auto-dispatch/settings';
+};
+
+export type UpdateAutoDispatchSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateAutoDispatchSettingsError = UpdateAutoDispatchSettingsErrors[keyof UpdateAutoDispatchSettingsErrors];
+
+export type UpdateAutoDispatchSettingsResponses = {
+    /**
+     * updateAutoDispatchSettings
+     */
+    200: AutoDispatchSettings;
+};
+
+export type UpdateAutoDispatchSettingsResponse = UpdateAutoDispatchSettingsResponses[keyof UpdateAutoDispatchSettingsResponses];
+
+export type ListAutoDispatchChangesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Chỉ lấy các lần cũ hơn version này (nextBeforeVersion của trang trước)
+         */
+        beforeVersion?: number;
+        limit?: number;
+    };
+    url: '/api/v1/fulfillment-auto-dispatch/changes';
+};
+
+export type ListAutoDispatchChangesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListAutoDispatchChangesError = ListAutoDispatchChangesErrors[keyof ListAutoDispatchChangesErrors];
+
+export type ListAutoDispatchChangesResponses = {
+    /**
+     * listAutoDispatchChanges
+     */
+    200: AutoDispatchChangePage;
+};
+
+export type ListAutoDispatchChangesResponse = ListAutoDispatchChangesResponses[keyof ListAutoDispatchChangesResponses];
 
 export type WebCatalogProductsData = {
     body?: never;

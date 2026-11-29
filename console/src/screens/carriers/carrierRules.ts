@@ -150,7 +150,7 @@ export const STUCK_ROWS: readonly SettingRow[] = [
 ];
 export const DEADLINE_ROWS: readonly SettingRow[] = [
   { path: "callbackDeadlineHours", label: "Hạn gọi lại sau khi giao thất bại", unit: "giờ" },
-  { path: "codOverdueDays", label: "Quá hạn chưa có tiền sau khi giao", unit: "ngày" },
+  { path: "codOverdueDays", label: "Chưa chuyển tiền / Chậm chuyển tiền sau khi giao", unit: "ngày" },
   { path: "agedDays.held", label: "Giữ hàng quá hạn (chưa gửi)", unit: "ngày" },
   { path: "agedDays.inTransit", label: "Đang giao quá hạn", unit: "ngày" },
 ];

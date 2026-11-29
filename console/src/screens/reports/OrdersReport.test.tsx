@@ -57,14 +57,14 @@ describe("OrdersReport — số liệu kịch bản chín đơn", () => {
     renderSales(fakeSales(), PATH);
     const name = await screen.findByTitle(LONG_NAME);
     expect(name.className).toContain("nm");
-    expect(name.closest(".scroll-x")).not.toBeNull();
+    expect(name.closest(".ui-dt-scroll")).not.toBeNull();
   });
 
   it("đổi Nhóm theo sang Kênh: gọi lại groupBy=channel; số cũ không hiện khi đang tải", async () => {
     const f = fakeSales();
     renderSales(f, PATH);
     await screen.findByText("Nguyễn Thị An");
-    fireEvent.change(screen.getByLabelText("Nhóm theo"), { target: { value: "channel" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Kênh" }));
     expect(screen.queryByText("Nguyễn Thị An")).toBeNull();
     expect(screen.getByText("Đang tải số liệu…")).toBeTruthy();
     await waitFor(() => {
@@ -146,8 +146,8 @@ describe("OrdersReport — cơ sở ngày hoàn tất", () => {
     renderSales(f, PATH);
     await screen.findByText("Nguyễn Thị An");
     expect(screen.getByRole("columnheader", { name: "Đơn lên" })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Tính theo"), { target: { value: "completed" } });
-    await screen.findByText("Facebook");
+    fireEvent.click(screen.getByRole("radio", { name: "Ngày hoàn tất" }));
+    await screen.findByRole("table", { name: "Báo cáo đơn" });
     expect(screen.queryByRole("columnheader", { name: "Đơn lên" })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "Hủy" })).toBeNull();
     expect(screen.getByRole("columnheader", { name: "Số đơn" })).toBeTruthy();
@@ -162,7 +162,7 @@ describe("OrdersReport — cơ sở ngày hoàn tất", () => {
   it("bấm ô Thành công của cơ sở hoàn tất gửi basis=completed", async () => {
     const f = fakeSales({ cells: { "delivered|facebook": [] } });
     renderSales(f, `${PATH}?tinh=completed&nhom=channel`);
-    await screen.findByText("Facebook");
+    await screen.findByRole("table", { name: "Báo cáo đơn" });
     fireEvent.click(within(rowOf("Facebook")).getByRole("button", { name: "2" }));
     await waitFor(() => {
       expect(f.gets.some((g) => g.includes("/drilldown"))).toBe(true);
@@ -180,7 +180,8 @@ describe("OrdersReport — bộ lọc nhiều lựa chọn", () => {
     const f = fakeSales();
     renderSales(f, PATH);
     await screen.findByText("Nguyễn Thị An");
-    fireEvent.click(screen.getByRole("button", { name: "Page: tất cả" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lọc" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Page: tất cả" }));
     const group = await screen.findByRole("group", { name: "Lọc theo Page" });
     fireEvent.click(within(group).getByRole("checkbox", { name: "Page ELIMAZ Công Sở" }));
     fireEvent.click(within(group).getByRole("button", { name: "Áp dụng" }));

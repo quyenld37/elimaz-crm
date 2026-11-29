@@ -111,8 +111,8 @@ export function attentionByGroup(c: Pick<OrderCounts, "labels">): GroupTotals {
   return t;
 }
 
-// Hủy hiện theo lý do như Nhanh (Task 564, N1): "HVC hủy" chưa có lý do riêng ở máy chủ (đơn hủy qua hãng giữ lý do
-// nhân viên chọn), nên chưa hiện được; việc đó thuộc N3 của M3 (QĐ-564-3).
+// Hủy hiện theo lý do như Nhanh (Task 564, N1); đơn hủy qua hãng (cancelledViaCarrier, Task 593) hiện "HVC hủy" dù
+// lý do nhân viên chọn là gì (máy chủ giữ lý do đó).
 const CANCEL_CHIP: Readonly<Record<CancelReason, string>> = {
   customer_changed_mind: "Khách hủy",
   unreachable: "Khách hủy",
@@ -129,10 +129,18 @@ export interface RowChip {
 }
 
 /**
- * Chip trạng thái của một dòng đơn. Đơn hủy hiện theo lý do; đơn Mới đã có người nhận hiện "Đang xác nhận" (suy ra,
- * không đổi dữ liệu, không thêm trạng thái); còn lại là nhãn của máy chủ.
+ * Chip trạng thái của một dòng đơn. Đơn hủy qua hãng hiện "HVC hủy", đơn hủy khác theo lý do; đơn Mới đã có người
+ * nhận hiện "Đang xác nhận" (suy ra, không đổi dữ liệu, không thêm trạng thái); còn lại là nhãn của máy chủ.
  */
-export function rowChip(o: { label: OrderLabel; cancelReason?: CancelReason; careBy?: unknown }): RowChip {
+export function rowChip(o: {
+  label: OrderLabel;
+  cancelReason?: CancelReason | undefined;
+  cancelledViaCarrier?: boolean | undefined;
+  careBy?: unknown;
+}): RowChip {
+  if (o.label === "cancelled" && o.cancelledViaCarrier === true) {
+    return { text: "HVC hủy", tone: statusTone("order", "cancelled") };
+  }
   if (o.label === "cancelled" && o.cancelReason !== undefined) {
     return { text: CANCEL_CHIP[o.cancelReason], tone: statusTone("order", "cancelled") };
   }

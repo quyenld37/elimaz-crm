@@ -1,6 +1,7 @@
 // Chọn kỳ báo cáo (Task 239, M6-16; mockup tong-quan.html: .period, trạng thái A, C). Năm lựa chọn; Tùy chọn mở hai ô
 // ngày và nút Xem; quá 366 ngày hay ngày tương lai khóa nút Xem và nói rõ lý do (luật ở period.ts).
 import { useState } from "react";
+import { Button, Segmented } from "../../ui";
 import { periodError, presetPeriod, type Period, type PeriodPreset } from "./period";
 
 const OPTIONS: readonly { preset: PeriodPreset; label: string }[] = [
@@ -37,22 +38,15 @@ export function PeriodPicker({ value, today, onChange, disabled = false }: Perio
 
   return (
     <div className="stack-sm">
-      <div className="period" role="group" aria-label="Chọn kỳ">
-        {OPTIONS.map((o) => (
-          <button
-            key={o.preset}
-            type="button"
-            className="toggle"
-            aria-pressed={o.preset === "custom" ? customOn : !customOn && value.preset === o.preset}
-            disabled={disabled}
-            onClick={() => {
-              pick(o.preset);
-            }}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Chọn kỳ"
+        value={customOn ? "custom" : value.preset}
+        options={OPTIONS.map((o) => ({ value: o.preset, label: o.label, disabled }))}
+        onChange={(v) => {
+          const o = OPTIONS.find((x) => x.preset === v);
+          if (o !== undefined) pick(o.preset);
+        }}
+      />
       {customOn && (
         <div className="period">
           <div className="dates">
@@ -79,16 +73,15 @@ export function PeriodPicker({ value, today, onChange, disabled = false }: Perio
                 setDraft({ ...draft, to: e.target.value });
               }}
             />
-            <button
-              type="button"
-              className="btn btn-dark"
+            <Button
+              variant="primary"
               disabled={disabled || error !== null}
               onClick={() => {
                 onChange({ preset: "custom", from: draft.from, to: draft.to });
               }}
             >
               Xem
-            </button>
+            </Button>
           </div>
           {error !== null && <p className="field-err">{error}</p>}
         </div>

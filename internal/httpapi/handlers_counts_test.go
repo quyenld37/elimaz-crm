@@ -172,13 +172,17 @@ func TestCountsAPI_Customers(t *testing.T) {
 	e := newCustomerAPIEnv(t)
 	c := mustOK(t, "countCustomers", e.send(http.MethodGet, "/api/v1/customers/counts", customerReader, ""), http.StatusOK)
 	th, _ := c["thresholds"].(map[string]any)
-	if th["regularMinDelivered"] != float64(3) || th["firstPurchaseDays"] != float64(30) || th["lapsedDays"] != float64(90) {
+	if th["frequentMinDelivered"] != float64(3) || th["bigSpendMin"] != float64(5_000_000) || th["lapsedDays"] != float64(90) {
 		t.Errorf("ngưỡng: %v", c)
 	}
 	if _, ok := c["tags"].([]any); !ok {
 		t.Errorf("tags phải là mảng: %v", c)
 	}
-	mustOK(t, "segment", e.send(http.MethodGet, "/api/v1/customers?segment=prospect", customerReader, ""), http.StatusOK)
+	for _, seg := range []string{"prospect", "common", "lapsed", "frequent", "big_spender"} {
+		mustOK(t, "segment "+seg, e.send(http.MethodGet, "/api/v1/customers?segment="+seg, customerReader, ""), http.StatusOK)
+	}
+	expect(t, "nhóm cũ không còn", e.send(http.MethodGet, "/api/v1/customers?segment=regular", customerReader, ""),
+		http.StatusBadRequest, "")
 	expect(t, "segment cùng q", e.send(http.MethodGet, "/api/v1/customers?segment=prospect&q=5678", customerReader, ""),
 		http.StatusBadRequest, "invalid_input")
 	expect(t, "không customer.read", e.send(http.MethodGet, "/api/v1/customers/counts", customerNoRead, ""),

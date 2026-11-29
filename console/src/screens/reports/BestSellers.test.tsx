@@ -63,7 +63,7 @@ describe("BestSellers — mức SKU", () => {
     const name = await screen.findByTitle(LONG_LEN_PRODUCT);
     expect(LONG_LEN_PRODUCT.length).toBeGreaterThanOrEqual(120);
     expect(name.className).toContain("is-wide");
-    expect(name.closest(".scroll-x")).not.toBeNull();
+    expect(name.closest(".ui-dt-scroll")).not.toBeNull();
   });
 
   it("đổi 'Tính trên' sang Đơn thành công gửi basis=delivered và về 50 dòng", async () => {
@@ -71,7 +71,7 @@ describe("BestSellers — mức SKU", () => {
     renderSales(f, PATH);
     await screen.findByRole("table", { name: "Bán chạy" });
     await expandTo500();
-    fireEvent.change(screen.getByLabelText("Tính trên"), { target: { value: "delivered" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Đơn thành công" }));
     await waitFor(() => {
       expect(bestGets(f).at(-1)).toContain("basis=delivered&limit=50");
     });
@@ -87,7 +87,7 @@ describe("BestSellers — mức mẫu", () => {
     const f = fakeSales();
     renderSales(f, PATH);
     await screen.findByRole("table", { name: "Bán chạy" });
-    fireEvent.click(screen.getByRole("button", { name: "Mẫu" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Mẫu" }));
     await screen.findByText("Áo A");
     expect(bestGets(f).at(-1)).toContain("level=product&basis=placed&limit=50");
     const names = table()

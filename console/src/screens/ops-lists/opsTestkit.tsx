@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import type {
   AgedReservation,
   CallbackTask,
+  CarrierCancelledShipment,
   Grant,
   Me,
   Role,
@@ -98,6 +99,7 @@ export interface Fake {
   counts: ShipmentReviewCounts;
   stuck: StuckShipment[];
   review: ShipmentReviewItem[];
+  cancelled: CarrierCancelledShipment[];
   aged: AgedReservation[];
   staff: StaffMember[];
   roles: Role[];
@@ -145,6 +147,7 @@ const ROUTES: [RegExp, Handler][] = [
       }),
   ],
   [/^\/api\/v1\/shipments\/stuck$/, (_m, q, f) => reply(page(f.stuck, q))],
+  [/^\/api\/v1\/shipments\/carrier-cancelled$/, (_m, q, f) => reply(page(f.cancelled, q))],
   [/^\/api\/v1\/shipments\/review$/, (_m, q, f) => reply({ ...page(f.review, q), counts: f.counts })],
   [
     /^\/api\/v1\/inventory\/aged-reservations$/,
@@ -165,6 +168,7 @@ export function installFake(p: Partial<Fake> = {}): Fake {
     counts: { review: 0, stuck: 0, callbacksOpen: 0, callbacksOverdue: 0, inDoubt: 0 },
     stuck: [],
     review: [],
+    cancelled: [],
     aged: [],
     staff: [],
     roles: [],
@@ -216,26 +220,3 @@ function applyWrite(f: Fake, path: string, body: Record<string, unknown>): Respo
 
 export const renderAt = (path: string) =>
   renderScreens(screens, path, [{ path: "/don/:id", element: <p>Trang đơn</p> }]);
-
-/** Bố cục giả cho jsdom (không bố cục): khung cuộn `.cb-list` cao 640 rộng 600, mỗi dòng `.cb-slot` cao 120. */
-export function fakeLayout(): void {
-  const sizeOf = (el: HTMLElement, list: number, other = 0) => (el.classList.contains("cb-list") ? list : other);
-  Object.defineProperties(HTMLElement.prototype, {
-    clientHeight: {
-      configurable: true,
-      get: function get(this: HTMLElement) {
-        return sizeOf(this, 640);
-      },
-    },
-    clientWidth: {
-      configurable: true,
-      get: function get(this: HTMLElement) {
-        return sizeOf(this, 600);
-      },
-    },
-  });
-  HTMLElement.prototype.getBoundingClientRect = function rect(this: HTMLElement) {
-    const height = this.classList.contains("cb-slot") ? 120 : 0;
-    return new DOMRect(0, 0, 600, height);
-  };
-}

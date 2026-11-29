@@ -138,6 +138,15 @@ describe("labels", () => {
     expect(rowChip({ label: "cancelled", cancelReason: "draft_expired" }).text).toBe("Hệ thống hủy");
     expect(rowChip({ label: "cancelled", cancelReason: "duplicate" }).text).toBe("Hệ thống hủy");
     expect(rowChip({ label: "cancelled" }).text).toBe("Đã hủy");
+    // Hủy qua hãng (Task 593): "HVC hủy" dù lý do nhân viên chọn là gì; cờ chỉ có nghĩa với đơn đã hủy.
+    expect(rowChip({ label: "cancelled", cancelReason: "unreachable", cancelledViaCarrier: true }).text).toBe(
+      "HVC hủy",
+    );
+    expect(rowChip({ label: "cancelled", cancelledViaCarrier: true }).text).toBe("HVC hủy");
+    expect(rowChip({ label: "cancelled", cancelReason: "out_of_stock", cancelledViaCarrier: false }).text).toBe(
+      "Hết hàng",
+    );
+    expect(rowChip({ label: "confirmed", cancelledViaCarrier: true }).text).toBe("Đã xác nhận");
     expect(rowChip({ label: "new", careBy: by }).text).toBe("Đang xác nhận");
     expect(rowChip({ label: "new" }).text).toBe("Mới");
     // Không đổi dữ liệu, chỉ suy ra: chờ duyệt / chờ hàng có người nhận vẫn giữ nhãn của chúng.

@@ -172,3 +172,35 @@ func checkResolveAPI(t *testing.T, e *orderAPIEnv, srv http.Handler, review, inD
 		t.Fatalf("audit = %d, muốn 1 (không chép lý do)", n)
 	}
 }
+
+// "HVC hủy đơn" qua HTTP (Task 571): fulfillment.read toàn shop thấy vận đơn bị hãng hủy (mới nhất trước, đủ trường,
+// không có vận đơn kẹt đang giao); kho w2 → rỗng; con trỏ hỏng → 400.
+func TestCarrierCancelledAPI(t *testing.T) {
+	t.Parallel()
+	e, srv, stuck, review, _, _ := newListsAPI(t)
+	url := "/api/v1/shipments/carrier-cancelled"
+	if rec := serveAs(srv, e.keys, http.MethodGet, url, shipAll, "", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"items":[]`) {
+		t.Fatalf("chưa có vận đơn hãng hủy = %d %s", rec.Code, rec.Body.String())
+	}
+	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE fulfillment.shipments SET status = 'cancelled', cancel_kind = 'carrier_cancelled',
+			last_status_at = now() WHERE id = $1`, review)
+		return err //nolint:wrapcheck // test
+	})
+	rec := serveAs(srv, e.keys, http.MethodGet, url, shipAll, "", "")
+	items, _ := decodeJSON(t, rec)["items"].([]any)
+	if rec.Code != http.StatusOK || len(items) != 1 {
+		t.Fatalf("HVC hủy = %d %s", rec.Code, rec.Body.String())
+	}
+	row, _ := items[0].(map[string]any)
+	if row["shipmentId"] != review.String() || row["orderCode"] == "" || row["carrierKey"] == "" || row["cancelledAt"] == nil ||
+		row["shipmentId"] == stuck.String() {
+		t.Fatalf("dòng = %v", row)
+	}
+	if rec := serveAs(srv, e.keys, http.MethodGet, url, shipW2, "", ""); !strings.Contains(rec.Body.String(), `"items":[]`) {
+		t.Fatalf("kho w2 = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := serveAs(srv, e.keys, http.MethodGet, url+"?cursor=hong", shipAll, "", ""); rec.Code != http.StatusBadRequest {
+		t.Fatalf("con trỏ hỏng = %d", rec.Code)
+	}
+}

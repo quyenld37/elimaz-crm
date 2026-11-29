@@ -283,3 +283,11 @@ dialog.dlg.dlg-wide {
 dialog.dlg.dlg-form {
   max-width: 1200px;
 }
+
+/* Dòng sản phẩm của chi tiết đơn: ảnh món cạnh mã, tên (Task 593). */
+.o-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  min-width: 0;
+}

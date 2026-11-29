@@ -43,6 +43,7 @@ func customerError(err error) (status int, code string, ok bool) {
 		{customer.ErrMergeWindowExpired, http.StatusUnprocessableEntity, codeMergeWindowExpired},
 		{customer.ErrImportTooLarge, http.StatusUnprocessableEntity, codeImportTooLarge},
 		{customer.ErrImportFileInvalid, http.StatusUnprocessableEntity, codeImportFileInvalid},
+		{customer.ErrSettingOutOfRange, http.StatusUnprocessableEntity, codeSettingOutOfRange},
 		{customer.ErrInvalidTagRule, http.StatusUnprocessableEntity, codeInvalidTagRule},
 		// Task M2-12: tên nhãn trùng dùng mã chung already_exists (như Q-T72-1); gỡ nhãn do quy tắc gắn → màn hình đang
 		// cũ, tải lại (version_conflict). Không thêm mã mới vào hợp đồng (tệp task 69, QĐ1, QĐ2).

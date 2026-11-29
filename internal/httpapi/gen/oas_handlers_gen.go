@@ -4253,8 +4253,8 @@ func (s *Server) handleCountCouponsRequest(args [0]string, argsEscaped bool, w h
 
 // handleCountCustomersRequest handles countCustomers operation.
 //
-// Số khách gốc theo nhóm dựng sẵn (khách quen, mua lần đầu, lâu chưa mua, tiềm
-// năng) và theo nhãn (Task 576, HV19).
+// Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua
+// nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19).
 //
 // GET /api/v1/customers/counts
 func (s *Server) handleCountCustomersRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -4273,7 +4273,7 @@ func (s *Server) handleCountCustomersRequest(args [0]string, argsEscaped bool, w
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CountCustomersOperation,
-			OperationSummary: "Số khách gốc theo nhóm dựng sẵn (khách quen, mua lần đầu, lâu chưa mua, tiềm năng) và theo nhãn (Task 576, HV19)",
+			OperationSummary: "Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19)",
 			OperationID:      "countCustomers",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -9998,6 +9998,72 @@ func (s *Server) handleGetAttachmentUrlRequest(args [2]string, argsEscaped bool,
 	}
 }
 
+// handleGetAutoDispatchSettingsRequest handles getAutoDispatchSettings operation.
+//
+// Cài đặt tự gửi hãng của shop kèm danh mục luật; chưa lưu → mặc định (TẮT,
+// chạy bóng), version 0 (Task 580).
+//
+// GET /api/v1/fulfillment-auto-dispatch/settings
+func (s *Server) handleGetAutoDispatchSettingsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetAutoDispatchSettingsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetAutoDispatchSettingsOperation,
+			OperationSummary: "Cài đặt tự gửi hãng của shop kèm danh mục luật; chưa lưu → mặc định (TẮT, chạy bóng), version 0 (Task 580)",
+			OperationID:      "getAutoDispatchSettings",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetAutoDispatchSettingsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetAutoDispatchSettings(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetAutoDispatchSettings(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetAutoDispatchSettingsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetBannersRequest handles getBanners operation.
 //
 // Danh sách banner trang chủ theo thứ tự hiện, kèm revision, trạng thái hiện/ẩn (lý
@@ -11373,6 +11439,71 @@ func (s *Server) handleGetCustomerImportTemplateRequest(args [0]string, argsEsca
 	}
 
 	if err := encodeGetCustomerImportTemplateResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetCustomerSegmentSettingsRequest handles getCustomerSegmentSettings operation.
+//
+// Ngưỡng nhóm khách của shop; chưa lưu thì mặc định, version 0 (Task 573, HV19).
+//
+// GET /api/v1/customer-segment-settings
+func (s *Server) handleGetCustomerSegmentSettingsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetCustomerSegmentSettingsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetCustomerSegmentSettingsOperation,
+			OperationSummary: "Ngưỡng nhóm khách của shop; chưa lưu thì mặc định, version 0 (Task 573, HV19)",
+			OperationID:      "getCustomerSegmentSettings",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetCustomerSegmentSettingsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetCustomerSegmentSettings(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetCustomerSegmentSettings(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetCustomerSegmentSettingsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -16777,6 +16908,94 @@ func (s *Server) handleListAuditLogsRequest(args [0]string, argsEscaped bool, w 
 	}
 }
 
+// handleListAutoDispatchChangesRequest handles listAutoDispatchChanges operation.
+//
+// Nhật ký đổi cài đặt tự gửi, mới nhất trước (Task 580).
+//
+// GET /api/v1/fulfillment-auto-dispatch/changes
+func (s *Server) handleListAutoDispatchChangesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListAutoDispatchChangesOperation,
+			ID:   "listAutoDispatchChanges",
+		}
+	)
+	params, err := decodeListAutoDispatchChangesParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListAutoDispatchChangesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListAutoDispatchChangesOperation,
+			OperationSummary: "Nhật ký đổi cài đặt tự gửi, mới nhất trước (Task 580)",
+			OperationID:      "listAutoDispatchChanges",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "beforeVersion",
+					In:   "query",
+				}: params.BeforeVersion,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListAutoDispatchChangesParams
+			Response = ListAutoDispatchChangesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListAutoDispatchChangesParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListAutoDispatchChanges(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListAutoDispatchChanges(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListAutoDispatchChangesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListAutomationRulesRequest handles listAutomationRules operation.
 //
 // Bốn quy tắc tự động của Page (loại chưa cấu hình trả mặc định, enabled =
@@ -17438,6 +17657,95 @@ func (s *Server) handleListCarrierAccountsRequest(args [0]string, argsEscaped bo
 	}
 
 	if err := encodeListCarrierAccountsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListCarrierCancelledShipmentsRequest handles listCarrierCancelledShipments operation.
+//
+// Vận đơn bị hãng hủy ("HVC hủy đơn"), mới nhất trước; lọc theo phạm vi kho
+// (Task 571).
+//
+// GET /api/v1/shipments/carrier-cancelled
+func (s *Server) handleListCarrierCancelledShipmentsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListCarrierCancelledShipmentsOperation,
+			ID:   "listCarrierCancelledShipments",
+		}
+	)
+	params, err := decodeListCarrierCancelledShipmentsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListCarrierCancelledShipmentsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListCarrierCancelledShipmentsOperation,
+			OperationSummary: "Vận đơn bị hãng hủy (\"HVC hủy đơn\"), mới nhất trước; lọc theo phạm vi kho (Task 571)",
+			OperationID:      "listCarrierCancelledShipments",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListCarrierCancelledShipmentsParams
+			Response = ListCarrierCancelledShipmentsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListCarrierCancelledShipmentsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListCarrierCancelledShipments(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListCarrierCancelledShipments(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListCarrierCancelledShipmentsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -32124,6 +32432,108 @@ func (s *Server) handleUnpublishProductsRequest(args [0]string, argsEscaped bool
 	}
 }
 
+// handleUpdateAutoDispatchSettingsRequest handles updateAutoDispatchSettings operation.
+//
+// Mỗi lần đổi ghi nhật ký (ai, khi nào, trường đổi cũ/mới) và audit. Không
+// trường nào đổi → không ghi gì, trả version hiện tại. Chuyển sang gửi thật
+// (enabled và shadow=false, từ trạng thái chưa như vậy) cần thêm quyền
+// fulfillment.auto_dispatch.go_live (chỉ Chủ), không đủ quyền → 403 forbidden.
+//
+// PUT /api/v1/fulfillment-auto-dispatch/settings
+func (s *Server) handleUpdateAutoDispatchSettingsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: UpdateAutoDispatchSettingsOperation,
+			ID:   "updateAutoDispatchSettings",
+		}
+	)
+	params, err := decodeUpdateAutoDispatchSettingsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeUpdateAutoDispatchSettingsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response UpdateAutoDispatchSettingsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    UpdateAutoDispatchSettingsOperation,
+			OperationSummary: "Ghi cả bộ cài đặt tự gửi khi version còn khớp (lệch → 409 version_conflict; ngoài khoảng → 422 setting_out_of_range) (Task 580)",
+			OperationID:      "updateAutoDispatchSettings",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *UpdateAutoDispatchSettingsRequest
+			Params   = UpdateAutoDispatchSettingsParams
+			Response = UpdateAutoDispatchSettingsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackUpdateAutoDispatchSettingsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.UpdateAutoDispatchSettings(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.UpdateAutoDispatchSettings(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeUpdateAutoDispatchSettingsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleUpdateAutomationRuleRequest handles updateAutomationRule operation.
 //
 // Từ M7 (Task 267) bật quy tắc khi Page còn read_only → 409 page_read_only; tắt vẫn
@@ -32850,6 +33260,106 @@ func (s *Server) handleUpdateCustomerAddressRequest(args [2]string, argsEscaped 
 	}
 
 	if err := encodeUpdateCustomerAddressResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleUpdateCustomerSegmentSettingsRequest handles updateCustomerSegmentSettings operation.
+//
+// Ghi ngưỡng nhóm khách khi version còn khớp (sai → 409 version_conflict); ngoài khoảng
+// → 422 setting_out_of_range (Task 573).
+//
+// PUT /api/v1/customer-segment-settings
+func (s *Server) handleUpdateCustomerSegmentSettingsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: UpdateCustomerSegmentSettingsOperation,
+			ID:   "updateCustomerSegmentSettings",
+		}
+	)
+	params, err := decodeUpdateCustomerSegmentSettingsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeUpdateCustomerSegmentSettingsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response UpdateCustomerSegmentSettingsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    UpdateCustomerSegmentSettingsOperation,
+			OperationSummary: "Ghi ngưỡng nhóm khách khi version còn khớp (sai → 409 version_conflict); ngoài khoảng → 422 setting_out_of_range (Task 573)",
+			OperationID:      "updateCustomerSegmentSettings",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *UpdateCustomerSegmentSettingsRequest
+			Params   = UpdateCustomerSegmentSettingsParams
+			Response = UpdateCustomerSegmentSettingsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackUpdateCustomerSegmentSettingsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.UpdateCustomerSegmentSettings(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.UpdateCustomerSegmentSettings(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeUpdateCustomerSegmentSettingsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

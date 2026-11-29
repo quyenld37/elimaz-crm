@@ -215,7 +215,12 @@ func viewReadExceptions() map[string][]string {
 		// Danh mục địa giới để khớp với mã của từng hãng (Task M3-18): customer.ListWards chặn 50 xã mỗi lần.
 		// Đảo "Thành công" (kế hoạch M3, Task M3-27): luật chặn đọc tiền đã về shop của vận đơn mà không nhập gói cash
 		// (cash đã nhập fulfillment: nhập ngược sẽ thành vòng).
-		"fulfillment": {"inventory.warehouses_v", "customer.admin_units_v", "cash.shipment_cod_v", "cash.cod_transfers_v"},
+		// Bộ chấm luật tự gửi hãng (Task 581, đề xuất tự gửi 29/11/2026 mục 8): chỉ số, thẻ của khách (K1–K5, K8, K9) và
+		// phiên kiểm kho mở sổ (H2) mà không nhập gói customer, inventory.
+		"fulfillment": {
+			"inventory.warehouses_v", "customer.admin_units_v", "cash.shipment_cod_v", "cash.cod_transfers_v",
+			"customer.customers_v", "customer.customer_tags_v", "customer.customer_tag_links_v", "inventory.opening_status_v",
+		},
 		// inventory đối chiếu đêm đơn vị suất flash sale với trạng thái đợt và dòng đơn (kế hoạch M5 Task 202) mà không
 		// nhập gói promotion, order (promotion, order đã nhập inventory: nhập ngược sẽ thành vòng).
 		"inventory": {"promotion.flash_sales_v", "promotion.flash_sale_items_v", "ord.order_items_v"},

@@ -15,50 +15,52 @@ import (
 const countSegments = `-- name: CountSegments :one
 
 SELECT
-    count(*)::int                                                                  AS total,
-    (count(*) FILTER (WHERE c.delivered_count >= $1::int))::int          AS regular,
-    (count(*) FILTER (WHERE c.order_count > 0
-                        AND c.last_order_at < $2::timestamptz))::int   AS lapsed,
-    (count(*) FILTER (WHERE c.order_count = 0))::int                               AS prospect,
-    (count(*) FILTER (WHERE c.order_count > 0 AND c.last_order_at >= $3::timestamptz
-                        AND NOT EXISTS (SELECT 1
-                                        FROM customer.customers AS m
-                                        JOIN ord.orders_v AS o ON o.customer_id = m.id
-                                        WHERE m.tenant_id = c.tenant_id AND m.root_id = c.id
-                                          AND o.status NOT IN ('draft', 'cancelled')
-                                          AND o.created_at < $3::timestamptz)))::int AS first_purchase
-FROM customer.customers AS c
-WHERE c.id = c.root_id
+    count(*)::int                                          AS total,
+    (count(*) FILTER (WHERE s.seg = 'common'))::int       AS common,
+    (count(*) FILTER (WHERE s.seg = 'lapsed'))::int       AS lapsed,
+    (count(*) FILTER (WHERE s.seg = 'frequent'))::int     AS frequent,
+    (count(*) FILTER (WHERE s.seg = 'big_spender'))::int  AS big_spender,
+    (count(*) FILTER (WHERE s.seg = 'prospect'))::int     AS prospect
+FROM (SELECT CASE WHEN c.order_count = 0 THEN 'prospect'
+                  WHEN c.last_order_at < $1::timestamptz THEN 'lapsed'
+                  WHEN c.total_spent >= $2::bigint THEN 'big_spender'
+                  WHEN c.delivered_count >= $3::int THEN 'frequent'
+                  ELSE 'common' END AS seg
+      FROM customer.customers AS c
+      WHERE c.id = c.root_id AND c.deleted_at IS NULL) AS s
 `
 
 type CountSegmentsParams struct {
-	RegularMin   int32
 	LapsedBefore time.Time
-	Since        time.Time
+	BigSpendMin  int64
+	FrequentMin  int32
 }
 
 type CountSegmentsRow struct {
-	Total         int32
-	Regular       int32
-	Lapsed        int32
-	Prospect      int32
-	FirstPurchase int32
+	Total      int32
+	Common     int32
+	Lapsed     int32
+	Frequent   int32
+	BigSpender int32
+	Prospect   int32
 }
 
-// Nhóm khách dựng sẵn (Task 576, HV19 rà UI 29/11): số đếm cho nhãn lọc nhanh của màn Khách hàng. Chỉ số đọc ở dòng
+// Nhóm khách dựng sẵn (Task 576, HV19; đổi sang bốn nhóm của Nhanh ở Task 573): số đếm cho nhãn lọc nhanh của màn Khách hàng. Chỉ số đọc ở dòng
 // gốc (id = root_id: chỉ số chỉ đúng ở gốc). Định nghĩa từng nhóm khớp điều kiện segment của ListRoots (search.sql).
-// total: mọi khách gốc; regular: giao thành công ≥ regular_min; lapsed: đã có đơn, đơn gần nhất trước lapsed_before;
-// prospect: chưa có đơn được đếm (order_count = 0: không tính nháp, đã hủy); first_purchase: đã có đơn, không đơn nào
-// của cả nhóm (trừ nháp, đã hủy) lên trước since (đơn đọc qua ord.orders_v — ngoại lệ Q19; index orders_customer_created).
+// Mỗi khách gốc (chưa xóa mềm) thuộc đúng một nhóm theo thứ tự ưu tiên (QĐ-573-1, bốn nhóm của Nhanh): chưa có đơn được
+// đếm (order_count = 0: không tính nháp, đã hủy) → prospect; đơn gần nhất trước lapsed_before → lapsed; đã chi ≥
+// big_spend_min → big_spender; giao thành công ≥ frequent_min → frequent; còn lại → common. Cùng biểu thức CASE với
+// ListRoots (search.sql): đổi một bên phải đổi bên kia (test TestCustomerSegments so số đếm với số dòng của List).
 func (q *Queries) CountSegments(ctx context.Context, arg CountSegmentsParams) (CountSegmentsRow, error) {
-	row := q.db.QueryRow(ctx, countSegments, arg.RegularMin, arg.LapsedBefore, arg.Since)
+	row := q.db.QueryRow(ctx, countSegments, arg.LapsedBefore, arg.BigSpendMin, arg.FrequentMin)
 	var i CountSegmentsRow
 	err := row.Scan(
 		&i.Total,
-		&i.Regular,
+		&i.Common,
 		&i.Lapsed,
+		&i.Frequent,
+		&i.BigSpender,
 		&i.Prospect,
-		&i.FirstPurchase,
 	)
 	return i, err
 }
@@ -68,6 +70,7 @@ SELECT t.id AS tag_id,
        (SELECT count(DISTINCT m.root_id)
         FROM customer.customer_tag_links AS l
         JOIN customer.customers AS m ON m.tenant_id = l.tenant_id AND m.id = l.customer_id
+        JOIN customer.customers AS r ON r.tenant_id = m.tenant_id AND r.id = m.root_id AND r.deleted_at IS NULL
         WHERE l.tenant_id = t.tenant_id AND l.tag_id = t.id)::int AS n
 FROM customer.customer_tags AS t
 ORDER BY t.name, t.id

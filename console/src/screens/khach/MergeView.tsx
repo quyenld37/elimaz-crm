@@ -20,7 +20,7 @@ import { VN_TIME_ZONE } from "../../app/time";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { customerQuery, displayPhone } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
-import { Dialog } from "../staff/staffData";
+import { Button, ErrorState, FormDialog, LoadingState, Notice } from "../../ui";
 import { CUSTOMER_TOPIC, headers, reloadCustomers, useCustomer, usePerms } from "./customerData";
 import { undoDeadline } from "./customerRules";
 import { MergeHistory } from "./MergeHistory";
@@ -125,17 +125,15 @@ function PickOther({ c, onPick }: { c: Customer; onPick: (id: string, byStaff: b
       <h2>Chọn khách để gộp với {c.code}</h2>
       {(cands.data?.items ?? []).length > 0 && <p className="small muted">Có thể là cùng một khách (trùng SĐT):</p>}
       {(cands.data?.items ?? []).map((m) => (
-        <button
-          key={m.rootId}
-          type="button"
-          className="btn btn-line"
-          style={{ justifySelf: "start" }}
-          onClick={() => {
-            onPick(m.rootId, false);
-          }}
-        >
-          {`${m.code} · ${m.fullName}`}
-        </button>
+        <div key={m.rootId} style={{ justifySelf: "start" }}>
+          <Button
+            onClick={() => {
+              onPick(m.rootId, false);
+            }}
+          >
+            {`${m.code} · ${m.fullName}`}
+          </Button>
+        </div>
       ))}
       <input
         className="input is-search"
@@ -150,23 +148,20 @@ function PickOther({ c, onPick }: { c: Customer; onPick: (id: string, byStaff: b
       />
       {typed.kind === "short" && <p className="field-err">{typed.text}</p>}
       {(cands.isError || found.isError) && (
-        <p className="err-text" role="alert">
-          {errorMessage(cands.isError ? cands.error : found.error)}
-        </p>
+        <Notice tone="err">{errorMessage(cands.isError ? cands.error : found.error)}</Notice>
       )}
       {found.isSuccess && term !== "" && hits.length === 0 && <p className="muted">Không tìm thấy khách khác.</p>}
       {hits.map((h) => (
-        <button
-          key={h.id}
-          type="button"
-          className="btn btn-quiet"
-          style={{ justifySelf: "start" }}
-          onClick={() => {
-            onPick(h.id, true);
-          }}
-        >
-          {`Chọn ${h.code} · ${h.fullName}${h.phones[0] === undefined ? "" : ` · ${displayPhone(h.phones[0])}`}`}
-        </button>
+        <div key={h.id} style={{ justifySelf: "start" }}>
+          <Button
+            variant="text"
+            onClick={() => {
+              onPick(h.id, true);
+            }}
+          >
+            {`Chọn ${h.code} · ${h.fullName}${h.phones[0] === undefined ? "" : ` · ${displayPhone(h.phones[0])}`}`}
+          </Button>
+        </div>
       ))}
     </div>
   );
@@ -187,10 +182,19 @@ function Compare({ a, otherId, byStaff }: { a: Customer; otherId: string; byStaf
   );
   const [now] = useState(() => Date.now());
 
-  if (other.isError) return <div className="box box-err">{errorMessage(other.error)}</div>;
+  if (other.isError) {
+    return (
+      <ErrorState
+        error={other.error}
+        onRetry={() => {
+          void other.refetch();
+        }}
+      />
+    );
+  }
   const b = other.data;
-  if (b === undefined) return <p className="muted">Đang tải…</p>;
-  if (b.rootId === a.rootId) return <div className="box box-info">Hai hồ sơ đã là một khách.</div>;
+  if (b === undefined) return <LoadingState active label="Đang tải hồ sơ để so sánh" kind="lines" />;
+  if (b.rootId === a.rootId) return <Notice tone="info">Hai hồ sơ đã là một khách.</Notice>;
 
   const candidate = (cands.data?.items ?? []).find((m) => m.rootId === b.rootId);
   const same = new Set((candidate?.matchedPhones ?? []).map(digits));
@@ -229,12 +233,9 @@ function Compare({ a, otherId, byStaff }: { a: Customer; otherId: string; byStaf
         ))}
       </div>
       <div className="savebar is-sticky" style={{ marginTop: 16 }}>
-        <Link className="btn btn-line" to={`/khach/${a.rootId}`}>
-          Không gộp
-        </Link>
-        <button
-          type="button"
-          className="btn btn-dark"
+        <Button to={`/khach/${a.rootId}`}>Không gộp</Button>
+        <Button
+          variant="primary"
           disabled={survivor === null}
           onClick={() => {
             merge.reset();
@@ -242,29 +243,19 @@ function Compare({ a, otherId, byStaff }: { a: Customer; otherId: string; byStaf
           }}
         >
           {survivor === null ? "Chọn hồ sơ giữ lại" : `Gộp vào ${survivor.code}…`}
-        </button>
+        </Button>
       </div>
-      {confirm && survivor !== null && merged !== null && (
-        <Dialog
+      {survivor !== null && merged !== null && (
+        <FormDialog
+          open={confirm}
           title={`Gộp ${merged.code} vào ${survivor.code}?`}
           onClose={back}
-          footer={
-            <>
-              <button type="button" className="btn btn-line" onClick={back}>
-                Quay lại
-              </button>
-              <button
-                type="button"
-                className="btn btn-dark"
-                disabled={merge.pending}
-                onClick={() => {
-                  void submit();
-                }}
-              >
-                Gộp
-              </button>
-            </>
-          }
+          onSubmit={() => {
+            void submit();
+          }}
+          submitLabel="Gộp"
+          cancelLabel="Quay lại"
+          busy={merge.pending}
         >
           <p>
             {`Sau khi gộp: hồ sơ, đơn, SĐT, địa chỉ của ${merged.fullName} hiện chung ở hồ sơ ${survivor.fullName}; chỉ số tính lại cho cả nhóm. Không dữ liệu nào bị xóa.`}
@@ -272,12 +263,8 @@ function Compare({ a, otherId, byStaff }: { a: Customer; otherId: string; byStaf
           <p className="small muted">
             {`Hoàn tác được tới ${dateText(undoDeadline(new Date(now).toISOString()))} nếu chưa có lần gộp nào khác chạm hai hồ sơ này.`}
           </p>
-          {merge.message !== null && (
-            <div className="box box-err" role="alert">
-              {merge.message}
-            </div>
-          )}
-        </Dialog>
+          {merge.message !== null && <Notice tone="err">{merge.message}</Notice>}
+        </FormDialog>
       )}
     </>
   );
@@ -291,9 +278,18 @@ export function MergeView() {
   const perms = usePerms();
   const q = useCustomer(id);
   const canMerge = perms.can("customer.merge");
-  if (q.isError) return <div className="box box-err">{errorMessage(q.error)}</div>;
+  if (q.isError) {
+    return (
+      <ErrorState
+        error={q.error}
+        onRetry={() => {
+          void q.refetch();
+        }}
+      />
+    );
+  }
   const a = q.data;
-  if (a === undefined) return <p className="muted">Đang tải…</p>;
+  if (a === undefined) return <LoadingState active label="Đang tải hồ sơ khách" kind="lines" />;
 
   return (
     <div>

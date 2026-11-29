@@ -436,6 +436,9 @@ func TestApply_CancelConfirmedReleasesStock(t *testing.T) {
 	e.orderIs(o.ID, order.StatusCancelled)
 	e.stockAll(map[uuid.UUID][3]int32{vA: {5, 0, 0}, vB: {10, 0, 0}})
 	e.cancelKindIs(s.ID, "order_cancel")
+	if got := e.getOrderDetail(o.ID); !got.CancelledViaCarrier { // "HVC hủy" (Task 593)
+		t.Errorf("đơn hủy qua hãng mà CancelledViaCarrier = false")
+	}
 }
 
 // Hãng tự hủy (nhân viên không yêu cầu) → cancel_kind carrier_cancelled; đơn confirmed, gỡ vận đơn, giữ hàng.
@@ -444,8 +447,9 @@ func TestApply_CarrierCancelledWithoutRequest(t *testing.T) {
 	e, o, vA, vB, s := newD1Shipment(t)
 	e.apply(s.ID, ev("c", fulfillment.CanonCancelled, 9, 0))
 	e.cancelKindIs(s.ID, "carrier_cancelled")
-	if got := e.getOrder(o.ID); got.Status != order.StatusConfirmed || got.CurrentShipmentID != nil {
-		t.Fatalf("đơn = %s gắn %v", got.Status, got.CurrentShipmentID)
+	if got := e.getOrderDetail(o.ID); got.Status != order.StatusConfirmed || got.CurrentShipmentID != nil ||
+		got.CancelledViaCarrier {
+		t.Fatalf("đơn = %s gắn %v, qua hãng %v", got.Status, got.CurrentShipmentID, got.CancelledViaCarrier)
 	}
 	e.stockAll(map[uuid.UUID][3]int32{vA: {5, 1, 0}, vB: {10, 2, 0}})
 }

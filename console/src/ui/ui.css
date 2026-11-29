@@ -1189,6 +1189,12 @@
   overflow: auto;
   max-height: 70vh;
 }
+/* Bảng ảo (DataTable virtual) cuộn theo cửa sổ: chỉ cuộn ngang, không giới hạn chiều cao. */
+.ui-dt-scroll-win {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-height: none;
+}
 .ui-dt {
   width: 100%;
   border-collapse: collapse;
@@ -1227,6 +1233,10 @@
 /* Dòng vừa đổi theo báo hiệu realtime: tô nền nhẹ vài giây (màn gắn rồi gỡ lớp này). */
 .ui-dt-flash td {
   background: var(--soft);
+}
+.ui-dt-pad td {
+  padding: 0;
+  border: 0;
 }
 .ui-dt-sel td {
   background: var(--surface);

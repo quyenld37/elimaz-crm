@@ -8,8 +8,7 @@ import { listFlashSales, type FlashSaleStatus, type FlashSaleSummary, type Flash
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { useNow } from "../live/LivePage";
-import { ActCell, ActLink } from "../../shared/ActCell";
-import { MoreBar } from "../ma-giam-gia/MoreBar";
+import { Button, DataTable, EmptyState, Notice, StatusChip, statusTone, type DataColumn } from "../../ui";
 import { FLASH_TOPIC, PERM_MANAGE, usePerms } from "./flashData";
 import { SaleFormDialog } from "./FlashDialogs";
 import { RetryBox } from "./RetryBox";
@@ -19,33 +18,41 @@ import "./flash-sales.css";
 
 const PAGE = 20;
 
-function Row({ s, now }: { s: FlashSaleSummary; now: number }) {
-  const chip = statusChip(s.status);
-  const go = s.status === "draft" ? "Sửa" : s.status === "closed" ? "Xem" : "Mở";
-  return (
-    <tr className={s.status === "closed" ? "is-muted" : undefined}>
-      <td className="lead">
+function columns(now: number): DataColumn<FlashSaleSummary>[] {
+  return [
+    {
+      key: "name",
+      header: "Đợt",
+      cell: (s) => (
         <div className="nm">
           <b className="clamp2" title={s.name}>
             {s.name}
           </b>
           <span className="small muted">{saleSub(s, now)}</span>
         </div>
-      </td>
-      <td data-label="Giờ mở → giờ đóng (giờ VN)">
-        <span className="num small">{periodText(s)}</span>
-      </td>
-      <td data-label="Trạng thái">
-        <span className={chip.className}>{chip.label}</span>
-      </td>
-      <td data-label="Đã bán / suất" className="r num">
-        {soldText(s)}
-      </td>
-      <ActCell>
-        <ActLink to={`/khuyen-mai/flash-sale/${s.id}`}>{go}</ActLink>
-      </ActCell>
-    </tr>
-  );
+      ),
+    },
+    {
+      key: "period",
+      header: "Giờ mở → giờ đóng (giờ VN)",
+      cell: (s) => <span className="num small">{periodText(s)}</span>,
+    },
+    {
+      key: "status",
+      header: "Trạng thái",
+      cell: (s) => <StatusChip tone={statusTone("flashSale", s.status)}>{statusChip(s.status).label}</StatusChip>,
+    },
+    { key: "sold", header: "Đã bán / suất", align: "right", cell: (s) => <span className="num">{soldText(s)}</span> },
+    {
+      key: "act",
+      header: "Thao tác",
+      cell: (s) => (
+        <Button variant="text" size="sm" to={`/khuyen-mai/flash-sale/${s.id}`}>
+          {s.status === "draft" ? "Sửa" : s.status === "closed" ? "Xem" : "Mở"}
+        </Button>
+      ),
+    },
+  ];
 }
 
 export function FlashSaleList() {
@@ -68,16 +75,23 @@ export function FlashSaleList() {
   const now = useNow(30_000);
 
   const create = canManage && (
-    <button
-      type="button"
-      className="btn btn-dark"
+    <Button
+      variant="primary"
       onClick={() => {
         setCreating(true);
       }}
     >
       + Tạo đợt
-    </button>
+    </Button>
   );
+  const createAction = canManage
+    ? {
+        label: "+ Tạo đợt",
+        onClick: () => {
+          setCreating(true);
+        },
+      }
+    : undefined;
 
   function body() {
     if (list.isError) {
@@ -93,43 +107,36 @@ export function FlashSaleList() {
     }
     if (list.isSuccess && rows.length === 0) {
       return status === "" ? (
-        <div className="empty">
-          <h2>Chưa có đợt flash sale</h2>
-          <p className="muted">Tạo đợt nháp, thêm món và số suất, rồi bấm Lên lịch để giữ suất.</p>
-          {create}
-        </div>
+        <EmptyState
+          title="Chưa có đợt flash sale"
+          text="Tạo đợt nháp, thêm món và số suất, rồi bấm Lên lịch để giữ suất."
+          action={createAction}
+        />
       ) : (
-        <div className="empty">
-          <h2>Không có đợt nào ở trạng thái này</h2>
-        </div>
+        <EmptyState title="Không có đợt nào ở trạng thái này" />
       );
     }
-    if (rows.length === 0) return null;
     return (
       <>
-        <div className="tbl-frame">
-          <table className="tbl fsl">
-            <thead>
-              <tr>
-                <th>Đợt</th>
-                <th>Giờ mở → giờ đóng (giờ VN)</th>
-                <th>Trạng thái</th>
-                <th className="r">Đã bán / suất</th>
-                <th className="c-act">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((s) => (
-                <Row key={s.id} s={s} now={now} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <MoreBar
-          text={`Hiện ${String(rows.length)} đợt · mới nhất trước · tự cập nhật mỗi 20 giây`}
-          pages={list}
-          label="Xem thêm"
+        <DataTable
+          caption="Đợt flash sale"
+          columns={columns(now)}
+          rows={list.isSuccess ? rows : undefined}
+          rowKey={(s) => s.id}
+          loading={list.isPending}
+          loadingLabel="Đang tải danh sách đợt"
+          more={{
+            shown: rows.length,
+            hasMore: list.hasNextPage,
+            noun: "đợt",
+            step: PAGE,
+            onMore: () => {
+              void list.fetchNextPage();
+            },
+            loading: list.isFetchingNextPage,
+          }}
         />
+        {rows.length > 0 && <p className="small muted">Mới nhất trước · tự cập nhật mỗi 20 giây</p>}
       </>
     );
   }
@@ -149,7 +156,7 @@ export function FlashSaleList() {
         <div className="row">{create}</div>
       </div>
       {perms.loaded && !canManage && (
-        <p className="reason">Bạn chỉ có quyền xem flash sale (thiếu quyền "Quản lý flash sale").</p>
+        <Notice tone="info">Bạn chỉ có quyền xem flash sale (thiếu quyền "Quản lý flash sale").</Notice>
       )}
       <div className="scroll-x">
         <div className="lblbar" role="group" aria-label="Lọc theo trạng thái">

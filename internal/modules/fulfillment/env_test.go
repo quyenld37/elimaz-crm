@@ -109,6 +109,12 @@ func (e *shipEnv) app(fn func(tx pgx.Tx) error) error {
 // order tạo biến thể on_hand 5 và đơn qty cái (phí ship 30000) của người bán e.seller; trả đơn và biến thể.
 func (e *shipEnv) order(qty int32) (order.Order, uuid.UUID) {
 	e.t.Helper()
+	return e.orderFrom(qty, nil)
+}
+
+// orderFrom như order, giao tới addr (nil: địa chỉ mặc định của shiptest.Shop.Order).
+func (e *shipEnv) orderFrom(qty int32, addr *order.ShipAddress) (order.Order, uuid.UUID) {
+	e.t.Helper()
 	var v uuid.UUID
 	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
 		v = e.shop.Variant(e.t, tx, e.seller, 250000, 5)
@@ -116,7 +122,12 @@ func (e *shipEnv) order(qty int32) (order.Order, uuid.UUID) {
 	})
 	var o order.Order
 	if err := e.app(func(tx pgx.Tx) (err error) {
-		o, err = e.shop.Order(e.t.Context(), tx, e.seller, e.actor.UserID, 30000, order.ItemInput{VariantID: v, Qty: qty})
+		item := order.ItemInput{VariantID: v, Qty: qty}
+		if addr == nil {
+			o, err = e.shop.Order(e.t.Context(), tx, e.seller, e.actor.UserID, 30000, item)
+		} else {
+			o, err = e.shop.OrderTo(e.t.Context(), tx, e.seller, e.actor.UserID, 30000, *addr, item)
+		}
 		return err //nolint:wrapcheck // test
 	}); err != nil {
 		e.t.Fatalf("tạo đơn: %v", err)
@@ -172,6 +183,14 @@ func (e *shipEnv) getOrder(id uuid.UUID) order.Order {
 	e.t.Helper()
 	return readAs(e, func(ctx context.Context, tx pgx.Tx) (order.Order, error) {
 		return order.Get(ctx, tx, e.seller, id)
+	})
+}
+
+// getOrderDetail đọc chi tiết đơn id (order.GetDetail: có cờ hủy qua hãng, Task 593).
+func (e *shipEnv) getOrderDetail(id uuid.UUID) order.OrderDetail {
+	e.t.Helper()
+	return readAs(e, func(ctx context.Context, tx pgx.Tx) (order.OrderDetail, error) {
+		return order.GetDetail(ctx, tx, e.seller, id)
 	})
 }
 

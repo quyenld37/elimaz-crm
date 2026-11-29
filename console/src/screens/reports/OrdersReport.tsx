@@ -11,10 +11,12 @@ import {
   type SalesOrdersRow,
 } from "../../api";
 import { unwrap } from "../../app/errors";
+import { DataTable, EmptyState, Segmented, type DataColumn } from "../../ui";
 import { queryKey } from "../../app/queryClient";
 import { CellNumber, MoneyCell } from "./CellNumber";
 import { DrilldownPanel } from "./DrilldownPanel";
 import { MultiFilter } from "./MultiFilter";
+import { OrdersSummary } from "./OrdersSummary";
 import { ReportBanners } from "./ReportBanners";
 import { ReportPeriodPicker, SalesReportPage } from "./SalesReportPage";
 import { parseCell, writeCell, type Basis, type Cell } from "./cells";
@@ -65,11 +67,7 @@ function Num({
   p: TableProps;
 }) {
   const cell: Cell = { metric, basis: p.basis, dimension: p.d.groupBy, key: r.key };
-  return (
-    <td>
-      <CellNumber n={n} text={text} money={money} cell={cell} open={p.open} onOpen={p.onOpen} />
-    </td>
-  );
+  return <CellNumber n={n} text={text} money={money} cell={cell} open={p.open} onOpen={p.onOpen} />;
 }
 
 function OrdersTable(p: TableProps) {
@@ -78,65 +76,88 @@ function OrdersTable(p: TableProps) {
   const hasPlaced = d.totals.placed !== null;
   const hasActive = d.totals.active !== null;
   const hasCancelled = d.totals.cancelled !== null;
-  return (
-    <div className="rt-frame scroll-x">
-      <table className="rt" aria-label="Báo cáo đơn">
-        <thead>
-          <tr>
-            <th>{groupLabel(d.groupBy)}</th>
-            {hasPlaced ? <th>Đơn lên</th> : <th>Số đơn</th>}
-            <th>{hasActive ? "Doanh số" : "Doanh số (đơn giao xong)"}</th>
-            <th>Phí ship thu khách</th>
-            <th>Giá trị TB</th>
-            {hasCancelled && <th>Hủy</th>}
-            <th>Thành công</th>
-            <th>Hoàn</th>
-            <th>Tỷ lệ thành công</th>
-          </tr>
-        </thead>
-        <tbody>
-          {d.rows.map((r) => (
-            <tr key={r.key}>
-              <td>
-                <span className={r.key === "unknown" ? "nm muted" : "nm"} title={r.label}>
-                  {r.label}
-                </span>
-              </td>
-              {hasPlaced ? (
-                <Num r={r} n={r.orders} text={count(r.orders)} metric="placed" p={p} />
-              ) : (
-                <td>{count(r.orders)}</td>
-              )}
-              {hasActive ? (
-                <Num r={r} n={r.active ?? 0} text={vnd(r.goodsAmount)} metric="placed_active" money p={p} />
-              ) : (
-                <Num r={r} n={r.delivered} text={vnd(r.goodsAmount)} metric="delivered" money p={p} />
-              )}
-              <MoneyCell v={r.shippingFeeCharged} />
-              <MoneyCell v={r.avgGoodsAmount} />
-              {hasCancelled && (
-                <Num r={r} n={r.cancelled ?? 0} text={count(r.cancelled ?? 0)} metric="cancelled" p={p} />
-              )}
-              <Num r={r} n={r.delivered} text={count(r.delivered)} metric="delivered" p={p} />
-              <Num r={r} n={r.returned} text={count(r.returned)} metric="returned" p={p} />
-              <td>{rate(r.successRateBp)}</td>
-            </tr>
-          ))}
-          <tr className="is-total">
-            <td>Tổng</td>
-            <td>{count(d.totals.orders)}</td>
-            <MoneyCell v={d.totals.goodsAmount} />
-            <MoneyCell v={d.totals.shippingFeeCharged} />
-            <MoneyCell v={d.totals.avgGoodsAmount} />
-            {hasCancelled && <td>{count(d.totals.cancelled ?? 0)}</td>}
-            <td>{count(d.totals.delivered)}</td>
-            <td>{count(d.totals.returned)}</td>
-            <td>{rate(d.totals.successRateBp)}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  );
+  const cols: DataColumn<SalesOrdersRow>[] = [
+    {
+      key: "group",
+      header: groupLabel(d.groupBy),
+      footer: "Tổng",
+      truncate: true,
+      cell: (r) => (
+        <span className={r.key === "unknown" ? "nm muted" : "nm"} title={r.label}>
+          {r.label}
+        </span>
+      ),
+    },
+    {
+      key: "orders",
+      header: hasPlaced ? "Đơn lên" : "Số đơn",
+      align: "right",
+      footer: count(d.totals.orders),
+      cell: (r) =>
+        hasPlaced ? <Num r={r} n={r.orders} text={count(r.orders)} metric="placed" p={p} /> : count(r.orders),
+    },
+    {
+      key: "goods",
+      header: hasActive ? "Doanh số" : "Doanh số (đơn giao xong)",
+      align: "right",
+      footer: <MoneyCell v={d.totals.goodsAmount} />,
+      cell: (r) =>
+        hasActive ? (
+          <Num r={r} n={r.active ?? 0} text={vnd(r.goodsAmount)} metric="placed_active" money p={p} />
+        ) : (
+          <Num r={r} n={r.delivered} text={vnd(r.goodsAmount)} metric="delivered" money p={p} />
+        ),
+    },
+    {
+      key: "ship",
+      header: "Phí ship thu khách",
+      align: "right",
+      footer: <MoneyCell v={d.totals.shippingFeeCharged} />,
+      cell: (r) => <MoneyCell v={r.shippingFeeCharged} />,
+    },
+    {
+      key: "avg",
+      header: "Giá trị TB",
+      align: "right",
+      footer: <MoneyCell v={d.totals.avgGoodsAmount} />,
+      cell: (r) => <MoneyCell v={r.avgGoodsAmount} />,
+    },
+    ...(hasCancelled
+      ? [
+          {
+            key: "cancelled",
+            header: "Hủy",
+            align: "right" as const,
+            footer: count(d.totals.cancelled ?? 0),
+            cell: (r: SalesOrdersRow) => (
+              <Num r={r} n={r.cancelled ?? 0} text={count(r.cancelled ?? 0)} metric="cancelled" p={p} />
+            ),
+          },
+        ]
+      : []),
+    {
+      key: "delivered",
+      header: "Thành công",
+      align: "right",
+      footer: count(d.totals.delivered),
+      cell: (r) => <Num r={r} n={r.delivered} text={count(r.delivered)} metric="delivered" p={p} />,
+    },
+    {
+      key: "returned",
+      header: "Hoàn",
+      align: "right",
+      footer: count(d.totals.returned),
+      cell: (r) => <Num r={r} n={r.returned} text={count(r.returned)} metric="returned" p={p} />,
+    },
+    {
+      key: "rate",
+      header: "Tỷ lệ thành công",
+      align: "right",
+      footer: rate(d.totals.successRateBp),
+      cell: (r) => rate(r.successRateBp),
+    },
+  ];
+  return <DataTable<SalesOrdersRow> caption="Báo cáo đơn" columns={cols} rows={d.rows} rowKey={(r) => r.key} />;
 }
 
 export function OrdersReport() {
@@ -182,48 +203,34 @@ export function OrdersReport() {
   const rowLabel = open?.key === undefined ? undefined : data?.rows.find((r) => r.key === open.key)?.label;
 
   return (
-    <SalesReportPage title="Báo cáo đơn" sub={SUB} rep={rep} exp={exp} periodBad={bad !== null}>
+    <SalesReportPage title="Báo cáo đơn" tab="don" sub={SUB} rep={rep} exp={exp} periodBad={bad !== null}>
       <div className={showPanel ? "dd is-open" : "dd"}>
         <div className="rep-main stack">
           <ReportPeriodPicker rp={rp} disabled={loading} />
           <div className="rep-f">
-            <div className="field">
-              <label htmlFor="rp-basis">Tính theo</label>
-              <span className="select-wrap">
-                <select
-                  id="rp-basis"
-                  value={basis}
-                  onChange={(e) => {
-                    update((n) => {
-                      n.set("tinh", parseBasis(e.target.value));
-                    });
-                  }}
-                >
-                  <option value="placed">Ngày lên đơn</option>
-                  <option value="completed">Ngày hoàn tất</option>
-                </select>
-              </span>
-            </div>
-            <div className="field">
-              <label htmlFor="rp-group">Nhóm theo</label>
-              <span className="select-wrap">
-                <select
-                  id="rp-group"
-                  value={groupBy}
-                  onChange={(e) => {
-                    update((n) => {
-                      n.set("nhom", parseGroup(e.target.value));
-                    });
-                  }}
-                >
-                  {GROUPS.map((g) => (
-                    <option key={g.value} value={g.value}>
-                      {g.label}
-                    </option>
-                  ))}
-                </select>
-              </span>
-            </div>
+            <Segmented
+              label="Tính theo"
+              value={basis}
+              options={[
+                { value: "placed", label: "Ngày lên đơn" },
+                { value: "completed", label: "Ngày hoàn tất" },
+              ]}
+              onChange={(v) => {
+                update((n) => {
+                  n.set("tinh", parseBasis(v));
+                });
+              }}
+            />
+            <Segmented
+              label="Nhóm theo"
+              value={groupBy}
+              options={GROUPS.map((g) => ({ value: g.value, label: g.label }))}
+              onChange={(v) => {
+                update((n) => {
+                  n.set("nhom", parseGroup(v));
+                });
+              }}
+            />
           </div>
           <MultiFilter value={filters} lists={lists.data} onChange={onFilters} disabled={loading} />
           {lists.isError && <p className="field-err">Không tải được danh sách bộ lọc. Tải lại trang để thử lại.</p>}
@@ -241,32 +248,34 @@ export function OrdersReport() {
                 </span>
               </div>
               {data.rows.length === 0 ? (
-                <div className="empty">
-                  <h2>{TEXT_EMPTY}</h2>
-                  <p className="muted">Đổi kỳ, cơ sở ngày hoặc bỏ bớt bộ lọc.</p>
-                  {hasFilters(filters) && (
-                    <button
-                      type="button"
-                      className="btn btn-quiet"
-                      onClick={() => {
-                        onFilters(noFilters());
-                      }}
-                    >
-                      Bỏ lọc
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <OrdersTable
-                  d={data}
-                  basis={basis}
-                  open={open}
-                  onOpen={(c) => {
-                    const next = new URLSearchParams(sp);
-                    writeCell(next, c);
-                    setSp(next);
-                  }}
+                <EmptyState
+                  title={TEXT_EMPTY}
+                  text="Đổi kỳ, cơ sở ngày hoặc bỏ bớt bộ lọc."
+                  {...(hasFilters(filters)
+                    ? {
+                        action: {
+                          label: "Bỏ lọc",
+                          onClick: () => {
+                            onFilters(noFilters());
+                          },
+                        },
+                      }
+                    : {})}
                 />
+              ) : (
+                <>
+                  <OrdersSummary d={data} params={params} />
+                  <OrdersTable
+                    d={data}
+                    basis={basis}
+                    open={open}
+                    onOpen={(c) => {
+                      const next = new URLSearchParams(sp);
+                      writeCell(next, c);
+                      setSp(next);
+                    }}
+                  />
+                </>
               )}
               <p className="xs muted">
                 {basis === "completed"

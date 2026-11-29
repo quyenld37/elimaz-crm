@@ -409,6 +409,10 @@ type GetAttachmentUrlRes interface {
 	getAttachmentUrlRes()
 }
 
+type GetAutoDispatchSettingsRes interface {
+	getAutoDispatchSettingsRes()
+}
+
 type GetBannersRes interface {
 	getBannersRes()
 }
@@ -475,6 +479,10 @@ type GetCustomerImportTemplateRes interface {
 
 type GetCustomerRes interface {
 	getCustomerRes()
+}
+
+type GetCustomerSegmentSettingsRes interface {
+	getCustomerSegmentSettingsRes()
 }
 
 type GetCustomerTagRuleRes interface {
@@ -733,6 +741,10 @@ type ListAuditLogsRes interface {
 	listAuditLogsRes()
 }
 
+type ListAutoDispatchChangesRes interface {
+	listAutoDispatchChangesRes()
+}
+
 type ListAutomationRulesRes interface {
 	listAutomationRulesRes()
 }
@@ -759,6 +771,10 @@ type ListCampaignTargetsRes interface {
 
 type ListCarrierAccountsRes interface {
 	listCarrierAccountsRes()
+}
+
+type ListCarrierCancelledShipmentsRes interface {
+	listCarrierCancelledShipmentsRes()
 }
 
 type ListCategoriesRes interface {
@@ -1381,6 +1397,10 @@ type UnpublishProductsRes interface {
 	unpublishProductsRes()
 }
 
+type UpdateAutoDispatchSettingsRes interface {
+	updateAutoDispatchSettingsRes()
+}
+
 type UpdateAutomationRuleRes interface {
 	updateAutomationRuleRes()
 }
@@ -1407,6 +1427,10 @@ type UpdateCustomerAddressRes interface {
 
 type UpdateCustomerRes interface {
 	updateCustomerRes()
+}
+
+type UpdateCustomerSegmentSettingsRes interface {
+	updateCustomerSegmentSettingsRes()
 }
 
 type UpdateCustomerTagRes interface {

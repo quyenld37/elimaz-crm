@@ -38,34 +38,13 @@ func (h *handler) ListCustomers(ctx context.Context, params gen.ListCustomersPar
 			}
 			return err //nolint:wrapcheck // lỗi của customer đã bọc
 		}
-		f := customer.ListFilter{TagID: tag, Segment: segment, Now: h.now(), Limit: limit}
-		if params.Cursor.Set {
-			c, err := customer.ParseListCursor(params.Cursor.Value)
-			if err != nil {
-				return fmt.Errorf("đọc tham số cursor: %w", err)
-			}
-			f.After = &c
-		}
-		hits, next, err = customer.List(ctx, tx, f)
-		return err //nolint:wrapcheck // lỗi của customer đã bọc
+		hits, next, err = h.listRootCustomers(ctx, tx, params, tag, segment, limit)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("tìm khách: %w", err)
 	}
-	out := &gen.CustomerPage{Items: make([]gen.CustomerListItem, 0, len(hits))}
-	for _, hit := range hits {
-		item := gen.CustomerListItem{
-			ID: hit.RootID, Code: hit.Code, FullName: string(hit.FullName), Phones: make([]string, 0, len(hit.Phones)),
-			Stats: statsOut(hit.Stats),
-		}
-		for _, p := range hit.Phones {
-			item.Phones = append(item.Phones, string(p))
-		}
-		if hit.MatchedBy != "" {
-			item.MatchedBy = gen.NewOptCustomerListItemMatchedBy(gen.CustomerListItemMatchedBy(hit.MatchedBy))
-		}
-		out.Items = append(out.Items, item)
-	}
+	out := &gen.CustomerPage{Items: customerItems(hits)}
 	if next != nil {
 		out.NextCursor = gen.NewOptString(next.String())
 	}
@@ -80,4 +59,41 @@ func customerSegment(params gen.ListCustomersParams) (string, error) {
 		return "", fmt.Errorf("tìm khách theo nhóm và chuỗi tìm cùng lúc: %w", customer.ErrInvalidInput)
 	}
 	return segment, nil
+}
+
+// listRootCustomers là nhánh không có q của ListCustomers: trang khách gốc, lọc nhãn hoặc nhóm (ngưỡng đọc từ cài đặt).
+func (h *handler) listRootCustomers(ctx context.Context, tx pgx.Tx, params gen.ListCustomersParams, tag *uuid.UUID, segment string, limit int) ([]customer.SearchHit, *customer.ListCursor, error) {
+	f := customer.ListFilter{TagID: tag, Segment: segment, Now: h.now(), Limit: limit}
+	if params.Cursor.Set {
+		c, err := customer.ParseListCursor(params.Cursor.Value)
+		if err != nil {
+			return nil, nil, fmt.Errorf("đọc tham số cursor: %w", err)
+		}
+		f.After = &c
+	}
+	if segment != "" {
+		var err error
+		if f.Thresholds, _, err = customer.LoadSegmentSettings(ctx, tx); err != nil {
+			return nil, nil, err //nolint:wrapcheck // lỗi của customer đã bọc
+		}
+	}
+	return customer.List(ctx, tx, f) //nolint:wrapcheck // lỗi của customer đã bọc
+}
+
+func customerItems(hits []customer.SearchHit) []gen.CustomerListItem {
+	items := make([]gen.CustomerListItem, 0, len(hits))
+	for _, hit := range hits {
+		item := gen.CustomerListItem{
+			ID: hit.RootID, Code: hit.Code, FullName: string(hit.FullName), Phones: make([]string, 0, len(hit.Phones)),
+			Stats: statsOut(hit.Stats),
+		}
+		for _, p := range hit.Phones {
+			item.Phones = append(item.Phones, string(p))
+		}
+		if hit.MatchedBy != "" {
+			item.MatchedBy = gen.NewOptCustomerListItemMatchedBy(gen.CustomerListItemMatchedBy(hit.MatchedBy))
+		}
+		items = append(items, item)
+	}
+	return items
 }

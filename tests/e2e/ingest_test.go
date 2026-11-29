@@ -22,15 +22,13 @@ func TestIngestServesHooks(t *testing.T) {
 	t.Parallel()
 	bin := buildBinary(t)
 	_, _, dbURL := testkit.StartPostgres(t)
-	port := freePort(t)
-	env := append(roleEnv("ingest", dbURL, port), "SPOOL_DIR="+t.TempDir()) // biến sau cùng thắng
-	_, _, stdout, stderr := startRole(t, bin, env)
+	spool := t.TempDir()
+	port, _, _, _, stderr := startRoleOnFreePort(t, bin, func(p int) []string {
+		return append(roleEnv("ingest", dbURL, p), "SPOOL_DIR="+spool) // biến sau cùng thắng
+	}, "/health/ready")
 	base := fmt.Sprintf("http://127.0.0.1:%d", port)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	if err := waitReady(ctx, base+"/health/ready"); err != nil {
-		t.Fatalf("ingest chưa sẵn sàng: %v\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
-	}
 
 	body := []byte(`{"events":[{"kind":"ping","eventId":"e2e","tenantKey":"k","sentAt":"2026-11-18T00:00:00Z"}]}`)
 	m := hmac.New(sha256.New, []byte(secret32))
@@ -71,15 +69,12 @@ func TestIngestFakeCarrierOnlyOutsideProduction(t *testing.T) {
 		{[]string{"CRM_ENV=test", "FAKECARRIER_URL=http://127.0.0.1:4194", "FAKECARRIER_WEBHOOK_SECRET=" + secret32}, http.StatusUnauthorized},
 		{[]string{"CRM_ENV=production"}, http.StatusNotFound},
 	} {
-		port := freePort(t)
-		env := append(append(roleEnv("ingest", dbURL, port), "SPOOL_DIR="+t.TempDir()), c.env...)
-		cmd, done, stdout, stderr := startRole(t, bin, env)
+		spool := t.TempDir()
+		port, cmd, done, _, _ := startRoleOnFreePort(t, bin, func(p int) []string {
+			return append(append(roleEnv("ingest", dbURL, p), "SPOOL_DIR="+spool), c.env...)
+		}, "/health/ready")
 		base := fmt.Sprintf("http://127.0.0.1:%d", port)
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-		if err := waitReady(ctx, base+"/health/ready"); err != nil {
-			cancel()
-			t.Fatalf("%v: ingest chưa sẵn sàng: %v\nstdout:\n%s\nstderr:\n%s", c.env, err, stdout.String(), stderr.String())
-		}
 		body := []byte(`{"events":[]}`)
 		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, base+"/hooks/fake/"+strings.Repeat("R", 32), bytes.NewReader(body))
 		req.Header.Set("X-Fake-Signature", "sha256=00")

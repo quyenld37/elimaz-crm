@@ -5,6 +5,7 @@
 import type { Order, Shipment, ShipmentEvent } from "../../api";
 import { errorMessage } from "../../app/errors";
 import { shortTime } from "../../app/time";
+import { Button } from "../../ui";
 import { carrierName } from "./QuoteTable";
 import { cancelledText, ignoredText, sourceText, statusText } from "./shipmentRules";
 import { useOrderShipments, useShipmentEvents } from "./useShipment";
@@ -58,14 +59,14 @@ export function ShipmentTimeline({ id }: { id: string }) {
         </ul>
       )}
       {more && (
-        <button
-          type="button"
-          className="btn btn-quiet"
+        <Button
+          variant="text"
+
           disabled={q.isFetchingNextPage}
           onClick={() => void q.fetchNextPage()}
         >
           {q.isFetchingNextPage ? "Đang tải…" : "Xem thêm"}
-        </button>
+        </Button>
       )}
       {q.isFetchNextPageError && <div className="box box-err small">Chưa tải được trang sau. Bấm "Xem thêm" lại.</div>}
       <p className="hint">

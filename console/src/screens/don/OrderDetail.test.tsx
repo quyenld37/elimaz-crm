@@ -44,6 +44,14 @@ const ALL = [
 const CONFLICT = { status: 409, body: { error: "version_conflict", request_id: "t" } };
 const actions = () => screen.getByRole("group", { name: "Thao tác đơn" });
 
+// Mockup mục 4: "Xác nhận" không dùng được thì không hiện trên thanh; mục khóa kèm lý do nằm trong "Thêm".
+function expectConfirmLockedInMore(reason: RegExp) {
+  expect(within(actions()).queryByRole("button", { name: "Xác nhận" })).toBeNull();
+  fireEvent.click(within(actions()).getByRole("button", { name: "Thêm" }));
+  expect(screen.getByRole("menuitem", { name: /Xác nhận/ }).getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getByText(reason)).toBeTruthy();
+}
+
 // HV16: Chờ khách, Hủy đơn nằm trong menu "Thêm"; mở menu rồi chọn mục.
 const clickMore = (name: string) => {
   fireEvent.click(within(actions()).getByRole("button", { name: "Thêm" }));
@@ -103,19 +111,13 @@ describe("Chi tiết đơn — nút theo trạng thái và quyền", () => {
     cleanup();
     await open();
     // Mockup mục 4: nút không dùng được thì không hiện trên thanh; mục khóa kèm lý do nằm trong "Thêm".
-    expect(within(actions()).queryByRole("button", { name: "Xác nhận" })).toBeNull();
-    fireEvent.click(within(actions()).getByRole("button", { name: "Thêm" }));
-    expect(screen.getByRole("menuitem", { name: /Xác nhận/ }).getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByText(/Cần đủ địa chỉ giao \(tỉnh, xã\/phường\) trước/)).toBeTruthy();
+    expectConfirmLockedInMore(/Cần đủ địa chỉ giao \(tỉnh, xã\/phường\) trước/);
   });
 
   it("chờ duyệt, người xem chỉ có quyền xác nhận: Xác nhận khóa nằm trong Thêm, không trên thanh", async () => {
     fake.orders.set(O1, order({ label: "awaiting_discount_approval", pendingReason: "discount_approval" }));
     await open(["order.update", "order.confirm", "order.cancel"]);
-    expect(within(actions()).queryByRole("button", { name: "Xác nhận" })).toBeNull();
-    fireEvent.click(within(actions()).getByRole("button", { name: "Thêm" }));
-    expect(screen.getByRole("menuitem", { name: /Xác nhận/ }).getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByText(/Cần duyệt giảm giá trước/)).toBeTruthy();
+    expectConfirmLockedInMore(/Cần duyệt giảm giá trước/);
   });
 
   it("đang gửi Xác nhận: nút Thêm khóa (không chọn được Chờ khách, Hủy đơn giữa chừng)", async () => {
@@ -613,6 +615,40 @@ describe("Chi tiết đơn — thẻ khách có mức nhận/hoàn (M3 Task 134,
     const badge = await screen.findByLabelText("Nhận, hoàn của khách");
     expect(badge.textContent).toBe("Nhận 3 · Hoàn 2 (40%)Hay hoàn");
     expect(name.parentElement?.contains(badge)).toBe(true);
+  });
+});
+
+describe("Chi tiết đơn — ảnh món, HVC hủy (Task 593)", () => {
+  it("dòng có thumbnail hiện ảnh món; dòng không có ảnh hiện ô 'chưa có ảnh'", async () => {
+    fake.orders.set(
+      O1,
+      order({
+        items: [
+          orderItem({
+            thumbnail: {
+              imageId: "i1",
+              status: "ready",
+              variants: [{ width: 240, format: "jpeg", url: "https://img.test/a.jpg" }],
+            },
+          }),
+          orderItem({ id: "it2", position: 2, sku: "AO0001-DO-S", name: "Áo sơ mi" }),
+        ],
+      }),
+    );
+    await open();
+    const lines = screen.getByRole("table", { name: "Dòng sản phẩm" });
+    expect(within(lines).getByRole("img", { name: "Ảnh DAM0123-BE-M" })).toBeTruthy();
+    expect(within(lines).getByRole("img", { name: "Ảnh AO0001-DO-S (chưa có ảnh)" })).toBeTruthy();
+  });
+
+  it("đơn hủy qua hãng hiện chip 'HVC hủy' (giữ lý do nhân viên chọn ở máy chủ)", async () => {
+    fake.orders.set(
+      O1,
+      order({ status: "cancelled", label: "cancelled", cancelReason: "unreachable", cancelledViaCarrier: true }),
+    );
+    await open();
+    expect(screen.getByText("HVC hủy")).toBeTruthy();
+    expect(screen.queryByText("Khách hủy")).toBeNull();
   });
 });
 

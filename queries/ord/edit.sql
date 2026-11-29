@@ -14,8 +14,12 @@ FOR UPDATE;
 -- Ghi lần sửa khi version còn khớp; trả version mới (không dòng nào → pgx.ErrNoRows). Địa chỉ, người duyệt giảm giá
 -- chỉ ghi khi set_address, record_approval; tiền là tổng mới bên gọi tính (pricing.Compute, trigger check_order_totals
 -- kiểm lúc commit); COD còn thu = max(grand_total - prepaid_total, 0); payment_status bên gọi tính lại theo tổng mới.
+-- edited_fields: hợp các trường đã sửa (tên EditField*), xếp tăng dần, không trùng (luật D4 của tự gửi hãng, Task 581).
 UPDATE ord.orders
-SET ship_address         = CASE WHEN @set_address::boolean THEN sqlc.arg(new_address)::jsonb ELSE ship_address END,
+SET edited_fields        = ARRAY(SELECT DISTINCT f
+                                 FROM unnest(edited_fields || sqlc.arg(fields_edited)::text[]) AS f
+                                 ORDER BY f),
+    ship_address         = CASE WHEN @set_address::boolean THEN sqlc.arg(new_address)::jsonb ELSE ship_address END,
     ship_phone           = CASE WHEN @set_address::boolean THEN @ship_phone::text ELSE ship_phone END,
     ship_phone_reversed  = CASE WHEN @set_address::boolean THEN @ship_phone_reversed::text ELSE ship_phone_reversed END,
     address_complete     = CASE WHEN @set_address::boolean THEN @address_complete::boolean ELSE address_complete END,

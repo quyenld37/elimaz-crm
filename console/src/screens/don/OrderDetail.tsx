@@ -10,6 +10,7 @@ import {
   Button,
   DataTable,
   Money,
+  ProductThumb,
   Notice,
   PageState,
   Select,
@@ -37,7 +38,7 @@ import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
 import { displayPhone } from "../len-don/orderRules";
 import { manualDiscountBP } from "../len-don/pricing";
-import { formatMoney } from "../products/productRules";
+import { coverPicture, formatMoney } from "../products/productRules";
 import { CancelDialog } from "./CancelDialog";
 import { EditOrderDialog } from "./EditOrderDialog";
 import { FIELD_TEXT, PENDING_REASON_TEXT, STATUS_TEXT, historyReasonText, rowChip } from "./labels";
@@ -67,12 +68,19 @@ const ITEM_COLUMNS: DataColumn<OrderItem>[] = [
   {
     key: "sp",
     header: "Sản phẩm",
-    cell: (it) => (
-      <span className="sp">
-        <span className="code">{it.sku}</span>
-        <span className="nm clamp2">{it.name}</span>
-      </span>
-    ),
+    // Ảnh món của dòng (Task 593, getOrder.items[].thumbnail); dòng không có ảnh hiện ô trống "chưa có ảnh".
+    cell: (it) => {
+      const pic = it.thumbnail === undefined ? undefined : coverPicture(it.thumbnail);
+      return (
+        <span className="o-line">
+          <ProductThumb src={pic?.kind === "ready" ? pic.src : undefined} alt={`Ảnh ${it.sku}`} />
+          <span className="sp">
+            <span className="code">{it.sku}</span>
+            <span className="nm clamp2">{it.name}</span>
+          </span>
+        </span>
+      );
+    },
   },
   { key: "gia", header: "Đơn giá", align: "right", cell: (it) => <Money amount={it.unitPrice} /> },
   { key: "sl", header: "SL", align: "right", cell: (it) => it.qty },
@@ -311,11 +319,7 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
       .map((u) => ({ id: u.id, name: u.displayName })),
   ];
   const sourceOptions = sources.items.filter((s) => s.active || s.id === o.trafficSourceId);
-  const chip = rowChip({
-    label,
-    ...(o.cancelReason === undefined ? {} : { cancelReason: o.cancelReason }),
-    ...(o.careBy === undefined ? {} : { careBy: o.careBy }),
-  });
+  const chip = rowChip({ ...o, label });
   const steps = orderSteps(st, label, waitsApproval);
   const channel = o.channel === "manual" ? "Nhập tay" : (o.channel ?? "");
   const sub = [

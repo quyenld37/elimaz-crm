@@ -14,7 +14,8 @@ import (
 
 const clearShipmentOfCancelled = `-- name: ClearShipmentOfCancelled :execrows
 UPDATE ord.orders
-SET current_shipment_id = NULL
+SET current_shipment_id = NULL,
+    cancelled_via_carrier = true
 WHERE seller_id = $1 AND id = $2 AND version = $3 AND status = 'cancelled'
   AND current_shipment_id IS NOT NULL
 `
@@ -25,7 +26,8 @@ type ClearShipmentOfCancelledParams struct {
 	Version  int64
 }
 
-// Đơn vừa sang cancelled thì không còn vận đơn hiện hành (WB12: không có đơn cancelled còn vận đơn).
+// Đơn vừa sang cancelled thì không còn vận đơn hiện hành (WB12: không có đơn cancelled còn vận đơn). Đơn hủy lúc còn
+// vận đơn là đơn hủy qua hãng (cancel_requested → cancelled, Task 593: "HVC hủy").
 func (q *Queries) ClearShipmentOfCancelled(ctx context.Context, arg ClearShipmentOfCancelledParams) (int64, error) {
 	result, err := q.db.Exec(ctx, clearShipmentOfCancelled, arg.SellerID, arg.ID, arg.Version)
 	if err != nil {

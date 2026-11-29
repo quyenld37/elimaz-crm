@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/identity"
@@ -254,18 +255,23 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	}
 	var d order.OrderDetail
 	var names map[uuid.UUID]string
+	var thumbs map[uuid.UUID]catalog.Image
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
 		if d, err = order.GetDetail(ctx, tx, seller, params.ID); err != nil {
 			return err //nolint:wrapcheck // sentinel của order
 		}
 		names, err = actorNamesOf(ctx, tx, []*uuid.UUID{d.CareBy, d.CreatedBy}, func(p *uuid.UUID) *uuid.UUID { return p })
+		if err != nil {
+			return err
+		}
+		thumbs, err = h.orderItemThumbs(ctx, tx, seller, d.ID)
 		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc đơn: %w", err)
 	}
-	return orderDetailOut(d, names), nil
+	return orderDetailOut(d, names, thumbs), nil
 }
 
 // orderOut là thân đơn (createOrder, xác nhận…): trường M1 và trường M2 đọc được từ order.Order (Task M2-16); getOrder

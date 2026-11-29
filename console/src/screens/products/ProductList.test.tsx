@@ -4,9 +4,10 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api";
-import type { Grant, ListProductsData, Me, ProductListItem, ProductPage, Tag, Warehouse } from "../../api";
-import { ProductList, TEXT_EMPTY_SHOP } from "./ProductList";
-import { CATS, NAME_80, renderAt, VAY } from "./productsTestkit";
+import type { DeletedItem, Grant, ListProductsData, Me, ProductListItem, ProductPage, Tag, Warehouse } from "../../api";
+import { clearToasts, DialogHost, ToastHost } from "../../ui";
+import { ProductList, TEXT_DELETED_EMPTY, TEXT_EMPTY_SHOP } from "./ProductList";
+import { CATS, fail, NAME_80, renderAt, VAY } from "./productsTestkit";
 
 vi.mock("../../api", async (orig) => ({
   ...(await orig<typeof import("../../api")>()),
@@ -15,6 +16,10 @@ vi.mock("../../api", async (orig) => ({
   listTags: vi.fn(),
   getMe: vi.fn(),
   listWarehouses: vi.fn(),
+  getProduct: vi.fn(),
+  deleteProduct: vi.fn(),
+  restoreProduct: vi.fn(),
+  listDeletedProducts: vi.fn(),
 }));
 
 const KHO = "0195f3b2-0000-7000-8000-00000000a001";
@@ -75,7 +80,15 @@ function mockApi(grants: Grant[] = [{ permission: "catalog.read", scope: { type:
 }
 
 function renderList(me: Me, path = "/san-pham") {
-  return renderAt(me, path, <ProductList />);
+  return renderAt(
+    me,
+    path,
+    <>
+      <ProductList />
+      <DialogHost />
+      <ToastHost />
+    </>,
+  );
 }
 
 beforeEach(() => {
@@ -84,6 +97,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  clearToasts(); // toast là trạng thái chung của tiến trình: test sau không thấy toast của test trước
   vi.useRealTimers();
 });
 
@@ -105,13 +119,13 @@ describe("ProductList", () => {
     expect(r.getByText("Đầm mẫu 0001")).toBeTruthy();
     expect(r.getByText("Váy > Váy dài")).toBeTruthy();
     expect(r.getByText("390.000 ₫")).toBeTruthy();
-    expect(r.getByText("Đang bán").className).toContain("chip-ok");
+    expect(r.queryByText("Đang bán")).toBeNull();
     expect(r.getByRole("link").getAttribute("href")).toBe(`/san-pham/${product(1).id}`);
-    expect(screen.getByText("Hết danh sách.")).toBeTruthy();
+    expect(screen.getByText("Đã xem hết 1 mẫu")).toBeTruthy();
     expect(calls[0]).toEqual({ limit: 50 });
   });
 
-  it("200 mẫu: trang đầu 50 chỉ dựng phần đang thấy (danh sách ảo); Tải thêm gửi con trỏ", async () => {
+  it("200 mẫu: trang đầu 50 dòng; Tải thêm 50 gửi con trỏ", async () => {
     const all = Array.from({ length: 200 }, (_, i) => product(i + 1));
     pages = (q) => {
       const start = q.cursor === undefined ? 0 : Number(q.cursor);
@@ -120,12 +134,10 @@ describe("ProductList", () => {
     };
     renderList(mockApi());
     await screen.findByText("DAM0001");
-    const rows = () => screen.getAllByRole("row").length - 1; // trừ dòng tiêu đề
-    expect(rows()).toBeGreaterThan(0);
-    expect(rows()).toBeLessThan(50);
-    expect(screen.getByText("Đang hiện 50 mẫu đầu. Cuộn xuống để tải tiếp.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Tải thêm 50 mẫu" }));
-    await screen.findByText("Đang hiện 100 mẫu đầu. Cuộn xuống để tải tiếp.");
+    expect(screen.getAllByRole("row").length - 1).toBe(50); // trừ dòng tiêu đề
+    expect(screen.getByText("Đang xem 50 mẫu, còn nữa")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Tải thêm 50" }));
+    await screen.findByText("Đang xem 100 mẫu, còn nữa");
     expect(calls[1]).toEqual({ limit: 50, cursor: "50" });
   });
 
@@ -135,9 +147,10 @@ describe("ProductList", () => {
     renderList(mockApi());
     const name = await screen.findByText(NAME_80);
     expect(name.className).toContain("clamp2");
+    expect(name.closest("td")).not.toBeNull();
   });
 
-  it("ảnh bìa: chưa có ảnh, ảnh bị mất, ảnh sẵn có <picture>", async () => {
+  it("ảnh bìa: chưa có ảnh, ảnh bị mất, ảnh sẵn có", async () => {
     pages = () => ({
       items: [
         product(1),
@@ -148,18 +161,83 @@ describe("ProductList", () => {
       ],
     });
     const { container } = renderList(mockApi());
-    expect(await screen.findByText("Chưa có ảnh")).toBeTruthy();
-    expect(screen.getByText("Ảnh bị mất")).toBeTruthy();
-    const img = container.querySelector("picture img");
-    expect(img?.getAttribute("src")).toBe("/f/a.jpeg");
-    expect(img?.getAttribute("alt")).toBe("");
+    expect(await screen.findByRole("img", { name: "Đầm mẫu 0001 (chưa có ảnh)" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Đầm mẫu 0002 (ảnh mất)" })).toBeTruthy();
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("/f/a.jpeg");
   });
 
-  it("trạng thái: đang nhập (chip thường), ngừng bán (dòng mờ)", async () => {
-    pages = () => ({ items: [product(1, { status: "draft" }), product(2, { status: "discontinued" })] });
+  it("trạng thái: đang nhập và ngừng bán có chip; đang bán không có chip", async () => {
+    pages = () => ({
+      items: [product(1, { status: "draft" }), product(2, { status: "discontinued" }), product(3)],
+    });
     renderList(mockApi());
     expect(await screen.findByText("Đang nhập · ẩn với khách")).toBeTruthy();
-    expect(screen.getByText("Ngừng bán", { selector: ".chip" }).closest("tr")?.className).toContain("is-muted");
+    expect(within(screen.getByRole("table")).getByText("Ngừng bán")).toBeTruthy();
+    expect(within(screen.getByRole("table")).queryByText("Đang bán")).toBeNull();
+  });
+
+  it("cột Bán 30 ngày luôn có; Size còn bán được chỉ có khi tính theo kho (ô size hết gạch, ≤ 2 viền đỏ)", async () => {
+    pages = () => ({
+      items: [
+        product(1, {
+          sold30d: 38,
+          colorCount: 2,
+          sizes: [
+            { size: "S", available: 12 },
+            { size: "M", available: 2 },
+            { size: "L", available: 0 },
+          ],
+        }),
+      ],
+    });
+    renderList(mockApi(READ_ALL_STOCK));
+    expect(await screen.findByRole("columnheader", { name: "Size còn bán được" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Bán 30 ngày" })).toBeTruthy();
+    const row = screen.getByText("DAM0001").closest("tr") as HTMLElement;
+    expect(within(row).getByText("38")).toBeTruthy();
+    expect(within(row).getByText("S 12").className).toContain("pl-size-ok");
+    expect(within(row).getByText("M 2").className).toContain("pl-size-low");
+    expect(within(row).getByText("L").className).toContain("pl-size-out");
+    expect(within(row).getByText("2 màu")).toBeTruthy();
+    cleanup();
+    renderList(mockApi());
+    await screen.findByRole("columnheader", { name: "Bán 30 ngày" });
+    expect(screen.queryByRole("columnheader", { name: "Size còn bán được" })).toBeNull();
+  });
+
+  it("Lưới ảnh: nút chuyển Bảng / Lưới ảnh, ô lưới có ảnh to và liên kết sang trang sửa; đặt trên URL", async () => {
+    pages = () => ({
+      items: [
+        product(1, {
+          cover: {
+            imageId: "i1",
+            status: "ready",
+            variants: [
+              { width: 160, format: "jpeg", url: "/f/160.jpeg" },
+              { width: 480, format: "jpeg", url: "/f/480.jpeg" },
+            ],
+          },
+        }),
+        product(2),
+      ],
+    });
+    const { container } = renderList(mockApi());
+    await screen.findByText("DAM0001");
+    fireEvent.click(screen.getByRole("radio", { name: "Lưới ảnh" }));
+    const grid = await screen.findByRole("list", { name: "Sản phẩm dạng lưới ảnh" });
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(within(grid).getAllByRole("listitem")).toHaveLength(2);
+    expect(container.querySelector(".pl-grid img")?.getAttribute("src")).toBe("/f/480.jpeg");
+    expect(within(grid).getAllByRole("link")[0]?.getAttribute("href")).toBe(`/san-pham/${product(1).id}`);
+    fireEvent.click(screen.getByRole("radio", { name: "Bảng" }));
+    expect(await screen.findByRole("table", { name: "Sản phẩm" })).toBeTruthy();
+  });
+
+  it("mở bằng ?xem=luoi → lưới ảnh; lưới trống có câu trống", async () => {
+    pages = () => ({ items: [] });
+    renderList(mockApi(), "/san-pham?xem=luoi");
+    expect(await screen.findByRole("heading", { name: TEXT_EMPTY_SHOP })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Sản phẩm dạng lưới ảnh" })).toBeNull();
   });
 
   it("không có inventory.read → không gọi listWarehouses (máy chủ trả 403), không ô chọn kho, không cột", async () => {
@@ -218,7 +296,7 @@ describe("ProductList", () => {
       ]),
     );
     expect(await screen.findByText("Thiếu 2 so với phần giữ")).toBeTruthy();
-    expect(screen.getByText("−2").className).toContain("err-text");
+    expect(screen.getByText("−2").closest(".err-text")).not.toBeNull();
     expect(screen.getByText("Hết hàng")).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Có thể bán" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "Kho chính" })).toBeTruthy();
@@ -237,15 +315,15 @@ describe("ProductList", () => {
       expect(calls.at(-1)).toEqual({ limit: 50, status: ["active"], categoryId: VAY, tagId: HANG_MOI });
     });
     expect(screen.getByText("Trạng thái: Đang bán")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc trạng thái" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc Trạng thái: Đang bán" }));
     await waitFor(() => {
       expect(calls.at(-1)).toEqual({ limit: 50, categoryId: VAY, tagId: HANG_MOI });
     });
-    fireEvent.click(screen.getByRole("button", { name: "Xóa bộ lọc" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ mọi bộ lọc" }));
     await waitFor(() => {
       expect(calls.at(-1)).toEqual({ limit: 50 });
     });
-    expect(screen.queryByRole("button", { name: "Xóa bộ lọc" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Bỏ mọi bộ lọc" })).toBeNull();
   });
 
   it("tìm chờ 300 ms rồi gửi; không thấy → câu của trạng thái E", async () => {
@@ -258,7 +336,7 @@ describe("ProductList", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300);
     });
-    expect(await screen.findByRole("heading", { name: 'Không có mẫu khớp "đầm nhung"' })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Không có kết quả nào khớp" })).toBeTruthy();
     expect(screen.getByText("Đang lọc: Trạng thái Đang bán, danh mục Váy.")).toBeTruthy();
     expect(calls.at(-1)).toEqual({ limit: 50, q: "đầm nhung", status: ["active"], categoryId: VAY });
   });
@@ -285,7 +363,7 @@ describe("Nút Xuất danh sách sản phẩm (Task 241, M6-18; hành vi (d); mo
     const me = mockApi([all("catalog.read"), all("report.inventory.read"), all("report.export")]);
     renderList(me);
     const btn = await screen.findByRole("button", { name: "Xuất danh sách sản phẩm" });
-    const row = btn.closest(".row");
+    const row = btn.closest(".ui-ph-acts");
     const names = Array.from(row?.querySelectorAll("a,button") ?? []).map((e) => e.textContent);
     expect(names).toEqual(["Nhập Excel", "Xuất danh sách sản phẩm", "Thêm mẫu"]);
   });
@@ -298,5 +376,155 @@ describe("Nút Xuất danh sách sản phẩm (Task 241, M6-18; hành vi (d); mo
     renderList(mockApi([all("catalog.read"), all("report.export")]));
     await screen.findByRole("heading", { name: TEXT_EMPTY_SHOP });
     expect(screen.queryByRole("button", { name: "Xuất danh sách sản phẩm" })).toBeNull();
+  });
+});
+
+describe("Xóa mềm mẫu và thẻ Đã xóa (Task 570 backend, Task 572, HV23)", () => {
+  const MANAGE: Grant[] = ["catalog.read", "catalog.manage"].map((permission) => ({
+    permission,
+    scope: { type: "all", id: "" },
+  }));
+  const GONE: DeletedItem = {
+    id: "0195f3b2-0000-7000-8000-00000009a001",
+    code: "DAM0900",
+    name: "Đầm đã xóa",
+    version: 7,
+    deletedAt: "2026-11-29T03:00:00Z",
+    restoreUntil: "2026-12-29T03:00:00Z",
+  };
+  let deletedRows: DeletedItem[];
+
+  function mockWrites() {
+    deletedRows = [GONE];
+    vi.mocked(api.getProduct).mockImplementation(() => ok({ id: product(1).id, version: 4 } as never));
+    vi.mocked(api.deleteProduct).mockImplementation((o) =>
+      ok({
+        id: o.path.id,
+        code: "DAM0001",
+        name: "Đầm mẫu 0001",
+        version: 5,
+        deletedAt: "2026-11-29T03:00:00Z",
+        restoreUntil: "2026-12-29T03:00:00Z",
+      }),
+    );
+    vi.mocked(api.restoreProduct).mockImplementation(() => ok({ id: product(1).id } as never));
+    vi.mocked(api.listDeletedProducts).mockImplementation(() => ok(deletedRows));
+  }
+  /** Dựng danh sách một mẫu với quyền ghi và các lệnh ghi giả. */
+  const openList = async () => {
+    pages = () => ({ items: [product(1)] });
+    renderList(mockApi(MANAGE));
+    mockWrites();
+    await screen.findByText("DAM0001");
+  };
+  const openMenu = (code: string, item: string) => {
+    const row = screen.getByText(code).closest("tr") as HTMLElement;
+    fireEvent.click(within(row).getByRole("button", { name: `Thao tác với mẫu ${code}` }));
+    fireEvent.click(screen.getByRole("menuitem", { name: item }));
+  };
+
+  it("xóa: hộp nêu khôi phục 30 ngày, đọc version rồi gửi kèm khóa chống trùng, toast Hoàn tác khôi phục bằng version mới", async () => {
+    await openList();
+    openMenu("DAM0001", "Xóa");
+    const dlg = within(await screen.findByRole("alertdialog", { name: "Xóa mẫu DAM0001?" }));
+    expect(dlg.getByText(/khôi phục được trong 30 ngày/)).toBeTruthy();
+    fireEvent.click(dlg.getByRole("button", { name: "Xóa mẫu" }));
+    await waitFor(() => {
+      expect(api.deleteProduct).toHaveBeenCalled();
+    });
+    const call = vi.mocked(api.deleteProduct).mock.calls[0]?.[0];
+    expect(call?.body).toEqual({ version: 4 });
+    expect(call?.headers["Idempotency-Key"]).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Hoàn tác" }));
+    await waitFor(() => {
+      expect(api.restoreProduct).toHaveBeenCalled();
+    });
+    expect(vi.mocked(api.restoreProduct).mock.calls[0]?.[0].body).toEqual({ version: 5 });
+  });
+
+  it("Không xóa: không gọi máy chủ", async () => {
+    await openList();
+    openMenu("DAM0001", "Xóa");
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog", { name: "Xóa mẫu DAM0001?" })).getByRole("button", {
+        name: "Không xóa",
+      }),
+    );
+    expect(api.deleteProduct).not.toHaveBeenCalled();
+  });
+
+  /** Xóa mẫu DAM0001 qua menu ⋯ và bấm "Xóa mẫu" trong hộp xác nhận. */
+  const confirmDeleteOne = async (override: () => void) => {
+    await openList();
+    override();
+    openMenu("DAM0001", "Xóa");
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog", { name: "Xóa mẫu DAM0001?" })).getByRole("button", {
+        name: "Xóa mẫu",
+      }),
+    );
+  };
+
+  it("lỗi tạm (retry_later) → gửi lại CÙNG khóa và CÙNG version, chỉ đọc mẫu một lần", async () => {
+    await confirmDeleteOne(() => {
+      const ok200 = vi.mocked(api.deleteProduct).getMockImplementation();
+      let n = 0;
+      vi.mocked(api.deleteProduct).mockImplementation((o) => {
+        n++;
+        return n === 1 || ok200 === undefined ? fail(503, "retry_later") : ok200(o);
+      });
+    });
+    await waitFor(
+      () => {
+        expect(api.deleteProduct).toHaveBeenCalledTimes(2);
+      },
+      { timeout: 4000 },
+    );
+    const [a, b] = vi.mocked(api.deleteProduct).mock.calls.map((c) => c[0]);
+    expect(a?.headers["Idempotency-Key"]).toBe(b?.headers["Idempotency-Key"]);
+    expect(a?.body).toEqual(b?.body);
+    expect(api.getProduct).toHaveBeenCalledTimes(1);
+  });
+
+  it("người khác vừa sửa mẫu (409 version_conflict) → báo bằng câu tiếng Việt, không có Hoàn tác", async () => {
+    await confirmDeleteOne(() => {
+      vi.mocked(api.deleteProduct).mockImplementation(() => fail(409, "version_conflict"));
+    });
+    expect(await screen.findByText(/Người khác vừa sửa mục này/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Hoàn tác" })).toBeNull();
+  });
+
+  it("không đọc được mẫu (404) → báo lỗi, không gọi lệnh xóa", async () => {
+    await confirmDeleteOne(() => {
+      vi.mocked(api.getProduct).mockImplementation(() => fail(404, "not_found"));
+    });
+    expect(await screen.findByText("Không tìm thấy, có thể đã bị xóa")).toBeTruthy();
+    expect(api.deleteProduct).not.toHaveBeenCalled();
+  });
+
+  it("không có catalog.manage: không có menu thao tác ở dòng", async () => {
+    pages = () => ({ items: [product(1)] });
+    renderList(mockApi());
+    await screen.findByText("DAM0001");
+    expect(screen.queryByRole("button", { name: "Thao tác với mẫu DAM0001" })).toBeNull();
+  });
+
+  it("thẻ Đã xóa: liệt kê mẫu, ngày hết hạn khôi phục; Khôi phục gửi version của mục; trống có câu riêng", async () => {
+    await openList();
+    fireEvent.click(screen.getByRole("tab", { name: "Đã xóa" }));
+    expect(await screen.findByText("DAM0900")).toBeTruthy();
+    expect(screen.getByText("Xóa ngày 29/11, khôi phục được tới 29/12")).toBeTruthy();
+    openMenu("DAM0900", "Khôi phục");
+    await waitFor(() => {
+      expect(api.restoreProduct).toHaveBeenCalled();
+    });
+    expect(vi.mocked(api.restoreProduct).mock.calls[0]?.[0].body).toEqual({ version: 7 });
+  });
+
+  it("mở bằng ?tab=da-xoa; thẻ rỗng nói chưa có mẫu nào bị xóa", async () => {
+    mockWrites();
+    deletedRows = [];
+    renderList(mockApi(MANAGE), "/san-pham?tab=da-xoa");
+    expect(await screen.findByRole("heading", { name: TEXT_DELETED_EMPTY })).toBeTruthy();
   });
 });

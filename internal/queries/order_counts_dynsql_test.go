@@ -7,7 +7,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"elimaz.com.vn/crm/internal/platform/files/filestest"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 	"elimaz.com.vn/crm/internal/queries"
 	"elimaz.com.vn/crm/internal/queries/orderview"
@@ -157,32 +156,12 @@ func (c *countSeed) checkOtherTenant(t *testing.T) {
 func TestOrderLineThumbs(t *testing.T) {
 	t.Parallel()
 	c := newCountSeed(t)
-	three := c.seed.Order(reportseed.OrderSpec{Items: []reportseed.Item{
-		{Variant: c.dress, Qty: 2, Price: 100000}, {Variant: c.shirt, Qty: 1, Price: 50000}, {Variant: c.dress2, Qty: 1, Price: 100000},
-	}, History: []reportseed.Step{{To: "new", At: c.at}}})
+	three := c.threeLineOrder()
 	noImage := c.seed.Order(reportseed.OrderSpec{
 		Items:   []reportseed.Item{{Variant: c.shirt, Qty: 1, Price: 50000}},
 		History: []reportseed.Step{{To: "new", At: c.at}},
 	})
-	var black, sameColor uuid.UUID
-	c.staff.Exec(t, c.tenant, func(tx pgx.Tx) error {
-		var product uuid.UUID
-		if err := tx.QueryRow(t.Context(), "SELECT product_id FROM catalog.variants WHERE id = $1", c.dress).Scan(&product); err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		for _, img := range []struct {
-			dst   *uuid.UUID
-			color string
-			pos   int
-		}{{&black, "Đen", 1}, {&sameColor, "Mặc định", 2}} {
-			f := filestest.Image(t, tx, c.tenant, "product_image")
-			if err := tx.QueryRow(t.Context(), `INSERT INTO catalog.product_images (tenant_id, product_id, file_id, position, color)
-				VALUES ($1, $2, $3, $4, $5) RETURNING id`, c.tenant, product, f, img.pos, img.color).Scan(img.dst); err != nil {
-				return err //nolint:wrapcheck // test
-			}
-		}
-		return nil
-	})
+	black, sameColor := c.productImages(t, c.dress)
 	c.read(t, c.tenant, func(tx pgx.Tx) error {
 		got, err := queries.OrderLineThumbs(t.Context(), tx, c.own, []uuid.UUID{three, noImage, c.partnerOrder})
 		if err != nil {

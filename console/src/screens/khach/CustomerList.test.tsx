@@ -7,8 +7,10 @@ import {
   C1,
   C2,
   C3,
+  COUNTS,
   LONG_COMPANY,
   T1,
+  T2,
   T3,
   grantsOf,
   installFake,
@@ -49,6 +51,12 @@ afterEach(() => {
 });
 
 const search = () => screen.getByRole("searchbox", { name: "Tìm khách" });
+const searchFor = async (q: string) => {
+  fireEvent.change(search(), { target: { value: q } });
+  await waitFor(() => {
+    expect(fake.listCalls.at(-1)?.get("q")).toBe(q);
+  });
+};
 
 describe("Danh sách khách", () => {
   it("khách mới nhất: mã, SĐT đủ, số đơn, đã chi, mua gần nhất; khách chưa có SĐT ghi Chưa có", async () => {
@@ -67,10 +75,7 @@ describe("Danh sách khách", () => {
   it('tìm "5678" hiện cả hai khách có đuôi đó, đuôi số được đánh dấu, cột Khớp theo', async () => {
     renderAt("/khach");
     await screen.findByRole("row", { name: /KH000231/ });
-    fireEvent.change(search(), { target: { value: "5678" } });
-    await waitFor(() => {
-      expect(fake.listCalls.at(-1)?.get("q")).toBe("5678");
-    });
+    await searchFor("5678");
     const rows = await screen.findAllByRole("row", { name: /Đuôi SĐT/ });
     expect(rows).toHaveLength(2);
     expect(within(nth(rows, 0)).getByText("Trần Thị Thu Hà")).toBeTruthy();
@@ -94,7 +99,7 @@ describe("Danh sách khách", () => {
     renderAt("/khach");
     await screen.findByRole("row", { name: /KH000231/ });
     fireEvent.change(search(), { target: { value: "nguyen thao vy" } });
-    expect(await screen.findByRole("heading", { name: 'Không tìm thấy "nguyen thao vy"' })).toBeTruthy();
+    expect(await screen.findByText(/Không tìm thấy "nguyen thao vy"/)).toBeTruthy();
   });
 
   it("chưa có khách nào: trang trống có lời nhắc", async () => {
@@ -141,6 +146,181 @@ describe("Danh sách khách", () => {
     expect(w?.path).toBe("/api/v1/customers");
     expect(w?.key).not.toBeNull();
     expect(w?.body).toEqual({ fullName: "Ngô Lan", phone: "0903111222" });
+  });
+});
+
+describe("Nhóm khách (Task 573, HV19; mockup man-chinh mục 7)", () => {
+  const tabNames = () => screen.getAllByRole("tab").map((x) => x.textContent);
+
+  it("thẻ nhóm theo thứ tự Nhanh, có số đếm; Hay hoàn hiện khi shop có nhãn; số lấy từ countCustomers", async () => {
+    renderAt("/khach");
+    await screen.findByRole("tab", { name: /Mua nhiều/ });
+    await waitFor(() => {
+      expect(tabNames()).toEqual([
+        "Tất cả 99+",
+        "Phổ thông 99+",
+        "Mua thường xuyên 99+",
+        "Mua nhiều 55",
+        "Lâu không mua 99+",
+        "Tiềm năng 99+",
+        "Hay hoàn 27",
+        "Đã xóa",
+      ]);
+    });
+    expect(screen.getByRole("tab", { name: /Tất cả/ }).getAttribute("aria-selected")).toBe("true");
+    // Số lớn hiện 99+, số thật ở title (huy hiệu Count).
+    expect(screen.getByTitle("4511")).toBeTruthy();
+    expect(screen.getByTitle("1204")).toBeTruthy();
+  });
+
+  it("bấm một nhóm gửi segment; câu giải thích dùng ngưỡng của shop; Tất cả bỏ segment", async () => {
+    fake.counts = { ...COUNTS, thresholds: { frequentMinDelivered: 4, bigSpendMin: 8_000_000, lapsedDays: 60 } };
+    renderAt("/khach");
+    fireEvent.click(await screen.findByRole("tab", { name: /Lâu không mua/ }));
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.get("segment")).toBe("lapsed");
+    });
+    expect(await screen.findByText("Đã mua, đơn gần nhất cách đây hơn 60 ngày.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Mua nhiều/ }));
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.get("segment")).toBe("big_spender");
+    });
+    expect(screen.getByText(/Đã chi từ 8\.000\.000 ₫/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Tất cả/ }));
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.get("segment")).toBeNull();
+    });
+  });
+
+  it("thẻ Hay hoàn lọc theo nhãn Hay hoàn; shop không có nhãn đó thì không có thẻ", async () => {
+    renderAt("/khach");
+    fireEvent.click(await screen.findByRole("tab", { name: /Hay hoàn/ }));
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.get("tagId")).toBe(T2);
+    });
+    expect(fake.listCalls.at(-1)?.get("segment")).toBeNull();
+    cleanup();
+    fake.tags = fake.tags.filter((x) => x.id !== T2);
+    renderAt("/khach");
+    await screen.findByRole("tab", { name: /Tiềm năng/ });
+    expect(screen.queryByRole("tab", { name: /Hay hoàn/ })).toBeNull();
+  });
+
+  it("đang tìm: các nhóm bị khóa và không gửi segment (máy chủ không cho nhóm đi cùng chuỗi tìm)", async () => {
+    renderAt("/khach");
+    fireEvent.click(await screen.findByRole("tab", { name: /Mua thường xuyên/ }));
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.get("segment")).toBe("frequent");
+    });
+    await searchFor("5678");
+    expect(fake.listCalls.at(-1)?.get("segment")).toBeNull();
+    expect(screen.getByRole("tab", { name: /Mua nhiều/ }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText(/Đang tìm trong mọi khách/)).toBeTruthy();
+  });
+
+  it("nút Ngưỡng nhóm chỉ hiện với order.settings.manage; lưu gửi ba ngưỡng kèm version và khóa", async () => {
+    renderAt("/khach");
+    await screen.findByRole("tab", { name: /Tất cả/ });
+    expect(screen.queryByRole("button", { name: "Ngưỡng nhóm" })).toBeNull();
+    cleanup();
+    fake.grants = grantsOf("order.settings.manage");
+    fake.segmentSettings = { frequentMinDelivered: 3, bigSpendMin: 5_000_000, lapsedDays: 90, version: 2 };
+    renderAt("/khach");
+    fireEvent.click(await screen.findByRole("button", { name: "Ngưỡng nhóm" }));
+    const dlg = await screen.findByRole("dialog", { name: "Ngưỡng nhóm khách" });
+    const freq = await within(dlg).findByLabelText(/Mua thường xuyên/);
+    await waitFor(() => {
+      expect((freq as HTMLInputElement).value).toBe("3");
+    });
+    fireEvent.change(freq, { target: { value: "5" } });
+    fireEvent.change(within(dlg).getByLabelText(/Mua nhiều/), { target: { value: "8000000" } });
+    fireEvent.change(within(dlg).getByLabelText(/Lâu không mua/), { target: { value: "120" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Lưu ngưỡng" }));
+    await waitFor(() => {
+      expect(fake.writes.length).toBe(1);
+    });
+    const w = fake.writes[0];
+    expect(w?.method).toBe("PUT");
+    expect(w?.path).toBe("/api/v1/customer-segment-settings");
+    expect(w?.key).not.toBeNull();
+    expect(w?.body).toEqual({ frequentMinDelivered: 5, bigSpendMin: 8_000_000, lapsedDays: 120, version: 2 });
+  });
+
+  it("ngưỡng ngoài khoảng khóa nút Lưu và nói vì sao; máy chủ báo version_conflict thì hộp vẫn mở với câu báo", async () => {
+    fake.grants = grantsOf("order.settings.manage");
+    fake.replies.push({ status: 409, body: { error: "version_conflict", request_id: "r" } });
+    renderAt("/khach");
+    fireEvent.click(await screen.findByRole("button", { name: "Ngưỡng nhóm" }));
+    const dlg = await screen.findByRole("dialog", { name: "Ngưỡng nhóm khách" });
+    const lapsed = await within(dlg).findByLabelText(/Lâu không mua/);
+    await waitFor(() => {
+      expect((lapsed as HTMLInputElement).value).toBe("90");
+    });
+    fireEvent.change(lapsed, { target: { value: "4000" } });
+    expect(within(dlg).getByRole("button", { name: "Lưu ngưỡng" }).hasAttribute("disabled")).toBe(true);
+    expect(within(dlg).getByText("Nhập ngưỡng trong khoảng cho phép")).toBeTruthy();
+    fireEvent.change(lapsed, { target: { value: "100" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Lưu ngưỡng" }));
+    await waitFor(() => {
+      expect(fake.writes.length).toBe(1);
+    });
+    expect(await within(dlg).findByText(/đã đổi|tải lại/i)).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Ngưỡng nhóm khách" })).toBeTruthy();
+  });
+});
+
+describe("Đã xóa (Task 573 + 570, HV23)", () => {
+  const DELETED = [
+    {
+      id: C2,
+      code: "KH000877",
+      name: "Nguyễn Văn Cũ",
+      version: 5,
+      deletedAt: "2026-11-20T03:00:00Z",
+      restoreUntil: "2026-12-20T03:00:00Z",
+    },
+  ];
+
+  it("thẻ Đã xóa liệt kê khách đã xóa (không gọi danh sách khách), kèm hạn khôi phục; không có quyền ghi thì không có nút", async () => {
+    fake.deleted = DELETED;
+    renderAt("/khach");
+    const tab = await screen.findByRole("tab", { name: "Đã xóa" });
+    await screen.findByRole("row", { name: /KH000231/ });
+    const before = fake.listCalls.length;
+    fireEvent.click(tab);
+    const row = await screen.findByRole("row", { name: /Nguyễn Văn Cũ/ });
+    expect(within(row).getByText("KH000877")).toBeTruthy();
+    expect(within(row).getByRole("link", { name: "Nguyễn Văn Cũ" }).getAttribute("href")).toBe(`/khach/${C2}`);
+    expect(within(row).queryByRole("button", { name: "Khôi phục" })).toBeNull();
+    expect(screen.queryByRole("searchbox", { name: "Tìm khách" })).toBeNull();
+    expect(fake.listCalls.length).toBe(before);
+  });
+
+  it("Khôi phục gửi POST restore với version của dòng và khóa chống trùng", async () => {
+    fake.grants = grantsOf("customer.write");
+    fake.deleted = DELETED;
+    renderAt("/khach");
+    fireEvent.click(await screen.findByRole("tab", { name: "Đã xóa" }));
+    const row = await screen.findByRole("row", { name: /Nguyễn Văn Cũ/ });
+    fireEvent.click(within(row).getByRole("button", { name: "Khôi phục" }));
+    await waitFor(() => {
+      expect(fake.writes.length).toBe(1);
+    });
+    const w = fake.writes[0];
+    expect(w?.path).toBe(`/api/v1/customers/${C2}/restore`);
+    expect(w?.key).not.toBeNull();
+    expect(w?.body).toEqual({ version: 5 });
+  });
+
+  it("Đã xóa trống: nói rõ; lỗi tải có Thử lại", async () => {
+    renderAt("/khach");
+    fireEvent.click(await screen.findByRole("tab", { name: "Đã xóa" }));
+    expect(await screen.findByText("Chưa có khách nào trong Đã xóa")).toBeTruthy();
+    cleanup();
+    fake.failReads = [/deleted-customers/];
+    renderAt("/khach");
+    fireEvent.click(await screen.findByRole("tab", { name: "Đã xóa" }));
+    expect(await screen.findByRole("button", { name: /Thử lại/ })).toBeTruthy();
   });
 });
 

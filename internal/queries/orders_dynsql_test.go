@@ -235,6 +235,7 @@ func TestOrderCountPlans(t *testing.T) {
 	cases = append(cases,
 		plan{"bán 30 ngày", queries.ProductSold30SQL, []any{seller, from, from.Add(queries.SoldWindow), []uuid.UUID{uuid.New()}}},
 		plan{"ảnh món", queries.OrderThumbsSQL, []any{seller, []uuid.UUID{uuid.New(), uuid.New()}, queries.MaxThumbs}},
+		plan{"ảnh dòng chi tiết đơn", queries.OrderItemImagesSQL, []any{seller, uuid.New()}},
 	)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

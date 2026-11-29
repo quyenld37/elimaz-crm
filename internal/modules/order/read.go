@@ -48,6 +48,9 @@ type OrderDetail struct { //nolint:revive // tên theo Interfaces của kế ho�
 	CouponCode string
 	Warnings   []Warning
 	Returns    []ReturnSummary
+	// CancelledViaCarrier: đơn sang cancelled lúc còn vận đơn hiện hành (cancel_requested, hãng xác nhận hủy hay lệnh
+	// tạo vận đơn chết) — "HVC hủy" (Task 593); CancelReason vẫn là lý do nhân viên chọn.
+	CancelledViaCarrier bool
 }
 
 // GetDetail trả chi tiết đơn id của người bán sellerID (ADR-29); không có (hay của người bán, tenant khác) →
@@ -77,6 +80,10 @@ func GetDetail(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) (OrderDet
 		return OrderDetail{}, fmt.Errorf("đọc mã giảm giá của đơn: %w", err)
 	}
 	q := store.New(tx)
+	if d.CancelledViaCarrier, err = q.OrderCancelledViaCarrier(ctx,
+		store.OrderCancelledViaCarrierParams{SellerID: sellerID, ID: o.ID}); err != nil {
+		return OrderDetail{}, fmt.Errorf("đọc cờ hủy qua hãng: %w", err)
+	}
 	links, err := q.ListOrderDuplicateLinks(ctx, o.ID)
 	if err != nil {
 		return OrderDetail{}, fmt.Errorf("đọc đơn nghi trùng: %w", err)

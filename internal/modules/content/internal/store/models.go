@@ -1217,6 +1217,51 @@ type FulfillmentAddressChangeRequest struct {
 	Note        pgtype.Text
 }
 
+type FulfillmentAutoDispatchChange struct {
+	TenantID      uuid.UUID
+	ID            uuid.UUID
+	VersionBefore int64
+	VersionAfter  int64
+	ChangedBy     *uuid.UUID
+	ChangedAt     time.Time
+	Changes       []byte
+}
+
+type FulfillmentAutoDispatchDecision struct {
+	TenantID        uuid.UUID
+	ID              uuid.UUID
+	OrderID         uuid.UUID
+	SellerID        uuid.UUID
+	Stage           string
+	Outcome         string
+	ExcludeReason   pgtype.Text
+	Shadow          bool
+	SettingsVersion int64
+	OrderVersion    int64
+	HoldMinutes     int32
+	BatchAt         *time.Time
+	ShipmentID      *uuid.UUID
+	Results         []byte
+	DecidedAt       time.Time
+}
+
+type FulfillmentAutoDispatchOrder struct {
+	TenantID       uuid.UUID
+	OrderID        uuid.UUID
+	SellerID       uuid.UUID
+	State          string
+	DecidedVersion int64
+	DecisionID     uuid.UUID
+	Reason         pgtype.Text
+	QueuedAt       *time.Time
+	BatchAt        *time.Time
+	ShipmentID     *uuid.UUID
+	Resent         bool
+	SentAt         *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
 type FulfillmentCallbackTask struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID
@@ -1890,59 +1935,61 @@ type OrdFallbackImportRow struct {
 }
 
 type OrdOrder struct {
-	ID                 uuid.UUID
-	TenantID           uuid.UUID
-	SellerID           uuid.UUID
-	Code               string
-	CustomerID         uuid.UUID
-	Channel            string
-	IdempotencyKey     uuid.UUID
-	Status             string
-	CurrentShipmentID  *uuid.UUID
-	ShipAddress        []byte
-	Subtotal           int64
-	DiscountTotal      int64
-	ShippingFeeCharged int64
-	CodAmount          int64
-	GrandTotal         int64
-	CreatedBy          *uuid.UUID
-	CancelReason       pgtype.Text
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
-	Version            int64
-	CheckoutGroupID    *uuid.UUID
-	ChannelAccountID   *uuid.UUID
-	TrafficSourceID    *uuid.UUID
-	ConversationID     *uuid.UUID
-	ExternalRef        pgtype.Text
-	PendingReason      string
-	PackingStatus      string
-	PaymentStatus      string
-	OrderType          string
-	WarehouseID        uuid.UUID
-	ShipPhone          string
-	ShipPhoneReversed  string
-	AddressComplete    bool
-	ReferralRef        []byte
-	LineDiscountTotal  int64
-	OrderDiscount      int64
-	CouponDiscount     int64
-	PrepaidTotal       int64
-	DraftExpiresAt     *time.Time
-	CarrierNote        string
-	CareBy             *uuid.UUID
-	ConfirmedAt        *time.Time
-	ConfirmedBy        *uuid.UUID
-	DiscountApprovedBy *uuid.UUID
-	DiscountApprovedAt *time.Time
-	CancelNote         pgtype.Text
-	CancelledAt        *time.Time
-	DuplicateSuspect   bool
-	ReplacedReturnID   *uuid.UUID
-	PriceReview        bool
-	WebQuote           []byte
-	SubmittedVia       pgtype.Text
-	WebShipping        []byte
+	ID                  uuid.UUID
+	TenantID            uuid.UUID
+	SellerID            uuid.UUID
+	Code                string
+	CustomerID          uuid.UUID
+	Channel             string
+	IdempotencyKey      uuid.UUID
+	Status              string
+	CurrentShipmentID   *uuid.UUID
+	ShipAddress         []byte
+	Subtotal            int64
+	DiscountTotal       int64
+	ShippingFeeCharged  int64
+	CodAmount           int64
+	GrandTotal          int64
+	CreatedBy           *uuid.UUID
+	CancelReason        pgtype.Text
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	Version             int64
+	CheckoutGroupID     *uuid.UUID
+	ChannelAccountID    *uuid.UUID
+	TrafficSourceID     *uuid.UUID
+	ConversationID      *uuid.UUID
+	ExternalRef         pgtype.Text
+	PendingReason       string
+	PackingStatus       string
+	PaymentStatus       string
+	OrderType           string
+	WarehouseID         uuid.UUID
+	ShipPhone           string
+	ShipPhoneReversed   string
+	AddressComplete     bool
+	ReferralRef         []byte
+	LineDiscountTotal   int64
+	OrderDiscount       int64
+	CouponDiscount      int64
+	PrepaidTotal        int64
+	DraftExpiresAt      *time.Time
+	CarrierNote         string
+	CareBy              *uuid.UUID
+	ConfirmedAt         *time.Time
+	ConfirmedBy         *uuid.UUID
+	DiscountApprovedBy  *uuid.UUID
+	DiscountApprovedAt  *time.Time
+	CancelNote          pgtype.Text
+	CancelledAt         *time.Time
+	DuplicateSuspect    bool
+	ReplacedReturnID    *uuid.UUID
+	PriceReview         bool
+	WebQuote            []byte
+	SubmittedVia        pgtype.Text
+	WebShipping         []byte
+	EditedFields        []string
+	CancelledViaCarrier bool
 }
 
 type OrdOrderCampaignLinesV struct {
@@ -2114,45 +2161,46 @@ type OrdOrderStatusHistoryV struct {
 }
 
 type OrdOrdersV struct {
-	ID                 uuid.UUID
-	TenantID           uuid.UUID
-	Code               string
-	SellerID           uuid.UUID
-	CustomerID         uuid.UUID
-	Status             string
-	Channel            string
-	GrandTotal         int64
-	CodAmount          int64
-	CurrentShipmentID  *uuid.UUID
-	CreatedAt          time.Time
-	PendingReason      string
-	PackingStatus      string
-	PaymentStatus      string
-	ChannelAccountID   *uuid.UUID
-	TrafficSourceID    *uuid.UUID
-	ConversationID     *uuid.UUID
-	ExternalRef        pgtype.Text
-	OrderType          string
-	WarehouseID        uuid.UUID
-	ShipPhone          string
-	AddressComplete    bool
-	Subtotal           int64
-	LineDiscountTotal  int64
-	OrderDiscount      int64
-	CouponDiscount     int64
-	DiscountTotal      int64
-	ShippingFeeCharged int64
-	PrepaidTotal       int64
-	CreatedBy          *uuid.UUID
-	CareBy             *uuid.UUID
-	ConfirmedAt        *time.Time
-	CancelledAt        *time.Time
-	CancelReason       pgtype.Text
-	DraftExpiresAt     *time.Time
-	DuplicateSuspect   bool
-	Version            int64
-	ShipPhoneReversed  string
-	UpdatedAt          time.Time
+	ID                  uuid.UUID
+	TenantID            uuid.UUID
+	Code                string
+	SellerID            uuid.UUID
+	CustomerID          uuid.UUID
+	Status              string
+	Channel             string
+	GrandTotal          int64
+	CodAmount           int64
+	CurrentShipmentID   *uuid.UUID
+	CreatedAt           time.Time
+	PendingReason       string
+	PackingStatus       string
+	PaymentStatus       string
+	ChannelAccountID    *uuid.UUID
+	TrafficSourceID     *uuid.UUID
+	ConversationID      *uuid.UUID
+	ExternalRef         pgtype.Text
+	OrderType           string
+	WarehouseID         uuid.UUID
+	ShipPhone           string
+	AddressComplete     bool
+	Subtotal            int64
+	LineDiscountTotal   int64
+	OrderDiscount       int64
+	CouponDiscount      int64
+	DiscountTotal       int64
+	ShippingFeeCharged  int64
+	PrepaidTotal        int64
+	CreatedBy           *uuid.UUID
+	CareBy              *uuid.UUID
+	ConfirmedAt         *time.Time
+	CancelledAt         *time.Time
+	CancelReason        pgtype.Text
+	DraftExpiresAt      *time.Time
+	DuplicateSuspect    bool
+	Version             int64
+	ShipPhoneReversed   string
+	UpdatedAt           time.Time
+	CancelledViaCarrier bool
 }
 
 type OrdReturn struct {

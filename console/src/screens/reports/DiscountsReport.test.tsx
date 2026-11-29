@@ -43,7 +43,7 @@ describe("DiscountsReport", () => {
     expect(table().getByText("Chiến dịch đã xóa")).toBeTruthy();
     const nm = table().getByTitle(long);
     expect(nm.className).toContain("nm");
-    expect(nm.closest(".scroll-x")).not.toBeNull();
+    expect(nm.closest(".ui-dt-scroll")).not.toBeNull();
   });
 
   it("kỳ không có đơn giảm: thông báo rỗng, không bảng", async () => {

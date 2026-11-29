@@ -1,16 +1,19 @@
 // Thân của một báo cáo tồn đã tải xong (Task 241, M6-18): dòng "meta", bảng cuộn ảo hay câu trống, lỗi và nút "Tải thêm"
 // của trang sau, chú thích công thức. Dùng chung cho Tồn và Xuất nhập tồn.
 import type { ReactNode } from "react";
-import { VirtualTable, type VColumn } from "./VirtualTable";
+import { Button, DataTable, type DataColumn } from "../../ui";
 import { count } from "./format";
 import type { MorePages } from "./useMorePages";
+
+/** Mọi dòng một hàng chữ (tên cắt bằng dấu …), cao cố định nên không cần đo lại từng dòng. */
+const ROW_HEIGHT = 41;
 
 export interface PagedReportProps<T> {
   /** Câu bên trái dòng meta (giờ cập nhật hay kỳ). */
   meta: string;
   label: string;
   more: MorePages<T>;
-  columns: readonly VColumn<T>[];
+  columns: readonly DataColumn<T>[];
   rowKey: (row: T) => string;
   empty: ReactNode;
   footnote: string;
@@ -26,21 +29,23 @@ export function PagedReport<T>({ meta, label, more, columns, rowKey, empty, foot
       {more.rows.length === 0 ? (
         empty
       ) : (
-        <VirtualTable
-          label={label}
+        <DataTable<T>
+          caption={label}
           rows={more.rows}
           columns={columns}
           rowKey={rowKey}
-          canLoadMore={more.hasMore && !more.loading && more.error === null}
-          onNearEnd={more.loadMore}
+          virtual={{
+            rowHeight: ROW_HEIGHT,
+            ...(more.hasMore && !more.loading && more.error === null ? { onNearEnd: more.loadMore } : {}),
+          }}
         />
       )}
       {more.error !== null && <p className="field-err">{more.error}</p>}
       {more.hasMore && (
         <div className="row">
-          <button type="button" className="btn btn-line" disabled={more.loading} onClick={more.loadMore}>
+          <Button loading={more.loading} loadingLabel="Đang tải thêm…" onClick={more.loadMore}>
             Tải thêm
-          </button>
+          </Button>
         </div>
       )}
       <p className="xs muted">{footnote}</p>

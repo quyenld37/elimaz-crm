@@ -13,4 +13,5 @@ approved:
   - {operationId: listSalesReportRuns, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
   - {operationId: createSalesReportRun, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
   - {operationId: getSalesReportRun, reason: "Báo cáo chiết khấu (Task 578) thêm giá trị discounts vào khóa báo cáo ReportKey; màn hình dùng bảng tra có mục mặc định, phần mở rộng không làm hỏng ai đọc", approvedOn: 2026-11-29}
-
+  - {operationId: listCustomers, reason: "Task 573: bỏ 2 nhóm cũ (khách quen, mua lần đầu) thay bằng 4 nhóm theo Nhanh và ngưỡng sửa được; Task 576 mới gộp 29/11, chưa có người dùng ngoài console (cùng task cập nhật)", approvedOn: 2026-11-29}
+  - {operationId: countCustomers, reason: "Task 573: bỏ 2 nhóm cũ (khách quen, mua lần đầu) thay bằng 4 nhóm theo Nhanh và ngưỡng sửa được; Task 576 mới gộp 29/11, chưa có người dùng ngoài console (cùng task cập nhật)", approvedOn: 2026-11-29}

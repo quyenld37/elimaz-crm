@@ -1971,6 +1971,605 @@ func (s *AuditLogPage) SetNextCursor(val OptString) {
 
 func (*AuditLogPage) listAuditLogsRes() {}
 
+// Ref: #/components/schemas/AutoDispatchChange
+type AutoDispatchChange struct {
+	ID            uuid.UUID `json:"id"`
+	VersionBefore int64     `json:"versionBefore"`
+	VersionAfter  int64     `json:"versionAfter"`
+	ChangedAt     time.Time `json:"changedAt"`
+	ChangedById   OptUUID   `json:"changedById"`
+	// Tên nhân viên; không có khi không rõ người làm.
+	ChangedByName OptString                 `json:"changedByName"`
+	Changes       []AutoDispatchFieldChange `json:"changes"`
+}
+
+// GetID returns the value of ID.
+func (s *AutoDispatchChange) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetVersionBefore returns the value of VersionBefore.
+func (s *AutoDispatchChange) GetVersionBefore() int64 {
+	return s.VersionBefore
+}
+
+// GetVersionAfter returns the value of VersionAfter.
+func (s *AutoDispatchChange) GetVersionAfter() int64 {
+	return s.VersionAfter
+}
+
+// GetChangedAt returns the value of ChangedAt.
+func (s *AutoDispatchChange) GetChangedAt() time.Time {
+	return s.ChangedAt
+}
+
+// GetChangedById returns the value of ChangedById.
+func (s *AutoDispatchChange) GetChangedById() OptUUID {
+	return s.ChangedById
+}
+
+// GetChangedByName returns the value of ChangedByName.
+func (s *AutoDispatchChange) GetChangedByName() OptString {
+	return s.ChangedByName
+}
+
+// GetChanges returns the value of Changes.
+func (s *AutoDispatchChange) GetChanges() []AutoDispatchFieldChange {
+	return s.Changes
+}
+
+// SetID sets the value of ID.
+func (s *AutoDispatchChange) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetVersionBefore sets the value of VersionBefore.
+func (s *AutoDispatchChange) SetVersionBefore(val int64) {
+	s.VersionBefore = val
+}
+
+// SetVersionAfter sets the value of VersionAfter.
+func (s *AutoDispatchChange) SetVersionAfter(val int64) {
+	s.VersionAfter = val
+}
+
+// SetChangedAt sets the value of ChangedAt.
+func (s *AutoDispatchChange) SetChangedAt(val time.Time) {
+	s.ChangedAt = val
+}
+
+// SetChangedById sets the value of ChangedById.
+func (s *AutoDispatchChange) SetChangedById(val OptUUID) {
+	s.ChangedById = val
+}
+
+// SetChangedByName sets the value of ChangedByName.
+func (s *AutoDispatchChange) SetChangedByName(val OptString) {
+	s.ChangedByName = val
+}
+
+// SetChanges sets the value of Changes.
+func (s *AutoDispatchChange) SetChanges(val []AutoDispatchFieldChange) {
+	s.Changes = val
+}
+
+// Ref: #/components/schemas/AutoDispatchChangePage
+type AutoDispatchChangePage struct {
+	Items []AutoDispatchChange `json:"items"`
+	// Gửi lại làm beforeVersion để lấy trang sau; không có khi hết.
+	NextBeforeVersion OptInt64 `json:"nextBeforeVersion"`
+}
+
+// GetItems returns the value of Items.
+func (s *AutoDispatchChangePage) GetItems() []AutoDispatchChange {
+	return s.Items
+}
+
+// GetNextBeforeVersion returns the value of NextBeforeVersion.
+func (s *AutoDispatchChangePage) GetNextBeforeVersion() OptInt64 {
+	return s.NextBeforeVersion
+}
+
+// SetItems sets the value of Items.
+func (s *AutoDispatchChangePage) SetItems(val []AutoDispatchChange) {
+	s.Items = val
+}
+
+// SetNextBeforeVersion sets the value of NextBeforeVersion.
+func (s *AutoDispatchChangePage) SetNextBeforeVersion(val OptInt64) {
+	s.NextBeforeVersion = val
+}
+
+func (*AutoDispatchChangePage) listAutoDispatchChangesRes() {}
+
+// Ref: #/components/schemas/AutoDispatchFieldChange
+type AutoDispatchFieldChange struct {
+	// Đường dẫn trường, vd holdMinutes hay rules.D1.params.codAmount.
+	Field string `json:"field"`
+	// Giá trị cũ dạng JSON (null khi chưa đặt).
+	Old string `json:"old"`
+	// Giá trị mới dạng JSON.
+	New string `json:"new"`
+}
+
+// GetField returns the value of Field.
+func (s *AutoDispatchFieldChange) GetField() string {
+	return s.Field
+}
+
+// GetOld returns the value of Old.
+func (s *AutoDispatchFieldChange) GetOld() string {
+	return s.Old
+}
+
+// GetNew returns the value of New.
+func (s *AutoDispatchFieldChange) GetNew() string {
+	return s.New
+}
+
+// SetField sets the value of Field.
+func (s *AutoDispatchFieldChange) SetField(val string) {
+	s.Field = val
+}
+
+// SetOld sets the value of Old.
+func (s *AutoDispatchFieldChange) SetOld(val string) {
+	s.Old = val
+}
+
+// SetNew sets the value of New.
+func (s *AutoDispatchFieldChange) SetNew(val string) {
+	s.New = val
+}
+
+// Ref: #/components/schemas/AutoDispatchRule
+type AutoDispatchRule struct {
+	Enabled bool `json:"enabled"`
+	// Ngưỡng theo khóa của AutoDispatchRuleDef.params.
+	Params AutoDispatchRuleParams `json:"params"`
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *AutoDispatchRule) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetParams returns the value of Params.
+func (s *AutoDispatchRule) GetParams() AutoDispatchRuleParams {
+	return s.Params
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *AutoDispatchRule) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetParams sets the value of Params.
+func (s *AutoDispatchRule) SetParams(val AutoDispatchRuleParams) {
+	s.Params = val
+}
+
+// Ref: #/components/schemas/AutoDispatchRuleDef
+type AutoDispatchRuleDef struct {
+	Code   string                     `json:"code"`
+	Group  string                     `json:"group"`
+	Level  AutoDispatchRuleDefLevel   `json:"level"`
+	Title  string                     `json:"title"`
+	Params []AutoDispatchRuleParamDef `json:"params"`
+}
+
+// GetCode returns the value of Code.
+func (s *AutoDispatchRuleDef) GetCode() string {
+	return s.Code
+}
+
+// GetGroup returns the value of Group.
+func (s *AutoDispatchRuleDef) GetGroup() string {
+	return s.Group
+}
+
+// GetLevel returns the value of Level.
+func (s *AutoDispatchRuleDef) GetLevel() AutoDispatchRuleDefLevel {
+	return s.Level
+}
+
+// GetTitle returns the value of Title.
+func (s *AutoDispatchRuleDef) GetTitle() string {
+	return s.Title
+}
+
+// GetParams returns the value of Params.
+func (s *AutoDispatchRuleDef) GetParams() []AutoDispatchRuleParamDef {
+	return s.Params
+}
+
+// SetCode sets the value of Code.
+func (s *AutoDispatchRuleDef) SetCode(val string) {
+	s.Code = val
+}
+
+// SetGroup sets the value of Group.
+func (s *AutoDispatchRuleDef) SetGroup(val string) {
+	s.Group = val
+}
+
+// SetLevel sets the value of Level.
+func (s *AutoDispatchRuleDef) SetLevel(val AutoDispatchRuleDefLevel) {
+	s.Level = val
+}
+
+// SetTitle sets the value of Title.
+func (s *AutoDispatchRuleDef) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetParams sets the value of Params.
+func (s *AutoDispatchRuleDef) SetParams(val []AutoDispatchRuleParamDef) {
+	s.Params = val
+}
+
+type AutoDispatchRuleDefLevel string
+
+const (
+	AutoDispatchRuleDefLevelBlock    AutoDispatchRuleDefLevel = "block"
+	AutoDispatchRuleDefLevelWarn     AutoDispatchRuleDefLevel = "warn"
+	AutoDispatchRuleDefLevelPriority AutoDispatchRuleDefLevel = "priority"
+)
+
+// AllValues returns all AutoDispatchRuleDefLevel values.
+func (AutoDispatchRuleDefLevel) AllValues() []AutoDispatchRuleDefLevel {
+	return []AutoDispatchRuleDefLevel{
+		AutoDispatchRuleDefLevelBlock,
+		AutoDispatchRuleDefLevelWarn,
+		AutoDispatchRuleDefLevelPriority,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AutoDispatchRuleDefLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case AutoDispatchRuleDefLevelBlock:
+		return []byte(s), nil
+	case AutoDispatchRuleDefLevelWarn:
+		return []byte(s), nil
+	case AutoDispatchRuleDefLevelPriority:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AutoDispatchRuleDefLevel) UnmarshalText(data []byte) error {
+	switch AutoDispatchRuleDefLevel(data) {
+	case AutoDispatchRuleDefLevelBlock:
+		*s = AutoDispatchRuleDefLevelBlock
+		return nil
+	case AutoDispatchRuleDefLevelWarn:
+		*s = AutoDispatchRuleDefLevelWarn
+		return nil
+	case AutoDispatchRuleDefLevelPriority:
+		*s = AutoDispatchRuleDefLevelPriority
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/AutoDispatchRuleParamDef
+type AutoDispatchRuleParamDef struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	// Bp là phần vạn (hiện thành %); còn lại là chữ hiện sau số.
+	Unit    string `json:"unit"`
+	Min     int64  `json:"min"`
+	Max     int64  `json:"max"`
+	Default int64  `json:"default"`
+}
+
+// GetKey returns the value of Key.
+func (s *AutoDispatchRuleParamDef) GetKey() string {
+	return s.Key
+}
+
+// GetLabel returns the value of Label.
+func (s *AutoDispatchRuleParamDef) GetLabel() string {
+	return s.Label
+}
+
+// GetUnit returns the value of Unit.
+func (s *AutoDispatchRuleParamDef) GetUnit() string {
+	return s.Unit
+}
+
+// GetMin returns the value of Min.
+func (s *AutoDispatchRuleParamDef) GetMin() int64 {
+	return s.Min
+}
+
+// GetMax returns the value of Max.
+func (s *AutoDispatchRuleParamDef) GetMax() int64 {
+	return s.Max
+}
+
+// GetDefault returns the value of Default.
+func (s *AutoDispatchRuleParamDef) GetDefault() int64 {
+	return s.Default
+}
+
+// SetKey sets the value of Key.
+func (s *AutoDispatchRuleParamDef) SetKey(val string) {
+	s.Key = val
+}
+
+// SetLabel sets the value of Label.
+func (s *AutoDispatchRuleParamDef) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *AutoDispatchRuleParamDef) SetUnit(val string) {
+	s.Unit = val
+}
+
+// SetMin sets the value of Min.
+func (s *AutoDispatchRuleParamDef) SetMin(val int64) {
+	s.Min = val
+}
+
+// SetMax sets the value of Max.
+func (s *AutoDispatchRuleParamDef) SetMax(val int64) {
+	s.Max = val
+}
+
+// SetDefault sets the value of Default.
+func (s *AutoDispatchRuleParamDef) SetDefault(val int64) {
+	s.Default = val
+}
+
+// Ngưỡng theo khóa của AutoDispatchRuleDef.params.
+type AutoDispatchRuleParams map[string]int64
+
+func (s *AutoDispatchRuleParams) init() AutoDispatchRuleParams {
+	m := *s
+	if m == nil {
+		m = map[string]int64{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/AutoDispatchSettings
+type AutoDispatchSettings struct {
+	Catalog []AutoDispatchRuleDef `json:"catalog"`
+	// Công tắc toàn shop (nút tắt khẩn cấp).
+	Enabled bool `json:"enabled"`
+	// Chạy thử bóng, chỉ ghi quyết định, không gửi.
+	Shadow bool `json:"shadow"`
+	// Bật tự gửi theo hãng (khóa viettelpost).
+	Carriers AutoDispatchSettingsCarriers `json:"carriers"`
+	// Bật tự gửi theo kênh (khóa web).
+	Channels AutoDispatchSettingsChannels `json:"channels"`
+	// Giữ đơn trước khi chấm luật, 30–60 phút.
+	HoldMinutes int32 `json:"holdMinutes"`
+	// Giữ đơn đã trả trước đủ, 5 đến holdMinutes.
+	PrepaidHoldMinutes int32 `json:"prepaidHoldMinutes"`
+	// Chu kỳ lô gửi, 10–120 phút.
+	BatchEveryMinutes int32 `json:"batchEveryMinutes"`
+	// Đầu khung giờ làm, phút từ 00:00 giờ Việt Nam.
+	WorkStartMinute int32 `json:"workStartMinute"`
+	// Cuối khung giờ làm, phút từ 00:00 giờ Việt Nam.
+	WorkEndMinute int32 `json:"workEndMinute"`
+	WorkOnSunday  bool  `json:"workOnSunday"`
+	// Giờ chốt (phút từ 00:00) trong khung giờ làm; null = tắt lô cuối.
+	CutoffMinute NilInt32 `json:"cutoffMinute"`
+	BlockTags    []string `json:"blockTags"`
+	TrustTags    []string `json:"trustTags"`
+	// Cài đặt từng luật theo mã (đủ mọi mã của catalog).
+	Rules AutoDispatchSettingsRules `json:"rules"`
+	// 0 khi shop chưa lưu lần nào (đang dùng mặc định).
+	Version int64 `json:"version"`
+}
+
+// GetCatalog returns the value of Catalog.
+func (s *AutoDispatchSettings) GetCatalog() []AutoDispatchRuleDef {
+	return s.Catalog
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *AutoDispatchSettings) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetShadow returns the value of Shadow.
+func (s *AutoDispatchSettings) GetShadow() bool {
+	return s.Shadow
+}
+
+// GetCarriers returns the value of Carriers.
+func (s *AutoDispatchSettings) GetCarriers() AutoDispatchSettingsCarriers {
+	return s.Carriers
+}
+
+// GetChannels returns the value of Channels.
+func (s *AutoDispatchSettings) GetChannels() AutoDispatchSettingsChannels {
+	return s.Channels
+}
+
+// GetHoldMinutes returns the value of HoldMinutes.
+func (s *AutoDispatchSettings) GetHoldMinutes() int32 {
+	return s.HoldMinutes
+}
+
+// GetPrepaidHoldMinutes returns the value of PrepaidHoldMinutes.
+func (s *AutoDispatchSettings) GetPrepaidHoldMinutes() int32 {
+	return s.PrepaidHoldMinutes
+}
+
+// GetBatchEveryMinutes returns the value of BatchEveryMinutes.
+func (s *AutoDispatchSettings) GetBatchEveryMinutes() int32 {
+	return s.BatchEveryMinutes
+}
+
+// GetWorkStartMinute returns the value of WorkStartMinute.
+func (s *AutoDispatchSettings) GetWorkStartMinute() int32 {
+	return s.WorkStartMinute
+}
+
+// GetWorkEndMinute returns the value of WorkEndMinute.
+func (s *AutoDispatchSettings) GetWorkEndMinute() int32 {
+	return s.WorkEndMinute
+}
+
+// GetWorkOnSunday returns the value of WorkOnSunday.
+func (s *AutoDispatchSettings) GetWorkOnSunday() bool {
+	return s.WorkOnSunday
+}
+
+// GetCutoffMinute returns the value of CutoffMinute.
+func (s *AutoDispatchSettings) GetCutoffMinute() NilInt32 {
+	return s.CutoffMinute
+}
+
+// GetBlockTags returns the value of BlockTags.
+func (s *AutoDispatchSettings) GetBlockTags() []string {
+	return s.BlockTags
+}
+
+// GetTrustTags returns the value of TrustTags.
+func (s *AutoDispatchSettings) GetTrustTags() []string {
+	return s.TrustTags
+}
+
+// GetRules returns the value of Rules.
+func (s *AutoDispatchSettings) GetRules() AutoDispatchSettingsRules {
+	return s.Rules
+}
+
+// GetVersion returns the value of Version.
+func (s *AutoDispatchSettings) GetVersion() int64 {
+	return s.Version
+}
+
+// SetCatalog sets the value of Catalog.
+func (s *AutoDispatchSettings) SetCatalog(val []AutoDispatchRuleDef) {
+	s.Catalog = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *AutoDispatchSettings) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetShadow sets the value of Shadow.
+func (s *AutoDispatchSettings) SetShadow(val bool) {
+	s.Shadow = val
+}
+
+// SetCarriers sets the value of Carriers.
+func (s *AutoDispatchSettings) SetCarriers(val AutoDispatchSettingsCarriers) {
+	s.Carriers = val
+}
+
+// SetChannels sets the value of Channels.
+func (s *AutoDispatchSettings) SetChannels(val AutoDispatchSettingsChannels) {
+	s.Channels = val
+}
+
+// SetHoldMinutes sets the value of HoldMinutes.
+func (s *AutoDispatchSettings) SetHoldMinutes(val int32) {
+	s.HoldMinutes = val
+}
+
+// SetPrepaidHoldMinutes sets the value of PrepaidHoldMinutes.
+func (s *AutoDispatchSettings) SetPrepaidHoldMinutes(val int32) {
+	s.PrepaidHoldMinutes = val
+}
+
+// SetBatchEveryMinutes sets the value of BatchEveryMinutes.
+func (s *AutoDispatchSettings) SetBatchEveryMinutes(val int32) {
+	s.BatchEveryMinutes = val
+}
+
+// SetWorkStartMinute sets the value of WorkStartMinute.
+func (s *AutoDispatchSettings) SetWorkStartMinute(val int32) {
+	s.WorkStartMinute = val
+}
+
+// SetWorkEndMinute sets the value of WorkEndMinute.
+func (s *AutoDispatchSettings) SetWorkEndMinute(val int32) {
+	s.WorkEndMinute = val
+}
+
+// SetWorkOnSunday sets the value of WorkOnSunday.
+func (s *AutoDispatchSettings) SetWorkOnSunday(val bool) {
+	s.WorkOnSunday = val
+}
+
+// SetCutoffMinute sets the value of CutoffMinute.
+func (s *AutoDispatchSettings) SetCutoffMinute(val NilInt32) {
+	s.CutoffMinute = val
+}
+
+// SetBlockTags sets the value of BlockTags.
+func (s *AutoDispatchSettings) SetBlockTags(val []string) {
+	s.BlockTags = val
+}
+
+// SetTrustTags sets the value of TrustTags.
+func (s *AutoDispatchSettings) SetTrustTags(val []string) {
+	s.TrustTags = val
+}
+
+// SetRules sets the value of Rules.
+func (s *AutoDispatchSettings) SetRules(val AutoDispatchSettingsRules) {
+	s.Rules = val
+}
+
+// SetVersion sets the value of Version.
+func (s *AutoDispatchSettings) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*AutoDispatchSettings) getAutoDispatchSettingsRes()    {}
+func (*AutoDispatchSettings) updateAutoDispatchSettingsRes() {}
+
+// Bật tự gửi theo hãng (khóa viettelpost).
+type AutoDispatchSettingsCarriers map[string]bool
+
+func (s *AutoDispatchSettingsCarriers) init() AutoDispatchSettingsCarriers {
+	m := *s
+	if m == nil {
+		m = map[string]bool{}
+		*s = m
+	}
+	return m
+}
+
+// Bật tự gửi theo kênh (khóa web).
+type AutoDispatchSettingsChannels map[string]bool
+
+func (s *AutoDispatchSettingsChannels) init() AutoDispatchSettingsChannels {
+	m := *s
+	if m == nil {
+		m = map[string]bool{}
+		*s = m
+	}
+	return m
+}
+
+// Cài đặt từng luật theo mã (đủ mọi mã của catalog).
+type AutoDispatchSettingsRules map[string]AutoDispatchRule
+
+func (s *AutoDispatchSettingsRules) init() AutoDispatchSettingsRules {
+	m := *s
+	if m == nil {
+		m = map[string]AutoDispatchRule{}
+		*s = m
+	}
+	return m
+}
+
 // Ref: #/components/schemas/AutoHideConfig
 type AutoHideConfig struct {
 	Kind          AutoHideConfigKind `json:"kind"`
@@ -5215,6 +5814,127 @@ func (s *CarrierAccountStatus) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// Ref: #/components/schemas/CarrierCancelledShipment
+type CarrierCancelledShipment struct {
+	ShipmentId   uuid.UUID `json:"shipmentId"`
+	OrderId      uuid.UUID `json:"orderId"`
+	OrderCode    string    `json:"orderCode"`
+	CarrierKey   string    `json:"carrierKey"`
+	AccountName  OptString `json:"accountName"`
+	TrackingCode OptString `json:"trackingCode"`
+	// Mã lý do hãng trả (không dữ liệu cá nhân).
+	SubStatus   OptString `json:"subStatus"`
+	CancelledAt time.Time `json:"cancelledAt"`
+}
+
+// GetShipmentId returns the value of ShipmentId.
+func (s *CarrierCancelledShipment) GetShipmentId() uuid.UUID {
+	return s.ShipmentId
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *CarrierCancelledShipment) GetOrderId() uuid.UUID {
+	return s.OrderId
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *CarrierCancelledShipment) GetOrderCode() string {
+	return s.OrderCode
+}
+
+// GetCarrierKey returns the value of CarrierKey.
+func (s *CarrierCancelledShipment) GetCarrierKey() string {
+	return s.CarrierKey
+}
+
+// GetAccountName returns the value of AccountName.
+func (s *CarrierCancelledShipment) GetAccountName() OptString {
+	return s.AccountName
+}
+
+// GetTrackingCode returns the value of TrackingCode.
+func (s *CarrierCancelledShipment) GetTrackingCode() OptString {
+	return s.TrackingCode
+}
+
+// GetSubStatus returns the value of SubStatus.
+func (s *CarrierCancelledShipment) GetSubStatus() OptString {
+	return s.SubStatus
+}
+
+// GetCancelledAt returns the value of CancelledAt.
+func (s *CarrierCancelledShipment) GetCancelledAt() time.Time {
+	return s.CancelledAt
+}
+
+// SetShipmentId sets the value of ShipmentId.
+func (s *CarrierCancelledShipment) SetShipmentId(val uuid.UUID) {
+	s.ShipmentId = val
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *CarrierCancelledShipment) SetOrderId(val uuid.UUID) {
+	s.OrderId = val
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *CarrierCancelledShipment) SetOrderCode(val string) {
+	s.OrderCode = val
+}
+
+// SetCarrierKey sets the value of CarrierKey.
+func (s *CarrierCancelledShipment) SetCarrierKey(val string) {
+	s.CarrierKey = val
+}
+
+// SetAccountName sets the value of AccountName.
+func (s *CarrierCancelledShipment) SetAccountName(val OptString) {
+	s.AccountName = val
+}
+
+// SetTrackingCode sets the value of TrackingCode.
+func (s *CarrierCancelledShipment) SetTrackingCode(val OptString) {
+	s.TrackingCode = val
+}
+
+// SetSubStatus sets the value of SubStatus.
+func (s *CarrierCancelledShipment) SetSubStatus(val OptString) {
+	s.SubStatus = val
+}
+
+// SetCancelledAt sets the value of CancelledAt.
+func (s *CarrierCancelledShipment) SetCancelledAt(val time.Time) {
+	s.CancelledAt = val
+}
+
+// Ref: #/components/schemas/CarrierCancelledShipmentPage
+type CarrierCancelledShipmentPage struct {
+	Items      []CarrierCancelledShipment `json:"items"`
+	NextCursor OptString                  `json:"nextCursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *CarrierCancelledShipmentPage) GetItems() []CarrierCancelledShipment {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *CarrierCancelledShipmentPage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *CarrierCancelledShipmentPage) SetItems(val []CarrierCancelledShipment) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *CarrierCancelledShipmentPage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*CarrierCancelledShipmentPage) listCarrierCancelledShipmentsRes() {}
 
 // Việc adapter của hãng làm được (fulfillment.Capabilities).
 // Ref: #/components/schemas/CarrierCapabilities
@@ -13427,21 +14147,25 @@ func (s *CustomerAddressInput) SetIsDefault(val OptBool) {
 	s.IsDefault = val
 }
 
+// Mỗi khách gốc (chưa xóa) thuộc đúng một nhóm theo thứ tự prospect, lapsed,
+// bigSpender, frequent, common; cộng năm nhóm bằng total.
 // Ref: #/components/schemas/CustomerCounts
 type CustomerCounts struct {
 	Total int32 `json:"total"`
-	// Khách quen (giao thành công ≥ thresholds.regularMinDelivered đơn).
-	Regular int32 `json:"regular"`
-	// Đơn đầu tiên trong thresholds.firstPurchaseDays ngày qua.
-	FirstPurchase int32 `json:"firstPurchase"`
-	// Đã mua, đơn gần nhất trước thresholds.lapsedDays ngày.
+	// Phổ thông (đã mua, không thuộc nhóm nào khác).
+	Common int32 `json:"common"`
+	// Lâu không mua (đơn gần nhất trước thresholds.lapsedDays ngày).
 	Lapsed int32 `json:"lapsed"`
-	// Chưa có đơn nào (trừ nháp, đã hủy).
+	// Mua thường xuyên (giao thành công ≥ thresholds.frequentMinDelivered đơn).
+	Frequent int32 `json:"frequent"`
+	// Mua nhiều (đã chi ≥ thresholds.bigSpendMin đồng).
+	BigSpender int32 `json:"bigSpender"`
+	// Tiềm năng (chưa có đơn nào, trừ nháp và đã hủy).
 	Prospect int32 `json:"prospect"`
 	// Số khách gốc mang từng nhãn (ở bất kỳ hồ sơ nào của nhóm); nhãn chưa ai mang
 	// là 0.
-	Tags       []CustomerCountsTagsItem `json:"tags"`
-	Thresholds CustomerCountsThresholds `json:"thresholds"`
+	Tags       []CustomerCountsTagsItem  `json:"tags"`
+	Thresholds CustomerSegmentThresholds `json:"thresholds"`
 }
 
 // GetTotal returns the value of Total.
@@ -13449,19 +14173,24 @@ func (s *CustomerCounts) GetTotal() int32 {
 	return s.Total
 }
 
-// GetRegular returns the value of Regular.
-func (s *CustomerCounts) GetRegular() int32 {
-	return s.Regular
-}
-
-// GetFirstPurchase returns the value of FirstPurchase.
-func (s *CustomerCounts) GetFirstPurchase() int32 {
-	return s.FirstPurchase
+// GetCommon returns the value of Common.
+func (s *CustomerCounts) GetCommon() int32 {
+	return s.Common
 }
 
 // GetLapsed returns the value of Lapsed.
 func (s *CustomerCounts) GetLapsed() int32 {
 	return s.Lapsed
+}
+
+// GetFrequent returns the value of Frequent.
+func (s *CustomerCounts) GetFrequent() int32 {
+	return s.Frequent
+}
+
+// GetBigSpender returns the value of BigSpender.
+func (s *CustomerCounts) GetBigSpender() int32 {
+	return s.BigSpender
 }
 
 // GetProspect returns the value of Prospect.
@@ -13475,7 +14204,7 @@ func (s *CustomerCounts) GetTags() []CustomerCountsTagsItem {
 }
 
 // GetThresholds returns the value of Thresholds.
-func (s *CustomerCounts) GetThresholds() CustomerCountsThresholds {
+func (s *CustomerCounts) GetThresholds() CustomerSegmentThresholds {
 	return s.Thresholds
 }
 
@@ -13484,19 +14213,24 @@ func (s *CustomerCounts) SetTotal(val int32) {
 	s.Total = val
 }
 
-// SetRegular sets the value of Regular.
-func (s *CustomerCounts) SetRegular(val int32) {
-	s.Regular = val
-}
-
-// SetFirstPurchase sets the value of FirstPurchase.
-func (s *CustomerCounts) SetFirstPurchase(val int32) {
-	s.FirstPurchase = val
+// SetCommon sets the value of Common.
+func (s *CustomerCounts) SetCommon(val int32) {
+	s.Common = val
 }
 
 // SetLapsed sets the value of Lapsed.
 func (s *CustomerCounts) SetLapsed(val int32) {
 	s.Lapsed = val
+}
+
+// SetFrequent sets the value of Frequent.
+func (s *CustomerCounts) SetFrequent(val int32) {
+	s.Frequent = val
+}
+
+// SetBigSpender sets the value of BigSpender.
+func (s *CustomerCounts) SetBigSpender(val int32) {
+	s.BigSpender = val
 }
 
 // SetProspect sets the value of Prospect.
@@ -13510,7 +14244,7 @@ func (s *CustomerCounts) SetTags(val []CustomerCountsTagsItem) {
 }
 
 // SetThresholds sets the value of Thresholds.
-func (s *CustomerCounts) SetThresholds(val CustomerCountsThresholds) {
+func (s *CustomerCounts) SetThresholds(val CustomerSegmentThresholds) {
 	s.Thresholds = val
 }
 
@@ -13539,42 +14273,6 @@ func (s *CustomerCountsTagsItem) SetTagId(val uuid.UUID) {
 // SetCount sets the value of Count.
 func (s *CustomerCountsTagsItem) SetCount(val int32) {
 	s.Count = val
-}
-
-type CustomerCountsThresholds struct {
-	RegularMinDelivered int32 `json:"regularMinDelivered"`
-	FirstPurchaseDays   int32 `json:"firstPurchaseDays"`
-	LapsedDays          int32 `json:"lapsedDays"`
-}
-
-// GetRegularMinDelivered returns the value of RegularMinDelivered.
-func (s *CustomerCountsThresholds) GetRegularMinDelivered() int32 {
-	return s.RegularMinDelivered
-}
-
-// GetFirstPurchaseDays returns the value of FirstPurchaseDays.
-func (s *CustomerCountsThresholds) GetFirstPurchaseDays() int32 {
-	return s.FirstPurchaseDays
-}
-
-// GetLapsedDays returns the value of LapsedDays.
-func (s *CustomerCountsThresholds) GetLapsedDays() int32 {
-	return s.LapsedDays
-}
-
-// SetRegularMinDelivered sets the value of RegularMinDelivered.
-func (s *CustomerCountsThresholds) SetRegularMinDelivered(val int32) {
-	s.RegularMinDelivered = val
-}
-
-// SetFirstPurchaseDays sets the value of FirstPurchaseDays.
-func (s *CustomerCountsThresholds) SetFirstPurchaseDays(val int32) {
-	s.FirstPurchaseDays = val
-}
-
-// SetLapsedDays sets the value of LapsedDays.
-func (s *CustomerCountsThresholds) SetLapsedDays(val int32) {
-	s.LapsedDays = val
 }
 
 // Ref: #/components/schemas/CustomerIdentity
@@ -14323,6 +15021,98 @@ func (s *CustomerPage) SetNextCursor(val OptString) {
 }
 
 func (*CustomerPage) listCustomersRes() {}
+
+// Ngưỡng nhóm khách của shop; chưa lưu lần nào → mặc định, version 0.
+// Ref: #/components/schemas/CustomerSegmentSettings
+type CustomerSegmentSettings struct {
+	FrequentMinDelivered int32 `json:"frequentMinDelivered"`
+	BigSpendMin          int64 `json:"bigSpendMin"`
+	LapsedDays           int32 `json:"lapsedDays"`
+	Version              int64 `json:"version"`
+}
+
+// GetFrequentMinDelivered returns the value of FrequentMinDelivered.
+func (s *CustomerSegmentSettings) GetFrequentMinDelivered() int32 {
+	return s.FrequentMinDelivered
+}
+
+// GetBigSpendMin returns the value of BigSpendMin.
+func (s *CustomerSegmentSettings) GetBigSpendMin() int64 {
+	return s.BigSpendMin
+}
+
+// GetLapsedDays returns the value of LapsedDays.
+func (s *CustomerSegmentSettings) GetLapsedDays() int32 {
+	return s.LapsedDays
+}
+
+// GetVersion returns the value of Version.
+func (s *CustomerSegmentSettings) GetVersion() int64 {
+	return s.Version
+}
+
+// SetFrequentMinDelivered sets the value of FrequentMinDelivered.
+func (s *CustomerSegmentSettings) SetFrequentMinDelivered(val int32) {
+	s.FrequentMinDelivered = val
+}
+
+// SetBigSpendMin sets the value of BigSpendMin.
+func (s *CustomerSegmentSettings) SetBigSpendMin(val int64) {
+	s.BigSpendMin = val
+}
+
+// SetLapsedDays sets the value of LapsedDays.
+func (s *CustomerSegmentSettings) SetLapsedDays(val int32) {
+	s.LapsedDays = val
+}
+
+// SetVersion sets the value of Version.
+func (s *CustomerSegmentSettings) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*CustomerSegmentSettings) getCustomerSegmentSettingsRes()    {}
+func (*CustomerSegmentSettings) updateCustomerSegmentSettingsRes() {}
+
+// Ref: #/components/schemas/CustomerSegmentThresholds
+type CustomerSegmentThresholds struct {
+	// Mua thường xuyên từ số đơn giao thành công này (1–1000).
+	FrequentMinDelivered int32 `json:"frequentMinDelivered"`
+	// Mua nhiều từ số tiền đã chi này, đồng (1–10^12).
+	BigSpendMin int64 `json:"bigSpendMin"`
+	// Lâu không mua khi đơn gần nhất cách quá số ngày này (1–3650).
+	LapsedDays int32 `json:"lapsedDays"`
+}
+
+// GetFrequentMinDelivered returns the value of FrequentMinDelivered.
+func (s *CustomerSegmentThresholds) GetFrequentMinDelivered() int32 {
+	return s.FrequentMinDelivered
+}
+
+// GetBigSpendMin returns the value of BigSpendMin.
+func (s *CustomerSegmentThresholds) GetBigSpendMin() int64 {
+	return s.BigSpendMin
+}
+
+// GetLapsedDays returns the value of LapsedDays.
+func (s *CustomerSegmentThresholds) GetLapsedDays() int32 {
+	return s.LapsedDays
+}
+
+// SetFrequentMinDelivered sets the value of FrequentMinDelivered.
+func (s *CustomerSegmentThresholds) SetFrequentMinDelivered(val int32) {
+	s.FrequentMinDelivered = val
+}
+
+// SetBigSpendMin sets the value of BigSpendMin.
+func (s *CustomerSegmentThresholds) SetBigSpendMin(val int64) {
+	s.BigSpendMin = val
+}
+
+// SetLapsedDays sets the value of LapsedDays.
+func (s *CustomerSegmentThresholds) SetLapsedDays(val int32) {
+	s.LapsedDays = val
+}
 
 // Ref: #/components/schemas/CustomerStats
 type CustomerStats struct {
@@ -15551,411 +16341,417 @@ func (s *ErrorStatusCode) SetResponse(val Error) {
 	s.Response = val
 }
 
-func (*ErrorStatusCode) abandonJobRes()                  {}
-func (*ErrorStatusCode) addAttributeValueRes()           {}
-func (*ErrorStatusCode) addConversationNoteRes()         {}
-func (*ErrorStatusCode) addConversationTagRes()          {}
-func (*ErrorStatusCode) addCustomerAddressRes()          {}
-func (*ErrorStatusCode) addCustomerIdentityRes()         {}
-func (*ErrorStatusCode) addCustomerNoteRes()             {}
-func (*ErrorStatusCode) addCustomerTagRes()              {}
-func (*ErrorStatusCode) addFlashItemRes()                {}
-func (*ErrorStatusCode) addFlashSlotsRes()               {}
-func (*ErrorStatusCode) addOrderNoteRes()                {}
-func (*ErrorStatusCode) addVariantRes()                  {}
-func (*ErrorStatusCode) applyCatalogImportRes()          {}
-func (*ErrorStatusCode) applyShipmentCorrectionRes()     {}
-func (*ErrorStatusCode) applyStocktakeRes()              {}
-func (*ErrorStatusCode) approveOrderDiscountRes()        {}
-func (*ErrorStatusCode) archiveCategoryRes()             {}
-func (*ErrorStatusCode) archiveRoleRes()                 {}
-func (*ErrorStatusCode) assignCallbackTaskRes()          {}
-func (*ErrorStatusCode) assignConversationRes()          {}
-func (*ErrorStatusCode) attachProductImageRes()          {}
-func (*ErrorStatusCode) cancelOrderRes()                 {}
-func (*ErrorStatusCode) cancelReminderRes()              {}
-func (*ErrorStatusCode) cancelReturnRes()                {}
-func (*ErrorStatusCode) cancelShipmentRes()              {}
-func (*ErrorStatusCode) cancelStockDocumentRes()         {}
-func (*ErrorStatusCode) cancelStocktakeRes()             {}
-func (*ErrorStatusCode) checkCarrierAccountRes()         {}
-func (*ErrorStatusCode) checkCouponRes()                 {}
-func (*ErrorStatusCode) checkOpeningStocktakeRes()       {}
-func (*ErrorStatusCode) checkOrderDuplicatesRes()        {}
-func (*ErrorStatusCode) claimConversationRes()           {}
-func (*ErrorStatusCode) claimLiveCommentRes()            {}
-func (*ErrorStatusCode) closeFlashSaleRes()              {}
-func (*ErrorStatusCode) closeReturnRes()                 {}
-func (*ErrorStatusCode) closeWatchRes()                  {}
-func (*ErrorStatusCode) completeReminderRes()            {}
-func (*ErrorStatusCode) completeUploadRes()              {}
-func (*ErrorStatusCode) confirmCodStatementRes()         {}
-func (*ErrorStatusCode) confirmOrderRes()                {}
-func (*ErrorStatusCode) connectFacebookPageRes()         {}
-func (*ErrorStatusCode) countConversationsRes()          {}
-func (*ErrorStatusCode) countCouponsRes()                {}
-func (*ErrorStatusCode) countCustomersRes()              {}
-func (*ErrorStatusCode) countFeedbackRes()               {}
-func (*ErrorStatusCode) countOrderRequestsRes()          {}
-func (*ErrorStatusCode) countOrdersRes()                 {}
-func (*ErrorStatusCode) countProductsRes()               {}
-func (*ErrorStatusCode) createAttributeRes()             {}
-func (*ErrorStatusCode) createCallLogRes()               {}
-func (*ErrorStatusCode) createCarrierAccountRes()        {}
-func (*ErrorStatusCode) createCatalogImportRes()         {}
-func (*ErrorStatusCode) createCategoryRes()              {}
-func (*ErrorStatusCode) createCodAdjustmentRes()         {}
-func (*ErrorStatusCode) createConversationTagRes()       {}
-func (*ErrorStatusCode) createCouponBatchRes()           {}
-func (*ErrorStatusCode) createCouponRes()                {}
-func (*ErrorStatusCode) createCustomerExportRes()        {}
-func (*ErrorStatusCode) createCustomerRes()              {}
-func (*ErrorStatusCode) createCustomerTagRes()           {}
-func (*ErrorStatusCode) createFallbackImportRes()        {}
-func (*ErrorStatusCode) createFlashSaleRes()             {}
-func (*ErrorStatusCode) createInventoryReportRunRes()    {}
-func (*ErrorStatusCode) createLabelBatchRes()            {}
-func (*ErrorStatusCode) createLaunchRunRes()             {}
-func (*ErrorStatusCode) createLegacyReturnRes()          {}
-func (*ErrorStatusCode) createOpeningStocktakeRes()      {}
-func (*ErrorStatusCode) createOrderRes()                 {}
-func (*ErrorStatusCode) createProductRes()               {}
-func (*ErrorStatusCode) createReminderRes()              {}
-func (*ErrorStatusCode) createReplyTemplateRes()         {}
-func (*ErrorStatusCode) createReturnRes()                {}
-func (*ErrorStatusCode) createRoleRes()                  {}
-func (*ErrorStatusCode) createSalesReportRunRes()        {}
-func (*ErrorStatusCode) createServiceKeyRes()            {}
-func (*ErrorStatusCode) createShipmentRes()              {}
-func (*ErrorStatusCode) createStaffRes()                 {}
-func (*ErrorStatusCode) createStockDocumentRes()         {}
-func (*ErrorStatusCode) createStocktakeCountImportRes()  {}
-func (*ErrorStatusCode) createSupplierRes()              {}
-func (*ErrorStatusCode) createTagRes()                   {}
-func (*ErrorStatusCode) createTrafficSourceRes()         {}
-func (*ErrorStatusCode) createUploadRes()                {}
-func (*ErrorStatusCode) createWebCampaignRes()           {}
-func (*ErrorStatusCode) decideLaunchRunRes()             {}
-func (*ErrorStatusCode) deleteConversationTagRes()       {}
-func (*ErrorStatusCode) deleteCustomerAddressRes()       {}
-func (*ErrorStatusCode) deleteCustomerRes()              {}
-func (*ErrorStatusCode) deleteProductImageRes()          {}
-func (*ErrorStatusCode) deleteProductRes()               {}
-func (*ErrorStatusCode) deleteReplyTemplateRes()         {}
-func (*ErrorStatusCode) deleteSupplierRes()              {}
-func (*ErrorStatusCode) deleteWebCampaignRes()           {}
-func (*ErrorStatusCode) discardMessageRes()              {}
-func (*ErrorStatusCode) disconnectChannelRes()           {}
-func (*ErrorStatusCode) endLiveSessionManuallyRes()      {}
-func (*ErrorStatusCode) evaluateLaunchCheckpointRes()    {}
-func (*ErrorStatusCode) exchangeFacebookOAuthRes()       {}
-func (*ErrorStatusCode) exportBirthdayCustomersRes()     {}
-func (*ErrorStatusCode) finishLaunchStepRes()            {}
-func (*ErrorStatusCode) flashSaleLiveRes()               {}
-func (*ErrorStatusCode) getAttachmentUrlRes()            {}
-func (*ErrorStatusCode) getBannersRes()                  {}
-func (*ErrorStatusCode) getBirthdaySettingsRes()         {}
-func (*ErrorStatusCode) getCatalogImportRes()            {}
-func (*ErrorStatusCode) getCatalogImportTemplateRes()    {}
-func (*ErrorStatusCode) getCatalogLaunchReadinessRes()   {}
-func (*ErrorStatusCode) getCodStatementRes()             {}
-func (*ErrorStatusCode) getConversationCustomerCardRes() {}
-func (*ErrorStatusCode) getConversationOrderContextRes() {}
-func (*ErrorStatusCode) getConversationRes()             {}
-func (*ErrorStatusCode) getCouponBatchRes()              {}
-func (*ErrorStatusCode) getCouponRes()                   {}
-func (*ErrorStatusCode) getCustomerDeliveryStatsRes()    {}
-func (*ErrorStatusCode) getCustomerExportFileRes()       {}
-func (*ErrorStatusCode) getCustomerExportRes()           {}
-func (*ErrorStatusCode) getCustomerImportRes()           {}
-func (*ErrorStatusCode) getCustomerImportTemplateRes()   {}
-func (*ErrorStatusCode) getCustomerRes()                 {}
-func (*ErrorStatusCode) getCustomerTagRuleRes()          {}
-func (*ErrorStatusCode) getCustomerTimelineRes()         {}
-func (*ErrorStatusCode) getFallbackImportRes()           {}
-func (*ErrorStatusCode) getFallbackTemplateRes()         {}
-func (*ErrorStatusCode) getFileRes()                     {}
-func (*ErrorStatusCode) getFlashSaleRes()                {}
-func (*ErrorStatusCode) getFulfillmentSettingsRes()      {}
-func (*ErrorStatusCode) getInventoryMovementsRes()       {}
-func (*ErrorStatusCode) getInventoryReportRunFileRes()   {}
-func (*ErrorStatusCode) getInventoryReportRunRes()       {}
-func (*ErrorStatusCode) getInventoryStockRes()           {}
-func (*ErrorStatusCode) getLabelBatchRes()               {}
-func (*ErrorStatusCode) getLaunchReadinessRes()          {}
-func (*ErrorStatusCode) getLaunchRunRes()                {}
-func (*ErrorStatusCode) getLegacyReturnRes()             {}
-func (*ErrorStatusCode) getLiveCommentContextRes()       {}
-func (*ErrorStatusCode) getLooksRes()                    {}
-func (*ErrorStatusCode) getMeRes()                       {}
-func (*ErrorStatusCode) getOpeningStocktakeRes()         {}
-func (*ErrorStatusCode) getOrderRequestRes()             {}
-func (*ErrorStatusCode) getOrderRes()                    {}
-func (*ErrorStatusCode) getOrderSettingsRes()            {}
-func (*ErrorStatusCode) getOrderTimelineRes()            {}
-func (*ErrorStatusCode) getOriginalImageURLRes()         {}
-func (*ErrorStatusCode) getPageSettingsRes()             {}
-func (*ErrorStatusCode) getPickingListRes()              {}
-func (*ErrorStatusCode) getPlatformHealthRes()           {}
-func (*ErrorStatusCode) getPresenceRes()                 {}
-func (*ErrorStatusCode) getProductClassificationRes()    {}
-func (*ErrorStatusCode) getProductRes()                  {}
-func (*ErrorStatusCode) getReturnRes()                   {}
-func (*ErrorStatusCode) getSalesBestSellersRes()         {}
-func (*ErrorStatusCode) getSalesCarriersReportRes()      {}
-func (*ErrorStatusCode) getSalesDashboardRes()           {}
-func (*ErrorStatusCode) getSalesDiscountsReportRes()     {}
-func (*ErrorStatusCode) getSalesOrdersReportRes()        {}
-func (*ErrorStatusCode) getSalesReportFiltersRes()       {}
-func (*ErrorStatusCode) getSalesReportRunFileRes()       {}
-func (*ErrorStatusCode) getSalesReportRunRes()           {}
-func (*ErrorStatusCode) getShipmentCodRes()              {}
-func (*ErrorStatusCode) getShipmentRes()                 {}
-func (*ErrorStatusCode) getStockDocumentRes()            {}
-func (*ErrorStatusCode) getStocktakeCountImportRes()     {}
-func (*ErrorStatusCode) getStocktakeRes()                {}
-func (*ErrorStatusCode) getT2ReportRes()                 {}
-func (*ErrorStatusCode) getTodoRes()                     {}
-func (*ErrorStatusCode) getWarehousePickupRes()          {}
-func (*ErrorStatusCode) getWatchRes()                    {}
-func (*ErrorStatusCode) getWebCampaignRes()              {}
-func (*ErrorStatusCode) getWebCampaignSettingsRes()      {}
-func (*ErrorStatusCode) getWebCarrierSettingsRes()       {}
-func (*ErrorStatusCode) getWebIntakeRes()                {}
-func (*ErrorStatusCode) goLivePageRes()                  {}
-func (*ErrorStatusCode) healthDeepRes()                  {}
-func (*ErrorStatusCode) hideCommentRes()                 {}
-func (*ErrorStatusCode) importCodStatementRes()          {}
-func (*ErrorStatusCode) incrementStocktakeLineRes()      {}
-func (*ErrorStatusCode) listAdminUnitsRes()              {}
-func (*ErrorStatusCode) listAgedReservationsRes()        {}
-func (*ErrorStatusCode) listAssignableUsersRes()         {}
-func (*ErrorStatusCode) listAttributesRes()              {}
-func (*ErrorStatusCode) listAuditActorsRes()             {}
-func (*ErrorStatusCode) listAuditLogsRes()               {}
-func (*ErrorStatusCode) listAutomationRulesRes()         {}
-func (*ErrorStatusCode) listBalancesRes()                {}
-func (*ErrorStatusCode) listBirthdayCustomersRes()       {}
-func (*ErrorStatusCode) listBirthdayTodoRes()            {}
-func (*ErrorStatusCode) listCallbackTasksRes()           {}
-func (*ErrorStatusCode) listCampaignTargetsRes()         {}
-func (*ErrorStatusCode) listCarrierAccountsRes()         {}
-func (*ErrorStatusCode) listCategoriesRes()              {}
-func (*ErrorStatusCode) listChannelAccountsRes()         {}
-func (*ErrorStatusCode) listCodDiscrepanciesRes()        {}
-func (*ErrorStatusCode) listCodOverdueRes()              {}
-func (*ErrorStatusCode) listCodStatementsRes()           {}
-func (*ErrorStatusCode) listConversationAssignmentsRes() {}
-func (*ErrorStatusCode) listConversationTagsRes()        {}
-func (*ErrorStatusCode) listConversationsRes()           {}
-func (*ErrorStatusCode) listCouponBatchesRes()           {}
-func (*ErrorStatusCode) listCouponRedemptionsRes()       {}
-func (*ErrorStatusCode) listCouponsRes()                 {}
-func (*ErrorStatusCode) listCustomerCallsRes()           {}
-func (*ErrorStatusCode) listCustomerConversationsRes()   {}
-func (*ErrorStatusCode) listCustomerExportsRes()         {}
-func (*ErrorStatusCode) listCustomerMergeCandidatesRes() {}
-func (*ErrorStatusCode) listCustomerTagsRes()            {}
-func (*ErrorStatusCode) listCustomersRes()               {}
-func (*ErrorStatusCode) listDeletedCustomersRes()        {}
-func (*ErrorStatusCode) listDeletedProductsRes()         {}
-func (*ErrorStatusCode) listDeletedSuppliersRes()        {}
-func (*ErrorStatusCode) listFeedbackRes()                {}
-func (*ErrorStatusCode) listFlashSalesRes()              {}
-func (*ErrorStatusCode) listFollowUpsRes()               {}
-func (*ErrorStatusCode) listInventoryReportRunsRes()     {}
-func (*ErrorStatusCode) listJobsRes()                    {}
-func (*ErrorStatusCode) listLaunchRunsRes()              {}
-func (*ErrorStatusCode) listLegacyReturnsRes()           {}
-func (*ErrorStatusCode) listLiveCommentsRes()            {}
-func (*ErrorStatusCode) listLiveSessionsRes()            {}
-func (*ErrorStatusCode) listLostFilesRes()               {}
-func (*ErrorStatusCode) listMessageRevisionsRes()        {}
-func (*ErrorStatusCode) listMessagesRes()                {}
-func (*ErrorStatusCode) listMyRemindersRes()             {}
-func (*ErrorStatusCode) listOpeningStocktakesRes()       {}
-func (*ErrorStatusCode) listOrderDuplicatesRes()         {}
-func (*ErrorStatusCode) listOrderPaymentsRes()           {}
-func (*ErrorStatusCode) listOrderRequestsRes()           {}
-func (*ErrorStatusCode) listOrderShipmentsRes()          {}
-func (*ErrorStatusCode) listOrderShippingAccountsRes()   {}
-func (*ErrorStatusCode) listOrdersRes()                  {}
-func (*ErrorStatusCode) listPagePostsRes()               {}
-func (*ErrorStatusCode) listPendingDraftsRes()           {}
-func (*ErrorStatusCode) listPermissionsRes()             {}
-func (*ErrorStatusCode) listProductsRes()                {}
-func (*ErrorStatusCode) listReconcileFindingsRes()       {}
-func (*ErrorStatusCode) listRefundObligationsRes()       {}
-func (*ErrorStatusCode) listReplyTemplatesRes()          {}
-func (*ErrorStatusCode) listReturnsRes()                 {}
-func (*ErrorStatusCode) listRolesRes()                   {}
-func (*ErrorStatusCode) listRolesToManageRes()           {}
-func (*ErrorStatusCode) listSalesOrdersDrilldownRes()    {}
-func (*ErrorStatusCode) listSalesReportRunsRes()         {}
-func (*ErrorStatusCode) listServiceKeysRes()             {}
-func (*ErrorStatusCode) listShipmentAddressChangesRes()  {}
-func (*ErrorStatusCode) listShipmentEventsRes()          {}
-func (*ErrorStatusCode) listShipmentsForReviewRes()      {}
-func (*ErrorStatusCode) listShippingQuotesRes()          {}
-func (*ErrorStatusCode) listStaffRes()                   {}
-func (*ErrorStatusCode) listStockDocumentsRes()          {}
-func (*ErrorStatusCode) listStuckShipmentsRes()          {}
-func (*ErrorStatusCode) listSuppliersRes()               {}
-func (*ErrorStatusCode) listTagsRes()                    {}
-func (*ErrorStatusCode) listTrafficSourcesRes()          {}
-func (*ErrorStatusCode) listUnmappedLocationsRes()       {}
-func (*ErrorStatusCode) listUnmatchedCarrierEventsRes()  {}
-func (*ErrorStatusCode) listWarehousesRes()              {}
-func (*ErrorStatusCode) listWebCampaignsRes()            {}
-func (*ErrorStatusCode) lockStaffRes()                   {}
-func (*ErrorStatusCode) markBirthdayMessagedRes()        {}
-func (*ErrorStatusCode) markConversationReadRes()        {}
-func (*ErrorStatusCode) mergeCustomerRes()               {}
-func (*ErrorStatusCode) openSalesRes()                   {}
-func (*ErrorStatusCode) pageBackToReadOnlyRes()          {}
-func (*ErrorStatusCode) payRefundObligationRes()         {}
-func (*ErrorStatusCode) postOpeningStocktakeRes()        {}
-func (*ErrorStatusCode) postStockDocumentRes()           {}
-func (*ErrorStatusCode) previewBannersRes()              {}
-func (*ErrorStatusCode) previewCodAdjustmentRes()        {}
-func (*ErrorStatusCode) previewLooksRes()                {}
-func (*ErrorStatusCode) previewShipmentCorrectionRes()   {}
-func (*ErrorStatusCode) previewWebCampaignRes()          {}
-func (*ErrorStatusCode) publishProductsRes()             {}
-func (*ErrorStatusCode) putCarrierCredentialsRes()       {}
-func (*ErrorStatusCode) putCustomerTagRuleRes()          {}
-func (*ErrorStatusCode) receiveReturnRes()               {}
-func (*ErrorStatusCode) recordCallbackOutcomeRes()       {}
-func (*ErrorStatusCode) recordPartialDeliveryRes()       {}
-func (*ErrorStatusCode) recordPaymentRes()               {}
-func (*ErrorStatusCode) recordStocktakeCountRes()        {}
-func (*ErrorStatusCode) regenerateImagesRes()            {}
-func (*ErrorStatusCode) remindPendingDraftsRes()         {}
-func (*ErrorStatusCode) removeConversationTagRes()       {}
-func (*ErrorStatusCode) removeCustomerIdentityRes()      {}
-func (*ErrorStatusCode) removeCustomerTagRes()           {}
-func (*ErrorStatusCode) removeFlashItemRes()             {}
-func (*ErrorStatusCode) renderReplyTemplateRes()         {}
-func (*ErrorStatusCode) reorderProductImagesRes()        {}
-func (*ErrorStatusCode) reorderProductVariantsRes()      {}
-func (*ErrorStatusCode) reorderWebCarriersRes()          {}
-func (*ErrorStatusCode) replaceStaffGrantsRes()          {}
-func (*ErrorStatusCode) replaceStockDocumentLinesRes()   {}
-func (*ErrorStatusCode) replyOrderRequestRes()           {}
-func (*ErrorStatusCode) replyToCommentRes()              {}
-func (*ErrorStatusCode) requestAddressChangeRes()        {}
-func (*ErrorStatusCode) requestShippingQuotesRes()       {}
-func (*ErrorStatusCode) resendMessageRes()               {}
-func (*ErrorStatusCode) resendShipmentRes()              {}
-func (*ErrorStatusCode) resolveAddressChangeRes()        {}
-func (*ErrorStatusCode) resolveOrderDuplicateRes()       {}
-func (*ErrorStatusCode) resolveShipmentAnomalyRes()      {}
-func (*ErrorStatusCode) resolveShipmentCreateRes()       {}
-func (*ErrorStatusCode) restoreCustomerRes()             {}
-func (*ErrorStatusCode) restoreProductImageRes()         {}
-func (*ErrorStatusCode) restoreProductRes()              {}
-func (*ErrorStatusCode) restoreSupplierRes()             {}
-func (*ErrorStatusCode) retryJobRes()                    {}
-func (*ErrorStatusCode) revokeServiceKeyRes()            {}
-func (*ErrorStatusCode) runBirthdayGiftsRes()            {}
-func (*ErrorStatusCode) runChannelHealthCheckRes()       {}
-func (*ErrorStatusCode) saveBannersRes()                 {}
-func (*ErrorStatusCode) saveBirthdaySettingsRes()        {}
-func (*ErrorStatusCode) saveLooksRes()                   {}
-func (*ErrorStatusCode) saveWebCampaignRes()             {}
-func (*ErrorStatusCode) saveWebCarrierSettingsRes()      {}
-func (*ErrorStatusCode) scheduleFlashSaleRes()           {}
-func (*ErrorStatusCode) searchVariantsRes()              {}
-func (*ErrorStatusCode) sendMessageRes()                 {}
-func (*ErrorStatusCode) sendPrivateReplyRes()            {}
-func (*ErrorStatusCode) setCarrierAccountStatusRes()     {}
-func (*ErrorStatusCode) setChannelHumanAgentRes()        {}
-func (*ErrorStatusCode) setChannelSendModeRes()          {}
-func (*ErrorStatusCode) setConversationStatusRes()       {}
-func (*ErrorStatusCode) setCustomerDoNotContactRes()     {}
-func (*ErrorStatusCode) setOrderPendingRes()             {}
-func (*ErrorStatusCode) setOrderRequestStatusRes()       {}
-func (*ErrorStatusCode) setPackingStatusRes()            {}
-func (*ErrorStatusCode) setPresenceRes()                 {}
-func (*ErrorStatusCode) setProductClassificationRes()    {}
-func (*ErrorStatusCode) setProductImageColorRes()        {}
-func (*ErrorStatusCode) setShipmentManualStatusRes()     {}
-func (*ErrorStatusCode) setWarehousePickupRes()          {}
-func (*ErrorStatusCode) setWebCampaignStateRes()         {}
-func (*ErrorStatusCode) setWebIntakeRes()                {}
-func (*ErrorStatusCode) startCustomerImportRes()         {}
-func (*ErrorStatusCode) startFacebookOAuthRes()          {}
-func (*ErrorStatusCode) startLaunchStepRes()             {}
-func (*ErrorStatusCode) startLiveSessionManuallyRes()    {}
-func (*ErrorStatusCode) startStocktakeRes()              {}
-func (*ErrorStatusCode) streamRes()                      {}
-func (*ErrorStatusCode) syncCarrierLocationsRes()        {}
-func (*ErrorStatusCode) syncShipmentRes()                {}
-func (*ErrorStatusCode) undoCustomerMergeRes()           {}
-func (*ErrorStatusCode) unhideCommentRes()               {}
-func (*ErrorStatusCode) unlockStaffRes()                 {}
-func (*ErrorStatusCode) unpublishProductsRes()           {}
-func (*ErrorStatusCode) updateAutomationRuleRes()        {}
-func (*ErrorStatusCode) updateCarrierAccountRes()        {}
-func (*ErrorStatusCode) updateCategoryRes()              {}
-func (*ErrorStatusCode) updateConversationTagRes()       {}
-func (*ErrorStatusCode) updateCouponRes()                {}
-func (*ErrorStatusCode) updateCustomerAddressRes()       {}
-func (*ErrorStatusCode) updateCustomerRes()              {}
-func (*ErrorStatusCode) updateCustomerTagRes()           {}
-func (*ErrorStatusCode) updateFeedbackRes()              {}
-func (*ErrorStatusCode) updateFlashItemRes()             {}
-func (*ErrorStatusCode) updateFlashSaleRes()             {}
-func (*ErrorStatusCode) updateFulfillmentSettingsRes()   {}
-func (*ErrorStatusCode) updateOrderRes()                 {}
-func (*ErrorStatusCode) updateOrderSettingsRes()         {}
-func (*ErrorStatusCode) updatePageSettingsRes()          {}
-func (*ErrorStatusCode) updateProductRes()               {}
-func (*ErrorStatusCode) updateReplyTemplateRes()         {}
-func (*ErrorStatusCode) updateRoleRes()                  {}
-func (*ErrorStatusCode) updateSupplierRes()              {}
-func (*ErrorStatusCode) updateTrafficSourceRes()         {}
-func (*ErrorStatusCode) updateVariantRes()               {}
-func (*ErrorStatusCode) verifyFilesRes()                 {}
-func (*ErrorStatusCode) waiveRefundObligationRes()       {}
-func (*ErrorStatusCode) webAvailabilityRes()             {}
-func (*ErrorStatusCode) webBirthdayGiftFailedRes()       {}
-func (*ErrorStatusCode) webBirthdayOutboxRes()           {}
-func (*ErrorStatusCode) webBirthdaySettingsRes()         {}
-func (*ErrorStatusCode) webBirthdayStopRes()             {}
-func (*ErrorStatusCode) webCampaignRes()                 {}
-func (*ErrorStatusCode) webCampaignsRes()                {}
-func (*ErrorStatusCode) webCancelOrderRes()              {}
-func (*ErrorStatusCode) webCancelRequestRes()            {}
-func (*ErrorStatusCode) webCatalogChangesRes()           {}
-func (*ErrorStatusCode) webCatalogProductsRes()          {}
-func (*ErrorStatusCode) webCatalogTaxonomyRes()          {}
-func (*ErrorStatusCode) webCreateBirthdayBatchRes()      {}
-func (*ErrorStatusCode) webCreateOrderRes()              {}
-func (*ErrorStatusCode) webCreateRequestRes()            {}
-func (*ErrorStatusCode) webDeliveryEstimatesRes()        {}
-func (*ErrorStatusCode) webFlashBuyRes()                 {}
-func (*ErrorStatusCode) webFlashCompleteRes()            {}
-func (*ErrorStatusCode) webFlashCurrentRes()             {}
-func (*ErrorStatusCode) webGetOrderRes()                 {}
-func (*ErrorStatusCode) webHomeBannersRes()              {}
-func (*ErrorStatusCode) webHomeLooksRes()                {}
-func (*ErrorStatusCode) webImportBirthdaysRes()          {}
-func (*ErrorStatusCode) webImportCouponsRes()            {}
-func (*ErrorStatusCode) webIntakeStatusRes()             {}
-func (*ErrorStatusCode) webListRequestsRes()             {}
-func (*ErrorStatusCode) webLocationsRes()                {}
-func (*ErrorStatusCode) webLookRes()                     {}
-func (*ErrorStatusCode) webMarkCouponGivenRes()          {}
-func (*ErrorStatusCode) webOrderChangesRes()             {}
-func (*ErrorStatusCode) webQuoteRes()                    {}
-func (*ErrorStatusCode) webRegisterBirthdayRes()         {}
-func (*ErrorStatusCode) webReplyRequestRes()             {}
-func (*ErrorStatusCode) webShippingCarriersRes()         {}
-func (*ErrorStatusCode) webShippingQuoteRes()            {}
-func (*ErrorStatusCode) webSold30dRes()                  {}
-func (*ErrorStatusCode) webSubmitFeedbackRes()           {}
-func (*ErrorStatusCode) webUploadRequestFileRes()        {}
+func (*ErrorStatusCode) abandonJobRes()                    {}
+func (*ErrorStatusCode) addAttributeValueRes()             {}
+func (*ErrorStatusCode) addConversationNoteRes()           {}
+func (*ErrorStatusCode) addConversationTagRes()            {}
+func (*ErrorStatusCode) addCustomerAddressRes()            {}
+func (*ErrorStatusCode) addCustomerIdentityRes()           {}
+func (*ErrorStatusCode) addCustomerNoteRes()               {}
+func (*ErrorStatusCode) addCustomerTagRes()                {}
+func (*ErrorStatusCode) addFlashItemRes()                  {}
+func (*ErrorStatusCode) addFlashSlotsRes()                 {}
+func (*ErrorStatusCode) addOrderNoteRes()                  {}
+func (*ErrorStatusCode) addVariantRes()                    {}
+func (*ErrorStatusCode) applyCatalogImportRes()            {}
+func (*ErrorStatusCode) applyShipmentCorrectionRes()       {}
+func (*ErrorStatusCode) applyStocktakeRes()                {}
+func (*ErrorStatusCode) approveOrderDiscountRes()          {}
+func (*ErrorStatusCode) archiveCategoryRes()               {}
+func (*ErrorStatusCode) archiveRoleRes()                   {}
+func (*ErrorStatusCode) assignCallbackTaskRes()            {}
+func (*ErrorStatusCode) assignConversationRes()            {}
+func (*ErrorStatusCode) attachProductImageRes()            {}
+func (*ErrorStatusCode) cancelOrderRes()                   {}
+func (*ErrorStatusCode) cancelReminderRes()                {}
+func (*ErrorStatusCode) cancelReturnRes()                  {}
+func (*ErrorStatusCode) cancelShipmentRes()                {}
+func (*ErrorStatusCode) cancelStockDocumentRes()           {}
+func (*ErrorStatusCode) cancelStocktakeRes()               {}
+func (*ErrorStatusCode) checkCarrierAccountRes()           {}
+func (*ErrorStatusCode) checkCouponRes()                   {}
+func (*ErrorStatusCode) checkOpeningStocktakeRes()         {}
+func (*ErrorStatusCode) checkOrderDuplicatesRes()          {}
+func (*ErrorStatusCode) claimConversationRes()             {}
+func (*ErrorStatusCode) claimLiveCommentRes()              {}
+func (*ErrorStatusCode) closeFlashSaleRes()                {}
+func (*ErrorStatusCode) closeReturnRes()                   {}
+func (*ErrorStatusCode) closeWatchRes()                    {}
+func (*ErrorStatusCode) completeReminderRes()              {}
+func (*ErrorStatusCode) completeUploadRes()                {}
+func (*ErrorStatusCode) confirmCodStatementRes()           {}
+func (*ErrorStatusCode) confirmOrderRes()                  {}
+func (*ErrorStatusCode) connectFacebookPageRes()           {}
+func (*ErrorStatusCode) countConversationsRes()            {}
+func (*ErrorStatusCode) countCouponsRes()                  {}
+func (*ErrorStatusCode) countCustomersRes()                {}
+func (*ErrorStatusCode) countFeedbackRes()                 {}
+func (*ErrorStatusCode) countOrderRequestsRes()            {}
+func (*ErrorStatusCode) countOrdersRes()                   {}
+func (*ErrorStatusCode) countProductsRes()                 {}
+func (*ErrorStatusCode) createAttributeRes()               {}
+func (*ErrorStatusCode) createCallLogRes()                 {}
+func (*ErrorStatusCode) createCarrierAccountRes()          {}
+func (*ErrorStatusCode) createCatalogImportRes()           {}
+func (*ErrorStatusCode) createCategoryRes()                {}
+func (*ErrorStatusCode) createCodAdjustmentRes()           {}
+func (*ErrorStatusCode) createConversationTagRes()         {}
+func (*ErrorStatusCode) createCouponBatchRes()             {}
+func (*ErrorStatusCode) createCouponRes()                  {}
+func (*ErrorStatusCode) createCustomerExportRes()          {}
+func (*ErrorStatusCode) createCustomerRes()                {}
+func (*ErrorStatusCode) createCustomerTagRes()             {}
+func (*ErrorStatusCode) createFallbackImportRes()          {}
+func (*ErrorStatusCode) createFlashSaleRes()               {}
+func (*ErrorStatusCode) createInventoryReportRunRes()      {}
+func (*ErrorStatusCode) createLabelBatchRes()              {}
+func (*ErrorStatusCode) createLaunchRunRes()               {}
+func (*ErrorStatusCode) createLegacyReturnRes()            {}
+func (*ErrorStatusCode) createOpeningStocktakeRes()        {}
+func (*ErrorStatusCode) createOrderRes()                   {}
+func (*ErrorStatusCode) createProductRes()                 {}
+func (*ErrorStatusCode) createReminderRes()                {}
+func (*ErrorStatusCode) createReplyTemplateRes()           {}
+func (*ErrorStatusCode) createReturnRes()                  {}
+func (*ErrorStatusCode) createRoleRes()                    {}
+func (*ErrorStatusCode) createSalesReportRunRes()          {}
+func (*ErrorStatusCode) createServiceKeyRes()              {}
+func (*ErrorStatusCode) createShipmentRes()                {}
+func (*ErrorStatusCode) createStaffRes()                   {}
+func (*ErrorStatusCode) createStockDocumentRes()           {}
+func (*ErrorStatusCode) createStocktakeCountImportRes()    {}
+func (*ErrorStatusCode) createSupplierRes()                {}
+func (*ErrorStatusCode) createTagRes()                     {}
+func (*ErrorStatusCode) createTrafficSourceRes()           {}
+func (*ErrorStatusCode) createUploadRes()                  {}
+func (*ErrorStatusCode) createWebCampaignRes()             {}
+func (*ErrorStatusCode) decideLaunchRunRes()               {}
+func (*ErrorStatusCode) deleteConversationTagRes()         {}
+func (*ErrorStatusCode) deleteCustomerAddressRes()         {}
+func (*ErrorStatusCode) deleteCustomerRes()                {}
+func (*ErrorStatusCode) deleteProductImageRes()            {}
+func (*ErrorStatusCode) deleteProductRes()                 {}
+func (*ErrorStatusCode) deleteReplyTemplateRes()           {}
+func (*ErrorStatusCode) deleteSupplierRes()                {}
+func (*ErrorStatusCode) deleteWebCampaignRes()             {}
+func (*ErrorStatusCode) discardMessageRes()                {}
+func (*ErrorStatusCode) disconnectChannelRes()             {}
+func (*ErrorStatusCode) endLiveSessionManuallyRes()        {}
+func (*ErrorStatusCode) evaluateLaunchCheckpointRes()      {}
+func (*ErrorStatusCode) exchangeFacebookOAuthRes()         {}
+func (*ErrorStatusCode) exportBirthdayCustomersRes()       {}
+func (*ErrorStatusCode) finishLaunchStepRes()              {}
+func (*ErrorStatusCode) flashSaleLiveRes()                 {}
+func (*ErrorStatusCode) getAttachmentUrlRes()              {}
+func (*ErrorStatusCode) getAutoDispatchSettingsRes()       {}
+func (*ErrorStatusCode) getBannersRes()                    {}
+func (*ErrorStatusCode) getBirthdaySettingsRes()           {}
+func (*ErrorStatusCode) getCatalogImportRes()              {}
+func (*ErrorStatusCode) getCatalogImportTemplateRes()      {}
+func (*ErrorStatusCode) getCatalogLaunchReadinessRes()     {}
+func (*ErrorStatusCode) getCodStatementRes()               {}
+func (*ErrorStatusCode) getConversationCustomerCardRes()   {}
+func (*ErrorStatusCode) getConversationOrderContextRes()   {}
+func (*ErrorStatusCode) getConversationRes()               {}
+func (*ErrorStatusCode) getCouponBatchRes()                {}
+func (*ErrorStatusCode) getCouponRes()                     {}
+func (*ErrorStatusCode) getCustomerDeliveryStatsRes()      {}
+func (*ErrorStatusCode) getCustomerExportFileRes()         {}
+func (*ErrorStatusCode) getCustomerExportRes()             {}
+func (*ErrorStatusCode) getCustomerImportRes()             {}
+func (*ErrorStatusCode) getCustomerImportTemplateRes()     {}
+func (*ErrorStatusCode) getCustomerRes()                   {}
+func (*ErrorStatusCode) getCustomerSegmentSettingsRes()    {}
+func (*ErrorStatusCode) getCustomerTagRuleRes()            {}
+func (*ErrorStatusCode) getCustomerTimelineRes()           {}
+func (*ErrorStatusCode) getFallbackImportRes()             {}
+func (*ErrorStatusCode) getFallbackTemplateRes()           {}
+func (*ErrorStatusCode) getFileRes()                       {}
+func (*ErrorStatusCode) getFlashSaleRes()                  {}
+func (*ErrorStatusCode) getFulfillmentSettingsRes()        {}
+func (*ErrorStatusCode) getInventoryMovementsRes()         {}
+func (*ErrorStatusCode) getInventoryReportRunFileRes()     {}
+func (*ErrorStatusCode) getInventoryReportRunRes()         {}
+func (*ErrorStatusCode) getInventoryStockRes()             {}
+func (*ErrorStatusCode) getLabelBatchRes()                 {}
+func (*ErrorStatusCode) getLaunchReadinessRes()            {}
+func (*ErrorStatusCode) getLaunchRunRes()                  {}
+func (*ErrorStatusCode) getLegacyReturnRes()               {}
+func (*ErrorStatusCode) getLiveCommentContextRes()         {}
+func (*ErrorStatusCode) getLooksRes()                      {}
+func (*ErrorStatusCode) getMeRes()                         {}
+func (*ErrorStatusCode) getOpeningStocktakeRes()           {}
+func (*ErrorStatusCode) getOrderRequestRes()               {}
+func (*ErrorStatusCode) getOrderRes()                      {}
+func (*ErrorStatusCode) getOrderSettingsRes()              {}
+func (*ErrorStatusCode) getOrderTimelineRes()              {}
+func (*ErrorStatusCode) getOriginalImageURLRes()           {}
+func (*ErrorStatusCode) getPageSettingsRes()               {}
+func (*ErrorStatusCode) getPickingListRes()                {}
+func (*ErrorStatusCode) getPlatformHealthRes()             {}
+func (*ErrorStatusCode) getPresenceRes()                   {}
+func (*ErrorStatusCode) getProductClassificationRes()      {}
+func (*ErrorStatusCode) getProductRes()                    {}
+func (*ErrorStatusCode) getReturnRes()                     {}
+func (*ErrorStatusCode) getSalesBestSellersRes()           {}
+func (*ErrorStatusCode) getSalesCarriersReportRes()        {}
+func (*ErrorStatusCode) getSalesDashboardRes()             {}
+func (*ErrorStatusCode) getSalesDiscountsReportRes()       {}
+func (*ErrorStatusCode) getSalesOrdersReportRes()          {}
+func (*ErrorStatusCode) getSalesReportFiltersRes()         {}
+func (*ErrorStatusCode) getSalesReportRunFileRes()         {}
+func (*ErrorStatusCode) getSalesReportRunRes()             {}
+func (*ErrorStatusCode) getShipmentCodRes()                {}
+func (*ErrorStatusCode) getShipmentRes()                   {}
+func (*ErrorStatusCode) getStockDocumentRes()              {}
+func (*ErrorStatusCode) getStocktakeCountImportRes()       {}
+func (*ErrorStatusCode) getStocktakeRes()                  {}
+func (*ErrorStatusCode) getT2ReportRes()                   {}
+func (*ErrorStatusCode) getTodoRes()                       {}
+func (*ErrorStatusCode) getWarehousePickupRes()            {}
+func (*ErrorStatusCode) getWatchRes()                      {}
+func (*ErrorStatusCode) getWebCampaignRes()                {}
+func (*ErrorStatusCode) getWebCampaignSettingsRes()        {}
+func (*ErrorStatusCode) getWebCarrierSettingsRes()         {}
+func (*ErrorStatusCode) getWebIntakeRes()                  {}
+func (*ErrorStatusCode) goLivePageRes()                    {}
+func (*ErrorStatusCode) healthDeepRes()                    {}
+func (*ErrorStatusCode) hideCommentRes()                   {}
+func (*ErrorStatusCode) importCodStatementRes()            {}
+func (*ErrorStatusCode) incrementStocktakeLineRes()        {}
+func (*ErrorStatusCode) listAdminUnitsRes()                {}
+func (*ErrorStatusCode) listAgedReservationsRes()          {}
+func (*ErrorStatusCode) listAssignableUsersRes()           {}
+func (*ErrorStatusCode) listAttributesRes()                {}
+func (*ErrorStatusCode) listAuditActorsRes()               {}
+func (*ErrorStatusCode) listAuditLogsRes()                 {}
+func (*ErrorStatusCode) listAutoDispatchChangesRes()       {}
+func (*ErrorStatusCode) listAutomationRulesRes()           {}
+func (*ErrorStatusCode) listBalancesRes()                  {}
+func (*ErrorStatusCode) listBirthdayCustomersRes()         {}
+func (*ErrorStatusCode) listBirthdayTodoRes()              {}
+func (*ErrorStatusCode) listCallbackTasksRes()             {}
+func (*ErrorStatusCode) listCampaignTargetsRes()           {}
+func (*ErrorStatusCode) listCarrierAccountsRes()           {}
+func (*ErrorStatusCode) listCarrierCancelledShipmentsRes() {}
+func (*ErrorStatusCode) listCategoriesRes()                {}
+func (*ErrorStatusCode) listChannelAccountsRes()           {}
+func (*ErrorStatusCode) listCodDiscrepanciesRes()          {}
+func (*ErrorStatusCode) listCodOverdueRes()                {}
+func (*ErrorStatusCode) listCodStatementsRes()             {}
+func (*ErrorStatusCode) listConversationAssignmentsRes()   {}
+func (*ErrorStatusCode) listConversationTagsRes()          {}
+func (*ErrorStatusCode) listConversationsRes()             {}
+func (*ErrorStatusCode) listCouponBatchesRes()             {}
+func (*ErrorStatusCode) listCouponRedemptionsRes()         {}
+func (*ErrorStatusCode) listCouponsRes()                   {}
+func (*ErrorStatusCode) listCustomerCallsRes()             {}
+func (*ErrorStatusCode) listCustomerConversationsRes()     {}
+func (*ErrorStatusCode) listCustomerExportsRes()           {}
+func (*ErrorStatusCode) listCustomerMergeCandidatesRes()   {}
+func (*ErrorStatusCode) listCustomerTagsRes()              {}
+func (*ErrorStatusCode) listCustomersRes()                 {}
+func (*ErrorStatusCode) listDeletedCustomersRes()          {}
+func (*ErrorStatusCode) listDeletedProductsRes()           {}
+func (*ErrorStatusCode) listDeletedSuppliersRes()          {}
+func (*ErrorStatusCode) listFeedbackRes()                  {}
+func (*ErrorStatusCode) listFlashSalesRes()                {}
+func (*ErrorStatusCode) listFollowUpsRes()                 {}
+func (*ErrorStatusCode) listInventoryReportRunsRes()       {}
+func (*ErrorStatusCode) listJobsRes()                      {}
+func (*ErrorStatusCode) listLaunchRunsRes()                {}
+func (*ErrorStatusCode) listLegacyReturnsRes()             {}
+func (*ErrorStatusCode) listLiveCommentsRes()              {}
+func (*ErrorStatusCode) listLiveSessionsRes()              {}
+func (*ErrorStatusCode) listLostFilesRes()                 {}
+func (*ErrorStatusCode) listMessageRevisionsRes()          {}
+func (*ErrorStatusCode) listMessagesRes()                  {}
+func (*ErrorStatusCode) listMyRemindersRes()               {}
+func (*ErrorStatusCode) listOpeningStocktakesRes()         {}
+func (*ErrorStatusCode) listOrderDuplicatesRes()           {}
+func (*ErrorStatusCode) listOrderPaymentsRes()             {}
+func (*ErrorStatusCode) listOrderRequestsRes()             {}
+func (*ErrorStatusCode) listOrderShipmentsRes()            {}
+func (*ErrorStatusCode) listOrderShippingAccountsRes()     {}
+func (*ErrorStatusCode) listOrdersRes()                    {}
+func (*ErrorStatusCode) listPagePostsRes()                 {}
+func (*ErrorStatusCode) listPendingDraftsRes()             {}
+func (*ErrorStatusCode) listPermissionsRes()               {}
+func (*ErrorStatusCode) listProductsRes()                  {}
+func (*ErrorStatusCode) listReconcileFindingsRes()         {}
+func (*ErrorStatusCode) listRefundObligationsRes()         {}
+func (*ErrorStatusCode) listReplyTemplatesRes()            {}
+func (*ErrorStatusCode) listReturnsRes()                   {}
+func (*ErrorStatusCode) listRolesRes()                     {}
+func (*ErrorStatusCode) listRolesToManageRes()             {}
+func (*ErrorStatusCode) listSalesOrdersDrilldownRes()      {}
+func (*ErrorStatusCode) listSalesReportRunsRes()           {}
+func (*ErrorStatusCode) listServiceKeysRes()               {}
+func (*ErrorStatusCode) listShipmentAddressChangesRes()    {}
+func (*ErrorStatusCode) listShipmentEventsRes()            {}
+func (*ErrorStatusCode) listShipmentsForReviewRes()        {}
+func (*ErrorStatusCode) listShippingQuotesRes()            {}
+func (*ErrorStatusCode) listStaffRes()                     {}
+func (*ErrorStatusCode) listStockDocumentsRes()            {}
+func (*ErrorStatusCode) listStuckShipmentsRes()            {}
+func (*ErrorStatusCode) listSuppliersRes()                 {}
+func (*ErrorStatusCode) listTagsRes()                      {}
+func (*ErrorStatusCode) listTrafficSourcesRes()            {}
+func (*ErrorStatusCode) listUnmappedLocationsRes()         {}
+func (*ErrorStatusCode) listUnmatchedCarrierEventsRes()    {}
+func (*ErrorStatusCode) listWarehousesRes()                {}
+func (*ErrorStatusCode) listWebCampaignsRes()              {}
+func (*ErrorStatusCode) lockStaffRes()                     {}
+func (*ErrorStatusCode) markBirthdayMessagedRes()          {}
+func (*ErrorStatusCode) markConversationReadRes()          {}
+func (*ErrorStatusCode) mergeCustomerRes()                 {}
+func (*ErrorStatusCode) openSalesRes()                     {}
+func (*ErrorStatusCode) pageBackToReadOnlyRes()            {}
+func (*ErrorStatusCode) payRefundObligationRes()           {}
+func (*ErrorStatusCode) postOpeningStocktakeRes()          {}
+func (*ErrorStatusCode) postStockDocumentRes()             {}
+func (*ErrorStatusCode) previewBannersRes()                {}
+func (*ErrorStatusCode) previewCodAdjustmentRes()          {}
+func (*ErrorStatusCode) previewLooksRes()                  {}
+func (*ErrorStatusCode) previewShipmentCorrectionRes()     {}
+func (*ErrorStatusCode) previewWebCampaignRes()            {}
+func (*ErrorStatusCode) publishProductsRes()               {}
+func (*ErrorStatusCode) putCarrierCredentialsRes()         {}
+func (*ErrorStatusCode) putCustomerTagRuleRes()            {}
+func (*ErrorStatusCode) receiveReturnRes()                 {}
+func (*ErrorStatusCode) recordCallbackOutcomeRes()         {}
+func (*ErrorStatusCode) recordPartialDeliveryRes()         {}
+func (*ErrorStatusCode) recordPaymentRes()                 {}
+func (*ErrorStatusCode) recordStocktakeCountRes()          {}
+func (*ErrorStatusCode) regenerateImagesRes()              {}
+func (*ErrorStatusCode) remindPendingDraftsRes()           {}
+func (*ErrorStatusCode) removeConversationTagRes()         {}
+func (*ErrorStatusCode) removeCustomerIdentityRes()        {}
+func (*ErrorStatusCode) removeCustomerTagRes()             {}
+func (*ErrorStatusCode) removeFlashItemRes()               {}
+func (*ErrorStatusCode) renderReplyTemplateRes()           {}
+func (*ErrorStatusCode) reorderProductImagesRes()          {}
+func (*ErrorStatusCode) reorderProductVariantsRes()        {}
+func (*ErrorStatusCode) reorderWebCarriersRes()            {}
+func (*ErrorStatusCode) replaceStaffGrantsRes()            {}
+func (*ErrorStatusCode) replaceStockDocumentLinesRes()     {}
+func (*ErrorStatusCode) replyOrderRequestRes()             {}
+func (*ErrorStatusCode) replyToCommentRes()                {}
+func (*ErrorStatusCode) requestAddressChangeRes()          {}
+func (*ErrorStatusCode) requestShippingQuotesRes()         {}
+func (*ErrorStatusCode) resendMessageRes()                 {}
+func (*ErrorStatusCode) resendShipmentRes()                {}
+func (*ErrorStatusCode) resolveAddressChangeRes()          {}
+func (*ErrorStatusCode) resolveOrderDuplicateRes()         {}
+func (*ErrorStatusCode) resolveShipmentAnomalyRes()        {}
+func (*ErrorStatusCode) resolveShipmentCreateRes()         {}
+func (*ErrorStatusCode) restoreCustomerRes()               {}
+func (*ErrorStatusCode) restoreProductImageRes()           {}
+func (*ErrorStatusCode) restoreProductRes()                {}
+func (*ErrorStatusCode) restoreSupplierRes()               {}
+func (*ErrorStatusCode) retryJobRes()                      {}
+func (*ErrorStatusCode) revokeServiceKeyRes()              {}
+func (*ErrorStatusCode) runBirthdayGiftsRes()              {}
+func (*ErrorStatusCode) runChannelHealthCheckRes()         {}
+func (*ErrorStatusCode) saveBannersRes()                   {}
+func (*ErrorStatusCode) saveBirthdaySettingsRes()          {}
+func (*ErrorStatusCode) saveLooksRes()                     {}
+func (*ErrorStatusCode) saveWebCampaignRes()               {}
+func (*ErrorStatusCode) saveWebCarrierSettingsRes()        {}
+func (*ErrorStatusCode) scheduleFlashSaleRes()             {}
+func (*ErrorStatusCode) searchVariantsRes()                {}
+func (*ErrorStatusCode) sendMessageRes()                   {}
+func (*ErrorStatusCode) sendPrivateReplyRes()              {}
+func (*ErrorStatusCode) setCarrierAccountStatusRes()       {}
+func (*ErrorStatusCode) setChannelHumanAgentRes()          {}
+func (*ErrorStatusCode) setChannelSendModeRes()            {}
+func (*ErrorStatusCode) setConversationStatusRes()         {}
+func (*ErrorStatusCode) setCustomerDoNotContactRes()       {}
+func (*ErrorStatusCode) setOrderPendingRes()               {}
+func (*ErrorStatusCode) setOrderRequestStatusRes()         {}
+func (*ErrorStatusCode) setPackingStatusRes()              {}
+func (*ErrorStatusCode) setPresenceRes()                   {}
+func (*ErrorStatusCode) setProductClassificationRes()      {}
+func (*ErrorStatusCode) setProductImageColorRes()          {}
+func (*ErrorStatusCode) setShipmentManualStatusRes()       {}
+func (*ErrorStatusCode) setWarehousePickupRes()            {}
+func (*ErrorStatusCode) setWebCampaignStateRes()           {}
+func (*ErrorStatusCode) setWebIntakeRes()                  {}
+func (*ErrorStatusCode) startCustomerImportRes()           {}
+func (*ErrorStatusCode) startFacebookOAuthRes()            {}
+func (*ErrorStatusCode) startLaunchStepRes()               {}
+func (*ErrorStatusCode) startLiveSessionManuallyRes()      {}
+func (*ErrorStatusCode) startStocktakeRes()                {}
+func (*ErrorStatusCode) streamRes()                        {}
+func (*ErrorStatusCode) syncCarrierLocationsRes()          {}
+func (*ErrorStatusCode) syncShipmentRes()                  {}
+func (*ErrorStatusCode) undoCustomerMergeRes()             {}
+func (*ErrorStatusCode) unhideCommentRes()                 {}
+func (*ErrorStatusCode) unlockStaffRes()                   {}
+func (*ErrorStatusCode) unpublishProductsRes()             {}
+func (*ErrorStatusCode) updateAutoDispatchSettingsRes()    {}
+func (*ErrorStatusCode) updateAutomationRuleRes()          {}
+func (*ErrorStatusCode) updateCarrierAccountRes()          {}
+func (*ErrorStatusCode) updateCategoryRes()                {}
+func (*ErrorStatusCode) updateConversationTagRes()         {}
+func (*ErrorStatusCode) updateCouponRes()                  {}
+func (*ErrorStatusCode) updateCustomerAddressRes()         {}
+func (*ErrorStatusCode) updateCustomerRes()                {}
+func (*ErrorStatusCode) updateCustomerSegmentSettingsRes() {}
+func (*ErrorStatusCode) updateCustomerTagRes()             {}
+func (*ErrorStatusCode) updateFeedbackRes()                {}
+func (*ErrorStatusCode) updateFlashItemRes()               {}
+func (*ErrorStatusCode) updateFlashSaleRes()               {}
+func (*ErrorStatusCode) updateFulfillmentSettingsRes()     {}
+func (*ErrorStatusCode) updateOrderRes()                   {}
+func (*ErrorStatusCode) updateOrderSettingsRes()           {}
+func (*ErrorStatusCode) updatePageSettingsRes()            {}
+func (*ErrorStatusCode) updateProductRes()                 {}
+func (*ErrorStatusCode) updateReplyTemplateRes()           {}
+func (*ErrorStatusCode) updateRoleRes()                    {}
+func (*ErrorStatusCode) updateSupplierRes()                {}
+func (*ErrorStatusCode) updateTrafficSourceRes()           {}
+func (*ErrorStatusCode) updateVariantRes()                 {}
+func (*ErrorStatusCode) verifyFilesRes()                   {}
+func (*ErrorStatusCode) waiveRefundObligationRes()         {}
+func (*ErrorStatusCode) webAvailabilityRes()               {}
+func (*ErrorStatusCode) webBirthdayGiftFailedRes()         {}
+func (*ErrorStatusCode) webBirthdayOutboxRes()             {}
+func (*ErrorStatusCode) webBirthdaySettingsRes()           {}
+func (*ErrorStatusCode) webBirthdayStopRes()               {}
+func (*ErrorStatusCode) webCampaignRes()                   {}
+func (*ErrorStatusCode) webCampaignsRes()                  {}
+func (*ErrorStatusCode) webCancelOrderRes()                {}
+func (*ErrorStatusCode) webCancelRequestRes()              {}
+func (*ErrorStatusCode) webCatalogChangesRes()             {}
+func (*ErrorStatusCode) webCatalogProductsRes()            {}
+func (*ErrorStatusCode) webCatalogTaxonomyRes()            {}
+func (*ErrorStatusCode) webCreateBirthdayBatchRes()        {}
+func (*ErrorStatusCode) webCreateOrderRes()                {}
+func (*ErrorStatusCode) webCreateRequestRes()              {}
+func (*ErrorStatusCode) webDeliveryEstimatesRes()          {}
+func (*ErrorStatusCode) webFlashBuyRes()                   {}
+func (*ErrorStatusCode) webFlashCompleteRes()              {}
+func (*ErrorStatusCode) webFlashCurrentRes()               {}
+func (*ErrorStatusCode) webGetOrderRes()                   {}
+func (*ErrorStatusCode) webHomeBannersRes()                {}
+func (*ErrorStatusCode) webHomeLooksRes()                  {}
+func (*ErrorStatusCode) webImportBirthdaysRes()            {}
+func (*ErrorStatusCode) webImportCouponsRes()              {}
+func (*ErrorStatusCode) webIntakeStatusRes()               {}
+func (*ErrorStatusCode) webListRequestsRes()               {}
+func (*ErrorStatusCode) webLocationsRes()                  {}
+func (*ErrorStatusCode) webLookRes()                       {}
+func (*ErrorStatusCode) webMarkCouponGivenRes()            {}
+func (*ErrorStatusCode) webOrderChangesRes()               {}
+func (*ErrorStatusCode) webQuoteRes()                      {}
+func (*ErrorStatusCode) webRegisterBirthdayRes()           {}
+func (*ErrorStatusCode) webReplyRequestRes()               {}
+func (*ErrorStatusCode) webShippingCarriersRes()           {}
+func (*ErrorStatusCode) webShippingQuoteRes()              {}
+func (*ErrorStatusCode) webSold30dRes()                    {}
+func (*ErrorStatusCode) webSubmitFeedbackRes()             {}
+func (*ErrorStatusCode) webUploadRequestFileRes()          {}
 
 // Một loại lỗi ứng dụng gộp theo dấu vân tay (Task 20). message đã lọc chuỗi từ
 // 8 chữ số và email.
@@ -21872,18 +22668,20 @@ func (s *ListCouponsState) UnmarshalText(data []byte) error {
 type ListCustomersSegment string
 
 const (
-	ListCustomersSegmentRegular       ListCustomersSegment = "regular"
-	ListCustomersSegmentFirstPurchase ListCustomersSegment = "first_purchase"
-	ListCustomersSegmentLapsed        ListCustomersSegment = "lapsed"
-	ListCustomersSegmentProspect      ListCustomersSegment = "prospect"
+	ListCustomersSegmentCommon     ListCustomersSegment = "common"
+	ListCustomersSegmentLapsed     ListCustomersSegment = "lapsed"
+	ListCustomersSegmentFrequent   ListCustomersSegment = "frequent"
+	ListCustomersSegmentBigSpender ListCustomersSegment = "big_spender"
+	ListCustomersSegmentProspect   ListCustomersSegment = "prospect"
 )
 
 // AllValues returns all ListCustomersSegment values.
 func (ListCustomersSegment) AllValues() []ListCustomersSegment {
 	return []ListCustomersSegment{
-		ListCustomersSegmentRegular,
-		ListCustomersSegmentFirstPurchase,
+		ListCustomersSegmentCommon,
 		ListCustomersSegmentLapsed,
+		ListCustomersSegmentFrequent,
+		ListCustomersSegmentBigSpender,
 		ListCustomersSegmentProspect,
 	}
 }
@@ -21891,11 +22689,13 @@ func (ListCustomersSegment) AllValues() []ListCustomersSegment {
 // MarshalText implements encoding.TextMarshaler.
 func (s ListCustomersSegment) MarshalText() ([]byte, error) {
 	switch s {
-	case ListCustomersSegmentRegular:
-		return []byte(s), nil
-	case ListCustomersSegmentFirstPurchase:
+	case ListCustomersSegmentCommon:
 		return []byte(s), nil
 	case ListCustomersSegmentLapsed:
+		return []byte(s), nil
+	case ListCustomersSegmentFrequent:
+		return []byte(s), nil
+	case ListCustomersSegmentBigSpender:
 		return []byte(s), nil
 	case ListCustomersSegmentProspect:
 		return []byte(s), nil
@@ -21907,14 +22707,17 @@ func (s ListCustomersSegment) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *ListCustomersSegment) UnmarshalText(data []byte) error {
 	switch ListCustomersSegment(data) {
-	case ListCustomersSegmentRegular:
-		*s = ListCustomersSegmentRegular
-		return nil
-	case ListCustomersSegmentFirstPurchase:
-		*s = ListCustomersSegmentFirstPurchase
+	case ListCustomersSegmentCommon:
+		*s = ListCustomersSegmentCommon
 		return nil
 	case ListCustomersSegmentLapsed:
 		*s = ListCustomersSegmentLapsed
+		return nil
+	case ListCustomersSegmentFrequent:
+		*s = ListCustomersSegmentFrequent
+		return nil
+	case ListCustomersSegmentBigSpender:
+		*s = ListCustomersSegmentBigSpender
 		return nil
 	case ListCustomersSegmentProspect:
 		*s = ListCustomersSegmentProspect
@@ -24516,6 +25319,51 @@ func (s *MessageSendStatus) UnmarshalText(data []byte) error {
 }
 
 type Money int64
+
+// NewNilInt32 returns new NilInt32 with value set to v.
+func NewNilInt32(v int32) NilInt32 {
+	return NilInt32{
+		Value: v,
+	}
+}
+
+// NilInt32 is nullable int32.
+type NilInt32 struct {
+	Value int32
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilInt32) SetTo(v int32) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilInt32) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilInt32) SetToNull() {
+	o.Null = true
+	var v int32
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilInt32) Get() (v int32, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilInt32) Or(d int32) int32 {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
 
 // NewNilInt64 returns new NilInt64 with value set to v.
 func NewNilInt64(v int64) NilInt64 {
@@ -31986,10 +32834,13 @@ type Order struct {
 	CancelledAt       OptDateTime           `json:"cancelledAt"`
 	CancelReason      OptCancelReason       `json:"cancelReason"`
 	CancelNote        OptString             `json:"cancelNote"`
-	DuplicateSuspect  OptBool               `json:"duplicateSuspect"`
-	EditScope         OptEditScope          `json:"editScope"`
-	ReplacedReturnId  OptUUID               `json:"replacedReturnId"`
-	Returns           []ReturnSummary       `json:"returns"`
+	// Đơn hủy qua hãng (đang yêu cầu hủy, hãng xác nhận) — màn hiện HVC hủy;
+	// cancelReason vẫn là lý do nhân viên chọn. Chỉ getOrder điền (Task 593).
+	CancelledViaCarrier OptBool         `json:"cancelledViaCarrier"`
+	DuplicateSuspect    OptBool         `json:"duplicateSuspect"`
+	EditScope           OptEditScope    `json:"editScope"`
+	ReplacedReturnId    OptUUID         `json:"replacedReturnId"`
+	Returns             []ReturnSummary `json:"returns"`
 }
 
 // GetID returns the value of ID.
@@ -32190,6 +33041,11 @@ func (s *Order) GetCancelReason() OptCancelReason {
 // GetCancelNote returns the value of CancelNote.
 func (s *Order) GetCancelNote() OptString {
 	return s.CancelNote
+}
+
+// GetCancelledViaCarrier returns the value of CancelledViaCarrier.
+func (s *Order) GetCancelledViaCarrier() OptBool {
+	return s.CancelledViaCarrier
 }
 
 // GetDuplicateSuspect returns the value of DuplicateSuspect.
@@ -32410,6 +33266,11 @@ func (s *Order) SetCancelReason(val OptCancelReason) {
 // SetCancelNote sets the value of CancelNote.
 func (s *Order) SetCancelNote(val OptString) {
 	s.CancelNote = val
+}
+
+// SetCancelledViaCarrier sets the value of CancelledViaCarrier.
+func (s *Order) SetCancelledViaCarrier(val OptBool) {
+	s.CancelledViaCarrier = val
 }
 
 // SetDuplicateSuspect sets the value of DuplicateSuspect.
@@ -32787,6 +33648,9 @@ type OrderItem struct {
 	LineDiscount OptMoney `json:"lineDiscount"`
 	// Phần giảm cấp đơn và mã chia về dòng (M2 thêm).
 	AllocatedOrderDiscount OptMoney `json:"allocatedOrderDiscount"`
+	// Ảnh món của dòng (ảnh cùng màu với biến thể, không có thì ảnh đầu của
+	// mẫu); chỉ getOrder điền, dòng không có ảnh thì bỏ (Task 593).
+	Thumbnail OptProductCover `json:"thumbnail"`
 }
 
 // GetID returns the value of ID.
@@ -32839,6 +33703,11 @@ func (s *OrderItem) GetAllocatedOrderDiscount() OptMoney {
 	return s.AllocatedOrderDiscount
 }
 
+// GetThumbnail returns the value of Thumbnail.
+func (s *OrderItem) GetThumbnail() OptProductCover {
+	return s.Thumbnail
+}
+
 // SetID sets the value of ID.
 func (s *OrderItem) SetID(val uuid.UUID) {
 	s.ID = val
@@ -32887,6 +33756,11 @@ func (s *OrderItem) SetLineDiscount(val OptMoney) {
 // SetAllocatedOrderDiscount sets the value of AllocatedOrderDiscount.
 func (s *OrderItem) SetAllocatedOrderDiscount(val OptMoney) {
 	s.AllocatedOrderDiscount = val
+}
+
+// SetThumbnail sets the value of Thumbnail.
+func (s *OrderItem) SetThumbnail(val OptProductCover) {
+	s.Thumbnail = val
 }
 
 // Nhãn gộp của đơn (internal/queries/orderview, Task M2-08; sending từ M3 Task M3-28), đúng
@@ -33100,18 +33974,25 @@ type OrderListItem struct {
 	Status        OrderStatus      `json:"status"`
 	PendingReason OptPendingReason `json:"pendingReason"`
 	CancelReason  OptCancelReason  `json:"cancelReason"`
+	// Đơn hủy qua hãng — màn hiện HVC hủy (Task 593).
+	CancelledViaCarrier OptBool `json:"cancelledViaCarrier"`
 	// Gốc của khách.
-	CustomerId       uuid.UUID `json:"customerId"`
-	CustomerName     string    `json:"customerName"`
-	ShipPhone        OptString `json:"shipPhone"`
-	GrandTotal       Money     `json:"grandTotal"`
-	CodAmount        Money     `json:"codAmount"`
-	ItemCount        int32     `json:"itemCount"`
-	Channel          OptString `json:"channel"`
-	TrafficSourceId  OptUUID   `json:"trafficSourceId"`
-	CareBy           OptActor  `json:"careBy"`
-	CreatedAt        time.Time `json:"createdAt"`
-	DuplicateSuspect bool      `json:"duplicateSuspect"`
+	CustomerId   uuid.UUID `json:"customerId"`
+	CustomerName string    `json:"customerName"`
+	// Số đơn giao xong của khách gốc (số M2); màn hiện Nhận d/n với n = giao xong +
+	// hoàn (Task 593).
+	CustomerDeliveredCount OptInt32 `json:"customerDeliveredCount"`
+	// Số đơn hoàn của khách gốc (số M2, Task 593).
+	CustomerReturnedCount OptInt32  `json:"customerReturnedCount"`
+	ShipPhone             OptString `json:"shipPhone"`
+	GrandTotal            Money     `json:"grandTotal"`
+	CodAmount             Money     `json:"codAmount"`
+	ItemCount             int32     `json:"itemCount"`
+	Channel               OptString `json:"channel"`
+	TrafficSourceId       OptUUID   `json:"trafficSourceId"`
+	CareBy                OptActor  `json:"careBy"`
+	CreatedAt             time.Time `json:"createdAt"`
+	DuplicateSuspect      bool      `json:"duplicateSuspect"`
 	// Trạng thái đóng gói (Task M3-45).
 	PackingStatus OptOrderListItemPackingStatus `json:"packingStatus"`
 	Shipment      OptOrderShipmentSummary       `json:"shipment"`
@@ -33153,6 +34034,11 @@ func (s *OrderListItem) GetCancelReason() OptCancelReason {
 	return s.CancelReason
 }
 
+// GetCancelledViaCarrier returns the value of CancelledViaCarrier.
+func (s *OrderListItem) GetCancelledViaCarrier() OptBool {
+	return s.CancelledViaCarrier
+}
+
 // GetCustomerId returns the value of CustomerId.
 func (s *OrderListItem) GetCustomerId() uuid.UUID {
 	return s.CustomerId
@@ -33161,6 +34047,16 @@ func (s *OrderListItem) GetCustomerId() uuid.UUID {
 // GetCustomerName returns the value of CustomerName.
 func (s *OrderListItem) GetCustomerName() string {
 	return s.CustomerName
+}
+
+// GetCustomerDeliveredCount returns the value of CustomerDeliveredCount.
+func (s *OrderListItem) GetCustomerDeliveredCount() OptInt32 {
+	return s.CustomerDeliveredCount
+}
+
+// GetCustomerReturnedCount returns the value of CustomerReturnedCount.
+func (s *OrderListItem) GetCustomerReturnedCount() OptInt32 {
+	return s.CustomerReturnedCount
 }
 
 // GetShipPhone returns the value of ShipPhone.
@@ -33263,6 +34159,11 @@ func (s *OrderListItem) SetCancelReason(val OptCancelReason) {
 	s.CancelReason = val
 }
 
+// SetCancelledViaCarrier sets the value of CancelledViaCarrier.
+func (s *OrderListItem) SetCancelledViaCarrier(val OptBool) {
+	s.CancelledViaCarrier = val
+}
+
 // SetCustomerId sets the value of CustomerId.
 func (s *OrderListItem) SetCustomerId(val uuid.UUID) {
 	s.CustomerId = val
@@ -33271,6 +34172,16 @@ func (s *OrderListItem) SetCustomerId(val uuid.UUID) {
 // SetCustomerName sets the value of CustomerName.
 func (s *OrderListItem) SetCustomerName(val string) {
 	s.CustomerName = val
+}
+
+// SetCustomerDeliveredCount sets the value of CustomerDeliveredCount.
+func (s *OrderListItem) SetCustomerDeliveredCount(val OptInt32) {
+	s.CustomerDeliveredCount = val
+}
+
+// SetCustomerReturnedCount sets the value of CustomerReturnedCount.
+func (s *OrderListItem) SetCustomerReturnedCount(val OptInt32) {
+	s.CustomerReturnedCount = val
 }
 
 // SetShipPhone sets the value of ShipPhone.
@@ -49681,6 +50592,222 @@ func (s *UnpublishProductsResult) SetUnpublished(val []uuid.UUID) {
 
 func (*UnpublishProductsResult) unpublishProductsRes() {}
 
+// Ref: #/components/schemas/UpdateAutoDispatchSettingsRequest
+type UpdateAutoDispatchSettingsRequest struct {
+	// Công tắc toàn shop (nút tắt khẩn cấp).
+	Enabled bool `json:"enabled"`
+	// Chạy thử bóng, chỉ ghi quyết định, không gửi.
+	Shadow bool `json:"shadow"`
+	// Bật tự gửi theo hãng (khóa viettelpost).
+	Carriers UpdateAutoDispatchSettingsRequestCarriers `json:"carriers"`
+	// Bật tự gửi theo kênh (khóa web).
+	Channels UpdateAutoDispatchSettingsRequestChannels `json:"channels"`
+	// Giữ đơn trước khi chấm luật, 30–60 phút.
+	HoldMinutes int32 `json:"holdMinutes"`
+	// Giữ đơn đã trả trước đủ, 5 đến holdMinutes.
+	PrepaidHoldMinutes int32 `json:"prepaidHoldMinutes"`
+	// Chu kỳ lô gửi, 10–120 phút.
+	BatchEveryMinutes int32 `json:"batchEveryMinutes"`
+	// Đầu khung giờ làm, phút từ 00:00 giờ Việt Nam.
+	WorkStartMinute int32 `json:"workStartMinute"`
+	// Cuối khung giờ làm, phút từ 00:00 giờ Việt Nam.
+	WorkEndMinute int32 `json:"workEndMinute"`
+	WorkOnSunday  bool  `json:"workOnSunday"`
+	// Giờ chốt (phút từ 00:00) trong khung giờ làm; null = tắt lô cuối.
+	CutoffMinute NilInt32 `json:"cutoffMinute"`
+	BlockTags    []string `json:"blockTags"`
+	TrustTags    []string `json:"trustTags"`
+	// Cài đặt từng luật theo mã (đủ mọi mã của catalog).
+	Rules   UpdateAutoDispatchSettingsRequestRules `json:"rules"`
+	Version int64                                  `json:"version"`
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *UpdateAutoDispatchSettingsRequest) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetShadow returns the value of Shadow.
+func (s *UpdateAutoDispatchSettingsRequest) GetShadow() bool {
+	return s.Shadow
+}
+
+// GetCarriers returns the value of Carriers.
+func (s *UpdateAutoDispatchSettingsRequest) GetCarriers() UpdateAutoDispatchSettingsRequestCarriers {
+	return s.Carriers
+}
+
+// GetChannels returns the value of Channels.
+func (s *UpdateAutoDispatchSettingsRequest) GetChannels() UpdateAutoDispatchSettingsRequestChannels {
+	return s.Channels
+}
+
+// GetHoldMinutes returns the value of HoldMinutes.
+func (s *UpdateAutoDispatchSettingsRequest) GetHoldMinutes() int32 {
+	return s.HoldMinutes
+}
+
+// GetPrepaidHoldMinutes returns the value of PrepaidHoldMinutes.
+func (s *UpdateAutoDispatchSettingsRequest) GetPrepaidHoldMinutes() int32 {
+	return s.PrepaidHoldMinutes
+}
+
+// GetBatchEveryMinutes returns the value of BatchEveryMinutes.
+func (s *UpdateAutoDispatchSettingsRequest) GetBatchEveryMinutes() int32 {
+	return s.BatchEveryMinutes
+}
+
+// GetWorkStartMinute returns the value of WorkStartMinute.
+func (s *UpdateAutoDispatchSettingsRequest) GetWorkStartMinute() int32 {
+	return s.WorkStartMinute
+}
+
+// GetWorkEndMinute returns the value of WorkEndMinute.
+func (s *UpdateAutoDispatchSettingsRequest) GetWorkEndMinute() int32 {
+	return s.WorkEndMinute
+}
+
+// GetWorkOnSunday returns the value of WorkOnSunday.
+func (s *UpdateAutoDispatchSettingsRequest) GetWorkOnSunday() bool {
+	return s.WorkOnSunday
+}
+
+// GetCutoffMinute returns the value of CutoffMinute.
+func (s *UpdateAutoDispatchSettingsRequest) GetCutoffMinute() NilInt32 {
+	return s.CutoffMinute
+}
+
+// GetBlockTags returns the value of BlockTags.
+func (s *UpdateAutoDispatchSettingsRequest) GetBlockTags() []string {
+	return s.BlockTags
+}
+
+// GetTrustTags returns the value of TrustTags.
+func (s *UpdateAutoDispatchSettingsRequest) GetTrustTags() []string {
+	return s.TrustTags
+}
+
+// GetRules returns the value of Rules.
+func (s *UpdateAutoDispatchSettingsRequest) GetRules() UpdateAutoDispatchSettingsRequestRules {
+	return s.Rules
+}
+
+// GetVersion returns the value of Version.
+func (s *UpdateAutoDispatchSettingsRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *UpdateAutoDispatchSettingsRequest) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetShadow sets the value of Shadow.
+func (s *UpdateAutoDispatchSettingsRequest) SetShadow(val bool) {
+	s.Shadow = val
+}
+
+// SetCarriers sets the value of Carriers.
+func (s *UpdateAutoDispatchSettingsRequest) SetCarriers(val UpdateAutoDispatchSettingsRequestCarriers) {
+	s.Carriers = val
+}
+
+// SetChannels sets the value of Channels.
+func (s *UpdateAutoDispatchSettingsRequest) SetChannels(val UpdateAutoDispatchSettingsRequestChannels) {
+	s.Channels = val
+}
+
+// SetHoldMinutes sets the value of HoldMinutes.
+func (s *UpdateAutoDispatchSettingsRequest) SetHoldMinutes(val int32) {
+	s.HoldMinutes = val
+}
+
+// SetPrepaidHoldMinutes sets the value of PrepaidHoldMinutes.
+func (s *UpdateAutoDispatchSettingsRequest) SetPrepaidHoldMinutes(val int32) {
+	s.PrepaidHoldMinutes = val
+}
+
+// SetBatchEveryMinutes sets the value of BatchEveryMinutes.
+func (s *UpdateAutoDispatchSettingsRequest) SetBatchEveryMinutes(val int32) {
+	s.BatchEveryMinutes = val
+}
+
+// SetWorkStartMinute sets the value of WorkStartMinute.
+func (s *UpdateAutoDispatchSettingsRequest) SetWorkStartMinute(val int32) {
+	s.WorkStartMinute = val
+}
+
+// SetWorkEndMinute sets the value of WorkEndMinute.
+func (s *UpdateAutoDispatchSettingsRequest) SetWorkEndMinute(val int32) {
+	s.WorkEndMinute = val
+}
+
+// SetWorkOnSunday sets the value of WorkOnSunday.
+func (s *UpdateAutoDispatchSettingsRequest) SetWorkOnSunday(val bool) {
+	s.WorkOnSunday = val
+}
+
+// SetCutoffMinute sets the value of CutoffMinute.
+func (s *UpdateAutoDispatchSettingsRequest) SetCutoffMinute(val NilInt32) {
+	s.CutoffMinute = val
+}
+
+// SetBlockTags sets the value of BlockTags.
+func (s *UpdateAutoDispatchSettingsRequest) SetBlockTags(val []string) {
+	s.BlockTags = val
+}
+
+// SetTrustTags sets the value of TrustTags.
+func (s *UpdateAutoDispatchSettingsRequest) SetTrustTags(val []string) {
+	s.TrustTags = val
+}
+
+// SetRules sets the value of Rules.
+func (s *UpdateAutoDispatchSettingsRequest) SetRules(val UpdateAutoDispatchSettingsRequestRules) {
+	s.Rules = val
+}
+
+// SetVersion sets the value of Version.
+func (s *UpdateAutoDispatchSettingsRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// Bật tự gửi theo hãng (khóa viettelpost).
+type UpdateAutoDispatchSettingsRequestCarriers map[string]bool
+
+func (s *UpdateAutoDispatchSettingsRequestCarriers) init() UpdateAutoDispatchSettingsRequestCarriers {
+	m := *s
+	if m == nil {
+		m = map[string]bool{}
+		*s = m
+	}
+	return m
+}
+
+// Bật tự gửi theo kênh (khóa web).
+type UpdateAutoDispatchSettingsRequestChannels map[string]bool
+
+func (s *UpdateAutoDispatchSettingsRequestChannels) init() UpdateAutoDispatchSettingsRequestChannels {
+	m := *s
+	if m == nil {
+		m = map[string]bool{}
+		*s = m
+	}
+	return m
+}
+
+// Cài đặt từng luật theo mã (đủ mọi mã của catalog).
+type UpdateAutoDispatchSettingsRequestRules map[string]AutoDispatchRule
+
+func (s *UpdateAutoDispatchSettingsRequestRules) init() UpdateAutoDispatchSettingsRequestRules {
+	m := *s
+	if m == nil {
+		m = map[string]AutoDispatchRule{}
+		*s = m
+	}
+	return m
+}
+
 // Ref: #/components/schemas/UpdateAutomationRuleRequest
 type UpdateAutomationRuleRequest struct {
 	Enabled         bool                 `json:"enabled"`
@@ -50214,6 +51341,55 @@ func (s *UpdateCustomerRequest) SetBirthday(val OptDate) {
 // SetClearBirthday sets the value of ClearBirthday.
 func (s *UpdateCustomerRequest) SetClearBirthday(val OptBool) {
 	s.ClearBirthday = val
+}
+
+// Ghi cả bộ; ngoài khoảng → 422 setting_out_of_range, version cũ → 409 version_conflict.
+// Ref: #/components/schemas/UpdateCustomerSegmentSettingsRequest
+type UpdateCustomerSegmentSettingsRequest struct {
+	FrequentMinDelivered int32 `json:"frequentMinDelivered"`
+	BigSpendMin          int64 `json:"bigSpendMin"`
+	LapsedDays           int32 `json:"lapsedDays"`
+	Version              int64 `json:"version"`
+}
+
+// GetFrequentMinDelivered returns the value of FrequentMinDelivered.
+func (s *UpdateCustomerSegmentSettingsRequest) GetFrequentMinDelivered() int32 {
+	return s.FrequentMinDelivered
+}
+
+// GetBigSpendMin returns the value of BigSpendMin.
+func (s *UpdateCustomerSegmentSettingsRequest) GetBigSpendMin() int64 {
+	return s.BigSpendMin
+}
+
+// GetLapsedDays returns the value of LapsedDays.
+func (s *UpdateCustomerSegmentSettingsRequest) GetLapsedDays() int32 {
+	return s.LapsedDays
+}
+
+// GetVersion returns the value of Version.
+func (s *UpdateCustomerSegmentSettingsRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetFrequentMinDelivered sets the value of FrequentMinDelivered.
+func (s *UpdateCustomerSegmentSettingsRequest) SetFrequentMinDelivered(val int32) {
+	s.FrequentMinDelivered = val
+}
+
+// SetBigSpendMin sets the value of BigSpendMin.
+func (s *UpdateCustomerSegmentSettingsRequest) SetBigSpendMin(val int64) {
+	s.BigSpendMin = val
+}
+
+// SetLapsedDays sets the value of LapsedDays.
+func (s *UpdateCustomerSegmentSettingsRequest) SetLapsedDays(val int32) {
+	s.LapsedDays = val
+}
+
+// SetVersion sets the value of Version.
+func (s *UpdateCustomerSegmentSettingsRequest) SetVersion(val int64) {
+	s.Version = val
 }
 
 // Ref: #/components/schemas/UpdateCustomerTagRequest

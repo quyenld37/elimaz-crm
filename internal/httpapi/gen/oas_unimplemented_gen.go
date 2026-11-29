@@ -436,8 +436,8 @@ func (UnimplementedHandler) CountCoupons(ctx context.Context) (r CountCouponsRes
 
 // CountCustomers implements countCustomers operation.
 //
-// Số khách gốc theo nhóm dựng sẵn (khách quen, mua lần đầu, lâu chưa mua, tiềm
-// năng) và theo nhãn (Task 576, HV19).
+// Số khách gốc theo nhóm dựng sẵn (phổ thông, lâu không mua, mua thường xuyên, mua
+// nhiều, tiềm năng) và theo nhãn; ngưỡng đang dùng (Task 576, 573, HV19).
 //
 // GET /api/v1/customers/counts
 func (UnimplementedHandler) CountCustomers(ctx context.Context) (r CountCustomersRes, _ error) {
@@ -1025,6 +1025,16 @@ func (UnimplementedHandler) GetAttachmentUrl(ctx context.Context, params GetAtta
 	return r, ht.ErrNotImplemented
 }
 
+// GetAutoDispatchSettings implements getAutoDispatchSettings operation.
+//
+// Cài đặt tự gửi hãng của shop kèm danh mục luật; chưa lưu → mặc định (TẮT,
+// chạy bóng), version 0 (Task 580).
+//
+// GET /api/v1/fulfillment-auto-dispatch/settings
+func (UnimplementedHandler) GetAutoDispatchSettings(ctx context.Context) (r GetAutoDispatchSettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetBanners implements getBanners operation.
 //
 // Danh sách banner trang chủ theo thứ tự hiện, kèm revision, trạng thái hiện/ẩn (lý
@@ -1186,6 +1196,15 @@ func (UnimplementedHandler) GetCustomerImport(ctx context.Context, params GetCus
 //
 // GET /api/v1/customer-imports/template
 func (UnimplementedHandler) GetCustomerImportTemplate(ctx context.Context) (r GetCustomerImportTemplateRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetCustomerSegmentSettings implements getCustomerSegmentSettings operation.
+//
+// Ngưỡng nhóm khách của shop; chưa lưu thì mặc định, version 0 (Task 573, HV19).
+//
+// GET /api/v1/customer-segment-settings
+func (UnimplementedHandler) GetCustomerSegmentSettings(ctx context.Context) (r GetCustomerSegmentSettingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1831,6 +1850,15 @@ func (UnimplementedHandler) ListAuditLogs(ctx context.Context, params ListAuditL
 	return r, ht.ErrNotImplemented
 }
 
+// ListAutoDispatchChanges implements listAutoDispatchChanges operation.
+//
+// Nhật ký đổi cài đặt tự gửi, mới nhất trước (Task 580).
+//
+// GET /api/v1/fulfillment-auto-dispatch/changes
+func (UnimplementedHandler) ListAutoDispatchChanges(ctx context.Context, params ListAutoDispatchChangesParams) (r ListAutoDispatchChangesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListAutomationRules implements listAutomationRules operation.
 //
 // Bốn quy tắc tự động của Page (loại chưa cấu hình trả mặc định, enabled =
@@ -1900,6 +1928,16 @@ func (UnimplementedHandler) ListCampaignTargets(ctx context.Context, params List
 //
 // GET /api/v1/carrier-accounts
 func (UnimplementedHandler) ListCarrierAccounts(ctx context.Context, params ListCarrierAccountsParams) (r ListCarrierAccountsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListCarrierCancelledShipments implements listCarrierCancelledShipments operation.
+//
+// Vận đơn bị hãng hủy ("HVC hủy đơn"), mới nhất trước; lọc theo phạm vi kho
+// (Task 571).
+//
+// GET /api/v1/shipments/carrier-cancelled
+func (UnimplementedHandler) ListCarrierCancelledShipments(ctx context.Context, params ListCarrierCancelledShipmentsParams) (r ListCarrierCancelledShipmentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3432,6 +3470,18 @@ func (UnimplementedHandler) UnpublishProducts(ctx context.Context, req *Unpublis
 	return r, ht.ErrNotImplemented
 }
 
+// UpdateAutoDispatchSettings implements updateAutoDispatchSettings operation.
+//
+// Mỗi lần đổi ghi nhật ký (ai, khi nào, trường đổi cũ/mới) và audit. Không
+// trường nào đổi → không ghi gì, trả version hiện tại. Chuyển sang gửi thật
+// (enabled và shadow=false, từ trạng thái chưa như vậy) cần thêm quyền
+// fulfillment.auto_dispatch.go_live (chỉ Chủ), không đủ quyền → 403 forbidden.
+//
+// PUT /api/v1/fulfillment-auto-dispatch/settings
+func (UnimplementedHandler) UpdateAutoDispatchSettings(ctx context.Context, req *UpdateAutoDispatchSettingsRequest, params UpdateAutoDispatchSettingsParams) (r UpdateAutoDispatchSettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // UpdateAutomationRule implements updateAutomationRule operation.
 //
 // Từ M7 (Task 267) bật quy tắc khi Page còn read_only → 409 page_read_only; tắt vẫn
@@ -3497,6 +3547,16 @@ func (UnimplementedHandler) UpdateCustomer(ctx context.Context, req *UpdateCusto
 //
 // PATCH /api/v1/customers/{id}/addresses/{addressId}
 func (UnimplementedHandler) UpdateCustomerAddress(ctx context.Context, req *UpdateCustomerAddressRequest, params UpdateCustomerAddressParams) (r UpdateCustomerAddressRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateCustomerSegmentSettings implements updateCustomerSegmentSettings operation.
+//
+// Ghi ngưỡng nhóm khách khi version còn khớp (sai → 409 version_conflict); ngoài khoảng
+// → 422 setting_out_of_range (Task 573).
+//
+// PUT /api/v1/customer-segment-settings
+func (UnimplementedHandler) UpdateCustomerSegmentSettings(ctx context.Context, req *UpdateCustomerSegmentSettingsRequest, params UpdateCustomerSegmentSettingsParams) (r UpdateCustomerSegmentSettingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
