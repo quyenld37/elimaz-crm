@@ -379,3 +379,75 @@ trông như còn sống.
   phần sau 27 phút; chưa phân loại từng cái — đo lại khi `HIGH_RISK_DIRS` có M4).
 - Danh sách lượt 1 (222 đột biến sống) và lý do từng cái theo từng agent viết test: tóm tắt trong bảng "Test thêm" ở trên;
   bản đầy đủ không giữ trong repo (log run của GitHub Actions giữ 90 ngày, số run ghi ở `docs/tasks/task-182.md`).
+
+## Lần chạy M3 — 29/11/2026 (Task 140, M3-49)
+
+Vùng cao M3 theo dòng "Vùng rủi ro cao của M3" của kế hoạch M3: `fulfillment/internal/{shipstate,create,cancel,
+correction}`, `fulfillment/apply_{run,effects,public}.go`, `cash/**`, phần M3 của `order` (`shipping.go`, `partial.go`,
+`returns_qty.go`), `inventory` (`transit_m3.go`, `loss.go`), `platform/commands/manual.go`. Cách chạy như M4 (bộ chạy
+tạm `tests/mutationrun/<nhóm>` trên GitHub Actions `ubuntu-24.04`, `--workers 4 --timeout-coefficient 10`, hạn 27
+phút mỗi nhóm, không commit; `docs/tasks/task-140.md`, QĐ-140-1). Khác M4: gói lớn chỉ chạy test của đúng tệp
+(`GOFLAGS=-run=<mẫu>`), vì một lượt test cả gói `cash` mất vài phút mỗi đột biến (lượt 1 chạy cả gói: 27 phút chỉ được
+5 đột biến) — dòng chỉ test ngoài mẫu phủ thành "không phủ", không tính vào hiệu quả.
+
+Lượt 1: 14 nhóm (run 46195798199…46195833964), lượt 2: gói `cash` gốc theo tệp (run 46198779783…46199020695).
+"Sau test thêm": đột biến còn sống bị test mới `TestMutM3_*` giết, kiểm từng cái bằng `go test -overlay` (bản có đột
+biến → FAIL, mã thật → PASS); chưa chạy lại gremlins.
+
+| Gói (tệp) | Bị giết / sống / không phủ | Hiệu quả | Sau test thêm |
+|---|---|---|---|
+| `fulfillment/internal/shipstate` | 17 / 0 / 0 | 100% | — |
+| `fulfillment/internal/create` | 23 / 0 / 0 | 100% | — |
+| `fulfillment/internal/cancel` | 12 / 0 / 1 | 100% | — |
+| `fulfillment/internal/correction` | 18 / 0 / 1 | 100% | — |
+| `fulfillment` (`apply_run.go`; nhóm dừng ở 27 phút sau 42 đột biến) | 36 / 6 / — | 85,71% | 39 / 3 = 92,86% |
+| `fulfillment` (`apply_effects.go`, `apply_public.go`) | 19 / 2 / 20 | 90,48% | 20 / 1 = 95,24% |
+| `cash` gốc (lượt 2, theo tệp; `payments.go`, `area_*` dừng ở 27 phút: 8 và 6 + 2 đột biến đã chạy) | 109 / 5 / 71 | 95,61% | — |
+| `cash/internal/statement` | 125 / 20 / 39 | 86,21% | 139 / 6 = 95,86% |
+| `cash/internal/reconcile` | 50 / 9 / 5 | 84,75% | 56 / 3 = 94,92% |
+| `cash/internal/postings` | 49 / 4 / 4 | 92,45% | 51 / 2 = 96,23% |
+| `cash/internal/adjust` | 37 / 0 / 15 | 100% | — |
+| `cash/internal/formats` | 8 / 0 / 7 | 100% | — |
+| `cash/internal/{refunds,lists}` | 0 / 0 / 73 | — (không có test riêng) | — |
+| `order` (3 tệp M3, `-run` test M3) | 76 / 5 / 25 | 93,83% | 79 / 2 = 97,53% |
+| `inventory` (`transit_m3.go`, `loss.go`, `-run` test M3) | 52 / 4 / 8 | 92,86% | 53 / 3 = 94,64% |
+| `platform/commands` (`manual.go`) | 3 / 0 / 6 | 100% | — |
+
+Ngưỡng 80% đạt ở mọi gói ngay lượt 1. `cash/internal/refunds`, `cash/internal/lists` và `cash/area_statements*.go` có
+test ở gói khác (`cash`, `cash/internal/statement`, `internal/httpapi`) nên gremlins không đo được (Việc phát hiện
+thêm của Task 140).
+
+### Test thêm (M3)
+
+| Gói | Test | Bắt gì (tóm tắt) |
+|---|---|---|
+| `cash/internal/postings` | `TestMutM3_RulesReversal` | phí đã về mà chưa có remitted → phát hiện, không đảo; collected đứng trước returned |
+| `cash/internal/reconcile` | `TestMutM3_TargetEdges`, `TestMutM3_NightlyPagingAndTwoLineUnbalanced` | đích đối chiếu của vận đơn giao một phần, sổ về 0; phân trang lô 1 dòng; bút toán hai dòng lệch |
+| `cash/internal/statement` | `TestMutM3_EntriesOtherFee`, `TestMutM3_LedgerRemittedFlag`, `TestMutM3_ParseLimitsExact`, `TestMutM3_ParseWidthAndDates` | phí khác vào carrier_fee; cờ remitted cộng dần trong lô; trần đúng bằng giới hạn; độ rộng hàng, ngày hợp lệ |
+| `inventory` | `TestMutM3_RecordLossManyVariants` | thất lạc nhiều biến thể trừ đủ từng dòng |
+| `order` | `TestMutM3_CarrierReceiveSellableLineFirst`, `TestMutM3_DeliverPartialZeroQty` | nhận hàng hoàn: dòng bán được đứng trước không làm bỏ dòng hỏng; giao một phần số 0 → `ErrInvalidInput` |
+| `fulfillment` | `TestMutM3_CarrierReversalNotAppliedNoAlert`, `TestMutM3_ApplyKeyLimitActorRawStatus` | đảo giao không áp → không cảnh báo; khóa sự kiện đúng 200 ký tự; người làm `carrier`; `raw_status` |
+
+Thêm từ review độc lập (cũng giết đột biến cùng vùng): `TestDecide_Edges` (3 ca), `TestCancel_PendingThenTrack` (ca
+"hãng giao luôn"), `TestConfirm_DuplicateBeforeDelivered`, `TestImport_DuplicateRejected` (ca người bán khác),
+`TestPartialDelivery_TD09` (nguồn, người ghi).
+
+### Đột biến còn sống và vì sao chấp nhận (M3)
+
+- **Tương đương:** `postings/rules.go:134` (`break`/`continue` khi đã chặn, vòng sau không làm gì);
+  `reconcile/nightly.go:90` (`>` → `>=`: bằng 2000 thì gán lại 2000); `apply_run.go:243`, `262` (Decide chỉ đọc
+  `PickedUpAt.Valid`; sự kiện trong lô đã xếp tăng dần); `statement/parse.go:330` ×2 (tệp ≤ 10 MiB nên số dòng < 2^31);
+  `order/returns_qty.go:154` ×2 (số đã chặn âm, ≤ 10.000: tổng không tràn); `inventory/transit_m3.go:226` (`>` → `>=`:
+  khóa danh sách rỗng không làm gì); `statement/confirm.go:150` (một lô một transaction).
+- **Chỉ đổi hiệu năng, thứ tự, hay nhánh không dựng được:** `reconcile/nightly.go:90` (`<=`: chỉ đổi cỡ trang),
+  `nightly.go:96` (kỳ đã chạy: `ON CONFLICT` trả cùng `RunID`); `statement/parse_command.go:150` (lô rỗng),
+  `parse_command.go:95` (lệnh không tenant); `statement/confirm.go:166` (trường không ai đọc); `postings/rules.go:213`
+  (phần tử đầu luôn là `expected`); `apply_run.go:60` (Service nối thiếu dây); `inventory/transit_m3.go:91` (thứ tự
+  áp, khóa); `order/returns_qty.go:225` (bị `TestCarrierReturn_ReleasesCoupon` giết — test này ngoài mẫu `-run`);
+  `cash/refunds.go:110` ×2 (chỉ số trong câu lỗi).
+- **Khoảng trống thật, chấp nhận ở M3** (ghi để lần sau viết test): `fulfillment/apply_effects.go:150` (vận đơn có ≥ 2
+  việc gọi lại mở: báo hiệu cho việc thứ hai trở đi — test hai lần giao thất bại rồi giao được, đếm 2 tín hiệu
+  `callback_task.changed`); `inventory/transit_m3.go:226` (`>` → `<=`: bỏ khóa số dư khi hai lần đảo cùng `ref` chạy song
+  song — cần test hai transaction xen nhau chờ theo `pg_locks`); `cash/refunds.go:150` (`!done || total > 0`),
+  `refunds.go:218` (con trỏ trang khi số dòng đúng bằng `limit`), `cash/consumer.go:156` (cảnh báo
+  `remitted_then_returned` chỉ khi phát hiện mới) — lượt 2, chưa phân tích từng cái.

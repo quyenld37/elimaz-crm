@@ -55,9 +55,10 @@ type Verdict struct {
 }
 
 // Classify xếp một dòng theo thứ tự (kế hoạch M3-32): không có vận đơn → external (TI06); COD 0 mà phí (fee + other)
-// khác 0 → fee_only; vận đơn chưa giao xong (hay giao một phần) mà dòng có COD → amount_mismatch; carrier_holding 0
-// mà đã có remitted → duplicate; COD = carrier_holding → matched; khác → amount_mismatch. holding, remitted là trạng
-// thái sổ hiện tại của vận đơn (đã cộng các dòng trước của cùng lô).
+// khác 0 → fee_only; đã có remitted mà carrier_holding không còn dương (0, hay âm vì hãng chuyển tiền trước tin "đã
+// giao" — Task 140, review độc lập M3) → duplicate; vận đơn chưa giao xong (hay giao một phần) mà dòng có COD →
+// amount_mismatch; COD = carrier_holding → matched; khác → amount_mismatch. holding, remitted là trạng thái sổ hiện
+// tại của vận đơn (đã cộng các dòng trước của cùng lô).
 func Classify(f Fact, holding int64, remitted bool) Verdict {
 	if f.ShipmentID == nil {
 		return Verdict{Status: MatchExternal}
@@ -67,10 +68,10 @@ func Classify(f Fact, holding int64, remitted bool) Verdict {
 	switch {
 	case f.COD == 0 && f.Fee+f.OtherFee != 0:
 		v.Status = MatchFeeOnly
+	case holding <= 0 && remitted:
+		v.Status = MatchDuplicate
 	case !f.Delivered && f.COD > 0:
 		v.Status = MatchAmountMismatch
-	case holding == 0 && remitted:
-		v.Status = MatchDuplicate
 	case f.COD == holding:
 		v.Status = MatchMatched
 	default:

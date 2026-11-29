@@ -633,6 +633,81 @@ token Page:
 - Kiểm: yêu cầu kẹt chưa xong quá 1 ngày → xem lệnh `dead` của lịch `platform.data_deletion`; sửa nguyên nhân rồi
   `retry`. Không xóa tay dòng yêu cầu (là bằng chứng đã xử lý cho Meta).
 
+## Vận chuyển và tiền COD (M3; Task M3-49)
+
+Màn "Kết nối vận chuyển" (`/settings/carriers`, quyền `fulfillment.settings.manage`), khối Vận chuyển trên đơn
+(`fulfillment.ship`), danh sách vận hành (Cần gọi lại, Đơn kẹt, Cần xem), màn kho (in nhãn, nhận hàng hoàn) và màn đối
+soát COD (`cash.*`, vai trò kế toán, chủ). **Chờ server thử của hệ mới:** hãng thật (VTP, Best, SPX) chưa chạy ở môi
+trường thử của hãng (tích hợp tạm dừng, CS-21/11-1; production hôm nay chỉ có tài khoản **nhập tay** `manual`, hãng giả
+`fake` chỉ bật ngoài production khi có `FAKECARRIER_URL`). Lệnh dưới đây đã kiểm với hãng giả `tools/fakecarrier` và test.
+
+### Cảnh báo của M3
+
+Đều mức `normal`; văn bản chỉ có mã hãng, mã vận đơn nội bộ, số lượng — không khóa API, không địa chỉ, SĐT.
+
+| Key | Nghĩa | Việc phải làm |
+|---|---|---|
+| `carrier-auth:<tài khoản>` | Hãng từ chối khóa API (kiểm kết nối hay lệnh gửi gặp lỗi xác thực); tài khoản sang `auth_failed`, không nhận vận đơn mới, **không** tự chuyển sang tài khoản khác | Lấy khóa mới ở trang hãng, "Thay khóa" (`PUT /api/v1/carrier-accounts/{id}/credentials`), rồi "Kiểm tra kết nối" (`POST …/{id}/check`) → `active`. Vận đơn đang chạy vẫn được tra khi khóa đúng lại. |
+| `stuck-shipments:<ngày>:<tenant>` | Mỗi ngày một lần khi còn vận đơn kẹt (quá ngưỡng không đổi trạng thái) | Mở danh sách "Đơn kẹt": "Đồng bộ" (`POST /api/v1/shipments/{id}/sync`); hãng không trả lời → gọi hãng, cập nhật tay (`…/manual-status`, có lý do). |
+| `stock-short:<tenant>` | Áp trạng thái hãng (giao xong) cần xuất kho nhưng phần giữ hàng không đủ; vận đơn chưa áp, sẽ thử lại | Kiểm tồn và phiếu giữ của đơn (kiểm kho, nhập bù); xong thì "Đồng bộ" lại vận đơn. Không sửa tay trạng thái để lách. |
+| `track-apply-failed:<tenant>` | Lượt tra định kỳ đọc được trạng thái nhưng áp vào vận đơn lỗi | Xem log worker theo `trace_id`, việc `dead` liên quan (`GET /api/v1/platform/jobs?status=dead`); sửa nguyên nhân rồi `retry`. |
+| `carrier-corrected:<vận đơn>` | Hãng đảo "Thành công" (hay sửa trạng thái sau khi đã giao); CRM đã đảo vận đơn, đơn, tồn | Kiểm đơn trong "Cần xem"; có tiền COD đã về thì xem cảnh báo kế tiếp. |
+| `cod-remitted-returned:<vận đơn>` | Hãng đảo giao thành công khi tiền COD **đã về shop**; không tự trừ tiền (Q-1) | Kế toán: "Cần xem" `remitted_then_returned` → điều chỉnh COD có xem trước (`POST /api/v1/cod/adjustments/preview`, rồi `…/adjustments`), lý do ghi rõ. |
+| `cod-reconcile:<lượt>` | Đối chiếu đêm sổ COD với vận đơn, bảng kê thấy lệch (số lượng) | Màn đối soát → "Lệch đối soát"; mỗi dòng: chốt bảng kê còn thiếu, điều chỉnh có xem trước, hoặc báo kỹ thuật nếu là lỗi ghi sổ. Không sửa bảng `cash.*` bằng SQL (sổ chỉ ghi thêm, trigger chặn). |
+| `stock-shortage:<phiên kiểm>` | Kiểm kho thấy mã hàng thiếu so với phần đang giữ (M1/M7) | Như mục kiểm kho; vận đơn của mã đó có thể kẹt ở `stock-short`. |
+
+Lệnh ra ngoài của M3 (`fulfillment.create_shipment`, `command.shipment.cancel`, `command.shipment.update_address`,
+`command.shipment.redeliver`, `fulfillment.refresh_status`, `command.carrier.locations`) dùng chung `in-doubt:<kind>`, `dead:<kind>`
+của M0.
+
+### Vận đơn "không rõ hãng đã tạo chưa"
+
+Lệnh tạo vận đơn hết giờ chờ hay mất kết nối sau khi gửi → vận đơn `in_doubt`; CRM tự tra hãng theo mã nội bộ (mã tham
+chiếu). Tra không ra kết quả chắc thì **không tự gửi lại** (lệnh tạo có `AutoRetryNotSent = false`).
+
+1. Nhân viên tra trang hãng theo mã nội bộ của vận đơn (mã CRM gửi hãng làm mã tham chiếu).
+2. Có vận đơn: `POST /api/v1/shipments/{id}/resolve-create` `{"result":"created","trackingCode":"<mã hãng>","reason":"…"}`.
+   Không có: `{"result":"not_created","reason":"…"}`, rồi "Gửi lại" (`…/resend`) nếu vẫn muốn gửi.
+3. Không bao giờ tạo vận đơn thứ hai trên trang hãng khi vận đơn còn `in_doubt` (mỗi đơn chỉ một vận đơn chưa hủy).
+
+### Thay khóa API của hãng
+
+Khi hãng cấp khóa mới, khóa cũ bị thu hồi hay nghi lộ: "Thay khóa" trên tài khoản (`PUT …/{id}/credentials`, khóa chỉ
+gửi lên, không bao giờ đọc ra; audit ghi tên trường `credentials`) → "Kiểm tra kết nối". Khi lộ: thu hồi khóa ở trang
+hãng trước, rồi thay. Tạm ngừng tài khoản trong lúc chờ khóa mới: `POST …/{id}/status` `{"status":"paused"}` (đơn mới
+không chọn được tài khoản này; vận đơn đang chạy vẫn tra).
+
+### Xoay khóa mã hóa trường với khóa API hãng
+
+Cùng biến `FIELD_ENC_KEYS` với M4, M7 (mục "Đổi khóa mã hóa trường" dưới): thêm khóa mới **lên đầu**, giữ khóa cũ phía
+sau. Màn "Kết nối vận chuyển" hiện tài khoản còn mang khóa cũ (`needsRewrap`); với từng tài khoản đó bấm "Thay khóa" và
+nhập lại khóa API (lấy ở trang hãng) — lần ghi mới mã hóa bằng khóa đầu. **Chưa có việc mã hóa lại hàng loạt** (Q-X3):
+chỉ bỏ khóa cũ khỏi biến khi không còn tài khoản nào `needsRewrap`. Kiểm bằng SQL (trong ngữ cảnh tenant):
+`SELECT id, name FROM fulfillment.carrier_accounts WHERE credential_key_id = '<key_id cũ>';` phải ra 0 dòng.
+
+### Đăng ký webhook ở trang hãng
+
+Mỗi tài khoản có URL riêng `https://hooks.<miền>/hooks/<hãng>/<route_key>` (hiện trên màn "Kết nối vận chuyển", trường
+`webhookUrl`). Dán URL đó vào trang cấu hình webhook của hãng (môi trường thử dùng tài khoản `sandbox`). Webhook chỉ là
+tín hiệu: CRM tra lại bằng API có xác thực, nên URL lộ không cho ai đổi trạng thái; URL không có `route_key` hay
+`route_key` lạ bị từ chối. Hãng không gửi webhook vẫn chạy: CRM tra định kỳ mỗi 10 phút (≤ 200 vận đơn/tài khoản/lượt).
+**Chờ server thử của hệ mới** cho bước đăng ký thật (CS-21/11-1).
+
+### Khi hãng ngừng API
+
+Tạm ngừng tài khoản API (`status: paused`), tạo tài khoản **nhập tay** cùng hãng (`POST /api/v1/carrier-accounts`
+`"mode":"manual"`), đặt làm mặc định của kho. Đơn mới gửi bằng tài khoản nhập tay: nhân viên tạo vận đơn trên trang hãng
+rồi nhập mã vận đơn, phí (`trackingCode`, `feeActual` của `createShipment`); trạng thái cập nhật tay (`…/manual-status`
+có lý do), tiền về qua bảng kê `elimaz_v1`. Vận đơn cũ của tài khoản API: theo dõi trên trang hãng, cập nhật tay.
+
+### Nhập bảng kê COD khi hãng đổi mẫu
+
+Định dạng của hãng không đọc được tệp mới (lỗi `parse_failed` khi nhập) → chép số sang mẫu chung **`elimaz_v1`**: dòng 1
+là tiêu đề, cột bắt buộc `ma_van_don`, `tien_cod`, `phi_van_chuyen`, `thuc_nhan`; tùy chọn `phi_khac`, `ngay_chuyen`
+(`dd/mm/yyyy`, `d/m/yyyy`, `yyyy-mm-dd`); `.xlsx` hoặc `.csv`. Nhập (`POST /api/v1/cod-statements`, định dạng
+`elimaz_v1`), xem khớp, chốt (`…/{id}/confirm`, có `version`; hai người chốt cùng lúc thì người sau nhận 409). Cùng tệp
+nhập hai lần bị từ chối (sha256). Báo kỹ thuật để thêm định dạng mới của hãng (gói `cash/internal/formats`).
+
 ## Tra log và dấu vết
 
 - Log là JSON (`log/slog`) ra stdout của container; máy chủ giữ bằng volume log của nền tảng (chốt ở staging).
@@ -668,8 +743,9 @@ biến `FIELD_ENC_KEYS` của vai trò `api` và `worker` (M3, M4 bắt buộc c
 - **Đổi khóa định kỳ hoặc khi nghi lộ:**
   1. Thêm khóa mới lên **đầu** danh sách, giữ khóa cũ phía sau; đặt cùng giá trị cho `api` và `worker`, khởi động lại
      cả hai (theo thứ tự deploy). Từ lúc này mọi lần ghi dùng khóa mới; ô cũ vẫn đọc được.
-  2. Ghi lại các ô còn dùng khóa cũ (`NeedsRewrap`): việc ghi lại do mốc sở hữu bảng cung cấp (M3 tài khoản hãng, M4
-     token Page); chạy tới khi không còn ô nào mang `key_id` cũ.
+  2. Ghi lại các ô còn dùng khóa cũ (`NeedsRewrap`): M3 tài khoản hãng — "Thay khóa" từng tài khoản `needsRewrap`
+     (mục "Xoay khóa mã hóa trường với khóa API hãng" ở trên; chưa có việc mã hóa lại hàng loạt); M4 token Page — kết nối
+     lại từng Page. Làm tới khi không còn ô nào mang `key_id` cũ.
   3. Bỏ khóa cũ khỏi danh sách, khởi động lại. Bỏ sớm hơn bước 2 thì ô cũ báo `ErrUnknownKey` (không đọc được bí mật,
      phải nhập lại từ trang của hãng hay kết nối lại Page).
 - Bản sao lưu cũ chứa bản mã bằng khóa cũ: giữ khóa cũ ngoài máy chủ (cùng chỗ với khóa sao lưu) đủ thời hạn giữ bản sao

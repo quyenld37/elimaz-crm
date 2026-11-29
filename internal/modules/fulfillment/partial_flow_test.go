@@ -122,6 +122,10 @@ func TestPartialDelivery_TD09(t *testing.T) {
 		stored.Seq != v.Version {
 		t.Fatalf("payload status_changed: %+v (seq %d, version %d)", p, stored.Seq, v.Version)
 	}
+	// Task 140 (review độc lập M3, T4): lần giao một phần do nhân viên ghi → bút toán COD mang đúng người ghi.
+	if p.Source != string(fulfillment.SrcStaff) || p.ActorID != e.actor.UserID {
+		t.Fatalf("payload status_changed: nguồn %q người %s, muốn staff %s", p.Source, p.ActorID, e.actor.UserID)
+	}
 	e.mustHandle(cash.Consumer{}, stored)
 	b := readAs(e.shipEnv, func(ctx context.Context, tx pgx.Tx) (cash.Balances, error) {
 		return cash.BalancesFor(ctx, tx, s.ID)

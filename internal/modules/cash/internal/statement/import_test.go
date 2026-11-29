@@ -240,18 +240,22 @@ func TestImport_DuplicateRejected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, try := range map[string]func() error{
-		"cùng tệp": func() error { _, err := e.importFile(file, e.shop.Account, ""); return err },
-		"đổi tên tệp": func() error {
+	// Task 140 (review độc lập M3, T3): trùng với bảng kê của người bán khác vẫn bị chặn nhưng không lộ mã bảng kê đó.
+	for name, c := range map[string]struct {
+		try  func() error
+		want uuid.UUID
+	}{
+		"cùng tệp": {func() error { _, err := e.importFile(file, e.shop.Account, ""); return err }, first.ID},
+		"đổi tên tệp": {func() error {
 			_, err := e.importFile(e.upload("doi-ten.csv", csvType, body), e.shop.Account, "")
 			return err
-		},
-		"người bán khác": func() error { _, err := e.importFile(file, e.shop.PartnerAccount, ""); return err },
+		}, first.ID},
+		"người bán khác": {func() error { _, err := e.importFile(file, e.shop.PartnerAccount, ""); return err }, uuid.Nil},
 	} {
-		err := try()
+		err := c.try()
 		de, ok := errors.AsType[*cash.DuplicateStatementError](err)
-		if !ok || !errors.Is(err, cash.ErrStatementDuplicate) || de.StatementID != first.ID {
-			t.Errorf("%s: %v, mong trùng %s", name, err, first.ID)
+		if !ok || !errors.Is(err, cash.ErrStatementDuplicate) || de.StatementID != c.want {
+			t.Errorf("%s: %v, mong trùng %s", name, err, c.want)
 		}
 	}
 	if n := e.count("SELECT count(*) FROM cash.cod_statements"); n != 1 {

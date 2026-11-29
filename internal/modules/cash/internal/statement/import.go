@@ -37,7 +37,8 @@ var (
 	ErrNotFound = errors.New("cash: không có bảng kê")
 )
 
-// DuplicateError là chi tiết của ErrDuplicate: bảng kê đã nhập trước với cùng tệp (chỉ mã).
+// DuplicateError là chi tiết của ErrDuplicate: bảng kê đã nhập trước với cùng tệp (chỉ mã). StatementID là uuid.Nil
+// khi bảng kê đó thuộc người bán khác (ADR-29: không lộ mã của người bán khác; Task 140).
 type DuplicateError struct{ StatementID uuid.UUID }
 
 func (e *DuplicateError) Error() string {
@@ -101,6 +102,23 @@ type parsePayload struct {
 	StatementID uuid.UUID `json:"statementId"`
 }
 
+// visibleDuplicate trả old khi bảng kê trùng old cùng người bán với tài khoản hãng account (người nhập đọc được nó),
+// uuid.Nil khi khác người bán.
+func visibleDuplicate(ctx context.Context, s *store.Queries, old, account uuid.UUID) (uuid.UUID, error) {
+	oldSeller, err := s.SellerOfStatement(ctx, old)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("nhập bảng kê: đọc người bán của bảng kê trùng: %w", err)
+	}
+	seller, err := s.SellerOfCarrierAccount(ctx, account)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("nhập bảng kê: đọc người bán của tài khoản hãng: %w", err)
+	}
+	if oldSeller != seller {
+		return uuid.Nil, nil
+	}
+	return old, nil
+}
+
 // Import ghi bảng kê imported trong tx (tenancy.WithTenant / WriteTx của tenant) và xếp lệnh đọc tệp ParseKind cùng
 // tx. Tài khoản không có → ErrAccountNotFound; định dạng không dùng được cho hãng → ErrUnknownFormat; cùng tệp của cùng
 // hãng đã nhập → *DuplicateError (ErrDuplicate) kèm mã bảng kê cũ. Chạy lại được trong RetryTx.
@@ -125,6 +143,9 @@ func Import(ctx context.Context, tx pgx.Tx, q queue.JobQueue, reg *formats.Regis
 		old, err := s.StatementIDByFile(ctx, store.StatementIDByFileParams{CarrierKey: carrierKey, FileSha256: in.FileSHA256})
 		if err != nil {
 			return Statement{}, fmt.Errorf("nhập bảng kê: đọc bảng kê trùng: %w", err)
+		}
+		if old, err = visibleDuplicate(ctx, s, old, in.CarrierAccountID); err != nil {
+			return Statement{}, err
 		}
 		return Statement{}, fmt.Errorf("nhập bảng kê: %w", &DuplicateError{StatementID: old})
 	}

@@ -137,15 +137,42 @@ func (a *recAlerter) Notify(_ context.Context, key, _, text string) error {
 // bút toán.
 func injectUnbalanced(t *testing.T, e *codtest.Env, v3 uuid.UUID) uuid.UUID {
 	t.Helper()
+	return injectEntries(t, e, v3, "chen-tay", entry{"to_collect", 1000})
+}
+
+// entry là một dòng sổ chèn tay (ngăn, số đồng).
+type entry struct {
+	account string
+	amount  int64
+}
+
+// injectEntries chèn (chủ bảng, tắt trigger cân hai vế) một bút toán adjustment khóa key với các dòng es cho vận đơn
+// v; trả mã bút toán.
+func injectEntries(t *testing.T, e *codtest.Env, v uuid.UUID, key string, es ...entry) uuid.UUID {
+	t.Helper()
 	bad := uuid.Must(uuid.NewV7())
 	e.Staff.Exec(t, e.Tenant, func(tx pgx.Tx) error {
 		for _, q := range []string{
 			"ALTER TABLE cash.cod_transfers DISABLE TRIGGER cod_transfers_balanced",
 			"ALTER TABLE cash.cod_ledger_entries DISABLE TRIGGER cod_ledger_entries_balanced",
-			"INSERT INTO cash.cod_transfers (id, tenant_id, shipment_id, kind, idempotency_key, reason, actor_type) " +
-				"VALUES ('" + bad.String() + "', '" + e.Tenant.String() + "', '" + v3.String() + "', 'adjustment', 'chen-tay', 'test', 'system')",
-			"INSERT INTO cash.cod_ledger_entries (tenant_id, transfer_id, shipment_id, account, amount) " +
-				"VALUES ('" + e.Tenant.String() + "', '" + bad.String() + "', '" + v3.String() + "', 'to_collect', 1000)",
+		} {
+			if _, err := tx.Exec(t.Context(), q); err != nil {
+				return err //nolint:wrapcheck // test
+			}
+		}
+		if _, err := tx.Exec(t.Context(), `INSERT INTO cash.cod_transfers
+			(id, tenant_id, shipment_id, kind, idempotency_key, reason, actor_type)
+			VALUES ($1, $2, $3, 'adjustment', $4, 'test', 'system')`, bad, e.Tenant, v, key); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		for _, x := range es {
+			if _, err := tx.Exec(t.Context(), `INSERT INTO cash.cod_ledger_entries
+				(tenant_id, transfer_id, shipment_id, account, amount) VALUES ($1, $2, $3, $4, $5)`,
+				e.Tenant, bad, v, x.account, x.amount); err != nil {
+				return err //nolint:wrapcheck // test
+			}
+		}
+		for _, q := range []string{
 			"ALTER TABLE cash.cod_ledger_entries ENABLE TRIGGER cod_ledger_entries_balanced",
 			"ALTER TABLE cash.cod_transfers ENABLE TRIGGER cod_transfers_balanced",
 		} {

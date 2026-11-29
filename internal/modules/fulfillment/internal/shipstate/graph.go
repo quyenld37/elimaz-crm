@@ -64,20 +64,24 @@ func fromAwaitingPickup(c Canonical) (edge, bool) {
 	return edge{}, false
 }
 
-// fromCancelRequested: hãng đã lấy hàng trước khi hủy → hủy không thành (VC12); hoàn khi đang yêu cầu hủy → đơn về
-// confirmed trước rồi mới tạo phiếu hoàn (Q-T91-2).
+// fromCancelRequested: hãng đã lấy hàng trước khi hủy → hủy không thành (VC12); hãng báo thẳng kết quả giao (bỏ qua tin
+// lấy hàng, như awaiting_pickup) → hủy không thành rồi giao / giao không được (Task 140, review độc lập M3; đơn nhận
+// được từ Task 431); hoàn khi đang yêu cầu hủy → đơn về confirmed trước rồi mới tạo phiếu hoàn (Q-T91-2).
 func fromCancelRequested(c Canonical) (edge, bool) {
 	switch c {
 	case CanonCancelled:
 		return to(Cancelled, EffCancelConfirmed)
 	case CanonPickedUp, CanonInTransit, CanonOutForDelivery:
 		return to(Shipping, EffPickedUp, EffCancelRejected)
+	case CanonDelivered:
+		return to(Delivered, EffPickedUp, EffCancelRejected, EffDelivered)
+	case CanonDeliveryFailed:
+		return to(DeliveryFailed, EffPickedUp, EffCancelRejected, EffDeliveryFailed)
 	case CanonReturning:
 		return to(Returning, EffPickedUp, EffCancelRejected, EffReturning)
 	case CanonReturnedToShop:
 		return to(Returning, EffPickedUp, EffCancelRejected, EffReturning, EffCarrierReturned)
-	case CanonAwaitingPickup, CanonDeliveryFailed, CanonDelivered, CanonPartiallyDelivered, CanonLost, CanonDamaged,
-		CanonUnknown:
+	case CanonAwaitingPickup, CanonPartiallyDelivered, CanonLost, CanonDamaged, CanonUnknown:
 	}
 	return edge{}, false
 }
