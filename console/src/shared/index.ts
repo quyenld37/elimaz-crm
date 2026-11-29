@@ -51,3 +51,41 @@ export type { NavCountProps } from "../shell/NavCount";
 /** Form lên đơn nhanh (màn /don/moi, Task 84): dùng lại nguyên khối ở M4 cạnh hội thoại; gửi đơn qua useWriteAction. */
 export { OrderForm } from "../screens/len-don/OrderForm";
 export type { OrderFormProps } from "../screens/len-don/OrderForm";
+/** Bộ component nền (Task 562, C1; mockup docs/mockups/ux-2911/bo-component.html): nút, menu thao tác, nhãn trạng thái và bảng trạng thái→tông, số đếm, ảnh, tiền, tiến độ, danh sách thông tin, hộp thông báo, băng đầu trang, toast, trạng thái cả trang (khung xương sau 0,3 s, trống, lỗi có Thử lại và mã lỗi, không quyền, không tìm thấy, mất mạng). */
+export {
+  ActionMenu,
+  Avatar,
+  Banner as TopBanner,
+  Button,
+  Count,
+  EmptyState,
+  ErrorState,
+  ForbiddenState,
+  IconButton,
+  InfoList,
+  LoadingState,
+  Money,
+  NotFoundState,
+  Notice,
+  OfflineBanner,
+  PageState,
+  ProductThumb,
+  Progress,
+  STATUS_TONE,
+  StatusChip,
+  ToastHost,
+  formatMoney,
+  statusTone,
+  toast,
+  useOnline,
+} from "../ui";
+export type {
+  ActionMenuItem,
+  ButtonProps,
+  EmptyAction,
+  InfoItem,
+  NoticeTone,
+  PageQuery,
+  StatusDomain,
+  Tone,
+} from "../ui";

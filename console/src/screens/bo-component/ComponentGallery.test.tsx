@@ -1,0 +1,42 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { afterEach, describe, expect, it } from "vitest";
+import { STATUS_TONE, ToastHost, clearToasts } from "../../ui";
+import { ComponentGallery } from "./ComponentGallery";
+
+afterEach(() => {
+  act(() => {
+    clearToasts();
+  });
+  cleanup();
+});
+
+describe("trang Bộ component", () => {
+  it("vẽ đủ 4 mục và mọi trạng thái của bảng tông (mỗi lĩnh vực một tiêu đề)", () => {
+    render(
+      <MemoryRouter>
+        <ComponentGallery />
+      </MemoryRouter>,
+    );
+    for (const h of ["1. Nút", "3. Hiển thị", "5. Thông báo", "7. Trạng thái của cả trang"]) {
+      expect(screen.getByRole("heading", { name: h })).toBeTruthy();
+    }
+    const total = Object.values(STATUS_TONE).reduce((n, t) => n + Object.keys(t).length, 0);
+    expect(total).toBeGreaterThan(50);
+    // "delivery_failed" có ở đơn và vận đơn, cùng tông danger.
+    expect(screen.getAllByText("delivery_failed", { selector: ".ui-chip-danger" })).toHaveLength(2);
+  });
+
+  it("nút Toast Hoàn tác hiện thông báo có Hoàn tác, bấm thì ra thông báo mới", () => {
+    render(
+      <MemoryRouter>
+        <ComponentGallery />
+        <ToastHost />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Toast Hoàn tác" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hoàn tác" }));
+    expect(screen.getByText("Đã hoàn tác")).toBeTruthy();
+  });
+});

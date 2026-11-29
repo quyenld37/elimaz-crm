@@ -1,0 +1,321 @@
+// Trạng thái của cả trang (Task 562, mockup bộ component mục 7; gộp khuôn U4): đang tải (khung xương, chỉ hiện sau
+// 0,3 giây), trống lần đầu, lỗi tải (có Thử lại và mã lỗi), không có quyền, không tìm thấy, mất mạng. `PageState` nối
+// thẳng một truy vấn TanStack: màn chỉ khai nhãn, cách đếm trống và nội dung khi có dữ liệu.
+import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router";
+import { ApiError, NetworkError, errorMessage } from "../app/errors";
+import { Button } from "./Button";
+import { Banner, Notice } from "./Notice";
+
+/** Dưới ngưỡng này khung xương không hiện, để màn tải nhanh không nháy. */
+export const SKELETON_DELAY_MS = 300;
+
+/** true khi `active` đã liên tục đủ `delayMs`; `active` tắt là về false ngay. */
+function useAfterDelay(active: boolean, delayMs: number): boolean {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    const t = setTimeout(() => {
+      setShown(true);
+    }, delayMs);
+    return () => {
+      clearTimeout(t);
+      setShown(false);
+    };
+  }, [active, delayMs]);
+  return active && shown;
+}
+
+const WIDTHS = ["50%", "80%", "35%", "65%", "45%", "70%"];
+
+export interface LoadingStateProps {
+  /** Đang tải (thường là `query.isPending`). */
+  active: boolean;
+  /** Câu cho trình đọc màn hình, vd. "Đang tải tồn kho". Không hiện ra mắt. */
+  label: string;
+  /** table: đúng hình bảng; cards: thẻ; lines: vài dòng chữ. */
+  kind?: "table" | "cards" | "lines";
+  rows?: number;
+  cols?: number;
+  delayMs?: number;
+}
+
+export function LoadingState({
+  active,
+  label,
+  kind = "table",
+  rows = 4,
+  cols = 4,
+  delayMs = SKELETON_DELAY_MS,
+}: LoadingStateProps) {
+  const show = useAfterDelay(active, delayMs);
+  if (!show) return null;
+  return (
+    <div role="status" aria-busy="true">
+      <span className="sr-only">{label}</span>
+      {kind === "table" && (
+        <div className="ui-sk-table" aria-hidden="true">
+          {Array.from({ length: rows }, (_, r) => (
+            <div
+              className="ui-sk-row"
+              key={r}
+              style={{ gridTemplateColumns: `repeat(${String(cols)}, minmax(0, 1fr))` }}
+            >
+              {Array.from({ length: cols }, (_, c) => (
+                <span className="ui-sk" key={c} style={{ width: WIDTHS[(r + c) % WIDTHS.length] }} />
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+      {kind === "cards" && (
+        <div className="ui-sk-cards" aria-hidden="true">
+          {Array.from({ length: rows }, (_, r) => (
+            <div className="ui-sk-card" key={r}>
+              <span className="ui-sk" style={{ width: WIDTHS[r % WIDTHS.length] }} />
+              <span className="ui-sk" style={{ width: "30%" }} />
+            </div>
+          ))}
+        </div>
+      )}
+      {kind === "lines" && (
+        <div className="ui-sk-lines" aria-hidden="true">
+          {Array.from({ length: rows }, (_, r) => (
+            <span className="ui-sk" key={r} style={{ width: WIDTHS[(r + 1) % WIDTHS.length] }} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export interface EmptyAction {
+  label: string;
+  /** Có `to` thì là liên kết trong ứng dụng, không thì là nút gọi onClick. */
+  to?: string;
+  onClick?: () => void;
+}
+
+function StateShell({
+  title,
+  text,
+  children,
+  tone,
+}: {
+  title: string;
+  text?: ReactNode;
+  children?: ReactNode;
+  tone?: "err";
+}) {
+  return (
+    <div className={tone === "err" ? "ui-state ui-state-err" : "ui-state"}>
+      <h2>{title}</h2>
+      {text !== undefined && <p className="small muted">{text}</p>}
+      {children !== undefined && <div className="ui-state-acts">{children}</div>}
+    </div>
+  );
+}
+
+function ActionButton({ action, primary }: { action: EmptyAction; primary: boolean }) {
+  const variant = primary ? "primary" : "secondary";
+  return action.to !== undefined ? (
+    <Button variant={variant} to={action.to}>
+      {action.label}
+    </Button>
+  ) : (
+    <Button variant={variant} onClick={action.onClick}>
+      {action.label}
+    </Button>
+  );
+}
+
+/** Lần đầu, chưa có gì: một tiêu đề, một câu nói cần gì, tối đa hai nút (nút đầu là việc chính). */
+export function EmptyState({
+  title,
+  text,
+  action,
+  secondary,
+}: {
+  title: string;
+  text?: ReactNode;
+  action?: EmptyAction;
+  secondary?: EmptyAction;
+}) {
+  const hasActs = action !== undefined || secondary !== undefined;
+  return (
+    <StateShell title={title} text={text}>
+      {hasActs && (
+        <>
+          {action !== undefined && <ActionButton action={action} primary />}
+          {secondary !== undefined && <ActionButton action={secondary} primary={false} />}
+        </>
+      )}
+    </StateShell>
+  );
+}
+
+export interface ErrorStateProps {
+  /** Lỗi bắt được; câu tiếng Việt lấy qua errorMessage, mã yêu cầu hiện ở dòng nhỏ để gửi kỹ thuật. */
+  error: unknown;
+  title?: string;
+  onRetry?: () => void;
+  /** Đang thử lại: khóa nút, chống bấm dồn. */
+  retrying?: boolean;
+}
+
+export function ErrorState({ error, title = "Không tải được dữ liệu", onRetry, retrying = false }: ErrorStateProps) {
+  const requestId = error instanceof ApiError ? error.requestId : undefined;
+  return (
+    <div className="ui-state ui-state-err" role="alert">
+      <h2>{title}</h2>
+      <p className="small muted">{errorMessage(error)}</p>
+      {onRetry !== undefined && (
+        <div className="ui-state-acts">
+          <Button variant="secondary" loading={retrying} loadingLabel="Đang thử lại" onClick={onRetry}>
+            Thử lại
+          </Button>
+        </div>
+      )}
+      {requestId !== undefined && <p className="xs muted">Mã lỗi: {requestId} (gửi kỹ thuật nếu lặp lại)</p>}
+    </div>
+  );
+}
+
+/** Không có quyền: nói quyền nào thiếu và ai cấp được. */
+export function ForbiddenState({ what, permissionName }: { what: string; permissionName?: string }) {
+  return (
+    <StateShell
+      title={`Bạn chưa có quyền ${what}`}
+      text={
+        permissionName === undefined
+          ? "Nhờ Chủ hoặc Quản lý cấp quyền trong Cài đặt › Vai trò."
+          : `Nhờ Chủ hoặc Quản lý cấp quyền "${permissionName}" trong Cài đặt › Vai trò.`
+      }
+    />
+  );
+}
+
+/** Không tìm thấy: nói đã tìm gì và đường quay về. */
+export function NotFoundState({
+  title,
+  text,
+  back,
+}: {
+  title: string;
+  text?: ReactNode;
+  back?: { label: string; to: string };
+}) {
+  return (
+    <StateShell title={title} text={text}>
+      {back !== undefined && (
+        <Link className="ui-btn ui-btn-secondary" to={back.to}>
+          {back.label}
+        </Link>
+      )}
+    </StateShell>
+  );
+}
+
+/** true khi trình duyệt báo có mạng; cập nhật theo sự kiện online/offline. */
+export function useOnline(): boolean {
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const on = () => {
+      setOnline(true);
+    };
+    const off = () => {
+      setOnline(false);
+    };
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, []);
+  return online;
+}
+
+/** Băng "Mất kết nối" khi máy mất mạng; tắt ngay khi có lại. Màn tự khóa nút lưu bằng `useOnline()`. */
+export function OfflineBanner() {
+  const online = useOnline();
+  if (online) return null;
+  return <Banner>Mất kết nối, đang nối lại… Các nút lưu tạm khóa, dữ liệu có thể cũ.</Banner>;
+}
+
+/** Phần của kết quả truy vấn TanStack mà PageState cần. */
+export interface PageQuery<T> {
+  data: T | undefined;
+  isPending: boolean;
+  isError: boolean;
+  isFetching: boolean;
+  error: unknown;
+  refetch: () => unknown;
+}
+
+export interface PageStateProps<T> {
+  query: PageQuery<T>;
+  /** Câu cho trình đọc màn hình lúc đang tải, vd. "Đang tải tồn kho". */
+  label: string;
+  /** Tên việc cho câu 403 ("xem báo cáo doanh số") và nhãn ErrorState. */
+  what: string;
+  skeleton?: Pick<LoadingStateProps, "kind" | "rows" | "cols">;
+  /** Khi có thì dữ liệu "trống" được tách ra hiện EmptyState. */
+  isEmpty?: (data: T) => boolean;
+  empty?: { title: string; text?: ReactNode; action?: EmptyAction; secondary?: EmptyAction };
+  /** Câu cho 404 (mặc định "Không tìm thấy"). */
+  notFound?: { title: string; text?: ReactNode; back?: { label: string; to: string } };
+  children: (data: T) => ReactNode;
+}
+
+/**
+ * Cổng của một màn đọc dữ liệu: đang tải → khung xương; 403 → không có quyền; 404 → không tìm thấy; lỗi khác → hộp lỗi
+ * có Thử lại; trống → ô trống; có dữ liệu → `children`. Lỗi tải lại khi đã có dữ liệu cũ: giữ dữ liệu và hiện hộp báo
+ * lỗi phía trên (không vẽ như rỗng).
+ */
+export function PageState<T>({ query, label, what, skeleton, isEmpty, empty, notFound, children }: PageStateProps<T>) {
+  const { data } = query;
+  if (data === undefined) {
+    if (query.isError) {
+      const err = query.error;
+      if (err instanceof ApiError && err.status === 403) return <ForbiddenState what={what} />;
+      if (err instanceof ApiError && err.status === 404) {
+        return (
+          <NotFoundState
+            title={notFound?.title ?? "Không tìm thấy"}
+            text={notFound?.text ?? errorMessage(err)}
+            back={notFound?.back}
+          />
+        );
+      }
+      return (
+        <ErrorState
+          error={err}
+          title={err instanceof NetworkError ? "Mất kết nối máy chủ" : `Không ${what} được`}
+          onRetry={() => void query.refetch()}
+          retrying={query.isFetching}
+        />
+      );
+    }
+    return <LoadingState active={query.isPending} label={label} {...skeleton} />;
+  }
+  const staleError = query.isError && (
+    <Notice tone="err" title="Chưa làm mới được." action={{ label: "Thử lại", onClick: () => void query.refetch() }}>
+      {errorMessage(query.error)} Đang hiện dữ liệu đã tải trước đó.
+    </Notice>
+  );
+  if (isEmpty?.(data) === true && empty !== undefined) {
+    return (
+      <>
+        {staleError}
+        <EmptyState {...empty} />
+      </>
+    );
+  }
+  return (
+    <>
+      {staleError}
+      {children(data)}
+    </>
+  );
+}

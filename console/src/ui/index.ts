@@ -1,0 +1,28 @@
+// Bộ component nền của CRM (Task 562, rà UI 29/11 bản 2, mockup docs/mockups/ux-2911/bo-component.html). Màn mới chỉ lắp
+// từ đây; lint chặn <dialog>, <table>, lớp `btn` viết tay ngoài src/ui (eslint-legacy-ui.js liệt kê tệp chưa chuyển).
+import "./ui.css";
+
+export { Button, IconButton } from "./Button";
+export type { ButtonProps, ButtonVariant } from "./Button";
+export { ActionMenu } from "./ActionMenu";
+export type { ActionMenuItem } from "./ActionMenu";
+export { Avatar, Count, InfoList, Money, ProductThumb, Progress, StatusChip, formatMoney, initials } from "./Display";
+export type { InfoItem } from "./Display";
+export { STATUS_TONE, statusTone } from "./statusTone";
+export type { StatusDomain, Tone } from "./statusTone";
+export { Banner, Notice } from "./Notice";
+export type { NoticeAction, NoticeTone } from "./Notice";
+export { TOAST_MAX, TOAST_MS, TOAST_UNDO_MS, ToastHost, clearToasts, dismissToast, toast } from "./toast";
+export type { ToastAction, ToastOptions } from "./toast";
+export {
+  EmptyState,
+  ErrorState,
+  ForbiddenState,
+  LoadingState,
+  NotFoundState,
+  OfflineBanner,
+  PageState,
+  SKELETON_DELAY_MS,
+  useOnline,
+} from "./PageState";
+export type { EmptyAction, ErrorStateProps, LoadingStateProps, PageQuery, PageStateProps } from "./PageState";

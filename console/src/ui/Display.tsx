@@ -1,0 +1,151 @@
+// Thành phần hiển thị (Task 562, mockup bộ component mục 3): nhãn trạng thái, số đếm, ảnh người và hàng, tiền, tiến độ,
+// danh sách thông tin. Chỉ dùng màu, cỡ chữ, bo góc đã duyệt (styles.css, :root).
+import { useState, type ReactNode } from "react";
+import type { Tone } from "./statusTone";
+
+/** Nhãn trạng thái: tông lấy từ bảng `statusTone` (statusTone.ts), không tự chọn màu ở màn. */
+export function StatusChip({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return <span className={`ui-chip ui-chip-${tone}`}>{children}</span>;
+}
+
+/** Số đếm trong huy hiệu: từ 100 trở lên hiện "99+"; `alert` tô đỏ (việc quá hạn). */
+export function Count({ n, alert = false }: { n: number; alert?: boolean }) {
+  const text = n > 99 ? "99+" : String(Math.max(0, Math.trunc(n)));
+  return (
+    <span className={alert ? "ui-count ui-count-red" : "ui-count"} title={String(n)}>
+      {text}
+    </span>
+  );
+}
+
+/** Chữ cái đầu của tối đa hai từ cuối của tên; không có tên thì "?". */
+export function initials(name: string): string {
+  const words = name
+    .trim()
+    .split(/\s+/u)
+    .filter((w) => w !== "");
+  if (words.length === 0) return "?";
+  const pick = words.length === 1 ? words : words.slice(-2);
+  return pick
+    .map((w) => {
+      const cp = w.normalize("NFC").codePointAt(0);
+      return cp === undefined ? "" : String.fromCodePoint(cp);
+    })
+    .join("")
+    .toLocaleUpperCase("vi-VN");
+}
+
+export function Avatar({ name }: { name: string }) {
+  return (
+    <span className="ui-avatar" role="img" aria-label={name.trim() === "" ? "Chưa có tên" : name}>
+      {initials(name)}
+    </span>
+  );
+}
+
+/** Ảnh hàng khung 4:5 cố định (không nhảy trang): đang tải khung xám, ảnh mất khung đỏ nét đứt, không có ảnh khung trống. */
+export function ProductThumb({ src, alt }: { src?: string; alt: string }) {
+  if (src === undefined || src === "")
+    return <span className="ui-thumb ui-thumb-none" role="img" aria-label={`${alt} (chưa có ảnh)`} />;
+  // key theo src: đổi ảnh thì trạng thái tải/mất bắt đầu lại, không dính trạng thái của ảnh trước.
+  return <LoadedThumb key={src} src={src} alt={alt} />;
+}
+
+function LoadedThumb({ src, alt }: { src: string; alt: string }) {
+  const [state, setState] = useState<"loading" | "ok" | "broken">("loading");
+  return (
+    <span className={`ui-thumb ui-thumb-${state}`}>
+      {state !== "broken" && (
+        <img
+          src={src}
+          alt={alt}
+          onLoad={() => {
+            setState("ok");
+          }}
+          onError={() => {
+            setState("broken");
+          }}
+        />
+      )}
+      {state === "broken" && (
+        <span role="img" aria-label={`${alt} (ảnh mất)`}>
+          Mất ảnh
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** "1.800.000 đ"; âm dùng dấu trừ "−" (U+2212). Tiền là số nguyên đồng. */
+export function formatMoney(amount: number): string {
+  const n = Math.round(amount);
+  const digits = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/gu, ".");
+  return `${n < 0 ? "−" : ""}${digits} đ`;
+}
+
+/** Tiền; `was` là giá gốc gạch ngang (khi đang giảm); `sale` tô đỏ. */
+export function Money({ amount, was, sale = false }: { amount: number; was?: number; sale?: boolean }) {
+  return (
+    <span className={sale ? "ui-money ui-money-sale" : "ui-money"}>
+      {formatMoney(amount)}
+      {was !== undefined && <s>{formatMoney(was)}</s>}
+    </span>
+  );
+}
+
+/** Thanh tiến độ "87 / 200 lượt"; từ `warnAt` (mặc định 90%) trở lên tô đỏ và ghi `warnText`. */
+export function Progress({
+  value,
+  max,
+  unit,
+  warnAt = 0.9,
+  warnText,
+}: {
+  value: number;
+  max: number;
+  unit?: string;
+  warnAt?: number;
+  warnText?: string;
+}) {
+  const ratio = max <= 0 ? 0 : Math.min(1, Math.max(0, value / max));
+  const warn = max > 0 && ratio >= warnAt;
+  const text = `${String(value)} / ${String(max)}${unit !== undefined ? ` ${unit}` : ""}${warn && warnText !== undefined ? ` · ${warnText}` : ""}`;
+  return (
+    <span className="ui-progress-row">
+      <span
+        className={warn ? "ui-progress ui-progress-red" : "ui-progress"}
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={max}
+        aria-valuenow={Math.min(max, Math.max(0, value))}
+        aria-valuetext={text}
+      >
+        <i style={{ width: `${String(Math.round(ratio * 100))}%` }} />
+      </span>
+      <span className="small">{text}</span>
+    </span>
+  );
+}
+
+export interface InfoItem {
+  label: string;
+  value: ReactNode;
+}
+
+/** Danh sách thông tin nhãn–giá trị; ô trống ghi "—", không để khoảng trắng. */
+export function InfoList({ items }: { items: readonly InfoItem[] }) {
+  return (
+    <dl className="ui-info">
+      {items.map((it) => (
+        <div className="ui-info-row" key={it.label}>
+          <dt>{it.label}</dt>
+          <dd>{isBlank(it.value) ? "—" : it.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function isBlank(v: ReactNode): boolean {
+  return v === null || v === undefined || v === false || (typeof v === "string" && v.trim() === "");
+}
