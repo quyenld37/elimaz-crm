@@ -165,6 +165,10 @@ type ConnectFacebookPageRes interface {
 	connectFacebookPageRes()
 }
 
+type CountBalancesRes interface {
+	countBalancesRes()
+}
+
 type CountConversationsRes interface {
 	countConversationsRes()
 }
@@ -859,6 +863,10 @@ type ListDeletedProductsRes interface {
 
 type ListDeletedSuppliersRes interface {
 	listDeletedSuppliersRes()
+}
+
+type ListDispatchReviewsRes interface {
+	listDispatchReviewsRes()
 }
 
 type ListFeedbackRes interface {

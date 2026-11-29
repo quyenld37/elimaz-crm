@@ -21,8 +21,10 @@ export type ButtonProps = CommonProps &
   Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "className" | "style"> & {
     /** Có `to` thì là liên kết trong ứng dụng, trông như nút (onClick không áp dụng cho liên kết). */
     to?: string;
-    /** Có `href` thì là liên kết ngoài ứng dụng (vd. `tel:` mở ứng dụng gọi điện), trông như nút. */
+    /** Có `href` thì là liên kết ra ngoài (tel:, tệp, tab khác) trông như nút; `target="_blank"` tự thêm rel an toàn. */
     href?: string;
+    target?: "_blank";
+    download?: string;
   };
 
 function classes(variant: ButtonVariant, size: "md" | "sm", loading: boolean): string {
@@ -40,6 +42,8 @@ export function Button({
   disabled = false,
   to,
   href,
+  target,
+  download,
   children,
   type = "button",
   ...rest
@@ -62,7 +66,13 @@ export function Button({
   }
   if (href !== undefined && !blocked) {
     return (
-      <a className={classes(variant, size, false)} href={href}>
+      <a
+        className={classes(variant, size, false)}
+        href={href}
+        target={target}
+        rel={target === "_blank" ? "noreferrer noopener" : undefined}
+        download={download}
+      >
         {body}
       </a>
     );

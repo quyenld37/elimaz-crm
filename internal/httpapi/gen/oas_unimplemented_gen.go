@@ -415,6 +415,18 @@ func (UnimplementedHandler) ConnectFacebookPage(ctx context.Context, req *Connec
 	return r, ht.ErrNotImplemented
 }
 
+// CountBalances implements countBalances operation.
+//
+// Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số
+// dư ở kho (như listBalances). variants: số mã; availableUnits, availableVariants: tổng cái
+// và số mã đang bán có thể bán > 0; heldUnits: tổng đang giữ cho đơn; lowStock,
+// outOfStock: như lọc stock=low, stock=out; shortage: như onlyShort=true (có thể bán âm).
+//
+// GET /api/v1/inventory/balances/counts
+func (UnimplementedHandler) CountBalances(ctx context.Context, params CountBalancesParams) (r CountBalancesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CountConversations implements countConversations operation.
 //
 // Số hội thoại chưa đọc, đang mở theo Page; của tôi; chưa ai nhận (Task 159).
@@ -2139,6 +2151,19 @@ func (UnimplementedHandler) ListDeletedProducts(ctx context.Context) (r ListDele
 //
 // GET /api/v1/inventory/deleted-suppliers
 func (UnimplementedHandler) ListDeletedSuppliers(ctx context.Context) (r ListDeletedSuppliersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListDispatchReviews implements listDispatchReviews operation.
+//
+// Chỉ đơn còn mở (new/confirmed, chưa có vận đơn) của người bán mặc định,
+// trong phạm vi kho người gọi có fulfillment.read; số đếm cùng phạm vi, không theo
+// bộ lọc nhóm. Lý do không có SĐT, địa chỉ, nội dung ghi chú. Nhóm lạ hay con
+// trỏ hỏng → 400. Gửi, sửa, hủy đơn đi qua createShipment, cập nhật đơn,
+// cancelOrder.
+//
+// GET /api/v1/fulfillment-dispatch-reviews
+func (UnimplementedHandler) ListDispatchReviews(ctx context.Context, params ListDispatchReviewsParams) (r ListDispatchReviewsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

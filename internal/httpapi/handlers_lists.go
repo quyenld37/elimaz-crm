@@ -86,14 +86,30 @@ func setProductSizes(it *gen.ProductListItem, s queries.ProductSizeStock) {
 // productCovers lấy biến thể ảnh bìa của cả trang bằng một lời gọi catalog.ResolveImages (một câu PublicVariants), theo
 // mã mẫu.
 func (h *handler) productCovers(ctx context.Context, tx pgx.Tx, rows []queries.ProductRow) (map[uuid.UUID]catalog.Image, error) {
-	var imgs []catalog.Image
-	var owners []uuid.UUID
+	var refs coverRefs
 	for _, r := range rows {
-		if r.CoverImageID != nil && r.CoverFileID != nil {
-			imgs = append(imgs, catalog.Image{ID: *r.CoverImageID, FileID: *r.CoverFileID})
-			owners = append(owners, r.ProductID)
-		}
+		refs.add(r.ProductID, r.CoverImageID, r.CoverFileID)
 	}
+	return h.resolveCovers(ctx, tx, refs)
+}
+
+// coverRefs là ảnh bìa (ảnh, tệp) theo mã mẫu chủ của nó, gom để giải một lần.
+type coverRefs struct {
+	imgs   []catalog.Image
+	owners []uuid.UUID
+}
+
+// add thêm ảnh bìa của mẫu owner (bỏ qua khi mẫu chưa có ảnh).
+func (c *coverRefs) add(owner uuid.UUID, imageID, fileID *uuid.UUID) {
+	if imageID != nil && fileID != nil {
+		c.imgs = append(c.imgs, catalog.Image{ID: *imageID, FileID: *fileID})
+		c.owners = append(c.owners, owner)
+	}
+}
+
+// resolveCovers lấy biến thể của mọi ảnh bìa refs bằng một lời gọi catalog.ResolveImages, theo mã mẫu.
+func (h *handler) resolveCovers(ctx context.Context, tx pgx.Tx, refs coverRefs) (map[uuid.UUID]catalog.Image, error) {
+	imgs, owners := refs.imgs, refs.owners
 	if err := catalog.ResolveImages(ctx, tx, imgs, h.imageView()); err != nil {
 		return nil, err //nolint:wrapcheck // lỗi của catalog đã bọc
 	}
@@ -134,6 +150,10 @@ func productFilter(u identity.AuthUser, params gen.ListProductsParams) (queries.
 	return f, nil
 }
 
+func coverOut(c catalog.Image) gen.ProductCover {
+	return gen.ProductCover{ImageId: c.ID, Status: gen.ProductCoverStatus(c.Status), Variants: imageVariantsOut(c.Variants)}
+}
+
 func productPageOut(rows []queries.ProductRow, next *queries.Cursor, covers map[uuid.UUID]catalog.Image,
 	sold map[uuid.UUID]int64,
 ) *gen.ProductPage {
@@ -157,9 +177,7 @@ func productPageOut(rows []queries.ProductRow, next *queries.Cursor, covers map[
 			it.Available = gen.NewOptInt64(*r.Available)
 		}
 		if c, ok := covers[r.ProductID]; ok {
-			it.Cover = gen.NewOptProductCover(gen.ProductCover{
-				ImageId: c.ID, Status: gen.ProductCoverStatus(c.Status), Variants: imageVariantsOut(c.Variants),
-			})
+			it.Cover = gen.NewOptProductCover(coverOut(c))
 		}
 		page.Items = append(page.Items, it)
 	}
@@ -205,7 +223,7 @@ func queriesError(err error) (status int, code string, ok bool) {
 }
 
 // ListBalances (GET /api/v1/inventory/balances, inventory.read ở đúng kho warehouseId): một trang số dư của người
-// bán mặc định ở kho đó.
+// bán mặc định ở kho đó, kèm tổng theo mẫu (mọi mã của mẫu ở kho, Task 597) và ảnh bìa của các mẫu có mặt ở trang.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ListBalances(ctx context.Context, params gen.ListBalancesParams) (gen.ListBalancesRes, error) {
@@ -218,7 +236,7 @@ func (h *handler) ListBalances(ctx context.Context, params gen.ListBalancesParam
 	}
 	f := queries.BalanceFilter{
 		WarehouseID: params.WarehouseId, Q: params.Q.Value, OnlyShort: params.OnlyShort.Or(false),
-		Limit: int(params.Limit.Or(defaultProductPage)),
+		Stock: string(params.Stock.Or("")), Limit: int(params.Limit.Or(defaultProductPage)),
 	}
 	if params.Cursor.Set {
 		c, err := queries.ParseBalanceCursor(params.Cursor.Value)
@@ -229,16 +247,40 @@ func (h *handler) ListBalances(ctx context.Context, params gen.ListBalancesParam
 	}
 	var rows []queries.BalanceRow
 	var next *queries.BalanceCursor
+	var totals map[uuid.UUID]queries.BalanceProductTotals
+	var covers map[uuid.UUID]catalog.Image
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		f.SellerID = seller
 		var err error
-		rows, next, err = queries.ListBalances(ctx, tx, f)
-		return err //nolint:wrapcheck // sentinel của queries
+		if rows, next, err = queries.ListBalances(ctx, tx, f); err != nil {
+			return err //nolint:wrapcheck // sentinel của queries
+		}
+		ids := make([]uuid.UUID, 0, len(rows))
+		for _, r := range rows {
+			ids = append(ids, r.ProductID)
+		}
+		if totals, err = queries.BalanceProducts(ctx, tx, seller, f.WarehouseID, ids); err != nil {
+			return err //nolint:wrapcheck // queries đã bọc
+		}
+		var refs coverRefs
+		for id, t := range totals {
+			refs.add(id, t.CoverImageID, t.CoverFileID)
+		}
+		covers, err = h.resolveCovers(ctx, tx, refs)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc danh sách tồn: %w", err)
 	}
-	page := &gen.BalancePage{Items: make([]gen.Balance, 0, len(rows))}
+	return balancePageOut(rows, next, totals, covers), nil
+}
+
+// balancePageOut dựng trang tồn; products theo thứ tự mẫu xuất hiện đầu tiên ở items.
+func balancePageOut(rows []queries.BalanceRow, next *queries.BalanceCursor, totals map[uuid.UUID]queries.BalanceProductTotals,
+	covers map[uuid.UUID]catalog.Image,
+) *gen.BalancePage {
+	page := &gen.BalancePage{Items: make([]gen.Balance, 0, len(rows)), Products: []gen.BalanceProduct{}}
+	seen := make(map[uuid.UUID]bool, len(totals))
 	for _, r := range rows {
 		page.Items = append(page.Items, gen.Balance{
 			VariantId: r.VariantID, Sku: r.SKU, Barcode: r.Barcode, ProductCode: r.ProductCode, ProductName: r.ProductName,
@@ -246,9 +288,23 @@ func (h *handler) ListBalances(ctx context.Context, params gen.ListBalancesParam
 			VariantStatus: gen.VariantStatus(r.VariantStatus), OnHand: r.OnHand, Held: r.Held, InTransit: r.InTransit,
 			Damaged: r.Damaged, Available: r.Available,
 		})
+		t, ok := totals[r.ProductID]
+		if !ok || seen[r.ProductID] {
+			continue
+		}
+		seen[r.ProductID] = true
+		p := gen.BalanceProduct{
+			ProductId: r.ProductID, ProductCode: t.Code, VariantCount: int32n(t.VariantCount), OnHand: t.OnHand, Held: t.Held,
+			InTransit: t.InTransit, Damaged: t.Damaged, Available: t.Available, ShortCount: int32n(t.ShortCount),
+			Discontinued: t.Discontinued,
+		}
+		if c, ok := covers[r.ProductID]; ok {
+			p.Cover = gen.NewOptProductCover(coverOut(c))
+		}
+		page.Products = append(page.Products, p)
 	}
 	if next != nil {
 		page.NextCursor = gen.NewOptString(next.String())
 	}
-	return page, nil
+	return page
 }

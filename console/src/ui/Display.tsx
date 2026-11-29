@@ -18,6 +18,46 @@ export function Count({ n, alert = false }: { n: number; alert?: boolean }) {
   );
 }
 
+export interface StatTileProps {
+  label: string;
+  /** Số lớn của ô (đã định dạng ở màn, vd groupDigits). */
+  value: ReactNode;
+  /** Dòng nhỏ dưới số ("cái · 1.062 mã"). */
+  sub?: ReactNode;
+  /** Ô cần xử lý: viền và nhãn đỏ (vd "Thiếu so với phần giữ"). */
+  alert?: boolean;
+  /** Bấm ô là lọc (Task 597): ô thành nút, `pressed` là đang lọc theo ô này. */
+  onClick?: () => void;
+  pressed?: boolean;
+}
+
+/** Ô tóm tắt một con số (mockup ux-2911 mục 6: 4 ô trên đầu Tồn kho); đặt nhiều ô trong `StatTiles`. */
+export function StatTile({ label, value, sub, alert = false, onClick, pressed = false }: StatTileProps) {
+  const cls = `ui-stat${alert ? " ui-stat-alert" : ""}${pressed ? " ui-stat-on" : ""}`;
+  const body = (
+    <>
+      <span className="ui-stat-l">{label}</span>
+      <span className="ui-stat-v num">{value}</span>
+      {sub !== undefined && <span className="xs muted">{sub}</span>}
+    </>
+  );
+  if (onClick === undefined) return <div className={cls}>{body}</div>;
+  return (
+    <button type="button" className={`${cls} ui-stat-btn`} aria-pressed={pressed} onClick={onClick}>
+      {body}
+    </button>
+  );
+}
+
+/** Lưới các ô tóm tắt, tự xuống dòng ở màn hẹp. */
+export function StatTiles({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="ui-stats" role="group" aria-label={label}>
+      {children}
+    </div>
+  );
+}
+
 /** Chữ cái đầu của tối đa hai từ cuối của tên; không có tên thì "?". */
 export function initials(name: string): string {
   const words = name

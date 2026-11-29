@@ -94,8 +94,8 @@ type OrderCancelledViaCarrierParams struct {
 	ID       uuid.UUID
 }
 
-// Cờ "HVC hủy" của đơn (Task 593, 0550). Câu riêng, không nằm trong GetOrderBase: test migrate dữ liệu cũ (trước
-// 0550) dựng đơn bằng mã hiện tại (như edited_fields của 0547).
+// Cờ "HVC hủy" của đơn (Task 593, 0551). Câu riêng, không nằm trong GetOrderBase: test migrate dữ liệu cũ (trước
+// 0551) dựng đơn bằng mã hiện tại (như edited_fields của 0547).
 func (q *Queries) OrderCancelledViaCarrier(ctx context.Context, arg OrderCancelledViaCarrierParams) (bool, error) {
 	row := q.db.QueryRow(ctx, orderCancelledViaCarrier, arg.SellerID, arg.ID)
 	var cancelled_via_carrier bool

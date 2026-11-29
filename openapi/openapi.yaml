@@ -1584,6 +1584,14 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: stock
+          in: query
+          required: false
+          description: >-
+            Lọc nhanh theo tồn (Task 597, cùng điều kiện với countBalances): low = mã đang bán còn 1–2 cái có thể bán;
+            out = mã đang bán có thể bán đúng 0. Không gửi cùng onlyShort=true (→ 400).
+          schema:
+            $ref: "#/components/schemas/BalanceStockFilter"
         - name: cursor
           in: query
           required: false
@@ -1606,6 +1614,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BalancePage"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/inventory/balances/counts:
+    get:
+      operationId: countBalances
+      summary: 'Ô tóm tắt và số của nhãn lọc nhanh màn Tồn kho ở một kho, tính trên mọi mã của kho (Task 597)'
+      description: >-
+        Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số dư ở kho (như listBalances).
+        variants: số mã; availableUnits, availableVariants: tổng cái và số mã đang bán có thể bán > 0; heldUnits: tổng
+        đang giữ cho đơn; lowStock, outOfStock: như lọc stock=low, stock=out; shortage: như onlyShort=true (có thể bán âm).
+      x-permission: inventory.read
+      parameters:
+        - name: warehouseId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: countBalances
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BalanceCounts"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/inventory/documents:
@@ -5872,6 +5905,47 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AutoDispatchShadowReport"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/fulfillment-dispatch-reviews:
+    get:
+      operationId: listDispatchReviews
+      summary: 'Đơn "Cần duyệt trước khi gửi": đơn bị bộ chấm luật tự gửi chặn, cũ nhất trước, kèm mọi lý do và số đếm theo nhóm (Task 583)'
+      description: |
+        Chỉ đơn còn mở (new/confirmed, chưa có vận đơn) của người bán mặc định, trong phạm vi kho người gọi có
+        fulfillment.read; số đếm cùng phạm vi, không theo bộ lọc nhóm. Lý do không có SĐT, địa chỉ, nội dung ghi chú.
+        Nhóm lạ hay con trỏ hỏng → 400. Gửi, sửa, hủy đơn đi qua createShipment, cập nhật đơn, cancelOrder.
+      x-permission: fulfillment.read
+      parameters:
+        - name: group
+          in: query
+          required: false
+          description: 'Nhóm luật chặn: customer, order, address, stock'
+          schema:
+            type: string
+            enum: [customer, order, address, stock]
+        - name: changed
+          in: query
+          required: false
+          description: true chỉ lấy đơn đã đổi sau khi chấm
+          schema:
+            type: boolean
+        - name: code
+          in: query
+          required: false
+          description: Mã đơn bắt đầu bằng (không phân biệt hoa thường)
+          schema:
+            type: string
+            maxLength: 40
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listDispatchReviews
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DispatchReviewPage"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/web/catalog/products:
@@ -14803,6 +14877,79 @@ components:
         nextCursor:
           type: string
           description: Có khi còn trang sau; gửi lại nguyên ở tham số cursor
+        products:
+          type: array
+          description: >-
+            Một dòng cho mỗi mẫu có mặt ở items (Task 597): số cộng trên MỌI mã của mẫu có số dư ở kho (không chỉ mã của
+            trang, không theo lọc), kèm ảnh bìa
+          items:
+            $ref: "#/components/schemas/BalanceProduct"
+    BalanceStockFilter:
+      type: string
+      enum: [low, out]
+    BalanceProduct:
+      type: object
+      required: [productId, productCode, variantCount, onHand, held, inTransit, damaged, available, shortCount, discontinued]
+      properties:
+        productId:
+          type: string
+          format: uuid
+        productCode:
+          type: string
+        variantCount:
+          type: integer
+          format: int32
+          description: Số mã của mẫu có dòng số dư ở kho
+        onHand:
+          type: integer
+          format: int64
+        held:
+          type: integer
+          format: int64
+        inTransit:
+          type: integer
+          format: int64
+        damaged:
+          type: integer
+          format: int64
+        available:
+          type: integer
+          format: int64
+          description: Tổng có thể bán (cộng cả mã âm)
+        shortCount:
+          type: integer
+          format: int32
+          description: Số mã có thể bán âm
+        discontinued:
+          type: boolean
+          description: Mọi mã đều ngừng bán (mẫu hay biến thể)
+        cover:
+          $ref: "#/components/schemas/ProductCover"
+    BalanceCounts:
+      type: object
+      required: [variants, availableUnits, availableVariants, heldUnits, lowStock, outOfStock, shortage]
+      properties:
+        variants:
+          type: integer
+          format: int32
+        availableUnits:
+          type: integer
+          format: int64
+        availableVariants:
+          type: integer
+          format: int32
+        heldUnits:
+          type: integer
+          format: int64
+        lowStock:
+          type: integer
+          format: int32
+        outOfStock:
+          type: integer
+          format: int32
+        shortage:
+          type: integer
+          format: int32
     Balance:
       type: object
       required: [variantId, sku, barcode, productCode, productName, color, size, productStatus, variantStatus, onHand, held, inTransit, damaged, available]
@@ -17741,6 +17888,94 @@ components:
             $ref: "#/components/schemas/ShipmentReviewItem"
         counts:
           $ref: "#/components/schemas/ShipmentReviewCounts"
+        nextCursor:
+          type: string
+    DispatchReviewReason:
+      type: object
+      required: [code, status, reason]
+      properties:
+        code:
+          type: string
+          description: Mã luật (K1, D1, A2, H1…)
+        status:
+          type: string
+          enum: [block, missing, warn]
+          description: block là CHẶN, missing là không đủ dữ liệu (tính như CHẶN), warn là CẢNH BÁO đi kèm
+        reason:
+          type: string
+        value:
+          type: string
+          description: Giá trị đo được (vd 2/5)
+    DispatchReviewItem:
+      type: object
+      required: [orderId, orderCode, orderVersion, channel, codAmount, carrierKey, groups, reasons, decidedAt, changed]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        orderCode:
+          type: string
+        orderVersion:
+          type: integer
+          format: int64
+          description: Version hiện tại của đơn (để hủy đơn đúng bản đang xem)
+        channel:
+          type: string
+        codAmount:
+          $ref: "#/components/schemas/Money"
+        warehouseId:
+          type: string
+          format: uuid
+        carrierKey:
+          type: string
+          description: Hãng dự kiến gửi (rỗng nếu chưa rõ)
+        groups:
+          type: array
+          items:
+            type: string
+            enum: [customer, order, address, stock]
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/DispatchReviewReason"
+        decidedAt:
+          type: string
+          format: date-time
+        changed:
+          type: boolean
+          description: Đơn đã đổi sau lần chấm này, quyết định có thể cũ
+    DispatchReviewCounts:
+      type: object
+      required: [total, customer, order, address, stock, changed]
+      properties:
+        total:
+          type: integer
+          format: int32
+        customer:
+          type: integer
+          format: int32
+        order:
+          type: integer
+          format: int32
+        address:
+          type: integer
+          format: int32
+        stock:
+          type: integer
+          format: int32
+        changed:
+          type: integer
+          format: int32
+    DispatchReviewPage:
+      type: object
+      required: [items, counts]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DispatchReviewItem"
+        counts:
+          $ref: "#/components/schemas/DispatchReviewCounts"
         nextCursor:
           type: string
     ResolveShipmentAnomalyRequest:

@@ -21,6 +21,8 @@ import {
   ProductThumb,
   Progress,
   STATUS_TONE,
+  StatTile,
+  StatTiles,
   StatusChip,
   confirm,
   confirmDelete,
@@ -140,6 +142,17 @@ export function ComponentGallery() {
           <ProductThumb alt="Chưa có ảnh" />
           <ProductThumb src="data:," alt="Ảnh hỏng" />
         </div>
+        <StatTiles label="Ô tóm tắt mẫu">
+          <StatTile label="Có thể bán" value="2.418" sub="cái · 1.062 mã" />
+          <StatTile label="Hết hàng" value="41" sub="mã" onClick={() => undefined} />
+          <StatTile
+            label="Thiếu so với phần giữ"
+            value="2"
+            sub="mã · cần nhập hoặc hủy giữ"
+            alert
+            onClick={() => undefined}
+          />
+        </StatTiles>
         <div className="ui-gallery-row">
           <Money amount={1_800_000} />
           <Money amount={289_000} was={350_000} sale />

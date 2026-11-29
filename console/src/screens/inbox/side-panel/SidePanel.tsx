@@ -16,6 +16,7 @@ import { ReminderForm } from "./ReminderForm";
 import { canOnPage, hasPermission, useCard, useDetail, useMe } from "./sidePanelData";
 import { TagPicker } from "./TagPicker";
 import "./side-panel.css";
+import { Button } from "../../../ui";
 
 export interface SidePanelProps {
   conversationId: string;
@@ -60,9 +61,9 @@ export default function SidePanel({ conversationId }: SidePanelProps) {
   const p = profile.data;
   return (
     <div className="side">
-      <a className="btn btn-quiet only-phone" href="#hoi-thoai" style={{ margin: "8px 0" }}>
-        ‹ Hội thoại
-      </a>
+      <div className="only-phone" style={{ margin: "8px 0" }}>
+        <Button href="#hoi-thoai">‹ Hội thoại</Button>
+      </div>
       <section aria-label="Khách">
         <CustomerCard
           card={c}

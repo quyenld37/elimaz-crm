@@ -2648,6 +2648,48 @@ export type BalancePage = {
      * Có khi còn trang sau; gửi lại nguyên ở tham số cursor
      */
     nextCursor?: string;
+    /**
+     * Một dòng cho mỗi mẫu có mặt ở items (Task 597): số cộng trên MỌI mã của mẫu có số dư ở kho (không chỉ mã của trang, không theo lọc), kèm ảnh bìa
+     */
+    products?: Array<BalanceProduct>;
+};
+
+export type BalanceStockFilter = 'low' | 'out';
+
+export type BalanceProduct = {
+    productId: string;
+    productCode: string;
+    /**
+     * Số mã của mẫu có dòng số dư ở kho
+     */
+    variantCount: number;
+    onHand: number;
+    held: number;
+    inTransit: number;
+    damaged: number;
+    /**
+     * Tổng có thể bán (cộng cả mã âm)
+     */
+    available: number;
+    /**
+     * Số mã có thể bán âm
+     */
+    shortCount: number;
+    /**
+     * Mọi mã đều ngừng bán (mẫu hay biến thể)
+     */
+    discontinued: boolean;
+    cover?: ProductCover;
+};
+
+export type BalanceCounts = {
+    variants: number;
+    availableUnits: number;
+    availableVariants: number;
+    heldUnits: number;
+    lowStock: number;
+    outOfStock: number;
+    shortage: number;
 };
 
 export type Balance = {
@@ -4266,6 +4308,60 @@ export type ShipmentReviewCounts = {
 export type ShipmentReviewPage = {
     items: Array<ShipmentReviewItem>;
     counts: ShipmentReviewCounts;
+    nextCursor?: string;
+};
+
+export type DispatchReviewReason = {
+    /**
+     * Mã luật (K1, D1, A2, H1…)
+     */
+    code: string;
+    /**
+     * block là CHẶN, missing là không đủ dữ liệu (tính như CHẶN), warn là CẢNH BÁO đi kèm
+     */
+    status: 'block' | 'missing' | 'warn';
+    reason: string;
+    /**
+     * Giá trị đo được (vd 2/5)
+     */
+    value?: string;
+};
+
+export type DispatchReviewItem = {
+    orderId: string;
+    orderCode: string;
+    /**
+     * Version hiện tại của đơn (để hủy đơn đúng bản đang xem)
+     */
+    orderVersion: number;
+    channel: string;
+    codAmount: Money;
+    warehouseId?: string;
+    /**
+     * Hãng dự kiến gửi (rỗng nếu chưa rõ)
+     */
+    carrierKey: string;
+    groups: Array<'customer' | 'order' | 'address' | 'stock'>;
+    reasons: Array<DispatchReviewReason>;
+    decidedAt: string;
+    /**
+     * Đơn đã đổi sau lần chấm này, quyết định có thể cũ
+     */
+    changed: boolean;
+};
+
+export type DispatchReviewCounts = {
+    total: number;
+    customer: number;
+    order: number;
+    address: number;
+    stock: number;
+    changed: number;
+};
+
+export type DispatchReviewPage = {
+    items: Array<DispatchReviewItem>;
+    counts: DispatchReviewCounts;
     nextCursor?: string;
 };
 
@@ -9901,6 +9997,10 @@ export type ListBalancesData = {
         warehouseId: string;
         q?: string;
         onlyShort?: boolean;
+        /**
+         * Lọc nhanh theo tồn (Task 597, cùng điều kiện với countBalances): low = mã đang bán còn 1–2 cái có thể bán; out = mã đang bán có thể bán đúng 0. Không gửi cùng onlyShort=true (→ 400).
+         */
+        stock?: BalanceStockFilter;
         cursor?: string;
         limit?: number;
     };
@@ -9924,6 +10024,33 @@ export type ListBalancesResponses = {
 };
 
 export type ListBalancesResponse = ListBalancesResponses[keyof ListBalancesResponses];
+
+export type CountBalancesData = {
+    body?: never;
+    path?: never;
+    query: {
+        warehouseId: string;
+    };
+    url: '/api/v1/inventory/balances/counts';
+};
+
+export type CountBalancesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountBalancesError = CountBalancesErrors[keyof CountBalancesErrors];
+
+export type CountBalancesResponses = {
+    /**
+     * countBalances
+     */
+    200: BalanceCounts;
+};
+
+export type CountBalancesResponse = CountBalancesResponses[keyof CountBalancesResponses];
 
 export type ListStockDocumentsData = {
     body?: never;
@@ -15730,6 +15857,49 @@ export type GetAutoDispatchShadowReportResponses = {
 };
 
 export type GetAutoDispatchShadowReportResponse = GetAutoDispatchShadowReportResponses[keyof GetAutoDispatchShadowReportResponses];
+
+export type ListDispatchReviewsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Nhóm luật chặn: customer, order, address, stock
+         */
+        group?: 'customer' | 'order' | 'address' | 'stock';
+        /**
+         * true chỉ lấy đơn đã đổi sau khi chấm
+         */
+        changed?: boolean;
+        /**
+         * Mã đơn bắt đầu bằng (không phân biệt hoa thường)
+         */
+        code?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/fulfillment-dispatch-reviews';
+};
+
+export type ListDispatchReviewsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListDispatchReviewsError = ListDispatchReviewsErrors[keyof ListDispatchReviewsErrors];
+
+export type ListDispatchReviewsResponses = {
+    /**
+     * listDispatchReviews
+     */
+    200: DispatchReviewPage;
+};
+
+export type ListDispatchReviewsResponse = ListDispatchReviewsResponses[keyof ListDispatchReviewsResponses];
 
 export type WebCatalogProductsData = {
     body?: never;

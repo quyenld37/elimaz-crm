@@ -16,11 +16,14 @@ export function Notice({
   title,
   children,
   action,
+  secondaryAction,
 }: {
   tone: NoticeTone;
   title?: string;
   children?: ReactNode;
   action?: NoticeAction;
+  /** Việc phụ cạnh việc chính (vd. "Thử lại" và "Đóng" của lỗi kết nối, Task 563). */
+  secondaryAction?: NoticeAction;
 }) {
   return (
     <div className={`ui-notice ui-notice-${tone}`} role={tone === "err" ? "alert" : "status"}>
@@ -32,10 +35,19 @@ export function Notice({
         {title !== undefined && children !== undefined && " "}
         {children}
       </div>
-      {action !== undefined && (
-        <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={action.onClick}>
-          {action.label}
-        </button>
+      {(action !== undefined || secondaryAction !== undefined) && (
+        <div className="ui-notice-acts">
+          {action !== undefined && (
+            <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={action.onClick}>
+              {action.label}
+            </button>
+          )}
+          {secondaryAction !== undefined && (
+            <button type="button" className="ui-btn ui-btn-text ui-btn-sm" onClick={secondaryAction.onClick}>
+              {secondaryAction.label}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

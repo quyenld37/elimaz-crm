@@ -37,10 +37,12 @@ export function renderScreens(
   screens: readonly ScreenRoute[],
   path: string,
   extra: readonly { path: string; element: ReactNode }[] = [],
+  /** `state` là location.state của lần vào đầu (vd. trang vừa được chuyển tới kèm dữ liệu). */
+  opts: { state?: unknown } = {},
 ) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter([...screens.map((s) => ({ path: s.path, element: s.element })), ...extra], {
-    initialEntries: [path],
+    initialEntries: opts.state === undefined ? [path] : [{ pathname: path, state: opts.state }],
   });
   const view = render(
     <QueryClientProvider client={qc}>

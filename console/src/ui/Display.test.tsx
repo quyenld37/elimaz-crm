@@ -1,7 +1,19 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-import { Avatar, Count, InfoList, Money, ProductThumb, Progress, StatusChip, formatMoney, initials } from "./Display";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  Avatar,
+  Count,
+  InfoList,
+  Money,
+  ProductThumb,
+  Progress,
+  StatTile,
+  StatTiles,
+  StatusChip,
+  formatMoney,
+  initials,
+} from "./Display";
 
 afterEach(cleanup);
 
@@ -147,5 +159,28 @@ describe("InfoList", () => {
     );
     expect(screen.getByText("KH000231")).toBeTruthy();
     expect(screen.getAllByText("—")).toHaveLength(3);
+  });
+});
+
+describe("StatTile", () => {
+  it("ô chỉ đọc: nhãn, số, dòng nhỏ; không phải nút", () => {
+    render(
+      <StatTiles label="Tóm tắt">
+        <StatTile label="Có thể bán" value="2.418" sub="cái · 1.062 mã" />
+      </StatTiles>,
+    );
+    const g = screen.getByRole("group", { name: "Tóm tắt" });
+    expect(g.textContent).toBe("Có thể bán2.418cái · 1.062 mã");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("ô bấm được: nút có aria-pressed, gọi onClick; alert tô đỏ", () => {
+    const onClick = vi.fn();
+    render(<StatTile label="Thiếu so với phần giữ" value="2" alert pressed onClick={onClick} />);
+    const b = screen.getByRole("button", { name: /Thiếu so với phần giữ/ });
+    expect(b.getAttribute("aria-pressed")).toBe("true");
+    expect(b.className).toContain("ui-stat-alert");
+    fireEvent.click(b);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });

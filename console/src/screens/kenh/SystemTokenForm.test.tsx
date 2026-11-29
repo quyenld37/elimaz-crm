@@ -32,9 +32,11 @@ function storageText(s: Storage): string {
 
 async function openForm() {
   const view = renderScreens(screens, "/settings/channels");
-  fireEvent.click(await screen.findByRole("button", { name: "Kết nối bằng mã system user" }));
+  // HV1: cách kết nối ít dùng nằm trong nút ⋯, không nổi ngang nút chính.
+  fireEvent.click(await screen.findByRole("button", { name: "Thêm cách kết nối" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Kết nối bằng mã system user" }));
   const dlg = screen.getByRole("dialog", { name: "Kết nối bằng mã system user" });
-  const token = within(dlg).getByLabelText<HTMLInputElement>("Mã truy cập system user *");
+  const token = within(dlg).getByLabelText<HTMLInputElement>(/Mã truy cập system user/);
   return { ...view, dlg, token };
 }
 
@@ -51,7 +53,7 @@ it("gửi: thân có systemUserToken; ô rỗng ngay khi gửi (cả lúc đang 
   });
   const { dlg, token, qc } = await openForm();
   fireEvent.change(token, { target: { value: SECRET } });
-  fireEvent.change(within(dlg).getByLabelText("Page ID *"), { target: { value: "256660660862565" } });
+  fireEvent.change(within(dlg).getByLabelText(/^Page ID/), { target: { value: "256660660862565" } });
   fireEvent.click(within(dlg).getByRole("button", { name: "Kết nối" }));
   await waitFor(() => {
     expect(fake.writes).toHaveLength(1);
@@ -89,7 +91,7 @@ it("lỗi (422 page_not_accessible): ô mã vẫn rỗng, báo lỗi, phải nh�
   fake.replies.push({ status: 422, body: { error: "page_not_accessible", request_id: "r" } });
   const { dlg, token } = await openForm();
   fireEvent.change(token, { target: { value: SECRET } });
-  fireEvent.change(within(dlg).getByLabelText("Page ID *"), { target: { value: "256660660862565" } });
+  fireEvent.change(within(dlg).getByLabelText(/^Page ID/), { target: { value: "256660660862565" } });
   fireEvent.click(within(dlg).getByRole("button", { name: "Kết nối" }));
   expect(await within(dlg).findByText("Chưa đủ quyền trên Page ID 256660660862565.")).toBeTruthy();
   expect(token.value).toBe("");
@@ -98,7 +100,7 @@ it("lỗi (422 page_not_accessible): ô mã vẫn rỗng, báo lỗi, phải nh�
 
 it("thiếu mã hay Page ID sai → báo tại ô, không gửi", async () => {
   const { dlg } = await openForm();
-  fireEvent.change(within(dlg).getByLabelText("Page ID *"), { target: { value: "abc" } });
+  fireEvent.change(within(dlg).getByLabelText(/^Page ID/), { target: { value: "abc" } });
   fireEvent.click(within(dlg).getByRole("button", { name: "Kết nối" }));
   expect(within(dlg).getByText("Nhập mã truy cập system user.")).toBeTruthy();
   expect(within(dlg).getByText("Page ID chỉ gồm chữ số.")).toBeTruthy();

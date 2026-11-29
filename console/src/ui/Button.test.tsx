@@ -99,6 +99,26 @@ describe("Button", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Gọi" }).disabled).toBe(true);
   });
 
+  it("có `href`: liên kết ra ngoài trông như nút; mở tab khác thì có rel an toàn; tải tệp có download", () => {
+    render(
+      <>
+        <Button href="tel:0901234567">Gọi</Button>
+        <Button href="https://example.com/p" target="_blank">
+          Mở Facebook
+        </Button>
+        <Button href="/f.jpg" download="f.jpg">
+          Tải về
+        </Button>
+      </>,
+    );
+    expect(screen.getByRole("link", { name: "Gọi" }).getAttribute("href")).toBe("tel:0901234567");
+    const out = screen.getByRole("link", { name: "Mở Facebook" });
+    expect(out.getAttribute("target")).toBe("_blank");
+    expect(out.getAttribute("rel")).toBe("noreferrer noopener");
+    expect(out.className).toContain("ui-btn");
+    expect(screen.getByRole("link", { name: "Tải về" }).getAttribute("download")).toBe("f.jpg");
+  });
+
   it("IconButton có tên đọc được", () => {
     render(<IconButton label="Mở đơn" icon="↗" />);
     expect(screen.getByRole("button", { name: "Mở đơn" })).toBeTruthy();

@@ -14,6 +14,17 @@ function file(name: string, type: string, size = 1000): File {
 }
 
 describe("FileDrop", () => {
+  it("extensions: nhận .csv dù trình duyệt để trống loại; vẫn từ chối đuôi lạ", () => {
+    const onFiles = vi.fn();
+    render(<FileDrop label="Tệp" accept={["text/csv"]} extensions={[".csv"]} maxBytes={10 * MB} onFiles={onFiles} />);
+    const input = screen.getByLabelText("Tệp");
+    fireEvent.change(input, { target: { files: [new File(["a"], "BK.CSV", { type: "" })] } });
+    expect(onFiles).toHaveBeenCalledTimes(1);
+    fireEvent.change(input, { target: { files: [new File(["a"], "BK.exe", { type: "" })] } });
+    expect(onFiles).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert").textContent).toContain("BK.exe");
+  });
+
   it("nhắc loại và dung lượng; bấm chọn tệp qua ô input ẩn có nhãn", () => {
     render(<FileDrop label="Ảnh sản phẩm" accept={["image/jpeg", "image/png"]} maxBytes={10 * MB} onFiles={vi.fn()} />);
     expect(screen.getByText(/tối đa 10 MB/u)).toBeTruthy();

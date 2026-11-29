@@ -44,7 +44,7 @@ describe("khung bên phải đủ phần (trạng thái A)", () => {
     expect((await khach.findByText("Khách tiềm năng mới")).classList.contains("chip")).toBe(true);
     const back = screen.getByRole("link", { name: "‹ Hội thoại" });
     expect(back.getAttribute("href")).toBe("#hoi-thoai");
-    expect(back.classList.contains("only-phone")).toBe(true);
+    expect(back.closest(".only-phone")).not.toBeNull();
   });
 
   it("Task 501: không newLead → không có chip", async () => {

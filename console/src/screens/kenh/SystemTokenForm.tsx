@@ -3,10 +3,10 @@
 // localStorage, sessionStorage, bộ đệm truy vấn hay ref nhớ thân yêu cầu của useWriteAction (Tái dùng của tệp task).
 // Mỗi lần bấm một khóa chống trùng mới; nối lại cùng Page là lũy đẳng ở máy chủ (Task 149 quyết định 6).
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { connectFacebookPage, type ChannelAccount } from "../../api";
 import { unwrap } from "../../app/errors";
-import { Dialog } from "../staff/staffData";
+import { FieldShell, FormDialog, TextField } from "../../ui";
 import { CHANNELS_KEY } from "./kenhData";
 import { ConnectError } from "./connectErrors";
 
@@ -18,6 +18,7 @@ export interface SystemTokenFormProps {
 export function SystemTokenForm({ onClose, onConnected }: SystemTokenFormProps) {
   const qc = useQueryClient();
   const tokenRef = useRef<HTMLInputElement>(null);
+  const tokenId = useId();
   const [pageId, setPageId] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -52,58 +53,48 @@ export function SystemTokenForm({ onClose, onConnected }: SystemTokenFormProps) 
   };
 
   return (
-    <Dialog
+    <FormDialog
+      open
       title="Kết nối bằng mã system user"
-      closeButton
       onClose={onClose}
-      footer={
-        <>
-          <button type="button" className="btn btn-quiet" onClick={onClose}>
-            Hủy
-          </button>
-          <button
-            type="button"
-            className="btn btn-dark"
-            disabled={pending}
-            onClick={() => {
-              void submit();
-            }}
-          >
-            {pending ? "Đang kết nối…" : "Kết nối"}
-          </button>
-        </>
-      }
+      onSubmit={() => {
+        void submit();
+      }}
+      submitLabel={pending ? "Đang kết nối…" : "Kết nối"}
+      busy={pending}
     >
-      <label className="field">
-        <span>Mã truy cập system user *</span>
-        <input
-          ref={tokenRef}
-          className={fieldErr.token === undefined ? "input" : "input is-err"}
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          {...(fieldErr.token === undefined ? {} : { "aria-invalid": true })}
-        />
-        {fieldErr.token !== undefined && <span className="field-err">{fieldErr.token}</span>}
-      </label>
-      <label className="field">
-        <span>Page ID *</span>
-        <input
-          className={fieldErr.pageId === undefined ? "input num" : "input num is-err"}
-          inputMode="numeric"
-          value={pageId}
-          {...(fieldErr.pageId === undefined ? {} : { "aria-invalid": true })}
-          onChange={(e) => {
-            setPageId(e.target.value);
-          }}
-        />
-        {fieldErr.pageId !== undefined && <span className="field-err">{fieldErr.pageId}</span>}
-      </label>
+      <FieldShell
+        id={tokenId}
+        label="Mã truy cập system user"
+        required
+        {...(fieldErr.token === undefined ? {} : { error: fieldErr.token })}
+      >
+        <div className={fieldErr.token === undefined ? "ui-inp" : "ui-inp ui-inp-bad"}>
+          <input
+            id={tokenId}
+            ref={tokenRef}
+            data-autofocus
+            className="ui-ctl"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            {...(fieldErr.token === undefined ? {} : { "aria-invalid": true })}
+          />
+        </div>
+      </FieldShell>
+      <TextField
+        label="Page ID"
+        required
+        value={pageId}
+        onChange={setPageId}
+        autoComplete="off"
+        {...(fieldErr.pageId === undefined ? {} : { error: fieldErr.pageId })}
+      />
       <p className="hint">
         Dùng khi shop quản lý Page bằng Business Manager. Mã chỉ dùng một lần để lấy mã của Page, CRM không lưu; ô tự
         xóa ngay sau khi gửi.
       </p>
       {error !== null && <ConnectError error={error} pageName={`Page ID ${pageId.trim()}`} />}
-    </Dialog>
+    </FormDialog>
   );
 }

@@ -11,6 +11,7 @@ import { shortTime } from "../../../app/time";
 import { localInputToIso } from "./labels";
 import { remindersKey } from "./sidePanelData";
 import { TimeField } from "./TimeField";
+import { Button } from "../../../ui";
 
 const MAX_NOTE = 500;
 
@@ -75,9 +76,7 @@ export function ReminderForm({ conversationId, canEdit }: ReminderFormProps) {
             {r.status === "fired" && " · đã tới giờ"}
           </p>
           {canEdit && (
-            <button
-              type="button"
-              className="btn btn-quiet"
+            <Button
               disabled={done.pending}
               onClick={() => {
                 void done.run(r.id).then((x) => {
@@ -86,7 +85,7 @@ export function ReminderForm({ conversationId, canEdit }: ReminderFormProps) {
               }}
             >
               Xong
-            </button>
+            </Button>
           )}
         </div>
       ))}
@@ -98,15 +97,13 @@ export function ReminderForm({ conversationId, canEdit }: ReminderFormProps) {
       )}
       {canEdit && !open && (
         <div className="row">
-          <button
-            type="button"
-            className="btn btn-quiet"
+          <Button
             onClick={() => {
               setOpen(true);
             }}
           >
             Nhắc tôi lúc…
-          </button>
+          </Button>
         </div>
       )}
       {canEdit && open && (
@@ -137,26 +134,23 @@ export function ReminderForm({ conversationId, canEdit }: ReminderFormProps) {
             </p>
           )}
           <div className="row">
-            <button
-              type="button"
-              className="btn btn-dark"
+            <Button
+              variant="primary"
               disabled={create.pending}
               onClick={() => {
                 void save();
               }}
             >
               Lưu nhắc
-            </button>
-            <button
-              type="button"
-              className="btn btn-quiet"
+            </Button>
+            <Button
               onClick={() => {
                 setOpen(false);
                 setErr(null);
               }}
             >
               Hủy
-            </button>
+            </Button>
           </div>
         </div>
       )}

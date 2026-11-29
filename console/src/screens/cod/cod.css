@@ -94,20 +94,7 @@
   font-size: 16px;
 }
 
-/* Hộp nhập: ô kéo thả, tệp đã tải lên. */
-.cod-drop {
-  border: 1px dashed var(--edge);
-  border-radius: var(--r-box);
-  padding: var(--space-lg);
-  text-align: center;
-  display: grid;
-  gap: var(--space-sm);
-  justify-items: center;
-  background: var(--paper);
-}
-.cod-drop.is-over {
-  border-color: var(--ink);
-}
+/* Hộp nhập: tệp đã tải lên (ô kéo thả là FileDrop của ui/). */
 .cod-oitem {
   display: flex;
   gap: 8px;

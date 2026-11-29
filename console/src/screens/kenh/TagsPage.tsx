@@ -17,6 +17,7 @@ import { TAGS_KEY, useMe, useTags } from "./kenhData";
 import { TAG_COLORS, TAG_NAME_MAX, charCount, hasAll, sameName, tagClass } from "./kenhRules";
 import { SettingsShell } from "./PageSettingsPage";
 import { Block, DeleteDialog, useBlock } from "./settingsKit";
+import { Button } from "../../ui";
 
 const EMPTY: ConversationTag = { id: "", name: "", color: "soft", sort: 0, version: 0 };
 
@@ -99,19 +100,16 @@ function TagEditor({ tag, all, canEdit, onDone }: EditorProps) {
         extra={
           <>
             {b.base.id !== "" && canEdit && (
-              <button
-                type="button"
-                className="btn btn-quiet btn-danger"
+              <Button
+                variant="danger-line"
                 onClick={() => {
                   setAskDelete(true);
                 }}
               >
                 Xóa nhãn
-              </button>
+              </Button>
             )}
-            <button type="button" className="btn btn-quiet" onClick={onDone}>
-              Hủy
-            </button>
+            <Button onClick={onDone}>Hủy</Button>
           </>
         }
       >
@@ -181,15 +179,13 @@ export function TagsPage() {
               Nhãn <span className="small muted">{String(items.length)}</span>
             </h2>
             {canEdit && (
-              <button
-                type="button"
-                className="btn btn-quiet"
+              <Button
                 onClick={() => {
                   setEditing("new");
                 }}
               >
                 + Nhãn
-              </button>
+              </Button>
             )}
           </div>
           {!canEdit && me.data !== undefined && (

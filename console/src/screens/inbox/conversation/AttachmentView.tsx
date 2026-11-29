@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { getAttachmentUrl, type ChatAttachment } from "../../../api";
 import { errorMessage, unwrap } from "../../../app/errors";
+import { Button } from "../../../ui";
 
 type Loaded =
   { state: "idle" } | { state: "loading" } | { state: "ready"; url: string } | { state: "error"; text: string };
@@ -59,9 +60,9 @@ function ImageAttachment({
     return (
       <div className="att-view">
         <img className="att-img" src={s.url} alt={label} />
-        <a className="btn btn-text" href={s.url} target="_blank" rel="noreferrer noopener">
+        <Button variant="text" href={s.url} target="_blank" rel="noreferrer noopener">
           Xem cỡ thật
-        </a>
+        </Button>
       </div>
     );
   return (
@@ -97,13 +98,13 @@ function FileAttachment({ conversationId, a }: { conversationId: string; a: Chat
         {s.state === "error" && <span className="small err-text">{s.text}</span>}
       </div>
       {s.state === "ready" ? (
-        <a className="btn btn-line" href={s.url} download={name}>
+        <Button href={s.url} download={name}>
           Tải về
-        </a>
+        </Button>
       ) : (
-        <button type="button" className="btn btn-quiet" disabled={notReady(a) || s.state === "loading"} onClick={load}>
+        <Button disabled={notReady(a) || s.state === "loading"} onClick={load}>
           Tải về
-        </button>
+        </Button>
       )}
     </div>
   );

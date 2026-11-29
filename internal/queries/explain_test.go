@@ -60,12 +60,14 @@ func TestPlansHaveNoSeqScan(t *testing.T) {
 	shortQ.Q = "dam lua mau 12" // như ca "tìm tên qua hàm"
 	broadQ := bf
 	broadQ.Q = "dam" // tên rộng (Task 390)
+	low := bf
+	low.Stock = queries.BalanceStockLow // Task 597
 	next := bf
 	next.Cursor = &queries.BalanceCursor{VariantID: uuid.Must(uuid.NewV7())}
 	for _, c := range []struct {
 		name string
 		bf   queries.BalanceFilter
-	}{{"tồn trang đầu", bf}, {"tồn chỉ thiếu", short}, {"tồn thiếu và tìm", shortQ}, {"tồn tìm rộng", broadQ}, {"tồn trang sau", next}} {
+	}{{"tồn trang đầu", bf}, {"tồn chỉ thiếu", short}, {"tồn thiếu và tìm", shortQ}, {"tồn tìm rộng", broadQ}, {"tồn trang sau", next}, {"tồn sắp hết", low}} {
 		sql, args, err := queries.BalancesSQL(c.bf)
 		if err != nil {
 			t.Fatal(err)
@@ -116,5 +118,10 @@ func extraPlanCases(t *testing.T, f *fixture) []struct {
 	}{
 		{"ảnh, có thể bán của bán chạy", queries.ItemExtrasSQL(true), []any{f.sellerA, products, variants, f.warehouseA}},
 		{"còn bán theo size", queries.ProductSizesSQL, []any{f.sellerA, products, f.warehouseA}},
+		// Task 597: tổng theo mẫu của một trang tồn kho, số của ô tóm tắt ở một kho.
+		{"tồn theo mẫu", queries.BalanceProductsSQL, []any{f.sellerA, products, f.warehouseA}},
+		// Ô tóm tắt cộng MỌI mã của một kho: kho chiếm gần hết bảng (kho A của fixture: 50.000/50.000 dòng) thì đọc
+		// tuần tự là kế hoạch đúng (QĐ-597-2, không ở đây); kho nhỏ trong bảng lớn phải đi index, không đọc cả bảng.
+		{"đếm tồn kho nhỏ", queries.BalanceCountsSQL(), []any{f.sellerA, uuid.Must(uuid.NewV7())}},
 	}
 }

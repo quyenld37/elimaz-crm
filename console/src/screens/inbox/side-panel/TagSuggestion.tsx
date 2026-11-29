@@ -8,6 +8,7 @@ import { useWriteAction } from "../../../app/idempotency";
 import { STATUS_TEXT } from "../../don/labels";
 import { formatMoney } from "../../products/productRules";
 import { detailKey, tagsKey } from "./sidePanelData";
+import { Button } from "../../../ui";
 
 /** Tên nhãn gợi ý (Q25). */
 export const ORDERED_TAG = "Đã lên đơn";
@@ -40,20 +41,18 @@ export function TagSuggestion({ conversationId, order, canTag, onClose }: TagSug
       </div>
       <div className="row">
         {canTag && tag !== undefined && (
-          <button
-            type="button"
-            className="btn btn-line"
+          <Button
             disabled={add.pending}
             onClick={() => {
               void apply(tag.id);
             }}
           >
             {`Gắn nhãn "${ORDERED_TAG}"`}
-          </button>
+          </Button>
         )}
-        <button type="button" className="btn btn-text" onClick={onClose}>
+        <Button variant="text" onClick={onClose}>
           Bỏ qua
-        </button>
+        </Button>
       </div>
       {add.message !== null && (
         <p className="err-text" role="alert">

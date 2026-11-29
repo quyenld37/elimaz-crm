@@ -6,6 +6,7 @@ import { listMessageRevisions, type ChatMessage } from "../../../api";
 import { errorMessage, unwrap } from "../../../app/errors";
 import { queryKey } from "../../../app/queryClient";
 import { shortTime } from "../../../app/time";
+import { Button } from "../../../ui";
 
 const SOURCE: Readonly<Record<string, string>> = {
   customer: "bản của khách",
@@ -25,16 +26,15 @@ export function RevisionsPopover({ m }: { m: ChatMessage }) {
   const items = (q.data?.items ?? []).filter((r) => r.body !== undefined && r.body !== m.body);
   return (
     <>
-      <button
-        type="button"
-        className="btn btn-text"
+      <Button
+        variant="text"
         aria-expanded={open}
         onClick={() => {
           setOpen(!open);
         }}
       >
         {open ? "Ẩn bản trước" : "Xem bản trước"}
-      </button>
+      </Button>
       {open && q.isPending && <span className="small muted">Đang tải lịch sử sửa…</span>}
       {open && q.isError && (
         <span className="small err-text" role="alert">

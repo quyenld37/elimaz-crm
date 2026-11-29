@@ -8,6 +8,7 @@ import { errorMessage, unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { tagClass } from "../inboxRules";
 import { detailKey, tagsKey } from "./sidePanelData";
+import { Button } from "../../../ui";
 
 export interface TagPickerProps {
   conversationId: string;
@@ -46,16 +47,14 @@ export function TagPicker({ conversationId, tags, canEdit }: TagPickerProps) {
       <div className="row-between">
         <h3>Nhãn</h3>
         {canEdit && (
-          <button
-            type="button"
-            className="btn btn-quiet"
+          <Button
             aria-expanded={open}
             onClick={() => {
               setOpen(!open);
             }}
           >
             + Nhãn
-          </button>
+          </Button>
         )}
       </div>
       {tags.length === 0 ? (

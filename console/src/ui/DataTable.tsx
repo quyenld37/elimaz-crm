@@ -2,7 +2,7 @@
 // trạng thái tải / trống / lỗi. Đầu bảng dính khi cuộn; tên dài cắt "…" một dòng; cột số canh phải. Tải lại khi đã có
 // dữ liệu thì giữ bảng cũ, có thanh mảnh chạy trên đầu và khóa mọi thao tác (không ghi chồng).
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ActionMenu, type ActionMenuItem } from "./ActionMenu";
 import { Button } from "./Button";
 import { Checkbox } from "./Choice";
@@ -84,8 +84,24 @@ interface Win {
 function VirtualHost<T>(p: DataTableProps<T>) {
   const virt = p.virtual;
   const [margin, setMargin] = useState(0);
+  const bodyEl = useRef<HTMLTableSectionElement | null>(null);
   const bodyRef = useCallback((el: HTMLTableSectionElement | null) => {
-    if (el !== null) setMargin(el.getBoundingClientRect().top + window.scrollY);
+    bodyEl.current = el;
+  }, []);
+  // Đo lúc gắn và đo lại khi bố cục trang đổi (dòng meta, băng báo phía trên đổi chiều cao): scrollMargin lệch thì
+  // đệm đầu/cuối sai, cuộn nhảy và dòng cuối không vào cửa sổ để gọi onNearEnd.
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = bodyEl.current;
+      if (el !== null) setMargin(Math.round(el.getBoundingClientRect().top + window.scrollY));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(document.body);
+    return () => {
+      ro.disconnect();
+    };
   }, []);
   const count = p.rows?.length ?? 0;
   const v = useWindowVirtualizer({
@@ -174,7 +190,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
   };
 
   return (
-    <div className="ui-dt-wrap">
+    <div className={win === undefined ? "ui-dt-wrap" : "ui-dt-wrap ui-dt-wrap-win"}>
       {locked && <div className="ui-dt-bar" aria-hidden="true" />}
       {/* Bảng ảo cuộn theo cửa sổ (useWindowVirtualizer): khung không được tự cuộn dọc, nếu không bộ ảo hóa không thấy
           cuộn và chỉ dựng vài chục dòng đầu (reviewer gộp Task 574). */}

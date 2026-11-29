@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getAttachmentUrl, type ChatPostRef } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { shortTime } from "../../../app/time";
+import { Button } from "../../../ui";
 
 /** Đường ảnh hết hạn sau 5 phút: lấy lại sau 4 phút. */
 const IMAGE_STALE_MS = 4 * 60_000;
@@ -34,9 +35,9 @@ export function PostCard({ conversationId, post }: { conversationId: string; pos
         <span className="xs muted">{sub}</span>
       </div>
       {post.permalink !== undefined && (
-        <a className="btn btn-quiet" href={post.permalink} target="_blank" rel="noopener noreferrer">
+        <Button href={post.permalink} target="_blank" rel="noopener noreferrer">
           Mở bài
-        </a>
+        </Button>
       )}
     </div>
   );

@@ -31,3 +31,8 @@ const (
 
 // ItemExtrasSQL cho explain_test đọc câu mà ItemExtras chạy (withWarehouse: có cột có thể bán).
 func ItemExtrasSQL(withWarehouse bool) string { return itemExtrasSQL(withWarehouse) }
+
+// BalanceCountsSQL, BalanceProductsSQL cho explain_test đọc câu mà BalanceCounts, BalanceProducts chạy.
+func BalanceCountsSQL() string { return balanceCountsSQL() }
+
+const BalanceProductsSQL = balanceProductsSQL

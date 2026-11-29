@@ -123,7 +123,6 @@ export function DrilldownPanel({
       cell: (r) => <span className="money">{vnd(r.shippingFeeCharged)}</span>,
     },
   ];
-  const first = q.data?.pages[0];
   const pages = q.data?.pages.filter((p): p is SalesOrdersDrilldown => p !== "busy") ?? [];
   const items = pages.flatMap((p) => p.items);
   const total = pages[0]?.total;
@@ -163,7 +162,7 @@ export function DrilldownPanel({
           {errorMessage(q.error)}
         </Notice>
       )}
-      {first === "busy" && <Notice tone="info">{TEXT_DRILL_BUSY}</Notice>}
+      {q.data?.pages.some((pg) => pg === "busy") === true && <Notice tone="info">{TEXT_DRILL_BUSY}</Notice>}
       {total !== undefined && items.length === 0 && <p className="muted">{TEXT_DRILL_EMPTY}</p>}
       {items.length > 0 && (
         <DataTable<SalesOrdersDrilldownItem>

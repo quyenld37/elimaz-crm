@@ -45,14 +45,17 @@ type BalanceFilter struct {
 	WarehouseID uuid.UUID
 	Q           string
 	OnlyShort   bool
-	Cursor      *BalanceCursor
-	Limit       int
+	// Stock: lọc nhanh BalanceStockLow, BalanceStockOut (Task 597); rỗng là không lọc. Không đi cùng OnlyShort.
+	Stock  string
+	Cursor *BalanceCursor
+	Limit  int
 }
 
 // BalanceRow là số dư một biến thể ở một kho. Available = OnHand − Damaged − Held − InTransit (có thể âm).
 // ProductStatus: draft, active, discontinued; VariantStatus: active, discontinued.
 type BalanceRow struct {
 	VariantID     uuid.UUID
+	ProductID     uuid.UUID
 	SKU           string
 	Barcode       string
 	ProductCode   string
@@ -106,13 +109,23 @@ func balancesSQL(f BalanceFilter) (string, []any, error) {
 		return "$" + strconv.Itoa(len(args))
 	}
 	var b strings.Builder
-	b.WriteString(`SELECT a.variant_id, v.sku, v.barcode, v.product_code, v.product_name, v.color, v.size, v.product_status,
+	b.WriteString(`SELECT a.variant_id, v.product_id, v.sku, v.barcode, v.product_code, v.product_name, v.color, v.size, v.product_status,
 	v.variant_status, a.on_hand::bigint, a.held::bigint, a.in_transit::bigint, a.damaged::bigint, a.available::bigint
 FROM inventory.stock_available_v AS a
 JOIN catalog.variants_v AS v ON v.variant_id = a.variant_id AND v.seller_id = a.seller_id
 WHERE a.seller_id = $1 AND a.warehouse_id = $2`)
+	if f.OnlyShort && f.Stock != "" {
+		return "", nil, fmt.Errorf("lọc tồn %q cùng onlyShort: %w", f.Stock, ErrInvalidInput)
+	}
 	if f.OnlyShort {
-		b.WriteString("\n\tAND a.available < 0")
+		b.WriteString("\n\tAND " + balanceShortCond)
+	}
+	if f.Stock != "" {
+		cond, err := balanceStockCond(f.Stock)
+		if err != nil {
+			return "", nil, err
+		}
+		b.WriteString("\n\tAND " + cond)
 	}
 	if q := strings.TrimSpace(f.Q); q != "" || f.Q != "" {
 		folded, err := foldQuery(f.Q)

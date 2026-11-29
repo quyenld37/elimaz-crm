@@ -6,8 +6,20 @@ export { Button, IconButton } from "./Button";
 export type { ButtonProps, ButtonVariant } from "./Button";
 export { ActionMenu } from "./ActionMenu";
 export type { ActionMenuItem } from "./ActionMenu";
-export { Avatar, Count, InfoList, Money, ProductThumb, Progress, StatusChip, formatMoney, initials } from "./Display";
-export type { InfoItem } from "./Display";
+export {
+  Avatar,
+  Count,
+  InfoList,
+  Money,
+  ProductThumb,
+  Progress,
+  StatTile,
+  StatTiles,
+  StatusChip,
+  formatMoney,
+  initials,
+} from "./Display";
+export type { InfoItem, StatTileProps } from "./Display";
 export { STATUS_TONE, statusTone } from "./statusTone";
 export type { StatusDomain, Tone } from "./statusTone";
 export { Banner, Notice } from "./Notice";

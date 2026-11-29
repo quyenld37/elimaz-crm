@@ -15,6 +15,7 @@ import { CommentActions } from "./CommentActions";
 import { hiddenNote, isLong, thousands } from "./conversationRules";
 import { RevisionsPopover } from "./RevisionsPopover";
 import { SendStatus } from "./SendStatus";
+import { Button } from "../../../ui";
 
 const hhmm = (iso: string) => shortTime(iso).split(" ")[0] ?? "";
 const dayMonth = (iso: string) => shortTime(iso).split(" ")[1] ?? "";
@@ -29,15 +30,14 @@ function Body({ text, extra }: { text: string; extra?: ReactNode }) {
         {long && !full ? <span className="clamp8">{text}</span> : text}
       </div>
       {long && !full && (
-        <button
-          type="button"
-          className="btn btn-text"
+        <Button
+          variant="text"
           onClick={() => {
             setFull(true);
           }}
         >
           {`Xem hết (${thousands(text.length)} ký tự)`}
-        </button>
+        </Button>
       )}
     </>
   );

@@ -1,0 +1,42 @@
+/* Màn Cần duyệt trước khi gửi (Task 583): chỉ cách xếp, không màu, cỡ chữ hay bo góc mới (dùng token của styles.css). */
+.dr {
+  display: grid;
+  gap: var(--space-md);
+  align-content: start;
+}
+.dr-why {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+}
+.dr-why li {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.dr-code {
+  min-width: 26px;
+  text-align: center;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  padding: 0 5px;
+  font-size: 11px;
+  color: var(--label);
+}
+.dr-code-block {
+  border-color: var(--buy);
+  color: var(--buy);
+}
+.dr-order {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.dr-acts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}

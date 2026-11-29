@@ -10,12 +10,12 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { getMe, listChannelAccounts, listConversationTags, listStaff, type ConversationSummary } from "../../api";
-import { errorMessage, unwrap } from "../../app/errors";
+import { unwrap } from "../../app/errors";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
 import { useNow } from "../../app/useNow";
 import { useRealtimeState } from "../../shell/realtimeState";
-import { ChannelBanners } from "./ChannelBanners";
+import { CHANNELS_PATH, ChannelBanners } from "./ChannelBanners";
 import { useConversationCounts } from "./useConversationCounts";
 import { ConversationList } from "./ConversationList";
 import { Filters } from "./Filters";
@@ -32,6 +32,7 @@ import { PageColumn } from "./PageColumn";
 import { beep, readSavedFilters, readSound, saveFilters, writeSound } from "./prefs";
 import { useConversationList } from "./useConversationList";
 import "./inbox.css";
+import { Button, EmptyState, ErrorState, LoadingState, PageHeader, Switch } from "../../ui";
 
 const ConversationPane = lazy(() => import("./conversation/index"));
 const SidePanel = lazy(() => import("./side-panel/index"));
@@ -101,6 +102,7 @@ export function InboxPage() {
     queryKey: queryKey("conversation.tags", "list"),
     queryFn: () => unwrap(listConversationTags()),
   });
+  const canManage = hasPermission(grants, "channel.manage");
   const canStaff = hasPermission(grants, "identity.users.manage");
   const staff = useQuery({
     queryKey: queryKey("identity.staff"),
@@ -115,14 +117,22 @@ export function InboxPage() {
   const chatClass = open ? "chat has-conv" : "chat is-2";
   return (
     <div className="inbox">
-      <div className="page-h">
-        <div>
-          <h1>Hộp chat</h1>
-          <p className="sub">
-            Tin nhắn và comment của mọi tài khoản kênh chung một chỗ. Danh sách tự cập nhật; hội thoại mới nhất lên đầu.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="Hộp chat"
+        actions={
+          <Switch
+            label="Âm báo tin mới"
+            checked={sound}
+            onChange={(on) => {
+              writeSound(on);
+              setSound(on);
+            }}
+          />
+        }
+      />
+      <p className="sub">
+        Tin nhắn và comment của mọi tài khoản kênh chung một chỗ. Danh sách tự cập nhật; hội thoại mới nhất lên đầu.
+      </p>
       <div className={chatClass}>
         <div className="pane-list">
           <div className="pane-b">
@@ -132,36 +142,27 @@ export function InboxPage() {
                   <b>Mất kết nối, đang nối lại.</b> Tin mới có thể chưa hiện. Trong lúc chờ, danh sách tự tải lại mỗi 20
                   giây.
                 </span>
-                <button type="button" className="btn btn-quiet" onClick={list.reload}>
-                  Tải lại ngay
-                </button>
+                <Button onClick={list.reload}>Tải lại ngay</Button>
               </div>
             )}
-            <ChannelBanners accounts={accountList} canManage={hasPermission(grants, "channel.manage")} />
-            <div className="row list-h">
-              <b className="grow">Tài khoản kênh</b>
-              <button
-                type="button"
-                className="toggle"
-                aria-label="Âm báo tin mới"
-                aria-pressed={sound}
-                onClick={() => {
-                  writeSound(!sound);
-                  setSound(!sound);
+            <ChannelBanners accounts={accountList} canManage={canManage} />
+            {accountList.length > 0 && (
+              <PageColumn
+                accounts={accountList}
+                counts={counts.data}
+                value={filters.page}
+                onChange={(page) => {
+                  setFilters({ ...filters, page });
                 }}
-              >
-                Âm báo
-              </button>
-            </div>
-            <PageColumn
-              accounts={accountList}
-              counts={counts.data}
-              value={filters.page}
-              onChange={(page) => {
-                setFilters({ ...filters, page });
-              }}
+              />
+            )}
+            <Filters
+              value={filters}
+              onChange={setFilters}
+              tags={tags.data?.items ?? []}
+              staff={others}
+              unreadTotal={counts.data?.byPage.reduce((n, c) => n + c.unread, 0)}
             />
-            <Filters value={filters} onChange={setFilters} tags={tags.data?.items ?? []} staff={others} />
           </div>
           {filters.followUp ? (
             <FollowUps pageId={filters.page} search={search} now={now} grants={grants} />
@@ -169,33 +170,38 @@ export function InboxPage() {
             <>
               {list.isError && (
                 <div className="pane-b">
-                  <div className="box box-err" role="alert">
-                    {errorMessage(list.error)}
-                  </div>
+                  <ErrorState error={list.error} onRetry={list.reload} />
                 </div>
               )}
-              {list.isPending && (
-                <div className="pane-b">
-                  <p className="muted">Đang tải hội thoại…</p>
-                </div>
-              )}
+              <LoadingState active={list.isPending} label="Đang tải hội thoại" kind="lines" rows={5} />
               {!list.isPending && !list.isError && list.rows.length === 0 && (
                 <div className="pane-b">
-                  <div className="empty">
-                    <h2>Không có hội thoại nào</h2>
-                    <p className="muted small">{emptyText(filters)}</p>
-                    {!isDefault(filters) && (
-                      <button
-                        type="button"
-                        className="btn btn-line"
-                        onClick={() => {
-                          setFilters(DEFAULT_FILTERS);
-                        }}
-                      >
-                        Bỏ lọc
-                      </button>
-                    )}
-                  </div>
+                  {accounts.isSuccess && accountList.length === 0 ? (
+                    <EmptyState
+                      title="Chưa nối Page nào"
+                      text={
+                        canManage
+                          ? "Nối Page Facebook để tin nhắn và comment về đây."
+                          : "Nhờ quản trị nối Page Facebook để tin nhắn và comment về đây."
+                      }
+                      {...(canManage ? { action: { label: "Kết nối Page Facebook", to: CHANNELS_PATH } } : {})}
+                    />
+                  ) : (
+                    <EmptyState
+                      title="Không có hội thoại nào"
+                      text={emptyText(filters)}
+                      {...(isDefault(filters)
+                        ? {}
+                        : {
+                            action: {
+                              label: "Bỏ lọc",
+                              onClick: () => {
+                                setFilters(DEFAULT_FILTERS);
+                              },
+                            },
+                          })}
+                    />
+                  )}
                 </div>
               )}
               {list.rows.length > 0 && (
@@ -213,14 +219,9 @@ export function InboxPage() {
                     <div className="more">
                       <span>{`Đang xem ${String(list.rows.length)} hội thoại`}</span>
                       {list.hasNextPage && (
-                        <button
-                          type="button"
-                          className="btn btn-quiet"
-                          disabled={list.isFetchingNextPage}
-                          onClick={list.fetchNextPage}
-                        >
+                        <Button disabled={list.isFetchingNextPage} onClick={list.fetchNextPage}>
                           Tải thêm 50
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>
