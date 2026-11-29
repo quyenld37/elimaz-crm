@@ -2,8 +2,10 @@
 // Màn Cần duyệt trước khi gửi (Task 583): lý do (chặn trước cảnh báo), số đếm, lọc nhóm/mã/"đã đổi" đi lên máy chủ,
 // rỗng/lỗi/xem thêm, quyền (ẩn Gửi, Hủy), H1 khóa Gửi kèm lý do, Gửi (tài khoản mặc định theo hãng dự kiến, createShipment),
 // Hủy (version đang xem), banner chạy bóng chỉ khi có quyền cài đặt.
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ReviewNavCount } from "./ReviewNavCount";
 import { sendBlockedReason, waitText } from "./dispatchReviewData";
 import { STAFF, grantsOf, installFake, item, renderAt, type Fake } from "./dispatchReviewTestkit";
 
@@ -17,6 +19,34 @@ afterEach(() => {
 
 const PATH = "/ops/dispatch-review";
 const lastQuery = () => fake.listQueries[fake.listQueries.length - 1];
+
+async function openSendDialog() {
+  renderAt(PATH);
+  await screen.findByText("WEB-20481");
+  fireEvent.click(screen.getByRole("button", { name: "Gửi…" }));
+  const dlg = await screen.findByRole("dialog", { name: /Gửi đơn/ });
+  await within(dlg).findByLabelText("Tài khoản hãng");
+  return dlg;
+}
+
+async function openCancelDialog() {
+  renderAt(PATH);
+  await screen.findByText("WEB-20481");
+  fireEvent.click(screen.getByRole("button", { name: "Hủy đơn" }));
+  return screen.findByRole("dialog", { name: "Hủy đơn WEB-20481?" });
+}
+
+// Máy chủ không còn trả đơn: bấm nút xác nhận → báo lỗi 409 trong hộp, danh sách đọc lại và đơn biến mất.
+async function submitAndExpectReload(dlg: HTMLElement, button: string) {
+  fake.items = [];
+  const before = fake.listQueries.length;
+  fireEvent.click(within(dlg).getByRole("button", { name: button }));
+  await within(dlg).findByRole("alert");
+  await waitFor(() => {
+    expect(fake.listQueries.length).toBeGreaterThan(before);
+    expect(screen.queryByRole("link", { name: "WEB-20481" })).toBeNull();
+  });
+}
 
 describe("Cần duyệt trước khi gửi", () => {
   it("hiện đơn, mọi lý do (cảnh báo có chú thích), số đếm trên thẻ nhóm", async () => {
@@ -137,21 +167,49 @@ describe("Cần duyệt trước khi gửi", () => {
 
   it("Gửi bị từ chối (409): giữ hộp, hiện câu báo, không đóng", async () => {
     fake.replies = [{ status: 409, body: { error: "shipment_exists", request_id: "t" } }];
-    renderAt(PATH);
-    await screen.findByText("WEB-20481");
-    fireEvent.click(screen.getByRole("button", { name: "Gửi…" }));
-    const dlg = await screen.findByRole("dialog", { name: /Gửi đơn/ });
-    await within(dlg).findByLabelText("Tài khoản hãng");
+    const dlg = await openSendDialog();
     fireEvent.click(within(dlg).getByRole("button", { name: "Gửi hãng" }));
     await within(dlg).findByRole("alert");
     expect(screen.getByRole("dialog", { name: /Gửi đơn/ })).toBeTruthy();
   });
 
-  it("Hủy đơn: gửi đúng version đang xem và lý do", async () => {
+  it("Gửi gặp 409 vì nhân viên khác đã gửi tay: danh sách tự tải lại và đơn biến mất, hộp vẫn giữ câu báo", async () => {
+    fake.replies = [{ status: 409, body: { error: "shipment_exists", request_id: "t" } }];
+    const dlg = await openSendDialog();
+    await submitAndExpectReload(dlg, "Gửi hãng");
+    expect(screen.getByRole("dialog", { name: /Gửi đơn/ })).toBeTruthy();
+  });
+
+  it("Hủy gặp 409 (đơn đã đổi hay đã hủy): danh sách tự tải lại", async () => {
+    fake.replies = [{ status: 409, body: { error: "version_conflict", request_id: "t" } }];
+    const dlg = await openCancelDialog();
+    await submitAndExpectReload(dlg, "Hủy đơn");
+  });
+
+  it("lỗi không phải 409 thì không tải lại danh sách", async () => {
+    fake.replies = [{ status: 500, body: { error: "internal", request_id: "t" } }];
+    const dlg = await openCancelDialog();
+    const before = fake.listQueries.length;
+    fireEvent.click(within(dlg).getByRole("button", { name: "Hủy đơn" }));
+    await within(dlg).findByRole("alert");
+    expect(fake.listQueries.length).toBe(before);
+  });
+
+  it("khớp mockup: chip Chạy bóng ở đầu trang, nút Hủy đơn dạng nguy hiểm, hộp hủy có Quay lại và nút nguy hiểm", async () => {
+    fake.grants = grantsOf(...STAFF, "fulfillment.auto_dispatch.manage");
     renderAt(PATH);
     await screen.findByText("WEB-20481");
-    fireEvent.click(screen.getByRole("button", { name: "Hủy đơn" }));
+    await screen.findByText("Chạy bóng: chưa gửi thật");
+    const row = screen.getByRole("button", { name: "Hủy đơn" });
+    expect(row.className).toContain("ui-btn-danger-line");
+    fireEvent.click(row);
     const dlg = await screen.findByRole("dialog", { name: "Hủy đơn WEB-20481?" });
+    expect(within(dlg).getByRole("button", { name: "Quay lại" })).toBeTruthy();
+    expect(within(dlg).getByRole("button", { name: "Hủy đơn" }).className).toContain("ui-btn-danger");
+  });
+
+  it("Hủy đơn: gửi đúng version đang xem và lý do", async () => {
+    const dlg = await openCancelDialog();
     fireEvent.change(within(dlg).getByLabelText("Lý do hủy"), { target: { value: "unreachable" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Hủy đơn" }));
     await waitFor(() => {
@@ -171,6 +229,30 @@ describe("Cần duyệt trước khi gửi", () => {
     fake.grants = grantsOf(...STAFF, "fulfillment.auto_dispatch.manage");
     renderAt(PATH);
     await screen.findByText(/Chạy thử bóng đang bật/);
+  });
+});
+
+describe("số đếm trên menu", () => {
+  const view = () =>
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ReviewNavCount />
+      </QueryClientProvider>,
+    );
+  it("hiện tổng đơn cần duyệt của máy chủ; 0 thì không vẽ", async () => {
+    fake.counts = { total: 14, customer: 6, order: 7, address: 2, stock: 1, changed: 2 };
+    const v = view();
+    await screen.findByText(", 14 việc");
+    expect(v.container.querySelector(".nav-n")?.textContent).toBe("14");
+    cleanup();
+    fake.counts = { total: 0, customer: 0, order: 0, address: 0, stock: 0, changed: 0 };
+    fake.items = [];
+    const z = view();
+    await waitFor(() => {
+      expect(fake.listQueries.length).toBeGreaterThan(1);
+    });
+    expect(z.container.querySelector(".nav-n")).toBeNull();
+    expect(fake.listQueries.every((q) => q.get("limit") === "1")).toBe(true);
   });
 });
 

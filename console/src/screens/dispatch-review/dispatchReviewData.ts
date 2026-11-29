@@ -1,6 +1,6 @@
 // Dữ liệu của màn "Cần duyệt trước khi gửi" (Task 583, tự gửi hãng D): danh sách theo trang bằng con trỏ, số đếm theo nhóm,
 // nhãn nhóm luật, câu thời gian chờ. Màn không tự chấm luật: lý do, nhóm, "đã đổi" đều do máy chủ trả.
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { listDispatchReviews, type DispatchReviewItem, type DispatchReviewPage } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
@@ -73,4 +73,14 @@ export function waitText(decidedAt: string, now: number): string {
   const h = Math.floor(min / 60);
   if (h < 24) return min % 60 === 0 ? `${String(h)} giờ` : `${String(h)} giờ ${String(min % 60)} phút`;
   return `${String(Math.floor(h / 24))} ngày`;
+}
+
+/** Số đơn "Cần duyệt" cho số đếm trên menu: một trang 1 dòng, lấy counts của máy chủ (cùng tiền tố khóa với danh sách nên
+ * sửa, hủy, gửi hãng đều làm nó đọc lại). */
+export function useReviewTotal() {
+  return useQuery({
+    queryKey: queryKey(ORDER_TOPIC, "dispatch-review", "nav-count"),
+    queryFn: () => unwrap(listDispatchReviews({ query: { limit: 1 } })),
+    select: (p: DispatchReviewPage) => p.counts.total,
+  });
 }

@@ -26,6 +26,13 @@ function setup(p: Partial<Parameters<typeof FormDialog>[0]> = {}) {
 }
 
 describe("FormDialog", () => {
+  it("submitVariant danger: nút chính dạng nguy hiểm; mặc định là nút chính", () => {
+    setup({ submitVariant: "danger" });
+    expect(screen.getByRole("button", { name: "Thêm" }).className).toContain("ui-btn-danger");
+    cleanup();
+    setup();
+    expect(screen.getByRole("button", { name: "Thêm" }).className).toContain("ui-btn-primary");
+  });
   it("bấm nút chính và Enter trong ô đều gửi form", () => {
     const { onSubmit } = setup();
     fireEvent.click(screen.getByRole("button", { name: "Thêm" }));
