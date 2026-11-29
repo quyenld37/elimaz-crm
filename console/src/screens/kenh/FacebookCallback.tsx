@@ -90,7 +90,15 @@ function PageCard({ p, chosen, onPick }: { p: FacebookPageOption; chosen: boolea
   );
 }
 
-function PickerLoading({ onClose, onRetry }: { onClose: () => void; onRetry: () => void }) {
+function PickerLoading({
+  onClose,
+  onRetry,
+  retrying,
+}: {
+  onClose: () => void;
+  onRetry: () => void;
+  retrying: boolean;
+}) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => {
@@ -121,7 +129,7 @@ function PickerLoading({ onClose, onRetry }: { onClose: () => void; onRetry: () 
       </p>
       <LoadingState active label="Đang tải danh sách Page" kind="lines" rows={3} delayMs={0} />
       {slow && (
-        <Notice tone="warn" action={{ label: "Thử lại", onClick: onRetry }}>
+        <Notice tone="warn" action={{ label: retrying ? "Đang mở Facebook…" : "Thử lại", onClick: onRetry }}>
           Facebook đang chậm, vẫn đang chờ…
         </Notice>
       )}
@@ -148,6 +156,8 @@ function PagePicker({
   // Chỉ có đúng một Page dùng được thì chọn sẵn (mockup bước 3).
   const [pageId, setPageId] = useState(usable.length === 1 ? (usable[0]?.pageId ?? "") : "");
   const [query, setQuery] = useState("");
+  // Tên Page lúc lỗi xảy ra: chọn Page khác sau đó không làm lỗi cũ đổi tên.
+  const [failedName, setFailedName] = useState<string | null>(null);
   const connect = useWriteAction((key, b: { pageId: string; sessionId: string }) =>
     unwrap(connectFacebookPage({ body: b, headers: { "Idempotency-Key": key } })),
   );
@@ -173,7 +183,10 @@ function PagePicker({
               loading={connect.pending}
               onClick={() => {
                 void connect.run({ pageId, sessionId: result.sessionId }).then((r) => {
-                  if (!r.ok) return;
+                  if (!r.ok) {
+                    setFailedName(chosen?.name ?? pageId);
+                    return;
+                  }
                   void qc.invalidateQueries({ queryKey: CHANNELS_KEY });
                   void navigate(CHANNELS_PATH, {
                     replace: true,
@@ -212,7 +225,9 @@ function PagePicker({
           {READ_ONLY_NOTE}
         </div>
       )}
-      {connect.error !== null && <ConnectError error={connect.error} pageName={`Page "${chosen?.name ?? pageId}"`} />}
+      {connect.error !== null && (
+        <ConnectError error={connect.error} pageName={`Page "${failedName ?? chosen?.name ?? pageId}"`} />
+      )}
     </Dialog>
   );
 }
@@ -253,7 +268,7 @@ export function FacebookCallback() {
   };
   const failed = missing || exchange.error !== null;
   const waiting = !failed && result === null;
-  const again = { label: "Thử lại", onClick: retry };
+  const again = { label: oauth.pending ? "Đang mở Facebook…" : "Thử lại", onClick: retry };
   const dismiss = { label: "Đóng", onClick: close };
   return (
     <ChannelsPage
@@ -268,7 +283,8 @@ export function FacebookCallback() {
         ))
       }
     >
-      {waiting && <PickerLoading onClose={close} onRetry={retry} />}
+      {oauth.message !== null && <Notice tone="err" title={oauth.message} />}
+      {waiting && <PickerLoading onClose={close} onRetry={retry} retrying={oauth.pending} />}
       {result !== null && <PagePicker result={result} onClose={close} onRelogin={retry} />}
     </ChannelsPage>
   );

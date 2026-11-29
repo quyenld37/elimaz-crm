@@ -37,11 +37,16 @@ function panelChips(v: InboxFilters, tags: readonly ConversationTag[], staff: re
 export function Filters({ value, onChange, tags, staff, unreadTotal }: FiltersProps) {
   const [open, setOpen] = useState(false);
   // Ô tìm theo URL: bỏ lọc hay quay lại trang có q khác thì dựng lại ô với chữ mới.
+  // Chỉ dựng lại khi URL đổi sang chữ khác chữ ô đã gửi (cập nhật URL có thể đến chậm hơn lần gõ).
   const [sentQ, setSentQ] = useState(value.q);
+  const [seenQ, setSeenQ] = useState(value.q);
   const [gen, setGen] = useState(0);
-  if (sentQ !== value.q) {
-    setSentQ(value.q);
-    setGen(gen + 1);
+  if (seenQ !== value.q) {
+    setSeenQ(value.q);
+    if (sentQ !== value.q) {
+      setSentQ(value.q);
+      setGen(gen + 1);
+    }
   }
   const set = (p: Partial<InboxFilters>) => {
     onChange({ ...value, ...p });

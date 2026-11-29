@@ -237,15 +237,21 @@ it("HV4: Hủy trong hộp chọn Page về trang Kênh kết nối", async () =
   });
 });
 
+/** Mở trang quay về, chọn Page ELIMAZ và bấm Kết nối; trả hộp chọn. */
+async function connectElimaz() {
+  open("?code=abc&state=xyz");
+  const dlg = await picker();
+  fireEvent.click(radio(dlg, /^ELIMAZ$/));
+  fireEvent.click(within(dlg).getByRole("button", { name: "Kết nối ELIMAZ" }));
+  return dlg;
+}
+
 it.each([
   [409, "page_connected_elsewhere", 'Page "ELIMAZ" đang nối với một CRM khác.', /Gỡ ở CRM kia trước rồi thử lại/],
   [422, "page_not_accessible", 'Chưa đủ quyền trên Page "ELIMAZ".', /cần quyền nhắn tin và kiểm duyệt comment/],
 ])("kết nối bị từ chối %i %s → câu theo mockup kèm tên Page, ở lại hộp chọn", async (status, error, title, detail) => {
   fake.replies.push({ status: 200, body: PAGES }, { status, body: { error, request_id: "r" } });
-  open("?code=abc&state=xyz");
-  const dlg = await picker();
-  fireEvent.click(radio(dlg, /^ELIMAZ$/));
-  fireEvent.click(within(dlg).getByRole("button", { name: "Kết nối ELIMAZ" }));
+  const dlg = await connectElimaz();
   expect(await within(dlg).findByText(title)).toBeTruthy();
   expect(within(dlg).getByText(detail)).toBeTruthy();
   expect(screen.getByRole("dialog", { name: "Chọn Page để kết nối" })).toBeTruthy();
@@ -272,4 +278,32 @@ it("Facebook không trả code (người dùng hủy) → báo, không gọi API
     expect(router.state.location.pathname).toBe("/settings/channels");
   });
   expect(window.location.search).toBe("");
+});
+
+it("lỗi kết nối giữ tên Page lúc lỗi, chọn Page khác sau đó không đổi tên trong câu báo", async () => {
+  fake.replies.push(
+    { status: 200, body: PAGES },
+    { status: 409, body: { error: "page_connected_elsewhere", request_id: "r" } },
+  );
+  const dlg = await connectElimaz();
+  expect(await within(dlg).findByText('Page "ELIMAZ" đang nối với một CRM khác.')).toBeTruthy();
+  fireEvent.click(radio(dlg, /Shop Thử Nghiệm/));
+  expect(within(dlg).getByText('Page "ELIMAZ" đang nối với một CRM khác.')).toBeTruthy();
+  expect(within(dlg).queryByText(/Page "Shop Thử Nghiệm" đang nối/)).toBeNull();
+});
+
+it("Thử lại ở trang lỗi mà Facebook không mở được thì hiện lỗi, không im lặng", async () => {
+  fake.replies.push(
+    { status: 400, body: { error: "oauth_state_invalid", request_id: "r" } },
+    { status: 500, body: { error: "internal", request_id: "r2" } },
+  );
+  open("?code=abc&state=xyz");
+  await screen.findByText("Phiên kết nối đã hết hạn hoặc đã dùng.");
+  fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Thử lại" }));
+  await waitFor(() => {
+    expect(fake.writes.some((w) => w.path === "/api/v1/channels/facebook/oauth/start")).toBe(true);
+  });
+  await waitFor(() => {
+    expect(screen.getAllByRole("alert").length).toBeGreaterThanOrEqual(2);
+  });
 });

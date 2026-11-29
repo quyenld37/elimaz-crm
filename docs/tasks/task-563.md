@@ -54,6 +54,8 @@ Trả lời từng mục 5.1–5.12 (khớp kiến trúc) và 6.1–6.13 (đúng
 - QĐ-563-7: "Page đã nối ở CRM khác" lấy từ `connectedElsewhere` của Task 561; thẻ tắt, ghi lý do ngay trong danh sách.
 - QĐ-563-8: ghi chú "danh sách hết hạn sau 30 phút" bỏ khỏi hộp (mockup: chỉ báo khi đã hết hạn; lỗi oauth_state_invalid khi bấm Kết nối đã có câu riêng).
 
+- QĐ-563-9 (review bổ sung): nhãn "Đang mở Facebook…", "Đang kết nối…" chỉ hiện bằng chữ cho trình đọc màn hình và vòng quay (đúng Button loading của ui/, giữ bề rộng); không sửa thành phần chung để hiện chữ. Phương án khác: đổi Button loading hiện cả chữ (ảnh hưởng mọi màn).
+
 ## E2E viết sẵn, chưa chạy
 
 Không có Playwright (chủ shop 28/11). So ảnh 1512/390 với mockup `docs/mockups/ux-2911/index.html` làm ở lượt Playwright cuối.
@@ -65,3 +67,14 @@ Không có Playwright (chủ shop 28/11). So ảnh 1512/390 với mockup `docs/m
 ## Reviewer
 
 Kết luận: ĐẠT (reviewer, 29/11, sau khi gộp main; không có phát hiện phải sửa). Ghi chú: chỉ thêm prop `Notice.secondaryAction` và `Button href/target/download` vào ui/ (QĐ-563-5). ci-task XANH trên github (run 46250109733) trước khi gộp main; vitest vùng đổi 467 passed sau gộp.
+
+### Review bổ sung (29/11, đọc ChannelsPage, FacebookCallback, Filters, InboxPage và các tệp inbox/)
+
+Kết luận lượt đầu: CẦN SỬA, 4 phát hiện, đã sửa:
+1. `Filters.tsx`: ô tìm bị dựng lại (mất focus) khi URL cập nhật chậm hơn lần gõ → chỉ dựng lại khi `value.q` đổi so với lần thấy trước và khác chữ đã gửi. Test `HV6: gõ vào ô tìm…` (InboxPage.test.tsx).
+2. `FacebookCallback.tsx`: Thử lại hỏng thì im lặng → hiện `oauth.message` ở đầu trang, nút đổi thành "Đang mở Facebook…" khi đang chạy. Test `Thử lại ở trang lỗi…`.
+3. Lỗi kết nối gắn nhầm tên Page vừa chọn lại → ghi tên Page lúc lỗi (`failedName`). Test `lỗi kết nối giữ tên Page lúc lỗi…`.
+4. Nhãn loading bị ẩn: tên truy cập vốn đã đúng (children đổi chữ), xem QĐ-563-9; không đổi.
+Vitest kenh + inbox 240/240, tsc, eslint sạch.
+
+Reviewer sau sửa (29/11): ĐẠT, không phát hiện phải sửa. ci-task XANH trên github (run 46260580916; lần trước đỏ jscpd do test lặp, đã tách `connectElimaz`). Ghi chú không bắt buộc (không sửa): gõ hai lần rất nhanh mà URL trễ qua hai lần gửi thì ô có thể dựng lại với chữ cũ (hẹp hơn trước); một khung hình tên Page cũ khi lỗi lần hai trên Page khác.

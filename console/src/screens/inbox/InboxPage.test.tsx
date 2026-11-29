@@ -274,3 +274,19 @@ it("HV6: đã nối Page nhưng chưa có tin → ô trống nói chưa có tin,
   expect(screen.getByText(/Chưa có tin nhắn hay comment nào/)).toBeTruthy();
   expect(screen.queryByText("Chưa nối Page nào")).toBeNull();
 });
+
+it("HV6: gõ vào ô tìm rồi URL cập nhật thì ô không bị dựng lại (giữ chữ đang gõ, không mất focus)", async () => {
+  fakeWithRows();
+  const { router } = renderScreens(screens, "/inbox");
+  await screen.findByText("Phạm Thu Trang");
+  const box = screen.getByRole<HTMLInputElement>("searchbox", { name: "Tìm theo tên hoặc SĐT khách" });
+  box.focus();
+  fireEvent.change(box, { target: { value: "Trang" } });
+  await waitFor(() => {
+    expect(router.state.location.search).toContain("q=Trang");
+  });
+  const after = screen.getByRole<HTMLInputElement>("searchbox", { name: "Tìm theo tên hoặc SĐT khách" });
+  expect(after).toBe(box);
+  expect(after.value).toBe("Trang");
+  expect(document.activeElement).toBe(box);
+});
