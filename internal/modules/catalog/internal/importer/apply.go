@@ -9,7 +9,8 @@ const (
 
 // Recheck so plan (đã kiểm từ trước) với dữ liệu lúc áp now (ExistingSKUs theo mọi SKU của plan, ExistingProducts
 // theo mọi mã mẫu của plan, đọc sau khi đã khóa) và trả lỗi theo dòng: mã mẫu mới vừa có người tạo; mẫu có sẵn vừa bị
-// xóa; SKU mới vừa bị lấy; biến thể sửa hay giữ nguyên vừa đổi version, bị xóa hay sang mẫu khác. Rỗng là áp được
+// xóa; SKU mới vừa bị lấy; SKU thuộc mẫu vừa bị xóa mềm; biến thể sửa hay giữ nguyên vừa đổi version, bị xóa hay sang
+// mẫu khác. Rỗng là áp được
 // (unique của database vẫn chặn phần Recheck không thấy: barcode, màu+size).
 func Recheck(p Plan, now Refs) []RowError {
 	var errs []RowError
@@ -39,6 +40,8 @@ func Recheck(p Plan, now Refs) []RowError {
 func recheckVariant(code string, v PlannedVariant, now Refs) (RowError, bool) {
 	cur, has := now.ExistingSKUs[v.SKU]
 	switch {
+	case has && cur.ProductDeleted:
+		return RowError{Row: v.Row, Column: ColSKU, Code: CodeProductDeleted, Message: skuOfDeleted(v.SKU, cur.ProductCode)}, true
 	case has && cur.ProductCode != code:
 		return RowError{Row: v.Row, Column: ColSKU, Code: CodeSKUBelongsToOtherProduct, Message: "SKU" + quoted(v.SKU) +
 			" vừa được dùng cho mẫu" + quoted(cur.ProductCode) + " sau khi kiểm tệp"}, true

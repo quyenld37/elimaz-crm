@@ -34,9 +34,10 @@ SET status = 'failed', version = version + 1, updated_at = now()
 WHERE id = @id AND status = 'validating';
 
 -- name: ListVariantsBySKUs :many
--- Biến thể có sẵn của người bán theo SKU (chỉ SKU có trong tệp nhập), kèm mã mẫu.
+-- Biến thể có sẵn của người bán theo SKU (chỉ SKU có trong tệp nhập), kèm mã mẫu và mẫu đã xóa mềm chưa (Task 588:
+-- SKU của mẫu đã xóa là lỗi dòng, không sửa biến thể của mẫu đang ẩn).
 SELECT v.id, v.product_id, p.code AS product_code, v.version, v.sku, v.barcode, v.color, v.color_hex, v.size, v.price,
-       v.cost_price
+       v.cost_price, (p.deleted_at IS NOT NULL)::bool AS product_deleted
 FROM catalog.variants AS v
 JOIN catalog.products AS p ON p.id = v.product_id AND p.seller_id = v.seller_id
 WHERE v.seller_id = @seller_id AND v.sku = ANY(@skus::text[]);
@@ -55,6 +56,13 @@ SELECT p.id AS product_id, p.code, v.sku, v.color, v.size
 FROM catalog.products AS p
 LEFT JOIN catalog.variants AS v ON v.product_id = p.id AND v.seller_id = p.seller_id
 WHERE p.seller_id = @seller_id AND p.code = ANY(@codes::text[]) AND p.deleted_at IS NULL;
+
+-- name: ListDeletedProductCodes :many
+-- Mã mẫu có trong tệp nhập (codes) đang bị một mẫu đã xóa mềm của người bán giữ chỗ, kể cả đã dọn (ADR-49 mục 3,
+-- QĐ-570-1; Task 588: báo lỗi dòng ngay lúc kiểm).
+SELECT p.code
+FROM catalog.products AS p
+WHERE p.seller_id = @seller_id AND p.code = ANY(@codes::text[]) AND p.deleted_at IS NOT NULL;
 
 -- Áp dụng bản nhập (Task M1-47b). Thứ tự khóa (ADR-46): khóa tư vấn theo người bán → catalog.imports → danh mục
 -- (chia sẻ) → mẫu có sẵn theo id tăng dần → biến thể → platform.jobs.

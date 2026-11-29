@@ -12,6 +12,8 @@ type Refs struct {
 	Tags             map[string]uuid.UUID
 	ExistingSKUs     map[string]ExistingVariant
 	ExistingProducts map[string]ExistingProduct
+	// DeletedCodes: mã mẫu (viết hoa) có trong tệp thuộc mẫu đã xóa mềm của người bán (mã vẫn giữ chỗ, ADR-49).
+	DeletedCodes map[string]bool
 	// ExistingBarcodes: barcode → SKU của biến thể có sẵn của người bán, cho các barcode gõ tay có trong tệp (kể cả
 	// biến thể có SKU không nằm trong tệp). Chỉ bước kiểm dùng; lúc áp unique của database chặn.
 	ExistingBarcodes map[string]string
@@ -28,7 +30,8 @@ type ExistingProduct struct {
 	Options map[Option]string
 }
 
-// ExistingVariant là một biến thể đã có trong database (ColorHex rỗng là không có; CostPrice nil là không có).
+// ExistingVariant là một biến thể đã có trong database (ColorHex rỗng là không có; CostPrice nil là không có;
+// ProductDeleted: mẫu của nó đã xóa mềm).
 type ExistingVariant struct {
 	ID, ProductID            uuid.UUID
 	ProductCode              string
@@ -37,6 +40,7 @@ type ExistingVariant struct {
 	Size                     string
 	Price                    int64
 	CostPrice                *int64
+	ProductDeleted           bool
 }
 
 // Action là việc phải làm với một biến thể.

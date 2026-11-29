@@ -1,6 +1,8 @@
 package importer_test
 
 import (
+	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -171,5 +173,27 @@ func TestRecheck_UpdateWithoutExistingID(t *testing.T) {
 	if len(errs) != 1 || errs[0].Row != 4 || errs[0].Column != importer.ColSKU ||
 		errs[0].Code != importer.CodeChangedSinceValidation {
 		t.Fatalf("lỗi %+v", errs)
+	}
+}
+
+// Task 588: mẫu có sẵn bị xóa mềm giữa lúc kiểm và lúc áp (biến thể còn nguyên id, version) → mỗi biến thể sửa hay
+// giữ nguyên của mẫu báo product_deleted ở cột SKU, cùng lỗi "mẫu vừa bị xóa hay đổi" ở cột Mã mẫu; không áp.
+func TestRecheck_ProductDeletedAfterValidation(t *testing.T) {
+	t.Parallel()
+	plan, now := recheckPlan()
+	delete(now.ExistingProducts, "DAM01") // ListVariantsByProductCodes bỏ mẫu đã xóa
+	for _, sku := range []string{"DAM01-S", "DAM01-M"} {
+		v := now.ExistingSKUs[sku]
+		v.ProductDeleted = true
+		now.ExistingSKUs[sku] = v
+	}
+	errs := importer.Recheck(plan, now)
+	var got []string
+	for _, e := range errs {
+		got = append(got, fmt.Sprintf("%d:%s:%s", e.Row, e.Column, e.Code))
+	}
+	want := []string{"4:Mã mẫu*:changed_since_validation", "4:SKU*:product_deleted", "5:SKU*:product_deleted"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("lỗi %v, mong %v", got, want)
 	}
 }
