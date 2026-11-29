@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-// Màn Tồn kho (kế hoạch M1 Task 51): gửi đúng tham số listBalances (kho đầu tiên, onlyShort, q sau khi ngừng gõ),
-// dòng có thể bán âm ghi rõ bằng chữ, trạng thái trống. Fetch giả trả đúng kiểu của client sinh.
+// Màn Tồn kho (kế hoạch M1 Task 51; Task 597: ô tóm tắt, nhãn lọc nhanh có số, tổng theo mẫu và ảnh của máy chủ): gửi
+// đúng tham số listBalances (kho đầu tiên, lọc, q sau khi ngừng gõ), dòng có thể bán âm ghi rõ bằng chữ, trạng thái
+// trống. Fetch giả trả đúng kiểu của client sinh.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
-import type { Balance, BalancePage, Grant, Me, Warehouse } from "../../api";
+import type { Balance, BalanceCounts, BalancePage, BalanceProduct, Grant, Me, Warehouse } from "../../api";
 import { queryKey } from "../../app/queryClient";
 import { Balances, discontinued, signed, TEXT_NO_SHORT, TEXT_NO_WAREHOUSE } from "./Balances";
 
@@ -39,7 +40,15 @@ function bal(sku: string, s: Partial<Balance>): Balance {
 
 let warehouses: Warehouse[];
 let pages: Record<string, Balance[]>;
+/** BalancePage.products của mọi trang (tổng theo mẫu của máy chủ). */
+let products: BalanceProduct[];
+let counts: BalanceCounts;
+/** countBalances trả 500. */
+let countsFail = false;
+/** countBalances chờ tới khi gọi releaseCounts (thử trạng thái đang tải). */
+let countsGate: Promise<void> | null = null;
 let calls: URLSearchParams[];
+let countCalls: URLSearchParams[];
 let me: Me;
 /** Máy chủ còn trang sau (có nextCursor). */
 let more = false;
@@ -51,7 +60,20 @@ beforeEach(() => {
     { id: W2, code: "PHU", name: "Kho phụ", status: "active" },
   ];
   pages = { [W1]: [bal("QU1", { onHand: 2, held: 4 }), bal("AO2", { onHand: 5 })], [W2]: [] };
+  products = [];
+  counts = {
+    variants: 1103,
+    availableUnits: 2418,
+    availableVariants: 1062,
+    heldUnits: 96,
+    lowStock: 14,
+    outOfStock: 41,
+    shortage: 2,
+  };
+  countsFail = false;
+  countsGate = null;
   calls = [];
+  countCalls = [];
   vi.stubGlobal(
     "fetch",
     vi.fn((input: Request) => {
@@ -60,10 +82,24 @@ beforeEach(() => {
         Promise.resolve(new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } }));
       if (url.pathname === "/api/v1/inventory/warehouses") return body(warehouses);
       if (url.pathname === "/api/v1/me") return body(me);
+      if (url.pathname === "/api/v1/inventory/balances/counts") {
+        countCalls.push(url.searchParams);
+        if (countsGate !== null) return countsGate.then(() => body(counts));
+        if (countsFail)
+          return Promise.resolve(
+            new Response(JSON.stringify({ error: "internal", request_id: "r1" }), {
+              status: 500,
+              headers: { "Content-Type": "application/json" },
+            }),
+          );
+        return body(counts);
+      }
       calls.push(url.searchParams);
       let items = pages[url.searchParams.get("warehouseId") ?? ""] ?? [];
       if (url.searchParams.get("onlyShort") === "true") items = items.filter((b) => b.available < 0);
-      const page: BalancePage = { items, ...(more ? { nextCursor: "c1" } : {}) };
+      if (url.searchParams.get("stock") === "low") items = items.filter((b) => b.available > 0 && b.available <= 2);
+      if (url.searchParams.get("stock") === "out") items = items.filter((b) => b.available === 0);
+      const page: BalancePage = { items, products, ...(more ? { nextCursor: "c1" } : {}) };
       return body(page);
     }),
   );
@@ -91,6 +127,15 @@ function renderScreen(grants: Grant[] = grantsOf()) {
   );
 }
 
+/** Dòng mẫu có tên name và chữ của các ô. */
+async function groupRow(name: string) {
+  const group = (await screen.findByText(name)).closest("tr") as HTMLElement;
+  const cells = within(group)
+    .getAllByRole("cell")
+    .map((c) => c.textContent);
+  return { group, cells };
+}
+
 describe("Balances", () => {
   it("gọi tồn của kho đầu tiên; dòng âm có chữ thiếu so với phần giữ", async () => {
     renderScreen();
@@ -105,13 +150,14 @@ describe("Balances", () => {
     expect(calls[0]?.get("onlyShort")).toBeNull();
   });
 
-  it('bật lọc "Thiếu so với phần giữ" gửi onlyShort=true; kho không có dòng thiếu → câu trống và Tắt lọc', async () => {
+  it('nhãn "Thiếu so với phần giữ" gửi onlyShort=true; kho không có dòng thiếu → câu trống và Tắt lọc', async () => {
     renderScreen();
     await screen.findByRole("table", { name: "Tồn kho" });
-    fireEvent.click(screen.getByRole("button", { name: "Thiếu so với phần giữ" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Thiếu so với phần giữ/ }));
     await waitFor(() => {
       expect(calls.at(-1)?.get("onlyShort")).toBe("true");
     });
+    expect(calls.at(-1)?.get("stock")).toBeNull();
     await waitFor(() => {
       expect(screen.queryByText("AO2")).toBeNull();
     });
@@ -120,6 +166,102 @@ describe("Balances", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tắt lọc" }));
     expect(await screen.findByText("Kho phụ chưa có hàng")).toBeTruthy();
     expect(calls.at(-1)?.get("onlyShort")).toBeNull();
+  });
+
+  it("4 ô tóm tắt lấy số countBalances của kho đang xem (tính trên cả kho)", async () => {
+    renderScreen();
+    const tiles = await screen.findByRole("group", { name: "Tóm tắt tồn kho" });
+    const t = within(tiles);
+    expect(t.getByText("2.418")).toBeTruthy();
+    expect(t.getByText("cái · 1.062 mã")).toBeTruthy();
+    expect(t.getByText("96")).toBeTruthy();
+    expect(t.getByRole("button", { name: /Hết hàng\s*41/ })).toBeTruthy();
+    const short = t.getByRole("button", { name: /Thiếu so với phần giữ\s*2/ });
+    expect(short.className).toContain("ui-stat-alert");
+    expect(countCalls[0]?.get("warehouseId")).toBe(W1);
+    fireEvent.change(screen.getByRole("combobox", { name: "Kho" }), { target: { value: W2 } });
+    await waitFor(() => {
+      expect(countCalls.at(-1)?.get("warehouseId")).toBe(W2);
+    });
+  });
+
+  it("nhãn lọc nhanh có số; Sắp hết gửi stock=low, Hết hàng stock=out, Tất cả bỏ lọc", async () => {
+    pages = {
+      [W1]: [bal("A1", { onHand: 2 }), bal("A2", { onHand: 9 }), bal("A3", { onHand: 1, damaged: 1 })],
+      [W2]: [],
+    };
+    renderScreen();
+    const tabs = await screen.findByRole("tablist", { name: "Lọc nhanh" });
+    await waitFor(() => {
+      expect(within(tabs).getByRole("tab", { name: /Sắp hết/ }).textContent).toContain("14");
+    });
+    expect(
+      within(tabs)
+        .getAllByRole("tab")
+        .map((x) => x.textContent),
+    ).toEqual(["Tất cả 99+", "Sắp hết 14", "Hết hàng 41", "Thiếu so với phần giữ 2"]);
+    fireEvent.click(within(tabs).getByRole("tab", { name: /Sắp hết/ }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.get("stock")).toBe("low");
+    });
+    expect(calls.at(-1)?.get("onlyShort")).toBeNull();
+    fireEvent.click(within(tabs).getByRole("tab", { name: /Hết hàng/ }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.get("stock")).toBe("out");
+    });
+    fireEvent.click(within(tabs).getByRole("tab", { name: /Tất cả/ }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.get("stock")).toBeNull();
+    });
+  });
+
+  it("bấm ô Hết hàng / Thiếu là lọc theo ô đó (nhãn cùng chọn); bấm lại ô đang lọc thì bỏ lọc", async () => {
+    renderScreen();
+    const tiles = await screen.findByRole("group", { name: "Tóm tắt tồn kho" });
+    fireEvent.click(within(tiles).getByRole("button", { name: /Thiếu so với phần giữ/ }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.get("onlyShort")).toBe("true");
+    });
+    expect(
+      within(tiles)
+        .getByRole("button", { name: /Thiếu so với phần giữ/ })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(screen.getByRole("tab", { name: /^Thiếu so với phần giữ/ }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(within(tiles).getByRole("button", { name: /Hết hàng/ }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.get("stock")).toBe("out");
+    });
+    fireEvent.click(within(tiles).getByRole("button", { name: /Hết hàng/ }));
+    await waitFor(() => {
+      expect(calls.at(-1)?.get("stock")).toBeNull();
+    });
+    expect(screen.getByRole("tab", { name: /Tất cả/ }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("countBalances lỗi: ô tóm tắt báo lỗi riêng có Thử lại, nhãn không có số, bảng vẫn hiện", async () => {
+    countsFail = true;
+    renderScreen();
+    expect(await screen.findByText(/Không tải được số tóm tắt/)).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Tóm tắt tồn kho" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Tất cả" }).textContent).toBe("Tất cả");
+    expect(await screen.findByRole("table", { name: "Tồn kho" })).toBeTruthy();
+    countsFail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByRole("group", { name: "Tóm tắt tồn kho" })).toBeTruthy();
+  });
+
+  it("đang tải số: không vẽ ô tóm tắt bằng số 0", async () => {
+    let open: (() => void) | undefined;
+    countsGate = new Promise<void>((r) => {
+      open = r;
+    });
+    renderScreen();
+    expect(await screen.findByText("Đang tải số tóm tắt…")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Tóm tắt tồn kho" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Sắp hết" }).textContent).toBe("Sắp hết");
+    open?.();
+    expect(await screen.findByRole("group", { name: "Tóm tắt tồn kho" })).toBeTruthy();
   });
 
   it("chỉ có kho API trả (phạm vi w1): không có lựa chọn w2, không gọi w2", async () => {
@@ -189,10 +331,7 @@ describe("Balances", () => {
       .getAllByRole("columnheader")
       .map((h) => h.textContent);
     expect(heads).toEqual(["Mẫu", "Tồn", "Tồn trong kho", "Lỗi", "Tạm giữ", "Đang giao", "Có thể bán"]);
-    const group = (await screen.findByText("Đầm suông")).closest("tr") as HTMLElement;
-    const cells = within(group)
-      .getAllByRole("cell")
-      .map((c) => c.textContent);
+    const { group, cells } = await groupRow("Đầm suông");
     // Tồn 22, Tồn trong kho 22 − 3 = 19, Lỗi 1, Tạm giữ 3, Đang giao 3, Có thể bán 15.
     expect(cells.slice(1)).toEqual(["22", "19", "1", "3", "3", "15"]);
     expect(within(group).getByText(/DAM0123 · 2 mã/)).toBeTruthy();
@@ -209,14 +348,41 @@ describe("Balances", () => {
     expect(await screen.findByRole("columnheader", { name: "Mã hàng" })).toBeTruthy();
   });
 
-  it("còn trang sau: theo mẫu có dòng nhắc số cộng chỉ tính mã đã tải; theo mã thì không", async () => {
+  it("dòng mẫu dùng tổng của máy chủ (mọi mã của mẫu, cả mã chưa tải) và ảnh bìa; mở ra chỉ có mã đã tải", async () => {
     more = true;
+    pages = { [W1]: [bal("DAM-S", { productCode: "DAM0123", productName: "Đầm suông", onHand: 10 })], [W2]: [] };
+    products = [
+      {
+        productId: "p1",
+        productCode: "DAM0123",
+        variantCount: 8,
+        onHand: 58,
+        held: 6,
+        inTransit: 3,
+        damaged: 3,
+        available: 46,
+        shortCount: 0,
+        discontinued: false,
+        cover: {
+          imageId: "i1",
+          status: "ready",
+          variants: [{ width: 160, format: "jpeg", url: "https://img.test/d160.jpg" }],
+        },
+      },
+    ];
     renderScreen();
-    expect(await screen.findByText(/Số cộng theo mẫu chỉ tính các mã đã tải/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "Theo mã" }));
-    await waitFor(() => {
-      expect(screen.queryByText(/Số cộng theo mẫu chỉ tính các mã đã tải/)).toBeNull();
-    });
+    const { group, cells } = await groupRow("Đầm suông");
+    expect(cells.slice(1)).toEqual(["58", "55", "3", "6", "3", "46"]);
+    expect(within(group).getByText(/DAM0123 · 8 mã · đã tải 1/)).toBeTruthy();
+    expect(within(group).getByRole("img", { name: "Đầm suông" }).getAttribute("src")).toBe("https://img.test/d160.jpg");
+    expect(screen.queryByText(/Số cộng theo mẫu chỉ tính/)).toBeNull();
+    fireEvent.click(within(group).getByRole("button", { name: "Mở DAM0123" }));
+    expect(await screen.findByText(/DAM-S ·/)).toBeTruthy();
+  });
+
+  it("mẫu chưa có ảnh: khung trống có nhãn", async () => {
+    renderScreen();
+    expect(await screen.findAllByRole("img", { name: "Quần âu (chưa có ảnh)" })).toHaveLength(2);
   });
 
   it("dấu trừ thật và ngừng bán", () => {

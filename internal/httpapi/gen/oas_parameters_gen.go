@@ -5581,6 +5581,63 @@ func decodeConnectFacebookPageParams(args [0]string, argsEscaped bool, r *http.R
 	return params, nil
 }
 
+// CountBalancesParams is parameters of countBalances operation.
+type CountBalancesParams struct {
+	WarehouseId uuid.UUID
+}
+
+func unpackCountBalancesParams(packed middleware.Parameters) (params CountBalancesParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "warehouseId",
+			In:   "query",
+		}
+		params.WarehouseId = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeCountBalancesParams(args [0]string, argsEscaped bool, r *http.Request) (params CountBalancesParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: warehouseId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "warehouseId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.WarehouseId = c
+				return nil
+			}); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "warehouseId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // CountOrdersParams is parameters of countOrders operation.
 type CountOrdersParams struct {
 	Channel         []OrderChannel `json:",omitempty"`
@@ -19244,8 +19301,12 @@ type ListBalancesParams struct {
 	WarehouseId uuid.UUID
 	Q           OptString `json:",omitempty,omitzero"`
 	OnlyShort   OptBool   `json:",omitempty,omitzero"`
-	Cursor      OptString `json:",omitempty,omitzero"`
-	Limit       OptInt32  `json:",omitempty,omitzero"`
+	// Lọc nhanh theo tồn (Task 597, cùng điều kiện với countBalances): low = mã đang bán
+	// còn 1–2 cái có thể bán; out = mã đang bán có thể bán đúng 0. Không gửi cùng
+	// onlyShort=true (→ 400).
+	Stock  OptBalanceStockFilter `json:",omitempty,omitzero"`
+	Cursor OptString             `json:",omitempty,omitzero"`
+	Limit  OptInt32              `json:",omitempty,omitzero"`
 }
 
 func unpackListBalancesParams(packed middleware.Parameters) (params ListBalancesParams) {
@@ -19272,6 +19333,15 @@ func unpackListBalancesParams(packed middleware.Parameters) (params ListBalances
 		}
 		if v, ok := packed[key]; ok {
 			params.OnlyShort = v.(OptBool)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "stock",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Stock = v.(OptBalanceStockFilter)
 		}
 	}
 	{
@@ -19443,6 +19513,62 @@ func decodeListBalancesParams(args [0]string, argsEscaped bool, r *http.Request)
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "onlyShort",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: stock.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "stock",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStockVal BalanceStockFilter
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStockVal = BalanceStockFilter(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Stock.SetTo(paramsDotStockVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Stock.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "stock",
 			In:   "query",
 			Err:  err,
 		}

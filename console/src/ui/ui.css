@@ -186,6 +186,47 @@
   border-color: var(--surface);
   color: var(--label);
 }
+/* Ô tóm tắt (Task 597, mockup ux-2911 mục 6). */
+.ui-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.ui-stat {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  background: var(--paper);
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+.ui-stat-btn {
+  cursor: pointer;
+}
+.ui-stat-btn:hover,
+.ui-stat-on {
+  border-color: var(--title);
+}
+.ui-stat-l {
+  font-size: 13px;
+  color: var(--label);
+}
+.ui-stat-v {
+  font: 800 26px/1.1 var(--font-display);
+  color: var(--title);
+}
+.ui-stat-alert {
+  border-color: var(--buy);
+}
+.ui-stat-alert .ui-stat-l,
+.ui-stat-alert .ui-stat-v {
+  color: var(--buy);
+}
 .ui-count {
   display: inline-flex;
   align-items: center;

@@ -1584,6 +1584,14 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: stock
+          in: query
+          required: false
+          description: >-
+            Lọc nhanh theo tồn (Task 597, cùng điều kiện với countBalances): low = mã đang bán còn 1–2 cái có thể bán;
+            out = mã đang bán có thể bán đúng 0. Không gửi cùng onlyShort=true (→ 400).
+          schema:
+            $ref: "#/components/schemas/BalanceStockFilter"
         - name: cursor
           in: query
           required: false
@@ -1606,6 +1614,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BalancePage"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/inventory/balances/counts:
+    get:
+      operationId: countBalances
+      summary: 'Ô tóm tắt và số của nhãn lọc nhanh màn Tồn kho ở một kho, tính trên mọi mã của kho (Task 597)'
+      description: >-
+        Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số dư ở kho (như listBalances).
+        variants: số mã; availableUnits, availableVariants: tổng cái và số mã đang bán có thể bán > 0; heldUnits: tổng
+        đang giữ cho đơn; lowStock, outOfStock: như lọc stock=low, stock=out; shortage: như onlyShort=true (có thể bán âm).
+      x-permission: inventory.read
+      parameters:
+        - name: warehouseId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: countBalances
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BalanceCounts"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/inventory/documents:
@@ -14838,6 +14871,79 @@ components:
         nextCursor:
           type: string
           description: Có khi còn trang sau; gửi lại nguyên ở tham số cursor
+        products:
+          type: array
+          description: >-
+            Một dòng cho mỗi mẫu có mặt ở items (Task 597): số cộng trên MỌI mã của mẫu có số dư ở kho (không chỉ mã của
+            trang, không theo lọc), kèm ảnh bìa
+          items:
+            $ref: "#/components/schemas/BalanceProduct"
+    BalanceStockFilter:
+      type: string
+      enum: [low, out]
+    BalanceProduct:
+      type: object
+      required: [productId, productCode, variantCount, onHand, held, inTransit, damaged, available, shortCount, discontinued]
+      properties:
+        productId:
+          type: string
+          format: uuid
+        productCode:
+          type: string
+        variantCount:
+          type: integer
+          format: int32
+          description: Số mã của mẫu có dòng số dư ở kho
+        onHand:
+          type: integer
+          format: int64
+        held:
+          type: integer
+          format: int64
+        inTransit:
+          type: integer
+          format: int64
+        damaged:
+          type: integer
+          format: int64
+        available:
+          type: integer
+          format: int64
+          description: Tổng có thể bán (cộng cả mã âm)
+        shortCount:
+          type: integer
+          format: int32
+          description: Số mã có thể bán âm
+        discontinued:
+          type: boolean
+          description: Mọi mã đều ngừng bán (mẫu hay biến thể)
+        cover:
+          $ref: "#/components/schemas/ProductCover"
+    BalanceCounts:
+      type: object
+      required: [variants, availableUnits, availableVariants, heldUnits, lowStock, outOfStock, shortage]
+      properties:
+        variants:
+          type: integer
+          format: int32
+        availableUnits:
+          type: integer
+          format: int64
+        availableVariants:
+          type: integer
+          format: int32
+        heldUnits:
+          type: integer
+          format: int64
+        lowStock:
+          type: integer
+          format: int32
+        outOfStock:
+          type: integer
+          format: int32
+        shortage:
+          type: integer
+          format: int32
     Balance:
       type: object
       required: [variantId, sku, barcode, productCode, productName, color, size, productStatus, variantStatus, onHand, held, inTransit, damaged, available]

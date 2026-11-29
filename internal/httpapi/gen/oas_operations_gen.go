@@ -47,6 +47,7 @@ const (
 	ConfirmCodStatementOperation           OperationName = "ConfirmCodStatement"
 	ConfirmOrderOperation                  OperationName = "ConfirmOrder"
 	ConnectFacebookPageOperation           OperationName = "ConnectFacebookPage"
+	CountBalancesOperation                 OperationName = "CountBalances"
 	CountConversationsOperation            OperationName = "CountConversations"
 	CountCouponsOperation                  OperationName = "CountCoupons"
 	CountCustomersOperation                OperationName = "CountCustomers"
