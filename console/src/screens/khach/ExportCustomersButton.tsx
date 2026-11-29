@@ -7,6 +7,7 @@ import { useState } from "react";
 import { createCustomerExport } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
+import { Checkbox, DateField, FieldShell, Select } from "../../ui";
 import { ExportDialog, ExportLauncher } from "../reports/ExportDialog";
 import { useReportAccess } from "../reports/reportAccess";
 import { useTags } from "./customerData";
@@ -72,17 +73,13 @@ function ExportCustomersDialog({ onClose }: { onClose: () => void }) {
     });
   };
   const date = (label: string, key: "createdFrom" | "createdTo" | "lastOrderFrom" | "lastOrderTo") => (
-    <label className="field">
-      <span>{label}</span>
-      <input
-        className="input num"
-        type="date"
-        value={form[key]}
-        onChange={(e) => {
-          set({ [key]: e.target.value });
-        }}
-      />
-    </label>
+    <DateField
+      label={label}
+      value={form[key]}
+      onChange={(v) => {
+        set({ [key]: v });
+      }}
+    />
   );
   return (
     <ExportDialog
@@ -102,35 +99,30 @@ function ExportCustomersDialog({ onClose }: { onClose: () => void }) {
           <legend>Nhãn (chọn nhiều)</legend>
           <div className="row">
             {tags.data?.items.map((t) => (
-              <label key={t.id} className="row">
-                <input
-                  type="checkbox"
-                  checked={form.tagIds.includes(t.id)}
-                  onChange={() => {
-                    toggleTag(t.id);
-                  }}
-                />
-                <span>{t.name}</span>
-              </label>
+              <Checkbox
+                key={t.id}
+                label={t.name}
+                checked={form.tagIds.includes(t.id)}
+                onChange={() => {
+                  toggleTag(t.id);
+                }}
+              />
             ))}
           </div>
         </fieldset>
       )}
-      <label className="field">
-        <span>Loại khách</span>
-        <span className="select-wrap">
-          <select
-            value={form.lifecycle}
-            onChange={(e) => {
-              set({ lifecycle: e.target.value });
-            }}
-          >
-            <option value="">Mọi loại</option>
-            <option value="customer">Đã mua</option>
-            <option value="lead">Tiềm năng</option>
-          </select>
-        </span>
-      </label>
+      <Select
+        label="Loại khách"
+        value={form.lifecycle}
+        placeholder="Mọi loại"
+        options={[
+          { value: "customer", label: "Đã mua" },
+          { value: "lead", label: "Tiềm năng" },
+        ]}
+        onChange={(v) => {
+          set({ lifecycle: v });
+        }}
+      />
       <div className="rep-f">
         {date("Tạo từ ngày", "createdFrom")}
         {date("Tạo đến ngày", "createdTo")}
@@ -138,10 +130,10 @@ function ExportCustomersDialog({ onClose }: { onClose: () => void }) {
         {date("Mua lần cuối đến ngày", "lastOrderTo")}
       </div>
       {rangeBad && <p className="field-err">{TEXT_BAD_RANGE}</p>}
-      <label className="field">
-        <span>Số đơn tối thiểu</span>
+      <FieldShell id="min-orders" label="Số đơn tối thiểu">
         <input
-          className="input num"
+          id="min-orders"
+          className="ui-ctl num"
           type="number"
           min={1}
           max={MAX_MIN_ORDERS}
@@ -150,7 +142,7 @@ function ExportCustomersDialog({ onClose }: { onClose: () => void }) {
             set({ minOrders: e.target.value });
           }}
         />
-      </label>
+      </FieldShell>
       {ordersBad && <p className="field-err">Số đơn tối thiểu là số nguyên từ 1.</p>}
       <p className="small muted">
         Bộ lọc chỉ gồm ô chọn, ngày và số, không có ô gõ chữ (để nhật ký không chứa dữ liệu khách). Cột trong tệp: mã

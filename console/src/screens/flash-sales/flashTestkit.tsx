@@ -122,6 +122,8 @@ export interface Fake extends WriteQueue {
   liveCalls: number;
   /** Lỗi đọc danh sách (500) khi true. */
   listFails: boolean;
+  /** Mã HTTP của lỗi danh sách khi listFails (mặc định 500). */
+  listStatus: number;
   /** Lỗi đọc số trực tiếp (500) khi true. */
   liveFails: boolean;
 }
@@ -139,7 +141,8 @@ function read(fake: Fake, p: string, q: URLSearchParams): Response {
   }
   if (p === "/api/v1/flash-sales") {
     fake.listCalls.push(q);
-    if (fake.listFails) return reply({ error: "internal", request_id: "t" }, 500);
+    if (fake.listFails)
+      return reply({ error: fake.listStatus === 403 ? "forbidden" : "internal", request_id: "t" }, fake.listStatus);
     const status = q.get("status");
     return reply(page(status === null ? fake.sales : fake.sales.filter((s) => s.status === status), q));
   }
@@ -203,6 +206,7 @@ export function installFake(): Fake {
     detailCalls: 0,
     liveCalls: 0,
     listFails: false,
+    listStatus: 500,
     liveFails: false,
     ...emptyWrites(),
   };

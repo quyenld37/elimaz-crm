@@ -19,7 +19,7 @@ import { useAbortOnUnmount, useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { POLL_MS, XLSX_TYPE, checkLocalFile, fileNameFrom, fmtInt, rowText } from "../imports/importRules";
 import { xhrPut } from "../products/useUpload";
-import { Button, DataTable, Dialog, Steps } from "../../ui";
+import { Button, DataTable, Dialog, Notice, Steps } from "../../ui";
 import { headers, reloadCustomers } from "./customerData";
 import { importErrorText } from "./customerRules";
 import "../imports/imports.css";
@@ -46,9 +46,9 @@ function Result({ imp }: { imp: CustomerImport }) {
   if (imp.status === "failed") {
     const code = imp.errors.find((e) => e.row === 0)?.code ?? "import_failed";
     return (
-      <div className="box box-err" role="alert">
+      <Notice tone="err">
         <b>Chưa nhập được.</b> {importErrorText(code)}.
-      </div>
+      </Notice>
     );
   }
   if (running(imp)) return <p className="muted">Đang nhập… Có thể đóng hộp này, việc nhập vẫn chạy.</p>;
@@ -234,18 +234,12 @@ export function ImportDialog({ onClose, put = xhrPut, pollMs = POLL_MS }: Import
           <p className="small muted">
             SĐT đã có trong CRM thì bỏ qua dòng đó, không ghi đè hồ sơ cũ. Nhập lại cùng tệp không tạo trùng.
           </p>
-          {problem !== null && (
-            <div className="box box-err" role="alert">
-              {problem}
-            </div>
-          )}
+          {problem !== null && <Notice tone="err">{problem}</Notice>}
         </div>
       ) : imp.data !== undefined ? (
         <Result imp={imp.data} />
       ) : imp.isError ? (
-        <div className="box box-err" role="alert">
-          {errorMessage(imp.error)}
-        </div>
+        <Notice tone="err">{errorMessage(imp.error)}</Notice>
       ) : (
         <p className="muted">Đang nhập…</p>
       )}

@@ -17,12 +17,14 @@ import {
   LoadingState,
   Notice,
   PageHeader,
+  SaveBar,
   StatusChip,
+  TextField,
   type DataColumn,
 } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import { headers, reloadCoupons, useCoupon, usePerms, useRedemptions } from "./couponData";
-import { MAX_NAME, TEXT_NEED_NAME, TextField, discountRow, termFields } from "./CouponForm";
+import { MAX_NAME, TEXT_NEED_NAME, discountRow, termFields } from "./CouponForm";
 import {
   STATE_CHIP,
   changedTerms,
@@ -185,40 +187,39 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
         {f.release}
       </div>
       {canManage && (
-        <div className="savebar" style={{ marginTop: 16 }}>
-          {c.status === "active" ? (
-            <Button
-              variant="danger-line"
-              disabled={toggle.pending || save.pending}
-              onClick={() => {
-                setAskOff(true);
-              }}
-            >
-              Tắt mã
-            </Button>
-          ) : (
-            <Button
-              loading={toggle.pending}
-              disabled={save.pending}
-              loadingLabel="Đang bật…"
-              onClick={() => {
-                void setStatus("active");
-              }}
-            >
-              Bật lại
-            </Button>
-          )}
-          <Button
-            variant="primary"
-            loading={save.pending}
-            disabled={toggle.pending}
-            loadingLabel="Đang lưu…"
-            onClick={() => {
+        <div className="stack-sm" style={{ marginTop: 16 }}>
+          <div className="row">
+            {c.status === "active" ? (
+              <Button
+                variant="danger-line"
+                disabled={toggle.pending || save.pending}
+                onClick={() => {
+                  setAskOff(true);
+                }}
+              >
+                Tắt mã
+              </Button>
+            ) : (
+              <Button
+                loading={toggle.pending}
+                disabled={save.pending}
+                loadingLabel="Đang bật…"
+                onClick={() => {
+                  void setStatus("active");
+                }}
+              >
+                Bật lại
+              </Button>
+            )}
+          </div>
+          <SaveBar
+            dirty={edited}
+            saving={save.pending}
+            {...(toggle.pending ? { blockedReason: "Đang đổi trạng thái mã" } : {})}
+            onSave={() => {
               void onSave();
             }}
-          >
-            Lưu
-          </Button>
+          />
         </div>
       )}
       {saved && (

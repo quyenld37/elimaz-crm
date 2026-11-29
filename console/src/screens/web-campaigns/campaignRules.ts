@@ -57,6 +57,48 @@ export function rowSub(c: WebCampaign): string {
 /** "00:00 15/11 → 23:59 25/11" theo giờ Việt Nam. */
 export const periodText = (c: WebCampaign): string => `${shortTime(c.startsAt)} → ${shortTime(c.endsAt)}`;
 
+const MIN_MS = 60_000;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
+
+/** "6 ngày", "5 giờ", "20 phút" (làm tròn xuống, ít nhất 1 phút). */
+function span(ms: number): string {
+  if (ms >= DAY_MS) return `${String(Math.floor(ms / DAY_MS))} ngày`;
+  if (ms >= HOUR_MS) return `${String(Math.floor(ms / HOUR_MS))} giờ`;
+  return `${String(Math.max(1, Math.floor(ms / MIN_MS)))} phút`;
+}
+
+/** Cột "Còn" (mockup mục 8): đang áp dụng "còn 6 ngày"; hẹn giờ "bắt đầu sau 2 ngày"; hết hạn "đã kết thúc"; còn lại "—". */
+export function remainingText(c: WebCampaign, now: number): string {
+  if (c.status === "ended") return "đã kết thúc";
+  if (c.status === "scheduled") {
+    const left = Date.parse(c.startsAt) - now;
+    return left > 0 ? `bắt đầu sau ${span(left)}` : "sắp bắt đầu";
+  }
+  if (c.status !== "active") return "—";
+  const left = Date.parse(c.endsAt) - now;
+  return left > 0 ? `còn ${span(left)}` : "đã kết thúc";
+}
+
+/** Thanh tiến độ thời gian đã trôi của chiến dịch: theo ngày, hoặc giờ khi cả đợt ngắn hơn 2 ngày. */
+export function timeProgress(c: WebCampaign, now: number): { value: number; max: number; unit: "ngày" | "giờ" } {
+  const from = Date.parse(c.startsAt);
+  const total = Math.max(0, Date.parse(c.endsAt) - from);
+  const hours = total < 2 * DAY_MS;
+  const unitMs = hours ? HOUR_MS : DAY_MS;
+  const elapsed = Math.min(total, Math.max(0, now - from));
+  return {
+    value: Math.floor(elapsed / unitMs),
+    max: Math.max(1, Math.round(total / unitMs)),
+    unit: hours ? "giờ" : "ngày",
+  };
+}
+
+/** Nhãn lọc của danh sách: trạng thái hiển thị; "" là Tất cả (đứng cuối). */
+export const LIST_TABS: readonly (WebCampaignStatus | "")[] = ["active", "scheduled", "paused", "draft", "ended", ""];
+/** Nhãn lọc mặc định (mockup mục 8: "mặc định Đang chạy"). */
+export const DEFAULT_TAB: WebCampaignStatus = "active";
+
 /** Liên kết đầy đủ để chép: máy chủ ghép gốc website theo cấu hình (Task 487). */
 export const campaignLink = (c: WebCampaign): string => c.url;
 /** Liên kết hiện trong câu báo (bỏ https://). */

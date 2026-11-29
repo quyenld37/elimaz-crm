@@ -111,7 +111,8 @@ describe("Nhãn khách", () => {
     await within(dlg).findByText("theo quy tắc");
     fireEvent.click(within(dlg).getByRole("button", { name: "+ Tạo nhãn" }));
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Tên nhãn" }), { target: { value: "VIP" } });
-    fireEvent.change(within(dlg).getByRole("combobox", { name: "Màu" }), { target: { value: "purple" } });
+    fireEvent.change(within(dlg).getByRole("combobox", { name: "Màu" }), { target: { value: "tim" } });
+    fireEvent.mouseDown(await screen.findByRole("option", { name: "Tím" }));
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu nhãn" }));
     await waitFor(() => {
       expect(fake.writes.at(-1)).toMatchObject({

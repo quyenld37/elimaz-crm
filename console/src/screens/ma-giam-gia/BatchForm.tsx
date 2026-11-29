@@ -6,10 +6,10 @@ import { useState } from "react";
 import { createCouponBatch, type CouponBatch, type CreateCouponBatchRequest } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, Dialog } from "../../ui";
+import { Button, Dialog, TextField } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import { batchCodes, headers, reloadCoupons, saveTextFile } from "./couponData";
-import { CreateFooter, MAX_NAME, TextField, discountRow, termFields } from "./CouponForm";
+import { CreateFooter, MAX_NAME, discountRow, termFields } from "./CouponForm";
 import {
   EMPTY_TERMS,
   MAX_BATCH,
@@ -80,6 +80,7 @@ export function BatchDialog({
     <Dialog
       open
       title="Tạo đợt mã"
+      dirty={name !== "" || prefix !== "" || quantity !== "" || JSON.stringify(draft) !== JSON.stringify(EMPTY_TERMS)}
       onClose={onClose}
       footer={
         <CreateFooter
@@ -105,7 +106,6 @@ export function BatchDialog({
             label="Số mã"
             hint="1–100.000; mỗi mã dùng một lần"
             error={errors.quantity}
-            num
             value={quantity}
             onChange={setQuantity}
           />

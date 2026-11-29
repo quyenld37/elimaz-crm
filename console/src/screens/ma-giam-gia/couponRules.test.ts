@@ -12,6 +12,7 @@ import {
   parsePercent,
   percentInput,
   periodText,
+  remainingText,
   readTerms,
   termsOf,
   usesText,
@@ -167,5 +168,26 @@ describe("changedTerms: PATCH chỉ gửi trường người dùng đổi (Task 
     expect(changedTerms(c, same)).toEqual({});
     expect(changedTerms(c, { ...same, maxUses: 250 })).toEqual({ maxUses: 250 });
     expect(changedTerms(c, { ...same, channels: ["facebook"] })).toEqual({ channels: ["facebook"] });
+  });
+});
+
+describe("remainingText (cột Còn)", () => {
+  const now = Date.parse("2026-11-20T03:00:00Z");
+  const c = (p: Partial<Coupon>): Coupon => ({ ...base, validFrom: "2026-11-01T00:00:00Z", ...p });
+  it("còn ngày, giờ, dưới một giờ", () => {
+    expect(remainingText(c({ validTo: "2026-11-21T02:00:00Z" }), now)).toBe("còn 23 giờ");
+    expect(remainingText(c({ validTo: "2026-11-23T03:00:00Z" }), now)).toBe("còn 3 ngày");
+    expect(remainingText(c({ validTo: "2026-11-20T03:20:00Z" }), now)).toBe("còn dưới 1 giờ");
+  });
+  it("còn xa hơn 30 ngày thì ghi ngày hết hạn", () => {
+    expect(remainingText(c({ validTo: "2026-12-30T16:59:00Z" }), now)).toBe("tới 30/12");
+  });
+  it("hết hạn, chưa tới ngày, hết lượt, đã tắt", () => {
+    expect(remainingText(c({ validTo: "2026-11-19T00:00:00Z" }), now)).toBe("đã hết hạn");
+    expect(remainingText(c({ validFrom: "2026-12-01T17:00:00Z", validTo: "2027-01-01T00:00:00Z" }), now)).toBe(
+      "bắt đầu 02/12",
+    );
+    expect(remainingText(c({ validTo: "2026-11-23T03:00:00Z", usedCount: 200 }), now)).toBe("hết lượt");
+    expect(remainingText(c({ validTo: "2026-11-23T03:00:00Z", status: "disabled" }), now)).toBe("đã tắt");
   });
 });

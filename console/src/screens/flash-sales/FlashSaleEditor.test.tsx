@@ -44,6 +44,16 @@ const open = async (id = S1) => {
 const dlg = (name: string | RegExp) => screen.findByRole("dialog", { name });
 const writes = (fragment: string) => fake.writes.filter((w) => w.path.includes(fragment));
 
+/** Đổi tên trong hộp "Sửa tên, giờ", Lưu, rồi chờ đúng một PATCH version 3 với tên mới. */
+async function renameAndSave(d: HTMLElement) {
+  type(within(d).getByLabelText(/^Tên đợt/), "Đêm 12.12 mới");
+  fireEvent.click(within(d).getByRole("button", { name: "Lưu" }));
+  await waitFor(() => {
+    expect(writes("/flash-sales/" + S1)).toHaveLength(1);
+  });
+  expect(fake.writes[0]).toMatchObject({ method: "PATCH", body: { version: 3, name: "Đêm 12.12 mới" } });
+}
+
 describe("Đợt nháp", () => {
   it("hiện món, giá thường, giá flash, suất, mỗi khách, hạn giữ và đủ nút soạn", async () => {
     await open();
@@ -85,12 +95,12 @@ describe("Đợt nháp", () => {
     expect(screen.getByText(/Bạn chỉ có quyền xem flash sale/)).toBeTruthy();
   });
 
-  it("tên 120 ký tự trong tiêu đề xuống dòng (lớp wrap-any), không cắt chữ", async () => {
+  it("tên 120 ký tự trong tiêu đề xuống dòng (PageHeader, CSS overflow-wrap), không cắt chữ", async () => {
     fake.sales = [sale({ name: LONG_NAME })];
     await open();
     const h = screen.getByRole("heading", { level: 1 });
     expect(h.textContent).toContain(LONG_NAME);
-    expect(h.className).toContain("wrap-any");
+    expect(h.closest(".ui-ph")).not.toBeNull();
   });
 
   it("đợt không có trong máy chủ → báo không tìm thấy", async () => {
@@ -102,14 +112,21 @@ describe("Đợt nháp", () => {
     await open();
     fireEvent.click(btn("Sửa tên, giờ"));
     const d = await dlg("Sửa tên, giờ");
-    expect(within(d).getByLabelText<HTMLInputElement>("Giờ mở (giờ VN) *").value).toBe("2026-12-12T00:00");
-    type(within(d).getByLabelText("Tên đợt *"), "Đêm 12.12 mới");
-    fireEvent.click(within(d).getByRole("button", { name: "Lưu" }));
-    await waitFor(() => {
-      expect(writes("/flash-sales/" + S1)).toHaveLength(1);
-    });
-    expect(fake.writes[0]).toMatchObject({ method: "PATCH", body: { version: 3, name: "Đêm 12.12 mới" } });
+    expect(within(d).getByLabelText<HTMLInputElement>(/^Giờ mở/).value).toBe("2026-12-12T00:00");
+    await renameAndSave(d);
     expect(Object.keys(fake.writes[0]?.body ?? {}).sort()).toEqual(["name", "version"]);
+  });
+
+  it("hộp sửa đợt chụp version lúc mở: đợt tải lại version mới giữa chừng vẫn gửi version đã thấy (Task 600)", async () => {
+    const r = await open();
+    fireEvent.click(btn("Sửa tên, giờ"));
+    const d = await dlg("Sửa tên, giờ");
+    fake.sales = [sale({ version: 9 })];
+    await r.qc.refetchQueries();
+    await waitFor(() => {
+      expect(fake.detailCalls).toBeGreaterThan(1);
+    });
+    await renameAndSave(d);
   });
 });
 
@@ -129,9 +146,17 @@ describe("Thêm, sửa, bỏ món", () => {
     expect((await within(d).findByRole("radio", { name: /DS1802-REU-S/ })).hasAttribute("disabled")).toBe(true);
     expect(within(d).getByText(/đang ngừng bán, không thêm được/)).toBeTruthy();
     fireEvent.click(be);
-    type(within(d).getByLabelText("Giá flash *"), "690.000");
+    type(within(d).getByLabelText(/^Giá flash/), "690.000");
     expect(within(d).getByText("Giá flash phải thấp hơn giá bán thường 690.000 ₫.")).toBeTruthy();
     expect(within(d).getByRole("button", { name: "Thêm món" })).toHaveProperty("disabled", true);
+  });
+
+  it("tìm biến thể không có kết quả: hiện câu 'Không có biến thể nào khớp' (Task 600)", async () => {
+    fake.hits = [];
+    const d = await openAdd();
+    type(within(d).getByLabelText("Tìm biến thể theo tên hoặc mã hàng"), "ZZZ");
+    await within(d).findByText(/Không có biến thể nào khớp/);
+    expect(within(d).queryByRole("radio")).toBeNull();
   });
 
   it("biến thể đã nằm trong đợt hiện mờ, không chọn được", async () => {
@@ -147,8 +172,8 @@ describe("Thêm, sửa, bỏ món", () => {
     const d = await openAdd();
     type(within(d).getByLabelText("Tìm biến thể theo tên hoặc mã hàng"), "DS2201");
     fireEvent.click(await within(d).findByRole("radio", { name: /DS2201-BE-M/ }));
-    type(within(d).getByLabelText("Giá flash *"), "199.000");
-    type(within(d).getByLabelText("Số suất *"), "200");
+    type(within(d).getByLabelText(/^Giá flash/), "199.000");
+    type(within(d).getByLabelText(/^Số suất/), "200");
     fireEvent.click(within(d).getByRole("button", { name: "Thêm món" }));
     await waitFor(() => {
       expect(writes("/items")).toHaveLength(1);
@@ -169,8 +194,8 @@ describe("Thêm, sửa, bỏ món", () => {
     const d = await openAdd();
     type(within(d).getByLabelText("Tìm biến thể theo tên hoặc mã hàng"), "DS2201");
     fireEvent.click(await within(d).findByRole("radio", { name: /DS2201-BE-M/ }));
-    type(within(d).getByLabelText("Giá flash *"), "100.000");
-    type(within(d).getByLabelText("Số suất *"), "5");
+    type(within(d).getByLabelText(/^Giá flash/), "100.000");
+    type(within(d).getByLabelText(/^Số suất/), "5");
     fake.replies.push({ status: 422, body: { error: "not_a_discount", request_id: "t" } });
     fireEvent.click(within(d).getByRole("button", { name: "Thêm món" }));
     await within(d).findByText("Giá flash phải thấp hơn giá bán thường của sản phẩm");
@@ -181,7 +206,7 @@ describe("Thêm, sửa, bỏ món", () => {
     fireEvent.click(within(rowOf("SP0002-DEN-M")).getByRole("button", { name: "Sửa" }));
     const d = await dlg("Sửa món: SP0002-DEN-M");
     expect(within(d).getByRole("button", { name: "Lưu món" })).toHaveProperty("disabled", true);
-    type(within(d).getByLabelText("Số suất *"), "96");
+    type(within(d).getByLabelText(/^Số suất/), "96");
     fireEvent.click(within(d).getByRole("button", { name: "Lưu món" }));
     await waitFor(() => {
       expect(writes("/items/")).toHaveLength(1);
@@ -375,6 +400,21 @@ describe("Đợt đang mở", () => {
     expect(screen.getByRole("dialog", { name: "Thêm suất: SP0001-DEN-M" })).toBeTruthy();
   });
 
+  it("hộp Thêm suất dùng món mới: số suất đổi sau khi tải lại thì chữ và tổng 'Sau khi thêm' theo số mới (Task 600)", async () => {
+    openSale();
+    const r = await open();
+    await screen.findByText("Suất đã bán");
+    fireEvent.click(within(rowOf("SP0001-DEN-M")).getByRole("button", { name: "Thêm suất" }));
+    const d = await dlg("Thêm suất: SP0001-DEN-M");
+    expect(within(d).getByText(/đang có 100 suất/)).toBeTruthy();
+    fake.items[S1] = (fake.items[S1] ?? []).map((i) => (i.sku === "SP0001-DEN-M" ? { ...i, quantity: 130 } : i));
+    await r.qc.refetchQueries();
+    await within(d).findByText(/đang có 130 suất/);
+    type(within(d).getByLabelText(/^Thêm/), "20");
+    expect(within(d).getByText("150 suất")).toBeTruthy();
+    expect(within(d).queryByText(/đang có 100 suất/)).toBeNull();
+  });
+
   it("số trực tiếp: tổng và từng món; món hết suất tô lỗi; không hiện tên, SĐT khách", async () => {
     await openLive();
     expect(within(kpi("Suất")).getByText("240")).toBeTruthy();
@@ -455,11 +495,11 @@ describe("Đợt đang mở", () => {
     if (a === undefined || b === undefined) throw new Error("thiếu món");
     fake.items[S1] = [{ ...a, quantity: 400, sellable: 118 }, b];
     const d = await openSlots();
-    type(within(d).getByLabelText("Thêm *"), "50");
+    type(within(d).getByLabelText(/^Thêm/), "50");
     const box = () => d.querySelector(".ui-notice-info > div")?.textContent;
     expect(box()).toBe("Sau khi thêm: 450 suất, còn trống 76. Có thể bán thường của mã này 118 → 68 ngay khi bấm.");
     expect(within(d).getByText("118 → 68").tagName).toBe("B");
-    type(within(d).getByLabelText("Thêm *"), "200");
+    type(within(d).getByLabelText(/^Thêm/), "200");
     expect(box()).toBe(
       "Sau khi thêm: 600 suất, còn trống 226. Chỉ còn 118 có thể bán thường, máy chủ sẽ báo thiếu hàng.",
     );
@@ -467,7 +507,7 @@ describe("Đợt đang mở", () => {
 
   it("thêm suất: hiện số sau khi thêm, gửi add; thiếu hàng hiện 'cần 600, có thể bán 85' và không thêm", async () => {
     const d = await openSlots();
-    type(within(d).getByLabelText("Thêm *"), "600");
+    type(within(d).getByLabelText(/^Thêm/), "600");
     expect(d.querySelector(".ui-notice-info > div")?.textContent).toMatch(/^Sau khi thêm: 700 suất/);
     fake.replies.push({
       status: 409,
@@ -479,7 +519,7 @@ describe("Đợt đang mở", () => {
     });
     fireEvent.click(within(d).getByRole("button", { name: "Thêm 600 suất" }));
     await within(d).findByText("Không đủ hàng: cần 600, có thể bán 85. Chưa thêm suất nào.");
-    type(within(d).getByLabelText("Thêm *"), "50");
+    type(within(d).getByLabelText(/^Thêm/), "50");
     fireEvent.click(within(d).getByRole("button", { name: "Thêm 50 suất" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
@@ -491,7 +531,7 @@ describe("Đợt đang mở", () => {
 
   it("thêm suất ngoài 1–20.000 bị chặn", async () => {
     const d = await openSlots();
-    type(within(d).getByLabelText("Thêm *"), "20001");
+    type(within(d).getByLabelText(/^Thêm/), "20001");
     expect(within(d).getByText("Từ 1 đến 20.000 suất")).toBeTruthy();
     expect(within(d).getByRole("button", { name: /^Thêm .* suất$/ })).toHaveProperty("disabled", true);
   });

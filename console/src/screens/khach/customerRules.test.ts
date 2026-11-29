@@ -15,6 +15,7 @@ import {
   segmentHint,
   mergeEntries,
   receiveReturnText,
+  segmentChips,
   tagChip,
   toDisplayValue,
   toServerValue,
@@ -173,5 +174,43 @@ describe("cột Nhận / hoàn của danh sách (HV19)", () => {
     );
     expect(receiveReturnText({ deliveredCount: 21, returnedCount: 0, returnRateBp: 0 })).toBe("Nhận 21 · hoàn 0 (0%)");
     expect(receiveReturnText({ deliveredCount: 0, returnedCount: 0, returnRateBp: 0 })).toBe("—");
+  });
+});
+
+describe("segmentChips (cột Nhãn của danh sách, Task 600)", () => {
+  const NOW = new Date("2026-11-29T00:00:00Z");
+  const TH = { frequentMinDelivered: 3, bigSpendMin: 5_000_000, lapsedDays: 90 };
+  const stats = (p: Partial<Parameters<typeof segmentChips>[0]> = {}) => ({
+    orderCount: 5,
+    deliveredCount: 5,
+    returnedCount: 0,
+    totalSpent: 1_000_000,
+    lastOrderAt: "2026-11-20T00:00:00Z",
+    returnRateBp: 0,
+    ...p,
+  });
+  const labels = (s: ReturnType<typeof stats>, th: typeof TH | undefined) =>
+    segmentChips(s, th, NOW).map((c) => c.label);
+
+  it("chưa có đơn → Tiềm năng, không cần ngưỡng", () => {
+    expect(labels(stats({ orderCount: 0, deliveredCount: 0, lastOrderAt: undefined }), undefined)).toEqual([
+      "Tiềm năng",
+    ]);
+  });
+  it("thứ tự ưu tiên như máy chủ: lâu không mua > mua nhiều > thường xuyên > phổ thông", () => {
+    expect(labels(stats({ lastOrderAt: "2026-06-01T00:00:00Z", totalSpent: 9_000_000 }), TH)).toEqual([
+      "Lâu không mua",
+    ]);
+    expect(labels(stats({ totalSpent: 9_000_000 }), TH)).toEqual(["Mua nhiều"]);
+    expect(labels(stats(), TH)).toEqual(["Mua thường xuyên"]);
+    expect(labels(stats({ deliveredCount: 1 }), TH)).toEqual(["Phổ thông"]);
+  });
+  it("chưa có ngưỡng: chỉ chip không cần ngưỡng", () => {
+    expect(labels(stats(), undefined)).toEqual([]);
+  });
+  it("hoàn từ 20% trở lên thêm chip Hay hoàn màu đỏ; 19,99% thì không", () => {
+    const hi = segmentChips(stats({ deliveredCount: 4, returnRateBp: 2000 }), TH, NOW);
+    expect(hi.at(-1)).toEqual({ label: "Hay hoàn", tone: "danger" });
+    expect(labels(stats({ returnRateBp: 1999 }), TH)).not.toContain("Hay hoàn");
   });
 });

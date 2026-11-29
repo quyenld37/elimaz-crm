@@ -12,7 +12,7 @@ import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
-import { Button, Notice } from "../../ui";
+import { Button, Notice, TextField } from "../../ui";
 import { STATUS_TEXT } from "../don/labels";
 import { conversationKindText, outcomeText } from "../inbox/side-panel/labels";
 import { formatMoney } from "../products/productRules";
@@ -178,19 +178,14 @@ export function NotesPanel({ customerId }: { customerId: string }) {
   return (
     <div className="card">
       <h2>Thêm ghi chú</h2>
-      <label className="field">
-        <span className="sr">Ghi chú</span>
-        <textarea
-          className="input"
-          placeholder="Chỉ người trong shop thấy; không sửa, không xóa được sau khi lưu"
-          maxLength={MAX_NOTE}
-          style={{ minHeight: 72 }}
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-          }}
-        />
-      </label>
+      <TextField
+        label="Ghi chú"
+        multiline
+        placeholder="Chỉ người trong shop thấy; không sửa, không xóa được sau khi lưu"
+        maxLength={MAX_NOTE}
+        value={text}
+        onChange={setText}
+      />
       {add.message !== null && <Notice tone="err">{add.message}</Notice>}
       <div className="row" style={{ justifyContent: "flex-end", marginTop: 8 }}>
         <Button

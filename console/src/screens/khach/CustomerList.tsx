@@ -9,17 +9,30 @@ import { Link } from "react-router";
 import { listCustomers, type CustomerListItem, type CustomerPage } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { Button, DataTable, FilterBar, PageHeader, Select, Tabs, type DataColumn, type TabItem } from "../../ui";
+import {
+  Button,
+  DataTable,
+  FilterBar,
+  Notice,
+  PageHeader,
+  Select,
+  StatusChip,
+  Tabs,
+  type DataColumn,
+  type TabItem,
+} from "../../ui";
 import { customerQuery, displayPhone, shortDate } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
 import { CreateCustomerDialog } from "./CreateCustomerDialog";
 import { CUSTOMER_TOPIC, useCustomerCounts, usePerms, useTags } from "./customerData";
 import {
   RETURNS_TAG,
+  RETURN_WARN_BP,
   SEGMENT_TABS,
   isSegmentKey,
   markTail,
   receiveReturnText,
+  segmentChips,
   segmentHint,
   type CustomerView,
 } from "./customerRules";
@@ -58,9 +71,6 @@ function Phone({ c, q }: { c: CustomerListItem; q: string }) {
     </>
   );
 }
-
-/** Từ 20% hoàn trở lên tô đỏ (mockup HV19: "Hay hoàn"). */
-const RETURN_WARN_BP = 2000;
 
 type Open = "tags" | "import" | "create" | "segments" | null;
 
@@ -117,6 +127,7 @@ export function CustomerList() {
   const hint = segmentHint(shownView, c?.thresholds);
   const filtered = searching || effectiveTag !== "" || segment !== undefined;
 
+  const now = new Date();
   const columns: DataColumn<CustomerListItem>[] = [
     {
       key: "name",
@@ -140,6 +151,24 @@ export function CustomerList() {
           },
         ]
       : []),
+    {
+      key: "tags",
+      header: "Nhãn",
+      cell: (r) => {
+        const chips = segmentChips(r.stats, c?.thresholds, now);
+        return chips.length === 0 ? (
+          <span className="muted">—</span>
+        ) : (
+          <span className="k-chips">
+            {chips.map((x) => (
+              <StatusChip key={x.label} tone={x.tone}>
+                {x.label}
+              </StatusChip>
+            ))}
+          </span>
+        );
+      },
+    },
     { key: "orders", header: "Đơn", align: "right", cell: (r) => r.stats.orderCount },
     {
       key: "receive",
@@ -229,6 +258,11 @@ export function CustomerList() {
           }
         }}
       />
+      {counts.isError && (
+        <Notice tone="warn">
+          Chưa tải được số khách theo nhóm; danh sách vẫn dùng được. Tải lại trang để thử lại.
+        </Notice>
+      )}
       {hint !== "" && (
         <p className="muted small" style={{ margin: "8px 0" }}>
           {hint}

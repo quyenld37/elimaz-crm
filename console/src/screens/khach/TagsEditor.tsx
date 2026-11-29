@@ -2,6 +2,7 @@
 // nhãn theo quy tắc ghi "theo quy tắc" và không có nút gỡ (quy tắc tự gắn, tự gỡ); ô "+ Thêm nhãn" có các nhãn chưa gắn tay.
 // Máy chủ trả mỗi nhãn một dòng: nguồn "staff" khi có ít nhất một dòng gắn tay (queries/customer/tags.sql
 // ListGroupTags), nên nhãn đang theo quy tắc vẫn gắn tay thêm được; gỡ tay chỉ gỡ dòng gắn tay. Cần customer.write.
+import { Select } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { addCustomerTag, removeCustomerTag, type Customer } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -59,23 +60,16 @@ export function TagsEditor({ customer, canWrite }: { customer: Customer; canWrit
         ))}
         {customer.tags.length === 0 && <span className="muted">Chưa có nhãn</span>}
         {canWrite && free.length > 0 && (
-          <span className="select-wrap">
-            <select
-              aria-label="Thêm nhãn"
-              value=""
-              disabled={write.pending}
-              onChange={(e) => {
-                if (e.target.value !== "") void run(e.target.value, true);
-              }}
-            >
-              <option value="">+ Thêm nhãn</option>
-              {free.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </span>
+          <Select
+            label="Thêm nhãn"
+            placeholder="+ Thêm nhãn"
+            value=""
+            disabled={write.pending}
+            options={free.map((t) => ({ value: t.id, label: t.name }))}
+            onChange={(v) => {
+              if (v !== "") void run(v, true);
+            }}
+          />
         )}
       </div>
       {write.message !== null && (

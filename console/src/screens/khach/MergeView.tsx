@@ -5,7 +5,7 @@
 // (MergeHistory) ai xem được khách cũng xem được.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
   listCustomerMergeCandidates,
   listCustomers,
@@ -20,7 +20,7 @@ import { VN_TIME_ZONE } from "../../app/time";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { customerQuery, displayPhone } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
-import { Button, ErrorState, FormDialog, LoadingState, Notice } from "../../ui";
+import { Button, ErrorState, FormDialog, LoadingState, Notice, PageHeader } from "../../ui";
 import { CUSTOMER_TOPIC, headers, reloadCustomers, useCustomer, usePerms } from "./customerData";
 import { undoDeadline } from "./customerRules";
 import { MergeHistory } from "./MergeHistory";
@@ -293,17 +293,13 @@ export function MergeView() {
 
   return (
     <div>
-      <p className="crumb">
-        <Link to="/khach">Khách hàng</Link> / <Link to={`/khach/${a.rootId}`}>{a.code}</Link> / Gộp
+      <PageHeader
+        title="Gộp hai khách"
+        crumbs={[{ label: "Khách hàng", to: "/khach" }, { label: a.code, to: `/khach/${a.rootId}` }, { label: "Gộp" }]}
+      />
+      <p className="sub">
+        Gộp không dời đơn hay hội thoại: hai hồ sơ thành một nhóm, xem chung một chỗ. Hoàn tác được trong 30 ngày.
       </p>
-      <div className="page-h">
-        <div>
-          <h1>Gộp hai khách</h1>
-          <p className="sub">
-            Gộp không dời đơn hay hội thoại: hai hồ sơ thành một nhóm, xem chung một chỗ. Hoàn tác được trong 30 ngày.
-          </p>
-        </div>
-      </div>
       {canMerge && (
         <div className="stack" style={{ marginBottom: 24 }}>
           {voi === null ? (

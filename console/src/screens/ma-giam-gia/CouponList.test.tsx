@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // Màn Mã giảm giá: danh sách, tạo mã, tạo đợt (mockup docs/mockups/m2/ma-giam-gia.html trạng thái A–C). Kế hoạch M2
 // Task M2-30 Step 1: nhập 10% → gửi value 1000; tạo đợt 500 mã → hiện tiến độ và tải được danh sách mã.
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastHost, clearToasts } from "../../ui";
 import { BATCH, batch, coupon, grantsOf, installFake, renderAt, stubDialog, type Fake } from "./couponTestkit";
 
 let fake: Fake;
@@ -44,6 +45,28 @@ afterEach(() => {
 });
 
 const field = (dlg: HTMLElement, name: string) => within(dlg).getByLabelText(name);
+
+/** Tìm chữ không có kết quả rồi bấm "Bỏ mọi bộ lọc". */
+async function searchNothingThenClear() {
+  renderAt("/ma-giam-gia");
+  await screen.findByRole("row", { name: /THU10/ });
+  type(screen.getByRole("searchbox", { name: "Tìm mã" }), "khongco");
+  fake.coupons = [];
+  fireEvent.click(await screen.findByRole("button", { name: /Bỏ mọi bộ lọc/ }));
+}
+
+/** Mở menu ⋯ của một dòng rồi chọn một mục. */
+function pickRowAction(row: HTMLElement, item: string) {
+  fireEvent.click(within(row).getByRole("button", { name: /Thao tác/ }));
+  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+}
+
+/** Mở màn danh sách và hộp "Tạo đợt mã". */
+async function openBatchDialog() {
+  renderAt("/ma-giam-gia");
+  fireEvent.click(await screen.findByRole("button", { name: "Tạo đợt mã" }));
+  return screen.getByRole("dialog", { name: "Tạo đợt mã" });
+}
 const type = (el: HTMLElement, v: string) => {
   fireEvent.change(el, { target: { value: v } });
 };
@@ -84,11 +107,7 @@ describe("Danh sách mã", () => {
   });
 
   it("Bỏ mọi bộ lọc xóa luôn chữ trong ô tìm", async () => {
-    renderAt("/ma-giam-gia");
-    await screen.findByRole("row", { name: /THU10/ });
-    type(screen.getByRole("searchbox", { name: "Tìm mã" }), "khongco");
-    fake.coupons = [];
-    fireEvent.click(await screen.findByRole("button", { name: /Bỏ mọi bộ lọc/ }));
+    await searchNothingThenClear();
     await waitFor(() => {
       expect(screen.getByRole<HTMLInputElement>("searchbox", { name: "Tìm mã" }).value).toBe("");
     });
@@ -123,6 +142,64 @@ describe("Danh sách mã", () => {
     const gan = screen.getByRole("row", { name: /SAPHET/ });
     expect(within(gan).getByRole("progressbar").className).toContain("red");
     expect(within(gan).getByText("—")).toBeTruthy();
+  });
+
+  it('mở màn: nhãn "Đang chạy" được chọn sẵn và gửi state=running; Tất cả đứng cuối', async () => {
+    renderAt("/ma-giam-gia");
+    await screen.findByRole("row", { name: /THU10/ });
+    expect(fake.listCalls[0]?.get("state")).toBe("running");
+    expect(screen.getByRole("tab", { name: /^Đang chạy/ }).getAttribute("aria-selected")).toBe("true");
+    const names = screen.getAllByRole("tab").map((t) => t.textContent.replace(/\d+$/, "").trim());
+    expect(names).toEqual(["Đang chạy", "Sắp bắt đầu", "Sắp hết lượt", "Đã kết thúc", "Đã tắt", "Tất cả"]);
+  });
+
+  it("chưa có mã nào (đếm 0): hiện Chưa có mã giảm giá nào kèm nút Tạo mã, không phải Bỏ mọi bộ lọc", async () => {
+    fake.coupons = [];
+    fake.counts = { total: 0, running: 0, upcoming: 0, nearlyUsedUp: 0, ended: 0, disabled: 0 };
+    renderAt("/ma-giam-gia");
+    expect(await screen.findByText("Chưa có mã giảm giá nào")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Bỏ mọi bộ lọc/ })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Tạo mã" }).length).toBeGreaterThan(1);
+  });
+
+  it("Bỏ mọi bộ lọc đưa nhãn về Tất cả (không gửi state)", async () => {
+    await searchNothingThenClear();
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.get("state")).toBeNull();
+    });
+    expect(screen.getByRole("tab", { name: /^Tất cả/ }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it('cột Còn thay cột Hạn: mã còn hạn ghi "tới dd/mm", mã hết hạn ghi "đã hết hạn"', async () => {
+    renderAt("/ma-giam-gia");
+    const thu = await screen.findByRole("row", { name: /THU10/ });
+    expect(within(thu).getByText("tới 30/11")).toBeTruthy();
+    expect(within(await screen.findByRole("row", { name: /HE2026/ })).getByText("đã hết hạn")).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: "Hạn" })).toBeNull();
+    expect(screen.getByRole("columnheader", { name: "Còn" })).toBeTruthy();
+  });
+
+  it("menu ⋯ mỗi dòng: Xem chi tiết mở mã; Sao chép mã chép vào clipboard", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    renderAt("/ma-giam-gia");
+    const thu = await screen.findByRole("row", { name: /THU10/ });
+    pickRowAction(thu, "Sao chép mã");
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith("THU10");
+    });
+    pickRowAction(thu, "Xem chi tiết");
+    expect(await screen.findByRole("heading", { name: "THU10" })).toBeTruthy();
+  });
+
+  it("trình duyệt không có clipboard: Sao chép mã báo lỗi bằng toast, không ném", async () => {
+    vi.stubGlobal("navigator", { clipboard: undefined });
+    clearToasts();
+    render(<ToastHost />);
+    renderAt("/ma-giam-gia");
+    const thu = await screen.findByRole("row", { name: /THU10/ });
+    pickRowAction(thu, "Sao chép mã");
+    expect(await screen.findByText(/Trình duyệt không cho chép/)).toBeTruthy();
   });
 
   it("không có promotion.manage: không có nút tạo", async () => {
@@ -194,7 +271,7 @@ describe("Tạo mã", () => {
   it("số tiền: value theo đồng; mã trống thì không gửi code (máy chủ tự sinh)", async () => {
     const dlg = await openCreate();
     type(field(dlg, "Tên (cho nhân viên)"), "Giảm thẳng");
-    fireEvent.click(within(dlg).getByRole("button", { name: "Số tiền" }));
+    fireEvent.click(within(dlg).getByRole("radio", { name: "Số tiền" }));
     type(field(dlg, "Giảm (đồng)"), "50.000");
     type(field(dlg, "Từ"), "2027-01-20T00:00");
     type(field(dlg, "Đến"), "2027-02-10T23:59");
@@ -245,9 +322,7 @@ describe("Tạo đợt mã", () => {
     );
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(vi.fn());
 
-    renderAt("/ma-giam-gia");
-    fireEvent.click(await screen.findByRole("button", { name: "Tạo đợt mã" }));
-    const dlg = screen.getByRole("dialog", { name: "Tạo đợt mã" });
+    const dlg = await openBatchDialog();
     type(field(dlg, "Tên đợt"), "Sinh nhật tháng 12");
     type(field(dlg, "Tiền tố"), "sn-");
     type(field(dlg, "Số mã"), "500");
@@ -284,10 +359,19 @@ describe("Tạo đợt mã", () => {
     click.mockRestore();
   });
 
+  it("đang sinh đợt thì nút Tạo đợt mã bị khóa (không mở đợt thứ hai)", async () => {
+    fake.hold = new Promise(() => undefined);
+    const dlg = await openBatchDialog();
+    type(field(dlg, "Tên đợt"), "Đợt A");
+    type(field(dlg, "Số mã"), "5");
+    fillTerms(dlg);
+    fireEvent.click(within(dlg).getByRole("button", { name: "Tạo 5 mã" }));
+    await screen.findByText("Đang sinh 5 mã…");
+    expect(screen.getByRole("button", { name: "Tạo đợt mã" }).hasAttribute("disabled")).toBe(true);
+  });
+
   it("số mã ngoài 1–100.000 hay tiền tố sai: báo dưới ô, không gửi", async () => {
-    renderAt("/ma-giam-gia");
-    fireEvent.click(await screen.findByRole("button", { name: "Tạo đợt mã" }));
-    const dlg = screen.getByRole("dialog", { name: "Tạo đợt mã" });
+    const dlg = await openBatchDialog();
     type(field(dlg, "Tên đợt"), "X");
     type(field(dlg, "Tiền tố"), "SINHNHAT12");
     type(field(dlg, "Số mã"), "100001");

@@ -4,12 +4,13 @@
 // trên trang (mã thuộc đợt) và đợt vừa tạo.
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { countCoupons, getCouponBatch, listCoupons, type Coupon, type CouponBatch, type CouponPage } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { formatMoney } from "../products/productRules";
 import {
+  ActionMenu,
   Button,
   DataTable,
   FilterBar,
@@ -18,13 +19,14 @@ import {
   Select,
   StatusChip,
   Tabs,
+  toast,
   type DataColumn,
   type TabItem,
 } from "../../ui";
 import { BatchDialog, BatchProgress, useBatchJob } from "./BatchForm";
 import { batchKey, COUPON_TOPIC, PAGE, usePerms } from "./couponData";
 import { CreateCouponDialog } from "./CouponForm";
-import { STATE_CHIP, conditionText, couponState, discountText, periodText } from "./couponRules";
+import { STATE_CHIP, conditionText, couponState, discountText, remainingText } from "./couponRules";
 import "./ma-giam-gia.css";
 
 const NUM = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
@@ -42,7 +44,25 @@ function UsedCell({ c }: { c: Coupon }) {
   return <Progress value={c.usedCount} max={c.maxUses} />;
 }
 
-function columns(now: number, batchOf: Map<string, CouponBatch>): readonly DataColumn<Coupon>[] {
+/** Chép mã vào clipboard; trang không an toàn (không có navigator.clipboard) thì báo bằng toast, không ném. */
+function copyCode(code: string) {
+  const fail = () => {
+    toast(`Trình duyệt không cho chép; mã: ${code}`, { tone: "err" });
+  };
+  try {
+    navigator.clipboard.writeText(code).then(() => {
+      toast(`Đã chép mã ${code}`);
+    }, fail);
+  } catch {
+    fail(); // trang không an toàn: navigator.clipboard không có
+  }
+}
+
+function columns(
+  now: number,
+  batchOf: Map<string, CouponBatch>,
+  open: (c: Coupon) => void,
+): readonly DataColumn<Coupon>[] {
   return [
     {
       key: "code",
@@ -60,7 +80,6 @@ function columns(now: number, batchOf: Map<string, CouponBatch>): readonly DataC
     },
     { key: "discount", header: "Giảm", cell: (c) => discountText(c) },
     { key: "condition", header: "Điều kiện", cell: (c) => conditionText(c) },
-    { key: "period", header: "Hạn", cell: (c) => <span className="num">{periodText(c)}</span> },
     { key: "used", header: "Đã dùng", cell: (c) => <UsedCell c={c} /> },
     {
       key: "revenue",
@@ -76,14 +95,39 @@ function columns(now: number, batchOf: Map<string, CouponBatch>): readonly DataC
         return <StatusChip tone={chip.tone}>{chip.label}</StatusChip>;
       },
     },
+    { key: "left", header: "Còn", cell: (c) => <span className="small num">{remainingText(c, now)}</span> },
+    {
+      key: "act",
+      header: <span className="sr-only">Thao tác</span>,
+      cell: (c) => (
+        <ActionMenu
+          label={`Thao tác với mã ${c.code}`}
+          items={[
+            {
+              label: "Xem chi tiết",
+              onSelect: () => {
+                open(c);
+              },
+            },
+            {
+              label: "Sao chép mã",
+              onSelect: () => {
+                copyCode(c.code);
+              },
+            },
+          ]}
+        />
+      ),
+    },
   ];
 }
 
 export function CouponList() {
   const perms = usePerms();
+  const navigate = useNavigate();
   const job = useBatchJob();
   const [q, setQ] = useState("");
-  const [state, setState] = useState<StateKey>("");
+  const [state, setState] = useState<StateKey>("running");
   const [batchId, setBatchId] = useState("");
   const [open, setOpen] = useState<Open>(null);
   const [now] = useState(() => Date.now());
@@ -126,16 +170,18 @@ export function CouponList() {
   const batchOf = new Map<string, CouponBatch>();
   for (const b of batches) if (b.data !== undefined) batchOf.set(b.data.id, b.data);
   const canManage = perms.can("promotion.manage");
-  const filtered = q !== "" || state !== "" || batchId !== "";
+  // Chưa có mã nào (đếm = 0) thì không phải kết quả lọc: hiện "Chưa có mã giảm giá nào" kèm nút Tạo mã, không "Bỏ mọi bộ lọc".
+  const none = counts.data?.total === 0 && q === "" && batchId === "";
+  const filtered = !none && (q !== "" || state !== "" || batchId !== "");
 
   const n = counts.data;
   const tabs: TabItem[] = [
-    { key: "", label: "Tất cả", ...(n === undefined ? {} : { count: n.total }) },
     { key: "running", label: "Đang chạy", ...(n === undefined ? {} : { count: n.running }) },
     { key: "upcoming", label: "Sắp bắt đầu", ...(n === undefined ? {} : { count: n.upcoming }) },
     { key: "nearly_used_up", label: "Sắp hết lượt", ...(n === undefined ? {} : { count: n.nearlyUsedUp }) },
     { key: "ended", label: "Đã kết thúc", ...(n === undefined ? {} : { count: n.ended }) },
     { key: "disabled", label: "Đã tắt", ...(n === undefined ? {} : { count: n.disabled }) },
+    { key: "", label: "Tất cả", ...(n === undefined ? {} : { count: n.total }) },
   ];
   const onTab = (key: string) => {
     setState(
@@ -197,7 +243,9 @@ export function CouponList() {
 
       <DataTable
         caption="Danh sách mã giảm giá"
-        columns={columns(now, batchOf)}
+        columns={columns(now, batchOf, (c) => {
+          void navigate(`/ma-giam-gia/${c.id}`);
+        })}
         rows={rows}
         rowKey={(c) => c.id}
         loading={list.isPending}

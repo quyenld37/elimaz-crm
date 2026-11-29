@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // Danh sách khách (mockup docs/mockups/m2/khach-danh-sach.html trạng thái A–C; HV26). Kế hoạch M2 Task M2-29, Step 1:
 // tìm "5678" hiện cả hai khách có đuôi đó.
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastHost, clearToasts } from "../../ui";
 import {
   C1,
   C2,
@@ -46,6 +47,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  clearToasts();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -57,6 +59,15 @@ const searchFor = async (q: string) => {
     expect(fake.listCalls.at(-1)?.get("q")).toBe(q);
   });
 };
+
+/** Mở tab Đã xóa, bấm Khôi phục dòng "Nguyễn Văn Cũ" và trả dòng đó. */
+async function restoreFirstDeleted() {
+  renderAt("/khach");
+  fireEvent.click(await screen.findByRole("tab", { name: "Đã xóa" }));
+  const row = await screen.findByRole("row", { name: /Nguyễn Văn Cũ/ });
+  fireEvent.click(within(row).getByRole("button", { name: "Khôi phục" }));
+  return row;
+}
 
 describe("Danh sách khách", () => {
   it("khách mới nhất: mã, SĐT đủ, số đơn, đã chi, mua gần nhất; khách chưa có SĐT ghi Chưa có", async () => {
@@ -301,6 +312,43 @@ describe("Danh sách khách: bổ sung sau review Task 595", () => {
   });
 });
 
+describe("Cột Nhãn và số đếm (Task 600, mockup man-chinh mục 7)", () => {
+  it("chip theo nhóm suy từ số liệu; Hay hoàn đỏ; chưa có đơn là Tiềm năng", async () => {
+    fake.list = [
+      listItem({ stats: { ...listItem().stats, returnRateBp: 2500 } }),
+      listItem({
+        id: C3,
+        code: "KH000999",
+        fullName: "Mai (fb)",
+        phones: [],
+        stats: { orderCount: 0, deliveredCount: 0, returnedCount: 0, totalSpent: 0, returnRateBp: 0 },
+      }),
+    ];
+    renderAt("/khach");
+    expect(await screen.findByRole("columnheader", { name: "Nhãn" })).toBeTruthy();
+    const hay = await screen.findByRole("row", { name: /KH000231/ });
+    await waitFor(() => {
+      expect(within(hay).getByText("Hay hoàn")).toBeTruthy();
+    });
+    const rows = screen.getAllByRole("row");
+    expect(
+      within(
+        nth(
+          rows.filter((r) => r.textContent.includes("KH000999")),
+          0,
+        ),
+      ).getByText("Tiềm năng"),
+    ).toBeTruthy();
+  });
+
+  it("countCustomers lỗi: báo nhẹ, danh sách vẫn dùng được", async () => {
+    fake.failReads = [/customers\/counts/];
+    renderAt("/khach");
+    expect(await screen.findByText(/Chưa tải được số khách theo nhóm/)).toBeTruthy();
+    expect(await screen.findByRole("row", { name: /KH000231/ })).toBeTruthy();
+  });
+});
+
 describe("Đã xóa (Task 573 + 570, HV23)", () => {
   const DELETED = [
     {
@@ -331,10 +379,7 @@ describe("Đã xóa (Task 573 + 570, HV23)", () => {
   it("Khôi phục gửi POST restore với version của dòng và khóa chống trùng", async () => {
     fake.grants = grantsOf("customer.write");
     fake.deleted = DELETED;
-    renderAt("/khach");
-    fireEvent.click(await screen.findByRole("tab", { name: "Đã xóa" }));
-    const row = await screen.findByRole("row", { name: /Nguyễn Văn Cũ/ });
-    fireEvent.click(within(row).getByRole("button", { name: "Khôi phục" }));
+    await restoreFirstDeleted();
     await waitFor(() => {
       expect(fake.writes.length).toBe(1);
     });
@@ -342,6 +387,55 @@ describe("Đã xóa (Task 573 + 570, HV23)", () => {
     expect(w?.path).toBe(`/api/v1/customers/${C2}/restore`);
     expect(w?.key).not.toBeNull();
     expect(w?.body).toEqual({ version: 5 });
+  });
+
+  const TWO_DELETED = [
+    ...DELETED,
+    {
+      id: C3,
+      code: "KH004410",
+      name: "Lê Cũ Hơn",
+      version: 2,
+      deletedAt: "2026-11-21T03:00:00Z",
+      restoreUntil: "2026-12-21T03:00:00Z",
+    },
+  ];
+
+  it("Khôi phục khóa theo dòng: dòng đang khôi phục xoay, dòng khác khóa tới khi xong", async () => {
+    fake.grants = grantsOf("customer.write");
+    fake.deleted = TWO_DELETED;
+    let release: () => void = vi.fn();
+    fake.gate = new Promise<void>((r) => {
+      release = r;
+    });
+    renderAt("/khach");
+    fireEvent.click(await screen.findByRole("tab", { name: "Đã xóa" }));
+    const a = await screen.findByRole("row", { name: /Nguyễn Văn Cũ/ });
+    const b = await screen.findByRole("row", { name: /Lê Cũ Hơn/ });
+    fireEvent.click(within(a).getByRole("button", { name: /Khôi phục/ }));
+    await waitFor(() => {
+      expect(fake.writes.length).toBe(1);
+    });
+    await waitFor(() => {
+      expect(within(b).getByRole("button", { name: "Khôi phục" }).hasAttribute("disabled")).toBe(true);
+    });
+    fireEvent.click(within(b).getByRole("button", { name: "Khôi phục" }));
+    expect(fake.writes.length).toBe(1);
+    release();
+    await waitFor(() => {
+      expect(within(b).getByRole("button", { name: "Khôi phục" }).hasAttribute("disabled")).toBe(false);
+    });
+  });
+
+  it("Khôi phục bị identity_taken: câu lỗi và liên kết tới khách đang giữ thông tin", async () => {
+    fake.grants = grantsOf("customer.write");
+    fake.deleted = DELETED;
+    fake.replies.push({ status: 409, body: { error: "identity_taken", request_id: "r", ownerId: C3 } });
+    render(<ToastHost />);
+    const row = await restoreFirstDeleted();
+    const link = await within(row).findByRole("link", { name: /Mở hồ sơ khách đang giữ/ });
+    expect(link.getAttribute("href")).toBe(`/khach/${C3}`);
+    expect(await screen.findByText("Thông tin này đã thuộc một khách khác")).toBeTruthy();
   });
 
   it("Đã xóa trống: nói rõ; lỗi tải có Thử lại", async () => {

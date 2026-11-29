@@ -36,6 +36,13 @@ const fill = (name: string, v: string) => fireEvent.change(input(name), { target
 const urlOf = (i: RequestInfo | URL) => (i instanceof Request ? i.url : String(i));
 
 /** Mở chi tiết THU10, chờ tải xong. */
+/** Mở THU10, đổi tên rồi bấm Lưu (chuẩn bị cho các ca máy chủ trả lỗi). */
+async function renameAndSave() {
+  await openThu10();
+  fireEvent.change(input("Tên"), { target: { value: "Tên mới" } });
+  fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+}
+
 async function openThu10() {
   renderAt(`/ma-giam-gia/${ID1}`);
   await screen.findByRole("heading", { name: "THU10" });
@@ -128,8 +135,7 @@ describe("Mã đã có lượt dùng", () => {
 
   it("máy chủ vẫn trả coupon_locked_after_use: hiện câu của mã lỗi", async () => {
     fake.replies.push({ status: 409, body: { error: "coupon_locked_after_use", request_id: "t" } });
-    await openThu10();
-    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    await renameAndSave();
     expect(
       await screen.findByText(/Mã đã có người dùng: chỉ đổi được tên, hạn cuối, số lượt, trạng thái/),
     ).toBeTruthy();
@@ -167,8 +173,7 @@ describe("Mã đã có lượt dùng", () => {
 
   it("người khác vừa sửa (409 version_conflict): báo và có nút tải lại", async () => {
     fake.replies.push({ status: 409, body: { error: "version_conflict", request_id: "t" } });
-    await openThu10();
-    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    await renameAndSave();
     expect(await screen.findByText("Người khác vừa sửa mã này, tải lại.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Tải lại" })).toBeTruthy();
   });

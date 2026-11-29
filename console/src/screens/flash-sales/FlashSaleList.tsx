@@ -5,20 +5,45 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { listFlashSales, type FlashSaleStatus, type FlashSaleSummary, type FlashSalePage } from "../../api";
-import { unwrap } from "../../app/errors";
+import { ApiError, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { useNow } from "../live/LivePage";
-import { Button, DataTable, EmptyState, Notice, StatusChip, statusTone, type DataColumn } from "../../ui";
+import {
+  ActionMenu,
+  Button,
+  DataTable,
+  EmptyState,
+  ForbiddenState,
+  Notice,
+  PageHeader,
+  Progress,
+  StatusChip,
+  Tabs,
+  statusTone,
+  type DataColumn,
+  type TabItem,
+} from "../../ui";
 import { FLASH_TOPIC, PERM_MANAGE, usePerms } from "./flashData";
 import { SaleFormDialog } from "./FlashDialogs";
 import { RetryBox } from "./RetryBox";
-import { IDLE_MS, STATUS_FILTERS, filterText, periodText, saleSub, soldText, statusChip } from "./flashRules";
+import {
+  DEFAULT_FILTER,
+  IDLE_MS,
+  STATUS_FILTERS,
+  filterText,
+  leftText,
+  periodText,
+  saleSub,
+  statusChip,
+} from "./flashRules";
 import "../don/don.css";
 import "./flash-sales.css";
 
 const PAGE = 20;
+const tabs: TabItem[] = STATUS_FILTERS.map((s) => ({ key: s, label: filterText(s) }));
+const asStatus = (k: string): FlashSaleStatus | "" => STATUS_FILTERS.find((s) => s === k) ?? "";
 
-function columns(now: number): DataColumn<FlashSaleSummary>[] {
+function columns(now: number, go: (to: string) => void): DataColumn<FlashSaleSummary>[] {
   return [
     {
       key: "name",
@@ -42,14 +67,32 @@ function columns(now: number): DataColumn<FlashSaleSummary>[] {
       header: "Trạng thái",
       cell: (s) => <StatusChip tone={statusTone("flashSale", s.status)}>{statusChip(s.status).label}</StatusChip>,
     },
-    { key: "sold", header: "Đã bán / suất", align: "right", cell: (s) => <span className="num">{soldText(s)}</span> },
+    {
+      key: "sold",
+      header: "Đã bán / suất",
+      cell: (s) =>
+        s.status === "draft" ? (
+          <span className="num">{`— / ${String(s.quantity)}`}</span>
+        ) : (
+          <Progress value={s.sold} max={s.quantity} warnText="sắp hết" />
+        ),
+    },
+    { key: "left", header: "Còn", cell: (s) => <span className="small">{leftText(s, now)}</span> },
     {
       key: "act",
-      header: "Thao tác",
+      header: "",
       cell: (s) => (
-        <Button variant="text" size="sm" to={`/khuyen-mai/flash-sale/${s.id}`}>
-          {s.status === "draft" ? "Sửa" : s.status === "closed" ? "Xem" : "Mở"}
-        </Button>
+        <ActionMenu
+          label={`Thao tác đợt ${s.name}`}
+          items={[
+            {
+              label: s.status === "draft" ? "Sửa" : s.status === "closed" ? "Xem" : "Mở",
+              onSelect: () => {
+                go(`/khuyen-mai/flash-sale/${s.id}`);
+              },
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -58,7 +101,7 @@ function columns(now: number): DataColumn<FlashSaleSummary>[] {
 export function FlashSaleList() {
   const perms = usePerms();
   const navigate = useNavigate();
-  const [status, setStatus] = useState<FlashSaleStatus | "">("");
+  const [status, setStatus] = useState<FlashSaleStatus | "">(DEFAULT_FILTER);
   const [creating, setCreating] = useState(false);
   const canManage = perms.can(PERM_MANAGE);
 
@@ -95,6 +138,9 @@ export function FlashSaleList() {
 
   function body() {
     if (list.isError) {
+      if (list.error instanceof ApiError && list.error.status === 403) {
+        return <ForbiddenState what="xem flash sale" permissionName="promotion.flash.read" />;
+      }
       return (
         <RetryBox
           title="Chưa tải được danh sách đợt."
@@ -120,7 +166,7 @@ export function FlashSaleList() {
       <>
         <DataTable
           caption="Đợt flash sale"
-          columns={columns(now)}
+          columns={columns(now, (to) => void navigate(to))}
           rows={list.isSuccess ? rows : undefined}
           rowKey={(s) => s.id}
           loading={list.isPending}
@@ -143,38 +189,22 @@ export function FlashSaleList() {
 
   return (
     <div className="fs">
-      <div className="page-h">
-        <div className="grow">
-          <p className="crumb">Khuyến mãi / Flash sale</p>
-          <h1>Flash sale</h1>
-          <p className="sub">
-            Đợt bán giá rất thấp, số suất có hạn, mở đúng giờ trên website. Giờ nhập theo giờ Việt Nam. Bấm{" "}
-            <b>Lên lịch</b> là số suất được giữ riêng khỏi bán thường ngay (lên đơn, chat, website), không đợi tới giờ
-            mở.
-          </p>
-        </div>
-        <div className="row">{create}</div>
-      </div>
+      <PageHeader crumbs={[{ label: "Khuyến mãi" }, { label: "Flash sale" }]} title="Flash sale" actions={create} />
+      <p className="sub">
+        Đợt bán giá rất thấp, số suất có hạn, mở đúng giờ trên website. Giờ nhập theo giờ Việt Nam. Bấm <b>Lên lịch</b>{" "}
+        là số suất được giữ riêng khỏi bán thường ngay (lên đơn, chat, website), không đợi tới giờ mở.
+      </p>
       {perms.loaded && !canManage && (
         <Notice tone="info">Bạn chỉ có quyền xem flash sale (thiếu quyền "Quản lý flash sale").</Notice>
       )}
-      <div className="scroll-x">
-        <div className="lblbar" role="group" aria-label="Lọc theo trạng thái">
-          {STATUS_FILTERS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              className={s === "open" ? "lbl is-attn" : "lbl"}
-              aria-pressed={status === s}
-              onClick={() => {
-                setStatus(s);
-              }}
-            >
-              {filterText(s)}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Tabs
+        label="Lọc theo trạng thái"
+        tabs={tabs}
+        value={status}
+        onChange={(k) => {
+          setStatus(asStatus(k));
+        }}
+      />
       {body()}
       {creating && (
         <SaleFormDialog

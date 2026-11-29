@@ -13,11 +13,13 @@ import {
   percentHint,
   percentTooHighText,
   periodText,
+  remainingText,
   rowActions,
   rowSub,
   sameAsSaved,
   statusChip,
   targetSub,
+  timeProgress,
   toInput,
   validateDraft,
   type CampaignDraft,
@@ -176,5 +178,36 @@ describe("form", () => {
     expect(sameAsSaved({ ...d, percent: "40" }, c)).toBe(false);
     expect(sameAsSaved({ ...d, targets: d.targets.slice(1) }, c)).toBe(false);
     expect(sameAsSaved({ ...d, name: "" }, c)).toBe(false);
+  });
+});
+
+describe("Còn bao lâu và tiến độ thời gian (mockup 8, Task 600)", () => {
+  const DAY = 86_400_000;
+  const start = Date.parse("2026-11-10T00:00:00Z");
+  const run = (p: Partial<WebCampaign> = {}) =>
+    campaign({
+      status: "active",
+      startsAt: new Date(start).toISOString(),
+      endsAt: new Date(start + 10 * DAY).toISOString(),
+      ...p,
+    });
+
+  it("đang áp dụng: còn N ngày, dưới một ngày thì giờ, dưới một giờ thì phút", () => {
+    expect(remainingText(run(), start + 4 * DAY)).toBe("còn 6 ngày");
+    expect(remainingText(run(), start + 10 * DAY - 5 * 3_600_000)).toBe("còn 5 giờ");
+    expect(remainingText(run(), start + 10 * DAY - 20 * 60_000)).toBe("còn 20 phút");
+  });
+  it("hẹn giờ: bắt đầu sau…; hết hạn, tạm dừng, nháp", () => {
+    expect(remainingText(run({ status: "scheduled" }), start - 2 * DAY)).toBe("bắt đầu sau 2 ngày");
+    expect(remainingText(run({ status: "ended" }), start + 11 * DAY)).toBe("đã kết thúc");
+    expect(remainingText(run({ status: "paused" }), start + DAY)).toBe("—");
+    expect(remainingText(run({ status: "draft" }), start + DAY)).toBe("—");
+  });
+  it("tiến độ theo ngày đã trôi, kẹp trong [0, tổng]; khoảng ngắn hơn 2 ngày tính theo giờ", () => {
+    expect(timeProgress(run(), start + 4 * DAY)).toEqual({ value: 4, max: 10, unit: "ngày" });
+    expect(timeProgress(run(), start - DAY)).toEqual({ value: 0, max: 10, unit: "ngày" });
+    expect(timeProgress(run(), start + 30 * DAY)).toEqual({ value: 10, max: 10, unit: "ngày" });
+    const short = run({ endsAt: new Date(start + 6 * 3_600_000).toISOString() });
+    expect(timeProgress(short, start + 2 * 3_600_000)).toEqual({ value: 2, max: 6, unit: "giờ" });
   });
 });
