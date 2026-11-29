@@ -82,6 +82,12 @@ Ghi chú thứ tự: mục này điền trước test; phần sửa của review
 - **QĐ-244-9 Tổng quan 31 ngày vượt 2 s ở quy mô gấp 10 lần (3,82 s; ADR-20 "Xem lại khi")**: không thêm bảng tổng hợp
   ở M6; màn mặc định "Hôm nay"; đo lại trên server thử; xử lý khi số đơn thật gấp ~5 lần hôm nay (tổng quan nhiều ngày
   dùng bản chụp cuối ngày, ADR mới cần chủ shop duyệt). Số đo, lý do, phương án khác: `docs/nghiem-thu/m6.md`, mục QĐ-244-9.
+- **QĐ-244-10 Trả `tests/e2e/reports_golden_test.go` về bản `main`, golden chờ Task 538** (29/11): lượt e2e lần 2
+  (run 46205150422) cho thấy sửa Q-9 của commit 3298d314 chưa đủ (golden còn 500 ở `POST /api/v1/orders`: tenant của
+  stack chưa có `ord.order_settings`; còn lệch `from_status` NULL) và làm hàm `scenario` dài 83 dòng (lint funlen đỏ ở
+  cổng tĩnh). Task 538 (điều phối giao) đang sửa đúng tệp này, đủ ba lỗi, đã xanh từ xa (run 46204776015), chưa gộp
+  `main`. Chọn: bỏ phần sửa golden của 244 để 538 là một nguồn, không xung đột khi gộp, cổng tĩnh xanh. Golden ghi
+  "chờ 538" ở nghiệm thu M6. Phương án khác: chép cách sửa của 538 vào 244 (hai nhánh sửa cùng tệp, xung đột khi gộp).
 - **QĐ-244-6 Tệp nghiệm thu ở `docs/nghiem-thu/m6.md`** (ghi chú điều phối 28/11, như M4), không ở `docs/m6/nghiem-thu.md`
   của kế hoạch. Phần staging (Step 4–6): "chờ server thử của hệ mới" (giao việc /goal 28/11), không chặn commit.
   `make ci` toàn bộ (Step 3) thay bằng ci-task + lượt e2e sau commit (điều phối viên chạy toàn bộ trên `main`).
@@ -106,13 +112,15 @@ Ghi chú thứ tự: mục này điền trước test; phần sửa của review
 | ADR-20, ADR-27 "Kiểm bằng"; nghiệm thu | — | mọi tên test trong `docs/nghiem-thu/m6.md`, hai ADR, RUNBOOK: `git grep -qE "func <tên>\\("` | có thật (trừ hai tiền tố `TestExports_`, `TestTmpExpiry_` có từ trước) |
 | Cổng kiểm | ci-task | `scripts/agent/ci-task.sh` | lần 1 đỏ (cổng tĩnh: 2 biến toàn cục trong test, 2 tệp chưa gofumpt, 2 đoạn jscpd trong test perf; `TestOrderSet_ExplainNoSeqScan` quá hạn giờ khi dựng dữ liệu) — đã sửa; lần 2 `CI-TASK XANH`, run 46202831242 (test ALL vì đổi testkit) |
 | E2E đóng mốc, lần 1 (commit e1f1d8fe) | tests/e2e + ALL | `CRM_CI_E2E=1 CRM_CI_RUNNER=github remote-test.sh HEAD $(git merge-base main HEAD) ALL ALL`, run 46204003649 | job e2e đỏ 3 ca: `TestReportsGolden`, `TestReportsGolden_MatchIndependentCounts`, `TestReportsGolden_ExcelExportMatchesJSON` ("quá 5s chờ vận đơn returned"); test (6) đỏ `TestCountImport_ReplaceAddAndRowErrors`; console-e2e (Playwright) bỏ qua theo chủ shop 28/11 |
-| Sửa e2e golden (lỗi test, không đổi mã) | `TestReportsGolden*` | `go vet ./tests/e2e/`; chạy lại ở lượt e2e lần 2 | Q-9 của M3 (gộp sau Task 242): hãng báo "đã hoàn" chỉ ghi mốc, vận đơn `returning` tới khi kho nhận — test chờ mốc, kho nhận, rồi chờ `returned` (như Task 527 sửa `TestM3FullFlow_CarrierReturn`) |
+| Sửa e2e golden (lỗi test, không đổi mã) | `TestReportsGolden*` | `go vet ./tests/e2e/`; chạy lại ở lượt e2e lần 2 | Q-9 của M3 (gộp sau Task 242): hãng báo "đã hoàn" chỉ ghi mốc, vận đơn `returning` tới khi kho nhận — test chờ mốc, kho nhận, rồi chờ `returned` (như Task 527 sửa `TestM3FullFlow_CarrierReturn`); **bỏ ở commit thứ ba** (chưa đủ, QĐ-244-10) |
 | Sửa test chập chờn M7 | `TestCountImport_ReplaceAddAndRowErrors` | `go test -count=1 -run '^TestCountImport_ReplaceAddAndRowErrors$' ./internal/modules/inventory/` | nguyên nhân: tìm "abc" trong cả JSON bản nhập, mã người tạo ngẫu nhiên "28bc1abf-ef67-4186-**abc6**-…" khớp nhầm; bỏ UUID, mã băm khỏi chuỗi trước khi tìm (vẫn kiểm ba ô); sau sửa `ok` |
-| E2E đóng mốc, lần 2 | như trên | ghi ở `docs/nghiem-thu/m6.md` | (commit tài liệu sau lượt) |
+| E2E đóng mốc, lần 2 (commit 3298d314) | như trên | run 46205150422 | job e2e đỏ đúng 3 ca golden (`POST /api/v1/orders` = 500, thiếu `ord.order_settings` — lỗi test, Task 538 sửa); 6 phần test xanh (gồm `TestCountImport_ReplaceAddAndRowErrors`); static đỏ funlen `scenario` 83 > 80 → QĐ-244-10 |
+| Cổng kiểm commit thứ ba | ci-task | ci-task.sh | `CI-TASK XANH`, run 46218723266 (static xanh: không còn funlen; test inventory xanh) |
+| E2E đóng mốc, lần 3 (commit trả golden) | như trên | ghi ở `docs/nghiem-thu/m6.md` | (điền sau lượt) |
 
 ## E2E viết sẵn, chưa chạy
 
-Không thêm e2e mới. E2E chạy một lần lúc đóng mốc (bảng bằng chứng); sửa `tests/e2e/reports_golden_test.go` theo Q-9.
+Không thêm e2e mới. E2E chạy lúc đóng mốc (bảng bằng chứng); `tests/e2e/reports_golden_test.go` giữ bản `main`, Task 538 sửa (QĐ-244-10).
 
 ## Test bị xóa hoặc tắt
 
@@ -129,6 +137,7 @@ Không thêm e2e mới. E2E chạy một lần lúc đóng mốc (bảng bằng 
   khách trong `TestReportsPerf` (giao việc 28/11 "đo thêm xuất khách").
 - Commit thứ hai (sau e2e đóng mốc lần 1): sửa hai test đỏ không thuộc mã M6 đổi — e2e golden theo Q-9 của M3, test
   chập chờn của Task 263 (`count_import_test.go`).
+- Commit thứ ba: trả tệp golden về bản `main` (QĐ-244-10); golden chờ Task 538.
 - Một commit (tài liệu, test, ba sửa nhỏ của review độc lập): một lượt reviewer duyệt cả; gộp phần đo chung
   `measureExport` trong test perf là dọn trùng của chính task (jscpd).
 
@@ -173,3 +182,7 @@ kiểm dương hành vi Q-9 (vận đơn `returning` có mốc, kho nhận rồi
 sửa ca M3, `count` chạy trong ngữ cảnh tenant; regex chỉ bỏ đúng dạng UUID và 64 chữ hex (cột `id`, `tenant_id`,
 `stocktake_id`, `file_id`, `created_by`, `file_sha256` theo migration 0705) nên ô bị lưu vẫn bị bắt — test không nới.
 (Test của Task 263 là M7-18: hai cách ghi ở bảng và "Khác kế hoạch" cùng chỉ một test.)
+
+Commit thứ ba (trả `tests/e2e/reports_golden_test.go` về bản `main`, QĐ-244-10): ĐẠT (lượt 1, `git diff --cached` 3 tệp).
+Reviewer kiểm: tệp golden đúng bằng `main` (diff rỗng), không test bị tắt hay nới, Task 538 chưa gộp `main` và sửa đủ ba
+lỗi golden (run 46204776015 khớp), tài liệu khớp. Ghi chú: điều phối viên chạy lại e2e golden sau khi gộp 538.
