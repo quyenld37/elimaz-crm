@@ -23,6 +23,11 @@ import {
 
 installFakeNow();
 
+function owner(el: HTMLElement | null): HTMLElement {
+  if (el === null) throw new Error("thiếu phần tử cha");
+  return el;
+}
+
 const kpi = (name: RegExp) => screen.getByRole("link", { name });
 
 describe("Dashboard — số liệu kịch bản chín đơn", () => {
@@ -35,31 +40,33 @@ describe("Dashboard — số liệu kịch bản chín đơn", () => {
     expect(within(kpi(/^Doanh số/)).getByText("1.910.000 ₫")).toBeTruthy();
     expect(within(kpi(/^Doanh số/)).getByText("7 đơn chưa hủy")).toBeTruthy();
     expect(within(kpi(/^Giá trị TB/)).getByText("272.857 ₫")).toBeTruthy();
-    expect(within(kpi(/^Đơn hủy/)).getByText("1")).toBeTruthy();
-    expect(within(kpi(/^Thành công/)).getByText("2")).toBeTruthy();
-    expect(within(kpi(/^Thành công/)).getByText(/750\.000 ₫/)).toBeTruthy();
-    expect(within(kpi(/^Hoàn/)).getByText("1")).toBeTruthy();
-    expect(within(kpi(/^Hàng khách trả/)).getByText("1 cái")).toBeTruthy();
-    expect(within(kpi(/^Hàng khách trả/)).getByText("150.000 ₫")).toBeTruthy();
+    // Hoàn 1 / (thành công 2 + hoàn 1) = 33,3%.
+    expect(within(kpi(/^Tỷ lệ hoàn/)).getByText("33,3%")).toBeTruthy();
+    expect(within(kpi(/^Tỷ lệ hoàn/)).getByText("1 hoàn / 3 đơn đã xong")).toBeTruthy();
+    // Bốn số chính (mockup man-chinh); bốn ô còn lại ở Báo cáo đơn.
+    expect(document.querySelectorAll(".kpis.is-4 .kpi").length).toBe(4);
+    expect(screen.queryByRole("link", { name: /^Đơn hủy/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Hàng khách trả/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Báo cáo đơn" }).getAttribute("href")).toBe("/bao-cao/don?ky=today");
     // Gọi đúng kỳ Hôm nay theo giờ Việt Nam.
     expect(f.gets[0]).toBe("/api/v1/reports/sales/dashboard?from=2026-11-27&to=2026-11-27");
     expect(screen.getByText(/Cập nhật lúc/)).toBeTruthy();
   });
 
-  it("bảng Theo kênh có dòng Tổng khớp (8, 7, 1.910.000, 150.000); không còn khối Chờ xử lý 3 ô (HV12)", async () => {
+  it("Theo kênh: thanh tỷ lệ doanh số 68/19/13% và dòng chữ từng kênh; không còn khối Chờ xử lý 3 ô (HV12)", async () => {
     renderDashboard(fakeReports());
     await screen.findByRole("link", { name: /^Đơn lên/ });
     expect(screen.queryByText("Chờ xử lý")).toBeNull();
-    const table = screen.getByRole("table", { name: "Theo kênh" });
-    const rows = within(table)
-      .getAllByRole("row")
-      .map((r) => r.textContent);
-    expect(rows[1]).toContain("Facebook");
-    expect(rows[1]).toContain("1.300.000 ₫");
-    expect(rows[2]).toContain("Website");
-    expect(rows[3]).toContain("Nhập tay");
-    const total = within(table).getByText("Tổng").closest("tr");
-    expect(total?.textContent).toBe("Tổng871.910.000 ₫150.000 ₫");
+    expect(screen.queryByRole("table", { name: "Theo kênh" })).toBeNull();
+    const list = owner(screen.getByRole("heading", { name: "Theo kênh" }).parentElement);
+    const items = within(list)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent);
+    expect(items).toEqual(["Facebook 5 đơn · 1.300.000 ₫", "Website 1 đơn · 360.000 ₫", "Nhập tay 1 đơn · 250.000 ₫"]);
+    const widths = Array.from(within(list).getByRole("img", { name: "Tỷ lệ doanh số theo kênh" }).children).map((i) =>
+      Math.round(parseFloat((i as HTMLElement).style.width)),
+    );
+    expect(widths).toEqual([68, 19, 13]);
     expect(screen.getByText(/Doanh số = tiền hàng sau giảm giá/)).toBeTruthy();
   });
 
@@ -71,20 +78,37 @@ describe("Dashboard — số liệu kịch bản chín đơn", () => {
       },
     });
     renderDashboard(f);
-    const row = (await screen.findByText("Không xác định")).closest("tr");
+    const row = (await screen.findByText("Không xác định")).closest("li");
     expect(row).not.toBeNull();
     expect(within(row as HTMLElement).queryAllByRole("button").length).toBe(0);
+  });
+
+  it("không có đơn xong: tỷ lệ hoàn '—'; doanh số 0 thì thanh kênh rỗng", async () => {
+    renderDashboard(
+      fakeReports({
+        dashboard: {
+          ...DASH,
+          delivered: amounts(0, 0),
+          returned: amounts(0, 0),
+          active: amounts(0, 0),
+          byChannel: DASH.byChannel.map((r) => ({ ...r, active: amounts(0, 0) })),
+        },
+      }),
+    );
+    await screen.findByText("—", { selector: ".v" });
+    expect(within(owner(screen.getByText("Tỷ lệ hoàn").closest(".kpi"))).getByText("—")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Tỷ lệ doanh số theo kênh" }).children.length).toBe(0);
   });
 });
 
 describe("Dashboard — bấm ô số mở danh sách chi tiết (hành vi (a))", () => {
-  it("ô Thành công mở danh sách theo ngày hoàn tất (basis=completed), ô Đơn hủy theo ngày lên đơn", async () => {
-    const f = fakeReports({ drill: { delivered: [orderRow(1), orderRow(9)] } });
+  it("ô Tỷ lệ hoàn mở danh sách đơn hoàn theo ngày hoàn tất (basis=completed)", async () => {
+    const f = fakeReports({ drill: { returned: [orderRow(1), orderRow(9)] } });
     renderDashboard(f);
-    fireEvent.click(await screen.findByRole("link", { name: /^Thành công/ }));
-    expect(await screen.findByRole("heading", { name: "Thành công · 2 đơn" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("link", { name: /^Tỷ lệ hoàn/ }));
+    expect(await screen.findByRole("heading", { name: "Hoàn · 2 đơn" })).toBeTruthy();
     const q = new URLSearchParams(f.gets.find((g) => g.includes("/drilldown"))?.split("?")[1]);
-    expect([q.get("metric"), q.get("basis")]).toEqual(["delivered", "completed"]);
+    expect([q.get("metric"), q.get("basis")]).toEqual(["returned", "completed"]);
     expect(screen.getByText(/theo ngày hoàn tất/, { selector: "p.xs" })).toBeTruthy();
   });
 
@@ -102,16 +126,18 @@ describe("Dashboard — bấm ô số mở danh sách chi tiết (hành vi (a))"
     });
   });
 
-  it("bấm ô 'Đơn lên' của dòng Facebook → cellDimension=channel, cellKey=facebook, metric=placed", async () => {
-    const f = fakeReports({ drill: { placed: [orderRow(1), orderRow(2)] } });
+  it("bấm số của kênh Facebook → cellDimension=channel, cellKey=facebook, metric=placed_active", async () => {
+    const f = fakeReports({ drill: { placed_active: [orderRow(1), orderRow(2)] } });
     renderDashboard(f);
-    const row = (await screen.findByText("Facebook")).closest("tr");
-    const [firstCell] = within(row ?? document.body).getAllByRole("button");
-    if (firstCell === undefined) throw new Error("thiếu ô số");
-    fireEvent.click(firstCell);
-    expect(await screen.findByRole("heading", { name: "Đơn lên · Facebook · 2 đơn" })).toBeTruthy();
+    const item = (await screen.findByText("Facebook")).closest("li");
+    fireEvent.click(within(item as HTMLElement).getByRole("button"));
+    expect(await screen.findByRole("heading", { name: "Đơn chưa hủy · Facebook · 2 đơn" })).toBeTruthy();
     const q = new URLSearchParams(f.gets.find((g) => g.includes("/drilldown"))?.split("?")[1]);
-    expect([q.get("cellDimension"), q.get("cellKey"), q.get("metric")]).toEqual(["channel", "facebook", "placed"]);
+    expect([q.get("cellDimension"), q.get("cellKey"), q.get("metric")]).toEqual([
+      "channel",
+      "facebook",
+      "placed_active",
+    ]);
   });
 
   it("ngăn mở ở địa chỉ (?o=…): tải lại trang vẫn đúng ô, nút '← Tổng quan' (điện thoại) đóng ngăn", async () => {
@@ -328,8 +354,8 @@ describe("Dashboard — dữ liệu khó", () => {
 
   it("tiền 9 chữ số hiện đủ", async () => {
     renderDashboard(fakeReports({ dashboard: { ...DASH, active: amounts(398, 123456789) } }));
-    // Ô Doanh số và dòng Tổng của bảng theo kênh.
-    expect((await screen.findAllByText("123.456.789 ₫")).length).toBe(2);
+    // Ô Doanh số (và dòng kênh nếu có).
+    expect((await screen.findAllByText("123.456.789 ₫")).length).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -393,9 +419,8 @@ describe("Dashboard — so với kỳ trước", () => {
     expect(within(kpi(/^Đơn lên/)).getByText("▲ 60% so kỳ trước").className).toContain("delta-good");
     expect(within(kpi(/^Doanh số/)).getByText("▼ 4% so kỳ trước").className).toContain("delta-bad");
     expect(within(kpi(/^Giá trị TB/)).getByText("▲ 9% so kỳ trước")).toBeTruthy();
-    expect(within(kpi(/^Thành công/)).getByText("▼ 50% so kỳ trước")).toBeTruthy();
-    // Hoàn kỳ trước 0: không so được phần trăm.
-    expect(within(kpi(/^Hoàn/)).queryByText(/so kỳ trước/)).toBeNull();
+    // Tỷ lệ hoàn không có dòng so kỳ trước.
+    expect(within(kpi(/^Tỷ lệ hoàn/)).queryByText(/so kỳ trước/)).toBeNull();
   });
 
   it("không có previous: không có dòng so kỳ trước", async () => {

@@ -1195,6 +1195,15 @@
   overflow-y: hidden;
   max-height: none;
 }
+/* Từ 760px: bảng ảo không tạo khung cuộn nên đầu bảng dính theo cửa sổ (mockup mục 4); điện thoại giữ cuộn ngang. */
+@media (min-width: 760px) {
+  .ui-dt-wrap.ui-dt-wrap-win {
+    overflow: clip;
+  }
+  .ui-dt-wrap-win .ui-dt-scroll-win {
+    overflow: visible;
+  }
+}
 .ui-dt {
   width: 100%;
   border-collapse: collapse;

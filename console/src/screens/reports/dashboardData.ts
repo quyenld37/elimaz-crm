@@ -21,6 +21,10 @@ export function isDashboard(v: unknown): v is SalesDashboardReport {
   const p = v.pending;
   if (!isRecord(p) || !isCount(p.confirm) || !isCount(p.ship) || !isCount(p.cancelRequested)) return false;
   if (!Array.isArray(v.byChannel) || !Array.isArray(v.byDay)) return false;
+  // Hai trường tùy chọn màn đọc thẳng: sai dạng thì "kết quả không đọc được", không để màn lỗi.
+  if (v.byHour !== undefined && !(Array.isArray(v.byHour) && v.byHour.every((h) => isRecord(h) && isAmounts(h.active))))
+    return false;
+  if (v.previous !== undefined && !(isRecord(v.previous) && isAmounts(v.previous.placed))) return false;
   const rowsOk = (rows: unknown[], key: string, fields: string[]) =>
     rows.every((r) => isRecord(r) && typeof r[key] === "string" && fields.every((f) => isAmounts(r[f])));
   return rowsOk(v.byChannel, "channel", ["placed", "active"]) && rowsOk(v.byDay, "day", ["active", "delivered"]);

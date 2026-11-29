@@ -247,6 +247,8 @@ export interface ReportsFake {
   dashboard: unknown;
   /** Mọi đơn của danh sách chi tiết theo metric (mặc định rỗng). */
   drill: Record<string, SalesOrdersDrilldownItem[]>;
+  /** Có thì trang có con trỏ này trả status busy (trang sau của danh sách chi tiết bận). */
+  drillBusyCursor?: string;
   runs: Map<string, ReportRun>;
   /** Có thì trả đường tải của getSalesReportRunFile. */
   fileUrl: string;
@@ -339,6 +341,7 @@ export function readRoute(f: ReportsFake, path: string, q: URLSearchParams): Res
   }
   if (path === "/api/v1/reports/sales/orders/drilldown") {
     const all = f.drill[q.get("metric") ?? ""] ?? [];
+    if (f.drillBusyCursor !== undefined && q.get("cursor") === f.drillBusyCursor) return reply({ status: "busy" });
     return reply({ status: "ready", total: all.length, ...page(all, q) });
   }
   const m = RUN_PATH.exec(path);

@@ -4,7 +4,7 @@
 // "Đang phân tích" hiện ở danh sách. Tệp đã nhập → 409 statement_duplicate kèm statementId: câu có ngày, tên, kỳ của
 // bảng kê cũ và nút sang đó. Mọi đường ghi qua useWriteAction (khóa chống trùng giữ nguyên khi gửi lại).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type DragEvent } from "react";
+import { useState } from "react";
 import {
   completeUpload,
   createUpload,
@@ -17,12 +17,14 @@ import {
 } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useAbortOnUnmount, useWriteAction } from "../../app/idempotency";
-import { Button, FormDialog, Notice, Select } from "../../ui";
+import { Button, FileDrop, FormDialog, Notice, Select } from "../../ui";
 import { queryKey } from "../../app/queryClient";
 import { xhrPut } from "../products/useUpload";
 import { headers, reloadCod } from "./codData";
 import {
-  ACCEPT,
+  CSV_TYPE,
+  MAX_BYTES,
+  XLSX_TYPE,
   ELIMAZ_FORMAT,
   STATEMENT_PURPOSE,
   TEXT_BAD_FILE,
@@ -87,12 +89,10 @@ function Duplicate({ id }: { id: string }) {
 export function ImportDialog({ onClose, put = xhrPut, accountId, problem: first }: ImportDialogProps) {
   const qc = useQueryClient();
   const abort = useAbortOnUnmount();
-  const input = useRef<HTMLInputElement>(null);
   const [account, setAccount] = useState(accountId ?? "");
   const [format, setFormat] = useState("");
   const [file, setFile] = useState<Uploaded | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [over, setOver] = useState(false);
   const [problem, setProblem] = useState<string | null>(first ?? null);
   const [duplicateOf, setDuplicateOf] = useState<string | null>(null);
 
@@ -172,22 +172,6 @@ export function ImportDialog({ onClose, put = xhrPut, accountId, problem: first 
     else setProblem(errorMessage(e));
   };
 
-  // Ô kéo thả: viền đậm khi đang kéo tệp qua; thả thì tải tệp đầu tiên.
-  const dropZone = {
-    onDragOver: (e: DragEvent) => {
-      e.preventDefault();
-      setOver(true);
-    },
-    onDragLeave: () => {
-      setOver(false);
-    },
-    onDrop: (e: DragEvent) => {
-      e.preventDefault();
-      setOver(false);
-      void pick(e.dataTransfer.files[0]);
-    },
-  };
-
   const ready = file !== null && chosen !== "" && !forbidden && busy === null && !steps.statement.pending;
 
   return (
@@ -217,32 +201,23 @@ export function ImportDialog({ onClose, put = xhrPut, accountId, problem: first 
         />
       )}
       {accounts.isError && !forbidden && <Notice tone="err">{errorMessage(accounts.error)}</Notice>}
-      <div className={over ? "cod-drop is-over" : "cod-drop"} {...dropZone}>
-        <b>{busy === null ? "Kéo tệp vào đây" : `Đang tải lên ${busy}…`}</b>
-        <span className="small muted">Excel (.xlsx) hoặc CSV, tối đa 10 MB, 20.000 dòng</span>
-        <Button
-          size="sm"
-          disabled={busy !== null}
-          onClick={() => {
-            input.current?.click();
-          }}
-        >
-          Chọn tệp
-        </Button>
-        <input
-          ref={input}
-          type="file"
-          accept={ACCEPT}
-          hidden
-          aria-label="Chọn tệp"
-          disabled={busy !== null}
-          onChange={(e) => {
-            const f = e.currentTarget.files?.[0];
-            e.currentTarget.value = "";
-            void pick(f);
-          }}
-        />
-      </div>
+      <FileDrop
+        label="Chọn tệp"
+        accept={[XLSX_TYPE, CSV_TYPE]}
+        extensions={[".xlsx", ".csv"]}
+        maxBytes={MAX_BYTES}
+        noun="tệp"
+        disabled={busy !== null}
+        disabledReason={busy === null ? undefined : `Đang tải lên ${busy}…`}
+        onFiles={(fs) => {
+          void pick(fs[0]);
+        }}
+        onReject={() => {
+          setFile(null);
+          setProblem(TEXT_BAD_FILE);
+        }}
+      />
+      <span className="small muted">Tối đa 20.000 dòng.</span>
       {file !== null && (
         <div className="cod-oitem">
           <span className="grow small">
