@@ -54,33 +54,38 @@ type flashSale struct {
 // hold phút, rồi lên lịch đợt (held + slots, trải slots đơn vị trống).
 func (f *flashEnv) schedule(slots, limit, hold int) flashSale {
 	f.t.Helper()
-	v := f.variant(350000, int32(slots+5)) //nolint:gosec // test: slots nhỏ
-	var s flashSale
-	s.variant = v
+	return f.scheduleAt(350000, 199000, slots, limit, hold)
+}
+
+// scheduleAt như schedule với giá thường price và giá flash sale.
+func (f *flashEnv) scheduleAt(price, sale int64, slots, limit, hold int) flashSale {
+	f.t.Helper()
+	v := f.variant(price, int32(slots+5)) //nolint:gosec // test: slots nhỏ
+	s := flashSale{variant: v}
 	f.mustApp(func(tx pgx.Tx) error {
 		ctx := f.t.Context()
 		pa := promotion.Actor{TenantID: f.tenant, UserID: f.actor.UserID}
-		sale, err := promotion.CreateFlashSale(ctx, tx, pa, promotion.FlashSaleInput{
+		fs, err := promotion.CreateFlashSale(ctx, tx, pa, promotion.FlashSaleInput{
 			Name: "Đợt " + uuid.NewString()[:8], StartsAt: f.start, EndsAt: f.start.Add(2 * time.Hour),
 		})
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		it, err := promotion.AddFlashItem(ctx, tx, sale.ID, promotion.FlashItemInput{
-			VariantID: v, SalePrice: 199000, Quantity: slots, PerCustomerLimit: limit, HoldMinutes: hold,
+		it, err := promotion.AddFlashItem(ctx, tx, fs.ID, promotion.FlashItemInput{
+			VariantID: v, SalePrice: sale, Quantity: slots, PerCustomerLimit: limit, HoldMinutes: hold,
 		})
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		got, err := promotion.GetFlashSale(ctx, tx, sale.ID)
+		got, err := promotion.GetFlashSale(ctx, tx, fs.ID)
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
 		pw := promotion.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue(), Realtime: &realtimetest.RecordingBus{}}
-		if _, err := pw.ScheduleFlashSale(ctx, tx, sale.ID, got.Version, pa, f.start.Add(-time.Hour)); err != nil {
+		if _, err := pw.ScheduleFlashSale(ctx, tx, fs.ID, got.Version, pa, f.start.Add(-time.Hour)); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		s.sale, s.item = sale.ID, it.ID
+		s.sale, s.item = fs.ID, it.ID
 		return nil
 	})
 	return s
@@ -341,6 +346,40 @@ func TestFlashBuy_RefOfOtherCustomer(t *testing.T) {
 	}
 	if again := f.mustBuy(inA); again != first {
 		t.Fatalf("khách A gửi lại: %+v, muốn %+v", again, first)
+	}
+}
+
+// [Task 221, review độc lập M5 phát hiện 1] Đơn nháp của mã ngoài đã bị hủy (hết hạn giữ, nhân viên hủy) → lượt mới cùng
+// mã ngoài (khóa chống trùng mới) nhận ErrDuplicateOrder, không bao giờ "bought" với đơn đã hủy; claim, đơn vị không
+// đổi; mã ngoài mới vẫn mua được suất đã trả.
+func TestFlashBuy_SameRefAfterCancelled(t *testing.T) {
+	t.Parallel()
+	f := newFlashEnv(t)
+	s := f.schedule(3, 1, 10)
+	cs := f.customers(2)
+	expired := f.in(s, cs[0], 1)
+	f.mustBuy(expired)
+	if n, err := f.expireAt(f.start.Add(12 * time.Minute)); err != nil || n != 1 {
+		t.Fatalf("hết hạn giữ: hủy %d, %v; muốn 1", n, err)
+	}
+	cancelled := f.in(s, cs[1], 1)
+	if err := f.cancelOrder(f.mustBuy(cancelled).OrderID); err != nil {
+		t.Fatalf("nhân viên hủy: %v", err)
+	}
+	for name, in := range map[string]order.FlashBuyInput{"hết hạn": expired, "nhân viên hủy": cancelled} {
+		in.Now = f.start.Add(13 * time.Minute)
+		if res, err := f.buy(in); !errors.Is(err, order.ErrDuplicateOrder) || res.Result != "" || res.OrderID != uuid.Nil {
+			t.Fatalf("%s, cùng mã ngoài: %+v, %v; muốn ErrDuplicateOrder, không có đơn", name, res, err)
+		}
+	}
+	if f.units(s.item, "held") != 0 || f.claimed(s.item) != 0 || f.units(s.item, "available") != 3 {
+		t.Fatalf("sau lượt bị từ chối: held %d, đã lấy %d, trống %d; muốn 0, 0, 3", f.units(s.item, "held"),
+			f.claimed(s.item), f.units(s.item, "available"))
+	}
+	fresh := f.in(s, cs[0], 1)
+	fresh.Now = f.start.Add(13 * time.Minute)
+	if r := f.mustBuy(fresh); r.Result != order.FlashBought {
+		t.Fatalf("mã ngoài mới: %s, muốn bought", r.Result)
 	}
 }
 

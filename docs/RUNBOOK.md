@@ -504,6 +504,26 @@ Không chuyển yêu cầu đơn cũ, nhật ký cũ. Đường lui: dữ liệu
 audit `actor_type = 'system'`, `actor_id` là mã cố định của `import-website-data`). Chạy thật trên máy chủ: M7 (chưa
 chạy; Task 467 chỉ chạy khô trên database thử riêng, xem `docs/tasks/task-467.md`).
 
+## Sổ tay đêm mở cho website (Task M5-38; chạy ở M7, mỗi bước một OK riêng của chủ shop)
+
+Website (`apps/storefront`, nhánh `crm/m5`; gỡ Nhanh ở nhánh `crm/remove-nhanh`, Task 222) chuyển từ Nhanh sang CRM.
+Mọi bước chạy theo thứ tự, **mỗi bước cần OK riêng** trong chat; chưa ai chạy thật trên production (M5 chỉ chạy trên
+máy dev và bản thử). Bước 2–5 nằm trong bước 2–3 của sổ đêm mở M7 (kế hoạch M7, M7-25, M7-31); flash sale (đợt 2 của
+M5) không thuộc đêm mở. Tệp nào có SĐT (mã quà, dữ liệu admin): để ngoài repo, quyền 0600/0700, xóa sau khi nhập,
+không dán vào chat.
+
+| # | Việc | Lệnh / nơi làm | Kiểm xong | Đường lùi |
+|---|---|---|---|---|
+| 1 | Tạo khóa dịch vụ thật của website | Màn "Khóa cho website" trên CRM production (quyền `web.*` cần dùng, CIDR = IP máy website). Khóa hiện **một lần**: chủ shop tự dán vào `CRM_SERVICE_KEY` của website trên Coolify (Claude không xem, không dán). `crm service-key` chỉ chạy dev/test/staging | Website gọi `GET /api/v1/web/catalog/products` được 200; khóa sai → 401 | Thu hồi khóa trên màn (hết hiệu lực ≤ 5 s), tạo khóa mới |
+| 2 | Chuyển mã quà sinh nhật còn hạn | Trên máy website: `node scripts/export-birthday-codes.ts > /safe/birthday-codes.json` → `CRM_API_URL=… CRM_SERVICE_KEY=… node scripts/import-birthday-codes-to-crm.ts --dry-run /safe/birthday-codes.json` → đọc số lô, xung đột → cùng lệnh `--apply` | `--apply` lần hai: mọi mã «bỏ qua», 0 xung đột; một mã thử dùng được trên CRM | Mã đã nhập là mã thường của CRM: tắt trên màn Mã giảm giá; chạy lại vô hại |
+| 3 | Đổi mã Nhanh sang mã CRM trong dữ liệu riêng của website (yêu thích, đánh giá) | `CRM_API_URL=… CRM_SERVICE_KEY=… node scripts/crm-id-map.ts --out /safe/crm-id-map.json` (in mọi dòng Nhanh không khớp) → **dừng website** → `node scripts/apply-crm-id-map.ts --dry-run --map /safe/crm-id-map.json` → `--apply` (tự chép `engagement.sqlite.bak-crm-id-map-<giờ>`) | Chạy lại `--dry-run`: 0 dòng đổi; số «SKU missing» đã được chấp nhận | Dừng website, đặt bản `.bak-crm-id-map-<giờ>` vào chỗ `engagement.sqlite` |
+| 4 | Deploy website nguồn CRM | Cherry-pick đúng các commit đã duyệt của `crm/m5` lên `origin/main` (luật deploy của website), `COMMERCE_SOURCE=crm` trên Coolify; tên miền `web-api.<tên miền>` (Cloudflare, WAF chỉ IP máy website, không Access; cổng gốc của `crm-api` không gọi được từ ngoài Cloudflare, vì CIDR của khóa đọc IP từ `Cf-Connecting-Ip`) | Live: danh mục, giá, tồn khớp CRM; **một đơn thử** hiện ở CRM trạng thái "Mới", nguồn Website; trang tra đơn hiện đúng trạng thái; hủy đơn thử | Deploy lại bản trước trên Coolify (`COMMERCE_SOURCE=nhanh` còn chạy tới khi bước 6 xong); đơn đã vào CRM giữ lại, nhân viên xử lý tay |
+| 5 | Chuyển dữ liệu admin (Task 450) | Đóng băng admin (nhân viên không sửa từ giờ chốt) → website `node scripts/export-admin-data-for-crm.ts --out-dir /safe/…` (M5-54) → `crm import-website-data --dry-run` (mục "Nhập dữ liệu website đêm mở" ở trên; song song bước 2 của sổ đêm mở M7) → `--apply` (bước 3 của sổ M7) | Bảng `--apply` lần hai toàn «bỏ qua»; nhân viên xem trước rồi bật lại từng chiến dịch (nhập ở tạm dừng); banner, bộ phối hiện đúng trên website thử | Dữ liệu nhập là dữ liệu thường của CRM (sửa, xóa trên màn); admin vẫn mở **chỉ để xem** làm đường lùi tới bước 7 của sổ M7 (mở bán), rồi mới tắt admin |
+| 6 | Gỡ Nhanh khỏi website | Deploy nhánh `crm/remove-nhanh` (M5-39, Task 222) khi bước 1–5 ổn ít nhất một ngày bán; cherry-pick đúng commit đã duyệt | `COMMERCE_SOURCE` chỉ còn `crm`/`fixture`; đơn cũ nguồn `nhanh` vẫn xem được | Deploy lại bản của bước 4 |
+
+Trước đêm mở phải xong (chờ server thử của hệ mới, `docs/nghiem-thu/m5.md`): bước 1–4 chạy một lần trên bản thử với
+khóa dịch vụ bản thử; nhân viên chạy các ca V của M5 trên bản thử.
+
 ## Đọc cảnh báo và việc phải làm (Task 19, Task 20)
 
 Cảnh báo đến Telegram: `urgent` vào kênh gấp, nhắc lại mỗi 30 phút khi còn; `normal` vào kênh thường, cùng key 10 phút

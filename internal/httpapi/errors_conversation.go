@@ -96,6 +96,9 @@ func sendErrorMappings() []errorMapping {
 		{conversation.ErrSellerMismatch, http.StatusUnprocessableEntity, codeSellerMismatch},
 		{conversation.ErrDraftNotOpen, http.StatusConflict, codeVersionConflict},
 		{conversation.ErrDraftMismatch, http.StatusUnprocessableEntity, codeInvalidInput},
+		// Báo cáo T2 (Task 266): from sau to → bad_date, quá 31 ngày → range_too_long (mã của vùng báo cáo, hợp đồng M7).
+		{conversation.ErrT2BadRange, http.StatusBadRequest, codeBadDate},
+		{conversation.ErrT2RangeTooLong, http.StatusBadRequest, codeRangeTooLong},
 	}
 }
 

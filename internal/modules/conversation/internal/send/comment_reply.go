@@ -54,7 +54,7 @@ func ReplyToComment(ctx context.Context, tx pgx.Tx, env Env, u identity.AuthUser
 	if _, err := policyFor(env.Registry, acc, channel.ConversationState{
 		Purpose: channel.PurposeCommentReply, Kind: c.Kind, CommentRemoved: cm.RemovedAt.Valid,
 	}, now); err != nil {
-		return Message{}, err
+		return Message{}, env.countBlocked(acc.ID, err)
 	}
 	m, err := insertAction(ctx, tx, u, actionRow{
 		conv: c.ID, acc: acc, kind: kindComment, parent: cm, text: in.Text, jobKind: ReplyCommentKind(), jobQueue: env.Queue,

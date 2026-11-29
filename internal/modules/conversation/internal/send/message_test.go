@@ -219,6 +219,35 @@ func TestSendReadOnly_MO03(t *testing.T) {
 	}
 }
 
+// Báo cáo T2 (Task 266): mỗi lần gửi tin của nhân viên bị chặn vì Page chỉ xem tăng counter send_blocked_read_only của
+// đúng Page đó 1; gửi được (Page gửi thật) và lỗi khác (hội thoại không có) không đếm.
+func TestSendReadOnlyCountsBlocked(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.mustSend(e.fbConv, send.Input{Text: textHello}) // Page đang gửi thật: không đếm
+	e.exec(`UPDATE channel.channel_accounts SET send_mode = 'read_only' WHERE id = $1`, e.fbPage)
+	for range 2 {
+		if _, err := e.send(e.fbConv, send.Input{Text: "x"}); !errors.Is(err, send.ErrReadOnly) {
+			t.Fatalf("Page chỉ xem: lỗi = %v", err)
+		}
+	}
+	if _, err := e.send(uuid.New(), send.Input{Text: "x"}); err == nil {
+		t.Fatal("hội thoại không có: muốn lỗi")
+	}
+	var got int64
+	for _, r := range e.reg.Drain() {
+		if r.Name == "send_blocked_read_only" {
+			if r.Label != e.fbPage.String() {
+				t.Errorf("nhãn = %q, muốn mã Page %s", r.Label, e.fbPage)
+			}
+			got += r.Count
+		}
+	}
+	if got != 2 {
+		t.Fatalf("send_blocked_read_only = %d, muốn 2", got)
+	}
+}
+
 // Lỗi Meta: 551 → failed blocked_by_user, hội thoại bị chặn, lần gửi sau bị từ chối ngay; 190 → failed auth, Page
 // degraded, đúng 1 lệnh cảnh báo gấp; 613 → lệnh pending hẹn ≥ 60 s, tin còn queued (lý do rate_limited), last_error
 // không có nội dung tin.

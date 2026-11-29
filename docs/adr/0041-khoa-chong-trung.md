@@ -2,7 +2,7 @@
 
 Trạng thái: đã duyệt (spec 07-adr, 15/11/2026); câu trả lời "thử lại" và xóa dòng khóa bổ sung bởi ADR-46; ngoại lệ có tên ở ADR-47
 Ngày: 15/11/2026
-Kiểm bằng: internal/httpapi/idempotency_test.go; internal/platform/idempotency (idempotency_test.go, property_test.go); `TestRoutesIdempotencyModes` (tests/arch/routes_test.go); `TestRetryFiftyParallelOneResult` (tests/e2e/idempotency_test.go)
+Kiểm bằng: internal/httpapi/idempotency_test.go; internal/platform/idempotency (idempotency_test.go, property_test.go); `TestRoutesIdempotencyModes` (tests/arch/routes_test.go); `TestRetryFiftyParallelOneResult` (tests/e2e/idempotency_test.go); M5: `TestWebCreateOrder_FiftyParallelSameKey`, `TestWebCreateOrder_SameExternalRefAndLostReply` (internal/httpapi/web/orders_test.go), `TestServiceKeyRoute_IdempotencyActor` (internal/httpapi/handlers_servicekeys_test.go), `TestAdmissionBeforeIdempotency` (internal/httpapi/webroute_test.go)
 
 Nội dung đầy đủ: spec `docs/crm/specs/2026-11-10-crm-rieng/07-adr.md`, mục ADR-41. Tệp này không chép lại quyết định.
 

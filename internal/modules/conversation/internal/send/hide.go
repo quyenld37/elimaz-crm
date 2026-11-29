@@ -60,7 +60,7 @@ func SetCommentHidden(ctx context.Context, tx pgx.Tx, env Env, u identity.AuthUs
 		return Comment{}, err //nolint:wrapcheck // channel đã bọc việc đang làm
 	}
 	if _, err := policyFor(env.Registry, acc, channel.ConversationState{Purpose: channel.PurposeHide, Kind: kindComment}, now.UTC()); err != nil {
-		return Comment{}, err
+		return Comment{}, env.countBlocked(acc.ID, err)
 	}
 	if cm.RemovedAt.Valid {
 		return Comment{}, &NotAllowedError{Reason: channel.DenyCommentRemoved}

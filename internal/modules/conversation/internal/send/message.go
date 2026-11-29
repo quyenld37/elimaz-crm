@@ -57,7 +57,7 @@ func Send(ctx context.Context, tx pgx.Tx, env Env, u identity.AuthUser, conversa
 		return Message{}, err //nolint:wrapcheck // channel đã bọc việc đang làm
 	}
 	if err := allowed(env.Registry, conversationRow(c), acc, in.HumanAgent, false, now); err != nil {
-		return Message{}, err
+		return Message{}, env.countBlocked(acc.ID, err)
 	}
 	atts, err := outgoingAttachments(ctx, tx, in.AttachmentFileID)
 	if err != nil {

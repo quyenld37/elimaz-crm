@@ -30,3 +30,26 @@ SET role = EXCLUDED.role,
 SELECT extract(epoch FROM now() - at)::double precision AS age_seconds
 FROM platform.process_heartbeats
 WHERE process = @process;
+
+-- Báo cáo T2 (kế hoạch M7, Task 266): histogram cộng theo ngày. day_idx = số ngày tròn 24 giờ kể từ @from_at (giờ
+-- Việt Nam không đổi giờ mùa hè); label rỗng = mọi nhãn, mọi tiến trình. bin = chỉ số ngăn từ 0.
+-- name: MetricHistByDay :many
+SELECT floor(extract(epoch FROM m.bucket - @from_at::timestamptz) / 86400)::int AS day_idx,
+       (u.i - 1)::int AS bin,
+       sum(u.h)::bigint AS n
+FROM platform.metrics_minute AS m
+CROSS JOIN LATERAL unnest(m.hist) WITH ORDINALITY AS u(h, i)
+WHERE m.name = @name AND (@label::text = '' OR m.label = @label::text)
+  AND m.bucket >= @from_at AND m.bucket < @to_at
+GROUP BY 1, 2
+ORDER BY 1, 2;
+
+-- Tổng cột count (counter) theo ngày như MetricHistByDay.
+-- name: MetricCountByDay :many
+SELECT floor(extract(epoch FROM m.bucket - @from_at::timestamptz) / 86400)::int AS day_idx,
+       coalesce(sum(m.count), 0)::bigint AS total
+FROM platform.metrics_minute AS m
+WHERE m.name = @name AND (@label::text = '' OR m.label = @label::text)
+  AND m.bucket >= @from_at AND m.bucket < @to_at
+GROUP BY 1
+ORDER BY 1;

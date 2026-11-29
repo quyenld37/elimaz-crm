@@ -703,6 +703,20 @@ type ConversationConversationsV struct {
 	CreatedAt             time.Time
 }
 
+type ConversationDeliveryAudit struct {
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	ChannelAccountID uuid.UUID
+	WindowStart      time.Time
+	WindowEnd        time.Time
+	Status           string
+	Checked          int32
+	Missing          int32
+	Truncated        bool
+	CreatedAt        time.Time
+	FinishedAt       pgtype.Timestamptz
+}
+
 type ConversationLiveCommentClaim struct {
 	TenantID       uuid.UUID
 	MessageID      uuid.UUID
@@ -1793,6 +1807,36 @@ type InventoryWarehousesV struct {
 	PickupPhone        string
 }
 
+type OrdFallbackImport struct {
+	ID              uuid.UUID
+	TenantID        uuid.UUID
+	FileID          uuid.UUID
+	FileSha256      string
+	Status          string
+	OrdersTotal     int32
+	OrdersCreated   int32
+	OrdersDuplicate int32
+	OrdersFailed    int32
+	Warnings        []string
+	CreatedBy       uuid.UUID
+	CreatedAt       time.Time
+	FinishedAt      pgtype.Timestamptz
+}
+
+type OrdFallbackImportRow struct {
+	ID                uuid.UUID
+	TenantID          uuid.UUID
+	ImportID          uuid.UUID
+	RowCode           string
+	FirstRow          int32
+	Outcome           string
+	OrderID           pgtype.UUID
+	VariantID         pgtype.UUID
+	ErrorCodes        []string
+	NeedsTrackingCode bool
+	CreatedAt         time.Time
+}
+
 type OrdOrder struct {
 	ID                 uuid.UUID
 	TenantID           uuid.UUID
@@ -2601,6 +2645,52 @@ type PromotionWebCampaignsV struct {
 	LinkKey     string
 	Revision    int32
 	UpdatedAt   time.Time
+}
+
+type ReportingLaunchCheckpoint struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	RunID       uuid.UUID
+	Key         string
+	Passed      bool
+	EvaluatedAt time.Time
+	Result      []byte
+}
+
+type ReportingLaunchRun struct {
+	ID                   uuid.UUID
+	TenantID             uuid.UUID
+	Mode                 string
+	Status               string
+	PlannedStartAt       time.Time
+	PlannedWindowMinutes int32
+	DeciderUserID        uuid.UUID
+	PreCheck             []byte
+	StartedAt            pgtype.Timestamptz
+	FinishedAt           pgtype.Timestamptz
+	StopReason           pgtype.Text
+	PointOfNoReturnAt    pgtype.Timestamptz
+	WatchClosedAt        pgtype.Timestamptz
+	WatchClosedBy        pgtype.UUID
+	Version              int32
+	CreatedBy            uuid.UUID
+	CreatedAt            time.Time
+}
+
+type ReportingLaunchStep struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	RunID          uuid.UUID
+	StepNo         int32
+	Key            string
+	PlannedMinutes int32
+	Status         string
+	StartedAt      pgtype.Timestamptz
+	FinishedAt     pgtype.Timestamptz
+	Note           pgtype.Text
+	ActorID        pgtype.UUID
+	Result         []byte
+	Version        int32
 }
 
 type ReportingReportRun struct {

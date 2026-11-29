@@ -80,7 +80,8 @@ func wantM4Commands(facebook bool) []string {
 	if facebook {
 		want = append(want, "command.fb.fetch_history") // Task 164: lịch sử tin (kênh đọc được lịch sử)
 	}
-	return want
+	// Task 266: đối chiếu tin nhắn mỗi giờ và việc cảnh báo của nó, mọi cấu hình.
+	return append(want, conversation.DeliveryAuditKind, conversation.T2AlertKind)
 }
 
 // m4InboundSources trả nguồn của các handler vào của M4, đã sắp xếp.
@@ -115,7 +116,8 @@ func checkM4Schedules(t *testing.T, env string, facebook bool, p m4Parts) {
 		want = append(want, "live.detect")
 	}
 	want = append(want, "conversation.presence_cleanup", "conversation.reminders", "channel.comment_poll",
-		"conversation.retention") // Task 164: dọn theo hạn giữ
+		"conversation.retention",           // Task 164: dọn theo hạn giữ
+		conversation.DeliveryAuditSchedule) // Task 266: đối chiếu tin nhắn mỗi giờ
 	jobs := len(want)
 	if facebook {
 		jobs--

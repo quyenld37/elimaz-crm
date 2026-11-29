@@ -84,7 +84,7 @@ func (h *handler) setHidden(ctx context.Context, id uuid.UUID, hidden bool) (*ge
 func (h *handler) commentWrite(ctx context.Context, status int, what string,
 	fn func(tx pgx.Tx, u identity.AuthUser, env conversation.SendEnv) (any, error),
 ) (*gen.ChatMessage, error) {
-	env := conversation.SendEnv{Registry: h.d.Channels, Queue: queue.NewQueue(), Bus: h.d.Realtime}
+	env := conversation.SendEnv{Registry: h.d.Channels, Queue: queue.NewQueue(), Bus: h.d.Realtime, Metrics: h.d.Metrics}
 	out, err := h.refusableWrite(ctx, status, isConversationRefusal, what, func(tx pgx.Tx, u identity.AuthUser) (any, error) {
 		return fn(tx, u, env)
 	})

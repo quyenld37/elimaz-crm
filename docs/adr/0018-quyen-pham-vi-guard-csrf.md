@@ -2,7 +2,7 @@
 
 Trạng thái: đã duyệt (spec 07-adr, 12/11/2026); câu "không dùng cookie để xác thực" chỉ còn đúng cho đường Cloudflare Access (ADR-35)
 Ngày: 12/11/2026
-Kiểm bằng: `TestCanTable`, `TestCanProperty` (internal/modules/identity/permissions_test.go); `TestRoutesPublicSetAndPermissions` (tests/arch/routes_test.go); `TestOriginRejectsWrites` (internal/httpapi/middleware_test.go); khóa dịch vụ: chưa có, làm ở mốc M5
+Kiểm bằng: `TestCanTable`, `TestCanProperty` (internal/modules/identity/permissions_test.go); `TestRoutesPublicSetAndPermissions` (tests/arch/routes_test.go); `TestOriginRejectsWrites` (internal/httpapi/middleware_test.go); khóa dịch vụ (M5): `TestCheckServiceKey`, `TestServiceKeyPermissions`, `TestCustomRole_RejectsServiceKeyPermission` (internal/modules/identity/servicekeys_test.go); `TestServiceKeysAPI_CreateListRevoke`, `TestServiceKeyRoute_VerifyAndRevoke` (internal/httpapi/handlers_servicekeys_test.go); `TestServiceKeyAuthSeparatedFromAccess`, `TestOriginOnlyForNonServiceWrites` (internal/httpapi/webroute_test.go); `TestRoutesAuthRules` (tests/arch/routes_test.go)
 
 Nội dung đầy đủ: spec `docs/crm/specs/2026-11-10-crm-rieng/07-adr.md`, mục ADR-18. Tệp này không chép lại quyết định.
 
@@ -17,4 +17,4 @@ Website dùng khóa dịch vụ (M5).
 - Điểm 2: `TestRoutesPublicSetAndPermissions`, `TestRoutesAllServed` (tests/arch/routes_test.go); `TestServerRegistersEveryRoute`
   (internal/httpapi/middleware_test.go); `TestAuthWithoutVerifierDenies` (internal/httpapi/auth_test.go).
 - Điểm 3: `TestOriginRejectsWrites`, `TestOriginSkipsReads` (internal/httpapi/middleware_test.go); `TestVerify` (internal/adapters/cfaccess/cfaccess_test.go).
-- Điểm 4 (khóa dịch vụ băm, thu hồi được): chưa có, làm ở mốc M5.
+- Điểm 4 (khóa dịch vụ băm, thu hồi được): M5, test ở dòng "Kiểm bằng" trên.

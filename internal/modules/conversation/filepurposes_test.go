@@ -29,6 +29,7 @@ func tablePurposes() []files.Purpose {
 	return slices.Concat(files.M1Purposes(), []files.Purpose{
 		customer.ImportPurpose(), fulfillment.LabelPurpose(), cash.StatementPurpose(), order.RequestPhotoPurpose(),
 		content.BannerPurpose(), conversation.OutgoingImageFilePurpose(), inventory.CountImportPurpose(),
+		order.FallbackImportPurpose(),
 	}, conversation.InboundFilePurposes(), reporting.FilePurposes())
 }
 

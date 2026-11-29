@@ -24,6 +24,106 @@ func (q *Queries) HeartbeatAgeSeconds(ctx context.Context, process string) (floa
 	return age_seconds, err
 }
 
+const metricCountByDay = `-- name: MetricCountByDay :many
+SELECT floor(extract(epoch FROM m.bucket - $1::timestamptz) / 86400)::int AS day_idx,
+       coalesce(sum(m.count), 0)::bigint AS total
+FROM platform.metrics_minute AS m
+WHERE m.name = $2 AND ($3::text = '' OR m.label = $3::text)
+  AND m.bucket >= $1 AND m.bucket < $4
+GROUP BY 1
+ORDER BY 1
+`
+
+type MetricCountByDayParams struct {
+	FromAt time.Time
+	Name   string
+	Label  string
+	ToAt   time.Time
+}
+
+type MetricCountByDayRow struct {
+	DayIdx int32
+	Total  int64
+}
+
+// Tổng cột count (counter) theo ngày như MetricHistByDay.
+func (q *Queries) MetricCountByDay(ctx context.Context, arg MetricCountByDayParams) ([]MetricCountByDayRow, error) {
+	rows, err := q.db.Query(ctx, metricCountByDay,
+		arg.FromAt,
+		arg.Name,
+		arg.Label,
+		arg.ToAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MetricCountByDayRow{}
+	for rows.Next() {
+		var i MetricCountByDayRow
+		if err := rows.Scan(&i.DayIdx, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const metricHistByDay = `-- name: MetricHistByDay :many
+SELECT floor(extract(epoch FROM m.bucket - $1::timestamptz) / 86400)::int AS day_idx,
+       (u.i - 1)::int AS bin,
+       sum(u.h)::bigint AS n
+FROM platform.metrics_minute AS m
+CROSS JOIN LATERAL unnest(m.hist) WITH ORDINALITY AS u(h, i)
+WHERE m.name = $2 AND ($3::text = '' OR m.label = $3::text)
+  AND m.bucket >= $1 AND m.bucket < $4
+GROUP BY 1, 2
+ORDER BY 1, 2
+`
+
+type MetricHistByDayParams struct {
+	FromAt time.Time
+	Name   string
+	Label  string
+	ToAt   time.Time
+}
+
+type MetricHistByDayRow struct {
+	DayIdx int32
+	Bin    int32
+	N      int64
+}
+
+// Báo cáo T2 (kế hoạch M7, Task 266): histogram cộng theo ngày. day_idx = số ngày tròn 24 giờ kể từ @from_at (giờ
+// Việt Nam không đổi giờ mùa hè); label rỗng = mọi nhãn, mọi tiến trình. bin = chỉ số ngăn từ 0.
+func (q *Queries) MetricHistByDay(ctx context.Context, arg MetricHistByDayParams) ([]MetricHistByDayRow, error) {
+	rows, err := q.db.Query(ctx, metricHistByDay,
+		arg.FromAt,
+		arg.Name,
+		arg.Label,
+		arg.ToAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MetricHistByDayRow{}
+	for rows.Next() {
+		var i MetricHistByDayRow
+		if err := rows.Scan(&i.DayIdx, &i.Bin, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertHeartbeat = `-- name: UpsertHeartbeat :exec
 INSERT INTO platform.process_heartbeats (process, role, at)
 VALUES ($1, $2, $3)

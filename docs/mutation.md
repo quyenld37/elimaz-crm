@@ -451,3 +451,63 @@ Thêm từ review độc lập (cũng giết đột biến cùng vùng): `TestDe
   song — cần test hai transaction xen nhau chờ theo `pg_locks`); `cash/refunds.go:150` (`!done || total > 0`),
   `refunds.go:218` (con trỏ trang khi số dòng đúng bằng `limit`), `cash/consumer.go:156` (cảnh báo
   `remitted_then_returned` chỉ khi phát hiện mới) — lượt 2, chưa phân tích từng cái.
+
+## Lần chạy M5 — 29/11/2026 (Task 221, M5-38)
+
+Vùng cao M5 theo "Vùng rủi ro cao của M5" của kế hoạch M5: `internal/modules/order/{flashbuy,flashrelease,
+flashcomplete,web,webintake,webquote,webshipping,webview}.go`, `internal/modules/promotion/{flash,flash_lifecycle,
+flash_state,flashclaim,webbatches,webcampaign,webcampaign_import,webcampaign_price,birthday_run}.go`,
+`internal/modules/inventory/{flash,flashrelease,flashtake}.go`, `internal/modules/identity/servicekeys.go`,
+`internal/httpapi/{servicekey,admission}.go`. Mọi tệp trừ hai tệp httpapi nằm trong gói của `HIGH_RISK_DIRS`.
+
+**Nơi chạy:** như M4 (bộ chạy tạm `tests/mutationrun/<nhóm>` trên GitHub Actions `ubuntu-24.04`, không commit;
+`--workers 4 --timeout-coefficient 10`, hạn 27 phút mỗi nhóm), thêm: `GOFLAGS='-count=1 -run=^(<mọi Test… của các tệp
+_test cạnh tệp bị đột biến>)$'` — gói `order` chạy cả bộ 3–7 phút mỗi đột biến, không xong trong hạn. Hệ quả: đột biến
+do test khác trong gói bắt vẫn ghi LIVED hay NOT COVERED (số đo thấp hơn thật, không cao hơn). Ngưỡng tính theo nhóm.
+
+| Nhóm (tệp) | Lượt 1 (giết / sống / không phủ) | Hiệu quả | Lượt 2 sau test thêm | Hiệu quả |
+|---|---|---|---|---|
+| order: flashbuy, flashrelease, flashcomplete | 92 / 12 / 7 (run 46169254595) | 88,46% | dừng ở 27 phút (19 đột biến đã chạy: 11 giết, 0 sống, 8 quá hạn — test chờ khóa mới chậm) | ≥ 88,46%; 9/12 đột biến sống của lượt 1 giết, kiểm bằng overlay |
+| order: web, webintake | 65 / 5 / 11 (46169257465) | 92,86% | 71 / 0 / 10 (46188414614) | 100% |
+| order: webquote, webshipping, webview | 76 / 9 / 18 (46169261263) | 89,41% | 82 / 2 / 18 (46188417034) | 97,62% |
+| promotion: flash, flash_state, flashclaim | 51 / 1 / 40 (46169272612) | 98,08% | 52 / 0 / 40 (46187663606) | 100% |
+| promotion: flash_lifecycle | 51 / 10 / 3 (46169275921) | 83,61% | 60 / 1 / 3 (46187666154) | 98,36% |
+| promotion: webbatches | 76 / 13 / 18 (46169264481) | 85,39% | 88 / 1 / 18 (46187668589) | 98,88% |
+| promotion: webcampaign, webcampaign_import, webcampaign_price | 131 / 22 / 45 (46169269944) | 85,62% | 151 / 2 / 45 (46187671765) | 98,69% |
+| promotion: birthday_run | 89 / 20 / 13 (46169266714) | 81,65% | 109 / 2 / 11 (46187674909); sau đó giết thêm `341:4` (overlay) | 98,20% |
+| inventory: flash, flashrelease, flashtake | 19 / 7 / 39 (46169251224) | 73,08% | 59 / 4 / 2 (46187678526); sau đó giết thêm `flashtake.go:23:20` (overlay) | 93,65% |
+| identity: servicekeys | 61 / 9 / 7 (46169248114) | 87,14% | 69 / 1 / 7 (46187680747) | 98,57% |
+| httpapi: servicekey | lượt 1 gộp với admission, dừng ở 27 phút: 34 / 12 (46169245835) | — | 18 / 1 / 2 (46187683699) | 94,74% |
+| httpapi: admission | (như trên) | — | dừng ở 27 phút (46187686877; mỗi đột biến dựng lại gói httpapi): 9 giết, 0 sống, 4 quá hạn | chưa đo trọn; mọi đột biến sống của lượt 1 giết, kiểm bằng overlay |
+
+### Test thêm (M5)
+
+| Gói | Test | Bắt gì (tóm tắt) |
+|---|---|---|
+| `inventory` | 5 test `TestMutM5_*` (`flash_mutation_m5_test.go`) | lấy, giữ, nhả, bán đơn vị suất trong chính gói (trước chỉ test của order gọi): biên qty, đơn vị bị tx khác khóa, đợt mở/đóng, đơn vị đã bán giữ nguyên; biên `LockFlashStock`, `AddFlashUnits` |
+| `order` | 7 test `TestMutM5_*` (`mutation_m5_test.go`) + `TestFlashBuy_SameRefAfterCancelled` (sửa review độc lập) | biên đầu vào lượt mua, tràn tổng tiền, lượt cùng mã ngoài chờ claim / chờ unique của đơn web, thứ tự khóa claim khi hủy lô hết hạn (NOWAIT), biên báo giá, phí lựa chọn hãng 0 và MaxMoney, đơn hàng đợi có hãng bị ẩn, dòng chiến dịch sau dòng thường |
+| `promotion` | 14 test `TestMutM5Camp_*` (`mutation_m5_campaign_test.go`) | biên giá chiến dịch (tiền), trần phần trăm, 30 đích, lý do 1/300 ký tự, mẫu xem trước 12, bước sổ thêm suất, nhịp mở trước đóng, tổng 20.000 suất |
+| `promotion` | 12 test `TestMutM5Batch_*` (`mutation_m5_batches_test.go`) | lô mã web (tên trùng không thấy, nhập xung đột từng điều khoản, đúng giới hạn trang), ngày sinh nhật biên, cài đặt biên, trùng SĐT bỏ qua một khách, trần 5.000 quà một lô |
+| `identity` | 4 test `TestMutM5Key_*` (`servicekeys_mutation_m5_test.go`) | bảng chữ của khóa, tên 80 ký tự, 32 CIDR, khóa không CIDR, audit thu hồi bằng khóa dịch vụ |
+| `httpapi` | 5 test `TestMutM5Web_*` (`servicekey_mutation_m5_test.go`) | ghi nốt `last_used_at` khi dừng, đúng hạn 1 phút (đồng hồ giả), nhiều tenant, bí mật cổng nhận vào, biên thân 2.048 byte, `X-Attempt` 10, Retry-After chỉ ở câu từ chối |
+
+Mỗi test mới được kiểm bằng `go test -overlay` (bản có đột biến → đỏ, mã thật → xanh), `PWD` đặt đúng thư mục worktree.
+
+### Đột biến còn sống và vì sao chấp nhận (M5, sau lượt 2)
+
+- **Tương đương:** `order/webquote.go:239:38` (lọc danh mục bằng `= ANY`, mã trùng hay rỗng không đổi kết quả),
+  `webquote.go:289:11` (`promotion.Check` chỉ trả giảm khác 0 khi OK; giảm 0 chia ra toàn 0), `promotion/webbatches.go:69:104`
+  (đi tiếp vào nhánh tạo thì savepoint đụng unique và đọc lại đúng lô — chỉ khác hiệu năng),
+  `webcampaign_price.go:50:10` (giá gốc 0 vẫn ra (0, false)), `flash_lifecycle.go:161:20` (add = 20.000 vẫn bị dòng 177
+  chặn vì món có ít nhất 1 suất), `identity/servicekeys.go:108:9` (thiếu `_` thì bí mật rỗng, luật độ dài chặn),
+  `servicekeys.go:276:26` (version tràn int32 thành âm, không dòng nào khớp), `httpapi/servicekey.go:102:7` (`gen` chỉ so
+  bằng/khác), `inventory/flashrelease.go:42:14` (gọi nhả với danh sách rỗng trả 0 = độ dài), `flashtake.go:51:20` (qty =
+  MaxInt32 luôn khác số đơn vị nên vẫn bị chặn).
+- **Đầu vào không xảy ra:** `order/flashbuy.go:235:20` (giá flash 0 bị chặn ở promotion và `CHECK (sale_price > 0)`),
+  `inventory/flash.go:126:14` (số đơn vị trả > MaxInt32), `promotion/birthday_run.go:52:4` (giờ trước năm 1970).
+- Sau lượt 2 giết thêm bằng overlay: `promotion/webcampaign.go:755:30` (ca "chỉ thiếu `preview_revision`" thêm vào
+  `TestMutM5Camp_PartialPreviewColumns`), `birthday_run.go:341:4` (`TestMutM5Batch_BirthdaySamePhoneOnce`: khách sau
+  khách trùng SĐT vẫn được phát), `inventory/flashtake.go:23:20` (`TestMutM5_TakeFlashUnits`: qty = MaxInt32 hợp lệ).
+- **Không phủ, chấp nhận:** `identity/servicekeys.go:251:12` (lỗi database giữa hai câu cùng tx — cần chỗ cắm lỗi).
+- Đo trọn nhóm `order` flash và `httpapi` admission ở lượt sau, khi có bể máy rảnh và hạn job dài hơn (Việc phát hiện
+  thêm của Task 221).

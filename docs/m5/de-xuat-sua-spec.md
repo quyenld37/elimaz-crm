@@ -1,0 +1,35 @@
+# M5 — Đề xuất sửa spec (chờ chủ shop duyệt)
+
+Viết ở Task M5-38 (số toàn cục 221, 29/11/2026), lúc đóng mốc M5. Đây là các chỗ kế hoạch M5
+(`../../docs/superpowers/plans/2026-11-18-crm-m5-website-flash-sale.md`) và mã M5 đã làm rõ hoặc thêm so với spec 2.1
+(`docs/crm/specs/2026-11-10-crm-rieng/`). **Claude không tự sửa spec**: chủ shop duyệt từng dòng ("OK dòng N", "bỏ dòng
+N"), rồi một task tài liệu riêng sửa câu chữ spec đúng như dòng đã duyệt. Mã hiện chạy theo cột "Mã đang làm"; bỏ một
+dòng thì phải mở task sửa mã tương ứng.
+
+Không đề xuất riêng: báo giá và báo phí ship dùng `x-idempotency: exempt`, tạo khóa dịch vụ dùng `no-replay` — đã có ở
+ADR-47.
+
+| # | Chỗ trong spec | Spec đang ghi | Mã đang làm (nguồn) | Đề xuất câu chữ |
+|---|---|---|---|---|
+| 1 | 05 mục 2 (bảng chuyển trạng thái đơn); 04 mục 15 bước 5 | Đơn web vào ở `new`; đơn nháp flash sale "rời `draft` theo luồng đơn thường" — chưa ghi cạnh nào | Cạnh `draft → new` chỉ cho kênh `web`, qua `applyTransition` (QĐ7; `order.Writer.CompleteFlashDraft`, `state.Check`; Task 203–204) | Thêm vào bảng chuyển trạng thái: "`draft → new`: chỉ đơn kênh `web` (đơn nháp flash sale hoàn tất); nhân viên xác nhận như đơn web thường" |
+| 2 | 04 mục 11 "Website: khóa dịch vụ" | Website gọi CRM bằng khóa dịch vụ; chưa ghi đường vào | Tên miền riêng `web-api.<tên miền>` chỉ định tuyến `/api/v1/web/*` và `/health/live` tới `crm-api`, **không** đứng sau Cloudflare Access; luật WAF chỉ cho IP máy website; CRM kiểm thêm CIDR gắn với khóa (QĐ10) | Thêm: "Website gọi qua tên miền riêng không qua Access, WAF chỉ cho IP máy website; mỗi khóa có danh sách CIDR do CRM kiểm" |
+| 3 | 04 mục 11; ADR-18 | "Lưu dạng băm, thu hồi được" | Khóa 32 byte ngẫu nhiên dạng `ek_<tiền tố 12>_<bí mật>`, lưu SHA-256 (entropy cao nên không cần argon2id), tìm tenant qua `tenant_routes(kind='service_key', tiền tố)`, so hằng thời gian; khóa hiện một lần; thu hồi ≤ 1 s qua báo hiệu, chậm nhất 5 s (QĐ11; `identity/servicekeys.go`, `httpapi/servicekey.go`) | Thêm các điểm trên vào ADR-18 mục "Khóa dịch vụ" |
+| 4 | 04 mục 15 ("mở đợt"); 05 mục 7.4 | Chưa ghi chứng từ "giữ cho đợt" chạy lúc nào | Chứng từ "giữ cho đợt" (trừ "có thể bán", tạo N đơn vị) chạy khi bấm **Lên lịch** (`draft → scheduled`); lượt mua chỉ nhận khi `starts_at ≤ now() < ends_at`, kiểm trong transaction; việc định kỳ 15 s chỉ đổi nhãn `open`/`closed` và đóng đợt (QĐ8; `promotion/flash_lifecycle.go`) | Ghi rõ ba câu trên ở 04 mục 15 |
+| 5 | 04 mục 13 (thứ tự khóa) / 07 ADR-46 | Bảng thứ tự khóa của spec chưa có bảng M5 | `docs/adr/0046-thu-tu-khoa.md` đã chèn: nhóm 2 `identity.service_keys`; nhóm 7 `ord.order_requests` → `order_request_messages` → `order_request_files` → `order_request_events` → `ord.web_intake`; nhóm 8 `fulfillment.channel_carrier_settings`; nhóm 10 `web_campaigns` → `web_campaign_targets` → `birthday_settings` → `birthday_runs` → `birthday_gifts` → `flash_sales` → `flash_sale_items` → `flash_sale_claims`; nhóm 11 `inventory.flash_sale_units`; nhóm 12d `content` (Task 453) | Chép các bảng trên vào bảng thứ tự khóa của spec (ADR-46 trong 07), đúng vị trí như tệp ADR |
+| 6 | 09 G1; 11 FS03, FS16 | Con số thử tải "chờ chủ shop" | Giữ 20.000 người ảo, 1.000 lượt bấm/giây, 500 suất; 50 đơn/giây trong 5 phút với 15.000 suất (QĐ1); kết quả `docs/do-luong/thu-tai-m5.md` | G1: "Đã trả lời (kế hoạch M5 QĐ1): giữ các con số này" |
+| 7 | 09 G2; 08 hàng M5 | Flash sale trước hay sau ngày mở: chờ chủ shop | Làm trong M5 (đợt 2), website có công tắc `FLASH_SALE_ENABLED` mặc định `false`; **không thuộc đêm mở** (QĐ2; kế hoạch M7 ghi chú Task 450) | G2: "Đã làm trong M5; bật trên website là quyết định riêng sau khi chạy lại thử tải trên bản thử" |
+| 8 | 09 G3; 11 FS15 **(còn mở)** | Thanh toán trong hạn giữ chưa chốt | COD như đơn thường; hạn giữ mặc định 10 phút, chỉnh theo món trong 5–30 phút (QĐ3) | G3 và FS15 bỏ "(còn mở)", ghi "COD; giữ 10 phút (5–30)". Trả trước (QR) là P2 |
+| 9 | 09 G9; 11 FS18 **(còn mở)** | Đăng nhập hay chỉ SĐT: chờ chủ shop | Chỉ SĐT, không OTP; giới hạn mỗi khách theo hồ sơ tìm bằng SĐT, thêm giới hạn theo IP. Rủi ro biết trước: nhập SĐT người khác để mua quá giới hạn — chấp nhận, xem lại sau đợt đầu (QĐ4; threat model M5 dòng FS18) | G9 và FS18 bỏ "(còn mở)", ghi quyết định và rủi ro chấp nhận |
+| 10 | 09 G8; 11 FS14 **(còn mở)** | Hàng chờ theo thứ tự: chưa | Chưa làm hàng chờ; bài thử tải ghi phân bố "thứ tự đến so với mua được" để xem lại sau đợt thật đầu tiên (QĐ5; `thu-tai-m5.md`) | G8 và FS14 bỏ "(còn mở)", ghi "chưa làm, xem lại sau đợt thật đầu tiên theo số đo" |
+| 11 | 04 mục 15 hoặc 11 (giới hạn tần suất của khóa dịch vụ) | Kế hoạch QĐ23: 1.200 yêu cầu/phút mỗi khóa | 1.200/phút không đủ cho một website chịu 1.000 lượt bấm/giây; production đặt `RATE_LIMITS_JSON` `web_key` 120.000/phút (Task 219, QĐ-219-8); mặc định trong mã giữ 1.200/phút | Ghi: "giới hạn theo khóa đặt theo số đo thử tải (mặc định 1.200/phút cho khóa thường; khóa của website chịu flash sale: 120.000/phút)" |
+| 12 | ADR-28 bảng "Đi đâu / Khi nào" | Chiến dịch, banner, bộ phối, góp ý, sinh nhật ở lại admin website tới sau ngày mở (P2) | Chủ shop 21/11: dời **hết** trước ngày mở; website chỉ gọi CRM; admin không sửa, tắt sau bước 7 của sổ đêm mở M7 (QĐ32, Task 450–468) | Cột "Khi nào" của mọi dòng: "trước ngày mở (M5)"; thêm dòng "Tắt admin: sau bước 7 của đêm mở (M7)" |
+| 13 | 04 mục 3 (module, bảng "Sở hữu") | Chưa có module `content` | Module `content` sở hữu banner trang chủ và bộ phối (Task 453); `promotion` thêm chiến dịch web và sinh nhật; `order` thêm `web_intake` (tạm dừng nhận đơn web), `fulfillment` thêm hãng trên web | Thêm module `content` vào danh sách và bảng "Sở hữu"; thêm các bảng mới vào cột sở hữu của module tương ứng |
+| 14 | 04 mục 12 (nguồn sự thật) | Chiến dịch, banner, bộ phối, góp ý, sinh nhật: website | Nguồn sự thật là CRM; website chỉ đọc qua `/api/v1/web/*` (bản sao cục bộ) | Sửa dòng tương ứng: "CRM" |
+| 15 | 05 (ERD) | Chưa có bảng Phần H | Bảng mới của Phần H kế hoạch M5: `promotion.web_campaigns`, `web_campaign_targets`, `birthday_settings`, `birthday_runs`, `birthday_gifts`; `ord.web_intake`; bảng của `content` (banner, bộ phối); góp ý (Task 461) | Thêm các bảng vào 05 theo migration 0520–0529 |
+| 16 | 11 ca KM04 | "P2, sau ngày mở" | Quản lý chiến dịch giảm giá trên CRM đã làm ở M5 (Task 452, `promotion/webcampaign*.go`) | KM04: đổi mốc sang M5 |
+| 17 | 09 G9 ("giới hạn mỗi khách tính theo hồ sơ khách") | Chưa nói hồ sơ nào khi khách đã gộp | Giới hạn khóa theo `customer_id` của hồ sơ đang giữ SĐT (`FindOrCreateForOrder`), không theo hồ sơ gốc: hai hồ sơ đã gộp, mỗi hồ sơ một SĐT, mua được 2 × giới hạn (review độc lập Task 221, phát hiện 5) | Chủ shop chọn: giữ (ghi rõ "theo hồ sơ giữ SĐT") hay đổi sang hồ sơ gốc (task sửa mã riêng) |
+
+## Sau khi duyệt
+
+Task sửa spec: sửa đúng các dòng được OK trong `04-kien-truc.md`, `05-du-lieu-erd.md`, `07-adr.md`, `09-cau-hoi-mo.md`,
+`11-kich-ban-kiem-thu.md`, ADR-18, ADR-28 của `apps/crm/docs/adr/`; ghi "(M5)" cạnh chỗ đổi như các bản trước của spec.

@@ -37,7 +37,7 @@ type modules struct {
 	M4 m4Parts
 	// M6 là phần chạy nền của báo cáo (wireM6, Task 228): lệnh chạy nền, việc chụp tồn và dọn, lịch.
 	M6 m6Parts
-	// M7 là việc nền phần khởi động cần kho tệp (wireM7, Task 260): nhập số đếm, nhập đơn dự phòng.
+	// M7 là phần chạy nền của phần khởi động cần kho tệp (wireM7, Task 260): việc nhập số đếm, lệnh nhập đơn dự phòng.
 	M7 m7Parts
 }
 
@@ -60,7 +60,7 @@ func newModules(cfg config.Config, d *db.DB, bus realtime.Bus, reg *metrics.Regi
 	out := modules{Events: evs, M3: m3, M4: m4, M6: wireM6(reporting.Deps{
 		DB: d, Files: fs, Bus: bus, Queue: queue.NewQueue(), Cfg: cfg, Metrics: reg, Now: time.Now,
 		Result: httpapi.ReportResultJSON, // kết quả lần chạy nền = JSON của GET báo cáo (Task 235)
-	}), M7: wireM7(d, fs)}
+	}), M7: wireM7(d, fs, evs, bus)}
 	consumers := m3.Consumers
 	for _, p := range parts {
 		consumers = append(consumers, p.Consumers...)

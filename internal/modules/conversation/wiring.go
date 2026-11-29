@@ -13,6 +13,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/presence"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/reminders"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/send"
+	"elimaz.com.vn/crm/internal/modules/conversation/internal/t2"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/templates"
 	"elimaz.com.vn/crm/internal/platform/commands"
 	"elimaz.com.vn/crm/internal/platform/queue"
@@ -27,7 +28,7 @@ type Deps = deps.Deps
 func areas(d Deps) []deps.Parts {
 	return []deps.Parts{
 		inbound.Parts(d), send.Parts(d), automation.Parts(d), live.Parts(d), assign.Parts(d), templates.Parts(d),
-		presence.Parts(d), reminders.Parts(d), calls.Parts(d), history.Parts(d),
+		presence.Parts(d), reminders.Parts(d), calls.Parts(d), history.Parts(d), t2.Parts(d),
 	}
 }
 

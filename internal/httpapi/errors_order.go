@@ -4,6 +4,7 @@ package httpapi
 // này và x-error-codes của openapi.yaml khi có mã mới; thứ tự kiểm giữa các vùng ở domainErrorMappers, errors.go).
 
 import (
+	"errors"
 	"net/http"
 
 	"elimaz.com.vn/crm/internal/modules/customer"
@@ -26,6 +27,7 @@ const (
 	codeTrafficSourceInactive   = "traffic_source_inactive"
 	codeReturnQtyExceeds        = "return_qty_exceeds"
 	codeReturnNotAllowed        = "return_not_allowed"
+	codeImportExists            = "import_exists"
 )
 
 // orderError đổi lỗi nghiệp vụ của lần tạo, đọc đơn (và khách tạo kèm) sang mã HTTP. OutOfStockError có thân riêng ở
@@ -61,5 +63,17 @@ func orderError(err error) (status int, code string, ok bool) {
 		{order.ErrSettingOutOfRange, http.StatusUnprocessableEntity, codeSettingOutOfRange},
 		// Task M2-15: tên nguồn đơn trùng (Q-T72-1: mã chung already_exists).
 		{order.ErrTrafficSourceNameTaken, http.StatusConflict, codeAlreadyExists},
+		// M7 (Task 268): tệp bảng tính dự phòng đã nhập; thân kèm existingId ở orderFallbackDetail.
+		{order.ErrFallbackImportExists, http.StatusConflict, codeImportExists},
 	})
+}
+
+// orderFallbackDetail: tệp bảng tính dự phòng đã nhập (409 import_exists, Task 268) kèm existingId để màn hình mở bản
+// nhập cũ.
+func orderFallbackDetail(err error) (errorBody, int, bool) {
+	if e, ok := errors.AsType[*order.FallbackImportExistsError](err); ok {
+		id := e.ExistingID.String()
+		return errorBody{Error: codeImportExists, ExistingID: &id}, http.StatusConflict, true
+	}
+	return errorBody{}, 0, false
 }
