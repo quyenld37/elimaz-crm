@@ -153,3 +153,18 @@ func TestExpireDraftsSchedule(t *testing.T) {
 		t.Errorf("đơn nháp sau việc nền: %s, hủy lúc %v, muốn %v", g.Status, g.CancelledAt, clock)
 	}
 }
+
+// Task 611: lịch hủy đơn nháp chạy một lần mỗi kỳ; lỗi thì dead ngay (cảnh báo dead:<kind>), không có lần chờ thử lại
+// nào dài hơn hạn sống 15 s để việc thành expired lặng lẽ.
+func TestExpireDraftsKind_FailureIsDeadNotExpired(t *testing.T) {
+	t.Parallel()
+	parts := order.Background(background.Deps{
+		Queue: queue.NewQueue(), Events: events.NewRegistry(),
+		Bus: &realtimetest.RecordingBus{}, Now: time.Now,
+	})
+	k := parts.Schedules[0].Kind
+	worst, err := k.WorstCaseToFinalAttempt()
+	if err != nil || k.Policy.MaxAttempts != 1 || worst != 0 {
+		t.Fatalf("%d lần, chờ %v, lỗi %v: muốn một lần, không chờ", k.Policy.MaxAttempts, worst, err)
+	}
+}
