@@ -17,7 +17,7 @@ const abandonTenantJob = `-- name: AbandonTenantJob :one
 UPDATE platform.jobs
 SET status = 'expired', finished_at = now()
 WHERE id = $1 AND tenant_id = $2 AND status IN ('dead', 'in_doubt')
-RETURNING id, kind, status, attempts, last_error, created_at
+RETURNING id, kind, status, attempts, last_error, created_at, finished_at
 `
 
 type AbandonTenantJobParams struct {
@@ -26,12 +26,13 @@ type AbandonTenantJobParams struct {
 }
 
 type AbandonTenantJobRow struct {
-	ID        uuid.UUID
-	Kind      string
-	Status    string
-	Attempts  int32
-	LastError pgtype.Text
-	CreatedAt time.Time
+	ID         uuid.UUID
+	Kind       string
+	Status     string
+	Attempts   int32
+	LastError  pgtype.Text
+	CreatedAt  time.Time
+	FinishedAt pgtype.Timestamptz
 }
 
 // Bỏ việc do người quyết: dead, in_doubt → expired.
@@ -45,6 +46,7 @@ func (q *Queries) AbandonTenantJob(ctx context.Context, arg AbandonTenantJobPara
 		&i.Attempts,
 		&i.LastError,
 		&i.CreatedAt,
+		&i.FinishedAt,
 	)
 	return i, err
 }
@@ -308,7 +310,7 @@ func (q *Queries) KillJob(ctx context.Context, arg KillJobParams) (int64, error)
 
 const listAttentionJobs = `-- name: ListAttentionJobs :many
 
-SELECT id, kind, status, attempts, last_error, created_at
+SELECT id, kind, status, attempts, last_error, created_at, finished_at
 FROM platform.jobs
 WHERE tenant_id = $1 AND status = ANY ($2::text[])
 ORDER BY created_at DESC, id DESC
@@ -322,12 +324,13 @@ type ListAttentionJobsParams struct {
 }
 
 type ListAttentionJobsRow struct {
-	ID        uuid.UUID
-	Kind      string
-	Status    string
-	Attempts  int32
-	LastError pgtype.Text
-	CreatedAt time.Time
+	ID         uuid.UUID
+	Kind       string
+	Status     string
+	Attempts   int32
+	LastError  pgtype.Text
+	CreatedAt  time.Time
+	FinishedAt pgtype.Timestamptz
 }
 
 // Quản lý việc qua API (Task 12, platform.jobs.manage). Bảng không RLS (Global Constraints): mọi câu lọc tường minh
@@ -348,6 +351,7 @@ func (q *Queries) ListAttentionJobs(ctx context.Context, arg ListAttentionJobsPa
 			&i.Attempts,
 			&i.LastError,
 			&i.CreatedAt,
+			&i.FinishedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -463,7 +467,7 @@ func (q *Queries) ListenJobs(ctx context.Context) error {
 }
 
 const lockTenantJob = `-- name: LockTenantJob :one
-SELECT id, kind, status, attempts, last_error, created_at
+SELECT id, kind, status, attempts, last_error, created_at, finished_at
 FROM platform.jobs
 WHERE id = $1 AND tenant_id = $2
 FOR UPDATE
@@ -475,12 +479,13 @@ type LockTenantJobParams struct {
 }
 
 type LockTenantJobRow struct {
-	ID        uuid.UUID
-	Kind      string
-	Status    string
-	Attempts  int32
-	LastError pgtype.Text
-	CreatedAt time.Time
+	ID         uuid.UUID
+	Kind       string
+	Status     string
+	Attempts   int32
+	LastError  pgtype.Text
+	CreatedAt  time.Time
+	FinishedAt pgtype.Timestamptz
 }
 
 // Khóa dòng việc của tenant trước khi đổi (thứ tự khóa ADR-46 ngoại lệ (c): jobs trước idempotency_keys).
@@ -494,6 +499,7 @@ func (q *Queries) LockTenantJob(ctx context.Context, arg LockTenantJobParams) (L
 		&i.Attempts,
 		&i.LastError,
 		&i.CreatedAt,
+		&i.FinishedAt,
 	)
 	return i, err
 }
@@ -552,7 +558,7 @@ UPDATE platform.jobs
 SET status = 'pending', attempts = 0, run_at = now(), expires_at = NULL, lease_until = NULL, locked_by = NULL,
     finished_at = NULL
 WHERE id = $1 AND tenant_id = $2 AND status IN ('dead', 'in_doubt', 'expired')
-RETURNING id, kind, status, attempts, last_error, created_at
+RETURNING id, kind, status, attempts, last_error, created_at, finished_at
 `
 
 type RequeueTenantJobParams struct {
@@ -561,12 +567,13 @@ type RequeueTenantJobParams struct {
 }
 
 type RequeueTenantJobRow struct {
-	ID        uuid.UUID
-	Kind      string
-	Status    string
-	Attempts  int32
-	LastError pgtype.Text
-	CreatedAt time.Time
+	ID         uuid.UUID
+	Kind       string
+	Status     string
+	Attempts   int32
+	LastError  pgtype.Text
+	CreatedAt  time.Time
+	FinishedAt pgtype.Timestamptz
 }
 
 // Chạy lại do người quyết: dead, in_doubt, expired → pending, chạy ngay, lượt về 0, bỏ hạn sống.
@@ -580,6 +587,7 @@ func (q *Queries) RequeueTenantJob(ctx context.Context, arg RequeueTenantJobPara
 		&i.Attempts,
 		&i.LastError,
 		&i.CreatedAt,
+		&i.FinishedAt,
 	)
 	return i, err
 }

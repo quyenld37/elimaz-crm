@@ -414,6 +414,10 @@ export type Job = {
     attempts: number;
     lastError?: string;
     createdAt: string;
+    /**
+     * Lúc việc vào trạng thái kết thúc hiện tại (hỏng, không chắc, đã bỏ); không có khi chưa kết thúc.
+     */
+    finishedAt?: string;
 };
 
 export type ProcessHealth = {

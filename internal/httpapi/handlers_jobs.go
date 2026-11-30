@@ -115,5 +115,8 @@ func jobOut(j queue.JobSummary) *gen.Job {
 	if j.LastError != "" {
 		out.LastError = gen.NewOptString(j.LastError)
 	}
+	if !j.FinishedAt.IsZero() {
+		out.FinishedAt = gen.NewOptDateTime(j.FinishedAt)
+	}
 	return out
 }
