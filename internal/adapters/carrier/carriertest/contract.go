@@ -85,6 +85,7 @@ func Run(t *testing.T, f Factory) {
 	t.Run("Labels", s.labels)
 	t.Run("UpdateAddress", s.updateAddress)
 	t.Run("Redeliver", s.redeliver)
+	t.Run("AddressFee", s.addressFee)
 	t.Run("Locations", s.locations)
 	t.Run("Statement", s.statement)
 }
@@ -101,7 +102,7 @@ func (s *suite) consistent(t *testing.T) {
 	if (c.Inspection || c.DeclaredValue || c.FeeOnRefuse) && !c.Quote && !c.Create {
 		t.Error("khả năng tùy chọn giao khai true mà không báo phí, không tạo kiện")
 	}
-	if (c.Cancel || c.Track || c.Labels || c.UpdateAddress || c.Redeliver) && !c.Create {
+	if (c.Cancel || c.Track || c.Labels || c.UpdateAddress || c.Redeliver || c.AddressFee) && !c.Create {
 		t.Error("khả năng thao tác trên vận đơn khai true mà Create false")
 	}
 }
@@ -610,6 +611,22 @@ func (s *suite) redeliver(t *testing.T) {
 	noPhone(t, "Redeliver", res, err)
 	if supported(t, "Redeliver", "Redeliver", err) && !validUpdate(res) {
 		t.Errorf("Redeliver = %q", res)
+	}
+}
+
+// addressFee: hãng ước tính phí đổi địa chỉ (Task 624) → phí không âm; không → ErrNotSupported.
+func (s *suite) addressFee(t *testing.T) {
+	a, acc := s.f.Adapter, s.f.Account
+	if !s.caps.AddressFee {
+		_, err := a.EstimateAddressFee(ctx(t), acc, "X1", sampleTo())
+		unsupported(t, "AddressFee", "EstimateAddressFee", err)
+		return
+	}
+	s.reset(t, "AddressFee")
+	_, tracking := s.mustCreate(t)
+	fee, err := a.EstimateAddressFee(ctx(t), acc, tracking, sampleTo())
+	if supported(t, "AddressFee", "EstimateAddressFee", err) && (fee.ShippingFee < 0 || fee.AdjustmentFee < 0) {
+		t.Errorf("EstimateAddressFee = %+v", fee)
 	}
 }
 

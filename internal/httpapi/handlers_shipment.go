@@ -166,6 +166,7 @@ func shipmentViewOut(v fulfillment.ShipmentView) *gen.Shipment {
 	setMoney(&out.FeeActual, v.FeeActual)
 	setMoney(&out.ReturnFeeActual, v.ReturnFeeActual)
 	out.ReturnRequestable = gen.NewOptBool(v.ReturnRequestable)
+	out.AddressFeePreview = gen.NewOptBool(v.AddressFeePreview)
 	if v.ReturnRequest != "" {
 		out.ReturnRequest = gen.NewOptShipmentReturnRequest(gen.ShipmentReturnRequest(v.ReturnRequest))
 	}

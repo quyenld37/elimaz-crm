@@ -29,12 +29,23 @@ import (
 // (ResolveAddressChange). Quyết định thuần: internal/address. Lệnh sửa địa chỉ cần hàm ghi audit (fulfillment không nhập
 // identity) nên không nối qua addressHandlers mà qua Module.AddressCommand (cmd/crm truyền hàm ghi).
 
-func (*Module) addressHandlers() []commands.Handler       { return nil }
+// addressHandlers: lệnh xem trước phí đổi địa chỉ (Task 624).
+func (m *Module) addressHandlers() []commands.Handler {
+	if m.d.DB == nil {
+		return nil
+	}
+	return []commands.Handler{NewAddressFeeCommand(m.Service)}
+}
+
 func (*Module) addressInbound() []webhooks.InboundHandler { return nil }
 func (*Module) addressSources() []webhooks.Source         { return nil }
 func (*Module) addressConsumers() []events.Consumer       { return nil }
 func (*Module) addressSchedules() []schedules.Schedule    { return nil }
-func (*Module) addressCleanups() []schedules.CleanupFunc  { return nil }
+
+// addressCleanups: dọn lần xem trước phí đổi địa chỉ quá 1 ngày (Task 624).
+func (*Module) addressCleanups() []schedules.CleanupFunc {
+	return []schedules.CleanupFunc{cleanupAddressFees}
+}
 
 // Lỗi của đổi địa chỉ.
 var (

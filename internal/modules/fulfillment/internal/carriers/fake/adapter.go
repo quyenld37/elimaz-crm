@@ -77,6 +77,21 @@ const (
 	ReturnModeTimeoutAfterSend = "timeout_after_send"
 )
 
+// Chế độ ước tính phí đổi địa chỉ của hãng giả (SetAddressFeeMode; Task 624). Rỗng (mặc định): hãng không ước tính.
+const (
+	// AddressFeeModeOK: trả AddressFeeShipping, AddressFeeAdjust.
+	AddressFeeModeOK = "ok"
+	// AddressFeeModeRejected: hãng từ chối (CarrierError rejected, mã fake_location).
+	AddressFeeModeRejected = "rejected"
+	// AddressFeeModeRateLimited: hãng báo quá tải, chờ 1 s (CarrierError rate_limited).
+	AddressFeeModeRateLimited = "rate_limited"
+	// AddressFeeModeTimeout: quá giờ (lỗi không rõ).
+	AddressFeeModeTimeout = "timeout"
+	// AddressFeeShipping, AddressFeeAdjust là phí mà chế độ ok trả.
+	AddressFeeShipping = 32000
+	AddressFeeAdjust   = 15000
+)
+
 // Phí cố định của mỗi kiện.
 const fee = 25000
 
@@ -101,6 +116,8 @@ type Carrier struct {
 	inconclusive bool
 	updateMode   string
 	returnMode   string
+	feeMode      string
+	feeTo        []fulfillment.Address
 	updated      map[string]fulfillment.Address
 	createHook   func()
 	calls        map[string]int
@@ -254,7 +271,7 @@ func (c *Carrier) Capabilities() fulfillment.Capabilities {
 	defer c.mu.Unlock()
 	return fulfillment.Capabilities{
 		Create: true, LookupByRef: true, Cancel: !c.noCancel, CancelIdempotent: c.idempotent, UpdateAddress: c.updateMode != "",
-		ReturnToSender: c.returnMode != "",
+		ReturnToSender: c.returnMode != "", AddressFee: c.feeMode != "",
 	}
 }
 
@@ -377,6 +394,45 @@ func (c *Carrier) UpdateAddress(_ context.Context, _ fulfillment.Account, tracki
 		return "", errTimeout
 	}
 	return fulfillment.UpdateDone, nil
+}
+
+// SetAddressFeeMode đặt chế độ ước tính phí đổi địa chỉ (AddressFeeMode*; rỗng: Capabilities.AddressFee false).
+func (c *Carrier) SetAddressFeeMode(m string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.feeMode = m
+}
+
+// AddressFeeCalls trả các địa chỉ đã hỏi ước tính phí, theo thứ tự.
+func (c *Carrier) AddressFeeCalls() []fulfillment.Address {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]fulfillment.Address(nil), c.feeTo...)
+}
+
+// EstimateAddressFee ước tính phí đổi địa chỉ của kiện tracking theo chế độ (ghi địa chỉ đã hỏi): rỗng →
+// ErrNotSupported; không có kiện → ErrRejected; ok → AddressFeeShipping, AddressFeeAdjust; rejected, rate_limited,
+// timeout → lỗi tương ứng.
+func (c *Carrier) EstimateAddressFee(_ context.Context, _ fulfillment.Account, tracking string, to fulfillment.Address,
+) (fulfillment.AddressFee, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.calls["address_fee"]++
+	c.feeTo = append(c.feeTo, to)
+	_, ok := c.byTracking[tracking]
+	switch {
+	case c.feeMode == "":
+		return fulfillment.AddressFee{}, fulfillment.ErrNotSupported
+	case !ok:
+		return fulfillment.AddressFee{}, fulfillment.ErrRejected
+	case c.feeMode == AddressFeeModeRejected:
+		return fulfillment.AddressFee{}, &fulfillment.CarrierError{Class: fulfillment.ClassRejected, Code: "fake_location"}
+	case c.feeMode == AddressFeeModeRateLimited:
+		return fulfillment.AddressFee{}, &fulfillment.CarrierError{Class: fulfillment.ClassRateLimited, RetryAfter: time.Second}
+	case c.feeMode == AddressFeeModeTimeout:
+		return fulfillment.AddressFee{}, errTimeout
+	}
+	return fulfillment.AddressFee{ShippingFee: AddressFeeShipping, AdjustmentFee: AddressFeeAdjust}, nil
 }
 
 // SetReturnMode đặt chế độ hoàn hàng (ReturnMode*; rỗng: Capabilities.ReturnToSender false).

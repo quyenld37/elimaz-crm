@@ -386,6 +386,7 @@ func domainErrorSnapshot() []snapshotCase {
 		{"fulfillment.ErrTrackingCodeConflict", fulfillment.ErrTrackingCodeConflict, http.StatusConflict, "tracking_code_conflict"},
 		{"fulfillment.ErrShipmentNotCancellable", fulfillment.ErrShipmentNotCancellable, http.StatusConflict, "shipment_not_cancellable"},
 		{"fulfillment.ErrReturnNotAllowed", fulfillment.ErrReturnNotAllowed, http.StatusConflict, "shipment_return_not_allowed"},
+		{"fulfillment.ErrAddressFeeNotAvailable", fulfillment.ErrAddressFeeNotAvailable, http.StatusConflict, "address_fee_not_available"},
 		{"fulfillment.ErrReturnRequested", fulfillment.ErrReturnRequested, http.StatusConflict, "shipment_return_requested"},
 		{"fulfillment.ErrPartialNotAllowed", fulfillment.ErrPartialNotAllowed, http.StatusConflict, "invalid_transition"},
 		{"fulfillment.ErrPartialQty", fulfillment.ErrPartialQty, http.StatusUnprocessableEntity, "qty_mismatch"},

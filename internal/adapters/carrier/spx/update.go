@@ -130,16 +130,48 @@ type trackingSearchBody struct {
 	TrackingNos []string `json:"tracking_no_list"`
 }
 
-// updateOrder là order của thân 1.11: tracking_no, order_id và đủ năm nhóm (không có *_address_version, vas_info:
-// tài liệu 1.11 không có các trường đó).
+// Nhóm gửi đi của 1.11 khác nhóm đọc 1.3 ở ba chỗ (gọi thật 30/11, tài liệu 1.11 không ghi): sender_info,
+// deliver_info có *_address_version = 2 (thiếu → SPX coi là địa chỉ 3 cấp, 11001 "sender district can not be null or
+// empty"); fulfillment_info bỏ pickup_time, pickup_time_range_id khi rỗng hay 0 (đơn drop off: 1.3 trả 0, gửi lại 0 →
+// 13401 "value '0' must be greater than '0'").
+type (
+	updateSender struct {
+		detailSender
+		Version int `json:"sender_address_version"`
+	}
+	updateDeliver struct {
+		detailDeliver
+		Version int `json:"deliver_address_version"`
+	}
+	// updateFulfillment: hai trường giờ lấy ở cấp ngoài cùng tên JSON che trường của detailFulfillment nhúng (luật
+	// encoding/json: trường nông hơn thắng), thêm omitempty.
+	updateFulfillment struct {
+		detailFulfillment
+		PickupTime    json.Number `json:"pickup_time,omitempty"`
+		PickupRangeID json.Number `json:"pickup_time_range_id,omitempty"`
+	}
+)
+
+// updateOrder là order của thân 1.11: tracking_no, order_id và đủ năm nhóm (không có vas_info: tài liệu 1.11 không có).
 type updateOrder struct {
 	TrackingNo  string            `json:"tracking_no"`
 	OrderID     string            `json:"order_id"`
 	BaseInfo    detailBase        `json:"base_info"`
-	SenderInfo  detailSender      `json:"sender_info"`
-	Fulfillment detailFulfillment `json:"fulfillment_info"`
-	DeliverInfo detailDeliver     `json:"deliver_info"`
+	SenderInfo  updateSender      `json:"sender_info"`
+	Fulfillment updateFulfillment `json:"fulfillment_info"`
+	DeliverInfo updateDeliver     `json:"deliver_info"`
 	ParcelInfo  detailParcel      `json:"parcel_info"`
+}
+
+// sendFulfillment là fulfillment_info gửi lại ở 1.11: nguyên giá trị 1.3, trừ giờ lấy rỗng hay 0 thì bỏ.
+func sendFulfillment(f detailFulfillment) updateFulfillment {
+	unset := func(n json.Number) json.Number {
+		if v := strings.TrimSpace(n.String()); v == "" || v == "0" {
+			return ""
+		}
+		return n
+	}
+	return updateFulfillment{detailFulfillment: f, PickupTime: unset(f.PickupTime), PickupRangeID: unset(f.PickupRangeID)}
 }
 
 type updateBody struct {
@@ -210,7 +242,7 @@ func wrapUpdate(err error) error {
 func updatedOrder(cur orderDetail, state, city, newPhone string, to fulfillment.Address) (updateOrder, bool, error) {
 	d := cur.DeliverInfo
 	line, name := strings.TrimSpace(to.Line), cmp.Or(strings.TrimSpace(to.Name), d.Name)
-	addrChanged := strings.TrimSpace(d.State) != state || strings.TrimSpace(d.City) != city ||
+	addrChanged := !sameState(d.State, state) || strings.TrimSpace(d.City) != city || // 1.3 trả tên tỉnh đầy đủ
 		strings.TrimSpace(d.Detail) != line
 	nameChanged := strings.TrimSpace(d.Name) != name
 	oldPhone, oldErr := phone9(logging.Phone(d.Phone), "người nhận")
@@ -243,8 +275,10 @@ func updatedOrder(cur orderDetail, state, city, newPhone string, to fulfillment.
 		return updateOrder{}, false, err
 	}
 	o := updateOrder{
-		TrackingNo: cur.TrackingNo, OrderID: cur.OrderID, BaseInfo: cur.BaseInfo, SenderInfo: cur.SenderInfo,
-		Fulfillment: cur.Fulfillment, DeliverInfo: d, ParcelInfo: cur.ParcelInfo,
+		TrackingNo: cur.TrackingNo, OrderID: cur.OrderID, BaseInfo: cur.BaseInfo,
+		SenderInfo:  updateSender{detailSender: cur.SenderInfo, Version: addressVersion},
+		Fulfillment: sendFulfillment(cur.Fulfillment),
+		DeliverInfo: updateDeliver{detailDeliver: d, Version: addressVersion}, ParcelInfo: cur.ParcelInfo,
 	}
 	o.SenderInfo.Phone = sp
 	if o.ParcelInfo.Items == nil {
@@ -252,7 +286,9 @@ func updatedOrder(cur orderDetail, state, city, newPhone string, to fulfillment.
 	}
 	if addrChanged {
 		// Địa chỉ 2 cấp (tỉnh + phường): không có quận; mã bưu chính, tọa độ cũ không còn đúng nơi mới.
-		o.DeliverInfo.State, o.DeliverInfo.City, o.DeliverInfo.Detail = state, city, line
+		// Tỉnh: tên SPX đang lưu ở 1.3 khi trùng (tên đầy đủ), không thì tên tệp địa chỉ (QĐ-624-3).
+		o.DeliverInfo.State = stateName(state, d.State, cur.SenderInfo.State)
+		o.DeliverInfo.City, o.DeliverInfo.Detail = city, line
 		o.DeliverInfo.District, o.DeliverInfo.PostCode, o.DeliverInfo.Longitude, o.DeliverInfo.Latitude = "", "", "", ""
 	}
 	o.DeliverInfo.Name, o.DeliverInfo.Phone = name, newPhone

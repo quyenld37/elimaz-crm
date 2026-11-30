@@ -80,9 +80,10 @@ func checkM3Parts(t *testing.T, cfg config.Config, commands []string, source str
 		(source != "" && (p.Sources[0].Key() != source || p.Inbound[0].Source() != source)) {
 		t.Errorf("nguồn %d, handler vào %d, mong nguồn %q", len(p.Sources), len(p.Inbound), source)
 	}
-	// Dọn: một hàm của vùng quotes (báo phí quá 7 ngày, Task M3-13); chưa vùng nào có lịch.
-	if len(p.Schedules) != 0 || len(p.Cleanups) != 1 {
-		t.Errorf("lịch, dọn: %d %d, mong 0 1", len(p.Schedules), len(p.Cleanups))
+	// Dọn: vùng quotes (báo phí quá 7 ngày, Task M3-13) và vùng address (xem trước phí đổi địa chỉ quá 1 ngày, Task
+	// 624); chưa vùng nào có lịch.
+	if len(p.Schedules) != 0 || len(p.Cleanups) != 2 {
+		t.Errorf("lịch, dọn: %d %d, mong 0 2", len(p.Schedules), len(p.Cleanups))
 	}
 }
 

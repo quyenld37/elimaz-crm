@@ -786,7 +786,8 @@ trường thử của hãng (tích hợp tạm dừng, CS-21/11-1; production h�
 Lệnh ra ngoài của M3 (`fulfillment.create_shipment`, `command.shipment.cancel`, `command.shipment.update_address`,
 `command.shipment.redeliver`, `command.shipment.return` (Task 622; dead/in_doubt đã tự ghi "Cần xem" `return_request_failed`),
 `fulfillment.refresh_status`, `command.carrier.locations`) dùng chung `in-doubt:<kind>`, `dead:<kind>`
-của M0.
+của M0. `command.shipment.address_fee` (Task 624, xem trước phí đổi địa chỉ SPX 2.3) chỉ đọc ở hãng: lỗi, hết hạn
+đã tự ghi kết quả `error` vào lần ước tính (nhân viên chọn lại địa chỉ để hỏi lại); không cần xử lý tay.
 
 ### Tự gửi hãng: cảnh báo, nút tắt (Task 580–584)
 

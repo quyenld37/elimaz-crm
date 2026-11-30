@@ -23,6 +23,14 @@ type Capabilities struct {
 	Locations, Statement, Inspection, DeclaredValue, FeeOnRefuse bool
 	// ReturnToSender: hãng nhận yêu cầu hoàn hàng về shop qua API (Task 622, SPX 1.12 operation 1).
 	ReturnToSender bool
+	// AddressFee: hãng ước tính phí khi đổi nơi nhận của vận đơn đã tạo (Task 624, SPX 2.3).
+	AddressFee bool
+}
+
+// AddressFee là phí hãng ước tính khi đổi nơi nhận của một vận đơn đã có ở hãng (Task 624, SPX 2.3): ShippingFee là
+// phí ship theo địa chỉ mới, AdjustmentFee là phí đổi địa chỉ (đồng, ≥ 0).
+type AddressFee struct {
+	ShippingFee, AdjustmentFee int64
 }
 
 // Address là địa chỉ theo mã địa giới của CRM; adapter tự đổi sang mã hãng qua LocationMap.

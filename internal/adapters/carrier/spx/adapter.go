@@ -96,5 +96,6 @@ func (*Adapter) Capabilities() fulfillment.Capabilities {
 	}
 	c.UpdateAddress, c.Redeliver = true, true // Task 618: 1.11, 1.12 operation 2
 	c.ReturnToSender = true                   // Task 622: 1.12 operation 1 (return)
+	c.AddressFee = true                       // Task 624: 2.3 ước tính phí đổi địa chỉ
 	return c
 }

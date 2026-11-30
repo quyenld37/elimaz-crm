@@ -21,6 +21,7 @@ const (
 	codeShipmentNotCancellable    = "shipment_not_cancellable"
 	codeShipmentReturnNotAllowed  = "shipment_return_not_allowed"
 	codeShipmentReturnRequested   = "shipment_return_requested"
+	codeAddressFeeNotAvailable    = "address_fee_not_available"
 	codeTrackingCodeConflict      = "tracking_code_conflict"
 	codeCarrierNotOnWeb           = "carrier_not_on_web"
 	codeLastWebCarrier            = "last_web_carrier"
@@ -56,6 +57,7 @@ func fulfillmentError(err error) (status int, code string, ok bool) {
 		// Gửi hãng (M3, Task M3-12).
 		{fulfillment.ErrQuoteStale, http.StatusConflict, codeQuoteStale},
 		{fulfillment.ErrAddressUnmapped, http.StatusUnprocessableEntity, codeAddressUnmapped},
+		{fulfillment.ErrAddressFeeNotAvailable, http.StatusConflict, codeAddressFeeNotAvailable}, // Task 624
 		{fulfillment.ErrCreateInProgress, http.StatusConflict, codeCreateInProgress},
 		{fulfillment.ErrShipInvalid, http.StatusBadRequest, codeInvalidInput},
 		{fulfillment.ErrTrackingCodeConflict, http.StatusConflict, codeTrackingCodeConflict},

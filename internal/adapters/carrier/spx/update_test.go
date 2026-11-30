@@ -68,8 +68,8 @@ func created(t *testing.T, e *env, code string) string {
 
 // Trước khi lấy hàng (1001): UpdateAddress đọc đủ đơn bằng 1.3 (tracking_no_list), gửi 1.11 v2 với MỌI trường bắt
 // buộc lấy từ 1.3, chỉ thay phần giao hàng (tỉnh/phường tên SPX, district rỗng vì địa chỉ 2 cấp, địa chỉ chi tiết,
-// SĐT dạng 9 số của 1.11); tiền COD, bảo hiểm, cách lấy hàng, khung lấy hàng giữ đúng giá trị SPX trả; không gửi
-// trường ngoài tài liệu 1.11 (*_address_version, vas_info). Kết quả UpdateDone; 1.3 sau đó thấy địa chỉ mới.
+// SĐT dạng 9 số của 1.11); tiền COD, bảo hiểm, cách lấy hàng, khung lấy hàng giữ đúng giá trị SPX trả; gửi
+// *_address_version = 2 (gọi thật 30/11), không gửi vas_info. Kết quả UpdateDone; 1.3 sau đó thấy địa chỉ mới.
 func TestUpdateAddressBeforePickup(t *testing.T) {
 	e := newEnv(t)
 	tracking := created(t, e, "E261130UPD001")
@@ -107,7 +107,7 @@ func checkUpdateBody(t *testing.T, e *env, tracking string) {
 	}
 	checkMandatory(t, g)
 	d, f, p, s := g["deliver_info"], g["fulfillment_info"], g["parcel_info"], g["sender_info"]
-	if d["deliver_state"] != "Hà Nội" || d["deliver_city"] != "Phường Ba Đình" || d["deliver_district"] != "" ||
+	if d["deliver_state"] != "Thành phố Hà Nội" || d["deliver_city"] != "Phường Ba Đình" || d["deliver_district"] != "" ||
 		d["deliver_detail_address"] != "99 Trần Hưng Đạo" || d["deliver_phone"] != "987000111" || d["deliver_name"] != "Khách Thử" ||
 		d["deliver_instruction"] != "Gọi trước" {
 		t.Errorf("deliver_info = %v", d)
@@ -119,15 +119,12 @@ func checkUpdateBody(t *testing.T, e *env, tracking string) {
 	if p["express_insured_value"] != 630000.0 || p["parcel_weight"] != 0.9 || p["parcel_item_name"] != "Thời trang" {
 		t.Errorf("parcel_info = %v", p)
 	}
-	if s["sender_phone"] != "912345678" || s["sender_state"] != "Hà Nội" || s["sender_city"] != "Phường Hoàn Kiếm" {
+	if s["sender_phone"] != "912345678" || s["sender_state"] != "Thành phố Hà Nội" || s["sender_city"] != "Phường Hoàn Kiếm" {
 		t.Errorf("sender_info = %v", s)
 	}
-	for _, grp := range []string{"sender_info", "deliver_info"} {
-		for k := range g[grp] {
-			if strings.HasSuffix(k, "_address_version") {
-				t.Errorf("1.11 không có trường %s.%s", grp, k)
-			}
-		}
+	// Gọi thật 30/11 (tài liệu 1.11 không ghi): thiếu *_address_version → 11001 "sender district can not be null".
+	if s["sender_address_version"] != 2.0 || d["deliver_address_version"] != 2.0 {
+		t.Errorf("1.11 phải gửi *_address_version = 2: sender %v, deliver %v", s["sender_address_version"], d["deliver_address_version"])
 	}
 	if _, ok := b.Order["vas_info"]; ok {
 		t.Error("1.11 không có vas_info")
@@ -142,6 +139,39 @@ func checkMandatory(t *testing.T, g map[string]map[string]any) {
 				t.Errorf("1.11 thiếu %s.%s (thiếu bị SPX ghi đè 0)", grp, f)
 			}
 		}
+	}
+}
+
+// Đơn drop off (collect_type 2): 1.3 thật trả pickup_time 0, pickup_time_range_id 0; gửi lại 0 → SPX 13401 "value '0'
+// must be greater than '0'" (gọi thật 30/11). UpdateAddress bỏ hai trường đó, vẫn gửi *_address_version = 2 → UpdateDone.
+func TestUpdateAddressDropOff(t *testing.T) {
+	e := newEnv(t)
+	r := createReq(e, "E261130UPD006")
+	r.Options.Pickup = false
+	res, err := e.ad.CreateShipment(ctx(t), e.acc, r)
+	if err != nil {
+		t.Fatalf("tạo: %v", err)
+	}
+	if got := e.srv.Detail(res.TrackingCode, "fulfillment_info", "pickup_time"); got != 0.0 {
+		t.Fatalf("máy giả: 1.3 của đơn drop off phải trả pickup_time 0, được %v", got)
+	}
+	up, err := e.ad.UpdateAddress(ctx(t), e.acc, res.TrackingCode, newAddress())
+	if err != nil || up != fulfillment.UpdateDone {
+		t.Fatalf("UpdateAddress drop off = %q %v", up, err)
+	}
+	_, g := lastUpdate(t, e)
+	f := g["fulfillment_info"]
+	for _, k := range []string{"pickup_time", "pickup_time_range_id"} {
+		if v, ok := f[k]; ok {
+			t.Errorf("đơn drop off không được gửi %s (= %v)", k, v)
+		}
+	}
+	if f["collect_type"] != 2.0 || g["sender_info"]["sender_address_version"] != 2.0 ||
+		g["deliver_info"]["deliver_address_version"] != 2.0 {
+		t.Errorf("thân 1.11 drop off: fulfillment %v, sender %v, deliver %v", f, g["sender_info"], g["deliver_info"])
+	}
+	if got := e.srv.Detail(res.TrackingCode, "deliver_info", "deliver_detail_address"); got != "99 Trần Hưng Đạo" {
+		t.Errorf("máy giả sau khi sửa: %v", got)
 	}
 }
 
@@ -168,7 +198,7 @@ func TestUpdateAddressAfterPickup(t *testing.T) {
 		t.Fatalf("chỉ đổi SĐT sau khi lấy: %q %v", res, err)
 	}
 	_, g := lastUpdate(t, e)
-	if d := g["deliver_info"]; d["deliver_phone"] != "987000222" || d["deliver_state"] != "Hồ Chí Minh" ||
+	if d := g["deliver_info"]; d["deliver_phone"] != "987000222" || d["deliver_state"] != "Thành phố Hồ Chí Minh" ||
 		d["deliver_city"] != "Phường Sài Gòn" || d["deliver_detail_address"] != "5 Lê Lợi" {
 		t.Errorf("chỉ đổi SĐT: deliver_info = %v", d)
 	}

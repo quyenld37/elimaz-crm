@@ -409,6 +409,10 @@ type FlashSaleLiveRes interface {
 	flashSaleLiveRes()
 }
 
+type GetAddressFeeEstimateRes interface {
+	getAddressFeeEstimateRes()
+}
+
 type GetAttachmentUrlRes interface {
 	getAttachmentUrlRes()
 }
@@ -1211,6 +1215,10 @@ type ReplyToCommentRes interface {
 
 type RequestAddressChangeRes interface {
 	requestAddressChangeRes()
+}
+
+type RequestAddressFeeEstimateRes interface {
+	requestAddressFeeEstimateRes()
 }
 
 type RequestShipmentReturnRes interface {
