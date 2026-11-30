@@ -87,9 +87,11 @@ func TestM3ListPlans_Large(t *testing.T) {
 }
 
 // Task 613 (việc sau của Task 139: "Lệch đối soát" vẫn 190–800 ms): nhánh "phần còn mở" của ListDiscrepancies chỉ đọc
-// số dư của vận đơn đã có lần trả (cờ has_remitted của cash.cod_open_holdings, index một phần), không duyệt mọi vận đơn
-// hãng còn giữ tiền (~10% vận đơn đã giao, phần lớn chưa trả lần nào) để tìm vài vận đơn trả thiếu. Dữ liệu vừa: 20.000
-// đơn, 5 bảng kê; 3 vận đơn còn giữ tiền được trả một phần → đúng 3 mục "phần còn mở".
+// số dư của vận đơn đã có lần trả, không duyệt mọi vận đơn hãng còn giữ tiền (~10% vận đơn đã giao, phần lớn chưa trả
+// lần nào) để tìm vài vận đơn trả thiếu. Task 627: index một phần has_remitted không đủ — trên bảng số dư nhỏ PostgreSQL
+// có lúc chọn Seq Scan cả cash.cod_open_holdings (đọc 1.021 dòng, test đỏ chập chờn); nay nhánh đọc bảng riêng
+// cash.cod_open_remainders (chỉ vận đơn đã có lần trả), mọi kế hoạch đều chỉ đọc các dòng đó. Dữ liệu vừa: 20.000 đơn, 5
+// bảng kê; 3 vận đơn còn giữ tiền được trả một phần → đúng 3 mục "phần còn mở".
 func TestListDiscrepancies_OpenRemainderReadsFlagged(t *testing.T) {
 	st := testkit.OpenStaff(t)
 	tenant := st.Tenant(t, "A")
@@ -109,15 +111,15 @@ func TestListDiscrepancies_OpenRemainderReadsFlagged(t *testing.T) {
 			FROM t CROSS JOIN LATERAL (VALUES ('carrier_holding', -1000::bigint), ('shop_received', 1000::bigint)) AS l(account, amount)`)
 		return err //nolint:wrapcheck // test
 	})
-	if _, err := st.Owner.Pool.Exec(t.Context(), "ANALYZE cash.cod_open_holdings, cash.cod_transfers"); err != nil {
+	if _, err := st.Owner.Pool.Exec(t.Context(), "ANALYZE cash.cod_open_holdings, cash.cod_open_remainders, cash.cod_transfers"); err != nil {
 		t.Fatal(err)
 	}
 	requireOpenRemainderReadsFlagged(t, st, tenant, seed.Own(), 3)
 }
 
 // requireOpenRemainderReadsFlagged chạy EXPLAIN ANALYZE của listDiscrepancies (trang đầu, 51 mục) bằng crm_app và đòi:
-// số dòng nhánh "phần còn mở" đọc từ cash.cod_open_holdings (bí danh b; cả dòng bị lọc bỏ) ≤ 51, và số mục phần còn mở
-// trả về đúng wantOpen.
+// nhánh "phần còn mở" (bí danh b) đọc bảng cash.cod_open_remainders, không đọc cash.cod_open_holdings; số dòng nhánh đó
+// đọc (cả dòng bị lọc bỏ) ≤ 51; số mục phần còn mở trả về đúng wantOpen. Lượt đỏ in kế hoạch để thấy nút đọc thừa.
 func requireOpenRemainderReadsFlagged(t *testing.T, st *testkit.Staff, tenant, seller uuid.UUID, wantOpen int) {
 	t.Helper()
 	sql := testkit.StoreQuery(t, "internal/store/lists.sql.go", "listDiscrepancies")
@@ -139,14 +141,21 @@ func requireOpenRemainderReadsFlagged(t *testing.T, st *testkit.Staff, tenant, s
 	if err := json.Unmarshal(raw, &plans); err != nil {
 		t.Fatal(err)
 	}
-	read := 0.0
+	read, remainders := 0.0, 0
+	var holdings []string
 	var walk func(n map[string]any)
 	walk = func(n map[string]any) {
-		if n["Relation Name"] == "cod_open_holdings" && n["Alias"] == "b" {
+		if n["Alias"] == "b" {
 			rows, _ := n["Actual Rows"].(float64)
 			removed, _ := n["Rows Removed by Filter"].(float64)
 			loops, _ := n["Actual Loops"].(float64)
 			read += (rows + removed) * loops
+			switch n["Relation Name"] {
+			case "cod_open_remainders":
+				remainders++
+			case "cod_open_holdings":
+				holdings = append(holdings, n["Node Type"].(string)) //nolint:forcetypeassert // EXPLAIN luôn có Node Type
+			}
 		}
 		children, _ := n["Plans"].([]any)
 		for _, c := range children {
@@ -158,8 +167,13 @@ func requireOpenRemainderReadsFlagged(t *testing.T, st *testkit.Staff, tenant, s
 	for _, p := range plans {
 		walk(p.Plan)
 	}
+	if remainders == 0 || len(holdings) > 0 {
+		t.Errorf("nhánh phần còn mở đọc cash.cod_open_holdings (%v), %d nút cash.cod_open_remainders; muốn chỉ đọc "+
+			"cod_open_remainders; kế hoạch:\n%s", holdings, remainders, raw)
+	}
 	if read > 51 {
-		t.Errorf("nhánh phần còn mở đọc %.0f dòng số dư hãng giữ, muốn ≤ 51 (chỉ vận đơn đã có lần trả)", read)
+		t.Errorf("nhánh phần còn mở đọc %.0f dòng số dư hãng giữ, muốn ≤ 51 (chỉ vận đơn đã có lần trả); kế hoạch:\n%s",
+			read, raw)
 	}
 	if open != wantOpen {
 		t.Errorf("%d mục phần còn mở, muốn %d", open, wantOpen)
@@ -223,7 +237,7 @@ func seedM3Money(t *testing.T, st *testkit.Staff, tenant uuid.UUID, statements i
 	}
 	for _, tbl := range []string{
 		"cash.cod_transfers", "cash.cod_ledger_entries", "cash.cod_statements", "cash.cod_statement_lines",
-		"cash.cod_open_holdings", "fulfillment.callback_tasks", "fulfillment.shipments", "ord.orders",
+		"cash.cod_open_holdings", "cash.cod_open_remainders", "fulfillment.callback_tasks", "fulfillment.shipments", "ord.orders",
 	} {
 		if _, err := st.Owner.Pool.Exec(t.Context(), "ANALYZE "+tbl); err != nil {
 			t.Fatal(err)
