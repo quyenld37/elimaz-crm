@@ -323,7 +323,18 @@ Package datadeletion là callback xóa dữ liệu của Meta (kế hoạch M4, 
 **Khi nào không dùng:** Chỉ cho yêu cầu xóa dữ liệu do nhà cung cấp gửi tới (callback xóa của Meta, Task 179): không dùng để xóa dữ liệu khách theo yêu cầu của khách (việc của module customer, Q30). Không đọc, ghi platform.data_deletion_requests ở gói khác; module thêm phần xóa bằng một Deleter truyền vào NewProcessor ở cmd/crm (chạy lại được, không gọi mạng, chỉ xóa trong tenant của tx). Không lưu hay log mã người dùng gốc: chỉ UserRefHash.
 
 ```go
+func EraseEach(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, area string, audit ErasureAudit,
+	erase func(id uuid.UUID) (counts map[string]int64, ok bool, err error),
+) (int64, error)
+func MarkFilesDeleted(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (int64, error)
+func TenantOf(ctx context.Context, tx pgx.Tx) (uuid.UUID, error)
 func UserRefHash(id string) string
+func WithErasure(ctx context.Context, tx pgx.Tx, fn func() error) error
+type CustomerErasure struct {
+	TenantID, CustomerID uuid.UUID
+	Area                 string
+	Counts               map[string]int64
+}
 type Deleter func(ctx context.Context, tx pgx.Tx, userRefHash string) (int64, error)
 type Drainer struct {
 	Spool  *Spool
@@ -346,6 +357,7 @@ type EndpointOptions struct {
 	Parse  func(signedRequest string) (string, error)
 	Logger *slog.Logger
 }
+type ErasureAudit func(ctx context.Context, tx pgx.Tx, e CustomerErasure) error
 type Processor struct {
 }
 func NewProcessor(deleters ...Deleter) *Processor

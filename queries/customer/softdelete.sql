@@ -124,3 +124,16 @@ JOIN customer.customers AS c ON c.tenant_id = i.tenant_id AND c.id = i.customer_
 WHERE d.customer_id = ANY (@ids::uuid[])
 ORDER BY d.id
 LIMIT 1;
+
+-- name: WipeGroupNotes :execrows
+-- Dọn (Task 607): nội dung ghi chú của các hồ sơ ids thay bằng @text (cột bắt buộc ≥ 1 ký tự); giữ người viết, giờ.
+-- Chạy dưới cờ app.erasure (trigger chỉ ghi thêm cho UPDATE).
+UPDATE customer.customer_notes
+SET body = @text
+WHERE customer_id = ANY (@ids::uuid[]) AND body <> @text;
+
+-- name: WipeGroupFeedback :execrows
+-- Dọn (Task 607): góp ý gắn các hồ sơ ids mất nội dung, tên, liên hệ; giữ chủ đề, điểm, trạng thái (số liệu).
+UPDATE customer.feedback
+SET body = @text, name = NULL, contact = NULL
+WHERE customer_id = ANY (@ids::uuid[]) AND (body <> @text OR name IS NOT NULL OR contact IS NOT NULL);

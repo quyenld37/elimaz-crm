@@ -46,6 +46,20 @@ hẳn" không thể là `DELETE` dòng.
    bỏ ngày sinh; với nhà cung cấp thì SĐT, ghi chú về rỗng. Dòng vẫn còn cho chứng từ cũ. Mã của mẫu đã dọn **không
    dùng lại** (cùng lý do barcode ở mục 3).
 
+6. **Dọn dữ liệu cá nhân ở module khác** (Task 607; spec 04 dòng Audit log, 09 H11): khách đã dọn (`purged_at`, cột
+   nối cuối `customers_v` ở 0745) là "khách đã yêu cầu xóa" (QĐ-607-1). `customer.PurgeDeleted` còn xóa nội dung ghi
+   chú khách, góp ý gắn hồ sơ và ghi audit `customer.purge`. Sau nó, trong cùng transaction của lịch
+   `platform.cleanup_tenant`, mỗi module có một hàm dọn (`conversation`, `order`, `fulfillment` `.EraseCustomers`)
+   chọn khách có `purged_at` chưa có dấu `<schema>.erased_customers` của mình, khóa dòng của khách bằng `SKIP LOCKED`
+   (thiếu dòng → kỳ sau), xóa dữ liệu cá nhân, ghi dấu và audit `customer.erase` (vùng, số dòng):
+   - chat: xóa hẳn tin, lịch sử sửa, ghi nhận chốt live, tệp đính kèm, ảnh đại diện (như hạn giữ 24 tháng); hội thoại
+     còn hẹn gọi lại hay nhật ký gọi giữ vỏ rỗng; ghi chú hẹn gọi lại, ghi chú cuộc gọi về rỗng;
+   - đơn: giữ tiền, trạng thái, dòng hàng, tỉnh/xã; xóa tên, SĐT, số nhà, ghi chú cho hãng, ghi chú đơn, ghi chú/tin/ảnh
+     yêu cầu; vận đơn: xóa tên, SĐT, số nhà (`ship_to`, yêu cầu đổi địa chỉ), payload thô của hãng, ghi chú gọi lại,
+     nhãn đã in. Khách còn đơn đang mở thì đơn và vận đơn chờ tới khi đơn kết thúc.
+   Bảng chỉ ghi thêm có nội dung của khách cho `UPDATE` đúng cột dữ liệu cá nhân khi transaction bật cờ `app.erasure`
+   (`datadeletion.WithErasure`). Tệp xuất không cần dọn: hạn giữ ≤ 7 ngày, kho tự xóa.
+
 ## Phương án đã bỏ
 
 - `DELETE` thật sau 30 ngày: vướng khóa ngoại của đơn, sổ tồn, sổ tiền (chỉ ghi thêm).

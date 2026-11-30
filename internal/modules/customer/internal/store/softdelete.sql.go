@@ -425,3 +425,44 @@ func (q *Queries) WipeGroupAddresses(ctx context.Context, arg WipeGroupAddresses
 	_, err := q.db.Exec(ctx, wipeGroupAddresses, arg.Now, arg.Ids)
 	return err
 }
+
+const wipeGroupFeedback = `-- name: WipeGroupFeedback :execrows
+UPDATE customer.feedback
+SET body = $1, name = NULL, contact = NULL
+WHERE customer_id = ANY ($2::uuid[]) AND (body <> $1 OR name IS NOT NULL OR contact IS NOT NULL)
+`
+
+type WipeGroupFeedbackParams struct {
+	Text string
+	Ids  []uuid.UUID
+}
+
+// Dọn (Task 607): góp ý gắn các hồ sơ ids mất nội dung, tên, liên hệ; giữ chủ đề, điểm, trạng thái (số liệu).
+func (q *Queries) WipeGroupFeedback(ctx context.Context, arg WipeGroupFeedbackParams) (int64, error) {
+	result, err := q.db.Exec(ctx, wipeGroupFeedback, arg.Text, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const wipeGroupNotes = `-- name: WipeGroupNotes :execrows
+UPDATE customer.customer_notes
+SET body = $1
+WHERE customer_id = ANY ($2::uuid[]) AND body <> $1
+`
+
+type WipeGroupNotesParams struct {
+	Text string
+	Ids  []uuid.UUID
+}
+
+// Dọn (Task 607): nội dung ghi chú của các hồ sơ ids thay bằng @text (cột bắt buộc ≥ 1 ký tự); giữ người viết, giờ.
+// Chạy dưới cờ app.erasure (trigger chỉ ghi thêm cho UPDATE).
+func (q *Queries) WipeGroupNotes(ctx context.Context, arg WipeGroupNotesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, wipeGroupNotes, arg.Text, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

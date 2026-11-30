@@ -37,6 +37,12 @@ func sellerExempt() map[string]string {
 			"thì hỏi có/không ở cả shop để phân biệt mixed_sellers với variant_not_found; chỉ trả boolean",
 		"queries/ord/drafts.sql#LockExpiredDrafts": "việc hệ thống order.expire_drafts (Task 78, Q8): hủy đơn nháp quá " +
 			"hạn của mọi người bán trong tenant; chỉ trả (id, seller_id), từng đơn được khóa và hủy lại theo seller_id của dòng",
+		// Dọn dữ liệu cá nhân của khách đã xóa quá 30 ngày (Task 607, ADR-49 mục 6): việc hệ thống theo hồ sơ khách (cấp
+		// tenant, không thuộc người bán nào), xóa trên mọi đơn của khách; chỉ trả mã khách, mã đơn, số dòng.
+		"queries/ord/erasure.sql#ErasureCandidates":   "việc dọn dữ liệu khách (Task 607): chọn khách theo đơn của mọi người bán",
+		"queries/ord/erasure.sql#CountCustomerOrders": "việc dọn dữ liệu khách (Task 607): đếm mọi đơn của khách",
+		"queries/ord/erasure.sql#LockCustomerOrders":  "việc dọn dữ liệu khách (Task 607): khóa mọi đơn của khách",
+		"queries/ord/erasure.sql#EraseOrders":         "việc dọn dữ liệu khách (Task 607): ẩn danh các đơn đã khóa theo mã",
 		"queries/ord/flash.sql#FlashItemOfOrder": "consumer webcache (M5 Task 202, order.FlashItemOf của kế hoạch nhận " +
 			"đúng mã đơn): việc hệ thống, không thuộc người bán nào; chỉ trả mã món flash để báo hiệu dựng lại cờ hết suất",
 	}
