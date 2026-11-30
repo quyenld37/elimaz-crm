@@ -114,6 +114,12 @@ UPDATE channel.channel_accounts
 SET subscribed_fields = @subscribed_fields, updated_at = now()
 WHERE id = @id;
 
+-- name: SetAccountPicture :execrows
+-- Làm mới ảnh Page khi kiểm sức khỏe (Task 605); không tăng version, không đổi trạng thái.
+UPDATE channel.channel_accounts
+SET picture_url = @picture_url::text, updated_at = now()
+WHERE id = @id;
+
 -- name: SetTokenChecked :execrows
 -- Mốc kiểm sức khỏe gần nhất (Task 150); không tăng version.
 UPDATE channel.channel_accounts

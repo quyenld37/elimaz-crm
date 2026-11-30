@@ -76,6 +76,8 @@ const (
 	graphAlertRepeat = 7 * 24 * time.Hour
 	// enqueueBatch: số sự kiện ghi trong một transaction ngắn của lệnh đọc.
 	enqueueBatch = 100
+	// maxPictureURL: độ dài tối đa URL ảnh Page (cùng CHECK của cột channel_accounts.picture_url).
+	maxPictureURL = 2048
 
 	// Giờ bán theo giờ Việt Nam: [08:00, 23:00).
 	salesFromHour = 8
@@ -277,6 +279,8 @@ type healthResult struct {
 	MissingFields     []string `json:"missingFields,omitempty"`
 	MissingPerms      []string `json:"missingPermissions,omitempty"`
 	Skipped           bool     `json:"skipped,omitempty"`
+	// PictureURL: ảnh Page mới cần ghi (Task 605); rỗng: giữ ảnh đang lưu.
+	PictureURL string `json:"pictureUrl,omitempty"`
 }
 
 // healthCommand là lệnh command.fb.health_check: gọi HealthCheck của adapter ngoài tx; kết quả ghi ở OnDone.
@@ -315,7 +319,7 @@ func (c healthCommand) Execute(ctx context.Context, j queue.Job) (commands.Outco
 	}
 	return commands.Outcome{Status: commands.StatusDone, Result: mustJSON(healthResult{
 		TokenValid: h.TokenValid, PermissionsOK: h.PermissionsOK, WebhookSubscribed: h.WebhookSubscribed,
-		MissingFields: h.MissingFields, MissingPerms: h.MissingPermissions,
+		MissingFields: h.MissingFields, MissingPerms: h.MissingPermissions, PictureURL: h.PictureURL,
 	})}, nil
 }
 
@@ -358,6 +362,9 @@ func (c healthCommand) OnDone(ctx context.Context, j queue.Job, result json.RawM
 	if a.Status == StatusDisconnected {
 		return nil
 	}
+	if err := refreshPicture(ctx, tx, a, res.PictureURL); err != nil {
+		return err
+	}
 	w := Writer{Realtime: c.d.Bus}
 	switch {
 	case !res.TokenValid:
@@ -380,6 +387,19 @@ func (c healthCommand) OnDone(ctx context.Context, j queue.Job, result json.RawM
 		return err
 	}
 	return enqueueAlert(ctx, tx, FieldsAlertKind, a, "channel-fields:"+a.ID.String()+":"+j.ID.String())
+}
+
+// refreshPicture ghi ảnh Page mới picture lên tài khoản a (đã khóa) khi kênh báo cần thay (Task 605). Rỗng, trùng ảnh
+// đang lưu hay dài quá maxPictureURL (cột có CHECK) → không làm gì: ảnh chỉ là phần trang trí, không được làm hỏng kết
+// quả kiểm sức khỏe. Không tăng version, không báo hiệu.
+func refreshPicture(ctx context.Context, tx pgx.Tx, a ChannelAccount, picture string) error {
+	if picture == "" || picture == a.PictureURL || len(picture) > maxPictureURL {
+		return nil
+	}
+	if _, err := store.New(tx).SetAccountPicture(ctx, store.SetAccountPictureParams{PictureUrl: picture, ID: a.ID}); err != nil {
+		return fmt.Errorf("làm mới ảnh Page: %w", err)
+	}
+	return nil
 }
 
 // healthOwned: lý do degraded mà lịch sức khỏe gỡ được khi token, quyền tốt lại (không gồm chế tài của Meta).

@@ -79,6 +79,7 @@ type ConnectorAdapter struct {
 	failNext   map[string][]error                 // thao tác → lỗi lần gọi tới
 	backfill   map[string][]webhooks.InboundEvent // mã Page → sự kiện Backfill trả
 	comments   map[string][]webhooks.InboundEvent // mã Page → sự kiện PollPageComments trả
+	healthPic  map[string]string                  // mã Page → ảnh mới HealthCheck trả (Task 605)
 	calls      []Call
 }
 
@@ -87,7 +88,7 @@ func NewConnectorAdapter(key string) *ConnectorAdapter {
 	return &ConnectorAdapter{
 		key: key, codes: map[string]string{}, appUsers: map[string]string{}, pages: map[string]map[string]FakePage{}, revoked: map[string]bool{},
 		subscribed: map[string][]string{}, failNext: map[string][]error{}, backfill: map[string][]webhooks.InboundEvent{},
-		comments: map[string][]webhooks.InboundEvent{},
+		comments: map[string][]webhooks.InboundEvent{}, healthPic: map[string]string{},
 	}
 }
 
@@ -244,6 +245,13 @@ func (a *ConnectorAdapter) Unsubscribe(_ context.Context, acc channel.ChannelAcc
 	return nil
 }
 
+// SetHealthPicture đặt ảnh mới mà HealthCheck của Page pageID trả trong Health.PictureURL (rỗng: không trả).
+func (a *ConnectorAdapter) SetHealthPicture(pageID, url string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.healthPic[pageID] = url
+}
+
 // HealthCheck báo token còn hiệu lực và Page có đăng ký webhook (đủ trường) hay không.
 func (a *ConnectorAdapter) HealthCheck(_ context.Context, acc channel.ChannelAccount, cred channel.Credentials) (channel.Health, error) {
 	a.mu.Lock()
@@ -261,7 +269,10 @@ func (a *ConnectorAdapter) HealthCheck(_ context.Context, acc channel.ChannelAcc
 			missing = append(missing, f)
 		}
 	}
-	return channel.Health{TokenValid: true, PermissionsOK: true, WebhookSubscribed: len(missing) == 0, MissingFields: missing}, nil
+	return channel.Health{
+		TokenValid: true, PermissionsOK: true, WebhookSubscribed: len(missing) == 0, MissingFields: missing,
+		PictureURL: a.healthPic[acc.ExternalID],
+	}, nil
 }
 
 // ClassifyError xếp lỗi mẫu vào lớp: chưa gửi → not_sent_retry, token hỏng → auth, sai và lỗi tích hợp → permanent,
