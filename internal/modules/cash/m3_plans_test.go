@@ -1,7 +1,9 @@
 package cash_test
 
 import (
+	"encoding/json"
 	"math/rand/v2"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -37,7 +39,14 @@ func TestM3ListPlans_Large(t *testing.T) {
 	for range 8 {                         // 8 lô × 40.000 đơn: mỗi câu chèn dưới hạn 30 s của pool cả khi máy test bận
 		seed.Bulk(40_000, rnd, from, time.Now().UTC().AddDate(0, 0, -20))
 	}
-	seedM3Money(t, st, tenant)
+	seedM3Money(t, st, tenant, 100)
+	var entries int
+	ownerTx(t, st, tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `SELECT count(*) FROM cash.cod_ledger_entries`).Scan(&entries)
+	})
+	if entries < 1_000_000 {
+		t.Fatalf("sổ COD có %d dòng, muốn ≥ 1.000.000", entries)
+	}
 
 	statement, account := uuid.Nil, uuid.Nil
 	ownerTx(t, st, tenant, func(tx pgx.Tx) error {
@@ -74,13 +83,94 @@ func TestM3ListPlans_Large(t *testing.T) {
 			}
 		})
 	}
+	requireOpenRemainderReadsFlagged(t, st, tenant, seed.Own(), 0)
+}
+
+// Task 613 (việc sau của Task 139: "Lệch đối soát" vẫn 190–800 ms): nhánh "phần còn mở" của ListDiscrepancies chỉ đọc
+// số dư của vận đơn đã có lần trả (cờ has_remitted của cash.cod_open_holdings, index một phần), không duyệt mọi vận đơn
+// hãng còn giữ tiền (~10% vận đơn đã giao, phần lớn chưa trả lần nào) để tìm vài vận đơn trả thiếu. Dữ liệu vừa: 20.000
+// đơn, 5 bảng kê; 3 vận đơn còn giữ tiền được trả một phần → đúng 3 mục "phần còn mở".
+func TestListDiscrepancies_OpenRemainderReadsFlagged(t *testing.T) {
+	st := testkit.OpenStaff(t)
+	tenant := st.Tenant(t, "A")
+	seed := reportseed.New(t, st.Owner, tenant)
+	rnd := rand.New(rand.NewPCG(613, 139)) //nolint:gosec // G404: dữ liệu thử lặp lại được
+	seed.Bulk(20_000, rnd, time.Now().UTC().AddDate(0, -6, 0), time.Now().UTC().AddDate(0, 0, -20))
+	seedM3Money(t, st, tenant, 5)
+	ownerTx(t, st, tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `WITH s AS (
+				SELECT h.shipment_id, h.carrier_holding FROM cash.cod_open_holdings h ORDER BY h.shipment_id LIMIT 3),
+			t AS (
+				INSERT INTO cash.cod_transfers (tenant_id, shipment_id, kind, idempotency_key, actor_type)
+				SELECT current_setting('app.tenant_id')::uuid, s.shipment_id, 'remitted', 'part-' || s.shipment_id, 'system'
+				FROM s RETURNING id, shipment_id)
+			INSERT INTO cash.cod_ledger_entries (tenant_id, transfer_id, shipment_id, account, amount)
+			SELECT current_setting('app.tenant_id')::uuid, t.id, t.shipment_id, l.account, l.amount
+			FROM t CROSS JOIN LATERAL (VALUES ('carrier_holding', -1000::bigint), ('shop_received', 1000::bigint)) AS l(account, amount)`)
+		return err //nolint:wrapcheck // test
+	})
+	if _, err := st.Owner.Pool.Exec(t.Context(), "ANALYZE cash.cod_open_holdings, cash.cod_transfers"); err != nil {
+		t.Fatal(err)
+	}
+	requireOpenRemainderReadsFlagged(t, st, tenant, seed.Own(), 3)
+}
+
+// requireOpenRemainderReadsFlagged chạy EXPLAIN ANALYZE của listDiscrepancies (trang đầu, 51 mục) bằng crm_app và đòi:
+// số dòng nhánh "phần còn mở" đọc từ cash.cod_open_holdings (bí danh b; cả dòng bị lọc bỏ) ≤ 51, và số mục phần còn mở
+// trả về đúng wantOpen.
+func requireOpenRemainderReadsFlagged(t *testing.T, st *testkit.Staff, tenant, seller uuid.UUID, wantOpen int) {
+	t.Helper()
+	sql := testkit.StoreQuery(t, "internal/store/lists.sql.go", "listDiscrepancies")
+	var raw []byte
+	var open int
+	err := tenancy.WithTenant(t.Context(), st.App, tenant, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(t.Context(), "EXPLAIN (ANALYZE, FORMAT JSON) "+sql, seller, nil, int32(51)).Scan(&raw); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		return tx.QueryRow(t.Context(), "SELECT count(*) FROM ("+sql+") d WHERE kind = 'open_remainder'",
+			seller, nil, int32(51)).Scan(&open)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var plans []struct {
+		Plan map[string]any `json:"Plan"`
+	}
+	if err := json.Unmarshal(raw, &plans); err != nil {
+		t.Fatal(err)
+	}
+	read := 0.0
+	var walk func(n map[string]any)
+	walk = func(n map[string]any) {
+		if n["Relation Name"] == "cod_open_holdings" && n["Alias"] == "b" {
+			rows, _ := n["Actual Rows"].(float64)
+			removed, _ := n["Rows Removed by Filter"].(float64)
+			loops, _ := n["Actual Loops"].(float64)
+			read += (rows + removed) * loops
+		}
+		children, _ := n["Plans"].([]any)
+		for _, c := range children {
+			if m, ok := c.(map[string]any); ok {
+				walk(m)
+			}
+		}
+	}
+	for _, p := range plans {
+		walk(p.Plan)
+	}
+	if read > 51 {
+		t.Errorf("nhánh phần còn mở đọc %.0f dòng số dư hãng giữ, muốn ≤ 51 (chỉ vận đơn đã có lần trả)", read)
+	}
+	if open != wantOpen {
+		t.Errorf("%d mục phần còn mở, muốn %d", open, wantOpen)
+	}
 }
 
 // seedM3Money nạp sổ COD, bảng kê, việc gọi lại cho vận đơn của Bulk (chủ bảng, trong tenant; mỗi loại một
 // transaction): bút toán dự kiến cho mọi vận đơn, đã thu cho vận đơn delivered, hoàn cho vận đơn returned, đã trả (phí
-// hãng 22.000) cho 90% vận đơn delivered kèm 100 bảng kê đã chốt, mỗi bảng 1.000 dòng (5% lệch tiền); 100.000 việc gọi lại
+// hãng 22.000) cho 90% vận đơn delivered kèm statements bảng kê đã chốt, mỗi bảng 1.000 dòng (5% lệch tiền); 100.000 việc gọi lại
 // done, 20 việc mở. Rồi ANALYZE.
-func seedM3Money(t *testing.T, st *testkit.Staff, tenant uuid.UUID) {
+func seedM3Money(t *testing.T, st *testkit.Staff, tenant uuid.UUID, statements int) {
 	t.Helper()
 	posting := func(kind, where string, legs string) string {
 		return `WITH t AS (
@@ -106,14 +196,14 @@ func seedM3Money(t *testing.T, st *testkit.Staff, tenant uuid.UUID) {
 			line_count, imported_by, confirmed_by, confirmed_at)
 		SELECT s.tenant_id, s.carrier_key, s.carrier_account_id, gen_random_uuid(), lpad(to_hex(g), 64, '0'), 'elimaz_v1',
 			'confirmed', 1000, gen_random_uuid(), gen_random_uuid(), now()
-		FROM (SELECT * FROM fulfillment.shipments ORDER BY id LIMIT 1) s, generate_series(1, 100) g`,
+		FROM (SELECT * FROM fulfillment.shipments ORDER BY id LIMIT 1) s, generate_series(1, ` + strconv.Itoa(statements) + `) g`,
 		`INSERT INTO cash.cod_statement_lines (tenant_id, statement_id, line_no, tracking_code, cod_amount, fee_amount,
 			net_amount, match_status, shipment_id, expected_amount, diff_amount)
 		SELECT p.tenant_id, st.id, (p.n - 1) % 1000 + 1, p.tracking_code, p.cod_amount, 22000, p.cod_amount - 22000,
 			CASE WHEN abs(hashtext(p.id::text)) % 20 = 0 THEN 'amount_mismatch' ELSE 'matched' END, p.id,
 			p.cod_amount - 22000, 0
 		FROM (SELECT s.*, row_number() OVER (ORDER BY s.id) AS n FROM fulfillment.shipments s WHERE ` + paid + `
-			ORDER BY s.id LIMIT 100000) p
+			ORDER BY s.id LIMIT ` + strconv.Itoa(statements*1000) + `) p
 		JOIN (SELECT id, row_number() OVER (ORDER BY id) AS k FROM cash.cod_statements) st ON st.k = (p.n - 1) / 1000 + 1`,
 		`INSERT INTO fulfillment.callback_tasks (tenant_id, shipment_id, order_id, attempt_no, failed_at, due_at, status)
 		SELECT tenant_id, id, order_id, 1, created_at, created_at + interval '1 day', 'done'
@@ -138,13 +228,6 @@ func seedM3Money(t *testing.T, st *testkit.Staff, tenant uuid.UUID) {
 		if _, err := st.Owner.Pool.Exec(t.Context(), "ANALYZE "+tbl); err != nil {
 			t.Fatal(err)
 		}
-	}
-	var entries int
-	ownerTx(t, st, tenant, func(tx pgx.Tx) error {
-		return tx.QueryRow(t.Context(), `SELECT count(*) FROM cash.cod_ledger_entries`).Scan(&entries)
-	})
-	if entries < 1_000_000 {
-		t.Fatalf("sổ COD có %d dòng, muốn ≥ 1.000.000", entries)
 	}
 }
 

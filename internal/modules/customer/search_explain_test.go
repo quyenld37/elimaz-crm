@@ -1,6 +1,7 @@
 package customer_test
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -112,12 +113,15 @@ func explainFixture(t *testing.T) (*db.DB, uuid.UUID) {
 	}
 	// auto_explain áp cho kết nối mở sau lời gọi: ExplainAsApp mở kết nối riêng mỗi lần.
 	testkit.EnableAutoExplain(t, adminURL)
+	// Cửa sổ "khách mua gần nhất" của hàm tên (0607, mặc định 100.000) thu về 20.000 như trên bảng lớn gấp 5 lần, để
+	// 100.000 khách thử còn kiểm được bước tìm theo index.
+	setAppParam(t, adminURL, "crm.name_search_recent", "20000")
 	return app, a
 }
 
 // Kế hoạch các câu tìm và danh sách bằng crm_app trong ngữ cảnh tenant: không Seq Scan (đuôi số bằng câu khoảng trên
-// index value_reversed; tên qua hàm dùng GIN trigram, đọc bằng auto_explain); LIKE thẳng trên bảng có RLS là Seq Scan
-// (lý do phải đi qua hàm).
+// index value_reversed; tên qua hàm dùng GIN n-gram (0607; trước đó trigram), đọc bằng auto_explain); LIKE thẳng trên
+// bảng có RLS là Seq Scan (lý do phải đi qua hàm).
 func TestSearchPlans(t *testing.T) {
 	t.Parallel()
 	app, a := explainFixture(t)
@@ -137,7 +141,9 @@ func TestSearchPlans(t *testing.T) {
 		{"SĐT đủ", storeSQL(t, "searchPhoneExact"), []any{"+84900012345"}},
 		{"mã khách", storeSQL(t, "searchCode"), []any{"KH000042"}},
 		{"tên qua hàm", storeSQL(t, "searchByName"), []any{[]string{"tuyet", "123"}, int32(200)}},
-		{"tên một từ qua hàm", storeSQL(t, "searchByName"), []any{[]string{"huong"}, int32(200)}},
+		// Từ hiếm (Task 613: từ phổ biến như "huong" dừng ở bước đọc khách mới nhất, không cần index n-gram; xem
+		// TestSearchByName_Strategy).
+		{"tên một từ hiếm qua hàm", storeSQL(t, "searchByName"), []any{[]string{"12345"}, int32(200)}},
 		{"dòng gốc của kết quả", storeSQL(t, "listSearchRoots"), []any{roots, nil, int32(20)}},
 		{"dòng gốc của kết quả lọc nhãn", storeSQL(t, "listSearchRoots"), []any{roots, tag, int32(20)}},
 		{"SĐT của nhóm", storeSQL(t, "listGroupPhones"), []any{roots}},
@@ -154,7 +160,7 @@ func TestSearchPlans(t *testing.T) {
 			}
 			testkit.RequireNoSeqScan(t, nodes)
 			if strings.HasPrefix(c.name, "tên") && !slices.Contains(nodes, "Bitmap Index Scan") {
-				t.Errorf("hàm tên phải dùng index trigram: %v", nodes)
+				t.Errorf("hàm tên phải dùng index GIN: %v", nodes)
 			}
 		})
 	}
@@ -191,12 +197,51 @@ func indexCondsInFn(t *testing.T, app *db.DB, tenant uuid.UUID, indexName, sql s
 		t.Fatal(err)
 	}
 	var conds []string
-	var walk func(n map[string]any)
-	walk = func(n map[string]any) {
+	for _, n := range planNodes(plans) {
 		if n["Node Type"] == "Bitmap Index Scan" && n["Index Name"] == indexName {
 			c, _ := n["Index Cond"].(string)
 			conds = append(conds, c)
 		}
+	}
+	return conds
+}
+
+// Task 88 (thử tải M2: tìm tên p95 580 ms trên 1 triệu khách, DH02 đòi < 0,3 s): mọi từ vào điều kiện index để GIN
+// lấy giao các từ, không chỉ từ dài nhất (họ "nguyen" khớp ~38% khách). Từ Task 613 (0607) điều kiện là một phép @> trên
+// index n-gram customers_name_grams (bộ ba của từ ≥ 3 ký tự, chính từ 2 ký tự), một lần quét index cho mọi từ; index
+// trigram của 0201 không còn dùng. Từ hiếm để tới bước tìm theo index.
+func TestSearchByName_AllWordsInIndexCond(t *testing.T) {
+	t.Parallel()
+	app, a := explainFixture(t)
+	for _, words := range [][]string{
+		{"nguyen", "thi", "anh"}, {"nguyen", "thi", "anh", "12"}, {"nguyen", "777"}, {"vu", "99"},
+	} {
+		sql := storeSQL(t, "searchByName")
+		conds := indexCondsInFn(t, app, a, "customers_name_grams", sql, words, int32(200))
+		if len(conds) != 1 || !strings.Contains(conds[0], "name_grams(name_search) @>") {
+			t.Fatalf("%v: quét index n-gram %d lần (%v), muốn 1 lần với @>", words, len(conds), conds)
+		}
+		if old := indexCondsInFn(t, app, a, "customers_name_search_trgm", sql, words, int32(200)); len(old) != 0 {
+			t.Errorf("%v: vẫn quét index trigram: %v", words, old)
+		}
+	}
+	// n-gram của tên: cặp và bộ ba liền nhau, không chứa khoảng trắng, không trùng.
+	var grams []string
+	err := tenancy.WithTenant(t.Context(), app, a, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), "SELECT array_agg(g ORDER BY g) FROM unnest(customer.name_grams('le hoa hoa')) AS g").Scan(&grams)
+	})
+	want := []string{"ho", "hoa", "le", "oa"}
+	if err != nil || !slices.Equal(grams, want) {
+		t.Fatalf("name_grams('le hoa hoa') = %v (err %v), muốn %v", grams, err, want)
+	}
+}
+
+// planNodes trả mọi nút (duyệt sâu) của các kế hoạch.
+func planNodes(plans []map[string]any) []map[string]any {
+	var out []map[string]any
+	var walk func(n map[string]any)
+	walk = func(n map[string]any) {
+		out = append(out, n)
 		children, _ := n["Plans"].([]any)
 		for _, ch := range children {
 			if m, ok := ch.(map[string]any); ok {
@@ -207,29 +252,192 @@ func indexCondsInFn(t *testing.T, app *db.DB, tenant uuid.UUID, indexName, sql s
 	for _, p := range plans {
 		walk(p)
 	}
-	return conds
+	return out
 }
 
-// Task 88 (thử tải M2: tìm tên p95 580 ms trên 1 triệu khách, DH02 đòi < 0,3 s): hàm tên đưa mọi từ (tối đa ba từ dài
-// nhất) vào điều kiện của index trigram để GIN lấy giao các từ, không chỉ từ dài nhất (họ "nguyen" khớp ~38% khách, các
-// từ khác lọc sau khi đọc cả trăm nghìn dòng). Một từ, hai từ: điều kiện lặp lại từ dài nhất (không đổi kết quả).
-func TestSearchByName_AllWordsInIndexCond(t *testing.T) {
+// relationsUnder trả tên bảng (không schema) của mọi nút quét trong cây con của n.
+func relationsUnder(n map[string]any) map[string]bool {
+	rels := map[string]bool{}
+	for _, x := range planNodes([]map[string]any{n}) {
+		if r, ok := x["Relation Name"].(string); ok {
+			rels[r] = true
+		}
+	}
+	return rels
+}
+
+// Task 613 (đuôi SĐT 4 số đôi lúc 1,9 s trên 1 triệu khách, Task 88): câu đuôi số cắt LIMIT trên danh tính khớp (index
+// value_reversed) trước khi nối khách và gom theo gốc. Câu cũ (DISTINCT root_id … LIMIT) cho phép kế hoạch đi theo index
+// customers_root qua mọi khách rồi dò danh tính từng khách khi số khớp ít hơn LIMIT.
+func TestSearchPhoneTail_LimitsIdentitiesFirst(t *testing.T) {
 	t.Parallel()
 	app, a := explainFixture(t)
+	for _, tail := range [][2]string{{"8765", "8766"}, {"876543", "876544"}} {
+		plans, err := testkit.AutoExplainPlansAsApp(t.Context(), app, a, storeSQL(t, "searchPhoneTail"), tail[0], tail[1], int32(500))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ok := false
+		for _, n := range planNodes(plans) {
+			if n["Node Type"] != "Limit" {
+				continue
+			}
+			rels := relationsUnder(n)
+			ok = ok || (len(rels) == 1 && rels["customer_identities"])
+		}
+		if !ok {
+			t.Errorf("đuôi %s: không có LIMIT ngay trên danh tính (trước khi nối khách): %v", tail[0], plans)
+		}
+	}
+}
+
+// fnIndexes chạy sql bằng crm_app (auto_explain ghi cả câu lồng trong hàm) và trả tên mọi index được dùng, cùng các loại
+// nút.
+func fnIndexes(t *testing.T, app *db.DB, tenant uuid.UUID, sql string, args ...any) (indexes map[string]bool, types []string) {
+	t.Helper()
+	plans, err := testkit.AutoExplainPlansAsApp(t.Context(), app, tenant, sql, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	indexes = map[string]bool{}
+	for _, n := range planNodes(plans) {
+		if name, ok := n["Index Name"].(string); ok {
+			indexes[name] = true
+		}
+		types = append(types, fmt.Sprint(n["Node Type"]))
+	}
+	return indexes, types
+}
+
+// Task 613 (tên p95 234 ms; một từ phổ biến như "nguyen" khớp ~38% khách, tên toàn từ dưới 3 ký tự như "my vy" không có
+// trigram nên đọc cả bảng ~0,8 s): hàm tên đọc trước (index-only) cửa sổ khách mới mua nhất theo index
+// customers_last_order (100.000; dữ liệu thử đặt 20.000, explainFixture); đủ lim dòng khớp thì dừng (từ phổ biến không chạm index trigram). Không đủ: tìm theo index — từ ≥ 3 ký tự qua trigram,
+// mọi từ ≥ 2 ký tự qua một điều kiện của index n-gram customers_name_grams. Không lần nào Seq Scan khi có từ ≥ 2 ký tự.
+func TestSearchByName_Strategy(t *testing.T) {
+	t.Parallel()
+	app, a := explainFixture(t)
+	const trgm, grams, recent = "customers_name_search_trgm", "customers_name_grams", "customers_last_order"
 	for _, c := range []struct {
-		words []string
-		want  int // số điều kiện LIKE (~~) trên name_search trong Index Cond
+		words      []string
+		want, deny []string
 	}{
-		{[]string{"nguyen", "thi", "anh"}, 3},
-		{[]string{"nguyen", "thi", "anh", "12"}, 3},
-		{[]string{"nguyen", "anh"}, 3},
+		{[]string{"nguyen"}, []string{recent}, []string{trgm, grams}},
+		{[]string{"ng"}, []string{recent}, []string{trgm, grams}},
+		{[]string{"12345"}, []string{recent, grams}, []string{trgm}},
+		{[]string{"vu", "99"}, []string{recent, grams}, []string{trgm}},
+		{[]string{"le", "thi", "777"}, []string{recent, grams}, []string{trgm}},
+		// Từ dài phổ biến + từ ngắn ít hơn: một lần quét index n-gram lấy giao cả hai.
+		{[]string{"nguyen", "99"}, []string{recent, grams}, []string{trgm}},
 	} {
-		conds := indexCondsInFn(t, app, a, "customers_name_search_trgm", storeSQL(t, "searchByName"), c.words, int32(200))
-		if len(conds) != 1 {
-			t.Fatalf("%v: %d lần quét index trigram (%v), muốn 1", c.words, len(conds), conds)
+		idx, types := fnIndexes(t, app, a, storeSQL(t, "searchByName"), c.words, int32(200))
+		for _, w := range c.want {
+			if !idx[w] {
+				t.Errorf("%v: không dùng index %s (dùng %v)", c.words, w, idx)
+			}
 		}
-		if got := strings.Count(conds[0], "name_search ~~"); got != c.want {
-			t.Errorf("%v: Index Cond có %d điều kiện LIKE, muốn %d: %s", c.words, got, c.want, conds[0])
+		for _, d := range c.deny {
+			if idx[d] {
+				t.Errorf("%v: không cần index %s (dùng %v)", c.words, d, idx)
+			}
 		}
+		if slices.Contains(types, "Seq Scan") {
+			t.Errorf("%v: Seq Scan trong hàm: %v", c.words, types)
+		}
+		// Bước 1 chỉ đọc index (INCLUDE root_id, name_search), không đọc bảng.
+		if !slices.Contains(types, "Index Only Scan") {
+			t.Errorf("%v: bước khách mua gần nhất không đọc index-only: %v", c.words, types)
+		}
+	}
+}
+
+// Kết quả của hàm tên (cả hai bước) đúng bằng câu LIKE thẳng cùng thứ tự (mua gần nhất trước, chưa mua sau cùng, rồi
+// id; tối đa lim) trên dữ liệu lớn: từ phổ biến, hiếm, toàn từ ngắn, trộn, từ một ký tự, không khớp, ký tự đặc biệt.
+func TestSearchByName_SameAsDirectLike(t *testing.T) {
+	t.Parallel()
+	app, a := explainFixture(t)
+	escape := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	for _, words := range [][]string{
+		{"nguyen"},
+		{"thi", "anh"},
+		{"12345"},
+		{"vu", "99"},
+		{"le", "thi", "777"},
+		{"tuyet", "123"},
+		{"a"},
+		{"q", "z"},
+		{"nguyen", "thi", "anh", "12"},
+		{"zzz"},
+		{"5_0%"},
+	} {
+		for _, lim := range []int32{1, 200, 500} {
+			pats := make([]string, len(words))
+			for i, w := range words {
+				pats[i] = "%" + escape.Replace(w) + "%"
+			}
+			var viaFn, direct []uuid.UUID
+			err := tenancy.WithTenant(t.Context(), app, a, func(tx pgx.Tx) error {
+				var err error
+				if viaFn, err = ids(t, tx, "SELECT id FROM customer.search_by_name($1, $2)", words, lim); err != nil {
+					return err
+				}
+				direct, err = ids(t, tx, `SELECT id FROM customer.customers WHERE name_search LIKE ALL ($1::text[])
+					ORDER BY last_order_at DESC NULLS LAST, id LIMIT $2`, pats, lim)
+				return err
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(viaFn, direct) {
+				t.Errorf("%v lim %d: hàm %d dòng, câu thẳng %d dòng (khác thứ tự hay tập)", words, lim, len(viaFn), len(direct))
+			}
+		}
+	}
+}
+
+func ids(t *testing.T, tx pgx.Tx, sql string, args ...any) ([]uuid.UUID, error) {
+	t.Helper()
+	rows, err := tx.Query(t.Context(), sql, args...)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // test
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[uuid.UUID]) //nolint:wrapcheck // test
+}
+
+// Task 613 (bài đo m2 30/11: ListSearchRoots lớn nhất 380 ms, 1.227 lần chậm trên 1 triệu khách): dòng gốc của kết quả
+// tìm đọc theo khóa chính từng mã, không quét index customers_roots_created của cả tenant (index một phần id = root_id
+// khớp điều kiện của câu nên bộ lập kế hoạch từng chọn nó, với id = ANY lọc trong index).
+func TestListSearchRoots_UsesPrimaryKey(t *testing.T) {
+	t.Parallel()
+	app, a := explainFixture(t)
+	var roots []uuid.UUID
+	err := tenancy.WithTenant(t.Context(), app, a, func(tx pgx.Tx) error {
+		var err error
+		roots, err = ids(t, tx, "SELECT id FROM customer.customers WHERE id = root_id ORDER BY id DESC LIMIT 130")
+		return err
+	})
+	if err != nil || len(roots) != 130 {
+		t.Fatalf("mẫu gốc: %d (err %v)", len(roots), err)
+	}
+	tag := testkit.FixedUUID("không-có-nhãn")
+	for _, args := range [][]any{{roots, nil, int32(20)}, {roots, tag, int32(20)}} {
+		idx, types := fnIndexes(t, app, a, storeSQL(t, "listSearchRoots"), args...)
+		if !idx["customers_pkey"] || idx["customers_roots_created"] || slices.Contains(types, "Seq Scan") {
+			t.Errorf("nhãn %v: muốn đọc theo customers_pkey, dùng %v (%v)", args[1], idx, types)
+		}
+	}
+}
+
+// setAppParam đặt tham số name=value cho crm_app trong database của adminURL (áp cho kết nối mở sau lời gọi; database
+// thử bị xóa cùng tham số).
+func setAppParam(t *testing.T, adminURL, name, value string) {
+	t.Helper()
+	conn, err := pgx.Connect(t.Context(), adminURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(context.WithoutCancel(t.Context())) }()
+	if _, err := conn.Exec(t.Context(), fmt.Sprintf("ALTER ROLE crm_app IN DATABASE %s SET %s = %s",
+		pgx.Identifier{conn.Config().Database}.Sanitize(), name, pgx.Identifier{value}.Sanitize())); err != nil {
+		t.Fatal(err)
 	}
 }
