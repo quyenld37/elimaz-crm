@@ -58,3 +58,9 @@ Không đổi selector e2e (không tệp e2e nào dùng lớp `btn`).
 Kết luận: ĐẠT (reviewer, 30/11). Không có phát hiện ảnh hưởng tính đúng. Ghi chú: số bảng là 5 (đã sửa ở mục Ảnh hưởng); `.block-gap` ở article.css còn nhưng không dùng (chỉ giao diện).
 Tệp reviewer đã đọc: VariantGrid.tsx (nguyên tệp); diff đầy đủ + mã quanh chỗ đổi của DocumentEdit, DocumentList, Stocktake, m7Parts, LegacyReturnForm/List, CountImport, OpeningStocktakePage, ScanCounter, ArticleEditor, ImageManager, ProductEdit, ui/DataTable (+ Dialog, Button, các test và css đã sửa).
 CI từ xa (github, run 46340643065): XANH.
+
+### Review bổ sung đọc đủ tệp (30/11)
+Hai reviewer song song, cả hai ĐẠT, không lỗi ảnh hưởng tính đúng.
+Tệp đã đọc TOÀN TỆP (Read): nhóm 1 — DocumentEdit.tsx (1070 dòng), DocumentList.tsx, Stocktake.tsx, legacy/LegacyReturnForm.tsx, legacy/LegacyReturnList.tsx, m7Parts.tsx, ui/DataTable.tsx (+ Dialog.tsx, Button.tsx). Nhóm 2 — opening/CountImport.tsx, opening/OpeningStocktakePage.tsx, opening/ScanCounter.tsx, products/ArticleEditor.tsx, products/ImageManager.tsx, products/ProductEdit.tsx, ui/index.ts (+ DataTable.tsx). VariantGrid.tsx đã đọc toàn tệp ở lượt trước.
+Soát: không mất chữ/nút/quyền; nút nguy hiểm (Hủy phiếu, Hủy phiên) còn `danger`; disabled khi đang lưu còn đủ; đang tải không vẽ như rỗng; bảng dưới 760px cuộn ngang qua `.ui-dt-scroll`.
+Một điểm thật nhỏ đã sửa: `DataTable` không nhận luật `.tbl tr.is-err/.is-muted` nên dòng lỗi (CountImport, OpeningStocktake) và dòng phiếu hủy mất tô màu → thêm hai luật `.ui-dt tr.is-err td`, `.ui-dt tr.is-muted td` vào `ui/ui.css`. Không sửa: `Dialog` chưa có `busy` (bản cũ cũng đóng được bằng Esc, server chặn bằng version); mất lớp `grow` ở 2 nút ImageManager (chỉ giao diện).
