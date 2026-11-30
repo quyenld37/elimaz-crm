@@ -1,5 +1,5 @@
 // Ô nhập của khối Vận chuyển trước khi gửi (mockup docs/mockups/m3/don-van-chuyen.html trạng thái A, G): cân nặng, khai
-// giá, cho xem hàng, phí khi khách từ chối, ghi chú cho hãng (tài khoản API); mã vận đơn và phí hãng báo (tài khoản nhập
+// giá (điền sẵn tiền hàng sau giảm, Task 623), cho xem hàng, phí khi khách từ chối, ghi chú cho hãng (tài khoản API); mã vận đơn và phí hãng báo (tài khoản nhập
 // mã tay, HV16). Cân nặng, khai giá, tùy chọn gửi đúng như lúc so phí (máy chủ so input_hash): đổi sau khi so phí thì
 // phải so phí lại.
 import type { CarrierOptions, Order } from "../../api";
@@ -24,11 +24,19 @@ export interface Params {
 export const MAX_WEIGHT = 1_000_000;
 
 /**
- * Ô ban đầu: khai giá = tổng đơn, còn lại trống. Tùy chọn (cho xem, phí khi từ chối, ghi chú) không điền sẵn: máy chủ
+ * Giá trị khai mặc định (Task 623): tiền hàng sau giảm = subtotal − discountTotal, không gồm phí ship, không âm — cùng số
+ * máy chủ khai khi Tự gửi hãng (`goodsValue` ở fulfillment/auto_dispatch_run.go).
+ */
+export function goodsValue(o: Order): number {
+  return Math.max(o.subtotal - (o.discountTotal ?? 0), 0);
+}
+
+/**
+ * Ô ban đầu: khai giá = tiền hàng (goodsValue), còn lại trống. Tùy chọn (cho xem, phí khi từ chối, ghi chú) không điền sẵn: máy chủ
  * coi `options` là trọn bộ — có một ô thì bỏ toàn bộ tùy chọn mặc định của tài khoản hãng (bên trả phí, lấy hàng…).
  */
 export function initialForm(o: Order): ParcelForm {
-  return { weight: "", declared: moneyInput(o.grandTotal), inspection: "", feeOnRefuse: "", note: "" };
+  return { weight: "", declared: moneyInput(goodsValue(o)), inspection: "", feeOnRefuse: "", note: "" };
 }
 
 /** Đọc ô nhập; ô sai dạng → null. Tùy chọn chỉ gửi khi có ô được điền (không thì tùy chọn mặc định của tài khoản). */

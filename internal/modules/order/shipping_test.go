@@ -196,7 +196,11 @@ func TestLockSnapshot(t *testing.T) {
 	want := order.Snapshot{
 		ID: o.ID, SellerID: e.seller, Status: order.StatusConfirmed, PackingStatus: order.PackingNone,
 		PaymentStatus: o.PaymentStatus, OrderType: o.OrderType, CurrentShipmentID: &s1, CODAmount: 630000,
-		GrandTotal: 630000, WarehouseID: e.warehouse, Version: o.Version,
+		GrandTotal: 630000, Subtotal: o.Subtotal, DiscountTotal: o.DiscountTotal, WarehouseID: e.warehouse,
+		Version: o.Version,
+	}
+	if o.Subtotal <= 0 || o.Subtotal-o.DiscountTotal+o.ShippingFee != o.GrandTotal {
+		t.Fatalf("tiền đơn dựng sẵn: %+v", o)
 	}
 	if s.CurrentShipmentID == nil || *s.CurrentShipmentID != shipS1() {
 		t.Fatalf("vận đơn: %v", s.CurrentShipmentID)

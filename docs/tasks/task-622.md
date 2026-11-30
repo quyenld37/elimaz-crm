@@ -88,7 +88,8 @@ Phần A (619/130/618/620, đã gộp): xem mục Ảnh hưởng của `task-619
 - QĐ-622-A1: QĐ-620-1…6 giữ nguyên (xem `docs/tasks/task-620.md`); 4.5 phiếu trạng thái 1/2/lạ → việc Cần xem `carrier_ticket`, 3/4 → chỉ tra lại.
 - QĐ-622-A2: `latest_shipping_fee` nằm trong nhóm trường nhận 4.6 nhưng xét sau `status_code` (4.1 luôn có status_code); mẫu 4.6 của tài liệu chỉ có trường đó.
 - QĐ-622-A3: SPX khai `AppWebhook()` = true (tài liệu 4.x: URL gắn cho cả APP). Tài khoản nhận qua `CARRIER_SPX_APP_ROUTE_KEY` (619).
-- QĐ-622-B1 (giá trị khai ở Tự gửi hãng): = `GrandTotal` của đơn (tổng đơn), đúng như màn gửi hàng điền sẵn
+- QĐ-622-B1 (giá trị khai ở Tự gửi hãng) — **đã thay bởi Task 623** (chủ shop 30/11: khai = tiền hàng
+  `Subtotal − DiscountTotal`, không gồm phí ship, cả Tự gửi lẫn ô điền sẵn của màn gửi hàng): = `GrandTotal` của đơn (tổng đơn), đúng như màn gửi hàng điền sẵn
   (`SendForm.initialForm`: khai giá = `o.grandTotal`) và QĐ-618-2; áp cho cả báo phí lẫn gửi, mọi hãng (như nhân viên
   bấm gửi với giá trị mặc định). Phương án khác: tổng tiền hàng sau giảm (subtotal − giảm giá) — khác màn gửi tay, cần
   thêm trường ở `order.Snapshot`; đổi dễ (một chỗ trong `auto_dispatch_run.go`).
