@@ -2,8 +2,10 @@
 // Một createRealtimeClient cho cả tab; báo hiệu changed tải lại đúng truy vấn đang mở của chủ đề, resync tải lại mọi
 // truy vấn đang mở (src/app/queryClient.ts). Khung vẫn tải và hiện băng báo khi API tạm ngừng (ADR-34).
 import { QueryClientProvider, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { RouterProvider, createBrowserRouter } from "react-router";
+
+type DataRouter = ReturnType<typeof createBrowserRouter>;
 import { getMe } from "../api";
 import { unwrap } from "../app/errors";
 import type { Screen } from "../app/nav";
@@ -26,13 +28,31 @@ export interface AppProps {
 
 export function App({ queryClient, screens = SCREENS }: AppProps) {
   const [qc] = useState(() => queryClient ?? createQueryClient());
-  // Router dạng dữ liệu (Task 568): useUnsavedGuard cần useBlocker, không chạy trong BrowserRouter. Không dùng loader.
-  const [router] = useState(() => createBrowserRouter([{ path: "*", element: <Shell screens={screens} /> }]));
-  return (
-    <QueryClientProvider client={qc}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  );
+  const router = useBrowserRouter(screens);
+  return <QueryClientProvider client={qc}>{router !== null && <RouterProvider router={router} />}</QueryClientProvider>;
+}
+
+// Router dạng dữ liệu (Task 568): useUnsavedGuard cần useBlocker, không chạy trong BrowserRouter. Không dùng loader.
+// Task 606: router sống đúng khoảng subscribe..unsubscribe của useSyncExternalStore, nên dispose() khi unmount và
+// StrictMode (đăng ký, hủy, đăng ký lại) mỗi lần tạo một router mới rồi dọn đúng nó, không để lại listener popstate.
+// Khung đầu tiên chưa có router.
+function useBrowserRouter(screens: readonly Screen[]): DataRouter | null {
+  const [store] = useState(() => {
+    let router: DataRouter | null = null;
+    return {
+      get: () => router,
+      subscribe: (notify: () => void) => {
+        const r = createBrowserRouter([{ path: "*", element: <Shell screens={screens} /> }]);
+        router = r;
+        notify();
+        return () => {
+          router = null;
+          r.dispose();
+        };
+      },
+    };
+  });
+  return useSyncExternalStore(store.subscribe, store.get, () => null);
 }
 
 function Shell({ screens }: { screens: readonly Screen[] }) {
