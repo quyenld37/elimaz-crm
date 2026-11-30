@@ -266,7 +266,8 @@ func TestExchangeCredit_ConcurrentFirst(t *testing.T) {
 	}
 }
 
-// Đơn thay thế đã gửi hãng trước khi consumer chạy → không cấn trừ được (COD khóa theo vận đơn) → việc dừng có lỗi rõ
+// Đơn thay thế đã gửi hãng (vận đơn KHÔNG có dấu gửi không cấn trừ của Task 614, vd. đường gửi khác bỏ qua kiểm của
+// createShipment) trước khi consumer chạy → không cấn trừ được (COD khóa theo vận đơn) → việc dừng có lỗi rõ
 // (cash.ErrCODLockedByShipment, lỗi vĩnh viễn: dead ngay, cảnh báo dead thường), không phiếu nào, COD giữ 180.000. Ghi
 // lại cho màn đổi hàng (Task 138): chỉ cho gửi hãng sau khi có phiếu cấn trừ. Kho nhận phiếu đổi sau đó: không cấn trừ
 // được (khách trả đủ COD 180.000) → nghĩa vụ exchange bằng đủ tiền hoàn 177.049, sự kiện nhận không dừng. Vận đơn bị

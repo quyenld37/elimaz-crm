@@ -104,6 +104,15 @@ type CashCodTransfersV struct {
 	OccurredAt         time.Time
 }
 
+type CashExchangeCreditSkip struct {
+	TenantID   uuid.UUID
+	ShipmentID uuid.UUID
+	OrderID    uuid.UUID
+	ReturnID   uuid.UUID
+	ActorID    uuid.UUID
+	CreatedAt  time.Time
+}
+
 type CashPayment struct {
 	ID                 uuid.UUID
 	TenantID           uuid.UUID
