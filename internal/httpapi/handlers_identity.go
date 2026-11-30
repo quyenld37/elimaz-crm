@@ -28,7 +28,7 @@ func (h *handler) ListStaff(ctx context.Context) (gen.ListStaffRes, error) {
 		var err error
 		rows, err = identity.ListStaff(ctx, tx)
 		return err //nolint:wrapcheck // identity đã bọc
-	}, db.TxAPI)
+	}, db.TxAPIRead)
 	if err != nil {
 		return nil, fmt.Errorf("liệt kê nhân viên: %w", err)
 	}
@@ -77,7 +77,7 @@ func (h *handler) roles(ctx context.Context) ([]gen.Role, error) {
 		var err error
 		rows, err = identity.ListRoles(ctx, tx)
 		return err //nolint:wrapcheck // identity đã bọc
-	}, db.TxAPI)
+	}, db.TxAPIRead)
 	if err != nil {
 		return nil, fmt.Errorf("liệt kê vai trò: %w", err)
 	}

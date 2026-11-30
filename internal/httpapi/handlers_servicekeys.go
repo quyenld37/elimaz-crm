@@ -32,7 +32,7 @@ func (h *handler) ListServiceKeys(ctx context.Context) (gen.ListServiceKeysRes, 
 		var err error
 		keys, err = identity.ListServiceKeys(ctx, tx)
 		return err //nolint:wrapcheck // identity đã bọc
-	}, db.TxAPI)
+	}, db.TxAPIRead)
 	if err != nil {
 		return nil, fmt.Errorf("liệt kê khóa dịch vụ: %w", err)
 	}
