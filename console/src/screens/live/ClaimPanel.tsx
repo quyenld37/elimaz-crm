@@ -6,7 +6,6 @@
 // Mở khung → nhịp tim drafting_order mỗi 10 s (khóa mới mỗi nhịp) và đọc ai khác đang ở hội thoại đó.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
 import {
   claimLiveComment,
   getLiveCommentContext,
@@ -29,6 +28,7 @@ import { displayPhone } from "../len-don/orderRules";
 import { VariantPicker, optionText } from "../len-don/VariantPicker";
 import { formatMoney } from "../products/productRules";
 import { askAfterClaim, claimProblem, clockTime, itemsText, type ClaimProblem } from "./liveRules";
+import { Button } from "../../ui";
 
 /** Nhịp tim "đang lên đơn" (hạn 30 s ở máy chủ). */
 export const PRESENCE_EVERY_MS = 10_000;
@@ -140,14 +140,10 @@ function Problem({
             <b>{`${p.by} đang lên đơn cho comment này.`}</b> Chỉ một đơn cho mỗi comment.
           </div>
           <div className="row">
-            {p.orderId !== null && (
-              <Link className="btn btn-line" to={`/don/${p.orderId}`}>
-                {`Mở đơn ${p.orderCode ?? ""}`.trim()}
-              </Link>
-            )}
-            <button type="button" className="btn btn-text" onClick={onClose}>
+            {p.orderId !== null && <Button to={`/don/${p.orderId}`}>{`Mở đơn ${p.orderCode ?? ""}`.trim()}</Button>}
+            <Button variant="text" onClick={onClose}>
               Chọn comment khác
-            </button>
+            </Button>
           </div>
         </div>
       );
@@ -161,9 +157,9 @@ function Problem({
             nào.
           </div>
           <div className="row">
-            <button type="button" className="btn btn-quiet" onClick={onFix}>
+            <Button variant="text" onClick={onFix}>
               Sửa số lượng
-            </button>
+            </Button>
           </div>
         </div>
       );
@@ -180,21 +176,20 @@ function Problem({
               </div>
               <div className="row">
                 <div className="act">
-                  <button
-                    type="button"
-                    className="btn btn-dark"
+                  <Button
+                    variant="primary"
                     disabled={!canUpdate || pending}
                     onClick={() => {
                       onAdd(d);
                     }}
                   >
                     {`Thêm vào đơn ${d.code}`}
-                  </button>
+                  </Button>
                   {!canUpdate && <span className="reason">Cần quyền sửa đơn.</span>}
                 </div>
-                <button type="button" className="btn btn-quiet" disabled={pending} onClick={onNew}>
+                <Button variant="text" disabled={pending} onClick={onNew}>
                   Tạo đơn mới
-                </button>
+                </Button>
               </div>
             </div>
           ))}
@@ -213,9 +208,9 @@ function Problem({
             <b>Có người vừa sửa đơn nháp đó, tải lại.</b> Chưa thêm món nào.
           </div>
           <div className="row">
-            <button type="button" className="btn btn-quiet" onClick={onFix}>
+            <Button variant="text" onClick={onFix}>
               Tải lại
-            </button>
+            </Button>
           </div>
         </div>
       );
@@ -309,9 +304,9 @@ export function ClaimPanel({
     <div className="sec">
       <div className="row-between">
         <h3>{`Chốt comment ${clockTime(comment.sentAt)}`}</h3>
-        <button type="button" className="btn btn-text" onClick={onClose}>
+        <Button variant="text" onClick={onClose}>
           Đóng
-        </button>
+        </Button>
       </div>
       {presence !== "" && <span className="xs muted">{presence}</span>}
       <div className="box box-info small lc-x">{`"${comment.text}"`}</div>
@@ -337,16 +332,16 @@ export function ClaimPanel({
             </span>
           )}
         </div>
-        <Link className="btn btn-quiet" to={`/inbox/${comment.conversationId}`}>
+        <Button variant="text" to={`/inbox/${comment.conversationId}`}>
           Hội thoại
-        </Link>
+        </Button>
       </div>
       {(ctx.data?.phones ?? []).map((p) => (
         <div key={p} className="row">
           <span className="small muted">SĐT trong comment:</span>
-          <button type="button" className="btn btn-quiet" onClick={() => void copy(p)}>
+          <Button variant="text" onClick={() => void copy(p)}>
             {`Dùng số ${displayPhone(p)}`}
-          </button>
+          </Button>
         </div>
       ))}
       {copied !== null && (
@@ -366,9 +361,7 @@ export function ClaimPanel({
         <div className="sec">
           <div className="box box-ok small">{`Đã lên đơn ${claimed.orderCode} bởi ${claimed.by.name}.`}</div>
           <div className="row">
-            <Link className="btn btn-line" to={`/don/${claimed.orderId}`}>
-              {`Mở đơn ${claimed.orderCode}`}
-            </Link>
+            <Button to={`/don/${claimed.orderId}`}>{`Mở đơn ${claimed.orderCode}`}</Button>
           </div>
         </div>
         {customer}
@@ -397,12 +390,10 @@ export function ClaimPanel({
             </div>
           )}
           <div className="row">
-            <Link className="btn btn-line" to={`/don/${result.r.orderId}`}>
-              {`Mở đơn ${result.r.orderCode}`}
-            </Link>
-            <Link className="btn btn-quiet" to={`/inbox/${comment.conversationId}`}>
+            <Button to={`/don/${result.r.orderId}`}>{`Mở đơn ${result.r.orderCode}`}</Button>
+            <Button variant="text" to={`/inbox/${comment.conversationId}`}>
               Mở hội thoại
-            </Link>
+            </Button>
           </div>
         </div>
         {customer}
@@ -496,14 +487,13 @@ export function ClaimPanel({
           {askLabel}
         </label>
         <div className="act">
-          <button
-            type="button"
-            className="btn btn-dark btn-wide"
+          <Button
+            variant="primary"
             disabled={!canCreate || lines.length === 0 || write.pending}
             onClick={() => void send({})}
           >
             {askAddress ? "Tạo đơn nháp và xin địa chỉ" : "Tạo đơn nháp"}
-          </button>
+          </Button>
           {!canCreate && <span className="reason">Chưa có quyền tạo đơn.</span>}
         </div>
         <Problem

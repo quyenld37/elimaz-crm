@@ -5,6 +5,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef, useState } from "react";
 import type { LiveComment } from "../../api";
+import { Button } from "../../ui";
 import { clockTime, unseenCount } from "./liveRules";
 import type { LiveFilters } from "./useLiveComments";
 
@@ -120,9 +121,7 @@ export function LiveCommentList({ items, status, filters, onFilters, selectedId,
       </div>
       {unseen > 0 && (
         <div className="newbar">
-          <button type="button" className="btn btn-line" onClick={toEnd}>
-            {`↓ ${unseen.toLocaleString("vi-VN")} comment mới`}
-          </button>
+          <Button onClick={toEnd}>{`↓ ${unseen.toLocaleString("vi-VN")} comment mới`}</Button>
         </div>
       )}
       {status === "error" && <p className="box box-err small lc-note">Chưa tải được comment. Đang thử lại.</p>}

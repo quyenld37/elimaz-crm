@@ -8,6 +8,7 @@ import { updateFeedback, type Feedback, type UpdateFeedbackRequest } from "../..
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
+import { Button } from "../../ui";
 import { Counted } from "../web-banners/listEditor";
 import { headers, putFeedback, reloadFeedback } from "./feedbackData";
 import { STATE_ACTION, STATE_TEXT, nextStates } from "./feedbackRules";
@@ -78,28 +79,26 @@ export function FeedbackPanel({ f, canManage }: { f: Feedback; canManage: boolea
             onChange={setDraft}
           />
           <div className="acts">
-            <button
-              type="button"
-              className="btn btn-line"
-              disabled={busy || draft.trim() === note}
+            <Button
+              disabled={draft.trim() === note}
+              loading={busy}
               onClick={() => {
                 void send({ note: draft.trim() }, "Đã lưu ghi chú.");
               }}
             >
               Lưu ghi chú
-            </button>
+            </Button>
             {nextStates(f.state).map((s) => (
-              <button
+              <Button
                 key={s}
-                type="button"
-                className={s === "answered" ? "btn btn-dark" : "btn btn-line"}
+                variant={s === "answered" ? "primary" : "secondary"}
                 disabled={busy}
                 onClick={() => {
                   void send({ state: s }, null);
                 }}
               >
                 {STATE_ACTION[s]}
-              </button>
+              </Button>
             ))}
           </div>
           {conflict && <ConflictBox f={f} />}

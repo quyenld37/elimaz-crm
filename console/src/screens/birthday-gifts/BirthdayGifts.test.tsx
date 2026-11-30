@@ -193,7 +193,7 @@ describe("Tab Cần nhắn", () => {
   it("chọn cả trang, bỏ chọn", async () => {
     renderAt(PATH);
     await row(/Nguyễn Thị Lan/);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn cả trang" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn tất cả" }));
     expect(screen.getByText("Đã chọn 4 khách")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Bỏ chọn" }));
     expect(screen.queryByText(/Đã chọn/)).toBeNull();

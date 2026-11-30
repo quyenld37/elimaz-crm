@@ -4,8 +4,9 @@
 // "Mở" hiện chi tiết đợt bên dưới. Chỉ xem: phát mã do lượt phát của CRM làm.
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { listCouponBatches, type CouponBatch, type CouponBatchPage } from "../../api";
+import { listCouponBatches, type CouponBatchPage } from "../../api";
 import { unwrap } from "../../app/errors";
+import { Button, DataTable } from "../../ui";
 import { MoreBar } from "../ma-giam-gia/MoreBar";
 import { Pick } from "../web-campaigns/CampaignList";
 import { BatchDetail } from "./BatchDetail";
@@ -19,39 +20,6 @@ const PURPOSES: readonly [Purpose, string][] = [
   ["birthday", "Quà sinh nhật"],
   ["imported", "Mã chuyển từ website cũ"],
 ];
-
-function Row({ b, onOpen }: { b: CouponBatch; onOpen: () => void }) {
-  return (
-    <tr>
-      <td className="lead">
-        <b>{b.name}</b>
-        <br />
-        <span className="small muted">{`tạo ${fullDate(b.createdAt)}`}</span>
-      </td>
-      <td data-label="Mã" className="r num">
-        {b.quantity}
-      </td>
-      <td data-label="Đã tặng" className="r num">
-        {b.givenCount ?? 0}
-      </td>
-      <td data-label="Đã dùng" className="r num">
-        {b.usedCount ?? 0}
-      </td>
-      <td data-label="Hết hạn" className="r num">
-        {b.expiredCount ?? 0}
-      </td>
-      <td className="c-act">
-        {b.quantity > 0 ? (
-          <button type="button" className="btn btn-quiet" onClick={onOpen}>
-            Mở
-          </button>
-        ) : (
-          <span className="small muted">Không có khách đến hạn</span>
-        )}
-      </td>
-    </tr>
-  );
-}
 
 export function BatchList(o: { open: string; onOpen: (id: string) => void }) {
   const [purpose, setPurpose] = useState<Purpose>("birthday");
@@ -78,31 +46,46 @@ export function BatchList(o: { open: string; onOpen: (id: string) => void }) {
       );
     return (
       <>
-        <div className="tbl-frame">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Đợt</th>
-                <th className="r">Mã</th>
-                <th className="r">Đã tặng</th>
-                <th className="r">Đã dùng</th>
-                <th className="r">Hết hạn</th>
-                <th className="c-act">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((b) => (
-                <Row
-                  key={b.id}
-                  b={b}
-                  onOpen={() => {
-                    o.onOpen(b.id);
-                  }}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          caption="Đợt mã"
+          rows={rows}
+          rowKey={(b) => b.id}
+          columns={[
+            {
+              key: "name",
+              header: "Đợt",
+              cell: (b) => (
+                <>
+                  <b>{b.name}</b>
+                  <br />
+                  <span className="small muted">{`tạo ${fullDate(b.createdAt)}`}</span>
+                </>
+              ),
+            },
+            { key: "qty", header: "Mã", align: "right", cell: (b) => b.quantity },
+            { key: "given", header: "Đã tặng", align: "right", cell: (b) => b.givenCount ?? 0 },
+            { key: "used", header: "Đã dùng", align: "right", cell: (b) => b.usedCount ?? 0 },
+            { key: "expired", header: "Hết hạn", align: "right", cell: (b) => b.expiredCount ?? 0 },
+            {
+              key: "act",
+              header: "Thao tác",
+              cell: (b) =>
+                b.quantity > 0 ? (
+                  <Button
+                    size="sm"
+                    variant="text"
+                    onClick={() => {
+                      o.onOpen(b.id);
+                    }}
+                  >
+                    Mở
+                  </Button>
+                ) : (
+                  <span className="small muted">Không có khách đến hạn</span>
+                ),
+            },
+          ]}
+        />
         <MoreBar text={`${String(rows.length)} đợt`} pages={list} />
       </>
     );
