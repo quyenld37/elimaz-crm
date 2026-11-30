@@ -1,0 +1,34 @@
+// Ô ban đầu của khối Vận chuyển (Task 623): khai giá điền sẵn = tiền hàng sau giảm (subtotal − discountTotal), không gồm
+// phí ship — thay cho tổng đơn (QĐ-622-B1 cũ).
+import { describe, expect, it } from "vitest";
+import type { Order } from "../../api";
+import { initialForm, toParams } from "./SendForm";
+
+/** Đơn 2 × 315.000, phí ship 30.000, giảm discount. */
+function order(discount: number | undefined): Order {
+  const d = discount ?? 0;
+  return {
+    subtotal: 630_000,
+    discountTotal: discount,
+    shippingFee: 30_000,
+    grandTotal: 660_000 - d,
+  } as Order;
+}
+
+describe("initialForm: khai giá = tiền hàng", () => {
+  it.each([
+    ["không giảm", 0, "630.000", 630_000],
+    ["giảm 50.000", 50_000, "580.000", 580_000],
+    ["máy chủ không gửi discountTotal (coi như 0)", undefined, "630.000", 630_000],
+  ])("%s", (_name, discount, shown, sent) => {
+    const f = initialForm(order(discount));
+    expect(f.declared).toBe(shown);
+    expect(toParams(f)).toEqual({ declaredValue: sent });
+  });
+
+  it("đơn giảm hết: điền 0 (không âm); hãng bắt buộc khai sẽ từ chối như QĐ-618-2", () => {
+    const f = initialForm({ ...order(630_000), grandTotal: 30_000 });
+    expect(f.declared).toBe("0");
+    expect(toParams(f)).toEqual({ declaredValue: 0 });
+  });
+});

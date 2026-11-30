@@ -122,11 +122,13 @@ Lỗi có câu tiếng Việt trong `Err`, không chứa SĐT hay địa chỉ.
   thập phân viết từ số gam nguyên (700 g → `0.7`, không qua float). Phí hãng trả (số JSON) đổi sang `int64` đồng:
   số nguyên đọc thẳng, số lẻ làm tròn gần nhất.
 - Bảo hiểm (CS-30/11-1 (e), chủ shop "để sau"): luôn `high_value_processing_collection = 1` (VN "Required as 1"),
-  `express_insured_value` = giá trị khai của kiện (`Parcel.DeclaredValue`; màn gửi hàng điền sẵn tổng tiền đơn).
+  `express_insured_value` = giá trị khai của kiện (`Parcel.DeclaredValue`; màn gửi hàng điền sẵn tiền hàng sau
+  giảm = subtotal − discountTotal, không gồm phí ship — Task 623).
   Không khai (≤ 0) → từ chối `spx_declared_value_required` trước khi gọi mạng: **không** khai 0 (tài liệu bắt buộc
   khi = 1) và **không** lấy tiền COD (đơn trả trước có COD = 0) (QĐ-618-2, thay QĐ-129-5); ≥ 20 000 000 → chặn.
-  Gửi tự động (Tự gửi hãng, `auto_dispatch_run.go`) khai tổng tiền đơn như màn gửi hàng, cả lúc báo phí lẫn lúc gửi
-  (Task 622, QĐ-622-B1).
+  Gửi tự động (Tự gửi hãng, `auto_dispatch_run.go`, `goodsValue`) khai cùng số tiền hàng như màn gửi hàng, cả lúc
+  báo phí lẫn lúc gửi (Task 623, thay QĐ-622-B1 "tổng tiền đơn"). Đơn giảm hết (tiền hàng 0) → không khai → từ chối
+  như trên, Tự gửi đưa đơn sang "Cần duyệt".
 - `payment_role`: người nhận trả cước → 2, còn lại 1. `cod_collection` = 1 khi COD > 0.
 - `collect_type`: `Options.Pickup` → 1 (hãng tới lấy; adapter gọi 1.1 ngay trước khi tạo, lấy khung đầu tiên của ngày
   sớm nhất — tài liệu khuyên gọi lại 1.1 trước khi tạo; hết khung → 10080 = chắc chưa tạo, lệnh gửi lại lấy khung mới);

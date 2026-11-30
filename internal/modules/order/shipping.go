@@ -32,6 +32,7 @@ type Snapshot struct {
 	Status, PackingStatus, PaymentStatus, OrderType string
 	CurrentShipmentID                               *uuid.UUID
 	CODAmount, GrandTotal                           int64
+	Subtotal, DiscountTotal                         int64 // tiền hàng trước giảm, tổng giảm (như Order)
 	WarehouseID                                     uuid.UUID
 	Version                                         int64
 }
@@ -46,7 +47,8 @@ func LockSnapshot(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) (Snaps
 	return Snapshot{
 		ID: o.ID, SellerID: o.SellerID, Status: o.Status, PackingStatus: o.PackingStatus,
 		PaymentStatus: o.PaymentStatus, OrderType: o.OrderType, CurrentShipmentID: uuidPtr(o.CurrentShipmentID),
-		CODAmount: o.CodAmount, GrandTotal: o.GrandTotal, WarehouseID: o.WarehouseID, Version: o.Version,
+		CODAmount: o.CodAmount, GrandTotal: o.GrandTotal, Subtotal: o.Subtotal, DiscountTotal: o.DiscountTotal,
+		WarehouseID: o.WarehouseID, Version: o.Version,
 	}, nil
 }
 

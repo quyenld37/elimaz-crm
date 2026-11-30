@@ -343,9 +343,12 @@ func TestAutoDispatchFlow(t *testing.T) {
 	if a.createJobs() != 1 {
 		t.Fatalf("phải ghi đúng một lệnh tạo vận đơn: %d", a.createJobs())
 	}
-	// Task 622 B1: đường Tự gửi hãng khai giá trị = tổng tiền đơn (như màn gửi hàng điền sẵn), cả lúc báo phí lẫn lúc gửi.
-	if dv := a.declaredValue(clean.ID); dv != o.GrandTotal || o.GrandTotal <= 0 || a.quote.lastDeclared() != o.GrandTotal {
-		t.Fatalf("giá trị khai gửi %d, báo phí %d; muốn tổng đơn %d", dv, a.quote.lastDeclared(), o.GrandTotal)
+	// Task 623 (thay Task 622 B1): đường Tự gửi hãng khai giá trị = tiền hàng (Subtotal − DiscountTotal, không gồm phí
+	// ship), cả lúc báo phí lẫn lúc gửi. Đơn có phí ship 30.000 nên tiền hàng khác tổng đơn.
+	if goods := o.Subtotal - o.DiscountTotal; goods <= 0 || goods == o.GrandTotal || a.declaredValue(clean.ID) != goods ||
+		a.quote.lastDeclared() != goods {
+		t.Fatalf("giá trị khai gửi %d, báo phí %d; muốn tiền hàng %d (tổng đơn %d)", a.declaredValue(clean.ID),
+			a.quote.lastDeclared(), goods, o.GrandTotal)
 	}
 	a.drain() // lệnh tạo vận đơn có sẵn gửi hãng giả
 	if sum = a.run(); sum.Followed != 1 {
@@ -365,6 +368,47 @@ func TestAutoDispatchFlow(t *testing.T) {
 		t.Fatalf("tắt: %+v", sum)
 	}
 	a.stateIs(holding.ID, fulfillment.AutoDispatchQueued, "")
+}
+
+// Task 623: giá trị khai của Tự gửi hãng = tiền hàng sau giảm, không gồm phí ship. Đơn 2 × 315.000, phí ship 30.000:
+// giảm 0 → khai 630.000 (tổng đơn 660.000); giảm 50.000 → khai 580.000 (tổng đơn 610.000). Cả lúc báo phí lẫn lúc gửi.
+func TestAutoDispatchDeclaredGoodsValue(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name           string
+		discount, want int64
+		wantGrandTotal int64
+	}{
+		{"không giảm", 0, 630_000, 660_000},
+		{"giảm 50.000", 50_000, 580_000, 610_000},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			a := newAutoEnv(t, false)
+			a.staff.SeedAdminUnits(t)
+			o := a.orderTo(dispatchAddr("Chị Lan", "0901000031", "Số 12 Lê Lợi"), 2)
+			a.ownerExec(`UPDATE ord.orders SET channel = 'web', created_at = $2 WHERE id = $1`, o.ID,
+				a.now().Add(-50*time.Minute).UTC())
+			// Giá 315.000 và giảm theo đơn (phân bổ cả vào dòng duy nhất), một câu để trigger kiểm tổng lúc commit thấy đủ.
+			a.ownerExec(`WITH i AS (
+				UPDATE ord.order_items SET unit_price = 315000, allocated_order_discount = $2::bigint,
+					net_amount = 630000 - $2::bigint WHERE order_id = $1 RETURNING 1)
+				UPDATE ord.orders SET subtotal = 630000, order_discount = $2::bigint, discount_total = $2::bigint,
+					grand_total = 660000 - $2::bigint, cod_amount = 660000 - $2::bigint
+				WHERE id = $1 AND (SELECT count(*) FROM i) = 1`, o.ID, c.discount)
+			if g := a.getOrder(o.ID); g.Subtotal != 630_000 || g.ShippingFee != 30_000 || g.GrandTotal != c.wantGrandTotal {
+				t.Fatalf("dựng đơn: %+v", g)
+			}
+			a.run()
+			a.setNow(vnAt(10, 31))
+			if sum := a.run(); sum.Sent != 1 {
+				t.Fatalf("gửi: %+v", sum)
+			}
+			if dv, q := a.declaredValue(o.ID), a.quote.lastDeclared(); dv != c.want || q != c.want {
+				t.Fatalf("giá trị khai gửi %d, báo phí %d; muốn %d", dv, q, c.want)
+			}
+		})
+	}
 }
 
 // Chạy thử bóng: cùng đường tới bước gửi, chỉ ghi shadow_sent; không xác nhận, không vận đơn; lượt sau không chấm lại.

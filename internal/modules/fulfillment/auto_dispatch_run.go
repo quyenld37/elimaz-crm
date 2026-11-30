@@ -330,7 +330,8 @@ type dispatchQuoteTarget struct {
 	service string
 }
 
-// quoteTarget dựng dữ liệu báo phí cho tài khoản f.AccountID (giá trị khai = tổng tiền đơn, như lúc gửi); tài khoản không dùng được hay không giải được khóa →
+// quoteTarget dựng dữ liệu báo phí cho tài khoản f.AccountID (giá trị khai = tiền hàng goodsValue, như lúc gửi); tài
+// khoản không dùng được hay không giải được khóa →
 // ok = false (báo phí thiếu: bộ chấm CHẶN "Không đủ dữ liệu", A4 nêu tài khoản).
 func (s *Service) quoteTarget(ctx context.Context, tx pgx.Tx, f DispatchFacts, o order.Order) (dispatchQuoteTarget, bool, error) {
 	if f.AccountID == uuid.Nil {
@@ -355,7 +356,7 @@ func (s *Service) quoteTarget(ctx context.Context, tx pgx.Tx, f DispatchFacts, o
 	}
 	return dispatchQuoteTarget{
 		acc: acc, service: f.Service,
-		in: QuoteInput{From: acc.Pickup, To: shipTo(o), Parcel: QuoteParcel(o, 0, o.GrandTotal, st), COD: o.CODAmount, Service: f.Service},
+		in: QuoteInput{From: acc.Pickup, To: shipTo(o), Parcel: QuoteParcel(o, 0, goodsValue(o.Subtotal, o.DiscountTotal), st), COD: o.CODAmount, Service: f.Service},
 	}, true, nil
 }
 
@@ -694,8 +695,13 @@ func shipRefused(err error) bool {
 	return false
 }
 
-// ship xác nhận đơn new rồi gửi hãng bằng Service.Ship (tài khoản, dịch vụ của dữ kiện; giá trị khai = tổng tiền đơn
-// như màn gửi hàng điền sẵn — Task 622, hãng như SPX từ chối khi không khai) trong một savepoint: lỗi
+// goodsValue là giá trị khai mặc định khi gửi hãng (Task 623, thay QĐ-622-B1): tiền hàng sau giảm = subtotal −
+// discountTotal, không gồm phí ship; không âm. Màn gửi hàng điền sẵn cùng số (SendForm.initialForm). Bằng 0 (đơn giảm
+// hết) thì hãng bắt buộc khai như SPX từ chối (QĐ-618-2), Tự gửi đưa đơn sang "Cần duyệt".
+func goodsValue(subtotal, discountTotal int64) int64 { return max(subtotal-discountTotal, 0) }
+
+// ship xác nhận đơn new rồi gửi hãng bằng Service.Ship (tài khoản, dịch vụ của dữ kiện; giá trị khai = tiền hàng
+// goodsValue, cùng số lúc báo phí — hãng như SPX từ chối khi không khai) trong một savepoint: lỗi
 // nghiệp vụ → lùi phần đã ghi, refused = true; lỗi khác trả lên (lùi cả transaction, lượt sau thử lại).
 func (r *adRun) ship(ctx context.Context, tx pgx.Tx, snap order.Snapshot, f DispatchFacts) (uuid.UUID, bool, error) {
 	var id uuid.UUID
@@ -708,7 +714,8 @@ func (r *adRun) ship(ctx context.Context, tx pgx.Tx, snap order.Snapshot, f Disp
 			}
 		}
 		v, err := r.s.Ship(ctx, sp, ShipInput{
-			OrderID: snap.ID, CarrierAccountID: f.AccountID, Service: f.Service, DeclaredValue: snap.GrandTotal,
+			OrderID: snap.ID, CarrierAccountID: f.AccountID, Service: f.Service,
+			DeclaredValue: goodsValue(snap.Subtotal, snap.DiscountTotal),
 		}, r.actor())
 		if err != nil {
 			return fmt.Errorf("tự gửi hãng: %w", err)

@@ -159,10 +159,28 @@ describe("So phí (VC02, HV07, HV08)", () => {
     await waitFor(() => {
       expect(quoteWrites()).toHaveLength(1);
     });
-    // Cùng thân như lần so phí lúc mở: khai giá = tổng đơn; không cân nặng (theo cài đặt), không options (tùy chọn
+    // Cùng thân như lần so phí lúc mở: khai giá = tiền hàng (2.070.000 − giảm 210.000); không cân nặng (theo cài đặt), không options (tùy chọn
     // mặc định của tài khoản — ghi chú hãng của đơn không điền sẵn vì options có ô nào là bỏ hết mặc định).
     expect(quoteWrites()[0]?.body).toEqual({ declaredValue: 1_860_000 });
     expect(shipWrites()).toHaveLength(0);
+  });
+
+  it("khai giá điền sẵn = tiền hàng sau giảm, không gồm phí ship (Task 623)", async () => {
+    latestQuotes();
+    renderPanel(
+      confirmedOrder({
+        subtotal: 630_000,
+        lineDiscountTotal: 0,
+        orderDiscount: 50_000,
+        discountTotal: 50_000,
+        shippingFee: 30_000,
+        grandTotal: 610_000,
+        codAmount: 610_000,
+      }),
+    );
+    // Ô Khai giá hiện tiền hàng 630.000 − 50.000, không phải tổng đơn 610.000 (thân gửi đi: SendForm.test.ts).
+    expect(await within(panel()).findByDisplayValue("580.000")).toBeTruthy();
+    expect(within(panel()).queryByDisplayValue("610.000")).toBeNull();
   });
 
   it("tự điền ghi chú cho hãng: cảnh báo bỏ tùy chọn mặc định, ô trống không còn ghi Theo tài khoản; gửi options đó", async () => {

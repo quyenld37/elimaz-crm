@@ -15,7 +15,8 @@ import (
 const lockOrder = `-- name: LockOrder :one
 
 SELECT id, tenant_id, seller_id, customer_id, status, pending_reason, current_shipment_id, address_complete, version,
-       grand_total, prepaid_total, cod_amount, payment_status, packing_status, order_type, warehouse_id, channel
+       grand_total, prepaid_total, cod_amount, payment_status, packing_status, order_type, warehouse_id, channel,
+       subtotal, discount_total
 FROM ord.orders
 WHERE seller_id = $1 AND id = $2
 FOR UPDATE
@@ -44,6 +45,8 @@ type LockOrderRow struct {
 	OrderType         string
 	WarehouseID       uuid.UUID
 	Channel           string
+	Subtotal          int64
+	DiscountTotal     int64
 }
 
 // Đơn tối thiểu (kế hoạch M1, Task M1-30; 05 mục 2). Chạy trong tenancy.WithTenant. Thứ tự khóa ADR-46 nhóm 7.
@@ -72,6 +75,8 @@ func (q *Queries) LockOrder(ctx context.Context, arg LockOrderParams) (LockOrder
 		&i.OrderType,
 		&i.WarehouseID,
 		&i.Channel,
+		&i.Subtotal,
+		&i.DiscountTotal,
 	)
 	return i, err
 }
