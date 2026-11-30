@@ -76,6 +76,9 @@ const (
 	codeLabelMissing    = "spx_label_not_found"
 	codeInvalidPDF      = "invalid_pdf"
 	codeTooLarge        = "too_large"
+
+	// Task 626: trường tài liệu ghi bắt buộc rỗng ở dữ liệu CRM → chặn trước (không để SPX trả 11001).
+	codeMissing = "spx_missing_field"
 )
 
 // ret_code của Guide "Error codes mapping" mà adapter xử lý riêng.
@@ -192,6 +195,21 @@ func rejected(c, msg string) *fulfillment.CarrierError {
 		err = fmt.Errorf("SPX: %s: %w", msg, fulfillment.ErrRejected)
 	}
 	return &fulfillment.CarrierError{Class: fulfillment.ClassRejected, Code: c, Err: err}
+}
+
+// missing là dữ liệu CRM thiếu một trường tài liệu SPX ghi bắt buộc (what: tên tiếng Việt của trường): chặn trước khi
+// gọi, không để SPX báo 11001.
+func missing(what string) *fulfillment.CarrierError {
+	return rejected(codeMissing, "thiếu "+what+" (SPX bắt buộc)")
+}
+
+// incomplete là 1.3 trả thiếu trường what mà API sau cần (tài liệu 1.3: ngay sau khi tạo có thể trả thiếu): chưa gửi,
+// lệnh thử lại sau.
+func incomplete(what string) *fulfillment.CarrierError {
+	return &fulfillment.CarrierError{
+		Class: fulfillment.ClassNotSentRetry, Code: codeIncomplete,
+		Err: fmt.Errorf("SPX: tra đơn (1.3) chưa trả %s: %w", what, fulfillment.ErrNotSent),
+	}
 }
 
 func permanent(c string) *fulfillment.CarrierError {
