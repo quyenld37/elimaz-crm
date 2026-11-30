@@ -19,6 +19,9 @@ const SignalType = inbound.SignalType
 // thái: trạng thái thật chỉ đọc qua API có xác thực (B10).
 type Signal = inbound.Signal
 
+// CarrierTicket là phiếu hãng (SPX 4.5 Ticket) đi kèm tín hiệu: chỉ mã, trạng thái và lý do tạm giữ đã làm sạch.
+type CarrierTicket = inbound.Ticket
+
 // ErrShipmentNotYetKnown báo tài khoản có nhưng chưa có vận đơn mang mã của tín hiệu; lỗi tạm (việc vào thử lại theo
 // lịch của hàng đợi; ở lượt thử cuối handler ghi "ngoài hệ thống" và xong thay vì dead, Task 265).
 var ErrShipmentNotYetKnown = inbound.ErrShipmentNotYetKnown
@@ -45,6 +48,10 @@ func SplitSignals(a CarrierAdapter, raw []byte, routeKey string) (webhooks.Split
 	res := webhooks.SplitResult{Skipped: map[string]int{}}
 	var bodyHash string
 	for i, s := range sigs {
+		if s.Skip != "" {
+			res.Skipped[s.Skip]++
+			continue
+		}
 		code := s.ShipmentCode
 		if code == "" {
 			code = s.TrackingCode
@@ -63,6 +70,7 @@ func SplitSignals(a CarrierAdapter, raw []byte, routeKey string) (webhooks.Split
 		}
 		payload, err := json.Marshal(Signal{
 			RouteKey: routeKey, EventKey: key, TrackingCode: s.TrackingCode, ShipmentCode: s.ShipmentCode,
+			Ticket: ticketOf(s.Ticket),
 		})
 		if err != nil {
 			return webhooks.SplitResult{}, fmt.Errorf("mã hóa tín hiệu hãng: %w", err)
@@ -74,4 +82,12 @@ func SplitSignals(a CarrierAdapter, raw []byte, routeKey string) (webhooks.Split
 		})
 	}
 	return res, nil
+}
+
+// ticketOf: phiếu rỗng → nil (payload tín hiệu thường không đổi).
+func ticketOf(t CarrierTicket) *inbound.Ticket {
+	if t.ID == "" {
+		return nil
+	}
+	return &t
 }

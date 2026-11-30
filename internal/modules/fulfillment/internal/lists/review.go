@@ -28,6 +28,7 @@ func kindLabels() [][2]string {
 		{"not_current_moved", "Vận đơn cũ (không còn là vận đơn của đơn) vẫn có hàng đi — kiểm trên trang hãng, chặn " +
 			"hoặc nhận hoàn"},
 		{"stock_short", "Hãng đã lấy hoặc giao nhưng tồn thực không đủ — điều chỉnh tồn kho rồi đóng việc"},
+		{"carrier_ticket", "Hãng đang giữ hàng để xem xét — liên hệ hãng theo mã phiếu, hết giữ thì đóng việc"},
 	}
 }
 

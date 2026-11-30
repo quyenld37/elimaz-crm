@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/fulfillment/internal/inbound"
+	"elimaz.com.vn/crm/internal/modules/fulfillment/internal/store"
 	"elimaz.com.vn/crm/internal/platform/commands"
 	"elimaz.com.vn/crm/internal/platform/events"
 	"elimaz.com.vn/crm/internal/platform/queue"
@@ -34,7 +35,7 @@ func (m *Module) inboundInbound() []webhooks.InboundHandler {
 			continue
 		}
 		out = append(out, inbound.New(inbound.Options{
-			Source: k, Enqueue: m.enqueueSignalRefresh, Record: RecordUnmatched, Metrics: m.d.Metrics,
+			Source: k, Enqueue: m.enqueueSignalRefresh, Record: RecordUnmatched, Ticket: m.openTicket, Metrics: m.d.Metrics,
 		}))
 	}
 	return out
@@ -61,3 +62,30 @@ func (m *Module) enqueueSignalRefresh(ctx context.Context, tx pgx.Tx, tenant, id
 	}
 	return nil
 }
+
+// openTicket mở việc Cần xem carrier_ticket của vận đơn id khi hãng báo phiếu đang xem xét (SPX 4.5: created, reviewing
+// hay trạng thái lạ; resolved, cancelled chỉ tra lại, không tự đóng việc, QĐ-620-1). Khóa vận đơn trước (LockShipmentForApply,
+// nhóm 8) rồi mở bất thường như mọi đường mở việc; không đổi trạng thái vận đơn. Đã có việc mở cùng loại → không thêm.
+func (m *Module) openTicket(ctx context.Context, tx pgx.Tx, tenant, id uuid.UUID, t inbound.Ticket) error {
+	if t.Status == ticketResolved || t.Status == ticketCancelled {
+		return nil
+	}
+	q := store.New(tx)
+	sh, err := q.LockShipmentForApply(ctx, id)
+	if err != nil {
+		return fmt.Errorf("khóa vận đơn của phiếu hãng: %w", err)
+	}
+	opened, err := openAnomaly(ctx, q, id, inbound.KindCarrierTicket, map[string]any{
+		"ticketId": t.ID, "ticketStatus": t.Status, "reasonId": t.ReasonID, "reason": t.Reason, "preRts": t.PreRTS,
+	})
+	if err != nil || !opened {
+		return err
+	}
+	return m.Service.publishShipment(ctx, tx, tenant, id, sh.WarehouseID)
+}
+
+// Trạng thái phiếu SPX 4.5 đã đóng: không mở việc.
+const (
+	ticketResolved  = "3"
+	ticketCancelled = "4"
+)

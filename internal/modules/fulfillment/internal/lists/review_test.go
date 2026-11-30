@@ -15,7 +15,7 @@ func TestLabel_EveryKind(t *testing.T) {
 	kinds := []string{
 		"in_doubt_create", "in_doubt_cancel", "manual_cancel", "invalid_edge", "unmapped_status",
 		"tracking_conflict", "cancel_conflict", "partial_reported", "lost_or_damaged", "missing_items",
-		"not_current_moved", "stock_short",
+		"not_current_moved", "stock_short", "carrier_ticket",
 	}
 	if !slices.Equal(lists.Kinds(), kinds) {
 		t.Fatalf("Kinds = %v, muốn %v", lists.Kinds(), kinds)

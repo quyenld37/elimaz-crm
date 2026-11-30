@@ -125,8 +125,14 @@ type Health struct {
 }
 
 // WebhookSignal là một tín hiệu tách từ thân webhook: chỉ khóa để tra lại qua API (B10), không tin nội dung.
+//
+// Skip khác rỗng: thân hợp lệ nhưng CRM không dùng (SPX 4.2, 4.3 của tạo đơn bất đồng bộ) — không thành sự kiện, chỉ
+// đếm Skipped[Skip]. Ticket khác rỗng (ID != ""): phiếu hãng giữ hàng cần người xem (SPX 4.5) — handler vào mở việc
+// Cần xem loại carrier_ticket ngoài lệnh tra lại.
 type WebhookSignal struct {
 	EventKey, TrackingCode, ShipmentCode string
+	Skip                                 string
+	Ticket                               CarrierTicket
 }
 
 // ErrorClass là lớp lỗi khi gọi hãng, quyết định lệnh gửi lại, chờ, hay ra in_doubt.
