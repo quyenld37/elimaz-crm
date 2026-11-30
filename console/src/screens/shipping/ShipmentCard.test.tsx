@@ -20,6 +20,7 @@ import {
   confirmedOrder,
   grantsAt,
   installFake,
+  openAddressDialog,
   renderPanel,
   shipment,
   type Fake,
@@ -320,12 +321,7 @@ describe("Đổi địa chỉ sau khi gửi (DH15, HV13)", () => {
     ];
     fake.replies.push({ status: 201, body: manualChange() });
     renderPanel(sent());
-    const open = await within(panel()).findByRole("button", { name: "Đổi địa chỉ" });
-    await waitFor(() => {
-      expect((open as HTMLButtonElement).disabled).toBe(false);
-    });
-    fireEvent.click(open);
-    const d = screen.getByRole("dialog", { name: "Đổi địa chỉ giao" });
+    const d = await openAddressDialog();
     expect(d.textContent).toContain("Đang giao tới: Tầng 3, 45 Lê Lợi, Phường Bến Thành, TP. Hồ Chí Minh");
     fireEvent.change(within(d).getByLabelText("Địa chỉ mới *"), { target: { value: "Tầng 5, 89 Láng Hạ" } });
     const province = within(d).getByLabelText("Tỉnh *");

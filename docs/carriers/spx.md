@@ -214,8 +214,17 @@ Order đã Deprecated → không dùng.
   lấy, chỉ đổi SĐT (địa chỉ giữ đúng giá trị 1.3) thì được gửi. COD (`cod_collection`, `cod_amount`, "before
   delivery or … on hold") lõi chưa có luồng sửa → gửi lại nguyên giá trị.
 - Đổi địa chỉ: `deliver_state` = tên tỉnh, `deliver_city` = tên phường (2 cấp), `deliver_district`, mã bưu chính,
-  tọa độ = rỗng (giá trị cũ không còn đúng nơi mới). 1.11 **không có** `*_address_version` → không gửi (không bịa
-  trường; câu hỏi ở cuối).
+  tọa độ = rỗng (giá trị cũ không còn đúng nơi mới). Tên tỉnh: 1.3 trả tên đầy đủ SPX lưu ("Thành phố Hà Nội"), tệp
+  địa chỉ chỉ có tên ngắn ("Hà Nội") → so "bằng nhau hoặc tên đầy đủ kết thúc bằng ' ' + tên ngắn"; tỉnh mới trùng
+  tỉnh SPX đang ghi ở 1.3 (bên nhận hay bên gửi) thì gửi đúng tên đầy đủ đó, không thì tên tệp địa chỉ (Task 624,
+  QĐ-624-3; không có bảng đổi tên trong mã).
+- **Theo gọi thật 30/11 (môi trường thử, vận đơn SPXVN06281757410B), tài liệu 1.11 không ghi (Task 624):**
+  (1) thiếu `*_address_version` → ret_code 11001 "sender district can not be null or empty" (SPX coi là địa chỉ 3
+  cấp) → adapter **luôn gửi** `sender_info.sender_address_version = 2`, `deliver_info.deliver_address_version = 2`;
+  (2) đơn drop off (`collect_type` 2) 1.3 trả `pickup_time` 0, gửi lại 0 → 13401 "invalid field
+  FulfillmentInfo.PickupTime: value '0' must be greater than '0'" → `pickup_time`, `pickup_time_range_id` rỗng hay 0
+  **không gửi**; (3) sau hai sửa trên → ret_code 0 success. Đơn hãng tới lấy (collect_type 1) vẫn đòi đủ giờ lấy từ
+  1.3. Máy giả `spxtest` đòi đúng như vậy.
 - SĐT ở 1.11: "max length: 9 digits, Must be numeric, eg. For VN: 912345678" (khác 1.2: 10–12 số) → `phone9`: 0 + 9
   số bỏ 0, 84 + 9 số bỏ 84, 1800/1900 8 chữ số và 9 chữ số giữ nguyên; số 11 chữ số, 1800/1900 10 chữ số → từ chối
   `spx_phone_invalid`. Áp cho cả `sender_phone` (gửi lại). Ví dụ yêu cầu của chính 1.11 lại ghi `84987654321` → câu
@@ -231,10 +240,29 @@ Order đã Deprecated → không dùng.
   → rơi vào "mã khác → từ chối".
 - In lại nhãn (Task 622): hãng nhận địa chỉ mới → lõi bỏ `label_printed_at` của vận đơn (`SetShipmentShipTo`), màn
   kho hiện "Chưa in" để in lại. Không tự in.
-- **Chưa làm (Task 622, "Dừng để hỏi"):** xem trước phí đổi địa chỉ bằng 2.3 Estimate Address Adjustment Fee
-  (`/open/api/v1/order/estimate_address_adjustment_fee`, trả `address_adjustment_fee`): cần chọn cách gọi (lõi chỉ gọi
-  hãng trong lệnh nền; xem trước cần lưu địa chỉ mới chờ kết quả) và làm rõ `deliver_post_code` (cột "Y" nhưng mô tả
-  "For VN: Optional").
+
+## Xem trước phí đổi địa chỉ (2.3 Estimate Address Adjustment Fee, Task 624)
+
+Lõi: hộp "Đổi địa chỉ giao" chọn đủ tỉnh, xã → `POST /api/v1/shipments/{id}/address-fee-estimates` ghi một dòng
+`fulfillment.address_fee_estimates` (chỉ mã tỉnh, mã phường) và lệnh `command.shipment.address_fee`; lệnh gọi
+`EstimateAddressFee` ngoài transaction, ghi ok (hai số phí) hay error (mã); màn hỏi lại `GET …/{estimateId}` mỗi 1,5 s
+(tối đa ~40 s). Chỉ để xem, không chặn gửi yêu cầu đổi địa chỉ. Hãng khác (không khai `Capabilities.AddressFee`) →
+không hiện.
+- Adapter: (1) đổi tỉnh/phường mới sang tên SPX (thiếu → `address_unmapped`, chặn trước mạng); (2) đọc 1.3 của vận
+  đơn; (3) gửi 2.3 `/open/api/v1/order/estimate_address_adjustment_fee`: bên gửi nguyên như 1.3 (`sender_state` tên đầy
+  đủ, `sender_city`, `sender_district`, mã bưu chính, tọa độ, `sender_detail_address`), bên nhận `deliver_state` theo
+  luật tên tỉnh ở mục 1.11, `deliver_city` = phường mới, `deliver_district` = "", `deliver_post_code` = "" (cột "Y"
+  nhưng mô tả "For VN: Optional", QĐ-624-4), `*_address_version = 2`; **không gửi** `deliver_detail_address` (không bắt
+  buộc; số nhà mới không rời CRM trước khi đổi thật), tên, SĐT; (4) trả `estimated_shipping_fee` (phí ship theo địa chỉ
+  mới) và `address_adjustment_fee` (phí đổi địa chỉ), số thực → đồng; thiếu hay âm → bad reply. Các phí thành phần khác
+  (`basic_shipping_fee`, `cod_service_fee`, `vat_fee`…) không dùng: tài liệu không nói quan hệ cộng (QĐ-624-5).
+- **Theo gọi thật 30/11 (tài liệu không ghi):** tỉnh tên ngắn "Hồ Chí Minh" → 99001 "location [Hồ Chí Minh Phường Sài
+  Gòn] not found"; tên đầy đủ "Thành phố Hồ Chí Minh"/"Thành phố Hà Nội" + `*_address_version = 2` → ret_code 0, môi
+  trường thử `address_adjustment_fee` = 0. (2.1, 1.2 nhận cả tên ngắn.) Tỉnh mới không trùng tỉnh nào trong 1.3 của đơn
+  → gửi tên ngắn, SPX có thể trả 99001 → màn ghi "SPX chưa ước tính được phí cho địa chỉ này" (mã `spx_99001`).
+- Lỗi: mọi lỗi thành kết quả `error` kèm mã (`spx_<ret_code>`, `address_unmapped`, `carrier_unknown`…); 429 có
+  Retry-After ≤ 20 s chờ tối đa 3 lần rồi `rate_limited`; lệnh hết hạn 2 phút → `timeout`. Chỉ đọc nên không
+  `in_doubt`, không Cần xem.
 
 ## Giao lại, hoàn (1.12 Confirm Order, Task 618, 622)
 
@@ -246,6 +274,9 @@ Order đã Deprecated → không dùng.
   lại khi vận đơn `delivery_failed`; SPX không có mã "giao thất bại" (3001 On Hold → `unknown`, 6001 Returning →
   `returning`) nên với bảng trạng thái hiện tại lệnh giao lại của lõi chưa tới được SPX: chờ trả lời của SPX (câu hỏi
   ở cuối), không tự map 3001.
+- Gọi thật 30/11 (Task 624): 1.12 operation 1 và 2 trên đơn đang chờ lấy (1001) → ret_code 13404 "this order dont
+  have reviewing status ticket", `operation_result` 2 → 1.12 chỉ dùng được khi SPX đã mở phiếu "reviewing" (webhook
+  4.5). Mã không đổi gì (13404 → từ chối, đúng bảng trên).
 - `ReturnToSender` (Task 622) → 1.12 `{user_id, user_secret, tracking_no, operation: 1}` (1 = return): cùng kết quả,
   cùng bảng mã lỗi như `Redeliver`; không chặn trước theo trạng thái. Luồng của lõi ("Khách hủy — yêu cầu hoàn", chủ
   shop chốt 30/11): vận đơn đang chuyển hay giao thất bại (hủy 1.4 đã bị 13002) → nhân viên bấm nút trên thẻ vận đơn →
@@ -261,7 +292,7 @@ Order đã Deprecated → không dùng.
 | 1.6 Create Order V2, 1.7 Get Order Create Result V2, 1.8 Get AWB V2 | Bất đồng bộ (tạo rồi hỏi lại kết quả theo `batch_no`): trùng chức năng 1.2 tạo đơn và 1.5 lấy nhãn đồng bộ đang dùng (QĐ-129-4) |
 | 1.9 Update Order | Deprecated, tài liệu bảo thay bằng 1.11 |
 | 1.10 List Voucher | Chủ shop 30/11: để sau |
-| 2.3 Estimate Address Adjustment Fee | Chưa làm, chờ chủ shop (Task 622 "Dừng để hỏi", mục Sửa thông tin giao) |
+| 2.3 Estimate Address Adjustment Fee | Đã dùng (Task 624): xem trước phí đổi địa chỉ, mục riêng ở trên |
 
 ## Trạng thái (G-Order status code) → Canonical
 
@@ -349,9 +380,8 @@ Tài liệu không ghi giới hạn tần suất; lô tối đa 100 đơn (1.2, 
 Task 618:
 - `allow_mutual_check` ("mutual check") là gì: người nhận được xem hàng, hay đồng kiểm cùng shipper? Có phí
   `mutual_check_service_fee`. Tới khi trả lời: CRM không gửi, "cho xem hàng" không hỗ trợ với SPX.
-- 1.11 không có `sender_address_version` / `deliver_address_version`: sửa đơn tạo bằng địa chỉ 2 cấp (version 2) thì
-  gửi `deliver_state` = tỉnh, `deliver_city` = phường, `deliver_district` rỗng có đúng không, hay phải gửi trường
-  version như 1.2?
+- (Đã rõ bằng gọi thật 30/11, Task 624) 1.11 cần `*_address_version = 2` dù tài liệu không ghi; đề nghị SPX bổ sung
+  tài liệu 1.11 (cả việc không nhận `pickup_time` = 0 với đơn drop off).
 - SĐT ở 1.11: bảng ghi "max length 9 digits" (912345678) nhưng ví dụ yêu cầu ghi `84987654321`; dạng nào đúng? Số
   1800/1900 10 chữ số sửa thế nào?
 - 1.11 không có `vas_info`: sửa đơn có làm mất phí thu khi khách không nhận (`collect_fee_amount`) không? `voucher_code`
@@ -361,6 +391,15 @@ Task 618:
 - 1.12 gọi được ở trạng thái nào (chỉ khi có ticket "reviewing" của 4.5 — mã 13404 gợi ý vậy)? Đơn giao không được
   có vào 3001 On Hold không, và sau bao lâu tự chuyển 6001 nếu shop không xác nhận?
 - Sau 1.11 thành công, nhãn cũ (1.5) còn dùng được không, hay phải lấy nhãn mới ngay?
+
+Task 624:
+- Nhãn 1.5 (in qua CRM, gọi thật 30/11): ô "Tiền thu Người nhận" để **trống** dù 1.3 của đơn trả `cod_amount` 660000
+  và `cod_collection` 1. Nhãn có in tiền COD không, cần trường nào khác (vd. ở 1.2) để in? Tới khi trả lời: không sửa
+  mã; kho kiểm tiền thu trên trang SPX.
+- 2.3 đòi tên tỉnh đầy đủ ("Thành phố Hồ Chí Minh") trong khi tệp địa chỉ 5.1 chỉ có tên ngắn: có tệp/API trả tên đầy
+  đủ không? 2.3 có nhận `deliver_detail_address` để tính phí chính xác hơn không?
+- Quan hệ giữa `estimated_shipping_fee`, `basic_shipping_fee`, `address_adjustment_fee` (phí đổi địa chỉ đã gồm trong
+  phí ship mới chưa)?
 
 Task 129:
 

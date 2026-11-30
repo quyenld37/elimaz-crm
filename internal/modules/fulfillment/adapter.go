@@ -105,5 +105,8 @@ type CarrierAdapter interface { //nolint:interfacebloat // 04 mục 4, kế ho�
 	// ReturnToSender yêu cầu hãng hoàn hàng về shop (khách hủy sau khi hàng đã đi): UpdateDone nhận, UpdateRejected
 	// không nhận; lỗi như Redeliver.
 	ReturnToSender(ctx context.Context, acc Account, trackingCode string) (UpdateResult, error)
+	// EstimateAddressFee ước tính phí nếu đổi nơi nhận của vận đơn trackingCode sang tỉnh, phường của to (chỉ đọc ở
+	// hãng, không đổi gì; Task 624). Lỗi là *CarrierError như các lời gọi khác.
+	EstimateAddressFee(ctx context.Context, acc Account, trackingCode string, to Address) (AddressFee, error)
 	Locations(ctx context.Context, acc Account, level, parentCarrierCode string) ([]Location, error)
 }

@@ -224,6 +224,12 @@ func (*Client) ReturnToSender(context.Context, fulfillment.Account, string) (ful
 	return "", fulfillment.ErrNotSupported
 }
 
+// EstimateAddressFee trả ErrNotSupported: hãng giả không có API ước tính phí đổi địa chỉ (Capabilities.AddressFee
+// false).
+func (*Client) EstimateAddressFee(context.Context, fulfillment.Account, string, fulfillment.Address) (fulfillment.AddressFee, error) {
+	return fulfillment.AddressFee{}, fulfillment.ErrNotSupported
+}
+
 // Redeliver gọi POST /v1/parcels/{tracking}/redeliver.
 func (c *Client) Redeliver(ctx context.Context, _ fulfillment.Account, tracking, note string) (fulfillment.UpdateResult, error) {
 	var r resultReply

@@ -378,6 +378,8 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/shipments/{id}", OperationID: "getShipment", Permission: "fulfillment.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/shipments/{id}/address-changes", OperationID: "listShipmentAddressChanges", Permission: "fulfillment.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/address-changes", OperationID: "requestAddressChange", Permission: "fulfillment.ship", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/address-fee-estimates", OperationID: "requestAddressFeeEstimate", Permission: "fulfillment.ship", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/shipments/{id}/address-fee-estimates/{estimateId}", OperationID: "getAddressFeeEstimate", Permission: "fulfillment.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/cancel", OperationID: "cancelShipment", Permission: "fulfillment.cancel", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/shipments/{id}/cod", OperationID: "getShipmentCod", Permission: "cash.cod.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/corrections", OperationID: "applyShipmentCorrection", Permission: "fulfillment.correct", Write: true, IdempotencyMode: "required", Auth: "access"},

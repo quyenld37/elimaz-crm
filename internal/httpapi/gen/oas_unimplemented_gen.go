@@ -1027,6 +1027,16 @@ func (UnimplementedHandler) FlashSaleLive(ctx context.Context, params FlashSaleL
 	return r, ht.ErrNotImplemented
 }
 
+// GetAddressFeeEstimate implements getAddressFeeEstimate operation.
+//
+// Quyền fulfillment.read theo kho của tài khoản hãng của vận đơn; thiếu phạm vi hay
+// lần ước tính của vận đơn khác → 404.
+//
+// GET /api/v1/shipments/{id}/address-fee-estimates/{estimateId}
+func (UnimplementedHandler) GetAddressFeeEstimate(ctx context.Context, params GetAddressFeeEstimateParams) (r GetAddressFeeEstimateRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetAttachmentUrl implements getAttachmentUrl operation.
 //
 // Đường dẫn có hạn 5 phút tới tệp đính kèm của một tin trong hội thoại (Task
@@ -3006,6 +3016,19 @@ func (UnimplementedHandler) ReplyToComment(ctx context.Context, req *ReplyToComm
 //
 // POST /api/v1/shipments/{id}/address-changes
 func (UnimplementedHandler) RequestAddressChange(ctx context.Context, req *RequestAddressChangeRequest, params RequestAddressChangeParams) (r RequestAddressChangeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RequestAddressFeeEstimate implements requestAddressFeeEstimate operation.
+//
+// Xem trước phí đổi địa chỉ (Task 624, SPX 2.3): ghi một lần ước tính cho
+// tỉnh/phường mới và lệnh nền hỏi hãng; màn đọc kết quả bằng
+// getAddressFeeEstimate. Không đổi gì của vận đơn. Hãng không ước tính được,
+// vận đơn không đổi được địa chỉ → 409 address_fee_not_available; tỉnh/phường
+// chưa khớp hãng → 422 address_unmapped.
+//
+// POST /api/v1/shipments/{id}/address-fee-estimates
+func (UnimplementedHandler) RequestAddressFeeEstimate(ctx context.Context, req *AddressFeeEstimateRequest, params RequestAddressFeeEstimateParams) (r RequestAddressFeeEstimateRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

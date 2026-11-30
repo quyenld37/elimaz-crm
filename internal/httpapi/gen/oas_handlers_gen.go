@@ -9996,6 +9996,95 @@ func (s *Server) handleFlashSaleLiveRequest(args [1]string, argsEscaped bool, w 
 	}
 }
 
+// handleGetAddressFeeEstimateRequest handles getAddressFeeEstimate operation.
+//
+// Quyền fulfillment.read theo kho của tài khoản hãng của vận đơn; thiếu phạm vi hay
+// lần ước tính của vận đơn khác → 404.
+//
+// GET /api/v1/shipments/{id}/address-fee-estimates/{estimateId}
+func (s *Server) handleGetAddressFeeEstimateRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetAddressFeeEstimateOperation,
+			ID:   "getAddressFeeEstimate",
+		}
+	)
+	params, err := decodeGetAddressFeeEstimateParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetAddressFeeEstimateRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetAddressFeeEstimateOperation,
+			OperationSummary: "Kết quả một lần xem trước phí đổi địa chỉ (pending, ok kèm phí, error kèm mã) (Task 624)",
+			OperationID:      "getAddressFeeEstimate",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "estimateId",
+					In:   "path",
+				}: params.EstimateId,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetAddressFeeEstimateParams
+			Response = GetAddressFeeEstimateRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetAddressFeeEstimateParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetAddressFeeEstimate(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetAddressFeeEstimate(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetAddressFeeEstimateResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetAttachmentUrlRequest handles getAttachmentUrl operation.
 //
 // Đường dẫn có hạn 5 phút tới tệp đính kèm của một tin trong hội thoại (Task
@@ -27829,6 +27918,113 @@ func (s *Server) handleRequestAddressChangeRequest(args [1]string, argsEscaped b
 	}
 
 	if err := encodeRequestAddressChangeResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleRequestAddressFeeEstimateRequest handles requestAddressFeeEstimate operation.
+//
+// Xem trước phí đổi địa chỉ (Task 624, SPX 2.3): ghi một lần ước tính cho
+// tỉnh/phường mới và lệnh nền hỏi hãng; màn đọc kết quả bằng
+// getAddressFeeEstimate. Không đổi gì của vận đơn. Hãng không ước tính được,
+// vận đơn không đổi được địa chỉ → 409 address_fee_not_available; tỉnh/phường
+// chưa khớp hãng → 422 address_unmapped.
+//
+// POST /api/v1/shipments/{id}/address-fee-estimates
+func (s *Server) handleRequestAddressFeeEstimateRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RequestAddressFeeEstimateOperation,
+			ID:   "requestAddressFeeEstimate",
+		}
+	)
+	params, err := decodeRequestAddressFeeEstimateParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeRequestAddressFeeEstimateRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response RequestAddressFeeEstimateRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RequestAddressFeeEstimateOperation,
+			OperationSummary: "Xem trước phí đổi địa chỉ (Task 624, SPX 2.3): ghi một lần ước tính cho tỉnh/phường mới và lệnh nền hỏi hãng; màn đọc kết quả bằng getAddressFeeEstimate. Không đổi gì của vận đơn. Hãng không ước tính được, vận đơn không đổi được địa chỉ → 409 address_fee_not_available; tỉnh/phường chưa khớp hãng → 422 address_unmapped",
+			OperationID:      "requestAddressFeeEstimate",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *AddressFeeEstimateRequest
+			Params   = RequestAddressFeeEstimateParams
+			Response = RequestAddressFeeEstimateRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackRequestAddressFeeEstimateParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.RequestAddressFeeEstimate(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.RequestAddressFeeEstimate(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeRequestAddressFeeEstimateResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

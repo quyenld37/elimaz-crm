@@ -77,6 +77,8 @@ type ShipmentView struct {
 	ReturnRequest     string
 	ReturnRequestable bool
 	ReturnFeeActual   *int64
+	// AddressFeePreview: hộp đổi địa chỉ xem trước được phí đổi địa chỉ (Task 624, addressFeeAllowed).
+	AddressFeePreview bool
 }
 
 // AuditFields là phần sau của dòng audit cho vận đơn: chỉ mã, trạng thái, số tiền (không địa chỉ).
@@ -375,7 +377,7 @@ func (s *Service) ShipmentView(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Sh
 	if err != nil {
 		return ShipmentView{}, fmt.Errorf("đọc vận đơn: %w", err)
 	}
-	return s.withReturn(ctx, store.New(tx), viewOf(store.OrderShipmentViewsRow(r)))
+	return s.withReturn(ctx, store.New(tx), s.withAddressFee(viewOf(store.OrderShipmentViewsRow(r))))
 }
 
 // OrderShipments trả mọi vận đơn của đơn orderID (cả đã hủy), mới nhất trước, tối đa limit dòng sau after, kèm kho
@@ -404,7 +406,7 @@ func (s *Service) OrderShipments(ctx context.Context, tx pgx.Tx, orderID uuid.UU
 	}
 	views = make([]ShipmentView, 0, len(rows))
 	for _, r := range rows {
-		v, err := s.withReturn(ctx, q, viewOf(r))
+		v, err := s.withReturn(ctx, q, s.withAddressFee(viewOf(r)))
 		if err != nil {
 			return nil, uuid.Nil, false, err
 		}

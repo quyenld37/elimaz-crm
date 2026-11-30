@@ -701,6 +701,10 @@ export type Shipment = {
      * Bấm "Khách hủy — yêu cầu hoàn" được (đang chuyển hay giao thất bại, hãng hoàn qua API, chưa có yêu cầu đang chờ)
      */
     returnRequestable?: boolean;
+    /**
+     * Hộp đổi địa chỉ xem trước được phí đổi địa chỉ (tài khoản api, hãng ước tính qua API, có mã hãng, vận đơn còn đổi được địa chỉ) (Task 624)
+     */
+    addressFeePreview?: boolean;
     returnFeeActual?: Money;
 };
 
@@ -4090,6 +4094,25 @@ export type RequestAddressChangeRequest = {
 export type ResolveAddressChangeRequest = {
     result: 'confirmed' | 'rejected';
     note?: string;
+};
+
+export type AddressFeeEstimateRequest = {
+    provinceCode: string;
+    wardCode: string;
+};
+
+/**
+ * Một lần xem trước phí đổi địa chỉ (Task 624). Chỉ có mã tỉnh, phường; không có địa chỉ.
+ */
+export type AddressFeeEstimate = {
+    id: string;
+    status: 'pending' | 'ok' | 'error';
+    shippingFee?: Money;
+    adjustmentFee?: Money;
+    /**
+     * Mã lỗi khi status = error (mã hãng như spx_99001, timeout, rate_limited…)
+     */
+    errorCode?: string;
 };
 
 export type AddressChangeList = {
@@ -14776,6 +14799,67 @@ export type RequestAddressChangeResponses = {
 };
 
 export type RequestAddressChangeResponse = RequestAddressChangeResponses[keyof RequestAddressChangeResponses];
+
+export type RequestAddressFeeEstimateData = {
+    body: AddressFeeEstimateRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/shipments/{id}/address-fee-estimates';
+};
+
+export type RequestAddressFeeEstimateErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RequestAddressFeeEstimateError = RequestAddressFeeEstimateErrors[keyof RequestAddressFeeEstimateErrors];
+
+export type RequestAddressFeeEstimateResponses = {
+    /**
+     * requestAddressFeeEstimate
+     */
+    201: AddressFeeEstimate;
+};
+
+export type RequestAddressFeeEstimateResponse = RequestAddressFeeEstimateResponses[keyof RequestAddressFeeEstimateResponses];
+
+export type GetAddressFeeEstimateData = {
+    body?: never;
+    path: {
+        id: string;
+        estimateId: string;
+    };
+    query?: never;
+    url: '/api/v1/shipments/{id}/address-fee-estimates/{estimateId}';
+};
+
+export type GetAddressFeeEstimateErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetAddressFeeEstimateError = GetAddressFeeEstimateErrors[keyof GetAddressFeeEstimateErrors];
+
+export type GetAddressFeeEstimateResponses = {
+    /**
+     * getAddressFeeEstimate
+     */
+    200: AddressFeeEstimate;
+};
+
+export type GetAddressFeeEstimateResponse = GetAddressFeeEstimateResponses[keyof GetAddressFeeEstimateResponses];
 
 export type ResolveAddressChangeData = {
     body: ResolveAddressChangeRequest;

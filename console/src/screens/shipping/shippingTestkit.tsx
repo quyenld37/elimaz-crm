@@ -1,10 +1,12 @@
 // API giả (fetch) và cách dựng khối Vận chuyển cho test vitest. Chỉ test nhập tệp này. Trả đúng kiểu của client sinh.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expect } from "vitest";
 import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
 import type {
   AddressChange,
+  AddressFeeEstimate,
   AdminUnit,
   DeliveryStats,
   FulfillmentSettings,
@@ -132,6 +134,8 @@ export interface Fake {
   adminUnits: AdminUnit[];
   /** Phiếu trả theo id (getReturn: phiếu đổi của đơn thay thế, Task 138). */
   returns: Map<string, Return>;
+  /** getAddressFeeEstimate theo mã lần ước tính: trả lần lượt, phần tử cuối giữ nguyên (Task 624). */
+  addressFees: Map<string, AddressFeeEstimate[]>;
 }
 
 const FORBIDDEN = { error: "forbidden", request_id: "t" };
@@ -171,6 +175,7 @@ export function installFake(): Fake {
     settings: SETTINGS,
     adminUnits: [],
     returns: new Map(),
+    addressFees: new Map(),
   };
   // Yêu cầu ghi: ghi lại; trả câu trả lời xếp sẵn (kèm header như Retry-After) hoặc mặc định theo đường.
   const onWrite = async (req: Request, path: string): Promise<Response> => {
@@ -229,6 +234,12 @@ export function installFake(): Fake {
     if (/^\/api\/v1\/customers\/[^/]+\/delivery-stats$/.test(path)) {
       return fake.stats === null ? reply(NOT_FOUND, 404) : reply(fake.stats);
     }
+    const feeId = /^\/api\/v1\/shipments\/[^/]+\/address-fee-estimates\/([^/]+)$/.exec(path)?.[1];
+    if (feeId !== undefined) {
+      const seq = fake.addressFees.get(feeId) ?? [];
+      const next = seq.length > 1 ? seq.shift() : seq[0];
+      return next === undefined ? reply(NOT_FOUND, 404) : reply(next);
+    }
     const rid = /^\/api\/v1\/returns\/([^/]+)$/.exec(path)?.[1];
     if (rid !== undefined) {
       const r = fake.returns.get(rid);
@@ -259,4 +270,14 @@ export function renderPanel(o: Order, onEdit?: () => void) {
     </QueryClientProvider>,
   );
   return { qc, ...view };
+}
+
+/** Chờ nút "Đổi địa chỉ" bấm được, bấm, trả hộp "Đổi địa chỉ giao". */
+export async function openAddressDialog(): Promise<HTMLElement> {
+  const open = await screen.findByRole<HTMLButtonElement>("button", { name: "Đổi địa chỉ" });
+  await waitFor(() => {
+    expect(open.disabled).toBe(false);
+  });
+  fireEvent.click(open);
+  return screen.getByRole("dialog", { name: "Đổi địa chỉ giao" });
 }

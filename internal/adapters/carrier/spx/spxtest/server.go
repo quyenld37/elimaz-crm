@@ -5,6 +5,7 @@
 // order_id_list, tracking_no_list, có routes; trả đủ thông tin đơn đã tạo), 1.4 batch_cancel_order (chỉ đơn 1001; còn lại
 // 13002 như môi trường thử), 1.5 batch_get_shipping_label (awb_link trên chính máy chủ giả, có access_token; GET link →
 // PDF, đơn đã hủy → JSON retcode 1000), 1.11 update_order (v2), 1.12 confirm_order, 2.2 batch_get_asf (phí thực tế),
+// 2.3 estimate_address_adjustment_fee,
 // 5.1 get_address_download_url và đường tải tệp địa chỉ; cài carriertest.Harness
 // (chế độ lỗi theo thao tác, đếm lời gọi, hỏi kiện theo mã đơn, đẩy trạng thái). Trả lời báo phí, khung lấy hàng, tạo
 // đơn là mẫu chép từ tài liệu (spx/testdata, bên gọi nạp vào Options).
@@ -48,6 +49,8 @@ const (
 	// OpUpdate là 1.11 Update Order V2, OpConfirm là 1.12 Confirm Order.
 	OpUpdate  = "update"
 	OpConfirm = "confirm"
+	// OpAddressFee là 2.3 Estimate Address Adjustment Fee.
+	OpAddressFee = "address_fee"
 )
 
 // Chế độ lỗi riêng: ModeRet trả ret_code của lô bằng Options/SetRet; ModeFail trả đơn trong fail_list với mã đặt
@@ -84,6 +87,7 @@ const (
 	retLabelFail     = 13201
 	retFeeFail       = 13151
 	retDataNotFound  = 1000
+	retLocation      = 99001
 )
 
 // Mã trạng thái (G-Order status code): 1001 Pending Pickup (đơn mới tạo), 7001 Cancelled. createdAt là thời điểm
@@ -126,6 +130,7 @@ type parcel struct {
 	detail           map[string]any
 	routes           []route
 	fee, returnFee   *float64
+	addrFee          *[2]float64 // 2.3: phí ship theo địa chỉ mới, phí đổi địa chỉ
 }
 
 // Server là máy chủ giả; dùng qua httptest.NewServer(s).
@@ -270,6 +275,8 @@ func opOf(path string) (string, bool) {
 		return OpUpdate, true
 	case "/open/api/v1/order/confirm_order":
 		return OpConfirm, true
+	case "/open/api/v1/order/estimate_address_adjustment_fee":
+		return OpAddressFee, true
 	}
 	return "", false
 }
@@ -377,6 +384,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, op, mode string, 
 		s.update(w, mode, body)
 	case OpConfirm:
 		s.confirm(w, mode, body)
+	case OpAddressFee:
+		s.addressFee(w, body)
 	}
 }
 
@@ -734,6 +743,11 @@ func envelope(w http.ResponseWriter, code int, data any) {
 	writeJSON(w, map[string]any{"ret_code": code, "message": msg, "data": data})
 }
 
+// envelopeMsg là phong bì lỗi có message riêng (như SPX thật ghi chi tiết lỗi).
+func envelopeMsg(w http.ResponseWriter, code int, msg string) {
+	writeJSON(w, map[string]any{"ret_code": code, "message": msg, "data": nil})
+}
+
 func raw(w http.ResponseWriter, b json.RawMessage) {
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(b)
@@ -755,8 +769,16 @@ const (
 // detailGroups là các nhóm thông tin đơn của 1.3 (cũng là các nhóm của thân 1.11).
 var detailGroups = []string{"base_info", "sender_info", "fulfillment_info", "deliver_info", "parcel_info"} //nolint:gochecknoglobals // bảng hằng của máy chủ giả
 
-// detailOf lấy các nhóm thông tin đơn từ thân 1.2 (một đơn) như 1.3 trả: bỏ *_address_version (1.3 không có), thêm
-// *_district rỗng (địa chỉ 2 cấp), item_list rỗng; vas_info chỉ còn collect_fee_amount.
+// fullStates là tên tỉnh đầy đủ mà SPX thật lưu và trả ở 1.3 cho tên ngắn của tệp địa chỉ (gọi thật 30/11: 1.3 trả
+// "Thành phố Hà Nội"); chỉ các tỉnh của dữ liệu test. 2.3 chỉ nhận tên đầy đủ.
+var fullStates = map[string]string{ //nolint:gochecknoglobals // bảng hằng của máy chủ giả
+	"Hà Nội": "Thành phố Hà Nội", "Hồ Chí Minh": "Thành phố Hồ Chí Minh", "Ninh Bình": "Tỉnh Ninh Bình",
+}
+
+// detailOf lấy các nhóm thông tin đơn từ thân 1.2 (một đơn) như 1.3 trả: tỉnh theo tên đầy đủ (fullStates), bỏ
+// *_address_version (1.3 không có), thêm
+// *_district rỗng (địa chỉ 2 cấp), giờ lấy 0 khi đơn không có (drop off), item_list rỗng; vas_info chỉ còn
+// collect_fee_amount.
 func detailOf(body []byte) map[string]any {
 	var in struct {
 		Orders []map[string]any `json:"orders"`
@@ -775,8 +797,18 @@ func detailOf(body []byte) map[string]any {
 	for _, side := range []string{"sender", "deliver"} {
 		m, _ := out[side+"_info"].(map[string]any)
 		delete(m, side+"_address_version")
+		if st, _ := m[side+"_state"].(string); fullStates[st] != "" {
+			m[side+"_state"] = fullStates[st]
+		}
 		if _, ok := m[side+"_district"]; !ok {
 			m[side+"_district"] = ""
+		}
+	}
+	if fi, ok := out["fulfillment_info"].(map[string]any); ok { // đơn drop off: 1.3 thật trả giờ lấy 0 (gọi thật 30/11)
+		for _, k := range []string{"pickup_time", "pickup_time_range_id"} {
+			if _, has := fi[k]; !has {
+				fi[k] = 0.0
+			}
 		}
 	}
 	if pi, ok := out["parcel_info"].(map[string]any); ok && pi["item_list"] == nil {
@@ -866,22 +898,25 @@ type updateIn struct {
 	Order map[string]json.RawMessage `json:"order"`
 }
 
-// update là 1.11: một đơn theo tracking_no; thiếu trường bắt buộc, SĐT không phải tối đa 9 chữ số → 11001; vận đơn
-// lạ, đổi trường không được sửa → 13401; đổi địa chỉ giao khi đơn không còn 1001 (đã lấy) → nhóm 2 lỗi trong
+// update là 1.11: một đơn theo tracking_no; thiếu trường bắt buộc, SĐT không phải tối đa 9 chữ số, *_district rỗng mà
+// không có *_address_version = 2 → 11001 (gọi thật 30/11: "sender district can not be null or empty"); vận đơn lạ, đổi
+// trường không được sửa, pickup_time hay pickup_time_range_id bằng 0 → 13401 (gọi thật 30/11: "value '0' must be
+// greater than '0'"); đổi địa chỉ giao khi đơn không còn 1001 (đã lấy) → nhóm 2 lỗi trong
 // update_order_result_list (không áp); còn lại áp nhóm giao hàng vào đơn và trả nhóm 2 thành công với diff_field_list.
 func (s *Server) update(w http.ResponseWriter, mode string, body []byte) {
 	tracking, groups, ok := parseUpdate(body)
-	if !ok {
+	if !ok || !districtOK(groups) {
 		envelope(w, retParam, nil)
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id, ok := s.byTracking(tracking)
-	if !ok || changesFixed(s.orders[id].detail, groups) {
+	if !ok || changesFixed(s.orders[id].detail, groups) || zeroPickup(groups["fulfillment_info"]) {
 		envelope(w, retUpdateFailed, nil)
 		return
 	}
+	delete(groups["deliver_info"], "deliver_address_version") // 1.3 không trả trường này
 	p := s.orders[id]
 	diff, addrChanged := deliverDiff(p.detail, groups["deliver_info"])
 	result := map[string]any{"update_info_type": "2", "result_msg": "success", "result_code": retOK, "diff_field_list": diff}
@@ -913,6 +948,29 @@ func parseUpdate(body []byte) (string, map[string]map[string]any, bool) {
 	sp, _ := groups["sender_info"]["sender_phone"].(string)
 	dp, _ := groups["deliver_info"]["deliver_phone"].(string)
 	return tracking, groups, phone9OK(sp) && phone9OK(dp)
+}
+
+// districtOK: mỗi bên (sender, deliver) có *_district khác rỗng, hoặc *_address_version = 2 (địa chỉ 2 cấp không có
+// quận). SPX thật coi thiếu version là địa chỉ 3 cấp và đòi quận.
+func districtOK(groups map[string]map[string]any) bool {
+	for _, side := range []string{"sender", "deliver"} {
+		m := groups[side+"_info"]
+		d, _ := m[side+"_district"].(string)
+		if v, _ := m[side+"_address_version"].(float64); strings.TrimSpace(d) == "" && v != 2 {
+			return false
+		}
+	}
+	return true
+}
+
+// zeroPickup: thân 1.11 có pickup_time hay pickup_time_range_id bằng 0 (SPX thật từ chối; đơn drop off phải bỏ trường).
+func zeroPickup(f map[string]any) bool {
+	for _, k := range []string{"pickup_time", "pickup_time_range_id"} {
+		if v, ok := f[k]; ok && fmt.Sprint(v) == "0" {
+			return true
+		}
+	}
+	return false
 }
 
 func hasAll(m map[string]any, fields []string) bool {
@@ -959,6 +1017,72 @@ func phone9OK(p string) bool {
 		}
 	}
 	return true
+}
+
+// addressFeeIn là thân 2.3 (phẳng; *_address_version tùy chọn).
+type addressFeeIn struct {
+	TrackingNo     string   `json:"tracking_no"`
+	SenderState    *string  `json:"sender_state"`
+	SenderCity     *string  `json:"sender_city"`
+	SenderDistrict string   `json:"sender_district"`
+	SenderDetail   *string  `json:"sender_detail_address"`
+	DeliverState   *string  `json:"deliver_state"`
+	DeliverCity    *string  `json:"deliver_city"`
+	DeliverDist    string   `json:"deliver_district"`
+	DeliverPost    *string  `json:"deliver_post_code"`
+	SenderVersion  *float64 `json:"sender_address_version"`
+	DeliverVersion *float64 `json:"deliver_address_version"`
+}
+
+// SetAddressFee đặt phí 2.3 trả cho vận đơn tracking (mặc định ship 30 000, đổi địa chỉ 0 như môi trường thử).
+func (s *Server) SetAddressFee(tracking string, shipping, adjust float64) {
+	s.mutate(tracking, func(p *parcel) { p.addrFee = &[2]float64{shipping, adjust} })
+}
+
+// addressFee là 2.3: thiếu trường bắt buộc (Y: tỉnh, phường, địa chỉ chi tiết bên gửi; tỉnh, phường, mã bưu chính bên
+// nhận), quận rỗng mà không có *_address_version = 2 → 11001; tỉnh không phải tên đầy đủ SPX lưu → 99001 "location
+// [<tỉnh> <phường>] not found" (gọi thật 30/11); vận đơn lạ → 13251; còn lại ret 0 với các phí.
+func (s *Server) addressFee(w http.ResponseWriter, body []byte) {
+	var in addressFeeIn
+	if json.Unmarshal(body, &in) != nil || in.TrackingNo == "" || in.SenderState == nil || in.SenderCity == nil ||
+		in.SenderDetail == nil || in.DeliverState == nil || in.DeliverCity == nil || in.DeliverPost == nil ||
+		(strings.TrimSpace(in.SenderDistrict) == "" && (in.SenderVersion == nil || *in.SenderVersion != 2)) ||
+		(strings.TrimSpace(in.DeliverDist) == "" && (in.DeliverVersion == nil || *in.DeliverVersion != 2)) {
+		envelope(w, retParam, nil)
+		return
+	}
+	full := func(st string) bool {
+		for _, f := range fullStates {
+			if f == st {
+				return true
+			}
+		}
+		return false
+	}
+	if !full(*in.SenderState) || !full(*in.DeliverState) {
+		bad, city := *in.DeliverState, *in.DeliverCity
+		if !full(*in.SenderState) {
+			bad, city = *in.SenderState, *in.SenderCity
+		}
+		envelopeMsg(w, retLocation, "location ["+bad+" "+city+"] not found")
+		return
+	}
+	s.mu.Lock()
+	id, ok := s.byTracking(in.TrackingNo)
+	fee := [2]float64{30000, 0}
+	if ok && s.orders[id].addrFee != nil {
+		fee = *s.orders[id].addrFee
+	}
+	s.mu.Unlock()
+	if !ok {
+		envelope(w, retNotFound, nil)
+		return
+	}
+	envelope(w, retOK, map[string]any{
+		"order_id": id, "tracking_no": in.TrackingNo, "estimated_shipping_fee": fee[0], "basic_shipping_fee": fee[0],
+		"address_adjustment_fee": fee[1], "cod_service_fee": 0, "high_value_processing_fee": 0, "vat_fee": 0,
+		"voucher_shipping_fee": 0,
+	})
 }
 
 type confirmIn struct {

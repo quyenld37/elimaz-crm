@@ -529,6 +529,145 @@ func (s *AddressChangeStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Một lần xem trước phí đổi địa chỉ (Task 624). Chỉ có mã tỉnh, phường;
+// không có địa chỉ.
+// Ref: #/components/schemas/AddressFeeEstimate
+type AddressFeeEstimate struct {
+	ID            uuid.UUID                `json:"id"`
+	Status        AddressFeeEstimateStatus `json:"status"`
+	ShippingFee   OptMoney                 `json:"shippingFee"`
+	AdjustmentFee OptMoney                 `json:"adjustmentFee"`
+	// Mã lỗi khi status = error (mã hãng như spx_99001, timeout, rate_limited…).
+	ErrorCode OptString `json:"errorCode"`
+}
+
+// GetID returns the value of ID.
+func (s *AddressFeeEstimate) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetStatus returns the value of Status.
+func (s *AddressFeeEstimate) GetStatus() AddressFeeEstimateStatus {
+	return s.Status
+}
+
+// GetShippingFee returns the value of ShippingFee.
+func (s *AddressFeeEstimate) GetShippingFee() OptMoney {
+	return s.ShippingFee
+}
+
+// GetAdjustmentFee returns the value of AdjustmentFee.
+func (s *AddressFeeEstimate) GetAdjustmentFee() OptMoney {
+	return s.AdjustmentFee
+}
+
+// GetErrorCode returns the value of ErrorCode.
+func (s *AddressFeeEstimate) GetErrorCode() OptString {
+	return s.ErrorCode
+}
+
+// SetID sets the value of ID.
+func (s *AddressFeeEstimate) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *AddressFeeEstimate) SetStatus(val AddressFeeEstimateStatus) {
+	s.Status = val
+}
+
+// SetShippingFee sets the value of ShippingFee.
+func (s *AddressFeeEstimate) SetShippingFee(val OptMoney) {
+	s.ShippingFee = val
+}
+
+// SetAdjustmentFee sets the value of AdjustmentFee.
+func (s *AddressFeeEstimate) SetAdjustmentFee(val OptMoney) {
+	s.AdjustmentFee = val
+}
+
+// SetErrorCode sets the value of ErrorCode.
+func (s *AddressFeeEstimate) SetErrorCode(val OptString) {
+	s.ErrorCode = val
+}
+
+func (*AddressFeeEstimate) getAddressFeeEstimateRes()     {}
+func (*AddressFeeEstimate) requestAddressFeeEstimateRes() {}
+
+// Ref: #/components/schemas/AddressFeeEstimateRequest
+type AddressFeeEstimateRequest struct {
+	ProvinceCode string `json:"provinceCode"`
+	WardCode     string `json:"wardCode"`
+}
+
+// GetProvinceCode returns the value of ProvinceCode.
+func (s *AddressFeeEstimateRequest) GetProvinceCode() string {
+	return s.ProvinceCode
+}
+
+// GetWardCode returns the value of WardCode.
+func (s *AddressFeeEstimateRequest) GetWardCode() string {
+	return s.WardCode
+}
+
+// SetProvinceCode sets the value of ProvinceCode.
+func (s *AddressFeeEstimateRequest) SetProvinceCode(val string) {
+	s.ProvinceCode = val
+}
+
+// SetWardCode sets the value of WardCode.
+func (s *AddressFeeEstimateRequest) SetWardCode(val string) {
+	s.WardCode = val
+}
+
+type AddressFeeEstimateStatus string
+
+const (
+	AddressFeeEstimateStatusPending AddressFeeEstimateStatus = "pending"
+	AddressFeeEstimateStatusOk      AddressFeeEstimateStatus = "ok"
+	AddressFeeEstimateStatusError   AddressFeeEstimateStatus = "error"
+)
+
+// AllValues returns all AddressFeeEstimateStatus values.
+func (AddressFeeEstimateStatus) AllValues() []AddressFeeEstimateStatus {
+	return []AddressFeeEstimateStatus{
+		AddressFeeEstimateStatusPending,
+		AddressFeeEstimateStatusOk,
+		AddressFeeEstimateStatusError,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AddressFeeEstimateStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case AddressFeeEstimateStatusPending:
+		return []byte(s), nil
+	case AddressFeeEstimateStatusOk:
+		return []byte(s), nil
+	case AddressFeeEstimateStatusError:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AddressFeeEstimateStatus) UnmarshalText(data []byte) error {
+	switch AddressFeeEstimateStatus(data) {
+	case AddressFeeEstimateStatusPending:
+		*s = AddressFeeEstimateStatusPending
+		return nil
+	case AddressFeeEstimateStatusOk:
+		*s = AddressFeeEstimateStatusOk
+		return nil
+	case AddressFeeEstimateStatusError:
+		*s = AddressFeeEstimateStatusError
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Địa chỉ đủ hai cấp hành chính (tên trường như ShipAddress của M1; name là
 // người nhận, line là số nhà, đường).
 // Ref: #/components/schemas/AddressInput
@@ -17729,6 +17868,7 @@ func (*ErrorStatusCode) exchangeFacebookOAuthRes()         {}
 func (*ErrorStatusCode) exportBirthdayCustomersRes()       {}
 func (*ErrorStatusCode) finishLaunchStepRes()              {}
 func (*ErrorStatusCode) flashSaleLiveRes()                 {}
+func (*ErrorStatusCode) getAddressFeeEstimateRes()         {}
 func (*ErrorStatusCode) getAttachmentUrlRes()              {}
 func (*ErrorStatusCode) getAutoDispatchBreakersRes()       {}
 func (*ErrorStatusCode) getAutoDispatchSettingsRes()       {}
@@ -17929,6 +18069,7 @@ func (*ErrorStatusCode) replaceStockDocumentLinesRes()     {}
 func (*ErrorStatusCode) replyOrderRequestRes()             {}
 func (*ErrorStatusCode) replyToCommentRes()                {}
 func (*ErrorStatusCode) requestAddressChangeRes()          {}
+func (*ErrorStatusCode) requestAddressFeeEstimateRes()     {}
 func (*ErrorStatusCode) requestShipmentReturnRes()         {}
 func (*ErrorStatusCode) requestShippingQuotesRes()         {}
 func (*ErrorStatusCode) resendMessageRes()                 {}
@@ -48226,7 +48367,10 @@ type Shipment struct {
 	ReturnRequest OptShipmentReturnRequest `json:"returnRequest"`
 	// Bấm "Khách hủy — yêu cầu hoàn" được (đang chuyển hay giao thất bại, hãng
 	// hoàn qua API, chưa có yêu cầu đang chờ).
-	ReturnRequestable OptBool  `json:"returnRequestable"`
+	ReturnRequestable OptBool `json:"returnRequestable"`
+	// Hộp đổi địa chỉ xem trước được phí đổi địa chỉ (tài khoản api, hãng
+	// ước tính qua API, có mã hãng, vận đơn còn đổi được địa chỉ) (Task 624).
+	AddressFeePreview OptBool  `json:"addressFeePreview"`
 	ReturnFeeActual   OptMoney `json:"returnFeeActual"`
 }
 
@@ -48398,6 +48542,11 @@ func (s *Shipment) GetReturnRequest() OptShipmentReturnRequest {
 // GetReturnRequestable returns the value of ReturnRequestable.
 func (s *Shipment) GetReturnRequestable() OptBool {
 	return s.ReturnRequestable
+}
+
+// GetAddressFeePreview returns the value of AddressFeePreview.
+func (s *Shipment) GetAddressFeePreview() OptBool {
+	return s.AddressFeePreview
 }
 
 // GetReturnFeeActual returns the value of ReturnFeeActual.
@@ -48573,6 +48722,11 @@ func (s *Shipment) SetReturnRequest(val OptShipmentReturnRequest) {
 // SetReturnRequestable sets the value of ReturnRequestable.
 func (s *Shipment) SetReturnRequestable(val OptBool) {
 	s.ReturnRequestable = val
+}
+
+// SetAddressFeePreview sets the value of AddressFeePreview.
+func (s *Shipment) SetAddressFeePreview(val OptBool) {
+	s.AddressFeePreview = val
 }
 
 // SetReturnFeeActual sets the value of ReturnFeeActual.

@@ -2,7 +2,8 @@
 // DH15). Hộp "Đổi địa chỉ giao" gửi requestAddressChange; địa chỉ trên đơn KHÔNG đổi tới khi hãng nhận. Hãng sửa qua
 // API (mode api): CRM gửi lệnh, chờ hãng; không (mode manual), hay hãng chưa báo kết quả (sent, unknown): khung "Chờ hãng
 // nhận" có "Hãng đã nhận" / "Hãng không đổi được" (resolveAddressChange). Yêu cầu đang mở đọc bằng
-// listShipmentAddressChanges nên tải lại trang vẫn xác nhận được.
+// listShipmentAddressChanges nên tải lại trang vẫn xác nhận được. Task 624: hãng ước tính được (addressFeePreview) thì
+// hiện phí đổi địa chỉ khi đã chọn tỉnh, xã (AddressFeePreview; chỉ để xem, không chặn gửi).
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -23,6 +24,7 @@ import { Act, TEXT_NO_SHIP_PERM } from "./CreateStateBanner";
 import { Button, FormDialog } from "../../ui";
 import { shipmentCarrier } from "./CancelDialog";
 import { addressChangeKey, shipmentKey } from "./useShipment";
+import { AddressFeePreview } from "./AddressFeePreview";
 
 export const TEXT_CALL_CARRIER = 'Gọi hãng đổi địa chỉ, sau đó bấm "Hãng đã nhận".';
 
@@ -106,6 +108,7 @@ export function AddressChangeDialog({ s, order: o, onClose }: { s: Shipment; ord
         <ProvinceField label="Tỉnh *" value={v} onChange={setV} />
         <WardField value={v} onChange={setV} />
       </div>
+      <AddressFeePreview s={s} provinceCode={v.provinceCode} wardCode={v.wardCode} />
       <p className="small">
         {`${carrier} sửa được qua CRM thì CRM gửi yêu cầu cho hãng; không thì CRM ghi yêu cầu, bạn gọi hãng rồi bấm "Hãng đã nhận". Hãng nhận thì địa chỉ trên đơn mới đổi; hãng từ chối thì giữ địa chỉ cũ.`}
       </p>

@@ -124,6 +124,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   payment_exceeds_total: "Tổng tiền đã thu sẽ vượt tổng đơn. Kiểm lại số tiền",
   preview_stale: "Dữ liệu đã đổi sau khi xem trước. Xem trước lại rồi xác nhận",
   quote_stale: "Báo phí đã hết hạn hoặc đơn đã đổi. Bấm so phí lại",
+  address_fee_not_available:
+    "Hãng không xem trước được phí đổi địa chỉ cho vận đơn này (hãng không hỗ trợ hoặc vận đơn không còn đổi được địa chỉ)",
   refund_exceeds_remaining: "Số tiền chi vượt số còn phải hoàn cho khách",
   shipment_not_cancellable: "Hãng đã lấy hàng, không hủy được vận đơn. Chờ hãng chuyển hoàn",
   shipment_return_not_allowed:

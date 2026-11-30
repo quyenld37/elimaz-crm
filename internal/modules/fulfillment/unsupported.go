@@ -80,6 +80,11 @@ func (Unsupported) ReturnToSender(context.Context, Account, string) (UpdateResul
 	return "", ErrNotSupported
 }
 
+// EstimateAddressFee trả ErrNotSupported.
+func (Unsupported) EstimateAddressFee(context.Context, Account, string, Address) (AddressFee, error) {
+	return AddressFee{}, ErrNotSupported
+}
+
 // Locations trả ErrNotSupported.
 func (Unsupported) Locations(context.Context, Account, string, string) ([]Location, error) {
 	return nil, ErrNotSupported

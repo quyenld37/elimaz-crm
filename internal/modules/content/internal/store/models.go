@@ -1234,6 +1234,21 @@ type FulfillmentAddressChangeRequest struct {
 	Note        pgtype.Text
 }
 
+type FulfillmentAddressFeeEstimate struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	ShipmentID    uuid.UUID
+	ProvinceCode  string
+	WardCode      string
+	Status        string
+	ShippingFee   pgtype.Int8
+	AdjustmentFee pgtype.Int8
+	ErrorCode     pgtype.Text
+	RequestedBy   uuid.UUID
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type FulfillmentAutoDispatchBreaker struct {
 	TenantID    uuid.UUID
 	CarrierKey  string

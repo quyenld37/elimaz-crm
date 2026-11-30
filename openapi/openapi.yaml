@@ -5080,6 +5080,52 @@ paths:
                 $ref: "#/components/schemas/AddressChange"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/shipments/{id}/address-fee-estimates:
+    post:
+      operationId: requestAddressFeeEstimate
+      summary: 'Xem trước phí đổi địa chỉ (Task 624, SPX 2.3): ghi một lần ước tính cho tỉnh/phường mới và lệnh nền hỏi hãng; màn đọc kết quả bằng getAddressFeeEstimate. Không đổi gì của vận đơn. Hãng không ước tính được, vận đơn không đổi được địa chỉ → 409 address_fee_not_available; tỉnh/phường chưa khớp hãng → 422 address_unmapped'
+      x-permission: fulfillment.ship
+      parameters:
+        - $ref: "#/components/parameters/ShipmentID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressFeeEstimateRequest"
+      responses:
+        "201":
+          description: requestAddressFeeEstimate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddressFeeEstimate"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/shipments/{id}/address-fee-estimates/{estimateId}:
+    get:
+      operationId: getAddressFeeEstimate
+      summary: 'Kết quả một lần xem trước phí đổi địa chỉ (pending, ok kèm phí, error kèm mã) (Task 624)'
+      description: Quyền fulfillment.read theo kho của tài khoản hãng của vận đơn; thiếu phạm vi hay lần ước tính của vận đơn khác → 404.
+      x-permission: fulfillment.read
+      parameters:
+        - $ref: "#/components/parameters/ShipmentID"
+        - name: estimateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: getAddressFeeEstimate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddressFeeEstimate"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/address-changes/{id}/resolve:
     post:
       operationId: resolveAddressChange
@@ -10401,6 +10447,7 @@ components:
         - payment_exceeds_total
         - preview_stale
         - quote_stale
+        - address_fee_not_available
         - refund_exceeds_remaining
         - shipment_not_cancellable
         - shipment_return_not_allowed
@@ -11716,6 +11763,9 @@ components:
         returnRequestable:
           type: boolean
           description: Bấm "Khách hủy — yêu cầu hoàn" được (đang chuyển hay giao thất bại, hãng hoàn qua API, chưa có yêu cầu đang chờ)
+        addressFeePreview:
+          type: boolean
+          description: Hộp đổi địa chỉ xem trước được phí đổi địa chỉ (tài khoản api, hãng ước tính qua API, có mã hãng, vận đơn còn đổi được địa chỉ) (Task 624)
         returnFeeActual:
           $ref: "#/components/schemas/Money"
     ShipmentStatus:
@@ -17546,6 +17596,35 @@ components:
         note:
           type: string
           maxLength: 1000
+    AddressFeeEstimateRequest:
+      type: object
+      additionalProperties: false
+      required: [provinceCode, wardCode]
+      properties:
+        provinceCode:
+          type: string
+          pattern: '^[0-9]{1,8}$'
+        wardCode:
+          type: string
+          pattern: '^[0-9]{1,8}$'
+    AddressFeeEstimate:
+      type: object
+      required: [id, status]
+      description: Một lần xem trước phí đổi địa chỉ (Task 624). Chỉ có mã tỉnh, phường; không có địa chỉ.
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, ok, error]
+        shippingFee:
+          $ref: "#/components/schemas/Money"
+        adjustmentFee:
+          $ref: "#/components/schemas/Money"
+        errorCode:
+          type: string
+          description: Mã lỗi khi status = error (mã hãng như spx_99001, timeout, rate_limited…)
     AddressChangeList:
       type: object
       required: [items]

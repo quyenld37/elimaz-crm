@@ -716,6 +716,13 @@ type Handler interface {
 	//
 	// GET /api/v1/flash-sales/{flashSaleId}/live
 	FlashSaleLive(ctx context.Context, params FlashSaleLiveParams) (FlashSaleLiveRes, error)
+	// GetAddressFeeEstimate implements getAddressFeeEstimate operation.
+	//
+	// Quyền fulfillment.read theo kho của tài khoản hãng của vận đơn; thiếu phạm vi hay
+	// lần ước tính của vận đơn khác → 404.
+	//
+	// GET /api/v1/shipments/{id}/address-fee-estimates/{estimateId}
+	GetAddressFeeEstimate(ctx context.Context, params GetAddressFeeEstimateParams) (GetAddressFeeEstimateRes, error)
 	// GetAttachmentUrl implements getAttachmentUrl operation.
 	//
 	// Đường dẫn có hạn 5 phút tới tệp đính kèm của một tin trong hội thoại (Task
@@ -2092,6 +2099,16 @@ type Handler interface {
 	//
 	// POST /api/v1/shipments/{id}/address-changes
 	RequestAddressChange(ctx context.Context, req *RequestAddressChangeRequest, params RequestAddressChangeParams) (RequestAddressChangeRes, error)
+	// RequestAddressFeeEstimate implements requestAddressFeeEstimate operation.
+	//
+	// Xem trước phí đổi địa chỉ (Task 624, SPX 2.3): ghi một lần ước tính cho
+	// tỉnh/phường mới và lệnh nền hỏi hãng; màn đọc kết quả bằng
+	// getAddressFeeEstimate. Không đổi gì của vận đơn. Hãng không ước tính được,
+	// vận đơn không đổi được địa chỉ → 409 address_fee_not_available; tỉnh/phường
+	// chưa khớp hãng → 422 address_unmapped.
+	//
+	// POST /api/v1/shipments/{id}/address-fee-estimates
+	RequestAddressFeeEstimate(ctx context.Context, req *AddressFeeEstimateRequest, params RequestAddressFeeEstimateParams) (RequestAddressFeeEstimateRes, error)
 	// RequestShipmentReturn implements requestShipmentReturn operation.
 	//
 	// Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền;
