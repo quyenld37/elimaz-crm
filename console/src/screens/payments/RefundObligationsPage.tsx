@@ -16,6 +16,7 @@ import { Act } from "../shipping/CreateStateBanner";
 import { PayRefundDialog, WaiveRefundDialog } from "./RefundDialogs";
 import { SOURCE_TEXT, obligationState } from "./paymentRules";
 import "../cod/cod.css";
+import { Button } from "../../ui";
 
 type Status = RefundObligation["status"];
 const TABS: readonly [Status, string][] = [
@@ -120,27 +121,24 @@ export function RefundObligationsPage() {
               o.status === "open" ? (
                 <div className="row">
                   {canPay && (
-                    <button
-                      type="button"
-                      className="btn btn-line"
+                    <Button
                       onClick={() => {
                         setOpen({ kind: "pay", ob: o });
                       }}
                     >
                       Ghi phiếu chi
-                    </button>
+                    </Button>
                   )}
                   <Act reason={loaded && !canWaive ? "Chỉ Chủ được miễn hoàn" : null}>
-                    <button
-                      type="button"
-                      className="btn btn-quiet"
+                    <Button
+                      variant="text"
                       disabled={!canWaive}
                       onClick={() => {
                         setOpen({ kind: "waive", ob: o });
                       }}
                     >
                       Miễn hoàn
-                    </button>
+                    </Button>
                   </Act>
                 </div>
               ) : null,

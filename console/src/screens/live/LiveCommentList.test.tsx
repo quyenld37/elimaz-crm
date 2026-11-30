@@ -154,7 +154,7 @@ describe("LiveCommentList", () => {
       expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe(PAGE);
     });
     fireEvent.click(screen.getByRole("button", { name: "Thêm phiên" }));
-    await screen.findByRole("link", { name: "Mở phiên" });
+    await screen.findByRole("button", { name: "Mở phiên" });
     expect(fake.writes).toHaveLength(1);
     expect(fake.writes[0]?.path).toBe(`/api/v1/channels/${PAGE}/live-sessions`);
     expect(fake.writes[0]?.body).toEqual({ videoIdOrUrl: "https://www.facebook.com/elimaz/videos/123456789/" });

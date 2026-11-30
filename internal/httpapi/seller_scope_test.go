@@ -136,6 +136,7 @@ func TestShipmentRoutes_OtherSellerNotFound(t *testing.T) {
 		{http.MethodPost, "/api/v1/shipments/" + sh + "/corrections", `{"to":"returning","previewToken":"x",` + reason + `}`},
 		{http.MethodPost, "/api/v1/address-changes/" + k.AddressChange.String() + "/resolve", `{"result":"rejected"}`},
 		{http.MethodPost, "/api/v1/callback-tasks/" + k.Callback.String() + "/outcomes", `{"outcome":"no_answer","version":1}`},
+		{http.MethodGet, "/api/v1/callback-tasks/" + k.Callback.String() + "/calls", ""},
 		{http.MethodPost, "/api/v1/callback-tasks/" + k.Callback.String() + "/assign", `{"assigneeId":"` + e.owner.String() + `"}`},
 		{http.MethodPost, "/api/v1/shipment-anomalies/" + k.Anomaly.String() + "/resolve", `{"resolution":"Đã kiểm"}`},
 		{http.MethodGet, "/api/v1/label-batches/" + k.LabelBatch.String(), ""},

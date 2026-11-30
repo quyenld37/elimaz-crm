@@ -2,9 +2,9 @@
 // mới nhất của cả nhóm khách (listFeedback customerId = gốc trả cả hồ sơ đã gộp). Còn trang sau thì không ghi tổng
 // (Bẫy Task 84). Màn hồ sơ chỉ dựng khối khi người xem có customer.feedback.read.
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
 import { listFeedback, type Feedback, type FeedbackPage } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
+import { Button } from "../../ui";
 import { shortDate } from "../len-don/orderRules";
 import { TEXT_NO_PERMISSION } from "./FeedbackList";
 import { PROFILE_PAGE, customerKey } from "./feedbackData";
@@ -27,9 +27,9 @@ export function CustomerFeedback({ customerId }: { customerId: string }) {
     <section className="card stack-sm">
       <div className="row-between">
         <h2>{heading(q.data)}</h2>
-        <Link className="btn btn-quiet" to={`/khach/gop-y?khach=${customerId}`}>
+        <Button variant="text" to={`/khach/gop-y?khach=${customerId}`}>
           Xem ở Góp ý
-        </Link>
+        </Button>
       </div>
       {q.isError ? (
         <p className="box box-err">

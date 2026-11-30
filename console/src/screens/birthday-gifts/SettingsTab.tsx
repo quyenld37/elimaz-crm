@@ -4,6 +4,7 @@
 import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { saveBirthdaySettings, type BirthdaySettings, type SaveBirthdaySettingsRequest } from "../../api";
+import { Button } from "../../ui";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
@@ -145,24 +146,18 @@ function Form(o: { data: BirthdaySettings; canManage: boolean; onToast: (t: stri
         {!ro && (
           <div className="savebar">
             <span className="small err-text grow">{nErr > 0 ? `Sửa ${String(nErr)} lỗi để lưu.` : ""}</span>
-            <button
-              type="button"
-              className="btn btn-quiet"
+            <Button
+              variant="text"
               disabled={!dirty || save.pending}
               onClick={() => {
                 setDraft(null);
               }}
             >
               Hủy thay đổi
-            </button>
-            <button
-              type="button"
-              className="btn btn-dark"
-              disabled={!dirty || fields === null || save.pending}
-              onClick={onSave}
-            >
+            </Button>
+            <Button variant="primary" disabled={!dirty || fields === null} loading={save.pending} onClick={onSave}>
               {save.pending ? "Đang lưu…" : "Lưu cài đặt"}
-            </button>
+            </Button>
           </div>
         )}
       </section>

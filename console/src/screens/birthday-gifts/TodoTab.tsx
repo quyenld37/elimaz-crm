@@ -6,63 +6,12 @@ import { useState } from "react";
 import { markBirthdayMessaged, type BirthdayGift, type BirthdayGiftList } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
+import { Button, DataTable } from "../../ui";
 import { ErrorBox, Who } from "./BirthdayParts";
 import { TODO_LIMIT, headers, reloadBirthday } from "./birthdayData";
 import { birthdayInText, giftMessage, lastDay, maskPhone, zaloLink } from "./birthdayRules";
 
 const two = (n: number) => String(n).padStart(2, "0");
-
-function Row(o: {
-  g: BirthdayGift;
-  canManage: boolean;
-  checked: boolean;
-  busy: boolean;
-  onCheck: () => void;
-  onCopy: () => void;
-  onMark: () => void;
-}) {
-  const { g } = o;
-  return (
-    <tr>
-      {o.canManage && (
-        <td className="c-chk">
-          <label className="check">
-            <input type="checkbox" checked={o.checked} aria-label={`Chọn ${g.fullName}`} onChange={o.onCheck} />
-          </label>
-        </td>
-      )}
-      <td className="lead who-c">
-        <Who name={g.fullName} phone={maskPhone(g.phone)} />
-      </td>
-      <td data-label="Sinh nhật">
-        <span className="num">{`${two(g.day)}/${two(g.month)}`}</span>
-        {" · "}
-        <span className={g.birthdayIn === 0 ? "small err-text" : "small muted"}>{birthdayInText(g.birthdayIn)}</span>
-      </td>
-      <td data-label="Mã quà">
-        <span className="code">{g.code}</span>
-      </td>
-      <td data-label="Hạn dùng">
-        <span className="num small">{lastDay(g.validTo)}</span>
-      </td>
-      <td className="c-act">
-        <div className="row">
-          <button type="button" className="btn btn-quiet" onClick={o.onCopy}>
-            Chép tin
-          </button>
-          <a className="btn btn-quiet" href={zaloLink(g.phone)} target="_blank" rel="noreferrer">
-            Mở Zalo
-          </a>
-          {o.canManage && (
-            <button type="button" className="btn btn-line" disabled={o.busy} onClick={o.onMark}>
-              Đã nhắn
-            </button>
-          )}
-        </div>
-      </td>
-    </tr>
-  );
-}
 
 export function TodoTab(o: {
   todo: UseQueryResult<BirthdayGiftList>;
@@ -87,12 +36,6 @@ export function TodoTab(o: {
   const shown = new Set(items.map((g) => g.code));
   const sel = [...picked].filter((c) => shown.has(c));
 
-  const toggle = (code: string) => {
-    const next = new Set(picked);
-    if (next.has(code)) next.delete(code);
-    else next.add(code);
-    setPicked(next);
-  };
   const copy = (g: BirthdayGift) => {
     navigator.clipboard.writeText(giftMessage(g)).then(
       () => {
@@ -124,75 +67,90 @@ export function TodoTab(o: {
       {o.canManage && sel.length > 0 && (
         <div className="selbar">
           <span className="grow">{`Đã chọn ${String(sel.length)} khách`}</span>
-          <button
-            type="button"
-            className="btn"
+          <Button
             onClick={() => {
               setPicked(new Set());
             }}
           >
             Bỏ chọn
-          </button>
-          <button
-            type="button"
-            className="btn btn-dark"
-            disabled={mark.pending}
+          </Button>
+          <Button
+            variant="primary"
+            loading={mark.pending}
             onClick={() => {
               markCodes(sel);
             }}
           >
             Đánh dấu đã nhắn
-          </button>
+          </Button>
         </div>
       )}
       {mark.message !== null && <div className="box box-err bg-gap">{mark.message}</div>}
-      <div className="tbl-frame">
-        <table className="tbl bd">
-          <thead>
-            <tr>
-              {o.canManage && (
-                <th className="c-chk">
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      aria-label="Chọn cả trang"
-                      checked={sel.length === items.length}
-                      onChange={() => {
-                        setPicked(sel.length === items.length ? new Set() : new Set(shown));
-                      }}
-                    />
-                  </label>
-                </th>
-              )}
-              <th>Khách</th>
-              <th>Sinh nhật</th>
-              <th>Mã quà</th>
-              <th>Hạn dùng</th>
-              <th className="c-act">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((g) => (
-              <Row
-                key={g.code}
-                g={g}
-                canManage={o.canManage}
-                checked={picked.has(g.code)}
-                busy={mark.pending}
-                onCheck={() => {
-                  toggle(g.code);
-                }}
-                onCopy={() => {
-                  copy(g);
-                }}
-                onMark={() => {
-                  markCodes([g.code]);
-                }}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        caption="Mã cần nhắn tay"
+        rows={items}
+        rowKey={(g) => g.code}
+        selection={
+          o.canManage
+            ? {
+                selected: picked,
+                onChange: (next) => {
+                  setPicked(next);
+                },
+                rowLabel: (g) => `Chọn ${g.fullName}`,
+              }
+            : undefined
+        }
+        columns={[
+          { key: "who", header: "Khách", cell: (g) => <Who name={g.fullName} phone={maskPhone(g.phone)} /> },
+          {
+            key: "bd",
+            header: "Sinh nhật",
+            cell: (g) => (
+              <>
+                <span className="num">{`${two(g.day)}/${two(g.month)}`}</span>
+                {" · "}
+                <span className={g.birthdayIn === 0 ? "small err-text" : "small muted"}>
+                  {birthdayInText(g.birthdayIn)}
+                </span>
+              </>
+            ),
+          },
+          { key: "code", header: "Mã quà", cell: (g) => <span className="code">{g.code}</span> },
+          { key: "to", header: "Hạn dùng", cell: (g) => <span className="num small">{lastDay(g.validTo)}</span> },
+          {
+            key: "act",
+            header: "Thao tác",
+            cell: (g) => (
+              <div className="row">
+                <Button
+                  size="sm"
+                  variant="text"
+                  onClick={() => {
+                    copy(g);
+                  }}
+                >
+                  Chép tin
+                </Button>
+                <Button size="sm" variant="text" href={zaloLink(g.phone)} target="_blank">
+                  Mở Zalo
+                </Button>
+                {o.canManage && (
+                  <Button
+                    size="sm"
+                    disabled={mark.pending}
+                    onClick={() => {
+                      markCodes([g.code]);
+                    }}
+                  >
+                    Đã nhắn
+                  </Button>
+                )}
+              </div>
+            ),
+          },
+        ]}
+      />
       {items.length >= TODO_LIMIT && (
         <p className="hint">{`Đang hiện ${String(TODO_LIMIT)} mã đầu; đánh dấu xong sẽ hiện tiếp các mã còn lại.`}</p>
       )}

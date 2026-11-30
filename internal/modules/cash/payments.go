@@ -63,6 +63,15 @@ func ExchangeCreditPending(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (b
 	return refunds.CreditPending(ctx, tx, orderID) //nolint:wrapcheck // refunds đã bọc
 }
 
+// RecordExchangeCreditSkip ghi dấu "gửi không cấn trừ có chủ ý" (Task 614) khi nhân viên gửi hãng đơn đổi orderID với
+// skipExchangeCredit: gọi trong tx của createShipment, sau Ship (vận đơn shipmentID đã gắn, đơn đã khóa). Chỉ ghi khi
+// đơn còn phải cấn trừ (luật ExchangeCreditPending) và shipmentID là vận đơn hiện hành; true khi dấu có. Consumer
+// cash_refunds tới sau thấy vận đơn hiện hành có dấu thì xong, không dead, không cảnh báo (tiền món trả thành nghĩa vụ
+// exchange khi kho nhận); vận đơn không dấu vẫn dead + cảnh báo như cũ. Ghi lại cho cùng vận đơn không thêm dòng.
+func RecordExchangeCreditSkip(ctx context.Context, tx pgx.Tx, orderID, shipmentID, actorID uuid.UUID) (bool, error) {
+	return refunds.RecordSkip(ctx, tx, orderID, shipmentID, actorID) //nolint:wrapcheck // refunds đã bọc
+}
+
 // PaymentInput là một phiếu thu nhân viên ghi: phương thức bank_transfer | deposit | cash, số tiền > 0, mã tham chiếu
 // (mã giao dịch, tối đa 200 ký tự), lúc nhận (zero: lúc ghi).
 type PaymentInput struct {

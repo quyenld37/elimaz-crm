@@ -15,6 +15,7 @@ import {
 import { unwrap } from "../../app/errors";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
+import { Button } from "../../ui";
 import { ClaimPanel, PENDING_KEY } from "./ClaimPanel";
 import { LiveCommentList } from "./LiveCommentList";
 import { elapsedText, hourMinute, sessionTitle, startOfTodayVN } from "./liveRules";
@@ -214,9 +215,9 @@ export function LivePage() {
           </p>
         </div>
         {s !== undefined && (
-          <Link className="btn btn-quiet" to={`/live/${s.id}/thieu-dia-chi`}>
+          <Button variant="text" to={`/live/${s.id}/thieu-dia-chi`}>
             {pending === undefined ? "Đã chốt, thiếu địa chỉ" : `Đã chốt, thiếu địa chỉ (${String(pending)})`}
-          </Link>
+          </Button>
         )}
       </div>
       {sessions.isError && <div className="box box-err">Chưa tải được phiên live. Thử lại sau ít giây.</div>}

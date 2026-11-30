@@ -200,6 +200,7 @@ const (
 	ListBalancesOperation                  OperationName = "ListBalances"
 	ListBirthdayCustomersOperation         OperationName = "ListBirthdayCustomers"
 	ListBirthdayTodoOperation              OperationName = "ListBirthdayTodo"
+	ListCallbackTaskCallsOperation         OperationName = "ListCallbackTaskCalls"
 	ListCallbackTasksOperation             OperationName = "ListCallbackTasks"
 	ListCampaignTargetsOperation           OperationName = "ListCampaignTargets"
 	ListCarrierAccountsOperation           OperationName = "ListCarrierAccounts"

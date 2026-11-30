@@ -226,6 +226,51 @@ func TestHealth_FieldsAndRecovery(t *testing.T) {
 	reportAuthTwice(t, e, w, b.ID)
 }
 
+// Làm mới ảnh Page khi kiểm sức khỏe (Task 605): kênh báo ảnh mới → ghi vào tài khoản, không tăng version; báo lại cùng
+// ảnh hay không báo (rỗng) → giữ; ảnh quá dài (cột có CHECK) → bỏ, kết quả kiểm vẫn ghi (mốc kiểm đổi); Page đã ngắt
+// không được kiểm nên giữ ảnh.
+func TestHealth_PictureRefresh(t *testing.T) {
+	t.Parallel()
+	e := newConnEnv(t)
+	a := e.connectedPage()
+	if a.PictureURL != "" {
+		t.Fatalf("Page nối không ảnh = %q", a.PictureURL)
+	}
+	const p1, p2 = "https://scontent.xx.fbcdn.net/p1.jpg?oe=7FFFFFFF", "https://scontent.xx.fbcdn.net/p2.jpg?oe=7FFFFFFF"
+	hour := func(h int) time.Time { return time.Date(2026, 11, 26, 10+h, 0, 0, 0, vn()) }
+	run := func(h int) channel.ChannelAccount {
+		t.Helper()
+		e.clock.Set(hour(h))
+		e.runSchedule(channel.HealthSchedule)
+		e.staff.DrainJobs(t, e.worker)
+		return e.account(a.ID)
+	}
+	e.adapter.SetHealthPicture("1001", p1)
+	got := run(0)
+	if got.PictureURL != p1 || got.Version != a.Version || got.TokenCheckedAt == nil || !got.TokenCheckedAt.Equal(hour(0)) {
+		t.Fatalf("ảnh mới = %+v", got)
+	}
+	e.adapter.SetHealthPicture("1001", p2)
+	if got = run(1); got.PictureURL != p2 {
+		t.Fatalf("ảnh đổi = %q, muốn %q", got.PictureURL, p2)
+	}
+	e.adapter.SetHealthPicture("1001", "")
+	if got = run(2); got.PictureURL != p2 {
+		t.Fatalf("kênh không báo ảnh mà ảnh đổi thành %q", got.PictureURL)
+	}
+	e.adapter.SetHealthPicture("1001", "https://scontent.xx.fbcdn.net/"+strings.Repeat("a", 2100))
+	got = run(3)
+	if got.PictureURL != p2 || got.TokenCheckedAt == nil || !got.TokenCheckedAt.Equal(hour(3)) {
+		t.Fatalf("ảnh quá dài: %+v", got)
+	}
+	e.adapter.SetHealthPicture("1001", p1)
+	e.disconnect(a.ID)
+	e.staff.DrainJobs(t, e.worker)
+	if got = run(4); got.PictureURL != p2 {
+		t.Fatalf("Page đã ngắt đổi ảnh thành %q", got.PictureURL)
+	}
+}
+
 // Vi phạm chính sách: block → degraded meta_policy:block, đúng một cảnh báo gấp meta-policy:<id> có tên Page và hành
 // động; lặp lại không thêm; unblock → active; unblock khi Page không bị chế tài → không đổi; Page đã ngắt → không đổi.
 func TestHealth_PolicyEnforcement(t *testing.T) {

@@ -15,7 +15,7 @@ import {
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { Dialog } from "../../ui";
+import { Dialog, Button } from "../../ui";
 import { carrierName, safeFileUrl, skippedMessages } from "./warehouseRules";
 
 /** Chủ đề báo hiệu lô nhãn xong (máy chủ: fulfillment signalLabelBatch). */
@@ -53,9 +53,11 @@ function BatchRow({
     return (
       <div className="box box-err small">
         <b>{`${name}: hãng không trả nhãn.`}</b> Thử lại sau ít phút; các lô khác không ảnh hưởng.{" "}
-        <button type="button" className="btn btn-line" style={{ marginTop: 8 }} disabled={retrying} onClick={onRetry}>
-          {`Thử lại lô ${name}`}
-        </button>
+        <span style={{ display: "block", marginTop: 8 }}>
+          <Button disabled={retrying} onClick={onRetry}>
+            {`Thử lại lô ${name}`}
+          </Button>
+        </span>
       </div>
     );
   }
@@ -74,13 +76,11 @@ function BatchRow({
         )}
       </span>
       {url !== null ? (
-        <a className="btn btn-dark" href={url} target="_blank" rel="noopener noreferrer">
+        <Button variant="primary" href={url} target="_blank">
           Mở tệp nhãn (PDF)
-        </a>
+        </Button>
       ) : (
-        <button type="button" className="btn btn-line" disabled>
-          Mở tệp nhãn
-        </button>
+        <Button disabled>Mở tệp nhãn</Button>
       )}
     </div>
   );
@@ -137,9 +137,9 @@ export function LabelBatchDialog({ created, rows, canReadAccounts, onClose }: La
       title={`In nhãn · ${String(rows.length)} vận đơn`}
       onClose={onClose}
       footer={
-        <button type="button" className="btn btn-quiet" onClick={onClose}>
+        <Button variant="text" onClick={onClose}>
           Đóng
-        </button>
+        </Button>
       }
     >
       {batches.map((b) => (

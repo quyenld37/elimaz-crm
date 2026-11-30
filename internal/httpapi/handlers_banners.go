@@ -39,7 +39,7 @@ func (h *handler) GetBanners(ctx context.Context) (gen.GetBannersRes, error) {
 		}
 		out, err = h.bannerList(ctx, tx, set)
 		return err
-	}, db.TxAPI)
+	}, db.TxAPIRead)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // lỗi của fn trả nguyên
 	}
@@ -67,7 +67,7 @@ func (h *handler) PreviewBanners(ctx context.Context, req *gen.PreviewBannersReq
 		}
 		out = &gen.BannerPreview{Statuses: statusesOut(content.Statuses(bs, ref, now))}
 		return nil
-	}, db.TxAPI)
+	}, db.TxAPIRead)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // lỗi của fn trả nguyên
 	}

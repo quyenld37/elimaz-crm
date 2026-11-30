@@ -2,8 +2,8 @@
 // bấm, đồng thời nhận việc nếu chưa ai nhận), chọn kết quả cuộc gọi, ghi chú, rồi "Lưu và sang đơn tiếp". Năm kết quả;
 // "Không nghe máy" và "Khách hẹn gọi lại" có ô "Gọi lại lúc" (việc sang Đang xử lý); "Giao lại tới địa chỉ mới" đòi địa
 // chỉ (người nhận và SĐT lấy từ đơn). Gửi `version` đã xem: 409 → câu "người khác vừa sửa" và tải lại danh sách (khung
-// nhận bản mới của việc từ danh sách, lưu lại không 409 lặp). Máy chủ không có lịch sử cuộc gọi trong hợp đồng nên
-// khung không vẽ phần "Lịch sử" của mockup (QĐ-571-b).
+// nhận bản mới của việc từ danh sách, lưu lại không 409 lặp). Phần "Lịch sử" của mockup (cuộc gọi trước của đơn) là
+// CallbackHistory, đọc listCallbackTaskCalls (Task 604, việc sau của QĐ-571-b).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { getOrder, recordCallbackOutcome, type CallbackTask, type RecordCallbackOutcomeRequest } from "../../api";
@@ -15,6 +15,7 @@ import { ProvinceField, WardField } from "../len-don/AddressFields";
 import type { AddressInput } from "../len-don/orderRules";
 import { carrierName } from "../shipping/QuoteTable";
 import { fromVnLocal } from "../shipping/shipmentRules";
+import { CallbackHistory } from "./CallbackHistory";
 import { headers, reloadOps, useClaimCallback, usePerms } from "./opsData";
 import { OUTCOMES, needsCallTime, outcomeHelp, phoneText, telHref, type OutcomeKey } from "./opsRules";
 
@@ -210,6 +211,7 @@ export function CallbackDrawer(props: {
       )}
       <TextField label="Ghi chú" multiline maxLength={1000} value={note} onChange={setNote} />
       {write.message !== null && <Notice tone="err">{write.message}</Notice>}
+      <CallbackHistory taskId={task.id} attemptNo={task.attemptNo} />
     </Drawer>
   );
 }

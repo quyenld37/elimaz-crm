@@ -3,6 +3,7 @@
 import { vi } from "vitest";
 import type {
   AgedReservation,
+  CallbackCall,
   CallbackTask,
   CarrierCancelledShipment,
   Grant,
@@ -94,6 +95,10 @@ export const role = (key: string, permissions: string[]): Role => ({
 export interface Fake {
   grants: Grant[];
   tasks: CallbackTask[];
+  /** Lịch sử cuộc gọi trả cho mọi việc (mới nhất trước, như máy chủ). */
+  calls: CallbackCall[];
+  /** Mã việc của mỗi lần đọc lịch sử gọi. */
+  callReads: string[];
   /** Số việc mở báo ở openCount (mặc định = số việc). */
   openCount?: number;
   counts: ShipmentReviewCounts;
@@ -110,6 +115,19 @@ export interface Fake {
   /** Trả lần lượt cho mỗi yêu cầu ghi: mã HTTP và thân. */
   replies: { status: number; body: unknown }[];
   failReads: RegExp[];
+}
+
+/** Cuộc gọi thứ i của lịch sử: `minutesAgo` phút trước (cuộc gọi cũ hơn có số lớn hơn). */
+export function call(i: number, minutesAgo: number, p: Partial<CallbackCall> = {}): CallbackCall {
+  return {
+    id: `0195f3b2-0000-7000-8004-${hex(0x2000 + i)}`,
+    taskId: taskId(1),
+    attemptNo: 1,
+    outcome: "no_answer",
+    actor: { id: AN, name: "An" },
+    createdAt: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+    ...p,
+  };
 }
 
 /** Phần của đơn mà màn đọc (người nhận); đủ cho getOrder giả. */
@@ -135,6 +153,7 @@ const ROUTES: [RegExp, Handler][] = [
       return reply({ ...page(all, q), openCount: f.openCount ?? all.length });
     },
   ],
+  [/^\/api\/v1\/callback-tasks\/([^/]+)\/calls$/, (m, q, f) => (f.callReads.push(m[1] ?? ""), reply(page(f.calls, q)))],
   [/^\/api\/v1\/orders\/([^/]+)$/, (_m, _q, f) => (f.orderReads.push(_m[1] ?? ""), reply(order(f)))],
   [
     /^\/api\/v1\/admin-units$/,
@@ -165,6 +184,8 @@ export function installFake(p: Partial<Fake> = {}): Fake {
   const fake: Fake = {
     grants: grantsOf(...WORKER),
     tasks: [],
+    calls: [],
+    callReads: [],
     counts: { review: 0, stuck: 0, callbacksOpen: 0, callbacksOverdue: 0, inDoubt: 0, carrierCancelled: 0 },
     stuck: [],
     review: [],

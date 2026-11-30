@@ -31,3 +31,6 @@ func NewTransportErrorForTest(sent bool) *GraphError {
 
 // ReadSSE là bộ đọc text/event-stream của luồng comment live.
 func ReadSSE(r io.Reader, emit func(data []byte) bool) error { return readSSE(r, emit) }
+
+// UseTestResolver như Client.UseTestResolver, cho adapter dựng bằng New (bộ tải ảnh thử khi kiểm sức khỏe).
+func (c *Channel) UseTestResolver(m map[string]string) { c.client.UseTestResolver(m) }

@@ -27,7 +27,7 @@ func (h *handler) GetLaunchReadiness(ctx context.Context) (gen.GetLaunchReadines
 		var err error
 		rep, err = reporting.LaunchReadiness(ctx, tx, h.d.DB, h.now())
 		return err //nolint:wrapcheck // bọc ngay dưới
-	}, db.TxAPI); err != nil {
+	}, db.TxAPIRead); err != nil {
 		return nil, fmt.Errorf("báo cáo sẵn sàng: %w", err)
 	}
 	out := &gen.LaunchReadiness{

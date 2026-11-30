@@ -28,8 +28,8 @@ func (e *shipAPIEnv) exchangeOrder(orig, replacement string, refund int64) strin
 }
 
 // Task 524: đơn đổi chưa có phiếu cấn trừ → 409 exchange_credit_pending, không vận đơn, không lệnh gửi hãng, không lưu
-// theo khóa (gửi lại cùng khóa sau khi có phiếu → 202); skipExchangeCredit → 202, audit ghi cờ; đơn thường không bị
-// chặn.
+// theo khóa (gửi lại cùng khóa sau khi có phiếu → 202); skipExchangeCredit → 202, audit ghi cờ, cash ghi đúng một dấu
+// bỏ qua gắn vận đơn (Task 614; gửi lại cùng khóa không thêm dấu); đơn thường không bị chặn, không dấu.
 func TestCreateShipmentAPI_ExchangeCreditPending(t *testing.T) {
 	t.Parallel()
 	e := newShipAPIEnv(t)
@@ -79,6 +79,17 @@ func TestCreateShipmentAPI_ExchangeCreditPending(t *testing.T) {
 	if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'fulfillment.shipment.create'
 		AND (after->>'skipExchangeCredit')::boolean`); n != 1 {
 		t.Fatalf("audit có cờ bỏ qua = %d, muốn 1", n)
+	}
+	skipRow := `SELECT count(*) FROM cash.exchange_credit_skips WHERE order_id = $1 AND shipment_id = $2`
+	if n := e.count(skipRow, repl2, s["id"]); n != 1 {
+		t.Fatalf("dấu gửi không cấn trừ của vận đơn = %d, muốn 1", n)
+	}
+	if code, again := e.post("/api/v1/orders/"+repl2+"/shipments", "k2", skip); code != http.StatusAccepted ||
+		again["id"] != s["id"] {
+		t.Fatalf("gửi lại cùng khóa = %d %v, muốn 202 cùng vận đơn", code, again)
+	}
+	if n := e.count("SELECT count(*) FROM cash.exchange_credit_skips"); n != 1 {
+		t.Fatalf("dấu sau khi gửi lại cùng khóa = %d, muốn 1", n)
 	}
 	// Đơn thường (đơn gốc) không bị chặn.
 	if code, b := e.post("/api/v1/orders/"+orig+"/shipments", "k3", body); code != http.StatusAccepted {

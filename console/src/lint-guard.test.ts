@@ -84,8 +84,10 @@ describe("lint chặn thành phần viết tay (Task 562)", () => {
 
   it("danh sách ngoại lệ chỉ chứa tệp còn tồn tại và còn vi phạm (chuyển màn xong thì xóa dòng)", () => {
     const parsed: unknown = JSON.parse(readFileSync(join(root, "eslint-legacy-ui.json"), "utf8"));
+    // Danh sách được phép rỗng (mọi màn đã chuyển, Task 575 + 610); chỉ đòi tệp là mảng chuỗi.
+    expect(Array.isArray(parsed)).toBe(true);
     const LEGACY_UI_FILES = Array.isArray(parsed) ? parsed.filter((f): f is string => typeof f === "string") : [];
-    expect(LEGACY_UI_FILES.length).toBeGreaterThan(0);
+    expect(LEGACY_UI_FILES).toHaveLength(Array.isArray(parsed) ? parsed.length : -1);
     const bad = /<dialog\b|<table\b|className=(?:"[^"]*|\{[^}]*)(?<![\w-])btn(?!\w)/u;
     for (const f of LEGACY_UI_FILES) {
       const abs = join(root, f);

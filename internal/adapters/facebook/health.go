@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
+	"time"
 
 	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/platform/logging"
@@ -26,10 +28,8 @@ func (c *Channel) HealthCheck(ctx context.Context, acc channel.ChannelAccount, c
 	if cred.AccessToken == "" {
 		return h, nil
 	}
-	var page struct {
-		ID string `json:"id"`
-	}
-	if _, err := c.client.Do(ctx, http.MethodGet, acc.ExternalID, cred.AccessToken, url.Values{"fields": {"id,name"}}, nil, &page); err != nil {
+	var page pageReply
+	if _, err := c.client.Do(ctx, http.MethodGet, acc.ExternalID, cred.AccessToken, url.Values{"fields": {"id,name," + pictureField}}, nil, &page); err != nil {
 		if Classify(err) == channel.ErrorAuth {
 			return h, nil
 		}
@@ -49,6 +49,7 @@ func (c *Channel) HealthCheck(ctx context.Context, acc channel.ChannelAccount, c
 		return h, nil
 	}
 	h.TokenValid = true
+	h.PictureURL = c.refreshedPicture(ctx, acc.PictureURL, page.Picture.Data.URL)
 	h.MissingPermissions = missing(RequiredPermissions(), dbg.Data.Scopes)
 	h.PermissionsOK = len(h.MissingPermissions) == 0
 	fields, err := c.subscribedFields(ctx, acc, cred)
@@ -85,4 +86,43 @@ func (c *Channel) subscribedFields(ctx context.Context, acc channel.ChannelAccou
 // missing trả các phần tử của want không có trong have, giữ thứ tự của want.
 func missing(want, have []string) []string {
 	return slices.DeleteFunc(slices.Clone(want), func(w string) bool { return slices.Contains(have, w) })
+}
+
+// pictureRefreshBefore: URL ảnh còn hạn ít hơn mức này (oe) coi là sắp hết hạn và được làm mới.
+const pictureRefreshBefore = 72 * time.Hour
+
+// pictureProbeMax: cỡ tối đa khi tải thử ảnh đang lưu (ảnh Page 128 px chỉ vài KB).
+const pictureProbeMax = 256 << 10
+
+// refreshedPicture trả URL ảnh mới fresh (lấy từ Graph cùng lời gọi {page-id}) khi cần thay URL stored đang lưu
+// (Task 605): fresh không qua kiểm máy chủ của Meta hay trùng stored → rỗng (giữ stored); stored rỗng, hết hạn hay còn
+// dưới pictureRefreshBefore (tham số oe), hoặc tải thử lỗi → fresh; stored còn hạn và tải được → rỗng.
+func (c *Channel) refreshedPicture(ctx context.Context, stored, fresh string) string {
+	fresh = c.pictureURL(fresh)
+	if fresh == "" || fresh == stored {
+		return ""
+	}
+	if stored == "" || pictureExpiring(stored, time.Now()) {
+		return fresh
+	}
+	rc, _, err := c.client.dl.download(ctx, stored, pictureProbeMax)
+	if err != nil {
+		return fresh
+	}
+	_ = rc.Close()
+	return ""
+}
+
+// pictureExpiring báo URL CDN của Meta hết hạn hay còn dưới pictureRefreshBefore tại now theo tham số oe (hex giây
+// Unix); URL hỏng hay không có oe đọc được → sai (để tải thử quyết định).
+func pictureExpiring(raw string, now time.Time) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	sec, err := strconv.ParseInt(u.Query().Get("oe"), 16, 64)
+	if err != nil {
+		return false
+	}
+	return time.Unix(sec, 0).Before(now.Add(pictureRefreshBefore))
 }

@@ -123,3 +123,23 @@
     align-items: start;
   }
 }
+/* Lịch sử cuộc gọi trong khung gọi (Task 604) */
+.cb-hist {
+  display: grid;
+  gap: 4px;
+}
+.cb-calls {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cb-call {
+  display: grid;
+  gap: 2px;
+}
+.cb-note {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

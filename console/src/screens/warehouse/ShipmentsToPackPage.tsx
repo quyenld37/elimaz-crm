@@ -37,6 +37,7 @@ import {
 } from "./warehouseRules";
 import "../don/don.css";
 import "./warehouse.css";
+import { Button, DataTable } from "../../ui";
 
 const PAGE = 50;
 
@@ -73,6 +74,7 @@ export function ShipmentsToPackPage() {
   const warehouseId = picked !== "" ? picked : (active[0]?.id ?? "");
   const [filter, setFilter] = useState<PackFilter>("all");
   const [selected, setSelected] = useState<ReadonlyMap<string, OrderListItem>>(new Map());
+  const [capped, setCapped] = useState(false);
   const [toast, setToast] = useState<{ text: string; first?: string } | null>(null);
   const [labels, setLabels] = useState<{ created: LabelBatchCreated; rows: OrderListItem[] } | null>(null);
   const write = useWriteAction(sendAct);
@@ -92,17 +94,25 @@ export function ShipmentsToPackPage() {
   const changeView = (f: () => void) => {
     f();
     setSelected(new Map());
+    setCapped(false);
     setToast(null);
   };
-  const toggle = (o: OrderListItem) => {
-    setSelected((m) => {
-      const n = new Map(m);
-      if (n.has(o.id)) n.delete(o.id);
-      else if (n.size < MAX_SELECT) n.set(o.id, o);
-      return n;
-    });
+  /** DataTable báo tập mã mới: giữ phần đã chọn, thêm theo thứ tự dòng tới MAX_SELECT (bỏ chọn thì bỏ ngay).
+   * Bỏ chọn cả loạt khi trang dài hơn trần đã có nút "Bỏ chọn" trên thanh chọn. */
+  const applySelection = (next: ReadonlySet<string>) => {
+    setCapped(false);
+    const n = new Map<string, OrderListItem>();
+    for (const [id, o] of selected) if (next.has(id)) n.set(id, o);
+    for (const r of rows) {
+      if (!next.has(r.id) || n.has(r.id)) continue;
+      if (n.size >= MAX_SELECT) {
+        setCapped(true);
+        break;
+      }
+      n.set(r.id, r);
+    }
+    setSelected(n);
   };
-  const allOn = rows.length > 0 && rows.slice(0, MAX_SELECT).every((r) => selected.has(r.id));
   const chosen = [...selected.values()];
   const shipmentIds = chosen.flatMap((o) => (o.shipment?.id === undefined ? [] : [o.shipment.id]));
 
@@ -119,6 +129,7 @@ export function ShipmentsToPackPage() {
     const further = r.data.data.items.find((i) => i.result === "already_further");
     setToast({ text: packingMessage(to, r.data.data.items, byId), first: further?.orderId });
     setSelected(new Map());
+    setCapped(false);
     void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC, "pack") });
   };
 
@@ -170,31 +181,38 @@ export function ShipmentsToPackPage() {
       {chosen.length > 0 && (
         <div className="selbar" role="toolbar" aria-label="Thao tác với vận đơn đã chọn">
           <span className="grow">{selectionText(chosen)}</span>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              setSelected(new Map());
+              setCapped(false);
+            }}
+          >
+            Bỏ chọn
+          </Button>
           {perms.can("fulfillment.print") && (
             <>
-              <button type="button" className="btn" disabled={busy} onClick={() => void printLabels()}>
+              <Button disabled={busy} onClick={() => void printLabels()}>
                 In nhãn
-              </button>
-              <button
-                type="button"
-                className="btn"
+              </Button>
+              <Button
                 disabled={busy}
                 onClick={() => {
                   window.open(pickingListPath(shipmentIds, warehouseId), "_blank", "noopener");
                 }}
               >
                 In phiếu nhặt
-              </button>
+              </Button>
             </>
           )}
           {perms.can("fulfillment.pack") && (
             <>
-              <button type="button" className="btn" disabled={busy} onClick={() => void pack("picking")}>
+              <Button disabled={busy} onClick={() => void pack("picking")}>
                 Đang đóng gói
-              </button>
-              <button type="button" className="btn btn-dark" disabled={busy} onClick={() => void pack("packed")}>
+              </Button>
+              <Button variant="primary" disabled={busy} onClick={() => void pack("packed")}>
                 Đã đóng gói
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -203,11 +221,7 @@ export function ShipmentsToPackPage() {
       {toast !== null && (
         <div className="toast" role="status">
           <span className="grow">{toast.text}</span>
-          {toast.first !== undefined && (
-            <Link className="btn" to={`/don/${toast.first}`}>
-              Xem đơn
-            </Link>
-          )}
+          {toast.first !== undefined && <Button to={`/don/${toast.first}`}>Xem đơn</Button>}
         </div>
       )}
 
@@ -229,79 +243,56 @@ export function ShipmentsToPackPage() {
         </div>
       ) : (
         <>
-          <div className="tbl-frame">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th className="c-chk">
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        aria-label="Chọn cả trang"
-                        checked={allOn}
-                        disabled={busy}
-                        onChange={() => {
-                          setSelected(
-                            allOn ? new Map() : new Map(rows.slice(0, MAX_SELECT).map((r) => [r.id, r] as const)),
-                          );
-                        }}
-                      />
-                    </label>
-                  </th>
-                  <th>Đơn · vận đơn</th>
-                  <th className="r">Món</th>
-                  <th>Nhãn</th>
-                  <th>Đóng gói</th>
-                  <th className="r">Thu hộ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((o) => {
+          <DataTable
+            caption="Vận đơn chờ đóng gói"
+            rows={rows}
+            rowKey={(o) => o.id}
+            refreshing={busy}
+            selection={{
+              selected: new Set(selected.keys()),
+              onChange: applySelection,
+              rowLabel: (o) => `Chọn ${o.code}`,
+            }}
+            columns={[
+              {
+                key: "code",
+                header: "Đơn · vận đơn",
+                cell: (o) => (
+                  <span className="who-c">
+                    <Link className="cell-a num bold" to={`/don/${o.id}`}>
+                      {o.code}
+                    </Link>
+                    <span className="small muted num">
+                      {`${carrierName(o.shipment?.carrierKey ?? "")} · ${o.shipment?.trackingCode ?? o.shipment?.code ?? ""}`}
+                    </span>
+                  </span>
+                ),
+              },
+              { key: "items", header: "Món", align: "right", cell: (o) => o.itemCount },
+              {
+                key: "label",
+                header: "Nhãn",
+                cell: (o) => {
                   const lbl = labelCell(o);
+                  return <span className={lbl.muted ? "small muted" : "small"}>{lbl.text}</span>;
+                },
+              },
+              {
+                key: "pack",
+                header: "Đóng gói",
+                cell: (o) => {
                   const st = o.packingStatus ?? "none";
-                  return (
-                    <tr key={o.id}>
-                      <td className="c-chk lead">
-                        <label className="check">
-                          <input
-                            type="checkbox"
-                            aria-label={`Chọn ${o.code}`}
-                            checked={selected.has(o.id)}
-                            disabled={busy || (!selected.has(o.id) && selected.size >= MAX_SELECT)}
-                            onChange={() => {
-                              toggle(o);
-                            }}
-                          />
-                        </label>
-                      </td>
-                      <td data-label="Đơn · vận đơn">
-                        <span className="who-c">
-                          <Link className="cell-a num bold" to={`/don/${o.id}`}>
-                            {o.code}
-                          </Link>
-                          <span className="small muted num">
-                            {`${carrierName(o.shipment?.carrierKey ?? "")} · ${o.shipment?.trackingCode ?? o.shipment?.code ?? ""}`}
-                          </span>
-                        </span>
-                      </td>
-                      <td data-label="Món" className="r num">
-                        {o.itemCount}
-                      </td>
-                      <td data-label="Nhãn">
-                        <span className={lbl.muted ? "small muted" : "small"}>{lbl.text}</span>
-                      </td>
-                      <td data-label="Đóng gói">
-                        <span className={PACK_CHIP[st]}>{PACK_TEXT[st]}</span>
-                      </td>
-                      <td data-label="Thu hộ" className="r">
-                        <span className="money">{formatMoney(o.codAmount)}</span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                  return <span className={PACK_CHIP[st]}>{PACK_TEXT[st]}</span>;
+                },
+              },
+              {
+                key: "cod",
+                header: "Thu hộ",
+                align: "right",
+                cell: (o) => <span className="money">{formatMoney(o.codAmount)}</span>,
+              },
+            ]}
+          />
           <div className="more">
             <span>
               {list.hasNextPage
@@ -309,16 +300,15 @@ export function ShipmentsToPackPage() {
                 : `${String(rows.length)} vận đơn chờ thu gom`}
             </span>
             {list.hasNextPage && (
-              <button
-                type="button"
-                className="btn btn-line"
-                disabled={list.isFetchingNextPage}
-                onClick={() => void list.fetchNextPage()}
-              >
+              <Button disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
                 {list.isFetchingNextPage ? "Đang tải…" : "Tải thêm"}
-              </button>
+              </Button>
             )}
-            <span>{`Chọn tối đa ${String(MAX_SELECT)} dòng mỗi lần`}</span>
+            <span className={capped ? "err-text" : undefined} role={capped ? "alert" : undefined}>
+              {capped
+                ? `Đã chọn đủ ${String(MAX_SELECT)} dòng, chưa chọn thêm được. Bỏ bớt dòng rồi chọn tiếp.`
+                : `Chọn tối đa ${String(MAX_SELECT)} dòng mỗi lần`}
+            </span>
           </div>
         </>
       )}

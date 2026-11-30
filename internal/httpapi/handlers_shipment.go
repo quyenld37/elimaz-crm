@@ -43,7 +43,7 @@ func shipAuthorize(u identity.AuthUser, perm identity.Permission, hidden error) 
 // tạo ở hãng chạy nền. Từ chối nghiệp vụ, thiếu phạm vi: không lưu theo khóa. Đơn đổi còn phải cấn trừ tiền món trả
 // (cash.ExchangeCreditPending, kiểm sau Ship: đơn đã khóa, phạm vi đã kiểm) → 409 exchange_credit_pending, transaction
 // lùi; skipExchangeCredit = true bỏ kiểm (khách trả đủ COD, phần món trả thành nghĩa vụ hoàn khi kho nhận), audit ghi
-// cờ (Task 524).
+// cờ (Task 524), cash ghi dấu bỏ qua gắn vận đơn để consumer cấn trừ tới sau không báo động nhầm (Task 614).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateShipment(ctx context.Context, req *gen.CreateShipmentRequest, params gen.CreateShipmentParams) (gen.CreateShipmentRes, error) {
@@ -64,6 +64,9 @@ func (h *handler) CreateShipment(ctx context.Context, req *gen.CreateShipmentReq
 			fields := v.AuditFields()
 			if skip {
 				fields["skipExchangeCredit"] = true
+				if _, err := cash.RecordExchangeCreditSkip(ctx, tx, v.OrderID, v.ID, u.UserID); err != nil {
+					return nil, fmt.Errorf("ghi dấu gửi không cấn trừ: %w", err)
+				}
 			} else if err := exchangeCreditReady(ctx, tx, v.OrderID); err != nil {
 				return nil, err
 			}

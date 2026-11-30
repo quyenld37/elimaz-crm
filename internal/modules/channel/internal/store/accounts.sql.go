@@ -392,6 +392,26 @@ func (q *Queries) NoteInbound(ctx context.Context, arg NoteInboundParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const setAccountPicture = `-- name: SetAccountPicture :execrows
+UPDATE channel.channel_accounts
+SET picture_url = $1::text, updated_at = now()
+WHERE id = $2
+`
+
+type SetAccountPictureParams struct {
+	PictureUrl string
+	ID         uuid.UUID
+}
+
+// Làm mới ảnh Page khi kiểm sức khỏe (Task 605); không tăng version, không đổi trạng thái.
+func (q *Queries) SetAccountPicture(ctx context.Context, arg SetAccountPictureParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setAccountPicture, arg.PictureUrl, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setCredentials = `-- name: SetCredentials :execrows
 UPDATE channel.channel_accounts
 SET credential_enc = $1, credential_kid = $2, token_kind = $3, updated_at = now()
