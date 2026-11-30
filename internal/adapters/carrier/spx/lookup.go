@@ -2,20 +2,33 @@ package spx
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 )
 
+// searchBody là thân 1.3: tra theo mã SPX (tracking_no_list) hay mã của shop (order_id_list).
 type searchBody struct {
 	user
-	OrderIDs []string `json:"order_id_list"`
+	TrackingNos []string `json:"tracking_no_list,omitempty"`
+	OrderIDs    []string `json:"order_id_list,omitempty"`
 }
 
+// searchOrder là một dòng orders của 1.3; chỉ đọc mã, trạng thái và các bước hành trình (sender_info, deliver_info,
+// message của bước có tên, SĐT, địa chỉ: không giải).
 type searchOrder struct {
-	OrderID    string `json:"order_id"`
-	TrackingNo string `json:"tracking_no"`
-	StatusCode string `json:"status_code"`
+	OrderID    string        `json:"order_id"`
+	TrackingNo string        `json:"tracking_no"`
+	StatusCode string        `json:"status_code"`
+	Routes     []searchRoute `json:"routes"`
+}
+
+// searchRoute là một bước hành trình: status là tên trạng thái của tài liệu, timestamp là Unix giây.
+type searchRoute struct {
+	Status     string      `json:"status"`
+	StatusCode string      `json:"status_code"`
+	Timestamp  json.Number `json:"timestamp"`
 }
 
 type searchData struct {

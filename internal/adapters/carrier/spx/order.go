@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -268,12 +269,15 @@ func money(n json.Number) (int64, bool) {
 
 // findFail trả dòng fail_list của order_id id (hay dòng duy nhất khi hãng không ghi order_id).
 func findFail(fs []failItem, id string) (failItem, bool) {
-	for _, f := range fs {
-		if f.OrderID == id {
-			return f, true
-		}
+	return failBy(fs, id, func(f failItem) string { return f.OrderID })
+}
+
+// failBy trả dòng fail_list có key(dòng) = id; không có mà fail_list chỉ một dòng không ghi mã → dòng đó.
+func failBy(fs []failItem, id string, key func(failItem) string) (failItem, bool) {
+	if i := slices.IndexFunc(fs, func(f failItem) bool { return key(f) == id }); i >= 0 {
+		return fs[i], true
 	}
-	if len(fs) == 1 && fs[0].OrderID == "" {
+	if len(fs) == 1 && key(fs[0]) == "" {
 		return fs[0], true
 	}
 	return failItem{}, false

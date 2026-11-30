@@ -1,0 +1,4 @@
+{
+  "_source": "SPX Open API 4.1 Tracking Web Hook (spx.vn/en/integration, đọc 30/11/2026), mẫu In Transit / Pending Pickup / Pickup Fail của tài liệu; mã vận đơn, order_id đổi sang dạng VN, SĐT tài xế, phí là dữ liệu giả",
+  "reply": {"status":"Pending Pickup","status_code":"1001","message":"xxx","tracking_no":"SPXVN218816334070","tracking_link":"https://test-stable.spx.vn/track?SPXVN218816334070","order_id":"E261118ABC123","order_id_link":"https://test-stable.spx.vn/track?E261118ABC123","timestamp":1639385000,"id":"d4dcfea1-5286-4921-8fd3-7ded133f8570"}
+}

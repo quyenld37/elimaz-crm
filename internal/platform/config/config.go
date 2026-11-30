@@ -111,7 +111,8 @@ type Config struct {
 	// khi đặt; ingest, api, worker), chỉ ngoài production (kế hoạch M4, Task 145). Rỗng: webhook kênh giả luôn bị từ chối.
 	FakeChatWebhookSecret logging.Secret
 	// CarrierWebhookSecrets là bí mật kiểm chữ ký webhook của hãng thật theo khóa hãng (vtp, best, spx), chỉ vai trò
-	// ingest, đọc từ CARRIER_<KEY>_WEBHOOK_SECRET tùy chọn (≥ 32 ký tự khi đặt); nil với vai trò khác.
+	// ingest, đọc từ CARRIER_<KEY>_WEBHOOK_SECRET tùy chọn (≥ 32 ký tự khi đặt); spx mặc định = SPX_APP_SECRET
+	// (QĐ-130-1); nil với vai trò khác.
 	CarrierWebhookSecrets map[string]logging.Secret
 	// SPX là khóa ứng dụng ELIMAZ ở SPX Express (Task 129; mọi vai trò trừ migrate): đủ SPX_APP_ID, SPX_APP_SECRET,
 	// SPX_BASE_URL thì adapter SPX thật được nối (internal/adapters/carrier), không đặt biến nào thì zero.
@@ -352,7 +353,7 @@ func Load(role Role, getenv func(string) string) (Config, error) {
 		// Hãng giả ở ingest (nguồn webhook), worker (lệnh) và api ("Gửi hãng", báo phí kiểm khả năng của adapter ngay ở
 		// api; Task M3-48: thiếu thì tài khoản hãng giả luôn carrier_account_unavailable).
 		r.fakeCarrier(&cfg)
-		cfg.SPX = r.spx()
+		r.spxApp(&cfg, role)
 		r.m4(&cfg)
 		r.report(&cfg)
 	}
@@ -511,6 +512,30 @@ func (r *reader) spx() SPXConfig {
 		}), "/")
 	}
 	return c
+}
+
+// spxApp đọc khóa ứng dụng SPX (spx) và, ở ingest, đặt bí mật webhook SPX (spxWebhookSecret).
+func (r *reader) spxApp(cfg *Config, role Role) {
+	cfg.SPX = r.spx()
+	if role == RoleIngest {
+		r.spxWebhookSecret(cfg)
+	}
+}
+
+// spxWebhookSecret (ingest, QĐ-130-1): SPX ký webhook bằng app-secret của ứng dụng (4.1 Tracking Web Hook), nên khi
+// SPX cấu hình mà không đặt CARRIER_SPX_WEBHOOK_SECRET thì bí mật webhook SPX là SPX_APP_SECRET; đặt mà khác
+// SPX_APP_SECRET → lỗi khởi động (mọi webhook SPX sẽ bị từ chối). Lỗi chỉ nêu tên biến.
+func (r *reader) spxWebhookSecret(cfg *Config) {
+	if cfg.SPX.AppSecret == "" {
+		return
+	}
+	got, ok := cfg.CarrierWebhookSecrets["spx"]
+	switch {
+	case !ok:
+		cfg.CarrierWebhookSecrets["spx"] = cfg.SPX.AppSecret
+	case got != cfg.SPX.AppSecret:
+		r.problems = append(r.problems, "CARRIER_SPX_WEBHOOK_SECRET phải trùng SPX_APP_SECRET (SPX ký webhook bằng app-secret) hoặc bỏ trống")
+	}
 }
 
 // carrierWebhookSecrets đọc CARRIER_<KEY>_WEBHOOK_SECRET tùy chọn của từng hãng có webhook (vtp, best, spx); có thì
