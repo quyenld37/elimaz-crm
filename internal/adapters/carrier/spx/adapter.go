@@ -3,7 +3,7 @@
 // khoản shop (Credentials); kiểm khóa (3.2), báo phí (2.1), tạo vận đơn (1.1 + 1.2, order_id = mã vận đơn CRM), tra
 // theo mã (1.3), địa giới từ tệp địa chỉ chuẩn (5.1 hay tệp trên đĩa), đổi mã trạng thái và mã lỗi (Task 129); hủy
 // (1.4), hành trình và trạng thái (1.3 + phí thực tế 2.2), kiểm và tách webhook (4.1), nhãn (1.5) (Task 130); sửa
-// thông tin giao (1.3 + 1.11), giao lại (1.12) (Task 618); hoàn hàng (1.12 operation 1), phí hoàn (2.2) (Task 622).
+// thông tin giao (1.3 + 1.11), giao lại (1.12) (Task 618); hoàn hàng (1.12 operation 1), phí hoàn (2.2) (Task 622); hỏa tốc (service_type 2), giao một phần (Task 625).
 //
 // Khi nào không dùng: không gọi từ module (cmd/crm nối qua internal/adapters/carrier, chỉ khi có SPX_APP_ID,
 // SPX_APP_SECRET, SPX_BASE_URL); test dùng máy chủ giả spx/spxtest, không bao giờ gọi hãng thật.
@@ -86,7 +86,7 @@ func (*Adapter) Key() string { return Key }
 // 1.3), địa giới (tệp địa chỉ), cho thử hàng (allow_try_on; cho xem không hỗ trợ), giá trị khai
 // (express_insured_value), phí khi khách không nhận (vas_types "1") — Task 129; hủy (1.4), hành trình và trạng thái
 // (1.3, phí thực tế 2.2), webhook (4.1, ký HMAC), nhãn nhiều mã một lần (1.5, tối đa 30) — Task 130; sửa thông tin
-// giao (1.11), giao lại (1.12 operation 2) — Task 618; hoàn hàng (1.12 operation 1) — Task 622. Không có: hủy lặp được (tài liệu không nói; hủy lần hai ra
+// giao (1.11), giao lại (1.12 operation 2) — Task 618; hoàn hàng (1.12 operation 1) — Task 622; giao một phần (allow_partial_delivery, item_list), dịch vụ hỏa tốc — Task 625. Không có: hủy lặp được (tài liệu không nói; hủy lần hai ra
 // 13002), bảng kê (SPX không có API hay tệp đối soát COD).
 func (*Adapter) Capabilities() fulfillment.Capabilities {
 	c := fulfillment.Capabilities{
@@ -97,5 +97,6 @@ func (*Adapter) Capabilities() fulfillment.Capabilities {
 	c.UpdateAddress, c.Redeliver = true, true // Task 618: 1.11, 1.12 operation 2
 	c.ReturnToSender = true                   // Task 622: 1.12 operation 1 (return)
 	c.AddressFee = true                       // Task 624: 2.3 ước tính phí đổi địa chỉ
+	c.PartialDelivery = true                  // Task 625: allow_partial_delivery + item_list (1.2), delivered_item_list (1.3)
 	return c
 }

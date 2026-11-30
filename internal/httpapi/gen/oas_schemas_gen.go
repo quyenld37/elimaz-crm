@@ -6986,6 +6986,8 @@ type CarrierCapabilities struct {
 	Inspection       OptBool `json:"inspection"`
 	DeclaredValue    OptBool `json:"declaredValue"`
 	FeeOnRefuse      OptBool `json:"feeOnRefuse"`
+	// Nhận tùy chọn giao một phần kèm danh sách món (Task 625, SPX).
+	PartialDelivery OptBool `json:"partialDelivery"`
 }
 
 // GetQuote returns the value of Quote.
@@ -7068,6 +7070,11 @@ func (s *CarrierCapabilities) GetFeeOnRefuse() OptBool {
 	return s.FeeOnRefuse
 }
 
+// GetPartialDelivery returns the value of PartialDelivery.
+func (s *CarrierCapabilities) GetPartialDelivery() OptBool {
+	return s.PartialDelivery
+}
+
 // SetQuote sets the value of Quote.
 func (s *CarrierCapabilities) SetQuote(val bool) {
 	s.Quote = val
@@ -7148,6 +7155,11 @@ func (s *CarrierCapabilities) SetFeeOnRefuse(val OptBool) {
 	s.FeeOnRefuse = val
 }
 
+// SetPartialDelivery sets the value of PartialDelivery.
+func (s *CarrierCapabilities) SetPartialDelivery(val OptBool) {
+	s.PartialDelivery = val
+}
+
 // Bộ khóa API của hãng (tên trường theo hãng); chỉ ghi, không bao giờ trả lại.
 // Ref: #/components/schemas/CarrierCredentials
 type CarrierCredentials map[string]string
@@ -7173,6 +7185,11 @@ type CarrierOptions struct {
 	Pickup OptBool `json:"pickup"`
 	// Ghi chú cho hãng.
 	Note OptString `json:"note"`
+	// Giao một phần (Task 625): allow = cho khách nhận một phần (CRM gửi danh sách món,
+	// cân nặng từng biến thể phải có); deny = không. Bỏ trống = không (hay theo tài
+	// khoản khi cả khối tùy chọn trống). Chỉ hãng có capabilities.partialDelivery nhận
+	// tùy chọn này.
+	PartialDelivery OptCarrierOptionsPartialDelivery `json:"partialDelivery"`
 }
 
 // GetInspection returns the value of Inspection.
@@ -7200,6 +7217,11 @@ func (s *CarrierOptions) GetNote() OptString {
 	return s.Note
 }
 
+// GetPartialDelivery returns the value of PartialDelivery.
+func (s *CarrierOptions) GetPartialDelivery() OptCarrierOptionsPartialDelivery {
+	return s.PartialDelivery
+}
+
 // SetInspection sets the value of Inspection.
 func (s *CarrierOptions) SetInspection(val OptString) {
 	s.Inspection = val
@@ -7223,6 +7245,56 @@ func (s *CarrierOptions) SetPickup(val OptBool) {
 // SetNote sets the value of Note.
 func (s *CarrierOptions) SetNote(val OptString) {
 	s.Note = val
+}
+
+// SetPartialDelivery sets the value of PartialDelivery.
+func (s *CarrierOptions) SetPartialDelivery(val OptCarrierOptionsPartialDelivery) {
+	s.PartialDelivery = val
+}
+
+// Giao một phần (Task 625): allow = cho khách nhận một phần (CRM gửi danh sách món,
+// cân nặng từng biến thể phải có); deny = không. Bỏ trống = không (hay theo tài
+// khoản khi cả khối tùy chọn trống). Chỉ hãng có capabilities.partialDelivery nhận
+// tùy chọn này.
+type CarrierOptionsPartialDelivery string
+
+const (
+	CarrierOptionsPartialDeliveryAllow CarrierOptionsPartialDelivery = "allow"
+	CarrierOptionsPartialDeliveryDeny  CarrierOptionsPartialDelivery = "deny"
+)
+
+// AllValues returns all CarrierOptionsPartialDelivery values.
+func (CarrierOptionsPartialDelivery) AllValues() []CarrierOptionsPartialDelivery {
+	return []CarrierOptionsPartialDelivery{
+		CarrierOptionsPartialDeliveryAllow,
+		CarrierOptionsPartialDeliveryDeny,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CarrierOptionsPartialDelivery) MarshalText() ([]byte, error) {
+	switch s {
+	case CarrierOptionsPartialDeliveryAllow:
+		return []byte(s), nil
+	case CarrierOptionsPartialDeliveryDeny:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CarrierOptionsPartialDelivery) UnmarshalText(data []byte) error {
+	switch CarrierOptionsPartialDelivery(data) {
+	case CarrierOptionsPartialDeliveryAllow:
+		*s = CarrierOptionsPartialDeliveryAllow
+		return nil
+	case CarrierOptionsPartialDeliveryDeny:
+		*s = CarrierOptionsPartialDeliveryDeny
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type CatalogCode string
@@ -28080,6 +28152,52 @@ func (o OptCarrierOptions) Get() (v CarrierOptions, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptCarrierOptions) Or(d CarrierOptions) CarrierOptions {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCarrierOptionsPartialDelivery returns new OptCarrierOptionsPartialDelivery with value set to v.
+func NewOptCarrierOptionsPartialDelivery(v CarrierOptionsPartialDelivery) OptCarrierOptionsPartialDelivery {
+	return OptCarrierOptionsPartialDelivery{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCarrierOptionsPartialDelivery is optional CarrierOptionsPartialDelivery.
+type OptCarrierOptionsPartialDelivery struct {
+	Value CarrierOptionsPartialDelivery
+	Set   bool
+}
+
+// IsSet returns true if OptCarrierOptionsPartialDelivery was set.
+func (o OptCarrierOptionsPartialDelivery) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCarrierOptionsPartialDelivery) Reset() {
+	var v CarrierOptionsPartialDelivery
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCarrierOptionsPartialDelivery) SetTo(v CarrierOptionsPartialDelivery) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCarrierOptionsPartialDelivery) Get() (v CarrierOptionsPartialDelivery, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCarrierOptionsPartialDelivery) Or(d CarrierOptionsPartialDelivery) CarrierOptionsPartialDelivery {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -49690,7 +49808,8 @@ type ShippingQuote struct {
 	ExpectedDays     OptInt32            `json:"expectedDays"`
 	ValidUntil       OptDateTime         `json:"validUntil"`
 	// Timeout, rate_limited, auth, address_unmapped, rejected.
-	ErrorCode OptString `json:"errorCode"`
+	ErrorCode          OptString `json:"errorCode"`
+	PartialDeliveryFee OptMoney  `json:"partialDeliveryFee"`
 }
 
 // GetQuoteId returns the value of QuoteId.
@@ -49748,6 +49867,11 @@ func (s *ShippingQuote) GetErrorCode() OptString {
 	return s.ErrorCode
 }
 
+// GetPartialDeliveryFee returns the value of PartialDeliveryFee.
+func (s *ShippingQuote) GetPartialDeliveryFee() OptMoney {
+	return s.PartialDeliveryFee
+}
+
 // SetQuoteId sets the value of QuoteId.
 func (s *ShippingQuote) SetQuoteId(val OptUUID) {
 	s.QuoteId = val
@@ -49801,6 +49925,11 @@ func (s *ShippingQuote) SetValidUntil(val OptDateTime) {
 // SetErrorCode sets the value of ErrorCode.
 func (s *ShippingQuote) SetErrorCode(val OptString) {
 	s.ErrorCode = val
+}
+
+// SetPartialDeliveryFee sets the value of PartialDeliveryFee.
+func (s *ShippingQuote) SetPartialDeliveryFee(val OptMoney) {
+	s.PartialDeliveryFee = val
 }
 
 // Ref: #/components/schemas/ShippingQuoteAccount

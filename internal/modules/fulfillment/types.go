@@ -25,6 +25,8 @@ type Capabilities struct {
 	ReturnToSender bool
 	// AddressFee: hãng ước tính phí khi đổi nơi nhận của vận đơn đã tạo (Task 624, SPX 2.3).
 	AddressFee bool
+	// PartialDelivery: hãng nhận tùy chọn giao một phần kèm danh sách món (Task 625, SPX allow_partial_delivery).
+	PartialDelivery bool
 }
 
 // AddressFee là phí hãng ước tính khi đổi nơi nhận của một vận đơn đã có ở hãng (Task 624, SPX 2.3): ShippingFee là
@@ -55,13 +57,30 @@ type Parcel struct {
 }
 
 // Options là tùy chọn giao: Inspection none | view | try; FeeOnRefuse là phí thu khi khách không nhận; Payer shop |
-// receiver; Pickup là hãng tới lấy hàng.
+// receiver; Pickup là hãng tới lấy hàng; PartialDelivery allow | deny | rỗng (không giao một phần; chuỗi chứ không phải
+// bool để "deny" khác giá trị rỗng = theo tài khoản, QĐ-625-3).
 type Options struct {
-	Inspection  string
-	FeeOnRefuse int64
-	Payer       string
-	Pickup      bool
-	Note        string
+	Inspection      string
+	FeeOnRefuse     int64
+	Payer           string
+	Pickup          bool
+	Note            string
+	PartialDelivery string
+}
+
+// Giá trị của Options.PartialDelivery.
+const (
+	PartialAllow = "allow"
+	PartialDeny  = "deny"
+)
+
+// ParcelItem là một món gửi hãng khi giao một phần (Task 625): tên hàng, gam mỗi món, giá mỗi món (đồng, sau giảm),
+// số lượng. Không có dữ liệu cá nhân.
+type ParcelItem struct {
+	Name        string
+	WeightGrams int
+	Price       int64
+	Qty         int
 }
 
 // QuoteInput là dữ liệu hỏi phí.
@@ -73,13 +92,15 @@ type QuoteInput struct {
 	Options  Options
 }
 
-// QuoteResult là một báo phí của một dịch vụ.
+// QuoteResult là một báo phí của một dịch vụ. Express: dịch vụ hỏa tốc (SPX service_type 2, Task 625) — chỉ nhân viên
+// chọn trên CRM, không đưa lên lựa chọn của khách trên website (QĐ-625-9).
 type QuoteResult struct {
 	Service, ServiceName string
 	Total                int64
 	Breakdown            map[string]int64
 	ExpectedDays         int
 	ValidUntil           *time.Time
+	Express              bool
 }
 
 // CarrierEvent là một sự kiện hành trình đã chuẩn hóa; không có trường nào chứa tên, SĐT, địa chỉ.

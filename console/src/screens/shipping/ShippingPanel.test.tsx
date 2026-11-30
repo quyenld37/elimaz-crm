@@ -189,16 +189,73 @@ describe("So phí (VC02, HV07, HV08)", () => {
     await sendButton(/^Gửi hãng · Viettel Post/);
     expect(within(panel()).queryByText(/không dùng tùy chọn mặc định của tài khoản hãng/)).toBeNull();
     expect(within(panel()).getByText(/Ghi chú hãng của đơn: "Hàng sỉ, kiểm số lượng khi nhận."/)).toBeTruthy();
-    expect(within(panel()).getByRole("option", { name: "Theo tài khoản" })).toBeTruthy();
+    // Hai ô chọn có "Theo tài khoản": Cho xem hàng, Giao một phần (Task 625).
+    expect(within(panel()).getAllByRole("option", { name: "Theo tài khoản" })).toHaveLength(2);
     fireEvent.change(within(panel()).getByLabelText(/Ghi chú cho hãng/), { target: { value: " Gọi trước " } });
     expect(within(panel()).getByText(/không dùng tùy chọn mặc định của tài khoản hãng/)).toBeTruthy();
-    expect(within(panel()).queryByRole("option", { name: "Theo tài khoản" })).toBeNull();
+    expect(within(panel()).queryAllByRole("option", { name: "Theo tài khoản" })).toHaveLength(0);
     expect(within(panel()).getByPlaceholderText("Không thu")).toBeTruthy();
     fireEvent.click(await sendButton("Báo phí lại"));
     await waitFor(() => {
       expect(quoteWrites()).toHaveLength(1);
     });
     expect(quoteWrites()[0]?.body).toEqual({ declaredValue: 1_860_000, options: { note: "Gọi trước" } });
+  });
+
+  it("giao một phần (Task 625): chọn Cho giao một phần → tùy chọn riêng, so phí lại gửi partialDelivery allow; Không giao một phần gửi deny", async () => {
+    latestQuotes();
+    renderPanel(confirmedOrder());
+    await sendButton(/^Gửi hãng · Viettel Post/);
+    const sel = within(panel()).getByLabelText("Giao một phần");
+    expect(within(panel()).getByText(/Chỉ SPX nhận; cần cân nặng từng biến thể/)).toBeTruthy();
+    for (const [i, v] of (["allow", "deny"] as const).entries()) {
+      fireEvent.change(sel, { target: { value: v } });
+      expect(within(panel()).getByText(/không dùng tùy chọn mặc định của tài khoản hãng/)).toBeTruthy();
+      fireEvent.click(await sendButton("Báo phí lại"));
+      await waitFor(() => {
+        expect(quoteWrites()).toHaveLength(i + 1);
+      });
+      expect(quoteWrites()[i]?.body).toEqual({ declaredValue: 1_860_000, options: { partialDelivery: v } });
+    }
+  });
+
+  it("SPX hai dịch vụ (Task 625): dòng Hỏa tốc riêng chọn được, phí giao một phần ở dòng phụ; gửi dòng hỏa tốc thân có service 2", async () => {
+    const A_SPX = "0195f3b2-0000-7000-8000-00000000ac0a";
+    const spx = { carrierAccountId: A_SPX, accountName: "SPX — Kho chính", carrierKey: "spx" };
+    fake.quotes.set("", {
+      requestId: REQ1,
+      items: [
+        quote({
+          ...spx,
+          quoteId: "0195f3b2-0000-7000-8000-00000000ad0b",
+          service: "2",
+          serviceName: "SPX Hỏa tốc",
+          feeTotal: 15_000,
+          expectedDays: undefined,
+        }),
+        quote({
+          ...spx,
+          quoteId: "0195f3b2-0000-7000-8000-00000000ad0a",
+          service: "1",
+          serviceName: "SPX Tiêu chuẩn",
+          feeTotal: 35_400,
+          partialDeliveryFee: 3_000,
+          expectedDays: undefined,
+        }),
+      ],
+    });
+    fake.created = shipment();
+    renderPanel(confirmedOrder());
+    await sendButton("Gửi hãng · SPX · 15.000 ₫");
+    const g = rows();
+    expect(within(g).getAllByRole("radio")).toHaveLength(2);
+    expect(within(g).getByText(/SPX Hỏa tốc · rẻ nhất/)).toBeTruthy();
+    expect(within(g).getByText(/SPX Tiêu chuẩn · gồm phí giao một phần 3.000 ₫/)).toBeTruthy();
+    fireEvent.click(await sendButton("Gửi hãng · SPX · 15.000 ₫"));
+    await waitFor(() => {
+      expect(shipWrites()).toHaveLength(1);
+    });
+    expect(shipWrites()[0]?.body).toMatchObject({ carrierAccountId: A_SPX, service: "2" });
   });
 
   it("đổi cân nặng sau khi so phí: nút thành Báo phí lại, gửi đúng cân nặng mới", async () => {

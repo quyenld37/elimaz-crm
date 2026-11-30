@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 )
@@ -15,13 +16,51 @@ type searchBody struct {
 	OrderIDs    []string `json:"order_id_list,omitempty"`
 }
 
-// searchOrder là một dòng orders của 1.3; chỉ đọc mã, trạng thái và các bước hành trình (sender_info, deliver_info,
-// message của bước có tên, SĐT, địa chỉ: không giải).
+// searchOrder là một dòng orders của 1.3; chỉ đọc mã, trạng thái, các bước hành trình và phần giao một phần
+// (allow_partial_delivery, số lượng của item_list và delivered_item_list; Task 625) — sender_info, deliver_info,
+// message của bước có tên, SĐT, địa chỉ: không giải.
 type searchOrder struct {
-	OrderID    string        `json:"order_id"`
-	TrackingNo string        `json:"tracking_no"`
-	StatusCode string        `json:"status_code"`
-	Routes     []searchRoute `json:"routes"`
+	OrderID     string        `json:"order_id"`
+	TrackingNo  string        `json:"tracking_no"`
+	StatusCode  string        `json:"status_code"`
+	Routes      []searchRoute `json:"routes"`
+	Fulfillment struct {
+		Partial json.Number `json:"allow_partial_delivery"`
+	} `json:"fulfillment_info"`
+	ParcelInfo struct {
+		Items     []itemQty `json:"item_list"`
+		Delivered []itemQty `json:"delivered_item_list"`
+	} `json:"parcel_info"`
+}
+
+// itemQty là số lượng của một món trong item_list, delivered_item_list (1.3).
+type itemQty struct {
+	Quantity json.Number `json:"item_quantity"`
+}
+
+// partialDelivered: đơn bật giao một phần (allow_partial_delivery 1), đang 4001, delivered_item_list không rỗng và
+// tổng số lượng đã giao nhỏ hơn tổng số lượng item_list (QĐ-625-7). Tài liệu không mô tả delivered_item_list: rỗng hay
+// số không đọc được → false (coi như giao đủ như trước, không đoán).
+func partialDelivered(o searchOrder) bool {
+	if o.Fulfillment.Partial.String() != "1" || o.StatusCode != statusDelivered || len(o.ParcelInfo.Delivered) == 0 {
+		return false
+	}
+	got, okGot := sumQty(o.ParcelInfo.Delivered)
+	all, okAll := sumQty(o.ParcelInfo.Items)
+	return okGot && okAll && got < all
+}
+
+// sumQty cộng item_quantity (số nguyên ≥ 0); có món đọc không được → false.
+func sumQty(items []itemQty) (int64, bool) {
+	var n int64
+	for _, it := range items {
+		v, err := strconv.ParseInt(it.Quantity.String(), 10, 64)
+		if err != nil || v < 0 {
+			return 0, false
+		}
+		n += v
+	}
+	return n, true
 }
 
 // searchRoute là một bước hành trình: status là tên trạng thái của tài liệu, timestamp là Unix giây.

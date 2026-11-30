@@ -152,6 +152,9 @@ func shippingQuoteOut(r fulfillment.QuoteRow) gen.ShippingQuote {
 	if r.ErrorCode != "" {
 		q.ErrorCode = gen.NewOptString(r.ErrorCode)
 	}
+	if r.PartialDeliveryFee != nil && *r.PartialDeliveryFee > 0 {
+		q.PartialDeliveryFee = gen.NewOptMoney(gen.Money(*r.PartialDeliveryFee))
+	}
 	return q
 }
 

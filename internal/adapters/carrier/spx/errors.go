@@ -60,17 +60,22 @@ const (
 	codeBuildRequest = "build_request"
 	// Task 618: tùy chọn giao, sửa đơn (1.11).
 	codeInspectionView = "spx_inspection_view"
-	codeDeclaredValue  = "spx_declared_value_required"
-	codeAfterPickup    = "spx_update_after_pickup"
-	codeUpdateClosed   = "spx_update_closed"
-	codeIncomplete     = "spx_detail_incomplete"
-	codeNoTracking     = "spx_no_tracking"
-	codeLabelCount     = "spx_label_count"
-	codeLabelHost      = "spx_label_host"
-	codeLabelRedir     = "spx_label_redirect"
-	codeLabelMissing   = "spx_label_not_found"
-	codeInvalidPDF     = "invalid_pdf"
-	codeTooLarge       = "too_large"
+	// Task 625: hỏa tốc không hỗ trợ COD và các tùy chọn (1.2), giao một phần (allow_partial_delivery, item_list).
+	codeInstantCOD      = "spx_instant_cod"
+	codeInstantOption   = "spx_instant_option"
+	codePartialDelivery = "spx_partial_delivery"
+	codePartialItems    = "spx_partial_items"
+	codeDeclaredValue   = "spx_declared_value_required"
+	codeAfterPickup     = "spx_update_after_pickup"
+	codeUpdateClosed    = "spx_update_closed"
+	codeIncomplete      = "spx_detail_incomplete"
+	codeNoTracking      = "spx_no_tracking"
+	codeLabelCount      = "spx_label_count"
+	codeLabelHost       = "spx_label_host"
+	codeLabelRedir      = "spx_label_redirect"
+	codeLabelMissing    = "spx_label_not_found"
+	codeInvalidPDF      = "invalid_pdf"
+	codeTooLarge        = "too_large"
 )
 
 // ret_code của Guide "Error codes mapping" mà adapter xử lý riêng.

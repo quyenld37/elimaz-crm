@@ -1,5 +1,5 @@
 // Ô nhập của khối Vận chuyển trước khi gửi (mockup docs/mockups/m3/don-van-chuyen.html trạng thái A, G): cân nặng, khai
-// giá (điền sẵn tiền hàng sau giảm, Task 623), cho xem hàng, phí khi khách từ chối, ghi chú cho hãng (tài khoản API); mã vận đơn và phí hãng báo (tài khoản nhập
+// giá (điền sẵn tiền hàng sau giảm, Task 623), cho xem hàng, phí khi khách từ chối, giao một phần (Task 625), ghi chú cho hãng (tài khoản API); mã vận đơn và phí hãng báo (tài khoản nhập
 // mã tay, HV16). Cân nặng, khai giá, tùy chọn gửi đúng như lúc so phí (máy chủ so input_hash): đổi sau khi so phí thì
 // phải so phí lại.
 import type { CarrierOptions, Order } from "../../api";
@@ -12,6 +12,8 @@ export interface ParcelForm {
   inspection: "" | "none";
   feeOnRefuse: string;
   note: string;
+  /** Giao một phần (Task 625): "" = theo tài khoản (không khi có ô tùy chọn khác); allow; deny. */
+  partial: "" | "allow" | "deny";
 }
 
 /** Thân chung của so phí và gửi hãng: trường bỏ trống thì máy chủ dùng mặc định (cài đặt, tài khoản hãng). */
@@ -36,7 +38,7 @@ export function goodsValue(o: Order): number {
  * coi `options` là trọn bộ — có một ô thì bỏ toàn bộ tùy chọn mặc định của tài khoản hãng (bên trả phí, lấy hàng…).
  */
 export function initialForm(o: Order): ParcelForm {
-  return { weight: "", declared: moneyInput(goodsValue(o)), inspection: "", feeOnRefuse: "", note: "" };
+  return { weight: "", declared: moneyInput(goodsValue(o)), inspection: "", feeOnRefuse: "", note: "", partial: "" };
 }
 
 /** Đọc ô nhập; ô sai dạng → null. Tùy chọn chỉ gửi khi có ô được điền (không thì tùy chọn mặc định của tài khoản). */
@@ -60,6 +62,7 @@ export function toParams(f: ParcelForm): Params | null {
     opts.feeOnRefuse = v;
   }
   if (f.note.trim() !== "") opts.note = f.note.trim();
+  if (f.partial !== "") opts.partialDelivery = f.partial;
   if (Object.keys(opts).length > 0) out.options = opts;
   return out;
 }
@@ -82,7 +85,7 @@ export function ParcelFields(props: {
   const h = props.weightHint;
   const badWeight = f.weight.trim() !== "" && !/^\d+$/.test(f.weight.trim());
   // Có ô tùy chọn nào được điền thì máy chủ không dùng tùy chọn mặc định của tài khoản cho ô trống nữa.
-  const own = f.inspection !== "" || f.feeOnRefuse.trim() !== "" || f.note.trim() !== "";
+  const own = f.inspection !== "" || f.feeOnRefuse.trim() !== "" || f.note.trim() !== "" || f.partial !== "";
   const blank = own ? "Không" : "Theo tài khoản";
   return (
     <>
@@ -147,6 +150,25 @@ export function ParcelFields(props: {
             }}
           />
         </label>
+        <label className="field">
+          <span>Giao một phần</span>
+          <span className="select-wrap">
+            <select
+              aria-label="Giao một phần"
+              disabled={disabled}
+              value={f.partial}
+              onChange={(e) => {
+                const v = e.target.value;
+                set({ partial: v === "allow" || v === "deny" ? v : "" });
+              }}
+            >
+              <option value="">{blank}</option>
+              <option value="allow">Cho giao một phần</option>
+              <option value="deny">Không giao một phần</option>
+            </select>
+          </span>
+          <span className="hint">Chỉ SPX nhận; cần cân nặng từng biến thể. Hãng khác bỏ qua.</span>
+        </label>
       </div>
       <label className="field">
         <span>Ghi chú cho hãng</span>
@@ -169,7 +191,8 @@ export function ParcelFields(props: {
       {own && (
         <div className="box box-info small">
           Đã điền tùy chọn gửi: CRM gửi đúng các ô trên, không dùng tùy chọn mặc định của tài khoản hãng (bên trả phí,
-          hãng tới lấy hay mang ra bưu cục, cho xem, phí khi từ chối). Để trống cả ba ô thì theo tài khoản.
+          hãng tới lấy hay mang ra bưu cục, cho xem, phí khi từ chối, giao một phần). Để trống cả bốn ô thì theo tài
+          khoản.
         </div>
       )}
     </>

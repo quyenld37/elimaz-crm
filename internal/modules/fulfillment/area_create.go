@@ -234,11 +234,13 @@ type shipPlan struct {
 	service string
 	options Options
 	cod     int64
+	items   []ParcelItem // Task 625: chỉ khi giao một phần (allow) và hãng khai Capabilities.PartialDelivery
 }
 
 // shipPlan dựng dữ liệu gửi: nơi nhận shipTo(o), kiện QuoteParcel (cùng nguồn với báo phí để InputHash khớp) cộng
 // kích thước của in, dịch vụ và tùy chọn mặc định của tài khoản khi in để trống. Cài đặt chỉ đọc khi cần cân mặc định.
-func (*Service) shipPlan(ctx context.Context, tx pgx.Tx, in ShipInput, acc store.ShareAccountForShipRow, o order.Order,
+// Giao một phần (allow) với hãng nhận tùy chọn đó → danh sách món shipItems (thiếu cân nặng → ErrItemWeightMissing).
+func (s *Service) shipPlan(ctx context.Context, tx pgx.Tx, in ShipInput, acc store.ShareAccountForShipRow, o order.Order,
 ) (shipPlan, error) {
 	var st Settings
 	if in.WeightGrams <= 0 {
@@ -259,6 +261,15 @@ func (*Service) shipPlan(ctx context.Context, tx pgx.Tx, in ShipInput, acc store
 			return shipPlan{}, fmt.Errorf("đọc tùy chọn mặc định của tài khoản hãng: %w", err)
 		}
 		p.options = d.options()
+	}
+	if p.options.PartialDelivery == PartialAllow {
+		if ad, ok := s.adapter(acc.CarrierKey); ok && ad.Capabilities().PartialDelivery {
+			items, err := shipItems(ctx, store.New(tx), o)
+			if err != nil {
+				return shipPlan{}, err
+			}
+			p.items = items
+		}
 	}
 	return p, nil
 }
@@ -303,7 +314,7 @@ func (s *Service) checkMapped(ctx context.Context, tx pgx.Tx, carrierKey string,
 func insertForShip(ctx context.Context, q *store.Queries, now time.Time, o order.Snapshot,
 	acc store.ShareAccountForShipRow, in ShipInput, p shipPlan, userID uuid.UUID,
 ) (id uuid.UUID, code string, err error) {
-	opts, err := json.Marshal(optionsJSON(p.options))
+	opts, err := json.Marshal(shipOptionsDoc{optionsDoc: optionsJSON(p.options), Items: itemDocs(p.items)})
 	if err != nil {
 		return uuid.Nil, "", fmt.Errorf("mã hóa tùy chọn giao: %w", err)
 	}

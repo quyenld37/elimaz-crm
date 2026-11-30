@@ -3805,6 +3805,10 @@ export type CarrierOptions = {
      * Ghi chú cho hãng
      */
     note?: string;
+    /**
+     * Giao một phần (Task 625): allow = cho khách nhận một phần (CRM gửi danh sách món, cân nặng từng biến thể phải có); deny = không. Bỏ trống = không (hay theo tài khoản khi cả khối tùy chọn trống). Chỉ hãng có capabilities.partialDelivery nhận tùy chọn này.
+     */
+    partialDelivery?: 'allow' | 'deny';
 };
 
 /**
@@ -3827,6 +3831,10 @@ export type CarrierCapabilities = {
     inspection?: boolean;
     declaredValue?: boolean;
     feeOnRefuse?: boolean;
+    /**
+     * Nhận tùy chọn giao một phần kèm danh sách món (Task 625, SPX)
+     */
+    partialDelivery?: boolean;
 };
 
 /**
@@ -4020,6 +4028,7 @@ export type ShippingQuote = {
      * timeout, rate_limited, auth, address_unmapped, rejected
      */
     errorCode?: string;
+    partialDeliveryFee?: Money;
 };
 
 export type ShippingQuoteList = {

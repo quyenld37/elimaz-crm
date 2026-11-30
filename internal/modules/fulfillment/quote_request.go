@@ -54,6 +54,8 @@ type QuoteRow struct {
 	FeeTotal                        *int64
 	ExpectedDays                    *int
 	ValidUntil                      *time.Time
+	// PartialDeliveryFee: phí giao một phần trong FeeTotal (fee_breakdown.partial_delivery), nil khi không có (Task 625).
+	PartialDeliveryFee *int64
 }
 
 // QuoteParcel là kiện dùng để báo phí và tạo vận đơn của đơn o: cân nặng weightGrams (≤ 0: DefaultWeightGramsPerItem
@@ -210,6 +212,10 @@ func (*Service) ListQuotes(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, re
 		if r.ExpectedDays.Valid {
 			d := int(r.ExpectedDays.Int32)
 			v.ExpectedDays = &d
+		}
+		if r.Status == quoteStatusOK && r.PartialDeliveryFee > 0 {
+			f := r.PartialDeliveryFee
+			v.PartialDeliveryFee = &f
 		}
 		if r.ValidUntil.Valid {
 			t := r.ValidUntil.Time.UTC()

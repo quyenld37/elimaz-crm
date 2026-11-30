@@ -15,6 +15,17 @@ function order(discount: number | undefined): Order {
   } as Order;
 }
 
+describe("toParams: giao một phần (Task 625)", () => {
+  it.each([
+    ["trống: không gửi tùy chọn", "", undefined],
+    ["cho giao một phần", "allow", { partialDelivery: "allow" }],
+    ["không giao một phần (khác trống: bỏ mặc định tài khoản)", "deny", { partialDelivery: "deny" }],
+  ] as const)("%s", (_name, partial, options) => {
+    const f = { ...initialForm(order(0)), partial };
+    expect(toParams(f)).toEqual({ declaredValue: 630_000, ...(options === undefined ? {} : { options }) });
+  });
+});
+
 describe("initialForm: khai giá = tiền hàng", () => {
   it.each([
     ["không giảm", 0, "630.000", 630_000],

@@ -165,6 +165,8 @@ type optionsDoc struct {
 	Payer       string `json:"payer,omitempty"`
 	Pickup      bool   `json:"pickup,omitempty"`
 	Note        string `json:"note,omitempty"`
+	// PartialDelivery: allow | deny (Task 625).
+	PartialDelivery string `json:"partialDelivery,omitempty"`
 }
 
 func optionsJSON(o Options) optionsDoc {

@@ -10437,6 +10437,7 @@ components:
         - ward_not_in_province
         # Vận chuyển, tiền (M3, Task M3-04)
         - address_unmapped
+        - item_weight_missing
         - capability_not_supported
         - carrier_account_unavailable
         - cod_locked_by_shipment
@@ -17083,6 +17084,13 @@ components:
           type: string
           maxLength: 500
           description: Ghi chú cho hãng
+        partialDelivery:
+          type: string
+          enum: [allow, deny]
+          description: >-
+            Giao một phần (Task 625): allow = cho khách nhận một phần (CRM gửi danh sách món, cân nặng từng biến thể phải
+            có); deny = không. Bỏ trống = không (hay theo tài khoản khi cả khối tùy chọn trống). Chỉ hãng có
+            capabilities.partialDelivery nhận tùy chọn này.
     CarrierCapabilities:
       type: object
       description: Việc adapter của hãng làm được (fulfillment.Capabilities)
@@ -17120,6 +17128,9 @@ components:
           type: boolean
         feeOnRefuse:
           type: boolean
+        partialDelivery:
+          type: boolean
+          description: Nhận tùy chọn giao một phần kèm danh sách món (Task 625, SPX)
     CarrierAccount:
       type: object
       description: Tài khoản hãng (AccountView). Không bao giờ có khóa API; chỉ hasCredentials.
@@ -17465,6 +17476,8 @@ components:
         errorCode:
           type: string
           description: timeout, rate_limited, auth, address_unmapped, rejected
+        partialDeliveryFee:
+          $ref: "#/components/schemas/Money"
     ShippingQuoteList:
       type: object
       required: [items]

@@ -60,7 +60,9 @@ LIMIT 1;
 -- name: ListQuotes :many
 -- Báo phí của một lần (của đơn order_id): ok theo phí tăng dần, rồi pending, rồi lỗi (error, unavailable).
 SELECT q.id, q.carrier_account_id, a.name AS account_name, q.carrier_key, q.status, q.service, q.service_name,
-       q.fee_total, q.expected_days, q.valid_until, q.error_code
+       q.fee_total, q.expected_days, q.valid_until, q.error_code,
+       -- Phí giao một phần hãng báo (fee_breakdown.partial_delivery, Task 625); 0 khi không có.
+       coalesce((q.fee_breakdown->>'partial_delivery')::bigint, 0)::bigint AS partial_delivery_fee
 FROM fulfillment.shipping_quotes q
 JOIN fulfillment.carrier_accounts a ON a.id = q.carrier_account_id
 WHERE q.order_id = @order_id AND q.request_id = @request_id

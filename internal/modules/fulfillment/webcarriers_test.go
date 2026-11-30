@@ -334,3 +334,26 @@ func TestUpdateAccount_LastWebCarrierConcurrent(t *testing.T) {
 		t.Fatalf("qua %d, ErrLastWebCarrier %d, còn %d hãng; muốn 1, 1, 1", ok, last, len(e.carriers()))
 	}
 }
+
+// Task 625 (QĐ-625-9): dịch vụ hỏa tốc (QuoteResult.Express, SPX service_type 2) chỉ chọn trên CRM — báo phí cho
+// website bỏ dòng đó dù rẻ hơn; dòng thường của cùng hãng vẫn có.
+func TestQuoteForWeb_SkipsExpress(t *testing.T) {
+	t.Parallel()
+	e := newWebEnv(t)
+	e.best.results = []fulfillment.QuoteResult{
+		{Service: "1", ServiceName: "Chuẩn", Total: 28000},
+		{Service: "2", ServiceName: "Hỏa tốc", Total: 15000, Express: true},
+	}
+	opts, err := e.quote(webTo())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range opts {
+		if o.Service == "2" {
+			t.Fatalf("website có dòng hỏa tốc: %+v", opts)
+		}
+	}
+	if len(opts) != 2 || opts[0].AccountID != e.accBest || opts[0].Service != "1" {
+		t.Fatalf("lựa chọn = %+v, muốn best chuẩn rồi vtp", opts)
+	}
+}

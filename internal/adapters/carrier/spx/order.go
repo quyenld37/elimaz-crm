@@ -12,32 +12,36 @@ import (
 	"elimaz.com.vn/crm/internal/platform/logging"
 )
 
-// Hằng của tài liệu (Parameter enumeration mapping, 1.2, 2.1): service_type 1 standard; address_version 2 Province /
-// Ward; collect_type 1 pickup, 2 drop off; payment_role 1 sender, 2 receiver; vas_types "1" thu phí khi khách không
-// nhận.
+// Hằng của tài liệu (Parameter enumeration mapping, 1.2, 2.1): service_type 1 standard, 2 instant (hỏa tốc, Task 625);
+// address_version 2 Province / Ward; collect_type 1 pickup, 2 drop off; payment_role 1 sender, 2 receiver; vas_types
+// "1" thu phí khi khách không nhận.
 const (
-	serviceStandard  = 1
-	serviceCode      = "1"
-	serviceName      = "SPX Tiêu chuẩn"
-	addressVersion   = 2
-	collectPickup    = 1
-	collectDropOff   = 2
-	paySender        = 1
-	payReceiver      = 2
-	vasCollectFee    = "1"
-	payerReceiver    = "receiver"
-	itemName         = "Thời trang"
-	levelProvince    = "province"
-	levelWard        = "ward"
-	inspectionTry    = "try"
-	inspectionView   = "view"
-	inspectionNone   = "none"
-	maxWeightGrams   = 15_000
-	maxSideCm        = 60
-	maxVolumeCm3     = 90_000
-	maxCOD           = 20_000_000
-	maxInsured       = 20_000_000 // phải nhỏ hơn (Error-prone fields 3)
-	maxOrderIDLength = 32
+	serviceStandard    = 1
+	serviceInstant     = 2
+	serviceCode        = "1"
+	serviceCodeInstant = "2"
+	serviceName        = "SPX Tiêu chuẩn"
+	serviceNameInstant = "SPX Hỏa tốc"
+	maxItemName        = 256 // giới hạn của parcel_item_name; item_name không ghi giới hạn
+	addressVersion     = 2
+	collectPickup      = 1
+	collectDropOff     = 2
+	paySender          = 1
+	payReceiver        = 2
+	vasCollectFee      = "1"
+	payerReceiver      = "receiver"
+	itemName           = "Thời trang"
+	levelProvince      = "province"
+	levelWard          = "ward"
+	inspectionTry      = "try"
+	inspectionView     = "view"
+	inspectionNone     = "none"
+	maxWeightGrams     = 15_000
+	maxSideCm          = 60
+	maxVolumeCm3       = 90_000
+	maxCOD             = 20_000_000
+	maxInsured         = 20_000_000 // phải nhỏ hơn (Error-prone fields 3)
+	maxOrderIDLength   = 32
 )
 
 // route là tên SPX (tỉnh, phường) của nơi gửi và nơi nhận.
@@ -107,6 +111,7 @@ type fulfillmentInfo struct {
 	PickupTime    *int64 `json:"pickup_time,omitempty"`
 	PickupRangeID *int64 `json:"pickup_time_range_id,omitempty"`
 	TryOn         int    `json:"allow_try_on,omitempty"`
+	Partial       int    `json:"allow_partial_delivery,omitempty"`
 }
 
 type parcelInfo struct {
@@ -117,6 +122,16 @@ type parcelInfo struct {
 	ItemName     string      `json:"parcel_item_name,omitempty"`
 	ItemQuantity int         `json:"parcel_item_quantity,omitempty"`
 	InsuredValue int64       `json:"express_insured_value"`
+	Items        []itemOut   `json:"item_list,omitempty"`
+}
+
+// itemOut là một món của parcel_info.item_list (1.2): gam và giá là chuỗi theo tài liệu; item_id, item_picture không
+// gửi (tùy chọn, SPX tự sinh mã món).
+type itemOut struct {
+	Name     string `json:"item_name"`
+	Weight   string `json:"item_weight"`
+	Price    string `json:"item_price"`
+	Quantity int    `json:"item_quantity"`
 }
 
 type vasInfo struct {
@@ -150,13 +165,45 @@ type shipment struct {
 	options  fulfillment.Options
 }
 
-// newOrder kiểm giới hạn VN và dựng một đơn (chưa có người gửi, người nhận, khung lấy hàng): địa chỉ 2 cấp (version
-// 2), bảo hiểm bắt buộc của VN (high_value_processing_collection = 1, express_insured_value = giá trị khai của kiện;
-// không khai → từ chối, không khai 0, không lấy COD: QĐ-618-2), cho thử hàng (allow_try_on; "view" không hỗ trợ:
-// QĐ-618-1), phí khi không nhận (vas_types "1"; SPX không bảo đảm thu đủ).
+// serviceType đổi mã dịch vụ CRM sang service_type: rỗng hay "1" → 1 tiêu chuẩn, "2" → 2 hỏa tốc; khác → từ chối.
+func serviceType(code string) (int, error) {
+	switch code {
+	case "", serviceCode:
+		return serviceStandard, nil
+	case serviceCodeInstant:
+		return serviceInstant, nil
+	}
+	return 0, rejected(codeService, "SPX chỉ có dịch vụ tiêu chuẩn (mã 1) và hỏa tốc (mã 2)")
+}
+
+// checkInstant chặn trước các tùy chọn tài liệu 1.2 ghi "instant service not support": COD (QĐ-625-1: môi trường thử
+// vẫn nhận nhưng tài liệu cấm, chọn theo tài liệu), cho thử hàng, thu phí khi không nhận (vas_types), giao một phần.
+func checkInstant(s shipment) error {
+	switch {
+	case s.cod > 0:
+		return rejected(codeInstantCOD,
+			"SPX Hỏa tốc không thu hộ (COD): chọn SPX Tiêu chuẩn, hoặc để khách trả trước toàn bộ")
+	case s.options.Inspection == inspectionTry || s.options.FeeOnRefuse > 0 || s.options.PartialDelivery == fulfillment.PartialAllow:
+		return rejected(codeInstantOption,
+			"SPX Hỏa tốc không hỗ trợ cho thử hàng, thu phí khi khách từ chối, giao một phần: bỏ các tùy chọn đó hoặc chọn SPX Tiêu chuẩn")
+	}
+	return nil
+}
+
+// newOrder kiểm giới hạn VN và dựng một đơn (chưa có người gửi, người nhận, khung lấy hàng): dịch vụ (tiêu chuẩn, hỏa
+// tốc — hỏa tốc qua checkInstant), địa chỉ 2 cấp (version 2), bảo hiểm bắt buộc của VN (high_value_processing_collection
+// = 1, express_insured_value = giá trị khai của kiện; không khai → từ chối, không khai 0, không lấy COD: QĐ-618-2), cho
+// thử hàng (allow_try_on; "view" không hỗ trợ: QĐ-618-1), phí khi không nhận (vas_types "1"; SPX không bảo đảm thu
+// đủ), giao một phần (allow_partial_delivery 1 khi allow; danh sách món do createOrder thêm).
 func newOrder(acc fulfillment.Account, s shipment) (order, error) {
-	if s.service != "" && s.service != serviceCode {
-		return order{}, rejected(codeService, "chỉ có dịch vụ tiêu chuẩn (mã 1)")
+	st, err := serviceType(s.service)
+	if err != nil {
+		return order{}, err
+	}
+	if st == serviceInstant {
+		if err := checkInstant(s); err != nil {
+			return order{}, err
+		}
 	}
 	insured := s.parcel.DeclaredValue
 	if insured <= 0 {
@@ -171,7 +218,7 @@ func newOrder(acc fulfillment.Account, s shipment) (order, error) {
 		return order{}, err
 	}
 	o := order{
-		BaseInfo:   baseInfo{ServiceType: serviceStandard},
+		BaseInfo:   baseInfo{ServiceType: st},
 		SenderInfo: senderInfo{State: r.fromState, City: r.fromCity, Version: addressVersion},
 		Fulfillment: fulfillmentInfo{
 			HighValue: 1, CollectType: collectDropOff, CODAmount: max(s.cod, 0),
@@ -201,7 +248,38 @@ func newOrder(acc fulfillment.Account, s shipment) (order, error) {
 	if s.options.FeeOnRefuse > 0 {
 		o.VasInfo = &vasInfo{Types: []string{vasCollectFee}, CollectFeeAmount: s.options.FeeOnRefuse}
 	}
+	switch s.options.PartialDelivery {
+	case fulfillment.PartialAllow:
+		o.Fulfillment.Partial = 1
+	case "", fulfillment.PartialDeny:
+	default:
+		return order{}, rejected(codePartialDelivery, "tùy chọn giao một phần không hợp lệ")
+	}
 	return o, nil
+}
+
+// itemList dựng parcel_info.item_list của 1.2 từ món của CRM: mỗi món có tên (cắt 256 ký tự), gam > 0, giá ≥ 0, số
+// lượng > 0; không có món hay món sai → từ chối spx_partial_items (không đoán khối lượng, QĐ-625-5).
+func itemList(items []fulfillment.ParcelItem) ([]itemOut, error) {
+	bad := rejected(codePartialItems,
+		"giao một phần cần danh sách món có tên, khối lượng (gam) mỗi món, giá, số lượng")
+	if len(items) == 0 {
+		return nil, bad
+	}
+	out := make([]itemOut, 0, len(items))
+	for _, it := range items {
+		name := strings.TrimSpace(it.Name)
+		if name == "" || it.WeightGrams <= 0 || it.Price < 0 || it.Qty <= 0 {
+			return nil, bad
+		}
+		if r := []rune(name); len(r) > maxItemName {
+			name = string(r[:maxItemName])
+		}
+		out = append(out, itemOut{
+			Name: name, Weight: strconv.Itoa(it.WeightGrams), Price: strconv.FormatInt(it.Price, 10), Quantity: it.Qty,
+		})
+	}
+	return out, nil
 }
 
 // checkParcel chặn trước khi gọi mạng theo giới hạn VN của tài liệu (docs/carriers/spx.md mục Giới hạn).

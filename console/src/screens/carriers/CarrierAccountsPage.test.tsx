@@ -184,6 +184,24 @@ describe("thêm tài khoản (trạng thái B, VC01)", () => {
     expect(window.localStorage.length).toBe(0);
   });
 
+  it("Nối API SPX (Task 625): ô Cho giao một phần mặc định; tích thì defaultOptions.partialDelivery allow; hãng khác không có ô", async () => {
+    const dlg = await openAdd();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Nối API của hãng" }));
+    expect(within(dlg).queryByLabelText(/Cho giao một phần mặc định/)).toBeNull(); // VTP
+    fireEvent.click(within(dlg).getByLabelText("SPX"));
+    fireEvent.change(within(dlg).getByLabelText("Tên tài khoản *"), { target: { value: "SPX API" } });
+    fireEvent.click(within(dlg).getByLabelText(/Cho giao một phần mặc định/));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Lưu nháp" }));
+    await waitFor(() => {
+      expect(fake.writes).toHaveLength(1);
+    });
+    expect(fake.writes[0]?.body).toMatchObject({
+      carrierKey: "spx",
+      mode: "api",
+      defaultOptions: { partialDelivery: "allow" },
+    });
+  });
+
   it("hãng chưa nối API → 422 capability_not_supported: câu rõ, khóa vẫn trong ô để chọn nhập tay", async () => {
     fake.replies.push({ status: 422, body: { error: "capability_not_supported", request_id: "t" } });
     const dlg = await openAdd();
