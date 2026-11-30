@@ -1352,6 +1352,14 @@ type Handler interface {
 	//
 	// GET /api/v1/birthday-gifts/todo
 	ListBirthdayTodo(ctx context.Context, params ListBirthdayTodoParams) (ListBirthdayTodoRes, error)
+	// ListCallbackTaskCalls implements listCallbackTaskCalls operation.
+	//
+	// Mọi cuộc gọi đã ghi (recordCallbackOutcome) của các việc gọi lại thuộc cùng
+	// đơn với việc `id`: ai gọi, lúc nào, kết quả, ghi chú (đã che SĐT), hẹn gọi
+	// lại. Không có SĐT hay địa chỉ. Việc không có hay của người bán khác: 404.
+	//
+	// GET /api/v1/callback-tasks/{id}/calls
+	ListCallbackTaskCalls(ctx context.Context, params ListCallbackTaskCallsParams) (ListCallbackTaskCallsRes, error)
 	// ListCallbackTasks implements listCallbackTasks operation.
 	//
 	// Đơn giao thất bại cần gọi lại: quá hạn trước, rồi hạn gần nhất (Task

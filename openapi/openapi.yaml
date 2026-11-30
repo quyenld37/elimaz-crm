@@ -5230,6 +5230,27 @@ paths:
                 $ref: "#/components/schemas/CallbackTask"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/callback-tasks/{id}/calls:
+    get:
+      operationId: listCallbackTaskCalls
+      summary: 'Lịch sử cuộc gọi của đơn có việc gọi lại này (mọi lần giao thất bại), mới nhất trước (Task 604)'
+      description: >-
+        Mọi cuộc gọi đã ghi (recordCallbackOutcome) của các việc gọi lại thuộc cùng đơn với việc `id`: ai gọi, lúc nào,
+        kết quả, ghi chú (đã che SĐT), hẹn gọi lại. Không có SĐT hay địa chỉ. Việc không có hay của người bán khác: 404.
+      x-permission: fulfillment.callbacks.work
+      parameters:
+        - $ref: "#/components/parameters/CallbackTaskID"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listCallbackTaskCalls
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallbackCallPage"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/callback-tasks/{id}/assign:
     post:
       operationId: assignCallbackTask
@@ -17760,6 +17781,43 @@ components:
           type: integer
           format: int32
           description: Số việc mở (đếm tối đa 1.000)
+    CallbackCall:
+      type: object
+      required: [id, taskId, attemptNo, outcome, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        taskId:
+          type: string
+          format: uuid
+        attemptNo:
+          type: integer
+          format: int32
+          description: Lần giao thất bại của việc có cuộc gọi này
+        outcome:
+          type: string
+          enum: [redeliver, redeliver_new_address, customer_cancel, no_answer, reschedule, carrier_returning, delivered]
+        note:
+          type: string
+        nextCallAt:
+          type: string
+          format: date-time
+        actor:
+          $ref: "#/components/schemas/Actor"
+        createdAt:
+          type: string
+          format: date-time
+    CallbackCallPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CallbackCall"
+        nextCursor:
+          type: string
     RecordCallbackOutcomeRequest:
       type: object
       additionalProperties: false

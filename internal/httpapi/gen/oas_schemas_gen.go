@@ -5499,6 +5499,203 @@ func (s *CallOutcome) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/CallbackCall
+type CallbackCall struct {
+	ID     uuid.UUID `json:"id"`
+	TaskId uuid.UUID `json:"taskId"`
+	// Lần giao thất bại của việc có cuộc gọi này.
+	AttemptNo  int32               `json:"attemptNo"`
+	Outcome    CallbackCallOutcome `json:"outcome"`
+	Note       OptString           `json:"note"`
+	NextCallAt OptDateTime         `json:"nextCallAt"`
+	Actor      OptActor            `json:"actor"`
+	CreatedAt  time.Time           `json:"createdAt"`
+}
+
+// GetID returns the value of ID.
+func (s *CallbackCall) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetTaskId returns the value of TaskId.
+func (s *CallbackCall) GetTaskId() uuid.UUID {
+	return s.TaskId
+}
+
+// GetAttemptNo returns the value of AttemptNo.
+func (s *CallbackCall) GetAttemptNo() int32 {
+	return s.AttemptNo
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *CallbackCall) GetOutcome() CallbackCallOutcome {
+	return s.Outcome
+}
+
+// GetNote returns the value of Note.
+func (s *CallbackCall) GetNote() OptString {
+	return s.Note
+}
+
+// GetNextCallAt returns the value of NextCallAt.
+func (s *CallbackCall) GetNextCallAt() OptDateTime {
+	return s.NextCallAt
+}
+
+// GetActor returns the value of Actor.
+func (s *CallbackCall) GetActor() OptActor {
+	return s.Actor
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *CallbackCall) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetID sets the value of ID.
+func (s *CallbackCall) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetTaskId sets the value of TaskId.
+func (s *CallbackCall) SetTaskId(val uuid.UUID) {
+	s.TaskId = val
+}
+
+// SetAttemptNo sets the value of AttemptNo.
+func (s *CallbackCall) SetAttemptNo(val int32) {
+	s.AttemptNo = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *CallbackCall) SetOutcome(val CallbackCallOutcome) {
+	s.Outcome = val
+}
+
+// SetNote sets the value of Note.
+func (s *CallbackCall) SetNote(val OptString) {
+	s.Note = val
+}
+
+// SetNextCallAt sets the value of NextCallAt.
+func (s *CallbackCall) SetNextCallAt(val OptDateTime) {
+	s.NextCallAt = val
+}
+
+// SetActor sets the value of Actor.
+func (s *CallbackCall) SetActor(val OptActor) {
+	s.Actor = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *CallbackCall) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+type CallbackCallOutcome string
+
+const (
+	CallbackCallOutcomeRedeliver           CallbackCallOutcome = "redeliver"
+	CallbackCallOutcomeRedeliverNewAddress CallbackCallOutcome = "redeliver_new_address"
+	CallbackCallOutcomeCustomerCancel      CallbackCallOutcome = "customer_cancel"
+	CallbackCallOutcomeNoAnswer            CallbackCallOutcome = "no_answer"
+	CallbackCallOutcomeReschedule          CallbackCallOutcome = "reschedule"
+	CallbackCallOutcomeCarrierReturning    CallbackCallOutcome = "carrier_returning"
+	CallbackCallOutcomeDelivered           CallbackCallOutcome = "delivered"
+)
+
+// AllValues returns all CallbackCallOutcome values.
+func (CallbackCallOutcome) AllValues() []CallbackCallOutcome {
+	return []CallbackCallOutcome{
+		CallbackCallOutcomeRedeliver,
+		CallbackCallOutcomeRedeliverNewAddress,
+		CallbackCallOutcomeCustomerCancel,
+		CallbackCallOutcomeNoAnswer,
+		CallbackCallOutcomeReschedule,
+		CallbackCallOutcomeCarrierReturning,
+		CallbackCallOutcomeDelivered,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CallbackCallOutcome) MarshalText() ([]byte, error) {
+	switch s {
+	case CallbackCallOutcomeRedeliver:
+		return []byte(s), nil
+	case CallbackCallOutcomeRedeliverNewAddress:
+		return []byte(s), nil
+	case CallbackCallOutcomeCustomerCancel:
+		return []byte(s), nil
+	case CallbackCallOutcomeNoAnswer:
+		return []byte(s), nil
+	case CallbackCallOutcomeReschedule:
+		return []byte(s), nil
+	case CallbackCallOutcomeCarrierReturning:
+		return []byte(s), nil
+	case CallbackCallOutcomeDelivered:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CallbackCallOutcome) UnmarshalText(data []byte) error {
+	switch CallbackCallOutcome(data) {
+	case CallbackCallOutcomeRedeliver:
+		*s = CallbackCallOutcomeRedeliver
+		return nil
+	case CallbackCallOutcomeRedeliverNewAddress:
+		*s = CallbackCallOutcomeRedeliverNewAddress
+		return nil
+	case CallbackCallOutcomeCustomerCancel:
+		*s = CallbackCallOutcomeCustomerCancel
+		return nil
+	case CallbackCallOutcomeNoAnswer:
+		*s = CallbackCallOutcomeNoAnswer
+		return nil
+	case CallbackCallOutcomeReschedule:
+		*s = CallbackCallOutcomeReschedule
+		return nil
+	case CallbackCallOutcomeCarrierReturning:
+		*s = CallbackCallOutcomeCarrierReturning
+		return nil
+	case CallbackCallOutcomeDelivered:
+		*s = CallbackCallOutcomeDelivered
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/CallbackCallPage
+type CallbackCallPage struct {
+	Items      []CallbackCall `json:"items"`
+	NextCursor OptString      `json:"nextCursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *CallbackCallPage) GetItems() []CallbackCall {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *CallbackCallPage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *CallbackCallPage) SetItems(val []CallbackCall) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *CallbackCallPage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*CallbackCallPage) listCallbackTaskCallsRes() {}
+
 // Ref: #/components/schemas/CallbackTask
 type CallbackTask struct {
 	ID           uuid.UUID          `json:"id"`
@@ -17622,6 +17819,7 @@ func (*ErrorStatusCode) listAutomationRulesRes()           {}
 func (*ErrorStatusCode) listBalancesRes()                  {}
 func (*ErrorStatusCode) listBirthdayCustomersRes()         {}
 func (*ErrorStatusCode) listBirthdayTodoRes()              {}
+func (*ErrorStatusCode) listCallbackTaskCallsRes()         {}
 func (*ErrorStatusCode) listCallbackTasksRes()             {}
 func (*ErrorStatusCode) listCampaignTargetsRes()           {}
 func (*ErrorStatusCode) listCarrierAccountsRes()           {}
