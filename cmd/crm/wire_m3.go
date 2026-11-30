@@ -51,13 +51,10 @@ type m3Parts struct {
 // wireM3 dựng hai module M3 (fulfillment, cash; kế hoạch M3, Task M3-04) và gom phần chạy nền của chúng; task của từng
 // vùng chỉ sửa tệp area_*.go của module, không sửa tệp này. Phần của M1 giữ nguyên điều kiện cũ: consumer sổ COD
 // (cash.Consumer) luôn có; adapter hãng (lệnh fulfillment.create_shipment, fulfillment.refresh_status, nguồn webhook
-// /hooks/<hãng>/<route_key> và handler tín hiệu) chỉ khi carrier.FakeOn (ngoài production, có FAKECARRIER_URL). Bí mật
-// webhook chỉ ở vai trò ingest (worker chỉ tách gói, không kiểm chữ ký). Hai phần trùng tên → lỗi khởi động.
+// /hooks/<hãng>/<route_key> và handler tín hiệu) chỉ khi carrier.Adapters có adapter: carrier.FakeOn (ngoài production,
+// có FAKECARRIER_URL) hay carrier.SPXOn (khóa ứng dụng SPX, Task 129). Bí mật webhook chỉ ở vai trò ingest (worker chỉ tách gói, không kiểm chữ ký). Hai phần trùng tên → lỗi khởi động.
 func wireM3(role config.Role, cfg config.Config, d m3Deps) (m3Parts, error) {
-	var adapters []fulfillment.CarrierAdapter
-	if carrier.FakeOn(cfg) {
-		adapters = carrier.All(cfg)
-	}
+	adapters := carrier.Adapters(cfg)
 	reg, err := fulfillment.NewRegistry(adapters...)
 	if err != nil {
 		return m3Parts{}, fmt.Errorf("dựng bộ adapter hãng: %w", err)

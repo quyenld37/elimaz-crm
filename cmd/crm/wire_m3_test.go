@@ -30,6 +30,11 @@ func TestWireM3_KeepsM1Parts(t *testing.T) {
 		{"hãng giả", fakeCfg, []string{"command.cash.statement_parse", "command.shipment.cancel", "command.shipment.redeliver", "command.shipment.update_address", "fulfillment.create_shipment", "fulfillment.refresh_status"}, true},
 		{"production", config.Config{Env: "production", FakeCarrierURL: "http://127.0.0.1:1"}, []string{"command.cash.statement_parse"}, false},
 		{"không URL", config.Config{Env: "development"}, []string{"command.cash.statement_parse"}, false},
+		// SPX cấu hình (Task 129, QĐ-129-3): lệnh vận chuyển có ở cả production không hãng giả; SPX chưa có webhook
+		// (Task 130) nên không nguồn webhook.
+		{"production + SPX", config.Config{Env: "production", SPX: config.SPXConfig{
+			AppID: 100123, AppSecret: "bi-mat", BaseURL: "https://test-stable.spx.vn",
+		}}, []string{"command.cash.statement_parse", "command.shipment.cancel", "command.shipment.redeliver", "command.shipment.update_address", "fulfillment.create_shipment", "fulfillment.refresh_status"}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

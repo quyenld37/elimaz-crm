@@ -1,0 +1,17 @@
+{
+  "_source": "SPX Open API, Guide 'Order status code' (https://spx.vn/en/integration, đọc 30/11/2026); mã -> Canonical theo docs/carriers/spx.md. 3001 On Hold, 5001 Pickup Failed, 6002 Return Failed để unknown (mơ hồ: không ép trạng thái kết thúc).",
+  "map": {
+    "1001": "awaiting_pickup",
+    "2001": "in_transit",
+    "2006": "out_for_delivery",
+    "3001": "unknown",
+    "4001": "delivered",
+    "5001": "unknown",
+    "5002": "damaged",
+    "5003": "lost",
+    "6001": "returning",
+    "6002": "unknown",
+    "6003": "returned_to_shop",
+    "7001": "cancelled"
+  }
+}
