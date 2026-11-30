@@ -73,6 +73,22 @@ type Kind struct {
 	Policy Policy
 }
 
+// WorstCaseToFinalAttempt là thời gian dài nhất từ lúc việc được ghi tới lúc lần chạy cuối (lần thứ MaxAttempts) phải
+// được nhận, khi mọi lần trước đều lỗi: mỗi lần chạy dùng hết Timeout, mỗi lần chờ thử lại lấy hệ số jitter cao nhất.
+// Việc còn pending quá ExpiresAfter thì expired (không có cảnh báo dead:), nên Kind có ExpiresAfter không lớn hơn giá
+// trị này không bao giờ báo được lỗi kéo dài. Việc chỉ chạy một lần: 0.
+func (k Kind) WorstCaseToFinalAttempt() (time.Duration, error) {
+	p, err := k.Policy.normalized()
+	if err != nil {
+		return 0, err
+	}
+	total := time.Duration(p.MaxAttempts-1) * p.Timeout
+	for attempt := 1; attempt < p.MaxAttempts; attempt++ {
+		total += NextDelay(attempt, func() float64 { return 1 })
+	}
+	return total, nil
+}
+
 // normalized trả bản sao của p với trường rỗng lấy từ DefaultPolicy, hoặc ErrInvalidJob khi giá trị lạ.
 func (p Policy) normalized() (Policy, error) {
 	if p.Mode == "" {

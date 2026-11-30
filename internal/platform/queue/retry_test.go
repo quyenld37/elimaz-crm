@@ -52,3 +52,24 @@ func TestNextDelayAttemptZero(t *testing.T) {
 		t.Fatalf("NextDelay(0, 0.5) = %v", got)
 	}
 }
+
+// Task 611: thời gian dài nhất tới lần chạy cuối của một Kind (chặn việc định kỳ hết hạn expired trước khi tới dead).
+func TestKindWorstCaseToFinalAttempt(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		p    queue.Policy
+		want time.Duration
+	}{
+		"một lần: không chờ":      {queue.Policy{MaxAttempts: 1}, 0},
+		"3 lần, hạn 30 s":         {queue.Policy{MaxAttempts: 3}, 2*30*time.Second + 6*time.Second + 36*time.Second},
+		"mặc định 8 lần, hạn 5 s": {queue.Policy{MaxAttempts: 8, Timeout: 5 * time.Second}, 7*5*time.Second + 6*time.Second + 36*time.Second + 144*time.Second + 720*time.Second + 72*time.Minute + 432*time.Minute + 432*time.Minute},
+	} {
+		got, err := queue.Kind{Name: "k", Policy: c.p}.WorstCaseToFinalAttempt()
+		if err != nil || got != c.want {
+			t.Errorf("%s: %v, %v; muốn %v", name, got, err, c.want)
+		}
+	}
+	if _, err := (queue.Kind{Name: "k", Policy: queue.Policy{MaxAttempts: -1}}).WorstCaseToFinalAttempt(); err == nil {
+		t.Error("chính sách sai phải báo lỗi")
+	}
+}

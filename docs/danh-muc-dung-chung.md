@@ -1011,6 +1011,7 @@ type Kind struct {
 	Name   string
 	Policy Policy
 }
+func (k Kind) WorstCaseToFinalAttempt() (time.Duration, error)
 type NewJob struct {
 	TenantID *uuid.UUID
 

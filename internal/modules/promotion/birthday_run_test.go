@@ -554,3 +554,17 @@ func (e *env) whileRunning(fn func() error) error {
 		return fn()
 	})
 }
+
+// Task 611: việc lịch phát quà lỗi mãi phải tới dead (cảnh báo dead:<kind>) trong hạn sống một kỳ; không thì thành
+// expired và không ai được báo. Lỗi một lượt dài hơn Timeout cũng chỉ là một lần lỗi như mọi lần khác.
+func TestBirthdayRunKind_FailureReachesDeadBeforeExpiry(t *testing.T) {
+	t.Parallel()
+	k := promotion.BirthdayRunHandler(time.Now).Kind()
+	worst, err := k.WorstCaseToFinalAttempt()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k.Policy.MaxAttempts < 2 || k.Policy.ExpiresAfter <= 0 || worst >= k.Policy.ExpiresAfter {
+		t.Fatalf("lần chạy cuối trễ nhất %v, hạn sống %v, %d lần: việc lỗi sẽ expired trước khi dead", worst, k.Policy.ExpiresAfter, k.Policy.MaxAttempts)
+	}
+}
