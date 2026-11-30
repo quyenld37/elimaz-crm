@@ -184,7 +184,7 @@ describe("Mở lại", () => {
     renderAt();
     await press("Mở lại nhận đơn");
     const d = await dialog();
-    expect(within(d).getByRole("heading", { name: "Mở lại nhận đơn?" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Mở lại nhận đơn?" })).toBe(d);
     expect(fake.writes).toHaveLength(0);
     fireEvent.click(within(d).getByRole("button", { name: "Mở lại nhận đơn" }));
     await written(1);

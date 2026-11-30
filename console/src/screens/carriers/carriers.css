@@ -2,16 +2,7 @@
    biến của hệ thiết kế (m1.css → styles.css): không màu, cỡ chữ, bo góc mới. Lớp chung (.tbl, .chip, .box, .card,
    .grid-f, .cols, .savebar, .toggle, .empty, .kv) ở styles.css; ở đây chỉ lớp m3.css chưa có trong console và lớp của
    don.css (chỉ nạp ở màn Đơn) mà màn này cần. */
-@media (min-width: 760px) {
-  .carriers .acc td:first-child {
-    width: 30%;
-  }
-  .carriers .acc .c-act {
-    width: 1%;
-    white-space: nowrap;
-  }
-}
-.carriers .acc .ten {
+.carriers .ten {
   display: grid;
   gap: 2px;
   min-width: 0;

@@ -11,7 +11,7 @@
 // trùng sinh lúc bấm, gửi lại cùng khóa khi mạng chập, máy chủ bận).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type DragEvent } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import {
   applyCatalogImport,
   completeUpload,
@@ -29,7 +29,7 @@ import { useAbortOnUnmount, useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
 import { xhrPut } from "../products/useUpload";
-import { Dialog } from "../staff/staffData";
+import { Button, Dialog } from "../../ui";
 import { ImportErrors } from "./ImportErrors";
 import {
   IMPORT_PURPOSE,
@@ -308,16 +308,16 @@ export function ImportPage() {
                 Tệp mẫu có sẵn danh sách danh mục, trạng thái và một cột cho mỗi thuộc tính đang có. Trang "Hướng dẫn"
                 trong tệp ghi cách điền.
               </p>
-              <button
-                type="button"
-                className="btn btn-line mt-md"
-                disabled={downloading}
-                onClick={() => {
-                  void download();
-                }}
-              >
-                Tải tệp mẫu (.xlsx)
-              </button>
+              <div className="mt-md">
+                <Button
+                  disabled={downloading}
+                  onClick={() => {
+                    void download();
+                  }}
+                >
+                  Tải tệp mẫu (.xlsx)
+                </Button>
+              </div>
               {downloadError !== null && (
                 <p className="err-text mt-sm" role="alert">
                   {downloadError}
@@ -343,9 +343,9 @@ export function ImportPage() {
                   <p>
                     <b>Kéo tệp .xlsx vào đây</b> hoặc
                   </p>
-                  <button type="button" className="btn btn-dark" onClick={choose}>
+                  <Button variant="primary" onClick={choose}>
                     Chọn tệp
-                  </button>
+                  </Button>
                   <p className="hint">Tối đa 5 MB, 20.000 dòng. Ô có công thức sẽ bị từ chối.</p>
                 </div>
               )}
@@ -370,31 +370,30 @@ export function ImportPage() {
 
       {confirm && data?.status === "ready" && (
         <Dialog
+          open
           title="Áp dụng tệp nhập?"
+          busy={apply.pending}
           onClose={() => {
             setConfirm(false);
           }}
           footer={
             <>
-              <button
-                type="button"
-                className="btn btn-line"
+              <Button
                 onClick={() => {
                   setConfirm(false);
                 }}
               >
                 Quay lại
-              </button>
-              <button
-                type="button"
-                className="btn btn-dark"
+              </Button>
+              <Button
+                variant="primary"
                 disabled={apply.pending}
                 onClick={() => {
                   void doApply();
                 }}
               >
                 Áp dụng
-              </button>
+              </Button>
             </>
           }
         >
@@ -423,9 +422,9 @@ function ChooseAgain({ onChoose, label }: { onChoose: (() => void) | null; label
   if (onChoose === null) return <p className="reason mt-sm">{TEXT_NO_UPLOAD_RIGHT}</p>;
   return (
     <div className="row mt-sm">
-      <button type="button" className="btn btn-dark" onClick={onChoose}>
+      <Button variant="primary" onClick={onChoose}>
         {label}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -493,14 +492,10 @@ function ImportView({ imp, name, originalAt, onChoose, onApply, applyMessage }: 
             </p>
           )}
           <div className="savebar mt-md">
-            {onChoose !== null && (
-              <button type="button" className="btn btn-line" onClick={onChoose}>
-                Chọn tệp khác
-              </button>
-            )}
-            <button type="button" className="btn btn-dark" onClick={onApply}>
+            {onChoose !== null && <Button onClick={onChoose}>Chọn tệp khác</Button>}
+            <Button variant="primary" onClick={onApply}>
               Áp dụng…
-            </button>
+            </Button>
           </div>
         </div>
       );
@@ -523,9 +518,7 @@ function ImportView({ imp, name, originalAt, onChoose, onApply, applyMessage }: 
           <b className="ok-text">Đã nhập xong.</b> {fmtInt(s.models)} mẫu: tạo {fmtInt(s.create)} biến thể, cập nhật{" "}
           {fmtInt(s.update)}.
           <div className="row mt-sm">
-            <Link className="btn btn-line" to="/san-pham">
-              Xem danh sách sản phẩm
-            </Link>
+            <Button to="/san-pham">Xem danh sách sản phẩm</Button>
           </div>
         </div>
       );

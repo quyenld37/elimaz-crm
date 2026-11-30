@@ -1,14 +1,5 @@
 /* Lớp riêng của màn Khóa dịch vụ, chép từ mockup đã duyệt (docs/mockups/m5/service-keys.html khối <style>, m5.css
    .once, m3.css .copy, m1.css .perm). Chỉ dùng biến có sẵn: không màu, cỡ chữ, bo góc mới. */
-@media (min-width: 760px) {
-  .service-keys .sk td:first-child {
-    width: 26%;
-  }
-  .service-keys .sk .c-act {
-    width: 1%;
-    white-space: nowrap;
-  }
-}
 .service-keys .sk-name {
   gap: 2px;
 }
@@ -36,7 +27,7 @@
   margin-bottom: var(--space-md);
 }
 .sk-dlg {
-  max-width: 640px;
+  display: contents;
 }
 .sk-dlg .perm-d {
   display: grid;

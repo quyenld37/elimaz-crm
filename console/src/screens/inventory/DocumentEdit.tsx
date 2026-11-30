@@ -34,7 +34,7 @@ import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { formatMoney } from "../products/productRules";
-import { Dialog } from "../staff/staffData";
+import { Dialog } from "../../ui";
 import { DOCS_PATH, NEW_DOC } from "./DocumentList";
 import { SupplierPicker } from "./SupplierPicker";
 import {
@@ -714,6 +714,7 @@ function ConfirmDialog(p: {
   };
   return (
     <Dialog
+      open
       title={p.title}
       onClose={close}
       footer={

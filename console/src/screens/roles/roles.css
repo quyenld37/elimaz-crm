@@ -1,15 +1,6 @@
 /* Lớp riêng của màn Vai trò, chép từ mockup đã duyệt (docs/mockups/m1/vai-tro.html khối <style>, m1.css .perm*). */
-.rtbl .c-act {
-  width: 1%;
-  white-space: nowrap;
-}
 .perm .chip {
   margin-left: 4px;
-}
-@media (max-width: 759px) {
-  .rtbl td.c-act {
-    justify-content: flex-end;
-  }
 }
 .perm-g {
   border: 1px solid var(--rule);

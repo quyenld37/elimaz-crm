@@ -211,7 +211,7 @@ forEachViewport(() => {
     await page.goto("/nhap-excel");
     await pick(page, "loi-tung-dong.xlsx");
     await expect(page.getByText("Chưa ghi gì: tệp có 7 lỗi.")).toBeVisible();
-    const rows = page.locator(".etbl tbody tr");
+    const rows = page.locator("table.ui-dt tbody tr");
     await expect(rows).toHaveCount(7);
     for (const [i, e] of SEVEN.entries()) {
       const cells = rows.nth(i).locator("td");
@@ -297,7 +297,7 @@ forEachViewport(() => {
     await pick(page, "hong.xlsx");
     await expect(page.getByText(FILE_ERR.message)).toBeVisible();
     await expect(page.getByText("Không đọc được tệp.")).toBeVisible();
-    await expect(page.locator(".etbl")).toHaveCount(0);
+    await expect(page.locator("table.ui-dt")).toHaveCount(0);
     await noHorizontalScroll(page);
   });
 

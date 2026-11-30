@@ -7,6 +7,7 @@ import { getPlatformHealth, type ErrorSummary } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
+import { Button, DataTable, type DataColumn } from "../../ui";
 import { clockTime, countText, shortId } from "./errorsRules";
 import "./errors.css";
 
@@ -37,15 +38,14 @@ export function ErrorsPage() {
           </p>
         </div>
         {!forbidden && (
-          <button
-            type="button"
-            className="btn btn-quiet"
+          <Button
+            variant="text"
             onClick={() => {
               void health.refetch();
             }}
           >
             Tải lại
-          </button>
+          </Button>
         )}
       </div>
 
@@ -71,33 +71,18 @@ export function ErrorsPage() {
       )}
 
       {rows.length > 0 && (
-        <div className="tbl-frame">
-          <table className="tbl err-tbl">
-            <thead>
-              <tr>
-                <th>Lỗi</th>
-                <th>Tiến trình</th>
-                <th className="r">Số lần</th>
-                <th>Lần đầu</th>
-                <th>Lần cuối</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((e) => (
-                <ErrorRow key={e.fingerprint} e={e} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable caption="Sự kiện lỗi" columns={COLUMNS} rows={rows} rowKey={(e) => e.fingerprint} />
       )}
     </>
   );
 }
 
-function ErrorRow({ e }: { e: ErrorSummary }) {
-  return (
-    <tr>
-      <td className="full">
+const COLUMNS: readonly DataColumn<ErrorSummary>[] = [
+  {
+    key: "error",
+    header: "Lỗi",
+    cell: (e) => (
+      <>
         <b className="wrap-any">{e.name}</b>
         <span className="xs muted"> · {shortId(e.fingerprint)}</span>
         {e.message !== "" && (
@@ -108,17 +93,11 @@ function ErrorRow({ e }: { e: ErrorSummary }) {
             <p className="small wrap-any">{e.message}</p>
           </details>
         )}
-      </td>
-      <td data-label="Tiến trình">{e.role}</td>
-      <td data-label="Số lần" className="r num bold">
-        {countText(e.count)}
-      </td>
-      <td data-label="Lần đầu" className="num nowrap">
-        {shortTime(e.firstSeenAt)}
-      </td>
-      <td data-label="Lần cuối" className="num nowrap">
-        {shortTime(e.lastSeenAt)}
-      </td>
-    </tr>
-  );
-}
+      </>
+    ),
+  },
+  { key: "role", header: "Tiến trình", cell: (e) => e.role },
+  { key: "count", header: "Số lần", align: "right", cell: (e) => <b className="num">{countText(e.count)}</b> },
+  { key: "first", header: "Lần đầu", cell: (e) => <span className="num nowrap">{shortTime(e.firstSeenAt)}</span> },
+  { key: "last", header: "Lần cuối", cell: (e) => <span className="num nowrap">{shortTime(e.lastSeenAt)}</span> },
+];

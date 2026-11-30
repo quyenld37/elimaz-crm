@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { startLiveSessionManually, type ChannelAccount, type LiveSession } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Dialog } from "../staff/staffData";
+import { Dialog } from "../../ui";
 import { hourMinute, sessionTitle } from "./liveRules";
 
 /** Khóa truy vấn danh sách phiên (không có chủ đề realtime riêng: resync 20 s tải lại). */
@@ -103,13 +103,16 @@ export function AddSessionDialog({ pages, onClose }: { pages: readonly ChannelAc
   };
   return (
     <Dialog
+      open
       title="Thêm phiên live"
       closeButton
+      busy={write.pending}
+      dirty={v !== "" && done === null}
       onClose={onClose}
       footer={
         done === null ? (
           <>
-            <button type="button" className="btn btn-quiet" onClick={onClose}>
+            <button type="button" className="btn btn-quiet" disabled={write.pending} onClick={onClose}>
               Hủy
             </button>
             <button

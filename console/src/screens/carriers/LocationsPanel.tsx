@@ -1,6 +1,7 @@
 // Thẻ "Địa giới của hãng" trên trang sửa tài khoản (mockup docs/mockups/m3/ket-noi-van-chuyen.html trạng thái C). Mã
 // địa giới của CRM chưa có mã của hãng (listUnmappedLocations, lọc theo hãng; API chưa có mốc "đồng bộ lần cuối", Task
 // 131 để lại) và nút "Đồng bộ địa giới" (syncCarrierLocations, việc nền; quyền manage). CRM không đoán mã gần đúng.
+import { Button, DataTable } from "../../ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { listAdminUnits, listUnmappedLocations, syncCarrierLocations, type CarrierAccount } from "../../api";
@@ -49,9 +50,9 @@ export function LocationsPanel({
       <div className="row-between">
         <h2 id={id}>Địa giới của hãng</h2>
         {manage && account.status !== "revoked" && (
-          <button
+          <Button
             type="button"
-            className="btn btn-line"
+            variant="secondary"
             disabled={sync.pending}
             onClick={() => {
               void sync.run(account.id).then((r) => {
@@ -61,7 +62,7 @@ export function LocationsPanel({
             }}
           >
             Đồng bộ địa giới
-          </button>
+          </Button>
         )}
       </div>
       <QueryState q={q} />
@@ -72,30 +73,17 @@ export function LocationsPanel({
             <b className="err-text">{`${more ? "Hơn " : ""}${String(items.length)} địa giới chưa khớp`}</b>: đơn có địa
             chỉ ở đây không báo phí, không gửi được qua hãng này.
           </p>
-          <div className="tbl-frame" style={{ marginTop: 8 }}>
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>Cấp</th>
-                  <th>Mã CRM</th>
-                  <th>Tên</th>
-                  <th>Thuộc</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((u) => (
-                  <tr key={`${u.level}-${u.ourCode}`}>
-                    <td className="lead">{LEVEL_TEXT[u.level]}</td>
-                    <td data-label="Mã CRM" className="num">
-                      {u.ourCode}
-                    </td>
-                    <td data-label="Tên">{u.name}</td>
-                    <td data-label="Thuộc">{provinceName(u.parentCode)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption="Địa giới chưa khớp mã của hãng"
+            columns={[
+              { key: "level", header: "Cấp", cell: (u) => LEVEL_TEXT[u.level] },
+              { key: "code", header: "Mã CRM", cell: (u) => <span className="num">{u.ourCode}</span> },
+              { key: "name", header: "Tên", cell: (u) => u.name },
+              { key: "parent", header: "Thuộc", cell: (u) => provinceName(u.parentCode) },
+            ]}
+            rows={items}
+            rowKey={(u) => `${u.level}-${u.ourCode}`}
+          />
         </>
       )}
       {sent && (

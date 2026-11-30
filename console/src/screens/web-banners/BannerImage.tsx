@@ -1,8 +1,9 @@
 // Một ô ảnh của banner ảnh (mockup trạng thái A, C; HV18): chọn hay kéo ảnh vào, đang tải, đang xử lý, sẵn sàng (kích
 // thước — từ danh sách banner, không thì getFile —, cảnh báo lệch tỉ lệ > 2 %), bị từ chối (lý do máy chủ trả). Tải lên do màn gọi (onPick); ô chỉ kiểm loại và cỡ tệp trước.
-import { useId, type DragEvent } from "react";
+import { useId, useRef, type DragEvent } from "react";
 import { BANNER_ACCEPT, BANNER_MAX_BYTES, FRAME, ratioWarning, type ImageState, type Slot } from "./bannerRules";
 import { useFileInfo } from "./bannerData";
+import { Button } from "../../ui";
 
 const SLOT_TEXT: Readonly<Record<Slot, string>> = { desktop: "máy tính", mobile: "điện thoại" };
 const TEXT_TOO_BIG = "Ảnh quá 8 MB. Xuất lại ảnh nhỏ hơn rồi tải lên";
@@ -45,6 +46,7 @@ export function BannerImage({
   onRemove,
 }: BannerImageProps) {
   const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const f = FRAME[slot];
   const ready = state?.phase === "ready";
   const info = useFileInfo(fileId, ready && canUpload && size === undefined);
@@ -66,11 +68,19 @@ export function BannerImage({
       : `Chữ nằm trong vùng giữa rộng ${String(f.safe)} px. Không có ảnh điện thoại thì điện thoại dùng ảnh máy tính, chữ sẽ nhỏ khó đọc.`;
   const chooser = (label: string) => (
     <>
-      <label className="btn btn-quiet" htmlFor={inputId} aria-disabled={disabled || !canUpload}>
+      <Button
+        variant="text"
+        disabled={disabled || !canUpload}
+        onClick={() => {
+          inputRef.current?.click();
+        }}
+      >
         {label}
-      </label>
+      </Button>
       <input
+        ref={inputRef}
         id={inputId}
+        tabIndex={-1}
         className="sr-only"
         type="file"
         accept={BANNER_ACCEPT}
@@ -84,9 +94,9 @@ export function BannerImage({
     </>
   );
   const remove = (
-    <button type="button" className="btn btn-quiet" aria-label={`Bỏ ảnh ${what}`} onClick={onRemove}>
+    <Button variant="text" aria-label={`Bỏ ảnh ${what}`} onClick={onRemove}>
       Bỏ ảnh
-    </button>
+    </Button>
   );
 
   if (state === null) {

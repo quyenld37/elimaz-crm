@@ -2,6 +2,7 @@
 // trạng thái C, D, E; HV03, HV04). Không có operation đọc một tài khoản: lấy từ danh sách (carrierData.useAccounts).
 // Sửa chỉ gửi trường đã đổi kèm version (409 → tải lại); khóa chỉ "Thay khóa"; kiểm tra kết nối là việc nền, kết quả về
 // theo báo hiệu; URL webhook chỉ máy chủ trả cho quyền manage; người chỉ có quyền xem thấy bảng đọc.
+import { Button, Dialog, StatusChip, type Tone } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -16,13 +17,13 @@ import { errorMessage, unwrap } from "../../app/errors";
 import { shortTime } from "../../app/time";
 import { useWriteAction } from "../../app/idempotency";
 import { usePerms } from "../don/orderData";
-import { Dialog, RefusalBox } from "../staff/staffData";
+import { RefusalBox } from "../staff/staffData";
 import { PERM_MANAGE } from "./CarrierAccountsPage";
 import { CredentialsDialog } from "./CredentialsDialog";
 import { LocationsPanel } from "./LocationsPanel";
 import { PickupPanel } from "./PickupPanel";
 import { accountsKey, useAccounts, usePendingChecks, useSendCheck, useWarehouses } from "./carrierData";
-import { ENV_TEXT, carrierName, isChecking, lastCheckCell, parseWebSort, statusChip, webText } from "./carrierRules";
+import { ENV_TEXT, carrierName, accountChip, isChecking, lastCheckCell, parseWebSort, webText } from "./carrierRules";
 import "./carriers.css";
 
 const TEXT_CONFLICT = "Tài khoản vừa được người khác sửa — tải lại";
@@ -60,16 +61,16 @@ function patchOf(a: CarrierAccount, d: EditDraft, webSort: number): UpdateCarrie
   return Object.keys(p).length === 1 ? null : p;
 }
 
-function AccountHead({ a, chip }: { a: CarrierAccount; chip: { text: string; cls: string } }) {
+function AccountHead({ a, chip }: { a: CarrierAccount; chip: { text: string; tone: Tone } }) {
   return (
     <div className="row-between">
       <h2 className="wrap-any">{a.name}</h2>
-      <span className={chip.cls}>{chip.text}</span>
+      <StatusChip tone={chip.tone}>{chip.text}</StatusChip>
     </div>
   );
 }
 
-function EditCard({ a, chip }: { a: CarrierAccount; chip: { text: string; cls: string } }) {
+function EditCard({ a, chip }: { a: CarrierAccount; chip: { text: string; tone: Tone } }) {
   const qc = useQueryClient();
   const warehouses = useWarehouses();
   const [d, setD] = useState<EditDraft>(() => draftOf(a));
@@ -190,9 +191,9 @@ function EditCard({ a, chip }: { a: CarrierAccount; chip: { text: string; cls: s
       </div>
       {webSort === null && <span className="field-err">Thứ tự từ 0 đến 1000</span>}
       <div className="savebar" style={{ marginTop: 16 }}>
-        <button
+        <Button
           type="button"
-          className="btn btn-quiet"
+          variant="text"
           disabled={patch === null}
           onClick={() => {
             setD(draftOf(a));
@@ -200,17 +201,17 @@ function EditCard({ a, chip }: { a: CarrierAccount; chip: { text: string; cls: s
           }}
         >
           Hủy
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn btn-dark"
+          variant="primary"
           disabled={patch === null || save.pending}
           onClick={() => {
             void onSave();
           }}
         >
           Lưu thay đổi
-        </button>
+        </Button>
       </div>
       {save.error !== null && (
         <RefusalBox
@@ -233,7 +234,7 @@ function ReadCard({
   warehouse,
 }: {
   a: CarrierAccount;
-  chip: { text: string; cls: string };
+  chip: { text: string; tone: Tone };
   warehouse: string;
 }) {
   const last = lastCheckCell(a, false);
@@ -271,20 +272,18 @@ function CheckCard({ a, checking }: { a: CarrierAccount; checking: boolean }) {
       </p>
       {checking && (
         <p className="small" role="status">
-          <span className="chip">Đang kiểm tra…</span>
+          <StatusChip tone="current">Đang kiểm tra…</StatusChip>
         </p>
       )}
-      <button
-        type="button"
-        className="btn btn-line btn-wide"
-        style={{ marginTop: 8 }}
+      <Button
+        variant="secondary"
         disabled={checking || check.pending}
         onClick={() => {
           void check.run({ id: a.id, ...(a.lastCheckAt === undefined ? {} : { lastCheckAt: a.lastCheckAt }) });
         }}
       >
         Kiểm tra kết nối
-      </button>
+      </Button>
       {check.error !== null && <RefusalBox error={check.error} message={check.message} />}
     </section>
   );
@@ -328,43 +327,43 @@ function StatusCard({ a }: { a: CarrierAccount }) {
       <div className="acts" style={{ marginTop: 8 }}>
         <div className="act">
           {paused ? (
-            <button
+            <Button
               type="button"
-              className="btn btn-line"
+              variant="secondary"
               disabled={act.pending}
               onClick={() => {
                 void run("active");
               }}
             >
               Bật lại
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
               type="button"
-              className="btn btn-line"
+              variant="secondary"
               disabled={act.pending}
               onClick={() => {
                 void run("paused");
               }}
             >
               Tạm ngừng
-            </button>
+            </Button>
           )}
           <span className="reason">
             {paused ? "Báo phí, gửi đơn mới trở lại" : "Không báo phí, không gửi đơn mới, không tra trạng thái tự động"}
           </span>
         </div>
         <div className="act">
-          <button
+          <Button
             type="button"
-            className="btn btn-danger"
+            variant="danger"
             disabled={act.pending}
             onClick={() => {
               setConfirm(true);
             }}
           >
             Thu hồi
-          </button>
+          </Button>
           <span className="reason">Ngừng hẳn; không bật lại được</span>
         </div>
       </div>
@@ -380,31 +379,33 @@ function StatusCard({ a }: { a: CarrierAccount }) {
       )}
       {confirm && (
         <Dialog
+          open
           title="Thu hồi tài khoản"
+          tone="danger"
           onClose={() => {
             setConfirm(false);
           }}
           footer={
             <>
-              <button
+              <Button
                 type="button"
-                className="btn btn-quiet"
+                variant="text"
                 onClick={() => {
                   setConfirm(false);
                 }}
               >
                 Hủy
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="btn btn-danger"
+                variant="danger"
                 disabled={act.pending}
                 onClick={() => {
                   void run("revoked");
                 }}
               >
                 Thu hồi hẳn
-              </button>
+              </Button>
             </>
           }
         >
@@ -424,7 +425,7 @@ function Detail({ a }: { a: CarrierAccount }) {
   const [rekey, setRekey] = useState(false);
   const manage = perms.can(PERM_MANAGE) && a.status !== "revoked";
   const checking = isChecking(a, pending[a.id]);
-  const chip = checking ? { text: "Đang kiểm tra…", cls: "chip" } : statusChip(a);
+  const chip = accountChip(a, checking);
   const warehouse = warehouses.nameOf(a.warehouseId);
   const caps = capabilityLines(a);
   const api = a.mode === "api";
@@ -463,15 +464,15 @@ function Detail({ a }: { a: CarrierAccount }) {
             <section className="card" aria-label="Khóa API">
               <div className="row-between">
                 <h2>Khóa API</h2>
-                <button
+                <Button
                   type="button"
-                  className="btn btn-line"
+                  variant="secondary"
                   onClick={() => {
                     setRekey(true);
                   }}
                 >
                   {a.hasCredentials ? "Thay khóa" : "Nhập khóa"}
-                </button>
+                </Button>
               </div>
               <p>{a.hasCredentials ? "Đã lưu khóa" : "Chưa có khóa: tài khoản ở trạng thái Nháp"}</p>
               <p className="hint">
@@ -537,9 +538,9 @@ function WebhookCard({ url, carrier }: { url: string; carrier: string }) {
       <h2>URL nhận tin của hãng (webhook)</h2>
       <div className="copy" style={{ marginTop: 8 }}>
         <input className="input" readOnly value={url} aria-label="URL webhook" />
-        <button
+        <Button
           type="button"
-          className="btn btn-line"
+          variant="secondary"
           onClick={() => {
             navigator.clipboard.writeText(url).then(
               () => {
@@ -552,7 +553,7 @@ function WebhookCard({ url, carrier }: { url: string; carrier: string }) {
           }}
         >
           Sao chép
-        </button>
+        </Button>
       </div>
       {copied !== null && (
         <span className="small" role="status">

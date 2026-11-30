@@ -1,5 +1,5 @@
 /* Màn Tệp bị mất (Task 331; mockup docs/mockups/m1/tep-bi-mat.html). Chỉ phần riêng của màn; còn lại là lớp của khung. */
-.lf .cell-a {
+.lf-link {
   display: inline-flex;
   align-items: center;
   min-height: var(--tap);

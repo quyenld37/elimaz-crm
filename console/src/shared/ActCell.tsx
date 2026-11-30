@@ -1,6 +1,6 @@
-// Ô thao tác cuối hàng của các bảng danh sách (cột c-act): một dãy nút hoặc liên kết kiểu btn-quiet.
+// Ô thao tác cuối hàng của các bảng danh sách (cột c-act): một dãy nút hoặc liên kết dạng nút chữ.
+import { Button } from "../ui";
 import type { ReactNode } from "react";
-import { Link } from "react-router";
 
 export function ActCell({ children }: { children: ReactNode }) {
   return (
@@ -12,8 +12,8 @@ export function ActCell({ children }: { children: ReactNode }) {
 
 export function ActLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link className="btn btn-quiet" to={to}>
+    <Button variant="text" to={to}>
       {children}
-    </Link>
+    </Button>
   );
 }

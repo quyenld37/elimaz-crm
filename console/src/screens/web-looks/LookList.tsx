@@ -3,6 +3,7 @@
 // (≤ 500) một lần vì lưu là lưu cả danh sách.
 import type { Look, LookStatus } from "../../api";
 import { MAX_HOME, canTurnOnHome, hiddenLine, homeCount, lookProblem, matchLook } from "./lookRules";
+import { Button } from "../../ui";
 
 export interface LookListProps {
   looks: readonly Look[];
@@ -123,9 +124,8 @@ export function LookList(p: LookListProps) {
                 >
                   ↓
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-quiet"
+                <Button
+                  variant="text"
                   aria-label={`Chép liên kết bộ ${n}`}
                   title={p.saved.has(l.id) ? undefined : "Lưu bộ phối trước khi chép liên kết"}
                   disabled={!p.saved.has(l.id)}
@@ -134,7 +134,7 @@ export function LookList(p: LookListProps) {
                   }}
                 >
                   Chép liên kết
-                </button>
+                </Button>
               </div>
             </li>
           );

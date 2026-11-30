@@ -2,6 +2,7 @@
 // bật lại. Thứ tự là thứ tự trong ô chọn khi lên đơn. Nguồn hệ thống (có key, ví dụ website) không có nút Tắt theo
 // mockup; nguồn đã tắt đứng cuối, chỉ có Bật lại. Đổi vị trí: mỗi nguồn đổi chỗ là một PATCH riêng có version (API
 // không có lệnh sắp xếp cả danh sách); lỗi giữa chừng thì dừng, báo và đọc lại danh sách.
+import { Button } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -139,26 +140,26 @@ export function TrafficSources() {
                   }}
                 />
               </span>
-              <button
+              <Button
                 type="button"
-                className="btn btn-dark"
+                variant="primary"
                 disabled={pending}
                 onClick={() => {
                   void rename();
                 }}
               >
                 Lưu
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="btn btn-quiet"
+                variant="text"
                 onClick={() => {
                   setEditing(null);
                   setNameError(null);
                 }}
               >
                 Hủy
-              </button>
+              </Button>
             </li>
           ) : (
             <li className="oitem" key={s.id}>
@@ -193,9 +194,9 @@ export function TrafficSources() {
               >
                 ↓
               </button>
-              <button
+              <Button
                 type="button"
-                className="btn btn-quiet"
+                variant="text"
                 disabled={pending}
                 onClick={() => {
                   setEditing({ id: s.id, name: s.name });
@@ -203,18 +204,18 @@ export function TrafficSources() {
                 }}
               >
                 Đổi tên
-              </button>
+              </Button>
               {s.key === undefined && (
-                <button
+                <Button
                   type="button"
-                  className="btn btn-quiet"
+                  variant="text"
                   disabled={pending}
                   onClick={() => {
                     void runPatches([{ id: s.id, body: { version: s.version, active: false } }]);
                   }}
                 >
                   Tắt
-                </button>
+                </Button>
               )}
             </li>
           ),
@@ -226,16 +227,16 @@ export function TrafficSources() {
               <br />
               <span className="xs">Đơn cũ giữ nguồn này; không chọn được cho đơn mới</span>
             </span>
-            <button
+            <Button
               type="button"
-              className="btn btn-quiet"
+              variant="text"
               disabled={pending}
               onClick={() => {
                 void runPatches([{ id: s.id, body: { version: s.version, active: true } }]);
               }}
             >
               Bật lại
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
@@ -250,16 +251,16 @@ export function TrafficSources() {
             setNewName(e.target.value);
           }}
         />
-        <button
+        <Button
           type="button"
-          className="btn btn-line"
+          variant="secondary"
           disabled={pending}
           onClick={() => {
             void add();
           }}
         >
           Thêm nguồn
-        </button>
+        </Button>
       </div>
       {nameError !== null && (
         <p className="field-err" style={{ marginTop: 8 }}>

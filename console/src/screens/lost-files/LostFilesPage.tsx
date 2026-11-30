@@ -10,6 +10,7 @@ import { listLostFiles, verifyFiles, type LostFile } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { TOPICS, queryKey } from "../../app/queryClient";
+import { Button, DataTable, type DataColumn } from "../../ui";
 import { lostAtText, purposeLabel } from "./lostFilesRules";
 import "./lost-files.css";
 
@@ -47,9 +48,9 @@ export function LostFilesPage() {
           </p>
         </div>
         {!checking && (
-          <button type="button" className="btn btn-dark" disabled={verify.pending} onClick={() => void start()}>
+          <Button variant="primary" disabled={verify.pending} onClick={() => void start()}>
             {TEXT_VERIFY}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -62,9 +63,7 @@ export function LostFilesPage() {
         <div className="card lf-gap">
           <div className="row-between">
             <b>Đang kiểm toàn bộ tệp…</b>
-            <button type="button" className="btn" disabled>
-              {TEXT_VERIFY}
-            </button>
+            <Button disabled>{TEXT_VERIFY}</Button>
           </div>
           <p className="small muted lf-note">
             Chạy nền, vài phút với vài nghìn tệp. Có thể rời trang; danh sách tự cập nhật khi xong.
@@ -87,36 +86,13 @@ export function LostFilesPage() {
 
       {rows.length > 0 && (
         <>
-          <div className="tbl-frame">
-            <table className="tbl lf">
-              <thead>
-                <tr>
-                  <th>Tệp</th>
-                  <th>Thuộc về</th>
-                  <th>Phát hiện</th>
-                  <th>
-                    <span className="sr">Việc cần làm</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((f) => (
-                  <LostRow key={f.fileId} f={f} />
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable caption="Tệp bị mất" columns={COLUMNS} rows={rows} rowKey={(f) => f.fileId} />
           {lost.hasNextPage && (
             <div className="more">
               <span>{`Đang hiện ${String(rows.length)} tệp đầu.`}</span>
-              <button
-                type="button"
-                className="btn btn-quiet"
-                disabled={lost.isFetchingNextPage}
-                onClick={() => void lost.fetchNextPage()}
-              >
+              <Button variant="text" disabled={lost.isFetchingNextPage} onClick={() => void lost.fetchNextPage()}>
                 {`Tải thêm ${String(PAGE_SIZE)}`}
-              </button>
+              </Button>
             </div>
           )}
         </>
@@ -125,32 +101,37 @@ export function LostFilesPage() {
   );
 }
 
-function LostRow({ f }: { f: LostFile }) {
-  const href = f.productId === undefined ? null : `/san-pham/${f.productId}`;
-  return (
-    <tr>
-      <td className="lead">
-        <b>{purposeLabel(f.purpose)}</b>
-      </td>
-      <td data-label="Thuộc về">
-        {href === null ? (
-          "—"
-        ) : (
-          <Link className="cell-a" to={href}>
-            {f.productCode ?? f.productId}
-          </Link>
-        )}
-      </td>
-      <td data-label="Phát hiện" className="num nowrap">
-        {lostAtText(f.lostAt)}
-      </td>
-      <td>
-        {href !== null && (
-          <Link className="btn btn-line" to={href}>
-            Mở mẫu để tải lại
-          </Link>
-        )}
-      </td>
-    </tr>
-  );
+function productHref(f: LostFile): string | null {
+  return f.productId === undefined ? null : `/san-pham/${f.productId}`;
 }
+
+const COLUMNS: readonly DataColumn<LostFile>[] = [
+  { key: "purpose", header: "Tệp", cell: (f) => <b>{purposeLabel(f.purpose)}</b> },
+  {
+    key: "owner",
+    header: "Thuộc về",
+    cell: (f) => {
+      const href = productHref(f);
+      return href === null ? (
+        "—"
+      ) : (
+        <Link className="lf-link" to={href}>
+          {f.productCode ?? f.productId}
+        </Link>
+      );
+    },
+  },
+  { key: "lostAt", header: "Phát hiện", cell: (f) => <span className="num nowrap">{lostAtText(f.lostAt)}</span> },
+  {
+    key: "action",
+    header: <span className="sr-only">Việc cần làm</span>,
+    cell: (f) => {
+      const href = productHref(f);
+      return href === null ? null : (
+        <Button to={href} size="sm">
+          Mở mẫu để tải lại
+        </Button>
+      );
+    },
+  },
+];

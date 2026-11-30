@@ -12,10 +12,6 @@
   gap: var(--space-sm);
   justify-items: start;
 }
-.ntbl .c-act {
-  width: 1%;
-  white-space: nowrap;
-}
 .role-opt {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -58,24 +54,12 @@
   padding: 12px 0;
   border-top: 1px solid var(--rule);
 }
-/* Cột tên đủ rộng cho email thường gặp; email quá dài vẫn xuống dòng (wrap-any). */
-@media (min-width: 760px) {
-  .ntbl td.lead {
-    min-width: 240px;
-  }
-}
 /* Cảnh báo của Task 315 ngay dưới dòng vai trò bị ảnh hưởng (lớp có sẵn: chữ đỏ cỡ nhỏ). */
 .grant-warn {
   padding-bottom: 12px;
 }
 @media (max-width: 759px) {
-  .ntbl td.c-act {
-    justify-content: flex-end;
-  }
-  .ntbl .c-act {
-    white-space: normal;
-  }
-  .ntbl .grants {
+  .grants {
     justify-content: flex-end;
   }
   .grant-cell {

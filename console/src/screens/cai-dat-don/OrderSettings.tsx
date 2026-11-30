@@ -1,6 +1,7 @@
 // Cài đặt đơn /cai-dat/don (kế hoạch M2 Task M2-30; mockup docs/mockups/m2/cai-dat-don.html trạng thái A, B). Bốn cài
 // đặt với giá trị hiện hành và giới hạn; máy chủ kiểm khoảng (422 setting_out_of_range nêu tên trường → báo dưới đúng
 // ô), version cũ → 409 "đã thay đổi, tải lại". API chưa trả người và lúc sửa gần nhất nên màn chưa hiện dòng đó.
+import { Button } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { updateOrderSettings, type OrderSettings as Settings, type UpdateOrderSettingsRequest } from "../../api";
@@ -85,31 +86,31 @@ function SettingsForm({ s, onSaved }: { s: Settings; onSaved: () => void }) {
         })}
         <div className="row-between" style={{ marginTop: 8 }}>
           <span className="small muted">Áp cho đơn tạo hoặc sửa từ lúc lưu.</span>
-          <button
+          <Button
             type="button"
-            className="btn btn-dark"
+            variant="primary"
             disabled={save.pending}
             onClick={() => {
               void onSave();
             }}
           >
             Lưu cài đặt
-          </button>
+          </Button>
         </div>
       </div>
       {conflict ? (
         <div className="box box-err" role="alert" style={{ marginTop: 12 }}>
           <b>Cài đặt đã thay đổi, tải lại.</b> Có người vừa lưu cài đặt đơn. Giá trị bạn nhập chưa được lưu.
           <div className="row" style={{ marginTop: 8 }}>
-            <button
+            <Button
               type="button"
-              className="btn btn-dark"
+              variant="primary"
               onClick={() => {
                 void qc.invalidateQueries({ queryKey: settingsKey });
               }}
             >
               Tải lại
-            </button>
+            </Button>
           </div>
         </div>
       ) : (

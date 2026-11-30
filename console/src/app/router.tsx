@@ -4,6 +4,7 @@
 // Không truyền chuỗi lấy từ dữ liệu ngoài (API, URL) vào navigate hay <Link to> mà không kiểm là đường nội bộ.
 import { Link, Navigate, Route, Routes } from "react-router";
 import type { Grant } from "../api";
+import { Button } from "../ui";
 import { SettingsHub } from "../shell/SettingsHub";
 import { buildMenu, homePath, SETTINGS_PATH } from "./menu";
 import { allowedScreens, canSee, type Screen } from "./nav";
@@ -36,9 +37,9 @@ function Forbidden({ screen, first }: { screen: Screen; first: Screen | undefine
       <h2>{TEXT_FORBIDDEN}</h2>
       <p className="muted">Tài khoản của bạn không được xem {screen.label}. Cần thì nhờ Chủ shop cấp quyền.</p>
       {first !== undefined && (
-        <Link className="btn btn-line" to={first.path}>
+        <Button variant="secondary" to={first.path}>
           Về trang {first.label}
-        </Link>
+        </Button>
       )}
     </div>
   );

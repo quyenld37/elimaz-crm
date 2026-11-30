@@ -1,12 +1,13 @@
 // Hộp "Thay khóa" (mockup docs/mockups/m3/ket-noi-van-chuyen.html trạng thái D; HV04): ô mật khẩu trống, khóa cũ bị
 // thay hẳn khi lưu; máy chủ tự đặt "Đang kiểm tra" và ghi lệnh kiểm (putCarrierCredentials). Khóa chỉ nằm trong state của
 // hộp; gửi xong là xóa và đóng hộp; không bao giờ vào localStorage. Khóa không bao giờ hiện lại (API không trả).
+import { Button, Dialog } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { putCarrierCredentials, type CarrierAccount } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Dialog, RefusalBox } from "../staff/staffData";
+import { RefusalBox } from "../staff/staffData";
 import { accountsKey } from "./carrierData";
 import { carrierName, credentialFields, credentialsBody } from "./carrierRules";
 
@@ -33,24 +34,25 @@ export function CredentialsDialog({ account, onClose }: { account: CarrierAccoun
   };
   return (
     <Dialog
+      open
       title={`Thay khóa · ${carrierName(account.carrierKey)}`}
       closeButton
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn btn-quiet" onClick={onClose}>
+          <Button type="button" variant="text" onClick={onClose}>
             Hủy
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn btn-dark"
+            variant="primary"
             disabled={save.pending}
             onClick={() => {
               void onSave();
             }}
           >
             Lưu khóa mới
-          </button>
+          </Button>
         </>
       }
     >

@@ -328,7 +328,7 @@ describe("Sửa một bộ (trạng thái B)", () => {
   it("đủ 500 bộ → nút thêm và Nhân bản khóa, câu tối đa 500", async () => {
     // 500 dòng: tìm theo chữ thay vì theo vai trò (tính tên truy cập của 2.500 nút rất chậm trên jsdom).
     await open(list(Array.from({ length: 500 }, (_, i) => look(i + 1, { onHome: false }))), false);
-    const byText = (t: string) => screen.getByText(t, { selector: "button" });
+    const byText = (t: string) => screen.getByText(t).closest<HTMLButtonElement>("button") ?? screen.getByText(t);
     await waitFor(() => {
       expect(byText("Xóa")).toHaveProperty("disabled", false);
     });

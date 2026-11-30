@@ -3,10 +3,10 @@
 // sẵn ở queryClient). Trạng thái C (không có quyền) do định tuyến chung lo (app/router.tsx).
 import { useQuery } from "@tanstack/react-query";
 import { useId, type ReactNode } from "react";
-import { Link } from "react-router";
 import { getPlatformHealth, type BackupHealth, type PlatformHealth } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
+import { Button } from "../../ui";
 import {
   ageText,
   allClear,
@@ -53,16 +53,15 @@ export function HealthPage() {
             {q.dataUpdatedAt > 0 && ` · lần cuối ${clock(new Date(q.dataUpdatedAt), true)}`}
           </p>
         </div>
-        <button
-          type="button"
-          className="btn btn-quiet"
+        <Button
+          variant="text"
           disabled={q.isFetching}
           onClick={() => {
             void q.refetch();
           }}
         >
           Tải lại ngay
-        </button>
+        </Button>
       </div>
 
       {q.isPending && <p className="muted">Đang tải…</p>}
@@ -233,9 +232,9 @@ function ErrorsCard({ h }: { h: PlatformHealth }) {
       <div className="row-between">
         <h2 id={id}>Lỗi nhiều nhất 24 giờ</h2>
         {h.errors.length > 0 && (
-          <Link className="btn btn-quiet" to={ERRORS_PATH}>
+          <Button variant="text" to={ERRORS_PATH}>
             {`Xem đủ ${String(h.errors.length)} loại`}
-          </Link>
+          </Button>
         )}
       </div>
       {h.errors.length === 0 ? (

@@ -6,11 +6,10 @@ import { useState } from "react";
 import { recordPayment, type Order, type RecordPaymentRequest } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { DateTimeField } from "../../ui";
+import { DateTimeField, Dialog } from "../../ui";
 import { parseMoney } from "../products/editRules";
 import { formatMoney } from "../products/productRules";
 import { DialogActions, DialogNotes } from "../shipping/dialogParts";
-import { Dialog } from "../staff/staffData";
 import { METHOD_TEXT, RECORD_METHODS, codAfter } from "./paymentRules";
 
 const MAX_REF = 128;
@@ -55,8 +54,11 @@ export function RecordPaymentDialog({ order: o, onClose, onDone }: RecordPayment
   };
   return (
     <Dialog
+      open
       title={`Ghi phiếu thu · ${o.code}`}
       closeButton
+      busy={write.pending}
+      dirty={amount !== "" || reference !== "" || at !== ""}
       onClose={onClose}
       footer={
         <DialogActions

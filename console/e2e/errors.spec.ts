@@ -71,7 +71,7 @@ async function healthApi(api: FakeApi, errors: ErrorSummary[]): Promise<{ calls:
   return log;
 }
 
-const errorRows = (page: Page) => page.locator("table.tbl tbody tr");
+const errorRows = (page: Page) => page.locator("table.ui-dt tbody tr");
 
 forEachViewport((vp) => {
   test("đủ 10 loại lỗi; nội dung 300 ký tự cắt 2 dòng, bấm thì mở đủ, không tràn ngang", async ({ page, api }) => {

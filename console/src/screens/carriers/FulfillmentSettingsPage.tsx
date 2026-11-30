@@ -2,6 +2,7 @@
 // thái F; HV06): ngưỡng đơn kẹt theo trạng thái, hạn gọi lại, quá hạn tiền, giữ hàng quá hạn, khách hay hoàn (tỷ lệ theo
 // %), cân nặng mặc định, hạn báo phí. Chu kỳ tra trạng thái không hiện: gửi lại nguyên giá trị đang lưu. Ghi cả bộ kèm
 // version (409 → tải lại); máy chủ kiểm khoảng (422 setting_out_of_range nêu tên trường → báo dưới đúng ô).
+import { Button } from "../../ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -144,9 +145,9 @@ function SettingsForm({ s, saved, setSaved }: SettingsFormProps) {
         <div className="set-g">{OTHER_ROWS.map(cell)}</div>
       </div>
       <div className="savebar" style={{ marginTop: 16 }}>
-        <button
+        <Button
           type="button"
-          className="btn btn-quiet"
+          variant="text"
           onClick={() => {
             setServerErr({});
             setSaved(false);
@@ -154,17 +155,17 @@ function SettingsForm({ s, saved, setSaved }: SettingsFormProps) {
           }}
         >
           Về mặc định
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="btn btn-dark"
+          variant="primary"
           disabled={!changed || Object.keys(localErr).length > 0 || save.pending}
           onClick={() => {
             void onSave();
           }}
         >
           Lưu cài đặt
-        </button>
+        </Button>
       </div>
       {saved && (
         <p className="small ok-text" role="status">

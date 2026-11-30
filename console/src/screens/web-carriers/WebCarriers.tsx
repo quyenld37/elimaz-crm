@@ -40,6 +40,7 @@ import {
   type WebForm,
 } from "./webCarrierRules";
 import "./web-carriers.css";
+import { Button } from "../../ui";
 
 /** Cài đặt hãng trên web: chủ đề của tài khoản hãng, nên báo hiệu tài khoản đổi (bật, ẩn, đổi thứ tự) tải lại số. */
 export const WEB_SETTINGS_KEY = queryKey(CARRIER_ACCOUNT_TOPIC, "web-settings");
@@ -326,9 +327,8 @@ function SettingsForm({
       )}
       <div className="savebar">
         <span className="small muted grow">{dirty ? "Có thay đổi chưa lưu." : "Chưa có thay đổi."}</span>
-        <button
-          type="button"
-          className="btn btn-quiet"
+        <Button
+          variant="text"
           disabled={!dirty || save.pending}
           onClick={() => {
             save.reset();
@@ -336,17 +336,16 @@ function SettingsForm({
           }}
         >
           Bỏ thay đổi
-        </button>
-        <button
-          type="button"
-          className="btn btn-dark"
+        </Button>
+        <Button
+          variant="primary"
           disabled={!dirty || bad || disabled}
           onClick={() => {
             void submit();
           }}
         >
           {save.pending ? "Đang lưu…" : "Lưu"}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -506,15 +505,13 @@ export function WebCarriers({
                 Xem lại rồi chọn lại.
               </p>
               <div>
-                <button
-                  type="button"
-                  className="btn btn-line"
+                <Button
                   onClick={() => {
                     setConflict(null);
                   }}
                 >
                   Đã hiểu
-                </button>
+                </Button>
               </div>
             </div>
           )}

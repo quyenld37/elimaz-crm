@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { HomeBannerList, ProductListItem } from "../../api";
 import { errorMessage } from "../../app/errors";
 import { useProductSearch } from "./bannerData";
+import { Button } from "../../ui";
 
 /** Mẫu có thể chọn: id thuộc nguồn (undefined = không lọc). */
 export type SourceFilter = ((p: ProductListItem) => boolean) | undefined;
@@ -69,9 +70,8 @@ export function ProductPicker({
         <ul className="wbn-res">
           {items.map((p) => (
             <li key={p.id}>
-              <button
-                type="button"
-                className="btn btn-quiet"
+              <Button
+                variant="text"
                 aria-label={`${verb} ${p.name}`}
                 disabled={disabled}
                 onClick={() => {
@@ -79,7 +79,7 @@ export function ProductPicker({
                 }}
               >
                 {p.name} <span className="muted small">{p.code}</span>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

@@ -15,7 +15,6 @@ import {
 } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Dialog } from "../staff/staffData";
 import { moveBanner } from "../web-banners/bannerRules";
 import { ConflictDialog, SaveBar, useReload } from "../web-banners/listEditor";
 import { LookForm } from "./LookForm";
@@ -48,6 +47,7 @@ import {
   toRequest,
 } from "./lookRules";
 import "./web-looks.css";
+import { Button, Dialog } from "../../ui";
 
 const TEXT_READ_ONLY = 'Bạn chỉ có quyền xem nội dung website (thiếu quyền "Quản lý nội dung website").';
 const isConflict = (e: unknown) => e instanceof ApiError && e.code === "version_conflict";
@@ -77,9 +77,9 @@ function Header({ add }: { add: { disabled: boolean; onClick: () => void } | nul
         </p>
       </div>
       <div className="row">
-        <button type="button" className="btn btn-dark" disabled={add?.disabled ?? true} onClick={add?.onClick}>
+        <Button variant="primary" disabled={add?.disabled ?? true} onClick={add?.onClick}>
           + Thêm bộ phối
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -335,24 +335,23 @@ function Editor({ server }: { server: LookListData }) {
 
       {removing !== null && (
         <Dialog
+          open
           title={`Xóa bộ "${removing.name.trim() === "" ? "Bộ mới" : removing.name}"?`}
           onClose={() => {
             setRemoving(null);
           }}
           footer={
             <>
-              <button
-                type="button"
-                className="btn btn-quiet"
+              <Button
+                variant="text"
                 onClick={() => {
                   setRemoving(null);
                 }}
               >
                 Hủy
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
+              </Button>
+              <Button
+                variant="danger"
                 disabled={locked}
                 onClick={() => {
                   const id = removing.id;
@@ -361,7 +360,7 @@ function Editor({ server }: { server: LookListData }) {
                 }}
               >
                 Xóa bộ phối
-              </button>
+              </Button>
             </>
           }
         >

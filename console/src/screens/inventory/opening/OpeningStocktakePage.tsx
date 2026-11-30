@@ -25,7 +25,7 @@ import { useWriteAction } from "../../../app/idempotency";
 import { queryKey } from "../../../app/queryClient";
 import { shortTime } from "../../../app/time";
 import { fmtInt } from "../../imports/importRules";
-import { Dialog } from "../../staff/staffData";
+import { Dialog } from "../../../ui";
 import { useMeAndWarehouses } from "../Stocktake";
 import { matchHit, canAt } from "../stocktakeRules";
 import { WarehouseSelect } from "../WarehouseSelect";
@@ -505,7 +505,9 @@ function PostCard(props: { o: OpeningStocktake; name: string; onChanged: () => v
 
       {confirm && (
         <Dialog
+          open
           title={`Đăng mở sổ ${name}?`}
+          busy={post.pending}
           onClose={() => {
             setConfirm(false);
           }}
@@ -533,7 +535,9 @@ function PostCard(props: { o: OpeningStocktake; name: string; onChanged: () => v
       )}
       {cancelAsk && (
         <Dialog
+          open
           title="Hủy phiên mở sổ?"
+          busy={cancel.pending}
           onClose={() => {
             setCancelAsk(false);
           }}

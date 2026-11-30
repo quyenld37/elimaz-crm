@@ -9,6 +9,7 @@ import { listAuditActors, listAuditLogs, type AuditLog, type AuditLogPage } from
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
+import { Button, DataTable, type DataColumn } from "../../ui";
 import { MoreBar } from "../ma-giam-gia/MoreBar";
 import { ACTION_OPTIONS, actionText, actorOptionText, actorText, dayRange, entityText, fieldsText } from "./auditRules";
 import "./audit.css";
@@ -17,37 +18,49 @@ export const TEXT_NO_PERMISSION = "Bạn không có quyền xem nhật ký thao 
 
 const isForbidden = (e: unknown) => e instanceof ApiError && e.status === 403;
 
-function Row({ r }: { r: AuditLog }) {
-  const who = actorText(r);
-  const ent = entityText(r);
-  return (
-    <tr>
-      <td className="lead">
-        <span className="num small">{shortTime(r.createdAt).replace(" ", " · ")}</span>
-      </td>
-      <td data-label="Người làm">
-        <div className="who">
+const COLUMNS: readonly DataColumn<AuditLog>[] = [
+  {
+    key: "time",
+    header: "Thời gian",
+    cell: (r) => <span className="num small">{shortTime(r.createdAt).replace(" ", " · ")}</span>,
+  },
+  {
+    key: "who",
+    header: "Người làm",
+    cell: (r) => {
+      const who = actorText(r);
+      return (
+        <div className="au-who">
           <span className="wrap-any">{who.name}</span>
           <span className={r.actorType === "staff" ? "chip" : "chip chip-line"}>{who.kind}</span>
         </div>
-      </td>
-      <td data-label="Thao tác">
-        <b className="wrap-any">{actionText(r.action)}</b>
-      </td>
-      <td data-label="Mục">
-        <div className="who">
+      );
+    },
+  },
+  { key: "action", header: "Thao tác", cell: (r) => <b className="wrap-any">{actionText(r.action)}</b> },
+  {
+    key: "entity",
+    header: "Mục",
+    cell: (r) => {
+      const ent = entityText(r);
+      return (
+        <div className="au-who">
           <span className="wrap-any">{ent.label}</span>
           {ent.id !== undefined && <span className="small muted num wrap-any">{ent.id}</span>}
         </div>
-      </td>
-      <td data-label="Trường đổi">
-        <span className={r.changedFields.length === 0 ? "small muted" : "small wrap-any"}>
-          {fieldsText(r.changedFields)}
-        </span>
-      </td>
-    </tr>
-  );
-}
+      );
+    },
+  },
+  {
+    key: "fields",
+    header: "Trường đổi",
+    cell: (r) => (
+      <span className={r.changedFields.length === 0 ? "small muted" : "small wrap-any"}>
+        {fieldsText(r.changedFields)}
+      </span>
+    ),
+  },
+];
 
 export function AuditLogScreen() {
   const [action, setAction] = useState("");
@@ -110,15 +123,13 @@ export function AuditLogScreen() {
         <b>Chưa tải được nhật ký thao tác.</b>
         <p>{errorMessage(list.error)}</p>
         <div>
-          <button
-            type="button"
-            className="btn btn-line"
+          <Button
             onClick={() => {
               void list.refetch();
             }}
           >
             Thử lại
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -136,22 +147,7 @@ export function AuditLogScreen() {
   } else {
     body = (
       <>
-        <div className="tbl-frame">
-          <table className="tbl au">
-            <thead>
-              <tr>
-                {["Thời gian", "Người làm", "Thao tác", "Mục", "Trường đổi"].map((h) => (
-                  <th key={h}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <Row key={r.id} r={r} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable caption="Nhật ký thao tác" columns={COLUMNS} rows={rows} rowKey={(r) => r.id} />
         <MoreBar
           text={`${String(rows.length)} dòng${list.hasNextPage ? " · còn nữa" : ""}`}
           label="Xem thêm"
