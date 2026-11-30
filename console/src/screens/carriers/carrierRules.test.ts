@@ -89,8 +89,9 @@ describe("trạng thái tài khoản", () => {
 });
 
 describe("khóa API", () => {
-  it("ô theo hãng: Viettel Post tên đăng nhập, mật khẩu; hãng khác một ô token", () => {
+  it("ô theo hãng: Viettel Post tên đăng nhập, mật khẩu; SPX user_id, user_secret; hãng khác một ô token", () => {
     expect(credentialFields("vtp").map((f) => f.key)).toEqual(["username", "password"]);
+    expect(credentialFields("spx").map((f) => f.key)).toEqual(["user_id", "user_secret"]);
     expect(credentialFields("best").map((f) => f.key)).toEqual(["token"]);
   });
 

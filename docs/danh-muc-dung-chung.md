@@ -246,6 +246,8 @@ type Config struct {
 
 	CarrierWebhookSecrets map[string]logging.Secret
 
+	SPX SPXConfig
+
 	BackupExpected    bool
 	DBDiskBudgetBytes int64
 	DBConnBudget      int
@@ -314,6 +316,12 @@ type ReportConfig struct {
 }
 type Role string
 func ParseRole(s string) (Role, error)
+type SPXConfig struct {
+	AppID       int64
+	AppSecret   logging.Secret
+	BaseURL     string
+	AddressFile string
+}
 ```
 
 ## `internal/platform/datadeletion` (gói `datadeletion`)

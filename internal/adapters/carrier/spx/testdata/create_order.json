@@ -1,0 +1,4 @@
+{
+  "_source": "SPX Open API 1.2 Create Order (https://spx.vn/en/integration, đọc 30/11/2026): mẫu phản hồi cho VN; order_id, tracking_no do máy chủ giả thay theo đơn; phí đổi sang số đồng giả.",
+  "reply": {"ret_code": 0, "message": "success. ", "data": {"orders": [{"order_id": "1", "order_id_link": "https://test.spx.vn/track?1", "tracking_no": "SPXVN218816334070", "tracking_link": "https://test.spx.vn/track?SPXVN218816334070", "r_first_sort_code": "674", "r_third_sort_code": "n-33", "return_first_sort_code": "", "estimated_shipping_fee": 25000, "basic_shipping_fee": 25000, "cod_service_fee": 0, "high_value_processing_fee": 0, "vat_fee": 0, "voucher_shipping_fee": 0, "try_on_service_fee": 0, "mutual_check_service_fee": 0, "partial_delivery_service_fee": 0, "collect_fee_service_fee": 10}], "fail_list": []}}
+}

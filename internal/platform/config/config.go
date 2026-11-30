@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -112,6 +113,9 @@ type Config struct {
 	// CarrierWebhookSecrets là bí mật kiểm chữ ký webhook của hãng thật theo khóa hãng (vtp, best, spx), chỉ vai trò
 	// ingest, đọc từ CARRIER_<KEY>_WEBHOOK_SECRET tùy chọn (≥ 32 ký tự khi đặt); nil với vai trò khác.
 	CarrierWebhookSecrets map[string]logging.Secret
+	// SPX là khóa ứng dụng ELIMAZ ở SPX Express (Task 129; mọi vai trò trừ migrate): đủ SPX_APP_ID, SPX_APP_SECRET,
+	// SPX_BASE_URL thì adapter SPX thật được nối (internal/adapters/carrier), không đặt biến nào thì zero.
+	SPX SPXConfig
 
 	// Luật cảnh báo (Task 19), chỉ vai trò worker: BackupExpected bật backup-age (BACKUP_EXPECTED, mặc định false);
 	// DBDiskBudgetBytes > 0 bật db-size (DB_DISK_BUDGET_BYTES, mặc định 0 = tắt); DBConnBudget là tổng kết nối của
@@ -226,6 +230,16 @@ type MetaConfig struct {
 	DataUseCheckupDue time.Time
 }
 
+// SPXConfig là cấu hình ứng dụng ở SPX Express (docs/carriers/spx.md): AppID (SPX_APP_ID, số dương), AppSecret
+// (SPX_APP_SECRET, không log), BaseURL (SPX_BASE_URL, https, không "/" cuối; thử https://test-stable.spx.vn, thật
+// https://spx.vn), AddressFile (SPX_ADDRESS_FILE, tùy chọn: tệp địa chỉ .xlsx trên đĩa thay cho tải qua API 5.1).
+type SPXConfig struct {
+	AppID       int64
+	AppSecret   logging.Secret
+	BaseURL     string
+	AddressFile string
+}
+
 // LogValue chỉ in các trường không bí mật, để Config ghi vào log được.
 func (c Config) LogValue() slog.Value {
 	return slog.GroupValue(
@@ -242,6 +256,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Int("image_preset_version", c.ImagePresetVersion),
 		slog.Bool("fakecarrier_configured", c.FakeCarrierURL != ""),
 		slog.Int("carrier_webhook_secrets", len(c.CarrierWebhookSecrets)),
+		slog.Bool("spx_configured", c.SPX.BaseURL != ""),
 		slog.Bool("filesync_expected", c.FileSyncExpected),
 		slog.Bool("backup_expected", c.BackupExpected),
 		slog.Int64("db_disk_budget_bytes", c.DBDiskBudgetBytes),
@@ -337,6 +352,7 @@ func Load(role Role, getenv func(string) string) (Config, error) {
 		// Hãng giả ở ingest (nguồn webhook), worker (lệnh) và api ("Gửi hãng", báo phí kiểm khả năng của adapter ngay ở
 		// api; Task M3-48: thiếu thì tài khoản hãng giả luôn carrier_account_unavailable).
 		r.fakeCarrier(&cfg)
+		cfg.SPX = r.spx()
 		r.m4(&cfg)
 		r.report(&cfg)
 	}
@@ -472,6 +488,29 @@ func (r *reader) fakeCarrier(cfg *Config) {
 	if cfg.FakeCarrierURL != "" || r.optional("FAKECARRIER_WEBHOOK_SECRET") != "" {
 		cfg.FakeCarrierWebhookSecret = r.secret("FAKECARRIER_WEBHOOK_SECRET")
 	}
+}
+
+// spx đọc khóa ứng dụng SPX (Task 129): không biến nào → zero; có một biến thì cả ba SPX_APP_ID (số nguyên dương),
+// SPX_APP_SECRET, SPX_BASE_URL (https, không query) bắt buộc. Lỗi chỉ nêu tên biến, không in giá trị.
+func (r *reader) spx() SPXConfig {
+	keys := []string{"SPX_APP_ID", "SPX_APP_SECRET", "SPX_BASE_URL", "SPX_ADDRESS_FILE"}
+	if !slices.ContainsFunc(keys, func(k string) bool { return r.optional(k) != "" }) {
+		return SPXConfig{}
+	}
+	c := SPXConfig{AppSecret: logging.Secret(r.required("SPX_APP_SECRET")), AddressFile: r.optional("SPX_ADDRESS_FILE")}
+	if v := r.required("SPX_APP_ID"); v != "" {
+		id, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || id <= 0 {
+			r.problems = append(r.problems, "SPX_APP_ID phải là số nguyên dương")
+		}
+		c.AppID = id
+	}
+	if r.required("SPX_BASE_URL") != "" {
+		c.BaseURL = strings.TrimRight(r.urlVar("SPX_BASE_URL", "URL https tuyệt đối không query, vd https://spx.vn/", func(u *url.URL) bool {
+			return u.Scheme == "https" && u.Host != "" && u.User == nil && u.RawQuery == "" && u.Fragment == ""
+		}), "/")
+	}
+	return c
 }
 
 // carrierWebhookSecrets đọc CARRIER_<KEY>_WEBHOOK_SECRET tùy chọn của từng hãng có webhook (vtp, best, spx); có thì

@@ -99,9 +99,16 @@ export interface CredentialField {
 
 /**
  * Ô khóa API theo hãng. Hợp đồng để CarrierCredentials là map tự do (Task 131 để lại): Viettel Post dùng username,
- * password (internal/adapters/carrier/vtp/auth.go); hãng khác chưa có adapter thật nên một ô token (hãng giả ở dev).
+ * password (internal/adapters/carrier/vtp/auth.go); SPX dùng user_id, user_secret của tài khoản shop
+ * (internal/adapters/carrier/spx/auth.go, Task 129); hãng khác chưa có adapter thật nên một ô token (hãng giả ở dev).
  */
 export function credentialFields(carrierKey: string): readonly CredentialField[] {
+  if (carrierKey === "spx") {
+    return [
+      { key: "user_id", label: "Mã tài khoản SPX (user_id)" },
+      { key: "user_secret", label: "Khóa tài khoản SPX (user_secret)" },
+    ];
+  }
   if (carrierKey === "vtp") {
     return [
       { key: "username", label: "Tên đăng nhập API" },

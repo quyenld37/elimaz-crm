@@ -247,7 +247,7 @@ func newInbound(reg *metrics.Registry, bus selftest.Publisher, m3 m3Parts, m4 m4
 // tạo lại kích thước file.regenerate (Task M1-44d;
 // chỉ khi có IMAGER_URL, thiếu thì lệnh chờ trong hàng đợi), lệnh thử command.selftest (bên ngoài tại chỗ, không
 // gửi gì thật, chỉ khi CRM_ENV khác production) và lệnh của M3 (m3.Commands, gồm hai lệnh vận chuyển của M1
-// fulfillment.create_shipment, fulfillment.refresh_status với hãng giả khi carrier.FakeOn; Task M1-31, M3-04).
+// fulfillment.create_shipment, fulfillment.refresh_status khi carrier.Adapters có adapter; Task M1-31, M3-04, 129).
 func newCommands(cfg config.Config, d *db.DB, reg *metrics.Registry, bus realtime.Bus, evs *events.Registry,
 	m3 m3Parts, m4 m4Parts, m6 m6Parts, m7 m7Parts, logger *slog.Logger,
 ) ([]commands.Handler, error) {

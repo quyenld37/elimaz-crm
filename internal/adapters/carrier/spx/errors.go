@@ -1,0 +1,195 @@
+package spx
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"elimaz.com.vn/crm/internal/modules/fulfillment"
+)
+
+// kind là loại việc của một lời gọi: quyết định hạn giờ và nghĩa của lỗi sau khi đã gửi. Chỉ tạo vận đơn đổi gì ở
+// hãng (có "không rõ hãng đã tạo chưa"); kiểm khóa, báo phí, khung lấy hàng, tra, địa giới không đổi gì nên lỗi tạm
+// là chưa gửi, gửi lại được.
+type kind int
+
+const (
+	kindRead kind = iota
+	kindQuote
+	kindCreate
+)
+
+// Hạn giờ client (Global Constraints M3): báo phí 10 s, tạo vận đơn 20 s, còn lại 15 s.
+func (k kind) timeout() time.Duration {
+	switch k {
+	case kindQuote:
+		return 10 * time.Second
+	case kindCreate:
+		return 20 * time.Second
+	case kindRead:
+	}
+	return 15 * time.Second
+}
+
+// Mã lỗi (CarrierError.Code) của adapter; mã của SPX là spx_<ret_code>, của HTTP là http_<mã>.
+const (
+	codeUnmapped     = "address_unmapped"
+	codeNoCreds      = "spx_no_credentials" //nolint:gosec // G101: mã lỗi, không phải khóa
+	codeCredentials  = "spx_credentials"
+	codeDuplicate    = "spx_13103_duplicate"
+	codeService      = "spx_service"
+	codeNoPickup     = "spx_no_pickup_slot"
+	codeWeight       = "spx_weight_limit"
+	codeSize         = "spx_size_limit"
+	codeCOD          = "spx_cod_limit"
+	codeInsured      = "spx_insured_limit"
+	codePhone        = "spx_phone_invalid"
+	codeOrderID      = "spx_order_id_too_long"
+	codeAddrDownload = "spx_address_download"
+	codeAddrFile     = "spx_address_file"
+	codeAddrFileV0   = "spx_address_file_v0"
+	codeNoParent     = "no_parent"
+	codeBadReply     = "bad_reply"
+	codeTransport    = "transport"
+	codeDial         = "dial"
+	codeBuildRequest = "build_request"
+)
+
+// ret_code của Guide "Error codes mapping" mà adapter xử lý riêng.
+const (
+	retOK             = 0
+	retAppStatus      = 1001
+	retRepeat         = 1002
+	retNoTimestamp    = 1003
+	retNoRandom       = 1004
+	retInvalidAppID   = 1005
+	retNoSign         = 1006
+	retSignFailed     = 1007
+	retEmptyBody      = 1008
+	retExpired        = 1009
+	retVerifyAccount  = 12051
+	retAccountLocked  = 12052
+	retDuplicateOrder = 13103
+	retNotFound       = 13251
+	retCutoff         = 10080
+	retServerError    = 99001
+	retDBRead         = 99002
+	retNoRecord       = 99003
+	retBusy           = 99004
+)
+
+// retryAfterDefault là thời gian chờ khi hãng trả 429 mà không có Retry-After đọc được.
+const retryAfterDefault = 30 * time.Second
+
+var (
+	errStatus  = errors.New("spx: hãng trả lời lỗi")
+	errUnknown = errors.New("spx: không rõ hãng đã tạo đơn chưa")
+)
+
+func code(ret int) string { return "spx_" + strconv.Itoa(ret) }
+
+// classifyHTTP phân lớp trả lời có mã HTTP khác 200 (tài liệu không nói, theo thông lệ): 401, 403 → auth; 429 →
+// rate_limited theo Retry-After; 503 → chưa gửi; 4xx khác → từ chối; 5xx khác → tạo vận đơn không rõ, việc khác chưa
+// gửi.
+func classifyHTTP(k kind, status int, h http.Header) *fulfillment.CarrierError {
+	c := "http_" + strconv.Itoa(status)
+	switch status {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return authErr(c)
+	case http.StatusTooManyRequests:
+		ce := notSent(c)
+		ce.Class, ce.RetryAfter = fulfillment.ClassRateLimited, retryAfter(h)
+		return ce
+	case http.StatusServiceUnavailable:
+		return notSent(c)
+	}
+	if status/100 == 4 {
+		return rejected(c, "")
+	}
+	return afterSend(k, c)
+}
+
+// classifyRet phân lớp ret_code khác 0 của cả lô theo bảng mã của tài liệu: app-id/app-secret/chữ ký sai, khóa tài
+// khoản sai hay bị khóa → auth; thiếu header, thân rỗng (lỗi của adapter) → permanent; timestamp quá cũ, hãng bận →
+// chưa gửi; yêu cầu trùng, lỗi nội bộ → tạo không rõ, việc khác chưa gửi; còn lại (11001 tham số, 13xxx, 10xxx, mã
+// lạ) → từ chối.
+func classifyRet(k kind, ret int) *fulfillment.CarrierError {
+	switch ret {
+	case retAppStatus, retInvalidAppID, retSignFailed, retVerifyAccount, retAccountLocked:
+		return authErr(code(ret))
+	case retNoTimestamp, retNoRandom, retNoSign, retEmptyBody:
+		return &fulfillment.CarrierError{Class: fulfillment.ClassPermanent, Code: code(ret), Err: errStatus}
+	case retExpired, retBusy:
+		return notSent(code(ret))
+	case retRepeat, retServerError, retDBRead, retNoRecord:
+		return afterSend(k, code(ret))
+	}
+	return rejected(code(ret), "")
+}
+
+// classifyFail phân lớp mã của một đơn trong fail_list (đơn đó chưa được nhận): 10080 hết giờ chốt lấy hàng → chưa
+// gửi (gửi lại lấy khung mới); lỗi nội bộ 99001–99003 → tạo không rõ; 99004 bận → chưa gửi; còn lại → từ chối.
+func classifyFail(k kind, ret int) *fulfillment.CarrierError {
+	switch ret {
+	case retCutoff, retBusy:
+		return notSent(code(ret))
+	case retServerError, retDBRead, retNoRecord:
+		return afterSend(k, code(ret))
+	}
+	return rejected(code(ret), "")
+}
+
+// afterSend là lỗi sau khi yêu cầu đã tới hãng mà không có trả lời dùng được: tạo vận đơn → không rõ (in_doubt);
+// việc khác → chưa gửi, gửi lại được.
+func afterSend(k kind, c string) *fulfillment.CarrierError {
+	if k == kindCreate {
+		return &fulfillment.CarrierError{Class: fulfillment.ClassUnknownOutcome, Code: c, Err: errUnknown}
+	}
+	return notSent(c)
+}
+
+func notSent(c string) *fulfillment.CarrierError {
+	return &fulfillment.CarrierError{Class: fulfillment.ClassNotSentRetry, Code: c, Err: fulfillment.ErrNotSent}
+}
+
+// rejected là hãng (hay adapter, trước khi gọi) từ chối dữ liệu; msg là câu tiếng Việt cho người đọc (rỗng: không
+// có), không bao giờ chứa SĐT, địa chỉ.
+func rejected(c, msg string) *fulfillment.CarrierError {
+	err := fulfillment.ErrRejected
+	if msg != "" {
+		err = fmt.Errorf("SPX: %s: %w", msg, fulfillment.ErrRejected)
+	}
+	return &fulfillment.CarrierError{Class: fulfillment.ClassRejected, Code: c, Err: err}
+}
+
+// authErr: khóa sai hay bị thu hồi; bọc ErrRejected (không tự gửi lại, như hãng giả).
+func authErr(c string) *fulfillment.CarrierError {
+	return &fulfillment.CarrierError{Class: fulfillment.ClassAuth, Code: c, Err: fulfillment.ErrRejected}
+}
+
+// asNotSent đổi lỗi của bước trước khi gửi yêu cầu tạo (lấy khung giờ) thành chưa gửi: yêu cầu tạo chưa đi nên lỗi
+// "không rõ" của bước đó không được làm vận đơn thành in_doubt. Lỗi auth, rate_limited, từ chối giữ nguyên.
+func asNotSent(err error) error {
+	ce, ok := errors.AsType[*fulfillment.CarrierError](err)
+	if !ok {
+		return notSent(codeTransport)
+	}
+	if ce.Class == fulfillment.ClassUnknownOutcome {
+		return notSent(ce.Code)
+	}
+	return err
+}
+
+// retryAfter đọc Retry-After dạng số giây (tài liệu SPX không nói; theo HTTP), tối đa một ngày; thiếu hay không đọc
+// được → retryAfterDefault.
+func retryAfter(h http.Header) time.Duration {
+	v := strings.TrimSpace(h.Get("Retry-After"))
+	d, err := time.ParseDuration(v + "s")
+	if v == "" || strings.ContainsAny(v, "+-.") || err != nil || d <= 0 || d > 24*time.Hour {
+		return retryAfterDefault
+	}
+	return d
+}
