@@ -202,3 +202,63 @@ func TestCallbacksAPI_Assign(t *testing.T) {
 		t.Fatalf("audit giao việc = %d", n)
 	}
 }
+
+// Lịch sử cuộc gọi qua HTTP (Task 604): sau hai lần ghi kết quả, mới nhất trước, có tên người gọi, ghi chú đã che SĐT,
+// hẹn gọi lại; phân trang theo con trỏ; không SĐT; thiếu quyền → 403; việc lạ → 404; con trỏ hỏng → 400.
+func TestCallbacksAPI_Calls(t *testing.T) {
+	t.Parallel()
+	e, srv, task, users := newCallbacksAPI(t)
+	out := "/api/v1/callback-tasks/" + task.String() + "/outcomes"
+	calls := "/api/v1/callback-tasks/" + task.String() + "/calls"
+	if rec := serveAs(srv, e.keys, http.MethodGet, calls, callbackCaller, "", ""); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"items":[]`) {
+		t.Fatalf("chưa gọi lần nào = %d %s, muốn 200 và items rỗng", rec.Code, rec.Body.String())
+	}
+	first := `{"outcome":"no_answer","note":"gọi 0912345678 không nghe","version":1}`
+	if rec := serveAs(srv, e.keys, http.MethodPost, out, callbackCaller, "c1", first); rec.Code != http.StatusOK {
+		t.Fatalf("ghi lần 1 = %d %s", rec.Code, rec.Body.String())
+	}
+	second := `{"outcome":"reschedule","note":"hẹn chiều","nextCallAt":"2030-01-02T08:00:00Z","version":2}`
+	if rec := serveAs(srv, e.keys, http.MethodPost, out, callbackMate, "c2", second); rec.Code != http.StatusOK {
+		t.Fatalf("ghi lần 2 = %d %s", rec.Code, rec.Body.String())
+	}
+	rec := serveAs(srv, e.keys, http.MethodGet, calls, callbackCaller, "", "")
+	if strings.Contains(rec.Body.String(), "0912345678") {
+		t.Fatalf("lịch sử lộ SĐT: %s", rec.Body.String())
+	}
+	body := decodeJSON(t, rec)
+	items, _ := body["items"].([]any)
+	if rec.Code != http.StatusOK || len(items) != 2 || body["nextCursor"] != nil {
+		t.Fatalf("lịch sử = %d %v", rec.Code, body)
+	}
+	top, _ := items[0].(map[string]any)
+	actor, _ := top["actor"].(map[string]any)
+	if top["outcome"] != "reschedule" || top["note"] != "hẹn chiều" || top["attemptNo"] != float64(1) ||
+		top["taskId"] != task.String() || top["nextCallAt"] != "2030-01-02T08:00:00Z" || actor["id"] != users[callbackMate].String() ||
+		actor["name"] == "" || top["createdAt"] == nil {
+		t.Fatalf("dòng mới nhất = %v", top)
+	}
+	older, _ := items[1].(map[string]any)
+	if older["outcome"] != "no_answer" || older["nextCallAt"] != nil {
+		t.Fatalf("dòng cũ = %v", older)
+	}
+	p1 := decodeJSON(t, serveAs(srv, e.keys, http.MethodGet, calls+"?limit=1", callbackCaller, "", ""))
+	cur, _ := p1["nextCursor"].(string)
+	if its, _ := p1["items"].([]any); len(its) != 1 || cur == "" {
+		t.Fatalf("trang 1 = %v", p1)
+	}
+	p2 := decodeJSON(t, serveAs(srv, e.keys, http.MethodGet, calls+"?limit=1&cursor="+cur, callbackCaller, "", ""))
+	its, _ := p2["items"].([]any)
+	if len(its) != 1 || p2["nextCursor"] != nil || its[0].(map[string]any)["outcome"] != "no_answer" { //nolint:forcetypeassert // test
+		t.Fatalf("trang 2 = %v", p2)
+	}
+	if rec := serveAs(srv, e.keys, http.MethodGet, calls, callbackReader, "", ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("không quyền = %d", rec.Code)
+	}
+	if rec := serveAs(srv, e.keys, http.MethodGet, "/api/v1/callback-tasks/"+uuid.NewString()+"/calls", callbackCaller, "", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("việc lạ = %d", rec.Code)
+	}
+	if rec := serveAs(srv, e.keys, http.MethodGet, calls+"?cursor=hong", callbackCaller, "", ""); rec.Code != http.StatusBadRequest {
+		t.Fatalf("con trỏ hỏng = %d %s", rec.Code, rec.Body.String())
+	}
+}

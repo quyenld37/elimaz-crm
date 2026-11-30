@@ -40,6 +40,7 @@ var Routes = []Route{
 	{Method: "PUT", Pattern: "PUT /api/v1/birthday-settings", OperationID: "saveBirthdaySettings", Permission: "promotion.birthday.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/callback-tasks", OperationID: "listCallbackTasks", Permission: "fulfillment.callbacks.work", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/callback-tasks/{id}/assign", OperationID: "assignCallbackTask", Permission: "fulfillment.callbacks.work", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/callback-tasks/{id}/calls", OperationID: "listCallbackTaskCalls", Permission: "fulfillment.callbacks.work", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/callback-tasks/{id}/outcomes", OperationID: "recordCallbackOutcome", Permission: "fulfillment.callbacks.work", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/carrier-accounts", OperationID: "listCarrierAccounts", Permission: "fulfillment.carrier_accounts.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/carrier-accounts", OperationID: "createCarrierAccount", Permission: "fulfillment.carrier_accounts.manage", Write: true, IdempotencyMode: "required", Auth: "access"},

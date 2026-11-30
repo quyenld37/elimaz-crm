@@ -17618,6 +17618,100 @@ func (s *Server) handleListBirthdayTodoRequest(args [0]string, argsEscaped bool,
 	}
 }
 
+// handleListCallbackTaskCallsRequest handles listCallbackTaskCalls operation.
+//
+// Mọi cuộc gọi đã ghi (recordCallbackOutcome) của các việc gọi lại thuộc cùng
+// đơn với việc `id`: ai gọi, lúc nào, kết quả, ghi chú (đã che SĐT), hẹn gọi
+// lại. Không có SĐT hay địa chỉ. Việc không có hay của người bán khác: 404.
+//
+// GET /api/v1/callback-tasks/{id}/calls
+func (s *Server) handleListCallbackTaskCallsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListCallbackTaskCallsOperation,
+			ID:   "listCallbackTaskCalls",
+		}
+	)
+	params, err := decodeListCallbackTaskCallsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListCallbackTaskCallsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListCallbackTaskCallsOperation,
+			OperationSummary: "Lịch sử cuộc gọi của đơn có việc gọi lại này (mọi lần giao thất bại), mới nhất trước (Task 604)",
+			OperationID:      "listCallbackTaskCalls",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListCallbackTaskCallsParams
+			Response = ListCallbackTaskCallsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListCallbackTaskCallsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListCallbackTaskCalls(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListCallbackTaskCalls(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListCallbackTaskCallsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListCallbackTasksRequest handles listCallbackTasks operation.
 //
 // Đơn giao thất bại cần gọi lại: quá hạn trước, rồi hạn gần nhất (Task

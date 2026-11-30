@@ -180,6 +180,61 @@ func callbackTaskOut(t fulfillment.CallbackTask, names map[uuid.UUID]string) *ge
 	return out
 }
 
+// ListCallbackTaskCalls (GET /api/v1/callback-tasks/{id}/calls): lịch sử cuộc gọi của đơn có việc này (mọi lần giao thất
+// bại), mới nhất trước, kèm tên người gọi (Task 604). Việc không có hay của người bán khác → 404; con trỏ hỏng → 400.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) ListCallbackTaskCalls(ctx context.Context, params gen.ListCallbackTaskCallsParams) (gen.ListCallbackTaskCallsRes, error) {
+	svc, err := h.fulfillmentService()
+	if err != nil {
+		return nil, err
+	}
+	var out *gen.CallbackCallPage
+	if err := h.inventoryRead(ctx, func(tx pgx.Tx, _ identity.AuthUser) error {
+		seller, err := catalog.DefaultSeller(ctx, tx)
+		if err != nil {
+			return err //nolint:wrapcheck // sentinel của catalog
+		}
+		p, err := svc.ListCallbackCalls(ctx, tx, fulfillment.CallbackCallsFilter{
+			SellerID: seller, TaskID: params.ID, Cursor: params.Cursor.Or(""), Limit: int(params.Limit.Or(0)),
+		})
+		if err != nil {
+			return err //nolint:wrapcheck // sentinel của fulfillment
+		}
+		out, err = callbackCallsOut(ctx, tx, p)
+		return err
+	}); err != nil {
+		return nil, fmt.Errorf("đọc lịch sử cuộc gọi: %w", err)
+	}
+	return out, nil
+}
+
+// callbackCallsOut đổi trang lịch sử cuộc gọi sang hợp đồng kèm tên người gọi.
+func callbackCallsOut(ctx context.Context, tx pgx.Tx, p fulfillment.CallbackCallsPage) (*gen.CallbackCallPage, error) {
+	names, err := actorNamesOf(ctx, tx, p.Items, func(c fulfillment.CallbackCall) *uuid.UUID { return &c.ActorID })
+	if err != nil {
+		return nil, err
+	}
+	out := &gen.CallbackCallPage{Items: make([]gen.CallbackCall, 0, len(p.Items))}
+	for _, c := range p.Items {
+		it := gen.CallbackCall{
+			ID: c.ID, TaskId: c.TaskID, AttemptNo: c.AttemptNo, Outcome: gen.CallbackCallOutcome(c.Outcome),
+			Actor: gen.NewOptActor(gen.Actor{ID: c.ActorID, Name: names[c.ActorID]}), CreatedAt: c.CreatedAt,
+		}
+		if c.Note != "" {
+			it.Note = gen.NewOptString(c.Note)
+		}
+		if c.NextCallAt != nil {
+			it.NextCallAt = gen.NewOptDateTime(*c.NextCallAt)
+		}
+		out.Items = append(out.Items, it)
+	}
+	if p.Next != "" {
+		out.NextCursor = gen.NewOptString(p.Next)
+	}
+	return out, nil
+}
+
 // RecordCallbackOutcome (POST /api/v1/callback-tasks/{id}/outcomes) → 200: việc sau khi ghi. Việc không có → 404; đã
 // xong hay đã đóng → 409 invalid_transition; lệch version → 409 version_conflict; thiếu hẹn/địa chỉ → 400 invalid_input;
 // giao lại địa chỉ mới mà thiếu fulfillment.ship ở kho của vận đơn → 403; lỗi của requestAddressChange như operation đó.
