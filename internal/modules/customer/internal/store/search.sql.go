@@ -138,15 +138,20 @@ func (q *Queries) ListRoots(ctx context.Context, arg ListRootsParams) ([]ListRoo
 
 const listSearchRoots = `-- name: ListSearchRoots :many
 SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_count, c.total_spent, c.last_order_at
-FROM customer.customers AS c
-WHERE c.id = ANY ($1::uuid[])
-  AND c.id = c.root_id
-  AND c.deleted_at IS NULL
-  AND ($2::uuid IS NULL
-       OR EXISTS (SELECT 1
-                  FROM customer.customer_tag_links AS l
-                  JOIN customer.customers AS m ON m.tenant_id = l.tenant_id AND m.id = l.customer_id
-                  WHERE l.tag_id = $2::uuid AND m.root_id = c.id))
+FROM (SELECT DISTINCT u.id FROM unnest($1::uuid[]) AS u (id)) AS r
+CROSS JOIN LATERAL (
+    SELECT g.id, g.code, g.full_name, g.order_count, g.delivered_count, g.returned_count, g.total_spent, g.last_order_at
+    FROM customer.customers AS g
+    WHERE g.id = r.id
+      AND g.id = g.root_id
+      AND g.deleted_at IS NULL
+      AND ($2::uuid IS NULL
+           OR EXISTS (SELECT 1
+                      FROM customer.customer_tag_links AS l
+                      JOIN customer.customers AS m ON m.tenant_id = l.tenant_id AND m.id = l.customer_id
+                      WHERE l.tag_id = $2::uuid AND m.root_id = g.id))
+    LIMIT 1
+) AS c
 ORDER BY c.last_order_at DESC NULLS LAST, c.id
 LIMIT $3::int
 `
@@ -169,7 +174,9 @@ type ListSearchRootsRow struct {
 }
 
 // Dòng gốc của các nhóm, mua gần nhất trước, chưa mua sau cùng, rồi theo id; tối đa lim. tag_id: chỉ nhóm có nhãn ở
-// bất kỳ hồ sơ nào trong nhóm (như ListRoots).
+// bất kỳ hồ sơ nào trong nhóm (như ListRoots). Đọc từng mã theo khóa chính (LATERAL … LIMIT 1, Task 613): với
+// "c.id = ANY (…)" (hay nối thẳng với unnest) bộ lập kế hoạch chọn index một phần customers_roots_created (khớp
+// id = root_id) và lọc id trên index của cả tenant (380 ms trên 1 triệu khách).
 func (q *Queries) ListSearchRoots(ctx context.Context, arg ListSearchRootsParams) ([]ListSearchRootsRow, error) {
 	rows, err := q.db.Query(ctx, listSearchRoots, arg.RootIds, arg.TagID, arg.Lim)
 	if err != nil {
@@ -292,13 +299,17 @@ func (q *Queries) SearchPhoneExact(ctx context.Context, value string) ([]uuid.UU
 
 const searchPhoneTail = `-- name: SearchPhoneTail :many
 
+WITH hit AS MATERIALIZED (
+    SELECT i.tenant_id, i.customer_id
+    FROM customer.customer_identities AS i
+    WHERE i.kind = 'phone'
+      AND i.value_reversed ~>=~ $1::text
+      AND i.value_reversed ~<~ $2::text
+    LIMIT $3::int
+)
 SELECT DISTINCT c.root_id
-FROM customer.customer_identities AS i
-JOIN customer.customers AS c ON c.tenant_id = i.tenant_id AND c.id = i.customer_id
-WHERE i.kind = 'phone'
-  AND i.value_reversed ~>=~ $1::text
-  AND i.value_reversed ~<~ $2::text
-LIMIT $3::int
+FROM hit
+JOIN customer.customers AS c ON c.tenant_id = hit.tenant_id AND c.id = hit.customer_id
 `
 
 type SearchPhoneTailParams struct {
@@ -312,7 +323,10 @@ type SearchPhoneTailParams struct {
 // ListSearchRoots. Toán tử dùng ở đây (=, ~>=~, ~<~ trên text) là leakproof nên đi index dưới RLS
 // (search_explain_test).
 // Đuôi số: value_reversed (chữ số đảo ngược) trong khoảng [lo, hi) theo thứ tự byte (index
-// customer_identities_reversed); lo = đảo các số đã gõ, hi = lo với ký tự cuối tăng một.
+// customer_identities_reversed); lo = đảo các số đã gõ, hi = lo với ký tự cuối tăng một. Cắt tối đa lim danh tính khớp
+// TRƯỚC khi nối khách và gom theo gốc (CTE MATERIALIZED, Task 613): câu "DISTINCT root_id … LIMIT" cũ cho phép kế hoạch
+// đi index customers_root qua mọi khách rồi dò danh tính từng khách khi số khớp ít hơn lim (đo 1,9 s trên 1 triệu
+// khách, Task 88). Trả tối đa lim gốc (không trùng).
 func (q *Queries) SearchPhoneTail(ctx context.Context, arg SearchPhoneTailParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, searchPhoneTail, arg.Lo, arg.Hi, arg.Lim)
 	if err != nil {

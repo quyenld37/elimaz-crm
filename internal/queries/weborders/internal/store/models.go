@@ -33,6 +33,7 @@ type CashCodOpenHolding struct {
 	ShipmentID     uuid.UUID
 	CarrierHolding int64
 	UpdatedAt      time.Time
+	HasRemitted    bool
 }
 
 type CashCodStatement struct {
