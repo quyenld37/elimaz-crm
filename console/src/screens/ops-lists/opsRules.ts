@@ -104,6 +104,8 @@ const REVIEW_KIND: Readonly<Record<string, string>> = {
   stock_short: "Thiếu tồn khi xuất",
   manual_cancel: "Hủy tay ở hãng",
   in_doubt_cancel: "Không rõ đã hủy",
+  carrier_ticket: "Hãng đang giữ hàng",
+  return_request_failed: "Hãng không nhận yêu cầu hoàn",
 };
 
 /** Tên loại việc "Cần xem"; loại lạ (chuỗi mở) → hiện nguyên mã. */

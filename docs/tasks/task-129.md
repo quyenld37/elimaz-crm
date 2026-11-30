@@ -79,11 +79,11 @@ Mục 6:
   còn lại rỗng như cũ. Vì sao: lệnh vận chuyển chỉ được nối khi có adapter; production chỉ nên nhận hãng thật đã cấu
   hình. Phương án khác: luôn `carrier.All` (mở mode api cho khung vtp/best ở production — sai).
 - **QĐ-129-4:** dùng 1.2 Create Order đồng bộ, không 1.6 V2 (bất đồng bộ, cần hỏi lại 1.7); tài liệu không buộc V2.
-- **QĐ-129-5 (bảo hiểm, CS-30/11-1 (e)):** luôn `high_value_processing_collection = 1`; `express_insured_value` =
+- **QĐ-129-5 (bảo hiểm, CS-30/11-1 (e)) — đã thay bằng QĐ-618-2 (Task 618: không khai → từ chối, không lấy COD):** luôn `high_value_processing_collection = 1`; `express_insured_value` =
   `Parcel.DeclaredValue`, kiện không khai giá trị thì lấy tiền COD (giá trị hàng gần nhất adapter có); ≥ 20 000 000 →
   chặn `spx_insured_limit`. **Việc sau: tinh chỉnh khai giá.** Phương án khác: gửi 0 khi không khai (tài liệu bắt buộc
   khi = 1).
-- **QĐ-129-6 (cho xem/thử hàng):** `Inspection = try` → `allow_try_on = 1`; `view` → `allow_mutual_check = 1` (đồng
+- **QĐ-129-6 (cho xem/thử hàng) — đã thay bằng QĐ-618-1 (Task 618: "view" không hỗ trợ, không gửi allow_mutual_check):** `Inspection = try` → `allow_try_on = 1`; `view` → `allow_mutual_check = 1` (đồng
   kiểm). Phương án khác: khai `Inspection = false` (mất tùy chọn tài liệu có).
 - **QĐ-129-7:** giới hạn khối lượng lấy 15 kg (2.1 và Suggestions) dù 1.2 ghi 17 kg; thêm chặn cạnh ≤ 60 cm theo
   Suggestions 10084–10086; `parcel_item_name` cố định "Thời trang"; khung lấy hàng = khung đầu của ngày sớm nhất trong 1.1.
@@ -144,7 +144,7 @@ Mục 6:
 
 ## Việc phát hiện thêm
 
-- Việc sau: tinh chỉnh khai giá bảo hiểm SPX (QĐ-129-5).
+- Việc sau: tinh chỉnh khai giá bảo hiểm SPX (QĐ-129-5; Task 618 sửa phần "không khai", QĐ-618-2).
 
 ## Reviewer
 

@@ -72,6 +72,11 @@ type ShipmentView struct {
 	NeedsReview, LabelReady, Partial            bool
 	Version                                     int64
 	WarehouseID                                 uuid.UUID
+	// Yêu cầu hoàn (Task 622): ReturnRequest rỗng | pending | accepted | failed; ReturnRequestable: nhân viên bấm
+	// "Khách hủy — yêu cầu hoàn" được (returnAllowed); ReturnFeeActual: phí chiều hoàn hãng báo.
+	ReturnRequest     string
+	ReturnRequestable bool
+	ReturnFeeActual   *int64
 }
 
 // AuditFields là phần sau của dòng audit cho vận đơn: chỉ mã, trạng thái, số tiền (không địa chỉ).
@@ -362,7 +367,7 @@ func (s *Service) enqueueCreate(ctx context.Context, tx pgx.Tx, q *store.Queries
 }
 
 // ShipmentView đọc vận đơn id cho màn hình; không có (hay tenant khác) → ErrNotFound.
-func (*Service) ShipmentView(ctx context.Context, tx pgx.Tx, id uuid.UUID) (ShipmentView, error) {
+func (s *Service) ShipmentView(ctx context.Context, tx pgx.Tx, id uuid.UUID) (ShipmentView, error) {
 	r, err := store.New(tx).ShipmentViewByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ShipmentView{}, ErrNotFound
@@ -370,12 +375,12 @@ func (*Service) ShipmentView(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Ship
 	if err != nil {
 		return ShipmentView{}, fmt.Errorf("đọc vận đơn: %w", err)
 	}
-	return viewOf(store.OrderShipmentViewsRow(r)), nil
+	return s.withReturn(ctx, store.New(tx), viewOf(store.OrderShipmentViewsRow(r)))
 }
 
 // OrderShipments trả mọi vận đơn của đơn orderID (cả đã hủy), mới nhất trước, tối đa limit dòng sau after, kèm kho
 // của đơn (phạm vi quyền của bên gọi) và more khi còn trang sau. Không có đơn → ErrOrderNotFound.
-func (*Service) OrderShipments(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, after *uuid.UUID, limit int,
+func (s *Service) OrderShipments(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, after *uuid.UUID, limit int,
 ) (views []ShipmentView, warehouseID uuid.UUID, more bool, err error) {
 	q := store.New(tx)
 	ref, err := q.OrderShipRef(ctx, orderID)
@@ -399,7 +404,11 @@ func (*Service) OrderShipments(ctx context.Context, tx pgx.Tx, orderID uuid.UUID
 	}
 	views = make([]ShipmentView, 0, len(rows))
 	for _, r := range rows {
-		views = append(views, viewOf(r))
+		v, err := s.withReturn(ctx, q, viewOf(r))
+		if err != nil {
+			return nil, uuid.Nil, false, err
+		}
+		views = append(views, v)
 	}
 	return views, ref.WarehouseID, more, nil
 }

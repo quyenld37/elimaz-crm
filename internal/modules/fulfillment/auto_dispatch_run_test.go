@@ -112,10 +112,11 @@ func drawBatchSettings(t *rapid.T, maxStart int) fulfillment.AutoDispatchSetting
 // quoteFake là hãng giả có báo phí (fake.Carrier không báo phí): phí fee, hay lỗi err.
 type quoteFake struct {
 	*fake.Carrier
-	mu    sync.Mutex
-	fee   int64
-	err   error
-	calls int
+	mu       sync.Mutex
+	fee      int64
+	err      error
+	calls    int
+	declared int64 // giá trị khai của lần báo phí gần nhất (Task 622 B1)
 }
 
 func (q *quoteFake) Capabilities() fulfillment.Capabilities {
@@ -124,14 +125,21 @@ func (q *quoteFake) Capabilities() fulfillment.Capabilities {
 	return c
 }
 
-func (q *quoteFake) Quote(context.Context, fulfillment.Account, fulfillment.QuoteInput) ([]fulfillment.QuoteResult, error) {
+func (q *quoteFake) Quote(_ context.Context, _ fulfillment.Account, in fulfillment.QuoteInput) ([]fulfillment.QuoteResult, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.calls++
+	q.declared = in.Parcel.DeclaredValue
 	if q.err != nil {
 		return nil, q.err
 	}
 	return []fulfillment.QuoteResult{{Service: "STD", Total: q.fee}}, nil
+}
+
+func (q *quoteFake) lastDeclared() int64 {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.declared
 }
 
 func (q *quoteFake) set(fee int64, err error) {
@@ -281,6 +289,16 @@ func (a *autoEnv) createJobs() int {
 	})
 }
 
+// declaredValue đọc giá trị khai của vận đơn của đơn orderID.
+func (a *autoEnv) declaredValue(orderID uuid.UUID) int64 {
+	a.t.Helper()
+	return readAs(a.shipEnv, func(ctx context.Context, tx pgx.Tx) (int64, error) {
+		var v int64
+		err := tx.QueryRow(ctx, `SELECT declared_value FROM fulfillment.shipments WHERE order_id = $1`, orderID).Scan(&v)
+		return v, err //nolint:wrapcheck // test
+	})
+}
+
 func (a *autoEnv) shipmentCount(orderID uuid.UUID) int {
 	a.t.Helper()
 	return readAs(a.shipEnv, func(ctx context.Context, tx pgx.Tx) (int, error) {
@@ -324,6 +342,10 @@ func TestAutoDispatchFlow(t *testing.T) {
 	}
 	if a.createJobs() != 1 {
 		t.Fatalf("phải ghi đúng một lệnh tạo vận đơn: %d", a.createJobs())
+	}
+	// Task 622 B1: đường Tự gửi hãng khai giá trị = tổng tiền đơn (như màn gửi hàng điền sẵn), cả lúc báo phí lẫn lúc gửi.
+	if dv := a.declaredValue(clean.ID); dv != o.GrandTotal || o.GrandTotal <= 0 || a.quote.lastDeclared() != o.GrandTotal {
+		t.Fatalf("giá trị khai gửi %d, báo phí %d; muốn tổng đơn %d", dv, a.quote.lastDeclared(), o.GrandTotal)
 	}
 	a.drain() // lệnh tạo vận đơn có sẵn gửi hãng giả
 	if sum = a.run(); sum.Followed != 1 {

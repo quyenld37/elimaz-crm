@@ -693,6 +693,15 @@ export type Shipment = {
      */
     partial?: boolean;
     version?: number;
+    /**
+     * Yêu cầu hãng hoàn hàng khi khách hủy sau khi hàng đã đi (Task 622): pending chờ hãng, accepted hãng nhận, failed hãng không nhận (xem Cần xem)
+     */
+    returnRequest?: 'pending' | 'accepted' | 'failed';
+    /**
+     * Bấm "Khách hủy — yêu cầu hoàn" được (đang chuyển hay giao thất bại, hãng hoàn qua API, chưa có yêu cầu đang chờ)
+     */
+    returnRequestable?: boolean;
+    returnFeeActual?: Money;
 };
 
 /**
@@ -14608,6 +14617,39 @@ export type CancelShipmentResponses = {
 };
 
 export type CancelShipmentResponse = CancelShipmentResponses[keyof CancelShipmentResponses];
+
+export type RequestShipmentReturnData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/shipments/{id}/return-request';
+};
+
+export type RequestShipmentReturnErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RequestShipmentReturnError = RequestShipmentReturnErrors[keyof RequestShipmentReturnErrors];
+
+export type RequestShipmentReturnResponses = {
+    /**
+     * requestShipmentReturn
+     */
+    200: Shipment;
+};
+
+export type RequestShipmentReturnResponse = RequestShipmentReturnResponses[keyof RequestShipmentReturnResponses];
 
 export type SyncShipmentData = {
     body?: never;

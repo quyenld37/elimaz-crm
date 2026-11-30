@@ -219,6 +219,11 @@ func (c *Client) UpdateAddress(ctx context.Context, _ fulfillment.Account, track
 	return fulfillment.UpdateResult(r.Result), nil
 }
 
+// ReturnToSender trả ErrNotSupported: hãng giả không có API hoàn hàng (Capabilities.ReturnToSender false).
+func (*Client) ReturnToSender(context.Context, fulfillment.Account, string) (fulfillment.UpdateResult, error) {
+	return "", fulfillment.ErrNotSupported
+}
+
 // Redeliver gọi POST /v1/parcels/{tracking}/redeliver.
 func (c *Client) Redeliver(ctx context.Context, _ fulfillment.Account, tracking, note string) (fulfillment.UpdateResult, error) {
 	var r resultReply

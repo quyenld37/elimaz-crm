@@ -144,12 +144,12 @@ func carrierErr(t *testing.T, what string, err error, class fulfillment.ErrorCla
 	}
 }
 
-// hanoiToHCM là đơn mẫu Hà Nội → TP. Hồ Chí Minh, 900 g, COD 630.000.
+// hanoiToHCM là đơn mẫu Hà Nội → TP. Hồ Chí Minh, 900 g, COD 630.000, giá trị khai 630.000 (màn gửi hàng điền sẵn tổng đơn).
 func hanoiToHCM(e *env) fulfillment.QuoteInput {
 	return fulfillment.QuoteInput{
 		From:   e.acc.Pickup,
 		To:     fulfillment.Address{Name: "Khách Thử", Phone: "0987654321", Line: "5 Lê Lợi", ProvinceCode: "79", WardCode: "26734"},
-		Parcel: fulfillment.Parcel{WeightGrams: 900, LengthCm: 20, WidthCm: 15, HeightCm: 8, ItemCount: 1},
+		Parcel: fulfillment.Parcel{WeightGrams: 900, LengthCm: 20, WidthCm: 15, HeightCm: 8, ItemCount: 1, DeclaredValue: 630000},
 		COD:    630000, Options: fulfillment.Options{Payer: "shop"},
 	}
 }
@@ -270,7 +270,7 @@ func TestQuoteSample(t *testing.T) {
 	if o.Fulfil["cod_collection"] != 1.0 || o.Fulfil["cod_amount"] != 630000.0 || o.Fulfil["high_value_processing_collection"] != 1.0 {
 		t.Errorf("fulfillment_info = %v", o.Fulfil)
 	}
-	// Không khai giá trị → bảo hiểm theo COD (QĐ-129-5); khối lượng kg từ gam.
+	// Bảo hiểm theo giá trị khai của kiện (QĐ-618-2); khối lượng kg từ gam.
 	if o.Parcel["parcel_weight"] != 0.9 || o.Parcel["express_insured_value"] != 630000.0 || o.BaseInfo["service_type"] != 1.0 {
 		t.Errorf("parcel_info = %v base = %v", o.Parcel, o.BaseInfo)
 	}
@@ -286,16 +286,45 @@ func TestQuoteSample(t *testing.T) {
 		o.Vas["collect_fee_amount"] != 30000.0 || !slices.Equal(toStrings(o.Vas["vas_types"]), []string{"1"}) {
 		t.Errorf("tùy chọn: parcel %v fulfil %v vas %v", o.Parcel, o.Fulfil, o.Vas)
 	}
-	in.Options.Inspection = "view"
-	if _, err := e.ad.Quote(ctx(t), e.acc, in); err != nil {
-		t.Fatal(err)
-	}
-	if o = lastBody(t, e, carriertest.OpQuote).Orders[0]; o.Fulfil["allow_mutual_check"] != 1.0 || o.Fulfil["allow_try_on"] != nil {
-		t.Errorf("xem hàng: %v", o.Fulfil)
+	if _, sent := o.Fulfil["allow_mutual_check"]; sent {
+		t.Errorf("allow_mutual_check không được gửi (QĐ-618-1): %v", o.Fulfil)
 	}
 	in.Service = "2"
 	_, err = e.ad.Quote(ctx(t), e.acc, in)
 	carrierErr(t, "dịch vụ lạ", err, fulfillment.ClassRejected, "spx_service")
+}
+
+// Cho xem hàng: tài liệu chỉ có "allow mutual check" (không nói là cho xem) → không hỗ trợ, chặn trước mạng cả báo phí
+// và tạo (QĐ-618-1); không khai giá trị hàng (0, âm) → chặn, không khai 0, không lấy COD (QĐ-618-2).
+func TestOptionsRejectedBeforeNetwork(t *testing.T) {
+	e := newEnv(t)
+	in := hanoiToHCM(e)
+	in.Options.Inspection = "view"
+	_, err := e.ad.Quote(ctx(t), e.acc, in)
+	carrierErr(t, "cho xem hàng", err, fulfillment.ClassRejected, "spx_inspection_view")
+	if err == nil || !strings.Contains(err.Error(), "cho thử hàng") {
+		t.Errorf("lỗi cho xem hàng phải nói rõ: %v", err)
+	}
+	cr := createReq(e, "E261130VIEW01")
+	cr.Options.Inspection = "view"
+	_, err = e.ad.CreateShipment(ctx(t), e.acc, cr)
+	carrierErr(t, "tạo, cho xem hàng", err, fulfillment.ClassRejected, "spx_inspection_view")
+	in.Options.Inspection = ""
+	for _, v := range []int64{0, -1} {
+		in.Parcel.DeclaredValue = v
+		_, err = e.ad.Quote(ctx(t), e.acc, in)
+		carrierErr(t, "không khai giá trị", err, fulfillment.ClassRejected, "spx_declared_value_required")
+		if err == nil || !strings.Contains(err.Error(), "giá trị") {
+			t.Errorf("lỗi không khai giá trị phải nói rõ: %v", err)
+		}
+	}
+	cr = createReq(e, "E261130DECL01")
+	cr.Parcel.DeclaredValue = 0
+	_, err = e.ad.CreateShipment(ctx(t), e.acc, cr)
+	carrierErr(t, "tạo, không khai giá trị (có COD)", err, fulfillment.ClassRejected, "spx_declared_value_required")
+	if n := e.srv.Calls(carriertest.OpQuote) + e.srv.Calls(carriertest.OpCreate) + e.srv.Calls(spxtest.OpPickup); n != 0 {
+		t.Errorf("ca bị chặn vẫn gọi mạng %d lần", n)
+	}
 }
 
 func toStrings(v any) []string {

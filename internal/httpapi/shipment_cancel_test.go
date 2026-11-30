@@ -33,8 +33,15 @@ const cancelUser = "huy-van-don@elimaz.test"
 // có gửi và xem).
 func newShipCancelAPIEnv(t *testing.T) *shipAPIEnv {
 	t.Helper()
+	return newCarrierAPIEnv(t, func(m *memCarrier) fulfillment.CarrierAdapter { return cancelMemCarrier{m} })
+}
+
+// newCarrierAPIEnv: như newShipCancelAPIEnv với hãng giả do wrap dựng quanh memCarrier của env (Task 622: hãng hoàn
+// hàng được).
+func newCarrierAPIEnv(t *testing.T, wrap func(*memCarrier) fulfillment.CarrierAdapter) *shipAPIEnv {
+	t.Helper()
 	e := newShipAPIEnv(t)
-	reg, err := fulfillment.NewRegistry(cancelMemCarrier{e.carrier})
+	reg, err := fulfillment.NewRegistry(wrap(e.carrier))
 	if err != nil {
 		t.Fatal(err)
 	}

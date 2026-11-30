@@ -135,3 +135,17 @@ export function cancelledText(kind: string | undefined): string {
   const k = kind ?? "";
   return Object.hasOwn(CANCEL_KIND_TEXT, k) ? `Đã hủy (${CANCEL_KIND_TEXT[k] ?? k})` : "Đã hủy";
 }
+
+/** Băng yêu cầu hoàn (Task 622, "Khách hủy — yêu cầu hoàn"); null: chưa yêu cầu. */
+export function returnRequestText(r: Shipment["returnRequest"]): { text: string; err: boolean } | null {
+  switch (r) {
+    case "pending":
+      return { text: "Đã gửi yêu cầu hoàn — đang chờ hãng trả lời.", err: false };
+    case "accepted":
+      return { text: "Hãng đã nhận yêu cầu hoàn — chờ hãng chuyển hoàn, kho nhận hàng khi hàng về.", err: false };
+    case "failed":
+      return { text: 'Hãng không nhận yêu cầu hoàn — xem mã lỗi ở "Cần xem", gọi hãng hoặc yêu cầu lại.', err: true };
+    default:
+      return null;
+  }
+}

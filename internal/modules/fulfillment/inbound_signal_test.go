@@ -208,3 +208,42 @@ func TestCreateShipment_SendsRouteKey(t *testing.T) {
 		t.Fatalf("Account gửi hãng = %+v, muốn RouteKey %q", got, want)
 	}
 }
+
+// Task 622 (620, QĐ-620-1): tín hiệu mang phiếu hãng đang xem xét → việc Cần xem carrier_ticket (một việc dù giao hai
+// lần, vận đơn cần xem lại, trạng thái không đổi) và vẫn một lệnh tra; phiếu đã giải quyết (3) hay hủy (4) → chỉ lệnh
+// tra, không việc.
+func TestSignal_CarrierTicket(t *testing.T) {
+	t.Parallel()
+	e := newShipEnv(t)
+	_, _, s := e.shipped(1)
+	count := func() int {
+		return e.count(`SELECT count(*) FROM fulfillment.shipment_anomalies WHERE shipment_id = $1
+			AND kind = 'carrier_ticket' AND status = 'open'`, s.ID)
+	}
+	send := func(ev string, tk *fulfillment.CarrierTicket) {
+		t.Helper()
+		sig := fulfillment.Signal{RouteKey: e.routeKey(e.account), EventKey: e.accountRef + "/" + ev, TrackingCode: s.TrackingCode}
+		if tk != nil {
+			sig.Ticket = tk
+		}
+		if err := e.trySignal(sig, nil); err != nil {
+			t.Fatalf("tín hiệu %s: %v", ev, err)
+		}
+	}
+	send("t-closed", &fulfillment.CarrierTicket{ID: "ET1", Status: "3"})
+	send("t-cancelled", &fulfillment.CarrierTicket{ID: "ET1", Status: "4"})
+	if n := count(); n != 0 {
+		t.Fatalf("phiếu đã đóng mở %d việc", n)
+	}
+	send("t-open", &fulfillment.CarrierTicket{ID: "ET1", Status: "2", ReasonID: "34", Reason: "Delivery Once", PreRTS: true})
+	send("t-open-again", &fulfillment.CarrierTicket{ID: "ET1", Status: "2"})
+	if n := count(); n != 1 {
+		t.Fatalf("việc carrier_ticket = %d, muốn 1 (không mở trùng)", n)
+	}
+	if n := e.refreshJobs(s.ID); n != 4 {
+		t.Fatalf("lệnh tra = %d, muốn 4 (mỗi tín hiệu một lệnh)", n)
+	}
+	if got := e.shipment(s.ID); got.Status != s.Status {
+		t.Fatalf("trạng thái vận đơn đổi: %s", got.Status)
+	}
+}

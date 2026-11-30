@@ -87,3 +87,70 @@ func TestSplitSignals_Errors(t *testing.T) {
 		t.Fatal("thân không đọc được mà không lỗi")
 	}
 }
+
+// appCarrier là splitCarrier khai webhook theo ứng dụng (một URL /hooks/<hãng> cho cả app-id, như SPX).
+type appCarrier struct{ splitCarrier }
+
+func (appCarrier) AppWebhook() bool { return true }
+
+// offCarrier hiện thực AppWebhookAdapter nhưng trả false: coi như không khai.
+type offCarrier struct{ splitCarrier }
+
+func (offCarrier) AppWebhook() bool { return false }
+
+// SplitAppSignals (Task 619): hãng khai webhook theo ứng dụng và có khóa tuyến được chỉ → tách y như SplitSignals với
+// khóa đó (cùng Route, DedupeKey, payload); khai mà chưa chỉ khóa → ErrNoAppRoute; không khai (không hiện thực, hoặc
+// trả false) → ErrNoRouteKey như cũ.
+func TestSplitAppSignals(t *testing.T) {
+	t.Parallel()
+	raw := []byte(`{"any":"body"}`)
+	sigs := []fulfillment.WebhookSignal{{EventKey: "e1", TrackingCode: "SPX1"}, {EventKey: "e2"}}
+	app := appCarrier{splitCarrier{sigs: sigs}}
+	got, err := fulfillment.SplitAppSignals(app, raw, rkA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := fulfillment.SplitSignals(app, raw, rkA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Events) != 1 || got.Skipped["invalid"] != 1 || got.Events[0].DedupeKey != want.Events[0].DedupeKey ||
+		got.Events[0].Route != want.Events[0].Route || string(got.Events[0].Payload) != string(want.Events[0].Payload) {
+		t.Fatalf("SplitAppSignals = %+v, muốn như SplitSignals %+v", got, want)
+	}
+	if _, err := fulfillment.SplitAppSignals(app, raw, ""); !errors.Is(err, fulfillment.ErrNoAppRoute) {
+		t.Fatalf("khai mà chưa chỉ khóa = %v, muốn ErrNoAppRoute", err)
+	}
+	for name, a := range map[string]fulfillment.CarrierAdapter{
+		"không hiện thực": splitCarrier{sigs: sigs}, "trả false": offCarrier{splitCarrier{sigs: sigs}},
+	} {
+		if _, err := fulfillment.SplitAppSignals(a, raw, rkA); !errors.Is(err, fulfillment.ErrNoRouteKey) {
+			t.Errorf("%s: = %v, muốn ErrNoRouteKey", name, err)
+		}
+	}
+	if !fulfillment.IsAppWebhook(app) || fulfillment.IsAppWebhook(offCarrier{}) || fulfillment.IsAppWebhook(splitCarrier{}) {
+		t.Fatal("IsAppWebhook sai")
+	}
+}
+
+// Task 622 (620): tín hiệu có Skip (SPX 4.2, 4.3) không thành sự kiện, đếm vào Skipped; tín hiệu có phiếu mang ticket
+// trong payload, tín hiệu thường thì không.
+func TestSplitSignals_SkipAndTicket(t *testing.T) {
+	t.Parallel()
+	a := splitCarrier{sigs: []fulfillment.WebhookSignal{
+		{Skip: "order_create_progress"},
+		{EventKey: "e1", TrackingCode: "FK1"},
+		{EventKey: "e2", TrackingCode: "FK2", Ticket: fulfillment.CarrierTicket{ID: "ET1", Status: "2", PreRTS: true}},
+	}}
+	res, err := fulfillment.SplitSignals(a, []byte(`{}`), rkA)
+	if err != nil || len(res.Events) != 2 || res.Skipped["order_create_progress"] != 1 {
+		t.Fatalf("Split = %+v %v", res, err)
+	}
+	var s1, s2 fulfillment.Signal
+	if json.Unmarshal(res.Events[0].Payload, &s1) != nil || json.Unmarshal(res.Events[1].Payload, &s2) != nil {
+		t.Fatal("payload không đọc được")
+	}
+	if s1.Ticket != nil || s2.Ticket == nil || *s2.Ticket != (fulfillment.CarrierTicket{ID: "ET1", Status: "2", PreRTS: true}) {
+		t.Fatalf("ticket = %+v, %+v", s1.Ticket, s2.Ticket)
+	}
+}

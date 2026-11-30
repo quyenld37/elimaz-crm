@@ -265,6 +265,53 @@ const manualChange = (p: Partial<AddressChange> = {}): AddressChange => ({
   ...p,
 });
 
+describe("Khách hủy — yêu cầu hoàn (Task 622, CS-30/11-1 mục h)", () => {
+  const BTN = "Khách hủy — yêu cầu hoàn";
+
+  it("máy chủ báo returnRequestable: bấm → hộp xác nhận → POST requestShipmentReturn có khóa chống trùng", async () => {
+    fake.replies.push({ status: 200, body: shipment({ status: "shipping", returnRequest: "pending" }) });
+    renderPanel(sent({ returnRequestable: true }));
+    fireEvent.click(await within(panel()).findByRole("button", { name: BTN }));
+    const d = screen.getByRole("dialog", { name: "Khách hủy — yêu cầu hoàn 1234567890123" });
+    expect(d.textContent).toContain("đơn chỉ đóng khi hàng về kho");
+    fireEvent.click(within(d).getByRole("button", { name: "Gửi yêu cầu hoàn" }));
+    await waitFor(() => {
+      expect(writesTo(`/shipments/${SH1}/return-request`)).toHaveLength(1);
+    });
+    const w = writesTo(`/shipments/${SH1}/return-request`)[0];
+    expect(w?.method).toBe("POST");
+    expect(w?.key).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
+  it("không returnRequestable (chờ thu gom, hãng không hoàn qua API, đã có yêu cầu): không có nút", async () => {
+    renderPanel(sent({ returnRequestable: false }));
+    await within(panel()).findByText("1234567890123");
+    expect(within(panel()).queryByRole("button", { name: BTN })).toBeNull();
+  });
+
+  it("thiếu fulfillment.cancel ở kho: nút mờ kèm lý do", async () => {
+    const o = sent({ returnRequestable: true });
+    fake.grants = grantsAt(WH, ...SENDER, "fulfillment.print");
+    renderPanel(o);
+    const b = await within(panel()).findByRole("button", { name: BTN });
+    expect((b as HTMLButtonElement).disabled).toBe(true);
+    expect(panel().textContent).toContain("Bạn không có quyền hủy vận đơn ở kho của đơn này");
+  });
+
+  it.each([
+    ["accepted", "Hãng đã nhận yêu cầu hoàn"],
+    ["pending", "Đã gửi yêu cầu hoàn — đang chờ hãng trả lời."],
+    ["failed", "Hãng không nhận yêu cầu hoàn"],
+  ] as const)("băng yêu cầu hoàn %s", async (r, text) => {
+    renderPanel(sent({ returnRequest: r, returnRequestable: r === "failed" }));
+    await within(panel()).findByText("1234567890123");
+    expect(panel().textContent).toContain(text);
+  });
+});
+
 describe("Đổi địa chỉ sau khi gửi (DH15, HV13)", () => {
   it("gửi yêu cầu: địa chỉ mới, tỉnh, xã; người nhận, SĐT giữ như đơn; hãng không sửa qua API → khung xác nhận tay", async () => {
     fake.adminUnits = [

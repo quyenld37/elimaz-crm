@@ -784,7 +784,8 @@ trường thử của hãng (tích hợp tạm dừng, CS-21/11-1; production h�
 | `stock-shortage:<phiên kiểm>` | Kiểm kho thấy mã hàng thiếu so với phần đang giữ (M1/M7) | Như mục kiểm kho; vận đơn của mã đó có thể kẹt ở `stock-short`. |
 
 Lệnh ra ngoài của M3 (`fulfillment.create_shipment`, `command.shipment.cancel`, `command.shipment.update_address`,
-`command.shipment.redeliver`, `fulfillment.refresh_status`, `command.carrier.locations`) dùng chung `in-doubt:<kind>`, `dead:<kind>`
+`command.shipment.redeliver`, `command.shipment.return` (Task 622; dead/in_doubt đã tự ghi "Cần xem" `return_request_failed`),
+`fulfillment.refresh_status`, `command.carrier.locations`) dùng chung `in-doubt:<kind>`, `dead:<kind>`
 của M0.
 
 ### Tự gửi hãng: cảnh báo, nút tắt (Task 580–584)
@@ -855,6 +856,19 @@ Mỗi tài khoản có URL riêng `https://hooks.<miền>/hooks/<hãng>/<route_k
 tín hiệu: CRM tra lại bằng API có xác thực, nên URL lộ không cho ai đổi trạng thái; URL không có `route_key` hay
 `route_key` lạ bị từ chối. Hãng không gửi webhook vẫn chạy: CRM tra định kỳ mỗi 10 phút (≤ 200 vận đơn/tài khoản/lượt).
 **Chờ server thử của hệ mới** cho bước đăng ký thật (CS-21/11-1).
+
+**Hãng gắn một URL cho cả ứng dụng** (Task 619; SPX: URL gắn vào app-id khi cấp, không có API đăng ký): hãng đưa URL
+`https://hooks.<miền>/hooks/<hãng>` (không `route_key`). Đặt cho `worker` biến `CARRIER_<HÃNG>_APP_ROUTE_KEY` = đuôi 32
+ký tự của URL webhook của **một** tài khoản hãng nhận gói đó (vd. `CARRIER_SPX_APP_ROUTE_KEY`), cho `ingest` biến
+`CARRIER_<HÃNG>_WEBHOOK_SECRET` như thường (SPX: để trống — mặc định là `SPX_APP_SECRET`; đặt khác giá trị đó thì
+tiến trình không khởi động, QĐ-130-1). Gói ở `/hooks/<hãng>` đi về đúng tài khoản đó (và tenant của nó); mã vận đơn
+không thuộc tài khoản đó ghi "ngoài hệ thống". Chưa đặt biến: ingest vẫn nhận và lưu, việc tách `webhook.split` thành
+`dead` (cảnh báo `dead:webhook.split`; `last_error` chỉ ghi "thân không đọc được" vì không chép lỗi tách — bản nhận của
+hãng đó có `route_key` NULL là dấu hiệu thiếu biến) — đặt biến, khởi động lại `worker`;
+gói mới đi bình thường. Gói đã dead không có công cụ chạy lại (việc tách không thuộc tenant nào, API retry chỉ cho việc
+có tenant) nhưng không mất trạng thái: vận đơn vẫn được tra định kỳ 10 phút. Chỉ áp dụng cho hãng mà adapter khai
+webhook theo ứng dụng; hãng khác gửi tới `/hooks/<hãng>` vẫn bị bỏ (việc tách dead).
+**Chờ server thử của hệ mới** để chạy thật.
 
 ### Khi hãng ngừng API
 

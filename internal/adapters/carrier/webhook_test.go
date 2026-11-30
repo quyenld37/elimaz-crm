@@ -41,7 +41,21 @@ type hookEnv struct {
 	worker *queue.Worker
 }
 
-func newHookEnv(t *testing.T) *hookEnv {
+// appClient là hãng giả khai webhook theo ứng dụng (một URL /hooks/fake cho cả app, như SPX; Task 619).
+type appClient struct{ *fake.Client }
+
+func (appClient) AppWebhook() bool { return true }
+
+// hookOpts chọn kiểu nguồn của hookEnv: app = hãng khai webhook theo ứng dụng; appRoute = khóa tuyến worker đọc từ
+// CARRIER_<KEY>_APP_ROUTE_KEY (nil: khóa tuyến của tài khoản tenant A; trả "" = chưa đặt biến).
+type hookOpts struct {
+	app      bool
+	appRoute func(rkA string) string
+}
+
+func newHookEnv(t *testing.T) *hookEnv { t.Helper(); return newHookEnvWith(t, hookOpts{}) }
+
+func newHookEnvWith(t *testing.T, o hookOpts) *hookEnv {
 	t.Helper()
 	staff := testkit.OpenStaff(t)
 	tenant := staff.Tenant(t, "A")
@@ -54,9 +68,19 @@ func newHookEnv(t *testing.T) *hookEnv {
 		e.rk, err = fulfillment.EnsureAccountRoute(t.Context(), tx, e.shop.Account)
 		return err //nolint:wrapcheck // test
 	})
-	client := fake.NewClient("http://127.0.0.1:1", hookSecret, nil)
+	var client fulfillment.CarrierAdapter = fake.NewClient("http://127.0.0.1:1", hookSecret, nil)
+	ingestSrc := carrier.WebhookSource(client, hookSecret)
+	appRoute := func(string) string { return "" }
+	if o.app {
+		client = appClient{fake.NewClient("http://127.0.0.1:1", hookSecret, nil)}
+		ingestSrc = carrier.AppWebhookSource(client, hookSecret, "") // ingest không cần khóa: chỉ kiểm chữ ký, lưu
+		appRoute = func(string) string { return e.rk }
+		if o.appRoute != nil {
+			appRoute = func(string) string { return o.appRoute(e.rk) }
+		}
+	}
 	in, err := webhooks.NewIngest(webhooks.IngestOptions{
-		Role: "ingest", DB: e.staff.App, Sources: []webhooks.Source{carrier.WebhookSource(client, hookSecret)},
+		Role: "ingest", DB: e.staff.App, Sources: []webhooks.Source{ingestSrc},
 		Spool: &webhooks.Spool{Dir: t.TempDir()}, Lockout: webhooks.NewLockout(webhooks.LockoutOptions{}),
 		Metrics: e.reg, Logger: slog.New(slog.DiscardHandler),
 	})
@@ -72,7 +96,7 @@ func newHookEnv(t *testing.T) *hookEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sources := carrier.WebhookSources([]fulfillment.CarrierAdapter{client}, func(string) string { return "" })
+	sources := carrier.WebhookSources([]fulfillment.CarrierAdapter{client}, func(string) string { return "" }, appRoute)
 	split, splitErr := webhooks.NewSplitHandler(webhooks.SplitOptions{Sources: sources, Metrics: e.reg})
 	mod := fulfillment.New(fulfillment.Deps{DB: e.staff.App, Queue: queue.NewQueue(), Carriers: reg, Metrics: e.reg})
 	inbound, inboundErr := webhooks.InboundJobHandlers(sources, mod.InboundHandlers())
@@ -145,6 +169,17 @@ func (e *hookEnv) post(path, key string, ev fake.Event) int {
 	return status
 }
 
+// rejectsBadSignature: gói ký sai gửi tới path (tương đối /hooks/fake) → 401, không bản nhận nào được lưu.
+func (e *hookEnv) rejectsBadSignature(path string) {
+	e.t.Helper()
+	if s := e.post(path, "sai-khoa-sai-khoa-sai-khoa-sai-khoa", event("e-bad", "FK0001", "delivered", 0)); s != http.StatusUnauthorized {
+		e.t.Fatalf("chữ ký sai = %d, muốn 401", s)
+	}
+	if n := e.staff.Count(e.t, "SELECT count(*) FROM platform.webhook_deliveries"); n != 0 {
+		e.t.Fatalf("bản nhận = %d sau chữ ký sai", n)
+	}
+}
+
 func (e *hookEnv) drain() {
 	e.t.Helper()
 	testkit.DrainDue(e.t, e.staff.Owner, e.worker)
@@ -183,12 +218,7 @@ func TestWebhookRouted_SignalOnly(t *testing.T) {
 	v1 := e.shipment("FK0001")
 	before := e.status(v1.ID)
 
-	if s := e.post("/"+e.rk, "sai-khoa-sai-khoa-sai-khoa-sai-khoa", event("e-bad", "FK0001", "delivered", 0)); s != http.StatusUnauthorized {
-		t.Fatalf("chữ ký sai = %d, muốn 401", s)
-	}
-	if n := e.staff.Count(t, "SELECT count(*) FROM platform.webhook_deliveries"); n != 0 {
-		t.Fatalf("bản nhận = %d sau chữ ký sai", n)
-	}
+	e.rejectsBadSignature("/" + e.rk)
 	for i := range 3 {
 		if s := e.post("/"+e.rk, hookSecret, event("e1", "FK0001", "delivered", i)); s != http.StatusOK {
 			t.Fatalf("POST %d = %d", i, s)

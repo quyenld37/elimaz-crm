@@ -68,3 +68,39 @@ func TestLoadSPXInvalid(t *testing.T) {
 		}
 	}
 }
+
+// Bí mật webhook SPX (QĐ-130-1): SPX ký webhook bằng app-secret của ứng dụng (4.1), nên ở ingest
+// CarrierWebhookSecrets["spx"] mặc định là SPX_APP_SECRET (kể cả khi ngắn hơn 32 ký tự: khóa do SPX cấp);
+// CARRIER_SPX_WEBHOOK_SECRET đặt trùng thì nhận, đặt khác → lỗi khởi động nêu tên biến, không in bí mật (khác thì
+// mọi webhook bị từ chối). SPX chưa cấu hình → như cũ. Vai trò khác không đọc.
+func TestLoadSPXWebhookSecret(t *testing.T) {
+	const secret = "spx-app-secret-khong-duoc-log-0123456789"
+	spx := func(m map[string]string) map[string]string {
+		return with(m, "SPX_APP_ID", "100123", "SPX_APP_SECRET", secret, "SPX_BASE_URL", "https://test-stable.spx.vn/")
+	}
+	cfg, err := config.Load(config.RoleIngest, env(spx(ingestEnv())))
+	if err != nil || string(cfg.CarrierWebhookSecrets["spx"]) != secret {
+		t.Fatalf("mặc định: %v", err)
+	}
+	short := with(ingestEnv(), "SPX_APP_ID", "1", "SPX_APP_SECRET", "H25HY53GO4BA2GQ", "SPX_BASE_URL", "https://spx.vn/")
+	if cfg, err = config.Load(config.RoleIngest, env(short)); err != nil || string(cfg.CarrierWebhookSecrets["spx"]) != "H25HY53GO4BA2GQ" {
+		t.Fatalf("app-secret ngắn: %v", err)
+	}
+	if cfg, err = config.Load(config.RoleIngest, env(with(spx(ingestEnv()), "CARRIER_SPX_WEBHOOK_SECRET", secret))); err != nil ||
+		string(cfg.CarrierWebhookSecrets["spx"]) != secret {
+		t.Fatalf("đặt trùng: %v", err)
+	}
+	_, err = config.Load(config.RoleIngest, env(with(spx(ingestEnv()), "CARRIER_SPX_WEBHOOK_SECRET", strings.Repeat("khac", 10))))
+	if err == nil || !strings.Contains(err.Error(), "CARRIER_SPX_WEBHOOK_SECRET") || strings.Contains(err.Error(), secret) {
+		t.Fatalf("đặt khác: %v", err)
+	}
+	if cfg, err = config.Load(config.RoleIngest, env(ingestEnv())); err != nil || len(cfg.CarrierWebhookSecrets) != 0 {
+		t.Fatalf("chưa cấu hình SPX: %v %v", cfg.CarrierWebhookSecrets, err)
+	}
+	if cfg, err = config.Load(config.RoleWorker, env(spx(workerEnv()))); err != nil || cfg.CarrierWebhookSecrets != nil {
+		t.Fatalf("worker: %v %v", cfg.CarrierWebhookSecrets, err)
+	}
+	if s := cfg.LogValue().String(); strings.Contains(s, secret) {
+		t.Fatal("LogValue lộ app-secret")
+	}
+}

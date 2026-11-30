@@ -28,10 +28,11 @@ type envelope struct {
 	Data    json.RawMessage `json:"data"`
 }
 
-// failItem là một dòng fail_list của API lô (2.1, 1.2, 1.3).
+// failItem là một dòng fail_list của API lô (2.1, 1.2, 1.3 theo order_id; 1.3, 1.4, 1.5, 2.2 theo tracking_no).
 type failItem struct {
-	RetCode int    `json:"ret_code"`
-	OrderID string `json:"order_id"`
+	RetCode    int    `json:"ret_code"`
+	OrderID    string `json:"order_id"`
+	TrackingNo string `json:"tracking_no"`
 }
 
 // sign là check-sign của Guide "API authentication guide": hex(HMAC-SHA256(app-secret,

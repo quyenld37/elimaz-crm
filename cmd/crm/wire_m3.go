@@ -83,8 +83,11 @@ func wireM3(role config.Role, cfg config.Config, d m3Deps) (m3Parts, error) {
 		Cleanups:  background.Collect(ful.Cleanups(), csh.Cleanups()),
 	}
 	// Nguồn webhook theo hãng (Task M3-10): /hooks/<hãng>/<route_key> của mọi hãng khai Capabilities().Webhook, cùng tập
-	// với handler vào của fulfillment.
-	p.Sources = append(p.Sources, carrier.WebhookSources(adapters, func(key string) string { return webhookSecret(role, cfg, key) })...)
+	// với handler vào của fulfillment; hãng khai webhook theo ứng dụng nhận thêm /hooks/<hãng> về tài khoản do
+	// CARRIER_<KEY>_APP_ROUTE_KEY chỉ (Task 619, chỉ worker đọc).
+	p.Sources = append(p.Sources, carrier.WebhookSources(adapters,
+		func(key string) string { return webhookSecret(role, cfg, key) },
+		func(key string) string { return cfg.CarrierAppRouteKeys[key] })...)
 	// Lệnh sửa địa chỉ ở hãng (Task M3-17): cần hàm ghi audit (fulfillment không nhập identity); không có adapter → nil.
 	addr, err := ful.AddressCommand(httpapi.RecordFulfillmentAudit)
 	if err != nil {

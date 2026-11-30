@@ -284,7 +284,7 @@ func (q *Queries) SetAddressChangeStatus(ctx context.Context, arg SetAddressChan
 
 const setShipmentShipTo = `-- name: SetShipmentShipTo :exec
 UPDATE fulfillment.shipments
-SET ship_to = $1, updated_at = now()
+SET ship_to = $1, label_printed_at = NULL, updated_at = now()
 WHERE id = $2
 `
 
@@ -294,6 +294,8 @@ type SetShipmentShipToParams struct {
 }
 
 // Địa chỉ giao của vận đơn (đã khóa) sau khi hãng nhận đổi địa chỉ; không đổi version (không phải trường nhân viên sửa).
+// Nhãn đã in mang địa chỉ cũ (SPX 1.11: "The AWB will need to be reprinted after order update", Task 622) → bỏ mốc
+// đã in: vận đơn về "Chưa in" ở màn kho để in lại.
 func (q *Queries) SetShipmentShipTo(ctx context.Context, arg SetShipmentShipToParams) error {
 	_, err := q.db.Exec(ctx, setShipmentShipTo, arg.ShipTo, arg.ID)
 	return err

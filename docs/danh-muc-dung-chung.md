@@ -248,6 +248,8 @@ type Config struct {
 
 	SPX SPXConfig
 
+	CarrierAppRouteKeys map[string]string
+
 	BackupExpected    bool
 	DBDiskBudgetBytes int64
 	DBConnBudget      int

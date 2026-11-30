@@ -113,23 +113,26 @@ SET last_synced_at = $1,
     last_sync_error = NULL,
     stuck_since = NULL,
     fee_actual = COALESCE($2::bigint, fee_actual),
-    cod_collected_amount = COALESCE($3::bigint, cod_collected_amount),
+    return_fee_actual = COALESCE($3::bigint, return_fee_actual),
+    cod_collected_amount = COALESCE($4::bigint, cod_collected_amount),
     updated_at = now()
-WHERE id = $4
+WHERE id = $5
 `
 
 type FinishShipmentSyncParams struct {
-	SyncedAt     pgtype.Timestamptz
-	FeeActual    pgtype.Int8
-	CodCollected pgtype.Int8
-	ID           uuid.UUID
+	SyncedAt        pgtype.Timestamptz
+	FeeActual       pgtype.Int8
+	ReturnFeeActual pgtype.Int8
+	CodCollected    pgtype.Int8
+	ID              uuid.UUID
 }
 
-// Cuối một lần áp kết quả tra: mốc đồng bộ, xóa lỗi đồng bộ và dấu kẹt; phí thật, tiền COD hãng báo khi có.
+// Cuối một lần áp kết quả tra: mốc đồng bộ, xóa lỗi đồng bộ và dấu kẹt; phí thật, phí hoàn, tiền COD hãng báo khi có.
 func (q *Queries) FinishShipmentSync(ctx context.Context, arg FinishShipmentSyncParams) error {
 	_, err := q.db.Exec(ctx, finishShipmentSync,
 		arg.SyncedAt,
 		arg.FeeActual,
+		arg.ReturnFeeActual,
 		arg.CodCollected,
 		arg.ID,
 	)

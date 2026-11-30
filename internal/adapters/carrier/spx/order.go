@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -105,7 +106,6 @@ type fulfillmentInfo struct {
 	CollectType   int    `json:"collect_type"`
 	PickupTime    *int64 `json:"pickup_time,omitempty"`
 	PickupRangeID *int64 `json:"pickup_time_range_id,omitempty"`
-	MutualCheck   int    `json:"allow_mutual_check,omitempty"`
 	TryOn         int    `json:"allow_try_on,omitempty"`
 }
 
@@ -151,15 +151,17 @@ type shipment struct {
 }
 
 // newOrder kiểm giới hạn VN và dựng một đơn (chưa có người gửi, người nhận, khung lấy hàng): địa chỉ 2 cấp (version
-// 2), bảo hiểm bắt buộc của VN (high_value_processing_collection = 1, express_insured_value = giá trị khai hay COD,
-// QĐ-129-5), tùy chọn xem/thử hàng, phí khi không nhận.
+// 2), bảo hiểm bắt buộc của VN (high_value_processing_collection = 1, express_insured_value = giá trị khai của kiện;
+// không khai → từ chối, không khai 0, không lấy COD: QĐ-618-2), cho thử hàng (allow_try_on; "view" không hỗ trợ:
+// QĐ-618-1), phí khi không nhận (vas_types "1"; SPX không bảo đảm thu đủ).
 func newOrder(acc fulfillment.Account, s shipment) (order, error) {
 	if s.service != "" && s.service != serviceCode {
 		return order{}, rejected(codeService, "chỉ có dịch vụ tiêu chuẩn (mã 1)")
 	}
 	insured := s.parcel.DeclaredValue
 	if insured <= 0 {
-		insured = s.cod
+		return order{}, rejected(codeDeclaredValue,
+			"SPX bắt buộc khai giá trị hàng để bảo hiểm: nhập giá trị khai của kiện (thường là tổng tiền đơn)")
 	}
 	if err := checkParcel(s.parcel, s.cod, insured); err != nil {
 		return order{}, err
@@ -177,7 +179,7 @@ func newOrder(acc fulfillment.Account, s shipment) (order, error) {
 		DeliverInfo: deliverInfo{State: r.toState, City: r.toCity, Version: addressVersion},
 		ParcelInfo: parcelInfo{
 			Weight: weightKg(s.parcel.WeightGrams), Length: s.parcel.LengthCm, Width: s.parcel.WidthCm,
-			Height: s.parcel.HeightCm, ItemQuantity: s.parcel.ItemCount, InsuredValue: max(insured, 0),
+			Height: s.parcel.HeightCm, ItemQuantity: s.parcel.ItemCount, InsuredValue: insured,
 		},
 	}
 	if s.cod > 0 {
@@ -189,9 +191,10 @@ func newOrder(acc fulfillment.Account, s shipment) (order, error) {
 	switch s.options.Inspection {
 	case inspectionTry:
 		o.Fulfillment.TryOn = 1
-	case inspectionView:
-		o.Fulfillment.MutualCheck = 1
 	case "", inspectionNone:
+	case inspectionView:
+		return order{}, rejected(codeInspectionView,
+			"SPX không có tùy chọn cho xem hàng, chỉ có cho thử hàng: chọn \"cho thử\" hoặc \"không cho xem\"")
 	default:
 		return order{}, rejected("spx_inspection", "tùy chọn xem hàng không hợp lệ")
 	}
@@ -215,7 +218,7 @@ func checkParcel(p fulfillment.Parcel, cod, insured int64) error {
 	case cod < 0 || cod > maxCOD:
 		return rejected(codeCOD, "tiền thu hộ tối đa 20.000.000 đ")
 	case insured >= maxInsured:
-		return rejected(codeInsured, "giá trị khai bảo hiểm (giá trị khai của kiện, không khai thì lấy tiền thu hộ) phải dưới 20.000.000 đ")
+		return rejected(codeInsured, "giá trị khai bảo hiểm (giá trị khai của kiện) phải dưới 20.000.000 đ")
 	}
 	return nil
 }
@@ -268,12 +271,15 @@ func money(n json.Number) (int64, bool) {
 
 // findFail trả dòng fail_list của order_id id (hay dòng duy nhất khi hãng không ghi order_id).
 func findFail(fs []failItem, id string) (failItem, bool) {
-	for _, f := range fs {
-		if f.OrderID == id {
-			return f, true
-		}
+	return failBy(fs, id, func(f failItem) string { return f.OrderID })
+}
+
+// failBy trả dòng fail_list có key(dòng) = id; không có mà fail_list chỉ một dòng không ghi mã → dòng đó.
+func failBy(fs []failItem, id string, key func(failItem) string) (failItem, bool) {
+	if i := slices.IndexFunc(fs, func(f failItem) bool { return key(f) == id }); i >= 0 {
+		return fs[i], true
 	}
-	if len(fs) == 1 && fs[0].OrderID == "" {
+	if len(fs) == 1 && key(fs[0]) == "" {
 		return fs[0], true
 	}
 	return failItem{}, false

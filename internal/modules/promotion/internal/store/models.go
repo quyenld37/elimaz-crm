@@ -1487,6 +1487,9 @@ type FulfillmentShipment struct {
 	NeedsReview               bool
 	LabelFileID               *uuid.UUID
 	LabelPrintedAt            pgtype.Timestamptz
+	ReturnRequest             pgtype.Text
+	ReturnRequestedAt         pgtype.Timestamptz
+	ReturnFeeActual           pgtype.Int8
 }
 
 type FulfillmentShipmentAnomaly struct {

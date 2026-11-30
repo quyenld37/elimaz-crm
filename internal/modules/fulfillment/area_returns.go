@@ -8,9 +8,15 @@ import (
 )
 
 // Vùng returns (kế hoạch M3, Task M3-23): nhận hàng hoàn của hãng về kho theo số lượng tốt, hỏng, thiếu. Kho nhận qua
-// receiveReturn của order (M2); vùng này chỉ có consumer đưa vận đơn sang returned (return_received.go).
+// receiveReturn của order (M2); vùng này có consumer đưa vận đơn sang returned (return_received.go) và lệnh yêu cầu hãng
+// hoàn hàng khi khách hủy sau khi hàng đã đi (return_request_command.go, Task 622; chỉ khi có adapter hãng).
 
-func (*Module) returnsHandlers() []commands.Handler       { return nil }
+func (m *Module) returnsHandlers() []commands.Handler {
+	if m.d.Carriers == nil || len(m.d.Carriers.Keys()) == 0 {
+		return nil
+	}
+	return []commands.Handler{NewReturnCommand(m.Service)}
+}
 func (*Module) returnsInbound() []webhooks.InboundHandler { return nil }
 func (*Module) returnsSources() []webhooks.Source         { return nil }
 func (m *Module) returnsConsumers() []events.Consumer {

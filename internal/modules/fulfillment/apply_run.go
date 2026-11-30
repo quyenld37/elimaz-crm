@@ -81,7 +81,8 @@ func (s *Service) ApplyTracking(ctx context.Context, tx pgx.Tx, in ApplyInput) (
 	}
 	if err := r.q.FinishShipmentSync(ctx, store.FinishShipmentSyncParams{
 		SyncedAt: pgtype.Timestamptz{Time: in.SyncedAt, Valid: true}, FeeActual: optInt8(in.Tracking.FeeActual),
-		CodCollected: optInt8(in.Tracking.CODCollected), ID: r.sh.ID,
+		ReturnFeeActual: optInt8(in.Tracking.ReturnFeeActual),
+		CodCollected:    optInt8(in.Tracking.CODCollected), ID: r.sh.ID,
 	}); err != nil {
 		return ApplyReport{}, fmt.Errorf("ghi mốc đồng bộ vận đơn: %w", err)
 	}

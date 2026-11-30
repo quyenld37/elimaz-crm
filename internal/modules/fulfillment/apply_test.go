@@ -336,7 +336,7 @@ func TestApply_BatchSortedByTime(t *testing.T) {
 	}
 }
 
-// Phí thật và tiền COD hãng báo được ghi; sync_error, stuck_since xóa.
+// Phí thật, phí hoàn (Task 622) và tiền COD hãng báo được ghi; sync_error, stuck_since xóa.
 func TestApply_FeeAndCODCollected(t *testing.T) {
 	t.Parallel()
 	e, _, _, _, s := newD1Shipment(t)
@@ -347,21 +347,25 @@ func TestApply_FeeAndCODCollected(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	fee, cod := int64(32000), int64(430000)
+	fee, cod, ret := int64(32000), int64(430000), int64(15000)
 	in := e.input(s.ID, ev("d", fulfillment.CanonDelivered, 15, 0))
-	in.Tracking.FeeActual, in.Tracking.CODCollected = &fee, &cod
+	in.Tracking.FeeActual, in.Tracking.CODCollected, in.Tracking.ReturnFeeActual = &fee, &cod, &ret
 	if _, err := e.tryApply(in); err != nil {
 		t.Fatal(err)
 	}
-	var gotFee, gotCOD *int64
+	var gotFee, gotCOD, gotRet *int64
 	var syncErr *string
 	var stuck *time.Time
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		return tx.QueryRow(t.Context(), `SELECT fee_actual, cod_collected_amount, last_sync_error, stuck_since
-			FROM fulfillment.shipments WHERE id = $1`, s.ID).Scan(&gotFee, &gotCOD, &syncErr, &stuck)
+		return tx.QueryRow(t.Context(), `SELECT fee_actual, cod_collected_amount, last_sync_error, stuck_since,
+			return_fee_actual FROM fulfillment.shipments WHERE id = $1`, s.ID).Scan(&gotFee, &gotCOD, &syncErr, &stuck, &gotRet)
 	})
-	if gotFee == nil || *gotFee != fee || gotCOD == nil || *gotCOD != cod || syncErr != nil || stuck != nil {
-		t.Fatalf("fee %v cod %v sync_error %v stuck %v", gotFee, gotCOD, syncErr, stuck)
+	if gotFee == nil || *gotFee != fee || gotCOD == nil || *gotCOD != cod || syncErr != nil || stuck != nil ||
+		gotRet == nil || *gotRet != ret {
+		t.Fatalf("fee %v cod %v sync_error %v stuck %v return_fee %v", gotFee, gotCOD, syncErr, stuck, gotRet)
+	}
+	if v := e.view(s.ID); v.ReturnFeeActual == nil || *v.ReturnFeeActual != ret {
+		t.Fatalf("ShipmentView.ReturnFeeActual = %v, muốn %d", v.ReturnFeeActual, ret)
 	}
 	var codCollected int64
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
