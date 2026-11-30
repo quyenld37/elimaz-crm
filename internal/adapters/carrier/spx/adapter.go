@@ -1,8 +1,9 @@
 // Package spx là adapter hãng SPX Express (khóa "spx") theo tài liệu SPX Open API (ghi ở docs/carriers/spx.md): mọi
 // lời gọi ký HMAC-SHA256 bằng app-id/app-secret của ứng dụng (cấu hình máy chủ), thân có user_id/user_secret của tài
 // khoản shop (Credentials); kiểm khóa (3.2), báo phí (2.1), tạo vận đơn (1.1 + 1.2, order_id = mã vận đơn CRM), tra
-// theo mã (1.3), địa giới từ tệp địa chỉ chuẩn (5.1 hay tệp trên đĩa), đổi mã trạng thái và mã lỗi (Task 129). Hủy,
-// hành trình, webhook, nhãn: Task 130 (giờ trả ErrNotSupported của fulfillment.Unsupported).
+// theo mã (1.3), địa giới từ tệp địa chỉ chuẩn (5.1 hay tệp trên đĩa), đổi mã trạng thái và mã lỗi (Task 129); sửa
+// thông tin giao (1.3 + 1.11), giao lại (1.12) (Task 618). Hủy, hành trình, webhook, nhãn: Task 130 (giờ trả
+// ErrNotSupported của fulfillment.Unsupported).
 //
 // Khi nào không dùng: không gọi từ module (cmd/crm nối qua internal/adapters/carrier, chỉ khi có SPX_APP_ID,
 // SPX_APP_SECRET, SPX_BASE_URL); test dùng máy chủ giả spx/spxtest, không bao giờ gọi hãng thật.
@@ -82,11 +83,14 @@ func cryptoRandom() int64 {
 func (*Adapter) Key() string { return Key }
 
 // Capabilities theo tài liệu (docs/carriers/spx.md) cho phần Task 129: báo phí, tạo vận đơn, tra theo mã của shop
-// (order_id_list của 1.3), địa giới (tệp địa chỉ), cho xem/thử hàng (allow_mutual_check, allow_try_on), giá trị khai
-// (express_insured_value), phí khi khách không nhận (vas_types "1"). Hủy, hành trình, webhook, nhãn: Task 130.
+// (order_id_list của 1.3), địa giới (tệp địa chỉ), cho thử hàng (allow_try_on; cho xem không hỗ trợ), giá trị khai
+// (express_insured_value), phí khi khách không nhận (vas_types "1"); Task 618: sửa thông tin giao (1.11), giao lại
+// (1.12 operation 2). Hủy, hành trình, webhook, nhãn: Task 130.
 func (*Adapter) Capabilities() fulfillment.Capabilities {
-	return fulfillment.Capabilities{
+	c := fulfillment.Capabilities{
 		Quote: true, Create: true, LookupByRef: true, Locations: true,
 		Inspection: true, DeclaredValue: true, FeeOnRefuse: true,
 	}
+	c.UpdateAddress, c.Redeliver = true, true // Task 618: 1.11, 1.12 operation 2
+	return c
 }
