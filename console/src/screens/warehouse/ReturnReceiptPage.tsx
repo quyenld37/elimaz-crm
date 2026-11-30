@@ -24,6 +24,7 @@ import { carrierName } from "./warehouseRules";
 import "../don/don.css";
 import "../len-don/len-don.css";
 import "./warehouse.css";
+import { Button } from "../../ui";
 
 const PAGE = 50;
 const BASE = "/warehouse/returns/receive";
@@ -220,17 +221,16 @@ export function ReturnReceiptPage() {
               </ul>
             )}
             {more && (
-              <button
-                type="button"
-                className="btn btn-line"
-                style={{ marginTop: 8 }}
-                disabled={fetching}
-                onClick={() => {
-                  for (const l of lists) if (l.hasNextPage) void l.fetchNextPage();
-                }}
-              >
-                {fetching ? "Đang tải…" : "Tải thêm"}
-              </button>
+              <div style={{ marginTop: 8 }}>
+                <Button
+                  disabled={fetching}
+                  onClick={() => {
+                    for (const l of lists) if (l.hasNextPage) void l.fetchNextPage();
+                  }}
+                >
+                  {fetching ? "Đang tải…" : "Tải thêm"}
+                </Button>
+              </div>
             )}
           </section>
           <div className="box box-info small">

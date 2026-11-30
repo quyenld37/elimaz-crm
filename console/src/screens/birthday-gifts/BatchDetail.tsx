@@ -10,6 +10,7 @@ import { unwrap } from "../../app/errors";
 import { useBatch } from "../ma-giam-gia/couponData";
 import { discountText } from "../ma-giam-gia/couponRules";
 import { MoreBar } from "../ma-giam-gia/MoreBar";
+import { DataTable } from "../../ui";
 import { formatMoney } from "../products/productRules";
 import { ErrorBox } from "./BirthdayParts";
 import { birthdayKey } from "./birthdayData";
@@ -47,49 +48,41 @@ export function BatchDetail({ id }: { id: string }) {
       {codes.isError && <ErrorBox error={codes.error} />}
       {rows.length > 0 && (
         <>
-          <div className="tbl-frame">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>Mã</th>
-                  <th>Gắn với số</th>
-                  <th>Trạng thái</th>
-                  <th>Hạn dùng</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((c) => {
+          <DataTable
+            caption="Mã của đợt"
+            rows={rows}
+            rowKey={(c) => c.id}
+            rowClass={(c) => (codeState(c, now).muted === true ? "is-muted" : undefined)}
+            columns={[
+              { key: "code", header: "Mã", cell: (c) => <span className="code">{c.code}</span> },
+              {
+                key: "phone",
+                header: "Gắn với số",
+                cell: (c) => c.boundPhoneMasked ?? <span className="muted">—</span>,
+              },
+              {
+                key: "state",
+                header: "Trạng thái",
+                cell: (c) => {
                   const st = codeState(c, now);
                   return (
-                    <tr key={c.id} className={st.muted === true ? "is-muted" : undefined}>
-                      <td className="lead">
-                        <span className="code">{c.code}</span>
-                      </td>
-                      <td data-label="Gắn với số" className="num">
-                        {c.boundPhoneMasked ?? <span className="muted">—</span>}
-                      </td>
-                      <td data-label="Trạng thái">
-                        <span className={st.className}>
-                          {st.label}
-                          {c.usedOrderId !== undefined && c.usedOrderCode !== undefined && (
-                            <>
-                              {" · "}
-                              <Link className="cell-a" to={`/don/${c.usedOrderId}`}>
-                                {c.usedOrderCode}
-                              </Link>
-                            </>
-                          )}
-                        </span>
-                      </td>
-                      <td data-label="Hạn dùng" className="num">
-                        {lastDay(c.validTo)}
-                      </td>
-                    </tr>
+                    <span className={st.className}>
+                      {st.label}
+                      {c.usedOrderId !== undefined && c.usedOrderCode !== undefined && (
+                        <>
+                          {" · "}
+                          <Link className="cell-a" to={`/don/${c.usedOrderId}`}>
+                            {c.usedOrderCode}
+                          </Link>
+                        </>
+                      )}
+                    </span>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
+                },
+              },
+              { key: "to", header: "Hạn dùng", cell: (c) => lastDay(c.validTo) },
+            ]}
+          />
           <MoreBar text={`${String(rows.length)} mã`} pages={codes} />
         </>
       )}

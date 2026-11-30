@@ -17,6 +17,7 @@ import { askChip, hourMinute, itemsText, sessionTitle } from "./liveRules";
 import { useNow, useSelectedSession } from "./LivePage";
 import "../don/don.css";
 import "./live.css";
+import { Button, DataTable } from "../../ui";
 
 /** Câu khi Page chưa chọn mẫu xin địa chỉ (remindPendingDrafts đòi templateId). */
 export const TEXT_NO_TEMPLATE = "Page chưa chọn mẫu xin địa chỉ (Cài đặt hộp chat).";
@@ -53,9 +54,9 @@ function expiryText(iso: string | undefined, now: number): { text: string; soon:
 function OpenConversation({ d }: { d: PendingDraft }) {
   return (
     <div className="act" style={{ justifyItems: "end" }}>
-      <Link className="btn btn-dark" to={`/inbox/${d.inboxConversationId ?? d.conversationId}`}>
+      <Button variant="primary" to={`/inbox/${d.inboxConversationId ?? d.conversationId}`}>
         Mở hội thoại để hoàn tất
-      </Link>
+      </Button>
     </div>
   );
 }
@@ -125,9 +126,9 @@ export function PendingDraftsPage() {
         {header}
         <div className="empty">
           <h2>{list.length === 0 ? "Chưa có phiên live hôm nay" : "Không thấy phiên này trong các phiên hôm nay"}</h2>
-          <Link className="btn btn-quiet" to="/live">
+          <Button variant="text" to="/live">
             Về Live
-          </Link>
+          </Button>
         </div>
       </div>
     );
@@ -169,14 +170,13 @@ export function PendingDraftsPage() {
         <span className="grow" />
         {items.length > 0 && (
           <div className="act">
-            <button
-              type="button"
-              className="btn btn-dark"
+            <Button
+              variant="primary"
               disabled={noRemind !== null || write.pending || templateId === undefined}
               onClick={() => void remind(null)}
             >
               {`Nhắc tất cả (${String(items.length)})`}
-            </button>
+            </Button>
             <span className="reason">{noRemind ?? "Bỏ qua đơn vừa nhắc trong 60 phút."}</span>
           </div>
         )}
@@ -222,9 +222,9 @@ export function PendingDraftsPage() {
         <div className="box box-info small">
           <b>{`${String(drafts.data.expiredCount)} đơn nháp quá hạn đã tự hủy`}</b> vì khách không gửi địa chỉ kịp hạn.
           Hàng đã trả về "có thể bán"; lý do "Hết hạn đơn nháp" ghi ở từng đơn.{" "}
-          <Link className="btn btn-text" to="/don">
+          <Button variant="text" to="/don">
             Xem đơn
-          </Link>
+          </Button>
         </div>
       )}
       {drafts.data !== undefined && items.length === 0 && (
@@ -235,89 +235,96 @@ export function PendingDraftsPage() {
               {`Phiên "${sessionTitle(s)}": ${String(drafts.data.confirmedCount)} đơn đã xác nhận, ${String(drafts.data.expiredCount)} hết hạn.`}
             </p>
           )}
-          <Link className="btn btn-quiet" to={s === undefined ? "/live" : `/live/${s.id}`}>
+          <Button variant="text" to={s === undefined ? "/live" : `/live/${s.id}`}>
             Về Live
-          </Link>
+          </Button>
         </div>
       )}
       {shown.length > 0 && s !== undefined && (
-        <div className="tbl-frame">
-          <table className="tbl tdc">
-            <thead>
-              <tr>
-                <th>Khách · đơn</th>
-                <th>Món</th>
-                <th className="r">Tổng</th>
-                <th>Hết hạn</th>
-                <th>Xin địa chỉ</th>
-                <th>Khách trả lời</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((d) => {
-                const chip = askChip(d.ask);
+        <DataTable
+          caption="Đơn nháp thiếu địa chỉ"
+          rows={shown}
+          rowKey={(d) => d.orderId}
+          rowClass={(d) => (askChip(d.ask).cls.includes("chip-err") ? "is-err" : undefined)}
+          columns={[
+            {
+              key: "who",
+              header: "Khách · đơn",
+              cell: (d) => (
+                <span className="stack-sm" style={{ gap: 0, minWidth: 0 }}>
+                  <b className="ellip">{d.customer.name}</b>
+                  <span className="xs muted num">{`${d.orderCode} · chốt ${hourMinute(d.claimedAt)} · ${d.claimedBy.name}`}</span>
+                </span>
+              ),
+            },
+            { key: "items", header: "Món", cell: (d) => itemsText(d.items) },
+            {
+              key: "total",
+              header: "Tổng",
+              align: "right",
+              cell: (d) => <span className="money">{formatMoney(d.grandTotal)}</span>,
+            },
+            {
+              key: "exp",
+              header: "Hết hạn",
+              cell: (d) => {
                 const exp = expiryText(d.expiresAt, now);
+                return exp.soon ? <span className="err-text bold">{exp.text}</span> : exp.text;
+              },
+            },
+            {
+              key: "ask",
+              header: "Xin địa chỉ",
+              cell: (d) => {
+                const chip = askChip(d.ask);
+                return (
+                  <span className="stack-sm" style={{ gap: 0 }}>
+                    <span className={chip.cls}>{chip.label}</span>
+                    {chip.reason !== null && <span className="xs">{chip.reason}</span>}
+                  </span>
+                );
+              },
+            },
+            {
+              key: "reply",
+              header: "Khách trả lời",
+              cell: (d) =>
+                d.customerRepliedAfterAsk ? (
+                  <span className="chip chip-ok">Đã trả lời</span>
+                ) : (
+                  <span className="muted small">Chưa</span>
+                ),
+            },
+            {
+              key: "act",
+              header: <span className="sr-only">Thao tác</span>,
+              cell: (d) => {
+                if (d.customerRepliedAfterAsk) return <OpenConversation d={d} />;
                 const o = rowOutcome(d.orderId);
                 const why = noRemind ?? (d.canRemind.allowed ? null : (d.canRemind.reason ?? "Chưa nhắc được"));
                 return (
-                  <tr key={d.orderId} className={chip.cls.includes("chip-err") ? "is-err" : undefined}>
-                    <td data-label="Khách" className="lead">
-                      <span className="stack-sm" style={{ gap: 0, minWidth: 0 }}>
-                        <b className="ellip">{d.customer.name}</b>
-                        <span className="xs muted num">{`${d.orderCode} · chốt ${hourMinute(d.claimedAt)} · ${d.claimedBy.name}`}</span>
+                  <div className="act" style={{ justifyItems: "end" }}>
+                    <Button
+                      variant="text"
+                      aria-label={`Nhắc ${d.orderCode}`}
+                      disabled={why !== null || write.pending}
+                      onClick={() => void remind([d.orderId])}
+                    >
+                      Nhắc
+                    </Button>
+                    {o !== undefined ? (
+                      <span className="reason">
+                        {o.outcome === "queued" ? "Đã xếp tin nhắc" : (o.reason ?? "Bỏ qua")}
                       </span>
-                    </td>
-                    <td data-label="Món">{itemsText(d.items)}</td>
-                    <td data-label="Tổng" className="r">
-                      <span className="money">{formatMoney(d.grandTotal)}</span>
-                    </td>
-                    <td data-label="Hết hạn" className="num">
-                      {exp.soon ? <span className="err-text bold">{exp.text}</span> : exp.text}
-                    </td>
-                    <td data-label="Xin địa chỉ">
-                      <span className="stack-sm" style={{ gap: 0 }}>
-                        <span className={chip.cls}>{chip.label}</span>
-                        {chip.reason !== null && <span className="xs">{chip.reason}</span>}
-                      </span>
-                    </td>
-                    <td data-label="Khách trả lời">
-                      {d.customerRepliedAfterAsk ? (
-                        <span className="chip chip-ok">Đã trả lời</span>
-                      ) : (
-                        <span className="muted small">Chưa</span>
-                      )}
-                    </td>
-                    <td className="c-act">
-                      {d.customerRepliedAfterAsk ? (
-                        <OpenConversation d={d} />
-                      ) : (
-                        <div className="act" style={{ justifyItems: "end" }}>
-                          <button
-                            type="button"
-                            className="btn btn-quiet"
-                            aria-label={`Nhắc ${d.orderCode}`}
-                            disabled={why !== null || write.pending}
-                            onClick={() => void remind([d.orderId])}
-                          >
-                            Nhắc
-                          </button>
-                          {o !== undefined ? (
-                            <span className="reason">
-                              {o.outcome === "queued" ? "Đã xếp tin nhắc" : (o.reason ?? "Bỏ qua")}
-                            </span>
-                          ) : (
-                            why !== null && <span className="reason">{why}</span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
+                    ) : (
+                      why !== null && <span className="reason">{why}</span>
+                    )}
+                  </div>
                 );
-              })}
-            </tbody>
-          </table>
-        </div>
+              },
+            },
+          ]}
+        />
       )}
     </div>
   );

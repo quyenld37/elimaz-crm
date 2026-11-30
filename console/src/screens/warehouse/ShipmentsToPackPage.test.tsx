@@ -13,6 +13,7 @@ import {
   fiveRows,
   grantsOf,
   installFake,
+  packRow,
   orderId,
   renderAt,
   shipId,
@@ -279,4 +280,29 @@ describe("Đóng gói — chỉ đi tới (HV24)", () => {
     );
     expect(await screen.findByText(/1 đơn không đổi được \(DH0001241\)/)).toBeTruthy();
   });
+});
+
+describe("Đóng gói — trần chọn", () => {
+  const BAR = { name: "Thao tác với vận đơn đã chọn" };
+  for (const total of [201, 203]) {
+    it(`trang ${String(total)} dòng: ô tiêu đề chọn đúng 200; dòng vượt trần chọn tay không được và có báo; Bỏ chọn xóa hết`, async () => {
+      fake.rows = Array.from({ length: total }, (_, i) => packRow(i + 1));
+      renderAt("/warehouse/pack");
+      await screen.findByRole("row", { name: /DH0001201\b/ });
+      fireEvent.click(screen.getByRole("checkbox", { name: "Chọn tất cả" }));
+      const bar = await screen.findByRole("toolbar", BAR);
+      expect(within(bar).getByText("200 vận đơn", { exact: false })).toBeTruthy();
+      const last = screen.getByRole<HTMLInputElement>("checkbox", { name: `Chọn DH00012${String(total)}` });
+      expect(last.checked).toBe(false);
+      fireEvent.click(last);
+      expect(last.checked).toBe(false);
+      expect(await screen.findByRole("alert")).toBeTruthy();
+      expect(within(screen.getByRole("toolbar", BAR)).getByText("200 vận đơn", { exact: false })).toBeTruthy();
+      fireEvent.click(within(bar).getByRole("button", { name: "Bỏ chọn" }));
+      await waitFor(() => {
+        expect(screen.queryByRole("toolbar", BAR)).toBeNull();
+      });
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+  }
 });

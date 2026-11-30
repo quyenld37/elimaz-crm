@@ -18,7 +18,7 @@ import { reloadOrder } from "../don/orderData";
 import { TEXT_NEW_PREVIEW } from "../payments/paymentRules";
 import { DialogNotes } from "../shipping/dialogParts";
 import { shipmentKey } from "../shipping/useShipment";
-import { Dialog } from "../../ui";
+import { Dialog, Button } from "../../ui";
 
 const RETRY_PREVIEW = new Set(["preview_stale", "correction_blocked"]);
 
@@ -89,28 +89,19 @@ export function CorrectionDialog({ s, order: o, canAdjust, onClose, onAdjust }: 
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn btn-quiet" onClick={onClose}>
+          <Button variant="text" onClick={onClose}>
             Đóng
-          </button>
+          </Button>
           {preview === null ? (
-            <button
-              type="button"
-              className="btn btn-dark"
-              disabled={why !== null || busy}
-              onClick={() => void runPreview(r, false)}
-            >
+            <Button variant="primary" disabled={why !== null || busy} onClick={() => void runPreview(r, false)}>
               Xem trước
-            </button>
+            </Button>
           ) : blocked ? (
-            canAdjust && (
-              <button type="button" className="btn btn-line" onClick={onAdjust}>
-                Điều chỉnh COD
-              </button>
-            )
+            canAdjust && <Button onClick={onAdjust}>Điều chỉnh COD</Button>
           ) : (
-            <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void confirm()}>
+            <Button variant="danger" disabled={busy} onClick={() => void confirm()}>
               Xác nhận đảo
-            </button>
+            </Button>
           )}
         </>
       }

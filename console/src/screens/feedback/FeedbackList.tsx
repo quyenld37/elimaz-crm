@@ -3,7 +3,7 @@
 // Số trên nhãn đếm cả shop (countFeedback, Task 486); liên kết hồ sơ ghi mã KH. API không trả lý do không gắn hồ sơ:
 // màn không vẽ chữ đó (Task 461 Quyết định 3). Nội dung khách gõ hiện bằng chữ thuần (React tự thoát), không ghi log.
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
   countFeedback,
@@ -15,6 +15,7 @@ import {
 } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { shortTime } from "../../app/time";
+import { Button, DataTable } from "../../ui";
 import { CountLabel } from "../don/CountLabel";
 import { MoreBar } from "../ma-giam-gia/MoreBar";
 import { usePerms } from "../don/orderData";
@@ -70,6 +71,7 @@ export function FeedbackList() {
       unwrap(listFeedback({ query: { ...query, ...(pageParam === "" ? {} : { cursor: pageParam }) } })),
   });
   const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const openRow = rows.find((f) => f.id === open);
   const counts = useQuery({ queryKey: countsKey, queryFn: () => unwrap(countFeedback()) });
   const filtered = state !== "" || topic !== "" || customerId !== "";
   const canManage = perms.can("customer.feedback.manage");
@@ -139,9 +141,9 @@ export function FeedbackList() {
         {customerId !== "" && (
           <span className="row">
             <span className="small">Đang xem góp ý của một khách</span>
-            <button type="button" className="btn btn-quiet" onClick={clearCustomer}>
+            <Button variant="text" size="sm" onClick={clearCustomer}>
               Bỏ lọc khách
-            </button>
+            </Button>
           </span>
         )}
       </div>
@@ -157,15 +159,13 @@ export function FeedbackList() {
             <b>Chưa tải được danh sách góp ý.</b>
             <p>{errorMessage(list.error)}</p>
             <div>
-              <button
-                type="button"
-                className="btn btn-line"
+              <Button
                 onClick={() => {
                   void list.refetch();
                 }}
               >
                 Thử lại
-              </button>
+              </Button>
             </div>
           </div>
         )
@@ -178,71 +178,56 @@ export function FeedbackList() {
             {filtered ? "Đổi bộ lọc trạng thái hoặc chủ đề." : "Góp ý khách gửi từ website sẽ hiện ở đây."}
           </p>
           {filtered && (
-            <button type="button" className="btn btn-quiet" onClick={showAll}>
+            <Button variant="text" onClick={showAll}>
               Xem tất cả góp ý
-            </button>
+            </Button>
           )}
         </div>
       ) : (
         <>
-          <div className="tbl-frame">
-            <table className="tbl fb">
-              <thead>
-                <tr>
-                  {["Thời gian", "Chủ đề", "Mức", "Nội dung", "Người gửi", "Trạng thái"].map((h) => (
-                    <th key={h}>{h}</th>
-                  ))}
-                  <th className="c-act" aria-label="Thao tác" />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((f) => {
-                  const isOpen = open === f.id;
-                  return (
-                    <Fragment key={f.id}>
-                      <tr className={isOpen ? "is-open" : undefined}>
-                        <td className="lead">
-                          <span className="num small">{shortTime(f.createdAt)}</span>
-                        </td>
-                        <td data-label="Chủ đề">{TOPIC_TEXT[f.topic]}</td>
-                        <td data-label="Mức">
-                          <span className={f.mood === undefined ? "muted" : "small"}>{moodText(f.mood)}</span>
-                        </td>
-                        <td data-label="Nội dung">
-                          <span className="clamp2 wrap-any">{f.body}</span>
-                        </td>
-                        <td data-label="Người gửi">
-                          <Sender f={f} canCustomer={canCustomer} />
-                        </td>
-                        <td data-label="Trạng thái">
-                          <span className={STATE_CHIP[f.state]}>{STATE_TEXT[f.state]}</span>
-                        </td>
-                        <td className="c-act">
-                          <button
-                            type="button"
-                            className="btn btn-quiet"
-                            aria-expanded={isOpen}
-                            onClick={() => {
-                              setOpen(isOpen ? null : f.id);
-                            }}
-                          >
-                            {isOpen ? "Đóng" : "Mở"}
-                          </button>
-                        </td>
-                      </tr>
-                      {isOpen && (
-                        <tr className="is-open">
-                          <td className="full" colSpan={7}>
-                            <FeedbackPanel f={f} canManage={canManage} />
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          {openRow !== undefined && <FeedbackPanel key={openRow.id} f={openRow} canManage={canManage} />}
+          <DataTable
+            caption="Góp ý của khách"
+            rows={rows}
+            rowKey={(f) => f.id}
+            rowClass={(f) => (f.id === open ? "is-open" : undefined)}
+            columns={[
+              {
+                key: "at",
+                header: "Thời gian",
+                cell: (f) => <span className="num small">{shortTime(f.createdAt)}</span>,
+              },
+              { key: "topic", header: "Chủ đề", cell: (f) => TOPIC_TEXT[f.topic] },
+              {
+                key: "mood",
+                header: "Mức",
+                cell: (f) => <span className={f.mood === undefined ? "muted" : "small"}>{moodText(f.mood)}</span>,
+              },
+              { key: "body", header: "Nội dung", cell: (f) => <span className="clamp2 wrap-any">{f.body}</span> },
+              { key: "from", header: "Người gửi", cell: (f) => <Sender f={f} canCustomer={canCustomer} /> },
+              {
+                key: "state",
+                header: "Trạng thái",
+                cell: (f) => <span className={STATE_CHIP[f.state]}>{STATE_TEXT[f.state]}</span>,
+              },
+              {
+                key: "act",
+                header: <span className="sr-only">Thao tác</span>,
+                cell: (f) => (
+                  <Button
+                    variant="text"
+                    size="sm"
+                    aria-expanded={open === f.id}
+                    onClick={() => {
+                      setOpen(open === f.id ? null : f.id);
+                    }}
+                  >
+                    {open === f.id ? "Đóng" : "Mở"}
+                  </Button>
+                ),
+              },
+            ]}
+          />
           <MoreBar text={`${String(rows.length)} góp ý${list.hasNextPage ? ", còn nữa" : ""}`} pages={list} />
         </>
       )}

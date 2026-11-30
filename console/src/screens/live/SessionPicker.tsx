@@ -3,11 +3,11 @@
 // trên Page). Phiên lấy từ listLiveSessions (since = đầu ngày giờ Việt Nam).
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { startLiveSessionManually, type ChannelAccount, type LiveSession } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Dialog } from "../../ui";
+import { Button, Dialog } from "../../ui";
 import { hourMinute, sessionTitle } from "./liveRules";
 
 /** Khóa truy vấn danh sách phiên (không có chủ đề realtime riêng: resync 20 s tải lại). */
@@ -50,15 +50,14 @@ export function SessionPicker({ sessions, selectedId, pageName, pages, canStart 
         </Link>
       ))}
       {canStart && (
-        <button
-          type="button"
-          className="btn btn-quiet"
+        <Button
+          variant="text"
           onClick={() => {
             setAdding(true);
           }}
         >
           + Thêm phiên bằng link video
-        </button>
+        </Button>
       )}
       {adding && (
         <AddSessionDialog
@@ -79,6 +78,7 @@ interface StartBody {
 
 /** Hộp "Thêm phiên live" (trạng thái D của mockup). Thêm xong mở phiên vừa thêm. */
 export function AddSessionDialog({ pages, onClose }: { pages: readonly ChannelAccount[]; onClose: () => void }) {
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const [picked, setPicked] = useState("");
   // Page chọn; chưa chọn thì Page đầu (danh sách Page có thể tải xong sau khi mở hộp).
@@ -112,22 +112,28 @@ export function AddSessionDialog({ pages, onClose }: { pages: readonly ChannelAc
       footer={
         done === null ? (
           <>
-            <button type="button" className="btn btn-quiet" disabled={write.pending} onClick={onClose}>
+            <Button variant="text" disabled={write.pending} onClick={onClose}>
               Hủy
-            </button>
-            <button
-              type="button"
-              className="btn btn-dark"
-              disabled={write.pending || v === "" || pageId === ""}
+            </Button>
+            <Button
+              variant="primary"
+              loading={write.pending}
+              disabled={v === "" || pageId === ""}
               onClick={() => void submit()}
             >
               Thêm phiên
-            </button>
+            </Button>
           </>
         ) : (
-          <Link className="btn btn-dark" to={`/live/${done.id}`} onClick={onClose}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              onClose();
+              void navigate(`/live/${done.id}`);
+            }}
+          >
             Mở phiên
-          </Link>
+          </Button>
         )
       }
     >
