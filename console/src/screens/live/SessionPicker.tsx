@@ -106,11 +106,13 @@ export function AddSessionDialog({ pages, onClose }: { pages: readonly ChannelAc
       open
       title="Thêm phiên live"
       closeButton
+      busy={write.pending}
+      dirty={v !== "" && done === null}
       onClose={onClose}
       footer={
         done === null ? (
           <>
-            <button type="button" className="btn btn-quiet" onClick={onClose}>
+            <button type="button" className="btn btn-quiet" disabled={write.pending} onClick={onClose}>
               Hủy
             </button>
             <button

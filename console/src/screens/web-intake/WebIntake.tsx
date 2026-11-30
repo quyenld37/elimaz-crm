@@ -76,6 +76,7 @@ function ChangeDialog({
       open
       title={title}
       busy={busy}
+      dirty={pausing && reason.trim() !== ""}
       closeButton={!busy}
       onClose={() => {
         if (!busy) onClose();

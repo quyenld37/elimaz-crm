@@ -69,6 +69,17 @@ describe("Button", () => {
     expect(screen.getByText("D").parentElement?.className).toContain("ui-btn-text");
   });
 
+  it("liên kết giữ aria-label (tên riêng cho từng hàng)", () => {
+    render(
+      <MemoryRouter>
+        <Button to="/vai-tro/1" aria-label="Sửa Quản lý">
+          Sửa
+        </Button>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Sửa Quản lý" }).getAttribute("href")).toBe("/vai-tro/1");
+  });
+
   it("có `to`: là liên kết; khóa thì là nút khóa chứ không phải liên kết", () => {
     const { rerender } = render(
       <MemoryRouter>

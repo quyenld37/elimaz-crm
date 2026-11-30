@@ -84,6 +84,8 @@ export function CorrectionDialog({ s, order: o, canAdjust, onClose, onAdjust }: 
       open
       title={`Đảo "Thành công" · ${o.code}`}
       closeButton
+      busy={busy}
+      dirty={reason !== ""}
       onClose={onClose}
       footer={
         <>

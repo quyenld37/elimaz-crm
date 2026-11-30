@@ -59,6 +59,8 @@ export function PayRefundDialog({ ob, onClose, onDone }: DialogProps) {
       open
       title={`Chi hoàn · ${codeOf(ob)}`}
       closeButton
+      busy={write.pending}
+      dirty={reference !== "" || amount !== String(st.remaining)}
       onClose={onClose}
       footer={
         <DialogActions
@@ -125,6 +127,8 @@ export function WaiveRefundDialog({ ob, onClose, onDone }: DialogProps) {
       open
       title={`Miễn hoàn · ${codeOf(ob)}`}
       closeButton
+      busy={write.pending}
+      dirty={reason !== ""}
       onClose={onClose}
       footer={
         <DialogActions

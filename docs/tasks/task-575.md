@@ -53,3 +53,19 @@ Không áp dụng: chỉ đổi giao diện console, không đổi database, ti�
 
 Kết luận: ĐẠT (lượt 2). Lượt 1 CẦN SỬA hai điểm (SecretDialog đóng được bằng bấm nền/✕; selector e2e `.etbl`, `table.tbl` chết) — đã sửa.
 Tệp reviewer đã đọc đủ nội dung (lượt 1): ui/Dialog, FormDialog, Button; ServiceKeys, StaffList, RoleEdit, CarrierAccountForm, CarrierAccountsPage, CarrierAccountDetail, CredentialsDialog, LocationsPanel, AuditLog, BannerImage; đọc một phần: DataTable, SaveBar, DocumentEdit, OpeningStocktakePage, carrierRules, WebIntake.test. Các tệp màn còn lại đọc qua diff đối chiếu mã cũ. Lượt 2: đọc đủ ServiceKeys.tsx, imports.spec, errors.spec; grep e2e không còn lớp cũ.
+
+## Review bổ sung đọc đủ tệp màn (30/11)
+
+3 lượt reviewer đọc TOÀN TỆP (không chỉ diff), tệp đã đọc đủ:
+- Nhóm A: app/router.tsx, cai-dat-don/OrderSettings, TrafficSources, carriers/FulfillmentSettingsPage, PickupPanel, carrierRules, errors/ErrorsPage, health/HealthPage, imports/ImportErrors, ImportPage, live/SessionPicker, lost-files/LostFilesPage.
+- Nhóm B: inventory/DocumentEdit, inventory/opening/OpeningStocktakePage, payments/RecordPaymentDialog, RefundDialogs, returns/CorrectionDialog, PartialDeliveryDialog, warehouse/LabelBatchDialog, roles/RoleList, staff/StaffGrants, staffData, shared/ActCell.
+- Nhóm C: web-banners/BannerEditor, BannerForm, ProductPicker, listEditor, web-carriers/WebCarriers, web-intake/WebIntake, web-looks/LookEditor, LookForm, LookList.
+
+Phát hiện thật (đã sửa, commit "fix(console): review bổ sung Task 575"):
+1. Hộp có ô nhập đóng bằng bấm nền/Esc làm mất chữ và không khóa khi đang ghi (ui/Dialog chỉ khóa khi busy/dirty): RecordPaymentDialog, PayRefundDialog, WaiveRefundDialog, CorrectionDialog, PartialDeliveryDialog, WebIntake ChangeDialog, SessionPicker AddSessionDialog → thêm `busy` + `dirty`; "Hủy" của SessionPicker khóa khi đang ghi.
+2. Hộp xác nhận không khóa khi đang chạy: ImportPage "Áp dụng tệp nhập?", OpeningStocktakePage (đăng, hủy phiên) → thêm `busy`.
+3. ui/Button nhánh `to`/`href` làm rơi `aria-label` (RoleList mất tên "Sửa <vai trò>") → truyền qua; thêm test Button.test.tsx.
+Không thấy: mất chữ/nút/quyền/trạng thái tải-lỗi-rỗng-403, mất kiểu đỏ ở hộp nguy hiểm.
+Chưa làm (ghi nhận, nhẹ): PartialDeliveryDialog hẹp hơn bản cũ (440px) — cần nhìn thật ở 1512/390 khi chủ shop xem màn.
+Bằng chứng: tsc sạch; eslint các tệp sửa sạch; vitest 43 tệp / 423 test qua + Button.test (10) qua.
+Reviewer (diff đã stage của lượt sửa): ĐẠT. Không hộp nào kẹt (dirty chỉ chặn Esc/bấm nền, ✕ và nút Đóng vẫn đóng); busy khớp trạng thái ghi. CI-TASK XANH (github, run 46326423677).

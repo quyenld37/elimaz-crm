@@ -372,6 +372,7 @@ export function ImportPage() {
         <Dialog
           open
           title="Áp dụng tệp nhập?"
+          busy={apply.pending}
           onClose={() => {
             setConfirm(false);
           }}

@@ -59,7 +59,7 @@ export function Button({
   );
   if (to !== undefined && !blocked) {
     return (
-      <Link className={classes(variant, size, false)} to={to}>
+      <Link className={classes(variant, size, false)} to={to} aria-label={rest["aria-label"]}>
         {body}
       </Link>
     );
@@ -72,6 +72,7 @@ export function Button({
         target={target}
         rel={target === "_blank" ? "noreferrer noopener" : undefined}
         download={download}
+        aria-label={rest["aria-label"]}
       >
         {body}
       </a>

@@ -507,6 +507,7 @@ function PostCard(props: { o: OpeningStocktake; name: string; onChanged: () => v
         <Dialog
           open
           title={`Đăng mở sổ ${name}?`}
+          busy={post.pending}
           onClose={() => {
             setConfirm(false);
           }}
@@ -536,6 +537,7 @@ function PostCard(props: { o: OpeningStocktake; name: string; onChanged: () => v
         <Dialog
           open
           title="Hủy phiên mở sổ?"
+          busy={cancel.pending}
           onClose={() => {
             setCancelAsk(false);
           }}

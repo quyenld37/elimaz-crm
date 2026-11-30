@@ -57,6 +57,8 @@ export function RecordPaymentDialog({ order: o, onClose, onDone }: RecordPayment
       open
       title={`Ghi phiếu thu · ${o.code}`}
       closeButton
+      busy={write.pending}
+      dirty={amount !== "" || reference !== "" || at !== ""}
       onClose={onClose}
       footer={
         <DialogActions

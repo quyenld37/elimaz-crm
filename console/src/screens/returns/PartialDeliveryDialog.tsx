@@ -67,6 +67,8 @@ export function PartialDeliveryDialog({ s, order: o, onClose }: PartialDeliveryD
       open
       title={`Giao một phần · ${o.code}`}
       closeButton
+      busy={write.pending}
+      dirty={cash !== "" || reason !== "" || o.items.some((i) => got.get(i.id) !== i.qty)}
       onClose={onClose}
       footer={
         <DialogActions
