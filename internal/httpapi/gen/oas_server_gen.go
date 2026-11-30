@@ -2092,6 +2092,14 @@ type Handler interface {
 	//
 	// POST /api/v1/shipments/{id}/address-changes
 	RequestAddressChange(ctx context.Context, req *RequestAddressChangeRequest, params RequestAddressChangeParams) (RequestAddressChangeRes, error)
+	// RequestShipmentReturn implements requestShipmentReturn operation.
+	//
+	// Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền;
+	// thất bại vào Cần xem). Không hoàn được → 409 shipment_return_not_allowed; đã có
+	// yêu cầu → 409 shipment_return_requested (Task 622).
+	//
+	// POST /api/v1/shipments/{id}/return-request
+	RequestShipmentReturn(ctx context.Context, params RequestShipmentReturnParams) (RequestShipmentReturnRes, error)
 	// RequestShippingQuotes implements requestShippingQuotes operation.
 	//
 	// So phí các hãng cho đơn: mỗi tài khoản một việc báo phí; đơn đã có vận đơn

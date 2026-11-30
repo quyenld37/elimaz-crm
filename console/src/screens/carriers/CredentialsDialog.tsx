@@ -34,6 +34,7 @@ export function CredentialsDialog({ account, onClose }: { account: CarrierAccoun
   };
   return (
     <Dialog
+      busy={save.pending}
       open
       title={`Thay khóa · ${carrierName(account.carrierKey)}`}
       closeButton

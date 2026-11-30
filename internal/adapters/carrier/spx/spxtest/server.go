@@ -2,8 +2,10 @@
 // (docs/carriers/spx.md: POST JSON, header app-id/check-sign/timestamp/random-num, chữ ký HMAC-SHA256 trên đúng byte
 // thân; phong bì ret_code/message/data; lô orders + fail_list) cho 3.2 account/verify, 2.1 batch_check_order, 1.1
 // get_pickup_time, 1.2 batch_create_order (order_id duy nhất: gửi lại → 13103), 1.3 batch_search_order (theo
-// order_id_list, tracking_no_list; trả đủ thông tin đơn đã tạo), 1.11 update_order (v2), 1.12 confirm_order, 5.1
-// get_address_download_url và đường tải tệp địa chỉ; cài carriertest.Harness
+// order_id_list, tracking_no_list, có routes; trả đủ thông tin đơn đã tạo), 1.4 batch_cancel_order (chỉ đơn 1001; còn lại
+// 13002 như môi trường thử), 1.5 batch_get_shipping_label (awb_link trên chính máy chủ giả, có access_token; GET link →
+// PDF, đơn đã hủy → JSON retcode 1000), 1.11 update_order (v2), 1.12 confirm_order, 2.2 batch_get_asf (phí thực tế),
+// 5.1 get_address_download_url và đường tải tệp địa chỉ; cài carriertest.Harness
 // (chế độ lỗi theo thao tác, đếm lời gọi, hỏi kiện theo mã đơn, đẩy trạng thái). Trả lời báo phí, khung lấy hàng, tạo
 // đơn là mẫu chép từ tài liệu (spx/testdata, bên gọi nạp vào Options).
 //
@@ -22,6 +24,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,14 +32,17 @@ import (
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 )
 
-// Thao tác riêng của SPX (ngoài carriertest.OpCreate, OpQuote): kiểm khóa (3.2), khung lấy hàng (1.1), tra đơn
-// (1.3), lấy link tệp địa chỉ (5.1), tải tệp địa chỉ.
+// Thao tác riêng của SPX (ngoài carriertest.OpCreate, OpQuote, OpCancel 1.4, OpLabels 1.5): kiểm khóa (3.2), khung
+// lấy hàng (1.1), tra đơn (1.3; chế độ đặt cho carriertest.OpTrack cũng áp vào đây), phí thực tế (2.2), lấy link tệp
+// địa chỉ (5.1), tải tệp địa chỉ, tải tệp nhãn (GET awb_link).
 const (
-	OpVerify   = "verify"
-	OpPickup   = "pickup"
-	OpSearch   = "search"
-	OpAddress  = "address"
-	OpDownload = "download"
+	OpFee       = "fee"
+	OpLabelFile = "label_file"
+	OpVerify    = "verify"
+	OpPickup    = "pickup"
+	OpSearch    = "search"
+	OpAddress   = "address"
+	OpDownload  = "download"
 	// OpRedirected là đích của chuyển hướng ModeRedirect (adapter không được tới đây).
 	OpRedirected = "redirected"
 	// OpUpdate là 1.11 Update Order V2, OpConfirm là 1.12 Confirm Order.
@@ -56,6 +62,10 @@ const (
 	// update_order_result_list; ModeOpFailed: 1.12 trả operation_result 2 (failed).
 	ModeUpdateFailed = "update_failed"
 	ModeOpFailed     = "op_failed"
+	// ModeForeignLink (OpLabels): awb_link trỏ ra host khác máy chủ giả.
+	ModeForeignLink = "foreign_link"
+	// ModeNotPDF (OpLabelFile): link trả 200 nhưng thân không phải PDF.
+	ModeNotPDF = "not_pdf"
 )
 
 // Mã ret_code của tài liệu mà máy chủ giả trả.
@@ -69,10 +79,20 @@ const (
 	retDuplicate     = 13103
 	retNotFound      = 13251
 	retAddress       = 10019
+	retCancelFail    = 13001
+	retUnableCancel  = 13002
+	retLabelFail     = 13201
+	retFeeFail       = 13151
+	retDataNotFound  = 1000
 )
 
-// statusPending là mã trạng thái của đơn mới tạo (G-Order status code: 1001 Pending Pickup).
-const statusPending = "1001"
+// Mã trạng thái (G-Order status code): 1001 Pending Pickup (đơn mới tạo), 7001 Cancelled. createdAt là thời điểm
+// (Unix giây) của bước hành trình đầu.
+const (
+	statusPending   = "1001"
+	statusCancelled = "7001"
+	createdAt       = 1764460800
+)
 
 // Options là khóa hợp lệ và trả lời mẫu. Quote, PickupTime, CreateOrder là JSON nguyên văn của tài liệu (phong bì
 // ret_code/message/data); AddressFile là thân tệp .xlsx trả ở đường tải. Hang là thời gian treo tối đa của chế độ
@@ -93,11 +113,19 @@ type Request struct {
 	Body                                                json.RawMessage
 }
 
+type route struct {
+	code string
+	ts   int64
+}
+
 // parcel là một đơn đã tạo: mã SPX, mã trạng thái, thông tin đơn như 1.3 trả (các nhóm base_info, sender_info,
-// fulfillment_info, deliver_info, parcel_info lấy từ thân 1.2, bỏ *_address_version vì 1.3 không có).
+// fulfillment_info, deliver_info, parcel_info lấy từ thân 1.2, bỏ *_address_version vì 1.3 không có), các bước hành
+// trình và phí thực tế (2.2).
 type parcel struct {
 	tracking, status string
 	detail           map[string]any
+	routes           []route
+	fee, returnFee   *float64
 }
 
 // Server là máy chủ giả; dùng qua httptest.NewServer(s).
@@ -149,13 +177,40 @@ func (s *Server) SetRet(op string, code int, inFail bool) {
 	}
 }
 
-// Push đặt trạng thái hiện tại của vận đơn tracking thành ev.RawStatus; vận đơn lạ bị bỏ qua.
+// Push đặt trạng thái hiện tại của vận đơn tracking thành ev.RawStatus và thêm một bước hành trình (thời điểm
+// ev.OccurredAt, zero → bước đầu + 1 giờ); vận đơn lạ bị bỏ qua.
 func (s *Server) Push(tracking string, ev fulfillment.CarrierEvent) {
+	ts := int64(createdAt + 3600)
+	if !ev.OccurredAt.IsZero() {
+		ts = ev.OccurredAt.Unix()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.mutate(tracking, func(p *parcel) {
+		p.status = ev.RawStatus
+		p.routes = append(p.routes, route{code: ev.RawStatus, ts: ts})
+	})
+}
+
+// SetFee đặt phí thực tế (actual_shipping_fee của 2.2) của vận đơn tracking; chưa đặt thì 2.2 trả 0.
+func (s *Server) SetFee(tracking string, fee float64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mutate(tracking, func(p *parcel) { p.fee = &fee })
+}
+
+// SetReturnFee đặt phí hoàn (return_shipping_fee của 2.2) của vận đơn tracking; chưa đặt thì 2.2 trả 0.
+func (s *Server) SetReturnFee(tracking string, fee float64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mutate(tracking, func(p *parcel) { p.returnFee = &fee })
+}
+
+// mutate áp f lên vận đơn tracking (gọi khi giữ s.mu).
+func (s *Server) mutate(tracking string, f func(*parcel)) {
 	for id, p := range s.orders {
 		if p.tracking == tracking {
-			p.status = ev.RawStatus
+			f(&p)
 			s.orders[id] = p
 		}
 	}
@@ -203,6 +258,12 @@ func opOf(path string) (string, bool) {
 		return carriertest.OpCreate, true
 	case "/open/api/v1/order/batch_search_order":
 		return OpSearch, true
+	case "/open/api/v1/order/batch_cancel_order":
+		return carriertest.OpCancel, true
+	case "/open/api/v1/order/batch_get_shipping_label":
+		return carriertest.OpLabels, true
+	case "/open/api/v1/order/batch_get_asf":
+		return OpFee, true
 	case "/open/api/address/get_address_download_url":
 		return OpAddress, true
 	case "/open/api/v2/order/update_order":
@@ -217,12 +278,22 @@ func opOf(path string) (string, bool) {
 const (
 	downloadPath   = "/downloads/resource/location_list/address.xlsx"
 	redirectedPath = "/noi-bo/address.xlsx"
+	// labelPath là đường của awb_link (như mẫu 1.5: .../batch_get_shipping_label?order_sn_list=…&access_token=…).
+	labelPath = "/shipment/order/open/order/batch_get_shipping_label"
+	// labelToken là access_token giả trong awb_link (adapter không được log hay đưa vào lỗi).
+	labelToken = "e85f41c9-0000-4000-8000-00000000a11b" //nolint:gosec // G101: token giả của máy chủ giả, không phải khóa
+	// fakePDF là thân tệp nhãn giả (bắt đầu %PDF- như PDF thật).
+	fakePDF = "%PDF-1.7\n% nhãn giả của spxtest\n%%EOF\n"
 )
 
 // ServeHTTP định tuyến theo đường dẫn của tài liệu.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet && r.URL.Path == downloadPath {
 		s.download(w, r)
+		return
+	}
+	if r.Method == http.MethodGet && r.URL.Path == labelPath {
+		s.labelFile(w, r)
 		return
 	}
 	if r.Method == http.MethodGet && r.URL.Path == redirectedPath {
@@ -245,6 +316,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		RandomNum: r.Header.Get("random-num"), ContentType: r.Header.Get("Content-Type"), Body: bytes.Clone(body),
 	})
 	mode, ret := s.modes[op], s.rets[op]
+	if op == OpSearch && mode == "" {
+		mode, ret = s.modes[carriertest.OpTrack], s.rets[carriertest.OpTrack]
+	}
 	s.mu.Unlock()
 	if code := s.checkSign(r, body); code != retOK {
 		envelope(w, code, nil)
@@ -291,6 +365,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, op, mode string, 
 		s.create(w, r, mode, ret, body)
 	case OpSearch:
 		s.search(w, body)
+	case carriertest.OpCancel:
+		s.cancel(w, mode, ret, body)
+	case carriertest.OpLabels:
+		s.labels(w, r, mode, body)
+	case OpFee:
+		s.fee(w, body)
 	case OpAddress:
 		envelope(w, retOK, map[string]any{"address_download_url": "http://" + r.Host + downloadPath})
 	case OpUpdate:
@@ -385,7 +465,7 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request, mode string, ret
 	}
 	s.seq++
 	tracking := fmt.Sprintf("SPXVN2188%08d", s.seq) // không có chuỗi giống SĐT (0 + 9 số)
-	s.orders[id] = parcel{tracking: tracking, status: statusPending, detail: detailOf(body)}
+	s.orders[id] = parcel{tracking: tracking, status: statusPending, detail: detailOf(body), routes: []route{{code: statusPending, ts: createdAt}}}
 	s.mu.Unlock()
 	if mode == carriertest.ModeTimeoutAfterCreate {
 		s.hang(r)
@@ -444,15 +524,175 @@ func (s *Server) search(w http.ResponseWriter, body []byte) {
 	envelope(w, retOK, map[string]any{"orders": orders, "fail_list": fails})
 }
 
+// orderOut là một dòng orders của 1.3: như mẫu của tài liệu (có sender_info, deliver_info với SĐT, message của bước
+// hành trình) để adapter phải bỏ dữ liệu cá nhân; status_code là chuỗi.
 func orderOut(id string, p parcel) map[string]any {
+	routes := make([]any, len(p.routes))
+	for i, r := range p.routes {
+		routes[i] = map[string]any{"status": "Status " + r.code, "status_code": r.code, "message": "Shipper Nguyễn Văn Thử 0912345678", "timestamp": r.ts}
+	}
 	out := map[string]any{
-		"order_type": 1, "tracking_no": p.tracking, "order_id": id, "status": "Pending Pickup", "status_code": p.status,
-		"routes": []any{map[string]any{"status_code": p.status, "timestamp": 1764460800}}, "remote_area_fee": nil,
+		"order_type": 1, "tracking_no": p.tracking, "order_id": id, "status": "Status " + p.status, "status_code": p.status,
+		"sender_info":  map[string]any{"sender_state": "Thành phố Hà Nội", "sender_name": "Kho MAIN", "sender_phone": "0912345678"},
+		"deliver_info": map[string]any{"deliver_state": "Thành phố Hồ Chí Minh", "deliver_name": "Khách Thử", "deliver_phone": "0987654321"},
+		"routes":       routes, "remote_area_fee": nil,
 	}
 	for k, v := range p.detail {
 		out[k] = clone(v)
 	}
 	return out
+}
+
+type trackingIn struct {
+	TrackingNos []string `json:"tracking_no_list"`
+}
+
+func readTracking(w http.ResponseWriter, body []byte) ([]string, bool) {
+	var in trackingIn
+	if err := json.Unmarshal(body, &in); err != nil || len(in.TrackingNos) == 0 {
+		envelope(w, retParam, nil)
+		return nil, false
+	}
+	return in.TrackingNos, true
+}
+
+func trackingFail(code int, msg, tracking string) map[string]any {
+	return map[string]any{"ret_code": code, "message": msg, "tracking_no": tracking}
+}
+
+// cancel hủy theo tracking_no_list: đơn 1001 → hủy (7001 ngay, thêm bước hành trình), vào tracking_no_list; đơn ở
+// trạng thái khác (gồm đã hủy) → fail_list 13002 như môi trường thử; mã lạ → 13001; ModeFail → mã đặt bằng SetRet.
+func (s *Server) cancel(w http.ResponseWriter, mode string, ret int, body []byte) {
+	ts, ok := readTracking(w, body)
+	if !ok {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	done, fails := []string{}, []any{}
+	for _, t := range ts {
+		p, found := s.parcelOf(t)
+		switch {
+		case mode == ModeFail:
+			fails = append(fails, trackingFail(ret, "Cancel Order Failed.", t))
+		case !found:
+			fails = append(fails, trackingFail(retCancelFail, "Cancel Order Failed.", t))
+		case p.status != statusPending:
+			fails = append(fails, trackingFail(retUnableCancel, "Only those orders with processing or pending pickup/dropoff status can be cancelled.", t))
+		default:
+			s.mutate(t, func(p *parcel) {
+				p.status = statusCancelled
+				p.routes = append(p.routes, route{code: statusCancelled, ts: createdAt + 60})
+			})
+			done = append(done, t)
+		}
+	}
+	envelope(w, retOK, map[string]any{"tracking_no_list": done, "fail_list": fails})
+}
+
+// parcelOf tìm vận đơn theo mã SPX (gọi khi giữ s.mu).
+func (s *Server) parcelOf(t string) (p parcel, found bool) {
+	s.mutate(t, func(q *parcel) { p, found = *q, true })
+	return p, found
+}
+
+// labels trả awb_link cho các mã có thật (kể cả đã hủy, như môi trường thử), fail_list 13201 cho mã lạ (như mẫu 1.5);
+// ModeForeignLink → link trên host khác.
+func (s *Server) labels(w http.ResponseWriter, r *http.Request, mode string, body []byte) {
+	ts, ok := readTracking(w, body)
+	if !ok {
+		return
+	}
+	s.mu.Lock()
+	ok2, fails := []string{}, []any{}
+	for _, t := range ts {
+		if _, found := s.parcelOf(t); found { // đơn đã hủy vẫn có link (môi trường thử); mở link ra JSON 1000
+			ok2 = append(ok2, t)
+			continue
+		}
+		fails = append(fails, trackingFail(retLabelFail, "Get Shipping Label Failed. ", t))
+	}
+	s.mu.Unlock()
+	link := ""
+	if len(ok2) > 0 {
+		host := "http://" + r.Host
+		if mode == ModeForeignLink {
+			host = "http://169.254.169.254"
+		}
+		link = host + labelPath + "?order_sn_list=" + strings.Join(ok2, ",") + "&access_token=" + labelToken
+	}
+	envelope(w, retOK, map[string]any{"awb_link": link, "fail_list": fails})
+}
+
+// labelFile phục vụ awb_link: access_token sai → JSON retcode 1000; có mã đã hủy (hay lạ) → JSON retcode 1000 "data
+// not found in db" (như môi trường thử); còn lại → PDF. Chế độ của OpLabelFile: ModeForbidden 403, ModeRedirect 302,
+// ModeRateLimited 429, ModeNotPDF thân HTML.
+func (s *Server) labelFile(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	s.calls[OpLabelFile]++
+	mode := s.modes[OpLabelFile]
+	codes := strings.Split(r.URL.Query().Get("order_sn_list"), ",")
+	missing := r.URL.Query().Get("access_token") != labelToken
+	for _, c := range codes {
+		if p, ok := s.parcelOf(c); !ok || p.status == statusCancelled {
+			missing = true
+		}
+	}
+	s.mu.Unlock()
+	switch mode {
+	case ModeForbidden:
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	case ModeRedirect:
+		http.Redirect(w, r, redirectedPath, http.StatusFound)
+		return
+	case carriertest.ModeRateLimited:
+		w.Header().Set("Retry-After", "9")
+		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		return
+	case ModeNotPDF:
+		_, _ = w.Write([]byte("<html>login</html>"))
+		return
+	}
+	if missing {
+		writeJSON(w, map[string]any{"retcode": retDataNotFound, "message": "data not found in db"})
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	_, _ = w.Write([]byte(fakePDF))
+}
+
+// fee trả 2.2 cho tracking_no_list: phí thực tế đặt bằng SetFee, phí hoàn bằng SetReturnFee (0 khi chưa đặt); mã lạ → fail_list 13151.
+func (s *Server) fee(w http.ResponseWriter, body []byte) {
+	ts, ok := readTracking(w, body)
+	if !ok {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	orders, fails := []any{}, []any{}
+	for _, t := range ts {
+		p, found := s.parcelOf(t)
+		if !found {
+			fails = append(fails, trackingFail(retFeeFail, "Get Actual Shipping Fee Failed. ", t))
+			continue
+		}
+		fee, ret := 0.0, 0.0
+		if p.fee != nil {
+			fee = *p.fee
+		}
+		if p.returnFee != nil {
+			ret = *p.returnFee
+		}
+		orders = append(orders, map[string]any{
+			"tracking_no": t, "parcel_info": map[string]any{"actual_weight": 0.9, "cod_amount": 630000},
+			"fee_info": map[string]any{
+				"payment_status": 1, "payment_role": 1, "actual_shipping_fee": fee, "basic_shipping_fee": fee,
+				"return_shipping_fee": ret,
+			},
+		})
+	}
+	envelope(w, retOK, map[string]any{"orders": orders, "fail_list": fails})
 }
 
 func (s *Server) download(w http.ResponseWriter, r *http.Request) {

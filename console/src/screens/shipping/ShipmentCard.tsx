@@ -4,7 +4,8 @@
 // Đổi địa chỉ, Hủy / đổi hãng; vận đơn nhập mã tay, tự giao: "Cập nhật trạng thái". Dưới thẻ: yêu cầu đổi địa chỉ đang
 // mở, khung COD bốn ngăn. Nút theo quyền ở kho của đơn; máy chủ vẫn kiểm. Task 138 (HV29, HV35): "Ghi giao một phần"
 // khi đang chuyển hay giao thất bại, "Đảo "Thành công"" khi đã giao — cần fulfillment.correct ở kho của đơn (người khác
-// thấy nút mờ kèm lý do).
+// thấy nút mờ kèm lý do). Task 622: "Khách hủy — yêu cầu hoàn" khi máy chủ báo returnRequestable (cần
+// fulfillment.cancel ở kho của đơn), băng trạng thái yêu cầu hoàn.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { syncShipment, type Order, type Shipment } from "../../api";
@@ -19,10 +20,19 @@ import { CancelDialog } from "./CancelDialog";
 import { CodBox } from "./CodBox";
 import { Act, TEXT_NO_SHIP_PERM } from "./CreateStateBanner";
 import { ManualStatusDialog } from "./ManualStatusDialog";
+import { ReturnRequestDialog } from "./ReturnRequestDialog";
 import { CodAdjustmentDialog } from "../payments/CodAdjustmentDialog";
 import { CorrectionDialog } from "../returns/CorrectionDialog";
 import { PartialDeliveryDialog } from "../returns/PartialDeliveryDialog";
-import { ADDRESS_CHANGE_STATUSES, hoursSilent, isClosed, statusChip, statusText, syncErrorText } from "./shipmentRules";
+import {
+  ADDRESS_CHANGE_STATUSES,
+  hoursSilent,
+  isClosed,
+  returnRequestText,
+  statusChip,
+  statusText,
+  syncErrorText,
+} from "./shipmentRules";
 import { Button } from "../../ui";
 import { shipmentKey, useFulfillmentSettings, useGrants, useOpenAddressChange } from "./useShipment";
 
@@ -31,7 +41,7 @@ export const TEXT_CANCEL_WAIT = "Đang chờ hãng xác nhận hủy — hàng c
 const TEXT_PICKED_UP =
   "Hãng đã lấy hàng: không hủy được. Muốn dừng giao thì gọi hãng; khi hãng chuyển hoàn, đơn đi luồng hàng hoàn";
 
-type Open = "cancel" | "address" | "manual" | "correct" | "partial" | "cod" | null;
+type Open = "cancel" | "address" | "manual" | "correct" | "partial" | "cod" | "return" | null;
 
 export const TEXT_NO_CORRECT = 'Cần quyền "Sửa vận đơn" (Chủ, Quản lý)';
 const PARTIAL_STATUSES: readonly Shipment["status"][] = ["shipping", "delivery_failed"];
@@ -155,6 +165,8 @@ export function ShipmentCard({ s, order: o }: { s: Shipment; order: Order }) {
   const cancelWhy = loaded ? cancelReason(s, canReplace || canCancelOrder) : "Đang tải quyền";
   const manualWhy = loaded && !canManual ? "Bạn không có quyền cập nhật trạng thái tay ở kho của đơn này" : null;
   const wantOrderCancel = o.status === "cancel_requested";
+  const returnWhy = !loaded ? "Đang tải quyền" : canReplace ? null : "Bạn không có quyền hủy vận đơn ở kho của đơn này";
+  const returnNote = returnRequestText(s.returnRequest);
 
   return (
     <>
@@ -181,6 +193,9 @@ export function ShipmentCard({ s, order: o }: { s: Shipment; order: Order }) {
           {manual &&
             ' Hủy trên trang hãng rồi bấm "Cập nhật trạng thái": Đã hủy (hãng đã hủy) hoặc Đang chuyển (hãng không cho hủy).'}
         </div>
+      )}
+      {returnNote !== null && (
+        <div className={`box small ${returnNote.err ? "box-err" : "box-soft"}`}>{returnNote.text}</div>
       )}
       {!closed && (
         <div className="row">
@@ -233,6 +248,19 @@ export function ShipmentCard({ s, order: o }: { s: Shipment; order: Order }) {
                 }}
               >
                 Ghi giao một phần
+              </Button>
+            </Act>
+          )}
+          {s.returnRequestable === true && (
+            <Act reason={returnWhy}>
+              <Button
+                variant="danger"
+                disabled={returnWhy !== null}
+                onClick={() => {
+                  setOpen("return");
+                }}
+              >
+                Khách hủy — yêu cầu hoàn
               </Button>
             </Act>
           )}
@@ -330,6 +358,15 @@ export function ShipmentCard({ s, order: o }: { s: Shipment; order: Order }) {
       )}
       {open === "partial" && (
         <PartialDeliveryDialog
+          s={s}
+          order={o}
+          onClose={() => {
+            setOpen(null);
+          }}
+        />
+      )}
+      {open === "return" && (
+        <ReturnRequestDialog
           s={s}
           order={o}
           onClose={() => {

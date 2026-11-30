@@ -17,7 +17,7 @@ import (
 // consumer fulfillment_return_received; vùng statements (M3-32) thêm consumer cash_statements; vùng payments (M3-30)
 // thêm consumer cash_refunds; vùng cancel (M3-14) thêm consumer fulfillment_order_cancel và, khi có hãng, lệnh
 // command.shipment.cancel; vùng address (M3-17), khi có hãng, lệnh command.shipment.update_address; vùng callbacks
-// (M3-19), khi có hãng, lệnh command.shipment.redeliver.
+// (M3-19), khi có hãng, lệnh command.shipment.redeliver; lệnh hoàn hàng command.shipment.return (Task 622).
 func TestWireM3_KeepsM1Parts(t *testing.T) {
 	t.Parallel()
 	fakeCfg := config.Config{Env: "development", FakeCarrierURL: "http://127.0.0.1:1"}
@@ -25,16 +25,16 @@ func TestWireM3_KeepsM1Parts(t *testing.T) {
 		name     string
 		cfg      config.Config
 		commands []string
-		source   bool
+		source   string
 	}{
-		{"hãng giả", fakeCfg, []string{"command.cash.statement_parse", "command.shipment.cancel", "command.shipment.redeliver", "command.shipment.update_address", "fulfillment.create_shipment", "fulfillment.refresh_status"}, true},
-		{"production", config.Config{Env: "production", FakeCarrierURL: "http://127.0.0.1:1"}, []string{"command.cash.statement_parse"}, false},
-		{"không URL", config.Config{Env: "development"}, []string{"command.cash.statement_parse"}, false},
-		// SPX cấu hình (Task 129, QĐ-129-3): lệnh vận chuyển có ở cả production không hãng giả; SPX chưa có webhook
-		// (Task 130) nên không nguồn webhook.
+		{"hãng giả", fakeCfg, []string{"command.cash.statement_parse", "command.shipment.cancel", "command.shipment.redeliver", "command.shipment.return", "command.shipment.update_address", "fulfillment.create_shipment", "fulfillment.refresh_status"}, fake.CarrierKey},
+		{"production", config.Config{Env: "production", FakeCarrierURL: "http://127.0.0.1:1"}, []string{"command.cash.statement_parse"}, ""},
+		{"không URL", config.Config{Env: "development"}, []string{"command.cash.statement_parse"}, ""},
+		// SPX cấu hình (Task 129, QĐ-129-3): lệnh vận chuyển có ở cả production không hãng giả; SPX có webhook (Task
+		// 130) nên một nguồn webhook spx.
 		{"production + SPX", config.Config{Env: "production", SPX: config.SPXConfig{
 			AppID: 100123, AppSecret: "bi-mat", BaseURL: "https://test-stable.spx.vn",
-		}}, []string{"command.cash.statement_parse", "command.shipment.cancel", "command.shipment.redeliver", "command.shipment.update_address", "fulfillment.create_shipment", "fulfillment.refresh_status"}, false},
+		}}, []string{"command.cash.statement_parse", "command.shipment.cancel", "command.shipment.redeliver", "command.shipment.return", "command.shipment.update_address", "fulfillment.create_shipment", "fulfillment.refresh_status"}, "spx"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -47,8 +47,9 @@ func TestWireM3_KeepsM1Parts(t *testing.T) {
 	}
 }
 
-// checkM3Parts dựng wireM3 cho worker với cfg và so lệnh (Kind, đã sắp), consumer, nguồn và handler vào của hãng giả.
-func checkM3Parts(t *testing.T, cfg config.Config, commands []string, source bool) {
+// checkM3Parts dựng wireM3 cho worker với cfg và so lệnh (Kind, đã sắp), consumer, nguồn và handler vào (source: khóa
+// hãng của nguồn duy nhất, rỗng: không nguồn).
+func checkM3Parts(t *testing.T, cfg config.Config, commands []string, source string) {
 	t.Helper()
 	p, err := wireM3(config.RoleWorker, cfg, m3Deps{})
 	if err != nil {
@@ -72,12 +73,12 @@ func checkM3Parts(t *testing.T, cfg config.Config, commands []string, source boo
 		t.Errorf("consumer = %v, mong %v", consumers, want)
 	}
 	want := 0
-	if source {
+	if source != "" {
 		want = 1
 	}
 	if len(p.Sources) != want || len(p.Inbound) != want ||
-		(source && (p.Sources[0].Key() != fake.CarrierKey || p.Inbound[0].Source() != fake.CarrierKey)) {
-		t.Errorf("nguồn %d, handler vào %d, mong hãng giả = %v", len(p.Sources), len(p.Inbound), source)
+		(source != "" && (p.Sources[0].Key() != source || p.Inbound[0].Source() != source)) {
+		t.Errorf("nguồn %d, handler vào %d, mong nguồn %q", len(p.Sources), len(p.Inbound), source)
 	}
 	// Dọn: một hàm của vùng quotes (báo phí quá 7 ngày, Task M3-13); chưa vùng nào có lịch.
 	if len(p.Schedules) != 0 || len(p.Cleanups) != 1 {

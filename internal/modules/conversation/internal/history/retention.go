@@ -182,21 +182,7 @@ func deleteMessages(ctx context.Context, q *store.Queries, ids []uuid.UUID, cuto
 	if err != nil {
 		return nil, 0, fmt.Errorf("xóa tin quá hạn giữ: %w", err)
 	}
-	var out []uuid.UUID
-	for _, raw := range atts {
-		var items []struct {
-			FileID *uuid.UUID `json:"fileId"`
-		}
-		if err := json.Unmarshal(raw, &items); err != nil {
-			continue // đính kèm không đúng dạng: không có tệp để đánh dấu
-		}
-		for _, it := range items {
-			if it.FileID != nil && !slices.Contains(out, *it.FileID) {
-				out = append(out, *it.FileID)
-			}
-		}
-	}
-	return out, len(atts), nil
+	return attachmentFiles(atts), len(atts), nil
 }
 
 // markFiles đánh dấu xóa các tệp ids không còn tin, mẫu trả lời hay hội thoại (ảnh đại diện) nào dùng; trả số tệp đã

@@ -19,6 +19,8 @@ const (
 	codeAddressUnmapped           = "address_unmapped"
 	codeCreateInProgress          = "create_in_progress"
 	codeShipmentNotCancellable    = "shipment_not_cancellable"
+	codeShipmentReturnNotAllowed  = "shipment_return_not_allowed"
+	codeShipmentReturnRequested   = "shipment_return_requested"
 	codeTrackingCodeConflict      = "tracking_code_conflict"
 	codeCarrierNotOnWeb           = "carrier_not_on_web"
 	codeLastWebCarrier            = "last_web_carrier"
@@ -59,6 +61,8 @@ func fulfillmentError(err error) (status int, code string, ok bool) {
 		{fulfillment.ErrTrackingCodeConflict, http.StatusConflict, codeTrackingCodeConflict},
 		// Hủy vận đơn, đổi hãng (M3, Task M3-14).
 		{fulfillment.ErrShipmentNotCancellable, http.StatusConflict, codeShipmentNotCancellable},
+		{fulfillment.ErrReturnNotAllowed, http.StatusConflict, codeShipmentReturnNotAllowed},
+		{fulfillment.ErrReturnRequested, http.StatusConflict, codeShipmentReturnRequested},
 		// Giao một phần (M3, Task M3-26; tệp task 117, Quyết định 3: chỉ mã có sẵn trong hợp đồng).
 		{fulfillment.ErrPartialNotAllowed, http.StatusConflict, codeInvalidTransition},
 		{fulfillment.ErrPartialQty, http.StatusUnprocessableEntity, codeQtyMismatch},

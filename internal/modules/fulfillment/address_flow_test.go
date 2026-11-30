@@ -162,7 +162,13 @@ func TestAddress_DH15CarrierAccepts(t *testing.T) {
 		t.Fatal("payload lệnh có địa chỉ, SĐT")
 	}
 	updated := e.count("SELECT count(*) FROM platform.domain_events WHERE topic = 'order.updated' AND aggregate_id = $1", o.ID.String())
+	e.ownerExec("UPDATE fulfillment.shipments SET label_printed_at = now() WHERE id = $1", s.ID) // nhãn đã in trước khi đổi
 	e.drain()
+	// Task 622 B4: hãng nhận địa chỉ mới → nhãn cũ không còn đúng (SPX 1.11: "The AWB will need to be reprinted") →
+	// vận đơn về "Chưa in" để kho in lại.
+	if n := e.count("SELECT count(*) FROM fulfillment.shipments WHERE id = $1 AND label_printed_at IS NULL", s.ID); n != 1 {
+		t.Fatal("hãng nhận địa chỉ mới mà nhãn vẫn ghi đã in")
+	}
 	if st, _ := e.changeStatus(c.ID); st != "confirmed" {
 		t.Fatalf("yêu cầu sau khi hãng nhận = %s, muốn confirmed", st)
 	}

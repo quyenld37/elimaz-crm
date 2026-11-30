@@ -92,6 +92,8 @@ export function GalleryTables() {
           columns={COLS}
           rows={MODELS}
           rowKey={(m) => m.id}
+          // Trạng thái dòng: m2 đang mở (is-open), m3 mờ vì ngừng bán (is-muted); is-err cho dòng lỗi.
+          rowClass={(m) => (m.id === "m2" ? "is-open" : m.id === "m3" ? "is-muted" : undefined)}
           sort={sort}
           onSort={(key) => {
             setSort((s) => ({ key, dir: s.key === key && s.dir === "desc" ? "asc" : "desc" }));

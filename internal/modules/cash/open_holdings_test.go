@@ -18,20 +18,7 @@ func TestOpenHoldings_FollowLedger(t *testing.T) {
 	e := newCODEnv(t)
 	ship, other := e.shipment(280000), e.shipment(150000)
 	sys := cash.Actor{Type: cash.ActorSystem}
-	post := func(id uuid.UUID, kind, key string, entries ...cash.Entry) uuid.UUID {
-		t.Helper()
-		var tid uuid.UUID
-		if err := e.app(func(tx pgx.Tx) error {
-			var err error
-			tid, _, err = cash.PostWithID(t.Context(), tx, cash.Transfer{
-				ShipmentID: id, Kind: kind, IdempotencyKey: key, Actor: sys, Entries: entries,
-			})
-			return err //nolint:wrapcheck // test
-		}); err != nil {
-			t.Fatal(err)
-		}
-		return tid
-	}
+	post := poster(t, e, sys)
 	holding := func(id uuid.UUID) (table int64, rows int64, view int64) {
 		t.Helper()
 		table = e.count(`SELECT coalesce(sum(carrier_holding), 0)::bigint FROM cash.cod_open_holdings WHERE shipment_id = $1`, id)
@@ -85,5 +72,85 @@ func TestOpenHoldings_FollowLedger(t *testing.T) {
 	}
 	if table, rows, _ := holding(other); table != 150000 || rows != 1 {
 		t.Fatalf("vận đơn khác sau khi thử sửa tay: %d (%d dòng)", table, rows)
+	}
+}
+
+// Task 613: cờ has_remitted của cash.cod_open_holdings (index một phần cho nhánh "phần còn mở" của Lệch đối soát) luôn
+// bằng "vận đơn đã có bút toán remitted" (kể cả đã bị đảo; câu danh sách vẫn kiểm lần trả chưa đảo) ở mọi dòng còn số
+// dư: trả một phần → có; đảo lần trả → vẫn có; trả không có vế carrier_holding (COD 0) khi dòng đã có → có (trigger của
+// cod_transfers); trả trước khi thu (số dư âm) → dòng mới có cờ; trả đủ (dòng bị xóa) rồi đảo → dòng dựng lại có cờ;
+// chỉ thu → không.
+func TestOpenHoldings_HasRemitted(t *testing.T) {
+	t.Parallel()
+	e := newCODEnv(t)
+	sys := cash.Actor{Type: cash.ActorSystem}
+	post := poster(t, e, sys)
+	reverse := func(id uuid.UUID) {
+		t.Helper()
+		if err := e.app(func(tx pgx.Tx) error {
+			_, err := cash.Reverse(t.Context(), tx, id, "Nhập nhầm bảng kê", sys)
+			return err //nolint:wrapcheck // test
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	collect := func(id uuid.UUID, key string, amount int64) {
+		t.Helper()
+		post(id, cash.KindCollected, key, cash.Entry{Account: cash.AccountCarrierHolding, Amount: amount},
+			cash.Entry{Account: cash.AccountToCollect, Amount: -amount})
+	}
+	remit := func(id uuid.UUID, key string, amount int64) uuid.UUID {
+		t.Helper()
+		return post(id, cash.KindRemitted, key, cash.Entry{Account: cash.AccountCarrierHolding, Amount: -amount},
+			cash.Entry{Account: cash.AccountShopReceived, Amount: amount})
+	}
+	expect := func(step string, id uuid.UUID, wantRows, wantFlag int64) {
+		t.Helper()
+		rows := e.count(`SELECT count(*) FROM cash.cod_open_holdings WHERE shipment_id = $1`, id)
+		flag := e.count(`SELECT count(*) FROM cash.cod_open_holdings WHERE shipment_id = $1 AND has_remitted`, id)
+		if rows != wantRows || flag != wantFlag {
+			t.Fatalf("%s: %d dòng, %d dòng có cờ; muốn %d, %d", step, rows, flag, wantRows, wantFlag)
+		}
+	}
+	a, b, c, d := e.shipment(280000), e.shipment(100000), e.shipment(50000), e.shipment(90000)
+
+	collect(a, "col-a", 280000)
+	expect("A đã thu", a, 1, 0)
+	part := remit(a, "rem-a", 200000)
+	expect("A trả một phần", a, 1, 1)
+	reverse(part)
+	expect("A đảo lần trả", a, 1, 1)
+
+	collect(b, "col-b", 100000)
+	post(b, cash.KindRemitted, "rem-b", cash.Entry{Account: cash.AccountShopReceived, Amount: -20000},
+		cash.Entry{Account: cash.AccountCarrierFee, Amount: 20000})
+	expect("B trả không có vế hãng giữ", b, 1, 1)
+
+	remit(c, "rem-c", 50000)
+	expect("C trả trước khi thu", c, 1, 1)
+
+	collect(d, "col-d", 90000)
+	full := remit(d, "rem-d", 90000)
+	expect("D trả đủ", d, 0, 0)
+	reverse(full)
+	expect("D đảo lần trả đủ", d, 1, 1)
+}
+
+// poster trả hàm ghi một bút toán (cash.PostWithID bằng crm_app trong tenant của e) và trả mã bút toán; lỗi làm test đỏ.
+func poster(t *testing.T, e *codEnv, actor cash.Actor) func(id uuid.UUID, kind, key string, entries ...cash.Entry) uuid.UUID {
+	t.Helper()
+	return func(id uuid.UUID, kind, key string, entries ...cash.Entry) uuid.UUID {
+		t.Helper()
+		var tid uuid.UUID
+		if err := e.app(func(tx pgx.Tx) error {
+			var err error
+			tid, _, err = cash.PostWithID(t.Context(), tx, cash.Transfer{
+				ShipmentID: id, Kind: kind, IdempotencyKey: key, Actor: actor, Entries: entries,
+			})
+			return err //nolint:wrapcheck // test
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return tid
 	}
 }

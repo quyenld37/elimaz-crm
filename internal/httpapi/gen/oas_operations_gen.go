@@ -310,6 +310,7 @@ const (
 	ReplyOrderRequestOperation             OperationName = "ReplyOrderRequest"
 	ReplyToCommentOperation                OperationName = "ReplyToComment"
 	RequestAddressChangeOperation          OperationName = "RequestAddressChange"
+	RequestShipmentReturnOperation         OperationName = "RequestShipmentReturn"
 	RequestShippingQuotesOperation         OperationName = "RequestShippingQuotes"
 	ResendMessageOperation                 OperationName = "ResendMessage"
 	ResendShipmentOperation                OperationName = "ResendShipment"

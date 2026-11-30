@@ -1213,6 +1213,10 @@ type RequestAddressChangeRes interface {
 	requestAddressChangeRes()
 }
 
+type RequestShipmentReturnRes interface {
+	requestShipmentReturnRes()
+}
+
 type RequestShippingQuotesRes interface {
 	requestShippingQuotesRes()
 }

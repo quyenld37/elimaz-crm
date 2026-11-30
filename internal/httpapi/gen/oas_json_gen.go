@@ -63163,6 +63163,39 @@ func (s *OptShipmentCreateState) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ShipmentReturnRequest as json.
+func (o OptShipmentReturnRequest) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes ShipmentReturnRequest from json.
+func (o *OptShipmentReturnRequest) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptShipmentReturnRequest to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptShipmentReturnRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptShipmentReturnRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ShipmentReviewItemDetail as json.
 func (o OptShipmentReviewItemDetail) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -95601,9 +95634,27 @@ func (s *Shipment) encodeFields(e *jx.Encoder) {
 			s.Version.Encode(e)
 		}
 	}
+	{
+		if s.ReturnRequest.Set {
+			e.FieldStart("returnRequest")
+			s.ReturnRequest.Encode(e)
+		}
+	}
+	{
+		if s.ReturnRequestable.Set {
+			e.FieldStart("returnRequestable")
+			s.ReturnRequestable.Encode(e)
+		}
+	}
+	{
+		if s.ReturnFeeActual.Set {
+			e.FieldStart("returnFeeActual")
+			s.ReturnFeeActual.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfShipment = [32]string{
+var jsonFieldsNameOfShipment = [35]string{
 	0:  "id",
 	1:  "orderId",
 	2:  "code",
@@ -95636,6 +95687,9 @@ var jsonFieldsNameOfShipment = [32]string{
 	29: "labelReady",
 	30: "partial",
 	31: "version",
+	32: "returnRequest",
+	33: "returnRequestable",
+	34: "returnFeeActual",
 }
 
 // Decode decodes Shipment from json.
@@ -95643,7 +95697,7 @@ func (s *Shipment) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode Shipment to nil")
 	}
-	var requiredBitSet [4]uint8
+	var requiredBitSet [5]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -95979,6 +96033,36 @@ func (s *Shipment) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"version\"")
 			}
+		case "returnRequest":
+			if err := func() error {
+				s.ReturnRequest.Reset()
+				if err := s.ReturnRequest.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"returnRequest\"")
+			}
+		case "returnRequestable":
+			if err := func() error {
+				s.ReturnRequestable.Reset()
+				if err := s.ReturnRequestable.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"returnRequestable\"")
+			}
+		case "returnFeeActual":
+			if err := func() error {
+				s.ReturnFeeActual.Reset()
+				if err := s.ReturnFeeActual.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"returnFeeActual\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -95988,9 +96072,10 @@ func (s *Shipment) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [4]uint8{
+	for i, mask := range [5]uint8{
 		0b11011111,
 		0b00000010,
+		0b00000000,
 		0b00000000,
 		0b00000000,
 	} {
@@ -97314,6 +97399,48 @@ func (s *ShipmentPage) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ShipmentPage) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ShipmentReturnRequest as json.
+func (s ShipmentReturnRequest) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ShipmentReturnRequest from json.
+func (s *ShipmentReturnRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ShipmentReturnRequest to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ShipmentReturnRequest(v) {
+	case ShipmentReturnRequestPending:
+		*s = ShipmentReturnRequestPending
+	case ShipmentReturnRequestAccepted:
+		*s = ShipmentReturnRequestAccepted
+	case ShipmentReturnRequestFailed:
+		*s = ShipmentReturnRequestFailed
+	default:
+		*s = ShipmentReturnRequest(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ShipmentReturnRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ShipmentReturnRequest) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

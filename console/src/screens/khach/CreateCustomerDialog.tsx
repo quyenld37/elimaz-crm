@@ -61,6 +61,7 @@ export function CreateCustomerDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog
+      busy={create.pending}
       open
       title="Thêm khách"
       onClose={onClose}

@@ -379,6 +379,7 @@ function StatusCard({ a }: { a: CarrierAccount }) {
       )}
       {confirm && (
         <Dialog
+          busy={act.pending}
           open
           title="Thu hồi tài khoản"
           tone="danger"

@@ -4984,6 +4984,23 @@ paths:
                 $ref: "#/components/schemas/Shipment"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/shipments/{id}/return-request:
+    post:
+      operationId: requestShipmentReturn
+      summary: 'Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền; thất bại vào Cần xem). Không hoàn được → 409 shipment_return_not_allowed; đã có yêu cầu → 409 shipment_return_requested (Task 622)'
+      x-permission: fulfillment.cancel
+      parameters:
+        - $ref: "#/components/parameters/ShipmentID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: requestShipmentReturn
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shipment"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/shipments/{id}/sync:
     post:
       operationId: syncShipment
@@ -10386,6 +10403,8 @@ components:
         - quote_stale
         - refund_exceeds_remaining
         - shipment_not_cancellable
+        - shipment_return_not_allowed
+        - shipment_return_requested
         - statement_changed
         - statement_duplicate
         - tracking_code_conflict
@@ -11690,6 +11709,15 @@ components:
         version:
           type: integer
           format: int64
+        returnRequest:
+          type: string
+          enum: [pending, accepted, failed]
+          description: 'Yêu cầu hãng hoàn hàng khi khách hủy sau khi hàng đã đi (Task 622): pending chờ hãng, accepted hãng nhận, failed hãng không nhận (xem Cần xem)'
+        returnRequestable:
+          type: boolean
+          description: Bấm "Khách hủy — yêu cầu hoàn" được (đang chuyển hay giao thất bại, hãng hoàn qua API, chưa có yêu cầu đang chờ)
+        returnFeeActual:
+          $ref: "#/components/schemas/Money"
     ShipmentStatus:
       type: string
       description: >-

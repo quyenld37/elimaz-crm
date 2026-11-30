@@ -49,3 +49,30 @@ func (h *handler) CancelShipment(ctx context.Context, req *gen.CancelShipmentReq
 	}
 	return out.(*gen.Shipment), nil //nolint:forcetypeassert // fn trên trả *gen.Shipment
 }
+
+// RequestShipmentReturn (POST /api/v1/shipments/{id}/return-request, Task 622) → 200: khách hủy khi hàng đã đi, ghi
+// yêu cầu hãng hoàn hàng (lệnh chạy nền; hãng nhận → accepted, không nhận → failed + Cần xem). Vận đơn chưa lấy hàng,
+// đã xong, hãng không hoàn qua API → 409 shipment_return_not_allowed; đã có yêu cầu chờ hay đã nhận → 409
+// shipment_return_requested. Quyền fulfillment.cancel theo kho của tài khoản hãng, kiểm dưới khóa.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) RequestShipmentReturn(ctx context.Context, params gen.RequestShipmentReturnParams) (gen.RequestShipmentReturnRes, error) {
+	svc, err := h.fulfillmentService()
+	if err != nil {
+		return nil, err
+	}
+	out, err := h.sellerShipmentWrite(ctx, http.StatusOK, isShipmentRefusal, "yêu cầu hoàn hàng", params.ID,
+		func(tx pgx.Tx, u identity.AuthUser) (any, error) {
+			v, err := svc.RequestReturn(ctx, tx, params.ID, shipAuthorize(u, permCancel, nil), orderActor(u))
+			if err != nil {
+				return nil, err //nolint:wrapcheck // sentinel của fulfillment
+			}
+			after := v.AuditFields()
+			after["returnRequest"] = v.ReturnRequest
+			return shipmentViewOut(v), h.audit(ctx, tx, u, "fulfillment.shipment.return_request", "shipment", v.ID, nil, after)
+		})
+	if err != nil {
+		return nil, err
+	}
+	return out.(*gen.Shipment), nil //nolint:forcetypeassert // fn trên trả *gen.Shipment
+}

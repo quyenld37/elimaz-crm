@@ -172,3 +172,16 @@ cấp lô đã làm; không phát hiện mới, không test bị xóa/tắt/nớ
 `TestXLSXRowsBloat` khi `rows` nil sẽ panic thay vì in lỗi — test vẫn đỏ): để nguyên.
 
 Kết luận: ĐẠT
+
+## Gộp vào main
+
+- Phiên gộp tuần tự 30/11. `git merge --no-ff --no-commit task-129` trên main (bbde57d7): **không xung đột văn bản**;
+  git tự gộp `docs/danh-muc-dung-chung.md` (main thêm mục của Task 607/608, nhánh thêm mục SPX — hai khối khác chỗ).
+- Phía main từ điểm tách (e01c9869, 18 commit) trong `cmd/crm` chỉ chạm `softdelete*.go`; ở `internal/modules/fulfillment` (gói adapter SPX nhập) chỉ thêm tệp mới, `CarrierAdapter` không đổi; không trùng
+  tên khai, không chạm `wire_m3.go`, `registry.go`, `config.go`.
+- Trên máy: `go build ./...` qua; `go vet ./cmd/crm/ ./internal/adapters/carrier/... ./internal/platform/config/` qua.
+- Reviewer (gộp, lượt 1): **ĐẠT** — không va chạm ngữ nghĩa (cmd/crm, registry, config, tests/arch luật (j), console
+  carrierRules); danh mục dùng chung khớp `go doc`; chỉ ghi chú sửa câu chữ mục này (607/608, fulfillment) — đã sửa.
+
+### Gộp vào main — chốt (phiên điều phối SPX, 30/11)
+Phiên gộp tự động dừng do hết hạn mức sau khi reviewer ĐẠT. Cây gộp 83cec69c không đổi; merge-test trên GitHub XANH (run 46372262012, 101 gói theo danh sách + race gói sửa; cổng tĩnh xanh). Chốt commit gộp.

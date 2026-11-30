@@ -42,6 +42,15 @@ var (
 	ErrShipmentNotCancellable = errors.New("fulfillment: vận đơn không hủy được")
 )
 
+// Lỗi của yêu cầu hoàn khi khách hủy sau khi hàng đã đi (Task 622).
+var (
+	// ErrReturnNotAllowed: vận đơn không yêu cầu hoàn được (chưa lấy hàng — hủy thường; đã giao, đang hoàn, đã hủy;
+	// tài khoản nhập tay, hãng không hoàn qua API, chưa có mã hãng).
+	ErrReturnNotAllowed = errors.New("fulfillment: vận đơn không yêu cầu hoàn được")
+	// ErrReturnRequested: đã có yêu cầu hoàn đang chờ hãng hay hãng đã nhận.
+	ErrReturnRequested = errors.New("fulfillment: vận đơn đã có yêu cầu hoàn")
+)
+
 // Lỗi của giao một phần (kế hoạch M3, Task M3-26).
 var (
 	// ErrPartialNotAllowed: vận đơn không ghi giao một phần được (không phải vận đơn hiện hành, đã giao, đang hoàn,

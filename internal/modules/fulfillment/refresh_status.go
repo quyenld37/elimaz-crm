@@ -77,6 +77,7 @@ type trackResult struct {
 	Events       []trackedEvent `json:"events"`
 	CODCollected *int64         `json:"codCollected,omitempty"`
 	FeeActual    *int64         `json:"feeActual,omitempty"`
+	ReturnFee    *int64         `json:"returnFeeActual,omitempty"`
 	SyncedAt     time.Time      `json:"syncedAt"`
 }
 
@@ -92,7 +93,7 @@ type trackedEvent struct {
 func newTrackResult(tr Tracking, at time.Time) trackResult {
 	out := trackResult{
 		TrackingCode: tr.TrackingCode, Events: make([]trackedEvent, 0, len(tr.Events)), CODCollected: tr.CODCollected,
-		FeeActual: tr.FeeActual, SyncedAt: at.UTC(),
+		FeeActual: tr.FeeActual, ReturnFee: tr.ReturnFeeActual, SyncedAt: at.UTC(),
 	}
 	for _, e := range tr.Events {
 		out.Events = append(out.Events, trackedEvent{
@@ -104,7 +105,7 @@ func newTrackResult(tr Tracking, at time.Time) trackResult {
 }
 
 func (r trackResult) tracking() Tracking {
-	t := Tracking{TrackingCode: r.TrackingCode, CODCollected: r.CODCollected, FeeActual: r.FeeActual}
+	t := Tracking{TrackingCode: r.TrackingCode, CODCollected: r.CODCollected, FeeActual: r.FeeActual, ReturnFeeActual: r.ReturnFee}
 	for _, e := range r.Events {
 		t.Events = append(t.Events, CarrierEvent(e))
 	}

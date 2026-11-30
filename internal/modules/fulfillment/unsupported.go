@@ -75,6 +75,11 @@ func (Unsupported) Redeliver(context.Context, Account, string, string) (UpdateRe
 	return "", ErrNotSupported
 }
 
+// ReturnToSender trả ErrNotSupported.
+func (Unsupported) ReturnToSender(context.Context, Account, string) (UpdateResult, error) {
+	return "", ErrNotSupported
+}
+
 // Locations trả ErrNotSupported.
 func (Unsupported) Locations(context.Context, Account, string, string) ([]Location, error) {
 	return nil, ErrNotSupported

@@ -27837,6 +27837,96 @@ func (s *Server) handleRequestAddressChangeRequest(args [1]string, argsEscaped b
 	}
 }
 
+// handleRequestShipmentReturnRequest handles requestShipmentReturn operation.
+//
+// Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền;
+// thất bại vào Cần xem). Không hoàn được → 409 shipment_return_not_allowed; đã có
+// yêu cầu → 409 shipment_return_requested (Task 622).
+//
+// POST /api/v1/shipments/{id}/return-request
+func (s *Server) handleRequestShipmentReturnRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RequestShipmentReturnOperation,
+			ID:   "requestShipmentReturn",
+		}
+	)
+	params, err := decodeRequestShipmentReturnParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response RequestShipmentReturnRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RequestShipmentReturnOperation,
+			OperationSummary: "Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền; thất bại vào Cần xem). Không hoàn được → 409 shipment_return_not_allowed; đã có yêu cầu → 409 shipment_return_requested (Task 622)",
+			OperationID:      "requestShipmentReturn",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = RequestShipmentReturnParams
+			Response = RequestShipmentReturnRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackRequestShipmentReturnParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.RequestShipmentReturn(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.RequestShipmentReturn(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeRequestShipmentReturnResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleRequestShippingQuotesRequest handles requestShippingQuotes operation.
 //
 // So phí các hãng cho đơn: mỗi tài khoản một việc báo phí; đơn đã có vận đơn

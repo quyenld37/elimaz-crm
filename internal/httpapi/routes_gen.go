@@ -387,6 +387,7 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/partial-delivery", OperationID: "recordPartialDelivery", Permission: "fulfillment.correct", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/resend", OperationID: "resendShipment", Permission: "fulfillment.ship", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/resolve-create", OperationID: "resolveShipmentCreate", Permission: "fulfillment.ship", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/return-request", OperationID: "requestShipmentReturn", Permission: "fulfillment.cancel", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/sync", OperationID: "syncShipment", Permission: "fulfillment.read", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/stream", OperationID: "stream", Permission: "realtime.subscribe", Stream: true, Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/todo", OperationID: "getTodo", Permission: "order.read", Auth: "access"},

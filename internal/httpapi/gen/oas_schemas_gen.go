@@ -17929,6 +17929,7 @@ func (*ErrorStatusCode) replaceStockDocumentLinesRes()     {}
 func (*ErrorStatusCode) replyOrderRequestRes()             {}
 func (*ErrorStatusCode) replyToCommentRes()                {}
 func (*ErrorStatusCode) requestAddressChangeRes()          {}
+func (*ErrorStatusCode) requestShipmentReturnRes()         {}
 func (*ErrorStatusCode) requestShippingQuotesRes()         {}
 func (*ErrorStatusCode) resendMessageRes()                 {}
 func (*ErrorStatusCode) resendShipmentRes()                {}
@@ -33040,6 +33041,52 @@ func (o OptShipmentCreateState) Get() (v ShipmentCreateState, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptShipmentCreateState) Or(d ShipmentCreateState) ShipmentCreateState {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptShipmentReturnRequest returns new OptShipmentReturnRequest with value set to v.
+func NewOptShipmentReturnRequest(v ShipmentReturnRequest) OptShipmentReturnRequest {
+	return OptShipmentReturnRequest{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptShipmentReturnRequest is optional ShipmentReturnRequest.
+type OptShipmentReturnRequest struct {
+	Value ShipmentReturnRequest
+	Set   bool
+}
+
+// IsSet returns true if OptShipmentReturnRequest was set.
+func (o OptShipmentReturnRequest) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptShipmentReturnRequest) Reset() {
+	var v ShipmentReturnRequest
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptShipmentReturnRequest) SetTo(v ShipmentReturnRequest) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptShipmentReturnRequest) Get() (v ShipmentReturnRequest, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptShipmentReturnRequest) Or(d ShipmentReturnRequest) ShipmentReturnRequest {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -48174,6 +48221,13 @@ type Shipment struct {
 	// Giao một phần (Task M3-26).
 	Partial OptBool  `json:"partial"`
 	Version OptInt64 `json:"version"`
+	// Yêu cầu hãng hoàn hàng khi khách hủy sau khi hàng đã đi (Task 622): pending chờ
+	// hãng, accepted hãng nhận, failed hãng không nhận (xem Cần xem).
+	ReturnRequest OptShipmentReturnRequest `json:"returnRequest"`
+	// Bấm "Khách hủy — yêu cầu hoàn" được (đang chuyển hay giao thất bại, hãng
+	// hoàn qua API, chưa có yêu cầu đang chờ).
+	ReturnRequestable OptBool  `json:"returnRequestable"`
+	ReturnFeeActual   OptMoney `json:"returnFeeActual"`
 }
 
 // GetID returns the value of ID.
@@ -48336,6 +48390,21 @@ func (s *Shipment) GetVersion() OptInt64 {
 	return s.Version
 }
 
+// GetReturnRequest returns the value of ReturnRequest.
+func (s *Shipment) GetReturnRequest() OptShipmentReturnRequest {
+	return s.ReturnRequest
+}
+
+// GetReturnRequestable returns the value of ReturnRequestable.
+func (s *Shipment) GetReturnRequestable() OptBool {
+	return s.ReturnRequestable
+}
+
+// GetReturnFeeActual returns the value of ReturnFeeActual.
+func (s *Shipment) GetReturnFeeActual() OptMoney {
+	return s.ReturnFeeActual
+}
+
 // SetID sets the value of ID.
 func (s *Shipment) SetID(val uuid.UUID) {
 	s.ID = val
@@ -48496,11 +48565,27 @@ func (s *Shipment) SetVersion(val OptInt64) {
 	s.Version = val
 }
 
+// SetReturnRequest sets the value of ReturnRequest.
+func (s *Shipment) SetReturnRequest(val OptShipmentReturnRequest) {
+	s.ReturnRequest = val
+}
+
+// SetReturnRequestable sets the value of ReturnRequestable.
+func (s *Shipment) SetReturnRequestable(val OptBool) {
+	s.ReturnRequestable = val
+}
+
+// SetReturnFeeActual sets the value of ReturnFeeActual.
+func (s *Shipment) SetReturnFeeActual(val OptMoney) {
+	s.ReturnFeeActual = val
+}
+
 func (*Shipment) applyShipmentCorrectionRes() {}
 func (*Shipment) cancelShipmentRes()          {}
 func (*Shipment) createShipmentRes()          {}
 func (*Shipment) getShipmentRes()             {}
 func (*Shipment) recordPartialDeliveryRes()   {}
+func (*Shipment) requestShipmentReturnRes()   {}
 func (*Shipment) resendShipmentRes()          {}
 func (*Shipment) resolveShipmentCreateRes()   {}
 func (*Shipment) setShipmentManualStatusRes() {}
@@ -49076,6 +49161,56 @@ func (s *ShipmentPage) SetNextCursor(val OptString) {
 }
 
 func (*ShipmentPage) listOrderShipmentsRes() {}
+
+// Yêu cầu hãng hoàn hàng khi khách hủy sau khi hàng đã đi (Task 622): pending chờ
+// hãng, accepted hãng nhận, failed hãng không nhận (xem Cần xem).
+type ShipmentReturnRequest string
+
+const (
+	ShipmentReturnRequestPending  ShipmentReturnRequest = "pending"
+	ShipmentReturnRequestAccepted ShipmentReturnRequest = "accepted"
+	ShipmentReturnRequestFailed   ShipmentReturnRequest = "failed"
+)
+
+// AllValues returns all ShipmentReturnRequest values.
+func (ShipmentReturnRequest) AllValues() []ShipmentReturnRequest {
+	return []ShipmentReturnRequest{
+		ShipmentReturnRequestPending,
+		ShipmentReturnRequestAccepted,
+		ShipmentReturnRequestFailed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ShipmentReturnRequest) MarshalText() ([]byte, error) {
+	switch s {
+	case ShipmentReturnRequestPending:
+		return []byte(s), nil
+	case ShipmentReturnRequestAccepted:
+		return []byte(s), nil
+	case ShipmentReturnRequestFailed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ShipmentReturnRequest) UnmarshalText(data []byte) error {
+	switch ShipmentReturnRequest(data) {
+	case ShipmentReturnRequestPending:
+		*s = ShipmentReturnRequestPending
+		return nil
+	case ShipmentReturnRequestAccepted:
+		*s = ShipmentReturnRequestAccepted
+		return nil
+	case ShipmentReturnRequestFailed:
+		*s = ShipmentReturnRequestFailed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/ShipmentReviewCounts
 type ShipmentReviewCounts struct {

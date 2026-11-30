@@ -5,14 +5,21 @@
 
 -- name: SearchPhoneTail :many
 -- Đuôi số: value_reversed (chữ số đảo ngược) trong khoảng [lo, hi) theo thứ tự byte (index
--- customer_identities_reversed); lo = đảo các số đã gõ, hi = lo với ký tự cuối tăng một.
+-- customer_identities_reversed); lo = đảo các số đã gõ, hi = lo với ký tự cuối tăng một. Cắt tối đa lim danh tính khớp
+-- TRƯỚC khi nối khách và gom theo gốc (CTE MATERIALIZED, Task 613): câu "DISTINCT root_id … LIMIT" cũ cho phép kế hoạch
+-- đi index customers_root qua mọi khách rồi dò danh tính từng khách khi số khớp ít hơn lim (đo 1,9 s trên 1 triệu
+-- khách, Task 88). Trả tối đa lim gốc (không trùng).
+WITH hit AS MATERIALIZED (
+    SELECT i.tenant_id, i.customer_id
+    FROM customer.customer_identities AS i
+    WHERE i.kind = 'phone'
+      AND i.value_reversed ~>=~ @lo::text
+      AND i.value_reversed ~<~ @hi::text
+    LIMIT @lim::int
+)
 SELECT DISTINCT c.root_id
-FROM customer.customer_identities AS i
-JOIN customer.customers AS c ON c.tenant_id = i.tenant_id AND c.id = i.customer_id
-WHERE i.kind = 'phone'
-  AND i.value_reversed ~>=~ @lo::text
-  AND i.value_reversed ~<~ @hi::text
-LIMIT @lim::int;
+FROM hit
+JOIN customer.customers AS c ON c.tenant_id = hit.tenant_id AND c.id = hit.customer_id;
 
 -- name: SearchPhoneExact :many
 SELECT c.root_id
@@ -34,17 +41,24 @@ FROM customer.search_by_name(@words::text[], @lim::int) AS s (id, root_id);
 
 -- name: ListSearchRoots :many
 -- Dòng gốc của các nhóm, mua gần nhất trước, chưa mua sau cùng, rồi theo id; tối đa lim. tag_id: chỉ nhóm có nhãn ở
--- bất kỳ hồ sơ nào trong nhóm (như ListRoots).
+-- bất kỳ hồ sơ nào trong nhóm (như ListRoots). Đọc từng mã theo khóa chính (LATERAL … LIMIT 1, Task 613): với
+-- "c.id = ANY (…)" (hay nối thẳng với unnest) bộ lập kế hoạch chọn index một phần customers_roots_created (khớp
+-- id = root_id) và lọc id trên index của cả tenant (380 ms trên 1 triệu khách).
 SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_count, c.total_spent, c.last_order_at
-FROM customer.customers AS c
-WHERE c.id = ANY (@root_ids::uuid[])
-  AND c.id = c.root_id
-  AND c.deleted_at IS NULL
-  AND (sqlc.narg(tag_id)::uuid IS NULL
-       OR EXISTS (SELECT 1
-                  FROM customer.customer_tag_links AS l
-                  JOIN customer.customers AS m ON m.tenant_id = l.tenant_id AND m.id = l.customer_id
-                  WHERE l.tag_id = sqlc.narg(tag_id)::uuid AND m.root_id = c.id))
+FROM (SELECT DISTINCT u.id FROM unnest(@root_ids::uuid[]) AS u (id)) AS r
+CROSS JOIN LATERAL (
+    SELECT g.id, g.code, g.full_name, g.order_count, g.delivered_count, g.returned_count, g.total_spent, g.last_order_at
+    FROM customer.customers AS g
+    WHERE g.id = r.id
+      AND g.id = g.root_id
+      AND g.deleted_at IS NULL
+      AND (sqlc.narg(tag_id)::uuid IS NULL
+           OR EXISTS (SELECT 1
+                      FROM customer.customer_tag_links AS l
+                      JOIN customer.customers AS m ON m.tenant_id = l.tenant_id AND m.id = l.customer_id
+                      WHERE l.tag_id = sqlc.narg(tag_id)::uuid AND m.root_id = g.id))
+    LIMIT 1
+) AS c
 ORDER BY c.last_order_at DESC NULLS LAST, c.id
 LIMIT @lim::int;
 

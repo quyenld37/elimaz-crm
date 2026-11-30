@@ -1,5 +1,6 @@
 // Package inbound là handler sự kiện vào của webhook hãng (kế hoạch M3, Task M3-10): mỗi tín hiệu "vận đơn này vừa
-// đổi" chỉ ghi lệnh tra lại fulfillment.refresh_status; không đổi trạng thái vận đơn, đơn, tồn (B10). Tài khoản tìm
+// đổi" ghi lệnh tra lại fulfillment.refresh_status (phiếu của hãng — SPX 4.5, Task 620 — còn mở việc Cần xem
+// carrier_ticket); không đổi trạng thái vận đơn, đơn, tồn (B10). Tài khoản tìm
 // theo route_key trong tenant của việc, vận đơn theo đúng tài khoản (Q-7).
 package inbound
 
@@ -45,11 +46,28 @@ var ErrShipmentNotYetKnown = errors.New("fulfillment: chưa có vận đơn củ
 // Signal là payload của một tín hiệu hãng: khóa tuyến của tài khoản, khóa sự kiện (đã tính sẵn khi hãng không cho) và
 // mã vận đơn. Không mang trạng thái: trạng thái thật chỉ đọc qua API có xác thực.
 type Signal struct {
-	RouteKey     string `json:"routeKey"`
-	EventKey     string `json:"eventKey"`
-	TrackingCode string `json:"trackingCode,omitempty"`
-	ShipmentCode string `json:"shipmentCode,omitempty"`
+	RouteKey     string  `json:"routeKey"`
+	EventKey     string  `json:"eventKey"`
+	TrackingCode string  `json:"trackingCode,omitempty"`
+	ShipmentCode string  `json:"shipmentCode,omitempty"`
+	Ticket       *Ticket `json:"ticket,omitempty"`
 }
+
+// Ticket là phiếu hãng giữ hàng (SPX 4.5): mã phiếu, trạng thái hãng báo (chuỗi số), mã và câu lý do tạm giữ (đã cắt,
+// bỏ nếu có số dài), PreRTS khi hãng báo phiếu trước khi trả hàng. Không mang tên, SĐT, địa chỉ.
+type Ticket struct {
+	ID       string `json:"id"`
+	Status   string `json:"status"`
+	ReasonID string `json:"reasonId,omitempty"`
+	Reason   string `json:"reason,omitempty"`
+	PreRTS   bool   `json:"preRts,omitempty"`
+}
+
+// KindCarrierTicket là loại việc Cần xem do phiếu hãng đang xem xét (migration 0746).
+const KindCarrierTicket = "carrier_ticket"
+
+// OpenTicket mở việc Cần xem loại carrier_ticket cho vận đơn trong tx của việc vào (chống mở trùng: đã mở thì bỏ).
+type OpenTicket func(ctx context.Context, tx pgx.Tx, tenant, shipment uuid.UUID, t Ticket) error
 
 // EnqueueRefresh ghi lệnh tra vận đơn shipment của tenant trong tx với khóa chống trùng dedupe.
 type EnqueueRefresh func(ctx context.Context, tx pgx.Tx, tenant, shipment uuid.UUID, dedupe string) error
@@ -66,6 +84,8 @@ type Options struct {
 	Enqueue EnqueueRefresh
 	// Record ghi sự kiện ngoài hệ thống (bắt buộc).
 	Record RecordUnmatched
+	// Ticket mở việc Cần xem của phiếu hãng; nil: bỏ qua phiếu (chỉ tra lại).
+	Ticket OpenTicket
 	// Now nil: time.Now.
 	Now func() time.Time
 	// Metrics nil: không đếm.
@@ -116,6 +136,11 @@ func (h *Handler) Handle(ctx context.Context, e webhooks.Inbound, tx pgx.Tx) err
 	}
 	if err != nil {
 		return err
+	}
+	if s.Ticket != nil && h.o.Ticket != nil {
+		if err := h.o.Ticket(ctx, tx, e.TenantID, id, *s.Ticket); err != nil {
+			return err
+		}
 	}
 	return h.o.Enqueue(ctx, tx, e.TenantID, id, "sig:"+id.String()+":"+s.EventKey)
 }

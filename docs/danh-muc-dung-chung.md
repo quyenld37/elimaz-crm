@@ -248,6 +248,8 @@ type Config struct {
 
 	SPX SPXConfig
 
+	CarrierAppRouteKeys map[string]string
+
 	BackupExpected    bool
 	DBDiskBudgetBytes int64
 	DBConnBudget      int
@@ -331,7 +333,18 @@ Package datadeletion là callback xóa dữ liệu của Meta (kế hoạch M4, 
 **Khi nào không dùng:** Chỉ cho yêu cầu xóa dữ liệu do nhà cung cấp gửi tới (callback xóa của Meta, Task 179): không dùng để xóa dữ liệu khách theo yêu cầu của khách (việc của module customer, Q30). Không đọc, ghi platform.data_deletion_requests ở gói khác; module thêm phần xóa bằng một Deleter truyền vào NewProcessor ở cmd/crm (chạy lại được, không gọi mạng, chỉ xóa trong tenant của tx). Không lưu hay log mã người dùng gốc: chỉ UserRefHash.
 
 ```go
+func EraseEach(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, area string, audit ErasureAudit,
+	erase func(id uuid.UUID) (counts map[string]int64, ok bool, err error),
+) (int64, error)
+func MarkFilesDeleted(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (int64, error)
+func TenantOf(ctx context.Context, tx pgx.Tx) (uuid.UUID, error)
 func UserRefHash(id string) string
+func WithErasure(ctx context.Context, tx pgx.Tx, fn func() error) error
+type CustomerErasure struct {
+	TenantID, CustomerID uuid.UUID
+	Area                 string
+	Counts               map[string]int64
+}
 type Deleter func(ctx context.Context, tx pgx.Tx, userRefHash string) (int64, error)
 type Drainer struct {
 	Spool  *Spool
@@ -354,6 +367,7 @@ type EndpointOptions struct {
 	Parse  func(signedRequest string) (string, error)
 	Logger *slog.Logger
 }
+type ErasureAudit func(ctx context.Context, tx pgx.Tx, e CustomerErasure) error
 type Processor struct {
 }
 func NewProcessor(deleters ...Deleter) *Processor
@@ -1485,7 +1499,7 @@ func (w *Writer) Rows() int
 
 Export của `console/src/shared/index.ts`.
 
-**Khi nào không dùng:** Không fetch thẳng tới /api/v1 ở màn hình (eslint chặn): dữ liệu lấy qua client sinh console/src/api; chỉ createRealtimeClient đọc /api/v1/stream. Không coi báo hiệu changed là dữ liệu: nhận báo hiệu thì tải lại đúng đối tượng bằng API; onResync tải lại mọi danh sách đang mở. Không tạo hai createRealtimeClient trong một tab (mỗi tab một kết nối, spec 04 mục 6). Không tự viết băng báo mất kết nối, phiên hết hạn, API tạm ngừng: dùng Banner (câu chữ spec 04 mục 6). Không gọi hàm ghi của client sinh thẳng từ màn: qua useWriteAction (khóa chống trùng, gửi lại cùng khóa); không tự viết vòng thử lại hay sinh Idempotency-Key ở màn. Không hiện mã lỗi máy hay chữ từ máy chủ cho nhân viên: errorMessage; mã mới thì thêm vào x-error-codes của openapi.yaml và ERROR_MESSAGES. Khóa truy vấn luôn bắt đầu bằng chủ đề realtime (queryKey), không tạo QueryClient thứ hai. Không thêm route hay mục menu ngoài quy ước màn tự đăng ký: mỗi màn là thư mục src/screens/<tên>/ có route.tsx xuất screens (src/app/loadScreens.ts); không viết danh sách màn tay, không sửa tệp chung để thêm màn. Không viết form lên đơn thứ hai (M4 cạnh hội thoại, sửa đơn): dùng OrderForm; tiền hiện trước của đơn chỉ tính bằng pricing.ts cạnh OrderForm (cùng bộ vector với máy chủ), không tự cộng trừ ở màn. Báo hiệu theo đối tượng: truy vấn của một đối tượng khai meta realtimeEntity (chỉ tải lại khi đúng đối tượng); danh sách tự tải lại từng dòng thì khai realtimeManual và nghe subscribeChanged — không dùng subscribeChanged để lấy dữ liệu từ báo hiệu, không bỏ meta mà tự lọc báo hiệu trong màn. Màn mới lắp từ bộ component src/ui (lint chặn <dialog>, <table>, lớp btn viết tay ngoài src/ui; tệp chưa chuyển liệt kê ở console/eslint-legacy-ui.json, không thêm tệp mới vào đó): không tự vẽ nút, nhãn trạng thái, hộp Đang tải/Trống/Lỗi; màu nhãn lấy từ STATUS_TONE/statusTone, không tự chọn; thông báo nhanh qua toast(), băng cả hệ thống qua Banner/TopBanner, không dùng Banner cho lỗi một thao tác.
+**Khi nào không dùng:** Không fetch thẳng tới /api/v1 ở màn hình (eslint chặn): dữ liệu lấy qua client sinh console/src/api; chỉ createRealtimeClient đọc /api/v1/stream. Không coi báo hiệu changed là dữ liệu: nhận báo hiệu thì tải lại đúng đối tượng bằng API; onResync tải lại mọi danh sách đang mở. Không tạo hai createRealtimeClient trong một tab (mỗi tab một kết nối, spec 04 mục 6). Không tự viết băng báo mất kết nối, phiên hết hạn, API tạm ngừng: dùng Banner (câu chữ spec 04 mục 6). Không gọi hàm ghi của client sinh thẳng từ màn: qua useWriteAction (khóa chống trùng, gửi lại cùng khóa); không tự viết vòng thử lại hay sinh Idempotency-Key ở màn. Không hiện mã lỗi máy hay chữ từ máy chủ cho nhân viên: errorMessage; mã mới thì thêm vào x-error-codes của openapi.yaml và ERROR_MESSAGES. Khóa truy vấn luôn bắt đầu bằng chủ đề realtime (queryKey), không tạo QueryClient thứ hai. Không thêm route hay mục menu ngoài quy ước màn tự đăng ký: mỗi màn là thư mục src/screens/<tên>/ có route.tsx xuất screens (src/app/loadScreens.ts); không viết danh sách màn tay, không sửa tệp chung để thêm màn. Không viết form lên đơn thứ hai (M4 cạnh hội thoại, sửa đơn): dùng OrderForm; tiền hiện trước của đơn chỉ tính bằng pricing.ts cạnh OrderForm (cùng bộ vector với máy chủ), không tự cộng trừ ở màn. Báo hiệu theo đối tượng: truy vấn của một đối tượng khai meta realtimeEntity (chỉ tải lại khi đúng đối tượng); danh sách tự tải lại từng dòng thì khai realtimeManual và nghe subscribeChanged — không dùng subscribeChanged để lấy dữ liệu từ báo hiệu, không bỏ meta mà tự lọc báo hiệu trong màn. Màn mới lắp từ bộ component src/ui (lint chặn <dialog>, <table>, lớp btn viết tay ngoài src/ui, không có danh sách ngoại lệ): không tự vẽ nút, nhãn trạng thái, hộp Đang tải/Trống/Lỗi; màu nhãn lấy từ STATUS_TONE/statusTone, không tự chọn; thông báo nhanh qua toast(), băng cả hệ thống qua Banner/TopBanner, không dùng Banner cho lỗi một thao tác.
 
 ```ts
 export { createRealtimeClient } from "../realtime/client"; // Lớp realtime: báo hiệu "đối tượng vừa đổi" qua SSE, tự canh im lặng, nối lại, nhận ra phiên hết hạn.

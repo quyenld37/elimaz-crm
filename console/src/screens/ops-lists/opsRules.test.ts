@@ -53,6 +53,8 @@ describe("opsRules", () => {
   });
   it("loại Cần xem: tên, loại lạ giữ mã, đếm theo loại", () => {
     expect(reviewKindLabel("in_doubt_create")).toBe("Không rõ đã tạo");
+    expect(reviewKindLabel("carrier_ticket")).toBe("Hãng đang giữ hàng");
+    expect(reviewKindLabel("return_request_failed")).toBe("Hãng không nhận yêu cầu hoàn");
     expect(reviewKindLabel("loai_la")).toBe("loai_la");
     expect(kindCounts([{ kind: "a" }, { kind: "b" }, { kind: "a" }])).toEqual([
       { kind: "a", n: 2 },

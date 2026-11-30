@@ -63,6 +63,20 @@ const (
 	UpdateModeNotSent = "not_sent"
 )
 
+// Chế độ hoàn hàng của hãng giả (SetReturnMode; Task 622). Rỗng (mặc định): hãng không hoàn qua API.
+const (
+	// ReturnModeDone: hãng nhận yêu cầu hoàn (UpdateDone).
+	ReturnModeDone = "done"
+	// ReturnModeRejected: hãng trả lời không hoàn (UpdateRejected).
+	ReturnModeRejected = "rejected"
+	// ReturnModeError: hãng từ chối bằng lỗi (ErrRejected).
+	ReturnModeError = "error"
+	// ReturnModeNotSent: chắc chưa gửi (ErrNotSent).
+	ReturnModeNotSent = "not_sent"
+	// ReturnModeTimeoutAfterSend: hãng nhận rồi quá giờ (lỗi không rõ).
+	ReturnModeTimeoutAfterSend = "timeout_after_send"
+)
+
 // Phí cố định của mỗi kiện.
 const fee = 25000
 
@@ -74,7 +88,7 @@ type parcel struct {
 }
 
 // Carrier là hãng giả, an toàn khi gọi song song. Làm phần M1 (tạo, tra theo mã, đọc trạng thái), hủy (Task M3-14),
-// sửa địa chỉ (Task M3-17); phần M3 khác trả fulfillment.ErrNotSupported (hãng giả đủ khả năng là
+// sửa địa chỉ (Task M3-17), hoàn hàng (Task 622); phần M3 khác trả fulfillment.ErrNotSupported (hãng giả đủ khả năng là
 // internal/adapters/carrier/fake).
 type Carrier struct {
 	fulfillment.Unsupported
@@ -86,6 +100,7 @@ type Carrier struct {
 	idempotent   bool
 	inconclusive bool
 	updateMode   string
+	returnMode   string
 	updated      map[string]fulfillment.Address
 	createHook   func()
 	calls        map[string]int
@@ -239,6 +254,7 @@ func (c *Carrier) Capabilities() fulfillment.Capabilities {
 	defer c.mu.Unlock()
 	return fulfillment.Capabilities{
 		Create: true, LookupByRef: true, Cancel: !c.noCancel, CancelIdempotent: c.idempotent, UpdateAddress: c.updateMode != "",
+		ReturnToSender: c.returnMode != "",
 	}
 }
 
@@ -358,6 +374,36 @@ func (c *Carrier) UpdateAddress(_ context.Context, _ fulfillment.Account, tracki
 	}
 	c.updated[tracking] = to
 	if c.updateMode == UpdateModeTimeoutAfterSend {
+		return "", errTimeout
+	}
+	return fulfillment.UpdateDone, nil
+}
+
+// SetReturnMode đặt chế độ hoàn hàng (ReturnMode*; rỗng: Capabilities.ReturnToSender false).
+func (c *Carrier) SetReturnMode(m string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.returnMode = m
+}
+
+// ReturnToSender yêu cầu hoàn kiện tracking theo chế độ hoàn (đếm "return"): rỗng → ErrNotSupported; không có kiện,
+// error → ErrRejected; not_sent → ErrNotSent; rejected → UpdateRejected; timeout_after_send → lỗi không rõ; done →
+// UpdateDone. Trạng thái kiện không đổi (hãng thật báo hoàn qua tra trạng thái).
+func (c *Carrier) ReturnToSender(_ context.Context, _ fulfillment.Account, tracking string) (fulfillment.UpdateResult, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.calls["return"]++
+	_, ok := c.byTracking[tracking]
+	switch {
+	case c.returnMode == "":
+		return "", fulfillment.ErrNotSupported
+	case c.returnMode == ReturnModeNotSent:
+		return "", fulfillment.ErrNotSent
+	case !ok || c.returnMode == ReturnModeError:
+		return "", fulfillment.ErrRejected
+	case c.returnMode == ReturnModeRejected:
+		return fulfillment.UpdateRejected, nil
+	case c.returnMode == ReturnModeTimeoutAfterSend:
 		return "", errTimeout
 	}
 	return fulfillment.UpdateDone, nil

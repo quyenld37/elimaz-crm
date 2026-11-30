@@ -11,9 +11,9 @@ import (
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 )
 
-// kind là loại việc của một lời gọi: quyết định hạn giờ và nghĩa của lỗi sau khi đã gửi. Tạo vận đơn (1.2) và việc
-// ghi (sửa đơn 1.11, giao lại 1.12) đổi gì ở hãng (có "không rõ hãng đã làm chưa"); kiểm khóa, báo phí, khung lấy
-// hàng, tra, địa giới không đổi gì nên lỗi tạm là chưa gửi, gửi lại được.
+// kind là loại việc của một lời gọi: quyết định hạn giờ và nghĩa của lỗi sau khi đã gửi. Tạo vận đơn (1.2), hủy
+// (1.4) và việc ghi (sửa đơn 1.11, giao lại 1.12) đổi gì ở hãng (có "không rõ hãng đã làm chưa"); kiểm khóa, báo
+// phí, khung lấy hàng, tra, phí thực tế, nhãn, địa giới không đổi gì nên lỗi tạm là chưa gửi, gửi lại được.
 type kind int
 
 const (
@@ -21,6 +21,7 @@ const (
 	kindQuote
 	kindCreate
 	kindWrite
+	kindCancel
 )
 
 // Hạn giờ client (Global Constraints M3): báo phí 10 s, tạo vận đơn 20 s, còn lại 15 s.
@@ -30,7 +31,7 @@ func (k kind) timeout() time.Duration {
 		return 10 * time.Second
 	case kindCreate, kindWrite:
 		return 20 * time.Second
-	case kindRead:
+	case kindRead, kindCancel:
 	}
 	return 15 * time.Second
 }
@@ -63,6 +64,13 @@ const (
 	codeAfterPickup    = "spx_update_after_pickup"
 	codeUpdateClosed   = "spx_update_closed"
 	codeIncomplete     = "spx_detail_incomplete"
+	codeNoTracking     = "spx_no_tracking"
+	codeLabelCount     = "spx_label_count"
+	codeLabelHost      = "spx_label_host"
+	codeLabelRedir     = "spx_label_redirect"
+	codeLabelMissing   = "spx_label_not_found"
+	codeInvalidPDF     = "invalid_pdf"
+	codeTooLarge       = "too_large"
 )
 
 // ret_code của Guide "Error codes mapping" mà adapter xử lý riêng.
@@ -80,6 +88,7 @@ const (
 	retVerifyAccount  = 12051
 	retAccountLocked  = 12052
 	retDuplicateOrder = 13103
+	retUnableCancel   = 13002
 	retNotFound       = 13251
 	retCutoff         = 10080
 	retServerError    = 99001
@@ -95,7 +104,7 @@ const retryAfterDefault = 30 * time.Second
 
 var (
 	errStatus  = errors.New("spx: hãng trả lời lỗi")
-	errUnknown = errors.New("spx: không rõ hãng đã tạo đơn chưa")
+	errUnknown = errors.New("spx: không rõ hãng đã làm chưa (tạo hay hủy vận đơn)")
 	// errUnknownWrite: việc ghi (1.11, 1.12) đã gửi mà không có trả lời dùng được.
 	errUnknownWrite = errors.New("spx: không rõ hãng đã nhận yêu cầu chưa")
 )
@@ -153,11 +162,11 @@ func classifyFail(k kind, ret int) *fulfillment.CarrierError {
 	return rejected(code(ret), "")
 }
 
-// afterSend là lỗi sau khi yêu cầu đã tới hãng mà không có trả lời dùng được: tạo vận đơn, việc ghi → không rõ
+// afterSend là lỗi sau khi yêu cầu đã tới hãng mà không có trả lời dùng được: tạo, hủy vận đơn, việc ghi → không rõ
 // (in_doubt); việc khác → chưa gửi, gửi lại được.
 func afterSend(k kind, c string) *fulfillment.CarrierError {
 	switch k {
-	case kindCreate:
+	case kindCreate, kindCancel:
 		return &fulfillment.CarrierError{Class: fulfillment.ClassUnknownOutcome, Code: c, Err: errUnknown}
 	case kindWrite:
 		return &fulfillment.CarrierError{Class: fulfillment.ClassUnknownOutcome, Code: c, Err: errUnknownWrite}
@@ -178,6 +187,10 @@ func rejected(c, msg string) *fulfillment.CarrierError {
 		err = fmt.Errorf("SPX: %s: %w", msg, fulfillment.ErrRejected)
 	}
 	return &fulfillment.CarrierError{Class: fulfillment.ClassRejected, Code: c, Err: err}
+}
+
+func permanent(c string) *fulfillment.CarrierError {
+	return &fulfillment.CarrierError{Class: fulfillment.ClassPermanent, Code: c, Err: errStatus}
 }
 
 // authErr: khóa sai hay bị thu hồi; bọc ErrRejected (không tự gửi lại, như hãng giả).

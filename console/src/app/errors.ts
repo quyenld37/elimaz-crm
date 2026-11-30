@@ -126,6 +126,9 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   quote_stale: "Báo phí đã hết hạn hoặc đơn đã đổi. Bấm so phí lại",
   refund_exceeds_remaining: "Số tiền chi vượt số còn phải hoàn cho khách",
   shipment_not_cancellable: "Hãng đã lấy hàng, không hủy được vận đơn. Chờ hãng chuyển hoàn",
+  shipment_return_not_allowed:
+    "Vận đơn này không yêu cầu hoàn được (chưa lấy hàng thì hủy thường; đã giao, đang hoàn hay hãng không hoàn qua API)",
+  shipment_return_requested: "Đã có yêu cầu hoàn đang chờ hãng hoặc hãng đã nhận. Tải lại trang",
   statement_changed: "Bảng kê vừa được người khác thay đổi. Tải lại rồi chốt lại",
   statement_duplicate: "Tệp bảng kê này đã được nhập trước đó",
   tracking_code_conflict: "Mã vận đơn của hãng đã dùng cho vận đơn khác",

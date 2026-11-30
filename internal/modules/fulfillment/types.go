@@ -21,6 +21,8 @@ type Header = map[string][]string
 type Capabilities struct {
 	Quote, Create, LookupByRef, Cancel, CancelIdempotent, Track, Webhook, Labels, LabelsBatch, UpdateAddress, Redeliver,
 	Locations, Statement, Inspection, DeclaredValue, FeeOnRefuse bool
+	// ReturnToSender: hãng nhận yêu cầu hoàn hàng về shop qua API (Task 622, SPX 1.12 operation 1).
+	ReturnToSender bool
 }
 
 // Address là địa chỉ theo mã địa giới của CRM; adapter tự đổi sang mã hãng qua LocationMap.
@@ -80,11 +82,13 @@ type CarrierEvent struct {
 	OccurredAt        time.Time
 }
 
-// Tracking là hành trình của vận đơn; CODCollected, FeeActual nil khi hãng chưa báo.
+// Tracking là hành trình của vận đơn; CODCollected, FeeActual, ReturnFeeActual (phí chiều hoàn, Task 622) nil khi hãng
+// chưa báo.
 type Tracking struct {
 	TrackingCode            string
 	Events                  []CarrierEvent
 	CODCollected, FeeActual *int64
+	ReturnFeeActual         *int64
 }
 
 // CancelResult là kết quả hủy ở hãng.
@@ -125,8 +129,14 @@ type Health struct {
 }
 
 // WebhookSignal là một tín hiệu tách từ thân webhook: chỉ khóa để tra lại qua API (B10), không tin nội dung.
+//
+// Skip khác rỗng: thân hợp lệ nhưng CRM không dùng (SPX 4.2, 4.3 của tạo đơn bất đồng bộ) — không thành sự kiện, chỉ
+// đếm Skipped[Skip]. Ticket khác rỗng (ID != ""): phiếu hãng giữ hàng cần người xem (SPX 4.5) — handler vào mở việc
+// Cần xem loại carrier_ticket ngoài lệnh tra lại.
 type WebhookSignal struct {
 	EventKey, TrackingCode, ShipmentCode string
+	Skip                                 string
+	Ticket                               CarrierTicket
 }
 
 // ErrorClass là lớp lỗi khi gọi hãng, quyết định lệnh gửi lại, chờ, hay ra in_doubt.

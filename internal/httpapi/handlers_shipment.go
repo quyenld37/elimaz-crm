@@ -164,6 +164,11 @@ func shipmentViewOut(v fulfillment.ShipmentView) *gen.Shipment {
 	}
 	setMoney(&out.Fee, v.Fee)
 	setMoney(&out.FeeActual, v.FeeActual)
+	setMoney(&out.ReturnFeeActual, v.ReturnFeeActual)
+	out.ReturnRequestable = gen.NewOptBool(v.ReturnRequestable)
+	if v.ReturnRequest != "" {
+		out.ReturnRequest = gen.NewOptShipmentReturnRequest(gen.ShipmentReturnRequest(v.ReturnRequest))
+	}
 	setMoney(&out.CodCollectedAmount, v.CODCollectedAmount)
 	if v.WeightGrams != nil {
 		out.WeightGrams = gen.NewOptInt32(int32(min(*v.WeightGrams, 1<<31-1))) //nolint:gosec // đã chặn

@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -111,11 +112,16 @@ type Config struct {
 	// khi đặt; ingest, api, worker), chỉ ngoài production (kế hoạch M4, Task 145). Rỗng: webhook kênh giả luôn bị từ chối.
 	FakeChatWebhookSecret logging.Secret
 	// CarrierWebhookSecrets là bí mật kiểm chữ ký webhook của hãng thật theo khóa hãng (vtp, best, spx), chỉ vai trò
-	// ingest, đọc từ CARRIER_<KEY>_WEBHOOK_SECRET tùy chọn (≥ 32 ký tự khi đặt); nil với vai trò khác.
+	// ingest, đọc từ CARRIER_<KEY>_WEBHOOK_SECRET tùy chọn (≥ 32 ký tự khi đặt); spx mặc định = SPX_APP_SECRET
+	// (QĐ-130-1); nil với vai trò khác.
 	CarrierWebhookSecrets map[string]logging.Secret
 	// SPX là khóa ứng dụng ELIMAZ ở SPX Express (Task 129; mọi vai trò trừ migrate): đủ SPX_APP_ID, SPX_APP_SECRET,
 	// SPX_BASE_URL thì adapter SPX thật được nối (internal/adapters/carrier), không đặt biến nào thì zero.
 	SPX SPXConfig
+	// CarrierAppRouteKeys là khóa tuyến của tài khoản hãng nhận webhook chung của ứng dụng (/hooks/<hãng> không khóa
+	// tuyến, hãng khai fulfillment.AppWebhookAdapter; Task 619) theo khóa hãng (vtp, best, spx), chỉ vai trò worker, đọc
+	// từ CARRIER_<KEY>_APP_ROUTE_KEY tùy chọn (đúng mẫu 32 ký tự [A-Za-z0-9] khi đặt); nil với vai trò khác.
+	CarrierAppRouteKeys map[string]string
 
 	// Luật cảnh báo (Task 19), chỉ vai trò worker: BackupExpected bật backup-age (BACKUP_EXPECTED, mặc định false);
 	// DBDiskBudgetBytes > 0 bật db-size (DB_DISK_BUDGET_BYTES, mặc định 0 = tắt); DBConnBudget là tổng kết nối của
@@ -257,6 +263,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("fakecarrier_configured", c.FakeCarrierURL != ""),
 		slog.Int("carrier_webhook_secrets", len(c.CarrierWebhookSecrets)),
 		slog.Bool("spx_configured", c.SPX.BaseURL != ""),
+		slog.Int("carrier_app_route_keys", len(c.CarrierAppRouteKeys)),
 		slog.Bool("filesync_expected", c.FileSyncExpected),
 		slog.Bool("backup_expected", c.BackupExpected),
 		slog.Int64("db_disk_budget_bytes", c.DBDiskBudgetBytes),
@@ -342,17 +349,15 @@ func Load(role Role, getenv func(string) string) (Config, error) {
 			r.problems = append(r.problems, fmt.Sprintf("IMAGE_RETRY_MAX_HOURS=%d phải nhỏ hơn hạn sống của crm-tmp (%d giờ): "+
 				"quá hạn thì ảnh gốc đã bị kho xóa trước lượt thử cuối", int(cfg.ImageRetryMax/time.Hour), int(TmpObjectTTL/time.Hour)))
 		}
-		cfg.S3ImagerEndpoint = cfg.S3Endpoint
-		if r.optional("S3_IMAGER_ENDPOINT") != "" {
-			cfg.S3ImagerEndpoint = r.httpURL("S3_IMAGER_ENDPOINT")
-		}
+		r.imagerEndpoint(&cfg)
 		cfg.FieldEncKeys = r.fieldEncKeys()
+		cfg.CarrierAppRouteKeys = r.carrierAppRouteKeys()
 	}
 	if role != RoleMigrate {
 		// Hãng giả ở ingest (nguồn webhook), worker (lệnh) và api ("Gửi hãng", báo phí kiểm khả năng của adapter ngay ở
 		// api; Task M3-48: thiếu thì tài khoản hãng giả luôn carrier_account_unavailable).
 		r.fakeCarrier(&cfg)
-		cfg.SPX = r.spx()
+		r.spxApp(&cfg, role)
 		r.m4(&cfg)
 		r.report(&cfg)
 	}
@@ -397,6 +402,14 @@ func defaultConns(role Role) int {
 		return 2
 	}
 	return 1
+}
+
+// imagerEndpoint đặt S3ImagerEndpoint của worker: S3_IMAGER_ENDPOINT khi có (URL http), không thì như S3Endpoint.
+func (r *reader) imagerEndpoint(cfg *Config) {
+	cfg.S3ImagerEndpoint = cfg.S3Endpoint
+	if r.optional("S3_IMAGER_ENDPOINT") != "" {
+		cfg.S3ImagerEndpoint = r.httpURL("S3_IMAGER_ENDPOINT")
+	}
 }
 
 // reader gom mọi lỗi để báo một lần.
@@ -511,6 +524,51 @@ func (r *reader) spx() SPXConfig {
 		}), "/")
 	}
 	return c
+}
+
+// spxApp đọc khóa ứng dụng SPX (spx) và, ở ingest, đặt bí mật webhook SPX (spxWebhookSecret).
+func (r *reader) spxApp(cfg *Config, role Role) {
+	cfg.SPX = r.spx()
+	if role == RoleIngest {
+		r.spxWebhookSecret(cfg)
+	}
+}
+
+// spxWebhookSecret (ingest, QĐ-130-1): SPX ký webhook bằng app-secret của ứng dụng (4.1 Tracking Web Hook), nên khi
+// SPX cấu hình mà không đặt CARRIER_SPX_WEBHOOK_SECRET thì bí mật webhook SPX là SPX_APP_SECRET; đặt mà khác
+// SPX_APP_SECRET → lỗi khởi động (mọi webhook SPX sẽ bị từ chối). Lỗi chỉ nêu tên biến.
+func (r *reader) spxWebhookSecret(cfg *Config) {
+	if cfg.SPX.AppSecret == "" {
+		return
+	}
+	got, ok := cfg.CarrierWebhookSecrets["spx"]
+	switch {
+	case !ok:
+		cfg.CarrierWebhookSecrets["spx"] = cfg.SPX.AppSecret
+	case got != cfg.SPX.AppSecret:
+		r.problems = append(r.problems, "CARRIER_SPX_WEBHOOK_SECRET phải trùng SPX_APP_SECRET (SPX ký webhook bằng app-secret) hoặc bỏ trống")
+	}
+}
+
+// appRouteKeyPattern là mẫu khóa tuyến của tài khoản hãng (webhooks: đường /hooks/<hãng>/<route_key>, migration 0291).
+var appRouteKeyPattern = regexp.MustCompile(`^[A-Za-z0-9]{32}$`)
+
+// carrierAppRouteKeys đọc CARRIER_<KEY>_APP_ROUTE_KEY tùy chọn của từng hãng có webhook (vtp, best, spx); có thì phải
+// đúng mẫu khóa tuyến (lỗi chỉ nêu tên biến, không in giá trị).
+func (r *reader) carrierAppRouteKeys() map[string]string {
+	m := map[string]string{}
+	for _, k := range []string{"vtp", "best", "spx"} {
+		name := "CARRIER_" + strings.ToUpper(k) + "_APP_ROUTE_KEY"
+		v := r.optional(name)
+		switch {
+		case v == "":
+		case appRouteKeyPattern.MatchString(v):
+			m[k] = v
+		default:
+			r.problems = append(r.problems, name+" phải là khóa tuyến 32 ký tự chữ, số (đuôi URL webhook của tài khoản hãng)")
+		}
+	}
+	return m
 }
 
 // carrierWebhookSecrets đọc CARRIER_<KEY>_WEBHOOK_SECRET tùy chọn của từng hãng có webhook (vtp, best, spx); có thì

@@ -102,5 +102,8 @@ type CarrierAdapter interface { //nolint:interfacebloat // 04 mục 4, kế ho�
 	Labels(ctx context.Context, acc Account, trackingCodes []string) (Label, error)
 	UpdateAddress(ctx context.Context, acc Account, trackingCode string, to Address) (UpdateResult, error)
 	Redeliver(ctx context.Context, acc Account, trackingCode, note string) (UpdateResult, error)
+	// ReturnToSender yêu cầu hãng hoàn hàng về shop (khách hủy sau khi hàng đã đi): UpdateDone nhận, UpdateRejected
+	// không nhận; lỗi như Redeliver.
+	ReturnToSender(ctx context.Context, acc Account, trackingCode string) (UpdateResult, error)
 	Locations(ctx context.Context, acc Account, level, parentCarrierCode string) ([]Location, error)
 }

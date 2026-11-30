@@ -68,7 +68,7 @@ export interface DataTableProps<T> {
   onSort?: (key: string) => void;
   selection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void; rowLabel: (row: T) => string };
   rowActions?: (row: T) => readonly ActionMenuItem[];
-  /** Lớp thêm của dòng (vd. `ui-dt-flash` tô nền dòng vừa đổi); không dùng để đổi bố cục. */
+  /** Lớp thêm của dòng: `ui-dt-flash` (vừa đổi), `is-err` (lỗi), `is-muted` (mờ), `is-open` (đang mở ở khung chi tiết); không dùng để đổi bố cục. */
   rowClass?: (row: T) => string | undefined;
   /** Dòng kéo thả được (vd. đổi thứ tự biến thể): thuộc tính kéo và `data-key` của dòng; không đổi bố cục. */
   rowDrag?: (row: T) => RowDrag | undefined;

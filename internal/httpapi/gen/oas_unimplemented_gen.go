@@ -3009,6 +3009,17 @@ func (UnimplementedHandler) RequestAddressChange(ctx context.Context, req *Reque
 	return r, ht.ErrNotImplemented
 }
 
+// RequestShipmentReturn implements requestShipmentReturn operation.
+//
+// Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền;
+// thất bại vào Cần xem). Không hoàn được → 409 shipment_return_not_allowed; đã có
+// yêu cầu → 409 shipment_return_requested (Task 622).
+//
+// POST /api/v1/shipments/{id}/return-request
+func (UnimplementedHandler) RequestShipmentReturn(ctx context.Context, params RequestShipmentReturnParams) (r RequestShipmentReturnRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RequestShippingQuotes implements requestShippingQuotes operation.
 //
 // So phí các hãng cho đơn: mỗi tài khoản một việc báo phí; đơn đã có vận đơn

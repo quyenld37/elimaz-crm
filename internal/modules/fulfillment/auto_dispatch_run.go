@@ -330,7 +330,7 @@ type dispatchQuoteTarget struct {
 	service string
 }
 
-// quoteTarget dựng dữ liệu báo phí cho tài khoản f.AccountID; tài khoản không dùng được hay không giải được khóa →
+// quoteTarget dựng dữ liệu báo phí cho tài khoản f.AccountID (giá trị khai = tổng tiền đơn, như lúc gửi); tài khoản không dùng được hay không giải được khóa →
 // ok = false (báo phí thiếu: bộ chấm CHẶN "Không đủ dữ liệu", A4 nêu tài khoản).
 func (s *Service) quoteTarget(ctx context.Context, tx pgx.Tx, f DispatchFacts, o order.Order) (dispatchQuoteTarget, bool, error) {
 	if f.AccountID == uuid.Nil {
@@ -355,7 +355,7 @@ func (s *Service) quoteTarget(ctx context.Context, tx pgx.Tx, f DispatchFacts, o
 	}
 	return dispatchQuoteTarget{
 		acc: acc, service: f.Service,
-		in: QuoteInput{From: acc.Pickup, To: shipTo(o), Parcel: QuoteParcel(o, 0, 0, st), COD: o.CODAmount, Service: f.Service},
+		in: QuoteInput{From: acc.Pickup, To: shipTo(o), Parcel: QuoteParcel(o, 0, o.GrandTotal, st), COD: o.CODAmount, Service: f.Service},
 	}, true, nil
 }
 
@@ -694,7 +694,8 @@ func shipRefused(err error) bool {
 	return false
 }
 
-// ship xác nhận đơn new rồi gửi hãng bằng Service.Ship (tài khoản, dịch vụ của dữ kiện) trong một savepoint: lỗi
+// ship xác nhận đơn new rồi gửi hãng bằng Service.Ship (tài khoản, dịch vụ của dữ kiện; giá trị khai = tổng tiền đơn
+// như màn gửi hàng điền sẵn — Task 622, hãng như SPX từ chối khi không khai) trong một savepoint: lỗi
 // nghiệp vụ → lùi phần đã ghi, refused = true; lỗi khác trả lên (lùi cả transaction, lượt sau thử lại).
 func (r *adRun) ship(ctx context.Context, tx pgx.Tx, snap order.Snapshot, f DispatchFacts) (uuid.UUID, bool, error) {
 	var id uuid.UUID
@@ -706,7 +707,9 @@ func (r *adRun) ship(ctx context.Context, tx pgx.Tx, snap order.Snapshot, f Disp
 				return fmt.Errorf("xác nhận đơn để tự gửi: %w", err)
 			}
 		}
-		v, err := r.s.Ship(ctx, sp, ShipInput{OrderID: snap.ID, CarrierAccountID: f.AccountID, Service: f.Service}, r.actor())
+		v, err := r.s.Ship(ctx, sp, ShipInput{
+			OrderID: snap.ID, CarrierAccountID: f.AccountID, Service: f.Service, DeclaredValue: snap.GrandTotal,
+		}, r.actor())
 		if err != nil {
 			return fmt.Errorf("tự gửi hãng: %w", err)
 		}

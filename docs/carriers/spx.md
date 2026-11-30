@@ -1,10 +1,10 @@
 # SPX Express (khóa hãng `spx`)
 
 Task 129 (M3-38): xác thực, địa giới, báo phí, tạo vận đơn, tra theo mã tham chiếu, bảng trạng thái, lớp lỗi. Task 130
-(M3-39): hủy, tra hành trình, webhook, nhãn (gói đã chừa chỗ; mọi khả năng đó khai `false` tới khi Task 130 làm).
-Task 618 (SPX phần 3): sửa thông tin giao (1.11), giao lại (1.12 operation 2), tùy chọn giao (cho thử, phí khi không
-nhận, giá trị khai), danh sách API không dùng. Bảng
-kê COD: SPX không có API hay tệp đối soát → bỏ (CS-30/11-1 (d), kế toán dùng `elimaz_v1`). Chủ shop mở lại SPX 30/11
+(M3-39): hủy, tra hành trình và trạng thái (kèm phí thực tế), webhook, nhãn. Task 618 (SPX phần 3): sửa thông tin
+giao (1.11), giao lại (1.12 operation 2), tùy chọn giao (cho thử, phí khi không nhận, giá trị khai), danh sách API
+không dùng. Bảng kê COD: SPX không có API hay tệp đối soát → bỏ (CS-30/11-1 (d), chủ shop "họ ko cung cấp thì bỏ
+qua"; không có `statement.go`, `Capabilities.Statement = false`; kế toán dùng `elimaz_v1`). Chủ shop mở lại SPX 30/11
 (CS-30/11-1, thay CS-21/11-3). Tên địa giới: xem thêm `dia-gioi.md`.
 
 ## Nguồn và ngày đọc
@@ -14,8 +14,9 @@ kê COD: SPX không có API hay tệp đối soát → bỏ (CS-30/11-1 (d), k�
   tệp nằm ở thư mục ghi chú của phiên điều phối (`spx-tai-lieu/`). Trang đã đọc: Guide (Introduction, How to call the
   open API, API authentication guide, API address, Get available addresses, Error codes mapping, Order status code,
   Parameter enumeration mapping, Error-prone fields, Suggestions of common errors, API list), API 1.1, 1.2, 1.3, 1.6,
-  2.1, 3.1, 3.2, 5.1 (1.4, 1.5, 4.x đọc ở Task 130); Task 618 đọc 1.3 (đủ trường), 1.9, 1.10, 1.11, 1.12, 2.3, Guide
-  "Update Order Flowchart" (vẽ cho 1.9), "Order status code", "Error codes mapping" (13401–13407).
+  2.1, 3.1, 3.2, 5.1; Task 130 đọc thêm 1.4, 1.5, 2.2, 4.1 (cùng ngày, cùng thư mục); Task 618 đọc 1.3 (đủ trường), 1.9,
+  1.10, 1.11, 1.12, 2.3, Guide "Update Order Flowchart" (vẽ cho 1.9), "Order status code", "Error codes mapping"
+  (13401–13407).
 - Sự thật gọi thật ở môi trường thử (phiên điều phối, 30/11/2026; task này **không** gọi SPX): chữ ký đúng theo
   vector của tài liệu; 2.1 chạy được và trả thêm trường ngoài tài liệu (`basic_shipping_fee_without_discount`,
   `discount_shipping_fee`, `mutual_check_service_fee`, `try_on_service_fee`, `remote_area_fee: null`, `remark`,
@@ -64,9 +65,13 @@ Tầng thứ hai là khóa của **tài khoản shop** ở SPX (tạo bằng 3.1
 | `LookupByCode` | 1.3 `/open/api/v1/order/batch_search_order` `{order_id_list: [mã]}` | Có → `Found`, mã hãng, `status_code`; `fail_list` 13251 → chắc không có |
 | `Locations` | 5.1 `/open/api/address/get_address_download_url` + tải tệp `.xlsx`, hoặc `SPX_ADDRESS_FILE` | Xem mục Địa giới |
 | `MapCanonical`, `MapStatus` | bảng ở mục Trạng thái | |
-| `Cancel`, `Track`, `GetStatus`, `Labels`, `VerifyWebhook`, `SplitWebhook` | 1.4, 1.3, 1.5, 4.1 | **Task 130**; trong Task 129 trả `ErrNotSupported` |
+| `Cancel` | 1.4 `/open/api/v1/order/batch_cancel_order` `{tracking_no_list: [mã]}` | Mục Hủy |
+| `Track`, `GetStatus` | 1.3 theo `tracking_no_list` (Track không có mã SPX: `order_id_list`); 2.2 `/open/api/v1/order/batch_get_asf` | Mục Hành trình |
+| `Labels` | 1.5 `/open/api/v1/order/batch_get_shipping_label` rồi GET `awb_link` | Mục Nhãn |
+| `VerifyWebhook`, `SplitWebhook` | 4.1 Tracking Web Hook | Mục Webhook |
 | `UpdateAddress` | 1.3 `batch_search_order` `{tracking_no_list}` rồi 1.11 `/open/api/v2/order/update_order` | Task 618, mục "Sửa thông tin giao" |
 | `Redeliver` | 1.12 `/open/api/v1/order/confirm_order` `{tracking_no, operation: 2}` | Task 618, mục "Giao lại, hoàn" |
+| `ReturnToSender` | 1.12 `/open/api/v1/order/confirm_order` `{tracking_no, operation: 1}` | Task 622, mục "Giao lại, hoàn" |
 
 Không dùng 1.6 Create Order V2 (bất đồng bộ, phải hỏi lại kết quả bằng 1.7): 1.2 đồng bộ trả mã vận đơn ngay, tài
 liệu không buộc dùng V2 (QĐ-129-4).
@@ -120,8 +125,8 @@ Lỗi có câu tiếng Việt trong `Err`, không chứa SĐT hay địa chỉ.
   `express_insured_value` = giá trị khai của kiện (`Parcel.DeclaredValue`; màn gửi hàng điền sẵn tổng tiền đơn).
   Không khai (≤ 0) → từ chối `spx_declared_value_required` trước khi gọi mạng: **không** khai 0 (tài liệu bắt buộc
   khi = 1) và **không** lấy tiền COD (đơn trả trước có COD = 0) (QĐ-618-2, thay QĐ-129-5); ≥ 20 000 000 → chặn.
-  **Việc sau:** gửi tự động (`auto_dispatch_run.go`, `ShipInput` không có giá trị khai) chưa truyền giá trị khai →
-  SPX từ chối rõ ở đường đó tới khi lõi truyền tổng tiền đơn như màn gửi hàng.
+  Gửi tự động (Tự gửi hãng, `auto_dispatch_run.go`) khai tổng tiền đơn như màn gửi hàng, cả lúc báo phí lẫn lúc gửi
+  (Task 622, QĐ-622-B1).
 - `payment_role`: người nhận trả cước → 2, còn lại 1. `cod_collection` = 1 khi COD > 0.
 - `collect_type`: `Options.Pickup` → 1 (hãng tới lấy; adapter gọi 1.1 ngay trước khi tạo, lấy khung đầu tiên của ngày
   sớm nhất — tài liệu khuyên gọi lại 1.1 trước khi tạo; hết khung → 10080 = chắc chưa tạo, lệnh gửi lại lấy khung mới);
@@ -138,11 +143,50 @@ Lỗi có câu tiếng Việt trong `Err`, không chứa SĐT hay địa chỉ.
 - `parcel_item_name` (bắt buộc ở 1.2): "Thời trang" (CRM không gửi tên hàng ra hãng); `parcel_item_quantity` = số món;
   ghi chú giao → `deliver_instruction`.
 
-## Capabilities (Task 129, 618)
+## Capabilities (Task 129, 130, 618, 622)
 
 `Quote`, `Create`, `LookupByRef`, `Locations`, `Inspection` (chỉ `try`), `DeclaredValue`, `FeeOnRefuse` = `true`
-(129); `UpdateAddress`, `Redeliver` = `true` (618). `Cancel`, `Track`, `Webhook`, `Labels`, `LabelsBatch` = `false`
-tới Task 130 (API có: 1.4, 1.3, 4.1, 1.5 tối đa 30 mã). `Statement`, `CancelIdempotent` = `false`.
+(129); `Cancel`, `Track`, `Webhook`, `Labels`, `LabelsBatch` = `true` (130); `UpdateAddress`, `Redeliver` = `true`
+(618); `ReturnToSender` = `true` (622, 1.12 operation 1). `CancelIdempotent` = `false` (tài liệu không nói hủy lặp được; hủy lần hai ra 13002 — adapter vẫn trả
+`CancelDone` sau khi tra thấy 7001, mục Hủy). `Statement` = `false` (không có đối soát COD).
+
+## Hủy (1.4)
+
+- Gửi một mã SPX mỗi lần. Mã có trong `data.tracking_no_list` → `CancelDone` (môi trường thử 30/11: `status_code`
+  thành 7001 sau vài giây).
+- `fail_list` 13002 ("Only those orders with processing or pending pickup/dropoff status can be cancelled": đã lấy hay
+  đã hủy) → tra 1.3: 7001 → `CancelDone`; 1001 / 5001 (hàng chưa rời shop, hãng đang xử lý) → `CancelPending` (lõi ghi
+  lệnh tra trạng thái); mã khác (2001, 2006, 3001, 4001, 5002, 5003, 6xxx, mã lạ) → `CancelRejectedPickedUp` (VC12: đơn
+  về như cũ, hàng không về sổ). Tra 1.3 lỗi → lỗi của lần tra (đọc: chưa gửi/auth/429), lệnh hủy chạy lại.
+- `fail_list` mã khác: 13001 → `rejected`; 99001–99003 → `unknown_outcome`; 99004, 10080 → `not_sent_retry`.
+- Hủy là việc đổi trạng thái ở hãng: quá giờ sau khi gửi, 5xx, 1002, thân không đọc được, trả lời không nhắc tới mã →
+  `unknown_outcome` (lệnh in_doubt, lõi tra lại bằng Track; không tự gửi lại).
+
+## Hành trình, trạng thái, phí thực tế (1.3, 2.2)
+
+- `Track`: mỗi bước `routes[]` của 1.3 là một sự kiện: `RawStatus = status_code` (chuỗi), Canonical theo bảng dưới
+  (mã mơ hồ giữ `unknown`), `OccurredAt = timestamp` (Unix **giây**) → UTC, `SubStatus = status` (tên trạng thái của
+  tài liệu), khóa `spx:<mã SPX>:<status_code>:<thời điểm UTC RFC 3339>`. `message` của bước, `sender_info`,
+  `deliver_info` (tên, SĐT, địa chỉ) không đọc. Bước thiếu mã hay thời điểm bị bỏ; khóa trùng giữ một.
+- `GetStatus`: `status_code` hiện tại của đơn, thời điểm = bước mới nhất có cùng mã, khóa trùng khóa sự kiện của Track.
+- Phí thực tế (`Tracking.FeeActual`, lõi ghi `fee_actual` của vận đơn): `fee_info.actual_shipping_fee` của 2.2, làm
+  tròn về đồng; chỉ hỏi khi trạng thái khác 1001 và 7001 (4.1: chưa có phí ở 1001, 7001). 2.2 lỗi, phí 0 hay không đọc
+  được → `nil` (chưa báo; lần tra sau đọc lại), hành trình vẫn trả. `CODCollected` luôn `nil` (không có API đối soát).
+- Phí hoàn (Task 622, `Tracking.ReturnFeeActual`, lõi ghi `return_fee_actual`): `fee_info.return_shipping_fee` của
+  cùng lần gọi 2.2, làm tròn về đồng; 0 → `nil` (4.6: phí hoàn chỉ có khi hàng đã hoàn, `actual_return_shipping_fee`).
+- Không thấy mã (`fail_list` 13251) → `not_sent_retry` `spx_13251` (tài liệu: ngay sau khi tạo có thể tạm chưa thấy).
+
+## Nhãn (1.5)
+
+- 1–30 mã một lần (`LabelsBatch`); 0 hay > 30 mã, mã rỗng → `rejected` `spx_label_count`/`spx_no_tracking`, không gọi.
+- Có mã trong `fail_list` (13201) → lỗi theo mã đó, không tải (không in thiếu).
+- `awb_link` (link PDF có `access_token` trong query; hạn nửa giờ, mở tối đa 10 lần) chỉ được tải khi **cùng scheme và
+  host** với `SPX_BASE_URL` (môi trường thử: `test-stable.spx.vn`), không đi theo chuyển hướng (3xx →
+  `spx_label_redirect`), không gửi header ký — chống SSRF như Task 107. Link khác host → `permanent` `spx_label_host`.
+  Link không bao giờ vào log hay lỗi.
+- GET link: `application/pdf` (`%PDF-`) → nhãn, `Pages` = số mã; thân JSON (môi trường thử, đơn đã hủy: `retcode 1000
+  "data not found in db"`) → `rejected` `spx_label_not_found`; 429/5xx → theo bảng HTTP; mã khác 200 → `permanent`
+  `http_<mã>`; > 20 MiB → `too_large`; không phải PDF → `invalid_pdf`.
 
 ## Sửa thông tin giao (1.11 Update Order V2, Task 618)
 
@@ -183,13 +227,14 @@ Order đã Deprecated → không dùng.
   mỗi lần gửi có thể tính một lượt sửa).
 - Lỗi 10205 (đơn 4PL), 10206 (trạng thái không cho sửa) chỉ có trong ảnh flowchart của 1.9, không có trong bảng mã
   → rơi vào "mã khác → từ chối".
-- **Việc sau (lõi):** báo "cần in lại nhãn" khi sửa xong (`UpdateResult` chỉ là chuỗi kết quả; lõi chưa xóa
-  `label_file_id` / `label_printed_at` khi đổi địa chỉ).
-- **Việc sau (màn):** xem trước phí đổi địa chỉ bằng 2.3 Estimate Address Adjustment Fee
-  (`/open/api/v1/order/estimate_address_adjustment_fee`, trả `address_adjustment_fee`): lõi và màn "Đổi địa chỉ"
-  chưa có chỗ hiện phí → chưa gọi.
+- In lại nhãn (Task 622): hãng nhận địa chỉ mới → lõi bỏ `label_printed_at` của vận đơn (`SetShipmentShipTo`), màn
+  kho hiện "Chưa in" để in lại. Không tự in.
+- **Chưa làm (Task 622, "Dừng để hỏi"):** xem trước phí đổi địa chỉ bằng 2.3 Estimate Address Adjustment Fee
+  (`/open/api/v1/order/estimate_address_adjustment_fee`, trả `address_adjustment_fee`): cần chọn cách gọi (lõi chỉ gọi
+  hãng trong lệnh nền; xem trước cần lưu địa chỉ mới chờ kết quả) và làm rõ `deliver_post_code` (cột "Y" nhưng mô tả
+  "For VN: Optional").
 
-## Giao lại, hoàn (1.12 Confirm Order, Task 618)
+## Giao lại, hoàn (1.12 Confirm Order, Task 618, 622)
 
 - `Redeliver` → 1.12 `{user_id, user_secret, tracking_no, operation: 2}` (2 = re-attempt). 1.12 không có trường ghi
   chú → ghi chú của nhật ký gọi lại không gửi. `data.operation_result` 1 → `UpdateDone`, 2 → `UpdateRejected`, khác
@@ -199,11 +244,13 @@ Order đã Deprecated → không dùng.
   lại khi vận đơn `delivery_failed`; SPX không có mã "giao thất bại" (3001 On Hold → `unknown`, 6001 Returning →
   `returning`) nên với bảng trạng thái hiện tại lệnh giao lại của lõi chưa tới được SPX: chờ trả lời của SPX (câu hỏi
   ở cuối), không tự map 3001.
-- operation 1 (return, hoàn về): luồng chủ shop chốt 30/11 ("Khách hủy — yêu cầu hoàn" khi 1.4 trả 13002 → 1.12
-  operation 1; thành công → vận đơn "chờ hoàn", theo dõi tới 6003, ghi `actual_return_shipping_fee`, kho nhận hàng
-  hoàn; thất bại → "Cần xem" kèm mã SPX, không tự thử lại; đơn bán không thành "đã hủy" trước 6003). Lõi chưa có
-  hành động này (kết quả gọi lại `customer_cancel` không gọi hãng; `CarrierAdapter` chưa có phương thức yêu cầu hoàn)
-  → **việc sau (lõi + màn)**: phương thức adapter, lệnh, trạng thái "chờ hoàn", nút trên màn.
+- `ReturnToSender` (Task 622) → 1.12 `{user_id, user_secret, tracking_no, operation: 1}` (1 = return): cùng kết quả,
+  cùng bảng mã lỗi như `Redeliver`; không chặn trước theo trạng thái. Luồng của lõi ("Khách hủy — yêu cầu hoàn", chủ
+  shop chốt 30/11): vận đơn đang chuyển hay giao thất bại (hủy 1.4 đã bị 13002) → nhân viên bấm nút trên thẻ vận đơn →
+  `return_request = pending` + lệnh `command.shipment.return` → hãng nhận → `accepted` (băng "chờ hãng chuyển hoàn"),
+  vận đơn đi tiếp theo tra 1.3/webhook (6001 → `returning`: phiếu hoàn của hãng; 6003 → mốc hãng báo đã hoàn; kho
+  nhận hàng hoàn như thường, đơn thành "hoàn" khi kho nhận); phí hoàn từ 2.2. Thất bại, chưa gửi, không rõ →
+  `failed` + "Cần xem" `return_request_failed` kèm mã SPX (`spx_134xx`), không tự thử lại; nhân viên bấm lại được.
 
 ## API không dùng (Task 618)
 
@@ -212,7 +259,7 @@ Order đã Deprecated → không dùng.
 | 1.6 Create Order V2, 1.7 Get Order Create Result V2, 1.8 Get AWB V2 | Bất đồng bộ (tạo rồi hỏi lại kết quả theo `batch_no`): trùng chức năng 1.2 tạo đơn và 1.5 lấy nhãn đồng bộ đang dùng (QĐ-129-4) |
 | 1.9 Update Order | Deprecated, tài liệu bảo thay bằng 1.11 |
 | 1.10 List Voucher | Chủ shop 30/11: để sau |
-| 2.3 Estimate Address Adjustment Fee | Chưa có chỗ hiện phí (việc sau, mục trên) |
+| 2.3 Estimate Address Adjustment Fee | Chưa làm, chờ chủ shop (Task 622 "Dừng để hỏi", mục Sửa thông tin giao) |
 
 ## Trạng thái (G-Order status code) → Canonical
 
@@ -256,10 +303,40 @@ Mã lạ → `unknown`. Mã mơ hồ không bị ép sang trạng thái kết th
 
 `CarrierError.Code` = `spx_<mã>` hay `http_<mã>`.
 
-## Webhook
+## Webhook (4.1–4.7)
 
-URL do SPX gắn khi cấp app-id; chủ shop nhắn SPX `https://hooks-thu.13-140-64-56.sslip.io/hooks/spx` (CS-30/11-1
-(b)). Kiểm và tách webhook: Task 130.
+- URL do SPX gắn **một cho cả ứng dụng** khi cấp app-id (không theo tài khoản); chủ shop nhắn SPX
+  `https://hooks-thu.13-140-64-56.sslip.io/hooks/spx` (CS-30/11-1 (b)) — không có `route_key`. Khung nhận ở URL chung
+  (Task 619): SPX khai `AppWebhook()` = true; tài khoản nhận lấy từ `CARRIER_SPX_APP_ROUTE_KEY` (QĐ-622-A3).
+- Loại gói (Task 620, `webhook_kinds.go`): phân theo trường riêng của từng mục, cùng chữ ký: 4.1 (`status_code`) và
+  4.6 (`latest_shipping_fee`, phí) → tín hiệu tra lại 1.3/2.2; 4.5 phiếu (`ticket_status` 1/2/lạ → việc Cần xem
+  `carrier_ticket`, 3/4 → chỉ tra lại); 4.4 (`reverse_tracking_no`), 4.7 (URL bằng chứng, không tải) → tra lại; 4.2,
+  4.3 (tạo bất đồng bộ 1.6, CRM không dùng) → nhận, bỏ qua (QĐ-620-1…6).
+- Chữ ký: SPX ký thân bằng app-secret **đúng như ký request**: `check-sign = hex(HMAC-SHA256(app-secret,
+  "<app-id>_<timestamp>_<random-num>_<thân thô>"))`. Adapter kiểm trên byte thô, so sánh hằng thời gian; cần đúng một
+  giá trị `timestamp`, `random-num`, `check-sign` (số viết dạng `%d`); `app-id` có thì phải là app-id của ứng dụng,
+  thiếu thì dùng app-id của ứng dụng (4.1 không liệt kê header đi kèm, QĐ-130-2). Không kiểm độ cũ của timestamp: tín
+  hiệu chỉ để tra lại.
+- Bí mật: `CarrierWebhookSecrets["spx"]` (ingest) mặc định = `SPX_APP_SECRET`; đặt `CARRIER_SPX_WEBHOOK_SECRET` khác
+  `SPX_APP_SECRET` → lỗi khởi động (QĐ-130-1).
+- Thân là JSON phẳng (`status`, `status_code`, `tracking_no`, `order_id`, `timestamp`, `id`, `latest_shipping_fee`, tên,
+  SĐT, địa chỉ…). Tách một tín hiệu: `TrackingCode = tracking_no`, `ShipmentCode = order_id`, khóa
+  `spx:<tracking_no>:<status_code>:<UTC>` (cùng khóa với sự kiện của Track); thiếu mã trạng thái, thời điểm hay mã
+  SPX → khóa rỗng. Không đưa trạng thái, phí, tên, SĐT ra lõi: **webhook chỉ là tín hiệu, lõi tra lại 1.3** (B10,
+  chủ shop 30/11; VC17).
+- Phải trả HTTP 200 trong 3 s: ingest lưu thân rồi trả ngay, xử lý sau (mô hình sẵn có). Bị từ chối hay quá giờ lặp lại
+  thì SPX ngừng gửi (mất trạng thái): lệnh tra trạng thái định kỳ của lõi vẫn chạy.
+- Mẫu: `internal/adapters/carrier/spx/testdata/webhook_*.json` (mẫu của 4.1, dữ liệu giả),
+  `internal/adapters/carrier/carriertest/testdata/spx/webhook.json`.
+
+## Tài liệu tự mâu thuẫn (chọn phía an toàn)
+
+| Điểm | Chỗ ghi | Chọn |
+|---|---|---|
+| Cân tối đa | 1.2: 17 kg; 2.1, Suggestions 10001/10083: 15 kg | 15 kg |
+| `high_value_processing_collection` | Guide: "VN bắt buộc 1"; 1.2: bắt buộc 1 khi `express_insured_value` ≥ 3.000.000 | luôn 1 |
+| Số mã mỗi lần in nhãn | API list: ≤ 30; trang 1.5: ≤ 100 | 30 |
+| Kích thước VN | 1.2: mỗi cạnh ≤ 60 cm, tổng D+R+C ≤ 180 cm; Suggestions 10083: thể tích ≤ 90 000 cm³ | cả hai (tổng ≤ 180 luôn đúng khi mỗi cạnh ≤ 60; thể tích chặt hơn) |
 
 ## Giới hạn tần suất
 
@@ -288,3 +365,7 @@ Task 129:
 - Tệp địa chỉ của live (5.1) đã theo địa giới 2 cấp chưa (tiêu đề cột là gì)?
 - Đơn vị của `edt_min`/`edt_max` (2.1) — chưa rõ nên `ExpectedDays = 0`.
 - Mã lỗi giới hạn tần suất (nếu có).
+- Webhook có gửi kèm header `app-id`, `timestamp`, `random-num` không (4.1 chỉ nói "giống request"; adapter đòi
+  `timestamp`, `random-num`)? Có độ trễ/lặp lại khi CRM trả lỗi không?
+- `awb_link` của live có cùng host với `https://spx.vn/` không (adapter chỉ tải từ host của `SPX_BASE_URL`)?
+- `actual_shipping_fee` đã gồm phí COD, bảo hiểm, xem hàng chưa (adapter ghi nguyên số này làm phí thực tế)?

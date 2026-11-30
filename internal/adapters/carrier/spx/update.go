@@ -27,7 +27,6 @@ const (
 	statusReturning  = "6001"
 	statusRetFailed  = "6002"
 	statusReturned   = "6003"
-	statusCancelled  = "7001"
 	groupDeliver     = "2" // update_info_type 2-delivery info
 )
 

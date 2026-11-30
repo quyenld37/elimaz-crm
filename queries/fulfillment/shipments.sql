@@ -56,12 +56,13 @@ SET last_carrier_event_at = GREATEST(last_carrier_event_at, @event_at::timestamp
 WHERE id = @id;
 
 -- name: FinishShipmentSync :exec
--- Cuối một lần áp kết quả tra: mốc đồng bộ, xóa lỗi đồng bộ và dấu kẹt; phí thật, tiền COD hãng báo khi có.
+-- Cuối một lần áp kết quả tra: mốc đồng bộ, xóa lỗi đồng bộ và dấu kẹt; phí thật, phí hoàn, tiền COD hãng báo khi có.
 UPDATE fulfillment.shipments
 SET last_synced_at = @synced_at,
     last_sync_error = NULL,
     stuck_since = NULL,
     fee_actual = COALESCE(sqlc.narg(fee_actual)::bigint, fee_actual),
+    return_fee_actual = COALESCE(sqlc.narg(return_fee_actual)::bigint, return_fee_actual),
     cod_collected_amount = COALESCE(sqlc.narg(cod_collected)::bigint, cod_collected_amount),
     updated_at = now()
 WHERE id = @id;
