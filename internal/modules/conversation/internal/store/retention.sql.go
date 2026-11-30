@@ -125,6 +125,16 @@ func (q *Queries) DeleteRevisionsOfMessages(ctx context.Context, ids []uuid.UUID
 	return result.RowsAffected(), nil
 }
 
+const disableRetention = `-- name: DisableRetention :exec
+SELECT set_config('app.retention', '', true)
+`
+
+// Tắt cờ dọn theo hạn giữ (dọn khách đã xóa, Task 607: hàm dọn khác chạy sau trong cùng transaction không được nới).
+func (q *Queries) DisableRetention(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, disableRetention)
+	return err
+}
+
 const enableRetention = `-- name: EnableRetention :exec
 
 SELECT set_config('app.retention', 'on', true)

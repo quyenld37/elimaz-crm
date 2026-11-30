@@ -73,3 +73,7 @@ WHERE EXISTS (SELECT 1 FROM conversation.messages AS m
    OR EXISTS (SELECT 1 FROM conversation.reply_templates AS t
               WHERE t.attachment_file_id = f.id)
    OR f.id IN (SELECT c.avatar_file_id FROM conversation.conversations AS c WHERE c.avatar_file_id IS NOT NULL);
+
+-- name: DisableRetention :exec
+-- Tắt cờ dọn theo hạn giữ (dọn khách đã xóa, Task 607: hàm dọn khác chạy sau trong cùng transaction không được nới).
+SELECT set_config('app.retention', '', true);

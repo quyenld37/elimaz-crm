@@ -740,6 +740,12 @@ type ConversationDeliveryAuditsV struct {
 	Truncated        bool
 }
 
+type ConversationErasedCustomer struct {
+	TenantID   uuid.UUID
+	CustomerID uuid.UUID
+	ErasedAt   time.Time
+}
+
 type ConversationLiveCommentClaim struct {
 	TenantID       uuid.UUID
 	MessageID      uuid.UUID
@@ -1170,6 +1176,7 @@ type CustomerCustomersV struct {
 	NameSource     string
 	ReturnRateBp   int32
 	DeletedAt      pgtype.Timestamptz
+	PurgedAt       pgtype.Timestamptz
 }
 
 type CustomerFeedback struct {
@@ -1400,6 +1407,12 @@ type FulfillmentDispatchReview struct {
 	Groups          []string
 	Decision        []byte
 	DecidedAt       time.Time
+}
+
+type FulfillmentErasedCustomer struct {
+	TenantID   uuid.UUID
+	CustomerID uuid.UUID
+	ErasedAt   time.Time
 }
 
 type FulfillmentLabelBatch struct {
@@ -1944,6 +1957,12 @@ type InventoryWarehousesV struct {
 	Status             string
 	PickupAddress      []byte
 	PickupPhone        string
+}
+
+type OrdErasedCustomer struct {
+	TenantID   uuid.UUID
+	CustomerID uuid.UUID
+	ErasedAt   time.Time
 }
 
 type OrdFallbackImport struct {

@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/customer/internal/store"
+	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/platform/datadeletion"
 )
 
 // Xóa mềm 30 ngày của khách (Task 570 / S1, HV23; ADR-49). Xóa theo nhóm gộp: mọi hồ sơ cùng gốc nhận cùng mốc
@@ -243,7 +245,56 @@ func PurgeDeleted(ctx context.Context, tx pgx.Tx, now time.Time) (int64, error) 
 	if err := q.DeleteGroupBirthdays(ctx, members); err != nil {
 		return 0, fmt.Errorf("xóa hồ sơ sinh nhật của khách đã xóa: %w", err)
 	}
+	if err := wipeGroupContent(ctx, tx, q, purgedRoots(ready, members), members); err != nil {
+		return 0, err
+	}
 	return int64(len(ready)), nil
+}
+
+// purgedRoots trả các gốc trong ready thật sự vừa dọn (gốc là một hồ sơ của nhóm mình: có trong members); nhóm
+// khôi phục vừa commit trước khi khóa không có trong members nên không nhận audit customer.purge.
+func purgedRoots(ready, members []uuid.UUID) []uuid.UUID {
+	out := make([]uuid.UUID, 0, len(ready))
+	for _, r := range ready {
+		if slices.Contains(members, r) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// wipeGroupContent (Task 607) xóa nội dung ghi chú, góp ý của các hồ sơ members (dưới cờ app.erasure) và ghi một dòng
+// audit customer.purge (người làm system, chỉ tên phần đã xóa) cho mỗi nhóm của roots. Dữ liệu khách ở module khác do
+// hàm dọn của module đó làm sau (đọc customers_v.purged_at).
+func wipeGroupContent(ctx context.Context, tx pgx.Tx, q *store.Queries, roots, members []uuid.UUID) error {
+	if err := datadeletion.WithErasure(ctx, tx, func() error {
+		if _, err := q.WipeGroupNotes(ctx, store.WipeGroupNotesParams{Text: datadeletion.ErasedText, Ids: members}); err != nil {
+			return fmt.Errorf("xóa ghi chú của khách đã xóa: %w", err)
+		}
+		if _, err := q.WipeGroupFeedback(ctx, store.WipeGroupFeedbackParams{Text: datadeletion.ErasedText, Ids: members}); err != nil {
+			return fmt.Errorf("xóa góp ý của khách đã xóa: %w", err)
+		}
+		return nil
+	}); err != nil {
+		return err //nolint:wrapcheck // đã bọc ở trên hoặc trong datadeletion
+	}
+	tenantID, err := datadeletion.TenantOf(ctx, tx)
+	if err != nil {
+		return err //nolint:wrapcheck // datadeletion đã bọc
+	}
+	after := map[string]any{
+		"name": true, "birthday": true, "identities": true, "addresses": true, "birthdayProfiles": true,
+		"notes": true, "feedback": true,
+	}
+	for _, root := range roots {
+		if err := identity.RecordAudit(ctx, tx, identity.AuditEntry{
+			TenantID: tenantID, ActorType: ActorSystem, Action: "customer.purge", EntityType: "customer",
+			EntityID: root.String(), After: after,
+		}); err != nil {
+			return fmt.Errorf("ghi audit customer.purge: %w", err)
+		}
+	}
+	return nil
 }
 
 // fullyLockedGroups khóa (SKIP LOCKED, id tăng dần) mọi hồ sơ của các nhóm roots và trả các gốc mà mọi hồ sơ của nhóm
