@@ -4,7 +4,7 @@
 // ngày (thanh ngang bằng CSS, Q15). Mọi số do máy chủ tính (kể cả dòng Tổng); màn chỉ định dạng. Bấm ô số mở danh sách
 // chi tiết (ngăn bên phải; điện thoại: trang riêng). Tự tải lại mỗi 60 s khi tab đang hiện (Q21).
 import { createContext, useContext, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { getSalesDashboard, type SalesDashboardDayRow, type SalesDashboardReport } from "../../api";
 import { unwrap } from "../../app/errors";
 import {
@@ -19,21 +19,22 @@ import {
   type DataColumn,
 } from "../../ui";
 import { DrilldownPanel } from "./DrilldownPanel";
-import { ExportButton, ExportNotice, EXPORTS_PATH } from "./ExportButton";
+import { EXPORTS_PATH } from "./ExportButton";
 import { TodoBlock } from "./TodoBlock";
 import { useReportAccess } from "./reportAccess";
-import { PeriodPicker } from "./PeriodPicker";
-import { ReportsPage } from "./ReportsLayout";
+import { ReportPeriodPicker, SalesReportPage } from "./SalesReportPage";
 import { RunNotice } from "./RunNotice";
 import { channelName, parseCell, sameCell, writeCell, type Cell } from "./cells";
+import { CellNumber } from "./CellNumber";
 import { isDashboard } from "./dashboardData";
 import { Delta, PointsDelta, rateText } from "./Delta";
 import { HourChart } from "./HourChart";
 import { TopSellers } from "./TopSellers";
 import { clockTime, count, dayLabel, periodText, vnd } from "./format";
-import { periodError, parsePeriod, vnHour, vnToday, weekday, writePeriod, type Period } from "./period";
+import { vnHour, vnToday, weekday, writePeriod, type Period } from "./period";
 import { useExportRun } from "./useRunNotice";
 import { useReport } from "./useReport";
+import { useReportPeriod } from "./useReportPeriod";
 
 export const REFRESH_MS = 60_000;
 export const TEXT_BACKGROUND = "Báo cáo nặng, đang chạy nền. Sẽ báo khi xong.";
@@ -77,34 +78,12 @@ function Kpi({ label, value, money = false, sub, delta, cell }: KpiProps) {
   return <StatTile label={label} value={v} sub={sub} delta={delta} to={href(cell)} current={sameCell(cell, open)} />;
 }
 
-interface CellButtonProps {
-  value: string;
-  money?: boolean;
-  cell: Cell;
-}
-
-function CellButton({ value, money = false, cell }: CellButtonProps) {
-  const { open, onOpen } = useContext(CellContext);
-  return (
-    <button
-      type="button"
-      className={money ? "cell-n money" : "cell-n"}
-      aria-pressed={sameCell(cell, open)}
-      onClick={() => {
-        onOpen(cell);
-      }}
-    >
-      {value}
-    </button>
-  );
-}
-
 const orNone = (n: number, cell: Cell) => (n > 0 ? cell : null);
 
 /** Ô số của bảng: nút mở danh sách khi có đơn, chữ tĩnh khi 0 đơn. */
 function NumCell({ n, text, money = false, cell }: { n: number; text: string; money?: boolean; cell: Cell }) {
-  if (n > 0) return <CellButton value={text} money={money} cell={cell} />;
-  return money ? <span className="money">{text}</span> : text;
+  const { open, onOpen } = useContext(CellContext);
+  return <CellNumber n={n} text={text} money={money} cell={cell} open={open} onOpen={onOpen} />;
 }
 
 interface BodyProps {
@@ -342,13 +321,14 @@ function Overview({ d, period, at, canTop, canStock }: BodyProps) {
 }
 
 export function Dashboard() {
-  const [sp, setSp] = useSearchParams();
+  // Đổi kỳ thì bỏ ô số đang mở (ngăn chi tiết thuộc kỳ cũ).
+  const rp = useReportPeriod((next) => {
+    writeCell(next, null);
+  });
+  const { sp, setSp, period, bad } = rp;
   const access = useReportAccess();
   // Chưa biết quyền (me đang tải) thì chưa gọi báo cáo; không có quyền xem doanh số thì chỉ có khối Việc cần làm (HV13).
   const canSales = access.known && access.can("report.sales.read");
-  const today = vnToday(new Date());
-  const period = parsePeriod(sp, today);
-  const bad = periodError(period, today);
   const open = parseCell(sp);
   const params = { from: period.from, to: period.to };
 
@@ -377,46 +357,22 @@ export function Dashboard() {
   };
   const loading = rep.phase === "loading" && bad === null;
 
-  const onPeriod = (p: Period) => {
-    const next = withCell(null);
-    writePeriod(next, p);
-    setSp(next);
-  };
-
   const showPanel = canSales && open !== null && rep.phase === "ready";
   return (
-    <ReportsPage
+    <SalesReportPage
       title="Tổng quan"
       sub={canSales ? SUB : "Việc cần làm ngay của bạn."}
-      salesScope
-      actions={
-        canSales ? (
-          <>
-            <Button
-              variant="text"
-              disabled={loading || bad !== null || rep.phase === "background"}
-              onClick={rep.reload}
-            >
-              Tải lại
-            </Button>
-            <ExportButton exp={exp} disabled={loading || bad !== null} />
-          </>
-        ) : undefined
-      }
+      rep={rep}
+      exp={exp}
+      periodBad={bad !== null}
+      withActions={canSales}
     >
-      <ExportNotice exp={exp} />
       <div className={showPanel ? "dd is-open" : "dd"}>
         <div className="rep-main stack">
           <TodoBlock />
           {canSales && (
             <>
-              <PeriodPicker
-                key={`${period.preset}|${period.from}|${period.to}`}
-                value={period}
-                today={today}
-                onChange={onPeriod}
-                disabled={loading}
-              />
+              <ReportPeriodPicker rp={rp} disabled={loading} />
               <LoadingState active={loading} label="Đang tải số liệu…" kind="lines" rows={3} />
               {rep.phase === "error" && (
                 <ErrorState message={rep.message ?? undefined} title="Không tải được báo cáo." onRetry={rep.reload} />
@@ -465,6 +421,6 @@ export function Dashboard() {
           />
         )}
       </div>
-    </ReportsPage>
+    </SalesReportPage>
   );
 }

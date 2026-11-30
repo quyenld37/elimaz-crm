@@ -160,6 +160,16 @@ describe("Dashboard — bấm ô số mở danh sách chi tiết (hành vi (a))"
 });
 
 describe("Dashboard — chọn kỳ", () => {
+  it("đổi kỳ khi ngăn chi tiết đang mở (?o=…) thì bỏ ô đang mở khỏi địa chỉ, giữ kỳ mới (Task 616)", async () => {
+    const { router } = renderDashboard(fakeReports(), "/bao-cao/tong-quan?o=placed_active");
+    await screen.findByRole("link", { name: /^Đơn lên/ });
+    fireEvent.click(screen.getByRole("radio", { name: "7 ngày" }));
+    await waitFor(() => {
+      expect(router.state.location.search).toContain("ky=7d");
+    });
+    expect(router.state.location.search).not.toContain("o=");
+  });
+
   it("bấm 7 ngày gọi lại API với 21/11–27/11 và hiện bảng Theo ngày có thanh ngang; ngày không đơn không có nút", async () => {
     const f = fakeReports();
     renderDashboard(f);
