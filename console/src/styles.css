@@ -682,12 +682,6 @@ textarea.input {
 .tbl .r {
   text-align: right;
 }
-.tbl tr.is-muted td {
-  color: var(--muted);
-}
-.tbl tr.is-err td {
-  background: var(--soft-sale);
-}
 .tbl-frame {
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
@@ -717,12 +711,6 @@ textarea.input {
     border-radius: var(--r-box);
     padding: var(--space-sm) var(--space-md);
     margin-bottom: var(--space-sm);
-  }
-  .tbl tr.is-err {
-    background: var(--soft-sale);
-  }
-  .tbl tr.is-err td {
-    background: none;
   }
   .tbl td,
   .tbl-frame .tbl tr:last-child td {

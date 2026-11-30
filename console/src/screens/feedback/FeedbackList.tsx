@@ -34,7 +34,7 @@ function Sender({ f, canCustomer }: { f: Feedback; canCustomer: boolean }) {
   if (who === "" && f.customerId === undefined) return <span className="muted">Không để lại</span>;
   const profile = `Hồ sơ ${f.customerCode ?? f.customerName ?? "khách"}`;
   return (
-    <div className="who">
+    <div className="fb-who">
       {who !== "" && <span className="clamp2 wrap-any">{who}</span>}
       {f.customerId === undefined ? (
         <span className="small muted">Không gắn hồ sơ</span>

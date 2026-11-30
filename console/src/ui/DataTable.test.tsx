@@ -38,6 +38,19 @@ function Harness(p: Partial<DataTableProps<Row>> & { initial?: string[] }) {
 }
 
 describe("DataTable: dòng", () => {
+  it("rowClass nhận is-open / is-err / is-muted (luật nền nằm ở ui.css)", () => {
+    render(
+      <Harness
+        initial={[]}
+        rowClass={(r) => (r.id === "a" ? "is-open" : r.id === "b" ? "is-err" : r.id === "c" ? "is-muted" : undefined)}
+      />,
+    );
+    const rows = screen.getAllByRole("row");
+    expect(rows[1]?.className).toBe("is-open");
+    expect(rows[2]?.className).toBe("is-err");
+    expect(rows[3]?.className).toBe("is-muted");
+  });
+
   it("rowClass thêm lớp cho đúng dòng, giữ lớp chọn", () => {
     render(<Harness initial={["a"]} rowClass={(r) => (r.id === "a" || r.id === "b" ? "ui-dt-flash" : undefined)} />);
     const rows = screen.getAllByRole("row");

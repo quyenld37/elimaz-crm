@@ -28,6 +28,8 @@ describe("PendingDraftsPage", () => {
     installLiveFake({ drafts: [D3, D1, D2], confirmedCount: 12, expiredCount: 3 });
     renderLive(`/live/${S_LIVE}/thieu-dia-chi`);
     const table = await screen.findByRole("table");
+    // Task 617: cột "Hết hạn" canh phải, số thẳng hàng (lớp ui-dt-r).
+    expect(within(table).getByRole("columnheader", { name: "Hết hạn" }).className).toContain("ui-dt-r");
     const codes = within(table)
       .getAllByText(/^DH000\d+ · chốt/)
       .map((e) => e.textContent.slice(0, 9));

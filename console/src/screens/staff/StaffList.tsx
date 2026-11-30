@@ -86,6 +86,7 @@ export function StaffList() {
         />
       )}
       <Dialog
+        busy={setLock.pending}
         open={locking !== null}
         title={`Khóa ${locking?.displayName ?? ""}?`}
         onClose={() => {

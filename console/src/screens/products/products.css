@@ -271,6 +271,10 @@
   gap: 4px;
   flex-wrap: wrap;
 }
+/* Nút chữ ("Tải lại", "Ảnh gốc") giãn đều hàng như lớp grow của bản cũ. */
+.img-act .ui-btn {
+  flex: 1 1 auto;
+}
 .toast {
   display: flex;
   align-items: center;
