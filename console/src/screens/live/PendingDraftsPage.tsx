@@ -267,6 +267,7 @@ export function PendingDraftsPage() {
             {
               key: "exp",
               header: "Hết hạn",
+              align: "right",
               cell: (d) => {
                 const exp = expiryText(d.expiresAt, now);
                 return exp.soon ? <span className="err-text bold">{exp.text}</span> : exp.text;

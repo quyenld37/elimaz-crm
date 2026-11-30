@@ -50,8 +50,8 @@ describe("lint của console", () => {
   });
 });
 
-// Task 562 (C1): màn mới chỉ lắp từ src/ui; <dialog>, <table>, lớp `btn` viết tay bị chặn ngoài src/ui và ngoài danh
-// sách tệp chưa chuyển (eslint-legacy-ui.json, giảm dần theo M1–M7, xóa ở M7).
+// Task 562 (C1): màn mới chỉ lắp từ src/ui; <dialog>, <table>, lớp `btn` viết tay bị chặn ngoài src/ui
+// (danh sách ngoại lệ đã xóa ở Task 617: luật áp cho mọi màn).
 describe("lint chặn thành phần viết tay (Task 562)", () => {
   const BAD = "no-restricted-syntax";
   const dialog = "export const A = () => <dialog open>x</dialog>;\n";
@@ -82,17 +82,34 @@ describe("lint chặn thành phần viết tay (Task 562)", () => {
     expect(await lintSample(btn('className="btn"'), "ui", "tsx")).not.toContain(BAD);
   });
 
-  it("danh sách ngoại lệ chỉ chứa tệp còn tồn tại và còn vi phạm (chuyển màn xong thì xóa dòng)", () => {
-    const parsed: unknown = JSON.parse(readFileSync(join(root, "eslint-legacy-ui.json"), "utf8"));
-    // Danh sách được phép rỗng (mọi màn đã chuyển, Task 575 + 610); chỉ đòi tệp là mảng chuỗi.
-    expect(Array.isArray(parsed)).toBe(true);
-    const LEGACY_UI_FILES = Array.isArray(parsed) ? parsed.filter((f): f is string => typeof f === "string") : [];
-    expect(LEGACY_UI_FILES).toHaveLength(Array.isArray(parsed) ? parsed.length : -1);
-    const bad = /<dialog\b|<table\b|className=(?:"[^"]*|\{[^}]*)(?<![\w-])btn(?!\w)/u;
-    for (const f of LEGACY_UI_FILES) {
-      const abs = join(root, f);
-      expect(existsSync(abs), `${f} không còn`).toBe(true);
-      expect(bad.test(readFileSync(abs, "utf8")), `${f} không còn vi phạm: xóa khỏi eslint-legacy-ui.json`).toBe(true);
+  it("không còn danh sách ngoại lệ: tệp json bỏ, eslint.config không đọc nó (Task 617)", () => {
+    expect(existsSync(join(root, "eslint-legacy-ui.json"))).toBe(false);
+    expect(readFileSync(join(root, "eslint.config.js"), "utf8")).not.toContain("legacy");
+  });
+
+  it("CSS chết của bảng cũ đã bỏ, dòng đang mở/lỗi/mờ của DataTable có luật trong ui.css (Task 617)", () => {
+    const css = (f: string) => readFileSync(join(import.meta.dirname, f), "utf8");
+    expect(css("styles.css")).not.toMatch(/\.tbl tr\.is-(err|muted)/u);
+    expect(css("screens/feedback/feedback.css")).not.toContain(".fb td");
+    expect(css("screens/products/article.css")).not.toContain(".block-gap");
+    expect(css("screens/order-requests/order-requests.css")).not.toContain("tr.is-muted");
+    const ui = css("ui/ui.css");
+    for (const k of ["is-err", "is-muted", "is-open"]) expect(ui, k).toContain(`.ui-dt tr.${k} td`);
+  });
+
+  it("hộp ghi dữ liệu khóa đóng khi đang ghi: Dialog có busy (Task 617)", () => {
+    for (const f of [
+      "service-keys/ServiceKeys",
+      "inbox/conversation/SendStatus",
+      "roles/RoleEdit",
+      "khach/CreateCustomerDialog",
+      "carriers/CarrierAccountForm",
+      "carriers/CredentialsDialog",
+      "carriers/CarrierAccountDetail",
+      "staff/StaffList",
+    ]) {
+      const src = readFileSync(join(import.meta.dirname, "screens", `${f}.tsx`), "utf8");
+      expect(src, f).toMatch(/<Dialog\s+busy=\{/u);
     }
   });
 });

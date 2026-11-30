@@ -153,6 +153,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
   const canCheck = api && credentialsBody(creds) !== null;
   return (
     <Dialog
+      busy={create.pending}
       open
       title="Thêm tài khoản hãng"
       closeButton

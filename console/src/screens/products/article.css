@@ -28,17 +28,6 @@
   font-weight: 600;
   color: var(--label);
 }
-.block-gap {
-  border: 1px dashed var(--edge);
-  border-radius: var(--r-box);
-  padding: var(--space-sm) var(--space-md);
-  font-size: 13px;
-  color: var(--muted);
-  text-align: left;
-  min-height: var(--tap);
-  cursor: pointer;
-  background: var(--paper);
-}
 .addbar {
   display: flex;
   gap: var(--space-sm);

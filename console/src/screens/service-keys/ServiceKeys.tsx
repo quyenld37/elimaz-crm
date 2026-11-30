@@ -132,6 +132,7 @@ function CreateKeyDialog({
   const replayed = isCode(create.error, 409, "already_processed");
   return (
     <Dialog
+      busy={create.pending}
       title="Tạo khóa dịch vụ"
       open
       closeButton
@@ -311,6 +312,7 @@ function RevokeDialog({
   };
   return (
     <Dialog
+      busy={revoke.pending}
       open
       title="Thu hồi khóa này?"
       closeButton

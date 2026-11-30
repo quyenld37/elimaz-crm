@@ -1637,10 +1637,14 @@
   }
 }
 
-/* Dòng lỗi / dòng mờ của DataTable (thay luật .tbl tr.is-err, .tbl tr.is-muted cũ). */
+/* Dòng lỗi / mờ / đang mở của DataTable (rowClass "is-err", "is-muted", "is-open"). */
 .ui-dt tr.is-err td {
   background: var(--soft-sale);
 }
 .ui-dt tr.is-muted td {
   color: var(--muted);
+}
+/* Dòng đang mở ở khung chi tiết cạnh bảng (vd. Góp ý): nền như dòng chọn. */
+.ui-dt tr.is-open td {
+  background: var(--surface);
 }

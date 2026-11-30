@@ -368,6 +368,7 @@ function RoleEditor({ role, catalog, actor, reload }: EditorProps) {
         </div>
       </div>
       <Dialog
+        busy={archive.pending}
         open={confirmArchive && base !== null}
         title={`Lưu trữ vai trò "${base?.name ?? ""}"?`}
         onClose={() => {

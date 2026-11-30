@@ -79,6 +79,7 @@ export function SendStatus({ m, canReply, onChanged }: { m: ChatMessage; canRepl
       <div className="meta">{at}</div>
       {confirm && (
         <Dialog
+          busy={busy}
           open
           tone="warn"
           title="Gửi lại tin này?"
