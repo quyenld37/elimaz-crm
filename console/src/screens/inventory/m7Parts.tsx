@@ -1,6 +1,7 @@
 // Mảnh giao diện dùng chung của hai màn M7 (Kiểm kho mở sổ, Hàng hoàn của đơn cũ): hộp lỗi, hộp thử lại, chân hộp xác nhận.
 import { useEffect, useRef, type ReactNode } from "react";
 import { errorMessage } from "../../app/errors";
+import { Button } from "../../ui";
 
 export function ErrorBox(props: { error: unknown; text?: string }) {
   return (
@@ -16,9 +17,9 @@ export function RetryBox(props: { title: string; error: unknown; onRetry: () => 
     <div className="box box-err" role="alert">
       <b>{props.title}</b> <span>{errorMessage(props.error)}</span>
       <div className="row" style={{ marginTop: 8 }}>
-        <button type="button" className="btn btn-line" onClick={props.onRetry}>
+        <Button variant="secondary" onClick={props.onRetry}>
           Thử lại
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -34,17 +35,12 @@ export function ConfirmFooter(props: {
 }) {
   return (
     <>
-      <button type="button" className="btn btn-line" onClick={props.onBack}>
+      <Button variant="secondary" onClick={props.onBack}>
         Quay lại
-      </button>
-      <button
-        type="button"
-        className={props.danger === true ? "btn btn-danger" : "btn btn-dark"}
-        disabled={props.pending}
-        onClick={props.onConfirm}
-      >
+      </Button>
+      <Button variant={props.danger === true ? "danger" : "primary"} disabled={props.pending} onClick={props.onConfirm}>
         {props.label}
-      </button>
+      </Button>
     </>
   );
 }

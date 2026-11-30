@@ -2,7 +2,6 @@
 // trạng thái C; HV11). Mặc định 7 ngày gần nhất (giờ Việt Nam); còn trang sau thì không coi là hết.
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
 import { listLegacyReturns, listWarehouses, type LegacyReturn } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { queryKey } from "../../../app/queryClient";
@@ -11,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fmtInt } from "../../imports/importRules";
 import { RetryBox } from "../m7Parts";
 import { dayTitle, formatVnDate, groupByDay, parseVnDate, returnCounts, vnToday } from "./legacyRules";
+import { Button } from "../../../ui";
 
 const PAGE = 100;
 
@@ -135,25 +135,24 @@ export function LegacyReturnList(props: { focus: { day: string; id: string } | n
                     )}
                   </span>
                 </div>
-                <Link className="btn btn-text" to={`/kho/phieu/${r.stockDocumentId}`}>
+                <Button variant="text" to={`/kho/phieu/${r.stockDocumentId}`}>
                   Phiếu nhập
-                </Link>
+                </Button>
               </div>
             );
           })}
         </div>
       ))}
       {more && (
-        <button
-          type="button"
-          className="btn btn-line"
+        <Button
+          variant="secondary"
           disabled={list.isFetchingNextPage}
           onClick={() => {
             void list.fetchNextPage();
           }}
         >
           Xem thêm
-        </button>
+        </Button>
       )}
     </div>
   );

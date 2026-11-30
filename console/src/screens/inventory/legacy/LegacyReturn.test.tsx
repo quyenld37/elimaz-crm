@@ -146,8 +146,7 @@ describe("A: nhập một kiện", () => {
     await waitFor(() => {
       expect(screen.getByText(/Hùng/)).toBeTruthy();
     });
-    const link = screen.getByRole("link", { name: "Xem lần nhập cũ" });
-    expect(link.getAttribute("href")).toContain("#kien-");
+    expect(screen.getByRole("button", { name: "Xem lần nhập cũ" })).toBeTruthy();
   });
 });
 

@@ -18,6 +18,7 @@ import { KINDS, KIND_LABEL, STATUSES, STATUS_CHIP, STATUS_LABEL, formatTime } fr
 import { canAt } from "./stocktakeRules";
 import { WarehouseSelect } from "./WarehouseSelect";
 import "./inventory.css";
+import { Button, DataTable, type DataColumn } from "../../ui";
 
 export const DOCS_PATH = "/kho/phieu";
 export const NEW_DOC = "moi";
@@ -74,9 +75,9 @@ export function DocumentList() {
         </div>
         {canCreate && (
           <div className="row">
-            <Link className="btn btn-dark" to={`${DOCS_PATH}/${NEW_DOC}`}>
+            <Button variant="primary" to={`${DOCS_PATH}/${NEW_DOC}`}>
               Tạo phiếu
-            </Link>
+            </Button>
           </div>
         )}
       </div>
@@ -141,35 +142,13 @@ export function DocumentList() {
 
       {rows.length > 0 && (
         <>
-          <div className="tbl-frame">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>Phiếu</th>
-                  <th>Loại</th>
-                  <th>Nhà cung cấp</th>
-                  <th>Trạng thái</th>
-                  <th>Tạo</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((d) => (
-                  <DocRow key={d.id} d={d} />
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable caption="Phiếu kho" columns={COLUMNS} rows={rows} rowKey={(d) => d.id} rowClass={rowClass} />
           {docs.hasNextPage && (
             <div className="more">
               <span>{`Đang hiện ${String(rows.length)} phiếu mới nhất.`}</span>
-              <button
-                type="button"
-                className="btn btn-quiet"
-                disabled={docs.isFetchingNextPage}
-                onClick={() => void docs.fetchNextPage()}
-              >
+              <Button variant="text" disabled={docs.isFetchingNextPage} onClick={() => void docs.fetchNextPage()}>
                 {`Tải thêm ${String(PAGE_SIZE)}`}
-              </button>
+              </Button>
             </div>
           )}
         </>
@@ -178,24 +157,32 @@ export function DocumentList() {
   );
 }
 
-function DocRow({ d }: { d: StockDocument }) {
-  return (
-    <tr className={d.status === "cancelled" ? "is-muted" : undefined}>
-      <td className="lead">
-        <Link className="bold cell-a" to={`${DOCS_PATH}/${encodeURIComponent(d.id)}`}>
-          {d.code}
-        </Link>
-      </td>
-      <td data-label="Loại">{KIND_LABEL[d.kind]}</td>
-      <td data-label="Nhà cung cấp" className={d.supplierName === "" ? "muted" : undefined}>
-        {d.supplierName === "" ? "—" : <span className="clamp2 sup-name">{d.supplierName}</span>}
-      </td>
-      <td data-label="Trạng thái">
-        <span className={STATUS_CHIP[d.status]}>{STATUS_LABEL[d.status]}</span>
-      </td>
-      <td data-label="Tạo" className="small">
-        {formatTime(d.createdAt)}
-      </td>
-    </tr>
-  );
-}
+const rowClass = (d: StockDocument) => (d.status === "cancelled" ? "is-muted" : undefined);
+
+const COLUMNS: readonly DataColumn<StockDocument>[] = [
+  {
+    key: "code",
+    header: "Phiếu",
+    cell: (d) => (
+      <Link className="bold cell-a" to={`${DOCS_PATH}/${encodeURIComponent(d.id)}`}>
+        {d.code}
+      </Link>
+    ),
+  },
+  { key: "kind", header: "Loại", cell: (d) => KIND_LABEL[d.kind] },
+  {
+    key: "supplier",
+    header: "Nhà cung cấp",
+    cell: (d) => (
+      <span className={d.supplierName === "" ? "muted" : "clamp2 sup-name"}>
+        {d.supplierName === "" ? "—" : d.supplierName}
+      </span>
+    ),
+  },
+  {
+    key: "status",
+    header: "Trạng thái",
+    cell: (d) => <span className={STATUS_CHIP[d.status]}>{STATUS_LABEL[d.status]}</span>,
+  },
+  { key: "created", header: "Tạo", cell: (d) => <span className="small">{formatTime(d.createdAt)}</span> },
+];

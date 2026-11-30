@@ -45,11 +45,6 @@
 .m7 .toast .grow {
   min-width: 160px;
 }
-.m7 .toast .btn {
-  border-color: var(--paper);
-  background: var(--ink);
-  color: var(--paper);
-}
 .m7 .bar {
   height: 8px;
   border-radius: 999px;
@@ -93,7 +88,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: var(--space-sm);
 }
-.big-acts .btn {
+.big-acts .ui-btn {
   min-height: 52px;
   font-size: 16px;
 }

@@ -21,6 +21,7 @@ import {
 import { moveTo } from "./imageRules";
 import { coverPicture } from "./productRules";
 import "./article.css";
+import { Button } from "../../ui";
 
 const NUM = new Intl.NumberFormat("vi-VN");
 const TEXT_RAW_HINT = "Chữ được giữ nguyên văn, kể cả ký tự < >; không có định dạng HTML.";
@@ -124,17 +125,16 @@ function Compose({
     onChange([...blocks, newBlock(t)]);
   };
   const addButtons = BLOCK_TYPES.map((t) => (
-    <button
+    <Button
       key={t}
-      type="button"
-      className="btn btn-quiet"
+      variant="text"
       disabled={full || (t === "image" && !canImage)}
       onClick={() => {
         add(t);
       }}
     >
       + {BLOCK_LABEL[t]}
-    </button>
+    </Button>
   ));
   const noImageHint = !canImage && <p className="hint">{TEXT_NO_IMAGE}</p>;
 
@@ -165,9 +165,9 @@ function Compose({
           if (gap !== null && i >= gap.from && i < gap.to) {
             if (i !== gap.from) return null;
             return (
-              <button key="gap" type="button" className="block-gap btn-quiet" onClick={onExpand}>
+              <Button key="gap" variant="text" onClick={onExpand}>
                 Khối {gap.from + 1}–{gap.to} ({NUM.format(gap.to - gap.from)} khối) đang thu gọn — bấm để mở
-              </button>
+              </Button>
             );
           }
           return (

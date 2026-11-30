@@ -71,6 +71,7 @@ import { categoryOptions, STATUS_CHIP, STATUSES } from "./productRules";
 import { useUploads, type Uploads } from "./useUpload";
 import { VariantGrid } from "./VariantGrid";
 import "./products.css";
+import { Button } from "../../ui";
 
 export const TEXT_CONFLICT = "Mẫu đã thay đổi, tải lại.";
 export const TEXT_CONFLICT_MORE = "Có người vừa lưu mẫu này. Thay đổi của bạn chưa được lưu.";
@@ -369,16 +370,15 @@ function EditForm({ mode, productId = "", initialImages = NO_IMAGES, uploads, in
 
   const title = mode === "create" ? "Thêm mẫu" : base.name;
   const saveBtn = (
-    <button
-      type="button"
-      className="btn btn-dark"
+    <Button
+      variant="primary"
       disabled={saving || imagePending || !dirty}
       onClick={() => {
         void save();
       }}
     >
       {saving ? "Đang lưu…" : "Lưu mẫu"}
-    </button>
+    </Button>
   );
 
   return (
@@ -410,9 +410,8 @@ function EditForm({ mode, productId = "", initialImages = NO_IMAGES, uploads, in
         <div className="box box-err p-box" role="alert">
           <b>{TEXT_CONFLICT}</b> <span>{TEXT_CONFLICT_MORE}</span>
           <div className="row p-box-act">
-            <button
-              type="button"
-              className="btn btn-dark"
+            <Button
+              variant="primary"
               onClick={() => {
                 if (onReload === null) return;
                 void onReload().then((e) => {
@@ -421,7 +420,7 @@ function EditForm({ mode, productId = "", initialImages = NO_IMAGES, uploads, in
               }}
             >
               Tải lại mẫu
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -484,14 +483,9 @@ function EditForm({ mode, productId = "", initialImages = NO_IMAGES, uploads, in
 
       {!readOnly && (
         <div className="savebar is-sticky p-savebar">
-          <button
-            type="button"
-            className="btn btn-line"
-            disabled={saving || (mode === "edit" && !dirty)}
-            onClick={discard}
-          >
+          <Button variant="secondary" disabled={saving || (mode === "edit" && !dirty)} onClick={discard}>
             Hủy thay đổi
-          </button>
+          </Button>
           {saveBtn}
         </div>
       )}

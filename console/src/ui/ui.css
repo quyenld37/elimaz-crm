@@ -1636,3 +1636,11 @@
     min-height: 44px;
   }
 }
+
+/* Dòng lỗi / dòng mờ của DataTable (thay luật .tbl tr.is-err, .tbl tr.is-muted cũ). */
+.ui-dt tr.is-err td {
+  background: var(--soft-sale);
+}
+.ui-dt tr.is-muted td {
+  color: var(--muted);
+}

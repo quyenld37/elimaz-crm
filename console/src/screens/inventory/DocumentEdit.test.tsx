@@ -119,7 +119,7 @@ describe("DocumentEdit — phiếu xuất nháp", () => {
     expect(screen.queryByText("Nhà cung cấp")).toBeNull();
     const row = (await screen.findByText("QU0789-DEN-M")).closest("tr");
     if (row === null) throw new Error("không có dòng");
-    expect(row.querySelector('td[data-label="Có thể bán"]')?.textContent).toBe("2");
+    expect(row.querySelector("td:nth-last-child(2)")?.textContent).toBe("2");
 
     fireEvent.click(screen.getByRole("button", { name: "Ghi sổ…" }));
     const dlg = await screen.findByRole("dialog", { name: "Ghi sổ phiếu PX-000045?" });

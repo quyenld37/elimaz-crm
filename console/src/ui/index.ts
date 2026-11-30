@@ -67,7 +67,7 @@ export type { CheckboxProps, ChoiceOption, RadioGroupProps, SegmentedProps, Swit
 export { DateField, DateRange, DateTimeField } from "./DateFields";
 export type { DateFieldProps, DateRangeProps, DateRangeValue, DateTimeFieldProps } from "./DateFields";
 export { DataTable } from "./DataTable";
-export type { DataColumn, DataTableMore, DataTableProps, DataTableSort } from "./DataTable";
+export type { DataColumn, DataTableMore, DataTableProps, DataTableSort, RowDrag } from "./DataTable";
 export { Pager, pageWindow } from "./Pager";
 export type { PagerProps } from "./Pager";
 export { BulkBar } from "./BulkBar";
