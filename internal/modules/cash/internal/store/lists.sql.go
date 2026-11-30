@@ -40,11 +40,10 @@ FROM ((SELECT 'statement_line'::text AS kind, l.id AS item_id, l.statement_id::u
       (SELECT 'open_remainder', b.shipment_id, NULL, NULL, b.shipment_id, o.id, o.code, s.carrier_key, s.tracking_code,
              s.cod_amount,
              b.carrier_holding, -b.carrier_holding, NULL
-      FROM cash.cod_open_holdings b
+      FROM cash.cod_open_remainders b
       JOIN fulfillment.shipments_v s ON s.id = b.shipment_id
       LEFT JOIN ord.orders_v o ON o.id = s.order_id
-      WHERE b.has_remitted
-        AND s.seller_id = $1
+      WHERE s.seller_id = $1
         AND EXISTS (SELECT 1
                     FROM cash.cod_transfers t
                     WHERE t.shipment_id = b.shipment_id
@@ -102,8 +101,9 @@ type ListDiscrepanciesRow struct {
 // carrier_holding ≠ 0 và không có dòng amount_mismatch nào ở trên (phần còn mở, diff = −carrier_holding); phát hiện
 // remitted_then_returned. Mới nhất trước theo mã mục (uuidv7); trang sau bắt đầu sau mã mục cuối. Số dư khác 0 đọc ở
 // cash.cod_open_holdings; mỗi nhánh tự lọc trang và lấy tối đa @lim mục theo index của nó rồi mới hợp (Task M3-48: không
-// cộng sổ, không quét vận đơn của mọi mục). Phần còn mở chỉ xét số dư có has_remitted (đã có lần trả; index một phần
-// cod_open_holdings_remitted, Task 613): không duyệt vận đơn hãng giữ tiền mà chưa trả lần nào.
+// cộng sổ, không quét vận đơn của mọi mục). Phần còn mở chỉ xét số dư của vận đơn đã có lần trả (Task 613), đọc ở bảng
+// riêng cash.cod_open_remainders (Task 627: index một phần trên cod_open_holdings để PostgreSQL có lúc chọn quét cả bảng
+// số dư): mọi kế hoạch đều không duyệt vận đơn hãng giữ tiền mà chưa trả lần nào.
 // Chỉ mục của người bán @seller_id (ADR-29): dòng bảng kê theo tài khoản hãng của bảng kê (cả dòng ngoài hệ thống, không
 // vận đơn; câu con theo khóa chính), mục khác theo người bán của vận đơn.
 // Cột không có ở một loại mục: mã rỗng (uuid toàn 0), số 0, chuỗi rỗng (bên đọc bỏ qua).

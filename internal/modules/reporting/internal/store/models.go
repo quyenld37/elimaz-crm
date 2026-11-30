@@ -36,6 +36,12 @@ type CashCodOpenHolding struct {
 	HasRemitted    bool
 }
 
+type CashCodOpenRemainder struct {
+	TenantID       uuid.UUID
+	ShipmentID     uuid.UUID
+	CarrierHolding int64
+}
+
 type CashCodStatement struct {
 	ID               uuid.UUID
 	TenantID         uuid.UUID
