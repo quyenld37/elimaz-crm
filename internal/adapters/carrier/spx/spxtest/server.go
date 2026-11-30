@@ -2,7 +2,8 @@
 // (docs/carriers/spx.md: POST JSON, header app-id/check-sign/timestamp/random-num, chữ ký HMAC-SHA256 trên đúng byte
 // thân; phong bì ret_code/message/data; lô orders + fail_list) cho 3.2 account/verify, 2.1 batch_check_order, 1.1
 // get_pickup_time, 1.2 batch_create_order (order_id duy nhất: gửi lại → 13103), 1.3 batch_search_order (theo
-// order_id_list, tracking_no_list), 5.1 get_address_download_url và đường tải tệp địa chỉ; cài carriertest.Harness
+// order_id_list, tracking_no_list; trả đủ thông tin đơn đã tạo), 1.11 update_order (v2), 1.12 confirm_order, 5.1
+// get_address_download_url và đường tải tệp địa chỉ; cài carriertest.Harness
 // (chế độ lỗi theo thao tác, đếm lời gọi, hỏi kiện theo mã đơn, đẩy trạng thái). Trả lời báo phí, khung lấy hàng, tạo
 // đơn là mẫu chép từ tài liệu (spx/testdata, bên gọi nạp vào Options).
 //
@@ -19,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -37,6 +39,9 @@ const (
 	OpDownload = "download"
 	// OpRedirected là đích của chuyển hướng ModeRedirect (adapter không được tới đây).
 	OpRedirected = "redirected"
+	// OpUpdate là 1.11 Update Order V2, OpConfirm là 1.12 Confirm Order.
+	OpUpdate  = "update"
+	OpConfirm = "confirm"
 )
 
 // Chế độ lỗi riêng: ModeRet trả ret_code của lô bằng Options/SetRet; ModeFail trả đơn trong fail_list với mã đặt
@@ -47,6 +52,10 @@ const (
 	ModeForbidden = "forbidden"
 	// ModeRedirect trả 302 tới một đường khác (đích chuyển hướng phục vụ tệp và đếm OpRedirected).
 	ModeRedirect = "redirect"
+	// ModeUpdateFailed: 1.11 trả ret_code 0 nhưng nhóm giao hàng (update_info_type 2) lỗi trong
+	// update_order_result_list; ModeOpFailed: 1.12 trả operation_result 2 (failed).
+	ModeUpdateFailed = "update_failed"
+	ModeOpFailed     = "op_failed"
 )
 
 // Mã ret_code của tài liệu mà máy chủ giả trả.
@@ -84,8 +93,11 @@ type Request struct {
 	Body                                                json.RawMessage
 }
 
+// parcel là một đơn đã tạo: mã SPX, mã trạng thái, thông tin đơn như 1.3 trả (các nhóm base_info, sender_info,
+// fulfillment_info, deliver_info, parcel_info lấy từ thân 1.2, bỏ *_address_version vì 1.3 không có).
 type parcel struct {
 	tracking, status string
+	detail           map[string]any
 }
 
 // Server là máy chủ giả; dùng qua httptest.NewServer(s).
@@ -193,6 +205,10 @@ func opOf(path string) (string, bool) {
 		return OpSearch, true
 	case "/open/api/address/get_address_download_url":
 		return OpAddress, true
+	case "/open/api/v2/order/update_order":
+		return OpUpdate, true
+	case "/open/api/v1/order/confirm_order":
+		return OpConfirm, true
 	}
 	return "", false
 }
@@ -277,6 +293,10 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, op, mode string, 
 		s.search(w, body)
 	case OpAddress:
 		envelope(w, retOK, map[string]any{"address_download_url": "http://" + r.Host + downloadPath})
+	case OpUpdate:
+		s.update(w, mode, body)
+	case OpConfirm:
+		s.confirm(w, mode, body)
 	}
 }
 
@@ -365,7 +385,7 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request, mode string, ret
 	}
 	s.seq++
 	tracking := fmt.Sprintf("SPXVN2188%08d", s.seq) // không có chuỗi giống SĐT (0 + 9 số)
-	s.orders[id] = parcel{tracking: tracking, status: statusPending}
+	s.orders[id] = parcel{tracking: tracking, status: statusPending, detail: detailOf(body)}
 	s.mu.Unlock()
 	if mode == carriertest.ModeTimeoutAfterCreate {
 		s.hang(r)
@@ -425,10 +445,14 @@ func (s *Server) search(w http.ResponseWriter, body []byte) {
 }
 
 func orderOut(id string, p parcel) map[string]any {
-	return map[string]any{
+	out := map[string]any{
 		"order_type": 1, "tracking_no": p.tracking, "order_id": id, "status": "Pending Pickup", "status_code": p.status,
 		"routes": []any{map[string]any{"status_code": p.status, "timestamp": 1764460800}}, "remote_area_fee": nil,
 	}
+	for k, v := range p.detail {
+		out[k] = clone(v)
+	}
+	return out
 }
 
 func (s *Server) download(w http.ResponseWriter, r *http.Request) {
@@ -478,4 +502,249 @@ func raw(w http.ResponseWriter, b json.RawMessage) {
 func writeJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+// Phần 1.11, 1.12 (Task 618).
+
+// Mã của bảng lỗi mà 1.11, 1.12 trả: 13401 Update Order Failed, 13403 Confirm Order Failed.
+const (
+	retUpdateFailed  = 13401
+	retConfirmFailed = 13403
+)
+
+// detailGroups là các nhóm thông tin đơn của 1.3 (cũng là các nhóm của thân 1.11).
+var detailGroups = []string{"base_info", "sender_info", "fulfillment_info", "deliver_info", "parcel_info"} //nolint:gochecknoglobals // bảng hằng của máy chủ giả
+
+// detailOf lấy các nhóm thông tin đơn từ thân 1.2 (một đơn) như 1.3 trả: bỏ *_address_version (1.3 không có), thêm
+// *_district rỗng (địa chỉ 2 cấp), item_list rỗng; vas_info chỉ còn collect_fee_amount.
+func detailOf(body []byte) map[string]any {
+	var in struct {
+		Orders []map[string]any `json:"orders"`
+	}
+	if json.Unmarshal(body, &in) != nil || len(in.Orders) != 1 {
+		return nil
+	}
+	out := map[string]any{}
+	for _, g := range detailGroups {
+		m, _ := in.Orders[0][g].(map[string]any)
+		if m == nil {
+			m = map[string]any{}
+		}
+		out[g] = m
+	}
+	for _, side := range []string{"sender", "deliver"} {
+		m, _ := out[side+"_info"].(map[string]any)
+		delete(m, side+"_address_version")
+		if _, ok := m[side+"_district"]; !ok {
+			m[side+"_district"] = ""
+		}
+	}
+	if pi, ok := out["parcel_info"].(map[string]any); ok && pi["item_list"] == nil {
+		pi["item_list"] = []any{}
+	}
+	if v, ok := in.Orders[0]["vas_info"].(map[string]any); ok {
+		out["vas_info"] = map[string]any{"collect_fee_amount": v["collect_fee_amount"]}
+	}
+	return out
+}
+
+// clone sao sâu một giá trị JSON đã giải (map, mảng).
+func clone(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		m := make(map[string]any, len(x))
+		for k, e := range x {
+			m[k] = clone(e)
+		}
+		return m
+	case []any:
+		a := make([]any, len(x))
+		for i, e := range x {
+			a[i] = clone(e)
+		}
+		return a
+	}
+	return v
+}
+
+// byTracking trả order_id của vận đơn tracking (gọi khi giữ s.mu).
+func (s *Server) byTracking(tracking string) (string, bool) {
+	for id, p := range s.orders {
+		if p.tracking == tracking {
+			return id, true
+		}
+	}
+	return "", false
+}
+
+// Detail trả trường field của nhóm group trong thông tin đơn của vận đơn tracking (nil khi không có).
+func (s *Server) Detail(tracking, group, field string) any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	id, ok := s.byTracking(tracking)
+	if !ok {
+		return nil
+	}
+	m, _ := s.orders[id].detail[group].(map[string]any)
+	return m[field]
+}
+
+// DropDetail xóa trường field của nhóm group khỏi thông tin đơn mà 1.3 trả (giả 1.3 trả thiếu, như tài liệu cảnh báo
+// ngay sau khi tạo).
+func (s *Server) DropDetail(tracking, group, field string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if id, ok := s.byTracking(tracking); ok {
+		if m, ok := s.orders[id].detail[group].(map[string]any); ok {
+			delete(m, field)
+		}
+	}
+}
+
+// updateMandatory là trường bắt buộc (Y) của 1.11 theo nhóm; trường "không được sửa, phải gửi giá trị cũ"
+// (service_type, payment_role, high_value_processing_collection, collect_type, express_insured_value) nằm ở fixed.
+var (
+	updateMandatory = map[string][]string{ //nolint:gochecknoglobals // bảng hằng của máy chủ giả
+		"base_info":        {"service_type"},
+		"sender_info":      {"sender_state", "sender_city", "sender_name", "sender_phone", "sender_detail_address"},
+		"fulfillment_info": {"payment_role", "cod_collection", "high_value_processing_collection", "collect_type"},
+		"deliver_info":     {"deliver_state", "deliver_city", "deliver_name", "deliver_phone", "deliver_detail_address"},
+		"parcel_info":      {"parcel_weight", "parcel_item_name", "parcel_item_quantity", "express_insured_value"},
+	}
+	fixed = [][2]string{ //nolint:gochecknoglobals // bảng hằng của máy chủ giả
+		{"base_info", "service_type"},
+		{"fulfillment_info", "payment_role"},
+		{"fulfillment_info", "high_value_processing_collection"},
+		{"fulfillment_info", "collect_type"},
+		{"parcel_info", "express_insured_value"},
+	}
+	// deliverAddress là trường giao hàng chỉ sửa được "before Pickup/Dropoff" (1.11).
+	deliverAddress = []string{"deliver_state", "deliver_city", "deliver_district", "deliver_detail_address"} //nolint:gochecknoglobals // bảng hằng
+)
+
+type updateIn struct {
+	Order map[string]json.RawMessage `json:"order"`
+}
+
+// update là 1.11: một đơn theo tracking_no; thiếu trường bắt buộc, SĐT không phải tối đa 9 chữ số → 11001; vận đơn
+// lạ, đổi trường không được sửa → 13401; đổi địa chỉ giao khi đơn không còn 1001 (đã lấy) → nhóm 2 lỗi trong
+// update_order_result_list (không áp); còn lại áp nhóm giao hàng vào đơn và trả nhóm 2 thành công với diff_field_list.
+func (s *Server) update(w http.ResponseWriter, mode string, body []byte) {
+	tracking, groups, ok := parseUpdate(body)
+	if !ok {
+		envelope(w, retParam, nil)
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	id, ok := s.byTracking(tracking)
+	if !ok || changesFixed(s.orders[id].detail, groups) {
+		envelope(w, retUpdateFailed, nil)
+		return
+	}
+	p := s.orders[id]
+	diff, addrChanged := deliverDiff(p.detail, groups["deliver_info"])
+	result := map[string]any{"update_info_type": "2", "result_msg": "success", "result_code": retOK, "diff_field_list": diff}
+	if mode == ModeUpdateFailed || (addrChanged && p.status != statusPending) {
+		result["result_msg"], result["result_code"] = "failed", retUpdateFailed
+	} else {
+		p.detail["deliver_info"] = groups["deliver_info"]
+	}
+	envelope(w, retOK, map[string]any{
+		"order_id": id, "tracking_no": tracking, "update_order_result_list": []any{result}, "channel_code": "x",
+	})
+}
+
+// parseUpdate đọc thân 1.11: tracking_no, đủ năm nhóm, đủ trường bắt buộc, SĐT đúng dạng 1.11; sai → false.
+func parseUpdate(body []byte) (string, map[string]map[string]any, bool) {
+	var in updateIn
+	var tracking string
+	if json.Unmarshal(body, &in) != nil || json.Unmarshal(in.Order["tracking_no"], &tracking) != nil || tracking == "" {
+		return "", nil, false
+	}
+	groups := map[string]map[string]any{}
+	for _, g := range detailGroups {
+		var m map[string]any
+		if json.Unmarshal(in.Order[g], &m) != nil || m == nil || !hasAll(m, updateMandatory[g]) {
+			return "", nil, false
+		}
+		groups[g] = m
+	}
+	sp, _ := groups["sender_info"]["sender_phone"].(string)
+	dp, _ := groups["deliver_info"]["deliver_phone"].(string)
+	return tracking, groups, phone9OK(sp) && phone9OK(dp)
+}
+
+func hasAll(m map[string]any, fields []string) bool {
+	for _, f := range fields {
+		if _, ok := m[f]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// changesFixed: thân 1.11 đổi một trường "không được sửa, phải gửi giá trị cũ" so với đơn đã lưu.
+func changesFixed(detail map[string]any, groups map[string]map[string]any) bool {
+	for _, f := range fixed {
+		old, _ := detail[f[0]].(map[string]any)
+		if fmt.Sprint(old[f[1]]) != fmt.Sprint(groups[f[0]][f[1]]) {
+			return true
+		}
+	}
+	return false
+}
+
+// deliverDiff là các trường giao hàng đổi so với đơn đã lưu, và có đổi địa chỉ (tỉnh, phường, quận, chi tiết) không.
+func deliverDiff(detail map[string]any, in map[string]any) ([]string, bool) {
+	old, _ := detail["deliver_info"].(map[string]any)
+	var diff []string
+	for k, v := range in {
+		if fmt.Sprint(old[k]) != fmt.Sprint(v) {
+			diff = append(diff, k)
+		}
+	}
+	addr := slices.ContainsFunc(deliverAddress, func(f string) bool { return fmt.Sprint(old[f]) != fmt.Sprint(in[f]) })
+	return diff, addr
+}
+
+// phone9OK: SĐT của 1.11 là chuỗi chữ số, tối đa 9 chữ số (tài liệu "max length: 9 digits Must be numeric").
+func phone9OK(p string) bool {
+	if p == "" || len(p) > 9 {
+		return false
+	}
+	for _, c := range p {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+type confirmIn struct {
+	TrackingNo string `json:"tracking_no"`
+	Operation  int    `json:"operation"`
+}
+
+// confirm là 1.12: operation 1 (return) hay 2 (re-attempt), khác → 11001; vận đơn lạ → 13403; ModeOpFailed →
+// operation_result 2; còn lại 1. Tài liệu không nói trạng thái nào gọi được nên máy chủ giả không chặn theo trạng
+// thái (ca từ chối dựng bằng SetRet, ví dụ 13404).
+func (s *Server) confirm(w http.ResponseWriter, mode string, body []byte) {
+	var in confirmIn
+	if json.Unmarshal(body, &in) != nil || in.TrackingNo == "" || (in.Operation != 1 && in.Operation != 2) {
+		envelope(w, retParam, nil)
+		return
+	}
+	s.mu.Lock()
+	_, ok := s.byTracking(in.TrackingNo)
+	s.mu.Unlock()
+	if !ok {
+		envelope(w, retConfirmFailed, nil)
+		return
+	}
+	res := 1
+	if mode == ModeOpFailed {
+		res = 2
+	}
+	envelope(w, retOK, map[string]any{"tracking_no": in.TrackingNo, "operation_result": res})
 }
