@@ -11142,6 +11142,10 @@ components:
         createdAt:
           type: string
           format: date-time
+        finishedAt:
+          description: Lúc việc vào trạng thái kết thúc hiện tại (hỏng, không chắc, đã bỏ); không có khi chưa kết thúc.
+          type: string
+          format: date-time
     ProcessHealth:
       type: object
       required: [role, lastHeartbeatAgeS]

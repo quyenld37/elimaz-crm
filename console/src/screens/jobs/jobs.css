@@ -1,0 +1,8 @@
+/* Màn Việc nền (Task 615). Chỉ phần riêng của màn; còn lại là lớp của khung và ui/. */
+.jobs-bar {
+  margin-bottom: var(--space-md);
+}
+.jobs-err {
+  max-width: 48ch;
+  overflow-wrap: anywhere;
+}

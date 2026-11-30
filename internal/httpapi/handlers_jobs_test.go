@@ -165,6 +165,57 @@ func TestListJobs(t *testing.T) {
 	_ = dead
 }
 
+// Task 615: Job có finishedAt (lúc việc vào trạng thái hiện tại) để màn Việc nền hiện "lúc hỏng"; việc chưa kết thúc
+// không có trường; chạy lại thì finishedAt mất (việc về pending), bỏ việc thì có finishedAt mới.
+func TestListJobsFinishedAt(t *testing.T) {
+	t.Parallel()
+	e := newJobsEnv(t, 0)
+	dead := e.job(e.tenantA, "command.a", "dead")
+	open := e.job(e.tenantA, "command.b", "in_doubt")
+	if _, err := e.staff.Owner.Pool.Exec(context.Background(),
+		`UPDATE platform.jobs SET finished_at = '2026-11-29T03:04:05Z' WHERE id = $1`, dead); err != nil {
+		t.Fatal(err)
+	}
+	byID := func(rec *httptest.ResponseRecorder) map[string]map[string]any {
+		t.Helper()
+		var all []map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &all); err != nil {
+			t.Fatalf("%v: %s", err, rec.Body.String())
+		}
+		out := map[string]map[string]any{}
+		for _, j := range all {
+			out[j["id"].(string)] = j //nolint:forcetypeassert // test
+		}
+		return out
+	}
+	got := byID(e.do(http.MethodGet, "/api/v1/platform/jobs", jobsManager, ""))
+	if at, _ := got[dead.String()]["finishedAt"].(string); at == "" {
+		t.Fatalf("việc dead thiếu finishedAt: %v", got[dead.String()])
+	} else if ts, err := time.Parse(time.RFC3339, at); err != nil || !ts.Equal(time.Date(2026, 11, 29, 3, 4, 5, 0, time.UTC)) {
+		t.Fatalf("finishedAt sai: %q", at)
+	}
+	if _, ok := got[open.String()]["finishedAt"]; ok {
+		t.Fatalf("việc chưa có finished_at không được có finishedAt: %v", got[open.String()])
+	}
+
+	rec := e.do(http.MethodPost, jobPath(dead, "retry"), jobsManager, "f1")
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("retry: %d %s", rec.Code, rec.Body.String())
+	}
+	if _, ok := body["finishedAt"]; ok || body["status"] != "pending" {
+		t.Fatalf("sau chạy lại không còn finishedAt: %v", body)
+	}
+	rec = e.do(http.MethodPost, jobPath(open, "abandon"), jobsManager, "f2")
+	body = nil
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("abandon: %d %s", rec.Code, rec.Body.String())
+	}
+	if at, _ := body["finishedAt"].(string); at == "" || body["status"] != "expired" {
+		t.Fatalf("bỏ việc phải có finishedAt: %v", body)
+	}
+}
+
 func TestRetryJob(t *testing.T) {
 	t.Parallel()
 	e := newJobsEnv(t, 0)

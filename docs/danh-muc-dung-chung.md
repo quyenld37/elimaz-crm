@@ -1003,6 +1003,8 @@ type JobSummary struct {
 	Attempts  int
 	LastError string
 	CreatedAt time.Time
+
+	FinishedAt time.Time
 }
 func AbandonJob(ctx context.Context, tx pgx.Tx, tenant, id uuid.UUID) (before, after JobSummary, err error)
 func ListAttention(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, statuses []string, limit int) ([]JobSummary, error)

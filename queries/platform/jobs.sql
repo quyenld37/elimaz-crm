@@ -132,7 +132,7 @@ LISTEN jobs;
 -- tenant_id của người gọi, chạy trong WithTenant của người gọi. Không trả payload.
 
 -- name: ListAttentionJobs :many
-SELECT id, kind, status, attempts, last_error, created_at
+SELECT id, kind, status, attempts, last_error, created_at, finished_at
 FROM platform.jobs
 WHERE tenant_id = @tenant_id AND status = ANY (sqlc.arg(statuses)::text[])
 ORDER BY created_at DESC, id DESC
@@ -140,7 +140,7 @@ LIMIT @lim;
 
 -- Khóa dòng việc của tenant trước khi đổi (thứ tự khóa ADR-46 ngoại lệ (c): jobs trước idempotency_keys).
 -- name: LockTenantJob :one
-SELECT id, kind, status, attempts, last_error, created_at
+SELECT id, kind, status, attempts, last_error, created_at, finished_at
 FROM platform.jobs
 WHERE id = @id AND tenant_id = @tenant_id
 FOR UPDATE;
@@ -151,11 +151,11 @@ UPDATE platform.jobs
 SET status = 'pending', attempts = 0, run_at = now(), expires_at = NULL, lease_until = NULL, locked_by = NULL,
     finished_at = NULL
 WHERE id = @id AND tenant_id = @tenant_id AND status IN ('dead', 'in_doubt', 'expired')
-RETURNING id, kind, status, attempts, last_error, created_at;
+RETURNING id, kind, status, attempts, last_error, created_at, finished_at;
 
 -- Bỏ việc do người quyết: dead, in_doubt → expired.
 -- name: AbandonTenantJob :one
 UPDATE platform.jobs
 SET status = 'expired', finished_at = now()
 WHERE id = @id AND tenant_id = @tenant_id AND status IN ('dead', 'in_doubt')
-RETURNING id, kind, status, attempts, last_error, created_at;
+RETURNING id, kind, status, attempts, last_error, created_at, finished_at;

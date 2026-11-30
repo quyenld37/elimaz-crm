@@ -49620,15 +49620,22 @@ func (s *Job) encodeFields(e *jx.Encoder) {
 		e.FieldStart("createdAt")
 		json.EncodeDateTime(e, s.CreatedAt)
 	}
+	{
+		if s.FinishedAt.Set {
+			e.FieldStart("finishedAt")
+			s.FinishedAt.Encode(e, json.EncodeDateTime)
+		}
+	}
 }
 
-var jsonFieldsNameOfJob = [6]string{
+var jsonFieldsNameOfJob = [7]string{
 	0: "id",
 	1: "kind",
 	2: "status",
 	3: "attempts",
 	4: "lastError",
 	5: "createdAt",
+	6: "finishedAt",
 }
 
 // Decode decodes Job from json.
@@ -49709,6 +49716,16 @@ func (s *Job) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"createdAt\"")
+			}
+		case "finishedAt":
+			if err := func() error {
+				s.FinishedAt.Reset()
+				if err := s.FinishedAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"finishedAt\"")
 			}
 		default:
 			return d.Skip()

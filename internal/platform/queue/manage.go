@@ -9,7 +9,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/internal/store"
@@ -38,6 +37,8 @@ type JobSummary struct {
 	Attempts  int
 	LastError string
 	CreatedAt time.Time
+	// FinishedAt là lúc việc vào trạng thái kết thúc hiện tại (dead, in_doubt, expired, done); zero khi chưa kết thúc.
+	FinishedAt time.Time
 }
 
 // ListAttention trả tối đa limit việc của tenant có trạng thái thuộc statuses (rỗng: AttentionStatuses), mới nhất trước.
@@ -53,7 +54,7 @@ func ListAttention(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, statuses []
 	}
 	out := make([]JobSummary, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, summary(r.ID, r.Kind, r.Status, r.Attempts, r.LastError, r.CreatedAt))
+		out = append(out, summary(store.LockTenantJobRow(r)))
 	}
 	return out, nil
 }
@@ -64,7 +65,7 @@ func RetryJob(ctx context.Context, tx pgx.Tx, tenant, id uuid.UUID) (before, aft
 	return changeJob(ctx, tx, tenant, id, []string{StatusDead, StatusInDoubt, StatusExpired},
 		func(q *store.Queries) (JobSummary, error) {
 			r, err := q.RequeueTenantJob(ctx, store.RequeueTenantJobParams{ID: id, TenantID: db.NullUUID(&tenant)})
-			return summary(r.ID, r.Kind, r.Status, r.Attempts, r.LastError, r.CreatedAt), err
+			return summary(store.LockTenantJobRow(r)), err
 		})
 }
 
@@ -74,7 +75,7 @@ func AbandonJob(ctx context.Context, tx pgx.Tx, tenant, id uuid.UUID) (before, a
 	return changeJob(ctx, tx, tenant, id, []string{StatusDead, StatusInDoubt},
 		func(q *store.Queries) (JobSummary, error) {
 			r, err := q.AbandonTenantJob(ctx, store.AbandonTenantJobParams{ID: id, TenantID: db.NullUUID(&tenant)})
-			return summary(r.ID, r.Kind, r.Status, r.Attempts, r.LastError, r.CreatedAt), err
+			return summary(store.LockTenantJobRow(r)), err
 		})
 }
 
@@ -90,7 +91,7 @@ func changeJob(ctx context.Context, tx pgx.Tx, tenant, id uuid.UUID, allowed []s
 	case err != nil:
 		return before, after, fmt.Errorf("khóa việc %s: %w", id, err)
 	}
-	before = summary(r.ID, r.Kind, r.Status, r.Attempts, r.LastError, r.CreatedAt)
+	before = summary(r)
 	if !slices.Contains(allowed, before.Status) {
 		return before, after, fmt.Errorf("%w: %s", ErrJobState, before.Status)
 	}
@@ -100,6 +101,14 @@ func changeJob(ctx context.Context, tx pgx.Tx, tenant, id uuid.UUID, allowed []s
 	return before, after, nil
 }
 
-func summary(id uuid.UUID, kind, status string, attempts int32, lastError pgtype.Text, created time.Time) JobSummary {
-	return JobSummary{ID: id, Kind: kind, Status: status, Attempts: int(attempts), LastError: lastError.String, CreatedAt: created}
+// summary đổi một dòng việc sang JobSummary. Bốn câu quản lý việc (jobs.sql) trả cùng cột nên dòng của chúng chuyển
+// được sang store.LockTenantJobRow.
+func summary(r store.LockTenantJobRow) JobSummary {
+	out := JobSummary{
+		ID: r.ID, Kind: r.Kind, Status: r.Status, Attempts: int(r.Attempts), LastError: r.LastError.String, CreatedAt: r.CreatedAt,
+	}
+	if r.FinishedAt.Valid {
+		out.FinishedAt = r.FinishedAt.Time
+	}
+	return out
 }

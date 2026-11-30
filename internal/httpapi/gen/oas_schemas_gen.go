@@ -22312,6 +22312,9 @@ type Job struct {
 	Attempts  int32     `json:"attempts"`
 	LastError OptString `json:"lastError"`
 	CreatedAt time.Time `json:"createdAt"`
+	// Lúc việc vào trạng thái kết thúc hiện tại (hỏng, không chắc, đã bỏ); không
+	// có khi chưa kết thúc.
+	FinishedAt OptDateTime `json:"finishedAt"`
 }
 
 // GetID returns the value of ID.
@@ -22344,6 +22347,11 @@ func (s *Job) GetCreatedAt() time.Time {
 	return s.CreatedAt
 }
 
+// GetFinishedAt returns the value of FinishedAt.
+func (s *Job) GetFinishedAt() OptDateTime {
+	return s.FinishedAt
+}
+
 // SetID sets the value of ID.
 func (s *Job) SetID(val uuid.UUID) {
 	s.ID = val
@@ -22372,6 +22380,11 @@ func (s *Job) SetLastError(val OptString) {
 // SetCreatedAt sets the value of CreatedAt.
 func (s *Job) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
+}
+
+// SetFinishedAt sets the value of FinishedAt.
+func (s *Job) SetFinishedAt(val OptDateTime) {
+	s.FinishedAt = val
 }
 
 func (*Job) abandonJobRes() {}
