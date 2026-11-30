@@ -529,13 +529,14 @@ func classificationOut(pc catalog.ProductClassification) *gen.ProductClassificat
 }
 
 // catalogRead chạy fn trong tenancy.WithTenant của người gọi: đọc dữ liệu dùng chung cả cửa hàng, không theo người bán
-// hay kho (phân loại; cài đặt đơn, nguồn đơn — Task M2-15).
+// hay kho (phân loại; cài đặt đơn, nguồn đơn — Task M2-15). Transaction chỉ đọc (db.TxAPIRead, Task 608): câu ghi bị
+// PostgreSQL từ chối (25006); đường ghi dùng WriteTx/refusableWrite.
 func (h *handler) catalogRead(ctx context.Context, fn func(tx pgx.Tx) error) error {
 	u, ok := authUser(ctx)
 	if !ok {
 		return errNoAuthUser
 	}
-	return tenancy.WithTenant(ctx, h.d.DB, u.TenantID, fn, db.TxAPI) //nolint:wrapcheck // bên gọi bọc
+	return tenancy.WithTenant(ctx, h.d.DB, u.TenantID, fn, db.TxAPIRead) //nolint:wrapcheck // bên gọi bọc
 }
 
 func categoryOut(c catalog.Category) *gen.Category {
@@ -562,7 +563,7 @@ func attributeValueOut(v catalog.AttributeValue) *gen.AttributeValue {
 }
 
 // readAsDefaultSeller chạy fn trong một transaction đọc của tenant người gọi với người bán mặc định của shop (đường đọc
-// của màn hình: giao diện không hiện khái niệm người bán, ADR-29).
+// của màn hình: giao diện không hiện khái niệm người bán, ADR-29). Transaction chỉ đọc (db.TxAPIRead, Task 608).
 func (h *handler) readAsDefaultSeller(ctx context.Context, u identity.AuthUser, fn func(tx pgx.Tx, seller uuid.UUID) error) error {
 	return tenancy.WithTenant(ctx, h.d.DB, u.TenantID, func(tx pgx.Tx) error { //nolint:wrapcheck // lỗi của fn trả nguyên
 		seller, err := catalog.DefaultSeller(ctx, tx)
@@ -570,5 +571,5 @@ func (h *handler) readAsDefaultSeller(ctx context.Context, u identity.AuthUser, 
 			return err //nolint:wrapcheck // sentinel của catalog
 		}
 		return fn(tx, seller)
-	}, db.TxAPI)
+	}, db.TxAPIRead)
 }

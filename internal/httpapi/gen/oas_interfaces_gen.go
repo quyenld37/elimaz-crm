@@ -773,6 +773,10 @@ type ListBirthdayTodoRes interface {
 	listBirthdayTodoRes()
 }
 
+type ListCallbackTaskCallsRes interface {
+	listCallbackTaskCallsRes()
+}
+
 type ListCallbackTasksRes interface {
 	listCallbackTasksRes()
 }

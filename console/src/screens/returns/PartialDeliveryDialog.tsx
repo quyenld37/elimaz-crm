@@ -12,7 +12,7 @@ import { parseMoney } from "../products/editRules";
 import { formatMoney } from "../products/productRules";
 import { DialogActions, DialogNotes } from "../shipping/dialogParts";
 import { shipmentKey } from "../shipping/useShipment";
-import { Dialog } from "../../ui";
+import { DataTable, Dialog } from "../../ui";
 
 export interface PartialDeliveryDialogProps {
   s: Shipment;
@@ -83,61 +83,51 @@ export function PartialDeliveryDialog({ s, order: o, onClose }: PartialDeliveryD
       <p className="small muted">
         {`${s.accountName ?? s.carrierKey} ${s.trackingCode ?? s.code} · COD gửi hãng ${formatMoney(s.codAmount)}`}
       </p>
-      <div className="tbl-frame">
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th>Dòng</th>
-              <th className="r">Đã gửi</th>
-              <th>Khách nhận</th>
-            </tr>
-          </thead>
-          <tbody>
-            {o.items.map((i) => {
+      <DataTable
+        caption="Số khách nhận từng dòng"
+        rows={o.items}
+        rowKey={(i) => i.id}
+        columns={[
+          { key: "sku", header: "Dòng", cell: (i) => <span className="code">{i.sku}</span> },
+          { key: "sent", header: "Đã gửi", align: "right", cell: (i) => i.qty },
+          {
+            key: "got",
+            header: "Khách nhận",
+            cell: (i) => {
               const q = qtyOf(i.id, i.qty);
               return (
-                <tr key={i.id}>
-                  <td className="lead">
-                    <span className="code">{i.sku}</span>
-                  </td>
-                  <td data-label="Đã gửi" className="r num">
-                    {i.qty}
-                  </td>
-                  <td data-label="Khách nhận">
-                    <span className="stepper">
-                      <button
-                        type="button"
-                        className="ibtn"
-                        aria-label="Bớt 1"
-                        disabled={q <= 0}
-                        onClick={() => {
-                          set(i.id, q - 1);
-                        }}
-                      >
-                        −
-                      </button>
-                      <span className="num" aria-label={`Khách nhận ${i.sku}`}>
-                        {q}
-                      </span>
-                      <button
-                        type="button"
-                        className="ibtn"
-                        aria-label="Thêm 1"
-                        disabled={q >= i.qty}
-                        onClick={() => {
-                          set(i.id, q + 1);
-                        }}
-                      >
-                        +
-                      </button>
-                    </span>
-                  </td>
-                </tr>
+                <span className="stepper">
+                  <button
+                    type="button"
+                    className="ibtn"
+                    aria-label="Bớt 1"
+                    disabled={q <= 0}
+                    onClick={() => {
+                      set(i.id, q - 1);
+                    }}
+                  >
+                    −
+                  </button>
+                  <span className="num" aria-label={`Khách nhận ${i.sku}`}>
+                    {q}
+                  </span>
+                  <button
+                    type="button"
+                    className="ibtn"
+                    aria-label="Thêm 1"
+                    disabled={q >= i.qty}
+                    onClick={() => {
+                      set(i.id, q + 1);
+                    }}
+                  >
+                    +
+                  </button>
+                </span>
               );
-            })}
-          </tbody>
-        </table>
-      </div>
+            },
+          },
+        ]}
+      />
       <label className="field">
         <span>Tiền shipper thực thu *</span>
         <input

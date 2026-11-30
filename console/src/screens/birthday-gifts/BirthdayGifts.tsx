@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { runBirthdayGifts, type BirthdayRun, type BirthdaySettings } from "../../api";
+import { Button } from "../../ui";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
@@ -168,9 +169,9 @@ export function BirthdayGifts() {
         </div>
         {canManage && (
           <div className="row">
-            <button type="button" className="btn btn-dark" disabled={runNow.pending} onClick={onRun}>
+            <Button variant="primary" loading={runNow.pending} onClick={onRun}>
               {runNow.pending ? "Đang tạo mã…" : "Tạo mã ngay"}
-            </button>
+            </Button>
           </div>
         )}
       </div>

@@ -21,20 +21,27 @@ type Setting struct {
 
 // TxOptions của một transaction. LockTimeout, StatementTimeout bằng 0 lấy DefaultTx của pool; DefaultTx cũng bằng 0
 // thì giữ mặc định của kết nối (ADR-26). IsoLevel rỗng là READ COMMITTED (ADR-46 điểm 5).
+//
+// ReadOnly mở transaction READ ONLY thật (cùng câu BEGIN, không thêm lượt đi về): PostgreSQL từ chối mọi câu ghi,
+// khóa dòng (FOR UPDATE), nextval bằng SQLSTATE 25006 — lỗi không tạm thời, RetryTx không chạy lại. NOTIFY/pg_notify
+// vẫn được phép: chỉ đọc không chặn phát realtime. Dùng cho đường đọc (TxAPIRead). ReadOnly không lấy từ DefaultTx của
+// pool: bên gọi phải ghi rõ, để đường ghi không bị khóa ngầm.
 type TxOptions struct {
 	LockTimeout      time.Duration
 	StatementTimeout time.Duration
 	IsoLevel         pgx.TxIsoLevel
+	ReadOnly         bool
 	Settings         []Setting
 }
 
 // Bộ giới hạn theo đường (ADR-46 điểm 6, giá trị gợi ý; Task 1 đo, đổi theo số đo). Chỉ đọc: muốn giá trị khác thì
-// sao chép rồi sửa bản sao.
+// sao chép rồi sửa bản sao. TxAPIRead là TxAPI ở chế độ READ ONLY cho đường đọc của API (route GET, Task 608).
 //
-//nolint:gochecknoglobals // Interfaces của kế hoạch M0 Task 4 khai bốn bộ này là var; không mã nào gán lại.
+//nolint:gochecknoglobals // Interfaces của kế hoạch M0 Task 4 khai bốn bộ này là var (TxAPIRead thêm ở Task 608); không mã nào gán lại.
 var (
 	TxFlashBuy = TxOptions{LockTimeout: 200 * time.Millisecond, StatementTimeout: 2 * time.Second}
 	TxAPI      = TxOptions{LockTimeout: time.Second, StatementTimeout: 5 * time.Second}
+	TxAPIRead  = TxOptions{LockTimeout: time.Second, StatementTimeout: 5 * time.Second, ReadOnly: true}
 	TxIngest   = TxOptions{LockTimeout: 500 * time.Millisecond, StatementTimeout: 2 * time.Second}
 	TxWorker   = TxOptions{LockTimeout: 5 * time.Second, StatementTimeout: 30 * time.Second}
 )
@@ -78,7 +85,7 @@ func (d *DB) RetryTx(ctx context.Context, o TxOptions, fn func(pgx.Tx) error) er
 	}
 }
 
-// withDefaults điền trường bằng 0 của o từ DefaultTx của pool; Settings của pool đứng trước Settings của o.
+// withDefaults điền trường bằng 0 của o từ DefaultTx của pool (trừ ReadOnly); Settings của pool đứng trước Settings của o.
 func (d *DB) withDefaults(o TxOptions) TxOptions {
 	if o.LockTimeout == 0 {
 		o.LockTimeout = d.defaultTx.LockTimeout
@@ -100,7 +107,11 @@ func (d *DB) withDefaults(o TxOptions) TxOptions {
 
 // runOnce là một lần chạy: mở transaction, đặt giới hạn, gọi fn, commit. Mọi đường ra khác commit thành công đều lùi.
 func (d *DB) runOnce(ctx context.Context, o TxOptions, fn func(pgx.Tx) error) (err error) {
-	tx, err := d.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: o.IsoLevel})
+	opts := pgx.TxOptions{IsoLevel: o.IsoLevel}
+	if o.ReadOnly {
+		opts.AccessMode = pgx.ReadOnly
+	}
+	tx, err := d.Pool.BeginTx(ctx, opts)
 	if err != nil {
 		return fmt.Errorf("mở transaction: %w", err)
 	}

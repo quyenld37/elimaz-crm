@@ -13,6 +13,7 @@ import {
 } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
+import { Button, DataTable } from "../../ui";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { MoreBar } from "../ma-giam-gia/MoreBar";
 import { Pick } from "../web-campaigns/CampaignList";
@@ -25,34 +26,12 @@ const TEXT_ALREADY_EXPORTED =
   "Tệp đã xuất ở lần bấm trước nhưng chưa tải về được (tệp có SĐT nên máy chủ không giữ lại). Bấm Xuất CSV lần nữa.";
 const two = (n: number) => String(n).padStart(2, "0");
 const asState = (v: string): BirthdayCustomerStateFilter => STATES.find((s) => s === v) ?? "all";
+const via = (c: BirthdayCustomer) => {
+  const v = [c.zalo ? "Zalo" : "", c.mail ? "Email" : ""].filter((x) => x !== "").join(" · ");
+  return v === "" ? "—" : v;
+};
 /** Tháng hiện tại theo giờ Việt Nam (1–12). */
 const vnMonth = () => Number(fullDate(new Date().toISOString()).slice(3, 5));
-
-function Row({ c, enabled, now }: { c: BirthdayCustomer; enabled: boolean; now: number }) {
-  const chip = stateChip(c.state, enabled);
-  const via = [c.zalo ? "Zalo" : "", c.mail ? "Email" : ""].filter((v) => v !== "").join(" · ");
-  const stopped = c.state === "stopped";
-  return (
-    <tr className={stopped ? "is-muted" : undefined}>
-      <td className="lead">
-        <Who name={c.fullName} phone={maskPhone(c.phone)} />
-      </td>
-      <td data-label="Sinh nhật" className="num">{`${two(c.day)}/${two(c.month)}`}</td>
-      <td data-label="Ngày gửi mã" className="num">
-        {stopped ? "—" : sameVnDay(c.sendOn, now) ? "hôm nay" : dayMonth(c.sendOn)}
-      </td>
-      <td data-label="Nhận qua">{via === "" ? "—" : via}</td>
-      <td data-label="Mã quà">
-        {c.code === undefined ? <span className="muted">—</span> : <span className="code">{c.code}</span>}
-      </td>
-      <td data-label="Trạng thái">
-        <span className={chip.className}>
-          {c.usedOrderCode === undefined ? chip.label : `${chip.label} · ${c.usedOrderCode}`}
-        </span>
-      </td>
-    </tr>
-  );
-}
 
 export function CustomersTab(o: { enabled: boolean; canManage: boolean; onToast: (t: string | null) => void }) {
   const [text, setText] = useState("");
@@ -107,25 +86,40 @@ export function CustomersTab(o: { enabled: boolean; canManage: boolean; onToast:
       );
     return (
       <>
-        <div className="tbl-frame">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Khách</th>
-                <th>Sinh nhật</th>
-                <th>Ngày gửi mã</th>
-                <th>Nhận qua</th>
-                <th>Mã quà</th>
-                <th>Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((c) => (
-                <Row key={c.customerId} c={c} enabled={o.enabled} now={now} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          caption="Khách có sinh nhật"
+          rows={rows}
+          rowKey={(c) => c.customerId}
+          rowClass={(c) => (c.state === "stopped" ? "is-muted" : undefined)}
+          columns={[
+            { key: "who", header: "Khách", cell: (c) => <Who name={c.fullName} phone={maskPhone(c.phone)} /> },
+            { key: "bd", header: "Sinh nhật", cell: (c) => `${two(c.day)}/${two(c.month)}` },
+            {
+              key: "send",
+              header: "Ngày gửi mã",
+              cell: (c) => (c.state === "stopped" ? "—" : sameVnDay(c.sendOn, now) ? "hôm nay" : dayMonth(c.sendOn)),
+            },
+            { key: "via", header: "Nhận qua", cell: (c) => via(c) },
+            {
+              key: "code",
+              header: "Mã quà",
+              cell: (c) =>
+                c.code === undefined ? <span className="muted">—</span> : <span className="code">{c.code}</span>,
+            },
+            {
+              key: "state",
+              header: "Trạng thái",
+              cell: (c) => {
+                const chip = stateChip(c.state, o.enabled);
+                return (
+                  <span className={chip.className}>
+                    {c.usedOrderCode === undefined ? chip.label : `${chip.label} · ${c.usedOrderCode}`}
+                  </span>
+                );
+              },
+            },
+          ]}
+        />
         <MoreBar text={`Đang hiện ${String(rows.length)} / ${String(first.total)} khách`} pages={list} />
       </>
     );
@@ -171,9 +165,9 @@ export function CustomersTab(o: { enabled: boolean; canManage: boolean; onToast:
           }}
         />
         {o.canManage && (
-          <button type="button" className="btn btn-line" disabled={exporter.pending} onClick={onExport}>
+          <Button loading={exporter.pending} loadingLabel="Đang xuất…" onClick={onExport}>
             {exporter.pending ? "Đang xuất…" : "Xuất CSV"}
-          </button>
+          </Button>
         )}
       </div>
       {exportError !== null && <div className="box box-err bg-gap">{exportError}</div>}

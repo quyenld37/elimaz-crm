@@ -4219,6 +4219,25 @@ export type CallbackTaskPage = {
     openCount?: number;
 };
 
+export type CallbackCall = {
+    id: string;
+    taskId: string;
+    /**
+     * Lần giao thất bại của việc có cuộc gọi này
+     */
+    attemptNo: number;
+    outcome: 'redeliver' | 'redeliver_new_address' | 'customer_cancel' | 'no_answer' | 'reschedule' | 'carrier_returning' | 'delivered';
+    note?: string;
+    nextCallAt?: string;
+    actor?: Actor;
+    createdAt: string;
+};
+
+export type CallbackCallPage = {
+    items: Array<CallbackCall>;
+    nextCursor?: string;
+};
+
 export type RecordCallbackOutcomeRequest = {
     outcome: 'redeliver' | 'redeliver_new_address' | 'customer_cancel' | 'no_answer' | 'reschedule';
     note?: string;
@@ -14931,6 +14950,39 @@ export type RecordCallbackOutcomeResponses = {
 };
 
 export type RecordCallbackOutcomeResponse = RecordCallbackOutcomeResponses[keyof RecordCallbackOutcomeResponses];
+
+export type ListCallbackTaskCallsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/callback-tasks/{id}/calls';
+};
+
+export type ListCallbackTaskCallsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListCallbackTaskCallsError = ListCallbackTaskCallsErrors[keyof ListCallbackTaskCallsErrors];
+
+export type ListCallbackTaskCallsResponses = {
+    /**
+     * listCallbackTaskCalls
+     */
+    200: CallbackCallPage;
+};
+
+export type ListCallbackTaskCallsResponse = ListCallbackTaskCallsResponses[keyof ListCallbackTaskCallsResponses];
 
 export type AssignCallbackTaskData = {
     body: AssignCallbackTaskRequest;

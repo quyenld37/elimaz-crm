@@ -92,3 +92,20 @@ FROM fulfillment.callback_task_logs l
 JOIN fulfillment.callback_tasks c ON c.tenant_id = l.tenant_id AND c.id = l.task_id
 JOIN fulfillment.shipments s ON s.tenant_id = c.tenant_id AND s.id = c.shipment_id
 WHERE l.id = @id;
+
+-- name: ListCallbackCalls :many
+-- Lịch sử cuộc gọi (callback_task_logs) của MỌI việc gọi lại cùng đơn với việc task_id, mới nhất trước, của người bán
+-- seller_id (ADR-29, Task 604): việc → đơn → vận đơn của đơn (index shipments_order_created) lọc seller_id → việc của
+-- các vận đơn đó → nhật ký (index callback_task_logs_task). after_at/after_id: con trỏ (created_at, id) của dòng cuối
+-- trang trước (giảm dần); lim = cỡ trang + 1. Không có SĐT, địa chỉ (ghi chú đã che SĐT lúc ghi).
+SELECT l.id, l.task_id, c.attempt_no, l.outcome, l.note, l.next_call_at, l.actor_id, l.created_at
+FROM fulfillment.callback_task_logs l
+JOIN fulfillment.callback_tasks c ON c.tenant_id = l.tenant_id AND c.id = l.task_id
+WHERE c.shipment_id IN (
+        SELECT s.id FROM fulfillment.shipments s
+        WHERE s.order_id = (SELECT t.order_id FROM fulfillment.callback_tasks t WHERE t.id = sqlc.arg(task_id)::uuid)
+          AND s.seller_id = sqlc.arg(seller_id)::uuid)
+  AND (sqlc.narg(after_at)::timestamptz IS NULL
+       OR (l.created_at, l.id) < (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
+ORDER BY l.created_at DESC, l.id DESC
+LIMIT sqlc.arg(lim)::int;

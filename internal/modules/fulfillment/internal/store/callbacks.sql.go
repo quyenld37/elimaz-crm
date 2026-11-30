@@ -142,6 +142,78 @@ func (q *Queries) InsertCallbackLog(ctx context.Context, arg InsertCallbackLogPa
 	return id, err
 }
 
+const listCallbackCalls = `-- name: ListCallbackCalls :many
+SELECT l.id, l.task_id, c.attempt_no, l.outcome, l.note, l.next_call_at, l.actor_id, l.created_at
+FROM fulfillment.callback_task_logs l
+JOIN fulfillment.callback_tasks c ON c.tenant_id = l.tenant_id AND c.id = l.task_id
+WHERE c.shipment_id IN (
+        SELECT s.id FROM fulfillment.shipments s
+        WHERE s.order_id = (SELECT t.order_id FROM fulfillment.callback_tasks t WHERE t.id = $1::uuid)
+          AND s.seller_id = $2::uuid)
+  AND ($3::timestamptz IS NULL
+       OR (l.created_at, l.id) < ($3::timestamptz, $4::uuid))
+ORDER BY l.created_at DESC, l.id DESC
+LIMIT $5::int
+`
+
+type ListCallbackCallsParams struct {
+	TaskID   uuid.UUID
+	SellerID uuid.UUID
+	AfterAt  pgtype.Timestamptz
+	AfterID  pgtype.UUID
+	Lim      int32
+}
+
+type ListCallbackCallsRow struct {
+	ID         uuid.UUID
+	TaskID     uuid.UUID
+	AttemptNo  int32
+	Outcome    string
+	Note       string
+	NextCallAt pgtype.Timestamptz
+	ActorID    uuid.UUID
+	CreatedAt  time.Time
+}
+
+// Lịch sử cuộc gọi (callback_task_logs) của MỌI việc gọi lại cùng đơn với việc task_id, mới nhất trước, của người bán
+// seller_id (ADR-29, Task 604): việc → đơn → vận đơn của đơn (index shipments_order_created) lọc seller_id → việc của
+// các vận đơn đó → nhật ký (index callback_task_logs_task). after_at/after_id: con trỏ (created_at, id) của dòng cuối
+// trang trước (giảm dần); lim = cỡ trang + 1. Không có SĐT, địa chỉ (ghi chú đã che SĐT lúc ghi).
+func (q *Queries) ListCallbackCalls(ctx context.Context, arg ListCallbackCallsParams) ([]ListCallbackCallsRow, error) {
+	rows, err := q.db.Query(ctx, listCallbackCalls,
+		arg.TaskID,
+		arg.SellerID,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCallbackCallsRow{}
+	for rows.Next() {
+		var i ListCallbackCallsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TaskID,
+			&i.AttemptNo,
+			&i.Outcome,
+			&i.Note,
+			&i.NextCallAt,
+			&i.ActorID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCallbackTasks = `-- name: ListCallbackTasks :many
 
 WITH page AS (

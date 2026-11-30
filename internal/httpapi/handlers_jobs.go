@@ -38,7 +38,7 @@ func (h *handler) ListJobs(ctx context.Context, params gen.ListJobsParams) (gen.
 		var err error
 		jobs, err = queue.ListAttention(ctx, tx, u.TenantID, statuses, limit)
 		return err //nolint:wrapcheck // queue đã bọc
-	}, db.TxAPI)
+	}, db.TxAPIRead)
 	if err != nil {
 		return nil, fmt.Errorf("liệt kê việc: %w", err)
 	}

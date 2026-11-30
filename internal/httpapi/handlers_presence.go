@@ -32,7 +32,7 @@ func (h *handler) GetPresence(ctx context.Context, params gen.GetPresenceParams)
 		var err error
 		items, err = conversation.ListPresence(ctx, tx, u, params.ID, h.now())
 		return err //nolint:wrapcheck // conversation đã bọc
-	}, db.TxAPI)
+	}, db.TxAPIRead)
 	if err != nil {
 		return nil, fmt.Errorf("đọc người có mặt: %w", err)
 	}
