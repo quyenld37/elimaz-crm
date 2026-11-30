@@ -137,6 +137,7 @@ không có đường API; cờ `app.erasure` chỉ nới trigger, quyền cột 
 | Đơn: xóa tên/SĐT/số nhà (giữ tỉnh, xã), SĐT tra cứu, ghi chú hãng, ghi chú đơn, ghi chú + tin + ảnh yêu cầu; tiền, version, trạng thái giữ; đơn khách khác không đổi; dấu + audit một lần | `TestEraseCustomers_Orders` | `go test -count=1 -run '^(TestEraseCustomers_Orders\|TestEraseCustomers_OrdersWaitOpenAndLocked)$' ./internal/modules/order/` | `ok elimaz.com.vn/crm/internal/modules/order 1.053s` |
 | Đơn còn mở → chưa dọn (QĐ-607-5); đơn bị giữ khóa → không chờ, không dấu; kỳ sau dọn | `TestEraseCustomers_OrdersWaitOpenAndLocked` | như trên | ok |
 | Vận đơn: ship_to, ghi chú cho hãng (`options.note`, sửa sau review lượt 1), yêu cầu đổi địa chỉ (giữ tỉnh), ghi chú yêu cầu, payload hãng, ghi chú gọi lại, nhãn; tiền, trạng thái, mã giữ; vận đơn khách khác không đổi; dấu + audit một lần | `TestEraseCustomers_Shipments` | `go test -count=1 -run '^(TestEraseCustomers_Shipments\|TestEraseCustomers_ShipmentsWaitOpenAndLocked)$' ./internal/modules/fulfillment/` | `ok elimaz.com.vn/crm/internal/modules/fulfillment 1.688s` (sau sửa review) |
+| Vận đơn: tệp nhãn của lô in dùng chung với vận đơn khách khác chưa dọn → giữ (cảnh báo của security-guidance sau commit đầu; commit sửa riêng); khách cuối của lô được dọn → tệp đánh dấu xóa (phát hiện reviewer commit 2 lượt 1) | `TestEraseCustomers_ShipmentsSharedLabelKept` | `go test -count=1 -run '^(TestEraseCustomers_Shipments\|TestEraseCustomers_ShipmentsSharedLabelKept\|TestEraseCustomers_ShipmentsWaitOpenAndLocked)$' ./internal/modules/fulfillment/` | câu cũ: `FAIL erasure_test.go:92: nhãn của khách khác bị xóa`; câu mới: `ok elimaz.com.vn/crm/internal/modules/fulfillment 1.415s`; sau sửa reviewer: `ok … fulfillment 1.437s`; ci-task `REMOTE-TEST XANH https://github.com/quyenld37/elimaz-crm/actions/runs/46350331539`, `CI-TASK XANH` |
 | Vận đơn: đơn còn mở chờ; vận đơn bị giữ khóa → kỳ sau | `TestEraseCustomers_ShipmentsWaitOpenAndLocked` | như trên | ok |
 | Phần chung: cờ `app.erasure` bật trong fn rồi tắt; `EraseEach` bỏ khách chưa xong, audit đúng tenant, dừng ở lỗi; `TenantOf` ngoài tenant lỗi | `TestErasureHelpers` | `go test -count=1 -run '^TestErasureHelpers$' ./internal/platform/datadeletion/` | `ok …/platform/datadeletion 0.771s` |
 | Nối lịch: sáu hàm dọn trong `platform.cleanup_tenant`; một lượt (một tx, đúng thứ tự) dọn khách 31 ngày rồi xóa chat cùng lượt, ba dấu, ba audit `customer.erase` + một `customer.purge`; lượt hai không thêm | `TestSoftDeleteCleanups_AllModules`, `TestSoftDeleteCleanups_EraseSameRun` | `go test -count=1 -run '^(TestSoftDeleteCleanups_AllModules\|TestSoftDeleteCleanups_EraseSameRun)$' ./cmd/crm/` | `ok elimaz.com.vn/crm/cmd/crm 1.322s` |
@@ -195,5 +196,21 @@ thoại có dấu.
 Lượt 2 (30/11/2026): ĐẠT — đọc lại toàn bộ `git diff --cached` (53 tệp); `EraseShipments` xóa `options.note` cho mọi
 vận đơn đã khóa, test kiểm khách đã dọn 0 và khách khác còn; `purgedRoots`, `HoldLock` đúng. Ghi chú không bắt buộc: audit
 `customer.purge` luôn ghi `notes`, `feedback` là true (liệt kê phần đã dọn, không phải số dòng) — chấp nhận.
+
+Kết luận commit 1 (6b78ae4f): ĐẠT.
+
+Commit 2 (sửa sau cảnh báo security-guidance khi commit 1): `LabelFilesOfShipments` chỉ trả nhãn không còn vận đơn
+nào ngoài tập đang dọn dùng (tệp nhãn là tệp của cả lô in, `SetShipmentsLabel`), test
+`TestEraseCustomers_ShipmentsSharedLabelKept`; ảnh yêu cầu đổi trả không cần (`UNIQUE (tenant_id, file_id)`), chat đã
+có `ReferencedFiles`. ci-task commit 2: `REMOTE-TEST XANH https://github.com/quyenld37/elimaz-crm/actions/runs/46349223312`,
+`CI-TASK XANH`.
+
+Commit 2 lượt 1: CẦN SỬA — điều kiện `NOT EXISTS` mới làm tệp nhãn của lô nhiều khách không bao giờ bị xóa (vận đơn
+của khách đã dọn trước vẫn trỏ tệp). Đã sửa: bỏ qua vận đơn của khách đã có dấu `fulfillment.erased_customers` (cùng
+lượt cũng đúng vì dấu khách trước đã ghi trong tx); test thêm chiều "khách cuối của lô được dọn → tệp có deleted_at".
+
+Commit 2 lượt 2: ĐẠT — kiểm ba ca (chỉ A dọn: giữ; dọn tiếp B: xóa; A và B cùng lượt: xóa nhờ dấu trong cùng tx).
+Ghi chú không bắt buộc (không sửa): hai lượt dọn đồng thời của cùng tenant, mỗi lượt một khách của cùng lô, có thể
+cùng giữ tệp mãi (lịch chạy mỗi tenant một việc nên khó xảy ra) — ghi ở đây cho chủ shop.
 
 Kết luận: ĐẠT

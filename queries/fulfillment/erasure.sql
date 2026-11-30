@@ -39,10 +39,18 @@ SET ship_to = CASE WHEN ship_to IS NULL THEN NULL
 WHERE id = ANY(@ids::uuid[]);
 
 -- name: LabelFilesOfShipments :many
--- Nhãn của vận đơn (kể cả vận đơn chưa có ship_to), id tăng dần (platform.files nhóm 12b).
-SELECT DISTINCT label_file_id::uuid AS file_id
-FROM fulfillment.shipments
-WHERE id = ANY(@ids::uuid[]) AND label_file_id IS NOT NULL
+-- Nhãn của các vận đơn @ids mà không còn vận đơn nào của khách chưa dọn dùng, id tăng dần (platform.files nhóm 12b).
+-- Tệp nhãn là tệp của cả lô in (SetShipmentsLabel gắn một tệp cho mọi vận đơn trong lô): còn vận đơn của khách khác
+-- chưa có dấu fulfillment.erased_customers thì giữ; khách cuối cùng của lô được dọn (kể cả cùng lượt, dấu của khách
+-- trước đã ghi trong tx) thì tệp được đánh dấu xóa.
+SELECT DISTINCT s.label_file_id::uuid AS file_id
+FROM fulfillment.shipments AS s
+WHERE s.id = ANY(@ids::uuid[]) AND s.label_file_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM fulfillment.shipments AS o
+                  WHERE o.label_file_id = s.label_file_id AND o.id <> ALL(@ids::uuid[])
+                    AND NOT EXISTS (SELECT 1 FROM ord.orders_v AS ov
+                                    JOIN fulfillment.erased_customers AS e ON e.customer_id = ov.customer_id
+                                    WHERE ov.id = o.order_id))
 ORDER BY 1;
 
 -- name: EraseShipmentEvents :execrows

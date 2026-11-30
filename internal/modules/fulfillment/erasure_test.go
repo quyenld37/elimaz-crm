@@ -68,6 +68,42 @@ func TestEraseCustomers_Shipments(t *testing.T) {
 	}
 }
 
+// Tệp nhãn của lô in dùng chung vận đơn của khách đã dọn và của khách khác chưa dọn: giữ (nhãn của khách khác còn tải
+// được); khi khách cuối cùng của lô được dọn thì tệp được đánh dấu xóa.
+func TestEraseCustomers_ShipmentsSharedLabelKept(t *testing.T) {
+	t.Parallel()
+	e := newShipEnv(t)
+	o, _, s := e.shipped(1)
+	ko, _, ks := e.shipped(1)
+	e.seedShipmentPII(s.ID)
+	e.ownerExec(`UPDATE fulfillment.shipments SET label_file_id = (SELECT label_file_id FROM fulfillment.shipments
+		WHERE id = $1) WHERE id = $2`, s.ID, ks.ID)
+	e.ownerExec(`UPDATE ord.orders SET status = 'delivered' WHERE id = ANY($1)`, []uuid.UUID{o.ID, ko.ID})
+	e.purged(o.CustomerID)
+	var log erasuretest.Log
+	if n := e.erase(log.Audit); n != 1 {
+		t.Fatalf("dọn: %d", n)
+	}
+	if c := log.One(t, e.tenant, o.CustomerID, "fulfillment"); c["files"] != 0 {
+		t.Errorf("đánh dấu xóa %d tệp nhãn dùng chung", c["files"])
+	}
+	if n := e.count(`SELECT count(*) FROM platform.files f JOIN fulfillment.shipments s ON s.label_file_id = f.id
+		WHERE s.id = $1 AND f.deleted_at IS NULL`, ks.ID); n != 1 {
+		t.Errorf("nhãn của khách khác bị xóa")
+	}
+	e.purged(ko.CustomerID)
+	if n := e.erase(log.Audit); n != 1 {
+		t.Fatalf("dọn khách cuối của lô: %d", n)
+	}
+	if c := log.One(t, e.tenant, ko.CustomerID, "fulfillment"); c["files"] != 1 {
+		t.Errorf("khách cuối của lô: đánh dấu xóa %d tệp nhãn, muốn 1", c["files"])
+	}
+	if n := e.count(`SELECT count(*) FROM platform.files f JOIN fulfillment.shipments s ON s.label_file_id = f.id
+		WHERE s.id = $1 AND f.deleted_at IS NOT NULL`, ks.ID); n != 1 {
+		t.Errorf("tệp nhãn của lô chưa bị đánh dấu xóa khi mọi khách đã dọn")
+	}
+}
+
 // Đơn còn mở thì chưa dọn (QĐ-607-5); vận đơn đang bị giữ khóa: không chờ, không ghi dấu, kỳ sau dọn.
 func TestEraseCustomers_ShipmentsWaitOpenAndLocked(t *testing.T) {
 	t.Parallel()
