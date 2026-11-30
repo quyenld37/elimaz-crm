@@ -57,3 +57,18 @@ Tệp reviewer đã đọc toàn tệp: PickingListPrint, ShipmentsToPackPage (1
 Lượt 2: CẦN SỬA (trang đúng 201 dòng: bấm dòng 201 xóa sạch lựa chọn; capped không reset sau pack) — sửa lần đầu thiếu nút.
 Lượt 3: CẦN SỬA (nút "Bỏ chọn" chưa có thật; ô tiêu đề 201 dòng không bỏ được) — đã sửa: bỏ nhánh đoán ô tiêu đề, thêm nút "Bỏ chọn" (khóa khi busy) trên thanh chọn, reset capped sau pack, test 201 và 203 dòng (33 test warehouse qua).
 Lượt 4: ĐẠT. Reviewer đọc toàn tệp ShipmentsToPackPage.tsx và .test.tsx, ui/DataTable.tsx 168-190, warehouseTestkit packRow. CI-TASK XANH (github, run 46345845817) cho bản trước lượt sửa trần chọn; lượt sau chỉ đổi ShipmentsToPackPage và test: vitest warehouse 33 qua, tsc, eslint sạch.
+
+## Review bổ sung đọc đủ tệp màn (30/11)
+
+Ba reviewer chạy song song, mỗi người mở TOÀN TỆP bằng Read rồi đối chiếu diff của commit 5b79e4dc. Kết luận cả ba: KHÔNG LỖI ảnh hưởng tính đúng.
+
+Tệp đã đọc toàn tệp (số dòng):
+- birthday-gifts: BatchDetail 91, BatchList 110, BirthdayGifts 232, CustomersTab 183, SettingsTab 186, TodoTab 160.
+- feedback: CustomerFeedback 58, FeedbackList 236, FeedbackPanel 119.
+- live: ClaimPanel 514, LiveCommentList 155, LivePage 266, PendingDraftsPage 331, SessionPicker 178.
+- payments/RefundObligationsPage 171; returns: CorrectionDialog 149, PartialDeliveryDialog 169; warehouse: LabelBatchDialog 172, ReturnReceiptPage 251.
+(Lượt trước đã đọc toàn tệp PickingListPrint, ShipmentsToPackPage và ui/.)
+
+Đã soát: mất chữ/nút/quyền, hộp nguy hiểm (CorrectionDialog vẫn danger), dirty guard hộp có ô nhập (AddSessionDialog, CorrectionDialog, PartialDeliveryDialog đủ), tải/lưu/403, khóa khi ghi, bảng <760px (DataTable cuộn ngang), import, rel noopener của link ngoài (Button tự thêm).
+
+Ghi chú hiển thị, không ảnh hưởng tính đúng, không sửa (ngoài phạm vi): panel FeedbackList nằm trên bảng thay vì dưới dòng mở; luật CSS `.fb td`, `.tbl tr.is-err` thành mã chết (mất tô dòng); SessionPicker "Mở phiên" là Button+navigate nên mất ctrl-click (có chủ đích để hộp đóng); ô "Hết hạn" mất lớp `num`.
