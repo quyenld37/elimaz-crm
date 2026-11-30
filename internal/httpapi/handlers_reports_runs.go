@@ -187,7 +187,7 @@ func (h *handler) getReportRun(ctx context.Context, f reporting.Family, id uuid.
 		var err error
 		run, err = reporting.GetRun(ctx, tx, u, f, id)
 		return err //nolint:wrapcheck // lỗi đã bọc trong module
-	}, db.TxAPI)
+	}, db.TxAPIRead)
 	if err != nil {
 		return nil, fmt.Errorf("đọc lần chạy: %w", err)
 	}
@@ -216,7 +216,7 @@ func (h *handler) listReportRuns(ctx context.Context, f reporting.Family, cursor
 		var err error
 		runs, next, err = reporting.ListRuns(ctx, tx, u, f, c, int(limit.Or(defaultRunsLimit)))
 		return err //nolint:wrapcheck // lỗi đã bọc trong module
-	}, db.TxAPI)
+	}, db.TxAPIRead)
 	if err != nil {
 		return nil, fmt.Errorf("liệt kê lần chạy: %w", err)
 	}

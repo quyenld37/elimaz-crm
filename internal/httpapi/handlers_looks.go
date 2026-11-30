@@ -35,7 +35,7 @@ func (h *handler) GetLooks(ctx context.Context) (gen.GetLooksRes, error) {
 		}
 		out, err = h.lookList(ctx, tx, set)
 		return err
-	}, db.TxAPI)
+	}, db.TxAPIRead)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // lỗi của fn trả nguyên
 	}
@@ -72,7 +72,7 @@ func (h *handler) PreviewLooks(ctx context.Context, req *gen.PreviewLooksRequest
 			Photos: lookPhotosOut(ref), Skipped: lookSkipsOut(skipped),
 		}
 		return nil
-	}, db.TxAPI)
+	}, db.TxAPIRead)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // lỗi của fn trả nguyên
 	}

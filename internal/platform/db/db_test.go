@@ -50,6 +50,19 @@ func showIn(t *testing.T, q interface {
 	return v
 }
 
+// wantShow so từng tham số của phiên trong want với SHOW trên q; sai thì báo lỗi (không dừng test).
+func wantShow(t *testing.T, q interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}, want map[string]string,
+) {
+	t.Helper()
+	for name, w := range want {
+		if got := showIn(t, q, name); got != w {
+			t.Errorf("%s = %q, muốn %q", name, got, w)
+		}
+	}
+}
+
 func showPool(t *testing.T, d *db.DB, name string) string {
 	t.Helper()
 	return showIn(t, d.Pool, name)

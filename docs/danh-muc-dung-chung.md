@@ -400,6 +400,7 @@ type TxOptions struct {
 	LockTimeout      time.Duration
 	StatementTimeout time.Duration
 	IsoLevel         pgx.TxIsoLevel
+	ReadOnly         bool
 	Settings         []Setting
 }
 ```

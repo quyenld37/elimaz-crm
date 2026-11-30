@@ -311,13 +311,13 @@ func readableWarehouses(u identity.AuthUser, perm identity.Permission) (bool, []
 	return false, out
 }
 
-// inventoryRead chạy read trong tenancy.WithTenant của người gọi (db.TxAPI).
+// inventoryRead chạy read trong tenancy.WithTenant của người gọi, transaction chỉ đọc (db.TxAPIRead).
 func (h *handler) inventoryRead(ctx context.Context, read func(tx pgx.Tx, u identity.AuthUser) error) error {
 	u, ok := authUser(ctx)
 	if !ok {
 		return errNoAuthUser
 	}
-	return tenancy.WithTenant(ctx, h.d.DB, u.TenantID, func(tx pgx.Tx) error { return read(tx, u) }, db.TxAPI) //nolint:wrapcheck // lỗi của read
+	return tenancy.WithTenant(ctx, h.d.DB, u.TenantID, func(tx pgx.Tx) error { return read(tx, u) }, db.TxAPIRead) //nolint:wrapcheck // lỗi của read
 }
 
 // inventoryWrite chạy change trong refusableWrite với một inventory.Writer của yêu cầu: lỗi nghiệp vụ của inventory và

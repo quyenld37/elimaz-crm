@@ -122,7 +122,7 @@ func (h *handler) GetFile(ctx context.Context, params gen.GetFileParams) (gen.Ge
 		var err error
 		info, err = files.Describe(ctx, tx, params.ID, h.d.Config.FilesPublicBaseURL)
 		return err //nolint:wrapcheck // files đã bọc
-	}, db.TxAPI)
+	}, db.TxAPIRead)
 	if err != nil {
 		return nil, fmt.Errorf("đọc tệp: %w", err)
 	}
@@ -270,7 +270,7 @@ func (h *handler) ListLostFiles(ctx context.Context, params gen.ListLostFilesPar
 		}
 		products, err = queries.FileProducts(ctx, tx, ids)
 		return err //nolint:wrapcheck // queries đã bọc
-	}, db.TxAPI)
+	}, db.TxAPIRead)
 	if err != nil {
 		return nil, fmt.Errorf("liệt kê tệp mất: %w", err)
 	}
