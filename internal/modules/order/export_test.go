@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/order/internal/state"
@@ -33,3 +34,6 @@ func (i *FallbackImporter) SetFallbackHooks(afterOrder func(n int) error, inOrde
 		i.budget = budget
 	}
 }
+
+// FallbackRefusal cho test gói order_test gọi đổi lỗi order.Create sang mã dòng của nhập đơn dự phòng (Task 612).
+func FallbackRefusal(err error) (string, *uuid.UUID, bool) { return fallbackRefusal(err) }
