@@ -101,37 +101,43 @@ func TestExchangeCreditPending_ConcurrentShipAndCredit(t *testing.T) {
 	t.Parallel()
 	e := newPayEnv(t)
 	c := e.exchanged(180000)
-	ev := e.orderEvent(c.replacement, order.TopicOrderCreated)
-	const n = 4
-	var wg sync.WaitGroup
-	shipErrs, creditErrs := make([]error, n), make([]error, n)
-	for i := range n {
-		wg.Go(func() { shipErrs[i] = e.shipIfCredited(c.replacement) })
-		wg.Go(func() { creditErrs[i] = e.deliver(ev) })
-	}
-	wg.Wait()
-	for i, err := range creditErrs {
-		if err != nil {
-			t.Errorf("consumer lần %d: %v", i, err)
-		}
-	}
-	shipped := 0
-	for _, err := range shipErrs {
-		if err == nil {
-			shipped++
-		}
-	}
+	shipped, count, cod := e.raceShipAndCredit(c, e.shipIfCredited)
 	e.wantOneCredit(c)
-	var cod int64
-	var count int
-	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		return tx.QueryRow(t.Context(), `SELECT count(*), coalesce(max(cod_amount), 0) FROM fulfillment.shipments
-			WHERE order_id = $1`, c.replacement).Scan(&count, &cod)
-	})
 	if count != shipped || shipped > 1 {
 		t.Fatalf("%d vận đơn, %d lần gửi qua", count, shipped)
 	}
 	if shipped == 1 && cod != 2951 {
 		t.Errorf("COD vận đơn %d, muốn 2.951 (sau cấn trừ)", cod)
 	}
+}
+
+// raceShipAndCredit chạy 4 lần ship(đơn thay thế của c) và 4 lần giao order.created của nó song song; consumer phải
+// không lỗi lần nào. Trả số lần gửi qua, số vận đơn của đơn và COD lớn nhất của các vận đơn đó.
+func (e *payEnv) raceShipAndCredit(c exchangeCase, ship func(uuid.UUID) error) (shipped, count int, cod int64) {
+	t := e.t
+	t.Helper()
+	ev := e.orderEvent(c.replacement, order.TopicOrderCreated)
+	const n = 4
+	var wg sync.WaitGroup
+	shipErrs, creditErrs := make([]error, n), make([]error, n)
+	for i := range n {
+		wg.Go(func() { shipErrs[i] = ship(c.replacement) })
+		wg.Go(func() { creditErrs[i] = e.deliver(ev) })
+	}
+	wg.Wait()
+	for i, err := range creditErrs {
+		if err != nil {
+			t.Errorf("consumer lần %d: %v; muốn không lỗi", i, err)
+		}
+	}
+	for _, err := range shipErrs {
+		if err == nil {
+			shipped++
+		}
+	}
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `SELECT count(*), coalesce(max(cod_amount), 0) FROM fulfillment.shipments
+			WHERE order_id = $1`, c.replacement).Scan(&count, &cod)
+	})
+	return shipped, count, cod
 }

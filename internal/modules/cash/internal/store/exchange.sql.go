@@ -33,6 +33,26 @@ func (q *Queries) ExchangeCredit(ctx context.Context, arg ExchangeCreditParams) 
 	return total, err
 }
 
+const exchangeCreditSkipped = `-- name: ExchangeCreditSkipped :one
+SELECT EXISTS (SELECT 1
+               FROM cash.exchange_credit_skips
+               WHERE shipment_id = $1
+                 AND order_id = $2) AS found
+`
+
+type ExchangeCreditSkippedParams struct {
+	ShipmentID uuid.UUID
+	OrderID    uuid.UUID
+}
+
+// Vận đơn shipment_id của đơn order_id đã được gửi không cấn trừ có chủ ý (Task 614).
+func (q *Queries) ExchangeCreditSkipped(ctx context.Context, arg ExchangeCreditSkippedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, exchangeCreditSkipped, arg.ShipmentID, arg.OrderID)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
 const exchangeObligationExists = `-- name: ExchangeObligationExists :one
 SELECT EXISTS (SELECT 1
                FROM cash.refund_obligations
@@ -114,4 +134,29 @@ func (q *Queries) ExchangeReturnOfReplacement(ctx context.Context, orderID uuid.
 		&i.ReplacementOrderID,
 	)
 	return i, err
+}
+
+const insertExchangeCreditSkip = `-- name: InsertExchangeCreditSkip :exec
+INSERT INTO cash.exchange_credit_skips (tenant_id, shipment_id, order_id, return_id, actor_id)
+VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4)
+ON CONFLICT (tenant_id, shipment_id) DO NOTHING
+`
+
+type InsertExchangeCreditSkipParams struct {
+	ShipmentID uuid.UUID
+	OrderID    uuid.UUID
+	ReturnID   uuid.UUID
+	ActorID    uuid.UUID
+}
+
+// Dấu gửi không cấn trừ có chủ ý của vận đơn shipment_id (đơn đổi order_id, phiếu đổi return_id; Task 614). Ghi lại cho
+// cùng vận đơn (tx chạy lại) không thêm dòng.
+func (q *Queries) InsertExchangeCreditSkip(ctx context.Context, arg InsertExchangeCreditSkipParams) error {
+	_, err := q.db.Exec(ctx, insertExchangeCreditSkip,
+		arg.ShipmentID,
+		arg.OrderID,
+		arg.ReturnID,
+		arg.ActorID,
+	)
+	return err
 }

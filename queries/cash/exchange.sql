@@ -31,3 +31,17 @@ SELECT EXISTS (SELECT 1
                WHERE order_id = @order_id
                  AND source = 'exchange'
                  AND return_id = @return_id::uuid) AS found;
+
+-- name: InsertExchangeCreditSkip :exec
+-- Dấu gửi không cấn trừ có chủ ý của vận đơn shipment_id (đơn đổi order_id, phiếu đổi return_id; Task 614). Ghi lại cho
+-- cùng vận đơn (tx chạy lại) không thêm dòng.
+INSERT INTO cash.exchange_credit_skips (tenant_id, shipment_id, order_id, return_id, actor_id)
+VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @shipment_id, @order_id, @return_id, @actor_id)
+ON CONFLICT (tenant_id, shipment_id) DO NOTHING;
+
+-- name: ExchangeCreditSkipped :one
+-- Vận đơn shipment_id của đơn order_id đã được gửi không cấn trừ có chủ ý (Task 614).
+SELECT EXISTS (SELECT 1
+               FROM cash.exchange_credit_skips
+               WHERE shipment_id = @shipment_id
+                 AND order_id = @order_id) AS found;
