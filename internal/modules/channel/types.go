@@ -169,4 +169,7 @@ const (
 type Health struct {
 	TokenValid, PermissionsOK, WebhookSubscribed bool
 	MissingPermissions, MissingFields            []string
+	// PictureURL là URL ảnh đại diện mới của Page khi cần thay URL đang lưu (hết hạn, sắp hết hạn, tải lỗi, chưa có
+	// ảnh); rỗng: giữ URL đang lưu (Task 605). Chỉ đặt khi token còn hiệu lực, URL đã qua kiểm máy chủ của kênh.
+	PictureURL string
 }
