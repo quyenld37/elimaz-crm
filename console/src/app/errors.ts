@@ -112,6 +112,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   ward_not_in_province: "Xã/phường không thuộc tỉnh đã chọn",
   // Vận chuyển, tiền (M3, Task M3-04)
   address_unmapped: "Hãng chưa nhận địa chỉ này (tỉnh hoặc xã chưa khớp mã của hãng). Báo quản lý đối chiếu địa giới",
+  item_weight_missing:
+    "Có món chưa nhập cân nặng nên chưa giao một phần được: nhập cân nặng (gam) cho biến thể ở Sản phẩm, hoặc chọn Không giao một phần",
   capability_not_supported: "Hãng hoặc tài khoản này không hỗ trợ việc này",
   carrier_account_unavailable:
     "Tài khoản hãng chưa sẵn sàng (chưa kết nối, tạm dừng hoặc lỗi khóa). Chọn tài khoản khác hoặc báo quản lý",

@@ -32,6 +32,9 @@ var (
 	// ErrShipInvalid: dữ liệu gửi hãng sai (mã hãng, phí nhập tay cho tài khoản api; kết quả xử lý "không rõ" thiếu mã
 	// hãng hay lý do).
 	ErrShipInvalid = errors.New("fulfillment: dữ liệu gửi hãng không hợp lệ")
+	// ErrItemWeightMissing: bật giao một phần mà có biến thể của dòng đơn chưa nhập cân nặng (Task 625); luôn đi kèm
+	// ErrShipInvalid.
+	ErrItemWeightMissing = errors.New("fulfillment: có món chưa nhập cân nặng")
 	// ErrTrackingCodeConflict: mã hãng nhân viên nhập đã thuộc vận đơn khác cùng hãng.
 	ErrTrackingCodeConflict = errors.New("fulfillment: mã hãng đã thuộc vận đơn khác")
 )

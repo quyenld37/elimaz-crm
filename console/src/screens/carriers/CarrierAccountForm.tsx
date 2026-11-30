@@ -28,6 +28,12 @@ export const INSPECTION_CHOICES = [
   { value: "none", label: "Không cho xem" },
 ] as const;
 
+/**
+ * Hãng nhận tùy chọn giao một phần (máy chủ: capabilities.partialDelivery — hiện chỉ SPX, Task 625). Hộp thêm tài
+ * khoản chưa có capabilities của tài khoản nên dò theo khóa hãng.
+ */
+export const PARTIAL_DELIVERY_CARRIERS: ReadonlySet<string> = new Set(["spx"]);
+
 type Env = "production" | "sandbox";
 
 interface Draft {
@@ -39,6 +45,8 @@ interface Draft {
   externalAccountRef: string;
   defaultService: string;
   inspection: string;
+  /** Mặc định "Cho giao một phần" của tài khoản (chỉ hãng trong PARTIAL_DELIVERY_CARRIERS, kết nối API). */
+  partial: boolean;
   isDefault: boolean;
   showOnWeb: boolean;
   webSort: string;
@@ -46,6 +54,11 @@ interface Draft {
 
 function bodyOf(d: Draft, creds: Record<string, string> | null): CreateCarrierAccountRequest {
   const inspection = d.inspection;
+  const partial = d.partial && d.mode === "api" && PARTIAL_DELIVERY_CARRIERS.has(d.carrierKey);
+  const opts = {
+    ...(inspection === "" ? {} : { inspection }),
+    ...(partial ? { partialDelivery: "allow" as const } : {}),
+  };
   return {
     carrierKey: d.carrierKey,
     mode: d.mode,
@@ -54,7 +67,7 @@ function bodyOf(d: Draft, creds: Record<string, string> | null): CreateCarrierAc
     environment: d.environment,
     ...(d.externalAccountRef.trim() === "" ? {} : { externalAccountRef: d.externalAccountRef.trim() }),
     ...(d.defaultService.trim() === "" ? {} : { defaultService: d.defaultService.trim() }),
-    ...(inspection === "" ? {} : { defaultOptions: { inspection } }),
+    ...(Object.keys(opts).length === 0 ? {} : { defaultOptions: opts }),
     isDefaultForWarehouse: d.isDefault,
     showOnWeb: d.showOnWeb,
     webSort: parseWebSort(d.webSort) ?? 0,
@@ -106,6 +119,7 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
     externalAccountRef: "",
     defaultService: "",
     inspection: "",
+    partial: false,
     isDefault: false,
     showOnWeb: false,
     webSort: "0",
@@ -394,6 +408,19 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
                 </label>
               )}
             </div>
+            {api && PARTIAL_DELIVERY_CARRIERS.has(d.carrierKey) && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={d.partial}
+                  onChange={(e) => {
+                    set({ partial: e.target.checked });
+                  }}
+                />{" "}
+                Cho giao một phần mặc định (khách nhận một số món, trả phần còn lại; mỗi biến thể phải có cân nặng; đổi
+                được từng đơn khi gửi)
+              </label>
+            )}
             <label className="check">
               <input
                 type="checkbox"

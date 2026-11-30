@@ -60,8 +60,8 @@ Tầng thứ hai là khóa của **tài khoản shop** ở SPX (tạo bằng 3.1
 | Hàm | Endpoint | Ghi chú |
 |---|---|---|
 | `CheckConnection` | 3.2 `/open/api/v1/account/verify` `{user_id, user_secret}` | `match_result = true` → OK; `false` → `Health{OK: false, Detail: "spx_credentials"}` + lỗi `auth` |
-| `Quote` | 2.1 `/open/api/v1/order/batch_check_order` (một đơn mỗi lô) | `Total = estimated_shipping_fee`; `Breakdown` các phần phí; `Service = "1"` (standard), dịch vụ khác → từ chối `spx_service` |
-| `CreateShipment` | 1.1 `/open/api/v1/order/get_pickup_time` (khi hãng tới lấy) rồi 1.2 `/open/api/v1/order/batch_create_order` | `order_id = ShipmentCode` (mã vận đơn CRM, ≤ 32 ký tự); trả `tracking_no`, phí `estimated_shipping_fee` |
+| `Quote` | 2.1 `/open/api/v1/order/batch_check_order` (một đơn mỗi lô; không chỉ định dịch vụ → hai lần: tiêu chuẩn rồi hỏa tốc) | `Total = estimated_shipping_fee`; `Breakdown` các phần phí; `Service` `"1"` SPX Tiêu chuẩn, `"2"` SPX Hỏa tốc (mục Hỏa tốc), dịch vụ khác → từ chối `spx_service` |
+| `CreateShipment` | 1.1 `/open/api/v1/order/get_pickup_time` (khi hãng tới lấy; `service_type` của đơn) rồi 1.2 `/open/api/v1/order/batch_create_order` | `order_id = ShipmentCode` (mã vận đơn CRM, ≤ 32 ký tự); `service_type` theo dịch vụ; trả `tracking_no` (tiêu chuẩn `SPXVN…`, hỏa tốc `VN…BU`), phí `estimated_shipping_fee` |
 | `LookupByCode` | 1.3 `/open/api/v1/order/batch_search_order` `{order_id_list: [mã]}` | Có → `Found`, mã hãng, `status_code`; `fail_list` 13251 → chắc không có |
 | `Locations` | 5.1 `/open/api/address/get_address_download_url` + tải tệp `.xlsx`, hoặc `SPX_ADDRESS_FILE` | Xem mục Địa giới |
 | `MapCanonical`, `MapStatus` | bảng ở mục Trạng thái | |
@@ -145,11 +145,41 @@ Lỗi có câu tiếng Việt trong `Err`, không chứa SĐT hay địa chỉ.
 - `parcel_item_name` (bắt buộc ở 1.2): "Thời trang" (CRM không gửi tên hàng ra hãng); `parcel_item_quantity` = số món;
   ghi chú giao → `deliver_instruction`.
 
-## Capabilities (Task 129, 130, 618, 622)
+## Hỏa tốc (`service_type` 2, Task 625)
+
+- Tài liệu 1.1, 1.2, 2.1: `service_type` 1 standard, 2 instant. 1.2 ghi "instant service not support" cho
+  `cod_collection`, `allow_mutual_check`, `allow_try_on`, `voucher_code`, `allow_partial_delivery`, `vas_types`;
+  `deliver_state`/`deliver_city` "mandatory only when service type = 1" (CRM vẫn luôn gửi).
+- Gọi thật môi trường thử (điều phối 30/11/2026 21h): 1.1 hỏa tốc trả ngày và khung riêng ("10h đến trước 15h"…);
+  2.1 hỏa tốc HCM/Phường Sài Gòn → HCM/Phường Sài Gòn 15.000 đ; HCM → Hà Nội → `fail_list` 13051
+  (NotSupportDeliverAddressErrorCode: hỏa tốc chỉ nội vùng); 1.2 hỏa tốc không COD tạo được, mã `VN263264942957BU`
+  (không bắt đầu `SPX`: CRM không giả định tiền tố); 1.2 hỏa tốc CÓ COD 630.000 vẫn tạo được và 1.3 lưu cod 630000 —
+  trái tài liệu.
+- CRM (QĐ-625-1): theo tài liệu, chặn trước mạng: COD > 0 → `spx_instant_cod`; cho thử, thu phí khi từ chối, giao một
+  phần → `spx_instant_option`. Báo phí không chỉ định dịch vụ: tiêu chuẩn trước; nếu đơn hợp hỏa tốc thì hỏi thêm
+  hỏa tốc, hỏa tốc lỗi (13051 hay lỗi khác) chỉ bỏ dòng hỏa tốc (QĐ-625-2). Không tự kiểm "cùng vùng" trước (SPX quyết).
+
+## Giao một phần (Task 625)
+
+- Gửi: 2.1 và 1.2 `fulfillment_info.allow_partial_delivery` = 1 khi `Options.PartialDelivery = "allow"` (`deny`, rỗng:
+  không gửi trường). 1.2 kèm `parcel_info.item_list` từ dòng đơn: `item_name` (tên chụp lúc đặt, cắt 256 ký tự),
+  `item_weight` (gam mỗi món của biến thể, chuỗi), `item_price` (giá mỗi món sau mọi giảm, chuỗi; lẻ đồng tách dòng để
+  tổng khớp tiền dòng), `item_quantity`; không gửi `item_id`, `item_picture`. Thiếu món, món sai → `spx_partial_items`
+  trước mạng; biến thể chưa có cân nặng → máy chủ CRM trả 422 `item_weight_missing` khi gửi (không đoán).
+- Phí: `partial_delivery_service_fee` của 2.1 vào `Breakdown["partial_delivery"]`, màn so phí hiện "gồm phí giao một
+  phần …".
+- Theo dõi: 4.1 không có danh sách món; bảng mã trạng thái không có mã "giao một phần". 1.3 có
+  `parcel_info.delivered_item_list` (tài liệu không mô tả). CRM (QĐ-625-7): đơn `allow_partial_delivery` = 1, 4001,
+  `delivered_item_list` không rỗng và tổng số đã giao < tổng `item_list` → bước 4001 thành `partially_delivered`
+  (anomaly `partial_reported`, "Cần xem"); người có `fulfillment.correct` ghi món khách nhận và tiền đã thu ở "Ghi giao
+  một phần" (Task M3-26). CRM không tự trừ tồn, tiền theo tin hãng (B10, Q-15). `delivered_item_list` rỗng → giao đủ.
+- 1.11 (sửa đơn) gửi lại nguyên `item_list`, `allow_partial_delivery` đọc từ 1.3 (Task 618), không đổi.
+
+## Capabilities (Task 129, 130, 618, 622, 625)
 
 `Quote`, `Create`, `LookupByRef`, `Locations`, `Inspection` (chỉ `try`), `DeclaredValue`, `FeeOnRefuse` = `true`
 (129); `Cancel`, `Track`, `Webhook`, `Labels`, `LabelsBatch` = `true` (130); `UpdateAddress`, `Redeliver` = `true`
-(618); `ReturnToSender` = `true` (622, 1.12 operation 1). `CancelIdempotent` = `false` (tài liệu không nói hủy lặp được; hủy lần hai ra 13002 — adapter vẫn trả
+(618); `ReturnToSender` = `true` (622, 1.12 operation 1); `PartialDelivery` = `true` (625). `CancelIdempotent` = `false` (tài liệu không nói hủy lặp được; hủy lần hai ra 13002 — adapter vẫn trả
 `CancelDone` sau khi tra thấy 7001, mục Hủy). `Statement` = `false` (không có đối soát COD).
 
 ## Hủy (1.4)
@@ -376,6 +406,19 @@ Mã lạ → `unknown`. Mã mơ hồ không bị ép sang trạng thái kết th
 Tài liệu không ghi giới hạn tần suất; lô tối đa 100 đơn (1.2, 1.3, 2.1), nhãn tối đa 30 (1.5).
 
 ## Câu hỏi còn mở (hỏi SPX khi lên live)
+
+Task 625:
+- Hỏa tốc có thu hộ (COD) được không? Tài liệu 1.2 ghi không hỗ trợ, môi trường thử vẫn tạo đơn hỏa tốc COD 630.000.
+  Tới khi trả lời: CRM chặn hỏa tốc có COD.
+- "Nội vùng" của hỏa tốc là cùng tỉnh hay vùng giao riêng của SPX? Có API hay tệp liệt kê vùng hỏa tốc không?
+- `delivered_item_list` của 1.3 có ở mọi đơn đã giao (giao đủ cũng có) hay chỉ khi giao một phần? Có tin webhook riêng
+  khi giao một phần không? Số tiền COD thực thu khi giao một phần đọc ở đâu (1.3 không có, 4.6 có
+  `latest_actual_partial_delivery_fee` là phí)? `delivered_item_list` có điền cùng lúc với mốc 4001 không? Nếu điền
+  sau: lần tra đầu đã ghi bước 4001 là `delivered`, lần tra sau cùng mã, cùng giờ bị coi là sự kiện trùng (khóa sự
+  kiện: mã, trạng thái, thời điểm) nên không mở "Cần xem" — nhân viên ghi giao một phần bằng tay như cũ.
+- Khi giao một phần, SPX thu COD theo `item_price` của món đã giao hay theo `cod_amount`? Phí ship khách trả (nằm trong
+  COD, không chia vào món) xử lý thế nào?
+- `item_id` do SPX sinh có cần gửi lại ở 1.11 không (CRM gửi lại đúng như 1.3 trả)?
 
 Task 618:
 - `allow_mutual_check` ("mutual check") là gì: người nhận được xem hàng, hay đồng kiểm cùng shipper? Có phí

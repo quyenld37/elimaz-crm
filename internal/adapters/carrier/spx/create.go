@@ -25,11 +25,12 @@ type pickupBody struct {
 	ServiceType int `json:"service_type"`
 }
 
-// pickupWindow gọi 1.1 get_pickup_time ngay trước khi tạo (tài liệu: dùng kết quả mới nhất để tránh 10080) và chọn
-// khung đầu của ngày sớm nhất (QĐ-129-7). Không còn khung → từ chối spx_no_pickup_slot.
-func (a *Adapter) pickupWindow(ctx context.Context, u user) (ts, rangeID int64, err error) {
+// pickupWindow gọi 1.1 get_pickup_time với service_type của đơn (hỏa tốc có khung riêng, Task 625) ngay trước khi tạo
+// (tài liệu: dùng kết quả mới nhất để tránh 10080) và chọn khung đầu của ngày sớm nhất (QĐ-129-7). Không còn khung →
+// từ chối spx_no_pickup_slot.
+func (a *Adapter) pickupWindow(ctx context.Context, u user, serviceType int) (ts, rangeID int64, err error) {
 	var days []pickupDay
-	if err := a.call(ctx, kindRead, "/open/api/v1/order/get_pickup_time", pickupBody{user: u, ServiceType: serviceStandard}, &days); err != nil {
+	if err := a.call(ctx, kindRead, "/open/api/v1/order/get_pickup_time", pickupBody{user: u, ServiceType: serviceType}, &days); err != nil {
 		return 0, 0, err
 	}
 	type window struct{ ts, id int64 }
@@ -50,7 +51,9 @@ func (a *Adapter) pickupWindow(ctx context.Context, u user) (ts, rangeID int64, 
 	return w.ts, w.id, nil
 }
 
-// CreateShipment gọi 1.2 batch_create_order với order_id = r.Code (mã vận đơn CRM; SPX giữ order_id duy nhất). Hãng
+// CreateShipment gọi 1.2 batch_create_order với order_id = r.Code (mã vận đơn CRM; SPX giữ order_id duy nhất),
+// service_type theo r.Service ("2" hỏa tốc: mã SPX dạng VN…BU, không bắt đầu "SPX"), item_list từ r.Items khi bật giao
+// một phần (Task 625). Hãng
 // tới lấy (Options.Pickup) → collect_type 1 với khung của 1.1; không → 2 (drop off). Kết quả: mã SPX (tracking_no),
 // phí estimated_shipping_fee. 13103 (mã đã dùng: lần trước đã tạo, ví dụ quá giờ; trong fail_list hay ở ret_code của
 // lô) → tra 1.3 theo mã và trả đúng vận đơn đó; tra không thấy → không rõ. Lỗi theo bảng mã ở docs/carriers/spx.md: chắc chưa gửi (bọc ErrNotSent), hãng
@@ -61,7 +64,7 @@ func (a *Adapter) CreateShipment(ctx context.Context, acc fulfillment.Account, r
 		return fulfillment.CreateResult{}, fmt.Errorf("tạo vận đơn SPX: %w", err)
 	}
 	if r.Options.Pickup {
-		ts, id, err := a.pickupWindow(ctx, u)
+		ts, id, err := a.pickupWindow(ctx, u, o.BaseInfo.ServiceType)
 		if err != nil {
 			return fulfillment.CreateResult{}, fmt.Errorf("lấy khung giờ lấy hàng SPX: %w", asNotSent(err))
 		}
@@ -123,6 +126,11 @@ func (*Adapter) createOrder(acc fulfillment.Account, r fulfillment.CreateRequest
 		o.Fulfillment.PaymentRole = payReceiver
 	}
 	o.ParcelInfo.ItemName = itemName
+	if o.Fulfillment.Partial == 1 {
+		if o.ParcelInfo.Items, err = itemList(r.Items); err != nil {
+			return order{}, user{}, err
+		}
+	}
 	return o, u, nil
 }
 

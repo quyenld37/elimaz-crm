@@ -56,7 +56,8 @@ func (a *Adapter) search(ctx context.Context, u user, tracking, ref string) (sea
 // Track đọc hành trình bằng 1.3 (theo mã SPX, hay mã vận đơn CRM khi chưa có mã SPX): mỗi bước của routes là một
 // sự kiện — RawStatus = status_code, Canonical theo MapCanonical (mã mơ hồ giữ unknown), OccurredAt = timestamp (Unix
 // giây) đổi sang UTC, SubStatus = tên trạng thái của tài liệu, Key = eventKey; message của bước không chép (có thể có
-// tên, SĐT). Bước thiếu mã hay thời điểm bị bỏ; bước trùng khóa chỉ giữ một. FeeActual, ReturnFeeActual = phí thực
+// tên, SĐT). Bước thiếu mã hay thời điểm bị bỏ; bước trùng khóa chỉ giữ một. Đơn giao một phần (partialDelivered:
+// delivered_item_list ít hơn item_list) → bước 4001 là CanonPartiallyDelivered (anomaly partial_reported, Task 625). FeeActual, ReturnFeeActual = phí thực
 // tế, phí hoàn của 2.2 (actualFee); CODCollected nil (SPX không có API đối soát COD).
 func (a *Adapter) Track(ctx context.Context, acc fulfillment.Account, trackingCode, shipmentCode string) (fulfillment.Tracking, error) {
 	u, err := userOf(acc)
@@ -68,6 +69,7 @@ func (a *Adapter) Track(ctx context.Context, acc fulfillment.Account, trackingCo
 		return fulfillment.Tracking{}, fmt.Errorf("tra hành trình SPX: %w", err)
 	}
 	tr := fulfillment.Tracking{TrackingCode: o.TrackingNo}
+	partial := partialDelivered(o)
 	seen := map[string]bool{}
 	for _, r := range o.Routes {
 		at, ok := unixUTC(r.Timestamp.String())
@@ -80,6 +82,9 @@ func (a *Adapter) Track(ctx context.Context, acc fulfillment.Account, trackingCo
 		}
 		seen[key] = true
 		canon, _ := a.MapCanonical(r.StatusCode)
+		if partial && r.StatusCode == statusDelivered {
+			canon = fulfillment.CanonPartiallyDelivered // hãng báo giao một phần: "Cần xem", người ghi (Q-15)
+		}
 		tr.Events = append(tr.Events, fulfillment.CarrierEvent{
 			Key: key, RawStatus: r.StatusCode, Canonical: canon, SubStatus: r.Status, OccurredAt: at,
 		})

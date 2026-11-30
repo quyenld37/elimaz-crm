@@ -382,6 +382,7 @@ func domainErrorSnapshot() []snapshotCase {
 		{"fulfillment.ErrQuoteStale", fulfillment.ErrQuoteStale, http.StatusConflict, "quote_stale"},
 		{"fulfillment.ErrAddressUnmapped", fulfillment.ErrAddressUnmapped, http.StatusUnprocessableEntity, "address_unmapped"},
 		{"fulfillment.ErrCreateInProgress", fulfillment.ErrCreateInProgress, http.StatusConflict, "create_in_progress"},
+		{"fulfillment.ErrItemWeightMissing", fmt.Errorf("%w: %w", fulfillment.ErrItemWeightMissing, fulfillment.ErrShipInvalid), http.StatusUnprocessableEntity, "item_weight_missing"},
 		{"fulfillment.ErrShipInvalid", fulfillment.ErrShipInvalid, http.StatusBadRequest, "invalid_input"},
 		{"fulfillment.ErrTrackingCodeConflict", fulfillment.ErrTrackingCodeConflict, http.StatusConflict, "tracking_code_conflict"},
 		{"fulfillment.ErrShipmentNotCancellable", fulfillment.ErrShipmentNotCancellable, http.StatusConflict, "shipment_not_cancellable"},

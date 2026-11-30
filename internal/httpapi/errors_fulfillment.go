@@ -26,6 +26,7 @@ const (
 	codeCarrierNotOnWeb           = "carrier_not_on_web"
 	codeLastWebCarrier            = "last_web_carrier"
 	codeCorrectionBlocked         = "correction_blocked"
+	codeItemWeightMissing         = "item_weight_missing"
 )
 
 // fulfillmentError đổi lỗi nghiệp vụ của vận chuyển (và thiếu quyền ở kho của tài khoản hãng) sang mã HTTP.
@@ -59,6 +60,8 @@ func fulfillmentError(err error) (status int, code string, ok bool) {
 		{fulfillment.ErrAddressUnmapped, http.StatusUnprocessableEntity, codeAddressUnmapped},
 		{fulfillment.ErrAddressFeeNotAvailable, http.StatusConflict, codeAddressFeeNotAvailable}, // Task 624
 		{fulfillment.ErrCreateInProgress, http.StatusConflict, codeCreateInProgress},
+		// Giao một phần mà biến thể chưa có cân nặng (Task 625): trước ErrShipInvalid (luôn bọc cùng).
+		{fulfillment.ErrItemWeightMissing, http.StatusUnprocessableEntity, codeItemWeightMissing},
 		{fulfillment.ErrShipInvalid, http.StatusBadRequest, codeInvalidInput},
 		{fulfillment.ErrTrackingCodeConflict, http.StatusConflict, codeTrackingCodeConflict},
 		// Hủy vận đơn, đổi hãng (M3, Task M3-14).

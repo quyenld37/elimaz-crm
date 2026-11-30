@@ -349,7 +349,7 @@ func classifyCreateError(err error) (out commands.Outcome, authCode string, know
 	return commands.Outcome{}, "", false
 }
 
-// createRequest dựng yêu cầu gửi hãng từ vận đơn (bản chụp địa chỉ giao, kiện, dịch vụ, tùy chọn lúc Ship).
+// createRequest dựng yêu cầu gửi hãng từ vận đơn (bản chụp địa chỉ giao, kiện, dịch vụ, tùy chọn, món lúc Ship).
 func createRequest(t createTarget) (CreateRequest, error) {
 	var to shipToDoc
 	if len(t.row.ShipTo) > 0 {
@@ -357,14 +357,14 @@ func createRequest(t createTarget) (CreateRequest, error) {
 			return CreateRequest{}, fmt.Errorf("đọc địa chỉ giao của vận đơn: %w", err)
 		}
 	}
-	var o optionsDoc
+	var o shipOptionsDoc
 	if err := json.Unmarshal(t.row.Options, &o); err != nil {
 		return CreateRequest{}, fmt.Errorf("đọc tùy chọn giao của vận đơn: %w", err)
 	}
 	addr := to.address()
 	return CreateRequest{
 		Code: t.row.Code, CODAmount: t.row.CodAmount, ReceiverName: addr.Name, ReceiverPhone: addr.Phone,
-		Address: addr.Line, From: t.acc.Pickup, To: addr, Service: t.row.Service, Options: o.options(),
+		Address: addr.Line, From: t.acc.Pickup, To: addr, Service: t.row.Service, Options: o.options(), Items: o.items(),
 		Parcel: Parcel{
 			WeightGrams: int(t.row.WeightGrams.Int32), LengthCm: int(t.row.LengthCm.Int32),
 			WidthCm: int(t.row.WidthCm.Int32), HeightCm: int(t.row.HeightCm.Int32), DeclaredValue: t.row.DeclaredValue,

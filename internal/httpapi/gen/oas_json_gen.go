@@ -16156,9 +16156,15 @@ func (s *CarrierCapabilities) encodeFields(e *jx.Encoder) {
 			s.FeeOnRefuse.Encode(e)
 		}
 	}
+	{
+		if s.PartialDelivery.Set {
+			e.FieldStart("partialDelivery")
+			s.PartialDelivery.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfCarrierCapabilities = [16]string{
+var jsonFieldsNameOfCarrierCapabilities = [17]string{
 	0:  "quote",
 	1:  "create",
 	2:  "lookupByRef",
@@ -16175,6 +16181,7 @@ var jsonFieldsNameOfCarrierCapabilities = [16]string{
 	13: "inspection",
 	14: "declaredValue",
 	15: "feeOnRefuse",
+	16: "partialDelivery",
 }
 
 // Decode decodes CarrierCapabilities from json.
@@ -16182,7 +16189,7 @@ func (s *CarrierCapabilities) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode CarrierCapabilities to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -16366,6 +16373,16 @@ func (s *CarrierCapabilities) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"feeOnRefuse\"")
 			}
+		case "partialDelivery":
+			if err := func() error {
+				s.PartialDelivery.Reset()
+				if err := s.PartialDelivery.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"partialDelivery\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -16375,9 +16392,10 @@ func (s *CarrierCapabilities) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
+	for i, mask := range [3]uint8{
 		0b11101011,
 		0b00011110,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -16529,14 +16547,21 @@ func (s *CarrierOptions) encodeFields(e *jx.Encoder) {
 			s.Note.Encode(e)
 		}
 	}
+	{
+		if s.PartialDelivery.Set {
+			e.FieldStart("partialDelivery")
+			s.PartialDelivery.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfCarrierOptions = [5]string{
+var jsonFieldsNameOfCarrierOptions = [6]string{
 	0: "inspection",
 	1: "feeOnRefuse",
 	2: "payer",
 	3: "pickup",
 	4: "note",
+	5: "partialDelivery",
 }
 
 // Decode decodes CarrierOptions from json.
@@ -16597,6 +16622,16 @@ func (s *CarrierOptions) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"note\"")
 			}
+		case "partialDelivery":
+			if err := func() error {
+				s.PartialDelivery.Reset()
+				if err := s.PartialDelivery.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"partialDelivery\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -16617,6 +16652,46 @@ func (s *CarrierOptions) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CarrierOptions) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CarrierOptionsPartialDelivery as json.
+func (s CarrierOptionsPartialDelivery) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CarrierOptionsPartialDelivery from json.
+func (s *CarrierOptionsPartialDelivery) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CarrierOptionsPartialDelivery to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CarrierOptionsPartialDelivery(v) {
+	case CarrierOptionsPartialDeliveryAllow:
+		*s = CarrierOptionsPartialDeliveryAllow
+	case CarrierOptionsPartialDeliveryDeny:
+		*s = CarrierOptionsPartialDeliveryDeny
+	default:
+		*s = CarrierOptionsPartialDelivery(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CarrierOptionsPartialDelivery) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CarrierOptionsPartialDelivery) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -60588,6 +60663,39 @@ func (s *OptCarrierOptions) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes CarrierOptionsPartialDelivery as json.
+func (o OptCarrierOptionsPartialDelivery) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CarrierOptionsPartialDelivery from json.
+func (o *OptCarrierOptionsPartialDelivery) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptCarrierOptionsPartialDelivery to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptCarrierOptionsPartialDelivery) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptCarrierOptionsPartialDelivery) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CatalogCode as json.
 func (o OptCatalogCode) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -98490,9 +98598,15 @@ func (s *ShippingQuote) encodeFields(e *jx.Encoder) {
 			s.ErrorCode.Encode(e)
 		}
 	}
+	{
+		if s.PartialDeliveryFee.Set {
+			e.FieldStart("partialDeliveryFee")
+			s.PartialDeliveryFee.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfShippingQuote = [11]string{
+var jsonFieldsNameOfShippingQuote = [12]string{
 	0:  "quoteId",
 	1:  "carrierAccountId",
 	2:  "accountName",
@@ -98504,6 +98618,7 @@ var jsonFieldsNameOfShippingQuote = [11]string{
 	8:  "expectedDays",
 	9:  "validUntil",
 	10: "errorCode",
+	11: "partialDeliveryFee",
 }
 
 // Decode decodes ShippingQuote from json.
@@ -98630,6 +98745,16 @@ func (s *ShippingQuote) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"errorCode\"")
+			}
+		case "partialDeliveryFee":
+			if err := func() error {
+				s.PartialDeliveryFee.Reset()
+				if err := s.PartialDeliveryFee.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"partialDeliveryFee\"")
 			}
 		default:
 			return d.Skip()

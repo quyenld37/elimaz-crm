@@ -52,6 +52,9 @@ type CreateRequest struct {
 	Parcel        Parcel
 	Service       string
 	Options       Options
+	// Items: danh sách món (Task 625) khi Options.PartialDelivery = allow và hãng khai Capabilities.PartialDelivery;
+	// rỗng ở mọi trường hợp khác.
+	Items []ParcelItem
 }
 
 // CreateResult là mã hãng và phí hãng báo khi tạo; FeeKnown = false khi hãng không báo phí lúc tạo (Fee là 0).

@@ -1,7 +1,7 @@
 // Package spxtest là máy chủ giả của SPX Express cho test (httptest): nói đúng dây của tài liệu SPX Open API
 // (docs/carriers/spx.md: POST JSON, header app-id/check-sign/timestamp/random-num, chữ ký HMAC-SHA256 trên đúng byte
 // thân; phong bì ret_code/message/data; lô orders + fail_list) cho 3.2 account/verify, 2.1 batch_check_order, 1.1
-// get_pickup_time, 1.2 batch_create_order (order_id duy nhất: gửi lại → 13103), 1.3 batch_search_order (theo
+// get_pickup_time, 1.2 batch_create_order (order_id duy nhất: gửi lại → 13103; hỏa tốc service_type 2: 2.1 khác tỉnh → 13051, mã VN…BU; giao một phần: item_list bắt buộc — Task 625), 1.3 batch_search_order (theo
 // order_id_list, tracking_no_list, có routes; trả đủ thông tin đơn đã tạo), 1.4 batch_cancel_order (chỉ đơn 1001; còn lại
 // 13002 như môi trường thử), 1.5 batch_get_shipping_label (awb_link trên chính máy chủ giả, có access_token; GET link →
 // PDF, đơn đã hủy → JSON retcode 1000), 1.11 update_order (v2), 1.12 confirm_order, 2.2 batch_get_asf (phí thực tế),
@@ -144,6 +144,8 @@ type Server struct {
 	reqs   map[string][]Request
 	orders map[string]parcel // order_id của shop → vận đơn
 	seq    int
+	// instantMode: chế độ lỗi chỉ cho 2.1 hỏa tốc (service_type 2), Task 625.
+	instantMode string
 }
 
 // New dựng máy chủ giả với khóa và mẫu trả lời o.
@@ -162,6 +164,37 @@ func (s *Server) Reset() {
 	s.calls = map[string]int{}
 	s.reqs = map[string][]Request{}
 	s.orders = map[string]parcel{}
+	s.instantMode = ""
+}
+
+// SetInstantMode đặt chế độ lỗi chỉ cho lần báo phí hỏa tốc (2.1 với service_type 2):
+// carriertest.ModeFailBeforeSend → 503, carriertest.ModeTimeoutAfterSend → treo (như hang); lần báo phí tiêu chuẩn
+// không bị ảnh hưởng.
+func (s *Server) SetInstantMode(mode string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.instantMode = mode
+}
+
+// Item là một món của delivered_item_list (1.3) mà SetDelivered đặt.
+type Item struct {
+	Name string
+	Qty  int
+}
+
+// SetDelivered đặt parcel_info.delivered_item_list (1.3) của vận đơn tracking: các món hãng báo đã giao.
+func (s *Server) SetDelivered(tracking string, items []Item) {
+	list := make([]any, len(items))
+	for i, it := range items {
+		list[i] = map[string]any{"item_id": 1000 + i, "item_name": it.Name, "item_weight": "", "item_price": "", "item_picture": "", "item_quantity": it.Qty}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mutate(tracking, func(p *parcel) {
+		if pi, ok := p.detail["parcel_info"].(map[string]any); ok {
+			pi["delivered_item_list"] = list
+		}
+	})
 }
 
 // SetMode đặt chế độ lỗi của thao tác op.
@@ -365,7 +398,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, op, mode string, 
 			envelope(w, retOK, map[string]any{"orders": []any{}, "fail_list": []any{failItem(failCode(mode, ret), "GW1")}})
 			return
 		}
-		raw(w, s.opts.Quote)
+		s.quote(w, r, body)
 	case OpPickup:
 		raw(w, s.opts.PickupTime)
 	case carriertest.OpCreate:
@@ -438,12 +471,122 @@ func (s *Server) userOK(body []byte) bool {
 	return u.UserID.String() == strconv.FormatInt(s.opts.UserID, 10) && u.UserSecret == s.opts.UserSecret
 }
 
+// Hằng của Task 625: 13051 là mã 2.1 trả khi hỏa tốc khác vùng (gọi thật 30/11: NotSupportDeliverAddressErrorCode);
+// phí hỏa tốc nội vùng HCM → HCM 15.000 đ (gọi thật); phí giao một phần là số giả.
+const (
+	serviceInstant  = 2
+	retInstantArea  = 13051
+	instantFee      = 15000
+	partialFeeValue = 3000
+)
+
+type quoteIn struct {
+	Orders []struct {
+		BaseInfo struct {
+			ServiceType int `json:"service_type"`
+		} `json:"base_info"`
+		SenderInfo struct {
+			State string `json:"sender_state"`
+		} `json:"sender_info"`
+		FulfillmentInfo struct {
+			Partial int `json:"allow_partial_delivery"`
+		} `json:"fulfillment_info"`
+		DeliverInfo struct {
+			State string `json:"deliver_state"`
+		} `json:"deliver_info"`
+	} `json:"orders"`
+}
+
+// quote là 2.1: mẫu Quote của tài liệu; hỏa tốc (service_type 2) khác tỉnh → fail_list 13051, cùng tỉnh → mẫu với
+// estimated_shipping_fee 15.000; allow_partial_delivery 1 → partial_delivery_service_fee 3.000.
+func (s *Server) quote(w http.ResponseWriter, r *http.Request, body []byte) {
+	var in quoteIn
+	if err := json.Unmarshal(body, &in); err != nil || len(in.Orders) != 1 {
+		envelope(w, retParam, nil)
+		return
+	}
+	o := in.Orders[0]
+	if o.BaseInfo.ServiceType == serviceInstant {
+		s.mu.Lock()
+		mode := s.instantMode
+		s.mu.Unlock()
+		switch mode {
+		case carriertest.ModeFailBeforeSend:
+			http.Error(w, "service unavailable", http.StatusServiceUnavailable)
+			return
+		case carriertest.ModeTimeoutAfterSend:
+			s.hang(r)
+			return
+		}
+		if o.SenderInfo.State != o.DeliverInfo.State {
+			envelope(w, retOK, map[string]any{"orders": []any{}, "fail_list": []any{failItem(retInstantArea, "")}})
+			return
+		}
+	}
+	writeSample(w, s.opts.Quote, func(q map[string]any) {
+		if o.BaseInfo.ServiceType == serviceInstant {
+			q["estimated_shipping_fee"] = instantFee
+		}
+		if o.FulfillmentInfo.Partial == 1 {
+			q["partial_delivery_service_fee"] = partialFeeValue
+		}
+	})
+}
+
+// writeSample trả mẫu tmpl (phong bì ret_code/message/data của tài liệu) sau khi set sửa đơn đầu của data.orders (chỉ
+// giữ đơn đó); mẫu hỏng → 500.
+func writeSample(w http.ResponseWriter, tmpl json.RawMessage, set func(map[string]any)) {
+	var rep map[string]any
+	if err := json.Unmarshal(tmpl, &rep); err != nil {
+		http.Error(w, "mẫu trả lời hỏng", http.StatusInternalServerError)
+		return
+	}
+	if d, ok := rep["data"].(map[string]any); ok {
+		if os, ok := d["orders"].([]any); ok && len(os) > 0 {
+			if o, ok := os[0].(map[string]any); ok {
+				set(o)
+				d["orders"] = []any{o}
+			}
+		}
+	}
+	writeJSON(w, rep)
+}
+
+type itemIn struct {
+	Name     string `json:"item_name"`
+	Weight   string `json:"item_weight"`
+	Price    string `json:"item_price"`
+	Quantity int    `json:"item_quantity"`
+}
+
+// itemsOK: item_list của 1.2 khi giao một phần — không rỗng, mỗi món có tên, gam và giá dạng chuỗi số, số lượng > 0.
+func itemsOK(items []itemIn) bool {
+	if len(items) == 0 {
+		return false
+	}
+	for _, it := range items {
+		_, errW := strconv.Atoi(it.Weight)
+		_, errP := strconv.ParseInt(it.Price, 10, 64)
+		if strings.TrimSpace(it.Name) == "" || errW != nil || errP != nil || it.Quantity <= 0 {
+			return false
+		}
+	}
+	return true
+}
+
 type createIn struct {
 	Orders []struct {
-		OrderID         string `json:"order_id"`
+		OrderID  string `json:"order_id"`
+		BaseInfo struct {
+			ServiceType int `json:"service_type"`
+		} `json:"base_info"`
 		FulfillmentInfo struct {
 			CollectType int `json:"collect_type"`
+			Partial     int `json:"allow_partial_delivery"`
 		} `json:"fulfillment_info"`
+		ParcelInfo struct {
+			Items []itemIn `json:"item_list"`
+		} `json:"parcel_info"`
 		DeliverInfo struct {
 			State string `json:"deliver_state"`
 			City  string `json:"deliver_city"`
@@ -461,6 +604,10 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request, mode string, ret
 		envelope(w, retParam, nil)
 		return
 	}
+	if in.Orders[0].FulfillmentInfo.Partial == 1 && !itemsOK(in.Orders[0].ParcelInfo.Items) {
+		envelope(w, retParam, nil)
+		return
+	}
 	id := in.Orders[0].OrderID
 	if mode == carriertest.ModeReject || mode == ModeFail {
 		envelope(w, retOK, map[string]any{"orders": []any{}, "fail_list": []any{failItem(failCode(mode, ret), id)}})
@@ -474,26 +621,16 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request, mode string, ret
 	}
 	s.seq++
 	tracking := fmt.Sprintf("SPXVN2188%08d", s.seq) // không có chuỗi giống SĐT (0 + 9 số)
+	if in.Orders[0].BaseInfo.ServiceType == serviceInstant {
+		tracking = fmt.Sprintf("VN26326%07dBU", s.seq) // dạng mã hỏa tốc của gọi thật (VN263264942957BU)
+	}
 	s.orders[id] = parcel{tracking: tracking, status: statusPending, detail: detailOf(body), routes: []route{{code: statusPending, ts: createdAt}}}
 	s.mu.Unlock()
 	if mode == carriertest.ModeTimeoutAfterCreate {
 		s.hang(r)
 		return
 	}
-	var rep map[string]any
-	if err := json.Unmarshal(s.opts.CreateOrd, &rep); err != nil {
-		http.Error(w, "mẫu tạo đơn hỏng", http.StatusInternalServerError)
-		return
-	}
-	if d, ok := rep["data"].(map[string]any); ok {
-		if os, ok := d["orders"].([]any); ok && len(os) > 0 {
-			if o, ok := os[0].(map[string]any); ok {
-				o["order_id"], o["tracking_no"] = id, tracking
-				d["orders"] = []any{o}
-			}
-		}
-	}
-	writeJSON(w, rep)
+	writeSample(w, s.opts.CreateOrd, func(o map[string]any) { o["order_id"], o["tracking_no"] = id, tracking })
 }
 
 type searchIn struct {

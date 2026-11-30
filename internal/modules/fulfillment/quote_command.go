@@ -70,15 +70,18 @@ type quoteOptions struct {
 	FeeOnRefuse int64  `json:"feeOnRefuse,omitempty"`
 	Payer       string `json:"payer,omitempty"`
 	Pickup      bool   `json:"pickup,omitempty"`
+	Note        string `json:"-"` // không vào payload (cùng thứ tự trường với Options để chuyển kiểu)
+	// PartialDelivery: allow | deny (Task 625; đổi phí partial_delivery của hãng).
+	PartialDelivery string `json:"partialDelivery,omitempty"`
 }
 
+// newQuoteOptions bỏ ghi chú khỏi o.
 func newQuoteOptions(o Options) quoteOptions {
-	return quoteOptions{Inspection: o.Inspection, FeeOnRefuse: o.FeeOnRefuse, Payer: o.Payer, Pickup: o.Pickup}
+	o.Note = ""
+	return quoteOptions(o)
 }
 
-func (o quoteOptions) options() Options {
-	return Options{Inspection: o.Inspection, FeeOnRefuse: o.FeeOnRefuse, Payer: o.Payer, Pickup: o.Pickup}
-}
+func (o quoteOptions) options() Options { return Options(o) }
 
 func (p quotePayload) parcel() Parcel {
 	return Parcel{WeightGrams: p.WeightGrams, DeclaredValue: p.DeclaredValue, ItemCount: p.ItemCount}

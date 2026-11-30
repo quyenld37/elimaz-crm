@@ -685,7 +685,7 @@ func (r *adRun) applyRecheck(ctx context.Context, tx pgx.Tx, q *store.Queries, s
 func shipRefused(err error) bool {
 	for _, e := range []error{
 		ErrShipmentExists, ErrOrderNotShippable, ErrOrderNotFound, ErrAccountNotFound, ErrAccountUnavailable,
-		ErrQuoteStale, ErrAddressUnmapped, ErrShipInvalid, order.ErrInvalidTransition, order.ErrNeedsApproval,
+		ErrQuoteStale, ErrAddressUnmapped, ErrShipInvalid, ErrItemWeightMissing, order.ErrInvalidTransition, order.ErrNeedsApproval,
 		order.ErrAddressIncomplete, order.ErrVersionConflict, order.ErrNotFound,
 	} {
 		if errors.Is(err, e) {

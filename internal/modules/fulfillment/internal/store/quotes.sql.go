@@ -176,7 +176,9 @@ func (q *Queries) LatestQuoteRequest(ctx context.Context, orderID uuid.UUID) (uu
 
 const listQuotes = `-- name: ListQuotes :many
 SELECT q.id, q.carrier_account_id, a.name AS account_name, q.carrier_key, q.status, q.service, q.service_name,
-       q.fee_total, q.expected_days, q.valid_until, q.error_code
+       q.fee_total, q.expected_days, q.valid_until, q.error_code,
+       -- Phí giao một phần hãng báo (fee_breakdown.partial_delivery, Task 625); 0 khi không có.
+       coalesce((q.fee_breakdown->>'partial_delivery')::bigint, 0)::bigint AS partial_delivery_fee
 FROM fulfillment.shipping_quotes q
 JOIN fulfillment.carrier_accounts a ON a.id = q.carrier_account_id
 WHERE q.order_id = $1 AND q.request_id = $2
@@ -190,17 +192,18 @@ type ListQuotesParams struct {
 }
 
 type ListQuotesRow struct {
-	ID               uuid.UUID
-	CarrierAccountID uuid.UUID
-	AccountName      string
-	CarrierKey       string
-	Status           string
-	Service          string
-	ServiceName      string
-	FeeTotal         pgtype.Int8
-	ExpectedDays     pgtype.Int4
-	ValidUntil       pgtype.Timestamptz
-	ErrorCode        pgtype.Text
+	ID                 uuid.UUID
+	CarrierAccountID   uuid.UUID
+	AccountName        string
+	CarrierKey         string
+	Status             string
+	Service            string
+	ServiceName        string
+	FeeTotal           pgtype.Int8
+	ExpectedDays       pgtype.Int4
+	ValidUntil         pgtype.Timestamptz
+	ErrorCode          pgtype.Text
+	PartialDeliveryFee int64
 }
 
 // Báo phí của một lần (của đơn order_id): ok theo phí tăng dần, rồi pending, rồi lỗi (error, unavailable).
@@ -225,6 +228,7 @@ func (q *Queries) ListQuotes(ctx context.Context, arg ListQuotesParams) ([]ListQ
 			&i.ExpectedDays,
 			&i.ValidUntil,
 			&i.ErrorCode,
+			&i.PartialDeliveryFee,
 		); err != nil {
 			return nil, err
 		}

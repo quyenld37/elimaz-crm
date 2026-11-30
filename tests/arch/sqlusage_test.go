@@ -217,9 +217,11 @@ func viewReadExceptions() map[string][]string {
 		// (cash đã nhập fulfillment: nhập ngược sẽ thành vòng).
 		// Bộ chấm luật tự gửi hãng (Task 581, đề xuất tự gửi 29/11/2026 mục 8): chỉ số, thẻ của khách (K1–K5, K8, K9) và
 		// phiên kiểm kho mở sổ (H2) mà không nhập gói customer, inventory.
+		// Giao một phần (Task 625, QĐ-625-6): cân nặng biến thể cho danh sách món gửi hãng mà không nhập gói catalog.
 		"fulfillment": {
 			"inventory.warehouses_v", "customer.admin_units_v", "cash.shipment_cod_v", "cash.cod_transfers_v",
 			"customer.customers_v", "customer.customer_tags_v", "customer.customer_tag_links_v", "inventory.opening_status_v",
+			"catalog.variants_v",
 		},
 		// inventory đối chiếu đêm đơn vị suất flash sale với trạng thái đợt và dòng đơn (kế hoạch M5 Task 202) mà không
 		// nhập gói promotion, order (promotion, order đã nhập inventory: nhập ngược sẽ thành vòng).

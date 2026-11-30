@@ -215,17 +215,20 @@ func TestCheckConnection(t *testing.T) {
 }
 
 type quoteBody struct {
-	UserID     int64  `json:"user_id"`
-	UserSecret string `json:"user_secret"`
-	Orders     []struct {
-		BaseInfo   map[string]any `json:"base_info"`
-		SenderInfo map[string]any `json:"sender_info"`
-		Fulfil     map[string]any `json:"fulfillment_info"`
-		Deliver    map[string]any `json:"deliver_info"`
-		Parcel     map[string]any `json:"parcel_info"`
-		Vas        map[string]any `json:"vas_info"`
-		OrderID    string         `json:"order_id"`
-	} `json:"orders"`
+	UserID     int64            `json:"user_id"`
+	UserSecret string           `json:"user_secret"`
+	Orders     []quoteBodyOrder `json:"orders"`
+}
+
+// quoteBodyOrder là một đơn trong thân 2.1, 1.2 đã gửi.
+type quoteBodyOrder struct {
+	BaseInfo   map[string]any `json:"base_info"`
+	SenderInfo map[string]any `json:"sender_info"`
+	Fulfil     map[string]any `json:"fulfillment_info"`
+	Deliver    map[string]any `json:"deliver_info"`
+	Parcel     map[string]any `json:"parcel_info"`
+	Vas        map[string]any `json:"vas_info"`
+	OrderID    string         `json:"order_id"`
 }
 
 func lastBody(t *testing.T, e *env, op string) quoteBody {
@@ -289,7 +292,7 @@ func TestQuoteSample(t *testing.T) {
 	if _, sent := o.Fulfil["allow_mutual_check"]; sent {
 		t.Errorf("allow_mutual_check không được gửi (QĐ-618-1): %v", o.Fulfil)
 	}
-	in.Service = "2"
+	in.Service = "3"
 	_, err = e.ad.Quote(ctx(t), e.acc, in)
 	carrierErr(t, "dịch vụ lạ", err, fulfillment.ClassRejected, "spx_service")
 }

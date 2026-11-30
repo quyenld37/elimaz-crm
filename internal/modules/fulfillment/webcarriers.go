@@ -454,6 +454,9 @@ func webOptions(quotes []FeeQuote, names map[uuid.UUID]string, set WebCarrierSet
 		}
 		pref := set.PreferredAccountID != nil && *set.PreferredAccountID == fq.AccountID
 		for _, r := range fq.Results {
+			if r.Express { // hỏa tốc: chỉ trên CRM (QĐ-625-9)
+				continue
+			}
 			all = append(all, ranked{ShipOption{
 				AccountID: fq.AccountID, CarrierKey: fq.CarrierKey, CarrierName: names[fq.AccountID], Service: r.Service,
 				Fee: r.Total, Preferred: pref,

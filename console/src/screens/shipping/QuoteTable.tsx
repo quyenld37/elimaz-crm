@@ -105,6 +105,7 @@ function RowBody({ r, best, now }: { r: PickRow; best: boolean; now: number }) {
     const sub = [
       q.serviceName ?? q.service ?? "",
       q.expectedDays === undefined ? "" : `dự kiến ${String(q.expectedDays)} ngày`,
+      q.partialDeliveryFee === undefined ? "" : `gồm phí giao một phần ${formatMoney(q.partialDeliveryFee)}`,
       best ? "rẻ nhất" : "",
       expired && q.validUntil !== undefined ? `báo phí hết hạn lúc ${shortTime(q.validUntil)}` : "",
     ].filter((x) => x !== "");
