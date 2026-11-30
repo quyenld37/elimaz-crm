@@ -5,6 +5,7 @@
 // nắm, nút ↑ ↓ cho điện thoại; chỉ đổi bản nháp, nút Lưu gửi một lần sắp lại.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { VariantStatus } from "../../api";
+import { DataTable, type DataColumn, type RowDrag } from "../../ui";
 import {
   addOption,
   canRemoveOption,
@@ -128,17 +129,12 @@ function Cell({
       }}
     />
   );
+  if (error === undefined) return input;
   return (
-    <td data-label={label}>
-      {error === undefined ? (
-        input
-      ) : (
-        <span className="v-f">
-          {input}
-          <span className="field-err">{error}</span>
-        </span>
-      )}
-    </td>
+    <span className="v-f">
+      {input}
+      <span className="field-err">{error}</span>
+    </span>
   );
 }
 
@@ -158,144 +154,85 @@ interface RowOrder {
 }
 
 function OrderCell({ name, readOnly, o }: { name: string; readOnly: boolean; o: RowOrder }) {
-  if (readOnly)
-    return (
-      <td data-label="Thứ tự" className="c-ord">
-        <span className="ord">{o.index + 1}</span>
-      </td>
-    );
+  if (readOnly) return <span className="ord">{o.index + 1}</span>;
   const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
     e.preventDefault();
     o.onMove(o.index + (e.key === "ArrowUp" ? -1 : 1), true);
   };
   return (
-    <td data-label="Thứ tự" className="c-ord">
-      <span className="v-ord">
-        <button type="button" className="ibtn v-grip" aria-label={`Kéo để dời ${name}`} onKeyDown={onKey}>
-          ⠿
-        </button>
-        <button
-          type="button"
-          className="ibtn"
-          aria-label={`Đưa ${name} lên`}
-          disabled={o.index === 0}
-          onClick={() => {
-            o.onMove(o.index - 1, false);
-          }}
-        >
-          ↑
-        </button>
-        <button
-          type="button"
-          className="ibtn"
-          aria-label={`Đưa ${name} xuống`}
-          disabled={o.index === o.count - 1}
-          onClick={() => {
-            o.onMove(o.index + 1, false);
-          }}
-        >
-          ↓
-        </button>
-      </span>
-    </td>
+    <span className="v-ord">
+      <button type="button" className="ibtn v-grip" aria-label={`Kéo để dời ${name}`} onKeyDown={onKey}>
+        ⠿
+      </button>
+      <button
+        type="button"
+        className="ibtn"
+        aria-label={`Đưa ${name} lên`}
+        disabled={o.index === 0}
+        onClick={() => {
+          o.onMove(o.index - 1, false);
+        }}
+      >
+        ↑
+      </button>
+      <button
+        type="button"
+        className="ibtn"
+        aria-label={`Đưa ${name} xuống`}
+        disabled={o.index === o.count - 1}
+        onClick={() => {
+          o.onMove(o.index + 1, false);
+        }}
+      >
+        ↓
+      </button>
+    </span>
   );
 }
 
-function Row({
-  row,
-  errors,
-  readOnly,
-  order,
-  onPatch,
-}: {
-  row: VariantRow;
-  errors: RowErrors | undefined;
-  readOnly: boolean;
-  order: RowOrder;
-  onPatch: (p: RowPatch) => void;
-}) {
-  const name = `${row.color} · ${row.size}`;
-  const isNew = row.id === undefined;
-  const cls =
+function rowClassOf(row: VariantRow, hasErrors: boolean, order: RowOrder): string | undefined {
+  return (
     [
-      errors !== undefined ? "is-err" : row.status === "discontinued" ? "is-muted" : "",
+      hasErrors ? "is-err" : row.status === "discontinued" ? "is-muted" : "",
       order.moved ? "is-moved" : "",
       order.dragging ? "is-drag" : "",
     ]
       .filter((c) => c !== "")
-      .join(" ") || undefined;
-  const cell = (
-    label: string,
-    field: "sku" | "barcode" | "price" | "costPrice",
-    extra: { placeholder?: string; numeric?: boolean } = {},
-  ) => (
-    <Cell
-      label={label}
-      name={name}
-      value={row[field]}
-      error={errors?.[field]}
-      readOnly={readOnly}
-      onChange={(v) => {
-        onPatch({ [field]: v });
-      }}
-      {...extra}
-    />
+      .join(" ") || undefined
   );
-  const drop = order.onDrop;
+}
+
+function StatusCell({
+  row,
+  name,
+  readOnly,
+  onPatch,
+}: {
+  row: VariantRow;
+  name: string;
+  readOnly: boolean;
+  onPatch: (p: RowPatch) => void;
+}) {
+  if (row.id === undefined) return <span className="small muted">Mới, chưa lưu</span>;
   return (
-    <tr
-      className={cls}
-      data-key={row.key}
-      draggable={order.locked ? undefined : true}
-      onDragStart={order.locked ? undefined : order.onDragStart}
-      onDragEnd={order.locked ? undefined : order.onDragEnd}
-      onDragOver={
-        drop === null
-          ? undefined
-          : (e) => {
-              e.preventDefault();
-            }
-      }
-      onDrop={
-        drop === null
-          ? undefined
-          : (e) => {
-              e.preventDefault();
-              drop();
-            }
-      }
-    >
-      <OrderCell name={name} readOnly={readOnly} o={order} />
-      <td className="v-name lead">{name}</td>
-      {cell("SKU", "sku")}
-      {cell("Barcode", "barcode", { numeric: true, placeholder: isNew ? "Tự sinh khi lưu" : undefined })}
-      {cell("Giá bán", "price", { numeric: true })}
-      {cell("Giá nhập", "costPrice", { numeric: true, placeholder: "Không bắt buộc" })}
-      <td data-label="Trạng thái">
-        {isNew ? (
-          <span className="small muted">Mới, chưa lưu</span>
-        ) : (
-          <span className="select-wrap">
-            <select
-              aria-label={`Trạng thái của ${name}`}
-              value={row.status}
-              disabled={readOnly}
-              onChange={(e) => {
-                const v = e.target.value;
-                if (v === "active" || v === "discontinued") onPatch({ status: v });
-              }}
-            >
-              {(["active", "discontinued"] as const).map((s) => (
-                <option key={s} value={s}>
-                  {VARIANT_STATUS[s]}
-                </option>
-              ))}
-            </select>
-          </span>
-        )}
-      </td>
-    </tr>
+    <span className="select-wrap">
+      <select
+        aria-label={`Trạng thái của ${name}`}
+        value={row.status}
+        disabled={readOnly}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v === "active" || v === "discontinued") onPatch({ status: v });
+        }}
+      >
+        {(["active", "discontinued"] as const).map((s) => (
+          <option key={s} value={s}>
+            {VARIANT_STATUS[s]}
+          </option>
+        ))}
+      </select>
+    </span>
   );
 }
 
@@ -311,12 +248,14 @@ export function VariantGrid({ draft, errors, readOnly, busy = false, onChange }:
   const [dragging, setDragging] = useState<string | null>(null);
   // Dời bằng phím: React dời nút trong DOM có thể làm mất tiêu điểm; đặt lại vào tay nắm của dòng vừa dời.
   const focusKey = useRef<string | null>(null);
-  const body = useRef<HTMLTableSectionElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const k = focusKey.current;
     if (k === null) return;
     focusKey.current = null;
-    const tr = Array.from(body.current?.rows ?? []).find((r) => r.dataset.key === k);
+    const tr = Array.from(frame.current?.querySelectorAll<HTMLTableRowElement>("tr[data-key]") ?? []).find(
+      (r) => r.dataset.key === k,
+    );
     tr?.querySelector<HTMLButtonElement>(".v-grip")?.focus();
   });
   const moved = new Set(draft.moved ?? []);
@@ -346,6 +285,92 @@ export function VariantGrid({ draft, errors, readOnly, busy = false, onChange }:
             setDragging(null);
           },
   });
+  const indexOf = new Map(draft.rows.map((r, i) => [r.key, i]));
+  const orderFor = (r: VariantRow) => orderOf(r, indexOf.get(r.key) ?? 0);
+  const nameOf = (r: VariantRow) => `${r.color} · ${r.size}`;
+  const field = (
+    r: VariantRow,
+    label: string,
+    key: "sku" | "barcode" | "price" | "costPrice",
+    extra: { placeholder?: string; numeric?: boolean } = {},
+  ) => (
+    <Cell
+      label={label}
+      name={nameOf(r)}
+      value={r[key]}
+      error={errors[r.key]?.[key]}
+      readOnly={readOnly}
+      onChange={(v) => {
+        onChange(setRow(draft, r.key, { [key]: v }));
+      }}
+      {...extra}
+    />
+  );
+  const columns: DataColumn<VariantRow>[] = [
+    {
+      key: "order",
+      header: "Thứ tự",
+      width: "152px",
+      cell: (r) => <OrderCell name={nameOf(r)} readOnly={readOnly} o={orderFor(r)} />,
+    },
+    { key: "name", header: "Biến thể", cell: (r) => <span className="v-name">{nameOf(r)}</span> },
+    { key: "sku", header: "SKU *", width: "190px", cell: (r) => field(r, "SKU", "sku") },
+    {
+      key: "barcode",
+      header: "Barcode",
+      width: "170px",
+      cell: (r) =>
+        field(r, "Barcode", "barcode", {
+          numeric: true,
+          placeholder: r.id === undefined ? "Tự sinh khi lưu" : undefined,
+        }),
+    },
+    { key: "price", header: "Giá bán *", width: "140px", cell: (r) => field(r, "Giá bán", "price", { numeric: true }) },
+    {
+      key: "cost",
+      header: "Giá nhập",
+      width: "140px",
+      cell: (r) => field(r, "Giá nhập", "costPrice", { numeric: true, placeholder: "Không bắt buộc" }),
+    },
+    {
+      key: "status",
+      header: "Trạng thái",
+      width: "150px",
+      cell: (r) => (
+        <StatusCell
+          row={r}
+          name={nameOf(r)}
+          readOnly={readOnly}
+          onPatch={(p) => {
+            onChange(setRow(draft, r.key, p));
+          }}
+        />
+      ),
+    },
+  ];
+  const rowDrag = (r: VariantRow): RowDrag => {
+    const o = orderFor(r);
+    const drop = o.onDrop;
+    return {
+      dataKey: r.key,
+      draggable: o.locked ? undefined : true,
+      onDragStart: o.locked ? undefined : o.onDragStart,
+      onDragEnd: o.locked ? undefined : o.onDragEnd,
+      onDragOver:
+        drop === null
+          ? undefined
+          : (e) => {
+              e.preventDefault();
+            },
+      onDrop:
+        drop === null
+          ? undefined
+          : (e) => {
+              e.preventDefault();
+              drop();
+            },
+    };
+  };
   return (
     <div className="card v-card">
       <div className="row-between">
@@ -359,34 +384,15 @@ export function VariantGrid({ draft, errors, readOnly, busy = false, onChange }:
       {draft.rows.length === 0 ? (
         <p className="muted v-empty">Thêm màu và size để có biến thể.</p>
       ) : (
-        <div className="tbl-frame v-frame">
-          <table className="tbl vtbl">
-            <thead>
-              <tr>
-                <th className="c-ord">Thứ tự</th>
-                <th>Biến thể</th>
-                <th className="c-sku">SKU *</th>
-                <th className="c-bar">Barcode</th>
-                <th className="c-pr">Giá bán *</th>
-                <th className="c-pr">Giá nhập</th>
-                <th className="c-st">Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody ref={body}>
-              {draft.rows.map((r, i) => (
-                <Row
-                  key={r.key}
-                  row={r}
-                  errors={errors[r.key]}
-                  readOnly={readOnly}
-                  order={orderOf(r, i)}
-                  onPatch={(p) => {
-                    onChange(setRow(draft, r.key, p));
-                  }}
-                />
-              ))}
-            </tbody>
-          </table>
+        <div className="vtbl v-frame" ref={frame}>
+          <DataTable
+            caption="Biến thể"
+            columns={columns}
+            rows={draft.rows}
+            rowKey={(r) => r.key}
+            rowClass={(r) => rowClassOf(r, errors[r.key] !== undefined, orderFor(r))}
+            rowDrag={rowDrag}
+          />
         </div>
       )}
       <p className="hint v-hint">

@@ -266,4 +266,34 @@ describe("DataTable: cuộn ảo", () => {
     expect(container.querySelector(".ui-dt-scroll")).not.toBeNull();
     expect(container.querySelector(".ui-dt-scroll-win")).toBeNull();
   });
+
+  it("rowDrag: dòng có data-key, kéo được và nhận sự kiện thả", () => {
+    const onDrop = vi.fn();
+    const two: Row[] = [
+      { id: "a", name: "Mẫu A", price: 1 },
+      { id: "b", name: "Mẫu B", price: 2 },
+    ];
+    render(
+      <DataTable<Row>
+        caption="Kéo"
+        columns={COLS}
+        rows={two}
+        rowKey={(r) => r.id}
+        rowDrag={(r) => ({
+          dataKey: r.id,
+          draggable: true,
+          onDragOver: (e) => {
+            e.preventDefault();
+          },
+          onDrop,
+        })}
+      />,
+    );
+    const tr = screen.getByText("Mẫu B").closest("tr");
+    expect(tr?.getAttribute("data-key")).toBe("b");
+    expect(tr?.getAttribute("draggable")).toBe("true");
+    if (tr === null) throw new Error("không có dòng");
+    fireEvent.drop(tr);
+    expect(onDrop).toHaveBeenCalledTimes(1);
+  });
 });

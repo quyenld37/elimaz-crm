@@ -8,6 +8,7 @@ import { unwrap } from "../../../app/errors";
 import { matchHit } from "../stocktakeRules";
 import { scanLabel } from "./openingRules";
 import { useScanQueue, type ScanItem } from "./useScanQueue";
+import { Button } from "../../../ui";
 
 /** Số dòng "Vừa quét" hiện. */
 const RECENT = 20;
@@ -128,26 +129,24 @@ export function ScanCounter(props: { stocktakeId: string; onSaved: () => void; o
             <span className="small muted">Tổng của mọi người đếm.</span>
           </div>
           <div className="big-acts">
-            <button
-              type="button"
-              className="btn btn-line"
+            <Button
+              variant="secondary"
               aria-label={`Bớt 1 ${lastName}`}
               onClick={() => {
                 q.enqueue(last.code, -1);
               }}
             >
               −1
-            </button>
-            <button
-              type="button"
-              className="btn btn-dark"
+            </Button>
+            <Button
+              variant="primary"
               aria-label={`Thêm 1 ${lastName}`}
               onClick={() => {
                 q.enqueue(last.code, 1);
               }}
             >
               +1
-            </button>
+            </Button>
           </div>
           <p className="hint">
             Quét lại cùng mã để cộng 1. Quét thừa thì bấm −1. Mỗi lần quét gửi ngay một lần cộng; nhiều người đếm cùng
@@ -189,9 +188,9 @@ function ScanError(props: { item: ScanItem; onPick: (sku: string) => void; onClo
   const { item, onPick, onClose } = props;
   const close = (
     <div className="row" style={{ marginTop: 8 }}>
-      <button type="button" className="btn btn-line" onClick={onClose}>
+      <Button variant="secondary" onClick={onClose}>
         Đóng
-      </button>
+      </Button>
     </div>
   );
   if (item.errorCode === "unknown_code") {
@@ -216,15 +215,14 @@ function ScanError(props: { item: ScanItem; onPick: (sku: string) => void; onClo
                 <br />
                 <span className="small muted">{`Người bán ${c.sellerId.slice(-6)}`}</span>
               </div>
-              <button
-                type="button"
-                className="btn btn-line"
+              <Button
+                variant="secondary"
                 onClick={() => {
                   onPick(c.sku);
                 }}
               >
                 {`${item.by < 0 ? "Bớt" : "Cộng"} ${String(Math.abs(item.by))}`}
-              </button>
+              </Button>
             </div>
           ))}
         </div>

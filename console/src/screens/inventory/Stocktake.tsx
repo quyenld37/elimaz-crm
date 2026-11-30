@@ -4,8 +4,8 @@
 // API không có danh sách phiên: máy này nhớ phiên đang mở của từng kho (localStorage) và mỗi phiên có đường dẫn riêng
 // (docs/tasks/task-329.md, Quyết định 1).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useNavigate, useParams } from "react-router";
 import {
   applyStocktake,
   cancelStocktake,
@@ -31,6 +31,7 @@ import { canAt, confirmText, lineKind, matchHit, parseCount, preview, signedDelt
 import { useBarcodeScan, type SaveStatus, type ScanEntry } from "./useBarcodeScan";
 import { WarehouseSelect } from "./WarehouseSelect";
 import "./stocktake.css";
+import { Button, Dialog } from "../../ui";
 
 export const TEXT_NO_COUNT_WAREHOUSE = "Bạn chưa được kiểm kho nào";
 const PERM_COUNT = "inventory.stocktake";
@@ -148,33 +149,35 @@ export function StocktakeStart() {
                 />
               </span>
             </label>
-            <button
-              type="button"
-              className="btn btn-dark btn-wide"
-              style={{ marginTop: 16 }}
-              disabled={start.pending}
-              onClick={() => {
-                const id = wh.id;
-                setBusyAt(null);
-                void start.run({ warehouseId: id }).then((r) => {
-                  if (r.ok) {
-                    remember(r.data);
-                    qc.setQueryData(stocktakeKey(r.data.id), r.data);
-                    void navigate(`/kho/kiem-kho/${r.data.id}`);
-                  } else if (r.error instanceof ApiError && r.error.code === "stocktake_open") {
-                    start.reset();
-                    setBusyAt(id);
-                  }
-                });
-              }}
-            >
-              {`Bắt đầu kiểm ${wh.name}`}
-            </button>
+            <div style={{ marginTop: 16 }}>
+              <Button
+                variant="primary"
+                disabled={start.pending}
+                onClick={() => {
+                  const id = wh.id;
+                  setBusyAt(null);
+                  void start.run({ warehouseId: id }).then((r) => {
+                    if (r.ok) {
+                      remember(r.data);
+                      qc.setQueryData(stocktakeKey(r.data.id), r.data);
+                      void navigate(`/kho/kiem-kho/${r.data.id}`);
+                    } else if (r.error instanceof ApiError && r.error.code === "stocktake_open") {
+                      start.reset();
+                      setBusyAt(id);
+                    }
+                  });
+                }}
+              >
+                {`Bắt đầu kiểm ${wh.name}`}
+              </Button>
+            </div>
             {/* Task 273 (HV01 của docs/mockups/m7): kiểm kho mở sổ là màn riêng, vào từ đây khi có quyền mở sổ kho này. */}
             {canAt(grants ?? [], PERM_OPENING, wh.id) && (
-              <Link className="btn btn-line btn-wide" style={{ marginTop: 8 }} to={`/kho/mo-so?kho=${wh.id}`}>
-                Mở sổ kho này
-              </Link>
+              <div style={{ marginTop: 8 }}>
+                <Button variant="secondary" to={`/kho/mo-so?kho=${wh.id}`}>
+                  Mở sổ kho này
+                </Button>
+              </div>
             )}
             <p className="hint" style={{ marginTop: 8 }}>
               Mỗi kho chỉ có một phiên mở. Trong lúc kiểm vẫn bán và giao hàng bình thường.
@@ -190,13 +193,9 @@ export function StocktakeStart() {
               <b>{`${wh.name} đang có phiên ${open.code}`}</b>
               {` mở lúc ${shortTime(open.createdAt)}. Mọi người cùng đếm vào một phiên.`}
               <div className="row" style={{ marginTop: 8 }}>
-                <button
-                  type="button"
-                  className="btn btn-dark"
-                  onClick={() => void navigate(`/kho/kiem-kho/${open.id}`)}
-                >
+                <Button variant="primary" onClick={() => void navigate(`/kho/kiem-kho/${open.id}`)}>
                   {`Vào phiên ${open.code}`}
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -335,36 +334,12 @@ function Stepper(p: { label: string; value: number; onSet: (n: number) => void; 
   );
 }
 
-/** Hộp thoại theo mockup (.dlg): <dialog> mở bằng showModal, Esc đóng; trên điện thoại là tấm trượt từ đáy. */
+/** Hộp xác nhận bằng Dialog của ui/: Esc, nền, ✕ đóng; tấm trượt từ đáy trên điện thoại. */
 function Confirm(p: { title: string; children: ReactNode; footer: ReactNode; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const close = useRef(p.onClose);
-  useEffect(() => {
-    close.current = p.onClose;
-  });
-  useEffect(() => {
-    const d = ref.current;
-    if (d === null) return;
-    if (!d.open) d.showModal();
-    const onCancel = (e: Event) => {
-      e.preventDefault();
-      close.current();
-    };
-    d.addEventListener("cancel", onCancel);
-    return () => {
-      d.removeEventListener("cancel", onCancel);
-      if (d.open) d.close();
-    };
-  }, []);
   return (
-    <dialog ref={ref} className="dlg" aria-labelledby={titleId}>
-      <div className="dlg-h">
-        <h3 id={titleId}>{p.title}</h3>
-      </div>
-      <div className="dlg-b">{p.children}</div>
-      <div className="dlg-f">{p.footer}</div>
-    </dialog>
+    <Dialog open title={p.title} onClose={p.onClose} footer={p.footer}>
+      {p.children}
+    </Dialog>
   );
 }
 
@@ -393,9 +368,9 @@ export function StocktakeSession() {
             {errorMessage(st.error)}
           </div>
           <div className="row">
-            <Link className="btn btn-line" to="/kho/kiem-kho">
+            <Button variant="secondary" to="/kho/kiem-kho">
               Về Kiểm kho
-            </Link>
+            </Button>
           </div>
         </div>
       )}
@@ -465,9 +440,9 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
           <b>{`Phiên ${st.code} đã hủy. Tồn không đổi.`}</b>
         </div>
         <div className="row">
-          <Link className="btn btn-line" to="/kho/kiem-kho">
+          <Button variant="secondary" to="/kho/kiem-kho">
             Mở phiên mới
-          </Link>
+          </Button>
         </div>
       </div>
     );
@@ -539,18 +514,16 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
           </div>
         )}
         <div className="savebar is-sticky">
-          <button
-            type="button"
-            className="btn btn-line"
+          <Button
+            variant="secondary"
             onClick={() => {
               setMode("count");
             }}
           >
             Đếm tiếp
-          </button>
-          <button
-            type="button"
-            className={canApply ? "btn btn-dark" : "btn"}
+          </Button>
+          <Button
+            variant={canApply ? "primary" : "secondary"}
             disabled={!canApply || st.lines.length === 0}
             onClick={() => {
               apply.reset();
@@ -558,7 +531,7 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
             }}
           >
             Áp dụng…
-          </button>
+          </Button>
         </div>
         {!canApply && (
           <p className="reason" style={{ marginTop: 4 }}>
@@ -573,18 +546,16 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
             }}
             footer={
               <>
-                <button
-                  type="button"
-                  className="btn btn-line"
+                <Button
+                  variant="secondary"
                   onClick={() => {
                     setDialog(null);
                   }}
                 >
                   Quay lại
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-dark"
+                </Button>
+                <Button
+                  variant="primary"
                   disabled={apply.pending}
                   onClick={() => {
                     void apply.run({ id: st.id, version: st.version }).then((r) => {
@@ -599,7 +570,7 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
                   }}
                 >
                   Áp dụng
-                </button>
+                </Button>
               </>
             }
           >
@@ -717,20 +688,18 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
       )}
       <div className="savebar is-sticky">
         {canCount && (
-          <button
-            type="button"
-            className="btn btn-danger"
+          <Button
+            variant="danger"
             onClick={() => {
               cancel.reset();
               setDialog("cancel");
             }}
           >
             Hủy phiên
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          className="btn btn-dark"
+        <Button
+          variant="primary"
           onClick={() => {
             void scan.flush().then(async (ok) => {
               setUnsaved(!ok);
@@ -740,7 +709,7 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
           }}
         >
           Xem chênh lệch
-        </button>
+        </Button>
       </div>
       {dialog === "cancel" && (
         <Confirm
@@ -750,18 +719,16 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
           }}
           footer={
             <>
-              <button
-                type="button"
-                className="btn btn-line"
+              <Button
+                variant="secondary"
                 onClick={() => {
                   setDialog(null);
                 }}
               >
                 Quay lại
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
+              </Button>
+              <Button
+                variant="danger"
                 disabled={cancel.pending}
                 onClick={() => {
                   void cancel.run({ id: st.id, version: st.version }).then((r) => {
@@ -772,7 +739,7 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
                 }}
               >
                 Hủy phiên
-              </button>
+              </Button>
             </>
           }
         >
@@ -869,9 +836,9 @@ function Applied(p: {
         </div>
       )}
       <div className="row">
-        <Link className="btn btn-line" to="/kho/ton">
+        <Button variant="secondary" to="/kho/ton">
           Xem ở Tồn kho
-        </Link>
+        </Button>
       </div>
     </div>
   );

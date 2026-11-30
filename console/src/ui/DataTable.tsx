@@ -2,7 +2,16 @@
 // trạng thái tải / trống / lỗi. Đầu bảng dính khi cuộn; tên dài cắt "…" một dòng; cột số canh phải. Tải lại khi đã có
 // dữ liệu thì giữ bảng cũ, có thanh mảnh chạy trên đầu và khóa mọi thao tác (không ghi chồng).
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type DragEventHandler,
+  type ReactNode,
+} from "react";
 import { ActionMenu, type ActionMenuItem } from "./ActionMenu";
 import { Button } from "./Button";
 import { Checkbox } from "./Choice";
@@ -39,6 +48,15 @@ export interface DataTableMore {
   loading?: boolean;
 }
 
+export interface RowDrag {
+  draggable?: boolean;
+  dataKey?: string;
+  onDragStart?: DragEventHandler<HTMLTableRowElement>;
+  onDragEnd?: DragEventHandler<HTMLTableRowElement>;
+  onDragOver?: DragEventHandler<HTMLTableRowElement>;
+  onDrop?: DragEventHandler<HTMLTableRowElement>;
+}
+
 export interface DataTableProps<T> {
   /** Tên bảng cho trình đọc màn hình. */
   caption: string;
@@ -52,6 +70,8 @@ export interface DataTableProps<T> {
   rowActions?: (row: T) => readonly ActionMenuItem[];
   /** Lớp thêm của dòng (vd. `ui-dt-flash` tô nền dòng vừa đổi); không dùng để đổi bố cục. */
   rowClass?: (row: T) => string | undefined;
+  /** Dòng kéo thả được (vd. đổi thứ tự biến thể): thuộc tính kéo và `data-key` của dòng; không đổi bố cục. */
+  rowDrag?: (row: T) => RowDrag | undefined;
   actionsLabel?: (row: T) => string;
   /** Đang tải lần đầu (chưa có dữ liệu): khung xương đúng số cột. */
   loading?: boolean;
@@ -260,6 +280,12 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
                   key={k}
                   className={[on ? "ui-dt-sel" : "", p.rowClass?.(row) ?? ""].join(" ").trim() || undefined}
                   style={virt ? { height: virt.rowHeight } : undefined}
+                  data-key={p.rowDrag?.(row)?.dataKey}
+                  draggable={p.rowDrag?.(row)?.draggable}
+                  onDragStart={p.rowDrag?.(row)?.onDragStart}
+                  onDragEnd={p.rowDrag?.(row)?.onDragEnd}
+                  onDragOver={p.rowDrag?.(row)?.onDragOver}
+                  onDrop={p.rowDrag?.(row)?.onDrop}
                 >
                   {sel && (
                     <td className="ui-dt-ck">

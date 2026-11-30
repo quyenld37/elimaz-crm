@@ -17,6 +17,7 @@ import {
   recordStocktakeCount,
   searchVariants,
   type OpeningCheckResult,
+  type OpeningMismatch,
   type OpeningStocktake,
   type Warehouse,
 } from "../../../api";
@@ -25,7 +26,7 @@ import { useWriteAction } from "../../../app/idempotency";
 import { queryKey } from "../../../app/queryClient";
 import { shortTime } from "../../../app/time";
 import { fmtInt } from "../../imports/importRules";
-import { Dialog } from "../../../ui";
+import { Button, DataTable, Dialog, type DataColumn } from "../../../ui";
 import { useMeAndWarehouses } from "../Stocktake";
 import { matchHit, canAt } from "../stocktakeRules";
 import { WarehouseSelect } from "../WarehouseSelect";
@@ -134,17 +135,17 @@ export function OpeningStart() {
             Chỉ hiện kho bạn có quyền mở sổ. Chỉ mở sổ được kho chưa có phiếu, tồn hay hàng giữ nào; mỗi kho mở sổ một
             lần.
           </p>
-          <button
-            type="button"
-            className="btn btn-dark btn-wide"
-            style={{ marginTop: 16 }}
-            disabled={create.pending}
-            onClick={() => {
-              void begin();
-            }}
-          >
-            {`Bắt đầu đếm ${wh.name}`}
-          </button>
+          <div style={{ marginTop: 16 }}>
+            <Button
+              variant="primary"
+              disabled={create.pending}
+              onClick={() => {
+                void begin();
+              }}
+            >
+              {`Bắt đầu đếm ${wh.name}`}
+            </Button>
+          </div>
         </div>
       )}
 
@@ -154,9 +155,9 @@ export function OpeningStart() {
             {`Đã tạo phiên · ${whName(warehouses.data, created.warehouseId)} · `}
             <b>{`${fmtInt(created.linesExpected)} mã`}</b> phải đếm.
           </span>
-          <Link className="btn" to={`/kho/mo-so/${created.stocktakeId}`}>
+          <Button variant="secondary" to={`/kho/mo-so/${created.stocktakeId}`}>
             Vào đếm
-          </Link>
+          </Button>
         </div>
       )}
 
@@ -165,9 +166,9 @@ export function OpeningStart() {
           <b>{`${refusedName} đã có phiên mở sổ.`}</b> Mọi người cùng đếm vào một phiên.
           {refusal.existing !== null && (
             <div className="row" style={{ marginTop: 8 }}>
-              <Link className="btn btn-dark" to={`/kho/mo-so/${refusal.existing.stocktakeId}`}>
+              <Button variant="primary" to={`/kho/mo-so/${refusal.existing.stocktakeId}`}>
                 Vào phiên đang đếm
-              </Link>
+              </Button>
             </div>
           )}
         </div>
@@ -181,9 +182,9 @@ export function OpeningStart() {
           </b>{" "}
           <span>{errorMessage(create.error)}</span>
           <div className="row" style={{ marginTop: 8 }}>
-            <Link className="btn btn-line" to="/kho/kiem-kho">
+            <Button variant="secondary" to="/kho/kiem-kho">
               Sang Kiểm kho
-            </Link>
+            </Button>
           </div>
         </div>
       )}
@@ -236,15 +237,14 @@ export function OpeningSession() {
         <div className="box box-err" role="alert">
           <b>{errorMessage(op.error)}</b> {!forbidden && <span>Các lần quét chờ gửi vẫn giữ trên máy.</span>}
           <div className="row" style={{ marginTop: 8 }}>
-            <button
-              type="button"
-              className="btn btn-line"
+            <Button
+              variant="secondary"
               onClick={() => {
                 void op.refetch();
               }}
             >
               Thử lại
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -366,16 +366,15 @@ function ZeroCount(props: { o: OpeningStocktake; left: number; onDone: () => voi
             setCode(e.target.value);
           }}
         />
-        <button
-          type="button"
-          className="btn btn-line"
+        <Button
+          variant="secondary"
           disabled={busy || code.trim() === ""}
           onClick={() => {
             void run();
           }}
         >
           Nhập 0
-        </button>
+        </Button>
       </div>
       {note !== null && (
         <p className={note.ok ? "small ok-text" : "small err-text"} role="status" style={{ marginTop: 8 }}>
@@ -440,16 +439,15 @@ function PostCard(props: { o: OpeningStocktake; name: string; onChanged: () => v
           </div>
         </div>
         <div className="savebar" style={{ marginTop: 16 }}>
-          <button
-            type="button"
-            className="btn btn-dark"
+          <Button
+            variant="primary"
             disabled={!canPost(o) || post.pending}
             onClick={() => {
               setConfirm(true);
             }}
           >
             Đăng mở sổ…
-          </button>
+          </Button>
         </div>
         {reason !== null && (
           <p className="reason" style={{ marginTop: 4 }}>
@@ -477,15 +475,14 @@ function PostCard(props: { o: OpeningStocktake; name: string; onChanged: () => v
             không mở sổ được nữa: hủy phiên mở sổ rồi dùng Kiểm kho thường.
           </span>
           <div className="row" style={{ marginTop: 8 }}>
-            <button
-              type="button"
-              className="btn btn-danger"
+            <Button
+              variant="danger"
               onClick={() => {
                 setCancelAsk(true);
               }}
             >
               Hủy phiên…
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -600,24 +597,23 @@ function AppliedBody(props: { o: OpeningStocktake; name: string }) {
           </div>
         )}
         <div className="row" style={{ marginTop: 8 }}>
-          <button
-            type="button"
-            className="btn btn-line"
+          <Button
+            variant="secondary"
             disabled={busy}
             onClick={() => {
               void check();
             }}
           >
             Kiểm lại
-          </button>
+          </Button>
         </div>
       </div>
       <div className="box box-info">
         <b>Phát hiện đếm sai sau khi đăng?</b> Tạo phiếu điều chỉnh có lý do ở Phiếu kho. Phiên mở sổ không mở lại.
         <div className="row" style={{ marginTop: 8 }}>
-          <Link className="btn btn-line" to="/kho/phieu">
+          <Button variant="secondary" to="/kho/phieu">
             Sang Phiếu kho
-          </Link>
+          </Button>
         </div>
       </div>
     </div>
@@ -629,39 +625,25 @@ function ResultChip({ r }: { r: OpeningCheckResult }) {
   return <span className="chip chip-ok">{r.changedSince ? "Sổ khớp" : "Khớp"}</span>;
 }
 
+const MISMATCH_COLUMNS: readonly DataColumn<OpeningMismatch>[] = [
+  { key: "sku", header: "Mã", cell: (m) => <span className="bold nowrap">{m.sku}</span> },
+  { key: "counted", header: "Đếm", align: "right", cell: (m) => <span className="num">{m.counted}</span> },
+  { key: "ledger", header: "Sổ mở sổ", align: "right", cell: (m) => <span className="num">{m.ledgerOpening}</span> },
+  { key: "onHand", header: "Tồn hiện tại", align: "right", cell: (m) => <span className="num">{m.onHand}</span> },
+];
+
 function CheckBody({ o, r, at }: { o: OpeningStocktake; r: OpeningCheckResult; at: string | null }) {
   if (!r.ok) {
     return (
       <>
-        <div className="tbl-frame" style={{ marginTop: 8 }}>
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Mã</th>
-                <th className="r">Đếm</th>
-                <th className="r">Sổ mở sổ</th>
-                <th className="r">Tồn hiện tại</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.mismatches.map((m) => (
-                <tr key={m.variantId} className="is-err">
-                  <td className="lead">
-                    <span className="bold nowrap">{m.sku}</span>
-                  </td>
-                  <td data-label="Đếm" className="r num">
-                    {m.counted}
-                  </td>
-                  <td data-label="Sổ mở sổ" className="r num">
-                    {m.ledgerOpening}
-                  </td>
-                  <td data-label="Tồn hiện tại" className="r num">
-                    {m.onHand}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div style={{ marginTop: 8 }}>
+          <DataTable
+            caption="Mã lệch ở mốc A"
+            columns={MISMATCH_COLUMNS}
+            rows={r.mismatches}
+            rowKey={(m) => m.variantId}
+            rowClass={() => "is-err"}
+          />
         </div>
         <p className="small" style={{ marginTop: 8 }}>
           Mốc A chưa đạt. Báo người quyết đêm mở trước khi mở bán.

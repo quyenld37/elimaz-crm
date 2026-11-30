@@ -34,7 +34,7 @@ import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { formatMoney } from "../products/productRules";
-import { Dialog } from "../../ui";
+import { Button, DataTable, Dialog, type DataColumn } from "../../ui";
 import { DOCS_PATH, NEW_DOC } from "./DocumentList";
 import { SupplierPicker } from "./SupplierPicker";
 import {
@@ -326,14 +326,9 @@ function NewDocument({ initialKind }: { initialKind: StockDocumentKind }) {
           </div>
         )}
         <div className="savebar is-sticky" style={{ marginTop: 8 }}>
-          <button
-            type="button"
-            className="btn btn-line"
-            disabled={saving || wh === undefined}
-            onClick={() => void save()}
-          >
+          <Button variant="secondary" disabled={saving || wh === undefined} onClick={() => void save()}>
             {saving ? "Đang lưu…" : "Lưu nháp"}
-          </button>
+          </Button>
         </div>
       </div>
     </>
@@ -587,9 +582,9 @@ function Editor({ initial, reload }: { initial: StockDocument; reload: () => Pro
         {conflict && (
           <div className="box box-err row-between" role="alert" style={{ marginTop: 16 }}>
             <span>{errorMessage(new ApiError({ status: 409, code: "version_conflict", details: {} }))}</span>
-            <button type="button" className="btn btn-line" onClick={() => void onReload()}>
+            <Button variant="secondary" onClick={() => void onReload()}>
               Tải lại
-            </button>
+            </Button>
           </div>
         )}
 
@@ -620,29 +615,27 @@ function Editor({ initial, reload }: { initial: StockDocument; reload: () => Pro
         {editable && (
           <>
             <div className="savebar is-sticky" style={{ marginTop: 8 }}>
-              <button
-                type="button"
-                className="btn btn-danger"
+              <Button
+                variant="danger"
                 disabled={busy}
                 onClick={() => {
                   setDialog("cancel");
                 }}
               >
                 Hủy phiếu
-              </button>
-              <button type="button" className="btn btn-line" disabled={busy} onClick={() => void onSave()}>
+              </Button>
+              <Button variant="secondary" disabled={busy} onClick={() => void onSave()}>
                 Lưu nháp
-              </button>
-              <button
-                type="button"
-                className={canPost ? "btn btn-dark" : "btn"}
+              </Button>
+              <Button
+                variant={canPost ? "primary" : "secondary"}
                 disabled={!canPost || busy || lines.length === 0}
                 onClick={() => {
                   setDialog("post");
                 }}
               >
                 Ghi sổ…
-              </button>
+              </Button>
             </div>
             {!canPost && (
               <p className="reason" style={{ textAlign: "right", marginTop: 4 }}>
@@ -663,7 +656,7 @@ function Editor({ initial, reload }: { initial: StockDocument; reload: () => Pro
           title={`Ghi sổ phiếu ${doc.code}?`}
           confirm="Ghi sổ"
           working="Đang ghi sổ…"
-          className="btn btn-dark"
+          variant="primary"
           busy={busy}
           onConfirm={() => void onPost()}
           onClose={() => {
@@ -684,7 +677,7 @@ function Editor({ initial, reload }: { initial: StockDocument; reload: () => Pro
           title={`Hủy phiếu ${doc.code}?`}
           confirm="Hủy phiếu"
           working="Đang hủy…"
-          className="btn btn-danger"
+          variant="danger"
           busy={busy}
           onConfirm={() => void onCancel()}
           onClose={() => {
@@ -703,7 +696,7 @@ function ConfirmDialog(p: {
   title: string;
   confirm: string;
   working: string;
-  className: string;
+  variant: "primary" | "danger";
   busy: boolean;
   onConfirm: () => void;
   onClose: () => void;
@@ -719,12 +712,12 @@ function ConfirmDialog(p: {
       onClose={close}
       footer={
         <>
-          <button type="button" className="btn btn-line" disabled={p.busy} onClick={close}>
+          <Button variant="secondary" disabled={p.busy} onClick={close}>
             Quay lại
-          </button>
-          <button type="button" className={p.className} disabled={p.busy} onClick={p.onConfirm}>
+          </Button>
+          <Button variant={p.variant} disabled={p.busy} onClick={p.onConfirm}>
             {p.busy ? p.working : p.confirm}
-          </button>
+          </Button>
         </>
       }
     >
@@ -814,6 +807,129 @@ function LinesEditor(p: {
     p.onChange(p.lines.map((l) => (l.variantId === variantId ? { ...l, ...patch } : l)));
   };
 
+  const errOf = (l: EditLine): string | null => {
+    const short = p.shortage !== null && p.shortage.variantId === l.variantId ? p.shortage.text : null;
+    return p.errors[l.variantId] ?? short;
+  };
+  const skuOf = (l: EditLine) => infoOf(l.variantId)?.sku ?? "Mã hàng chưa tải được tên";
+  const qtyCell = (l: EditLine) => {
+    if (!p.editable) return <span className="num">{l.qty}</span>;
+    const err = errOf(l);
+    return (
+      <span className="stepper">
+        <button
+          type="button"
+          className="ibtn"
+          aria-label="Bớt 1"
+          onClick={() => {
+            p.onChange(stepQty(p.lines, l.variantId, -1, p.kind));
+          }}
+        >
+          −
+        </button>
+        <input
+          className={err !== null ? "input is-err" : "input"}
+          inputMode="numeric"
+          aria-label="Số lượng"
+          value={l.qty}
+          onChange={(e) => {
+            set(l.variantId, { qty: e.target.value });
+          }}
+        />
+        <button
+          type="button"
+          className="ibtn"
+          aria-label="Thêm 1"
+          onClick={() => {
+            p.onChange(stepQty(p.lines, l.variantId, 1, p.kind));
+          }}
+        >
+          +
+        </button>
+      </span>
+    );
+  };
+  const columns: DataColumn<EditLine>[] = [
+    {
+      key: "sku",
+      header: "Mã hàng",
+      cell: (l) => {
+        const v = infoOf(l.variantId);
+        const err = errOf(l);
+        return (
+          <span className="v-cell">
+            <span className="sku">{skuOf(l)}</span>
+            {v !== undefined && <span className="clamp2">{`${v.productName} · ${v.color} · ${v.size}`}</span>}
+            {err !== null && <span className="field-err">{err}</span>}
+          </span>
+        );
+      },
+    },
+    { key: "qty", header: "Số lượng", cell: qtyCell },
+    ...(isImport
+      ? [
+          {
+            key: "cost",
+            header: "Giá nhập (₫)",
+            cell: (l: EditLine) =>
+              p.editable ? (
+                <input
+                  className="input num"
+                  inputMode="numeric"
+                  aria-label="Giá nhập"
+                  placeholder="Không bắt buộc"
+                  value={l.cost}
+                  onChange={(e) => {
+                    set(l.variantId, { cost: e.target.value });
+                  }}
+                />
+              ) : (
+                <span className="money">{l.cost === "" ? "—" : `${l.cost} ₫`}</span>
+              ),
+          },
+          {
+            key: "amount",
+            header: "Thành tiền",
+            align: "right" as const,
+            cell: (l: EditLine) => {
+              const cost = lineCost(l);
+              return cost === null ? (
+                <span className="muted">—</span>
+              ) : (
+                <span className="money">{formatMoney(cost)}</span>
+              );
+            },
+          },
+        ]
+      : [
+          {
+            key: "available",
+            header: "Có thể bán",
+            align: "right" as const,
+            cell: (l: EditLine) => <span className="num">{availableOf(l.variantId)}</span>,
+          },
+        ]),
+    ...(p.editable
+      ? [
+          {
+            key: "remove",
+            header: <span className="sr">Xóa</span>,
+            cell: (l: EditLine) => (
+              <button
+                type="button"
+                className="ibtn"
+                aria-label={`Xóa dòng ${skuOf(l)}`}
+                onClick={() => {
+                  p.onChange(p.lines.filter((x) => x.variantId !== l.variantId));
+                }}
+              >
+                ×
+              </button>
+            ),
+          },
+        ]
+      : []),
+  ];
   return (
     <>
       {p.editable && (
@@ -825,128 +941,14 @@ function LinesEditor(p: {
         />
       )}
       {p.lines.length > 0 && (
-        <div className="tbl-frame" style={{ marginTop: 16 }}>
-          <table className="tbl ltbl">
-            <thead>
-              <tr>
-                <th>Mã hàng</th>
-                <th className="c-q">Số lượng</th>
-                {isImport ? (
-                  <>
-                    <th className="c-c">Giá nhập (₫)</th>
-                    <th className="r">Thành tiền</th>
-                  </>
-                ) : (
-                  <th className="r">Có thể bán</th>
-                )}
-                {p.editable && (
-                  <th className="c-x">
-                    <span className="sr">Xóa</span>
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {p.lines.map((l) => {
-                const v = infoOf(l.variantId);
-                const short = p.shortage !== null && p.shortage.variantId === l.variantId ? p.shortage.text : null;
-                const err = p.errors[l.variantId] ?? short;
-                const sku = v?.sku ?? "Mã hàng chưa tải được tên";
-                const cost = lineCost(l);
-                return (
-                  <tr key={l.variantId} className={err !== null ? "is-err" : undefined}>
-                    <td className="lead">
-                      <span className="v-cell">
-                        <span className="sku">{sku}</span>
-                        {v !== undefined && (
-                          <span className="clamp2">{`${v.productName} · ${v.color} · ${v.size}`}</span>
-                        )}
-                        {err !== null && <span className="field-err">{err}</span>}
-                      </span>
-                    </td>
-                    <td data-label="Số lượng">
-                      {p.editable ? (
-                        <span className="stepper">
-                          <button
-                            type="button"
-                            className="ibtn"
-                            aria-label="Bớt 1"
-                            onClick={() => {
-                              p.onChange(stepQty(p.lines, l.variantId, -1, p.kind));
-                            }}
-                          >
-                            −
-                          </button>
-                          <input
-                            className={err !== null ? "input is-err" : "input"}
-                            inputMode="numeric"
-                            aria-label="Số lượng"
-                            value={l.qty}
-                            onChange={(e) => {
-                              set(l.variantId, { qty: e.target.value });
-                            }}
-                          />
-                          <button
-                            type="button"
-                            className="ibtn"
-                            aria-label="Thêm 1"
-                            onClick={() => {
-                              p.onChange(stepQty(p.lines, l.variantId, 1, p.kind));
-                            }}
-                          >
-                            +
-                          </button>
-                        </span>
-                      ) : (
-                        <span className="num">{l.qty}</span>
-                      )}
-                    </td>
-                    {isImport ? (
-                      <>
-                        <td data-label="Giá nhập">
-                          {p.editable ? (
-                            <input
-                              className="input num"
-                              inputMode="numeric"
-                              aria-label="Giá nhập"
-                              placeholder="Không bắt buộc"
-                              value={l.cost}
-                              onChange={(e) => {
-                                set(l.variantId, { cost: e.target.value });
-                              }}
-                            />
-                          ) : (
-                            <span className="money">{l.cost === "" ? "—" : `${l.cost} ₫`}</span>
-                          )}
-                        </td>
-                        <td data-label="Thành tiền" className={cost === null ? "r muted" : "r money"}>
-                          {cost === null ? "—" : formatMoney(cost)}
-                        </td>
-                      </>
-                    ) : (
-                      <td data-label="Có thể bán" className="r num">
-                        {availableOf(l.variantId)}
-                      </td>
-                    )}
-                    {p.editable && (
-                      <td className="c-x">
-                        <button
-                          type="button"
-                          className="ibtn"
-                          aria-label={`Xóa dòng ${sku}`}
-                          onClick={() => {
-                            p.onChange(p.lines.filter((x) => x.variantId !== l.variantId));
-                          }}
-                        >
-                          ×
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div style={{ marginTop: 16 }}>
+          <DataTable
+            caption="Dòng hàng của phiếu"
+            columns={columns}
+            rows={p.lines}
+            rowKey={(l) => l.variantId}
+            rowClass={(l) => (errOf(l) !== null ? "is-err" : undefined)}
+          />
         </div>
       )}
       {p.editable && !isImport && (

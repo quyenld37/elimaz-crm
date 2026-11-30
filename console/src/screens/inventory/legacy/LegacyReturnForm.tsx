@@ -3,7 +3,6 @@
 // được / Hỏng), ghi chú ≤ 500 chỉ nằm trong phiếu. Nhập kho = tồn tăng ngay; mỗi kiện một lần (409 → lần nhập cũ).
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Link } from "react-router";
 import {
   createLegacyReturn,
   getLegacyReturn,
@@ -33,6 +32,7 @@ import {
   summary,
   type FormLine,
 } from "./legacyRules";
+import { Button } from "../../../ui";
 
 export const PERM_LEGACY = "inventory.legacy_return.create";
 export const TEXT_NO_LEGACY_WAREHOUSE = "Bạn chưa được nhập hàng hoàn ở kho nào";
@@ -309,16 +309,15 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
 
         <div className="savebar is-sticky" style={{ marginTop: 16 }}>
           <span className="small muted grow">{create.pending ? "Đang nhập… không bấm lại" : summary(lines)}</span>
-          <button
-            type="button"
-            className="btn btn-dark"
+          <Button
+            variant="primary"
             disabled={reason !== null || create.pending}
             onClick={() => {
               void submit();
             }}
           >
             {create.pending ? "Đang nhập…" : "Nhập kho"}
-          </button>
+          </Button>
         </div>
         {reason === TEXT_INCOMPLETE && (
           <p className="reason" style={{ marginTop: 4 }}>
@@ -342,15 +341,14 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
           </span>
           {found !== undefined && (
             <div className="row" style={{ marginTop: 8 }}>
-              <a
-                className="btn btn-line"
-                href={`#kien-${found.id}`}
+              <Button
+                variant="secondary"
                 onClick={() => {
                   onJump(dayKey(found.createdAt), found.id);
                 }}
               >
                 Xem lần nhập cũ
-              </a>
+              </Button>
             </div>
           )}
         </div>
@@ -361,23 +359,22 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
             <b className="ok-text">{`Đã nhập kiện ${result.reference} vào ${warehouses.data?.find((w) => w.id === result.warehouseId)?.name ?? "kho"}.`}</b>{" "}
             {`${String(returnCounts(result).total)} cái, ${String(returnCounts(result).damaged)} hỏng.`}
             <div className="row" style={{ marginTop: 8 }}>
-              <Link className="btn btn-line" to={`/kho/phieu/${result.stockDocumentId}`}>
+              <Button variant="secondary" to={`/kho/phieu/${result.stockDocumentId}`}>
                 Xem phiếu nhập
-              </Link>
+              </Button>
               {result.damageDocumentId !== undefined && (
-                <Link className="btn btn-line" to={`/kho/phieu/${result.damageDocumentId}`}>
+                <Button variant="secondary" to={`/kho/phieu/${result.damageDocumentId}`}>
                   Xem phiếu chuyển hàng lỗi
-                </Link>
+                </Button>
               )}
-              <button
-                type="button"
-                className="btn btn-dark"
+              <Button
+                variant="primary"
                 onClick={() => {
                   setResult(null);
                 }}
               >
                 Nhập kiện khác
-              </button>
+              </Button>
             </div>
           </div>
           <div className="box box-info small">

@@ -28,6 +28,7 @@ import { useWriteAction, type WriteResult } from "../../app/idempotency";
 import { colorChoices, IMAGE_ACCEPT, moveTo, replaceOrder } from "./imageRules";
 import { coverPicture } from "./productRules";
 import type { Replace, UploadItem, Uploads } from "./useUpload";
+import { Button } from "../../ui";
 
 export const TEXT_IMAGE_CONFLICT = "Mẫu đã thay đổi, tải lại.";
 const TEXT_ALREADY_ATTACHED = "Ảnh này đã có trong mẫu. Tải lại trang để thấy.";
@@ -329,9 +330,9 @@ export function ImageManager(props: ImageManagerProps) {
           <p>
             <b>Kéo ảnh vào đây</b> hoặc
           </p>
-          <button type="button" className="btn btn-line" onClick={() => pickAll.current?.click()}>
+          <Button variant="secondary" onClick={() => pickAll.current?.click()}>
             Chọn ảnh từ máy
-          </button>
+          </Button>
           <input
             ref={pickAll}
             type="file"
@@ -425,9 +426,9 @@ export function ImageManager(props: ImageManagerProps) {
                   <div className="img-act">
                     {img.status === "lost" ? (
                       canUpload && (
-                        <button
-                          type="button"
-                          className="btn btn-line grow"
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           onClick={() => {
                             setReplaceTarget(
                               img.color === undefined ? { imageId: img.id } : { imageId: img.id, color: img.color },
@@ -436,7 +437,7 @@ export function ImageManager(props: ImageManagerProps) {
                           }}
                         >
                           Tải lại
-                        </button>
+                        </Button>
                       )
                     ) : (
                       <>
@@ -462,15 +463,15 @@ export function ImageManager(props: ImageManagerProps) {
                         >
                           →
                         </button>
-                        <button
-                          type="button"
-                          className="btn btn-quiet grow"
+                        <Button
+                          variant="text"
+                          size="sm"
                           onClick={() => {
                             void original(img);
                           }}
                         >
                           Ảnh gốc
-                        </button>
+                        </Button>
                       </>
                     )}
                     <button
@@ -493,15 +494,14 @@ export function ImageManager(props: ImageManagerProps) {
       {toast !== null && (
         <div className="toast p-img-toast" role="status">
           <span className="grow">Đã xóa ảnh {toast.n}. Khôi phục được trong 30 ngày.</span>
-          <button
-            type="button"
-            className="btn"
+          <Button
+            variant="secondary"
             onClick={() => {
               undo(toast);
             }}
           >
             Hoàn tác ({toast.left})
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -554,13 +554,13 @@ function UploadRow({ item, onDismiss, onRetry }: { item: UploadItem; onDismiss: 
           <span className="xs muted">{item.name} · không được thêm vào mẫu</span>
         </span>
         {item.retryAttach === true && (
-          <button type="button" className="btn btn-quiet" onClick={onRetry}>
+          <Button variant="text" onClick={onRetry}>
             Gắn lại
-          </button>
+          </Button>
         )}
-        <button type="button" className="btn btn-quiet" onClick={onDismiss}>
+        <Button variant="text" onClick={onDismiss}>
           Bỏ
-        </button>
+        </Button>
       </div>
     );
   const text =

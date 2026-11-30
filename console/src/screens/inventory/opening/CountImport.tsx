@@ -11,6 +11,7 @@ import {
   getStocktakeCountImport,
   type CountImportMode,
   type StocktakeCountImport,
+  type CountImportRowError,
 } from "../../../api";
 import { ApiError, errorMessage, unwrap } from "../../../app/errors";
 import { useAbortOnUnmount, useWriteAction } from "../../../app/idempotency";
@@ -18,6 +19,7 @@ import { queryKey } from "../../../app/queryClient";
 import { POLL_MS, XLSX_TYPE, checkLocalFile, fmtInt } from "../../imports/importRules";
 import { xhrPut } from "../../products/useUpload";
 import { importRowReason } from "./openingRules";
+import { Button, DataTable, type DataColumn } from "../../../ui";
 
 /** Mục đích tệp của số đếm (platform/files: inventory_count_import). */
 export const COUNT_IMPORT_PURPOSE = "inventory_count_import";
@@ -179,16 +181,15 @@ export function CountImport(props: { stocktakeId: string; onDone?: () => void })
         >
           <b>Kéo tệp .xlsx vào đây</b>
           <span className="small muted">hoặc</span>
-          <button
-            type="button"
-            className="btn btn-line"
+          <Button
+            variant="secondary"
             disabled={reading}
             onClick={() => {
               input.current?.click();
             }}
           >
             Chọn tệp
-          </button>
+          </Button>
           <span className="hint">Tối đa 5 MB</span>
           <input
             ref={input}
@@ -241,25 +242,14 @@ export function CountImport(props: { stocktakeId: string; onDone?: () => void })
             )}
           </p>
           {data.errorRows.length > 0 && (
-            <div className="tbl-frame" style={{ marginTop: 8, maxHeight: 320, overflow: "auto" }}>
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>Dòng</th>
-                    <th>Lỗi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.errorRows.map((r) => (
-                    <tr key={`${String(r.row)}-${r.code}`} className="is-err">
-                      <td data-label="Dòng" className="num">
-                        {r.row}
-                      </td>
-                      <td data-label="Lỗi">{importRowReason(r)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div style={{ marginTop: 8, maxHeight: 320, overflow: "auto" }}>
+              <DataTable
+                caption="Dòng lỗi của tệp"
+                columns={ERROR_COLUMNS}
+                rows={data.errorRows}
+                rowKey={(r) => `${String(r.row)}-${r.code}`}
+                rowClass={() => "is-err"}
+              />
             </div>
           )}
           <p className="hint" style={{ marginTop: 8 }}>
@@ -276,6 +266,11 @@ export function CountImport(props: { stocktakeId: string; onDone?: () => void })
     </div>
   );
 }
+
+const ERROR_COLUMNS: readonly DataColumn<CountImportRowError>[] = [
+  { key: "row", header: "Dòng", cell: (r) => <span className="num">{r.row}</span> },
+  { key: "reason", header: "Lỗi", cell: (r) => importRowReason(r) },
+];
 
 function ProblemBox({ problem }: { problem: Problem }) {
   if (problem.kind === "file") {

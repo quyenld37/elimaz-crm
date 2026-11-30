@@ -117,21 +117,6 @@
 .vtbl td .input {
   width: 100%;
 }
-.vtbl .c-ord {
-  width: 152px;
-}
-.vtbl .c-sku {
-  width: 190px;
-}
-.vtbl .c-bar {
-  width: 170px;
-}
-.vtbl .c-pr {
-  width: 140px;
-}
-.vtbl .c-st {
-  width: 150px;
-}
 /* Cột Thứ tự (Task 513; khối <style> của docs/mockups/m5/variant-order.html; .ord như web-carriers.css). */
 .v-ord {
   display: inline-flex;
@@ -146,7 +131,7 @@
 .vtbl tr.is-moved td {
   background: var(--surface);
 }
-.vtbl td.v-name {
+.vtbl .v-name {
   overflow-wrap: anywhere;
 }
 .vtbl .ord {
@@ -178,7 +163,7 @@
   .vtbl td .v-f {
     flex: 0 1 62%;
   }
-  .vtbl td.v-name {
+  .vtbl .v-name {
     font-weight: 700;
     justify-content: flex-start;
   }
@@ -300,11 +285,6 @@
 }
 .toast .grow {
   min-width: 160px;
-}
-.toast .btn {
-  border-color: var(--paper);
-  background: var(--ink);
-  color: var(--paper);
 }
 .p-img-toast {
   position: fixed;
