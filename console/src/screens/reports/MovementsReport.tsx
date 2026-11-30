@@ -1,21 +1,18 @@
 // Tab Xuất nhập tồn của /bao-cao/ton-kho (Task 241, M6-18; mockup docs/m6/mockup/ton-kho.html trạng thái C; BC03).
 // Kỳ (cùng bộ chọn kỳ của các báo cáo khác), kho, đầu mã SKU; bảng đầu kỳ, nhập, nhập trả, xuất bán, xuất khác, kiểm kho /
 // điều chỉnh (có dấu), cuối kỳ. Mọi số do máy chủ tính; màn không tính lại cuối kỳ.
-import { useSearchParams } from "react-router";
 import { getInventoryMovements, type InventoryMovementRow, type InventoryMovements } from "../../api";
 import { unwrap } from "../../app/errors";
-import { ExportButton, ExportNotice } from "./ExportButton";
 import { InventoryFilters, InventoryTabs, TAB_MOVEMENTS, WarehouseScope, useSkuFilter } from "./InventoryFilters";
-import { PeriodPicker } from "./PeriodPicker";
-import { ReportsPage } from "./ReportsLayout";
+import { ReportPeriodPicker, SalesReportPage } from "./SalesReportPage";
 import { PagedReport } from "./PagedReport";
-import { ReloadButton, ReportBanners } from "./ReportBanners";
+import { ReportBanners } from "./ReportBanners";
 import { Notice, type DataColumn } from "../../ui";
 import { count, dayLabel } from "./format";
 import { STOCK_PAGE, inventoryRunApi, inventoryRunFile, parseMovements, useReportWarehouses } from "./inventoryData";
-import { parsePeriod, periodError, vnToday, writePeriod, type Period } from "./period";
 import { useMorePages } from "./useMorePages";
 import { useReport } from "./useReport";
+import { useReportPeriod } from "./useReportPeriod";
 import { useExportRun } from "./useRunNotice";
 
 const SUB = "Nhập, xuất và kiểm kho của từng mã hàng trong một kỳ, từ tồn đầu kỳ tới tồn cuối kỳ.";
@@ -29,10 +26,8 @@ export function signed(n: number): string {
 const short = (iso: string) => dayLabel(iso).slice(0, 5);
 
 export function MovementsReport() {
-  const [sp, setSp] = useSearchParams();
-  const today = vnToday(new Date());
-  const period = parsePeriod(sp, today);
-  const bad = periodError(period, today);
+  const rp = useReportPeriod();
+  const { period, bad } = rp;
   const filter = useSkuFilter();
   const warehouses = useReportWarehouses();
   const names = new Map((warehouses.data ?? []).map((w) => [w.id, w.name]));
@@ -65,12 +60,6 @@ export function MovementsReport() {
   });
   const loading = rep.phase === "loading" && bad === null;
 
-  const onPeriod = (p: Period) => {
-    const next = new URLSearchParams(sp);
-    writePeriod(next, p);
-    setSp(next);
-  };
-
   const columns: readonly DataColumn<InventoryMovementRow>[] = [
     {
       key: "SKU",
@@ -88,27 +77,18 @@ export function MovementsReport() {
   ];
 
   return (
-    <ReportsPage
+    <SalesReportPage
       title="Tồn và xuất nhập tồn"
       tab="ton-kho"
       sub={SUB}
-      actions={
-        <>
-          <ReloadButton rep={rep} disabled={bad !== null} />
-          <ExportButton exp={exp} disabled={loading || bad !== null} />
-        </>
-      }
+      rep={rep}
+      exp={exp}
+      periodBad={bad !== null}
+      salesScope={false}
     >
-      <ExportNotice exp={exp} />
       <WarehouseScope />
       <InventoryTabs tab={TAB_MOVEMENTS} />
-      <PeriodPicker
-        key={`${period.preset}|${period.from}|${period.to}`}
-        value={period}
-        today={today}
-        onChange={onPeriod}
-        disabled={loading}
-      />
+      <ReportPeriodPicker rp={rp} disabled={loading} />
       <InventoryFilters filter={filter} />
 
       {bad === null && <ReportBanners rep={rep} failedHint="Thử kỳ ngắn hơn (ví dụ một tháng), rồi bấm Tải lại." />}
@@ -127,6 +107,6 @@ export function MovementsReport() {
           footnote="Cuối kỳ = Đầu kỳ + Nhập + Nhập trả − Xuất bán − Xuất khác ± Kiểm kho. Xuất khác: phiếu xuất hủy, xuất trả nhà cung cấp, chuyển kho đi."
         />
       )}
-    </ReportsPage>
+    </SalesReportPage>
   );
 }
