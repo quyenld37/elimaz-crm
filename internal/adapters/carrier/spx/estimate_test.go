@@ -57,8 +57,9 @@ func TestEstimateAddressFee(t *testing.T) {
 		t.Errorf("bên nhận: %v %v %v %v %v", m["deliver_state"], m["deliver_city"], m["deliver_district"],
 			m["deliver_post_code"], m["deliver_address_version"])
 	}
-	if _, ok := m["deliver_detail_address"]; ok {
-		t.Error("2.3 không gửi địa chỉ chi tiết mới (không bắt buộc)")
+	if m["deliver_detail_address"] != e.srv.Detail(tracking, "deliver_info", "deliver_detail_address") {
+		t.Errorf("2.3 gửi số nhà người nhận hiện tại của 1.3 (gọi thật 30/11 đòi), không phải số nhà mới: %v",
+			m["deliver_detail_address"])
 	}
 
 	hcm := fulfillment.Address{ProvinceCode: "79", WardCode: "26734"} // trùng tỉnh bên nhận hiện tại

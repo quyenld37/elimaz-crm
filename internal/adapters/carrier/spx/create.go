@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 )
@@ -71,7 +72,7 @@ func (a *Adapter) CreateShipment(ctx context.Context, acc fulfillment.Account, r
 		o.Fulfillment.PickupTime, o.Fulfillment.PickupRangeID = &ts, &id
 	}
 	var d batchData
-	err = a.call(ctx, kindCreate, "/open/api/v1/order/batch_create_order", batch{user: u, Orders: []order{o}}, &d)
+	err = a.call(ctx, kindCreate, "/open/api/v1/order/batch_create_order", createBatch{user: u, Orders: []orderCreate{o}}, &d)
 	switch {
 	case err != nil && errorCode(err) == code(retDuplicateOrder): // 13103 ở cấp lô (một đơn mỗi lô): như trong fail_list
 		return a.existing(ctx, acc, r.Code)
@@ -94,41 +95,61 @@ func (a *Adapter) CreateShipment(ctx context.Context, acc fulfillment.Account, r
 	return fulfillment.CreateResult{}, fmt.Errorf("tạo vận đơn SPX: %w", afterSend(kindCreate, codeBadReply))
 }
 
-// createOrder kiểm (giới hạn, SĐT, mã đơn, địa giới) và dựng đơn của 1.2, không gọi mạng.
-func (*Adapter) createOrder(acc fulfillment.Account, r fulfillment.CreateRequest) (order, user, error) {
+// createOrder kiểm (giới hạn, SĐT, mã đơn, địa giới, trường bắt buộc của 1.2) và dựng đơn của 1.2, không gọi mạng.
+// Tên, địa chỉ chi tiết người gửi, người nhận ("Y" ở 1.2) rỗng → từ chối spx_missing_field.
+func (*Adapter) createOrder(acc fulfillment.Account, r fulfillment.CreateRequest) (orderCreate, user, error) {
 	u, err := userOf(acc)
 	if err != nil {
-		return order{}, user{}, err
+		return orderCreate{}, user{}, err
 	}
-	if len(r.Code) > maxOrderIDLength {
-		return order{}, user{}, rejected(codeOrderID, "mã vận đơn dài quá 32 ký tự")
+	switch {
+	case strings.TrimSpace(r.Code) == "":
+		return orderCreate{}, user{}, missing("mã vận đơn CRM (order_id)")
+	case len(r.Code) > maxOrderIDLength:
+		return orderCreate{}, user{}, rejected(codeOrderID, "mã vận đơn dài quá 32 ký tự")
 	}
-	o, err := newOrder(acc, shipment{
+	base, err := newOrder(acc, shipment{
 		from: r.From, to: r.To, parcel: r.Parcel, cod: r.CODAmount, service: r.Service, options: r.Options,
 	})
 	if err != nil {
-		return order{}, user{}, err
+		return orderCreate{}, user{}, err
 	}
 	sp, err := phone(r.From.Phone, "người gửi")
 	if err != nil {
-		return order{}, user{}, err
+		return orderCreate{}, user{}, err
 	}
 	rp, err := phone(cmp.Or(r.To.Phone, r.ReceiverPhone), "người nhận")
 	if err != nil {
-		return order{}, user{}, err
+		return orderCreate{}, user{}, err
 	}
-	o.OrderID = r.Code
-	o.SenderInfo.Name, o.SenderInfo.Phone, o.SenderInfo.Detail = r.From.Name, sp, r.From.Line
-	o.DeliverInfo.Name, o.DeliverInfo.Phone = cmp.Or(r.To.Name, r.ReceiverName), rp
-	o.DeliverInfo.Detail, o.DeliverInfo.Instruction = cmp.Or(r.To.Line, r.Address), r.Options.Note
-	o.Fulfillment.PaymentRole = paySender
+	sName, sLine := strings.TrimSpace(r.From.Name), strings.TrimSpace(r.From.Line)
+	rName := cmp.Or(strings.TrimSpace(r.To.Name), strings.TrimSpace(r.ReceiverName))
+	rLine := cmp.Or(strings.TrimSpace(r.To.Line), strings.TrimSpace(r.Address))
+	for _, f := range []struct{ v, what string }{
+		{sName, "tên người gửi (sender_name)"},
+		{sLine, "địa chỉ chi tiết người gửi (sender_detail_address)"},
+		{rName, "tên người nhận (deliver_name)"},
+		{rLine, "địa chỉ chi tiết người nhận (deliver_detail_address)"},
+	} {
+		if f.v == "" {
+			return orderCreate{}, user{}, missing(f.what)
+		}
+	}
+	o := orderCreate{
+		OrderID: r.Code, BaseInfo: base.BaseInfo, VasInfo: base.VasInfo,
+		SenderInfo:  createSender{senderInfo: base.SenderInfo, Name: sName, Phone: sp, Detail: sLine},
+		Fulfillment: createFulfillment{fulfillmentInfo: base.Fulfillment, PaymentRole: paySender},
+		DeliverInfo: createDeliver{
+			deliverInfo: base.DeliverInfo, Name: rName, Phone: rp, Detail: rLine, Instruction: r.Options.Note,
+		},
+		ParcelInfo: createParcel{parcelInfo: base.ParcelInfo, ItemName: itemName},
+	}
 	if r.Options.Payer == payerReceiver {
 		o.Fulfillment.PaymentRole = payReceiver
 	}
-	o.ParcelInfo.ItemName = itemName
 	if o.Fulfillment.Partial == 1 {
 		if o.ParcelInfo.Items, err = itemList(r.Items); err != nil {
-			return order{}, user{}, err
+			return orderCreate{}, user{}, err
 		}
 	}
 	return o, u, nil

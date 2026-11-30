@@ -282,9 +282,11 @@ không hiện.
   đơn; (3) gửi 2.3 `/open/api/v1/order/estimate_address_adjustment_fee`: bên gửi nguyên như 1.3 (`sender_state` tên đầy
   đủ, `sender_city`, `sender_district`, mã bưu chính, tọa độ, `sender_detail_address`), bên nhận `deliver_state` theo
   luật tên tỉnh ở mục 1.11, `deliver_city` = phường mới, `deliver_district` = "", `deliver_post_code` = "" (cột "Y"
-  nhưng mô tả "For VN: Optional", QĐ-624-4), `*_address_version = 2`; **không gửi** `deliver_detail_address` (không bắt
-  buộc; số nhà mới không rời CRM trước khi đổi thật), tên, SĐT; (4) trả `estimated_shipping_fee` (phí ship theo địa chỉ
-  mới) và `address_adjustment_fee` (phí đổi địa chỉ), số thực → đồng; thiếu hay âm → bad reply. Các phí thành phần khác
+  nhưng mô tả "For VN: Optional", QĐ-624-4), `*_address_version = 2`, `deliver_detail_address` = số nhà người nhận
+  **hiện tại** đọc từ 1.3 của chính đơn (Task 626: tài liệu ghi không bắt buộc nhưng SPX thật đòi; số nhà mới không
+  rời CRM trước khi đổi thật, không lưu vào bảng ước tính); không gửi tên, SĐT. 1.3 trả thiếu tỉnh, phường, số nhà bên
+  gửi hay số nhà bên nhận → chưa gửi `spx_detail_incomplete`, không gọi 2.3; (4) trả `estimated_shipping_fee` (phí
+  ship theo địa chỉ mới) và `address_adjustment_fee` (phí đổi địa chỉ), số thực → đồng; thiếu hay âm → bad reply. Các phí thành phần khác
   (`basic_shipping_fee`, `cod_service_fee`, `vat_fee`…) không dùng: tài liệu không nói quan hệ cộng (QĐ-624-5).
 - **Theo gọi thật 30/11 (tài liệu không ghi):** tỉnh tên ngắn "Hồ Chí Minh" → 99001 "location [Hồ Chí Minh Phường Sài
   Gòn] not found"; tên đầy đủ "Thành phố Hồ Chí Minh"/"Thành phố Hà Nội" + `*_address_version = 2` → ret_code 0, môi
@@ -392,6 +394,73 @@ Mã lạ → `unknown`. Mã mơ hồ không bị ép sang trạng thái kết th
 - Mẫu: `internal/adapters/carrier/spx/testdata/webhook_*.json` (mẫu của 4.1, dữ liệu giả),
   `internal/adapters/carrier/carriertest/testdata/spx/webhook.json`.
 
+## Trường bắt buộc từng API (Task 626, soát 01/12/2026)
+
+Nguồn: cột "Mandatory (Y/N)" của từng trang API trong `spx-tai-lieu/` (bản chép 30/11). Áp luật VN: "Y (VN)", "For VN:
+Mandatory" là bắt buộc; "Y (TH、ID) N (VN)", "For VN: Optional" thì không; "mandatory only when …" ghi điều kiện.
+`app-id`, `check-sign`, `timestamp`, `random-num` là header của mọi API (chữ ký, mục "Gọi API và chữ ký"), không phải
+trường thân. Luật chung: trường bắt buộc **không** để `omitempty`; dữ liệu CRM thiếu → chặn trước khi gọi với câu
+tiếng Việt (`spx_missing_field`, lớp từ chối); dữ liệu đọc lại từ 1.3 thiếu → chưa gửi `spx_detail_incomplete` (lệnh
+thử lại; tài liệu 1.3: ngay sau khi tạo có thể trả thiếu), câu lỗi nêu tên trường. Máy giả `spxtest` (`required.go`)
+từ chối thiếu, null, chuỗi rỗng, mảng rỗng của đúng các trường này bằng 11001 "<trường> can not be null or empty"
+(như SPX thật); test `TestRequiredFieldsFake`, `TestRequiredFieldsConditional`, `TestRequiredFieldsEnvelope`.
+
+Mọi API có thân (trừ 5.1): `user_id` (integer), `user_secret` (string) "Y" → từ `Credentials` của tài khoản
+(`userOf`); thiếu hay `user_id` không phải số dương → `spx_no_credentials` (auth) trước mạng (`TestCheckConnection`,
+`TestEstimateAddressFeeErrors`, `TestUpdateAddressErrors`…).
+
+| API | Trường "Y" (kiểu tài liệu) | CRM gửi từ đâu | Thiếu → CRM | Test |
+|---|---|---|---|---|
+| 1.1 Get Pickup Timeslot | `service_type` (integer) | dịch vụ của đơn: 1 tiêu chuẩn, 2 hỏa tốc (luôn có) | không thể thiếu (hằng); mã dịch vụ lạ → `spx_service` | `TestInstantCreate` |
+| 1.2 Create Order | `orders` (list, 1 đơn); `base_info.service_type` (integer) | lô một đơn; mã dịch vụ | mã lạ → `spx_service` | `TestCreateWithRef`, `TestInstantCreate` |
+| 1.2 | `sender_state`, `sender_city` (string); `sender_district` "Y (VN)" | tên SPX của tỉnh, phường kho qua tệp địa chỉ 5.1; quận: không gửi, vì `sender_address_version` = 2 (2 cấp, đã gọi thật) | chưa khớp → `address_unmapped` | `TestUnmappedBeforeNetwork` |
+| 1.2 | `sender_name`, `sender_detail_address` (string) | tên kho, dòng địa chỉ kho (`From.Name`, `From.Line`) | rỗng → `spx_missing_field` "thiếu tên người gửi …" | `TestCreateRequiredFields` |
+| 1.2 | `sender_phone`, `deliver_phone` (string; 1800/1900 8 hay 10 số, 0 + 10–11 số, 84 + 11–12 số) | SĐT kho, SĐT người nhận | sai/rỗng → `spx_phone_invalid` | `TestLimitsBeforeNetwork` |
+| 1.2 | `payment_role` (integer) | 1 shop trả, 2 người nhận trả (`Options.Payer`) | luôn có (hằng) | `TestCreateWithRef` |
+| 1.2 | `cod_collection` (integer); `cod_amount` (VN integer) "khi cod_collection = 1" | 1 khi COD > 0 kèm `cod_amount` = COD (int64 đồng); không thì 0, không gửi `cod_amount` | âm, > 20 tr → `spx_cod_limit` | `TestLimitsBeforeNetwork` |
+| 1.2 | `high_value_processing_collection` (integer) | luôn 1 (mục "Tài liệu tự mâu thuẫn") | — | `TestQuoteSample` |
+| 1.2 | `collect_type` (integer); `pickup_time`, `pickup_time_range_id` (integer) "chỉ khi pickup" | 1 khi hãng tới lấy (+ khung của 1.1), 2 drop off (không gửi giờ) | 1.1 hết khung → `spx_no_pickup_slot` | `TestCreateWithRef` |
+| 1.2 | `deliver_state`, `deliver_city` "Y (chỉ khi service_type = 1)"; `deliver_district` "Y (VN)" | tên SPX tỉnh, phường người nhận; luôn gửi (cả hỏa tốc); quận: không, `deliver_address_version` = 2 | chưa khớp → `address_unmapped` | `TestUnmappedBeforeNetwork` |
+| 1.2 | `deliver_name`, `deliver_detail_address` (string) | `To.Name` hay `ReceiverName`; `To.Line` hay `Address` | rỗng → `spx_missing_field` | `TestCreateRequiredFields` |
+| 1.2 | `parcel_weight` (number, kg) | gam của kiện → kg thập phân (`weightKg`) | ≤ 0, > 15 kg → `spx_weight_limit` | `TestLimitsBeforeNetwork` |
+| 1.2 | `parcel_item_name` (string ≤ 256) | hằng "Thời trang" | — | `TestCreateWithRef` |
+| 1.2 | `item_list[]`: `item_name`, `item_weight` (string, g), `item_price` (string), `item_quantity` (integer) — danh sách N | chỉ khi giao một phần: tên, gam, giá, số lượng từng món | món thiếu/sai → `spx_partial_items` | `TestPartialDeliveryRejected` |
+| 1.3 Track Order | (chỉ `user_id`, `user_secret`; `tracking_no_list`, `order_id_list` N) | mã SPX, hay mã vận đơn CRM | cả hai rỗng → `spx_no_tracking`; đọc đơn trước 1.11/2.3 hay tra theo mã CRM với mã rỗng → `spx_no_tracking` | `TestEmptyTrackingBlocked`, `TestTrackEdges` |
+| 1.4 Cancel Order | `tracking_no_list` (list) | `[mã SPX]` | rỗng → `spx_no_tracking` | `TestCancelErrors` |
+| 1.5 Get AWB | `tracking_no_list` (list) | 1–30 mã SPX | 0 hay > 30 → `spx_label_count`; mã rỗng → `spx_no_tracking` | `TestLabelsErrors` |
+| 1.11 Update Order V2 | `order`, `order.tracking_no`; `service_type`, `payment_role`, `high_value_processing_collection`, `collect_type`, `express_insured_value` ("không sửa, gửi giá trị cũ") | đọc lại từ 1.3 của chính đơn | 1.3 thiếu → `spx_detail_incomplete` (nêu trường) | `TestUpdateRequiredFields`, `TestUpdateAddressErrors` |
+| 1.11 | `sender_state`, `sender_city`, `sender_name`, `sender_phone` (9 số), `sender_detail_address` | 1.3; SĐT viết lại 9 số (`phone9`) | 1.3 thiếu → `spx_detail_incomplete`; SĐT sai → `spx_phone_invalid` | `TestUpdateAddressErrors` |
+| 1.11 | `cod_collection`; `cod_amount` "khi cod_collection = 1"; `pickup_time`, `pickup_time_range_id` "chỉ khi pickup" | 1.3 (giờ lấy 0 hay rỗng không gửi) | 1.3 thiếu (giờ lấy 0 khi collect_type 1 coi là thiếu) → `spx_detail_incomplete` | `TestUpdateAddressErrors`, `TestUpdateAddressDropOff` |
+| 1.11 | `deliver_state`, `deliver_city`, `deliver_name`, `deliver_phone` (9 số), `deliver_detail_address`; `deliver_district` "Y for VN" | địa chỉ mới (tên SPX tỉnh, phường; số nhà mới) hay 1.3 khi không đổi; quận không gửi, `*_address_version` = 2 (đã gọi thật) | số nhà mới rỗng → `spx_missing_field`; 1.3 thiếu tên/tỉnh… → `spx_detail_incomplete` | `TestUpdateRequiredFields` |
+| 1.11 | `parcel_weight`, `parcel_item_name` (≤ 64), `parcel_item_quantity`, `express_insured_value` | 1.3 (CRM tạo với "Thời trang", ≤ 64) | 1.3 thiếu → `spx_detail_incomplete` | `TestUpdateRequiredFields` |
+| 1.11 | `item_list[]`: `item_name`; `item_weight` "khi giao một phần"; `item_price` "khi giao một phần và COD" | 1.3 | 1.3 thiếu → `spx_detail_incomplete` | `TestRequiredFieldsConditional` (máy giả); adapter (`complete`) chưa có test riêng cho món |
+| 1.12 Confirm Order | `tracking_no` (string), `operation` (integer 1 hoàn, 2 giao lại) | mã SPX; hằng theo việc | mã rỗng → `spx_no_tracking` | `TestEmptyTrackingBlocked`, `TestRedeliver`, `TestReturnToSender` |
+| 2.1 Check Shipping Fee | `orders`; `service_type`; `sender_state`, `sender_city`, `deliver_state`, `deliver_city`; `*_district` "Y (VN)"; `parcel_weight`; `express_insured_value` "khi high_value = 1"; `cod_amount` "khi cod_collection = 1" | như 1.2 (không gửi tên, SĐT, số nhà: 2.1 ghi N); quận: version 2 | như 1.2 (`address_unmapped`, `spx_weight_limit`, `spx_declared_value_required`…) | `TestQuoteSample`, `TestLimitsBeforeNetwork` |
+| 2.2 Get Order Fee | `tracking_no_list` (list) | `[mã SPX]` của 1.3 vừa đọc | mã rỗng → không gọi 2.2 (phí chưa báo) | `TestTrack` (đường thường; ca mã rỗng không có test riêng: máy giả 1.3 luôn trả mã) |
+| 2.3 Estimate Address Adjustment Fee | `tracking_no`; `sender_state`, `sender_city`, `sender_detail_address`; `deliver_state`, `deliver_city`; `deliver_post_code` "Y" nhưng "For VN: Optional"; `*_district` "For VN: Mandatory" | bên gửi nguyên 1.3; bên nhận tỉnh, phường mới; mã bưu chính "" (VN tùy chọn — chưa kiểm thật ca bỏ hẳn trường); quận: version 2 (đã gọi thật); thêm `deliver_detail_address` = số nhà hiện tại của 1.3 (xem "Khác tài liệu") | mã rỗng → `spx_no_tracking`; 1.3 thiếu → `spx_detail_incomplete`; phường chưa khớp → `address_unmapped` | `TestEstimateAddressFeeDetail`, `TestEstimateAddressFeeErrors` |
+| 3.2 Check Account Credentials | (chỉ `user_id`, `user_secret`) | Credentials | thiếu → `spx_no_credentials` | `TestCheckConnection` |
+| 5.1 Get Address file download link | (không có tham số thân; thân `{}`) | — | — | `TestLocationsDownload` |
+
+Kiểu dữ liệu: số nguyên gửi số JSON (`service_type`, `payment_role`, `collect_type`, `cod_collection`, `cod_amount`
+VN integer, `express_insured_value` VN integer, `item_quantity`, `*_address_version`, `user_id`); `parcel_weight` số
+thập phân (kg); `item_weight`, `item_price` chuỗi; 1.11 gửi lại số của 1.3 nguyên dạng (`json.Number`).
+
+## Khác tài liệu (đã gọi thật)
+
+Chỉ ghi điều đã gọi thật ở môi trường thử; chỗ chưa gọi thật ghi "chưa kiểm thật". Không thêm giả định.
+
+| Ngày | API | Tài liệu nói | Gọi thật ra | CRM làm |
+|---|---|---|---|---|
+| 30/11 | 1.11 | không có `*_address_version` | thiếu → 11001 "sender district can not be null or empty" | luôn gửi `*_address_version` = 2 (Task 624) |
+| 30/11 | 1.11 | `pickup_time` "N", không nói 0 | đơn drop off 1.3 trả 0, gửi lại 0 → 13401 "value '0' must be greater than '0'" | không gửi giờ lấy rỗng hay 0 (Task 624) |
+| 30/11 | 2.3 | `deliver_detail_address` không bắt buộc | thiếu → 11001 "deliver_detail_address can not be null or empty" (vận đơn SPXVN06215428435B); gửi đủ `sender_detail_address`, `deliver_detail_address`, tên tỉnh đầy đủ, version 2 → ret_code 0 | gửi số nhà người nhận hiện tại của 1.3 (Task 626) |
+| 30/11 | 2.3 | ví dụ tỉnh "TP. Hồ Chí Minh" | tên ngắn "Hồ Chí Minh" → 99001 "location [Hồ Chí Minh Phường Sài Gòn] not found"; tên đầy đủ "Thành phố Hồ Chí Minh" → 0 | dùng tên đầy đủ đọc từ 1.3 (Task 624) |
+| 30/11 | 1.2 | hỏa tốc "not support" COD | hỏa tốc COD 630.000 vẫn tạo được | theo tài liệu: chặn hỏa tốc có COD (QĐ-625-1) |
+| 30/11 | 1.12 | không nói trạng thái gọi được | đơn 1001, operation 1 và 2 → 13404 "this order dont have reviewing status ticket" | không chặn trước; 13404 → từ chối (Task 618, 624) |
+| — | 2.3 | `deliver_post_code` "Y", "For VN: Optional" | chưa kiểm thật ca bỏ hẳn trường | gửi chuỗi rỗng |
+| — | 1.2, 2.1 | `*_district` "Y (VN)" | 2.1, 1.2 với version 2 không quận chạy được (30/11); bỏ version → chưa kiểm thật ở 1.2 | luôn gửi version 2, không gửi quận |
+| — | 1.2 | `deliver_state`/`deliver_city` chỉ bắt buộc khi tiêu chuẩn | chưa kiểm thật hỏa tốc thiếu tỉnh nhận | luôn gửi |
+
 ## Tài liệu tự mâu thuẫn (chọn phía an toàn)
 
 | Điểm | Chỗ ghi | Chọn |
@@ -440,7 +509,8 @@ Task 624:
   và `cod_collection` 1. Nhãn có in tiền COD không, cần trường nào khác (vd. ở 1.2) để in? Tới khi trả lời: không sửa
   mã; kho kiểm tiền thu trên trang SPX.
 - 2.3 đòi tên tỉnh đầy đủ ("Thành phố Hồ Chí Minh") trong khi tệp địa chỉ 5.1 chỉ có tên ngắn: có tệp/API trả tên đầy
-  đủ không? 2.3 có nhận `deliver_detail_address` để tính phí chính xác hơn không?
+  đủ không? (Đã rõ 30/11, Task 626: 2.3 **đòi** `deliver_detail_address` dù tài liệu ghi không bắt buộc.) Phí 2.3 có
+  tính theo số nhà không, hay chỉ theo phường (CRM gửi số nhà hiện tại, không phải số nhà mới)?
 - Quan hệ giữa `estimated_shipping_fee`, `basic_shipping_fee`, `address_adjustment_fee` (phí đổi địa chỉ đã gồm trong
   phí ship mới chưa)?
 

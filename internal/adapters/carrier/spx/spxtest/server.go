@@ -382,11 +382,24 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.hang(r)
 		return
 	}
-	if op != OpAddress && !s.userOK(body) && op != OpVerify {
-		envelope(w, retAccountBad, nil)
+	if s.bodyRejected(w, op, body) {
 		return
 	}
 	s.serve(w, r, op, mode, ret, body)
+}
+
+// bodyRejected trả lỗi thân và báo true: thiếu trường bắt buộc → 11001 "<trường> can not be null or empty"
+// (missingField); khóa tài khoản sai (trừ 5.1, 3.2) → 12051.
+func (s *Server) bodyRejected(w http.ResponseWriter, op string, body []byte) bool {
+	if f := missingField(op, body); f != "" {
+		envelopeMsg(w, retParam, f+" can not be null or empty")
+		return true
+	}
+	if op != OpAddress && !s.userOK(body) && op != OpVerify {
+		envelope(w, retAccountBad, nil)
+		return true
+	}
+	return false
 }
 
 func (s *Server) serve(w http.ResponseWriter, r *http.Request, op, mode string, ret int, body []byte) {
@@ -587,11 +600,6 @@ type createIn struct {
 		ParcelInfo struct {
 			Items []itemIn `json:"item_list"`
 		} `json:"parcel_info"`
-		DeliverInfo struct {
-			State string `json:"deliver_state"`
-			City  string `json:"deliver_city"`
-			Phone string `json:"deliver_phone"`
-		} `json:"deliver_info"`
 	} `json:"orders"`
 }
 
@@ -599,8 +607,8 @@ type createIn struct {
 // rồi treo. Trả lời là mẫu CreateOrd với order_id, tracking_no của đơn vừa tạo.
 func (s *Server) create(w http.ResponseWriter, r *http.Request, mode string, ret int, body []byte) {
 	var in createIn
-	if err := json.Unmarshal(body, &in); err != nil || len(in.Orders) != 1 || in.Orders[0].OrderID == "" ||
-		in.Orders[0].DeliverInfo.State == "" || in.Orders[0].DeliverInfo.City == "" || in.Orders[0].DeliverInfo.Phone == "" {
+	// Trường bắt buộc đã kiểm ở missingField; order_id (tài liệu: N) máy giả cần để giữ đơn và trả 13103.
+	if err := json.Unmarshal(body, &in); err != nil || len(in.Orders) != 1 || in.Orders[0].OrderID == "" {
 		envelope(w, retParam, nil)
 		return
 	}
@@ -1010,16 +1018,9 @@ func (s *Server) DropDetail(tracking, group, field string) {
 	}
 }
 
-// updateMandatory là trường bắt buộc (Y) của 1.11 theo nhóm; trường "không được sửa, phải gửi giá trị cũ"
-// (service_type, payment_role, high_value_processing_collection, collect_type, express_insured_value) nằm ở fixed.
+// fixed là các trường "không được sửa, phải gửi giá trị cũ" của 1.11 (service_type, payment_role,
+// high_value_processing_collection, collect_type, express_insured_value); trường bắt buộc kiểm ở missingField.
 var (
-	updateMandatory = map[string][]string{ //nolint:gochecknoglobals // bảng hằng của máy chủ giả
-		"base_info":        {"service_type"},
-		"sender_info":      {"sender_state", "sender_city", "sender_name", "sender_phone", "sender_detail_address"},
-		"fulfillment_info": {"payment_role", "cod_collection", "high_value_processing_collection", "collect_type"},
-		"deliver_info":     {"deliver_state", "deliver_city", "deliver_name", "deliver_phone", "deliver_detail_address"},
-		"parcel_info":      {"parcel_weight", "parcel_item_name", "parcel_item_quantity", "express_insured_value"},
-	}
 	fixed = [][2]string{ //nolint:gochecknoglobals // bảng hằng của máy chủ giả
 		{"base_info", "service_type"},
 		{"fulfillment_info", "payment_role"},
@@ -1035,14 +1036,15 @@ type updateIn struct {
 	Order map[string]json.RawMessage `json:"order"`
 }
 
-// update là 1.11: một đơn theo tracking_no; thiếu trường bắt buộc, SĐT không phải tối đa 9 chữ số, *_district rỗng mà
-// không có *_address_version = 2 → 11001 (gọi thật 30/11: "sender district can not be null or empty"); vận đơn lạ, đổi
+// update là 1.11: một đơn theo tracking_no (thiếu trường bắt buộc, *_district rỗng mà không có *_address_version = 2
+// → 11001 ở missingField; gọi thật 30/11: "sender district can not be null or empty"); SĐT không phải tối đa 9 chữ số
+// → 11001; vận đơn lạ, đổi
 // trường không được sửa, pickup_time hay pickup_time_range_id bằng 0 → 13401 (gọi thật 30/11: "value '0' must be
 // greater than '0'"); đổi địa chỉ giao khi đơn không còn 1001 (đã lấy) → nhóm 2 lỗi trong
 // update_order_result_list (không áp); còn lại áp nhóm giao hàng vào đơn và trả nhóm 2 thành công với diff_field_list.
 func (s *Server) update(w http.ResponseWriter, mode string, body []byte) {
 	tracking, groups, ok := parseUpdate(body)
-	if !ok || !districtOK(groups) {
+	if !ok {
 		envelope(w, retParam, nil)
 		return
 	}
@@ -1067,7 +1069,7 @@ func (s *Server) update(w http.ResponseWriter, mode string, body []byte) {
 	})
 }
 
-// parseUpdate đọc thân 1.11: tracking_no, đủ năm nhóm, đủ trường bắt buộc, SĐT đúng dạng 1.11; sai → false.
+// parseUpdate đọc thân 1.11: tracking_no, đủ năm nhóm, SĐT đúng dạng 1.11; sai → false.
 func parseUpdate(body []byte) (string, map[string]map[string]any, bool) {
 	var in updateIn
 	var tracking string
@@ -1077,7 +1079,7 @@ func parseUpdate(body []byte) (string, map[string]map[string]any, bool) {
 	groups := map[string]map[string]any{}
 	for _, g := range detailGroups {
 		var m map[string]any
-		if json.Unmarshal(in.Order[g], &m) != nil || m == nil || !hasAll(m, updateMandatory[g]) {
+		if json.Unmarshal(in.Order[g], &m) != nil || m == nil {
 			return "", nil, false
 		}
 		groups[g] = m
@@ -1085,19 +1087,6 @@ func parseUpdate(body []byte) (string, map[string]map[string]any, bool) {
 	sp, _ := groups["sender_info"]["sender_phone"].(string)
 	dp, _ := groups["deliver_info"]["deliver_phone"].(string)
 	return tracking, groups, phone9OK(sp) && phone9OK(dp)
-}
-
-// districtOK: mỗi bên (sender, deliver) có *_district khác rỗng, hoặc *_address_version = 2 (địa chỉ 2 cấp không có
-// quận). SPX thật coi thiếu version là địa chỉ 3 cấp và đòi quận.
-func districtOK(groups map[string]map[string]any) bool {
-	for _, side := range []string{"sender", "deliver"} {
-		m := groups[side+"_info"]
-		d, _ := m[side+"_district"].(string)
-		if v, _ := m[side+"_address_version"].(float64); strings.TrimSpace(d) == "" && v != 2 {
-			return false
-		}
-	}
-	return true
 }
 
 // zeroPickup: thân 1.11 có pickup_time hay pickup_time_range_id bằng 0 (SPX thật từ chối; đơn drop off phải bỏ trường).
@@ -1108,15 +1097,6 @@ func zeroPickup(f map[string]any) bool {
 		}
 	}
 	return false
-}
-
-func hasAll(m map[string]any, fields []string) bool {
-	for _, f := range fields {
-		if _, ok := m[f]; !ok {
-			return false
-		}
-	}
-	return true
 }
 
 // changesFixed: thân 1.11 đổi một trường "không được sửa, phải gửi giá trị cũ" so với đơn đã lưu.
@@ -1156,19 +1136,13 @@ func phone9OK(p string) bool {
 	return true
 }
 
-// addressFeeIn là thân 2.3 (phẳng; *_address_version tùy chọn).
+// addressFeeIn là thân 2.3 (phẳng); trường bắt buộc đã kiểm ở missingField.
 type addressFeeIn struct {
-	TrackingNo     string   `json:"tracking_no"`
-	SenderState    *string  `json:"sender_state"`
-	SenderCity     *string  `json:"sender_city"`
-	SenderDistrict string   `json:"sender_district"`
-	SenderDetail   *string  `json:"sender_detail_address"`
-	DeliverState   *string  `json:"deliver_state"`
-	DeliverCity    *string  `json:"deliver_city"`
-	DeliverDist    string   `json:"deliver_district"`
-	DeliverPost    *string  `json:"deliver_post_code"`
-	SenderVersion  *float64 `json:"sender_address_version"`
-	DeliverVersion *float64 `json:"deliver_address_version"`
+	TrackingNo   string `json:"tracking_no"`
+	SenderState  string `json:"sender_state"`
+	SenderCity   string `json:"sender_city"`
+	DeliverState string `json:"deliver_state"`
+	DeliverCity  string `json:"deliver_city"`
 }
 
 // SetAddressFee đặt phí 2.3 trả cho vận đơn tracking (mặc định ship 30 000, đổi địa chỉ 0 như môi trường thử).
@@ -1176,15 +1150,12 @@ func (s *Server) SetAddressFee(tracking string, shipping, adjust float64) {
 	s.mutate(tracking, func(p *parcel) { p.addrFee = &[2]float64{shipping, adjust} })
 }
 
-// addressFee là 2.3: thiếu trường bắt buộc (Y: tỉnh, phường, địa chỉ chi tiết bên gửi; tỉnh, phường, mã bưu chính bên
-// nhận), quận rỗng mà không có *_address_version = 2 → 11001; tỉnh không phải tên đầy đủ SPX lưu → 99001 "location
+// addressFee là 2.3: thiếu trường bắt buộc (tỉnh, phường, địa chỉ chi tiết hai bên; quận khi không có
+// *_address_version = 2) → 11001 ở missingField; tỉnh không phải tên đầy đủ SPX lưu → 99001 "location
 // [<tỉnh> <phường>] not found" (gọi thật 30/11); vận đơn lạ → 13251; còn lại ret 0 với các phí.
 func (s *Server) addressFee(w http.ResponseWriter, body []byte) {
 	var in addressFeeIn
-	if json.Unmarshal(body, &in) != nil || in.TrackingNo == "" || in.SenderState == nil || in.SenderCity == nil ||
-		in.SenderDetail == nil || in.DeliverState == nil || in.DeliverCity == nil || in.DeliverPost == nil ||
-		(strings.TrimSpace(in.SenderDistrict) == "" && (in.SenderVersion == nil || *in.SenderVersion != 2)) ||
-		(strings.TrimSpace(in.DeliverDist) == "" && (in.DeliverVersion == nil || *in.DeliverVersion != 2)) {
+	if json.Unmarshal(body, &in) != nil {
 		envelope(w, retParam, nil)
 		return
 	}
@@ -1196,10 +1167,10 @@ func (s *Server) addressFee(w http.ResponseWriter, body []byte) {
 		}
 		return false
 	}
-	if !full(*in.SenderState) || !full(*in.DeliverState) {
-		bad, city := *in.DeliverState, *in.DeliverCity
-		if !full(*in.SenderState) {
-			bad, city = *in.SenderState, *in.SenderCity
+	if !full(in.SenderState) || !full(in.DeliverState) {
+		bad, city := in.DeliverState, in.DeliverCity
+		if !full(in.SenderState) {
+			bad, city = in.SenderState, in.SenderCity
 		}
 		envelopeMsg(w, retLocation, "location ["+bad+" "+city+"] not found")
 		return

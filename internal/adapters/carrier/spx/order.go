@@ -83,27 +83,21 @@ type baseInfo struct {
 	ServiceType int `json:"service_type"`
 }
 
+// Các nhóm chung của 2.1 và 1.2 (chỉ trường 2.1 có). Trường chỉ 1.2 có (tên, SĐT, địa chỉ chi tiết, payment_role,
+// parcel_item_name, item_list) nằm ở thân riêng của 1.2 (orderCreate), không omitempty khi tài liệu ghi "Y" (Task 626).
 type senderInfo struct {
 	State   string `json:"sender_state"`
 	City    string `json:"sender_city"`
-	Name    string `json:"sender_name,omitempty"`
-	Phone   string `json:"sender_phone,omitempty"`
-	Detail  string `json:"sender_detail_address,omitempty"`
 	Version int    `json:"sender_address_version"`
 }
 
 type deliverInfo struct {
-	State       string `json:"deliver_state"`
-	City        string `json:"deliver_city"`
-	Name        string `json:"deliver_name,omitempty"`
-	Phone       string `json:"deliver_phone,omitempty"`
-	Detail      string `json:"deliver_detail_address,omitempty"`
-	Instruction string `json:"deliver_instruction,omitempty"`
-	Version     int    `json:"deliver_address_version"`
+	State   string `json:"deliver_state"`
+	City    string `json:"deliver_city"`
+	Version int    `json:"deliver_address_version"`
 }
 
 type fulfillmentInfo struct {
-	PaymentRole   int    `json:"payment_role,omitempty"`
 	CODCollection int    `json:"cod_collection"`
 	CODAmount     int64  `json:"cod_amount,omitempty"`
 	HighValue     int    `json:"high_value_processing_collection"`
@@ -119,10 +113,8 @@ type parcelInfo struct {
 	Length       int         `json:"parcel_length,omitempty"`
 	Width        int         `json:"parcel_width,omitempty"`
 	Height       int         `json:"parcel_height,omitempty"`
-	ItemName     string      `json:"parcel_item_name,omitempty"`
 	ItemQuantity int         `json:"parcel_item_quantity,omitempty"`
 	InsuredValue int64       `json:"express_insured_value"`
-	Items        []itemOut   `json:"item_list,omitempty"`
 }
 
 // itemOut là một món của parcel_info.item_list (1.2): gam và giá là chuỗi theo tài liệu; item_id, item_picture không
@@ -139,9 +131,8 @@ type vasInfo struct {
 	CollectFeeAmount int64    `json:"collect_fee_amount"`
 }
 
-// order là một đơn của lô 2.1, 1.2 (OrderID rỗng khi báo phí).
+// order là một đơn của lô 2.1 (và phần chung của đơn 1.2, orderCreate).
 type order struct {
-	OrderID     string          `json:"order_id,omitempty"`
 	BaseInfo    baseInfo        `json:"base_info"`
 	SenderInfo  senderInfo      `json:"sender_info"`
 	Fulfillment fulfillmentInfo `json:"fulfillment_info"`
@@ -150,10 +141,54 @@ type order struct {
 	VasInfo     *vasInfo        `json:"vas_info,omitempty"`
 }
 
-// batch là thân của API lô (2.1, 1.2): khóa tài khoản và một đơn.
+// batch là thân của 2.1: khóa tài khoản và một đơn.
 type batch struct {
 	user
 	Orders []order `json:"orders"`
+}
+
+// Nhóm của 1.2: nhóm chung nhúng vào, thêm trường chỉ 1.2 có. Trường tài liệu ghi "Y" không omitempty (thiếu → SPX
+// 11001); createOrder chặn trước khi rỗng.
+type (
+	createSender struct {
+		senderInfo
+		Name   string `json:"sender_name"`
+		Phone  string `json:"sender_phone"`
+		Detail string `json:"sender_detail_address"`
+	}
+	createDeliver struct {
+		deliverInfo
+		Name        string `json:"deliver_name"`
+		Phone       string `json:"deliver_phone"`
+		Detail      string `json:"deliver_detail_address"`
+		Instruction string `json:"deliver_instruction,omitempty"` // N
+	}
+	createFulfillment struct {
+		fulfillmentInfo
+		PaymentRole int `json:"payment_role"`
+	}
+	createParcel struct {
+		parcelInfo
+		ItemName string    `json:"parcel_item_name"`
+		Items    []itemOut `json:"item_list,omitempty"` // N; chỉ gửi khi giao một phần (Task 625)
+	}
+)
+
+// orderCreate là một đơn của lô 1.2. order_id (tài liệu: N) luôn gửi: CRM tra lại vận đơn theo mã này (13103, quá giờ).
+type orderCreate struct {
+	OrderID     string            `json:"order_id"`
+	BaseInfo    baseInfo          `json:"base_info"`
+	SenderInfo  createSender      `json:"sender_info"`
+	Fulfillment createFulfillment `json:"fulfillment_info"`
+	DeliverInfo createDeliver     `json:"deliver_info"`
+	ParcelInfo  createParcel      `json:"parcel_info"`
+	VasInfo     *vasInfo          `json:"vas_info,omitempty"`
+}
+
+// createBatch là thân của 1.2: khóa tài khoản và một đơn.
+type createBatch struct {
+	user
+	Orders []orderCreate `json:"orders"`
 }
 
 // shipment là dữ liệu chung của báo phí và tạo vận đơn.

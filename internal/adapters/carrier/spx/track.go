@@ -162,10 +162,13 @@ type feeData struct {
 }
 
 // actualFee đọc phí thực tế và phí hoàn (fee_info.actual_shipping_fee, fee_info.return_shipping_fee của 2.2
-// batch_get_asf) của vận đơn tracking, làm tròn về đồng. Phí là phần phụ của lần tra hành trình: 2.2 lỗi, không có
-// dòng cho mã → cả hai nil; phí 0 (hãng chưa tính; phí hoàn chỉ có khi hàng đã hoàn) hay không đọc được → nil (chưa
+// batch_get_asf) của vận đơn tracking (rỗng → không gọi), làm tròn về đồng. Phí là phần phụ của lần tra hành trình:
+// 2.2 lỗi, không có dòng cho mã → cả hai nil; phí 0 (hãng chưa tính; phí hoàn chỉ có khi hàng đã hoàn) hay không đọc được → nil (chưa
 // báo; lần tra sau đọc lại), không làm hỏng hành trình.
 func (a *Adapter) actualFee(ctx context.Context, u user, tracking string) (fee, returnFee *int64) {
+	if tracking == "" { // tracking_no_list "Y": 1.3 chưa có mã SPX → chưa báo phí, không gọi 2.2
+		return nil, nil
+	}
 	var d feeData
 	if err := a.call(ctx, kindRead, "/open/api/v1/order/batch_get_asf", trackingBody{user: u, TrackingNos: []string{tracking}}, &d); err != nil {
 		return nil, nil

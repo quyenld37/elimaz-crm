@@ -193,7 +193,8 @@ type updateData struct {
 // giữ 3001; SĐT trước khi giao hay khi tạm giữ), không đổi gì → UpdateDone không gọi 1.11 (flowchart: tối đa 3 lần
 // sửa); rồi gửi 1.11 với mọi trường lấy từ 1.3, chỉ thay phần giao hàng (SĐT dạng 9 số của 1.11). Nhóm giao hàng
 // (update_info_type 2) lỗi trong update_order_result_list → UpdateRejected; không lỗi → UpdateDone (nhãn cần in lại).
-// Lỗi: 1.3 lỗi, thiếu dữ liệu → chưa gửi; ret_code 13401, 13402… → từ chối; quá giờ sau khi gửi 1.11 → không rõ.
+// Lỗi: số nhà mới rỗng → từ chối spx_missing_field trước mạng; 1.3 lỗi, thiếu dữ liệu → chưa gửi; ret_code 13401,
+// 13402… → từ chối; quá giờ sau khi gửi 1.11 → không rõ.
 func (a *Adapter) UpdateAddress(ctx context.Context, acc fulfillment.Account, trackingCode string, to fulfillment.Address) (fulfillment.UpdateResult, error) {
 	u, err := userOf(acc)
 	if err != nil {
@@ -202,6 +203,9 @@ func (a *Adapter) UpdateAddress(ctx context.Context, acc fulfillment.Account, tr
 	state, city, err := mapPlace(acc, to)
 	if err != nil {
 		return "", fmt.Errorf("sửa địa chỉ SPX: %w", err)
+	}
+	if strings.TrimSpace(to.Line) == "" { // deliver_detail_address "Y": nơi nhận mới phải có số nhà, đường
+		return "", fmt.Errorf("sửa địa chỉ SPX: %w", missing("địa chỉ chi tiết nơi nhận mới (deliver_detail_address)"))
 	}
 	newPhone := "" // địa chỉ mới không có SĐT → giữ SĐT cũ
 	if strings.TrimSpace(string(to.Phone)) != "" {
@@ -241,13 +245,16 @@ func wrapUpdate(err error) error {
 // Info Type") → từ chối.
 func updatedOrder(cur orderDetail, state, city, newPhone string, to fulfillment.Address) (updateOrder, bool, error) {
 	d := cur.DeliverInfo
-	line, name := strings.TrimSpace(to.Line), cmp.Or(strings.TrimSpace(to.Name), d.Name)
+	line, name := strings.TrimSpace(to.Line), cmp.Or(strings.TrimSpace(to.Name), strings.TrimSpace(d.Name))
 	addrChanged := !sameState(d.State, state) || strings.TrimSpace(d.City) != city || // 1.3 trả tên tỉnh đầy đủ
 		strings.TrimSpace(d.Detail) != line
 	nameChanged := strings.TrimSpace(d.Name) != name
 	oldPhone, oldErr := phone9(logging.Phone(d.Phone), "người nhận")
 	if newPhone == "" {
-		if oldErr != nil {
+		switch {
+		case strings.TrimSpace(d.Phone) == "": // 1.3 chưa trả SĐT người nhận: chưa gửi, không phải SĐT sai
+			return updateOrder{}, false, incomplete("deliver_phone")
+		case oldErr != nil:
 			return updateOrder{}, false, oldErr
 		}
 		newPhone = oldPhone
@@ -267,20 +274,12 @@ func updatedOrder(cur orderDetail, state, city, newPhone string, to fulfillment.
 		return updateOrder{}, false, rejected(codeAfterPickup,
 			"SPX chỉ cho sửa tên người nhận trước khi lấy hàng hoặc khi đơn đang tạm giữ")
 	}
-	if err := complete(cur); err != nil {
-		return updateOrder{}, false, err
-	}
-	sp, err := phone9(logging.Phone(cur.SenderInfo.Phone), "người gửi")
-	if err != nil {
-		return updateOrder{}, false, err
-	}
 	o := updateOrder{
 		TrackingNo: cur.TrackingNo, OrderID: cur.OrderID, BaseInfo: cur.BaseInfo,
 		SenderInfo:  updateSender{detailSender: cur.SenderInfo, Version: addressVersion},
 		Fulfillment: sendFulfillment(cur.Fulfillment),
 		DeliverInfo: updateDeliver{detailDeliver: d, Version: addressVersion}, ParcelInfo: cur.ParcelInfo,
 	}
-	o.SenderInfo.Phone = sp
 	if o.ParcelInfo.Items == nil {
 		o.ParcelInfo.Items = []detailItem{}
 	}
@@ -292,28 +291,80 @@ func updatedOrder(cur orderDetail, state, city, newPhone string, to fulfillment.
 		o.DeliverInfo.District, o.DeliverInfo.PostCode, o.DeliverInfo.Longitude, o.DeliverInfo.Latitude = "", "", "", ""
 	}
 	o.DeliverInfo.Name, o.DeliverInfo.Phone = name, newPhone
+	final := cur
+	final.DeliverInfo = o.DeliverInfo.detailDeliver
+	if err := complete(final); err != nil { // trước phone9: 1.3 thiếu SĐT gửi là chưa gửi, không phải SĐT sai
+		return updateOrder{}, false, err
+	}
+	sp, err := phone9(logging.Phone(cur.SenderInfo.Phone), "người gửi")
+	if err != nil {
+		return updateOrder{}, false, err
+	}
+	o.SenderInfo.Phone = sp
 	return o, true, nil
 }
 
-// complete kiểm 1.3 trả đủ trường bắt buộc của 1.11 (tài liệu 1.3: ngay sau khi tạo có thể trả thiếu): thiếu → chưa
-// gửi (spx_detail_incomplete), không bao giờ gửi giá trị rỗng làm SPX ghi đè 0 (COD, bảo hiểm).
+// complete kiểm đơn o sắp gửi ở 1.11 (1.3 của đơn, phần giao hàng đã thay) có đủ trường tài liệu 1.11 ghi "Y", kể cả
+// "mandatory only when …" (bảng ở docs/carriers/spx.md; tài liệu 1.3: ngay sau khi tạo có thể trả thiếu): thiếu →
+// chưa gửi (spx_detail_incomplete, câu nêu tên trường), không bao giờ gửi giá trị rỗng làm SPX ghi đè 0 (COD, bảo
+// hiểm). SĐT rỗng là thiếu; dạng SĐT kiểm riêng ở phone9. Giờ lấy "0" coi là thiếu (sendFulfillment bỏ, SPX đòi khi hãng tới lấy).
 func complete(o orderDetail) error {
-	f, p := o.Fulfillment, o.ParcelInfo
-	missing := o.TrackingNo == "" || o.BaseInfo.ServiceType == "" || f.PaymentRole == "" || f.CODCollection == "" ||
-		f.HighValue == "" || f.CollectType == "" || p.Weight == "" || p.ItemName == "" || p.ItemQuantity == "" ||
-		o.SenderInfo.State == "" || o.SenderInfo.City == "" || o.SenderInfo.Name == "" || o.SenderInfo.Detail == "" ||
-		(f.CODCollection.String() != "0" && f.CODAmount == "") ||
-		(f.HighValue.String() != "0" && p.InsuredValue == "") ||
-		(f.CollectType.String() == "1" && (f.PickupTime == "" || f.PickupRangeID == "")) // hãng tới lấy: giờ lấy bắt buộc
-	if missing {
-		return notSent(codeIncomplete)
+	f, p, s, d := o.Fulfillment, o.ParcelInfo, o.SenderInfo, o.DeliverInfo
+	has := func(v string) bool { return strings.TrimSpace(v) != "" }
+	set := func(n json.Number) bool { v := strings.TrimSpace(n.String()); return v != "" && v != "0" }
+	cod, pickup, partial := f.CODCollection.String() == "1", f.CollectType.String() == "1", f.Partial.String() == "1"
+	checks := []struct {
+		ok    bool
+		field string
+	}{
+		{has(o.TrackingNo), "tracking_no"},
+		{has(o.BaseInfo.ServiceType.String()), "service_type"},
+		{has(s.State), "sender_state"},
+		{has(s.City), "sender_city"},
+		{has(s.Name), "sender_name"},
+		{has(s.Phone), "sender_phone"},
+		{has(s.Detail), "sender_detail_address"},
+		{has(f.PaymentRole.String()), "payment_role"},
+		{has(f.CODCollection.String()), "cod_collection"},
+		{!cod || has(f.CODAmount.String()), "cod_amount"},
+		{has(f.HighValue.String()), "high_value_processing_collection"},
+		{has(f.CollectType.String()), "collect_type"},
+		{!pickup || set(f.PickupTime), "pickup_time"},
+		{!pickup || set(f.PickupRangeID), "pickup_time_range_id"},
+		{has(d.State), "deliver_state"},
+		{has(d.City), "deliver_city"},
+		{has(d.Name), "deliver_name"},
+		{has(d.Phone), "deliver_phone"},
+		{has(d.Detail), "deliver_detail_address"},
+		{has(p.Weight.String()), "parcel_weight"},
+		{has(p.ItemName), "parcel_item_name"},
+		{has(p.ItemQuantity.String()), "parcel_item_quantity"},
+		{has(p.InsuredValue.String()), "express_insured_value"},
+	}
+	for _, it := range p.Items {
+		checks = append(checks, []struct {
+			ok    bool
+			field string
+		}{
+			{has(it.Name), "item_name"},
+			{!partial || has(it.Weight), "item_weight"},
+			{!partial || !cod || has(it.Price), "item_price"},
+		}...)
+	}
+	for _, c := range checks {
+		if !c.ok {
+			return incomplete(c.field)
+		}
 	}
 	return nil
 }
 
-// detail đọc đủ đơn của vận đơn tracking bằng 1.3 (tracking_no_list). fail_list 13251 → từ chối (SPX không có vận
+// detail đọc đủ đơn của vận đơn tracking bằng 1.3 (tracking_no_list); mã rỗng → từ chối trước mạng. fail_list 13251 → từ chối (SPX không có vận
 // đơn này); trả lời không có đơn đó → chưa gửi.
 func (a *Adapter) detail(ctx context.Context, u user, tracking string) (orderDetail, error) {
+	if strings.TrimSpace(tracking) == "" { // tracking_no_list là khóa tra duy nhất ở đây
+		return orderDetail{}, rejected(codeNoTracking, "thiếu mã vận đơn SPX")
+	}
 	var d detailData
 	if err := a.call(ctx, kindRead, "/open/api/v1/order/batch_search_order",
 		trackingSearchBody{user: u, TrackingNos: []string{tracking}}, &d); err != nil {

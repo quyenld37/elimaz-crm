@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 )
@@ -78,8 +79,12 @@ type searchData struct {
 // LookupByCode tra 1.3 batch_search_order theo order_id_list = [code] (mã vận đơn CRM gửi làm order_id lúc tạo):
 // thấy → Found, mã SPX, status_code; fail_list 13251 ("order id cannot be found") → chắc chắn không có. Tài liệu nói
 // ngay sau khi tạo (≤ 1 s) 1.3 có thể tạm trả 13251; không nguy hiểm vì gửi lại cùng mã ra 13103 và CreateShipment tra
-// lại (docs/carriers/spx.md). Trả lời khác (mã lỗi khác, không có dòng nào cho mã) → Inconclusive.
+// lại (docs/carriers/spx.md). Mã rỗng → từ chối trước mạng. Trả lời khác (mã lỗi khác, không có dòng nào cho mã) → Inconclusive.
 func (a *Adapter) LookupByCode(ctx context.Context, acc fulfillment.Account, code string) (fulfillment.LookupResult, error) {
+	if strings.TrimSpace(code) == "" { // order_id_list là khóa tra duy nhất
+		return fulfillment.LookupResult{}, fmt.Errorf("tra vận đơn SPX theo mã: %w",
+			rejected(codeNoTracking, "thiếu mã vận đơn CRM"))
+	}
 	u, err := userOf(acc)
 	if err != nil {
 		return fulfillment.LookupResult{}, fmt.Errorf("tra vận đơn SPX theo mã: %w", err)
