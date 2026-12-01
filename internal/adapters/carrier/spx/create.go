@@ -90,7 +90,7 @@ func (a *Adapter) CreateShipment(ctx context.Context, acc fulfillment.Account, r
 	case ok && f.RetCode == retDuplicateOrder:
 		return a.existing(ctx, acc, r.Code)
 	case ok:
-		return fulfillment.CreateResult{}, fmt.Errorf("tạo vận đơn SPX: %w", classifyFail(kindCreate, f.RetCode))
+		return fulfillment.CreateResult{}, fmt.Errorf("tạo vận đơn SPX: %w", classifyFail(kindCreate, f))
 	}
 	return fulfillment.CreateResult{}, fmt.Errorf("tạo vận đơn SPX: %w", afterSend(kindCreate, codeBadReply))
 }

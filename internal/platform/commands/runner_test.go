@@ -146,6 +146,40 @@ func TestNotSentLastAttemptDead(t *testing.T) {
 	}
 }
 
+// not_sent với Outcome.Retry (Task 628: hãng báo "thất bại chung", handler đã chắc gửi lại an toàn): loại lệnh không
+// tự gửi lại (AutoRetryNotSent false) vẫn hẹn lại theo lịch (lần 1: 5 s ±20%), không OnTerminal; hết lượt (lần thứ
+// MaxAttempts) → dead + OnTerminal như cũ; không có Retry → dead ngay như cũ.
+func TestNotSentRetryOverridesPolicy(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		retry     bool
+		before    int
+		want      string
+		terminals int
+	}{
+		{"retry", true, 0, "pending", 0},
+		{"retry-het-luot", true, 7, "dead", 1},
+		{"khong-retry", false, 0, "dead", 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := newEnv(t)
+			h := newCmd("command.retry", &testkit.FakeExternal{})
+			h.autoRetry = false
+			h.exec = func(context.Context, queue.Job) (commands.Outcome, error) {
+				return commands.Outcome{Status: commands.StatusNotSent, Reason: "spx_13001", Retry: c.retry}, nil
+			}
+			id := e.enqueue(t, h.kind, "k")
+			e.ownerExec(t, "UPDATE platform.jobs SET attempts = $2 WHERE id = $1", id, c.before)
+			e.runOnce(t, worker(e, "w1", h))
+			r := e.job(t, id)
+			_, _, terms := h.snapshot()
+			if r.Status != c.want || len(terms) != c.terminals || (c.want == "pending" && (r.RunInS < 3.9 || r.RunInS > 6.1)) {
+				t.Fatalf("muốn %s, %d terminal: %+v %v", c.want, c.terminals, r, terms)
+			}
+		})
+	}
+}
+
 // not_sent với KeepAttempt (lỗi hạ tầng tạm, Task 409): lượt đã tăng lúc nhận việc được trả lại, kể cả ở lần thứ
 // MaxAttempts; vẫn hẹn theo RetryAfter. Không tự gửi lại → dead như cũ; quá hạn sống → expired như cũ.
 func TestNotSentKeepAttempt(t *testing.T) {

@@ -37,7 +37,7 @@ func TestLabels(t *testing.T) {
 	}
 }
 
-// Nhãn bị từ chối trước khi gọi mạng (0 mã, 31 mã — danh sách API ≤ 30, mã rỗng); fail_list 13201 (mã lạ) → rejected,
+// Nhãn bị từ chối trước khi gọi mạng (0 mã, 31 mã — danh sách API ≤ 30, mã rỗng); fail_list 13201 (mã lạ; mã "thất bại chung", Task 628) → chưa gửi, gửi lại an toàn,
 // không tải; đơn đã hủy → link trả JSON retcode 1000 → rejected spx_label_not_found; link ngoài host SPX_BASE_URL →
 // permanent, không tải (SSRF); 302 → permanent, không theo; 403 → permanent; 429 → rate_limited; thân không phải PDF →
 // permanent. Không lỗi nào lộ link (access_token).
@@ -60,7 +60,7 @@ func TestLabelsErrors(t *testing.T) {
 	}
 
 	_, err := e.ad.Labels(ctx(t), e.acc, []string{tr, "SPXVN000000000009"})
-	carrierErr(t, "fail_list 13201", err, fulfillment.ClassRejected, "spx_13201")
+	safeRetry(t, "fail_list 13201 (Task 628: mã chung)", err, "spx_13201")
 
 	gone := mustShip(t, e, "E261130LBL011")
 	if _, err := e.ad.Cancel(ctx(t), e.acc, gone); err != nil {

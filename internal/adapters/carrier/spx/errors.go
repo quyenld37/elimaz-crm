@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
+	"elimaz.com.vn/crm/internal/platform/logging"
 )
 
 // kind là loại việc của một lời gọi: quyết định hạn giờ và nghĩa của lỗi sau khi đã gửi. Tạo vận đơn (1.2), hủy
@@ -105,7 +106,49 @@ const (
 	retBusy           = 99004
 	// 13407 TicketResolveFailedCode (1.12): "confirm failed because of inner problem, please try again".
 	retConfirmRetry = 13407
+	// 13001 CancelOrderFailedCode (1.4): "Cancel Order Failed." (không nói lý do; sự cố 01/12/2026).
+	retCancelFailed = 13001
 )
+
+// maxMessage là số ký tự tối đa của thông điệp hãng giữ lại cho nhân viên đọc.
+const maxMessage = 200
+
+// generic cho biết ret là mã "thất bại chung" của Guide "Error codes mapping" (Task 628): bảng chỉ ghi "... Failed"
+// không nói lý do (13001 hủy, 13101 tạo, 13102, 13151 phí thực tế, 13201 nhãn, 13301 khung lấy hàng, 13401 sửa đơn,
+// 13403 xác nhận), "unexpected error" (10020, 10044, 10045, 10052), "try again" (10049 lấy AWB, 13407). Không coi là
+// từ chối vĩnh viễn: chưa gửi, gửi lại an toàn (SafeRetry) — tạo gửi lại cùng order_id (13103 → tra 1.3), hủy lần hai
+// ra 13002 → tra 1.3. Không thuộc tập: mã nói rõ sai dữ liệu (11001, 13051, 10001…), 13251 (thực tế là "không thấy
+// đơn", Task 129), 13002, 13402, 13404–13406 (trạng thái không cho).
+func generic(ret int) bool {
+	switch ret {
+	case retCancelFailed, 13101, 13102, 13151, 13201, 13301, 13401, 13403, retConfirmRetry,
+		10020, 10044, 10045, 10049, 10052:
+		return true
+	}
+	return false
+}
+
+// safe là lỗi "thất bại chung" ret kèm thông điệp msg của hãng: chưa gửi, gửi lại an toàn.
+func safe(ret int, msg string) *fulfillment.CarrierError {
+	ce := notSent(code(ret))
+	ce.SafeRetry, ce.Message = true, cleanMessage(msg)
+	return ce
+}
+
+// cleanMessage che dữ liệu cá nhân, khóa (logging.ScrubText) trong thông điệp của hãng và cắt còn maxMessage ký tự.
+func cleanMessage(msg string) string {
+	msg = strings.TrimSpace(logging.ScrubText(msg))
+	if r := []rune(msg); len(r) > maxMessage {
+		msg = string(r[:maxMessage]) + "…"
+	}
+	return msg
+}
+
+// withMessage gắn thông điệp msg của hãng (đã che) vào ce.
+func withMessage(ce *fulfillment.CarrierError, msg string) *fulfillment.CarrierError {
+	ce.Message = cleanMessage(msg)
+	return ce
+}
 
 // retryAfterDefault là thời gian chờ khi hãng trả 429 mà không có Retry-After đọc được.
 const retryAfterDefault = 30 * time.Second
@@ -141,33 +184,41 @@ func classifyHTTP(k kind, status int, h http.Header) *fulfillment.CarrierError {
 }
 
 // classifyRet phân lớp ret_code khác 0 của cả lô theo bảng mã của tài liệu: app-id/app-secret/chữ ký sai, khóa tài
-// khoản sai hay bị khóa → auth; thiếu header, thân rỗng (lỗi của adapter) → permanent; timestamp quá cũ, hãng bận,
-// 13407 (1.12: lỗi nội bộ, thử lại) → chưa gửi; yêu cầu trùng, lỗi nội bộ → tạo/ghi không rõ, việc khác chưa gửi; còn
-// lại (11001 tham số, 13xxx gồm 13401–13406 của sửa đơn/xác nhận, 10xxx, mã lạ) → từ chối.
-func classifyRet(k kind, ret int) *fulfillment.CarrierError {
-	switch ret {
-	case retAppStatus, retInvalidAppID, retSignFailed, retVerifyAccount, retAccountLocked:
-		return authErr(code(ret))
-	case retNoTimestamp, retNoRandom, retNoSign, retEmptyBody:
-		return &fulfillment.CarrierError{Class: fulfillment.ClassPermanent, Code: code(ret), Err: errStatus}
-	case retExpired, retBusy, retConfirmRetry:
-		return notSent(code(ret))
-	case retRepeat, retServerError, retDBRead, retNoRecord:
-		return afterSend(k, code(ret))
+// khoản sai hay bị khóa → auth; thiếu header, thân rỗng (lỗi của adapter) → permanent; timestamp quá cũ, hãng bận →
+// chưa gửi; mã "thất bại chung" (generic) → chưa gửi, gửi lại an toàn; yêu cầu trùng, lỗi nội bộ → tạo/ghi không rõ,
+// việc khác chưa gửi; còn lại (11001 tham số, 13402–13406, 10xxx nói rõ dữ liệu, mã lạ) → từ chối. msg: message của
+// phong bì (đã che khi gắn vào lỗi).
+func classifyRet(k kind, ret int, msg string) *fulfillment.CarrierError {
+	switch {
+	case generic(ret):
+		return safe(ret, msg)
+	case ret == retAppStatus, ret == retInvalidAppID, ret == retSignFailed, ret == retVerifyAccount,
+		ret == retAccountLocked:
+		return withMessage(authErr(code(ret)), msg)
+	case ret == retNoTimestamp, ret == retNoRandom, ret == retNoSign, ret == retEmptyBody:
+		return withMessage(&fulfillment.CarrierError{Class: fulfillment.ClassPermanent, Code: code(ret), Err: errStatus}, msg)
+	case ret == retExpired, ret == retBusy:
+		return withMessage(notSent(code(ret)), msg)
+	case ret == retRepeat, ret == retServerError, ret == retDBRead, ret == retNoRecord:
+		return withMessage(afterSend(k, code(ret)), msg)
 	}
-	return rejected(code(ret), "")
+	return withMessage(rejected(code(ret), ""), msg)
 }
 
-// classifyFail phân lớp mã của một đơn trong fail_list (đơn đó chưa được nhận): 10080 hết giờ chốt lấy hàng → chưa
-// gửi (gửi lại lấy khung mới); lỗi nội bộ 99001–99003 → tạo không rõ; 99004 bận → chưa gửi; còn lại → từ chối.
-func classifyFail(k kind, ret int) *fulfillment.CarrierError {
-	switch ret {
+// classifyFail phân lớp dòng f của fail_list (đơn đó chưa được nhận): mã "thất bại chung" → chưa gửi, gửi lại an
+// toàn; 10080 hết giờ chốt lấy hàng → chưa gửi (gửi lại lấy khung mới); lỗi nội bộ 99001–99003 → tạo không rõ; 99004
+// bận → chưa gửi; còn lại → từ chối. Thông điệp của dòng (đã che) gắn vào lỗi.
+func classifyFail(k kind, f failItem) *fulfillment.CarrierError {
+	switch f.RetCode {
 	case retCutoff, retBusy:
-		return notSent(code(ret))
+		return withMessage(notSent(code(f.RetCode)), f.Message)
 	case retServerError, retDBRead, retNoRecord:
-		return afterSend(k, code(ret))
+		return withMessage(afterSend(k, code(f.RetCode)), f.Message)
 	}
-	return rejected(code(ret), "")
+	if generic(f.RetCode) {
+		return safe(f.RetCode, f.Message)
+	}
+	return withMessage(rejected(code(f.RetCode), ""), f.Message)
 }
 
 // afterSend là lỗi sau khi yêu cầu đã tới hãng mà không có trả lời dùng được: tạo, hủy vận đơn, việc ghi → không rõ

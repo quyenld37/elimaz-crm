@@ -16,8 +16,8 @@ SELECT EXISTS (
 )::bool;
 
 -- name: ResolveStaffCancelAnomalies :exec
--- Nhân viên ghi tay kết quả hủy ở hãng: đóng việc manual_cancel, in_doubt_cancel còn mở (người làm, kết quả) rồi tính
--- lại needs_review theo việc còn mở.
+-- Nhân viên ghi tay kết quả hủy ở hãng, hay hãng báo đã hủy (resolved_by NULL, Task 628): đóng việc manual_cancel,
+-- in_doubt_cancel còn mở (người làm, kết quả) rồi tính lại needs_review theo việc còn mở.
 WITH closed AS (
     UPDATE fulfillment.shipment_anomalies
     SET status = 'resolved', resolution = @resolution, resolved_by = sqlc.narg(resolved_by)::uuid, resolved_at = now(),

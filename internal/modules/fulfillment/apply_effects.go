@@ -27,9 +27,12 @@ const (
 	reasonStaffCorrected    = "staff_corrected"   // lý do đảo "đã giao" khi nhân viên sửa nhầm (Task M3-27)
 	outcomeDelivered        = "delivered"
 	outcomeCarrierReturning = "carrier_returning"
-	anomalyCancelConflict   = "cancel_conflict"
-	anomalyTrackingConflict = "tracking_conflict"
-	cancelIntentReplace     = "replace"
+	// resolutionCarrierCancelled: cách xử lý của việc hủy (manual_cancel, in_doubt_cancel) tự đóng khi hãng báo đã hủy
+	// (Task 628).
+	resolutionCarrierCancelled = "carrier_cancelled"
+	anomalyCancelConflict      = "cancel_conflict"
+	anomalyTrackingConflict    = "tracking_conflict"
+	cancelIntentReplace        = "replace"
 )
 
 // effect chạy một tác động ef của bước tới trạng thái next (sự kiện e, dòng lịch sử eventID).

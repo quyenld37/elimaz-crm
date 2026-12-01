@@ -234,7 +234,8 @@ func TestUpdateAddressAfterPickup(t *testing.T) {
 }
 
 // Kết quả và lỗi của 1.11: nhóm giao hàng (update_info_type 2) lỗi trong update_order_result_list → UpdateRejected;
-// ret_code 13401 → từ chối; quá giờ sau khi gửi → không rõ (in_doubt); 1.3 không thấy vận đơn → từ chối spx_13251;
+// ret_code 13401 → chưa gửi, gửi lại an toàn (mã chung, Task 628); quá giờ sau khi gửi → không rõ (in_doubt); 1.3
+// không thấy vận đơn → từ chối spx_13251;
 // 1.3 lỗi tạm → chưa gửi; 1.3 thiếu tiền COD của đơn COD → chưa gửi, không gọi 1.11 (không ghi đè COD về 0); phường
 // mới chưa có tên SPX, SĐT không đổi được sang 9 số → chặn trước mạng.
 func TestUpdateAddressErrors(t *testing.T) {
@@ -247,7 +248,7 @@ func TestUpdateAddressErrors(t *testing.T) {
 	}
 	e.srv.SetRet(spxtest.OpUpdate, 13401, false)
 	_, err := e.ad.UpdateAddress(ctx(t), e.acc, tracking, newAddress())
-	carrierErr(t, "13401", err, fulfillment.ClassRejected, "spx_13401")
+	safeRetry(t, "13401 (Task 628: mã chung)", err, "spx_13401")
 	e.srv.SetMode(spxtest.OpUpdate, carriertest.ModeTimeoutAfterSend)
 	_, err = e.ad.UpdateAddress(ctx(t), e.acc, tracking, newAddress())
 	carrierErr(t, "quá giờ 1.11", err, fulfillment.ClassUnknownOutcome, "")
@@ -323,7 +324,7 @@ func TestRedeliver(t *testing.T) {
 	carrierErr(t, "quá giờ 1.12", err, fulfillment.ClassUnknownOutcome, "")
 	e.srv.SetMode(spxtest.OpConfirm, "")
 	_, err = e.ad.Redeliver(ctx(t), e.acc, "SPXVN218899999999", "")
-	carrierErr(t, "vận đơn lạ", err, fulfillment.ClassRejected, "spx_13403")
+	safeRetry(t, "vận đơn lạ (máy giả 13403: mã chung, Task 628)", err, "spx_13403")
 }
 
 // Khả năng của phần 3: đổi địa chỉ (1.11), giao lại (1.12) khai true; tùy chọn giao giữ như phần 1.

@@ -193,8 +193,8 @@ type updateData struct {
 // giữ 3001; SĐT trước khi giao hay khi tạm giữ), không đổi gì → UpdateDone không gọi 1.11 (flowchart: tối đa 3 lần
 // sửa); rồi gửi 1.11 với mọi trường lấy từ 1.3, chỉ thay phần giao hàng (SĐT dạng 9 số của 1.11). Nhóm giao hàng
 // (update_info_type 2) lỗi trong update_order_result_list → UpdateRejected; không lỗi → UpdateDone (nhãn cần in lại).
-// Lỗi: số nhà mới rỗng → từ chối spx_missing_field trước mạng; 1.3 lỗi, thiếu dữ liệu → chưa gửi; ret_code 13401,
-// 13402… → từ chối; quá giờ sau khi gửi 1.11 → không rõ.
+// Lỗi: số nhà mới rỗng → từ chối spx_missing_field trước mạng; 1.3 lỗi, thiếu dữ liệu → chưa gửi; ret_code 13401 (mã
+// chung, Task 628) → chưa gửi, gửi lại an toàn; 13402… → từ chối; quá giờ sau khi gửi 1.11 → không rõ.
 func (a *Adapter) UpdateAddress(ctx context.Context, acc fulfillment.Account, trackingCode string, to fulfillment.Address) (fulfillment.UpdateResult, error) {
 	u, err := userOf(acc)
 	if err != nil {

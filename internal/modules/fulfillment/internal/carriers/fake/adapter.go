@@ -121,13 +121,14 @@ type Carrier struct {
 	updated      map[string]fulfillment.Address
 	createHook   func()
 	calls        map[string]int
+	fails        map[string][]error // Task 628: lỗi xếp sẵn cho các lần gọi tới (PushFail)
 	byCode       map[string]*parcel
 	byTracking   map[string]*parcel
 }
 
 // New tạo hãng giả ở chế độ ok.
 func New() *Carrier {
-	return &Carrier{mode: ModeOK, cancelMode: CancelModeOK, calls: map[string]int{}, updated: map[string]fulfillment.Address{}, byCode: map[string]*parcel{}, byTracking: map[string]*parcel{}}
+	return &Carrier{mode: ModeOK, cancelMode: CancelModeOK, calls: map[string]int{}, fails: map[string][]error{}, updated: map[string]fulfillment.Address{}, byCode: map[string]*parcel{}, byTracking: map[string]*parcel{}}
 }
 
 // SetLookupInconclusive đặt v = true thì LookupByCode trả Inconclusive (hãng không trả lời chắc chắn), không tra kiện.
@@ -150,6 +151,24 @@ func (c *Carrier) Calls(op string) int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.calls[op]
+}
+
+// PushFail xếp lỗi errs cho các lần gọi tới của op ("create", "cancel", "update_address", "return"), mỗi lần lấy
+// một lỗi theo thứ tự (không đổi kiện); hết lỗi → theo chế độ như cũ (Task 628: hãng báo "thất bại chung" rồi ổn).
+func (c *Carrier) PushFail(op string, errs ...error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.fails[op] = append(c.fails[op], errs...)
+}
+
+// nextFail lấy lỗi xếp sẵn của op (nil: không có); gọi khi giữ c.mu.
+func (c *Carrier) nextFail(op string) error {
+	q := c.fails[op]
+	if len(q) == 0 {
+		return nil
+	}
+	c.fails[op] = q[1:]
+	return q[0]
 }
 
 // Has cho biết hãng có kiện mang mã CRM code.
@@ -217,6 +236,9 @@ func (c *Carrier) create(r fulfillment.CreateRequest) (fulfillment.CreateResult,
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.calls["create"]++
+	if err := c.nextFail("create"); err != nil {
+		return fulfillment.CreateResult{}, c.createHook, err
+	}
 	switch c.mode {
 	case ModeFailBeforeCreate:
 		return fulfillment.CreateResult{}, c.createHook, fulfillment.ErrNotSent
@@ -308,6 +330,9 @@ func (c *Carrier) Cancel(_ context.Context, _ fulfillment.Account, tracking stri
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.calls["cancel"]++
+	if err := c.nextFail("cancel"); err != nil {
+		return "", err
+	}
 	if c.noCancel {
 		return "", fulfillment.ErrNotSupported
 	}
@@ -376,6 +401,9 @@ func (c *Carrier) UpdateAddress(_ context.Context, _ fulfillment.Account, tracki
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.calls["update_address"]++
+	if err := c.nextFail("update_address"); err != nil {
+		return "", err
+	}
 	_, ok := c.byTracking[tracking]
 	switch {
 	case c.updateMode == "":
@@ -449,6 +477,9 @@ func (c *Carrier) ReturnToSender(_ context.Context, _ fulfillment.Account, track
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.calls["return"]++
+	if err := c.nextFail("return"); err != nil {
+		return "", err
+	}
 	_, ok := c.byTracking[tracking]
 	switch {
 	case c.returnMode == "":

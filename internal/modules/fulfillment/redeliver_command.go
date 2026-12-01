@@ -1,6 +1,7 @@
 package fulfillment
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -75,7 +76,8 @@ type redeliverTarget struct {
 
 // Execute (ngoài transaction): vận đơn còn delivery_failed, tài khoản api, adapter khai Redeliver, có mã hãng →
 // adapter.Redeliver(mã hãng, ghi chú của nhật ký). UpdateDone, UpdatePending → done; UpdateRejected → rejected; kết
-// quả lạ, lỗi không rõ → lỗi (in_doubt, không gửi lại); lỗi chắc → như lệnh tạo (classifyCreateError).
+// quả lạ, lỗi không rõ → lỗi (in_doubt, không gửi lại); hãng báo "thất bại chung" → tự gửi lại có giới hạn (Task
+// 628), lần gửi lại mà hãng từ chối → lỗi (in_doubt); lỗi chắc → như lệnh tạo (classifyCreateError).
 func (c *RedeliverCommand) Execute(ctx context.Context, j queue.Job) (commands.Outcome, error) {
 	var p redeliverPayload
 	if err := json.Unmarshal(j.Payload, &p); err != nil || p.LogID == uuid.Nil || j.TenantID == nil {
@@ -89,6 +91,15 @@ func (c *RedeliverCommand) Execute(ctx context.Context, j queue.Job) (commands.O
 		return *t.refused, nil
 	}
 	res, err := t.ad.Redeliver(ctx, t.acc, t.row.TrackingCode.String, t.row.Note)
+	if err != nil {
+		c.s.noteCarrierError(ctx, *j.TenantID, t.row.ShipmentID, err)
+		if out, ok := retryGeneric(j, err); ok { // Task 628: hãng báo "thất bại chung" (SPX 13403)
+			return out, nil
+		}
+	}
+	if refusedAfterRetry(j, err, res) { // lần gửi lại bị "không": lần trước có thể đã nhận → không rõ
+		return commands.Outcome{}, fmt.Errorf("giao lại ở hãng: %s sau lần thử lại (%w)", reasonRedeliverOutcome, cmp.Or(err, ErrRejected))
+	}
 	if err != nil {
 		out, _, known := classifyCreateError(err)
 		if !known {

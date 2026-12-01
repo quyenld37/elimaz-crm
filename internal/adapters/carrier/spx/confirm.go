@@ -48,7 +48,8 @@ func (a *Adapter) ReturnToSender(ctx context.Context, acc fulfillment.Account, t
 }
 
 // confirm gọi 1.12 với operation op (lỗi bọc bằng việc what; mã rỗng → từ chối trước mạng): operation_result 1 → UpdateDone; 2 → UpdateRejected; giá trị khác → không rõ
-// (in_doubt). Lỗi: 13403–13406 → từ chối; 13407 (lỗi nội bộ, thử lại) → chưa gửi; quá giờ sau khi gửi → không rõ.
+// (in_doubt). Lỗi: 13404–13406 → từ chối; 13403, 13407 (mã chung, Task 628) → chưa gửi, gửi lại an toàn; quá giờ sau
+// khi gửi → không rõ.
 func (a *Adapter) confirm(ctx context.Context, acc fulfillment.Account, trackingCode string, op int, what string,
 ) (fulfillment.UpdateResult, error) {
 	if strings.TrimSpace(trackingCode) == "" { // tracking_no "Y"

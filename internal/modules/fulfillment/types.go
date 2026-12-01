@@ -203,11 +203,18 @@ func (c ErrorClass) String() string {
 
 // CarrierError là lỗi gọi hãng đã phân lớp. Code là mã lỗi của hãng (không chứa dữ liệu cá nhân); Err thường là
 // ErrNotSent, ErrRejected của M1 để errors.Is cũ vẫn đúng.
+//
+// SafeRetry (Task 628, chỉ với ClassNotSentRetry): hãng báo "thất bại chung" không nói lý do (SPX 13001, 13101…) và
+// adapter đã chắc gửi lại đúng yêu cầu đó an toàn (hãng chặn trùng theo mã, hủy lần hai được tra lại): lệnh ghi
+// (tạo, hủy, sửa, giao lại, hoàn) tự thử lại có giới hạn dù loại lệnh không tự gửi lại. Message: thông điệp của hãng
+// đã che dữ liệu cá nhân (logging.ScrubText) và cắt ngắn, để nhân viên đọc; không vào log.
 type CarrierError struct {
 	Class      ErrorClass
 	Code       string
 	RetryAfter time.Duration
 	Err        error
+	SafeRetry  bool
+	Message    string
 }
 
 // Error mô tả lỗi: lớp, mã hãng, lỗi bọc.

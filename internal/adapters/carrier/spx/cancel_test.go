@@ -75,7 +75,7 @@ func TestCancel(t *testing.T) {
 	carrierErr(t, "13002 rồi tra 1.3 lỗi khóa", err, fulfillment.ClassAuth, "spx_12052")
 }
 
-// Lớp lỗi của hủy (hủy đổi trạng thái ở hãng): fail_list 13001 → rejected; 9900x trong fail_list → không rõ; quá giờ sau
+// Lớp lỗi của hủy (hủy đổi trạng thái ở hãng): fail_list 13001 → chưa gửi (Task 628, chi tiết ở exceptions_test.go); 9900x trong fail_list → không rõ; quá giờ sau
 // khi gửi → không rõ (in_doubt, không gửi lại); 99004 cả lô, 429 → chưa gửi / rate_limited; mã rỗng → rejected, không
 // gọi mạng.
 func TestCancelErrors(t *testing.T) {
@@ -87,7 +87,7 @@ func TestCancelErrors(t *testing.T) {
 		class fulfillment.ErrorClass
 		code  string
 	}{
-		{"13001", func() { e.srv.SetRet(carriertest.OpCancel, 13001, true) }, fulfillment.ClassRejected, "spx_13001"},
+		{"13001 (Task 628: tra 1.3 còn chờ lấy → chưa gửi, gửi lại an toàn)", func() { e.srv.SetRet(carriertest.OpCancel, 13001, true) }, fulfillment.ClassNotSentRetry, "spx_13001"},
 		{"99001 fail_list", func() { e.srv.SetRet(carriertest.OpCancel, 99001, true) }, fulfillment.ClassUnknownOutcome, "spx_99001"},
 		{"99004 cả lô", func() { e.srv.SetRet(carriertest.OpCancel, 99004, false) }, fulfillment.ClassNotSentRetry, "spx_99004"},
 		{"1002 trùng", func() { e.srv.SetRet(carriertest.OpCancel, 1002, false) }, fulfillment.ClassUnknownOutcome, "spx_1002"},

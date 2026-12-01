@@ -82,3 +82,9 @@ SET tracking_code = @tracking_code,
     last_status_at = now(), updated_at = now(), version = version + 2
 WHERE id = @id AND status = 'creating'
 RETURNING version, fee;
+
+-- name: NoteCarrierError :exec
+-- Lỗi hãng gần nhất của vận đơn (Task 628): mã kèm thông điệp đã che (≤ 300 ký tự), giờ ghi; ghi đè lần trước.
+UPDATE fulfillment.shipments
+SET last_carrier_error = @text::text, last_carrier_error_at = now()
+WHERE id = @id;

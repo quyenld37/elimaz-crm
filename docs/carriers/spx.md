@@ -190,7 +190,10 @@ Lỗi có câu tiếng Việt trong `Err`, không chứa SĐT hay địa chỉ.
   đã hủy) → tra 1.3: 7001 → `CancelDone`; 1001 / 5001 (hàng chưa rời shop, hãng đang xử lý) → `CancelPending` (lõi ghi
   lệnh tra trạng thái); mã khác (2001, 2006, 3001, 4001, 5002, 5003, 6xxx, mã lạ) → `CancelRejectedPickedUp` (VC12: đơn
   về như cũ, hàng không về sổ). Tra 1.3 lỗi → lỗi của lần tra (đọc: chưa gửi/auth/429), lệnh hủy chạy lại.
-- `fail_list` mã khác: 13001 → `rejected`; 99001–99003 → `unknown_outcome`; 99004, 10080 → `not_sent_retry`.
+- 13001 "Cancel Order Failed." (`fail_list` hay `ret_code` cả lô; không nói lý do — sự cố 01/12/2026) → tra 1.3:
+  7001 → `CancelDone`; đã rời shop (2001, 2006, 4001, 5002, 5003, 6001, 6003) → `CancelRejectedPickedUp`; còn lại
+  (1001, 5001, 3001, mã lạ) hay tra lỗi → `not_sent_retry` `spx_13001` gửi lại an toàn (Task 628, mục Ngoại lệ).
+- `fail_list` mã khác: 99001–99003 → `unknown_outcome`; 99004, 10080 → `not_sent_retry`.
 - Hủy là việc đổi trạng thái ở hãng: quá giờ sau khi gửi, 5xx, 1002, thân không đọc được, trả lời không nhắc tới mã →
   `unknown_outcome` (lệnh in_doubt, lõi tra lại bằng Track; không tự gửi lại).
 
@@ -211,7 +214,8 @@ Lỗi có câu tiếng Việt trong `Err`, không chứa SĐT hay địa chỉ.
 ## Nhãn (1.5)
 
 - 1–30 mã một lần (`LabelsBatch`); 0 hay > 30 mã, mã rỗng → `rejected` `spx_label_count`/`spx_no_tracking`, không gọi.
-- Có mã trong `fail_list` (13201) → lỗi theo mã đó, không tải (không in thiếu).
+- Có mã trong `fail_list` (13201) → lỗi theo mã đó, không tải (không in thiếu); 13201 là mã "thất bại chung" →
+  `not_sent_retry` (lệnh nhãn tự thử lại, Task 628).
 - `awb_link` (link PDF có `access_token` trong query; hạn nửa giờ, mở tối đa 10 lần) chỉ được tải khi **cùng scheme và
   host** với `SPX_BASE_URL` (môi trường thử: `test-stable.spx.vn`), không đi theo chuyển hướng (3xx →
   `spx_label_redirect`), không gửi header ký — chống SSRF như Task 107. Link khác host → `permanent` `spx_label_host`.
@@ -263,7 +267,8 @@ Order đã Deprecated → không dùng.
   `collect_type`, `express_insured_value`) và `pickup_time`, `pickup_time_range_id`, `allow_*`, `item_list`: gửi lại
   đúng 1.3. `voucher_code`, `vas_info` không phải trường của 1.11 → không gửi.
 - Kết quả: `update_info_type` 2 có `result_code` ≠ 0 → `UpdateRejected` (lõi: yêu cầu đổi địa chỉ bị từ chối);
-  không → `UpdateDone`. ret_code 13401 (Update Order Failed), 13402 (không cho sửa), mã khác → từ chối; 1002,
+  không → `UpdateDone`. ret_code 13401 (Update Order Failed, mã chung) → `not_sent_retry` gửi lại an toàn (Task 628:
+  tối đa 4 lần chạy); 13402 (không cho sửa), mã khác → từ chối; 1002,
   99001–99003, quá giờ, đứt sau khi gửi → `unknown_outcome` (lệnh in_doubt, nhân viên xác nhận; không tự gửi lại vì
   mỗi lần gửi có thể tính một lượt sửa).
 - Lỗi 10205 (đơn 4PL), 10206 (trạng thái không cho sửa) chỉ có trong ảnh flowchart của 1.9, không có trong bảng mã
@@ -300,8 +305,9 @@ không hiện.
 
 - `Redeliver` → 1.12 `{user_id, user_secret, tracking_no, operation: 2}` (2 = re-attempt). 1.12 không có trường ghi
   chú → ghi chú của nhật ký gọi lại không gửi. `data.operation_result` 1 → `UpdateDone`, 2 → `UpdateRejected`, khác
-  → không rõ. ret_code 13403 (confirm failed), 13404 (không có ticket đang xem xét), 13405, 13406 → từ chối; 13407
-  ("inner problem, please try again") → chưa gửi; 1002, 99001–99003, quá giờ → không rõ.
+  → không rõ. ret_code 13403 (confirm failed, mã chung), 13407 ("inner problem, please try again") → chưa gửi, gửi lại
+  an toàn (Task 628); 13404 (không có ticket đang xem xét), 13405, 13406 → từ chối; 1002, 99001–99003, quá giờ → không
+  rõ.
 - Tài liệu không nói 1.12 gọi được ở trạng thái nào → adapter không chặn trước theo trạng thái. Lõi chỉ gửi lệnh giao
   lại khi vận đơn `delivery_failed`; SPX không có mã "giao thất bại" (3001 On Hold → `unknown`, 6001 Returning →
   `returning`) nên với bảng trạng thái hiện tại lệnh giao lại của lõi chưa tới được SPX: chờ trả lời của SPX (câu hỏi
@@ -352,21 +358,88 @@ Mã lạ → `unknown`. Mã mơ hồ không bị ép sang trạng thái kết th
 | HTTP 429 | `rate_limited` (theo `Retry-After`, thiếu → 30 s); tài liệu không nói, theo thông lệ |
 | HTTP 503 | `not_sent_retry` |
 | HTTP 401, 403 | `auth` |
-| HTTP 4xx khác | `rejected`; 5xx khác: tạo → `unknown_outcome`, việc khác → `not_sent_retry` |
+| HTTP 4xx khác | `rejected` |
+| HTTP 5xx khác (500, 502, 504…) | tạo, hủy, 1.11, 1.12 → `unknown_outcome`; việc khác → `not_sent_retry` |
 | 1001, 1005, 1007 (app-id/app-secret/chữ ký sai), 12051, 12052 (khóa tài khoản sai/khóa) | `auth` |
 | 1003, 1004, 1006, 1008 (thiếu header, thân rỗng: lỗi của adapter) | `permanent` |
 | 1009 (timestamp quá cũ) | `not_sent_retry` |
 | 1002 (yêu cầu trùng) | tạo, 1.11, 1.12 → `unknown_outcome`; việc khác → `not_sent_retry` |
-| 99004 (bận), 13407 (1.12: lỗi nội bộ, thử lại) | `not_sent_retry` |
+| 99004 (bận) | `not_sent_retry` |
+| Mã "thất bại chung" (Task 628): 13001, 13101, 13102, 13151, 13201, 13301, 13401, 13403, 13407, 10020, 10044, 10045, 10049, 10052 | `not_sent_retry` + `SafeRetry` (gửi lại an toàn; 13001 tra 1.3 trước) |
 | 99001, 99002, 99003 | tạo, sửa đơn (1.11), giao lại (1.12) → `unknown_outcome`; việc khác → `not_sent_retry` |
 | 10080 (hết giờ chốt lấy hàng) trong `fail_list` | `not_sent_retry` (đơn chắc chưa tạo) |
 | 13103 khi tạo | tra 1.3 theo mã (mục trên) |
-| 11001, 13xxx, 10xxx khác (gồm 13051 địa chỉ sai) | `rejected` |
+| 11001, 13xxx khác (13002 → tra 1.3; 13051 địa chỉ, 13251 không thấy đơn, 13402, 13404–13406), 10xxx khác (nói rõ dữ liệu: quá cân, COD, địa chỉ…) | `rejected` |
 | Mã lạ ở `fail_list` | `rejected` (đơn đó chắc chưa tạo) |
 | Mã lạ ở `ret_code` của lô | `rejected` |
-| Thân không đọc được, quá giờ sau khi gửi | tạo, 1.11, 1.12 → `unknown_outcome`; việc khác → `not_sent_retry` |
+| Thân không đọc được, thiếu `data` (ret_code 0), quá giờ sau khi gửi | tạo, hủy, 1.11, 1.12 → `unknown_outcome`; việc khác → `not_sent_retry` |
 
-`CarrierError.Code` = `spx_<mã>` hay `http_<mã>`.
+`CarrierError.Code` = `spx_<mã>` hay `http_<mã>`. `CarrierError.Message` = `message` của phong bì hay dòng `fail_list`
+đã che (`logging.ScrubText`), tối đa 200 ký tự (Task 628).
+
+## Ngoại lệ (Task 628, 01/12/2026)
+
+Chủ shop 01/12: "hệ thống SPX không đảm bảo trơn tru 100%, cover hết". Bảng dưới là việc CRM làm với mỗi kiểu hỏng
+của mỗi lời gọi. Test: `internal/adapters/carrier/spx/exceptions_test.go` (`TestExceptionTable`: 13 hàm × 14 kiểu
+hỏng; `TestCancelGenericFailure`, `TestCreateGenericFailure`, `TestGenericCodes`, `TestFeeFailureKeepsTrack`), lõi
+`internal/modules/fulfillment/carrier_retry_test.go`, `internal/platform/commands` `TestNotSentRetryOverridesPolicy`.
+
+**Chữ viết tắt cột "CRM làm":** *tự thử lại* = lệnh hẹn lại theo lịch của hàng đợi (5 s, 30 s, 2 phút, 10 phút,
+1 giờ, 6 giờ…, ±20%), tối đa 8 lần rồi dead + cảnh báo; *thử lại có giới hạn* = lệnh ghi tự gửi lại cùng yêu cầu tối
+đa 4 lần chạy (5 s, 30 s, 2 phút) rồi như "hết lượt"; *không rõ* = lệnh in_doubt, không tự gửi lại, lịch
+`platform.resolve_in_doubt` (30 s) tra lại; *Cần xem* = việc mở trong màn "Cần xem" (nhãn có thêm "Hãng báo lỗi gần
+nhất (giờ): spx_<mã>: <thông điệp SPX>").
+
+### Kiểu hỏng chung (mọi hàm)
+
+| Kiểu hỏng | Việc đọc: CheckConnection (3.2), Quote (2.1), khung lấy hàng (1.1), LookupByCode/Track/GetStatus (1.3), phí thực tế (2.2), Labels (1.5), EstimateAddressFee (2.3), Locations (5.1) | Việc ghi: CreateShipment (1.2), Cancel (1.4), UpdateAddress (1.11), Redeliver / ReturnToSender (1.12) |
+|---|---|---|
+| Không nối được (dial) | chưa gửi → tự thử lại | chưa gửi → lệnh dead (Q-5: người bấm gửi lại), Cần xem / cảnh báo theo lệnh |
+| Quá giờ, đứt sau khi gửi | chưa gửi → tự thử lại | không rõ → tra lại (tạo: 1.3 theo mã; hủy: tra trạng thái; 1.11/1.12: Cần xem) |
+| HTTP 401, 403; 1001/1005/1007; 12051/12052 | auth: tài khoản hãng → auth_failed, cảnh báo, dừng gửi | như cột trái |
+| HTTP 429 | chờ `Retry-After` (thiếu → 30 s) rồi tự thử lại | như cột trái |
+| HTTP 503; 99004; 1009 | chưa gửi → tự thử lại | chưa gửi → lệnh dead / Cần xem (không tự gửi lại) |
+| HTTP 500, 502, 504, 5xx khác; 99001–99003; 1002 | chưa gửi → tự thử lại | không rõ → tra lại |
+| HTTP 4xx khác (404…) | từ chối → lỗi hiện cho người bấm / Cần xem | từ chối → như hãng từ chối |
+| Thân không phải JSON, thiếu `ret_code` | chưa gửi → tự thử lại | không rõ → tra lại |
+| `ret_code` 0 mà thiếu `data` | chưa gửi → tự thử lại (kiểm khóa không bị coi là "khóa sai") | không rõ → tra lại |
+| Mã "thất bại chung" (bảng mã ở trên) | chưa gửi → tự thử lại | thử lại có giới hạn → hết lượt: như cột "hết lượt" dưới |
+| Mã nói rõ sai dữ liệu (11001, 13051, 10001, 10003, 10019…) | từ chối, không thử lại | từ chối, không thử lại; thông điệp SPX vào Cần xem |
+| Mã lạ (không có trong Guide) | từ chối | từ chối |
+| `fail_list` không có dòng của mã đã gửi, `orders` không khớp | chưa gửi / Inconclusive | không rõ → tra lại |
+
+### Riêng từng hàm
+
+| Hàm | Trường hợp | CRM làm | Người dùng thấy |
+|---|---|---|---|
+| Cancel (1.4) | 13001 → 1.3 = 7001 | đã hủy (CancelDone) | vận đơn "Đã hủy" |
+| Cancel | 13001 → 1.3 đã rời shop | hủy bị từ chối vì đã lấy (VC12) | "Hãng đã lấy hàng, không hủy được" |
+| Cancel | 13001 → 1.3 = 1001/5001/3001/lạ, hay tra lỗi | thử lại có giới hạn (gửi lại ra 13002 → tra 1.3) | vẫn "Đang yêu cầu hủy" |
+| Cancel | 13001 hết lượt | dead → việc `manual_cancel` | Cần xem: "Hủy tay trên trang hãng…" + "Hãng báo lỗi gần nhất: spx_13001: Cancel Order Failed." |
+| Cancel | 13002 | tra 1.3 (mục Hủy) | theo trạng thái thật |
+| Cancel, bất kỳ | sau đó tra trạng thái (lịch `fulfillment.poll`: `cancel_requested` mỗi 15 phút) ra 7001 | vận đơn cancelled; việc `manual_cancel`/`in_doubt_cancel` tự đóng (`carrier_cancelled`), needs_review tính lại | hết Cần xem |
+| CreateShipment (1.2) | 13101 | thử lại có giới hạn cùng `order_id`; hãng đã giữ đơn → lần sau 13103 → tra 1.3 → đúng vận đơn đó | đơn ở "Đang gửi hãng" |
+| CreateShipment | 13101 hết lượt | không rõ (in_doubt) → tra 1.3 theo mã: có → nhận mã; không → chưa tạo, chờ người gửi lại | Cần xem "Không rõ đã tạo…" + lỗi SPX |
+| CreateShipment | 10080 (hết giờ chốt) | chưa gửi (lần sau lấy khung mới) | như chưa gửi |
+| CreateShipment | 1.1 lỗi bất kỳ | chưa gửi (1.2 chưa đi) | như chưa gửi |
+| UpdateAddress (1.11) | 1.3 đọc lỗi / thiếu trường | chưa gửi | yêu cầu đổi địa chỉ chưa gửi |
+| UpdateAddress | 13401 | thử lại có giới hạn; lần gửi lại mà hãng "từ chối" → không rõ (lần trước có thể đã sửa) | yêu cầu "đang gửi"; hết lượt → yêu cầu bị từ chối + lỗi SPX |
+| Redeliver / ReturnToSender (1.12) | 13403, 13407 | thử lại có giới hạn; lần gửi lại mà hãng từ chối (13404…, `operation_result` 2) → không rõ | hết lượt: giao lại dead (cảnh báo) / hoàn "failed" + lỗi SPX |
+| Labels (1.5) | 13201, link lỗi | lệnh nhãn tự thử lại; link khác host, không phải PDF → permanent | "Chưa lấy được nhãn" |
+| Track/GetStatus (1.3) | 13251 | chưa gửi (mới tạo có thể chưa thấy) | "cập nhật lần cuối" giữ giờ cũ, mã lỗi đồng bộ |
+| Phí thực tế (2.2) | mọi lỗi | bỏ qua, hành trình vẫn áp; lần tra sau đọc lại | phí thực tế chưa có |
+| EstimateAddressFee (2.3) | mọi lỗi | theo cột việc đọc; lệnh ước tính tự thử lại | hộp đổi địa chỉ: "Chưa ước tính được phí" |
+| Locations (5.1) | 403 link, tệp hỏng | `spx_address_download` / `spx_address_file` | đồng bộ địa giới báo lỗi |
+| CheckConnection (3.2) | `match_result` false | auth `spx_credentials` | tài khoản "Khóa sai" |
+| Webhook nhận (4.x) | chữ ký sai, thân hỏng, khóa trùng | từ chối / bỏ (mục Webhook); webhook chỉ là tín hiệu, tra lại 1.3 mới áp | không thấy gì; lịch tra bù vẫn chạy |
+
+### Quá tải, lỗi hàng loạt
+
+- 429: lệnh chờ đúng `Retry-After`; báo phí lúc nhân viên chờ chỉ đợi khi ≤ ngưỡng ngắn (quote).
+- Cầu dao tự gửi (`auto_dispatch_watch.go`): `BreakerThreshold` lỗi liên tiếp của hãng (quá giờ, 429, khóa sai, chưa
+  gửi, không rõ — mã chung của SPX là "chưa gửi" nên được đếm) → dừng tự gửi theo hãng, nửa mở thử một đơn, cảnh báo
+  Telegram khi mở/đóng. Chỉ che đường tự gửi; lệnh do nhân viên bấm tự giới hạn bằng số lần chạy của từng lệnh (không có
+  cầu dao chung cho mọi lệnh SPX — xem "Việc phát hiện thêm" của task 628).
 
 ## Webhook (4.1–4.7)
 

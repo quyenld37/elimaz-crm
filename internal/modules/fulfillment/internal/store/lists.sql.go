@@ -162,7 +162,8 @@ func (q *Queries) ListCarrierCancelledShipments(ctx context.Context, arg ListCar
 }
 
 const listOpenAnomalies = `-- name: ListOpenAnomalies :many
-SELECT x.id, x.shipment_id, s.order_id, o.code AS order_code, x.kind, x.detail, x.created_at
+SELECT x.id, x.shipment_id, s.order_id, o.code AS order_code, x.kind, x.detail, x.created_at, s.last_carrier_error,
+       s.last_carrier_error_at
 FROM fulfillment.shipment_anomalies x
 JOIN fulfillment.shipments s ON s.tenant_id = x.tenant_id AND s.id = x.shipment_id
 JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
@@ -186,17 +187,20 @@ type ListOpenAnomaliesParams struct {
 }
 
 type ListOpenAnomaliesRow struct {
-	ID         uuid.UUID
-	ShipmentID uuid.UUID
-	OrderID    uuid.UUID
-	OrderCode  string
-	Kind       string
-	Detail     []byte
-	CreatedAt  time.Time
+	ID                 uuid.UUID
+	ShipmentID         uuid.UUID
+	OrderID            uuid.UUID
+	OrderCode          string
+	Kind               string
+	Detail             []byte
+	CreatedAt          time.Time
+	LastCarrierError   pgtype.Text
+	LastCarrierErrorAt pgtype.Timestamptz
 }
 
 // Một trang việc "Cần xem" (anomaly mở) của người bán seller_id trong phạm vi kho, cũ nhất trước (created_at, id); con trỏ như
-// ListStuckShipments. detail chỉ mang mã, trạng thái, số tiền.
+// ListStuckShipments. detail chỉ mang mã, trạng thái, số tiền; last_carrier_error: lỗi hãng gần nhất (mã + thông điệp đã che,
+// Task 628).
 func (q *Queries) ListOpenAnomalies(ctx context.Context, arg ListOpenAnomaliesParams) ([]ListOpenAnomaliesRow, error) {
 	rows, err := q.db.Query(ctx, listOpenAnomalies,
 		arg.SellerID,
@@ -221,6 +225,8 @@ func (q *Queries) ListOpenAnomalies(ctx context.Context, arg ListOpenAnomaliesPa
 			&i.Kind,
 			&i.Detail,
 			&i.CreatedAt,
+			&i.LastCarrierError,
+			&i.LastCarrierErrorAt,
 		); err != nil {
 			return nil, err
 		}

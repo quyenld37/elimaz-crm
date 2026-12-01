@@ -126,8 +126,9 @@ func (c *CancelCommand) target(ctx context.Context, j queue.Job, id uuid.UUID) (
 
 // Execute (ngoài transaction): vận đơn còn cancel_requested → adapter.Cancel theo mã hãng. CancelDone → done
 // cancelled; CancelRejectedPickedUp → done rejected; CancelPending → done pending; kết quả lạ, quá giờ, lỗi không rõ →
-// lỗi (in_doubt, không gửi lại); lỗi chắc chắn → như lệnh tạo (classifyCreateError: chưa gửi → not_sent, từ chối →
-// rejected). Vận đơn không còn cancel_requested, không có → rejected, không gọi hãng.
+// lỗi (in_doubt, không gửi lại); hãng báo "thất bại chung" → tự gửi lại có giới hạn (retryGeneric, Task 628); lỗi chắc
+// chắn → như lệnh tạo (classifyCreateError: chưa gửi → not_sent, từ chối → rejected). Lỗi hãng nào cũng ghi vào vận
+// đơn (noteCarrierError). Vận đơn không còn cancel_requested, không có → rejected, không gọi hãng.
 func (c *CancelCommand) Execute(ctx context.Context, j queue.Job) (commands.Outcome, error) {
 	t, stop, ok := c.executeTarget(ctx, j)
 	if !ok {
@@ -141,6 +142,10 @@ func (c *CancelCommand) Execute(ctx context.Context, j queue.Job) (commands.Outc
 	}
 	res, err := t.ad.Cancel(ctx, t.acc, t.row.TrackingCode.String)
 	if err != nil {
+		c.s.noteCarrierError(ctx, *j.TenantID, t.row.ID, err)
+		if out, ok := retryGeneric(j, err); ok { // Task 628: hãng báo "thất bại chung" (SPX 13001)
+			return out, nil
+		}
 		out, _, known := classifyCreateError(err)
 		if !known {
 			return commands.Outcome{}, fmt.Errorf("hủy vận đơn ở hãng: %w", err)

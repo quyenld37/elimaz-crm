@@ -42,6 +42,10 @@ type Outcome struct {
 	// bận, không tới được: lỗi hạ tầng tạm, không do chính lệnh). Handler dùng nó phải tự giới hạn tổng thời gian thử
 	// (trần riêng hoặc ExpiresAfter của loại) và đặt RetryAfter, vì lịch thử lại theo lượt không tiến lên.
 	KeepAttempt bool
+	// Retry (not_sent): tự gửi lại lần này dù loại lệnh không tự gửi lại (AutoRetryNotSent false), vẫn theo lịch thử lại
+	// và MaxAttempts — handler đã chắc gửi lại đúng yêu cầu này an toàn (bên ngoài chặn trùng theo mã, Task 628: hãng
+	// báo "thất bại chung"); handler tự giới hạn số lần nó đặt cờ.
+	Retry bool
 	// Result (done): mã bên ngoài trả về (message_id, mã vận đơn…), lưu vào result và truyền cho DoneHook.
 	Result json.RawMessage
 }

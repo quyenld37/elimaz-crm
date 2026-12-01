@@ -1511,6 +1511,8 @@ type FulfillmentShipment struct {
 	ReturnRequest             pgtype.Text
 	ReturnRequestedAt         pgtype.Timestamptz
 	ReturnFeeActual           pgtype.Int8
+	LastCarrierError          pgtype.Text
+	LastCarrierErrorAt        pgtype.Timestamptz
 }
 
 type FulfillmentShipmentAnomaly struct {

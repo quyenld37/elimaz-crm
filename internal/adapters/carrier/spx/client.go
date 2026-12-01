@@ -22,15 +22,17 @@ import (
 const maxBody = 1 << 20
 
 // envelope là phong bì trả lời chung của SPX (Guide "How to call the open API"): ret_code 0 là thành công. Thiếu
-// ret_code → không phải trả lời của SPX. message của hãng không chép vào lỗi.
+// ret_code → không phải trả lời của SPX. message của hãng chỉ vào CarrierError.Message (đã che), không vào chuỗi lỗi.
 type envelope struct {
 	RetCode *int            `json:"ret_code"`
+	Message string          `json:"message"`
 	Data    json.RawMessage `json:"data"`
 }
 
 // failItem là một dòng fail_list của API lô (2.1, 1.2, 1.3 theo order_id; 1.3, 1.4, 1.5, 2.2 theo tracking_no).
 type failItem struct {
 	RetCode    int    `json:"ret_code"`
+	Message    string `json:"message"`
 	OrderID    string `json:"order_id"`
 	TrackingNo string `json:"tracking_no"`
 }
@@ -44,7 +46,8 @@ func sign(appID int64, secret string, ts, rnd int64, body []byte) string {
 }
 
 // call gửi in (mã hóa JSON một lần, ký trên đúng byte đó) tới path, đọc phong bì và giải data vào out (nil: bỏ data).
-// Lỗi đã phân lớp theo loại việc k (errors.go). Data không giải được → lỗi sau khi gửi (tạo: không rõ).
+// Lỗi đã phân lớp theo loại việc k (errors.go). Data thiếu, null hay không giải được → lỗi sau khi gửi (tạo, hủy,
+// ghi: không rõ; đọc: chưa gửi) — mọi API dùng ở đây đều trả data khi thành công (Task 628: "trả lời lạ").
 func (a *Adapter) call(ctx context.Context, k kind, path string, in, out any) error {
 	body, err := json.Marshal(in)
 	if err != nil {
@@ -65,9 +68,12 @@ func (a *Adapter) call(ctx context.Context, k kind, path string, in, out any) er
 		return afterSend(k, codeBadReply) // không phải phong bì của SPX: không biết hãng đã làm gì
 	}
 	if *env.RetCode != retOK {
-		return classifyRet(k, *env.RetCode)
+		return classifyRet(k, *env.RetCode, env.Message)
 	}
 	if out != nil {
+		if len(env.Data) == 0 || string(env.Data) == "null" {
+			return afterSend(k, codeBadReply)
+		}
 		if err := json.Unmarshal(env.Data, out); err != nil {
 			return afterSend(k, codeBadReply)
 		}
