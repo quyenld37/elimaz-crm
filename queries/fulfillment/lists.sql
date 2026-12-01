@@ -90,8 +90,10 @@ LIMIT sqlc.arg(lim)::int;
 
 -- name: ListOpenAnomalies :many
 -- Một trang việc "Cần xem" (anomaly mở) của người bán seller_id trong phạm vi kho, cũ nhất trước (created_at, id); con trỏ như
--- ListStuckShipments. detail chỉ mang mã, trạng thái, số tiền.
-SELECT x.id, x.shipment_id, s.order_id, o.code AS order_code, x.kind, x.detail, x.created_at
+-- ListStuckShipments. detail chỉ mang mã, trạng thái, số tiền; last_carrier_error: lỗi hãng gần nhất (mã + thông điệp đã che,
+-- Task 628).
+SELECT x.id, x.shipment_id, s.order_id, o.code AS order_code, x.kind, x.detail, x.created_at, s.last_carrier_error,
+       s.last_carrier_error_at
 FROM fulfillment.shipment_anomalies x
 JOIN fulfillment.shipments s ON s.tenant_id = x.tenant_id AND s.id = x.shipment_id
 JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id

@@ -50,7 +50,7 @@ func (a *Adapter) search(ctx context.Context, u user, tracking, ref string) (sea
 	case f.RetCode == retNotFound:
 		return searchOrder{}, notSent(code(retNotFound))
 	}
-	return searchOrder{}, classifyFail(kindRead, f.RetCode)
+	return searchOrder{}, classifyFail(kindRead, f)
 }
 
 // Track đọc hành trình bằng 1.3 (theo mã SPX, hay mã vận đơn CRM khi chưa có mã SPX): mỗi bước của routes là một

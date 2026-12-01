@@ -113,7 +113,7 @@ func (a *Adapter) quoteOne(ctx context.Context, acc fulfillment.Account, u user,
 	}
 	if len(d.Orders) != 1 {
 		if len(d.FailList) > 0 { // một đơn mỗi lô: dòng lỗi là của đơn đó
-			return fulfillment.QuoteResult{}, fmt.Errorf("báo phí SPX: %w", classifyFail(kindQuote, d.FailList[0].RetCode))
+			return fulfillment.QuoteResult{}, fmt.Errorf("báo phí SPX: %w", classifyFail(kindQuote, d.FailList[0]))
 		}
 		return fulfillment.QuoteResult{}, fmt.Errorf("báo phí SPX: %w", afterSend(kindQuote, codeBadReply))
 	}

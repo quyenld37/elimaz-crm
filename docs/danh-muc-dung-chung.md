@@ -172,6 +172,8 @@ type Outcome struct {
 
 	KeepAttempt bool
 
+	Retry bool
+
 	Result json.RawMessage
 }
 type Runner struct {

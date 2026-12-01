@@ -1,6 +1,7 @@
 package fulfillment
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -153,9 +154,10 @@ func addressRefusal(row store.AddressChangeTargetRow, ad CarrierAdapter, ok bool
 
 // Execute (ngoài transaction): yêu cầu còn pending, vận đơn còn đổi được địa chỉ → adapter.UpdateAddress theo mã hãng.
 // UpdateDone, UpdateRejected, UpdatePending → done kèm kết quả (OnDone đổi yêu cầu); kết quả lạ, quá giờ, lỗi không rõ →
-// lỗi (in_doubt, không gửi lại); lỗi chắc chắn → như lệnh tạo (classifyCreateError: chưa gửi → not_sent, từ chối →
-// rejected; cả hai thành dead, OnTerminal đổi yêu cầu sang rejected). Yêu cầu không còn pending, không có → rejected,
-// không gọi hãng.
+// lỗi (in_doubt, không gửi lại); hãng báo "thất bại chung" → tự gửi lại có giới hạn (Task 628), lần gửi lại mà hãng từ
+// chối → lỗi (in_doubt: lần trước có thể đã sửa); lỗi chắc chắn → như lệnh tạo (classifyCreateError: chưa gửi →
+// not_sent, từ chối → rejected; cả hai thành dead, OnTerminal đổi yêu cầu sang rejected). Yêu cầu không còn pending,
+// không có → rejected, không gọi hãng.
 func (c *UpdateAddressCommand) Execute(ctx context.Context, j queue.Job) (commands.Outcome, error) {
 	p, err := parseAddressPayload(j)
 	if err != nil {
@@ -169,6 +171,15 @@ func (c *UpdateAddressCommand) Execute(ctx context.Context, j queue.Job) (comman
 		return *t.refused, nil
 	}
 	res, err := t.ad.UpdateAddress(ctx, t.acc, t.row.TrackingCode.String, t.to)
+	if err != nil {
+		c.s.noteCarrierError(ctx, *j.TenantID, t.row.ShipmentID, err)
+		if out, ok := retryGeneric(j, err); ok { // Task 628: hãng báo "thất bại chung" (SPX 13401)
+			return out, nil
+		}
+	}
+	if refusedAfterRetry(j, err, res) { // lần gửi lại bị "không": lần trước có thể đã sửa → không rõ
+		return commands.Outcome{}, fmt.Errorf("sửa địa chỉ ở hãng: %s sau lần thử lại (%w)", reasonUpdateOutcome, cmp.Or(err, ErrRejected))
+	}
 	if err != nil {
 		out, _, known := classifyCreateError(err)
 		if !known {

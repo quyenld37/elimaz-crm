@@ -385,8 +385,9 @@ type ReviewFilter struct {
 	Limit         int
 }
 
-// ReviewItem là một việc Cần xem (anomaly mở): Label là câu tiếng Việt kèm hướng xử lý; Detail chỉ mã, trạng thái, số
-// tiền (giá trị không phải chuỗi giữ dạng JSON).
+// ReviewItem là một việc Cần xem (anomaly mở): Label là câu tiếng Việt kèm hướng xử lý, nối thêm lỗi hãng gần nhất của
+// vận đơn khi có (Task 628); Detail chỉ mã, trạng thái, số tiền, lỗi hãng (carrierError: mã + thông điệp đã che; giá
+// trị không phải chuỗi giữ dạng JSON).
 type ReviewItem struct {
 	AnomalyID, ShipmentID, OrderID uuid.UUID
 	OrderCode, Kind, Label         string
@@ -454,10 +455,21 @@ func (s *Service) ListForReview(ctx context.Context, tx pgx.Tx, f ReviewFilter) 
 	}
 	page.Items = make([]ReviewItem, 0, len(rows))
 	for _, r := range rows {
-		page.Items = append(page.Items, ReviewItem{
+		it := ReviewItem{
 			AnomalyID: r.ID, ShipmentID: r.ShipmentID, OrderID: r.OrderID, OrderCode: r.OrderCode, Kind: r.Kind,
 			Label: lists.Label(r.Kind), Detail: detailStrings(r.Detail), CreatedAt: r.CreatedAt.UTC(),
-		})
+		}
+		// Task 628: lỗi hãng gần nhất (mã + thông điệp đã che) cho nhân viên đọc — chỉ khi ghi không quá
+		// carrierErrorWindow trước lúc mở việc (lỗi cũ không gắn vào việc Cần xem không liên quan về sau).
+		if r.LastCarrierError.Valid && r.LastCarrierErrorAt.Time.After(r.CreatedAt.Add(-carrierErrorWindow)) {
+			at := r.LastCarrierErrorAt.Time.In(vietnamZone()).Format("15:04 02/01")
+			it.Label += " Hãng báo lỗi gần nhất (" + at + "): " + r.LastCarrierError.String + "."
+			if it.Detail == nil {
+				it.Detail = map[string]string{}
+			}
+			it.Detail["carrierError"] = r.LastCarrierError.String
+		}
+		page.Items = append(page.Items, it)
 	}
 	return page, nil
 }

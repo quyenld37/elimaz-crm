@@ -69,6 +69,13 @@ const (
 	ModeForeignLink = "foreign_link"
 	// ModeNotPDF (OpLabelFile): link trả 200 nhưng thân không phải PDF.
 	ModeNotPDF = "not_pdf"
+	// Task 628 (ngoại lệ): ModeHTTP trả mã HTTP đặt bằng SetHTTP; ModeBadJSON trả 200 với thân không phải JSON (cổng
+	// trung gian trả trang lỗi); ModeNoData trả ret_code 0 không có data; ModeStoredFail (chỉ 1.2) giữ đơn rồi trả
+	// fail_list mã đặt bằng SetStoredFail (hãng đã tạo mà vẫn báo lỗi chung).
+	ModeHTTP       = "http"
+	ModeBadJSON    = "bad_json"
+	ModeNoData     = "no_data"
+	ModeStoredFail = "stored_fail"
 )
 
 // Mã ret_code của tài liệu mà máy chủ giả trả.
@@ -140,6 +147,8 @@ type Server struct {
 	mu     sync.Mutex
 	modes  map[string]string
 	rets   map[string]int
+	left   map[string]int    // Task 628: số yêu cầu còn lại của chế độ đặt bằng Times (hết → về bình thường)
+	msgs   map[string]string // Task 628: message của trả lời lỗi đặt bằng SetMessage
 	calls  map[string]int
 	reqs   map[string][]Request
 	orders map[string]parcel // order_id của shop → vận đơn
@@ -161,6 +170,8 @@ func (s *Server) Reset() {
 	defer s.mu.Unlock()
 	s.modes = map[string]string{}
 	s.rets = map[string]int{}
+	s.left = map[string]int{}
+	s.msgs = map[string]string{}
 	s.calls = map[string]int{}
 	s.reqs = map[string][]Request{}
 	s.orders = map[string]parcel{}
@@ -213,6 +224,36 @@ func (s *Server) SetRet(op string, code int, inFail bool) {
 	if inFail {
 		s.modes[op] = ModeFail
 	}
+}
+
+// SetHTTP đặt chế độ ModeHTTP của op: trả mã HTTP status (thân văn bản, không phải phong bì SPX).
+func (s *Server) SetHTTP(op string, status int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.modes[op], s.rets[op] = ModeHTTP, status
+}
+
+// SetStoredFail đặt chế độ ModeStoredFail của 1.2: đơn được giữ (gửi lại cùng order_id ra 13103) mà trả lời là
+// fail_list mã code.
+func (s *Server) SetStoredFail(code int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.modes[carriertest.OpCreate], s.rets[carriertest.OpCreate] = ModeStoredFail, code
+}
+
+// SetMessage đặt message của trả lời lỗi của op (ModeRet, ModeFail của 1.2, 1.4); rỗng → message mặc định.
+func (s *Server) SetMessage(op, msg string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.msgs[op] = msg
+}
+
+// Times giới hạn chế độ đang đặt của op cho n yêu cầu tới; sau đó op về bình thường (ví dụ "13001 một lần rồi
+// thành công").
+func (s *Server) Times(op string, n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.left[op] = n
 }
 
 // Push đặt trạng thái hiện tại của vận đơn tracking thành ev.RawStatus và thêm một bước hành trình (thời điểm
@@ -355,37 +396,63 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		AppID: r.Header.Get("app-id"), CheckSign: r.Header.Get("check-sign"), Timestamp: r.Header.Get("timestamp"),
 		RandomNum: r.Header.Get("random-num"), ContentType: r.Header.Get("Content-Type"), Body: bytes.Clone(body),
 	})
-	mode, ret := s.modes[op], s.rets[op]
-	if op == OpSearch && mode == "" {
-		mode, ret = s.modes[carriertest.OpTrack], s.rets[carriertest.OpTrack]
+	key := op
+	if op == OpSearch && s.modes[op] == "" {
+		key = carriertest.OpTrack
+	}
+	mode, ret, msg := s.modes[key], s.rets[key], s.msgs[key]
+	if n, ok := s.left[key]; ok && mode != "" {
+		s.left[key] = n - 1
+		if n <= 1 {
+			delete(s.left, key)
+			delete(s.modes, key)
+		}
 	}
 	s.mu.Unlock()
 	if code := s.checkSign(r, body); code != retOK {
 		envelope(w, code, nil)
 		return
 	}
-	switch mode {
-	case carriertest.ModeRateLimited:
-		w.Header().Set("Retry-After", "7")
-		http.Error(w, "too many requests", http.StatusTooManyRequests)
-		return
-	case carriertest.ModeFailBeforeCreate, carriertest.ModeFailBeforeSend:
-		http.Error(w, "service unavailable", http.StatusServiceUnavailable)
-		return
-	case carriertest.ModeAuthRevoked:
-		envelope(w, retAccountLocked, nil)
-		return
-	case ModeRet:
-		envelope(w, ret, nil)
-		return
-	case carriertest.ModeTimeoutAfterSend:
-		s.hang(r)
+	if s.failMode(w, r, mode, ret, msg) {
 		return
 	}
 	if s.bodyRejected(w, op, body) {
 		return
 	}
-	s.serve(w, r, op, mode, ret, body)
+	s.serve(w, r, op, mode, ret, msg, body)
+}
+
+// failMode trả lời theo chế độ lỗi chung mode (không xét thân) và báo true; chế độ khác → false.
+func (s *Server) failMode(w http.ResponseWriter, r *http.Request, mode string, ret int, msg string) bool {
+	switch mode {
+	case carriertest.ModeRateLimited:
+		w.Header().Set("Retry-After", "7")
+		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		return true
+	case carriertest.ModeFailBeforeCreate, carriertest.ModeFailBeforeSend:
+		http.Error(w, "service unavailable", http.StatusServiceUnavailable)
+		return true
+	case carriertest.ModeAuthRevoked:
+		envelope(w, retAccountLocked, nil)
+		return true
+	case ModeRet:
+		envelopeMsg(w, ret, cmp.Or(msg, "error "+strconv.Itoa(ret)))
+		return true
+	case ModeHTTP:
+		http.Error(w, "upstream error", ret)
+		return true
+	case ModeBadJSON:
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html><body>502 Bad Gateway</body></html>"))
+		return true
+	case ModeNoData:
+		writeJSON(w, map[string]any{"ret_code": retOK, "message": "success. "})
+		return true
+	case carriertest.ModeTimeoutAfterSend:
+		s.hang(r)
+		return true
+	}
+	return false
 }
 
 // bodyRejected trả lỗi thân và báo true: thiếu trường bắt buộc → 11001 "<trường> can not be null or empty"
@@ -402,7 +469,7 @@ func (s *Server) bodyRejected(w http.ResponseWriter, op string, body []byte) boo
 	return false
 }
 
-func (s *Server) serve(w http.ResponseWriter, r *http.Request, op, mode string, ret int, body []byte) {
+func (s *Server) serve(w http.ResponseWriter, r *http.Request, op, mode string, ret int, msg string, body []byte) {
 	switch op {
 	case OpVerify:
 		envelope(w, retOK, map[string]any{"match_result": s.userOK(body)})
@@ -415,11 +482,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, op, mode string, 
 	case OpPickup:
 		raw(w, s.opts.PickupTime)
 	case carriertest.OpCreate:
-		s.create(w, r, mode, ret, body)
+		s.create(w, r, mode, ret, msg, body)
 	case OpSearch:
 		s.search(w, body)
 	case carriertest.OpCancel:
-		s.cancel(w, mode, ret, body)
+		s.cancel(w, mode, ret, msg, body)
 	case carriertest.OpLabels:
 		s.labels(w, r, mode, body)
 	case OpFee:
@@ -605,7 +672,7 @@ type createIn struct {
 
 // create tạo đơn theo order_id: đã có → fail_list 13103; chế độ reject, fail → fail_list; timeout_after_create → tạo
 // rồi treo. Trả lời là mẫu CreateOrd với order_id, tracking_no của đơn vừa tạo.
-func (s *Server) create(w http.ResponseWriter, r *http.Request, mode string, ret int, body []byte) {
+func (s *Server) create(w http.ResponseWriter, r *http.Request, mode string, ret int, msg string, body []byte) {
 	var in createIn
 	// Trường bắt buộc đã kiểm ở missingField; order_id (tài liệu: N) máy giả cần để giữ đơn và trả 13103.
 	if err := json.Unmarshal(body, &in); err != nil || len(in.Orders) != 1 || in.Orders[0].OrderID == "" {
@@ -618,7 +685,7 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request, mode string, ret
 	}
 	id := in.Orders[0].OrderID
 	if mode == carriertest.ModeReject || mode == ModeFail {
-		envelope(w, retOK, map[string]any{"orders": []any{}, "fail_list": []any{failItem(failCode(mode, ret), id)}})
+		envelope(w, retOK, map[string]any{"orders": []any{}, "fail_list": []any{failItemMsg(failCode(mode, ret), id, msg)}})
 		return
 	}
 	s.mu.Lock()
@@ -634,8 +701,12 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request, mode string, ret
 	}
 	s.orders[id] = parcel{tracking: tracking, status: statusPending, detail: detailOf(body), routes: []route{{code: statusPending, ts: createdAt}}}
 	s.mu.Unlock()
-	if mode == carriertest.ModeTimeoutAfterCreate {
+	switch mode {
+	case carriertest.ModeTimeoutAfterCreate:
 		s.hang(r)
+		return
+	case ModeStoredFail:
+		envelope(w, retOK, map[string]any{"orders": []any{}, "fail_list": []any{failItemMsg(ret, id, msg)}})
 		return
 	}
 	writeSample(w, s.opts.CreateOrd, func(o map[string]any) { o["order_id"], o["tracking_no"] = id, tracking })
@@ -716,7 +787,7 @@ func trackingFail(code int, msg, tracking string) map[string]any {
 
 // cancel hủy theo tracking_no_list: đơn 1001 → hủy (7001 ngay, thêm bước hành trình), vào tracking_no_list; đơn ở
 // trạng thái khác (gồm đã hủy) → fail_list 13002 như môi trường thử; mã lạ → 13001; ModeFail → mã đặt bằng SetRet.
-func (s *Server) cancel(w http.ResponseWriter, mode string, ret int, body []byte) {
+func (s *Server) cancel(w http.ResponseWriter, mode string, ret int, msg string, body []byte) {
 	ts, ok := readTracking(w, body)
 	if !ok {
 		return
@@ -728,7 +799,7 @@ func (s *Server) cancel(w http.ResponseWriter, mode string, ret int, body []byte
 		p, found := s.parcelOf(t)
 		switch {
 		case mode == ModeFail:
-			fails = append(fails, trackingFail(ret, "Cancel Order Failed.", t))
+			fails = append(fails, trackingFail(ret, cmp.Or(msg, "Cancel Order Failed."), t))
 		case !found:
 			fails = append(fails, trackingFail(retCancelFail, "Cancel Order Failed.", t))
 		case p.status != statusPending:
@@ -867,7 +938,12 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 }
 
 func failItem(code int, id string) map[string]any {
-	return map[string]any{"ret_code": code, "message": "Check Order Failed.", "debug_msg": "order " + id + " failed", "order_id": id}
+	return failItemMsg(code, id, "")
+}
+
+// failItemMsg là dòng fail_list với message msg (rỗng → "Check Order Failed.").
+func failItemMsg(code int, id, msg string) map[string]any {
+	return map[string]any{"ret_code": code, "message": cmp.Or(msg, "Check Order Failed."), "debug_msg": "order " + id + " failed", "order_id": id}
 }
 
 // hang treo tới khi bên gọi bỏ hay hết Hang (0 → 5 s).

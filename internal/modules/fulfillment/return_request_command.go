@@ -1,6 +1,7 @@
 package fulfillment
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -173,9 +174,10 @@ type returnTarget struct {
 
 // Execute (ngoài transaction): yêu cầu còn pending và đúng lần của lệnh → adapter.ReturnToSender(mã hãng); không kiểm
 // lại trạng thái vận đơn lúc chạy (hãng trả lời theo trạng thái thật của nó).
-// UpdateDone → done accepted; UpdateRejected → done failed (carrier_refused_return); lỗi chắc (hãng từ chối, chưa gửi,
-// không hỗ trợ) → done failed kèm mã (classifyCreateError) — không tự gửi lại; kết quả lạ, quá giờ, lỗi không rõ → lỗi
-// (in_doubt, OnTerminal ghi failed). Yêu cầu không còn pending, vận đơn không có → rejected, không gọi hãng.
+// UpdateDone → done accepted; UpdateRejected → done failed (carrier_refused_return); hãng báo "thất bại chung" → tự
+// gửi lại có giới hạn (Task 628), lần gửi lại mà hãng từ chối → lỗi (in_doubt); lỗi chắc (hãng từ chối, chưa gửi,
+// không hỗ trợ) → done failed kèm mã (classifyCreateError); kết quả lạ, quá giờ, lỗi không rõ → lỗi (in_doubt,
+// OnTerminal ghi failed). Yêu cầu không còn pending, vận đơn không có → rejected, không gọi hãng.
 func (c *ReturnCommand) Execute(ctx context.Context, j queue.Job) (commands.Outcome, error) {
 	var p returnPayload
 	if err := json.Unmarshal(j.Payload, &p); err != nil || p.ShipmentID == uuid.Nil || j.TenantID == nil {
@@ -189,6 +191,15 @@ func (c *ReturnCommand) Execute(ctx context.Context, j queue.Job) (commands.Outc
 		return *t.refused, nil
 	}
 	res, err := t.ad.ReturnToSender(ctx, t.acc, t.row.TrackingCode.String)
+	if err != nil {
+		c.s.noteCarrierError(ctx, *j.TenantID, p.ShipmentID, err)
+		if out, ok := retryGeneric(j, err); ok { // Task 628: hãng báo "thất bại chung" (SPX 13403)
+			return out, nil
+		}
+	}
+	if refusedAfterRetry(j, err, res) { // lần gửi lại bị "không": lần trước có thể đã nhận → không rõ
+		return commands.Outcome{}, fmt.Errorf("hoàn hàng ở hãng: %s sau lần thử lại (%w)", reasonReturnOutcome, cmp.Or(err, ErrRejected))
+	}
 	r := returnResult{Result: returnAccepted}
 	switch {
 	case err != nil:

@@ -12,7 +12,7 @@ import (
 )
 
 // Task 622 B2 (1.12 operation 1 = return): thân đúng 4 trường của tài liệu (user_id, user_secret, tracking_no,
-// operation = 1); operation_result 1 → UpdateDone, 2 → UpdateRejected; mã lỗi 13403–13406 → từ chối kèm mã SPX,
+// operation = 1); operation_result 1 → UpdateDone, 2 → UpdateRejected; mã lỗi 13404–13406 → từ chối kèm mã SPX, 13403 (mã chung, Task 628) → chưa gửi,
 // 13407 → chưa gửi; quá giờ sau khi gửi → không rõ; không chặn trước theo trạng thái (gọi được cả khi đang giao).
 func TestReturnToSender(t *testing.T) {
 	e := newEnv(t)
@@ -37,7 +37,7 @@ func TestReturnToSender(t *testing.T) {
 	for _, c := range []struct {
 		ret   int
 		class fulfillment.ErrorClass
-	}{{13403, fulfillment.ClassRejected}, {13405, fulfillment.ClassRejected}, {13407, fulfillment.ClassNotSentRetry}} {
+	}{{13403, fulfillment.ClassNotSentRetry}, {13405, fulfillment.ClassRejected}, {13407, fulfillment.ClassNotSentRetry}} { // Task 628: 13403 là mã chung
 		e.srv.SetRet(spxtest.OpConfirm, c.ret, false)
 		_, err := e.ad.ReturnToSender(ctx(t), e.acc, tracking)
 		carrierErr(t, "1.12 hoàn mã lỗi", err, c.class, "spx_"+strconv.Itoa(c.ret))

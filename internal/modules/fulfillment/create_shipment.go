@@ -229,8 +229,10 @@ func (c *CreateCommand) target(ctx context.Context, j queue.Job, id uuid.UUID) (
 // Execute (ngoài transaction): vận đơn còn chờ kết quả của lần gửi này → CreateShipment theo shipments.code; vận đơn
 // "không rõ" (lệnh in_doubt được người chạy lại) → chỉ tra theo mã, không gửi; lệnh của lần gửi cũ hay vận đơn đã có
 // kết quả → rejected, không gọi hãng. Kết quả gửi: thành công → done (mã, phí); chắc chưa gửi (ErrNotSent, 429, 503,
-// thiếu adapter, khóa API) → not_sent (dead, chờ người gửi lại); từ chối, khóa sai, tài khoản không dùng được, hãng
-// chưa hỗ trợ → ghi dấu rejected rồi rejected (OnTerminal hủy vận đơn); lỗi khác, quá giờ → lỗi (in_doubt).
+// thiếu adapter, khóa API) → not_sent (dead, chờ người gửi lại); hãng báo "thất bại chung" (Task 628) → tự gửi lại
+// cùng mã tối đa carrierSafeRetries lần chạy, hết lượt → lỗi (in_doubt, tra lại theo mã); từ chối, khóa sai, tài khoản
+// không dùng được, hãng chưa hỗ trợ → ghi dấu rejected rồi rejected (OnTerminal hủy vận đơn); lỗi khác, quá giờ → lỗi
+// (in_doubt). Lỗi hãng nào cũng ghi vào vận đơn (noteCarrierError).
 func (c *CreateCommand) Execute(ctx context.Context, j queue.Job) (commands.Outcome, error) {
 	p, perr := parsePayload(j)
 	if perr != nil {
@@ -260,6 +262,13 @@ func (c *CreateCommand) Execute(ctx context.Context, j queue.Job) (commands.Outc
 	res, err := t.ad.CreateShipment(ctx, t.acc, req)
 	if err == nil {
 		return doneOutcome(res.TrackingCode, res.Fee, res.FeeKnown)
+	}
+	c.svc.noteCarrierError(ctx, *j.TenantID, t.row.ID, err)
+	if out, ok := retryGeneric(j, err); ok { // Task 628: hãng báo "thất bại chung" (SPX 13101): gửi lại cùng mã
+		return out, nil
+	}
+	if _, ok := genericFailure(err); ok { // hết lượt: hãng có thể đã giữ đơn → không rõ, tra lại theo mã
+		return commands.Outcome{}, fmt.Errorf("tạo vận đơn ở hãng (hết lượt thử lại): %w", err)
 	}
 	out, authCode, known := classifyCreateError(err)
 	if !known {

@@ -261,6 +261,23 @@ func (q *Queries) MarkShipmentNeedsReview(ctx context.Context, id uuid.UUID) err
 	return err
 }
 
+const noteCarrierError = `-- name: NoteCarrierError :exec
+UPDATE fulfillment.shipments
+SET last_carrier_error = $1::text, last_carrier_error_at = now()
+WHERE id = $2
+`
+
+type NoteCarrierErrorParams struct {
+	Text string
+	ID   uuid.UUID
+}
+
+// Lỗi hãng gần nhất của vận đơn (Task 628): mã kèm thông điệp đã che (≤ 300 ký tự), giờ ghi; ghi đè lần trước.
+func (q *Queries) NoteCarrierError(ctx context.Context, arg NoteCarrierErrorParams) error {
+	_, err := q.db.Exec(ctx, noteCarrierError, arg.Text, arg.ID)
+	return err
+}
+
 const shipmentOrderRef = `-- name: ShipmentOrderRef :one
 
 SELECT order_id, seller_id

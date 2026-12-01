@@ -49,7 +49,7 @@ func (a *Adapter) Labels(ctx context.Context, acc fulfillment.Account, trackingC
 		return fulfillment.Label{}, fmt.Errorf("lấy link nhãn SPX: %w", err)
 	}
 	if len(d.FailList) > 0 {
-		return fulfillment.Label{}, fmt.Errorf("lấy link nhãn SPX: %w", classifyFail(kindRead, d.FailList[0].RetCode))
+		return fulfillment.Label{}, fmt.Errorf("lấy link nhãn SPX: %w", classifyFail(kindRead, d.FailList[0]))
 	}
 	if d.AWBLink == "" {
 		return fulfillment.Label{}, fmt.Errorf("lấy link nhãn SPX: %w", notSent(codeBadReply))

@@ -56,8 +56,8 @@ type ResolveStaffCancelAnomaliesParams struct {
 	ResolvedBy pgtype.UUID
 }
 
-// Nhân viên ghi tay kết quả hủy ở hãng: đóng việc manual_cancel, in_doubt_cancel còn mở (người làm, kết quả) rồi tính
-// lại needs_review theo việc còn mở.
+// Nhân viên ghi tay kết quả hủy ở hãng, hay hãng báo đã hủy (resolved_by NULL, Task 628): đóng việc manual_cancel,
+// in_doubt_cancel còn mở (người làm, kết quả) rồi tính lại needs_review theo việc còn mở.
 func (q *Queries) ResolveStaffCancelAnomalies(ctx context.Context, arg ResolveStaffCancelAnomaliesParams) error {
 	_, err := q.db.Exec(ctx, resolveStaffCancelAnomalies, arg.ShipmentID, arg.Resolution, arg.ResolvedBy)
 	return err
