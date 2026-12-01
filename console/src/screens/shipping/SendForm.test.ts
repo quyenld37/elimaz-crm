@@ -43,3 +43,19 @@ describe("initialForm: khai giá = tiền hàng", () => {
     expect(toParams(f)).toEqual({ declaredValue: 0 });
   });
 });
+
+describe("toParams: giao hàng cho hãng (Task 629)", () => {
+  it.each([
+    ["trống: theo tài khoản, không gửi tùy chọn", "", undefined],
+    ["hãng tới kho lấy", "pickup", { pickup: true }],
+    ["shop mang ra bưu cục", "dropoff", { dropOff: true }],
+  ] as const)("%s", (_name, handover, options) => {
+    const f = { ...initialForm(order(0)), handover };
+    expect(toParams(f)).toEqual({ declaredValue: 630_000, ...(options === undefined ? {} : { options }) });
+  });
+
+  it("đi cùng ô khác: gửi cả hai trong một khối tùy chọn", () => {
+    const f = { ...initialForm(order(0)), handover: "dropoff" as const, partial: "allow" as const };
+    expect(toParams(f)?.options).toEqual({ partialDelivery: "allow", dropOff: true });
+  });
+});

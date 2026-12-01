@@ -17079,7 +17079,14 @@ components:
           description: Bên trả phí ship (shop, receiver)
         pickup:
           type: boolean
-          description: true = hãng tới lấy; false = shop mang ra bưu cục
+          description: >-
+            true = hãng tới lấy. SPX: không chọn gì (pickup và dropOff cùng vắng/false) cũng là hãng tới kho lấy
+            (Task 629); hãng khác: false = shop mang ra bưu cục như cũ.
+        dropOff:
+          type: boolean
+          description: >-
+            true = shop chủ động chọn mang ra bưu cục (Task 629). Chỉ SPX đọc: SPX không có dropOff thì hãng tới lấy.
+            SPX Hỏa tốc không nhận mang ra bưu cục (mã spx_instant_dropoff).
         note:
           type: string
           maxLength: 500

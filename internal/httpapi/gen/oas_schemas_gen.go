@@ -7181,8 +7181,13 @@ type CarrierOptions struct {
 	FeeOnRefuse OptMoney  `json:"feeOnRefuse"`
 	// Bên trả phí ship (shop, receiver).
 	Payer OptString `json:"payer"`
-	// True = hãng tới lấy; false = shop mang ra bưu cục.
+	// True = hãng tới lấy. SPX: không chọn gì (pickup và dropOff cùng vắng/false) cũng là
+	// hãng tới kho lấy (Task 629); hãng khác: false = shop mang ra bưu cục như cũ.
 	Pickup OptBool `json:"pickup"`
+	// True = shop chủ động chọn mang ra bưu cục (Task 629). Chỉ SPX đọc: SPX không có
+	// dropOff thì hãng tới lấy. SPX Hỏa tốc không nhận mang ra bưu cục (mã
+	// spx_instant_dropoff).
+	DropOff OptBool `json:"dropOff"`
 	// Ghi chú cho hãng.
 	Note OptString `json:"note"`
 	// Giao một phần (Task 625): allow = cho khách nhận một phần (CRM gửi danh sách món,
@@ -7210,6 +7215,11 @@ func (s *CarrierOptions) GetPayer() OptString {
 // GetPickup returns the value of Pickup.
 func (s *CarrierOptions) GetPickup() OptBool {
 	return s.Pickup
+}
+
+// GetDropOff returns the value of DropOff.
+func (s *CarrierOptions) GetDropOff() OptBool {
+	return s.DropOff
 }
 
 // GetNote returns the value of Note.
@@ -7240,6 +7250,11 @@ func (s *CarrierOptions) SetPayer(val OptString) {
 // SetPickup sets the value of Pickup.
 func (s *CarrierOptions) SetPickup(val OptBool) {
 	s.Pickup = val
+}
+
+// SetDropOff sets the value of DropOff.
+func (s *CarrierOptions) SetDropOff(val OptBool) {
+	s.DropOff = val
 }
 
 // SetNote sets the value of Note.

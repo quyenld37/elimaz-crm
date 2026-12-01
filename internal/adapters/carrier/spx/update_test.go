@@ -147,7 +147,7 @@ func checkMandatory(t *testing.T, g map[string]map[string]any) {
 func TestUpdateAddressDropOff(t *testing.T) {
 	e := newEnv(t)
 	r := createReq(e, "E261130UPD006")
-	r.Options.Pickup = false
+	r.Options.Pickup, r.Options.DropOff = false, true
 	res, err := e.ad.CreateShipment(ctx(t), e.acc, r)
 	if err != nil {
 		t.Fatalf("tạo: %v", err)

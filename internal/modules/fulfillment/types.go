@@ -57,13 +57,15 @@ type Parcel struct {
 }
 
 // Options là tùy chọn giao: Inspection none | view | try; FeeOnRefuse là phí thu khi khách không nhận; Payer shop |
-// receiver; Pickup là hãng tới lấy hàng; PartialDelivery allow | deny | rỗng (không giao một phần; chuỗi chứ không phải
+// receiver; Pickup là hãng tới lấy hàng; DropOff là shop chủ động chọn mang ra bưu cục (Task 629; không chọn gì khác
+// với chọn mang ra: SPX mặc định hãng tới lấy, chỉ DropOff mới drop off; hãng khác không đọc DropOff); PartialDelivery allow | deny | rỗng (không giao một phần; chuỗi chứ không phải
 // bool để "deny" khác giá trị rỗng = theo tài khoản, QĐ-625-3).
 type Options struct {
 	Inspection      string
 	FeeOnRefuse     int64
 	Payer           string
 	Pickup          bool
+	DropOff         bool
 	Note            string
 	PartialDelivery string
 }

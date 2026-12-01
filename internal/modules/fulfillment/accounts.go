@@ -164,6 +164,7 @@ type optionsDoc struct {
 	FeeOnRefuse int64  `json:"feeOnRefuse,omitempty"`
 	Payer       string `json:"payer,omitempty"`
 	Pickup      bool   `json:"pickup,omitempty"`
+	DropOff     bool   `json:"dropOff,omitempty"`
 	Note        string `json:"note,omitempty"`
 	// PartialDelivery: allow | deny (Task 625).
 	PartialDelivery string `json:"partialDelivery,omitempty"`

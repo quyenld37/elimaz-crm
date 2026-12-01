@@ -64,7 +64,7 @@ func (a *Adapter) CreateShipment(ctx context.Context, acc fulfillment.Account, r
 	if err != nil {
 		return fulfillment.CreateResult{}, fmt.Errorf("tạo vận đơn SPX: %w", err)
 	}
-	if r.Options.Pickup {
+	if o.Fulfillment.CollectType == collectPickup {
 		ts, id, err := a.pickupWindow(ctx, u, o.BaseInfo.ServiceType)
 		if err != nil {
 			return fulfillment.CreateResult{}, fmt.Errorf("lấy khung giờ lấy hàng SPX: %w", asNotSent(err))
