@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AddressChange, ShipmentEvent } from "../../api";
 import { stubDialog } from "../don/donTestkit";
 import { DeliveryStatsBadge } from "../len-don/DeliveryStatsBadge";
@@ -275,6 +275,7 @@ describe("Khách hủy — yêu cầu hoàn (Task 622, CS-30/11-1 mục h)", () 
     fireEvent.click(await within(panel()).findByRole("button", { name: BTN }));
     const d = screen.getByRole("dialog", { name: "Khách hủy — yêu cầu hoàn 1234567890123" });
     expect(d.textContent).toContain("đơn chỉ đóng khi hàng về kho");
+    expect(within(d).queryByLabelText("Lý do khách hủy")).toBeNull(); // 1.12 không gửi lý do cho hãng
     fireEvent.click(within(d).getByRole("button", { name: "Gửi yêu cầu hoàn" }));
     await waitFor(() => {
       expect(writesTo(`/shipments/${SH1}/return-request`)).toHaveLength(1);
@@ -310,6 +311,107 @@ describe("Khách hủy — yêu cầu hoàn (Task 622, CS-30/11-1 mục h)", () 
     renderPanel(sent({ returnRequest: r, returnRequestable: r === "failed" }));
     await within(panel()).findByText("1234567890123");
     expect(panel().textContent).toContain(text);
+  });
+});
+
+describe("SPX khách hủy khi hàng đang đi: nhắn nhóm hãng (Task 630)", () => {
+  const SPX = { carrierKey: "spx", accountName: "SPX — Kho chính", trackingCode: "SPXVN0123456789" } as const;
+  const MSG =
+    "Shop ELIMAZ nhờ SPX hoàn đơn SPXVN0123456789 về shop (mã đơn DH0001235). Lý do: khách hủy khi hàng đang đi — Khách đổi ý.";
+
+  it("returnByMessage: hộp xác nhận nói nhắn nhóm (không nói phí hoàn), gửi lý do đã bỏ khoảng trắng", async () => {
+    fake.replies.push({ status: 200, body: shipment({ ...SPX, status: "shipping", returnMessage: "to_message" }) });
+    renderPanel(sent({ ...SPX, returnRequestable: true, returnByMessage: true }));
+    fireEvent.click(await within(panel()).findByRole("button", { name: "Khách hủy — yêu cầu hoàn" }));
+    const d = screen.getByRole("dialog", { name: "Khách hủy — yêu cầu hoàn SPXVN0123456789" });
+    expect(d.textContent).toContain("SPX không nhận yêu cầu hoàn qua API");
+    expect(d.textContent).not.toContain("Hãng có thể tính phí hoàn");
+    fireEvent.change(within(d).getByLabelText("Lý do khách hủy"), { target: { value: "  Khách đổi ý  " } });
+    fireEvent.click(within(d).getByRole("button", { name: "Ghi chờ hoàn" }));
+    await waitFor(() => {
+      expect(writesTo(`/shipments/${SH1}/return-request`)).toHaveLength(1);
+    });
+    expect(writesTo(`/shipments/${SH1}/return-request`)[0]?.body).toEqual({ reason: "Khách đổi ý" });
+  });
+
+  it("chờ hoàn: băng nhắc nhắn nhóm, nội dung tin có mã SPX, mã đơn, lý do; Chép nội dung chép đúng tin", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    const before = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    onTestFinished(() => {
+      if (before === undefined) Reflect.deleteProperty(navigator, "clipboard");
+      else Object.defineProperty(navigator, "clipboard", before);
+    });
+    renderPanel(sent({ ...SPX, returnMessage: "to_message", returnReason: "Khách đổi ý", returnByMessage: true }));
+    await within(panel()).findByText(MSG);
+    expect(panel().textContent).toContain("Chờ hoàn — nhắn nhóm chung với SPX yêu cầu hoàn đơn SPXVN0123456789");
+    fireEvent.click(within(panel()).getByRole("button", { name: "Chép nội dung" }));
+    expect(writeText).toHaveBeenCalledWith(MSG);
+  });
+
+  it("không có lý do riêng: tin lấy lý do hủy của đơn kèm ghi chú", async () => {
+    const s = sent({ ...SPX, returnMessage: "to_message", returnByMessage: true }, "cancel_requested");
+    renderPanel({ ...s, cancelReason: "unreachable", cancelNote: "Gọi 3 lần" });
+    expect(
+      await within(panel()).findByText(
+        "Shop ELIMAZ nhờ SPX hoàn đơn SPXVN0123456789 về shop (mã đơn DH0001235). Lý do: khách hủy khi hàng đang đi — Không liên lạc được: Gọi 3 lần.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("Đã nhắn SPX: POST markShipmentReturnMessaged có khóa chống trùng", async () => {
+    fake.replies.push({
+      status: 200,
+      body: shipment({
+        ...SPX,
+        status: "shipping",
+        returnMessage: "messaged",
+        returnMessagedAt: "2026-12-01T03:05:00Z",
+        returnMessagedByName: "Lan",
+      }),
+    });
+    renderPanel(sent({ ...SPX, returnMessage: "to_message", returnByMessage: true }));
+    fireEvent.click(await within(panel()).findByRole("button", { name: "Đã nhắn SPX" }));
+    await waitFor(() => {
+      expect(writesTo(`/shipments/${SH1}/return-request/messaged`)).toHaveLength(1);
+    });
+    const w = writesTo(`/shipments/${SH1}/return-request/messaged`)[0];
+    expect(w?.method).toBe("POST");
+    expect(w?.key).toBeTruthy();
+  });
+
+  it("đã nhắn: băng ghi người, lúc; không có nút Đã nhắn, vẫn chép được", async () => {
+    renderPanel(
+      sent({
+        ...SPX,
+        returnMessage: "messaged",
+        returnByMessage: true,
+        returnMessagedAt: "2026-12-01T03:05:00Z",
+        returnMessagedByName: "Lan",
+      }),
+    );
+    await within(panel()).findByText("SPXVN0123456789");
+    expect(panel().textContent).toContain("Đã nhắn SPX lúc 10:05 01/12 (Lan) — chờ hãng chuyển hoàn");
+    expect(within(panel()).queryByRole("button", { name: "Đã nhắn SPX" })).toBeNull();
+    expect(within(panel()).getByRole("button", { name: "Chép nội dung" })).toBeTruthy();
+  });
+
+  it.each(["returning", "returned", "delivered"] as const)(
+    "chờ nhắn mà vận đơn đã %s (hãng tự hoàn hay vẫn giao): không băng, không nút Đã nhắn",
+    async (status) => {
+      renderPanel(sent({ ...SPX, status, returnMessage: "to_message", returnByMessage: true }));
+      await within(panel()).findByText("SPXVN0123456789");
+      expect(panel().textContent).not.toContain("Chờ hoàn — nhắn nhóm");
+      expect(within(panel()).queryByRole("button", { name: "Đã nhắn SPX" })).toBeNull();
+    },
+  );
+
+  it("thiếu fulfillment.cancel: nút Đã nhắn mờ kèm lý do", async () => {
+    const o = sent({ ...SPX, returnMessage: "to_message", returnByMessage: true });
+    fake.grants = grantsAt(WH, ...SENDER, "fulfillment.print");
+    renderPanel(o);
+    const b = await within(panel()).findByRole("button", { name: "Đã nhắn SPX" });
+    expect((b as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

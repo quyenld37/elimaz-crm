@@ -277,6 +277,7 @@ const (
 	LockStaffOperation                     OperationName = "LockStaff"
 	MarkBirthdayMessagedOperation          OperationName = "MarkBirthdayMessaged"
 	MarkConversationReadOperation          OperationName = "MarkConversationRead"
+	MarkShipmentReturnMessagedOperation    OperationName = "MarkShipmentReturnMessaged"
 	MergeCustomerOperation                 OperationName = "MergeCustomer"
 	OpenSalesOperation                     OperationName = "OpenSales"
 	PageBackToReadOnlyOperation            OperationName = "PageBackToReadOnly"

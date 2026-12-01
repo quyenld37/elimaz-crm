@@ -63605,6 +63605,39 @@ func (s *OptShipmentCreateState) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ShipmentReturnMessage as json.
+func (o OptShipmentReturnMessage) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes ShipmentReturnMessage from json.
+func (o *OptShipmentReturnMessage) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptShipmentReturnMessage to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptShipmentReturnMessage) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptShipmentReturnMessage) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ShipmentReturnRequest as json.
 func (o OptShipmentReturnRequest) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -63634,6 +63667,39 @@ func (s OptShipmentReturnRequest) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptShipmentReturnRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ShipmentReturnRequestBody as json.
+func (o OptShipmentReturnRequestBody) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ShipmentReturnRequestBody from json.
+func (o *OptShipmentReturnRequestBody) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptShipmentReturnRequestBody to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptShipmentReturnRequestBody) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptShipmentReturnRequestBody) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -96083,6 +96149,42 @@ func (s *Shipment) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.ReturnMessage.Set {
+			e.FieldStart("returnMessage")
+			s.ReturnMessage.Encode(e)
+		}
+	}
+	{
+		if s.ReturnByMessage.Set {
+			e.FieldStart("returnByMessage")
+			s.ReturnByMessage.Encode(e)
+		}
+	}
+	{
+		if s.ReturnReason.Set {
+			e.FieldStart("returnReason")
+			s.ReturnReason.Encode(e)
+		}
+	}
+	{
+		if s.ReturnMessagedAt.Set {
+			e.FieldStart("returnMessagedAt")
+			s.ReturnMessagedAt.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
+		if s.ReturnMessagedBy.Set {
+			e.FieldStart("returnMessagedBy")
+			s.ReturnMessagedBy.Encode(e)
+		}
+	}
+	{
+		if s.ReturnMessagedByName.Set {
+			e.FieldStart("returnMessagedByName")
+			s.ReturnMessagedByName.Encode(e)
+		}
+	}
+	{
 		if s.ReturnRequestable.Set {
 			e.FieldStart("returnRequestable")
 			s.ReturnRequestable.Encode(e)
@@ -96102,7 +96204,7 @@ func (s *Shipment) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfShipment = [36]string{
+var jsonFieldsNameOfShipment = [42]string{
 	0:  "id",
 	1:  "orderId",
 	2:  "code",
@@ -96136,9 +96238,15 @@ var jsonFieldsNameOfShipment = [36]string{
 	30: "partial",
 	31: "version",
 	32: "returnRequest",
-	33: "returnRequestable",
-	34: "addressFeePreview",
-	35: "returnFeeActual",
+	33: "returnMessage",
+	34: "returnByMessage",
+	35: "returnReason",
+	36: "returnMessagedAt",
+	37: "returnMessagedBy",
+	38: "returnMessagedByName",
+	39: "returnRequestable",
+	40: "addressFeePreview",
+	41: "returnFeeActual",
 }
 
 // Decode decodes Shipment from json.
@@ -96146,7 +96254,7 @@ func (s *Shipment) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode Shipment to nil")
 	}
-	var requiredBitSet [5]uint8
+	var requiredBitSet [6]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -96492,6 +96600,66 @@ func (s *Shipment) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"returnRequest\"")
 			}
+		case "returnMessage":
+			if err := func() error {
+				s.ReturnMessage.Reset()
+				if err := s.ReturnMessage.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"returnMessage\"")
+			}
+		case "returnByMessage":
+			if err := func() error {
+				s.ReturnByMessage.Reset()
+				if err := s.ReturnByMessage.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"returnByMessage\"")
+			}
+		case "returnReason":
+			if err := func() error {
+				s.ReturnReason.Reset()
+				if err := s.ReturnReason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"returnReason\"")
+			}
+		case "returnMessagedAt":
+			if err := func() error {
+				s.ReturnMessagedAt.Reset()
+				if err := s.ReturnMessagedAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"returnMessagedAt\"")
+			}
+		case "returnMessagedBy":
+			if err := func() error {
+				s.ReturnMessagedBy.Reset()
+				if err := s.ReturnMessagedBy.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"returnMessagedBy\"")
+			}
+		case "returnMessagedByName":
+			if err := func() error {
+				s.ReturnMessagedByName.Reset()
+				if err := s.ReturnMessagedByName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"returnMessagedByName\"")
+			}
 		case "returnRequestable":
 			if err := func() error {
 				s.ReturnRequestable.Reset()
@@ -96531,9 +96699,10 @@ func (s *Shipment) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [5]uint8{
+	for i, mask := range [6]uint8{
 		0b11011111,
 		0b00000010,
+		0b00000000,
 		0b00000000,
 		0b00000000,
 		0b00000000,
@@ -97862,6 +98031,46 @@ func (s *ShipmentPage) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ShipmentReturnMessage as json.
+func (s ShipmentReturnMessage) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ShipmentReturnMessage from json.
+func (s *ShipmentReturnMessage) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ShipmentReturnMessage to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ShipmentReturnMessage(v) {
+	case ShipmentReturnMessageToMessage:
+		*s = ShipmentReturnMessageToMessage
+	case ShipmentReturnMessageMessaged:
+		*s = ShipmentReturnMessageMessaged
+	default:
+		*s = ShipmentReturnMessage(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ShipmentReturnMessage) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ShipmentReturnMessage) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ShipmentReturnRequest as json.
 func (s ShipmentReturnRequest) Encode(e *jx.Encoder) {
 	e.Str(string(s))
@@ -97900,6 +98109,69 @@ func (s ShipmentReturnRequest) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ShipmentReturnRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ShipmentReturnRequestBody) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ShipmentReturnRequestBody) encodeFields(e *jx.Encoder) {
+	{
+		if s.Reason.Set {
+			e.FieldStart("reason")
+			s.Reason.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfShipmentReturnRequestBody = [1]string{
+	0: "reason",
+}
+
+// Decode decodes ShipmentReturnRequestBody from json.
+func (s *ShipmentReturnRequestBody) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ShipmentReturnRequestBody to nil")
+	}
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "reason":
+			if err := func() error {
+				s.Reason.Reset()
+				if err := s.Reason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ShipmentReturnRequestBody")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ShipmentReturnRequestBody) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ShipmentReturnRequestBody) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

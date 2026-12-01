@@ -45,6 +45,9 @@ func (r *applyRun) effect(ctx context.Context, ef shipstate.Effect, next shipsta
 		_, err = r.w.OnShipmentEvent(ctx, r.tx, r.sh.SellerID, r.sh.OrderID, r.sh.ID, order.StepPickedUp, r.actor, r.now)
 	case shipstate.EffDelivered:
 		_, err = r.w.OnShipmentEvent(ctx, r.tx, r.sh.SellerID, r.sh.OrderID, r.sh.ID, order.StepDelivered, r.actor, r.now)
+		if err == nil {
+			err = r.deliveredAfterReturn(ctx)
+		}
 	case shipstate.EffDeliveryFailed:
 		err = r.openCallback(ctx, eventID, e)
 	case shipstate.EffReturning:
@@ -90,7 +93,35 @@ func (r *applyRun) returning(ctx context.Context) error {
 	if _, err := r.w.OnShipmentReturning(ctx, r.tx, r.sh.SellerID, r.sh.OrderID, r.sh.ID, r.actor, r.now); err != nil {
 		return fmt.Errorf("phiếu hoàn của hãng: %w", err)
 	}
+	// Task 630: hãng đã hoàn → việc nhắc nhắn nhóm hãng (nếu nhân viên chưa bấm "Đã nhắn") không còn cần.
+	if err := r.q.ResolveOpenAnomalyKind(ctx, store.ResolveOpenAnomalyKindParams{
+		ShipmentID: r.sh.ID, Kind: anomalyReturnMessage,
+		Resolution: pgtype.Text{String: outcomeCarrierReturning, Valid: true},
+	}); err != nil {
+		return fmt.Errorf("đóng việc nhắc nhắn hãng: %w", err)
+	}
 	return r.closeCallbacks(ctx, outcomeCarrierReturning)
+}
+
+// deliveredAfterReturn: vận đơn vừa sang đã giao (hãng báo 4001, hay nhân viên ghi giao một phần) mà đang có yêu cầu
+// hoàn (chờ hãng, hãng đã nhận, chờ nhắn, đã nhắn) → việc Cần xem delivered_after_return kèm trạng thái yêu cầu (Task 630,
+// QĐ-630-4); việc nhắc nhắn nhóm hãng còn mở thì đóng (delivered: không còn gì để nhắn).
+func (r *applyRun) deliveredAfterReturn(ctx context.Context) error {
+	cur, err := r.q.ShipmentReturnState(ctx, r.sh.ID)
+	if err != nil {
+		return fmt.Errorf("đọc yêu cầu hoàn: %w", err)
+	}
+	switch req := cur.ReturnRequest.String; req {
+	case returnPending, returnAccepted, returnToMessage, returnMessaged:
+		if err := r.q.ResolveOpenAnomalyKind(ctx, store.ResolveOpenAnomalyKindParams{
+			ShipmentID: r.sh.ID, Kind: anomalyReturnMessage,
+			Resolution: pgtype.Text{String: outcomeDelivered, Valid: true},
+		}); err != nil {
+			return fmt.Errorf("đóng việc nhắc nhắn hãng: %w", err)
+		}
+		return r.openAnomaly(ctx, anomalyDeliveredAfterReturn, map[string]any{"request": req})
+	}
+	return nil
 }
 
 // cancelConfirmed: hãng xác nhận hủy → order.OnShipmentCancelConfirmed trong savepoint. Hàng đã rời kho

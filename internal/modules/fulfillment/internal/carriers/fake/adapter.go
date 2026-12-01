@@ -116,6 +116,7 @@ type Carrier struct {
 	inconclusive bool
 	updateMode   string
 	returnMode   string
+	returnByMsg  bool
 	feeMode      string
 	feeTo        []fulfillment.Address
 	updated      map[string]fulfillment.Address
@@ -293,7 +294,7 @@ func (c *Carrier) Capabilities() fulfillment.Capabilities {
 	defer c.mu.Unlock()
 	return fulfillment.Capabilities{
 		Create: true, LookupByRef: true, Cancel: !c.noCancel, CancelIdempotent: c.idempotent, UpdateAddress: c.updateMode != "",
-		ReturnToSender: c.returnMode != "", AddressFee: c.feeMode != "",
+		ReturnToSender: c.returnMode != "", AddressFee: c.feeMode != "", ReturnByMessage: c.returnByMsg,
 	}
 }
 
@@ -461,6 +462,13 @@ func (c *Carrier) EstimateAddressFee(_ context.Context, _ fulfillment.Account, t
 		return fulfillment.AddressFee{}, errTimeout
 	}
 	return fulfillment.AddressFee{ShippingFee: AddressFeeShipping, AdjustmentFee: AddressFeeAdjust}, nil
+}
+
+// SetReturnByMessage đặt Capabilities.ReturnByMessage (Task 630: hãng hoàn qua nhắn nhóm như SPX).
+func (c *Carrier) SetReturnByMessage(on bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.returnByMsg = on
 }
 
 // SetReturnMode đặt chế độ hoàn hàng (ReturnMode*; rỗng: Capabilities.ReturnToSender false).

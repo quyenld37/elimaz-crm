@@ -1081,6 +1081,10 @@ type MarkConversationReadRes interface {
 	markConversationReadRes()
 }
 
+type MarkShipmentReturnMessagedRes interface {
+	markShipmentReturnMessagedRes()
+}
+
 type MergeCustomerRes interface {
 	mergeCustomerRes()
 }

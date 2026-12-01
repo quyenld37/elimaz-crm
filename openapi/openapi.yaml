@@ -4987,14 +4987,37 @@ paths:
   /api/v1/shipments/{id}/return-request:
     post:
       operationId: requestShipmentReturn
-      summary: 'Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền; thất bại vào Cần xem). Không hoàn được → 409 shipment_return_not_allowed; đã có yêu cầu → 409 shipment_return_requested (Task 622)'
+      summary: 'Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền; thất bại vào Cần xem). Hãng hoàn qua nhắn nhóm (returnByMessage, Task 630) → không gọi hãng, vận đơn chờ hoàn to_message + việc nhắc nhắn nhóm. Không hoàn được → 409 shipment_return_not_allowed; đã có yêu cầu → 409 shipment_return_requested (Task 622)'
+      x-permission: fulfillment.cancel
+      parameters:
+        - $ref: "#/components/parameters/ShipmentID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShipmentReturnRequestBody"
+      responses:
+        "200":
+          description: requestShipmentReturn
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shipment"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/shipments/{id}/return-request/messaged:
+    post:
+      operationId: markShipmentReturnMessaged
+      summary: 'Đã nhắn nhóm hãng yêu cầu hoàn (Task 630): vận đơn chờ hoàn to_message → messaged (người, lúc), đóng việc nhắc. Đã messaged → trả vận đơn, không đổi. Không chờ nhắn → 409 shipment_return_not_allowed'
       x-permission: fulfillment.cancel
       parameters:
         - $ref: "#/components/parameters/ShipmentID"
         - $ref: "#/components/parameters/IdempotencyKey"
       responses:
         "200":
-          description: requestShipmentReturn
+          description: markShipmentReturnMessaged
           content:
             application/json:
               schema:
@@ -11760,7 +11783,29 @@ components:
         returnRequest:
           type: string
           enum: [pending, accepted, failed]
-          description: 'Yêu cầu hãng hoàn hàng khi khách hủy sau khi hàng đã đi (Task 622): pending chờ hãng, accepted hãng nhận, failed hãng không nhận (xem Cần xem)'
+          description: 'Yêu cầu hãng hoàn hàng khi khách hủy sau khi hàng đã đi (Task 622): pending chờ hãng, accepted hãng nhận, failed hãng không nhận (xem Cần xem). Yêu cầu qua nhắn nhóm hãng ở returnMessage (Task 630)'
+        returnMessage:
+          type: string
+          enum: [to_message, messaged]
+          description: 'Yêu cầu hoàn qua nhắn nhóm chung với hãng (Task 630, hãng returnByMessage như SPX): to_message chờ nhân viên nhắn, messaged đã nhắn (returnMessagedAt, returnMessagedBy). Có trường này thì không có returnRequest'
+        returnByMessage:
+          type: boolean
+          description: 'Hãng không có API cho khách hủy khi hàng đang đi: yêu cầu hoàn là nhắn nhóm chung với hãng (SPX, Task 630)'
+        returnReason:
+          type: string
+          maxLength: 200
+          description: Lý do khách hủy ghi lúc yêu cầu hoàn (chép vào tin nhắn cho hãng)
+        returnMessagedAt:
+          type: string
+          format: date-time
+          description: Lúc nhân viên bấm "Đã nhắn" (Task 630)
+        returnMessagedBy:
+          type: string
+          format: uuid
+          description: Nhân viên bấm "Đã nhắn" (Task 630)
+        returnMessagedByName:
+          type: string
+          description: Tên nhân viên bấm "Đã nhắn" (getShipment, markShipmentReturnMessaged; Task 630)
         returnRequestable:
           type: boolean
           description: Bấm "Khách hủy — yêu cầu hoàn" được (đang chuyển hay giao thất bại, hãng hoàn qua API, chưa có yêu cầu đang chờ)
@@ -17616,6 +17661,14 @@ components:
         note:
           type: string
           maxLength: 1000
+    ShipmentReturnRequestBody:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          description: Lý do khách hủy (tùy chọn; chép vào tin nhắn cho hãng khi hãng hoàn qua nhắn nhóm, Task 630)
     AddressFeeEstimateRequest:
       type: object
       additionalProperties: false

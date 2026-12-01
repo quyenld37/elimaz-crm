@@ -27,6 +27,10 @@ type Capabilities struct {
 	AddressFee bool
 	// PartialDelivery: hãng nhận tùy chọn giao một phần kèm danh sách món (Task 625, SPX allow_partial_delivery).
 	PartialDelivery bool
+	// ReturnByMessage: hãng không có API cho "khách hủy khi hàng đang đi" — shop nhắn nhóm chung với hãng, hãng tự hoàn
+	// (Task 630, SPX chủ shop chốt 01/12). Yêu cầu hoàn không gọi hãng (trừ khi hãng đang mở phiếu xem xét: carrier_ticket
+	// → ReturnToSender như Task 622).
+	ReturnByMessage bool
 }
 
 // AddressFee là phí hãng ước tính khi đổi nơi nhận của một vận đơn đã có ở hãng (Task 624, SPX 2.3): ShippingFee là

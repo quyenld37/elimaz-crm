@@ -8,7 +8,7 @@ import { unwrap } from "../../app/errors";
 import { Button, DataTable, Segmented, type DataColumn } from "../../ui";
 import { ResolveAnomalyDialog, ResolveCreateDialog } from "./ReviewDialogs";
 import { reviewKey, useOpsPaged, usePerms } from "./opsData";
-import { isCreateDoubt, kindCounts, openOrderOnly, reviewKindLabel } from "./opsRules";
+import { isCreateDoubt, kindCounts, openOrderOnly, orderActionLabel, reviewKindLabel } from "./opsRules";
 import { OpsFrame, pagedTable } from "./OpsTabs";
 import "./ops.css";
 
@@ -89,7 +89,7 @@ export function ReviewPage() {
           )}
           {it.orderId !== undefined && (
             <Button size="sm" to={`/don/${it.orderId}`}>
-              {openOrderOnly(it.kind) ? "Ghi giao một phần" : "Mở đơn"}
+              {orderActionLabel(it.kind)}
             </Button>
           )}
         </span>

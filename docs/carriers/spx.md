@@ -182,11 +182,12 @@ Lỗi có câu tiếng Việt trong `Err`, không chứa SĐT hay địa chỉ.
   một phần" (Task M3-26). CRM không tự trừ tồn, tiền theo tin hãng (B10, Q-15). `delivered_item_list` rỗng → giao đủ.
 - 1.11 (sửa đơn) gửi lại nguyên `item_list`, `allow_partial_delivery` đọc từ 1.3 (Task 618), không đổi.
 
-## Capabilities (Task 129, 130, 618, 622, 625)
+## Capabilities (Task 129, 130, 618, 622, 625, 630)
 
 `Quote`, `Create`, `LookupByRef`, `Locations`, `Inspection` (chỉ `try`), `DeclaredValue`, `FeeOnRefuse` = `true`
 (129); `Cancel`, `Track`, `Webhook`, `Labels`, `LabelsBatch` = `true` (130); `UpdateAddress`, `Redeliver` = `true`
-(618); `ReturnToSender` = `true` (622, 1.12 operation 1); `PartialDelivery` = `true` (625). `CancelIdempotent` = `false` (tài liệu không nói hủy lặp được; hủy lần hai ra 13002 — adapter vẫn trả
+(618); `ReturnToSender` = `true` (622, 1.12 operation 1); `PartialDelivery` = `true` (625); `ReturnByMessage` = `true`
+(630: khách hủy khi hàng đang đi → nhắn nhóm chung với SPX, mục "Khách hủy khi hàng đang đi"). `CancelIdempotent` = `false` (tài liệu không nói hủy lặp được; hủy lần hai ra 13002 — adapter vẫn trả
 `CancelDone` sau khi tra thấy 7001, mục Hủy). `Statement` = `false` (không có đối soát COD).
 
 ## Hủy (1.4)
@@ -329,6 +330,28 @@ không hiện.
   vận đơn đi tiếp theo tra 1.3/webhook (6001 → `returning`: phiếu hoàn của hãng; 6003 → mốc hãng báo đã hoàn; kho
   nhận hàng hoàn như thường, đơn thành "hoàn" khi kho nhận); phí hoàn từ 2.2. Thất bại, chưa gửi, không rõ →
   `failed` + "Cần xem" `return_request_failed` kèm mã SPX (`spx_134xx`), không tự thử lại; nhân viên bấm lại được.
+
+## Khách hủy khi hàng đang đi (Task 630, chủ shop chốt 01/12/2026)
+
+Nguồn: chủ shop hỏi SPX ngày 01/12/2026 (không phải tài liệu API).
+
+- SPX **không có API** cho việc khách hủy khi hàng đã được lấy (hủy 1.4 bị 13002; 1.12 chỉ nhận khi SPX đã mở phiếu
+  "reviewing" — gọi thật 30/11, 13404). Shop nhắn lên **nhóm chung với SPX**, bên SPX xử lý hoàn.
+- **Hoàn và hủy đều miễn phí** (thỏa thuận với SPX).
+- Lõi: `Capabilities.ReturnByMessage = true` → nút "Khách hủy — yêu cầu hoàn" (hay hủy đơn từ màn đơn khi vận đơn
+  đang chuyển / giao thất bại) **không gọi 1.12**: vận đơn `return_request = to_message` ("Chờ hoàn — nhắn nhóm SPX"),
+  việc Cần xem `return_message`, thẻ vận đơn có nội dung tin chép sẵn (mã vận đơn SPX, mã đơn, lý do) và nút "Đã nhắn
+  SPX" (`messaged`, ghi người và lúc, đóng việc nhắc). Sau đó theo tra 1.3/webhook như cũ: 6001 → `returning` (việc
+  nhắc chưa đóng thì tự đóng), 6003 → mốc hãng báo đã hoàn, kho nhận hàng hoàn → nhập lại kho, đơn thành **"Hoàn"**
+  (QĐ-630-2, giữ CS-30/11-1 mục h).
+- SPX vẫn giao thành công (4001) sau khi đã yêu cầu hoàn → việc Cần xem `delivered_after_return` (đơn theo hãng: "Đã
+  giao", tiền thu hộ như thường).
+- 1.12 operation 1 vẫn dùng khi vận đơn đang có phiếu 4.5 mở (Cần xem `carrier_ticket`): yêu cầu hoàn lúc đó đi lệnh
+  `command.shipment.return` như Task 622 (mục "Giao lại, hoàn").
+- Phí: CRM **không trừ** phí hoàn/hủy SPX vào tiền thu hộ và không tạo khoản lệch đối soát vì phí này (sổ COD chỉ ghi
+  phí từ dòng bảng kê; SPX không có bảng kê). Nếu 2.2/4.6 vẫn báo `return_shipping_fee` > 0 thì chỉ lưu
+  (`return_fee_actual`, để tra), không hiện trên màn, không vào sổ (QĐ-630-3). Kế toán **không nhập** phí hoàn/hủy SPX
+  khi lập bảng kê `elimaz_v1` cho SPX.
 
 ## API không dùng (Task 618)
 

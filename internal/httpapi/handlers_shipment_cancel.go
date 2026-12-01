@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
@@ -50,26 +51,58 @@ func (h *handler) CancelShipment(ctx context.Context, req *gen.CancelShipmentReq
 	return out.(*gen.Shipment), nil //nolint:forcetypeassert // fn trên trả *gen.Shipment
 }
 
-// RequestShipmentReturn (POST /api/v1/shipments/{id}/return-request, Task 622) → 200: khách hủy khi hàng đã đi, ghi
-// yêu cầu hãng hoàn hàng (lệnh chạy nền; hãng nhận → accepted, không nhận → failed + Cần xem). Vận đơn chưa lấy hàng,
-// đã xong, hãng không hoàn qua API → 409 shipment_return_not_allowed; đã có yêu cầu chờ hay đã nhận → 409
-// shipment_return_requested. Quyền fulfillment.cancel theo kho của tài khoản hãng, kiểm dưới khóa.
+// RequestShipmentReturn (POST /api/v1/shipments/{id}/return-request, Task 622, 630) → 200: khách hủy khi hàng đã đi, ghi
+// yêu cầu hãng hoàn hàng (lệnh chạy nền; hãng nhận → accepted, không nhận → failed + Cần xem; hãng hoàn qua nhắn nhóm →
+// to_message + việc nhắc, không gọi hãng). Lý do tùy chọn (≤ 200 ký tự). Vận đơn chưa lấy hàng, đã xong, hãng không
+// hoàn → 409 shipment_return_not_allowed; đã có yêu cầu → 409 shipment_return_requested. Quyền fulfillment.cancel theo
+// kho của tài khoản hãng, kiểm dưới khóa.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
-func (h *handler) RequestShipmentReturn(ctx context.Context, params gen.RequestShipmentReturnParams) (gen.RequestShipmentReturnRes, error) {
+func (h *handler) RequestShipmentReturn(ctx context.Context, req gen.OptShipmentReturnRequestBody,
+	params gen.RequestShipmentReturnParams,
+) (gen.RequestShipmentReturnRes, error) {
+	reason := req.Value.Reason.Or("")
+	return h.shipmentReturnWrite(ctx, params.ID, "yêu cầu hoàn hàng", "fulfillment.shipment.return_request",
+		func(svc *fulfillment.Service, tx pgx.Tx, u identity.AuthUser) (fulfillment.ShipmentView, error) {
+			return svc.RequestReturn(ctx, tx, params.ID, reason, shipAuthorize(u, permCancel, nil), orderActor(u))
+		})
+}
+
+// MarkShipmentReturnMessaged (POST /api/v1/shipments/{id}/return-request/messaged, Task 630) → 200: nhân viên đã nhắn
+// nhóm hãng yêu cầu hoàn (to_message → messaged, người, lúc; đóng việc nhắc); đã nhắn → trả vận đơn. Không chờ nhắn →
+// 409 shipment_return_not_allowed. Quyền fulfillment.cancel theo kho của tài khoản hãng, kiểm dưới khóa.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) MarkShipmentReturnMessaged(ctx context.Context, params gen.MarkShipmentReturnMessagedParams,
+) (gen.MarkShipmentReturnMessagedRes, error) {
+	return h.shipmentReturnWrite(ctx, params.ID, "ghi đã nhắn hãng", "fulfillment.shipment.return_messaged",
+		func(svc *fulfillment.Service, tx pgx.Tx, u identity.AuthUser) (fulfillment.ShipmentView, error) {
+			return svc.MarkReturnMessaged(ctx, tx, params.ID, shipAuthorize(u, permCancel, nil), orderActor(u))
+		})
+}
+
+// shipmentReturnWrite chạy một lần ghi yêu cầu hoàn fn của vận đơn id (sellerShipmentWrite, 200), audit action với
+// returnRequest sau khi ghi; trả *gen.Shipment.
+func (h *handler) shipmentReturnWrite(ctx context.Context, id uuid.UUID, what, action string,
+	fn func(svc *fulfillment.Service, tx pgx.Tx, u identity.AuthUser) (fulfillment.ShipmentView, error),
+) (*gen.Shipment, error) {
 	svc, err := h.fulfillmentService()
 	if err != nil {
 		return nil, err
 	}
-	out, err := h.sellerShipmentWrite(ctx, http.StatusOK, isShipmentRefusal, "yêu cầu hoàn hàng", params.ID,
+	out, err := h.sellerShipmentWrite(ctx, http.StatusOK, isShipmentRefusal, what, id,
 		func(tx pgx.Tx, u identity.AuthUser) (any, error) {
-			v, err := svc.RequestReturn(ctx, tx, params.ID, shipAuthorize(u, permCancel, nil), orderActor(u))
+			v, err := fn(svc, tx, u)
 			if err != nil {
-				return nil, err //nolint:wrapcheck // sentinel của fulfillment
+				return nil, err
 			}
 			after := v.AuditFields()
 			after["returnRequest"] = v.ReturnRequest
-			return shipmentViewOut(v), h.audit(ctx, tx, u, "fulfillment.shipment.return_request", "shipment", v.ID, nil, after)
+			res := shipmentViewOut(v)
+			if err := returnMessagedName(ctx, tx, v, res); err != nil {
+				return nil, err
+			}
+			return res, h.audit(ctx, tx, u, action, "shipment", v.ID, nil, after)
 		})
 	if err != nil {
 		return nil, err

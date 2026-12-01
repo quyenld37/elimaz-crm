@@ -31,7 +31,7 @@ func newReturnEnv(t *testing.T, mode string) *shipEnv {
 func (e *shipEnv) requestReturn(id uuid.UUID) (fulfillment.ShipmentView, error) {
 	var v fulfillment.ShipmentView
 	err := e.app(func(tx pgx.Tx) (err error) {
-		v, err = e.svc.RequestReturn(e.t.Context(), tx, id, nil, e.orderActor())
+		v, err = e.svc.RequestReturn(e.t.Context(), tx, id, "", nil, e.orderActor())
 		return err //nolint:wrapcheck // test
 	})
 	return v, err

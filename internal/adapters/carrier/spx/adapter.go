@@ -98,5 +98,6 @@ func (*Adapter) Capabilities() fulfillment.Capabilities {
 	c.ReturnToSender = true                   // Task 622: 1.12 operation 1 (return)
 	c.AddressFee = true                       // Task 624: 2.3 ước tính phí đổi địa chỉ
 	c.PartialDelivery = true                  // Task 625: allow_partial_delivery + item_list (1.2), delivered_item_list (1.3)
+	c.ReturnByMessage = true                  // Task 630: khách hủy khi đang đi → nhắn nhóm chung với SPX (không có API)
 	return c
 }
