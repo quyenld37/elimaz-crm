@@ -101,6 +101,9 @@ type env struct {
 
 type envOpt func(*spx.Config, *spxtest.Options)
 
+// withInstantOff là cấu hình mặc định của máy chủ thật: chưa đặt SPX_INSTANT_ENABLED (Task 631).
+func withInstantOff(c *spx.Config, _ *spxtest.Options) { c.InstantEnabled = false }
+
 func newEnv(t *testing.T, opts ...envOpt) *env {
 	t.Helper()
 	so := spxtest.Options{
@@ -108,7 +111,8 @@ func newEnv(t *testing.T, opts ...envOpt) *env {
 		Quote: sample(t, "quote.json"), PickupTime: sample(t, "pickup_time.json"), CreateOrd: sample(t, "create_order.json"),
 		AddressFile: sampleAddressFile(t), Hang: 2 * time.Second,
 	}
-	cfg := spx.Config{AppID: testAppID, AppSecret: logging.Secret(testAppSecret)}
+	// Hỏa tốc bật sẵn trong test (Task 625/629 kiểm đường hỏa tốc); withInstantOff kiểm mặc định thật (Task 631).
+	cfg := spx.Config{AppID: testAppID, AppSecret: logging.Secret(testAppSecret), InstantEnabled: true}
 	for _, o := range opts {
 		o(&cfg, &so)
 	}

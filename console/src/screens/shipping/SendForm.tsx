@@ -180,9 +180,7 @@ export function ParcelFields(props: {
               <option value="dropoff">Shop mang ra bưu cục</option>
             </select>
           </span>
-          <span className="hint">
-            SPX: không chọn thì hãng tới kho lấy; Hỏa tốc luôn hãng tới lấy, không mang ra bưu cục được.
-          </span>
+          <span className="hint">SPX: không chọn thì hãng tới kho lấy.</span>
         </label>
         <label className="field">
           <span>Giao một phần</span>

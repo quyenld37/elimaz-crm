@@ -145,7 +145,29 @@ Lỗi có câu tiếng Việt trong `Err`, không chứa SĐT hay địa chỉ.
 - `parcel_item_name` (bắt buộc ở 1.2): "Thời trang" (CRM không gửi tên hàng ra hãng); `parcel_item_quantity` = số món;
   ghi chú giao → `deliver_instruction`.
 
-## Hỏa tốc (`service_type` 2, Task 625)
+## Trả lời của SPX qua nhóm chung (01/12/2026, Task 631)
+
+Nguồn: chủ shop hỏi SPX trong **nhóm chung với SPX** ngày 01/12/2026 — đây là trả lời bằng tin nhắn, **không phải tài
+liệu API**; nếu tài liệu API hay môi trường thật nói khác thì ghi vào bảng "Khác tài liệu" và hỏi lại.
+
+| Câu hỏi | SPX trả lời | CRM |
+|---|---|---|
+| Hỏa tốc cho đơn ngoài sàn | chưa áp dụng | **tắt mặc định** (mục Hỏa tốc), chủ shop chốt: "ẩn đi, có support ngoài sàn đâu mà ko ẩn" |
+| Hoàn và hủy | miễn phí | đã có từ Task 630 (mục khách hủy khi đang đi), không trừ phí vào COD |
+| Đối soát COD | SPX đối soát **thứ 2, thứ 4, thứ 6** hằng tuần; shop xem ở mục **"Báo cáo dòng tiền"** trên trang SPX | CRM không có bảng kê tự động; kế toán tra trang SPX rồi lập bảng kê `elimaz_v1` (Task 631: chỉ ghi tài liệu) |
+| API đối soát | SPX sẽ hỗ trợ, **đang chờ**; chưa có tài liệu | **chưa rõ** (tên API, trường, lịch): không đoán, không làm; có tài liệu thì mở task riêng. `Capabilities.Statement` vẫn `false` |
+| Giao một phần cho đơn ngoài sàn | làm được | giữ nguyên Task 625 |
+
+## Hỏa tốc (`service_type` 2, Task 625; **tắt mặc định từ Task 631**)
+
+- **Tắt mặc định (01/12, chủ shop chốt):** SPX trả lời qua nhóm chung là hỏa tốc chưa áp dụng cho đơn ngoài sàn. Khi
+  tắt (không đặt biến): báo phí không chỉ định dịch vụ chỉ trả dòng SPX Tiêu chuẩn và **không gọi 2.1 lần hai** cho hỏa
+  tốc; chỉ định dịch vụ `"2"` ở báo phí hay tạo vận đơn → từ chối **trước mạng**, mã `spx_instant_disabled` ("SPX Hỏa
+  tốc chưa áp dụng cho đơn ngoài sàn…: chọn SPX Tiêu chuẩn"); màn gửi hãng chỉ có lựa chọn Tiêu chuẩn; tự gửi không
+  bao giờ chọn hỏa tốc (kể cả khi bật: `DispatchQuoteFrom` bỏ dòng `Express` khi không chỉ định dịch vụ).
+- **Bật lại:** đặt biến môi trường `SPX_INSTANT_ENABLED=true` ở máy chủ rồi khởi động lại (cấu hình adapter, không theo
+  tài khoản; QĐ-631-1). Mã hỏa tốc của Task 625/629 còn nguyên, bật lên là chạy lại như mô tả dưới đây. Chỉ bật khi SPX
+  báo hỏa tốc áp dụng được cho đơn ngoài sàn.
 
 - Tài liệu 1.1, 1.2, 2.1: `service_type` 1 standard, 2 instant. 1.2 ghi "instant service not support" cho
   `cod_collection`, `allow_mutual_check`, `allow_try_on`, `voucher_code`, `allow_partial_delivery`, `vas_types`;
@@ -337,7 +359,7 @@ Nguồn: chủ shop hỏi SPX ngày 01/12/2026 (không phải tài liệu API).
 
 - SPX **không có API** cho việc khách hủy khi hàng đã được lấy (hủy 1.4 bị 13002; 1.12 chỉ nhận khi SPX đã mở phiếu
   "reviewing" — gọi thật 30/11, 13404). Shop nhắn lên **nhóm chung với SPX**, bên SPX xử lý hoàn.
-- **Hoàn và hủy đều miễn phí** (thỏa thuận với SPX).
+- **Hoàn và hủy đều miễn phí** (thỏa thuận với SPX; SPX xác nhận lại qua nhóm chung 01/12).
 - Lõi: `Capabilities.ReturnByMessage = true` → nút "Khách hủy — yêu cầu hoàn" (hay hủy đơn từ màn đơn khi vận đơn
   đang chuyển / giao thất bại) **không gọi 1.12**: vận đơn `return_request = to_message` ("Chờ hoàn — nhắn nhóm SPX"),
   việc Cần xem `return_message`, thẻ vận đơn có nội dung tin chép sẵn (mã vận đơn SPX, mã đơn, lý do) và nút "Đã nhắn
@@ -581,6 +603,7 @@ Tài liệu không ghi giới hạn tần suất; lô tối đa 100 đơn (1.2, 
 ## Câu hỏi còn mở (hỏi SPX khi lên live)
 
 Task 625:
+- (Đã rõ 01/12: hỏa tốc chưa áp dụng cho đơn ngoài sàn → CRM tắt, các câu hỏi hỏa tốc dưới đây chỉ cần khi bật lại.)
 - Hỏa tốc có thu hộ (COD) được không? Tài liệu 1.2 ghi không hỗ trợ, môi trường thử vẫn tạo đơn hỏa tốc COD 630.000.
   Tới khi trả lời: CRM chặn hỏa tốc có COD.
 - "Nội vùng" của hỏa tốc là cùng tỉnh hay vùng giao riêng của SPX? Có API hay tệp liệt kê vùng hỏa tốc không?
@@ -589,6 +612,7 @@ Task 625:
   `latest_actual_partial_delivery_fee` là phí)? `delivered_item_list` có điền cùng lúc với mốc 4001 không? Nếu điền
   sau: lần tra đầu đã ghi bước 4001 là `delivered`, lần tra sau cùng mã, cùng giờ bị coi là sự kiện trùng (khóa sự
   kiện: mã, trạng thái, thời điểm) nên không mở "Cần xem" — nhân viên ghi giao một phần bằng tay như cũ.
+- (Đã rõ 01/12: SPX xác nhận đơn ngoài sàn giao một phần được.)
 - Khi giao một phần, SPX thu COD theo `item_price` của món đã giao hay theo `cod_amount`? Phí ship khách trả (nằm trong
   COD, không chia vào món) xử lý thế nào?
 - `item_id` do SPX sinh có cần gửi lại ở 1.11 không (CRM gửi lại đúng như 1.3 trả)?
@@ -607,6 +631,9 @@ Task 618:
 - 1.12 gọi được ở trạng thái nào (chỉ khi có ticket "reviewing" của 4.5 — mã 13404 gợi ý vậy)? Đơn giao không được
   có vào 3001 On Hold không, và sau bao lâu tự chuyển 6001 nếu shop không xác nhận?
 - Sau 1.11 thành công, nhãn cũ (1.5) còn dùng được không, hay phải lấy nhãn mới ngay?
+
+Task 631 (hỏi SPX khi có tài liệu):
+- API đối soát COD: tên endpoint, trường, lịch (SPX đối soát thứ 2, 4, 6; đang chờ hỗ trợ): **chưa rõ**.
 
 Task 624:
 - Nhãn 1.5 (in qua CRM, gọi thật 30/11): ô "Tiền thu Người nhận" để **trống** dù 1.3 của đơn trả `cod_amount` 660000

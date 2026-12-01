@@ -56,7 +56,7 @@ func (a *Adapter) Quote(ctx context.Context, acc fulfillment.Account, in fulfill
 	if err != nil {
 		return nil, fmt.Errorf("báo phí SPX: %w", err)
 	}
-	s := shipment{from: in.From, to: in.To, parcel: in.Parcel, cod: in.COD, service: in.Service, options: in.Options}
+	s := shipment{from: in.From, to: in.To, parcel: in.Parcel, cod: in.COD, service: in.Service, options: in.Options, instantOn: a.instant}
 	if in.Service != "" {
 		r, err := a.quoteOne(ctx, acc, u, s)
 		if err != nil {
@@ -70,7 +70,7 @@ func (a *Adapter) Quote(ctx context.Context, acc fulfillment.Account, in fulfill
 		return nil, err
 	}
 	out := []fulfillment.QuoteResult{std}
-	if s.service = serviceCodeInstant; checkInstant(s) == nil {
+	if s.service = serviceCodeInstant; a.instant && checkInstant(s) == nil {
 		if ictx, cancel, ok := instantCtx(ctx); ok {
 			if r, err := a.quoteOne(ictx, acc, u, s); err == nil {
 				out = append(out, r)

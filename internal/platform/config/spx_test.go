@@ -104,3 +104,21 @@ func TestLoadSPXWebhookSecret(t *testing.T) {
 		t.Fatal("LogValue lộ app-secret")
 	}
 }
+
+// SPX_INSTANT_ENABLED (Task 631): không đặt → hỏa tốc tắt; "true" → bật; giá trị lạ → lỗi nêu tên biến.
+func TestLoadSPXInstantEnabled(t *testing.T) {
+	full := func(extra ...string) map[string]string {
+		return with(workerEnv(), append([]string{"SPX_APP_ID", "1", "SPX_APP_SECRET", "s3cret-spx", "SPX_BASE_URL", "https://spx.vn/"}, extra...)...)
+	}
+	cfg, err := config.Load(config.RoleWorker, env(full()))
+	if err != nil || cfg.SPX.InstantEnabled {
+		t.Fatalf("mặc định: %+v %v, muốn tắt", cfg.SPX, err)
+	}
+	cfg, err = config.Load(config.RoleWorker, env(full("SPX_INSTANT_ENABLED", "true")))
+	if err != nil || !cfg.SPX.InstantEnabled {
+		t.Fatalf("true: %+v %v", cfg.SPX, err)
+	}
+	if _, err = config.Load(config.RoleWorker, env(full("SPX_INSTANT_ENABLED", "maybe"))); err == nil || !strings.Contains(err.Error(), "SPX_INSTANT_ENABLED") {
+		t.Fatalf("giá trị lạ: %v", err)
+	}
+}

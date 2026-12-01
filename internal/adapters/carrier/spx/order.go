@@ -198,6 +198,8 @@ type shipment struct {
 	cod      int64
 	service  string
 	options  fulfillment.Options
+	// instantOn: cấu hình cho phép hỏa tốc (Adapter.instant); false → service "2" bị từ chối (Task 631).
+	instantOn bool
 }
 
 // serviceType đổi mã dịch vụ CRM sang service_type: rỗng hay "1" → 1 tiêu chuẩn, "2" → 2 hỏa tốc; khác → từ chối.
@@ -241,6 +243,10 @@ func newOrder(acc fulfillment.Account, s shipment) (order, error) {
 		return order{}, rejected(codeHandover, "chỉ chọn một: hãng tới kho lấy hoặc shop mang ra bưu cục")
 	}
 	if st == serviceInstant {
+		if !s.instantOn {
+			return order{}, rejected(codeInstantDisabled,
+				"SPX Hỏa tốc chưa áp dụng cho đơn ngoài sàn (SPX xác nhận 01/12): chọn SPX Tiêu chuẩn")
+		}
 		if err := checkInstant(s); err != nil {
 			return order{}, err
 		}

@@ -93,14 +93,14 @@ type DispatchQuote struct {
 	Fee       int64
 }
 
-// DispatchQuoteFrom đổi kết quả báo phí của một tài khoản hãng thành dữ kiện: dịch vụ service (rỗng: dịch vụ đầu tiên);
-// không có dịch vụ đó → rejected.
+// DispatchQuoteFrom đổi kết quả báo phí của một tài khoản hãng thành dữ kiện: dịch vụ service (rỗng: dịch vụ đầu tiên
+// không phải hỏa tốc — tự gửi không chọn hỏa tốc, Task 631); không có dịch vụ đó → rejected.
 func DispatchQuoteFrom(fq FeeQuote, service string) DispatchQuote {
 	if fq.ErrorCode != "" {
 		return DispatchQuote{ErrorCode: fq.ErrorCode}
 	}
 	for _, r := range fq.Results {
-		if service == "" || r.Service == service {
+		if (service == "" && !r.Express) || (service != "" && r.Service == service) {
 			return DispatchQuote{Fee: r.Total}
 		}
 	}

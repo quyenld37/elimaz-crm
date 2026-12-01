@@ -181,9 +181,7 @@ function EditCard({ a, chip }: { a: CarrierAccount; chip: { text: string; tone: 
                 <option value="dropoff">Shop mang ra bưu cục</option>
               </select>
             </span>
-            {a.carrierKey === "spx" && (
-              <span className="hint">Mặc định của shop. SPX Hỏa tốc luôn do hãng tới kho lấy.</span>
-            )}
+            {a.carrierKey === "spx" && <span className="hint">Mặc định của shop.</span>}
           </label>
         )}
         {a.mode === "api" && (
