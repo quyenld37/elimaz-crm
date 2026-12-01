@@ -1866,6 +1866,14 @@ type Handler interface {
 	//
 	// POST /api/v1/conversations/{id}/read
 	MarkConversationRead(ctx context.Context, req *MarkConversationReadRequest, params MarkConversationReadParams) (MarkConversationReadRes, error)
+	// MarkShipmentReturnMessaged implements markShipmentReturnMessaged operation.
+	//
+	// Đã nhắn nhóm hãng yêu cầu hoàn (Task 630): vận đơn chờ hoàn to_message → messaged
+	// (người, lúc), đóng việc nhắc. Đã messaged → trả vận đơn, không đổi. Không
+	// chờ nhắn → 409 shipment_return_not_allowed.
+	//
+	// POST /api/v1/shipments/{id}/return-request/messaged
+	MarkShipmentReturnMessaged(ctx context.Context, params MarkShipmentReturnMessagedParams) (MarkShipmentReturnMessagedRes, error)
 	// MergeCustomer implements mergeCustomer operation.
 	//
 	// Gộp nhóm của mergedId vào nhóm của khách id (Task M2-11); đã cùng gốc → 422
@@ -2112,11 +2120,13 @@ type Handler interface {
 	// RequestShipmentReturn implements requestShipmentReturn operation.
 	//
 	// Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền;
-	// thất bại vào Cần xem). Không hoàn được → 409 shipment_return_not_allowed; đã có
-	// yêu cầu → 409 shipment_return_requested (Task 622).
+	// thất bại vào Cần xem). Hãng hoàn qua nhắn nhóm (returnByMessage, Task 630) → không
+	// gọi hãng, vận đơn chờ hoàn to_message + việc nhắc nhắn nhóm. Không hoàn được
+	// → 409 shipment_return_not_allowed; đã có yêu cầu → 409 shipment_return_requested (Task
+	// 622).
 	//
 	// POST /api/v1/shipments/{id}/return-request
-	RequestShipmentReturn(ctx context.Context, params RequestShipmentReturnParams) (RequestShipmentReturnRes, error)
+	RequestShipmentReturn(ctx context.Context, req OptShipmentReturnRequestBody, params RequestShipmentReturnParams) (RequestShipmentReturnRes, error)
 	// RequestShippingQuotes implements requestShippingQuotes operation.
 	//
 	// So phí các hãng cho đơn: mỗi tài khoản một việc báo phí; đơn đã có vận đơn

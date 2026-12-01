@@ -126,7 +126,10 @@ func (h *handler) GetShipment(ctx context.Context, params gen.GetShipmentParams)
 	if err != nil {
 		return nil, err
 	}
-	var v fulfillment.ShipmentView
+	var (
+		v   fulfillment.ShipmentView
+		out *gen.Shipment
+	)
 	if err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) (err error) {
 		if err := sellerShipment(ctx, tx, params.ID); err != nil {
 			return err
@@ -134,11 +137,30 @@ func (h *handler) GetShipment(ctx context.Context, params gen.GetShipmentParams)
 		if v, err = svc.ShipmentView(ctx, tx, params.ID); err != nil {
 			return err //nolint:wrapcheck // sentinel của fulfillment
 		}
-		return canAt(u, v.WarehouseID, permShipRead)
+		if err := canAt(u, v.WarehouseID, permShipRead); err != nil {
+			return err
+		}
+		out = shipmentViewOut(v)
+		return returnMessagedName(ctx, tx, v, out)
 	}); err != nil {
 		return nil, fmt.Errorf("đọc vận đơn: %w", err)
 	}
-	return shipmentViewOut(v), nil
+	return out, nil
+}
+
+// returnMessagedName điền tên nhân viên bấm "Đã nhắn" (Task 630) vào out khi vận đơn v có người đó.
+func returnMessagedName(ctx context.Context, tx pgx.Tx, v fulfillment.ShipmentView, out *gen.Shipment) error {
+	if v.ReturnMessagedBy == nil {
+		return nil
+	}
+	names, err := staffNames(ctx, tx, []uuid.UUID{*v.ReturnMessagedBy})
+	if err != nil {
+		return err
+	}
+	if n := names[*v.ReturnMessagedBy]; n != "" {
+		out.ReturnMessagedByName = gen.NewOptString(n)
+	}
+	return nil
 }
 
 // shipmentViewOut dựng thân Shipment (mọi trường M1 giữ tên; trường M3 tùy chọn, có khi có giá trị). Không ship_to.
@@ -167,8 +189,19 @@ func shipmentViewOut(v fulfillment.ShipmentView) *gen.Shipment {
 	setMoney(&out.ReturnFeeActual, v.ReturnFeeActual)
 	out.ReturnRequestable = gen.NewOptBool(v.ReturnRequestable)
 	out.AddressFeePreview = gen.NewOptBool(v.AddressFeePreview)
-	if v.ReturnRequest != "" {
+	switch v.ReturnRequest {
+	case "":
+	case "to_message", "messaged": // Task 630: trường riêng, giữ enum returnRequest của Task 622 (không phá hợp đồng)
+		out.ReturnMessage = gen.NewOptShipmentReturnMessage(gen.ShipmentReturnMessage(v.ReturnRequest))
+	default:
 		out.ReturnRequest = gen.NewOptShipmentReturnRequest(gen.ShipmentReturnRequest(v.ReturnRequest))
+	}
+	out.ReturnByMessage = gen.NewOptBool(v.ReturnByMessage)
+	if v.ReturnReason != "" {
+		out.ReturnReason = gen.NewOptString(v.ReturnReason)
+	}
+	if v.ReturnMessagedBy != nil {
+		out.ReturnMessagedBy = gen.NewOptUUID(*v.ReturnMessagedBy)
 	}
 	setMoney(&out.CodCollectedAmount, v.CODCollectedAmount)
 	if v.WeightGrams != nil {
@@ -176,7 +209,7 @@ func shipmentViewOut(v fulfillment.ShipmentView) *gen.Shipment {
 	}
 	for dst, src := range map[*gen.OptDateTime]*time.Time{
 		&out.PickedUpAt: v.PickedUpAt, &out.DeliveredAt: v.DeliveredAt, &out.LastCarrierEventAt: v.LastCarrierEventAt,
-		&out.LastSyncedAt: v.LastSyncedAt, &out.StuckSince: v.StuckSince,
+		&out.LastSyncedAt: v.LastSyncedAt, &out.StuckSince: v.StuckSince, &out.ReturnMessagedAt: v.ReturnMessagedAt,
 	} {
 		if src != nil {
 			*dst = gen.NewOptDateTime(*src)

@@ -144,8 +144,8 @@ func (r *applyRun) planPartial(ctx context.Context, in PartialInput) (partial.Pl
 	}
 }
 
-// deliverPartial: đơn và tồn (MarkDeliveredPartial), vận đơn delivered partial, đóng việc gọi lại, phát
-// shipment.status_changed.
+// deliverPartial: đơn và tồn (MarkDeliveredPartial), vận đơn delivered partial, đóng việc gọi lại, Cần xem
+// delivered_after_return nếu đang có yêu cầu hoàn (Task 630), phát shipment.status_changed.
 func (r *applyRun) deliverPartial(ctx context.Context, plan partial.Plan, collected int64) error {
 	lines := make([]order.DeliveredLine, len(plan.Delivered))
 	for i, l := range plan.Delivered {
@@ -174,6 +174,9 @@ func (r *applyRun) deliverPartial(ctx context.Context, plan partial.Plan, collec
 		effects = append(effects, string(shipstate.EffCloseCallbacks))
 	}
 	if err := r.closeCallbacks(ctx, outcomeDelivered); err != nil {
+		return err
+	}
+	if err := r.deliveredAfterReturn(ctx); err != nil { // Task 630: giao (một phần) dù đã yêu cầu hoàn
 		return err
 	}
 	r.sh.Status, r.sh.Version = string(shipstate.Delivered), version

@@ -694,9 +694,33 @@ export type Shipment = {
     partial?: boolean;
     version?: number;
     /**
-     * Yêu cầu hãng hoàn hàng khi khách hủy sau khi hàng đã đi (Task 622): pending chờ hãng, accepted hãng nhận, failed hãng không nhận (xem Cần xem)
+     * Yêu cầu hãng hoàn hàng khi khách hủy sau khi hàng đã đi (Task 622): pending chờ hãng, accepted hãng nhận, failed hãng không nhận (xem Cần xem). Yêu cầu qua nhắn nhóm hãng ở returnMessage (Task 630)
      */
     returnRequest?: 'pending' | 'accepted' | 'failed';
+    /**
+     * Yêu cầu hoàn qua nhắn nhóm chung với hãng (Task 630, hãng returnByMessage như SPX): to_message chờ nhân viên nhắn, messaged đã nhắn (returnMessagedAt, returnMessagedBy). Có trường này thì không có returnRequest
+     */
+    returnMessage?: 'to_message' | 'messaged';
+    /**
+     * Hãng không có API cho khách hủy khi hàng đang đi: yêu cầu hoàn là nhắn nhóm chung với hãng (SPX, Task 630)
+     */
+    returnByMessage?: boolean;
+    /**
+     * Lý do khách hủy ghi lúc yêu cầu hoàn (chép vào tin nhắn cho hãng)
+     */
+    returnReason?: string;
+    /**
+     * Lúc nhân viên bấm "Đã nhắn" (Task 630)
+     */
+    returnMessagedAt?: string;
+    /**
+     * Nhân viên bấm "Đã nhắn" (Task 630)
+     */
+    returnMessagedBy?: string;
+    /**
+     * Tên nhân viên bấm "Đã nhắn" (getShipment, markShipmentReturnMessaged; Task 630)
+     */
+    returnMessagedByName?: string;
     /**
      * Bấm "Khách hủy — yêu cầu hoàn" được (đang chuyển hay giao thất bại, hãng hoàn qua API, chưa có yêu cầu đang chờ)
      */
@@ -4107,6 +4131,13 @@ export type RequestAddressChangeRequest = {
 export type ResolveAddressChangeRequest = {
     result: 'confirmed' | 'rejected';
     note?: string;
+};
+
+export type ShipmentReturnRequestBody = {
+    /**
+     * Lý do khách hủy (tùy chọn; chép vào tin nhắn cho hãng khi hãng hoàn qua nhắn nhóm, Task 630)
+     */
+    reason?: string;
 };
 
 export type AddressFeeEstimateRequest = {
@@ -14655,7 +14686,7 @@ export type CancelShipmentResponses = {
 export type CancelShipmentResponse = CancelShipmentResponses[keyof CancelShipmentResponses];
 
 export type RequestShipmentReturnData = {
-    body?: never;
+    body?: ShipmentReturnRequestBody;
     headers: {
         /**
          * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
@@ -14686,6 +14717,39 @@ export type RequestShipmentReturnResponses = {
 };
 
 export type RequestShipmentReturnResponse = RequestShipmentReturnResponses[keyof RequestShipmentReturnResponses];
+
+export type MarkShipmentReturnMessagedData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/shipments/{id}/return-request/messaged';
+};
+
+export type MarkShipmentReturnMessagedErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type MarkShipmentReturnMessagedError = MarkShipmentReturnMessagedErrors[keyof MarkShipmentReturnMessagedErrors];
+
+export type MarkShipmentReturnMessagedResponses = {
+    /**
+     * markShipmentReturnMessaged
+     */
+    200: Shipment;
+};
+
+export type MarkShipmentReturnMessagedResponse = MarkShipmentReturnMessagedResponses[keyof MarkShipmentReturnMessagedResponses];
 
 export type SyncShipmentData = {
     body?: never;

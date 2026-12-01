@@ -1,9 +1,13 @@
 package lists
 
+import "slices"
+
 const (
 	kindInDoubtCreate = "in_doubt_create"
 	kindInDoubtCancel = "in_doubt_cancel"
 	kindManualCancel  = "manual_cancel"
+	// kindReturnMessage: nhắc nhắn nhóm hãng yêu cầu hoàn (Task 630); đóng bằng "Đã nhắn" hay khi hãng báo đang hoàn.
+	kindReturnMessage = "return_message"
 	// genericLabel: loại chưa có câu riêng (task sau thêm giá trị vào CHECK kind).
 	genericLabel = "Vận đơn cần người xem — mở vận đơn, đối chiếu với trang hãng rồi đóng việc kèm cách đã xử lý"
 )
@@ -31,6 +35,10 @@ func kindLabels() [][2]string {
 		{"carrier_ticket", "Hãng đang giữ hàng để xem xét — liên hệ hãng theo mã phiếu, hết giữ thì đóng việc"},
 		{"return_request_failed", "Hãng không nhận yêu cầu hoàn (khách hủy sau khi hàng đã đi) — xem mã lỗi, gọi hãng hoặc " +
 			"bấm yêu cầu lại, xong thì đóng việc"},
+		{kindReturnMessage, "Khách hủy khi hàng đang đi — nhắn nhóm chung với hãng yêu cầu hoàn (mở vận đơn, chép nội " +
+			"dung tin), nhắn xong bấm Đã nhắn trên thẻ vận đơn"},
+		{"delivered_after_return", "Hãng báo đã giao dù shop đã yêu cầu hoàn — liên hệ khách và hãng, đối chiếu tiền thu " +
+			"hộ, xong thì đóng việc"},
 	}
 }
 
@@ -57,13 +65,10 @@ func Label(kind string) string {
 // Resolvable cho biết việc loại kind có được đóng bằng "Đã xử lý" (resolveShipmentAnomaly). Không được, vì kết quả phải
 // đổi vận đơn và đường riêng tự đóng việc: in_doubt_create (resolveShipmentCreate: Đã tạo / Chưa tạo); manual_cancel,
 // in_doubt_cancel (setShipmentManualStatus: Hãng đã hủy / Hãng không cho hủy — chỉ mở khi việc hủy tay còn mở, nên
-// đóng trước thì vận đơn kẹt ở cancel_requested).
+// đóng trước thì vận đơn kẹt ở cancel_requested); return_message (markShipmentReturnMessaged: Đã nhắn — ghi người,
+// lúc trên vận đơn, Task 630).
 func Resolvable(kind string) bool {
-	switch kind {
-	case kindInDoubtCreate, kindManualCancel, kindInDoubtCancel:
-		return false
-	}
-	return true
+	return !slices.Contains([]string{kindInDoubtCreate, kindManualCancel, kindInDoubtCancel, kindReturnMessage}, kind)
 }
 
 // InDoubtKinds là các loại "không rõ" (counts.inDoubt).

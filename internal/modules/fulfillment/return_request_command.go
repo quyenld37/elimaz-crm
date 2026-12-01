@@ -6,12 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"elimaz.com.vn/crm/internal/modules/fulfillment/internal/inbound"
 	"elimaz.com.vn/crm/internal/modules/fulfillment/internal/store"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/commands"
@@ -39,6 +42,16 @@ const (
 	returnPending  = "pending"
 	returnAccepted = "accepted"
 	returnFailed   = "failed"
+	// returnToMessage, returnMessaged (Task 630): hãng hoàn qua nhắn nhóm — chờ nhân viên nhắn, đã nhắn.
+	returnToMessage = "to_message"
+	returnMessaged  = "messaged"
+	// maxReturnReasonRunes: lý do khách hủy tối đa 200 ký tự (CHECK của 0750, hợp đồng ShipmentReturnRequestBody).
+	maxReturnReasonRunes = 200
+
+	anomalyReturnMessage = "return_message"
+	// anomalyDeliveredAfterReturn: hãng báo đã giao khi vận đơn có yêu cầu hoàn (Task 630, QĐ-630-4).
+	anomalyDeliveredAfterReturn = "delivered_after_return"
+	resolutionMessaged          = "messaged"
 
 	anomalyReturnFailed   = "return_request_failed"
 	reasonCarrierNoReturn = "carrier_refused_return"
@@ -70,17 +83,37 @@ type returnResult struct {
 }
 
 // returnAllowed: vận đơn v yêu cầu hoàn được — hàng đã đi mà chưa xong (shipping, delivery_failed), tài khoản api, hãng
-// hoàn qua API, có mã hãng, chưa có yêu cầu đang chờ hay đã được nhận. Không chặn theo mã trạng thái riêng của hãng
-// (SPX: tài liệu 1.12 không nói gọi được ở trạng thái nào; hãng trả kết quả).
+// hoàn qua API hay qua nhắn nhóm (Task 630), có mã hãng, chưa có yêu cầu đang chờ, đã được nhận, chờ nhắn hay đã
+// nhắn. Không chặn theo mã trạng thái riêng của hãng (SPX: tài liệu 1.12 không nói gọi được ở trạng thái nào; hãng trả
+// kết quả).
 func returnAllowed(status, mode, tracking, request string, ad CarrierAdapter, ok bool) error {
-	switch {
-	case request == returnPending || request == returnAccepted:
+	switch request {
+	case returnPending, returnAccepted, returnToMessage, returnMessaged:
 		return ErrReturnRequested
-	case status != string(StatusShipping) && status != string(StatusDeliveryFailed),
-		!ok, mode != ModeAPI, !ad.Capabilities().ReturnToSender, tracking == "":
+	}
+	if status != string(StatusShipping) && status != string(StatusDeliveryFailed) || !ok || mode != ModeAPI ||
+		tracking == "" {
+		return ErrReturnNotAllowed
+	}
+	if c := ad.Capabilities(); !c.ReturnToSender && !c.ReturnByMessage {
 		return ErrReturnNotAllowed
 	}
 	return nil
+}
+
+// returnByMessage: yêu cầu hoàn của vận đơn id đi đường nhắn nhóm (Task 630) — hãng khai ReturnByMessage, trừ khi hãng
+// còn hoàn qua API (ReturnToSender) và đang mở phiếu xem xét (Cần xem carrier_ticket mở: SPX 1.12 chỉ nhận khi có phiếu
+// "reviewing", gọi thật 30/11).
+func returnByMessage(ctx context.Context, q *store.Queries, id uuid.UUID, ad CarrierAdapter) (bool, error) {
+	c := ad.Capabilities()
+	if !c.ReturnByMessage || !c.ReturnToSender {
+		return c.ReturnByMessage, nil
+	}
+	ticket, err := q.HasOpenAnomaly(ctx, store.HasOpenAnomalyParams{ShipmentID: id, Kind: inbound.KindCarrierTicket})
+	if err != nil {
+		return false, fmt.Errorf("đọc phiếu xem xét của hãng: %w", err)
+	}
+	return !ticket, nil
 }
 
 // withReturn điền yêu cầu hoàn, phí hoàn (câu ShipmentReturnInfo) và ReturnRequestable của v. Vận đơn chưa rời shop
@@ -94,49 +127,140 @@ func (s *Service) withReturn(ctx context.Context, q *store.Queries, v ShipmentVi
 		return ShipmentView{}, fmt.Errorf("đọc yêu cầu hoàn của vận đơn: %w", err)
 	}
 	v.ReturnRequest, v.ReturnFeeActual = r.ReturnRequest.String, int8Ptr(r.ReturnFeeActual)
+	v.ReturnReason, v.ReturnMessagedAt = r.ReturnReason.String, tsPtr(r.ReturnMessagedAt)
+	if r.ReturnMessagedBy.Valid {
+		by := uuid.UUID(r.ReturnMessagedBy.Bytes)
+		v.ReturnMessagedBy = &by
+	}
 	ad, ok := s.adapter(v.CarrierKey)
+	if ok { // cùng điều kiện với đường ghi (startReturn): phiếu xem xét đang mở → 1.12, không nhắn nhóm
+		if v.ReturnByMessage, err = returnByMessage(ctx, q, v.ID, ad); err != nil {
+			return ShipmentView{}, err
+		}
+	}
 	v.ReturnRequestable = returnAllowed(v.Status, v.Mode, v.TrackingCode, v.ReturnRequest, ad, ok) == nil
 	return v, nil
 }
 
 // RequestReturn ghi yêu cầu hoàn cho vận đơn id trong tx của bên gọi: khóa đơn rồi vận đơn (ADR-46), authorize khác
-// nil thì kiểm phạm vi theo kho của tài khoản hãng; kiểm returnAllowed; return_request = pending (mốc yêu cầu) và lệnh
-// ReturnKind (khóa return:<id>:<lần>); báo hiệu vận đơn. Lỗi (không đổi gì): không có vận đơn → ErrNotFound; lỗi của
-// authorize trả nguyên; ErrReturnNotAllowed, ErrReturnRequested. Audit do bên gọi ghi.
-func (s *Service) RequestReturn(ctx context.Context, tx pgx.Tx, id uuid.UUID, authorize Authorize, a order.Actor,
+// nil thì kiểm phạm vi theo kho của tài khoản hãng; kiểm returnAllowed; startReturn (lý do reason, tối đa 200 ký tự,
+// có thể rỗng). Lỗi (không đổi gì): không có vận đơn → ErrNotFound; lỗi của authorize trả nguyên; lý do quá dài →
+// ErrShipInvalid; ErrReturnNotAllowed, ErrReturnRequested. Audit do bên gọi ghi.
+func (s *Service) RequestReturn(ctx context.Context, tx pgx.Tx, id uuid.UUID, reason string, authorize Authorize,
+	a order.Actor,
 ) (ShipmentView, error) {
 	if s.d.Queue == nil {
 		return ShipmentView{}, errNotWired
 	}
+	reason = strings.TrimSpace(reason)
+	if utf8.RuneCountInString(reason) > maxReturnReasonRunes {
+		return ShipmentView{}, fmt.Errorf("%w: lý do khách hủy quá %d ký tự", ErrShipInvalid, maxReturnReasonRunes)
+	}
 	q := store.New(tx)
-	l, err := lockForCancel(ctx, tx, q, id, authorize)
+	l, cur, err := lockReturn(ctx, tx, q, id, authorize)
 	if err != nil {
 		return ShipmentView{}, err
-	}
-	cur, err := q.ShipmentReturnState(ctx, id)
-	if err != nil {
-		return ShipmentView{}, fmt.Errorf("đọc yêu cầu hoàn: %w", err)
 	}
 	ad, ok := s.adapter(l.CarrierKey)
 	if err := returnAllowed(l.Status, l.Mode, l.TrackingCode.String, cur.ReturnRequest.String, ad, ok); err != nil {
 		return ShipmentView{}, err
 	}
-	at, err := q.SetShipmentReturnRequest(ctx, store.SetShipmentReturnRequestParams{State: returnPending, ID: id})
+	if err := s.startReturn(ctx, tx, q, l, ad, reason, a.TenantID); err != nil {
+		return ShipmentView{}, err
+	}
+	return s.ShipmentView(ctx, tx, id)
+}
+
+// lockReturn khóa đơn rồi vận đơn id (lockForCancel, authorize khác nil thì kiểm phạm vi) và đọc yêu cầu hoàn hiện tại.
+func lockReturn(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, authorize Authorize,
+) (lockedCancel, store.ShipmentReturnStateRow, error) {
+	l, err := lockForCancel(ctx, tx, q, id, authorize)
 	if err != nil {
-		return ShipmentView{}, fmt.Errorf("ghi yêu cầu hoàn: %w", err)
+		return lockedCancel{}, store.ShipmentReturnStateRow{}, err
+	}
+	cur, err := q.ShipmentReturnState(ctx, id)
+	if err != nil {
+		return lockedCancel{}, store.ShipmentReturnStateRow{}, fmt.Errorf("đọc yêu cầu hoàn: %w", err)
+	}
+	return l, cur, nil
+}
+
+// startReturn ghi yêu cầu hoàn cho vận đơn l (đã khóa, returnAllowed đã qua; ad là adapter của hãng):
+//   - nhắn nhóm (returnByMessage, Task 630) → return_request = to_message (mốc yêu cầu, lý do), việc Cần xem
+//     return_message nhắc nhân viên nhắn nhóm hãng; không lệnh, không gọi hãng;
+//   - không → return_request = pending và lệnh ReturnKind (khóa return:<id>:<lần>) gọi hãng (Task 622).
+//
+// Rồi báo hiệu vận đơn.
+func (s *Service) startReturn(ctx context.Context, tx pgx.Tx, q *store.Queries, l lockedCancel, ad CarrierAdapter,
+	reason string, tenant uuid.UUID,
+) error {
+	byMessage, err := returnByMessage(ctx, q, l.ID, ad)
+	if err != nil {
+		return err
+	}
+	state := returnPending
+	if byMessage {
+		state = returnToMessage
+	}
+	at, err := q.SetShipmentReturnRequest(ctx, store.SetShipmentReturnRequestParams{State: state, Reason: reason, ID: l.ID})
+	if err != nil {
+		return fmt.Errorf("ghi yêu cầu hoàn: %w", err)
 	}
 	if !at.Valid {
-		return ShipmentView{}, errNoReturnMark
+		return errNoReturnMark
 	}
+	if byMessage {
+		if _, err := openAnomaly(ctx, q, l.ID, anomalyReturnMessage, map[string]any{"carrier": l.CarrierKey}); err != nil {
+			return err
+		}
+	} else if err := s.enqueueReturn(ctx, tx, l.ID, at.Time, tenant); err != nil {
+		return err
+	}
+	return s.publishShipment(ctx, tx, tenant, l.ID, l.WarehouseID)
+}
+
+// enqueueReturn ghi lệnh ReturnKind cho lần yêu cầu hoàn có mốc at của vận đơn id (khóa return:<id>:<lần>).
+func (s *Service) enqueueReturn(ctx context.Context, tx pgx.Tx, id uuid.UUID, at time.Time, tenant uuid.UUID) error {
 	attempt, err := uuid.NewV7()
 	if err != nil {
-		return ShipmentView{}, fmt.Errorf("sinh mã lần yêu cầu hoàn: %w", err)
+		return fmt.Errorf("sinh mã lần yêu cầu hoàn: %w", err)
 	}
 	if _, _, err := s.d.Queue.Enqueue(ctx, tx, ReturnKind(), queue.NewJob{
-		TenantID: &a.TenantID, Payload: returnPayload{ShipmentID: id, RequestedAt: at.Time.UTC()},
+		TenantID: &tenant, Payload: returnPayload{ShipmentID: id, RequestedAt: at.UTC()},
 		DedupeKey: returnKeyPrefix + id.String() + ":" + attempt.String(),
 	}); err != nil {
-		return ShipmentView{}, fmt.Errorf("ghi lệnh hoàn hàng: %w", err)
+		return fmt.Errorf("ghi lệnh hoàn hàng: %w", err)
+	}
+	return nil
+}
+
+// MarkReturnMessaged ghi "đã nhắn nhóm hãng yêu cầu hoàn" cho vận đơn id (Task 630) trong tx của bên gọi: khóa đơn rồi
+// vận đơn, authorize như RequestReturn. Chờ nhắn (to_message) và vận đơn còn đi (shipping, delivery_failed) → messaged
+// với người a.UserID, lúc bây giờ; đóng việc return_message (messaged); báo hiệu. Đã nhắn → trả vận đơn, không đổi
+// người, lúc. Khác → ErrReturnNotAllowed. Audit do bên gọi ghi.
+func (s *Service) MarkReturnMessaged(ctx context.Context, tx pgx.Tx, id uuid.UUID, authorize Authorize, a order.Actor,
+) (ShipmentView, error) {
+	q := store.New(tx)
+	l, cur, err := lockReturn(ctx, tx, q, id, authorize)
+	if err != nil {
+		return ShipmentView{}, err
+	}
+	switch {
+	case cur.ReturnRequest.String == returnMessaged:
+		return s.ShipmentView(ctx, tx, id)
+	case cur.ReturnRequest.String != returnToMessage,
+		l.Status != string(StatusShipping) && l.Status != string(StatusDeliveryFailed):
+		return ShipmentView{}, ErrReturnNotAllowed
+	}
+	by := pgtype.UUID{Bytes: a.UserID, Valid: a.UserID != uuid.Nil}
+	if err := q.MarkShipmentReturnMessaged(ctx, store.MarkShipmentReturnMessagedParams{UserID: by, ID: id}); err != nil {
+		return ShipmentView{}, fmt.Errorf("ghi đã nhắn hãng: %w", err)
+	}
+	if err := q.ResolveOpenAnomalyKind(ctx, store.ResolveOpenAnomalyKindParams{
+		ShipmentID: id, Kind: anomalyReturnMessage, ResolvedBy: by,
+		Resolution: pgtype.Text{String: resolutionMessaged, Valid: true},
+	}); err != nil {
+		return ShipmentView{}, fmt.Errorf("đóng việc nhắc nhắn hãng: %w", err)
 	}
 	if err := s.publishShipment(ctx, tx, a.TenantID, id, l.WarehouseID); err != nil {
 		return ShipmentView{}, err

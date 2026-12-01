@@ -129,7 +129,9 @@ func (s *Service) cancelAPI(l lockedCancel) bool {
 //   - cancel_requested: order_cancel nâng ý định replace → order_cancel (không lệnh thứ hai), cùng ý định → không làm gì;
 //     replace → ErrShipmentNotCancellable.
 //   - cancelled: order_cancel → không làm gì; replace → ErrShipmentNotCancellable.
-//   - shipping trở đi: replace → ErrShipmentNotCancellable; order_cancel → việc cancel_conflict, không gọi hãng.
+//   - shipping trở đi: replace → ErrShipmentNotCancellable; order_cancel → việc cancel_conflict, không gọi hãng; hãng
+//     hoàn qua nhắn nhóm (ReturnByMessage, Task 630) mà vận đơn yêu cầu hoàn được → yêu cầu hoàn (startReturn) thay
+//     việc cancel_conflict; đã có yêu cầu hoàn → không làm gì.
 //
 // Không có vận đơn → ErrNotFound; ý định lạ → ErrShipInvalid; lỗi của Authorize trả nguyên. Audit do bên gọi ghi.
 func (s *Service) RequestCancel(ctx context.Context, tx pgx.Tx, id uuid.UUID, in CancelInput, a order.Actor,
@@ -165,7 +167,7 @@ func (s *Service) RequestCancel(ctx context.Context, tx pgx.Tx, id uuid.UUID, in
 	case cancel.ActRequestCarrier, cancel.ActRequestManual:
 		err = s.requestCarrierCancel(ctx, tx, q, l, a.TenantID, intent, act == cancel.ActRequestCarrier)
 	case cancel.ActConflict:
-		err = s.cancelConflict(ctx, tx, q, l, a.TenantID)
+		err = s.conflictOrReturn(ctx, tx, q, l, a.TenantID)
 	}
 	if err != nil {
 		return ShipmentView{}, err
@@ -233,6 +235,28 @@ func (s *Service) requestCarrierCancel(ctx context.Context, tx pgx.Tx, q *store.
 		return err
 	}
 	return s.publishShipment(ctx, tx, tenant, l.ID, l.WarehouseID)
+}
+
+// conflictOrReturn: khách hủy đơn mà hàng đã đi. Hãng hoàn qua nhắn nhóm (Task 630, QĐ-630-1b) và vận đơn yêu cầu hoàn
+// được → startReturn (lý do rỗng: màn lấy lý do hủy của đơn); đã có yêu cầu hoàn → không làm gì (sự kiện giao lại);
+// còn lại → cancelConflict như cũ.
+func (s *Service) conflictOrReturn(ctx context.Context, tx pgx.Tx, q *store.Queries, l lockedCancel, tenant uuid.UUID,
+) error {
+	ad, ok := s.adapter(l.CarrierKey)
+	if !ok || !ad.Capabilities().ReturnByMessage {
+		return s.cancelConflict(ctx, tx, q, l, tenant)
+	}
+	cur, err := q.ShipmentReturnState(ctx, l.ID)
+	if err != nil {
+		return fmt.Errorf("đọc yêu cầu hoàn: %w", err)
+	}
+	switch err := returnAllowed(l.Status, l.Mode, l.TrackingCode.String, cur.ReturnRequest.String, ad, ok); {
+	case errors.Is(err, ErrReturnRequested):
+		return nil
+	case err != nil:
+		return s.cancelConflict(ctx, tx, q, l, tenant)
+	}
+	return s.startReturn(ctx, tx, q, l, ad, "", tenant)
 }
 
 // cancelConflict: khách hủy đơn mà hàng đã đi → việc cancel_conflict (người xem quyết), không gọi hãng.

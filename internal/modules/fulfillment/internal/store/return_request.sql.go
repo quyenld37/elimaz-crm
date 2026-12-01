@@ -12,6 +12,59 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const markShipmentReturnMessaged = `-- name: MarkShipmentReturnMessaged :exec
+UPDATE fulfillment.shipments
+SET return_request = 'messaged', return_messaged_by = $1, return_messaged_at = now(), updated_at = now()
+WHERE id = $2 AND return_request = 'to_message'
+`
+
+type MarkShipmentReturnMessagedParams struct {
+	UserID pgtype.UUID
+	ID     uuid.UUID
+}
+
+// Nhân viên đã nhắn nhóm hãng yêu cầu hoàn (Task 630): vận đơn (đã khóa) to_message → messaged, ghi người, lúc.
+func (q *Queries) MarkShipmentReturnMessaged(ctx context.Context, arg MarkShipmentReturnMessagedParams) error {
+	_, err := q.db.Exec(ctx, markShipmentReturnMessaged, arg.UserID, arg.ID)
+	return err
+}
+
+const resolveOpenAnomalyKind = `-- name: ResolveOpenAnomalyKind :exec
+WITH closed AS (
+    UPDATE fulfillment.shipment_anomalies a
+    SET status = 'resolved', resolution = $2, resolved_by = $3::uuid, resolved_at = now(),
+        updated_at = now()
+    WHERE a.shipment_id = $1 AND a.kind = $4::text AND a.status = 'open'
+    RETURNING a.id
+)
+UPDATE fulfillment.shipments s
+SET needs_review = EXISTS (
+        SELECT 1 FROM fulfillment.shipment_anomalies x
+        WHERE x.shipment_id = s.id AND x.status = 'open' AND x.id NOT IN (SELECT id FROM closed)
+    ),
+    updated_at = now()
+WHERE s.id = $1 AND EXISTS (SELECT 1 FROM closed)
+`
+
+type ResolveOpenAnomalyKindParams struct {
+	ShipmentID uuid.UUID
+	Resolution pgtype.Text
+	ResolvedBy pgtype.UUID
+	Kind       string
+}
+
+// Đóng việc Cần xem loại kind còn mở của vận đơn (cách xử lý, người đóng — NULL khi hệ thống tự đóng) rồi tính lại
+// needs_review theo việc còn mở (Task 630).
+func (q *Queries) ResolveOpenAnomalyKind(ctx context.Context, arg ResolveOpenAnomalyKindParams) error {
+	_, err := q.db.Exec(ctx, resolveOpenAnomalyKind,
+		arg.ShipmentID,
+		arg.Resolution,
+		arg.ResolvedBy,
+		arg.Kind,
+	)
+	return err
+}
+
 const returnRequestTarget = `-- name: ReturnRequestTarget :one
 SELECT s.id, s.carrier_key, s.carrier_account_id, s.tracking_code, s.status, s.return_request, s.return_requested_at,
        a.mode
@@ -51,33 +104,44 @@ func (q *Queries) ReturnRequestTarget(ctx context.Context, id uuid.UUID) (Return
 const setShipmentReturnRequest = `-- name: SetShipmentReturnRequest :one
 UPDATE fulfillment.shipments
 SET return_request = $1::text,
-    return_requested_at = CASE WHEN $1::text = 'pending' THEN clock_timestamp() ELSE return_requested_at END,
+    return_requested_at = CASE WHEN $1::text IN ('pending', 'to_message') THEN clock_timestamp()
+                               ELSE return_requested_at END,
+    return_reason = CASE WHEN $1::text IN ('pending', 'to_message') THEN NULLIF($2::text, '')
+                         ELSE return_reason END,
+    return_messaged_by = CASE WHEN $1::text IN ('pending', 'to_message') THEN NULL ELSE return_messaged_by END,
+    return_messaged_at = CASE WHEN $1::text IN ('pending', 'to_message') THEN NULL ELSE return_messaged_at END,
     updated_at = now()
-WHERE id = $2
+WHERE id = $3
 RETURNING return_requested_at
 `
 
 type SetShipmentReturnRequestParams struct {
-	State string
-	ID    uuid.UUID
+	State  string
+	Reason string
+	ID     uuid.UUID
 }
 
 // Đổi yêu cầu hoàn của vận đơn (đã khóa): pending ghi mốc yêu cầu mới (clock_timestamp: mỗi lần một mốc, kể cả hai
 // lần trong một transaction); trả mốc hiện hành. Không đổi version (không phải trường nhân viên sửa).
+// to_message (Task 630, chờ nhắn nhóm hãng): cũng ghi mốc yêu cầu, ghi lý do (rỗng → NULL), bỏ người/lúc đã nhắn cũ.
 func (q *Queries) SetShipmentReturnRequest(ctx context.Context, arg SetShipmentReturnRequestParams) (pgtype.Timestamptz, error) {
-	row := q.db.QueryRow(ctx, setShipmentReturnRequest, arg.State, arg.ID)
+	row := q.db.QueryRow(ctx, setShipmentReturnRequest, arg.State, arg.Reason, arg.ID)
 	var return_requested_at pgtype.Timestamptz
 	err := row.Scan(&return_requested_at)
 	return return_requested_at, err
 }
 
 const shipmentReturnInfo = `-- name: ShipmentReturnInfo :one
-SELECT return_request, return_fee_actual FROM fulfillment.shipments WHERE id = $1
+SELECT return_request, return_fee_actual, return_reason, return_messaged_by, return_messaged_at
+FROM fulfillment.shipments WHERE id = $1
 `
 
 type ShipmentReturnInfoRow struct {
-	ReturnRequest   pgtype.Text
-	ReturnFeeActual pgtype.Int8
+	ReturnRequest    pgtype.Text
+	ReturnFeeActual  pgtype.Int8
+	ReturnReason     pgtype.Text
+	ReturnMessagedBy pgtype.UUID
+	ReturnMessagedAt pgtype.Timestamptz
 }
 
 // Yêu cầu hoàn và phí hoàn của vận đơn cho màn (ShipmentView). Câu riêng, chỉ gọi khi vận đơn đã rời shop: đường tạo
@@ -85,7 +149,13 @@ type ShipmentReturnInfoRow struct {
 func (q *Queries) ShipmentReturnInfo(ctx context.Context, id uuid.UUID) (ShipmentReturnInfoRow, error) {
 	row := q.db.QueryRow(ctx, shipmentReturnInfo, id)
 	var i ShipmentReturnInfoRow
-	err := row.Scan(&i.ReturnRequest, &i.ReturnFeeActual)
+	err := row.Scan(
+		&i.ReturnRequest,
+		&i.ReturnFeeActual,
+		&i.ReturnReason,
+		&i.ReturnMessagedBy,
+		&i.ReturnMessagedAt,
+	)
 	return i, err
 }
 

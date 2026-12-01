@@ -18122,6 +18122,7 @@ func (*ErrorStatusCode) listWebCampaignsRes()              {}
 func (*ErrorStatusCode) lockStaffRes()                     {}
 func (*ErrorStatusCode) markBirthdayMessagedRes()          {}
 func (*ErrorStatusCode) markConversationReadRes()          {}
+func (*ErrorStatusCode) markShipmentReturnMessagedRes()    {}
 func (*ErrorStatusCode) mergeCustomerRes()                 {}
 func (*ErrorStatusCode) openSalesRes()                     {}
 func (*ErrorStatusCode) pageBackToReadOnlyRes()            {}
@@ -33321,6 +33322,52 @@ func (o OptShipmentCreateState) Or(d ShipmentCreateState) ShipmentCreateState {
 	return d
 }
 
+// NewOptShipmentReturnMessage returns new OptShipmentReturnMessage with value set to v.
+func NewOptShipmentReturnMessage(v ShipmentReturnMessage) OptShipmentReturnMessage {
+	return OptShipmentReturnMessage{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptShipmentReturnMessage is optional ShipmentReturnMessage.
+type OptShipmentReturnMessage struct {
+	Value ShipmentReturnMessage
+	Set   bool
+}
+
+// IsSet returns true if OptShipmentReturnMessage was set.
+func (o OptShipmentReturnMessage) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptShipmentReturnMessage) Reset() {
+	var v ShipmentReturnMessage
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptShipmentReturnMessage) SetTo(v ShipmentReturnMessage) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptShipmentReturnMessage) Get() (v ShipmentReturnMessage, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptShipmentReturnMessage) Or(d ShipmentReturnMessage) ShipmentReturnMessage {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptShipmentReturnRequest returns new OptShipmentReturnRequest with value set to v.
 func NewOptShipmentReturnRequest(v ShipmentReturnRequest) OptShipmentReturnRequest {
 	return OptShipmentReturnRequest{
@@ -33361,6 +33408,52 @@ func (o OptShipmentReturnRequest) Get() (v ShipmentReturnRequest, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptShipmentReturnRequest) Or(d ShipmentReturnRequest) ShipmentReturnRequest {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptShipmentReturnRequestBody returns new OptShipmentReturnRequestBody with value set to v.
+func NewOptShipmentReturnRequestBody(v ShipmentReturnRequestBody) OptShipmentReturnRequestBody {
+	return OptShipmentReturnRequestBody{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptShipmentReturnRequestBody is optional ShipmentReturnRequestBody.
+type OptShipmentReturnRequestBody struct {
+	Value ShipmentReturnRequestBody
+	Set   bool
+}
+
+// IsSet returns true if OptShipmentReturnRequestBody was set.
+func (o OptShipmentReturnRequestBody) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptShipmentReturnRequestBody) Reset() {
+	var v ShipmentReturnRequestBody
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptShipmentReturnRequestBody) SetTo(v ShipmentReturnRequestBody) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptShipmentReturnRequestBody) Get() (v ShipmentReturnRequestBody, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptShipmentReturnRequestBody) Or(d ShipmentReturnRequestBody) ShipmentReturnRequestBody {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -48496,8 +48589,24 @@ type Shipment struct {
 	Partial OptBool  `json:"partial"`
 	Version OptInt64 `json:"version"`
 	// Yêu cầu hãng hoàn hàng khi khách hủy sau khi hàng đã đi (Task 622): pending chờ
-	// hãng, accepted hãng nhận, failed hãng không nhận (xem Cần xem).
+	// hãng, accepted hãng nhận, failed hãng không nhận (xem Cần xem). Yêu cầu qua nhắn
+	// nhóm hãng ở returnMessage (Task 630).
 	ReturnRequest OptShipmentReturnRequest `json:"returnRequest"`
+	// Yêu cầu hoàn qua nhắn nhóm chung với hãng (Task 630, hãng returnByMessage như SPX):
+	// to_message chờ nhân viên nhắn, messaged đã nhắn (returnMessagedAt, returnMessagedBy). Có
+	// trường này thì không có returnRequest.
+	ReturnMessage OptShipmentReturnMessage `json:"returnMessage"`
+	// Hãng không có API cho khách hủy khi hàng đang đi: yêu cầu hoàn là nhắn nhóm chung
+	// với hãng (SPX, Task 630).
+	ReturnByMessage OptBool `json:"returnByMessage"`
+	// Lý do khách hủy ghi lúc yêu cầu hoàn (chép vào tin nhắn cho hãng).
+	ReturnReason OptString `json:"returnReason"`
+	// Lúc nhân viên bấm "Đã nhắn" (Task 630).
+	ReturnMessagedAt OptDateTime `json:"returnMessagedAt"`
+	// Nhân viên bấm "Đã nhắn" (Task 630).
+	ReturnMessagedBy OptUUID `json:"returnMessagedBy"`
+	// Tên nhân viên bấm "Đã nhắn" (getShipment, markShipmentReturnMessaged; Task 630).
+	ReturnMessagedByName OptString `json:"returnMessagedByName"`
 	// Bấm "Khách hủy — yêu cầu hoàn" được (đang chuyển hay giao thất bại, hãng
 	// hoàn qua API, chưa có yêu cầu đang chờ).
 	ReturnRequestable OptBool `json:"returnRequestable"`
@@ -48670,6 +48779,36 @@ func (s *Shipment) GetVersion() OptInt64 {
 // GetReturnRequest returns the value of ReturnRequest.
 func (s *Shipment) GetReturnRequest() OptShipmentReturnRequest {
 	return s.ReturnRequest
+}
+
+// GetReturnMessage returns the value of ReturnMessage.
+func (s *Shipment) GetReturnMessage() OptShipmentReturnMessage {
+	return s.ReturnMessage
+}
+
+// GetReturnByMessage returns the value of ReturnByMessage.
+func (s *Shipment) GetReturnByMessage() OptBool {
+	return s.ReturnByMessage
+}
+
+// GetReturnReason returns the value of ReturnReason.
+func (s *Shipment) GetReturnReason() OptString {
+	return s.ReturnReason
+}
+
+// GetReturnMessagedAt returns the value of ReturnMessagedAt.
+func (s *Shipment) GetReturnMessagedAt() OptDateTime {
+	return s.ReturnMessagedAt
+}
+
+// GetReturnMessagedBy returns the value of ReturnMessagedBy.
+func (s *Shipment) GetReturnMessagedBy() OptUUID {
+	return s.ReturnMessagedBy
+}
+
+// GetReturnMessagedByName returns the value of ReturnMessagedByName.
+func (s *Shipment) GetReturnMessagedByName() OptString {
+	return s.ReturnMessagedByName
 }
 
 // GetReturnRequestable returns the value of ReturnRequestable.
@@ -48852,6 +48991,36 @@ func (s *Shipment) SetReturnRequest(val OptShipmentReturnRequest) {
 	s.ReturnRequest = val
 }
 
+// SetReturnMessage sets the value of ReturnMessage.
+func (s *Shipment) SetReturnMessage(val OptShipmentReturnMessage) {
+	s.ReturnMessage = val
+}
+
+// SetReturnByMessage sets the value of ReturnByMessage.
+func (s *Shipment) SetReturnByMessage(val OptBool) {
+	s.ReturnByMessage = val
+}
+
+// SetReturnReason sets the value of ReturnReason.
+func (s *Shipment) SetReturnReason(val OptString) {
+	s.ReturnReason = val
+}
+
+// SetReturnMessagedAt sets the value of ReturnMessagedAt.
+func (s *Shipment) SetReturnMessagedAt(val OptDateTime) {
+	s.ReturnMessagedAt = val
+}
+
+// SetReturnMessagedBy sets the value of ReturnMessagedBy.
+func (s *Shipment) SetReturnMessagedBy(val OptUUID) {
+	s.ReturnMessagedBy = val
+}
+
+// SetReturnMessagedByName sets the value of ReturnMessagedByName.
+func (s *Shipment) SetReturnMessagedByName(val OptString) {
+	s.ReturnMessagedByName = val
+}
+
 // SetReturnRequestable sets the value of ReturnRequestable.
 func (s *Shipment) SetReturnRequestable(val OptBool) {
 	s.ReturnRequestable = val
@@ -48867,15 +49036,16 @@ func (s *Shipment) SetReturnFeeActual(val OptMoney) {
 	s.ReturnFeeActual = val
 }
 
-func (*Shipment) applyShipmentCorrectionRes() {}
-func (*Shipment) cancelShipmentRes()          {}
-func (*Shipment) createShipmentRes()          {}
-func (*Shipment) getShipmentRes()             {}
-func (*Shipment) recordPartialDeliveryRes()   {}
-func (*Shipment) requestShipmentReturnRes()   {}
-func (*Shipment) resendShipmentRes()          {}
-func (*Shipment) resolveShipmentCreateRes()   {}
-func (*Shipment) setShipmentManualStatusRes() {}
+func (*Shipment) applyShipmentCorrectionRes()    {}
+func (*Shipment) cancelShipmentRes()             {}
+func (*Shipment) createShipmentRes()             {}
+func (*Shipment) getShipmentRes()                {}
+func (*Shipment) markShipmentReturnMessagedRes() {}
+func (*Shipment) recordPartialDeliveryRes()      {}
+func (*Shipment) requestShipmentReturnRes()      {}
+func (*Shipment) resendShipmentRes()             {}
+func (*Shipment) resolveShipmentCreateRes()      {}
+func (*Shipment) setShipmentManualStatusRes()    {}
 
 // Ref: #/components/schemas/ShipmentAnomaly
 type ShipmentAnomaly struct {
@@ -49449,8 +49619,53 @@ func (s *ShipmentPage) SetNextCursor(val OptString) {
 
 func (*ShipmentPage) listOrderShipmentsRes() {}
 
+// Yêu cầu hoàn qua nhắn nhóm chung với hãng (Task 630, hãng returnByMessage như SPX):
+// to_message chờ nhân viên nhắn, messaged đã nhắn (returnMessagedAt, returnMessagedBy). Có
+// trường này thì không có returnRequest.
+type ShipmentReturnMessage string
+
+const (
+	ShipmentReturnMessageToMessage ShipmentReturnMessage = "to_message"
+	ShipmentReturnMessageMessaged  ShipmentReturnMessage = "messaged"
+)
+
+// AllValues returns all ShipmentReturnMessage values.
+func (ShipmentReturnMessage) AllValues() []ShipmentReturnMessage {
+	return []ShipmentReturnMessage{
+		ShipmentReturnMessageToMessage,
+		ShipmentReturnMessageMessaged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ShipmentReturnMessage) MarshalText() ([]byte, error) {
+	switch s {
+	case ShipmentReturnMessageToMessage:
+		return []byte(s), nil
+	case ShipmentReturnMessageMessaged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ShipmentReturnMessage) UnmarshalText(data []byte) error {
+	switch ShipmentReturnMessage(data) {
+	case ShipmentReturnMessageToMessage:
+		*s = ShipmentReturnMessageToMessage
+		return nil
+	case ShipmentReturnMessageMessaged:
+		*s = ShipmentReturnMessageMessaged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Yêu cầu hãng hoàn hàng khi khách hủy sau khi hàng đã đi (Task 622): pending chờ
-// hãng, accepted hãng nhận, failed hãng không nhận (xem Cần xem).
+// hãng, accepted hãng nhận, failed hãng không nhận (xem Cần xem). Yêu cầu qua nhắn
+// nhóm hãng ở returnMessage (Task 630).
 type ShipmentReturnRequest string
 
 const (
@@ -49497,6 +49712,23 @@ func (s *ShipmentReturnRequest) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/ShipmentReturnRequestBody
+type ShipmentReturnRequestBody struct {
+	// Lý do khách hủy (tùy chọn; chép vào tin nhắn cho hãng khi hãng hoàn qua nhắn nhóm,
+	// Task 630).
+	Reason OptString `json:"reason"`
+}
+
+// GetReason returns the value of Reason.
+func (s *ShipmentReturnRequestBody) GetReason() OptString {
+	return s.Reason
+}
+
+// SetReason sets the value of Reason.
+func (s *ShipmentReturnRequestBody) SetReason(val OptString) {
+	s.Reason = val
 }
 
 // Ref: #/components/schemas/ShipmentReviewCounts

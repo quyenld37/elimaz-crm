@@ -1,7 +1,8 @@
 // Luật thuần của khối Vận chuyển sau khi gửi (kế hoạch M3 Task 134; mockup docs/mockups/m3/don-van-chuyen.html trạng
 // thái D–G): nguồn và lý do bỏ qua của sự kiện, nhãn chip, giờ kẹt, câu lỗi đồng bộ, việc làm được theo trạng thái, giờ
 // nhập tay theo múi Việt Nam. Máy chủ vẫn kiểm mọi việc; ở đây chỉ để vẽ nút và câu.
-import type { Shipment, ShipmentEvent, ShipmentStatus } from "../../api";
+import type { Order, Shipment, ShipmentEvent, ShipmentStatus } from "../../api";
+import { CANCEL_REASON_TEXT } from "../don/labels";
 
 /** Nguồn của sự kiện: chữ trên chip và chip đậm cho việc của nhân viên. */
 export function sourceText(source: ShipmentEvent["source"]): { text: string; staff: boolean } {
@@ -148,4 +149,29 @@ export function returnRequestText(r: Shipment["returnRequest"]): { text: string;
     default:
       return null;
   }
+}
+
+/** Lý do chép vào tin yêu cầu hoàn (Task 630): lý do nhân viên ghi lúc yêu cầu; không có thì lý do hủy đơn (kèm ghi chú);
+ * không có nữa thì "Khách hủy đơn". */
+export function returnReasonText(
+  s: Pick<Shipment, "returnReason">,
+  o: Pick<Order, "cancelReason" | "cancelNote">,
+): string {
+  const own = s.returnReason?.trim() ?? "";
+  if (own !== "") return own;
+  if (o.cancelReason === undefined) return "Khách hủy đơn";
+  const note = o.cancelNote?.trim() ?? "";
+  return note === "" ? CANCEL_REASON_TEXT[o.cancelReason] : `${CANCEL_REASON_TEXT[o.cancelReason]}: ${note}`;
+}
+
+/** Nội dung tin nhắn nhóm chung với hãng yêu cầu hoàn (Task 630): mã vận đơn của hãng, mã đơn, lý do. */
+export function returnMessageText(
+  s: Pick<Shipment, "trackingCode" | "code" | "returnReason">,
+  o: Pick<Order, "code" | "cancelReason" | "cancelNote">,
+  carrier: string,
+): string {
+  return (
+    `Shop ELIMAZ nhờ ${carrier} hoàn đơn ${s.trackingCode ?? s.code} về shop (mã đơn ${o.code}). ` +
+    `Lý do: khách hủy khi hàng đang đi — ${returnReasonText(s, o)}.`
+  );
 }

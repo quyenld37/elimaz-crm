@@ -106,6 +106,8 @@ const REVIEW_KIND: Readonly<Record<string, string>> = {
   in_doubt_cancel: "Không rõ đã hủy",
   carrier_ticket: "Hãng đang giữ hàng",
   return_request_failed: "Hãng không nhận yêu cầu hoàn",
+  return_message: "Nhắn nhóm hãng yêu cầu hoàn",
+  delivered_after_return: "Hãng giao dù đã yêu cầu hoàn",
 };
 
 /** Tên loại việc "Cần xem"; loại lạ (chuỗi mở) → hiện nguyên mã. */
@@ -114,8 +116,21 @@ export const reviewKindLabel = (kind: string) =>
 
 /** Loại có hai nút "Đã tạo"/"Chưa tạo" thay cho "Đã xử lý" (resolveShipmentCreate). */
 export const isCreateDoubt = (kind: string) => kind === "in_doubt_create";
-/** Loại chỉ xử lý được ở đơn (khối Vận chuyển của đơn): màn chỉ có "Mở đơn". */
-export const openOrderOnly = (kind: string) => kind === "partial_delivery";
+/** Loại chỉ xử lý được ở đơn (khối Vận chuyển của đơn): màn chỉ có nút mở đơn (orderActionLabel). return_message
+ * (Task 630) đóng bằng "Đã nhắn" trên thẻ vận đơn. */
+export const openOrderOnly = (kind: string) => kind === "partial_delivery" || kind === "return_message";
+
+/** Chữ của nút mở đơn trên dòng Cần xem loại kind. */
+export function orderActionLabel(kind: string): string {
+  switch (kind) {
+    case "partial_delivery":
+      return "Ghi giao một phần";
+    case "return_message":
+      return "Mở đơn để nhắn hãng";
+    default:
+      return "Mở đơn";
+  }
+}
 
 /** Nhãn đếm theo loại trong các việc đã tải: [{kind, n}] theo thứ tự xuất hiện đầu tiên. */
 export function kindCounts(items: readonly { kind: string }[]): { kind: string; n: number }[] {

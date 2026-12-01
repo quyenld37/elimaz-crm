@@ -5,6 +5,8 @@ import {
   dueText,
   kindCounts,
   needsCallTime,
+  openOrderOnly,
+  orderActionLabel,
   overdueLabel,
   phoneText,
   reviewKindLabel,
@@ -51,10 +53,19 @@ describe("opsRules", () => {
     expect(phoneText("0912888000")).toBe("0912 888 000");
     expect(phoneText("+84912888000")).toBe("+84912888000");
   });
+  it("Task 630: nhắc nhắn nhóm hãng chỉ xử lý ở đơn (không Đã xử lý), nút mở đơn có chữ riêng", () => {
+    expect(openOrderOnly("return_message")).toBe(true);
+    expect(openOrderOnly("delivered_after_return")).toBe(false);
+    expect(orderActionLabel("return_message")).toBe("Mở đơn để nhắn hãng");
+    expect(orderActionLabel("partial_delivery")).toBe("Ghi giao một phần");
+    expect(orderActionLabel("carrier_ticket")).toBe("Mở đơn");
+  });
   it("loại Cần xem: tên, loại lạ giữ mã, đếm theo loại", () => {
     expect(reviewKindLabel("in_doubt_create")).toBe("Không rõ đã tạo");
     expect(reviewKindLabel("carrier_ticket")).toBe("Hãng đang giữ hàng");
     expect(reviewKindLabel("return_request_failed")).toBe("Hãng không nhận yêu cầu hoàn");
+    expect(reviewKindLabel("return_message")).toBe("Nhắn nhóm hãng yêu cầu hoàn");
+    expect(reviewKindLabel("delivered_after_return")).toBe("Hãng giao dù đã yêu cầu hoàn");
     expect(reviewKindLabel("loai_la")).toBe("loai_la");
     expect(kindCounts([{ kind: "a" }, { kind: "b" }, { kind: "a" }])).toEqual([
       { kind: "a", n: 2 },

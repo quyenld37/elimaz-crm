@@ -77,6 +77,13 @@ type ShipmentView struct {
 	ReturnRequest     string
 	ReturnRequestable bool
 	ReturnFeeActual   *int64
+	// Task 630: ReturnByMessage — hãng hoàn qua nhắn nhóm (Capabilities.ReturnByMessage), ReturnRequest thêm
+	// to_message | messaged; ReturnReason lý do khách hủy (chép vào tin); ReturnMessagedAt, ReturnMessagedBy lúc, người
+	// bấm "Đã nhắn".
+	ReturnByMessage  bool
+	ReturnReason     string
+	ReturnMessagedAt *time.Time
+	ReturnMessagedBy *uuid.UUID
 	// AddressFeePreview: hộp đổi địa chỉ xem trước được phí đổi địa chỉ (Task 624, addressFeeAllowed).
 	AddressFeePreview bool
 }

@@ -24519,6 +24519,96 @@ func (s *Server) handleMarkConversationReadRequest(args [1]string, argsEscaped b
 	}
 }
 
+// handleMarkShipmentReturnMessagedRequest handles markShipmentReturnMessaged operation.
+//
+// Đã nhắn nhóm hãng yêu cầu hoàn (Task 630): vận đơn chờ hoàn to_message → messaged
+// (người, lúc), đóng việc nhắc. Đã messaged → trả vận đơn, không đổi. Không
+// chờ nhắn → 409 shipment_return_not_allowed.
+//
+// POST /api/v1/shipments/{id}/return-request/messaged
+func (s *Server) handleMarkShipmentReturnMessagedRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: MarkShipmentReturnMessagedOperation,
+			ID:   "markShipmentReturnMessaged",
+		}
+	)
+	params, err := decodeMarkShipmentReturnMessagedParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response MarkShipmentReturnMessagedRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    MarkShipmentReturnMessagedOperation,
+			OperationSummary: "Đã nhắn nhóm hãng yêu cầu hoàn (Task 630): vận đơn chờ hoàn to_message → messaged (người, lúc), đóng việc nhắc. Đã messaged → trả vận đơn, không đổi. Không chờ nhắn → 409 shipment_return_not_allowed",
+			OperationID:      "markShipmentReturnMessaged",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = MarkShipmentReturnMessagedParams
+			Response = MarkShipmentReturnMessagedRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackMarkShipmentReturnMessagedParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.MarkShipmentReturnMessaged(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.MarkShipmentReturnMessaged(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeMarkShipmentReturnMessagedResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleMergeCustomerRequest handles mergeCustomer operation.
 //
 // Gộp nhóm của mergedId vào nhóm của khách id (Task M2-11); đã cùng gốc → 422
@@ -28036,8 +28126,10 @@ func (s *Server) handleRequestAddressFeeEstimateRequest(args [1]string, argsEsca
 // handleRequestShipmentReturnRequest handles requestShipmentReturn operation.
 //
 // Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền;
-// thất bại vào Cần xem). Không hoàn được → 409 shipment_return_not_allowed; đã có
-// yêu cầu → 409 shipment_return_requested (Task 622).
+// thất bại vào Cần xem). Hãng hoàn qua nhắn nhóm (returnByMessage, Task 630) → không
+// gọi hãng, vận đơn chờ hoàn to_message + việc nhắc nhắn nhóm. Không hoàn được
+// → 409 shipment_return_not_allowed; đã có yêu cầu → 409 shipment_return_requested (Task
+// 622).
 //
 // POST /api/v1/shipments/{id}/return-request
 func (s *Server) handleRequestShipmentReturnRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -28064,15 +28156,30 @@ func (s *Server) handleRequestShipmentReturnRequest(args [1]string, argsEscaped 
 	}
 
 	var rawBody []byte
+	request, rawBody, close, err := s.decodeRequestShipmentReturnRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
 
 	var response RequestShipmentReturnRes
 	if m := s.cfg.Middleware; m != nil {
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RequestShipmentReturnOperation,
-			OperationSummary: "Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền; thất bại vào Cần xem). Không hoàn được → 409 shipment_return_not_allowed; đã có yêu cầu → 409 shipment_return_requested (Task 622)",
+			OperationSummary: "Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền; thất bại vào Cần xem). Hãng hoàn qua nhắn nhóm (returnByMessage, Task 630) → không gọi hãng, vận đơn chờ hoàn to_message + việc nhắc nhắn nhóm. Không hoàn được → 409 shipment_return_not_allowed; đã có yêu cầu → 409 shipment_return_requested (Task 622)",
 			OperationID:      "requestShipmentReturn",
-			Body:             nil,
+			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
@@ -28088,7 +28195,7 @@ func (s *Server) handleRequestShipmentReturnRequest(args [1]string, argsEscaped 
 		}
 
 		type (
-			Request  = struct{}
+			Request  = OptShipmentReturnRequestBody
 			Params   = RequestShipmentReturnParams
 			Response = RequestShipmentReturnRes
 		)
@@ -28101,12 +28208,12 @@ func (s *Server) handleRequestShipmentReturnRequest(args [1]string, argsEscaped 
 			mreq,
 			unpackRequestShipmentReturnParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.RequestShipmentReturn(ctx, params)
+				response, err = s.h.RequestShipmentReturn(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.RequestShipmentReturn(ctx, params)
+		response, err = s.h.RequestShipmentReturn(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)

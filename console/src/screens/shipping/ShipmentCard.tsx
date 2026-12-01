@@ -5,7 +5,8 @@
 // mở, khung COD bốn ngăn. Nút theo quyền ở kho của đơn; máy chủ vẫn kiểm. Task 138 (HV29, HV35): "Ghi giao một phần"
 // khi đang chuyển hay giao thất bại, "Đảo "Thành công"" khi đã giao — cần fulfillment.correct ở kho của đơn (người khác
 // thấy nút mờ kèm lý do). Task 622: "Khách hủy — yêu cầu hoàn" khi máy chủ báo returnRequestable (cần
-// fulfillment.cancel ở kho của đơn), băng trạng thái yêu cầu hoàn.
+// fulfillment.cancel ở kho của đơn), băng trạng thái yêu cầu hoàn. Task 630: hãng hoàn qua nhắn nhóm → băng "Chờ hoàn"
+// có nội dung tin để chép và nút "Đã nhắn" (ReturnMessageBox).
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { syncShipment, type Order, type Shipment } from "../../api";
@@ -20,6 +21,7 @@ import { CancelDialog } from "./CancelDialog";
 import { CodBox } from "./CodBox";
 import { Act, TEXT_NO_SHIP_PERM } from "./CreateStateBanner";
 import { ManualStatusDialog } from "./ManualStatusDialog";
+import { ReturnMessageBox } from "./ReturnMessageBox";
 import { ReturnRequestDialog } from "./ReturnRequestDialog";
 import { CodAdjustmentDialog } from "../payments/CodAdjustmentDialog";
 import { CorrectionDialog } from "../returns/CorrectionDialog";
@@ -197,6 +199,7 @@ export function ShipmentCard({ s, order: o }: { s: Shipment; order: Order }) {
       {returnNote !== null && (
         <div className={`box small ${returnNote.err ? "box-err" : "box-soft"}`}>{returnNote.text}</div>
       )}
+      <ReturnMessageBox s={s} order={o} why={returnWhy} />
       {!closed && (
         <div className="row">
           {!manual && (

@@ -48,6 +48,9 @@ func TestReturnToSender(t *testing.T) {
 	if !e.ad.Capabilities().ReturnToSender {
 		t.Error("Capabilities().ReturnToSender = false, muốn true (1.12 operation 1)")
 	}
+	if !e.ad.Capabilities().ReturnByMessage { // Task 630: khách hủy khi đang đi → nhắn nhóm chung với SPX
+		t.Error("Capabilities().ReturnByMessage = false, muốn true")
+	}
 }
 
 // Task 622 B2: phí hoàn = fee_info.return_shipping_fee của 2.2 (làm tròn về đồng như phí thực tế); 0 → nil (chưa
