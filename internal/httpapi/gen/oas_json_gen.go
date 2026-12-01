@@ -16542,6 +16542,12 @@ func (s *CarrierOptions) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.DropOff.Set {
+			e.FieldStart("dropOff")
+			s.DropOff.Encode(e)
+		}
+	}
+	{
 		if s.Note.Set {
 			e.FieldStart("note")
 			s.Note.Encode(e)
@@ -16555,13 +16561,14 @@ func (s *CarrierOptions) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCarrierOptions = [6]string{
+var jsonFieldsNameOfCarrierOptions = [7]string{
 	0: "inspection",
 	1: "feeOnRefuse",
 	2: "payer",
 	3: "pickup",
-	4: "note",
-	5: "partialDelivery",
+	4: "dropOff",
+	5: "note",
+	6: "partialDelivery",
 }
 
 // Decode decodes CarrierOptions from json.
@@ -16611,6 +16618,16 @@ func (s *CarrierOptions) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"pickup\"")
+			}
+		case "dropOff":
+			if err := func() error {
+				s.DropOff.Reset()
+				if err := s.DropOff.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"dropOff\"")
 			}
 		case "note":
 			if err := func() error {

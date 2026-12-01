@@ -189,8 +189,8 @@ describe("So phí (VC02, HV07, HV08)", () => {
     await sendButton(/^Gửi hãng · Viettel Post/);
     expect(within(panel()).queryByText(/không dùng tùy chọn mặc định của tài khoản hãng/)).toBeNull();
     expect(within(panel()).getByText(/Ghi chú hãng của đơn: "Hàng sỉ, kiểm số lượng khi nhận."/)).toBeTruthy();
-    // Hai ô chọn có "Theo tài khoản": Cho xem hàng, Giao một phần (Task 625).
-    expect(within(panel()).getAllByRole("option", { name: "Theo tài khoản" })).toHaveLength(2);
+    // Ba ô chọn có "Theo tài khoản": Cho xem hàng, Giao hàng cho hãng (Task 629), Giao một phần (Task 625).
+    expect(within(panel()).getAllByRole("option", { name: "Theo tài khoản" })).toHaveLength(3);
     fireEvent.change(within(panel()).getByLabelText(/Ghi chú cho hãng/), { target: { value: " Gọi trước " } });
     expect(within(panel()).getByText(/không dùng tùy chọn mặc định của tài khoản hãng/)).toBeTruthy();
     expect(within(panel()).queryAllByRole("option", { name: "Theo tài khoản" })).toHaveLength(0);

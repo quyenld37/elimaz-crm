@@ -107,6 +107,13 @@ func (a *Adapter) quoteOne(ctx context.Context, acc fulfillment.Account, u user,
 	if err != nil {
 		return fulfillment.QuoteResult{}, fmt.Errorf("báo phí SPX: %w", err)
 	}
+	if o.BaseInfo.ServiceType == serviceInstant { // hỏa tốc: collect_type 1 kèm khung giờ 1.1 của service_type 2
+		ts, id, err := a.pickupWindow(ctx, u, serviceInstant)
+		if err != nil {
+			return fulfillment.QuoteResult{}, fmt.Errorf("báo phí SPX: %w", err)
+		}
+		o.Fulfillment.PickupTime, o.Fulfillment.PickupRangeID = &ts, &id
+	}
 	var d batchData
 	if err := a.call(ctx, kindQuote, "/open/api/v1/order/batch_check_order", batch{user: u, Orders: []order{o}}, &d); err != nil {
 		return fulfillment.QuoteResult{}, fmt.Errorf("báo phí SPX: %w", err)

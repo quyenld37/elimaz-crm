@@ -22,6 +22,21 @@ const open = async (n: number) => {
   return view;
 };
 
+/** Bấm Lưu thay đổi và chờ đúng một lần ghi. */
+const saveOnce = async () => {
+  fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+  await waitFor(() => {
+    expect(fake.writes).toHaveLength(1);
+  });
+};
+
+/** Chọn cách giao hàng cho hãng, lưu và kiểm thân PATCH duy nhất (Task 629). */
+const saveHandover = async (value: string, body: object) => {
+  fireEvent.change(screen.getByLabelText("Giao hàng cho hãng"), { target: { value } });
+  await saveOnce();
+  expect(fake.writes[0]?.body).toEqual(body);
+};
+
 describe("sửa tài khoản (trạng thái C)", () => {
   it("chỉ gửi trường đã đổi kèm version đang xem", async () => {
     await open(1);
@@ -29,16 +44,44 @@ describe("sửa tài khoản (trạng thái C)", () => {
     expect((name as HTMLInputElement).value).toBe("Viettel Post — Kho chính");
     fireEvent.change(name, { target: { value: "Viettel Post — Kho chính 2" } });
     fireEvent.change(screen.getByLabelText("Thứ tự trên web"), { target: { value: "2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
-    await waitFor(() => {
-      expect(fake.writes).toHaveLength(1);
-    });
+    await saveOnce();
     expect(fake.writes[0]).toEqual({
       method: "PATCH",
       path: `/api/v1/carrier-accounts/${accId(1)}`,
       key: expect.any(String) as string,
       body: { version: 3, name: "Viettel Post — Kho chính 2", webSort: 2 },
     });
+  });
+
+  // Task 629: mặc định của shop là SPX tới kho lấy; ô "Giao hàng cho hãng" sửa defaultOptions qua PATCH, giữ các khóa khác.
+  it("SPX chưa chọn gì: ô hiện 'Hãng tới kho lấy', không đổi thì khóa nút Lưu", async () => {
+    fake.accounts = [account(1, { carrierKey: "spx", name: "SPX — Kho chính" })];
+    await open(1);
+    const sel = screen.getByLabelText<HTMLSelectElement>("Giao hàng cho hãng");
+    expect(sel.value).toBe("pickup");
+    expect(within(sel).queryByRole("option", { name: "Theo mặc định của hãng" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Lưu thay đổi" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("SPX đổi sang 'Shop mang ra bưu cục': PATCH defaultOptions { dropOff } và giữ các tùy chọn khác", async () => {
+    fake.accounts = [
+      account(1, { carrierKey: "spx", name: "SPX — Kho chính", defaultOptions: { payer: "shop", pickup: true } }),
+    ];
+    await open(1);
+    await saveHandover("dropoff", { version: 3, defaultOptions: { payer: "shop", dropOff: true } });
+  });
+
+  it("hãng khác: chưa chọn là 'Theo mặc định của hãng'; chọn 'Hãng tới kho lấy' gửi { pickup: true }", async () => {
+    await open(1);
+    const sel = screen.getByLabelText<HTMLSelectElement>("Giao hàng cho hãng");
+    expect(sel.value).toBe("");
+    await saveHandover("pickup", { version: 3, defaultOptions: { pickup: true } });
+  });
+
+  it("tài khoản nhập mã tay không có ô giao hàng cho hãng", async () => {
+    fake.accounts = [account(1, { mode: "manual", carrierKey: "best", hasCredentials: false })];
+    await open(1);
+    expect(screen.queryByLabelText("Giao hàng cho hãng")).toBeNull();
   });
 
   it("không đổi gì → nút Lưu thay đổi khóa", async () => {

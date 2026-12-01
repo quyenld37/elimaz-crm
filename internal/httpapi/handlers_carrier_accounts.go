@@ -246,7 +246,7 @@ func (h *handler) SetCarrierAccountStatus(ctx context.Context, req *gen.SetCarri
 func carrierOptionsIn(o gen.CarrierOptions) fulfillment.Options {
 	return fulfillment.Options{
 		Inspection: o.Inspection.Or(""), FeeOnRefuse: int64(o.FeeOnRefuse.Or(0)), Payer: o.Payer.Or(""),
-		Pickup: o.Pickup.Or(false), Note: o.Note.Or(""), PartialDelivery: string(o.PartialDelivery.Or("")),
+		Pickup: o.Pickup.Or(false), DropOff: o.DropOff.Or(false), Note: o.Note.Or(""), PartialDelivery: string(o.PartialDelivery.Or("")),
 	}
 }
 
@@ -263,6 +263,9 @@ func carrierOptionsOut(o fulfillment.Options) gen.CarrierOptions {
 	}
 	if o.Pickup {
 		out.Pickup = gen.NewOptBool(true)
+	}
+	if o.DropOff {
+		out.DropOff = gen.NewOptBool(true)
 	}
 	if o.Note != "" {
 		out.Note = gen.NewOptString(o.Note)

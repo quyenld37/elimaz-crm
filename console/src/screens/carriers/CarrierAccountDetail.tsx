@@ -36,6 +36,17 @@ interface EditDraft {
   isDefaultForWarehouse: boolean;
   showOnWeb: boolean;
   webSort: string;
+  /** Giao hàng cho hãng (Task 629): defaultOptions.dropOff / pickup. "" = hãng khác chưa chọn (theo mặc định của hãng). */
+  handover: Handover;
+}
+
+type Handover = "" | "pickup" | "dropoff";
+
+/** SPX chưa chọn gì là hãng tới kho lấy (mặc định của shop); hãng khác chưa chọn giữ hành vi riêng của hãng. */
+function handoverOf(a: CarrierAccount): Handover {
+  const o = a.defaultOptions;
+  if (o?.dropOff === true) return "dropoff";
+  return o?.pickup === true || a.carrierKey === "spx" ? "pickup" : "";
 }
 
 const draftOf = (a: CarrierAccount): EditDraft => ({
@@ -46,6 +57,7 @@ const draftOf = (a: CarrierAccount): EditDraft => ({
   isDefaultForWarehouse: a.isDefaultForWarehouse,
   showOnWeb: a.showOnWeb,
   webSort: String(a.webSort),
+  handover: handoverOf(a),
 });
 
 /** Chỉ trường người dùng đổi (Bẫy Task 85); không đổi gì → null. */
@@ -58,6 +70,17 @@ function patchOf(a: CarrierAccount, d: EditDraft, webSort: number): UpdateCarrie
   if (d.isDefaultForWarehouse !== a.isDefaultForWarehouse) p.isDefaultForWarehouse = d.isDefaultForWarehouse;
   if (d.showOnWeb !== a.showOnWeb) p.showOnWeb = d.showOnWeb;
   if (webSort !== a.webSort) p.webSort = webSort;
+  if (d.handover !== handoverOf(a)) {
+    // PATCH thay cả khối defaultOptions: giữ các khóa khác, chỉ đổi cách giao hàng cho hãng.
+    const next = { ...a.defaultOptions };
+    delete next.pickup;
+    delete next.dropOff;
+    p.defaultOptions = {
+      ...next,
+      ...(d.handover === "pickup" ? { pickup: true } : {}),
+      ...(d.handover === "dropoff" ? { dropOff: true } : {}),
+    };
+  }
   return Object.keys(p).length === 1 ? null : p;
 }
 
@@ -141,6 +164,28 @@ function EditCard({ a, chip }: { a: CarrierAccount; chip: { text: string; tone: 
             </select>
           </span>
         </label>
+        {a.mode === "api" && (
+          <label className="field">
+            <span>Giao hàng cho hãng</span>
+            <span className="select-wrap">
+              <select
+                aria-label="Giao hàng cho hãng"
+                value={d.handover}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  set({ handover: v === "pickup" || v === "dropoff" ? v : "" });
+                }}
+              >
+                {a.carrierKey !== "spx" && <option value="">Theo mặc định của hãng</option>}
+                <option value="pickup">Hãng tới kho lấy</option>
+                <option value="dropoff">Shop mang ra bưu cục</option>
+              </select>
+            </span>
+            {a.carrierKey === "spx" && (
+              <span className="hint">Mặc định của shop. SPX Hỏa tốc luôn do hãng tới kho lấy.</span>
+            )}
+          </label>
+        )}
         {a.mode === "api" && (
           <label className="field">
             <span>Dịch vụ mặc định</span>

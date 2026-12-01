@@ -62,8 +62,11 @@ const (
 	// Task 618: tùy chọn giao, sửa đơn (1.11).
 	codeInspectionView = "spx_inspection_view"
 	// Task 625: hỏa tốc không hỗ trợ COD và các tùy chọn (1.2), giao một phần (allow_partial_delivery, item_list).
-	codeInstantCOD      = "spx_instant_cod"
-	codeInstantOption   = "spx_instant_option"
+	codeInstantCOD    = "spx_instant_cod"
+	codeInstantOption = "spx_instant_option"
+	// Task 629: hỏa tốc chỉ nhận hàng khi hãng tới lấy; chọn cả hai cách giao.
+	codeInstantDropOff  = "spx_instant_dropoff"
+	codeHandover        = "spx_handover"
 	codePartialDelivery = "spx_partial_delivery"
 	codePartialItems    = "spx_partial_items"
 	codeDeclaredValue   = "spx_declared_value_required"

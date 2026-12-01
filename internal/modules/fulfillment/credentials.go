@@ -34,6 +34,9 @@ func InputHash(to Address, p Parcel, cod int64, service string, o Options) []byt
 		norm(to.Line), norm(to.ProvinceCode), norm(to.WardCode),
 		p.WeightGrams, p.LengthCm, p.WidthCm, p.HeightCm, p.DeclaredValue, p.ItemCount,
 		cod, norm(service), norm(o.Inspection), norm(o.Payer), o.FeeOnRefuse, o.Pickup)
+	if o.DropOff { // Task 629: chỉ nối khi có, để băm của báo phí cũ giữ nguyên
+		_, _ = h.Write([]byte("|do=1"))
+	}
 	if o.PartialDelivery != "" { // Task 625: chỉ nối khi có, để băm của báo phí cũ (không có tùy chọn này) giữ nguyên
 		_, _ = fmt.Fprintf(h, "|pd=%q", norm(o.PartialDelivery))
 	}

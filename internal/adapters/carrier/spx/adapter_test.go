@@ -433,7 +433,7 @@ func TestCreateWithRef(t *testing.T) {
 		t.Errorf("người gửi, nhận: %v %v %v", o.SenderInfo, o.Deliver, o.Parcel)
 	}
 	r := createReq(e, "E261118ABC124")
-	r.Options.Pickup, r.Options.Payer = false, "receiver"
+	r.Options.Pickup, r.Options.DropOff, r.Options.Payer = false, true, "receiver"
 	pickups := e.srv.Calls(spxtest.OpPickup)
 	if _, err := e.ad.CreateShipment(ctx(t), e.acc, r); err != nil {
 		t.Fatal(err)

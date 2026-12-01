@@ -215,6 +215,8 @@ func serviceType(code string) (int, error) {
 // vẫn nhận nhưng tài liệu cấm, chọn theo tài liệu), cho thử hàng, thu phí khi không nhận (vas_types), giao một phần.
 func checkInstant(s shipment) error {
 	switch {
+	case s.options.DropOff:
+		return rejected(codeInstantDropOff, "Hỏa tốc SPX chỉ nhận hàng khi SPX tới kho lấy: bỏ chọn mang ra bưu cục hoặc chọn SPX Tiêu chuẩn")
 	case s.cod > 0:
 		return rejected(codeInstantCOD,
 			"SPX Hỏa tốc không thu hộ (COD): chọn SPX Tiêu chuẩn, hoặc để khách trả trước toàn bộ")
@@ -234,6 +236,9 @@ func newOrder(acc fulfillment.Account, s shipment) (order, error) {
 	st, err := serviceType(s.service)
 	if err != nil {
 		return order{}, err
+	}
+	if s.options.DropOff && s.options.Pickup {
+		return order{}, rejected(codeHandover, "chỉ chọn một: hãng tới kho lấy hoặc shop mang ra bưu cục")
 	}
 	if st == serviceInstant {
 		if err := checkInstant(s); err != nil {
@@ -267,8 +272,8 @@ func newOrder(acc fulfillment.Account, s shipment) (order, error) {
 	if s.cod > 0 {
 		o.Fulfillment.CODCollection = 1
 	}
-	if s.options.Pickup {
-		o.Fulfillment.CollectType = collectPickup
+	if o.Fulfillment.CollectType = collectPickup; s.options.DropOff {
+		o.Fulfillment.CollectType = collectDropOff
 	}
 	switch s.options.Inspection {
 	case inspectionTry:

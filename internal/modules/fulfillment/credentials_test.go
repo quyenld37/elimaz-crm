@@ -69,14 +69,17 @@ func TestInputHash(t *testing.T) {
 	p2.WeightGrams++
 	o2 := o
 	o2.Inspection = "try"
+	o3 := o
+	o3.DropOff = true // Task 629: chọn mang ra bưu cục đổi phí/khung giờ → báo phí cũ không còn khớp
 	to2 := to
 	to2.WardCode = "00007"
 	diff := map[string][]byte{
-		"COD +1 đồng":  fulfillment.InputHash(to, p, 530001, "std", o),
-		"cân nặng +1g": fulfillment.InputHash(to, p2, 530000, "std", o),
-		"dịch vụ":      fulfillment.InputHash(to, p, 530000, "fast", o),
-		"tùy chọn":     fulfillment.InputHash(to, p, 530000, "std", o2),
-		"phường":       fulfillment.InputHash(to2, p, 530000, "std", o),
+		"COD +1 đồng":     fulfillment.InputHash(to, p, 530001, "std", o),
+		"cân nặng +1g":    fulfillment.InputHash(to, p2, 530000, "std", o),
+		"dịch vụ":         fulfillment.InputHash(to, p, 530000, "fast", o),
+		"tùy chọn":        fulfillment.InputHash(to, p, 530000, "std", o2),
+		"mang ra bưu cục": fulfillment.InputHash(to, p, 530000, "std", o3),
+		"phường":          fulfillment.InputHash(to2, p, 530000, "std", o),
 	}
 	for name, h := range diff {
 		if bytes.Equal(h, base) {

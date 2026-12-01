@@ -70,6 +70,7 @@ type quoteOptions struct {
 	FeeOnRefuse int64  `json:"feeOnRefuse,omitempty"`
 	Payer       string `json:"payer,omitempty"`
 	Pickup      bool   `json:"pickup,omitempty"`
+	DropOff     bool   `json:"dropOff,omitempty"`
 	Note        string `json:"-"` // không vào payload (cùng thứ tự trường với Options để chuyển kiểu)
 	// PartialDelivery: allow | deny (Task 625; đổi phí partial_delivery của hãng).
 	PartialDelivery string `json:"partialDelivery,omitempty"`

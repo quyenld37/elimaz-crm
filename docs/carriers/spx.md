@@ -130,9 +130,9 @@ Lỗi có câu tiếng Việt trong `Err`, không chứa SĐT hay địa chỉ.
   báo phí lẫn lúc gửi (Task 623, thay QĐ-622-B1 "tổng tiền đơn"). Đơn giảm hết (tiền hàng 0) → không khai → từ chối
   như trên, Tự gửi đưa đơn sang "Cần duyệt".
 - `payment_role`: người nhận trả cước → 2, còn lại 1. `cod_collection` = 1 khi COD > 0.
-- `collect_type`: `Options.Pickup` → 1 (hãng tới lấy; adapter gọi 1.1 ngay trước khi tạo, lấy khung đầu tiên của ngày
+- `collect_type`: mặc định 1 (hãng tới lấy, Task 629; chỉ `Options.DropOff` → 2; adapter gọi 1.1 ngay trước khi tạo, lấy khung đầu tiên của ngày
   sớm nhất — tài liệu khuyên gọi lại 1.1 trước khi tạo; hết khung → 10080 = chắc chưa tạo, lệnh gửi lại lấy khung mới);
-  không → 2 (shop mang ra bưu cục).
+  `DropOff` → 2 (shop mang ra bưu cục).
 - Cho thử hàng (`Capabilities.Inspection`): `try` → `allow_try_on = 1`. `view` (cho xem) → **không hỗ trợ**: từ chối
   `spx_inspection_view` trước khi gọi mạng, không gửi `allow_mutual_check` — tài liệu chỉ ghi "whether the order
   allow mutual check", không nói đó là cho xem hàng (QĐ-618-1, thay QĐ-129-6; câu hỏi cho SPX ở cuối).
@@ -158,6 +158,13 @@ Lỗi có câu tiếng Việt trong `Err`, không chứa SĐT hay địa chỉ.
 - CRM (QĐ-625-1): theo tài liệu, chặn trước mạng: COD > 0 → `spx_instant_cod`; cho thử, thu phí khi từ chối, giao một
   phần → `spx_instant_option`. Báo phí không chỉ định dịch vụ: tiêu chuẩn trước; nếu đơn hợp hỏa tốc thì hỏi thêm
   hỏa tốc, hỏa tốc lỗi (13051 hay lỗi khác) chỉ bỏ dòng hỏa tốc (QĐ-625-2). Không tự kiểm "cùng vùng" trước (SPX quyết).
+- Giao hàng cho hãng (Task 629, chủ shop chốt 01/12): hỏa tốc LUÔN `collect_type` 1 (SPX tới kho lấy) kèm `pickup_time`,
+  `pickup_time_range_id` của 1.1 `service_type` 2, ở cả 1.2 và 2.1. SPX thật từ chối hỏa tốc + `collect_type` 2 (xem bảng
+  "Khác tài liệu" 01/12), nên người dùng chọn "mang ra bưu cục" (`Options.DropOff`) cùng hỏa tốc bị chặn trước mạng:
+  `spx_instant_dropoff` "Hỏa tốc SPX chỉ nhận hàng khi SPX tới kho lấy…" (báo phí hai dịch vụ: bỏ dòng hỏa tốc).
+- Mặc định của shop là SPX tới kho lấy (mọi dịch vụ): `collect_type` 2 chỉ khi `Options.DropOff` = true; không chọn gì,
+  tùy chọn mặc định của tài khoản `{}` hay `pickup` false → `collect_type` 1 (QĐ-629-1). Chọn cả `pickup` lẫn `dropOff` →
+  `spx_handover`. Tài khoản đổi ở màn tài khoản hãng, ô "Giao hàng cho hãng".
 
 ## Giao một phần (Task 625)
 
@@ -492,7 +499,7 @@ Mọi API có thân (trừ 5.1): `user_id` (integer), `user_secret` (string) "Y"
 | 1.2 | `payment_role` (integer) | 1 shop trả, 2 người nhận trả (`Options.Payer`) | luôn có (hằng) | `TestCreateWithRef` |
 | 1.2 | `cod_collection` (integer); `cod_amount` (VN integer) "khi cod_collection = 1" | 1 khi COD > 0 kèm `cod_amount` = COD (int64 đồng); không thì 0, không gửi `cod_amount` | âm, > 20 tr → `spx_cod_limit` | `TestLimitsBeforeNetwork` |
 | 1.2 | `high_value_processing_collection` (integer) | luôn 1 (mục "Tài liệu tự mâu thuẫn") | — | `TestQuoteSample` |
-| 1.2 | `collect_type` (integer); `pickup_time`, `pickup_time_range_id` (integer) "chỉ khi pickup" | 1 khi hãng tới lấy (+ khung của 1.1), 2 drop off (không gửi giờ) | 1.1 hết khung → `spx_no_pickup_slot` | `TestCreateWithRef` |
+| 1.2 | `collect_type` (integer); `pickup_time`, `pickup_time_range_id` (integer) "chỉ khi pickup" | 1 mặc định (+ khung của 1.1), 2 khi `DropOff` (không gửi giờ); hỏa tốc luôn 1 |  1.1 hết khung → `spx_no_pickup_slot` | `TestCreateWithRef` |
 | 1.2 | `deliver_state`, `deliver_city` "Y (chỉ khi service_type = 1)"; `deliver_district` "Y (VN)" | tên SPX tỉnh, phường người nhận; luôn gửi (cả hỏa tốc); quận: không, `deliver_address_version` = 2 | chưa khớp → `address_unmapped` | `TestUnmappedBeforeNetwork` |
 | 1.2 | `deliver_name`, `deliver_detail_address` (string) | `To.Name` hay `ReceiverName`; `To.Line` hay `Address` | rỗng → `spx_missing_field` | `TestCreateRequiredFields` |
 | 1.2 | `parcel_weight` (number, kg) | gam của kiện → kg thập phân (`weightKg`) | ≤ 0, > 15 kg → `spx_weight_limit` | `TestLimitsBeforeNetwork` |
@@ -528,6 +535,7 @@ Chỉ ghi điều đã gọi thật ở môi trường thử; chỗ chưa gọi 
 | 30/11 | 1.11 | `pickup_time` "N", không nói 0 | đơn drop off 1.3 trả 0, gửi lại 0 → 13401 "value '0' must be greater than '0'" | không gửi giờ lấy rỗng hay 0 (Task 624) |
 | 30/11 | 2.3 | `deliver_detail_address` không bắt buộc | thiếu → 11001 "deliver_detail_address can not be null or empty" (vận đơn SPXVN06215428435B); gửi đủ `sender_detail_address`, `deliver_detail_address`, tên tỉnh đầy đủ, version 2 → ret_code 0 | gửi số nhà người nhận hiện tại của 1.3 (Task 626) |
 | 30/11 | 2.3 | ví dụ tỉnh "TP. Hồ Chí Minh" | tên ngắn "Hồ Chí Minh" → 99001 "location [Hồ Chí Minh Phường Sài Gòn] not found"; tên đầy đủ "Thành phố Hồ Chí Minh" → 0 | dùng tên đầy đủ đọc từ 1.3 (Task 624) |
+| 01/12 | 2.1, 1.2 | `collect_type` 2 (drop off) dùng được với mọi `service_type`; không nói hỏa tốc | hỏa tốc (`service_type` 2) + `collect_type` 2: 2.1 → `fail_list` 13051 `[-2001004][line collect ability not support][availableLaneCodeList is empty]`; 1.2 cùng dữ liệu → 13101 cùng thông điệp. `collect_type` 1 + khung 1.1 `service_type` 2 → tạo được (`VN269016248449LU`) | hỏa tốc luôn `collect_type` 1; chọn mang ra bưu cục + hỏa tốc → chặn `spx_instant_dropoff` (Task 629) |
 | 30/11 | 1.2 | hỏa tốc "not support" COD | hỏa tốc COD 630.000 vẫn tạo được | theo tài liệu: chặn hỏa tốc có COD (QĐ-625-1) |
 | 30/11 | 1.12 | không nói trạng thái gọi được | đơn 1001, operation 1 và 2 → 13404 "this order dont have reviewing status ticket" | không chặn trước; 13404 → từ chối (Task 618, 624) |
 | — | 2.3 | `deliver_post_code` "Y", "For VN: Optional" | chưa kiểm thật ca bỏ hẳn trường | gửi chuỗi rỗng |

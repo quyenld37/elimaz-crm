@@ -3798,9 +3798,13 @@ export type CarrierOptions = {
      */
     payer?: string;
     /**
-     * true = hãng tới lấy; false = shop mang ra bưu cục
+     * true = hãng tới lấy. SPX: không chọn gì (pickup và dropOff cùng vắng/false) cũng là hãng tới kho lấy (Task 629); hãng khác: false = shop mang ra bưu cục như cũ.
      */
     pickup?: boolean;
+    /**
+     * true = shop chủ động chọn mang ra bưu cục (Task 629). Chỉ SPX đọc: SPX không có dropOff thì hãng tới lấy. SPX Hỏa tốc không nhận mang ra bưu cục (mã spx_instant_dropoff).
+     */
+    dropOff?: boolean;
     /**
      * Ghi chú cho hãng
      */
