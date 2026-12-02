@@ -73,3 +73,61 @@ func TestTrackingCodeOfOrder(t *testing.T) {
 		t.Fatal("tenant khác thấy mã vận đơn")
 	}
 }
+
+// ShipmentIDsByTrackingCode, TrackingCodesOfShipments (G11, Task 649): khớp đúng sau chuẩn hóa hoa/thường và khoảng
+// trắng (kể cả trong mã), không khớp một phần, mã rỗng/khoảng trắng → không có, vận đơn chưa có mã bị bỏ, người bán
+// khác và tenant khác không thấy.
+func TestShipmentIDsByTrackingCode(t *testing.T) {
+	t.Parallel()
+	f := newOneShop(t)
+	other := f.s.Tenant(t, "B")
+	o := f.order(t)
+	var ship uuid.UUID
+	if err := tenancy.WithTenant(t.Context(), f.s.App, f.a, func(tx pgx.Tx) error {
+		sh, err := f.shop.Shipment(t.Context(), tx, f.shop.Seller, o.ID, f.user)
+		ship = sh.ID
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.s.Exec(t, f.a, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE fulfillment.shipments SET tracking_code = 'Vtp 12ab34' WHERE id = $1`, ship)
+		return err //nolint:wrapcheck // test
+	})
+	find := func(tenant, seller uuid.UUID, code string) []uuid.UUID {
+		t.Helper()
+		var ids []uuid.UUID
+		if err := tenancy.WithTenant(t.Context(), f.s.App, tenant, func(tx pgx.Tx) error {
+			var err error
+			ids, err = queries.ShipmentIDsByTrackingCode(t.Context(), tx, seller, code)
+			return err //nolint:wrapcheck // test
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return ids
+	}
+	for _, c := range []string{"VTP12AB34", " vtp12ab34 ", "vtp 12 AB34", "Vtp 12ab34"} {
+		if ids := find(f.a, f.shop.Seller, c); len(ids) != 1 || ids[0] != ship {
+			t.Errorf("mã %q: %v, muốn đúng vận đơn", c, ids)
+		}
+	}
+	for _, c := range []string{"", "   ", "VTP12AB3", "VTP12", "XVTP12AB34"} {
+		if ids := find(f.a, f.shop.Seller, c); len(ids) != 0 {
+			t.Errorf("mã %q: %v, muốn rỗng", c, ids)
+		}
+	}
+	if ids := find(f.a, uuid.New(), "VTP12AB34"); len(ids) != 0 {
+		t.Errorf("người bán khác thấy %v", ids)
+	}
+	if ids := find(other, f.shop.Seller, "VTP12AB34"); len(ids) != 0 {
+		t.Errorf("tenant khác thấy %v", ids)
+	}
+	var codes map[uuid.UUID]string
+	if err := tenancy.WithTenant(t.Context(), f.s.App, f.a, func(tx pgx.Tx) error {
+		var err error
+		codes, err = queries.TrackingCodesOfShipments(t.Context(), tx, []uuid.UUID{ship, uuid.New()})
+		return err //nolint:wrapcheck // test
+	}); err != nil || len(codes) != 1 || codes[ship] != "Vtp 12ab34" {
+		t.Errorf("TrackingCodesOfShipments: %v %v", codes, err)
+	}
+}

@@ -14,6 +14,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/queue"
+	"elimaz.com.vn/crm/internal/queries"
 )
 
 // Phiếu trả, đổi hàng (kế hoạch M2, Task M2-22): sáu operation của người bán mặc định. Từ chối nghiệp vụ (đơn chưa
@@ -133,6 +134,8 @@ func (h *handler) ListReturns(ctx context.Context, params gen.ListReturnsParams)
 	f := order.ReturnFilter{
 		Status: string(params.Status.Or("")), Kind: string(params.Kind.Or("")), Limit: int(params.Limit.Or(0)),
 	}
+	code, byCode := params.TrackingCode.Get()
+	byCode = byCode && queries.NormalizeTrackingCode(code) != ""
 	if c, ok := params.Cursor.Get(); ok {
 		cur, err := order.ParseReturnCursor(c)
 		if err != nil {
@@ -143,9 +146,20 @@ func (h *handler) ListReturns(ctx context.Context, params gen.ListReturnsParams)
 	var rs []order.Return
 	var next *order.ReturnCursor
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
+		if byCode {
+			// G11 (Task 649): mã không khớp vận đơn nào thì trang rỗng, không phải "mọi phiếu".
+			ids, err := queries.ShipmentIDsByTrackingCode(ctx, tx, seller, code)
+			if err != nil || len(ids) == 0 {
+				return err //nolint:wrapcheck // lỗi đã bọc ở queries
+			}
+			f.ShipmentIDs = ids
+		}
 		var err error
 		rs, next, err = order.ListReturns(ctx, tx, seller, f)
-		return err //nolint:wrapcheck // sentinel của order
+		if err != nil {
+			return err //nolint:wrapcheck // sentinel của order
+		}
+		return fillReturnTracking(ctx, tx, rs)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc danh sách phiếu trả: %w", err)
@@ -172,7 +186,15 @@ func (h *handler) GetReturn(ctx context.Context, params gen.GetReturnParams) (ge
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
 		r, err = order.GetReturn(ctx, tx, seller, params.ReturnId)
-		return err //nolint:wrapcheck // sentinel của order
+		if err != nil {
+			return err //nolint:wrapcheck // sentinel của order
+		}
+		one := []order.Return{r}
+		if err = fillReturnTracking(ctx, tx, one); err != nil {
+			return err
+		}
+		r = one[0]
+		return nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc phiếu trả: %w", err)
@@ -281,6 +303,27 @@ func returnAudit(r order.Return) map[string]any {
 	return m
 }
 
+// fillReturnTracking điền mã vận đơn của vận đơn gắn từng phiếu (đọc view fulfillment qua internal/queries: order không
+// được gọi fulfillment). Vận đơn không có hay chưa có mã thì để rỗng.
+func fillReturnTracking(ctx context.Context, tx pgx.Tx, rs []order.Return) error {
+	ids := make([]uuid.UUID, 0, len(rs))
+	for _, r := range rs {
+		if r.ShipmentID != nil {
+			ids = append(ids, *r.ShipmentID)
+		}
+	}
+	codes, err := queries.TrackingCodesOfShipments(ctx, tx, ids)
+	if err != nil {
+		return fmt.Errorf("đọc mã vận đơn của phiếu trả: %w", err)
+	}
+	for i := range rs {
+		if rs[i].ShipmentID != nil {
+			rs[i].TrackingCode = codes[*rs[i].ShipmentID]
+		}
+	}
+	return nil
+}
+
 // returnOut là thân Return; condition và ba số sellable, damaged, missing của dòng chỉ có sau khi kho nhận.
 func returnOut(r order.Return) *gen.Return {
 	out := &gen.Return{
@@ -293,6 +336,9 @@ func returnOut(r order.Return) *gen.Return {
 	}
 	if r.ShipmentID != nil {
 		out.ShipmentId = gen.NewOptUUID(*r.ShipmentID)
+	}
+	if r.TrackingCode != "" {
+		out.TrackingCode = gen.NewOptString(r.TrackingCode)
 	}
 	if r.ReplacementOrderID != nil {
 		out.ReplacementOrderId = gen.NewOptUUID(*r.ReplacementOrderID)

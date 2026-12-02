@@ -105,6 +105,7 @@ type Return struct {
 	Code, Kind, Status, Reason     string
 	ShipmentID, ReplacementOrderID *uuid.UUID
 	RefundAmount                   int64
+	TrackingCode                   string // mã vận đơn của ShipmentID; chỉ tầng HTTP điền (đọc view fulfillment), "" là chưa có
 	Items                          []ReturnItem
 	ReceivedAt                     *time.Time
 	CreatedAt                      time.Time
@@ -684,10 +685,12 @@ func ParseReturnCursor(s string) (ReturnCursor, error) {
 	return c, nil
 }
 
-// ReturnFilter là bộ lọc của ListReturns: Status, Kind rỗng là mọi giá trị; After: trang sau; Limit ≤ 0 → 50, tối đa
-// 100.
+// ReturnFilter là bộ lọc của ListReturns: Status, Kind rỗng là mọi giá trị; ShipmentIDs khác rỗng chỉ lấy phiếu của
+// các vận đơn đó (G11, Task 649: bên gọi tra từ mã vận đơn; nil là không lọc); After: trang sau; Limit ≤ 0 → 50, tối
+// đa 100.
 type ReturnFilter struct {
 	Status, Kind string
+	ShipmentIDs  []uuid.UUID
 	After        *ReturnCursor
 	Limit        int
 }
@@ -703,6 +706,9 @@ func ListReturns(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, f ReturnFil
 	p := store.ListReturnRowsParams{
 		SellerID: sellerID, Status: pgtype.Text{String: f.Status, Valid: f.Status != ""},
 		Kind: pgtype.Text{String: f.Kind, Valid: f.Kind != ""}, Lim: int32(limit + 1),
+	}
+	if len(f.ShipmentIDs) > 0 {
+		p.ShipmentIds = f.ShipmentIDs
 	}
 	if f.After != nil {
 		p.AfterID = pgtype.UUID{Bytes: f.After.ID, Valid: true}

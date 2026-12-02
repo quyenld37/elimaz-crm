@@ -3515,6 +3515,10 @@ export type Return = {
     code: string;
     orderId: string;
     shipmentId?: string;
+    /**
+     * Mã vận đơn của hãng của vận đơn gắn phiếu; vắng khi phiếu không có vận đơn hay vận đơn chưa có mã
+     */
+    trackingCode?: string;
     kind: ReturnKind;
     status: ReturnStatus;
     reason?: string;
@@ -12391,6 +12395,10 @@ export type ListReturnsData = {
     query?: {
         status?: ReturnStatus;
         kind?: ReturnKind;
+        /**
+         * Mã vận đơn của hãng (quét nhãn hoặc gõ tay, G11 Task 649): chỉ phiếu của vận đơn có mã đó. Khớp đúng sau khi chuẩn hóa (hoa/thường, bỏ khoảng trắng); không khớp vận đơn nào thì trang rỗng.
+         */
+        trackingCode?: string;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */

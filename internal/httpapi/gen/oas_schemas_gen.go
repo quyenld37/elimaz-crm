@@ -44286,9 +44286,12 @@ func (*RetryLaterHeaders) webUploadRequestFileRes()   {}
 type Return struct {
 	ID uuid.UUID `json:"id"`
 	// Mã phiếu trả TH + số.
-	Code               string       `json:"code"`
-	OrderId            uuid.UUID    `json:"orderId"`
-	ShipmentId         OptUUID      `json:"shipmentId"`
+	Code       string    `json:"code"`
+	OrderId    uuid.UUID `json:"orderId"`
+	ShipmentId OptUUID   `json:"shipmentId"`
+	// Mã vận đơn của hãng của vận đơn gắn phiếu; vắng khi phiếu không có vận
+	// đơn hay vận đơn chưa có mã.
+	TrackingCode       OptString    `json:"trackingCode"`
 	Kind               ReturnKind   `json:"kind"`
 	Status             ReturnStatus `json:"status"`
 	Reason             OptString    `json:"reason"`
@@ -44318,6 +44321,11 @@ func (s *Return) GetOrderId() uuid.UUID {
 // GetShipmentId returns the value of ShipmentId.
 func (s *Return) GetShipmentId() OptUUID {
 	return s.ShipmentId
+}
+
+// GetTrackingCode returns the value of TrackingCode.
+func (s *Return) GetTrackingCode() OptString {
+	return s.TrackingCode
 }
 
 // GetKind returns the value of Kind.
@@ -44383,6 +44391,11 @@ func (s *Return) SetOrderId(val uuid.UUID) {
 // SetShipmentId sets the value of ShipmentId.
 func (s *Return) SetShipmentId(val OptUUID) {
 	s.ShipmentId = val
+}
+
+// SetTrackingCode sets the value of TrackingCode.
+func (s *Return) SetTrackingCode(val OptString) {
+	s.TrackingCode = val
 }
 
 // SetKind sets the value of Kind.

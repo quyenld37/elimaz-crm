@@ -23169,6 +23169,10 @@ func (s *Server) handleListReturnsRequest(args [0]string, argsEscaped bool, w ht
 					In:   "query",
 				}: params.Kind,
 				{
+					Name: "trackingCode",
+					In:   "query",
+				}: params.TrackingCode,
+				{
 					Name: "cursor",
 					In:   "query",
 				}: params.Cursor,

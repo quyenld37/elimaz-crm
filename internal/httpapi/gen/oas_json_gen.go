@@ -86052,6 +86052,12 @@ func (s *Return) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.TrackingCode.Set {
+			e.FieldStart("trackingCode")
+			s.TrackingCode.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("kind")
 		s.Kind.Encode(e)
 	}
@@ -86099,20 +86105,21 @@ func (s *Return) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfReturn = [13]string{
+var jsonFieldsNameOfReturn = [14]string{
 	0:  "id",
 	1:  "code",
 	2:  "orderId",
 	3:  "shipmentId",
-	4:  "kind",
-	5:  "status",
-	6:  "reason",
-	7:  "refundAmount",
-	8:  "replacementOrderId",
-	9:  "items",
-	10: "receivedAt",
-	11: "createdAt",
-	12: "version",
+	4:  "trackingCode",
+	5:  "kind",
+	6:  "status",
+	7:  "reason",
+	8:  "refundAmount",
+	9:  "replacementOrderId",
+	10: "items",
+	11: "receivedAt",
+	12: "createdAt",
+	13: "version",
 }
 
 // Decode decodes Return from json.
@@ -86170,8 +86177,18 @@ func (s *Return) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"shipmentId\"")
 			}
+		case "trackingCode":
+			if err := func() error {
+				s.TrackingCode.Reset()
+				if err := s.TrackingCode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"trackingCode\"")
+			}
 		case "kind":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Kind.Decode(d); err != nil {
 					return err
@@ -86181,7 +86198,7 @@ func (s *Return) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"kind\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -86201,7 +86218,7 @@ func (s *Return) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"reason\"")
 			}
 		case "refundAmount":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.RefundAmount.Decode(d); err != nil {
 					return err
@@ -86221,7 +86238,7 @@ func (s *Return) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"replacementOrderId\"")
 			}
 		case "items":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				s.Items = make([]ReturnItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -86249,7 +86266,7 @@ func (s *Return) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"receivedAt\"")
 			}
 		case "createdAt":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -86261,7 +86278,7 @@ func (s *Return) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"createdAt\"")
 			}
 		case "version":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -86282,8 +86299,8 @@ func (s *Return) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b10110111,
-		0b00011010,
+		0b01100111,
+		0b00110101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
