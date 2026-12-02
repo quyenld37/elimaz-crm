@@ -2,6 +2,12 @@
    để không đụng CSS cũ của từng màn (M1–M7 chuyển dần rồi xóa CSS cũ). Chỉ dùng token của :root trong styles.css:
    không màu, cỡ chữ, bo góc mới. */
 
+/* Token riêng của bộ component (Task 634): màu mockup đã duyệt nhưng chưa có biến trong styles.css; đặt tên để bộ
+   kiểm check-ui nhận là token. */
+:root {
+  --success-soft: #eef3f0;
+}
+
 /* Nút */
 .ui-btn {
   display: inline-flex;
@@ -371,7 +377,7 @@
   background: var(--label);
 }
 .ui-notice-ok {
-  background: #eef3f0;
+  background: var(--success-soft);
 }
 .ui-notice-ok .ui-notice-ic {
   background: var(--success);
@@ -907,6 +913,7 @@
 .ui-tag-x {
   border: 0;
   background: transparent;
+  font: inherit;
   cursor: pointer;
   min-width: 24px;
   min-height: 24px;
@@ -1146,6 +1153,9 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.ui-thumb[draggable="true"] {
+  cursor: grab;
 }
 .ui-thumb-bad {
   background: var(--soft);

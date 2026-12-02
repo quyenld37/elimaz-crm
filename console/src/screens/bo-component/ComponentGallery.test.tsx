@@ -47,4 +47,18 @@ describe("trang Bộ component", () => {
     fireEvent.click(screen.getByRole("button", { name: "Hoàn tác" }));
     expect(screen.getByText("Đã hoàn tác")).toBeTruthy();
   });
+
+  it("mẫu Form (Task 634): bấm Lưu khi còn trống báo 'Còn 2 ô cần sửa', không gửi", () => {
+    Element.prototype.scrollIntoView = () => undefined;
+    render(
+      <MemoryRouter>
+        <ComponentGallery />
+        <ToastHost />
+      </MemoryRouter>,
+    );
+    const form = screen.getByRole("form", { name: "Mẫu form thêm nhà cung cấp" });
+    fireEvent.submit(form);
+    expect(screen.getByText("Còn 2 ô cần sửa. Đã cuộn tới ô đầu tiên.")).toBeTruthy();
+    expect(screen.queryByText(/Đã thêm nhà cung cấp/u)).toBeNull();
+  });
 });
