@@ -6249,6 +6249,14 @@ export type ConversationSummary = {
     unreadCount: number;
     lastMessageAt: string;
     lastSnippet?: string;
+    /**
+     * Hướng tin cuối (Task 651): in là khách nhắn, out là shop gửi ("Bạn: …" ở dòng hội thoại). Chỉ danh sách hội thoại của hộp chat điền; không có khi hội thoại chưa có tin nhắn/comment nào
+     */
+    lastDirection?: MessageDirection;
+    /**
+     * Tin cuối do shop gửi và gửi lỗi (failed hay expired; in_doubt chưa chắc nên không tính): dòng hội thoại hiện "Chưa gửi được". Chỉ danh sách hội thoại của hộp chat điền
+     */
+    lastSendFailed?: boolean;
     post?: ChatPostRef;
     hasOpenDraft: boolean;
     /**

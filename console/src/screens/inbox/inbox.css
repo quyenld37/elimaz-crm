@@ -457,6 +457,10 @@
   color: var(--label);
   min-width: 0;
 }
+.cv-fail {
+  color: var(--buy);
+  font-weight: 700;
+}
 .cv-post {
   font-size: 12px;
   color: var(--muted);

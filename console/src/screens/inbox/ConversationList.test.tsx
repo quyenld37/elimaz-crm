@@ -126,3 +126,28 @@ it("tên và đoạn tin là chữ thuần: không dựng HTML từ nội dung c
   expect(container.querySelector("img")).toBeNull();
   expect(screen.getByText("<img src=x onerror=alert(1)>")).toBeTruthy();
 });
+
+it("Task 651: tin cuối của shop → 'Bạn: …'; gửi lỗi → 'Chưa gửi được · …' (không 'Bạn:'); tin khách và dữ liệu cũ → chỉ đoạn tin", () => {
+  renderList([
+    conv(1, { customer: { id: "c1", name: "Lê Hà My" }, lastDirection: "out", lastSendFailed: false }),
+    conv(2, { customer: { id: "c2", name: "Trần Thu Hà" }, lastDirection: "out", lastSendFailed: true }),
+    conv(3, { customer: { id: "c3", name: "Đỗ Minh Quân" }, lastDirection: "in", lastSendFailed: false }),
+    conv(4, { customer: { id: "c4", name: "Vũ Bình" } }),
+    conv(5, { customer: { id: "c5", name: "Ngô Lan" }, lastDirection: "out", lastSendFailed: false, lastSnippet: "" }),
+  ]);
+  const my = rowOf("Lê Hà My");
+  expect(my.getByText("Bạn: Tin cuối 0001")).toBeTruthy();
+  expect(my.queryByText("Chưa gửi được")).toBeNull();
+
+  const ha = rowOf("Trần Thu Hà");
+  const fail = ha.getByText("Chưa gửi được");
+  expect(fail.className).toContain("cv-fail");
+  expect(fail.parentElement?.textContent).toBe("Chưa gửi được · Tin cuối 0002");
+  expect(ha.queryByText(/Bạn:/)).toBeNull();
+
+  expect(rowOf("Đỗ Minh Quân").getByText("Tin cuối 0003")).toBeTruthy();
+  expect(rowOf("Vũ Bình").getByText("Tin cuối 0004")).toBeTruthy();
+  expect(screen.queryAllByText(/Bạn:/)).toHaveLength(1);
+  // Tin cuối chỉ có tệp (không có đoạn chữ): vẫn không vẽ "Bạn:" trơ trọi.
+  expect(rowOf("Ngô Lan").queryByText(/Bạn:/)).toBeNull();
+});

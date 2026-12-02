@@ -21314,6 +21314,17 @@ components:
           format: date-time
         lastSnippet:
           type: string
+        lastDirection:
+          allOf:
+            - $ref: "#/components/schemas/MessageDirection"
+          description: >-
+            Hướng tin cuối (Task 651): in là khách nhắn, out là shop gửi ("Bạn: …" ở dòng hội thoại). Chỉ danh sách
+            hội thoại của hộp chat điền; không có khi hội thoại chưa có tin nhắn/comment nào
+        lastSendFailed:
+          type: boolean
+          description: >-
+            Tin cuối do shop gửi và gửi lỗi (failed hay expired; in_doubt chưa chắc nên không tính): dòng hội thoại
+            hiện "Chưa gửi được". Chỉ danh sách hội thoại của hộp chat điền
         post:
           $ref: "#/components/schemas/ChatPostRef"
         hasOpenDraft:

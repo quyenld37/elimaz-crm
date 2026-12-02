@@ -19,11 +19,12 @@ import { Button } from "../../ui";
 const HOURS = [1, 3, 6, 12] as const;
 export const DEFAULT_HOURS = 3;
 
-/** Truy vấn "Khách chưa trả lời": dùng chung cho danh sách và số trên chip của thanh trên (cùng khóa, một lần tải). */
+/** Truy vấn "Khách chưa trả lời": dùng chung cho danh sách và số trên chip của thanh trên (cùng khóa, một lần tải); xin tối đa 100 dòng (mặc định 50 làm chip đếm thiếu, Task 651). */
 export function followUpsQuery(pageId: string, hours: number) {
   return {
     queryKey: queryKey(CONVERSATION_TOPIC, "follow-ups", pageId, hours),
-    queryFn: () => unwrap(listFollowUps({ query: { afterHours: hours, ...(pageId === "" ? {} : { pageId }) } })),
+    queryFn: () =>
+      unwrap(listFollowUps({ query: { afterHours: hours, limit: 100, ...(pageId === "" ? {} : { pageId }) } })),
   };
 }
 

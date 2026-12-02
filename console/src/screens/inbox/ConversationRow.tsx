@@ -35,6 +35,21 @@ function KindMark({ kind }: { kind: ConversationSummary["kind"] }) {
   );
 }
 
+/** Dòng tin cuối (Task 651): "Chưa gửi được · …" khi tin cuối của shop gửi lỗi; "Bạn: …" khi tin cuối do shop gửi; còn lại chỉ đoạn tin. */
+function lastLine(row: ConversationSummary) {
+  const text = row.lastSnippet ?? "";
+  if (row.lastDirection !== "out") return text;
+  if (row.lastSendFailed === true) {
+    return (
+      <>
+        <span className="cv-fail">Chưa gửi được</span>
+        {text !== "" && ` · ${text}`}
+      </>
+    );
+  }
+  return text === "" ? "" : `Bạn: ${text}`;
+}
+
 export function ConversationRow({
   row,
   index,
@@ -66,7 +81,7 @@ export function ConversationRow({
           {row.customer.name}
           {row.newLead === true && <span className="new xs">{" · mới"}</span>}
         </span>
-        <span className="cv-s ellip">{row.lastSnippet ?? ""}</span>
+        <span className="cv-s ellip">{lastLine(row)}</span>
         {row.kind === "comment" && <span className="cv-s cv-post ellip">{postLine}</span>}
       </span>
       <span className="cv-r">

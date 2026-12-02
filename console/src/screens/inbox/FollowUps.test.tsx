@@ -73,6 +73,8 @@ it("CH16: bật 'Khách chưa trả lời' → danh sách listFollowUps (afterHo
   expect(within(list).getByText("Bạn: Dạ mẫu này còn màu đen và be ạ")).toBeTruthy();
   expect(within(list).getAllByText(/^Bạn: /)).toHaveLength(1);
   expect(f.followUpCalls.at(-1)?.get("afterHours")).toBe("3");
+  // Task 651: xin tối đa 100 dòng để số trên chip không bị cắt ở 50 (từ 100 trở lên chip hiện "99+").
+  expect(f.followUpCalls.at(-1)?.get("limit")).toBe("100");
   expect(router.state.location.search).toContain("followup=1");
   fireEvent.change(screen.getByRole("combobox", { name: "Im lặng quá" }), { target: { value: "6" } });
   await waitFor(() => {

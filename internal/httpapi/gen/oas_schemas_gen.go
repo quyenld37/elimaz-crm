@@ -11487,8 +11487,16 @@ type ConversationSummary struct {
 	UnreadCount   int32              `json:"unreadCount"`
 	LastMessageAt time.Time          `json:"lastMessageAt"`
 	LastSnippet   OptString          `json:"lastSnippet"`
-	Post          OptChatPostRef     `json:"post"`
-	HasOpenDraft  bool               `json:"hasOpenDraft"`
+	// Hướng tin cuối (Task 651): in là khách nhắn, out là shop gửi ("Bạn: …" ở dòng
+	// hội thoại). Chỉ danh sách hội thoại của hộp chat điền; không có khi hội
+	// thoại chưa có tin nhắn/comment nào.
+	LastDirection OptMessageDirection `json:"lastDirection"`
+	// Tin cuối do shop gửi và gửi lỗi (failed hay expired; in_doubt chưa chắc nên không
+	// tính): dòng hội thoại hiện "Chưa gửi được". Chỉ danh sách hội thoại của
+	// hộp chat điền.
+	LastSendFailed OptBool        `json:"lastSendFailed"`
+	Post           OptChatPostRef `json:"post"`
+	HasOpenDraft   bool           `json:"hasOpenDraft"`
 	// Khách tiềm năng mới (CH08, Task 501): hồ sơ khách được tạo tự động từ chính
 	// hội thoại này (người lạ nhắn, comment lần đầu), chưa gộp vào hồ sơ khác và
 	// chưa có đơn nào (kể cả đơn nháp).
@@ -11544,6 +11552,16 @@ func (s *ConversationSummary) GetLastMessageAt() time.Time {
 // GetLastSnippet returns the value of LastSnippet.
 func (s *ConversationSummary) GetLastSnippet() OptString {
 	return s.LastSnippet
+}
+
+// GetLastDirection returns the value of LastDirection.
+func (s *ConversationSummary) GetLastDirection() OptMessageDirection {
+	return s.LastDirection
+}
+
+// GetLastSendFailed returns the value of LastSendFailed.
+func (s *ConversationSummary) GetLastSendFailed() OptBool {
+	return s.LastSendFailed
 }
 
 // GetPost returns the value of Post.
@@ -11614,6 +11632,16 @@ func (s *ConversationSummary) SetLastMessageAt(val time.Time) {
 // SetLastSnippet sets the value of LastSnippet.
 func (s *ConversationSummary) SetLastSnippet(val OptString) {
 	s.LastSnippet = val
+}
+
+// SetLastDirection sets the value of LastDirection.
+func (s *ConversationSummary) SetLastDirection(val OptMessageDirection) {
+	s.LastDirection = val
+}
+
+// SetLastSendFailed sets the value of LastSendFailed.
+func (s *ConversationSummary) SetLastSendFailed(val OptBool) {
+	s.LastSendFailed = val
 }
 
 // SetPost sets the value of Post.
@@ -31467,6 +31495,52 @@ func (o OptMeasureCm) Get() (v MeasureCm, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptMeasureCm) Or(d MeasureCm) MeasureCm {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptMessageDirection returns new OptMessageDirection with value set to v.
+func NewOptMessageDirection(v MessageDirection) OptMessageDirection {
+	return OptMessageDirection{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptMessageDirection is optional MessageDirection.
+type OptMessageDirection struct {
+	Value MessageDirection
+	Set   bool
+}
+
+// IsSet returns true if OptMessageDirection was set.
+func (o OptMessageDirection) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptMessageDirection) Reset() {
+	var v MessageDirection
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptMessageDirection) SetTo(v MessageDirection) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptMessageDirection) Get() (v MessageDirection, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptMessageDirection) Or(d MessageDirection) MessageDirection {
 	if v, ok := o.Get(); ok {
 		return v
 	}
