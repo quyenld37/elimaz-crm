@@ -86,6 +86,7 @@ function Shell({ screens }: { screens: readonly Screen[] }) {
         screens={screens}
         grants={grants}
         email={me.data?.email ?? ""}
+        {...(me.data === undefined ? {} : { userId: me.data.userId })}
         banner={<Banner realtime={realtime} apiDown={apiDown} />}
       >
         {/* Chưa đọc được /api/v1/me (đang tải, API tạm ngừng, phiên hết hạn): không định tuyến với quyền rỗng, vì sẽ báo

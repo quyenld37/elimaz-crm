@@ -3,6 +3,7 @@
 // sẵn ở queryClient). Trạng thái C (không có quyền) do định tuyến chung lo (app/router.tsx).
 import { useQuery } from "@tanstack/react-query";
 import { useId, type ReactNode } from "react";
+import { Link } from "react-router";
 import { getPlatformHealth, type BackupHealth, type PlatformHealth } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
@@ -15,6 +16,7 @@ import {
   clockDay,
   count,
   downAlertAt,
+  groupAlerts,
   hoursText,
   processRows,
   type ProcessRow,
@@ -27,6 +29,8 @@ export const REFRESH_MS = 20_000;
 const TOP_ERRORS = 3;
 /** Đường dẫn màn Sự kiện lỗi (Task 330, `src/screens/errors/route.tsx`). */
 export const ERRORS_PATH = "/he-thong/su-kien-loi";
+/** Đường dẫn màn Việc nền; ?trang-thai= mở đúng thẻ (H6). */
+export const JOBS_PATH = "/he-thong/viec-nen";
 
 /** Việc bị ảnh hưởng khi một vai trò ngừng (spec 04: ba vai trò ingest, api, worker). */
 const ROLE_EFFECT: Record<string, string> = {
@@ -88,10 +92,11 @@ function AllClear({ h }: { h: PlatformHealth }) {
         {processRows(h.processes).map((p) => (
           <ProcessKpi key={p.role} p={p} withAge={false} />
         ))}
-        <Kpi label="Hỏng / Không chắc đã gửi">
-          <div className="v">
-            {count(h.queue.dead)} / {count(h.queue.inDoubt)}
-          </div>
+        <Kpi label="Hỏng" to={`${JOBS_PATH}?trang-thai=dead`}>
+          <div className="v">{count(h.queue.dead)}</div>
+        </Kpi>
+        <Kpi label="Không chắc đã gửi" to={`${JOBS_PATH}?trang-thai=in_doubt`}>
+          <div className="v">{count(h.queue.inDoubt)}</div>
         </Kpi>
       </div>
       <div className="kpis">
@@ -142,11 +147,11 @@ function Detail({ h }: { h: PlatformHealth }) {
           <Kpi label="Đang chờ">
             <div className="v">{count(h.queue.pending)}</div>
           </Kpi>
-          <Kpi label="Hỏng (đã thử hết lần)" bad={h.queue.dead > 0}>
+          <Kpi label="Hỏng (đã thử hết lần)" bad={h.queue.dead > 0} to={`${JOBS_PATH}?trang-thai=dead`}>
             <div className="v">{count(h.queue.dead)}</div>
             {h.queue.dead > 0 && <p className="small">Cần người xem</p>}
           </Kpi>
-          <Kpi label="Không chắc đã gửi" bad={h.queue.inDoubt > 0}>
+          <Kpi label="Không chắc đã gửi" bad={h.queue.inDoubt > 0} to={`${JOBS_PATH}?trang-thai=in_doubt`}>
             <div className="v">{count(h.queue.inDoubt)}</div>
             {h.queue.inDoubt > 0 && <p className="small">Không tự gửi lại; cần tra ở bên nhận</p>}
           </Kpi>
@@ -170,14 +175,37 @@ function Detail({ h }: { h: PlatformHealth }) {
   );
 }
 
-function Kpi({ label, bad = false, children }: { label: string; bad?: boolean; children: ReactNode }) {
+function Kpi({
+  label,
+  bad = false,
+  to,
+  children,
+}: {
+  label: string;
+  bad?: boolean;
+  /** Có thì cả ô là liên kết (H6: Hỏng, Không chắc đã gửi mở Việc nền đúng thẻ). */
+  to?: string;
+  children: ReactNode;
+}) {
   const id = useId();
-  return (
-    <div className={bad ? "kpi is-bad" : "kpi"} role="group" aria-labelledby={id}>
+  const cls = `${bad ? "kpi is-bad" : "kpi"}${to === undefined ? "" : " kpi-link"}`;
+  const body = (
+    <>
       <span className="small muted" id={id}>
         {label}
       </span>
       {children}
+    </>
+  );
+  if (to !== undefined)
+    return (
+      <Link to={to} className={cls} aria-label={`${label}: mở Việc nền`}>
+        {body}
+      </Link>
+    );
+  return (
+    <div className={cls} role="group" aria-labelledby={id}>
+      {body}
     </div>
   );
 }
@@ -268,12 +296,13 @@ function AlertsCard({ h }: { h: PlatformHealth }) {
         <p className="muted">Không có cảnh báo trong 24 giờ.</p>
       ) : (
         <ul className="alerts">
-          {h.alerts.map((a, i) => (
-            <li key={`${a.key}-${a.sentAt}-${String(i)}`} className="row-between">
+          {groupAlerts(h.alerts).map((a) => (
+            <li key={a.key} className="row-between">
               <span className="grow">
                 <b className="wrap">{a.key}</b>
+                {a.times > 1 && <span className="num bold">{` · ${count(a.times)} lần`}</span>}
                 <br />
-                <span className="small muted">{clockDay(new Date(a.sentAt))}</span>
+                <span className="small muted">{`lần cuối ${clockDay(new Date(a.lastAt))}`}</span>
               </span>
               {a.severity === "urgent" ? (
                 <span className="chip chip-err">Gấp</span>

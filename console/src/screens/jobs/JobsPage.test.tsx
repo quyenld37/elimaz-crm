@@ -21,6 +21,9 @@ interface Fake extends WriteQueue {
   jobs: Job[];
   listStatus: number;
   reads: URLSearchParams[];
+  /** Quyền của người xem (mặc định chỉ Việc nền) và số lần máy chủ nhận yêu cầu đọc Sức khỏe. */
+  perms: string[];
+  healthCalls: number;
   /** Có thì câu trả lời danh sách chờ lời hứa này rồi mới có thân (xem trạng thái "đang tải"). */
   readHold: Promise<void> | null;
 }
@@ -52,10 +55,29 @@ const job = (over: Partial<Job> = {}): Job => ({
 let fake: Fake;
 beforeEach(() => {
   fake = stubApi<Fake>(
-    { ...emptyWrites(), jobs: [job()], listStatus: 200, reads: [], readHold: null },
+    {
+      ...emptyWrites(),
+      jobs: [job()],
+      listStatus: 200,
+      reads: [],
+      perms: ["platform.jobs.manage"],
+      healthCalls: 0,
+      readHold: null,
+    },
     (f, path, q) => {
       if (path === "/api/v1/me")
-        return meReply([{ permission: "platform.jobs.manage", scope: { type: "all", id: "" } }]);
+        return meReply(f.perms.map((permission) => ({ permission, scope: { type: "all", id: "" } })));
+      if (path === "/api/v1/platform/health") {
+        f.healthCalls += 1;
+        return reply({
+          processes: [],
+          queue: { dead: 4, inDoubt: 2, pending: 0, oldestPendingAgeS: 0 },
+          ingest: { spoolFiles: 0 },
+          backup: {},
+          errors: [],
+          alerts: [],
+        });
+      }
       if (path === "/api/v1/platform/jobs") {
         f.reads.push(q);
         if (f.listStatus !== 200)
@@ -99,7 +121,7 @@ const sentOneRetry = async (id: string) => {
 };
 const askRetry = async () => {
   fireEvent.click((await table()).getByRole("button", { name: /^Chạy lại/ }));
-  return within(await screen.findByRole("alertdialog", { name: "Chạy lại việc này?" }));
+  return within(await screen.findByRole("dialog", { name: "Chạy lại việc này?" }));
 };
 
 describe("danh sách", () => {
@@ -215,7 +237,7 @@ describe("chạy lại", () => {
     open();
     fireEvent.click((await askRetry()).getByRole("button", { name: "Quay lại" }));
     await waitFor(() => {
-      expect(screen.queryAllByRole("alertdialog")).toEqual([]);
+      expect(screen.queryAllByRole("dialog")).toEqual([]);
     });
     expect(fake.writes.length + (fake.attempts?.length ?? 0)).toBe(0);
   });
@@ -243,7 +265,7 @@ describe("chạy lại", () => {
     if (first === undefined) throw new Error("thiếu nút Chạy lại");
     fireEvent.click(first);
     fireEvent.click(
-      within(await screen.findByRole("alertdialog", { name: "Chạy lại việc này?" })).getByRole("button", {
+      within(await screen.findByRole("dialog", { name: "Chạy lại việc này?" })).getByRole("button", {
         name: "Chạy lại",
       }),
     );
@@ -269,5 +291,35 @@ describe("chạy lại", () => {
     await waitFor(() => {
       expect(fake.reads.length).toBeGreaterThan(before);
     });
+  });
+});
+
+describe("số trên thẻ (H10) và bỏ việc (H9)", () => {
+  it("chỉ có quyền Việc nền → không gọi Sức khỏe, thẻ không có số", async () => {
+    open();
+    await table();
+    expect(screen.getByRole("radio", { name: "Hỏng" })).toBeTruthy();
+    expect(fake.healthCalls).toBe(0);
+  });
+
+  it("có quyền xem Sức khỏe → thẻ Hỏng (4) và Không chắc đã gửi (2)", async () => {
+    fake.perms = ["platform.jobs.manage", "platform.health.read"];
+    open();
+    expect(await screen.findByRole("radio", { name: "Hỏng (4)" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Không chắc đã gửi (2)" })).toBeTruthy();
+  });
+
+  it("Bỏ việc này…: hỏi xác nhận, POST abandon kèm Idempotency-Key, việc rời danh sách", async () => {
+    open();
+    const t = await table();
+    fireEvent.click(t.getByRole("button", { name: /^Thêm thao tác/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Bỏ việc này/ }));
+    const dlg = within(await screen.findByRole("dialog", { name: "Bỏ việc này?" }));
+    expect(fake.writes).toHaveLength(0);
+    fireEvent.click(dlg.getByRole("button", { name: "Bỏ việc" }));
+    await waitFor(() => {
+      expect(fake.writes.map((w) => `${w.method} ${w.path}`)).toEqual(["POST /api/v1/platform/jobs/j1/abandon"]);
+    });
+    expect(fake.writes[0]?.key).toEqual(expect.any(String));
   });
 });

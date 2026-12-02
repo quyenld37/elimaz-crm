@@ -7,8 +7,8 @@ import { getPlatformHealth, type ErrorSummary } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
-import { Button, DataTable, type DataColumn } from "../../ui";
-import { clockTime, countText, shortId } from "./errorsRules";
+import { Button, DataTable, toast, type DataColumn } from "../../ui";
+import { clockTime, copyText, countText, errorCopyText, shortId } from "./errorsRules";
 import "./errors.css";
 
 /** Chu kỳ tự tải lại (ADR-42). */
@@ -91,6 +91,17 @@ const COLUMNS: readonly DataColumn<ErrorSummary>[] = [
               <span className="clamp2 small">{e.message}</span>
             </summary>
             <p className="small wrap-any">{e.message}</p>
+            <Button
+              size="sm"
+              variant="text"
+              onClick={() => {
+                void copyText(errorCopyText(e)).then((ok) => {
+                  toast(ok ? "Đã chép mã và nội dung lỗi." : "Chưa chép được: trình duyệt không cho phép.");
+                });
+              }}
+            >
+              Chép mã và nội dung
+            </Button>
           </details>
         )}
       </>

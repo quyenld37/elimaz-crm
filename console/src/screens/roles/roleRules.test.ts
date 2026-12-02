@@ -2,7 +2,18 @@
 // danh sách gửi lên. API vẫn là nơi quyết (identity.CreateRole, UpdateRole); các hàm này chỉ làm mờ.
 import { describe, expect, it } from "vitest";
 import type { Grant, PermissionInfo, Role } from "../../api";
-import { blockedChanges, canChange, groupPermissions, isReadOnly, roleKind, scopeChip, toSubmit } from "./roleRules";
+import {
+  blockedChanges,
+  canChange,
+  groupPermissions,
+  groupState,
+  isReadOnly,
+  matchPermissions,
+  toggleGroup,
+  roleKind,
+  scopeChip,
+  toSubmit,
+} from "./roleRules";
 
 const role = (key: string, extra: Partial<Role> = {}): Role => ({
   id: "0195f3b2-0000-7000-8000-000000000001",
@@ -83,5 +94,45 @@ describe("nhóm, chip, danh sách gửi", () => {
     const actor = [g("catalog.read")];
     const blocked = blockedChanges(["catalog.manage"], new Set(["catalog.read", "inventory.read"]), cat, actor);
     expect(blocked.map((p) => p.key)).toEqual(["catalog.manage", "inventory.read"]);
+  });
+});
+
+describe("chọn quyền (H16, H17)", () => {
+  const perm = (key: string, group = "Đơn"): PermissionInfo => ({
+    key,
+    label: `Nhãn ${key}`,
+    group,
+    scopeType: "none",
+  });
+  const items = [perm("order.read"), perm("order.write"), perm("cash.read", "Tiền mặt")];
+  const actor = (...keys: string[]): Grant[] =>
+    keys.map((permission) => ({ permission, scope: { type: "all", id: "" } }));
+
+  it("matchPermissions: không dấu, không phân biệt hoa thường, theo nhãn/mã/nhóm; rỗng → đủ", () => {
+    expect(matchPermissions(items, "").length).toBe(3);
+    expect(matchPermissions(items, "TIEN MAT").map((p) => p.key)).toEqual(["cash.read"]);
+    expect(matchPermissions(items, "order.w").map((p) => p.key)).toEqual(["order.write"]);
+    expect(matchPermissions(items, "không có")).toEqual([]);
+  });
+
+  it("toggleGroup: tích cả nhóm chỉ thêm quyền đổi được; không sửa tập cũ; bỏ cả nhóm", () => {
+    const before = new Set(["cash.read"]);
+    const on = toggleGroup(before, items.slice(0, 2), true, actor("order.read"));
+    expect([...on].sort()).toEqual(["cash.read", "order.read"]);
+    expect([...before]).toEqual(["cash.read"]);
+    const off = toggleGroup(on, items.slice(0, 2), false, actor("order.read", "order.write"));
+    expect([...off]).toEqual(["cash.read"]);
+  });
+
+  it("groupState: tất cả / lưng chừng / không quyền nào đổi được thì khóa ô", () => {
+    const two = items.slice(0, 2);
+    const a = actor("order.read", "order.write");
+    expect(groupState(new Set(["order.read", "order.write"]), two, a)).toEqual({
+      checked: true,
+      mixed: false,
+      disabled: false,
+    });
+    expect(groupState(new Set(["order.read"]), two, a)).toEqual({ checked: false, mixed: true, disabled: false });
+    expect(groupState(new Set(), two, actor())).toEqual({ checked: false, mixed: false, disabled: true });
   });
 });

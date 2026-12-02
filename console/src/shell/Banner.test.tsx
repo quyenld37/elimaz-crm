@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // Băng báo của khung (spec 04 mục 6, ADR-34): đúng câu chữ cho từng trạng thái; khung vẫn tải khi API tạm ngừng.
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TEXT_EMPTY_HOME } from "../app/router";
 import { App } from "./App";
-import { Banner, TEXT_API_DOWN, TEXT_RECONNECTING, TEXT_SESSION_EXPIRED } from "./Banner";
+import { Banner, TEXT_API_DOWN, TEXT_RECONNECTING, TEXT_RELOAD, TEXT_SESSION_EXPIRED } from "./Banner";
 
 afterEach(() => {
   cleanup();
@@ -15,7 +15,7 @@ afterEach(() => {
 describe("Banner", () => {
   it("đúng câu chữ của spec 04 mục 6", () => {
     expect(TEXT_RECONNECTING).toBe("Mất kết nối, đang nối lại");
-    expect(TEXT_SESSION_EXPIRED).toBe("Phiên đã hết hạn, tải lại trang");
+    expect(TEXT_SESSION_EXPIRED).toBe("Phiên đã hết hạn. Tải lại trang để đăng nhập lại.");
     expect(TEXT_API_DOWN).toBe("Hệ thống tạm ngừng, đang thử lại");
   });
 
@@ -24,9 +24,13 @@ describe("Banner", () => {
     expect(screen.getByRole("status").textContent).toBe(TEXT_RECONNECTING);
   });
 
-  it("session_expired → Phiên đã hết hạn, tải lại trang", () => {
+  it("session_expired → câu hết hạn kèm nút Tải lại trang (H24) gọi location.reload", () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { reload });
     render(<Banner realtime="session_expired" apiDown={false} />);
-    expect(screen.getByRole("alert").textContent).toBe(TEXT_SESSION_EXPIRED);
+    expect(screen.getByRole("alert").textContent).toContain(TEXT_SESSION_EXPIRED);
+    fireEvent.click(screen.getByRole("button", { name: TEXT_RELOAD }));
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("API không trả lời → băng báo API tạm ngừng", () => {
@@ -43,7 +47,7 @@ describe("Banner", () => {
   it("phiên hết hạn che các băng khác (tải lại trang là việc duy nhất cần làm)", () => {
     render(<Banner realtime="session_expired" apiDown={true} />);
     expect(screen.queryAllByRole("status")).toHaveLength(0);
-    expect(screen.getByRole("alert").textContent).toBe(TEXT_SESSION_EXPIRED);
+    expect(screen.getByRole("alert").textContent).toContain(TEXT_SESSION_EXPIRED);
   });
 
   it("connected hoặc chưa biết, API sống → không hiện gì", () => {

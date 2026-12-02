@@ -27,3 +27,32 @@ export function countText(n: number): string {
 export function shortId(fingerprint: string): string {
   return fingerprint.slice(0, 6);
 }
+
+/** H8: văn bản chép đi (gửi cho người sửa lỗi): mã đủ, tên, tiến trình, số lần, nội dung đã che dữ liệu cá nhân. */
+export function errorCopyText(e: {
+  fingerprint: string;
+  name: string;
+  role: string;
+  count: number;
+  message: string;
+}): string {
+  return [
+    `Mã: ${e.fingerprint}`,
+    `Lỗi: ${e.name}`,
+    `Tiến trình: ${e.role}`,
+    `Số lần 24 giờ: ${String(e.count)}`,
+    e.message,
+  ]
+    .filter((l) => l !== "")
+    .join("\n");
+}
+
+/** Chép vào clipboard; trình duyệt không cho (trang không an toàn) thì trả false, không ném. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
