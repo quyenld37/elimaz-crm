@@ -11,8 +11,9 @@ import {
   type SalesOrdersRow,
 } from "../../api";
 import { unwrap } from "../../app/errors";
-import { DataTable, EmptyState, Notice, Segmented, type DataColumn } from "../../ui";
+import { DataTable, EmptyState, Notice, Segmented, Select, type DataColumn } from "../../ui";
 import { queryKey } from "../../app/queryClient";
+import { CalcNote } from "./CalcNote";
 import { CellNumber, MoneyCell } from "./CellNumber";
 import { DrilldownPanel } from "./DrilldownPanel";
 import { MultiFilter } from "./MultiFilter";
@@ -22,7 +23,9 @@ import { ReportPeriodPicker, SalesReportPage } from "./SalesReportPage";
 import { parseCell, writeCell, type Basis, type Cell } from "./cells";
 import { clockTime, count, periodText, rate, vnd } from "./format";
 import {
+  COMMON_GROUPS,
   GROUPS,
+  OTHER_GROUPS,
   filterQuery,
   groupLabel,
   hasFilters,
@@ -168,6 +171,7 @@ export function OrdersReport() {
   const { sp, setSp, period, bad } = rp;
   const basis = parseBasis(sp.get("tinh"));
   const groupBy: ReportDimension = parseGroup(sp.get("nhom"));
+  const isCommon = COMMON_GROUPS.includes(groupBy);
   const filters = parseFilters(sp);
   const parsedCell = parseCell(sp);
   const open = parsedCell !== null && (parsedCell.basis ?? "placed") === basis ? parsedCell : null;
@@ -223,9 +227,24 @@ export function OrdersReport() {
             />
             <Segmented
               label="Nhóm theo"
-              value={groupBy}
-              options={GROUPS.map((g) => ({ value: g.value, label: g.label }))}
+              value={isCommon ? groupBy : ""}
+              options={GROUPS.filter((g) => COMMON_GROUPS.includes(g.value)).map((g) => ({
+                value: g.value,
+                label: g.label,
+              }))}
               onChange={(v) => {
+                update((n) => {
+                  n.set("nhom", parseGroup(v));
+                });
+              }}
+            />
+            <Select
+              label={isCommon ? "Khác" : `Khác: ${groupLabel(groupBy)}`}
+              placeholder="Khác ▾"
+              value={isCommon ? "" : groupBy}
+              options={OTHER_GROUPS.map((g) => ({ value: g.value, label: g.label }))}
+              onChange={(v) => {
+                if (v === "") return;
                 update((n) => {
                   n.set("nhom", parseGroup(v));
                 });
@@ -277,14 +296,16 @@ export function OrdersReport() {
                   />
                 </>
               )}
-              <p className="xs muted">
-                {basis === "completed"
-                  ? 'Theo ngày hoàn tất: tập là đơn giao xong hoặc hoàn trong kỳ; số đơn = thành công + hoàn; doanh số chỉ của đơn giao xong; cột Đơn lên, Hủy ẩn. Đơn thiếu kênh vào "Không xác định", không tự gán vào Facebook.'
-                  : 'Tỷ lệ thành công = thành công ÷ (thành công + hoàn); chưa có đơn kết thúc thì hiện "—". Giá trị TB = doanh số ÷ đơn lên chưa hủy, làm tròn tới đồng.'}
-              </p>
-              <p className="small muted">
-                Doanh số = tiền hàng sau giảm giá, chưa gồm ship; chưa phải doanh thu kế toán.
-              </p>
+              <CalcNote>
+                <p className="xs muted">
+                  {basis === "completed"
+                    ? 'Theo ngày hoàn tất: tập là đơn giao xong hoặc hoàn trong kỳ; số đơn = thành công + hoàn; doanh số chỉ của đơn giao xong; cột Đơn lên, Hủy ẩn. Đơn thiếu kênh vào "Không xác định", không tự gán vào Facebook.'
+                    : 'Tỷ lệ thành công = thành công ÷ (thành công + hoàn); chưa có đơn kết thúc thì hiện "—". Giá trị TB = doanh số ÷ đơn lên chưa hủy, làm tròn tới đồng.'}
+                </p>
+                <p className="small muted">
+                  Doanh số = tiền hàng sau giảm giá, chưa gồm ship; chưa phải doanh thu kế toán.
+                </p>
+              </CalcNote>
             </>
           )}
         </div>

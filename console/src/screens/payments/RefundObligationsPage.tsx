@@ -16,7 +16,7 @@ import { Act } from "../shipping/CreateStateBanner";
 import { PayRefundDialog, WaiveRefundDialog } from "./RefundDialogs";
 import { SOURCE_TEXT, obligationState } from "./paymentRules";
 import "../cod/cod.css";
-import { Button } from "../../ui";
+import { Button, PageHeader, StatusChip, Tabs, type Tone } from "../../ui";
 
 type Status = RefundObligation["status"];
 const TABS: readonly [Status, string][] = [
@@ -29,8 +29,8 @@ const TABS: readonly [Status, string][] = [
 export const OBLIGATION_TOPIC = "cash.refund_obligations";
 const listKey = (status: Status) => queryKey(OBLIGATION_TOPIC, "list", status);
 
-const chipOf = (o: RefundObligation) =>
-  o.status === "paid" ? "chip chip-ok" : o.status === "waived" ? "chip chip-line" : "chip";
+const toneOf = (o: RefundObligation): Tone =>
+  o.status === "paid" ? "success" : o.status === "waived" ? "off" : "current";
 
 export function RefundObligationsPage() {
   const qc = useQueryClient();
@@ -46,31 +46,20 @@ export function RefundObligationsPage() {
   };
   return (
     <div className="cod">
-      <div className="page-h">
-        <div>
-          <p className="crumb">Tiền / Nghĩa vụ hoàn</p>
-          <h1>Nghĩa vụ hoàn</h1>
-          <p className="sub">Tiền shop còn phải trả lại khách: hủy đơn đã cọc, khách trả hàng, đổi hàng dư tiền.</p>
-        </div>
-      </div>
-      <div className="scroll-x">
-        <div className="tabs" role="tablist" aria-label="Trạng thái nghĩa vụ">
-          {TABS.map(([t, label]) => (
-            <button
-              key={t}
-              type="button"
-              className="tab"
-              role="tab"
-              aria-selected={t === status}
-              onClick={() => {
-                setStatus(t);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <PageHeader title="Nghĩa vụ hoàn" crumbs={[{ label: "Tiền COD" }, { label: "Nghĩa vụ hoàn" }]} />
+      <p className="sub">
+        Tiền shop còn phải trả lại khách: hủy đơn đã cọc, khách trả hàng, đổi hàng dư tiền, giao một phần. Chi một phần
+        được; nghĩa vụ chỉ đóng khi chi đủ hoặc được miễn kèm lý do.
+      </p>
+      <Tabs
+        label="Trạng thái nghĩa vụ"
+        tabs={TABS.map(([key, label]) => ({ key, label }))}
+        value={status}
+        onChange={(k) => {
+          const next = TABS.find(([key]) => key === k);
+          if (next !== undefined) setStatus(next[0]);
+        }}
+      />
       <PagedTable<RefundObligation>
         paged={paged}
         caption="Nghĩa vụ hoàn"
@@ -108,7 +97,7 @@ export function RefundObligationsPage() {
               const st = obligationState(o);
               return (
                 <>
-                  <span className={chipOf(o)}>{st.chip}</span>
+                  <StatusChip tone={toneOf(o)}>{st.chip}</StatusChip>
                   {o.status !== "paid" && <span className="xs muted wrap-any">{` ${st.note}`}</span>}
                 </>
               );

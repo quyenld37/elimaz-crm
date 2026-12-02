@@ -38,7 +38,7 @@ describe("StockReport — tồn hôm nay", () => {
     const f = fakeInventory();
     renderReports(f, PATH);
     await screen.findByText("AO-A-DEN-M");
-    fireEvent.click(screen.getByRole("button", { name: "Chọn ngày" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Ngày đã qua…" }));
     fireEvent.change(screen.getByLabelText("Ngày đã qua"), { target: { value: "2026-11-10" } });
     expect(await screen.findByText(/Chưa có bản chụp trước ngày 15\/11\/2026/)).toBeTruthy();
     expect(screen.getByText(/Bạn chọn 10\/11\/2026/)).toBeTruthy();
@@ -51,7 +51,7 @@ describe("StockReport — tồn hôm nay", () => {
     });
     renderReports(f, PATH);
     await screen.findByText("AO-A-DEN-M");
-    fireEvent.click(screen.getByRole("button", { name: "Chọn ngày" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Ngày đã qua…" }));
     fireEvent.change(screen.getByLabelText("Ngày đã qua"), { target: { value: "2026-11-20" } });
     expect(await screen.findByText("QUAN-B-BE-S")).toBeTruthy();
     expect(screen.getByText(/Tồn cuối ngày 20\/11\/2026/)).toBeTruthy();
@@ -63,7 +63,7 @@ describe("StockReport — tồn hôm nay", () => {
     renderReports(f, PATH);
     await screen.findByText("AO-A-DEN-M");
     const before = f.gets.length;
-    fireEvent.click(screen.getByRole("button", { name: "Chọn ngày" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Ngày đã qua…" }));
     fireEvent.change(screen.getByLabelText("Ngày đã qua"), { target: { value: "2026-12-05" } });
     expect(screen.getByText(/Không chọn ngày tương lai/)).toBeTruthy();
     expect(f.gets.length).toBe(before);
@@ -131,9 +131,10 @@ describe("StockReport — quyền và xuất", () => {
     const f = fakeInventory();
     renderReports(f, PATH);
     await screen.findByText("AO-A-DEN-M");
-    const btn = screen.getByRole("button", { name: "Xuất Excel" });
-    fireEvent.click(btn);
-    fireEvent.click(btn);
+    // B5: một nút "Xuất Excel" mở menu hai mục.
+    fireEvent.click(screen.getByRole("button", { name: "Xuất Excel" }));
+    expect(screen.getByRole("menuitem", { name: "Xuất danh sách sản phẩm…" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Xuất bảng tồn này" }));
     expect(await screen.findByText("Đang tạo tệp, xem ở Tệp xuất")).toBeTruthy();
     expect(f.writes.length).toBe(1);
     const w = f.writes[0];
@@ -141,5 +142,15 @@ describe("StockReport — quyền và xuất", () => {
     expect(w?.key).toBeTruthy();
     expect(w?.body).toEqual({ report: "stock", format: "xlsx", params: {} });
     expect(screen.getByRole("link", { name: "Mở Tệp xuất" }).getAttribute("href")).toBe("/bao-cao/tep-xuat");
+  });
+
+  it("B5: mục Xuất danh sách sản phẩm… mở hộp xuất; B6: Tồn / Xuất nhập tồn là nút chọn", async () => {
+    renderReports(fakeInventory(), PATH);
+    await screen.findByText("AO-A-DEN-M");
+    expect(screen.getByRole("radio", { name: "Tồn" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("radio", { name: "Xuất nhập tồn" }).getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "Xuất Excel" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Xuất danh sách sản phẩm…" }));
+    expect(await screen.findByRole("dialog", { name: "Xuất danh sách sản phẩm" })).toBeTruthy();
   });
 });

@@ -459,3 +459,24 @@
   background: var(--surface);
   text-decoration: line-through;
 }
+
+/* Cách tính ▾ (B4): mục gập dưới bảng báo cáo. */
+.rp .rp-calc > summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--muted);
+  font-size: 13px;
+  list-style: none;
+}
+.rp .rp-calc > summary::-webkit-details-marker {
+  display: none;
+}
+.rp .rp-calc > summary::after {
+  content: " ▾";
+}
+.rp .rp-calc[open] > summary::after {
+  content: " ▴";
+}
+.rp .rp-calc-body {
+  margin-top: 8px;
+}

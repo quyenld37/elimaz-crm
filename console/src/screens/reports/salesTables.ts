@@ -132,6 +132,11 @@ export const GROUPS: readonly { value: ReportDimension; label: string }[] = [
   { value: "carrier", label: "Hãng" },
   { value: "day", label: "Ngày" },
 ];
+/** Bốn chiều hay dùng nằm thành nút; bốn chiều còn lại vào ô "Khác" (B2). */
+export const COMMON_GROUPS: readonly ReportDimension[] = ["care_by", "day", "channel", "carrier"];
+export const OTHER_GROUPS: readonly { value: ReportDimension; label: string }[] = GROUPS.filter(
+  (g) => !COMMON_GROUPS.includes(g.value),
+);
 export const DEFAULT_GROUP: ReportDimension = "care_by";
 
 /** Chiều nhóm trên địa chỉ; thiếu hay lạ → Nhân viên phụ trách. */

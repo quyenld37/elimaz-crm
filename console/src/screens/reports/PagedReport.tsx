@@ -2,6 +2,7 @@
 // của trang sau, chú thích công thức. Dùng chung cho Tồn và Xuất nhập tồn.
 import type { ReactNode } from "react";
 import { Button, DataTable, type DataColumn } from "../../ui";
+import { CalcNote } from "./CalcNote";
 import { count } from "./format";
 import type { MorePages } from "./useMorePages";
 
@@ -48,7 +49,9 @@ export function PagedReport<T>({ meta, label, more, columns, rowKey, empty, foot
           </Button>
         </div>
       )}
-      <p className="xs muted">{footnote}</p>
+      <CalcNote>
+        <p className="xs muted">{footnote}</p>
+      </CalcNote>
     </>
   );
 }

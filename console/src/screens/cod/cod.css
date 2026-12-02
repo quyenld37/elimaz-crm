@@ -109,16 +109,53 @@
   overflow-wrap: anywhere;
 }
 
-/* Thanh Chốt bảng kê: hộp thông tin, nút chính ngay dưới. */
+/* Thanh Chốt bảng kê (B10): dính đáy màn; một câu tóm tắt và nút. */
 .cod .confirm-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
   display: grid;
   gap: var(--space-sm);
+  padding: var(--space-sm) 0;
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
 }
-.cod .confirm-act {
+.cod .confirm-row {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+.cod .confirm-text {
+  margin: 0;
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .cod .confirm-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
 }
 .dup-act {
   display: block;
   margin-top: var(--space-sm);
+}
+
+/* B7: thẻ lọc trạng thái và ô chọn tài khoản hãng. */
+.cod .cod-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-md);
+}
+/* B8: bấm chỗ nào trên dòng cũng mở bảng kê (liên kết "Xem" phủ cả dòng). */
+.cod-statements tbody tr {
+  position: relative;
+}
+.cod-statements tbody tr td:last-child a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
