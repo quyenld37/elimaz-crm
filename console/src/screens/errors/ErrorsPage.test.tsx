@@ -94,7 +94,16 @@ describe("ErrorsPage", () => {
     const details = container.querySelector("details");
     expect(details).not.toBeNull();
     expect(details?.querySelector("summary")?.textContent).toBe(long);
-    expect(details?.querySelector("p")?.textContent).toBe(long);
+    // Đóng: chưa có khối đủ chữ và nút chép (nút trong khung đóng không bấm được, Task 662); bấm thì mở đủ.
+    expect(details?.querySelector("p")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Chép mã và nội dung" })).toBeNull();
+    const summary = details?.querySelector("summary");
+    if (summary === null || summary === undefined) throw new Error("thiếu summary");
+    fireEvent.click(summary);
+    await waitFor(() => {
+      expect(details?.querySelector("p")?.textContent).toBe(long);
+    });
+    expect(screen.getByRole("button", { name: "Chép mã và nội dung" })).toBeTruthy();
   });
 
   it("không có lỗi → trạng thái trống có giờ kiểm", async () => {

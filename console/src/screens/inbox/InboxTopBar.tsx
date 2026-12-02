@@ -49,7 +49,9 @@ export function InboxTopBar({ sound, onSound, followUp, followUpCount, onFollowU
         aria-pressed={followUp}
         onClick={onFollowUp}
       >
-        Khách chưa trả lời
+        <span className="top-chip-l">
+          <span className="top-chip-k">Khách</span> chưa trả lời
+        </span>
         {followUpCount !== undefined && (
           <>
             {" "}
