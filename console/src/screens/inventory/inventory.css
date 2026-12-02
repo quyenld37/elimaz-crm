@@ -15,33 +15,65 @@
   color: var(--name);
   font-weight: 600;
 }
-.avail {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+.avail-big b {
+  font-size: 16px;
 }
+/* Điện thoại (Task 641): bảng Tồn kho thành thẻ, số Có thể bán to bên phải, cột còn lại một dòng nhỏ. */
 @media (max-width: 759px) {
   .v-cell {
     max-width: none;
   }
-  .tbl.stk tr {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0 8px;
+  .stk-cards .ui-dt thead {
+    display: none;
   }
-  .tbl.stk td.lead,
-  .tbl.stk td.av {
-    grid-column: 1 / -1;
+  .stk-cards .ui-dt,
+  .stk-cards .ui-dt tbody {
+    display: block;
   }
-  .tbl.stk td[data-label]:not(.av) {
+  .stk-cards .ui-dt tr {
     display: grid;
-    justify-items: start;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .stk-cards .ui-dt td {
+    display: block;
+    padding: 0;
+    border: 0;
     text-align: left;
-    gap: 0;
+    font-size: 12px;
+    color: var(--muted);
   }
-  .tbl.stk td.av {
-    border-top: 1px solid var(--rule) !important;
-    margin-top: 4px;
-    padding-top: 8px;
+  .stk-cards .ui-dt td:first-child {
+    grid-column: 1 / -1;
+    font-size: 14px;
+    color: var(--ink);
+  }
+  .stk-cards .ui-dt td:last-child {
+    grid-column: 1 / -1;
+    text-align: right;
+  }
+  .stk-cards .ui-dt td:nth-child(2)::before {
+    content: "Tồn ";
+  }
+  .stk-cards .ui-dt td:nth-child(3)::before {
+    content: "Trong kho ";
+  }
+  .stk-cards .ui-dt td:nth-child(4)::before {
+    content: "Lỗi ";
+  }
+  .stk-cards .ui-dt td:nth-child(5)::before {
+    content: "Giữ ";
+  }
+  .stk-cards .ui-dt td:nth-child(6)::before {
+    content: "Giao ";
+  }
+  .stk-cards .ui-dt td:empty::before {
+    content: none;
+  }
+  .stk-cards .avail-big b {
+    font-size: 22px;
   }
 }
 
@@ -163,4 +195,84 @@
 }
 .stk-bar > :first-child {
   min-width: 160px;
+}
+
+/* Task 641: ô Kho không nhãn trên (chữ trong ô là nhãn "Kho · Kho chính"), ô tìm giãn, nút quét chỉ ở điện thoại. */
+.inv-nolbl .ui-lbl {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.stk-search {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.stk-scan-wrap {
+  display: none;
+}
+@media (max-width: 759px) {
+  .stk-scan-wrap {
+    display: block;
+  }
+  .stk-bar > .inv-nolbl {
+    flex: 1 1 100%;
+  }
+}
+
+/* Phiếu kho (Task 641): hàng ô chọn không nhãn trên, nút Tạo phiếu nhập kèm ▾, thẻ trên điện thoại. */
+.inv-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.inv-filters > * {
+  flex: 1 1 200px;
+  max-width: 280px;
+}
+.doc-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+@media (max-width: 759px) {
+  .inv-filters > * {
+    max-width: none;
+  }
+  .doc-cards .ui-dt thead {
+    display: none;
+  }
+  .doc-cards .ui-dt,
+  .doc-cards .ui-dt tbody {
+    display: block;
+  }
+  .doc-cards .ui-dt tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .doc-cards .ui-dt td {
+    display: block;
+    padding: 0;
+    border: 0;
+    font-size: 13px;
+  }
+  .doc-cards .ui-dt td:nth-child(1) {
+    font-size: 15px;
+  }
+  .doc-cards .ui-dt td:nth-child(5) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .doc-cards .ui-dt td:nth-child(3),
+  .doc-cards .ui-dt td:nth-child(4),
+  .doc-cards .ui-dt td:nth-child(6) {
+    grid-column: 1 / -1;
+    color: var(--muted);
+  }
 }

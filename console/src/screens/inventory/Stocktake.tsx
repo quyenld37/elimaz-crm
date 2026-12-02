@@ -1,6 +1,6 @@
-// Màn Kho — kiểm kho trên điện thoại (kế hoạch M1 Task 329; mockup đã duyệt docs/mockups/m1/kho-kiem-kho.html, trạng
-// thái A–F). Đếm hàng đang nằm trên kệ: quét barcode hoặc gõ SKU, số lưu sau 800 ms (useBarcodeScan); xem trước chênh
-// lệch do máy chủ tính (trên kệ theo sổ = Tồn − Đang giao); áp dụng chỉ sửa Tồn, không đụng phần giữ (Q8, KH05, KH07).
+// Màn Kho — kiểm kho (kế hoạch M1 Task 329; làm lại theo mockup nhom-san-pham-kho mục 6, Task 641). Đếm hàng đang nằm
+// trên kệ: quét barcode hoặc gõ SKU, số lưu sau 800 ms (useBarcodeScan); xem trước chênh lệch do máy chủ tính (trên kệ
+// theo sổ = Tồn − Đang giao); áp dụng chỉ sửa Tồn, không đụng phần giữ (Q8, KH05, KH07).
 // API không có danh sách phiên: máy này nhớ phiên đang mở của từng kho (localStorage) và mỗi phiên có đường dẫn riêng
 // (docs/tasks/task-329.md, Quyết định 1).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -22,16 +22,43 @@ import {
   type StocktakeLine,
   type Warehouse,
 } from "../../api";
-import { ApiError, errorMessage, unwrap } from "../../app/errors";
+import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
-import { signed } from "./Balances";
-import { canAt, confirmText, lineKind, matchHit, parseCount, preview, signedDelta } from "./stocktakeRules";
+import {
+  ActionBar,
+  ActionMenu,
+  Button,
+  DataTable,
+  Dialog,
+  EmptyState,
+  Notice,
+  PageHeader,
+  PageState,
+  SearchField,
+  Select,
+  StatTile,
+  StatTiles,
+  StatusChip,
+  type DataColumn,
+  type Tone,
+} from "../../ui";
+import { usePhone, WarehouseGate } from "./m7Parts";
+import {
+  canAt,
+  confirmText,
+  lineKind,
+  matchHit,
+  matchesQuery,
+  parseCount,
+  preview,
+  signedDelta,
+  totals,
+  type LineKind,
+} from "./stocktakeRules";
 import { useBarcodeScan, type SaveStatus, type ScanEntry } from "./useBarcodeScan";
-import { WarehouseSelect } from "./WarehouseSelect";
 import "./stocktake.css";
-import { Button, Dialog } from "../../ui";
 
 export const TEXT_NO_COUNT_WAREHOUSE = "Bạn chưa được kiểm kho nào";
 const PERM_COUNT = "inventory.stocktake";
@@ -40,6 +67,8 @@ const PERM_OPENING = "inventory.stocktake.opening";
 /** Đọc tên mã của dòng đếm từ máy khác: tối đa bấy nhiêu trang Tồn kho (100 dòng một trang). */
 const NAME_PAGES = 20;
 const NAME_PAGE_SIZE = 100;
+/** Danh sách đã đếm hiện bấy nhiêu mã một lần; "Hiện thêm" mở thêm bấy nhiêu. */
+const SHOWN_STEP = 50;
 
 const meKey = queryKey("identity.me");
 const warehousesKey = queryKey("inventory.warehouses");
@@ -65,26 +94,13 @@ function remember(st: Stocktake) {
   }
 }
 
-function PageHead() {
-  return (
-    <div className="page-h">
-      <div>
-        <h1>Kiểm kho</h1>
-        <p className="sub">
-          Đếm hàng đang nằm trên kệ. Hàng đã giao cho hãng (đang giao) không có trên kệ nên không tính.
-        </p>
-      </div>
-    </div>
-  );
-}
-
 export function useMeAndWarehouses() {
   const me = useQuery({ queryKey: meKey, queryFn: () => unwrap(getMe()) });
   const warehouses = useQuery({ queryKey: warehousesKey, queryFn: () => unwrap(listWarehouses()) });
   return { me, warehouses };
 }
 
-/** Trạng thái A: chọn kho, bắt đầu phiên; phiên đang mở của kho (nếu máy này biết) → Vào phiên. */
+/** Màn bắt đầu: chọn kho, bắt đầu phiên; phiên đang mở của kho (nếu máy này biết) → Vào phiên. */
 export function StocktakeStart() {
   const { me, warehouses } = useMeAndWarehouses();
   const navigate = useNavigate();
@@ -116,43 +132,38 @@ export function StocktakeStart() {
   const failed = me.error ?? warehouses.error;
 
   return (
-    <div className="phone-col">
-      <PageHead />
-      {loading && <p className="muted">Đang tải…</p>}
-      {failed !== null && (
-        <div className="box box-err" role="alert">
-          {errorMessage(failed)}
-        </div>
-      )}
-      {!loading && failed === null && wh === undefined && (
-        <div className="empty">
-          <h2>{TEXT_NO_COUNT_WAREHOUSE}</h2>
-          <p className="muted">Nhờ Chủ shop gán vai trò có quyền kiểm kho.</p>
-        </div>
-      )}
+    <div className="stk-narrow">
+      <PageHeader title="Kiểm kho" />
+      <WarehouseGate
+        loading={loading}
+        error={failed}
+        hasWarehouse={wh !== undefined}
+        onRetry={() => {
+          void me.refetch();
+          void warehouses.refetch();
+        }}
+        emptyTitle={TEXT_NO_COUNT_WAREHOUSE}
+        emptyText="Nhờ Chủ shop gán vai trò có quyền kiểm kho."
+      />
       {wh !== undefined && (
-        <div className="stack">
-          <div className="card">
+        <div className="stk-stack">
+          <div className="stk-panel">
             <h2>Bắt đầu phiên kiểm</h2>
-            <label className="field">
-              <span>Kho</span>
-              <span className="select-wrap">
-                <WarehouseSelect
-                  ariaLabel="Kho"
-                  warehouses={options}
-                  value={wh.id}
-                  onChange={(id) => {
-                    setPicked(id);
-                    setBusyAt(null);
-                    start.reset();
-                  }}
-                />
-              </span>
-            </label>
-            <div style={{ marginTop: 16 }}>
+            <Select
+              label="Kho"
+              value={wh.id}
+              options={options.map((w) => ({ value: w.id, label: w.name }))}
+              onChange={(id) => {
+                setPicked(id);
+                setBusyAt(null);
+                start.reset();
+              }}
+            />
+            <div>
               <Button
                 variant="primary"
-                disabled={start.pending}
+                loading={start.pending}
+                loadingLabel="Đang bắt đầu"
                 onClick={() => {
                   const id = wh.id;
                   setBusyAt(null);
@@ -171,39 +182,34 @@ export function StocktakeStart() {
                 {`Bắt đầu kiểm ${wh.name}`}
               </Button>
             </div>
-            {/* Task 273 (HV01 của docs/mockups/m7): kiểm kho mở sổ là màn riêng, vào từ đây khi có quyền mở sổ kho này. */}
+            <p className="small muted">Mỗi kho chỉ có một phiên mở. Trong lúc kiểm vẫn bán và giao hàng bình thường.</p>
+            {/* S13: mở sổ là việc làm một lần, chỉ là liên kết nhỏ và chỉ hiện khi có quyền mở sổ kho này (HV01 của M7). */}
             {canAt(grants ?? [], PERM_OPENING, wh.id) && (
-              <div style={{ marginTop: 8 }}>
-                <Button variant="secondary" to={`/kho/mo-so?kho=${wh.id}`}>
+              <p className="small">
+                <span className="muted">Kho mới chưa có tồn? </span>
+                <Button variant="text" size="sm" to={`/kho/mo-so?kho=${wh.id}`}>
                   Mở sổ kho này
                 </Button>
-              </div>
+              </p>
             )}
-            <p className="hint" style={{ marginTop: 8 }}>
-              Mỗi kho chỉ có một phiên mở. Trong lúc kiểm vẫn bán và giao hàng bình thường.
-            </p>
           </div>
-          {start.message !== null && (
-            <div className="box box-err" role="alert">
-              {start.message}
-            </div>
-          )}
+          {start.message !== null && <Notice tone="err" title={start.message} />}
           {open !== undefined && (
-            <div className="box box-info">
-              <b>{`${wh.name} đang có phiên ${open.code}`}</b>
-              {` mở lúc ${shortTime(open.createdAt)}. Mọi người cùng đếm vào một phiên.`}
-              <div className="row" style={{ marginTop: 8 }}>
-                <Button variant="primary" onClick={() => void navigate(`/kho/kiem-kho/${open.id}`)}>
-                  {`Vào phiên ${open.code}`}
-                </Button>
-              </div>
-            </div>
+            <Notice
+              tone="info"
+              title={`${wh.name} đang có phiên ${open.code}`}
+              action={{
+                label: `Vào phiên ${open.code}`,
+                onClick: () => void navigate(`/kho/kiem-kho/${open.id}`),
+              }}
+            >
+              {`mở lúc ${shortTime(open.createdAt)}. Mọi người cùng đếm vào một phiên.`}
+            </Notice>
           )}
           {open === undefined && busyAt === wh.id && (
-            <div className="box box-info" role="status">
-              <b>{`${wh.name} đang có phiên kiểm chưa xong.`}</b> Mọi người cùng đếm vào một phiên: nhờ người mở gửi
-              đường dẫn phiên.
-            </div>
+            <Notice tone="info" title={`${wh.name} đang có phiên kiểm chưa xong.`}>
+              Mọi người cùng đếm vào một phiên: nhờ người mở gửi đường dẫn phiên.
+            </Notice>
           )}
         </div>
       )}
@@ -279,6 +285,8 @@ function useNames(warehouseId: string | undefined, entries: readonly ScanEntry[]
   return (variantId: string): VariantName | undefined => fromScan.get(variantId) ?? balances.data?.get(variantId);
 }
 
+type NameOf = (variantId: string) => VariantName | undefined;
+
 const STATUS_TEXT: Record<Exclude<SaveStatus, "error">, { text: string; cls: string }> = {
   pending: { text: "Đang lưu…", cls: "muted" },
   saving: { text: "Đang lưu…", cls: "muted" },
@@ -287,27 +295,25 @@ const STATUS_TEXT: Record<Exclude<SaveStatus, "error">, { text: string; cls: str
 };
 
 function SaveState({ e }: { e: ScanEntry }) {
-  if (e.status === "error") return <span className="save-st err-text">{e.message}</span>;
+  if (e.status === "error") return <span className="stk-save err-text">{e.message}</span>;
   const s = STATUS_TEXT[e.status];
-  return <span className={`save-st ${s.cls}`}>{s.text}</span>;
+  return <span className={`stk-save ${s.cls}`}>{s.text}</span>;
 }
 
 function Stepper(p: { label: string; value: number; onSet: (n: number) => void; onAdd: (d: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
-    <span className="stepper">
-      <button
-        type="button"
-        className="ibtn"
+    <span className="stk-stepper">
+      <Button
         aria-label="Bớt 1"
         onClick={() => {
           p.onAdd(-1);
         }}
       >
         −
-      </button>
+      </Button>
       <input
-        className="input"
+        className="stk-qty"
         inputMode="numeric"
         aria-label={p.label}
         value={draft ?? String(p.value)}
@@ -320,24 +326,28 @@ function Stepper(p: { label: string; value: number; onSet: (n: number) => void; 
           setDraft(null);
         }}
       />
-      <button
-        type="button"
-        className="ibtn"
+      <Button
         aria-label="Thêm 1"
         onClick={() => {
           p.onAdd(1);
         }}
       >
         +
-      </button>
+      </Button>
     </span>
   );
 }
 
 /** Hộp xác nhận bằng Dialog của ui/: Esc, nền, ✕ đóng; tấm trượt từ đáy trên điện thoại. */
-function Confirm(p: { title: string; children: ReactNode; footer: ReactNode; onClose: () => void }) {
+function Confirm(p: {
+  title: string;
+  tone: "warn" | "danger";
+  children: ReactNode;
+  footer: ReactNode;
+  onClose: () => void;
+}) {
   return (
-    <Dialog open title={p.title} onClose={p.onClose} footer={p.footer}>
+    <Dialog open title={p.title} tone={p.tone} onClose={p.onClose} footer={p.footer}>
       {p.children}
     </Dialog>
   );
@@ -345,7 +355,7 @@ function Confirm(p: { title: string; children: ReactNode; footer: ReactNode; onC
 
 type Mode = "count" | "preview";
 
-/** Phiên kiểm: đếm (B), xem trước (C), xác nhận (D), đã áp dụng (E), không có quyền áp dụng (F), đã hủy. */
+/** Phiên kiểm: đếm, chênh lệch, xác nhận áp dụng, đã áp dụng, không có quyền áp dụng, đã hủy. */
 export function StocktakeSession() {
   const { id = "" } = useParams();
   const qc = useQueryClient();
@@ -359,35 +369,36 @@ export function StocktakeSession() {
   }, [st.data]);
 
   return (
-    <div className="phone-col">
-      <PageHead />
-      {st.isPending && <p className="muted">Đang tải…</p>}
-      {st.isError && (
-        <div className="stack">
-          <div className="box box-err" role="alert">
-            {errorMessage(st.error)}
-          </div>
-          <div className="row">
-            <Button variant="secondary" to="/kho/kiem-kho">
-              Về Kiểm kho
-            </Button>
-          </div>
+    <div className="stk-wide">
+      <PageState
+        query={st}
+        label="Đang tải phiên kiểm kho"
+        what="tải phiên kiểm kho"
+        skeleton={{ kind: "lines" }}
+        notFound={{ title: "Không tìm thấy phiên kiểm kho", back: { label: "Về Kiểm kho", to: "/kho/kiem-kho" } }}
+      >
+        {(data) => (
+          <Session
+            key={data.id}
+            st={data}
+            grants={me.data?.grants ?? []}
+            warehouse={warehouses.data?.find((w) => w.id === data.warehouseId)}
+            reload={async () => {
+              const r = await st.refetch();
+              return r.data;
+            }}
+            setData={(s) => {
+              qc.setQueryData(stocktakeKey(s.id), s);
+            }}
+          />
+        )}
+      </PageState>
+      {st.data === undefined && !(st.error instanceof ApiError && st.error.status === 404) && (
+        <div className="stk-back">
+          <Button variant="secondary" to="/kho/kiem-kho">
+            Về Kiểm kho
+          </Button>
         </div>
-      )}
-      {st.data !== undefined && (
-        <Session
-          key={st.data.id}
-          st={st.data}
-          grants={me.data?.grants ?? []}
-          warehouse={warehouses.data?.find((w) => w.id === st.data.warehouseId)}
-          reload={async () => {
-            const r = await st.refetch();
-            return r.data;
-          }}
-          setData={(s) => {
-            qc.setQueryData(stocktakeKey(s.id), s);
-          }}
-        />
       )}
     </div>
   );
@@ -406,9 +417,12 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
   const [dialog, setDialog] = useState<"apply" | "cancel" | null>(null);
   const [result, setResult] = useState<ApplyStocktakeResult | null>(null);
   const [unsaved, setUnsaved] = useState(false);
+  const phone = usePhone();
   const canCount = canAt(grants, PERM_COUNT, st.warehouseId);
   const canApply = canAt(grants, PERM_APPLY, st.warehouseId);
   const whName = warehouse?.name ?? "";
+  const heading = whName === "" ? st.code : `${whName} · ${st.code}`;
+  const crumbs = [{ label: "Kiểm kho", to: "/kho/kiem-kho" }, { label: st.code }];
 
   const scan = useBarcodeScan({
     stocktakeId: st.id,
@@ -435,87 +449,101 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
 
   if (st.status === "cancelled") {
     return (
-      <div className="stack">
-        <div className="box box-info">
-          <b>{`Phiên ${st.code} đã hủy. Tồn không đổi.`}</b>
-        </div>
-        <div className="row">
+      <>
+        <PageHeader title={heading} crumbs={crumbs} />
+        <Notice tone="info" title={`Phiên ${st.code} đã hủy.`}>
+          Tồn không đổi.
+        </Notice>
+        <div className="stk-back">
           <Button variant="secondary" to="/kho/kiem-kho">
             Mở phiên mới
           </Button>
         </div>
-      </div>
+      </>
     );
   }
 
   if (st.status === "applied") {
-    return <Applied st={st} result={result} nameOf={nameOf} />;
+    return (
+      <>
+        <PageHeader title={heading} crumbs={crumbs} />
+        <Applied st={st} result={result} nameOf={nameOf} />
+      </>
+    );
   }
-
-  const head = (
-    <div className="row-between">
-      <div>
-        <b>{whName === "" ? st.code : `${st.code} · ${whName}`}</b>
-        <br />
-        <span className="small muted">{`Đang mở · ${String(scan.entries.length)} mã đã đếm`}</span>
-      </div>
-      <span className="chip chip-ok">Đang mở</span>
-    </div>
-  );
 
   if (mode === "preview") {
     const p = preview(st.lines);
+    const t = totals(st.lines);
     return (
-      <div className="stack">
-        <p className="small muted">
-          Trên kệ theo sổ = Tồn − Đang giao, chụp lúc đếm từng mã. Áp dụng chỉ sửa Tồn; hàng đang giữ cho đơn và các đơn
-          không bị đổi.
-        </p>
-        {unsaved && (
-          <div className="box box-err" role="alert">
-            Còn mã chưa lưu được. Xem trước dùng số đã lưu trên máy chủ; quay lại Đếm tiếp để sửa.
-          </div>
-        )}
-        {st.lines.length === 0 ? (
-          <p className="muted">Chưa đếm mã nào.</p>
-        ) : (
-          <div className="lines">
-            {p.rows.map((l) => (
-              <PreviewRow key={l.variantId} l={l} name={nameOf(l.variantId)} />
-            ))}
-            {p.matched.length > 0 && (
-              <div className="line">
-                <div>
-                  <span className="sku">{p.matched.map((l) => nameOf(l.variantId)?.sku ?? "").join(", ")}</span>
-                  <br />
-                  <span className="nm">{`${String(p.matched.length)} mã khớp sổ`}</span>
-                </div>
-                <span className="chip">Không chỉnh</span>
-              </div>
-            )}
-          </div>
-        )}
-        {p.shortHeld.length > 0 && (
-          <div className="box box-soft">
-            <b>{`${String(p.shortHeld.length)} mã sẽ thiếu so với hàng đã giữ cho đơn.`}</b>{" "}
-            {p.shortHeld
-              .map(
-                (l) =>
-                  `${nameOf(l.variantId)?.sku ?? ""}: đang giữ ${String(l.held)}, đếm được ${String(l.counted)} → có thể bán ${signed(l.availableAfter)}.`,
-              )
-              .join(" ")}{" "}
-            Các đơn vẫn giữ hàng; sau khi áp dụng hệ thống gửi một cảnh báo thường và mã này hiện ở lọc &quot;Thiếu so
-            với phần giữ&quot;.
-          </div>
-        )}
-        {apply.message !== null && (
-          <div className="box box-err" role="alert">
-            {apply.message}
-          </div>
-        )}
-        <div className="savebar is-sticky">
+      <>
+        <PageHeader
+          title={`Chênh lệch · ${st.code}`}
+          crumbs={[{ label: "Kiểm kho", to: "/kho/kiem-kho" }, { label: st.code }, { label: "Chênh lệch" }]}
+        />
+        <div className="stk-stack">
+          <p className="small muted">
+            Trên kệ theo sổ = Tồn − Đang giao, chụp lúc đếm từng mã. Áp dụng chỉ sửa Tồn; hàng đang giữ cho đơn và các
+            đơn không bị đổi.
+          </p>
+          {unsaved && (
+            <Notice tone="err" title="Còn mã chưa lưu được.">
+              Xem trước dùng số đã lưu trên máy chủ; quay lại Đếm tiếp để sửa.
+            </Notice>
+          )}
+          {st.lines.length === 0 ? (
+            <EmptyState title="Chưa đếm mã nào" text="Quét barcode đầu tiên để bắt đầu." />
+          ) : (
+            <>
+              <StatTiles label="Tóm tắt chênh lệch">
+                <StatTile label="Khớp sổ" value={`${String(t.matched)} mã`} sub="không chỉnh" />
+                <StatTile label="Thừa" value={`${String(t.over.codes)} mã`} sub={`${signedDelta(t.over.units)} cái`} />
+                <StatTile
+                  label="Thiếu"
+                  value={`${String(t.under.codes)} mã`}
+                  sub={t.under.units === 0 ? "0 cái" : `${signedDelta(-t.under.units)} cái`}
+                />
+                <StatTile
+                  label="Thiếu so với phần giữ"
+                  value={`${String(t.shortHeld)} mã`}
+                  sub="sau khi áp dụng"
+                  alert={t.shortHeld > 0}
+                />
+              </StatTiles>
+              {p.shortHeld.length > 0 && (
+                <Notice tone="warn" title={`${String(p.shortHeld.length)} mã sẽ thiếu so với hàng đã giữ cho đơn.`}>
+                  {p.shortHeld
+                    .map(
+                      (l) =>
+                        `${nameOf(l.variantId)?.sku ?? ""}: đang giữ ${String(l.held)}, đếm được ${String(l.counted)} → có thể bán ${signedDelta(l.availableAfter)}.`,
+                    )
+                    .join(" ")}{" "}
+                  Các đơn vẫn giữ hàng; sau khi áp dụng hệ thống gửi một cảnh báo thường và mã này hiện ở lọc "Thiếu so
+                  với phần giữ".
+                </Notice>
+              )}
+              <DiffList rows={p.rows} nameOf={nameOf} phone={phone} />
+              {p.matched.length > 0 && <MatchedFold lines={p.matched} nameOf={nameOf} />}
+              {p.rows.length > 0 && (
+                <p className="small muted">{`Đang hiện ${String(p.rows.length)} mã lệch, xếp thiếu so với phần giữ trước.`}</p>
+              )}
+            </>
+          )}
+          {apply.message !== null && <Notice tone="err" title={apply.message} />}
+          {!canApply && (
+            <Notice tone="warn" title="Cần quyền áp dụng kiểm kho (Chủ hoặc Quản lý).">
+              {`Đếm xong thì báo người duyệt vào phiên ${st.code}.`}
+            </Notice>
+          )}
+        </div>
+        <ActionBar
+          note={
+            p.changed.length === 0
+              ? "Không mã nào lệch sổ."
+              : `Sửa Tồn của ${String(p.changed.length)} mã. ${String(p.matched.length)} mã khớp không đổi.`
+          }
+        >
           <Button
-            variant="secondary"
             onClick={() => {
               setMode("count");
             }}
@@ -532,22 +560,17 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
           >
             Áp dụng…
           </Button>
-        </div>
-        {!canApply && (
-          <p className="reason" style={{ marginTop: 4 }}>
-            {`Cần quyền áp dụng kiểm kho (Chủ hoặc Quản lý). Đếm xong thì báo người duyệt vào phiên ${st.code}.`}
-          </p>
-        )}
+        </ActionBar>
         {dialog === "apply" && (
           <Confirm
             title={`Áp dụng phiên ${st.code}?`}
+            tone="warn"
             onClose={() => {
               setDialog(null);
             }}
             footer={
               <>
                 <Button
-                  variant="secondary"
                   onClick={() => {
                     setDialog(null);
                   }}
@@ -556,7 +579,8 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
                 </Button>
                 <Button
                   variant="primary"
-                  disabled={apply.pending}
+                  loading={apply.pending}
+                  loadingLabel="Đang áp dụng"
                   onClick={() => {
                     void apply.run({ id: st.id, version: st.version }).then((r) => {
                       if (r.ok) {
@@ -578,125 +602,41 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
             <p className="small muted">Phiên đã áp dụng không mở lại được. Đếm sai thì mở phiên mới.</p>
           </Confirm>
         )}
-      </div>
+      </>
     );
   }
 
-  const last = scan.last === null ? undefined : scan.entries.find((e) => e.variantId === scan.last?.variantId);
-  const lastName = last === undefined ? undefined : nameOf(last.variantId);
+  const failing = scan.entries.filter((e) => e.status === "retrying" || e.status === "error").length;
+  const askCancel = () => {
+    cancel.reset();
+    setDialog("cancel");
+  };
   return (
-    <div className="stack">
-      {head}
-      {canCount && (
-        <div className="scan field">
-          <label htmlFor="stocktake-scan">Quét barcode hoặc gõ mã</label>
-          <input
-            id="stocktake-scan"
-            className="input"
-            placeholder="Quét hoặc gõ SKU rồi Enter"
-            autoComplete="off"
-            autoCapitalize="characters"
-            enterKeyHint="done"
-            // Máy quét dạng bàn phím gõ vào ô đang có focus.
-            autoFocus
-            maxLength={100}
-            {...scan.input}
-          />
+    <>
+      <PageHeader title={heading} crumbs={crumbs} />
+      <div className="stk-stack">
+        <div className="stk-head">
+          <StatusChip tone="current">Đang mở</StatusChip>
+          <span className="small muted">{`Mở lúc ${shortTime(st.createdAt)} · ${String(scan.entries.length)} mã đã đếm · vẫn bán và giao bình thường`}</span>
         </div>
-      )}
-      {scan.notFound !== null && (
-        <div className="box box-err" role="alert">
-          <b>{`Không thấy mã ${scan.notFound}.`}</b>{" "}
-          <span>Mã này không có trong danh mục. Kiểm lại tem, hoặc gõ SKU.</span>
+        <div className="stk-grid">
+          <ScanPanel scan={scan} nameOf={nameOf} canCount={canCount} />
+          <CountedList scan={scan} nameOf={nameOf} canCount={canCount} />
         </div>
-      )}
-      {scan.lookupError !== null && (
-        <div className="box box-err" role="alert">
-          {scan.lookupError}
-        </div>
-      )}
-      {last !== undefined && scan.last !== null && (
-        <div className="last-scan">
-          <div className="row-between">
-            <span className="small muted">{`Vừa quét · ${scan.last.code}`}</span>
-            <SaveState e={last} />
-          </div>
-          <div>
-            <span className="nm name bold">{lastName?.productName ?? TEXT_NO_NAME}</span>
-            <br />
-            <span className="small">
-              {lastName === undefined ? "" : `${lastName.color} · ${lastName.size} · ${lastName.sku}`}
-            </span>
-          </div>
-          <div className="row-between">
-            <span className="count-big">{last.counted}</span>
-            <Stepper
-              label="Số đếm"
-              value={last.counted}
-              onSet={(n) => {
-                scan.setCount(last.variantId, n);
-              }}
-              onAdd={(d) => {
-                scan.add(last.variantId, d);
-              }}
-            />
-          </div>
-          <p className="hint">
-            Quét cùng mã thêm lần nữa để cộng 1. Gõ số vào ô để sửa. Số được lưu khi ngừng quét chưa tới 1 giây.
-          </p>
-        </div>
-      )}
-      <div>
-        <h3>{`Đã đếm (${String(scan.entries.length)})`}</h3>
-        {scan.entries.length > 0 && (
-          <div className="lines" style={{ marginTop: 8 }}>
-            {scan.entries.map((e) => {
-              const n = nameOf(e.variantId);
-              const sku = n?.sku ?? "";
-              return (
-                <div className="line" key={e.variantId}>
-                  <div>
-                    <span className="sku">{sku}</span>
-                    <br />
-                    <span className="nm clamp2">{n?.title ?? TEXT_NO_NAME}</span>
-                    <SaveState e={e} />
-                  </div>
-                  {canCount ? (
-                    <Stepper
-                      label={`Số đếm ${sku}`}
-                      value={e.counted}
-                      onSet={(c) => {
-                        scan.setCount(e.variantId, c);
-                      }}
-                      onAdd={(d) => {
-                        scan.add(e.variantId, d);
-                      }}
-                    />
-                  ) : (
-                    <span className="bold num">{e.counted}</span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
+        {cancel.message !== null && <Notice tone="err" title={cancel.message} />}
       </div>
-      {cancel.message !== null && (
-        <div className="box box-err" role="alert">
-          {cancel.message}
-        </div>
-      )}
-      <div className="savebar is-sticky">
-        {canCount && (
-          <Button
-            variant="danger"
-            onClick={() => {
-              cancel.reset();
-              setDialog("cancel");
-            }}
-          >
-            Hủy phiên
+      <ActionBar
+        note={
+          failing > 0 ? `${String(failing)} mã chưa lưu được: xem chênh lệch dùng số đã lưu trên máy chủ` : undefined
+        }
+      >
+        {canCount && !phone && (
+          <Button variant="danger-line" onClick={askCancel}>
+            Hủy phiên…
           </Button>
+        )}
+        {canCount && phone && (
+          <ActionMenu label="Thao tác khác" items={[{ label: "Hủy phiên…", danger: true, onSelect: askCancel }]} />
         )}
         <Button
           variant="primary"
@@ -710,17 +650,17 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
         >
           Xem chênh lệch
         </Button>
-      </div>
+      </ActionBar>
       {dialog === "cancel" && (
         <Confirm
           title={`Hủy phiên ${st.code}?`}
+          tone="danger"
           onClose={() => {
             setDialog(null);
           }}
           footer={
             <>
               <Button
-                variant="secondary"
                 onClick={() => {
                   setDialog(null);
                 }}
@@ -729,7 +669,8 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
               </Button>
               <Button
                 variant="danger"
-                disabled={cancel.pending}
+                loading={cancel.pending}
+                loadingLabel="Đang hủy"
                 onClick={() => {
                   void cancel.run({ id: st.id, version: st.version }).then((r) => {
                     setDialog(null);
@@ -743,99 +684,300 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
             </>
           }
         >
-          <p>Số đã đếm của phiên này bỏ đi, Tồn không đổi.</p>
+          <p>{`Số đã đếm của ${String(scan.entries.length)} mã bỏ đi, Tồn không đổi.`}</p>
           <p className="small muted">Phiên đã hủy không mở lại được.</p>
         </Confirm>
+      )}
+    </>
+  );
+}
+
+type Scan = ReturnType<typeof useBarcodeScan>;
+
+/** Cột trái: ô quét to, hộp lỗi quét sai ngay dưới ô, mã vừa quét. */
+function ScanPanel({ scan, nameOf, canCount }: { scan: Scan; nameOf: NameOf; canCount: boolean }) {
+  const last = scan.last === null ? undefined : scan.entries.find((e) => e.variantId === scan.last?.variantId);
+  const lastName = last === undefined ? undefined : nameOf(last.variantId);
+  return (
+    <div className="stk-stack">
+      {canCount && (
+        <div className="stk-scanbox">
+          <label htmlFor="stocktake-scan">Quét barcode hoặc gõ mã</label>
+          <input
+            id="stocktake-scan"
+            className="stk-scan"
+            placeholder="Quét hoặc gõ SKU rồi Enter"
+            autoComplete="off"
+            autoCapitalize="characters"
+            enterKeyHint="done"
+            // Máy quét dạng bàn phím gõ vào ô đang có focus.
+            autoFocus
+            maxLength={100}
+            {...scan.input}
+          />
+        </div>
+      )}
+      {scan.notFound !== null && (
+        <Notice tone="err" title={`Không thấy mã ${scan.notFound}.`}>
+          Mã này không có trong danh mục. Kiểm lại tem, hoặc gõ SKU.
+        </Notice>
+      )}
+      {scan.lookupError !== null && <Notice tone="err" title={scan.lookupError} />}
+      {last !== undefined && scan.last !== null && (
+        <div className="stk-last">
+          <div className="stk-between">
+            <span className="small muted">{`Vừa quét · ${scan.last.code}`}</span>
+            <SaveState e={last} />
+          </div>
+          <div>
+            <span className="stk-nm bold">{lastName?.productName ?? TEXT_NO_NAME}</span>
+            <br />
+            <span className="small">
+              {lastName === undefined ? "" : `${lastName.color} · ${lastName.size} · ${lastName.sku}`}
+            </span>
+          </div>
+          <div className="stk-between">
+            <span className="stk-big">{last.counted}</span>
+            <Stepper
+              label="Số đếm"
+              value={last.counted}
+              onSet={(n) => {
+                scan.setCount(last.variantId, n);
+              }}
+              onAdd={(d) => {
+                scan.add(last.variantId, d);
+              }}
+            />
+          </div>
+          <p className="small muted">
+            Quét cùng mã thêm lần nữa để cộng 1. Gõ số vào ô để sửa. Số được lưu khi ngừng quét chưa tới 1 giây.
+          </p>
+        </div>
       )}
     </div>
   );
 }
 
-const KIND_CHIP = {
-  match: { text: "Không chỉnh", cls: "chip" },
-  over: { text: "Thừa", cls: "chip chip-line" },
-  under: { text: "Thiếu", cls: "chip chip-line" },
-  short_held: { text: "Thiếu so với phần giữ", cls: "chip chip-err" },
-} as const;
-
-function PreviewRow({ l, name }: { l: StocktakeLine; name: VariantName | undefined }) {
-  const chip = KIND_CHIP[lineKind(l)];
+/** Cột phải: danh sách đã đếm, mới quét lên đầu, có ô tìm chỉ lọc trên máy (S11). */
+function CountedList({ scan, nameOf, canCount }: { scan: Scan; nameOf: NameOf; canCount: boolean }) {
+  const [q, setQ] = useState("");
+  const [shown, setShown] = useState(SHOWN_STEP);
+  const all = scan.entries;
+  const hits = all.filter((e) => {
+    const n = nameOf(e.variantId);
+    return matchesQuery(q, [n?.sku, n?.productName, n?.color, n?.size]);
+  });
+  const rows = hits.slice(0, shown);
+  const rest = hits.length - rows.length;
   return (
-    <div className="line">
-      <div>
-        <span className="sku">{name?.sku ?? ""}</span>
-        <br />
-        <span className="nm clamp2">{name?.title ?? TEXT_NO_NAME}</span>
-        {l.delta === 0 && l.inTransit > 0 && (
-          <>
-            <span className="xs muted">{`Tồn ${String(l.onHand)}, đang giao ${String(l.inTransit)}`}</span>
-          </>
-        )}
-      </div>
-      <span className={chip.cls}>{chip.text}</span>
-      <div className="diff">
-        <span>
-          Trên kệ theo sổ<b>{l.expectedOnShelf}</b>
-        </span>
-        <span>
-          Đếm<b>{l.counted}</b>
-        </span>
-        <span className={l.delta === 0 ? "is-zero" : l.delta < 0 ? "is-neg" : undefined}>
-          Chênh<b>{signedDelta(l.delta)}</b>
-        </span>
-      </div>
+    <div className="stk-stack">
+      <h2>{`Đã đếm (${String(all.length)})`}</h2>
+      {all.length > 0 && (
+        <SearchField
+          label="Tìm trong đã đếm"
+          placeholder="Tìm theo mã hoặc tên"
+          onSearch={(v) => {
+            setQ(v);
+            setShown(SHOWN_STEP);
+          }}
+        />
+      )}
+      {all.length === 0 && <EmptyState title="Chưa đếm mã nào" text="Quét barcode đầu tiên để bắt đầu." />}
+      {all.length > 0 && hits.length === 0 && <p className="muted">{`Không có mã nào khớp "${q.trim()}".`}</p>}
+      {rows.length > 0 && (
+        <div className="stk-lines">
+          {rows.map((e) => {
+            const n = nameOf(e.variantId);
+            const sku = n?.sku ?? "";
+            return (
+              <div className="stk-line" key={e.variantId}>
+                <div className="stk-line-main">
+                  <span className="stk-sku">{sku}</span>
+                  <span className="stk-nm stk-clamp">{n?.title ?? TEXT_NO_NAME}</span>
+                  <SaveState e={e} />
+                </div>
+                {canCount ? (
+                  <Stepper
+                    label={`Số đếm ${sku}`}
+                    value={e.counted}
+                    onSet={(c) => {
+                      scan.setCount(e.variantId, c);
+                    }}
+                    onAdd={(d) => {
+                      scan.add(e.variantId, d);
+                    }}
+                  />
+                ) : (
+                  <span className="bold num">{e.counted}</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {rest > 0 && (
+        <div className="stk-more">
+          <span className="small muted">{`Mới quét lên đầu · ${String(rest)} mã nữa`}</span>
+          <Button
+            variant="text"
+            onClick={() => {
+              setShown((s) => s + SHOWN_STEP);
+            }}
+          >
+            Hiện thêm
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
 
-function Applied(p: {
-  st: Stocktake;
-  result: ApplyStocktakeResult | null;
-  nameOf: (variantId: string) => VariantName | undefined;
-}) {
+const KIND_CHIP: Record<LineKind, { text: string; tone: Tone }> = {
+  match: { text: "Không chỉnh", tone: "off" },
+  over: { text: "Thừa", tone: "current" },
+  under: { text: "Thiếu", tone: "new" },
+  short_held: { text: "Thiếu so với phần giữ", tone: "danger" },
+};
+
+function KindChip({ l }: { l: StocktakeLine }) {
+  const k = KIND_CHIP[lineKind(l)];
+  return <StatusChip tone={k.tone}>{k.text}</StatusChip>;
+}
+
+function LineName({ l, nameOf }: { l: StocktakeLine; nameOf: NameOf }) {
+  const n = nameOf(l.variantId);
+  return (
+    <div className="stk-cell">
+      <span className="stk-sku">{n?.sku ?? ""}</span>
+      <span className="stk-nm stk-clamp" title={n?.title}>
+        {n?.title ?? TEXT_NO_NAME}
+      </span>
+    </div>
+  );
+}
+
+const deltaCls = (d: number) => (d < 0 ? "bold num err-text" : "bold num");
+
+/** Bảng một dòng mỗi mã lệch (điện thoại: thẻ). */
+function DiffList({ rows, nameOf, phone }: { rows: readonly StocktakeLine[]; nameOf: NameOf; phone: boolean }) {
+  if (rows.length === 0) return null;
+  if (phone) {
+    return (
+      <div className="stk-lines">
+        {rows.map((l) => (
+          <div className="stk-card" key={l.variantId}>
+            <div className="stk-between">
+              <LineName l={l} nameOf={nameOf} />
+              <KindChip l={l} />
+            </div>
+            <dl className="stk-nums">
+              <div>
+                <dt>Tồn</dt>
+                <dd>{l.onHand}</dd>
+              </div>
+              <div>
+                <dt>Đang giao</dt>
+                <dd>{l.inTransit}</dd>
+              </div>
+              <div>
+                <dt>Trên kệ theo sổ</dt>
+                <dd>{l.expectedOnShelf}</dd>
+              </div>
+              <div>
+                <dt>Đếm</dt>
+                <dd>{l.counted}</dd>
+              </div>
+              <div>
+                <dt>Chênh</dt>
+                <dd className={deltaCls(l.delta)}>{signedDelta(l.delta)}</dd>
+              </div>
+            </dl>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  const columns: DataColumn<StocktakeLine>[] = [
+    { key: "sku", header: "Mã", cell: (l) => <LineName l={l} nameOf={nameOf} /> },
+    { key: "onHand", header: "Tồn", align: "right", cell: (l) => <span className="num">{l.onHand}</span> },
+    { key: "inTransit", header: "Đang giao", align: "right", cell: (l) => <span className="num">{l.inTransit}</span> },
+    {
+      key: "expected",
+      header: "Trên kệ theo sổ",
+      align: "right",
+      cell: (l) => <span className="num">{l.expectedOnShelf}</span>,
+    },
+    { key: "counted", header: "Đếm", align: "right", cell: (l) => <span className="num">{l.counted}</span> },
+    {
+      key: "delta",
+      header: "Chênh",
+      align: "right",
+      cell: (l) => <span className={deltaCls(l.delta)}>{signedDelta(l.delta)}</span>,
+    },
+    { key: "kind", header: "Kết quả", cell: (l) => <KindChip l={l} /> },
+  ];
+  return <DataTable caption="Mã lệch sổ" columns={columns} rows={rows} rowKey={(l) => l.variantId} />;
+}
+
+/** Mã khớp sổ gom một dòng gập (S12); mã khớp mà còn hàng đang giao vẫn ghi rõ "Tồn 10, đang giao 3" (KH05). */
+function MatchedFold({ lines, nameOf }: { lines: readonly StocktakeLine[]; nameOf: NameOf }) {
+  return (
+    <details className="stk-fold">
+      <summary>{`${String(lines.length)} mã khớp sổ · Không chỉnh`}</summary>
+      <div className="stk-lines">
+        {lines.map((l) => (
+          <div className="stk-line" key={l.variantId}>
+            <LineName l={l} nameOf={nameOf} />
+            <span className="small muted">
+              {l.inTransit > 0
+                ? `Tồn ${String(l.onHand)}, đang giao ${String(l.inTransit)}`
+                : `Đếm ${String(l.counted)}`}
+            </span>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function Applied(p: { st: Stocktake; result: ApplyStocktakeResult | null; nameOf: NameOf }) {
   const adjusted = p.result?.adjusted ?? p.st.lines.filter((l) => l.delta !== 0).length;
   const matched = p.st.lines.length - adjusted;
   const shortages = p.result?.shortages ?? [];
   return (
-    <div className="stack">
-      <div className="box box-ok">
-        <b className="ok-text">{`Đã áp dụng ${p.st.code}.`}</b>
-        {` ${String(adjusted)} mã đã chỉnh, ${String(matched)} mã khớp.`}
+    <div className="stk-stack">
+      <Notice tone="ok" title={`Đã áp dụng ${p.st.code}.`}>
+        {`${String(adjusted)} mã đã chỉnh, ${String(matched)} mã khớp.`}
         {p.st.appliedAt !== undefined && ` Áp dụng lúc ${shortTime(p.st.appliedAt)}.`}
-      </div>
+      </Notice>
       {shortages.length > 0 && (
-        <div className="box box-soft">
-          <b>{`Thiếu so với phần giữ (${String(shortages.length)})`}</b>
-          <div className="lines" style={{ marginTop: 8, borderTop: 0 }}>
+        <Notice tone="warn" title={`Thiếu so với phần giữ (${String(shortages.length)})`}>
+          <span className="stk-lines">
             {shortages.map((s) => {
               const n = p.nameOf(s.variantId);
               return (
-                <div className="line" key={s.variantId}>
-                  <div>
-                    <span className="sku">{n?.sku ?? ""}</span>
-                    <br />
-                    <span className="nm">{n?.title ?? TEXT_NO_NAME}</span>
+                <span className="stk-line" key={s.variantId}>
+                  <span className="stk-cell">
+                    <span className="stk-sku">{n?.sku ?? ""}</span>
+                    <span className="stk-nm">{n?.title ?? TEXT_NO_NAME}</span>
                     {s.orders.length > 0 && (
-                      <>
-                        <br />
-                        <span className="small">
-                          {`Đơn đang giữ: ${s.orders.map((o) => `${o.orderCode} (${String(o.quantity)})`).join(", ")}`}
-                        </span>
-                      </>
+                      <span className="small">
+                        {`Đơn đang giữ: ${s.orders.map((o) => `${o.orderCode} (${String(o.quantity)})`).join(", ")}`}
+                      </span>
                     )}
-                  </div>
+                  </span>
                   <span className="bold err-text num">{signedDelta(s.available)}</span>
-                </div>
+                </span>
               );
             })}
-          </div>
-          <p className="small" style={{ marginTop: 8 }}>
+          </span>
+          <span className="small stk-block">
             Đã gửi một cảnh báo thường (chỉ ghi mã phiên và số mã thiếu). Hãng lấy hàng của các đơn đang giữ sẽ bị chặn
             tới khi điều chỉnh tồn, đổi kho hoặc hủy đơn.
-          </p>
-        </div>
+          </span>
+        </Notice>
       )}
-      <div className="row">
+      <div className="stk-back">
         <Button variant="secondary" to="/kho/ton">
           Xem ở Tồn kho
         </Button>
