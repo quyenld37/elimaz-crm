@@ -544,7 +544,7 @@ function Editor({ initial, reload }: { initial: StockDocument; reload: () => Pro
       <BackLink />
       <div className="card">
         <div className="row-between">
-          <div>
+          <div className="doc-head-t wrap-any">
             <h2>{`${KIND_TITLE[doc.kind]} ${doc.code}`}</h2>
             <p className="small muted">{sub}</p>
           </div>
@@ -566,7 +566,9 @@ function Editor({ initial, reload }: { initial: StockDocument; reload: () => Pro
           </div>
           <div className="field">
             <dt className="label">Kho</dt>
-            <dd style={{ margin: 0 }}>{whName}</dd>
+            <dd style={{ margin: 0 }} className="wrap-any">
+              {whName}
+            </dd>
           </div>
           {doc.note !== "" && (
             <div className="field">
@@ -830,6 +832,7 @@ function LinesEditor(p: {
         <input
           className={err !== null ? "input is-err" : "input"}
           inputMode="numeric"
+          placeholder="VD: 5"
           aria-label="Số lượng"
           value={l.qty}
           onChange={(e) => {

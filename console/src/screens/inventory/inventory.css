@@ -263,7 +263,7 @@
     font-size: 13px;
   }
   .doc-cards .ui-dt td:nth-child(1) {
-    font-size: 15px;
+    font-size: 16px;
   }
   .doc-cards .ui-dt td:nth-child(5) {
     grid-column: 2;
@@ -275,4 +275,15 @@
     grid-column: 1 / -1;
     color: var(--muted);
   }
+}
+
+/* Tên kho, nhà cung cấp dài không dấu cách: ô của lưới thông tin được co lại, chữ xuống dòng (wrap-any). */
+dl.grid-f > .field {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Đầu phiếu: mã, tên kho dài không dấu cách xuống dòng, cột chữ co lại cạnh chip trạng thái. */
+.doc-head-t {
+  min-width: 0;
 }

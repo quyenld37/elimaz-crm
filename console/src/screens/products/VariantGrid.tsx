@@ -62,8 +62,8 @@ function OptionEditor({
       <span>{kind === "color" ? "Màu" : "Size"}</span>
       <div className="opt-row">
         {list.map((v) => (
-          <span className="tag" key={v}>
-            {v}
+          <span className="tag" key={v} title={v}>
+            <span className="tag-t">{v}</span>
             {!readOnly && canRemoveOption(draft, kind, v) && (
               <button
                 type="button"
@@ -314,7 +314,12 @@ export function VariantGrid({ draft, errors, readOnly, busy = false, onChange }:
       cell: (r) => <OrderCell name={nameOf(r)} readOnly={readOnly} o={orderFor(r)} />,
     },
     { key: "name", header: "Biến thể", cell: (r) => <span className="v-name">{nameOf(r)}</span> },
-    { key: "sku", header: "SKU *", width: "190px", cell: (r) => field(r, "SKU", "sku") },
+    {
+      key: "sku",
+      header: "SKU *",
+      width: "190px",
+      cell: (r) => field(r, "SKU", "sku", { placeholder: "VD: DAM0123-DO-S" }),
+    },
     {
       key: "barcode",
       header: "Barcode",
@@ -322,10 +327,15 @@ export function VariantGrid({ draft, errors, readOnly, busy = false, onChange }:
       cell: (r) =>
         field(r, "Barcode", "barcode", {
           numeric: true,
-          placeholder: r.id === undefined ? "Tự sinh khi lưu" : undefined,
+          placeholder: r.id === undefined ? "Tự sinh khi lưu" : "VD: 8934567890123",
         }),
     },
-    { key: "price", header: "Giá bán *", width: "140px", cell: (r) => field(r, "Giá bán", "price", { numeric: true }) },
+    {
+      key: "price",
+      header: "Giá bán *",
+      width: "140px",
+      cell: (r) => field(r, "Giá bán", "price", { numeric: true, placeholder: "VD: 450000" }),
+    },
     {
       key: "cost",
       header: "Giá nhập",

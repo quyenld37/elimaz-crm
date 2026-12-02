@@ -66,6 +66,7 @@ import {
   type ListView,
   type QuickKey,
 } from "./productRules";
+import { warehouseSearchHint } from "../inventory/WarehouseSelect";
 import { ProductsExportButton } from "../reports/ProductsExportButton";
 import { useReportAccess } from "../reports/reportAccess";
 import "./products.css";
@@ -326,6 +327,7 @@ export function ProductList() {
             {warehouses.length > 0 && (
               <Select
                 label="Kho tính có thể bán"
+                placeholder={warehouseSearchHint(warehouses.length)}
                 value={filters.warehouseId}
                 options={warehouses.map((w) => ({ value: w.id, label: w.label }))}
                 onChange={(v) => {
