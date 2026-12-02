@@ -77,3 +77,16 @@
   text-decoration: none;
   min-width: 0;
 }
+
+/* Lưới một cột mặc định rộng bằng nội dung dài nhất (tên danh mục 120 ký tự không dấu cách): ép về minmax(0,1fr)
+   và cho chữ xuống dòng trong khung, không đẩy trang rộng ra (check-ui 03/12). */
+.wc .stack,
+.wc .stack-sm,
+.wc .res {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.wc .res,
+.wc .stack-sm {
+  overflow-wrap: anywhere;
+}

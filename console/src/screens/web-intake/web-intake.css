@@ -1,0 +1,10 @@
+/* Màn Nhận đơn web: thẻ trạng thái là lưới một cột; lý do tạm dừng dài không dấu cách phải xuống dòng trong thẻ,
+   không đẩy trang rộng ra (check-ui 03/12). Chỉ dùng biến có sẵn. */
+.wi {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wi .row-between > * {
+  min-width: 0;
+}

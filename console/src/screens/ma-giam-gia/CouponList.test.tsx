@@ -234,6 +234,19 @@ function fillTerms(dlg: HTMLElement) {
 }
 
 describe("Tạo mã", () => {
+  it("mọi ô số có chữ gợi ý ví dụ thật (check-ui 03/12)", async () => {
+    const dlg = await openCreate();
+    for (const [label, ph] of [
+      ["Giảm (%)", "Ví dụ: 10"],
+      ["Giảm tối đa (đồng)", "Ví dụ: 100.000"],
+      ["Đơn tối thiểu (đồng)", "Ví dụ: 300.000"],
+      ["Tổng lượt (để trống: không giới hạn)", "Ví dụ: 100"],
+      ["Lượt mỗi khách", "Ví dụ: 1"],
+    ] as const) {
+      expect(field(dlg, label).getAttribute("placeholder")).toBe(ph);
+    }
+  });
+
   it("nhập 10% → gửi value 1000 (phần vạn); tiền theo đồng; kênh đã chọn; xong mở chi tiết", async () => {
     const dlg = await openCreate();
     type(field(dlg, "Mã"), "TET2027");

@@ -18,6 +18,19 @@
 .wlk .stack {
   min-width: 0;
 }
+/* Lưới một cột mặc định rộng bằng nội dung dài nhất (tên 120 ký tự không dấu cách): ép về minmax(0,1fr). */
+.wlk .stack,
+.wlk .stack-sm,
+.wlk .fs,
+.wlk .step,
+.wlk .olist {
+  grid-template-columns: minmax(0, 1fr);
+}
+.wlk .stack-sm,
+.wlk .card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .wlk .olist {
   display: grid;
   border: 1px solid var(--rule);

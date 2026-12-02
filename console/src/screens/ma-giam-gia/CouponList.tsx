@@ -53,7 +53,7 @@ function columns(
       header: "Mã",
       cell: (c) => (
         <div className="c-code">
-          <Link className="bold num" to={`/ma-giam-gia/${c.id}`}>
+          <Link className="bold num" title={c.code} to={`/ma-giam-gia/${c.id}`}>
             {c.code}
           </Link>
           <span className="small muted ellip">

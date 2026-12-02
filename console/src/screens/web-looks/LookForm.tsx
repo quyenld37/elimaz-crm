@@ -276,6 +276,7 @@ export function LookForm(p: LookFormProps) {
             label="Câu mở đầu"
             value={look.headline ?? ""}
             max={HEADLINE_MAX}
+            placeholder="Ví dụ: Mặc gì cho ngày đi làm?"
             hint={`trống thì "Mặc gì cho ${name}?"`}
             onChange={(v) => {
               set({ headline: v });
@@ -285,6 +286,7 @@ export function LookForm(p: LookFormProps) {
             label="Câu chuyện"
             value={look.story ?? ""}
             max={STORY_MAX}
+            placeholder="Ví dụ: Đầm suông mát, mặc từ sáng tới chiều vẫn gọn."
             hint="trống thì không hiện"
             area
             onChange={(v) => {
@@ -302,6 +304,7 @@ export function LookForm(p: LookFormProps) {
                 type="number"
                 inputMode="numeric"
                 aria-label="Người mẫu cao (cm)"
+                placeholder="Ví dụ: 165"
                 value={height === undefined || height === 0 ? "" : String(height)}
                 onChange={(e) => {
                   const v = Number.parseInt(e.target.value, 10);
@@ -315,6 +318,7 @@ export function LookForm(p: LookFormProps) {
               <input
                 className="input"
                 aria-label="Đang mặc size"
+                placeholder="Ví dụ: M"
                 value={look.modelSize ?? ""}
                 maxLength={SIZE_MAX}
                 onChange={(e) => {

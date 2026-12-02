@@ -13,6 +13,7 @@ import { fullTime } from "../../app/time";
 import { Banner, Button, Dialog, useConflict } from "../../ui";
 import { usePerms } from "../don/orderData";
 import "../don/don.css";
+import "./web-intake.css";
 
 export const INTAKE_KEY = queryKey("order.web_intake", "state");
 export const MAX_REASON = 300;
@@ -172,7 +173,7 @@ function StateCard({
   );
   const when = w.changedAt === undefined ? "" : fullTime(w.changedAt);
   return (
-    <section className="card stack-sm" style={{ maxWidth: 760 }}>
+    <section className="card stack-sm wi" style={{ maxWidth: 760 }}>
       <div className="row-between">
         <h2>{w.paused ? "Website đang tạm dừng nhận đơn mới" : "Website đang nhận đơn"}</h2>
         <span className={w.paused ? "chip chip-err" : "chip chip-ok"}>

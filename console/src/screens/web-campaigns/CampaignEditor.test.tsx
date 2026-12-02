@@ -47,6 +47,12 @@ async function openNew() {
   return screen.findByRole("heading", { name: "Tạo chiến dịch", level: 1 });
 }
 
+it("ô tên và phần trăm có chữ gợi ý ví dụ thật (check-ui 03/12)", async () => {
+  await openNew();
+  expect(field("Tên chiến dịch *").getAttribute("placeholder")).toBe("Ví dụ: Thu đông giảm 15%");
+  expect(field("Phần trăm giảm *").getAttribute("placeholder")).toBe("Ví dụ: 15");
+});
+
 function fillNew() {
   type(field("Tên chiến dịch *"), "Bộ sưu tập Tết 2027");
   type(field("Phần trăm giảm *"), "10");

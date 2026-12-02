@@ -8,8 +8,15 @@
 }
 .webcar .wc-cols {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-md);
   align-items: start;
+}
+/* Cột lưới mặc định là auto = rộng bằng nội dung dài nhất (tên tài khoản 120 ký tự): ép về minmax(0,1fr) để chữ xuống dòng. */
+.webcar .stack,
+.webcar .stack-sm,
+.webcar .olist {
+  grid-template-columns: minmax(0, 1fr);
 }
 @media (min-width: 960px) {
   .webcar .wc-cols {
@@ -18,6 +25,7 @@
 }
 .webcar .olist {
   display: grid;
+  min-width: 0;
   gap: 0;
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
@@ -38,15 +46,18 @@
   color: var(--muted);
 }
 .webcar .oitem .grow {
-  min-width: 200px;
+  min-width: min(200px, 100%);
+  flex: 1 1 200px;
 }
 .webcar .ord {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
+  min-width: 24px;
   height: 24px;
-  border-radius: 50%;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: var(--r-card);
   border: 1px solid var(--edge);
   font-size: 12px;
   font-weight: 700;
@@ -72,6 +83,7 @@
   cursor: not-allowed;
 }
 .webcar fieldset {
+  min-width: 0;
   border: 0;
   padding: 0;
   margin: 0;
@@ -85,4 +97,12 @@
 }
 .webcar .box {
   margin-top: var(--space-md);
+}
+/* Tên tài khoản, tên hãng dài không dấu cách: xuống dòng trong khung, không đẩy trang rộng ra. */
+.webcar .oitem,
+.webcar .check,
+.webcar .small,
+.webcar .hint {
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
