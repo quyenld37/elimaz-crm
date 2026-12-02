@@ -5,7 +5,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef, useState } from "react";
 import type { LiveComment } from "../../api";
-import { Button } from "../../ui";
+import { Button, EmptyState, Notice, StatusChip } from "../../ui";
 import { clockTime, unseenCount } from "./liveRules";
 import type { LiveFilters } from "./useLiveComments";
 
@@ -21,6 +21,8 @@ export interface LiveCommentListProps {
   onFilters: (f: LiveFilters) => void;
   selectedId: string | null;
   onSelect: (c: LiveComment) => void;
+  /** Tổng comment của phiên (receivedCount) để hiện "khớp lọc / tổng" khi đang lọc. */
+  total?: number;
 }
 
 function Row({ c, current, onSelect }: { c: LiveComment; current: boolean; onSelect: (c: LiveComment) => void }) {
@@ -41,21 +43,29 @@ function Row({ c, current, onSelect }: { c: LiveComment; current: boolean; onSel
       <span className="lc-t">{clockTime(c.sentAt)}</span>
       <span className="lc-x">{c.text}</span>
       <span className="lc-m">
-        {c.hasPhone && <span className="chip">Có SĐT</span>}
-        {c.isHidden && <span className="chip">Đã ẩn trên Page</span>}
+        {c.hasPhone && <StatusChip tone="current">Có SĐT</StatusChip>}
+        {c.isHidden && <StatusChip tone="off">Đã ẩn trên Page</StatusChip>}
         {c.claim !== undefined ? (
-          <span className="chip chip-ok">{`Đã lên đơn ${c.claim.orderCode} · ${c.claim.by.name}`}</span>
+          <StatusChip tone="success">{`Đã lên đơn ${c.claim.orderCode} · ${c.claim.by.name}`}</StatusChip>
         ) : (
-          c.customerHasOpenDraft && <span className="chip chip-line">Khách đã có đơn nháp</span>
+          c.customerHasOpenDraft && <StatusChip tone="new">Khách đã có đơn nháp</StatusChip>
         )}
-        {c.privateReply.state !== "none" && <span className="chip chip-line">Đã nhắn riêng</span>}
+        {c.privateReply.state !== "none" && <StatusChip tone="off">Đã nhắn riêng</StatusChip>}
         {current && <span className="xs muted">Đang mở khung chốt</span>}
       </span>
     </button>
   );
 }
 
-export function LiveCommentList({ items, status, filters, onFilters, selectedId, onSelect }: LiveCommentListProps) {
+export function LiveCommentList({
+  items,
+  status,
+  filters,
+  onFilters,
+  selectedId,
+  onSelect,
+  total,
+}: LiveCommentListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   // Số comment lúc người dùng rời cuối danh sách; null = đang ở cuối (comment mới tự hiện).
   const [away, setAway] = useState<number | null>(null);
@@ -104,7 +114,7 @@ export function LiveCommentList({ items, status, filters, onFilters, selectedId,
             onFilters({ ...filters, phoneOnly: !filters.phoneOnly });
           }}
         >
-          Chỉ comment có SĐT
+          {filters.phoneOnly ? "✓ Chỉ comment có SĐT" : "Chỉ comment có SĐT"}
         </button>
         <button
           type="button"
@@ -114,23 +124,32 @@ export function LiveCommentList({ items, status, filters, onFilters, selectedId,
             onFilters({ ...filters, unhandledOnly: !filters.unhandledOnly });
           }}
         >
-          Chưa xử lý
+          {filters.unhandledOnly ? "✓ Chưa xử lý" : "Chưa xử lý"}
         </button>
         <span className="grow" />
-        <span className="small muted num">{`${items.length.toLocaleString("vi-VN")} comment`}</span>
+        <span className="small muted num">
+          {(filters.phoneOnly || filters.unhandledOnly) && total !== undefined && total >= items.length
+            ? `${items.length.toLocaleString("vi-VN")} / ${total.toLocaleString("vi-VN")} comment khớp lọc`
+            : `${items.length.toLocaleString("vi-VN")} comment`}
+        </span>
       </div>
-      {unseen > 0 && (
-        <div className="newbar">
-          <Button onClick={toEnd}>{`↓ ${unseen.toLocaleString("vi-VN")} comment mới`}</Button>
-        </div>
-      )}
-      {status === "error" && <p className="box box-err small lc-note">Chưa tải được comment. Đang thử lại.</p>}
+      {status === "error" && <Notice tone="err">Chưa tải được comment. Đang thử lại.</Notice>}
       {status === "pending" && <p className="small muted lc-note">Đang tải comment…</p>}
-      {status === "success" && items.length === 0 && (
-        <p className="small muted lc-note">
-          {filters.phoneOnly || filters.unhandledOnly ? "Không có comment khớp bộ lọc." : "Chưa có comment nào."}
-        </p>
-      )}
+      {status === "success" &&
+        items.length === 0 &&
+        (filters.phoneOnly || filters.unhandledOnly ? (
+          <EmptyState
+            title="Không có comment khớp bộ lọc."
+            action={{
+              label: "Bỏ lọc",
+              onClick: () => {
+                onFilters({ phoneOnly: false, unhandledOnly: false });
+              },
+            }}
+          />
+        ) : (
+          <EmptyState title="Chưa có comment nào" text="Comment mới hiện ngay khi khách gõ." />
+        ))}
       <div className="lclist" ref={scrollRef} onScroll={onScroll} data-testid="lclist">
         <div className="lc-body" style={{ height: v.getTotalSize() }}>
           {rows.map((r) => {
@@ -150,6 +169,11 @@ export function LiveCommentList({ items, status, filters, onFilters, selectedId,
           })}
         </div>
       </div>
+      {unseen > 0 && (
+        <div className="newbar">
+          <Button variant="primary" onClick={toEnd}>{`↓ ${unseen.toLocaleString("vi-VN")} comment mới`}</Button>
+        </div>
+      )}
     </section>
   );
 }

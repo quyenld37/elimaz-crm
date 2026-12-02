@@ -86,39 +86,41 @@
   background: var(--soft);
 }
 
-/* Chọn phiên */
-.live-page .sess {
+/* Thanh trên của màn: tên màn, ô phiên (L1), nút ⋯ (L4), nút Đã chốt có số đỏ (L2) */
+.live-page .live-head {
   display: flex;
+  align-items: flex-end;
   gap: var(--space-sm);
   flex-wrap: wrap;
-  justify-content: inherit;
 }
-.live-page .sess-a {
-  display: grid;
-  gap: 0;
-  padding: 6px 12px;
-  min-height: var(--field);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-box);
-  background: var(--paper);
-  color: var(--ink);
-  text-decoration: none;
+.live-page .live-head h1 {
+  margin-right: var(--space-sm);
+}
+.live-page .sess-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-sm);
+  flex: 1 1 320px;
   min-width: 0;
-  max-width: 100%;
 }
-.live-page .sess-a[aria-current="true"] {
-  border-color: var(--ink);
-  box-shadow: inset 0 -2px 0 var(--buy);
+.live-page .sess-bar > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 560px;
 }
-.live-page .sess-a .ellip {
-  max-width: 280px;
+.live-page .live-count {
+  margin-left: var(--space-sm);
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-box);
+  background: var(--error);
+  color: var(--paper);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 @media (max-width: 759px) {
-  .live-page .sess-a {
-    flex: 1 1 100%;
-  }
-  .live-page .sess-a .ellip {
-    max-width: 100%;
+  .live-page .sess-bar {
+    flex-basis: 100%;
   }
 }
 
@@ -221,7 +223,7 @@
   display: flex;
   justify-content: center;
   padding: 6px;
-  border-bottom: 1px solid var(--rule);
+  border-top: 1px solid var(--rule);
 }
 
 /* Món trong khung chốt, kết quả nhắc */

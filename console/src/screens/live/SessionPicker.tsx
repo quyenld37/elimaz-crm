@@ -3,11 +3,11 @@
 // trên Page). Phiên lấy từ listLiveSessions (since = đầu ngày giờ Việt Nam).
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
-import { startLiveSessionManually, type ChannelAccount, type LiveSession } from "../../api";
+import { useNavigate } from "react-router";
+import { endLiveSessionManually, startLiveSessionManually, type ChannelAccount, type LiveSession } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, Dialog } from "../../ui";
+import { ActionMenu, Button, Dialog, Notice, Select, confirm, type ActionMenuItem } from "../../ui";
 import { hourMinute, sessionTitle } from "./liveRules";
 
 /** Khóa truy vấn danh sách phiên (không có chủ đề realtime riêng: resync 20 s tải lại). */
@@ -20,6 +20,7 @@ export interface SessionPickerProps {
   /** Page người dùng thêm phiên được (có live.operate). */
   pages: readonly ChannelAccount[];
   canStart: boolean;
+  onPick: (sessionId: string) => void;
 }
 
 export function sessionWhen(s: LiveSession): string {
@@ -27,38 +28,50 @@ export function sessionWhen(s: LiveSession): string {
   return s.endedAt === undefined ? hourMinute(s.startedAt) : `${hourMinute(s.startedAt)}–${hourMinute(s.endedAt)}`;
 }
 
-export function SessionPicker({ sessions, selectedId, pageName, pages, canStart }: SessionPickerProps) {
+export function SessionPicker({ sessions, selectedId, pageName, pages, canStart, onPick }: SessionPickerProps) {
   const [adding, setAdding] = useState(false);
+  const qc = useQueryClient();
+  const selected = sessions.find((x) => x.id === selectedId);
+  const end = useWriteAction((key, id: string) =>
+    unwrap(endLiveSessionManually({ path: { id }, headers: { "Idempotency-Key": key } })),
+  );
+  const endSession = async (target: LiveSession) => {
+    const ok = await confirm({
+      title: `Kết thúc theo dõi "${sessionTitle(target)}"?`,
+      body: "CRM ngừng nhận comment mới của phiên này. Comment, đơn nháp đã có vẫn giữ. Dùng khi Page đã tắt live mà CRM chưa tự nhận ra.",
+      confirmLabel: "Kết thúc theo dõi",
+      cancelLabel: "Không",
+    });
+    if (!ok) return;
+    const r = await end.run(target.id);
+    if (r.ok) void qc.invalidateQueries({ queryKey: [SESSIONS_KEY] });
+  };
+  const items: ActionMenuItem[] = [
+    {
+      label: "Thêm phiên bằng link video",
+      onSelect: () => {
+        setAdding(true);
+      },
+    },
+    ...(selected?.status === "live"
+      ? [{ label: "Kết thúc theo dõi phiên…", onSelect: () => void endSession(selected), danger: true }]
+      : []),
+  ];
   return (
-    <nav className="sess" aria-label="Phiên live">
-      {sessions.map((s) => (
-        <Link
-          key={s.id}
-          className="sess-a"
-          to={`/live/${s.id}`}
-          aria-current={s.id === selectedId ? "true" : undefined}
-        >
-          <span className="row" style={{ gap: 6 }}>
-            {s.status === "live" ? (
-              <span className="chip chip-err">Đang live</span>
-            ) : (
-              <span className="chip">Đã kết thúc</span>
-            )}
-            <b className="ellip">{sessionTitle(s)}</b>
-          </span>
-          <span className="xs muted">{`${pageName(s.pageId)} · ${sessionWhen(s)}`}</span>
-        </Link>
-      ))}
-      {canStart && (
-        <Button
-          variant="text"
-          onClick={() => {
-            setAdding(true);
-          }}
-        >
-          + Thêm phiên bằng link video
-        </Button>
-      )}
+    <div className="sess-bar">
+      <Select
+        label="Phiên"
+        value={selectedId ?? ""}
+        placeholder="Chọn phiên"
+        options={sessions.map((x) => ({
+          value: x.id,
+          label: `${x.status === "live" ? "Đang live" : "Đã kết thúc"} · ${sessionTitle(x)}`,
+          meta: `${pageName(x.pageId)} · ${sessionWhen(x)}`,
+        }))}
+        onChange={onPick}
+      />
+      {canStart && <ActionMenu label="Thao tác phiên" items={items} disabled={end.pending} />}
+      {end.message !== null && <Notice tone="err">{end.message}</Notice>}
       {adding && (
         <AddSessionDialog
           pages={pages}
@@ -67,7 +80,7 @@ export function SessionPicker({ sessions, selectedId, pageName, pages, canStart 
           }}
         />
       )}
-    </nav>
+    </div>
   );
 }
 

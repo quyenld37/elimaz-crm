@@ -371,3 +371,69 @@
 .pg-why {
   color: var(--ink);
 }
+
+/* L9, L10: ô chọn Page; danh sách khối bên trái, khung sửa một khối bên phải. */
+.chat-set .page-pick {
+  max-width: 420px;
+  margin-top: var(--space-md);
+}
+.chat-set .set-split {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: start;
+}
+@media (max-width: 759px) {
+  .chat-set .set-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.chat-set .set-list {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.chat-set .set-item {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+}
+.chat-set .set-item[aria-current="true"] {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+.chat-set .set-item .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-set .set-edit {
+  min-width: 0;
+}
+.chat-set .set-edit[hidden],
+.chat-set .set-edit [hidden] {
+  display: none;
+}
+/* L13: bảng mẫu bên trái, khung sửa bên phải; thanh Lưu dính đáy khung sửa. */
+.chat-set .set-split.set-split-tpl {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 440px);
+}
+@media (max-width: 759px) {
+  .chat-set .set-split.set-split-tpl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.chat-set .set-edit .card-f {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+  padding-top: var(--space-sm);
+}

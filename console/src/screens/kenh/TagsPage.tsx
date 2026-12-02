@@ -11,13 +11,14 @@ import {
   type ConversationTagList,
   type UpdateConversationTagRequest,
 } from "../../api";
-import { ApiError, errorMessage, unwrap } from "../../app/errors";
+import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { TAGS_KEY, useMe, useTags } from "./kenhData";
 import { TAG_COLORS, TAG_NAME_MAX, charCount, hasAll, sameName, tagClass } from "./kenhRules";
 import { SettingsShell } from "./PageSettingsPage";
-import { Block, DeleteDialog, useBlock } from "./settingsKit";
-import { Button } from "../../ui";
+import { DeleteDialog, useBlock } from "./settingsKit";
+import { RefusalBox } from "../staff/staffData";
+import { Button, DataTable, FormDialog, Notice } from "../../ui";
 
 const EMPTY: ConversationTag = { id: "", name: "", color: "soft", sort: 0, version: 0 };
 
@@ -86,32 +87,14 @@ function TagEditor({ tag, all, canEdit, onDone }: EditorProps) {
 
   return (
     <>
-      <Block
+      <FormDialog
+        open
+        onClose={onDone}
         title={b.base.id === "" ? "Nhãn mới" : `Sửa nhãn ${b.base.name}`}
+        submitLabel="Lưu nhãn"
+        busy={write.pending}
         dirty={b.dirty}
-        canEdit={canEdit}
-        pending={write.pending}
-        error={write.error}
-        message={write.message}
-        fieldError={write.error instanceof ApiError && write.error.code === "already_exists"}
-        saveLabel="Lưu nhãn"
-        onReload={() => void reload()}
-        onSave={() => void onSave()}
-        extra={
-          <>
-            {b.base.id !== "" && canEdit && (
-              <Button
-                variant="danger-line"
-                onClick={() => {
-                  setAskDelete(true);
-                }}
-              >
-                Xóa nhãn
-              </Button>
-            )}
-            <Button onClick={onDone}>Hủy</Button>
-          </>
-        }
+        onSubmit={() => void onSave()}
       >
         <label className="field">
           <span>Tên nhãn</span>
@@ -144,7 +127,22 @@ function TagEditor({ tag, all, canEdit, onDone }: EditorProps) {
           ))}
         </div>
         <p className="hint">Nhãn dùng chung cả shop. Xóa nhãn thì gỡ khỏi mọi hội thoại.</p>
-      </Block>
+        {write.error !== null && !(write.error instanceof ApiError && write.error.code === "already_exists") && (
+          <RefusalBox error={write.error} message={write.message} onReload={() => void reload()} />
+        )}
+        {b.base.id !== "" && canEdit && (
+          <div>
+            <Button
+              variant="danger-line"
+              onClick={() => {
+                setAskDelete(true);
+              }}
+            >
+              Xóa nhãn
+            </Button>
+          </div>
+        )}
+      </FormDialog>
       {askDelete && (
         <DeleteDialog
           title={`Xóa nhãn ${b.base.name}?`}
@@ -189,33 +187,43 @@ export function TagsPage() {
             )}
           </div>
           {!canEdit && me.data !== undefined && (
-            <div className="box box-info small">
-              <b>Bạn chỉ xem được nhãn.</b> Sửa cần quyền "Cài đặt hộp chat" cho cả shop.
-            </div>
+            <Notice tone="info" title="Bạn chỉ xem được nhãn.">
+              Sửa cần quyền "Cài đặt hộp chat" cho cả shop.
+            </Notice>
           )}
-          {tags.isError && <div className="box box-err small">{errorMessage(tags.error)}</div>}
-          {tags.data !== undefined && items.length === 0 && <p className="muted">Chưa có nhãn nào.</p>}
-          <div className="lbs">
-            {items.map((t) =>
-              canEdit ? (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`lb lb-btn ${tagClass(t.color)}`}
-                  aria-label={`Sửa nhãn ${t.name}`}
-                  onClick={() => {
-                    setEditing(t);
-                  }}
-                >
-                  {t.name}
-                </button>
-              ) : (
-                <span key={t.id} className={`lb ${tagClass(t.color)}`}>
-                  {t.name}
-                </span>
-              ),
-            )}
-          </div>
+          <DataTable
+            caption="Nhãn hội thoại"
+            rows={tags.data === undefined ? undefined : items}
+            rowKey={(t) => t.id}
+            loading={tags.isPending}
+            error={tags.isError ? tags.error : undefined}
+            onRetry={() => void tags.refetch()}
+            empty={{ title: "Chưa có nhãn nào." }}
+            columns={[
+              {
+                key: "name",
+                header: "Nhãn",
+                cell: (t) => <span className={`lb ${tagClass(t.color)}`}>{t.name}</span>,
+              },
+              {
+                key: "act",
+                header: "",
+                align: "right",
+                cell: (t) =>
+                  canEdit ? (
+                    <Button
+                      variant="text"
+                      aria-label={`Sửa nhãn ${t.name}`}
+                      onClick={() => {
+                        setEditing(t);
+                      }}
+                    >
+                      Sửa
+                    </Button>
+                  ) : null,
+              },
+            ]}
+          />
         </section>
         {editing !== null && (
           <TagEditor
