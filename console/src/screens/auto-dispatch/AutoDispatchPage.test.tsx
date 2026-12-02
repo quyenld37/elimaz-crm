@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // Màn Tự gửi hãng (Task 580): giá trị mặc định (TẮT, chạy bóng), ô sai khoảng khóa nút lưu, thân PUT đúng (tỷ lệ theo
 // %, giờ chốt), khóa ô "chạy thử bóng" khi thiếu quyền Chủ, 409 tải lại, nhật ký đổi cài đặt (mô tả tiếng Việt, xem thêm).
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AutoDispatchChange } from "../../api";
+import { DialogHost, clearDialogs } from "../../ui";
 import { OWNER, grantsOf, installFake, renderAt, type Fake } from "./autoDispatchTestkit";
 
 let fake: Fake;
@@ -11,6 +12,7 @@ beforeEach(() => {
   fake = installFake();
 });
 afterEach(() => {
+  clearDialogs();
   cleanup();
 });
 
@@ -26,6 +28,45 @@ const firstWrite = async () => {
 const input = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 
 describe("tự gửi hãng", () => {
+  it("G7: ba thẻ Cài đặt / Báo cáo chạy bóng (chỉ khi đang bóng) / Nhật ký; chuyển thẻ không mất thay đổi chưa lưu", async () => {
+    renderAt("/settings/auto-dispatch");
+    await screen.findByText("Tự gửi đang tắt.");
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "Cài đặt",
+      "Báo cáo chạy bóng",
+      "Nhật ký đổi cài đặt",
+    ]);
+    fireEvent.change(input("Giữ đơn trước khi tự gửi (phút)"), { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Nhật ký đổi cài đặt" }));
+    await screen.findByText("Chưa có lần đổi nào.");
+    fireEvent.click(screen.getByRole("tab", { name: "Cài đặt" }));
+    expect(input("Giữ đơn trước khi tự gửi (phút)").value).toBe("50");
+  });
+
+  it("G8: lưu khi đã tắt chạy bóng của cài đặt đang lưu thì hỏi 'Bắt đầu gửi thật?' trước; Quay lại không lưu", async () => {
+    fake.grants = grantsOf(...OWNER);
+    render(<DialogHost />); // hộp xác nhận do khung dựng ở app thật
+    renderAt("/settings/auto-dispatch");
+    await screen.findByText("Tự gửi đang tắt.");
+    fireEvent.click(screen.getByLabelText(/^Tự gửi toàn shop/));
+    fireEvent.click(screen.getByLabelText(/Chạy thử bóng/));
+    fireEvent.click(saveBtn());
+    const dlg = await screen.findByRole("alertdialog", { name: "Bắt đầu gửi thật?" });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Quay lại" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog", { name: "Bắt đầu gửi thật?" })).toBeNull();
+    });
+    expect(fake.writes).toHaveLength(0);
+    fireEvent.click(saveBtn());
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog", { name: "Bắt đầu gửi thật?" })).getByRole("button", {
+        name: "Lưu và gửi thật",
+      }),
+    );
+    const w = await firstWrite();
+    expect(w.body).toMatchObject({ enabled: true, shadow: false });
+  });
+
   it("mặc định: tắt, giá trị đang lưu, nút lưu khóa", async () => {
     renderAt("/settings/auto-dispatch");
     await screen.findByText("Tự gửi đang tắt.");
@@ -143,6 +184,7 @@ describe("tự gửi hãng", () => {
       row(1, [{ field: "holdMinutes", old: "45", new: "40" }]),
     ];
     renderAt("/settings/auto-dispatch");
+    fireEvent.click(await screen.findByRole("tab", { name: "Nhật ký đổi cài đặt" }));
     expect(await screen.findByText("Luật D1 — Tiền thu hộ trên: 1.500.000 đ → 2.000.000 đ")).toBeTruthy();
     expect(screen.getByText("Giờ chốt: tắt → 14:00")).toBeTruthy();
     expect(screen.getByText("Tự gửi toàn shop: tắt → bật")).toBeTruthy();

@@ -6,7 +6,7 @@
 // lấy từ getWebCarrierSettings. Mục menu "Hãng trên web" (nhóm Website) mở chính màn Kết nối vận chuyển và cuộn tới
 // thẻ này (focus).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import {
   getWebCarrierSettings,
   reorderWebCarriers,
@@ -368,18 +368,9 @@ function ReadOnlySettings({ data, accounts }: { data: WebCarrierSettings; accoun
   );
 }
 
-export function WebCarriers({
-  accounts,
-  manage,
-  focus,
-}: {
-  accounts: readonly CarrierAccount[];
-  manage: boolean;
-  focus: boolean;
-}) {
+export function WebCarriers({ accounts, manage }: { accounts: readonly CarrierAccount[]; manage: boolean }) {
   const qc = useQueryClient();
   const titleId = useId();
-  const ref = useRef<HTMLElement>(null);
   const settings = useQuery({ queryKey: WEB_SETTINGS_KEY, queryFn: () => unwrap(getWebCarrierSettings()) });
   const [notice, setNotice] = useState<Notice>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
@@ -394,10 +385,6 @@ export function WebCarriers({
   const order = useWriteAction((key: string, body: ReorderWebCarriersRequest) =>
     unwrap(reorderWebCarriers({ body, headers: { "Idempotency-Key": key } })),
   );
-
-  useEffect(() => {
-    if (focus) ref.current?.scrollIntoView({ block: "start" });
-  }, [focus]);
 
   const reload = () => {
     void qc.invalidateQueries({ queryKey: accountsKey });
@@ -464,7 +451,7 @@ export function WebCarriers({
   const ready = readiness(shown, data);
 
   return (
-    <section className="card webcar" aria-labelledby={titleId} ref={ref}>
+    <section className="card webcar" aria-labelledby={titleId}>
       <div className="row-between">
         <div>
           <h2 id={titleId}>Hãng trên website</h2>

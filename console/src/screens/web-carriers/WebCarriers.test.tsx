@@ -48,8 +48,6 @@ const stat = (a: CarrierAccount, shipments30d: number, preferred = false): WebCa
 let fake: Fake;
 beforeEach(() => {
   stubDialog();
-  // jsdom không có scrollIntoView (mục menu Hãng trên web cuộn tới thẻ).
-  Element.prototype.scrollIntoView = vi.fn();
   fake = installFake();
   fake.accounts = mockupAccounts();
   const [vtp, best, spx] = fake.accounts;
@@ -163,19 +161,17 @@ describe("trạng thái A: danh sách, thứ tự, số vận đơn, chọn sẵ
     expect(within(c).getByText("Chưa có thay đổi.")).toBeTruthy();
   });
 
-  it("mục menu Hãng trên web cuộn tới thẻ; mở Kết nối vận chuyển thì không cuộn", async () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+  it("G12: mục menu Hãng trên web mở thẳng thẻ 'Hãng trên website'; mở Kết nối vận chuyển thì ở thẻ 'Tài khoản hãng' và bấm thẻ kia mới thấy", async () => {
     const first = open();
     await card();
-    await waitFor(() => {
-      expect(scroll).toHaveBeenCalledTimes(1);
-    });
+    expect(screen.getByRole("tab", { name: /Hãng trên website/ }).getAttribute("aria-selected")).toBe("true");
     first.unmount();
-    scroll.mockClear();
     renderScreens(carrierScreens, "/settings/carriers");
+    await screen.findByRole("table");
+    expect(screen.getByRole("tab", { name: /Tài khoản hãng/ }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("region", { name: "Hãng trên website" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /Hãng trên website/ }));
     await card();
-    expect(scroll).not.toHaveBeenCalled();
   });
 
   it("nhắc việc trước khi website dùng báo phí của CRM: thiếu phí dự phòng → báo còn thiếu", async () => {

@@ -17,7 +17,7 @@ import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
-import { Button, ErrorState, LoadingState, Notice } from "../../ui";
+import { Button, ErrorState, LoadingState, Notice, Tabs, confirm } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import {
   CARRIER_LABELS,
@@ -230,6 +230,17 @@ function SettingsForm({ s, canGoLive, saved, setSaved }: SettingsFormProps) {
     setF(fn);
   };
   const onSave = async () => {
+    // G8: tắt "Chạy thử bóng" (bắt đầu gửi thật) thì hỏi xác nhận trước khi lưu.
+    if (s.shadow && !f.shadow && f.enabled) {
+      const ok = await confirm({
+        title: "Bắt đầu gửi thật?",
+        body: "Từ lô tới, đơn Website đủ điều kiện sẽ được tạo vận đơn thật ở hãng, không cần nhân viên bấm.",
+        tone: "warn",
+        confirmLabel: "Lưu và gửi thật",
+        cancelLabel: "Quay lại",
+      });
+      if (!ok) return;
+    }
     const r = await save.run(toRequest(f, s));
     if (!r.ok) return;
     setSaved(true);
@@ -505,6 +516,7 @@ export function AutoDispatchPage() {
   const q = useQuery({ queryKey: settingsKey, queryFn: () => unwrap(getAutoDispatchSettings()) });
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
   const [saved, setSaved] = useState(false);
+  const [tab, setTab] = useState<"settings" | "shadow" | "log">("settings");
   const canGoLive = hasPermission(me.data?.grants ?? [], GO_LIVE);
   return (
     <div className="carriers stack">
@@ -512,17 +524,39 @@ export function AutoDispatchPage() {
         <div className="grow">
           <p className="crumb">Vận chuyển / Tự gửi hãng</p>
           <h1>Tự gửi hãng</h1>
-          <p className="sub">Đơn sạch tự tạo vận đơn theo lô; đơn rủi ro vào danh sách Cần duyệt để nhân viên xử lý.</p>
+          <p className="sub">
+            {q.data?.shadow === true
+              ? "Đang chạy thử bóng"
+              : "Đơn sạch tự tạo vận đơn theo lô; đơn rủi ro vào Cần duyệt"}
+          </p>
         </div>
       </div>
       <LoadingState active={q.isPending} label="Đang tải cài đặt tự gửi" kind="lines" />
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.data !== undefined && (
         <>
-          <BreakerCard settings={q.data} canReset={canGoLive} />
-          <SettingsForm key={q.data.version} s={q.data} canGoLive={canGoLive} saved={saved} setSaved={setSaved} />
-          {q.data.shadow && <ShadowReport />}
-          <ChangeLog catalog={q.data.catalog} />
+          <Tabs
+            label="Phần của Tự gửi hãng"
+            value={tab === "shadow" && !q.data.shadow ? "settings" : tab}
+            onChange={(k) => {
+              setTab(k === "shadow" || k === "log" ? k : "settings");
+            }}
+            tabs={[
+              { key: "settings", label: "Cài đặt" },
+              ...(q.data.shadow ? [{ key: "shadow", label: "Báo cáo chạy bóng" }] : []),
+              { key: "log", label: "Nhật ký đổi cài đặt" },
+            ]}
+          />
+          {/* Thẻ Cài đặt luôn dựng (chỉ ẩn) để chuyển thẻ không làm mất thay đổi chưa lưu. */}
+          <div
+            className="stack"
+            style={tab !== "settings" && !(tab === "shadow" && !q.data.shadow) ? { display: "none" } : undefined}
+          >
+            <BreakerCard settings={q.data} canReset={canGoLive} />
+            <SettingsForm key={q.data.version} s={q.data} canGoLive={canGoLive} saved={saved} setSaved={setSaved} />
+          </div>
+          {tab === "shadow" && q.data.shadow && <ShadowReport />}
+          {tab === "log" && <ChangeLog catalog={q.data.catalog} />}
         </>
       )}
     </div>

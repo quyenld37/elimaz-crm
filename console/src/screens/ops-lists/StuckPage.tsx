@@ -2,6 +2,7 @@
 // ngưỡng của từng trạng thái, hoặc lệnh gửi hãng không chạy xong. "Đồng bộ lại" tra hãng ngay (một việc mỗi phút mỗi
 // vận đơn); "Mở đơn" sang trang đơn.
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router";
 import { listStuckShipments, syncShipment, type StuckShipment } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -10,9 +11,12 @@ import { Button, DataTable, Notice, StatusChip, statusTone, type DataColumn } fr
 import { carrierName } from "../shipping/QuoteTable";
 import { statusText, syncErrorText } from "../shipping/shipmentRules";
 import { clock, dayMonth } from "./opsRules";
-import { headers, reloadOps, stuckKey, useOpsPaged, usePerms } from "./opsData";
+import { headers, reloadOps, stuckKey, useOpsCounts, useOpsPaged, usePerms } from "./opsData";
 import { OpsFrame, pagedTable, refreshError } from "./OpsTabs";
 import "./ops.css";
+
+const hasSyncError = (s: StuckShipment) =>
+  s.lastSyncedAt !== undefined && s.lastSyncError !== undefined && s.lastSyncError !== "";
 
 function syncText(s: StuckShipment): string {
   if (s.status === "creating") return "Lệnh gửi không chạy xong";
@@ -24,6 +28,8 @@ function syncText(s: StuckShipment): string {
 export function StuckPage() {
   const qc = useQueryClient();
   const perms = usePerms();
+  const [syncing, setSyncing] = useState<string | null>(null);
+  const counts = useOpsCounts().data;
   const { list } = useOpsPaged(stuckKey(), (query) => unwrap(listStuckShipments({ query })));
   const sync = useWriteAction((key, id: string) => unwrap(syncShipment({ path: { id }, headers: headers(key) })));
   const canSync = perms.can("fulfillment.read");
@@ -61,7 +67,11 @@ export function StuckPage() {
       header: "Không cập nhật",
       cell: (s) => <span className="num">{`${String(s.hoursSinceUpdate)} giờ`}</span>,
     },
-    { key: "sync", header: "Lần CRM hỏi hãng", cell: (s) => <span className="small num">{syncText(s)}</span> },
+    {
+      key: "sync",
+      header: "Lần CRM hỏi hãng",
+      cell: (s) => <span className={hasSyncError(s) ? "small num err-text" : "small num"}>{syncText(s)}</span>,
+    },
     {
       key: "act",
       header: <span className="sr-only">Thao tác</span>,
@@ -70,8 +80,10 @@ export function StuckPage() {
           {canSync && s.status !== "creating" && (
             <Button
               size="sm"
-              loading={sync.pending}
+              loading={sync.pending && syncing === s.shipmentId}
+              disabled={sync.pending && syncing !== s.shipmentId}
               onClick={() => {
+                setSyncing(s.shipmentId);
                 void sync.run(s.shipmentId).then(() => {
                   reloadOps(qc);
                 });
@@ -81,7 +93,7 @@ export function StuckPage() {
             </Button>
           )}
           {s.orderId !== undefined && (
-            <Button size="sm" to={`/don/${s.orderId}`}>
+            <Button size="sm" variant={s.status === "creating" ? "primary" : "secondary"} to={`/don/${s.orderId}`}>
               {s.status === "creating" ? "Mở đơn, xử lý" : "Mở đơn"}
             </Button>
           )}
@@ -90,11 +102,10 @@ export function StuckPage() {
     },
   ];
   const stale = refreshError(list);
+  const total = counts?.stuck;
+  const meta = `${total === undefined ? "Vận đơn" : `${total.toLocaleString("vi-VN")} vận đơn`} · ngưỡng ở Cài đặt vận chuyển`;
   return (
-    <OpsFrame
-      title="Đơn kẹt"
-      sub="Hãng lâu không cập nhật quá ngưỡng, hoặc lệnh gửi hãng không chạy xong; lâu nhất đứng đầu."
-    >
+    <OpsFrame title="Đơn kẹt" meta={meta}>
       {sync.message !== null && <Notice tone="err">{sync.message}</Notice>}
       {stale !== null && <Notice tone="err">{stale}</Notice>}
       <DataTable
@@ -105,10 +116,6 @@ export function StuckPage() {
         refreshing={sync.pending}
         {...pagedTable(list, "vận đơn")}
       />
-      <p className="hint">
-        Ngưỡng theo trạng thái ở Cài đặt vận chuyển. Mỗi ngày một cảnh báo Telegram chỉ mang số lượng, không có tên
-        khách.
-      </p>
     </OpsFrame>
   );
 }

@@ -58,7 +58,7 @@ export function AgedHoldsPage() {
     },
   ];
   return (
-    <OpsFrame title="Giữ hàng quá hạn" sub="Hàng đang giữ cho đơn quá 20 ngày, hay đang giao quá 180 ngày; chỉ để xem.">
+    <OpsFrame title="Giữ hàng quá hạn" meta="Chỉ hiện kho bạn có quyền xem · hệ thống không tự trả hàng về kho">
       <Segmented
         label="Trạng thái hàng"
         value={state}
@@ -74,10 +74,6 @@ export function AgedHoldsPage() {
         empty={{ title: "Không có hàng giữ quá hạn", text: "Hàng giữ hay đang giao quá lâu sẽ hiện ở đây." }}
         {...pagedTable(list, "dòng")}
       />
-      <p className="hint">
-        Hệ thống không tự trả hàng về kho. Người xử lý mở đơn: hủy đơn (hàng về "có thể bán") hoặc liên hệ hãng về kiện
-        đang giao quá lâu. Chỉ hiện kho bạn có quyền xem.
-      </p>
     </OpsFrame>
   );
 }

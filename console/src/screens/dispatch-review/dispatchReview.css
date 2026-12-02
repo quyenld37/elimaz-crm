@@ -40,3 +40,13 @@
   gap: 6px;
   flex-wrap: wrap;
 }
+.dr-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  align-items: flex-start;
+}
+.dr-bar .ui-fb {
+  flex: 1 1 260px;
+  min-width: 0;
+}
