@@ -175,6 +175,7 @@ export function AddSessionDialog({ pages, onClose }: { pages: readonly ChannelAc
             <span>Link hoặc mã video *</span>
             <input
               className="input"
+              placeholder="VD: https://facebook.com/page/videos/123456789"
               maxLength={500}
               value={video}
               onChange={(e) => {

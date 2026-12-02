@@ -14,6 +14,8 @@ const VERB: Readonly<Record<PresenceState, string>> = {
 };
 
 const POLL_MS = 15_000;
+/** Dòng đầu hội thoại chỉ đủ chỗ cho vài người; còn lại gom thành "+N" (tên đủ ở title). */
+const SHOWN = 3;
 
 export function PresenceBar({ conversationId, meId }: { conversationId: string; meId: string }) {
   const meta: RealtimeMeta = { realtimeEntity: conversationId };
@@ -25,14 +27,21 @@ export function PresenceBar({ conversationId, meId }: { conversationId: string; 
   });
   const others = (q.data?.items ?? []).filter((p) => p.userId !== meId);
   if (others.length === 0) return null;
+  const rest = others.slice(SHOWN);
   return (
     <span className="pres" role="status">
-      {others.map((p) => (
-        <span key={p.userId} className="pres-i">
+      {others.slice(0, SHOWN).map((p) => (
+        <span key={p.userId} className="pres-i" title={`${p.displayName} ${VERB[p.state]}`}>
           <span className="dot dot-ok" aria-hidden="true" />
           <span>{`${p.displayName} ${VERB[p.state]}`}</span>
         </span>
       ))}
+      {rest.length > 0 && (
+        <span
+          className="pres-more"
+          title={rest.map((p) => `${p.displayName} ${VERB[p.state]}`).join("\n")}
+        >{`+${String(rest.length)} người khác`}</span>
+      )}
     </span>
   );
 }

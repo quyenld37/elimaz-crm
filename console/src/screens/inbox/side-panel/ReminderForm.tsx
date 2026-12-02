@@ -122,6 +122,7 @@ export function ReminderForm({ conversationId, canEdit }: ReminderFormProps) {
             <span>Việc cần làm</span>
             <input
               className="input"
+              placeholder="VD: Gọi lại báo hàng về"
               maxLength={MAX_NOTE}
               value={note}
               onChange={(e) => {

@@ -46,8 +46,8 @@ export function PostPicker({ pageId, label, value, onChange, disabled, error }: 
       {value.length > 0 && (
         <div className="lbs">
           {value.map((ext) => (
-            <span key={ext} className="lb lb-4">
-              {nameOf(byExt.get(ext), ext)}
+            <span key={ext} className="lb lb-4" title={nameOf(byExt.get(ext), ext)}>
+              <span className="lb-name">{nameOf(byExt.get(ext), ext)}</span>
               {!disabled && (
                 <button
                   type="button"

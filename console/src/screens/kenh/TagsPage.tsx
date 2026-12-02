@@ -100,6 +100,7 @@ function TagEditor({ tag, all, canEdit, onDone }: EditorProps) {
           <span>Tên nhãn</span>
           <input
             className={nameErr === undefined ? "input" : "input is-err"}
+            placeholder="VD: Khách VIP"
             value={v.name}
             disabled={!canEdit}
             {...(nameErr === undefined ? {} : { "aria-invalid": true })}

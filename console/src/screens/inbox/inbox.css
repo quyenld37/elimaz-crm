@@ -350,8 +350,15 @@
   font-size: 13px;
   flex-wrap: wrap;
 }
+.bnr {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bnr b {
+  min-width: 0;
+}
 .bnr .grow {
-  min-width: 180px;
+  min-width: min(180px, 100%);
 }
 .bnr-info {
   background: var(--surface);

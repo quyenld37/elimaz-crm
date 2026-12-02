@@ -280,6 +280,7 @@ export function AutoReplyForm(p: RuleFormProps) {
                   <input
                     className={fieldCls(err)}
                     aria-label={`Câu ${String(i + 1)}`}
+                    placeholder="VD: Cảm ơn bạn, shop đã nhắn riêng nhé!"
                     value={line}
                     disabled={!p.canEdit}
                     {...invalid(err)}
@@ -347,6 +348,7 @@ export function AutoReplyForm(p: RuleFormProps) {
           </span>
           <textarea
             className={fieldCls(errs.pm)}
+            placeholder="VD: Chào bạn, shop gửi bạn thông tin sản phẩm ạ"
             value={v.pmText}
             disabled={!p.canEdit}
             {...invalid(errs.pm)}
@@ -396,6 +398,7 @@ export function AutoReplyForm(p: RuleFormProps) {
         <span>Mỗi người mỗi bài chỉ một lần trong (giờ, 1–72)</span>
         <input
           className={fieldCls(errs.hours, "input num")}
+          placeholder="VD: 24"
           inputMode="numeric"
           style={{ maxWidth: 120 }}
           value={v.hours}
@@ -483,6 +486,7 @@ export function GreetingForm(p: RuleFormProps) {
         </span>
         <textarea
           className={fieldCls(textErr)}
+          placeholder="VD: Chào bạn, shop có thể giúp gì cho bạn ạ?"
           style={{ minHeight: 72 }}
           value={v.text}
           disabled={!p.canEdit}
@@ -529,6 +533,7 @@ export function GreetingForm(p: RuleFormProps) {
                 </span>
                 <input
                   className={fieldCls(newErr ?? undefined)}
+                  placeholder="VD: Xem giá"
                   value={newQr}
                   disabled={full}
                   {...invalid(newErr ?? undefined)}

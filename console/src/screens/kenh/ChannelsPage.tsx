@@ -68,6 +68,16 @@ export const isLostAccess = (a: ChannelAccount) =>
  * L8: thanh đỏ đầu trang Kênh kết nối và đầu Cài đặt hộp chat khi có Page mất quyền; "Kết nối lại" làm đúng việc của
  * nút cùng tên trên dòng Page (đăng nhập Facebook lại).
  */
+const LOST_SHOWN = 3;
+const LOST_NAME_MAX = 40;
+/** Tên Page trong câu báo: tối đa 3 tên, mỗi tên cắt ở 40 ký tự, còn lại ghi "và N Page khác" (đủ tên ở các dòng bên dưới). */
+function lostNames(lost: readonly ChannelAccount[]): string {
+  const cut = (n: string) => (n.length > LOST_NAME_MAX ? `${n.slice(0, LOST_NAME_MAX - 1)}…` : n);
+  const shown = lost.slice(0, LOST_SHOWN).map((a) => cut(a.name));
+  const more = lost.length - shown.length;
+  return more > 0 ? `${shown.join(", ")} và ${String(more)} Page khác` : shown.join(", ");
+}
+
 export function LostAccessBar({ accounts }: { accounts: readonly ChannelAccount[] }) {
   const oauth = useStartFacebookOAuth();
   const lost = accounts.filter(isLostAccess);
@@ -76,7 +86,7 @@ export function LostAccessBar({ accounts }: { accounts: readonly ChannelAccount[
     <>
       <Notice
         tone="err"
-        title={`${String(lost.length)} Page mất quyền: ${lost.map((a) => a.name).join(", ")}.`}
+        title={`${String(lost.length)} Page mất quyền: ${lostNames(lost)}.`}
         action={{
           label: oauth.pending ? "Đang mở Facebook…" : "Kết nối lại",
           onClick: () => void oauth.run(),

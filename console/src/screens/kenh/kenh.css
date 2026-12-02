@@ -122,6 +122,12 @@
 .chat-set .chrow > * {
   min-width: 0;
 }
+.chat-set .chrow .stack-sm {
+  grid-template-columns: minmax(0, 1fr);
+}
+.chat-set .chrow .small {
+  overflow-wrap: anywhere;
+}
 .chat-set .c-end {
   justify-items: start;
 }
@@ -259,6 +265,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   border: 1px solid transparent;
+}
+.chat-set .lb-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-set .lb .ibtn {
+  flex: none;
 }
 .chat-set .lb-btn {
   min-height: var(--tap);
