@@ -6,9 +6,27 @@ import { useId, useState } from "react";
 import { createStaff, lockStaff, unlockStaff, type Role, type StaffMember } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, DataTable, Dialog, FormDialog, StatusChip, type DataColumn } from "../../ui";
+import {
+  ActionMenu,
+  Button,
+  DataTable,
+  Dialog,
+  FormDialog,
+  Segmented,
+  StatusChip,
+  toast,
+  type DataColumn,
+} from "../../ui";
 import { RefusalBox, STAFF_KEY, useStaffData } from "./staffData";
-import { grantLabel, warningText } from "./staffRules";
+import {
+  STAFF_TABS,
+  grantLabel,
+  inStaffTab,
+  isStaffTab,
+  staffTabCounts,
+  warningText,
+  type StaffTab,
+} from "./staffRules";
 import "./staff.css";
 
 export const TEXT_SELF_ROW = "Không tự sửa quyền hay khóa chính mình";
@@ -24,11 +42,31 @@ export function StaffList() {
     return b.lock ? unwrap(lockStaff(opts)) : unwrap(unlockStaff(opts));
   });
 
+  // H11: ba thẻ lọc, mở sẵn "Đang hoạt động".
+  const [tab, setTab] = useState<StaffTab>("active");
+
   const runLock = async (m: StaffMember, lock: boolean) => {
     const r = await setLock.run({ id: m.id, lock });
-    setLocking(null);
-    if (r.ok) await qc.invalidateQueries({ queryKey: STAFF_KEY });
+    // H20: lỗi khi khóa (người Chủ cuối cùng, tự khóa mình, mất mạng) ở lại trong hộp Khóa; hộp chỉ đóng khi xong.
+    if (r.ok) {
+      setLocking(null);
+      await qc.invalidateQueries({ queryKey: STAFF_KEY });
+      // H13: mở khóa có toast Hoàn tác 10 giây (Hoàn tác = khóa lại).
+      if (!lock)
+        toast(`Đã mở khóa ${m.displayName}`, {
+          action: {
+            label: "Hoàn tác",
+            onClick: () => {
+              void runLock(m, true);
+            },
+          },
+        });
+    }
   };
+
+  const all = staff.data ?? [];
+  const counts = staffTabCounts(all);
+  const shown = all.filter((m) => inStaffTab(m, tab));
 
   const roleList = roles.data ?? [];
   const columns = staffColumns({
@@ -61,18 +99,31 @@ export function StaffList() {
         </Button>
       </div>
 
-      {setLock.error !== null && (
+      {setLock.error !== null && locking === null && (
         <div className="stack" style={{ marginBottom: 16 }}>
           <RefusalBox error={setLock.error} message={setLock.message} />
         </div>
       )}
 
       {staff.isError && <RefusalBox error={staff.error} message={null} />}
+      {!staff.isError && staff.data !== undefined && (
+        <div style={{ marginBottom: 12 }}>
+          <Segmented
+            label="Lọc nhân viên theo trạng thái"
+            value={tab}
+            onChange={(v) => {
+              if (isStaffTab(v)) setTab(v);
+            }}
+            options={STAFF_TABS.map((t) => ({ value: t.value, label: `${t.label} (${String(counts[t.value])})` }))}
+          />
+        </div>
+      )}
       {!staff.isError && (
         <DataTable
           caption="Nhân viên"
           columns={columns}
-          rows={staff.data}
+          rows={staff.data === undefined ? undefined : shown}
+          empty={{ title: tab === "locked" ? "Chưa có ai bị khóa" : "Không có nhân viên nào" }}
           loading={staff.isPending}
           rowKey={(m) => m.id}
         />
@@ -116,6 +167,7 @@ export function StaffList() {
         <p>
           {locking?.displayName} không dùng được CRM từ thao tác kế tiếp. Vai trò giữ nguyên; mở khóa là dùng lại được.
         </p>
+        {setLock.error !== null && <RefusalBox error={setLock.error} message={setLock.message} />}
       </Dialog>
     </>
   );
@@ -204,16 +256,19 @@ function staffColumns({ roles, selfId, busy, onLock, onUnlock }: ColumnsArgs): r
                 Mở khóa
               </Button>
             ) : (
-              <Button
-                variant="text"
-                size="sm"
+              <ActionMenu
+                label={`Thêm thao tác cho ${m.displayName}`}
                 disabled={busy}
-                onClick={() => {
-                  onLock(m);
-                }}
-              >
-                Khóa
-              </Button>
+                items={[
+                  {
+                    label: "Khóa…",
+                    danger: true,
+                    onSelect: () => {
+                      onLock(m);
+                    },
+                  },
+                ]}
+              />
             )}
           </div>
         );
