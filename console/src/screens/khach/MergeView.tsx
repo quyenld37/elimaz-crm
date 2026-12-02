@@ -310,7 +310,7 @@ export function MergeView() {
   if (a === undefined) return <LoadingState active label="Đang tải hồ sơ khách" kind="lines" />;
 
   return (
-    <div>
+    <div className="k-page">
       <PageHeader
         title="Gộp hai khách"
         crumbs={[{ label: "Khách hàng", to: "/khach" }, { label: a.code, to: `/khach/${a.rootId}` }, { label: "Gộp" }]}

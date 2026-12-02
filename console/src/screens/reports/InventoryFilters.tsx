@@ -1,7 +1,7 @@
 // Thanh tab và bộ lọc dùng chung của màn Tồn và xuất nhập tồn (Task 241, M6-18; mockup ton-kho.html: .tabs, .rep-f).
 import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { Notice, Segmented, Select, TextField } from "../../ui";
+import { Notice, SELECT_SEARCH_OVER, Segmented, Select, TextField } from "../../ui";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { useReportWarehouses } from "./inventoryData";
 import { useReportAccess } from "./reportAccess";
@@ -83,6 +83,10 @@ export function InventoryFilters({
   children?: React.ReactNode;
 }) {
   const warehouses = useReportWarehouses();
+  const options = [
+    { value: "", label: "Mọi kho" },
+    ...(warehouses.data ?? []).map((w) => ({ value: w.id, label: w.name })),
+  ];
   return (
     <div className="rep-f">
       <InventoryTabs tab={tab} />
@@ -90,10 +94,9 @@ export function InventoryFilters({
       <Select
         label="Kho"
         value={filter.warehouseId}
-        options={[
-          { value: "", label: "Mọi kho" },
-          ...(warehouses.data ?? []).map((w) => ({ value: w.id, label: w.name })),
-        ]}
+        options={options}
+        // Trên 7 kho ô thành ô có tìm: cần chữ gợi ý (dưới đó là ô chọn thường, đã có dòng "Mọi kho").
+        {...(options.length > SELECT_SEARCH_OVER ? { placeholder: "Mọi kho, hoặc gõ tên kho" } : {})}
         onChange={filter.setWarehouseId}
       />
       <SkuInput value={filter.text} onChange={filter.setText} />

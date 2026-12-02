@@ -480,3 +480,13 @@
 .rp .rp-calc-body {
   margin-top: 8px;
 }
+
+/* Task 660 (check-ui): trang báo cáo không vượt bề ngang. Cột lưới nhận min 0 (tên không dấu cách dài không đẩy cả trang
+   rộng ra), chữ dài tự xuống dòng, hàng chọn kỳ nhiều nút cuộn ngang trong khung như hàng thẻ. */
+.rp.stack {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.rp .ui-seg {
+  overflow-x: auto;
+}

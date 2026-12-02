@@ -540,7 +540,7 @@ export function CustomerProfile() {
   };
 
   return (
-    <div>
+    <div className="k-page">
       <PageHeader
         title={c.fullName}
         crumbs={[{ label: "Khách hàng", to: "/khach" }, { label: c.code }]}
