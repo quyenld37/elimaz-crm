@@ -4,6 +4,7 @@
 // tràn; chốt 409 → "Bảng kê vừa được người khác chốt hoặc đổi — tải lại" và không đổi số đã hiện.
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clearDialogs } from "../../ui";
 import { onRealtimeChanged } from "../../app/queryClient";
 import {
   EXTERNAL_LINE,
@@ -34,6 +35,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  clearDialogs();
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -43,6 +45,12 @@ const open = async () => {
   await screen.findByRole("heading", { name: "Viettel Post — Kho chính · 08/11–14/11" });
   await screen.findByText(/^Đang xem \d+ \/ \d+ dòng$|^Nhóm này không có dòng nào\.$/);
   return r;
+};
+/** Bấm "Chốt bảng kê…" rồi xác nhận ở hộp hỏi lại (B9). */
+const chot = async () => {
+  fireEvent.click(screen.getByRole("button", { name: "Chốt bảng kê…" }));
+  const ask = await screen.findByRole("alertdialog", { name: /^Chốt bảng kê/ });
+  fireEvent.click(within(ask).getByRole("button", { name: "Chốt bảng kê" }));
 };
 const group = (name: RegExp) => screen.getByRole("tab", { name });
 
@@ -96,12 +104,17 @@ describe("Chi tiết bảng kê", () => {
       },
     });
     await open();
-    const bar = screen.getByText("Chốt bảng kê", { selector: "b" }).closest(".ui-notice")?.parentElement;
-    if (!(bar instanceof HTMLElement)) throw new Error("không có thanh Chốt");
+    const bar = document.querySelector<HTMLElement>(".confirm-bar");
+    if (bar === null) throw new Error("không có thanh Chốt");
     expect(bar.textContent).toContain(
       'Ghi tiền về shop cho 196 dòng khớp và 3 dòng lệch theo số hãng thu; phần thiếu 100.000 ₫ vẫn mở và vào "Lệch đối soát". Tách phí hãng 6.240.000 ₫. Dòng ngoài hệ thống, trùng không ghi.',
     );
-    fireEvent.click(within(bar).getByRole("button", { name: "Chốt bảng kê" }));
+    fireEvent.click(within(bar).getByRole("button", { name: "Chốt bảng kê…" }));
+    // B9: hộp hỏi lại có tóm tắt số tiền; chưa xác nhận thì chưa gửi gì.
+    const ask = await screen.findByRole("alertdialog", { name: /^Chốt bảng kê Viettel Post/ });
+    expect(ask.textContent).toContain("196 dòng khớp");
+    expect(fake.writes.filter((x) => x.path.endsWith("/confirm"))).toHaveLength(0);
+    fireEvent.click(within(ask).getByRole("button", { name: "Chốt bảng kê" }));
     expect(await screen.findByText("Đã chốt")).toBeTruthy();
     const w = fake.writes.find((x) => x.path === `/api/v1/cod-statements/${S_MATCHED}/confirm`);
     expect(w?.body).toEqual({ version: 4 });
@@ -109,13 +122,24 @@ describe("Chi tiết bảng kê", () => {
     const ok = screen.getByText("Đã chốt").closest(".ui-notice");
     expect(ok?.textContent).toContain("16:22 · 21/11 bởi Mai Thị Kế");
     expect(ok?.textContent).toContain("khác tổng khai trên tệp (127896789)");
-    expect(screen.queryByRole("button", { name: "Chốt bảng kê" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Chốt bảng kê…" })).toBeNull();
+  });
+
+  it("B9: hộp hỏi lại, bấm Quay lại thì không chốt", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Chốt bảng kê…" }));
+    const ask = await screen.findByRole("alertdialog", { name: /^Chốt bảng kê/ });
+    fireEvent.click(within(ask).getByRole("button", { name: "Quay lại" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+    expect(fake.writes.filter((x) => x.path.endsWith("/confirm"))).toHaveLength(0);
   });
 
   it("TI07: chốt 409 statement_changed → câu tải lại, số đang hiện không đổi dù báo hiệu đến; Tải lại mới đọc bản mới", async () => {
     fake.replies.push({ status: 409, body: { error: "statement_changed", request_id: "t" } });
     const { qc } = await open();
-    fireEvent.click(screen.getByRole("button", { name: "Chốt bảng kê" }));
+    await chot();
     const box = await screen.findByText("Bảng kê vừa được người khác chốt hoặc đổi — tải lại.");
     expect(box.closest(".ui-notice")?.textContent).toMatch(
       /Chưa ghi gì từ lần bấm của bạn\. Số trên màn là bản bạn đang xem lúc \d\d:\d\d\./,
@@ -130,7 +154,7 @@ describe("Chi tiết bảng kê", () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(group(/^Khớp/).textContent).toContain("123.456.789 ₫");
     expect(screen.queryByRole("tab", { name: /999\.999\.999 ₫/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Chốt bảng kê" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Chốt bảng kê…" }).hasAttribute("disabled")).toBe(true);
     // Đang giữ bản cũ: bấm nhóm khác không đổi bảng (không hiện dòng nhóm cũ dưới tên nhóm mới).
     fireEvent.click(group(/^Ngoài hệ thống/));
     expect(group(/^Lệch tiền/).getAttribute("aria-selected")).toBe("true");
@@ -145,7 +169,7 @@ describe("Chi tiết bảng kê", () => {
   it("không có quyền chốt: không có thanh Chốt; bảng kê đã chốt: hiện Đã chốt, không có nút", async () => {
     fake.grants = grantsOf();
     await open();
-    expect(screen.queryByRole("button", { name: "Chốt bảng kê" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Chốt bảng kê…" })).toBeNull();
     cleanup();
     fake.grants = grantsOf("cash.statements.confirm");
     fake.details.set(S_MATCHED, {
@@ -155,7 +179,7 @@ describe("Chi tiết bảng kê", () => {
     });
     await open();
     expect(screen.getByText("Đã chốt 21/11")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Chốt bảng kê" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Chốt bảng kê…" })).toBeNull();
   });
 
   it("đang phân tích: thanh chạy, chưa có nhóm; nhiều trang: Tải thêm theo con trỏ", async () => {
@@ -184,7 +208,7 @@ describe("Chi tiết bảng kê", () => {
     const box = await screen.findByRole("alert");
     expect(box.textContent).toContain("Không tải được dữ liệu");
     expect(screen.queryByRole("tab")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Chốt bảng kê" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Chốt bảng kê…" })).toBeNull();
     fake.failReads.length = 0;
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
     expect(await screen.findByRole("heading", { name: "Viettel Post — Kho chính · 08/11–14/11" })).toBeTruthy();
@@ -207,18 +231,18 @@ describe("Chi tiết bảng kê", () => {
   it("chốt bị 403: báo lỗi, không hiện Đã chốt, nút Chốt dùng lại được, một lần gửi", async () => {
     fake.replies.push({ status: 403, body: { error: "forbidden", request_id: "t" } });
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Chốt bảng kê" }));
+    await chot();
     await waitFor(() => {
       expect(screen.getAllByRole("alert").length).toBeGreaterThan(0);
     });
     expect(screen.queryByText("Đã chốt")).toBeNull();
     expect(screen.queryByText("Bảng kê vừa được người khác chốt hoặc đổi — tải lại.")).toBeNull();
-    const btn = screen.getByRole("button", { name: "Chốt bảng kê" });
+    const btn = screen.getByRole("button", { name: "Chốt bảng kê…" });
     expect(btn.hasAttribute("disabled")).toBe(false);
     expect(fake.writes.filter((w) => w.path.endsWith("/confirm"))).toHaveLength(1);
   });
 
-  it("bấm đúp Chốt: chỉ một yêu cầu chốt được gửi", async () => {
+  it("chốt một lần: chỉ một yêu cầu chốt được gửi", async () => {
     fake.replies.push({
       status: 200,
       body: {
@@ -227,9 +251,7 @@ describe("Chi tiết bảng kê", () => {
       },
     });
     await open();
-    const btn = screen.getByRole("button", { name: "Chốt bảng kê" });
-    fireEvent.click(btn);
-    fireEvent.click(btn);
+    await chot();
     expect(await screen.findByText("Đã chốt")).toBeTruthy();
     expect(fake.writes.filter((w) => w.path.endsWith("/confirm"))).toHaveLength(1);
   });
@@ -252,6 +274,6 @@ describe("Chi tiết bảng kê", () => {
     const box = (await screen.findByText(/^Tệp lỗi: /)).closest(".ui-notice");
     expect(box?.textContent).toContain("Kiểm lại định dạng đã chọn hoặc dùng mẫu chung ELIMAZ.");
     expect(screen.queryByRole("tab")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Chốt bảng kê" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Chốt bảng kê…" })).toBeNull();
   });
 });

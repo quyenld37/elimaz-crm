@@ -108,12 +108,53 @@ describe("Danh sách bảng kê", () => {
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText("Không tải thêm được.")).toBeTruthy();
     // Bảng đã có vẫn còn.
-    expect(screen.getByText("SPX — Kho chính")).toBeTruthy();
+    expect(within(screen.getByRole("table")).getByText("SPX — Kho chính")).toBeTruthy();
     fake.more.fail = false;
     fireEvent.click(within(alert).getByRole("button", { name: "Thử lại" }));
     expect(await screen.findByText("Hãng trang hai")).toBeTruthy();
     await waitFor(() => {
       expect(screen.queryByText("Không tải thêm được.")).toBeNull();
     });
+  });
+
+  it("B7: thẻ lọc trạng thái gửi status lên máy chủ; Đang xử lý lọc ở màn; Xem tất cả bỏ lọc", async () => {
+    renderAt("/cod/statements");
+    await rows();
+    fireEvent.click(screen.getByRole("radio", { name: "Chờ chốt" }));
+    await waitFor(() => {
+      expect(fake.listCalls.some((q) => q.get("status") === "matched")).toBe(true);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText("Đang phân tích")).toBeNull();
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "Đang xử lý" }));
+    expect(await screen.findByText("Đang phân tích")).toBeTruthy();
+    const table = () => within(screen.getByRole("table"));
+    expect(table().queryByText("Lỗi tệp")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Tất cả" }));
+    expect(await table().findByText("Lỗi tệp")).toBeTruthy();
+  });
+
+  it("B7: lọc không ra thì nói đang lọc gì kèm nút Xem tất cả", async () => {
+    fake.statements = fake.statements.filter((s) => s.status !== "parse_failed");
+    renderAt("/cod/statements");
+    await rows();
+    fireEvent.click(screen.getByRole("radio", { name: "Lỗi tệp" }));
+    expect(await screen.findByText(/Không có bảng kê "Lỗi tệp"/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ mọi bộ lọc" }));
+    expect(await screen.findByText("Đã chốt 18/11")).toBeTruthy();
+  });
+
+  it("B7: Đang xử lý mà trang đầu chưa có dòng nào còn trang sau thì tự tải tiếp, không báo rỗng", async () => {
+    fake.statements = fake.statements.filter((s) => s.status === "parse_failed");
+    fake.more = {
+      page2: [statement({ id: S_FAILED, carrierAccountName: "Hãng trang hai", status: "parsing" })],
+      fail: false,
+    };
+    renderAt("/cod/statements");
+    await screen.findByRole("radio", { name: "Đang xử lý" });
+    fireEvent.click(screen.getByRole("radio", { name: "Đang xử lý" }));
+    expect(await screen.findByText("Hãng trang hai")).toBeTruthy();
+    expect(screen.queryByText(/Không có bảng kê/)).toBeNull();
   });
 });

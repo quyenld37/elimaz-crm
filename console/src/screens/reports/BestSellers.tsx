@@ -6,6 +6,7 @@ import { useState } from "react";
 import { getSalesBestSellers, type SalesBestSellerRow, type SalesBestSellersReport } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { Button, DataTable, EmptyState, Segmented, type DataColumn } from "../../ui";
+import { CalcNote } from "./CalcNote";
 import { ExportButton } from "./ExportButton";
 import { ReportBanners } from "./ReportBanners";
 import { ReportPeriodPicker, SalesReportPage } from "./SalesReportPage";
@@ -187,12 +188,16 @@ export function BestSellers() {
               {moreError !== null && <p className="field-err">{moreError}</p>}
             </>
           )}
-          <p className="small muted">Doanh số = tiền hàng sau giảm giá, chưa gồm ship; chưa phải doanh thu kế toán.</p>
-          {level === "product" && (
-            <p className="xs muted">
-              Xếp theo số lượng giảm dần; bằng nhau thì theo doanh số. Mức mẫu không có cột SKU, màu, size.
+          <CalcNote>
+            <p className="small muted">
+              Doanh số = tiền hàng sau giảm giá, chưa gồm ship; chưa phải doanh thu kế toán.
             </p>
-          )}
+            {level === "product" && (
+              <p className="xs muted">
+                Xếp theo số lượng giảm dần; bằng nhau thì theo doanh số. Mức mẫu không có cột SKU, màu, size.
+              </p>
+            )}
+          </CalcNote>
         </>
       )}
     </SalesReportPage>

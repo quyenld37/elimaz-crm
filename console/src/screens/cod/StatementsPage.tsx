@@ -1,10 +1,12 @@
 // Danh sách bảng kê COD /cod/statements (kế hoạch M3 Task 137; mockup docs/mockups/m3/doi-soat-cod.html trạng thái A;
 // HV30). Mới nhất trước, tải thêm theo con trỏ. Máy chủ đọc tệp, khớp dòng chạy nền: dòng "Đang phân tích" đổi theo báo
 // hiệu cod_statement.changed (khóa truy vấn theo chủ đề). Lỗi tệp hiện câu tiếng Việt và "Nhập lại".
-import { useState } from "react";
-import { listCodStatements, type CodStatement } from "../../api";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { listCarrierAccounts, listCodStatements, type CodStatement, type CodStatementStatus } from "../../api";
+import { queryKey } from "../../app/queryClient";
 import { unwrap } from "../../app/errors";
-import { Button, PageHeader, StatusChip } from "../../ui";
+import { Button, PageHeader, Segmented, Select, StatusChip } from "../../ui";
 import { listKey, usePerms } from "./codData";
 import {
   accountTitle,
@@ -66,14 +68,57 @@ function Action({ st, canImport, onReimport }: { st: CodStatement; canImport: bo
   );
 }
 
+/** Thẻ lọc trạng thái (B7). Máy chủ lọc được một trạng thái; "Đang xử lý" gồm ba trạng thái nên lọc ở màn trên các dòng đã tải. */
+const FILTERS = [
+  { value: "all", label: "Tất cả" },
+  { value: "matched", label: "Chờ chốt" },
+  { value: "working", label: "Đang xử lý" },
+  { value: "parse_failed", label: "Lỗi tệp" },
+  { value: "confirmed", label: "Đã chốt" },
+] as const;
+type Filter = (typeof FILTERS)[number]["value"];
+
 export function StatementsPage({ put }: { put?: PutFile }) {
   const perms = usePerms();
   const canImport = perms.can("cash.statements.import") && perms.can("files.upload");
   const [dialog, setDialog] = useState<Reimport | "new" | null>(null);
-  const paged = usePaged(listKey(), (query) => unwrap(listCodStatements({ query })));
+  const [filter, setFilter] = useState<Filter>("all");
+  const [account, setAccount] = useState("");
+  const accounts = useQuery({
+    queryKey: queryKey("fulfillment.carrier_accounts", "list"),
+    queryFn: () => unwrap(listCarrierAccounts({ query: { limit: 100 } })),
+  });
+  const accountItems = accounts.data?.items ?? [];
+  const serverStatus: CodStatementStatus | undefined = filter === "all" || filter === "working" ? undefined : filter;
+  const paged = usePaged([...listKey(), filter, account], (query) =>
+    unwrap(
+      listCodStatements({
+        query: {
+          ...query,
+          ...(serverStatus === undefined ? {} : { status: serverStatus }),
+          ...(account === "" ? {} : { carrierAccountId: account }),
+        },
+      }),
+    ),
+  );
+  const shown = filter === "working" ? { ...paged, rows: paged.rows.filter(isWorking) } : paged;
+  // Lọc "Đang xử lý" chạy ở màn: còn trang sau mà trang đã tải chưa có dòng nào thì tải tiếp, không báo "không có".
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = paged.list;
+  const needMore =
+    filter === "working" && shown.rows.length === 0 && hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
+  useEffect(() => {
+    if (needMore) void fetchNextPage();
+  }, [needMore, fetchNextPage]);
+  const filtering = filter !== "all" || account !== "";
+  const clear = () => {
+    setFilter("all");
+    setAccount("");
+  };
+  const filterLabel = FILTERS.find((f) => f.value === filter)?.label ?? "";
+  const accountName = accountItems.find((a) => a.id === account)?.name;
 
   return (
-    <div className="cod">
+    <div className="cod cod-statements">
       <PageHeader
         title="Đối soát COD"
         crumbs={[{ label: "Tiền COD" }, { label: "Đối soát COD" }]}
@@ -93,8 +138,44 @@ export function StatementsPage({ put }: { put?: PutFile }) {
       <p className="sub">
         Bảng kê tiền thu hộ của hãng: nhập tệp, CRM tự khớp từng dòng theo mã vận đơn và tài khoản hãng, kế toán chốt.
       </p>
+      <div className="cod-filters">
+        <Segmented
+          label="Lọc theo trạng thái"
+          value={filter}
+          onChange={(v) => {
+            const next = FILTERS.find((f) => f.value === v);
+            if (next !== undefined) setFilter(next.value);
+          }}
+          options={[...FILTERS]}
+        />
+        {accountItems.length > 0 && (
+          <Select
+            label="Tài khoản hãng"
+            value={account}
+            placeholder="Mọi tài khoản"
+            options={[
+              { value: "", label: "Mọi tài khoản" },
+              ...accountItems.map((a) => ({ value: a.id, label: a.name })),
+            ]}
+            onChange={setAccount}
+          />
+        )}
+      </div>
       <PagedTable<CodStatement>
-        paged={paged}
+        paged={shown}
+        {...(filtering
+          ? {
+              filtered: {
+                text: [
+                  filter === "all" ? null : `Không có bảng kê "${filterLabel}".`,
+                  accountName === undefined ? null : `Tài khoản: ${accountName}.`,
+                ]
+                  .filter((t) => t !== null)
+                  .join(" "),
+                onClear: clear,
+              },
+            }
+          : {})}
         caption="Bảng kê COD"
         rowKey={(st) => st.id}
         emptyTitle="Chưa có bảng kê nào"

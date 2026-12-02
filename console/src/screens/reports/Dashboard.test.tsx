@@ -30,6 +30,20 @@ function owner(el: HTMLElement | null): HTMLElement {
 
 const kpi = (name: RegExp) => screen.getByRole("link", { name });
 
+describe("Dashboard — đầu trang (B1, B4)", () => {
+  it("Tải lại và Xuất Excel nằm ở góc phải đầu trang; cách tính gom vào Cách tính", async () => {
+    renderDashboard(fakeReports());
+    await screen.findByRole("link", { name: /^Đơn lên/ });
+    const head = document.querySelector<HTMLElement>(".ui-ph");
+    if (head === null) throw new Error("thiếu đầu trang");
+    expect(within(head).getByRole("button", { name: /Tải lại/ })).toBeTruthy();
+    expect(within(head).getByRole("button", { name: /Xuất Excel/ })).toBeTruthy();
+    const calc = screen.getByText("Cách tính").closest("details");
+    expect(calc?.open).toBe(false);
+    expect(within(calc as HTMLElement).getByText(/Doanh số = tiền hàng sau giảm giá/)).toBeTruthy();
+  });
+});
+
 describe("Dashboard — số liệu kịch bản chín đơn", () => {
   it("Hôm nay: 8 đơn lên, 1.910.000 doanh số, 272.857 giá trị TB, hủy 1, thành công 2, hoàn 1, khách trả 1 cái", async () => {
     const f = fakeReports();

@@ -18,6 +18,7 @@ import {
   StatTiles,
   type DataColumn,
 } from "../../ui";
+import { CalcNote } from "./CalcNote";
 import { DrilldownPanel } from "./DrilldownPanel";
 import { EXPORTS_PATH } from "./ExportButton";
 import { TodoBlock } from "./TodoBlock";
@@ -299,8 +300,6 @@ function Overview({ d, period, at, canTop, canStock }: BodyProps) {
 
       {canTop && <TopSellers day={period.from} today={vnToday(at)} canStock={canStock} />}
 
-      <p className="small muted">Doanh số = tiền hàng sau giảm giá, chưa gồm ship; chưa phải doanh thu kế toán.</p>
-
       {d.byDay.length > 0 && (
         <div className="stack-sm">
           <h3>Theo ngày</h3>
@@ -310,12 +309,18 @@ function Overview({ d, period, at, canTop, canStock }: BodyProps) {
             rows={d.byDay}
             rowKey={(r) => r.day}
           />
+        </div>
+      )}
+
+      <CalcNote>
+        <p className="small muted">Doanh số = tiền hàng sau giảm giá, chưa gồm ship; chưa phải doanh thu kế toán.</p>
+        {d.byDay.length > 0 && (
           <p className="xs muted">
             Đơn chưa hủy, doanh số theo ngày lên đơn; thành công theo ngày hoàn tất. Thanh dài nhất = ngày có doanh số
             lớn nhất của kỳ.
           </p>
-        </div>
-      )}
+        )}
+      </CalcNote>
     </>
   );
 }

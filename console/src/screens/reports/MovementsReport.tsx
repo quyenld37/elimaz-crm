@@ -3,7 +3,7 @@
 // điều chỉnh (có dấu), cuối kỳ. Mọi số do máy chủ tính; màn không tính lại cuối kỳ.
 import { getInventoryMovements, type InventoryMovementRow, type InventoryMovements } from "../../api";
 import { unwrap } from "../../app/errors";
-import { InventoryFilters, InventoryTabs, TAB_MOVEMENTS, WarehouseScope, useSkuFilter } from "./InventoryFilters";
+import { InventoryFilters, TAB_MOVEMENTS, WarehouseScope, useSkuFilter } from "./InventoryFilters";
 import { ReportPeriodPicker, SalesReportPage } from "./SalesReportPage";
 import { PagedReport } from "./PagedReport";
 import { ReportBanners } from "./ReportBanners";
@@ -87,9 +87,8 @@ export function MovementsReport() {
       salesScope={false}
     >
       <WarehouseScope />
-      <InventoryTabs tab={TAB_MOVEMENTS} />
       <ReportPeriodPicker rp={rp} disabled={loading} />
-      <InventoryFilters filter={filter} />
+      <InventoryFilters tab={TAB_MOVEMENTS} filter={filter} />
 
       {bad === null && <ReportBanners rep={rep} failedHint="Thử kỳ ngắn hơn (ví dụ một tháng), rồi bấm Tải lại." />}
       {rep.phase === "ready" && rep.data !== null && (

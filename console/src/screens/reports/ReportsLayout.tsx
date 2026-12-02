@@ -65,13 +65,14 @@ export function ReportsPage({
         title={isTab ? "Báo cáo" : title}
         {...(underReports ? { crumbs: [{ label: "Báo cáo", to: REPORTS_HOME }, { label: title }] } : {})}
         actions={
-          <>
-            {isTab && filesButton}
-            {isTab && actions}
-          </>
+          isTab || actions !== undefined ? (
+            <>
+              {isTab && filesButton}
+              {actions}
+            </>
+          ) : undefined
         }
       />
-      {!isTab && actions !== undefined && <div className="row">{actions}</div>}
       {isTab && (
         <Tabs
           label="Báo cáo"
