@@ -21824,6 +21824,10 @@ func (s *Server) handleListOrdersRequest(args [0]string, argsEscaped bool, w htt
 					In:   "query",
 				}: params.LabelPrinted,
 				{
+					Name: "cancelKind",
+					In:   "query",
+				}: params.CancelKind,
+				{
 					Name: "cursor",
 					In:   "query",
 				}: params.Cursor,

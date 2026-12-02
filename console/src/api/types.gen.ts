@@ -1771,6 +1771,22 @@ export type OrderRequestEvent = {
 
 export type OrderCounts = {
     /**
+     * Đủ 6 nhóm của Nhanh theo thứ tự thanh (Task 635): số đơn của nhóm (tổng các nhãn của nhóm), số đơn cần xử lý (nhãn tô đỏ: chờ duyệt giảm giá, chờ hàng, thất bại, đang yêu cầu hủy), các nhãn con theo thứ tự thanh nhãn
+     */
+    groups: Array<{
+        group: OrderGroup;
+        count: number;
+        attention: number;
+        labels: Array<OrderLabel>;
+    }>;
+    /**
+     * Đủ 4 loại hủy của các đơn cancelled (Task 635); cộng lại bằng số của nhãn cancelled
+     */
+    cancelKinds: Array<{
+        kind: OrderCancelKind;
+        count: number;
+    }>;
+    /**
      * Đủ 17 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0
      */
     labels: Array<{
@@ -2889,6 +2905,16 @@ export type OrderStatus = 'draft' | 'new' | 'confirmed' | 'cancel_requested' | '
 export type OrderLabel = 'draft' | 'new' | 'awaiting_discount_approval' | 'awaiting_customer' | 'out_of_stock' | 'confirmed' | 'packing' | 'packed' | 'sending' | 'awaiting_pickup' | 'shipping' | 'delivery_failed' | 'returning' | 'cancel_requested' | 'cancelled' | 'delivered' | 'returned';
 
 /**
+ * Nhóm của Nhanh trên thanh danh sách đơn (Task 635): confirm Xác nhận, pack Đóng gói, ship Đang chuyển, done Thành công, returns Chuyển hoàn, cancel Hủy (orderview.Groups)
+ */
+export type OrderGroup = 'confirm' | 'pack' | 'ship' | 'done' | 'returns' | 'cancel';
+
+/**
+ * Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng), carrier HVC hủy (hủy qua hãng, dù lý do là gì)
+ */
+export type OrderCancelKind = 'customer' | 'out_of_stock' | 'system' | 'carrier';
+
+/**
  * Lý do đơn mới còn chờ; không có trường này nghĩa là không chờ
  */
 export type PendingReason = 'awaiting_customer' | 'out_of_stock' | 'discount_approval';
@@ -3349,6 +3375,7 @@ export type OrderListItem = {
      * Đơn hủy qua hãng — màn hiện HVC hủy (Task 593)
      */
     cancelledViaCarrier?: boolean;
+    cancelKind?: OrderCancelKind;
     /**
      * Gốc của khách
      */
@@ -10432,6 +10459,10 @@ export type ListOrdersData = {
          * true = vận đơn hiện hành đã in nhãn; false = có vận đơn hiện hành, chưa in nhãn (Task M3-45)
          */
         labelPrinted?: boolean;
+        /**
+         * Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635)
+         */
+        cancelKind?: Array<OrderCancelKind>;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
