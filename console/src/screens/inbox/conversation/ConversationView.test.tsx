@@ -89,6 +89,25 @@ describe("ConversationView", () => {
     expect(onInfo).toHaveBeenCalledTimes(1);
   });
 
+  it("C-đầu: nhiều người cùng xem → hiện 3 người đầu, còn lại gom '+N người khác' (đủ tên ở title)", async () => {
+    stubConversation(
+      convFake({
+        presence: ["An", "Bình", "Chi", "Dũng", "Em"].map((displayName, i) => ({
+          userId: `u${String(i + 1)}`,
+          displayName,
+          state: "viewing" as const,
+        })),
+      }),
+    );
+    renderConversation();
+    expect(await screen.findByText("An đang xem")).toBeTruthy();
+    expect(screen.getByText("Bình đang xem")).toBeTruthy();
+    expect(screen.getByText("Chi đang xem")).toBeTruthy();
+    expect(screen.queryByText("Dũng đang xem")).toBeNull();
+    const more = screen.getByText("+2 người khác");
+    expect(more.getAttribute("title")).toBe("Dũng đang xem\nEm đang xem");
+  });
+
   it("C7: ô soạn là con trực tiếp của khung hội thoại, sau khung tin cuộn riêng (dính đáy)", async () => {
     stubConversation(convFake({ messages: [msg(1, { body: "Chào shop" })] }));
     renderConversation();

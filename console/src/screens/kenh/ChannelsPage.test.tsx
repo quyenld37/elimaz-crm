@@ -97,6 +97,15 @@ describe("danh sách tài khoản kênh", () => {
     });
   });
 
+  it("L8: nhiều Page mất quyền → thanh đỏ ghi 3 tên (mỗi tên cắt ở 40 ký tự) và 'và N Page khác'", async () => {
+    const long = "Đ".repeat(60);
+    fake.channels = ["A", "B", long, "D", "E"].map((name, i) =>
+      account({ status: "degraded", statusReason: "token_invalid", name, id: `p${String(i)}` }),
+    );
+    renderPage();
+    await screen.findByText(`5 Page mất quyền: A, B, ${"Đ".repeat(39)}… và 2 Page khác.`);
+  });
+
   it("Page mất quyền (HT15): chip đỏ, hộp đỏ nói tin vẫn được nhận, nút chính Kết nối lại mở Facebook cùng tab", async () => {
     fake.channels = [account({ status: "degraded", statusReason: "token_invalid", name: "ELIMAZ Sale", id: P2 })];
     fake.replies.push({ status: 200, body: { authorizeUrl: "https://www.facebook.com/v23.0/dialog/oauth?state=s" } });

@@ -185,6 +185,7 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
             <span>Phím tắt *</span>
             <input
               {...input("shortcut")}
+              placeholder="VD: gia-ao"
               onChange={(e) => {
                 set("shortcut", e.target.value);
               }}
@@ -225,6 +226,7 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
           <span>Tên mẫu *</span>
           <input
             {...input("title")}
+            placeholder="VD: Báo giá áo thun"
             onChange={(e) => {
               set("title", e.target.value);
             }}
@@ -237,6 +239,7 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
           </span>
           <textarea
             {...input("body")}
+            placeholder="VD: Chào {ten_khach}, áo này giá 199.000đ ạ"
             ref={bodyRef}
             onChange={(e) => {
               set("body", e.target.value);
@@ -326,6 +329,7 @@ export function TemplatesPage() {
             <SearchField label="Tìm mẫu" placeholder="Tìm theo phím tắt, tên, nội dung" onSearch={setQuery} />
             <Select
               label="Áp cho"
+              placeholder="Chọn phạm vi"
               value={scope}
               options={[
                 { value: "all", label: "Mọi phạm vi" },

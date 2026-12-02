@@ -31,8 +31,11 @@
   min-width: 0;
   flex: 1 1 auto;
 }
+.th-t > * {
+  min-width: 0;
+}
 .th-t b {
-  font: 700 15px/1.25 var(--font-display);
+  font: 700 16px/1.25 var(--font-display);
   color: var(--title);
 }
 .conv-err {
@@ -43,6 +46,7 @@
 .pres {
   display: inline-flex;
   gap: 8px;
+  min-width: 0;
   align-items: center;
   font-size: 12px;
   color: var(--label);
@@ -53,6 +57,17 @@
   display: inline-flex;
   gap: 6px;
   align-items: center;
+  min-width: 0;
+}
+.pres-more {
+  flex: none;
+  white-space: nowrap;
+}
+.pres-i > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 @media (max-width: 759px) {
   .th {
@@ -139,7 +154,7 @@
 .bub {
   max-width: min(62vw, 560px);
   padding: 8px 12px;
-  border-radius: 16px;
+  border-radius: var(--r-card);
   font-size: 14px;
   line-height: 1.45;
   background: var(--surface);
@@ -451,6 +466,7 @@ img.att-img {
   border-top: 1px solid var(--rule);
   padding: 10px 16px 12px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   background: var(--paper);
   min-width: 0;
@@ -459,6 +475,10 @@ img.att-img {
   .cmp {
     padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0));
   }
+}
+.cmp .box {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .cmp-tabs {
   display: flex;

@@ -310,6 +310,7 @@ export function NumField(p: {
   before: string;
   after: string;
   label: string;
+  placeholder?: string;
   value: string;
   error: string | undefined;
   disabled: boolean;
@@ -322,6 +323,7 @@ export function NumField(p: {
         <input
           className={p.error === undefined ? "input num" : "input num is-err"}
           aria-label={p.label}
+          placeholder={p.placeholder ?? "VD: 3"}
           style={{ width: 72 }}
           inputMode="numeric"
           value={p.value}
