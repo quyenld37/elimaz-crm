@@ -357,6 +357,14 @@
 .rp .rt td .nm.is-wide {
   max-width: 420px;
 }
+/* Tên trong ô của DataTable (bảng Tồn): tự cắt "…" trong ô, không tràn ra ngoài khung cắt của cột (Task 661). */
+.rp .ui-dt td .nm {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .rp .rt td .block {
   display: block;
 }
@@ -486,7 +494,4 @@
 .rp.stack {
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
-}
-.rp .ui-seg {
-  overflow-x: auto;
 }

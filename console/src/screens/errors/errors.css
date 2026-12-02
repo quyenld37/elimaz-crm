@@ -20,3 +20,7 @@
 .err-msg p {
   color: var(--muted);
 }
+/* Khi đóng, phần mở rộng không có khung (display:none) để không còn nút "ẩn" nằm dưới dòng khác (bộ kiểm check-ui báo "bị che"). */
+.err-msg:not([open]) > :not(summary) {
+  display: none;
+}

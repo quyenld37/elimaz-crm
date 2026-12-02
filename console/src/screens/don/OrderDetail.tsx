@@ -352,7 +352,7 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
             Nghi trùng
           </Link>
         )}
-        <span className="small muted">{sub.join(" · ")}</span>
+        <span className="small muted o-sub">{sub.join(" · ")}</span>
       </p>
       {steps !== null && <Steps label="Tiến trình đơn" steps={steps.names} current={steps.current} />}
       {perms.loaded && !hasActions && (
