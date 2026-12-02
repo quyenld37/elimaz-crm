@@ -214,15 +214,6 @@ export function FlashSaleEditor() {
         crumbs={[{ label: "Khuyến mãi" }, { label: "Flash sale", to: "/khuyen-mai/flash-sale" }]}
         actions={
           <>
-            {sale.status === "open" && (
-              <Button
-                onClick={() => {
-                  reloadFlash(qc);
-                }}
-              >
-                Tải lại
-              </Button>
-            )}
             {act.edit && (
               <>
                 <Button
@@ -254,7 +245,7 @@ export function FlashSaleEditor() {
             )}
             {act.close && (
               <Button
-                variant="danger"
+                variant="danger-line"
                 onClick={() => {
                   setDlg({ kind: "close" });
                 }}
@@ -267,9 +258,20 @@ export function FlashSaleEditor() {
       />
       <p className="sub num">
         <StatusChip tone={statusTone("flashSale", sale.status)}>{chip.label}</StatusChip> {sub}
-        {sale.status === "open" && live.isSuccess
-          ? ` · cập nhật ${clock(live.dataUpdatedAt)}, tự làm mới mỗi 5 giây`
-          : ""}
+        {sale.status === "open" &&
+          live.isSuccess &&
+          ` · cập nhật ${clock(live.dataUpdatedAt)}, tự làm mới mỗi 5 giây · `}
+        {sale.status === "open" && (
+          <Button
+            variant="text"
+            size="sm"
+            onClick={() => {
+              reloadFlash(qc);
+            }}
+          >
+            Tải lại
+          </Button>
+        )}
       </p>
 
       {perms.loaded && !canManage && (

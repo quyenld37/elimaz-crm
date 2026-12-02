@@ -1,9 +1,8 @@
 // Danh sách bộ phối (mockup docs/mockups/m5/web-looks.html trạng thái A): tìm, đếm x/6 trên trang chủ, mỗi dòng có ảnh
-// nhỏ, tên, các món, hiện/ẩn kèm lý do, ô "Trang chủ" (bộ thứ 7 khóa), lên/xuống, chép liên kết. Màn tải cả danh sách
+// nhỏ, tên, các món, hiện/ẩn kèm lý do, ô "Trang chủ" (bộ thứ 7 khóa), lên/xuống. Chép liên kết, Nhân bản, Xóa… ở đầu form (W12). Màn tải cả danh sách
 // (≤ 500) một lần vì lưu là lưu cả danh sách.
 import type { Look, LookStatus } from "../../api";
 import { MAX_HOME, canTurnOnHome, hiddenLine, homeCount, lookProblem, matchLook } from "./lookRules";
-import { Button } from "../../ui";
 
 export interface LookListProps {
   looks: readonly Look[];
@@ -13,13 +12,10 @@ export interface LookListProps {
   selected: string | null;
   query: string;
   locked: boolean;
-  /** Bộ đã lưu (chép được liên kết). */
-  saved: ReadonlySet<string>;
   onQuery: (q: string) => void;
   onSelect: (id: string) => void;
   onHome: (id: string) => void;
   onMove: (i: number, dir: -1 | 1) => void;
-  onCopy: (id: string) => void;
 }
 
 const TEXT_HOME_FULL = 'Trang chủ hiện tối đa 6 bộ phối. Tắt "Trang chủ" ở một bộ khác trước.';
@@ -124,17 +120,6 @@ export function LookList(p: LookListProps) {
                 >
                   ↓
                 </button>
-                <Button
-                  variant="text"
-                  aria-label={`Chép liên kết bộ ${n}`}
-                  title={p.saved.has(l.id) ? undefined : "Lưu bộ phối trước khi chép liên kết"}
-                  disabled={!p.saved.has(l.id)}
-                  onClick={() => {
-                    p.onCopy(l.id);
-                  }}
-                >
-                  Chép liên kết
-                </Button>
               </div>
             </li>
           );

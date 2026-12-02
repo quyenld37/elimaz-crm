@@ -1,12 +1,12 @@
 // Tab "Đợt mã" của màn Quà sinh nhật (kế hoạch M5 Task 209, mockup trạng thái D; WB05): đợt mã quà sinh nhật mới nhất
 // trước (listCouponBatches?purpose=birthday; "Mã chuyển từ website cũ" là purpose=imported) với số đã tặng, đã dùng,
 // hết hạn của từng đợt (Task 487), tải thêm theo con trỏ;
-// "Mở" hiện chi tiết đợt bên dưới. Chỉ xem: phát mã do lượt phát của CRM làm.
+// "Mở" mở chi tiết đợt ở khung bên phải (W8). Chỉ xem: phát mã do lượt phát của CRM làm.
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { listCouponBatches, type CouponBatchPage } from "../../api";
 import { unwrap } from "../../app/errors";
-import { Button, DataTable } from "../../ui";
+import { Button, DataTable, Drawer } from "../../ui";
 import { MoreBar } from "../ma-giam-gia/MoreBar";
 import { Pick } from "../web-campaigns/CampaignList";
 import { BatchDetail } from "./BatchDetail";
@@ -21,7 +21,7 @@ const PURPOSES: readonly [Purpose, string][] = [
   ["imported", "Mã chuyển từ website cũ"],
 ];
 
-export function BatchList(o: { open: string; onOpen: (id: string) => void }) {
+export function BatchList(o: { open: string; onOpen: (id: string) => void; onClose: () => void }) {
   const [purpose, setPurpose] = useState<Purpose>("birthday");
   const list = useInfiniteQuery({
     queryKey: birthdayKey("batches", purpose),
@@ -104,7 +104,9 @@ export function BatchList(o: { open: string; onOpen: (id: string) => void }) {
         />
       </div>
       {body()}
-      {o.open !== "" && <BatchDetail id={o.open} />}
+      <Drawer open={o.open !== ""} onClose={o.onClose} title="Chi tiết đợt mã">
+        {o.open !== "" && <BatchDetail id={o.open} />}
+      </Drawer>
     </>
   );
 }

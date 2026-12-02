@@ -12,3 +12,21 @@
     max-width: none;
   }
 }
+.c-batch {
+  margin-bottom: 12px;
+}
+
+/* Một hàng lọc: ô tìm và ô "Đợt mã" cạnh nhau (ux-2911 mục 1). */
+.c-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: flex-end;
+}
+.c-filters > :first-child {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.c-filters > :last-child {
+  flex: 0 1 240px;
+}

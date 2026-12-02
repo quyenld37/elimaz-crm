@@ -13,6 +13,7 @@ import type {
 import { defaultSleep } from "../../app/idempotency";
 import { emptyWrites, meReply, page, renderScreens, reply, stubApi, type WriteQueue } from "../../app/screenTestkit";
 import type { PutFile, UploadOptions } from "../products/useUpload";
+import { DialogHost, ToastHost } from "../../ui";
 import { BannerEditor } from "./BannerEditor";
 
 export { stubDialog } from "../don/donTestkit";
@@ -203,10 +204,17 @@ export function renderBanners(opts: UploadOptions = { put: putOk, sleep: quick }
         group: "Website",
         permission: "",
         order: 0,
-        element: <BannerEditor uploadOptions={opts} />,
+        element: (
+          <>
+            <BannerEditor uploadOptions={opts} />
+            <ToastHost />
+            <DialogHost />
+          </>
+        ),
       },
     ],
     "/website/banner",
+    [{ path: "/other", element: <p>Trang khác</p> }],
   );
 }
 

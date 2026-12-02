@@ -5,7 +5,7 @@
 // Gửi revision đã đọc; 409 version_conflict giữ nguyên form và mời mở bản mới ở tab khác. Chiến dịch đang bật không
 // sửa được (máy chủ trả campaign_running): form khóa, nút Tạm dừng và sửa. Không promotion.manage: form chỉ đọc.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useLocation, useNavigate, useParams } from "react-router";
 import {
@@ -42,7 +42,7 @@ import {
   useUnsavedGuard,
   type DataColumn,
 } from "../../ui";
-import { StateDialog, usePreview } from "./CampaignDialogs";
+import { StateDialog, usePreview, type StateMode } from "./CampaignDialogs";
 import {
   campaignKey,
   headers,
@@ -190,13 +190,21 @@ const SAMPLE_COLUMNS: readonly DataColumn<Sample>[] = [
   },
 ];
 
-function PreviewCard(o: { preview: WebCampaignPreview | null; base: WebCampaign | null; stale: boolean }) {
+function PreviewCard(o: {
+  preview: WebCampaignPreview | null;
+  base: WebCampaign | null;
+  stale: boolean;
+  action: ReactNode;
+}) {
   const p = o.preview;
   if (p === null) {
     const saved = o.base?.preview;
     return (
       <section className="card stack-sm">
-        <h2>Xem trước giá</h2>
+        <div className="wc-ph">
+          <h2>Xem trước giá</h2>
+          {o.action}
+        </div>
         <p className="small muted">
           {saved !== undefined && o.base !== null && saved.revision === o.base.revision
             ? `Đã xem trước phiên bản ${String(saved.revision)}: ${String(saved.modelCount)} mẫu · ${String(saved.variantCount)} biến thể.`
@@ -207,7 +215,10 @@ function PreviewCard(o: { preview: WebCampaignPreview | null; base: WebCampaign 
   }
   return (
     <section className="card stack-sm">
-      <h2>{`Xem trước: ${String(p.modelCount)} mẫu · ${String(p.variantCount)} biến thể`}</h2>
+      <div className="wc-ph">
+        <h2>{`Xem trước: ${String(p.modelCount)} mẫu · ${String(p.variantCount)} biến thể`}</h2>
+        {o.action}
+      </div>
       <p className="small muted">
         {`Theo phạm vi và phần trăm đã lưu, phiên bản ${String(p.revision)}. Giá chỉ áp khi thấp hơn giá niêm yết.`}
       </p>
@@ -246,7 +257,8 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
   // Bản đã lưu gần nhất của form: "chưa lưu" là khác bản này (hỏi trước khi rời trang).
   const [savedDraft, setSavedDraft] = useState<CampaignDraft>(draft0);
   const conflictBox = useConflict();
-  const [pausing, setPausing] = useState(false);
+  // Hộp Kích hoạt / Tạm dừng / Tạm dừng và sửa: cùng StateDialog và API với danh sách (W5).
+  const [stateMode, setStateMode] = useState<StateMode | null>(null);
   const create = useWriteAction((key: string, input: WebCampaignInput) =>
     unwrap(createWebCampaign({ body: input, headers: headers(key) })),
   );
@@ -389,7 +401,24 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
       <PageHeader
         title={base === null ? "Tạo chiến dịch" : "Sửa chiến dịch"}
         crumbs={[{ label: "Khuyến mãi" }, { label: "Chiến dịch giảm giá", to: LIST }]}
-        actions={chip !== null && <StatusChip tone={chip.tone}>{chip.label}</StatusChip>}
+        actions={
+          chip !== null && (
+            <>
+              <StatusChip tone={chip.tone}>{chip.label}</StatusChip>
+              {canManage && base !== null && (
+                <Button
+                  disabled={dirty}
+                  disabledReason={dirty ? "Lưu thay đổi trước khi đổi trạng thái." : undefined}
+                  onClick={() => {
+                    setStateMode(running ? "pause" : "enable");
+                  }}
+                >
+                  {running ? "Tạm dừng…" : "Kích hoạt…"}
+                </Button>
+              )}
+            </>
+          )
+        }
       />
       {perms.loaded && !canManage && <p className="reason">{TEXT_READ_ONLY}</p>}
       {canManage && running && (
@@ -398,12 +427,12 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
           action={{
             label: "Tạm dừng và sửa",
             onClick: () => {
-              setPausing(true);
+              setStateMode("pauseEdit");
             },
           }}
         >
           Chiến dịch đang chạy. <b>Tạm dừng để sửa</b>: trong lúc sửa, giá trên website trở về giá gốc. Sửa xong bấm
-          Kích hoạt ở danh sách để chạy lại.
+          Kích hoạt để chạy lại.
         </Notice>
       )}
       <div className="cols">
@@ -518,9 +547,6 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
             </Button>
             {!locked && (
               <>
-                <Button disabled={busy} onClick={() => void onPreview()}>
-                  Xem trước giá
-                </Button>
                 <Button variant="primary" disabled={busy} onClick={() => void onSave()}>
                   {base === null || base.state === "draft" ? "Lưu bản nháp" : "Lưu"}
                 </Button>
@@ -529,19 +555,30 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
           </ActionBar>
         </section>
         <aside className="stack">
-          <PreviewCard preview={preview} base={base} stale={stale} />
+          <PreviewCard
+            preview={preview}
+            base={base}
+            stale={stale}
+            action={
+              !locked && (
+                <Button disabled={busy} onClick={() => void onPreview()}>
+                  Xem trước giá
+                </Button>
+              )
+            }
+          />
         </aside>
       </div>
 
-      {pausing && base !== null && (
+      {stateMode !== null && base !== null && (
         <StateDialog
           campaign={base}
-          mode="pauseEdit"
+          mode={stateMode}
           onClose={() => {
-            setPausing(false);
+            setStateMode(null);
           }}
           onDone={(c) => {
-            setPausing(false);
+            setStateMode(null);
             setBase(c);
             after(c);
           }}

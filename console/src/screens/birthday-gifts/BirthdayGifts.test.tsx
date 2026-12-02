@@ -106,7 +106,9 @@ describe("Đầu trang", () => {
 
   it("Tạo mã ngay: gửi có khóa chống trùng, báo số mã; lượt khác đang chạy → 409 hiện hộp", async () => {
     renderAt(PATH);
-    fireEvent.click(await screen.findByRole("button", { name: "Tạo mã ngay" }));
+    // W7: nút phụ nằm trong khung trạng thái, không còn nút chính ở đầu trang.
+    const runBox = await screen.findByTestId("bg-run");
+    fireEvent.click(within(runBox).getByRole("button", { name: "Tạo mã ngay" }));
     expect(await screen.findByText("Đã chạy xong: 2 mã mới, 0 lỗi.")).toBeTruthy();
     expect(fake.writes[0]).toMatchObject({ method: "POST", path: "/api/v1/birthday-runs" });
     expect(fake.writes[0]?.key).toBeTruthy();
@@ -144,7 +146,7 @@ describe("Tab Cần nhắn", () => {
     expect(lan.textContent).toContain("24/11 · còn 3 ngày");
     expect(
       within(lan)
-        .getByRole("link", { name: /Mở Zalo/ })
+        .getByRole("link", { name: /Mở Zalo ↗/ })
         .getAttribute("href"),
     ).toBe("https://zalo.me/0912345678");
     expect((await row(/Khách số 0/)).textContent).toContain("hôm nay");

@@ -3,6 +3,7 @@
 import type { Look, LookList, LookPhoto, LookPreview, LookProductRef, Product, ProductListItem } from "../../api";
 import { emptyWrites, meReply, page, renderScreens, reply, stubApi, type WriteQueue } from "../../app/screenTestkit";
 import { grantsOf } from "../web-banners/bannerTestkit";
+import { DialogHost, ToastHost } from "../../ui";
 import { LookEditor } from "./LookEditor";
 import { foldText, lookProblem } from "./lookRules";
 
@@ -228,7 +229,23 @@ export function installFake(l: LookList = list([look(1)])): Fake {
 /** Dựng màn ở /website/bo-phoi. */
 export function renderLooks() {
   return renderScreens(
-    [{ path: "/website/bo-phoi", label: "", group: "Website", permission: "", order: 0, element: <LookEditor /> }],
+    [
+      {
+        path: "/website/bo-phoi",
+        label: "",
+        group: "Website",
+        permission: "",
+        order: 0,
+        element: (
+          <>
+            <LookEditor />
+            <ToastHost />
+            <DialogHost />
+          </>
+        ),
+      },
+    ],
     "/website/bo-phoi",
+    [{ path: "/other", element: <p>Trang khác</p> }],
   );
 }

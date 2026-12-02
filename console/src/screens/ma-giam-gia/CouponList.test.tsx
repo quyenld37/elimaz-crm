@@ -3,7 +3,7 @@
 // Task M2-30 Step 1: nhập 10% → gửi value 1000; tạo đợt 500 mã → hiện tiến độ và tải được danh sách mã.
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ToastHost, clearToasts } from "../../ui";
+import { DialogHost, ToastHost, clearToasts } from "../../ui";
 import { BATCH, batch, coupon, grantsOf, installFake, renderAt, stubDialog, type Fake } from "./couponTestkit";
 
 let fake: Fake;
@@ -61,11 +61,11 @@ function pickRowAction(row: HTMLElement, item: string) {
   fireEvent.click(screen.getByRole("menuitem", { name: item }));
 }
 
-/** Mở màn danh sách và hộp "Tạo đợt mã". */
+/** Mở trang "Tạo đợt mã" (W2: trang riêng, không còn hộp thoại). */
 async function openBatchDialog() {
-  renderAt("/ma-giam-gia");
-  fireEvent.click(await screen.findByRole("button", { name: "Tạo đợt mã" }));
-  return screen.getByRole("dialog", { name: "Tạo đợt mã" });
+  renderAt("/ma-giam-gia/tao-dot");
+  await screen.findByRole("heading", { name: "Tạo đợt mã" });
+  return document.body;
 }
 const type = (el: HTMLElement, v: string) => {
   fireEvent.change(el, { target: { value: v } });
@@ -220,9 +220,9 @@ describe("Danh sách mã", () => {
 });
 
 async function openCreate() {
-  renderAt("/ma-giam-gia");
-  fireEvent.click(await screen.findByRole("button", { name: "Tạo mã" }));
-  return screen.getByRole("dialog", { name: "Tạo mã" });
+  renderAt("/ma-giam-gia/tao");
+  await screen.findByRole("heading", { name: "Tạo mã" });
+  return document.body;
 }
 
 function fillTerms(dlg: HTMLElement) {
@@ -265,7 +265,6 @@ describe("Tạo mã", () => {
       releaseOnCancel: true,
     });
     expect(await screen.findByRole("heading", { name: "TET2027" })).toBeTruthy();
-    expect(fake.listCalls.length).toBeGreaterThan(0);
   });
 
   it("số tiền: value theo đồng; mã trống thì không gửi code (máy chủ tự sinh)", async () => {
@@ -308,6 +307,46 @@ describe("Tạo mã", () => {
   });
 });
 
+describe("W1, W2: bấm dòng, trang tạo", () => {
+  it("W1: bấm chỗ nào trên dòng cũng mở chi tiết mã", async () => {
+    renderAt("/ma-giam-gia");
+    const thu = await screen.findByRole("row", { name: /THU10/ });
+    fireEvent.click(within(thu).getByText("87 / 200"));
+    expect(await screen.findByRole("heading", { name: "THU10" })).toBeTruthy();
+  });
+
+  it("W2: nút Tạo mã và Tạo đợt mã ở đầu danh sách mở trang riêng", async () => {
+    renderAt("/ma-giam-gia");
+    fireEvent.click(await screen.findByRole("button", { name: "Tạo đợt mã" }));
+    expect(await screen.findByRole("heading", { name: "Tạo đợt mã" })).toBeTruthy();
+    cleanup();
+    renderAt("/ma-giam-gia");
+    fireEvent.click(await screen.findByRole("button", { name: "Tạo mã" }));
+    expect(await screen.findByRole("heading", { name: "Tạo mã" })).toBeTruthy();
+  });
+
+  it("W2: khung Khách sẽ thấy đọc lại điều kiện từ ô đã nhập, không gọi máy chủ", async () => {
+    const dlg = await openCreate();
+    type(field(dlg, "Mã"), "THU10");
+    type(field(dlg, "Giảm (%)"), "10");
+    type(field(dlg, "Đơn tối thiểu (đồng)"), "500.000");
+    fireEvent.click(within(dlg).getByRole("checkbox", { name: "Facebook" }));
+    const box = screen.getByRole("region", { name: "Khách sẽ thấy" });
+    expect(within(box).getByText("THU10")).toBeTruthy();
+    expect(within(box).getByText(/Chỉ Facebook/)).toBeTruthy();
+    expect(within(box).getByText(/Đơn từ 500\.000/)).toBeTruthy();
+    expect(fake.writes).toHaveLength(0);
+  });
+
+  it("W2: nhập dở rồi rời trang thì hỏi Bỏ thay đổi chưa lưu", async () => {
+    render(<DialogHost />);
+    const dlg = await openCreate();
+    type(field(dlg, "Mã"), "THU10");
+    fireEvent.click(screen.getByRole("link", { name: "Mã giảm giá" }));
+    expect(await screen.findByText("Bỏ thay đổi chưa lưu?")).toBeTruthy();
+  });
+});
+
 describe("Tạo đợt mã", () => {
   it("500 mã: đang sinh hiện tiến độ; xong tải được tệp đủ 500 mã", async () => {
     let release: () => void = vi.fn();
@@ -328,8 +367,9 @@ describe("Tạo đợt mã", () => {
     type(field(dlg, "Số mã"), "500");
     fillTerms(dlg);
     fireEvent.click(within(dlg).getByRole("button", { name: "Tạo 500 mã" }));
+    await screen.findByRole("heading", { name: "Mã giảm giá" });
 
-    expect(await screen.findByText("Đang sinh 500 mã…")).toBeTruthy();
+    expect(await screen.findByText(/^Đang sinh 500 mã…/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Tải danh sách mã (.csv)" }).hasAttribute("disabled")).toBe(true);
     expect(fake.writes[0]?.body).toMatchObject({
       name: "Sinh nhật tháng 12",
@@ -366,7 +406,8 @@ describe("Tạo đợt mã", () => {
     type(field(dlg, "Số mã"), "5");
     fillTerms(dlg);
     fireEvent.click(within(dlg).getByRole("button", { name: "Tạo 5 mã" }));
-    await screen.findByText("Đang sinh 5 mã…");
+    await screen.findByRole("heading", { name: "Mã giảm giá" });
+    await screen.findByText(/^Đang sinh 5 mã…/);
     expect(screen.getByRole("button", { name: "Tạo đợt mã" }).hasAttribute("disabled")).toBe(true);
   });
 

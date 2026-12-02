@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // Tab Cài đặt quà: bật/tắt, mức giảm (lỗi không chia hết 1.000), điều kiện, xem trước câu khách thấy; lưu có version;
 // 409 người khác vừa đổi (mockup docs/mockups/m5/birthday-gifts.html trạng thái C; Task 468).
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DialogHost, clearDialogs } from "../../ui";
 import { PATH, grantsOf, installFake, renderAt, settings, type Fake } from "./birthdayTestkit";
 
 let fake: Fake;
@@ -10,6 +11,7 @@ beforeEach(() => {
   fake = installFake();
 });
 afterEach(() => {
+  clearDialogs();
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -68,13 +70,16 @@ describe("Cài đặt quà", () => {
     expect(fake.writes[0]?.body).toMatchObject({ enabled: false });
   });
 
-  it("409 version_conflict: báo, tải lại bản mới, bỏ bản nháp", async () => {
+  it("409 version_conflict (W13): hộp useConflict, Tải bản mới rồi sửa lại bỏ bản nháp", async () => {
+    render(<DialogHost />);
     await open();
     fake.settings = settings({ amount: 70_000, version: 4 });
     fake.replies.push({ status: 409, body: { error: "version_conflict", request_id: "t" } });
     type("Mức giảm", "60.000");
     fireEvent.click(save());
-    expect(await screen.findByText("Cài đặt vừa được người khác đổi.")).toBeTruthy();
+    const dlg = await screen.findByRole("alertdialog", { name: "Có người vừa sửa cài đặt quà này" });
+    expect(within(dlg).getByText(/Phần bạn sửa chưa lưu/)).toBeTruthy();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Tải bản mới rồi sửa lại" }));
     await waitFor(() => {
       expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Mức giảm" }).value).toBe("70.000");
     });

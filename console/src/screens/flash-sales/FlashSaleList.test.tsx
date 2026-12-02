@@ -38,6 +38,13 @@ function pick(name: string, item: string) {
 }
 
 describe("Danh sách", () => {
+  it("khung i nói rõ Lên lịch giữ suất ngay khi bấm; tiêu đề có câu phụ ngắn", async () => {
+    renderAt("/khuyen-mai/flash-sale");
+    await screen.findByRole("heading", { level: 1 });
+    expect(await screen.findByText(/Bấm Lên lịch là số suất được giữ riêng khỏi bán thường ngay/)).toBeTruthy();
+    expect(screen.getByText(/tự cập nhật mỗi 20 giây/)).toBeTruthy();
+  });
+
   it("không có đợt → hộp rỗng có nút tạo đợt", async () => {
     fake.sales = [];
     renderAt("/khuyen-mai/flash-sale");

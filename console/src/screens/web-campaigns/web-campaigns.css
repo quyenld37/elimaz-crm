@@ -63,3 +63,17 @@
   padding: 0;
   min-width: 0;
 }
+
+/* Đầu thẻ Xem trước giá: tiêu đề bên trái, nút xem trước bên phải. */
+.wc .wc-ph {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wc .nm-link {
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}

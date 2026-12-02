@@ -1,7 +1,14 @@
 // Dữ liệu của màn Mã giảm giá: khóa truy vấn theo chủ đề realtime promotion.coupon (máy chủ báo hiệu khi mã, đợt mã
 // đổi; Q-T71-6), một mã, lượt dùng, đợt mã, và tải toàn bộ mã của một đợt thành tệp.
 import { useInfiniteQuery, useQuery, type QueryClient } from "@tanstack/react-query";
-import { getCoupon, getCouponBatch, listCouponRedemptions, listCoupons, type CouponRedemptionPage } from "../../api";
+import {
+  getCoupon,
+  getCouponBatch,
+  listCouponRedemptions,
+  listCoupons,
+  type CouponRedemptionPage,
+  type CreateCouponBatchRequest,
+} from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { entityMeta } from "../don/orderData";
@@ -80,4 +87,16 @@ export function saveTextFile(name: string, text: string, type: string) {
   a.download = name;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+let handed: CreateCouponBatchRequest | null = null;
+/** Trang "Tạo đợt mã" trao thân đã kiểm cho danh sách (danh sách gửi và theo dõi tiến độ). */
+export function handOffBatch(b: CreateCouponBatchRequest) {
+  handed = b;
+}
+/** Danh sách nhận thân được trao (một lần); không có thì null. */
+export function takeHandedBatch(): CreateCouponBatchRequest | null {
+  const b = handed;
+  handed = null;
+  return b;
 }

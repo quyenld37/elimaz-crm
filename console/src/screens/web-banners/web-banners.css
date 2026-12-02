@@ -3,12 +3,12 @@
    dùng biến có sẵn: không màu, cỡ chữ, bo góc mới. Gắn tiền tố .wbn để không đụng màn khác. */
 .wbn .ed {
   display: grid;
-  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr) minmax(0, 380px);
   gap: var(--space-lg);
   align-items: start;
   margin-bottom: var(--space-lg);
 }
-@media (max-width: 1199px) {
+@media (max-width: 1399px) {
   .wbn .ed {
     grid-template-columns: minmax(0, 1fr);
   }

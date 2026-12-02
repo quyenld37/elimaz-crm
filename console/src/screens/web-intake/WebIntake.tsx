@@ -4,12 +4,13 @@
 // đầu bằng chủ đề realtime "order.web_intake" (máy chủ báo khi trạng thái đổi). Lý do chỉ nằm trong bộ nhớ React Query.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { getWebIntake, setWebIntake, type SetWebIntakeRequest, type WebIntake } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { fullTime } from "../../app/time";
-import { Button, Dialog } from "../../ui";
+import { Banner, Button, Dialog, useConflict } from "../../ui";
 import { usePerms } from "../don/orderData";
 import "../don/don.css";
 
@@ -18,17 +19,34 @@ export const MAX_REASON = 300;
 export const TEXT_NO_PERMISSION = "Bạn không có quyền xem trạng thái nhận đơn web.";
 const TEXT_VIEW_ONLY = 'Bạn chỉ xem được (thiếu quyền "Tạm dừng nhận đơn web").';
 
-/** Câu báo sau 409: trạng thái vừa tải lại, ai, lúc nào, lý do. */
-function reloadedText(w: WebIntake): string {
-  const who = [w.changedByName, w.changedAt === undefined ? undefined : fullTime(w.changedAt)].filter(
+const isConflict = (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === "version_conflict";
+
+/**
+ * Băng đỏ toàn CRM (W16, mockup mục 8): chỉ hiện khi website đang tạm dừng nhận đơn; bấm mở trang Nhận đơn web.
+ * Shell (UI-HT, Task 643) gắn vào Layout; component tự đọc trạng thái (cùng khóa, cùng API với màn), lỗi hoặc đang
+ * tải thì không hiện gì.
+ */
+export function WebPausedNotice() {
+  const intake = useQuery({ queryKey: INTAKE_KEY, queryFn: () => unwrap(getWebIntake()) });
+  const navigate = useNavigate();
+  const w = intake.data;
+  if (!w?.paused) return null;
+  const who = [w.changedAt === undefined ? undefined : fullTime(w.changedAt), w.changedByName].filter(
     (x) => x !== undefined && x !== "",
   );
-  if (w.paused && w.reason !== undefined) who.push(`lý do "${w.reason}"`);
-  const detail = who.length === 0 ? "" : ` (${who.join(", ")})`;
-  return `Đã tải lại: website ${w.paused ? "đang tạm dừng" : "đang nhận đơn"}${detail}. Chưa đổi gì thêm.`;
+  return (
+    <Banner
+      action={{
+        label: "Mở trang Nhận đơn web",
+        onClick: () => {
+          void navigate("/website/nhan-don-web");
+        },
+      }}
+    >
+      Website đang tạm dừng nhận đơn mới{who.length === 0 ? "" : ` (từ ${who.join(", ")})`}.
+    </Banner>
+  );
 }
-
-const isConflict = (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === "version_conflict";
 
 function ChangeDialog({
   current,
@@ -39,7 +57,7 @@ function ChangeDialog({
   current: WebIntake;
   onClose: () => void;
   onDone: (w: WebIntake) => void;
-  onConflict: () => Promise<void>;
+  onConflict: (err: unknown) => Promise<void>;
 }) {
   const pausing = !current.paused;
   const [reason, setReason] = useState("");
@@ -55,7 +73,7 @@ function ChangeDialog({
       : { paused: false, version: current.version };
     const r = await save.run(body);
     if (r.ok) onDone(r.data);
-    else if (isConflict(r.error)) await onConflict();
+    else if (isConflict(r.error)) await onConflict(r.error);
   };
   const title = pausing ? "Tạm dừng nhận đơn mới?" : "Mở lại nhận đơn?";
   const busy = save.pending;
@@ -145,7 +163,7 @@ function StateCard({
 }) {
   const button = (
     <Button
-      variant={canManage ? (w.paused ? "primary" : "danger") : "secondary"}
+      variant={canManage ? (w.paused ? "primary" : "danger-line") : "secondary"}
       disabled={!canManage}
       onClick={onChange}
     >
@@ -179,6 +197,12 @@ function StateCard({
           </p>
         )
       )}
+      {!w.paused && (
+        <p className="small">
+          <b>Khi tạm dừng:</b> khách vẫn xem sản phẩm nhưng không đặt được đơn mới trên website. Đơn tại cửa hàng và đơn
+          nhân viên lên không bị ảnh hưởng.
+        </p>
+      )}
       {canManage || !permsLoaded ? (
         <div>{button}</div>
       ) : (
@@ -196,13 +220,19 @@ export function WebIntakeScreen() {
   const perms = usePerms();
   const intake = useQuery({ queryKey: INTAKE_KEY, queryFn: () => unwrap(getWebIntake()) });
   const [editing, setEditing] = useState(false);
-  const [conflict, setConflict] = useState(false);
+  const conflict = useConflict();
   const canManage = perms.can("order.web_intake.manage");
 
-  const onConflict = async () => {
+  // 409: đóng hộp nhập, hiện hộp chung của bộ component; "Tải bản mới" nạp lại trạng thái, không tự gửi lại.
+  const onConflict = async (err: unknown) => {
     setEditing(false);
     await qc.refetchQueries({ queryKey: INTAKE_KEY });
-    setConflict(true);
+    await conflict.handle(err, {
+      what: "trạng thái nhận đơn web",
+      onReload: async () => {
+        await qc.refetchQueries({ queryKey: INTAKE_KEY });
+      },
+    });
   };
 
   let body;
@@ -234,27 +264,11 @@ export function WebIntakeScreen() {
     const w = intake.data;
     body = (
       <>
-        {conflict && (
-          <div className="box box-err stack-sm" role="alert">
-            <b>Trạng thái vừa được người khác đổi.</b>
-            <p className="wrap-any">{reloadedText(w)}</p>
-            <div>
-              <Button
-                onClick={() => {
-                  setConflict(false);
-                }}
-              >
-                Đã hiểu
-              </Button>
-            </div>
-          </div>
-        )}
         <StateCard
           w={w}
           canManage={canManage}
           permsLoaded={perms.loaded}
           onChange={() => {
-            setConflict(false);
             setEditing(true);
           }}
         />
@@ -281,10 +295,7 @@ export function WebIntakeScreen() {
         <div className="grow">
           <p className="crumb">Website / Nhận đơn web</p>
           <h1>Nhận đơn web</h1>
-          <p className="sub">
-            Tạm dừng khi cần (kiểm kho, sự cố giao hàng…): khách vẫn xem sản phẩm nhưng không đặt được đơn mới trên
-            website. Đơn tại cửa hàng và đơn nhân viên lên không bị ảnh hưởng.
-          </p>
+          <p className="sub">Tạm dừng khi cần (kiểm kho, sự cố giao hàng…).</p>
         </div>
       </div>
       {body}

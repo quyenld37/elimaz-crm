@@ -9,7 +9,7 @@ import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
-import { Button, DataTable, Dialog, type DataColumn } from "../../ui";
+import { ActionMenu, Button, DataTable, Dialog, confirm, useConflict, type DataColumn } from "../../ui";
 import {
   KEY_PERMISSIONS,
   MAX_NAME,
@@ -86,15 +86,18 @@ const COLUMNS = (onRevoke: (k: ServiceKey) => void): readonly DataColumn<Service
       k.revokedAt !== undefined ? (
         <span className="small muted">—</span>
       ) : (
-        <Button
-          variant="danger-line"
-          size="sm"
-          onClick={() => {
-            onRevoke(k);
-          }}
-        >
-          Thu hồi
-        </Button>
+        <ActionMenu
+          label={`Thao tác với khóa ${k.name}`}
+          items={[
+            {
+              label: "Thu hồi khóa…",
+              danger: true,
+              onSelect: () => {
+                onRevoke(k);
+              },
+            },
+          ]}
+        />
       ),
   },
 ];
@@ -247,8 +250,18 @@ function SecretDialog({ name, secret, onClose }: { name: string; secret: string;
       open
       title={`Đã tạo khóa "${name}"`}
       closeButton={false}
-      dirty
-      onClose={onClose}
+      onClose={() => {
+        // Esc hoặc bấm nền: hỏi lại, vì đóng là không xem lại được khóa (mockup mục 9).
+        void confirm({
+          title: "Bạn đã chép khóa chưa?",
+          body: "Đóng hộp này là không xem lại được khóa. Nếu chưa chép: ở lại, hoặc thu hồi khóa và tạo khóa mới.",
+          cancelLabel: "Ở lại chép khóa",
+          confirmLabel: "Đóng, không xem lại được",
+          tone: "warn",
+        }).then((yes) => {
+          if (yes) onClose();
+        });
+      }}
       footer={
         <Button variant="primary" onClick={onClose}>
           Tôi đã chép, đóng
@@ -300,7 +313,7 @@ function RevokeDialog({
   k: ServiceKey;
   onClose: () => void;
   onDone: () => void;
-  onConflict: () => void;
+  onConflict: (err: unknown) => void;
 }) {
   const revoke = useWriteAction((key: string, b: { id: string; version: number }) =>
     unwrap(revokeServiceKey({ path: { id: b.id }, body: { version: b.version }, headers: { "Idempotency-Key": key } })),
@@ -308,7 +321,7 @@ function RevokeDialog({
   const go = async () => {
     const r = await revoke.run({ id: k.id, version: k.version });
     if (r.ok) onDone();
-    else if (isCode(r.error, 409, "version_conflict")) onConflict();
+    else if (isCode(r.error, 409, "version_conflict")) onConflict(r.error);
   };
   return (
     <Dialog
@@ -358,7 +371,7 @@ export function ServiceKeys() {
   const [created, setCreated] = useState<{ name: string; secret: string } | null>(null);
   const [replayed, setReplayed] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<ServiceKey | null>(null);
-  const [conflict, setConflict] = useState(false);
+  const conflict = useConflict();
   const reload = () => {
     void qc.invalidateQueries({ queryKey: KEYS_KEY });
   };
@@ -380,7 +393,7 @@ export function ServiceKeys() {
     <div className="service-keys">
       <div className="page-h">
         <div className="grow">
-          <p className="crumb">Website / Khóa dịch vụ</p>
+          <p className="crumb">Cài đặt / Khóa dịch vụ</p>
           <h1>Khóa dịch vụ</h1>
           <p className="sub">
             Khóa để website gọi CRM (đọc sản phẩm, gửi đơn, yêu cầu, góp ý…). Mỗi khóa chỉ có đúng các quyền website
@@ -408,22 +421,6 @@ export function ServiceKeys() {
           </div>
         </div>
       )}
-      {conflict && (
-        <div className="box box-err stack-sm" role="alert">
-          <b>Khóa vừa được người khác đổi.</b>
-          <p>Đã tải lại danh sách. Xem lại trạng thái khóa trong bảng.</p>
-          <div>
-            <Button
-              onClick={() => {
-                setConflict(false);
-              }}
-            >
-              Đã hiểu
-            </Button>
-          </div>
-        </div>
-      )}
-
       {keys.isError && (
         <div className="box box-err" role="alert">
           {errorMessage(keys.error)}
@@ -442,7 +439,6 @@ export function ServiceKeys() {
           <DataTable
             caption="Khóa dịch vụ"
             columns={COLUMNS((x) => {
-              setConflict(false);
               setRevoking(x);
             })}
             rows={all}
@@ -491,10 +487,15 @@ export function ServiceKeys() {
             setRevoking(null);
             reload();
           }}
-          onConflict={() => {
+          onConflict={(err) => {
             setRevoking(null);
-            setConflict(true);
-            reload();
+            void qc.refetchQueries({ queryKey: KEYS_KEY });
+            void conflict.handle(err, {
+              what: "khóa này",
+              onReload: async () => {
+                await qc.refetchQueries({ queryKey: KEYS_KEY });
+              },
+            });
           }}
         />
       )}

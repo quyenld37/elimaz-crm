@@ -5,6 +5,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Look, LookHidden } from "../../api";
+import { clearDialogs, clearToasts } from "../../ui";
 import { HIDDEN_TEXT } from "./lookRules";
 import {
   A2,
@@ -33,11 +34,22 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  clearToasts();
+  clearDialogs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
+/** W12: Nhân bản và Xóa… nằm trong menu ⋯ của bộ đang chọn. */
+const MENU = "Thao tác với bộ phối đang chọn";
+const openMenu = () => {
+  fireEvent.click(button(MENU));
+};
+const pickMenu = (name: string) => {
+  openMenu();
+  fireEvent.click(screen.getByRole("menuitem", { name }));
+};
 const rows = () => within(screen.getByRole("list", { name: "Danh sách bộ phối" })).getAllByRole("listitem");
 const homeBox = (n: number) => screen.getByRole("checkbox", { name: `Trang chủ: bộ ${String(n)}` });
 const locked = (el: HTMLElement) =>
@@ -121,13 +133,14 @@ describe("Danh sách (trạng thái A)", () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     await open(list([look(1, { name: "Đi làm ngày thường" })]));
-    fireEvent.click(button("Chép liên kết bộ 1"));
+    fireEvent.click(button("Chép liên kết"));
     expect(writeText).toHaveBeenCalledWith("https://elimaz.com.vn/bo-phoi/di-lam-ngay-thuong-0195f3b2");
     expect(
       await screen.findByText("Đã chép liên kết bộ phối: elimaz.com.vn/bo-phoi/di-lam-ngay-thuong-0195f3b2"),
     ).toBeTruthy();
     fireEvent.click(button("+ Thêm bộ phối"));
-    expect(button("Chép liên kết bộ 2")).toHaveProperty("disabled", true);
+    expect(button("Chép liên kết")).toHaveProperty("disabled", true);
+    expect(button("Chép liên kết").title).toBe("Lưu bộ phối trước khi chép liên kết");
   });
 
   it("tìm theo tên dịp hoặc tên món; đang tìm thì không đổi thứ tự", async () => {
@@ -304,18 +317,18 @@ describe("Sửa một bộ (trạng thái B)", () => {
 
   it("nhân bản: bản sao ngay sau, không lên trang chủ; xóa hỏi xác nhận kèm liên kết sẽ không mở được", async () => {
     await open(list([look(1, { name: "Tiệc cuối năm công ty" }), look(2)]));
-    fireEvent.click(button("Nhân bản"));
+    pickMenu("Nhân bản");
     expect(rows()).toHaveLength(3);
     expect(screen.getByRole("heading", { name: "Bộ 2 · Tiệc cuối năm công ty" })).toBeTruthy();
     expect(homeBox(2)).toHaveProperty("checked", false);
     fireEvent.click(within(rows()[0] ?? document.body).getByRole("button", { name: /Tiệc cuối năm công ty/ }));
-    fireEvent.click(button("Xóa"));
+    pickMenu("Xóa…");
     const dlg = screen.getByRole("dialog", { name: 'Xóa bộ "Tiệc cuối năm công ty"?' });
     expect(dlg.textContent).toContain("elimaz.com.vn/bo-phoi/tiec-cuoi-nam-cong-ty-0195f3b2");
     expect(dlg.textContent).toContain("sẽ không mở được nữa");
     fireEvent.click(within(dlg).getByRole("button", { name: "Hủy" }));
     expect(rows()).toHaveLength(3);
-    fireEvent.click(button("Xóa"));
+    pickMenu("Xóa…");
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xóa bộ phối" }));
     expect(rows()).toHaveLength(2);
     fireEvent.click(button("Đưa bộ 2 lên"));
@@ -330,10 +343,11 @@ describe("Sửa một bộ (trạng thái B)", () => {
     await open(list(Array.from({ length: 500 }, (_, i) => look(i + 1, { onHome: false }))), false);
     const byText = (t: string) => screen.getByText(t).closest<HTMLButtonElement>("button") ?? screen.getByText(t);
     await waitFor(() => {
-      expect(byText("Xóa")).toHaveProperty("disabled", false);
+      expect(screen.getByLabelText(MENU)).toHaveProperty("disabled", false);
     });
     expect(byText("+ Thêm bộ phối")).toHaveProperty("disabled", true);
-    expect(byText("Nhân bản")).toHaveProperty("disabled", true);
+    openMenu();
+    expect(screen.getByRole("menuitem", { name: /Nhân bản/ }).getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByText("Đã đủ 500 bộ phối. Xóa một bộ để thêm bộ mới.")).toBeTruthy();
   });
 });
@@ -409,7 +423,7 @@ describe("Lưu (trạng thái D)", () => {
 
   it("409 → hộp người khác vừa lưu; Giữ bản đang sửa giữ bản; Tải bản mới nạp bản máy chủ", async () => {
     await open(list([look(1), look(2)]));
-    fireEvent.click(button("Xóa"));
+    pickMenu("Xóa…");
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xóa bộ phối" }));
     fake.list = list([look(1), look(2), look(9)], { revision: 5 });
     fireEvent.click(within(await saveConflict()).getByRole("button", { name: "Giữ bản đang sửa" }));
@@ -461,7 +475,7 @@ describe("Lưu (trạng thái D)", () => {
     expect(locked(homeBox(1))).toBe(true);
     expect(locked(button("Đưa bộ 1 xuống"))).toBe(true);
     expect(locked(button("+ Thêm bộ phối"))).toBe(true);
-    expect(locked(button("Nhân bản"))).toBe(true);
+    expect(locked(button(MENU))).toBe(true);
     expect(locked(screen.getByLabelText("Tên dịp"))).toBe(true);
     expect(locked(button("Chấm 1: Áo sơ mi lụa tay bồng"))).toBe(true);
     expect(locked(button("Bỏ thay đổi"))).toBe(true);
@@ -495,9 +509,9 @@ describe("Lưu (trạng thái D)", () => {
     await screen.findByText(/Bạn chỉ có quyền xem nội dung website/);
     expect(locked(homeBox(1))).toBe(true);
     expect(locked(button("+ Thêm bộ phối"))).toBe(true);
-    expect(locked(button("Xóa"))).toBe(true);
+    expect(locked(button(MENU))).toBe(true);
     expect(locked(screen.getByLabelText("Tên dịp"))).toBe(true);
-    expect(button("Chép liên kết bộ 1")).toHaveProperty("disabled", false);
+    expect(button("Chép liên kết")).toHaveProperty("disabled", false);
   });
 
   it("lỗi 422 của máy chủ hiện câu tiếng Việt, giữ bản đang sửa", async () => {
@@ -507,5 +521,38 @@ describe("Lưu (trạng thái D)", () => {
     fireEvent.click(button("Lưu bộ phối"));
     await screen.findByText("Ảnh người mẫu phải là một ảnh của sản phẩm trong bộ. Chọn lại ảnh");
     expect(button("Lưu bộ phối")).toHaveProperty("disabled", false);
+  });
+});
+
+describe("Bố cục, menu, rời trang (W9, W12, W14)", () => {
+  it("W9: xem trước nằm cùng khung 3 cột với danh sách và form", async () => {
+    await open(list([look(1)]));
+    const grid = screen.getByRole("list", { name: "Danh sách bộ phối" }).closest(".ed");
+    expect(grid).not.toBeNull();
+    expect(grid?.contains(screen.getByRole("region", { name: "Sửa bộ phối" }))).toBe(true);
+    expect(grid?.contains(screen.getByRole("region", { name: "Xem trước" }))).toBe(true);
+  });
+
+  it("W12: dòng danh sách không còn nút Chép liên kết; menu ⋯ chỉ có Nhân bản và Xóa…", async () => {
+    await open(list([look(1), look(2)]));
+    expect(screen.getAllByRole("button", { name: "Chép liên kết" })).toHaveLength(1);
+    openMenu();
+    expect(screen.getAllByRole("menuitem").map((x) => x.textContent)).toEqual(["Nhân bản", "Xóa…"]);
+  });
+
+  it("W14: rời trang khi chưa lưu → hỏi kèm đổi gì; không đổi gì thì đi thẳng", async () => {
+    const { router } = await open(list([look(1), look(2)]));
+    fireEvent.click(homeBox(1));
+    void router.navigate("/other");
+    const dlg = await screen.findByRole("alertdialog", { name: "Bỏ 1 thay đổi chưa lưu?" });
+    expect(dlg.textContent).toContain("Bộ 1:");
+    fireEvent.click(within(dlg).getByRole("button", { name: "Ở lại" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog", { name: "Bỏ 1 thay đổi chưa lưu?" })).toBeNull();
+    });
+    expect(router.state.location.pathname).toBe("/website/bo-phoi");
+    fireEvent.click(homeBox(1));
+    void router.navigate("/other");
+    await screen.findByText("Trang khác");
   });
 });

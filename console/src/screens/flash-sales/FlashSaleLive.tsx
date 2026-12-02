@@ -10,11 +10,11 @@ import { RetryBox } from "./RetryBox";
 
 const num = (n: number) => new Intl.NumberFormat("vi-VN").format(n);
 
-function Kpi(o: { label: string; value: number; className?: string }) {
+function Kpi(o: { label: string; value: number; of?: number; lead?: boolean }) {
   return (
-    <div className={o.className === undefined ? "kpi" : `kpi ${o.className}`}>
+    <div className={o.lead === true ? "kpi is-lead" : "kpi"}>
       <p className="small muted">{o.label}</p>
-      <p className="v">{num(o.value)}</p>
+      <p className="v">{o.of === undefined ? num(o.value) : `${num(o.value)} / ${num(o.of)}`}</p>
     </div>
   );
 }
@@ -130,10 +130,13 @@ export function FlashSaleLive(o: {
         </Notice>
       )}
       <div className="kpis">
-        <Kpi label="Suất" value={t.quantity} />
-        {o.status !== "closed" && <Kpi label="Còn trống" value={t.available} />}
+        {o.status !== "closed" && <Kpi lead label="Còn trống" value={t.available} />}
         {o.status !== "closed" && <Kpi label="Suất đang giữ" value={t.held} />}
-        <Kpi label={o.status === "closed" ? "Đã bán" : "Suất đã bán"} value={t.sold} />
+        {o.status === "closed" ? (
+          <Kpi label="Đã bán" value={t.sold} />
+        ) : (
+          <Kpi label="Suất đã bán" value={t.sold} of={t.quantity} />
+        )}
         <Kpi label="Đã trả về bán thường" value={t.released} />
         <Kpi label="Người mua (cộng theo món)" value={t.buyers} />
       </div>

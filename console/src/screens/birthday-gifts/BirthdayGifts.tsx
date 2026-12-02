@@ -1,6 +1,6 @@
 // Màn Quà sinh nhật /khuyen-mai/qua-sinh-nhat (kế hoạch M5 Task 209 / M5-26, bốn tab theo Task 450; API Task 468;
 // mockup docs/mockups/m5/birthday-gifts.html). Đầu trang: cài đặt đang dùng và lượt chạy cuối, bốn số tổng như mockup
-// (Cần nhắn, Sắp gửi · 7 ngày tới, Mã đã dùng · năm, Khách đã lưu; số của máy chủ, Task 487), "Tạo mã ngay". Tab giữ trên địa chỉ (?tab=), đợt đang mở (?dot=). Chỉ vẽ hành vi API có; quyền ghi promotion.birthday.manage.
+// (Cần nhắn, Sắp gửi · 7 ngày tới, Mã đã dùng · năm, Khách đã lưu; số của máy chủ, Task 487); "Tạo mã ngay" là nút phụ trong khung trạng thái (W7). Tab giữ trên địa chỉ (?tab=), đợt đang mở (?dot=). Chỉ vẽ hành vi API có; quyền ghi promotion.birthday.manage.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
@@ -50,15 +50,28 @@ function runText(r: BirthdayRun | undefined): string {
   return `Lần chạy gần nhất ${shortTime(r.startedAt)} (${triggerText(r)}): ${String(r.given)} mã mới, ${String(r.failed)} lỗi.`;
 }
 
-function RunBox({ s, onSettings }: { s: BirthdaySettings; onSettings: () => void }) {
+function RunBox({
+  s,
+  onSettings,
+  run,
+}: {
+  s: BirthdaySettings;
+  onSettings: () => void;
+  run: { show: boolean; pending: boolean; onRun: () => void };
+}) {
   return (
     <div className="box box-info stack-sm bg-run" data-testid="bg-run">
-      <p>
+      <p className="bg-run-row">
         <span className={s.enabled ? "chip chip-ok" : "chip chip-dark"}>{s.enabled ? "Đang bật" : "Đang tắt"}</span>{" "}
         {`Giảm ${formatMoney(s.amount)} · gửi trước ${String(s.daysBefore)} ngày · dùng trong ${String(s.validDays)} ngày · `}
         <button type="button" className="linkbtn" onClick={onSettings}>
           Đổi cài đặt
         </button>
+        {run.show && (
+          <Button size="sm" variant="secondary" loading={run.pending} onClick={run.onRun}>
+            {run.pending ? "Đang tạo mã…" : "Tạo mã ngay"}
+          </Button>
+        )}
       </p>
       {!s.enabled && (
         <p>
@@ -167,13 +180,6 @@ export function BirthdayGifts() {
             cho đơn giao tới đúng số của khách; website tự gửi qua Zalo, email với khách đồng ý kênh đó.
           </p>
         </div>
-        {canManage && (
-          <div className="row">
-            <Button variant="primary" loading={runNow.pending} onClick={onRun}>
-              {runNow.pending ? "Đang tạo mã…" : "Tạo mã ngay"}
-            </Button>
-          </div>
-        )}
       </div>
       {perms.loaded && !canManage && <p className="reason">{TEXT_READ_ONLY}</p>}
       {busyRun && (
@@ -191,6 +197,7 @@ export function BirthdayGifts() {
           onSettings={() => {
             go("cai-dat");
           }}
+          run={{ show: canManage, pending: runNow.pending, onRun }}
         />
       ) : null}
       <Kpis enabled={enabled} />
@@ -223,6 +230,9 @@ export function BirthdayGifts() {
             open={params.get("dot") ?? ""}
             onOpen={(id) => {
               go("dot-ma", { dot: id });
+            }}
+            onClose={() => {
+              go("dot-ma");
             }}
           />
         )}
