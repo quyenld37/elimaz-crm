@@ -41,10 +41,20 @@ type Discrepancy struct {
 	Expected, Diff                   *int64
 }
 
-// Discrepancies đọc tối đa limit mục của người bán seller mới nhất trước, sau mã mục before (nil: trang đầu).
-func Discrepancies(ctx context.Context, tx pgx.Tx, seller uuid.UUID, before *uuid.UUID, limit int) ([]Discrepancy, error) {
+// Filter là bộ lọc của "Lệch đối soát" (Task 636); rỗng = không lọc. Kind là một trong ba Kind*; CarrierKey là hãng của
+// bảng kê (dòng bảng kê) hay của vận đơn (mục khác).
+type Filter struct {
+	Kind, CarrierKey string
+}
+
+// text là pgtype.Text của chuỗi lọc: rỗng → NULL (không lọc).
+func text(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }
+
+// Discrepancies đọc tối đa limit mục của người bán seller mới nhất trước, sau mã mục before (nil: trang đầu), khớp f.
+func Discrepancies(ctx context.Context, tx pgx.Tx, seller uuid.UUID, before *uuid.UUID, limit int, f Filter) ([]Discrepancy, error) {
 	rows, err := store.New(tx).ListDiscrepancies(ctx, store.ListDiscrepanciesParams{
-		SellerID: seller, BeforeID: db.NullUUID(before), Lim: int32(min(max(limit, 1), maxLimit)),
+		SellerID: seller, Kind: text(f.Kind), CarrierKey: text(f.CarrierKey), BeforeID: db.NullUUID(before),
+		Lim: int32(min(max(limit, 1), maxLimit)),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc lệch đối soát: %w", err)
@@ -60,6 +70,26 @@ func Discrepancies(ctx context.Context, tx pgx.Tx, seller uuid.UUID, before *uui
 			d.StatementID = new(r.StatementID)
 		}
 		out = append(out, d)
+	}
+	return out, nil
+}
+
+// SummaryRow là tổng của một (loại, hãng) trong "Lệch đối soát" (Task 636): số mục, tiền thiếu (hãng còn giữ) và tiền dư
+// (hãng chuyển dư, trị tuyệt đối), tiền chỉ tính trên vận đơn còn số dư, mỗi vận đơn một lần.
+type SummaryRow struct {
+	Kind, CarrierKey               string
+	Items, ShortAmount, OverAmount int64
+}
+
+// Summary đọc tổng của TOÀN BỘ "Lệch đối soát" của người bán seller theo (loại, hãng), sắp theo loại rồi hãng.
+func Summary(ctx context.Context, tx pgx.Tx, seller uuid.UUID) ([]SummaryRow, error) {
+	rows, err := store.New(tx).DiscrepancySummary(ctx, seller)
+	if err != nil {
+		return nil, fmt.Errorf("đọc tổng lệch đối soát: %w", err)
+	}
+	out := make([]SummaryRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, SummaryRow{Kind: r.Kind, CarrierKey: r.CarrierKey, Items: r.Items, ShortAmount: r.ShortAmount, OverAmount: r.OverAmount})
 	}
 	return out, nil
 }

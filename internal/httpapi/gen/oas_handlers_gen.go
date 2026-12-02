@@ -18319,8 +18319,9 @@ func (s *Server) handleListChannelAccountsRequest(args [0]string, argsEscaped bo
 
 // handleListCodDiscrepanciesRequest handles listCodDiscrepancies operation.
 //
-// Lệch đối soát: dòng lệch tiền, trùng, ngoài hệ thống; phần thiếu còn mở;
-// tiền về rồi mới hoàn (Task M3-32).
+// Kind và carrierKey lọc ngay trong câu SQL (trang đủ mục, con trỏ đúng). summary (chỉ
+// trang đầu, không cursor) là tổng của TOÀN BỘ danh sách theo (loại, hãng), không
+// phụ thuộc bộ lọc: màn cộng các dòng khớp bộ lọc (Task 636).
 //
 // GET /api/v1/cod/discrepancies
 func (s *Server) handleListCodDiscrepanciesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -18358,6 +18359,14 @@ func (s *Server) handleListCodDiscrepanciesRequest(args [0]string, argsEscaped b
 			Body:             nil,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "kind",
+					In:   "query",
+				}: params.Kind,
+				{
+					Name: "carrierKey",
+					In:   "query",
+				}: params.CarrierKey,
 				{
 					Name: "cursor",
 					In:   "query",
@@ -18408,7 +18417,8 @@ func (s *Server) handleListCodDiscrepanciesRequest(args [0]string, argsEscaped b
 
 // handleListCodOverdueRequest handles listCodOverdue operation.
 //
-// Vận đơn giao xong quá hạn mà hãng chưa trả tiền COD (Task M3-32).
+// CarrierKey lọc theo hãng. summary (chỉ trang đầu) là tổng tiền hãng đang giữ theo
+// hãng của TOÀN BỘ danh sách quá hạn, không phụ thuộc bộ lọc (Task 636).
 //
 // GET /api/v1/cod/overdue
 func (s *Server) handleListCodOverdueRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -18446,6 +18456,10 @@ func (s *Server) handleListCodOverdueRequest(args [0]string, argsEscaped bool, w
 			Body:             nil,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "carrierKey",
+					In:   "query",
+				}: params.CarrierKey,
 				{
 					Name: "cursor",
 					In:   "query",

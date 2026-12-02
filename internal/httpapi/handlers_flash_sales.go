@@ -9,9 +9,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/promotion"
 	"elimaz.com.vn/crm/internal/platform/queue"
+	"elimaz.com.vn/crm/internal/queries"
 )
 
 // Đợt flash sale của nhân viên (kế hoạch M5, Task 199): đọc promotion.flash.read, ghi promotion.flash.manage (bảng
@@ -30,15 +32,25 @@ func (h *handler) ListFlashSales(ctx context.Context, params gen.ListFlashSalesP
 	}
 	var ss []promotion.FlashSale
 	var next *uuid.UUID
+	var revenue map[uuid.UUID]int64
 	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
-		ss, next, err = promotion.ListFlashSales(ctx, tx, f)
-		return err //nolint:wrapcheck // promotion đã bọc
+		if ss, next, err = promotion.ListFlashSales(ctx, tx, f); err != nil {
+			return err //nolint:wrapcheck // promotion đã bọc
+		}
+		ids := make([]uuid.UUID, 0, len(ss))
+		for _, s := range ss {
+			ids = append(ids, s.ID)
+		}
+		revenue, err = flashRevenue(ctx, tx, ids)
+		return err
 	}); err != nil {
 		return nil, fmt.Errorf("đọc danh sách đợt flash sale: %w", err)
 	}
 	page := &gen.FlashSalePage{Items: make([]gen.FlashSaleSummary, 0, len(ss))}
 	for _, s := range ss {
-		page.Items = append(page.Items, flashSummaryOut(s))
+		out := flashSummaryOut(s)
+		out.Revenue = gen.NewOptMoney(gen.Money(revenue[s.ID]))
+		page.Items = append(page.Items, out)
 	}
 	if next != nil {
 		page.NextCursor = gen.NewOptString(next.String())
@@ -51,13 +63,33 @@ func (h *handler) ListFlashSales(ctx context.Context, params gen.ListFlashSalesP
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetFlashSale(ctx context.Context, params gen.GetFlashSaleParams) (gen.GetFlashSaleRes, error) {
 	var s promotion.FlashSale
+	var revenue map[uuid.UUID]int64
 	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
-		s, err = promotion.GetFlashSale(ctx, tx, params.FlashSaleId)
-		return err //nolint:wrapcheck // sentinel của promotion
+		if s, err = promotion.GetFlashSale(ctx, tx, params.FlashSaleId); err != nil {
+			return err //nolint:wrapcheck // sentinel của promotion
+		}
+		revenue, err = flashRevenue(ctx, tx, []uuid.UUID{s.ID})
+		return err
 	}); err != nil {
 		return nil, fmt.Errorf("đọc đợt flash sale: %w", err)
 	}
-	return flashSaleOut(s), nil
+	out := flashSaleOut(s)
+	out.Sale.Revenue = gen.NewOptMoney(gen.Money(revenue[s.ID]))
+	return out, nil
+}
+
+// flashRevenue là doanh số mang về của các đợt flash sale ids của người bán mặc định (Task 636; xem
+// queries.FlashSaleDeliveredGoods); đợt không có đơn giao là 0 (không có khóa).
+func flashRevenue(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
+	if len(ids) == 0 {
+		return map[uuid.UUID]int64{}, nil // tenant chưa có đợt nào (có thể chưa có người bán mặc định)
+	}
+	seller, err := catalog.DefaultSeller(ctx, tx)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // sentinel của catalog
+	}
+	out, err := queries.FlashSaleDeliveredGoods(ctx, tx, seller, ids)
+	return out, err //nolint:wrapcheck // queries đã bọc
 }
 
 // CreateFlashSale (POST /api/v1/flash-sales) → 201 nháp.

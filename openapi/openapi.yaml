@@ -5789,9 +5789,25 @@ paths:
   /api/v1/cod/discrepancies:
     get:
       operationId: listCodDiscrepancies
+      description: >-
+        kind và carrierKey lọc ngay trong câu SQL (trang đủ mục, con trỏ đúng). summary (chỉ trang đầu, không cursor) là
+        tổng của TOÀN BỘ danh sách theo (loại, hãng), không phụ thuộc bộ lọc: màn cộng các dòng khớp bộ lọc (Task 636).
       summary: 'Lệch đối soát: dòng lệch tiền, trùng, ngoài hệ thống; phần thiếu còn mở; tiền về rồi mới hoàn (Task M3-32)'
       x-permission: cash.cod.read
       parameters:
+        - name: kind
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [statement_line, open_remainder, remitted_then_returned]
+        - name: carrierKey
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -5806,9 +5822,19 @@ paths:
   /api/v1/cod/overdue:
     get:
       operationId: listCodOverdue
+      description: >-
+        carrierKey lọc theo hãng. summary (chỉ trang đầu) là tổng tiền hãng đang giữ theo hãng của TOÀN BỘ danh sách quá
+        hạn, không phụ thuộc bộ lọc (Task 636).
       summary: 'Vận đơn giao xong quá hạn mà hãng chưa trả tiền COD (Task M3-32)'
       x-permission: cash.cod.read
       parameters:
+        - name: carrierKey
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -18815,6 +18841,27 @@ components:
           $ref: "#/components/schemas/SignedMoney"
         matchStatus:
           $ref: "#/components/schemas/CodMatchStatus"
+    CodDiscrepancySummaryRow:
+      type: object
+      required: [kind, carrierKey, items, shortAmount, overAmount]
+      description: >-
+        Tổng của một (loại, hãng) trong "Lệch đối soát". Tiền chỉ tính trên vận đơn còn số dư hãng giữ ≠ 0, mỗi vận đơn
+        một lần: shortAmount là phần hãng còn giữ (carrier_holding > 0, cần đòi hãng), overAmount là phần hãng chuyển
+        dư (< 0, lấy trị tuyệt đối). Mục không có tiền (trùng, ngoài hệ thống, tiền về rồi hoàn) chỉ có items.
+      properties:
+        kind:
+          type: string
+          enum: [statement_line, open_remainder, remitted_then_returned]
+        carrierKey:
+          type: string
+          description: Rỗng khi mục không gắn được hãng
+        items:
+          type: integer
+          format: int32
+        shortAmount:
+          $ref: "#/components/schemas/Money"
+        overAmount:
+          $ref: "#/components/schemas/Money"
     CodDiscrepancyPage:
       type: object
       required: [items]
@@ -18825,6 +18872,11 @@ components:
             $ref: "#/components/schemas/CodDiscrepancy"
         nextCursor:
           type: string
+        summary:
+          type: array
+          description: Chỉ ở trang đầu (không cursor), rỗng khi không có mục (Task 636)
+          items:
+            $ref: "#/components/schemas/CodDiscrepancySummaryRow"
     CodOverdue:
       type: object
       required: [shipmentId, orderCode, carrierKey, trackingCode, deliveredAt, carrierHolding, days]
@@ -18849,6 +18901,17 @@ components:
         days:
           type: integer
           format: int32
+    CodOverdueSummaryRow:
+      type: object
+      required: [carrierKey, shipments, carrierHolding]
+      properties:
+        carrierKey:
+          type: string
+        shipments:
+          type: integer
+          format: int32
+        carrierHolding:
+          $ref: "#/components/schemas/Money"
     CodOverduePage:
       type: object
       required: [items]
@@ -18859,6 +18922,11 @@ components:
             $ref: "#/components/schemas/CodOverdue"
         nextCursor:
           type: string
+        summary:
+          type: array
+          description: Chỉ ở trang đầu (không cursor), tiền hãng đang giữ theo hãng của mọi vận đơn quá hạn (Task 636)
+          items:
+            $ref: "#/components/schemas/CodOverdueSummaryRow"
     CodAdjustmentRequest:
       type: object
       additionalProperties: false
@@ -19518,6 +19586,9 @@ components:
           type: integer
           format: int32
           description: Số đơn vị suất đã bán (đơn đã hoàn tất; đang giữ cho đơn nháp không tính), đếm trong PostgreSQL; đợt nháp 0 (Task 528)
+        revenue:
+          $ref: "#/components/schemas/Money"
+          description: Doanh số mang về — tổng tiền hàng sau giảm của các đơn đã giao có món của đợt này, mỗi đơn một lần; 0 khi chưa có (Task 636)
         createdAt:
           type: string
           format: date-time
@@ -19910,6 +19981,9 @@ components:
             format: int32
         preview:
           $ref: "#/components/schemas/WebCampaignPreviewCounts"
+        revenue:
+          $ref: "#/components/schemas/Money"
+          description: Doanh số mang về — tổng tiền hàng sau giảm của các đơn đã giao có dòng thuộc chiến dịch này, mỗi đơn một lần; 0 khi chưa có (Task 636)
         createdAt:
           type: string
           format: date-time
@@ -22469,6 +22543,13 @@ components:
           description: Đủ 24 giờ của kỳ trước; chỉ khi kỳ một ngày (Task 587)
           items:
             $ref: "#/components/schemas/SalesDashboardHourRow"
+        sameHourUntil:
+          type: string
+          format: date-time
+          description: >-
+            Có khi kỳ đang xem là đúng một ngày và hôm nay giờ VN nằm trong kỳ: các ô số placed, active, cancelled,
+            delivered, returned, avgGoodsAmount của kỳ trước chỉ tính tới mốc này (cùng giờ phút của hôm qua, loại
+            trừ) để so cùng giờ; period và byHour vẫn là cả ngày. Không có: các ô là cả kỳ trước (Task 636)
     SalesDashboardReport:
       type: object
       required: [status, period, generatedAt, placed, active, cancelled, delivered, returned, avgGoodsAmount, customerReturns, pending, byChannel, byDay]

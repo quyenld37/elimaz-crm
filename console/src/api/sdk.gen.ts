@@ -2281,11 +2281,15 @@ export const confirmCodStatement = <ThrowOnError extends boolean = false>(option
 
 /**
  * Lệch đối soát: dòng lệch tiền, trùng, ngoài hệ thống; phần thiếu còn mở; tiền về rồi mới hoàn (Task M3-32)
+ *
+ * kind và carrierKey lọc ngay trong câu SQL (trang đủ mục, con trỏ đúng). summary (chỉ trang đầu, không cursor) là tổng của TOÀN BỘ danh sách theo (loại, hãng), không phụ thuộc bộ lọc: màn cộng các dòng khớp bộ lọc (Task 636).
  */
 export const listCodDiscrepancies = <ThrowOnError extends boolean = false>(options?: Options<ListCodDiscrepanciesData, ThrowOnError>): RequestResult<ListCodDiscrepanciesResponses, ListCodDiscrepanciesErrors, ThrowOnError> => (options?.client ?? client).get<ListCodDiscrepanciesResponses, ListCodDiscrepanciesErrors, ThrowOnError>({ url: '/api/v1/cod/discrepancies', ...options });
 
 /**
  * Vận đơn giao xong quá hạn mà hãng chưa trả tiền COD (Task M3-32)
+ *
+ * carrierKey lọc theo hãng. summary (chỉ trang đầu) là tổng tiền hãng đang giữ theo hãng của TOÀN BỘ danh sách quá hạn, không phụ thuộc bộ lọc (Task 636).
  */
 export const listCodOverdue = <ThrowOnError extends boolean = false>(options?: Options<ListCodOverdueData, ThrowOnError>): RequestResult<ListCodOverdueResponses, ListCodOverdueErrors, ThrowOnError> => (options?.client ?? client).get<ListCodOverdueResponses, ListCodOverdueErrors, ThrowOnError>({ url: '/api/v1/cod/overdue', ...options });
 

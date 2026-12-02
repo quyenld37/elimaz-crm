@@ -316,10 +316,24 @@ func (h *handler) ListCodDiscrepancies(ctx context.Context, params gen.ListCodDi
 		return nil, err
 	}
 	page := &gen.CodDiscrepancyPage{Items: []gen.CodDiscrepancy{}}
+	f := cash.DiscrepancyFilter{Kind: string(params.Kind.Value), CarrierKey: params.CarrierKey.Value}
 	err = h.sellerRead(ctx, func(tx pgx.Tx, seller uuid.UUID) error {
-		items, next, err := h.d.Cash.ListDiscrepancies(ctx, tx, seller, before, int(params.Limit.Or(defaultStatementLimit)))
+		items, next, err := h.d.Cash.ListDiscrepancies(ctx, tx, seller, before, int(params.Limit.Or(defaultStatementLimit)), f)
 		if err != nil {
 			return err //nolint:wrapcheck // cash đã bọc
+		}
+		if before == nil { // tổng chỉ ở trang đầu (không phụ thuộc bộ lọc)
+			rows, err := h.d.Cash.DiscrepancySummary(ctx, tx, seller)
+			if err != nil {
+				return err //nolint:wrapcheck // cash đã bọc
+			}
+			page.Summary = make([]gen.CodDiscrepancySummaryRow, 0, len(rows))
+			for _, r := range rows {
+				page.Summary = append(page.Summary, gen.CodDiscrepancySummaryRow{
+					Kind: gen.CodDiscrepancySummaryRowKind(r.Kind), CarrierKey: r.CarrierKey, Items: int32(r.Items), //nolint:gosec // G115: số mục của một hãng
+					ShortAmount: gen.Money(r.ShortAmount), OverAmount: gen.Money(r.OverAmount),
+				})
+			}
 		}
 		page.Items, page.NextCursor = make([]gen.CodDiscrepancy, 0, len(items)), gen.OptString{}
 		for _, d := range items {
@@ -388,9 +402,21 @@ func (h *handler) ListCodOverdue(ctx context.Context, params gen.ListCodOverdueP
 	}
 	page := &gen.CodOverduePage{Items: []gen.CodOverdue{}}
 	err = h.sellerRead(ctx, func(tx pgx.Tx, seller uuid.UUID) error {
-		items, next, err := h.d.Cash.ListOverdue(ctx, tx, seller, after, int(params.Limit.Or(defaultStatementLimit)))
+		items, next, err := h.d.Cash.ListOverdue(ctx, tx, seller, after, int(params.Limit.Or(defaultStatementLimit)), params.CarrierKey.Value)
 		if err != nil {
 			return err //nolint:wrapcheck // cash đã bọc
+		}
+		if after == nil { // tổng chỉ ở trang đầu (không phụ thuộc bộ lọc)
+			rows, err := h.d.Cash.OverdueSummary(ctx, tx, seller)
+			if err != nil {
+				return err //nolint:wrapcheck // cash đã bọc
+			}
+			page.Summary = make([]gen.CodOverdueSummaryRow, 0, len(rows))
+			for _, r := range rows {
+				page.Summary = append(page.Summary, gen.CodOverdueSummaryRow{
+					CarrierKey: r.CarrierKey, Shipments: int32(r.Shipments), CarrierHolding: gen.Money(r.CarrierHolding), //nolint:gosec // G115: số vận đơn của một hãng
+				})
+			}
 		}
 		page.Items, page.NextCursor = make([]gen.CodOverdue, 0, len(items)), gen.OptString{}
 		for _, o := range items {

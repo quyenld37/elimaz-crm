@@ -17,6 +17,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/promotion"
 	"elimaz.com.vn/crm/internal/platform/config"
 	"elimaz.com.vn/crm/internal/platform/queue"
+	"elimaz.com.vn/crm/internal/queries"
 )
 
 // Chiến dịch giảm giá web của nhân viên (kế hoạch M5, Task 452): đọc promotion.read, ghi promotion.manage (bảng
@@ -38,15 +39,25 @@ func (h *handler) ListWebCampaigns(ctx context.Context, params gen.ListWebCampai
 	}
 	var cs []promotion.WebCampaign
 	var next *uuid.UUID
+	var revenue map[uuid.UUID]int64
 	if err := h.campaignRead(ctx, func(tx pgx.Tx, seller uuid.UUID) (err error) {
-		cs, next, err = promotion.ListWebCampaigns(ctx, tx, seller, f)
-		return err //nolint:wrapcheck // promotion đã bọc
+		if cs, next, err = promotion.ListWebCampaigns(ctx, tx, seller, f); err != nil {
+			return err //nolint:wrapcheck // promotion đã bọc
+		}
+		ids := make([]uuid.UUID, 0, len(cs))
+		for _, c := range cs {
+			ids = append(ids, c.ID)
+		}
+		revenue, err = queries.CampaignDeliveredGoods(ctx, tx, seller, ids)
+		return err //nolint:wrapcheck // queries đã bọc
 	}); err != nil {
 		return nil, fmt.Errorf("đọc danh sách chiến dịch: %w", err)
 	}
 	page := &gen.WebCampaignPage{Items: make([]gen.WebCampaign, 0, len(cs))}
 	for _, c := range cs {
-		page.Items = append(page.Items, *h.campaignOut(c, f.Now))
+		out := h.campaignOut(c, f.Now)
+		out.Revenue = gen.NewOptMoney(gen.Money(revenue[c.ID]))
+		page.Items = append(page.Items, *out)
 	}
 	if next != nil {
 		page.NextCursor = gen.NewOptString(next.String())
@@ -61,9 +72,13 @@ func (h *handler) GetWebCampaign(ctx context.Context, params gen.GetWebCampaignP
 	var c promotion.WebCampaign
 	var targets []promotion.CampaignTarget
 	var banners content.BannerSet
+	var revenue map[uuid.UUID]int64
 	if err := h.campaignRead(ctx, func(tx pgx.Tx, seller uuid.UUID) (err error) {
 		if c, err = promotion.GetWebCampaign(ctx, tx, seller, params.CampaignId); err != nil {
 			return err //nolint:wrapcheck // sentinel của promotion
+		}
+		if revenue, err = queries.CampaignDeliveredGoods(ctx, tx, seller, []uuid.UUID{c.ID}); err != nil {
+			return err //nolint:wrapcheck // queries đã bọc
 		}
 		if targets, err = promotion.CampaignTargetsByIDs(ctx, tx, seller, c.Scope, c.TargetIDs); err != nil {
 			return err //nolint:wrapcheck // promotion đã bọc
@@ -74,6 +89,7 @@ func (h *handler) GetWebCampaign(ctx context.Context, params gen.GetWebCampaignP
 		return nil, fmt.Errorf("đọc chiến dịch: %w", err)
 	}
 	out := h.campaignOut(c, h.now())
+	out.Revenue = gen.NewOptMoney(gen.Money(revenue[c.ID]))
 	out.Targets = make([]gen.CampaignTarget, 0, len(targets))
 	for _, t := range targets {
 		out.Targets = append(out.Targets, campaignTargetOut(t))

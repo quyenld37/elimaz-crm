@@ -1411,14 +1411,16 @@ type Handler interface {
 	ListChannelAccounts(ctx context.Context) (ListChannelAccountsRes, error)
 	// ListCodDiscrepancies implements listCodDiscrepancies operation.
 	//
-	// Lệch đối soát: dòng lệch tiền, trùng, ngoài hệ thống; phần thiếu còn mở;
-	// tiền về rồi mới hoàn (Task M3-32).
+	// Kind và carrierKey lọc ngay trong câu SQL (trang đủ mục, con trỏ đúng). summary (chỉ
+	// trang đầu, không cursor) là tổng của TOÀN BỘ danh sách theo (loại, hãng), không
+	// phụ thuộc bộ lọc: màn cộng các dòng khớp bộ lọc (Task 636).
 	//
 	// GET /api/v1/cod/discrepancies
 	ListCodDiscrepancies(ctx context.Context, params ListCodDiscrepanciesParams) (ListCodDiscrepanciesRes, error)
 	// ListCodOverdue implements listCodOverdue operation.
 	//
-	// Vận đơn giao xong quá hạn mà hãng chưa trả tiền COD (Task M3-32).
+	// CarrierKey lọc theo hãng. summary (chỉ trang đầu) là tổng tiền hãng đang giữ theo
+	// hãng của TOÀN BỘ danh sách quá hạn, không phụ thuộc bộ lọc (Task 636).
 	//
 	// GET /api/v1/cod/overdue
 	ListCodOverdue(ctx context.Context, params ListCodOverdueParams) (ListCodOverdueRes, error)
