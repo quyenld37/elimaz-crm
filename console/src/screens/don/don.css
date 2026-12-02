@@ -323,3 +323,64 @@ dialog.dlg.dlg-form {
 tbody tr:has(.o-code) {
   cursor: pointer;
 }
+
+/* Sửa chống vỡ (Task 655, bộ kiểm check-ui): tên dài không dấu cách không đẩy cột; mã đơn cắt "…" từ đầu; ảnh món nhỏ. */
+.o-detail .cols > *,
+.o-detail .stack > *,
+.o-detail .row-between > *,
+.o-detail .tl li > div {
+  min-width: 0;
+}
+.o-detail .stack,
+.o-detail .side-c,
+.pair-c,
+.side-c {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pair-c,
+.side-c,
+.mini li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.o-detail .card,
+.o-detail .o-chips,
+.o-detail .tl {
+  overflow-wrap: anywhere;
+}
+.o-detail .sum-r > span {
+  min-width: 0;
+}
+.o-detail .sum-r > .money {
+  text-align: right;
+}
+.o-code > button {
+  display: block;
+  text-align: left;
+}
+.o-thumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.o-thumbs .ui-thumb {
+  width: 32px;
+  height: auto;
+  aspect-ratio: 4 / 5;
+}
+.o-cus .ui-money {
+  white-space: nowrap;
+}
+/* Bảng dòng sản phẩm giữ cách ngắt chữ của bảng (cuộn trong khung); mã giảm giá dài ngắt trong ô tiền; tiền ở khối đơn trùng không ngắt. */
+.o-detail .ui-dt-scroll {
+  overflow-wrap: normal;
+}
+.o-detail .sum-r > .money {
+  white-space: normal;
+  max-width: 70%;
+}
+.mini li > .money {
+  flex: none;
+  white-space: nowrap;
+}

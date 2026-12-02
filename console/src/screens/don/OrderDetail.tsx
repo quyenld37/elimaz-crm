@@ -325,7 +325,7 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
   ].filter((x) => x !== "" && x !== "Nguồn ");
 
   return (
-    <div>
+    <div className="o-detail">
       <PageHeader
         title={o.code}
         crumbs={[{ label: "Đơn hàng", to: "/don" }, { label: o.code }]}

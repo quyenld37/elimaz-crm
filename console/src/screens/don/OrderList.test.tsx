@@ -140,13 +140,17 @@ describe("Danh sách đơn", () => {
     expect(within(sub).getByRole("button", { name: /^Mới/ }).textContent).not.toMatch(/cần xử lý/);
   });
 
-  it("nhãn con của nhóm và nhãn gửi lên API lấy từ nhóm máy chủ trả (Task 635), màn không tự gộp", async () => {
+  // Nhãn lặp trong dữ liệu (Task 655) chỉ hiện một nút và chỉ gửi một nhãn lên API.
+  it.each([
+    ["màn không tự gộp (Task 635)", ["draft", "new"]],
+    ["nhãn lặp chỉ hiện và gửi một lần (Task 655)", ["draft", "draft", "new"]],
+  ] as const)("nhãn con của nhóm và nhãn gửi lên API lấy từ nhóm máy chủ trả: %s", async (_name, confirm) => {
     fake.counts = {
       total: 1,
       labels: [],
       cancelKinds: [],
       groups: [
-        { group: "confirm", count: 1, attention: 0, labels: ["draft", "new"] },
+        { group: "confirm", count: 1, attention: 0, labels: [...confirm] },
         { group: "pack", count: 0, attention: 0, labels: ["packing"] },
         { group: "ship", count: 0, attention: 0, labels: [] },
         { group: "done", count: 0, attention: 0, labels: ["delivered"] },
