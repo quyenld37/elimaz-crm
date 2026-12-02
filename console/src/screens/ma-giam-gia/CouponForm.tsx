@@ -34,7 +34,7 @@ export function termFields({ draft, set, errors, locked = false, readOnly = fals
   const text = (
     key: keyof TermsDraft,
     label: string,
-    o: { hint?: string; isLocked?: boolean; datetime?: boolean } = {},
+    o: { hint?: string; isLocked?: boolean; datetime?: boolean; placeholder?: string } = {},
   ) => {
     const v = draft[key];
     const shown = lockedLabel(label, o.isLocked === true && locked);
@@ -48,7 +48,11 @@ export function termFields({ draft, set, errors, locked = false, readOnly = fals
         set({ [key]: x });
       },
     };
-    return o.datetime === true ? <DateTimeField key={key} {...props} /> : <TextField key={key} {...props} />;
+    return o.datetime === true ? (
+      <DateTimeField key={key} {...props} />
+    ) : (
+      <TextField key={key} {...props} {...(o.placeholder === undefined ? {} : { placeholder: o.placeholder })} />
+    );
   };
   return {
     kind: (
@@ -66,17 +70,30 @@ export function termFields({ draft, set, errors, locked = false, readOnly = fals
     ),
     value:
       draft.kind === "percent"
-        ? text("value", "Giảm (%)", { hint: "0,01–100%, làm tròn xuống tới đồng", isLocked: true })
-        : text("value", "Giảm (đồng)", { isLocked: true }),
-    maxDiscount: draft.kind === "percent" ? text("maxDiscount", "Giảm tối đa (đồng)", { isLocked: true }) : null,
+        ? text("value", "Giảm (%)", {
+            hint: "0,01–100%, làm tròn xuống tới đồng",
+            isLocked: true,
+            placeholder: "Ví dụ: 10",
+          })
+        : text("value", "Giảm (đồng)", { isLocked: true, placeholder: "Ví dụ: 50.000" }),
+    maxDiscount:
+      draft.kind === "percent"
+        ? text("maxDiscount", "Giảm tối đa (đồng)", { isLocked: true, placeholder: "Ví dụ: 100.000" })
+        : null,
     minSubtotal: text("minSubtotal", "Đơn tối thiểu (đồng)", {
       hint: "Tính sau giảm dòng và giảm tay cấp đơn",
       isLocked: true,
+      placeholder: "Ví dụ: 300.000",
     }),
     from: text("from", "Từ", { datetime: true, isLocked: true, hint: "Giờ Việt Nam" }),
     to: text("to", "Đến", { datetime: true, hint: "Giờ Việt Nam" }),
-    maxUses: (label: string, hint?: string) => text("maxUses", label, hint === undefined ? {} : { hint }),
-    perCustomer: text("perCustomer", "Lượt mỗi khách", { isLocked: true, hint: "Để trống: không giới hạn" }),
+    maxUses: (label: string, hint?: string) =>
+      text("maxUses", label, { placeholder: "Ví dụ: 100", ...(hint === undefined ? {} : { hint }) }),
+    perCustomer: text("perCustomer", "Lượt mỗi khách", {
+      isLocked: true,
+      hint: "Để trống: không giới hạn",
+      placeholder: "Ví dụ: 1",
+    }),
     channels: (
       <div className="field" role="group" aria-label={lockedLabel("Kênh", locked)}>
         <span>{lockedLabel("Kênh", locked)}</span>

@@ -12,6 +12,13 @@
     max-width: none;
   }
 }
+.c-code > a {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .c-batch {
   margin-bottom: 12px;
 }
@@ -29,4 +36,21 @@
 }
 .c-filters > :last-child {
   flex: 0 1 240px;
+}
+
+/* Mã dài không dấu cách (120 ký tự) ở tiêu đề trang: xuống dòng trong khung, cột tiêu đề co được, không đẩy trang rộng. */
+.c-detail .ui-ph {
+  grid-template-columns: minmax(0, 1fr);
+}
+.c-detail .ui-crumb li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.c-detail .ui-ph-row h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.c-detail .ui-ph-row > :first-child {
+  min-width: 0;
+  flex: 1 1 240px;
 }

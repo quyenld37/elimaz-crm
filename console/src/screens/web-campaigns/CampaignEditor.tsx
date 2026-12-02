@@ -107,6 +107,7 @@ function TargetPicker(o: {
     <div className="stack-sm">
       <TextField
         label={o.scope === "products" ? "Tìm sản phẩm theo mã hoặc tên" : "Tìm trong toàn bộ danh mục"}
+        placeholder={o.scope === "products" ? "Ví dụ: DAM0001 hoặc đầm suông" : "Ví dụ: Đầm, Áo sơ mi"}
         maxLength={120}
         value={text}
         onChange={setText}
@@ -441,6 +442,7 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
           <fieldset className="wc-fs stack" disabled={locked || busy}>
             <TextField
               label="Tên chiến dịch"
+              placeholder="Ví dụ: Thu đông giảm 15%"
               required
               error={errors.name}
               hint="1–120 ký tự; phần đầu tên thành liên kết /uu-dai/… trên website"
@@ -461,6 +463,7 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
               />
               <TextField
                 label="Phần trăm giảm"
+                placeholder="Ví dụ: 15"
                 required
                 error={
                   errors.percent ??

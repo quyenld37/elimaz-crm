@@ -219,6 +219,9 @@ describe("Sửa một bộ (trạng thái B)", () => {
     });
     // Màu Đen đứng trước: Ảnh 1 = A2 (Đen), Ảnh 2 = A1 (Trắng), Ảnh 3 = B1, Ảnh 4 = C1.
     fireEvent.click(button("Ảnh 3"));
+    expect(screen.getByLabelText("Câu mở đầu").getAttribute("placeholder")).toBe("Ví dụ: Mặc gì cho ngày đi làm?");
+    expect(screen.getByLabelText("Người mẫu cao (cm)").getAttribute("placeholder")).toBe("Ví dụ: 165");
+    expect(screen.getByLabelText("Đang mặc size").getAttribute("placeholder")).toBe("Ví dụ: M");
     fireEvent.change(screen.getByLabelText("Câu mở đầu"), { target: { value: "Họp sáng thứ Hai mặc gì?" } });
     fireEvent.change(screen.getByLabelText("Người mẫu cao (cm)"), { target: { value: "162" } });
     fireEvent.change(screen.getByLabelText("Đang mặc size"), { target: { value: "S" } });

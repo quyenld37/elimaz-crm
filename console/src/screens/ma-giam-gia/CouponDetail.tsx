@@ -151,6 +151,7 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
   const nameField = (
     <TextField
       label="Tên"
+      placeholder="Ví dụ: Mùa thu cho khách quay lại"
       error={errors.name}
       maxLength={MAX_NAME}
       disabled={readOnly}
@@ -364,7 +365,7 @@ export function CouponDetail() {
   const chip = c === undefined ? undefined : STATE_CHIP[couponState(c, now)];
 
   return (
-    <div>
+    <div className="c-detail">
       {c === undefined && (
         <p style={{ marginBottom: 8 }}>
           <Button variant="text" size="sm" to="/ma-giam-gia">
