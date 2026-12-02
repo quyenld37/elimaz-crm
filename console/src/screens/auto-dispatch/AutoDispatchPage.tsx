@@ -33,6 +33,7 @@ import {
 } from "./autoDispatchData";
 import { BreakerCard } from "./BreakerCard";
 import { ShadowReport } from "./ShadowReport";
+import { exampleFor } from "../carriers/carrierRules";
 import "../carriers/carriers.css";
 
 const settingsKey = queryKey(SETTINGS_KEY);
@@ -98,6 +99,7 @@ function NumberField({
           className={error === undefined ? "input" : "input is-err"}
           {...(error === undefined ? {} : { "aria-invalid": true })}
           aria-label={`${label} (${unit})`}
+          placeholder={exampleFor(unit)}
         />
         <span>{unit}</span>
       </span>
@@ -394,6 +396,7 @@ function SettingsForm({ s, canGoLive, saved, setSaved }: SettingsFormProps) {
               <input
                 className={errors[key] === undefined ? "input" : "input is-err"}
                 aria-label={key === "blockTags" ? "Thẻ chặn tự gửi" : "Thẻ khách quen"}
+                placeholder={key === "blockTags" ? "VD: bom hàng, khách khó" : "VD: khách quen, VIP"}
                 {...(errors[key] === undefined ? {} : { "aria-invalid": true })}
                 value={f[key]}
                 onChange={(e) => {

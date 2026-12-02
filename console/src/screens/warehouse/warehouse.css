@@ -145,3 +145,22 @@
   align-items: center;
   min-width: 0;
 }
+
+/* Chữ dài không dấu cách (mã phiếu, SKU, tên) tự xuống dòng ở dòng hàng hoàn (cả trong hộp Nhận hàng hoàn của Đơn) và,
+   trong màn Nhận hàng hoàn (.rcv), ở danh sách phiếu chờ nhận. Có phạm vi: không đổi .tl, .sp, .card ở màn khác. */
+.rline > *,
+.rline .sp > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rcv .cols > .stack {
+  min-width: 0;
+}
+.rcv .tl li > *,
+.rcv .card h2,
+.rcv .card .small,
+.rcv .card .field-err,
+.rcv .card .cell-a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

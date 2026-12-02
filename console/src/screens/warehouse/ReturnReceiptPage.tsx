@@ -226,7 +226,7 @@ export function ReturnReceiptPage() {
   const fetching = lists.some((l) => l.isFetchingNextPage);
 
   return (
-    <div className="stack">
+    <div className="stack rcv">
       <div className="page-h">
         <div>
           <p className="crumb">Kho / Nhận hàng hoàn</p>

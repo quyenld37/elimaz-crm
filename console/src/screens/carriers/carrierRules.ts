@@ -151,6 +151,20 @@ export type SettingPath =
   | "defaultWeightGramsPerItem"
   | "quoteValidMinutes";
 
+/** Chữ gợi ý của ô số theo đơn vị (ví dụ thật, không phải giá trị mặc định). */
+export function exampleFor(unit: string): string {
+  const e: Record<string, string> = {
+    giờ: "48",
+    ngày: "7",
+    phút: "30",
+    đơn: "3",
+    "%": "25",
+    bp: "25",
+    gam: "300",
+  };
+  return `VD: ${e[unit] ?? "10"}`;
+}
+
 export interface SettingRow {
   path: SettingPath;
   label: string;
