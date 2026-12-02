@@ -34,9 +34,9 @@ var ErrCursorInvalid = errors.New("live: mốc after không hợp lệ")
 
 // CommentQuery là bộ lọc danh sách comment: mốc after ("sentAt,id" của comment cuối màn hình đã có — lùi
 // CommentsSlack; hay nextCursor của trang trước — đúng vị trí), cỡ trang (0 → mặc định, tối đa CommentsMaxLimit), chỉ
-// comment có SĐT, chỉ comment chưa chốt.
+// comment có SĐT, chỉ comment chưa chốt, tìm theo tên khách hay chữ trong comment (Search, Task 637; rỗng: không tìm).
 type CommentQuery struct {
-	After                    string
+	After, Search            string
 	Limit                    int
 	PhoneOnly, UnhandledOnly bool
 }
@@ -81,7 +81,8 @@ func ListComments(ctx context.Context, tx pgx.Tx, u identity.AuthUser, sessionID
 	s := sessionFrom(row)
 	rows, err := q.ListSessionComments(ctx, store.ListSessionCommentsParams{
 		LiveSessionID: s.ID, ChannelAccountID: s.AccountID, PostRefs: postRefs(s), AfterAt: at, AfterID: id,
-		PhoneOnly: cq.PhoneOnly, UnhandledOnly: cq.UnhandledOnly, Lim: int32(lim),
+		PhoneOnly: cq.PhoneOnly, UnhandledOnly: cq.UnhandledOnly, Search: likeEscape(strings.TrimSpace(cq.Search)),
+		Lim: int32(lim),
 	})
 	if err != nil {
 		return nil, "", fmt.Errorf("đọc comment của phiên live: %w", err)
@@ -100,6 +101,11 @@ func ListComments(ctx context.Context, tx pgx.Tx, u identity.AuthUser, sessionID
 		next = pagePrefix + last.SentAt.UTC().Format(time.RFC3339Nano) + "," + last.ID.String()
 	}
 	return out, next, nil
+}
+
+// likeEscape thoát ký tự đặc biệt của mẫu ILIKE: từ khóa là chữ thường, không phải mẫu.
+func likeEscape(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
 func commentRow(r store.ListSessionCommentsRow) CommentRow {

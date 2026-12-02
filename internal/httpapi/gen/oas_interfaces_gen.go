@@ -165,6 +165,10 @@ type ConnectFacebookPageRes interface {
 	connectFacebookPageRes()
 }
 
+type CountAuditLogsRes interface {
+	countAuditLogsRes()
+}
+
 type CountBalancesRes interface {
 	countBalancesRes()
 }
@@ -185,6 +189,14 @@ type CountFeedbackRes interface {
 	countFeedbackRes()
 }
 
+type CountFlashSalesRes interface {
+	countFlashSalesRes()
+}
+
+type CountLivePendingRes interface {
+	countLivePendingRes()
+}
+
 type CountOrderRequestsRes interface {
 	countOrderRequestsRes()
 }
@@ -195,6 +207,10 @@ type CountOrdersRes interface {
 
 type CountProductsRes interface {
 	countProductsRes()
+}
+
+type CountWebCampaignsRes interface {
+	countWebCampaignsRes()
 }
 
 type CreateAttributeRes interface {
@@ -349,12 +365,24 @@ type DeleteConversationTagRes interface {
 	deleteConversationTagRes()
 }
 
+type DeleteCouponRes interface {
+	deleteCouponRes()
+}
+
 type DeleteCustomerAddressRes interface {
 	deleteCustomerAddressRes()
 }
 
 type DeleteCustomerRes interface {
 	deleteCustomerRes()
+}
+
+type DeleteCustomerTagRes interface {
+	deleteCustomerTagRes()
+}
+
+type DeleteFlashSaleRes interface {
+	deleteFlashSaleRes()
 }
 
 type DeleteProductImageRes interface {

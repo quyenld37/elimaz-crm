@@ -48,6 +48,32 @@ func (q *Queries) MarkReminded(ctx context.Context, arg MarkRemindedParams) (int
 	return remind_count, err
 }
 
+const pendingDraftCountSince = `-- name: PendingDraftCountSince :one
+SELECT count(DISTINCT cl.order_id)::int AS pending
+FROM conversation.live_comment_claims AS cl
+JOIN conversation.live_sessions AS s ON s.id = cl.live_session_id
+JOIN ord.orders_v AS o ON o.id = cl.order_id
+WHERE s.started_at >= $1::timestamptz
+  AND ($2::boolean OR s.channel_account_id = ANY($3::uuid[]))
+  AND o.status = 'draft'
+`
+
+type PendingDraftCountSinceParams struct {
+	Since    time.Time
+	AllPages bool
+	Ids      []uuid.UUID
+}
+
+// Số đơn còn draft có ghi nhận trong các phiên live bắt đầu từ @since trên các Page được xem (hay mọi Page khi
+// all_pages), mỗi đơn một lần (số "thiếu địa chỉ hôm nay" trên menu Live, Task 637); cùng cách đếm với
+// PendingDraftsOfSession nhưng không giới hạn 500.
+func (q *Queries) PendingDraftCountSince(ctx context.Context, arg PendingDraftCountSinceParams) (int32, error) {
+	row := q.db.QueryRow(ctx, pendingDraftCountSince, arg.Since, arg.AllPages, arg.Ids)
+	var pending int32
+	err := row.Scan(&pending)
+	return pending, err
+}
+
 const pendingDraftsOfSession = `-- name: PendingDraftsOfSession :many
 
 WITH firsts AS (

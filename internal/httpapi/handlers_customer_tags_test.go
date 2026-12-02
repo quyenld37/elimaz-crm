@@ -165,3 +165,64 @@ func TestCustomerNotesTimelineAPI(t *testing.T) {
 		t.Fatal("log có nội dung ghi chú")
 	}
 }
+
+// deleteCustomerTag (Task 637): nhãn có cả dòng gắn tay lẫn dòng theo quy tắc và một quy tắc → 204, nhãn, dòng gắn và
+// quy tắc đều mất, khách còn nguyên, nhãn khác không đụng, một dòng audit customer_tag.delete; xóa lần hai → 404; người
+// bán chỉ có customer.write → 403; tenant khác không xóa được nhãn của shop (404).
+func TestCustomerTagsAPI_Delete(t *testing.T) {
+	t.Parallel()
+	e := newCustomerTagEnv(t)
+	mk := func(name string) string {
+		return fmt.Sprint(mustOK(t, "createCustomerTag", e.send(http.MethodPost, "/api/v1/customer-tags", customerTagManager,
+			fmt.Sprintf(`{"name":%q,"color":"red"}`, name)), http.StatusCreated)["id"])
+	}
+	gone, keep := mk("Bỏ"), mk("Giữ")
+	cust := fmt.Sprint(mustOK(t, "createCustomer", e.send(http.MethodPost, "/api/v1/customers", customerWriter,
+		`{"fullName":"Chị Lan"}`), http.StatusCreated)["id"])
+	for _, tag := range []string{gone, keep} {
+		mustOK(t, "addCustomerTag", e.send(http.MethodPut, "/api/v1/customers/"+cust+"/tags/"+tag, customerWriter, ""),
+			http.StatusOK)
+	}
+	mustOK(t, "putCustomerTagRule", e.send(http.MethodPut, "/api/v1/customer-tags/"+gone+"/rule", customerTagManager,
+		`{"enabled":true,"conditions":[{"field":"order_count","op":"gte","value":2}]}`), http.StatusOK)
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `INSERT INTO customer.customer_tag_links (tenant_id, customer_id, tag_id, source)
+			SELECT $1, id, $2, 'rule' FROM customer.customers WHERE id <> $3 LIMIT 1`, e.tenant, gone, cust)
+		return err //nolint:wrapcheck // test
+	})
+
+	path := "/api/v1/customer-tags/" + gone
+	expect(t, "người bán xóa", e.send(http.MethodDelete, path, customerWriter, ""), http.StatusForbidden, "forbidden")
+	tb := e.staff.Tenant(t, "B2")
+	mb := e.staff.User(t, tb, "quan-ly-nhan-b@elimaz.test", "active")
+	e.staff.Grant(t, tb, mb, []string{"customer.read", "customer.tags.manage"}, "all", "")
+	expect(t, "tenant khác xóa", e.send(http.MethodDelete, path, "quan-ly-nhan-b@elimaz.test", ""), http.StatusNotFound,
+		"not_found")
+	if n := e.count(`SELECT count(*) FROM customer.customer_tags WHERE id = $1`, gone); n != 1 {
+		t.Fatalf("nhãn bị tenant khác xóa: %d", n)
+	}
+
+	if rec := e.send(http.MethodDelete, path, customerTagManager, ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("xóa nhãn: %d %s", rec.Code, rec.Body.String())
+	}
+	for _, q := range []string{
+		`SELECT count(*) FROM customer.customer_tags WHERE id = $1`,
+		`SELECT count(*) FROM customer.customer_tag_links WHERE tag_id = $1`,
+		`SELECT count(*) FROM customer.customer_tag_rules WHERE tag_id = $1`,
+	} {
+		if n := e.count(q, gone); n != 0 {
+			t.Errorf("còn %d dòng sau khi xóa: %s", n, q)
+		}
+	}
+	if n := e.count(`SELECT count(*) FROM customer.customer_tag_links WHERE tag_id = $1`, keep); n != 1 {
+		t.Errorf("nhãn khác mất dòng gắn: %d", n)
+	}
+	prof := mustOK(t, "getCustomer", e.send(http.MethodGet, "/api/v1/customers/"+cust, customerReader, ""), http.StatusOK)
+	if tags, _ := prof["tags"].([]any); len(tags) != 1 {
+		t.Errorf("khách sau khi xóa nhãn: %v", prof["tags"])
+	}
+	if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'customer_tag.delete'`); n != 1 {
+		t.Errorf("audit xóa nhãn: %d, mong 1", n)
+	}
+	expect(t, "xóa lần hai", e.send(http.MethodDelete, path, customerTagManager, ""), http.StatusNotFound, "not_found")
+}

@@ -415,6 +415,15 @@ func (UnimplementedHandler) ConnectFacebookPage(ctx context.Context, req *Connec
 	return r, ht.ErrNotImplemented
 }
 
+// CountAuditLogs implements countAuditLogs operation.
+//
+// Cùng bộ lọc với listAuditLogs (không có cursor); bộ lọc sai → 400 invalid_input.
+//
+// GET /api/v1/identity/audit-logs/count
+func (UnimplementedHandler) CountAuditLogs(ctx context.Context, params CountAuditLogsParams) (r CountAuditLogsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CountBalances implements countBalances operation.
 //
 // Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số
@@ -466,6 +475,25 @@ func (UnimplementedHandler) CountFeedback(ctx context.Context) (r CountFeedbackR
 	return r, ht.ErrNotImplemented
 }
 
+// CountFlashSales implements countFlashSales operation.
+//
+// Số đợt flash sale theo trạng thái cho thẻ lọc (Task 637).
+//
+// GET /api/v1/flash-sales/counts
+func (UnimplementedHandler) CountFlashSales(ctx context.Context) (r CountFlashSalesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CountLivePending implements countLivePending operation.
+//
+// Số đơn nháp "đã chốt, thiếu địa chỉ" của mọi phiên live bắt đầu từ mốc
+// since trên các Page được xem; số trên menu Live (Task 637).
+//
+// GET /api/v1/live-sessions/pending-count
+func (UnimplementedHandler) CountLivePending(ctx context.Context, params CountLivePendingParams) (r CountLivePendingRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CountOrderRequests implements countOrderRequests operation.
 //
 // Đếm mọi yêu cầu của shop, không theo bộ lọc loại hay ô tìm.
@@ -497,6 +525,16 @@ func (UnimplementedHandler) CountOrders(ctx context.Context, params CountOrdersP
 //
 // GET /api/v1/catalog/products/counts
 func (UnimplementedHandler) CountProducts(ctx context.Context, params CountProductsParams) (r CountProductsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CountWebCampaigns implements countWebCampaigns operation.
+//
+// Số chiến dịch giảm giá theo trạng thái hiển thị tính lúc đọc cho thẻ lọc,
+// chưa xóa, của người bán mặc định (Task 637).
+//
+// GET /api/v1/web-campaigns/counts
+func (UnimplementedHandler) CountWebCampaigns(ctx context.Context) (r CountWebCampaignsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -880,6 +918,16 @@ func (UnimplementedHandler) DeleteConversationTag(ctx context.Context, params De
 	return r, ht.ErrNotImplemented
 }
 
+// DeleteCoupon implements deleteCoupon operation.
+//
+// Xóa mã chưa ai dùng (chưa có lượt dùng, chưa trao cho khách); đã dùng hay đã trao
+// → 409 coupon_locked_after_use (Task 637).
+//
+// DELETE /api/v1/coupons/{couponId}
+func (UnimplementedHandler) DeleteCoupon(ctx context.Context, params DeleteCouponParams) (r DeleteCouponRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeleteCustomer implements deleteCustomer operation.
 //
 // Chuyển cả nhóm khách (gốc hay hồ sơ con) vào "Đã xóa" khi version của gốc còn
@@ -896,6 +944,26 @@ func (UnimplementedHandler) DeleteCustomer(ctx context.Context, req *SoftDeleteR
 //
 // DELETE /api/v1/customers/{id}/addresses/{addressId}
 func (UnimplementedHandler) DeleteCustomerAddress(ctx context.Context, params DeleteCustomerAddressParams) (r DeleteCustomerAddressRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteCustomerTag implements deleteCustomerTag operation.
+//
+// Xóa nhãn khách: gỡ khỏi mọi khách (cả nhãn theo quy tắc), xóa quy tắc của nhãn;
+// khách giữ nguyên (Task 637).
+//
+// DELETE /api/v1/customer-tags/{tagId}
+func (UnimplementedHandler) DeleteCustomerTag(ctx context.Context, params DeleteCustomerTagParams) (r DeleteCustomerTagRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteFlashSale implements deleteFlashSale operation.
+//
+// Xóa đợt nháp cùng món của nó; đợt đã lên lịch, đang mở, đã đóng → 422
+// not_editable (Task 637).
+//
+// DELETE /api/v1/flash-sales/{flashSaleId}
+func (UnimplementedHandler) DeleteFlashSale(ctx context.Context, params DeleteFlashSaleParams) (r DeleteFlashSaleRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2272,7 +2340,8 @@ func (UnimplementedHandler) ListLegacyReturns(ctx context.Context, params ListLe
 
 // ListLiveComments implements listLiveComments operation.
 //
-// Comment của phiên live theo thời gian; lọc có SĐT, chưa xử lý (Task 172).
+// Comment của phiên live theo thời gian; lọc có SĐT, chưa xử lý, tìm theo tên khách
+// hay chữ trong comment (Task 172, 637).
 //
 // GET /api/v1/live-sessions/{id}/comments
 func (UnimplementedHandler) ListLiveComments(ctx context.Context, params ListLiveCommentsParams) (r ListLiveCommentsRes, _ error) {

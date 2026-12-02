@@ -20,6 +20,18 @@ WHERE (sqlc.narg(action)::text IS NULL OR action = sqlc.narg(action)::text)
 ORDER BY created_at DESC, id DESC
 LIMIT 51;
 
+-- name: CountAuditLogs :one
+-- Tổng số dòng khớp bộ lọc của ListAuditLogs (không có con trỏ trang); cho dòng "Đang xem N / tổng" của màn Nhật ký
+-- (Task 637). Cùng điều kiện với ListAuditLogs để cùng dùng index lọc.
+SELECT count(*)::bigint AS total
+FROM identity.audit_logs
+WHERE (sqlc.narg(action)::text IS NULL OR action = sqlc.narg(action)::text)
+  AND (sqlc.narg(actor_id)::text IS NULL OR actor_id = sqlc.narg(actor_id)::text)
+  AND (sqlc.narg(entity_type)::text IS NULL OR entity_type = sqlc.narg(entity_type)::text)
+  AND (sqlc.narg(entity_id)::text IS NULL OR entity_id = sqlc.narg(entity_id)::text)
+  AND (sqlc.narg(from_at)::timestamptz IS NULL OR created_at >= sqlc.narg(from_at)::timestamptz)
+  AND (sqlc.narg(to_at)::timestamptz IS NULL OR created_at < sqlc.narg(to_at)::timestamptz);
+
 -- name: AuditActorNames :many
 -- Tên người làm của một trang audit: nhân viên theo mã (display_name), khóa dịch vụ theo mã (tên khóa, cả khóa đã thu
 -- hồi). kind là actor_type của dòng audit tương ứng.

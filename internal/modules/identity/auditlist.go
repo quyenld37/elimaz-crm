@@ -52,6 +52,30 @@ type AuditFilter struct {
 	After                                 *AuditCursor
 }
 
+// validate: EntityID thiếu EntityType, hay From không trước To (khi có cả hai) → ErrInvalidInput.
+func (f AuditFilter) validate() error {
+	if (f.EntityID != "" && f.EntityType == "") || (!f.From.IsZero() && !f.To.IsZero() && !f.From.Before(f.To)) {
+		return fmt.Errorf("lọc nhật ký: %w", ErrInvalidInput)
+	}
+	return nil
+}
+
+// CountAuditLogs trả tổng số dòng nhật ký của tenant của tx khớp bộ lọc f (bỏ After), cùng điều kiện với ListAuditLogs
+// (Task 637); bộ lọc sai → ErrInvalidInput. Chạy trong tenancy.WithTenant.
+func CountAuditLogs(ctx context.Context, tx pgx.Tx, f AuditFilter) (int64, error) {
+	if err := f.validate(); err != nil {
+		return 0, err
+	}
+	n, err := store.New(tx).CountAuditLogs(ctx, store.CountAuditLogsParams{
+		Action: optText(f.Action), ActorID: optText(f.ActorID), EntityType: optText(f.EntityType),
+		EntityID: optText(f.EntityID), FromAt: tsOrNull(f.From), ToAt: tsOrNull(f.To),
+	})
+	if err != nil {
+		return 0, fmt.Errorf("đếm nhật ký thao tác: %w", err)
+	}
+	return n, nil
+}
+
 // AuditLog là một dòng nhật ký thao tác cho màn Nhật ký: người làm (ActorType một trong staff, system, carrier,
 // customer, service; ActorID rỗng khi không có), ActorName (tên nhân viên hay tên khóa dịch vụ; rỗng với loại khác hay
 // khi không tìm thấy), hành động, thực thể, tên các trường đổi (không nil). Không mang giá trị before/after, IP.
@@ -73,8 +97,8 @@ type AuditLog struct {
 // Khi nào không dùng: lịch sử thao tác của một đơn (ListEntityAudit: đọc cả after.fields); không để đọc giá trị trước/sau
 // (hàm không trả).
 func ListAuditLogs(ctx context.Context, tx pgx.Tx, f AuditFilter) ([]AuditLog, *AuditCursor, error) {
-	if (f.EntityID != "" && f.EntityType == "") || (!f.From.IsZero() && !f.To.IsZero() && !f.From.Before(f.To)) {
-		return nil, nil, fmt.Errorf("lọc nhật ký: %w", ErrInvalidInput)
+	if err := f.validate(); err != nil {
+		return nil, nil, err
 	}
 	p := store.ListAuditLogsParams{
 		Action: optText(f.Action), ActorID: optText(f.ActorID), EntityType: optText(f.EntityType),

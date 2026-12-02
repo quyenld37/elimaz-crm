@@ -51,3 +51,9 @@ func RemindPendingDrafts(ctx context.Context, tx pgx.Tx, env SendEnv, u identity
 ) ([]RemindOutcome, error) {
 	return live.Remind(ctx, tx, live.RemindEnv{Send: env, Render: renderForOrder}, u, sessionID, in, now) //nolint:wrapcheck // sentinel của phần
 }
+
+// CountLivePendingSince trả số đơn nháp "đã chốt, thiếu địa chỉ" của mọi phiên live bắt đầu từ since trên các Page u được
+// đọc (Task 637); trong tx tenant của bên gọi.
+func CountLivePendingSince(ctx context.Context, tx pgx.Tx, u identity.AuthUser, since time.Time) (int, error) {
+	return live.PendingCountSince(ctx, tx, u, since) //nolint:wrapcheck // live đã bọc
+}

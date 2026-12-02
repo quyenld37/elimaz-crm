@@ -67,6 +67,57 @@ func (q *Queries) DeleteStaffTagLinks(ctx context.Context, arg DeleteStaffTagLin
 	return items, nil
 }
 
+const deleteTag = `-- name: DeleteTag :one
+DELETE FROM customer.customer_tags WHERE id = $1
+RETURNING tenant_id, id, name, color, version
+`
+
+type DeleteTagRow struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+	Name     string
+	Color    string
+	Version  int64
+}
+
+func (q *Queries) DeleteTag(ctx context.Context, id uuid.UUID) (DeleteTagRow, error) {
+	row := q.db.QueryRow(ctx, deleteTag, id)
+	var i DeleteTagRow
+	err := row.Scan(
+		&i.TenantID,
+		&i.ID,
+		&i.Name,
+		&i.Color,
+		&i.Version,
+	)
+	return i, err
+}
+
+const deleteTagLinksByTag = `-- name: DeleteTagLinksByTag :execrows
+DELETE FROM customer.customer_tag_links WHERE tag_id = $1
+`
+
+// Xóa nhãn (Task 637): mọi dòng gắn của nhãn, cả gắn tay lẫn theo quy tắc, trước khi xóa quy tắc và nhãn.
+func (q *Queries) DeleteTagLinksByTag(ctx context.Context, tagID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTagLinksByTag, tagID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteTagRuleByTag = `-- name: DeleteTagRuleByTag :execrows
+DELETE FROM customer.customer_tag_rules WHERE tag_id = $1
+`
+
+func (q *Queries) DeleteTagRuleByTag(ctx context.Context, tagID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTagRuleByTag, tagID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getTag = `-- name: GetTag :one
 SELECT id, name, color, version
 FROM customer.customer_tags
@@ -239,6 +290,19 @@ func (q *Queries) ListTags(ctx context.Context) ([]ListTagsRow, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockTagForUpdate = `-- name: LockTagForUpdate :one
+SELECT id FROM customer.customer_tags WHERE id = $1 FOR UPDATE
+`
+
+// Khóa dòng nhãn trước khi xóa nhãn (Task 637): lượt gắn song song (khóa ngoại cần KEY SHARE trên nhãn) chờ rồi gặp
+// 23503 thay vì chen dòng gắn mới giữa lúc xóa liên kết và xóa nhãn.
+func (q *Queries) LockTagForUpdate(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockTagForUpdate, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const updateTag = `-- name: UpdateTag :one

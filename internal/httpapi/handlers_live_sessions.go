@@ -64,6 +64,25 @@ func (h *handler) ListLiveSessions(ctx context.Context, params gen.ListLiveSessi
 	return out, nil
 }
 
+// CountLivePending (GET /api/v1/live-sessions/pending-count?since=, conversation.read trên Page): số đơn nháp thiếu địa
+// chỉ của mọi phiên bắt đầu từ since trên các Page người gọi được đọc (Task 637).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) CountLivePending(ctx context.Context, params gen.CountLivePendingParams) (gen.CountLivePendingRes, error) {
+	u, ok := authUser(ctx)
+	if !ok {
+		return nil, errNoAuthUser
+	}
+	var n int
+	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
+		n, err = conversation.CountLivePendingSince(ctx, tx, u, params.Since)
+		return err //nolint:wrapcheck // bọc ở dưới
+	}); err != nil {
+		return nil, fmt.Errorf("đếm đơn thiếu địa chỉ của phiên live: %w", err)
+	}
+	return &gen.LivePendingCount{Count: int32n(n)}, nil
+}
+
 // liveWrite chạy change trong refusableWrite (lỗi nghiệp vụ hộp chat không lưu theo khóa) và trả thân LiveSession.
 func (h *handler) liveWrite(ctx context.Context, status int, what string,
 	change func(tx pgx.Tx, u identity.AuthUser) (conversation.LiveSession, error),

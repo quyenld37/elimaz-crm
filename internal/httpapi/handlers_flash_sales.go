@@ -230,6 +230,24 @@ func (h *handler) ScheduleFlashSale(ctx context.Context, req *gen.FlashScheduleR
 	return out.(*gen.FlashSale), nil //nolint:forcetypeassert // fn trên trả *gen.FlashSale
 }
 
+// DeleteFlashSale (DELETE /api/v1/flash-sales/{flashSaleId}, promotion.flash.manage): xóa đợt nháp cùng món của nó;
+// không còn nháp → 422 not_editable (Task 637).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) DeleteFlashSale(ctx context.Context, params gen.DeleteFlashSaleParams) (gen.DeleteFlashSaleRes, error) {
+	if _, err := h.flashWrite(ctx, http.StatusNoContent, func(tx pgx.Tx, u identity.AuthUser) (any, error) {
+		before, err := promotion.DeleteFlashSale(ctx, tx, params.FlashSaleId)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // sentinel của promotion
+		}
+		return nil, h.audit(ctx, tx, u, "promotion.flash_sale.delete", "promotion.flash_sale", before.ID,
+			before.AuditFields(), nil)
+	}); err != nil {
+		return nil, err
+	}
+	return &gen.DeleteFlashSaleNoContent{}, nil
+}
+
 // CloseFlashSale (POST /api/v1/flash-sales/{flashSaleId}/close): đóng tay, suất còn trống trả về tồn (Task 200).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)

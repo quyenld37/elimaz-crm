@@ -2081,6 +2081,23 @@ func (s *AuditLogActorType) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/AuditLogCount
+type AuditLogCount struct {
+	Total int64 `json:"total"`
+}
+
+// GetTotal returns the value of Total.
+func (s *AuditLogCount) GetTotal() int64 {
+	return s.Total
+}
+
+// SetTotal sets the value of Total.
+func (s *AuditLogCount) SetTotal(val int64) {
+	s.Total = val
+}
+
+func (*AuditLogCount) countAuditLogsRes() {}
+
 // Ref: #/components/schemas/AuditLogPage
 type AuditLogPage struct {
 	Items []AuditLog `json:"items"`
@@ -16853,6 +16870,21 @@ type DeleteConversationTagNoContent struct{}
 
 func (*DeleteConversationTagNoContent) deleteConversationTagRes() {}
 
+// DeleteCouponNoContent is response for DeleteCoupon operation.
+type DeleteCouponNoContent struct{}
+
+func (*DeleteCouponNoContent) deleteCouponRes() {}
+
+// DeleteCustomerTagNoContent is response for DeleteCustomerTag operation.
+type DeleteCustomerTagNoContent struct{}
+
+func (*DeleteCustomerTagNoContent) deleteCustomerTagRes() {}
+
+// DeleteFlashSaleNoContent is response for DeleteFlashSale operation.
+type DeleteFlashSaleNoContent struct{}
+
+func (*DeleteFlashSaleNoContent) deleteFlashSaleRes() {}
+
 // DeleteReplyTemplateNoContent is response for DeleteReplyTemplate operation.
 type DeleteReplyTemplateNoContent struct{}
 
@@ -18069,14 +18101,18 @@ func (*ErrorStatusCode) completeUploadRes()                {}
 func (*ErrorStatusCode) confirmCodStatementRes()           {}
 func (*ErrorStatusCode) confirmOrderRes()                  {}
 func (*ErrorStatusCode) connectFacebookPageRes()           {}
+func (*ErrorStatusCode) countAuditLogsRes()                {}
 func (*ErrorStatusCode) countBalancesRes()                 {}
 func (*ErrorStatusCode) countConversationsRes()            {}
 func (*ErrorStatusCode) countCouponsRes()                  {}
 func (*ErrorStatusCode) countCustomersRes()                {}
 func (*ErrorStatusCode) countFeedbackRes()                 {}
+func (*ErrorStatusCode) countFlashSalesRes()               {}
+func (*ErrorStatusCode) countLivePendingRes()              {}
 func (*ErrorStatusCode) countOrderRequestsRes()            {}
 func (*ErrorStatusCode) countOrdersRes()                   {}
 func (*ErrorStatusCode) countProductsRes()                 {}
+func (*ErrorStatusCode) countWebCampaignsRes()             {}
 func (*ErrorStatusCode) createAttributeRes()               {}
 func (*ErrorStatusCode) createCallLogRes()                 {}
 func (*ErrorStatusCode) createCarrierAccountRes()          {}
@@ -18115,8 +18151,11 @@ func (*ErrorStatusCode) createUploadRes()                  {}
 func (*ErrorStatusCode) createWebCampaignRes()             {}
 func (*ErrorStatusCode) decideLaunchRunRes()               {}
 func (*ErrorStatusCode) deleteConversationTagRes()         {}
+func (*ErrorStatusCode) deleteCouponRes()                  {}
 func (*ErrorStatusCode) deleteCustomerAddressRes()         {}
 func (*ErrorStatusCode) deleteCustomerRes()                {}
+func (*ErrorStatusCode) deleteCustomerTagRes()             {}
+func (*ErrorStatusCode) deleteFlashSaleRes()               {}
 func (*ErrorStatusCode) deleteProductImageRes()            {}
 func (*ErrorStatusCode) deleteProductRes()                 {}
 func (*ErrorStatusCode) deleteReplyTemplateRes()           {}
@@ -20009,6 +20048,68 @@ func (*FlashSale) getFlashSaleRes()      {}
 func (*FlashSale) removeFlashItemRes()   {}
 func (*FlashSale) scheduleFlashSaleRes() {}
 func (*FlashSale) updateFlashSaleRes()   {}
+
+// Số đợt theo trạng thái; draft + scheduled + open + closed = total.
+// Ref: #/components/schemas/FlashSaleCounts
+type FlashSaleCounts struct {
+	Total     int32 `json:"total"`
+	Draft     int32 `json:"draft"`
+	Scheduled int32 `json:"scheduled"`
+	Open      int32 `json:"open"`
+	Closed    int32 `json:"closed"`
+}
+
+// GetTotal returns the value of Total.
+func (s *FlashSaleCounts) GetTotal() int32 {
+	return s.Total
+}
+
+// GetDraft returns the value of Draft.
+func (s *FlashSaleCounts) GetDraft() int32 {
+	return s.Draft
+}
+
+// GetScheduled returns the value of Scheduled.
+func (s *FlashSaleCounts) GetScheduled() int32 {
+	return s.Scheduled
+}
+
+// GetOpen returns the value of Open.
+func (s *FlashSaleCounts) GetOpen() int32 {
+	return s.Open
+}
+
+// GetClosed returns the value of Closed.
+func (s *FlashSaleCounts) GetClosed() int32 {
+	return s.Closed
+}
+
+// SetTotal sets the value of Total.
+func (s *FlashSaleCounts) SetTotal(val int32) {
+	s.Total = val
+}
+
+// SetDraft sets the value of Draft.
+func (s *FlashSaleCounts) SetDraft(val int32) {
+	s.Draft = val
+}
+
+// SetScheduled sets the value of Scheduled.
+func (s *FlashSaleCounts) SetScheduled(val int32) {
+	s.Scheduled = val
+}
+
+// SetOpen sets the value of Open.
+func (s *FlashSaleCounts) SetOpen(val int32) {
+	s.Open = val
+}
+
+// SetClosed sets the value of Closed.
+func (s *FlashSaleCounts) SetClosed(val int32) {
+	s.Closed = val
+}
+
+func (*FlashSaleCounts) countFlashSalesRes() {}
 
 // Ref: #/components/schemas/FlashSaleInput
 type FlashSaleInput struct {
@@ -25266,6 +25367,24 @@ func (s *LiveDraftRef) SetVersion(val int64) {
 func (s *LiveDraftRef) SetExpiresAt(val OptDateTime) {
 	s.ExpiresAt = val
 }
+
+// Ref: #/components/schemas/LivePendingCount
+type LivePendingCount struct {
+	// Số đơn nháp có ghi nhận trong các phiên đó, mỗi đơn một lần.
+	Count int32 `json:"count"`
+}
+
+// GetCount returns the value of Count.
+func (s *LivePendingCount) GetCount() int32 {
+	return s.Count
+}
+
+// SetCount sets the value of Count.
+func (s *LivePendingCount) SetCount(val int32) {
+	s.Count = val
+}
+
+func (*LivePendingCount) countLivePendingRes() {}
 
 // Ref: #/components/schemas/LiveSession
 type LiveSession struct {
@@ -57350,6 +57469,80 @@ func (*WebCampaign) createWebCampaignRes()   {}
 func (*WebCampaign) getWebCampaignRes()      {}
 func (*WebCampaign) saveWebCampaignRes()     {}
 func (*WebCampaign) setWebCampaignStateRes() {}
+
+// Số chiến dịch chưa xóa theo trạng thái hiển thị; draft + paused + scheduled + active
+// + ended = total.
+// Ref: #/components/schemas/WebCampaignCounts
+type WebCampaignCounts struct {
+	Total     int32 `json:"total"`
+	Draft     int32 `json:"draft"`
+	Paused    int32 `json:"paused"`
+	Scheduled int32 `json:"scheduled"`
+	Active    int32 `json:"active"`
+	Ended     int32 `json:"ended"`
+}
+
+// GetTotal returns the value of Total.
+func (s *WebCampaignCounts) GetTotal() int32 {
+	return s.Total
+}
+
+// GetDraft returns the value of Draft.
+func (s *WebCampaignCounts) GetDraft() int32 {
+	return s.Draft
+}
+
+// GetPaused returns the value of Paused.
+func (s *WebCampaignCounts) GetPaused() int32 {
+	return s.Paused
+}
+
+// GetScheduled returns the value of Scheduled.
+func (s *WebCampaignCounts) GetScheduled() int32 {
+	return s.Scheduled
+}
+
+// GetActive returns the value of Active.
+func (s *WebCampaignCounts) GetActive() int32 {
+	return s.Active
+}
+
+// GetEnded returns the value of Ended.
+func (s *WebCampaignCounts) GetEnded() int32 {
+	return s.Ended
+}
+
+// SetTotal sets the value of Total.
+func (s *WebCampaignCounts) SetTotal(val int32) {
+	s.Total = val
+}
+
+// SetDraft sets the value of Draft.
+func (s *WebCampaignCounts) SetDraft(val int32) {
+	s.Draft = val
+}
+
+// SetPaused sets the value of Paused.
+func (s *WebCampaignCounts) SetPaused(val int32) {
+	s.Paused = val
+}
+
+// SetScheduled sets the value of Scheduled.
+func (s *WebCampaignCounts) SetScheduled(val int32) {
+	s.Scheduled = val
+}
+
+// SetActive sets the value of Active.
+func (s *WebCampaignCounts) SetActive(val int32) {
+	s.Active = val
+}
+
+// SetEnded sets the value of Ended.
+func (s *WebCampaignCounts) SetEnded(val int32) {
+	s.Ended = val
+}
+
+func (*WebCampaignCounts) countWebCampaignsRes() {}
 
 // Ref: #/components/schemas/WebCampaignInput
 type WebCampaignInput struct {

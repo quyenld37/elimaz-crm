@@ -151,12 +151,13 @@ func (h *handler) GetLiveCommentContext(ctx context.Context, params gen.GetLiveC
 }
 
 // ListLiveComments (GET /api/v1/live-sessions/{id}/comments, conversation.read trên Page): comment theo thứ tự đến,
-// sau mốc after (lùi 30 giây; nextCursor của trang trước đúng vị trí), lọc có SĐT, chưa chốt.
+// sau mốc after (lùi 30 giây; nextCursor của trang trước đúng vị trí), lọc có SĐT, chưa chốt, tìm theo tên khách hay
+// chữ trong comment (q, Task 637).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ListLiveComments(ctx context.Context, params gen.ListLiveCommentsParams) (gen.ListLiveCommentsRes, error) {
 	q := conversation.LiveCommentQuery{
-		After: params.After.Or(""), Limit: int(params.Limit.Or(0)), PhoneOnly: params.PhoneOnly.Or(false),
+		After: params.After.Or(""), Search: params.Q.Or(""), Limit: int(params.Limit.Or(0)), PhoneOnly: params.PhoneOnly.Or(false),
 		UnhandledOnly: params.UnhandledOnly.Or(false),
 	}
 	var rows []conversation.LiveCommentRow

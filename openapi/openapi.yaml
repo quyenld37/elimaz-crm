@@ -114,6 +114,58 @@ paths:
                 $ref: "#/components/schemas/AuditLogPage"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/identity/audit-logs/count:
+    get:
+      operationId: countAuditLogs
+      summary: Tổng số dòng nhật ký thao tác khớp bộ lọc, cho dòng "Đang xem N / tổng" (Task 637)
+      description: Cùng bộ lọc với listAuditLogs (không có cursor); bộ lọc sai → 400 invalid_input.
+      x-permission: audit.read
+      parameters:
+        - name: action
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - name: actorId
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - name: entityType
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - name: entityId
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Tổng số dòng
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogCount"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/identity/audit-actors:
     get:
       operationId: listAuditActors
@@ -2851,6 +2903,18 @@ paths:
                 $ref: "#/components/schemas/CustomerTag"
         default:
           $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteCustomerTag
+      summary: 'Xóa nhãn khách: gỡ khỏi mọi khách (cả nhãn theo quy tắc), xóa quy tắc của nhãn; khách giữ nguyên (Task 637)'
+      x-permission: customer.tags.manage
+      parameters:
+        - $ref: "#/components/parameters/CustomerTagID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: deleteCustomerTag
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/customers/{id}/tags/{tagId}:
     put:
       operationId: addCustomerTag
@@ -3537,6 +3601,18 @@ paths:
                 $ref: "#/components/schemas/Coupon"
         default:
           $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteCoupon
+      summary: 'Xóa mã chưa ai dùng (chưa có lượt dùng, chưa trao cho khách); đã dùng hay đã trao → 409 coupon_locked_after_use (Task 637)'
+      x-permission: promotion.manage
+      parameters:
+        - $ref: "#/components/parameters/CouponID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: deleteCoupon
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/coupon-batches:
     get:
       operationId: listCouponBatches
@@ -3657,6 +3733,20 @@ paths:
                 $ref: "#/components/schemas/FlashSale"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/flash-sales/counts:
+    get:
+      operationId: countFlashSales
+      summary: 'Số đợt flash sale theo trạng thái cho thẻ lọc (Task 637)'
+      x-permission: promotion.flash.read
+      responses:
+        "200":
+          description: countFlashSales
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FlashSaleCounts"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/flash-sales/{flashSaleId}:
     get:
       operationId: getFlashSale
@@ -3693,6 +3783,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FlashSale"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteFlashSale
+      summary: 'Xóa đợt nháp cùng món của nó; đợt đã lên lịch, đang mở, đã đóng → 422 not_editable (Task 637)'
+      x-permission: promotion.flash.manage
+      parameters:
+        - $ref: "#/components/parameters/FlashSaleID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: deleteFlashSale
         default:
           $ref: "#/components/responses/Error"
   /api/v1/flash-sales/{flashSaleId}/items:
@@ -3886,6 +3988,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WebCampaign"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web-campaigns/counts:
+    get:
+      operationId: countWebCampaigns
+      summary: 'Số chiến dịch giảm giá theo trạng thái hiển thị tính lúc đọc cho thẻ lọc, chưa xóa, của người bán mặc định (Task 637)'
+      x-permission: promotion.read
+      responses:
+        "200":
+          description: countWebCampaigns
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebCampaignCounts"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/web-campaigns/{campaignId}:
@@ -8452,6 +8568,28 @@ paths:
                 $ref: "#/components/schemas/LiveSessionList"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/live-sessions/pending-count:
+    get:
+      operationId: countLivePending
+      summary: 'Số đơn nháp "đã chốt, thiếu địa chỉ" của mọi phiên live bắt đầu từ mốc since trên các Page được xem; số trên menu Live (Task 637)'
+      x-permission: conversation.read
+      parameters:
+        - name: since
+          in: query
+          required: true
+          description: Mốc bắt đầu phiên (đầu ngày hôm nay giờ Việt Nam do màn hình tính)
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: countLivePending
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LivePendingCount"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/live-sessions/{id}/end:
     post:
       operationId: endLiveSessionManually
@@ -8472,7 +8610,7 @@ paths:
   /api/v1/live-sessions/{id}/comments:
     get:
       operationId: listLiveComments
-      summary: 'Comment của phiên live theo thời gian; lọc có SĐT, chưa xử lý (Task 172)'
+      summary: 'Comment của phiên live theo thời gian; lọc có SĐT, chưa xử lý, tìm theo tên khách hay chữ trong comment (Task 172, 637)'
       x-permission: conversation.read
       parameters:
         - $ref: "#/components/parameters/LiveSessionID"
@@ -8502,6 +8640,13 @@ paths:
           required: false
           schema:
             type: boolean
+        - name: q
+          in: query
+          required: false
+          description: 'Tìm theo tên khách hay chữ trong comment, không phân biệt hoa thường; không ghi vào log (Task 637)'
+          schema:
+            type: string
+            maxLength: 100
       responses:
         "200":
           description: listLiveComments
@@ -13714,6 +13859,32 @@ components:
         version:
           type: integer
           format: int64
+    LivePendingCount:
+      type: object
+      required: [count]
+      properties:
+        count: {type: integer, format: int32, description: 'Số đơn nháp có ghi nhận trong các phiên đó, mỗi đơn một lần'}
+    FlashSaleCounts:
+      type: object
+      required: [total, draft, scheduled, open, closed]
+      description: Số đợt theo trạng thái; draft + scheduled + open + closed = total
+      properties:
+        total: {type: integer, format: int32}
+        draft: {type: integer, format: int32}
+        scheduled: {type: integer, format: int32}
+        open: {type: integer, format: int32}
+        closed: {type: integer, format: int32}
+    WebCampaignCounts:
+      type: object
+      required: [total, draft, paused, scheduled, active, ended]
+      description: Số chiến dịch chưa xóa theo trạng thái hiển thị; draft + paused + scheduled + active + ended = total
+      properties:
+        total: {type: integer, format: int32}
+        draft: {type: integer, format: int32}
+        paused: {type: integer, format: int32}
+        scheduled: {type: integer, format: int32}
+        active: {type: integer, format: int32}
+        ended: {type: integer, format: int32}
     CouponCounts:
       type: object
       required: [total, running, upcoming, nearlyUsedUp, ended, disabled]
@@ -20620,6 +20791,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AuditActor"
+    AuditLogCount:
+      type: object
+      required: [total]
+      properties:
+        total: {type: integer, format: int64}
     AuditLogPage:
       type: object
       required: [items]
