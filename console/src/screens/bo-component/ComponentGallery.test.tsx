@@ -62,3 +62,20 @@ describe("trang Bộ component", () => {
     expect(screen.queryByText(/Đã thêm nhà cung cấp/u)).toBeNull();
   });
 });
+
+describe("trang Bộ component: phần Task 646", () => {
+  it("bấm dòng bảng mẫu mở chi tiết; thanh lọc có ô chọn kỳ; có thanh nhận/hoàn; BulkBar có ⋯ cho điện thoại", () => {
+    render(
+      <MemoryRouter>
+        <ComponentGallery />
+        <ToastHost />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByText("Áo sơ mi lụa cổ đức tay dài"));
+    expect(screen.getByText("Mở AO0456")).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Kỳ" }).closest(".ui-fb-extra")).not.toBeNull();
+    expect(screen.getByText("Nhận 9 · hoàn 2 (18,18%)")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Nhận 21 · hoàn 1 (4,54%)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Thao tác khác cho 2 mẫu" })).toBeTruthy();
+  });
+});
