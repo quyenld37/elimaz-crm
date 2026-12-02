@@ -39,22 +39,35 @@ export interface ArticleEditorProps {
   articleError?: string;
   /** Thiếu catalog.manage: chỉ hiện Xem trước. */
   readOnly: boolean;
+  /** Nằm trong khung bên phải (S20): không thẻ viền, không tiêu đề riêng (khung đã có tiêu đề). */
+  embedded?: boolean;
   onChange: (blocks: EditBlock[]) => void;
 }
 
-export function ArticleEditor({ blocks, images, errors, articleError, readOnly, onChange }: ArticleEditorProps) {
+export function ArticleEditor({
+  blocks,
+  images,
+  errors,
+  articleError,
+  readOnly,
+  embedded = false,
+  onChange,
+}: ArticleEditorProps) {
   const [tab, setTab] = useState<"edit" | "preview">("edit");
   const [expanded, setExpanded] = useState(false);
   const id = useId();
-  const count = (
+  const count = embedded ? (
+    <p className="small muted">{NUM.format(blocks.length)} khối</p>
+  ) : (
     <div className="row-between">
       <h2>Bài viết chi tiết</h2>
       <span className="small muted">{NUM.format(blocks.length)} khối</span>
     </div>
   );
+  const frame = embedded ? "p-article-embedded" : "card";
   if (readOnly)
     return (
-      <div className="card">
+      <div className={frame}>
         {count}
         <Preview blocks={blocks} images={images} />
       </div>
@@ -77,7 +90,7 @@ export function ArticleEditor({ blocks, images, errors, articleError, readOnly, 
   );
 
   return (
-    <div className="card">
+    <div className={frame}>
       {count}
       <div className="tabs" role="tablist" aria-label="Bài viết chi tiết">
         {tabBtn("edit", "Soạn")}

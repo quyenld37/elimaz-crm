@@ -3,7 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { MemoryRouter } from "react-router";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import type { Category, Me } from "../../api";
 import { queryKey } from "../../app/queryClient";
 
@@ -14,13 +14,15 @@ export const CATS: Category[] = [
   { id: VAY, name: "Váy", slug: "vay", depth: 0, position: 1, status: "active", version: 1 },
 ];
 
-/** Dựng ui dưới QueryClient (không thử lại, /api/v1/me có sẵn như khung) và MemoryRouter ở path. */
+/** Dựng ui dưới QueryClient (không thử lại, /api/v1/me có sẵn như khung) và data router (memory) ở path. */
 export function renderAt(me: Me, path: string, ui: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   qc.setQueryData(queryKey("identity.me"), me);
+  // Data router: useUnsavedGuard (useBlocker) không chạy dưới MemoryRouter.
+  const router = createMemoryRouter([{ path: "*", element: ui }], { initialEntries: [path] });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
 }

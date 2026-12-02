@@ -125,18 +125,26 @@ describe("readFilters, writeFilters", () => {
     expect(readFilters(new URLSearchParams(), [])).toEqual(DEFAULT_FILTERS);
   });
   it("đọc lại đúng thứ đã ghi", () => {
-    const f = { q: "đầm nhung", status: "active", categoryId: UUID_A, tagId: UUID_B, warehouseId: UUID_B } as const;
+    const f = { q: "đầm nhung", quick: "shortage", categoryId: UUID_A, tagId: UUID_B, warehouseId: UUID_B } as const;
     expect(readFilters(writeFilters(f), [UUID_A, UUID_B])).toEqual(f);
   });
   it("bỏ giá trị lạ trên URL (trạng thái lạ, mã không phải uuid, kho không có quyền, tìm quá 100 ký tự)", () => {
     const sp = new URLSearchParams({
-      status: "deleted",
+      loc: "deleted",
       category: "x' or 1=1",
       tag: "abc",
       kho: UUID_B,
       q: "a".repeat(150),
     });
     expect(readFilters(sp, [UUID_A])).toEqual({ ...DEFAULT_FILTERS, q: "a".repeat(100), warehouseId: UUID_A });
+  });
+  it("S1: nhãn thiếu ảnh và trạng thái không cần kho; ba nhãn theo tồn bị bỏ khi không có kho", () => {
+    const sp = (loc: string) => new URLSearchParams({ loc });
+    expect(readFilters(sp("thieu-anh"), []).quick).toBe("noimage");
+    expect(readFilters(sp("nhap"), []).quick).toBe("draft");
+    expect(readFilters(sp("sap-het"), []).quick).toBe("");
+    expect(readFilters(sp("sap-het"), [UUID_A]).quick).toBe("low");
+    expect(writeFilters({ ...DEFAULT_FILTERS, quick: "out" }).get("loc")).toBe("het-hang");
   });
   it("hasFilters không tính kho", () => {
     expect(hasFilters({ ...DEFAULT_FILTERS, warehouseId: UUID_A })).toBe(false);
@@ -147,9 +155,9 @@ describe("readFilters, writeFilters", () => {
 
 describe("filterSummary", () => {
   it("câu Đang lọc của trạng thái E", () => {
-    const f = { ...DEFAULT_FILTERS, status: "active", categoryId: "c1", tagId: "t1" } as const;
+    const f = { ...DEFAULT_FILTERS, quick: "active", categoryId: "c1", tagId: "t1" } as const;
     const names = { category: new Map([["c1", "Váy"]]), tag: new Map([["t1", "Hàng mới"]]) };
-    expect(filterSummary(f, names)).toBe("Trạng thái Đang bán, danh mục Váy, nhãn Hàng mới");
+    expect(filterSummary(f, names)).toBe("Đang bán, danh mục Váy, nhãn Hàng mới");
     expect(filterSummary(DEFAULT_FILTERS, names)).toBe("");
   });
 });

@@ -7,9 +7,9 @@ import {
   dayKey,
   dayTitle,
   formatVnDate,
+  formCounts,
   groupByDay,
   normalizeReference,
-  parseVnDate,
   qtyError,
   referenceError,
   returnCounts,
@@ -107,11 +107,7 @@ describe("ngày Việt Nam", () => {
     expect(dayTitle("2026-12-02", 4)).toBe("Thứ Tư 02/12 · 4 kiện");
     expect(dayTitle("2026-12-06", 1)).toBe("Chủ nhật 06/12 · 1 kiện");
   });
-  it("gõ dd/mm/yyyy ⇄ yyyy-mm-dd; sai thì null", () => {
-    expect(parseVnDate("01/12/2026")).toBe("2026-12-01");
-    expect(parseVnDate("1/2/2026")).toBe("2026-02-01");
-    expect(parseVnDate("31/02/2026")).toBeNull();
-    expect(parseVnDate("abc")).toBeNull();
+  it("yyyy-mm-dd → dd/mm/yyyy cho câu báo trống", () => {
     expect(formatVnDate("2026-12-01")).toBe("01/12/2026");
   });
 });
@@ -124,6 +120,14 @@ const ret = (id: string, at: string, lines: LegacyReturn["lines"]): LegacyReturn
   lines,
   createdBy: { id: "u", name: "Hùng" },
   createdAt: at,
+});
+
+describe("formCounts (hộp hỏi trước khi nhập, S16)", () => {
+  it("5 cái: 4 bán lại được, 1 hỏng", () => {
+    const ls = [line({ qty: 3 }), line({ id: "l2", qty: 1 }), line({ id: "l3", qty: 1, condition: "damaged" })];
+    expect(formCounts(ls)).toEqual({ sellable: 4, damaged: 1, total: 5 });
+    expect(formCounts([])).toEqual({ sellable: 0, damaged: 0, total: 0 });
+  });
 });
 
 describe("groupByDay, returnCounts", () => {
