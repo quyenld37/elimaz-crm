@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, expect, it } from "vitest";
 import type { ConversationSummary } from "../../api";
 import { ConversationList, type ConversationListProps } from "./ConversationList";
-import { ME, NAME_60, P1, P2, U2, conv, convId, tag } from "./inboxTestkit";
+import { ME, NAME_60, P1, P2, U2, conv, convId } from "./inboxTestkit";
 
 afterEach(cleanup);
 
@@ -47,19 +47,13 @@ it("200 hội thoại → chỉ dựng phần đang thấy: dưới 60 dòng tro
   expect(screen.queryByText("Khách 0200")).toBeNull();
 });
 
-it("dòng tin nhắn: Page · Tin nhắn, nhãn tối đa 3 rồi +n, 99+, Của tôi; dòng comment: chữ Comment và tên bài", () => {
+it("C-dòng (Task 621): hai dòng chữ; dấu loại tin; 99+; ảnh nhỏ người phụ trách; Chưa nhận; trạng thái khi khác Đang mở; comment có dòng tên bài", () => {
   renderList([
-    conv(1, {
-      customer: { id: "c1", name: "Lê Hà My" },
-      unreadCount: 120,
-      assignee: { id: ME, name: "Trần Minh An" },
-      tags: Array.from({ length: 14 }, (_, i) => tag(i + 1)),
-    }),
+    conv(1, { customer: { id: "c1", name: "Lê Hà My" }, unreadCount: 120 }),
     conv(2, {
       customer: { id: "c2", name: "Hoàng Văn Nam" },
       kind: "comment",
       pageId: P2,
-      unreadCount: 1,
       post: { id: "post1", snippet: "Áo khoác dạ dáng dài" },
     }),
     conv(3, {
@@ -67,26 +61,31 @@ it("dòng tin nhắn: Page · Tin nhắn, nhãn tối đa 3 rồi +n, 99+, Của
       status: "done",
       assignee: { id: U2, name: "Lê Thu Hằng" },
     }),
+    conv(4, { customer: { id: "c4", name: "Vũ Bình" }, assignee: { id: ME, name: "Trần Minh An" } }),
   ]);
   const my = rowOf("Lê Hà My");
-  expect(my.getByText("ELIMAZ Official · Tin nhắn")).toBeTruthy();
+  expect(my.getByRole("img", { name: "Tin nhắn" })).toBeTruthy();
   expect(my.getByText("99+").getAttribute("aria-label")).toBe("120 chưa đọc");
-  expect(my.getByText("Nhãn 1")).toBeTruthy();
-  expect(my.queryByText("Nhãn 4")).toBeNull();
-  expect(my.getByText("+11").getAttribute("aria-label")).toBe("Còn 11 nhãn");
-  expect(my.getByText("· Của tôi")).toBeTruthy();
+  expect(my.queryByText(/Bài/)).toBeNull();
 
   const nam = rowOf("Hoàng Văn Nam");
-  expect(nam.getByText("Comment")).toBeTruthy();
+  expect(nam.getByRole("img", { name: "Comment" })).toBeTruthy();
   expect(nam.getByText("Bài: Áo khoác dạ dáng dài")).toBeTruthy();
-  expect(nam.getByText("· Chưa ai nhận")).toBeTruthy();
+  expect(nam.getByText("Chưa nhận")).toBeTruthy();
 
   const quan = rowOf("Đỗ Minh Quân");
-  expect(quan.getByText("· Xong · Lê Thu Hằng")).toBeTruthy();
+  expect(quan.getByText("Xong")).toBeTruthy();
+  expect(quan.getByRole("img", { name: "Phụ trách: Lê Thu Hằng" }).textContent).toBe("L");
   expect(quan.queryByLabelText(/chưa đọc/)).toBeNull();
+  expect(rowOf("Vũ Bình").getByRole("img", { name: "Của tôi" })).toBeTruthy();
 });
 
-it("CH08 (Task 501): newLead → chip 'Khách tiềm năng mới' trước nhãn, ở dòng tin nhắn và dòng comment; không newLead → không", () => {
+it("comment chưa đọc được tên bài → 'Bài trên <tên Page>'", () => {
+  renderList([conv(1, { kind: "comment", pageId: P1 })]);
+  expect(screen.getByText("Bài trên ELIMAZ Official")).toBeTruthy();
+});
+
+it("CH08 (Task 501): newLead → '· mới' cạnh tên, ở dòng tin nhắn và dòng comment; không newLead → không", () => {
   renderList([
     conv(1, { customer: { id: "c1", name: "Lê Hà My" }, newLead: true }),
     conv(2, {
@@ -97,11 +96,9 @@ it("CH08 (Task 501): newLead → chip 'Khách tiềm năng mới' trước nhãn
     }),
     conv(3, { customer: { id: "c3", name: "Đỗ Minh Quân" } }),
   ]);
-  expect(rowOf("Lê Hà My").getByText("Khách tiềm năng mới").classList.contains("chip")).toBe(true);
-  const nam = rowOf("Hoàng Văn Nam");
-  expect(nam.getByText("Khách tiềm năng mới")).toBeTruthy();
-  expect(nam.getByText("· Chưa ai nhận")).toBeTruthy();
-  expect(rowOf("Đỗ Minh Quân").queryByText("Khách tiềm năng mới")).toBeNull();
+  expect(rowOf("Lê Hà My").getByText("· mới")).toBeTruthy();
+  expect(rowOf("Hoàng Văn Nam").getByText("· mới")).toBeTruthy();
+  expect(rowOf("Đỗ Minh Quân").queryByText("· mới")).toBeNull();
 });
 
 it("tên khách 60 ký tự liền: giữ nguyên chữ, ô tên cắt một dòng (ellip), dòng là lưới có cột co được", () => {

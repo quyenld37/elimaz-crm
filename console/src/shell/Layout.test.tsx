@@ -279,6 +279,19 @@ describe("nút + Lên đơn (HV10)", () => {
     expect(btn.getAttribute("href")).toBe("/don/moi");
     expect(within(nav()).queryByRole("link", { name: "Lên đơn" })).toBeNull();
   });
+  it("C5 (Task 621): trên màn Hộp chat thanh trên không có nút Lên đơn, có ô cắm cho chip và chuông; màn khác không đổi", () => {
+    const chat: Screen[] = [
+      ...withNew,
+      { path: "/inbox", label: "Hộp chat", group: "Hộp chat", permission: "conversation.read", element: <h1>Chat</h1> },
+    ];
+    renderAt("/inbox", [grant("order.read"), grant("order.create"), grant("conversation.read")], chat);
+    const bar = screen.getByRole("banner");
+    expect(within(bar).queryByRole("link", { name: "Lên đơn" })).toBeNull();
+    expect(bar.querySelector("#top-slot")).not.toBeNull();
+    cleanup();
+    renderAt("/don", [grant("order.read"), grant("order.create")], chat);
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Lên đơn" })).toBeTruthy();
+  });
   it("không có quyền lên đơn → không có nút", () => {
     renderAt("/don", [grant("order.read")], withNew);
     expect(screen.queryByRole("link", { name: "Lên đơn" })).toBeNull();

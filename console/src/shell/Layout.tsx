@@ -90,7 +90,9 @@ export function Layout({ screens, grants, email, banner, children }: LayoutProps
   const initial = email.charAt(0).toUpperCase();
   const settingsItems = items.find((i) => i.key === "settings")?.children ?? [];
   const newOrder = screens.find((s) => s.path === NEW_ORDER_PATH);
-  const canNewOrder = newOrder !== undefined && canSee(grants, newOrder);
+  // C5 (Task 621): trên màn Hộp chat "Lên đơn" chỉ còn một chỗ, ở thẻ khách.
+  const onInbox = pathname === "/inbox" || pathname.startsWith("/inbox/");
+  const canNewOrder = newOrder !== undefined && canSee(grants, newOrder) && !onInbox;
 
   const close = useCallback((restoreFocus: boolean) => {
     setOpen(false);
@@ -273,6 +275,8 @@ export function Layout({ screens, grants, email, banner, children }: LayoutProps
           </button>
           <span className="t ellip">{title}</span>
           <span className="wordmark xs top-wm">ELIMAZ</span>
+          {/* Ô cắm của màn (Hộp chat: chip "Khách chưa trả lời", chuông âm báo); màn khác để trống. */}
+          <span id="top-slot" className="top-slot" />
           <button
             type="button"
             className="ibtn top-search"

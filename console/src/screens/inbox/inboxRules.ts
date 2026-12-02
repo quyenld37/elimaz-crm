@@ -5,7 +5,6 @@ import type {
   ConversationKind,
   ConversationStatus,
   ConversationSummary,
-  ConversationTag,
   ListConversationsData,
 } from "../../api";
 import { VN_TIME_ZONE } from "../../app/time";
@@ -60,7 +59,7 @@ export const KIND_OPTIONS: readonly [KindFilter, string][] = [
   ["comment", "Chỉ comment"],
 ];
 
-const STATUS_TEXT: Readonly<Record<ConversationStatus, string>> = {
+export const STATUS_TEXT: Readonly<Record<ConversationStatus, string>> = {
   open: "Đang mở",
   pending: "Chờ khách",
   done: "Xong",
@@ -195,11 +194,6 @@ export function timeText(iso: string, now: number): string {
   return VN_DM.format(ms);
 }
 
-/** Nhãn trên dòng: tối đa 3, còn lại "+n" (HV05). */
-export function visibleTags(tags: readonly ConversationTag[]): { shown: ConversationTag[]; more: number } {
-  return { shown: tags.slice(0, 3), more: Math.max(tags.length - 3, 0) };
-}
-
 // Màu nhãn là tên token của hệ thiết kế (HV55: bốn sắc có sẵn, chọn ở màn Cài đặt, Task 178). Tên lạ → sắc trung tính.
 const TAG_CLASS: Readonly<Record<string, string>> = { soft: "lb-1", surface: "lb-2", success: "lb-3", edge: "lb-4" };
 
@@ -207,16 +201,10 @@ export function tagClass(color: string): string {
   return `lb ${TAG_CLASS[color] ?? "lb-2"}`;
 }
 
-/** Người phụ trách ở cuối dòng: "Của tôi", "Chưa ai nhận", tên. */
-export function assigneeText(r: ConversationSummary, meId: string): string {
-  if (r.assignee === undefined) return "Chưa ai nhận";
-  return r.assignee.id === meId ? "Của tôi" : r.assignee.name;
-}
-
-/** Phần cuối dòng: trạng thái khi khác "Đang mở", rồi người phụ trách ("· Xong · Lê Thu Hằng"). */
-export function tailText(r: ConversationSummary, meId: string): string {
-  const parts = r.status === "open" ? [] : [STATUS_TEXT[r.status]];
-  return `· ${[...parts, assigneeText(r, meId)].join(" · ")}`;
+/** Chữ cái đầu của tên (ảnh đại diện chữ); tên rỗng → "?". */
+export function initial(name: string): string {
+  const c = name.trim().at(0);
+  return c === undefined ? "?" : c.toLocaleUpperCase("vi-VN");
 }
 
 /** Biểu tượng chữ của kênh (mockup Kênh kết nối, HV32: mọi kênh cùng một kiểu, không màu thương hiệu). */

@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup Hộp chat</title>
+<style>
+:root{--paper:#fff;--surface:#f5f2ef;--rule:#e8e2dc;--ink:#2b2624;--label:#58504d;--muted:#6e6560;--title:#1a1614;--buy:#c0392b;--soft:#f9ebe7;--success:#3e6252;--edge:#8f857f;--band:#58504d;
+--font-display:"Mulish",Arial,sans-serif;--font-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--font-logo:"Playfair Display",Georgia,serif;
+--r:2px;--r-box:8px;--r-card:14px;--shadow:0 8px 24px rgba(43,38,36,.16);--scrim:rgba(43,38,36,.4)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.55 var(--font-body)}
+p{margin:0}
+h1,h2,h3{font-family:var(--font-display);color:var(--title);margin:0}
+h1{font-size:28px;line-height:1.2} h2{font-size:22px} h3{font-size:16px}
+.muted{color:var(--muted)} .small{font-size:13px} .xs{font-size:12px} .num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto;padding:40px 16px 80px}
+.lead{max-width:74ch;margin-top:8px;color:var(--label)}
+section{margin-top:56px;padding-top:24px;border-top:1px solid var(--rule)}
+.tag{font:700 12px/1 var(--font-body);letter-spacing:.04em;text-transform:uppercase;display:block;margin:24px 0 8px}
+.tag.now{color:var(--muted)} .tag.new{color:var(--success)}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:899px){.shots{grid-template-columns:minmax(0,1fr)}}
+.shot{width:100%;border:1px solid var(--rule);border-radius:var(--r-box);display:block}
+.cap{font-size:12px;color:var(--muted);margin-top:4px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:16px}
+.notes h4{margin:0 0 4px;font:700 13px/1.4 var(--font-body);color:var(--label)}
+.notes ul,.notes ol{margin:0;padding-left:18px;font-size:13px}
+.notes li{margin:3px 0}
+.hv{display:inline-block;border:1px solid var(--buy);color:var(--buy);border-radius:999px;padding:0 7px;font:700 11px/1.6 var(--font-body);margin-right:4px}
+.fit{width:100%;overflow:hidden;border:1px solid var(--edge);border-radius:var(--r-box)}
+.fit > .app{width:1512px;height:767px;transform-origin:0 0}
+
+/* ==== Khung console ==== */
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);background:var(--paper);overflow:hidden}
+.side{border-right:1px solid var(--rule);padding:14px 0;display:flex;flex-direction:column;gap:2px}
+.brand{display:flex;align-items:baseline;gap:8px;padding:2px 18px 12px}
+.wm{font-family:var(--font-logo);font-size:17px;letter-spacing:.18em;color:var(--title)}
+.brand .xs{color:var(--label);font-weight:700;letter-spacing:.08em}
+.kbar{margin:0 12px 8px;height:34px;border:1px solid var(--rule);border-radius:var(--r);display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--muted);font-size:13px}
+.kbar kbd{margin-left:auto;font:600 11px/1 var(--font-body);border:1px solid var(--rule);border-radius:3px;padding:2px 5px}
+.ni{display:flex;align-items:center;gap:10px;margin:0 8px;padding:0 10px;min-height:34px;border-radius:6px;font-size:14px}
+.ni.on{background:var(--surface);font-weight:700}
+.ni .c{margin-left:auto;font:700 11px/1 var(--font-body);border-radius:999px;padding:3px 7px;background:var(--buy);color:var(--paper)}
+.ng{padding:10px 18px 4px;font:700 11px/1.4 var(--font-body);color:var(--label);letter-spacing:.06em;text-transform:uppercase}
+svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.s{width:15px;height:15px}
+.main{display:grid;grid-template-rows:52px minmax(0,1fr);min-width:0;min-height:0}
+.topbar{display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid var(--rule)}
+.topbar b{font:700 17px/1 var(--font-display);color:var(--title)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 13px;border:1px solid var(--ink);border-radius:var(--r);background:var(--paper);font:600 13px/1 var(--font-body);color:var(--ink);white-space:nowrap}
+.btn-dark{background:var(--ink);color:var(--paper)} .btn-q{border-color:var(--rule)} .btn-sm{min-height:28px;padding:0 9px;font-size:12px}
+.ib{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--rule);border-radius:var(--r);color:var(--label);flex:none;position:relative}
+.ib.plain{border-color:transparent}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--rule);border-radius:999px;padding:0 9px;font:600 12px/1.8 var(--font-body);white-space:nowrap;color:var(--ink)}
+.chip-on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.chip-soft{background:var(--surface);border-color:var(--surface);color:var(--label)}
+.chip-err{border-color:var(--buy);color:var(--buy)}
+.chip .n{opacity:.75}
+.av{width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font:700 13px/1 var(--font-display);color:var(--paper);background:var(--band);flex:none;position:relative}
+.av.sm{width:22px;height:22px;font-size:10px}
+.av .bd{position:absolute;right:-3px;bottom:-3px;width:17px;height:17px;border-radius:50%;background:var(--paper);display:flex;align-items:center;justify-content:center;color:var(--label);box-shadow:0 0 0 1px var(--rule)}
+.av .bd svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2.2}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--buy);display:inline-block;flex:none}
+
+/* 3 cột */
+.chat{display:grid;grid-template-columns:330px minmax(0,1fr) 300px;min-height:0;height:100%}
+.col{min-height:0;min-width:0;display:flex;flex-direction:column;border-right:1px solid var(--rule)}
+.cust,.ps{grid-template-columns:minmax(0,1fr)}
+.cust > *,.ps > *{min-width:0}
+.more{position:relative;flex:none}
+.more .menu{top:40px;right:0}
+.col:last-child{border-right:0}
+.lh{padding:12px 12px 8px;display:grid;gap:8px;border-bottom:1px solid var(--rule)}
+.field{height:34px;border:1px solid var(--rule);border-radius:var(--r);background:var(--surface);padding:0 10px;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;min-width:0}
+.pagesel{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border:1px solid var(--rule);border-radius:var(--r);font-size:13px;font-weight:600;min-width:0}
+.pagesel .c{margin-left:auto;font:700 11px/1 var(--font-body);background:var(--buy);color:var(--paper);border-radius:999px;padding:3px 7px}
+.quick{display:flex;gap:4px;white-space:nowrap;overflow:hidden}
+.quick .chip{padding:0 8px}
+.rows{overflow:hidden;flex:1}
+.cv{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;padding:10px 12px;border-bottom:1px solid var(--rule);align-items:start}
+.cv.on{background:var(--surface);box-shadow:inset 3px 0 0 var(--buy)}
+.cv .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv .sn{font-size:13px;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:4px;align-items:center}
+.cv.unread .sn{color:var(--title);font-weight:600}
+.cv .meta{display:grid;justify-items:end;gap:4px;font-size:11px;color:var(--muted)}
+.cv .ub{min-width:18px;height:18px;border-radius:999px;background:var(--buy);color:var(--paper);font:700 11px/18px var(--font-body);text-align:center;padding:0 5px}
+.new{color:var(--success);font-weight:700}
+/* hội thoại */
+.th{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--rule);min-height:58px}
+.th .nm{font:700 15px/1.25 var(--font-display);color:var(--title)}
+.th .sub{font-size:12px;color:var(--muted)}
+.statusbtn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid var(--rule);border-radius:999px;font:600 12px/1 var(--font-body)}
+.statusbtn i{width:7px;height:7px;border-radius:50%;background:var(--success)}
+.pres{font-size:12px;color:var(--label);display:flex;align-items:center;gap:6px}
+.pres i{width:6px;height:6px;border-radius:50%;background:var(--success);display:inline-block}
+.msgs{flex:1;overflow:hidden;padding:14px 22px;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;background:var(--paper);min-height:0}
+.msgs > *{flex:none}
+.day{align-self:center;font-size:11px;color:var(--muted);background:var(--surface);border-radius:999px;padding:2px 10px;margin:8px 0}
+.b{max-width:62%;padding:8px 12px;border-radius:16px;font-size:14px;line-height:1.45;word-wrap:break-word}
+.in{align-self:flex-start;background:var(--surface);color:var(--ink);border-bottom-left-radius:4px}
+.out{align-self:flex-end;background:var(--ink);color:var(--paper);border-bottom-right-radius:4px}
+.out.auto{background:var(--band)}
+.mt{font-size:11px;color:var(--muted);margin:2px 4px 8px}
+.mt.r{align-self:flex-end}
+.mt.l{align-self:flex-start}
+.ok{color:var(--success);font-weight:700}
+.fail{color:var(--buy);font-weight:700}
+.mt a{color:var(--ink);font-weight:700}
+.btag{display:block;font-size:11px;opacity:.75;margin-bottom:2px}
+.note{align-self:stretch;margin:6px 40px;border:1px dashed var(--edge);border-radius:var(--r-box);padding:8px 12px;font-size:13px;background:var(--paper)}
+.note b{font-size:11px;color:var(--label);display:block}
+.sys{align-self:center;font-size:12px;color:var(--muted);margin:6px 0}
+.img{width:150px;height:190px;border-radius:12px;background:linear-gradient(160deg,#d9cfc6,#efe9e3)}
+/* comment */
+.post{display:flex;gap:10px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--rule);background:var(--paper)}
+.post .pi{width:36px;height:36px;border-radius:4px;background:linear-gradient(160deg,#9d3f35,#c0392b);flex:none}
+.post .t{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmt{align-self:flex-start;display:grid;gap:2px;max-width:70%}
+.cmt .b{max-width:none}
+.acts{display:flex;gap:12px;font-size:12px;margin:0 6px 8px;color:var(--label);align-items:center;flex-wrap:wrap}
+.acts u{font-weight:700;color:var(--ink);text-underline-offset:3px}
+.acts .off{color:var(--muted);text-decoration:line-through}
+.reply{margin-left:28px;padding-left:12px;border-left:2px solid var(--rule);display:flex;flex-direction:column;gap:2px;align-self:stretch}
+.reply .out{max-width:70%}
+.hidden-tag{font-size:11px;font-weight:700;color:var(--label);border:1px solid var(--rule);border-radius:999px;padding:0 6px}
+/* soạn */
+.cmp{border-top:1px solid var(--rule);padding:10px 16px 12px;display:grid;gap:8px;background:var(--paper)}
+.cmp .mode{display:flex;gap:14px;font:600 12px/1 var(--font-body);color:var(--muted);align-items:center}
+.cmp .mode .on{color:var(--title);box-shadow:inset 0 -2px 0 var(--buy);padding-bottom:4px}
+.cmp .mode .win{margin-left:auto;font-weight:600;color:var(--label)}
+.box{border:1px solid var(--edge);border-radius:var(--r-box);padding:8px 10px;display:flex;align-items:flex-end;gap:8px;min-height:44px}
+.box .ph{flex:1;color:var(--muted);font-size:14px;padding:4px 0}
+.target{display:inline-flex;gap:6px;align-items:center;font-size:12px;background:var(--surface);border-radius:999px;padding:2px 10px;width:max-content;max-width:100%}
+/* cột phải */
+.rp{overflow:hidden;flex:1}
+.cust{padding:16px;display:grid;gap:10px;border-bottom:1px solid var(--rule)}
+.cust .nm{font:700 16px/1.25 var(--font-display);color:var(--title)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--rule);border-radius:var(--r-box)}
+.stats div{padding:8px 10px;border-right:1px solid var(--rule)}
+.stats div:last-child{border-right:0}
+.stats b{display:block;font:800 16px/1.2 var(--font-display);color:var(--title)}
+.stats span{font-size:11px;color:var(--muted)}
+.ps{padding:12px 16px;border-bottom:1px solid var(--rule);display:grid;gap:8px}
+.ps .h{display:flex;align-items:center;justify-content:space-between;font:700 12px/1.3 var(--font-body);color:var(--label);letter-spacing:.04em;text-transform:uppercase}
+.ps .h a{font:600 12px/1 var(--font-body);color:var(--ink);text-transform:none;letter-spacing:0;text-decoration:underline;text-underline-offset:3px}
+.kv{display:flex;justify-content:space-between;gap:8px;font-size:13px;align-items:center}
+.ord{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.menu{position:absolute;border:1px solid var(--rule);border-radius:var(--r-box);box-shadow:var(--shadow);background:var(--paper);padding:6px;display:grid;width:220px;z-index:3}
+.menu div{padding:8px 10px;font-size:13px;border-radius:4px}
+.menu .on{background:var(--surface);font-weight:700}
+.menu hr{border:0;border-top:1px solid var(--rule);margin:4px 0}
+/* điện thoại */
+.phones{display:flex;gap:24px;flex-wrap:wrap;margin-top:8px}
+.phone{width:300px;max-width:100%;border:1px solid var(--edge);border-radius:28px;padding:9px;background:var(--surface)}
+.phone .scr{border-radius:20px;overflow:hidden;background:var(--paper);height:610px;position:relative;display:flex;flex-direction:column}
+.pbar{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--rule);min-height:52px}
+.pbar b{font:700 16px/1.2 var(--font-display);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabbar{margin-top:auto;display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--rule);font-size:10px;text-align:center;color:var(--muted)}
+.tabbar div{padding:6px 0 8px;display:grid;justify-items:center;gap:2px}
+.tabbar .on{color:var(--title);font-weight:700}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);border-radius:14px 14px 0 0;box-shadow:var(--shadow);max-height:82%;overflow:hidden}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--rule);margin:8px auto 4px}
+.list-ask{border:1px solid var(--ink);border-radius:var(--r-box);padding:16px;display:grid;gap:8px}
+.list-ask ol{margin:0;padding-left:22px}
+.list-ask li{margin:5px 0}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+.tbl th{font-size:12px;color:var(--muted);background:var(--surface)}
+.tw{overflow-x:auto;border:1px solid var(--rule);border-radius:var(--r-box)}
+@media (max-width:759px){h1{font-size:24px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="i-cmt" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 6h11v10H2zM13 10h4l4 4v2h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 8v6l-4-2v-4z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z"/></symbol>
+  <symbol id="i-slash" viewBox="0 0 24 24"><path d="M15 4L9 20"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+</svg>
+
+<div class="wrap">
+  <p class="xs muted">CRM ELIMAZ · Hộp chat · 30/11 · bản để duyệt, chưa sửa code</p>
+  <h1>Hộp chat: hiện tại và đề xuất</h1>
+  <p class="lead">Hướng mới: trông và dùng như một khung chat quen thuộc (giống Messenger, Pancake): danh sách gọn bên trái, tin là bong bóng không có hộp bọc, ô soạn luôn dính đáy, cột phải là thẻ khách gọn. Giữ đủ mọi chức năng hiện có. Màu, chữ, bo góc giữ bộ đã duyệt. Mục <span class="hv">C</span> là đổi cách dùng, cần OK riêng (bảng cuối trang).</p>
+
+  <section>
+    <h2>Hiện tại (bản thử, 1512 × 798)</h2>
+    <div class="shots">
+      <div><img class="shot" src="hien-tai/chat-tin.jpg" alt="Hộp chat hiện tại, hội thoại tin nhắn"><p class="cap">Tin nhắn: mỗi tin một hộp viền, ô soạn không thấy trên màn đầu.</p></div>
+      <div><img class="shot" src="hien-tai/chat-comment.jpg" alt="Hộp chat hiện tại, hội thoại comment"><p class="cap">Comment: hộp trong hộp, 3 nút viền to dưới mỗi comment.</p></div>
+    </div>
+    <div class="notes">
+      <div><h4>Vì sao thấy rối</h4><ol>
+        <li>Hộp trong hộp: mỗi tin bọc một khung viền, khoảng cách lớn; cột giữa giống danh sách thẻ, không giống khung chat.</li>
+        <li>Đầu trang lặp: "Hội thoại" trên thanh + "Hộp chat" + câu mô tả dài, mất ~90px chiều cao.</li>
+        <li>Cột trái 9 điều khiển trước khi tới hội thoại đầu tiên; mỗi dòng hội thoại 4–5 dòng chữ.</li>
+      </ol></div>
+      <div><ol start="4">
+        <li>Cột phải toàn nút viền rời rạc (Hồ sơ, Đặt không liên hệ, Lên đơn, + Nhãn, Giao cho…, Trả lại, Nhắc tôi lúc…) và nhiều câu giải thích.</li>
+        <li>"Lên đơn" có 2 chỗ (thanh trên và cột phải).</li>
+        <li>Ô chọn "Đang mở" to ở đầu hội thoại; ô soạn tin nằm dưới cùng, phải cuộn mới thấy.</li>
+      </ol></div>
+    </div>
+  </section>
+
+  <!-- ===== ĐỀ XUẤT: TIN NHẮN ===== -->
+  <section>
+    <h2>Đề xuất A · Hội thoại tin nhắn (1512 × 767)</h2>
+    <p class="muted small" style="margin-top:6px">Dữ liệu khó: tên khách 60 ký tự, 200 hội thoại, 9 chưa đọc, khách chưa có SĐT, tin tự động, ghi chú nội bộ, ảnh, tin lỗi, tin "không rõ đã gửi", đồng nghiệp đang xem, còn 19 giờ để nhắn.</p>
+    <span class="tag new">Đề xuất</span>
+    <div class="fit"><div class="app">
+      <nav class="side">
+        <div class="brand"><span class="wm">ELIMAZ</span><span class="xs">CRM</span></div>
+        <div class="kbar"><svg class="i s"><use href="#i-search"/></svg>Tìm đơn, khách, mã…<kbd>⌘K</kbd></div>
+        <div class="ni"><svg class="i"><use href="#i-home"/></svg>Tổng quan</div>
+        <div class="ni on"><svg class="i"><use href="#i-chat"/></svg>Hộp chat<span class="c">9</span></div>
+        <div class="ni"><svg class="i"><use href="#i-bag"/></svg>Đơn hàng</div>
+        <div class="ni"><svg class="i"><use href="#i-truck"/></svg>Giao hàng</div>
+        <div class="ni"><svg class="i"><use href="#i-live"/></svg>Live</div>
+        <div class="ng">Hàng hóa</div><div class="ni">Sản phẩm</div><div class="ni">Kho</div>
+      </nav>
+      <div class="main">
+        <div class="topbar"><b>Hộp chat</b><span class="chip chip-soft">Khách chưa trả lời <span class="n">6</span></span><span style="margin-left:auto" class="ib plain" title="Âm báo tin mới: đang bật"><svg class="i"><use href="#i-bell"/></svg></span><span class="btn btn-q">Cài đặt hộp chat</span></div>
+        <div class="chat">
+          <!-- cột trái -->
+          <div class="col">
+            <div class="lh">
+              <div style="display:grid;grid-template-columns:1fr auto;gap:6px">
+                <div class="pagesel"><span class="av sm" style="background:var(--buy)">NC</span>Tất cả Page<span class="c">9</span><span class="muted">▾</span></div>
+                <span class="ib"><svg class="i s"><use href="#i-filter"/></svg></span>
+              </div>
+              <div class="field"><svg class="i s"><use href="#i-search"/></svg>Tìm tên, 4 số cuối SĐT</div>
+              <div class="quick"><span class="chip chip-on">Tất cả</span><span class="chip">Chưa đọc <span class="n">9</span></span><span class="chip">Của tôi <span class="n">3</span></span><span class="chip">Chưa nhận</span></div>
+            </div>
+            <div class="rows">
+              <div class="cv on"><span class="av">Q<span class="bd"><svg><use href="#i-chat"/></svg></span></span><div style="min-width:0"><div class="nm">NguyễnThịThuHàShopThờiTrangCôngSởXinhĐẹpHàNộiChiNhánhCầuGiấy</div><div class="sn">Bạn: Dạ size M còn chị nhé ạ</div></div><div class="meta"><span>12:53</span><span class="av sm" title="Bạn phụ trách">B</span></div></div>
+              <div class="cv unread"><span class="av" style="background:var(--success)">M<span class="bd"><svg><use href="#i-cmt"/></svg></span></span><div style="min-width:0"><div class="nm">My Page 1</div><div class="sn">Mau den con a, nhan vien tra loi giup em</div><div class="sn xs muted">Bài: Gu công sở đắt giá nhất là nhìn đơn giản</div></div><div class="meta"><span>13:50</span><span class="ub">2</span></div></div>
+              <div class="cv unread"><span class="av" style="background:var(--edge)">K<span class="bd"><svg><use href="#i-chat"/></svg></span></span><div style="min-width:0"><div class="nm">Khách Facebook <span class="new xs">· mới</span></div><div class="sn">Chào bạn, shop còn áo sơ mi lụa không</div></div><div class="meta"><span>Hôm qua</span><span class="ub">1</span></div></div>
+              <div class="cv"><span class="av" style="background:var(--buy)">TH<span class="bd"><svg><use href="#i-chat"/></svg></span></span><div style="min-width:0"><div class="nm">Trần Thị Thu Hà</div><div class="sn"><span class="fail">Chưa gửi được</span> · Dạ em gửi chị mẫu mới</div></div><div class="meta"><span>Hôm qua</span><span class="av sm" style="background:var(--success)">A</span></div></div>
+              <div class="cv"><span class="av">LM<span class="bd"><svg><use href="#i-cmt"/></svg></span></span><div style="min-width:0"><div class="nm">Lê Hà My</div><div class="sn">Inbox em giá nhé</div><div class="sn xs muted">Bài: Đầm maxi lụa Hàn cổ yếm phối ren hoa</div></div><div class="meta"><span>T5</span><span class="xs muted">Chưa nhận</span></div></div>
+              <div class="cv"><span class="av" style="background:var(--success)">VB<span class="bd"><svg><use href="#i-chat"/></svg></span></span><div style="min-width:0"><div class="nm">Vũ Thanh Bình</div><div class="sn">Ok shop</div></div><div class="meta"><span>T4</span></div></div>
+              <div class="cv"><span class="av">NA<span class="bd"><svg><use href="#i-chat"/></svg></span></span><div style="min-width:0"><div class="nm">Ngô Bảo Anh</div><div class="sn">[Ảnh]</div></div><div class="meta"><span>22/11</span></div></div>
+            </div>
+          </div>
+          <!-- giữa -->
+          <div class="col">
+            <div class="th">
+              <span class="av">Q</span>
+              <div style="min-width:0;flex:1"><div class="nm" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:420px">NguyễnThịThuHàShopThờiTrangCôngSởXinhĐẹpHàNộiChiNhánhCầuGiấy</div><div class="sub">Nàng Công Sở · Tin nhắn · Bạn phụ trách</div></div>
+              <span class="pres"><i></i>An đang xem</span>
+              <span class="statusbtn"><i></i>Đang mở ▾</span>
+              <span class="ib"><svg class="i s"><use href="#i-dots"/></svg></span>
+            </div>
+            <div class="msgs">
+              <span class="day">Hôm qua</span>
+              <div class="sys">Khách nhắn lần đầu · đã tạo hồ sơ khách tiềm năng</div>
+              <div class="b out auto"><span class="btag">Tin chào tự động</span>Chào chị, ELIMAZ có thể giúp gì cho chị ạ?</div>
+              <div class="mt r">12:09 · <span class="ok">Đã gửi</span></div>
+              <div class="b in">Shop ơi áo sơ mi lụa cổ đức còn size M không ạ</div>
+              <div class="b in">Màu be ấy</div>
+              <div class="mt l">12:10</div>
+              <div class="note"><b>Ghi chú nội bộ · An · chỉ nhân viên thấy</b>Khách hỏi lần 2, ưu tiên chốt trong hôm nay.</div>
+              <span class="day">Hôm nay</span>
+              <div class="b out"><span class="btag">Bạn</span>Dạ size M màu be còn 2 cái chị ơi, em gửi ảnh thật chị xem nhé</div>
+              <div class="img" style="align-self:flex-end"></div>
+              <div class="mt r">12:14 · <span class="ok">Đã gửi</span></div>
+              <div class="b out" style="opacity:.85">Giá 289.000đ, freeship đơn từ 500k ạ</div>
+              <div class="mt r"><span class="fail">Không rõ đã gửi chưa</span> · <a>Gửi lại</a></div>
+              <div class="b in">Ok em lấy 1 cái nhé</div>
+              <div class="mt l">12:53</div>
+            </div>
+            <div class="cmp">
+              <div class="mode"><span class="on">Trả lời</span><span>Ghi chú nội bộ</span><span class="win"><svg class="i s" style="vertical-align:-3px"><use href="#i-clock"/></svg> Còn 19 giờ để nhắn</span></div>
+              <div class="box"><span class="ib plain"><svg class="i"><use href="#i-img"/></svg></span><span class="ph">Gõ trả lời… gõ / để chọn mẫu</span><span class="btn btn-dark"><svg class="i s"><use href="#i-send"/></svg>Gửi</span></div>
+            </div>
+          </div>
+          <!-- phải -->
+          <div class="col">
+            <div class="rp">
+              <div class="cust">
+                <div style="display:flex;gap:10px;align-items:center"><span class="av">Q</span><div style="min-width:0;flex:1"><div class="nm" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">NguyễnThịThuHàShopThờiTrang…</div><div class="xs muted">KH000231 · <u>Mở hồ sơ</u></div></div><span class="ib"><svg class="i s"><use href="#i-dots"/></svg></span></div>
+                <div class="row" style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip chip-soft">Khách tiềm năng mới</span></div>
+                <div class="kv"><span class="muted">SĐT</span><span><u>+ Thêm SĐT</u></span></div>
+                <div class="stats"><div><b class="num">0</b><span>Đơn</span></div><div><b class="num">—</b><span>Nhận / hoàn</span></div><div><b class="num">0 đ</b><span>Đã chi</span></div></div>
+                <span class="btn btn-dark" style="width:100%"><svg class="i s"><use href="#i-plus"/></svg>Lên đơn cho khách này</span>
+              </div>
+              <div class="ps"><div class="h">Người phụ trách <a>Đổi</a></div><div class="kv"><span style="display:flex;gap:8px;align-items:center"><span class="av sm">B</span>Bạn (chu-shop)</span></div></div>
+              <div class="ps"><div class="h">Nhãn <a>+ Thêm</a></div><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip">Hỏi size</span><span class="chip">Live tối</span></div></div>
+              <div class="ps"><div class="h">Nhắc việc <a>+ Nhắc</a></div><span class="small muted">Chưa có nhắc việc.</span></div>
+              <div class="ps"><div class="h">Đơn gần đây</div><span class="small muted">Chưa có đơn.</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div><h4>Cột trái</h4><ul>
+        <li>Trên cùng: chọn Page (một ô, có số chưa đọc), nút Lọc biểu tượng (trạng thái, người, nhãn, loại tin), ô tìm, 4 lọc nhanh <b>một dòng</b>.</li>
+        <li>Mỗi hội thoại <b>2 dòng</b> (comment thêm 1 dòng tên bài): ảnh khách có dấu nhỏ "tin nhắn" / "comment", tên, tin cuối ("Bạn: …" nếu là mình gửi), giờ, số chưa đọc đỏ, ảnh nhỏ người phụ trách.</li>
+        <li>"Khách tiềm năng mới" thành chữ xanh "· mới"; tin lỗi hiện đỏ ngay trong dòng.</li>
+      </ul></div>
+      <div><h4>Cột giữa</h4><ul>
+        <li><b>Bong bóng chat</b>, không hộp bọc: khách bên trái nền be, shop bên phải nền đen, tin tự động nền xám nâu có chữ "Tin chào tự động".</li>
+        <li>Tin liền nhau của một người gom lại, giờ chỉ ghi dưới tin cuối; dải "Hôm qua / Hôm nay" chia ngày.</li>
+        <li>Ghi chú nội bộ: khung nét đứt, ghi rõ "chỉ nhân viên thấy".</li>
+        <li>Đầu hội thoại một dòng: tên, Page · loại · người phụ trách, "An đang xem", trạng thái thành <b>nút nhỏ</b> "Đang mở ▾".</li>
+        <li><b>Ô soạn luôn dính đáy</b>: Trả lời / Ghi chú nội bộ, gửi ảnh, gõ / chọn mẫu, "Còn 19 giờ để nhắn".</li>
+      </ul></div>
+      <div><h4>Cột phải</h4><ul>
+        <li>Thẻ khách: tên, mã, SĐT (chưa có thì "+ Thêm SĐT"), 3 số Đơn / Nhận-hoàn / Đã chi, <b>một nút đen "Lên đơn cho khách này"</b>.</li>
+        <li>Các mục gọn, chữ hoa nhỏ: Người phụ trách, Nhãn, Nhắc việc, Đơn gần đây; thao tác là chữ gạch chân bên phải tiêu đề.</li>
+        <li>Gọi điện, Đặt không liên hệ, Xem hai hồ sơ trùng: trong nút ⋯ của thẻ khách.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- ===== ĐỀ XUẤT: COMMENT ===== -->
+  <section>
+    <h2>Đề xuất B · Hội thoại comment, đang trả lời công khai</h2>
+    <p class="muted small" style="margin-top:6px">Dữ liệu khó: comment có bài, tự trả lời một lần, nhắn riêng đã dùng, comment đã ẩn, khách sửa, khách xóa, chưa ai nhận (có nút Nhận), menu trạng thái đang mở.</p>
+    <span class="tag new">Đề xuất</span>
+    <div class="fit"><div class="app">
+      <nav class="side">
+        <div class="brand"><span class="wm">ELIMAZ</span><span class="xs">CRM</span></div>
+        <div class="kbar">Tìm đơn, khách, mã…<kbd>⌘K</kbd></div>
+        <div class="ni"><svg class="i"><use href="#i-home"/></svg>Tổng quan</div>
+        <div class="ni on"><svg class="i"><use href="#i-chat"/></svg>Hộp chat<span class="c">9</span></div>
+        <div class="ni"><svg class="i"><use href="#i-bag"/></svg>Đơn hàng</div>
+      </nav>
+      <div class="main">
+        <div class="topbar"><b>Hộp chat</b><span class="chip chip-soft">Khách chưa trả lời <span class="n">6</span></span><span style="margin-left:auto" class="ib plain"><svg class="i"><use href="#i-bell"/></svg></span><span class="btn btn-q">Cài đặt hộp chat</span></div>
+        <div class="chat">
+          <div class="col">
+            <div class="lh">
+              <div style="display:grid;grid-template-columns:1fr auto;gap:6px"><div class="pagesel">Nàng Công Sở<span class="c">9</span><span class="muted">▾</span></div><span class="ib"><svg class="i s"><use href="#i-filter"/></svg></span></div>
+              <div class="field"><svg class="i s"><use href="#i-search"/></svg>Tìm tên, 4 số cuối SĐT</div>
+              <div class="quick"><span class="chip">Tất cả</span><span class="chip">Chưa đọc <span class="n">9</span></span><span class="chip">Của tôi <span class="n">3</span></span><span class="chip chip-on">Chưa nhận <span class="n">4</span></span></div>
+            </div>
+            <div class="rows">
+              <div class="cv on"><span class="av" style="background:var(--success)">M<span class="bd"><svg><use href="#i-cmt"/></svg></span></span><div style="min-width:0"><div class="nm">My Page 1</div><div class="sn">Mau den con a, nhan vien tra loi giup em</div><div class="sn xs muted">Bài: Gu công sở đắt giá nhất là nhìn đơn giản</div></div><div class="meta"><span>13:50</span></div></div>
+              <div class="cv"><span class="av">LM<span class="bd"><svg><use href="#i-cmt"/></svg></span></span><div style="min-width:0"><div class="nm">Lê Hà My</div><div class="sn">Inbox em giá nhé</div><div class="sn xs muted">Bài: Đầm maxi lụa Hàn cổ yếm phối ren hoa</div></div><div class="meta"><span>T5</span></div></div>
+              <div class="cv"><span class="av" style="background:var(--edge)">K<span class="bd"><svg><use href="#i-chat"/></svg></span></span><div style="min-width:0"><div class="nm">Khách Facebook <span class="new xs">· mới</span></div><div class="sn">Chào bạn, shop còn áo sơ mi lụa không</div></div><div class="meta"><span>Hôm qua</span></div></div>
+              <div class="cv"><span class="av">PT<span class="bd"><svg><use href="#i-cmt"/></svg></span></span><div style="min-width:0"><div class="nm">Phạm Thu Trang</div><div class="sn">0912 xxx xxx <span class="hidden-tag">Đã ẩn</span></div><div class="sn xs muted">Bài: Live tối 15/11</div></div><div class="meta"><span>15/11</span></div></div>
+            </div>
+          </div>
+          <div class="col" style="position:relative">
+            <div class="th">
+              <span class="av" style="background:var(--success)">M</span>
+              <div style="min-width:0;flex:1"><div class="nm">My Page 1</div><div class="sub">Nàng Công Sở · Comment · Chưa ai nhận</div></div>
+              <span class="btn btn-dark btn-sm">Nhận</span>
+              <span class="statusbtn"><i></i>Đang mở ▾</span>
+              <span class="ib"><svg class="i s"><use href="#i-dots"/></svg></span>
+            </div>
+            <div class="menu" style="right:58px;top:52px"><div class="on">Đang mở</div><div>Chờ khách</div><div>Xong</div><hr><div>Spam</div></div>
+            <div class="post"><span class="pi"></span><div style="min-width:0;flex:1"><div class="t">Gu công sở đắt giá nhất là nhìn đơn giản… nhưng mặc lên là sang</div><div class="xs muted">Bài trên Page · đăng 10:26 16/11</div></div><span class="btn btn-q btn-sm">Mở bài ↗</span></div>
+            <div class="msgs">
+              <div class="cmt"><span class="xs muted" style="margin-left:6px">My Page 1 · comment</span><div class="b in">[TEST CRM] R7/E1 tu My Page 1 - con mau den khong</div></div>
+              <div class="acts">13:50 · <u>Trả lời công khai</u> · <span class="off">Nhắn riêng</span> <span class="xs muted">(đã nhắn riêng)</span> · <u>Ẩn trên Page</u></div>
+              <div class="reply">
+                <div class="b out auto"><span class="btag">Trả lời công khai · tự động</span>Shop đã nhắn riêng cho bạn ạ</div>
+                <div class="mt r">13:50 · <span class="ok">Đã gửi</span></div>
+                <div class="b out"><span class="btag">Trả lời công khai · chu-shop</span>Màu đen còn ạ, nhân viên trả lời công khai</div>
+                <div class="mt r">14:10 · <span class="ok">Đã gửi</span></div>
+              </div>
+              <div class="cmt" style="margin-top:6px"><span class="xs muted" style="margin-left:6px">My Page 1 · comment · <b>khách đã sửa</b> <u>xem bản cũ</u></span><div class="b in">Mau den con a, nhan vien tra loi giup em size L</div></div>
+              <div class="acts">13:52 · <u>Trả lời công khai</u> · <u>Nhắn riêng</u> · <u>Ẩn trên Page</u></div>
+              <div class="cmt"><span class="xs muted" style="margin-left:6px">My Page 1 · comment</span><div class="b in" style="opacity:.6;font-style:italic">Khách đã xóa comment này <u style="font-style:normal">xem nội dung</u></div></div>
+            </div>
+            <div class="cmp">
+              <div class="target">↳ Trả lời công khai cho comment "Mau den con a, nhan vien…" <b>✕</b></div>
+              <div class="box"><span class="ib plain"><svg class="i"><use href="#i-img"/></svg></span><span class="ph">Trả lời hiện dưới comment trên Page…</span><span class="btn btn-dark"><svg class="i s"><use href="#i-send"/></svg>Gửi</span></div>
+            </div>
+          </div>
+          <div class="col">
+            <div class="rp">
+              <div class="cust">
+                <div style="display:flex;gap:10px;align-items:center"><span class="av" style="background:var(--success)">M</span><div style="min-width:0;flex:1"><div class="nm">My Page 1</div><div class="xs muted">KH000002 · <u>Mở hồ sơ</u></div></div><span class="more"><span class="ib"><svg class="i s"><use href="#i-dots"/></svg></span><div class="menu"><div><svg class="i s" style="vertical-align:-3px"><use href="#i-phone"/></svg> Gọi điện <span class="xs muted">(chưa có SĐT)</span></div><div>Ghi kết quả cuộc gọi</div><hr><div>Đặt không liên hệ</div></div></span></div>
+                <div class="stats"><div><b>0</b><span>Đơn</span></div><div><b>—</b><span>Nhận / hoàn</span></div><div><b>0 đ</b><span>Đã chi</span></div></div>
+                <span class="btn btn-dark" style="width:100%">+ Lên đơn cho khách này</span>
+              </div>
+              <div class="ps"><div class="h">Người phụ trách <a>Giao cho…</a></div><span class="small muted">Chưa ai nhận</span></div>
+              <div class="ps"><div class="h">Nhãn <a>+ Thêm</a></div><span class="small muted">Chưa gắn nhãn.</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div><h4>Comment</h4><ul>
+        <li>Thẻ bài viết gọn một dòng ở đầu, dính khi cuộn.</li>
+        <li>Mỗi comment là bong bóng; thao tác là <b>chữ nhỏ ngay dưới</b>: "Trả lời công khai · Nhắn riêng · Ẩn trên Page" (thay 3 nút viền to). Đã nhắn riêng hoặc quá 7 ngày: chữ gạch, ghi lý do.</li>
+        <li>Trả lời của shop thụt vào dưới comment, có đường kẻ, như trên Facebook.</li>
+        <li>Bấm "Trả lời công khai" → ô soạn ở đáy hiện dòng "↳ Trả lời công khai cho comment …" (✕ để bỏ).</li>
+        <li>Khách sửa / xóa / đã ẩn: chữ nhỏ, bấm xem bản cũ.</li>
+      </ul></div>
+      <div><h4>Trạng thái, người phụ trách</h4><ul>
+        <li>Chưa ai nhận: nút đen nhỏ <b>Nhận</b> trên đầu hội thoại (một chỗ).</li>
+        <li>Trạng thái Đang mở / Chờ khách / Xong / Spam: menu nhỏ từ nút "Đang mở ▾".</li>
+        <li>Giao cho… / Trả lại (bỏ nhận): chữ bên phải tiêu đề "Người phụ trách".</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <!-- ===== ĐIỆN THOẠI ===== -->
+  <section>
+    <h2>Đề xuất C · Điện thoại 390</h2>
+    <div class="phones">
+      <div><span class="tag new" style="margin-top:0">Danh sách</span>
+        <div class="phone"><div class="scr">
+          <div class="pbar"><b>Hộp chat</b><span class="ib plain"><svg class="i"><use href="#i-search"/></svg></span><span class="ib plain"><svg class="i"><use href="#i-filter"/></svg></span></div>
+          <div style="padding:8px 10px;display:grid;gap:6px;border-bottom:1px solid var(--rule)"><div class="pagesel">Tất cả Page<span class="c">9</span><span class="muted">▾</span></div><div class="quick"><span class="chip chip-on">Tất cả</span><span class="chip">Chưa đọc 9</span><span class="chip">Của tôi 3</span><span class="chip">Chưa ai…</span></div></div>
+          <div class="cv unread"><span class="av" style="background:var(--success)">M<span class="bd"><svg><use href="#i-cmt"/></svg></span></span><div style="min-width:0"><div class="nm">My Page 1</div><div class="sn">Mau den con a, nhan vien tra…</div><div class="sn xs muted">Bài: Gu công sở đắt giá nhất…</div></div><div class="meta"><span>13:50</span><span class="ub">2</span></div></div>
+          <div class="cv"><span class="av">Q<span class="bd"><svg><use href="#i-chat"/></svg></span></span><div style="min-width:0"><div class="nm">NguyễnThịThuHàShopThờiTrangCôngSở…</div><div class="sn">Bạn: Dạ size M còn chị nhé ạ</div></div><div class="meta"><span>12:53</span></div></div>
+          <div class="cv"><span class="av" style="background:var(--buy)">TH<span class="bd"><svg><use href="#i-chat"/></svg></span></span><div style="min-width:0"><div class="nm">Trần Thị Thu Hà</div><div class="sn"><span class="fail">Chưa gửi được</span> · Dạ em gửi…</div></div><div class="meta"><span>Hôm qua</span></div></div>
+          <div class="tabbar"><div>Tổng quan</div><div class="on">Chat</div><div>Đơn</div><div>Giao</div><div>Thêm</div></div>
+        </div></div></div>
+      <div><span class="tag new" style="margin-top:0">Hội thoại</span>
+        <div class="phone"><div class="scr">
+          <div class="pbar"><svg class="i"><use href="#i-back"/></svg><span class="av sm">Q</span><b>NguyễnThịThuHàShopThờiTrang…</b><span class="ib plain"><svg class="i"><use href="#i-info"/></svg></span></div>
+          <div class="msgs" style="padding:10px 12px">
+            <div class="b in" style="max-width:80%">Shop ơi áo sơ mi lụa cổ đức còn size M không ạ</div>
+            <div class="mt l">12:10</div>
+            <div class="b out" style="max-width:80%">Dạ size M màu be còn 2 cái chị ơi</div>
+            <div class="mt r">12:14 · <span class="ok">Đã gửi</span></div>
+            <div class="b in" style="max-width:80%">Ok em lấy 1 cái nhé</div>
+            <div class="mt l">12:53</div>
+          </div>
+          <div class="cmp" style="padding:8px 10px 12px"><div class="mode"><span class="on">Trả lời</span><span>Ghi chú</span><span class="win">Còn 19 giờ</span></div><div class="box"><span class="ib plain"><svg class="i"><use href="#i-img"/></svg></span><span class="ph">Gõ trả lời…</span><span class="btn btn-dark" style="min-height:40px"><svg class="i s"><use href="#i-send"/></svg></span></div></div>
+        </div></div></div>
+      <div><span class="tag new" style="margin-top:0">Bấm ⓘ: thẻ khách trượt lên</span>
+        <div class="phone"><div class="scr" style="background:var(--scrim)">
+          <div class="sheet"><div class="grab"></div>
+            <div class="cust" style="padding:8px 16px 12px"><div style="display:flex;gap:10px;align-items:center"><span class="av">Q</span><div style="min-width:0;flex:1"><div class="nm" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">NguyễnThịThuHàShop…</div><div class="xs muted">KH000231 · <u>Hồ sơ</u></div></div><span class="ib"><svg class="i s"><use href="#i-dots"/></svg></span></div>
+              <div class="stats"><div><b>0</b><span>Đơn</span></div><div><b>—</b><span>Nhận/hoàn</span></div><div><b>0 đ</b><span>Đã chi</span></div></div>
+              <span class="btn btn-dark" style="width:100%;min-height:44px">+ Lên đơn</span></div>
+            <div class="ps"><div class="h">Người phụ trách <a>Đổi</a></div><span class="small">Bạn</span></div>
+            <div class="ps"><div class="h">Nhãn <a>+ Thêm</a></div><div style="display:flex;gap:6px"><span class="chip">Hỏi size</span></div></div>
+            <div class="ps"><div class="h">Nhắc việc <a>+ Nhắc</a></div></div>
+          </div>
+        </div></div></div>
+    </div>
+  </section>
+
+  <!-- ===== ĐỦ CHỨC NĂNG ===== -->
+  <section>
+    <h2>Đủ chức năng hiện có: nằm ở đâu trong bản mới</h2>
+    <div class="tw" style="margin-top:12px"><table class="tbl">
+      <tr><th>Chức năng hiện có</th><th>Bản mới</th></tr>
+      <tr><td>Chọn tài khoản kênh / từng Page, số chưa đọc</td><td>Ô chọn Page đầu cột trái</td></tr>
+      <tr><td>Tìm tên, SĐT; lọc trạng thái, người, nhãn, loại; 4 lọc nhanh; Bỏ lọc</td><td>Ô tìm, nút Lọc (biểu tượng có số bộ lọc), 4 lọc nhanh một dòng; Bỏ lọc trong khung Lọc</td></tr>
+      <tr><td>Khách chưa trả lời (gửi mẫu nhắc lại)</td><td>Chip "Khách chưa trả lời 6" trên thanh trên</td></tr>
+      <tr><td>Âm báo tin mới</td><td>Biểu tượng chuông trên thanh trên</td></tr>
+      <tr><td>Băng Page mất kết nối / chỉ xem</td><td>Giữ, nằm dưới thanh trên</td></tr>
+      <tr><td>Nhận, trạng thái hội thoại, "An đang xem / đang trả lời / đang lên đơn"</td><td>Đầu hội thoại một dòng</td></tr>
+      <tr><td>Tin khách, tin shop, tin tự động, tin gửi từ ứng dụng Meta, ghi chú nội bộ, ảnh, tệp, xem hết tin dài</td><td>Bong bóng theo loại (xem Đề xuất A)</td></tr>
+      <tr><td>Đang gửi, Đã gửi, Chưa gửi được, Không rõ đã gửi chưa, Gửi lại (hỏi lại)</td><td>Chữ nhỏ dưới bong bóng; Gửi lại vẫn hỏi "khách có thể nhận hai lần"</td></tr>
+      <tr><td>Comment: thẻ bài, trả lời công khai, nhắn riêng (1 lần, 7 ngày), ẩn/hiện lại, khách sửa/xóa, tự trả lời</td><td>Đề xuất B</td></tr>
+      <tr><td>Ô soạn: trả lời / ghi chú, mẫu "/", ảnh, Human Agent, hết 24 giờ, Page chỉ xem</td><td>Dính đáy; hết 24 giờ hoặc chỉ xem thì ô khóa kèm một dòng lý do</td></tr>
+      <tr><td>Thẻ khách: hồ sơ, số đơn, tổng chi, nhận/hoàn, đơn gần đây, hay hoàn, có thể cùng một khách, không liên hệ</td><td>Thẻ khách + nút ⋯</td></tr>
+      <tr><td>Gọi điện, ghi kết quả cuộc gọi</td><td>Nút ⋯ của thẻ khách</td></tr>
+      <tr><td>Lên đơn cạnh chat, đơn nháp đang mở, lấy địa chỉ từ tin khách, gợi ý nhãn "Đã lên đơn"</td><td>Nút "Lên đơn cho khách này" mở khung lên đơn trong cột phải (như bây giờ)</td></tr>
+      <tr><td>Nhãn, người phụ trách (giao cho, trả lại), nhắc việc</td><td>Các mục gọn ở cột phải</td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Đổi cách dùng: cần OK từng mục</h2>
+    <div class="list-ask"><ol>
+      <li><span class="hv">C1</span>Bỏ tiêu đề "Hộp chat" to và câu mô tả; Âm báo thành biểu tượng chuông trên thanh trên.</li>
+      <li><span class="hv">C2</span>Chọn Page thành một ô chọn (thay danh sách "Tất cả tài khoản / từng Page" luôn mở).</li>
+      <li><span class="hv">C3</span>Trạng thái hội thoại thành nút nhỏ "Đang mở ▾" mở menu (thay ô chọn to).</li>
+      <li><span class="hv">C4</span>Thao tác comment (Trả lời công khai, Nhắn riêng, Ẩn) thành chữ nhỏ dưới comment; trả lời gõ ở ô soạn đáy (thay ô gõ mở ngay dưới từng comment).</li>
+      <li><span class="hv">C5</span>Trên màn Hộp chat, nút "Lên đơn" chỉ còn một chỗ ở thẻ khách (thanh trên không hiện nút này trên màn chat).</li>
+      <li><span class="hv">C6</span>Gọi điện, Ghi kết quả cuộc gọi, Đặt không liên hệ vào nút ⋯ của thẻ khách; Giao cho / Trả lại thành chữ cạnh "Người phụ trách".</li>
+      <li><span class="hv">C7</span>Ô soạn luôn dính đáy khung hội thoại.</li>
+      <li><span class="hv">C8</span>"Khách chưa trả lời" thành chip có số trên thanh trên (thay vị trí hiện tại).</li>
+      <li><span class="hv">C9</span>Trên điện thoại: thẻ khách mở bằng nút ⓘ, trượt từ dưới lên.</li>
+    </ol></div>
+  </section>
+</div>
+<script>
+function fit(){document.querySelectorAll('.fit').forEach(f=>{const a=f.firstElementChild;const s=Math.min(1,f.clientWidth/1512);a.style.transform='scale('+s+')';f.style.height=(767*s)+'px';});}
+addEventListener('resize',fit);addEventListener('load',fit);fit();
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 // Nhãn của hội thoại (Task 176; mockup khung-ben-phai.html trạng thái A "nhan"; CH07 phía màn hình): nhãn đang gắn (màu
-// theo tagClass của Inbox) có nút gỡ "×" (removeConversationTag); "+ Nhãn" mở danh sách nhãn chưa gắn, chọn → gắn
+// theo tagClass của Inbox) có nút gỡ "×" (removeConversationTag); "+ Thêm" mở danh sách nhãn chưa gắn, chọn → gắn
 // (addConversationTag). Gắn, gỡ cần conversation.reply trên Page (máy chủ kiểm); người chỉ xem thấy nhãn, không có nút.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -44,16 +44,17 @@ export function TagPicker({ conversationId, tags, canEdit }: TagPickerProps) {
 
   return (
     <section className="sec" aria-label="Nhãn">
-      <div className="row-between">
+      <div className="sec-h">
         <h3>Nhãn</h3>
         {canEdit && (
           <Button
+            variant="text"
             aria-expanded={open}
             onClick={() => {
               setOpen(!open);
             }}
           >
-            + Nhãn
+            + Thêm
           </Button>
         )}
       </div>

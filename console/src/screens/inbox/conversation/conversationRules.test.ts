@@ -1,7 +1,15 @@
 // Quy luật thuần của màn hội thoại (Task 175): đồng hồ còn lại, chính sách gửi → ô gõ, trạng thái gửi → nút (HV14 sửa),
 // khóa nhắn riêng, gộp trang tin.
 import { describe, expect, it } from "vitest";
-import { composerPolicy, mergeMessages, privateReplyLock, remaining, statusView } from "./conversationRules";
+import {
+  composerPolicy,
+  dayLabel,
+  mergeMessages,
+  placeMessages,
+  privateReplyLock,
+  remaining,
+  statusView,
+} from "./conversationRules";
 import { detail, msg, out } from "./conversationTestkit";
 
 const NOW = Date.parse("2026-11-26T03:00:00Z");
@@ -64,5 +72,31 @@ describe("conversationRules", () => {
       [{ ...a, body: "mới" }, msg(3)],
     ]);
     expect(merged.map((m) => m.body)).toEqual(["Tin 1", "mới", "Tin 3"]);
+  });
+
+  it("dayLabel: Hôm nay, Hôm qua theo giờ Việt Nam, ngày khác dd/MM, năm khác dd/MM/yyyy", () => {
+    expect(dayLabel("2026-11-26T01:00:00Z", NOW)).toBe("Hôm nay");
+    expect(dayLabel("2026-11-25T10:00:00Z", NOW)).toBe("Hôm qua");
+    // 17:30 UTC ngày 25 = 00:30 ngày 26 giờ Việt Nam: vẫn là hôm nay
+    expect(dayLabel("2026-11-25T17:30:00Z", NOW)).toBe("Hôm nay");
+    expect(dayLabel("2026-11-20T10:00:00Z", NOW)).toBe("20/11");
+    expect(dayLabel("2025-11-20T10:00:00Z", NOW)).toBe("20/11/2025");
+  });
+
+  it("placeMessages: dải ngày ở tin đầu mỗi ngày; tin liền nhau cùng người gom (cont), giờ chỉ ở tin cuối nhóm (last)", () => {
+    const at = (i: number, iso: string, extra: Parameters<typeof msg>[1] = {}) => msg(i, { sentAt: iso, ...extra });
+    const items = [
+      at(1, "2026-11-25T05:00:00Z"),
+      at(2, "2026-11-25T05:01:00Z"),
+      out(3, "sent", { sentAt: "2026-11-25T05:02:00Z" }),
+      at(4, "2026-11-26T01:00:00Z"),
+      msg(5, { sentAt: "2026-11-26T01:01:00Z", kind: "note", direction: "out" }),
+      msg(6, { sentAt: "2026-11-26T01:02:00Z", kind: "comment" }),
+      msg(7, { sentAt: "2026-11-26T01:03:00Z", kind: "comment" }),
+    ];
+    const p = placeMessages(items, NOW);
+    expect(p.map((x) => x.day)).toEqual(["Hôm qua", null, null, "Hôm nay", null, null, null]);
+    expect(p.map((x) => x.cont)).toEqual([false, true, false, false, false, false, false]);
+    expect(p.map((x) => x.last)).toEqual([false, true, true, true, true, true, true]);
   });
 });

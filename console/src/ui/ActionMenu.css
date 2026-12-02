@@ -1,0 +1,10 @@
+/* Nút chữ của menu chọn một giá trị (ActionMenu có triggerText, Task 621: "Đang mở ▾") và mục đang chọn. */
+.ui-menu-pill {
+  border-radius: 999px;
+  padding: 0 10px;
+  font-weight: 600;
+}
+.ui-menu-cur {
+  background: var(--surface);
+  font-weight: 700;
+}

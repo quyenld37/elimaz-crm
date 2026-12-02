@@ -70,4 +70,25 @@ describe("ActionMenu", () => {
     fireEvent.mouseDown(document.body);
     expect(screen.queryByRole("menu")).toBeNull();
   });
+
+  it("Task 621: nút chữ (triggerText) thay ⋯; mục đang chọn có aria-current; chọn mục chạy việc", () => {
+    const xong = vi.fn();
+    render(
+      <ActionMenu
+        label="Trạng thái hội thoại"
+        triggerText="Đang mở"
+        items={[
+          { label: "Đang mở", onSelect: vi.fn(), current: true },
+          { label: "Xong", onSelect: xong },
+        ]}
+      />,
+    );
+    const trigger = screen.getByRole("button", { name: "Trạng thái hội thoại" });
+    expect(trigger.textContent).toBe("Đang mở ▾");
+    fireEvent.click(trigger);
+    expect(screen.getByRole("menuitem", { name: "Đang mở" }).getAttribute("aria-current")).toBe("true");
+    expect(screen.getByRole("menuitem", { name: "Xong" }).getAttribute("aria-current")).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Xong" }));
+    expect(xong).toHaveBeenCalledTimes(1);
+  });
 });

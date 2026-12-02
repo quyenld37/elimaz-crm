@@ -1,21 +1,16 @@
 // Người phụ trách (Task 176; mockup khung-ben-phai.html trạng thái A, C; HV31; CH06 phía màn hình):
-// - "Nhận" (claimConversation) khi chưa ai nhận và có conversation.reply trên Page; người khác vừa nhận → 409
-//   already_assigned, câu tiếng Việt.
-// - "Giao cho…" (hộp chọn nhân viên từ listAssignableUsers: đang hoạt động, có quyền xem hội thoại ở Page) và "Trả lại
+// - "Nhận" (claimConversation) nằm ở đầu hội thoại (một chỗ, Task 621), không lặp ở đây; người khác vừa nhận → 409
+//   already_assigned, câu tiếng Việt (ConversationView).
+// - "Giao cho…" (chữ cạnh tiêu đề, Task 621; hộp chọn nhân viên từ listAssignableUsers: đang hoạt động, có quyền xem hội thoại ở Page) và "Trả lại
 //   (bỏ nhận)" chỉ khi có conversation.assign trên Page; gửi expectedVersion của chi tiết đã đọc.
 // Danh sách không có số hội thoại đang phụ trách (máy chủ không trả).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import {
-  assignConversation,
-  claimConversation,
-  listAssignableUsers,
-  type ConversationDetail,
-  type Grant,
-} from "../../../api";
+import { assignConversation, listAssignableUsers, type ConversationDetail, type Grant } from "../../../api";
 import { errorMessage, unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { queryKey } from "../../../app/queryClient";
+import { initial } from "../inboxRules";
 import { CONVERSATION_TOPIC } from "../useConversationList";
 import { canOnPage, detailKey } from "./sidePanelData";
 import { Button, Dialog } from "../../../ui";
@@ -141,15 +136,11 @@ export function AssigneeControl({ detail, grants, meId }: AssigneeControlProps) 
   const pageId = detail.page.id;
   const convId = detail.conversation.id;
   const assignee = detail.conversation.assignee;
-  const canReply = canOnPage(grants, "conversation.reply", pageId);
   const canAssign = canOnPage(grants, "conversation.assign", pageId);
   const [open, setOpen] = useState(false);
   const reload = () => {
     void qc.invalidateQueries({ queryKey: detailKey(convId) });
   };
-  const claim = useWriteAction((key, id: string) =>
-    unwrap(claimConversation({ path: { id }, headers: { "Idempotency-Key": key } })),
-  );
   const unassign = useWriteAction((key, version: number) =>
     unwrap(
       assignConversation({
@@ -159,49 +150,50 @@ export function AssigneeControl({ detail, grants, meId }: AssigneeControlProps) 
       }),
     ),
   );
-  const message = claim.message ?? unassign.message;
+  const message = unassign.message;
 
   return (
     <section className="sec" aria-label="Người phụ trách">
-      <h3>Người phụ trách</h3>
-      <p className="small">
-        {assignee === undefined ? "Chưa ai nhận" : assignee.id === meId ? `${assignee.name} (bạn)` : assignee.name}
-      </p>
-      <div className="row">
-        {assignee === undefined && canReply && (
-          <Button
-            disabled={claim.pending}
-            onClick={() => {
-              void claim.run(convId).then((r) => {
-                if (r.ok) reload();
-              });
-            }}
-          >
-            Nhận
-          </Button>
-        )}
-        {canAssign && (
-          <Button
-            onClick={() => {
-              setOpen(true);
-            }}
-          >
-            Giao cho…
-          </Button>
-        )}
-        {canAssign && assignee !== undefined && (
-          <Button
-            disabled={unassign.pending}
-            onClick={() => {
-              void unassign.run(detail.conversation.version).then((r) => {
-                if (r.ok) reload();
-              });
-            }}
-          >
-            Trả lại (bỏ nhận)
-          </Button>
-        )}
+      <div className="sec-h">
+        <h3>Người phụ trách</h3>
+        <span className="sec-acts">
+          {canAssign && (
+            <Button
+              variant="text"
+              onClick={() => {
+                setOpen(true);
+              }}
+            >
+              Giao cho…
+            </Button>
+          )}
+          {canAssign && assignee !== undefined && (
+            <Button
+              variant="text"
+              disabled={unassign.pending}
+              onClick={() => {
+                void unassign.run(detail.conversation.version).then((r) => {
+                  if (r.ok) reload();
+                });
+              }}
+            >
+              Trả lại (bỏ nhận)
+            </Button>
+          )}
+        </span>
       </div>
+      <p className="small">
+        {assignee === undefined ? (
+          <span className="muted">Chưa ai nhận</span>
+        ) : (
+          <span className="who-line">
+            <span className="av sm" aria-hidden="true">
+              {initial(assignee.name)}
+            </span>
+            {assignee.id === meId ? `${assignee.name} (bạn)` : assignee.name}
+          </span>
+        )}
+      </p>
       {message !== null && (
         <p className="err-text" role="alert">
           {message}

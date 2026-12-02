@@ -6,12 +6,12 @@ import {
   listQuery,
   mergeRows,
   readFilters,
+  initial,
   timeText,
   unreadText,
-  visibleTags,
   writeFilters,
 } from "./inboxRules";
-import { conv, tag } from "./inboxTestkit";
+import { conv } from "./inboxTestkit";
 
 describe("mergeRows", () => {
   it("cùng id ở hai lần tải → một dòng, lấy bản tải sau; sắp (lastMessageAt, id) giảm dần", () => {
@@ -103,11 +103,8 @@ describe("chữ hiển thị", () => {
     expect(timeText("2026-11-20T10:00:00Z", now)).toBe("20/11");
   });
 
-  it("nhãn: tối đa 3, còn lại +n", () => {
-    const tags = Array.from({ length: 14 }, (_, i) => tag(i + 1));
-    const v = visibleTags(tags);
-    expect(v.shown).toHaveLength(3);
-    expect(v.more).toBe(11);
-    expect(visibleTags([]).more).toBe(0);
+  it("initial: chữ cái đầu hoa; tên rỗng → ?", () => {
+    expect(initial(" lê hà")).toBe("L");
+    expect(initial("   ")).toBe("?");
   });
 });

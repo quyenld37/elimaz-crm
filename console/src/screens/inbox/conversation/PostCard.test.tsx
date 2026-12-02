@@ -12,7 +12,11 @@ afterEach(() => {
 });
 
 const IMG = "0195f3b2-0000-7000-8000-0000000a0001";
-const thread = () => screen.findByRole("log", { name: "Tin của hội thoại" });
+// Thẻ bài nằm trên khung tin (cố định khi cuộn), không trong khung cuộn.
+const thread = async () => {
+  await screen.findByRole("log", { name: "Tin của hội thoại" });
+  return document.body;
+};
 
 function commentDetail(post: NonNullable<ReturnType<typeof conv>["post"]>) {
   return detail({ conversation: conv(1, { kind: "comment", customer: { id: "c1", name: "Lý Minh Châu" }, post }) });

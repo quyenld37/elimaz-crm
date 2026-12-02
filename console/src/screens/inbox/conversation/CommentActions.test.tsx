@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-// Thao tác comment (Task 175; mockup hoi-thoai.html trạng thái C; CH05, CH11; HV19, HV20).
+// Thao tác comment (Task 175; mockup hoi-thoai.html trạng thái C; CH05, CH11; HV19, HV20; Task 621 C4: chữ nhỏ dưới
+// comment, trả lời gõ ở ô soạn đáy với dòng "↳ Trả lời công khai cho comment …").
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "../../../api";
@@ -38,7 +39,7 @@ const actsOf = async (text: string) => {
 };
 
 describe("CommentActions", () => {
-  it("ba nút luôn hiện; Trả lời công khai gửi replyToComment kèm commentMessageId", async () => {
+  it("C4: ba chữ thao tác luôn hiện; Trả lời công khai chọn đích ở ô soạn đáy rồi gửi replyToComment kèm commentMessageId", async () => {
     const f = stubConversation(
       convFake({ detail: commentConv, messages: [comment(1, { body: "Giá bao nhiêu shop?" })] }),
     );
@@ -46,31 +47,57 @@ describe("CommentActions", () => {
     const c = await actsOf("Giá bao nhiêu shop?");
     expect(isDisabled(c.getByRole("button", { name: "Nhắn riêng" }))).toBe(false);
     expect(isDisabled(c.getByRole("button", { name: "Ẩn trên Page" }))).toBe(false);
+    // Chưa chọn đích: không có ô trả lời, không có dòng đích.
+    expect(screen.queryByRole("textbox", { name: "Trả lời công khai" })).toBeNull();
     fireEvent.click(c.getByRole("button", { name: "Trả lời công khai" }));
-    fireEvent.change(c.getByRole("textbox", { name: "Trả lời công khai" }), { target: { value: "Shop đã inbox ạ" } });
-    fireEvent.click(c.getByRole("button", { name: "Gửi trả lời" }));
+    expect(screen.getByText(/↳ Trả lời công khai cho comment “Giá bao nhiêu shop\?”/)).toBeTruthy();
+    expect(c.getByRole("button", { name: "Trả lời công khai" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.change(screen.getByRole("textbox", { name: "Trả lời công khai" }), {
+      target: { value: "Shop đã inbox ạ" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Gửi trả lời" }));
     await waitFor(() => {
       expect(writesTo(f, "/comment-replies")).toHaveLength(1);
     });
     expect(writesTo(f, "/comment-replies")[0]?.body).toEqual({ commentMessageId: msgId(1), text: "Shop đã inbox ạ" });
+    // Gửi xong: bỏ đích, ô trả lời đóng, về ghi chú nội bộ.
+    await waitFor(() => {
+      expect(screen.queryByText(/↳ Trả lời công khai/)).toBeNull();
+    });
+    expect(screen.queryByRole("textbox", { name: "Trả lời công khai" })).toBeNull();
   });
 
-  it("Nhắn riêng gửi sendPrivateReply kèm commentMessageId", async () => {
+  it("Nhắn riêng chọn đích '↳ Nhắn riêng cho comment …', gửi sendPrivateReply kèm commentMessageId; ✕ bỏ đích không gửi gì", async () => {
     const f = stubConversation(
       convFake({ detail: commentConv, messages: [comment(1, { body: "Có màu ghi không?" })] }),
     );
     renderConversation();
     const c = await actsOf("Có màu ghi không?");
     fireEvent.click(c.getByRole("button", { name: "Nhắn riêng" }));
-    fireEvent.change(c.getByRole("textbox", { name: "Nhắn riêng" }), { target: { value: "Áo 1.290.000đ ạ" } });
-    fireEvent.click(c.getByRole("button", { name: "Gửi tin riêng" }));
+    expect(screen.getByText(/↳ Nhắn riêng cho comment “Có màu ghi không\?”/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ trả lời comment này" }));
+    expect(screen.queryByText(/↳ Nhắn riêng/)).toBeNull();
+    expect(writesTo(f, "-replies")).toHaveLength(0);
+    fireEvent.click(c.getByRole("button", { name: "Nhắn riêng" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Nhắn riêng" }), { target: { value: "Áo 1.290.000đ ạ" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gửi tin riêng" }));
     await waitFor(() => {
       expect(writesTo(f, "/private-replies")).toHaveLength(1);
     });
     expect(writesTo(f, "/private-replies")[0]?.body).toEqual({ commentMessageId: msgId(1), text: "Áo 1.290.000đ ạ" });
   });
 
-  it("CH05: đã nhắn riêng → nút khóa, chữ 'Đã nhắn riêng' hiện thẳng", async () => {
+  it("Page chỉ xem: chữ thao tác khóa kèm lý do; không chọn được đích", async () => {
+    const page = account(P1, "ELIMAZ Official", { sendMode: "read_only" });
+    stubConversation(convFake({ detail: { ...commentConv, page }, messages: [comment(1, { body: "Giá?" })] }));
+    renderConversation();
+    const c = await actsOf("Giá?");
+    expect(isDisabled(c.getByRole("button", { name: "Trả lời công khai" }))).toBe(true);
+    expect(isDisabled(c.getByRole("button", { name: "Nhắn riêng" }))).toBe(true);
+    expect(c.getByText("Page chỉ xem: CRM không gửi gì ra Facebook.")).toBeTruthy();
+  });
+
+  it("CH05: đã nhắn riêng → chữ gạch, lý do '(đã nhắn riêng)' hiện thẳng", async () => {
     stubConversation(
       convFake({
         detail: commentConv,
@@ -80,10 +107,10 @@ describe("CommentActions", () => {
     renderConversation();
     const c = await actsOf("Size M?");
     expect(isDisabled(c.getByRole("button", { name: "Nhắn riêng" }))).toBe(true);
-    expect(c.getByText("Đã nhắn riêng", { exact: false })).toBeTruthy();
+    expect(c.getByText("(đã nhắn riêng)")).toBeTruthy();
   });
 
-  it("comment quá 7 ngày → nút nhắn riêng khóa, chữ 'Quá 7 ngày'", async () => {
+  it("comment quá 7 ngày → nhắn riêng khóa, lý do '(quá 7 ngày)'", async () => {
     stubConversation(
       convFake({
         detail: commentConv,
@@ -93,7 +120,7 @@ describe("CommentActions", () => {
     renderConversation();
     const c = await actsOf("Có COD không");
     expect(isDisabled(c.getByRole("button", { name: "Nhắn riêng" }))).toBe(true);
-    expect(c.getByText("Quá 7 ngày", { exact: false })).toBeTruthy();
+    expect(c.getByText("(quá 7 ngày)")).toBeTruthy();
   });
 
   it("CH11: comment bị ẩn → nhãn 'Đã ẩn trên Page', 'Hiện lại trên Page' gọi unhideComment; Ẩn gọi hideComment", async () => {
