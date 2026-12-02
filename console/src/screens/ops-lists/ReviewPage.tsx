@@ -12,6 +12,9 @@ import { isCreateDoubt, kindCounts, openOrderOnly, orderActionLabel, reviewKindL
 import { OpsFrame, pagedTable } from "./OpsTabs";
 import "./ops.css";
 
+/** Nhãn nút lọc không dài quá khung (loại lạ hiện nguyên mã): cắt "…" ở 20 ký tự. */
+const clipLabel = (t: string) => (t.length > 20 ? `${t.slice(0, 19)}…` : t);
+
 interface Pick {
   item: ShipmentReviewItem;
   how: "created" | "not_created" | "anomaly";
@@ -107,7 +110,7 @@ export function ReviewPage() {
         onChange={setKind}
         options={[
           { value: "", label: `Mọi loại ${String(total ?? rows?.length ?? 0)}` },
-          ...kinds.map((k) => ({ value: k.kind, label: `${reviewKindLabel(k.kind)} ${String(k.n)}` })),
+          ...kinds.map((k) => ({ value: k.kind, label: `${clipLabel(reviewKindLabel(k.kind))} ${String(k.n)}` })),
         ]}
       />
       <DataTable

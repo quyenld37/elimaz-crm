@@ -170,6 +170,7 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
         <div className="m7-two">
           <Select
             label="Kho nhận"
+            placeholder="Chọn kho nhận"
             value={wh?.id ?? ""}
             options={options.map((w) => ({ value: w.id, label: w.name }))}
             onChange={setPicked}

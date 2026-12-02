@@ -27,6 +27,7 @@ import {
   readSettings,
   rowOfServerField,
   settingInputs,
+  exampleFor,
   type SettingInputs,
   type SettingRow,
 } from "./carrierRules";
@@ -53,6 +54,7 @@ function Cell({
           className={error === undefined ? "input" : "input is-err"}
           inputMode={row.unit === "%" ? "decimal" : "numeric"}
           aria-label={`${row.label} (${row.unit})`}
+          placeholder={exampleFor(row.unit)}
           {...(error === undefined ? {} : { "aria-invalid": true })}
           value={value}
           onChange={(e) => {

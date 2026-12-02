@@ -85,3 +85,19 @@
   display: grid;
   gap: 0;
 }
+
+/* Nhãn, tiêu đề chứa tên dài (mã hàng, tên sản phẩm) tự xuống dòng; ô cài đặt co được trong lưới */
+.carriers .set-g > *,
+.carriers .field,
+.carriers .row-between > * {
+  min-width: 0;
+}
+.carriers .field > span,
+.carriers h2,
+.carriers h3,
+.carriers .row-between > * {
+  overflow-wrap: anywhere;
+}
+.carriers .unit {
+  min-width: 0;
+}

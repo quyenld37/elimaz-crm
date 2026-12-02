@@ -78,6 +78,7 @@ function useReceiveForm({ ret, items }: Pick<ReceiveReturnProps, "ret" | "items"
                       className="input"
                       inputMode="numeric"
                       aria-label={`${QTY_TEXT[k]} ${sku}`}
+                      placeholder="0"
                       value={sp[k]}
                       onChange={(e) => {
                         set(it.orderItemId, k, e.target.value);
