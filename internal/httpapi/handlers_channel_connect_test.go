@@ -225,6 +225,19 @@ func TestChannelConnect_ExchangeConnectedElsewhere(t *testing.T) {
 	if len(got) != 2 || got["1001"] != false || got["1002"] != true {
 		t.Fatalf("connectedElsewhere = %v, muốn 1001 false, 1002 true", got)
 	}
+	// Task 650: chỉ cờ, không lộ shop kia: thân trả không chứa mã tenant B, và mỗi Page chỉ có các trường đã khai.
+	if strings.Contains(rec.Body.String(), b.String()) {
+		t.Fatalf("thân trả lộ mã shop khác: %s", rec.Body.String())
+	}
+	allowed := map[string]bool{"pageId": true, "name": true, "canMessage": true, "canModerate": true, "pictureUrl": true, "category": true, "connectedElsewhere": true}
+	for _, p := range pages {
+		m, _ := p.(map[string]any)
+		for k := range m {
+			if !allowed[k] {
+				t.Fatalf("Page có trường ngoài hợp đồng %q (có thể lộ shop khác)", k)
+			}
+		}
+	}
 }
 
 // Hai exchange song song cùng state, khác khóa chống trùng → đúng một 200, một 400.
