@@ -463,6 +463,7 @@ export function ClaimPanel({
                   <input
                     className="input"
                     aria-label={`Số lượng ${l.hit.sku}`}
+                    placeholder="VD: 1"
                     inputMode="numeric"
                     value={l.qty}
                     onChange={(e) => {

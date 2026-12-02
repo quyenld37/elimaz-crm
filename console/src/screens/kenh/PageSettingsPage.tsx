@@ -392,6 +392,7 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
                   <input
                     className={err === undefined ? "input num" : "input num is-err"}
                     aria-label={`Từ (khung ${String(i + 1)})`}
+                    placeholder="VD: 08:00"
                     value={s.from}
                     disabled={!p.canEdit}
                     onChange={(e) => {
@@ -401,6 +402,7 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
                   <input
                     className={err === undefined ? "input num" : "input num is-err"}
                     aria-label={`Đến (khung ${String(i + 1)})`}
+                    placeholder="VD: 17:30"
                     value={s.to}
                     disabled={!p.canEdit}
                     onChange={(e) => {
