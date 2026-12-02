@@ -76,6 +76,7 @@ export function CouponField({ text, onText, onCommit, onClear, check, failed, re
             className={err === null ? "input" : "input is-err"}
             maxLength={32}
             autoComplete="off"
+            placeholder="VD: ELIMAZ10"
             aria-invalid={err !== null}
             aria-describedby={`${id}-m`}
             value={text}

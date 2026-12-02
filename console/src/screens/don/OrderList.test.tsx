@@ -140,6 +140,33 @@ describe("Danh sách đơn", () => {
     expect(within(sub).getByRole("button", { name: /^Mới/ }).textContent).not.toMatch(/cần xử lý/);
   });
 
+  it("nhãn con của nhóm và nhãn gửi lên API lấy từ nhóm máy chủ trả (Task 635), màn không tự gộp", async () => {
+    fake.counts = {
+      total: 1,
+      labels: [],
+      cancelKinds: [],
+      groups: [
+        { group: "confirm", count: 1, attention: 0, labels: ["draft", "new"] },
+        { group: "pack", count: 0, attention: 0, labels: ["packing"] },
+        { group: "ship", count: 0, attention: 0, labels: [] },
+        { group: "done", count: 0, attention: 0, labels: ["delivered"] },
+        { group: "returns", count: 0, attention: 0, labels: [] },
+        { group: "cancel", count: 0, attention: 0, labels: ["cancelled"] },
+      ],
+    };
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    expect(fake.listCalls.at(-1)?.getAll("label")).toEqual(["draft", "new"]);
+    const sub = screen.getByRole("group", { name: "Nhãn trong nhóm Xác nhận" });
+    expect(
+      within(sub)
+        .getAllByRole("button")
+        .map((b) => b.textContent.trim()),
+    ).toEqual(["Nháp", "Mới"]);
+    // Chưa có số đếm thì chưa gọi danh sách của nhóm (không gửi danh sách trống = mọi đơn).
+    expect(fake.listCalls.every((c) => c.getAll("label").length > 0)).toBe(true);
+  });
+
   it("bấm nhóm Hủy lọc theo 2 nhãn của nhóm, bấm nhãn con lọc đúng một nhãn, Tất cả bỏ lọc nhãn", async () => {
     renderAt("/don");
     await screen.findByRole("row", { name: /DH0001236/ });
@@ -161,9 +188,30 @@ describe("Danh sách đơn", () => {
 
   it("đơn hủy hiện theo lý do (Khách hủy, Hết hàng, Hệ thống hủy); chờ hàng hiện 'Chờ hàng', không phải 'Hết hàng'", async () => {
     fake.list = [
-      listItem({ id: O1, code: "DH0000001", label: "cancelled", status: "cancelled", cancelReason: "unreachable" }),
-      listItem({ id: O2, code: "DH0000002", label: "cancelled", status: "cancelled", cancelReason: "out_of_stock" }),
-      listItem({ id: O3, code: "DH0000003", label: "cancelled", status: "cancelled", cancelReason: "draft_expired" }),
+      listItem({
+        id: O1,
+        code: "DH0000001",
+        label: "cancelled",
+        status: "cancelled",
+        cancelReason: "unreachable",
+        cancelKind: "customer",
+      }),
+      listItem({
+        id: O2,
+        code: "DH0000002",
+        label: "cancelled",
+        status: "cancelled",
+        cancelReason: "out_of_stock",
+        cancelKind: "out_of_stock",
+      }),
+      listItem({
+        id: O3,
+        code: "DH0000003",
+        label: "cancelled",
+        status: "cancelled",
+        cancelReason: "draft_expired",
+        cancelKind: "system",
+      }),
       listItem({ id: "x4", code: "DH0000004", label: "out_of_stock", pendingReason: "out_of_stock" }),
     ];
     renderAt("/don");
@@ -185,6 +233,7 @@ describe("Danh sách đơn", () => {
         status: "cancelled",
         cancelReason: "unreachable",
         cancelledViaCarrier: true,
+        cancelKind: "carrier",
         customerDeliveredCount: 4,
         customerReturnedCount: 1,
       }),
