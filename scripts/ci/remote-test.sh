@@ -124,7 +124,8 @@ pushed=1
   -f static="$static" -f task_file="$task_file" -f runner="$runner" -f loadtest="$loadtest" -f e2e="$e2e" -f title="$(make_title)" || infra "gh workflow run lỗi"
 
 for _ in $(seq 1 36); do
-  id=$("$gh" run list --workflow test-remote.yml --branch "$branch" --event workflow_dispatch --limit 20 \
+  # Không lọc --event/--branch: GitHub có lúc trả rỗng dù run đã có (02–03/12); tra theo headSha (duy nhất của commit tạm).
+  id=$("$gh" run list --workflow test-remote.yml --limit 50 \
     --json databaseId,headSha 2>/dev/null | jq -r --arg s "$sha" '[.[] | select(.headSha == $s)][0].databaseId // empty')
   [ -n "$id" ] && break
   sleep "$poll"
