@@ -130,7 +130,17 @@ function readRoutes(fake: Fake, path: string, q: URLSearchParams): unknown {
 }
 
 /** Thân mặc định của một lệnh ghi khi test không xếp sẵn câu trả lời. */
-function writeReply(path: string): Response {
+function writeReply(path: string, fake: Fake): Response {
+  // Máy chủ thật trả lại cài đặt vừa lưu (version + 1); trả {} làm màn vẽ lại với dữ liệu thiếu.
+  if (path === "/api/v1/fulfillment-settings") {
+    const saved = {
+      ...fake.settings,
+      ...fake.writes.at(-1)?.body,
+      version: fake.settings.version + 1,
+    };
+    fake.settings = saved;
+    return reply(saved);
+  }
   if (path.endsWith("/check") || path.endsWith("/locations/sync")) return reply({ jobId: accId(900) }, 202);
   if (path === "/api/v1/carrier-accounts") return reply(account(99, { status: "draft" }), 201);
   return reply({});
@@ -167,7 +177,7 @@ export function installFake(): Fake {
     });
     if (fake.hold !== null) await fake.hold;
     const next = fake.replies.shift();
-    return next === undefined ? writeReply(url.pathname) : reply(next.body, next.status);
+    return next === undefined ? writeReply(url.pathname, fake) : reply(next.body, next.status);
   };
   vi.stubGlobal("fetch", vi.fn(handle));
   return fake;
