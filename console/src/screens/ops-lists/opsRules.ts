@@ -99,7 +99,12 @@ export function phoneText(phone: string): string {
 const REVIEW_KIND: Readonly<Record<string, string>> = {
   in_doubt_create: "Không rõ đã tạo",
   missing_items: "Kiện hoàn thiếu món",
-  partial_delivery: "Giao một phần",
+  partial_reported: "Giao một phần",
+  invalid_edge: "Trạng thái hãng không đi tiếp được",
+  unmapped_status: "Hãng báo trạng thái lạ",
+  cancel_conflict: "Đã yêu cầu hủy nhưng hãng vẫn giao",
+  lost_or_damaged: "Hãng báo mất hoặc hỏng hàng",
+  not_current_moved: "Vận đơn cũ vẫn có hàng đi",
   tracking_conflict: "Mã vận đơn trùng",
   stock_short: "Thiếu tồn khi xuất",
   manual_cancel: "Hủy tay ở hãng",
@@ -118,12 +123,12 @@ export const reviewKindLabel = (kind: string) =>
 export const isCreateDoubt = (kind: string) => kind === "in_doubt_create";
 /** Loại chỉ xử lý được ở đơn (khối Vận chuyển của đơn): màn chỉ có nút mở đơn (orderActionLabel). return_message
  * (Task 630) đóng bằng "Đã nhắn" trên thẻ vận đơn. */
-export const openOrderOnly = (kind: string) => kind === "partial_delivery" || kind === "return_message";
+export const openOrderOnly = (kind: string) => kind === "partial_reported" || kind === "return_message";
 
 /** Chữ của nút mở đơn trên dòng Cần xem loại kind. */
 export function orderActionLabel(kind: string): string {
   switch (kind) {
-    case "partial_delivery":
+    case "partial_reported":
       return "Ghi giao một phần";
     case "return_message":
       return "Mở đơn để nhắn hãng";

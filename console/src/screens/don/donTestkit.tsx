@@ -15,6 +15,7 @@ import type {
   Payment,
   RefundObligation,
   Return,
+  Shipment,
   StaffMember,
   TimelineItem,
   TrafficSource,
@@ -207,6 +208,8 @@ export interface Fake {
   obligations: RefundObligation[] | null;
   /** Tham số truy vấn của mỗi lần đọc nghĩa vụ hoàn. */
   obligationCalls: URLSearchParams[];
+  /** Vận đơn hiện hành của đơn (getShipment); null → 404 (hộp hủy dùng câu chung). */
+  shipment: Shipment | null;
 }
 
 const json = (b: unknown, status = 200) =>
@@ -240,6 +243,7 @@ export function installFake(): Fake {
     payments: [],
     obligations: [],
     obligationCalls: [],
+    shipment: null,
   };
   // Yêu cầu ghi: ghi lại khóa, thân; trả câu trả lời xếp sẵn hoặc đối tượng hiện tại.
   const onWrite = async (req: Request, p: string): Promise<Response> => {
@@ -329,6 +333,8 @@ export function installFake(): Fake {
         const o = fake.orders.get(om[1]);
         return o === undefined ? json(NOT_FOUND, 404) : json(o);
       }
+      if (/^\/api\/v1\/shipments\/[^/]+$/.test(p))
+        return fake.shipment === null ? json(NOT_FOUND, 404) : json(fake.shipment);
       const rm = /^\/api\/v1\/returns\/([^/]+)$/.exec(p);
       if (rm?.[1] !== undefined) {
         const r = fake.returns.get(rm[1]);
