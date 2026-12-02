@@ -47,4 +47,35 @@ describe("trang Bộ component", () => {
     fireEvent.click(screen.getByRole("button", { name: "Hoàn tác" }));
     expect(screen.getByText("Đã hoàn tác")).toBeTruthy();
   });
+
+  it("mẫu Form (Task 634): bấm Lưu khi còn trống báo 'Còn 2 ô cần sửa', không gửi", () => {
+    Element.prototype.scrollIntoView = () => undefined;
+    render(
+      <MemoryRouter>
+        <ComponentGallery />
+        <ToastHost />
+      </MemoryRouter>,
+    );
+    const form = screen.getByRole("form", { name: "Mẫu form thêm nhà cung cấp" });
+    fireEvent.submit(form);
+    expect(screen.getByText("Còn 2 ô cần sửa. Đã cuộn tới ô đầu tiên.")).toBeTruthy();
+    expect(screen.queryByText(/Đã thêm nhà cung cấp/u)).toBeNull();
+  });
+});
+
+describe("trang Bộ component: phần Task 646", () => {
+  it("bấm dòng bảng mẫu mở chi tiết; thanh lọc có ô chọn kỳ; có thanh nhận/hoàn; BulkBar có ⋯ cho điện thoại", () => {
+    render(
+      <MemoryRouter>
+        <ComponentGallery />
+        <ToastHost />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByText("Áo sơ mi lụa cổ đức tay dài"));
+    expect(screen.getByText("Mở AO0456")).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Kỳ" }).closest(".ui-fb-extra")).not.toBeNull();
+    expect(screen.getByText("Nhận 9 · hoàn 2 (18,18%)")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Nhận 21 · hoàn 1 (4,54%)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Thao tác khác cho 2 mẫu" })).toBeTruthy();
+  });
 });

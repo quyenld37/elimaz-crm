@@ -26,6 +26,7 @@ Trả lời từng mục 5.1–5.12 (khớp kiến trúc) và 6.1–6.13 (đúng
 
 - QĐ-645-1: W16 (băng đỏ toàn CRM) và mục menu của W15 (Hãng trên web) / W17 (Cài đặt › Khóa dịch vụ) nằm ở `shell/` và Cài đặt chung = phần của UI-HT (643). Task này chỉ làm phần trong màn (trang Hãng trên web riêng có route; hook + thành phần băng `WebPausedNotice` đặt trong `screens/web-intake` để UI-HT gắn vào Layout). Phương án khác (tự sửa Layout.tsx) bị loại vì trái luật chia tệp.
 - QĐ-645-2: Các câu 'chưa chắc' của mockup làm theo đề xuất: ô Đợt mã giữ như hiện tại; băng W16 chỉ máy tính; xóa banner có Hoàn tác và không hỏi xác nhận.
+- QĐ-645-3 (lượt sửa xung đột với 639, merge ui-2911): `WebCarriers.tsx` giữ cả hai. Từ 645: trang riêng `WebCarriersPage` (W15, hai cột "Hãng khách thấy" / "Khi khách đặt hàng", section `aria-label="Hãng trên website"`). Từ 639: thẻ "Hãng trên website" còn là tab trong Kết nối vận chuyển (G12, `CarrierAccountsPage` gọi `<WebCarriers accounts manage />`); bỏ prop `focus`, `ref`, `useEffect` cuộn, `useId`. Chỗ khác nhau (tiêu đề, bố cục) theo mockup nhom-khuyen-mai-web.html. Test: giữ W15 và G12 (bỏ vế tab ở trang riêng vì trang riêng không có tab). Phương án khác: bỏ trang riêng, chỉ tab (trái mockup W15).
 - Mục ★ cần máy chủ (xóa đợt nháp, xóa mã, đếm thẻ chiến dịch/flash, nhân bản chiến dịch/đợt) không làm.
 
 ## Bằng chứng
@@ -57,4 +58,5 @@ Không tắt (`skip`) test nào. Test bị thay vì mockup đổi hành vi (đã
 ## Reviewer
 
 Kết luận: ĐẠT (lượt 2).
+Lượt giải xung đột 639 (merge ui-2911): ĐẠT. Đọc toàn tệp WebCarriers.tsx, WebCarriers.test.tsx; đọc route.tsx, CarrierAccountsPage.tsx (phần liên quan), diff FulfillmentSettingsPage.tsx. Không phát hiện sai tính đúng; chú thích đầu hai tệp còn câu cũ (không ảnh hưởng).
 Lượt 1 (2 reviewer, đọc toàn tệp: ma-giam-gia CreatePages/route/CouponForm/BatchForm/CouponList/CouponDetail/couponData/couponRules/copyCode; web-campaigns CampaignList/Editor/Dialogs/Rules; flash-sales List/Editor/Live; birthday-gifts BirthdayGifts/SettingsTab/BatchList; web-banners BannerEditor/listEditor; web-carriers WebCarriers/route; web-intake WebIntake; service-keys ServiceKeys; web-looks LookEditor) CẦN SỬA 4 điểm: (1) Kích hoạt… khi form dở → khóa nút khi dirty + test; (2) menu Thêm banner thiếu triggerText → sửa; (3) 409 ở WebIntake/ServiceKeys không refetch → refetch ngay; (4) thiếu ca W16 đang nhận → thêm. Điểm 5 (carriers nhúng WebCarriers) ghi Việc phát hiện thêm. Lượt 2: ĐẠT, không phát hiện. Vitest 9 màn: 34 file / 455 test qua; tsc, eslint sạch; ci-task cổng tĩnh trên GitHub (run 46896610416) xanh.

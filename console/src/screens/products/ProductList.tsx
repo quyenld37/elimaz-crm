@@ -5,8 +5,9 @@
 // realtime tải lại danh sách đang mở.
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import {
+  countProducts,
   deleteProduct,
   getMe,
   getProduct,
@@ -17,6 +18,7 @@ import {
   listWarehouses,
   restoreProduct,
   type ListProductsData,
+  type ProductCounts,
   type ProductListItem,
 } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -24,6 +26,7 @@ import { DeletedItemsTable, useSoftDelete } from "../../app/softDelete";
 import { hasPermission } from "../../app/nav";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import {
+  ActionMenu,
   Button,
   DataTable,
   EmptyState,
@@ -38,6 +41,7 @@ import {
   Tabs,
   type ActionMenuItem,
   type DataColumn,
+  type TabItem,
 } from "../../ui";
 import {
   availableView,
@@ -52,25 +56,47 @@ import {
   readTab,
   readView,
   sizeChips,
-  STATUS_FILTER,
-  STATUSES,
+  QUICK_KEYS,
+  QUICK_LABEL,
+  STOCK_QUICK,
   warehouseOptions,
   writeFilters,
   type Filters,
   type ListTab,
   type ListView,
+  type QuickKey,
 } from "./productRules";
 import { ProductsExportButton } from "../reports/ProductsExportButton";
+import { useReportAccess } from "../reports/reportAccess";
 import "./products.css";
 
 export const TEXT_EMPTY_SHOP = "Chưa có mẫu nào";
 export const TEXT_DELETED_EMPTY = "Chưa có mẫu nào bị xóa";
 const PAGE_SIZE = 50;
 const NEW_PRODUCT = "/san-pham/moi";
+const productPath = (id: string) => `/san-pham/${encodeURIComponent(id)}`;
+
+/** Số của một nhãn lọc nhanh; chưa có số (đang tải, lỗi) thì không vẽ số. */
+function quickCount(k: QuickKey, c: ProductCounts | undefined): { count?: number } {
+  if (c === undefined) return {};
+  const n: Record<QuickKey, number | undefined> = {
+    "": c.total,
+    active: c.active,
+    draft: c.draft,
+    discontinued: c.discontinued,
+    low: c.stock?.lowStock,
+    out: c.stock?.outOfStock,
+    shortage: c.stock?.shortage,
+    noimage: c.missingImage,
+  };
+  const v = n[k];
+  return v === undefined ? {} : { count: v };
+}
 const IMPORT_EXCEL = "/nhap-excel";
 const PERM_MANAGE = "catalog.manage";
 /** Chiều rộng ảnh (px) lấy cho ô lưới ảnh. */
 const GRID_IMAGE = 480;
+const EXPORT_LABEL = "Xuất danh sách sản phẩm";
 
 type ListQuery = NonNullable<ListProductsData["query"]>;
 
@@ -78,12 +104,27 @@ function listQuery(f: Filters): ListQuery {
   const q: ListQuery = { limit: PAGE_SIZE };
   const text = f.q.trim();
   if (text !== "") q.q = text;
-  if (f.status !== "") q.status = [f.status];
+  switch (f.quick) {
+    case "":
+      break;
+    case "noimage":
+      q.missingImage = true;
+      break;
+    case "low":
+    case "out":
+    case "shortage":
+      q.stock = f.quick;
+      break;
+    default:
+      q.status = [f.quick];
+  }
   if (f.categoryId !== "") q.categoryId = f.categoryId;
   if (f.tagId !== "") q.tagId = f.tagId;
   if (f.warehouseId !== "") q.warehouseId = f.warehouseId;
   return q;
 }
+
+const EXPORT_SLOT_ID = "product-export-slot";
 
 export function ProductList() {
   const qc = useQueryClient();
@@ -128,6 +169,12 @@ export function ProductList() {
   const [searchKey, setSearchKey] = useState(0);
 
   const query = listQuery(filters);
+  const counts = useQuery({
+    queryKey: queryKey(TOPICS.product, "counts", filters.warehouseId),
+    queryFn: () =>
+      unwrap(countProducts({ query: filters.warehouseId === "" ? {} : { warehouseId: filters.warehouseId } })),
+    enabled: warehousesSettled,
+  });
   const list = useInfiniteQuery({
     queryKey: queryKey(TOPICS.product, "list", query),
     enabled: warehousesSettled && tab === "list",
@@ -141,7 +188,6 @@ export function ProductList() {
   const deleted = useQuery({
     queryKey: queryKey(TOPICS.product, "deleted"),
     queryFn: () => unwrap(listDeletedProducts()),
-    enabled: tab === "deleted",
   });
   const showAvailable = filters.warehouseId !== "";
   const filtered = hasFilters(filters);
@@ -163,33 +209,51 @@ export function ProductList() {
     restoredText: (d) => `Đã khôi phục "${d.name}"`,
   });
   const busy = soft.pending;
-  const rowActions = canManage
-    ? (p: ProductListItem): ActionMenuItem[] => [{ label: "Xóa", danger: true, onSelect: () => void soft.remove(p) }]
-    : undefined;
+  const navigate = useNavigate();
+  const rowActions = (p: ProductListItem): ActionMenuItem[] => [
+    { label: "Mở mẫu", onSelect: () => void navigate(productPath(p.id)) },
+    ...(canManage ? [{ label: "Xóa…", danger: true, onSelect: () => void soft.remove(p) }] : []),
+  ];
+  // S2: "Xuất danh sách sản phẩm" nằm trong nút ⋯ đầu trang. Hộp xuất do màn Báo cáo dựng (ProductsExportButton, không
+  // thuộc thư mục này): giữ nút của nó ẩn và bấm hộ khi chọn mục.
+  const report = useReportAccess();
+  const headerMenu: ActionMenuItem[] =
+    report.canExport && report.inventoryAll
+      ? [
+          {
+            label: `${EXPORT_LABEL}…`,
+            onSelect: () => {
+              document.getElementById(EXPORT_SLOT_ID)?.querySelector("button")?.click();
+            },
+          },
+        ]
+      : [];
 
   const clearFilters = () => {
     setSearchKey((k) => k + 1);
-    setFilters({ q: "", status: "", categoryId: "", tagId: "", warehouseId: filters.warehouseId });
+    setFilters({ q: "", quick: "", categoryId: "", tagId: "", warehouseId: filters.warehouseId });
   };
   const chips = [
-    ...(filters.status !== "" ? [{ key: "status", label: `Trạng thái: ${STATUS_FILTER[filters.status]}` }] : []),
     ...(filters.categoryId !== ""
       ? [{ key: "category", label: `Danh mục: ${names.category.get(filters.categoryId) ?? "đã chọn"}` }]
       : []),
     ...(filters.tagId !== "" ? [{ key: "tag", label: `Nhãn: ${names.tag.get(filters.tagId) ?? "đã chọn"}` }] : []),
   ];
   const removeChip = (key: string) => {
-    if (key === "status") setFilters({ ...filters, status: "" });
     if (key === "category") setFilters({ ...filters, categoryId: "" });
     if (key === "tag") setFilters({ ...filters, tagId: "" });
   };
 
   const columns = productColumns(showAvailable);
+  const quickTabs: TabItem[] = QUICK_KEYS.filter((k) => filters.warehouseId !== "" || !STOCK_QUICK.includes(k)).map(
+    (k) => ({ key: k, label: QUICK_LABEL[k], ...quickCount(k, counts.data) }),
+  );
   const empty = {
     title: TEXT_EMPTY_SHOP,
     text: "Thêm từng mẫu, hoặc nhập nhiều mẫu một lần bằng tệp Excel theo mẫu của CRM.",
-    action: { label: "Thêm mẫu", to: NEW_PRODUCT },
-    secondary: { label: "Nhập Excel", to: IMPORT_EXCEL },
+    ...(canManage
+      ? { action: { label: "Thêm mẫu", to: NEW_PRODUCT }, secondary: { label: "Nhập Excel", to: IMPORT_EXCEL } }
+      : {}),
   };
   const summary = filterSummary(filters, names);
 
@@ -199,14 +263,19 @@ export function ProductList() {
         title="Sản phẩm"
         actions={
           <>
-            <Button to={IMPORT_EXCEL}>Nhập Excel</Button>
-            <ProductsExportButton />
-            <Button variant="primary" to={NEW_PRODUCT}>
-              Thêm mẫu
-            </Button>
+            {headerMenu.length > 0 && <ActionMenu label="Thao tác khác" items={headerMenu} />}
+            {canManage && <Button to={IMPORT_EXCEL}>Nhập Excel</Button>}
+            {canManage && (
+              <Button variant="primary" to={NEW_PRODUCT}>
+                Thêm mẫu
+              </Button>
+            )}
           </>
         }
       />
+      <span hidden id={EXPORT_SLOT_ID}>
+        <ProductsExportButton />
+      </span>
       <Tabs
         label="Nhóm sản phẩm"
         value={tab}
@@ -214,8 +283,8 @@ export function ProductList() {
           setUrl(filters, { view, tab: k === "deleted" ? "deleted" : "list" });
         }}
         tabs={[
-          { key: "list", label: "Sản phẩm" },
-          { key: "deleted", label: "Đã xóa" },
+          { key: "list", label: "Sản phẩm", ...(counts.data === undefined ? {} : { count: counts.data.total }) },
+          { key: "deleted", label: "Đã xóa", ...(deleted.data === undefined ? {} : { count: deleted.data.length }) },
         ]}
       />
 
@@ -235,6 +304,24 @@ export function ProductList() {
             onRemoveChip={removeChip}
             onClearAll={clearFilters}
           />
+          <div className="pl-quick">
+            <Tabs
+              label="Lọc nhanh"
+              value={filters.quick}
+              onChange={(k) => {
+                setFilters({ ...filters, quick: QUICK_KEYS.find((q) => q === k) ?? "" });
+              }}
+              tabs={quickTabs}
+            />
+          </div>
+          {counts.isError && (
+            <p className="xs muted">
+              Chưa có số đếm của các nhãn lọc.{" "}
+              <Button size="sm" variant="text" onClick={() => void counts.refetch()}>
+                Thử lại
+              </Button>
+            </p>
+          )}
           <div className="pl-bar">
             {warehouses.length > 0 && (
               <Select
@@ -246,15 +333,6 @@ export function ProductList() {
                 }}
               />
             )}
-            <Select
-              label="Trạng thái"
-              value={filters.status}
-              placeholder="Mọi trạng thái"
-              options={STATUSES.map((s) => ({ value: s, label: STATUS_FILTER[s] }))}
-              onChange={(v) => {
-                setFilters({ ...filters, status: STATUSES.find((s) => s === v) ?? "" });
-              }}
-            />
             <Select
               label="Danh mục"
               value={filters.categoryId}
@@ -333,7 +411,7 @@ export function ProductList() {
               hasMore={list.hasNextPage}
               loadingMore={list.isFetchingNextPage}
               onMore={() => void list.fetchNextPage()}
-              canDelete={canManage}
+              rowActions={rowActions}
             />
           )}
         </>
@@ -349,7 +427,7 @@ export function ProductList() {
               <span className="p-cell">
                 <span className="grow">
                   <span className="code">{d.code ?? ""}</span>
-                  <span className="clamp2">{d.name}</span>
+                  <span className="p-name">{d.name}</span>
                 </span>
               </span>
             ),
@@ -366,29 +444,29 @@ export function ProductList() {
   );
 }
 
+const STATUS_TEXT = { active: "Đang bán", draft: "Nháp · ẩn với khách", discontinued: "Ngừng bán" } as const;
+
 function productColumns(showAvailable: boolean): DataColumn<ProductListItem>[] {
   return [
     {
       key: "name",
       header: "Mẫu",
       cell: (p) => (
-        <Link className="p-cell" to={`/san-pham/${encodeURIComponent(p.id)}`}>
+        <Link className="p-cell" to={productPath(p.id)}>
           <Thumb p={p} />
           <span className="grow">
-            <span className="code">{p.code}</span>
-            <span className="clamp2">{p.name}</span>
-            {p.status !== "active" && (
-              <StatusChip tone="off">{p.status === "draft" ? "Đang nhập · ẩn với khách" : "Ngừng bán"}</StatusChip>
-            )}
+            <span className="p-meta-line">
+              <span className="code">{p.code}</span>
+              <span className="muted">
+                {p.categoryPath.length > 0 ? p.categoryPath.join(" › ") : "Chưa có danh mục"}
+              </span>
+              {p.colorCount !== undefined && p.colorCount > 0 && <span className="muted">{p.colorCount} màu</span>}
+              {p.status !== "active" && <StatusChip tone="off">{STATUS_TEXT[p.status]}</StatusChip>}
+            </span>
+            <span className="p-name">{p.name}</span>
           </span>
         </Link>
       ),
-    },
-    {
-      key: "category",
-      header: "Danh mục",
-      cell: (p) =>
-        p.categoryPath.length > 0 ? p.categoryPath.join(" > ") : <span className="muted">Chưa có danh mục</span>,
     },
     {
       key: "price",
@@ -433,7 +511,6 @@ function SizeCell({ p }: { p: ProductListItem }) {
           {c.text}
         </span>
       ))}
-      {p.colorCount !== undefined && p.colorCount > 0 && <span className="xs muted">{p.colorCount} màu</span>}
     </span>
   );
 }
@@ -470,11 +547,11 @@ interface ProductGridProps {
   hasMore: boolean;
   loadingMore: boolean;
   onMore: () => void;
-  canDelete: boolean;
+  rowActions: (p: ProductListItem) => ActionMenuItem[];
 }
 
 /** Lưới ảnh (HV17): ảnh to như trang web để soát ảnh; bấm vào ô mở trang sửa mẫu. */
-function ProductGrid({ items, showAvailable, hasMore, loadingMore, onMore, canDelete }: ProductGridProps) {
+function ProductGrid({ items, showAvailable, hasMore, loadingMore, onMore, rowActions }: ProductGridProps) {
   return (
     <>
       <ul className="pl-grid" aria-label="Sản phẩm dạng lưới ảnh">
@@ -483,14 +560,14 @@ function ProductGrid({ items, showAvailable, hasMore, loadingMore, onMore, canDe
           const a = showAvailable ? availableView(p) : null;
           return (
             <li key={p.id} className="pl-card">
-              <Link to={`/san-pham/${encodeURIComponent(p.id)}`}>
+              <Link to={productPath(p.id)}>
                 {c.kind === "lost" ? (
                   <ProductThumb lost alt={p.name} />
                 ) : (
                   <ProductThumb src={coverUrl(p.cover, GRID_IMAGE)} alt={p.name} />
                 )}
                 <span className="code">{p.code}</span>
-                <span className="clamp2">{p.name}</span>
+                <span className="p-name">{p.name}</span>
                 <span className="num">{p.minPrice !== undefined ? priceText(p) : "—"}</span>
                 {a !== null && (
                   <span className={a.tone === "short" ? "xs err-text" : "xs muted"}>
@@ -498,15 +575,15 @@ function ProductGrid({ items, showAvailable, hasMore, loadingMore, onMore, canDe
                     {a.note !== undefined ? ` · ${a.note}` : ""}
                   </span>
                 )}
-                {p.status !== "active" && (
-                  <StatusChip tone="off">{p.status === "draft" ? "Đang nhập · ẩn với khách" : "Ngừng bán"}</StatusChip>
-                )}
+                {p.status !== "active" && <StatusChip tone="off">{STATUS_TEXT[p.status]}</StatusChip>}
               </Link>
+              <span className="pl-card-menu">
+                <ActionMenu label={`Thao tác với mẫu ${p.code}`} items={rowActions(p)} />
+              </span>
             </li>
           );
         })}
       </ul>
-      {canDelete && <p className="xs muted">Muốn xóa mẫu: chuyển sang Bảng, mở ⋯ ở dòng của mẫu.</p>}
       <div className="pl-more">
         <span>
           {hasMore ? `Đang xem ${String(items.length)} mẫu, còn nữa` : `Đã xem hết ${String(items.length)} mẫu`}

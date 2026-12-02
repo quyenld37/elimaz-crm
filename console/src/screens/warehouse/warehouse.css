@@ -138,3 +138,10 @@
 .money {
   white-space: nowrap;
 }
+.q3-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px;
+  align-items: center;
+  min-width: 0;
+}

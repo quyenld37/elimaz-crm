@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/promotion/internal/store"
@@ -25,6 +26,8 @@ import (
 const (
 	signalTopic = "promotion.coupon"
 	permRead    = "promotion.read"
+
+	foreignKeyViolation = "23503" // SQLSTATE: quà sinh nhật đang trỏ tới mã khi xóa
 )
 
 // maxMoney: trần tiền của hợp đồng API và CHECK của bảng (2^53 − 1).
@@ -284,6 +287,47 @@ func (w Writer) UpdateCoupon(ctx context.Context, tx pgx.Tx, a Actor, id uuid.UU
 	}
 	ch := CouponChange{Before: before, After: couponFrom(store.CouponByCodeRow(updated))}
 	return ch, w.signal(ctx, tx, a.TenantID, "coupon", id)
+}
+
+// DeleteCoupon xóa mã id chưa ai dùng (Task 637): khóa dòng mã (ADR-46 nhóm 10, trước mọi bảng lượt), mã có lượt dùng
+// (used_count > 0, dòng lượt của đơn kể cả released, dòng lượt của khách), đã trao cho khách (given_at) hay còn được cài
+// đặt quà sinh nhật dùng → ErrCouponLockedAfterUse, không xóa gì. Không có → ErrNotFound. Trả mã trước khi xóa cho audit.
+func (w Writer) DeleteCoupon(ctx context.Context, tx pgx.Tx, a Actor, id uuid.UUID) (Coupon, error) {
+	q := store.New(tx)
+	row, err := q.CouponByIDForUpdate(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Coupon{}, ErrNotFound
+	}
+	if err != nil {
+		return Coupon{}, fmt.Errorf("khóa mã giảm giá: %w", err)
+	}
+	before := couponFrom(store.CouponByCodeRow(row))
+	if before.UsedCount > 0 || before.GivenAt != nil {
+		return Coupon{}, ErrCouponLockedAfterUse
+	}
+	redeemed, err := q.HasRedemptions(ctx, id)
+	if err != nil {
+		return Coupon{}, fmt.Errorf("đọc lượt dùng của mã: %w", err)
+	}
+	if !redeemed {
+		if redeemed, err = q.CouponHasCustomerUses(ctx, id); err != nil {
+			return Coupon{}, fmt.Errorf("đọc lượt dùng của khách: %w", err)
+		}
+	}
+	if redeemed {
+		return Coupon{}, ErrCouponLockedAfterUse
+	}
+	n, err := q.DeleteCoupon(ctx, id)
+	if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == foreignKeyViolation {
+		return Coupon{}, ErrCouponLockedAfterUse // quà sinh nhật đang trỏ tới mã
+	}
+	if err != nil {
+		return Coupon{}, fmt.Errorf("xóa mã giảm giá: %w", err)
+	}
+	if n != 1 {
+		return Coupon{}, ErrCouponLockedAfterUse // không xảy ra khi giữ khóa dòng
+	}
+	return before, w.signal(ctx, tx, a.TenantID, "coupon", id)
 }
 
 // applyPatch trả c sau khi áp p (không kiểm).

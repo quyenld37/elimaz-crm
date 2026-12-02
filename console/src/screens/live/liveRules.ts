@@ -34,6 +34,18 @@ export function unseenCount(total: number, baseline: number, lastVisible: number
   return Math.max(0, total - Math.max(baseline, lastVisible + 1));
 }
 
+/** Số comment gửi trong windowMs gần nhất tính từ nowMs (màn tự đếm từ comment đã tải, không cần máy chủ). */
+export function recentCount(items: readonly Pick<LiveComment, "sentAt">[], nowMs: number, windowMs: number): number {
+  return items.filter((c) => Date.parse(c.sentAt) >= nowMs - windowMs).length;
+}
+
+/** Comment có SĐT chưa lên đơn ngay sau comment đang mở (L5); không có hoặc không thấy comment đang mở thì null. */
+export function nextUnhandled(items: readonly LiveComment[], currentId: string): LiveComment | null {
+  const at = items.findIndex((c) => c.messageId === currentId);
+  if (at < 0) return null;
+  return items.slice(at + 1).find((c) => c.hasPhone && c.claim === undefined) ?? null;
+}
+
 const CLOCK = new Intl.DateTimeFormat("en-GB", {
   timeZone: VN_TIME_ZONE,
   hour: "2-digit",

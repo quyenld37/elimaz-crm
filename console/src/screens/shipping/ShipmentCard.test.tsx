@@ -20,7 +20,10 @@ import {
   confirmedOrder,
   grantsAt,
   installFake,
+  isOff,
+  moreItem,
   openAddressDialog,
+  pickMore,
   renderPanel,
   shipment,
   type Fake,
@@ -93,17 +96,20 @@ describe("Thẻ vận đơn đã gửi (trạng thái D, E)", () => {
     expect(p.textContent).toContain(
       "Cập nhật lần cuối lúc 14:20 22/11 (hãng) · CRM hỏi lúc 14:21 · lần hỏi gần nhất lỗi: hãng không trả lời",
     );
-    for (const name of ["Đồng bộ lại", "Đổi địa chỉ", "Hủy / đổi hãng"]) {
-      expect(within(p).getByRole("button", { name })).toBeTruthy();
+    // D10: chỉ "Đồng bộ lại" đứng ngoài; In nhãn, Đổi địa chỉ, Hủy / đổi hãng nằm trong "Thêm ▾".
+    expect(within(p).getByRole("button", { name: "Đồng bộ lại" })).toBeTruthy();
+    for (const name of ["Đổi địa chỉ", "Hủy / đổi hãng", "In nhãn"]) {
+      expect(within(p).queryByRole("button", { name })).toBeNull();
     }
-    // Nút thứ tư: "In nhãn" sang màn Đóng gói (in theo lô), cần fulfillment.print.
-    expect(within(p).getByRole("link", { name: "In nhãn" }).getAttribute("href")).toBe("/warehouse/pack");
+    await moreItem(p, "Đổi địa chỉ");
+    for (const name of ["In nhãn", "Đổi địa chỉ", "Hủy / đổi hãng"]) {
+      expect(screen.getByRole("menuitem", { name: new RegExp(`^${name}`) })).toBeTruthy();
+    }
     expect(p.textContent).toContain("32.000 ₫");
     expect(p.textContent).toContain("900 g");
     expect(p.textContent).toContain("1.960.000 ₫");
     // Đã lấy hàng: không hủy được, có lý do mờ (VC12 đường 409 shipment_not_cancellable của máy chủ).
-    const cancel = within(p).getByRole("button", { name: "Hủy / đổi hãng" });
-    expect((cancel as HTMLButtonElement).disabled).toBe(true);
+    expect(isOff(screen.getByRole("menuitem", { name: /^Hủy \/ đổi hãng/ }))).toBe(true);
     expect(p.textContent).toContain("Hãng đã lấy hàng: không hủy được");
   });
 
@@ -112,7 +118,8 @@ describe("Thẻ vận đơn đã gửi (trạng thái D, E)", () => {
     fake.grants = grantsAt(WH, ...ALL.filter((x) => x !== "fulfillment.print"));
     renderPanel(o);
     expect(await within(panel()).findByRole("button", { name: "Đồng bộ lại" })).toBeTruthy();
-    expect(within(panel()).queryByRole("link", { name: "In nhãn" })).toBeNull();
+    await moreItem(panel(), "Đổi địa chỉ");
+    expect(screen.queryByRole("menuitem", { name: /^In nhãn/ })).toBeNull();
   });
 
   it("chưa có tin nào của hãng: nói rõ, không ghi giờ giả", async () => {
@@ -157,7 +164,7 @@ describe("Thẻ vận đơn đã gửi (trạng thái D, E)", () => {
     renderPanel(sent({ status: "cancel_requested", label: "Đang yêu cầu hủy" }, "cancel_requested"));
     expect(await within(panel()).findByText("Đang chờ hãng xác nhận hủy — hàng chưa được trả về kho.")).toBeTruthy();
     expect(panel().textContent).toContain("đơn hủy hẳn");
-    expect(within(panel()).getByRole<HTMLButtonElement>("button", { name: "Hủy / đổi hãng" }).disabled).toBe(true);
+    expect(isOff(await moreItem(panel(), "Hủy / đổi hãng"))).toBe(true);
     expect(within(panel()).getByText("Đang chờ hãng trả lời yêu cầu hủy")).toBeTruthy();
   });
 
@@ -165,15 +172,17 @@ describe("Thẻ vận đơn đã gửi (trạng thái D, E)", () => {
     renderPanel(sent({ status: "delivered", label: "Thành công" }));
     expect(await within(panel()).findByText("Thành công")).toBeTruthy();
     expect(within(panel()).queryByRole("button", { name: "Đồng bộ lại" })).toBeNull();
-    expect(within(panel()).queryByRole("button", { name: "Hủy / đổi hãng" })).toBeNull();
-    expect(within(panel()).queryByRole("button", { name: "Đổi địa chỉ" })).toBeNull();
+    // Đã giao: "Thêm ▾" chỉ còn Đảo "Thành công" (D10).
+    await moreItem(panel(), 'Đảo "Thành công"');
+    expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+    expect(screen.queryByRole("menuitem", { name: /Hủy \/ đổi hãng|Đổi địa chỉ/ })).toBeNull();
   });
 });
 
 describe("Hủy / đổi hãng (VC11, TD03, HV12)", () => {
   const openDialog = async () => {
     renderPanel(sent({ status: "awaiting_pickup", label: "Chờ thu gom" }));
-    fireEvent.click(await within(panel()).findByRole("button", { name: "Hủy / đổi hãng" }));
+    await pickMore(panel(), "Hủy / đổi hãng");
     return screen.getByRole("dialog", { name: "Hủy vận đơn 1234567890123" });
   };
 
@@ -217,7 +226,7 @@ describe("Hủy / đổi hãng (VC11, TD03, HV12)", () => {
       shipment({ status: "awaiting_pickup", createState: "created", trackingCode: "1234567890123" }),
     );
     renderPanel(o);
-    fireEvent.click(await within(panel()).findByRole("button", { name: "Hủy / đổi hãng" }));
+    await pickMore(panel(), "Hủy / đổi hãng");
     const d = screen.getByRole("dialog");
     expect(within(d).getByRole<HTMLInputElement>("radio", { name: "Hủy đơn (khách không lấy nữa)" }).disabled).toBe(
       true,
@@ -272,7 +281,7 @@ describe("Khách hủy — yêu cầu hoàn (Task 622, CS-30/11-1 mục h)", () 
   it("máy chủ báo returnRequestable: bấm → hộp xác nhận → POST requestShipmentReturn có khóa chống trùng", async () => {
     fake.replies.push({ status: 200, body: shipment({ status: "shipping", returnRequest: "pending" }) });
     renderPanel(sent({ returnRequestable: true }));
-    fireEvent.click(await within(panel()).findByRole("button", { name: BTN }));
+    await pickMore(panel(), BTN);
     const d = screen.getByRole("dialog", { name: "Khách hủy — yêu cầu hoàn 1234567890123" });
     expect(d.textContent).toContain("đơn chỉ đóng khi hàng về kho");
     expect(within(d).queryByLabelText("Lý do khách hủy")).toBeNull(); // 1.12 không gửi lý do cho hãng
@@ -291,15 +300,15 @@ describe("Khách hủy — yêu cầu hoàn (Task 622, CS-30/11-1 mục h)", () 
   it("không returnRequestable (chờ thu gom, hãng không hoàn qua API, đã có yêu cầu): không có nút", async () => {
     renderPanel(sent({ returnRequestable: false }));
     await within(panel()).findByText("1234567890123");
-    expect(within(panel()).queryByRole("button", { name: BTN })).toBeNull();
+    await moreItem(panel(), "Hủy / đổi hãng");
+    expect(screen.queryByRole("menuitem", { name: new RegExp(`^${BTN}`) })).toBeNull();
   });
 
   it("thiếu fulfillment.cancel ở kho: nút mờ kèm lý do", async () => {
     const o = sent({ returnRequestable: true });
     fake.grants = grantsAt(WH, ...SENDER, "fulfillment.print");
     renderPanel(o);
-    const b = await within(panel()).findByRole("button", { name: BTN });
-    expect((b as HTMLButtonElement).disabled).toBe(true);
+    expect(isOff(await moreItem(panel(), BTN))).toBe(true);
     expect(panel().textContent).toContain("Bạn không có quyền hủy vận đơn ở kho của đơn này");
   });
 
@@ -322,7 +331,7 @@ describe("SPX khách hủy khi hàng đang đi: nhắn nhóm hãng (Task 630)", 
   it("returnByMessage: hộp xác nhận nói nhắn nhóm (không nói phí hoàn), gửi lý do đã bỏ khoảng trắng", async () => {
     fake.replies.push({ status: 200, body: shipment({ ...SPX, status: "shipping", returnMessage: "to_message" }) });
     renderPanel(sent({ ...SPX, returnRequestable: true, returnByMessage: true }));
-    fireEvent.click(await within(panel()).findByRole("button", { name: "Khách hủy — yêu cầu hoàn" }));
+    await pickMore(panel(), "Khách hủy — yêu cầu hoàn");
     const d = screen.getByRole("dialog", { name: "Khách hủy — yêu cầu hoàn SPXVN0123456789" });
     expect(d.textContent).toContain("SPX không nhận yêu cầu hoàn qua API");
     expect(d.textContent).not.toContain("Hãng có thể tính phí hoàn");
@@ -451,7 +460,7 @@ describe("Đổi địa chỉ sau khi gửi (DH15, HV13)", () => {
     expect(box.textContent).toContain('Gọi hãng đổi địa chỉ, sau đó bấm "Hãng đã nhận".');
     expect(box.textContent).toContain("Địa chỉ trên đơn vẫn là địa chỉ cũ tới khi bấm.");
     // Yêu cầu đang mở: không gửi yêu cầu thứ hai.
-    expect(within(panel()).getByRole<HTMLButtonElement>("button", { name: "Đổi địa chỉ" }).disabled).toBe(true);
+    expect(isOff(await moreItem(panel(), "Đổi địa chỉ"))).toBe(true);
   });
 
   it("tải lại trang: yêu cầu đang mở đọc từ máy chủ; 'Hãng đã nhận' gửi confirmed rồi đọc lại đơn", async () => {

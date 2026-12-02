@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { getSalesCarriersReport, type SalesCarrierRow, type SalesCarriersReport } from "../../api";
 import { DataTable, type DataColumn } from "../../ui";
 import { unwrap } from "../../app/errors";
+import { CalcNote } from "./CalcNote";
 import { MoneyCell } from "./CellNumber";
 import { PeriodReportFrame, ReportEmpty, ReportMeta } from "./ReportBlocks";
 import { count, periodText, rate } from "./format";
@@ -129,12 +130,14 @@ export function CarriersReport() {
           ) : (
             <CarrierTable d={data} period={period} />
           )}
-          <p className="xs muted">
-            &quot;Vận đơn tạo&quot; = vận đơn tạo trong kỳ, trừ vận đơn đã hủy (= đang đi + đang hoàn + giao thất bại +
-            thành công + hoàn). &quot;Giao thất bại chờ xử lý&quot; = hãng báo giao không được, shop chưa chọn giao lại
-            hay hoàn. Tỷ lệ thành công = thành công ÷ (thành công + hoàn); vận đơn đang đi không tính. Phí TB = tổng phí
-            ÷ vận đơn chưa hủy. Bấm tên hãng mở Báo cáo đơn nhóm theo Hãng, lọc đúng hãng đó.
-          </p>
+          <CalcNote>
+            <p className="xs muted">
+              &quot;Vận đơn tạo&quot; = vận đơn tạo trong kỳ, trừ vận đơn đã hủy (= đang đi + đang hoàn + giao thất bại
+              + thành công + hoàn). &quot;Giao thất bại chờ xử lý&quot; = hãng báo giao không được, shop chưa chọn giao
+              lại hay hoàn. Tỷ lệ thành công = thành công ÷ (thành công + hoàn); vận đơn đang đi không tính. Phí TB =
+              tổng phí ÷ vận đơn chưa hủy. Bấm tên hãng mở Báo cáo đơn nhóm theo Hãng, lọc đúng hãng đó.
+            </p>
+          </CalcNote>
         </>
       )}
     </PeriodReportFrame>

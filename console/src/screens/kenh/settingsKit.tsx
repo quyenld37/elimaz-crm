@@ -17,14 +17,39 @@ export const TEXT_NO_EDIT = "Chưa có quyền sửa.";
 
 interface DirtyApi {
   set(id: string, title: string, dirty: boolean): void;
+  /** Đi tới đường dẫn khác: còn khối chưa lưu thì hỏi "Bỏ thay đổi?" trước (đổi Page, đổi thẻ bằng nút). */
+  go(to: string): void;
 }
 const DirtyContext = createContext<DirtyApi | null>(null);
+const DirtyTitlesContext = createContext<ReadonlySet<string>>(new Set());
+
+/** Tên các khối đang có thay đổi chưa lưu (danh sách khối hiện chấm "Chưa lưu"). */
+export function useDirtyTitles(): ReadonlySet<string> {
+  return use(DirtyTitlesContext);
+}
+
+/** Chuyển trang có hỏi khi còn khối chưa lưu (ngoài DirtyGuard thì chuyển thẳng). */
+export function useGuardedNavigate(): (to: string) => void {
+  const api = use(DirtyContext);
+  const navigate = useNavigate();
+  return (to) => {
+    if (api === null) void navigate(to);
+    else api.go(to);
+  };
+}
 
 /** Bọc trang cài đặt: nhớ khối nào chưa lưu và hỏi lại khi rời trang. */
 export function DirtyGuard({ children }: { children: ReactNode }) {
   const [dirty, setDirty] = useState<ReadonlyMap<string, string>>(new Map());
+  const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const anyRef = useRef(false);
   const api = useMemo<DirtyApi>(
     () => ({
+      go(to) {
+        if (anyRef.current) setLeaveTo(to);
+        else void navigate(to);
+      },
       set(id, title, d) {
         setDirty((m) => {
           if (d === m.has(id) && (!d || m.get(id) === title)) return m;
@@ -35,12 +60,10 @@ export function DirtyGuard({ children }: { children: ReactNode }) {
         });
       },
     }),
-    [],
+    [navigate],
   );
-  const [leaveTo, setLeaveTo] = useState<string | null>(null);
-  const navigate = useNavigate();
   const any = dirty.size > 0;
-  const anyRef = useRef(any);
+  const dirtyTitles = useMemo(() => new Set(dirty.values()), [dirty]);
   useEffect(() => {
     anyRef.current = any;
   });
@@ -72,7 +95,7 @@ export function DirtyGuard({ children }: { children: ReactNode }) {
 
   return (
     <DirtyContext value={api}>
-      {children}
+      <DirtyTitlesContext value={dirtyTitles}>{children}</DirtyTitlesContext>
       {leaveTo !== null && (
         <Dialog
           open

@@ -96,3 +96,29 @@ export function allClear(h: PlatformHealth): boolean {
     h.errors.length === 0
   );
 }
+
+export interface AlertGroup {
+  key: string;
+  /** Số lần gửi trong 24 giờ. */
+  times: number;
+  /** Gấp nếu có ít nhất một lần gấp. */
+  severity: AlertSummary["severity"];
+  /** Lần gửi mới nhất (ISO). */
+  lastAt: string;
+}
+
+/** H7: cảnh báo cùng tên gộp một dòng có số lần; dòng mới nhất lên đầu. */
+export function groupAlerts(alerts: readonly AlertSummary[]): AlertGroup[] {
+  const by = new Map<string, AlertGroup>();
+  for (const a of alerts) {
+    const g = by.get(a.key);
+    if (g === undefined) {
+      by.set(a.key, { key: a.key, times: 1, severity: a.severity, lastAt: a.sentAt });
+      continue;
+    }
+    g.times += 1;
+    if (a.severity === "urgent") g.severity = "urgent";
+    if (new Date(a.sentAt) > new Date(g.lastAt)) g.lastAt = a.sentAt;
+  }
+  return [...by.values()].sort((x, y) => new Date(y.lastAt).getTime() - new Date(x.lastAt).getTime());
+}

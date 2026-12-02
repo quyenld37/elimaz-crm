@@ -17,15 +17,20 @@ import (
 	"elimaz.com.vn/crm/internal/modules/order"
 )
 
+// auditFilterOf dựng bộ lọc nhật ký từ tham số truy vấn chung của listAuditLogs và countAuditLogs.
+func auditFilterOf(action, actorID, entityType, entityID gen.OptString, from, to gen.OptDateTime) identity.AuditFilter {
+	return identity.AuditFilter{
+		Action: action.Or(""), ActorID: actorID.Or(""), EntityType: entityType.Or(""), EntityID: entityID.Or(""),
+		From: from.Or(time.Time{}), To: to.Or(time.Time{}),
+	}
+}
+
 // ListAuditLogs (GET /api/v1/identity/audit-logs, quyền audit.read; kế hoạch M5, Task 457): một trang nhật ký thao tác,
 // mới nhất trước. Con trỏ hỏng, bộ lọc sai → 400 (identity.ErrInvalidInput). Không trả giá trị trước/sau, IP.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ListAuditLogs(ctx context.Context, params gen.ListAuditLogsParams) (gen.ListAuditLogsRes, error) {
-	f := identity.AuditFilter{
-		Action: params.Action.Or(""), ActorID: params.ActorId.Or(""), EntityType: params.EntityType.Or(""),
-		EntityID: params.EntityId.Or(""), From: params.From.Or(time.Time{}), To: params.To.Or(time.Time{}),
-	}
+	f := auditFilterOf(params.Action, params.ActorId, params.EntityType, params.EntityId, params.From, params.To)
 	if s, ok := params.Cursor.Get(); ok {
 		c, err := identity.ParseAuditCursor(s)
 		if err != nil {
@@ -59,6 +64,22 @@ func (h *handler) ListAuditLogs(ctx context.Context, params gen.ListAuditLogsPar
 		return nil, fmt.Errorf("nhật ký thao tác: %w", err)
 	}
 	return out, nil
+}
+
+// CountAuditLogs (GET /api/v1/identity/audit-logs/count, quyền audit.read; Task 637): tổng số dòng nhật ký khớp cùng bộ
+// lọc với listAuditLogs.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) CountAuditLogs(ctx context.Context, params gen.CountAuditLogsParams) (gen.CountAuditLogsRes, error) {
+	f := auditFilterOf(params.Action, params.ActorId, params.EntityType, params.EntityId, params.From, params.To)
+	var n int64
+	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
+		n, err = identity.CountAuditLogs(ctx, tx, f)
+		return err //nolint:wrapcheck // lỗi của identity đã bọc
+	}); err != nil {
+		return nil, fmt.Errorf("đếm nhật ký thao tác: %w", err)
+	}
+	return &gen.AuditLogCount{Total: n}, nil
 }
 
 // ListAuditActors (GET /api/v1/identity/audit-actors, quyền audit.read; Task 488): nhân viên và khóa dịch vụ của shop

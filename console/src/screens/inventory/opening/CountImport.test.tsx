@@ -42,11 +42,11 @@ function queueUpload(importReply: { status: number; body: unknown }) {
   );
 }
 
-function renderIt() {
+function renderIt(onReadingChange?: (reading: boolean) => void) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <CountImport stocktakeId={ST} />
+      <CountImport stocktakeId={ST} {...(onReadingChange === undefined ? {} : { onReadingChange })} />
     </QueryClientProvider>,
   );
 }
@@ -71,6 +71,17 @@ describe("CountImport", () => {
     expect(fake.writes[2]?.body).toEqual({ fileId: FILE, mode: "replace" });
     expect(fake.writes.every((w) => w.key !== null)).toBe(true);
     expect(await screen.findByText(/2\.996 dòng/)).toBeTruthy();
+  });
+
+  it("báo khung cha đang đọc (để chặn đóng khung) rồi báo xong", async () => {
+    queueUpload({ status: 202, body: imp({ status: "queued", appliedRows: 0 }) });
+    fake.imports.set(IMP, imp({}));
+    const seen: boolean[] = [];
+    renderIt((r) => seen.push(r));
+    await pick("dem-khu-B.xlsx");
+    expect(await screen.findByText(/2\.996 dòng/)).toBeTruthy();
+    expect(seen).toContain(true);
+    expect(seen[seen.length - 1]).toBe(false);
   });
 
   it("chọn Cộng thêm → mode add", async () => {
@@ -119,14 +130,14 @@ describe("CountImport", () => {
   it("tệp không phải .xlsx → báo ngay, không gọi máy chủ", async () => {
     renderIt();
     await pick("dem-khu-A.csv");
-    expect(await screen.findByText("Không nhận tệp dem-khu-A.csv.")).toBeTruthy();
+    expect(await screen.findByText(/^dem-khu-A\.csv: /)).toBeTruthy();
     expect(fake.writes).toHaveLength(0);
   });
 
   it("tệp quá 5 MB → báo ngay", async () => {
     renderIt();
     await pick("dem-khu-A.xlsx", 5 * 1024 * 1024 + 1);
-    expect(await screen.findByText("Không nhận tệp dem-khu-A.xlsx.")).toBeTruthy();
+    expect(await screen.findByText(/^dem-khu-A\.xlsx: /)).toBeTruthy();
     expect(fake.writes).toHaveLength(0);
   });
 

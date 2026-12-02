@@ -104,6 +104,9 @@ func orderPageItemOut(r queries.OrderListRow, names map[uuid.UUID]string, ln que
 	if r.CancelReason != "" {
 		item.CancelReason = gen.NewOptCancelReason(gen.CancelReason(r.CancelReason))
 	}
+	if r.CancelKind != "" {
+		item.CancelKind = gen.NewOptOrderCancelKind(gen.OrderCancelKind(r.CancelKind))
+	}
 	// packing_status NOT NULL (none | picking | packed): luôn có.
 	item.PackingStatus = gen.NewOptOrderListItemPackingStatus(gen.OrderListItemPackingStatus(r.PackingStatus))
 	setOpt(&item.TrafficSourceId, r.TrafficSource)
@@ -249,6 +252,9 @@ func listOrdersFilter(p gen.ListOrdersParams) queries.OrderFilter {
 	}
 	for _, l := range p.Label {
 		f.Labels = append(f.Labels, orderview.LabelKey(l))
+	}
+	for _, k := range p.CancelKind {
+		f.CancelKinds = append(f.CancelKinds, orderview.CancelKind(k))
 	}
 	for _, s := range p.Status {
 		f.Statuses = append(f.Statuses, string(s))

@@ -4,6 +4,9 @@ import { describe, expect, it } from "vitest";
 import type { Grant, PermissionInfo, Role, StaffMember } from "../../api";
 import {
   ALL_SCOPE,
+  inStaffTab,
+  isStaffTab,
+  staffTabCounts,
   canGrant,
   canGrantSomewhere,
   permissionKinds,
@@ -191,5 +194,20 @@ describe("warningText: cảnh báo Task 315", () => {
         roles,
       ),
     ).toBe("Quản lý · Kho w1: quyền quản trị chỉ hiệu lực khi gán toàn shop, các quyền đó đang không dùng được");
+  });
+});
+
+describe("thẻ Nhân viên (H11)", () => {
+  const staff = [{ status: "active" }, { status: "invited" }, { status: "locked" }];
+  it("Đang hoạt động gồm mọi người chưa khóa; Đã khóa chỉ người khóa; Tất cả đủ", () => {
+    expect(staff.filter((m) => inStaffTab(m, "active"))).toHaveLength(2);
+    expect(staff.filter((m) => inStaffTab(m, "locked"))).toHaveLength(1);
+    expect(staff.filter((m) => inStaffTab(m, "all"))).toHaveLength(3);
+  });
+  it("số trên từng thẻ; danh sách rỗng ra 0; isStaffTab loại giá trị lạ", () => {
+    expect(staffTabCounts(staff)).toEqual({ active: 2, locked: 1, all: 3 });
+    expect(staffTabCounts([])).toEqual({ active: 0, locked: 0, all: 0 });
+    expect(isStaffTab("locked")).toBe(true);
+    expect(isStaffTab("xyz")).toBe(false);
   });
 });

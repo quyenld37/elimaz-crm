@@ -246,8 +246,9 @@ describe("Cài đặt gom một chỗ (HV8)", () => {
 
   it("mục Cài đặt dẫn tới trang /cai-dat liệt kê mọi cài đặt có quyền", () => {
     renderAt("/cai-dat", g, set);
-    expect(screen.getByRole("heading", { name: "Cài đặt" })).toBeTruthy();
-    const toc = screen.getAllByRole("link", { name: "Kênh kết nối" });
+    expect(screen.getByRole("region", { name: "Hộp chat" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Người và quyền" })).toBeTruthy();
+    const toc = screen.getAllByRole("link", { name: /Kênh kết nối/ });
     expect(toc.length).toBeGreaterThan(0);
     expect(within(nav()).getByRole("link", { name: "Cài đặt" }).getAttribute("aria-current")).toBe("page");
     expect(within(nav()).queryByRole("link", { name: "Kênh kết nối" })).toBeNull();
@@ -260,6 +261,7 @@ describe("Cài đặt gom một chỗ (HV8)", () => {
     expect(within(toc).getByRole("link", { name: "Kênh kết nối" }).getAttribute("aria-current")).toBeNull();
     expect(within(nav()).getByRole("link", { name: "Cài đặt" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("heading", { name: "NV" })).toBeTruthy();
+    expect(document.querySelector(".top .t")?.textContent).toBe("Cài đặt › Nhân viên");
   });
 
   it("màn không phải cài đặt thì không có mục lục", () => {

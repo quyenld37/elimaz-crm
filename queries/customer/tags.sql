@@ -55,3 +55,19 @@ JOIN customer.customer_tags AS t ON t.tenant_id = l.tenant_id AND t.id = l.tag_i
 WHERE l.customer_id = ANY (@ids::uuid[])
 GROUP BY t.id, t.name, t.color, t.version
 ORDER BY t.name, t.id;
+
+-- name: LockTagForUpdate :one
+-- Khóa dòng nhãn trước khi xóa nhãn (Task 637): lượt gắn song song (khóa ngoại cần KEY SHARE trên nhãn) chờ rồi gặp
+-- 23503 thay vì chen dòng gắn mới giữa lúc xóa liên kết và xóa nhãn.
+SELECT id FROM customer.customer_tags WHERE id = @id FOR UPDATE;
+
+-- name: DeleteTagLinksByTag :execrows
+-- Xóa nhãn (Task 637): mọi dòng gắn của nhãn, cả gắn tay lẫn theo quy tắc, trước khi xóa quy tắc và nhãn.
+DELETE FROM customer.customer_tag_links WHERE tag_id = @tag_id;
+
+-- name: DeleteTagRuleByTag :execrows
+DELETE FROM customer.customer_tag_rules WHERE tag_id = @tag_id;
+
+-- name: DeleteTag :one
+DELETE FROM customer.customer_tags WHERE id = @id
+RETURNING tenant_id, id, name, color, version;

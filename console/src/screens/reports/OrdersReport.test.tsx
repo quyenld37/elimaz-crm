@@ -181,17 +181,18 @@ describe("OrdersReport — bộ lọc nhiều lựa chọn", () => {
     renderSales(f, PATH);
     await screen.findByText("Nguyễn Thị An");
     fireEvent.click(screen.getByRole("button", { name: "Lọc" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Page: tất cả" }));
     const group = await screen.findByRole("group", { name: "Lọc theo Page" });
     fireEvent.click(within(group).getByRole("checkbox", { name: "Page ELIMAZ Công Sở" }));
-    fireEvent.click(within(group).getByRole("button", { name: "Áp dụng" }));
+    expect(screen.getAllByRole("group", { name: /^Lọc theo / })).toHaveLength(6);
+    fireEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
     await waitFor(() => {
       expect(asQuery(ordersGets(f).at(-1)).getAll("pageId")).toEqual([P1]);
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Page: 1 đã chọn" }));
+    expect(await screen.findByText(/^Page: Page ELIMAZ Công Sở$/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Lọc · 1" }));
     const again = await screen.findByRole("group", { name: "Lọc theo Page" });
     fireEvent.click(within(again).getByRole("checkbox", { name: "Page ELIMAZ Dạo Phố" }));
-    fireEvent.click(within(again).getByRole("button", { name: "Áp dụng" }));
+    fireEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
     await waitFor(() => {
       expect(asQuery(ordersGets(f).at(-1)).getAll("pageId")).toEqual([P1, P2]);
     });
@@ -210,6 +211,47 @@ describe("OrdersReport — bộ lọc nhiều lựa chọn", () => {
     await waitFor(() => {
       expect(asQuery(ordersGets(f).at(-1)).getAll("pageId")).toEqual([]);
     });
+  });
+
+  it("chip có × gỡ riêng từng nhóm lọc (B3)", async () => {
+    const f = fakeSales();
+    renderSales(f, `${PATH}?page=${P1}`);
+    await screen.findByText("Nguyễn Thị An");
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc Page" }));
+    await waitFor(() => {
+      expect(asQuery(ordersGets(f).at(-1)).getAll("pageId")).toEqual([]);
+    });
+  });
+
+  it("Nhóm theo: 4 nút hay dùng + ô Khác (B2)", async () => {
+    const f = fakeSales();
+    renderSales(f, PATH);
+    await screen.findByText("Nguyễn Thị An");
+    const seg = screen.getByRole("radiogroup", { name: "Nhóm theo" });
+    expect(within(seg).getAllByRole("radio")).toHaveLength(4);
+    expect(
+      within(seg)
+        .getAllByRole("radio")
+        .map((r) => r.textContent),
+    ).toEqual(["Nhân viên phụ trách", "Kênh", "Hãng", "Ngày"]);
+    // Bốn chiều còn lại nằm trong ô Khác.
+    const other = screen.getByRole("combobox", { name: "Khác" });
+    for (const name of ["Trạng thái", "Nguồn", "Người tạo", "Page"]) {
+      expect(screen.getByRole("option", { name })).toBeTruthy();
+    }
+    fireEvent.change(other, { target: { value: "page" } });
+    await waitFor(() => {
+      expect(asQuery(ordersGets(f).at(-1)).get("groupBy")).toBe("page");
+    });
+    expect(await screen.findByRole("combobox", { name: "Khác: Page" })).toBeTruthy();
+  });
+
+  it("Cách tính ▾ gom câu giải thích dưới bảng (B4)", async () => {
+    renderSales(fakeSales(), PATH);
+    await screen.findByText("Nguyễn Thị An");
+    const calc = screen.getByText("Cách tính").closest("details");
+    expect(calc?.open).toBe(false);
+    expect(within(calc as HTMLElement).getByText(/Tỷ lệ thành công = thành công/)).toBeTruthy();
   });
 
   it("giá trị lạ trên địa chỉ (nhóm, cơ sở, mã lọc) bị bỏ, không gửi lên máy chủ", async () => {

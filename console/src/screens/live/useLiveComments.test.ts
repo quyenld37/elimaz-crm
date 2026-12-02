@@ -7,8 +7,8 @@ import { createElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../app/errors";
 import { onRealtimeChanged, onRealtimeResync } from "../../app/queryClient";
-import { OLD_DRAFT, S_ENDED, S_LIVE, comment, installLiveFake } from "./liveTestkit";
-import { afterOf, askChip, claimProblem, mergeComments, unseenCount } from "./liveRules";
+import { OLD_DRAFT, S_ENDED, S_LIVE, claimResult, comment, installLiveFake } from "./liveTestkit";
+import { afterOf, askChip, claimProblem, mergeComments, nextUnhandled, recentCount, unseenCount } from "./liveRules";
 import { useLiveComments } from "./useLiveComments";
 
 afterEach(() => {
@@ -187,6 +187,28 @@ describe("liveRules", () => {
     expect(unseenCount(620, 20, 319)).toBe(300);
     expect(unseenCount(620, 20, 619)).toBe(0);
     expect(unseenCount(10, 20, 3)).toBe(0);
+  });
+
+  it("recentCount: đếm comment trong N phút qua tính từ giờ máy (L: '600 comment trong 2 phút qua')", () => {
+    const now = Date.parse("2026-11-30T14:00:00Z");
+    const at = (secAgo: number) => ({ ...comment(1), sentAt: new Date(now - secAgo * 1000).toISOString() });
+    const items = [at(300), at(121), at(120), at(60), at(0), at(-30)];
+    // 120 s: lấy at(120), at(60), at(0); comment "tương lai" do lệch đồng hồ cũng tính (không âm, không bỏ).
+    expect(recentCount(items, now, 120_000)).toBe(4);
+    expect(recentCount([], now, 120_000)).toBe(0);
+  });
+
+  it("nextUnhandled: comment có SĐT chưa lên đơn ngay sau comment đang mở; hết thì null (L5)", () => {
+    const c = (i: number, o: { phone?: boolean; claimed?: boolean } = {}) => ({
+      ...comment(i),
+      hasPhone: o.phone ?? true,
+      ...(o.claimed === true ? { claim: claimResult().claim } : {}),
+    });
+    const list = [c(1), c(2), c(3, { phone: false }), c(4, { claimed: true }), c(5), c(6)];
+    expect(nextUnhandled(list, list[0]?.messageId ?? "")?.messageId).toBe(list[1]?.messageId);
+    expect(nextUnhandled(list, list[1]?.messageId ?? "")?.messageId).toBe(list[4]?.messageId);
+    expect(nextUnhandled(list, list[5]?.messageId ?? "")).toBeNull();
+    expect(nextUnhandled(list, "khong-co")).toBeNull();
   });
 
   it("claimProblem đọc đủ bốn lỗi của lệnh chốt", () => {

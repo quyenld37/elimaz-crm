@@ -99,6 +99,42 @@ func (q *Queries) AuditActors(ctx context.Context) ([]AuditActorsRow, error) {
 	return items, nil
 }
 
+const countAuditLogs = `-- name: CountAuditLogs :one
+SELECT count(*)::bigint AS total
+FROM identity.audit_logs
+WHERE ($1::text IS NULL OR action = $1::text)
+  AND ($2::text IS NULL OR actor_id = $2::text)
+  AND ($3::text IS NULL OR entity_type = $3::text)
+  AND ($4::text IS NULL OR entity_id = $4::text)
+  AND ($5::timestamptz IS NULL OR created_at >= $5::timestamptz)
+  AND ($6::timestamptz IS NULL OR created_at < $6::timestamptz)
+`
+
+type CountAuditLogsParams struct {
+	Action     pgtype.Text
+	ActorID    pgtype.Text
+	EntityType pgtype.Text
+	EntityID   pgtype.Text
+	FromAt     pgtype.Timestamptz
+	ToAt       pgtype.Timestamptz
+}
+
+// Tổng số dòng khớp bộ lọc của ListAuditLogs (không có con trỏ trang); cho dòng "Đang xem N / tổng" của màn Nhật ký
+// (Task 637). Cùng điều kiện với ListAuditLogs để cùng dùng index lọc.
+func (q *Queries) CountAuditLogs(ctx context.Context, arg CountAuditLogsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAuditLogs,
+		arg.Action,
+		arg.ActorID,
+		arg.EntityType,
+		arg.EntityID,
+		arg.FromAt,
+		arg.ToAt,
+	)
+	var total int64
+	err := row.Scan(&total)
+	return total, err
+}
+
 const listAuditLogs = `-- name: ListAuditLogs :many
 
 SELECT id, actor_type, COALESCE(actor_id, '')::text AS actor_id, action, entity_type,

@@ -1,9 +1,10 @@
-// Nhập số đếm từ Excel của phiên mở sổ (Task 273; mockup docs/mockups/m7/kiem-kho-mo-so.html, trạng thái D; HV09).
+// Nhập số đếm từ Excel của phiên mở sổ (Task 273; mockup docs/mockups/m7/kiem-kho-mo-so.html, trạng thái D; HV09). Task 641
+// (S21): nằm trong khung bên phải do màn mở sổ mở khi cần, không còn là thẻ luôn mở; ô thả tệp là FileDrop của ui/.
 // Chọn chế độ (Đặt bằng số trong tệp là mặc định; Cộng thêm: mỗi tệp một lần) → tải tệp .xlsx (createUpload mục đích
 // inventory_count_import → PUT thẳng lên kho → completeUpload) → createStocktakeCountImport → máy chủ đọc ở nền
 // (queued → running → done|failed); màn hỏi lại mỗi 2 s. Lỗi từng dòng chỉ có số dòng và mã lỗi, không nội dung ô.
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   completeUpload,
   createStocktakeCountImport,
@@ -16,10 +17,10 @@ import {
 import { ApiError, errorMessage, unwrap } from "../../../app/errors";
 import { useAbortOnUnmount, useWriteAction } from "../../../app/idempotency";
 import { queryKey } from "../../../app/queryClient";
-import { POLL_MS, XLSX_TYPE, checkLocalFile, fmtInt } from "../../imports/importRules";
+import { MAX_BYTES, POLL_MS, XLSX_TYPE, checkLocalFile, fmtInt } from "../../imports/importRules";
 import { xhrPut } from "../../products/useUpload";
 import { importRowReason } from "./openingRules";
-import { Button, DataTable, type DataColumn } from "../../../ui";
+import { DataTable, FileDrop, Notice, RadioGroup, type DataColumn } from "../../../ui";
 
 /** Mục đích tệp của số đếm (platform/files: inventory_count_import). */
 export const COUNT_IMPORT_PURPOSE = "inventory_count_import";
@@ -33,16 +34,27 @@ const MODE_TEXT: Readonly<Record<CountImportMode, string>> = {
   add: "cộng thêm vào số đã đếm",
 };
 
-type Problem = { kind: "file"; name: string } | { kind: "error"; name: string; error: unknown };
+interface Problem {
+  name: string;
+  error: unknown;
+}
 
-export function CountImport(props: { stocktakeId: string; onDone?: () => void }) {
-  const { stocktakeId, onDone } = props;
+const MODE_HINT: Readonly<Record<CountImportMode, string>> = {
+  replace:
+    "Mã có trong tệp lấy đúng số của tệp. Nhập lại cùng tệp không đổi gì. Dùng khi một nhóm đếm xong cả khu vực.",
+  add: "Cộng số trong tệp vào số đang có (kể cả số vừa quét). Một tệp chỉ cộng được một lần.",
+};
+
+export function CountImport(props: {
+  stocktakeId: string;
+  onDone?: () => void;
+  onReadingChange?: (reading: boolean) => void;
+}) {
+  const { stocktakeId, onDone, onReadingChange } = props;
   const [mode, setMode] = useState<CountImportMode>("replace");
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
-  const [over, setOver] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
   const abort = useAbortOnUnmount();
 
   const create = useWriteAction(
@@ -87,16 +99,16 @@ export function CountImport(props: { stocktakeId: string; onDone?: () => void })
       contentType: XLSX_TYPE,
       sizeBytes: file.size,
     });
-    if (!c.ok) return { kind: "error", name: file.name, error: c.error };
+    if (!c.ok) return { name: file.name, error: c.error };
     try {
       await xhrPut(c.data.putUrl, c.data.headers, file, signal);
     } catch {
-      return { kind: "error", name: file.name, error: new Error(TEXT_UPLOAD_INCOMPLETE) };
+      return { name: file.name, error: new Error(TEXT_UPLOAD_INCOMPLETE) };
     }
     const d = await complete.run(c.data.fileId);
-    if (!d.ok) return { kind: "error", name: file.name, error: d.error };
+    if (!d.ok) return { name: file.name, error: d.error };
     const s = await start.run({ stocktakeId, fileId: c.data.fileId, mode });
-    if (!s.ok) return { kind: "error", name: file.name, error: s.error };
+    if (!s.ok) return { name: file.name, error: s.error };
     setPicked({ id: s.data.id, name: file.name });
     return null;
   };
@@ -104,11 +116,12 @@ export function CountImport(props: { stocktakeId: string; onDone?: () => void })
   const pick = async (file: File | undefined) => {
     if (file === undefined || busy) return;
     setPicked(null);
+    setProblem(null);
+    // FileDrop đã chặn tệp sai loại, quá dung lượng; còn tệp rỗng.
     if (checkLocalFile(file) !== null) {
-      setProblem({ kind: "file", name: file.name });
+      setProblem({ name: file.name, error: new Error(`${file.name}: chỉ nhận tệp .xlsx có dữ liệu, tối đa 5 MB.`) });
       return;
     }
-    setProblem(null);
     setBusy(true);
     try {
       setProblem(await send(file));
@@ -117,152 +130,83 @@ export function CountImport(props: { stocktakeId: string; onDone?: () => void })
     }
   };
 
-  const onDrop = (e: DragEvent) => {
-    e.preventDefault();
-    setOver(false);
-    void pick(e.dataTransfer.files[0]);
-  };
-
   const name = picked?.name ?? "Tệp";
   const reading = busy || data?.status === "queued" || data?.status === "running";
+  useEffect(() => {
+    onReadingChange?.(reading);
+  }, [reading, onReadingChange]);
 
   return (
-    <div className="stack">
-      <div className="card">
-        <h2>Nhập số đếm từ Excel</h2>
-        <p className="small muted">
-          Trang đầu của tệp có hai cột <b>Mã</b> (SKU hoặc barcode) và <b>Số đếm</b>. Cùng một mã xuất hiện nhiều dòng
-          thì cộng lại. Ô có công thức không được đọc: dán giá trị.
-        </p>
-        <div className="opts" style={{ marginTop: 16 }}>
-          <label className={mode === "replace" ? "opt is-on" : "opt"}>
-            <input
-              type="radio"
-              name="count-mode"
-              checked={mode === "replace"}
-              disabled={reading}
-              onChange={() => {
-                setMode("replace");
-              }}
-            />
-            <span className="bold">Đặt bằng số trong tệp</span>
-            <span className="hint">
-              Mã có trong tệp lấy đúng số của tệp. Nhập lại cùng tệp không đổi gì. Dùng khi một nhóm đếm xong cả khu
-              vực.
-            </span>
-          </label>
-          <label className={mode === "add" ? "opt is-on" : "opt"}>
-            <input
-              type="radio"
-              name="count-mode"
-              checked={mode === "add"}
-              disabled={reading}
-              onChange={() => {
-                setMode("add");
-              }}
-            />
-            <span className="bold">Cộng thêm vào số đã đếm</span>
-            <span className="hint">
-              Cộng số trong tệp vào số đang có (kể cả số vừa quét). Một tệp chỉ cộng được một lần.
-            </span>
-          </label>
-        </div>
-        <div
-          className="drop"
-          style={{ marginTop: 16, ...(over ? { borderColor: "var(--ink)" } : {}) }}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setOver(true);
-          }}
-          onDragLeave={() => {
-            setOver(false);
-          }}
-          onDrop={onDrop}
-        >
-          <b>Kéo tệp .xlsx vào đây</b>
-          <span className="small muted">hoặc</span>
-          <Button
-            variant="secondary"
-            disabled={reading}
-            onClick={() => {
-              input.current?.click();
-            }}
-          >
-            Chọn tệp
-          </Button>
-          <span className="hint">Tối đa 5 MB</span>
-          <input
-            ref={input}
-            type="file"
-            hidden
-            aria-label="Tệp số đếm .xlsx"
-            accept={`.xlsx,${XLSX_TYPE}`}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              void pick(f);
-            }}
-          />
-        </div>
-        {problem !== null && <ProblemBox problem={problem} />}
-      </div>
+    <div className="m7-stack">
+      <p className="small muted">
+        Trang đầu của tệp có hai cột <b>Mã</b> (SKU hoặc barcode) và <b>Số đếm</b>. Cùng một mã xuất hiện nhiều dòng thì
+        cộng lại. Ô có công thức không được đọc: dán giá trị.
+      </p>
+      <RadioGroup
+        legend="Cách nhập"
+        value={mode}
+        disabled={reading}
+        onChange={(v) => {
+          setMode(v === "add" ? "add" : "replace");
+        }}
+        options={[
+          { value: "replace", label: "Đặt bằng số trong tệp" },
+          { value: "add", label: "Cộng thêm vào số đã đếm" },
+        ]}
+      />
+      <p className="small muted">{MODE_HINT[mode]}</p>
+      <FileDrop
+        label="Tệp số đếm .xlsx"
+        accept={[XLSX_TYPE]}
+        extensions={[".xlsx"]}
+        maxBytes={MAX_BYTES}
+        noun="tệp"
+        disabled={reading}
+        onFiles={(files) => {
+          void pick(files[0]);
+        }}
+      />
+      {problem !== null && <ProblemBox problem={problem} />}
 
       {reading && (
-        <div className="card">
-          <div className="row-between">
-            <h2>{name}</h2>
-            <span className="chip">Đang đọc tệp</span>
-          </div>
-          <p className="small muted">Máy đang đọc và cộng vào phiên. Có thể rời trang; kết quả nằm ở đây khi xong.</p>
-        </div>
+        <Notice tone="info" title="Đang đọc tệp">
+          {`${name}: máy đang đọc và cộng vào phiên. Chờ đọc xong mới đóng được khung này.`}
+        </Notice>
       )}
 
       {data?.status === "failed" && (
-        <div className="box box-err" role="alert">
-          <b>{`Không đọc được ${name}.`}</b>{" "}
-          <span>Trang đầu không có cột "Mã" và "Số đếm", hoặc tệp hỏng. Không số nào được đổi.</span>
-        </div>
+        <Notice tone="err" title={`Không đọc được ${name}.`}>
+          Trang đầu không có cột "Mã" và "Số đếm", hoặc tệp hỏng. Không số nào được đổi.
+        </Notice>
       )}
 
       {data?.status === "done" && (
-        <div className="card">
-          <div className="row-between">
-            <h2>{name}</h2>
-            <span className="chip chip-ok">Đã nhập</span>
-          </div>
-          <p>
-            <b>{`${fmtInt(data.appliedRows)} dòng`}</b>
-            {` đã vào phiên (${MODE_TEXT[data.mode]}).`}
-            {data.errorRows.length > 0 && (
-              <>
-                {" "}
+        <div className="m7-stack">
+          <Notice tone="ok" title="Đã nhập">
+            {`${fmtInt(data.appliedRows)} dòng đã vào phiên (${MODE_TEXT[data.mode]}).`}
+          </Notice>
+          {data.errorRows.length > 0 && (
+            <>
+              <p>
                 <b className="err-text">{`${fmtInt(data.errorRows.length)} dòng lỗi`}</b>
                 {" không vào; sửa trong tệp rồi nhập lại cả tệp."}
-              </>
-            )}
-          </p>
-          {data.errorRows.length > 0 && (
-            <div style={{ marginTop: 8, maxHeight: 320, overflow: "auto" }}>
-              <DataTable
-                caption="Dòng lỗi của tệp"
-                columns={ERROR_COLUMNS}
-                rows={data.errorRows}
-                rowKey={(r) => `${String(r.row)}-${r.code}`}
-                rowClass={() => "is-err"}
-              />
-            </div>
+              </p>
+              <div className="m7-scroll">
+                <DataTable
+                  caption="Dòng lỗi của tệp"
+                  columns={ERROR_COLUMNS}
+                  rows={data.errorRows}
+                  rowKey={(r) => `${String(r.row)}-${r.code}`}
+                  rowClass={() => "is-err"}
+                />
+              </div>
+            </>
           )}
-          <p className="hint" style={{ marginTop: 8 }}>
-            Chỉ hiện số dòng và lỗi, không chép nội dung ô.
-          </p>
+          <p className="xs muted">Chỉ hiện số dòng và lỗi, không chép nội dung ô.</p>
         </div>
       )}
 
-      {imp.isError && data === undefined && (
-        <div className="box box-err" role="alert">
-          <b>{errorMessage(imp.error)}</b>
-        </div>
-      )}
+      {imp.isError && data === undefined && <Notice tone="err" title={errorMessage(imp.error)} />}
     </div>
   );
 }
@@ -273,23 +217,13 @@ const ERROR_COLUMNS: readonly DataColumn<CountImportRowError>[] = [
 ];
 
 function ProblemBox({ problem }: { problem: Problem }) {
-  if (problem.kind === "file") {
+  const already = problem.error instanceof ApiError && problem.error.code === "import_already_applied";
+  if (already) {
     return (
-      <div className="box box-err" role="alert" style={{ marginTop: 8 }}>
-        <b>{`Không nhận tệp ${problem.name}.`}</b> <span>Chỉ nhận tệp .xlsx, tối đa 5 MB.</span>
-      </div>
+      <Notice tone="warn" title={TEXT_ALREADY_APPLIED}>
+        Cộng lần nữa sẽ đếm trùng. Muốn nhập lại thì chọn "Đặt bằng số trong tệp".
+      </Notice>
     );
   }
-  const already = problem.error instanceof ApiError && problem.error.code === "import_already_applied";
-  return (
-    <div className="box box-err" role="alert" style={{ marginTop: 8 }}>
-      <b>{already ? TEXT_ALREADY_APPLIED : errorMessage(problem.error)}</b>
-      {already && (
-        <>
-          {" "}
-          <span>Cộng lần nữa sẽ đếm trùng. Muốn nhập lại thì chọn "Đặt bằng số trong tệp".</span>
-        </>
-      )}
-    </div>
-  );
+  return <Notice tone="err" title={errorMessage(problem.error)} />;
 }

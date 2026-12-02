@@ -3,6 +3,7 @@
 // toàn shop (máy chủ vẫn kiểm). Hộp chọn trạng thái mẫu và đầu mã SKU → POST …/inventory/runs {report: "products",
 // format: "xlsx"} qua useWriteAction (một khóa cho một lần bấm) → "Đang tạo tệp, xem ở Tệp xuất".
 import { useState } from "react";
+import { Select } from "../../ui";
 import { useWriteAction } from "../../app/idempotency";
 import { ExportDialog, ExportLauncher } from "./ExportDialog";
 import { SkuInput } from "./InventoryFilters";
@@ -16,7 +17,7 @@ const STATUSES = [
   { value: "discontinued", label: "Ngừng bán" },
 ] as const;
 
-function ProductsExportDialog({ onClose }: { onClose: () => void }) {
+export function ProductsExportDialog({ onClose }: { onClose: () => void }) {
   const [status, setStatus] = useState("");
   const [sku, setSku] = useState("");
   const [done, setDone] = useState(false);
@@ -39,23 +40,12 @@ function ProductsExportDialog({ onClose }: { onClose: () => void }) {
       onSubmit={submit}
       onClose={onClose}
     >
-      <label className="field">
-        <span>Trạng thái mẫu</span>
-        <span className="select-wrap">
-          <select
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-            }}
-          >
-            {STATUSES.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </span>
-      </label>
+      <Select
+        label="Trạng thái mẫu"
+        value={status}
+        options={STATUSES.map((x) => ({ value: x.value, label: x.label }))}
+        onChange={setStatus}
+      />
       <SkuInput value={sku} onChange={setSku} />
       <p className="small muted">
         Cột như tệp mẫu Nhập Excel, không có giá vốn, cột cuối "Có thể bán" (cộng các kho bạn được xem). Tải được trong

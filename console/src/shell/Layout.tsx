@@ -25,17 +25,21 @@ import {
   type MenuKey,
 } from "../app/menu";
 import { canSee, currentScreen, isCurrent, type Screen } from "../app/nav";
-import { OfflineBanner } from "../ui";
+import { Avatar, OfflineBanner } from "../ui";
 import { Icon } from "./icons";
 import { NavCountChip, NavCountSink } from "./NavCount";
 import { SearchPalette } from "./SearchPalette";
 import { SettingsToc } from "./SettingsHub";
+import { useAccount } from "./useAccount";
+import { useSystemAttention } from "./useSystemAttention";
 
 export interface LayoutProps {
   screens: readonly Screen[];
   grants: readonly Grant[];
   /** Email người đang đăng nhập; rỗng khi chưa tải xong /api/v1/me. */
   email: string;
+  /** Mã người đang đăng nhập (để tìm tên và vai trò ở góc tài khoản); chưa biết thì chỉ hiện email. */
+  userId?: string;
   /** Băng báo (Banner) đặt trên đầu nội dung. */
   banner: ReactNode;
   children: ReactNode;
@@ -73,7 +77,7 @@ const TAB_LABEL: Partial<Record<MenuKey, string>> = {
   delivery: "Giao",
 };
 
-export function Layout({ screens, grants, email, banner, children }: LayoutProps) {
+export function Layout({ screens, grants, email, userId, banner, children }: LayoutProps) {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -86,8 +90,17 @@ export function Layout({ screens, grants, email, banner, children }: LayoutProps
   const menuScreens = items.flatMap((i) => i.children);
   const cur = currentScreen(screens, pathname);
   const curKey = cur === undefined ? null : menuItemFor(cur);
-  const title = pathname === SETTINGS_PATH ? "Cài đặt" : (cur?.label ?? "");
-  const initial = email.charAt(0).toUpperCase();
+  // H: thanh trên trong Cài đặt là "Cài đặt › tên màn" (mockup nhom-he-thong mục 1).
+  const title =
+    pathname === SETTINGS_PATH
+      ? "Cài đặt › Tất cả cài đặt"
+      : curKey === "settings" && cur !== undefined
+        ? `Cài đặt › ${cur.label}`
+        : (cur?.label ?? "");
+  const account = useAccount(grants, userId);
+  const attention = useSystemAttention(grants);
+  const who = account?.name ?? email;
+  const initial = who.charAt(0).toUpperCase();
   const settingsItems = items.find((i) => i.key === "settings")?.children ?? [];
   const newOrder = screens.find((s) => s.path === NEW_ORDER_PATH);
   // C5 (Task 621): trên màn Hộp chat "Lên đơn" chỉ còn một chỗ, ở thẻ khách.
@@ -105,6 +118,11 @@ export function Layout({ screens, grants, email, banner, children }: LayoutProps
     for (const c of item.children) {
       n += counts[c.path]?.n ?? 0;
       late += counts[c.path]?.late ?? 0;
+    }
+    // H3: mục Cài đặt cộng số hệ thống cần xem (việc nền hỏng, tiến trình ngừng), màu đỏ.
+    if (item.key === "settings") {
+      n += attention.total;
+      late += attention.total;
     }
     return { n, late };
   };
@@ -243,8 +261,15 @@ export function Layout({ screens, grants, email, banner, children }: LayoutProps
           ))}
         </nav>
         {email !== "" && (
-          <div className="side-user">
-            <b className="wrap-any">{email}</b>
+          <div className="side-user" title={email}>
+            <Avatar name={who} />
+            <span className="side-user-t">
+              <b className="ellip">{who}</b>
+              <span className="small muted ellip">
+                {account === null ? "" : `${account.role} · `}
+                {email}
+              </span>
+            </span>
           </div>
         )}
       </aside>
@@ -297,7 +322,7 @@ export function Layout({ screens, grants, email, banner, children }: LayoutProps
             <button
               type="button"
               className="ibtn top-user"
-              aria-label={`Tài khoản ${email}`}
+              aria-label={`Tài khoản ${who === email ? email : `${who} (${email})`}`}
               onClick={() => {
                 setOpen(true);
               }}
@@ -311,7 +336,7 @@ export function Layout({ screens, grants, email, banner, children }: LayoutProps
           <OfflineBanner />
           {frame ? (
             <div className="settings-frame">
-              <SettingsToc items={settingsItems} pathname={pathname} />
+              <SettingsToc items={settingsItems} pathname={pathname} attention={attention} />
               <div className="settings-body">{children}</div>
             </div>
           ) : (

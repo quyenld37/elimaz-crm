@@ -2,6 +2,12 @@
    để không đụng CSS cũ của từng màn (M1–M7 chuyển dần rồi xóa CSS cũ). Chỉ dùng token của :root trong styles.css:
    không màu, cỡ chữ, bo góc mới. */
 
+/* Token riêng của bộ component (Task 634): màu mockup đã duyệt nhưng chưa có biến trong styles.css; đặt tên để bộ
+   kiểm check-ui nhận là token. */
+:root {
+  --success-soft: #eef3f0;
+}
+
 /* Nút */
 .ui-btn {
   display: inline-flex;
@@ -318,6 +324,39 @@
 .ui-progress-red i {
   background: var(--buy);
 }
+/* Thanh nhận/hoàn (RateBar, Task 646): phần đậm là nhận, phần đỏ là hoàn; chữ dưới thanh. */
+.ui-rate {
+  display: inline-grid;
+  gap: 4px;
+  min-width: 0;
+}
+.ui-rate-bar {
+  display: flex;
+  height: 6px;
+  min-width: 120px;
+  border-radius: 3px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.ui-rate-bar i {
+  display: block;
+  height: 100%;
+}
+.ui-rate-ok {
+  background: var(--ink);
+}
+.ui-rate-ret {
+  background: var(--buy);
+}
+.ui-rate-text {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ui-rate-hi .ui-rate-text {
+  color: var(--buy);
+  font-weight: 700;
+}
 .ui-info {
   display: grid;
   gap: 6px;
@@ -371,7 +410,7 @@
   background: var(--label);
 }
 .ui-notice-ok {
-  background: #eef3f0;
+  background: var(--success-soft);
 }
 .ui-notice-ok .ui-notice-ic {
   background: var(--success);
@@ -529,6 +568,17 @@
   gap: var(--space-sm);
   align-items: center;
   flex-wrap: wrap;
+}
+/* Thẻ mẫu nhấn lâu (useLongPress, Task 646). */
+.ui-gallery-card {
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  background: var(--paper);
+  font-size: 13px;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 .ui-gallery-table {
   display: grid;
@@ -907,6 +957,7 @@
 .ui-tag-x {
   border: 0;
   background: transparent;
+  font: inherit;
   cursor: pointer;
   min-width: 24px;
   min-height: 24px;
@@ -1147,6 +1198,9 @@
   height: 100%;
   object-fit: cover;
 }
+.ui-thumb[draggable="true"] {
+  cursor: grab;
+}
 .ui-thumb-bad {
   background: var(--soft);
   border: 1px dashed var(--buy);
@@ -1301,6 +1355,25 @@
 .ui-dt-sel td {
   background: var(--surface);
 }
+/* Bấm cả dòng mở chi tiết (DataTable onRowClick, Task 646). Nền khi rê chuột thấp hơn lớp is-err/is-open. */
+.ui-dt-click {
+  cursor: pointer;
+}
+.ui-dt-click:hover td {
+  background: var(--surface);
+}
+.ui-dt tr.ui-dt-click:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+/* Bảng có chọn nhiều trên máy cảm ứng: giữ lâu để chọn, không bật menu chép chữ của hệ điều hành. */
+@media (hover: none) {
+  .ui-dt-lp tbody tr {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
 .ui-dt tfoot td {
   background: var(--surface);
   font-weight: 700;
@@ -1451,6 +1524,39 @@
 .ui-bulk-clear {
   margin-left: auto;
 }
+/* Điện thoại (Task 646, G9/D5): thanh cố định ở đáy, trên tab bar (56 px + 8 px), nút thứ phoneMain+1 trở đi và Bỏ chọn
+   vào ⋯ (menu mở lên trên); khoảng đệm cùng cao để dòng cuối không bị che. */
+.ui-bulk-more,
+.ui-bulk-pad {
+  display: none;
+}
+@media (max-width: 759px) {
+  .ui-bulk {
+    position: fixed;
+    left: var(--space-sm);
+    right: var(--space-sm);
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    z-index: 11;
+    box-shadow: var(--shadow);
+  }
+  .ui-bulk > b {
+    margin-right: auto;
+  }
+  .ui-bulk-wide {
+    display: none;
+  }
+  .ui-bulk-more {
+    display: inline-flex;
+  }
+  .ui-bulk-more .ui-menu {
+    top: auto;
+    bottom: calc(100% + 4px);
+  }
+  .ui-bulk-pad {
+    display: block;
+    height: 72px;
+  }
+}
 
 /* Khung trang: đầu trang, thẻ, thanh lọc, thanh lưu, các bước (Task 569, mockup mục 8) */
 .ui-ph {
@@ -1528,6 +1634,14 @@
 }
 .ui-fb-search {
   flex: 1 1 220px;
+  min-width: 0;
+}
+/* Khe cạnh nút Lọc (Task 646), vd. ô chọn kỳ. */
+.ui-fb-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-sm);
   min-width: 0;
 }
 .ui-fb-panel {

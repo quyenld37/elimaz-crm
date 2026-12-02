@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Báo cáo chạy thử bóng trên màn Tự gửi hãng (Task 585): chỉ hiện khi đang chạy bóng; rỗng, chưa đủ điều kiện, đủ điều
 // kiện; tỷ lệ viết theo điểm cơ bản; luật giữ nhầm và giờ gửi.
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { installFake, renderAt, type Fake } from "./autoDispatchTestkit";
 import { rateText } from "./ShadowReport";
@@ -24,6 +24,7 @@ describe("báo cáo chạy thử bóng", () => {
 
   it("chưa có đơn: bảng rỗng và lý do chưa bật được", async () => {
     renderAt("/settings/auto-dispatch");
+    fireEvent.click(await screen.findByRole("tab", { name: "Báo cáo chạy bóng" }));
     await screen.findByText("Chưa có đơn nào được chấm ở chế độ chạy thử");
     expect(screen.getByText(/Chưa đủ điều kiện bật gửi thật/)).toBeTruthy();
     expect(screen.getByText(/mới có 0 ngày có đơn/)).toBeTruthy();
@@ -60,6 +61,7 @@ describe("báo cáo chạy thử bóng", () => {
       notReadyReasons: [],
     };
     renderAt("/settings/auto-dispatch");
+    fireEvent.click(await screen.findByRole("tab", { name: "Báo cáo chạy bóng" }));
     const sec = await screen.findByRole("region", { name: "Báo cáo chạy thử bóng" });
     await within(sec).findByText("30/11/2026");
     expect(within(sec).getByText("90,00%")).toBeTruthy();
@@ -71,7 +73,8 @@ describe("báo cáo chạy thử bóng", () => {
   it("đã bật gửi thật: không hiện báo cáo bóng", async () => {
     fake.settings = { ...fake.settings, enabled: true, shadow: false };
     renderAt("/settings/auto-dispatch");
-    await screen.findByText("Nhật ký đổi cài đặt");
+    await screen.findByRole("tab", { name: "Nhật ký đổi cài đặt" });
+    expect(screen.queryByRole("tab", { name: "Báo cáo chạy bóng" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Báo cáo chạy thử bóng" })).toBeNull();
   });
 });

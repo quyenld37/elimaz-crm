@@ -292,3 +292,64 @@ func TestLiveClaimsAPI_ContextAndComments(t *testing.T) {
 		t.Errorf("Page khác: %d", w.Code)
 	}
 }
+
+// countLivePending (Task 637): đơn nháp có ghi nhận ở phiên của Page mình được xem (hai khách, hai đơn → 2); mốc since
+// sau giờ bắt đầu phiên → 0; người xem Page khác → 0; thiếu since → 400.
+func TestLiveClaimsAPI_CountPending(t *testing.T) {
+	t.Parallel()
+	started := time.Now().Add(-10 * time.Minute).UTC()
+	e := newLiveClaimAPIEnv(t)
+	c1 := e.comment("Lan", "u1", "lấy 1 cái", started)
+	c2 := e.comment("Mai", "u2", "lấy 1 cái", started.Add(time.Minute))
+	v := e.variant(5)
+	count := func(since time.Time, email string) float64 {
+		t.Helper()
+		got := mustOK(t, "countLivePending", e.send(http.MethodGet,
+			"/api/v1/live-sessions/pending-count?since="+url.QueryEscape(since.Format(time.RFC3339)), email, ""), http.StatusOK)
+		n, _ := got["count"].(float64)
+		return n
+	}
+	year := time.Now().AddDate(-1, 0, 0)
+	if n := count(year, liveViewer); n != 0 {
+		t.Fatalf("chưa chốt đơn nào: %v", n)
+	}
+	mustOK(t, "claim 1", e.send(http.MethodPost, claimPath(c1), liveOp, claimBody(v, 1, `,"askAddress":false`)), http.StatusCreated)
+	mustOK(t, "claim 2", e.send(http.MethodPost, claimPath(c2), liveOp, claimBody(v, 1, `,"askAddress":false`)), http.StatusCreated)
+	if n := count(year, liveViewer); n != 2 {
+		t.Errorf("hai khách hai đơn nháp: %v, muốn 2", n)
+	}
+	if n := count(time.Now().Add(24*time.Hour), liveViewer); n != 0 {
+		t.Errorf("mốc sau phiên: %v, muốn 0", n)
+	}
+	if n := count(year, liveOther); n != 0 {
+		t.Errorf("Page khác: %v, muốn 0", n)
+	}
+	expect(t, "thiếu since", e.send(http.MethodGet, "/api/v1/live-sessions/pending-count", liveViewer, ""),
+		http.StatusBadRequest, "")
+}
+
+// listLiveComments?q (Task 637): tìm theo tên khách hay chữ trong comment, không phân biệt hoa thường; % và _ không là
+// mẫu; kèm lọc có SĐT; không khớp → rỗng.
+func TestLiveClaimsAPI_SearchComments(t *testing.T) {
+	t.Parallel()
+	e := newLiveClaimAPIEnv(t)
+	now := time.Now().Add(-5 * time.Minute).UTC()
+	e.comment("Lan", "u1", "lấy 1 cái, sđt 0901 234 567", now)
+	e.comment("Mai", "u2", "đẹp quá", now.Add(time.Minute))
+	e.comment("Thu", "u3", "còn size 38 không", now.Add(2*time.Minute))
+	list := func(q string) int {
+		t.Helper()
+		page := mustOK(t, "listLiveComments", e.send(http.MethodGet, "/api/v1/live-sessions/"+e.session.String()+"/comments"+q,
+			liveViewer, ""), http.StatusOK)
+		items, _ := page["items"].([]any)
+		return len(items)
+	}
+	for q, want := range map[string]int{
+		"?q=mai": 1, "?q=SIZE%2038": 1, "?q=%C4%91%E1%BA%B9p": 1, "?q=xyz": 0, "?q=%25": 0, "?q=_": 0,
+		"?q=lan&phoneOnly=true": 1, "?q=mai&phoneOnly=true": 0, "": 3,
+	} {
+		if got := list(q); got != want {
+			t.Errorf("tìm %q: %d comment, muốn %d", q, got, want)
+		}
+	}
+}

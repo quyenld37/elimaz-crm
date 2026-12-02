@@ -7,7 +7,7 @@ import { createCustomer, type CreateCustomerRequest } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { cleanPhone } from "../len-don/orderRules";
-import { Button, Dialog, Notice, TextField } from "../../ui";
+import { Button, DateField, Dialog, Notice, TextField } from "../../ui";
 import { headers, reloadCustomers } from "./customerData";
 
 const MAX_NAME = 120;
@@ -25,6 +25,7 @@ export function NameField({
   return (
     <TextField
       label="Họ tên"
+      placeholder="VD: Nguyễn Thị Thu Hà"
       maxLength={MAX_NAME}
       value={value}
       onChange={onChange}
@@ -38,6 +39,7 @@ export function CreateCustomerDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [birthday, setBirthday] = useState("");
   const [needName, setNeedName] = useState(false);
   const create = useWriteAction((key, body: CreateCustomerRequest) =>
     unwrap(createCustomer({ body, headers: headers(key) })),
@@ -53,7 +55,11 @@ export function CreateCustomerDialog({ onClose }: { onClose: () => void }) {
       return;
     }
     const p = cleanPhone(phone);
-    const r = await create.run({ fullName: name.trim(), ...(p === "" ? {} : { phone: p }) });
+    const r = await create.run({
+      fullName: name.trim(),
+      ...(p === "" ? {} : { phone: p }),
+      ...(birthday === "" ? {} : { birthday }),
+    });
     if (!r.ok) return;
     reloadCustomers(qc);
     void navigate(`/khach/${r.data.rootId}`);
@@ -91,7 +97,8 @@ export function CreateCustomerDialog({ onClose }: { onClose: () => void }) {
           }}
           error={needName ? "Điền họ tên khách" : null}
         />
-        <TextField label="SĐT" name="phone" value={phone} onChange={setPhone} />
+        <TextField label="SĐT" name="phone" placeholder="0912 345 678" value={phone} onChange={setPhone} />
+        <DateField label="Ngày sinh" value={birthday} onChange={setBirthday} />
         {create.message !== null && (
           <Notice tone="err">
             <b>{create.message}.</b>

@@ -299,6 +299,7 @@ export function installLiveFake(p: Partial<LiveFake> = {}): LiveFake {
           .map((orderId) => f.remindOutcomes[orderId] ?? { orderId, outcome: "queued" as const });
         return reply({ results });
       }
+      if (/^\/api\/v1\/live-sessions\/[^/]+\/end$/.test(path)) return reply(session({ status: "ended" }));
       if (path.endsWith("/live-sessions")) return reply(session({ id: "0195f3b2-0000-7000-8000-00000000e109" }), 201);
       return reply(NOT_FOUND, 404);
     },

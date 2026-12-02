@@ -269,7 +269,7 @@ describe("Balances", () => {
     renderScreen();
     await screen.findByRole("table", { name: "Tồn kho" });
     const opts = within(screen.getByRole("combobox", { name: "Kho" })).getAllByRole("option");
-    expect(opts.map((o) => o.textContent)).toEqual(["Kho chính"]);
+    expect(opts.map((o) => o.textContent)).toEqual(["Kho · Kho chính"]);
     expect(calls.every((p) => p.get("warehouseId") === W1)).toBe(true);
   });
 
@@ -383,6 +383,51 @@ describe("Balances", () => {
   it("mẫu chưa có ảnh: khung trống có nhãn", async () => {
     renderScreen();
     expect(await screen.findAllByRole("img", { name: "Quần âu (chưa có ảnh)" })).toHaveLength(2);
+  });
+
+  it("công thức vào hộp ⓘ Cách tính, không còn dòng chữ dưới tiêu đề", async () => {
+    renderScreen();
+    await screen.findByRole("table", { name: "Tồn kho" });
+    expect(screen.queryByText(/Có thể bán = Tồn/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "ⓘ Cách tính" }));
+    const dlg = await screen.findByRole("dialog", { name: "Cách tính tồn kho" });
+    expect(within(dlg).getByText(/Tồn − Lỗi − Tạm giữ − Đang giao/)).toBeTruthy();
+    expect(within(dlg).getByText(/Tồn trong kho/)).toBeTruthy();
+  });
+
+  it("S7: nút Kiểm kho cạnh Tạo phiếu kho, chỉ khi có quyền kiểm kho", async () => {
+    renderScreen(grantsOf("inventory.documents.create"));
+    await screen.findByRole("link", { name: "Tạo phiếu kho" });
+    expect(screen.queryByRole("link", { name: "Kiểm kho" })).toBeNull();
+    cleanup();
+    renderScreen(grantsOf("inventory.documents.create", "inventory.stocktake"));
+    expect((await screen.findByRole("link", { name: "Kiểm kho" })).getAttribute("href")).toBe("/kho/kiem-kho");
+  });
+
+  it("S22: mẫu mở ra hiện tối đa 4 mã, Xem thêm N mã hiện nốt", async () => {
+    pages = {
+      [W1]: ["S", "M", "L", "XL", "XXL", "3XL"].map((size) =>
+        bal(`DAM-${size}`, { productCode: "DAM0123", productName: "Đầm suông", size, onHand: 5 }),
+      ),
+      [W2]: [],
+    };
+    renderScreen();
+    const { group } = await groupRow("Đầm suông");
+    fireEvent.click(within(group).getByRole("button", { name: "Mở DAM0123" }));
+    expect(await screen.findByText(/DAM-XL ·/)).toBeTruthy();
+    expect(screen.queryByText(/DAM-XXL ·/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Xem thêm 2 mã của DAM0123" }));
+    expect(await screen.findByText(/DAM-3XL ·/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Xem thêm/ })).toBeNull();
+  });
+
+  it("S18: nút Quét mã chuyển sang Theo mã và đưa con trỏ vào ô tìm; có thể bán ≤ 2 ghi sắp hết", async () => {
+    pages = { [W1]: [bal("A1", { onHand: 2 })], [W2]: [] };
+    renderScreen();
+    expect((await screen.findAllByText("sắp hết")).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Quét mã" }));
+    expect(screen.getByRole("radio", { name: "Theo mã" }).getAttribute("aria-checked")).toBe("true");
+    expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "Tìm mã hàng" }));
   });
 
   it("dấu trừ thật và ngừng bán", () => {

@@ -28,8 +28,17 @@ const open = async () => {
   renderAt(PATH);
   await screen.findByRole("heading", { level: 1, name: "Yêu cầu đổi hàng YC0000148" });
 };
+// D16: mỗi trạng thái kế tiếp là một nút; nút có "…" mở hộp.
+const BTN: Record<string, string> = {
+  in_review: "Đang kiểm tra",
+  items_received: "Đã nhận hàng gửi về",
+  confirmed: "Đã xác nhận đổi…",
+  needs_info: "Cần bổ sung…",
+  rejected: "Từ chối…",
+  resolved: "Hoàn tất…",
+};
 const choose = (status: string) => {
-  fireEvent.change(screen.getByRole("combobox", { name: "Trạng thái tiếp theo" }), { target: { value: status } });
+  fireEvent.click(screen.getByRole("button", { name: BTN[status] }));
 };
 /** Giá trị của ô nhập, ô chữ, ô chọn. */
 const valueOf = (el: HTMLElement) =>
@@ -41,9 +50,6 @@ const msgOf = (text: string): HTMLElement => {
   const m = screen.getByText(text).closest(".msg");
   if (!(m instanceof HTMLElement)) throw new Error(`không thấy khung tin của "${text}"`);
   return m;
-};
-const save = () => {
-  fireEvent.click(screen.getByRole("button", { name: "Lưu xử lý" }));
 };
 
 describe("Nội dung yêu cầu", () => {
@@ -158,7 +164,7 @@ describe("Trả lời khách", () => {
     expect(fake.writes[1]?.key).not.toBe(fake.writes[0]?.key);
   });
 
-  it("đang gửi thì khóa nút và ô chọn trạng thái", async () => {
+  it("đang gửi thì khóa nút và các nút đổi trạng thái", async () => {
     let release: () => void = () => undefined;
     fake.hold = new Promise((r) => {
       release = r;
@@ -169,8 +175,8 @@ describe("Trả lời khách", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /Đang gửi/ }).hasAttribute("disabled")).toBe(true);
     });
-    expect(screen.getByRole("combobox", { name: "Trạng thái tiếp theo" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByRole("button", { name: "Lưu xử lý" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Đang kiểm tra" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Từ chối…" }).hasAttribute("disabled")).toBe(true);
     act(() => {
       release();
     });
@@ -183,43 +189,35 @@ describe("Trả lời khách", () => {
 describe("Đổi trạng thái", () => {
   it("chỉ hiện trạng thái kế tiếp máy chủ cho; Đã xác nhận đổi chỉ cho yêu cầu đổi hàng", async () => {
     await open();
-    const opts = within(screen.getByRole("combobox", { name: "Trạng thái tiếp theo" }))
-      .getAllByRole("option")
-      .map((o) => o.textContent);
-    expect(opts).toEqual([
-      "Giữ nguyên, chỉ trả lời",
-      "Đang kiểm tra",
-      "Cần bổ sung",
-      "Đã xác nhận đổi",
-      "Hoàn tất",
-      "Từ chối",
-    ]);
+    const names = () =>
+      within(screen.getByRole("group", { name: "Chuyển sang trạng thái" }))
+        .getAllByRole("button")
+        .map((o) => o.textContent);
+    expect(names()).toEqual(["Đang kiểm tra", "Cần bổ sung…", "Đã xác nhận đổi…", "Hoàn tất…", "Từ chối…"]);
+    // Không còn ô chọn + ô lời nhắn + nút Lưu xử lý (D16, D17).
+    expect(screen.queryByRole("combobox", { name: "Trạng thái tiếp theo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Lưu xử lý" })).toBeNull();
     cleanup();
     fake.details.set(RQ1, request({ kind: "return", status: "in_review" }));
     renderAt(PATH);
-    const sel = await screen.findByRole("combobox", { name: "Trạng thái tiếp theo" });
-    expect(within(sel).queryByRole("option", { name: "Đã xác nhận đổi" })).toBeNull();
-    expect(within(sel).getByRole("option", { name: "Cần bổ sung" })).toBeTruthy();
+    await screen.findByRole("group", { name: "Chuyển sang trạng thái" });
+    expect(names()).toEqual(["Cần bổ sung…", "Hoàn tất…", "Từ chối…"]);
   });
 
-  it("Đang kiểm tra lưu ngay, gửi version đã đọc và lời nhắn nếu có", async () => {
+  it("Đang kiểm tra lưu ngay (không hộp, không lời nhắn), gửi version đã đọc", async () => {
     await open();
-    expect(screen.getByRole("button", { name: "Lưu xử lý" }).hasAttribute("disabled")).toBe(true);
     choose("in_review");
-    type(screen.getByRole("textbox", { name: "Lời nhắn cho khách" }), "Bên em đang kiểm tra ạ.");
-    save();
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);
     });
     expect(fake.writes[0]?.path).toBe(`/api/v1/order-requests/${RQ1}/status`);
-    expect(fake.writes[0]?.body).toEqual({ status: "in_review", version: 1, message: "Bên em đang kiểm tra ạ." });
+    expect(fake.writes[0]?.body).toEqual({ status: "in_review", version: 1 });
     expect(fake.writes[0]?.key).toBeTruthy();
   });
 
   it("Cần bổ sung mở hộp, lời nhắn bắt buộc từ 5 ký tự", async () => {
     await open();
     choose("needs_info");
-    save();
     const dlg = await screen.findByRole("dialog", { name: "Cần khách bổ sung" });
     const go = within(dlg).getByRole("button", { name: "Gửi và chuyển trạng thái" });
     type(within(dlg).getByRole("textbox", { name: "Lời nhắn cho khách *" }), "Ảnh");
@@ -243,7 +241,6 @@ describe("Đổi trạng thái", () => {
   it("Từ chối hỏi xác nhận, lý do bắt buộc ≤ 500, gửi outcome.reason", async () => {
     await open();
     choose("rejected");
-    save();
     const dlg = await screen.findByRole("dialog", { name: "Từ chối yêu cầu này?" });
     expect(within(dlg).getByText(/không mở lại được/)).toBeTruthy();
     const go = within(dlg).getByRole("button", { name: "Từ chối yêu cầu" });
@@ -267,7 +264,6 @@ describe("Đổi trạng thái", () => {
     fake.details.set(RQ1, request({ status: "items_received" }));
     await open();
     choose("resolved");
-    save();
     const dlg = await screen.findByRole("dialog", { name: "Hoàn tất yêu cầu này?" });
     const go = within(dlg).getByRole("button", { name: "Hoàn tất yêu cầu" });
     type(within(dlg).getByRole("textbox", { name: "Mã vận đơn đơn đổi (nếu có)" }), "V".repeat(61));
@@ -287,7 +283,6 @@ describe("Đổi trạng thái", () => {
   it("Hoàn tất không mã vận đơn: không gửi outcome", async () => {
     await open();
     choose("resolved");
-    save();
     const dlg = await screen.findByRole("dialog", { name: "Hoàn tất yêu cầu này?" });
     fireEvent.click(within(dlg).getByRole("button", { name: "Hoàn tất yêu cầu" }));
     await waitFor(() => {
@@ -301,6 +296,7 @@ describe("Đổi trạng thái", () => {
     vi.setSystemTime(new Date("2026-11-21T03:00:00Z"));
     await open();
     choose("confirmed");
+    const dlgC = await screen.findByRole("dialog", { name: "Đã xác nhận đổi" });
     const addr = screen.getByRole("textbox", { name: "Địa chỉ nhận hàng *" });
     const code = screen.getByRole("textbox", { name: "Mã ghi trên kiện hàng *" });
     const date = screen.getByLabelText("Gửi trước ngày (giờ Việt Nam) *");
@@ -310,11 +306,11 @@ describe("Đổi trạng thái", () => {
     expect(screen.getByText("Địa chỉ nhận hàng cần 10–300 ký tự.")).toBeTruthy();
     expect(screen.getByText("Mã ghi trên kiện cần 3–40 ký tự.")).toBeTruthy();
     expect(screen.getByText("Hạn gửi hàng không được là ngày đã qua.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Lưu xử lý" }).hasAttribute("disabled")).toBe(true);
+    expect(within(dlgC).getByRole("button", { name: "Lưu" }).hasAttribute("disabled")).toBe(true);
     type(addr, "Kho ELIMAZ, 18 ngõ 64 Nguyễn Lương Bằng, Đống Đa, Hà Nội");
     type(code, "YC148-DOI");
     type(date, "2026-11-21");
-    save();
+    fireEvent.click(within(dlgC).getByRole("button", { name: "Lưu" }));
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);
     });
@@ -329,28 +325,29 @@ describe("Đổi trạng thái", () => {
     });
   });
 
-  it("409: báo người khác vừa đổi, tải lại yêu cầu, giữ lời nhắn đang gõ, không tự gửi lại", async () => {
+  it("409: báo người khác vừa đổi, tải lại yêu cầu, giữ lời nhắn đang gõ trong hộp, không tự gửi lại", async () => {
     await open();
-    choose("in_review");
-    type(screen.getByRole("textbox", { name: "Lời nhắn cho khách" }), "Bên em đang kiểm tra ạ.");
+    choose("needs_info");
+    const dlg = await screen.findByRole("dialog", { name: "Cần khách bổ sung" });
+    type(within(dlg).getByRole("textbox", { name: "Lời nhắn cho khách *" }), "Chị chụp thêm ảnh đường may giúp em.");
     fake.replies.push({ status: 409, body: { error: "version_conflict", request_id: "t" } });
     fake.details.set(RQ1, request({ status: "in_review", version: 2 }));
-    save();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Gửi và chuyển trạng thái" }));
     expect(await screen.findByText("Yêu cầu vừa được người khác đổi trạng thái.")).toBeTruthy();
     expect(await within(screen.getByRole("banner")).findByText("Đang kiểm tra")).toBeTruthy();
-    expect(valueOf(screen.getByRole("textbox", { name: "Lời nhắn cho khách" }))).toBe("Bên em đang kiểm tra ạ.");
     expect(fake.writes).toHaveLength(1);
-    // Trạng thái đã chọn không còn hợp lệ (in_review → in_review): ô chọn về "Giữ nguyên".
-    expect(valueOf(screen.getByRole("combobox", { name: "Trạng thái tiếp theo" }))).toBe("");
-    fireEvent.click(screen.getByRole("button", { name: "Đã hiểu" }));
-    expect(screen.queryByText("Yêu cầu vừa được người khác đổi trạng thái.")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // Hộp mở lại vẫn giữ chữ đã gõ.
+    choose("needs_info");
+    expect(
+      valueOf(within(await screen.findByRole("dialog")).getByRole("textbox", { name: "Lời nhắn cho khách *" })),
+    ).toBe("Chị chụp thêm ảnh đường may giúp em.");
   });
 
   it("lỗi khác (422) hiện câu lỗi trong thẻ", async () => {
     await open();
-    choose("in_review");
     fake.replies.push({ status: 422, body: { error: "invalid_transition", request_id: "t" } });
-    save();
+    choose("in_review");
     expect(await screen.findByText(/Tải lại để xem trạng thái mới/)).toBeTruthy();
   });
 });
@@ -415,8 +412,7 @@ describe("Quyền và trạng thái đóng", () => {
     await open();
     expect(await screen.findByText(/Bạn chỉ có quyền xem yêu cầu/)).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: "Viết tin" })).toBeNull();
-    expect(screen.queryByRole("combobox", { name: "Trạng thái tiếp theo" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Lưu xử lý" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Chuyển sang trạng thái" })).toBeNull();
   });
 
   it("không có order.read: không đọc đơn, mã đơn không thành liên kết", async () => {
@@ -441,7 +437,7 @@ describe("Quyền và trạng thái đóng", () => {
     // Lý do do nhân viên gõ, có thể là chuỗi dài không dấu cách: khung phải ngắt được giữa chữ (360 px không tràn ngang).
     expect(screen.getByText(/Đã quá 7 ngày kể từ ngày nhận\./).classList.contains("wrap-any")).toBe(true);
     expect(screen.queryByRole("textbox", { name: "Viết tin" })).toBeNull();
-    expect(screen.queryByRole("combobox", { name: "Trạng thái tiếp theo" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Chuyển sang trạng thái" })).toBeNull();
   });
 
   it("khách đã hủy: câu riêng, không cần xử lý", async () => {
@@ -475,6 +471,6 @@ describe("Quyền và trạng thái đóng", () => {
   it("yêu cầu không có: báo không tìm thấy, không vẽ thẻ xử lý", async () => {
     renderAt("/don/yeu-cau/khong-co");
     expect(await screen.findByText(/Chưa tải được yêu cầu/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Lưu xử lý" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Chuyển sang trạng thái" })).toBeNull();
   });
 });

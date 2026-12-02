@@ -9,16 +9,32 @@
 }
 .p-cell .grow {
   display: block;
+  min-width: 0;
 }
 .p-cell .code {
-  display: block;
+  display: inline;
   font-size: 13px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.p-cell .clamp2 {
+.p-cell .p-name,
+.pl-card .p-name {
+  display: block;
   color: var(--name);
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.p-meta-line {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
 }
 .filters-on {
   display: flex;
@@ -347,6 +363,21 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 16px;
+}
+.pl-card {
+  position: relative;
+}
+.pl-card-menu {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.pl-quick {
+  overflow-x: auto;
+}
+.pl-quick .ui-tabs {
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 .pl-card a {
   display: flex;

@@ -1,0 +1,295 @@
+// API giả cho bộ kiểm check-ui (Task 634): sinh câu trả lời cho MỌI đường của `openapi/openapi.yaml` từ schema, theo
+// một hồ sơ dữ liệu khó (qa/hardData.ts). Không gọi máy chủ nào; dữ liệu bịa, tất định (cùng hồ sơ ra cùng dữ liệu).
+// Đọc schema: $ref, allOf (gộp), oneOf/anyOf (lấy nhánh đầu, đặt đúng giá trị discriminator), enum (xoay theo dòng),
+// format (uuid, date, date-time, uri, ip), mảng (mảng ngoài cùng lấy số dòng của hồ sơ, mảng lồng tối đa 2).
+import { readFileSync } from "node:fs";
+import yaml from "js-yaml";
+import { HARD_COUNT, HARD_MONEY, PROFILES, longWord, type HardProfile, type ProfileName } from "./hardData.ts";
+
+type Schema = Record<string, unknown>;
+
+/**
+ * Tên miền của mọi địa chỉ (ảnh, liên kết) API giả sinh ra: `.invalid` là tên miền dành riêng (RFC 2606), không bao
+ * giờ trỏ tới máy thật; check-ui trả ảnh giả cho nó và chặn mọi origin khác.
+ */
+export const QA_HOST = "qa.invalid";
+
+export interface Op {
+  method: string;
+  /** Mẫu đường của hợp đồng, vd. /api/v1/catalog/products/{id}. */
+  template: string;
+  match: RegExp;
+  /** Số đoạn cố định, để ưu tiên /x/moi hơn /x/{id}. */
+  fixed: number;
+  status: number;
+  schema: Schema | null;
+}
+
+export interface Spec {
+  ops: Op[];
+  schemas: Record<string, Schema>;
+  /** Mọi giá trị x-permission của hợp đồng: /me giả cấp đủ, để mọi màn mở được. */
+  permissions: string[];
+}
+
+export interface FakeResult {
+  status: number;
+  body: unknown;
+  /** Đường không có trong hợp đồng (bộ kiểm báo riêng). */
+  unknown?: boolean;
+}
+
+const isObj = (v: unknown): v is Schema => typeof v === "object" && v !== null && !Array.isArray(v);
+const METHODS = ["get", "post", "put", "patch", "delete"];
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+}
+
+function pickResponse(responses: unknown): { status: number; schema: Schema | null } {
+  if (!isObj(responses)) return { status: 200, schema: null };
+  const codes = Object.keys(responses)
+    .filter((c) => /^2\d\d$/u.test(c))
+    .sort();
+  const code = codes[0] ?? "200";
+  const r = responses[code];
+  const content = isObj(r) ? r.content : undefined;
+  const jsonPart = isObj(content) ? content["application/json"] : undefined;
+  const schema = isObj(jsonPart) && isObj(jsonPart.schema) ? jsonPart.schema : null;
+  return { status: Number(code), schema };
+}
+
+export function loadSpec(file: string): Spec {
+  const doc: unknown = yaml.load(readFileSync(file, "utf8"));
+  if (!isObj(doc) || !isObj(doc.paths)) throw new Error(`${file}: không đọc được paths`);
+  const components = isObj(doc.components) ? doc.components : {};
+  const schemas: Record<string, Schema> = {};
+  if (isObj(components.schemas)) {
+    for (const [k, v] of Object.entries(components.schemas)) if (isObj(v)) schemas[k] = v;
+  }
+  const ops: Op[] = [];
+  const perms = new Set<string>();
+  for (const [template, item] of Object.entries(doc.paths)) {
+    if (!isObj(item)) continue;
+    for (const m of METHODS) {
+      const op = item[m];
+      if (!isObj(op)) continue;
+      if (typeof op["x-permission"] === "string") perms.add(op["x-permission"]);
+      const parts = template.split("/");
+      const re = parts.map((p) => (/^\{.+\}$/u.test(p) ? "[^/]+" : escapeRe(p))).join("/");
+      ops.push({
+        method: m.toUpperCase(),
+        template,
+        match: new RegExp(`^${re}$`, "u"),
+        fixed: parts.filter((p) => !p.startsWith("{")).length,
+        ...pickResponse(op.responses),
+      });
+    }
+  }
+  ops.sort((a, b) => b.fixed - a.fixed);
+  return { ops, schemas, permissions: [...perms].sort() };
+}
+
+export function findOp(spec: Spec, method: string, pathname: string): Op | undefined {
+  return spec.ops.find((o) => o.method === method && o.match.test(pathname));
+}
+
+interface Ctx {
+  spec: Spec;
+  profile: HardProfile;
+  /** Số mảng đã đi qua (0: chưa gặp mảng nào). */
+  arrays: number;
+  /** Thứ tự dòng trong mảng ngoài cùng, để dữ liệu đổi theo dòng. */
+  row: number;
+  depth: number;
+  key: string;
+  seen: readonly string[];
+  /** Đếm chung của một câu trả lời: mỗi uuid một số, không trùng khóa. */
+  serial: { n: number };
+}
+
+function resolve(ctx: Ctx, s: Schema): { schema: Schema; ref?: string } {
+  const ref = s.$ref;
+  if (typeof ref !== "string") return { schema: s };
+  const name = ref.replace("#/components/schemas/", "");
+  const target = ctx.spec.schemas[name];
+  if (target === undefined) throw new Error(`thiếu schema ${ref}`);
+  return { schema: target, ref: name };
+}
+
+function uuid(ctx: Ctx): string {
+  ctx.serial.n++;
+  return `0195f3b2-0000-7000-8000-${ctx.serial.n.toString(16).padStart(12, "0")}`;
+}
+
+/** Chữ thường theo tên trường (cho hồ sơ không ép chữ dài). */
+function plainText(key: string, row: number): string {
+  const k = key.toLowerCase();
+  const n = String(row + 1);
+  if (k.includes("code") || k.includes("sku")) return `DAM${n.padStart(4, "0")}`;
+  if (k.includes("name") || k.includes("title") || k.includes("label")) return `Đầm suông công sở cổ vuông ${n}`;
+  if (k.includes("note") || k.includes("reason") || k.includes("message") || k.includes("description")) {
+    return "Khách hay đổi size, tư vấn kỹ số đo trước khi chốt.";
+  }
+  if (k.includes("address") || k.includes("street")) return "12 ngõ 45 Trần Duy Hưng, Phường Trung Hòa";
+  return `Mẫu ${n}`;
+}
+
+function genString(ctx: Ctx, s: Schema): string | null {
+  const key = ctx.key;
+  if (key === "nextCursor") return ctx.profile.rows >= 200 ? "qa-next" : null;
+  if (Array.isArray(s.enum) && s.enum.length > 0) {
+    const v: unknown = s.enum[ctx.row % s.enum.length];
+    return typeof v === "string" ? v : String(v);
+  }
+  const minute = String(ctx.row % 60).padStart(2, "0");
+  switch (s.format) {
+    case "uuid":
+      return uuid(ctx);
+    case "date-time":
+      return `2026-11-30T07:${minute}:00Z`;
+    case "date":
+      return "2026-11-30";
+    case "uri":
+      return `https://${QA_HOST}/${String(ctx.row)}.png`;
+    case "ip":
+      return "203.0.113.7";
+    case "binary":
+    case "password":
+      return "";
+    default:
+      break;
+  }
+  const k = key.toLowerCase();
+  let v: string;
+  if (k.includes("phone")) v = "0912345678";
+  else if (k.includes("email")) v = `lan${String(ctx.row)}@${QA_HOST}`;
+  else if (k.endsWith("url")) v = `https://${QA_HOST}/${String(ctx.row)}.png`;
+  else if (k.includes("color")) v = "#c0392b";
+  else if (k === "currency") v = "VND";
+  else if (k.endsWith("id") || k.endsWith("ids")) v = uuid(ctx);
+  else if (k.endsWith("at") || k.includes("date") || k.includes("time")) v = `2026-11-30T07:${minute}:00Z`;
+  else v = ctx.profile.text === null ? plainText(key, ctx.row) : longWord(ctx.profile.text);
+  if (typeof s.maxLength === "number" && Array.from(v).length > s.maxLength) {
+    v = Array.from(v).slice(0, s.maxLength).join("");
+  }
+  return v;
+}
+
+function genNumber(ctx: Ctx, s: Schema, integer: boolean): number {
+  const k = ctx.key.toLowerCase();
+  const hard = ctx.profile.text !== null || ctx.profile.rows >= 200;
+  let v: number;
+  if (/amount|price|total|money|cod|fee|cost|revenue|sum|value|paid|refund|discount|subtotal/u.test(k)) {
+    v = hard ? HARD_MONEY : 1_800_000;
+  } else if (/count|qty|quantity|stock|onhand|available|orders|units|sold|reserved/u.test(k)) {
+    v = hard ? HARD_COUNT : 12;
+  } else if (/percent|rate|ratio|share/u.test(k)) {
+    v = integer ? 42 : 0.4242;
+  } else if (k === "version") {
+    v = 3;
+  } else {
+    v = integer ? (hard ? HARD_COUNT : 7) : 1.5;
+  }
+  if (typeof s.maximum === "number" && v > s.maximum) v = s.maximum;
+  if (typeof s.minimum === "number" && v < s.minimum) v = s.minimum;
+  return v;
+}
+
+function mergeAllOf(ctx: Ctx, parts: unknown[]): Schema {
+  const props: Schema = {};
+  const required: string[] = [];
+  for (const p of parts) {
+    if (!isObj(p)) continue;
+    const { schema } = resolve(ctx, p);
+    const inner = Array.isArray(schema.allOf) ? mergeAllOf(ctx, schema.allOf) : schema;
+    if (isObj(inner.properties)) Object.assign(props, inner.properties);
+    if (Array.isArray(inner.required)) for (const r of inner.required) if (typeof r === "string") required.push(r);
+  }
+  return { type: "object", properties: props, required };
+}
+
+/** Nhánh đầu của oneOf/anyOf; có discriminator thì đặt đúng giá trị cho nhánh đó. */
+function pickBranch(ctx: Ctx, s: Schema, list: unknown[]): unknown {
+  const first = list[0];
+  if (!isObj(first)) return null;
+  const value = gen({ ...ctx, depth: ctx.depth + 1 }, first);
+  const disc = s.discriminator;
+  if (isObj(disc) && typeof disc.propertyName === "string" && isObj(value)) {
+    const ref = typeof first.$ref === "string" ? first.$ref : "";
+    const mapping = isObj(disc.mapping) ? disc.mapping : {};
+    const tag = Object.entries(mapping).find(([, r]) => r === ref)?.[0] ?? ref.replace("#/components/schemas/", "");
+    if (tag !== "") value[disc.propertyName] = tag;
+  }
+  return value;
+}
+
+function genObject(ctx: Ctx, s: Schema): Schema {
+  const out: Schema = {};
+  if (isObj(s.properties)) {
+    for (const [k, v] of Object.entries(s.properties)) {
+      if (isObj(v)) out[k] = gen({ ...ctx, key: k, depth: ctx.depth + 1 }, v);
+    }
+  } else if (isObj(s.additionalProperties)) {
+    const add = s.additionalProperties;
+    for (const k of ["a", "b"]) out[k] = gen({ ...ctx, key: k, depth: ctx.depth + 1 }, add);
+  }
+  return out;
+}
+
+function gen(ctx: Ctx, raw: Schema): unknown {
+  const { schema: s, ref } = resolve(ctx, raw);
+  // Schema đệ quy hay quá sâu: dừng bằng giá trị rỗng hợp lệ nhất.
+  if (ref !== undefined && ctx.seen.filter((x) => x === ref).length >= 2) return s.type === "array" ? [] : null;
+  if (ctx.depth > 12) return null;
+  const next: Ctx = ref === undefined ? ctx : { ...ctx, seen: [...ctx.seen, ref] };
+  if (Array.isArray(s.allOf)) return genObject(next, mergeAllOf(next, s.allOf));
+  if (Array.isArray(s.oneOf)) return pickBranch(next, s, s.oneOf);
+  if (Array.isArray(s.anyOf)) return pickBranch(next, s, s.anyOf);
+  switch (s.type) {
+    case "array": {
+      const items = isObj(s.items) ? s.items : {};
+      const outer = next.arrays === 0;
+      const n = outer ? next.profile.rows : Math.min(next.profile.rows, 2);
+      return Array.from({ length: n }, (_, i) =>
+        gen({ ...next, arrays: next.arrays + 1, row: outer ? i : next.row, depth: next.depth + 1 }, items),
+      );
+    }
+    case "string":
+      return genString(next, s);
+    case "integer":
+      return genNumber(next, s, true);
+    case "number":
+      return genNumber(next, s, false);
+    case "boolean":
+      return next.row % 2 === 0;
+    default:
+      if (isObj(s.properties) || isObj(s.additionalProperties)) return genObject(next, s);
+      return null;
+  }
+}
+
+/** Câu trả lời giả cho một yêu cầu. `pathname` không kèm query. */
+export function fakeResponse(spec: Spec, method: string, pathname: string, profileName: ProfileName): FakeResult {
+  const profile: HardProfile = PROFILES[profileName];
+  if (pathname.startsWith("/health/")) return { status: 200, body: { status: "ok" } };
+  if (pathname === "/api/v1/me") {
+    return {
+      status: 200,
+      body: {
+        userId: "0195f3b2-0000-7000-8000-000000000001",
+        email: `qa@${QA_HOST}`,
+        grants: spec.permissions.map((permission) => ({ permission, scope: { type: "all", id: "" } })),
+      },
+    };
+  }
+  if (profile.status !== undefined) {
+    const error = profile.status === 403 ? "forbidden" : "internal";
+    return { status: profile.status, body: { error, request_id: "qa-7f3a2c" } };
+  }
+  const op = findOp(spec, method, pathname);
+  if (op === undefined) return { status: 404, body: { error: "not_found", request_id: "qa-404" }, unknown: true };
+  if (op.schema === null) return { status: op.status, body: null };
+  const ctx: Ctx = { spec, profile, arrays: 0, row: 0, depth: 0, key: "", seen: [], serial: { n: 0 } };
+  return { status: op.status, body: gen(ctx, op.schema) };
+}

@@ -241,7 +241,21 @@ describe("Băng toàn CRM (W16)", () => {
   it("đang nhận đơn → không hiện băng", async () => {
     fake.state = intake({ paused: false });
     renderScreens(
-      [{ path: "/x", label: "x", group: "Website", permission: "order.read", order: 1, element: <><p>trang</p><WebPausedNotice /></> }],
+      [
+        {
+          path: "/x",
+          label: "x",
+          group: "Website",
+          permission: "order.read",
+          order: 1,
+          element: (
+            <>
+              <p>trang</p>
+              <WebPausedNotice />
+            </>
+          ),
+        },
+      ],
       "/x",
     );
     expect(await screen.findByText("trang")).toBeTruthy();

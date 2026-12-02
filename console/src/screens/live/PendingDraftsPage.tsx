@@ -5,8 +5,15 @@
 // khách hay hội thoại comment do máy chủ trả, Task 501; thay cách tìm của tệp task 177 Quyết định 6).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
-import { getMe, getPageSettings, remindPendingDrafts, type PendingDraft, type RemindOutcome } from "../../api";
+import { useNavigate } from "react-router";
+import {
+  getMe,
+  getPageSettings,
+  listReplyTemplates,
+  remindPendingDrafts,
+  type PendingDraft,
+  type RemindOutcome,
+} from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
@@ -14,10 +21,21 @@ import { queryKey } from "../../app/queryClient";
 import { formatMoney } from "../products/productRules";
 import { PENDING_KEY } from "./ClaimPanel";
 import { askChip, hourMinute, itemsText, sessionTitle } from "./liveRules";
-import { useNow, useSelectedSession } from "./LivePage";
+import { useNow, usePages, useSelectedSession } from "./LivePage";
+import { SessionPicker } from "./SessionPicker";
 import "../don/don.css";
 import "./live.css";
-import { Button, DataTable } from "../../ui";
+import {
+  Button,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Notice,
+  StatTile,
+  StatTiles,
+  confirm,
+} from "../../ui";
 
 /** Câu khi Page chưa chọn mẫu xin địa chỉ (remindPendingDrafts đòi templateId). */
 export const TEXT_NO_TEMPLATE = "Page chưa chọn mẫu xin địa chỉ (Cài đặt hộp chat).";
@@ -76,6 +94,12 @@ export function PendingDraftsPage() {
     enabled: s !== undefined,
   });
   const templateId = settings.data?.askAddressTemplateId;
+  const tpls = useQuery({
+    queryKey: queryKey("conversation.reply-templates", s?.pageId),
+    queryFn: () => unwrap(listReplyTemplates({ query: { pageId: s?.pageId ?? "" } })),
+    enabled: s !== undefined && templateId !== undefined,
+  });
+  const templateTitle = tpls.data?.items.find((x) => x.id === templateId)?.title ?? "Xin địa chỉ live";
   const write = useWriteAction((key, b: RemindBody) =>
     unwrap(
       remindPendingDrafts({
@@ -88,6 +112,15 @@ export function PendingDraftsPage() {
 
   const remind = async (orderIds: string[] | null) => {
     if (s === undefined || templateId === undefined) return;
+    if (orderIds === null) {
+      const ok = await confirm({
+        title: `Nhắc ${String(items.length)} khách gửi địa chỉ?`,
+        body: `Mỗi khách nhận một tin riêng theo mẫu "${templateTitle}". CRM tự bỏ qua đơn vừa nhắc trong 60 phút và khách không nhắn được.`,
+        confirmLabel: `Nhắc ${String(items.length)} khách`,
+        cancelLabel: "Không",
+      });
+      if (!ok) return;
+    }
     const r = await write.run({ sessionId: s.id, orderIds, templateId });
     if (!r.ok) return;
     setOutcomes({ all: orderIds === null, results: r.data.results });
@@ -95,7 +128,10 @@ export function PendingDraftsPage() {
   };
 
   const items = [...(drafts.data?.items ?? [])].sort(byExpiry);
-  const shown = repliedOnly ? items.filter((d) => d.customerRepliedAfterAsk) : items;
+  const shown = (repliedOnly ? items.filter((d) => d.customerRepliedAfterAsk) : items)
+    .slice()
+    .sort((a, b) => Number(b.customerRepliedAfterAsk) - Number(a.customerRepliedAfterAsk) || byExpiry(a, b));
+  const repliedCount = items.filter((d) => d.customerRepliedAfterAsk).length;
   const codeOf = (id: string) => items.find((d) => d.orderId === id);
   const rowOutcome = (id: string) =>
     outcomes?.all === false ? outcomes.results.find((o) => o.orderId === id) : undefined;
@@ -105,18 +141,25 @@ export function PendingDraftsPage() {
       ? TEXT_NO_TEMPLATE
       : null;
 
+  const pickSession = (id: string) => {
+    setOutcomes(null);
+    void navigate(`/live/${id}/thieu-dia-chi`);
+  };
+  const pages = usePages();
   const header = (
-    <div className="page-h">
-      <div>
-        <p className="crumb">
-          <Link to={s === undefined ? "/live" : `/live/${s.id}`}>Hộp chat · Live</Link> / Đã chốt, thiếu địa chỉ
-        </p>
-        <h1>Đã chốt, thiếu địa chỉ</h1>
-        <p className="sub">
-          Đơn nháp chốt từ comment live còn chờ khách gửi địa chỉ. Khách trả lời thì mở hội thoại để hoàn tất đơn ngay
-          cạnh khung chat.
-        </p>
-      </div>
+    <div className="live-head">
+      <h1>Đã chốt, thiếu địa chỉ</h1>
+      <SessionPicker
+        sessions={list}
+        selectedId={s?.id ?? null}
+        pageName={pages.name}
+        pages={pages.items}
+        canStart={canOperate}
+        onPick={pickSession}
+      />
+      <Button variant="secondary" to={s === undefined ? "/live" : `/live/${s.id}`}>
+        Về Live
+      </Button>
     </div>
   );
 
@@ -124,12 +167,10 @@ export function PendingDraftsPage() {
     return (
       <div className="stack live-page">
         {header}
-        <div className="empty">
-          <h2>{list.length === 0 ? "Chưa có phiên live hôm nay" : "Không thấy phiên này trong các phiên hôm nay"}</h2>
-          <Button variant="text" to="/live">
-            Về Live
-          </Button>
-        </div>
+        <EmptyState
+          title={list.length === 0 ? "Chưa có phiên live hôm nay" : "Không thấy phiên này trong các phiên hôm nay"}
+          action={{ label: "Về Live", to: "/live" }}
+        />
       </div>
     );
   }
@@ -140,105 +181,90 @@ export function PendingDraftsPage() {
   return (
     <div className="stack live-page">
       {header}
-      <div className="toolbar" style={{ margin: 0 }}>
-        <span className="select-wrap" style={{ flex: "0 1 360px" }}>
-          <select
-            aria-label="Phiên"
-            value={s?.id ?? ""}
-            onChange={(e) => {
+      {drafts.isError && (
+        <ErrorState
+          title="Chưa tải được đơn nháp"
+          message="Thử lại sau ít giây."
+          onRetry={() => void drafts.refetch()}
+        />
+      )}
+      <LoadingState active={drafts.isPending && s !== undefined} label="Đang tải đơn nháp" kind="lines" />
+      {drafts.data !== undefined && (
+        <div className="row-between">
+          <StatTiles label="Số đơn của phiên">
+            <StatTile label="Còn nháp" value={items.length} />
+            <StatTile
+              label="Khách đã trả lời"
+              value={repliedCount}
+              pressed={repliedOnly}
+              onClick={() => {
+                setRepliedOnly(!repliedOnly);
+              }}
+            />
+            <StatTile label="Đã xác nhận" value={drafts.data.confirmedCount} />
+            <StatTile label="Hết hạn, đã hủy" value={drafts.data.expiredCount} />
+          </StatTiles>
+          {items.length > 0 && (
+            <div className="act">
+              <Button
+                variant="primary"
+                disabled={noRemind !== null || write.pending || templateId === undefined}
+                onClick={() => void remind(null)}
+              >
+                {`Nhắc tất cả (${String(items.length)})`}
+              </Button>
+              <span className="reason">{noRemind ?? "Bỏ qua đơn vừa nhắc trong 60 phút."}</span>
+            </div>
+          )}
+        </div>
+      )}
+      {write.message !== null && <Notice tone="err">{write.message}</Notice>}
+      {outcomes?.all === true && (
+        <Notice
+          tone="ok"
+          title={`Đã xếp ${String(queued)} tin nhắc`}
+          action={{
+            label: "Đóng",
+            onClick: () => {
               setOutcomes(null);
-              void navigate(`/live/${e.target.value}/thieu-dia-chi`);
-            }}
-          >
-            {list.map((x) => (
-              <option key={x.id} value={x.id}>
-                {sessionTitle(x)}
-              </option>
-            ))}
-          </select>
-        </span>
-        <button
-          type="button"
-          className="toggle"
-          aria-pressed={repliedOnly}
-          onClick={() => {
-            setRepliedOnly(!repliedOnly);
+            },
           }}
         >
-          Khách đã trả lời
-        </button>
-        <span className="grow" />
-        {items.length > 0 && (
-          <div className="act">
-            <Button
-              variant="primary"
-              disabled={noRemind !== null || write.pending || templateId === undefined}
-              onClick={() => void remind(null)}
-            >
-              {`Nhắc tất cả (${String(items.length)})`}
-            </Button>
-            <span className="reason">{noRemind ?? "Bỏ qua đơn vừa nhắc trong 60 phút."}</span>
-          </div>
-        )}
-      </div>
-      {drafts.isError && <div className="box box-err">Chưa tải được đơn nháp. Thử lại sau ít giây.</div>}
-      {drafts.isPending && s !== undefined && <p className="small muted">Đang tải đơn nháp…</p>}
-      {drafts.data !== undefined && (
-        <div className="lstats">
-          <span>
-            Còn nháp <b>{items.length}</b>
-          </span>
-          <span>
-            Đã xác nhận <b>{drafts.data.confirmedCount}</b>
-          </span>
-          <span>
-            Hết hạn, đã hủy <b>{drafts.data.expiredCount}</b>
-          </span>
-        </div>
+          {skipped.length > 0 && `Bỏ qua ${String(skipped.length)}. Lý do từng đơn ghi ở cột Xin địa chỉ.`}
+        </Notice>
       )}
-      {write.message !== null && <div className="box box-err small">{write.message}</div>}
-      {outcomes?.all === true && (
-        <div className="card">
-          <div className="box box-ok small">
-            <b className="ok-text">{`Đã xếp ${String(queued)} tin nhắc`}</b>
-            {skipped.length > 0 && ` · bỏ qua ${String(skipped.length)}`}
-          </div>
-          {skipped.length > 0 && (
-            <ul className="olines res" style={{ marginTop: 8 }}>
-              {skipped.map((o) => {
-                const d = codeOf(o.orderId);
-                return (
-                  <li key={o.orderId}>
-                    <span>{d === undefined ? o.orderId : `${d.orderCode} · ${d.customer.name}`}</span>
-                    <span className="small muted">{o.reason ?? "Bỏ qua"}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+      {outcomes?.all === true && skipped.length > 0 && (
+        <ul className="olines res">
+          {skipped.map((o) => {
+            const d = codeOf(o.orderId);
+            return (
+              <li key={o.orderId}>
+                <span>{d === undefined ? o.orderId : `${d.orderCode} · ${d.customer.name}`}</span>
+                <span className="small muted">{o.reason ?? "Bỏ qua"}</span>
+              </li>
+            );
+          })}
+        </ul>
       )}
       {drafts.data !== undefined && drafts.data.expiredCount > 0 && (
-        <div className="box box-info small">
-          <b>{`${String(drafts.data.expiredCount)} đơn nháp quá hạn đã tự hủy`}</b> vì khách không gửi địa chỉ kịp hạn.
-          Hàng đã trả về "có thể bán"; lý do "Hết hạn đơn nháp" ghi ở từng đơn.{" "}
-          <Button variant="text" to="/don">
-            Xem đơn
-          </Button>
-        </div>
+        <Notice
+          tone="info"
+          title={`${String(drafts.data.expiredCount)} đơn nháp quá hạn đã tự hủy`}
+          action={{ label: "Xem đơn", onClick: () => void navigate("/don") }}
+        >
+          Vì khách không gửi địa chỉ kịp hạn. Hàng đã trả về "có thể bán"; lý do "Hết hạn đơn nháp" ghi ở từng đơn.
+        </Notice>
       )}
       {drafts.data !== undefined && items.length === 0 && (
-        <div className="empty">
-          <h2>Không còn đơn nào thiếu địa chỉ</h2>
-          {s !== undefined && (
-            <p className="small muted">
-              {`Phiên "${sessionTitle(s)}": ${String(drafts.data.confirmedCount)} đơn đã xác nhận, ${String(drafts.data.expiredCount)} hết hạn.`}
-            </p>
-          )}
-          <Button variant="text" to={s === undefined ? "/live" : `/live/${s.id}`}>
-            Về Live
-          </Button>
-        </div>
+        <EmptyState
+          title="Không còn đơn nào thiếu địa chỉ"
+          text={
+            s === undefined
+              ? undefined
+              : `Phiên "${sessionTitle(s)}": ${String(drafts.data.confirmedCount)} đơn đã xác nhận, ${String(drafts.data.expiredCount)} hết hạn.`
+          }
+          action={{ label: "Về Live", to: s === undefined ? "/live" : `/live/${s.id}` }}
+        />
       )}
       {shown.length > 0 && s !== undefined && (
         <DataTable

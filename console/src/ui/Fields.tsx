@@ -104,6 +104,7 @@ export interface MoneyFieldProps extends FieldBase {
   unit?: string;
   min?: number;
   max?: number;
+  /** Mặc định "0" (mockup bộ component mục 9: "Giá bán * 0 đ"). */
   placeholder?: string;
   name?: string;
 }
@@ -131,7 +132,7 @@ export function MoneyField(p: MoneyFieldProps) {
           inputMode="numeric"
           className="ui-ctl ui-num"
           value={p.value === null ? "" : groupDigits(p.value)}
-          placeholder={p.placeholder}
+          placeholder={p.placeholder ?? "0"}
           disabled={p.disabled}
           onBlur={f.touch}
           onPaste={(e) => {

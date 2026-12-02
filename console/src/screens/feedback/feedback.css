@@ -15,3 +15,24 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.fb-open {
+  all: unset;
+  display: -webkit-box;
+  cursor: pointer;
+  min-width: 0;
+  max-width: 420px;
+}
+.fb-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+/* Liên kết hồ sơ nằm trên lớp phủ của dòng để bấm riêng được. */
+.fb-who .cell-a {
+  position: relative;
+  z-index: 1;
+}
+.fb-open:focus-visible {
+  outline: 2px solid var(--ink);
+}

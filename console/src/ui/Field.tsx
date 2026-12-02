@@ -1,6 +1,7 @@
 // Khung chung của mọi ô nhập (Task 567, mockup bộ component mục 2): nhãn ở trên, dấu * bắt buộc, gợi ý hoặc lỗi dưới
 // ô. HV26: lỗi tại chỗ chỉ hiện sau khi rời ô (không báo lúc đang gõ); lỗi từ máy chủ (`error`) hiện ngay.
 import { useId, useState, type ReactNode } from "react";
+import { useFormSubmitted } from "./Form";
 
 export interface FieldShellProps {
   id: string;
@@ -94,9 +95,13 @@ interface BlurErrorOptions {
   error?: string;
 }
 
-/** Lỗi hiện sau khi rời ô lần đầu, rồi cập nhật theo từng lần sửa (sửa đúng là hết lỗi ngay). */
+/**
+ * Lỗi hiện sau khi rời ô lần đầu (hoặc sau khi bấm Lưu của <Form> chứa ô), rồi cập nhật theo từng lần sửa (sửa đúng
+ * là hết lỗi ngay).
+ */
 export function useBlurError(o: BlurErrorOptions): { error: string | undefined; touch: () => void } {
   const [touched, setTouched] = useState(false);
+  const submitted = useFormSubmitted();
   let own: string | undefined;
   if (o.empty) {
     own = o.required === true ? `Chưa ${o.verb} ${o.label.toLowerCase()}.` : undefined;
@@ -104,7 +109,7 @@ export function useBlurError(o: BlurErrorOptions): { error: string | undefined; 
     own = o.check?.();
   }
   return {
-    error: o.error ?? (touched ? own : undefined),
+    error: o.error ?? (touched || submitted ? own : undefined),
     touch: () => {
       setTouched(true);
     },

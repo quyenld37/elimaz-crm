@@ -236,8 +236,9 @@ WHERE m.channel_account_id = $2
   AND (m.sent_at, m.id) > ($4::timestamptz, $5::uuid)
   AND (NOT $6::boolean OR m.body ~ '[0-9]')
   AND (NOT $7::boolean OR cl.message_id IS NULL)
+  AND ($8::text = '' OR m.body ILIKE '%' || $8::text || '%' OR cu.full_name ILIKE '%' || $8::text || '%')
 ORDER BY m.sent_at, m.id
-LIMIT $8::int
+LIMIT $9::int
 `
 
 type ListSessionCommentsParams struct {
@@ -248,6 +249,7 @@ type ListSessionCommentsParams struct {
 	AfterID          uuid.UUID
 	PhoneOnly        bool
 	UnhandledOnly    bool
+	Search           string
 	Lim              int32
 }
 
@@ -271,7 +273,8 @@ type ListSessionCommentsRow struct {
 
 // Comment live của khách dưới bài của phiên (khớp mã bài, mã live hay mã video như MatchLiveComment), theo (sent_at, id)
 // tăng dần sau mốc after; lọc có SĐT (mẫu thô, Go lọc lại chính xác) và chưa chốt. Kèm khách, ghi nhận, tin riêng mới
-// nhất của comment, khách có nháp của phiên.
+// nhất của comment, khách có nháp của phiên. @search (đã thoát %, _, \ ở bên gọi; rỗng: không lọc, Task 637): tên khách
+// hay chữ trong comment, không phân biệt hoa thường.
 func (q *Queries) ListSessionComments(ctx context.Context, arg ListSessionCommentsParams) ([]ListSessionCommentsRow, error) {
 	rows, err := q.db.Query(ctx, listSessionComments,
 		arg.LiveSessionID,
@@ -281,6 +284,7 @@ func (q *Queries) ListSessionComments(ctx context.Context, arg ListSessionCommen
 		arg.AfterID,
 		arg.PhoneOnly,
 		arg.UnhandledOnly,
+		arg.Search,
 		arg.Lim,
 	)
 	if err != nil {

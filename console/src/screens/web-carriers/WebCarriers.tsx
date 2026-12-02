@@ -6,7 +6,7 @@
 // lấy từ getWebCarrierSettings. W15 (ux-2911): "Hãng trên web" là trang riêng 2 cột (WebCarriersPage): trái là hãng
 // khách thấy (lưu ngay), phải là "Khi khách đặt hàng" (lưu bằng nút). Lỗi 409 hiện bằng hộp useConflict (W13).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   getWebCarrierSettings,
   reorderWebCarriers,
@@ -359,18 +359,8 @@ function ReadOnlySettings({ data, accounts }: { data: WebCarrierSettings; accoun
   );
 }
 
-export function WebCarriers({
-  accounts,
-  manage,
-  focus = false,
-}: {
-  accounts: readonly CarrierAccount[];
-  manage: boolean;
-  /** Cuộn tới thẻ khi mở (chỉ còn dùng khi thẻ nằm trong màn Kết nối vận chuyển). */
-  focus?: boolean;
-}) {
+export function WebCarriers({ accounts, manage }: { accounts: readonly CarrierAccount[]; manage: boolean }) {
   const qc = useQueryClient();
-  const ref = useRef<HTMLElement>(null);
   const settings = useQuery({ queryKey: WEB_SETTINGS_KEY, queryFn: () => unwrap(getWebCarrierSettings()) });
   const [notice, setNotice] = useState<Notice>(null);
   const conflict = useConflict();
@@ -385,10 +375,6 @@ export function WebCarriers({
   const order = useWriteAction((key: string, body: ReorderWebCarriersRequest) =>
     unwrap(reorderWebCarriers({ body, headers: { "Idempotency-Key": key } })),
   );
-
-  useEffect(() => {
-    if (focus) ref.current?.scrollIntoView({ block: "start" });
-  }, [focus]);
 
   const reload = () => {
     void qc.invalidateQueries({ queryKey: accountsKey });
@@ -493,7 +479,7 @@ export function WebCarriers({
     );
 
   return (
-    <section className="webcar" aria-label="Hãng trên website" ref={ref}>
+    <section className="webcar" aria-label="Hãng trên website">
       {settings.isError && (
         <div className="box box-err" role="alert">
           {errorMessage(settings.error)}

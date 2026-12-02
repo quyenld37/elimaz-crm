@@ -114,6 +114,58 @@ paths:
                 $ref: "#/components/schemas/AuditLogPage"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/identity/audit-logs/count:
+    get:
+      operationId: countAuditLogs
+      summary: Tổng số dòng nhật ký thao tác khớp bộ lọc, cho dòng "Đang xem N / tổng" (Task 637)
+      description: Cùng bộ lọc với listAuditLogs (không có cursor); bộ lọc sai → 400 invalid_input.
+      x-permission: audit.read
+      parameters:
+        - name: action
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - name: actorId
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - name: entityType
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - name: entityId
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Tổng số dòng
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogCount"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/identity/audit-actors:
     get:
       operationId: listAuditActors
@@ -1961,6 +2013,16 @@ paths:
           description: 'true = vận đơn hiện hành đã in nhãn; false = có vận đơn hiện hành, chưa in nhãn (Task M3-45)'
           schema:
             type: boolean
+        - name: cancelKind
+          in: query
+          required: false
+          description: 'Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635)'
+          schema:
+            type: array
+            maxItems: 4
+            items:
+              $ref: "#/components/schemas/OrderCancelKind"
+          explode: true
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -2841,6 +2903,18 @@ paths:
                 $ref: "#/components/schemas/CustomerTag"
         default:
           $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteCustomerTag
+      summary: 'Xóa nhãn khách: gỡ khỏi mọi khách (cả nhãn theo quy tắc), xóa quy tắc của nhãn; khách giữ nguyên (Task 637)'
+      x-permission: customer.tags.manage
+      parameters:
+        - $ref: "#/components/parameters/CustomerTagID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: deleteCustomerTag
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/customers/{id}/tags/{tagId}:
     put:
       operationId: addCustomerTag
@@ -3527,6 +3601,18 @@ paths:
                 $ref: "#/components/schemas/Coupon"
         default:
           $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteCoupon
+      summary: 'Xóa mã chưa ai dùng (chưa có lượt dùng, chưa trao cho khách); đã dùng hay đã trao → 409 coupon_locked_after_use (Task 637)'
+      x-permission: promotion.manage
+      parameters:
+        - $ref: "#/components/parameters/CouponID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: deleteCoupon
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/coupon-batches:
     get:
       operationId: listCouponBatches
@@ -3647,6 +3733,20 @@ paths:
                 $ref: "#/components/schemas/FlashSale"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/flash-sales/counts:
+    get:
+      operationId: countFlashSales
+      summary: 'Số đợt flash sale theo trạng thái cho thẻ lọc (Task 637)'
+      x-permission: promotion.flash.read
+      responses:
+        "200":
+          description: countFlashSales
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FlashSaleCounts"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/flash-sales/{flashSaleId}:
     get:
       operationId: getFlashSale
@@ -3683,6 +3783,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FlashSale"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteFlashSale
+      summary: 'Xóa đợt nháp cùng món của nó; đợt đã lên lịch, đang mở, đã đóng → 422 not_editable (Task 637)'
+      x-permission: promotion.flash.manage
+      parameters:
+        - $ref: "#/components/parameters/FlashSaleID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: deleteFlashSale
         default:
           $ref: "#/components/responses/Error"
   /api/v1/flash-sales/{flashSaleId}/items:
@@ -3876,6 +3988,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WebCampaign"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web-campaigns/counts:
+    get:
+      operationId: countWebCampaigns
+      summary: 'Số chiến dịch giảm giá theo trạng thái hiển thị tính lúc đọc cho thẻ lọc, chưa xóa, của người bán mặc định (Task 637)'
+      x-permission: promotion.read
+      responses:
+        "200":
+          description: countWebCampaigns
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebCampaignCounts"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/web-campaigns/{campaignId}:
@@ -5789,9 +5915,25 @@ paths:
   /api/v1/cod/discrepancies:
     get:
       operationId: listCodDiscrepancies
+      description: >-
+        kind và carrierKey lọc ngay trong câu SQL (trang đủ mục, con trỏ đúng). summary (chỉ trang đầu, không cursor) là
+        tổng của TOÀN BỘ danh sách theo (loại, hãng), không phụ thuộc bộ lọc: màn cộng các dòng khớp bộ lọc (Task 636).
       summary: 'Lệch đối soát: dòng lệch tiền, trùng, ngoài hệ thống; phần thiếu còn mở; tiền về rồi mới hoàn (Task M3-32)'
       x-permission: cash.cod.read
       parameters:
+        - name: kind
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [statement_line, open_remainder, remitted_then_returned]
+        - name: carrierKey
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -5806,9 +5948,19 @@ paths:
   /api/v1/cod/overdue:
     get:
       operationId: listCodOverdue
+      description: >-
+        carrierKey lọc theo hãng. summary (chỉ trang đầu) là tổng tiền hãng đang giữ theo hãng của TOÀN BỘ danh sách quá
+        hạn, không phụ thuộc bộ lọc (Task 636).
       summary: 'Vận đơn giao xong quá hạn mà hãng chưa trả tiền COD (Task M3-32)'
       x-permission: cash.cod.read
       parameters:
+        - name: carrierKey
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -8416,6 +8568,28 @@ paths:
                 $ref: "#/components/schemas/LiveSessionList"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/live-sessions/pending-count:
+    get:
+      operationId: countLivePending
+      summary: 'Số đơn nháp "đã chốt, thiếu địa chỉ" của mọi phiên live bắt đầu từ mốc since trên các Page được xem; số trên menu Live (Task 637)'
+      x-permission: conversation.read
+      parameters:
+        - name: since
+          in: query
+          required: true
+          description: Mốc bắt đầu phiên (đầu ngày hôm nay giờ Việt Nam do màn hình tính)
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: countLivePending
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LivePendingCount"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/live-sessions/{id}/end:
     post:
       operationId: endLiveSessionManually
@@ -8436,7 +8610,7 @@ paths:
   /api/v1/live-sessions/{id}/comments:
     get:
       operationId: listLiveComments
-      summary: 'Comment của phiên live theo thời gian; lọc có SĐT, chưa xử lý (Task 172)'
+      summary: 'Comment của phiên live theo thời gian; lọc có SĐT, chưa xử lý, tìm theo tên khách hay chữ trong comment (Task 172, 637)'
       x-permission: conversation.read
       parameters:
         - $ref: "#/components/parameters/LiveSessionID"
@@ -8466,6 +8640,13 @@ paths:
           required: false
           schema:
             type: boolean
+        - name: q
+          in: query
+          required: false
+          description: 'Tìm theo tên khách hay chữ trong comment, không phân biệt hoa thường; không ghi vào log (Task 637)'
+          schema:
+            type: string
+            maxLength: 100
       responses:
         "200":
           description: listLiveComments
@@ -13502,8 +13683,39 @@ components:
           format: date-time
     OrderCounts:
       type: object
-      required: [labels, total]
+      required: [labels, total, groups, cancelKinds]
       properties:
+        groups:
+          type: array
+          description: 'Đủ 6 nhóm của Nhanh theo thứ tự thanh (Task 635): số đơn của nhóm (tổng các nhãn của nhóm), số đơn cần xử lý (nhãn tô đỏ: chờ duyệt giảm giá, chờ hàng, thất bại, đang yêu cầu hủy), các nhãn con theo thứ tự thanh nhãn'
+          items:
+            type: object
+            required: [group, count, attention, labels]
+            properties:
+              group:
+                $ref: "#/components/schemas/OrderGroup"
+              count:
+                type: integer
+                format: int32
+              attention:
+                type: integer
+                format: int32
+              labels:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrderLabel"
+        cancelKinds:
+          type: array
+          description: 'Đủ 4 loại hủy của các đơn cancelled (Task 635); cộng lại bằng số của nhãn cancelled'
+          items:
+            type: object
+            required: [kind, count]
+            properties:
+              kind:
+                $ref: "#/components/schemas/OrderCancelKind"
+              count:
+                type: integer
+                format: int32
         labels:
           type: array
           description: Đủ 17 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0
@@ -13647,6 +13859,32 @@ components:
         version:
           type: integer
           format: int64
+    LivePendingCount:
+      type: object
+      required: [count]
+      properties:
+        count: {type: integer, format: int32, description: 'Số đơn nháp có ghi nhận trong các phiên đó, mỗi đơn một lần'}
+    FlashSaleCounts:
+      type: object
+      required: [total, draft, scheduled, open, closed]
+      description: Số đợt theo trạng thái; draft + scheduled + open + closed = total
+      properties:
+        total: {type: integer, format: int32}
+        draft: {type: integer, format: int32}
+        scheduled: {type: integer, format: int32}
+        open: {type: integer, format: int32}
+        closed: {type: integer, format: int32}
+    WebCampaignCounts:
+      type: object
+      required: [total, draft, paused, scheduled, active, ended]
+      description: Số chiến dịch chưa xóa theo trạng thái hiển thị; draft + paused + scheduled + active + ended = total
+      properties:
+        total: {type: integer, format: int32}
+        draft: {type: integer, format: int32}
+        paused: {type: integer, format: int32}
+        scheduled: {type: integer, format: int32}
+        active: {type: integer, format: int32}
+        ended: {type: integer, format: int32}
     CouponCounts:
       type: object
       required: [total, running, upcoming, nearlyUsedUp, ended, disabled]
@@ -15406,6 +15644,14 @@ components:
         - cancelled
         - delivered
         - returned
+    OrderGroup:
+      type: string
+      description: 'Nhóm của Nhanh trên thanh danh sách đơn (Task 635): confirm Xác nhận, pack Đóng gói, ship Đang chuyển, done Thành công, returns Chuyển hoàn, cancel Hủy (orderview.Groups)'
+      enum: [confirm, pack, ship, done, returns, cancel]
+    OrderCancelKind:
+      type: string
+      description: 'Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng), carrier HVC hủy (hủy qua hãng, dù lý do là gì)'
+      enum: [customer, out_of_stock, system, carrier]
     PendingReason:
       type: string
       description: Lý do đơn mới còn chờ; không có trường này nghĩa là không chờ
@@ -16245,6 +16491,8 @@ components:
         cancelledViaCarrier:
           type: boolean
           description: Đơn hủy qua hãng — màn hiện HVC hủy (Task 593)
+        cancelKind:
+          $ref: "#/components/schemas/OrderCancelKind"
         customerId:
           type: string
           format: uuid
@@ -18815,6 +19063,27 @@ components:
           $ref: "#/components/schemas/SignedMoney"
         matchStatus:
           $ref: "#/components/schemas/CodMatchStatus"
+    CodDiscrepancySummaryRow:
+      type: object
+      required: [kind, carrierKey, items, shortAmount, overAmount]
+      description: >-
+        Tổng của một (loại, hãng) trong "Lệch đối soát". Tiền chỉ tính trên vận đơn còn số dư hãng giữ ≠ 0, mỗi vận đơn
+        một lần: shortAmount là phần hãng còn giữ (carrier_holding > 0, cần đòi hãng), overAmount là phần hãng chuyển
+        dư (< 0, lấy trị tuyệt đối). Mục không có tiền (trùng, ngoài hệ thống, tiền về rồi hoàn) chỉ có items.
+      properties:
+        kind:
+          type: string
+          enum: [statement_line, open_remainder, remitted_then_returned]
+        carrierKey:
+          type: string
+          description: Rỗng khi mục không gắn được hãng
+        items:
+          type: integer
+          format: int32
+        shortAmount:
+          $ref: "#/components/schemas/Money"
+        overAmount:
+          $ref: "#/components/schemas/Money"
     CodDiscrepancyPage:
       type: object
       required: [items]
@@ -18825,6 +19094,11 @@ components:
             $ref: "#/components/schemas/CodDiscrepancy"
         nextCursor:
           type: string
+        summary:
+          type: array
+          description: Chỉ ở trang đầu (không cursor), rỗng khi không có mục (Task 636)
+          items:
+            $ref: "#/components/schemas/CodDiscrepancySummaryRow"
     CodOverdue:
       type: object
       required: [shipmentId, orderCode, carrierKey, trackingCode, deliveredAt, carrierHolding, days]
@@ -18849,6 +19123,17 @@ components:
         days:
           type: integer
           format: int32
+    CodOverdueSummaryRow:
+      type: object
+      required: [carrierKey, shipments, carrierHolding]
+      properties:
+        carrierKey:
+          type: string
+        shipments:
+          type: integer
+          format: int32
+        carrierHolding:
+          $ref: "#/components/schemas/Money"
     CodOverduePage:
       type: object
       required: [items]
@@ -18859,6 +19144,11 @@ components:
             $ref: "#/components/schemas/CodOverdue"
         nextCursor:
           type: string
+        summary:
+          type: array
+          description: Chỉ ở trang đầu (không cursor), tiền hãng đang giữ theo hãng của mọi vận đơn quá hạn (Task 636)
+          items:
+            $ref: "#/components/schemas/CodOverdueSummaryRow"
     CodAdjustmentRequest:
       type: object
       additionalProperties: false
@@ -19518,6 +19808,9 @@ components:
           type: integer
           format: int32
           description: Số đơn vị suất đã bán (đơn đã hoàn tất; đang giữ cho đơn nháp không tính), đếm trong PostgreSQL; đợt nháp 0 (Task 528)
+        revenue:
+          $ref: "#/components/schemas/Money"
+          description: Doanh số mang về — tổng tiền hàng sau giảm của các đơn đã giao có món của đợt này, mỗi đơn một lần; 0 khi chưa có (Task 636)
         createdAt:
           type: string
           format: date-time
@@ -19910,6 +20203,9 @@ components:
             format: int32
         preview:
           $ref: "#/components/schemas/WebCampaignPreviewCounts"
+        revenue:
+          $ref: "#/components/schemas/Money"
+          description: Doanh số mang về — tổng tiền hàng sau giảm của các đơn đã giao có dòng thuộc chiến dịch này, mỗi đơn một lần; 0 khi chưa có (Task 636)
         createdAt:
           type: string
           format: date-time
@@ -20495,6 +20791,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AuditActor"
+    AuditLogCount:
+      type: object
+      required: [total]
+      properties:
+        total: {type: integer, format: int64}
     AuditLogPage:
       type: object
       required: [items]
@@ -22469,6 +22770,13 @@ components:
           description: Đủ 24 giờ của kỳ trước; chỉ khi kỳ một ngày (Task 587)
           items:
             $ref: "#/components/schemas/SalesDashboardHourRow"
+        sameHourUntil:
+          type: string
+          format: date-time
+          description: >-
+            Có khi kỳ đang xem là đúng một ngày và hôm nay giờ VN nằm trong kỳ: các ô số placed, active, cancelled,
+            delivered, returned, avgGoodsAmount của kỳ trước chỉ tính tới mốc này (cùng giờ phút của hôm qua, loại
+            trừ) để so cùng giờ; period và byHour vẫn là cả ngày. Không có: các ô là cả kỳ trước (Task 636)
     SalesDashboardReport:
       type: object
       required: [status, period, generatedAt, placed, active, cancelled, delivered, returned, avgGoodsAmount, customerReturns, pending, byChannel, byDay]

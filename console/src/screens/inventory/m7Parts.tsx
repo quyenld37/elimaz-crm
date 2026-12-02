@@ -1,29 +1,6 @@
-// Mảnh giao diện dùng chung của hai màn M7 (Kiểm kho mở sổ, Hàng hoàn của đơn cũ): hộp lỗi, hộp thử lại, chân hộp xác nhận.
-import { useEffect, useRef, type ReactNode } from "react";
-import { errorMessage } from "../../app/errors";
-import { Button } from "../../ui";
-
-export function ErrorBox(props: { error: unknown; text?: string }) {
-  return (
-    <div className="box box-err" role="alert">
-      {props.text ?? errorMessage(props.error)}
-    </div>
-  );
-}
-
-/** Lỗi tải một danh sách: câu mở đầu, lý do của máy chủ, nút Thử lại. */
-export function RetryBox(props: { title: string; error: unknown; onRetry: () => void }) {
-  return (
-    <div className="box box-err" role="alert">
-      <b>{props.title}</b> <span>{errorMessage(props.error)}</span>
-      <div className="row" style={{ marginTop: 8 }}>
-        <Button variant="secondary" onClick={props.onRetry}>
-          Thử lại
-        </Button>
-      </div>
-    </div>
-  );
-}
+// Mảnh dùng chung của các màn kiểm kho, mở sổ, hàng hoàn cũ: chân hộp xác nhận, gộp lần gọi chậm, nhận biết điện thoại.
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button, EmptyState, ErrorState, LoadingState } from "../../ui";
 
 /** Chân hộp xác nhận: "Quay lại" và nút chính. */
 export function ConfirmFooter(props: {
@@ -38,9 +15,36 @@ export function ConfirmFooter(props: {
       <Button variant="secondary" onClick={props.onBack}>
         Quay lại
       </Button>
-      <Button variant={props.danger === true ? "danger" : "primary"} disabled={props.pending} onClick={props.onConfirm}>
+      <Button
+        variant={props.danger === true ? "danger" : "primary"}
+        loading={props.pending}
+        loadingLabel="Đang gửi"
+        onClick={props.onConfirm}
+      >
         {props.label}
       </Button>
+    </>
+  );
+}
+
+/** Trạng thái tải, lỗi, chưa có kho của màn chọn kho (Kiểm kho, Mở sổ): một chỗ, hai màn dùng lại. */
+export function WarehouseGate(props: {
+  loading: boolean;
+  error: Error | null;
+  /** Đã có kho để làm việc. */
+  hasWarehouse: boolean;
+  onRetry: () => void;
+  emptyTitle: string;
+  emptyText: string;
+}) {
+  const failed = props.error !== null;
+  return (
+    <>
+      <LoadingState active={props.loading && !failed} label="Đang tải danh sách kho" kind="lines" />
+      {props.error !== null && <ErrorState error={props.error} onRetry={props.onRetry} />}
+      {!props.loading && !failed && !props.hasWarehouse && (
+        <EmptyState title={props.emptyTitle} text={props.emptyText} />
+      )}
     </>
   );
 }
@@ -64,4 +68,26 @@ export function useLater(fn: () => void, ms: number): () => void {
       last.current();
     }, ms);
   };
+}
+
+const PHONE_QUERY = "(max-width: 759px)";
+
+/** true khi cửa sổ hẹp dưới 760 px (điện thoại): màn đổi bảng thành thẻ, chuyển nút phụ vào ⋯. Không có matchMedia → false. */
+export function usePhone(): boolean {
+  const [phone, setPhone] = useState(
+    () => typeof window.matchMedia === "function" && window.matchMedia(PHONE_QUERY).matches,
+  );
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return undefined;
+    const m = window.matchMedia(PHONE_QUERY);
+    const on = () => {
+      setPhone(m.matches);
+    };
+    on();
+    m.addEventListener("change", on);
+    return () => {
+      m.removeEventListener("change", on);
+    };
+  }, []);
+  return phone;
 }

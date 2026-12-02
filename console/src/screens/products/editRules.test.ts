@@ -9,6 +9,7 @@ import {
   applyProduct,
   applyVariant,
   canRemoveOption,
+  changeSummary,
   createBody,
   draftFromProduct,
   emptyDraft,
@@ -416,5 +417,24 @@ describe("số đo Dài/Rộng/Cao (Task 516, 517)", () => {
     );
     expect(saved.base.measure).toEqual({ length: "90", width: "", height: "" });
     expect(savePlan(saved.base, saved.edit)).toEqual([]);
+  });
+});
+
+describe("changeSummary (thanh Lưu, hộp hỏi khi rời trang)", () => {
+  it("không có bước nào → 0 thay đổi, câu trống", () => {
+    expect(changeSummary([])).toEqual({ count: 0, text: "" });
+  });
+  it("tên mẫu, giá bán 2 biến thể, 1 biến thể mới, phân loại, thứ tự", () => {
+    const rows = [variant(1, "Đen", "S"), variant(2, "Đen", "M")];
+    const base = draftFromProduct(product(rows), CLS);
+    let edit = setRow({ ...base, name: "Tên khác", status: "discontinued" }, base.rows[0]?.key ?? "", {
+      price: "390000",
+    });
+    edit = setRow(edit, base.rows[1]?.key ?? "", { price: "390000" });
+    edit = addOption(edit, "size", "L");
+    edit = { ...edit, categoryId: "c-khac" };
+    const sum = changeSummary(savePlan(base, edit));
+    expect(sum.text).toBe("tên mẫu, trạng thái, phân loại, 1 biến thể mới, giá bán 2 biến thể");
+    expect(sum.count).toBe(5);
   });
 });

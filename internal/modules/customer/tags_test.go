@@ -2,6 +2,7 @@ package customer_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -229,5 +230,44 @@ func TestTagAddConcurrent(t *testing.T) {
 	}
 	if n := e.links(tag.ID); n != 1 {
 		t.Fatalf("số dòng: %d", n)
+	}
+}
+
+func (e *writeEnv) deleteTag(id uuid.UUID) error {
+	return e.try(e.tenant, func(tx pgx.Tx) error {
+		_, err := e.w.DeleteTag(e.t.Context(), tx, id, e.actor)
+		return err //nolint:wrapcheck // test
+	})
+}
+
+// Xóa nhãn (Task 637) đua với gắn nhãn: 30 vòng, mỗi vòng một nhãn mới, một lượt xóa và một lượt gắn cùng lúc. Lượt xóa
+// luôn thành công (không 500 vì khóa ngoại); lượt gắn thành công hay ErrNotFound; sau vòng không còn nhãn lẫn dòng gắn
+// mồ côi; xóa lần hai → ErrNotFound.
+func TestTagDeleteVsAddConcurrent(t *testing.T) {
+	t.Parallel()
+	e := newWriteEnv(t)
+	a := e.create(customer.CreateInput{FullName: "A"})
+	for i := range 30 {
+		tag := e.mustTag(fmt.Sprintf("Đua %d", i), "red")
+		var delErr, addErr error
+		var wg sync.WaitGroup
+		wg.Go(func() { delErr = e.deleteTag(tag.ID) })
+		wg.Go(func() { addErr = e.addTag(e.tenant, a.ID, tag.ID, customer.TagSourceStaff) })
+		wg.Wait()
+		if delErr != nil {
+			t.Fatalf("vòng %d: xóa nhãn: %v", i, delErr)
+		}
+		if addErr != nil && !errors.Is(addErr, customer.ErrNotFound) {
+			t.Fatalf("vòng %d: gắn nhãn: %v", i, addErr)
+		}
+		if n := e.count(`SELECT count(*) FROM customer.customer_tags WHERE id = $1`, tag.ID); n != 0 {
+			t.Fatalf("vòng %d: nhãn còn %d", i, n)
+		}
+		if n := e.links(tag.ID); n != 0 {
+			t.Fatalf("vòng %d: dòng gắn mồ côi %d", i, n)
+		}
+		if err := e.deleteTag(tag.ID); !errors.Is(err, customer.ErrNotFound) {
+			t.Fatalf("vòng %d: xóa lần hai: %v", i, err)
+		}
 	}
 }

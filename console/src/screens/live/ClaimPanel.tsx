@@ -28,7 +28,7 @@ import { displayPhone } from "../len-don/orderRules";
 import { VariantPicker, optionText } from "../len-don/VariantPicker";
 import { formatMoney } from "../products/productRules";
 import { askAfterClaim, claimProblem, clockTime, itemsText, type ClaimProblem } from "./liveRules";
-import { Button } from "../../ui";
+import { Button, Notice } from "../../ui";
 
 /** Nhịp tim "đang lên đơn" (hạn 30 s ở máy chủ). */
 export const PRESENCE_EVERY_MS = 10_000;
@@ -59,6 +59,9 @@ export interface ClaimPanelProps {
   canCreate: boolean;
   canUpdate: boolean;
   canReadStock: boolean;
+  /** Comment có SĐT chưa lên đơn ngay sau comment này (L5), null khi hết. */
+  nextComment?: LiveComment | null;
+  onOpenNext?: (c: LiveComment) => void;
   /** Chốt xong: dòng comment đổi trạng thái ngay (không chờ báo hiệu). */
   onClaimed: (messageId: string, r: ClaimLiveCommentResult) => void;
   onClose: () => void;
@@ -229,6 +232,8 @@ export function ClaimPanel({
   canCreate,
   canUpdate,
   canReadStock,
+  nextComment = null,
+  onOpenNext,
   onClaimed,
   onClose,
 }: ClaimPanelProps) {
@@ -300,6 +305,17 @@ export function ClaimPanel({
   const presence = others.map((p) => `${p.displayName} ${PRESENCE_TEXT[p.state]}`).join(", ");
   const claimed = comment.claim;
 
+  const next = nextComment !== null && onOpenNext !== undefined && (
+    <Button
+      variant="text"
+      onClick={() => {
+        onOpenNext(nextComment);
+      }}
+    >
+      Comment chưa xử lý kế tiếp ›
+    </Button>
+  );
+
   const head = (
     <div className="sec">
       <div className="row-between">
@@ -359,9 +375,10 @@ export function ClaimPanel({
       <aside className="pane-side" aria-label="Khung chốt">
         {head}
         <div className="sec">
-          <div className="box box-ok small">{`Đã lên đơn ${claimed.orderCode} bởi ${claimed.by.name}.`}</div>
+          <Notice tone="ok">{`Đã lên đơn ${claimed.orderCode} bởi ${claimed.by.name}.`}</Notice>
           <div className="row">
             <Button to={`/don/${claimed.orderId}`}>{`Mở đơn ${claimed.orderCode}`}</Button>
+            {next}
           </div>
         </div>
         {customer}
@@ -394,6 +411,7 @@ export function ClaimPanel({
             <Button variant="text" to={`/inbox/${comment.conversationId}`}>
               Mở hội thoại
             </Button>
+            {next}
           </div>
         </div>
         {customer}

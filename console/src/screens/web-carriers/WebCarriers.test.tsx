@@ -49,8 +49,6 @@ const stat = (a: CarrierAccount, shipments30d: number, preferred = false): WebCa
 let fake: Fake;
 beforeEach(() => {
   stubDialog();
-  // jsdom không có scrollIntoView (mục menu Hãng trên web cuộn tới thẻ).
-  Element.prototype.scrollIntoView = vi.fn();
   fake = installFake();
   fake.accounts = mockupAccounts();
   const [vtp, best, spx] = fake.accounts;
@@ -180,6 +178,15 @@ describe("trạng thái A: danh sách, thứ tự, số vận đơn, chọn sẵ
     expect(within(c).getByRole("heading", { name: "Hãng khách thấy" })).toBeTruthy();
     expect(within(c).getByRole("heading", { name: "Khi khách đặt hàng" })).toBeTruthy();
     expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it("G12: mở Kết nối vận chuyển thì ở thẻ 'Tài khoản hãng'; bấm thẻ 'Hãng trên website' mới thấy thẻ web", async () => {
+    renderScreens(carrierScreens, "/settings/carriers");
+    await screen.findByRole("table");
+    expect(screen.getByRole("tab", { name: /Tài khoản hãng/ }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("region", { name: "Hãng trên website" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /Hãng trên website/ }));
+    await card();
   });
 
   it("thiếu phí dự phòng → khung đỏ một câu 'Còn thiếu: …'", async () => {

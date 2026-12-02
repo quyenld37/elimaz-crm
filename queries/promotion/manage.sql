@@ -132,3 +132,11 @@ SELECT coupon_id, order_id
 FROM promotion.coupon_redemptions
 WHERE coupon_id = ANY (@coupon_ids::uuid[]) AND status = 'active'
 ORDER BY coupon_id, order_id;
+
+-- name: CouponHasCustomerUses :one
+-- Mã đã có dòng lượt dùng của khách nào (bên gọi đã khóa dòng mã): chặn xóa mã (Task 637).
+SELECT EXISTS (SELECT 1 FROM promotion.coupon_customer_uses WHERE coupon_id = @coupon_id) AS used;
+
+-- name: DeleteCoupon :execrows
+-- Chỉ mã chưa ai dùng, chưa trao cho khách (Task 637); bên gọi đã khóa dòng và kiểm lượt dùng.
+DELETE FROM promotion.coupons WHERE id = @id AND used_count = 0 AND given_at IS NULL;

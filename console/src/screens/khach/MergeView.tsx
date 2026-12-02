@@ -20,7 +20,7 @@ import { VN_TIME_ZONE } from "../../app/time";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { customerQuery, displayPhone } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
-import { ActionBar, Button, ErrorState, FormDialog, LoadingState, Notice, PageHeader } from "../../ui";
+import { ActionBar, Button, ErrorState, FormDialog, LoadingState, Notice, PageHeader, StatusChip } from "../../ui";
 import { CUSTOMER_TOPIC, headers, reloadCustomers, useCustomer, usePerms } from "./customerData";
 import { undoDeadline } from "./customerRules";
 import { MergeHistory } from "./MergeHistory";
@@ -55,7 +55,9 @@ function Side({
   const s = c.stats;
   const phone = (p: string) =>
     same.has(digits(p)) ? (
-      <span className="same num nowrap">{displayPhone(p)}</span>
+      <span className="same num nowrap">
+        {displayPhone(p)} <StatusChip tone="danger">trùng</StatusChip>
+      </span>
     ) : (
       <span className="num nowrap">{displayPhone(p)}</span>
     );
@@ -232,6 +234,22 @@ function Compare({ a, otherId, byStaff }: { a: Customer; otherId: string; byStaf
           />
         ))}
       </div>
+      <section className="card" aria-label="Sau khi gộp">
+        <h2>Sau khi gộp</h2>
+        <dl className="kv">
+          <dt>Tên, mã KH, ngày sinh</dt>
+          <dd>{`Lấy theo hồ sơ đại diện${survivor === null ? "" : ` (${survivor.code})`}`}</dd>
+          <dt>SĐT, email, Facebook, địa chỉ</dt>
+          <dd>Giữ cả hai</dd>
+          <dt>Đơn, ghi chú, hội thoại, góp ý</dt>
+          <dd>Giữ cả hai, xem chung</dd>
+          <dt>Nhãn</dt>
+          <dd>Giữ cả hai</dd>
+          <dt>Số đơn, đã chi, tỷ lệ hoàn</dt>
+          <dd>Tính lại cho cả nhóm</dd>
+        </dl>
+        <p className="hint">Không dữ liệu nào bị xóa. Muốn đổi tên sau khi gộp thì dùng "Sửa" ở hồ sơ.</p>
+      </section>
       <ActionBar>
         <Button to={`/khach/${a.rootId}`}>Không gộp</Button>
         <Button

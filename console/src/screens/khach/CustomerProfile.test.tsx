@@ -67,7 +67,7 @@ describe("Hồ sơ khách", () => {
     expect(screen.getByText("Đã mua")).toBeTruthy();
     expect(screen.getByText(/KH000231 · tạo 03\/2026 · ngày sinh 12\/08/)).toBeTruthy();
     expect(screen.getByText("9 / 2")).toBeTruthy();
-    expect(screen.getByText("tỷ lệ hoàn 18,18%")).toBeTruthy();
+    expect(screen.getByText("hoàn 18,18%")).toBeTruthy();
     expect(screen.getByText("8.450.000 ₫")).toBeTruthy();
     const tl = card("Dòng thời gian");
     expect(await within(tl).findByRole("link", { name: "DH0001236" })).toBeTruthy();
@@ -330,7 +330,8 @@ describe("hội thoại và cuộc gọi trong dòng thời gian (C7, Task 176)"
 
 const openDeleteDialog = async () => {
   await screen.findByRole("heading", { name: "Trần Thị Thu Hà", level: 1 });
-  fireEvent.click(screen.getByRole("button", { name: "Xóa khách" }));
+  fireEvent.click(screen.getByRole("button", { name: "Thêm thao tác" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Xóa khách…" }));
   return screen.findByRole("alertdialog");
 };
 
@@ -354,18 +355,17 @@ describe("Xóa và khôi phục khách (Task 570, HV23)", () => {
   it("không có customer.write thì không có nút Xóa khách", async () => {
     renderAt(`/khach/${C1}`);
     await screen.findByRole("heading", { name: "Trần Thị Thu Hà", level: 1 });
-    expect(screen.queryByRole("button", { name: "Xóa khách" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Thêm thao tác" })).toBeNull();
   });
 
-  it("Xóa khách: phải gõ đúng mã; gửi version của gốc kèm khóa; về danh sách, toast có Hoàn tác gọi khôi phục", async () => {
+  it("Xóa khách: hỏi một lần, không bắt gõ mã (K9); gửi version của gốc kèm khóa; về danh sách, toast có Hoàn tác gọi khôi phục", async () => {
     fake.grants = grantsOf("customer.write");
     renderHosts();
     renderAt(`/khach/${C1}`);
     const dlg = await openDeleteDialog();
     expect(within(dlg).getByText(/Đã xóa" trong 30 ngày/)).toBeTruthy();
     const confirmBtn = within(dlg).getByRole("button", { name: "Xóa khách" });
-    expect(confirmBtn.hasAttribute("disabled")).toBe(true);
-    fireEvent.change(within(dlg).getByRole("textbox"), { target: { value: "KH000231" } });
+    expect(within(dlg).queryByRole("textbox")).toBeNull();
     expect(confirmBtn.hasAttribute("disabled")).toBe(false);
     fake.replies.push({
       status: 200,
@@ -419,7 +419,6 @@ describe("Xóa và khôi phục khách (Task 570, HV23)", () => {
     renderHosts();
     renderAt(`/khach/${C1}`);
     const dlg = await openDeleteDialog();
-    fireEvent.change(within(dlg).getByRole("textbox"), { target: { value: "kh000231" } });
     fake.replies.push({ status: 409, body: { error: "version_conflict", request_id: "r" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Xóa khách" }));
     await waitFor(() => {

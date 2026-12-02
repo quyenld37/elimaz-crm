@@ -2,9 +2,10 @@
 // Kế hoạch M4 Task 177 (LV05, LV06 phía màn hình; HV49–HV51 kèm sửa HV49): bảng đơn nháp thiếu địa chỉ xếp hết hạn gần
 // nhất trước; "Nhắc tất cả" → kết quả 2 đã gửi, 1 bỏ qua kèm lý do; "Nhắc" từng dòng; dòng không nhắc được hiện lý do
 // thật; khách đã trả lời → mở hội thoại để hoàn tất; Page chưa chọn mẫu → khóa; 0 đơn → trạng thái rỗng.
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LONG_NAME, S_LIVE, TPL, fakeLayout, installLiveFake, pending, renderLive } from "./liveTestkit";
+import { DialogHost } from "../../ui";
 
 beforeEach(() => {
   fakeLayout();
@@ -54,9 +55,11 @@ describe("PendingDraftsPage", () => {
     await waitFor(() => {
       expect(all).toHaveProperty("disabled", false);
     });
+    render(<DialogHost />);
     fireEvent.click(all);
+    fireEvent.click(await screen.findByRole("button", { name: "Nhắc 3 khách" }));
     await screen.findByText("Đã xếp 2 tin nhắc");
-    expect(screen.getByText(/bỏ qua 1/)).toBeTruthy();
+    expect(screen.getByText(/Bỏ qua 1/)).toBeTruthy();
     expect(screen.getByText(`${D3.orderCode} · ${D3.customer.name}`)).toBeTruthy();
     const w = remindWrites(fake);
     expect(w).toHaveLength(1);
@@ -102,7 +105,7 @@ describe("PendingDraftsPage", () => {
     installLiveFake({ drafts: [D0, D1] });
     renderLive(`/live/${S_LIVE}/thieu-dia-chi`);
     await screen.findByText(LONG_NAME);
-    fireEvent.click(screen.getByRole("button", { name: "Khách đã trả lời" }));
+    fireEvent.click(screen.getByRole("button", { name: /Khách đã trả lời/ }));
     expect(screen.queryByText(LONG_NAME)).toBeNull();
     expect(screen.getByText("Phạm Ngọc Anh")).toBeTruthy();
   });

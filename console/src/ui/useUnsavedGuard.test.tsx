@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Link, RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
-import { DialogHost, clearDialogs } from "./dialogHost";
+import { clearDialogs } from "./dialogHost";
+import { answerStay, mountGuarded } from "./guardTestkit";
 import { useUnsavedGuard } from "./useUnsavedGuard";
 
 afterEach(() => {
@@ -24,20 +25,7 @@ function Edit({ dirty }: { dirty: boolean }) {
 }
 
 function mount(dirty: boolean) {
-  const router = createMemoryRouter(
-    [
-      { path: "/sua", element: <Edit dirty={dirty} /> },
-      { path: "/khac", element: <p>trang khác</p> },
-    ],
-    { initialEntries: ["/sua"] },
-  );
-  render(
-    <>
-      <RouterProvider router={router} />
-      <DialogHost />
-    </>,
-  );
-  return router;
+  return mountGuarded(<Edit dirty={dirty} />);
 }
 
 describe("useUnsavedGuard", () => {
@@ -51,10 +39,7 @@ describe("useUnsavedGuard", () => {
     fireEvent.click(screen.getByRole("link", { name: "đi khác" }));
     expect(await screen.findByRole("alertdialog", { name: "Bỏ 3 thay đổi chưa lưu?" })).toBeTruthy();
     expect(screen.getByText("Giá bán, tên mẫu, 1 ảnh mới")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Ở lại" }));
-    await act(async () => {
-      await Promise.resolve();
-    });
+    await answerStay();
     expect(router.state.location.pathname).toBe("/sua");
     expect(screen.getByText("trang sửa")).toBeTruthy();
   });

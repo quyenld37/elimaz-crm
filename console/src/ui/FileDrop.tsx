@@ -1,6 +1,6 @@
 // Tải ảnh, tệp (Task 567, mockup mục 2). Ô chỉ nhận, kiểm loại và dung lượng, rồi đưa tệp cho màn; việc tải lên và
 // tiến độ là của màn (qua `items`). Đổi thứ tự bằng nút (dùng được bằng bàn phím), ảnh đầu là ảnh bìa.
-import { useId, useState, type DragEvent } from "react";
+import { useId, useRef, useState, type DragEvent } from "react";
 
 const MB = 1024 * 1024;
 
@@ -153,6 +153,8 @@ export interface ImageUploadProps {
 
 export function ImageUpload(p: ImageUploadProps) {
   const full = p.max !== undefined && p.items.length >= p.max;
+  // Ảnh đang được kéo trong danh sách (Task 634, mockup "kéo để đổi thứ tự"). null: kéo tệp từ máy, không đổi chỗ.
+  const dragging = useRef<string | null>(null);
   return (
     <div className="ui-fld">
       <FileDrop
@@ -170,7 +172,30 @@ export function ImageUpload(p: ImageUploadProps) {
       {p.items.length > 0 && (
         <ul className="ui-thumbs">
           {p.items.map((it, i) => (
-            <li className={`ui-thumb${it.error !== undefined ? " ui-thumb-bad" : ""}`} key={it.id}>
+            <li
+              className={`ui-thumb${it.error !== undefined ? " ui-thumb-bad" : ""}`}
+              key={it.id}
+              draggable
+              onDragStart={(e) => {
+                dragging.current = it.id;
+                e.dataTransfer.effectAllowed = "move";
+                // Firefox chỉ bắt đầu kéo khi có dữ liệu.
+                e.dataTransfer.setData("text/plain", it.id);
+              }}
+              onDragEnd={() => {
+                dragging.current = null;
+              }}
+              onDragOver={(e) => {
+                if (dragging.current !== null) e.preventDefault();
+              }}
+              onDrop={(e) => {
+                const from = dragging.current;
+                if (from === null) return;
+                e.preventDefault();
+                dragging.current = null;
+                if (from !== it.id) p.onMove(from, i);
+              }}
+            >
               {it.error !== undefined ? (
                 <span className="ui-thumb-err">{it.error}</span>
               ) : it.url !== undefined ? (

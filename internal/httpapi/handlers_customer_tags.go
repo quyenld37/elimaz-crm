@@ -107,3 +107,19 @@ func (h *handler) tagWrite(ctx context.Context, status int,
 func tagOut(t customer.Tag) gen.CustomerTag {
 	return gen.CustomerTag{ID: t.ID, Name: t.Name, Color: t.Color, Version: t.Version}
 }
+
+// DeleteCustomerTag (DELETE /api/v1/customer-tags/{tagId}, customer.tags.manage): xóa nhãn, gỡ khỏi mọi khách, xóa quy
+// tắc của nhãn; không có → 404 (Task 637).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) DeleteCustomerTag(ctx context.Context, params gen.DeleteCustomerTagParams) (gen.DeleteCustomerTagRes, error) {
+	w := customer.Writer{Events: h.d.Events, Queue: queue.NewQueue(), Realtime: h.d.Realtime}
+	if _, err := h.refusableWrite(ctx, http.StatusNoContent, isCustomerRefusal, "xóa nhãn khách", func(tx pgx.Tx, u identity.AuthUser) (any, error) {
+		a := customer.Actor{Type: customer.ActorStaff, ID: u.UserID, RequestID: RequestID(ctx)}
+		_, err := w.DeleteTag(ctx, tx, params.TagId, a)
+		return nil, err //nolint:wrapcheck // sentinel của customer
+	}); err != nil {
+		return nil, err
+	}
+	return &gen.DeleteCustomerTagNoContent{}, nil
+}

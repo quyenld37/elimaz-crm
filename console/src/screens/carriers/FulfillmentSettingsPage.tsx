@@ -135,14 +135,19 @@ function SettingsForm({ s, saved, setSaved }: SettingsFormProps) {
             {STUCK_ROWS.map(cell)}
           </div>
         </div>
-        <div className="set-g">{DEADLINE_ROWS.map(cell)}</div>
         <div>
-          <h3>Khách hay hoàn</h3>
+          <h3>Gọi lại, tiền, giữ hàng</h3>
           <div className="set-g" style={{ marginTop: 8 }}>
-            {RISK_ROWS.map(cell)}
+            {DEADLINE_ROWS.map(cell)}
           </div>
         </div>
-        <div className="set-g">{OTHER_ROWS.map(cell)}</div>
+        <div>
+          <h3>Khách hay hoàn, cân nặng, báo phí</h3>
+          <div className="set-g" style={{ marginTop: 8 }}>
+            {RISK_ROWS.map(cell)}
+            {OTHER_ROWS.map(cell)}
+          </div>
+        </div>
       </div>
       <div className="savebar" style={{ marginTop: 16 }}>
         <Button
@@ -184,10 +189,6 @@ function SettingsForm({ s, saved, setSaved }: SettingsFormProps) {
       ) : (
         save.error !== null && !fieldErr && <RefusalBox error={save.error} message={save.message} />
       )}
-      <p className="hint">
-        Mọi số phải lớn hơn 0. Chu kỳ tra trạng thái theo từng trạng thái để ở mặc định (máy chủ giữ), không hiện trên
-        màn này.
-      </p>
     </section>
   );
 }

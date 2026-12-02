@@ -1,14 +1,14 @@
 // Cần duyệt trước khi gửi /ops/dispatch-review (Task 583, tự gửi hãng D; đề xuất docs/superpowers/plans/
-// 2026-11-29-crm-tu-gui-hang-de-xuat.md mục 1, 3, 6; mockup docs/mockups/tu-gui-hang/can-duyet.html). Đơn Website bị bộ
+// 2026-11-29-crm-tu-gui-hang-de-xuat.md mục 1, 3, 6; ux-2911 G5 "Mở đơn", "Hủy đơn…" vào ⋯, G6 chip lọc bật/tắt; mockup docs/mockups/tu-gui-hang/can-duyet.html). Đơn Website bị bộ
 // chấm luật chặn, cũ nhất trước, mỗi đơn kèm MỌI lý do. Màn không tự chấm luật. Mỗi đơn: Gửi… (chọn tài khoản hãng,
 // createShipment), Mở đơn (sửa ở chi tiết đơn), Hủy đơn (cancelOrder). Không chọn nhiều đơn: đơn rủi ro xem từng đơn.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { getAutoDispatchSettings, type DispatchReviewItem } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { Banner, Button, Checkbox, DataTable, FilterBar, PageHeader, StatusChip, Tabs, formatMoney } from "../../ui";
+import { ActionMenu, Banner, Button, DataTable, FilterBar, PageHeader, StatusChip, Tabs, formatMoney } from "../../ui";
 import { usePerms } from "../don/orderData";
 import { useNow } from "../live/LivePage";
 import {
@@ -48,7 +48,7 @@ export function DispatchReviewPage() {
   const perms = usePerms();
   const now = useNow(60_000);
   const [filter, setFilter] = useState<ReviewFilter>({ group: "", changed: false, code: "" });
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const nav = useNavigate();
   const [open, setOpen] = useState<Open>(null);
   const { list, rows, counts } = useDispatchReviews(filter);
   const shadow = useQuery({
@@ -68,7 +68,6 @@ export function DispatchReviewPage() {
     { key: "", label: "Tất cả", count: tabCount("") },
     ...GROUPS.map((g) => ({ key: g, label: GROUP_LABEL[g], count: tabCount(g) })),
   ];
-  const chips = filter.changed ? [{ key: "changed", label: CHANGED_LABEL }] : [];
   const failed = list.isError && list.data === undefined ? list.error : undefined;
 
   return (
@@ -81,7 +80,7 @@ export function DispatchReviewPage() {
         }
       />
       <p className="small muted">
-        Đơn Website bị luật tự gửi chặn. Gửi, sửa hoặc hủy từng đơn; không có nút gửi hàng loạt.
+        {`${counts === undefined ? "Đơn" : `${counts.total.toLocaleString("vi-VN")} đơn`} Website bị luật tự gửi chặn · gửi, sửa hoặc hủy từng đơn, không gửi hàng loạt`}
       </p>
       {shadow.data?.shadow === true && (
         <Banner>
@@ -97,34 +96,28 @@ export function DispatchReviewPage() {
           set({ group: GROUPS.find((g) => g === k) ?? "" });
         }}
       />
-      <FilterBar
-        search={{
-          label: "Tìm mã đơn",
-          placeholder: "Tìm mã đơn…",
-          defaultValue: filter.code,
-          onSearch: (code) => {
-            set({ code });
-          },
-        }}
-        filterCount={filter.changed ? 1 : 0}
-        filtersOpen={filtersOpen}
-        onToggleFilters={() => {
-          setFiltersOpen((v) => !v);
-        }}
-        chips={chips}
-        onRemoveChip={() => {
-          set({ changed: false });
-        }}
-        panel={
-          <Checkbox
-            label={`${CHANGED_LABEL}${counts === undefined ? "" : ` (${String(counts.changed)})`}`}
-            checked={filter.changed}
-            onChange={(v) => {
-              set({ changed: v });
-            }}
-          />
-        }
-      />
+      <div className="dr-bar">
+        <FilterBar
+          search={{
+            label: "Tìm mã đơn",
+            placeholder: "Tìm mã đơn…",
+            defaultValue: filter.code,
+            onSearch: (code) => {
+              set({ code });
+            },
+          }}
+        />
+        <Button
+          size="sm"
+          variant={filter.changed ? "primary" : "secondary"}
+          aria-pressed={filter.changed}
+          onClick={() => {
+            set({ changed: !filter.changed });
+          }}
+        >
+          {`${CHANGED_LABEL}${counts === undefined ? "" : ` (${String(counts.changed)})`}`}
+        </Button>
+      </div>
       <DataTable
         caption="Đơn cần duyệt trước khi gửi"
         rows={failed !== undefined ? undefined : list.isPending ? undefined : rows}
@@ -177,20 +170,28 @@ export function DispatchReviewPage() {
                     Gửi…
                   </Button>
                 )}
-                <Button size="sm" to={`/don/${it.orderId}`}>
-                  Mở đơn
-                </Button>
-                {canCancel && (
-                  <Button
-                    size="sm"
-                    variant="danger-line"
-                    onClick={() => {
-                      setOpen({ kind: "cancel", item: it });
-                    }}
-                  >
-                    Hủy đơn
-                  </Button>
-                )}
+                <ActionMenu
+                  label={`Thêm thao tác cho đơn ${it.orderCode}`}
+                  items={[
+                    {
+                      label: "Mở đơn",
+                      onSelect: () => {
+                        void nav(`/don/${it.orderId}`);
+                      },
+                    },
+                    ...(canCancel
+                      ? [
+                          {
+                            label: "Hủy đơn…",
+                            danger: true,
+                            onSelect: () => {
+                              setOpen({ kind: "cancel", item: it });
+                            },
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
               </span>
             ),
           },

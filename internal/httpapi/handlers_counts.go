@@ -35,21 +35,48 @@ func (h *handler) CountOrders(ctx context.Context, params gen.CountOrdersParams)
 		CreatedFrom: params.CreatedFrom, CreatedTo: params.CreatedTo, DuplicateSuspect: params.DuplicateSuspect,
 		WarehouseId: params.WarehouseId,
 	})
-	var counts map[orderview.LabelKey]int64
+	var counts queries.OrderCountsResult
 	err := h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) (err error) {
-		counts, err = queries.OrderLabelCounts(ctx, tx, f)
+		counts, err = queries.OrderCounts(ctx, tx, f)
 		return orderListErr(err)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đếm đơn theo nhãn: %w", err)
 	}
-	out := &gen.OrderCounts{Labels: make([]gen.OrderCountsLabelsItem, 0, len(orderview.Labels()))}
+	return orderCountsOut(counts), nil
+}
+
+// orderCountsOut là OrderCounts của countOrders: 17 nhãn theo thứ tự thanh, total; 6 nhóm Nhanh (số, số cần xử lý, nhãn
+// con) cộng từ chính số của nhãn nên tổng nhóm = total; 4 loại hủy (Task 635).
+func orderCountsOut(c queries.OrderCountsResult) *gen.OrderCounts {
+	out := &gen.OrderCounts{
+		Labels:      make([]gen.OrderCountsLabelsItem, 0, len(orderview.Labels())),
+		Groups:      make([]gen.OrderCountsGroupsItem, 0, len(orderview.Groups())),
+		CancelKinds: make([]gen.OrderCountsCancelKindsItem, 0, len(orderview.CancelKinds())),
+	}
 	for _, l := range orderview.Labels() {
-		n := int32n(int(counts[l]))
+		n := int32n(int(c.Labels[l]))
 		out.Labels = append(out.Labels, gen.OrderCountsLabelsItem{Label: gen.OrderLabel(l), Count: n})
 		out.Total += n
 	}
-	return out, nil
+	for _, g := range orderview.Groups() {
+		item := gen.OrderCountsGroupsItem{Group: gen.OrderGroup(g), Labels: []gen.OrderLabel{}}
+		for _, l := range orderview.GroupLabels(g) {
+			n := int32n(int(c.Labels[l]))
+			item.Count += n
+			if orderview.NeedsAttention(l) {
+				item.Attention += n
+			}
+			item.Labels = append(item.Labels, gen.OrderLabel(l))
+		}
+		out.Groups = append(out.Groups, item)
+	}
+	for _, k := range orderview.CancelKinds() {
+		out.CancelKinds = append(out.CancelKinds, gen.OrderCountsCancelKindsItem{
+			Kind: gen.OrderCancelKind(k), Count: int32n(int(c.CancelKinds[k])),
+		})
+	}
+	return out
 }
 
 // CountProducts (GET /api/v1/catalog/products/counts, catalog.read): số mẫu theo trạng thái, thiếu ảnh; warehouseId
@@ -154,6 +181,42 @@ func (h *handler) CountCoupons(ctx context.Context) (gen.CountCouponsRes, error)
 	return &gen.CouponCounts{
 		Total: int32n(c.Total), Running: int32n(c.Running), Upcoming: int32n(c.Upcoming),
 		NearlyUsedUp: int32n(c.NearlyUsedUp), Ended: int32n(c.Ended), Disabled: int32n(c.Disabled),
+	}, nil
+}
+
+// CountFlashSales (GET /api/v1/flash-sales/counts, promotion.flash.read): số đợt theo trạng thái (Task 637).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) CountFlashSales(ctx context.Context) (gen.CountFlashSalesRes, error) {
+	var c promotion.FlashSaleCounts
+	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
+		c, err = promotion.CountFlashSales(ctx, tx)
+		return err //nolint:wrapcheck // promotion đã bọc
+	}); err != nil {
+		return nil, fmt.Errorf("đếm đợt flash sale: %w", err)
+	}
+	return &gen.FlashSaleCounts{
+		Total: int32n(c.Total), Draft: int32n(c.Draft), Scheduled: int32n(c.Scheduled), Open: int32n(c.Open),
+		Closed: int32n(c.Closed),
+	}, nil
+}
+
+// CountWebCampaigns (GET /api/v1/web-campaigns/counts, promotion.read): số chiến dịch của người bán mặc định theo trạng
+// thái hiển thị lúc đọc (Task 637).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) CountWebCampaigns(ctx context.Context) (gen.CountWebCampaignsRes, error) {
+	now := h.now()
+	var c promotion.WebCampaignCounts
+	if err := h.campaignRead(ctx, func(tx pgx.Tx, seller uuid.UUID) (err error) {
+		c, err = promotion.CountWebCampaigns(ctx, tx, seller, now)
+		return err //nolint:wrapcheck // promotion đã bọc
+	}); err != nil {
+		return nil, fmt.Errorf("đếm chiến dịch giảm giá: %w", err)
+	}
+	return &gen.WebCampaignCounts{
+		Total: int32n(c.Total), Draft: int32n(c.Draft), Paused: int32n(c.Paused), Scheduled: int32n(c.Scheduled),
+		Active: int32n(c.Active), Ended: int32n(c.Ended),
 	}, nil
 }
 
