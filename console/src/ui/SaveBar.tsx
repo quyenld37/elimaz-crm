@@ -1,7 +1,9 @@
 // Thanh lưu dính đáy màn cho form dài (Task 569, HV24, mockup mục 8). Ctrl/⌘ S lưu: luôn chặn hộp "Lưu trang" của
-// trình duyệt, nhưng chỉ chạy `onSave` khi có thay đổi, không đang lưu và không bị khóa lý do.
+// trình duyệt, nhưng chỉ chạy `onSave` khi có thay đổi, không đang lưu và không bị khóa lý do. `leaveGuard` (Task 634):
+// rời trang khi còn thay đổi thì hỏi (useUnsavedGuard; cần router dạng dữ liệu nên chỉ bật khi màn yêu cầu).
 import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "./Button";
+import { useUnsavedGuard, type UnsavedGuardOptions } from "./useUnsavedGuard";
 
 export interface SaveBarProps {
   dirty: boolean;
@@ -16,6 +18,16 @@ export interface SaveBarProps {
   blockedReason?: string;
   /** Nút phụ cạnh Lưu (Task 603: "Xem trước giá", "Hủy"…): đặt trước nút Lưu, màn tự khóa theo `saving`. */
   extra?: ReactNode;
+  /**
+   * Hỏi "Bỏ N thay đổi chưa lưu?" khi rời trang lúc `dirty` (N lấy từ `dirtyCount`). `true` hoặc kèm `detail` liệt kê
+   * thay đổi. Cần router dạng dữ liệu (createBrowserRouter), như useUnsavedGuard.
+   */
+  leaveGuard?: boolean | Pick<UnsavedGuardOptions, "detail">;
+}
+
+function LeaveGuard({ dirty, count, detail }: { dirty: boolean; count?: number; detail?: string }) {
+  useUnsavedGuard(dirty, { count, detail });
+  return null;
 }
 
 /**
@@ -46,6 +58,7 @@ export function SaveBar({
   savingLabel = "Đang lưu…",
   blockedReason,
   extra,
+  leaveGuard,
 }: SaveBarProps) {
   const canSave = dirty && !saving && blockedReason === undefined;
   const live = useRef({ canSave, onSave });
@@ -72,6 +85,13 @@ export function SaveBar({
       savedAt !== undefined ? `Đã lưu lúc ${pad(savedAt.getHours())}:${pad(savedAt.getMinutes())}` : "Chưa có thay đổi";
   return (
     <div className="ui-sb" role="region" aria-label="Lưu thay đổi">
+      {leaveGuard !== undefined && leaveGuard !== false && (
+        <LeaveGuard
+          dirty={dirty}
+          count={dirtyCount}
+          detail={typeof leaveGuard === "object" ? leaveGuard.detail : undefined}
+        />
+      )}
       <span className={dirty && !saving ? "ui-sb-note ui-sb-dirty" : "ui-sb-note"} aria-live="polite">
         {note}
       </span>

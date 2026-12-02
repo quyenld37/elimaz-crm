@@ -123,6 +123,29 @@ describe("ImageUpload", () => {
     expect(onMove).toHaveBeenCalledWith("1", 1);
   });
 
+  it("kéo thả để đổi thứ tự (Task 634): thả ảnh lên vị trí ảnh khác gọi onMove; thả lên chính nó hay kéo tệp từ máy thì không", () => {
+    const onMove = vi.fn();
+    render(<ImageUpload label="Ảnh" items={ITEMS} onFiles={vi.fn()} onRemove={vi.fn()} onMove={onMove} />);
+    const thumbs = screen.getAllByRole("listitem");
+    const [first, , third] = thumbs;
+    if (first === undefined || third === undefined) throw new Error("thiếu ảnh");
+    expect(third.getAttribute("draggable")).toBe("true");
+    const dt = () => ({ dataTransfer: { setData: vi.fn(), effectAllowed: "" } });
+    fireEvent.dragStart(third, dt());
+    fireEvent.dragOver(first);
+    fireEvent.drop(first);
+    expect(onMove).toHaveBeenCalledWith("3", 0);
+    fireEvent.dragEnd(third);
+    onMove.mockClear();
+    fireEvent.dragStart(first, dt());
+    fireEvent.drop(first);
+    fireEvent.dragEnd(first);
+    expect(onMove).not.toHaveBeenCalled();
+    // Kéo tệp từ máy (không bắt đầu kéo từ một ảnh trong danh sách) thả lên ảnh: không đổi chỗ.
+    fireEvent.drop(third);
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
   it("thả nhiều hơn chỗ còn lại: chỉ nhận đủ chỗ, phần dư bị từ chối kèm lý do", () => {
     const onFiles = vi.fn();
     render(

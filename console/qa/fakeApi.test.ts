@@ -1,0 +1,90 @@
+// API giả của bộ kiểm check-ui (Task 634): trả cho MỌI đường của openapi.yaml, dữ liệu theo hồ sơ khó.
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { HARD_NAME_120 } from "./hardData.ts";
+import { QA_HOST, fakeResponse, loadSpec } from "./fakeApi.ts";
+
+const spec = loadSpec(fileURLToPath(new URL("../../openapi/openapi.yaml", import.meta.url)));
+
+function body(r: { body: unknown }): Record<string, unknown> {
+  const b = r.body;
+  if (typeof b !== "object" || b === null || Array.isArray(b)) throw new Error("không phải đối tượng");
+  return Object.fromEntries(Object.entries(b));
+}
+
+describe("fakeResponse", () => {
+  it("/api/v1/me: đủ mọi quyền của hợp đồng, phạm vi toàn shop, ở mọi hồ sơ (kể cả lỗi, không quyền)", () => {
+    for (const p of ["kho", "loi", "khong-quyen"] as const) {
+      const r = fakeResponse(spec, "GET", "/api/v1/me", p);
+      expect(r.status).toBe(200);
+      const grants = body(r).grants;
+      expect(Array.isArray(grants)).toBe(true);
+      const perms = Array.isArray(grants) ? grants.map((g: { permission: string }) => g.permission) : [];
+      expect(perms).toContain("catalog.read");
+      expect(perms).toContain("identity.users.manage");
+      expect(perms.length).toBe(spec.permissions.length);
+    }
+  });
+
+  it("danh sách: hồ sơ 'kho' trả 200 dòng, tên 120 ký tự không dấu cách, còn trang sau; 'rong' trả 0 dòng, hết trang", () => {
+    const hard = body(fakeResponse(spec, "GET", "/api/v1/catalog/products", "kho"));
+    const items = hard.items;
+    if (!Array.isArray(items)) throw new Error("thiếu items");
+    expect(items).toHaveLength(200);
+    expect(JSON.stringify(items[0])).toContain(HARD_NAME_120);
+    expect(hard.nextCursor).toBeTruthy();
+    const empty = body(fakeResponse(spec, "GET", "/api/v1/catalog/products", "rong"));
+    expect(empty.items).toEqual([]);
+    expect(empty.nextCursor ?? null).toBeNull();
+  });
+
+  it("đường có tham số khớp mẫu {id}; uuid, ngày giờ (date-time) đúng định dạng", () => {
+    const r = fakeResponse(spec, "GET", "/api/v1/catalog/products/0195f3b2-0000-7000-8000-000000000a01", "thuong");
+    expect(r.status).toBe(200);
+    const b = body(r);
+    expect(String(b.id)).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u);
+    const log = JSON.stringify(fakeResponse(spec, "GET", "/api/v1/identity/audit-logs", "thuong").body);
+    expect(log).toMatch(/"createdAt":"2026-\d\d-\d\dT\d\d:\d\d:\d\dZ"/u);
+  });
+
+  it("hồ sơ lỗi / không quyền: mã 500 / 403 kèm thân lỗi chuẩn; /health/live vẫn sống", () => {
+    expect(fakeResponse(spec, "GET", "/api/v1/catalog/products", "loi")).toEqual({
+      status: 500,
+      body: { error: "internal", request_id: "qa-7f3a2c" },
+    });
+    expect(fakeResponse(spec, "GET", "/api/v1/catalog/products", "khong-quyen").status).toBe(403);
+    expect(fakeResponse(spec, "GET", "/health/live", "loi").status).toBe(200);
+  });
+
+  it("đường không có trong hợp đồng: 404 và đánh dấu để báo cáo", () => {
+    const r = fakeResponse(spec, "GET", "/api/v1/khong-co", "thuong");
+    expect(r.status).toBe(404);
+    expect(r.unknown).toBe(true);
+  });
+
+  it("mọi địa chỉ (ảnh, liên kết) API giả sinh ra đều ở tên miền dành riêng qa.invalid, không trỏ tới máy thật", () => {
+    let urls = 0;
+    for (const op of spec.ops) {
+      if (op.method !== "GET") continue;
+      const path = op.template.replace(/\{[^}]+\}/gu, "0195f3b2-0000-7000-8000-000000000a01");
+      const json = JSON.stringify(fakeResponse(spec, "GET", path, "thuong").body);
+      for (const m of json.matchAll(/https?:\/\/([^/"]+)/gu)) {
+        urls++;
+        expect(m[1]).toBe(QA_HOST);
+      }
+      expect(json).not.toContain("elimaz.vn");
+    }
+    expect(urls).toBeGreaterThan(0);
+  });
+
+  it("mọi operation GET của hợp đồng đều sinh được dữ liệu ở hồ sơ khó, không ném lỗi", () => {
+    let n = 0;
+    for (const op of spec.ops) {
+      if (op.method !== "GET") continue;
+      const path = op.template.replace(/\{[^}]+\}/gu, "0195f3b2-0000-7000-8000-000000000a01");
+      expect(() => fakeResponse(spec, "GET", path, "kho")).not.toThrow();
+      n++;
+    }
+    expect(n).toBeGreaterThan(100);
+  });
+});

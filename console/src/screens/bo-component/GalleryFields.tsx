@@ -1,11 +1,13 @@
 // Mục "2. Ô nhập" của trang Bộ component (Task 567): mỗi ô ở trạng thái chính để soát mắt. Không gọi API.
 import { useState } from "react";
 import {
+  Button,
   Checkbox,
   Combobox,
   DateField,
   DateRange,
   DateTimeField,
+  Form,
   ImageUpload,
   MoneyField,
   MultiSelect,
@@ -16,6 +18,7 @@ import {
   Select,
   Switch,
   TextField,
+  toast,
   type DateRangeValue,
   type UploadItem,
 } from "../../ui";
@@ -52,7 +55,13 @@ export function GalleryFields() {
           placeholder="VD: Đầm suông công sở cổ vuông"
           hint="Hiện trên web và hóa đơn."
         />
-        <TextField label="Mã mẫu" value="DAM0123" onChange={setName} error="Mã DAM0123 đã có. Đổi mã khác." />
+        <TextField
+          label="Mã mẫu"
+          value="DAM0123"
+          onChange={setName}
+          placeholder="VD: DAM0124"
+          error="Mã DAM0123 đã có. Đổi mã khác."
+        />
         <TextField label="Kho" value="Kho chính" onChange={setName} disabled />
         <MoneyField label="Giá bán" required value={price} onChange={setPrice} />
         <PhoneField label="Số điện thoại" value={phone} onChange={setPhone} />
@@ -70,6 +79,7 @@ export function GalleryFields() {
         />
         <Combobox
           label="Nhà cung cấp"
+          placeholder="VD: Xưởng may Hoàng Gia"
           options={SUPPLIERS}
           value={sup}
           onChange={setSup}
@@ -116,6 +126,9 @@ export function GalleryFields() {
           ]}
         />
       </div>
+      <h3>Form: kiểm khi rời ô và khi bấm Lưu</h3>
+      <SupplierForm />
+      <h3>Ảnh: kéo để đổi thứ tự, ảnh đầu là ảnh bìa</h3>
       <ImageUpload
         label="Ảnh sản phẩm"
         items={images}
@@ -146,5 +159,33 @@ export function GalleryFields() {
         }}
       />
     </section>
+  );
+}
+
+/** Mẫu <Form> (Task 634): bấm Lưu khi còn ô lỗi thì cuộn tới ô đầu, báo "Còn N ô cần sửa". */
+function SupplierForm() {
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  return (
+    <Form
+      aria-label="Mẫu form thêm nhà cung cấp"
+      onSubmit={() => {
+        toast(`Đã thêm nhà cung cấp ${name}`);
+      }}
+    >
+      <div className="ui-gallery-table">
+        <TextField
+          label="Tên nhà cung cấp"
+          required
+          value={name}
+          onChange={setName}
+          placeholder="VD: Xưởng may Hoàng Gia"
+        />
+        <PhoneField label="Số điện thoại" required value={phone} onChange={setPhone} />
+      </div>
+      <Button type="submit" variant="primary">
+        Thêm nhà cung cấp
+      </Button>
+    </Form>
   );
 }
