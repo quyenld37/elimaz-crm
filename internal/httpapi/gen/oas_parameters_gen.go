@@ -4396,6 +4396,84 @@ func decodeCheckOrderDuplicatesParams(args [0]string, argsEscaped bool, r *http.
 	return params, nil
 }
 
+// CheckStaffEmailParams is parameters of checkStaffEmail operation.
+type CheckStaffEmailParams struct {
+	// Email cần kiểm; không ghi vào log. Sai dạng → 400 invalid_input.
+	Email string
+}
+
+func unpackCheckStaffEmailParams(packed middleware.Parameters) (params CheckStaffEmailParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "email",
+			In:   "query",
+		}
+		params.Email = packed[key].(string)
+	}
+	return params
+}
+
+func decodeCheckStaffEmailParams(args [0]string, argsEscaped bool, r *http.Request) (params CheckStaffEmailParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: email.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "email",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Email = c
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     3,
+					MinLengthSet:  true,
+					MaxLength:     254,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.Email)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "email",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // ClaimConversationParams is parameters of claimConversation operation.
 type ClaimConversationParams struct {
 	ID uuid.UUID
@@ -25862,6 +25940,11 @@ type ListCustomersParams struct {
 	// Nhóm khách dựng sẵn như countCustomers, bốn nhóm của Nhanh + Tiềm năng (Task 576,
 	// 573); không đi cùng q (→ 400 invalid_input).
 	Segment OptListCustomersSegment `json:",omitempty,omitzero"`
+	// Cách xếp (Task 647): created = mới tạo trước (mặc định), last_order = mua gần
+	// nhất trước, total_spent = đã chi nhiều nhất trước, order_count = nhiều đơn nhất
+	// trước; không đi cùng q (→ 400 invalid_input); con trỏ chỉ dùng lại với đúng cách
+	// xếp đã nhận nó (khác → 400 invalid_input).
+	Sort OptListCustomersSort `json:",omitempty,omitzero"`
 	// Chuỗi mờ nextCursor của trang trước; gửi lại nguyên.
 	Cursor OptString `json:",omitempty,omitzero"`
 	Limit  OptInt32  `json:",omitempty,omitzero"`
@@ -25893,6 +25976,15 @@ func unpackListCustomersParams(packed middleware.Parameters) (params ListCustome
 		}
 		if v, ok := packed[key]; ok {
 			params.Segment = v.(OptListCustomersSegment)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "sort",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Sort = v.(OptListCustomersSort)
 		}
 	}
 	{
@@ -26079,6 +26171,62 @@ func decodeListCustomersParams(args [0]string, argsEscaped bool, r *http.Request
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "segment",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: sort.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "sort",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSortVal ListCustomersSort
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSortVal = ListCustomersSort(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Sort.SetTo(paramsDotSortVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Sort.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "sort",
 			In:   "query",
 			Err:  err,
 		}

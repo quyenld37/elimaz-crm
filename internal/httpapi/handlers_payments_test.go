@@ -122,13 +122,9 @@ func TestPaymentsAPI_Record(t *testing.T) {
 	}
 }
 
-// Nghĩa vụ hoàn qua HTTP (TI09, Q-2): đơn có cọc 200.000 bị hủy → danh sách mở có nghĩa vụ kèm mã đơn; chi 250.000 →
-// 409 refund_exceeds_remaining; chi 150.000 → 200 paidAmount 150.000, audit cash.refund.pay; Kế toán miễn → 403; Chủ
-// miễn lý do khoảng trắng → 422 invalid_input, lý do rỗng → 400; có lý do → 200 waived, audit có lý do; chi sau khi
-// miễn → 409 invalid_transition; nghĩa vụ lạ → 404; trạng thái lọc lạ → 400.
-func TestPaymentsAPI_RefundObligations(t *testing.T) {
-	t.Parallel()
-	e := newM3Env(t)
+// cancelledDepositOrder dựng đơn có cọc 200.000 rồi hủy: consumer mở một nghĩa vụ hoàn 200.000 (nguồn order_cancel).
+func (e *m3Env) cancelledDepositOrder(t *testing.T) order.Order {
+	t.Helper()
 	shop, user := e.newCodShop()
 	o := e.payOrder(shop, user)
 	if code, b := e.send(http.MethodPost, "/api/v1/orders/"+o.ID.String()+"/payments", m3Accounter,
@@ -136,6 +132,17 @@ func TestPaymentsAPI_RefundObligations(t *testing.T) {
 		t.Fatalf("ghi cọc: %d %v", code, b)
 	}
 	e.cancelAndRefund(shop, user, o)
+	return o
+}
+
+// Nghĩa vụ hoàn qua HTTP (TI09, Q-2): đơn có cọc 200.000 bị hủy → danh sách mở có nghĩa vụ kèm mã đơn; chi 250.000 →
+// 409 refund_exceeds_remaining; chi 150.000 → 200 paidAmount 150.000, audit cash.refund.pay; Kế toán miễn → 403; Chủ
+// miễn lý do khoảng trắng → 422 invalid_input, lý do rỗng → 400; có lý do → 200 waived, audit có lý do; chi sau khi
+// miễn → 409 invalid_transition; nghĩa vụ lạ → 404; trạng thái lọc lạ → 400.
+func TestPaymentsAPI_RefundObligations(t *testing.T) {
+	t.Parallel()
+	e := newM3Env(t)
+	o := e.cancelledDepositOrder(t)
 	code, page := e.send(http.MethodGet, "/api/v1/refund-obligations?status=open", m3Accounter, "")
 	items, _ := page["items"].([]any)
 	if code != http.StatusOK || len(items) != 1 {
@@ -232,13 +239,7 @@ func TestPaymentsAPI_RefundCounts(t *testing.T) {
 	if got := counts(); got["total"] != float64(0) || got["open"] != float64(0) || got["openRemaining"] != float64(0) {
 		t.Errorf("chưa có nghĩa vụ: %v", got)
 	}
-	shop, user := e.newCodShop()
-	o := e.payOrder(shop, user)
-	if code, b := e.send(http.MethodPost, "/api/v1/orders/"+o.ID.String()+"/payments", m3Accounter,
-		`{"method":"deposit","amount":200000}`); code != http.StatusCreated {
-		t.Fatalf("ghi cọc: %d %v", code, b)
-	}
-	e.cancelAndRefund(shop, user, o)
+	e.cancelledDepositOrder(t)
 	if got := counts(); got["total"] != float64(1) || got["open"] != float64(1) || got["paid"] != float64(0) ||
 		got["waived"] != float64(0) || got["openRemaining"] != float64(200000) {
 		t.Errorf("sau khi hủy đơn: %v", got)

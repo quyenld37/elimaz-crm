@@ -13579,6 +13579,21 @@ func (s ListCustomersSegment) Validate() error {
 	}
 }
 
+func (s ListCustomersSort) Validate() error {
+	switch s {
+	case "created":
+		return nil
+	case "last_order":
+		return nil
+	case "total_spent":
+		return nil
+	case "order_count":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s ListDeletedCustomersOKApplicationJSON) Validate() error {
 	alias := ([]DeletedItem)(s)
 	if alias == nil {

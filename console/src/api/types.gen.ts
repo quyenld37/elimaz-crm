@@ -347,6 +347,30 @@ export type LostFilePage = {
     nextCursor?: string;
 };
 
+/**
+ * Số việc nền cần người xử lý theo trạng thái (Task 647); total là tổng ba trạng thái
+ */
+export type JobCounts = {
+    total: number;
+    dead: number;
+    inDoubt: number;
+    /**
+     * Việc đã bỏ (abandonJob) hoặc hết hạn sống
+     */
+    expired: number;
+};
+
+export type StaffEmailCheck = {
+    /**
+     * Email đã có tài khoản (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken
+     */
+    taken: boolean;
+    /**
+     * Tên hiển thị của tài khoản, chỉ khi tài khoản thuộc shop của người gọi
+     */
+    displayName?: string;
+};
+
 export type LostFile = {
     fileId: string;
     /**
@@ -358,6 +382,10 @@ export type LostFile = {
      */
     productId?: string;
     productCode?: string;
+    /**
+     * Tên mẫu (cùng mẫu với productCode); không có khi tệp không gắn mẫu (Task 647)
+     */
+    productName?: string;
     lostAt: string;
 };
 
@@ -2713,6 +2741,7 @@ export type StockDocument = {
     note: string;
     version: number;
     createdAt: string;
+    createdBy?: Actor;
     postedAt?: string;
     /**
      * Rỗng ở danh sách
@@ -8351,6 +8380,36 @@ export type CreateStaffResponses = {
 
 export type CreateStaffResponse = CreateStaffResponses[keyof CreateStaffResponses];
 
+export type CheckStaffEmailData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Email cần kiểm; không ghi vào log. Sai dạng → 400 invalid_input
+         */
+        email: string;
+    };
+    url: '/api/v1/identity/users/email-check';
+};
+
+export type CheckStaffEmailErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CheckStaffEmailError = CheckStaffEmailErrors[keyof CheckStaffEmailErrors];
+
+export type CheckStaffEmailResponses = {
+    /**
+     * checkStaffEmail
+     */
+    200: StaffEmailCheck;
+};
+
+export type CheckStaffEmailResponse = CheckStaffEmailResponses[keyof CheckStaffEmailResponses];
+
 export type ReplaceStaffGrantsData = {
     body: ReplaceGrantsRequest;
     headers: {
@@ -8969,6 +9028,31 @@ export type ListJobsResponses = {
 };
 
 export type ListJobsResponse = ListJobsResponses[keyof ListJobsResponses];
+
+export type CountJobsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/platform/jobs/counts';
+};
+
+export type CountJobsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountJobsError = CountJobsErrors[keyof CountJobsErrors];
+
+export type CountJobsResponses = {
+    /**
+     * countJobs
+     */
+    200: JobCounts;
+};
+
+export type CountJobsResponse = CountJobsResponses[keyof CountJobsResponses];
 
 export type RetryJobData = {
     body?: never;
@@ -11014,6 +11098,10 @@ export type ListCustomersData = {
          * Nhóm khách dựng sẵn như countCustomers, bốn nhóm của Nhanh + Tiềm năng (Task 576, 573); không đi cùng q (→ 400 invalid_input)
          */
         segment?: 'common' | 'lapsed' | 'frequent' | 'big_spender' | 'prospect';
+        /**
+         * Cách xếp (Task 647): created = mới tạo trước (mặc định), last_order = mua gần nhất trước, total_spent = đã chi nhiều nhất trước, order_count = nhiều đơn nhất trước; không đi cùng q (→ 400 invalid_input); con trỏ chỉ dùng lại với đúng cách xếp đã nhận nó (khác → 400 invalid_input)
+         */
+        sort?: 'created' | 'last_order' | 'total_spent' | 'order_count';
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */

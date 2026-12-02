@@ -125,6 +125,10 @@ type CheckOrderDuplicatesRes interface {
 	checkOrderDuplicatesRes()
 }
 
+type CheckStaffEmailRes interface {
+	checkStaffEmailRes()
+}
+
 type ClaimConversationRes interface {
 	claimConversationRes()
 }
@@ -195,6 +199,10 @@ type CountFeedbackRes interface {
 
 type CountFlashSalesRes interface {
 	countFlashSalesRes()
+}
+
+type CountJobsRes interface {
+	countJobsRes()
 }
 
 type CountLivePendingRes interface {

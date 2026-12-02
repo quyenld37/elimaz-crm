@@ -39,6 +39,30 @@ func (h *handler) ListStaff(ctx context.Context) (gen.ListStaffRes, error) {
 	return &out, nil
 }
 
+// CheckStaffEmail (GET /api/v1/identity/users/email-check, identity.users.manage): email đã có tài khoản chưa, kèm tên
+// khi tài khoản thuộc shop này (Task 647). Email sai dạng → 422 invalid_input. Chỉ đọc; email không ghi vào log.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) CheckStaffEmail(ctx context.Context, params gen.CheckStaffEmailParams) (gen.CheckStaffEmailRes, error) {
+	u, ok := authUser(ctx)
+	if !ok {
+		return nil, errNoAuthUser
+	}
+	var c identity.EmailCheck
+	err := tenancy.WithTenant(ctx, h.d.DB, u.TenantID, func(tx pgx.Tx) (err error) {
+		c, err = identity.CheckEmail(ctx, tx, u, params.Email)
+		return err //nolint:wrapcheck // identity đã bọc
+	}, db.TxAPIRead)
+	if err != nil {
+		return nil, fmt.Errorf("kiểm email nhân viên: %w", err)
+	}
+	out := &gen.StaffEmailCheck{Taken: c.Taken}
+	if c.DisplayName != "" {
+		out.DisplayName = gen.NewOptString(c.DisplayName)
+	}
+	return out, nil
+}
+
 // ListRoles (GET /api/v1/identity/roles, identity.users.manage): vai trò của tenant và quyền của từng vai trò, cho
 // màn Nhân viên (gán vai trò).
 //

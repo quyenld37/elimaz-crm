@@ -152,7 +152,7 @@ func (h *handler) CreateStockDocument(ctx context.Context, req *gen.CreateStockD
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của inventory
 		}
-		return documentOut(d), h.audit(ctx, tx, u, "inventory.document.create", "inventory.stock_document", d.ID, nil, documentAudit(d))
+		return h.documentAudited(ctx, tx, u, "inventory.document.create", nil, d)
 	})
 	if err != nil {
 		return nil, err
@@ -187,8 +187,7 @@ func (h *handler) ReplaceStockDocumentLines(ctx context.Context, req *gen.Replac
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của inventory
 		}
-		return documentOut(d), h.audit(ctx, tx, u, "inventory.document.lines", "inventory.stock_document", d.ID,
-			documentAudit(cur), documentAudit(d))
+		return h.documentAudited(ctx, tx, u, "inventory.document.lines", &cur, d)
 	})
 	if err != nil {
 		return nil, err
@@ -209,8 +208,7 @@ func (h *handler) PostStockDocument(ctx context.Context, req *gen.StockDocumentV
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của inventory
 		}
-		return documentOut(d), h.audit(ctx, tx, u, "inventory.document.post", "inventory.stock_document", d.ID,
-			documentAudit(cur), documentAudit(d))
+		return h.documentAudited(ctx, tx, u, "inventory.document.post", &cur, d)
 	})
 	if err != nil {
 		return nil, err
@@ -234,8 +232,7 @@ func (h *handler) CancelStockDocument(ctx context.Context, req *gen.StockDocumen
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của inventory
 		}
-		return documentOut(d), h.audit(ctx, tx, u, "inventory.document.cancel", "inventory.stock_document", d.ID,
-			documentAudit(cur), documentAudit(d))
+		return h.documentAudited(ctx, tx, u, "inventory.document.cancel", &cur, d)
 	})
 	if err != nil {
 		return nil, err
@@ -247,16 +244,21 @@ func (h *handler) CancelStockDocument(ctx context.Context, req *gen.StockDocumen
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetStockDocument(ctx context.Context, params gen.GetStockDocumentParams) (gen.GetStockDocumentRes, error) {
-	var d inventory.Document
-	if err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) (err error) {
-		if d, err = inventory.GetDocument(ctx, tx, params.ID); err != nil {
+	var out *gen.StockDocument
+	if err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) error {
+		d, err := inventory.GetDocument(ctx, tx, params.ID)
+		if err != nil {
 			return err //nolint:wrapcheck // sentinel của inventory
 		}
-		return canAt(u, d.WarehouseID, permInvRead)
+		if err := canAt(u, d.WarehouseID, permInvRead); err != nil {
+			return err
+		}
+		out, err = documentNamed(ctx, tx, d)
+		return err
 	}); err != nil {
 		return nil, fmt.Errorf("đọc phiếu kho: %w", err)
 	}
-	return documentOut(d), nil
+	return out, nil
 }
 
 // ListStockDocuments (GET /api/v1/inventory/documents, inventory.read): không có warehouseId → mọi kho người gọi được
@@ -272,6 +274,7 @@ func (h *handler) ListStockDocuments(ctx context.Context, params gen.ListStockDo
 	}
 	var ds []inventory.Document
 	var next *uuid.UUID
+	var names map[uuid.UUID]string
 	if err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) (err error) {
 		if params.WarehouseId.Set {
 			if err := canAt(u, params.WarehouseId.Value, permInvRead); err != nil {
@@ -281,14 +284,17 @@ func (h *handler) ListStockDocuments(ctx context.Context, params gen.ListStockDo
 		} else {
 			f.AllWarehouses, f.WarehouseIDs = readableWarehouses(u, permInvRead)
 		}
-		ds, next, err = inventory.ListDocuments(ctx, tx, f)
-		return err //nolint:wrapcheck // inventory đã bọc
+		if ds, next, err = inventory.ListDocuments(ctx, tx, f); err != nil {
+			return err //nolint:wrapcheck // inventory đã bọc
+		}
+		names, err = actorNamesOf(ctx, tx, ds, func(d inventory.Document) *uuid.UUID { return d.CreatedBy })
+		return err
 	}); err != nil {
 		return nil, fmt.Errorf("đọc danh sách phiếu kho: %w", err)
 	}
 	page := &gen.StockDocumentPage{Items: make([]gen.StockDocument, 0, len(ds))}
 	for _, d := range ds {
-		page.Items = append(page.Items, *documentOut(d))
+		page.Items = append(page.Items, *documentOut(d, names))
 	}
 	if next != nil {
 		page.NextCursor = gen.NewOptUUID(*next)
@@ -378,7 +384,9 @@ func supplierOut(s inventory.Supplier) *gen.Supplier {
 	}
 }
 
-func documentOut(d inventory.Document) *gen.StockDocument {
+// documentOut dựng StockDocument; names là tên hiển thị của người tạo phiếu (staffNames), tên rỗng nếu tài khoản đã bị
+// xóa. Phiếu cũ không có người tạo (created_by NULL) thì không có createdBy.
+func documentOut(d inventory.Document, names map[uuid.UUID]string) *gen.StockDocument {
 	out := &gen.StockDocument{
 		ID: d.ID, Code: d.Code, WarehouseId: d.WarehouseID, Kind: gen.StockDocumentKind(d.Kind),
 		Status: gen.StockDocumentStatus(d.Status), SupplierName: d.SupplierName, Note: d.Note, Version: d.Version,
@@ -390,6 +398,9 @@ func documentOut(d inventory.Document) *gen.StockDocument {
 	if d.PostedAt != nil {
 		out.PostedAt = gen.NewOptDateTime(*d.PostedAt)
 	}
+	if d.CreatedBy != nil {
+		out.CreatedBy = gen.NewOptActor(gen.Actor{ID: *d.CreatedBy, Name: names[*d.CreatedBy]})
+	}
 	for _, l := range d.Lines {
 		gl := gen.StockDocumentLine{VariantId: l.VariantID, Quantity: l.Quantity}
 		if l.UnitCost != nil {
@@ -398,4 +409,26 @@ func documentOut(d inventory.Document) *gen.StockDocument {
 		out.Lines = append(out.Lines, gl)
 	}
 	return out
+}
+
+// documentNamed là documentOut với tên người tạo đọc cùng tx (đường ghi và đường đọc một phiếu).
+func documentNamed(ctx context.Context, tx pgx.Tx, d inventory.Document) (*gen.StockDocument, error) {
+	names, err := actorNamesOf(ctx, tx, []inventory.Document{d}, func(d inventory.Document) *uuid.UUID { return d.CreatedBy })
+	if err != nil {
+		return nil, err
+	}
+	return documentOut(d, names), nil
+}
+
+// documentAudited dựng thân phiếu d (kèm tên người tạo) và ghi audit action của lệnh ghi; before nil khi phiếu mới tạo.
+func (h *handler) documentAudited(ctx context.Context, tx pgx.Tx, u identity.AuthUser, action string, before *inventory.Document, d inventory.Document) (any, error) {
+	body, err := documentNamed(ctx, tx, d)
+	if err != nil {
+		return nil, err
+	}
+	var prev map[string]any
+	if before != nil {
+		prev = documentAudit(*before)
+	}
+	return body, h.audit(ctx, tx, u, action, "inventory.stock_document", d.ID, prev, documentAudit(d))
 }

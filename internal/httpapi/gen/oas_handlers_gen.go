@@ -3148,6 +3148,91 @@ func (s *Server) handleCheckOrderDuplicatesRequest(args [0]string, argsEscaped b
 	}
 }
 
+// handleCheckStaffEmailRequest handles checkStaffEmail operation.
+//
+// Email đã có tài khoản chưa (kiểm khi rời ô ở hộp Thêm nhân viên, Task 647, HV26);
+// tên chỉ trả khi tài khoản thuộc shop này.
+//
+// GET /api/v1/identity/users/email-check
+func (s *Server) handleCheckStaffEmailRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CheckStaffEmailOperation,
+			ID:   "checkStaffEmail",
+		}
+	)
+	params, err := decodeCheckStaffEmailParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response CheckStaffEmailRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CheckStaffEmailOperation,
+			OperationSummary: "Email đã có tài khoản chưa (kiểm khi rời ô ở hộp Thêm nhân viên, Task 647, HV26); tên chỉ trả khi tài khoản thuộc shop này",
+			OperationID:      "checkStaffEmail",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "email",
+					In:   "query",
+				}: params.Email,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = CheckStaffEmailParams
+			Response = CheckStaffEmailRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCheckStaffEmailParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CheckStaffEmail(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CheckStaffEmail(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCheckStaffEmailResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleClaimConversationRequest handles claimConversation operation.
 //
 // Nhận hội thoại về mình; người khác đang nhận → 409 already_assigned (Task 160).
@@ -4716,6 +4801,72 @@ func (s *Server) handleCountFlashSalesRequest(args [0]string, argsEscaped bool, 
 	}
 
 	if err := encodeCountFlashSalesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCountJobsRequest handles countJobs operation.
+//
+// Số việc nền cần người xử lý theo trạng thái (dead, in_doubt, expired = Đã bỏ)
+// cho thẻ lọc (Task 647, H9).
+//
+// GET /api/v1/platform/jobs/counts
+func (s *Server) handleCountJobsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response CountJobsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CountJobsOperation,
+			OperationSummary: "Số việc nền cần người xử lý theo trạng thái (dead, in_doubt, expired = Đã bỏ) cho thẻ lọc (Task 647, H9)",
+			OperationID:      "countJobs",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = CountJobsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CountJobs(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CountJobs(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCountJobsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -20381,6 +20532,10 @@ func (s *Server) handleListCustomersRequest(args [0]string, argsEscaped bool, w 
 					Name: "segment",
 					In:   "query",
 				}: params.Segment,
+				{
+					Name: "sort",
+					In:   "query",
+				}: params.Sort,
 				{
 					Name: "cursor",
 					In:   "query",

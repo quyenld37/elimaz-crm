@@ -220,6 +220,29 @@ paths:
                 $ref: "#/components/schemas/StaffMember"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/identity/users/email-check:
+    get:
+      operationId: checkStaffEmail
+      summary: 'Email đã có tài khoản chưa (kiểm khi rời ô ở hộp Thêm nhân viên, Task 647, HV26); tên chỉ trả khi tài khoản thuộc shop này'
+      x-permission: identity.users.manage
+      parameters:
+        - name: email
+          in: query
+          required: true
+          description: 'Email cần kiểm; không ghi vào log. Sai dạng → 400 invalid_input'
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 254
+      responses:
+        "200":
+          description: checkStaffEmail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffEmailCheck"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/identity/users/{id}/grants:
     put:
       operationId: replaceStaffGrants
@@ -640,6 +663,20 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Job"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/platform/jobs/counts:
+    get:
+      operationId: countJobs
+      summary: 'Số việc nền cần người xử lý theo trạng thái (dead, in_doubt, expired = Đã bỏ) cho thẻ lọc (Task 647, H9)'
+      x-permission: platform.jobs.manage
+      responses:
+        "200":
+          description: countJobs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobCounts"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/platform/jobs/{id}/retry:
@@ -2352,6 +2389,13 @@ paths:
           schema:
             type: string
             enum: [common, lapsed, frequent, big_spender, prospect]
+        - name: sort
+          in: query
+          required: false
+          description: 'Cách xếp (Task 647): created = mới tạo trước (mặc định), last_order = mua gần nhất trước, total_spent = đã chi nhiều nhất trước, order_count = nhiều đơn nhất trước; không đi cùng q (→ 400 invalid_input); con trỏ chỉ dùng lại với đúng cách xếp đã nhận nó (khác → 400 invalid_input)'
+          schema:
+            type: string
+            enum: [created, last_order, total_spent, order_count]
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -11353,6 +11397,34 @@ components:
         nextCursor:
           type: string
           description: Có khi còn trang sau; gửi lại nguyên ở tham số cursor
+    JobCounts:
+      type: object
+      description: 'Số việc nền cần người xử lý theo trạng thái (Task 647); total là tổng ba trạng thái'
+      required: [total, dead, inDoubt, expired]
+      properties:
+        total:
+          type: integer
+          format: int32
+        dead:
+          type: integer
+          format: int32
+        inDoubt:
+          type: integer
+          format: int32
+        expired:
+          type: integer
+          format: int32
+          description: Việc đã bỏ (abandonJob) hoặc hết hạn sống
+    StaffEmailCheck:
+      type: object
+      required: [taken]
+      properties:
+        taken:
+          type: boolean
+          description: 'Email đã có tài khoản (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken'
+        displayName:
+          type: string
+          description: Tên hiển thị của tài khoản, chỉ khi tài khoản thuộc shop của người gọi
     LostFile:
       type: object
       required: [fileId, purpose, lostAt]
@@ -11369,6 +11441,9 @@ components:
           description: Mẫu dùng tệp (đọc qua catalog.products_v); không có khi tệp không gắn mẫu
         productCode:
           type: string
+        productName:
+          type: string
+          description: Tên mẫu (cùng mẫu với productCode); không có khi tệp không gắn mẫu (Task 647)
         lostAt:
           type: string
           format: date-time
@@ -15317,6 +15392,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        createdBy:
+          $ref: "#/components/schemas/Actor"
         postedAt:
           type: string
           format: date-time

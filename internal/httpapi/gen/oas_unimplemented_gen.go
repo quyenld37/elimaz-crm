@@ -315,6 +315,16 @@ func (UnimplementedHandler) CheckOrderDuplicates(ctx context.Context, params Che
 	return r, ht.ErrNotImplemented
 }
 
+// CheckStaffEmail implements checkStaffEmail operation.
+//
+// Email đã có tài khoản chưa (kiểm khi rời ô ở hộp Thêm nhân viên, Task 647, HV26);
+// tên chỉ trả khi tài khoản thuộc shop này.
+//
+// GET /api/v1/identity/users/email-check
+func (UnimplementedHandler) CheckStaffEmail(ctx context.Context, params CheckStaffEmailParams) (r CheckStaffEmailRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ClaimConversation implements claimConversation operation.
 //
 // Nhận hội thoại về mình; người khác đang nhận → 409 already_assigned (Task 160).
@@ -491,6 +501,16 @@ func (UnimplementedHandler) CountFeedback(ctx context.Context) (r CountFeedbackR
 //
 // GET /api/v1/flash-sales/counts
 func (UnimplementedHandler) CountFlashSales(ctx context.Context) (r CountFlashSalesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CountJobs implements countJobs operation.
+//
+// Số việc nền cần người xử lý theo trạng thái (dead, in_doubt, expired = Đã bỏ)
+// cho thẻ lọc (Task 647, H9).
+//
+// GET /api/v1/platform/jobs/counts
+func (UnimplementedHandler) CountJobs(ctx context.Context) (r CountJobsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

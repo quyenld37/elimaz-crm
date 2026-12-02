@@ -49,6 +49,26 @@ func (h *handler) ListJobs(ctx context.Context, params gen.ListJobsParams) (gen.
 	return &out, nil
 }
 
+// CountJobs (GET /api/v1/platform/jobs/counts, platform.jobs.manage): số việc nền của tenant theo dead, in_doubt,
+// expired (thẻ "Đã bỏ" là expired), cùng phạm vi với ListJobs (Task 647).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) CountJobs(ctx context.Context) (gen.CountJobsRes, error) {
+	u, ok := authUser(ctx)
+	if !ok {
+		return nil, errNoAuthUser
+	}
+	var c queue.JobCounts
+	err := tenancy.WithTenant(ctx, h.d.DB, u.TenantID, func(tx pgx.Tx) (err error) {
+		c, err = queue.CountAttention(ctx, tx, u.TenantID)
+		return err //nolint:wrapcheck // queue đã bọc
+	}, db.TxAPIRead)
+	if err != nil {
+		return nil, fmt.Errorf("đếm việc nền: %w", err)
+	}
+	return &gen.JobCounts{Total: int32n(c.Total), Dead: int32n(c.Dead), InDoubt: int32n(c.InDoubt), Expired: int32n(c.Expired)}, nil
+}
+
 // RetryJob (POST /api/v1/platform/jobs/{id}/retry, platform.jobs.manage) đưa việc dead, in_doubt hoặc expired về
 // pending. Mẫu chuẩn của một đường ghi: khóa chống trùng (middleware idempotent) → WriteTx (một transaction tenant:
 // đổi dòng, RecordAudit, lưu kết quả) → trả kết quả; lỗi đổi sang HTTP ở errors.go.

@@ -217,6 +217,13 @@ type Handler interface {
 	//
 	// GET /api/v1/order-duplicate-check
 	CheckOrderDuplicates(ctx context.Context, params CheckOrderDuplicatesParams) (CheckOrderDuplicatesRes, error)
+	// CheckStaffEmail implements checkStaffEmail operation.
+	//
+	// Email đã có tài khoản chưa (kiểm khi rời ô ở hộp Thêm nhân viên, Task 647, HV26);
+	// tên chỉ trả khi tài khoản thuộc shop này.
+	//
+	// GET /api/v1/identity/users/email-check
+	CheckStaffEmail(ctx context.Context, params CheckStaffEmailParams) (CheckStaffEmailRes, error)
 	// ClaimConversation implements claimConversation operation.
 	//
 	// Nhận hội thoại về mình; người khác đang nhận → 409 already_assigned (Task 160).
@@ -342,6 +349,13 @@ type Handler interface {
 	//
 	// GET /api/v1/flash-sales/counts
 	CountFlashSales(ctx context.Context) (CountFlashSalesRes, error)
+	// CountJobs implements countJobs operation.
+	//
+	// Số việc nền cần người xử lý theo trạng thái (dead, in_doubt, expired = Đã bỏ)
+	// cho thẻ lọc (Task 647, H9).
+	//
+	// GET /api/v1/platform/jobs/counts
+	CountJobs(ctx context.Context) (CountJobsRes, error)
 	// CountLivePending implements countLivePending operation.
 	//
 	// Số đơn nháp "đã chốt, thiếu địa chỉ" của mọi phiên live bắt đầu từ mốc
