@@ -18,6 +18,21 @@ import { shipmentKey } from "./useShipment";
 /** Trạng thái vận đơn mà máy chủ nhận "Đã nhắn" (MarkReturnMessaged: đang chuyển, giao thất bại). */
 const RETURN_MESSAGE_STATUSES: readonly Shipment["status"][] = ["shipping", "delivery_failed"];
 
+/** Câu của băng "Đã nhắn" theo trạng thái thật của vận đơn (Task 633); delivered: hãng vẫn giao, cảnh báo. */
+function messagedLine(s: Shipment, carrier: string, at: string, who: string): { text: string; err: boolean } {
+  const head = `Đã nhắn ${carrier}${at}${who}`;
+  switch (s.status) {
+    case "delivered":
+      return { text: `${carrier} đã giao dù đã yêu cầu hoàn — xem Cần xem.`, err: true };
+    case "returned":
+      return { text: `${head} — hàng đã về kho.`, err: false };
+    case "returning":
+      return { text: `${head} — ${carrier} đang chuyển hoàn, kho nhận hàng khi hàng về.`, err: false };
+    default:
+      return { text: `${head} — chờ hãng chuyển hoàn, kho nhận hàng khi hàng về.`, err: false };
+  }
+}
+
 /** Chép text vào clipboard; trình duyệt không cho (trang không an toàn) thì báo bằng toast, không ném. */
 function copyText(text: string) {
   const fail = () => {
@@ -46,12 +61,13 @@ export function ReturnMessageBox({ s, order: o, why }: { s: Shipment; order: Ord
   const text = returnMessageText(s, o, carrier);
   const who = s.returnMessagedByName === undefined ? "" : ` (${s.returnMessagedByName})`;
   const at = s.returnMessagedAt === undefined ? "" : ` lúc ${shortTime(s.returnMessagedAt)}`;
+  const line = waiting ? null : messagedLine(s, carrier, at, who);
   return (
-    <div className={`box small ${waiting ? "box-err" : "box-soft"}`}>
+    <div className={`box small ${waiting || line?.err === true ? "box-err" : "box-soft"}`}>
       {waiting ? (
         <b>{`Chờ hoàn — nhắn nhóm chung với ${carrier} yêu cầu hoàn đơn ${s.trackingCode ?? s.code}, rồi bấm "Đã nhắn".`}</b>
       ) : (
-        <b>{`Đã nhắn ${carrier}${at}${who} — chờ hãng chuyển hoàn, kho nhận hàng khi hàng về.`}</b>
+        <b>{line?.text}</b>
       )}
       <p className="wrap-any">{text}</p>
       {mark.message !== null && <p className="reason">{mark.message}</p>}

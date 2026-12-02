@@ -410,6 +410,44 @@ describe("SPX khách hủy khi hàng đang đi: nhắn nhóm hãng (Task 630)", 
     expect(within(panel()).getByRole("button", { name: "Chép nội dung" })).toBeTruthy();
   });
 
+  it.each([
+    ["shipping", "chờ hãng chuyển hoàn, kho nhận hàng khi hàng về."],
+    ["delivery_failed", "chờ hãng chuyển hoàn, kho nhận hàng khi hàng về."],
+    ["returning", "SPX đang chuyển hoàn, kho nhận hàng khi hàng về."],
+    ["returned", "hàng đã về kho."],
+  ] as const)("đã nhắn mà vận đơn %s: băng đổi câu theo trạng thái", async (status, tail) => {
+    renderPanel(
+      sent({
+        ...SPX,
+        status,
+        returnMessage: "messaged",
+        returnByMessage: true,
+        returnMessagedAt: "2026-12-01T03:05:00Z",
+        returnMessagedByName: "Lan",
+      }),
+    );
+    await within(panel()).findByText("SPXVN0123456789");
+    expect(panel().textContent).toContain(`Đã nhắn SPX lúc 10:05 01/12 (Lan) — ${tail}`);
+    expect(within(panel()).queryByRole("button", { name: "Đã nhắn SPX" })).toBeNull();
+  });
+
+  it("đã nhắn mà SPX vẫn giao (delivered): băng cảnh báo trỏ Cần xem, không còn câu chờ hoàn", async () => {
+    renderPanel(
+      sent({
+        ...SPX,
+        status: "delivered",
+        returnMessage: "messaged",
+        returnByMessage: true,
+        returnMessagedAt: "2026-12-01T03:05:00Z",
+        returnMessagedByName: "Lan",
+      }),
+    );
+    await within(panel()).findByText("SPXVN0123456789");
+    expect(panel().textContent).toContain("SPX đã giao dù đã yêu cầu hoàn — xem Cần xem.");
+    expect(panel().textContent).not.toContain("chờ hãng chuyển hoàn");
+    expect(panel().querySelector(".box-err")?.textContent).toContain("SPX đã giao dù đã yêu cầu hoàn");
+  });
+
   it.each(["returning", "returned", "delivered"] as const)(
     "chờ nhắn mà vận đơn đã %s (hãng tự hoàn hay vẫn giao): không băng, không nút Đã nhắn",
     async (status) => {
