@@ -93,3 +93,21 @@ SELECT coalesce(sum(u.sold), 0)::int AS sold
 FROM promotion.flash_sale_items AS i
 JOIN inventory.flash_units_summary_v AS u ON u.flash_sale_item_id = i.id
 WHERE i.flash_sale_id = @flash_sale_id;
+
+-- name: DeleteFlashItemsBySale :execrows
+-- Xóa đợt nháp (Task 637): món của đợt, sau khi khóa dòng đợt và kiểm còn nháp. Đợt nháp chưa có suất, lượt lấy hay
+-- dòng đơn nên không vướng khóa ngoại.
+DELETE FROM promotion.flash_sale_items WHERE flash_sale_id = @flash_sale_id;
+
+-- name: DeleteFlashSale :execrows
+DELETE FROM promotion.flash_sales WHERE id = @id AND status = 'draft';
+
+-- name: FlashSaleStatusCounts :one
+-- Số đợt theo trạng thái cho thẻ lọc của màn Flash sale (Task 637); draft + scheduled + open + closed = total.
+SELECT
+    count(*)::int AS total,
+    (count(*) FILTER (WHERE status = 'draft'))::int AS draft,
+    (count(*) FILTER (WHERE status = 'scheduled'))::int AS scheduled,
+    (count(*) FILTER (WHERE status = 'open'))::int AS open,
+    (count(*) FILTER (WHERE status = 'closed'))::int AS closed
+FROM promotion.flash_sales;

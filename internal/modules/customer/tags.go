@@ -139,6 +139,40 @@ func (w Writer) UpdateTag(ctx context.Context, tx pgx.Tx, id uuid.UUID, version 
 	return tag, nil
 }
 
+// DeleteTag xóa nhãn id (Task 637) trong tx của bên gọi: mọi dòng gắn (tay và theo quy tắc), quy tắc tự gắn rồi nhãn;
+// khách giữ nguyên. Không có (hay của tenant khác) → ErrNotFound. Trả nhãn trước khi xóa và số hồ sơ đang gắn để ghi
+// audit customer_tag.delete (tên nhãn, số hồ sơ; không thông tin khách). Khóa dòng nhãn trước (ADR-46 mục e: chỉ bảng nhãn,
+// không khóa khách): lượt AddTag song song chờ khóa ngoại rồi nhận ErrNotFound, không chen dòng gắn mới vào giữa.
+func (w Writer) DeleteTag(ctx context.Context, tx pgx.Tx, id uuid.UUID, a Actor) (Tag, error) {
+	q := store.New(tx)
+	_, err := q.LockTagForUpdate(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Tag{}, ErrNotFound
+	}
+	if err != nil {
+		return Tag{}, fmt.Errorf("khóa nhãn khách: %w", err)
+	}
+	links, err := q.DeleteTagLinksByTag(ctx, id)
+	if err != nil {
+		return Tag{}, fmt.Errorf("xóa dòng gắn nhãn khách: %w", err)
+	}
+	if _, err = q.DeleteTagRuleByTag(ctx, id); err != nil {
+		return Tag{}, fmt.Errorf("xóa quy tắc nhãn khách: %w", err)
+	}
+	cur, err := q.DeleteTag(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Tag{}, ErrNotFound
+	}
+	if err != nil {
+		return Tag{}, fmt.Errorf("xóa nhãn khách: %w", err)
+	}
+	if err := w.auditEntity(ctx, tx, cur.TenantID, a, "customer_tag.delete", aggregateTag, id,
+		map[string]any{"name": cur.Name, "links": links}, nil); err != nil {
+		return Tag{}, err
+	}
+	return tagOf(cur.ID, cur.Name, cur.Color, cur.Version), nil
+}
+
 // AddTag gắn nhãn tagID vào **gốc** của khách customerID (id là gốc hay hồ sơ con) với nguồn source (TagSourceStaff
 // hay TagSourceRule; khác → ErrInvalidInput), trong tx của bên gọi. Gốc đã có nhãn (nguồn nào cũng vậy) thì không làm
 // gì. Khách hay nhãn không có (hay của tenant khác) → ErrNotFound. Có gắn thì ghi audit customer.tag_add (mã nhãn,
@@ -164,6 +198,9 @@ func (w Writer) AddTag(ctx context.Context, tx pgx.Tx, customerID, tagID uuid.UU
 	})
 	if errors.Is(err, pgx.ErrNoRows) { // gốc đã có nhãn
 		return nil
+	}
+	if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23503" {
+		return ErrNotFound // nhãn vừa bị xóa giữa lúc kiểm và lúc gắn (Task 637)
 	}
 	if err != nil {
 		return fmt.Errorf("gắn nhãn khách: %w", err)

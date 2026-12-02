@@ -31,6 +31,32 @@ func (q *Queries) DeleteFlashItem(ctx context.Context, arg DeleteFlashItemParams
 	return result.RowsAffected(), nil
 }
 
+const deleteFlashItemsBySale = `-- name: DeleteFlashItemsBySale :execrows
+DELETE FROM promotion.flash_sale_items WHERE flash_sale_id = $1
+`
+
+// Xóa đợt nháp (Task 637): món của đợt, sau khi khóa dòng đợt và kiểm còn nháp. Đợt nháp chưa có suất, lượt lấy hay
+// dòng đơn nên không vướng khóa ngoại.
+func (q *Queries) DeleteFlashItemsBySale(ctx context.Context, flashSaleID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteFlashItemsBySale, flashSaleID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteFlashSale = `-- name: DeleteFlashSale :execrows
+DELETE FROM promotion.flash_sales WHERE id = $1 AND status = 'draft'
+`
+
+func (q *Queries) DeleteFlashSale(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteFlashSale, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const flashItemForUpdate = `-- name: FlashItemForUpdate :one
 SELECT id, flash_sale_id, seller_id, variant_id, warehouse_id, sale_price, quantity, per_customer_limit, hold_minutes,
        version
@@ -230,6 +256,38 @@ func (q *Queries) FlashSaleSold(ctx context.Context, flashSaleID uuid.UUID) (int
 	var sold int32
 	err := row.Scan(&sold)
 	return sold, err
+}
+
+const flashSaleStatusCounts = `-- name: FlashSaleStatusCounts :one
+SELECT
+    count(*)::int AS total,
+    (count(*) FILTER (WHERE status = 'draft'))::int AS draft,
+    (count(*) FILTER (WHERE status = 'scheduled'))::int AS scheduled,
+    (count(*) FILTER (WHERE status = 'open'))::int AS open,
+    (count(*) FILTER (WHERE status = 'closed'))::int AS closed
+FROM promotion.flash_sales
+`
+
+type FlashSaleStatusCountsRow struct {
+	Total     int32
+	Draft     int32
+	Scheduled int32
+	Open      int32
+	Closed    int32
+}
+
+// Số đợt theo trạng thái cho thẻ lọc của màn Flash sale (Task 637); draft + scheduled + open + closed = total.
+func (q *Queries) FlashSaleStatusCounts(ctx context.Context) (FlashSaleStatusCountsRow, error) {
+	row := q.db.QueryRow(ctx, flashSaleStatusCounts)
+	var i FlashSaleStatusCountsRow
+	err := row.Scan(
+		&i.Total,
+		&i.Draft,
+		&i.Scheduled,
+		&i.Open,
+		&i.Closed,
+	)
+	return i, err
 }
 
 const insertFlashItem = `-- name: InsertFlashItem :one

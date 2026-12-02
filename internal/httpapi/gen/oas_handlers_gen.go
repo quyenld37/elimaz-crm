@@ -4120,6 +4120,110 @@ func (s *Server) handleConnectFacebookPageRequest(args [0]string, argsEscaped bo
 	}
 }
 
+// handleCountAuditLogsRequest handles countAuditLogs operation.
+//
+// Cùng bộ lọc với listAuditLogs (không có cursor); bộ lọc sai → 400 invalid_input.
+//
+// GET /api/v1/identity/audit-logs/count
+func (s *Server) handleCountAuditLogsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CountAuditLogsOperation,
+			ID:   "countAuditLogs",
+		}
+	)
+	params, err := decodeCountAuditLogsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response CountAuditLogsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CountAuditLogsOperation,
+			OperationSummary: "Tổng số dòng nhật ký thao tác khớp bộ lọc, cho dòng \"Đang xem N / tổng\" (Task 637)",
+			OperationID:      "countAuditLogs",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "action",
+					In:   "query",
+				}: params.Action,
+				{
+					Name: "actorId",
+					In:   "query",
+				}: params.ActorId,
+				{
+					Name: "entityType",
+					In:   "query",
+				}: params.EntityType,
+				{
+					Name: "entityId",
+					In:   "query",
+				}: params.EntityId,
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = CountAuditLogsParams
+			Response = CountAuditLogsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCountAuditLogsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CountAuditLogs(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CountAuditLogs(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCountAuditLogsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCountBalancesRequest handles countBalances operation.
 //
 // Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số
@@ -4470,6 +4574,156 @@ func (s *Server) handleCountFeedbackRequest(args [0]string, argsEscaped bool, w 
 	}
 }
 
+// handleCountFlashSalesRequest handles countFlashSales operation.
+//
+// Số đợt flash sale theo trạng thái cho thẻ lọc (Task 637).
+//
+// GET /api/v1/flash-sales/counts
+func (s *Server) handleCountFlashSalesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response CountFlashSalesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CountFlashSalesOperation,
+			OperationSummary: "Số đợt flash sale theo trạng thái cho thẻ lọc (Task 637)",
+			OperationID:      "countFlashSales",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = CountFlashSalesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CountFlashSales(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CountFlashSales(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCountFlashSalesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCountLivePendingRequest handles countLivePending operation.
+//
+// Số đơn nháp "đã chốt, thiếu địa chỉ" của mọi phiên live bắt đầu từ mốc
+// since trên các Page được xem; số trên menu Live (Task 637).
+//
+// GET /api/v1/live-sessions/pending-count
+func (s *Server) handleCountLivePendingRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CountLivePendingOperation,
+			ID:   "countLivePending",
+		}
+	)
+	params, err := decodeCountLivePendingParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response CountLivePendingRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CountLivePendingOperation,
+			OperationSummary: "Số đơn nháp \"đã chốt, thiếu địa chỉ\" của mọi phiên live bắt đầu từ mốc since trên các Page được xem; số trên menu Live (Task 637)",
+			OperationID:      "countLivePending",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "since",
+					In:   "query",
+				}: params.Since,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = CountLivePendingParams
+			Response = CountLivePendingRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCountLivePendingParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CountLivePending(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CountLivePending(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCountLivePendingResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCountOrderRequestsRequest handles countOrderRequests operation.
 //
 // Đếm mọi yêu cầu của shop, không theo bộ lọc loại hay ô tìm.
@@ -4734,6 +4988,72 @@ func (s *Server) handleCountProductsRequest(args [0]string, argsEscaped bool, w 
 	}
 
 	if err := encodeCountProductsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCountWebCampaignsRequest handles countWebCampaigns operation.
+//
+// Số chiến dịch giảm giá theo trạng thái hiển thị tính lúc đọc cho thẻ lọc,
+// chưa xóa, của người bán mặc định (Task 637).
+//
+// GET /api/v1/web-campaigns/counts
+func (s *Server) handleCountWebCampaignsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response CountWebCampaignsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CountWebCampaignsOperation,
+			OperationSummary: "Số chiến dịch giảm giá theo trạng thái hiển thị tính lúc đọc cho thẻ lọc, chưa xóa, của người bán mặc định (Task 637)",
+			OperationID:      "countWebCampaigns",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = CountWebCampaignsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CountWebCampaigns(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CountWebCampaigns(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCountWebCampaignsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -8555,6 +8875,95 @@ func (s *Server) handleDeleteConversationTagRequest(args [1]string, argsEscaped 
 	}
 }
 
+// handleDeleteCouponRequest handles deleteCoupon operation.
+//
+// Xóa mã chưa ai dùng (chưa có lượt dùng, chưa trao cho khách); đã dùng hay đã trao
+// → 409 coupon_locked_after_use (Task 637).
+//
+// DELETE /api/v1/coupons/{couponId}
+func (s *Server) handleDeleteCouponRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: DeleteCouponOperation,
+			ID:   "deleteCoupon",
+		}
+	)
+	params, err := decodeDeleteCouponParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response DeleteCouponRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    DeleteCouponOperation,
+			OperationSummary: "Xóa mã chưa ai dùng (chưa có lượt dùng, chưa trao cho khách); đã dùng hay đã trao → 409 coupon_locked_after_use (Task 637)",
+			OperationID:      "deleteCoupon",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "couponId",
+					In:   "path",
+				}: params.CouponId,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = DeleteCouponParams
+			Response = DeleteCouponRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackDeleteCouponParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.DeleteCoupon(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.DeleteCoupon(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeDeleteCouponResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleDeleteCustomerRequest handles deleteCustomer operation.
 //
 // Chuyển cả nhóm khách (gốc hay hồ sơ con) vào "Đã xóa" khi version của gốc còn
@@ -8743,6 +9152,184 @@ func (s *Server) handleDeleteCustomerAddressRequest(args [2]string, argsEscaped 
 	}
 
 	if err := encodeDeleteCustomerAddressResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleDeleteCustomerTagRequest handles deleteCustomerTag operation.
+//
+// Xóa nhãn khách: gỡ khỏi mọi khách (cả nhãn theo quy tắc), xóa quy tắc của nhãn;
+// khách giữ nguyên (Task 637).
+//
+// DELETE /api/v1/customer-tags/{tagId}
+func (s *Server) handleDeleteCustomerTagRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: DeleteCustomerTagOperation,
+			ID:   "deleteCustomerTag",
+		}
+	)
+	params, err := decodeDeleteCustomerTagParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response DeleteCustomerTagRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    DeleteCustomerTagOperation,
+			OperationSummary: "Xóa nhãn khách: gỡ khỏi mọi khách (cả nhãn theo quy tắc), xóa quy tắc của nhãn; khách giữ nguyên (Task 637)",
+			OperationID:      "deleteCustomerTag",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "tagId",
+					In:   "path",
+				}: params.TagId,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = DeleteCustomerTagParams
+			Response = DeleteCustomerTagRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackDeleteCustomerTagParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.DeleteCustomerTag(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.DeleteCustomerTag(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeDeleteCustomerTagResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleDeleteFlashSaleRequest handles deleteFlashSale operation.
+//
+// Xóa đợt nháp cùng món của nó; đợt đã lên lịch, đang mở, đã đóng → 422
+// not_editable (Task 637).
+//
+// DELETE /api/v1/flash-sales/{flashSaleId}
+func (s *Server) handleDeleteFlashSaleRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: DeleteFlashSaleOperation,
+			ID:   "deleteFlashSale",
+		}
+	)
+	params, err := decodeDeleteFlashSaleParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response DeleteFlashSaleRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    DeleteFlashSaleOperation,
+			OperationSummary: "Xóa đợt nháp cùng món của nó; đợt đã lên lịch, đang mở, đã đóng → 422 not_editable (Task 637)",
+			OperationID:      "deleteFlashSale",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "flashSaleId",
+					In:   "path",
+				}: params.FlashSaleId,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = DeleteFlashSaleParams
+			Response = DeleteFlashSaleRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackDeleteFlashSaleParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.DeleteFlashSale(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.DeleteFlashSale(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeDeleteFlashSaleResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -20626,7 +21213,8 @@ func (s *Server) handleListLegacyReturnsRequest(args [0]string, argsEscaped bool
 
 // handleListLiveCommentsRequest handles listLiveComments operation.
 //
-// Comment của phiên live theo thời gian; lọc có SĐT, chưa xử lý (Task 172).
+// Comment của phiên live theo thời gian; lọc có SĐT, chưa xử lý, tìm theo tên khách
+// hay chữ trong comment (Task 172, 637).
 //
 // GET /api/v1/live-sessions/{id}/comments
 func (s *Server) handleListLiveCommentsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -20659,7 +21247,7 @@ func (s *Server) handleListLiveCommentsRequest(args [1]string, argsEscaped bool,
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListLiveCommentsOperation,
-			OperationSummary: "Comment của phiên live theo thời gian; lọc có SĐT, chưa xử lý (Task 172)",
+			OperationSummary: "Comment của phiên live theo thời gian; lọc có SĐT, chưa xử lý, tìm theo tên khách hay chữ trong comment (Task 172, 637)",
 			OperationID:      "listLiveComments",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -20684,6 +21272,10 @@ func (s *Server) handleListLiveCommentsRequest(args [1]string, argsEscaped bool,
 					Name: "unhandledOnly",
 					In:   "query",
 				}: params.UnhandledOnly,
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
 			},
 			Raw: r,
 		}

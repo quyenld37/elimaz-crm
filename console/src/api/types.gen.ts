@@ -1869,6 +1869,36 @@ export type UpdateCustomerSegmentSettingsRequest = {
     version: number;
 };
 
+export type LivePendingCount = {
+    /**
+     * Số đơn nháp có ghi nhận trong các phiên đó, mỗi đơn một lần
+     */
+    count: number;
+};
+
+/**
+ * Số đợt theo trạng thái; draft + scheduled + open + closed = total
+ */
+export type FlashSaleCounts = {
+    total: number;
+    draft: number;
+    scheduled: number;
+    open: number;
+    closed: number;
+};
+
+/**
+ * Số chiến dịch chưa xóa theo trạng thái hiển thị; draft + paused + scheduled + active + ended = total
+ */
+export type WebCampaignCounts = {
+    total: number;
+    draft: number;
+    paused: number;
+    scheduled: number;
+    active: number;
+    ended: number;
+};
+
 export type CouponCounts = {
     total: number;
     running: number;
@@ -5826,6 +5856,10 @@ export type AuditActorList = {
     items: Array<AuditActor>;
 };
 
+export type AuditLogCount = {
+    total: number;
+};
+
 export type AuditLogPage = {
     items: Array<AuditLog>;
     /**
@@ -8118,6 +8152,38 @@ export type ListAuditLogsResponses = {
 };
 
 export type ListAuditLogsResponse = ListAuditLogsResponses[keyof ListAuditLogsResponses];
+
+export type CountAuditLogsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        action?: string;
+        actorId?: string;
+        entityType?: string;
+        entityId?: string;
+        from?: string;
+        to?: string;
+    };
+    url: '/api/v1/identity/audit-logs/count';
+};
+
+export type CountAuditLogsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountAuditLogsError = CountAuditLogsErrors[keyof CountAuditLogsErrors];
+
+export type CountAuditLogsResponses = {
+    /**
+     * Tổng số dòng
+     */
+    200: AuditLogCount;
+};
+
+export type CountAuditLogsResponse = CountAuditLogsResponses[keyof CountAuditLogsResponses];
 
 export type ListAuditActorsData = {
     body?: never;
@@ -11655,6 +11721,39 @@ export type CreateCustomerTagResponses = {
 
 export type CreateCustomerTagResponse = CreateCustomerTagResponses[keyof CreateCustomerTagResponses];
 
+export type DeleteCustomerTagData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tagId: string;
+    };
+    query?: never;
+    url: '/api/v1/customer-tags/{tagId}';
+};
+
+export type DeleteCustomerTagErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteCustomerTagError = DeleteCustomerTagErrors[keyof DeleteCustomerTagErrors];
+
+export type DeleteCustomerTagResponses = {
+    /**
+     * deleteCustomerTag
+     */
+    204: void;
+};
+
+export type DeleteCustomerTagResponse = DeleteCustomerTagResponses[keyof DeleteCustomerTagResponses];
+
 export type UpdateCustomerTagData = {
     body: UpdateCustomerTagRequest;
     headers: {
@@ -12619,6 +12718,39 @@ export type CountCouponsResponses = {
 
 export type CountCouponsResponse = CountCouponsResponses[keyof CountCouponsResponses];
 
+export type DeleteCouponData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        couponId: string;
+    };
+    query?: never;
+    url: '/api/v1/coupons/{couponId}';
+};
+
+export type DeleteCouponErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteCouponError = DeleteCouponErrors[keyof DeleteCouponErrors];
+
+export type DeleteCouponResponses = {
+    /**
+     * deleteCoupon
+     */
+    204: void;
+};
+
+export type DeleteCouponResponse = DeleteCouponResponses[keyof DeleteCouponResponses];
+
 export type GetCouponData = {
     body?: never;
     path: {
@@ -12864,6 +12996,64 @@ export type CreateFlashSaleResponses = {
 };
 
 export type CreateFlashSaleResponse = CreateFlashSaleResponses[keyof CreateFlashSaleResponses];
+
+export type CountFlashSalesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/flash-sales/counts';
+};
+
+export type CountFlashSalesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountFlashSalesError = CountFlashSalesErrors[keyof CountFlashSalesErrors];
+
+export type CountFlashSalesResponses = {
+    /**
+     * countFlashSales
+     */
+    200: FlashSaleCounts;
+};
+
+export type CountFlashSalesResponse = CountFlashSalesResponses[keyof CountFlashSalesResponses];
+
+export type DeleteFlashSaleData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        flashSaleId: string;
+    };
+    query?: never;
+    url: '/api/v1/flash-sales/{flashSaleId}';
+};
+
+export type DeleteFlashSaleErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteFlashSaleError = DeleteFlashSaleErrors[keyof DeleteFlashSaleErrors];
+
+export type DeleteFlashSaleResponses = {
+    /**
+     * deleteFlashSale
+     */
+    204: void;
+};
+
+export type DeleteFlashSaleResponse = DeleteFlashSaleResponses[keyof DeleteFlashSaleResponses];
 
 export type GetFlashSaleData = {
     body?: never;
@@ -13216,6 +13406,31 @@ export type CreateWebCampaignResponses = {
 };
 
 export type CreateWebCampaignResponse = CreateWebCampaignResponses[keyof CreateWebCampaignResponses];
+
+export type CountWebCampaignsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/web-campaigns/counts';
+};
+
+export type CountWebCampaignsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountWebCampaignsError = CountWebCampaignsErrors[keyof CountWebCampaignsErrors];
+
+export type CountWebCampaignsResponses = {
+    /**
+     * countWebCampaigns
+     */
+    200: WebCampaignCounts;
+};
+
+export type CountWebCampaignsResponse = CountWebCampaignsResponses[keyof CountWebCampaignsResponses];
 
 export type GetWebCampaignData = {
     body?: never;
@@ -19386,6 +19601,36 @@ export type ListLiveSessionsResponses = {
 
 export type ListLiveSessionsResponse = ListLiveSessionsResponses[keyof ListLiveSessionsResponses];
 
+export type CountLivePendingData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Mốc bắt đầu phiên (đầu ngày hôm nay giờ Việt Nam do màn hình tính)
+         */
+        since: string;
+    };
+    url: '/api/v1/live-sessions/pending-count';
+};
+
+export type CountLivePendingErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountLivePendingError = CountLivePendingErrors[keyof CountLivePendingErrors];
+
+export type CountLivePendingResponses = {
+    /**
+     * countLivePending
+     */
+    200: LivePendingCount;
+};
+
+export type CountLivePendingResponse = CountLivePendingResponses[keyof CountLivePendingResponses];
+
 export type EndLiveSessionManuallyData = {
     body?: never;
     headers: {
@@ -19432,6 +19677,10 @@ export type ListLiveCommentsData = {
         limit?: number;
         phoneOnly?: boolean;
         unhandledOnly?: boolean;
+        /**
+         * Tìm theo tên khách hay chữ trong comment, không phân biệt hoa thường; không ghi vào log (Task 637)
+         */
+        q?: string;
     };
     url: '/api/v1/live-sessions/{id}/comments';
 };

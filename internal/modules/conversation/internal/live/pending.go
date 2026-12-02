@@ -110,6 +110,22 @@ func Pending(ctx context.Context, tx pgx.Tx, reg *channel.Registry, u identity.A
 	return out, nil
 }
 
+// PendingCountSince trả số đơn còn nháp có ghi nhận trong các phiên bắt đầu từ since trên các Page u được đọc
+// (conversation.read), mỗi đơn một lần; không có Page nào → 0 (Task 637, số trên menu Live). Không khóa.
+func PendingCountSince(ctx context.Context, tx pgx.Tx, u identity.AuthUser, since time.Time) (int, error) {
+	all, ids := access.VisiblePages(u)
+	if !all && len(ids) == 0 {
+		return 0, nil
+	}
+	n, err := store.New(tx).PendingDraftCountSince(ctx, store.PendingDraftCountSinceParams{
+		Since: since.UTC(), AllPages: all, Ids: ids,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("đếm đơn thiếu địa chỉ: %w", err)
+	}
+	return int(n), nil
+}
+
 // pendingRow dựng một dòng (chưa có dòng hàng) và xét nhắc lúc now.
 func pendingRow(ctx context.Context, tx pgx.Tx, reg *channel.Registry, r store.PendingDraftsOfSessionRow, now time.Time,
 ) (PendingRow, error) {

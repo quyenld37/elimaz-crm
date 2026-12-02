@@ -157,6 +157,42 @@ func (h *handler) CountCoupons(ctx context.Context) (gen.CountCouponsRes, error)
 	}, nil
 }
 
+// CountFlashSales (GET /api/v1/flash-sales/counts, promotion.flash.read): số đợt theo trạng thái (Task 637).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) CountFlashSales(ctx context.Context) (gen.CountFlashSalesRes, error) {
+	var c promotion.FlashSaleCounts
+	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
+		c, err = promotion.CountFlashSales(ctx, tx)
+		return err //nolint:wrapcheck // promotion đã bọc
+	}); err != nil {
+		return nil, fmt.Errorf("đếm đợt flash sale: %w", err)
+	}
+	return &gen.FlashSaleCounts{
+		Total: int32n(c.Total), Draft: int32n(c.Draft), Scheduled: int32n(c.Scheduled), Open: int32n(c.Open),
+		Closed: int32n(c.Closed),
+	}, nil
+}
+
+// CountWebCampaigns (GET /api/v1/web-campaigns/counts, promotion.read): số chiến dịch của người bán mặc định theo trạng
+// thái hiển thị lúc đọc (Task 637).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) CountWebCampaigns(ctx context.Context) (gen.CountWebCampaignsRes, error) {
+	now := h.now()
+	var c promotion.WebCampaignCounts
+	if err := h.campaignRead(ctx, func(tx pgx.Tx, seller uuid.UUID) (err error) {
+		c, err = promotion.CountWebCampaigns(ctx, tx, seller, now)
+		return err //nolint:wrapcheck // promotion đã bọc
+	}); err != nil {
+		return nil, fmt.Errorf("đếm chiến dịch giảm giá: %w", err)
+	}
+	return &gen.WebCampaignCounts{
+		Total: int32n(c.Total), Draft: int32n(c.Draft), Paused: int32n(c.Paused), Scheduled: int32n(c.Scheduled),
+		Active: int32n(c.Active), Ended: int32n(c.Ended),
+	}, nil
+}
+
 const (
 	permConvRead = identity.Permission("conversation.read")
 	permOrdRead  = identity.Permission("order.read")

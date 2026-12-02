@@ -34,6 +34,18 @@ func (e *couponEnv) seedAudit(tenant uuid.UUID, entries ...identity.AuditEntry) 
 	}
 }
 
+// bulkAudit trả n dòng audit hệ thống t.bulk, mỗi phút một dòng từ base (b-000 …).
+func bulkAudit(base time.Time, n int) []identity.AuditEntry {
+	entries := make([]identity.AuditEntry, 0, n)
+	for i := range n {
+		entries = append(entries, identity.AuditEntry{
+			ActorType: "system", Action: "t.bulk", EntityType: "t", EntityID: fmt.Sprintf("b-%03d", i),
+			At: base.Add(time.Duration(i) * time.Minute),
+		})
+	}
+	return entries
+}
+
 // [Task 457] GET /api/v1/identity/audit-logs: bán hàng (không có audit.read) → 403; quản lý: 120 dòng → 3 trang 50, 50, 20
 // qua nextCursor, không trùng, không sót; lọc hành động, người làm, khoảng giờ; tên người làm (nhân viên); thân trả về
 // không có giá trị before/after, IP (chỉ tên trường đổi); con trỏ hỏng, from ≥ to, entityId thiếu entityType → 400
@@ -46,13 +58,7 @@ func TestAuditLogsAPI_List(t *testing.T) {
 	e.staff.Grant(t, other, e.staff.User(t, other, otherManager, "active"), rolePerms(t, "manager"), "all", "")
 	maker := e.staff.User(t, e.tenant, "nguoi-lam@elimaz.test", "active")
 	base := time.Date(2026, 11, 20, 1, 0, 0, 0, time.UTC)
-	entries := make([]identity.AuditEntry, 0, 120)
-	for i := range 120 {
-		entries = append(entries, identity.AuditEntry{
-			ActorType: "system", Action: "t.bulk", EntityType: "t", EntityID: fmt.Sprintf("b-%03d", i),
-			At: base.Add(time.Duration(i) * time.Minute),
-		})
-	}
+	entries := bulkAudit(base, 120)
 	entries = append(entries, identity.AuditEntry{
 		ActorType: "staff", ActorID: maker.String(), Action: "order.update", EntityType: "order", EntityID: "o-1",
 		Before: map[string]any{"phone": "0911222333"}, After: map[string]any{"phone": "0988777666"},
@@ -149,4 +155,42 @@ func assertNoBodyValues(t *testing.T, body map[string]any, values ...string) {
 			t.Errorf("thân trả về có %s: %s", v, raw)
 		}
 	}
+}
+
+// countAuditLogs (Task 637): cùng bộ lọc với listAuditLogs — 120 dòng t.bulk đếm đủ 120 (nhiều hơn một trang 50); lọc
+// khoảng giờ [10, 13) phút → 3; không dòng khớp → 0; bán hàng (không audit.read) → 403; from bằng to, entityId thiếu
+// entityType → 400; quản lý tenant khác đếm 0.
+func TestAuditLogsAPI_Count(t *testing.T) {
+	t.Parallel()
+	e := newCouponEnv(t)
+	other := e.staff.Tenant(t, "B")
+	otherManager := "quan-ly-b-count@elimaz.test"
+	e.staff.Grant(t, other, e.staff.User(t, other, otherManager, "active"), rolePerms(t, "manager"), "all", "")
+	base := time.Date(2026, 11, 20, 1, 0, 0, 0, time.UTC)
+	entries := bulkAudit(base, 120)
+	e.seedAudit(e.tenant, entries...)
+	total := func(q, email string) float64 {
+		t.Helper()
+		n, _ := e.ok("count "+q, e.do(http.MethodGet, auditPath+"/count"+q, email, "", ""), http.StatusOK)["total"].(float64)
+		return n
+	}
+	if n := total("?action=t.bulk", couponManager); n != 120 {
+		t.Errorf("t.bulk: %v, muốn 120", n)
+	}
+	span := url.Values{"from": {base.Add(10 * time.Minute).Format(time.RFC3339)}, "to": {base.Add(13 * time.Minute).Format(time.RFC3339)}}
+	if n := total("?action=t.bulk&"+span.Encode(), couponManager); n != 3 {
+		t.Errorf("khoảng giờ: %v, muốn 3", n)
+	}
+	if n := total("?action=khong.co", couponManager); n != 0 {
+		t.Errorf("không khớp: %v", n)
+	}
+	if n := total("?action=t.bulk", otherManager); n != 0 {
+		t.Errorf("tenant khác: %v", n)
+	}
+	expect(t, "bán hàng đếm", e.do(http.MethodGet, auditPath+"/count", couponSale, "", ""), http.StatusForbidden, "forbidden")
+	expect(t, "entityId thiếu entityType", e.do(http.MethodGet, auditPath+"/count?entityId=o-1", couponManager, "", ""),
+		http.StatusBadRequest, "invalid_input")
+	same := url.Values{"from": {base.Format(time.RFC3339)}, "to": {base.Format(time.RFC3339)}}
+	expect(t, "from bằng to", e.do(http.MethodGet, auditPath+"/count?"+same.Encode(), couponManager, "", ""),
+		http.StatusBadRequest, "invalid_input")
 }

@@ -146,6 +146,23 @@ func (h *handler) UpdateCoupon(ctx context.Context, req *gen.UpdateCouponRequest
 	return out.(*gen.Coupon), nil //nolint:forcetypeassert // fn trên trả *gen.Coupon
 }
 
+// DeleteCoupon (DELETE /api/v1/coupons/{couponId}, promotion.manage): xóa mã chưa ai dùng, chưa trao cho khách; không
+// thì 409 coupon_locked_after_use (Task 637).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) DeleteCoupon(ctx context.Context, params gen.DeleteCouponParams) (gen.DeleteCouponRes, error) {
+	if _, err := h.promotionWrite(ctx, http.StatusNoContent, func(tx pgx.Tx, w promotion.Writer, u identity.AuthUser) (any, error) {
+		before, err := w.DeleteCoupon(ctx, tx, promotionActor(u), params.CouponId)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // sentinel của promotion
+		}
+		return nil, h.audit(ctx, tx, u, "promotion.coupon.delete", "promotion.coupon", before.ID, before.AuditFields(), nil)
+	}); err != nil {
+		return nil, err
+	}
+	return &gen.DeleteCouponNoContent{}, nil
+}
+
 // CreateCouponBatch (POST /api/v1/coupon-batches, promotion.manage) → 201.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)

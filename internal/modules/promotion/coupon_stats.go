@@ -60,3 +60,33 @@ func RedemptionOrders(ctx context.Context, tx pgx.Tx, couponIDs []uuid.UUID) (ma
 	}
 	return out, nil
 }
+
+// FlashSaleCounts là số đợt flash sale của tenant theo trạng thái (Task 637); Draft + Scheduled + Open + Closed = Total.
+type FlashSaleCounts struct{ Total, Draft, Scheduled, Open, Closed int }
+
+// CountFlashSales đếm đợt theo trạng thái (tx của tenancy.WithTenant).
+func CountFlashSales(ctx context.Context, tx pgx.Tx) (FlashSaleCounts, error) {
+	r, err := store.New(tx).FlashSaleStatusCounts(ctx)
+	if err != nil {
+		return FlashSaleCounts{}, fmt.Errorf("đếm đợt flash sale: %w", err)
+	}
+	return FlashSaleCounts{
+		Total: int(r.Total), Draft: int(r.Draft), Scheduled: int(r.Scheduled), Open: int(r.Open), Closed: int(r.Closed),
+	}, nil
+}
+
+// WebCampaignCounts là số chiến dịch giảm giá web (chưa xóa) của một người bán theo trạng thái hiển thị tại một mốc
+// (Task 637); Draft + Paused + Scheduled + Active + Ended = Total.
+type WebCampaignCounts struct{ Total, Draft, Paused, Scheduled, Active, Ended int }
+
+// CountWebCampaigns đếm chiến dịch của người bán seller theo trạng thái hiển thị tại now, như CampaignStatus.
+func CountWebCampaigns(ctx context.Context, tx pgx.Tx, seller uuid.UUID, now time.Time) (WebCampaignCounts, error) {
+	r, err := store.New(tx).WebCampaignStatusCounts(ctx, store.WebCampaignStatusCountsParams{SellerID: seller, Now: now})
+	if err != nil {
+		return WebCampaignCounts{}, fmt.Errorf("đếm chiến dịch giảm giá: %w", err)
+	}
+	return WebCampaignCounts{
+		Total: int(r.Total), Draft: int(r.Draft), Paused: int(r.Paused), Scheduled: int(r.Scheduled),
+		Active: int(r.Active), Ended: int(r.Ended),
+	}, nil
+}

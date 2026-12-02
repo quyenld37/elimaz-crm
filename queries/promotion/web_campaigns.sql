@@ -178,3 +178,16 @@ RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, starts_a
 -- name: WebCampaignIDExists :one
 -- Chiến dịch id có ở tenant này không (mọi người bán, kể cả đã xóa).
 SELECT EXISTS (SELECT 1 FROM promotion.web_campaigns WHERE id = @id) AS found;
+
+-- name: WebCampaignStatusCounts :one
+-- Số chiến dịch (chưa xóa) của người bán theo trạng thái hiển thị tại @now, cùng cách tính với ListWebCampaigns (Task
+-- 637, thẻ lọc màn Chiến dịch giảm giá); draft + paused + scheduled + active + ended = total.
+SELECT
+    count(*)::int AS total,
+    (count(*) FILTER (WHERE state = 'draft'))::int AS draft,
+    (count(*) FILTER (WHERE state = 'paused'))::int AS paused,
+    (count(*) FILTER (WHERE state = 'enabled' AND @now::timestamptz < starts_at))::int AS scheduled,
+    (count(*) FILTER (WHERE state = 'enabled' AND @now::timestamptz >= starts_at AND @now::timestamptz < ends_at))::int AS active,
+    (count(*) FILTER (WHERE state = 'enabled' AND @now::timestamptz >= ends_at))::int AS ended
+FROM promotion.web_campaigns
+WHERE seller_id = @seller_id AND deleted_at IS NULL;
