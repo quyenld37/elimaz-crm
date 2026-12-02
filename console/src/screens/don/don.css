@@ -297,3 +297,16 @@ dialog.dlg.dlg-form {
   color: var(--buy);
   font-weight: 600;
 }
+
+/* D2: ô chọn kỳ ngày ngay trên thanh tìm; D1/D3: dòng bấm được */
+.o-range {
+  max-width: 220px;
+  margin-bottom: var(--space-sm, 8px);
+}
+.o-updated {
+  margin: 4px 0 8px;
+  text-align: right;
+}
+tbody tr:has(.o-code) {
+  cursor: pointer;
+}

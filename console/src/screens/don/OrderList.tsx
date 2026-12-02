@@ -10,7 +10,6 @@ import {
   countOrders,
   createLabelBatch,
   getOrder,
-  listOrderDuplicates,
   listOrders,
   listStaff,
   type CountOrdersData,
@@ -309,14 +308,6 @@ export function OrderList() {
   const attn = counts.data === undefined ? undefined : attentionByGroup(counts.data);
   const countOf = (l: OrderLabel) => counts.data?.labels.find((x) => x.label === l)?.count;
 
-  const dups = useQuery({
-    queryKey: queryKey(ORDER_TOPIC, "duplicates", "count"),
-    queryFn: () => unwrap(listOrderDuplicates({ query: { limit: 100 } })),
-  });
-  const dupCount = dups.data === undefined ? 0 : dups.data.items.length;
-  const dupText =
-    dupCount === 0 ? "Đơn trùng" : `Đơn trùng (${dups.data?.nextCursor === undefined ? String(dupCount) : "100+"})`;
-
   const canStaff = perms.can("identity.users.manage");
   const staff = useQuery({
     queryKey: queryKey("identity.staff"),
@@ -437,13 +428,11 @@ export function OrderList() {
   const chips = [
     ...(source === "" ? [] : [{ key: "source", label: `Nguồn: ${sources.nameOf(source)}` }]),
     ...(careBy === "" ? [] : [{ key: "care", label: `Phụ trách: ${careName(careBy, perms.userId, staff.data)}` }]),
-    ...(range === "7d" ? [] : [{ key: "range", label: RANGE_TEXT[range] }]),
     ...(dup ? [{ key: "dup", label: "Nghi trùng" }] : []),
   ];
   const clearChip = (k: string) => {
     if (k === "source") setSource("");
     if (k === "care") setCareBy("");
-    if (k === "range") setRange("7d");
     if (k === "dup") setDup(false);
   };
   const noConfirm = perms.can("order.confirm") ? undefined : "Cần quyền xác nhận đơn";
@@ -455,7 +444,6 @@ export function OrderList() {
         title="Đơn hàng"
         actions={
           <>
-            <Button to="/don/trung">{dupText}</Button>
             {perms.can("order.create") && (
               <Button variant="primary" to="/don/moi">
                 Lên đơn
@@ -464,11 +452,6 @@ export function OrderList() {
           </>
         }
       />
-      <p className="sub">
-        Tự cập nhật khi có đơn đổi
-        {list.dataUpdatedAt > 0 && ` · lần cuối ${new Date(list.dataUpdatedAt).toLocaleTimeString("vi-VN")}`}
-      </p>
-
       <Tabs
         label="Nhóm đơn"
         value={group}
@@ -484,6 +467,11 @@ export function OrderList() {
           { key: "all", label: "Tất cả", ...(counts.data === undefined ? {} : { count: counts.data.total }) },
         ]}
       />
+      {list.dataUpdatedAt > 0 && (
+        <p className="xs muted num o-updated">
+          {`Cập nhật ${new Date(list.dataUpdatedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`}
+        </p>
+      )}
       {group !== "all" && (
         <div className="o-sub" role="group" aria-label={`Nhãn trong nhóm ${groupText}`}>
           {groupLabels.map((l) => {
@@ -515,6 +503,17 @@ export function OrderList() {
         </div>
       )}
 
+      <div className="o-range">
+        <Select
+          label="Kỳ"
+          value={range}
+          onChange={(v) => {
+            const r = RANGES.find((x) => x === v);
+            if (r !== undefined) setRange(r);
+          }}
+          options={RANGES.map((r) => ({ value: r, label: RANGE_TEXT[r] }))}
+        />
+      </div>
       <FilterBar
         search={{
           label: "Tìm đơn",
@@ -553,15 +552,6 @@ export function OrderList() {
               value={careBy}
               onChange={setCareBy}
               options={[{ value: "", label: "Mọi người" }, ...staffOptions(staff.data, perms.userId, "Của tôi")]}
-            />
-            <Select
-              label="Ngày tạo"
-              value={range}
-              onChange={(v) => {
-                const r = RANGES.find((x) => x === v);
-                if (r !== undefined) setRange(r);
-              }}
-              options={RANGES.map((r) => ({ value: r, label: RANGE_TEXT[r] }))}
             />
             <Checkbox label="Nghi trùng" checked={dup} onChange={setDup} />
           </div>
@@ -628,73 +618,83 @@ export function OrderList() {
         </Notice>
       )}
 
-      <DataTable<OrderListItem>
-        caption="Danh sách đơn"
-        columns={columns}
-        rows={rows}
-        rowKey={(o) => o.id}
-        loading={list.isPending}
-        loadingLabel="Đang tải đơn"
-        refreshing={busy}
-        error={list.isError ? list.error : undefined}
-        onRetry={() => void list.refetch()}
-        selection={{ selected, onChange: setSelected, rowLabel: (o) => `Chọn đơn ${o.code}` }}
-        rowClass={(o) => (flash.has(o.id) ? "ui-dt-flash" : undefined)}
-        rowActions={(o) => [
-          {
-            label: "Xem nhanh",
-            onSelect: () => {
-              setPeek(o.id);
+      {/* D3: bấm bất kỳ chỗ nào trên dòng (trừ ô tích, nút, liên kết) mở khung xem nhanh; DataTable chưa có onRowClick
+          (xem "Việc phát hiện thêm" của Task 638), nên bắt ở khung bọc rồi bấm hộ nút mã đơn của dòng đó. */}
+      <div
+        onClick={(e) => {
+          const t = e.target;
+          if (!(t instanceof Element) || t.closest("input, button, a, label, [role='menu']") !== null) return;
+          t.closest("tbody tr")?.querySelector<HTMLButtonElement>(".o-code button")?.click();
+        }}
+      >
+        <DataTable<OrderListItem>
+          caption="Danh sách đơn"
+          columns={columns}
+          rows={rows}
+          rowKey={(o) => o.id}
+          loading={list.isPending}
+          loadingLabel="Đang tải đơn"
+          refreshing={busy}
+          error={list.isError ? list.error : undefined}
+          onRetry={() => void list.refetch()}
+          selection={{ selected, onChange: setSelected, rowLabel: (o) => `Chọn đơn ${o.code}` }}
+          rowClass={(o) => (flash.has(o.id) ? "ui-dt-flash" : undefined)}
+          rowActions={(o) => [
+            {
+              label: "Xem nhanh",
+              onSelect: () => {
+                setPeek(o.id);
+              },
             },
-          },
-          {
-            label: "Mở trang đầy đủ",
-            onSelect: () => {
-              openFull(o.id);
+            {
+              label: "Mở trang đầy đủ",
+              onSelect: () => {
+                openFull(o.id);
+              },
             },
-          },
-        ]}
-        actionsLabel={(o) => `Thao tác ${o.code}`}
-        empty={
-          q === ""
-            ? {
-                title:
-                  sub === "" && group === "all" ? "Không có đơn nào" : `Không có đơn ${groupOrLabel(sub, groupText)}`,
-                text:
-                  (sub === "" ? undefined : EMPTY_HINT[sub]) ??
-                  `Chưa có đơn nào trong ${RANGE_TEXT[range].toLowerCase()}.`,
-              }
-            : {
-                title: "Không tìm thấy đơn nào",
-                text:
-                  range === "all"
-                    ? `Không có đơn khớp "${q}".`
-                    : `Không có đơn khớp "${q}" trong ${RANGE_TEXT[range].toLowerCase()}.`,
-                ...(range === "all"
-                  ? {}
-                  : {
-                      action: {
-                        label: "Tìm trong mọi ngày",
-                        onClick: () => {
-                          setRange("all");
+          ]}
+          actionsLabel={(o) => `Thao tác ${o.code}`}
+          empty={
+            q === ""
+              ? {
+                  title:
+                    sub === "" && group === "all" ? "Không có đơn nào" : `Không có đơn ${groupOrLabel(sub, groupText)}`,
+                  text:
+                    (sub === "" ? undefined : EMPTY_HINT[sub]) ??
+                    `Chưa có đơn nào trong ${RANGE_TEXT[range].toLowerCase()}.`,
+                }
+              : {
+                  title: "Không tìm thấy đơn nào",
+                  text:
+                    range === "all"
+                      ? `Không có đơn khớp "${q}".`
+                      : `Không có đơn khớp "${q}" trong ${RANGE_TEXT[range].toLowerCase()}.`,
+                  ...(range === "all"
+                    ? {}
+                    : {
+                        action: {
+                          label: "Tìm trong mọi ngày",
+                          onClick: () => {
+                            setRange("all");
+                          },
                         },
-                      },
-                    }),
-              }
-        }
-        more={
-          rows !== undefined && rows.length > 0
-            ? {
-                shown: rows.length,
-                hasMore: list.hasNextPage,
-                noun: `đơn mới nhất của "${labelName}"`,
-                step: PAGE,
-                loading: list.isFetchingNextPage,
-                onMore: () => void list.fetchNextPage(),
-              }
-            : undefined
-        }
-      />
+                      }),
+                }
+          }
+          more={
+            rows !== undefined && rows.length > 0
+              ? {
+                  shown: rows.length,
+                  hasMore: list.hasNextPage,
+                  noun: `đơn mới nhất của "${labelName}"`,
+                  step: PAGE,
+                  loading: list.isFetchingNextPage,
+                  onMore: () => void list.fetchNextPage(),
+                }
+              : undefined
+          }
+        />
+      </div>
 
       <Drawer
         open={peek !== null}

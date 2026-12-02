@@ -13,6 +13,7 @@ import {
   ProductThumb,
   Notice,
   PageState,
+  Segmented,
   Select,
   TextField,
   type DataColumn,
@@ -52,6 +53,7 @@ import {
   usePerms,
   useSources,
 } from "./orderData";
+import { nextStep } from "./orderStep";
 import { ReturnDialog } from "./ReturnDialog";
 import { ReturnsCard } from "./ReturnsCard";
 import { DeliveryStatsBadge } from "../len-don/DeliveryStatsBadge";
@@ -122,7 +124,7 @@ function statusTitle(s: Readonly<Record<string, string>>): string {
 function TimelineRow({ t }: { t: TimelineItem }) {
   const s = t.summary ?? {};
   let title: string;
-  let detail: string | null = null;
+  let detail: string | null;
   if (t.kind === "status") {
     title = statusTitle(s);
     detail = historyReasonText(s.reason);
@@ -132,6 +134,7 @@ function TimelineRow({ t }: { t: TimelineItem }) {
     detail = fields.length === 0 ? null : fields.map((k) => `${FIELD_TEXT[k] ?? k}: đã đổi`).join(" · ");
   } else if (t.kind === "note") {
     title = "Ghi chú nội bộ";
+    detail = t.note ?? null;
   } else {
     return null;
   }
@@ -214,6 +217,8 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
   const [dialog, setDialog] = useState<"edit" | "cancel" | "return" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [noteText, setNoteText] = useState("");
+  const [feed, setFeed] = useState<"all" | "notes">("all");
+  const [changing, setChanging] = useState<"care" | "source" | null>(null);
 
   const act = useWriteAction(sendAct);
   const note = useWriteAction((key, b: { id: string; body: string }) =>
@@ -238,31 +243,15 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
   // không hiện trên thanh, lý do hiện cạnh mục khóa khi mở "Thêm".
   let primary: ReactNode = null;
   const more: ActionMenuItem[] = [];
-  if (open && waitsApproval && can("order.discount.approve")) {
+  const step = nextStep(o, can);
+  if (step !== null && step.kind !== "blocked") {
     primary = (
-      <Button variant="primary" disabled={act.pending} onClick={() => void run({ kind: "approve", id: o.id, version })}>
-        {st === "new" ? "Duyệt giảm giá và xác nhận" : "Duyệt giảm giá"}
+      <Button variant="primary" disabled={act.pending} onClick={() => void run({ kind: step.kind, id: o.id, version })}>
+        {step.text}
       </Button>
     );
-  } else if (open && can("order.confirm")) {
-    const why = waitsApproval
-      ? "Cần duyệt giảm giá trước"
-      : st === "draft" && o.addressComplete !== true
-        ? "Cần đủ địa chỉ giao (tỉnh, xã/phường) trước"
-        : undefined;
-    if (why === undefined) {
-      primary = (
-        <Button
-          variant="primary"
-          disabled={act.pending}
-          onClick={() => void run({ kind: "confirm", id: o.id, version })}
-        >
-          Xác nhận
-        </Button>
-      );
-    } else {
-      more.push({ label: "Xác nhận", disabledReason: why, onSelect: () => undefined });
-    }
+  } else if (step !== null) {
+    more.push({ label: step.text, disabledReason: step.why, onSelect: () => undefined });
   } else if (st === "delivered" && can("order.return")) {
     primary = (
       <Button
@@ -404,22 +393,24 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
                 <span>Tạm tính</span>
                 <span className="money">{formatMoney(o.subtotal)}</span>
               </div>
-              <div className="sum-r">
-                <span>Giảm trên dòng</span>
-                <span className="money">{minus(o.lineDiscountTotal ?? 0)}</span>
-              </div>
-              <div className="sum-r">
-                <span>Giảm cấp đơn</span>
-                <span className="money">{minus(o.orderDiscount ?? 0)}</span>
-              </div>
-              <div className="sum-r">
-                <span>Mã giảm giá</span>
-                {o.couponCode === undefined || o.couponCode === "" ? (
-                  <span className="small muted">Không dùng</span>
-                ) : (
+              {(o.lineDiscountTotal ?? 0) !== 0 && (
+                <div className="sum-r">
+                  <span>Giảm trên dòng</span>
+                  <span className="money">{minus(o.lineDiscountTotal ?? 0)}</span>
+                </div>
+              )}
+              {(o.orderDiscount ?? 0) !== 0 && (
+                <div className="sum-r">
+                  <span>Giảm cấp đơn</span>
+                  <span className="money">{minus(o.orderDiscount ?? 0)}</span>
+                </div>
+              )}
+              {o.couponCode !== undefined && o.couponCode !== "" && (
+                <div className="sum-r">
+                  <span>Mã giảm giá</span>
                   <span className="money">{`${o.couponCode} ${minus(o.couponDiscount ?? 0)}`}</span>
-                )}
-              </div>
+                </div>
+              )}
               <div className="sum-r">
                 <span>Phí ship báo khách</span>
                 <span className="money">{formatMoney(o.shippingFee)}</span>
@@ -428,68 +419,57 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
                 <span>Tổng</span>
                 <span className="money">{formatMoney(o.grandTotal)}</span>
               </div>
-              <div className="sum-r">
-                <span>Đã trả trước</span>
-                <span className="money">{formatMoney(o.prepaidTotal ?? 0)}</span>
-              </div>
+              {(o.prepaidTotal ?? 0) !== 0 && (
+                <div className="sum-r">
+                  <span>Đã trả trước</span>
+                  <span className="money">{formatMoney(o.prepaidTotal ?? 0)}</span>
+                </div>
+              )}
               <div className="sum-r">
                 <span>Thu hộ (COD)</span>
                 <span className="money">{formatMoney(o.codAmount)}</span>
               </div>
             </div>
-            <p className="hint">
-              {waitsApproval && settings.data !== undefined
-                ? `Giảm tay ${formatMoney(t.lineDiscountTotal + t.orderDiscount)} = ${bpText(bp)} tạm tính, vượt mức ${bpText(settings.data.discountApprovalThresholdBp)} của shop. `
-                : ""}
-              Mỗi dòng giữ giá lúc đặt kể cả khi giá sản phẩm đổi sau.
-            </p>
+            {waitsApproval && settings.data !== undefined && (
+              <p className="small muted" title="Mỗi dòng giữ giá lúc đặt kể cả khi giá sản phẩm đổi sau.">
+                {`Giảm tay ${bpText(bp)} · vượt mức ${bpText(settings.data.discountApprovalThresholdBp)} của shop (${formatMoney(t.lineDiscountTotal + t.orderDiscount)})`}
+              </p>
+            )}
           </section>
 
           {(st === "delivered" || (o.returns ?? []).length > 0) && (
             <ReturnsCard order={o} returns={returns} error={returnsError} can={can} />
           )}
           <OrderShipmentCards order={o} />
-          <section className="card">
+          <section className="card" aria-label="Hoạt động">
             <div className="row-between">
-              <h2>Lịch sử thao tác</h2>
-              <span className="small muted">Ai làm, lúc nào, đổi gì</span>
+              <h2>Hoạt động</h2>
+              <Segmented
+                label="Lọc hoạt động"
+                value={feed}
+                onChange={(v) => {
+                  setFeed(v === "notes" ? "notes" : "all");
+                }}
+                options={[
+                  { value: "all", label: "Tất cả" },
+                  { value: "notes", label: `Ghi chú ${String(notes.length)}` },
+                ]}
+              />
             </div>
-            {timeline.isError ? (
-              <Notice tone="err">{errorMessage(timeline.error)}</Notice>
-            ) : (
-              <ul className="tl" aria-label="Lịch sử thao tác">
-                {(timeline.data?.items ?? []).map((x) => (
-                  <TimelineRow key={`${x.kind}-${x.refId}`} t={x} />
-                ))}
-              </ul>
-            )}
-            <p className="hint">Chỉ ghi tên trường đã đổi, không ghi giá trị cũ của địa chỉ, SĐT.</p>
-          </section>
-
-          <section className="card">
-            <h2>Ghi chú nội bộ</h2>
-            <div className="stack-sm">
-              {notes.length === 0 && <p className="small muted">Chưa có ghi chú.</p>}
-              {notes.map((n) => (
-                <div key={n.refId} className="note-box">
-                  <p className="small muted">{`${n.actor?.name ?? ""} · ${timeText(n.at)}`}</p>
-                  <p>{n.note ?? ""}</p>
-                </div>
-              ))}
-              {can("order.update") && (
-                <>
-                  <TextField
-                    label="Thêm ghi chú"
-                    multiline
-                    maxLength={2000}
-                    placeholder="Ghi chú cho người trong shop, không gửi hãng vận chuyển"
-                    value={noteText}
-                    onChange={setNoteText}
-                  />
-                  {note.message !== null && <Notice tone="err">{note.message}</Notice>}
+            {can("order.update") && (
+              <div className="stack-sm">
+                <TextField
+                  label="Thêm ghi chú"
+                  maxLength={2000}
+                  placeholder="Thêm ghi chú nội bộ (không gửi hãng)…"
+                  value={noteText}
+                  onChange={setNoteText}
+                />
+                {note.message !== null && <Notice tone="err">{note.message}</Notice>}
+                {noteText.trim() !== "" && (
                   <div className="row" style={{ justifyContent: "flex-end" }}>
                     <Button
-                      disabled={noteText.trim() === "" || note.pending}
+                      disabled={note.pending}
                       onClick={() => {
                         void note.run({ id: o.id, body: noteText.trim() }).then((r) => {
                           if (!r.ok) return;
@@ -501,9 +481,20 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
                       Thêm ghi chú
                     </Button>
                   </div>
-                </>
-              )}
-            </div>
+                )}
+              </div>
+            )}
+            {timeline.isError ? (
+              <Notice tone="err">{errorMessage(timeline.error)}</Notice>
+            ) : (
+              <ul className="tl" aria-label="Lịch sử thao tác">
+                {(timeline.data?.items ?? [])
+                  .filter((x) => feed === "all" || x.kind === "note")
+                  .map((x) => (
+                    <TimelineRow key={`${x.kind}-${x.refId}`} t={x} />
+                  ))}
+              </ul>
+            )}
           </section>
         </div>
 
@@ -543,8 +534,21 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
               </>
             )}
           </section>
-          <section className="card">
-            <h2>Giao tới</h2>
+          <section className="card" aria-label="Giao tới">
+            <div className="row-between">
+              <h2>Giao tới</h2>
+              {canEdit && (
+                <Button
+                  variant="text"
+                  size="sm"
+                  onClick={() => {
+                    setDialog("edit");
+                  }}
+                >
+                  Sửa
+                </Button>
+              )}
+            </div>
             {a === undefined ? (
               <p className="small muted">Chưa có địa chỉ giao.</p>
             ) : (
@@ -576,29 +580,73 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
           />
           {can("cash.payments.record") && <PaymentsBox order={o} />}
           {can("cash.cod.read") && <OrderRefundsCard order={o} />}
-          <section className="card">
+          <section className="card" aria-label="Phụ trách, nguồn">
             <h2>Phụ trách, nguồn</h2>
             <div className="stack-sm">
-              <Select
-                label="Người phụ trách"
-                disabled={!canCare || act.pending}
-                value={o.careBy?.id ?? ""}
-                placeholder={o.careBy === undefined ? "Chưa giao ai" : undefined}
-                onChange={(v) => {
-                  if (v !== "") void run({ kind: "update", id: o.id, req: { version, careBy: v } });
-                }}
-                options={careOptions.map((u) => ({ value: u.id, label: u.name }))}
-              />
-              <Select
-                label="Nguồn đơn"
-                disabled={!canSource || act.pending}
-                value={o.trafficSourceId ?? ""}
-                placeholder={o.trafficSourceId === undefined ? "Chưa có" : undefined}
-                onChange={(v) => {
-                  if (v !== "") void run({ kind: "update", id: o.id, req: { version, trafficSourceId: v } });
-                }}
-                options={sourceOptions.map((x) => ({ value: x.id, label: x.name }))}
-              />
+              <div className="row-between">
+                <p>
+                  <span className="small muted">Phụ trách </span>
+                  <b>{o.careBy?.name ?? "Chưa giao ai"}</b>
+                </p>
+                {canCare && changing !== "care" && (
+                  <Button
+                    variant="text"
+                    size="sm"
+                    aria-label="Đổi người phụ trách"
+                    disabled={act.pending}
+                    onClick={() => {
+                      setChanging("care");
+                    }}
+                  >
+                    Đổi
+                  </Button>
+                )}
+              </div>
+              {changing === "care" && (
+                <Select
+                  label="Người phụ trách"
+                  disabled={!canCare || act.pending}
+                  value={o.careBy?.id ?? ""}
+                  placeholder={o.careBy === undefined ? "Chưa giao ai" : undefined}
+                  onChange={(v) => {
+                    setChanging(null);
+                    if (v !== "") void run({ kind: "update", id: o.id, req: { version, careBy: v } });
+                  }}
+                  options={careOptions.map((u) => ({ value: u.id, label: u.name }))}
+                />
+              )}
+              <div className="row-between">
+                <p>
+                  <span className="small muted">Nguồn </span>
+                  <b>{o.trafficSourceId === undefined ? "Chưa có" : sources.nameOf(o.trafficSourceId)}</b>
+                </p>
+                {canSource && changing !== "source" && (
+                  <Button
+                    variant="text"
+                    size="sm"
+                    aria-label="Đổi nguồn đơn"
+                    disabled={act.pending}
+                    onClick={() => {
+                      setChanging("source");
+                    }}
+                  >
+                    Đổi
+                  </Button>
+                )}
+              </div>
+              {changing === "source" && (
+                <Select
+                  label="Nguồn đơn"
+                  disabled={!canSource || act.pending}
+                  value={o.trafficSourceId ?? ""}
+                  placeholder={o.trafficSourceId === undefined ? "Chưa có" : undefined}
+                  onChange={(v) => {
+                    setChanging(null);
+                    if (v !== "") void run({ kind: "update", id: o.id, req: { version, trafficSourceId: v } });
+                  }}
+                  options={sourceOptions.map((x) => ({ value: x.id, label: x.name }))}
+                />
+              )}
               {!canStaff && canCare && (
                 <p className="hint">Chỉ người quản lý nhân viên thấy đủ danh sách; bạn có thể nhận đơn về mình.</p>
               )}
