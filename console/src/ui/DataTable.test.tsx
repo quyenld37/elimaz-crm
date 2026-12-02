@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Bảng dữ liệu (Task 569, mockup bộ component mục 4): sắp xếp, chọn nhiều, ⋯ mỗi dòng, tải thêm, đủ trạng thái.
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataTable, type DataColumn, type DataTableProps } from "./DataTable";
@@ -308,5 +308,168 @@ describe("DataTable: cuộn ảo", () => {
     if (tr === null) throw new Error("không có dòng");
     fireEvent.drop(tr);
     expect(onDrop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("DataTable: onRowClick (Task 646)", () => {
+  it("bấm dòng mở chi tiết; không bắt khi bấm ô chọn, nút ⋯, liên kết trong dòng", () => {
+    const open = vi.fn();
+    const linkCols: DataColumn<Row>[] = [
+      ...COLS,
+      { key: "go", header: "Mở", cell: (r) => <a href={`#${r.id}`}>Xem {r.id}</a> },
+    ];
+    render(
+      <Harness columns={linkCols} onRowClick={open} rowActions={() => [{ label: "Sửa", onSelect: () => undefined }]} />,
+    );
+    const row = screen.getAllByRole("row")[2];
+    if (row === undefined) throw new Error("thiếu dòng");
+    expect(row.className).toContain("ui-dt-click");
+    fireEvent.click(within(row).getByText("Áo sơ mi lụa"));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenLastCalledWith(ROWS[1]);
+    fireEvent.click(within(row).getByRole("checkbox"));
+    fireEvent.click(within(row).getByRole("button", { name: "Thao tác" }));
+    fireEvent.click(within(row).getByRole("link"));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("bàn phím: dòng nhận Tab, Enter mở; Enter trên nút trong dòng không mở dòng", () => {
+    const open = vi.fn();
+    render(<Harness onRowClick={open} rowActions={() => [{ label: "Sửa", onSelect: () => undefined }]} />);
+    const row = screen.getAllByRole("row")[1];
+    if (row === undefined) throw new Error("thiếu dòng");
+    expect(row.tabIndex).toBe(0);
+    fireEvent.keyDown(row, { key: "Enter" });
+    expect(open).toHaveBeenCalledWith(ROWS[0]);
+    fireEvent.keyDown(within(row).getByRole("button", { name: "Thao tác" }), { key: "Enter" });
+    fireEvent.keyDown(row, { key: "a" });
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("không khai onRowClick: dòng không nhận Tab, không lớp bấm; đang tải lại thì không mở", () => {
+    const open = vi.fn();
+    const { rerender } = render(<Harness />);
+    const first = screen.getAllByRole("row")[1];
+    expect(first?.getAttribute("tabindex")).toBeNull();
+    expect(first?.className ?? "").not.toContain("ui-dt-click");
+    rerender(<Harness onRowClick={open} refreshing />);
+    const row = screen.getAllByRole("row")[1];
+    if (row === undefined) throw new Error("thiếu dòng");
+    fireEvent.click(within(row).getByText("350000"));
+    fireEvent.click(row);
+    fireEvent.keyDown(row, { key: "Enter" });
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("đang bôi đen chữ trong dòng thì không mở", () => {
+    const open = vi.fn();
+    render(<Harness onRowClick={open} />);
+    const row = screen.getAllByRole("row")[3];
+    if (row === undefined) throw new Error("thiếu dòng");
+    const spy = vi.spyOn(window, "getSelection").mockReturnValue({
+      isCollapsed: false,
+      toString: () => "Quần",
+    } as unknown as Selection);
+    fireEvent.click(row);
+    spy.mockRestore();
+    expect(open).not.toHaveBeenCalled();
+  });
+});
+
+describe("DataTable: nhấn lâu để chọn nhiều trên điện thoại (D5, Task 646)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function press(el: Element, type = "touch") {
+    fireEvent.pointerDown(el, { pointerType: type, clientX: 10, clientY: 10 });
+  }
+
+  it("giữ 500 ms một dòng: dòng được chọn, click sau đó không mở chi tiết", () => {
+    vi.useFakeTimers();
+    const open = vi.fn();
+    render(<Harness initial={[]} onRowClick={open} />);
+    const row = screen.getAllByRole("row")[2];
+    if (row === undefined) throw new Error("thiếu dòng");
+    press(row);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    fireEvent.pointerUp(row, { pointerType: "touch" });
+    fireEvent.click(row);
+    expect(open).not.toHaveBeenCalled();
+    expect(within(row).getByRole<HTMLInputElement>("checkbox").checked).toBe(true);
+  });
+
+  it("đang có dòng chọn: chạm một dòng là bật/tắt chọn, không mở chi tiết; chuột vẫn mở", () => {
+    const open = vi.fn();
+    render(<Harness initial={["a"]} onRowClick={open} />);
+    const row = screen.getAllByRole("row")[2];
+    if (row === undefined) throw new Error("thiếu dòng");
+    press(row);
+    fireEvent.pointerUp(row, { pointerType: "touch" });
+    fireEvent.click(row);
+    expect(within(row).getByRole<HTMLInputElement>("checkbox").checked).toBe(true);
+    expect(open).not.toHaveBeenCalled();
+    press(row);
+    fireEvent.pointerUp(row, { pointerType: "touch" });
+    fireEvent.click(row);
+    expect(within(row).getByRole<HTMLInputElement>("checkbox").checked).toBe(false);
+    press(row, "mouse");
+    fireEvent.pointerUp(row, { pointerType: "mouse" });
+    fireEvent.click(row);
+    expect(open).toHaveBeenCalledWith(ROWS[1]);
+  });
+
+  it("chuột giữ lâu, nhả sớm, kéo ngón tay, đang tải lại: không chọn", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<Harness initial={[]} />);
+    const row = () => {
+      const r = screen.getAllByRole("row")[1];
+      if (r === undefined) throw new Error("thiếu dòng");
+      return r;
+    };
+    const checked = () => within(row()).getByRole<HTMLInputElement>("checkbox").checked;
+    press(row(), "mouse");
+    act(() => {
+      vi.advanceTimersByTime(800);
+    });
+    expect(checked()).toBe(false);
+    press(row());
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    fireEvent.pointerUp(row(), { pointerType: "touch" });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(checked()).toBe(false);
+    press(row());
+    fireEvent.pointerMove(row(), { pointerType: "touch", clientX: 10, clientY: 40 });
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(checked()).toBe(false);
+    rerender(<Harness initial={[]} refreshing />);
+    press(row());
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(checked()).toBe(false);
+  });
+
+  it("bảng không có chọn nhiều: nhấn lâu không làm gì, click sau đó vẫn mở", () => {
+    vi.useFakeTimers();
+    const open = vi.fn();
+    render(<DataTable<Row> caption="Mẫu" columns={COLS} rows={ROWS} rowKey={(r) => r.id} onRowClick={open} />);
+    const row = screen.getAllByRole("row")[1];
+    if (row === undefined) throw new Error("thiếu dòng");
+    press(row);
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    fireEvent.pointerUp(row, { pointerType: "touch" });
+    fireEvent.click(row);
+    expect(open).toHaveBeenCalledTimes(1);
   });
 });

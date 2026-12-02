@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   foldVN,
+  formatPercentBp,
   formatPhone,
   groupDigits,
   isPasteableMoney,
@@ -96,5 +97,20 @@ describe("khoảng ngày giờ Việt Nam", () => {
   it("tháng 2 năm nhuận và qua đầu tháng", () => {
     expect(rangePreset("month", new Date("2028-02-10T05:00:00Z")).to).toBe("2028-02-29T23:59");
     expect(rangePreset("7d", new Date("2026-12-03T05:00:00Z")).from).toBe("2026-11-27T00:00");
+  });
+});
+
+describe("formatPercentBp (Task 646: tỷ lệ máy chủ trả theo phần vạn, đã làm tròn xuống)", () => {
+  it.each([
+    [1818, "18,18%"],
+    [0, "0%"],
+    [4000, "40%"],
+    [455, "4,55%"],
+    [1250, "12,5%"],
+    [6666, "66,66%"],
+    [5, "0,05%"],
+    [10000, "100%"],
+  ])("%d → %s", (bp, text) => {
+    expect(formatPercentBp(bp)).toBe(text);
   });
 });

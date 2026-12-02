@@ -32,6 +32,18 @@ export function isPasteableMoney(text: string): boolean {
 }
 
 /** Bỏ dấu cách, chấm, gạch; "+84"/"84" đầu thành "0". */
+/** Tỷ lệ máy chủ trả theo phần vạn (bp, đã làm tròn xuống theo hợp đồng API): 1818 → "18,18%", 1250 → "12,5%",
+ * 4000 → "40%". Không làm tròn lại; bỏ số 0 thừa sau dấu phẩy. */
+export function formatPercentBp(bp: number): string {
+  const n = Math.trunc(bp);
+  const sign = n < 0 ? "-" : "";
+  const abs = Math.abs(n);
+  const frac = String(abs % 100)
+    .padStart(2, "0")
+    .replace(/0+$/, "");
+  return `${sign}${String(Math.floor(abs / 100))}${frac === "" ? "" : `,${frac}`}%`;
+}
+
 export function normalizePhone(raw: string): string {
   const digits = raw.replace(/\D/gu, "");
   if (raw.trim().startsWith("+84") || (digits.startsWith("84") && digits.length >= 11)) {

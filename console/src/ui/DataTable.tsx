@@ -1,6 +1,7 @@
 // Bảng dữ liệu duy nhất của CRM (Task 569, mockup bộ component mục 4): sắp xếp, chọn nhiều, ⋯ mỗi dòng, tải thêm, đủ
 // trạng thái tải / trống / lỗi. Đầu bảng dính khi cuộn; tên dài cắt "…" một dòng; cột số canh phải. Tải lại khi đã có
 // dữ liệu thì giữ bảng cũ, có thanh mảnh chạy trên đầu và khóa mọi thao tác (không ghi chồng).
+// Task 646: bấm cả dòng mở chi tiết (`onRowClick`); có chọn nhiều thì giữ lâu một dòng bằng ngón tay để chọn (D5).
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import {
   useCallback,
@@ -10,12 +11,15 @@ import {
   useRef,
   useState,
   type DragEventHandler,
+  type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
 } from "react";
 import { ActionMenu, type ActionMenuItem } from "./ActionMenu";
 import { Button } from "./Button";
 import { Checkbox } from "./Choice";
 import { EmptyState, ErrorState, type EmptyAction } from "./PageState";
+import { useLongPress } from "./useLongPress";
 
 export interface DataColumn<T> {
   key: string;
@@ -68,6 +72,10 @@ export interface DataTableProps<T> {
   onSort?: (key: string) => void;
   selection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void; rowLabel: (row: T) => string };
   rowActions?: (row: T) => readonly ActionMenuItem[];
+  /** Bấm cả dòng (hay Enter khi dòng có tiêu điểm) để mở chi tiết (Task 646). Không chạy khi bấm ô chọn, nút, liên kết,
+   * ô nhập trong dòng, khi đang bôi đen chữ, khi bảng đang tải lại. Trên điện thoại, đang có dòng chọn thì chạm dòng là
+   * bật/tắt chọn thay vì mở. */
+  onRowClick?: (row: T) => void;
   /** Lớp thêm của dòng: `ui-dt-flash` (vừa đổi), `is-err` (lỗi), `is-muted` (mờ), `is-open` (đang mở ở khung chi tiết); không dùng để đổi bố cục. */
   rowClass?: (row: T) => string | undefined;
   /** Dòng kéo thả được (vd. đổi thứ tự biến thể): thuộc tính kéo và `data-key` của dòng; không đổi bố cục. */
@@ -92,6 +100,21 @@ export interface DataTableProps<T> {
 }
 
 const SKELETON_ROWS = 3;
+
+/** Phần tử tự xử lý bấm bên trong dòng: bấm vào đó không mở dòng. */
+const INTERACTIVE =
+  'a, button, input, select, textarea, label, summary, [role="button"], [role="menuitem"], [role="checkbox"], [contenteditable="true"]';
+
+function fromInteractive(target: EventTarget, row: HTMLElement): boolean {
+  if (!(target instanceof Element)) return false;
+  const hit = target.closest(INTERACTIVE);
+  return hit !== null && hit !== row && row.contains(hit);
+}
+
+function selectingText(): boolean {
+  const s = window.getSelection();
+  return s !== null && !s.isCollapsed && s.toString().length > 0;
+}
 
 interface Win {
   items: readonly { index: number; start: number; end: number }[];
@@ -149,6 +172,9 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
   const hasError = p.error !== undefined && p.error !== null;
   const virt = p.virtual;
   const win = p.win;
+  const longPress = useLongPress({ disabled: locked || p.selection === undefined });
+  // Loại con trỏ của lần nhấn gần nhất: chạm khi đang có dòng chọn thì bấm dòng là bật/tắt chọn.
+  const lastPointer = useRef("mouse");
   if (hasError) return <ErrorState error={p.error} title="Không tải được danh sách" onRetry={p.onRetry} />;
   if (p.rows === undefined) {
     if (p.loading !== true) return null;
@@ -208,6 +234,23 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
     else next.delete(k);
     sel.onChange(next);
   };
+  const clickable = p.onRowClick !== undefined;
+  const rowClick = (row: T, k: string, e: MouseEvent<HTMLTableRowElement>) => {
+    const pointer = lastPointer.current;
+    lastPointer.current = "mouse";
+    if (locked || fromInteractive(e.target, e.currentTarget)) return;
+    if (sel !== undefined && sel.selected.size > 0 && (pointer === "touch" || pointer === "pen")) {
+      toggleOne(k, !sel.selected.has(k));
+      return;
+    }
+    if (selectingText()) return;
+    p.onRowClick?.(row);
+  };
+  const rowKeyDown = (row: T, e: KeyboardEvent<HTMLTableRowElement>) => {
+    if (e.key !== "Enter" || e.target !== e.currentTarget || locked) return;
+    e.preventDefault();
+    p.onRowClick?.(row);
+  };
 
   return (
     <div className={win === undefined ? "ui-dt-wrap" : "ui-dt-wrap ui-dt-wrap-win"}>
@@ -215,7 +258,11 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
       {/* Bảng ảo cuộn theo cửa sổ (useWindowVirtualizer): khung không được tự cuộn dọc, nếu không bộ ảo hóa không thấy
           cuộn và chỉ dựng vài chục dòng đầu (reviewer gộp Task 574). */}
       <div className={win === undefined ? "ui-dt-scroll" : "ui-dt-scroll ui-dt-scroll-win"}>
-        <table className="ui-dt" aria-label={p.caption} aria-busy={locked ? true : undefined}>
+        <table
+          className={sel ? "ui-dt ui-dt-lp" : "ui-dt"}
+          aria-label={p.caption}
+          aria-busy={locked ? true : undefined}
+        >
           <thead>
             <tr>
               {sel && (
@@ -275,10 +322,39 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
             {rows.map((row) => {
               const k = p.rowKey(row);
               const on = sel?.selected.has(k) === true;
+              const lp = sel
+                ? longPress(() => {
+                    if (!sel.selected.has(k)) toggleOne(k, true);
+                  })
+                : undefined;
               return (
                 <tr
                   key={k}
-                  className={[on ? "ui-dt-sel" : "", p.rowClass?.(row) ?? ""].join(" ").trim() || undefined}
+                  className={
+                    [on ? "ui-dt-sel" : "", clickable ? "ui-dt-click" : "", p.rowClass?.(row) ?? ""]
+                      .filter((c) => c !== "")
+                      .join(" ") || undefined
+                  }
+                  tabIndex={clickable ? 0 : undefined}
+                  {...lp}
+                  onPointerDown={(e) => {
+                    lastPointer.current = e.pointerType;
+                    lp?.onPointerDown(e);
+                  }}
+                  onClick={
+                    clickable || sel
+                      ? (e) => {
+                          rowClick(row, k, e);
+                        }
+                      : undefined
+                  }
+                  onKeyDown={
+                    clickable
+                      ? (e) => {
+                          rowKeyDown(row, e);
+                        }
+                      : undefined
+                  }
                   style={virt ? { height: virt.rowHeight } : undefined}
                   data-key={p.rowDrag?.(row)?.dataKey}
                   draggable={p.rowDrag?.(row)?.draggable}

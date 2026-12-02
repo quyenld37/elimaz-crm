@@ -103,6 +103,56 @@ describe("BulkBar", () => {
     );
     for (const b of screen.getAllByRole<HTMLButtonElement>("button")) expect(b.disabled).toBe(true);
   });
+  it("điện thoại (G9, D5): phoneMain nút đầu hiện thẳng, còn lại và Bỏ chọn nằm trong ⋯; có khoảng đệm để thanh không che dòng cuối", () => {
+    const pick = vi.fn();
+    const clear = vi.fn();
+    const { container } = render(
+      <BulkBar
+        count={2}
+        noun="vận đơn"
+        phoneMain={2}
+        actions={[
+          { label: "In nhãn", onClick: () => undefined },
+          { label: "Đã đóng gói", onClick: () => undefined },
+          { label: "In phiếu nhặt", onClick: pick },
+          { label: "Đang đóng gói", onClick: () => undefined, disabledReason: "Đơn đã đóng gói" },
+        ]}
+        onClear={clear}
+      />,
+    );
+    const bar = screen.getByRole("region", { name: "Thao tác hàng loạt" });
+    expect(bar.className).toContain("ui-bulk");
+    // Hai nút đầu luôn hiện; nút thứ ba trở đi chỉ hiện ở màn rộng (lớp ui-bulk-wide, CSS ẩn < 760).
+    expect(screen.getByRole("button", { name: "In nhãn" }).closest(".ui-bulk-wide")).toBeNull();
+    expect(screen.getByRole("button", { name: "Đã đóng gói" }).closest(".ui-bulk-wide")).toBeNull();
+    expect(screen.getByRole("button", { name: "In phiếu nhặt" }).closest(".ui-bulk-wide")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Bỏ chọn" }).closest(".ui-bulk-wide")).not.toBeNull();
+    expect(container.querySelector(".ui-bulk-pad")?.getAttribute("aria-hidden")).toBe("true");
+    // ⋯ (chỉ hiện < 760): các việc còn lại + Bỏ chọn; mục khóa vẫn nói lý do.
+    const more = screen.getByRole("button", { name: "Thao tác khác cho 2 vận đơn" });
+    expect(more.closest(".ui-bulk-more")).not.toBeNull();
+    fireEvent.click(more);
+    const items = screen.getAllByRole("menuitem").map((m) => m.textContent);
+    expect(items[0]).toBe("In phiếu nhặt");
+    expect(items[1]).toContain("Đơn đã đóng gói");
+    expect(items[2]).toBe("Bỏ chọn");
+    fireEvent.click(screen.getByRole("menuitem", { name: "In phiếu nhặt" }));
+    expect(pick).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Thao tác khác cho 2 vận đơn" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Bỏ chọn" }));
+    expect(clear).toHaveBeenCalled();
+  });
+  it("phoneMain mặc định 2; phoneMain={1} (Đơn D5) chỉ giữ nút chính; busy khóa cả ⋯", () => {
+    const acts = [
+      { label: "Xác nhận 3 đơn", onClick: () => undefined },
+      { label: "Giao cho…", onClick: () => undefined },
+    ];
+    const { rerender } = render(<BulkBar count={3} noun="đơn" actions={acts} onClear={() => undefined} />);
+    expect(screen.getByRole("button", { name: "Giao cho…" }).closest(".ui-bulk-wide")).toBeNull();
+    rerender(<BulkBar count={3} noun="đơn" phoneMain={1} busy actions={acts} onClear={() => undefined} />);
+    expect(screen.getByRole("button", { name: "Giao cho…" }).closest(".ui-bulk-wide")).not.toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Thao tác khác cho 3 đơn" }).disabled).toBe(true);
+  });
 });
 
 describe("PageHeader", () => {
@@ -157,6 +207,21 @@ describe("Tabs", () => {
 });
 
 describe("FilterBar", () => {
+  it("khe extra (ô chọn kỳ) nằm cùng hàng với ô tìm và nút Lọc", () => {
+    render(
+      <FilterBar
+        search={{ label: "Tìm đơn", onSearch: () => undefined }}
+        onToggleFilters={() => undefined}
+        extra={<button type="button">7 ngày qua</button>}
+      />,
+    );
+    const btn = screen.getByRole("button", { name: "7 ngày qua" });
+    const row = btn.closest(".ui-fb-row");
+    expect(row).not.toBeNull();
+    expect(btn.closest(".ui-fb-extra")).not.toBeNull();
+    expect(row?.contains(screen.getByRole("button", { name: "Lọc" }))).toBe(true);
+    expect(row?.contains(screen.getByRole("searchbox", { name: "Tìm đơn" }))).toBe(true);
+  });
   it("ô tìm gọi onSearch sau khi ngừng gõ; nút Lọc kèm số bộ lọc, báo mở/đóng", () => {
     const onSearch = vi.fn();
     const toggle = vi.fn();

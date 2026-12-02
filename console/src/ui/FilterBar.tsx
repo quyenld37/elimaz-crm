@@ -20,6 +20,8 @@ export interface FilterBarProps {
   onClearAll?: () => void;
   /** Khung lọc chi tiết, hiện dưới thanh khi `filtersOpen`. */
   panel?: ReactNode;
+  /** Phần đặt cạnh nút Lọc trên cùng hàng (Task 646), vd. ô chọn kỳ của Báo cáo. */
+  extra?: ReactNode;
 }
 
 export function FilterBar({
@@ -31,6 +33,7 @@ export function FilterBar({
   onRemoveChip,
   onClearAll,
   panel,
+  extra,
 }: FilterBarProps) {
   return (
     <div className="ui-fb">
@@ -43,6 +46,7 @@ export function FilterBar({
             {filterCount > 0 ? `Lọc · ${String(filterCount)}` : "Lọc"}
           </Button>
         )}
+        {extra !== undefined && <div className="ui-fb-extra">{extra}</div>}
       </div>
       {filtersOpen && panel !== undefined && <div className="ui-fb-panel">{panel}</div>}
       {chips.length > 0 && (
