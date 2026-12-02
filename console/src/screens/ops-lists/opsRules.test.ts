@@ -57,8 +57,18 @@ describe("opsRules", () => {
     expect(openOrderOnly("return_message")).toBe(true);
     expect(openOrderOnly("delivered_after_return")).toBe(false);
     expect(orderActionLabel("return_message")).toBe("Mở đơn để nhắn hãng");
-    expect(orderActionLabel("partial_delivery")).toBe("Ghi giao một phần");
+    expect(orderActionLabel("partial_reported")).toBe("Ghi giao một phần");
     expect(orderActionLabel("carrier_ticket")).toBe("Mở đơn");
+  });
+  it("Task 632: loại giao một phần của máy chủ là partial_reported; loại máy chủ có đều có nhãn", () => {
+    expect(openOrderOnly("partial_reported")).toBe(true);
+    expect(openOrderOnly("partial_delivery")).toBe(false);
+    expect(reviewKindLabel("partial_reported")).toBe("Giao một phần");
+    expect(reviewKindLabel("invalid_edge")).toBe("Trạng thái hãng không đi tiếp được");
+    expect(reviewKindLabel("unmapped_status")).toBe("Hãng báo trạng thái lạ");
+    expect(reviewKindLabel("cancel_conflict")).toBe("Đã yêu cầu hủy nhưng hãng vẫn giao");
+    expect(reviewKindLabel("lost_or_damaged")).toBe("Hãng báo mất hoặc hỏng hàng");
+    expect(reviewKindLabel("not_current_moved")).toBe("Vận đơn cũ vẫn có hàng đi");
   });
   it("loại Cần xem: tên, loại lạ giữ mã, đếm theo loại", () => {
     expect(reviewKindLabel("in_doubt_create")).toBe("Không rõ đã tạo");
