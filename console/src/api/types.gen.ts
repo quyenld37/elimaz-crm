@@ -4743,9 +4743,27 @@ export type CodDiscrepancy = {
     matchStatus?: CodMatchStatus;
 };
 
+/**
+ * Tổng của một (loại, hãng) trong "Lệch đối soát". Tiền chỉ tính trên vận đơn còn số dư hãng giữ ≠ 0, mỗi vận đơn một lần: shortAmount là phần hãng còn giữ (carrier_holding > 0, cần đòi hãng), overAmount là phần hãng chuyển dư (< 0, lấy trị tuyệt đối). Mục không có tiền (trùng, ngoài hệ thống, tiền về rồi hoàn) chỉ có items.
+ */
+export type CodDiscrepancySummaryRow = {
+    kind: 'statement_line' | 'open_remainder' | 'remitted_then_returned';
+    /**
+     * Rỗng khi mục không gắn được hãng
+     */
+    carrierKey: string;
+    items: number;
+    shortAmount: Money;
+    overAmount: Money;
+};
+
 export type CodDiscrepancyPage = {
     items: Array<CodDiscrepancy>;
     nextCursor?: string;
+    /**
+     * Chỉ ở trang đầu (không cursor), rỗng khi không có mục (Task 636)
+     */
+    summary?: Array<CodDiscrepancySummaryRow>;
 };
 
 export type CodOverdue = {
@@ -4759,9 +4777,19 @@ export type CodOverdue = {
     days: number;
 };
 
+export type CodOverdueSummaryRow = {
+    carrierKey: string;
+    shipments: number;
+    carrierHolding: Money;
+};
+
 export type CodOverduePage = {
     items: Array<CodOverdue>;
     nextCursor?: string;
+    /**
+     * Chỉ ở trang đầu (không cursor), tiền hãng đang giữ theo hãng của mọi vận đơn quá hạn (Task 636)
+     */
+    summary?: Array<CodOverdueSummaryRow>;
 };
 
 /**
@@ -5249,6 +5277,7 @@ export type FlashSaleSummary = {
      * Số đơn vị suất đã bán (đơn đã hoàn tất; đang giữ cho đơn nháp không tính), đếm trong PostgreSQL; đợt nháp 0 (Task 528)
      */
     sold: number;
+    revenue?: Money;
     createdAt: string;
     updatedAt: string;
 };
@@ -5458,6 +5487,7 @@ export type WebCampaign = {
      */
     bannerPositions?: Array<number>;
     preview?: WebCampaignPreviewCounts;
+    revenue?: Money;
     createdAt: string;
     updatedAt: string;
 };
@@ -6894,6 +6924,10 @@ export type SalesDashboardPrevious = {
      * Đủ 24 giờ của kỳ trước; chỉ khi kỳ một ngày (Task 587)
      */
     byHour?: Array<SalesDashboardHourRow>;
+    /**
+     * Có khi kỳ đang xem là đúng một ngày và hôm nay giờ VN nằm trong kỳ: các ô số placed, active, cancelled, delivered, returned, avgGoodsAmount của kỳ trước chỉ tính tới mốc này (cùng giờ phút của hôm qua, loại trừ) để so cùng giờ; period và byHour vẫn là cả ngày. Không có: các ô là cả kỳ trước (Task 636)
+     */
+    sameHourUntil?: string;
 };
 
 export type SalesDashboardReport = {
@@ -15837,6 +15871,8 @@ export type ListCodDiscrepanciesData = {
     body?: never;
     path?: never;
     query?: {
+        kind?: 'statement_line' | 'open_remainder' | 'remitted_then_returned';
+        carrierKey?: string;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
@@ -15868,6 +15904,7 @@ export type ListCodOverdueData = {
     body?: never;
     path?: never;
     query?: {
+        carrierKey?: string;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */

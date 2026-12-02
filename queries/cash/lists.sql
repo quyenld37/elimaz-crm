@@ -11,6 +11,8 @@
 -- số dư): mọi kế hoạch đều không duyệt vận đơn hãng giữ tiền mà chưa trả lần nào.
 -- Chỉ mục của người bán @seller_id (ADR-29): dòng bảng kê theo tài khoản hãng của bảng kê (cả dòng ngoài hệ thống, không
 -- vận đơn; câu con theo khóa chính), mục khác theo người bán của vận đơn.
+-- Lọc (Task 636): @kind (một trong ba loại) và @carrier_key (hãng của bảng kê hay của vận đơn) nằm TRONG từng nhánh,
+-- trước LIMIT của nhánh, để trang đủ mục và con trỏ đúng; NULL = không lọc.
 -- Cột không có ở một loại mục: mã rỗng (uuid toàn 0), số 0, chuỗi rỗng (bên đọc bỏ qua).
 SELECT kind, item_id, coalesce(statement_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS statement_id,
        coalesce(line_no, 0)::int AS line_no, shipment_id, order_id, coalesce(order_code, '')::text AS order_code,
@@ -30,6 +32,8 @@ FROM ((SELECT 'statement_line'::text AS kind, l.id AS item_id, l.statement_id::u
         AND (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = st.carrier_account_id) = @seller_id
         AND (l.match_status <> 'amount_mismatch'
           OR EXISTS (SELECT 1 FROM cash.cod_open_holdings h WHERE h.shipment_id = l.shipment_id))
+        AND (sqlc.narg(kind)::text IS NULL OR sqlc.narg(kind)::text = 'statement_line')
+        AND (sqlc.narg(carrier_key)::text IS NULL OR st.carrier_key = sqlc.narg(carrier_key)::text)
         AND (sqlc.narg(before_id)::uuid IS NULL OR l.id < sqlc.narg(before_id)::uuid)
       ORDER BY l.id DESC
       LIMIT @lim)
@@ -51,6 +55,8 @@ FROM ((SELECT 'statement_line'::text AS kind, l.id AS item_id, l.statement_id::u
                         JOIN cash.cod_statements mst ON mst.id = ml.statement_id AND mst.status = 'confirmed'
                         WHERE ml.shipment_id = b.shipment_id
                           AND ml.match_status = 'amount_mismatch')
+        AND (sqlc.narg(kind)::text IS NULL OR sqlc.narg(kind)::text = 'open_remainder')
+        AND (sqlc.narg(carrier_key)::text IS NULL OR s.carrier_key = sqlc.narg(carrier_key)::text)
         AND (sqlc.narg(before_id)::uuid IS NULL OR b.shipment_id < sqlc.narg(before_id)::uuid)
       ORDER BY b.shipment_id DESC
       LIMIT @lim)
@@ -63,6 +69,8 @@ FROM ((SELECT 'statement_line'::text AS kind, l.id AS item_id, l.statement_id::u
       LEFT JOIN ord.orders_v o ON o.id = s.order_id
       WHERE f.kind = 'remitted_then_returned'
         AND s.seller_id = @seller_id
+        AND (sqlc.narg(kind)::text IS NULL OR sqlc.narg(kind)::text = 'remitted_then_returned')
+        AND (sqlc.narg(carrier_key)::text IS NULL OR s.carrier_key = sqlc.narg(carrier_key)::text)
         AND (sqlc.narg(before_id)::uuid IS NULL OR f.id < sqlc.narg(before_id)::uuid)
       ORDER BY f.id DESC
       LIMIT @lim)) d
@@ -82,6 +90,75 @@ WHERE b.carrier_holding > 0
   AND s.seller_id = @seller_id
   AND s.status = 'delivered'
   AND s.delivered_at < @cutoff::timestamptz
+  AND (sqlc.narg(carrier_key)::text IS NULL OR s.carrier_key = sqlc.narg(carrier_key)::text)
   AND (sqlc.narg(after_id)::uuid IS NULL OR b.shipment_id > sqlc.narg(after_id)::uuid)
 ORDER BY b.shipment_id
 LIMIT @lim;
+
+-- name: DiscrepancySummary :many
+-- Tổng của TOÀN BỘ "Lệch đối soát" theo (loại, hãng), cùng tập mục với ListDiscrepancies (Task 636): số mục, tiền thiếu
+-- (số dư hãng giữ > 0 của vận đơn còn mở) và tiền dư (< 0, trị tuyệt đối), mỗi vận đơn tính tiền một lần (dòng
+-- amount_mismatch của nhiều bảng kê cùng một vận đơn chỉ tính một lần). Mục không có tiền (trùng, ngoài hệ thống, tiền về
+-- rồi hoàn): chỉ số mục. Chỉ mục của người bán @seller_id. Sắp theo loại rồi hãng.
+WITH lines AS (
+    SELECT l.id, l.shipment_id, l.match_status, st.carrier_key::text AS carrier_key
+    FROM cash.cod_statement_lines l
+    JOIN cash.cod_statements st ON st.id = l.statement_id AND st.status = 'confirmed'
+    WHERE l.match_status IN ('duplicate', 'external', 'amount_mismatch')
+      AND (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = st.carrier_account_id) = @seller_id
+      AND (l.match_status <> 'amount_mismatch'
+        OR EXISTS (SELECT 1 FROM cash.cod_open_holdings h WHERE h.shipment_id = l.shipment_id))
+), line_money AS (
+    SELECT DISTINCT ON (ln.shipment_id) ln.carrier_key, h.carrier_holding
+    FROM lines ln
+    JOIN cash.cod_open_holdings h ON h.shipment_id = ln.shipment_id
+    WHERE ln.match_status = 'amount_mismatch'
+    ORDER BY ln.shipment_id, ln.id
+)
+SELECT 'statement_line'::text AS kind, c.carrier_key::text AS carrier_key, c.items::bigint AS items,
+       coalesce(m.short_amount, 0)::bigint AS short_amount, coalesce(m.over_amount, 0)::bigint AS over_amount
+FROM (SELECT carrier_key, count(*) AS items FROM lines GROUP BY carrier_key) c
+LEFT JOIN (SELECT carrier_key,
+                  sum(carrier_holding) FILTER (WHERE carrier_holding > 0) AS short_amount,
+                  -sum(carrier_holding) FILTER (WHERE carrier_holding < 0) AS over_amount
+           FROM line_money GROUP BY carrier_key) m ON m.carrier_key = c.carrier_key
+UNION ALL
+SELECT 'open_remainder', s.carrier_key::text, count(*)::bigint,
+       coalesce(sum(b.carrier_holding) FILTER (WHERE b.carrier_holding > 0), 0)::bigint,
+       coalesce(-sum(b.carrier_holding) FILTER (WHERE b.carrier_holding < 0), 0)::bigint
+FROM cash.cod_open_remainders b
+JOIN fulfillment.shipments_v s ON s.id = b.shipment_id
+WHERE s.seller_id = @seller_id
+  AND EXISTS (SELECT 1
+              FROM cash.cod_transfers t
+              WHERE t.shipment_id = b.shipment_id
+                AND t.kind = 'remitted'
+                AND NOT EXISTS (SELECT 1 FROM cash.cod_transfers r WHERE r.reverses_transfer_id = t.id))
+  AND NOT EXISTS (SELECT 1
+                  FROM cash.cod_statement_lines ml
+                  JOIN cash.cod_statements mst ON mst.id = ml.statement_id AND mst.status = 'confirmed'
+                  WHERE ml.shipment_id = b.shipment_id
+                    AND ml.match_status = 'amount_mismatch')
+GROUP BY s.carrier_key
+UNION ALL
+SELECT 'remitted_then_returned', s.carrier_key::text, count(*)::bigint, 0::bigint, 0::bigint
+FROM cash.reconcile_findings f
+JOIN fulfillment.shipments_v s ON s.id = f.shipment_id
+WHERE f.kind = 'remitted_then_returned'
+  AND s.seller_id = @seller_id
+GROUP BY s.carrier_key
+ORDER BY 1, 2;
+
+-- name: OverdueSummary :many
+-- Tổng tiền hãng đang giữ theo hãng của mọi vận đơn quá hạn (cùng tập với ListOverdue, không phân trang; Task 636).
+SELECT s.carrier_key::text AS carrier_key, count(*)::bigint AS shipments,
+       coalesce(sum(b.carrier_holding), 0)::bigint AS carrier_holding
+FROM cash.cod_open_holdings b
+JOIN fulfillment.shipments_v s ON s.id = b.shipment_id
+JOIN ord.orders_v o ON o.id = s.order_id
+WHERE b.carrier_holding > 0
+  AND s.seller_id = @seller_id
+  AND s.status = 'delivered'
+  AND s.delivered_at < @cutoff::timestamptz
+GROUP BY s.carrier_key
+ORDER BY s.carrier_key;

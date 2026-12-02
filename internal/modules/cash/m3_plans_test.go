@@ -56,10 +56,10 @@ func TestM3ListPlans_Large(t *testing.T) {
 		name, file, query string
 		args              []any
 	}{
-		{"lệch đối soát", "cash/lists", "listDiscrepancies", []any{seed.Own(), nil, int32(51)}},
-		{"lệch đối soát trang sau", "cash/lists", "listDiscrepancies", []any{seed.Own(), uuid.Max, int32(51)}},
-		{"quá hạn chưa có tiền", "cash/lists", "listOverdue", []any{seed.Own(), time.Now().AddDate(0, 0, -7), nil, int32(51)}},
-		{"quá hạn trang sau", "cash/lists", "listOverdue", []any{seed.Own(), time.Now().AddDate(0, 0, -7), uuid.Nil, int32(51)}},
+		{"lệch đối soát", "cash/lists", "listDiscrepancies", []any{seed.Own(), nil, nil, nil, int32(51)}},
+		{"lệch đối soát trang sau", "cash/lists", "listDiscrepancies", []any{seed.Own(), nil, nil, uuid.Max, int32(51)}},
+		{"quá hạn chưa có tiền", "cash/lists", "listOverdue", []any{seed.Own(), time.Now().AddDate(0, 0, -7), nil, nil, int32(51)}},
+		{"quá hạn trang sau", "cash/lists", "listOverdue", []any{seed.Own(), time.Now().AddDate(0, 0, -7), nil, uuid.Nil, int32(51)}},
 		{"bảng kê", "cash/statements", "listStatements", []any{seed.Own(), nil, nil, nil, int32(51)}},
 		{"bảng kê theo tài khoản", "cash/statements", "listStatements", []any{seed.Own(), "confirmed", account, nil, int32(51)}},
 		{"dòng bảng kê", "cash/statements", "listStatementLines", []any{statement, nil, int32(0), int32(51)}},
@@ -126,11 +126,11 @@ func requireOpenRemainderReadsFlagged(t *testing.T, st *testkit.Staff, tenant, s
 	var raw []byte
 	var open int
 	err := tenancy.WithTenant(t.Context(), st.App, tenant, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(t.Context(), "EXPLAIN (ANALYZE, FORMAT JSON) "+sql, seller, nil, int32(51)).Scan(&raw); err != nil {
+		if err := tx.QueryRow(t.Context(), "EXPLAIN (ANALYZE, FORMAT JSON) "+sql, seller, nil, nil, nil, int32(51)).Scan(&raw); err != nil {
 			return err //nolint:wrapcheck // test
 		}
 		return tx.QueryRow(t.Context(), "SELECT count(*) FROM ("+sql+") d WHERE kind = 'open_remainder'",
-			seller, nil, int32(51)).Scan(&open)
+			seller, nil, nil, nil, int32(51)).Scan(&open)
 	})
 	if err != nil {
 		t.Fatal(err)

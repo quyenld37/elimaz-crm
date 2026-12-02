@@ -9599,6 +9599,8 @@ func (s *CodDiscrepancyKind) UnmarshalText(data []byte) error {
 type CodDiscrepancyPage struct {
 	Items      []CodDiscrepancy `json:"items"`
 	NextCursor OptString        `json:"nextCursor"`
+	// Chỉ ở trang đầu (không cursor), rỗng khi không có mục (Task 636).
+	Summary []CodDiscrepancySummaryRow `json:"summary"`
 }
 
 // GetItems returns the value of Items.
@@ -9611,6 +9613,11 @@ func (s *CodDiscrepancyPage) GetNextCursor() OptString {
 	return s.NextCursor
 }
 
+// GetSummary returns the value of Summary.
+func (s *CodDiscrepancyPage) GetSummary() []CodDiscrepancySummaryRow {
+	return s.Summary
+}
+
 // SetItems sets the value of Items.
 func (s *CodDiscrepancyPage) SetItems(val []CodDiscrepancy) {
 	s.Items = val
@@ -9621,7 +9628,125 @@ func (s *CodDiscrepancyPage) SetNextCursor(val OptString) {
 	s.NextCursor = val
 }
 
+// SetSummary sets the value of Summary.
+func (s *CodDiscrepancyPage) SetSummary(val []CodDiscrepancySummaryRow) {
+	s.Summary = val
+}
+
 func (*CodDiscrepancyPage) listCodDiscrepanciesRes() {}
+
+// Tổng của một (loại, hãng) trong "Lệch đối soát". Tiền chỉ tính trên vận đơn
+// còn số dư hãng giữ ≠ 0, mỗi vận đơn một lần: shortAmount là phần hãng còn
+// giữ (carrier_holding > 0, cần đòi hãng), overAmount là phần hãng chuyển dư (< 0, lấy
+// trị tuyệt đối). Mục không có tiền (trùng, ngoài hệ thống, tiền về rồi
+// hoàn) chỉ có items.
+// Ref: #/components/schemas/CodDiscrepancySummaryRow
+type CodDiscrepancySummaryRow struct {
+	Kind CodDiscrepancySummaryRowKind `json:"kind"`
+	// Rỗng khi mục không gắn được hãng.
+	CarrierKey  string `json:"carrierKey"`
+	Items       int32  `json:"items"`
+	ShortAmount Money  `json:"shortAmount"`
+	OverAmount  Money  `json:"overAmount"`
+}
+
+// GetKind returns the value of Kind.
+func (s *CodDiscrepancySummaryRow) GetKind() CodDiscrepancySummaryRowKind {
+	return s.Kind
+}
+
+// GetCarrierKey returns the value of CarrierKey.
+func (s *CodDiscrepancySummaryRow) GetCarrierKey() string {
+	return s.CarrierKey
+}
+
+// GetItems returns the value of Items.
+func (s *CodDiscrepancySummaryRow) GetItems() int32 {
+	return s.Items
+}
+
+// GetShortAmount returns the value of ShortAmount.
+func (s *CodDiscrepancySummaryRow) GetShortAmount() Money {
+	return s.ShortAmount
+}
+
+// GetOverAmount returns the value of OverAmount.
+func (s *CodDiscrepancySummaryRow) GetOverAmount() Money {
+	return s.OverAmount
+}
+
+// SetKind sets the value of Kind.
+func (s *CodDiscrepancySummaryRow) SetKind(val CodDiscrepancySummaryRowKind) {
+	s.Kind = val
+}
+
+// SetCarrierKey sets the value of CarrierKey.
+func (s *CodDiscrepancySummaryRow) SetCarrierKey(val string) {
+	s.CarrierKey = val
+}
+
+// SetItems sets the value of Items.
+func (s *CodDiscrepancySummaryRow) SetItems(val int32) {
+	s.Items = val
+}
+
+// SetShortAmount sets the value of ShortAmount.
+func (s *CodDiscrepancySummaryRow) SetShortAmount(val Money) {
+	s.ShortAmount = val
+}
+
+// SetOverAmount sets the value of OverAmount.
+func (s *CodDiscrepancySummaryRow) SetOverAmount(val Money) {
+	s.OverAmount = val
+}
+
+type CodDiscrepancySummaryRowKind string
+
+const (
+	CodDiscrepancySummaryRowKindStatementLine        CodDiscrepancySummaryRowKind = "statement_line"
+	CodDiscrepancySummaryRowKindOpenRemainder        CodDiscrepancySummaryRowKind = "open_remainder"
+	CodDiscrepancySummaryRowKindRemittedThenReturned CodDiscrepancySummaryRowKind = "remitted_then_returned"
+)
+
+// AllValues returns all CodDiscrepancySummaryRowKind values.
+func (CodDiscrepancySummaryRowKind) AllValues() []CodDiscrepancySummaryRowKind {
+	return []CodDiscrepancySummaryRowKind{
+		CodDiscrepancySummaryRowKindStatementLine,
+		CodDiscrepancySummaryRowKindOpenRemainder,
+		CodDiscrepancySummaryRowKindRemittedThenReturned,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CodDiscrepancySummaryRowKind) MarshalText() ([]byte, error) {
+	switch s {
+	case CodDiscrepancySummaryRowKindStatementLine:
+		return []byte(s), nil
+	case CodDiscrepancySummaryRowKindOpenRemainder:
+		return []byte(s), nil
+	case CodDiscrepancySummaryRowKindRemittedThenReturned:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CodDiscrepancySummaryRowKind) UnmarshalText(data []byte) error {
+	switch CodDiscrepancySummaryRowKind(data) {
+	case CodDiscrepancySummaryRowKindStatementLine:
+		*s = CodDiscrepancySummaryRowKindStatementLine
+		return nil
+	case CodDiscrepancySummaryRowKindOpenRemainder:
+		*s = CodDiscrepancySummaryRowKindOpenRemainder
+		return nil
+	case CodDiscrepancySummaryRowKindRemittedThenReturned:
+		*s = CodDiscrepancySummaryRowKindRemittedThenReturned
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/CodEntry
 type CodEntry struct {
@@ -9877,6 +10002,9 @@ func (s *CodOverdue) SetDays(val int32) {
 type CodOverduePage struct {
 	Items      []CodOverdue `json:"items"`
 	NextCursor OptString    `json:"nextCursor"`
+	// Chỉ ở trang đầu (không cursor), tiền hãng đang giữ theo hãng của mọi vận đơn
+	// quá hạn (Task 636).
+	Summary []CodOverdueSummaryRow `json:"summary"`
 }
 
 // GetItems returns the value of Items.
@@ -9889,6 +10017,11 @@ func (s *CodOverduePage) GetNextCursor() OptString {
 	return s.NextCursor
 }
 
+// GetSummary returns the value of Summary.
+func (s *CodOverduePage) GetSummary() []CodOverdueSummaryRow {
+	return s.Summary
+}
+
 // SetItems sets the value of Items.
 func (s *CodOverduePage) SetItems(val []CodOverdue) {
 	s.Items = val
@@ -9899,7 +10032,49 @@ func (s *CodOverduePage) SetNextCursor(val OptString) {
 	s.NextCursor = val
 }
 
+// SetSummary sets the value of Summary.
+func (s *CodOverduePage) SetSummary(val []CodOverdueSummaryRow) {
+	s.Summary = val
+}
+
 func (*CodOverduePage) listCodOverdueRes() {}
+
+// Ref: #/components/schemas/CodOverdueSummaryRow
+type CodOverdueSummaryRow struct {
+	CarrierKey     string `json:"carrierKey"`
+	Shipments      int32  `json:"shipments"`
+	CarrierHolding Money  `json:"carrierHolding"`
+}
+
+// GetCarrierKey returns the value of CarrierKey.
+func (s *CodOverdueSummaryRow) GetCarrierKey() string {
+	return s.CarrierKey
+}
+
+// GetShipments returns the value of Shipments.
+func (s *CodOverdueSummaryRow) GetShipments() int32 {
+	return s.Shipments
+}
+
+// GetCarrierHolding returns the value of CarrierHolding.
+func (s *CodOverdueSummaryRow) GetCarrierHolding() Money {
+	return s.CarrierHolding
+}
+
+// SetCarrierKey sets the value of CarrierKey.
+func (s *CodOverdueSummaryRow) SetCarrierKey(val string) {
+	s.CarrierKey = val
+}
+
+// SetShipments sets the value of Shipments.
+func (s *CodOverdueSummaryRow) SetShipments(val int32) {
+	s.Shipments = val
+}
+
+// SetCarrierHolding sets the value of CarrierHolding.
+func (s *CodOverdueSummaryRow) SetCarrierHolding(val Money) {
+	s.CarrierHolding = val
+}
 
 // Ref: #/components/schemas/CodStatement
 type CodStatement struct {
@@ -19972,7 +20147,10 @@ type FlashSaleSummary struct {
 	Quantity int32 `json:"quantity"`
 	// Số đơn vị suất đã bán (đơn đã hoàn tất; đang giữ cho đơn nháp không tính),
 	// đếm trong PostgreSQL; đợt nháp 0 (Task 528).
-	Sold      int32     `json:"sold"`
+	Sold int32 `json:"sold"`
+	// Doanh số mang về — tổng tiền hàng sau giảm của các đơn đã giao có món của
+	// đợt này, mỗi đơn một lần; 0 khi chưa có (Task 636).
+	Revenue   OptMoney  `json:"revenue"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
@@ -20025,6 +20203,11 @@ func (s *FlashSaleSummary) GetQuantity() int32 {
 // GetSold returns the value of Sold.
 func (s *FlashSaleSummary) GetSold() int32 {
 	return s.Sold
+}
+
+// GetRevenue returns the value of Revenue.
+func (s *FlashSaleSummary) GetRevenue() OptMoney {
+	return s.Revenue
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -20085,6 +20268,11 @@ func (s *FlashSaleSummary) SetQuantity(val int32) {
 // SetSold sets the value of Sold.
 func (s *FlashSaleSummary) SetSold(val int32) {
 	s.Sold = val
+}
+
+// SetRevenue sets the value of Revenue.
+func (s *FlashSaleSummary) SetRevenue(val OptMoney) {
+	s.Revenue = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
@@ -24137,6 +24325,54 @@ func (s *ListCampaignTargetsKind) UnmarshalText(data []byte) error {
 type ListCategoriesOKApplicationJSON []Category
 
 func (*ListCategoriesOKApplicationJSON) listCategoriesRes() {}
+
+type ListCodDiscrepanciesKind string
+
+const (
+	ListCodDiscrepanciesKindStatementLine        ListCodDiscrepanciesKind = "statement_line"
+	ListCodDiscrepanciesKindOpenRemainder        ListCodDiscrepanciesKind = "open_remainder"
+	ListCodDiscrepanciesKindRemittedThenReturned ListCodDiscrepanciesKind = "remitted_then_returned"
+)
+
+// AllValues returns all ListCodDiscrepanciesKind values.
+func (ListCodDiscrepanciesKind) AllValues() []ListCodDiscrepanciesKind {
+	return []ListCodDiscrepanciesKind{
+		ListCodDiscrepanciesKindStatementLine,
+		ListCodDiscrepanciesKindOpenRemainder,
+		ListCodDiscrepanciesKindRemittedThenReturned,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListCodDiscrepanciesKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ListCodDiscrepanciesKindStatementLine:
+		return []byte(s), nil
+	case ListCodDiscrepanciesKindOpenRemainder:
+		return []byte(s), nil
+	case ListCodDiscrepanciesKindRemittedThenReturned:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListCodDiscrepanciesKind) UnmarshalText(data []byte) error {
+	switch ListCodDiscrepanciesKind(data) {
+	case ListCodDiscrepanciesKindStatementLine:
+		*s = ListCodDiscrepanciesKindStatementLine
+		return nil
+	case ListCodDiscrepanciesKindOpenRemainder:
+		*s = ListCodDiscrepanciesKindOpenRemainder
+		return nil
+	case ListCodDiscrepanciesKindRemittedThenReturned:
+		*s = ListCodDiscrepanciesKindRemittedThenReturned
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 type ListCouponsState string
 
@@ -30422,6 +30658,52 @@ func (o OptListCallbackTasksStatus) Get() (v ListCallbackTasksStatus, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListCallbackTasksStatus) Or(d ListCallbackTasksStatus) ListCallbackTasksStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListCodDiscrepanciesKind returns new OptListCodDiscrepanciesKind with value set to v.
+func NewOptListCodDiscrepanciesKind(v ListCodDiscrepanciesKind) OptListCodDiscrepanciesKind {
+	return OptListCodDiscrepanciesKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListCodDiscrepanciesKind is optional ListCodDiscrepanciesKind.
+type OptListCodDiscrepanciesKind struct {
+	Value ListCodDiscrepanciesKind
+	Set   bool
+}
+
+// IsSet returns true if OptListCodDiscrepanciesKind was set.
+func (o OptListCodDiscrepanciesKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListCodDiscrepanciesKind) Reset() {
+	var v ListCodDiscrepanciesKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListCodDiscrepanciesKind) SetTo(v ListCodDiscrepanciesKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListCodDiscrepanciesKind) Get() (v ListCodDiscrepanciesKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListCodDiscrepanciesKind) Or(d ListCodDiscrepanciesKind) ListCodDiscrepanciesKind {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -45207,6 +45489,11 @@ type SalesDashboardPrevious struct {
 	AvgGoodsAmount NilReportMoneyOrNull `json:"avgGoodsAmount"`
 	// Đủ 24 giờ của kỳ trước; chỉ khi kỳ một ngày (Task 587).
 	ByHour []SalesDashboardHourRow `json:"byHour"`
+	// Có khi kỳ đang xem là đúng một ngày và hôm nay giờ VN nằm trong kỳ: các ô số
+	// placed, active, cancelled, delivered, returned, avgGoodsAmount của kỳ trước chỉ tính tới
+	// mốc này (cùng giờ phút của hôm qua, loại trừ) để so cùng giờ; period và byHour
+	// vẫn là cả ngày. Không có: các ô là cả kỳ trước (Task 636).
+	SameHourUntil OptDateTime `json:"sameHourUntil"`
 }
 
 // GetPeriod returns the value of Period.
@@ -45249,6 +45536,11 @@ func (s *SalesDashboardPrevious) GetByHour() []SalesDashboardHourRow {
 	return s.ByHour
 }
 
+// GetSameHourUntil returns the value of SameHourUntil.
+func (s *SalesDashboardPrevious) GetSameHourUntil() OptDateTime {
+	return s.SameHourUntil
+}
+
 // SetPeriod sets the value of Period.
 func (s *SalesDashboardPrevious) SetPeriod(val ReportPeriod) {
 	s.Period = val
@@ -45287,6 +45579,11 @@ func (s *SalesDashboardPrevious) SetAvgGoodsAmount(val NilReportMoneyOrNull) {
 // SetByHour sets the value of ByHour.
 func (s *SalesDashboardPrevious) SetByHour(val []SalesDashboardHourRow) {
 	s.ByHour = val
+}
+
+// SetSameHourUntil sets the value of SameHourUntil.
+func (s *SalesDashboardPrevious) SetSameHourUntil(val OptDateTime) {
+	s.SameHourUntil = val
 }
 
 // Ref: #/components/schemas/SalesDashboardReport
@@ -56545,8 +56842,11 @@ type WebCampaign struct {
 	// chiến dịch thì các banner này tự ẩn.
 	BannerPositions []int32                     `json:"bannerPositions"`
 	Preview         OptWebCampaignPreviewCounts `json:"preview"`
-	CreatedAt       time.Time                   `json:"createdAt"`
-	UpdatedAt       time.Time                   `json:"updatedAt"`
+	// Doanh số mang về — tổng tiền hàng sau giảm của các đơn đã giao có dòng thuộc
+	// chiến dịch này, mỗi đơn một lần; 0 khi chưa có (Task 636).
+	Revenue   OptMoney  `json:"revenue"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // GetID returns the value of ID.
@@ -56637,6 +56937,11 @@ func (s *WebCampaign) GetBannerPositions() []int32 {
 // GetPreview returns the value of Preview.
 func (s *WebCampaign) GetPreview() OptWebCampaignPreviewCounts {
 	return s.Preview
+}
+
+// GetRevenue returns the value of Revenue.
+func (s *WebCampaign) GetRevenue() OptMoney {
+	return s.Revenue
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -56737,6 +57042,11 @@ func (s *WebCampaign) SetBannerPositions(val []int32) {
 // SetPreview sets the value of Preview.
 func (s *WebCampaign) SetPreview(val OptWebCampaignPreviewCounts) {
 	s.Preview = val
+}
+
+// SetRevenue sets the value of Revenue.
+func (s *WebCampaign) SetRevenue(val OptMoney) {
+	s.Revenue = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.

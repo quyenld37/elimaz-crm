@@ -18,9 +18,14 @@ import (
 
 // runDashboard chạy tổng quan của kỳ from–to bằng crm_app trong ngữ cảnh tenant (như Interactive.Run, không giới hạn chỗ).
 func runDashboard(ctx context.Context, d *db.DB, s DataScope, from, to string) (DashboardReport, error) {
+	return runDashboardAt(ctx, d, s, from, to, time.Time{})
+}
+
+// runDashboardAt như runDashboard với đồng hồ now (zero: giờ thật), để thử so cùng giờ với hôm qua.
+func runDashboardAt(ctx context.Context, d *db.DB, s DataScope, from, to string, now time.Time) (DashboardReport, error) {
 	var out DashboardReport
 	err := tenancy.WithTenant(ctx, d, s.TenantID, func(tx pgx.Tx) error {
-		r, err := dashboard(ctx, tx, s, &DashboardParams{PeriodParams{From: from, To: to}})
+		r, err := dashboard(ctx, tx, s, &DashboardParams{PeriodParams: PeriodParams{From: from, To: to}, now: now})
 		out = r
 		return err
 	})
@@ -454,5 +459,69 @@ func TestDashboard_ReturnRate30(t *testing.T) {
 		if n := ownerCount(t, e, indepDone, e.all.SellerID, w.Start, w.End, c.status); n != c.want {
 			t.Errorf("%s: API %d, bảng gốc %d", c.status, c.want, n)
 		}
+	}
+}
+
+// So cùng giờ hôm qua (Task 636): kỳ đúng một ngày mà hôm nay (giờ VN) nằm trong kỳ thì kỳ trước chỉ tính tới cùng giờ
+// phút; SameHourUntil là mốc đó. 9:00 giờ VN → khớp tổng các giờ 0–8 của ByHour hôm qua (chín đơn hôm qua từ 8:00, mỗi đơn
+// cách 20 phút: 8:00, 8:20, 8:40 trước 9:00; đơn đúng 9:00 nằm ngoài, mốc cắt loại trừ). Hôm nay ngoài kỳ, kỳ nhiều ngày:
+// không cắt (SameHourUntil nil, số cả kỳ).
+func TestDashboard_SameHourPrevious(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	reportseed.NineOrders(e.seed, "2026-11-17")
+	at := func(h, m int) time.Time { return time.Date(2026, 11, 18, h, m, 0, 0, VN) }
+	run := func(from, to string, now time.Time) DashboardReport {
+		r, err := runDashboardAt(t.Context(), e.st.App, e.all, from, to, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	full := run("2026-11-18", "2026-11-18", at(23, 59))
+	sumTo := func(rows []HourRow, hours int) Amounts {
+		var a Amounts
+		for _, h := range rows[:hours] {
+			a = a.add(h.Active)
+		}
+		return a
+	}
+	if full.Previous.SameHourUntil == nil || !full.Previous.SameHourUntil.Equal(time.Date(2026, 11, 17, 23, 59, 0, 0, VN)) {
+		t.Fatalf("23:59: SameHourUntil %v", full.Previous.SameHourUntil)
+	}
+	r := run("2026-11-18", "2026-11-18", at(9, 0))
+	if r.Previous.SameHourUntil == nil || !r.Previous.SameHourUntil.Equal(time.Date(2026, 11, 17, 9, 0, 0, 0, VN)) {
+		t.Fatalf("9:00: SameHourUntil %v", r.Previous.SameHourUntil)
+	}
+	want := sumTo(full.Previous.ByHour, 9)
+	expectAmounts(t, "kỳ trước tới 9:00", r.Previous.Active, want)
+	if want.Orders != 3 || r.Previous.Placed.Orders < 3 {
+		t.Errorf("tới 9:00 mong 3 đơn chưa hủy: %+v, Placed %+v", want, r.Previous.Placed)
+	}
+	if r.Previous.Period.FromDay != "2026-11-17" || r.Previous.Period.ToDay != "2026-11-17" || len(r.Previous.ByHour) != 24 {
+		t.Errorf("kỳ trước vẫn là cả ngày hôm qua, ByHour đủ 24 giờ: %+v", r.Previous.Period)
+	}
+	if r.Previous.Active.Orders >= full.Previous.Active.Orders {
+		t.Errorf("cắt không làm giảm số đơn: %+v so %+v", r.Previous.Active, full.Previous.Active)
+	}
+	// Mốc đầu ngày: chưa có giờ nào trôi qua → kỳ trước rỗng.
+	if z := run("2026-11-18", "2026-11-18", at(0, 0)); z.Previous.Placed.Orders != 0 || z.Previous.SameHourUntil == nil {
+		t.Errorf("0:00: %+v", z.Previous)
+	}
+	// Ngoài kỳ (hôm sau, hôm trước) và kỳ nhiều ngày: không cắt.
+	for _, c := range []struct {
+		name, from, to string
+		now            time.Time
+	}{
+		{"hôm nay sau kỳ", "2026-11-18", "2026-11-18", time.Date(2026, 11, 19, 0, 0, 0, 0, VN)},
+		{"hôm nay trước kỳ", "2026-11-18", "2026-11-18", time.Date(2026, 11, 17, 23, 0, 0, 0, VN)},
+		{"kỳ hai ngày", "2026-11-18", "2026-11-19", at(9, 0)},
+	} {
+		if x := run(c.from, c.to, c.now); x.Previous.SameHourUntil != nil {
+			t.Errorf("%s: SameHourUntil %v", c.name, x.Previous.SameHourUntil)
+		}
+	}
+	if x := run("2026-11-18", "2026-11-18", time.Date(2026, 11, 19, 0, 0, 0, 0, VN)); x.Previous.Active != full.Previous.Active {
+		t.Errorf("kỳ đã qua phải so cả ngày: %+v", x.Previous.Active)
 	}
 }

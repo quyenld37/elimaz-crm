@@ -163,8 +163,16 @@ func TestFlashSaleAPI_Permissions(t *testing.T) {
 	sale, _ := s["sale"].(map[string]any)
 	id, _ := sale["id"].(string)
 	base := "/api/v1/flash-sales/" + id
-	e.ok("chỉ đọc xem", e.do(http.MethodGet, base, flashReader, "", ""), http.StatusOK)
-	e.ok("chỉ đọc xem danh sách", e.do(http.MethodGet, "/api/v1/flash-sales", flashReader, "", ""), http.StatusOK)
+	one := e.ok("chỉ đọc xem", e.do(http.MethodGet, base, flashReader, "", ""), http.StatusOK)
+	if sl, _ := one["sale"].(map[string]any); sl["revenue"] != float64(0) {
+		t.Errorf("chi tiết đợt chưa có đơn giao: revenue %v, mong 0 (Task 636)", sl["revenue"])
+	}
+	list := e.ok("chỉ đọc xem danh sách", e.do(http.MethodGet, "/api/v1/flash-sales", flashReader, "", ""), http.StatusOK)
+	if its, _ := list["items"].([]any); len(its) == 0 {
+		t.Error("danh sách đợt rỗng")
+	} else if first, _ := its[0].(map[string]any); first["revenue"] != float64(0) {
+		t.Errorf("danh sách: revenue %v, mong 0 (Task 636)", first["revenue"])
+	}
 	for name, rec := range map[string]int{
 		"chỉ đọc tạo":      e.do(http.MethodPost, "/api/v1/flash-sales", flashReader, "p2", flashSaleBody).Code,
 		"chỉ đọc sửa":      e.do(http.MethodPatch, base, flashReader, "p3", `{"version":1,"name":"x"}`).Code,
