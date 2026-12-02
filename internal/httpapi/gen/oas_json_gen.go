@@ -26011,6 +26011,18 @@ func (s *ConversationSummary) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.LastDirection.Set {
+			e.FieldStart("lastDirection")
+			s.LastDirection.Encode(e)
+		}
+	}
+	{
+		if s.LastSendFailed.Set {
+			e.FieldStart("lastSendFailed")
+			s.LastSendFailed.Encode(e)
+		}
+	}
+	{
 		if s.Post.Set {
 			e.FieldStart("post")
 			s.Post.Encode(e)
@@ -26032,7 +26044,7 @@ func (s *ConversationSummary) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfConversationSummary = [14]string{
+var jsonFieldsNameOfConversationSummary = [16]string{
 	0:  "id",
 	1:  "pageId",
 	2:  "kind",
@@ -26043,10 +26055,12 @@ var jsonFieldsNameOfConversationSummary = [14]string{
 	7:  "unreadCount",
 	8:  "lastMessageAt",
 	9:  "lastSnippet",
-	10: "post",
-	11: "hasOpenDraft",
-	12: "newLead",
-	13: "version",
+	10: "lastDirection",
+	11: "lastSendFailed",
+	12: "post",
+	13: "hasOpenDraft",
+	14: "newLead",
+	15: "version",
 }
 
 // Decode decodes ConversationSummary from json.
@@ -26174,6 +26188,26 @@ func (s *ConversationSummary) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"lastSnippet\"")
 			}
+		case "lastDirection":
+			if err := func() error {
+				s.LastDirection.Reset()
+				if err := s.LastDirection.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"lastDirection\"")
+			}
+		case "lastSendFailed":
+			if err := func() error {
+				s.LastSendFailed.Reset()
+				if err := s.LastSendFailed.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"lastSendFailed\"")
+			}
 		case "post":
 			if err := func() error {
 				s.Post.Reset()
@@ -26185,7 +26219,7 @@ func (s *ConversationSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"post\"")
 			}
 		case "hasOpenDraft":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Bool()
 				s.HasOpenDraft = bool(v)
@@ -26207,7 +26241,7 @@ func (s *ConversationSummary) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"newLead\"")
 			}
 		case "version":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int32()
 				s.Version = int32(v)
@@ -26229,7 +26263,7 @@ func (s *ConversationSummary) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11011111,
-		0b00101001,
+		0b10100001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -62834,6 +62868,39 @@ func (s OptMeasureCm) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptMeasureCm) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes MessageDirection as json.
+func (o OptMessageDirection) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes MessageDirection from json.
+func (o *OptMessageDirection) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptMessageDirection to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptMessageDirection) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptMessageDirection) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

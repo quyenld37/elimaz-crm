@@ -124,18 +124,25 @@ SELECT EXISTS (SELECT 1 FROM conversation.tags WHERE id = @id AND deleted_at IS 
 -- Phần hiển thị của các dòng danh sách ids: tên khách của hồ sơ gắn hội thoại (customers_v), tên người phụ trách
 -- (users_v), đoạn bài viết, có đơn nháp gắn (ord.orders_v, mọi người bán; index một phần orders_draft_expires); thẻ bài
 -- (giờ đăng, đường dẫn, ảnh) và khách tiềm năng mới (CH08: hồ sơ tạo từ chính hội thoại, không gộp, chưa có đơn nào —
--- Task 501; index orders_customer).
+-- Task 501; index orders_customer); hướng và trạng thái gửi của tin cuối (Task 651: tin nhắn/comment/tin riêng mới nhất,
+-- không tính ghi chú, tin hệ thống; LATERAL một dòng theo index messages_conversation): "Bạn: …", "Chưa gửi được".
 SELECT c.id, coalesce(cu.full_name, '')::text AS customer_name, coalesce(u.display_name, '')::text AS assignee_name,
        p.snippet AS post_snippet, p.created_time AS post_created_time, p.permalink AS post_permalink, p.image_file_id AS post_image_file_id,
        EXISTS (SELECT 1 FROM ord.orders_v AS o WHERE o.conversation_id = c.id AND o.status = 'draft')::boolean AS has_open_draft,
        (c.created_customer
         AND NOT EXISTS (SELECT 1 FROM customer.customers_v AS g
                         WHERE g.root_id = cu.root_id AND g.id <> c.customer_id)
-        AND NOT EXISTS (SELECT 1 FROM ord.orders_v AS ao WHERE ao.customer_id = c.customer_id))::boolean AS new_lead
+        AND NOT EXISTS (SELECT 1 FROM ord.orders_v AS ao WHERE ao.customer_id = c.customer_id))::boolean AS new_lead,
+       coalesce(lm.direction, '')::text AS last_direction,
+       coalesce(lm.send_status IN ('failed', 'expired'), false)::boolean AS last_send_failed
 FROM conversation.conversations AS c
 LEFT JOIN customer.customers_v AS cu ON cu.id = c.customer_id
 LEFT JOIN identity.users_v AS u ON u.id = c.assignee_id
 LEFT JOIN conversation.posts AS p ON p.tenant_id = c.tenant_id AND p.id = c.post_id
+LEFT JOIN LATERAL (SELECT m.direction, m.send_status FROM conversation.messages AS m
+                   WHERE m.tenant_id = c.tenant_id AND m.conversation_id = c.id
+                     AND m.kind IN ('message', 'comment', 'private_reply')
+                   ORDER BY m.sent_at DESC, m.id DESC LIMIT 1) AS lm ON true
 WHERE c.id = ANY(@ids::uuid[]);
 
 -- name: CountConversationsByPage :many
