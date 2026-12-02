@@ -60,6 +60,35 @@ export function useStartFacebookOAuth() {
   return { run, pending: start.pending, message };
 }
 
+/** Page mất quyền (không tính bị Meta chặn): cần quản trị Page kết nối lại. */
+export const isLostAccess = (a: ChannelAccount) =>
+  a.status === "degraded" && degradedText(a.statusReason).chip === "Mất quyền";
+
+/**
+ * L8: thanh đỏ đầu trang Kênh kết nối và đầu Cài đặt hộp chat khi có Page mất quyền; "Kết nối lại" làm đúng việc của
+ * nút cùng tên trên dòng Page (đăng nhập Facebook lại).
+ */
+export function LostAccessBar({ accounts }: { accounts: readonly ChannelAccount[] }) {
+  const oauth = useStartFacebookOAuth();
+  const lost = accounts.filter(isLostAccess);
+  if (lost.length === 0) return null;
+  return (
+    <>
+      <Notice
+        tone="err"
+        title={`${String(lost.length)} Page mất quyền: ${lost.map((a) => a.name).join(", ")}.`}
+        action={{
+          label: oauth.pending ? "Đang mở Facebook…" : "Kết nối lại",
+          onClick: () => void oauth.run(),
+        }}
+      >
+        CRM vẫn nhận và lưu tin, comment mới nhưng không gửi được. Cần một quản trị của Page kết nối lại.
+      </Notice>
+      {oauth.message !== null && <Notice tone="err" title={oauth.message} />}
+    </>
+  );
+}
+
 /** Câu giải thích lý do `degraded` (Task 150 quyết định 7). */
 function degradedText(reason: string | undefined): { chip: string; title: string; detail: string } {
   if (reason?.startsWith("meta_policy") === true) {
@@ -447,6 +476,7 @@ export function ChannelsPage({ top, children }: { top?: ReactNode; children?: Re
         Mỗi dòng là một tài khoản của một kênh nhắn tin, đổ tin vào Hộp chat. Hiện có Facebook Page.
       </p>
       {top}
+      <LostAccessBar accounts={channels.data?.items ?? []} />
       {oauth.message !== null && <Notice tone="err" title={oauth.message} />}
       {justConnected !== null && (
         <Notice

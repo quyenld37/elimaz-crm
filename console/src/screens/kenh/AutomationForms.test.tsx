@@ -11,7 +11,12 @@ import { screens } from "./route";
 const t = setupKenh();
 
 const renderPage = () => renderScreens(screens, `/settings/pages/${P1}`);
-const block = async (title: string) => screen.findByRole("region", { name: new RegExp(`^${title}`) });
+/** Chọn khối ở danh sách bên trái (L10) rồi lấy khung sửa của nó. */
+const block = async (title: string) => {
+  const list = await screen.findByRole("navigation", { name: "Khối cài đặt" });
+  fireEvent.click(within(list).getByRole("button", { name: new RegExp(`^${title}`) }));
+  return screen.findByRole("region", { name: new RegExp(`^${title}`) });
+};
 const ruleWrites = (kind: string) => t.fake.writes.filter((w) => w.path.endsWith(`/automation-rules/${kind}`));
 
 /** Bấm Lưu của khối b, chờ đúng một lần ghi quy tắc kind, trả thân của nó. */
@@ -119,7 +124,7 @@ describe("Tự trả lời comment", () => {
     expect(within(b).getByText("Chọn ít nhất một bài, hoặc chọn Mọi bài.")).toBeTruthy();
     expect(ruleWrites("auto_reply_comment")).toHaveLength(0);
     const list = await openPosts(b);
-    fireEvent.click(within(list).getByRole("button", { name: "Chọn bài Minigame tháng 11" }));
+    fireEvent.click(await within(list).findByRole("button", { name: "Chọn bài Minigame tháng 11" }));
     expect(await saveRule(b, "auto_reply_comment")).toMatchObject({ config: { postIds: ["p_game"] } });
   });
 
@@ -173,10 +178,10 @@ describe("Tự ẩn, nhắn lại", () => {
     renderPage();
     const b = await block("Tự ẩn comment");
     const list = await openPosts(b);
-    fireEvent.click(within(list).getByRole("button", { name: "Chọn bài Bài ghim: bảng size" }));
+    fireEvent.click(await within(list).findByRole("button", { name: "Chọn bài Bài ghim: bảng size" }));
     fireEvent.click(within(b).getByRole("button", { name: "Tải thêm bài" }));
     fireEvent.click(await within(list).findByRole("button", { name: "Chọn bài p_cu" }));
-    fireEvent.click(within(list).getByRole("button", { name: "Chọn bài Minigame tháng 11" }));
+    fireEvent.click(await within(list).findByRole("button", { name: "Chọn bài Minigame tháng 11" }));
     expect(within(list).queryByRole("button", { name: "Chọn bài Bài ghim: bảng size" })).toBeNull();
     fireEvent.click(within(b).getByRole("button", { name: "Bỏ bài Minigame tháng 11" }));
     expect(within(b).getByText("Trừ các bài (2/200)")).toBeTruthy();
@@ -193,7 +198,7 @@ describe("Tự ẩn, nhắn lại", () => {
     t.fake.channels = [account({ features: { ...f, hideComment: false } })];
     renderPage();
     await block("Tin chào");
-    expect(screen.queryByRole("region", { name: /^Tự ẩn comment/ })).toBeNull();
+    expect(within(screen.getByRole("navigation", { name: "Khối cài đặt" })).queryByText("Tự ẩn comment")).toBeNull();
   });
 
   it("Nhắn lại chưa cấu hình (uuid rỗng): bật mà chưa chọn mẫu → báo tại ô; chọn mẫu → gửi templateId", async () => {
@@ -284,6 +289,16 @@ describe("cài đặt Page: xoay vòng, Live, nguồn đơn", () => {
   });
 });
 
+describe("L10: một khung sửa mỗi lần", () => {
+  it("chọn Xoay vòng → các khối quy tắc tự động đều ẩn", async () => {
+    renderPage();
+    await block("Xoay vòng phân công");
+    for (const n of ["Tự ẩn comment", "Tự trả lời comment", "Tin chào", "Nhắn lại khách chưa trả lời"]) {
+      expect(screen.queryByRole("region", { name: new RegExp(`^${n}`) })).toBeNull();
+    }
+  });
+});
+
 describe("quyền và Page chỉ xem", () => {
   it("không có conversation.settings trên Page này → chỉ xem: hộp báo, nút Lưu khóa kèm lý do", async () => {
     t.fake.grants = [grant("conversation.read"), grant("conversation.settings", { type: "page", id: P2 })];
@@ -304,7 +319,7 @@ describe("quyền và Page chỉ xem", () => {
 
   it("Page đang chỉ xem → băng nói CRM chưa gửi gì, kể cả tin tự động", async () => {
     renderPage();
-    expect(await screen.findByText("Page ELIMAZ đang ở chế độ chỉ xem.")).toBeTruthy();
+    expect(await screen.findByText("Page đang chỉ xem.")).toBeTruthy();
   });
 });
 
@@ -314,13 +329,13 @@ describe("chưa lưu (HV52 sửa)", () => {
     const b = await block("Tin chào");
     fireEvent.change(within(b).getByRole("textbox", { name: /^Nội dung/ }), { target: { value: "Chào!" } });
     expect(within(b).getByText(/Chưa lưu/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "Nhãn" }));
-    let dlg = screen.getByRole("dialog", { name: "Bỏ thay đổi?" });
+    fireEvent.click(screen.getByRole("tab", { name: /^Nhãn hội thoại/ }));
+    let dlg = await screen.findByRole("dialog", { name: "Bỏ thay đổi?" });
     expect(within(dlg).getByText(/Còn khối chưa lưu: Tin chào/)).toBeTruthy();
     fireEvent.click(within(dlg).getByRole("button", { name: "Ở lại" }));
     expect(router.state.location.pathname).toBe(`/settings/pages/${P1}`);
-    fireEvent.click(screen.getByRole("link", { name: "Nhãn" }));
-    dlg = screen.getByRole("dialog", { name: "Bỏ thay đổi?" });
+    fireEvent.click(screen.getByRole("tab", { name: /^Nhãn hội thoại/ }));
+    dlg = await screen.findByRole("dialog", { name: "Bỏ thay đổi?" });
     fireEvent.click(within(dlg).getByRole("button", { name: "Bỏ thay đổi" }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/settings/tags");
@@ -330,7 +345,7 @@ describe("chưa lưu (HV52 sửa)", () => {
   it("không có thay đổi → bấm thẻ đi thẳng, không hỏi", async () => {
     const { router } = renderPage();
     await block("Tin chào");
-    fireEvent.click(screen.getByRole("link", { name: "Mẫu trả lời" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Mẫu trả lời/ }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/settings/templates");
     });

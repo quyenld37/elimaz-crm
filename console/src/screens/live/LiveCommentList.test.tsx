@@ -2,11 +2,12 @@
 // Kế hoạch M4 Task 177 (LV02 "màn hình vẫn mượt"): 600 comment trong 6 lô → danh sách ảo dựng dưới 80 dòng; đang xem
 // phía trên thì vị trí đứng yên, "↓ 600 comment mới" rồi giảm khi cuộn xuống. Dòng có trạng thái chốt, nhãn; lọc; băng
 // hỏi định kỳ; phiên đã kết thúc có số trên Facebook; chưa có phiên; thêm phiên bằng link video.
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onRealtimeChanged } from "../../app/queryClient";
 import { stubDialog } from "../don/donTestkit";
+import { DialogHost } from "../../ui";
 import {
   AN,
   ENDED,
@@ -118,7 +119,7 @@ describe("LiveCommentList", () => {
       expect(screen.queryByText("Khách 2")).toBeNull();
     });
     expect(fake.commentCalls.at(-1)?.get("phoneOnly")).toBe("true");
-    expect(screen.getByRole("button", { name: "Chỉ comment có SĐT" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: /Chỉ comment có SĐT/ }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Chưa xử lý" }));
     await waitFor(() => {
       expect(fake.commentCalls.at(-1)?.get("unhandledOnly")).toBe("true");
@@ -129,7 +130,7 @@ describe("LiveCommentList", () => {
     installLiveFake({ sessions: [ENDED, session({ activeSource: "poll" })] });
     renderLive("/live");
     await screen.findByText("Comment đang lấy bằng cách hỏi định kỳ.");
-    expect(screen.getByRole("link", { name: /Đang live/ }).getAttribute("aria-current")).toBe("true");
+    expect(screen.getByRole("combobox", { name: "Phiên" }).textContent).toContain("Đang live");
     expect(screen.getByText("hỏi định kỳ")).toBeTruthy();
     expect(screen.getByText("600")).toBeTruthy();
   });
@@ -146,12 +147,12 @@ describe("LiveCommentList", () => {
     const fake = installLiveFake({ sessions: [] });
     renderLive("/live");
     await screen.findByText("Chưa có phiên live hôm nay");
-    fireEvent.click(await screen.findByRole("button", { name: "+ Thêm phiên bằng link video" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Thêm phiên bằng link video" }));
     fireEvent.change(screen.getByLabelText("Link hoặc mã video *"), {
       target: { value: "https://www.facebook.com/elimaz/videos/123456789/" },
     });
     await waitFor(() => {
-      expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe(PAGE);
+      expect(within(screen.getByRole("dialog")).getByRole<HTMLSelectElement>("combobox").value).toBe(PAGE);
     });
     fireEvent.click(screen.getByRole("button", { name: "Thêm phiên" }));
     await screen.findByRole("button", { name: "Mở phiên" });
@@ -165,6 +166,20 @@ describe("LiveCommentList", () => {
     installLiveFake({ sessions: [], grants: [{ permission: "conversation.read", scope: { type: "all", id: "" } }] });
     renderLive("/live");
     await screen.findByText("Chưa có phiên live hôm nay");
-    expect(screen.queryByRole("button", { name: "+ Thêm phiên bằng link video" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Thêm phiên bằng link video" })).toBeNull();
+  });
+
+  it("L4: menu ⋯ → 'Kết thúc theo dõi phiên…' hỏi lại rồi gọi endLiveSessionManually có khóa; phiên đã kết thúc không có mục này", async () => {
+    const fake = installLiveFake();
+    renderLive(`/live/${S_LIVE}`);
+    render(<DialogHost />);
+    fireEvent.click(await screen.findByRole("button", { name: "Thao tác phiên" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Kết thúc theo dõi phiên…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Kết thúc theo dõi" }));
+    await waitFor(() => {
+      expect(fake.writes).toHaveLength(1);
+    });
+    expect(fake.writes[0]?.path).toBe(`/api/v1/live-sessions/${S_LIVE}/end`);
+    expect(fake.writes[0]?.key).toBeTruthy();
   });
 });

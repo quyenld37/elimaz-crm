@@ -10,6 +10,7 @@ import { screens } from "./route";
 const t = setupKenh();
 
 const editor = async (title: string) => screen.findByRole("region", { name: new RegExp(`^${title}`) });
+const tagDialog = async (title: string) => screen.findByRole("dialog", { name: new RegExp(`^${title}`) });
 const type = (el: HTMLElement, value: string) => {
   fireEvent.change(el, { target: { value } });
 };
@@ -27,7 +28,7 @@ describe("Mẫu trả lời", () => {
   it("danh sách: phím tắt, tên, phạm vi", async () => {
     renderScreens(screens, "/settings/templates");
     const item = await screen.findByRole("button", { name: "/xin-dia-chi · Xin địa chỉ live" });
-    expect(within(item.closest("li") ?? document.body).getByText("Mọi Page")).toBeTruthy();
+    expect(within(item.closest("tr") ?? document.body).getByText("Mọi Page")).toBeTruthy();
   });
 
   it("mẫu có {abc} → API 422 → lỗi hiện dưới ô nội dung", async () => {
@@ -50,8 +51,25 @@ describe("Mẫu trả lời", () => {
   it("bảng biến ngay dưới ô nội dung có đủ năm biến", async () => {
     const e = await newTemplate();
     for (const v of ["{ten_khach}", "{ten_page}", "{ma_don}", "{nhan_vien}", "{ma_van_don}"]) {
-      expect(within(e).getByText(v)).toBeTruthy();
+      expect(within(e).getByRole("button", { name: v })).toBeTruthy();
     }
+  });
+
+  it("L14: bấm chip biến chèn vào chỗ con trỏ", async () => {
+    const e = await newTemplate();
+    const body = within(e).getByRole("textbox", { name: /^Nội dung \*/ });
+    type(body, "Chào , cảm ơn bạn");
+    (body as HTMLTextAreaElement).setSelectionRange(5, 5);
+    fireEvent.click(within(e).getByRole("button", { name: "{ten_khach}" }));
+    expect((body as HTMLTextAreaElement).value).toBe("Chào {ten_khach}, cảm ơn bạn");
+  });
+
+  it("L13: ô tìm lọc bảng theo phím tắt, tên, nội dung", async () => {
+    renderScreens(screens, "/settings/templates");
+    await screen.findByRole("button", { name: "/xin-dia-chi · Xin địa chỉ live" });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Tìm mẫu" }), { target: { value: "zzzkhongco" } });
+    fireEvent.keyDown(screen.getByRole("searchbox", { name: "Tìm mẫu" }), { key: "Enter" });
+    expect(await screen.findByText("Không có mẫu nào khớp.")).toBeTruthy();
   });
 
   it("422 không do biến lạ → hộp lỗi chung của khối", async () => {
@@ -110,7 +128,7 @@ describe("Nhãn", () => {
   it("tên trùng (không phân biệt hoa thường) → báo tại ô trước khi gửi", async () => {
     renderScreens(screens, "/settings/tags");
     fireEvent.click(await screen.findByRole("button", { name: "+ Nhãn" }));
-    const e = await editor("Nhãn mới");
+    const e = await tagDialog("Nhãn mới");
     type(within(e).getByLabelText(/^Tên nhãn/), "đã lên đơn");
     fireEvent.click(within(e).getByRole("button", { name: "Lưu nhãn" }));
     expect(within(e).getByText('Nhãn "Đã lên đơn" đã có.')).toBeTruthy();
@@ -120,7 +138,7 @@ describe("Nhãn", () => {
   it("tạo nhãn: tên và màu từ bốn sắc có sẵn", async () => {
     renderScreens(screens, "/settings/tags");
     fireEvent.click(await screen.findByRole("button", { name: "+ Nhãn" }));
-    const e = await editor("Nhãn mới");
+    const e = await tagDialog("Nhãn mới");
     expect(
       within(e)
         .getAllByRole("radio")
@@ -142,7 +160,7 @@ describe("Nhãn", () => {
     t.fake.replies.push({ status: 409, body: { error: "already_exists", request_id: "r" } });
     renderScreens(screens, "/settings/tags");
     fireEvent.click(await screen.findByRole("button", { name: "+ Nhãn" }));
-    const e = await editor("Nhãn mới");
+    const e = await tagDialog("Nhãn mới");
     type(within(e).getByLabelText(/^Tên nhãn/), "Khách sỉ");
     fireEvent.click(within(e).getByRole("button", { name: "Lưu nhãn" }));
     expect(await within(e).findByText('Nhãn "Khách sỉ" đã có.')).toBeTruthy();
@@ -152,7 +170,7 @@ describe("Nhãn", () => {
   it("sửa màu chỉ gửi color kèm version; xóa hỏi lại rồi gọi DELETE", async () => {
     renderScreens(screens, "/settings/tags");
     fireEvent.click(await screen.findByRole("button", { name: "Sửa nhãn Hỏi size" }));
-    const e = await editor("Sửa nhãn Hỏi size");
+    const e = await tagDialog("Sửa nhãn Hỏi size");
     fireEvent.click(within(e).getByRole("radio", { name: "Viền" }));
     fireEvent.click(within(e).getByRole("button", { name: "Lưu nhãn" }));
     await waitFor(() => {
@@ -160,7 +178,7 @@ describe("Nhãn", () => {
     });
     expect(Object.keys(t.fake.writes[0]?.body ?? {}).sort()).toEqual(["color", "expectedVersion"]);
     fireEvent.click(await screen.findByRole("button", { name: "Sửa nhãn Hỏi size" }));
-    const e2 = await editor("Sửa nhãn Hỏi size");
+    const e2 = await tagDialog("Sửa nhãn Hỏi size");
     fireEvent.click(within(e2).getByRole("button", { name: "Xóa nhãn" }));
     const dlg = screen.getByRole("dialog", { name: "Xóa nhãn Hỏi size?" });
     fireEvent.click(within(dlg).getByRole("button", { name: "Xóa nhãn" }));
