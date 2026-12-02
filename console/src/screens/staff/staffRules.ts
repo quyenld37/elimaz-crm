@@ -131,3 +131,24 @@ export function warningsFor(g: StaffGrant, warnings: readonly ScopeWarning[] | u
     (w) => w.roleKey === g.roleKey && w.scopeType === g.scopeType && w.scopeId === g.scopeId,
   );
 }
+
+export const STAFF_TABS = [
+  { value: "active", label: "Đang hoạt động" },
+  { value: "locked", label: "Đã khóa" },
+  { value: "all", label: "Tất cả" },
+] as const;
+export type StaffTab = (typeof STAFF_TABS)[number]["value"];
+
+export const isStaffTab = (v: string): v is StaffTab => STAFF_TABS.some((t) => t.value === v);
+
+/** H11: người có thuộc thẻ không. */
+export function inStaffTab(m: { status: string }, tab: StaffTab): boolean {
+  if (tab === "all") return true;
+  return tab === "locked" ? m.status === "locked" : m.status !== "locked";
+}
+
+/** H11: số người trên từng thẻ. */
+export function staffTabCounts(staff: readonly { status: string }[]): Record<StaffTab, number> {
+  const locked = staff.filter((m) => m.status === "locked").length;
+  return { active: staff.length - locked, locked, all: staff.length };
+}

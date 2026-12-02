@@ -131,4 +131,43 @@ describe("SearchPalette", () => {
       expect(screen.getByText('Không thấy gì khớp "zzzz".')).toBeTruthy();
     });
   });
+
+  // H1: ↑ ↓ chọn dòng, Enter mở, dòng đầu chọn sẵn.
+  it("H1: dòng đầu chọn sẵn; ↓ ↑ đổi dòng đang chọn; Enter mở dòng đang chọn và đóng hộp", async () => {
+    const onClose = show(grants("order.read", "customer.read"));
+    type("Trần");
+    const orders = await screen.findByRole("region", { name: "Đơn hàng" });
+    const customers = await screen.findByRole("region", { name: "Khách hàng" });
+    const order = within(orders).getByRole("link", { name: /DH0001236/ });
+    const customer = within(customers).getByRole("link", { name: /Trần Thị Thu Hà/ });
+    expect(order.getAttribute("data-active")).toBe("true");
+    const box = screen.getByRole("searchbox");
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(customer.getAttribute("data-active")).toBe("true");
+    expect(order.getAttribute("data-active")).toBeNull();
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(customer.getAttribute("data-active")).toBe("true");
+    fireEvent.keyDown(box, { key: "ArrowUp" });
+    expect(order.getAttribute("data-active")).toBe("true");
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("H1: Enter khi chữ gõ chưa có kết quả khớp thì chỉ là tìm ngay, không mở dòng cũ", async () => {
+    const onClose = show(grants("order.read"));
+    type("Hà");
+    await screen.findByRole("region", { name: "Đơn hàng" });
+    const box = screen.getByRole("searchbox");
+    fireEvent.change(box, { target: { value: "Hàng mới" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("H1: gõ tên màn → dòng Màn hình chọn sẵn", () => {
+    show(grants("order.read"));
+    type("don");
+    const row = screen.getByRole("link", { name: "Danh sách đơn" });
+    expect(row.getAttribute("data-active")).toBe("true");
+  });
 });

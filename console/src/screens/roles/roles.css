@@ -51,3 +51,60 @@
   font-size: 12px;
   color: var(--buy);
 }
+
+/* H15–H17: bộ chọn quyền hai cột */
+.perm-picker {
+  display: grid;
+  gap: var(--space-md);
+}
+.perm-cols {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+.perm-nav {
+  display: grid;
+  gap: 4px;
+}
+.perm-nav-b {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--r-box);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.perm-nav-b.is-on {
+  border-color: var(--rule);
+  background: var(--paper-2, var(--rule));
+  font-weight: 700;
+}
+.perm-nav-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.perm-pane-h {
+  min-height: var(--tap);
+}
+@media (max-width: 759px) {
+  .perm-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .perm-nav {
+    display: flex;
+    overflow-x: auto;
+  }
+  .perm-nav-b {
+    flex: none;
+  }
+}

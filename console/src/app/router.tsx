@@ -60,7 +60,7 @@ export function AppRoutes({ screens, grants }: AppRoutesProps) {
   return (
     <Routes>
       <Route index element={<Home to={homePath(screens, grants)} />} />
-      <Route path={SETTINGS_PATH} element={<SettingsHub items={settings} />} />
+      <Route path={SETTINGS_PATH} element={<SettingsHub items={settings} grants={grants} />} />
       {screens.map((s) => (
         <Route
           key={s.path}

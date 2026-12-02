@@ -188,7 +188,7 @@ describe("Nhật ký thao tác", () => {
     expect(await screen.findByText("Chưa có thao tác nào")).toBeTruthy();
     fireEvent.change(screen.getByRole("combobox", { name: "Hành động" }), { target: { value: "order.cancel" } });
     expect(await screen.findByText("Không có thao tác phù hợp")).toBeTruthy();
-    expect(screen.getByText("Đổi hành động, người làm hoặc khoảng ngày.")).toBeTruthy();
+    expect(screen.getByText("Đổi hành động, người làm, loại mục hoặc khoảng ngày.")).toBeTruthy();
   });
 
   it("403 → câu không có quyền, không vẽ như rỗng; lỗi khác → Thử lại", async () => {

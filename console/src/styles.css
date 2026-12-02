@@ -198,6 +198,14 @@ a {
   padding-top: var(--space-md);
   border-top: 1px solid var(--rule);
   font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.side-user-t {
+  display: grid;
+  min-width: 0;
 }
 .top,
 .scrim {
@@ -227,6 +235,13 @@ a {
 .banner-err {
   background: var(--soft-sale);
   border: 1px solid var(--buy);
+}
+.banner-act {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
 }
 /* Điện thoại, máy tính bảng: thanh trên 56px; menu trượt từ trái khi bấm ☰ (mockup M1). */
 @media (max-width: 999px) {
@@ -1135,11 +1150,31 @@ button.nav-a[data-active="true"] {
   top: 72px;
 }
 .settings-toc a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
   padding: 8px var(--space-sm);
   border-radius: var(--r);
   color: var(--ink);
   text-decoration: none;
   font-size: 14px;
+}
+.settings-toc-g {
+  display: grid;
+  gap: 2px;
+  margin-top: var(--space-sm);
+}
+.settings-toc-g p {
+  margin: 0;
+  padding: 0 var(--space-sm);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--label);
+}
+.settings-toc a.settings-toc-tech {
+  margin-top: var(--space-md);
+  font-size: 12px;
+  color: var(--label);
 }
 .settings-toc a:hover {
   background: var(--surface);
@@ -1156,12 +1191,28 @@ button.nav-a[data-active="true"] {
   gap: var(--space-sm);
 }
 .settings-list a {
-  display: block;
+  display: grid;
+  gap: 4px;
   padding: var(--space-md);
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
   text-decoration: none;
-  font-weight: 600;
+  height: 100%;
+  min-width: 0;
+}
+.settings-list a:hover {
+  background: var(--surface);
+}
+.settings-card-t {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.settings-sec-h {
+  font-size: 14px;
+  margin: var(--space-md) 0 var(--space-sm);
 }
 .kpal {
   display: grid;
@@ -1188,8 +1239,15 @@ button.nav-a[data-active="true"] {
   text-decoration: none;
 }
 .kpal-list a:hover,
-.kpal-list a:focus-visible {
+.kpal-list a:focus-visible,
+.kpal-list a[data-active="true"] {
   background: var(--surface);
+}
+.kpal-list a {
+  overflow-wrap: anywhere;
+}
+.kpal-keys {
+  margin: var(--space-sm) 0 0;
 }
 @media (max-width: 999px) {
   .top {
@@ -1259,4 +1317,28 @@ button.nav-a[data-active="true"] {
   .settings-toc a {
     white-space: nowrap;
   }
+}
+
+/* H14, H18: liên kết (hoặc nút) căng ra phủ cả dòng bảng; nút khác trong dòng đặt .row-above để vẫn bấm riêng được. */
+tr:has(.row-link) {
+  position: relative;
+  cursor: pointer;
+}
+.row-link {
+  color: inherit;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+}
+.row-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.row-above {
+  position: relative;
+  z-index: 1;
 }

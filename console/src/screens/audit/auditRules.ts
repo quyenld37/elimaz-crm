@@ -146,6 +146,17 @@ const ENTITY_TEXT: Readonly<Record<string, string>> = {
   "platform.file_preset": "Cỡ ảnh",
 };
 
+/** H19: mã loại mục của ô lọc "Loại mục", xếp theo nhãn; hai mã trùng nhãn kèm mã để phân biệt. */
+export const ENTITY_OPTIONS: readonly string[] = Object.keys(ENTITY_TEXT).sort((a, b) =>
+  (ENTITY_TEXT[a] ?? a).localeCompare(ENTITY_TEXT[b] ?? b, "vi"),
+);
+
+export function entityOptionText(code: string): string {
+  const label = ENTITY_TEXT[code] ?? code;
+  const dup = Object.values(ENTITY_TEXT).filter((l) => l === label).length > 1;
+  return dup ? `${label} (${code})` : label;
+}
+
 /** Thực thể toàn shop: mã thực thể là mã shop, không có nghĩa với người xem — chỉ hiện nhãn. */
 const SHOP_WIDE = new Set([
   "order.web_intake",
