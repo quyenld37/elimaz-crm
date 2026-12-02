@@ -111,3 +111,10 @@
     width: 30%;
   }
 }
+/* W7: dòng trạng thái một hàng, nút phụ "Tạo mã ngay" cuối hàng. */
+.bg .bg-run-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}

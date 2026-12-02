@@ -3,12 +3,12 @@
    Chỉ dùng biến có sẵn: không màu, cỡ chữ, bo góc mới. Gắn tiền tố .wlk để không đụng màn khác. */
 .wlk .ed {
   display: grid;
-  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr) minmax(0, 380px);
   gap: var(--space-lg);
   align-items: start;
   margin-bottom: var(--space-lg);
 }
-@media (max-width: 1199px) {
+@media (max-width: 1399px) {
   .wlk .ed {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -258,21 +258,4 @@
 .wlk .lk-items {
   margin: 0;
   padding-left: 20px;
-}
-.wlk .toast {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  background: var(--ink);
-  color: var(--paper);
-  border-radius: var(--r-box);
-  padding: 8px 8px 8px var(--space-md);
-  max-width: 520px;
-  box-shadow: var(--shadow);
-  flex-wrap: wrap;
-  margin-bottom: var(--space-md);
-  overflow-wrap: anywhere;
-}
-.wlk .toast .grow {
-  min-width: 160px;
 }

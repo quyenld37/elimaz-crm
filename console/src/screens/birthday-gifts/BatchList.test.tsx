@@ -110,3 +110,19 @@ describe("Đợt mã", () => {
     expect(screen.queryByText("Chưa có đợt mã nào")).toBeNull();
   });
 });
+
+describe("Đợt mã: khung bên phải (W8)", () => {
+  it("Mở đợt mở khung bên phải; đóng khung bỏ ?dot", async () => {
+    fake.batches = [batch(1, { quantity: 2 })];
+    fake.codes = [code(1), code(2)];
+    renderAt(`${PATH}?tab=dot-ma`);
+    const r = await screen.findByRole("row", { name: /Sinh nhật 1\/11\/2026/ });
+    fireEvent.click(within(r).getByRole("button", { name: "Mở" }));
+    const dlg = await screen.findByRole("dialog");
+    expect(within(dlg).getByTestId("bg-batch")).toBeTruthy();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Đóng" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+});

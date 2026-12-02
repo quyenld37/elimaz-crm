@@ -2,6 +2,7 @@
 // docs/mockups/m2/ma-giam-gia.html; nhóm menu "Khuyến mãi" theo khung docs/mockups/m2/khung.js.
 import type { ScreenRoute } from "../../app/loadScreens";
 import { CouponDetail } from "./CouponDetail";
+import { CreateBatchPage, CreateCouponPage } from "./CreatePages";
 import { CouponList } from "./CouponList";
 
 export const screens: readonly ScreenRoute[] = [
@@ -14,6 +15,25 @@ export const screens: readonly ScreenRoute[] = [
     order: 10,
     also: ["/ma-giam-gia/:id"],
     element: <CouponList />,
+  },
+  // W2 (ux-2911): Tạo mã, Tạo đợt mã là trang riêng, đứng trước ":id" để "tao" không bị đọc thành id.
+  {
+    path: "/ma-giam-gia/tao",
+    label: "Tạo mã giảm giá",
+    group: "Khuyến mãi",
+    permission: "promotion.manage",
+    hidden: true,
+    order: 800,
+    element: <CreateCouponPage />,
+  },
+  {
+    path: "/ma-giam-gia/tao-dot",
+    label: "Tạo đợt mã",
+    group: "Khuyến mãi",
+    permission: "promotion.manage",
+    hidden: true,
+    order: 801,
+    element: <CreateBatchPage />,
   },
   // Trang ẩn, order lớn: currentScreen lấy màn khớp đầu tiên theo order.
   {

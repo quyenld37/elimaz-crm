@@ -182,7 +182,7 @@ export function FlashSaleList() {
             loading: list.isFetchingNextPage,
           }}
         />
-        {rows.length > 0 && <p className="small muted">Mới nhất trước · tự cập nhật mỗi 20 giây</p>}
+        {rows.length > 0 && <p className="small muted">Mới nhất trước</p>}
       </>
     );
   }
@@ -190,10 +190,12 @@ export function FlashSaleList() {
   return (
     <div className="fs">
       <PageHeader crumbs={[{ label: "Khuyến mãi" }, { label: "Flash sale" }]} title="Flash sale" actions={create} />
-      <p className="sub">
-        Đợt bán giá rất thấp, số suất có hạn, mở đúng giờ trên website. Giờ nhập theo giờ Việt Nam. Bấm <b>Lên lịch</b>{" "}
-        là số suất được giữ riêng khỏi bán thường ngay (lên đơn, chat, website), không đợi tới giờ mở.
+      <p className="sub small muted">
+        Giá rất thấp, số suất có hạn, mở đúng giờ trên website · giờ nhập theo giờ Việt Nam · tự cập nhật mỗi 20 giây
       </p>
+      <Notice tone="info">
+        Bấm Lên lịch là số suất được giữ riêng khỏi bán thường ngay (lên đơn, chat, website), không đợi tới giờ mở.
+      </Notice>
       {perms.loaded && !canManage && (
         <Notice tone="info">Bạn chỉ có quyền xem flash sale (thiếu quyền "Quản lý flash sale").</Notice>
       )}

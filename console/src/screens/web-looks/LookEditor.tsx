@@ -16,7 +16,7 @@ import {
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { moveBanner } from "../web-banners/bannerRules";
-import { ConflictDialog, SaveBar, useReload } from "../web-banners/listEditor";
+import { ConflictDialog, SaveBar, changeSummary, useReload } from "../web-banners/listEditor";
 import { LookForm } from "./LookForm";
 import { LookList } from "./LookList";
 import { LookPreview } from "./LookPreview";
@@ -47,10 +47,26 @@ import {
   toRequest,
 } from "./lookRules";
 import "./web-looks.css";
-import { Button, Dialog } from "../../ui";
+import { Button, Dialog, toast, useUnsavedGuard } from "../../ui";
 
 const TEXT_READ_ONLY = 'Bạn chỉ có quyền xem nội dung website (thiếu quyền "Quản lý nội dung website").';
 const isConflict = (e: unknown) => e instanceof ApiError && e.code === "version_conflict";
+
+/** Tên tiếng Việt của từng trường bộ phối cho câu "đổi gì" khi rời trang (W14). */
+const CHANGE_FIELDS: Readonly<Record<string, string>> = {
+  onHome: "hiện trên trang chủ",
+  name: "tên dịp",
+  photoFileId: "ảnh người mẫu",
+  items: "sản phẩm và chấm",
+  title: "tiêu đề",
+  headline: "câu mở đầu",
+  story: "câu chuyện",
+  categoryIds: "danh mục",
+  modelHeightCm: "chiều cao người mẫu",
+  modelSize: "size",
+  startsAt: "giờ bắt đầu",
+  endsAt: "giờ kết thúc",
+};
 
 export function LookEditor() {
   const q = useLooks();
@@ -101,7 +117,6 @@ function Editor({ server }: { server: LookListData }) {
   const [conflict, setConflict] = useState(false);
   const [saved, setSaved] = useState(false);
   const [removing, setRemoving] = useState<Look | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
   const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
 
   // Số lần đặt lại bản đang sửa (lưu xong, Bỏ thay đổi, Tải bản mới): món về sau khi bản đã đặt lại thì bỏ.
@@ -124,6 +139,15 @@ function Editor({ server }: { server: LookListData }) {
   const dirty = !sameLooks(draft, base.looks);
   const saving = save.pending;
   const locked = !canManage || saving || reloading;
+  // W14: rời trang khi chưa lưu thì hỏi, kèm danh sách đổi gì (màn tự so với bản đã lưu).
+  const changes = dirty
+    ? changeSummary(base.looks, draft, {
+        unit: "Bộ",
+        norm: (l) => ({ ...toRequest([l])[0] }),
+        fields: CHANGE_FIELDS,
+      })
+    : { count: 0, detail: "" };
+  useUnsavedGuard(dirty, { count: changes.count, detail: changes.detail });
   // Món vừa chọn được thêm sau khi đọc xong chi tiết mẫu: lúc đó có thể đã bấm Lưu, nên kiểm khóa theo lần vẽ mới nhất.
   const lockedNow = useRef(locked);
   useEffect(() => {
@@ -158,7 +182,6 @@ function Editor({ server }: { server: LookListData }) {
   const thumbs = new Map(
     photos.flatMap((p): [string, string][] => (p.thumb === undefined ? [] : [[p.fileId, p.thumb]])),
   );
-  const savedIds = new Set(base.looks.map((l) => l.id));
   // Liên kết theo bản đã lưu (tên chưa lưu chưa có trên website; website tìm bộ theo khóa và chuyển tên cũ sang mới).
   const pathOf = (id: string) => baseStatuses.get(id)?.path;
   const blocked = blockReason(draft);
@@ -223,10 +246,10 @@ function Editor({ server }: { server: LookListData }) {
     if (path === undefined) return;
     navigator.clipboard.writeText(lookLink(path)).then(
       () => {
-        setToast(`Đã chép liên kết bộ phối: ${linkText(path)}`);
+        toast(`Đã chép liên kết bộ phối: ${linkText(path)}`);
       },
       () => {
-        setToast(`Trình duyệt không cho chép; liên kết: ${linkText(path)}`);
+        toast(`Trình duyệt không cho chép; liên kết: ${linkText(path)}`, { tone: "err" });
       },
     );
   };
@@ -254,7 +277,6 @@ function Editor({ server }: { server: LookListData }) {
             selected={selId}
             query={query}
             locked={locked}
-            saved={savedIds}
             onQuery={setQuery}
             onSelect={setSelected}
             onHome={(id) => {
@@ -263,7 +285,6 @@ function Editor({ server }: { server: LookListData }) {
             onMove={(i, dir) => {
               edit((xs) => moveBanner(xs, i, dir));
             }}
-            onCopy={copy}
           />
           {current !== undefined && (
             <div className="stack">
@@ -299,26 +320,26 @@ function Editor({ server }: { server: LookListData }) {
                 onRemove={() => {
                   setRemoving(current);
                 }}
-              />
-              <LookPreview
-                look={current}
-                n={idx + 1}
-                status={statuses.get(current.id)}
-                skip={dirty ? skipText(current, preview.data) : undefined}
-                names={allNames}
-                photo={photos.find((p) => p.fileId === current.photoFileId)?.large}
-                error={preview.error === null ? null : errorMessage(preview.error)}
+                canCopy={pathOf(current.id) !== undefined}
+                onCopy={() => {
+                  copy(current.id);
+                }}
               />
             </div>
           )}
+          {current !== undefined && (
+            <LookPreview
+              look={current}
+              n={idx + 1}
+              status={statuses.get(current.id)}
+              skip={dirty ? skipText(current, preview.data) : undefined}
+              names={allNames}
+              photo={photos.find((p) => p.fileId === current.photoFileId)?.large}
+              error={preview.error === null ? null : errorMessage(preview.error)}
+            />
+          )}
         </div>
       )}
-      {toast !== null && (
-        <div className="toast" role="status">
-          <span className="grow">{toast}</span>
-        </div>
-      )}
-
       <SaveBar
         visible={dirty || saving}
         error={saveError}

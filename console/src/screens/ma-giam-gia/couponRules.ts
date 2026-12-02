@@ -286,3 +286,25 @@ const BOM = String.fromCharCode(0xfeff);
 export function codesCsv(codes: readonly string[]): string {
   return `${BOM}Mã\r\n${codes.map((c) => `${c}\r\n`).join("")}`;
 }
+
+/** Dòng "Điều kiện" của khung "Khách sẽ thấy" (trang Tạo mã), đọc từ ô đang nhập, không gọi máy chủ. */
+export function draftCondition(d: TermsDraft): string {
+  const min = parseMoney(d.minSubtotal);
+  const per = parseCount(d.perCustomer);
+  const parts: string[] = [];
+  if (d.channels.length > 0) parts.push(`Chỉ ${d.channels.map(channelLabel).join(", ")}`);
+  if (min !== null && min > 0) parts.push(`Đơn từ ${formatMoney(min)}`);
+  if (parts.length === 0) parts.push("Mọi đơn");
+  if (typeof per === "number") parts.push(`${String(per)} lượt mỗi khách`);
+  return parts.join(" · ");
+}
+
+/** Dòng "Giảm" của khung "Khách sẽ thấy": "—" khi ô giảm chưa đúng. */
+export function draftDiscount(d: TermsDraft): string {
+  if (d.kind === "percent") {
+    const p = parsePercent(d.value);
+    return p === null ? "—" : `${d.value.trim()}%`;
+  }
+  const v = parseMoney(d.value);
+  return v === null || v < 1 ? "—" : formatMoney(v);
+}

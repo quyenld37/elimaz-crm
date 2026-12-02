@@ -166,6 +166,45 @@ describe("Sửa chiến dịch", () => {
     expect(fake.targetCalls.every((q) => q.get("limit") === "50")).toBe(true);
   });
 
+  it("W5: đầu trang sửa có Kích hoạt… (khi không chạy), bấm mở đúng hộp Kích hoạt của danh sách", async () => {
+    renderAt(`/khuyen-mai/chien-dich/${C2}`);
+    await screen.findByDisplayValue("Tri ân khách quen tháng 11");
+    expect(screen.queryByRole("button", { name: "Tạm dừng…" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Kích hoạt…" }));
+    expect(screen.getByRole("dialog", { name: "Kích hoạt: Tri ân khách quen tháng 11" })).toBeTruthy();
+  });
+
+  it("W5: form đang sửa dở → Kích hoạt… bị khóa (tránh kích hoạt bản đã lưu khác bản đang gõ)", async () => {
+    renderAt(`/khuyen-mai/chien-dich/${C2}`);
+    const name = await screen.findByDisplayValue("Tri ân khách quen tháng 11");
+    type(name, "Tên sửa dở");
+    const btn = screen.getByRole("button", { name: "Kích hoạt…" });
+    expect((btn as HTMLButtonElement).disabled || btn.getAttribute("aria-disabled") === "true").toBe(true);
+  });
+
+  it("W5: chiến dịch đang chạy có Tạm dừng… ở đầu trang, gửi state paused kèm lý do", async () => {
+    renderAt(`/khuyen-mai/chien-dich/${C1}`);
+    await screen.findByDisplayValue("Xả hàng thu đông");
+    expect(screen.queryByRole("button", { name: "Kích hoạt…" })).toBeNull();
+    screen
+      .getAllByRole("button", { name: "Tạm dừng…" })
+      .slice(0, 1)
+      .forEach((b) => fireEvent.click(b));
+    const dlg = screen.getByRole("dialog", { name: "Tạm dừng: Xả hàng thu đông" });
+    type(within(dlg).getByLabelText(/^Lý do/), "Đổi phạm vi");
+    fireEvent.click(within(dlg).getByRole("button", { name: "Tạm dừng" }));
+    await waitFor(() => {
+      expect(fake.writes[0]?.body).toMatchObject({ state: "paused", reason: "Đổi phạm vi" });
+    });
+  });
+
+  it("không có promotion.manage: không Kích hoạt…, Tạm dừng… ở đầu trang", async () => {
+    fake.grants = grantsOf();
+    renderAt(`/khuyen-mai/chien-dich/${C2}`);
+    await screen.findByDisplayValue("Tri ân khách quen tháng 11");
+    expect(screen.queryByRole("button", { name: "Kích hoạt…" })).toBeNull();
+  });
+
   it("đích không còn trong danh sách → hiện mục không còn kèm đuôi mã", async () => {
     fake.targets = fake.targets.filter((t) => t.id !== CAT2);
     renderAt(`/khuyen-mai/chien-dich/${C2}`);

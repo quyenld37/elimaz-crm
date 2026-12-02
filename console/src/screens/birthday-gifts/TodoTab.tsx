@@ -133,7 +133,7 @@ export function TodoTab(o: {
                   Chép tin
                 </Button>
                 <Button size="sm" variant="text" href={zaloLink(g.phone)} target="_blank">
-                  Mở Zalo
+                  Mở Zalo ↗
                 </Button>
                 {o.canManage && (
                   <Button

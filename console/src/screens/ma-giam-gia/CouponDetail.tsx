@@ -18,16 +18,22 @@ import {
   Notice,
   PageHeader,
   SaveBar,
+  StatTile,
+  StatTiles,
   StatusChip,
   TextField,
+  isVersionConflict,
+  useConflict,
   type DataColumn,
 } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
+import { copyCode } from "./copyCode";
 import { headers, reloadCoupons, useCoupon, usePerms, useRedemptions } from "./couponData";
 import { MAX_NAME, TEXT_NEED_NAME, discountRow, termFields } from "./CouponForm";
 import {
   STATE_CHIP,
   changedTerms,
+  remainingText,
   couponState,
   readTerms,
   termsOf,
@@ -38,7 +44,6 @@ import {
 import "../don/don.css";
 import "./ma-giam-gia.css";
 
-const TEXT_CONFLICT = "Người khác vừa sửa mã này, tải lại";
 const TEXT_CANT_CLEAR = "Mã đã đặt mức này, không bỏ trống được";
 
 type Errors = TermsErrors & { name?: string };
@@ -81,6 +86,7 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
   const toggle = useWriteAction((key, body: UpdateCouponRequest) =>
     unwrap(updateCoupon({ path: { couponId: c.id }, body, headers: headers(key) })),
   );
+  const conflictBox = useConflict();
   const readOnly = !canManage;
   const f = termFields({
     draft,
@@ -115,16 +121,29 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
       ...allowed,
     };
     const res = await save.run(body);
-    if (!res.ok) return;
+    if (!res.ok) {
+      void onConflict(res.error);
+      return;
+    }
     setEdited(false);
     onSaved(res.data.version);
     reloadCoupons(qc);
   };
 
+  /** W13: 409 version_conflict thành hộp conflict; chữ đang gõ giữ nguyên tới khi chọn "Tải bản mới rồi sửa lại". */
+  const onConflict = (err: unknown) =>
+    conflictBox.handle(err, {
+      what: "mã này",
+      onReload: () => {
+        reloadCoupons(qc);
+      },
+    });
+
   const setStatus = async (status: "active" | "disabled") => {
     const res = await toggle.run({ version: c.version, status });
     setAskOff(false);
     if (res.ok) reloadCoupons(qc);
+    else void onConflict(res.error);
   };
   const failed = save.error ?? toggle.error;
   const failedMsg = save.error !== null ? save.message : toggle.message;
@@ -227,16 +246,9 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
           Đã lưu.
         </p>
       )}
-      {failed !== null && (
+      {failed !== null && !isVersionConflict(failed) && (
         <div style={{ marginTop: 12 }}>
-          <RefusalBox
-            error={failed}
-            message={failedMsg}
-            conflictTitle={TEXT_CONFLICT}
-            onReload={() => {
-              reloadCoupons(qc);
-            }}
-          />
+          <RefusalBox error={failed} message={failedMsg} />
         </div>
       )}
       {askOff && (
@@ -348,6 +360,7 @@ export function CouponDetail() {
   const [savedVersion, setSavedVersion] = useState<number | null>(null);
   const c = coupon.data;
   const hasRedemption = (red.data?.pages[0]?.items.length ?? 0) > 0;
+  const releasedCount = red.data?.pages.flatMap((p) => p.items).filter((x) => x.status !== "active").length ?? 0;
   const chip = c === undefined ? undefined : STATE_CHIP[couponState(c, now)];
 
   return (
@@ -370,11 +383,42 @@ export function CouponDetail() {
       )}
       {c !== undefined && chip !== undefined && (
         <>
-          <PageHeader title={c.code} crumbs={[{ label: "Mã giảm giá", to: "/ma-giam-gia" }, { label: c.code }]} />
-          <div className="row-between" style={{ marginBottom: 12 }}>
+          <PageHeader
+            title={c.code}
+            crumbs={[{ label: "Mã giảm giá", to: "/ma-giam-gia" }, { label: c.code }]}
+            actions={
+              <Button
+                size="sm"
+                onClick={() => {
+                  copyCode(c.code);
+                }}
+                aria-label={`Chép mã ${c.code}`}
+              >
+                Chép mã
+              </Button>
+            }
+          />
+          <div className="row" style={{ marginBottom: 12 }}>
             <StatusChip tone={chip.tone}>{chip.label}</StatusChip>
             <span className="small muted">{usesLine(c)}</span>
           </div>
+          <StatTiles label="Tóm tắt mã">
+            <StatTile
+              label="Lượt đã dùng"
+              value={c.maxUses === undefined ? String(c.usedCount) : `${String(c.usedCount)} / ${String(c.maxUses)}`}
+            />
+            <StatTile label="Doanh số mang về" value={c.revenue === undefined ? "—" : formatMoney(c.revenue)} />
+            <StatTile
+              label="Còn"
+              value={remainingText(c, now)}
+              alert={couponState(c, now) === "active" && Date.parse(c.validTo) - now < 3_600_000}
+            />
+            <StatTile
+              label="Đã trả lượt (đơn hủy)"
+              value={red.data === undefined ? "…" : String(releasedCount)}
+              sub={red.hasNextPage ? "trong các lượt đã tải" : undefined}
+            />
+          </StatTiles>
           <div className="cols">
             {(red.isSuccess || red.isError || c.usedCount > 0) && perms.loaded ? (
               <EditCard

@@ -1,11 +1,11 @@
 // Tab "Cài đặt quà" của màn Quà sinh nhật (mockup trạng thái C): bật/tắt, mức giảm, đơn tối thiểu, gửi trước, dùng
 // trong, lưu ngày sinh trước ít nhất; lỗi dưới ô theo giới hạn của saveBirthdaySettings; xem trước câu khách thấy và
-// tin mẫu; lưu kèm version (409 version_conflict → tải lại bản mới, bỏ bản nháp).
+// tin mẫu; lưu kèm version (409 version_conflict → hộp useConflict, "Tải bản mới rồi sửa lại" bỏ bản nháp, W13).
 import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { saveBirthdaySettings, type BirthdaySettings, type SaveBirthdaySettingsRequest } from "../../api";
-import { Button } from "../../ui";
-import { ApiError, unwrap } from "../../app/errors";
+import { Button, isVersionConflict, useConflict } from "../../ui";
+import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
 import { ErrorBox } from "./BirthdayParts";
@@ -59,7 +59,7 @@ function Preview({ s }: { s: Pick<BirthdaySettings, "amount" | "minOrder" | "day
 function Form(o: { data: BirthdaySettings; canManage: boolean; onToast: (t: string | null) => void }) {
   const qc = useQueryClient();
   const [draft, setDraft] = useState<SettingsDraft | null>(null);
-  const [conflict, setConflict] = useState(false);
+  const conflictBox = useConflict();
   const save = useWriteAction((key: string, body: SaveBirthdaySettingsRequest) =>
     unwrap(saveBirthdaySettings({ body, headers: headers(key) })),
   );
@@ -76,18 +76,22 @@ function Form(o: { data: BirthdaySettings; canManage: boolean; onToast: (t: stri
   const onSave = () => {
     if (fields === null) return;
     o.onToast(null);
-    setConflict(false);
     void save.run({ ...fields, version: o.data.version }).then((r) => {
       if (r.ok) {
         qc.setQueryData(settingsKey, r.data);
         setDraft(null);
         o.onToast("Đã lưu cài đặt quà.");
         reloadBirthday(qc);
-      } else if (r.error instanceof ApiError && r.error.code === "version_conflict") {
+      } else {
+        if (!isVersionConflict(r.error)) return;
         save.reset();
-        setConflict(true);
-        setDraft(null);
-        reloadBirthday(qc);
+        void conflictBox.handle(r.error, {
+          what: "cài đặt quà này",
+          onReload: () => {
+            setDraft(null);
+            reloadBirthday(qc);
+          },
+        });
       }
     });
   };
@@ -163,12 +167,6 @@ function Form(o: { data: BirthdaySettings; canManage: boolean; onToast: (t: stri
       </section>
       <aside className="stack">
         <Preview s={fields ?? o.data} />
-        {conflict && (
-          <div className="box box-err stack-sm">
-            <b>Cài đặt vừa được người khác đổi.</b>
-            <p>Đã tải lại bản mới. Nhập lại thay đổi của bạn rồi lưu.</p>
-          </div>
-        )}
         {save.message !== null && <div className="box box-err">{save.message}</div>}
       </aside>
     </div>

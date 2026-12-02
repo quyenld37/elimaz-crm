@@ -85,11 +85,14 @@ function Frame({
 
 export function BannerPreview({
   banners,
+  first = 1,
   statuses,
   url,
   error,
 }: {
   banners: readonly HomeBanner[];
+  /** Số thứ tự (trong danh sách) của banner đầu tiên được xem trước; màn chỉ xem trước banner đang chọn. */
+  first?: number;
   statuses: ReadonlyMap<string, HomeBannerStatus>;
   url: ImageUrl;
   /** Câu lỗi của lần xem trước cuối (luật sai: 422), null khi không có. */
@@ -127,7 +130,7 @@ export function BannerPreview({
       {error !== null && <div className="box box-err">Chưa xem trước được: {error}</div>}
       {banners.length === 0 && <p className="small muted">Chưa có banner để xem trước.</p>}
       {banners.map((b, i) => (
-        <Frame key={b.id} b={b} n={i + 1} device={device} status={statuses.get(b.id)} url={url} />
+        <Frame key={b.id} b={b} n={first + i} device={device} status={statuses.get(b.id)} url={url} />
       ))}
     </section>
   );

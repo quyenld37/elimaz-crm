@@ -17,7 +17,7 @@ import {
   TITLE_MAX,
   type PhotoOpt,
 } from "./lookRules";
-import { Button } from "../../ui";
+import { ActionMenu, Button } from "../../ui";
 
 export interface LookFormProps {
   look: Look;
@@ -38,6 +38,9 @@ export interface LookFormProps {
   onRemoveProduct: (id: string) => void;
   onClone: () => void;
   onRemove: () => void;
+  /** Bộ đã lưu thì có liên kết để chép (W12); chưa lưu thì nút khóa. */
+  canCopy: boolean;
+  onCopy: () => void;
 }
 
 const optional = <span className="muted">(không bắt buộc)</span>;
@@ -196,12 +199,27 @@ export function LookForm(p: LookFormProps) {
           Bộ {p.n} · {name}
         </h2>
         <div className="row">
-          <Button variant="text" disabled={p.disabled || p.full} onClick={p.onClone}>
-            Nhân bản
+          <Button
+            variant="secondary"
+            size="sm"
+            title={p.canCopy ? undefined : "Lưu bộ phối trước khi chép liên kết"}
+            disabled={!p.canCopy}
+            onClick={p.onCopy}
+          >
+            Chép liên kết
           </Button>
-          <Button variant="danger" disabled={p.disabled} onClick={p.onRemove}>
-            Xóa
-          </Button>
+          <ActionMenu
+            label="Thao tác với bộ phối đang chọn"
+            disabled={p.disabled}
+            items={[
+              {
+                label: "Nhân bản",
+                onSelect: p.onClone,
+                ...(p.full ? { disabledReason: "Đã đủ 500 bộ" } : {}),
+              },
+              { label: "Xóa…", onSelect: p.onRemove, danger: true },
+            ]}
+          />
         </div>
       </div>
       <fieldset className="fs" disabled={p.disabled}>
