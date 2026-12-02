@@ -44,6 +44,10 @@ export const TEXT_CANCEL_WAIT = "Đang chờ hãng xác nhận hủy — hàng c
 const TEXT_PICKED_UP =
   "Hãng đã lấy hàng: không hủy được. Muốn dừng giao thì gọi hãng; khi hãng chuyển hoàn, đơn đi luồng hàng hoàn";
 
+/** Hãng nhắn nhóm (returnByMessage, như SPX): khách không lấy nữa thì đi đường "Khách hủy — yêu cầu hoàn". */
+const TEXT_PICKED_UP_BY_MESSAGE =
+  'Hãng đã lấy hàng: không hủy được. Khách không lấy nữa thì dùng "Khách hủy — yêu cầu hoàn".';
+
 type Open = "cancel" | "address" | "manual" | "correct" | "partial" | "cod" | "return" | null;
 
 export const TEXT_NO_CORRECT = 'Cần quyền "Sửa vận đơn" (Chủ, Quản lý)';
@@ -106,7 +110,7 @@ const reasonOf = (why: string | null): { disabledReason?: string } => (why === n
 /** Lý do mờ nút "Hủy / đổi hãng" (null: bấm được). */
 function cancelReason(s: Shipment, allowed: boolean): string | null {
   if (s.status === "cancel_requested") return "Đang chờ hãng trả lời yêu cầu hủy";
-  if (s.status !== "awaiting_pickup") return TEXT_PICKED_UP;
+  if (s.status !== "awaiting_pickup") return s.returnByMessage === true ? TEXT_PICKED_UP_BY_MESSAGE : TEXT_PICKED_UP;
   return allowed ? null : "Bạn không có quyền hủy vận đơn hay hủy đơn";
 }
 

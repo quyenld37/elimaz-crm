@@ -589,7 +589,8 @@ case "$1 $2" in
   "workflow run") [ "${FAKE_DISPATCH_FAIL:-0}" = 1 ] && { echo "HTTP 404" >&2; exit 1; }
     for a in "$@"; do case "$a" in --ref=*) echo "${a#--ref=}" > "$FAKE_LOG.ref";; esac; done
     prev=""; for a in "$@"; do [ "$prev" = --ref ] && echo "$a" > "$FAKE_LOG.ref"; prev=$a; done; exit 0 ;;
-  "run list") ref=$(cat "$FAKE_LOG.ref"); sha=$(git --git-dir="$FAKE_BARE" rev-parse "refs/heads/$ref")
+  "run list") if [ "${FAKE_LIST_FILTERED_EMPTY:-0}" = 1 ]; then case " $* " in *" --event "*|*" --branch "*) echo "[]"; exit 0 ;; esac; fi
+    ref=$(cat "$FAKE_LOG.ref"); sha=$(git --git-dir="$FAKE_BARE" rev-parse "refs/heads/$ref")
     echo "[{\"databaseId\":99,\"headSha\":\"0000000000000000000000000000000000000000\"},{\"databaseId\":42,\"headSha\":\"$sha\"}]" ;;
   "run watch") [ "${FAKE_RESULT:-success}" = success ] ;;
   "run cancel") exit 0 ;;
@@ -798,6 +799,19 @@ func TestRemoteTest_WatchRetriesUntilDone(t *testing.T) {
 	// Bỏ cuộc thì hủy run (không tốn phút trong lúc bên gọi lùi về chạy máy).
 	if log, _ := os.ReadFile(r.log); !strings.Contains(string(log), "gh run cancel 42") {
 		t.Errorf("bỏ cuộc phải hủy run 42:\n%s", log)
+	}
+}
+
+// 02–03/12: GitHub trả rỗng khi `gh run list` lọc --event/--branch dù run đã có; script phải tra theo headSha, không lọc.
+func TestRemoteTest_FindsRunWhenFilteredListEmpty(t *testing.T) {
+	r := newRemoteEnv(t)
+	base := git(t, r.dir, "rev-parse", "HEAD")
+	out, code := r.run(t, []string{"FAKE_LIST_FILTERED_EMPTY=1"}, "HEAD", base, r.pkgFile(t, "ALL\n"))
+	if code != 0 || !strings.Contains(out, "REMOTE-TEST XANH") {
+		t.Fatalf("run list có lọc trả rỗng, không lọc trả run: phải tìm ra run và báo xanh, có %d:\n%s", code, out)
+	}
+	if log, _ := os.ReadFile(r.log); strings.Contains(string(log), "--event") || strings.Contains(string(log), "--branch") {
+		t.Errorf("run list không được lọc --event/--branch:\n%s", log)
 	}
 }
 

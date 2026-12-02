@@ -127,7 +127,7 @@ describe("Cần xem", () => {
     item({
       anomalyId: "a3",
       orderCode: "DH0001150",
-      kind: "partial_delivery",
+      kind: "partial_reported",
       label: "Hãng báo khách chỉ nhận một phần.",
     }),
     item({ anomalyId: "a4", orderCode: "DH0001201", kind: "tracking_conflict", label: "Mã đã gắn với DH0001180." }),

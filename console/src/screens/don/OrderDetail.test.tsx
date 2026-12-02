@@ -4,7 +4,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { DialogHost } from "../../ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Shipment } from "../../api";
 import { onRealtimeChanged } from "../../app/queryClient";
+import { shipment } from "../shipping/shippingTestkit";
 import { orderSteps } from "./OrderDetail";
 import {
   CARE_ONLY,
@@ -443,6 +445,35 @@ describe("Chi tiết đơn — hủy", () => {
     await waitFor(() => {
       expect(fake.writes.at(-1)).toMatchObject({ body: { version: 3, reason: "customer_changed_mind" } });
     });
+  });
+});
+
+describe("Chi tiết đơn — yêu cầu hủy khi vận đơn SPX đang đi (Task 632, D22)", () => {
+  const SPX_TEXT =
+    'Hàng đã đi với SPX, SPX không hủy qua phần mềm. Đơn sẽ thành "Đang yêu cầu hủy" và vận đơn "Chờ hoàn": nhắn nhóm chung với SPX (nội dung tin có sẵn trên thẻ vận đơn) rồi bấm "Đã nhắn SPX". Kho nhận hàng hoàn thì đơn thành "Đã hoàn"; SPX vẫn giao thì đơn "Thành công" và việc vào Cần xem.';
+  const openCancel = async (s: Partial<Shipment>) => {
+    fake.orders.set(O1, order({ status: "confirmed", label: "shipping", currentShipmentId: R1 }));
+    fake.shipment = shipment({ id: R1, status: "shipping", ...s });
+    await open();
+    clickMore("Hủy đơn");
+    return screen.findByRole("dialog", { name: "Yêu cầu hủy DH0001235?" });
+  };
+
+  it("SPX đang đi (returnByMessage): đúng câu duyệt, không còn câu chung", async () => {
+    const dlg = await openCancel({ carrierKey: "spx", accountName: "SPX", returnByMessage: true });
+    await waitFor(() => {
+      expect(dlg.textContent).toContain(SPX_TEXT);
+    });
+    expect(dlg.textContent).not.toContain("hàng chưa trả về kho cho tới khi hãng xác nhận hủy");
+  });
+
+  it("hãng khác đang đi, hay SPX chưa lấy hàng: giữ câu cũ", async () => {
+    let dlg = await openCancel({ carrierKey: "vtp" });
+    expect(within(dlg).getByText(/hàng chưa trả về kho cho tới khi hãng xác nhận hủy/)).toBeTruthy();
+    expect(dlg.textContent).not.toContain("SPX không hủy qua phần mềm");
+    cleanup();
+    dlg = await openCancel({ carrierKey: "spx", returnByMessage: true, status: "awaiting_pickup" });
+    expect(within(dlg).getByText(/hàng chưa trả về kho cho tới khi hãng xác nhận hủy/)).toBeTruthy();
   });
 });
 

@@ -9,6 +9,12 @@ import { useWriteAction } from "../../app/idempotency";
 import { Button, Dialog, Notice, RadioGroup, Select, TextField } from "../../ui";
 import { CANCEL_REASON_TEXT, STAFF_CANCEL_REASONS, type StaffCancelReason } from "./labels";
 import { reloadOrder } from "./orderData";
+import { useCurrentShipment } from "../shipping/useShipment";
+
+/** Câu chủ shop duyệt 02/12 (mockup spx-cap-nhat D22): hãng nhắn nhóm (returnByMessage, SPX), hàng đã đi. */
+const TEXT_BY_MESSAGE =
+  'Hàng đã đi với SPX, SPX không hủy qua phần mềm. Đơn sẽ thành "Đang yêu cầu hủy" và vận đơn "Chờ hoàn": nhắn nhóm chung với SPX (nội dung tin có sẵn trên thẻ vận đơn) rồi bấm "Đã nhắn SPX". Kho nhận hàng hoàn thì đơn thành "Đã hoàn"; SPX vẫn giao thì đơn "Thành công" và việc vào Cần xem.';
+const IN_TRANSIT: readonly string[] = ["shipping", "delivery_failed"];
 
 interface CancelBody {
   id: string;
@@ -18,6 +24,8 @@ interface CancelBody {
 export function CancelDialog({ order, onClose }: { order: Order; onClose: () => void }) {
   const qc = useQueryClient();
   const shipped = order.currentShipmentId !== undefined;
+  const ship = useCurrentShipment(order.currentShipmentId);
+  const byMessage = shipped && ship.data?.returnByMessage === true && IN_TRANSIT.includes(ship.data.status);
   const [reason, setReason] = useState<StaffCancelReason>("customer_changed_mind");
   const [note, setNote] = useState("");
   const write = useWriteAction((key, b: CancelBody) =>
@@ -63,7 +71,8 @@ export function CancelDialog({ order, onClose }: { order: Order; onClose: () => 
         </>
       }
     >
-      {shipped && (
+      {byMessage && <Notice tone="info">{TEXT_BY_MESSAGE}</Notice>}
+      {shipped && !byMessage && (
         <Notice tone="info">
           Đơn đã gửi hãng. Đơn sẽ thành &quot;Đang yêu cầu hủy&quot;; hàng chưa trả về kho cho tới khi hãng xác nhận
           hủy. Hãng từ chối thì đơn quay lại &quot;Đã xác nhận&quot;.
