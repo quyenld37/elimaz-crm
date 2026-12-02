@@ -54,12 +54,25 @@
   display: grid;
   gap: 2px;
   justify-items: start;
+  min-width: 0;
+  max-width: 220px;
+}
+/* Mã đơn rất dài cắt "…" một dòng (bộ kiểm check-ui: bảng rộng 2.450px); đọc đủ ở khung xem nhanh. */
+.o-code > button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .o-cus {
   display: grid;
   gap: 0;
   min-width: 0;
   max-width: 260px;
+}
+.o-care {
+  display: block;
+  max-width: 180px;
 }
 .tbl tr.o-row {
   cursor: pointer;

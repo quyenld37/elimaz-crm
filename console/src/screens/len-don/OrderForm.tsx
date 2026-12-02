@@ -5,7 +5,7 @@
 // Chế độ sửa (prop edit, Task 85, HV23): cùng form điền sẵn từ đơn, khách cố định, phần ngoài editScope khóa kèm lý do;
 // gửi updateOrder với version đã đọc và chỉ trường đã đổi (buildUpdate). 409 version_conflict: giữ nguyên phần đang
 // gõ, câu báo và nút "Tải lại đơn" (bên gọi dựng lại form từ bản mới).
-import { Button, DataTable, Money } from "../../ui";
+import { ActionBar, Button, DataTable, Money } from "../../ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -589,361 +589,443 @@ export function OrderForm({
   }
 
   return (
-    <div className="ld cols" ref={rootRef}>
-      <div className="stack">
-        {eo === undefined ? (
-          <CustomerPicker value={customer} onChange={pickCustomer} inputRef={customerRef} />
-        ) : (
-          <section className="card" aria-labelledby={`${id}-kh`}>
-            <h2 id={`${id}-kh`}>Khách</h2>
-            <p className="bold clamp2">{eo.customer?.fullName ?? ""}</p>
-            <p className="small muted">{eo.customer?.code ?? ""} · Khách của đơn không đổi khi sửa.</p>
-          </section>
-        )}
-        <fieldset className="lock" disabled={!can("address")}>
-          <AddressFields
-            value={address}
-            onChange={setAddress}
-            customer={customer}
-            phoneIsCustomers={phoneIsCustomers}
-            onPhoneIsCustomers={setPhoneIsCustomers}
-            onUseCustomer={(c) => {
-              setCustomer({ kind: "existing", ...c });
-            }}
-          />
-          {addressFromMessage !== undefined && (
-            <p style={{ marginTop: 8 }}>
-              <Button
-                variant="text"
-                onClick={() => {
-                  setAddress({ ...address, line: addressFromMessage.text });
-                }}
-              >
-                {addressFromMessage.label}
-              </Button>
-            </p>
+    <>
+      <div className="ld cols" ref={rootRef}>
+        <div className="stack">
+          {eo === undefined ? (
+            <CustomerPicker value={customer} onChange={pickCustomer} inputRef={customerRef} />
+          ) : (
+            <section className="card" aria-labelledby={`${id}-kh`}>
+              <h2 id={`${id}-kh`}>Khách</h2>
+              <p className="bold clamp2">{eo.customer?.fullName ?? ""}</p>
+              <p className="small muted">{eo.customer?.code ?? ""} · Khách của đơn không đổi khi sửa.</p>
+            </section>
           )}
-          {!can("address") && <p className="reason">{TEXT_LOCKED}</p>}
-        </fieldset>
-        <fieldset className="lock" disabled={!can("lines")}>
-          <section className="card" aria-labelledby={`${id}-sp`}>
-            <div className="row-between">
-              <h2 id={`${id}-sp`}>Sản phẩm</h2>
-              <span className="small muted">
-                {lines.length === 0 ? "0 dòng" : `${String(lines.length)} dòng · ${String(itemCount)} món`}
-              </span>
-            </div>
-            <VariantPicker onPick={addLine} inputRef={productRef} canReadStock={canReadStock} />
-            {lines.length === 0 ? (
-              <div className="empty" style={{ marginTop: 12 }}>
-                <p className="muted">Chưa có sản phẩm. Gõ mã hoặc tên ở ô trên, hoặc quét barcode.</p>
+          <fieldset className="lock" disabled={!can("address")}>
+            <AddressFields
+              value={address}
+              onChange={setAddress}
+              customer={customer}
+              phoneIsCustomers={phoneIsCustomers}
+              onPhoneIsCustomers={setPhoneIsCustomers}
+              onUseCustomer={(c) => {
+                setCustomer({ kind: "existing", ...c });
+              }}
+            />
+            {addressFromMessage !== undefined && (
+              <p style={{ marginTop: 8 }}>
+                <Button
+                  variant="text"
+                  onClick={() => {
+                    setAddress({ ...address, line: addressFromMessage.text });
+                  }}
+                >
+                  {addressFromMessage.label}
+                </Button>
+              </p>
+            )}
+            {!can("address") && <p className="reason">{TEXT_LOCKED}</p>}
+          </fieldset>
+          <fieldset className="lock" disabled={!can("lines")}>
+            <section className="card" aria-labelledby={`${id}-sp`}>
+              <div className="row-between">
+                <h2 id={`${id}-sp`}>Sản phẩm</h2>
+                <span className="small muted">
+                  {lines.length === 0 ? "0 dòng" : `${String(lines.length)} dòng · ${String(itemCount)} món`}
+                </span>
               </div>
-            ) : (
-              // Lớp ltbl (len-don.css): nền đỏ của dòng lỗi tồn, cỡ ô nhập trên điện thoại.
-              <div className="ltbl">
-                <DataTable<{ l: (typeof lines)[number]; i: number }>
-                  caption="Dòng sản phẩm"
-                  rows={lines.map((l, i) => ({ l, i }))}
-                  rowKey={(r) => r.l.variantId}
-                  rowClass={(r) => (r.l.variantId === errVariant ? "is-err" : undefined)}
-                  columns={[
-                    {
-                      key: "sp",
-                      header: "Sản phẩm",
-                      cell: ({ l }) => {
-                        const isErr = l.variantId === errVariant;
-                        const avail = isErr
-                          ? errorMessage(err)
-                          : l.available === null
-                            ? null
-                            : `Có thể bán: ${String(l.available)}`;
-                        return (
-                          <span className="sp">
-                            <span className="code">{[l.sku, l.option].filter(Boolean).join(" · ")}</span>
-                            <span className="nm clamp2">{l.name}</span>
-                            {avail !== null && (
-                              <span
-                                className={
-                                  isErr || (l.available !== null && l.available <= 2) ? "avail is-low" : "avail"
-                                }
-                              >
-                                {avail}
-                              </span>
-                            )}
-                          </span>
-                        );
+              <VariantPicker onPick={addLine} inputRef={productRef} canReadStock={canReadStock} />
+              {lines.length === 0 ? (
+                <div className="empty" style={{ marginTop: 12 }}>
+                  <p className="muted">Chưa có sản phẩm. Gõ mã hoặc tên ở ô trên, hoặc quét barcode.</p>
+                </div>
+              ) : (
+                // Lớp ltbl (len-don.css): nền đỏ của dòng lỗi tồn, cỡ ô nhập trên điện thoại.
+                <div className="ltbl">
+                  <DataTable<{ l: (typeof lines)[number]; i: number }>
+                    caption="Dòng sản phẩm"
+                    rows={lines.map((l, i) => ({ l, i }))}
+                    rowKey={(r) => r.l.variantId}
+                    rowClass={(r) => (r.l.variantId === errVariant ? "is-err" : undefined)}
+                    columns={[
+                      {
+                        key: "sp",
+                        header: "Sản phẩm",
+                        cell: ({ l }) => {
+                          const isErr = l.variantId === errVariant;
+                          const avail = isErr
+                            ? errorMessage(err)
+                            : l.available === null
+                              ? null
+                              : `Có thể bán: ${String(l.available)}`;
+                          return (
+                            <span className="sp">
+                              <span className="code">{[l.sku, l.option].filter(Boolean).join(" · ")}</span>
+                              <span className="nm clamp2">{l.name}</span>
+                              {avail !== null && (
+                                <span
+                                  className={
+                                    isErr || (l.available !== null && l.available <= 2) ? "avail is-low" : "avail"
+                                  }
+                                >
+                                  {avail}
+                                </span>
+                              )}
+                            </span>
+                          );
+                        },
                       },
-                    },
-                    { key: "gia", header: "Đơn giá", align: "right", cell: ({ l }) => <Money amount={l.unitPrice} /> },
-                    {
-                      key: "sl",
-                      header: "Số lượng",
-                      cell: ({ l, i }) => {
-                        const q = qtys[i] ?? null;
-                        return (
-                          <span className="stepper">
-                            <button
-                              type="button"
-                              className="ibtn"
-                              aria-label={`Bớt 1 ${l.sku}`}
-                              disabled={q === null || q <= 1}
-                              onClick={() => {
-                                setLine(i, { qty: String((q ?? 2) - 1) });
-                              }}
-                            >
-                              −
-                            </button>
+                      {
+                        key: "gia",
+                        header: "Đơn giá",
+                        align: "right",
+                        cell: ({ l }) => <Money amount={l.unitPrice} />,
+                      },
+                      {
+                        key: "sl",
+                        header: "Số lượng",
+                        cell: ({ l, i }) => {
+                          const q = qtys[i] ?? null;
+                          return (
+                            <span className="stepper">
+                              <button
+                                type="button"
+                                className="ibtn"
+                                aria-label={`Bớt 1 ${l.sku}`}
+                                disabled={q === null || q <= 1}
+                                onClick={() => {
+                                  setLine(i, { qty: String((q ?? 2) - 1) });
+                                }}
+                              >
+                                −
+                              </button>
+                              <input
+                                className={q === null ? "input is-err" : "input"}
+                                inputMode="numeric"
+                                autoComplete="off"
+                                aria-label={`Số lượng ${l.sku}`}
+                                aria-invalid={q === null}
+                                value={l.qty}
+                                onChange={(e) => {
+                                  setLine(i, { qty: e.target.value });
+                                }}
+                                onKeyDown={onNumberKey}
+                              />
+                              <button
+                                type="button"
+                                className="ibtn"
+                                aria-label={`Thêm 1 ${l.sku}`}
+                                disabled={q === null || q >= MAX_QTY}
+                                onClick={() => {
+                                  setLine(i, { qty: String((q ?? 0) + 1) });
+                                }}
+                              >
+                                +
+                              </button>
+                            </span>
+                          );
+                        },
+                      },
+                      {
+                        key: "giam",
+                        header: "Giảm dòng",
+                        cell: ({ l, i }) => {
+                          const d = lineDiscounts[i] ?? null;
+                          return (
                             <input
-                              className={q === null ? "input is-err" : "input"}
+                              className={d === null ? "input num is-err" : "input num"}
                               inputMode="numeric"
                               autoComplete="off"
-                              aria-label={`Số lượng ${l.sku}`}
-                              aria-invalid={q === null}
-                              value={l.qty}
+                              placeholder="0"
+                              aria-label={`Giảm dòng ${l.sku} (đồng)`}
+                              aria-invalid={d === null}
+                              disabled={!can("discounts")}
+                              value={l.discount}
                               onChange={(e) => {
-                                setLine(i, { qty: e.target.value });
+                                setLine(i, { discount: e.target.value });
+                              }}
+                              onBlur={() => {
+                                if (d !== null && d > 0) setLine(i, { discount: moneyInput(d) });
                               }}
                               onKeyDown={onNumberKey}
                             />
-                            <button
-                              type="button"
-                              className="ibtn"
-                              aria-label={`Thêm 1 ${l.sku}`}
-                              disabled={q === null || q >= MAX_QTY}
-                              onClick={() => {
-                                setLine(i, { qty: String((q ?? 0) + 1) });
-                              }}
-                            >
-                              +
-                            </button>
-                          </span>
-                        );
+                          );
+                        },
                       },
-                    },
-                    {
-                      key: "giam",
-                      header: "Giảm dòng",
-                      cell: ({ l, i }) => {
-                        const d = lineDiscounts[i] ?? null;
-                        return (
-                          <input
-                            className={d === null ? "input num is-err" : "input num"}
-                            inputMode="numeric"
-                            autoComplete="off"
-                            placeholder="0"
-                            aria-label={`Giảm dòng ${l.sku} (đồng)`}
-                            aria-invalid={d === null}
-                            disabled={!can("discounts")}
-                            value={l.discount}
-                            onChange={(e) => {
-                              setLine(i, { discount: e.target.value });
+                      {
+                        key: "tt",
+                        header: "Thành tiền",
+                        align: "right",
+                        cell: ({ i }) => {
+                          const lt = totals?.lines[i];
+                          return lt === undefined ? "—" : <Money amount={lt.base} />;
+                        },
+                      },
+                      {
+                        key: "x",
+                        header: <span className="sr-only">Bỏ dòng</span>,
+                        cell: ({ l, i }) => (
+                          <button
+                            type="button"
+                            className="ibtn"
+                            aria-label={`Bỏ dòng ${l.sku}`}
+                            onClick={() => {
+                              setLines((ls) => ls.filter((_, j) => j !== i));
                             }}
-                            onBlur={() => {
-                              if (d !== null && d > 0) setLine(i, { discount: moneyInput(d) });
-                            }}
-                            onKeyDown={onNumberKey}
-                          />
-                        );
+                          >
+                            ×
+                          </button>
+                        ),
                       },
-                    },
-                    {
-                      key: "tt",
-                      header: "Thành tiền",
-                      align: "right",
-                      cell: ({ i }) => {
-                        const lt = totals?.lines[i];
-                        return lt === undefined ? "—" : <Money amount={lt.base} />;
-                      },
-                    },
-                    {
-                      key: "x",
-                      header: <span className="sr-only">Bỏ dòng</span>,
-                      cell: ({ l, i }) => (
-                        <button
-                          type="button"
-                          className="ibtn"
-                          aria-label={`Bỏ dòng ${l.sku}`}
-                          onClick={() => {
-                            setLines((ls) => ls.filter((_, j) => j !== i));
-                          }}
-                        >
-                          ×
-                        </button>
-                      ),
-                    },
-                  ]}
+                    ]}
+                  />
+                </div>
+              )}
+              <p className="hint" style={{ marginTop: 8 }}>
+                {eo === undefined
+                  ? 'Đơn giá lấy giá bán hiện hành, không sửa tay; muốn bớt thì giảm dòng. "Có thể bán" của kho mặc định, đỏ khi còn 1–2. Enter trong ô số lượng chỉ sang ô kế tiếp, không gửi đơn.'
+                  : "Dòng đang có giữ giá lúc đặt; dòng thêm mới lấy giá bán hiện hành. Enter trong ô số lượng chỉ sang ô kế tiếp."}
+              </p>
+              {!can("lines") && <p className="reason">{TEXT_LOCKED}</p>}
+            </section>
+          </fieldset>
+        </div>
+
+        <div className="stack">
+          <fieldset className="lock" disabled={!can("discounts") && !can("shipping") && !can("coupon")}>
+            <TotalsPanel
+              totals={totals}
+              itemCount={itemCount}
+              orderDiscount={orderDiscount}
+              onOrderDiscount={setOrderDiscount}
+              orderDiscountInvalid={orderDiscountN === null}
+              shippingFee={ship}
+              onShippingFee={setShip}
+              shippingFeeInvalid={shipN === null}
+              onEnter={focusNext}
+              error={inputsOk ? after.error : null}
+              couponRecalc={couponRecalc ? couponCode : null}
+              coupon={
+                <CouponField
+                  text={couponText}
+                  onText={(s) => {
+                    setCouponText(s);
+                    setDismissedErr(couponRejected);
+                  }}
+                  onCommit={() => {
+                    setCouponCode(couponText.trim().toUpperCase());
+                  }}
+                  onClear={() => {
+                    setCouponText("");
+                    setCouponCode("");
+                    setDismissedErr(couponRejected);
+                  }}
+                  check={coupon.check}
+                  failed={coupon.failed}
+                  rejectedReason={rejectedReason}
                 />
-              </div>
-            )}
-            <p className="hint" style={{ marginTop: 8 }}>
-              {eo === undefined
-                ? 'Đơn giá lấy giá bán hiện hành, không sửa tay; muốn bớt thì giảm dòng. "Có thể bán" của kho mặc định, đỏ khi còn 1–2. Enter trong ô số lượng chỉ sang ô kế tiếp, không gửi đơn.'
-                : "Dòng đang có giữ giá lúc đặt; dòng thêm mới lấy giá bán hiện hành. Enter trong ô số lượng chỉ sang ô kế tiếp."}
-            </p>
-            {!can("lines") && <p className="reason">{TEXT_LOCKED}</p>}
+              }
+            />
+          </fieldset>
+          <section className="card" aria-labelledby={`${id}-tt`}>
+            <h2 id={`${id}-tt`}>Thông tin đơn</h2>
+            <div className="stack">
+              <label className="field">
+                <span>Nguồn đơn *</span>
+                <span className="select-wrap">
+                  <select
+                    disabled={!can("trafficSource")}
+                    value={trafficSourceId}
+                    onChange={(e) => {
+                      setSourceId(e.target.value);
+                    }}
+                  >
+                    {eo !== undefined && trafficSourceId === "" && <option value="">Chưa có</option>}
+                    {activeSources.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </span>
+              </label>
+              <label className="field">
+                <span>Ghi chú cho hãng vận chuyển</span>
+                <textarea
+                  className="input"
+                  style={{ minHeight: 72 }}
+                  maxLength={500}
+                  placeholder="VD: Cho khách xem hàng, gọi trước khi giao"
+                  disabled={!can("carrierNote")}
+                  value={carrierNote}
+                  onChange={(e) => {
+                    setCarrierNote(e.target.value);
+                  }}
+                />
+                <span className="hint">
+                  {eo === undefined
+                    ? "In lên phiếu gửi hãng. Ghi chú nội bộ viết ở trang đơn sau khi lưu."
+                    : "In lên phiếu gửi hãng. Ghi chú nội bộ thêm ở trang đơn."}
+                </span>
+              </label>
+            </div>
           </section>
-        </fieldset>
+
+          {dupItems.length > 0 && (
+            <div className="box box-soft">
+              <b>Có thể trùng đơn.</b> {customerId === null ? "SĐT này" : "Khách này"} có {dupItems.length} đơn
+              {settings.data === undefined
+                ? " gần đây"
+                : ` trong ${percent.format(settings.data.duplicateWindowMinutes / 60)} giờ qua`}{" "}
+              có cùng sản phẩm:{" "}
+              {dupItems.map((o, i) => (
+                <span key={o.id}>
+                  {i > 0 && ", "}
+                  <Link className="cell-a" to={`/don/${o.id}`}>
+                    {o.code}
+                  </Link>{" "}
+                  ({shortTime(o.createdAt)}, <span className="money">{formatMoney(o.grandTotal)}</span>)
+                </span>
+              ))}
+              . Vẫn lưu được; đơn sẽ có dấu "Nghi trùng".
+            </div>
+          )}
+          {overThreshold && (
+            <div className="box box-soft">
+              <b>{`Giảm tay ${bpText(manualBP)} tạm tính, vượt mức ${bpText(thresholdBP)}.`}</b> Lưu được, nhưng đơn sẽ
+              "Chờ duyệt giảm giá" và chưa xác nhận cho tới khi Chủ hoặc Quản lý duyệt. Mã giảm giá không tính vào mức
+              này.
+            </div>
+          )}
+          {alert}
+          {created !== null && (
+            <div className="box box-ok">
+              <b className="ok-text">{`Đã tạo đơn ${created.code}.`}</b>{" "}
+              <span>
+                {created.pendingReason === undefined
+                  ? (STATUS_TEXT[created.status] ?? "")
+                  : PENDING_TEXT[created.pendingReason]}
+              </span>{" "}
+              {(created.warnings ?? []).map((w) => {
+                const t = warningText(w);
+                return t === null ? null : <span key={`${w.code}-${w.refId ?? ""}`}>{t} </span>;
+              })}
+              <Link className="cell-a" to={`/don/${created.id}`}>
+                Mở đơn
+              </Link>
+              {(created.warnings ?? []).some((w) => w.code === "possible_duplicate") && (
+                <>
+                  {" · "}
+                  <Link className="cell-a" to="/don/trung">
+                    Xem đơn trùng
+                  </Link>
+                </>
+              )}
+            </div>
+          )}
+
+          {eo !== undefined ? (
+            <div className="card stack-sm">
+              {busy && attempt > 1 ? (
+                <p className="reason">Mạng chập chờn. Đang gửi lại đúng thay đổi này, không lưu hai lần.</p>
+              ) : (
+                editBlock !== null && <p className="reason">{editBlock}</p>
+              )}
+              <p className="hint">
+                Ctrl + S hoặc Ctrl + Enter: lưu thay đổi. Giảm tay vượt mức duyệt thì đơn mới, đơn nháp chuyển "Chờ
+                duyệt giảm giá"; đơn đã xác nhận phải nhờ người có quyền duyệt.
+              </p>
+            </div>
+          ) : (
+            <div className="card stack-sm">
+              {busy && attempt > 1 ? (
+                <p className="reason">
+                  Mạng chập chờn. Đang gửi lại đúng đơn này; dù bấm lại cũng không tạo đơn thứ hai.
+                </p>
+              ) : (
+                (blockDraft ?? blockConfirm) !== null && <p className="reason">{blockDraft ?? blockConfirm}</p>
+              )}
+              <p className="hint">
+                {`Lưu và xác nhận: giữ hàng, đơn "Đã xác nhận". Lưu (mới): giữ hàng, chờ xác nhận sau. Lưu nháp: giữ hàng ${
+                  settings.data === undefined
+                    ? "tới khi hết hạn nháp"
+                    : `${percent.format(settings.data.draftTtlMinutes / 60)} giờ`
+                } khi còn thiếu địa chỉ; quá hạn tự hủy và nhả hàng.`}
+              </p>
+            </div>
+          )}
+          <div className="card keys-desk">
+            <h2>Phím tắt</h2>
+            <div className="keys" style={{ marginTop: 12 }}>
+              <span>
+                <span className="kbd">F2</span>
+              </span>
+              <span>Tìm khách</span>
+              <span>
+                <span className="kbd">F3</span>
+              </span>
+              <span>Thêm dòng (ô tìm sản phẩm)</span>
+              <span>
+                <span className="kbd">Tab</span>
+              </span>
+              <span>Sang ô kế tiếp; Shift + Tab lùi lại</span>
+              <span>
+                <span className="kbd">Enter</span>
+              </span>
+              <span>Chọn gợi ý đang sáng; trong ô số chỉ sang ô kế</span>
+              <span>
+                <span className="kbd">Ctrl</span> <span className="kbd">S</span>
+              </span>
+              <span>Lưu (mới)</span>
+              <span>
+                <span className="kbd">Ctrl</span> <span className="kbd">Enter</span>
+              </span>
+              <span>Lưu và xác nhận</span>
+              <span>
+                <span className="kbd">Esc</span>
+              </span>
+              <span>Đóng danh sách gợi ý</span>
+            </div>
+            <p className="hint" style={{ marginTop: 8 }}>
+              Trên Mac: ⌘ thay Ctrl. Không phím nào gửi đơn ngoài hai phím lưu.
+            </p>
+          </div>
+        </div>
       </div>
 
-      <div className="stack">
-        <fieldset className="lock" disabled={!can("discounts") && !can("shipping") && !can("coupon")}>
-          <TotalsPanel
-            totals={totals}
-            itemCount={itemCount}
-            orderDiscount={orderDiscount}
-            onOrderDiscount={setOrderDiscount}
-            orderDiscountInvalid={orderDiscountN === null}
-            shippingFee={ship}
-            onShippingFee={setShip}
-            shippingFeeInvalid={shipN === null}
-            onEnter={focusNext}
-            error={inputsOk ? after.error : null}
-            couponRecalc={couponRecalc ? couponCode : null}
-            coupon={
-              <CouponField
-                text={couponText}
-                onText={(s) => {
-                  setCouponText(s);
-                  setDismissedErr(couponRejected);
-                }}
-                onCommit={() => {
-                  setCouponCode(couponText.trim().toUpperCase());
-                }}
-                onClear={() => {
-                  setCouponText("");
-                  setCouponCode("");
-                  setDismissedErr(couponRejected);
-                }}
-                check={coupon.check}
-                failed={coupon.failed}
-                rejectedReason={rejectedReason}
-              />
-            }
-          />
-        </fieldset>
-        <section className="card" aria-labelledby={`${id}-tt`}>
-          <h2 id={`${id}-tt`}>Thông tin đơn</h2>
-          <div className="stack">
-            <label className="field">
-              <span>Nguồn đơn *</span>
-              <span className="select-wrap">
-                <select
-                  disabled={!can("trafficSource")}
-                  value={trafficSourceId}
-                  onChange={(e) => {
-                    setSourceId(e.target.value);
-                  }}
-                >
-                  {eo !== undefined && trafficSourceId === "" && <option value="">Chưa có</option>}
-                  {activeSources.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </span>
-            </label>
-            <label className="field">
-              <span>Ghi chú cho hãng vận chuyển</span>
-              <textarea
-                className="input"
-                style={{ minHeight: 72 }}
-                maxLength={500}
-                disabled={!can("carrierNote")}
-                value={carrierNote}
-                onChange={(e) => {
-                  setCarrierNote(e.target.value);
-                }}
-              />
-              <span className="hint">
-                {eo === undefined
-                  ? "In lên phiếu gửi hãng. Ghi chú nội bộ viết ở trang đơn sau khi lưu."
-                  : "In lên phiếu gửi hãng. Ghi chú nội bộ thêm ở trang đơn."}
-              </span>
-            </label>
-          </div>
-        </section>
-
-        {dupItems.length > 0 && (
-          <div className="box box-soft">
-            <b>Có thể trùng đơn.</b> {customerId === null ? "SĐT này" : "Khách này"} có {dupItems.length} đơn
-            {settings.data === undefined
-              ? " gần đây"
-              : ` trong ${percent.format(settings.data.duplicateWindowMinutes / 60)} giờ qua`}{" "}
-            có cùng sản phẩm:{" "}
-            {dupItems.map((o, i) => (
-              <span key={o.id}>
-                {i > 0 && ", "}
-                <Link className="cell-a" to={`/don/${o.id}`}>
-                  {o.code}
-                </Link>{" "}
-                ({shortTime(o.createdAt)}, <span className="money">{formatMoney(o.grandTotal)}</span>)
-              </span>
-            ))}
-            . Vẫn lưu được; đơn sẽ có dấu "Nghi trùng".
-          </div>
-        )}
-        {overThreshold && (
-          <div className="box box-soft">
-            <b>{`Giảm tay ${bpText(manualBP)} tạm tính, vượt mức ${bpText(thresholdBP)}.`}</b> Lưu được, nhưng đơn sẽ
-            "Chờ duyệt giảm giá" và chưa xác nhận cho tới khi Chủ hoặc Quản lý duyệt. Mã giảm giá không tính vào mức
-            này.
-          </div>
-        )}
-        {alert}
-        {created !== null && (
-          <div className="box box-ok">
-            <b className="ok-text">{`Đã tạo đơn ${created.code}.`}</b>{" "}
-            <span>
-              {created.pendingReason === undefined
-                ? (STATUS_TEXT[created.status] ?? "")
-                : PENDING_TEXT[created.pendingReason]}
-            </span>{" "}
-            {(created.warnings ?? []).map((w) => {
-              const t = warningText(w);
-              return t === null ? null : <span key={`${w.code}-${w.refId ?? ""}`}>{t} </span>;
-            })}
-            <Link className="cell-a" to={`/don/${created.id}`}>
-              Mở đơn
-            </Link>
-            {(created.warnings ?? []).some((w) => w.code === "possible_duplicate") && (
-              <>
-                {" · "}
-                <Link className="cell-a" to="/don/trung">
-                  Xem đơn trùng
-                </Link>
-              </>
-            )}
-          </div>
-        )}
-
+      <ActionBar
+        note={`Thu hộ (COD) ${totals === null ? "—" : formatMoney(totals.grandTotal)} · ${String(itemCount)} món`}
+      >
         {eo !== undefined ? (
-          <div className="card stack-sm">
+          <Button
+            variant="primary"
+            disabled={busy || editBlock !== null}
+            onClick={() => {
+              save("new");
+            }}
+          >
+            {btnText("new", confirmAfter ? "Lưu và xác nhận" : "Lưu thay đổi")}
+          </Button>
+        ) : (
+          <>
             <Button
-              variant="primary"
-
-              disabled={busy || editBlock !== null}
+              disabled={busy || blockDraft !== null}
+              onClick={() => {
+                save("draft");
+              }}
+            >
+              {btnText("draft", "Lưu nháp")}
+            </Button>
+            <Button
+              disabled={busy || block("new") !== null}
               onClick={() => {
                 save("new");
               }}
             >
-              {btnText("new", confirmAfter ? "Lưu và xác nhận" : "Lưu thay đổi")}
+              {btnText("new", "Lưu (mới)")}
             </Button>
-            {busy && attempt > 1 ? (
-              <p className="reason">Mạng chập chờn. Đang gửi lại đúng thay đổi này, không lưu hai lần.</p>
-            ) : (
-              editBlock !== null && <p className="reason">{editBlock}</p>
-            )}
-            <p className="hint">
-              Ctrl + S hoặc Ctrl + Enter: lưu thay đổi. Giảm tay vượt mức duyệt thì đơn mới, đơn nháp chuyển "Chờ duyệt
-              giảm giá"; đơn đã xác nhận phải nhờ người có quyền duyệt.
-            </p>
-          </div>
-        ) : (
-          <div className="card stack-sm">
             <Button
               variant="primary"
-
               disabled={busy || blockConfirm !== null}
               onClick={() => {
                 save("confirmed");
@@ -951,77 +1033,9 @@ export function OrderForm({
             >
               {btnText("confirmed", "Lưu và xác nhận")}
             </Button>
-            <div className="row">
-              <Button
-                disabled={busy || block("new") !== null}
-                onClick={() => {
-                  save("new");
-                }}
-              >
-                {btnText("new", "Lưu (mới)")}
-              </Button>
-              <Button
-                disabled={busy || blockDraft !== null}
-                onClick={() => {
-                  save("draft");
-                }}
-              >
-                {btnText("draft", "Lưu nháp")}
-              </Button>
-            </div>
-            {busy && attempt > 1 ? (
-              <p className="reason">
-                Mạng chập chờn. Đang gửi lại đúng đơn này; dù bấm lại cũng không tạo đơn thứ hai.
-              </p>
-            ) : (
-              (blockDraft ?? blockConfirm) !== null && <p className="reason">{blockDraft ?? blockConfirm}</p>
-            )}
-            <p className="hint">
-              {`Lưu và xác nhận: giữ hàng, đơn "Đã xác nhận". Lưu (mới): giữ hàng, chờ xác nhận sau. Lưu nháp: giữ hàng ${
-                settings.data === undefined
-                  ? "tới khi hết hạn nháp"
-                  : `${percent.format(settings.data.draftTtlMinutes / 60)} giờ`
-              } khi còn thiếu địa chỉ; quá hạn tự hủy và nhả hàng.`}
-            </p>
-          </div>
+          </>
         )}
-        <div className="card keys-desk">
-          <h2>Phím tắt</h2>
-          <div className="keys" style={{ marginTop: 12 }}>
-            <span>
-              <span className="kbd">F2</span>
-            </span>
-            <span>Tìm khách</span>
-            <span>
-              <span className="kbd">F3</span>
-            </span>
-            <span>Thêm dòng (ô tìm sản phẩm)</span>
-            <span>
-              <span className="kbd">Tab</span>
-            </span>
-            <span>Sang ô kế tiếp; Shift + Tab lùi lại</span>
-            <span>
-              <span className="kbd">Enter</span>
-            </span>
-            <span>Chọn gợi ý đang sáng; trong ô số chỉ sang ô kế</span>
-            <span>
-              <span className="kbd">Ctrl</span> <span className="kbd">S</span>
-            </span>
-            <span>Lưu (mới)</span>
-            <span>
-              <span className="kbd">Ctrl</span> <span className="kbd">Enter</span>
-            </span>
-            <span>Lưu và xác nhận</span>
-            <span>
-              <span className="kbd">Esc</span>
-            </span>
-            <span>Đóng danh sách gợi ý</span>
-          </div>
-          <p className="hint" style={{ marginTop: 8 }}>
-            Trên Mac: ⌘ thay Ctrl. Không phím nào gửi đơn ngoài hai phím lưu.
-          </p>
-        </div>
-      </div>
-    </div>
+      </ActionBar>
+    </>
   );
 }

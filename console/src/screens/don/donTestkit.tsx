@@ -9,8 +9,10 @@ import type {
   Me,
   Order,
   OrderCounts,
+  OrderGroup,
   OrderDuplicate,
   OrderItem,
+  OrderLabel,
   OrderListItem,
   Payment,
   RefundObligation,
@@ -22,6 +24,22 @@ import type {
 } from "../../api";
 import { LABEL_ORDER } from "./labels";
 import { screens } from "./route";
+
+// Bảng nhóm của MÁY CHỦ (orderview.Groups(), Task 635) cho máy chủ giả: màn không giữ bảng này, chỉ test mới cần.
+const FAKE_GROUPS: { group: OrderGroup; labels: OrderLabel[] }[] = [
+  { group: "confirm", labels: ["draft", "new", "awaiting_discount_approval", "awaiting_customer", "out_of_stock"] },
+  { group: "pack", labels: ["confirmed", "packing", "packed", "sending"] },
+  { group: "ship", labels: ["awaiting_pickup", "shipping", "delivery_failed"] },
+  { group: "done", labels: ["delivered"] },
+  { group: "returns", labels: ["returning", "returned"] },
+  { group: "cancel", labels: ["cancel_requested", "cancelled"] },
+];
+const FAKE_ATTENTION: ReadonlySet<OrderLabel> = new Set([
+  "awaiting_discount_approval",
+  "out_of_stock",
+  "delivery_failed",
+  "cancel_requested",
+]);
 
 export const O1 = "0195f3b2-0000-7000-8000-00000000d001";
 export const O2 = "0195f3b2-0000-7000-8000-00000000d002";
@@ -288,10 +306,24 @@ export function installFake(): Fake {
         if (fake.counts !== undefined) return json(fake.counts);
         const by = new Map<string, number>();
         for (const o of fake.list) by.set(o.label, (by.get(o.label) ?? 0) + 1);
+        const cancelled = new Map<string, number>();
+        for (const o of fake.list) {
+          if (o.cancelKind !== undefined) cancelled.set(o.cancelKind, (cancelled.get(o.cancelKind) ?? 0) + 1);
+        }
         return json({
           labels: LABEL_ORDER.map((label) => ({ label, count: by.get(label) ?? 0 })),
+          groups: FAKE_GROUPS.map(({ group, labels }) => ({
+            group,
+            labels,
+            count: labels.reduce((n, l) => n + (by.get(l) ?? 0), 0),
+            attention: labels.filter((l) => FAKE_ATTENTION.has(l)).reduce((n, l) => n + (by.get(l) ?? 0), 0),
+          })),
+          cancelKinds: (["customer", "out_of_stock", "system", "carrier"] as const).map((kind) => ({
+            kind,
+            count: cancelled.get(kind) ?? 0,
+          })),
           total: fake.list.length,
-        });
+        } satisfies OrderCounts);
       }
       if (p === "/api/v1/orders") {
         fake.listCalls.push(q);

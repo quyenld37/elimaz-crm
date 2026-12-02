@@ -3,7 +3,14 @@
 // Xác nhận / Giao cho; máy chủ vẫn kiểm từng đơn. HV15: bấm mã đơn mở khung bên phải. Báo hiệu order.changed của đơn X:
 // đơn X đang hiện thì chỉ đọc lại đúng dòng đó (tìm theo mã) và tô nền 5 giây; đơn X chưa hiện thì đọc đơn X, nhãn khớp
 // bộ lọc mới tải lại trang đầu. Cả trang và số đếm tự tải lại mỗi 20 giây (lưới an toàn khi mất báo hiệu) và khi nối lại.
-import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type QueryKey } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+  type QueryKey,
+} from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
@@ -43,15 +50,7 @@ import {
 } from "../../ui";
 import { displayPhone } from "../len-don/orderRules";
 import { coverPicture } from "../products/productRules";
-import {
-  ORDER_GROUPS,
-  attentionByGroup,
-  groupCounts,
-  isAttention,
-  rowChip,
-  LABEL_TEXT,
-  type OrderGroupKey,
-} from "./labels";
+import { GROUP_KEYS, GROUP_TEXT, findGroup, isAttention, rowChip, LABEL_TEXT, type OrderGroupKey } from "./labels";
 import { ORDER_TOPIC, usePerms, useSources } from "./orderData";
 import { sendAct } from "./orderActions";
 import { LabelBatchDialog } from "../warehouse/LabelBatchDialog";
@@ -273,9 +272,6 @@ export function OrderList() {
   const [report, setReport] = useState<BulkReport | null>(null);
   const today = useVnToday();
 
-  const groupLabels: readonly OrderLabel[] =
-    group === "all" ? [] : (ORDER_GROUPS.find((g) => g.key === group)?.labels ?? []);
-  const labels: readonly OrderLabel[] = sub === "" ? groupLabels : [sub];
   const base: CountQuery = {
     ...rangeQuery(range, today),
     ...(q === "" ? {} : { q }),
@@ -283,10 +279,21 @@ export function OrderList() {
     ...(careBy === "" ? {} : { careBy }),
     ...(dup ? { duplicateSuspect: true } : {}),
   };
+  const counts = useQuery({
+    queryKey: queryKey(ORDER_TOPIC, "counts", base),
+    meta: { realtimeManual: true },
+    refetchInterval: REFRESH_MS,
+    placeholderData: keepPreviousData,
+    queryFn: () => unwrap(countOrders({ query: base })),
+  });
+  // Nhãn con của nhóm lấy từ câu đếm của máy chủ (Task 635); chưa có số đếm thì chưa gọi danh sách nhóm đó.
+  const groupLabels: readonly OrderLabel[] | undefined = group === "all" ? [] : findGroup(counts.data, group)?.labels;
+  const labels: readonly OrderLabel[] = sub === "" ? (groupLabels ?? []) : [sub];
   const query: Query = { ...base, ...(labels.length === 0 ? {} : { label: [...labels] }), limit: PAGE };
   const key = queryKey(ORDER_TOPIC, "list", query);
   const list = useInfiniteQuery({
     queryKey: key,
+    enabled: groupLabels !== undefined,
     meta: { realtimeManual: true },
     refetchInterval: REFRESH_MS,
     // "" là trang đầu (chưa có con trỏ).
@@ -295,17 +302,9 @@ export function OrderList() {
     queryFn: ({ pageParam }) =>
       unwrap(listOrders({ query: { ...query, ...(pageParam === "" ? {} : { cursor: pageParam }) } })),
   });
-  const counts = useQuery({
-    queryKey: queryKey(ORDER_TOPIC, "counts", base),
-    meta: { realtimeManual: true },
-    refetchInterval: REFRESH_MS,
-    queryFn: () => unwrap(countOrders({ query: base })),
-  });
   const flash = useRowRefresh(key, labels);
   const rows = list.data?.pages.flatMap((p) => p.items);
 
-  const byGroup = counts.data === undefined ? undefined : groupCounts(counts.data);
-  const attn = counts.data === undefined ? undefined : attentionByGroup(counts.data);
   const countOf = (l: OrderLabel) => counts.data?.labels.find((x) => x.label === l)?.count;
 
   const canStaff = perms.can("identity.users.manage");
@@ -375,7 +374,7 @@ export function OrderList() {
     setSub("");
     resetSelection();
   };
-  const groupText = group === "all" ? "Tất cả" : (ORDER_GROUPS.find((g) => g.key === group)?.text ?? "");
+  const groupText = group === "all" ? "Tất cả" : GROUP_TEXT[group];
   const labelName = sub === "" ? groupText : LABEL_TEXT[sub];
 
   const columns: DataColumn<OrderListItem>[] = [
@@ -420,7 +419,15 @@ export function OrderList() {
     {
       key: "care",
       header: "Phụ trách",
-      cell: (o) => (o.careBy === undefined ? <span className="muted">Chưa giao ai</span> : o.careBy.name),
+      // Tên dài cắt "…" (bộ kiểm check-ui báo bảng rộng 2.450px khi tên người phụ trách 120 ký tự).
+      cell: (o) =>
+        o.careBy === undefined ? (
+          <span className="muted">Chưa giao ai</span>
+        ) : (
+          <span className="ellip o-care" title={o.careBy.name}>
+            {o.careBy.name}
+          </span>
+        ),
     },
     { key: "at", header: "Lúc", cell: (o) => <span className="num nowrap">{listTime(o.createdAt, today)}</span> },
   ];
@@ -456,14 +463,13 @@ export function OrderList() {
         label="Nhóm đơn"
         value={group}
         onChange={(k) => {
-          pickGroup(k === "all" ? "all" : (ORDER_GROUPS.find((g) => g.key === k)?.key ?? "confirm"));
+          pickGroup(GROUP_KEYS.find((g) => g === k) ?? "all");
         }}
         tabs={[
-          ...ORDER_GROUPS.map((g) => ({
-            key: g.key,
-            label: g.text,
-            ...(byGroup === undefined ? {} : { count: byGroup[g.key] }),
-          })),
+          ...GROUP_KEYS.map((g) => {
+            const n = findGroup(counts.data, g)?.count;
+            return { key: g, label: GROUP_TEXT[g], ...(n === undefined ? {} : { count: n }) };
+          }),
           { key: "all", label: "Tất cả", ...(counts.data === undefined ? {} : { count: counts.data.total }) },
         ]}
       />
@@ -474,7 +480,7 @@ export function OrderList() {
       )}
       {group !== "all" && (
         <div className="o-sub" role="group" aria-label={`Nhãn trong nhóm ${groupText}`}>
-          {groupLabels.map((l) => {
+          {(groupLabels ?? []).map((l) => {
             const n = countOf(l);
             const red = isAttention(l) && (n ?? 0) > 0;
             return (
@@ -499,7 +505,9 @@ export function OrderList() {
               </Button>
             );
           })}
-          {attn !== undefined && attn[group] > 0 && <span className="xs muted">Nhãn có số đỏ là việc cần xử lý.</span>}
+          {(findGroup(counts.data, group)?.attention ?? 0) > 0 && (
+            <span className="xs muted">Nhãn có số đỏ là việc cần xử lý.</span>
+          )}
         </div>
       )}
 
@@ -635,8 +643,8 @@ export function OrderList() {
           loading={list.isPending}
           loadingLabel="Đang tải đơn"
           refreshing={busy}
-          error={list.isError ? list.error : undefined}
-          onRetry={() => void list.refetch()}
+          error={list.isError ? list.error : groupLabels === undefined && counts.isError ? counts.error : undefined}
+          onRetry={() => void (list.isError ? list.refetch() : counts.refetch())}
           selection={{ selected, onChange: setSelected, rowLabel: (o) => `Chọn đơn ${o.code}` }}
           rowClass={(o) => (flash.has(o.id) ? "ui-dt-flash" : undefined)}
           rowActions={(o) => [

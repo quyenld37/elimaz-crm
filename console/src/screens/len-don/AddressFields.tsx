@@ -1,21 +1,31 @@
 // Phần "Giao tới" của màn Lên đơn (mockup docs/mockups/m2/len-don.html trạng thái A; HV06, HV07). Địa chỉ hai cấp
 // (tỉnh, xã/phường) theo danh mục listAdminUnits. SĐT người nhận đang là SĐT của hồ sơ khác → cảnh báo "Có thể là cùng
 // một khách" kèm liên kết xem hai hồ sơ; không bao giờ tự gộp.
-import { Button } from "../../ui";
+import { Button, Select } from "../../ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
-import { getCustomer, listAdminUnits, listCustomers } from "../../api";
+import { useEffect, useId, useState } from "react";
+import { getCustomer, listAdminUnits, listCustomers, type Address } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import type { CustomerChoice } from "./CustomerPicker";
 import { CUSTOMER_TOPIC } from "./CustomerPicker";
-import { cleanPhone, displayPhone, hasPhoneIdentity, type AddressInput } from "./orderRules";
+import {
+  EMPTY_ADDRESS,
+  addressState,
+  cleanPhone,
+  displayPhone,
+  hasPhoneIdentity,
+  sameAddressInput,
+  type AddressInput,
+} from "./orderRules";
 import { useCombo } from "./useCombo";
 
 const ADMIN_TOPIC = "customer.admin-units";
 /** SĐT đủ số mới hỏi chủ của số (đuôi số không đủ để nói "cùng một khách"). */
 const FULL_PHONE_DIGITS = 10;
+/** Lựa chọn "Nhập địa chỉ khác" của ô Giao tới (D14); các lựa chọn còn lại là mã địa chỉ đã lưu. */
+const OTHER = "other";
 
 export interface AddressFieldsProps {
   value: AddressInput;
@@ -50,7 +60,56 @@ export function AddressFields({
   const existingNoPhone = customer?.kind === "existing" && detail.data !== undefined && !hasPhoneIdentity(detail.data);
   // A-01: khách mới mà số đã thuộc hồ sơ khác, nhân viên bấm "Vẫn tạo khách mới" cho đúng số này.
   const [keepNewFor, setKeepNewFor] = useState("");
-  const [showSaved, setShowSaved] = useState(false);
+  // D14: khách có địa chỉ đã lưu thì "Giao tới" là một ô chọn; "Nhập địa chỉ khác" mới mở các ô. `picked` là lựa chọn
+  // rõ ràng của nhân viên, gắn với khách đang chọn (đổi khách thì chọn lại); chưa chọn thì suy từ địa chỉ đang có.
+  const [pick, setPick] = useState<{ customerId: string; value: string }>({ customerId: "", value: "" });
+  const picked = pick.customerId === customerId ? pick.value : "";
+  const choose = (v: string) => {
+    setPick({ customerId, value: v });
+  };
+  // Địa chỉ ta tự điền (hoặc nhân viên chọn từ ô chọn): để biết ô còn nguyên của ta hay đã bị nhân viên sửa.
+  const [autoApplied, setAutoApplied] = useState<AddressInput | null>(null);
+  const asInput = (a: Address): AddressInput => ({
+    name: a.name,
+    phone: displayPhone(a.phone),
+    line: a.line,
+    provinceCode: a.provinceCode ?? "",
+    wardCode: a.wardCode ?? "",
+    wardName: a.wardName ?? "",
+  });
+  const defaultSaved = saved.find((s) => s.isDefault) ?? saved[0];
+  const matching = saved.find((s) => sameAddressInput(asInput(s.address), value));
+  // Ô trống, hoặc còn nguyên địa chỉ tự điền của khách trước: nhân viên chưa gõ gì → điền địa chỉ mặc định.
+  const untouched = addressState(value) === "empty";
+  // Địa chỉ trùng địa chỉ đã lưu nhưng do nhân viên/đơn đang sửa mang vào (không phải ta tự điền): giữ các ô mở sẵn.
+  const appliedByUs = autoApplied !== null && sameAddressInput(value, autoApplied);
+  let choice = OTHER;
+  if (saved.length === 0) choice = "";
+  else if (picked === OTHER) choice = OTHER;
+  else if (picked !== "" && matching?.id === picked) choice = picked;
+  else if (picked === "" && matching !== undefined && appliedByUs) choice = matching.id;
+  else if (picked === "" && untouched && defaultSaved !== undefined) choice = defaultSaved.id;
+  // Đồng bộ từ kết quả tải địa chỉ đã lưu của khách (nguồn bất đồng bộ) vào ô nhập của form cha.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    // Đổi sang khách không có địa chỉ đã lưu (hoặc bỏ khách): địa chỉ ta tự điền cho khách trước không được ở lại.
+    if (saved.length === 0 && autoApplied !== null && sameAddressInput(value, autoApplied)) {
+      setAutoApplied(null);
+      onChange(EMPTY_ADDRESS);
+      return;
+    }
+    if (defaultSaved === undefined || picked !== "") return;
+    const fresh = addressState(value) === "empty";
+    const stale = autoApplied !== null && sameAddressInput(value, autoApplied);
+    if (!fresh && !stale) return;
+    if (matching !== undefined && !fresh) return;
+    const a = asInput(defaultSaved.address);
+    setAutoApplied(a);
+    onChange(a);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ phản ứng khi khách, danh sách địa chỉ hoặc địa chỉ đổi
+  }, [defaultSaved?.id, saved.length, picked, value]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+  const showFields = saved.length === 0 || choice === OTHER;
 
   const phone = useDebounced(cleanPhone(value.phone), SEARCH_DELAY_MS);
   const owners = useQuery({
@@ -66,161 +125,154 @@ export function AddressFields({
     <section className="card" aria-labelledby={`${id}-h`}>
       <div className="row-between">
         <h2 id={`${id}-h`}>Giao tới</h2>
-        {saved.length > 0 && (
-          <Button
-            variant="text"
-
-            aria-expanded={showSaved}
-            onClick={() => {
-              setShowSaved(!showSaved);
-            }}
-          >
-            Chọn địa chỉ đã lưu ({saved.length})
-          </Button>
-        )}
       </div>
-      {showSaved && (
-        <div className="sugg" aria-label="Địa chỉ đã lưu" style={{ marginBottom: 12 }}>
-          {saved.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className="sugg-i"
-              style={{ width: "100%", textAlign: "left", font: "inherit", background: "none", border: 0 }}
-              onClick={() => {
-                const a = s.address;
-                onChange({
-                  name: a.name,
-                  phone: displayPhone(a.phone),
-                  line: a.line,
-                  provinceCode: a.provinceCode ?? "",
-                  wardCode: a.wardCode ?? "",
-                  wardName: a.wardName ?? "",
-                });
-                setShowSaved(false);
-              }}
-            >
-              <span className="wrap-any">
-                <b>{s.address.name}</b> · {displayPhone(s.address.phone)}
-              </span>
-              <span className="sub wrap-any">
-                {[s.address.line, s.address.wardName, s.address.provinceName].filter(Boolean).join(", ")}
-              </span>
-            </button>
-          ))}
+      {saved.length > 0 && (
+        <div style={{ marginBottom: 12 }}>
+          <Select
+            label="Địa chỉ giao"
+            value={choice}
+            onChange={(v) => {
+              if (v === OTHER) {
+                setAutoApplied(null);
+                onChange(EMPTY_ADDRESS);
+                choose(OTHER);
+                return;
+              }
+              const s = saved.find((x) => x.id === v);
+              if (s === undefined) return;
+              const next = asInput(s.address);
+              setAutoApplied(next);
+              onChange(next);
+              choose(v);
+            }}
+            options={[
+              ...saved.map((s) => ({
+                value: s.id,
+                label: `${s.address.name} · ${displayPhone(s.address.phone)} · ${[s.address.line, s.address.wardName, s.address.provinceName].filter(Boolean).join(", ")}`,
+              })),
+              { value: OTHER, label: "Nhập địa chỉ khác" },
+            ]}
+          />
         </div>
       )}
-      <div className="grid-f">
-        <label className="field">
-          <span>Người nhận *</span>
-          <input
-            className="input"
-            maxLength={120}
-            autoComplete="off"
-            value={value.name}
-            onChange={(e) => {
-              set({ name: e.target.value });
-            }}
-          />
-        </label>
-        <label className="field">
-          <span>SĐT người nhận *</span>
-          <input
-            className="input num"
-            inputMode="tel"
-            maxLength={20}
-            autoComplete="off"
-            value={value.phone}
-            onChange={(e) => {
-              set({ phone: e.target.value });
-            }}
-          />
-        </label>
-      </div>
-      {other !== undefined && (
-        <div className="box box-soft" style={{ marginTop: 12 }}>
-          {customer?.kind === "new" ? (
-            <>
-              <b>Số này đang là của khách {other.fullName}.</b> ({other.code}) Khách mới sẽ không giữ số này, không tự
-              gộp vào hồ sơ đó; đơn ghi cảnh báo "SĐT thuộc hồ sơ khách khác".
-              {keepNewFor === phone ? (
-                <p className="hint">Đã chọn: vẫn tạo khách mới, không gắn số {displayPhone(phone)}.</p>
-              ) : (
-                <div className="row" style={{ marginTop: 8 }}>
-                  <Button
-                    onClick={() => {
-                      onUseCustomer({ id: other.id, code: other.code, fullName: other.fullName });
-                    }}
-                  >
-                    Dùng hồ sơ {other.fullName}
-                  </Button>
-                  <Button
-                    variant="text"
+      {showFields && (
+        <>
+          <div className="grid-f">
+            <label className="field">
+              <span>Người nhận *</span>
+              <input
+                className="input"
+                maxLength={120}
+                placeholder="VD: Nguyễn Thị Lan"
+                autoComplete="off"
+                value={value.name}
+                onChange={(e) => {
+                  set({ name: e.target.value });
+                }}
+              />
+            </label>
+            <label className="field">
+              <span>SĐT người nhận *</span>
+              <input
+                className="input num"
+                inputMode="tel"
+                maxLength={20}
+                placeholder="VD: 0912 345 678"
+                autoComplete="off"
+                value={value.phone}
+                onChange={(e) => {
+                  set({ phone: e.target.value });
+                }}
+              />
+            </label>
+          </div>
+          {other !== undefined && (
+            <div className="box box-soft" style={{ marginTop: 12 }}>
+              {customer?.kind === "new" ? (
+                <>
+                  <b>Số này đang là của khách {other.fullName}.</b> ({other.code}) Khách mới sẽ không giữ số này, không
+                  tự gộp vào hồ sơ đó; đơn ghi cảnh báo "SĐT thuộc hồ sơ khách khác".
+                  {keepNewFor === phone ? (
+                    <p className="hint">Đã chọn: vẫn tạo khách mới, không gắn số {displayPhone(phone)}.</p>
+                  ) : (
+                    <div className="row" style={{ marginTop: 8 }}>
+                      <Button
+                        onClick={() => {
+                          onUseCustomer({ id: other.id, code: other.code, fullName: other.fullName });
+                        }}
+                      >
+                        Dùng hồ sơ {other.fullName}
+                      </Button>
+                      <Button
+                        variant="text"
 
-                    onClick={() => {
-                      setKeepNewFor(phone);
-                    }}
-                  >
-                    Vẫn tạo khách mới
-                  </Button>
-                </div>
+                        onClick={() => {
+                          setKeepNewFor(phone);
+                        }}
+                      >
+                        Vẫn tạo khách mới
+                      </Button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <b>Có thể là cùng một khách.</b> Số {displayPhone(phone)} đang là SĐT của hồ sơ khác ({other.code} ·{" "}
+                  {other.fullName}).{" "}
+                  {customer?.kind === "existing"
+                    ? `Số này chỉ ghi ở địa chỉ giao, không gắn vào hồ sơ ${customer.fullName}. Không tự gộp.`
+                    : "Không tự gộp."}
+                  {customer?.kind === "existing" && (
+                    <div className="row" style={{ marginTop: 8 }}>
+                      <Button to={`/khach/${customer.id}/gop?voi=${other.id}`}>Xem hai hồ sơ</Button>
+                    </div>
+                  )}
+                </>
               )}
-            </>
-          ) : (
+            </div>
+          )}
+          {(customer?.kind === "new" || existingNoPhone) && other === undefined && (
             <>
-              <b>Có thể là cùng một khách.</b> Số {displayPhone(phone)} đang là SĐT của hồ sơ khác ({other.code} ·{" "}
-              {other.fullName}).{" "}
-              {customer?.kind === "existing"
-                ? `Số này chỉ ghi ở địa chỉ giao, không gắn vào hồ sơ ${customer.fullName}. Không tự gộp.`
-                : "Không tự gộp."}
-              {customer?.kind === "existing" && (
-                <div className="row" style={{ marginTop: 8 }}>
-                  <Button to={`/khach/${customer.id}/gop?voi=${other.id}`}>Xem hai hồ sơ</Button>
-                </div>
-              )}
+              <label className="check" style={{ marginTop: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={phoneIsCustomers}
+                  onChange={(e) => {
+                    onPhoneIsCustomers(e.target.checked);
+                  }}
+                />{" "}
+                Số này là của khách (gắn vào hồ sơ)
+              </label>
+              <p className="hint">
+                {customer.kind === "new"
+                  ? "Bật sẵn cho khách mới; tắt khi khách đặt hộ người khác."
+                  : "Hồ sơ này chưa có SĐT: bật sẵn để gắn số vào hồ sơ ở đơn đầu; tắt khi khách đặt hộ người khác."}
+              </p>
             </>
           )}
-        </div>
-      )}
-      {(customer?.kind === "new" || existingNoPhone) && other === undefined && (
-        <>
-          <label className="check" style={{ marginTop: 8 }}>
+          <div className="grid-f" style={{ marginTop: 12 }}>
+            <ProvinceField label="Tỉnh/thành *" value={value} onChange={onChange} />
+            <WardField value={value} onChange={onChange} />
+          </div>
+          <label className="field" style={{ marginTop: 12 }}>
+            <span>Số nhà, đường *</span>
             <input
-              type="checkbox"
-              checked={phoneIsCustomers}
+              className="input"
+              maxLength={500}
+              placeholder="VD: 12 ngõ 45 Trần Duy Hưng"
+              autoComplete="off"
+              value={value.line}
               onChange={(e) => {
-                onPhoneIsCustomers(e.target.checked);
+                set({ line: e.target.value });
               }}
-            />{" "}
-            Số này là của khách (gắn vào hồ sơ)
+            />
           </label>
-          <p className="hint">
-            {customer.kind === "new"
-              ? "Bật sẵn cho khách mới; tắt khi khách đặt hộ người khác."
-              : "Hồ sơ này chưa có SĐT: bật sẵn để gắn số vào hồ sơ ở đơn đầu; tắt khi khách đặt hộ người khác."}
+          <p className="hint" style={{ marginTop: 4 }}>
+            Địa chỉ hai cấp (tỉnh, xã/phường) theo đơn vị hành chính hiện hành. Thiếu tỉnh hoặc xã: chỉ lưu được đơn
+            nháp hoặc đơn mới, chưa xác nhận được.
           </p>
         </>
       )}
-      <div className="grid-f" style={{ marginTop: 12 }}>
-        <ProvinceField label="Tỉnh/thành *" value={value} onChange={onChange} />
-        <WardField value={value} onChange={onChange} />
-      </div>
-      <label className="field" style={{ marginTop: 12 }}>
-        <span>Số nhà, đường *</span>
-        <input
-          className="input"
-          maxLength={500}
-          autoComplete="off"
-          value={value.line}
-          onChange={(e) => {
-            set({ line: e.target.value });
-          }}
-        />
-      </label>
-      <p className="hint" style={{ marginTop: 4 }}>
-        Địa chỉ hai cấp (tỉnh, xã/phường) theo đơn vị hành chính hiện hành. Thiếu tỉnh hoặc xã: chỉ lưu được đơn nháp
-        hoặc đơn mới, chưa xác nhận được.
-      </p>
     </section>
   );
 }
