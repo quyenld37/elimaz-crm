@@ -169,6 +169,3 @@
 .cod .stack {
   grid-template-columns: minmax(0, 1fr);
 }
-.cod .ui-seg {
-  overflow-x: auto;
-}

@@ -9,7 +9,9 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  isValidElement,
   useState,
+  type CSSProperties,
   type DragEventHandler,
   type KeyboardEvent,
   type MouseEvent,
@@ -28,7 +30,10 @@ export interface DataColumn<T> {
   align?: "right";
   /** Bấm tiêu đề để sắp xếp (gọi `onSort(key)`; bên gọi quyết định chiều). */
   sortable?: boolean;
-  /** Cắt chữ dài "…" ở một dòng (đọc đủ ở màn chi tiết). */
+  /** Kiểu cột (Task 661): `text` (mặc định) là chữ như tên, SKU, ghi chú: rộng tối đa 360px, tối đa 2 dòng rồi cắt "…",
+   * chuỗi dài không dấu cách tự bẻ. `money`, `number` canh phải, `date` canh trái; cả ba không bao giờ xuống dòng hay bị cắt. */
+  kind?: "text" | "money" | "number" | "date";
+  /** Cắt chữ dài "…" ở một dòng (đọc đủ ở màn chi tiết); chỉ cho cột chữ. */
   truncate?: boolean;
   width?: string;
   /** Ô ở chân bảng (tổng); không cột nào khai thì không có chân bảng. */
@@ -101,9 +106,31 @@ export interface DataTableProps<T> {
 
 const SKELETON_ROWS = 3;
 
+/** Biến CSS của bảng: số cột chữ và số cột còn lại (xem `.ui-dt-text` ở ui.css). */
+interface TableVars extends CSSProperties {
+  "--dt-nt": number;
+  "--dt-nf": number;
+}
+
 /** Phần tử tự xử lý bấm bên trong dòng: bấm vào đó không mở dòng. */
 const INTERACTIVE =
   'a, button, input, select, textarea, label, summary, [role="button"], [role="menuitem"], [role="checkbox"], [contenteditable="true"]';
+
+/** Cột tiền, số, ngày: giữ nguyên một dòng, không cắt. */
+function isFixedKind(c: { kind?: string; align?: string }): boolean {
+  return c.kind === "money" || c.kind === "number" || c.kind === "date" || c.align === "right";
+}
+
+function rightAligned(c: { kind?: string; align?: string }): boolean {
+  return c.align === "right" || c.kind === "money" || c.kind === "number";
+}
+
+/** Ô chỉ có chữ (chuỗi, số, hay một thẻ chỉ bọc chuỗi như liên kết tên): kẹp dòng được. Ô nhiều phần (chip, nút, nhiều
+ * dòng) tự quản chữ dài của từng phần, nên chỉ giới hạn bề ngang và cho bẻ chữ. */
+function isPlainText(content: ReactNode): boolean {
+  if (typeof content === "string" || typeof content === "number") return true;
+  return isValidElement<{ children?: unknown }>(content) && typeof content.props.children === "string";
+}
 
 function fromInteractive(target: EventTarget, row: HTMLElement): boolean {
   if (!(target instanceof Element)) return false;
@@ -217,6 +244,9 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
   const keys = all.map(p.rowKey);
   const chosen = sel ? keys.filter((k) => sel.selected.has(k)).length : 0;
   const allOn = all.length > 0 && chosen === all.length;
+  // Số cột chữ (chia nhau bề ngang còn lại) và số cột còn lại, để CSS tính độ rộng tối đa của cột chữ.
+  const nText = Math.max(1, p.columns.filter((c) => !isFixedKind(c)).length);
+  const tableVars: TableVars = { "--dt-nt": nText, "--dt-nf": cols - nText };
   const hasFooter = p.columns.some((c) => c.footer !== undefined);
   const toggleAll = (on: boolean) => {
     if (!sel) return;
@@ -260,6 +290,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
       <div className={win === undefined ? "ui-dt-scroll" : "ui-dt-scroll ui-dt-scroll-win"}>
         <table
           className={sel ? "ui-dt ui-dt-lp" : "ui-dt"}
+          style={tableVars}
           aria-label={p.caption}
           aria-busy={locked ? true : undefined}
         >
@@ -284,7 +315,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
                   <th
                     key={c.key}
                     scope="col"
-                    className={`${c.align === "right" ? "ui-dt-r " : ""}${active ? "ui-dt-sorted" : ""}`}
+                    className={`${rightAligned(c) ? "ui-dt-r " : ""}${active ? "ui-dt-sorted" : ""}`}
                     style={c.width ? { width: c.width } : undefined}
                     aria-sort={active ? (active.dir === "asc" ? "ascending" : "descending") : undefined}
                   >
@@ -379,13 +410,19 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
                   )}
                   {p.columns.map((c) => {
                     const content = c.cell(row);
+                    const fixed = isFixedKind(c);
+                    // Bảng ảo: mọi dòng cao đúng `rowHeight`, nên chữ luôn một dòng.
+                    const oneLine = c.truncate === true || virt !== undefined;
+                    const plain = isPlainText(content);
+                    const cls = `${rightAligned(c) ? "ui-dt-r " : ""}${fixed ? "ui-dt-fixed" : oneLine && plain ? "ui-dt-trunc" : ""}`;
+                    const wrapCls = !plain ? "ui-dt-text ui-dt-free" : oneLine ? "ui-dt-text ui-dt-one" : "ui-dt-text";
                     return (
                       <td
                         key={c.key}
-                        className={`${c.align === "right" ? "ui-dt-r " : ""}${c.truncate === true ? "ui-dt-trunc" : ""}`}
-                        title={c.truncate === true && typeof content === "string" ? content : undefined}
+                        className={cls.trim() || undefined}
+                        title={!fixed && oneLine && typeof content === "string" ? content : undefined}
                       >
-                        {content}
+                        {fixed ? content : <div className={wrapCls}>{content}</div>}
                       </td>
                     );
                   })}
@@ -412,7 +449,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
               <tr>
                 {sel && <td />}
                 {p.columns.map((c) => (
-                  <td key={c.key} className={c.align === "right" ? "ui-dt-r" : undefined}>
+                  <td key={c.key} className={rightAligned(c) ? "ui-dt-r" : undefined}>
                     {c.footer}
                   </td>
                 ))}

@@ -11,9 +11,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.fs .ui-ph h1 {
-  overflow-wrap: anywhere;
-}
 .fs .fs-gap {
   margin-top: 16px;
 }

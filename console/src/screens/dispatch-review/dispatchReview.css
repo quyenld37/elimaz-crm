@@ -12,13 +12,21 @@
   gap: 3px;
   font-size: 13px;
 }
+.dr-why {
+  grid-template-columns: minmax(0, 1fr);
+}
 .dr-why li {
   display: flex;
   gap: 6px;
   align-items: baseline;
 }
+.dr-why li > * {
+  min-width: 0;
+}
 .dr-code {
   min-width: 26px;
+  max-width: 50%;
+  overflow-wrap: anywhere;
   text-align: center;
   border: 1px solid var(--rule);
   border-radius: var(--r);
@@ -30,7 +38,12 @@
   border-color: var(--buy);
   color: var(--buy);
 }
+.dr-order > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .dr-order {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 4px;
   justify-items: start;
