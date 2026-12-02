@@ -5,10 +5,11 @@
 import { useState, type ReactNode } from "react";
 import type { OrderItem, ReceiveReturnRequest, Return } from "../../api";
 import { formatMoney } from "../products/productRules";
-import { Button, Dialog, Notice, StatusChip } from "../../ui";
+import { Button, Dialog, IconButton, Notice, StatusChip } from "../../ui";
 import {
   EMPTY_SPLIT,
   QTY_KEYS,
+  parseQty,
   QTY_TEXT,
   checkReceive,
   fromCarrier,
@@ -35,9 +36,21 @@ function useReceiveForm({ ret, items }: Pick<ReceiveReturnProps, "ret" | "items"
   const set = (id: string, k: QtyKey, v: string) => {
     setSplits((m) => new Map(m).set(id, { ...(m.get(id) ?? EMPTY_SPLIT), [k]: v }));
   };
+  // G10: nút − / + đổi một đơn vị (không xuống dưới 0); "Tất cả tốt" điền Tốt = số trên phiếu, Hỏng và Thiếu = 0.
+  const step = (id: string, k: QtyKey, d: number) => {
+    set(id, k, String(Math.max(0, (parseQty((splits.get(id) ?? EMPTY_SPLIT)[k]) ?? 0) + d)));
+  };
+  const allGood = () => {
+    setSplits(
+      new Map(ret.items.map((it) => [it.orderItemId, { sellable: String(it.qty), damaged: "0", missing: "0" }])),
+    );
+  };
   const sent = fromCarrier(ret) ? "Gửi đi" : "Khách trả";
   const body = (
     <>
+      <Button size="sm" onClick={allGood}>
+        Tất cả tốt
+      </Button>
       {ret.items.map((it) => {
         const sp = splits.get(it.orderItemId) ?? EMPTY_SPLIT;
         const sku = skuOf(it.orderItemId);
@@ -50,18 +63,36 @@ function useReceiveForm({ ret, items }: Pick<ReceiveReturnProps, "ret" | "items"
             </div>
             <div className="q3">
               {QTY_KEYS.map((k) => (
-                <label key={k} className="field">
+                <div key={k} className="field">
                   <span>{QTY_TEXT[k]}</span>
-                  <input
-                    className="input"
-                    inputMode="numeric"
-                    aria-label={`${QTY_TEXT[k]} ${sku}`}
-                    value={sp[k]}
-                    onChange={(e) => {
-                      set(it.orderItemId, k, e.target.value);
-                    }}
-                  />
-                </label>
+                  <span className="q3-step">
+                    <IconButton
+                      size="sm"
+                      label={`Giảm ${QTY_TEXT[k]} ${sku}`}
+                      icon="−"
+                      onClick={() => {
+                        step(it.orderItemId, k, -1);
+                      }}
+                    />
+                    <input
+                      className="input"
+                      inputMode="numeric"
+                      aria-label={`${QTY_TEXT[k]} ${sku}`}
+                      value={sp[k]}
+                      onChange={(e) => {
+                        set(it.orderItemId, k, e.target.value);
+                      }}
+                    />
+                    <IconButton
+                      size="sm"
+                      label={`Tăng ${QTY_TEXT[k]} ${sku}`}
+                      icon="+"
+                      onClick={() => {
+                        step(it.orderItemId, k, 1);
+                      }}
+                    />
+                  </span>
+                </div>
               ))}
             </div>
           </div>

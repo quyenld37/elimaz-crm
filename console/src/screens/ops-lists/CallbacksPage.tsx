@@ -2,24 +2,24 @@
 // (máy chủ sắp), nhãn "Quá hạn 3 giờ"; bảng tải thêm theo con trỏ ("Tải thêm" khi còn nextCursor). Bấm "Gọi lại" ở một
 // dòng mở khung bên phải (CallbackDrawer): nút Gọi, kết quả, "Lưu và sang đơn tiếp". SĐT không có trong danh sách: chỉ
 // đọc (getOrder) khi bấm "Hiện số để gọi".
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { listCallbackTasks, type CallbackTask } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useNow } from "../../app/useNow";
-import { Button, DataTable, Notice, Segmented, StatusChip, type DataColumn } from "../../ui";
+import { Button, DataTable, Notice, Segmented, Select, StatusChip, type DataColumn } from "../../ui";
 import { carrierName } from "../shipping/QuoteTable";
 import { AssignDialog } from "./AssignDialog";
 import { CallbackDrawer } from "./CallbackDrawer";
-import { callbacksKey, reloadOps, useClaimCallback, usePerms, useOpsCounts, useOpsPaged } from "./opsData";
+import { callbacksKey, usePerms, useOpsCounts, useOpsPaged } from "./opsData";
 import { OpsFrame, pagedTable, refreshError } from "./OpsTabs";
 import { dueText, overdueLabel, riskChip, statsText, statusText } from "./opsRules";
 import "./ops.css";
 
 type StatusFilter = "" | "open" | "in_progress" | "done";
+// G2: bốn trạng thái gom vào một ô chọn; "" (đang mở) là giá trị "active" của ô.
 const STATUS_FILTERS = [
-  { value: "", label: "Đang mở" },
+  { value: "active", label: "Đang mở" },
   { value: "open", label: "Chưa xử lý" },
   { value: "in_progress", label: "Đang xử lý" },
   { value: "done", label: "Đã xong" },
@@ -35,7 +35,6 @@ const WHO_FILTERS = [
 const isClosed = (t: CallbackTask) => t.status === "done" || t.status === "closed";
 
 export function CallbacksPage() {
-  const qc = useQueryClient();
   const perms = usePerms();
   const [status, setStatus] = useState<StatusFilter>("");
   const [who, setWho] = useState<Who>("all");
@@ -71,7 +70,13 @@ export function CallbacksPage() {
     return rows?.slice(at + 1).find((r) => !isClosed(r)) ?? null;
   };
   const openCount = list.data?.pages[0]?.openCount;
-  const claim = useClaimCallback(perms.userId);
+  const open = counts?.callbacksOpen ?? openCount;
+  const meta =
+    open === undefined
+      ? "Đơn giao thất bại cần gọi lại khách."
+      : `${open.toLocaleString("vi-VN")} việc mở${
+          counts === undefined ? "" : ` · ${counts.callbacksOverdue.toLocaleString("vi-VN")} quá hạn`
+        }`;
   const columns: DataColumn<CallbackTask>[] = [
     {
       key: "due",
@@ -136,19 +141,6 @@ export function CallbacksPage() {
         !isClosed(t) &&
         canWork && (
           <span className="c-act">
-            {t.assignee === undefined && (
-              <Button
-                size="sm"
-                loading={claim.pending}
-                onClick={() => {
-                  void claim.run(t).then(() => {
-                    reloadOps(qc);
-                  });
-                }}
-              >
-                Nhận việc
-              </Button>
-            )}
             <Button
               size="sm"
               variant="primary"
@@ -164,47 +156,33 @@ export function CallbacksPage() {
   ];
   const stale = refreshError(list);
   return (
-    <OpsFrame
-      title="Cần gọi lại"
-      sub="Đơn giao thất bại cần gọi lại khách: quá hạn đứng đầu; tự tải lại khi có báo hiệu và mỗi 20 giây."
-    >
-      <Segmented
-        label="Người làm"
-        value={who}
-        options={WHO_FILTERS}
-        onChange={(v) => {
-          setWho(v === "mine" || v === "none" ? v : "all");
-        }}
-      />
-      <Segmented
-        label="Trạng thái"
-        value={status}
-        options={STATUS_FILTERS}
-        onChange={(v) => {
-          setStatus(v === "open" || v === "in_progress" || v === "done" ? v : "");
-        }}
-      />
-      {claim.message !== null && <Notice tone="err">{claim.message}</Notice>}
+    <OpsFrame title="Cần gọi lại" meta={meta}>
+      <div className="ops-filters">
+        <Segmented
+          label="Người làm"
+          value={who}
+          options={WHO_FILTERS}
+          onChange={(v) => {
+            setWho(v === "mine" || v === "none" ? v : "all");
+          }}
+        />
+        <Select
+          label="Trạng thái"
+          value={status === "" ? "active" : status}
+          options={STATUS_FILTERS}
+          onChange={(v) => {
+            setStatus(v === "open" || v === "in_progress" || v === "done" ? v : "");
+          }}
+        />
+      </div>
       {stale !== null && <Notice tone="err">{stale}</Notice>}
       <DataTable
         caption="Việc cần gọi lại"
         columns={columns}
         rowKey={(t) => t.id}
         empty={{ title: "Không có đơn cần gọi lại", text: "Mỗi lần hãng báo giao thất bại, đơn tự vào đây." }}
-        refreshing={claim.pending}
         {...pagedTable(list, "việc", rows)}
       />
-      {rows !== undefined && rows.length > 0 && (
-        <p className="ops-foot small muted">
-          {`${(openCount ?? rows.length).toLocaleString("vi-VN")} việc mở${
-            counts === undefined ? "" : ` · ${String(counts.callbacksOverdue)} quá hạn`
-          }. Sắp theo hạn gọi, quá hạn trước.`}
-        </p>
-      )}
-      <p className="hint">
-        Số điện thoại chỉ hiện khi bấm "Hiện số để gọi" (giảm lộ trên màn chia sẻ); nút "Gọi" mở ứng dụng điện thoại và
-        nhận việc cho bạn. Mỗi lần giao thất bại sinh một việc, hạn 24 giờ.
-      </p>
       {current !== null && (
         <CallbackDrawer
           key={current.id}

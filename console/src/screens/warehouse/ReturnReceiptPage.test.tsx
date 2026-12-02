@@ -99,6 +99,27 @@ describe("Nhận hàng hoàn — danh sách", () => {
 });
 
 describe("Nhận hàng hoàn — theo món (TD04)", () => {
+  it("G10: 'Tất cả tốt' điền Tốt = số gửi đi, Hỏng và Thiếu = 0; nút − / + đổi một đơn vị và vẫn sửa tay được", async () => {
+    renderAt(`/warehouse/returns/receive/${RA}`);
+    const c = await card();
+    fireEvent.click(within(c).getByRole("button", { name: "Tất cả tốt" }));
+    expect(box(c, "Tốt DAM0123-BE-M")).toHaveProperty("value", "2");
+    expect(box(c, "Tốt TUI0090-NAU")).toHaveProperty("value", "1");
+    expect(box(c, "Hỏng DAM0123-BE-M")).toHaveProperty("value", "0");
+    expect(within(c).getByRole<HTMLButtonElement>("button", { name: "Nhận vào kho" }).disabled).toBe(false);
+    // Chuyển một món từ Tốt sang Hỏng bằng − / +: tổng giữ nguyên.
+    fireEvent.click(within(c).getByRole("button", { name: "Giảm Tốt DAM0123-BE-M" }));
+    expect(within(c).getByRole<HTMLButtonElement>("button", { name: "Nhận vào kho" }).disabled).toBe(true);
+    fireEvent.click(within(c).getByRole("button", { name: "Tăng Hỏng DAM0123-BE-M" }));
+    expect(box(c, "Hỏng DAM0123-BE-M")).toHaveProperty("value", "1");
+    expect(within(c).getByRole<HTMLButtonElement>("button", { name: "Nhận vào kho" }).disabled).toBe(false);
+    // − không xuống dưới 0.
+    fireEvent.click(within(c).getByRole("button", { name: "Giảm Thiếu DAM0123-BE-M" }));
+    expect(box(c, "Thiếu DAM0123-BE-M")).toHaveProperty("value", "0");
+    fireEvent.change(box(c, "Tốt TUI0090-NAU"), { target: { value: "0" } });
+    expect(within(c).getByRole<HTMLButtonElement>("button", { name: "Nhận vào kho" }).disabled).toBe(true);
+  });
+
   it("gửi 2, nhập 1 / 0 / 0 → nút khóa, 'Còn thiếu 1 món chưa phân loại'", async () => {
     renderAt(`/warehouse/returns/receive/${RA}`);
     const c = await card();

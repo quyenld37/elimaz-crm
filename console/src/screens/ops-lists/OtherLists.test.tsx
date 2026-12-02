@@ -309,23 +309,19 @@ describe("HVC hủy đơn (Task 571)", () => {
     expect(within(a).getByText("carrier_cancel")).toBeTruthy();
     expect(within(a).getByRole("link", { name: "Mở đơn" }).getAttribute("href")).toBe(`/don/${ORDER}`);
     expect(within(rowOfCode("DH0001301")).getByText("Hãng không ghi lý do")).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "HVC hủy đơn" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("tab")).toBeNull();
   });
 
-  it("thẻ HVC hủy đơn hiện số vận đơn hãng đã hủy (Task 594); số 0 thì không vẽ", async () => {
+  it("dòng tóm tắt HVC hủy đơn hiện số vận đơn hãng đã hủy (Task 594, G1); chưa có số thì không vẽ số", async () => {
     installFake({
       counts: { review: 0, stuck: 0, callbacksOpen: 0, callbacksOverdue: 0, inDoubt: 0, carrierCancelled: 7 },
     });
     renderAt("/ops/carrier-cancelled");
-    const tab = await screen.findByRole("tab", { name: /HVC hủy đơn/ });
-    await waitFor(() => {
-      expect(tab.textContent).toContain("7");
-    });
+    await screen.findByText(/^7 vận đơn · mới nhất trước/);
     cleanup();
     installFake({});
     renderAt("/ops/carrier-cancelled");
-    const zero = await screen.findByRole("tab", { name: /HVC hủy đơn/ });
-    expect(zero.textContent).toBe("HVC hủy đơn");
+    await screen.findByText(/^0 vận đơn · mới nhất trước/);
   });
 
   it("rỗng có câu riêng; lỗi 403 không vẽ như rỗng; còn trang sau thì có 'Tải thêm'", async () => {

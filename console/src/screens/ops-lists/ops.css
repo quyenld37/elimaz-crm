@@ -1,28 +1,4 @@
 /* Danh sách vận hành (mockup docs/mockups/m3/van-hanh.html, m3.css). Chỉ token có sẵn: không màu, cỡ chữ, bo góc mới. */
-.ops .ops-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.ops .ops-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--tap);
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md, 8px);
-  color: inherit;
-  text-decoration: none;
-}
-.ops .ops-tab.is-on {
-  background: var(--ink);
-  color: var(--bg);
-}
-.ops .ops-n {
-  font-weight: 700;
-}
 .ops .ops-filters {
   display: flex;
   flex-wrap: wrap;

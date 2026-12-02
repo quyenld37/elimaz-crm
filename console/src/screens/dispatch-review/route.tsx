@@ -10,7 +10,7 @@ export const screens: readonly ScreenRoute[] = [
     label: "Cần duyệt trước khi gửi",
     group: "Vận chuyển",
     permission: "fulfillment.read",
-    order: 45,
+    order: 39,
     badge: <ReviewNavCount />,
     element: <DispatchReviewPage />,
   },

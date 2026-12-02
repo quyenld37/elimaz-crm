@@ -1,52 +1,16 @@
-// Khung chung của năm danh sách giao hàng (rà UI 29/11 bản 2, mockup man-chinh mục 9): đầu trang + thẻ chuyển giữa các
-// danh sách + các nút lọc chọn đoạn. Số đếm của cả shop; "Giữ hàng quá hạn" không có số; "HVC hủy đơn" đếm mọi vận đơn hãng đã hủy (Task 594) (hợp đồng không trả, QĐ-135-c).
+// Khung chung của năm danh sách giao hàng (ux-2911 G1: bỏ hàng thẻ chuyển danh sách, chuyển bằng menu con Giao hàng; một
+// dòng tóm tắt dưới tiêu đề) và phần bảng theo trang dùng chung.
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { useLocation, useNavigate } from "react-router";
-import { PageHeader, Tabs, type DataTableProps } from "../../ui";
+import { PageHeader, type DataTableProps } from "../../ui";
 import { errorMessage } from "../../app/errors";
-import { useOpsCounts } from "./opsData";
 
-const TABS = [
-  { key: "/ops/callbacks", label: "Cần gọi lại" },
-  { key: "/ops/stuck", label: "Đơn kẹt" },
-  { key: "/ops/review", label: "Cần xem" },
-  { key: "/ops/carrier-cancelled", label: "HVC hủy đơn" },
-  { key: "/ops/aged-holds", label: "Giữ hàng quá hạn" },
-] as const;
-
-export function OpsTabs() {
-  const counts = useOpsCounts().data;
-  const nav = useNavigate();
-  const here = useLocation().pathname;
-  const n: Record<string, number | undefined> = {
-    "/ops/callbacks": counts?.callbacksOpen,
-    "/ops/stuck": counts?.stuck,
-    "/ops/review": counts?.review,
-    "/ops/carrier-cancelled": counts?.carrierCancelled,
-  };
-  return (
-    <Tabs
-      label="Danh sách vận hành"
-      value={TABS.some((t) => t.key === here) ? here : ""}
-      onChange={(key) => {
-        void nav(key);
-      }}
-      tabs={TABS.map((t) => {
-        const c = n[t.key];
-        return c !== undefined && c > 0 ? { ...t, count: c } : { ...t };
-      })}
-    />
-  );
-}
-
-/** Khung chung của trang: đường dẫn, tiêu đề, câu dưới tiêu đề, thẻ chuyển danh sách. */
-export function OpsFrame(props: { title: string; sub: string; children: ReactNode }) {
+/** Khung chung của trang (G1): đường dẫn, tiêu đề, một dòng tóm tắt. Chuyển giữa các danh sách bằng menu con Giao hàng. */
+export function OpsFrame(props: { title: string; meta: string; children: ReactNode }) {
   return (
     <div className="ops">
       <PageHeader title={props.title} crumbs={[{ label: "Vận chuyển" }, { label: props.title }]} />
-      <p className="sub muted">{props.sub}</p>
-      <OpsTabs />
+      <p className="small muted ops-meta">{props.meta}</p>
       {props.children}
     </div>
   );

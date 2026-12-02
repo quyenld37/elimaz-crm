@@ -3,7 +3,7 @@
 // hộp thoại; sửa là trang riêng /settings/carriers/:id. Nút sửa, thêm, thay khóa chỉ cho quyền
 // fulfillment.carrier_accounts.manage (máy chủ vẫn kiểm). Cột "Hiện trên web" là nguồn duy nhất của danh sách hãng trên
 // website (Q-30).
-import { Button, DataTable, StatusChip, type DataColumn } from "../../ui";
+import { Button, DataTable, StatusChip, Tabs, type DataColumn } from "../../ui";
 import { useState } from "react";
 import type { CarrierAccount } from "../../api";
 import { errorMessage } from "../../app/errors";
@@ -128,7 +128,7 @@ function accountColumns(
   ];
 }
 
-/** focusWeb: mở từ mục menu "Hãng trên web" (nhóm Website, Task 208) → cuộn tới thẻ Hãng trên website. */
+/** focusWeb: mở từ mục menu "Hãng trên web" (nhóm Website, Task 208) → mở thẳng thẻ Hãng trên website (G12). */
 export function CarrierAccountsPage({ focusWeb = false }: { focusWeb?: boolean }) {
   const perms = usePerms();
   const manage = perms.can(PERM_MANAGE);
@@ -138,6 +138,7 @@ export function CarrierAccountsPage({ focusWeb = false }: { focusWeb?: boolean }
   const [q, setQ] = useState("");
   const [carrier, setCarrier] = useState("");
   const [wh, setWh] = useState("");
+  const [tab, setTab] = useState<"accounts" | "web">(focusWeb ? "web" : "accounts");
   const [adding, setAdding] = useState(false);
   const [rekey, setRekey] = useState<CarrierAccount | null>(null);
 
@@ -170,10 +171,7 @@ export function CarrierAccountsPage({ focusWeb = false }: { focusWeb?: boolean }
         <div className="grow">
           <p className="crumb">Vận chuyển / Kết nối vận chuyển</p>
           <h1>Kết nối vận chuyển</h1>
-          <p className="sub">
-            Tài khoản của shop ở từng hãng. Danh sách hãng hiện trên website lấy từ cột "Hiện trên web" ở đây (một nơi
-            lưu).
-          </p>
+          <p className="sub">Tài khoản của shop ở từng hãng và hãng khách thấy khi đặt hàng trên website.</p>
         </div>
         <div className="row">
           {perms.can("fulfillment.settings.manage") && perms.can("fulfillment.read") && (
@@ -202,64 +200,80 @@ export function CarrierAccountsPage({ focusWeb = false }: { focusWeb?: boolean }
       )}
       {ready && all.length > 0 && (
         <>
-          <div className="toolbar">
-            <input
-              className="input is-search"
-              placeholder="Tìm theo tên tài khoản"
-              aria-label="Tìm tài khoản"
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-              }}
-            />
-            <div className="select-wrap">
-              <select
-                aria-label="Hãng"
-                value={carrier}
-                onChange={(e) => {
-                  setCarrier(e.target.value);
-                }}
-              >
-                <option value="">Mọi hãng</option>
-                {CARRIER_CHOICES.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="select-wrap">
-              <select
-                aria-label="Kho"
-                value={wh}
-                onChange={(e) => {
-                  setWh(e.target.value);
-                }}
-              >
-                <option value="">Mọi kho</option>
-                {warehouses.items.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <DataTable
-            caption="Tài khoản hãng"
-            columns={accountColumns(warehouses, pending, manage, setRekey)}
-            rows={rows}
-            rowKey={(a) => a.id}
-            rowClass={(a) => (a.status === "auth_failed" ? "is-err" : a.status === "revoked" ? "is-muted" : undefined)}
-            filtered
-            filteredText="Không có tài khoản khớp bộ lọc."
+          <Tabs
+            label="Phần của Kết nối vận chuyển"
+            value={tab}
+            onChange={(k) => {
+              setTab(k === "web" ? "web" : "accounts");
+            }}
+            tabs={[
+              { key: "accounts", label: "Tài khoản hãng", count: all.length },
+              { key: "web", label: "Hãng trên website", count: all.filter((a) => a.showOnWeb).length },
+            ]}
           />
-          <p className="hint" style={{ marginTop: 8 }}>
-            Sáu trạng thái: Nháp · Đang kiểm tra · Đang hoạt động · Cần cấp quyền lại · Tạm ngừng · Đã thu hồi. Chỉ tài
-            khoản "Đang hoạt động" được báo phí và gửi đơn mới. Tài khoản lỗi không bao giờ tự được thay bằng tài khoản
-            khác.
-          </p>
-          <WebCarriers accounts={all} manage={manage} focus={focusWeb} />
+          {tab === "web" && <WebCarriers accounts={all} manage={manage} />}
+          {tab === "accounts" && (
+            <>
+              <div className="toolbar">
+                <input
+                  className="input is-search"
+                  placeholder="Tìm theo tên tài khoản"
+                  aria-label="Tìm tài khoản"
+                  value={q}
+                  onChange={(e) => {
+                    setQ(e.target.value);
+                  }}
+                />
+                <div className="select-wrap">
+                  <select
+                    aria-label="Hãng"
+                    value={carrier}
+                    onChange={(e) => {
+                      setCarrier(e.target.value);
+                    }}
+                  >
+                    <option value="">Mọi hãng</option>
+                    {CARRIER_CHOICES.map((c) => (
+                      <option key={c.key} value={c.key}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="select-wrap">
+                  <select
+                    aria-label="Kho"
+                    value={wh}
+                    onChange={(e) => {
+                      setWh(e.target.value);
+                    }}
+                  >
+                    <option value="">Mọi kho</option>
+                    {warehouses.items.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <DataTable
+                caption="Tài khoản hãng"
+                columns={accountColumns(warehouses, pending, manage, setRekey)}
+                rows={rows}
+                rowKey={(a) => a.id}
+                rowClass={(a) =>
+                  a.status === "auth_failed" ? "is-err" : a.status === "revoked" ? "is-muted" : undefined
+                }
+                filtered
+                filteredText="Không có tài khoản khớp bộ lọc."
+              />
+              <p className="hint" style={{ marginTop: 8 }}>
+                Chỉ tài khoản "Đang hoạt động" được báo phí và gửi đơn mới. Tài khoản lỗi không bao giờ tự được thay
+                bằng tài khoản khác.
+              </p>
+            </>
+          )}
         </>
       )}
       {adding && (

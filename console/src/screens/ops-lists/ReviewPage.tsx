@@ -88,7 +88,7 @@ export function ReviewPage() {
             )
           )}
           {it.orderId !== undefined && (
-            <Button size="sm" to={`/don/${it.orderId}`}>
+            <Button size="sm" variant="text" to={`/don/${it.orderId}`}>
               {orderActionLabel(it.kind)}
             </Button>
           )}
@@ -97,7 +97,10 @@ export function ReviewPage() {
     },
   ];
   return (
-    <OpsFrame title="Cần xem" sub="Việc hệ thống không tự quyết được: mỗi dòng một câu hướng dẫn và nút xử lý.">
+    <OpsFrame
+      title="Cần xem"
+      meta={`${String(total ?? rows?.length ?? 0)} việc · lọc theo loại áp cho các việc đã tải`}
+    >
       <Segmented
         label="Loại việc"
         value={kind}
@@ -114,7 +117,6 @@ export function ReviewPage() {
         empty={{ title: "Không có việc cần xem", text: "Vận đơn nào cần người quyết sẽ vào đây." }}
         {...pagedTable(list, "việc", shown)}
       />
-      <p className="hint">"Đã xử lý" đòi ghi cách xử lý. Lọc theo loại chỉ áp cho các việc đã tải.</p>
       {pick !== null && pick.how === "anomaly" && (
         <ResolveAnomalyDialog
           item={pick.item}
