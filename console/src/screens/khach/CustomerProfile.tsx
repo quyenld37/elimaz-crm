@@ -23,8 +23,15 @@ import { VN_TIME_ZONE } from "../../app/time";
 import { cleanPhone, displayPhone, shortDate } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
 import {
+  ActionMenu,
+  type ActionMenuItem,
+  Avatar,
   Button,
   FormDialog,
+  StatTile,
+  StatTiles,
+  Tabs,
+  type TabItem,
   LoadingState,
   Notice,
   DateField,
@@ -38,7 +45,7 @@ import {
   toast,
 } from "../../ui";
 import { CUSTOMER_TOPIC, customerKey, headers, reloadCustomers, useCustomer, usePerms } from "./customerData";
-import { percentText } from "./customerRules";
+import { isReturnsRisk, percentText } from "./customerRules";
 import { NameField } from "./CreateCustomerDialog";
 import { CustomerTimeline, NotesPanel } from "./NotesPanel";
 import { TagsEditor } from "./TagsEditor";
@@ -156,9 +163,32 @@ function Contacts({ c, canWrite }: { c: Customer; canWrite: boolean }) {
     unwrap(addCustomerIdentity({ path: { id: b.id }, body: b.body, headers: headers(key) })),
   );
   const owner = add.error instanceof ApiError && add.error.code === "identity_taken" ? add.error.details.ownerId : null;
-  const doRemove = async (identityId: string) => {
-    const r = await remove.run({ id: c.rootId, identityId });
-    if (r.ok) reloadCustomers(qc);
+  // K7: gỡ ngay, toast "Hoàn tác" 10 giây thêm lại đúng loại và giá trị (nguồn ghi "nhân viên thêm").
+  const doRemove = async (i: CustomerIdentity, shown: string) => {
+    const r = await remove.run({ id: c.rootId, identityId: i.id });
+    if (!r.ok) return;
+    reloadCustomers(qc);
+    const rootId = c.rootId;
+    const kind = i.kind;
+    const value = i.value;
+    if (kind !== "phone" && kind !== "email" && kind !== "zalo_uid") return;
+    toast(`Đã gỡ ${shown === "" ? KIND_TEXT[kind] : shown}`, {
+      action: {
+        label: "Hoàn tác",
+        onClick: () => {
+          unwrap(
+            addCustomerIdentity({ path: { id: rootId }, body: { kind, value }, headers: headers(crypto.randomUUID()) }),
+          ).then(
+            () => {
+              reloadCustomers(qc);
+            },
+            (e: unknown) => {
+              toast(errorMessage(e), { tone: "err" });
+            },
+          );
+        },
+      },
+    });
   };
   const doAdd = async () => {
     const v = kind === "phone" ? cleanPhone(value) : value.trim();
@@ -197,7 +227,7 @@ function Contacts({ c, canWrite }: { c: Customer; canWrite: boolean }) {
                   aria-label={`Gỡ ${shown}`}
                   disabled={remove.pending}
                   onClick={() => {
-                    void doRemove(i.id);
+                    void doRemove(i, shown);
                   }}
                 >
                   Gỡ
@@ -402,6 +432,7 @@ export function CustomerProfile() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
+  const [pane, setPane] = useState("activity");
   const del = useWriteAction((key, b: { id: string; version: number }) =>
     unwrap(deleteCustomer({ path: { id: b.id }, headers: headers(key), body: { version: b.version } })),
   );
@@ -435,6 +466,15 @@ export function CustomerProfile() {
   const c = q.data;
   if (c === undefined) return <LoadingState active label="Đang tải hồ sơ khách" kind="lines" />;
   const s = c.stats;
+  const showFeedback = perms.can("customer.feedback.read");
+  // K14: điện thoại chia thẻ; máy tính hiện đủ hai cột (lớp k-pane chỉ ẩn dưới 760px).
+  const paneTabs: TabItem[] = [
+    { key: "activity", label: "Hoạt động" },
+    { key: "contact", label: "Liên hệ" },
+    { key: "tags", label: "Nhãn" },
+    ...(showFeedback ? [{ key: "feedback", label: "Góp ý" }] : []),
+  ];
+  const paneClass = (k: string) => (pane === k ? "k-pane is-on" : "k-pane");
   const deleted = c.deletedAt !== undefined;
   const mayWrite = perms.can("customer.write");
   // Khách đã xóa chỉ đọc: máy chủ từ chối sửa bằng 409 customer_deleted, nên màn không vẽ nút sửa nào.
@@ -455,7 +495,6 @@ export function CustomerProfile() {
         </>
       ),
       confirmLabel: "Xóa khách",
-      typeToConfirm: c.code,
     });
     if (!ok) return;
     const r = await runWrite(del, c);
@@ -480,6 +519,22 @@ export function CustomerProfile() {
     });
     void navigate("/khach");
   };
+  // K4: Gộp và Xóa gom vào ⋯; mục hiện theo quyền (gộp: customer.merge; xóa: customer.write).
+  const more: ActionMenuItem[] = [
+    ...(perms.can("customer.merge") && !deleted
+      ? [{ label: "Gộp với khách khác", onSelect: () => void navigate(`/khach/${c.rootId}/gop`) }]
+      : []),
+    ...(canWrite
+      ? [
+          {
+            label: "Xóa khách…",
+            onSelect: () => {
+              void doDelete();
+            },
+          },
+        ]
+      : []),
+  ];
   const doRestore = async () => {
     if ((await runWrite(restore, c)).ok) toast("Đã khôi phục khách");
   };
@@ -490,10 +545,7 @@ export function CustomerProfile() {
         title={c.fullName}
         crumbs={[{ label: "Khách hàng", to: "/khach" }, { label: c.code }]}
         actions={
-          <>
-            {perms.can("customer.merge") && !deleted && (
-              <Button to={`/khach/${c.rootId}/gop`}>Gộp với khách khác</Button>
-            )}
+          <div className="k-acts">
             {canWrite && (
               <Button
                 onClick={() => {
@@ -503,27 +555,17 @@ export function CustomerProfile() {
                 Sửa
               </Button>
             )}
-            {canWrite && (
-              <Button
-                variant="danger-line"
-                loading={del.pending}
-                loadingLabel="Đang xóa…"
-                onClick={() => {
-                  void doDelete();
-                }}
-              >
-                Xóa khách
-              </Button>
-            )}
+            {more.length > 0 && <ActionMenu label="Thêm thao tác" items={more} disabled={del.pending} />}
             {perms.can("order.create") && !deleted && (
-              <Button variant="primary" to="/don/moi">
-                Lên đơn
+              <Button variant="primary" to={`/don/moi?khach=${c.rootId}`}>
+                Lên đơn cho khách này
               </Button>
             )}
-          </>
+          </div>
         }
       />
       <div className="row" style={{ marginBottom: 16 }}>
+        <Avatar name={c.fullName} />
         <StatusChip tone={c.lifecycle === "customer" ? "success" : "off"}>
           {c.lifecycle === "customer" ? "Đã mua" : "Tiềm năng"}
         </StatusChip>
@@ -553,41 +595,41 @@ export function CustomerProfile() {
 
       <Candidates c={c} canMerge={perms.can("customer.merge") && !deleted} />
 
-      <div className="kpis" style={{ marginBottom: 24 }}>
-        <div className="kpi">
-          <p className="small muted">Đơn</p>
-          <p className="v">{s.orderCount}</p>
-          <p className="xs muted">không tính nháp, đã hủy</p>
-        </div>
-        <div className="kpi">
-          <p className="small muted">Thành công / hoàn</p>
-          <p className="v">{`${String(s.deliveredCount)} / ${String(s.returnedCount)}`}</p>
-          <p className="xs muted">{`tỷ lệ hoàn ${percentText(s.returnRateBp)}`}</p>
-        </div>
-        <div className="kpi">
-          <p className="small muted">Đã chi</p>
-          <p className="v">
-            <span className="money">{formatMoney(s.totalSpent)}</span>
-          </p>
-          <p className="xs muted">đơn thành công trừ tiền trả hàng</p>
-        </div>
-        <div className="kpi">
-          <p className="small muted">Mua gần nhất</p>
-          <p className="v num">{s.lastOrderAt === undefined ? "—" : shortDate(s.lastOrderAt)}</p>
-        </div>
-      </div>
+      <StatTiles label="Số liệu của khách">
+        <StatTile label="Đơn (trừ nháp, đã hủy)" value={s.orderCount} />
+        <StatTile
+          label="Thành công / hoàn"
+          value={`${String(s.deliveredCount)} / ${String(s.returnedCount)}`}
+          sub={`hoàn ${percentText(s.returnRateBp)}`}
+          alert={isReturnsRisk(s.returnRateBp)}
+        />
+        <StatTile label="Đã chi (thành công trừ trả hàng)" value={formatMoney(s.totalSpent)} />
+        <StatTile label="Mua gần nhất" value={s.lastOrderAt === undefined ? "—" : shortDate(s.lastOrderAt)} />
+      </StatTiles>
 
+      <div className="k-mtabs">
+        <Tabs label="Phần hồ sơ" tabs={paneTabs} value={pane} onChange={setPane} />
+      </div>
       <div className="cols">
-        <div className="stack">
-          <CustomerTimeline customer={c} />
-          {canWrite && <NotesPanel customerId={c.rootId} />}
+        <div className={paneClass("activity")}>
+          <CustomerTimeline customer={c} composer={canWrite ? <NotesPanel customerId={c.rootId} /> : undefined} />
         </div>
         <div className="stack">
-          <TagsEditor customer={c} canWrite={canWrite} />
-          <Contacts c={c} canWrite={canWrite} />
-          <Addresses c={c} />
-          <Members c={c} />
-          {perms.can("customer.feedback.read") && <CustomerFeedback customerId={c.rootId} />}
+          <div className={paneClass("tags")}>
+            <TagsEditor customer={c} canWrite={canWrite} />
+          </div>
+          <div className={paneClass("contact")}>
+            <div className="stack">
+              <Contacts c={c} canWrite={canWrite} />
+              <Addresses c={c} />
+              <Members c={c} />
+            </div>
+          </div>
+          {showFeedback && (
+            <div className={paneClass("feedback")}>
+              <CustomerFeedback customerId={c.rootId} />
+            </div>
+          )}
         </div>
       </div>
       {editing && (

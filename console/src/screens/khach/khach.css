@@ -110,3 +110,73 @@
   flex-wrap: wrap;
   gap: 4px;
 }
+
+/* Task 640 (UI-KH, mockup ux-2911 nhom-khach.html): dòng khách, thanh nhận/hoàn, thẻ hồ sơ trên điện thoại. */
+.k-cus {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.k-cus .c-cus a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* K3: liên kết tên phủ cả dòng (ui/DataTable chưa có onRowClick). */
+.k-row {
+  position: relative;
+}
+.k-cus .cell-a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.k-rr {
+  display: grid;
+  gap: 4px;
+  min-width: 120px;
+}
+.k-bar {
+  display: block;
+  height: 4px;
+  border-radius: var(--r);
+  background: var(--rule);
+  overflow: hidden;
+}
+.k-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+.k-bar-hi i {
+  background: var(--buy);
+}
+.k-deleted-link {
+  margin: 4px 0 8px;
+  text-align: right;
+}
+.k-mtabs {
+  display: none;
+}
+@media (max-width: 759px) {
+  .k-mtabs {
+    display: block;
+    margin-bottom: 12px;
+  }
+  .k-pane {
+    display: none;
+  }
+  .k-pane.is-on {
+    display: block;
+  }
+  .k-acts {
+    position: sticky;
+    bottom: 64px;
+    z-index: 5;
+    display: flex;
+    gap: 8px;
+    padding: 8px 0;
+    background: var(--paper);
+  }
+}
