@@ -15,7 +15,7 @@ import {
 } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, DataTable, Money, Notice, StatusChip, statusTone } from "../../ui";
+import { Button, DataTable, Money, Notice, StatusChip, confirmDelete, statusTone } from "../../ui";
 import { RETURN_KIND_TEXT, RETURN_STATUS_TEXT } from "./labels";
 import { returnCancellable } from "./returnRules";
 import { ORDER_TOPIC, orderKey, timelineKey } from "./orderData";
@@ -120,7 +120,15 @@ export function ReturnsCard({ order, returns, error, can }: ReturnsCardProps) {
                       variant="text"
                       disabled={write.pending}
                       onClick={() => {
-                        void run({ kind: "cancel", returnId: r.id, version: r.version });
+                        // D11: hủy phiếu hỏi lại một lần (trước đây bấm là hủy ngay).
+                        void confirmDelete({
+                          title: `Hủy phiếu ${r.code}?`,
+                          body: "Phiếu chưa nhận hàng nên tồn và tiền không đổi. Muốn trả lại thì tạo phiếu mới.",
+                          confirmLabel: "Hủy phiếu",
+                          cancelLabel: "Không hủy",
+                        }).then((yes) => {
+                          if (yes) void run({ kind: "cancel", returnId: r.id, version: r.version });
+                        });
                       }}
                     >
                       Hủy phiếu

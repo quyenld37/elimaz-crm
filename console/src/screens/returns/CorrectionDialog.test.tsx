@@ -14,6 +14,9 @@ import {
   confirmedOrder,
   grantsAt,
   installFake,
+  isOff,
+  moreItem,
+  pickMore,
   renderPanel,
   shipment,
   type Fake,
@@ -60,11 +63,7 @@ function preview(p: Partial<ShipmentCorrectionPreview> = {}): ShipmentCorrection
 }
 
 async function openCorrection() {
-  const b = await within(panel()).findByRole<HTMLButtonElement>("button", { name: 'Đảo "Thành công"' });
-  await waitFor(() => {
-    expect(b.disabled).toBe(false);
-  });
-  fireEvent.click(b);
+  await pickMore(panel(), 'Đảo "Thành công"');
   return screen.findByRole("dialog", { name: 'Đảo "Thành công" · DH0001235' });
 }
 
@@ -144,21 +143,17 @@ describe('Đảo "Thành công" (TI08)', () => {
 
   it("không có fulfillment.correct: nút mờ kèm lý do", async () => {
     renderPanel(sent({ status: "delivered", label: "Thành công" }));
-    const b = await within(panel()).findByRole<HTMLButtonElement>("button", { name: 'Đảo "Thành công"' });
+    const b = await moreItem(panel(), 'Đảo "Thành công"');
     await waitFor(() => {
       expect(panel().textContent).toContain('Cần quyền "Sửa vận đơn" (Chủ, Quản lý)');
     });
-    expect(b.disabled).toBe(true);
+    expect(isOff(b)).toBe(true);
   });
 });
 
 describe("Giao một phần (TD09, HV29)", () => {
   async function openPartial() {
-    const b = await within(panel()).findByRole<HTMLButtonElement>("button", { name: "Ghi giao một phần" });
-    await waitFor(() => {
-      expect(b.disabled).toBe(false);
-    });
-    fireEvent.click(b);
+    await pickMore(panel(), "Ghi giao một phần");
     return screen.findByRole("dialog", { name: "Giao một phần · DH0001235" });
   }
 
@@ -214,18 +209,19 @@ describe("Giao một phần (TD09, HV29)", () => {
   it("chờ thu gom: chỉ có nút khi hãng đã báo giao một phần (vận đơn cần xem)", async () => {
     const view = renderPanel(sent({ status: "awaiting_pickup", label: "Chờ thu gom" }, "fulfillment.correct"));
     expect(await within(panel()).findByRole("button", { name: "Đồng bộ lại" })).toBeTruthy();
-    expect(within(panel()).queryByRole("button", { name: "Ghi giao một phần" })).toBeNull();
+    await moreItem(panel(), "Hủy / đổi hãng");
+    expect(screen.queryByRole("menuitem", { name: /^Ghi giao một phần/ })).toBeNull();
     view.unmount();
     renderPanel(sent({ status: "awaiting_pickup", label: "Chờ thu gom", needsReview: true }, "fulfillment.correct"));
-    expect(await within(panel()).findByRole("button", { name: "Ghi giao một phần" })).toBeTruthy();
+    expect(await moreItem(panel(), "Ghi giao một phần")).toBeTruthy();
   });
 
   it("không có quyền Sửa vận đơn: nút mờ kèm lý do", async () => {
     renderPanel(sent({ status: "shipping", label: "Đang chuyển" }));
-    const b = await within(panel()).findByRole<HTMLButtonElement>("button", { name: "Ghi giao một phần" });
+    const b = await moreItem(panel(), "Ghi giao một phần");
     await waitFor(() => {
       expect(panel().textContent).toContain('Cần quyền "Sửa vận đơn" (Chủ, Quản lý)');
     });
-    expect(b.disabled).toBe(true);
+    expect(isOff(b)).toBe(true);
   });
 });

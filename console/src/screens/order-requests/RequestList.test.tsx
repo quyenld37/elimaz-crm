@@ -46,12 +46,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// D15: ba trạng thái đã đóng gom vào thẻ "Đã đóng ▾"; bên dưới là Hoàn tất / Từ chối / Khách đã hủy / Tất cả.
+const closedTab = () => screen.getByRole("tab", { name: /^Đã đóng/ });
+const closedPick = (name: RegExp) => {
+  fireEvent.click(screen.getByRole("radio", { name }));
+};
+const showAllRequests = async () => {
+  fireEvent.click(await screen.findByRole("tab", { name: /^Đã đóng/ }));
+  closedPick(/^Tất cả/);
+};
+
 const row = (ref: string) => screen.findByRole("row", { name: new RegExp(ref) });
 
 describe("Danh sách yêu cầu", () => {
   it("mỗi dòng: mã yêu cầu dẫn tới chi tiết, loại, đơn dẫn tới trang đơn, khách, trạng thái, ảnh; đóng thì mờ", async () => {
     renderAt("/don/yeu-cau");
-    fireEvent.click(await screen.findByRole("tab", { name: /^Tất cả/ }));
+    await showAllRequests();
     const r1 = await row("YC0000148");
     expect(within(r1).getByRole("link", { name: "YC0000148" }).getAttribute("href")).toBe(`/don/yeu-cau/${RQ1}`);
     expect(within(r1).getByText("Đổi hàng")).toBeTruthy();
@@ -100,8 +110,16 @@ describe("Danh sách yêu cầu", () => {
     expect(fake.listCalls[0]?.getAll("statuses")).toEqual(OPEN);
     expect(fake.listCalls[0]?.get("status")).toBeNull();
     expect(screen.queryByRole("row", { name: /YC0000131/ })).toBeNull();
-    for (const name of ["Đã tiếp nhận 2", "Đang kiểm tra 1", "Hoàn tất 1", "Khách đã hủy 1", "Tất cả 9"]) {
+    for (const name of ["Đã tiếp nhận 2", "Đang kiểm tra 1", "Đã đóng ▾ 3"]) {
       expect(screen.getByRole("tab", { name })).toBeTruthy();
+    }
+    // D15: không còn thẻ riêng cho ba trạng thái đã đóng; số của chúng nằm ở thanh con khi mở "Đã đóng ▾".
+    for (const name of [/^Hoàn tất/, /^Từ chối/, /^Khách đã hủy/, /^Tất cả/]) {
+      expect(screen.queryByRole("tab", { name })).toBeNull();
+    }
+    fireEvent.click(closedTab());
+    for (const name of ["Hoàn tất 1", "Từ chối 1", "Khách đã hủy 1", "Tất cả 9"]) {
+      expect(screen.getByRole("radio", { name })).toBeTruthy();
     }
   });
 
@@ -110,17 +128,21 @@ describe("Danh sách yêu cầu", () => {
     renderAt("/don/yeu-cau");
     await row("YC0000148");
     expect(screen.getByRole("tab", { name: "Đang mở" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Tất cả" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Đã đóng ▾" })).toBeTruthy();
   });
 
   it("lọc trạng thái bằng thanh nhãn, lọc loại, tìm gửi status, kind, q lên API", async () => {
     renderAt("/don/yeu-cau");
     await row("YC0000148");
-    fireEvent.click(screen.getByRole("tab", { name: /^Tất cả/ }));
+    await showAllRequests();
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.getAll("statuses")).toEqual([]);
     });
     expect(fake.listCalls.at(-1)?.get("status")).toBeNull();
+    closedPick(/^Từ chối/);
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.get("status")).toBe("rejected");
+    });
     fireEvent.click(screen.getByRole("tab", { name: /^Cần bổ sung/ }));
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("status")).toBe("needs_info");
@@ -201,8 +223,9 @@ describe("Danh sách yêu cầu", () => {
     expect(await screen.findByText("Không có yêu cầu đang mở")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Xem tất cả yêu cầu" }));
     expect(await row("YC0000100")).toBeTruthy();
-    expect(screen.getByRole("tab", { name: /^Tất cả/ }).getAttribute("aria-selected")).toBe("true");
-    fireEvent.click(screen.getByRole("tab", { name: /^Từ chối/ }));
+    expect(closedTab().getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("radio", { name: /^Tất cả/ }).getAttribute("aria-checked")).toBe("true");
+    closedPick(/^Từ chối/);
     expect(await screen.findByText("Không có kết quả nào khớp")).toBeTruthy();
     fake.rows = [];
     fireEvent.click(screen.getByRole("button", { name: "Bỏ mọi bộ lọc" }));
