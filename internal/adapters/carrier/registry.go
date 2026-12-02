@@ -59,6 +59,7 @@ func spxAdapter(cfg config.Config) fulfillment.CarrierAdapter { //nolint:ireturn
 	}
 	return spx.New(spx.Config{
 		BaseURL: cfg.SPX.BaseURL, AppID: cfg.SPX.AppID, AppSecret: cfg.SPX.AppSecret, AddressFile: cfg.SPX.AddressFile,
+		InstantEnabled: cfg.SPX.InstantEnabled,
 	})
 }
 

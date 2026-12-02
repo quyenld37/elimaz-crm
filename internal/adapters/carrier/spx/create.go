@@ -97,7 +97,7 @@ func (a *Adapter) CreateShipment(ctx context.Context, acc fulfillment.Account, r
 
 // createOrder kiểm (giới hạn, SĐT, mã đơn, địa giới, trường bắt buộc của 1.2) và dựng đơn của 1.2, không gọi mạng.
 // Tên, địa chỉ chi tiết người gửi, người nhận ("Y" ở 1.2) rỗng → từ chối spx_missing_field.
-func (*Adapter) createOrder(acc fulfillment.Account, r fulfillment.CreateRequest) (orderCreate, user, error) {
+func (a *Adapter) createOrder(acc fulfillment.Account, r fulfillment.CreateRequest) (orderCreate, user, error) {
 	u, err := userOf(acc)
 	if err != nil {
 		return orderCreate{}, user{}, err
@@ -109,7 +109,7 @@ func (*Adapter) createOrder(acc fulfillment.Account, r fulfillment.CreateRequest
 		return orderCreate{}, user{}, rejected(codeOrderID, "mã vận đơn dài quá 32 ký tự")
 	}
 	base, err := newOrder(acc, shipment{
-		from: r.From, to: r.To, parcel: r.Parcel, cod: r.CODAmount, service: r.Service, options: r.Options,
+		from: r.From, to: r.To, parcel: r.Parcel, cod: r.CODAmount, service: r.Service, options: r.Options, instantOn: a.instant,
 	})
 	if err != nil {
 		return orderCreate{}, user{}, err

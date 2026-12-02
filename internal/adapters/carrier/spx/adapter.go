@@ -33,9 +33,12 @@ type Config struct {
 	AppID       int64
 	AppSecret   logging.Secret
 	AddressFile string
-	HTTPClient  *http.Client
-	Now         func() time.Time
-	Random      func() int64
+	// InstantEnabled bật dịch vụ Hỏa tốc (service_type 2). Mặc định tắt: SPX trả lời qua nhóm chung 01/12 là hỏa tốc
+	// chưa áp dụng cho đơn ngoài sàn (Task 631); bật lại bằng SPX_INSTANT_ENABLED.
+	InstantEnabled bool
+	HTTPClient     *http.Client
+	Now            func() time.Time
+	Random         func() int64
 }
 
 // Adapter là adapter SPX Express; an toàn khi nhiều worker dùng chung.
@@ -46,6 +49,7 @@ type Adapter struct {
 	appID       int64
 	secret      logging.Secret
 	addressFile string
+	instant     bool
 	hc          *http.Client
 	now         func() time.Time
 	random      func() int64
@@ -57,7 +61,7 @@ type Adapter struct {
 // New dựng adapter từ cfg.
 func New(cfg Config) *Adapter {
 	a := &Adapter{
-		base: strings.TrimRight(cfg.BaseURL, "/"), appID: cfg.AppID, secret: cfg.AppSecret, addressFile: cfg.AddressFile,
+		base: strings.TrimRight(cfg.BaseURL, "/"), appID: cfg.AppID, secret: cfg.AppSecret, addressFile: cfg.AddressFile, instant: cfg.InstantEnabled,
 		hc: cfg.HTTPClient, now: cfg.Now, random: cfg.Random,
 	}
 	if a.hc == nil {

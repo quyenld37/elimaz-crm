@@ -325,6 +325,8 @@ type SPXConfig struct {
 	AppSecret   logging.Secret
 	BaseURL     string
 	AddressFile string
+
+	InstantEnabled bool
 }
 ```
 

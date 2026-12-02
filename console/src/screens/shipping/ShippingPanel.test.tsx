@@ -258,6 +258,29 @@ describe("So phí (VC02, HV07, HV08)", () => {
     expect(shipWrites()[0]?.body).toMatchObject({ carrierAccountId: A_SPX, service: "2" });
   });
 
+  it("SPX hỏa tốc tắt (Task 631): báo phí chỉ trả Tiêu chuẩn → một lựa chọn, màn không nhắc Hỏa tốc ở đâu cả", async () => {
+    const A_SPX = "0195f3b2-0000-7000-8000-00000000ac0a";
+    fake.quotes.set("", {
+      requestId: REQ1,
+      items: [
+        quote({
+          carrierAccountId: A_SPX,
+          accountName: "SPX — Kho chính",
+          carrierKey: "spx",
+          quoteId: "0195f3b2-0000-7000-8000-00000000ad0a",
+          service: "1",
+          serviceName: "SPX Tiêu chuẩn",
+          feeTotal: 35_400,
+          expectedDays: undefined,
+        }),
+      ],
+    });
+    renderPanel(confirmedOrder());
+    await sendButton("Gửi hãng · SPX · 35.400 ₫");
+    expect(within(rows()).getAllByRole("radio")).toHaveLength(1);
+    expect(panel().textContent).not.toMatch(/Hỏa tốc/i);
+  });
+
   it("đổi cân nặng sau khi so phí: nút thành Báo phí lại, gửi đúng cân nặng mới", async () => {
     latestQuotes();
     renderPanel(confirmedOrder());

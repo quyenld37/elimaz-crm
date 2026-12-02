@@ -244,6 +244,8 @@ type SPXConfig struct {
 	AppSecret   logging.Secret
 	BaseURL     string
 	AddressFile string
+	// InstantEnabled (SPX_INSTANT_ENABLED=true): bật dịch vụ Hỏa tốc; mặc định tắt (SPX: chưa áp dụng cho đơn ngoài sàn, Task 631).
+	InstantEnabled bool
 }
 
 // LogValue chỉ in các trường không bí mật, để Config ghi vào log được.
@@ -506,11 +508,14 @@ func (r *reader) fakeCarrier(cfg *Config) {
 // spx đọc khóa ứng dụng SPX (Task 129): không biến nào → zero; có một biến thì cả ba SPX_APP_ID (số nguyên dương),
 // SPX_APP_SECRET, SPX_BASE_URL (https, không query) bắt buộc. Lỗi chỉ nêu tên biến, không in giá trị.
 func (r *reader) spx() SPXConfig {
-	keys := []string{"SPX_APP_ID", "SPX_APP_SECRET", "SPX_BASE_URL", "SPX_ADDRESS_FILE"}
+	keys := []string{"SPX_APP_ID", "SPX_APP_SECRET", "SPX_BASE_URL", "SPX_ADDRESS_FILE", "SPX_INSTANT_ENABLED"}
 	if !slices.ContainsFunc(keys, func(k string) bool { return r.optional(k) != "" }) {
 		return SPXConfig{}
 	}
-	c := SPXConfig{AppSecret: logging.Secret(r.required("SPX_APP_SECRET")), AddressFile: r.optional("SPX_ADDRESS_FILE")}
+	c := SPXConfig{
+		AppSecret: logging.Secret(r.required("SPX_APP_SECRET")), AddressFile: r.optional("SPX_ADDRESS_FILE"),
+		InstantEnabled: r.boolean("SPX_INSTANT_ENABLED", false),
+	}
 	if v := r.required("SPX_APP_ID"); v != "" {
 		id, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || id <= 0 {

@@ -65,8 +65,10 @@ const (
 	codeInstantCOD    = "spx_instant_cod"
 	codeInstantOption = "spx_instant_option"
 	// Task 629: hỏa tốc chỉ nhận hàng khi hãng tới lấy; chọn cả hai cách giao.
-	codeInstantDropOff  = "spx_instant_dropoff"
-	codeHandover        = "spx_handover"
+	codeInstantDropOff = "spx_instant_dropoff"
+	codeHandover       = "spx_handover"
+	// Task 631: hỏa tốc tắt theo cấu hình (SPX_INSTANT_ENABLED), chặn trước mạng.
+	codeInstantDisabled = "spx_instant_disabled"
 	codePartialDelivery = "spx_partial_delivery"
 	codePartialItems    = "spx_partial_items"
 	codeDeclaredValue   = "spx_declared_value_required"

@@ -465,6 +465,21 @@ func TestDispatchQuoteFrom(t *testing.T) {
 	}
 }
 
+// Task 631: tự gửi không chọn dịch vụ thì không lấy dòng hỏa tốc (Express) làm phí: nếu hãng trả hỏa tốc rẻ nhất, phí
+// chấm phải là của dịch vụ đầu không phải hỏa tốc (đơn sẽ được gửi bằng dịch vụ mặc định của hãng).
+func TestDispatchQuoteFrom_SkipsExpress(t *testing.T) {
+	fq := fulfillment.FeeQuote{Results: []fulfillment.QuoteResult{
+		{Service: "2", Total: 15000, Express: true}, {Service: "1", Total: 32000},
+	}}
+	if q := fulfillment.DispatchQuoteFrom(fq, ""); q.ErrorCode != "" || q.Fee != 32000 {
+		t.Fatalf("không chọn dịch vụ: %+v, muốn phí 32000 của dịch vụ không hỏa tốc", q)
+	}
+	only := fulfillment.FeeQuote{Results: []fulfillment.QuoteResult{{Service: "2", Total: 15000, Express: true}}}
+	if q := fulfillment.DispatchQuoteFrom(only, ""); q.ErrorCode != fulfillment.QuoteErrRejected {
+		t.Fatalf("chỉ có hỏa tốc: %+v, muốn rejected", q)
+	}
+}
+
 func TestRecheckDispatch(t *testing.T) {
 	s := fulfillment.DefaultAutoDispatchSettings()
 	f := cleanFacts()
