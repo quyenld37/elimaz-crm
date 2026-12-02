@@ -115,14 +115,17 @@ describe("Thẻ vận đơn đã gửi (trạng thái D, E)", () => {
 
   it("Task 632: nút Hủy / đổi hãng mờ: SPX đã lấy hàng nói dùng 'Khách hủy — yêu cầu hoàn'; hãng khác giữ câu cũ", async () => {
     renderPanel(sent({ carrierKey: "spx", accountName: "SPX", returnByMessage: true }));
-    await within(panel()).findByRole("button", { name: "Hủy / đổi hãng" });
+    // D10: "Hủy / đổi hãng" nằm trong "Thêm ▾", mờ khi hãng đã lấy hàng.
+    await moreItem(panel(), "Hủy / đổi hãng");
+    expect(isOff(screen.getByRole("menuitem", { name: /^Hủy \/ đổi hãng/ }))).toBe(true);
     expect(panel().textContent).toContain(
       'Hãng đã lấy hàng: không hủy được. Khách không lấy nữa thì dùng "Khách hủy — yêu cầu hoàn".',
     );
     expect(panel().textContent).not.toContain("Muốn dừng giao thì gọi hãng");
     cleanup();
     renderPanel(sent());
-    await within(panel()).findByRole("button", { name: "Hủy / đổi hãng" });
+    await moreItem(panel(), "Hủy / đổi hãng");
+    expect(isOff(screen.getByRole("menuitem", { name: /^Hủy \/ đổi hãng/ }))).toBe(true);
     expect(panel().textContent).toContain("Hãng đã lấy hàng: không hủy được. Muốn dừng giao thì gọi hãng");
     expect(panel().textContent).not.toContain("Khách không lấy nữa");
   });
