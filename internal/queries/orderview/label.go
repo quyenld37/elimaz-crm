@@ -16,7 +16,7 @@ const (
 	LabelNew                      LabelKey = "new"                        // Mới
 	LabelAwaitingDiscountApproval LabelKey = "awaiting_discount_approval" // Chờ duyệt giảm giá
 	LabelAwaitingCustomer         LabelKey = "awaiting_customer"          // Chờ khách xác nhận
-	LabelOutOfStock               LabelKey = "out_of_stock"               // Hết hàng
+	LabelOutOfStock               LabelKey = "out_of_stock"               // Chờ hàng (trước gọi Hết hàng; Task 564)
 	LabelConfirmed                LabelKey = "confirmed"                  // Đã xác nhận
 	LabelPacking                  LabelKey = "packing"                    // Đang đóng gói
 	LabelPacked                   LabelKey = "packed"                     // Đã đóng gói
@@ -24,7 +24,7 @@ const (
 	LabelAwaitingPickup           LabelKey = "awaiting_pickup"            // Chờ thu gom
 	LabelShipping                 LabelKey = "shipping"                   // Đang chuyển
 	LabelDeliveryFailed           LabelKey = "delivery_failed"            // Thất bại
-	LabelReturning                LabelKey = "returning"                  // Đang chuyển hoàn
+	LabelReturning                LabelKey = "returning"                  // Đang hoàn
 	LabelCancelRequested          LabelKey = "cancel_requested"           // Đang yêu cầu hủy
 	LabelCancelled                LabelKey = "cancelled"                  // Đã hủy
 	LabelDelivered                LabelKey = "delivered"                  // Thành công

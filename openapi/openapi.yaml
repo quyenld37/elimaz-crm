@@ -1961,6 +1961,16 @@ paths:
           description: 'true = vận đơn hiện hành đã in nhãn; false = có vận đơn hiện hành, chưa in nhãn (Task M3-45)'
           schema:
             type: boolean
+        - name: cancelKind
+          in: query
+          required: false
+          description: 'Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635)'
+          schema:
+            type: array
+            maxItems: 4
+            items:
+              $ref: "#/components/schemas/OrderCancelKind"
+          explode: true
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -13528,8 +13538,39 @@ components:
           format: date-time
     OrderCounts:
       type: object
-      required: [labels, total]
+      required: [labels, total, groups, cancelKinds]
       properties:
+        groups:
+          type: array
+          description: 'Đủ 6 nhóm của Nhanh theo thứ tự thanh (Task 635): số đơn của nhóm (tổng các nhãn của nhóm), số đơn cần xử lý (nhãn tô đỏ: chờ duyệt giảm giá, chờ hàng, thất bại, đang yêu cầu hủy), các nhãn con theo thứ tự thanh nhãn'
+          items:
+            type: object
+            required: [group, count, attention, labels]
+            properties:
+              group:
+                $ref: "#/components/schemas/OrderGroup"
+              count:
+                type: integer
+                format: int32
+              attention:
+                type: integer
+                format: int32
+              labels:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrderLabel"
+        cancelKinds:
+          type: array
+          description: 'Đủ 4 loại hủy của các đơn cancelled (Task 635); cộng lại bằng số của nhãn cancelled'
+          items:
+            type: object
+            required: [kind, count]
+            properties:
+              kind:
+                $ref: "#/components/schemas/OrderCancelKind"
+              count:
+                type: integer
+                format: int32
         labels:
           type: array
           description: Đủ 17 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0
@@ -15432,6 +15473,14 @@ components:
         - cancelled
         - delivered
         - returned
+    OrderGroup:
+      type: string
+      description: 'Nhóm của Nhanh trên thanh danh sách đơn (Task 635): confirm Xác nhận, pack Đóng gói, ship Đang chuyển, done Thành công, returns Chuyển hoàn, cancel Hủy (orderview.Groups)'
+      enum: [confirm, pack, ship, done, returns, cancel]
+    OrderCancelKind:
+      type: string
+      description: 'Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng), carrier HVC hủy (hủy qua hãng, dù lý do là gì)'
+      enum: [customer, out_of_stock, system, carrier]
     PendingReason:
       type: string
       description: Lý do đơn mới còn chờ; không có trường này nghĩa là không chờ
@@ -16271,6 +16320,8 @@ components:
         cancelledViaCarrier:
           type: boolean
           description: Đơn hủy qua hãng — màn hiện HVC hủy (Task 593)
+        cancelKind:
+          $ref: "#/components/schemas/OrderCancelKind"
         customerId:
           type: string
           format: uuid

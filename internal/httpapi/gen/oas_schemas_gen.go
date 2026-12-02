@@ -31764,6 +31764,52 @@ func (o OptOptionText) Or(d OptionText) OptionText {
 	return d
 }
 
+// NewOptOrderCancelKind returns new OptOrderCancelKind with value set to v.
+func NewOptOrderCancelKind(v OrderCancelKind) OptOrderCancelKind {
+	return OptOrderCancelKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOrderCancelKind is optional OrderCancelKind.
+type OptOrderCancelKind struct {
+	Value OrderCancelKind
+	Set   bool
+}
+
+// IsSet returns true if OptOrderCancelKind was set.
+func (o OptOrderCancelKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOrderCancelKind) Reset() {
+	var v OrderCancelKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOrderCancelKind) SetTo(v OrderCancelKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOrderCancelKind) Get() (v OrderCancelKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOrderCancelKind) Or(d OrderCancelKind) OrderCancelKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptOrderChannel returns new OptOrderChannel with value set to v.
 func NewOptOrderChannel(v OrderChannel) OptOrderChannel {
 	return OptOrderChannel{
@@ -35494,6 +35540,65 @@ func (*Order) getOrderRes()             {}
 func (*Order) setOrderPendingRes()      {}
 func (*Order) updateOrderRes()          {}
 
+// Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách
+// hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng), carrier
+// HVC hủy (hủy qua hãng, dù lý do là gì).
+// Ref: #/components/schemas/OrderCancelKind
+type OrderCancelKind string
+
+const (
+	OrderCancelKindCustomer   OrderCancelKind = "customer"
+	OrderCancelKindOutOfStock OrderCancelKind = "out_of_stock"
+	OrderCancelKindSystem     OrderCancelKind = "system"
+	OrderCancelKindCarrier    OrderCancelKind = "carrier"
+)
+
+// AllValues returns all OrderCancelKind values.
+func (OrderCancelKind) AllValues() []OrderCancelKind {
+	return []OrderCancelKind{
+		OrderCancelKindCustomer,
+		OrderCancelKindOutOfStock,
+		OrderCancelKindSystem,
+		OrderCancelKindCarrier,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s OrderCancelKind) MarshalText() ([]byte, error) {
+	switch s {
+	case OrderCancelKindCustomer:
+		return []byte(s), nil
+	case OrderCancelKindOutOfStock:
+		return []byte(s), nil
+	case OrderCancelKindSystem:
+		return []byte(s), nil
+	case OrderCancelKindCarrier:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *OrderCancelKind) UnmarshalText(data []byte) error {
+	switch OrderCancelKind(data) {
+	case OrderCancelKindCustomer:
+		*s = OrderCancelKindCustomer
+		return nil
+	case OrderCancelKindOutOfStock:
+		*s = OrderCancelKindOutOfStock
+		return nil
+	case OrderCancelKindSystem:
+		*s = OrderCancelKindSystem
+		return nil
+	case OrderCancelKindCarrier:
+		*s = OrderCancelKindCarrier
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type OrderChannel string
 
 // Ref: #/components/schemas/OrderCodSummary
@@ -35535,9 +35640,26 @@ func (s *OrderCodSummary) SetShopReceived(val SignedMoney) {
 
 // Ref: #/components/schemas/OrderCounts
 type OrderCounts struct {
+	// Đủ 6 nhóm của Nhanh theo thứ tự thanh (Task 635): số đơn của nhóm (tổng các
+	// nhãn của nhóm), số đơn cần xử lý (nhãn tô đỏ: chờ duyệt giảm giá, chờ
+	// hàng, thất bại, đang yêu cầu hủy), các nhãn con theo thứ tự thanh nhãn.
+	Groups []OrderCountsGroupsItem `json:"groups"`
+	// Đủ 4 loại hủy của các đơn cancelled (Task 635); cộng lại bằng số của nhãn
+	// cancelled.
+	CancelKinds []OrderCountsCancelKindsItem `json:"cancelKinds"`
 	// Đủ 17 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0.
 	Labels []OrderCountsLabelsItem `json:"labels"`
 	Total  int32                   `json:"total"`
+}
+
+// GetGroups returns the value of Groups.
+func (s *OrderCounts) GetGroups() []OrderCountsGroupsItem {
+	return s.Groups
+}
+
+// GetCancelKinds returns the value of CancelKinds.
+func (s *OrderCounts) GetCancelKinds() []OrderCountsCancelKindsItem {
+	return s.CancelKinds
 }
 
 // GetLabels returns the value of Labels.
@@ -35548,6 +35670,16 @@ func (s *OrderCounts) GetLabels() []OrderCountsLabelsItem {
 // GetTotal returns the value of Total.
 func (s *OrderCounts) GetTotal() int32 {
 	return s.Total
+}
+
+// SetGroups sets the value of Groups.
+func (s *OrderCounts) SetGroups(val []OrderCountsGroupsItem) {
+	s.Groups = val
+}
+
+// SetCancelKinds sets the value of CancelKinds.
+func (s *OrderCounts) SetCancelKinds(val []OrderCountsCancelKindsItem) {
+	s.CancelKinds = val
 }
 
 // SetLabels sets the value of Labels.
@@ -35561,6 +35693,78 @@ func (s *OrderCounts) SetTotal(val int32) {
 }
 
 func (*OrderCounts) countOrdersRes() {}
+
+type OrderCountsCancelKindsItem struct {
+	Kind  OrderCancelKind `json:"kind"`
+	Count int32           `json:"count"`
+}
+
+// GetKind returns the value of Kind.
+func (s *OrderCountsCancelKindsItem) GetKind() OrderCancelKind {
+	return s.Kind
+}
+
+// GetCount returns the value of Count.
+func (s *OrderCountsCancelKindsItem) GetCount() int32 {
+	return s.Count
+}
+
+// SetKind sets the value of Kind.
+func (s *OrderCountsCancelKindsItem) SetKind(val OrderCancelKind) {
+	s.Kind = val
+}
+
+// SetCount sets the value of Count.
+func (s *OrderCountsCancelKindsItem) SetCount(val int32) {
+	s.Count = val
+}
+
+type OrderCountsGroupsItem struct {
+	Group     OrderGroup   `json:"group"`
+	Count     int32        `json:"count"`
+	Attention int32        `json:"attention"`
+	Labels    []OrderLabel `json:"labels"`
+}
+
+// GetGroup returns the value of Group.
+func (s *OrderCountsGroupsItem) GetGroup() OrderGroup {
+	return s.Group
+}
+
+// GetCount returns the value of Count.
+func (s *OrderCountsGroupsItem) GetCount() int32 {
+	return s.Count
+}
+
+// GetAttention returns the value of Attention.
+func (s *OrderCountsGroupsItem) GetAttention() int32 {
+	return s.Attention
+}
+
+// GetLabels returns the value of Labels.
+func (s *OrderCountsGroupsItem) GetLabels() []OrderLabel {
+	return s.Labels
+}
+
+// SetGroup sets the value of Group.
+func (s *OrderCountsGroupsItem) SetGroup(val OrderGroup) {
+	s.Group = val
+}
+
+// SetCount sets the value of Count.
+func (s *OrderCountsGroupsItem) SetCount(val int32) {
+	s.Count = val
+}
+
+// SetAttention sets the value of Attention.
+func (s *OrderCountsGroupsItem) SetAttention(val int32) {
+	s.Attention = val
+}
+
+// SetLabels sets the value of Labels.
+func (s *OrderCountsGroupsItem) SetLabels(val []OrderLabel) {
+	s.Labels = val
+}
 
 type OrderCountsLabelsItem struct {
 	Label OrderLabel `json:"label"`
@@ -35822,6 +36026,78 @@ func (s *OrderDuplicateResolution) UnmarshalText(data []byte) error {
 		return nil
 	case OrderDuplicateResolutionCancelled:
 		*s = OrderDuplicateResolutionCancelled
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Nhóm của Nhanh trên thanh danh sách đơn (Task 635): confirm Xác nhận, pack Đóng gói,
+// ship Đang chuyển, done Thành công, returns Chuyển hoàn, cancel Hủy (orderview.Groups).
+// Ref: #/components/schemas/OrderGroup
+type OrderGroup string
+
+const (
+	OrderGroupConfirm OrderGroup = "confirm"
+	OrderGroupPack    OrderGroup = "pack"
+	OrderGroupShip    OrderGroup = "ship"
+	OrderGroupDone    OrderGroup = "done"
+	OrderGroupReturns OrderGroup = "returns"
+	OrderGroupCancel  OrderGroup = "cancel"
+)
+
+// AllValues returns all OrderGroup values.
+func (OrderGroup) AllValues() []OrderGroup {
+	return []OrderGroup{
+		OrderGroupConfirm,
+		OrderGroupPack,
+		OrderGroupShip,
+		OrderGroupDone,
+		OrderGroupReturns,
+		OrderGroupCancel,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s OrderGroup) MarshalText() ([]byte, error) {
+	switch s {
+	case OrderGroupConfirm:
+		return []byte(s), nil
+	case OrderGroupPack:
+		return []byte(s), nil
+	case OrderGroupShip:
+		return []byte(s), nil
+	case OrderGroupDone:
+		return []byte(s), nil
+	case OrderGroupReturns:
+		return []byte(s), nil
+	case OrderGroupCancel:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *OrderGroup) UnmarshalText(data []byte) error {
+	switch OrderGroup(data) {
+	case OrderGroupConfirm:
+		*s = OrderGroupConfirm
+		return nil
+	case OrderGroupPack:
+		*s = OrderGroupPack
+		return nil
+	case OrderGroupShip:
+		*s = OrderGroupShip
+		return nil
+	case OrderGroupDone:
+		*s = OrderGroupDone
+		return nil
+	case OrderGroupReturns:
+		*s = OrderGroupReturns
+		return nil
+	case OrderGroupCancel:
+		*s = OrderGroupCancel
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -36169,7 +36445,8 @@ type OrderListItem struct {
 	PendingReason OptPendingReason `json:"pendingReason"`
 	CancelReason  OptCancelReason  `json:"cancelReason"`
 	// Đơn hủy qua hãng — màn hiện HVC hủy (Task 593).
-	CancelledViaCarrier OptBool `json:"cancelledViaCarrier"`
+	CancelledViaCarrier OptBool            `json:"cancelledViaCarrier"`
+	CancelKind          OptOrderCancelKind `json:"cancelKind"`
 	// Gốc của khách.
 	CustomerId   uuid.UUID `json:"customerId"`
 	CustomerName string    `json:"customerName"`
@@ -36234,6 +36511,11 @@ func (s *OrderListItem) GetCancelReason() OptCancelReason {
 // GetCancelledViaCarrier returns the value of CancelledViaCarrier.
 func (s *OrderListItem) GetCancelledViaCarrier() OptBool {
 	return s.CancelledViaCarrier
+}
+
+// GetCancelKind returns the value of CancelKind.
+func (s *OrderListItem) GetCancelKind() OptOrderCancelKind {
+	return s.CancelKind
 }
 
 // GetCustomerId returns the value of CustomerId.
@@ -36364,6 +36646,11 @@ func (s *OrderListItem) SetCancelReason(val OptCancelReason) {
 // SetCancelledViaCarrier sets the value of CancelledViaCarrier.
 func (s *OrderListItem) SetCancelledViaCarrier(val OptBool) {
 	s.CancelledViaCarrier = val
+}
+
+// SetCancelKind sets the value of CancelKind.
+func (s *OrderListItem) SetCancelKind(val OptOrderCancelKind) {
+	s.CancelKind = val
 }
 
 // SetCustomerId sets the value of CustomerId.

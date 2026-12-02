@@ -69,7 +69,10 @@ type OrderFilter struct {
 	PackingStatus          string
 	WarehouseID            *uuid.UUID
 	LabelPrinted           *bool
-	Search                 OrderSearch
+	// CancelKinds: chỉ đơn cancelled có loại hủy (orderview.CancelKindOf) thuộc danh sách (Task 635); loại lạ →
+	// ErrInvalidOrderFilter.
+	CancelKinds []orderview.CancelKind
+	Search      OrderSearch
 }
 
 // OrderShipment là vận đơn hiện hành của một đơn (fulfillment.shipments_v). TrackingCode "" khi hãng chưa cấp. Mode:
@@ -120,6 +123,8 @@ type OrderListRow struct {
 	CancelReason string
 	// CancelledViaCarrier: đơn hủy qua hãng ("HVC hủy", Task 593).
 	CancelledViaCarrier bool
+	// CancelKind là loại hủy theo Nhanh (orderview.CancelKindOf) của đơn cancelled; rỗng với đơn khác (Task 635).
+	CancelKind orderview.CancelKind
 	// CustomerDelivered, CustomerReturned: số đơn giao xong, hoàn của khách gốc (số M2 ở customer.customers_v) cho
 	// "Nhận d/n" (Task 593).
 	CustomerDelivered, CustomerReturned int
@@ -202,6 +207,9 @@ func scanOrderListRow(r pgx.CollectableRow) (OrderListRow, error) {
 		o.COD = &OrderCOD{ToCollect: toCollect.Int64, CarrierHolding: holding.Int64, ShopReceived: received.Int64}
 	}
 	o.Label = orderview.Label(axes)
+	if o.Status == "cancelled" {
+		o.CancelKind = orderview.CancelKindOf(o.CancelReason, o.CancelledViaCarrier)
+	}
 	return o, nil
 }
 
@@ -252,6 +260,27 @@ func OrderLabelCond(l orderview.LabelKey) (string, error) {
 	return "", fmt.Errorf("nhãn đơn lạ: %w", ErrInvalidOrderFilter)
 }
 
+// cancelKindCond trả điều kiện SQL (trên bí danh o) của loại hủy k, khớp từng nhánh của orderview.CancelKindOf; chỉ
+// đơn cancelled. Loại lạ → ErrInvalidOrderFilter.
+func cancelKindCond(k orderview.CancelKind) (string, error) {
+	const (
+		cancelled = "o.status = 'cancelled' AND "
+		notVia    = cancelled + "NOT o.cancelled_via_carrier AND "
+		system    = "('draft_expired', 'duplicate')"
+	)
+	switch k {
+	case orderview.CancelByCarrier:
+		return "(" + cancelled + "o.cancelled_via_carrier)", nil
+	case orderview.CancelOutOfStock:
+		return "(" + notVia + "o.cancel_reason = 'out_of_stock')", nil
+	case orderview.CancelBySystem:
+		return "(" + notVia + "COALESCE(o.cancel_reason, '') IN " + system + ")", nil
+	case orderview.CancelByCustomer:
+		return "(" + notVia + "COALESCE(o.cancel_reason, '') NOT IN ('out_of_stock', 'draft_expired', 'duplicate'))", nil
+	}
+	return "", fmt.Errorf("loại hủy lạ: %w", ErrInvalidOrderFilter)
+}
+
 // codCond trả điều kiện SQL của trạng thái COD st trên số dư cod (LATERAL, NULL khi chưa có bút toán).
 func codCond(st string) (string, error) {
 	switch st {
@@ -296,7 +325,7 @@ LIMIT ` + a.add(limit+1), a.args, nil
 
 // orderWhere trả mọi điều kiện của bộ lọc f trên hai bí danh o (ord.orders_v), s (vận đơn hiện hành), cod (số dư COD,
 // chỉ khi lọc CODState): người bán luôn có (ADR-29; thiếu → ErrInvalidOrderFilter), nhãn, cột của đơn, vận đơn, tìm.
-// Danh sách (orderListSQL) và số đếm theo nhãn (orderCountSQL) dùng chung một bộ điều kiện.
+// Danh sách (orderListSQL) và số đếm theo nhãn (orderCountSQL, bỏ nhãn và loại hủy) dùng chung một bộ điều kiện.
 func orderWhere(f OrderFilter, a *sqlArgs) ([]string, error) {
 	if f.SellerID == uuid.Nil {
 		return nil, fmt.Errorf("danh sách đơn thiếu người bán: %w", ErrInvalidOrderFilter)
@@ -306,6 +335,17 @@ func orderWhere(f OrderFilter, a *sqlArgs) ([]string, error) {
 		conds := make([]string, 0, len(f.Labels))
 		for _, l := range f.Labels {
 			cond, err := OrderLabelCond(l)
+			if err != nil {
+				return nil, err
+			}
+			conds = append(conds, cond)
+		}
+		where = append(where, "("+strings.Join(conds, " OR ")+")")
+	}
+	if len(f.CancelKinds) > 0 {
+		conds := make([]string, 0, len(f.CancelKinds))
+		for _, k := range f.CancelKinds {
+			cond, err := cancelKindCond(k)
 			if err != nil {
 				return nil, err
 			}

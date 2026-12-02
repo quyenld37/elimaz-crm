@@ -1,0 +1,121 @@
+package orderview_test
+
+import (
+	"slices"
+	"testing"
+
+	"pgregory.net/rapid"
+
+	"elimaz.com.vn/crm/internal/queries/orderview"
+)
+
+// Loại hủy theo Nhanh (Task 635, 10-thuat-ngu chốt 29/11): hủy qua hãng → HVC hủy dù lý do là gì; lý do out_of_stock →
+// Hết hàng; nháp quá hạn, đơn trùng → Hệ thống hủy; còn lại (cả lý do rỗng của dữ liệu cũ) → Khách hủy.
+func TestCancelKindOf_Table(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		reason string
+		via    bool
+		want   orderview.CancelKind
+	}{
+		{"customer_changed_mind", false, orderview.CancelByCustomer},
+		{"unreachable", false, orderview.CancelByCustomer},
+		{"wrong_info", false, orderview.CancelByCustomer},
+		{"other", false, orderview.CancelByCustomer},
+		{"", false, orderview.CancelByCustomer},
+		{"out_of_stock", false, orderview.CancelOutOfStock},
+		{"draft_expired", false, orderview.CancelBySystem},
+		{"duplicate", false, orderview.CancelBySystem},
+		{"customer_changed_mind", true, orderview.CancelByCarrier},
+		{"out_of_stock", true, orderview.CancelByCarrier},
+		{"duplicate", true, orderview.CancelByCarrier},
+		{"", true, orderview.CancelByCarrier},
+	}
+	for _, c := range cases {
+		if got := orderview.CancelKindOf(c.reason, c.via); got != c.want {
+			t.Errorf("CancelKindOf(%q, %v) = %q, muốn %q", c.reason, c.via, got, c.want)
+		}
+	}
+	if got, want := orderview.CancelKinds(), []orderview.CancelKind{
+		orderview.CancelByCustomer, orderview.CancelOutOfStock, orderview.CancelBySystem, orderview.CancelByCarrier,
+	}; !slices.Equal(got, want) {
+		t.Errorf("CancelKinds() = %v, muốn %v", got, want)
+	}
+}
+
+// Mọi cặp (lý do bất kỳ, cờ hãng) ra đúng một loại thuộc CancelKinds() — tổng các loại luôn bằng số đơn hủy.
+func TestCancelKindOf_AlwaysKnown(t *testing.T) {
+	t.Parallel()
+	rapid.Check(t, func(t *rapid.T) {
+		reason := rapid.OneOf(
+			rapid.SampledFrom([]string{
+				"customer_changed_mind", "out_of_stock", "unreachable", "wrong_info", "other",
+				"draft_expired", "duplicate", "",
+			}),
+			rapid.String(),
+		).Draw(t, "reason")
+		via := rapid.Bool().Draw(t, "via")
+		if k := orderview.CancelKindOf(reason, via); !slices.Contains(orderview.CancelKinds(), k) {
+			t.Fatalf("CancelKindOf(%q, %v) = %q không thuộc CancelKinds()", reason, via, k)
+		}
+	})
+}
+
+// 6 nhóm của Nhanh (HV5, doi-chieu-nhanh mục 3) phủ đủ 17 nhãn, mỗi nhãn đúng một nhóm, nhãn trong nhóm theo thứ tự
+// thanh nhãn; nhóm của từng nhãn đúng bảng.
+func TestGroups_CoverLabels(t *testing.T) {
+	t.Parallel()
+	want := map[orderview.GroupKey][]orderview.LabelKey{
+		orderview.GroupConfirm: {
+			orderview.LabelDraft, orderview.LabelNew, orderview.LabelAwaitingDiscountApproval,
+			orderview.LabelAwaitingCustomer, orderview.LabelOutOfStock,
+		},
+		orderview.GroupPack:    {orderview.LabelConfirmed, orderview.LabelPacking, orderview.LabelPacked, orderview.LabelSending},
+		orderview.GroupShip:    {orderview.LabelAwaitingPickup, orderview.LabelShipping, orderview.LabelDeliveryFailed},
+		orderview.GroupDone:    {orderview.LabelDelivered},
+		orderview.GroupReturns: {orderview.LabelReturning, orderview.LabelReturned},
+		orderview.GroupCancel:  {orderview.LabelCancelRequested, orderview.LabelCancelled},
+	}
+	groups := orderview.Groups()
+	if !slices.Equal(groups, []orderview.GroupKey{
+		orderview.GroupConfirm, orderview.GroupPack, orderview.GroupShip,
+		orderview.GroupDone, orderview.GroupReturns, orderview.GroupCancel,
+	}) {
+		t.Fatalf("Groups() = %v", groups)
+	}
+	seen := map[orderview.LabelKey]int{}
+	for _, g := range groups {
+		ls := orderview.GroupLabels(g)
+		if !slices.Equal(ls, want[g]) {
+			t.Errorf("GroupLabels(%s) = %v, muốn %v", g, ls, want[g])
+		}
+		for _, l := range ls {
+			seen[l]++
+			if got := orderview.GroupOf(l); got != g {
+				t.Errorf("GroupOf(%s) = %s, muốn %s", l, got, g)
+			}
+		}
+	}
+	for _, l := range orderview.Labels() {
+		if seen[l] != 1 {
+			t.Errorf("nhãn %s nằm trong %d nhóm, muốn 1", l, seen[l])
+		}
+	}
+	if orderview.GroupOf("la") != "" || orderview.GroupLabels("la") != nil {
+		t.Error("nhãn, nhóm lạ phải rỗng")
+	}
+}
+
+// Nhãn cần người xử lý (tô đỏ trong nhóm, doi-chieu-nhanh mục 3): chờ duyệt giảm, chờ hàng, thất bại, đang yêu cầu hủy.
+func TestNeedsAttention(t *testing.T) {
+	t.Parallel()
+	want := []orderview.LabelKey{
+		orderview.LabelAwaitingDiscountApproval, orderview.LabelOutOfStock,
+		orderview.LabelDeliveryFailed, orderview.LabelCancelRequested,
+	}
+	for _, l := range orderview.Labels() {
+		if got := orderview.NeedsAttention(l); got != slices.Contains(want, l) {
+			t.Errorf("NeedsAttention(%s) = %v", l, got)
+		}
+	}
+}

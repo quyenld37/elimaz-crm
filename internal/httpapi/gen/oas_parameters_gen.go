@@ -29569,6 +29569,9 @@ type ListOrdersParams struct {
 	// True = vận đơn hiện hành đã in nhãn; false = có vận đơn hiện hành, chưa in nhãn
 	// (Task M3-45).
 	LabelPrinted OptBool `json:",omitempty,omitzero"`
+	// Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều
+	// loại; Task 635).
+	CancelKind []OrderCancelKind `json:",omitempty"`
 	// Chuỗi mờ nextCursor của trang trước; gửi lại nguyên.
 	Cursor OptString `json:",omitempty,omitzero"`
 	Limit  OptInt32  `json:",omitempty,omitzero"`
@@ -29726,6 +29729,15 @@ func unpackListOrdersParams(packed middleware.Parameters) (params ListOrdersPara
 		}
 		if v, ok := packed[key]; ok {
 			params.LabelPrinted = v.(OptBool)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "cancelKind",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.CancelKind = v.([]OrderCancelKind)
 		}
 	}
 	{
@@ -30734,6 +30746,83 @@ func decodeListOrdersParams(args [0]string, argsEscaped bool, r *http.Request) (
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "labelPrinted",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: cancelKind.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "cancelKind",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				params.CancelKind = nil
+				return d.DecodeArray(func(d uri.Decoder) error {
+					var paramsDotCancelKindVal OrderCancelKind
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotCancelKindVal = OrderCancelKind(c)
+						return nil
+					}(); err != nil {
+						return err
+					}
+					params.CancelKind = append(params.CancelKind, paramsDotCancelKindVal)
+					return nil
+				})
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if params.CancelKind == nil {
+					return nil // optional
+				}
+				if err := (validate.Array{
+					MinLength:    0,
+					MinLengthSet: false,
+					MaxLength:    4,
+					MaxLengthSet: true,
+				}).ValidateLength(len(params.CancelKind)); err != nil {
+					return errors.Wrap(err, "array")
+				}
+				var failures []validate.FieldError
+				for i, elem := range params.CancelKind {
+					if err := func() error {
+						if err := elem.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						failures = append(failures, validate.FieldError{
+							Name:  fmt.Sprintf("[%d]", i),
+							Error: err,
+						})
+					}
+				}
+				if len(failures) > 0 {
+					return &validate.Error{Fields: failures}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "cancelKind",
 			In:   "query",
 			Err:  err,
 		}
