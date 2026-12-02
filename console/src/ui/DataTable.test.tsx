@@ -73,13 +73,68 @@ describe("DataTable: dữ liệu", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(1 + 3 + 1); // đầu, 3 dòng, chân
     const price = screen.getByText("350000").closest("td");
     expect(price?.className).toContain("ui-dt-r");
-    expect(screen.getByText(/Đầm suông/u, { selector: "td" }).closest("td")?.className).toContain("ui-dt-trunc");
+    expect(screen.getByText(/Đầm suông/u, { selector: ".ui-dt-text" }).closest("td")?.className).toContain(
+      "ui-dt-trunc",
+    );
     expect(
       screen
-        .getByText(/Đầm suông/u, { selector: "td" })
+        .getByText(/Đầm suông/u, { selector: ".ui-dt-text" })
         .closest("td")
         ?.getAttribute("title"),
     ).toContain("Đầm suông");
+  });
+
+  it("kiểu cột (Task 661): chữ mặc định kẹp 2 dòng, `truncate` một dòng, tiền, số, ngày không bọc, không cắt", () => {
+    const cols: DataColumn<Row>[] = [
+      { key: "a", header: "Tên", cell: (r) => r.name },
+      { key: "b", header: "Ghi chú", cell: (r) => r.name, truncate: true },
+      { key: "c", header: "Tiền", kind: "money", cell: (r) => String(r.price) },
+      { key: "d", header: "Ngày", kind: "date", cell: () => "12/03/2026 14:30" },
+      { key: "e", header: "SL", kind: "number", cell: (r) => r.id },
+    ];
+    render(<DataTable<Row> caption="Kiểu cột" columns={cols} rows={ROWS} rowKey={(r) => r.id} />);
+    const row = within(screen.getByRole("table")).getAllByRole("row")[1];
+    if (row === undefined) throw new Error("thiếu dòng");
+    const cells = within(row).getAllByRole("cell");
+    expect(cells[0]?.querySelector(".ui-dt-text:not(.ui-dt-one)")).not.toBeNull();
+    expect(cells[1]?.querySelector(".ui-dt-text.ui-dt-one")).not.toBeNull();
+    for (const i of [2, 3, 4]) {
+      expect(cells[i]?.className).toContain("ui-dt-fixed");
+      expect(cells[i]?.querySelector(".ui-dt-text")).toBeNull();
+    }
+    expect(cells[2]?.className).toContain("ui-dt-r");
+    expect(cells[3]?.className).not.toContain("ui-dt-r");
+    // Chữ đủ vẫn nằm trong DOM (CSS chỉ cắt hiển thị), không phụ thuộc rê chuột.
+    expect(cells[0]?.textContent).toContain("Đầm suông công sở");
+    // Hai cột chữ chia nhau bề ngang, ba cột cố định.
+    const table = screen.getByRole("table");
+    expect(table.style.getPropertyValue("--dt-nt")).toBe("2");
+    expect(table.style.getPropertyValue("--dt-nf")).toBe("3");
+  });
+
+  it("ô nhiều phần (nút, nhiều dòng) không bị kẹp dòng: chỉ giới hạn bề ngang", () => {
+    const cols: DataColumn<Row>[] = [
+      {
+        key: "a",
+        header: "Đơn",
+        truncate: true,
+        cell: (r) => (
+          <span>
+            <b>{r.id}</b> <button type="button">Gọi</button>
+          </span>
+        ),
+      },
+      { key: "b", header: "Tên", cell: (r) => <a href="/x">{r.name}</a> },
+    ];
+    render(<DataTable<Row> caption="Nhiều phần" columns={cols} rows={ROWS} rowKey={(r) => r.id} />);
+    const row = within(screen.getByRole("table")).getAllByRole("row")[1];
+    if (row === undefined) throw new Error("thiếu dòng");
+    const cells = within(row).getAllByRole("cell");
+    expect(cells[0]?.querySelector(".ui-dt-text.ui-dt-free")).not.toBeNull();
+    expect(cells[0]?.className).not.toContain("ui-dt-trunc");
+    // Liên kết chỉ bọc chuỗi là ô chữ: kẹp 2 dòng như chuỗi trơn.
+    expect(cells[1]?.querySelector(".ui-dt-text:not(.ui-dt-free)")).not.toBeNull();
+    expect(within(row).getByRole("button", { name: "Gọi" })).toBeTruthy();
   });
 
   it("chân bảng chỉ có khi có cột khai `footer`", () => {

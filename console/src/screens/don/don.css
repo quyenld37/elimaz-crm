@@ -305,6 +305,11 @@ dialog.dlg.dlg-form {
   min-width: 0;
 }
 
+/* Ảnh món nhỏ trong bảng dòng sản phẩm (cột trái 464px ở 1280): bảng vừa khung, không cuộn ngang. */
+.o-line .ui-thumb {
+  width: 40px;
+}
+
 /* Nhãn "Hay hoàn" dưới tên khách (Task 594): chữ đậm màu mua hàng của mockup HV14. */
 .o-often {
   color: var(--buy);
@@ -369,9 +374,6 @@ tbody tr:has(.o-code) {
   height: auto;
   aspect-ratio: 4 / 5;
 }
-.o-cus .ui-money {
-  white-space: nowrap;
-}
 /* Bảng dòng sản phẩm giữ cách ngắt chữ của bảng (cuộn trong khung); mã giảm giá dài ngắt trong ô tiền; tiền ở khối đơn trùng không ngắt. */
 .o-detail .ui-dt-scroll {
   overflow-wrap: normal;
@@ -383,4 +385,14 @@ tbody tr:has(.o-code) {
 .mini li > .money {
   flex: none;
   white-space: nowrap;
+}
+
+/* Dòng "Tạo … bởi …" của đầu đơn: tối đa 2 dòng rồi "…" (Task 661), tên người tạo đủ chữ ở dòng thời gian bên dưới. */
+.o-detail .o-sub {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-width: 0;
 }

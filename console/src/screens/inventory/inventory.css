@@ -278,7 +278,7 @@
 }
 
 /* Tên kho, nhà cung cấp dài không dấu cách: ô của lưới thông tin được co lại, chữ xuống dòng (wrap-any). */
-dl.grid-f > .field {
+dl.grid-f.doc-info > .field {
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }

@@ -301,6 +301,7 @@
 .ui-money {
   font-variant-numeric: tabular-nums;
   font-weight: 700;
+  white-space: nowrap;
 }
 .ui-money s {
   color: var(--muted);
@@ -1371,11 +1372,50 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.ui-dt-trunc {
-  max-width: 420px;
+/* Cột chữ mặc định (Task 661): các cột chữ chia nhau bề ngang còn lại của khung bảng (--dt-nt cột chữ, --dt-nf cột
+   khác, mỗi cột khác tính 130px, mỗi ô chữ trừ 20px đệm), mỗi cột 120–360px, tối đa 2 dòng rồi "…", chuỗi dài không dấu cách tự bẻ; cột
+   `truncate` và mọi bảng ảo chỉ một dòng. Ô nhiều phần (nút, ô nhập, chip, nhiều dòng: .ui-dt-free) chỉ giới hạn bề ngang và bẻ chữ, không kẹp (khỏi cắt mất nút). Tiền, số, ngày
+   (.ui-dt-fixed) luôn một dòng, không cắt. */
+.ui-dt-wrap {
+  container-type: inline-size;
+}
+.ui-dt-text {
+  --dt-w: clamp(120px, calc((100cqw - 130px * var(--dt-nf, 0) - 60px) / var(--dt-nt, 1) - 20px), 360px);
+  max-width: var(--dt-w);
+  /* Cột không co hẹp hơn 4em dù chữ trong có bẻ ở mọi chỗ: hẹp quá thì bảng cuộn trong khung thay vì dồn chữ. */
+  min-width: min(var(--dt-w), 4em);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+.ui-dt-text.ui-dt-free {
+  display: block;
+  overflow: visible;
+  min-width: min(var(--dt-w), 4em);
+}
+/* Ô có ô nhập, nút: không giới hạn bề ngang (ô nhập có bề ngang riêng, không được tràn đè nút bên cạnh). */
+.ui-dt-text.ui-dt-free:has(input, select, textarea) {
+  max-width: none;
+  min-width: 0;
+}
+.ui-dt-text.ui-dt-one {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.ui-dt-fixed {
+  white-space: nowrap;
+}
+/* Khung hẹp (cột phải của trang chi tiết, điện thoại): đệm ngang ô nhỏ lại để bảng ít phải cuộn. */
+@container (max-width: 640px) {
+  .ui-dt th,
+  .ui-dt td {
+    padding-inline: 6px;
+  }
 }
 .ui-dt-pad td {
   padding: 0;
@@ -1594,7 +1634,13 @@
 /* Khung trang: đầu trang, thẻ, thanh lọc, thanh lưu, các bước (Task 569, mockup mục 8) */
 .ui-ph {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-sm);
+}
+/* Tên, mã dài không dấu cách (tiêu đề, đường dẫn) xuống dòng trong khung, không đẩy trang rộng ra (Task 661). */
+.ui-crumb li {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .ui-crumb ol {
   display: flex;
@@ -1617,6 +1663,9 @@
 }
 .ui-ph-row h1 {
   margin: 0;
+  min-width: 0;
+  flex: 1 1 240px;
+  overflow-wrap: anywhere;
 }
 .ui-ph-acts {
   display: flex;

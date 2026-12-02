@@ -551,7 +551,7 @@ function Editor({ initial, reload }: { initial: StockDocument; reload: () => Pro
           <span className={STATUS_CHIP[doc.status]}>{STATUS_LABEL[doc.status]}</span>
         </div>
 
-        <dl className="grid-f" style={{ margin: 0 }}>
+        <dl className="grid-f doc-info" style={{ margin: 0 }}>
           {hasSupplier(doc.kind) && (
             <div className="field">
               <dt className="label">Nhà cung cấp</dt>
