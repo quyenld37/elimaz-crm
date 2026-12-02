@@ -5771,6 +5771,20 @@ paths:
                 $ref: "#/components/schemas/RefundObligationPage"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/refund-obligations/counts:
+    get:
+      operationId: countRefundObligations
+      summary: 'Số nghĩa vụ hoàn theo trạng thái và tổng còn phải hoàn của nghĩa vụ đang mở (Task 647, B11)'
+      x-permission: cash.cod.read
+      responses:
+        "200":
+          description: countRefundObligations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundObligationCounts"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/refund-obligations/{id}/payments:
     post:
       operationId: payRefundObligation
@@ -5866,6 +5880,27 @@ paths:
                 $ref: "#/components/schemas/CodStatementPage"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/cod-statements/counts:
+    get:
+      operationId: countCodStatements
+      summary: 'Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7)'
+      x-permission: cash.cod.read
+      parameters:
+        - name: carrierAccountId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: countCodStatements
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodStatementCounts"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/cod-statements/{id}:
     get:
       operationId: getCodStatement
@@ -5878,6 +5913,14 @@ paths:
           required: false
           schema:
             $ref: "#/components/schemas/CodMatchStatus"
+        - name: trackingCode
+          in: query
+          required: false
+          description: 'Chỉ dòng có mã vận đơn chứa chữ này (không phân biệt hoa thường, tối đa 64 ký tự); tổng theo kết quả khớp vẫn tính mọi dòng (Task 647). Không ghi vào log'
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -19017,6 +19060,51 @@ components:
             $ref: "#/components/schemas/CodStatementLine"
         nextCursor:
           type: string
+    CodStatementCounts:
+      type: object
+      description: 'Số bảng kê theo trạng thái; total bằng tổng sáu trạng thái (Task 647)'
+      required: [total, imported, parsing, parseFailed, parsed, matched, confirmed]
+      properties:
+        total:
+          type: integer
+          format: int32
+        imported:
+          type: integer
+          format: int32
+        parsing:
+          type: integer
+          format: int32
+        parseFailed:
+          type: integer
+          format: int32
+        parsed:
+          type: integer
+          format: int32
+        matched:
+          type: integer
+          format: int32
+        confirmed:
+          type: integer
+          format: int32
+    RefundObligationCounts:
+      type: object
+      description: 'openRemaining: tổng còn phải hoàn (số tiền trừ số đã chi) của nghĩa vụ đang mở (Task 647)'
+      required: [total, open, paid, waived, openRemaining]
+      properties:
+        total:
+          type: integer
+          format: int32
+        open:
+          type: integer
+          format: int32
+        paid:
+          type: integer
+          format: int32
+        waived:
+          type: integer
+          format: int32
+        openRemaining:
+          $ref: "#/components/schemas/Money"
     CodStatementConfirmed:
       type: object
       required: [statement, warnings]

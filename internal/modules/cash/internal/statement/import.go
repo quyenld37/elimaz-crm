@@ -201,9 +201,9 @@ func List(ctx context.Context, tx pgx.Tx, f ListFilter) ([]Statement, error) {
 }
 
 // Lines đọc dòng của bảng kê id theo số dòng tăng dần, sau số dòng after, lọc theo matchStatus (rỗng: mọi dòng).
-func Lines(ctx context.Context, tx pgx.Tx, id uuid.UUID, matchStatus string, after int32, limit int) ([]StoredLine, error) {
+func Lines(ctx context.Context, tx pgx.Tx, id uuid.UUID, matchStatus, tracking string, after int32, limit int) ([]StoredLine, error) {
 	rows, err := store.New(tx).ListStatementLines(ctx, store.ListStatementLinesParams{
-		StatementID: id, MatchStatus: optText(matchStatus), AfterLineNo: after,
+		StatementID: id, MatchStatus: optText(matchStatus), Tracking: optText(tracking), AfterLineNo: after,
 		Lim: int32(min(max(limit, 1), 1000)),
 	})
 	if err != nil {
@@ -217,6 +217,22 @@ func Lines(ctx context.Context, tx pgx.Tx, id uuid.UUID, matchStatus string, aft
 			ShipmentID: uuidPtr(r.ShipmentID), ExpectedAmount: int8Ptr(r.ExpectedAmount), DiffAmount: int8Ptr(r.DiffAmount),
 			PostedTransferID: uuidPtr(r.PostedTransferID), OrderID: uuidPtr(r.OrderID), OrderCode: r.OrderCode.String,
 		})
+	}
+	return out, nil
+}
+
+// Counts đếm bảng kê theo trạng thái (mọi trạng thái đều có trong kết quả, 0 khi chưa có) của người bán seller, lọc
+// tùy chọn theo tài khoản hãng account (cùng phạm vi với List; Task 647).
+func Counts(ctx context.Context, tx pgx.Tx, seller uuid.UUID, account *uuid.UUID) (map[string]int32, error) {
+	rows, err := store.New(tx).StatementStatusCounts(ctx, store.StatementStatusCountsParams{
+		SellerID: seller, CarrierAccountID: db.NullUUID(account),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("đếm bảng kê: %w", err)
+	}
+	out := map[string]int32{}
+	for _, r := range rows {
+		out[r.Status] = r.N
 	}
 	return out, nil
 }

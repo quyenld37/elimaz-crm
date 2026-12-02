@@ -302,6 +302,13 @@ type Handler interface {
 	//
 	// GET /api/v1/inventory/balances/counts
 	CountBalances(ctx context.Context, params CountBalancesParams) (CountBalancesRes, error)
+	// CountCodStatements implements countCodStatements operation.
+	//
+	// Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã
+	// chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7).
+	//
+	// GET /api/v1/cod-statements/counts
+	CountCodStatements(ctx context.Context, params CountCodStatementsParams) (CountCodStatementsRes, error)
 	// CountConversations implements countConversations operation.
 	//
 	// Số hội thoại chưa đọc, đang mở theo Page; của tôi; chưa ai nhận (Task 159).
@@ -367,6 +374,13 @@ type Handler interface {
 	//
 	// GET /api/v1/catalog/products/counts
 	CountProducts(ctx context.Context, params CountProductsParams) (CountProductsRes, error)
+	// CountRefundObligations implements countRefundObligations operation.
+	//
+	// Số nghĩa vụ hoàn theo trạng thái và tổng còn phải hoàn của nghĩa vụ đang mở
+	// (Task 647, B11).
+	//
+	// GET /api/v1/refund-obligations/counts
+	CountRefundObligations(ctx context.Context) (CountRefundObligationsRes, error)
 	// CountWebCampaigns implements countWebCampaigns operation.
 	//
 	// Số chiến dịch giảm giá theo trạng thái hiển thị tính lúc đọc cho thẻ lọc,

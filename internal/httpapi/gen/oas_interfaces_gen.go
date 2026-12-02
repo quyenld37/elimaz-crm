@@ -173,6 +173,10 @@ type CountBalancesRes interface {
 	countBalancesRes()
 }
 
+type CountCodStatementsRes interface {
+	countCodStatementsRes()
+}
+
 type CountConversationsRes interface {
 	countConversationsRes()
 }
@@ -207,6 +211,10 @@ type CountOrdersRes interface {
 
 type CountProductsRes interface {
 	countProductsRes()
+}
+
+type CountRefundObligationsRes interface {
+	countRefundObligationsRes()
 }
 
 type CountWebCampaignsRes interface {

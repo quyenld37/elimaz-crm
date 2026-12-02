@@ -6065,6 +6065,70 @@ func decodeCountBalancesParams(args [0]string, argsEscaped bool, r *http.Request
 	return params, nil
 }
 
+// CountCodStatementsParams is parameters of countCodStatements operation.
+type CountCodStatementsParams struct {
+	CarrierAccountId OptUUID `json:",omitempty,omitzero"`
+}
+
+func unpackCountCodStatementsParams(packed middleware.Parameters) (params CountCodStatementsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "carrierAccountId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.CarrierAccountId = v.(OptUUID)
+		}
+	}
+	return params
+}
+
+func decodeCountCodStatementsParams(args [0]string, argsEscaped bool, r *http.Request) (params CountCodStatementsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: carrierAccountId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "carrierAccountId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotCarrierAccountIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotCarrierAccountIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.CarrierAccountId.SetTo(paramsDotCarrierAccountIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "carrierAccountId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // CountLivePendingParams is parameters of countLivePending operation.
 type CountLivePendingParams struct {
 	// Mốc bắt đầu phiên (đầu ngày hôm nay giờ Việt Nam do màn hình tính).
@@ -13040,6 +13104,9 @@ func decodeGetCatalogLaunchReadinessParams(args [0]string, argsEscaped bool, r *
 type GetCodStatementParams struct {
 	ID          uuid.UUID
 	MatchStatus OptCodMatchStatus `json:",omitempty,omitzero"`
+	// Chỉ dòng có mã vận đơn chứa chữ này (không phân biệt hoa thường, tối đa 64
+	// ký tự); tổng theo kết quả khớp vẫn tính mọi dòng (Task 647). Không ghi vào log.
+	TrackingCode OptString `json:",omitempty,omitzero"`
 	// Chuỗi mờ nextCursor của trang trước; gửi lại nguyên.
 	Cursor OptString `json:",omitempty,omitzero"`
 	Limit  OptInt32  `json:",omitempty,omitzero"`
@@ -13060,6 +13127,15 @@ func unpackGetCodStatementParams(packed middleware.Parameters) (params GetCodSta
 		}
 		if v, ok := packed[key]; ok {
 			params.MatchStatus = v.(OptCodMatchStatus)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "trackingCode",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.TrackingCode = v.(OptString)
 		}
 	}
 	{
@@ -13182,6 +13258,74 @@ func decodeGetCodStatementParams(args [1]string, argsEscaped bool, r *http.Reque
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "matchStatus",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: trackingCode.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "trackingCode",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotTrackingCodeVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotTrackingCodeVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.TrackingCode.SetTo(paramsDotTrackingCodeVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.TrackingCode.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     1,
+							MinLengthSet:  true,
+							MaxLength:     64,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "trackingCode",
 			In:   "query",
 			Err:  err,
 		}

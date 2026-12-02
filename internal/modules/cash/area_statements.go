@@ -166,8 +166,9 @@ type StatementDetail struct {
 }
 
 // GetStatement đọc bảng kê id trong tx của tenant với limit dòng sau số dòng after, lọc theo matchStatus (rỗng: mọi
-// dòng). Không có → ErrStatementNotFound.
-func (*Service) GetStatement(ctx context.Context, tx pgx.Tx, id uuid.UUID, matchStatus string, after int32, limit int) (StatementDetail, error) {
+// dòng) và theo chữ có trong mã vận đơn tracking (rỗng: không lọc; không phân biệt hoa thường). Tổng theo kết quả khớp
+// luôn tính mọi dòng. Không có → ErrStatementNotFound.
+func (*Service) GetStatement(ctx context.Context, tx pgx.Tx, id uuid.UUID, matchStatus, tracking string, after int32, limit int) (StatementDetail, error) {
 	limit = max(limit, 1)
 	st, err := statement.Get(ctx, tx, id)
 	if err != nil {
@@ -177,7 +178,7 @@ func (*Service) GetStatement(ctx context.Context, tx pgx.Tx, id uuid.UUID, match
 	if err != nil {
 		return StatementDetail{}, err //nolint:wrapcheck // statement đã bọc
 	}
-	lines, err := statement.Lines(ctx, tx, id, matchStatus, after, limit+1)
+	lines, err := statement.Lines(ctx, tx, id, matchStatus, tracking, after, limit+1)
 	if err != nil {
 		return StatementDetail{}, err //nolint:wrapcheck // statement đã bọc
 	}
@@ -203,6 +204,26 @@ func (*Service) ListStatements(ctx context.Context, tx pgx.Tx, f StatementListFi
 		next = &id
 	}
 	return items, next, nil
+}
+
+// StatementCounts là số bảng kê theo trạng thái; Total là tổng sáu trạng thái.
+type StatementCounts struct {
+	Total, Imported, Parsing, ParseFailed, Parsed, Matched, Confirmed int32
+}
+
+// CountStatements đếm bảng kê của người bán seller theo trạng thái (lọc tùy chọn theo tài khoản hãng account), cho
+// thẻ lọc của màn Bảng kê (Task 647). Trạng thái ngoài sáu giá trị của CHECK không có.
+func (*Service) CountStatements(ctx context.Context, tx pgx.Tx, seller uuid.UUID, account *uuid.UUID) (StatementCounts, error) {
+	by, err := statement.Counts(ctx, tx, seller, account)
+	if err != nil {
+		return StatementCounts{}, err //nolint:wrapcheck // statement đã bọc
+	}
+	c := StatementCounts{
+		Imported: by["imported"], Parsing: by["parsing"], ParseFailed: by["parse_failed"], Parsed: by["parsed"],
+		Matched: by["matched"], Confirmed: by["confirmed"],
+	}
+	c.Total = c.Imported + c.Parsing + c.ParseFailed + c.Parsed + c.Matched + c.Confirmed
+	return c, nil
 }
 
 // CarrierAccountNames đọc tên tài khoản hãng theo mã (view công bố của fulfillment, trong tx của tenant) cho đầu bảng

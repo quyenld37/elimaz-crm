@@ -64,3 +64,13 @@ WHERE (SELECT so.seller_id FROM ord.orders_v so WHERE so.id = r.order_id) = @sel
   AND (sqlc.narg(before)::uuid IS NULL OR r.id < sqlc.narg(before)::uuid)
 ORDER BY r.id DESC
 LIMIT @lim;
+
+-- name: RefundObligationCounts :one
+-- Số nghĩa vụ theo trạng thái và tổng còn phải hoàn của nghĩa vụ đang mở (số tiền trừ số đã chi), cùng phạm vi người
+-- bán như ListRefundObligations (Task 647). sum() trên tập rỗng là NULL nên coalesce.
+SELECT count(*) FILTER (WHERE r.status = 'open')::int AS open_count,
+       count(*) FILTER (WHERE r.status = 'paid')::int AS paid_count,
+       count(*) FILTER (WHERE r.status = 'waived')::int AS waived_count,
+       coalesce(sum(r.amount - r.paid_amount) FILTER (WHERE r.status = 'open'), 0)::bigint AS open_remaining
+FROM cash.refund_obligations r
+WHERE (SELECT so.seller_id FROM ord.orders_v so WHERE so.id = r.order_id) = @seller_id;

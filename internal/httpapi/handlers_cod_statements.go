@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -124,8 +125,30 @@ func (h *handler) ListCodStatements(ctx context.Context, params gen.ListCodState
 	return page, nil
 }
 
+// CountCodStatements (GET /api/v1/cod-statements/counts, cash.cod.read): số bảng kê theo trạng thái cho thẻ lọc, cùng
+// phạm vi người bán và tài khoản hãng như ListCodStatements (Task 647).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) CountCodStatements(ctx context.Context, params gen.CountCodStatementsParams) (gen.CountCodStatementsRes, error) {
+	if h.d.Cash == nil {
+		return nil, errNoCash
+	}
+	var c cash.StatementCounts
+	err := h.sellerRead(ctx, func(tx pgx.Tx, seller uuid.UUID) (err error) {
+		c, err = h.d.Cash.CountStatements(ctx, tx, seller, optPtr[uuid.UUID](params.CarrierAccountId))
+		return err //nolint:wrapcheck // cash đã bọc
+	})
+	if err != nil {
+		return nil, fmt.Errorf("đếm bảng kê: %w", err)
+	}
+	return &gen.CodStatementCounts{
+		Total: c.Total, Imported: c.Imported, Parsing: c.Parsing, ParseFailed: c.ParseFailed, Parsed: c.Parsed,
+		Matched: c.Matched, Confirmed: c.Confirmed,
+	}, nil
+}
+
 // GetCodStatement (GET /api/v1/cod-statements/{id}, cash.cod.read): đầu bảng kê, tổng theo kết quả khớp (mọi dòng) và
-// dòng theo số dòng (lọc matchStatus); con trỏ là số dòng cuối trang trước. Không có hay của tenant khác → 404.
+// dòng theo số dòng (lọc matchStatus và chữ trong mã vận đơn trackingCode); con trỏ là số dòng cuối trang trước. Không có hay của tenant khác → 404.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetCodStatement(ctx context.Context, params gen.GetCodStatementParams) (gen.GetCodStatementRes, error) {
@@ -145,7 +168,8 @@ func (h *handler) GetCodStatement(ctx context.Context, params gen.GetCodStatemen
 		if err := cashSellerOwns(ctx, tx, cash.ScopeStatement, params.ID); err != nil {
 			return err
 		}
-		d, err := h.d.Cash.GetStatement(ctx, tx, params.ID, string(params.MatchStatus.Or("")), after,
+		d, err := h.d.Cash.GetStatement(ctx, tx, params.ID, string(params.MatchStatus.Or("")),
+			strings.TrimSpace(params.TrackingCode.Or("")), after,
 			int(params.Limit.Or(defaultStatementLimit)))
 		if err != nil {
 			return err //nolint:wrapcheck // cash đã bọc

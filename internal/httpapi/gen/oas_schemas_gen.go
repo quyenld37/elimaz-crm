@@ -10317,6 +10317,90 @@ func (s *CodStatementConfirmed) SetWarnings(val []string) {
 
 func (*CodStatementConfirmed) confirmCodStatementRes() {}
 
+// Số bảng kê theo trạng thái; total bằng tổng sáu trạng thái (Task 647).
+// Ref: #/components/schemas/CodStatementCounts
+type CodStatementCounts struct {
+	Total       int32 `json:"total"`
+	Imported    int32 `json:"imported"`
+	Parsing     int32 `json:"parsing"`
+	ParseFailed int32 `json:"parseFailed"`
+	Parsed      int32 `json:"parsed"`
+	Matched     int32 `json:"matched"`
+	Confirmed   int32 `json:"confirmed"`
+}
+
+// GetTotal returns the value of Total.
+func (s *CodStatementCounts) GetTotal() int32 {
+	return s.Total
+}
+
+// GetImported returns the value of Imported.
+func (s *CodStatementCounts) GetImported() int32 {
+	return s.Imported
+}
+
+// GetParsing returns the value of Parsing.
+func (s *CodStatementCounts) GetParsing() int32 {
+	return s.Parsing
+}
+
+// GetParseFailed returns the value of ParseFailed.
+func (s *CodStatementCounts) GetParseFailed() int32 {
+	return s.ParseFailed
+}
+
+// GetParsed returns the value of Parsed.
+func (s *CodStatementCounts) GetParsed() int32 {
+	return s.Parsed
+}
+
+// GetMatched returns the value of Matched.
+func (s *CodStatementCounts) GetMatched() int32 {
+	return s.Matched
+}
+
+// GetConfirmed returns the value of Confirmed.
+func (s *CodStatementCounts) GetConfirmed() int32 {
+	return s.Confirmed
+}
+
+// SetTotal sets the value of Total.
+func (s *CodStatementCounts) SetTotal(val int32) {
+	s.Total = val
+}
+
+// SetImported sets the value of Imported.
+func (s *CodStatementCounts) SetImported(val int32) {
+	s.Imported = val
+}
+
+// SetParsing sets the value of Parsing.
+func (s *CodStatementCounts) SetParsing(val int32) {
+	s.Parsing = val
+}
+
+// SetParseFailed sets the value of ParseFailed.
+func (s *CodStatementCounts) SetParseFailed(val int32) {
+	s.ParseFailed = val
+}
+
+// SetParsed sets the value of Parsed.
+func (s *CodStatementCounts) SetParsed(val int32) {
+	s.Parsed = val
+}
+
+// SetMatched sets the value of Matched.
+func (s *CodStatementCounts) SetMatched(val int32) {
+	s.Matched = val
+}
+
+// SetConfirmed sets the value of Confirmed.
+func (s *CodStatementCounts) SetConfirmed(val int32) {
+	s.Confirmed = val
+}
+
+func (*CodStatementCounts) countCodStatementsRes() {}
+
 // Ref: #/components/schemas/CodStatementDetail
 type CodStatementDetail struct {
 	Statement  CodStatement       `json:"statement"`
@@ -18103,6 +18187,7 @@ func (*ErrorStatusCode) confirmOrderRes()                  {}
 func (*ErrorStatusCode) connectFacebookPageRes()           {}
 func (*ErrorStatusCode) countAuditLogsRes()                {}
 func (*ErrorStatusCode) countBalancesRes()                 {}
+func (*ErrorStatusCode) countCodStatementsRes()            {}
 func (*ErrorStatusCode) countConversationsRes()            {}
 func (*ErrorStatusCode) countCouponsRes()                  {}
 func (*ErrorStatusCode) countCustomersRes()                {}
@@ -18112,6 +18197,7 @@ func (*ErrorStatusCode) countLivePendingRes()              {}
 func (*ErrorStatusCode) countOrderRequestsRes()            {}
 func (*ErrorStatusCode) countOrdersRes()                   {}
 func (*ErrorStatusCode) countProductsRes()                 {}
+func (*ErrorStatusCode) countRefundObligationsRes()        {}
 func (*ErrorStatusCode) countWebCampaignsRes()             {}
 func (*ErrorStatusCode) createAttributeRes()               {}
 func (*ErrorStatusCode) createCallLogRes()                 {}
@@ -42089,6 +42175,69 @@ func (s *RefundObligation) SetVersion(val int64) {
 
 func (*RefundObligation) payRefundObligationRes()   {}
 func (*RefundObligation) waiveRefundObligationRes() {}
+
+// OpenRemaining: tổng còn phải hoàn (số tiền trừ số đã chi) của nghĩa vụ đang
+// mở (Task 647).
+// Ref: #/components/schemas/RefundObligationCounts
+type RefundObligationCounts struct {
+	Total         int32 `json:"total"`
+	Open          int32 `json:"open"`
+	Paid          int32 `json:"paid"`
+	Waived        int32 `json:"waived"`
+	OpenRemaining Money `json:"openRemaining"`
+}
+
+// GetTotal returns the value of Total.
+func (s *RefundObligationCounts) GetTotal() int32 {
+	return s.Total
+}
+
+// GetOpen returns the value of Open.
+func (s *RefundObligationCounts) GetOpen() int32 {
+	return s.Open
+}
+
+// GetPaid returns the value of Paid.
+func (s *RefundObligationCounts) GetPaid() int32 {
+	return s.Paid
+}
+
+// GetWaived returns the value of Waived.
+func (s *RefundObligationCounts) GetWaived() int32 {
+	return s.Waived
+}
+
+// GetOpenRemaining returns the value of OpenRemaining.
+func (s *RefundObligationCounts) GetOpenRemaining() Money {
+	return s.OpenRemaining
+}
+
+// SetTotal sets the value of Total.
+func (s *RefundObligationCounts) SetTotal(val int32) {
+	s.Total = val
+}
+
+// SetOpen sets the value of Open.
+func (s *RefundObligationCounts) SetOpen(val int32) {
+	s.Open = val
+}
+
+// SetPaid sets the value of Paid.
+func (s *RefundObligationCounts) SetPaid(val int32) {
+	s.Paid = val
+}
+
+// SetWaived sets the value of Waived.
+func (s *RefundObligationCounts) SetWaived(val int32) {
+	s.Waived = val
+}
+
+// SetOpenRemaining sets the value of OpenRemaining.
+func (s *RefundObligationCounts) SetOpenRemaining(val Money) {
+	s.OpenRemaining = val
+}
+
+func (*RefundObligationCounts) countRefundObligationsRes() {}
 
 // Ref: #/components/schemas/RefundObligationPage
 type RefundObligationPage struct {

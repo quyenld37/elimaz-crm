@@ -4771,6 +4771,30 @@ export type CodStatementDetail = {
     nextCursor?: string;
 };
 
+/**
+ * Số bảng kê theo trạng thái; total bằng tổng sáu trạng thái (Task 647)
+ */
+export type CodStatementCounts = {
+    total: number;
+    imported: number;
+    parsing: number;
+    parseFailed: number;
+    parsed: number;
+    matched: number;
+    confirmed: number;
+};
+
+/**
+ * openRemaining: tổng còn phải hoàn (số tiền trừ số đã chi) của nghĩa vụ đang mở (Task 647)
+ */
+export type RefundObligationCounts = {
+    total: number;
+    open: number;
+    paid: number;
+    waived: number;
+    openRemaining: Money;
+};
+
 export type CodStatementConfirmed = {
     statement: CodStatement;
     /**
@@ -15916,6 +15940,31 @@ export type ListRefundObligationsResponses = {
 
 export type ListRefundObligationsResponse = ListRefundObligationsResponses[keyof ListRefundObligationsResponses];
 
+export type CountRefundObligationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/refund-obligations/counts';
+};
+
+export type CountRefundObligationsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountRefundObligationsError = CountRefundObligationsErrors[keyof CountRefundObligationsErrors];
+
+export type CountRefundObligationsResponses = {
+    /**
+     * countRefundObligations
+     */
+    200: RefundObligationCounts;
+};
+
+export type CountRefundObligationsResponse = CountRefundObligationsResponses[keyof CountRefundObligationsResponses];
+
 export type PayRefundObligationData = {
     body: PayRefundObligationRequest;
     headers: {
@@ -16046,6 +16095,33 @@ export type ImportCodStatementResponses = {
 
 export type ImportCodStatementResponse = ImportCodStatementResponses[keyof ImportCodStatementResponses];
 
+export type CountCodStatementsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        carrierAccountId?: string;
+    };
+    url: '/api/v1/cod-statements/counts';
+};
+
+export type CountCodStatementsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountCodStatementsError = CountCodStatementsErrors[keyof CountCodStatementsErrors];
+
+export type CountCodStatementsResponses = {
+    /**
+     * countCodStatements
+     */
+    200: CodStatementCounts;
+};
+
+export type CountCodStatementsResponse = CountCodStatementsResponses[keyof CountCodStatementsResponses];
+
 export type GetCodStatementData = {
     body?: never;
     path: {
@@ -16053,6 +16129,10 @@ export type GetCodStatementData = {
     };
     query?: {
         matchStatus?: CodMatchStatus;
+        /**
+         * Chỉ dòng có mã vận đơn chứa chữ này (không phân biệt hoa thường, tối đa 64 ký tự); tổng theo kết quả khớp vẫn tính mọi dòng (Task 647). Không ghi vào log
+         */
+        trackingCode?: string;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */

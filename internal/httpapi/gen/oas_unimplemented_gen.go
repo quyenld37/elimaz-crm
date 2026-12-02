@@ -436,6 +436,16 @@ func (UnimplementedHandler) CountBalances(ctx context.Context, params CountBalan
 	return r, ht.ErrNotImplemented
 }
 
+// CountCodStatements implements countCodStatements operation.
+//
+// Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã
+// chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7).
+//
+// GET /api/v1/cod-statements/counts
+func (UnimplementedHandler) CountCodStatements(ctx context.Context, params CountCodStatementsParams) (r CountCodStatementsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CountConversations implements countConversations operation.
 //
 // Số hội thoại chưa đọc, đang mở theo Page; của tôi; chưa ai nhận (Task 159).
@@ -525,6 +535,16 @@ func (UnimplementedHandler) CountOrders(ctx context.Context, params CountOrdersP
 //
 // GET /api/v1/catalog/products/counts
 func (UnimplementedHandler) CountProducts(ctx context.Context, params CountProductsParams) (r CountProductsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CountRefundObligations implements countRefundObligations operation.
+//
+// Số nghĩa vụ hoàn theo trạng thái và tổng còn phải hoàn của nghĩa vụ đang mở
+// (Task 647, B11).
+//
+// GET /api/v1/refund-obligations/counts
+func (UnimplementedHandler) CountRefundObligations(ctx context.Context) (r CountRefundObligationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

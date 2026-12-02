@@ -19714,6 +19714,29 @@ func (s *RefundObligation) Validate() error {
 	return nil
 }
 
+func (s *RefundObligationCounts) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.OpenRemaining.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "openRemaining",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *RefundObligationPage) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
