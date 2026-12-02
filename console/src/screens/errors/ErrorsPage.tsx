@@ -2,6 +2,7 @@
 // lỗi nhiều nhất 24 giờ qua từ phần `errors` của GET /api/v1/platform/health (máy chủ gộp theo dấu vân tay, xếp nhiều
 // lần nhất trước, nội dung đã che dữ liệu cá nhân). Tự tải lại mỗi 20 s (ADR-42); resync của realtime tải lại mọi
 // truy vấn đang mở (app/queryClient.ts).
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getPlatformHealth, type ErrorSummary } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
@@ -77,6 +78,41 @@ export function ErrorsPage() {
   );
 }
 
+/** Nội dung lỗi: cắt 2 dòng, bấm thì mở đủ kèm nút chép. Nút chỉ dựng khi mở (nút trong khung đóng không bấm được, kiểu
+ * kiểm bố cục thấy nó như nút ẩn bị đè). */
+function ErrorMessage({ e }: { e: ErrorSummary }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      className="err-msg"
+      open={open}
+      onToggle={(ev) => {
+        setOpen(ev.currentTarget.open);
+      }}
+    >
+      <summary>
+        <span className="clamp2 small">{e.message}</span>
+      </summary>
+      {open && (
+        <>
+          <p className="small wrap-any">{e.message}</p>
+          <Button
+            size="sm"
+            variant="text"
+            onClick={() => {
+              void copyText(errorCopyText(e)).then((ok) => {
+                toast(ok ? "Đã chép mã và nội dung lỗi." : "Chưa chép được: trình duyệt không cho phép.");
+              });
+            }}
+          >
+            Chép mã và nội dung
+          </Button>
+        </>
+      )}
+    </details>
+  );
+}
+
 const COLUMNS: readonly DataColumn<ErrorSummary>[] = [
   {
     key: "error",
@@ -85,25 +121,7 @@ const COLUMNS: readonly DataColumn<ErrorSummary>[] = [
       <>
         <b className="wrap-any">{e.name}</b>
         <span className="xs muted"> · {shortId(e.fingerprint)}</span>
-        {e.message !== "" && (
-          <details className="err-msg">
-            <summary>
-              <span className="clamp2 small">{e.message}</span>
-            </summary>
-            <p className="small wrap-any">{e.message}</p>
-            <Button
-              size="sm"
-              variant="text"
-              onClick={() => {
-                void copyText(errorCopyText(e)).then((ok) => {
-                  toast(ok ? "Đã chép mã và nội dung lỗi." : "Chưa chép được: trình duyệt không cho phép.");
-                });
-              }}
-            >
-              Chép mã và nội dung
-            </Button>
-          </details>
-        )}
+        {e.message !== "" && <ErrorMessage e={e} />}
       </>
     ),
   },

@@ -58,6 +58,27 @@
   cursor: pointer;
   font-family: inherit;
 }
+@media (max-width: 759px) {
+  /* Điện thoại: chip rút còn "Chưa trả lời N" và tên màn không bị bóp, để đọc đủ "Hộp chat". */
+  .top-chip-l {
+    display: inline-block;
+  }
+  /* Ẩn bằng cách chỉ-cho-trình-đọc (không display:none) để tên truy cập vẫn là "Khách chưa trả lời N". */
+  .top-chip-k {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .top-chip-l::first-letter {
+    text-transform: uppercase;
+  }
+  .top:has(.top-chip) .t {
+    flex: 0 0 auto;
+  }
+}
 .chip-soft {
   background: var(--surface);
   border-color: var(--surface);
@@ -359,6 +380,20 @@
 }
 .bnr .grow {
   min-width: min(180px, 100%);
+}
+.bnr-group > b {
+  flex: 1 1 200px;
+}
+.bnr-list {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 var(--space-md);
+  display: grid;
+  gap: var(--space-xs, 4px);
+}
+.bnr-list b {
+  color: var(--ink);
 }
 .bnr-info {
   background: var(--surface);
