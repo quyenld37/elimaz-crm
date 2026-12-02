@@ -99,6 +99,20 @@ describe("StockReport — tồn hôm nay", () => {
     });
   });
 
+  it("trên 7 kho ô Kho thành ô có tìm và có chữ gợi ý (check-ui: ô thiếu chữ gợi ý); ít kho thì ô chọn thường", async () => {
+    const many = Array.from({ length: 8 }, (_, i) => ({
+      id: `0195f3b2-0000-7000-8000-00000000b00${String(i)}`,
+      code: `K${String(i)}`,
+      name: `Kho số ${String(i)}`,
+      status: "active" as const,
+    }));
+    const f = fakeInventory({ warehouses: many });
+    renderReports(f, PATH);
+    await screen.findByText("AO-A-DEN-M");
+    const box = await screen.findByPlaceholderText("Mọi kho, hoặc gõ tên kho");
+    expect(box.getAttribute("role")).toBe("combobox");
+  });
+
   it("không có dòng nào: câu trống, không hiện bảng cũ", async () => {
     renderReports(fakeInventory({ stock: [] }), PATH);
     expect(await screen.findByText(/Không có mã hàng nào/)).toBeTruthy();

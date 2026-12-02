@@ -159,3 +159,16 @@
   position: absolute;
   inset: 0;
 }
+
+/* Task 660 (check-ui): chi tiết bảng kê không vượt bề ngang (tên tài khoản hãng dài không dấu cách), hàng lọc trạng thái
+   nhiều nút cuộn ngang trong khung. */
+.cod {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cod .stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cod .ui-seg {
+  overflow-x: auto;
+}
