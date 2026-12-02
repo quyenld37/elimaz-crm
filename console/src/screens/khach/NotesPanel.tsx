@@ -93,7 +93,7 @@ function body(i: TimelineItem, c: Customer, pages: ReadonlyMap<string, string>):
   }
 }
 
-export function CustomerTimeline({ customer }: { customer: Customer }) {
+export function CustomerTimeline({ customer, composer }: { customer: Customer; composer?: ReactNode }) {
   const tl = useTimeline(customer.rootId);
   const all = tl.data?.pages.flatMap((p) => p.items) ?? [];
   const hasConversation = all.some((i) => i.kind === "conversation");
@@ -111,6 +111,7 @@ export function CustomerTimeline({ customer }: { customer: Customer }) {
         <h2>Dòng thời gian</h2>
         {n > 1 && <span className="small muted">{`Của cả ${String(n)} hồ sơ`}</span>}
       </div>
+      {composer}
       {tl.isError && <Notice tone="err">{errorMessage(tl.error)}</Notice>}
       {tl.isSuccess && items.length === 0 && (
         <div className="empty" style={{ marginTop: 12 }}>
@@ -176,8 +177,7 @@ export function NotesPanel({ customerId }: { customerId: string }) {
     reloadCustomers(qc);
   };
   return (
-    <div className="card">
-      <h2>Thêm ghi chú</h2>
+    <div className="note-add">
       <TextField
         label="Ghi chú"
         multiline

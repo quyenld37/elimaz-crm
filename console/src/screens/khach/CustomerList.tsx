@@ -10,6 +10,8 @@ import { listCustomers, type CustomerListItem, type CustomerPage } from "../../a
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import {
+  ActionMenu,
+  Avatar,
   Button,
   DataTable,
   FilterBar,
@@ -18,13 +20,14 @@ import {
   Select,
   StatusChip,
   Tabs,
+  type ActionMenuItem,
   type DataColumn,
   type TabItem,
 } from "../../ui";
 import { customerQuery, displayPhone, shortDate } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
 import { CreateCustomerDialog } from "./CreateCustomerDialog";
-import { CUSTOMER_TOPIC, useCustomerCounts, usePerms, useTags } from "./customerData";
+import { CUSTOMER_TOPIC, useCustomerCounts, useDeletedCustomers, usePerms, useTags } from "./customerData";
 import {
   RETURNS_TAG,
   isReturnsRisk,
@@ -37,7 +40,7 @@ import {
   type CustomerView,
 } from "./customerRules";
 import { DeletedCustomers } from "./DeletedCustomers";
-import { ExportCustomersButton } from "./ExportCustomersButton";
+import { ExportCustomersDialog, useCanExportCustomers } from "./ExportCustomersDialog";
 import { ImportDialog } from "./ImportDialog";
 import { SegmentSettingsDialog } from "./SegmentSettingsDialog";
 import { TagsDialog } from "./TagRuleEditor";
@@ -72,7 +75,7 @@ function Phone({ c, q }: { c: CustomerListItem; q: string }) {
   );
 }
 
-type Open = "tags" | "import" | "create" | "segments" | null;
+type Open = "tags" | "import" | "create" | "segments" | "export" | null;
 
 export function CustomerList() {
   const perms = usePerms();
@@ -83,6 +86,8 @@ export function CustomerList() {
   const [tagId, setTagId] = useState("");
   const [view, setView] = useState<CustomerView>("all");
   const [open, setOpen] = useState<Open>(null);
+  const canExport = useCanExportCustomers();
+  const deleted = useDeletedCustomers(true);
 
   const typed = customerQuery(typedText);
   const returnsTag = (tags.data?.items ?? []).find((t) => t.name === RETURNS_TAG);
@@ -121,10 +126,15 @@ export function CustomerList() {
       disabled: searching,
     })),
     ...(returnsTag === undefined ? [] : [{ key: "returns", label: RETURNS_TAG, count: returnsCount }]),
-    { key: "deleted", label: "Đã xóa" },
   ];
   const shownView: CustomerView = searching && isSegmentKey(view) ? "all" : view;
   const hint = segmentHint(shownView, c?.thresholds);
+  const listTotal =
+    searching || effectiveTag !== "" || c === undefined
+      ? undefined
+      : segment !== undefined
+        ? segmentCount(c, segment)
+        : c.total;
   const filtered = searching || effectiveTag !== "" || segment !== undefined;
 
   const now = new Date();
@@ -133,15 +143,19 @@ export function CustomerList() {
       key: "name",
       header: "Khách",
       cell: (r) => (
-        <div className="c-cus">
-          <Link className="cell-a bold clamp2" to={`/khach/${r.id}`}>
-            {r.fullName}
-          </Link>
-          <span className="small muted num">{r.code}</span>
+        <div className="k-cus">
+          <Avatar name={r.fullName} />
+          <div className="c-cus">
+            <Link className="cell-a bold" to={`/khach/${r.id}`} title={r.fullName}>
+              {r.fullName}
+            </Link>
+            <span className="small muted num">
+              {r.code} · <Phone c={r} q={q} />
+            </span>
+          </div>
         </div>
       ),
     },
-    { key: "phone", header: "SĐT", cell: (r) => <Phone c={r} q={q} /> },
     ...(searching
       ? [
           {
@@ -173,11 +187,17 @@ export function CustomerList() {
     {
       key: "receive",
       header: "Nhận / hoàn",
-      cell: (r) => (
-        <span className={isReturnsRisk(r.stats.returnRateBp) ? "k-return-hi" : undefined}>
-          {receiveReturnText(r.stats)}
-        </span>
-      ),
+      cell: (r) => {
+        const hi = isReturnsRisk(r.stats.returnRateBp);
+        return (
+          <span className={hi ? "k-rr k-return-hi" : "k-rr"}>
+            <span>{receiveReturnText(r.stats)}</span>
+            <span className={hi ? "k-bar k-bar-hi" : "k-bar"} aria-hidden="true">
+              <i style={{ width: `${String(Math.min(100, r.stats.returnRateBp / 100))}%` }} />
+            </span>
+          </span>
+        );
+      },
     },
     { key: "spent", header: "Đã chi", align: "right", cell: (r) => formatMoney(r.stats.totalSpent) },
     {
@@ -187,30 +207,48 @@ export function CustomerList() {
     },
   ];
 
-  const actions = (
-    <>
-      {canImport && (
-        <Button
-          onClick={() => {
-            setOpen("import");
-          }}
-        >
-          Nhập Excel
-        </Button>
-      )}
-      <ExportCustomersButton />
-      {canCreate && (
-        <Button
-          variant="primary"
-          onClick={() => {
-            setOpen("create");
-          }}
-        >
-          Thêm khách
-        </Button>
-      )}
-    </>
-  );
+  const tools: ActionMenuItem[] = [
+    ...(perms.can("customer.tags.manage")
+      ? [
+          {
+            label: "Nhãn khách",
+            onSelect: () => {
+              setOpen("tags");
+            },
+          },
+        ]
+      : []),
+    ...(canSegments
+      ? [
+          {
+            label: "Ngưỡng nhóm",
+            onSelect: () => {
+              setOpen("segments");
+            },
+          },
+        ]
+      : []),
+    ...(canImport
+      ? [
+          {
+            label: "Nhập Excel",
+            onSelect: () => {
+              setOpen("import");
+            },
+          },
+        ]
+      : []),
+    ...(canExport
+      ? [
+          {
+            label: "Xuất danh sách khách",
+            onSelect: () => {
+              setOpen("export");
+            },
+          },
+        ]
+      : []),
+  ];
   const rowsEmptyTitle =
     searching || effectiveTag !== "" || segment !== undefined ? "Không có khách nào khớp" : "Chưa có khách nào";
 
@@ -220,25 +258,21 @@ export function CustomerList() {
         title="Khách hàng"
         actions={
           <>
-            {perms.can("customer.tags.manage") && (
+            {tools.length > 0 && <ActionMenu label="Công cụ" items={tools} />}
+            {canCreate && (
               <Button
                 onClick={() => {
-                  setOpen("tags");
+                  setOpen("create");
                 }}
               >
-                Nhãn
+                Thêm khách
               </Button>
             )}
-            {canSegments && (
-              <Button
-                onClick={() => {
-                  setOpen("segments");
-                }}
-              >
-                Ngưỡng nhóm
+            {perms.can("order.create") && (
+              <Button variant="primary" to="/don/moi">
+                Lên đơn
               </Button>
             )}
-            {actions}
           </>
         }
       />
@@ -249,18 +283,36 @@ export function CustomerList() {
         tabs={tabs}
         value={shownView}
         onChange={(k) => {
-          setView(k === "all" || k === "returns" || k === "deleted" || isSegmentKey(k) ? k : "all");
+          setView(k === "all" || k === "returns" || isSegmentKey(k) ? k : "all");
           setTagId("");
-          // Thẻ Đã xóa gỡ ô tìm khỏi màn: bỏ luôn chữ đã gõ, không để danh sách lọc ngầm khi quay lại.
-          if (k === "deleted") {
-            setQ("");
-            setTypedText("");
-          }
         }}
       />
+      <p className="k-deleted-link">
+        <Button
+          variant="text"
+          size="sm"
+          onClick={() => {
+            // Đã xóa gỡ ô tìm khỏi màn: bỏ luôn chữ đã gõ, không để danh sách lọc ngầm khi quay lại (K2).
+            setView("deleted");
+            setQ("");
+            setTypedText("");
+            setTagId("");
+          }}
+        >
+          {deleted.data === undefined ? "Đã xóa" : `Đã xóa · ${String(deleted.data.length)}`}
+        </Button>
+      </p>
       {counts.isError && (
-        <Notice tone="warn">
-          Chưa tải được số khách theo nhóm; danh sách vẫn dùng được. Tải lại trang để thử lại.
+        <Notice
+          tone="warn"
+          action={{
+            label: "Thử lại",
+            onClick: () => {
+              void counts.refetch();
+            },
+          }}
+        >
+          Chưa tải được số khách theo nhóm; danh sách vẫn dùng được.
         </Notice>
       )}
       {hint !== "" && (
@@ -316,11 +368,13 @@ export function CustomerList() {
             }}
             filtered={filtered && q !== ""}
             filteredText={`Không tìm thấy "${q}". Tên tìm không dấu, đủ mọi từ. Thử tìm bằng 4 số cuối SĐT.`}
+            rowClass={() => "k-row"}
             more={
               rows === undefined
                 ? undefined
                 : {
                     shown: rows.length,
+                    ...(listTotal === undefined ? {} : { total: listTotal }),
                     hasMore: list.hasNextPage,
                     noun: "khách",
                     step: PAGE,
@@ -331,7 +385,25 @@ export function CustomerList() {
           />
         </>
       )}
-      {view === "deleted" && <DeletedCustomers canRestore={canCreate} />}
+      {view === "deleted" && (
+        <>
+          <p>
+            <Button
+              variant="text"
+              size="sm"
+              onClick={() => {
+                setView("all");
+              }}
+            >
+              ‹ Về danh sách khách
+            </Button>
+          </p>
+          <p className="muted small">
+            Khách đã xóa giữ 30 ngày, khôi phục được trong thời gian đó; quá hạn máy chủ dọn đi.
+          </p>
+          <DeletedCustomers canRestore={canCreate} />
+        </>
+      )}
 
       {open === "tags" && (
         <TagsDialog
@@ -349,6 +421,13 @@ export function CustomerList() {
       )}
       {open === "create" && (
         <CreateCustomerDialog
+          onClose={() => {
+            setOpen(null);
+          }}
+        />
+      )}
+      {open === "export" && (
+        <ExportCustomersDialog
           onClose={() => {
             setOpen(null);
           }}

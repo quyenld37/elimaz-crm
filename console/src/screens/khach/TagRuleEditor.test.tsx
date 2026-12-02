@@ -27,7 +27,8 @@ afterEach(() => {
 
 async function openTags() {
   renderAt("/khach");
-  fireEvent.click(await screen.findByRole("button", { name: "Nhãn" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Công cụ" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Nhãn khách" }));
   return screen.getByRole("dialog", { name: "Nhãn khách" });
 }
 
@@ -52,15 +53,15 @@ describe("Nhãn khách", () => {
   it("mỗi nhãn ghi gắn tay hay theo quy tắc; nút Thêm quy tắc / Sửa quy tắc", async () => {
     const dlg = await openTags();
     await within(dlg).findByText("theo quy tắc");
-    expect(within(item(dlg, "Hay hoàn")).getByRole("button", { name: "Sửa quy tắc" })).toBeTruthy();
+    expect(within(item(dlg, "Hay hoàn")).getByRole("button", { name: "Quy tắc" })).toBeTruthy();
     expect(within(item(dlg, "Khách quen")).getByText("gắn tay")).toBeTruthy();
-    expect(within(item(dlg, "Khách quen")).getByRole("button", { name: "Thêm quy tắc" })).toBeTruthy();
+    expect(within(item(dlg, "Khách quen")).getByRole("button", { name: "Quy tắc" })).toBeTruthy();
   });
 
   it("sửa quy tắc: tỷ lệ hoàn hiện theo %, lưu đổi lại phần vạn kèm version", async () => {
     const dlg = await openTags();
     await within(dlg).findByText("theo quy tắc");
-    fireEvent.click(within(item(dlg, "Hay hoàn")).getByRole("button", { name: "Sửa quy tắc" }));
+    fireEvent.click(within(item(dlg, "Hay hoàn")).getByRole("button", { name: "Quy tắc" }));
     const v1 = within(dlg).getByRole("textbox", { name: "Giá trị 1" });
     expect((v1 as HTMLInputElement).value).toBe("30");
     fireEvent.change(v1, { target: { value: "25" } });
@@ -90,7 +91,7 @@ describe("Nhãn khách", () => {
   it("thêm quy tắc cho nhãn chưa có: không gửi version; giá trị sai báo ngay, không gửi", async () => {
     const dlg = await openTags();
     await within(dlg).findByText("theo quy tắc");
-    fireEvent.click(within(item(dlg, "Khách quen")).getByRole("button", { name: "Thêm quy tắc" }));
+    fireEvent.click(within(item(dlg, "Khách quen")).getByRole("button", { name: "Quy tắc" }));
     type(dlg, 1, "2,5");
     saveRule(dlg);
     expect(await within(dlg).findByText("Điều kiện 1: nhập số nguyên từ 0")).toBeTruthy();
@@ -121,7 +122,7 @@ describe("Nhãn khách", () => {
         body: { name: "VIP", color: "purple" },
       });
     });
-    fireEvent.click(within(item(dlg, "Khách quen")).getByRole("button", { name: "Đổi tên, màu" }));
+    fireEvent.click(within(item(dlg, "Khách quen")).getByRole("button", { name: "Đổi tên" }));
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Tên nhãn" }), { target: { value: "Khách thân" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu nhãn" }));
     await waitFor(() => {
@@ -137,7 +138,7 @@ describe("Nhãn khách", () => {
     fake.replies.push({ status: 422, body: { error: "invalid_tag_rule", request_id: "r" } });
     const dlg = await openTags();
     await within(dlg).findByText("theo quy tắc");
-    fireEvent.click(within(item(dlg, "Hay hoàn")).getByRole("button", { name: "Sửa quy tắc" }));
+    fireEvent.click(within(item(dlg, "Hay hoàn")).getByRole("button", { name: "Quy tắc" }));
     saveRule(dlg);
     expect(await within(dlg).findByText(/Quy tắc nhãn chưa đúng/)).toBeTruthy();
     expect(within(dlg).getByRole<HTMLInputElement>("textbox", { name: "Giá trị 1" }).value).toBe("30");
@@ -147,7 +148,7 @@ describe("Nhãn khách", () => {
     fake.failReads = [/rule$/];
     let dlg = await openTags();
     expect(await within(dlg).findAllByText("chưa đọc được quy tắc")).toHaveLength(3);
-    expect(within(dlg).queryByRole("button", { name: "Sửa quy tắc" })).toBeNull();
+    expect(within(dlg).queryByRole("button", { name: "Quy tắc" })).toBeNull();
     cleanup();
     fake.failReads = [/customer-tags$/];
     dlg = await openTags();

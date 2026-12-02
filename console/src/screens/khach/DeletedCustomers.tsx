@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { restoreCustomer, type DeletedItem } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, DataTable, toast, type DataColumn } from "../../ui";
+import { Button, DataTable, Dialog, toast, type DataColumn } from "../../ui";
 import { shortDate } from "../len-don/orderRules";
 import { headers, reloadCustomers, useDeletedCustomers } from "./customerData";
 import { daysLeft } from "./customerRules";
@@ -21,18 +21,18 @@ export function DeletedCustomers({ canRestore }: { canRestore: boolean }) {
 
   const [busyId, setBusyId] = useState("");
   // Khôi phục bị identity_taken: dòng nào, và khách đang giữ SĐT/mã đó (ownerId của thân lỗi).
-  const [taken, setTaken] = useState<{ id: string; ownerId: string | undefined } | null>(null);
+  const [taken, setTaken] = useState<{ name: string; ownerId: string | undefined } | null>(null);
 
   const run = async (c: DeletedItem) => {
     setBusyId(c.id);
     setTaken(null);
     const r = await restore.run({ id: c.id, version: c.version });
     if (!r.ok) {
-      toast(errorMessage(r.error), { tone: "err" });
+      // K10: SĐT hoặc mã đã thuộc khách khác thì hiện hộp có nút mở hồ sơ đó; lỗi khác là toast.
       if (r.error instanceof ApiError && r.error.code === "identity_taken") {
         const o = r.error.details.ownerId;
-        setTaken({ id: c.id, ownerId: typeof o === "string" ? o : undefined });
-      }
+        setTaken({ name: c.name, ownerId: typeof o === "string" ? o : undefined });
+      } else toast(errorMessage(r.error), { tone: "err" });
       return;
     }
     reloadCustomers(qc);
@@ -69,9 +69,6 @@ export function DeletedCustomers({ canRestore }: { canRestore: boolean }) {
       align: "right",
       cell: (c) => (
         <>
-          {taken?.id === c.id && taken.ownerId !== undefined && (
-            <Link to={`/khach/${taken.ownerId}`}>Mở hồ sơ khách đang giữ thông tin này</Link>
-          )}{" "}
           <Button
             size="sm"
             loading={restore.pending && busyId === c.id}
@@ -85,15 +82,48 @@ export function DeletedCustomers({ canRestore }: { canRestore: boolean }) {
     });
   }
   return (
-    <DataTable
-      caption="Khách đã xóa"
-      empty={{ title: "Chưa có khách nào trong Đã xóa", text: "Khách bị xóa nằm ở đây 30 ngày rồi mới mất hẳn." }}
-      columns={columns}
-      rows={list.data}
-      loading={list.isPending}
-      error={list.isError ? list.error : undefined}
-      rowKey={(c) => c.id}
-      onRetry={() => void list.refetch()}
-    />
+    <>
+      <DataTable
+        caption="Khách đã xóa"
+        empty={{ title: "Chưa có khách nào trong Đã xóa", text: "Khách bị xóa nằm ở đây 30 ngày rồi mới mất hẳn." }}
+        columns={columns}
+        rows={list.data}
+        loading={list.isPending}
+        error={list.isError ? list.error : undefined}
+        rowKey={(c) => c.id}
+        onRetry={() => void list.refetch()}
+      />
+      {taken !== null && (
+        <Dialog
+          open
+          tone="warn"
+          title={`Chưa khôi phục được ${taken.name}`}
+          onClose={() => {
+            setTaken(null);
+          }}
+          footer={
+            <>
+              <Button
+                onClick={() => {
+                  setTaken(null);
+                }}
+              >
+                Đóng
+              </Button>
+              {taken.ownerId !== undefined && (
+                <Button variant="primary" to={`/khach/${taken.ownerId}`}>
+                  Mở hồ sơ khách đó
+                </Button>
+              )}
+            </>
+          }
+        >
+          <p>
+            SĐT hoặc mã của khách này đã thuộc một khách khác (sau khi xóa, SĐT được nhả ra). Gộp hoặc gỡ SĐT ở khách đó
+            rồi thử lại.
+          </p>
+        </Dialog>
+      )}
+    </>
   );
 }
