@@ -41,6 +41,14 @@ WHERE (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = car
 ORDER BY id DESC
 LIMIT @lim;
 
+-- name: StatementStatusCounts :many
+-- Số bảng kê theo trạng thái cho thẻ lọc (Task 647), cùng phạm vi người bán và tài khoản hãng như ListStatements.
+SELECT status, count(*)::int AS n
+FROM cash.cod_statements
+WHERE (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = carrier_account_id) = @seller_id
+  AND (sqlc.narg(carrier_account_id)::uuid IS NULL OR carrier_account_id = sqlc.narg(carrier_account_id)::uuid)
+GROUP BY status;
+
 -- name: StartParsing :exec
 -- Lệnh đọc tệp bắt đầu: imported → parsing (đã parsing: không đổi).
 UPDATE cash.cod_statements
@@ -83,7 +91,8 @@ SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid, @statement_id::
 ON CONFLICT ON CONSTRAINT cod_statement_lines_line_key DO NOTHING;
 
 -- name: ListStatementLines :many
--- Dòng của bảng kê theo số dòng tăng dần, lọc tùy chọn theo kết quả khớp; trang sau bắt đầu sau số dòng cuối. Kèm mã,
+-- Dòng của bảng kê theo số dòng tăng dần, lọc tùy chọn theo kết quả khớp và theo chữ trong mã vận đơn (không phân biệt
+-- hoa thường, strpos nên không có ký tự mẫu); trang sau bắt đầu sau số dòng cuối. Kèm mã,
 -- số đơn của vận đơn đã khớp (view công bố của fulfillment, ord; dòng chưa khớp vận đơn: NULL) cho cột "Đơn" của màn.
 SELECT l.*, o.id AS order_id, o.code AS order_code
 FROM cash.cod_statement_lines l
@@ -91,6 +100,7 @@ LEFT JOIN fulfillment.shipments_v s ON s.id = l.shipment_id
 LEFT JOIN ord.orders_v o ON o.id = s.order_id
 WHERE l.statement_id = @statement_id
   AND (sqlc.narg(match_status)::text IS NULL OR l.match_status = sqlc.narg(match_status)::text)
+  AND (sqlc.narg(tracking)::text IS NULL OR strpos(upper(l.tracking_code), upper(sqlc.narg(tracking)::text)) > 0)
   AND l.line_no > @after_line_no
 ORDER BY l.line_no
 LIMIT @lim;

@@ -216,7 +216,7 @@ func (e *flowEnv) get(id uuid.UUID) cash.StatementDetail {
 	var d cash.StatementDetail
 	e.mustApp(func(tx pgx.Tx) error {
 		var err error
-		d, err = e.mod.Service.GetStatement(e.t.Context(), tx, id, "", 0, 1000)
+		d, err = e.mod.Service.GetStatement(e.t.Context(), tx, id, "", "", 0, 1000)
 		return err //nolint:wrapcheck // test
 	})
 	return d

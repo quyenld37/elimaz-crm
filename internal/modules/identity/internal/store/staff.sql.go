@@ -430,3 +430,17 @@ func (q *Queries) SetStaffStatus(ctx context.Context, arg SetStaffStatusParams) 
 	err := row.Scan(&version)
 	return version, err
 }
+
+const staffNameByEmail = `-- name: StaffNameByEmail :one
+SELECT display_name
+FROM identity.users
+WHERE email = $1::citext
+`
+
+// Tên hiển thị của nhân viên có email này trong tenant của giao dịch (RLS); không có → pgx.ErrNoRows (Task 647).
+func (q *Queries) StaffNameByEmail(ctx context.Context, email string) (string, error) {
+	row := q.db.QueryRow(ctx, staffNameByEmail, email)
+	var display_name string
+	err := row.Scan(&display_name)
+	return display_name, err
+}

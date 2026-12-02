@@ -347,6 +347,30 @@ export type LostFilePage = {
     nextCursor?: string;
 };
 
+/**
+ * Số việc nền cần người xử lý theo trạng thái (Task 647); total là tổng ba trạng thái
+ */
+export type JobCounts = {
+    total: number;
+    dead: number;
+    inDoubt: number;
+    /**
+     * Việc đã bỏ (abandonJob) hoặc hết hạn sống
+     */
+    expired: number;
+};
+
+export type StaffEmailCheck = {
+    /**
+     * Email đã có tài khoản (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken
+     */
+    taken: boolean;
+    /**
+     * Tên hiển thị của tài khoản, chỉ khi tài khoản thuộc shop của người gọi
+     */
+    displayName?: string;
+};
+
 export type LostFile = {
     fileId: string;
     /**
@@ -358,6 +382,10 @@ export type LostFile = {
      */
     productId?: string;
     productCode?: string;
+    /**
+     * Tên mẫu (cùng mẫu với productCode); không có khi tệp không gắn mẫu (Task 647)
+     */
+    productName?: string;
     lostAt: string;
 };
 
@@ -2713,6 +2741,7 @@ export type StockDocument = {
     note: string;
     version: number;
     createdAt: string;
+    createdBy?: Actor;
     postedAt?: string;
     /**
      * Rỗng ở danh sách
@@ -4769,6 +4798,30 @@ export type CodStatementDetail = {
     totals: Array<CodMatchTotal>;
     lines: Array<CodStatementLine>;
     nextCursor?: string;
+};
+
+/**
+ * Số bảng kê theo trạng thái; total bằng tổng sáu trạng thái (Task 647)
+ */
+export type CodStatementCounts = {
+    total: number;
+    imported: number;
+    parsing: number;
+    parseFailed: number;
+    parsed: number;
+    matched: number;
+    confirmed: number;
+};
+
+/**
+ * openRemaining: tổng còn phải hoàn (số tiền trừ số đã chi) của nghĩa vụ đang mở (Task 647)
+ */
+export type RefundObligationCounts = {
+    total: number;
+    open: number;
+    paid: number;
+    waived: number;
+    openRemaining: Money;
 };
 
 export type CodStatementConfirmed = {
@@ -8335,6 +8388,36 @@ export type CreateStaffResponses = {
 
 export type CreateStaffResponse = CreateStaffResponses[keyof CreateStaffResponses];
 
+export type CheckStaffEmailData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Email cần kiểm; không ghi vào log. Sai dạng → 400 invalid_input
+         */
+        email: string;
+    };
+    url: '/api/v1/identity/users/email-check';
+};
+
+export type CheckStaffEmailErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CheckStaffEmailError = CheckStaffEmailErrors[keyof CheckStaffEmailErrors];
+
+export type CheckStaffEmailResponses = {
+    /**
+     * checkStaffEmail
+     */
+    200: StaffEmailCheck;
+};
+
+export type CheckStaffEmailResponse = CheckStaffEmailResponses[keyof CheckStaffEmailResponses];
+
 export type ReplaceStaffGrantsData = {
     body: ReplaceGrantsRequest;
     headers: {
@@ -8953,6 +9036,31 @@ export type ListJobsResponses = {
 };
 
 export type ListJobsResponse = ListJobsResponses[keyof ListJobsResponses];
+
+export type CountJobsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/platform/jobs/counts';
+};
+
+export type CountJobsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountJobsError = CountJobsErrors[keyof CountJobsErrors];
+
+export type CountJobsResponses = {
+    /**
+     * countJobs
+     */
+    200: JobCounts;
+};
+
+export type CountJobsResponse = CountJobsResponses[keyof CountJobsResponses];
 
 export type RetryJobData = {
     body?: never;
@@ -10998,6 +11106,10 @@ export type ListCustomersData = {
          * Nhóm khách dựng sẵn như countCustomers, bốn nhóm của Nhanh + Tiềm năng (Task 576, 573); không đi cùng q (→ 400 invalid_input)
          */
         segment?: 'common' | 'lapsed' | 'frequent' | 'big_spender' | 'prospect';
+        /**
+         * Cách xếp (Task 647): created = mới tạo trước (mặc định), last_order = mua gần nhất trước, total_spent = đã chi nhiều nhất trước, order_count = nhiều đơn nhất trước; không đi cùng q (→ 400 invalid_input); con trỏ chỉ dùng lại với đúng cách xếp đã nhận nó (khác → 400 invalid_input)
+         */
+        sort?: 'created' | 'last_order' | 'total_spent' | 'order_count';
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
@@ -15924,6 +16036,31 @@ export type ListRefundObligationsResponses = {
 
 export type ListRefundObligationsResponse = ListRefundObligationsResponses[keyof ListRefundObligationsResponses];
 
+export type CountRefundObligationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/refund-obligations/counts';
+};
+
+export type CountRefundObligationsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountRefundObligationsError = CountRefundObligationsErrors[keyof CountRefundObligationsErrors];
+
+export type CountRefundObligationsResponses = {
+    /**
+     * countRefundObligations
+     */
+    200: RefundObligationCounts;
+};
+
+export type CountRefundObligationsResponse = CountRefundObligationsResponses[keyof CountRefundObligationsResponses];
+
 export type PayRefundObligationData = {
     body: PayRefundObligationRequest;
     headers: {
@@ -16054,6 +16191,33 @@ export type ImportCodStatementResponses = {
 
 export type ImportCodStatementResponse = ImportCodStatementResponses[keyof ImportCodStatementResponses];
 
+export type CountCodStatementsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        carrierAccountId?: string;
+    };
+    url: '/api/v1/cod-statements/counts';
+};
+
+export type CountCodStatementsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountCodStatementsError = CountCodStatementsErrors[keyof CountCodStatementsErrors];
+
+export type CountCodStatementsResponses = {
+    /**
+     * countCodStatements
+     */
+    200: CodStatementCounts;
+};
+
+export type CountCodStatementsResponse = CountCodStatementsResponses[keyof CountCodStatementsResponses];
+
 export type GetCodStatementData = {
     body?: never;
     path: {
@@ -16061,6 +16225,10 @@ export type GetCodStatementData = {
     };
     query?: {
         matchStatus?: CodMatchStatus;
+        /**
+         * Chỉ dòng có mã vận đơn chứa chữ này (không phân biệt hoa thường, tối đa 64 ký tự); tổng theo kết quả khớp vẫn tính mọi dòng (Task 647). Không ghi vào log
+         */
+        trackingCode?: string;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */

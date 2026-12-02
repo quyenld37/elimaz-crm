@@ -92,6 +92,7 @@ type lostPage struct {
 		Purpose     string    `json:"purpose"`
 		ProductID   string    `json:"productId"`
 		ProductCode string    `json:"productCode"`
+		ProductName string    `json:"productName"`
 		LostAt      time.Time `json:"lostAt"`
 	} `json:"items"`
 	NextCursor string `json:"nextCursor"`
@@ -220,7 +221,7 @@ func (e *verifyAPIEnv) checkLostList(pid string, a, b uuid.UUID) {
 	got := []uuid.UUID{}
 	for _, it := range page.Items {
 		got = append(got, it.FileID)
-		if it.ProductID != pid || it.ProductCode != "DAM01" || it.Purpose != "product_image" || it.LostAt.IsZero() {
+		if it.ProductID != pid || it.ProductCode != "DAM01" || it.ProductName != "Đầm lụa xòe" || it.Purpose != "product_image" || it.LostAt.IsZero() {
 			t.Errorf("dòng tệp mất sai: %+v", it)
 		}
 	}

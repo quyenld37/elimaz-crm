@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -206,29 +207,54 @@ func fillPhones(ctx context.Context, tx pgx.Tx, hits []SearchHit) error {
 	return nil
 }
 
-// ListCursor là vị trí sau dòng cuối của một trang danh sách khách gốc (created_at giảm, rồi id giảm).
+// ListCursor là vị trí sau dòng cuối của một trang danh sách khách gốc: cách xếp mặc định (created_at giảm, rồi id
+// giảm) chỉ mang CreatedAt và ID; các cách xếp khác (Task 647) mang thêm Sort (cách xếp đã sinh ra con trỏ) và Key (khóa
+// xếp của dòng cuối). Con trỏ chỉ dùng lại được với đúng cách xếp đã sinh ra nó.
 type ListCursor struct {
 	CreatedAt time.Time
 	ID        uuid.UUID
+	Sort      SortKey // rỗng: cách xếp mặc định
+	Key       int64
 }
 
-// cursorLen: 8 byte micro giây Unix (big-endian) + 16 byte id.
-const cursorLen = 8 + 16
+// cursorLen: 8 byte micro giây Unix (big-endian) + 16 byte id; con trỏ của cách xếp khác thêm 1 byte mã cách xếp và 8
+// byte khóa (big-endian).
+const (
+	cursorLen      = 8 + 16
+	keyedCursorLen = cursorLen + 1 + 8
+)
 
-// String mã hóa con trỏ thành chuỗi mờ cho API (base64url của 24 byte: micro giây Unix, id).
+// sortCodes là mã một byte của từng cách xếp khác mặc định trong con trỏ; đổi số làm hỏng con trỏ đang cầm trên màn.
+var sortCodes = [...]SortKey{1: SortLastOrder, 2: SortTotalSpent, 3: SortOrderCount} //nolint:gochecknoglobals // bảng hằng
+
+// String mã hóa con trỏ thành chuỗi mờ cho API (base64url của 24 byte: micro giây Unix, id; cách xếp khác: 33 byte, thêm
+// mã cách xếp và khóa).
 func (c ListCursor) String() string {
-	b := binary.BigEndian.AppendUint64(make([]byte, 0, cursorLen), uint64(c.CreatedAt.UnixMicro()))
-	return base64.RawURLEncoding.EncodeToString(append(b, c.ID[:]...))
+	b := binary.BigEndian.AppendUint64(make([]byte, 0, keyedCursorLen), uint64(c.CreatedAt.UnixMicro()))
+	b = append(b, c.ID[:]...)
+	if c.Sort != "" {
+		code := slices.Index(sortCodes[:], c.Sort)
+		b = append(b, byte(max(code, 0)))                   //nolint:gosec // chỉ 4 mã
+		b = binary.BigEndian.AppendUint64(b, uint64(c.Key)) //nolint:gosec // bit giữ nguyên, ParseListCursor đọc lại
+	}
+	return base64.RawURLEncoding.EncodeToString(b)
 }
 
 // ParseListCursor đọc chuỗi do ListCursor.String tạo. Hỏng → ErrInvalidInput.
 func ParseListCursor(s string) (ListCursor, error) {
 	raw, err := base64.RawURLEncoding.DecodeString(s)
-	if err != nil || len(raw) != cursorLen {
+	if err != nil || (len(raw) != cursorLen && len(raw) != keyedCursorLen) {
 		return ListCursor{}, fmt.Errorf("đọc con trỏ: %w", ErrInvalidInput)
 	}
 	c := ListCursor{CreatedAt: time.UnixMicro(int64(binary.BigEndian.Uint64(raw[:8]))).UTC()} //nolint:gosec // bit do String ghi
-	copy(c.ID[:], raw[8:])
+	copy(c.ID[:], raw[8:cursorLen])
+	if len(raw) == keyedCursorLen {
+		code := int(raw[cursorLen])
+		if code < 1 || code >= len(sortCodes) {
+			return ListCursor{}, fmt.Errorf("đọc con trỏ: %w", ErrInvalidInput)
+		}
+		c.Sort, c.Key = sortCodes[code], int64(binary.BigEndian.Uint64(raw[cursorLen+1:])) //nolint:gosec // bit do String ghi
+	}
 	return c, nil
 }
 
@@ -251,24 +277,41 @@ func pageOf[T any](rows []T, limit int, key func(T) ListCursor) ([]T, *ListCurso
 
 // ListFilter là bộ lọc của List. TagID: chỉ nhóm có nhãn đó ở bất kỳ hồ sơ nào. Segment: một trong Segment… (rỗng:
 // không lọc) với ngưỡng Thresholds (zero: DefaultSegmentThresholds) tại mốc Now (Task 576, 573). After: trang sau.
-// Limit ≤ 0: 50; tối đa MaxListLimit.
+// Sort: cách xếp (SortKey; rỗng là mặc định SortCreated); After phải do đúng cách xếp đó sinh ra (con trỏ của cách
+// khác → ErrInvalidInput). Limit ≤ 0: 50; tối đa MaxListLimit.
 type ListFilter struct {
 	TagID      *uuid.UUID
 	Segment    string
 	Thresholds SegmentThresholds
 	Now        time.Time
+	Sort       SortKey
 	After      *ListCursor
 	Limit      int
 }
 
+// SortKey là cách xếp của danh sách khách gốc (Task 647): mỗi giá trị giảm dần, rồi id giảm dần.
+type SortKey string
+
+// Các cách xếp của List.
+const (
+	// SortCreated: mới tạo trước (mặc định, dùng index customers_roots_created).
+	SortCreated SortKey = "created"
+	// SortLastOrder: mua gần nhất trước, khách chưa mua cuối cùng.
+	SortLastOrder SortKey = "last_order"
+	// SortTotalSpent: đã chi nhiều nhất trước.
+	SortTotalSpent SortKey = "total_spent"
+	// SortOrderCount: nhiều đơn nhất trước.
+	SortOrderCount SortKey = "order_count"
+)
+
 // defaultListLimit khớp mặc định của tham số limit trong openapi.yaml.
 const defaultListLimit = 50
 
-// List trả một trang khách gốc của tenant của tx, tạo mới nhất trước, và con trỏ trang sau (nil khi hết).
+// List trả một trang khách gốc của tenant của tx theo f.Sort (mặc định mới tạo trước) và con trỏ trang sau (nil khi
+// hết).
 func List(ctx context.Context, tx pgx.Tx, f ListFilter) ([]SearchHit, *ListCursor, error) {
 	limit := clampLimit(f.Limit, defaultListLimit)
 	p := store.ListRootsParams{TagID: db.NullUUID(f.TagID), Lim: int32(limit + 1)} //nolint:gosec // đã chặn ở clampLimit
-	p.AfterCreated, p.AfterID = f.After.params()
 	th := f.Thresholds
 	if th == (SegmentThresholds{}) {
 		th = DefaultSegmentThresholds()
@@ -276,6 +319,40 @@ func List(ctx context.Context, tx pgx.Tx, f ListFilter) ([]SearchHit, *ListCurso
 	if err := segmentParams(&p, f.Segment, f.Now, th); err != nil {
 		return nil, nil, err
 	}
+	var (
+		hits []SearchHit
+		next *ListCursor
+		err  error
+	)
+	switch f.Sort {
+	case "", SortCreated:
+		hits, next, err = listByCreated(ctx, tx, p, f.After, limit)
+	case SortLastOrder, SortTotalSpent, SortOrderCount:
+		hits, next, err = listSorted(ctx, tx, p, f, limit)
+	default:
+		return nil, nil, fmt.Errorf("cách xếp khách %q: %w", f.Sort, ErrInvalidInput)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	return hits, next, fillPhones(ctx, tx, hits)
+}
+
+// hitsOf đổi các dòng đọc được của một trang danh sách thành SearchHit bằng hit.
+func hitsOf[T any](rows []T, hit func(T) SearchHit) []SearchHit {
+	out := make([]SearchHit, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, hit(r))
+	}
+	return out
+}
+
+// listByCreated là cách xếp mặc định: trang theo (created_at, id).
+func listByCreated(ctx context.Context, tx pgx.Tx, p store.ListRootsParams, after *ListCursor, limit int) ([]SearchHit, *ListCursor, error) {
+	if after != nil && after.Sort != "" {
+		return nil, nil, fmt.Errorf("con trỏ của cách xếp khác: %w", ErrInvalidInput)
+	}
+	p.AfterCreated, p.AfterID = after.params()
 	rows, err := store.New(tx).ListRoots(ctx, p)
 	if err != nil {
 		return nil, nil, fmt.Errorf("đọc danh sách khách: %w", err)
@@ -283,10 +360,32 @@ func List(ctx context.Context, tx pgx.Tx, f ListFilter) ([]SearchHit, *ListCurso
 	rows, next := pageOf(rows, limit, func(r store.ListRootsRow) ListCursor {
 		return ListCursor{CreatedAt: r.CreatedAt, ID: r.ID}
 	})
-	hits := make([]SearchHit, 0, len(rows))
-	for _, r := range rows {
-		hits = append(hits, hitOf(r.ID, r.Code, r.FullName, r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent,
-			r.LastOrderAt, ""))
+	return hitsOf(rows, func(r store.ListRootsRow) SearchHit {
+		return hitOf(r.ID, r.Code, r.FullName, r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent, r.LastOrderAt, "")
+	}), next, nil
+}
+
+// listSorted là các cách xếp khác mặc định: trang theo (khóa xếp, id); khóa xếp do chính câu SQL tính và trả về nên
+// con trỏ luôn khớp biểu thức xếp.
+func listSorted(ctx context.Context, tx pgx.Tx, base store.ListRootsParams, f ListFilter, limit int) ([]SearchHit, *ListCursor, error) {
+	if f.After != nil && f.After.Sort != f.Sort {
+		return nil, nil, fmt.Errorf("con trỏ của cách xếp khác: %w", ErrInvalidInput)
 	}
-	return hits, next, fillPhones(ctx, tx, hits)
+	p := store.ListRootsSortedParams{
+		Sort: string(f.Sort), TagID: base.TagID, Segment: base.Segment, LapsedBefore: base.LapsedBefore,
+		BigSpendMin: base.BigSpendMin, FrequentMin: base.FrequentMin, Lim: base.Lim,
+	}
+	if f.After != nil {
+		p.AfterKey, p.AfterID = pgtype.Int8{Int64: f.After.Key, Valid: true}, pgtype.UUID{Bytes: f.After.ID, Valid: true}
+	}
+	rows, err := store.New(tx).ListRootsSorted(ctx, p)
+	if err != nil {
+		return nil, nil, fmt.Errorf("đọc danh sách khách đã xếp: %w", err)
+	}
+	rows, next := pageOf(rows, limit, func(r store.ListRootsSortedRow) ListCursor {
+		return ListCursor{CreatedAt: r.CreatedAt, ID: r.ID, Sort: f.Sort, Key: r.SortKey}
+	})
+	return hitsOf(rows, func(r store.ListRootsSortedRow) SearchHit {
+		return hitOf(r.ID, r.Code, r.FullName, r.OrderCount, r.DeliveredCount, r.ReturnedCount, r.TotalSpent, r.LastOrderAt, "")
+	}), next, nil
 }

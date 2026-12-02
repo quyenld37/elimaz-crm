@@ -235,6 +235,36 @@ func (q *Queries) PayRefundObligation(ctx context.Context, arg PayRefundObligati
 	return i, err
 }
 
+const refundObligationCounts = `-- name: RefundObligationCounts :one
+SELECT count(*) FILTER (WHERE r.status = 'open')::int AS open_count,
+       count(*) FILTER (WHERE r.status = 'paid')::int AS paid_count,
+       count(*) FILTER (WHERE r.status = 'waived')::int AS waived_count,
+       coalesce(sum(r.amount - r.paid_amount) FILTER (WHERE r.status = 'open'), 0)::bigint AS open_remaining
+FROM cash.refund_obligations r
+WHERE (SELECT so.seller_id FROM ord.orders_v so WHERE so.id = r.order_id) = $1
+`
+
+type RefundObligationCountsRow struct {
+	OpenCount     int32
+	PaidCount     int32
+	WaivedCount   int32
+	OpenRemaining int64
+}
+
+// Số nghĩa vụ theo trạng thái và tổng còn phải hoàn của nghĩa vụ đang mở (số tiền trừ số đã chi), cùng phạm vi người
+// bán như ListRefundObligations (Task 647). sum() trên tập rỗng là NULL nên coalesce.
+func (q *Queries) RefundObligationCounts(ctx context.Context, sellerID uuid.UUID) (RefundObligationCountsRow, error) {
+	row := q.db.QueryRow(ctx, refundObligationCounts, sellerID)
+	var i RefundObligationCountsRow
+	err := row.Scan(
+		&i.OpenCount,
+		&i.PaidCount,
+		&i.WaivedCount,
+		&i.OpenRemaining,
+	)
+	return i, err
+}
+
 const refundObligationOrder = `-- name: RefundObligationOrder :one
 SELECT order_id, source
 FROM cash.refund_obligations

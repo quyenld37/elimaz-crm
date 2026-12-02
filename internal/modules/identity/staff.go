@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/identity/internal/store"
+	"elimaz.com.vn/crm/internal/platform/tenancy"
 )
 
 // Lỗi của quản lý nhân viên (PQ07). Lớp HTTP đổi sang mã ở internal/httpapi/errors.go. Lỗi không mang email.
@@ -166,6 +167,43 @@ func CreateStaff(ctx context.Context, tx pgx.Tx, actor AuthUser, email, displayN
 		return User{}, fmt.Errorf("ghi tuyến email nhân viên: %w", err)
 	}
 	return User{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Status: u.Status, Version: u.Version, CreatedAt: u.CreatedAt}, nil
+}
+
+// EmailCheck là kết quả CheckEmail: Taken khi email đã có tài khoản (ở shop này hay shop khác); DisplayName chỉ khi tài
+// khoản thuộc shop của người hỏi (tên của shop khác không lộ).
+type EmailCheck struct {
+	Taken       bool
+	DisplayName string
+}
+
+// CheckEmail cho biết CreateStaff với email này có gặp ErrEmailTaken không, dùng khi nhân viên rời ô email ở hộp Thêm
+// nhân viên (Task 647). Đọc tuyến email (platform.tenant_routes, không RLS) trong tx của tenant của actor; không ghi.
+// Lỗi: ErrGrantExceedsActor (actor thiếu identity.users.manage), ErrInvalidInput (email sai dạng).
+func CheckEmail(ctx context.Context, tx pgx.Tx, actor AuthUser, email string) (EmailCheck, error) {
+	if !Can(actor, permUsersManage, nil) {
+		return EmailCheck{}, ErrGrantExceedsActor
+	}
+	key := NormalizeEmail(email)
+	if !validEmail(key) {
+		return EmailCheck{}, ErrInvalidInput
+	}
+	tenantID, found, err := tenancy.ResolveTx(ctx, tx, RouteKindStaffEmail, key)
+	if err != nil {
+		return EmailCheck{}, fmt.Errorf("kiểm email nhân viên: %w", err)
+	}
+	if !found {
+		return EmailCheck{}, nil
+	}
+	out := EmailCheck{Taken: true}
+	if tenantID != actor.TenantID {
+		return out, nil
+	}
+	name, err := store.New(tx).StaffNameByEmail(ctx, key)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return EmailCheck{}, fmt.Errorf("đọc tên nhân viên theo email: %w", err)
+	}
+	out.DisplayName = name
+	return out, nil
 }
 
 // ReplaceGrants thay toàn bộ grant của userID bằng grants (trùng lặp được gộp) khi version còn khớp; version tăng 1.

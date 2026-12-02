@@ -51,19 +51,22 @@ func (h *handler) ListCustomers(ctx context.Context, params gen.ListCustomersPar
 	return out, nil
 }
 
-// customerSegment là nhóm dựng sẵn của listCustomers (Task 576); nhóm không đi cùng q (tìm theo chuỗi không lọc nhóm)
-// → customer.ErrInvalidInput (400).
+// customerSegment là nhóm dựng sẵn của listCustomers (Task 576); nhóm, cách xếp (Task 647) không đi cùng q (tìm theo
+// chuỗi không lọc nhóm, không xếp lại: kết quả xếp theo độ khớp) → customer.ErrInvalidInput (400).
 func customerSegment(params gen.ListCustomersParams) (string, error) {
 	segment := string(params.Segment.Or(""))
 	if segment != "" && params.Q.Value != "" {
 		return "", fmt.Errorf("tìm khách theo nhóm và chuỗi tìm cùng lúc: %w", customer.ErrInvalidInput)
+	}
+	if params.Sort.Set && params.Q.Value != "" {
+		return "", fmt.Errorf("tìm khách theo chuỗi tìm và cách xếp cùng lúc: %w", customer.ErrInvalidInput)
 	}
 	return segment, nil
 }
 
 // listRootCustomers là nhánh không có q của ListCustomers: trang khách gốc, lọc nhãn hoặc nhóm (ngưỡng đọc từ cài đặt).
 func (h *handler) listRootCustomers(ctx context.Context, tx pgx.Tx, params gen.ListCustomersParams, tag *uuid.UUID, segment string, limit int) ([]customer.SearchHit, *customer.ListCursor, error) {
-	f := customer.ListFilter{TagID: tag, Segment: segment, Now: h.now(), Limit: limit}
+	f := customer.ListFilter{TagID: tag, Segment: segment, Now: h.now(), Sort: customer.SortKey(params.Sort.Or("")), Limit: limit}
 	if params.Cursor.Set {
 		c, err := customer.ParseListCursor(params.Cursor.Value)
 		if err != nil {

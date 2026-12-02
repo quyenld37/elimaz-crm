@@ -315,6 +315,16 @@ func (UnimplementedHandler) CheckOrderDuplicates(ctx context.Context, params Che
 	return r, ht.ErrNotImplemented
 }
 
+// CheckStaffEmail implements checkStaffEmail operation.
+//
+// Email đã có tài khoản chưa (kiểm khi rời ô ở hộp Thêm nhân viên, Task 647, HV26);
+// tên chỉ trả khi tài khoản thuộc shop này.
+//
+// GET /api/v1/identity/users/email-check
+func (UnimplementedHandler) CheckStaffEmail(ctx context.Context, params CheckStaffEmailParams) (r CheckStaffEmailRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ClaimConversation implements claimConversation operation.
 //
 // Nhận hội thoại về mình; người khác đang nhận → 409 already_assigned (Task 160).
@@ -436,6 +446,16 @@ func (UnimplementedHandler) CountBalances(ctx context.Context, params CountBalan
 	return r, ht.ErrNotImplemented
 }
 
+// CountCodStatements implements countCodStatements operation.
+//
+// Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã
+// chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7).
+//
+// GET /api/v1/cod-statements/counts
+func (UnimplementedHandler) CountCodStatements(ctx context.Context, params CountCodStatementsParams) (r CountCodStatementsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CountConversations implements countConversations operation.
 //
 // Số hội thoại chưa đọc, đang mở theo Page; của tôi; chưa ai nhận (Task 159).
@@ -484,6 +504,16 @@ func (UnimplementedHandler) CountFlashSales(ctx context.Context) (r CountFlashSa
 	return r, ht.ErrNotImplemented
 }
 
+// CountJobs implements countJobs operation.
+//
+// Số việc nền cần người xử lý theo trạng thái (dead, in_doubt, expired = Đã bỏ)
+// cho thẻ lọc (Task 647, H9).
+//
+// GET /api/v1/platform/jobs/counts
+func (UnimplementedHandler) CountJobs(ctx context.Context) (r CountJobsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CountLivePending implements countLivePending operation.
 //
 // Số đơn nháp "đã chốt, thiếu địa chỉ" của mọi phiên live bắt đầu từ mốc
@@ -525,6 +555,16 @@ func (UnimplementedHandler) CountOrders(ctx context.Context, params CountOrdersP
 //
 // GET /api/v1/catalog/products/counts
 func (UnimplementedHandler) CountProducts(ctx context.Context, params CountProductsParams) (r CountProductsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CountRefundObligations implements countRefundObligations operation.
+//
+// Số nghĩa vụ hoàn theo trạng thái và tổng còn phải hoàn của nghĩa vụ đang mở
+// (Task 647, B11).
+//
+// GET /api/v1/refund-obligations/counts
+func (UnimplementedHandler) CountRefundObligations(ctx context.Context) (r CountRefundObligationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -59,6 +59,35 @@ func ListAttention(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, statuses []
 	return out, nil
 }
 
+// JobCounts là số việc của tenant theo từng trạng thái cần người xử lý; Total là tổng ba trạng thái.
+type JobCounts struct {
+	Total, Dead, InDoubt, Expired int
+}
+
+// CountAttention đếm việc của tenant theo ba trạng thái cần người xử lý (AttentionStatuses) bằng một câu, cho thẻ lọc
+// màn Việc nền (Task 647). Chỉ đọc.
+func CountAttention(ctx context.Context, tx pgx.Tx, tenant uuid.UUID) (JobCounts, error) {
+	rows, err := store.New(tx).CountAttentionJobs(ctx, store.CountAttentionJobsParams{
+		TenantID: db.NullUUID(&tenant), Statuses: AttentionStatuses(),
+	})
+	if err != nil {
+		return JobCounts{}, fmt.Errorf("đếm việc cần xử lý: %w", err)
+	}
+	var c JobCounts
+	for _, r := range rows {
+		switch r.Status {
+		case StatusDead:
+			c.Dead = int(r.N)
+		case StatusInDoubt:
+			c.InDoubt = int(r.N)
+		case StatusExpired:
+			c.Expired = int(r.N)
+		}
+	}
+	c.Total = c.Dead + c.InDoubt + c.Expired
+	return c, nil
+}
+
 // RetryJob đưa việc dead, in_doubt hoặc expired của tenant về pending, chạy ngay, attempts = 0, bỏ hạn sống (người
 // quyết chạy lại, kể cả lệnh in_doubt: spec 04 mục 5.3 "nhân viên quyết"). Trả trạng thái trước và sau.
 func RetryJob(ctx context.Context, tx pgx.Tx, tenant, id uuid.UUID) (before, after JobSummary, err error) {

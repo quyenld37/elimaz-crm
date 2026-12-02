@@ -137,6 +137,27 @@ func (h *handler) ListRefundObligations(ctx context.Context, params gen.ListRefu
 	return page, nil
 }
 
+// CountRefundObligations (GET /api/v1/refund-obligations/counts, cash.cod.read): số nghĩa vụ theo trạng thái và tổng
+// còn phải hoàn của nghĩa vụ đang mở, cùng phạm vi người bán như ListRefundObligations (Task 647).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) CountRefundObligations(ctx context.Context) (gen.CountRefundObligationsRes, error) {
+	if h.d.Cash == nil {
+		return nil, errNoCash
+	}
+	var c cash.RefundCounts
+	err := h.sellerRead(ctx, func(tx pgx.Tx, seller uuid.UUID) (err error) {
+		c, err = h.d.Cash.CountRefundObligations(ctx, tx, seller)
+		return err //nolint:wrapcheck // cash đã bọc
+	})
+	if err != nil {
+		return nil, fmt.Errorf("đếm nghĩa vụ hoàn: %w", err)
+	}
+	return &gen.RefundObligationCounts{
+		Total: c.Total, Open: c.Open, Paid: c.Paid, Waived: c.Waived, OpenRemaining: gen.Money(c.OpenRemaining),
+	}, nil
+}
+
 // PayRefundObligation (POST /api/v1/refund-obligations/{id}/payments, cash.refunds.record): trong WriteTx khóa đơn rồi
 // nghĩa vụ, cộng số đã chi (đủ → paid), ghi phiếu chi âm, audit cash.refund.pay → 200 nghĩa vụ. Vượt số còn phải hoàn
 // → 409 refund_exceeds_remaining; nghĩa vụ đã đóng → 409 invalid_transition; không có → 404.

@@ -284,6 +284,7 @@ func (h *handler) ListLostFiles(ctx context.Context, params gen.ListLostFilesPar
 		item := gen.LostFile{FileId: f.ID, Purpose: f.Purpose, LostAt: f.LostAt}
 		if p, ok := products[f.ID]; ok {
 			item.ProductId, item.ProductCode = gen.NewOptUUID(p.ProductID), gen.NewOptString(p.Code)
+			item.ProductName = gen.NewOptString(p.Name)
 		}
 		out.Items = append(out.Items, item)
 	}

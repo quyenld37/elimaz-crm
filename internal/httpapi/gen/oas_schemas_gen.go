@@ -10317,6 +10317,90 @@ func (s *CodStatementConfirmed) SetWarnings(val []string) {
 
 func (*CodStatementConfirmed) confirmCodStatementRes() {}
 
+// Số bảng kê theo trạng thái; total bằng tổng sáu trạng thái (Task 647).
+// Ref: #/components/schemas/CodStatementCounts
+type CodStatementCounts struct {
+	Total       int32 `json:"total"`
+	Imported    int32 `json:"imported"`
+	Parsing     int32 `json:"parsing"`
+	ParseFailed int32 `json:"parseFailed"`
+	Parsed      int32 `json:"parsed"`
+	Matched     int32 `json:"matched"`
+	Confirmed   int32 `json:"confirmed"`
+}
+
+// GetTotal returns the value of Total.
+func (s *CodStatementCounts) GetTotal() int32 {
+	return s.Total
+}
+
+// GetImported returns the value of Imported.
+func (s *CodStatementCounts) GetImported() int32 {
+	return s.Imported
+}
+
+// GetParsing returns the value of Parsing.
+func (s *CodStatementCounts) GetParsing() int32 {
+	return s.Parsing
+}
+
+// GetParseFailed returns the value of ParseFailed.
+func (s *CodStatementCounts) GetParseFailed() int32 {
+	return s.ParseFailed
+}
+
+// GetParsed returns the value of Parsed.
+func (s *CodStatementCounts) GetParsed() int32 {
+	return s.Parsed
+}
+
+// GetMatched returns the value of Matched.
+func (s *CodStatementCounts) GetMatched() int32 {
+	return s.Matched
+}
+
+// GetConfirmed returns the value of Confirmed.
+func (s *CodStatementCounts) GetConfirmed() int32 {
+	return s.Confirmed
+}
+
+// SetTotal sets the value of Total.
+func (s *CodStatementCounts) SetTotal(val int32) {
+	s.Total = val
+}
+
+// SetImported sets the value of Imported.
+func (s *CodStatementCounts) SetImported(val int32) {
+	s.Imported = val
+}
+
+// SetParsing sets the value of Parsing.
+func (s *CodStatementCounts) SetParsing(val int32) {
+	s.Parsing = val
+}
+
+// SetParseFailed sets the value of ParseFailed.
+func (s *CodStatementCounts) SetParseFailed(val int32) {
+	s.ParseFailed = val
+}
+
+// SetParsed sets the value of Parsed.
+func (s *CodStatementCounts) SetParsed(val int32) {
+	s.Parsed = val
+}
+
+// SetMatched sets the value of Matched.
+func (s *CodStatementCounts) SetMatched(val int32) {
+	s.Matched = val
+}
+
+// SetConfirmed sets the value of Confirmed.
+func (s *CodStatementCounts) SetConfirmed(val int32) {
+	s.Confirmed = val
+}
+
+func (*CodStatementCounts) countCodStatementsRes() {}
+
 // Ref: #/components/schemas/CodStatementDetail
 type CodStatementDetail struct {
 	Statement  CodStatement       `json:"statement"`
@@ -18119,6 +18203,7 @@ func (*ErrorStatusCode) checkCarrierAccountRes()           {}
 func (*ErrorStatusCode) checkCouponRes()                   {}
 func (*ErrorStatusCode) checkOpeningStocktakeRes()         {}
 func (*ErrorStatusCode) checkOrderDuplicatesRes()          {}
+func (*ErrorStatusCode) checkStaffEmailRes()               {}
 func (*ErrorStatusCode) claimConversationRes()             {}
 func (*ErrorStatusCode) claimLiveCommentRes()              {}
 func (*ErrorStatusCode) closeFlashSaleRes()                {}
@@ -18131,15 +18216,18 @@ func (*ErrorStatusCode) confirmOrderRes()                  {}
 func (*ErrorStatusCode) connectFacebookPageRes()           {}
 func (*ErrorStatusCode) countAuditLogsRes()                {}
 func (*ErrorStatusCode) countBalancesRes()                 {}
+func (*ErrorStatusCode) countCodStatementsRes()            {}
 func (*ErrorStatusCode) countConversationsRes()            {}
 func (*ErrorStatusCode) countCouponsRes()                  {}
 func (*ErrorStatusCode) countCustomersRes()                {}
 func (*ErrorStatusCode) countFeedbackRes()                 {}
 func (*ErrorStatusCode) countFlashSalesRes()               {}
+func (*ErrorStatusCode) countJobsRes()                     {}
 func (*ErrorStatusCode) countLivePendingRes()              {}
 func (*ErrorStatusCode) countOrderRequestsRes()            {}
 func (*ErrorStatusCode) countOrdersRes()                   {}
 func (*ErrorStatusCode) countProductsRes()                 {}
+func (*ErrorStatusCode) countRefundObligationsRes()        {}
 func (*ErrorStatusCode) countWebCampaignsRes()             {}
 func (*ErrorStatusCode) createAttributeRes()               {}
 func (*ErrorStatusCode) createCallLogRes()                 {}
@@ -23156,6 +23244,59 @@ func (*JobAccepted) checkCarrierAccountRes()  {}
 func (*JobAccepted) syncCarrierLocationsRes() {}
 func (*JobAccepted) syncShipmentRes()         {}
 
+// Số việc nền cần người xử lý theo trạng thái (Task 647); total là tổng ba trạng
+// thái.
+// Ref: #/components/schemas/JobCounts
+type JobCounts struct {
+	Total   int32 `json:"total"`
+	Dead    int32 `json:"dead"`
+	InDoubt int32 `json:"inDoubt"`
+	// Việc đã bỏ (abandonJob) hoặc hết hạn sống.
+	Expired int32 `json:"expired"`
+}
+
+// GetTotal returns the value of Total.
+func (s *JobCounts) GetTotal() int32 {
+	return s.Total
+}
+
+// GetDead returns the value of Dead.
+func (s *JobCounts) GetDead() int32 {
+	return s.Dead
+}
+
+// GetInDoubt returns the value of InDoubt.
+func (s *JobCounts) GetInDoubt() int32 {
+	return s.InDoubt
+}
+
+// GetExpired returns the value of Expired.
+func (s *JobCounts) GetExpired() int32 {
+	return s.Expired
+}
+
+// SetTotal sets the value of Total.
+func (s *JobCounts) SetTotal(val int32) {
+	s.Total = val
+}
+
+// SetDead sets the value of Dead.
+func (s *JobCounts) SetDead(val int32) {
+	s.Dead = val
+}
+
+// SetInDoubt sets the value of InDoubt.
+func (s *JobCounts) SetInDoubt(val int32) {
+	s.InDoubt = val
+}
+
+// SetExpired sets the value of Expired.
+func (s *JobCounts) SetExpired(val int32) {
+	s.Expired = val
+}
+
+func (*JobCounts) countJobsRes() {}
+
 // Ref: #/components/schemas/LabelBatch
 type LabelBatch struct {
 	ID               uuid.UUID        `json:"id"`
@@ -24621,6 +24762,61 @@ func (s *ListCustomersSegment) UnmarshalText(data []byte) error {
 		return nil
 	case ListCustomersSegmentProspect:
 		*s = ListCustomersSegmentProspect
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListCustomersSort string
+
+const (
+	ListCustomersSortCreated    ListCustomersSort = "created"
+	ListCustomersSortLastOrder  ListCustomersSort = "last_order"
+	ListCustomersSortTotalSpent ListCustomersSort = "total_spent"
+	ListCustomersSortOrderCount ListCustomersSort = "order_count"
+)
+
+// AllValues returns all ListCustomersSort values.
+func (ListCustomersSort) AllValues() []ListCustomersSort {
+	return []ListCustomersSort{
+		ListCustomersSortCreated,
+		ListCustomersSortLastOrder,
+		ListCustomersSortTotalSpent,
+		ListCustomersSortOrderCount,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListCustomersSort) MarshalText() ([]byte, error) {
+	switch s {
+	case ListCustomersSortCreated:
+		return []byte(s), nil
+	case ListCustomersSortLastOrder:
+		return []byte(s), nil
+	case ListCustomersSortTotalSpent:
+		return []byte(s), nil
+	case ListCustomersSortOrderCount:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListCustomersSort) UnmarshalText(data []byte) error {
+	switch ListCustomersSort(data) {
+	case ListCustomersSortCreated:
+		*s = ListCustomersSortCreated
+		return nil
+	case ListCustomersSortLastOrder:
+		*s = ListCustomersSortLastOrder
+		return nil
+	case ListCustomersSortTotalSpent:
+		*s = ListCustomersSortTotalSpent
+		return nil
+	case ListCustomersSortOrderCount:
+		*s = ListCustomersSortOrderCount
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -26521,6 +26717,8 @@ type LostFile struct {
 	// Mẫu dùng tệp (đọc qua catalog.products_v); không có khi tệp không gắn mẫu.
 	ProductId   OptUUID   `json:"productId"`
 	ProductCode OptString `json:"productCode"`
+	// Tên mẫu (cùng mẫu với productCode); không có khi tệp không gắn mẫu (Task 647).
+	ProductName OptString `json:"productName"`
 	LostAt      time.Time `json:"lostAt"`
 }
 
@@ -26542,6 +26740,11 @@ func (s *LostFile) GetProductId() OptUUID {
 // GetProductCode returns the value of ProductCode.
 func (s *LostFile) GetProductCode() OptString {
 	return s.ProductCode
+}
+
+// GetProductName returns the value of ProductName.
+func (s *LostFile) GetProductName() OptString {
+	return s.ProductName
 }
 
 // GetLostAt returns the value of LostAt.
@@ -26567,6 +26770,11 @@ func (s *LostFile) SetProductId(val OptUUID) {
 // SetProductCode sets the value of ProductCode.
 func (s *LostFile) SetProductCode(val OptString) {
 	s.ProductCode = val
+}
+
+// SetProductName sets the value of ProductName.
+func (s *LostFile) SetProductName(val OptString) {
+	s.ProductName = val
 }
 
 // SetLostAt sets the value of LostAt.
@@ -30943,6 +31151,52 @@ func (o OptListCustomersSegment) Get() (v ListCustomersSegment, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListCustomersSegment) Or(d ListCustomersSegment) ListCustomersSegment {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListCustomersSort returns new OptListCustomersSort with value set to v.
+func NewOptListCustomersSort(v ListCustomersSort) OptListCustomersSort {
+	return OptListCustomersSort{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListCustomersSort is optional ListCustomersSort.
+type OptListCustomersSort struct {
+	Value ListCustomersSort
+	Set   bool
+}
+
+// IsSet returns true if OptListCustomersSort was set.
+func (o OptListCustomersSort) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListCustomersSort) Reset() {
+	var v ListCustomersSort
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListCustomersSort) SetTo(v ListCustomersSort) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListCustomersSort) Get() (v ListCustomersSort, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListCustomersSort) Or(d ListCustomersSort) ListCustomersSort {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -42164,6 +42418,69 @@ func (s *RefundObligation) SetVersion(val int64) {
 func (*RefundObligation) payRefundObligationRes()   {}
 func (*RefundObligation) waiveRefundObligationRes() {}
 
+// OpenRemaining: tổng còn phải hoàn (số tiền trừ số đã chi) của nghĩa vụ đang
+// mở (Task 647).
+// Ref: #/components/schemas/RefundObligationCounts
+type RefundObligationCounts struct {
+	Total         int32 `json:"total"`
+	Open          int32 `json:"open"`
+	Paid          int32 `json:"paid"`
+	Waived        int32 `json:"waived"`
+	OpenRemaining Money `json:"openRemaining"`
+}
+
+// GetTotal returns the value of Total.
+func (s *RefundObligationCounts) GetTotal() int32 {
+	return s.Total
+}
+
+// GetOpen returns the value of Open.
+func (s *RefundObligationCounts) GetOpen() int32 {
+	return s.Open
+}
+
+// GetPaid returns the value of Paid.
+func (s *RefundObligationCounts) GetPaid() int32 {
+	return s.Paid
+}
+
+// GetWaived returns the value of Waived.
+func (s *RefundObligationCounts) GetWaived() int32 {
+	return s.Waived
+}
+
+// GetOpenRemaining returns the value of OpenRemaining.
+func (s *RefundObligationCounts) GetOpenRemaining() Money {
+	return s.OpenRemaining
+}
+
+// SetTotal sets the value of Total.
+func (s *RefundObligationCounts) SetTotal(val int32) {
+	s.Total = val
+}
+
+// SetOpen sets the value of Open.
+func (s *RefundObligationCounts) SetOpen(val int32) {
+	s.Open = val
+}
+
+// SetPaid sets the value of Paid.
+func (s *RefundObligationCounts) SetPaid(val int32) {
+	s.Paid = val
+}
+
+// SetWaived sets the value of Waived.
+func (s *RefundObligationCounts) SetWaived(val int32) {
+	s.Waived = val
+}
+
+// SetOpenRemaining sets the value of OpenRemaining.
+func (s *RefundObligationCounts) SetOpenRemaining(val Money) {
+	s.OpenRemaining = val
+}
+
+func (*RefundObligationCounts) countRefundObligationsRes() {}
+
 // Ref: #/components/schemas/RefundObligationPage
 type RefundObligationPage struct {
 	Items      []RefundObligation `json:"items"`
@@ -51151,6 +51468,36 @@ func (s *SoftDeleteRequest) SetVersion(val int64) {
 	s.Version = val
 }
 
+// Ref: #/components/schemas/StaffEmailCheck
+type StaffEmailCheck struct {
+	// Email đã có tài khoản (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken.
+	Taken bool `json:"taken"`
+	// Tên hiển thị của tài khoản, chỉ khi tài khoản thuộc shop của người gọi.
+	DisplayName OptString `json:"displayName"`
+}
+
+// GetTaken returns the value of Taken.
+func (s *StaffEmailCheck) GetTaken() bool {
+	return s.Taken
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *StaffEmailCheck) GetDisplayName() OptString {
+	return s.DisplayName
+}
+
+// SetTaken sets the value of Taken.
+func (s *StaffEmailCheck) SetTaken(val bool) {
+	s.Taken = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *StaffEmailCheck) SetDisplayName(val OptString) {
+	s.DisplayName = val
+}
+
+func (*StaffEmailCheck) checkStaffEmailRes() {}
+
 // Ref: #/components/schemas/StaffGrant
 type StaffGrant struct {
 	RoleKey   string              `json:"roleKey"`
@@ -51450,6 +51797,7 @@ type StockDocument struct {
 	Note         string      `json:"note"`
 	Version      int64       `json:"version"`
 	CreatedAt    time.Time   `json:"createdAt"`
+	CreatedBy    OptActor    `json:"createdBy"`
 	PostedAt     OptDateTime `json:"postedAt"`
 	// Rỗng ở danh sách.
 	Lines []StockDocumentLine `json:"lines"`
@@ -51503,6 +51851,11 @@ func (s *StockDocument) GetVersion() int64 {
 // GetCreatedAt returns the value of CreatedAt.
 func (s *StockDocument) GetCreatedAt() time.Time {
 	return s.CreatedAt
+}
+
+// GetCreatedBy returns the value of CreatedBy.
+func (s *StockDocument) GetCreatedBy() OptActor {
+	return s.CreatedBy
 }
 
 // GetPostedAt returns the value of PostedAt.
@@ -51563,6 +51916,11 @@ func (s *StockDocument) SetVersion(val int64) {
 // SetCreatedAt sets the value of CreatedAt.
 func (s *StockDocument) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
+}
+
+// SetCreatedBy sets the value of CreatedBy.
+func (s *StockDocument) SetCreatedBy(val OptActor) {
+	s.CreatedBy = val
 }
 
 // SetPostedAt sets the value of PostedAt.

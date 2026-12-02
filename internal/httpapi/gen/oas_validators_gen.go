@@ -13597,6 +13597,21 @@ func (s ListCustomersSegment) Validate() error {
 	}
 }
 
+func (s ListCustomersSort) Validate() error {
+	switch s {
+	case "created":
+		return nil
+	case "last_order":
+		return nil
+	case "total_spent":
+		return nil
+	case "order_count":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s ListDeletedCustomersOKApplicationJSON) Validate() error {
 	alias := ([]DeletedItem)(s)
 	if alias == nil {
@@ -19723,6 +19738,29 @@ func (s *RefundObligation) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *RefundObligationCounts) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.OpenRemaining.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "openRemaining",
 			Error: err,
 		})
 	}
