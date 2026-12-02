@@ -72,6 +72,7 @@ p {
 }
 .stack-sm {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-sm);
 }
 a {
@@ -161,6 +162,9 @@ a {
 /* Số đếm cạnh mục menu (HV02 M3, docs/mockups/m3/m3.css): quá hạn thì nền đỏ */
 .nav-a .grow {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .nav-n {
   display: inline-flex;
@@ -175,6 +179,7 @@ a {
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   flex: none;
 }
 .nav-n.is-late {
@@ -215,6 +220,11 @@ a {
   padding: var(--space-lg) var(--space-xl) var(--space-xl);
   max-width: 1320px;
   width: 100%;
+  /* Tên dài không dấu cách (mã, tên 120 ký tự) bẻ dòng thay vì nới rộng cả trang; ô bảng giữ nguyên, cuộn trong khung. */
+  overflow-wrap: anywhere;
+}
+.main .ui-dt-scroll {
+  overflow-wrap: normal;
 }
 .banners {
   display: grid;
@@ -369,6 +379,7 @@ h3 {
   align-items: center;
   gap: var(--space-sm);
   flex-wrap: wrap;
+  min-width: 0;
 }
 .row-between {
   display: flex;
@@ -376,10 +387,19 @@ h3 {
   justify-content: space-between;
   gap: var(--space-sm);
   flex-wrap: wrap;
+  min-width: 0;
 }
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-md);
+}
+/* Trong ô bảng, cột tự co theo nội dung (bảng chia cột theo chiều rộng nội dung), không ép 0 */
+td > .stack,
+td > .stack-sm,
+th > .stack,
+th > .stack-sm {
+  grid-template-columns: none;
 }
 /* Đầu trang */
 .page-h {
@@ -1316,6 +1336,55 @@ button.nav-a[data-active="true"] {
   }
   .settings-toc a {
     white-space: nowrap;
+  }
+}
+/* Điện thoại: thanh trên chỉ còn ☰, tên màn, (chip của màn), tìm, "+" Lên đơn (mockup man-chinh, bản 390); chữ ELIMAZ và
+   nút tài khoản ẩn vì menu trượt đã có tên và tài khoản. Mục lục Cài đặt xếp nhiều dòng thay vì một hàng dài 930 px. */
+@media (max-width: 759px) {
+  .top-wm,
+  .top-user,
+  .top-new-t {
+    display: none;
+  }
+  .top-new {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .top .top-slot {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .top .top-chip {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .settings-toc,
+  .settings-toc-g {
+    overflow-x: visible;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs, 4px);
+  }
+  .settings-toc-g {
+    margin-top: var(--space-sm);
+    width: 100%;
+  }
+  .settings-toc-g p {
+    width: 100%;
+  }
+  .settings-toc a {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    background: var(--surface);
+    min-height: 40px;
+  }
+  .settings-toc a[aria-current="page"] {
+    box-shadow: inset 0 0 0 1px var(--ink);
   }
 }
 

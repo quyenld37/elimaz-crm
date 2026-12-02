@@ -515,4 +515,33 @@ describe("nhóm Vận chuyển, Tiền và số đếm trên menu (M3)", () => {
         .querySelector(".nav-n")?.textContent,
     ).toBe("4");
   });
+  it("số đếm rất lớn hiện 99+ (menu không vỡ), câu cho trình đọc vẫn nói số thật; 99 giữ nguyên", () => {
+    const big: Screen[] = [
+      {
+        path: "/ops/callbacks",
+        label: "Cần gọi lại",
+        group: "Vận chuyển",
+        permission: "f",
+        badge: <NavCount n={1234567887} />,
+        element: <h1>a</h1>,
+      },
+      {
+        path: "/ops/stuck",
+        label: "Đơn kẹt",
+        group: "Vận chuyển",
+        permission: "f",
+        badge: <NavCount n={99} />,
+        element: <h1>b</h1>,
+      },
+    ];
+    renderAt("/ops/stuck", [grant("f")], big);
+    const parent = within(nav()).getByRole("button", { name: /^Giao hàng/ });
+    expect(parent.querySelector(".nav-n")?.textContent).toBe("99+");
+    expect(parent.textContent).toContain("1234567986 việc");
+    const stuck = within(nav()).getByRole("link", { name: /^Đơn kẹt/ });
+    expect(stuck.querySelector(".nav-n")?.textContent).toBe("99");
+    const callbacks = within(nav()).getByRole("link", { name: /^Cần gọi lại/ });
+    expect(callbacks.querySelector(".nav-n")?.textContent).toBe("99+");
+    expect(callbacks.textContent).toContain("1234567887 việc");
+  });
 });

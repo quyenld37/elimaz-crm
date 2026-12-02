@@ -87,7 +87,7 @@ export function GalleryTables() {
   const [saved, setSaved] = useState<Date | undefined>(undefined);
   return (
     <>
-      <section aria-labelledby="g-bang">
+      <section aria-labelledby="g-bang" className="ui-gallery-bulk">
         <h2 id="g-bang">4. Bảng</h2>
         <BulkBar
           count={sel.size}
