@@ -14,6 +14,11 @@ export interface NavCountProps {
 /** Khung cấp hàm nhận số của một mục con (n, late); ngoài khung (test riêng một màn) không có. */
 export const NavCountSink = createContext<((n: number, late: number) => void) | null>(null);
 
+/** Số lớn hơn 99 hiện "99+" để chip không nới rộng menu; câu cho trình đọc vẫn nói số thật. */
+export function countLabel(n: number): string {
+  return n > 99 ? "99+" : String(n);
+}
+
 /** Chỉ vẽ chip số: 0 → không vẽ gì. */
 export function NavCountChip({ n, late = 0 }: NavCountProps) {
   if (n <= 0) return null;
@@ -21,7 +26,7 @@ export function NavCountChip({ n, late = 0 }: NavCountProps) {
   return (
     <>
       <span className={late > 0 ? "nav-n is-late" : "nav-n"} aria-hidden="true">
-        {n}
+        {countLabel(n)}
       </span>
       <span className="sr-only">{`, ${said}`}</span>
     </>

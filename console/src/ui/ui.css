@@ -25,6 +25,14 @@
   white-space: nowrap;
   cursor: pointer;
   text-decoration: none;
+  /* nhãn dài (tên 120 ký tự không dấu cách) cắt "…" thay vì đẩy nút ra khỏi màn */
+  max-width: 100%;
+  min-width: 0;
+}
+.ui-btn-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ui-btn-primary {
   background: var(--ink);
@@ -384,14 +392,23 @@
   padding: 10px 12px;
   font-size: 13px;
   display: grid;
-  grid-template-columns: 20px 1fr auto;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
   gap: 8px;
   align-items: start;
+  overflow-wrap: anywhere;
 }
 .ui-notice-acts {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   align-items: center;
+  overflow-wrap: normal;
+}
+@media (max-width: 759px) {
+  /* Điện thoại: nút của thông báo xuống dưới chữ, thẳng hàng với chữ */
+  .ui-notice-acts {
+    grid-column: 2;
+  }
 }
 .ui-notice-ic {
   width: 20px;
@@ -570,6 +587,14 @@
   flex-wrap: wrap;
 }
 /* Thẻ mẫu nhấn lâu (useLongPress, Task 646). */
+/* Trang Bộ component: thanh chọn nhiều chỉ là mẫu xem, không cố định ở đáy màn điện thoại (không phủ nội dung trang) */
+.ui-gallery-bulk .ui-bulk {
+  position: static;
+  box-shadow: none;
+}
+.ui-gallery-bulk .ui-bulk-pad {
+  display: none;
+}
 .ui-gallery-card {
   padding: 12px 14px;
   border: 1px solid var(--rule);
@@ -1088,16 +1113,24 @@
 }
 .ui-seg-b {
   padding: 0 12px;
-  min-height: var(--tap);
-  display: inline-flex;
-  align-items: center;
-  font: 600 13px/1 var(--font-body);
+  font: 600 13px/var(--tap) var(--font-body);
   border: 0;
   border-right: 1px solid var(--rule);
   background: var(--paper);
   color: var(--ink);
   cursor: pointer;
   white-space: nowrap;
+  /* nhiều lựa chọn trên điện thoại: co lại, chữ dài cắt "…" thay vì vượt mép */
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: var(--tap);
+}
+@media (max-width: 759px) {
+  .ui-seg-b {
+    padding: 0 8px;
+  }
 }
 .ui-seg-b:last-child {
   border-right: 0;

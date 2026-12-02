@@ -313,9 +313,9 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
             <Icon name="search" size={18} />
           </button>
           {canNewOrder && (
-            <Link className="ui-btn ui-btn-primary top-new" to={NEW_ORDER_PATH}>
+            <Link className="ui-btn ui-btn-primary top-new" to={NEW_ORDER_PATH} aria-label="Lên đơn">
               <Icon name="plus" size={14} />
-              Lên đơn
+              <span className="top-new-t">Lên đơn</span>
             </Link>
           )}
           {email !== "" && (
