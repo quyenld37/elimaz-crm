@@ -241,6 +241,10 @@ function Collect({ o }: { o: OrderListItem }) {
   );
 }
 
+// Mỗi nhãn con chỉ hiện một lần (dữ liệu lặp nhãn làm hai nút "Nháp" cùng lúc và trùng key).
+const uniqueLabels = (l: readonly OrderLabel[] | undefined): readonly OrderLabel[] | undefined =>
+  l === undefined ? undefined : [...new Set(l)];
+
 const formatDong = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/gu, ".")} đ`;
 
 interface BulkReport {
@@ -287,7 +291,8 @@ export function OrderList() {
     queryFn: () => unwrap(countOrders({ query: base })),
   });
   // Nhãn con của nhóm lấy từ câu đếm của máy chủ (Task 635); chưa có số đếm thì chưa gọi danh sách nhóm đó.
-  const groupLabels: readonly OrderLabel[] | undefined = group === "all" ? [] : findGroup(counts.data, group)?.labels;
+  const groupLabels: readonly OrderLabel[] | undefined =
+    group === "all" ? [] : uniqueLabels(findGroup(counts.data, group)?.labels);
   const labels: readonly OrderLabel[] = sub === "" ? (groupLabels ?? []) : [sub];
   const query: Query = { ...base, ...(labels.length === 0 ? {} : { label: [...labels] }), limit: PAGE };
   const key = queryKey(ORDER_TOPIC, "list", query);

@@ -34,3 +34,13 @@ ul.sources {
   margin: 12px 0 0;
   padding: 0;
 }
+
+/* Tên nguồn rất dài không dấu cách xuống dòng trong khung (Task 655, bộ kiểm check-ui: dòng tràn mép phải 640px). */
+ul.sources .oitem {
+  min-width: 0;
+}
+ul.sources .oitem .grow {
+  min-width: 0;
+  flex: 1 1 140px;
+  overflow-wrap: anywhere;
+}

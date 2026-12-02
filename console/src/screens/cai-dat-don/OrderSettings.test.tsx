@@ -87,6 +87,15 @@ describe("Bốn cài đặt", () => {
     expect(screen.getByText("0 đến 365")).toBeTruthy();
   });
 
+  it("mỗi ô có chữ gợi ý ví dụ (Task 655, bộ kiểm check-ui)", async () => {
+    renderPage();
+    await screen.findByDisplayValue("7");
+    expect(input("Giữ đơn nháp (giờ)").placeholder).toBe("Ví dụ 24");
+    expect(input("Khoảng tìm đơn trùng (giờ)").placeholder).toBe("Ví dụ 24");
+    expect(input("Mức giảm tay cần duyệt (%)").placeholder).toBe("Ví dụ 10");
+    expect(input("Cảnh báo đổi trả muộn (ngày)").placeholder).toBe("Ví dụ 7");
+  });
+
   it("lưu đổi đơn vị: giờ → phút, % → điểm cơ bản, kèm version", async () => {
     renderPage();
     await screen.findByDisplayValue("7");

@@ -228,7 +228,7 @@ function Body({ r, perms }: { r: OrderRequest; perms: ReturnType<typeof usePerms
   const [busy, setBusy] = useState(false);
   const closed = isClosed(r.status);
   return (
-    <div>
+    <div className="rq-detail">
       <p className="crumb">
         <Link to="/don/yeu-cau">Yêu cầu về đơn hàng</Link> / {r.ref}
       </p>

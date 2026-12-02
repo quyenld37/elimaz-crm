@@ -72,6 +72,7 @@ function SettingsForm({ s, onSaved }: { s: Settings; onSaved: () => void }) {
                 <input
                   className={err === undefined ? "input num" : "input num is-err"}
                   inputMode="decimal"
+                  placeholder={`Ví dụ ${r.example}`}
                   aria-label={`${r.title} (${UNIT_LABEL[r.unit]})`}
                   {...(err === undefined ? {} : { "aria-invalid": true })}
                   value={inputs[r.field]}
