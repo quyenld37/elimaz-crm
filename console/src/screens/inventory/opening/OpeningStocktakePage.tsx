@@ -38,13 +38,13 @@ import {
   Notice,
   PageHeader,
   Progress,
-  Select,
   StatusChip,
   TextField,
   type DataColumn,
 } from "../../../ui";
 import { useMeAndWarehouses } from "../Stocktake";
 import { matchHit, canAt } from "../stocktakeRules";
+import { WarehouseField } from "../WarehouseSelect";
 import { ConfirmFooter, useLater, usePhone, WarehouseGate } from "../m7Parts";
 import "../stocktake.css";
 import "../m7.css";
@@ -127,16 +127,16 @@ export function OpeningStart() {
         {wh !== undefined && (
           <div className="stk-panel">
             <h2>Bắt đầu mở sổ</h2>
-            <Select
-              label="Kho"
+            <WarehouseField
+              warehouses={options}
               value={wh.id}
-              options={options.map((w) => ({ value: w.id, label: w.name }))}
               hint="Chỉ kho bạn có quyền mở sổ, chưa có phiếu, tồn hay hàng giữ."
               onChange={setPicked}
             />
             <div>
               <Button
                 variant="primary"
+                title={`Bắt đầu đếm ${wh.name}`}
                 loading={create.pending}
                 loadingLabel="Đang tạo phiên"
                 onClick={() => {

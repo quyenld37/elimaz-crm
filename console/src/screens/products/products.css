@@ -106,6 +106,15 @@
 }
 .opt-row .tag {
   min-height: var(--tap);
+  min-width: 0;
+  max-width: 100%;
+}
+/* Tên màu, size dài không có dấu cách: cắt bằng "…" (title có đủ chữ), nút × luôn còn. */
+.opt-row .tag-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .opt-row .tag button {
   border: 0;
@@ -118,6 +127,7 @@
 }
 .opt-row .input {
   width: 160px;
+  max-width: 100%;
 }
 .v-frame,
 .v-empty {
@@ -398,4 +408,15 @@
   gap: 12px;
   align-items: center;
   margin-top: 16px;
+}
+
+/* Ô của lưới màu / size co được: giá trị dài không đẩy trang rộng ra (tag cắt bằng "…"). */
+.p-edit .field {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Nhãn thuộc tính dài không dấu cách (tên thuộc tính do cửa hàng đặt) xuống dòng thay vì đẩy trang rộng ra. */
+.p-edit .ui-lbl {
+  overflow-wrap: anywhere;
 }

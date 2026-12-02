@@ -37,7 +37,6 @@ import {
   PageHeader,
   PageState,
   SearchField,
-  Select,
   StatTile,
   StatTiles,
   StatusChip,
@@ -57,6 +56,7 @@ import {
   totals,
   type LineKind,
 } from "./stocktakeRules";
+import { WarehouseField } from "./WarehouseSelect";
 import { useBarcodeScan, type SaveStatus, type ScanEntry } from "./useBarcodeScan";
 import "./stocktake.css";
 
@@ -149,10 +149,9 @@ export function StocktakeStart() {
         <div className="stk-stack">
           <div className="stk-panel">
             <h2>Bắt đầu phiên kiểm</h2>
-            <Select
-              label="Kho"
+            <WarehouseField
+              warehouses={options}
               value={wh.id}
-              options={options.map((w) => ({ value: w.id, label: w.name }))}
               onChange={(id) => {
                 setPicked(id);
                 setBusyAt(null);
@@ -162,6 +161,7 @@ export function StocktakeStart() {
             <div>
               <Button
                 variant="primary"
+                title={`Bắt đầu kiểm ${wh.name}`}
                 loading={start.pending}
                 loadingLabel="Đang bắt đầu"
                 onClick={() => {
@@ -315,6 +315,7 @@ function Stepper(p: { label: string; value: number; onSet: (n: number) => void; 
       <input
         className="stk-qty"
         inputMode="numeric"
+        placeholder="0"
         aria-label={p.label}
         value={draft ?? String(p.value)}
         onChange={(e) => {

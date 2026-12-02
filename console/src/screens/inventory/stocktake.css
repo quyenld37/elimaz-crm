@@ -13,6 +13,8 @@
 }
 .stk-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: var(--space-md);
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
@@ -188,4 +190,16 @@
   .stk-qty {
     min-height: 44px;
   }
+}
+
+/* Nút "Bắt đầu … <tên kho>": tên kho dài thì cắt bằng "…" (title có đủ chữ), nút không rộng hơn khung. */
+.stk-panel .ui-btn {
+  max-width: 100%;
+  min-width: 0;
+}
+.stk-panel .ui-btn-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

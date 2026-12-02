@@ -16,6 +16,7 @@ import { unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { KINDS, KIND_LABEL, STATUSES, STATUS_LABEL, formatTime } from "./documentRules";
 import { canAt } from "./stocktakeRules";
+import { warehouseSearchHint } from "./WarehouseSelect";
 import "./inventory.css";
 import { ActionMenu, Button, DataTable, PageHeader, Select, StatusChip, statusTone, type DataColumn } from "../../ui";
 
@@ -119,6 +120,7 @@ export function DocumentList() {
       <div className="inv-filters inv-nolbl">
         <Select
           label="Kho"
+          placeholder={warehouseSearchHint(list.length + 1)}
           value={warehouseId}
           options={[
             { value: "", label: "Kho · Mọi kho" },

@@ -40,6 +40,7 @@ import {
 import { coverUrl } from "../products/productRules";
 import { groupByProduct, inShelf, type ProductGroup } from "./stockRules";
 import { canAt } from "./stocktakeRules";
+import { warehouseSearchHint } from "./WarehouseSelect";
 import { hasPermission } from "../../app/nav";
 import "./inventory.css";
 
@@ -298,6 +299,7 @@ export function Balances() {
             <div className="inv-nolbl">
               <Select
                 label="Kho"
+                placeholder={warehouseSearchHint(list.length)}
                 value={wh.id}
                 options={list.map((w) => ({
                   value: w.id,
@@ -377,7 +379,7 @@ export function Balances() {
                   : {
                       shown: loaded.length,
                       hasMore: balances.hasNextPage,
-                      noun: `mã hàng ở ${name}`,
+                      noun: "mã hàng ở kho này",
                       step: PAGE_SIZE,
                       onMore: () => void balances.fetchNextPage(),
                       loading: balances.isFetchingNextPage,
