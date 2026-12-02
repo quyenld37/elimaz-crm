@@ -1,7 +1,8 @@
 // Bộ lọc của danh sách hội thoại (mockup inbox.html trạng thái A, B; HV06 đã sửa; rà UI 29/11 Task 563, mockup ux-2911
-// HV6): một ô tìm tên hoặc SĐT khách + nút Lọc (kèm số bộ lọc đang bật), dưới là 4 nhãn lọc nhanh hay dùng nhất (Tất
-// cả, Chưa đọc, Của tôi, Chưa trả lời). Trạng thái, người phụ trách, nhãn, loại tin nằm trong nút Lọc. "Bỏ lọc" hiện
-// khi khác mặc định. Chữ tìm gửi sau khi ngừng gõ 300 ms (SearchField của src/ui).
+// HV6; Task 621 hop-chat.html): một ô tìm tên hoặc SĐT khách + nút Lọc (kèm số bộ lọc đang bật), dưới là 4 nhãn lọc nhanh
+// một dòng (Tất cả, Chưa đọc, Của tôi, Chưa nhận).
+// "Khách chưa trả lời" là chip trên thanh trên (C8). Trạng thái, người phụ trách, nhãn, loại tin nằm trong nút Lọc;
+// "Bỏ lọc" nằm trong khung Lọc khi khác mặc định. Chữ tìm gửi sau khi ngừng gõ 300 ms (SearchField của src/ui).
 import { useState } from "react";
 import type { ConversationTag, StaffMember } from "../../api";
 import { Button, Count, FilterBar, Select, type FilterChip } from "../../ui";
@@ -23,11 +24,9 @@ function panelChips(v: InboxFilters, tags: readonly ConversationTag[], staff: re
   if (v.status !== DEFAULT_FILTERS.status) {
     chips.push({ key: "status", label: STATUS_OPTIONS.find(([k]) => k === v.status)?.[1] ?? v.status });
   }
-  // "Của tôi" đã có nhãn lọc nhanh riêng, không lặp thành thẻ.
-  if (v.assignee !== "" && v.assignee !== "me") {
-    const name =
-      v.assignee === "none" ? "Chưa ai nhận" : (staff.find((u) => u.id === v.assignee)?.displayName ?? "Nhân viên");
-    chips.push({ key: "assignee", label: name });
+  // "Của tôi", "Chưa nhận" đã có nhãn lọc nhanh riêng, không lặp thành thẻ.
+  if (v.assignee !== "" && v.assignee !== "me" && v.assignee !== "none") {
+    chips.push({ key: "assignee", label: staff.find((u) => u.id === v.assignee)?.displayName ?? "Nhân viên" });
   }
   if (v.tag !== "") chips.push({ key: "tag", label: tags.find((t) => t.id === v.tag)?.name ?? "Nhãn" });
   if (v.kind !== "all") chips.push({ key: "kind", label: KIND_OPTIONS.find(([k]) => k === v.kind)?.[1] ?? v.kind });
@@ -52,7 +51,7 @@ export function Filters({ value, onChange, tags, staff, unreadTotal }: FiltersPr
     onChange({ ...value, ...p });
   };
   const chips = panelChips(value, tags, staff);
-  const quickAll = !value.unread && value.assignee !== "me" && !value.followUp;
+  const quickAll = !value.unread && value.assignee !== "me" && value.assignee !== "none" && !value.followUp;
   const short = value.q.trim() !== "" && !searchable(value.q);
   const clearChip = (key: string) => {
     if (key === "status") set({ status: DEFAULT_FILTERS.status });
@@ -66,7 +65,7 @@ export function Filters({ value, onChange, tags, staff, unreadTotal }: FiltersPr
         key={gen}
         search={{
           label: "Tìm theo tên hoặc SĐT khách",
-          placeholder: "Tìm tên, SĐT",
+          placeholder: "Tìm tên, 4 số cuối SĐT",
           defaultValue: value.q,
           onSearch: (q) => {
             setSentQ(q);
@@ -122,6 +121,16 @@ export function Filters({ value, onChange, tags, staff, unreadTotal }: FiltersPr
                 if (k !== undefined) set({ kind: k[0] });
               }}
             />
+            {!isDefault(value) && (
+              <Button
+                variant="text"
+                onClick={() => {
+                  onChange(DEFAULT_FILTERS);
+                }}
+              >
+                Bỏ lọc
+              </Button>
+            )}
           </div>
         }
       />
@@ -131,7 +140,11 @@ export function Filters({ value, onChange, tags, staff, unreadTotal }: FiltersPr
           size="sm"
           aria-pressed={quickAll}
           onClick={() => {
-            set({ unread: false, followUp: false, assignee: value.assignee === "me" ? "" : value.assignee });
+            set({
+              unread: false,
+              followUp: false,
+              assignee: value.assignee === "me" || value.assignee === "none" ? "" : value.assignee,
+            });
           }}
         >
           Tất cả
@@ -162,24 +175,13 @@ export function Filters({ value, onChange, tags, staff, unreadTotal }: FiltersPr
         </Button>
         <Button
           size="sm"
-          aria-pressed={value.followUp}
+          aria-pressed={value.assignee === "none"}
           onClick={() => {
-            set({ followUp: !value.followUp });
+            set({ assignee: value.assignee === "none" ? "" : "none" });
           }}
         >
-          Chưa trả lời
+          Chưa nhận
         </Button>
-        {!isDefault(value) && (
-          <Button
-            size="sm"
-            variant="text"
-            onClick={() => {
-              onChange(DEFAULT_FILTERS);
-            }}
-          >
-            Bỏ lọc
-          </Button>
-        )}
       </div>
     </div>
   );

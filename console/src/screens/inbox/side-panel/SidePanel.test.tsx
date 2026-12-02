@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Cả khung bên phải (Task 176; mockup khung-ben-phai.html trạng thái A): thẻ khách, nhãn (CH07), nhắc việc, gọi điện,
-// người phụ trách; quyền theo Page. OrderForm của M2 thay bằng bản giả (khung lên đơn có test riêng).
+// Cả khung bên phải (Task 176; mockup khung-ben-phai.html trạng thái A): thẻ khách, nhãn (CH07), nhắc việc, người phụ
+// trách, đơn gần đây; quyền theo Page. OrderForm của M2 thay bằng bản giả (khung lên đơn có test riêng).
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import SidePanel from "./SidePanel";
@@ -37,14 +37,12 @@ function tomorrowAt(h: number): string {
 }
 
 describe("khung bên phải đủ phần (trạng thái A)", () => {
-  it("Task 501: CH08 newLead → chip 'Khách tiềm năng mới' ở thẻ khách; HV02 nút '‹ Hội thoại' (chỉ điện thoại) về #hoi-thoai", async () => {
+  it("Task 501: CH08 newLead → chip 'Khách tiềm năng mới' ở thẻ khách; không còn nút '‹ Hội thoại' (màn hẹp dùng tấm trượt, C9)", async () => {
     stubSide(sideFake({ detail: detail({ newLead: true }) }));
     renderSide(<SidePanel conversationId={CONV} />);
     const khach = within(await screen.findByRole("region", { name: "Khách" }));
     expect((await khach.findByText("Khách tiềm năng mới")).classList.contains("chip")).toBe(true);
-    const back = screen.getByRole("link", { name: "‹ Hội thoại" });
-    expect(back.getAttribute("href")).toBe("#hoi-thoai");
-    expect(back.closest(".only-phone")).not.toBeNull();
+    expect(screen.queryByRole("link", { name: "‹ Hội thoại" })).toBeNull();
   });
 
   it("Task 501: không newLead → không có chip", async () => {
@@ -54,15 +52,20 @@ describe("khung bên phải đủ phần (trạng thái A)", () => {
     expect(screen.queryByText("Khách tiềm năng mới")).toBeNull();
   });
 
-  it("thẻ khách, đơn gần đây, nhãn, người phụ trách, nhắc việc, gọi điện", async () => {
+  it("C6: thẻ khách, lên đơn, người phụ trách, nhãn, nhắc việc, đơn gần đây theo đúng thứ tự mockup; không còn mục Gọi điện rời", async () => {
     stubSide(
       sideFake({ detail: detail({ tags: [{ id: TAG_SIZE, name: "Hỏi size", color: "soft", sort: 1, version: 1 }] }) }),
     );
     renderSide(<SidePanel conversationId={CONV} />);
     expect(await screen.findByText("Trần Thị Thu Hà", { selector: "b" })).toBeTruthy();
-    for (const name of ["Khách", "Nhãn", "Người phụ trách", "Nhắc việc", "Gọi điện", "Lên đơn"]) {
-      expect(section(name)).toBeTruthy();
-    }
+    const names = ["Khách", "Lên đơn", "Người phụ trách", "Nhãn", "Nhắc việc", "Đơn gần đây"];
+    const regions = names.map((name) => section(name));
+    regions.forEach((r, i) => {
+      const next = regions[i + 1];
+      if (next !== undefined) expect(r.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+    expect(screen.queryByRole("region", { name: "Gọi điện" })).toBeNull();
+    expect(within(section("Lên đơn")).getByRole("button", { name: "Lên đơn cho khách này" })).toBeTruthy();
     expect(within(section("Nhãn")).getByText("Hỏi size")).toBeTruthy();
   });
 
@@ -86,7 +89,7 @@ describe("khung bên phải đủ phần (trạng thái A)", () => {
 });
 
 describe("nhãn (CH07)", () => {
-  it("gỡ nhãn gửi DELETE; + Nhãn chỉ liệt kê nhãn chưa gắn, chọn gửi PUT", async () => {
+  it("gỡ nhãn gửi DELETE; + Thêm chỉ liệt kê nhãn chưa gắn, chọn gửi PUT", async () => {
     const f = stubSide(
       sideFake({ detail: detail({ tags: [{ id: TAG_SIZE, name: "Hỏi size", color: "soft", sort: 1, version: 1 }] }) }),
     );
@@ -96,7 +99,7 @@ describe("nhãn (CH07)", () => {
     await waitFor(() => {
       expect(f.writes[0]).toMatchObject({ method: "DELETE", path: `/api/v1/conversations/${CONV}/tags/${TAG_SIZE}` });
     });
-    fireEvent.click(within(tags).getByRole("button", { name: "+ Nhãn" }));
+    fireEvent.click(within(tags).getByRole("button", { name: "+ Thêm" }));
     const menu = await within(tags).findByRole("listbox", { name: "Chọn nhãn" });
     expect(within(menu).queryByRole("option", { name: "Hỏi size" })).toBeNull();
     fireEvent.click(within(menu).getByRole("option", { name: "Đã lên đơn" }));
@@ -115,9 +118,9 @@ describe("nhãn (CH07)", () => {
     renderSide(<SidePanel conversationId={CONV} />);
     const tags = await screen.findByRole("region", { name: "Nhãn" });
     await within(tags).findByText("Hỏi size");
-    expect(within(tags).queryByRole("button", { name: "+ Nhãn" })).toBeNull();
+    expect(within(tags).queryByRole("button", { name: "+ Thêm" })).toBeNull();
     expect(within(tags).queryByRole("button", { name: "Gỡ nhãn Hỏi size" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Nhắc tôi lúc…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "+ Nhắc" })).toBeNull();
   });
 });
 
@@ -142,11 +145,11 @@ describe("nhắc việc", () => {
     });
   });
 
-  it("Nhắc tôi lúc… gửi createReminder với giờ đã chọn và ghi chú; thiếu giờ báo tại ô", async () => {
+  it("+ Nhắc gửi createReminder với giờ đã chọn và ghi chú; thiếu giờ báo tại ô", async () => {
     const f = stubSide(sideFake());
     renderSide(<SidePanel conversationId={CONV} />);
     const box = await screen.findByRole("region", { name: "Nhắc việc" });
-    fireEvent.click(await within(box).findByRole("button", { name: "Nhắc tôi lúc…" }));
+    fireEvent.click(await within(box).findByRole("button", { name: "+ Nhắc" }));
     fireEvent.click(within(box).getByRole("button", { name: "Lưu nhắc" }));
     expect(await within(box).findByText("Chọn giờ nhắc.")).toBeTruthy();
     expect(f.writes).toHaveLength(0);

@@ -119,6 +119,19 @@ export function ComponentGallery() {
               },
             ]}
           />
+          <ActionMenu
+            label="Trạng thái mẫu"
+            triggerText="Đang mở"
+            items={[
+              { label: "Đang mở", current: true, onSelect: () => undefined },
+              {
+                label: "Xong",
+                onSelect: () => {
+                  setPicked("Xong");
+                },
+              },
+            ]}
+          />
           {picked !== "" && <span className="small muted">Đã chọn: {picked}</span>}
         </div>
       </section>

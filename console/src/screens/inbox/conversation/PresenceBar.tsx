@@ -1,4 +1,4 @@
-// Dải "ai đang xem" ngay dưới đầu hội thoại (Task 175; mockup hoi-thoai.html trạng thái A, B; CH10; HV23). Đọc
+// "Ai đang xem" ngay trong đầu hội thoại (một dòng, Task 621) (Task 175; mockup hoi-thoai.html trạng thái A, B; CH10; HV23). Đọc
 // getPresence; báo hiệu conversation.presence của đúng hội thoại tải lại; thêm tự tải mỗi 15 giây vì máy chủ không báo
 // khi một người hết hạn (30 giây không có nhịp tim). Không hiện chính mình.
 import { useQuery } from "@tanstack/react-query";
@@ -26,13 +26,13 @@ export function PresenceBar({ conversationId, meId }: { conversationId: string; 
   const others = (q.data?.items ?? []).filter((p) => p.userId !== meId);
   if (others.length === 0) return null;
   return (
-    <div className="presence" role="status">
+    <span className="pres" role="status">
       {others.map((p) => (
-        <span key={p.userId} className="row presence-i">
+        <span key={p.userId} className="pres-i">
           <span className="dot dot-ok" aria-hidden="true" />
           <span>{`${p.displayName} ${VERB[p.state]}`}</span>
         </span>
       ))}
-    </div>
+    </span>
   );
 }

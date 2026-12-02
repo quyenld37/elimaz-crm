@@ -59,7 +59,13 @@ it("CH16: bật 'Khách chưa trả lời' → danh sách listFollowUps (afterHo
     windowEndsAt: hoursAhead(20),
   });
   const { router } = renderScreens(screens, "/inbox");
-  fireEvent.click(await screen.findByRole("button", { name: "Chưa trả lời" }));
+  // C8: chip "Khách chưa trả lời" trên thanh trên (có số của danh sách).
+  const chip = await screen.findByRole("button", { name: /^Khách chưa trả lời/ });
+  await waitFor(() => {
+    expect(chip.textContent).toBe("Khách chưa trả lời 2");
+  });
+  expect(chip.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(chip);
   const list = await screen.findByRole("list", { name: "Khách chưa trả lời" });
   expect(within(list).getByText("Vũ Thị Lan Anh")).toBeTruthy();
   expect(within(list).getByText("Còn 19 giờ để nhắn")).toBeTruthy();

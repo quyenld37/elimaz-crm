@@ -1,6 +1,8 @@
 // Menu thao tác "⋯" (Task 562, mockup mục 1 Cỡ và biểu tượng): gom thao tác phụ của một dòng, một trang. Mục khóa
 // nói lý do; mục nguy hiểm đứng cuối, màu đỏ. Bàn phím: ↑ ↓ chọn, Enter chạy, Escape đóng và trả focus về nút.
 import { useEffect, useId, useRef, useState } from "react";
+import "./ActionMenu.css";
+import { useCloseOnOutside } from "./useCloseOnOutside";
 
 export interface ActionMenuItem {
   label: string;
@@ -8,15 +10,20 @@ export interface ActionMenuItem {
   danger?: boolean;
   /** Mục khóa vì sao (hiện cạnh tên mục, không chỉ xám). */
   disabledReason?: string;
+  /** Mục đang chọn (menu chọn một giá trị, vd. trạng thái): in đậm, aria-current. */
+  current?: boolean;
 }
 
 export function ActionMenu({
   label,
   items,
   disabled = false,
+  triggerText,
 }: {
   label: string;
   items: readonly ActionMenuItem[];
+  /** Nút chữ thay cho "⋯" (vd. "Đang mở ▾"): menu chọn một giá trị. `label` vẫn là tên truy cập của nút. */
+  triggerText?: string;
   /** Khóa cả nút (vd. bảng đang tải lại); menu đang mở thì tự đóng. */
   disabled?: boolean;
 }) {
@@ -30,14 +37,10 @@ export function ActionMenu({
     if (!open) return;
     const first = root.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not([aria-disabled="true"])');
     first?.focus();
-    const onDown = (e: MouseEvent) => {
-      if (e.target instanceof Node && root.current?.contains(e.target) !== true) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-    };
   }, [open]);
+  useCloseOnOutside(open, root, () => {
+    setOpen(false);
+  });
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === "Escape") {
@@ -61,7 +64,11 @@ export function ActionMenu({
       <button
         ref={trigger}
         type="button"
-        className="ui-btn ui-btn-secondary ui-btn-sm ui-btn-icon"
+        className={
+          triggerText === undefined
+            ? "ui-btn ui-btn-secondary ui-btn-sm ui-btn-icon"
+            : "ui-btn ui-btn-secondary ui-btn-sm ui-menu-pill"
+        }
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -72,7 +79,7 @@ export function ActionMenu({
           setOpen((v) => !v);
         }}
       >
-        <span aria-hidden="true">⋯</span>
+        <span aria-hidden="true">{triggerText === undefined ? "⋯" : `${triggerText} ▾`}</span>
       </button>
       {open && (
         <div className="ui-menu" role="menu" id={menuId} aria-label={label}>
@@ -83,10 +90,16 @@ export function ActionMenu({
                 key={item.label}
                 type="button"
                 role="menuitem"
-                className={["ui-menu-item", item.danger === true ? "ui-menu-danger" : "", off ? "ui-menu-off" : ""]
+                className={[
+                  "ui-menu-item",
+                  item.danger === true ? "ui-menu-danger" : "",
+                  off ? "ui-menu-off" : "",
+                  item.current === true ? "ui-menu-cur" : "",
+                ]
                   .filter((c) => c !== "")
                   .join(" ")}
                 aria-disabled={off ? true : undefined}
+                aria-current={item.current === true ? "true" : undefined}
                 onClick={() => {
                   if (off) return;
                   setOpen(false);

@@ -1,30 +1,85 @@
 /* Khung bên phải của Hộp chat (Task 176), theo docs/mockups/m4/m4.css (.stats, .stat, .olines, .lb-x, .mini-f) và
    m2.css (.kv, .radios, .act). Chỉ token, cỡ chữ, bo góc có sẵn; mọi luật gói trong .side để không đụng màn khác. */
+.side {
+  min-width: 0;
+}
+.side .cust {
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+  border-bottom: 1px solid var(--rule);
+  min-width: 0;
+}
+.side .cust > * {
+  min-width: 0;
+}
+.side .cust-h {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.side .cust-h .av {
+  width: 36px;
+  height: 36px;
+}
+.side .cust-n {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.side .cust-n b {
+  font: 700 16px/1.25 var(--font-display);
+  color: var(--title);
+}
+.side .kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  align-items: center;
+}
 .side .stats {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-sm);
-}
-.side .stat {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
-  padding: 8px;
+}
+.side .stat {
+  padding: 8px 10px;
+  border-right: 1px solid var(--rule);
   display: grid;
   gap: 0;
   min-width: 0;
 }
+.side .stat:last-child {
+  border-right: 0;
+}
 .side .stat .v {
-  font-size: 16px;
-  font-weight: 700;
+  font: 800 16px/1.2 var(--font-display);
   color: var(--title);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .side .stat.is-bad {
-  border-color: var(--buy);
   background: var(--soft-sale);
 }
 .side .stat.is-bad .v {
   color: var(--buy);
+}
+.side .sec-acts {
+  display: inline-flex;
+  gap: 8px;
+}
+.side .who-line {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.side .sec-order .ui-btn {
+  width: 100%;
+}
+.side .sec-order {
+  padding-top: 0;
 }
 .side .olines {
   list-style: none;
@@ -69,37 +124,9 @@
   background: transparent;
   font-size: 12px;
 }
-.side .avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--label);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  flex: none;
-}
 .side .mini-f {
   display: grid;
   gap: var(--space-sm);
-}
-.side .kv {
-  display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  gap: 4px 12px;
-  font-size: 14px;
-  margin: 0;
-}
-.side .kv > dt {
-  color: var(--muted);
-  font-size: 13px;
-}
-.side .kv > dd {
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 .side .act {
   display: grid;

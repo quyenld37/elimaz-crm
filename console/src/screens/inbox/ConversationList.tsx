@@ -1,12 +1,15 @@
-// Danh sách hội thoại cuộn ảo theo cửa sổ (TanStack Virtual, như danh sách sản phẩm): chỉ dựng dòng đang thấy cộng 8
-// dòng mỗi phía; hai khối đệm giữ chiều cao. 200 hội thoại vẫn chỉ vài chục dòng trong DOM.
-import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { useLayoutEffect, useRef, useState } from "react";
+// Danh sách hội thoại cuộn ảo theo cửa sổ (TanStack Virtual) trong khung cuộn riêng của cột trái (Task 621: cột trái cuộn
+// riêng, không kéo cả trang): chỉ dựng dòng đang thấy cộng 8 dòng mỗi phía; hai khối đệm giữ chiều cao. 200 hội thoại
+// vẫn chỉ vài chục dòng trong DOM.
+import { observeElementRect, useVirtualizer } from "@tanstack/react-virtual";
+import { useRef } from "react";
 import type { ConversationSummary } from "../../api";
 import { ConversationRow } from "./ConversationRow";
 
-/** Chiều cao ước tính một dòng trước khi đo thật. */
-const ROW_ESTIMATE = 96;
+/** Chiều cao ước tính một dòng trước khi đo thật (hai dòng chữ; comment có thêm dòng tên bài). */
+const ROW_ESTIMATE = 68;
+/** Khung nhìn giả cho nơi chưa đo được (jsdom, lần vẽ đầu). */
+const INITIAL_RECT = { width: 330, height: 760 };
 
 export interface ConversationListProps {
   rows: readonly ConversationSummary[];
@@ -17,20 +20,32 @@ export interface ConversationListProps {
   accountName: (pageId: string) => string;
   search: string;
   now: number;
+  /** Nội dung cuối khung cuộn (Đang xem n hội thoại, Tải thêm 50). */
+  footer?: React.ReactNode;
 }
 
-export function ConversationList({ rows, flash, selectedId, meId, accountName, search, now }: ConversationListProps) {
+export function ConversationList({
+  rows,
+  flash,
+  selectedId,
+  meId,
+  accountName,
+  search,
+  now,
+  footer,
+}: ConversationListProps) {
   const boxRef = useRef<HTMLDivElement>(null);
-  const [margin, setMargin] = useState(0);
-  useLayoutEffect(() => {
-    const el = boxRef.current;
-    if (el !== null) setMargin(el.getBoundingClientRect().top + window.scrollY);
-  }, []);
-  const v = useWindowVirtualizer({
+  const v = useVirtualizer({
     count: rows.length,
+    getScrollElement: () => boxRef.current,
     estimateSize: () => ROW_ESTIMATE,
     overscan: 8,
-    scrollMargin: margin,
+    initialRect: INITIAL_RECT,
+    // Chưa đo được (0 px: jsdom, khung ẩn) thì dùng khung giả để không vẽ rỗng.
+    observeElementRect: (inst, cb) =>
+      observeElementRect(inst, (rect) => {
+        cb(rect.height > 0 ? rect : INITIAL_RECT);
+      }),
     getItemKey: (i) => rows[i]?.id ?? i,
     useAnimationFrameWithResizeObserver: true,
     measureElement: (el) => {
@@ -41,32 +56,35 @@ export function ConversationList({ rows, flash, selectedId, meId, accountName, s
   const items = v.getVirtualItems();
   const first = items.at(0);
   const last = items.at(-1);
-  const padTop = first === undefined ? 0 : first.start - margin;
-  const padBottom = last === undefined ? 0 : v.getTotalSize() - (last.end - margin);
+  const padTop = first === undefined ? 0 : first.start;
+  const padBottom = last === undefined ? 0 : v.getTotalSize() - last.end;
   return (
-    <div className="cvlist" ref={boxRef} role="list" aria-label="Hội thoại">
-      {padTop > 0 && <div aria-hidden="true" style={{ height: padTop }} />}
-      {items.map((it) => {
-        const r = rows[it.index];
-        return (
-          r !== undefined && (
-            <div role="listitem" key={r.id} className="cv-li">
-              <ConversationRow
-                row={r}
-                index={it.index}
-                meId={meId}
-                accountName={accountName(r.pageId)}
-                search={search}
-                selected={r.id === selectedId}
-                fresh={flash.has(r.id)}
-                now={now}
-                measure={v.measureElement}
-              />
-            </div>
-          )
-        );
-      })}
-      {padBottom > 0 && <div aria-hidden="true" style={{ height: padBottom }} />}
+    <div className="rows" ref={boxRef}>
+      <div className="cvlist" role="list" aria-label="Hội thoại">
+        {padTop > 0 && <div aria-hidden="true" style={{ height: padTop }} />}
+        {items.map((it) => {
+          const r = rows[it.index];
+          return (
+            r !== undefined && (
+              <div role="listitem" key={r.id} className="cv-li">
+                <ConversationRow
+                  row={r}
+                  index={it.index}
+                  meId={meId}
+                  accountName={accountName(r.pageId)}
+                  search={search}
+                  selected={r.id === selectedId}
+                  fresh={flash.has(r.id)}
+                  now={now}
+                  measure={v.measureElement}
+                />
+              </div>
+            )
+          );
+        })}
+        {padBottom > 0 && <div aria-hidden="true" style={{ height: padBottom }} />}
+      </div>
+      {footer}
     </div>
   );
 }

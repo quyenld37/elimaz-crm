@@ -1,7 +1,8 @@
-// Cột giữa của /inbox/:conversationId (Task 175; mockup docs/mockups/m4/hoi-thoai.html trạng thái A–D). Đầu hội thoại
-// (tên khách, tài khoản kênh, loại, người phụ trách, trạng thái, "Nhận" khi chưa ai nhận), dải ai đang xem, dòng tin, ô
-// gõ. Điện thoại: màn riêng, nút "‹" về danh sách (giữ bộ lọc), nút "Khách" xuống khung khách (HV02). "Giao cho…" và
-// thẻ khách ở khung bên phải (Task 176). Chi tiết hội thoại tải lại khi có báo hiệu conversation.changed của nó.
+// Cột giữa của /inbox/:conversationId (Task 175; mockup docs/mockups/m4/hoi-thoai.html trạng thái A–D; Task 621 theo
+// ux-2911/hop-chat.html). Đầu hội thoại MỘT dòng: tên khách, "Page · loại · người phụ trách", "An đang xem", nút "Nhận" khi
+// chưa ai nhận, trạng thái là nút nhỏ "Đang mở ▾" mở menu (C3). Comment: thẻ bài viết gọn dưới đầu. Dòng tin cuộn riêng; ô
+// gõ dính đáy (C7). Điện thoại: màn riêng, nút "‹" về danh sách (giữ bộ lọc), nút ⓘ mở thẻ khách trượt từ dưới (C9, HV02).
+// Chi tiết hội thoại tải lại khi có báo hiệu conversation.changed của nó. "Giao cho…" và thẻ khách ở khung bên phải.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -21,12 +22,15 @@ import { useNow } from "../../live/LivePage";
 import { STATUS_OPTIONS } from "../inboxRules";
 import { Composer } from "./Composer";
 import { canOnPage } from "./conversationRules";
+import type { ReplyTarget } from "./MessageBubble";
 import { MessageList } from "./MessageList";
+import { PostCard } from "./PostCard";
 import { detailKey, idem, refreshConversation } from "./messageWrites";
 import { PresenceBar } from "./PresenceBar";
 import { usePresenceHeartbeat } from "./usePresenceHeartbeat";
 import "./conversation.css";
-import { Button } from "../../../ui";
+import { initial } from "../inboxRules";
+import { ActionMenu, Button } from "../../../ui";
 
 /** Thôi gõ bao lâu thì nhịp tim về "đang xem". */
 const TYPING_IDLE_MS = 5_000;
@@ -61,10 +65,12 @@ const STATUSES = STATUS_OPTIONS.filter((o): o is [ConversationStatus, string] =>
 export interface ConversationViewProps {
   conversationId: string;
   backTo: string;
+  /** Mở thẻ khách (tấm trượt trên màn hẹp, C9). */
+  onInfo?: () => void;
   uploadOptions?: UploadOptions;
 }
 
-export function ConversationView({ conversationId, backTo, uploadOptions }: ConversationViewProps) {
+export function ConversationView({ conversationId, backTo, onInfo, uploadOptions }: ConversationViewProps) {
   const qc = useQueryClient();
   const nowMs = useNow(30_000);
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
@@ -76,6 +82,7 @@ export function ConversationView({ conversationId, backTo, uploadOptions }: Conv
   });
   const [presence, onTyping] = usePresenceState();
   usePresenceHeartbeat(conversationId, presence);
+  const [target, setTarget] = useState<ReplyTarget | null>(null);
 
   const claim = useWriteAction((key, b: { id: string }) =>
     unwrap(claimConversation({ path: { id: b.id }, headers: idem(key) })),
@@ -130,67 +137,82 @@ export function ConversationView({ conversationId, backTo, uploadOptions }: Conv
         ? "Bạn phụ trách"
         : `${c.assignee.name} phụ trách`;
   const err = claim.error ?? status.error;
+  const statusLabel = STATUSES.find(([k]) => k === c.status)?.[1] ?? "";
 
   return (
     <div className="conv" data-conversation={conversationId}>
-      <div className="conv-h">
+      <div className="th">
         {back}
-        <div className="conv-t">
+        <span className="av" aria-hidden="true">
+          {initial(c.customer.name)}
+        </span>
+        <div className="th-t">
           <b className="ellip">{c.customer.name}</b>
-          <span className="small muted">
+          <span className="xs muted ellip">
             {`${d.page.name} · ${c.kind === "comment" ? "Comment" : "Tin nhắn"} · ${who}`}
           </span>
         </div>
-        <span className="only-phone">
-          <Button href="#khach">Khách</Button>
-        </span>
-        {canReply && (
-          <div className="acts">
-            <span className="select-wrap conv-st">
-              <select
-                aria-label="Trạng thái hội thoại"
-                value={c.status}
-                disabled={status.pending}
-                onChange={(e) => {
-                  const s = STATUSES.find(([k]) => k === e.target.value);
-                  if (s === undefined) return;
-                  void status.run({ id: conversationId, status: s[0], expectedVersion: c.version }).then(refresh);
-                }}
-              >
-                {STATUSES.map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </span>
-            {c.assignee === undefined && (
-              <>
-                <Button
-                  variant="primary"
-                  disabled={claim.pending}
-                  onClick={() => void claim.run({ id: conversationId }).then(refresh)}
-                >
-                  Nhận
-                </Button>
-                <span className="reason">
-                  Chưa ai nhận: bấm "Nhận" để thành người phụ trách (hội thoại vào "Của tôi").
-                </span>
-              </>
-            )}
-          </div>
+        <PresenceBar conversationId={conversationId} meId={meId} />
+        {canReply && c.assignee === undefined && (
+          <Button
+            variant="primary"
+            disabled={claim.pending}
+            onClick={() => void claim.run({ id: conversationId }).then(refresh)}
+          >
+            Nhận
+          </Button>
         )}
-        {err !== null && (
-          <p className="small err-text conv-err" role="alert">
-            {errorMessage(err)}
-          </p>
+        {canReply && (
+          <ActionMenu
+            label="Trạng thái hội thoại"
+            triggerText={statusLabel}
+            disabled={status.pending}
+            items={STATUSES.map(([k, label]) => ({
+              label,
+              current: k === c.status,
+              onSelect: () => {
+                if (k !== c.status)
+                  void status.run({ id: conversationId, status: k, expectedVersion: c.version }).then(refresh);
+              },
+            }))}
+          />
+        )}
+        {onInfo !== undefined && (
+          <button type="button" className="ibtn only-narrow" aria-label="Thông tin khách" onClick={onInfo}>
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 11v5M12 8h.01" />
+            </svg>
+          </button>
         )}
       </div>
-      <PresenceBar conversationId={conversationId} meId={meId} />
+      {err !== null && (
+        <p className="small err-text conv-err" role="alert">
+          {errorMessage(err)}
+        </p>
+      )}
+      {c.post !== undefined && <PostCard conversationId={conversationId} post={c.post} />}
       <MessageList
-        ctx={{ conversationId, canReply, readOnly, features: d.page.features, nowMs, onChanged: refresh }}
+        ctx={{
+          conversationId,
+          canReply,
+          readOnly,
+          features: d.page.features,
+          nowMs,
+          onChanged: refresh,
+          onReply: setTarget,
+          target,
+        }}
         unreadCount={c.unreadCount}
-        post={c.post}
       />
       <Composer
         key={conversationId}
@@ -199,6 +221,10 @@ export function ConversationView({ conversationId, backTo, uploadOptions }: Conv
         nowMs={nowMs}
         onTyping={onTyping}
         onSent={refresh}
+        target={target}
+        onClearTarget={() => {
+          setTarget(null);
+        }}
         {...(uploadOptions === undefined ? {} : { uploadOptions })}
       />
     </div>

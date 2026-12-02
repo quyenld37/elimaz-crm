@@ -220,10 +220,10 @@ export function OrderPanel({ conversationId, pageId, customer, drafts, grants }:
           }}
         />
       )}
-      <section className="sec" aria-label="Lên đơn">
-        <div className="row-between">
-          <h3>{draftCode === undefined ? "Lên đơn" : `Hoàn tất đơn ${draftCode}`}</h3>
-          {mode !== null && (
+      <section className="sec sec-order" aria-label="Lên đơn">
+        {mode !== null && (
+          <div className="sec-h">
+            <h3>{draftCode === undefined ? "Lên đơn" : `Hoàn tất đơn ${draftCode}`}</h3>
             <Button
               variant="text"
               onClick={() => {
@@ -232,8 +232,8 @@ export function OrderPanel({ conversationId, pageId, customer, drafts, grants }:
             >
               Đóng
             </Button>
-          )}
-        </div>
+          </div>
+        )}
         {mode === null && !canCreate && (
           <>
             <div className="box box-info small">
@@ -250,18 +250,15 @@ export function OrderPanel({ conversationId, pageId, customer, drafts, grants }:
           </>
         )}
         {mode === null && canCreate && (
-          <div className="row">
-            <Button
-              variant="primary"
-              onClick={() => {
-                setSaved(null);
-                setMode({ kind: "new" });
-              }}
-            >
-              Lên đơn
-            </Button>
-            <span className="xs muted">Đơn tự gắn với hội thoại này và Page của nó.</span>
-          </div>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setSaved(null);
+              setMode({ kind: "new" });
+            }}
+          >
+            Lên đơn cho khách này
+          </Button>
         )}
         {mode?.kind === "new" && (
           <NewOrder conversationId={conversationId} customer={customer} onCreated={done} address={address} />

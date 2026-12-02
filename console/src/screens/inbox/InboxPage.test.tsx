@@ -49,14 +49,21 @@ it("danh sách tài khoản kênh: Tất cả tài khoản 99+, mỗi Page số 
   const f = fakeWithRows();
   const { router } = renderScreens(screens, "/inbox");
   await screen.findByText("Phạm Thu Trang");
-  const nav = within(screen.getByRole("navigation", { name: "Tài khoản kênh" }));
-  const allBtn = nav.getByRole("button", { name: /Tất cả tài khoản/ });
-  expect(allBtn.getAttribute("aria-pressed")).toBe("true");
-  expect(within(allBtn).getByText("99+").getAttribute("aria-label")).toBe("129 chưa đọc");
-  const sale = nav.getByRole("button", { name: /ELIMAZ Sale/ });
+  // C2: một ô chọn tài khoản kênh có số chưa đọc; mở ra thấy mỗi tài khoản kèm số của nó.
+  const trigger = screen.getByRole("button", { name: "Tài khoản kênh" });
+  expect(trigger.textContent).toContain("Tất cả tài khoản");
+  expect(within(trigger).getByText("99+").getAttribute("aria-label")).toBe("129 chưa đọc");
+  expect(screen.queryByRole("listbox")).toBeNull();
+  fireEvent.click(trigger);
+  const list = within(screen.getByRole("listbox", { name: "Chọn tài khoản kênh" }));
+  const allOpt = list.getByRole("option", { name: /Tất cả tài khoản/ });
+  expect(allOpt.getAttribute("aria-selected")).toBe("true");
+  const sale = list.getByRole("option", { name: /ELIMAZ Sale/ });
   expect(within(sale).getByText("9")).toBeTruthy();
   expect(within(sale).getByText("FB")).toBeTruthy();
   fireEvent.click(sale);
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(screen.getByRole("button", { name: "Tài khoản kênh" }).textContent).toContain("ELIMAZ Sale");
   await waitFor(() => {
     expect(lastList(f).get("pageId")).toBe(P2);
   });
@@ -78,9 +85,9 @@ it("chọn Của tôi → yêu cầu có assignee=me, URL có tham số, Bỏ l�
     expect(screen.queryByText("Phạm Thu Trang")).toBeNull();
   });
   expect(screen.getByText("Lê Hà My")).toBeTruthy();
-  expect(screen.getAllByRole("button", { name: "Bỏ lọc" }).length).toBeGreaterThan(0);
-
+  // "Bỏ lọc" nằm trong khung Lọc (C-hộp chat).
   fireEvent.click(screen.getByRole("button", { name: "Lọc" }));
+  expect(screen.getAllByRole("button", { name: "Bỏ lọc" }).length).toBeGreaterThan(0);
   fireEvent.change(screen.getByLabelText("Nhãn"), { target: { value: tag(1).id } });
   await waitFor(() => {
     expect(lastList(f).get("tagId")).toBe(tag(1).id);
@@ -105,6 +112,7 @@ it("HV06: bộ lọc nhớ trên máy; mở /inbox không tham số → dùng b�
   expect(f.listCalls.every((q) => q.get("unread") === "true")).toBe(true);
   expect(second.router.state.location.search).toContain("unread=1");
   expect(screen.getByRole("button", { name: /^Chưa đọc/ }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Lọc" }));
   fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc" }));
   await waitFor(() => {
     expect(lastList(f).get("unread")).toBeNull();
@@ -139,24 +147,37 @@ it("CH01: báo hiệu tin mới của X → X lên đầu, số chưa đọc c�
   expect(row.getByText("1").getAttribute("aria-label")).toBe("1 chưa đọc");
   await waitFor(() => {
     expect(
-      screen
-        .getByRole("button", { name: /Tất cả tài khoản/ })
-        .querySelector(".unr")
-        ?.getAttribute("aria-label"),
+      screen.getByRole("button", { name: "Tài khoản kênh" }).querySelector(".unr")?.getAttribute("aria-label"),
     ).toBe("130 chưa đọc");
   });
   expect(f.listCalls.filter((q) => q.get("updatedSince") !== null)).toHaveLength(1);
 });
 
-it("HV04: âm báo tắt mặc định; bấm → bật, nhớ trên máy", async () => {
+it("HV04, C1: âm báo là biểu tượng chuông (tắt mặc định); bấm → bật, nhớ trên máy; không còn tiêu đề to và câu mô tả", async () => {
   fakeWithRows();
   renderScreens(screens, "/inbox");
   await screen.findByText("Phạm Thu Trang");
-  const btn = screen.getByRole("switch", { name: "Âm báo tin mới" });
-  expect(btn.getAttribute("aria-checked")).toBe("false");
+  expect(screen.queryByRole("heading", { name: "Hộp chat" })).toBeNull();
+  expect(screen.queryByText(/Tin nhắn và comment của mọi tài khoản kênh chung một chỗ/)).toBeNull();
+  const btn = screen.getByRole("button", { name: "Âm báo tin mới" });
+  expect(btn.getAttribute("aria-pressed")).toBe("false");
   fireEvent.click(btn);
-  expect(btn.getAttribute("aria-checked")).toBe("true");
+  expect(btn.getAttribute("aria-pressed")).toBe("true");
   expect(localStorage.getItem(SOUND_STORAGE_KEY)).toBe("1");
+});
+
+it("C1, C8: có ô #top-slot của khung thì chip và chuông dựng vào thanh trên (portal), không vẽ trong trang", async () => {
+  fakeWithRows();
+  const slot = document.createElement("span");
+  slot.id = "top-slot";
+  document.body.appendChild(slot);
+  const { container } = renderScreens(screens, "/inbox");
+  await screen.findByText("Phạm Thu Trang");
+  expect(within(slot).getByRole("button", { name: "Âm báo tin mới" })).toBeTruthy();
+  expect(within(slot).getByRole("button", { name: /^Khách chưa trả lời/ })).toBeTruthy();
+  expect(container.querySelector(".inbox-bar")).toBeNull();
+  cleanup();
+  slot.remove();
 });
 
 it("HV07: lớp realtime đang nối lại → băng Mất kết nối có Tải lại ngay; bấm → tải lại danh sách", async () => {
@@ -203,9 +224,10 @@ it("Page chỉ xem, Page mất kết nối: băng trên đầu danh sách và ch
   renderScreens(screens, "/inbox");
   await screen.findByText("Page ELIMAZ Official mất kết nối, cần quản trị kết nối lại.");
   expect(screen.getByText("Page ELIMAZ Sale đang ở chế độ chỉ xem.")).toBeTruthy();
-  const nav = within(screen.getByRole("navigation", { name: "Tài khoản kênh" }));
-  expect(within(nav.getByRole("button", { name: /ELIMAZ Official/ })).getByText("Mất kết nối")).toBeTruthy();
-  expect(within(nav.getByRole("button", { name: /ELIMAZ Sale/ })).getByText("Chỉ xem")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Tài khoản kênh" }));
+  const list = within(screen.getByRole("listbox", { name: "Chọn tài khoản kênh" }));
+  expect(within(list.getByRole("option", { name: /ELIMAZ Official/ })).getByText("Mất kết nối")).toBeTruthy();
+  expect(within(list.getByRole("option", { name: /ELIMAZ Sale/ })).getByText("Chỉ xem")).toBeTruthy();
 });
 
 it("/inbox/:id: dòng đang mở sáng, có khung hội thoại và nút quay lại danh sách giữ bộ lọc", async () => {
@@ -232,7 +254,7 @@ it("HV6: ô tìm + nút Lọc; 4 nhãn lọc nhanh; trạng thái, người, nh�
   await screen.findByText("Phạm Thu Trang");
   expect(screen.getByRole("searchbox", { name: "Tìm theo tên hoặc SĐT khách" })).toBeTruthy();
   const quick = within(screen.getByRole("group", { name: "Lọc nhanh" }));
-  for (const n of ["Tất cả", "Chưa đọc", "Của tôi", "Chưa trả lời"]) {
+  for (const n of ["Tất cả", "Chưa đọc", "Của tôi", "Chưa nhận"]) {
     expect(quick.getByRole("button", { name: new RegExp(`^${n}`) })).toBeTruthy();
   }
   // Số chưa đọc ghi cạnh nhãn Chưa đọc (120 + 9 = 129 → 99+).
