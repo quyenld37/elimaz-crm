@@ -33777,6 +33777,10 @@ func decodeListReplyTemplatesParams(args [0]string, argsEscaped bool, r *http.Re
 type ListReturnsParams struct {
 	Status OptReturnStatus `json:",omitempty,omitzero"`
 	Kind   OptReturnKind   `json:",omitempty,omitzero"`
+	// Mã vận đơn của hãng (quét nhãn hoặc gõ tay, G11 Task 649): chỉ phiếu của vận
+	// đơn có mã đó. Khớp đúng sau khi chuẩn hóa (hoa/thường, bỏ khoảng trắng);
+	// không khớp vận đơn nào thì trang rỗng.
+	TrackingCode OptString `json:",omitempty,omitzero"`
 	// Chuỗi mờ nextCursor của trang trước; gửi lại nguyên.
 	Cursor OptString `json:",omitempty,omitzero"`
 	Limit  OptInt32  `json:",omitempty,omitzero"`
@@ -33799,6 +33803,15 @@ func unpackListReturnsParams(packed middleware.Parameters) (params ListReturnsPa
 		}
 		if v, ok := packed[key]; ok {
 			params.Kind = v.(OptReturnKind)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "trackingCode",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.TrackingCode = v.(OptString)
 		}
 	}
 	{
@@ -33932,6 +33945,74 @@ func decodeListReturnsParams(args [0]string, argsEscaped bool, r *http.Request) 
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "kind",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: trackingCode.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "trackingCode",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotTrackingCodeVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotTrackingCodeVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.TrackingCode.SetTo(paramsDotTrackingCodeVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.TrackingCode.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     64,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "trackingCode",
 			In:   "query",
 			Err:  err,
 		}

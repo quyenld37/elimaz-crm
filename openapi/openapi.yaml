@@ -3342,6 +3342,15 @@ paths:
           required: false
           schema:
             $ref: "#/components/schemas/ReturnKind"
+        - name: trackingCode
+          in: query
+          required: false
+          description: >-
+            Mã vận đơn của hãng (quét nhãn hoặc gõ tay, G11 Task 649): chỉ phiếu của vận đơn có mã đó. Khớp đúng sau khi
+            chuẩn hóa (hoa/thường, bỏ khoảng trắng); không khớp vận đơn nào thì trang rỗng.
+          schema:
+            type: string
+            maxLength: 64
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -16791,6 +16800,9 @@ components:
         shipmentId:
           type: string
           format: uuid
+        trackingCode:
+          type: string
+          description: Mã vận đơn của hãng của vận đơn gắn phiếu; vắng khi phiếu không có vận đơn hay vận đơn chưa có mã
         kind:
           $ref: "#/components/schemas/ReturnKind"
         status:

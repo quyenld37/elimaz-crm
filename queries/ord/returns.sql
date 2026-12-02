@@ -104,7 +104,8 @@ WHERE return_id = ANY (@return_ids::uuid[])
 ORDER BY return_id, id;
 
 -- name: ListReturnRows :many
--- Phiếu của người bán, mới nhất trước (id uuidv7 giảm dần); lọc trạng thái, loại; trang sau id < after_id.
+-- Phiếu của người bán, mới nhất trước (id uuidv7 giảm dần); lọc trạng thái, loại, vận đơn (G11, Task 649: shipment_ids
+-- do bên gọi tra từ mã vận đơn); trang sau id < after_id.
 SELECT r.id, r.code, r.order_id, r.shipment_id, r.kind, r.status, r.reason, r.refund_amount, r.replacement_order_id,
        r.received_at, r.created_at, r.version
 FROM ord.returns AS r
@@ -112,6 +113,7 @@ JOIN ord.orders AS o ON o.id = r.order_id
 WHERE o.seller_id = @seller_id
   AND (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
   AND (sqlc.narg(kind)::text IS NULL OR r.kind = sqlc.narg(kind)::text)
+  AND (sqlc.narg(shipment_ids)::uuid[] IS NULL OR r.shipment_id = ANY(sqlc.narg(shipment_ids)::uuid[]))
   AND (sqlc.narg(after_id)::uuid IS NULL OR r.id < sqlc.narg(after_id)::uuid)
 ORDER BY r.id DESC
 LIMIT @lim;

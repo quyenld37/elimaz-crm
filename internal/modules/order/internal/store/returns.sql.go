@@ -260,17 +260,19 @@ JOIN ord.orders AS o ON o.id = r.order_id
 WHERE o.seller_id = $1
   AND ($2::text IS NULL OR r.status = $2::text)
   AND ($3::text IS NULL OR r.kind = $3::text)
-  AND ($4::uuid IS NULL OR r.id < $4::uuid)
+  AND ($4::uuid[] IS NULL OR r.shipment_id = ANY($4::uuid[]))
+  AND ($5::uuid IS NULL OR r.id < $5::uuid)
 ORDER BY r.id DESC
-LIMIT $5
+LIMIT $6
 `
 
 type ListReturnRowsParams struct {
-	SellerID uuid.UUID
-	Status   pgtype.Text
-	Kind     pgtype.Text
-	AfterID  pgtype.UUID
-	Lim      int32
+	SellerID    uuid.UUID
+	Status      pgtype.Text
+	Kind        pgtype.Text
+	ShipmentIds []uuid.UUID
+	AfterID     pgtype.UUID
+	Lim         int32
 }
 
 type ListReturnRowsRow struct {
@@ -288,12 +290,14 @@ type ListReturnRowsRow struct {
 	Version            int64
 }
 
-// Phiếu của người bán, mới nhất trước (id uuidv7 giảm dần); lọc trạng thái, loại; trang sau id < after_id.
+// Phiếu của người bán, mới nhất trước (id uuidv7 giảm dần); lọc trạng thái, loại, vận đơn (G11, Task 649: shipment_ids
+// do bên gọi tra từ mã vận đơn); trang sau id < after_id.
 func (q *Queries) ListReturnRows(ctx context.Context, arg ListReturnRowsParams) ([]ListReturnRowsRow, error) {
 	rows, err := q.db.Query(ctx, listReturnRows,
 		arg.SellerID,
 		arg.Status,
 		arg.Kind,
+		arg.ShipmentIds,
 		arg.AfterID,
 		arg.Lim,
 	)

@@ -3,7 +3,8 @@
 // carrier_return và partial_delivery, status requested; tải theo con trỏ). Phải: thẻ nhận theo món dùng lại
 // ReceiveReturnDialog (ba ô Tốt / Hỏng / Thiếu). Hãng báo "đã hoàn về" chưa làm đổi tồn: tồn chỉ đổi khi bấm nhận.
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
 import {
   getOrder,
   getReturn,
@@ -25,6 +26,7 @@ import "../don/don.css";
 import "../len-don/len-don.css";
 import "./warehouse.css";
 import { Button } from "../../ui";
+import { TrackingScan } from "./TrackingScan";
 
 const PAGE = 50;
 const BASE = "/warehouse/returns/receive";
@@ -172,8 +174,44 @@ function ReceivePanel({ returnId, canShip }: { returnId: string; canShip: boolea
   );
 }
 
+/** G11: tìm phiếu chờ nhận theo mã vận đơn; một phiếu thì nhảy thẳng tới, nhiều phiếu (mã trùng giữa hãng) thì liệt kê. */
+function useTrackingLookup() {
+  const navigate = useNavigate();
+  const [state, setState] = useState<{ pending: boolean; error: string; found: Return[] }>({
+    pending: false,
+    error: "",
+    found: [],
+  });
+  const lookup = (code: string) => {
+    setState({ pending: true, error: "", found: [] });
+    void (async () => {
+      try {
+        // Chỉ hai loại của hãng như danh sách bên dưới: phiếu khách trả / đổi hàng cũng có thể mang vận đơn gốc.
+        const pages = await Promise.all(
+          (["carrier_return", "partial_delivery"] as const).map((kind) =>
+            unwrap(listReturns({ query: { trackingCode: code, kind, status: "requested", limit: 10 } })),
+          ),
+        );
+        const page = { items: pages.flatMap((p) => p.items) };
+        if (page.items.length === 0) {
+          setState({ pending: false, error: `Không có phiếu chờ nhận cho mã ${code}`, found: [] });
+        } else if (page.items.length === 1 && page.items[0] !== undefined) {
+          setState({ pending: false, error: "", found: [] });
+          void navigate(`${BASE}/${page.items[0].id}`);
+        } else {
+          setState({ pending: false, error: "", found: page.items });
+        }
+      } catch (e) {
+        setState({ pending: false, error: errorMessage(e), found: [] });
+      }
+    })();
+  };
+  return { ...state, lookup };
+}
+
 export function ReturnReceiptPage() {
   const { returnId } = useParams();
+  const scan = useTrackingLookup();
   const perms = usePerms();
   const canShip = perms.can("fulfillment.read");
   const carrier = usePending("carrier_return");
@@ -200,6 +238,21 @@ export function ReturnReceiptPage() {
       </div>
       <div className="cols">
         <div className="stack">
+          <TrackingScan onCode={scan.lookup} pending={scan.pending} error={scan.error} />
+          {scan.found.length > 0 && (
+            <section className="card" aria-label="Phiếu khớp mã vận đơn">
+              <h2>Nhiều phiếu khớp mã này</h2>
+              <ul className="tl">
+                {scan.found.map((r) => (
+                  <li key={r.id}>
+                    <Link className="cell-a bold" to={`${BASE}/${r.id}`}>
+                      {`${r.code} · ${r.trackingCode ?? ""}`}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="card" aria-label="Phiếu hoàn chờ nhận">
             <div className="row-between">
               <h2>Phiếu hoàn chờ nhận</h2>
