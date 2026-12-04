@@ -331,6 +331,18 @@ type SPXConfig struct {
 	InstantEnabled bool
 }
 type ZaloConfig struct {
+	Enabled bool
+
+	AppID string
+
+	AppSecret logging.Secret
+
+	OASecretKey logging.Secret
+
+	OAuthRedirectURL string
+
+	OpenAPIBaseURL, OAuthBaseURL string
+
 	SiteVerification string
 }
 ```

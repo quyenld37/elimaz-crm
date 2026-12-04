@@ -213,7 +213,9 @@ func runSilence(ctx context.Context, d Deps, tx pgx.Tx, now time.Time) (int, err
 		return 0, nil
 	}
 	silent := func(a ChannelAccount) bool {
-		if a.Status != StatusActive || a.LastWebhookAt == nil {
+		// Zalo OA (Task 671): OA vắng tin hàng giờ là thường, và Zalo không có API đăng ký lại webhook hay hỏi bù theo
+		// mốc; không canh im lặng.
+		if a.Status != StatusActive || a.LastWebhookAt == nil || a.Channel == channelZalo {
 			return false
 		}
 		age := now.Sub(*a.LastWebhookAt)

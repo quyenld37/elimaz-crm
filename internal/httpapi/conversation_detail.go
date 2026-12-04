@@ -72,6 +72,9 @@ func sendPolicyOut(p channel.SendPolicy) gen.SendPolicy {
 	if p.Until != nil {
 		o.Until = gen.NewOptDateTime(*p.Until)
 	}
+	if p.FreeUntil != nil {
+		o.FreeUntil = gen.NewOptDateTime(*p.FreeUntil)
+	}
 	if p.Remaining != nil {
 		o.Remaining = gen.NewOptInt32(int32(*p.Remaining)) //nolint:gosec // số lần còn lại nhỏ
 	}

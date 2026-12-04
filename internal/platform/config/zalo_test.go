@@ -42,3 +42,34 @@ func TestLoad_ZaloSiteVerificationInvalid(t *testing.T) {
 		mustFail(t, config.RoleIngest, with(ingestEnv(), "ZALO_SITE_VERIFICATION", v), "ZALO_SITE_VERIFICATION")
 	}
 }
+
+// Task 671: có một biến Zalo riêng của vai trò → kênh bật, mọi biến của vai trò (và FIELD_ENC_KEYS ở api, worker) bắt
+// buộc; ingest đọc OA Secret Key, api và worker đọc App Secret; không biến → tắt, gốc API mặc định.
+func TestLoad_ZaloChannel(t *testing.T) {
+	cfg, err := config.Load(config.RoleIngest, env(with(ingestEnv(), "ZALO_APP_ID", "325479237414084437", "ZALO_OA_SECRET_KEY", "oa-key-1")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if z := cfg.Zalo; !z.Enabled || z.AppID != "325479237414084437" || z.OASecretKey != "oa-key-1" || z.AppSecret != "" ||
+		z.OpenAPIBaseURL != "https://openapi.zalo.me" || z.OAuthBaseURL != "https://oauth.zaloapp.com" {
+		t.Errorf("ingest: %+v", z)
+	}
+	cfg, err = config.Load(config.RoleWorker, env(with(workerEnv(), "ZALO_APP_ID", "325479237414084437", "ZALO_APP_SECRET", "app-secret-1", "FIELD_ENC_KEYS", fieldKeys)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if z := cfg.Zalo; !z.Enabled || z.AppSecret != "app-secret-1" || z.OASecretKey != "" {
+		t.Errorf("worker: %+v", z)
+	}
+	cfg, err = config.Load(config.RoleAPI, env(apiEnv()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Zalo.Enabled {
+		t.Error("api không biến Zalo: kênh phải tắt")
+	}
+	mustFail(t, config.RoleIngest, with(ingestEnv(), "ZALO_APP_ID", "325479237414084437"), "ZALO_OA_SECRET_KEY")
+	mustFail(t, config.RoleWorker, with(workerEnv(), "ZALO_APP_SECRET", "s"), "ZALO_APP_ID", "FIELD_ENC_KEYS")
+	mustFail(t, config.RoleAPI, with(apiEnv(), "ZALO_APP_ID", "abc", "ZALO_APP_SECRET", "s", "FIELD_ENC_KEYS", fieldKeys), "ZALO_APP_ID")
+	mustFail(t, config.RoleIngest, with(ingestEnv(), "ZALO_APP_ID", "325479237414084437", "ZALO_OA_SECRET_KEY", "có cách"), "ZALO_OA_SECRET_KEY")
+}

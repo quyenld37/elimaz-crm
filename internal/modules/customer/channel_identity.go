@@ -14,8 +14,8 @@ import (
 	"elimaz.com.vn/crm/internal/platform/db"
 )
 
-// ChannelIdentity là danh tính của người nhắn trên một kênh (Task 152): Kind là IdentityFBPSID (M4 chỉ Facebook),
-// Scope là mã Page, Value là PSID (dữ liệu cá nhân, không vào log). DisplayName là tên dùng khi phải tạo hồ sơ;
+// ChannelIdentity là danh tính của người nhắn trên một kênh (Task 152): Kind là IdentityFBPSID (Facebook) hay
+// IdentityZaloUID (Zalo OA, Task 671), Scope là mã Page hay mã OA, Value là PSID hay mã khách của OA (dữ liệu cá nhân, không vào log). DisplayName là tên dùng khi phải tạo hồ sơ;
 // NameIsPlaceholder đánh dấu đó là tên tạm ("Khách Facebook") để tên từ kênh đè sau (SetNameFromChannel).
 type ChannelIdentity struct {
 	Kind, Scope, Value, DisplayName string
@@ -104,7 +104,7 @@ func (w Writer) createFromChannel(ctx context.Context, tx pgx.Tx, in ChannelIden
 	return ChannelCustomer{CustomerID: c.ID, RootID: c.RootID, Created: true}, nil, nil
 }
 
-// validChannelIdentity: Kind là IdentityFBPSID; Scope, Value 1–200 ký tự không khoảng trắng; DisplayName là tên hợp lệ.
+// validChannelIdentity: Kind là IdentityFBPSID hay IdentityZaloUID; Scope, Value 1–200 ký tự không khoảng trắng; DisplayName là tên hợp lệ.
 // Trả bản đã bỏ khoảng trắng hai đầu.
 func validChannelIdentity(in ChannelIdentity) (ChannelIdentity, error) {
 	out, err := validChannelKey(in)
@@ -117,10 +117,10 @@ func validChannelIdentity(in ChannelIdentity) (ChannelIdentity, error) {
 	return out, nil
 }
 
-// validChannelKey: Kind là IdentityFBPSID; Scope, Value 1–200 ký tự không khoảng trắng. Trả bản đã bỏ khoảng trắng
+// validChannelKey: Kind là IdentityFBPSID hay IdentityZaloUID; Scope, Value 1–200 ký tự không khoảng trắng. Trả bản đã bỏ khoảng trắng
 // hai đầu (tên không kiểm).
 func validChannelKey(in ChannelIdentity) (ChannelIdentity, error) {
-	if IdentityKind(in.Kind) != IdentityFBPSID {
+	if k := IdentityKind(in.Kind); k != IdentityFBPSID && k != IdentityZaloUID {
 		return ChannelIdentity{}, ErrInvalidInput
 	}
 	out := in

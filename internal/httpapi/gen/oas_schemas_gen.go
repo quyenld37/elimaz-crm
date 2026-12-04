@@ -47391,7 +47391,10 @@ type SendPolicy struct {
 	Allowed bool        `json:"allowed"`
 	Mode    OptSendMode `json:"mode"`
 	// Hết hạn cửa sổ gửi hiện tại.
-	Until     OptDateTime       `json:"until"`
+	Until OptDateTime `json:"until"`
+	// Mốc hết miễn phí khi kênh tính phí phần sau của cửa sổ (Zalo OA, 48 giờ sau
+	// tương tác cuối của khách); không có khi kênh không tính phí hay đã qua mốc.
+	FreeUntil OptDateTime       `json:"freeUntil"`
 	Remaining OptInt32          `json:"remaining"`
 	Reason    OptSendDenyReason `json:"reason"`
 }
@@ -47409,6 +47412,11 @@ func (s *SendPolicy) GetMode() OptSendMode {
 // GetUntil returns the value of Until.
 func (s *SendPolicy) GetUntil() OptDateTime {
 	return s.Until
+}
+
+// GetFreeUntil returns the value of FreeUntil.
+func (s *SendPolicy) GetFreeUntil() OptDateTime {
+	return s.FreeUntil
 }
 
 // GetRemaining returns the value of Remaining.
@@ -47434,6 +47442,11 @@ func (s *SendPolicy) SetMode(val OptSendMode) {
 // SetUntil sets the value of Until.
 func (s *SendPolicy) SetUntil(val OptDateTime) {
 	s.Until = val
+}
+
+// SetFreeUntil sets the value of FreeUntil.
+func (s *SendPolicy) SetFreeUntil(val OptDateTime) {
+	s.FreeUntil = val
 }
 
 // SetRemaining sets the value of Remaining.
