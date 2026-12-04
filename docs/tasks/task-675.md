@@ -176,14 +176,22 @@ không push). Trên crm-thu bản này chạy dưới dạng image `crm:thu` (89
   - Đã đo: `GET v2.0/oa/listrecentchat` (offset 0, count 5) bằng token OA đã lưu (giải mã được, Zalo nhận yêu cầu) trả
     `HTTP 200, mã -501: Personal information is limited due to IP address not inside Vietnam` (~17:24Z; chương trình
     chẩn đoán tạm chỉ đọc, môi trường của worker, chỉ in lỗi; đã xóa chương trình và tệp env tạm).
-  - Chưa thử: webhook có giao tin thật của khách (`user_send_*`) tới máy chủ ngoài Việt Nam hay không (chưa có ai nhắn
-    thật vào OA tính tới lúc ghi).
+  - Đã đo: webhook giao tin thật tới máy chủ Singapore. 04/12 17:26:15Z chủ shop nhắn từ một tài khoản Zalo không phải
+    quản trị: 3 POST `ZaloWebhook` có chữ ký (268, 284, 280 byte; `user_send_text` và 2 `user_received_message`), cả
+    3 nhận 200; 3 `webhook.split` xong, 2 `inbound.zalo` xong, không lỗi; tạo 1 hội thoại inbox đang mở (1 chưa đọc),
+    1 khách mới, 1 tin vào (origin customer).
+  - Đã đo: đọc hồ sơ khách (`v3.0/oa/user/detail`) bị từ chối: lệnh `command.fb.fetch_profile` của hội thoại này `dead`
+    sau 1 lượt, `rejected: profile_denied`; khách mang tên tạm "Khách Zalo …", không ảnh. Mã lỗi Zalo không được lưu
+    (chỉ nhãn profile_denied), nên nguyên nhân IP là khả năng cao nhưng chưa xác nhận.
   - Đoán, chưa xác nhận: 7 sự kiện không giữ bật được (xem trên) có liên quan tới IP.
   - Thông báo chính thức của Zalo (developers.zalo.me, bài post-7594) chỉ nói các trường thông tin người dùng "có thể bị
     ảnh hưởng" khi gọi từ IP ngoài Việt Nam.
   - Gửi tin (`v3.0/oa/message/cs`) chưa thử: thử là gửi tin thật cho khách.
-  - Hướng xử lý nếu thử thật cho thấy bị chặn (chờ chủ shop quyết, có chi phí, đổi nơi đặt CRM): trạm chuyển tiếp có IP
+  - Hướng xử lý nếu cần tên, ảnh khách (hay nếu gửi tin cũng bị chặn) (chờ chủ shop quyết, có chi phí, đổi nơi đặt CRM): trạm chuyển tiếp có IP
     Việt Nam cho webhook và lời gọi Open API, hoặc đặt máy chủ tại Việt Nam. Chưa làm.
+- Lệnh đọc hồ sơ khách Zalo chạy dưới kind `command.fb.fetch_profile` (`conversation/internal/inbound/profile.go:30`,
+  dùng chung cho mọi kênh): tên gây hiểu nhầm trong log, cảnh báo (`dead:command.fb.fetch_profile` cho tin Zalo). Đổi
+  tên phải tính tới lệnh đang chờ mang tên cũ; task riêng.
 
 ## Reviewer
 
