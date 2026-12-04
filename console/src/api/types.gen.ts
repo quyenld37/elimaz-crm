@@ -6044,6 +6044,19 @@ export type SetChannelHumanAgentRequest = {
     expectedVersion: number;
 };
 
+export type ZaloOAuthStart = {
+    authorizeUrl: string;
+};
+
+export type ConnectZaloOaRequest = {
+    code: string;
+    state: string;
+    /**
+     * Mã OA Zalo gửi kèm khi quay về (oa_id); có thì phải khớp OA của token
+     */
+    oaId?: string;
+};
+
 export type FacebookOAuthStart = {
     authorizeUrl: string;
 };
@@ -17729,6 +17742,68 @@ export type ConnectFacebookPageResponses = {
 };
 
 export type ConnectFacebookPageResponse = ConnectFacebookPageResponses[keyof ConnectFacebookPageResponses];
+
+export type StartZaloOAuthData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/channels/zalo/oauth/start';
+};
+
+export type StartZaloOAuthErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type StartZaloOAuthError = StartZaloOAuthErrors[keyof StartZaloOAuthErrors];
+
+export type StartZaloOAuthResponses = {
+    /**
+     * startZaloOAuth
+     */
+    200: ZaloOAuthStart;
+};
+
+export type StartZaloOAuthResponse = StartZaloOAuthResponses[keyof StartZaloOAuthResponses];
+
+export type ConnectZaloOaData = {
+    body: ConnectZaloOaRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/channels/zalo/oauth/connect';
+};
+
+export type ConnectZaloOaErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ConnectZaloOaError = ConnectZaloOaErrors[keyof ConnectZaloOaErrors];
+
+export type ConnectZaloOaResponses = {
+    /**
+     * connectZaloOA
+     */
+    200: ChannelAccount;
+};
+
+export type ConnectZaloOaResponse = ConnectZaloOaResponses[keyof ConnectZaloOaResponses];
 
 export type DisconnectChannelData = {
     body?: never;

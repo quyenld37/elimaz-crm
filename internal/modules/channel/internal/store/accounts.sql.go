@@ -15,7 +15,8 @@ import (
 
 const clearCredentials = `-- name: ClearCredentials :execrows
 UPDATE channel.channel_accounts
-SET credential_enc = NULL, credential_kid = NULL, token_kind = NULL, updated_at = now()
+SET credential_enc = NULL, credential_kid = NULL, token_kind = NULL, refresh_enc = NULL, refresh_kid = NULL,
+    access_expires_at = NULL, refresh_expires_at = NULL, updated_at = now()
 WHERE id = $1
 `
 
@@ -181,6 +182,31 @@ func (q *Queries) GetCredentials(ctx context.Context, id uuid.UUID) (GetCredenti
 	return i, err
 }
 
+const getRefreshToken = `-- name: GetRefreshToken :one
+SELECT tenant_id, refresh_enc, refresh_kid, access_expires_at
+FROM channel.channel_accounts
+WHERE id = $1
+`
+
+type GetRefreshTokenRow struct {
+	TenantID        uuid.UUID
+	RefreshEnc      []byte
+	RefreshKid      pgtype.Text
+	AccessExpiresAt *time.Time
+}
+
+func (q *Queries) GetRefreshToken(ctx context.Context, id uuid.UUID) (GetRefreshTokenRow, error) {
+	row := q.db.QueryRow(ctx, getRefreshToken, id)
+	var i GetRefreshTokenRow
+	err := row.Scan(
+		&i.TenantID,
+		&i.RefreshEnc,
+		&i.RefreshKid,
+		&i.AccessExpiresAt,
+	)
+	return i, err
+}
+
 const listAccounts = `-- name: ListAccounts :many
 SELECT id, tenant_id, seller_id, channel, external_id, name, token_kind, status, status_reason, send_mode,
     human_agent_enabled, subscribed_fields, token_checked_at, last_webhook_at, last_feed_at, blocked_until, version, live_since,
@@ -247,6 +273,47 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]L
 			&i.Version,
 			&i.LiveSince,
 			&i.PictureUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTokenRefreshDue = `-- name: ListTokenRefreshDue :many
+SELECT id, tenant_id, channel, access_expires_at::timestamptz AS access_expires_at
+FROM channel.channel_accounts
+WHERE access_expires_at IS NOT NULL AND access_expires_at < $1 AND refresh_enc IS NOT NULL
+  AND status <> 'disconnected'
+ORDER BY id
+`
+
+type ListTokenRefreshDueRow struct {
+	ID              uuid.UUID
+	TenantID        uuid.UUID
+	Channel         string
+	AccessExpiresAt time.Time
+}
+
+// Tài khoản chưa ngắt của shop có access token hết hạn trước @before (lịch channel.token_refresh, Task 673).
+func (q *Queries) ListTokenRefreshDue(ctx context.Context, before *time.Time) ([]ListTokenRefreshDueRow, error) {
+	rows, err := q.db.Query(ctx, listTokenRefreshDue, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTokenRefreshDueRow{}
+	for rows.Next() {
+		var i ListTokenRefreshDueRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Channel,
+			&i.AccessExpiresAt,
 		); err != nil {
 			return nil, err
 		}
@@ -455,6 +522,36 @@ func (q *Queries) SetHumanAgent(ctx context.Context, arg SetHumanAgentParams) (i
 	var version int32
 	err := row.Scan(&version)
 	return version, err
+}
+
+const setRefreshToken = `-- name: SetRefreshToken :execrows
+UPDATE channel.channel_accounts
+SET refresh_enc = $1, refresh_kid = $2, access_expires_at = $3,
+    refresh_expires_at = $4, updated_at = now()
+WHERE id = $5
+`
+
+type SetRefreshTokenParams struct {
+	RefreshEnc       []byte
+	RefreshKid       pgtype.Text
+	AccessExpiresAt  *time.Time
+	RefreshExpiresAt *time.Time
+	ID               uuid.UUID
+}
+
+// Refresh token mã hóa và hai mốc hết hạn của OA (Task 673); access token ghi bằng SetCredentials cùng tx.
+func (q *Queries) SetRefreshToken(ctx context.Context, arg SetRefreshTokenParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setRefreshToken,
+		arg.RefreshEnc,
+		arg.RefreshKid,
+		arg.AccessExpiresAt,
+		arg.RefreshExpiresAt,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setSendMode = `-- name: SetSendMode :one

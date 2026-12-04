@@ -287,6 +287,15 @@ type Handler interface {
 	//
 	// POST /api/v1/channels/facebook/pages
 	ConnectFacebookPage(ctx context.Context, req *ConnectFacebookPageRequest, params ConnectFacebookPageParams) (ConnectFacebookPageRes, error)
+	// ConnectZaloOA implements connectZaloOA operation.
+	//
+	// State sai, hết hạn, đã dùng hay Zalo từ chối mã → 400 oauth_state_invalid; OA của
+	// token khác oaId Zalo gửi về → 422 page_not_accessible; OA đã nối với shop khác → 409
+	// page_connected_elsewhere; Zalo lỗi tạm → 503 retry_later (chưa lưu gì). Token không bao
+	// giờ có trong câu trả lời.
+	//
+	// POST /api/v1/channels/zalo/oauth/connect
+	ConnectZaloOA(ctx context.Context, req *ConnectZaloOARequest, params ConnectZaloOAParams) (ConnectZaloOARes, error)
 	// CountBalances implements countBalances operation.
 	//
 	// Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số
@@ -2462,6 +2471,13 @@ type Handler interface {
 	//
 	// POST /api/v1/inventory/stocktakes
 	StartStocktake(ctx context.Context, req *StartStocktakeRequest, params StartStocktakeParams) (StartStocktakeRes, error)
+	// StartZaloOAuth implements startZaloOAuth operation.
+	//
+	// Bắt đầu kết nối Zalo OA (OAuth v4 + PKCE, mở trong cùng tab); trả địa chỉ xin
+	// quyền có state hạn 15 phút (Task 673).
+	//
+	// POST /api/v1/channels/zalo/oauth/start
+	StartZaloOAuth(ctx context.Context, params StartZaloOAuthParams) (StartZaloOAuthRes, error)
 	// Stream implements stream operation.
 	//
 	// Báo hiệu thay đổi qua SSE (handler SSE riêng, Task 16).
