@@ -109,11 +109,19 @@
     grid-row: 1 / span 2;
     grid-column: 4;
   }
-  .pres {
-    display: none;
-  }
   .th > :not(.ibtn):not(.th-t) {
     grid-row: 2;
+  }
+  /* Điện thoại: "ai đang xem" xuống dòng riêng dưới dòng phụ, đủ tên (dòng phụ hẹp, cắt chung thì mất tên người xem). */
+  .th-sub {
+    flex-wrap: wrap;
+  }
+  .pres {
+    flex-basis: 100%;
+    max-width: 100%;
+  }
+  .pres::before {
+    content: none;
   }
 }
 .dot {

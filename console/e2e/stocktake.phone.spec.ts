@@ -235,7 +235,9 @@ async function openSession(page: Page, api: FakeApi, lines: [Balance, number][],
   return fake;
 }
 
-const lineOf = (page: Page, sku: string) => page.locator(".line").filter({ has: page.getByText(sku, { exact: true }) });
+// Dòng của một mã: dòng đã đếm / dòng gập (stk-line) hoặc thẻ chênh lệch trên điện thoại (stk-card).
+const lineOf = (page: Page, sku: string) =>
+  page.locator(".stk-line, .stk-card").filter({ has: page.getByText(sku, { exact: true }) });
 
 test.describe("điện thoại 390", () => {
   test.use({ viewport: PHONE, hasTouch: true });
@@ -256,13 +258,13 @@ test.describe("điện thoại 390", () => {
     await expect(page).toHaveURL(new RegExp(`/kho/kiem-kho/${ST_ID}$`));
     expect(fake.writesTo("/stocktakes")).toHaveLength(1);
     expect(fake.writesTo("/stocktakes")[0]?.body).toEqual({ warehouseId: KHO_CHINH });
-    await expect(page.getByText("KK-0007 · Kho chính")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Kho chính · KK-0007", level: 1 })).toBeVisible();
 
     await page.clock.pauseAt(Date.now() + 2000);
     for (let i = 0; i < 7; i++) await scan(page, "2000000000015");
-    const last = page.locator(".last-scan");
+    const last = page.locator(".stk-last");
     await expect(last.getByText("Vừa quét · 2000000000015")).toBeVisible();
-    await expect(last.locator(".count-big")).toHaveText("7");
+    await expect(last.locator(".stk-big")).toHaveText("7");
     await expect(last.getByRole("textbox", { name: "Số đếm" })).toHaveValue("7");
     await expect(last.getByText("Đang lưu…")).toBeVisible();
     await page.clock.runFor(799);
@@ -280,10 +282,10 @@ test.describe("điện thoại 390", () => {
     await noHorizontalScroll(page);
 
     await page.getByRole("button", { name: "Xem chênh lệch" }).tap();
+    // Bản B gom mã khớp sổ vào một dòng gập: mở ra thì thấy mã, tồn và số đang giao.
+    await page.getByText("1 mã khớp sổ · Không chỉnh").tap();
     const row = lineOf(page, "DAM0123-DEN-S");
-    await expect(row.getByText("Không chỉnh")).toBeVisible();
     await expect(row.getByText("Tồn 10, đang giao 3")).toBeVisible();
-    await expect(row.locator(".diff > span")).toHaveText(["Trên kệ theo sổ7", "Đếm7", "Chênh0"]);
     await expect(page.getByText("sẽ thiếu so với hàng đã giữ")).toHaveCount(0);
   });
 
@@ -302,17 +304,26 @@ test.describe("điện thoại 390", () => {
     await expect(lineOf(page, "SET0012-XAM-M").getByText("Set vest blazer và chân váy chữ A · Xám · M")).toBeVisible();
     await scan(page, "2000000000213");
     await scan(page, "QU0789-DEN-M");
-    await expect(page.locator(".last-scan .count-big")).toHaveText("2");
+    await expect(page.locator(".stk-last .stk-big")).toHaveText("2");
     await shot(page, "b-390");
 
     await page.getByRole("button", { name: "Xem chênh lệch" }).tap();
     await expect.poll(() => fake.writesTo(`/lines/${QU.variantId}`).length).toBe(1);
     const qu = lineOf(page, "QU0789-DEN-M");
     await expect(qu.getByText("Thiếu so với phần giữ")).toBeVisible();
-    await expect(qu.locator(".diff > span")).toHaveText(["Trên kệ theo sổ5", "Đếm2", "Chênh−3"]);
+    await expect(qu.locator(".stk-nums > div")).toHaveText([
+      "Tồn5",
+      "Đang giao0",
+      "Trên kệ theo sổ5",
+      "Đếm2",
+      "Chênh−3",
+    ]);
     await expect(lineOf(page, "SET0012-XAM-M").getByText("Thừa")).toBeVisible();
-    await expect(lineOf(page, "VAY0101-BE-M, AO0456-TRANG-S").getByText("2 mã khớp sổ")).toBeVisible();
-    const box = page.locator(".box-soft");
+    // Mã khớp sổ (DAM đang giao 3, VAY, AO) gom vào một dòng gập; mở ra thấy từng mã.
+    await page.getByText("3 mã khớp sổ · Không chỉnh").tap();
+    await expect(lineOf(page, "VAY0101-BE-M")).toBeVisible();
+    await expect(lineOf(page, "AO0456-TRANG-S")).toBeVisible();
+    const box = page.locator(".ui-notice-warn");
     await expect(box).toContainText("1 mã sẽ thiếu so với hàng đã giữ cho đơn.");
     await expect(box).toContainText("QU0789-DEN-M: đang giữ 4, đếm được 2 → có thể bán −2.");
     await noHorizontalScroll(page);
@@ -326,8 +337,8 @@ test.describe("điện thoại 390", () => {
     await dlg.getByRole("button", { name: "Áp dụng", exact: true }).tap();
 
     await expect(page.getByText("Đã áp dụng KK-0007.")).toBeVisible();
-    await expect(page.locator(".box-ok")).toContainText("2 mã đã chỉnh, 3 mã khớp. Áp dụng lúc 16:40 18/11.");
-    const short = page.locator(".box-soft");
+    await expect(page.locator(".ui-notice-ok")).toContainText("2 mã đã chỉnh, 3 mã khớp. Áp dụng lúc 16:40 18/11.");
+    const short = page.locator(".ui-notice-warn");
     await expect(short.getByText("Thiếu so với phần giữ (1)")).toBeVisible();
     await expect(lineOf(page, "QU0789-DEN-M").getByText("−2")).toBeVisible();
     await expect(lineOf(page, "QU0789-DEN-M")).toContainText("Đơn đang giữ: DH0000101 (3), DH0000102 (1)");
@@ -365,14 +376,14 @@ test.describe("điện thoại 390", () => {
   test("mã không có trong danh mục → hộp báo; sửa số bằng ô và nút ±", async ({ page, api }) => {
     const fake = await openSession(page, api, []);
     await scan(page, "2000000009999");
-    await expect(page.locator(".box-err")).toContainText(
+    await expect(page.locator(".ui-notice-err")).toContainText(
       "Không thấy mã 2000000009999. Mã này không có trong danh mục. Kiểm lại tem, hoặc gõ SKU.",
     );
     await scan(page, "SET0012-XAM-M");
-    await expect(page.locator(".box-err")).toHaveCount(0);
-    const last = page.locator(".last-scan");
+    await expect(page.locator(".ui-notice-err")).toHaveCount(0);
+    const last = page.locator(".stk-last");
     await last.getByRole("button", { name: "Thêm 1" }).tap();
-    await expect(last.locator(".count-big")).toHaveText("2");
+    await expect(last.locator(".stk-big")).toHaveText("2");
     await last.getByRole("textbox", { name: "Số đếm" }).fill("11");
     await expect(last.getByText("Đã lưu")).toBeAttached();
     await expect.poll(() => fake.stocktake?.lines.find((l) => l.variantId === SET.variantId)?.counted).toBe(11);
@@ -392,18 +403,17 @@ test.describe("điện thoại 390", () => {
     await fake.install(api);
     await page.goto("/kho/kiem-kho");
     await page.getByRole("button", { name: "Bắt đầu kiểm Kho chính" }).tap();
-    await expect(page.locator(".box-info")).toContainText(
-      "Kho chính đang có phiên kiểm chưa xong. Mọi người cùng đếm vào một phiên: nhờ người mở gửi đường dẫn phiên.",
-    );
+    const busy = page.locator(".ui-notice-info");
+    await expect(busy).toContainText("Kho chính đang có phiên kiểm chưa xong.");
+    await expect(busy).toContainText("Mọi người cùng đếm vào một phiên: nhờ người mở gửi đường dẫn phiên.");
 
     fake.openElsewhere = false;
     await page.getByRole("button", { name: "Bắt đầu kiểm Kho chính" }).tap();
     await expect(page).toHaveURL(new RegExp(`/kho/kiem-kho/${ST_ID}$`));
     await page.goto("/kho/kiem-kho");
-    const info = page.locator(".box-info");
-    await expect(info).toContainText(
-      "Kho chính đang có phiên KK-0007 mở lúc 15:30 18/11. Mọi người cùng đếm vào một phiên.",
-    );
+    const info = page.locator(".ui-notice-info");
+    await expect(info).toContainText("Kho chính đang có phiên KK-0007");
+    await expect(info).toContainText("mở lúc 15:30 18/11. Mọi người cùng đếm vào một phiên.");
     await shot(page, "a2-390");
     await info.getByRole("button", { name: "Vào phiên KK-0007" }).tap();
     await expect(page).toHaveURL(new RegExp(`/kho/kiem-kho/${ST_ID}$`));
@@ -411,7 +421,9 @@ test.describe("điện thoại 390", () => {
 
   test("Hủy phiên: xác nhận rồi hủy, gửi version; phiên đã hủy không đếm được nữa", async ({ page, api }) => {
     const fake = await openSession(page, api, [[SET, 11]]);
-    await page.getByRole("button", { name: "Hủy phiên" }).tap();
+    // Bản B: trên điện thoại "Hủy phiên…" nằm trong menu "Thao tác khác".
+    await page.getByRole("button", { name: "Thao tác khác" }).tap();
+    await page.getByRole("menuitem", { name: "Hủy phiên…" }).tap();
     const dlg = page.getByRole("dialog", { name: "Hủy phiên KK-0007?" });
     await dlg.getByRole("button", { name: "Hủy phiên" }).tap();
     await expect(page.getByText("Phiên KK-0007 đã hủy. Tồn không đổi.")).toBeVisible();
@@ -431,8 +443,8 @@ test.describe("điện thoại hẹp 360", () => {
       [VAY, 9],
     ]);
     for (let i = 0; i < 7; i++) await scan(page, "2000000000015");
-    await expect(page.locator(".last-scan .count-big")).toHaveText("7");
-    await expect(page.locator(".last-scan").getByText(LONG_NAME)).toBeVisible();
+    await expect(page.locator(".stk-last .stk-big")).toHaveText("7");
+    await expect(page.locator(".stk-last").getByText(LONG_NAME)).toBeVisible();
     await noHorizontalScroll(page);
     await shot(page, "b-360");
     await page.getByRole("button", { name: "Xem chênh lệch" }).tap();
@@ -445,13 +457,19 @@ test.describe("điện thoại hẹp 360", () => {
 test.describe("máy tính 1512", () => {
   test.use({ viewport: DESKTOP });
 
-  test("cùng màn trong cột hẹp; mục Kiểm kho trên menu nhóm Kho", async ({ page, api }) => {
+  test("hai cột trên máy tính; mục Kiểm kho trên menu nhóm Kho", async ({ page, api }) => {
     await openSession(page, api, [[SET, 11]]);
     const link = page.locator("aside.side").getByRole("link", { name: "Kiểm kho" });
     await expect(link).toHaveAttribute("aria-current", "page");
     await scan(page, "2000000000015");
-    await expect(page.locator(".last-scan .count-big")).toHaveText("1");
-    expect((await page.locator(".phone-col").boundingBox())?.width ?? 0).toBeLessThanOrEqual(640);
+    await expect(page.locator(".stk-last .stk-big")).toHaveText("1");
+    // Bản B: trên máy tính phiên kiểm rộng hai cột (ô quét bên trái, danh sách đã đếm bên phải), không cuộn ngang.
+    const [left, right] = await page
+      .locator(".stk-grid > *")
+      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+    expect(right?.left ?? 0).toBeGreaterThanOrEqual(left?.right ?? Infinity);
+    expect(Math.abs((right?.top ?? 0) - (left?.top ?? 1e6))).toBeLessThan(4);
+    await noHorizontalScroll(page);
     await shot(page, "b-1512");
     await page.getByRole("button", { name: "Xem chênh lệch" }).click();
     await page.getByRole("button", { name: "Áp dụng…" }).click();

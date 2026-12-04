@@ -171,6 +171,13 @@ export function ProductList() {
   );
   // Ô tìm tự chờ 300 ms (SearchField). Bỏ lọc từ chỗ khác thì dựng lại ô để chữ gõ theo URL.
   const [searchKey, setSearchKey] = useState(0);
+  // Địa chỉ đổi sau lượt bấm (router cập nhật chậm một nhịp): dựng lại ô tìm khi chữ tìm đã rỗng trên URL, không phải lúc
+  // bấm, nếu không ô dựng lại vẫn mang chữ cũ.
+  const [clearing, setClearing] = useState(false);
+  if (clearing && filters.q === "") {
+    setClearing(false);
+    setSearchKey((k) => k + 1);
+  }
 
   const query = listQuery(filters);
   const counts = useQuery({
@@ -234,7 +241,7 @@ export function ProductList() {
       : [];
 
   const clearFilters = () => {
-    setSearchKey((k) => k + 1);
+    setClearing(true);
     setFilters({ q: "", quick: "", categoryId: "", tagId: "", warehouseId: filters.warehouseId });
   };
   const chips = [

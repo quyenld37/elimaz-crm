@@ -115,14 +115,14 @@ forEachViewport(() => {
     await expect(apiBox).toContainText("Nhịp sống 4 giây trước");
     await expect(page.getByRole("group", { name: "ingest", exact: true })).toContainText("Đang chạy");
     // Thứ tự ô như mockup: api, worker, ingest.
-    await expect(page.locator(".kpi[aria-label]")).toHaveText([/^api/, /^worker/, /^ingest/]);
+    await expect(page.locator('.hk-tile[role="group"][aria-label]')).toHaveText([/^api/, /^worker/, /^ingest/]);
 
     await expect(page.getByRole("group", { name: "Việc chờ lâu nhất" })).toContainText("45 giây");
     await expect(page.getByRole("group", { name: "Đang chờ" })).toContainText("12");
-    const dead = page.getByRole("group", { name: "Hỏng (đã thử hết lần)" });
+    const dead = page.getByRole("link", { name: "Hỏng (đã thử hết lần): mở Việc nền" });
     await expect(dead).toHaveClass(/is-bad/);
     await expect(dead).toContainText("Cần người xem");
-    const doubt = page.getByRole("group", { name: "Không chắc đã gửi" });
+    const doubt = page.getByRole("link", { name: "Không chắc đã gửi: mở Việc nền" });
     // Task 663 (DESIGN.md): "không chắc đã gửi" là việc nên xem (vàng), không phải gấp.
     await expect(doubt).toHaveClass(/is-warn/);
     await expect(doubt).toContainText("Cần tra ở bên nhận");
@@ -164,7 +164,9 @@ forEachViewport(() => {
       await expect(box).toContainText("Đang chạy");
       await expect(box).not.toHaveClass(/is-bad/);
     }
-    await expect(page.getByRole("group", { name: "Hỏng / Không chắc đã gửi" })).toContainText("0 / 0");
+    // Bản B: hai ô riêng, mỗi ô là liên kết mở Việc nền.
+    await expect(page.getByRole("link", { name: "Hỏng: mở Việc nền" })).toContainText("0");
+    await expect(page.getByRole("link", { name: "Không chắc đã gửi: mở Việc nền" })).toContainText("0");
     const backup = page.getByRole("group", { name: "Sao lưu đầy đủ gần nhất" });
     await expect(backup).toContainText("—");
     await expect(backup).toContainText("Chưa có bản nào");
@@ -186,13 +188,16 @@ forEachViewport(() => {
   });
 });
 
-test("có quyền: mục Sức khỏe hệ thống trong nhóm Hệ thống của menu", async ({ page, api }) => {
+test("có quyền: mục Sức khỏe hệ thống trong nhóm Hệ thống của mục lục Cài đặt", async ({ page, api }) => {
   await page.setViewportSize({ width: 1512, height: 767 });
   await healthApi(api, STATE_B);
   await page.goto("/suc-khoe");
-  const nav = page.getByRole("navigation", { name: "Menu chính" });
-  await expect(nav.getByText("Hệ thống", { exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Sức khỏe hệ thống" })).toHaveAttribute("aria-current", "page");
+  // Bản B: menu chính chỉ có mục Cài đặt; các màn hệ thống nằm trong mục lục Cài đặt, nhóm Hệ thống.
+  await expect(
+    page.getByRole("navigation", { name: "Menu chính" }).getByRole("link", { name: "Cài đặt" }),
+  ).toHaveAttribute("aria-current", "page");
+  const group = page.getByRole("navigation", { name: "Mục lục cài đặt" }).getByRole("group", { name: "Hệ thống" });
+  await expect(group.getByRole("link", { name: "Sức khỏe hệ thống" })).toHaveAttribute("aria-current", "page");
 });
 
 test("tự tải lại mỗi 20 giây và khi bấm Tải lại ngay; worker chạy lại thì ô hết đỏ", async ({ page, api }) => {
@@ -218,7 +223,7 @@ test("API lỗi: hiện hộp lỗi, giữ số đã có", async ({ page, api })
   const fake = await openStateA(page, api);
   fake.status = 403;
   await page.getByRole("button", { name: "Tải lại ngay" }).click();
-  await expect(page.locator(".box-err", { hasText: "Không tải lại được" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Không tải lại được" })).toBeVisible();
   await expect(page.getByRole("group", { name: "worker", exact: true })).toContainText("Ngừng 3 phút");
 });
 
@@ -227,6 +232,6 @@ test("API lỗi ngay lần đầu: hộp lỗi, không có số", async ({ page,
   const fake = await healthApi(api, STATE_A);
   fake.status = 403;
   await page.goto("/suc-khoe");
-  await expect(page.locator(".box-err")).toBeVisible();
+  await expect(page.getByRole("alert")).toBeVisible();
   await expect(page.getByRole("group", { name: "worker", exact: true })).toHaveCount(0);
 });

@@ -304,15 +304,26 @@
 .p-img-toast {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  /* Trên thanh Lưu dính đáy (z-index 11, cao khoảng 56px): xóa ảnh làm mẫu có thay đổi nên thanh Lưu luôn hiện, thông báo
+     nằm dưới nó thì nút Hoàn tác bị che. */
+  bottom: 72px;
   transform: translateX(-50%);
   width: calc(100% - 32px);
-  z-index: 6;
+  z-index: 12;
+  /* Một hàng: chữ (tối đa hai dòng) bên trái, nút Hoàn tác bên phải — không xếp nút xuống hàng riêng trên điện thoại. */
+  flex-wrap: nowrap;
+}
+.p-img-toast .grow {
+  min-width: 0;
+}
+.p-img-toast > .ui-btn {
+  flex: none;
+  max-width: none;
 }
 @media (max-width: 999px) {
-  /* Trên thanh Lưu dính đáy. */
+  /* Thêm thanh 5 mục dưới đáy (56px). */
   .p-img-toast {
-    bottom: 80px;
+    bottom: calc(128px + env(safe-area-inset-bottom, 0px));
   }
 }
 @media (max-width: 759px) {

@@ -8,12 +8,13 @@ import type {
   Grant,
   Product,
   ProductClassification,
+  ProductCounts,
   ProductListItem,
   ProductPage,
   Tag,
   Warehouse,
 } from "../src/api";
-import { expect, forEachViewport, test, type FakeApi } from "./fixtures";
+import { expect, forEachViewport, OWNER_GRANTS, test, type FakeApi } from "./fixtures";
 
 const KHO = "0195f3b2-0000-7000-8000-00000000a001";
 const VAY = "0195f3b2-0000-7000-8000-00000000c001";
@@ -22,6 +23,9 @@ const HANG_MOI = "0195f3b2-0000-7000-8000-00000000d001";
 const NAME_80 = "Đầm suông công sở cổ vuông tay lỡ phối nút ngọc trai dáng dài qua gối màu be sữa";
 
 const KHO_CHINH: Warehouse = { id: KHO, code: "MAIN", name: "Kho chính", status: "active" };
+
+/** Người được thêm và nhập mẫu: nút "Thêm mẫu", "Nhập Excel" chỉ hiện khi có catalog.manage. */
+const GRANTS_MANAGE: Grant[] = [...OWNER_GRANTS, { permission: "catalog.manage", scope: { type: "all", id: "" } }];
 
 const GRANTS_WITH_WAREHOUSE: Grant[] = [
   ...["realtime.subscribe", "catalog.read"].map((permission) => ({
@@ -140,6 +144,19 @@ async function serveProducts(
   await api.on("**/api/v1/catalog/tags", (r) =>
     r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(TAGS) }),
   );
+  // Bản B: nhãn lọc nhanh có số (countProducts) và ô Trạng thái đếm mục Đã xóa (listDeletedProducts).
+  await api.on("**/api/v1/catalog/products/counts*", (r) =>
+    r.fulfill({
+      json: {
+        total: all.length,
+        draft: 0,
+        active: all.length,
+        discontinued: 0,
+        missingImage: 0,
+      } satisfies ProductCounts,
+    }),
+  );
+  await api.on("**/api/v1/catalog/deleted-products", (r) => r.fulfill({ json: [] }));
   await api.on("**/e2e-anh/*", (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: COVER_SVG }));
   await api.on("**/api/v1/inventory/warehouses", (r) =>
     r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(warehouses) }),
@@ -156,10 +173,10 @@ const dataRows = (page: import("@playwright/test").Page) => page.locator("tbody 
 
 forEachViewport((vp) => {
   test("0 mẫu → Chưa có mẫu nào, nút Nhập Excel và Thêm mẫu; ảnh chụp trạng thái D", async ({ page, api }, info) => {
-    await api.live();
+    await api.live({ grants: GRANTS_MANAGE });
     await serveProducts(api, []);
     await page.goto("/san-pham");
-    const empty = page.locator(".empty");
+    const empty = page.locator(".ui-state");
     await expect(empty.getByRole("heading", { name: "Chưa có mẫu nào" })).toBeVisible();
     await expect(empty.getByRole("link", { name: "Thêm mẫu" })).toBeVisible();
     await expect(empty.getByRole("link", { name: "Nhập Excel" })).toBeVisible();
@@ -168,7 +185,7 @@ forEachViewport((vp) => {
     await page.screenshot({ path: info.outputPath(`trang-thai-d-${String(vp.width)}.png`), fullPage: true });
   });
 
-  test("1 mẫu → một dòng, Hết danh sách, bấm dòng sang trang sửa mẫu", async ({ page, api }) => {
+  test("1 mẫu → một dòng, Đã xem hết 1 mẫu, bấm dòng sang trang sửa mẫu", async ({ page, api }) => {
     await api.live();
     await serveProducts(api, [
       product(1, { code: "DAM0001", name: "Đầm bút chì cổ tim", minPrice: 390000, maxPrice: 390000 }),
@@ -177,7 +194,7 @@ forEachViewport((vp) => {
     await expect(page.getByText("DAM0001")).toBeVisible();
     await expect(dataRows(page)).toHaveCount(1);
     await expect(page.getByText("390.000 ₫")).toBeVisible();
-    await expect(page.getByText("Hết danh sách.")).toBeVisible();
+    await expect(page.getByText("Đã xem hết 1 mẫu")).toBeVisible();
     await noHorizontalScroll(page);
     // Trang sửa mẫu (Task 324) đọc mẫu, phân loại, thuộc tính.
     const id = "0195f3b2-0000-7000-8000-000000010001";
@@ -208,35 +225,24 @@ forEachViewport((vp) => {
     await expect(page.getByRole("heading", { name: "Đầm bút chì cổ tim" })).toBeVisible();
   });
 
-  test("200 mẫu: cuộn tải tiếp theo con trỏ tới hết, chỉ dựng phần đang thấy", async ({ page, api }) => {
+  test("200 mẫu: Tải thêm 50 theo con trỏ tới hết, mẫu đầu và mẫu cuối đều có", async ({ page, api }) => {
     await api.live();
     const all = Array.from({ length: 200 }, (_, i) => product(i + 1));
     const seen = await serveProducts(api, all);
     await page.goto("/san-pham");
-    await expect(page.getByText("Đang hiện 50 mẫu đầu. Cuộn xuống để tải tiếp.")).toBeVisible();
-    // Cuộn tới cuối nhiều lần: mỗi lần chạm cuối tải thêm 50 mẫu, tới khi hết.
-    await expect(async () => {
-      await page.evaluate(() => {
-        window.scrollTo(0, document.documentElement.scrollHeight);
-      });
-      await expect(page.getByText("Hết danh sách.")).toBeVisible({ timeout: 500 });
-    }).toPass({ timeout: 15_000 });
-    // Trang cuối vừa nối thêm vào dưới: cuộn xuống đáy lần nữa thì thấy mẫu cuối.
-    await expect(async () => {
-      await page.evaluate(() => {
-        window.scrollTo(0, document.documentElement.scrollHeight);
-      });
-      await expect(page.getByText("DAM0200")).toBeVisible({ timeout: 500 });
-    }).toPass({ timeout: 10_000 });
+    // Bản B bỏ cuộn ảo: trang theo con trỏ 50 mẫu, nút "Tải thêm 50" ở chân bảng.
+    await expect(page.getByText("Đang xem 50 mẫu, còn nữa")).toBeVisible();
+    await expect(dataRows(page)).toHaveCount(50);
+    for (const n of [100, 150, 200]) {
+      await page.getByRole("button", { name: "Tải thêm 50" }).click();
+      await expect(dataRows(page)).toHaveCount(n);
+    }
+    await expect(page.getByText("Đã xem hết 200 mẫu")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Tải thêm/ })).toHaveCount(0);
     expect(seen.map((s) => s.get("cursor"))).toEqual([null, "50", "100", "150"]);
     expect(seen.every((s) => s.get("limit") === "50")).toBe(true);
-    // Danh sách ảo: 200 mẫu đã tải nhưng chỉ vài chục dòng nằm trong DOM.
-    expect(await dataRows(page).count()).toBeLessThan(60);
-    await expect(page.getByText("DAM0001")).toHaveCount(0);
-    await page.evaluate(() => {
-      window.scrollTo(0, 0);
-    });
     await expect(page.getByText("DAM0001")).toBeVisible();
+    await expect(page.getByText("DAM0200")).toBeAttached();
     await noHorizontalScroll(page);
   });
 
@@ -250,7 +256,7 @@ forEachViewport((vp) => {
       undefined,
       [KHO_CHINH],
     );
-    await page.goto("/san-pham?status=active");
+    await page.goto("/san-pham?loc=dang-ban");
     const name = page.getByText(NAME_80);
     await expect(name).toBeVisible();
     const box = await name.boundingBox();
@@ -259,30 +265,34 @@ forEachViewport((vp) => {
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(vp.width);
     // Cột có thể bán: âm đỏ kèm câu thiếu, 0 kèm Hết hàng; ảnh mất có ghi chú.
     await expect(page.getByText("Thiếu 2 so với phần giữ")).toBeVisible();
-    await expect(page.getByText("Hết hàng", { exact: true })).toBeVisible();
-    await expect(page.getByText("Ảnh bị mất")).toBeVisible();
-    await expect(page.getByText("Trạng thái: Đang bán")).toBeVisible();
+    await expect(page.getByRole("table", { name: "Sản phẩm" }).getByText("Hết hàng", { exact: true })).toBeVisible();
+    await expect(page.getByText("Mất ảnh")).toBeVisible();
+    await expect(page.getByRole("tab", { name: /^Đang bán/ })).toHaveAttribute("aria-selected", "true");
     await noHorizontalScroll(page);
     await page.screenshot({ path: info.outputPath(`trang-thai-a-${String(vp.width)}.png`), fullPage: false });
   });
 
-  test("lọc, tìm không thấy → câu của trạng thái E; Xóa bộ lọc về danh sách", async ({ page, api }) => {
+  test("lọc, tìm không thấy → câu của trạng thái E; Bỏ mọi bộ lọc về danh sách", async ({ page, api }) => {
     await api.live();
     const seen = await serveProducts(api, [product(1)], (sp) => sp.get("q") === null);
     await page.goto("/san-pham");
     await expect(page.getByText("DAM0001")).toBeVisible();
-    await page.getByRole("combobox", { name: "Trạng thái" }).selectOption("active");
+    // Bản B: "Đang bán" là nhãn lọc nhanh (tab); trên điện thoại các ô chọn nằm sau nút "Bộ lọc".
+    await page.getByRole("tab", { name: /^Đang bán/ }).click();
+    // Chờ màn vẽ lại với nhãn đã chọn rồi mới chọn tiếp: bộ lọc kế tiếp dựng từ bộ lọc đang hiện.
+    await expect(page.getByRole("tab", { name: /^Đang bán/ })).toHaveAttribute("aria-selected", "true");
+    if (vp.width < 600) await page.getByRole("button", { name: "Bộ lọc" }).click();
     await page.getByRole("combobox", { name: "Danh mục" }).selectOption(VAY);
     await page.getByRole("searchbox", { name: "Tìm sản phẩm" }).fill("đầm nhung");
-    const empty = page.locator(".empty");
-    await expect(empty.getByRole("heading", { name: 'Không có mẫu khớp "đầm nhung"' })).toBeVisible();
-    await expect(empty.getByText("Đang lọc: Trạng thái Đang bán, danh mục Váy.")).toBeVisible();
+    const empty = page.locator(".ui-state");
+    await expect(empty.getByRole("heading", { name: "Không có kết quả nào khớp" })).toBeVisible();
+    await expect(empty.getByText("Đang lọc: Đang bán, danh mục Váy.")).toBeVisible();
     const last = seen.at(-1);
     expect(last?.get("q")).toBe("đầm nhung");
     expect(last?.getAll("status")).toEqual(["active"]);
     expect(last?.get("categoryId")).toBe(VAY);
     await noHorizontalScroll(page);
-    await empty.getByRole("button", { name: "Xóa bộ lọc" }).click();
+    await empty.getByRole("button", { name: "Bỏ mọi bộ lọc" }).click();
     await expect(page.getByText("DAM0001")).toBeVisible();
     await expect(page.getByRole("searchbox", { name: "Tìm sản phẩm" })).toHaveValue("");
     await expect(page).toHaveURL(/\/san-pham$/);

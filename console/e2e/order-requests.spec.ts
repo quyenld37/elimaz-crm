@@ -168,11 +168,22 @@ async function requestApi(api: FakeApi, detail: OrderRequest = DETAIL) {
 const shot = (page: Page, name: string, w: number) =>
   page.screenshot({ path: `test-results/order-requests-${name}-${String(w)}.png`, fullPage: true });
 
+/** Nút chính hoặc mục trong menu "Trạng thái khác" của thẻ xử lý (Điểm 8, ux-0312). */
+async function chooseStatus(page: Page, name: string) {
+  const group = page.getByRole("group", { name: "Chuyển sang trạng thái" });
+  const direct = group.getByRole("button", { name, exact: true });
+  if ((await direct.count()) > 0) return direct.click();
+  await group.getByRole("button", { name: "Trạng thái khác" }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}
+
 forEachViewport((vp) => {
   test("danh sách: đủ trạng thái và loại, còn trang sau, không tràn ngang", async ({ page, api }) => {
     await requestApi(api);
     await page.goto("/don/yeu-cau");
-    await page.getByRole("button", { name: /^Tất cả/ }).click();
+    // Ba trạng thái đã đóng và "Tất cả" gom vào thẻ "Đã đóng ▾".
+    await page.getByRole("tab", { name: /^Đã đóng/ }).click();
+    await page.getByRole("radio", { name: /^Tất cả/ }).click();
     await expect(page.getByRole("link", { name: "YC0000148" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Tải thêm" })).toBeVisible();
     await noHorizontalScroll(page);
@@ -183,7 +194,7 @@ forEachViewport((vp) => {
     await requestApi(api);
     await page.goto(`/don/yeu-cau/${DETAIL.id}`);
     await expect(page.getByText("<script>alert('x')</script>", { exact: false })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Lưu xử lý" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Chuyển sang trạng thái" })).toBeVisible();
     await noHorizontalScroll(page);
     await shot(page, "chi-tiet", vp.width);
   });
@@ -191,7 +202,7 @@ forEachViewport((vp) => {
   test("Đã xác nhận đổi: khung hướng dẫn gửi trả không tràn ngang", async ({ page, api }) => {
     await requestApi(api);
     await page.goto(`/don/yeu-cau/${DETAIL.id}`);
-    await page.getByRole("combobox", { name: "Trạng thái tiếp theo" }).selectOption("confirmed");
+    await chooseStatus(page, "Đã xác nhận đổi…");
     await expect(page.getByRole("textbox", { name: "Mã ghi trên kiện hàng *" })).toBeVisible();
     await noHorizontalScroll(page);
     await shot(page, "xac-nhan-doi", vp.width);
@@ -200,8 +211,7 @@ forEachViewport((vp) => {
   test("hộp Từ chối không tràn ngang", async ({ page, api }) => {
     await requestApi(api);
     await page.goto(`/don/yeu-cau/${DETAIL.id}`);
-    await page.getByRole("combobox", { name: "Trạng thái tiếp theo" }).selectOption("rejected");
-    await page.getByRole("button", { name: "Lưu xử lý" }).click();
+    await chooseStatus(page, "Từ chối…");
     await expect(page.getByRole("dialog", { name: "Từ chối yêu cầu này?" })).toBeVisible();
     await noHorizontalScroll(page);
     await shot(page, "tu-choi", vp.width);

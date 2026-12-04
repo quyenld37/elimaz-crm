@@ -205,6 +205,8 @@ async function composeA(page: Page) {
   await expect(page.getByRole("listbox", { name: "Kết quả tìm khách" })).toContainText("Lê Hà My");
   await cust.press("Enter");
   await expect(page.locator(".picked")).toContainText("Hay hoàn");
+  // Khách có địa chỉ đã lưu: "Giao tới" là ô chọn, chọn "Nhập địa chỉ khác" mới mở các ô nhập.
+  await page.getByRole("combobox", { name: "Địa chỉ giao" }).selectOption({ label: "Nhập địa chỉ khác" });
   await page.getByRole("textbox", { name: "Người nhận *", exact: true }).fill("Nguyễn Văn Tùng");
   await page.getByRole("textbox", { name: "SĐT người nhận *" }).fill("0987 654 321");
   await expect(page.getByText("Có thể là cùng một khách.")).toBeVisible();

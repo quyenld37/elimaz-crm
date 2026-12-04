@@ -134,24 +134,36 @@ async function rolesApi(api: FakeApi, grants: Grant[] = MANAGER_GRANTS): Promise
   return fake;
 }
 
-const permBox = (page: Page, key: string) =>
-  page
+/** Bản B: bộ chọn quyền hiện từng nhóm một (cột trái chọn nhóm); mở nhóm của quyền rồi trả ô của quyền đó. */
+async function permBox(page: Page, key: string) {
+  const group = CATALOG.find((p) => p.key === key)?.group ?? "";
+  await page
+    .getByRole("navigation", { name: "Nhóm quyền" })
+    .getByRole("button", { name: new RegExp(`^${group}`) })
+    .click();
+  return page
     .locator("label.perm")
     .filter({ has: page.locator("code", { hasText: new RegExp(`^${key.replace(".", "\\.")}$`) }) });
+}
 
-forEachViewport(() => {
+forEachViewport((vp) => {
   test("danh sách: loại, số quyền, người giữ, lưu trữ chỉ xem; tên dài không tràn", async ({ page, api }) => {
     await rolesApi(api);
     await page.goto("/vai-tro");
     await expect(page.getByRole("heading", { name: "Vai trò", level: 1 })).toBeVisible();
     const row = (name: string) => page.locator("tbody tr").filter({ hasText: name });
     await expect(row("Chủ")).toContainText("Mẫu · luôn đủ mọi quyền");
-    await expect(row("Chủ").getByRole("link", { name: "Xem Chủ" })).toBeVisible();
+    // Điện thoại ẩn cột nút "Xem/Sửa"; tên vai trò là liên kết căng cả dòng nên vẫn mở được.
+    const open = (name: string, verb: string) =>
+      vp.width >= 1000
+        ? row(name).getByRole("link", { name: `${verb} ${name}` })
+        : row(name).getByRole("link", { name, exact: true });
+    await expect(open("Chủ", "Xem")).toBeVisible();
     await expect(row("Kho phụ")).toContainText("Tự tạo");
-    await expect(row("Kho phụ").getByRole("link", { name: "Sửa Kho phụ" })).toBeVisible();
+    await expect(open("Kho phụ", "Sửa")).toBeVisible();
     await expect(page.locator("tbody tr").filter({ hasText: /^Kho/ }).first()).toContainText("Mẫu đã sửa");
     await expect(row("Thời vụ Tết")).toContainText("Đã lưu trữ");
-    await expect(row("Thời vụ Tết").getByRole("link", { name: "Xem Thời vụ Tết" })).toBeVisible();
+    await expect(open("Thời vụ Tết", "Xem")).toBeVisible();
     await expect(row(LONG_NAME)).toBeVisible();
     await noHorizontalScroll(page);
   });
@@ -161,12 +173,23 @@ forEachViewport(() => {
     await page.goto(`/vai-tro/${rid(1)}`);
     await expect(page.getByText("Chỉ xem")).toBeVisible();
     await expect(page.getByText("Vai trò Chủ luôn có mọi quyền")).toBeVisible();
-    const boxes = page.locator("label.perm input");
-    await expect(boxes).toHaveCount(CATALOG.length);
-    for (const b of await boxes.all()) {
-      await expect(b).toBeChecked();
-      await expect(b).toBeDisabled();
+    // Bản B: mỗi lần chỉ hiện quyền của một nhóm; đi qua từng nhóm, cộng lại phải đủ mọi quyền.
+    const groups = [...new Set(CATALOG.map((p) => p.group))];
+    let seen = 0;
+    for (const g of groups) {
+      await page
+        .getByRole("navigation", { name: "Nhóm quyền" })
+        .getByRole("button", { name: new RegExp(`^${g}`) })
+        .click();
+      const boxes = page.locator("label.perm input");
+      await expect(boxes).toHaveCount(CATALOG.filter((p) => p.group === g).length);
+      for (const b of await boxes.all()) {
+        await expect(b).toBeChecked();
+        await expect(b).toBeDisabled();
+        seen++;
+      }
     }
+    expect(seen).toBe(CATALOG.length);
     await expect(page.getByRole("button", { name: "Lưu" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Lưu trữ vai trò" })).toHaveCount(0);
     expect(fake.writes).toEqual([]);
@@ -181,14 +204,14 @@ forEachViewport(() => {
     await page.goto("/vai-tro");
     await page.getByRole("link", { name: "Tạo vai trò" }).click();
     await expect(page.getByRole("heading", { name: "Tạo vai trò" })).toBeVisible();
-    const files = permBox(page, "platform.files.manage");
+    const files = await permBox(page, "platform.files.manage");
     await expect(files.locator("input")).toBeDisabled();
     await expect(files).toContainText("Bạn không có quyền này nên không cấp được");
-    await expect(permBox(page, "inventory.read")).toContainText("theo kho");
-    await expect(permBox(page, "conversation.read").locator("input")).toBeDisabled();
+    await expect(await permBox(page, "inventory.read")).toContainText("theo kho");
+    await expect((await permBox(page, "conversation.read")).locator("input")).toBeDisabled();
     await page.getByLabel("Tên vai trò *").fill("Kho đêm");
-    await permBox(page, "catalog.read").locator("input").check();
-    await permBox(page, "inventory.read").locator("input").check();
+    await (await permBox(page, "catalog.read")).locator("input").check();
+    await (await permBox(page, "inventory.read")).locator("input").check();
     await expect(page.getByText("Quyền (2 đã chọn)")).toBeVisible();
     await noHorizontalScroll(page);
     await page.getByRole("button", { name: "Lưu", exact: true }).click();
@@ -207,7 +230,7 @@ forEachViewport(() => {
     const fake = await rolesApi(api);
     await page.goto(`/vai-tro/${rid(4)}`);
     await expect(page.getByText("Tự tạo · 1 người đang giữ")).toBeVisible();
-    await permBox(page, "inventory.stocktake").locator("input").uncheck();
+    await (await permBox(page, "inventory.stocktake")).locator("input").uncheck();
     fake.failNext = { status: 409, code: "role_name_taken" };
     await page.getByRole("button", { name: "Lưu", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText("Đã có vai trò cùng tên. Đặt tên khác.");
@@ -215,8 +238,8 @@ forEachViewport(() => {
     await page.getByRole("button", { name: "Lưu", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText("Vai trò vừa được người khác sửa, tải lại.");
     await page.getByRole("button", { name: "Tải lại" }).click();
-    await expect(permBox(page, "inventory.stocktake").locator("input")).toBeChecked();
-    await permBox(page, "inventory.stocktake").locator("input").uncheck();
+    await expect((await permBox(page, "inventory.stocktake")).locator("input")).toBeChecked();
+    await (await permBox(page, "inventory.stocktake")).locator("input").uncheck();
     await page.getByRole("button", { name: "Lưu", exact: true }).click();
     await expect(page).toHaveURL(/\/vai-tro$/);
     const last = fake.writes.at(-1);
@@ -231,10 +254,12 @@ forEachViewport(() => {
     const fake = await rolesApi(api);
     await page.goto(`/vai-tro/${rid(4)}`);
     await page.getByRole("button", { name: "Lưu trữ vai trò" }).click();
-    const box = page.getByRole("alert");
-    await expect(box).toContainText('Không lưu trữ được: còn 1 người đang giữ vai trò "Kho phụ".');
+    // Bản B: câu chặn hiện trong hộp thoại "Không lưu trữ được vai trò này", nút "Mở Nhân viên".
+    const box = page.getByRole("dialog", { name: "Không lưu trữ được vai trò này" });
+    await expect(box).toContainText('Còn 1 người đang giữ vai trò "Kho phụ".');
     await expect(box).toContainText("Lê Văn Minh");
-    await expect(box.getByRole("link", { name: "Mở màn Nhân viên" })).toBeVisible();
+    await expect(box.getByRole("link", { name: "Mở Nhân viên" })).toBeVisible();
+    await box.getByRole("button", { name: "Đóng" }).click();
     expect(fake.writes).toEqual([]);
 
     await page.goto(`/vai-tro/${rid(5)}`);

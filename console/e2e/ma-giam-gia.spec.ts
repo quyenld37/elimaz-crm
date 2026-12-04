@@ -131,7 +131,7 @@ forEachViewport((vp) => {
     await page.goto("/ma-giam-gia");
     await expect(page.getByRole("link", { name: "SN-7KQ2M9XA" })).toBeVisible();
     await expect(page.getByText("Đợt: Sinh nhật tháng 11 (500 mã)")).toBeVisible();
-    await expect(page.getByText("Hết lượt")).toBeVisible();
+    await expect(page.getByText("Hết lượt", { exact: true })).toBeVisible();
     await noHorizontalScroll(page);
     await shot(page, "danh-sach", vp.width);
   });
@@ -139,13 +139,20 @@ forEachViewport((vp) => {
   test("tạo mã và tạo đợt: hộp không tràn ngang", async ({ page, api }) => {
     await couponApi(api);
     await page.goto("/ma-giam-gia");
+    // W2: "Tạo mã" và "Tạo đợt mã" là trang riêng (không còn hộp); "Hủy" ở thanh dưới về danh sách.
     await page.getByRole("button", { name: "Tạo mã" }).click();
-    await expect(page.getByRole("dialog", { name: "Tạo mã" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Tạo mã", level: 1 })).toBeVisible();
     await noHorizontalScroll(page);
     await shot(page, "tao-ma", vp.width);
-    await page.getByRole("button", { name: "Hủy" }).click();
-    await page.getByRole("button", { name: "Tạo đợt mã" }).click();
-    await expect(page.getByRole("dialog", { name: "Tạo đợt mã" })).toBeVisible();
+    await page.getByRole("link", { name: "Hủy" }).click();
+    // Laptop: nút "Tạo đợt mã"; điện thoại: mục trong menu "…".
+    if (vp.width < 760) {
+      await page.getByRole("button", { name: "Thao tác khác với mã giảm giá" }).click();
+      await page.getByRole("menuitem", { name: "Tạo đợt mã" }).click();
+    } else {
+      await page.getByRole("button", { name: "Tạo đợt mã" }).click();
+    }
+    await expect(page.getByRole("heading", { name: "Tạo đợt mã", level: 1 })).toBeVisible();
     await noHorizontalScroll(page);
     await shot(page, "tao-dot", vp.width);
   });
