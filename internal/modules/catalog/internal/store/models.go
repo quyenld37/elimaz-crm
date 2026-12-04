@@ -497,6 +497,10 @@ type ChannelChannelAccount struct {
 	UpdatedAt         time.Time
 	PictureUrl        pgtype.Text
 	LiveSince         pgtype.Timestamptz
+	RefreshEnc        []byte
+	RefreshKid        pgtype.Text
+	AccessExpiresAt   pgtype.Timestamptz
+	RefreshExpiresAt  pgtype.Timestamptz
 }
 
 type ChannelChannelAccountsV struct {

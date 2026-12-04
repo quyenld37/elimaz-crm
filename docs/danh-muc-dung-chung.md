@@ -341,6 +341,8 @@ type ZaloConfig struct {
 
 	OAuthRedirectURL string
 
+	OAuthConsoleURL string
+
 	OpenAPIBaseURL, OAuthBaseURL string
 
 	SiteVerification string

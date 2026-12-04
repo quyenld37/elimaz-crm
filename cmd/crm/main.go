@@ -616,6 +616,8 @@ func ingestHandler(cfg config.Config, d *db.DB, reg *metrics.Registry, logger *s
 	}
 	// Trang xác thực tên miền của Zalo (Task 670): chỉ khi có ZALO_SITE_VERIFICATION.
 	zalo.RegisterSiteVerification(mux, cfg.Zalo.SiteVerification)
+	// Callback Url của OA Zalo (Task 673): chuyển trình duyệt về màn Kênh, chỉ khi có ZALO_OAUTH_CONSOLE_URL.
+	zalo.RegisterOAuthCallback(mux, cfg.Zalo.OAuthConsoleURL)
 	return mux, nil
 }
 

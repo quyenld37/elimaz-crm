@@ -70,6 +70,19 @@ func TestLoad_ZaloChannel(t *testing.T) {
 	}
 	mustFail(t, config.RoleIngest, with(ingestEnv(), "ZALO_APP_ID", "325479237414084437"), "ZALO_OA_SECRET_KEY")
 	mustFail(t, config.RoleWorker, with(workerEnv(), "ZALO_APP_SECRET", "s"), "ZALO_APP_ID", "FIELD_ENC_KEYS")
-	mustFail(t, config.RoleAPI, with(apiEnv(), "ZALO_APP_ID", "abc", "ZALO_APP_SECRET", "s", "FIELD_ENC_KEYS", fieldKeys), "ZALO_APP_ID")
+	mustFail(t, config.RoleAPI, with(apiEnv(), "ZALO_APP_ID", "abc", "ZALO_APP_SECRET", "s", "FIELD_ENC_KEYS", fieldKeys,
+		"ZALO_OAUTH_REDIRECT_URL", "https://hooks.example/hooks/zalo/oauth"), "ZALO_APP_ID")
+	// Task 673: api cần Callback Url; ingest đọc màn Kênh để chuyển trình duyệt về.
+	mustFail(t, config.RoleAPI, with(apiEnv(), "ZALO_APP_ID", "325479237414084437", "ZALO_APP_SECRET", "s", "FIELD_ENC_KEYS", fieldKeys),
+		"ZALO_OAUTH_REDIRECT_URL")
+	cfg, err = config.Load(config.RoleAPI, env(with(apiEnv(), "ZALO_APP_ID", "325479237414084437", "ZALO_APP_SECRET", "s",
+		"FIELD_ENC_KEYS", fieldKeys, "ZALO_OAUTH_REDIRECT_URL", "https://hooks.example/hooks/zalo/oauth")))
+	if err != nil || cfg.Zalo.OAuthRedirectURL != "https://hooks.example/hooks/zalo/oauth" {
+		t.Errorf("api: %+v %v", cfg.Zalo, err)
+	}
+	cfg, err = config.Load(config.RoleIngest, env(with(ingestEnv(), "ZALO_OAUTH_CONSOLE_URL", "https://crm.example/settings/channels")))
+	if err != nil || cfg.Zalo.OAuthConsoleURL != "https://crm.example/settings/channels" || cfg.Zalo.Enabled {
+		t.Errorf("ingest màn Kênh: %+v %v", cfg.Zalo, err)
+	}
 	mustFail(t, config.RoleIngest, with(ingestEnv(), "ZALO_APP_ID", "325479237414084437", "ZALO_OA_SECRET_KEY", "có cách"), "ZALO_OA_SECRET_KEY")
 }

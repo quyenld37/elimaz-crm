@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -47,26 +48,52 @@ func (h *handler) StartFacebookOAuth(ctx context.Context, _ gen.StartFacebookOAu
 	if _, err := channel.AuthorizeURL(h.d.Config.Meta, "x"); err != nil {
 		return nil, err //nolint:wrapcheck // sentinel của channel, đổi sang HTTP ở errors_channel.go
 	}
-	out, err := h.refusableWrite(ctx, http.StatusOK, isChannelRefusal, "bắt đầu đăng nhập Facebook",
+	out, err := h.startOAuth(ctx, "bắt đầu đăng nhập Facebook", func(state string) (string, error) {
+		return channel.AuthorizeURL(h.d.Config.Meta, state)
+	}, func(u url.URL) any { return &gen.FacebookOAuthStart{AuthorizeUrl: u} })
+	if err != nil {
+		return nil, err
+	}
+	return out.(*gen.FacebookOAuthStart), nil //nolint:forcetypeassert // body trên trả *gen.FacebookOAuthStart
+}
+
+// startOAuth tạo phiên đăng nhập (state hạn 15 phút, gắn người gọi) trong một lần ghi có thể bị từ chối; địa chỉ do
+// authorize dựng từ state, câu trả lời do body dựng từ địa chỉ (lần ghi chống trùng lưu đúng câu trả lời này).
+func (h *handler) startOAuth(ctx context.Context, what string, authorize func(state string) (string, error),
+	body func(url.URL) any,
+) (any, error) {
+	out, err := h.refusableWrite(ctx, http.StatusOK, isChannelRefusal, what,
 		func(tx pgx.Tx, u identity.AuthUser) (any, error) {
 			state, err := channel.StartOAuth(ctx, tx, u.UserID, h.now())
 			if err != nil {
 				return nil, err //nolint:wrapcheck // channel đã bọc
 			}
-			raw, err := channel.AuthorizeURL(h.d.Config.Meta, state)
+			raw, err := authorize(state)
 			if err != nil {
-				return nil, err //nolint:wrapcheck // sentinel của channel
+				return nil, err
 			}
 			u2, err := url.Parse(raw)
 			if err != nil {
 				return nil, fmt.Errorf("đọc địa chỉ đăng nhập: %w", err)
 			}
-			return &gen.FacebookOAuthStart{AuthorizeUrl: *u2}, nil
+			return body(*u2), nil
 		})
 	if err != nil {
 		return nil, err
 	}
-	return out.(*gen.FacebookOAuthStart), nil //nolint:forcetypeassert // fn trên trả *gen.FacebookOAuthStart
+	return out, nil
+}
+
+// oauthStartID kiểm state lúc now (cùng người gọi, còn hạn, chưa dùng) và trả id dòng start của nó.
+func (h *handler) oauthStartID(ctx context.Context, state string, now time.Time, what string) (uuid.UUID, error) {
+	var startID uuid.UUID
+	if err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) (err error) {
+		startID, err = channel.CheckOAuthState(ctx, tx, u.UserID, state, now)
+		return err //nolint:wrapcheck // channel đã bọc
+	}); err != nil {
+		return uuid.Nil, fmt.Errorf("%s: %w", what, err)
+	}
+	return startID, nil
 }
 
 // ExchangeFacebookOAuth (POST /api/v1/channels/facebook/oauth/exchange): kiểm state (cùng người gọi, còn hạn, chưa
@@ -80,12 +107,9 @@ func (h *handler) ExchangeFacebookOAuth(ctx context.Context, req *gen.ExchangeFa
 		return nil, err
 	}
 	now := h.now()
-	var startID uuid.UUID
-	if err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) (err error) {
-		startID, err = channel.CheckOAuthState(ctx, tx, u.UserID, req.State, now)
-		return err //nolint:wrapcheck // channel đã bọc
-	}); err != nil {
-		return nil, fmt.Errorf("kiểm phiên đăng nhập Facebook: %w", err)
+	startID, err := h.oauthStartID(ctx, req.State, now, "kiểm phiên đăng nhập Facebook")
+	if err != nil {
+		return nil, err
 	}
 	login, err := channel.ExchangeCode(ctx, h.d.Channels, facebookKey, req.Code)
 	if err != nil {

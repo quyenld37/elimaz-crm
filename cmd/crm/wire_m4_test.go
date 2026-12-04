@@ -62,7 +62,7 @@ func TestWireM4_Frame(t *testing.T) {
 func wantM4Commands(facebook bool) []string {
 	want := []string{
 		channel.SubscribePageKind, channel.UnsubscribePageKind, channel.HealthCheckKind, channel.BackfillKind,
-		channel.CommentPollKind,
+		channel.CommentPollKind, channel.TokenRefreshKind, // Task 673: làm mới token OA Zalo
 		"command.fb.fetch_attachment", "command.fb.fetch_profile", // Task 155: tệp đính kèm, hồ sơ khách
 	}
 	if facebook {
@@ -110,6 +110,7 @@ func checkM4Schedules(t *testing.T, env string, facebook bool, p m4Parts) {
 	t.Helper()
 	want := []string{
 		channel.HealthSchedule, channel.SilenceSchedule, channel.BackfillSchedule, channel.GraphVersionSchedule,
+		channel.TokenRefreshSchedule, // Task 673
 		conversation.SendRevealSchedule, conversation.FollowUpSchedule,
 	}
 	if facebook {

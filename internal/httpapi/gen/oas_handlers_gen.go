@@ -4205,6 +4205,108 @@ func (s *Server) handleConnectFacebookPageRequest(args [0]string, argsEscaped bo
 	}
 }
 
+// handleConnectZaloOARequest handles connectZaloOA operation.
+//
+// State sai, hết hạn, đã dùng hay Zalo từ chối mã → 400 oauth_state_invalid; OA của
+// token khác oaId Zalo gửi về → 422 page_not_accessible; OA đã nối với shop khác → 409
+// page_connected_elsewhere; Zalo lỗi tạm → 503 retry_later (chưa lưu gì). Token không bao
+// giờ có trong câu trả lời.
+//
+// POST /api/v1/channels/zalo/oauth/connect
+func (s *Server) handleConnectZaloOARequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ConnectZaloOAOperation,
+			ID:   "connectZaloOA",
+		}
+	)
+	params, err := decodeConnectZaloOAParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeConnectZaloOARequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ConnectZaloOARes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ConnectZaloOAOperation,
+			OperationSummary: "Đổi mã Zalo lấy cặp token và nối OA; OA mới luôn ở chế độ chỉ xem (Task 673)",
+			OperationID:      "connectZaloOA",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ConnectZaloOARequest
+			Params   = ConnectZaloOAParams
+			Response = ConnectZaloOARes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackConnectZaloOAParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ConnectZaloOA(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ConnectZaloOA(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeConnectZaloOAResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCountAuditLogsRequest handles countAuditLogs operation.
 //
 // Cùng bộ lọc với listAuditLogs (không có cursor); bộ lọc sai → 400 invalid_input.
@@ -33672,6 +33774,91 @@ func (s *Server) handleStartStocktakeRequest(args [0]string, argsEscaped bool, w
 	}
 
 	if err := encodeStartStocktakeResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleStartZaloOAuthRequest handles startZaloOAuth operation.
+//
+// Bắt đầu kết nối Zalo OA (OAuth v4 + PKCE, mở trong cùng tab); trả địa chỉ xin
+// quyền có state hạn 15 phút (Task 673).
+//
+// POST /api/v1/channels/zalo/oauth/start
+func (s *Server) handleStartZaloOAuthRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: StartZaloOAuthOperation,
+			ID:   "startZaloOAuth",
+		}
+	)
+	params, err := decodeStartZaloOAuthParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response StartZaloOAuthRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    StartZaloOAuthOperation,
+			OperationSummary: "Bắt đầu kết nối Zalo OA (OAuth v4 + PKCE, mở trong cùng tab); trả địa chỉ xin quyền có state hạn 15 phút (Task 673)",
+			OperationID:      "startZaloOAuth",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = StartZaloOAuthParams
+			Response = StartZaloOAuthRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackStartZaloOAuthParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.StartZaloOAuth(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.StartZaloOAuth(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeStartZaloOAuthResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

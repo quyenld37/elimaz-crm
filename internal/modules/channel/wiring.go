@@ -39,23 +39,23 @@ type parts struct {
 }
 
 // Các vùng của channel: đăng ký webhook khi kết nối (subscribe.go, Task 149), sức khỏe kênh (health.go, Task 150), xóa
-// dữ liệu theo yêu cầu của Meta (deletion.go, Task 179).
+// dữ liệu theo yêu cầu của Meta (deletion.go, Task 179), làm mới token OA Zalo (token.go, oa.go, Task 673).
 
 // CommandHandlers là lệnh ra ngoài của channel (command.fb.*), bỏ phần tử nil.
 func CommandHandlers(d Deps) []commands.Handler {
-	s, h, x := subscribeParts(d), healthParts(d), deletionParts(d)
-	all := background.Collect(s.Commands, h.Commands, x.Commands)
+	s, h, x, k := subscribeParts(d), healthParts(d), deletionParts(d), tokenParts(d)
+	all := background.Collect(s.Commands, h.Commands, x.Commands, k.Commands)
 	return slices.DeleteFunc(all, func(c commands.Handler) bool { return c == nil })
 }
 
 // JobHandlers là việc nền trong database của channel (việc của các lịch).
 func JobHandlers(d Deps) []queue.Handler {
-	s, h, x := subscribeParts(d), healthParts(d), deletionParts(d)
-	return background.Collect(s.Jobs, h.Jobs, x.Jobs)
+	s, h, x, k := subscribeParts(d), healthParts(d), deletionParts(d), tokenParts(d)
+	return background.Collect(s.Jobs, h.Jobs, x.Jobs, k.Jobs)
 }
 
 // Schedules là lịch định kỳ của channel.
 func Schedules(d Deps) []schedules.Schedule {
-	s, h, x := subscribeParts(d), healthParts(d), deletionParts(d)
-	return background.Collect(s.Schedules, h.Schedules, x.Schedules)
+	s, h, x, k := subscribeParts(d), healthParts(d), deletionParts(d), tokenParts(d)
+	return background.Collect(s.Schedules, h.Schedules, x.Schedules, k.Schedules)
 }

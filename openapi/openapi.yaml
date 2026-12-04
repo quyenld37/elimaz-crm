@@ -7616,6 +7616,48 @@ paths:
                 $ref: "#/components/schemas/ChannelAccount"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/channels/zalo/oauth/start:
+    post:
+      operationId: startZaloOAuth
+      summary: 'Bắt đầu kết nối Zalo OA (OAuth v4 + PKCE, mở trong cùng tab); trả địa chỉ xin quyền có state hạn 15 phút (Task 673)'
+      x-permission: channel.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: startZaloOAuth
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZaloOAuthStart"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/channels/zalo/oauth/connect:
+    post:
+      operationId: connectZaloOA
+      summary: 'Đổi mã Zalo lấy cặp token và nối OA; OA mới luôn ở chế độ chỉ xem (Task 673)'
+      description: |
+        state sai, hết hạn, đã dùng hay Zalo từ chối mã → 400 oauth_state_invalid; OA của token khác oaId Zalo gửi về
+        → 422 page_not_accessible; OA đã nối với shop khác → 409 page_connected_elsewhere; Zalo lỗi tạm → 503
+        retry_later (chưa lưu gì). Token không bao giờ có trong câu trả lời.
+      x-permission: channel.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectZaloOARequest"
+      responses:
+        "200":
+          description: connectZaloOA
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelAccount"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/channels/{id}/disconnect:
     post:
       operationId: disconnectChannel
@@ -21297,6 +21339,29 @@ components:
           type: integer
           format: int32
           minimum: 1
+    ZaloOAuthStart:
+      type: object
+      required: [authorizeUrl]
+      properties:
+        authorizeUrl:
+          type: string
+          format: uri
+    ConnectZaloOARequest:
+      type: object
+      required: [code, state]
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        state:
+          type: string
+          minLength: 1
+          maxLength: 256
+        oaId:
+          type: string
+          description: Mã OA Zalo gửi kèm khi quay về (oa_id); có thì phải khớp OA của token
+          pattern: "^[0-9]{1,32}$"
     FacebookOAuthStart:
       type: object
       required: [authorizeUrl]
