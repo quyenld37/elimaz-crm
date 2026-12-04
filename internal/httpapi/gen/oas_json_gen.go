@@ -130650,10 +130650,17 @@ func (s *WebShippingCarriers) encodeFields(e *jx.Encoder) {
 		}
 		e.ArrEnd()
 	}
+	{
+		if s.FallbackFee.Set {
+			e.FieldStart("fallbackFee")
+			s.FallbackFee.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfWebShippingCarriers = [1]string{
+var jsonFieldsNameOfWebShippingCarriers = [2]string{
 	0: "carriers",
+	1: "fallbackFee",
 }
 
 // Decode decodes WebShippingCarriers from json.
@@ -130682,6 +130689,16 @@ func (s *WebShippingCarriers) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"carriers\"")
+			}
+		case "fallbackFee":
+			if err := func() error {
+				s.FallbackFee.Reset()
+				if err := s.FallbackFee.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"fallbackFee\"")
 			}
 		default:
 			return d.Skip()

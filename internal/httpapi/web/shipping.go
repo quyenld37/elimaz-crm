@@ -52,13 +52,19 @@ func NewShipping(d *db.DB, rc cache.ReadCache, svc *fulfillment.Service, now fun
 	return &Shipping{db: d, rc: rc, svc: svc, now: now}
 }
 
-// Carriers trả hãng hiện trên website (ưu tiên đầu, còn lại theo web_sort).
+// Carriers trả hãng hiện trên website (ưu tiên đầu, còn lại theo web_sort) và phí dự phòng của shop khi đang bật.
 func (s *Shipping) Carriers(ctx context.Context, tenant uuid.UUID) (*gen.WebShippingCarriers, error) {
 	raw, _, err := s.rc.GetOrLoad(ctx, tenant, cache.SpaceCarriers, carriersKey, carriersTTL, func(ctx context.Context) ([]byte, error) {
-		var cars []fulfillment.WebCarrier
+		var (
+			cars []fulfillment.WebCarrier
+			set  fulfillment.WebCarrierSettings
+		)
 		err := tenancy.WithTenant(ctx, s.db, tenant, func(tx pgx.Tx) error {
 			var err error
-			cars, err = s.svc.WebCarriers(ctx, tx)
+			if cars, err = s.svc.WebCarriers(ctx, tx); err != nil {
+				return err //nolint:wrapcheck // fulfillment đã bọc
+			}
+			set, err = fulfillment.GetWebCarrierSettings(ctx, tx)
 			return err //nolint:wrapcheck // fulfillment đã bọc
 		}, db.TxAPI)
 		if err != nil {
@@ -67,6 +73,10 @@ func (s *Shipping) Carriers(ctx context.Context, tenant uuid.UUID) (*gen.WebShip
 		out := gen.WebShippingCarriers{Carriers: make([]gen.WebShippingCarrier, len(cars))}
 		for i, c := range cars {
 			out.Carriers[i] = gen.WebShippingCarrier{AccountId: c.AccountID, CarrierKey: c.CarrierKey, Name: c.Name, Preferred: c.Preferred}
+		}
+		// Task 668 (WB14): phí dự phòng của shop để website nhớ, dùng khi CRM ngừng; tắt thì không có trường.
+		if set.FallbackFee != nil {
+			out.FallbackFee = gen.NewOptMoney(gen.Money(*set.FallbackFee))
 		}
 		return out.MarshalJSON()
 	})

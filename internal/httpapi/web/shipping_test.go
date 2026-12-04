@@ -169,6 +169,45 @@ func TestWebShippingCarriers(t *testing.T) {
 	}
 }
 
+// Phí dự phòng trong danh sách hãng (Task 668, WB14: website nhớ phí dự phòng để vẫn nhận đơn khi CRM ngừng): tắt →
+// không có fallbackFee; bật 30.000 → fallbackFee 30000 (sau khi đệm làm mới như consumer webcache làm khi lưu cài
+// đặt); bật rồi đọc lại từ đệm vẫn còn; tắt lại → mất.
+func TestWebShippingCarriersFallbackFee(t *testing.T) {
+	t.Parallel()
+	e := newShipEnv(t)
+	read := func() map[string]json.RawMessage {
+		rec := e.get(e.key, "/api/v1/web/shipping/carriers")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("hãng trên web: %d %s", rec.Code, rec.Body.String())
+		}
+		var out map[string]json.RawMessage
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	bump := func() {
+		if err := e.rc.BumpSpace(t.Context(), e.tenant, cache.SpaceCarriers); err != nil { // việc của consumer webcache
+			t.Fatal(err)
+		}
+	}
+	if got := read(); got["fallbackFee"] != nil {
+		t.Fatalf("tắt phí dự phòng: fallbackFee = %s, muốn không có", got["fallbackFee"])
+	}
+	e.save(fulfillment.WebCarrierSettings{FallbackFee: new(int64(30000)), Version: 1})
+	bump()
+	for i := range 2 { // lần hai đọc từ bộ đệm
+		if got := read(); string(got["fallbackFee"]) != "30000" || got["carriers"] == nil {
+			t.Fatalf("bật phí dự phòng (lần %d): %v, muốn fallbackFee 30000 và danh sách hãng", i+1, got)
+		}
+	}
+	e.save(fulfillment.WebCarrierSettings{Version: 2})
+	bump()
+	if got := read(); got["fallbackFee"] != nil {
+		t.Fatalf("tắt lại phí dự phòng: fallbackFee = %s, muốn không có", got["fallbackFee"])
+	}
+}
+
 // Báo phí: hai lựa chọn rẻ trước; gọi lại cùng mức làm tròn (300 g, 400 g → 500 g) không gọi hãng (đệm 10 phút); lưu
 // cài đặt (ưu tiên vtp) đổi version → gọi lại hãng, vtp đứng đầu; mọi hãng lỗi, không phí dự phòng → 503 retry_later,
 // không đệm (lần sau gọi lại hãng); phí dự phòng 30.000 → một lựa chọn estimated.

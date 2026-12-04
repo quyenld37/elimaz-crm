@@ -63053,7 +63053,8 @@ func (s *WebShippingCarrier) SetPreferred(val bool) {
 
 // Ref: #/components/schemas/WebShippingCarriers
 type WebShippingCarriers struct {
-	Carriers []WebShippingCarrier `json:"carriers"`
+	Carriers    []WebShippingCarrier `json:"carriers"`
+	FallbackFee OptMoney             `json:"fallbackFee"`
 }
 
 // GetCarriers returns the value of Carriers.
@@ -63061,9 +63062,19 @@ func (s *WebShippingCarriers) GetCarriers() []WebShippingCarrier {
 	return s.Carriers
 }
 
+// GetFallbackFee returns the value of FallbackFee.
+func (s *WebShippingCarriers) GetFallbackFee() OptMoney {
+	return s.FallbackFee
+}
+
 // SetCarriers sets the value of Carriers.
 func (s *WebShippingCarriers) SetCarriers(val []WebShippingCarrier) {
 	s.Carriers = val
+}
+
+// SetFallbackFee sets the value of FallbackFee.
+func (s *WebShippingCarriers) SetFallbackFee(val OptMoney) {
+	s.FallbackFee = val
 }
 
 func (*WebShippingCarriers) webShippingCarriersRes() {}

@@ -2164,6 +2164,7 @@ export type WebCustomerRequestList = {
 
 export type WebShippingCarriers = {
     carriers: Array<WebShippingCarrier>;
+    fallbackFee?: Money;
 };
 
 export type WebShippingCarrier = {
