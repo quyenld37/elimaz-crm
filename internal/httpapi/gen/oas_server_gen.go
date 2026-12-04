@@ -3087,9 +3087,11 @@ type Handler interface {
 	WebReplyRequest(ctx context.Context, req *WebReplyRequestBody, params WebReplyRequestParams) (WebReplyRequestRes, error)
 	// WebShippingCarriers implements webShippingCarriers operation.
 	//
-	// Task 198 (M5-15). Chỉ mã tài khoản, khóa hãng, tên. Bộ đệm 60 s (đổi showOnWeb ở
-	// CRM tới website trong ≤ 60 s); lưu cài đặt hãng trên web làm mới sớm hơn (sự
-	// kiện carrier.web_settings_changed).
+	// Task 198 (M5-15). Chỉ mã tài khoản, khóa hãng, tên; Task 668 (WB14) thêm fallbackFee: phí
+	// dự phòng shop đặt ở "Hãng trên website" (đồng), không có khi shop tắt; website
+	// nhớ số này để vẫn nhận đơn khi CRM ngừng. Bộ đệm 60 s (đổi showOnWeb ở CRM
+	// tới website trong ≤ 60 s); lưu cài đặt hãng trên web làm mới sớm hơn (sự kiện
+	// carrier.web_settings_changed).
 	//
 	// GET /api/v1/web/shipping/carriers
 	WebShippingCarriers(ctx context.Context) (WebShippingCarriersRes, error)
