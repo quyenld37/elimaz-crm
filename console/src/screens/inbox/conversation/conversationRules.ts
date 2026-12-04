@@ -3,7 +3,7 @@
 // lỗi gửi (bảng chép từ send.FailReasonText của máy chủ, Task 156/157: API trả mã, màn hình đổi sang câu). Không gọi
 // API, không đụng DOM.
 import type { ChatMessage, ConversationDetail, Grant, SendDenyReason } from "../../../api";
-import { VN_TIME_ZONE } from "../../../app/time";
+import { VN_TIME_ZONE, shortTime } from "../../../app/time";
 
 /** Có quyền perm ở phạm vi cả shop hoặc đúng Page pageId (máy chủ vẫn kiểm; thiếu → 404/403). */
 export function canOnPage(grants: readonly Grant[], perm: string, pageId: string): boolean {
@@ -51,8 +51,28 @@ export const TEXT_NO_REPLY = "Bạn chưa được cấp quyền trả lời h�
 
 /** Ô gõ theo chính sách gửi: khóa (kèm câu lý do) hay mở (kèm đồng hồ còn lại, chế độ Human Agent). */
 export type ComposerPolicy =
-  | { locked: true; title: string; more?: string; box: "box-soft" | "box-info" }
+  | { locked: true; title: string; more?: string; box: "box-soft" | "box-info"; oaManager?: boolean }
   | { locked: false; humanAgent: boolean; clock: string | null; until?: string };
+
+/** Địa chỉ OA Manager: trả lời khách Zalo quá 7 ngày (API của Zalo không cho gửi, mockup zalo-0412 mục 6). */
+export const OA_MANAGER_URL = "https://oa.zalo.me";
+
+/** Câu khi khách Zalo chưa nhắn lại 7 ngày (mockup zalo-0412). */
+export const ZALO_CLOSED_TEXT = "Khách chưa nhắn lại 7 ngày nên Zalo không cho gửi từ CRM.";
+
+/** Dòng cửa sổ gửi của hội thoại Zalo (mockup zalo-0412 mục 6): trong 48 giờ "Miễn phí thêm …" (theo freeUntil); 48
+ * giờ–7 ngày "Quá 48 giờ: có tính phí · gửi được tới HH:mm DD/MM" (paid). null khi không phải Zalo, không cho gửi, hay
+ * máy chủ không trả mốc. */
+export function zaloWindow(d: ConversationDetail, nowMs: number): { text: string; paid: boolean } | null {
+  const p = d.sendPolicy;
+  if (d.page.channel !== "zalo" || !p.allowed) return null;
+  if (p.freeUntil !== undefined) {
+    const left = remaining(Date.parse(p.freeUntil), nowMs);
+    if (left !== null) return { text: `Miễn phí thêm ${left}`, paid: false };
+  }
+  if (p.until === undefined) return null;
+  return { text: `Quá 48 giờ: có tính phí · gửi được tới ${shortTime(p.until)}`, paid: true };
+}
 
 export function composerPolicy(d: ConversationDetail, canReply: boolean, nowMs: number): ComposerPolicy {
   if (!canReply) return { locked: true, title: TEXT_NO_REPLY, box: "box-soft" };
@@ -64,6 +84,9 @@ export function composerPolicy(d: ConversationDetail, canReply: boolean, nowMs: 
       more: "trả lời khách bằng công cụ đang dùng.",
       box: "box-info",
     };
+  if (!p.allowed && d.page.channel === "zalo" && (p.reason ?? "window_closed") === "window_closed") {
+    return { locked: true, title: ZALO_CLOSED_TEXT, box: "box-soft", oaManager: true };
+  }
   if (!p.allowed) {
     const reason = p.reason ?? "window_closed";
     const more = DENY_MORE[reason];

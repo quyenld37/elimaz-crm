@@ -51,11 +51,11 @@ it("danh sách tài khoản kênh: Mọi Page 99+, mỗi Page số chưa đọc 
   await screen.findByText("Phạm Thu Trang");
   // C-c: ô "Mọi Page ▾" cùng hàng với ô tìm; mở ra thấy mỗi tài khoản kèm số chưa đọc của nó.
   const trigger = screen.getByRole("button", { name: "Tài khoản kênh" });
-  expect(trigger.textContent).toContain("Mọi Page");
+  expect(trigger.textContent).toContain("Mọi kênh");
   expect(screen.queryByRole("listbox")).toBeNull();
   fireEvent.click(trigger);
   const list = within(screen.getByRole("listbox", { name: "Chọn tài khoản kênh" }));
-  const allOpt = list.getByRole("option", { name: /Mọi Page/ });
+  const allOpt = list.getByRole("option", { name: /Mọi kênh/ });
   expect(within(allOpt).getByText("99+").getAttribute("aria-label")).toBe("129 chưa đọc");
   expect(allOpt.getAttribute("aria-selected")).toBe("true");
   const sale = list.getByRole("option", { name: /ELIMAZ Sale/ });
@@ -148,7 +148,7 @@ it("CH01: báo hiệu tin mới của X → X lên đầu, số chưa đọc c�
   await waitFor(() => {
     fireEvent.click(screen.getByRole("button", { name: "Tài khoản kênh" }));
     expect(
-      within(screen.getByRole("option", { name: /Mọi Page/ }))
+      within(screen.getByRole("option", { name: /Mọi kênh/ }))
         .getByText("99+")
         .getAttribute("aria-label"),
     ).toBe("130 chưa đọc");

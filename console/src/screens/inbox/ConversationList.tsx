@@ -20,9 +20,11 @@ export interface ConversationListProps {
   now: number;
   /** Nội dung cuối khung cuộn (Đang xem n hội thoại, Tải thêm 50). */
   footer?: React.ReactNode;
+  /** Mã tài khoản kênh là OA Zalo (huy hiệu "Z" trên dòng). */
+  zaloPages?: ReadonlySet<string>;
 }
 
-export function ConversationList({ rows, flash, selectedId, search, now, footer }: ConversationListProps) {
+export function ConversationList({ rows, flash, selectedId, search, now, footer, zaloPages }: ConversationListProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const v = useVirtualizer({
     count: rows.length,
@@ -63,6 +65,7 @@ export function ConversationList({ rows, flash, selectedId, search, now, footer 
                   selected={r.id === selectedId}
                   fresh={flash.has(r.id)}
                   now={now}
+                  zalo={zaloPages?.has(r.pageId) === true}
                   measure={v.measureElement}
                 />
               </div>

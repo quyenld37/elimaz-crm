@@ -21,7 +21,7 @@ import { unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { IMAGE_ACCEPT } from "../../products/imageRules";
 import { useUploads, type UploadOptions } from "../../products/useUpload";
-import { composerPolicy, TEXT_NO_REPLY } from "./conversationRules";
+import { composerPolicy, OA_MANAGER_URL, TEXT_NO_REPLY, zaloWindow } from "./conversationRules";
 import { idem, sendErrorText, useRenderTemplate, useSendMessage } from "./messageWrites";
 import type { ReplyTarget } from "./MessageBubble";
 import { slashQuery, TemplateMenu, useTemplates } from "./TemplateMenu";
@@ -234,12 +234,15 @@ export function Composer({
   const err = toComment ? writeTarget.error : (send.error ?? render.error);
   const replyLocked = toComment ? targetLocked : policy.locked;
   const sending = toComment ? writeTarget.pending : send.pending;
+  const zalo = toComment ? null : zaloWindow(detail, nowMs);
   const clock =
-    !toComment && !policy.locked && policy.clock !== null
-      ? policy.humanAgent
-        ? `Còn ${policy.clock}`
-        : `Còn ${policy.clock} để trả lời`
-      : "";
+    zalo !== null
+      ? zalo.text
+      : !toComment && !policy.locked && policy.clock !== null
+        ? policy.humanAgent
+          ? `Còn ${policy.clock}`
+          : `Còn ${policy.clock} để trả lời`
+        : "";
 
   return (
     <div className={tab === "note" ? "cmp is-note" : "cmp"}>
@@ -269,7 +272,13 @@ export function Composer({
           Ghi chú nội bộ
         </button>
         {tab === "reply" && (
-          <span className={!policy.locked && policy.humanAgent && !toComment ? "win clock is-low" : "win clock"}>
+          <span
+            className={
+              zalo?.paid === true || (zalo === null && !policy.locked && policy.humanAgent && !toComment)
+                ? "win clock is-low"
+                : "win clock"
+            }
+          >
             {clock}
           </span>
         )}
@@ -340,6 +349,11 @@ export function Composer({
                   <>
                     <b>{policy.title}</b>
                     {policy.more !== undefined && ` ${policy.more}`}
+                    {policy.oaManager === true && (
+                      <Button size="sm" href={OA_MANAGER_URL} target="_blank">
+                        Trả lời trong OA Manager
+                      </Button>
+                    )}
                   </>
                 )
               )}

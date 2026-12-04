@@ -151,7 +151,7 @@ export function ConversationView({ conversationId, backTo, onInfo, uploadOptions
           <b className="ellip">{c.customer.name}</b>
           <span className="th-sub xs muted">
             <span className="ellip">
-              {`${c.kind === "comment" ? "Comment" : "Messenger"} · ${d.page.name} · ${who}`}
+              {`${c.kind === "comment" ? "Comment" : d.page.channel === "zalo" ? "Zalo" : "Messenger"} · ${d.page.name} · ${who}`}
             </span>
             <PresenceBar conversationId={conversationId} meId={meId} />
           </span>
@@ -210,6 +210,7 @@ export function ConversationView({ conversationId, backTo, onInfo, uploadOptions
           canReply,
           readOnly,
           features: d.page.features,
+          channel: d.page.channel,
           nowMs,
           onChanged: refresh,
           onReply: setTarget,

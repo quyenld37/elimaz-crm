@@ -530,3 +530,9 @@
   overflow-wrap: anywhere;
   max-width: 100%;
 }
+/* "Kết nối Zalo OA" (mockup zalo-0412 mục 1): nút phụ trên máy tính; điện thoại dùng mục cùng tên trong ⋯. */
+@media (max-width: 759px) {
+  .zalo-connect {
+    display: none;
+  }
+}

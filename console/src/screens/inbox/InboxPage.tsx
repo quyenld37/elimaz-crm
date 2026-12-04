@@ -116,6 +116,7 @@ export function InboxPage() {
   // Số trên chip "Khách chưa trả lời" (C8): cùng truy vấn với danh sách nhắc lại (giờ mặc định).
   const followUps = useQuery(followUpsQuery(filters.page, DEFAULT_HOURS));
   const accountList = accounts.data?.items ?? [];
+  const zaloPages = new Set(accountList.filter((a) => a.channel === "zalo").map((a) => a.id));
   const others = (staff.data ?? []).filter((u) => u.id !== meId && u.status === "active");
   // Tấm khách trên màn hẹp (C9): mở bằng ⓘ, nhớ theo hội thoại nên đổi hội thoại là tự đóng.
   const [infoFor, setInfoFor] = useState<string | null>(null);
@@ -220,6 +221,7 @@ export function InboxPage() {
                   search={search}
                   now={now}
                   footer={listFooter}
+                  zaloPages={zaloPages}
                 />
               )}
             </>

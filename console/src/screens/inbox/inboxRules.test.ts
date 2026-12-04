@@ -2,6 +2,9 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_FILTERS,
+  accountNoun,
+  channelBadge,
+  channelName,
   isDefault,
   listQuery,
   mergeRows,
@@ -107,4 +110,13 @@ describe("chữ hiển thị", () => {
     expect(initial(" lê hà")).toBe("L");
     expect(initial("   ")).toBe("?");
   });
+});
+
+// Task 675 (mockup zalo-0412 mục 5): huy hiệu, tên kênh, danh từ tài khoản của Zalo.
+it("Zalo: huy hiệu Z, tên Zalo, tài khoản Zalo OA; Facebook giữ nguyên", () => {
+  expect(channelBadge("zalo")).toBe("Z");
+  expect(channelName({ channel: "zalo" })).toBe("Zalo");
+  expect(accountNoun({ channel: "zalo" })).toBe("Zalo OA");
+  expect(channelBadge("facebook")).toBe("FB");
+  expect(accountNoun({ channel: "facebook" })).toBe("Page");
 });

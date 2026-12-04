@@ -9,6 +9,8 @@ import {
   privateReplyLock,
   remaining,
   statusView,
+  ZALO_CLOSED_TEXT,
+  zaloWindow,
 } from "./conversationRules";
 import { detail, msg, out } from "./conversationTestkit";
 
@@ -98,5 +100,40 @@ describe("conversationRules", () => {
     expect(p.map((x) => x.day)).toEqual(["Hôm qua", null, null, "Hôm nay", null, null, null]);
     expect(p.map((x) => x.cont)).toEqual([false, true, false, false, false, false, false]);
     expect(p.map((x) => x.last)).toEqual([false, true, true, true, true, true, true]);
+  });
+});
+
+// Task 675 (mockup zalo-0412 mục 6): dòng cửa sổ gửi của hội thoại Zalo và ô gõ khi quá 7 ngày.
+describe("cửa sổ gửi Zalo", () => {
+  const zalo = (sendPolicy: ReturnType<typeof detail>["sendPolicy"]) =>
+    detail({ page: { ...detail().page, channel: "zalo" }, sendPolicy });
+  const iso = (min: number) => new Date(NOW + min * MIN).toISOString();
+
+  it("trong 48 giờ: Miễn phí thêm …; 48 giờ–7 ngày: có tính phí kèm mốc (giờ Việt Nam); Facebook, không cho gửi → null", () => {
+    expect(
+      zaloWindow(zalo({ allowed: true, mode: "standard", until: iso(7 * 1440), freeUntil: iso(47 * 60) }), NOW),
+    ).toEqual({
+      text: "Miễn phí thêm 1 ngày 23 giờ",
+      paid: false,
+    });
+    expect(zaloWindow(zalo({ allowed: true, mode: "standard", until: "2026-12-09T07:05:00Z" }), NOW)).toEqual({
+      text: "Quá 48 giờ: có tính phí · gửi được tới 14:05 09/12",
+      paid: true,
+    });
+    expect(zaloWindow(detail(), NOW)).toBeNull();
+    expect(zaloWindow(zalo({ allowed: false, reason: "window_closed" }), NOW)).toBeNull();
+  });
+
+  it("quá 7 ngày: khóa ô gõ, câu Zalo không cho gửi từ CRM, có lối sang OA Manager; Facebook giữ câu cũ", () => {
+    expect(composerPolicy(zalo({ allowed: false, reason: "window_closed" }), true, NOW)).toEqual({
+      locked: true,
+      title: ZALO_CLOSED_TEXT,
+      box: "box-soft",
+      oaManager: true,
+    });
+    expect(composerPolicy(zalo({ allowed: false, reason: "blocked_by_user" }), true, NOW)).toMatchObject({
+      locked: true,
+      title: "Khách đã chặn tin nhắn từ Page",
+    });
   });
 });
