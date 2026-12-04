@@ -82,7 +82,7 @@ export function VariantPicker({ onPick, inputRef, canReadStock }: VariantPickerP
     <div className="combo" onBlur={nav.onBlur}>
       <input
         ref={inputRef}
-        className="input is-search"
+        className="input"
         type="search"
         role="combobox"
         aria-label="Thêm sản phẩm theo mã, tên hoặc barcode"

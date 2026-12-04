@@ -98,6 +98,8 @@ export interface Fake {
   picking: PickingList;
   pickingCalls: URLSearchParams[];
   returns: Map<string, Return>;
+  /** Chuỗi truy vấn của mỗi lần gọi listReturns. */
+  returnQueries: string[];
   orders: Map<string, Order>;
   shipments: Map<string, Shipment>;
   writes: Write[];
@@ -136,6 +138,7 @@ export function installFake(): Fake {
     picking: { lines: [], orders: [] },
     pickingCalls: [],
     returns: new Map(),
+    returnQueries: [],
     orders: new Map(),
     shipments: new Map(),
     writes: [],
@@ -187,8 +190,16 @@ export function installFake(): Fake {
       }
       if (p === "/api/v1/returns") {
         const kind = q.get("kind");
+        const code = q.get("trackingCode");
+        const norm = (x: string) => x.replace(/\s+/g, "").toUpperCase();
+        fake.returnQueries.push(q.toString());
         return reply({
-          items: [...fake.returns.values()].filter((r) => r.kind === kind && r.status === q.get("status")),
+          items: [...fake.returns.values()].filter(
+            (r) =>
+              (kind === null || r.kind === kind) &&
+              r.status === q.get("status") &&
+              (code === null || (r.trackingCode !== undefined && norm(r.trackingCode) === norm(code))),
+          ),
         });
       }
       const rm = /^\/api\/v1\/returns\/([^/]+)$/.exec(p);

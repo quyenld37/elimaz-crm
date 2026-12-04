@@ -186,6 +186,7 @@ async function customerApi(api: FakeApi, rows: CustomerListItem[] = ROWS) {
     const cid = new URL(r.request().url()).pathname.split("/").pop() ?? "";
     return json(r, 200, cid === TUNG.id ? TUNG : HA);
   });
+  await api.on("**/api/v1/deleted-customers", (r) => json(r, 200, []));
   await api.on("**/api/v1/customer-tags", (r) => json(r, 200, { items: TAGS }));
   await api.on(/\/api\/v1\/customer-tags\/[^/]+\/rule$/, (r) =>
     r.request().url().includes(tag(1).id)
@@ -223,14 +224,19 @@ forEachViewport((vp) => {
   test("danh sách: hộp nhãn và quy tắc; hộp nhập Excel", async ({ page, api }) => {
     await customerApi(api);
     await page.goto("/khach");
-    await page.getByRole("button", { name: "Nhãn" }).click();
+    await page.getByRole("button", { name: "Công cụ" }).click();
+    await page.getByRole("menuitem", { name: "Nhãn khách" }).click();
     const dlg = page.getByRole("dialog", { name: "Nhãn khách" });
-    await dlg.getByRole("button", { name: "Sửa quy tắc" }).click();
-    await expect(dlg.getByRole("textbox", { name: "Giá trị 1" })).toHaveValue("30");
+    await dlg.locator(".oitem", { hasText: "Hay hoàn" }).getByRole("button", { name: "Quy tắc" }).click();
+    // Mở quy tắc thì tiêu đề hộp đổi thành "Quy tắc: <nhãn>"; "‹ Nhãn" quay về danh sách nhãn.
+    const rule = page.getByRole("dialog", { name: "Quy tắc: Hay hoàn" });
+    await expect(rule.getByRole("textbox", { name: "Giá trị 1" })).toHaveValue("30");
     await noHorizontalScroll(page);
     await page.screenshot({ path: `test-results/khach-nhan-${String(vp.width)}.png` });
+    await rule.getByRole("button", { name: "‹ Nhãn" }).click();
     await dlg.getByRole("button", { name: "Xong" }).click();
-    await page.getByRole("button", { name: "Nhập Excel" }).click();
+    await page.getByRole("button", { name: "Công cụ" }).click();
+    await page.getByRole("menuitem", { name: "Nhập Excel" }).click();
     await expect(page.getByRole("dialog", { name: "Nhập khách từ Excel" })).toContainText("định dạng Văn bản");
     await page.screenshot({ path: `test-results/khach-nhap-${String(vp.width)}.png` });
   });
@@ -239,9 +245,11 @@ forEachViewport((vp) => {
     await customerApi(api);
     await page.goto(`/khach/${HA.id}`);
     await expect(page.getByRole("heading", { name: "Trần Thị Thu Hà", level: 1 })).toBeVisible();
-    await expect(page.getByText("Hay hoàn · theo quy tắc")).toBeVisible();
     await expect(page.getByRole("link", { name: "So sánh và gộp" })).toBeVisible();
     await expect(page.getByRole("link", { name: "DH0001236" })).toBeVisible();
+    // Điện thoại: nhãn nằm ở tab "Nhãn" của phần hồ sơ.
+    if (vp.width < 760) await page.getByRole("tab", { name: "Nhãn" }).click();
+    await expect(page.getByText("Hay hoàn · theo quy tắc")).toBeVisible();
     await snap(page, `ho-so-${String(vp.width)}`);
   });
 
@@ -250,7 +258,7 @@ forEachViewport((vp) => {
     await page.goto(`/khach/${HA.id}/gop?voi=${TUNG.id}`);
     await page.getByRole("radio", { name: "Giữ hồ sơ này làm đại diện" }).first().check();
     await expect(page.getByRole("button", { name: "Gộp vào KH000231…" })).toBeEnabled();
-    await expect(page.getByText("Quá 30 ngày, không hoàn tác được.")).toBeVisible();
+    await expect(page.getByText("Quá 30 ngày, không hoàn tác được.").first()).toBeVisible();
     await snap(page, `gop-${String(vp.width)}`);
     await page.getByRole("button", { name: "Gộp vào KH000231…" }).click();
     await expect(page.getByRole("dialog", { name: "Gộp KH001877 vào KH000231?" })).toBeVisible();
@@ -266,6 +274,7 @@ test.describe("360 × 800", () => {
     await expect(page.getByRole("row", { name: /KH000877/ })).toBeVisible();
     await snap(page, "danh-sach-360");
     await page.goto(`/khach/${HA.id}`);
+    await page.getByRole("tab", { name: "Nhãn" }).click();
     await expect(page.getByText("Hay hoàn · theo quy tắc")).toBeVisible();
     await snap(page, "ho-so-360");
     await page.goto(`/khach/${HA.id}/gop?voi=${TUNG.id}`);

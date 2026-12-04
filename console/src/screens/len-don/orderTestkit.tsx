@@ -261,6 +261,8 @@ export function installFake(): Fake {
         if ((q.get("q") ?? "") === "Lead Chưa Số") return json({ items: [NO_PHONE] });
         const term = (q.get("q") ?? "").replace(/\D/g, "");
         const all = [...CUSTOMERS, OTHER];
+        const byCode = all.filter((c) => c.code === q.get("q"));
+        if (byCode.length > 0) return json({ items: byCode });
         if (term.length >= 9)
           return json({ items: all.filter((c) => c.phones.some((x) => x.endsWith(term.slice(-9)))) });
         return json({ items: CUSTOMERS.filter((c) => c.phones.some((x) => x.endsWith(term))) });

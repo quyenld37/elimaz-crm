@@ -3,7 +3,7 @@
 // tới ngày là trạng thái hiện suy từ hạn và lượt. API chưa có danh sách đợt mã: ô "Đợt mã" chỉ có các đợt đang thấy
 // trên trang (mã thuộc đợt) và đợt vừa tạo.
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { countCoupons, getCouponBatch, listCoupons, type Coupon, type CouponBatch, type CouponPage } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -17,20 +17,20 @@ import {
   PageHeader,
   Progress,
   Select,
+  Stack,
   StatusChip,
   Tabs,
-  toast,
+  type ActionMenuItem,
   type DataColumn,
   type TabItem,
 } from "../../ui";
-import { BatchDialog, BatchProgress, useBatchJob } from "./BatchForm";
-import { batchKey, COUPON_TOPIC, PAGE, usePerms } from "./couponData";
-import { CreateCouponDialog } from "./CouponForm";
+import { BatchProgress, useBatchJob } from "./BatchForm";
+import { copyCode } from "./copyCode";
+import { batchKey, COUPON_TOPIC, PAGE, takeHandedBatch, usePerms } from "./couponData";
 import { STATE_CHIP, conditionText, couponState, discountText, remainingText } from "./couponRules";
 import "./ma-giam-gia.css";
 
 const NUM = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
-type Open = "create" | "batch" | null;
 
 /** Nhãn tình trạng của mockup đã chốt; key trùng tham số `state` của listCoupons ("" = tất cả). */
 type StateKey = "" | "running" | "upcoming" | "nearly_used_up" | "ended" | "disabled";
@@ -44,32 +44,15 @@ function UsedCell({ c }: { c: Coupon }) {
   return <Progress value={c.usedCount} max={c.maxUses} />;
 }
 
-/** Chép mã vào clipboard; trang không an toàn (không có navigator.clipboard) thì báo bằng toast, không ném. */
-function copyCode(code: string) {
-  const fail = () => {
-    toast(`Trình duyệt không cho chép; mã: ${code}`, { tone: "err" });
-  };
-  try {
-    navigator.clipboard.writeText(code).then(() => {
-      toast(`Đã chép mã ${code}`);
-    }, fail);
-  } catch {
-    fail(); // trang không an toàn: navigator.clipboard không có
-  }
-}
-
-function columns(
-  now: number,
-  batchOf: Map<string, CouponBatch>,
-  open: (c: Coupon) => void,
-): readonly DataColumn<Coupon>[] {
+function columns(now: number, batchOf: Map<string, CouponBatch>): readonly DataColumn<Coupon>[] {
   return [
     {
       key: "code",
       header: "Mã",
+      phone: "title",
       cell: (c) => (
         <div className="c-code">
-          <Link className="bold num" to={`/ma-giam-gia/${c.id}`}>
+          <Link className="bold num" title={c.code} to={`/ma-giam-gia/${c.id}`}>
             {c.code}
           </Link>
           <span className="small muted ellip">
@@ -78,46 +61,48 @@ function columns(
         </div>
       ),
     },
-    { key: "discount", header: "Giảm", cell: (c) => discountText(c) },
-    { key: "condition", header: "Điều kiện", cell: (c) => conditionText(c) },
-    { key: "used", header: "Đã dùng", cell: (c) => <UsedCell c={c} /> },
+    { key: "discount", header: "Giảm", phone: "meta", cell: (c) => discountText(c) },
+    { key: "condition", header: "Điều kiện", truncate: true, phone: "hide", cell: (c) => conditionText(c) },
+    { key: "used", header: "Đã dùng", phone: "value", cell: (c) => <UsedCell c={c} /> },
     {
       key: "revenue",
       header: "Doanh số mang về",
-      align: "right",
+      kind: "money",
+      phone: "hide",
       cell: (c) => (c.revenue === undefined ? "—" : <span className="num">{formatMoney(c.revenue)}</span>),
     },
     {
       key: "state",
       header: "Trạng thái",
+      phone: "badge",
       cell: (c) => {
         const chip = STATE_CHIP[couponState(c, now)];
         return <StatusChip tone={chip.tone}>{chip.label}</StatusChip>;
       },
     },
-    { key: "left", header: "Còn", cell: (c) => <span className="small num">{remainingText(c, now)}</span> },
     {
-      key: "act",
-      header: <span className="sr-only">Thao tác</span>,
-      cell: (c) => (
-        <ActionMenu
-          label={`Thao tác với mã ${c.code}`}
-          items={[
-            {
-              label: "Xem chi tiết",
-              onSelect: () => {
-                open(c);
-              },
-            },
-            {
-              label: "Sao chép mã",
-              onSelect: () => {
-                copyCode(c.code);
-              },
-            },
-          ]}
-        />
-      ),
+      key: "left",
+      header: "Còn",
+      phone: "meta",
+      cell: (c) => <span className="small num">{remainingText(c, now)}</span>,
+    },
+  ];
+}
+
+/** Menu "…" của một dòng: xem chi tiết, sao chép mã. */
+function rowMenu(c: Coupon, open: (c: Coupon) => void): readonly ActionMenuItem[] {
+  return [
+    {
+      label: "Xem chi tiết",
+      onSelect: () => {
+        open(c);
+      },
+    },
+    {
+      label: "Sao chép mã",
+      onSelect: () => {
+        copyCode(c.code);
+      },
     },
   ];
 }
@@ -126,10 +111,16 @@ export function CouponList() {
   const perms = usePerms();
   const navigate = useNavigate();
   const job = useBatchJob();
+  // Trang "Tạo đợt mã" trao thân đã kiểm sang đây (couponData.handOffBatch): gửi một lần.
+  useEffect(() => {
+    const b = takeHandedBatch();
+    if (b !== null) void job.start(b);
+    // Chỉ một lần khi mở danh sách; job.start đổi theo mỗi lần vẽ nhưng không được gửi lại.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [q, setQ] = useState("");
   const [state, setState] = useState<StateKey>("running");
   const [batchId, setBatchId] = useState("");
-  const [open, setOpen] = useState<Open>(null);
   const [now] = useState(() => Date.now());
   // Đổi khóa để dựng lại ô tìm (ô giữ chữ riêng) khi "Bỏ mọi bộ lọc".
   const [filterKey, setFilterKey] = useState(0);
@@ -174,6 +165,16 @@ export function CouponList() {
   const none = counts.data?.total === 0 && q === "" && batchId === "";
   const filtered = !none && (q !== "" || state !== "" || batchId !== "");
 
+  /** Bấm vào dòng (trừ liên kết, nút, ô nhập trong dòng) mở chi tiết mã của dòng đó. */
+  const openRow = (e: MouseEvent<HTMLElement>, list: readonly Coupon[] | undefined) => {
+    if (!(e.target instanceof Element) || e.target.closest("a, button, input, select, [role=menu]") !== null) return;
+    const tr = e.target.closest("tbody tr");
+    if (tr === null || list === undefined) return;
+    const i = [...(tr.parentElement?.children ?? [])].indexOf(tr);
+    const c = list[i];
+    if (c !== undefined) void navigate(`/ma-giam-gia/${c.id}`);
+  };
+
   const n = counts.data;
   const tabs: TabItem[] = [
     { key: "running", label: "Đang chạy", ...(n === undefined ? {} : { count: n.running }) },
@@ -193,18 +194,35 @@ export function CouponList() {
 
   const actions = canManage && (
     <>
-      <Button
-        disabled={job.act.pending}
-        onClick={() => {
-          setOpen("batch");
-        }}
-      >
-        Tạo đợt mã
-      </Button>
+      {/* H3: nút phụ hiện đủ trên laptop; điện thoại gom vào menu "…". */}
+      <span className="c-desk">
+        <Button
+          disabled={job.act.pending}
+          onClick={() => {
+            void navigate("/ma-giam-gia/tao-dot");
+          }}
+        >
+          Tạo đợt mã
+        </Button>
+      </span>
+      <span className="c-phone">
+        <ActionMenu
+          label="Thao tác khác với mã giảm giá"
+          disabled={job.act.pending}
+          items={[
+            {
+              label: "Tạo đợt mã",
+              onSelect: () => {
+                void navigate("/ma-giam-gia/tao-dot");
+              },
+            },
+          ]}
+        />
+      </span>
       <Button
         variant="primary"
         onClick={() => {
-          setOpen("create");
+          void navigate("/ma-giam-gia/tao");
         }}
       >
         Tạo mã
@@ -213,96 +231,96 @@ export function CouponList() {
   );
 
   return (
-    <div>
-      <PageHeader title="Mã giảm giá" actions={actions} />
-      <p className="sub">
-        Mỗi đơn dùng tối đa một mã. Lượt dùng trừ khi tạo đơn, trả lại khi đơn bị hủy trước khi giao.
-      </p>
+    <Stack gap="lg">
+      <PageHeader
+        title="Mã giảm giá"
+        actions={actions}
+        meta="Mỗi đơn dùng tối đa một mã. Lượt dùng trừ khi tạo đơn, trả lại khi đơn bị hủy trước khi giao."
+      />
 
       <BatchProgress job={job} onShow={setBatchId} />
 
-      <Tabs label="Tình trạng mã" tabs={tabs} value={state} onChange={onTab} />
+      <Stack gap="md">
+        <Tabs label="Tình trạng mã" tabs={tabs} value={state} onChange={onTab} />
 
-      <FilterBar
-        key={filterKey}
-        search={{
-          label: "Tìm mã",
-          placeholder: "Tìm theo mã hoặc tên",
-          onSearch: (v) => {
-            setQ(v.trim());
-          },
-        }}
-      />
-      <Select
-        label="Đợt mã"
-        placeholder="Mọi đợt"
-        value={batchId}
-        onChange={setBatchId}
-        options={[...batchOf.values()].map((b) => ({ value: b.id, label: b.name }))}
-      />
-
-      <DataTable
-        caption="Danh sách mã giảm giá"
-        columns={columns(now, batchOf, (c) => {
-          void navigate(`/ma-giam-gia/${c.id}`);
-        })}
-        rows={rows}
-        rowKey={(c) => c.id}
-        loading={list.isPending}
-        error={list.isError ? list.error : undefined}
-        onRetry={() => void list.refetch()}
-        empty={{
-          title: "Chưa có mã giảm giá nào",
-          ...(canManage
-            ? {
-                action: {
-                  label: "Tạo mã",
-                  onClick: () => {
-                    setOpen("create");
-                  },
-                },
-              }
-            : {}),
-        }}
-        filtered={filtered}
-        filteredText="Không có mã nào khớp"
-        onClearFilters={() => {
-          setQ("");
-          setState("");
-          setBatchId("");
-          setFilterKey((k) => k + 1);
-        }}
-        more={
-          rows === undefined || rows.length === 0
-            ? undefined
-            : {
-                shown: rows.length,
-                hasMore: list.hasNextPage,
-                noun: filtered ? "mã khớp" : "mã mới nhất",
-                onMore: () => void list.fetchNextPage(),
-                loading: list.isFetchingNextPage,
-              }
-        }
-      />
-
-      {open === "create" && (
-        <CreateCouponDialog
-          onClose={() => {
-            setOpen(null);
+        <FilterBar
+          key={filterKey}
+          search={{
+            label: "Tìm mã",
+            placeholder: "Tìm theo mã hoặc tên",
+            onSearch: (v) => {
+              setQ(v.trim());
+            },
           }}
+          extra={
+            <div className="c-batch-pick">
+              <Select
+                label="Đợt mã"
+                placeholder="Mọi đợt mã"
+                value={batchId}
+                onChange={setBatchId}
+                options={[...batchOf.values()].map((b) => ({ value: b.id, label: b.name }))}
+              />
+            </div>
+          }
         />
-      )}
-      {open === "batch" && (
-        <BatchDialog
-          onClose={() => {
-            setOpen(null);
+
+        {/* W1: bấm chỗ nào trên dòng cũng mở chi tiết (DataTable chưa có onRowClick: ghi ở "Việc phát hiện thêm"). */}
+        <div
+          className="c-list"
+          onClick={(e) => {
+            openRow(e, rows);
           }}
-          onSubmit={(b) => {
-            setOpen(null);
-            void job.start(b);
-          }}
-        />
-      )}
-    </div>
+        >
+          <DataTable
+            caption="Danh sách mã giảm giá"
+            columns={columns(now, batchOf)}
+            rowActions={(c) =>
+              rowMenu(c, (x) => {
+                void navigate(`/ma-giam-gia/${x.id}`);
+              })
+            }
+            actionsLabel={(c) => `Thao tác với mã ${c.code}`}
+            rows={rows}
+            rowKey={(c) => c.id}
+            loading={list.isPending}
+            error={list.isError ? list.error : undefined}
+            onRetry={() => void list.refetch()}
+            empty={{
+              title: "Chưa có mã giảm giá nào",
+              ...(canManage
+                ? {
+                    action: {
+                      label: "Tạo mã",
+                      onClick: () => {
+                        void navigate("/ma-giam-gia/tao");
+                      },
+                    },
+                  }
+                : {}),
+            }}
+            filtered={filtered}
+            filteredText="Không có mã nào khớp"
+            onClearFilters={() => {
+              setQ("");
+              setState("");
+              setBatchId("");
+              setFilterKey((k) => k + 1);
+            }}
+            more={
+              rows === undefined || rows.length === 0
+                ? undefined
+                : {
+                    shown: rows.length,
+                    hasMore: list.hasNextPage,
+                    noun: filtered ? "mã khớp" : "mã mới nhất",
+                    onMore: () => void list.fetchNextPage(),
+                    loading: list.isFetchingNextPage,
+                  }
+            }
+          />
+        </div>
+      </Stack>
+    </Stack>
   );
 }

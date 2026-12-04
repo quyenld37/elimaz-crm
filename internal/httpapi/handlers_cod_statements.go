@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -124,8 +125,30 @@ func (h *handler) ListCodStatements(ctx context.Context, params gen.ListCodState
 	return page, nil
 }
 
+// CountCodStatements (GET /api/v1/cod-statements/counts, cash.cod.read): số bảng kê theo trạng thái cho thẻ lọc, cùng
+// phạm vi người bán và tài khoản hãng như ListCodStatements (Task 647).
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) CountCodStatements(ctx context.Context, params gen.CountCodStatementsParams) (gen.CountCodStatementsRes, error) {
+	if h.d.Cash == nil {
+		return nil, errNoCash
+	}
+	var c cash.StatementCounts
+	err := h.sellerRead(ctx, func(tx pgx.Tx, seller uuid.UUID) (err error) {
+		c, err = h.d.Cash.CountStatements(ctx, tx, seller, optPtr[uuid.UUID](params.CarrierAccountId))
+		return err //nolint:wrapcheck // cash đã bọc
+	})
+	if err != nil {
+		return nil, fmt.Errorf("đếm bảng kê: %w", err)
+	}
+	return &gen.CodStatementCounts{
+		Total: c.Total, Imported: c.Imported, Parsing: c.Parsing, ParseFailed: c.ParseFailed, Parsed: c.Parsed,
+		Matched: c.Matched, Confirmed: c.Confirmed,
+	}, nil
+}
+
 // GetCodStatement (GET /api/v1/cod-statements/{id}, cash.cod.read): đầu bảng kê, tổng theo kết quả khớp (mọi dòng) và
-// dòng theo số dòng (lọc matchStatus); con trỏ là số dòng cuối trang trước. Không có hay của tenant khác → 404.
+// dòng theo số dòng (lọc matchStatus và chữ trong mã vận đơn trackingCode); con trỏ là số dòng cuối trang trước. Không có hay của tenant khác → 404.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetCodStatement(ctx context.Context, params gen.GetCodStatementParams) (gen.GetCodStatementRes, error) {
@@ -145,7 +168,8 @@ func (h *handler) GetCodStatement(ctx context.Context, params gen.GetCodStatemen
 		if err := cashSellerOwns(ctx, tx, cash.ScopeStatement, params.ID); err != nil {
 			return err
 		}
-		d, err := h.d.Cash.GetStatement(ctx, tx, params.ID, string(params.MatchStatus.Or("")), after,
+		d, err := h.d.Cash.GetStatement(ctx, tx, params.ID, string(params.MatchStatus.Or("")),
+			strings.TrimSpace(params.TrackingCode.Or("")), after,
 			int(params.Limit.Or(defaultStatementLimit)))
 		if err != nil {
 			return err //nolint:wrapcheck // cash đã bọc
@@ -316,10 +340,24 @@ func (h *handler) ListCodDiscrepancies(ctx context.Context, params gen.ListCodDi
 		return nil, err
 	}
 	page := &gen.CodDiscrepancyPage{Items: []gen.CodDiscrepancy{}}
+	f := cash.DiscrepancyFilter{Kind: string(params.Kind.Value), CarrierKey: params.CarrierKey.Value}
 	err = h.sellerRead(ctx, func(tx pgx.Tx, seller uuid.UUID) error {
-		items, next, err := h.d.Cash.ListDiscrepancies(ctx, tx, seller, before, int(params.Limit.Or(defaultStatementLimit)))
+		items, next, err := h.d.Cash.ListDiscrepancies(ctx, tx, seller, before, int(params.Limit.Or(defaultStatementLimit)), f)
 		if err != nil {
 			return err //nolint:wrapcheck // cash đã bọc
+		}
+		if before == nil { // tổng chỉ ở trang đầu (không phụ thuộc bộ lọc)
+			rows, err := h.d.Cash.DiscrepancySummary(ctx, tx, seller)
+			if err != nil {
+				return err //nolint:wrapcheck // cash đã bọc
+			}
+			page.Summary = make([]gen.CodDiscrepancySummaryRow, 0, len(rows))
+			for _, r := range rows {
+				page.Summary = append(page.Summary, gen.CodDiscrepancySummaryRow{
+					Kind: gen.CodDiscrepancySummaryRowKind(r.Kind), CarrierKey: r.CarrierKey, Items: int32(r.Items), //nolint:gosec // G115: số mục của một hãng
+					ShortAmount: gen.Money(r.ShortAmount), OverAmount: gen.Money(r.OverAmount),
+				})
+			}
 		}
 		page.Items, page.NextCursor = make([]gen.CodDiscrepancy, 0, len(items)), gen.OptString{}
 		for _, d := range items {
@@ -388,9 +426,21 @@ func (h *handler) ListCodOverdue(ctx context.Context, params gen.ListCodOverdueP
 	}
 	page := &gen.CodOverduePage{Items: []gen.CodOverdue{}}
 	err = h.sellerRead(ctx, func(tx pgx.Tx, seller uuid.UUID) error {
-		items, next, err := h.d.Cash.ListOverdue(ctx, tx, seller, after, int(params.Limit.Or(defaultStatementLimit)))
+		items, next, err := h.d.Cash.ListOverdue(ctx, tx, seller, after, int(params.Limit.Or(defaultStatementLimit)), params.CarrierKey.Value)
 		if err != nil {
 			return err //nolint:wrapcheck // cash đã bọc
+		}
+		if after == nil { // tổng chỉ ở trang đầu (không phụ thuộc bộ lọc)
+			rows, err := h.d.Cash.OverdueSummary(ctx, tx, seller)
+			if err != nil {
+				return err //nolint:wrapcheck // cash đã bọc
+			}
+			page.Summary = make([]gen.CodOverdueSummaryRow, 0, len(rows))
+			for _, r := range rows {
+				page.Summary = append(page.Summary, gen.CodOverdueSummaryRow{
+					CarrierKey: r.CarrierKey, Shipments: int32(r.Shipments), CarrierHolding: gen.Money(r.CarrierHolding), //nolint:gosec // G115: số vận đơn của một hãng
+				})
+			}
 		}
 		page.Items, page.NextCursor = make([]gen.CodOverdue, 0, len(items)), gen.OptString{}
 		for _, o := range items {

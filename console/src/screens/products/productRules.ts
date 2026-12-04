@@ -1,5 +1,6 @@
 // Luật hiển thị của màn Danh sách sản phẩm (kế hoạch M1 Task 50; mockup docs/mockups/m1/san-pham-danh-sach.html).
 // Tìm không dấu, lọc danh mục gồm con, tính "có thể bán" đều ở API (catalog.ListProducts); ở đây chỉ dựng chữ.
+import type { Tone } from "../../ui";
 import type {
   Category,
   FileVariant,
@@ -43,18 +44,13 @@ export function availableView(p: ProductListItem): AvailableView | null {
 }
 
 /** Chữ trên chip trạng thái của dòng. */
-export const STATUS_CHIP: Readonly<Record<ProductStatus, { label: string; className: string }>> = {
-  active: { label: "Đang bán", className: "chip chip-ok" },
-  draft: { label: "Đang nhập · ẩn với khách", className: "chip" },
-  discontinued: { label: "Ngừng bán", className: "chip chip-line" },
+/** Chip trạng thái mẫu (ux-0312, sáu tông): đang bán = xong tốt, nháp = mới (chưa đăng), ngừng bán = đã tắt. */
+export const STATUS_CHIP: Readonly<Record<ProductStatus, { label: string; tone: Tone }>> = {
+  active: { label: "Đang bán", tone: "success" },
+  draft: { label: "Nháp · ẩn với khách", tone: "new" },
+  discontinued: { label: "Ngừng bán", tone: "off" },
 };
 
-/** Chữ của lựa chọn trong ô lọc trạng thái. */
-export const STATUS_FILTER: Readonly<Record<ProductStatus, string>> = {
-  active: "Đang bán",
-  draft: "Đang nhập",
-  discontinued: "Ngừng bán",
-};
 export const STATUSES: readonly ProductStatus[] = ["active", "draft", "discontinued"];
 
 export interface Option {
@@ -93,32 +89,71 @@ export function warehouseOptions(warehouses: readonly Warehouse[]): Option[] {
   return warehouses.filter((w) => w.status === "active").map((w) => ({ id: w.id, label: w.name }));
 }
 
+/** Nhãn lọc nhanh (S1): "" là tất cả; ba trạng thái; ba lọc theo tồn ở kho đang chọn; thiếu ảnh. */
+export type QuickKey = "" | ProductStatus | "low" | "out" | "shortage" | "noimage";
+export const QUICK_KEYS: readonly QuickKey[] = [
+  "",
+  "active",
+  "draft",
+  "discontinued",
+  "low",
+  "out",
+  "shortage",
+  "noimage",
+];
+/** Ba nhãn chỉ có khi có kho tính (máy chủ đòi warehouseId đi cùng stock). */
+export const STOCK_QUICK: readonly QuickKey[] = ["low", "out", "shortage"];
+export const QUICK_LABEL: Readonly<Record<QuickKey, string>> = {
+  "": "Tất cả",
+  active: "Đang bán",
+  draft: "Nháp",
+  discontinued: "Ngừng bán",
+  low: "Sắp hết",
+  out: "Hết hàng",
+  shortage: "Thiếu so với phần giữ",
+  noimage: "Thiếu ảnh",
+};
+const QUICK_URL: Readonly<Record<QuickKey, string>> = {
+  "": "",
+  active: "dang-ban",
+  draft: "nhap",
+  discontinued: "ngung-ban",
+  low: "sap-het",
+  out: "het-hang",
+  shortage: "thieu",
+  noimage: "thieu-anh",
+};
+
 export interface Filters {
   q: string;
-  status: ProductStatus | "";
+  quick: QuickKey;
   categoryId: string;
   tagId: string;
   warehouseId: string;
 }
 
-export const DEFAULT_FILTERS: Filters = { q: "", status: "", categoryId: "", tagId: "", warehouseId: "" };
+export const DEFAULT_FILTERS: Filters = { q: "", quick: "", categoryId: "", tagId: "", warehouseId: "" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const uuidOr = (v: string | null) => (v !== null && UUID.test(v) ? v : "");
-const isStatus = (v: string | null): v is ProductStatus => STATUSES.some((s) => s === v);
 /** Giới hạn của tham số q trong hợp đồng listProducts. */
 export const MAX_Q = 100;
 
+function readQuick(v: string | null, hasWarehouse: boolean): QuickKey {
+  const k = QUICK_KEYS.find((q) => q !== "" && QUICK_URL[q] === v) ?? "";
+  return !hasWarehouse && STOCK_QUICK.includes(k) ? "" : k;
+}
+
 /** Bộ lọc từ URL; giá trị lạ bị bỏ (API sẽ từ chối), kho phải là kho có quyền, mặc định kho đầu. */
 export function readFilters(sp: URLSearchParams, warehouses: readonly string[]): Filters {
-  const status = sp.get("status");
   const kho = sp.get("kho");
+  const warehouseId = kho !== null && warehouses.includes(kho) ? kho : (warehouses[0] ?? "");
   return {
     q: (sp.get("q") ?? "").slice(0, MAX_Q),
-    status: isStatus(status) ? status : "",
+    quick: readQuick(sp.get("loc"), warehouseId !== ""),
     categoryId: uuidOr(sp.get("category")),
     tagId: uuidOr(sp.get("tag")),
-    warehouseId: kho !== null && warehouses.includes(kho) ? kho : (warehouses[0] ?? ""),
+    warehouseId,
   };
 }
 
@@ -140,7 +175,7 @@ export function writeFilters(f: Filters, mode: { view?: ListView; tab?: ListTab 
   if (mode.view === "grid") sp.set("xem", "luoi");
   if (mode.tab === "deleted") sp.set("tab", "da-xoa");
   if (f.q !== "") sp.set("q", f.q);
-  if (f.status !== "") sp.set("status", f.status);
+  if (f.quick !== "") sp.set("loc", QUICK_URL[f.quick]);
   if (f.categoryId !== "") sp.set("category", f.categoryId);
   if (f.tagId !== "") sp.set("tag", f.tagId);
   if (f.warehouseId !== "") sp.set("kho", f.warehouseId);
@@ -149,7 +184,7 @@ export function writeFilters(f: Filters, mode: { view?: ListView; tab?: ListTab 
 
 /** Có lọc hay tìm (kho chỉ là cách tính cột, không phải bộ lọc). */
 export function hasFilters(f: Filters): boolean {
-  return f.q.trim() !== "" || f.status !== "" || f.categoryId !== "" || f.tagId !== "";
+  return f.q.trim() !== "" || f.quick !== "" || f.categoryId !== "" || f.tagId !== "";
 }
 
 export interface FilterNames {
@@ -160,7 +195,7 @@ export interface FilterNames {
 /** Câu "Đang lọc: …" của trạng thái E (không tính ô tìm, đã nằm trong tiêu đề). */
 export function filterSummary(f: Filters, names: FilterNames): string {
   const parts: string[] = [];
-  if (f.status !== "") parts.push(`Trạng thái ${STATUS_FILTER[f.status]}`);
+  if (f.quick !== "") parts.push(QUICK_LABEL[f.quick]);
   if (f.categoryId !== "") parts.push(`danh mục ${names.category.get(f.categoryId) ?? "đã chọn"}`);
   if (f.tagId !== "") parts.push(`nhãn ${names.tag.get(f.tagId) ?? "đã chọn"}`);
   return parts.join(", ");

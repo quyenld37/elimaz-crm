@@ -1,0 +1,60 @@
+/* Bản B "dịu hơn" (ux-0312, 03/12): nạp SAU he-thong.css.
+   1) Nền chỉ cho 3 vai: dòng đang chọn, tin của mình, cảnh báo. Chip/số đếm bình thường không nền, chỉ viền mảnh.
+   2) Ba mức đậm: 400 chữ thường, 600 chỗ cần nhấn (tên, tiêu đề khối, nút chính, mục đang chọn), 700 tiêu đề trang.
+   3) Nền be ngả trung tính hơn để bớt "đục"; viền rõ hơn một chút để tách khối bằng đường kẻ thay cho mảng nền. */
+:root {
+  --surface: #f7f6f4;
+  --surface-strong: #f0eeeb;
+  --rule: #e4dfda;
+  --muted: #625a55;
+}
+h1 { font-weight: 700; }
+h2, .th-h .who b, .cus-h b { font-weight: 600; }
+.logo small, .nav-h { font-weight: 500; }
+.nav a { font-weight: 400; }
+.nav a.on { font-weight: 600; background: var(--surface); }
+.crumb b { font-weight: 500; }
+.tabs a, .ltabs a, .cmode { font-weight: 400; }
+.tabs a.on, .ltabs a.on, .cmode .on { font-weight: 600; }
+.btn { font-weight: 500; }
+.btn-primary { font-weight: 600; }
+.label, .sec h3, th { font-weight: 500; }
+th { background: transparent; border-bottom: 1px solid var(--rule); }
+.tbl td { border-top: 0; border-bottom: 1px solid var(--rule); }
+.tbl tbody tr:last-child td { border-bottom: 0; }
+
+/* Số đếm thường: không nền, chữ xám đậm; chỉ việc gấp có nền đỏ. */
+.cnt { background: transparent; color: var(--label); font-weight: 500; min-width: 0; padding: 0 2px; }
+.cnt.hot { background: var(--buy); color: var(--paper); font-weight: 600; min-width: 20px; padding: 0 6px; }
+.qchip .cnt, .qchip.on .cnt { background: transparent; color: inherit; }
+
+/* Chip trạng thái bình thường (đang chạy, nháp, nhãn khách): không nền, viền mảnh. Chỉ vàng/đỏ/xanh có nền. */
+.chip { font-weight: 500; background: transparent; box-shadow: inset 0 0 0 1px var(--rule); }
+.chip.off { color: var(--muted); }
+.chip.warn, .chip.danger, .chip.ok { box-shadow: none; }
+.chip.warn { background: var(--warn-soft); }
+.chip.danger { background: var(--danger-soft); }
+.chip.ok { background: var(--success-soft); }
+.tag, .tag-n { font-weight: 500; }
+.tag-n { background: transparent; box-shadow: inset 0 0 0 1px var(--rule); }
+.qchip { font-weight: 500; }
+.qchip.on { font-weight: 600; }
+
+/* Hộp chat: tin của khách trên nền trắng có viền, tin của mình nền be nhạt (thay khối nâu đậm). */
+.b.in .bx { background: var(--paper); box-shadow: inset 0 0 0 1px var(--rule); }
+.b.out .bx { background: var(--surface-strong); color: var(--ink); }
+.conv .nm { font-weight: 500; }
+.conv.unread .nm { font-weight: 600; }
+.conv.on { background: var(--surface); }
+.av { background: var(--surface); font-weight: 600; }
+.wait { font-weight: 500; }
+.dot-n { font-weight: 600; }
+.strip b { font-weight: 600; }
+.strip a { font-weight: 600; }
+.ctx a, .ro a { font-weight: 500; }
+
+/* Đơn: mã đơn, tiền đậm vừa; ô số tóm tắt không đậm quá. */
+td .two a.num, td b.num, td .num b { font-weight: 600 !important; }
+.stat b, .mini b { font-weight: 700; }
+.kv .total { font-weight: 700; }
+.thumb { opacity: 0.85; }

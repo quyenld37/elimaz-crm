@@ -6,7 +6,41 @@ import { useState, type ReactNode } from "react";
 import { shortTime } from "../../app/time";
 import { isoToVnLocal, vnLocalToIso } from "../ma-giam-gia/couponRules";
 import { runeCount } from "../web-campaigns/campaignRules";
-import { Button, Dialog } from "../../ui";
+import { Button, DateTimeInput, Dialog, Notice } from "../../ui";
+
+/**
+ * Tóm tắt thay đổi chưa lưu cho hộp "Bỏ thay đổi chưa lưu?" (W14): mỗi mục sửa/thêm/xóa một câu, thêm "Thứ tự đã đổi."
+ * khi các mục còn lại đổi chỗ. norm trả các trường so sánh (theo bản gửi máy chủ), fields là tên tiếng Việt của từng trường.
+ */
+export function changeSummary<T extends { id: string }>(
+  base: readonly T[],
+  draft: readonly T[],
+  o: { unit: string; norm: (x: T) => Record<string, unknown>; fields: Readonly<Record<string, string>> },
+): { count: number; detail: string } {
+  const lines: string[] = [];
+  const old = new Map(base.map((x) => [x.id, x]));
+  for (const [i, x] of draft.entries()) {
+    const was = old.get(x.id);
+    const who = `${o.unit} ${String(i + 1)}`;
+    if (was === undefined) {
+      lines.push(`${who}: thêm mới.`);
+      continue;
+    }
+    const a = o.norm(was);
+    const b = o.norm(x);
+    const changed = Object.keys(o.fields)
+      .filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
+      .map((k) => o.fields[k] ?? k);
+    if (changed.length > 0) lines.push(`${who}: ${changed.join(", ")}.`);
+  }
+  for (const [i, x] of base.entries()) {
+    if (!draft.some((d) => d.id === x.id)) lines.push(`Đã xóa ${o.unit} ${String(i + 1)} (vị trí cũ).`);
+  }
+  const kept = draft.filter((d) => old.has(d.id)).map((d) => d.id);
+  const was = base.filter((x) => draft.some((d) => d.id === x.id)).map((x) => x.id);
+  if (JSON.stringify(kept) !== JSON.stringify(was)) lines.push("Thứ tự đã đổi.");
+  return { count: lines.length, detail: lines.join(" ") };
+}
 
 /** Ô chữ có bộ đếm "n / max" (đếm theo ký tự như máy chủ); hint nối sau bộ đếm; area = ô nhiều dòng. */
 export function Counted(p: {
@@ -68,12 +102,11 @@ export function VnTimeInput({
   return (
     <label className="field">
       <span>{label}</span>
-      <input
+      <DateTimeInput
         className="input num"
-        type="datetime-local"
         value={value === undefined ? "" : isoToVnLocal(value)}
-        onChange={(e) => {
-          onChange(vnLocalToIso(e.target.value) ?? undefined);
+        onChange={(v) => {
+          onChange(vnLocalToIso(v) ?? undefined);
         }}
       />
     </label>
@@ -117,8 +150,8 @@ export function SaveBar(p: {
           </Button>
         </div>
       )}
-      {p.error !== null && <div className="box box-err">{p.error}</div>}
-      {p.done !== null && <p className="box box-ok">{p.done}</p>}
+      {p.error !== null && <Notice tone="err">{p.error}</Notice>}
+      {p.done !== null && <Notice tone="ok">{p.done}</Notice>}
     </>
   );
 }

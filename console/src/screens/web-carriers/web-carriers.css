@@ -1,21 +1,50 @@
 /* Lớp riêng của thẻ Hãng trên website (cuối màn Kết nối vận chuyển), chép từ mockup đã duyệt
    (docs/mockups/m5/web-carriers.html khối <style>, m5.css .ord .sw, m2.css .olist .oitem .radios). Chỉ dùng biến có
    sẵn: không màu, cỡ chữ, bo góc mới. */
+/* Khoảng cách với khối trên do khung cha đặt (Stack của trang riêng, tab của Kết nối vận chuyển), không lề trên. */
 .webcar {
-  margin-top: var(--space-lg);
+  display: grid;
+  gap: var(--space-lg);
+}
+.webcar .webcar-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+  align-content: start;
+}
+.webcar .card.webcar-card > h2 + *,
+.webcar .card.webcar-card > .row-between + * {
+  margin-top: 0;
+}
+.webcar .wc-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+/* Cột lưới mặc định là auto = rộng bằng nội dung dài nhất (tên tài khoản 120 ký tự): ép về minmax(0,1fr) để chữ xuống dòng. */
+.webcar .stack,
+.webcar .stack-sm,
+.webcar .olist {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 960px) {
+  .webcar .wc-cols {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
 }
 .webcar .olist {
   display: grid;
+  min-width: 0;
   gap: 0;
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
-  margin-top: var(--space-md);
 }
 .webcar .oitem {
   display: flex;
-  gap: 8px 16px;
+  gap: var(--space-sm) var(--space-md);
   align-items: center;
-  padding: 8px 12px;
+  padding: var(--space-sm) var(--space-ms);
   border-bottom: 1px solid var(--rule);
   flex-wrap: wrap;
 }
@@ -27,18 +56,21 @@
   color: var(--muted);
 }
 .webcar .oitem .grow {
-  min-width: 200px;
+  min-width: min(200px, 100%);
+  flex: 1 1 200px;
 }
 .webcar .ord {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
+  min-width: 24px;
   height: 24px;
-  border-radius: 50%;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: var(--r-card);
   border: 1px solid var(--edge);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   flex: none;
 }
 .webcar .sw {
@@ -47,7 +79,7 @@
   gap: var(--space-sm);
   min-height: var(--tap);
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 500;
 }
 .webcar .sw input {
   width: 18px;
@@ -61,6 +93,7 @@
   cursor: not-allowed;
 }
 .webcar fieldset {
+  min-width: 0;
   border: 0;
   padding: 0;
   margin: 0;
@@ -70,11 +103,16 @@
   gap: 0;
 }
 .webcar .radios .check {
-  padding: 4px 0;
+  padding: var(--space-xs) 0;
 }
 .webcar .box {
   margin-top: var(--space-md);
 }
-.webcar .wc-form {
-  margin-top: var(--space-lg);
+/* Tên tài khoản, tên hãng dài không dấu cách: xuống dòng trong khung, không đẩy trang rộng ra. */
+.webcar .oitem,
+.webcar .check,
+.webcar .small,
+.webcar .hint {
+  overflow-wrap: anywhere;
+  min-width: 0;
 }

@@ -1,5 +1,7 @@
 // API giả (fetch) và cách dựng cho test vitest của màn Khách. Chỉ test nhập tệp này. Trả đúng kiểu của client sinh.
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
+import { clearDialogs, clearToasts } from "../../ui";
 import type {
   ChannelAccount,
   Customer,
@@ -20,7 +22,8 @@ import { NOT_FOUND, bodyOf, page, renderScreens, reply, type Write } from "../..
 import { screens } from "./route";
 
 /** Hộp thoại trong jsdom: dùng chung bản của màn Đơn. */
-export { stubDialog } from "../don/donTestkit";
+import { stubDialog } from "../don/donTestkit";
+export { stubDialog };
 
 export const C1 = "0195f3b2-0000-7000-8000-00000000c001";
 export const C2 = "0195f3b2-0000-7000-8000-00000000c002";
@@ -301,4 +304,35 @@ export function nth<T>(xs: readonly T[], i: number): T {
   const x = xs[i];
   if (x === undefined) throw new Error(`thiếu phần tử thứ ${String(i)}`);
   return x;
+}
+
+/** Đầu mỗi test: hộp thoại giả và API giả mới. */
+export function freshFake(): Fake {
+  stubDialog();
+  return installFake();
+}
+
+/** Cuối mỗi test: dọn màn, toast, hộp thoại, đồng hồ giả và API giả. */
+export function cleanupKhach() {
+  cleanup();
+  clearToasts();
+  clearDialogs();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+}
+
+/** Mở menu Công cụ rồi bấm một mục. */
+export async function openTool(name: string) {
+  fireEvent.click(await screen.findByRole("button", { name: "Công cụ" }));
+  fireEvent.click(screen.getByRole("menuitem", { name }));
+}
+
+/** Mở hộp Thêm khách, điền họ tên và một ô nữa, bấm Thêm khách; trả hộp thoại. */
+export async function submitAddCustomer(fullName: string, field: string, value: string) {
+  fireEvent.click(await screen.findByRole("button", { name: "Thêm khách" }));
+  const dlg = screen.getByRole("dialog", { name: "Thêm khách" });
+  fireEvent.change(within(dlg).getByLabelText("Họ tên"), { target: { value: fullName } });
+  fireEvent.change(within(dlg).getByLabelText(field), { target: { value } });
+  fireEvent.click(within(dlg).getByRole("button", { name: "Thêm khách" }));
+  return dlg;
 }

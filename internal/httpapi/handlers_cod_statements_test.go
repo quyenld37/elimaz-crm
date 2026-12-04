@@ -250,20 +250,66 @@ func checkCodLists(t *testing.T, e *m3Env, id string) {
 		first["carrierKey"] != shiptest.CarrierKey || first["orderId"] != nil {
 		t.Errorf("mục đầu: %v", first)
 	}
+	checkCodDiscrepancySummary(t, got)
 	cur, _ := got["nextCursor"].(string)
 	if code, got := e.send(http.MethodGet, "/api/v1/cod/discrepancies?limit=2&cursor="+cur, m3Accounter, ""); code != http.StatusOK {
 		t.Errorf("trang 2: %d %v", code, got)
-	} else if ls, _ := got["items"].([]any); len(ls) != 1 || got["nextCursor"] != nil {
-		t.Errorf("trang 2: %v", got)
+	} else if ls, _ := got["items"].([]any); len(ls) != 1 || got["nextCursor"] != nil || got["summary"] != nil {
+		t.Errorf("trang 2 (không tổng): %v", got)
 	}
-	if code, got := e.send(http.MethodGet, "/api/v1/cod/overdue", m3Manager, ""); code != http.StatusOK {
-		t.Errorf("quá hạn: %d %v", code, got)
-	} else if ls, ok := got["items"].([]any); !ok || len(ls) != 0 {
-		t.Errorf("quá hạn: %v", got)
-	}
+	checkCodDiscrepancyFilters(t, e)
+	checkCodOverdue(t, e)
 	for _, path := range []string{"/api/v1/cod/discrepancies?cursor=x", "/api/v1/cod/overdue?cursor=x"} {
 		if code, b := e.send(http.MethodGet, path, m3Accounter, ""); code != http.StatusBadRequest || b["error"] != "invalid_input" {
 			t.Errorf("%s: %d %v", path, code, b)
 		}
+	}
+}
+
+// checkCodDiscrepancySummary: tổng chỉ ở trang đầu; ba dòng ngoài hệ thống của một hãng, không tiền (Task 636).
+func checkCodDiscrepancySummary(t *testing.T, got map[string]any) {
+	t.Helper()
+	sum, _ := got["summary"].([]any)
+	if len(sum) != 1 {
+		t.Fatalf("tổng lệch đối soát: %v", got["summary"])
+	}
+	if r, _ := sum[0].(map[string]any); r["kind"] != "statement_line" || r["carrierKey"] != shiptest.CarrierKey ||
+		r["items"] != float64(3) || r["shortAmount"] != float64(0) || r["overAmount"] != float64(0) {
+		t.Errorf("dòng tổng: %v", sum[0])
+	}
+}
+
+// checkCodDiscrepancyFilters: lọc loại, hãng nằm trong câu SQL (Task 636); loại sai → 400.
+func checkCodDiscrepancyFilters(t *testing.T, e *m3Env) {
+	t.Helper()
+	for _, c := range []struct {
+		query string
+		items int
+	}{
+		{"kind=statement_line", 3},
+		{"kind=open_remainder", 0},
+		{"carrierKey=" + shiptest.CarrierKey, 3},
+		{"carrierKey=khong_co", 0},
+		{"kind=statement_line&carrierKey=khong_co", 0},
+	} {
+		code, got := e.send(http.MethodGet, "/api/v1/cod/discrepancies?"+c.query+"&limit=50", m3Accounter, "")
+		if ls, _ := got["items"].([]any); code != http.StatusOK || len(ls) != c.items {
+			t.Errorf("lọc %s: %d, %d mục, mong %d", c.query, code, len(ls), c.items)
+		}
+	}
+	if code, b := e.send(http.MethodGet, "/api/v1/cod/discrepancies?kind=bogus", m3Accounter, ""); code != http.StatusBadRequest {
+		t.Errorf("loại sai: %d %v", code, b)
+	}
+}
+
+// checkCodOverdue: quá hạn rỗng; tổng ở trang đầu là mảng rỗng (không phải thiếu khóa) (Task 636).
+func checkCodOverdue(t *testing.T, e *m3Env) {
+	t.Helper()
+	if code, got := e.send(http.MethodGet, "/api/v1/cod/overdue", m3Manager, ""); code != http.StatusOK {
+		t.Errorf("quá hạn: %d %v", code, got)
+	} else if ls, ok := got["items"].([]any); !ok || len(ls) != 0 {
+		t.Errorf("quá hạn: %v", got)
+	} else if sm, ok := got["summary"].([]any); !ok || len(sm) != 0 {
+		t.Errorf("tổng quá hạn rỗng phải là mảng rỗng ở trang đầu: %v", got["summary"])
 	}
 }

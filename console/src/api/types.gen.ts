@@ -347,6 +347,30 @@ export type LostFilePage = {
     nextCursor?: string;
 };
 
+/**
+ * Số việc nền cần người xử lý theo trạng thái (Task 647); total là tổng ba trạng thái
+ */
+export type JobCounts = {
+    total: number;
+    dead: number;
+    inDoubt: number;
+    /**
+     * Việc đã bỏ (abandonJob) hoặc hết hạn sống
+     */
+    expired: number;
+};
+
+export type StaffEmailCheck = {
+    /**
+     * Email đã có tài khoản (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken
+     */
+    taken: boolean;
+    /**
+     * Tên hiển thị của tài khoản, chỉ khi tài khoản thuộc shop của người gọi
+     */
+    displayName?: string;
+};
+
 export type LostFile = {
     fileId: string;
     /**
@@ -358,6 +382,10 @@ export type LostFile = {
      */
     productId?: string;
     productCode?: string;
+    /**
+     * Tên mẫu (cùng mẫu với productCode); không có khi tệp không gắn mẫu (Task 647)
+     */
+    productName?: string;
     lostAt: string;
 };
 
@@ -1771,6 +1799,22 @@ export type OrderRequestEvent = {
 
 export type OrderCounts = {
     /**
+     * Đủ 6 nhóm của Nhanh theo thứ tự thanh (Task 635): số đơn của nhóm (tổng các nhãn của nhóm), số đơn cần xử lý (nhãn tô đỏ: chờ duyệt giảm giá, chờ hàng, thất bại, đang yêu cầu hủy), các nhãn con theo thứ tự thanh nhãn
+     */
+    groups: Array<{
+        group: OrderGroup;
+        count: number;
+        attention: number;
+        labels: Array<OrderLabel>;
+    }>;
+    /**
+     * Đủ 4 loại hủy của các đơn cancelled (Task 635); cộng lại bằng số của nhãn cancelled
+     */
+    cancelKinds: Array<{
+        kind: OrderCancelKind;
+        count: number;
+    }>;
+    /**
      * Đủ 17 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0
      */
     labels: Array<{
@@ -1867,6 +1911,36 @@ export type UpdateCustomerSegmentSettingsRequest = {
     bigSpendMin: number;
     lapsedDays: number;
     version: number;
+};
+
+export type LivePendingCount = {
+    /**
+     * Số đơn nháp có ghi nhận trong các phiên đó, mỗi đơn một lần
+     */
+    count: number;
+};
+
+/**
+ * Số đợt theo trạng thái; draft + scheduled + open + closed = total
+ */
+export type FlashSaleCounts = {
+    total: number;
+    draft: number;
+    scheduled: number;
+    open: number;
+    closed: number;
+};
+
+/**
+ * Số chiến dịch chưa xóa theo trạng thái hiển thị; draft + paused + scheduled + active + ended = total
+ */
+export type WebCampaignCounts = {
+    total: number;
+    draft: number;
+    paused: number;
+    scheduled: number;
+    active: number;
+    ended: number;
 };
 
 export type CouponCounts = {
@@ -2667,6 +2741,7 @@ export type StockDocument = {
     note: string;
     version: number;
     createdAt: string;
+    createdBy?: Actor;
     postedAt?: string;
     /**
      * Rỗng ở danh sách
@@ -2887,6 +2962,16 @@ export type OrderStatus = 'draft' | 'new' | 'confirmed' | 'cancel_requested' | '
  * Nhãn gộp của đơn (internal/queries/orderview, Task M2-08; sending từ M3 Task M3-28), đúng thứ tự thanh nhãn
  */
 export type OrderLabel = 'draft' | 'new' | 'awaiting_discount_approval' | 'awaiting_customer' | 'out_of_stock' | 'confirmed' | 'packing' | 'packed' | 'sending' | 'awaiting_pickup' | 'shipping' | 'delivery_failed' | 'returning' | 'cancel_requested' | 'cancelled' | 'delivered' | 'returned';
+
+/**
+ * Nhóm của Nhanh trên thanh danh sách đơn (Task 635): confirm Xác nhận, pack Đóng gói, ship Đang chuyển, done Thành công, returns Chuyển hoàn, cancel Hủy (orderview.Groups)
+ */
+export type OrderGroup = 'confirm' | 'pack' | 'ship' | 'done' | 'returns' | 'cancel';
+
+/**
+ * Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng), carrier HVC hủy (hủy qua hãng, dù lý do là gì)
+ */
+export type OrderCancelKind = 'customer' | 'out_of_stock' | 'system' | 'carrier';
 
 /**
  * Lý do đơn mới còn chờ; không có trường này nghĩa là không chờ
@@ -3349,6 +3434,7 @@ export type OrderListItem = {
      * Đơn hủy qua hãng — màn hiện HVC hủy (Task 593)
      */
     cancelledViaCarrier?: boolean;
+    cancelKind?: OrderCancelKind;
     /**
      * Gốc của khách
      */
@@ -3458,6 +3544,10 @@ export type Return = {
     code: string;
     orderId: string;
     shipmentId?: string;
+    /**
+     * Mã vận đơn của hãng của vận đơn gắn phiếu; vắng khi phiếu không có vận đơn hay vận đơn chưa có mã
+     */
+    trackingCode?: string;
     kind: ReturnKind;
     status: ReturnStatus;
     reason?: string;
@@ -4714,6 +4804,30 @@ export type CodStatementDetail = {
     nextCursor?: string;
 };
 
+/**
+ * Số bảng kê theo trạng thái; total bằng tổng sáu trạng thái (Task 647)
+ */
+export type CodStatementCounts = {
+    total: number;
+    imported: number;
+    parsing: number;
+    parseFailed: number;
+    parsed: number;
+    matched: number;
+    confirmed: number;
+};
+
+/**
+ * openRemaining: tổng còn phải hoàn (số tiền trừ số đã chi) của nghĩa vụ đang mở (Task 647)
+ */
+export type RefundObligationCounts = {
+    total: number;
+    open: number;
+    paid: number;
+    waived: number;
+    openRemaining: Money;
+};
+
 export type CodStatementConfirmed = {
     statement: CodStatement;
     /**
@@ -4743,9 +4857,27 @@ export type CodDiscrepancy = {
     matchStatus?: CodMatchStatus;
 };
 
+/**
+ * Tổng của một (loại, hãng) trong "Lệch đối soát". Tiền chỉ tính trên vận đơn còn số dư hãng giữ ≠ 0, mỗi vận đơn một lần: shortAmount là phần hãng còn giữ (carrier_holding > 0, cần đòi hãng), overAmount là phần hãng chuyển dư (< 0, lấy trị tuyệt đối). Mục không có tiền (trùng, ngoài hệ thống, tiền về rồi hoàn) chỉ có items.
+ */
+export type CodDiscrepancySummaryRow = {
+    kind: 'statement_line' | 'open_remainder' | 'remitted_then_returned';
+    /**
+     * Rỗng khi mục không gắn được hãng
+     */
+    carrierKey: string;
+    items: number;
+    shortAmount: Money;
+    overAmount: Money;
+};
+
 export type CodDiscrepancyPage = {
     items: Array<CodDiscrepancy>;
     nextCursor?: string;
+    /**
+     * Chỉ ở trang đầu (không cursor), rỗng khi không có mục (Task 636)
+     */
+    summary?: Array<CodDiscrepancySummaryRow>;
 };
 
 export type CodOverdue = {
@@ -4759,9 +4891,19 @@ export type CodOverdue = {
     days: number;
 };
 
+export type CodOverdueSummaryRow = {
+    carrierKey: string;
+    shipments: number;
+    carrierHolding: Money;
+};
+
 export type CodOverduePage = {
     items: Array<CodOverdue>;
     nextCursor?: string;
+    /**
+     * Chỉ ở trang đầu (không cursor), tiền hãng đang giữ theo hãng của mọi vận đơn quá hạn (Task 636)
+     */
+    summary?: Array<CodOverdueSummaryRow>;
 };
 
 /**
@@ -5249,6 +5391,7 @@ export type FlashSaleSummary = {
      * Số đơn vị suất đã bán (đơn đã hoàn tất; đang giữ cho đơn nháp không tính), đếm trong PostgreSQL; đợt nháp 0 (Task 528)
      */
     sold: number;
+    revenue?: Money;
     createdAt: string;
     updatedAt: string;
 };
@@ -5458,6 +5601,7 @@ export type WebCampaign = {
      */
     bannerPositions?: Array<number>;
     preview?: WebCampaignPreviewCounts;
+    revenue?: Money;
     createdAt: string;
     updatedAt: string;
 };
@@ -5826,6 +5970,10 @@ export type AuditActorList = {
     items: Array<AuditActor>;
 };
 
+export type AuditLogCount = {
+    total: number;
+};
+
 export type AuditLogPage = {
     items: Array<AuditLog>;
     /**
@@ -6158,6 +6306,14 @@ export type ConversationSummary = {
     unreadCount: number;
     lastMessageAt: string;
     lastSnippet?: string;
+    /**
+     * Hướng tin cuối (Task 651): in là khách nhắn, out là shop gửi ("Bạn: …" ở dòng hội thoại). Chỉ danh sách hội thoại của hộp chat điền; không có khi hội thoại chưa có tin nhắn/comment nào
+     */
+    lastDirection?: MessageDirection;
+    /**
+     * Tin cuối do shop gửi và gửi lỗi (failed hay expired; in_doubt chưa chắc nên không tính): dòng hội thoại hiện "Chưa gửi được". Chỉ danh sách hội thoại của hộp chat điền
+     */
+    lastSendFailed?: boolean;
     post?: ChatPostRef;
     hasOpenDraft: boolean;
     /**
@@ -6894,6 +7050,10 @@ export type SalesDashboardPrevious = {
      * Đủ 24 giờ của kỳ trước; chỉ khi kỳ một ngày (Task 587)
      */
     byHour?: Array<SalesDashboardHourRow>;
+    /**
+     * Có khi kỳ đang xem là đúng một ngày và hôm nay giờ VN nằm trong kỳ: các ô số placed, active, cancelled, delivered, returned, avgGoodsAmount của kỳ trước chỉ tính tới mốc này (cùng giờ phút của hôm qua, loại trừ) để so cùng giờ; period và byHour vẫn là cả ngày. Không có: các ô là cả kỳ trước (Task 636)
+     */
+    sameHourUntil?: string;
 };
 
 export type SalesDashboardReport = {
@@ -8119,6 +8279,38 @@ export type ListAuditLogsResponses = {
 
 export type ListAuditLogsResponse = ListAuditLogsResponses[keyof ListAuditLogsResponses];
 
+export type CountAuditLogsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        action?: string;
+        actorId?: string;
+        entityType?: string;
+        entityId?: string;
+        from?: string;
+        to?: string;
+    };
+    url: '/api/v1/identity/audit-logs/count';
+};
+
+export type CountAuditLogsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountAuditLogsError = CountAuditLogsErrors[keyof CountAuditLogsErrors];
+
+export type CountAuditLogsResponses = {
+    /**
+     * Tổng số dòng
+     */
+    200: AuditLogCount;
+};
+
+export type CountAuditLogsResponse = CountAuditLogsResponses[keyof CountAuditLogsResponses];
+
 export type ListAuditActorsData = {
     body?: never;
     path?: never;
@@ -8199,6 +8391,36 @@ export type CreateStaffResponses = {
 };
 
 export type CreateStaffResponse = CreateStaffResponses[keyof CreateStaffResponses];
+
+export type CheckStaffEmailData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Email cần kiểm; không ghi vào log. Sai dạng → 400 invalid_input
+         */
+        email: string;
+    };
+    url: '/api/v1/identity/users/email-check';
+};
+
+export type CheckStaffEmailErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CheckStaffEmailError = CheckStaffEmailErrors[keyof CheckStaffEmailErrors];
+
+export type CheckStaffEmailResponses = {
+    /**
+     * checkStaffEmail
+     */
+    200: StaffEmailCheck;
+};
+
+export type CheckStaffEmailResponse = CheckStaffEmailResponses[keyof CheckStaffEmailResponses];
 
 export type ReplaceStaffGrantsData = {
     body: ReplaceGrantsRequest;
@@ -8818,6 +9040,31 @@ export type ListJobsResponses = {
 };
 
 export type ListJobsResponse = ListJobsResponses[keyof ListJobsResponses];
+
+export type CountJobsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/platform/jobs/counts';
+};
+
+export type CountJobsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountJobsError = CountJobsErrors[keyof CountJobsErrors];
+
+export type CountJobsResponses = {
+    /**
+     * countJobs
+     */
+    200: JobCounts;
+};
+
+export type CountJobsResponse = CountJobsResponses[keyof CountJobsResponses];
 
 export type RetryJobData = {
     body?: never;
@@ -10433,6 +10680,10 @@ export type ListOrdersData = {
          */
         labelPrinted?: boolean;
         /**
+         * Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635)
+         */
+        cancelKind?: Array<OrderCancelKind>;
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -10859,6 +11110,10 @@ export type ListCustomersData = {
          * Nhóm khách dựng sẵn như countCustomers, bốn nhóm của Nhanh + Tiềm năng (Task 576, 573); không đi cùng q (→ 400 invalid_input)
          */
         segment?: 'common' | 'lapsed' | 'frequent' | 'big_spender' | 'prospect';
+        /**
+         * Cách xếp (Task 647): created = mới tạo trước (mặc định), last_order = mua gần nhất trước, total_spent = đã chi nhiều nhất trước, order_count = nhiều đơn nhất trước; không đi cùng q (→ 400 invalid_input); con trỏ chỉ dùng lại với đúng cách xếp đã nhận nó (khác → 400 invalid_input)
+         */
+        sort?: 'created' | 'last_order' | 'total_spent' | 'order_count';
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
@@ -11655,6 +11910,39 @@ export type CreateCustomerTagResponses = {
 
 export type CreateCustomerTagResponse = CreateCustomerTagResponses[keyof CreateCustomerTagResponses];
 
+export type DeleteCustomerTagData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tagId: string;
+    };
+    query?: never;
+    url: '/api/v1/customer-tags/{tagId}';
+};
+
+export type DeleteCustomerTagErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteCustomerTagError = DeleteCustomerTagErrors[keyof DeleteCustomerTagErrors];
+
+export type DeleteCustomerTagResponses = {
+    /**
+     * deleteCustomerTag
+     */
+    204: void;
+};
+
+export type DeleteCustomerTagResponse = DeleteCustomerTagResponses[keyof DeleteCustomerTagResponses];
+
 export type UpdateCustomerTagData = {
     body: UpdateCustomerTagRequest;
     headers: {
@@ -12228,6 +12516,10 @@ export type ListReturnsData = {
         status?: ReturnStatus;
         kind?: ReturnKind;
         /**
+         * Mã vận đơn của hãng (quét nhãn hoặc gõ tay, G11 Task 649): chỉ phiếu của vận đơn có mã đó. Khớp đúng sau khi chuẩn hóa (hoa/thường, bỏ khoảng trắng); không khớp vận đơn nào thì trang rỗng.
+         */
+        trackingCode?: string;
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -12619,6 +12911,39 @@ export type CountCouponsResponses = {
 
 export type CountCouponsResponse = CountCouponsResponses[keyof CountCouponsResponses];
 
+export type DeleteCouponData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        couponId: string;
+    };
+    query?: never;
+    url: '/api/v1/coupons/{couponId}';
+};
+
+export type DeleteCouponErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteCouponError = DeleteCouponErrors[keyof DeleteCouponErrors];
+
+export type DeleteCouponResponses = {
+    /**
+     * deleteCoupon
+     */
+    204: void;
+};
+
+export type DeleteCouponResponse = DeleteCouponResponses[keyof DeleteCouponResponses];
+
 export type GetCouponData = {
     body?: never;
     path: {
@@ -12864,6 +13189,64 @@ export type CreateFlashSaleResponses = {
 };
 
 export type CreateFlashSaleResponse = CreateFlashSaleResponses[keyof CreateFlashSaleResponses];
+
+export type CountFlashSalesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/flash-sales/counts';
+};
+
+export type CountFlashSalesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountFlashSalesError = CountFlashSalesErrors[keyof CountFlashSalesErrors];
+
+export type CountFlashSalesResponses = {
+    /**
+     * countFlashSales
+     */
+    200: FlashSaleCounts;
+};
+
+export type CountFlashSalesResponse = CountFlashSalesResponses[keyof CountFlashSalesResponses];
+
+export type DeleteFlashSaleData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        flashSaleId: string;
+    };
+    query?: never;
+    url: '/api/v1/flash-sales/{flashSaleId}';
+};
+
+export type DeleteFlashSaleErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteFlashSaleError = DeleteFlashSaleErrors[keyof DeleteFlashSaleErrors];
+
+export type DeleteFlashSaleResponses = {
+    /**
+     * deleteFlashSale
+     */
+    204: void;
+};
+
+export type DeleteFlashSaleResponse = DeleteFlashSaleResponses[keyof DeleteFlashSaleResponses];
 
 export type GetFlashSaleData = {
     body?: never;
@@ -13216,6 +13599,31 @@ export type CreateWebCampaignResponses = {
 };
 
 export type CreateWebCampaignResponse = CreateWebCampaignResponses[keyof CreateWebCampaignResponses];
+
+export type CountWebCampaignsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/web-campaigns/counts';
+};
+
+export type CountWebCampaignsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountWebCampaignsError = CountWebCampaignsErrors[keyof CountWebCampaignsErrors];
+
+export type CountWebCampaignsResponses = {
+    /**
+     * countWebCampaigns
+     */
+    200: WebCampaignCounts;
+};
+
+export type CountWebCampaignsResponse = CountWebCampaignsResponses[keyof CountWebCampaignsResponses];
 
 export type GetWebCampaignData = {
     body?: never;
@@ -15636,6 +16044,31 @@ export type ListRefundObligationsResponses = {
 
 export type ListRefundObligationsResponse = ListRefundObligationsResponses[keyof ListRefundObligationsResponses];
 
+export type CountRefundObligationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/refund-obligations/counts';
+};
+
+export type CountRefundObligationsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountRefundObligationsError = CountRefundObligationsErrors[keyof CountRefundObligationsErrors];
+
+export type CountRefundObligationsResponses = {
+    /**
+     * countRefundObligations
+     */
+    200: RefundObligationCounts;
+};
+
+export type CountRefundObligationsResponse = CountRefundObligationsResponses[keyof CountRefundObligationsResponses];
+
 export type PayRefundObligationData = {
     body: PayRefundObligationRequest;
     headers: {
@@ -15766,6 +16199,33 @@ export type ImportCodStatementResponses = {
 
 export type ImportCodStatementResponse = ImportCodStatementResponses[keyof ImportCodStatementResponses];
 
+export type CountCodStatementsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        carrierAccountId?: string;
+    };
+    url: '/api/v1/cod-statements/counts';
+};
+
+export type CountCodStatementsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountCodStatementsError = CountCodStatementsErrors[keyof CountCodStatementsErrors];
+
+export type CountCodStatementsResponses = {
+    /**
+     * countCodStatements
+     */
+    200: CodStatementCounts;
+};
+
+export type CountCodStatementsResponse = CountCodStatementsResponses[keyof CountCodStatementsResponses];
+
 export type GetCodStatementData = {
     body?: never;
     path: {
@@ -15773,6 +16233,10 @@ export type GetCodStatementData = {
     };
     query?: {
         matchStatus?: CodMatchStatus;
+        /**
+         * Chỉ dòng có mã vận đơn chứa chữ này (không phân biệt hoa thường, tối đa 64 ký tự); tổng theo kết quả khớp vẫn tính mọi dòng (Task 647). Không ghi vào log
+         */
+        trackingCode?: string;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
@@ -15837,6 +16301,8 @@ export type ListCodDiscrepanciesData = {
     body?: never;
     path?: never;
     query?: {
+        kind?: 'statement_line' | 'open_remainder' | 'remitted_then_returned';
+        carrierKey?: string;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
@@ -15868,6 +16334,7 @@ export type ListCodOverdueData = {
     body?: never;
     path?: never;
     query?: {
+        carrierKey?: string;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
@@ -19386,6 +19853,36 @@ export type ListLiveSessionsResponses = {
 
 export type ListLiveSessionsResponse = ListLiveSessionsResponses[keyof ListLiveSessionsResponses];
 
+export type CountLivePendingData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Mốc bắt đầu phiên (đầu ngày hôm nay giờ Việt Nam do màn hình tính)
+         */
+        since: string;
+    };
+    url: '/api/v1/live-sessions/pending-count';
+};
+
+export type CountLivePendingErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountLivePendingError = CountLivePendingErrors[keyof CountLivePendingErrors];
+
+export type CountLivePendingResponses = {
+    /**
+     * countLivePending
+     */
+    200: LivePendingCount;
+};
+
+export type CountLivePendingResponse = CountLivePendingResponses[keyof CountLivePendingResponses];
+
 export type EndLiveSessionManuallyData = {
     body?: never;
     headers: {
@@ -19432,6 +19929,10 @@ export type ListLiveCommentsData = {
         limit?: number;
         phoneOnly?: boolean;
         unhandledOnly?: boolean;
+        /**
+         * Tìm theo tên khách hay chữ trong comment, không phân biệt hoa thường; không ghi vào log (Task 637)
+         */
+        q?: string;
     };
     url: '/api/v1/live-sessions/{id}/comments';
 };

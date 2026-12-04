@@ -5,6 +5,7 @@
 import type { AskAddressResult, LiveComment, LiveDraftItem, LiveDraftRef, LiveSession } from "../../api";
 import { ApiError } from "../../app/errors";
 import { VN_TIME_ZONE } from "../../app/time";
+import type { Tone } from "../../ui";
 
 /** Chủ đề báo hiệu realtime của comment live (máy chủ: conversation.TopicLiveComments; entity.id = mã phiên). */
 export const TOPIC_LIVE_COMMENTS = "live.comments";
@@ -32,6 +33,18 @@ export function mergeComments(prev: readonly LiveComment[], incoming: readonly L
  */
 export function unseenCount(total: number, baseline: number, lastVisible: number): number {
   return Math.max(0, total - Math.max(baseline, lastVisible + 1));
+}
+
+/** Số comment gửi trong windowMs gần nhất tính từ nowMs (màn tự đếm từ comment đã tải, không cần máy chủ). */
+export function recentCount(items: readonly Pick<LiveComment, "sentAt">[], nowMs: number, windowMs: number): number {
+  return items.filter((c) => Date.parse(c.sentAt) >= nowMs - windowMs).length;
+}
+
+/** Comment có SĐT chưa lên đơn ngay sau comment đang mở (L5); không có hoặc không thấy comment đang mở thì null. */
+export function nextUnhandled(items: readonly LiveComment[], currentId: string): LiveComment | null {
+  const at = items.findIndex((c) => c.messageId === currentId);
+  if (at < 0) return null;
+  return items.slice(at + 1).find((c) => c.hasPhone && c.claim === undefined) ?? null;
 }
 
 const CLOCK = new Intl.DateTimeFormat("en-GB", {
@@ -173,9 +186,10 @@ export function askAfterClaim(ask: AskAddressResult): { ok: boolean; text: strin
 }
 
 /** Chip cột "Xin địa chỉ" của bảng đơn nháp (Task 173 Quyết định 4; tệp task 177 Quyết định 5). */
-export function askChip(ask: AskAddressResult): { cls: string; label: string; reason: string | null } {
+export function askChip(ask: AskAddressResult): { tone: Tone; label: string; reason: string | null } {
   const reason = ask.reason !== undefined && ask.reason !== "" ? ask.reason : null;
-  if (ask.status === "queued" && reason === null) return { cls: "chip chip-ok", label: "Đã xin địa chỉ", reason };
-  if (ask.status === "not_requested") return { cls: "chip", label: "Chưa xin", reason };
-  return { cls: "chip chip-err", label: "Chưa xin được", reason };
+  if (ask.status === "queued" && reason === null) return { tone: "success", label: "Đã xin địa chỉ", reason };
+  if (ask.status === "not_requested") return { tone: "off", label: "Chưa xin", reason };
+  // Cần chú ý (vàng, DESIGN.md): người làm Live xem lý do rồi nhắn tay; không phải lỗi hệ thống.
+  return { tone: "attention", label: "Chưa xin được", reason };
 }

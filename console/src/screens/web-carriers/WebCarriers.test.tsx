@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 // Thẻ "Hãng trên website" ở cuối màn Kết nối vận chuyển (Task 208, M5-25; mockup docs/mockups/m5/web-carriers.html
 // trạng thái A, B, C; HV09–HV12). Mục menu "Hãng trên web" (nhóm Website) mở chính màn đó và cuộn tới thẻ.
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CarrierAccount, WebCarrierStat } from "../../api";
 import { renderScreens } from "../../app/screenTestkit";
+import { DialogHost } from "../../ui";
 import {
   LONG_NAME,
   MANAGER,
@@ -48,8 +49,6 @@ const stat = (a: CarrierAccount, shipments30d: number, preferred = false): WebCa
 let fake: Fake;
 beforeEach(() => {
   stubDialog();
-  // jsdom không có scrollIntoView (mục menu Hãng trên web cuộn tới thẻ).
-  Element.prototype.scrollIntoView = vi.fn();
   fake = installFake();
   fake.accounts = mockupAccounts();
   const [vtp, best, spx] = fake.accounts;
@@ -66,7 +65,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const open = () => renderScreens([...carrierScreens, ...screens], "/website/hang-tren-web");
+const open = () => {
+  render(<DialogHost />);
+  return openScreens();
+};
+const openScreens = () => renderScreens([...carrierScreens, ...screens], "/website/hang-tren-web");
 const card = async () => screen.findByRole("region", { name: "Hãng trên website" });
 const item = (name: string) => {
   const el = [...document.querySelectorAll<HTMLElement>(".olist .oitem")].find(
@@ -163,36 +166,41 @@ describe("trạng thái A: danh sách, thứ tự, số vận đơn, chọn sẵ
     expect(within(c).getByText("Chưa có thay đổi.")).toBeTruthy();
   });
 
-  it("mục menu Hãng trên web cuộn tới thẻ; mở Kết nối vận chuyển thì không cuộn", async () => {
+  it("W15: trang riêng tên Hãng trên web, đường dẫn Website, liên kết Kết nối vận chuyển ›, hai cột; không cuộn", async () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
-    const first = open();
-    await card();
-    await waitFor(() => {
-      expect(scroll).toHaveBeenCalledTimes(1);
-    });
-    first.unmount();
-    scroll.mockClear();
-    renderScreens(carrierScreens, "/settings/carriers");
-    await card();
+    open();
+    const c = await card();
+    expect(screen.getByRole("heading", { level: 1, name: "Hãng trên web" })).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Đường dẫn" }).textContent).toBe("WebsiteHãng trên web");
+    expect(screen.getByRole("link", { name: "Kết nối vận chuyển ›" }).getAttribute("href")).toBe("/settings/carriers");
+    await listed(c);
+    expect(within(c).getByRole("heading", { name: "Hãng khách thấy" })).toBeTruthy();
+    expect(within(c).getByRole("heading", { name: "Khi khách đặt hàng" })).toBeTruthy();
     expect(scroll).not.toHaveBeenCalled();
   });
 
-  it("nhắc việc trước khi website dùng báo phí của CRM: thiếu phí dự phòng → báo còn thiếu", async () => {
-    open();
-    const box = await screen.findByRole("note", { name: "Trước khi website dùng báo phí của CRM" });
-    expect(box.textContent).toContain("bật “Hiện trên website” cho ít nhất một hãng");
-    expect(box.textContent).toContain("nhập phí dự phòng");
-    expect(box.textContent).toContain("Còn thiếu: phí dự phòng");
+  it("G12: mở Kết nối vận chuyển thì ở thẻ 'Tài khoản hãng'; bấm thẻ 'Hãng trên website' mới thấy thẻ web", async () => {
+    renderScreens(carrierScreens, "/settings/carriers");
+    await screen.findByRole("table");
+    expect(screen.getByRole("tab", { name: /Tài khoản hãng/ }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("region", { name: "Hãng trên website" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /Hãng trên website/ }));
+    await card();
   });
 
-  it("đủ hai việc → báo đã đủ", async () => {
+  it("thiếu phí dự phòng → khung đỏ một câu 'Còn thiếu: …'", async () => {
+    open();
+    expect(await screen.findByText("Còn thiếu: phí dự phòng.")).toBeTruthy();
+    expect(screen.getByText(/bật “Hiện trên website” cho ít nhất một hãng/)).toBeTruthy();
+    expect(screen.getByText("Còn thiếu: phí dự phòng.").closest(".ui-notice")?.className).toContain("ui-notice-err");
+  });
+
+  it("đủ hai việc → khung xanh 'đã dùng được báo phí'", async () => {
     fake.webSettings = { ...fake.webSettings, fallbackFee: 30000 };
     open();
-    const box = await screen.findByRole("note", { name: "Trước khi website dùng báo phí của CRM" });
-    await waitFor(() => {
-      expect(box.textContent).toContain("Đã đủ");
-    });
+    const ok = await screen.findByText(/Website đã dùng được báo phí của CRM/);
+    expect(ok.closest(".ui-notice")?.className).toContain("ui-notice-ok");
   });
 });
 
@@ -221,7 +229,7 @@ describe("bật, ẩn, đổi thứ tự (lưu ngay từng tài khoản)", () =>
     });
     expect(fake.writes[0]?.body).toEqual({ version: 6, showOnWeb: false });
     const info = await screen.findByText(/đã bỏ chọn sẵn/);
-    expect(info.closest(".box")?.textContent).toContain(`Đã ẩn ${BEST}`);
+    expect(info.closest(".ui-notice")?.textContent).toContain(`Đã ẩn ${BEST}`);
   });
 
   it("ẩn hãng đang hoạt động cuối cùng → không gửi, ô giữ tích, câu phải hiện ít nhất 1 hãng", async () => {
@@ -275,8 +283,8 @@ describe("bật, ẩn, đổi thứ tự (lưu ngay từng tài khoản)", () =>
       updatedAt: "2026-11-21T04:20:00Z",
     };
     fireEvent.click(await screen.findByRole("button", { name: `Đưa ${VTP} xuống` }));
-    expect(await screen.findByText("Người khác vừa đổi phần này.")).toBeTruthy();
-    expect(await screen.findByText(/Đã tải lại \(Trần Minh Thư, 11:20 21\/11\)\. Xem lại rồi chọn lại\./)).toBeTruthy();
+    const dlg = await screen.findByRole("alertdialog", { name: "Có người vừa sửa phần này" });
+    expect(within(dlg).getByText(/Bản mới do Trần Minh Thư, 11:20 21\/11 lưu/)).toBeTruthy();
   });
 
   it("đổi thứ tự xong rồi lưu bản nháp chọn sẵn (đọc ở version 5) → gửi version mới của chính mình, không tự 409", async () => {
@@ -316,7 +324,7 @@ describe("bật, ẩn, đổi thứ tự (lưu ngay từng tài khoản)", () =>
     await card();
     const before = webReads();
     fireEvent.click(await screen.findByRole("checkbox", { name: `Hiện trên website: ${SPX}` }));
-    expect(await screen.findByText("Người khác vừa đổi phần này.")).toBeTruthy();
+    expect(await screen.findByRole("alertdialog", { name: "Có người vừa sửa phần này" })).toBeTruthy();
     await waitFor(() => {
       expect(webReads()).toBeGreaterThan(before);
     });
@@ -387,7 +395,7 @@ describe("hãng chọn sẵn, phí dự phòng (nút Lưu riêng)", () => {
     const { c } = await pickVtp();
     const before = webReads();
     fireEvent.click(within(c).getByRole("button", { name: "Lưu" }));
-    expect(await screen.findByText("Người khác vừa đổi phần này.")).toBeTruthy();
+    expect(await screen.findByRole("alertdialog", { name: "Có người vừa sửa phần này" })).toBeTruthy();
     await waitFor(() => {
       expect(webReads()).toBeGreaterThan(before);
     });

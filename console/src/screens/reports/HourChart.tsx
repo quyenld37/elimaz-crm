@@ -1,13 +1,17 @@
 // Biểu đồ doanh số theo giờ của Tổng quan (Task 591; mockup ux-2911/man-chinh.html mục 2): đường liền là ngày đang xem
 // (dừng ở giờ hiện tại khi là hôm nay), đường đứt là ngày liền trước. SVG thuần, không thư viện biểu đồ. Số do máy chủ
 // trả (byHour, previous.byHour); màn chỉ vẽ.
+import { useLayoutEffect, useRef, useState } from "react";
 import type { SalesDashboardHourRow } from "../../api";
 import { vnd } from "./format";
 
-const W = 600;
+/** Bề ngang vẽ mặc định (chưa đo được khung, vd trong test); khi đo được thì vẽ đúng bề ngang khung, chữ giữ cỡ 12. */
+const W_DEFAULT = 600;
+const W_MIN = 320;
 const H = 170;
 const X0 = 40;
-const X1 = 580;
+/** Lề phải của trục giờ (để nhãn "23h" không bị cắt). */
+const X_PAD = 20;
 const Y_TOP = 20;
 const Y_BASE = 150;
 
@@ -22,7 +26,28 @@ export interface HourChartProps {
 
 const goods = (r: SalesDashboardHourRow | undefined) => r?.active.goodsAmount ?? 0;
 const at = (rows: readonly SalesDashboardHourRow[], h: number) => goods(rows.find((r) => r.hour === h));
-const x = (h: number) => X0 + (h * (X1 - X0)) / 23;
+const xOf = (w: number) => (h: number) => X0 + (h * (w - X_PAD - X0)) / 23;
+
+/** Bề ngang của khung biểu đồ, theo dõi khi đổi cỡ cửa sổ (biểu đồ rộng hết thẻ, không co giữa khung). */
+export function useWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(W_DEFAULT);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el === null || typeof ResizeObserver === "undefined") return undefined;
+    const measure = () => {
+      const cw = Math.round(el.clientWidth);
+      if (cw > 0) setW(Math.max(W_MIN, cw));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+    };
+  }, []);
+  return { ref, w };
+}
 
 /** Nhãn trục: 600k, 1,2tr. */
 export function shortMoney(v: number): string {
@@ -36,6 +61,8 @@ function ceiling(max: number): number {
 }
 
 export function HourChart({ rows, previous, upTo, labels }: HourChartProps) {
+  const { ref, w: W } = useWidth();
+  const x = xOf(W);
   const last = Math.min(23, Math.max(0, Math.trunc(upTo)));
   const curHours = Array.from({ length: last + 1 }, (_, h) => h);
   const prevHours = Array.from({ length: 24 }, (_, h) => h);
@@ -59,7 +86,7 @@ export function HourChart({ rows, previous, upTo, labels }: HourChartProps) {
   const grid = [0, 1, 2, 3].map((i) => (top * i) / 3);
 
   return (
-    <div className="hour-chart stack-sm">
+    <div className="hour-chart stack-sm" ref={ref}>
       <div className="row-between">
         <h3>Doanh số theo giờ</h3>
         <span className="xs muted">
@@ -73,7 +100,7 @@ export function HourChart({ rows, previous, upTo, labels }: HourChartProps) {
             <line key={v} x1={X0 - 10} y1={y(v)} x2={W} y2={y(v)} />
           ))}
         </g>
-        <g fontSize="10" fill="var(--muted)" fontFamily="sans-serif">
+        <g fontSize="12" fill="var(--muted)" fontFamily="sans-serif">
           {grid.map((v) => (
             <text key={v} x="0" y={y(v) - 3}>
               {v === 0 ? "0" : shortMoney(v)}

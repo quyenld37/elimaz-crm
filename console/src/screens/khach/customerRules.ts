@@ -82,19 +82,18 @@ export const TAG_COLORS: readonly { key: string; name: string }[] = [
   { key: "brown", name: "Nâu" },
 ];
 
-// Hệ thiết kế chỉ có bốn kiểu chip (không thêm màu mới): đỏ/cam/hồng → chip lỗi, xanh lá/ngọc → chip tốt, nâu → chip
-// đậm, còn lại → chip viền.
-const CHIP_OF: Readonly<Record<string, string>> = {
-  red: "chip chip-err",
-  orange: "chip chip-err",
-  pink: "chip chip-err",
-  green: "chip chip-ok",
-  teal: "chip chip-ok",
-  brown: "chip chip-dark",
+// Màu nhãn khách → tông chip (DESIGN.md ux-0312, Luật Một Màu Một Nghĩa): nhãn tính cách khách không bao giờ đỏ. Đỏ,
+// cam, hồng → vàng "cần chú ý"; xanh lá, ngọc → xanh "xong tốt"; còn lại → be "bình thường". Mọi nhãn cùng một dáng chip.
+const TONE_OF: Readonly<Record<string, Tone>> = {
+  red: "attention",
+  orange: "attention",
+  pink: "attention",
+  green: "success",
+  teal: "success",
 };
 
-export function tagChip(color: string): string {
-  return Object.hasOwn(CHIP_OF, color) ? (CHIP_OF[color] ?? "chip chip-line") : "chip chip-line";
+export function tagTone(color: string): Tone {
+  return Object.hasOwn(TONE_OF, color) ? (TONE_OF[color] ?? "current") : "current";
 }
 
 export const TAG_SOURCE_TEXT: Readonly<Record<CustomerTagLink["source"], string>> = {
@@ -265,10 +264,10 @@ export function segmentChips(
   else if (th !== undefined) {
     const idle = s.lastOrderAt === undefined ? 0 : (now.getTime() - Date.parse(s.lastOrderAt)) / 86_400_000;
     if (idle > th.lapsedDays) out.push({ label: "Lâu không mua", tone: "off" });
-    else if (s.totalSpent >= th.bigSpendMin) out.push({ label: "Mua nhiều", tone: "success" });
-    else if (s.deliveredCount >= th.frequentMinDelivered) out.push({ label: "Mua thường xuyên", tone: "success" });
+    else if (s.totalSpent >= th.bigSpendMin) out.push({ label: "Mua nhiều", tone: "current" });
+    else if (s.deliveredCount >= th.frequentMinDelivered) out.push({ label: "Mua thường xuyên", tone: "current" });
     else out.push({ label: "Phổ thông", tone: "off" });
   }
-  if (isReturnsRisk(s.returnRateBp)) out.push({ label: RETURNS_TAG, tone: "danger" });
+  if (isReturnsRisk(s.returnRateBp)) out.push({ label: RETURNS_TAG, tone: "attention" });
   return out;
 }

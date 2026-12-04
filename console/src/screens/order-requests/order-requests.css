@@ -13,6 +13,23 @@
   gap: 2px;
   min-width: 0;
 }
+/* Mã yêu cầu rất dài xuống dòng trong ô/thẻ, không tràn mép phải. */
+.rq .who > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Nút "Mở đơn <mã>" ở đầu trang: mã rất dài xuống dòng trong nút, không đẩy trang rộng ra. */
+.rq-detail .ui-ph-acts {
+  min-width: 0;
+  max-width: 100%;
+}
+.rq-detail .ui-ph-acts .ui-btn {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--field);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 
 /* Dòng tin hai phía: tin khách, tin nhân viên khách thấy, ghi chú nội bộ (viền đứt) */
 .msgs {
@@ -53,7 +70,7 @@
   font-size: 13px;
 }
 .msg-h .grow {
-  font-weight: 600;
+  font-weight: 500;
   min-width: 0;
 }
 @media (max-width: 759px) {
@@ -119,6 +136,10 @@
   gap: 2px;
   min-width: 0;
 }
+.rq-sp > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .rq-ship {
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
@@ -128,4 +149,56 @@
 }
 .rq-ship legend {
   padding: 0 4px;
+}
+
+/* Sửa chống vỡ (Task 655, bộ kiểm check-ui): mã đơn/tên dài không dấu cách xuống dòng, cột lưới không nở theo chữ. */
+.rq-detail {
+  overflow-wrap: anywhere;
+}
+.rq-detail .cols > *,
+.rq-detail .stack > *,
+.rq-detail .page-h > *,
+.rq-detail .row > *,
+.rq-detail .msg-h > * {
+  min-width: 0;
+}
+.rq-detail .stack,
+.rq-detail .msgs {
+  grid-template-columns: minmax(0, 1fr);
+}
+.rq-detail .page-h .grow {
+  flex: 1 1 280px;
+}
+/* Nút "Mở đơn <mã>" mã dài: cắt "…" trong khung, không đẩy trang rộng ra. */
+.rq-detail .page-h .ui-btn {
+  max-width: 100%;
+}
+.rq-detail .page-h .ui-btn-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Bảng trong chi tiết yêu cầu giữ cách ngắt chữ của bảng (cuộn trong khung), không bị ép hẹp cột. */
+.rq-detail .ui-dt-scroll {
+  overflow-wrap: normal;
+}
+
+/* Chi tiết: thẻ xử lý đứng đầu trong mã (điện thoại thấy nút ngay màn đầu); từ 1200px đặt cột phải, Lịch sử dưới nó. */
+@media (min-width: 1200px) {
+  .rq-detail .cols > .rq-main {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .rq-detail .cols > .rq-act {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .rq-detail .cols > .rq-hist {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .rq-detail .cols > .rq-act ~ .rq-hist {
+    grid-row: 2;
+  }
 }

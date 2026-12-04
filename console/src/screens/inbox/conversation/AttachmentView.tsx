@@ -1,6 +1,6 @@
 // Tệp đính kèm của một tin (Task 175; mockup hoi-thoai.html trạng thái A; HV13; TP04). Không nạp gì khi chưa bấm: bấm
 // mới xin đường có hạn 5 phút (getAttachmentUrl). Ảnh hiện trong trang, cao tối đa 360 px, có liên kết xem cỡ thật; tệp
-// khác chỉ là liên kết tải về (download), không xem trước. Tên tệp từ khách hiện dạng chữ.
+// khác là MỘT dòng: loại tệp, tên, loại, biểu tượng tải về (ux-0312 C-f; API chưa trả cỡ tệp nên chưa ghi cỡ). Tên tệp từ khách hiện dạng chữ.
 import { useState } from "react";
 import { getAttachmentUrl, type ChatAttachment } from "../../../api";
 import { errorMessage, unwrap } from "../../../app/errors";
@@ -84,26 +84,33 @@ function ImageAttachment({
 function FileAttachment({ conversationId, a }: { conversationId: string; a: ChatAttachment }) {
   const { s, load } = useAttachmentUrl(conversationId, a.fileId);
   const name = a.name ?? KIND_TEXT[a.type] ?? "Tệp";
+  const ext =
+    /\.([A-Za-z0-9]{1,4})$/.exec(name)?.[1]?.toUpperCase() ?? (KIND_TEXT[a.type] ?? "Tệp").slice(0, 4).toUpperCase();
   return (
     <div className="att-file">
+      <span className="att-ext" aria-hidden="true">
+        {ext}
+      </span>
       <div className="grow">
-        <b className="wrap-any">{name}</b>
-        <span className="xs muted">
+        <b className="ellip" title={name}>
+          {name}
+        </b>
+        <span className="xs muted ellip">
           {notReady(a)
             ? brokenText(a)
             : s.state === "ready"
               ? "Liên kết tải có hạn 5 phút"
-              : `${KIND_TEXT[a.type] ?? "Tệp"} · không xem trước`}
+              : (KIND_TEXT[a.type] ?? "Tệp")}
         </span>
         {s.state === "error" && <span className="small err-text">{s.text}</span>}
       </div>
       {s.state === "ready" ? (
-        <Button href={s.url} download={name}>
-          Tải về
+        <Button variant="text" href={s.url} download={name} aria-label="Tải về">
+          ⤓
         </Button>
       ) : (
-        <Button disabled={notReady(a) || s.state === "loading"} onClick={load}>
-          Tải về
+        <Button variant="text" aria-label="Tải về" disabled={notReady(a) || s.state === "loading"} onClick={load}>
+          ⤓
         </Button>
       )}
     </div>

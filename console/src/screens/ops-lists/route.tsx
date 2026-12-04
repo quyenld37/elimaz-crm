@@ -38,7 +38,7 @@ export const screens: readonly ScreenRoute[] = [
   },
   {
     path: "/ops/carrier-cancelled",
-    label: "HVC hủy đơn",
+    label: "Hãng hủy đơn",
     group: "Vận chuyển",
     permission: "fulfillment.read",
     order: 43,

@@ -12,7 +12,7 @@ import { parseMoney } from "../products/editRules";
 import { formatMoney } from "../products/productRules";
 import { DialogActions, DialogNotes } from "../shipping/dialogParts";
 import { shipmentKey } from "../shipping/useShipment";
-import { DataTable, Dialog } from "../../ui";
+import { DataTable, Dialog, Stack } from "../../ui";
 
 export interface PartialDeliveryDialogProps {
   s: Shipment;
@@ -80,90 +80,92 @@ export function PartialDeliveryDialog({ s, order: o, onClose }: PartialDeliveryD
         />
       }
     >
-      <p className="small muted">
-        {`${s.accountName ?? s.carrierKey} ${s.trackingCode ?? s.code} · COD gửi hãng ${formatMoney(s.codAmount)}`}
-      </p>
-      <DataTable
-        caption="Số khách nhận từng dòng"
-        rows={o.items}
-        rowKey={(i) => i.id}
-        columns={[
-          { key: "sku", header: "Dòng", cell: (i) => <span className="code">{i.sku}</span> },
-          { key: "sent", header: "Đã gửi", align: "right", cell: (i) => i.qty },
-          {
-            key: "got",
-            header: "Khách nhận",
-            cell: (i) => {
-              const q = qtyOf(i.id, i.qty);
-              return (
-                <span className="stepper">
-                  <button
-                    type="button"
-                    className="ibtn"
-                    aria-label="Bớt 1"
-                    disabled={q <= 0}
-                    onClick={() => {
-                      set(i.id, q - 1);
-                    }}
-                  >
-                    −
-                  </button>
-                  <span className="num" aria-label={`Khách nhận ${i.sku}`}>
-                    {q}
+      <Stack gap="ms">
+        <p className="small muted">
+          {`${s.accountName ?? s.carrierKey} ${s.trackingCode ?? s.code} · COD gửi hãng ${formatMoney(s.codAmount)}`}
+        </p>
+        <DataTable
+          caption="Số khách nhận từng dòng"
+          rows={o.items}
+          rowKey={(i) => i.id}
+          columns={[
+            { key: "sku", header: "Dòng", phone: "title", cell: (i) => <span className="code">{i.sku}</span> },
+            { key: "sent", header: "Đã gửi", kind: "number", cell: (i) => i.qty },
+            {
+              key: "got",
+              header: "Khách nhận",
+              cell: (i) => {
+                const q = qtyOf(i.id, i.qty);
+                return (
+                  <span className="stepper">
+                    <button
+                      type="button"
+                      className="ibtn"
+                      aria-label="Bớt 1"
+                      disabled={q <= 0}
+                      onClick={() => {
+                        set(i.id, q - 1);
+                      }}
+                    >
+                      −
+                    </button>
+                    <span className="num" aria-label={`Khách nhận ${i.sku}`}>
+                      {q}
+                    </span>
+                    <button
+                      type="button"
+                      className="ibtn"
+                      aria-label="Thêm 1"
+                      disabled={q >= i.qty}
+                      onClick={() => {
+                        set(i.id, q + 1);
+                      }}
+                    >
+                      +
+                    </button>
                   </span>
-                  <button
-                    type="button"
-                    className="ibtn"
-                    aria-label="Thêm 1"
-                    disabled={q >= i.qty}
-                    onClick={() => {
-                      set(i.id, q + 1);
-                    }}
-                  >
-                    +
-                  </button>
-                </span>
-              );
+                );
+              },
             },
-          },
-        ]}
-      />
-      <label className="field">
-        <span>Tiền shipper thực thu *</span>
-        <input
-          className="input"
-          inputMode="numeric"
-          aria-label="Tiền shipper thực thu"
-          value={cash}
-          onChange={(e) => {
-            setCash(e.target.value);
-          }}
+          ]}
         />
-        <span className="hint">Hỏi khách hoặc xem app của hãng. Có thể khác giá món.</span>
-      </label>
-      <label className="field">
-        <span>Lý do *</span>
-        <input
-          className="input"
-          maxLength={500}
-          aria-label="Lý do"
-          value={reason}
-          onChange={(e) => {
-            setReason(e.target.value);
-          }}
-        />
-      </label>
-      {delivered > 0 && delivered < sent && (
-        <ul className="fx small" aria-label="Sẽ xảy ra">
-          <li>{`Đơn thành công một phần: ${String(delivered)} món xuất kho`}</li>
-          <li>{`${String(restQty)} món (${rest.map((i) => i.sku).join(", ")}) thành phiếu hoàn "giao một phần", kho nhận khi hàng về`}</li>
-          {n !== null && n <= s.codAmount && (
-            <li>{`Sổ COD ghi thu ${formatMoney(n)}, phần còn lại ${formatMoney(s.codAmount - n)} không thu`}</li>
-          )}
-        </ul>
-      )}
-      <DialogNotes why={why} message={write.message} />
-      <p className="hint">CRM không tự ghi giao một phần theo tin của hãng: tin đó chỉ đưa đơn vào "Cần xem".</p>
+        <label className="field">
+          <span>Tiền shipper thực thu *</span>
+          <input
+            className="input"
+            inputMode="numeric"
+            aria-label="Tiền shipper thực thu"
+            value={cash}
+            onChange={(e) => {
+              setCash(e.target.value);
+            }}
+          />
+          <span className="hint">Hỏi khách hoặc xem app của hãng. Có thể khác giá món.</span>
+        </label>
+        <label className="field">
+          <span>Lý do *</span>
+          <input
+            className="input"
+            maxLength={500}
+            aria-label="Lý do"
+            value={reason}
+            onChange={(e) => {
+              setReason(e.target.value);
+            }}
+          />
+        </label>
+        {delivered > 0 && delivered < sent && (
+          <ul className="fx small" aria-label="Sẽ xảy ra">
+            <li>{`Đơn thành công một phần: ${String(delivered)} món xuất kho`}</li>
+            <li>{`${String(restQty)} món (${rest.map((i) => i.sku).join(", ")}) thành phiếu hoàn "giao một phần", kho nhận khi hàng về`}</li>
+            {n !== null && n <= s.codAmount && (
+              <li>{`Sổ COD ghi thu ${formatMoney(n)}, phần còn lại ${formatMoney(s.codAmount - n)} không thu`}</li>
+            )}
+          </ul>
+        )}
+        <DialogNotes why={why} message={write.message} />
+        <p className="hint">CRM không tự ghi giao một phần theo tin của hãng: tin đó chỉ đưa đơn vào "Cần xem".</p>
+      </Stack>
     </Dialog>
   );
 }

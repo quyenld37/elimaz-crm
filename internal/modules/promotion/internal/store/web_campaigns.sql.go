@@ -1091,6 +1091,48 @@ func (q *Queries) WebCampaignIDExists(ctx context.Context, id uuid.UUID) (bool, 
 	return found, err
 }
 
+const webCampaignStatusCounts = `-- name: WebCampaignStatusCounts :one
+SELECT
+    count(*)::int AS total,
+    (count(*) FILTER (WHERE state = 'draft'))::int AS draft,
+    (count(*) FILTER (WHERE state = 'paused'))::int AS paused,
+    (count(*) FILTER (WHERE state = 'enabled' AND $1::timestamptz < starts_at))::int AS scheduled,
+    (count(*) FILTER (WHERE state = 'enabled' AND $1::timestamptz >= starts_at AND $1::timestamptz < ends_at))::int AS active,
+    (count(*) FILTER (WHERE state = 'enabled' AND $1::timestamptz >= ends_at))::int AS ended
+FROM promotion.web_campaigns
+WHERE seller_id = $2 AND deleted_at IS NULL
+`
+
+type WebCampaignStatusCountsParams struct {
+	Now      time.Time
+	SellerID uuid.UUID
+}
+
+type WebCampaignStatusCountsRow struct {
+	Total     int32
+	Draft     int32
+	Paused    int32
+	Scheduled int32
+	Active    int32
+	Ended     int32
+}
+
+// Số chiến dịch (chưa xóa) của người bán theo trạng thái hiển thị tại @now, cùng cách tính với ListWebCampaigns (Task
+// 637, thẻ lọc màn Chiến dịch giảm giá); draft + paused + scheduled + active + ended = total.
+func (q *Queries) WebCampaignStatusCounts(ctx context.Context, arg WebCampaignStatusCountsParams) (WebCampaignStatusCountsRow, error) {
+	row := q.db.QueryRow(ctx, webCampaignStatusCounts, arg.Now, arg.SellerID)
+	var i WebCampaignStatusCountsRow
+	err := row.Scan(
+		&i.Total,
+		&i.Draft,
+		&i.Paused,
+		&i.Scheduled,
+		&i.Active,
+		&i.Ended,
+	)
+	return i, err
+}
+
 const webCampaignTargets = `-- name: WebCampaignTargets :many
 SELECT campaign_id, target_id
 FROM promotion.web_campaign_targets

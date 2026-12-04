@@ -10,15 +10,15 @@ import {
   CANCEL_REASON_TEXT,
   LABEL_ORDER,
   LABEL_TEXT,
-  ORDER_GROUPS,
+  CANCEL_KIND_TEXT,
+  GROUP_KEYS,
+  GROUP_TEXT,
+  findGroup,
   PENDING_REASON_TEXT,
   RETURN_KIND_TEXT,
   RETURN_STATUS_TEXT,
   STAFF_CANCEL_REASONS,
   STATUS_TEXT,
-  attentionByGroup,
-  groupCounts,
-  groupOf,
   historyReasonText,
   isAttention,
   rowChip,
@@ -91,8 +91,8 @@ describe("labels", () => {
     expect(Object.values(LABEL_TEXT)).not.toContain("Hết hàng");
   });
 
-  it("6 nhóm của Nhanh phủ đủ 17 nhãn, mỗi nhãn đúng một nhóm, thứ tự Xác nhận → Hủy", () => {
-    expect(ORDER_GROUPS.map((g) => g.text)).toEqual([
+  it("6 nhóm Nhanh: đủ tên theo thứ tự Xác nhận → Hủy; nhóm lấy từ máy chủ, nhãn cần xử lý đúng 4 nhãn", () => {
+    expect(GROUP_KEYS.map((k) => GROUP_TEXT[k])).toEqual([
       "Xác nhận",
       "Đóng gói",
       "Đang chuyển",
@@ -100,52 +100,45 @@ describe("labels", () => {
       "Chuyển hoàn",
       "Hủy",
     ]);
-    const all = ORDER_GROUPS.flatMap((g) => g.labels);
-    expect([...all].sort()).toEqual([...GO_LABELS].sort());
-    expect(new Set(all).size).toBe(GO_LABELS.length);
-    expect(groupOf("out_of_stock")).toBe("confirm");
-    expect(groupOf("sending")).toBe("pack");
-    expect(groupOf("delivery_failed")).toBe("ship");
-    expect(groupOf("returning")).toBe("returns");
-    expect(groupOf("cancel_requested")).toBe("cancel");
-  });
-
-  it("số đếm theo nhóm cộng đúng các nhãn; nhãn cần xử lý tô đỏ ở nhóm của nó", () => {
     const counts = {
-      total: 0,
-      labels: GO_LABELS.map((label, i) => ({ label, count: i + 1 })),
+      total: 3,
+      labels: [],
+      cancelKinds: [],
+      groups: [{ group: "ship" as const, count: 3, attention: 1, labels: ["shipping" as const] }],
     };
-    const t = groupCounts(counts);
-    // draft1 new2 discount3 customer4 stock5 = 15; confirmed6 packing7 packed8 sending9 = 30; pickup10 ship11 fail12 = 33;
-    // delivered16; returning13 returned17 = 30; cancel_requested14 cancelled15 = 29.
-    expect(t).toEqual({ confirm: 15, pack: 30, ship: 33, done: 16, returns: 30, cancel: 29 });
+    expect(findGroup(counts, "ship")?.attention).toBe(1);
+    expect(findGroup(counts, "pack")).toBeUndefined();
+    expect(findGroup(undefined, "ship")).toBeUndefined();
     expect(GO_LABELS.filter(isAttention)).toEqual([
       "awaiting_discount_approval",
       "out_of_stock",
       "delivery_failed",
       "cancel_requested",
     ]);
-    expect(attentionByGroup(counts)).toEqual({ confirm: 8, pack: 0, ship: 12, done: 0, returns: 0, cancel: 14 });
   });
 
-  it("chip dòng đơn: hủy theo lý do, Đang xác nhận suy ra từ người phụ trách, nhãn khác giữ nhãn", () => {
-    const by = { id: "u1", name: "Lan" };
-    expect(rowChip({ label: "cancelled", cancelReason: "customer_changed_mind" }).text).toBe("Khách hủy");
-    expect(rowChip({ label: "cancelled", cancelReason: "unreachable" }).text).toBe("Khách hủy");
-    expect(rowChip({ label: "cancelled", cancelReason: "wrong_info" }).text).toBe("Khách hủy");
-    expect(rowChip({ label: "cancelled", cancelReason: "other" }).text).toBe("Khách hủy");
-    expect(rowChip({ label: "cancelled", cancelReason: "out_of_stock" }).text).toBe("Hết hàng");
-    expect(rowChip({ label: "cancelled", cancelReason: "draft_expired" }).text).toBe("Hệ thống hủy");
-    expect(rowChip({ label: "cancelled", cancelReason: "duplicate" }).text).toBe("Hệ thống hủy");
-    expect(rowChip({ label: "cancelled" }).text).toBe("Đã hủy");
-    // Hủy qua hãng (Task 593): "HVC hủy" dù lý do nhân viên chọn là gì; cờ chỉ có nghĩa với đơn đã hủy.
+  it("chip theo loại hủy của máy chủ (cancelKind), không suy lại ở danh sách", () => {
+    expect(rowChip({ label: "cancelled", cancelKind: "customer" }).text).toBe("Khách hủy");
+    expect(rowChip({ label: "cancelled", cancelKind: "out_of_stock" }).text).toBe("Hết hàng");
+    expect(rowChip({ label: "cancelled", cancelKind: "system" }).text).toBe("Hệ thống hủy");
+    expect(rowChip({ label: "cancelled", cancelKind: "carrier" }).text).toBe("HVC hủy");
+    // Máy chủ đã quyết: cancelKind thắng lý do và cờ hãng.
+    expect(rowChip({ label: "cancelled", cancelKind: "customer", cancelReason: "out_of_stock" }).text).toBe(
+      "Khách hủy",
+    );
+    // Chi tiết đơn chưa có cancelKind: suy như máy chủ (QĐ-635-2) — hãng đè lý do, hết hàng, hệ thống, còn lại khách.
     expect(rowChip({ label: "cancelled", cancelReason: "unreachable", cancelledViaCarrier: true }).text).toBe(
       "HVC hủy",
     );
-    expect(rowChip({ label: "cancelled", cancelledViaCarrier: true }).text).toBe("HVC hủy");
-    expect(rowChip({ label: "cancelled", cancelReason: "out_of_stock", cancelledViaCarrier: false }).text).toBe(
-      "Hết hàng",
-    );
+    expect(rowChip({ label: "cancelled", cancelReason: "out_of_stock" }).text).toBe("Hết hàng");
+    expect(rowChip({ label: "cancelled", cancelReason: "duplicate" }).text).toBe("Hệ thống hủy");
+    expect(rowChip({ label: "cancelled", cancelReason: "other" }).text).toBe("Khách hủy");
+    expect(rowChip({ label: "cancelled" }).text).toBe("Khách hủy");
+    expect(Object.keys(CANCEL_KIND_TEXT).sort()).toEqual(schemaEnum("OrderCancelKind").sort());
+  });
+
+  it("chip dòng đơn: Đang xác nhận suy ra từ người phụ trách, nhãn khác giữ nhãn", () => {
+    const by = { id: "u1", name: "Lan" };
     expect(rowChip({ label: "confirmed", cancelledViaCarrier: true }).text).toBe("Đã xác nhận");
     expect(rowChip({ label: "new", careBy: by }).text).toBe("Đang xác nhận");
     expect(rowChip({ label: "new" }).text).toBe("Mới");

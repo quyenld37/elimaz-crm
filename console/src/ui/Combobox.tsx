@@ -14,6 +14,7 @@ export interface ComboOption {
 
 interface CommonProps {
   label: string;
+  hideLabel?: boolean;
   required?: boolean;
   hint?: string;
   error?: string;
@@ -217,7 +218,19 @@ export function Combobox(p: ComboboxProps) {
           }}
         />
         <span className="ui-chev" aria-hidden="true">
-          {nav.open ? "▴" : "▾"}
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={nav.open ? { transform: "rotate(180deg)" } : undefined}
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
         </span>
       </>
     </FieldBox>

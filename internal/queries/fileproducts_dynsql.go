@@ -12,12 +12,13 @@ import (
 type FileProduct struct {
 	ProductID uuid.UUID
 	Code      string
+	Name      string
 }
 
 // fileProductsSQL: mỗi tệp một mẫu (ảnh chưa xóa); nhiều mẫu cùng dùng một tệp thì ưu tiên mẫu chưa xóa, rồi mã mẫu
 // nhỏ nhất. Câu cố định (không dựng lúc chạy); nằm ở đây vì gói queries không có khối sqlc.
 const fileProductsSQL = `
-SELECT DISTINCT ON (i.file_id) i.file_id, p.product_id, p.code
+SELECT DISTINCT ON (i.file_id) i.file_id, p.product_id, p.code, p.name
 FROM catalog.product_images_v i
 JOIN catalog.products_v p ON p.product_id = i.product_id
 WHERE i.file_id = ANY($1::uuid[])
@@ -39,7 +40,7 @@ func FileProducts(ctx context.Context, tx pgx.Tx, fileIDs []uuid.UUID) (map[uuid
 	for rows.Next() {
 		var file uuid.UUID
 		var p FileProduct
-		if err := rows.Scan(&file, &p.ProductID, &p.Code); err != nil {
+		if err := rows.Scan(&file, &p.ProductID, &p.Code, &p.Name); err != nil {
 			return nil, fmt.Errorf("đọc mẫu theo tệp: %w", err)
 		}
 		out[file] = p

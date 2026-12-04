@@ -4,6 +4,7 @@
 // tự tải lại mỗi 20 s, nút Tải lại. Fetch giả trả đúng kiểu của client sinh.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ErrorSummary, PlatformHealth } from "../../api";
 import { ErrorsPage, REFRESH_MS, TEXT_EMPTY, TEXT_NO_ACCESS } from "./ErrorsPage";
@@ -60,7 +61,9 @@ function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <ErrorsPage />
+      <MemoryRouter>
+        <ErrorsPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -94,7 +97,16 @@ describe("ErrorsPage", () => {
     const details = container.querySelector("details");
     expect(details).not.toBeNull();
     expect(details?.querySelector("summary")?.textContent).toBe(long);
-    expect(details?.querySelector("p")?.textContent).toBe(long);
+    // Đóng: chưa có khối đủ chữ và nút chép (nút trong khung đóng không bấm được, Task 662); bấm thì mở đủ.
+    expect(details?.querySelector("p")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Chép mã và nội dung" })).toBeNull();
+    const summary = details?.querySelector("summary");
+    if (summary === null || summary === undefined) throw new Error("thiếu summary");
+    fireEvent.click(summary);
+    await waitFor(() => {
+      expect(details?.querySelector("p")?.textContent).toBe(long);
+    });
+    expect(screen.getByRole("button", { name: "Chép mã và nội dung" })).toBeTruthy();
   });
 
   it("không có lỗi → trạng thái trống có giờ kiểm", async () => {

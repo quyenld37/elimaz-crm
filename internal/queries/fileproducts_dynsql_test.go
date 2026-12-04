@@ -54,7 +54,7 @@ func TestFileProducts(t *testing.T) {
 		got, err = queries.FileProducts(t.Context(), tx, []uuid.UUID{one, two, removed, loose, other})
 		return err //nolint:wrapcheck // test
 	})
-	want := map[uuid.UUID]queries.FileProduct{one: {pA, "DAM01"}, two: {pB, "AO02"}}
+	want := map[uuid.UUID]queries.FileProduct{one: {pA, "DAM01", "Áo thử"}, two: {pB, "AO02", "Áo thử"}}
 	if len(got) != len(want) || got[one] != want[one] || got[two] != want[two] {
 		t.Fatalf("FileProducts = %+v, muốn %+v", got, want)
 	}

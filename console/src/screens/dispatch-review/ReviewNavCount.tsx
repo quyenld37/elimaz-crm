@@ -1,4 +1,4 @@
-// Số đơn "Cần duyệt trước khi gửi" cạnh mục menu (Task 598; cùng kiểu RequestNavCount). Chưa đọc được số → không vẽ gì.
+// Số đơn "Chờ duyệt gửi" cạnh mục menu (Task 598; cùng kiểu RequestNavCount). Chưa đọc được số → không vẽ gì.
 import { NavCount } from "../../shared";
 import { useReviewTotal } from "./dispatchReviewData";
 

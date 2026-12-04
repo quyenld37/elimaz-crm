@@ -113,3 +113,19 @@ describe("lint chặn thành phần viết tay (Task 562)", () => {
     }
   });
 });
+
+// ux-0312 (apps/crm/DESIGN.md): khoảng cách viết tay trong `style` của màn bị chặn; dùng ui/Stack hay CSS var(--space-*).
+describe("lint chặn khoảng cách viết tay (Task 663)", () => {
+  it("style margin/padding/gap trong màn → đỏ; style khác (width động) → được", { timeout: 60_000 }, async () => {
+    for (const prop of ["marginTop: 8", "margin: 0", "paddingInline: 4", "gap: 12", "rowGap: 4"]) {
+      const rules = await lintSample(`export const A = () => <div style={{ ${prop} }} />;\n`, "screens", "tsx");
+      expect(rules, prop).toContain("no-restricted-syntax");
+    }
+    const ok = await lintSample(
+      "export const A = ({ w }: { w: number }) => <div style={{ width: `${String(w)}%` }} />;\n",
+      "screens",
+      "tsx",
+    );
+    expect(ok).toEqual([]);
+  });
+});

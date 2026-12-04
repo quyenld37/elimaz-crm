@@ -8,6 +8,15 @@
   gap: 2px;
   min-width: 0;
 }
+/* Đóng gói: mã đơn, mã vận đơn dài một dòng, cắt "…" (tên đầy đủ ở title). Có phạm vi .pk: không lan sang màn khác. */
+.pk .who-c {
+  max-width: 360px;
+}
+.pk .who-c > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* Thanh chọn nhiều: hiện khi đã chọn ít nhất một dòng; trên điện thoại xuống dòng */
 .selbar {
@@ -22,7 +31,7 @@
 }
 .selbar .grow {
   min-width: 160px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .selbar .btn {
   border-color: var(--paper);
@@ -74,9 +83,6 @@
   align-items: center;
   padding: var(--space-sm) 0;
   border-bottom: 1px solid var(--rule);
-}
-.rline.is-err {
-  background: var(--soft-sale);
 }
 @media (max-width: 759px) {
   .rline {
@@ -137,4 +143,144 @@
 
 .money {
   white-space: nowrap;
+}
+.q3-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px;
+  align-items: center;
+  min-width: 0;
+}
+/* Ô số Tốt / Hỏng / Thiếu: ba cột khi đủ rộng (thẻ rộng từ ~520px); hẹp hơn (điện thoại ở kho, cột phụ) thì mỗi loại
+   một hàng "nhãn | − số +", để ô số luôn đủ rộng đọc được và nút bấm to. */
+/* Chỉ ở màn Nhận hàng hoàn (.rcv); hộp Nhận hàng hoàn của Đơn giữ như cũ. */
+.rcv .rline {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  container-type: inline-size;
+}
+.rcv .q3-step {
+  grid-template-columns: auto minmax(48px, 1fr) auto;
+  gap: var(--space-xs);
+}
+/* Điện thoại: tên/mã một hàng trên, ba ô Tốt / Hỏng / Thiếu bên dưới (không ép cột tên còn một ký tự). */
+@media (max-width: 759px) {
+  .rcv .rline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width: 520px) {
+  .rcv .q3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rcv .q3 .field {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-sm);
+  }
+  .rcv .q3 .field > span:first-child {
+    font-size: 14px;
+  }
+}
+
+/* Chữ dài không dấu cách (mã phiếu, SKU, tên) tự xuống dòng ở dòng hàng hoàn (cả trong hộp Nhận hàng hoàn của Đơn) và,
+   trong màn Nhận hàng hoàn (.rcv), ở danh sách phiếu chờ nhận. Có phạm vi: không đổi .tl, .sp, .card ở màn khác. */
+.rline > *,
+.rline .sp > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rcv .cols > .stack {
+  min-width: 0;
+}
+.rcv .tl li > *,
+.rcv .card h2,
+.rcv .card .small,
+.rcv .card .field-err,
+.rcv .card .cell-a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Đóng gói (ux-0312): thanh lọc một hàng dưới thẻ lọc; ô Kho rộng vừa tên kho, điện thoại cả hàng. Khoảng cách giữa các
+   khối do Stack của màn đặt, nên chân bảng (.more) không thêm lề trên. */
+.pk-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.pk-wh {
+  flex: 0 1 320px;
+  min-width: 0;
+}
+/* Thẻ điện thoại: chip Đóng gói luôn ở hàng đầu, cạnh mã đơn (cột Món đứng trước nó trong bảng). */
+@media (max-width: 759px) {
+  .pk .ui-dt-cards td[data-ph="badge"] {
+    grid-row: 1;
+  }
+  .pk .who-c {
+    max-width: none;
+  }
+}
+@media (max-width: 759px) {
+  .pk-wh {
+    flex: 1 1 100%;
+  }
+  /* Điện thoại chọn dòng bằng nhấn giữ thẻ: không ghi câu giới hạn khi chưa chạm tới. */
+  .pk-cap {
+    display: none;
+  }
+}
+
+/* Nhận hàng hoàn (ux-0312): danh sách phiếu là cột phụ 360px bên trái, thẻ đếm hàng (việc chính, ô số Tốt / Hỏng / Thiếu)
+   chiếm phần còn lại. Dưới 1200px một cột; đang mở một phiếu thì thẻ đếm lên đầu để người ở kho không phải cuộn qua
+   danh sách. */
+@media (min-width: 1200px) {
+  .rcv .rcv-cols {
+    grid-template-columns: 360px minmax(0, 1fr);
+  }
+}
+@media (max-width: 1199px) {
+  .rcv .rcv-open .rcv-panel {
+    order: -1;
+  }
+}
+
+/* Ô quét mã vận đơn (Nhận hàng hoàn): ô nhập rồi hàng nút cách 8px; điện thoại hai nút chia đều hàng, cao 44 (Button). */
+.scan-form {
+  display: grid;
+  gap: var(--space-sm);
+}
+.scan-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.scan-cam {
+  display: grid;
+  gap: var(--space-sm);
+  justify-items: start;
+}
+.scan-cam video {
+  width: 100%;
+  max-height: 240px;
+}
+@media (max-width: 759px) {
+  .scan-acts > * {
+    flex: 1 1 0;
+  }
+}
+.lb-skip {
+  display: block;
+}
+.lb-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-ms);
+  padding: var(--space-ms) var(--space-md);
+}
+.lb-item .grow {
+  flex: 1 1 160px;
+  min-width: 0;
 }

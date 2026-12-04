@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onRealtimeChanged } from "../../app/queryClient";
+import { typeDateTime } from "../../ui/dateTestkit";
 import {
   AN,
   DUC,
@@ -65,7 +66,10 @@ describe("Cần gọi lại", () => {
   });
 
   it("120 việc: hiện 50 kèm 'còn nữa', 'Tải thêm' lấy trang kế bằng con trỏ, không bao giờ coi là hết khi còn con trỏ", async () => {
-    const fake = installFake({ tasks: Array.from({ length: 120 }, (_, i) => task(i, i + 1)) });
+    const fake = installFake({
+      tasks: Array.from({ length: 120 }, (_, i) => task(i, i + 1)),
+      counts: { review: 0, stuck: 0, callbacksOpen: 120, callbacksOverdue: 0, inDoubt: 0, carrierCancelled: 0 },
+    });
     renderAt("/ops/callbacks");
     await screen.findByText(/Đang xem 50 việc, còn nữa/);
     expect(screen.getByText(/120 việc mở/)).toBeTruthy();
@@ -118,14 +122,14 @@ describe("Cần gọi lại", () => {
     expect(within(await rowOf("DH0001001")).queryByRole("button")).toBeNull();
   });
 
-  it("ghi 'Không nghe máy' hẹn 15:00 → gửi version và giờ; không còn việc kế thì khung đóng, dòng sang 'Đang xử lý · gọi lại 15:00'", async () => {
+  it("ghi 'Không nghe máy' hẹn 15:00 → gửi version và giờ; không còn việc kế thì khung đóng, dòng sang chip 'Đang xử lý' + dòng 'gọi lại 15:00'", async () => {
     const fake = installFake({ tasks: [task(1, -3)] });
     renderAt("/ops/callbacks");
     const dlg = await openDrawer("DH0001001");
     expect(saveBtn(dlg).disabled).toBe(true);
     expect(within(dlg).getByText("Chọn kết quả cuộc gọi")).toBeTruthy();
     fireEvent.click(within(dlg).getByLabelText("Không nghe máy"));
-    fireEvent.change(within(dlg).getByLabelText("Gọi lại lúc"), { target: { value: "2026-11-23T15:00" } });
+    typeDateTime(within(dlg).getByLabelText("Gọi lại lúc"), "2026-11-23T15:00");
     fireEvent.change(within(dlg).getByLabelText("Ghi chú"), { target: { value: "gọi lúc chiều" } });
     expect(saveBtn(dlg).disabled).toBe(false);
     fireEvent.click(saveBtn(dlg));
@@ -144,7 +148,9 @@ describe("Cần gọi lại", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
-    await within(await rowOf("DH0001001")).findByText("Đang xử lý · gọi lại 15:00");
+    // Chip chỉ ghi "Đang xử lý"; giờ hẹn gọi lại ở dòng phụ dưới chip.
+    await within(await rowOf("DH0001001")).findByText(/gọi lại 15:00/);
+    expect(within(await rowOf("DH0001001")).getByText("Đang xử lý")).toBeTruthy();
   });
 
   it("'Lưu và sang đơn tiếp': lưu xong khung mở việc liền sau; việc cuối cùng thì nút là 'Lưu kết quả'", async () => {
@@ -236,18 +242,46 @@ describe("Cần gọi lại", () => {
     });
   });
 
-  it("'Nhận việc' giao cho chính mình kèm version; 'Giao cho…' chỉ hiện cho người quản lý nhân viên", async () => {
-    const fake = installFake({ tasks: [task(1, -3)] });
+  it("G3: 'Nhận việc' không còn trên dòng, nằm ở chân khung gọi (chỉ khi chưa ai nhận), giao cho chính mình kèm version; 'Giao cho…' chỉ hiện cho người quản lý nhân viên", async () => {
+    const fake = installFake({ tasks: [task(1, -3), task(2, -2, { assignee: { id: AN, name: "Trần Minh An" } })] });
     renderAt("/ops/callbacks");
     const row = await rowOf("DH0001001");
-    fireEvent.click(within(row).getByRole("button", { name: "Nhận việc" }));
+    expect(within(row).queryByRole("button", { name: "Nhận việc" })).toBeNull();
+    const taken = await openDrawer("DH0001002");
+    expect(within(taken).queryByRole("button", { name: "Nhận việc" })).toBeNull();
+    fireEvent.click(within(taken).getByRole("button", { name: "Đóng" }));
+    const dlg = await openDrawer("DH0001001");
+    fireEvent.click(within(dlg).getByRole("button", { name: "Nhận việc" }));
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);
     });
     expect(fake.writes[0]?.body).toEqual({ assigneeId: ME, version: 1 });
     await within(await rowOf("DH0001001")).findByText("Tôi (bạn)");
-    const dlg = await openDrawer("DH0001001");
     expect(within(dlg).queryByRole("button", { name: "Giao cho…" })).toBeNull();
+  });
+
+  it("G2: bốn trạng thái nằm trong một ô chọn 'Trạng thái' (mặc định Đang mở), không còn hàng nút", async () => {
+    installFake({ tasks: [task(1, 5)] });
+    renderAt("/ops/callbacks");
+    await rowOf("DH0001001");
+    const select = screen.getByLabelText("Trạng thái");
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Đang mở", "Chưa xử lý", "Đang xử lý", "Đã xong"]);
+    expect(screen.queryByRole("radio", { name: "Đang xử lý" })).toBeNull();
+  });
+
+  it("G1: không còn hàng thẻ chuyển danh sách; số việc mở và quá hạn nằm dưới tiêu đề", async () => {
+    installFake({
+      tasks: [task(1, 5)],
+      counts: { review: 6, stuck: 4, callbacksOpen: 1, callbacksOverdue: 3, inDoubt: 0, carrierCancelled: 0 },
+    });
+    renderAt("/ops/callbacks");
+    await rowOf("DH0001001");
+    expect(screen.queryByRole("tablist")).toBeNull();
+    await screen.findByText(/1 việc mở · 3 quá hạn/);
   });
 
   it("'Giao cho…' chỉ liệt kê nhân viên đang hoạt động có vai trò gọi lại khách", async () => {
@@ -291,16 +325,13 @@ describe("Cần gọi lại", () => {
     await screen.findByText("Không có đơn cần gọi lại");
   });
 
-  it("bộ lọc 'Chưa ai nhận' bỏ các việc đã có người; số trên thẻ theo báo hiệu callback_task.changed", async () => {
+  it("bộ lọc 'Chưa ai nhận' bỏ các việc đã có người; số dưới tiêu đề theo báo hiệu callback_task.changed", async () => {
     const fake = installFake({
       tasks: [task(1, 5), task(2, 6, { assignee: { id: AN, name: "Trần Minh An" } })],
       counts: { review: 6, stuck: 4, callbacksOpen: 1, callbacksOverdue: 0, inDoubt: 0, carrierCancelled: 0 },
     });
     const { qc } = renderAt("/ops/callbacks");
     await rowOf("DH0001001");
-    const tabs = await screen.findByRole("tablist", { name: "Danh sách vận hành" });
-    await within(tabs).findByText("4");
-    expect(within(tabs).getByText("6")).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Chưa ai nhận" }));
     await waitFor(() => {
       expect(codes()).toEqual(["DH0001001"]);
@@ -309,8 +340,7 @@ describe("Cần gọi lại", () => {
     act(() => {
       onRealtimeChanged(qc, { topic: "callback_task.changed", entity: { type: "callback_task", id: "x" } });
     });
-    await within(tabs).findByText("12");
-    await screen.findByText(/3 quá hạn/);
+    await screen.findByText(/12 việc mở · 3 quá hạn/);
   });
 
   it("'Chưa ai nhận' khi 50 việc đầu đều có người nhận mà còn con trỏ: tự lấy trang kế, không báo rỗng", async () => {

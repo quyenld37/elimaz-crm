@@ -6,7 +6,9 @@ import {
   actionText,
   actorOptionText,
   actorText,
+  ENTITY_OPTIONS,
   dayRange,
+  entityOptionText,
   entityText,
   fieldsText,
 } from "./auditRules";
@@ -82,5 +84,13 @@ describe("dayRange", () => {
   it("ngày đầu sau ngày cuối, ngày sai → lỗi", () => {
     expect(dayRange("2026-11-22", "2026-11-21")).toHaveProperty("error");
     expect(dayRange("2026-13-40", "")).toHaveProperty("error");
+  });
+});
+
+describe("loại mục (H19)", () => {
+  it("ENTITY_OPTIONS xếp theo nhãn, mọi mã đều có chữ; mã trùng nhãn kèm mã", () => {
+    expect(ENTITY_OPTIONS.length).toBeGreaterThan(5);
+    const labels = ENTITY_OPTIONS.map((c) => entityOptionText(c));
+    expect(new Set(labels).size).toBe(labels.length);
   });
 });

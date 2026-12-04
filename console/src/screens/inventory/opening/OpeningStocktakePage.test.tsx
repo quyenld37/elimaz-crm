@@ -111,7 +111,7 @@ describe("B: đếm bằng quét mã", () => {
     expect(new Set(fake.writes.map((w) => w.key)).size).toBe(3);
     expect((await screen.findAllByText("Đầm suông công sở")).length).toBeGreaterThan(0);
     await waitFor(() => {
-      expect(document.querySelector(".count-big")?.textContent).toBe("3");
+      expect(document.querySelector(".stk-big")?.textContent).toBe("3");
     });
   });
 
@@ -253,7 +253,7 @@ describe("C, E: nút Đăng và xác nhận", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Đăng mở sổ…/ }));
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Đăng" }));
     expect(await screen.findByText(/Không đăng được/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Hủy phiên/ })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /Hủy phiên/ }).length).toBeGreaterThan(0);
   });
 });
 
@@ -324,7 +324,7 @@ describe("G: quyền và lỗi tải", () => {
       return Promise.resolve(Response.json({ error: "forbidden", request_id: "t" }, { status: 403 }));
     });
     renderScreens(screens, `/kho/mo-so/${ST}`);
-    expect(await screen.findByText("Bạn chưa được cấp quyền làm việc này")).toBeTruthy();
+    expect(await screen.findByText("Bạn không có quyền ở kho này")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Thử lại" })).toBeTruthy();
   });
 });

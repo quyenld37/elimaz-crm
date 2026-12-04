@@ -1,4 +1,4 @@
-// Dữ liệu của màn "Cần duyệt trước khi gửi" (Task 583, tự gửi hãng D): danh sách theo trang bằng con trỏ, số đếm theo nhóm,
+// Dữ liệu của màn "Chờ duyệt gửi" (Task 583, tự gửi hãng D): danh sách theo trang bằng con trỏ, số đếm theo nhóm,
 // nhãn nhóm luật, câu thời gian chờ. Màn không tự chấm luật: lý do, nhóm, "đã đổi" đều do máy chủ trả.
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { listDispatchReviews, type DispatchReviewItem, type DispatchReviewPage } from "../../api";

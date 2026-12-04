@@ -1,6 +1,7 @@
 // Form nhập một kiện hàng hoàn của đơn cũ (Task 273; mockup docs/mockups/m7/hang-hoan-don-cu.html, trạng thái A, B; HV10,
-// HV11). Mã tham chiếu gõ tay (chuẩn hóa: bỏ khoảng trắng, viết hoa), quét từng món, mỗi dòng một tình trạng (Bán lại
-// được / Hỏng), ghi chú ≤ 500 chỉ nằm trong phiếu. Nhập kho = tồn tăng ngay; mỗi kiện một lần (409 → lần nhập cũ).
+// HV11; làm lại theo mockup nhom-san-pham-kho mục 9, Task 641). Mã tham chiếu gõ tay (chuẩn hóa: bỏ khoảng trắng, viết
+// hoa), quét từng món, mỗi dòng một tình trạng (Bán lại được / Hỏng), ghi chú ≤ 500 chỉ nằm trong phiếu. Nhập kho = tồn
+// tăng ngay; hỏi lại trước khi nhập (S16); mỗi kiện một lần (409 → lần nhập cũ).
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
@@ -16,23 +17,34 @@ import { ApiError, errorMessage, unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { queryKey } from "../../../app/queryClient";
 import { shortTime } from "../../../app/time";
+import {
+  ActionBar,
+  Button,
+  Dialog,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  Notice,
+  Segmented,
+  Select,
+  TextField,
+} from "../../../ui";
 import { canAt, matchHit } from "../stocktakeRules";
-import { WarehouseSelect } from "../WarehouseSelect";
+import { ConfirmFooter } from "../m7Parts";
 import {
   NOTE_MAX,
   QTY_MAX,
-  TEXT_INCOMPLETE,
   addScan,
   blockedReason,
   dayKey,
   normalizeReference,
+  formCounts,
   qtyError,
   referenceError,
   returnCounts,
   summary,
   type FormLine,
 } from "./legacyRules";
-import { Button } from "../../../ui";
 
 export const PERM_LEGACY = "inventory.legacy_return.create";
 export const TEXT_NO_LEGACY_WAREHOUSE = "Bạn chưa được nhập hàng hoàn ở kho nào";
@@ -53,6 +65,7 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [result, setResult] = useState<LegacyReturn | null>(null);
   const [existingId, setExistingId] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const seq = useRef(0);
   const scanId = useId();
 
@@ -113,6 +126,7 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
       lines: lines.map((l) => ({ variantId: l.variantId, qty: l.qty, condition: l.condition })),
     };
     const r = await create.run(body);
+    setAsking(false);
     if (r.ok) {
       setResult(r.data);
       setLines([]);
@@ -128,56 +142,56 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
   const failed = me.error ?? warehouses.error;
   const exists = create.error instanceof ApiError && create.error.code === "legacy_return_exists";
   const found = existing.data;
+  const whOf = (id: string) => warehouses.data?.find((w) => w.id === id)?.name ?? "kho";
+  const sums = formCounts(lines);
 
   if (!me.isPending && !warehouses.isPending && failed === null && wh === undefined) {
     return (
-      <div className="empty">
-        <h2>{TEXT_NO_LEGACY_WAREHOUSE}</h2>
-        <p className="small muted">Ô Kho nhận chỉ có kho bạn được giao. Báo Chủ nếu cần thêm kho.</p>
-      </div>
+      <EmptyState
+        title={TEXT_NO_LEGACY_WAREHOUSE}
+        text="Ô Kho nhận chỉ có kho bạn được giao. Báo Chủ nếu cần thêm kho."
+      />
     );
   }
 
   return (
-    <div className="stack">
+    <div className="stk-stack">
       {failed !== null && (
-        <div className="box box-err" role="alert">
-          {errorMessage(failed)}
-        </div>
+        <ErrorState
+          error={failed}
+          onRetry={() => {
+            void me.refetch();
+            void warehouses.refetch();
+          }}
+        />
       )}
-      <div className="card">
+      <div className="stk-panel">
         <h2>Nhập kiện hàng hoàn</h2>
-        <div className="grid-f">
-          <label className="field">
-            <span>Kho nhận</span>
-            <span className="select-wrap">
-              <WarehouseSelect ariaLabel="Kho nhận" warehouses={options} value={wh?.id ?? ""} onChange={setPicked} />
-            </span>
-          </label>
-          <label className="field">
-            <span>Mã tham chiếu</span>
-            <input
-              className={refErr === null ? "input" : "input is-err"}
-              aria-label="Mã tham chiếu"
-              placeholder="Mã vận đơn hoặc mã đơn cũ"
-              value={rawRef}
-              onChange={(e) => {
-                setRawRef(e.target.value);
-              }}
-            />
-            {refErr !== null && <span className="field-err">{refErr}</span>}
-            <span className="hint">
-              Mã vận đơn in trên kiện hoặc mã đơn cũ. Không phân biệt chữ hoa và khoảng trắng.
-              {ref !== "" && ref !== rawRef && ` Sẽ lưu là ${ref}.`}
-            </span>
-          </label>
+        <div className="m7-two">
+          <Select
+            label="Kho nhận"
+            placeholder="Chọn kho nhận"
+            value={wh?.id ?? ""}
+            options={options.map((w) => ({ value: w.id, label: w.name }))}
+            onChange={setPicked}
+          />
+          <TextField
+            label="Mã tham chiếu"
+            required
+            placeholder="VD: SPXVN0412345678"
+            maxLength={100}
+            value={rawRef}
+            error={refErr ?? undefined}
+            hint={`Mã vận đơn in trên kiện hoặc mã đơn cũ.${ref !== "" && ref !== rawRef ? ` Sẽ lưu là ${ref}.` : ""}`}
+            onChange={setRawRef}
+          />
         </div>
 
-        <div className="scan field" style={{ marginTop: 16 }}>
+        <div className="m7-scanbox">
           <label htmlFor={scanId}>Quét hoặc gõ SKU để thêm món</label>
           <input
             id={scanId}
-            className="input"
+            className="stk-scan"
             placeholder="Quét barcode hoặc gõ SKU rồi Enter"
             autoComplete="off"
             value={scanText}
@@ -188,35 +202,24 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
           />
         </div>
         {notFound !== null && (
-          <div className="box box-err" role="alert" style={{ marginTop: 8 }}>
-            <b>{`Không thấy mã ${notFound}.`}</b> <span>Kiểm lại tem, hoặc gõ SKU.</span>
-          </div>
+          <Notice tone="err" title={`Không thấy mã ${notFound}.`}>
+            Kiểm lại tem, hoặc gõ SKU.
+          </Notice>
         )}
-        {lookupError !== null && (
-          <div className="box box-err" role="alert" style={{ marginTop: 8 }}>
-            {lookupError}
-          </div>
-        )}
+        {lookupError !== null && <Notice tone="err" title={lookupError} />}
 
-        {lines.length === 0 ? (
-          <div className="empty" style={{ marginTop: 8 }}>
-            <p className="small muted">Chưa có món nào. Quét hoặc gõ SKU để thêm.</p>
-          </div>
-        ) : (
-          <div style={{ marginTop: 8 }}>
+        {lines.length > 0 && (
+          <div>
             {lines.map((l) => {
               const qe = qtyError(l.qty);
               return (
-                <div className={qe === null ? "lrow" : "lrow is-err"} key={l.id}>
-                  <div>
-                    <span className="sku">{l.sku}</span>
-                    <br />
-                    <span className="nm clamp2">{l.name}</span>
+                <div className={qe === null ? "m7-lrow" : "m7-lrow is-err"} key={l.id}>
+                  <div className="m7-lmain">
+                    <span className="stk-sku">{l.sku}</span>
+                    <span className="stk-nm stk-clamp">{l.name}</span>
                   </div>
-                  <span className="stepper">
-                    <button
-                      type="button"
-                      className="ibtn"
+                  <span className="stk-stepper">
+                    <Button
                       aria-label={`Bớt 1 ${l.sku}`}
                       disabled={l.qty <= 1}
                       onClick={() => {
@@ -224,20 +227,19 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
                       }}
                     >
                       −
-                    </button>
+                    </Button>
                     <input
-                      className={qe === null ? "input qty" : "input qty is-err"}
+                      className="stk-qty"
                       inputMode="numeric"
                       aria-label={`Số lượng ${l.sku}`}
+                      aria-invalid={qe !== null}
                       value={String(l.qty)}
                       onChange={(e) => {
                         const n = Number.parseInt(e.target.value.replace(/\D/g, ""), 10);
                         patch(l.id, { qty: Number.isNaN(n) ? 0 : n });
                       }}
                     />
-                    <button
-                      type="button"
-                      className="ibtn"
+                    <Button
                       aria-label={`Thêm 1 ${l.sku}`}
                       disabled={l.qty >= QTY_MAX}
                       onClick={() => {
@@ -245,143 +247,145 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
                       }}
                     >
                       +
-                    </button>
+                    </Button>
                   </span>
-                  <span className="cond" role="radiogroup" aria-label={`Tình trạng ${l.sku}`}>
-                    <label className={l.condition === "sellable" ? "is-on" : ""}>
-                      <input
-                        type="radio"
-                        name={`cond-${l.id}`}
-                        checked={l.condition === "sellable"}
-                        onChange={() => {
-                          patch(l.id, { condition: "sellable" });
-                        }}
-                      />
-                      Bán lại được
-                    </label>
-                    <label className={l.condition === "damaged" ? "is-bad is-on" : "is-bad"}>
-                      <input
-                        type="radio"
-                        name={`cond-${l.id}`}
-                        checked={l.condition === "damaged"}
-                        onChange={() => {
-                          patch(l.id, { condition: "damaged" });
-                        }}
-                      />
-                      Hỏng
-                    </label>
-                  </span>
-                  <button
-                    type="button"
-                    className="ibtn"
-                    aria-label={`Bỏ ${l.sku}`}
+                  <Segmented
+                    label={`Tình trạng ${l.sku}`}
+                    value={l.condition}
+                    onChange={(v) => {
+                      patch(l.id, { condition: v === "damaged" ? "damaged" : "sellable" });
+                    }}
+                    options={[
+                      { value: "sellable", label: "Bán lại được" },
+                      { value: "damaged", label: "Hỏng" },
+                    ]}
+                  />
+                  <IconButton
+                    label={`Bỏ ${l.sku}`}
+                    icon="✕"
+                    variant="text"
                     onClick={() => {
                       setLines((cur) => cur.filter((x) => x.id !== l.id));
                     }}
-                  >
-                    ✕
-                  </button>
-                  {qe !== null && <p className="field-err full">{qe}</p>}
+                  />
+                  {qe !== null && <p className="small err-text m7-full">{qe}</p>}
                 </div>
               );
             })}
-            <p className="hint" style={{ marginTop: 8 }}>
+            <p className="small muted">
               Quét một mã nhiều lần để cộng số lượng. Cùng một mã có cả cái tốt và cái hỏng: đổi dòng đã quét sang Hỏng
               rồi quét mã đó lần nữa để có dòng Bán lại được mới. Hàng hỏng vào ngăn hàng lỗi, không bán được.
             </p>
           </div>
         )}
 
-        <label className="field" style={{ marginTop: 16 }}>
-          <span>Ghi chú (không bắt buộc)</span>
-          <textarea
-            className="input"
-            aria-label="Ghi chú (không bắt buộc)"
-            maxLength={NOTE_MAX}
-            placeholder="Ví dụ: khách trả vì sai size, hãng giao lại sau 2 tuần"
-            value={note}
-            onChange={(e) => {
-              setNote(e.target.value);
-            }}
-          />
-          <span className="hint">{`${String(note.length)} / ${String(NOTE_MAX)} · chỉ lưu trong phiếu nhập, không vào nhật ký.`}</span>
-        </label>
-
-        <div className="savebar is-sticky" style={{ marginTop: 16 }}>
-          <span className="small muted grow">{create.pending ? "Đang nhập… không bấm lại" : summary(lines)}</span>
-          <Button
-            variant="primary"
-            disabled={reason !== null || create.pending}
-            onClick={() => {
-              void submit();
-            }}
-          >
-            {create.pending ? "Đang nhập…" : "Nhập kho"}
-          </Button>
-        </div>
-        {reason === TEXT_INCOMPLETE && (
-          <p className="reason" style={{ marginTop: 4 }}>
-            {reason}
-          </p>
-        )}
+        <TextField
+          label="Ghi chú (không bắt buộc)"
+          multiline
+          maxLength={NOTE_MAX}
+          placeholder="VD: khách trả vì sai size, hãng giao lại sau 2 tuần"
+          hint="Chỉ lưu trong phiếu nhập, không vào nhật ký."
+          value={note}
+          onChange={setNote}
+        />
       </div>
 
-      {create.error !== null && !exists && (
-        <div className="box box-err" role="alert">
-          {create.message ?? errorMessage(create.error)}
-        </div>
-      )}
+      {create.error !== null && !exists && <Notice tone="err" title={create.message ?? errorMessage(create.error)} />}
       {exists && (
-        <div className="box box-err" role="alert">
-          <b>{`Kiện ${found?.reference ?? ref} đã nhập rồi.`}</b>{" "}
-          <span>
-            {found === undefined
-              ? "Không nhập lại, kẻo tồn bị cộng hai lần."
-              : `Nhập lúc ${shortTime(found.createdAt)} vào ${warehouses.data?.find((w) => w.id === found.warehouseId)?.name ?? "kho"} (${found.createdBy.name}). Không nhập lại, kẻo tồn bị cộng hai lần.`}
-          </span>
-          {found !== undefined && (
-            <div className="row" style={{ marginTop: 8 }}>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  onJump(dayKey(found.createdAt), found.id);
-                }}
-              >
-                Xem lần nhập cũ
-              </Button>
-            </div>
-          )}
-        </div>
+        <Notice
+          tone="err"
+          title={`Kiện ${found?.reference ?? ref} đã nhập rồi.`}
+          action={
+            found === undefined
+              ? undefined
+              : {
+                  label: "Xem lần nhập cũ",
+                  onClick: () => {
+                    onJump(dayKey(found.createdAt), found.id);
+                  },
+                }
+          }
+        >
+          {found === undefined
+            ? "Không nhập lại, kẻo tồn bị cộng hai lần."
+            : `Nhập lúc ${shortTime(found.createdAt)} vào ${whOf(found.warehouseId)} (${found.createdBy.name}). Không nhập lại, kẻo tồn bị cộng hai lần.`}
+        </Notice>
       )}
       {result !== null && (
         <>
-          <div className="box box-ok">
-            <b className="ok-text">{`Đã nhập kiện ${result.reference} vào ${warehouses.data?.find((w) => w.id === result.warehouseId)?.name ?? "kho"}.`}</b>{" "}
+          <Notice tone="ok" title={`Đã nhập kiện ${result.reference} vào ${whOf(result.warehouseId)}.`}>
             {`${String(returnCounts(result).total)} cái, ${String(returnCounts(result).damaged)} hỏng.`}
-            <div className="row" style={{ marginTop: 8 }}>
-              <Button variant="secondary" to={`/kho/phieu/${result.stockDocumentId}`}>
-                Xem phiếu nhập
+          </Notice>
+          <div className="m7-acts">
+            <Button variant="secondary" to={`/kho/phieu/${result.stockDocumentId}`}>
+              Xem phiếu nhập
+            </Button>
+            {result.damageDocumentId !== undefined && (
+              <Button variant="secondary" to={`/kho/phieu/${result.damageDocumentId}`}>
+                Xem phiếu chuyển hàng lỗi
               </Button>
-              {result.damageDocumentId !== undefined && (
-                <Button variant="secondary" to={`/kho/phieu/${result.damageDocumentId}`}>
-                  Xem phiếu chuyển hàng lỗi
-                </Button>
-              )}
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setResult(null);
-                }}
-              >
-                Nhập kiện khác
-              </Button>
-            </div>
-          </div>
-          <div className="box box-info small">
-            <b>Tồn tăng ngay khi bấm Nhập kho.</b> Món "Bán lại được" vào hàng bán được; món "Hỏng" vào ngăn hàng lỗi.
-            Nhập nhầm thì làm phiếu xuất hoặc điều chỉnh có lý do ở Phiếu kho.
+            )}
+            <Button
+              variant="primary"
+              onClick={() => {
+                setResult(null);
+              }}
+            >
+              Nhập kiện khác
+            </Button>
           </div>
         </>
+      )}
+
+      <ActionBar
+        note={
+          create.pending ? "Đang nhập… không bấm lại" : lines.length > 0 && reason !== null ? reason : summary(lines)
+        }
+      >
+        <Button
+          variant="primary"
+          loading={create.pending}
+          loadingLabel="Đang nhập…"
+          disabled={reason !== null}
+          title={reason ?? undefined}
+          onClick={() => {
+            create.reset();
+            setAsking(true);
+          }}
+        >
+          Nhập kho
+        </Button>
+      </ActionBar>
+
+      {asking && wh !== undefined && (
+        <Dialog
+          open
+          title={`Nhập kiện ${ref} vào ${wh.name}?`}
+          tone="warn"
+          busy={create.pending}
+          onClose={() => {
+            setAsking(false);
+          }}
+          footer={
+            <ConfirmFooter
+              onBack={() => {
+                setAsking(false);
+              }}
+              onConfirm={() => {
+                void submit();
+              }}
+              pending={create.pending}
+              label="Nhập kho"
+            />
+          }
+        >
+          <p>
+            {`${String(sums.total)} cái: ${String(sums.sellable)} vào hàng bán được, ${String(sums.damaged)} vào ngăn hàng lỗi. Tồn tăng ngay.`}
+          </p>
+          <p className="small muted">
+            Mỗi kiện chỉ nhập một lần. Nhập nhầm thì làm phiếu xuất hoặc điều chỉnh ở Phiếu kho.
+          </p>
+        </Dialog>
       )}
     </div>
   );

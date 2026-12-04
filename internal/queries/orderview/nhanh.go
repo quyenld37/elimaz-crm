@@ -1,0 +1,93 @@
+package orderview
+
+import "slices"
+
+// Cách gom của Nhanh (chủ shop chốt 29/11, đối chiếu Nhanh; spec 10-thuat-ngu mục "Nhãn trạng thái đơn theo Nhanh",
+// Task 635): thanh danh sách đơn gom 17 nhãn thành 6 nhóm; đơn hủy hiện theo loại (Khách hủy / Hết hàng / Hệ thống hủy /
+// HVC hủy). Chữ tiếng Việt ở màn hình; chú thích là chữ hiển thị.
+
+// CancelKind là loại hủy của đơn cancelled theo cách gọi của Nhanh.
+type CancelKind string
+
+// 4 loại hủy.
+const (
+	CancelByCustomer CancelKind = "customer"     // Khách hủy
+	CancelOutOfStock CancelKind = "out_of_stock" // Hết hàng (đơn đã hủy vì hết hàng, như Nhanh)
+	CancelBySystem   CancelKind = "system"       // Hệ thống hủy
+	CancelByCarrier  CancelKind = "carrier"      // HVC hủy
+)
+
+// CancelKinds trả 4 loại hủy theo thứ tự nhãn con của nhóm Hủy; mỗi lần gọi một slice mới.
+func CancelKinds() []CancelKind {
+	return []CancelKind{CancelByCustomer, CancelOutOfStock, CancelBySystem, CancelByCarrier}
+}
+
+// CancelKindOf trả loại hủy từ lý do hủy (Q18) và cờ hủy qua hãng (cancelled_via_carrier, Task 593): hủy qua hãng →
+// CancelByCarrier dù lý do là gì; out_of_stock → CancelOutOfStock; draft_expired, duplicate (hệ thống đặt) →
+// CancelBySystem; còn lại, kể cả lý do rỗng hay lạ (dữ liệu cũ) → CancelByCustomer, để mỗi đơn hủy thuộc đúng một loại.
+// Điều kiện SQL khớp từng nhánh: queries.cancelKindCond.
+func CancelKindOf(reason string, viaCarrier bool) CancelKind {
+	switch {
+	case viaCarrier:
+		return CancelByCarrier
+	case reason == "out_of_stock":
+		return CancelOutOfStock
+	case reason == "draft_expired", reason == "duplicate":
+		return CancelBySystem
+	}
+	return CancelByCustomer
+}
+
+// GroupKey là khóa của một trong 6 nhóm Nhanh.
+type GroupKey string
+
+// 6 nhóm theo thứ tự thanh danh sách đơn.
+const (
+	GroupConfirm GroupKey = "confirm" // Xác nhận
+	GroupPack    GroupKey = "pack"    // Đóng gói
+	GroupShip    GroupKey = "ship"    // Đang chuyển
+	GroupDone    GroupKey = "done"    // Thành công
+	GroupReturns GroupKey = "returns" // Chuyển hoàn
+	GroupCancel  GroupKey = "cancel"  // Hủy
+)
+
+// Groups trả 6 nhóm theo thứ tự thanh; mỗi lần gọi một slice mới.
+func Groups() []GroupKey {
+	return []GroupKey{GroupConfirm, GroupPack, GroupShip, GroupDone, GroupReturns, GroupCancel}
+}
+
+// GroupLabels trả các nhãn của nhóm g theo thứ tự Labels() (nhóm lạ → nil); mỗi lần gọi một slice mới. Nhãn CRM thêm
+// (Nháp, Chờ duyệt giảm giá, Đang gửi hãng, Đang yêu cầu hủy) nằm trong nhóm gần nhất của Nhanh, không tách nhóm.
+func GroupLabels(g GroupKey) []LabelKey {
+	switch g {
+	case GroupConfirm:
+		return []LabelKey{LabelDraft, LabelNew, LabelAwaitingDiscountApproval, LabelAwaitingCustomer, LabelOutOfStock}
+	case GroupPack:
+		return []LabelKey{LabelConfirmed, LabelPacking, LabelPacked, LabelSending}
+	case GroupShip:
+		return []LabelKey{LabelAwaitingPickup, LabelShipping, LabelDeliveryFailed}
+	case GroupDone:
+		return []LabelKey{LabelDelivered}
+	case GroupReturns:
+		return []LabelKey{LabelReturning, LabelReturned}
+	case GroupCancel:
+		return []LabelKey{LabelCancelRequested, LabelCancelled}
+	}
+	return nil
+}
+
+// GroupOf trả nhóm của nhãn l ("" khi nhãn lạ).
+func GroupOf(l LabelKey) GroupKey {
+	for _, g := range Groups() {
+		if slices.Contains(GroupLabels(g), l) {
+			return g
+		}
+	}
+	return ""
+}
+
+// NeedsAttention cho biết nhãn l là việc cần người xử lý (tô đỏ trong nhóm của nó, không tách nhóm riêng): chờ duyệt
+// giảm giá, chờ hàng, thất bại, đang yêu cầu hủy.
+func NeedsAttention(l LabelKey) bool {
+	return slices.Contains([]LabelKey{LabelAwaitingDiscountApproval, LabelOutOfStock, LabelDeliveryFailed, LabelCancelRequested}, l)
+}

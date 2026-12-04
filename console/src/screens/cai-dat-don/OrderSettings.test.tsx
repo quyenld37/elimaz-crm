@@ -83,8 +83,17 @@ describe("Bốn cài đặt", () => {
     expect(input("Khoảng tìm đơn trùng (giờ)").value).toBe("24");
     expect(input("Mức giảm tay cần duyệt (%)").value).toBe("10");
     expect(input("Cảnh báo đổi trả muộn (ngày)").value).toBe("7");
-    expect(screen.getByText("10 phút (0,17 giờ) đến 7 ngày (168 giờ); nhập số lẻ được")).toBeTruthy();
-    expect(screen.getByText("0 đến 365")).toBeTruthy();
+    expect(screen.getByText("0,17 (10 phút) đến 168 giờ (7 ngày)")).toBeTruthy();
+    expect(screen.getByText("0 đến 365 ngày")).toBeTruthy();
+  });
+
+  it("mỗi ô có chữ gợi ý ví dụ (Task 655, bộ kiểm check-ui)", async () => {
+    renderPage();
+    await screen.findByDisplayValue("7");
+    expect(input("Giữ đơn nháp (giờ)").placeholder).toBe("Ví dụ 24");
+    expect(input("Khoảng tìm đơn trùng (giờ)").placeholder).toBe("Ví dụ 24");
+    expect(input("Mức giảm tay cần duyệt (%)").placeholder).toBe("Ví dụ 10");
+    expect(input("Cảnh báo đổi trả muộn (ngày)").placeholder).toBe("Ví dụ 7");
   });
 
   it("lưu đổi đơn vị: giờ → phút, % → điểm cơ bản, kèm version", async () => {

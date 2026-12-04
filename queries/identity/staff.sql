@@ -24,6 +24,12 @@ INSERT INTO identity.users (tenant_id, email, display_name)
 VALUES (@tenant_id, @email::citext, @display_name)
 RETURNING id, email::text AS email, display_name, status, version, created_at;
 
+-- name: StaffNameByEmail :one
+-- Tên hiển thị của nhân viên có email này trong tenant của giao dịch (RLS); không có → pgx.ErrNoRows (Task 647).
+SELECT display_name
+FROM identity.users
+WHERE email = @email::citext;
+
 -- name: AddStaffRoute :exec
 SELECT platform.add_staff_route(@email::citext);
 

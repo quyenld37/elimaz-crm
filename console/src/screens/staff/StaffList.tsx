@@ -6,13 +6,37 @@ import { useId, useState } from "react";
 import { createStaff, lockStaff, unlockStaff, type Role, type StaffMember } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, DataTable, Dialog, FormDialog, StatusChip, type DataColumn } from "../../ui";
+import {
+  ActionMenu,
+  Button,
+  DataTable,
+  Dialog,
+  FormDialog,
+  PageHeader,
+  Segmented,
+  Stack,
+  StatusChip,
+  toast,
+  type DataColumn,
+} from "../../ui";
 import { RefusalBox, STAFF_KEY, useStaffData } from "./staffData";
-import { grantLabel, warningText } from "./staffRules";
+import {
+  STAFF_TABS,
+  grantLabel,
+  grantScope,
+  roleName,
+  shortScopeLabel,
+  inStaffTab,
+  isStaffTab,
+  staffTabCounts,
+  warningText,
+  type StaffTab,
+} from "./staffRules";
 import "./staff.css";
 
 export const TEXT_SELF_ROW = "Không tự sửa quyền hay khóa chính mình";
 export const TEXT_NO_GRANTS = "Chưa có quyền nào";
+export const TEXT_GRANT_WARN = "Có quyền chưa dùng được";
 
 export function StaffList() {
   const { staff, roles, me } = useStaffData();
@@ -24,11 +48,31 @@ export function StaffList() {
     return b.lock ? unwrap(lockStaff(opts)) : unwrap(unlockStaff(opts));
   });
 
+  // H11: ba thẻ lọc, mở sẵn "Đang hoạt động".
+  const [tab, setTab] = useState<StaffTab>("active");
+
   const runLock = async (m: StaffMember, lock: boolean) => {
     const r = await setLock.run({ id: m.id, lock });
-    setLocking(null);
-    if (r.ok) await qc.invalidateQueries({ queryKey: STAFF_KEY });
+    // H20: lỗi khi khóa (người Chủ cuối cùng, tự khóa mình, mất mạng) ở lại trong hộp Khóa; hộp chỉ đóng khi xong.
+    if (r.ok) {
+      setLocking(null);
+      await qc.invalidateQueries({ queryKey: STAFF_KEY });
+      // H13: mở khóa có toast Hoàn tác 10 giây (Hoàn tác = khóa lại).
+      if (!lock)
+        toast(`Đã mở khóa ${m.displayName}`, {
+          action: {
+            label: "Hoàn tác",
+            onClick: () => {
+              void runLock(m, true);
+            },
+          },
+        });
+    }
   };
+
+  const all = staff.data ?? [];
+  const counts = staffTabCounts(all);
+  const shown = all.filter((m) => inStaffTab(m, tab));
 
   const roleList = roles.data ?? [];
   const columns = staffColumns({
@@ -42,40 +86,49 @@ export function StaffList() {
     onUnlock: (m) => void runLock(m, false),
   });
   return (
-    <>
-      <div className="page-h">
-        <div>
-          <h1>Nhân viên và quyền</h1>
-          <p className="sub">
-            Mỗi người có một hay nhiều vai trò, mỗi vai trò gắn một phạm vi (toàn shop hoặc một kho). Không ai sửa được
-            quyền của chính mình.
-          </p>
-        </div>
-        <Button
-          variant="primary"
-          onClick={() => {
-            setAdding(true);
-          }}
-        >
-          Thêm nhân viên
-        </Button>
-      </div>
+    <Stack gap="lg">
+      <PageHeader
+        title="Nhân viên và quyền"
+        crumbs={[{ label: "Cài đặt", to: "/settings" }, { label: "Nhân viên" }]}
+        meta="Mỗi vai trò gắn một phạm vi: toàn shop hoặc một kho. Không ai tự sửa quyền của mình."
+        actions={
+          <Button
+            variant="primary"
+            onClick={() => {
+              setAdding(true);
+            }}
+          >
+            Thêm nhân viên
+          </Button>
+        }
+      />
 
-      {setLock.error !== null && (
-        <div className="stack" style={{ marginBottom: 16 }}>
-          <RefusalBox error={setLock.error} message={setLock.message} />
-        </div>
-      )}
+      {setLock.error !== null && locking === null && <RefusalBox error={setLock.error} message={setLock.message} />}
 
       {staff.isError && <RefusalBox error={staff.error} message={null} />}
       {!staff.isError && (
-        <DataTable
-          caption="Nhân viên"
-          columns={columns}
-          rows={staff.data}
-          loading={staff.isPending}
-          rowKey={(m) => m.id}
-        />
+        <Stack gap="md">
+          {staff.data !== undefined && (
+            <div>
+              <Segmented
+                label="Lọc nhân viên theo trạng thái"
+                value={tab}
+                onChange={(v) => {
+                  if (isStaffTab(v)) setTab(v);
+                }}
+                options={STAFF_TABS.map((t) => ({ value: t.value, label: `${t.label} (${String(counts[t.value])})` }))}
+              />
+            </div>
+          )}
+          <DataTable
+            caption="Nhân viên"
+            columns={columns}
+            rows={staff.data === undefined ? undefined : shown}
+            empty={{ title: tab === "locked" ? "Chưa có ai bị khóa" : "Không có nhân viên nào" }}
+            loading={staff.isPending}
+            rowKey={(m) => m.id}
+          />
+        </Stack>
       )}
 
       {adding && (
@@ -116,8 +169,9 @@ export function StaffList() {
         <p>
           {locking?.displayName} không dùng được CRM từ thao tác kế tiếp. Vai trò giữ nguyên; mở khóa là dùng lại được.
         </p>
+        {setLock.error !== null && <RefusalBox error={setLock.error} message={setLock.message} />}
       </Dialog>
-    </>
+    </Stack>
   );
 }
 
@@ -134,16 +188,13 @@ function staffColumns({ roles, selfId, busy, onLock, onUnlock }: ColumnsArgs): r
     {
       key: "who",
       header: "Nhân viên",
+      phone: "title",
       cell: (m) => (
         <span className="who">
-          <b>{m.displayName}</b>
-          {m.id === selfId && (
-            <>
-              {" "}
-              <StatusChip tone="current">Bạn</StatusChip>
-            </>
-          )}
-          <br />
+          <span className="who-name">
+            <b className="wrap-any">{m.displayName}</b>
+            {m.id === selfId && <StatusChip tone="current">Bạn</StatusChip>}
+          </span>
           <span className="small muted wrap-any">{m.email}</span>
         </span>
       ),
@@ -151,46 +202,31 @@ function staffColumns({ roles, selfId, busy, onLock, onUnlock }: ColumnsArgs): r
     {
       key: "grants",
       header: "Vai trò · phạm vi",
-      cell: (m) => (
-        <span className="grant-cell">
-          {m.grants.length === 0 ? (
-            <StatusChip tone="danger">{TEXT_NO_GRANTS}</StatusChip>
-          ) : (
-            <span className="grants">
-              {m.grants.map((g) => (
-                <span key={`${g.roleKey}|${g.scopeType}|${g.scopeId}`} className="tag wrap-any">
-                  {grantLabel(g, roles)}
-                </span>
-              ))}
-            </span>
-          )}
-          {(m.warnings ?? []).map((w) => (
-            <span key={`${w.code}|${w.roleKey ?? ""}|${w.scopeType}|${w.scopeId}`} className="small err-text wrap-any">
-              {warningText(w, roles)}
-            </span>
-          ))}
-        </span>
-      ),
+      phone: "meta",
+      cell: (m) => <GrantChips m={m} roles={roles} />,
     },
     {
       key: "status",
       header: "Trạng thái",
+      phone: "badge",
       cell: (m) =>
         m.status === "locked" ? (
           <StatusChip tone="off">Đã khóa</StatusChip>
         ) : (
-          <StatusChip tone="success">Đang hoạt động</StatusChip>
+          <StatusChip tone="current">Đang hoạt động</StatusChip>
         ),
     },
     {
       key: "act",
       header: <span className="sr-only">Thao tác</span>,
+      phone: "value",
       cell: (m) => {
-        if (m.id === selfId) return <span className="small muted">{TEXT_SELF_ROW}</span>;
+        // Câu "không tự sửa" đã ở dòng mô tả đầu trang; dòng của chính mình chỉ giữ cho trình đọc màn hình.
+        if (m.id === selfId) return <span className="sr-only">{TEXT_SELF_ROW}</span>;
         const noGrants = m.grants.length === 0;
         return (
           <div className="row">
-            <Button variant={noGrants ? "primary" : "text"} size="sm" to={`/nhan-vien/${m.id}/quyen`}>
+            <Button variant={noGrants ? "secondary" : "text"} size="sm" to={`/nhan-vien/${m.id}/quyen`}>
               {noGrants ? "Gán vai trò" : "Sửa quyền"}
             </Button>
             {m.status === "locked" ? (
@@ -204,22 +240,72 @@ function staffColumns({ roles, selfId, busy, onLock, onUnlock }: ColumnsArgs): r
                 Mở khóa
               </Button>
             ) : (
-              <Button
-                variant="text"
-                size="sm"
+              <ActionMenu
+                label={`Thêm thao tác cho ${m.displayName}`}
                 disabled={busy}
-                onClick={() => {
-                  onLock(m);
-                }}
-              >
-                Khóa
-              </Button>
+                items={[
+                  {
+                    label: "Khóa…",
+                    danger: true,
+                    onSelect: () => {
+                      onLock(m);
+                    },
+                  },
+                ]}
+              />
             )}
           </div>
         );
       },
     },
   ];
+}
+
+/** Số vai trò hiện trên dòng; còn lại gộp "+n" (đủ ở màn Sửa quyền). */
+export const GRANTS_SHOWN = 2;
+
+/** Mỗi vai trò một chip chỉ có tên vai trò; phạm vi (toàn shop / kho) ở dòng phụ nhạt ngay dưới. Tối đa GRANTS_SHOWN
+ * vai trò rồi "+n"; cảnh báo gộp một chip vàng, câu đủ ở màn Sửa quyền. Chưa có tên kho nên kho hiện "Kho" + mã rút gọn. */
+function GrantChips({ m, roles }: { m: StaffMember; roles: readonly Role[] }) {
+  if (m.grants.length === 0) return <StatusChip tone="attention">{TEXT_NO_GRANTS}</StatusChip>;
+  const seen = new Set<string>();
+  const items = m.grants.flatMap((g) => {
+    const full = grantLabel(g, roles);
+    if (seen.has(full)) return [];
+    seen.add(full);
+    return [{ full, role: roleName(g.roleKey, roles), scope: shortScopeLabel(grantScope(g)) }];
+  });
+  const shown = items.slice(0, GRANTS_SHOWN);
+  const more = items.length - shown.length;
+  const warns = (m.warnings ?? []).map((w) => warningText(w, roles));
+  return (
+    <span className="grants">
+      {shown.map((it) => (
+        <span key={it.full} className="st-grant-item" title={it.full}>
+          <span className="st-grant">
+            <span>{it.role}</span>
+          </span>
+          <span className="small muted">{it.scope}</span>
+        </span>
+      ))}
+      {more > 0 && (
+        <span
+          className="st-grant st-more"
+          title={items
+            .slice(GRANTS_SHOWN)
+            .map((i) => i.full)
+            .join("\n")}
+        >
+          +{more}
+        </span>
+      )}
+      {warns.length > 0 && (
+        <span title={[...new Set(warns)].join("\n")}>
+          <StatusChip tone="attention">{TEXT_GRANT_WARN}</StatusChip>
+        </span>
+      )}
+    </span>
+  );
 }
 
 function AddStaffDialog({ onDone }: { onDone: () => void }) {

@@ -14,6 +14,8 @@ import (
 // DashboardParams là tham số của tổng quan: kỳ from, to.
 type DashboardParams struct {
 	PeriodParams
+	// now là đồng hồ của lần tính (zero: giờ thật); chỉ test đặt, tham số JSON không có trường này.
+	now time.Time
 }
 
 // Amounts là số đơn, doanh số tiền hàng (tiền hàng sau giảm, Q3) và phí ship thu khách của một tập đơn.
@@ -143,6 +145,10 @@ type DashboardPrevious struct {
 	AvgGoodsAmount *int64  `json:"avgGoodsAmount"`
 	// ByHour: như DashboardReport.ByHour của kỳ trước (hôm qua khi kỳ là một ngày).
 	ByHour []HourRow `json:"byHour,omitempty"`
+	// SameHourUntil (Task 636): khi kỳ đang xem là đúng một ngày và hôm nay giờ VN nằm trong kỳ, các ô số của kỳ trước
+	// chỉ tính tới mốc này (cùng giờ phút của hôm qua, loại trừ) để so "hôm nay tới 14h" với "hôm qua tới 14h"; nil:
+	// các ô số là cả kỳ trước. Period và ByHour của kỳ trước vẫn là cả ngày.
+	SameHourUntil *time.Time `json:"sameHourUntil,omitempty"`
 }
 
 // PreviousPeriod là kỳ liền trước p cùng số ngày (kết thúc ngay trước ngày đầu của p).
@@ -152,6 +158,18 @@ func PreviousPeriod(p Period) Period {
 		FromDay: start.In(VN).Format(dayLayout), ToDay: p.Start.Add(-time.Nanosecond).In(VN).Format(dayLayout),
 		Start: start, End: p.Start,
 	}
+}
+
+// sameHourWindow là phần của kỳ trước prev tính tới cùng giờ phút với now của kỳ p (xem DashboardPrevious.SameHourUntil):
+// chỉ khi p đúng một ngày và now nằm trong p; ngược lại trả prev và nil.
+func sameHourWindow(p, prev Period, now time.Time) (Period, *time.Time) {
+	if p.Days() != 1 || now.Before(p.Start) || !now.Before(p.End) {
+		return prev, nil
+	}
+	cut := prev.Start.Add(now.Sub(p.Start))
+	w := prev
+	w.End = cut
+	return w, &cut
 }
 
 // ReportRows là số dòng của kết quả cho thuộc tính report.rows của span.
@@ -196,15 +214,22 @@ func dashboard(ctx context.Context, tx pgx.Tx, s DataScope, p *DashboardParams) 
 	r := newDashboardReport(period)
 	fillCells(&r, rows)
 	prev := PreviousPeriod(period)
-	prevRows, err := dashboardCells(ctx, tx, s, prev)
-	if err != nil {
-		return DashboardReport{}, err
+	now := p.now
+	if now.IsZero() {
+		now = time.Now()
+	}
+	window, until := sameHourWindow(period, prev, now.UTC())
+	var prevRows []cellRow // đúng 0:00 giờ VN: chưa có phút nào của hôm qua để so, kỳ trước rỗng
+	if window.Start.Before(window.End) {
+		if prevRows, err = dashboardCells(ctx, tx, s, window); err != nil {
+			return DashboardReport{}, err
+		}
 	}
 	pr := newDashboardReport(prev)
 	fillCells(&pr, prevRows)
 	r.Previous = &DashboardPrevious{
 		Period: prev, Placed: pr.Placed, Active: pr.Active, Cancelled: pr.Cancelled, Delivered: pr.Delivered,
-		Returned: pr.Returned, AvgGoodsAmount: pr.AvgGoodsAmount,
+		Returned: pr.Returned, AvgGoodsAmount: pr.AvgGoodsAmount, SameHourUntil: until,
 	}
 	if r.ReturnRate30, err = returnRate30(ctx, tx, s, period); err != nil {
 		return DashboardReport{}, err

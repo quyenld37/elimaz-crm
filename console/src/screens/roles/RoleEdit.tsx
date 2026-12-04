@@ -2,42 +2,32 @@
 // trạng thái B, C, D). Quyền người sửa không có hiện mờ kèm lý do (thêm hay gỡ một quyền cần có quyền đó trên toàn shop);
 // máy chủ vẫn là nơi quyết (grant_exceeds_actor, owner_role_locked, role_in_use…).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useId, useState } from "react";
+import { useNavigate, useParams } from "react-router";
 import { archiveRole, createRole, listStaff, updateRole, type Grant, type PermissionInfo, type Role } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
-import { ActionBar, Button, Dialog, StatusChip } from "../../ui";
+import { ActionBar, Button, Dialog, Notice, NotFoundState, PageHeader, Stack, StatusChip } from "../../ui";
 import { RefusalBox, STAFF_KEY } from "../staff/staffData";
+import { PermPicker } from "./PermPicker";
 import { ROLES_KEY, useRoleData } from "./roleData";
-import {
-  OWNER_KEY,
-  blockedChanges,
-  canChange,
-  groupPermissions,
-  isReadOnly,
-  roleKind,
-  scopeChip,
-  toSubmit,
-} from "./roleRules";
+import { OWNER_KEY, blockedChanges, isReadOnly, roleKind, toSubmit } from "./roleRules";
 import "../staff/staff.css";
 import "./roles.css";
 
+export { TEXT_CANNOT_CHANGE } from "./PermPicker";
 export const NEW_ROLE_ID = "moi";
-export const TEXT_CANNOT_CHANGE = "Bạn không có quyền này nên không cấp được";
 export const TEXT_ROLE_CONFLICT = "Vai trò vừa được người khác sửa, tải lại";
 export const TEXT_OWNER_INFO =
   "Vai trò Chủ luôn có mọi quyền, kể cả quyền mới thêm sau này. Không sửa, không lưu trữ được.";
 export const TEXT_ARCHIVED_INFO = "Vai trò đã lưu trữ: không gán được cho ai, không sửa được.";
 
-function Crumb({ label }: { label: string }) {
-  return (
-    <p className="crumb">
-      <Link to="/vai-tro">Vai trò</Link> / {label}
-    </p>
-  );
-}
+const crumbs = (label: string) => [
+  { label: "Cài đặt", to: "/settings" },
+  { label: "Vai trò", to: "/vai-tro" },
+  { label },
+];
 
 export function RoleEdit() {
   const { id = "" } = useParams();
@@ -52,10 +42,10 @@ export function RoleEdit() {
   const role = roles.data.find((r) => r.id === id);
   if (role === undefined) {
     return (
-      <div className="stack">
-        <Crumb label="Không tìm thấy" />
-        <p>Không tìm thấy vai trò này.</p>
-      </div>
+      <Stack gap="lg">
+        <PageHeader title="Vai trò" crumbs={crumbs("Không tìm thấy")} />
+        <NotFoundState title="Không tìm thấy vai trò này." back={{ label: "Về Vai trò", to: "/vai-tro" }} />
+      </Stack>
     );
   }
   if (isReadOnly(role)) return <RoleView role={role} catalog={permissions.data} />;
@@ -75,82 +65,13 @@ function RoleView({ role, catalog }: { role: Role; catalog: readonly PermissionI
   const owner = role.key === OWNER_KEY;
   const has = new Set(role.permissions);
   return (
-    <div className="stack">
-      <Crumb label={role.name} />
-      <div className="card">
-        <div className="row-between">
-          <h2 className="wrap-any">{role.name}</h2>
-          <StatusChip tone="off">Chỉ xem</StatusChip>
-        </div>
-        <div className="box box-info">{owner ? TEXT_OWNER_INFO : TEXT_ARCHIVED_INFO}</div>
-        <div className="stack" style={{ marginTop: 16 }}>
-          {groupPermissions(catalog).map((grp) => (
-            <PermGroup
-              key={grp.group}
-              title={grp.group}
-              count={grp.items.filter((p) => has.has(p.key)).length}
-              total={grp.items.length}
-            >
-              {grp.items.map((p) => (
-                <PermItem key={p.key} p={p} checked={has.has(p.key)} disabled />
-              ))}
-            </PermGroup>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-interface PermGroupProps {
-  title: string;
-  count: number;
-  total: number;
-  children: ReactNode;
-}
-
-function PermGroup({ title, count, total, children }: PermGroupProps) {
-  return (
-    <div className="perm-g">
-      <div className="row-between">
-        <h3>{title}</h3>
-        <span className="small muted">
-          {count}/{total}
-        </span>
-      </div>
-      <div className="perm-list">{children}</div>
-    </div>
-  );
-}
-
-interface PermItemProps {
-  p: PermissionInfo;
-  checked: boolean;
-  disabled: boolean;
-  why?: string;
-  onToggle?: (on: boolean) => void;
-}
-
-function PermItem({ p, checked, disabled, why, onToggle }: PermItemProps) {
-  const chip = scopeChip(p);
-  return (
-    <label className={disabled ? "perm is-off" : "perm"}>
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => {
-          onToggle?.(e.target.checked);
-        }}
-      />
-      <span>
-        {p.label}
-        {chip !== null && <span className="chip">{chip}</span>}
-        <br />
-        <code>{p.key}</code>
-      </span>
-      {why !== undefined && <span className="why">{why}</span>}
-    </label>
+    <Stack gap="lg">
+      <PageHeader title={role.name} crumbs={crumbs(role.name)} status={<StatusChip tone="off">Chỉ xem</StatusChip>} />
+      <Notice tone="info">{owner ? TEXT_OWNER_INFO : TEXT_ARCHIVED_INFO}</Notice>
+      <section className="card" aria-label="Quyền của vai trò">
+        <PermPicker catalog={catalog} selected={has} actor={[]} editable={false} />
+      </section>
+    </Stack>
   );
 }
 
@@ -194,14 +115,6 @@ function RoleEditor({ role, catalog, actor, reload }: EditorProps) {
   );
 
   const blocked = blockedChanges(base?.permissions ?? [], selected, catalog, actor);
-  const toggle = (key: string, on: boolean) => {
-    setSelected((s) => {
-      const next = new Set(s);
-      if (on) next.add(key);
-      else next.delete(key);
-      return next;
-    });
-  };
   const done = async () => {
     await qc.invalidateQueries({ queryKey: ROLES_KEY });
     void navigate("/vai-tro");
@@ -263,93 +176,48 @@ function RoleEditor({ role, catalog, actor, reload }: EditorProps) {
       : staff.data.filter((m) => m.status === "active" && m.grants.some((g) => g.roleKey === base.key));
   const writeError = save.error ?? archive.error;
   return (
-    <div className="stack">
-      <Crumb label={base === null ? "Tạo vai trò" : base.name} />
-      <div className="card">
-        <div className="row-between">
-          <h2>{title}</h2>
-          {base !== null && (
-            <span className="small muted">
-              {roleKind(base)} · {base.holderCount} người đang giữ
-            </span>
-          )}
-        </div>
-        <div className="field">
-          <label htmlFor={nameId}>Tên vai trò *</label>
-          <input
-            id={nameId}
-            className="input"
-            required
-            maxLength={100}
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-            }}
-          />
-        </div>
-        <div className="row-between" style={{ marginTop: 16 }}>
-          <b>Quyền ({toSubmit(selected, catalog).length} đã chọn)</b>
-          <span className="small muted">Thêm hay gỡ một quyền thì bạn phải có quyền đó trên toàn shop.</span>
-        </div>
-        <div className="stack" style={{ marginTop: 8 }}>
-          {groupPermissions(catalog).map((grp) => (
-            <PermGroup
-              key={grp.group}
-              title={grp.group}
-              count={grp.items.filter((p) => selected.has(p.key)).length}
-              total={grp.items.length}
-            >
-              {grp.items.map((p) => {
-                const off = !canChange(p, actor);
-                return (
-                  <PermItem
-                    key={p.key}
-                    p={p}
-                    checked={selected.has(p.key)}
-                    disabled={off}
-                    why={off ? TEXT_CANNOT_CHANGE : undefined}
-                    onToggle={(on) => {
-                      toggle(p.key, on);
-                    }}
-                  />
-                );
-              })}
-            </PermGroup>
-          ))}
-        </div>
-
-        {blockedArchive && base !== null && (
-          <div className="box box-err" role="alert" style={{ marginTop: 16 }}>
-            <b>
-              Không lưu trữ được: còn {base.holderCount} người đang giữ vai trò "{base.name}".
-            </b>{" "}
-            <span>
-              {holders.length > 0 && `${holders.map((m) => m.displayName).join(", ")}. `}Gỡ vai trò này khỏi họ ở màn
-              Nhân viên trước.
-            </span>
-            {canSeeStaff && (
-              <div className="row" style={{ marginTop: 8 }}>
-                <Button to="/nhan-vien">Mở màn Nhân viên</Button>
-              </div>
-            )}
+    <Stack gap="lg">
+      <PageHeader
+        title={title}
+        crumbs={crumbs(base === null ? "Tạo vai trò" : base.name)}
+        meta={base === null ? undefined : `${roleKind(base)} · ${String(base.holderCount)} người đang giữ`}
+      />
+      <section className="card" aria-label={title}>
+        <Stack gap="md">
+          <div className="field">
+            <label htmlFor={nameId}>Tên vai trò *</label>
+            <input
+              id={nameId}
+              className="input"
+              required
+              maxLength={100}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+              }}
+            />
           </div>
-        )}
-        {writeError !== null && (
-          <div style={{ marginTop: 16 }}>
+          <Stack gap="sm">
+            <div className="row-between">
+              <b>Quyền ({toSubmit(selected, catalog).length} đã chọn)</b>
+              <span className="small muted">Thêm hay gỡ một quyền thì bạn phải có quyền đó trên toàn shop.</span>
+            </div>
+            <PermPicker catalog={catalog} selected={selected} actor={actor} editable onChange={setSelected} />
+          </Stack>
+
+          {writeError !== null && (
             <RefusalBox
               error={writeError}
               message={save.error !== null ? save.message : archive.message}
               conflictTitle={TEXT_ROLE_CONFLICT}
               onReload={reload === undefined ? undefined : () => void doReload()}
             />
-          </div>
-        )}
-        {writeError === null && blocked.length > 0 && (
-          <p className="small err-text" style={{ marginTop: 16 }}>
-            Bạn không thể cấp quyền mà chính bạn không có: {blocked.map((p) => p.label).join(", ")}.
-          </p>
-        )}
-        <div style={{ marginTop: 16 }}>
+          )}
+          {writeError === null && blocked.length > 0 && (
+            <p className="small err-text">
+              Bạn không thể cấp quyền mà chính bạn không có: {blocked.map((p) => p.label).join(", ")}.
+            </p>
+          )}
           <ActionBar>
             {base !== null && (
               <Button
@@ -365,8 +233,38 @@ function RoleEditor({ role, catalog, actor, reload }: EditorProps) {
               Lưu
             </Button>
           </ActionBar>
-        </div>
-      </div>
+        </Stack>
+      </section>
+      <Dialog
+        open={blockedArchive && base !== null}
+        title="Không lưu trữ được vai trò này"
+        tone="warn"
+        onClose={() => {
+          setBlockedArchive(false);
+        }}
+        footer={
+          <>
+            <Button
+              onClick={() => {
+                setBlockedArchive(false);
+              }}
+            >
+              Đóng
+            </Button>
+            {canSeeStaff && (
+              <Button variant="primary" to="/nhan-vien">
+                Mở Nhân viên
+              </Button>
+            )}
+          </>
+        }
+      >
+        <p>
+          {`Còn ${String(base?.holderCount ?? 0)} người đang giữ vai trò "${base?.name ?? ""}".`}
+          {holders.length > 0 && ` ${holders.map((m) => m.displayName).join(", ")}.`} Gỡ vai trò này khỏi họ ở màn Nhân
+          viên trước.
+        </p>
+      </Dialog>
       <Dialog
         busy={archive.pending}
         open={confirmArchive && base !== null}
@@ -391,6 +289,6 @@ function RoleEditor({ role, catalog, actor, reload }: EditorProps) {
       >
         <p>Vai trò không còn trong danh sách gán ở màn Nhân viên. Không ai đang giữ vai trò này.</p>
       </Dialog>
-    </div>
+    </Stack>
   );
 }

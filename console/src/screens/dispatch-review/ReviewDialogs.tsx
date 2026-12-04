@@ -1,4 +1,4 @@
-// Hộp "Gửi…" và "Hủy đơn" của màn Cần duyệt trước khi gửi (Task 583, mockup docs/mockups/tu-gui-hang/can-duyet.html).
+// Hộp "Gửi" và "Hủy đơn" của màn Chờ duyệt gửi (Task 583, mockup docs/mockups/tu-gui-hang/can-duyet.html).
 // Gửi = createShipment (đường gửi hãng có sẵn: quyền fulfillment.ship, khóa chống trùng, 409 khi đơn đã có vận đơn);
 // Hủy = cancelOrder (gửi version đang xem; 409 version_conflict hiện câu báo, không tự gửi lại).
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";

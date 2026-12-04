@@ -283,14 +283,16 @@ LEFT JOIN fulfillment.shipments_v s ON s.id = l.shipment_id
 LEFT JOIN ord.orders_v o ON o.id = s.order_id
 WHERE l.statement_id = $1
   AND ($2::text IS NULL OR l.match_status = $2::text)
-  AND l.line_no > $3
+  AND ($3::text IS NULL OR strpos(upper(l.tracking_code), upper($3::text)) > 0)
+  AND l.line_no > $4
 ORDER BY l.line_no
-LIMIT $4
+LIMIT $5
 `
 
 type ListStatementLinesParams struct {
 	StatementID uuid.UUID
 	MatchStatus pgtype.Text
+	Tracking    pgtype.Text
 	AfterLineNo int32
 	Lim         int32
 }
@@ -317,12 +319,14 @@ type ListStatementLinesRow struct {
 	OrderCode        pgtype.Text
 }
 
-// Dòng của bảng kê theo số dòng tăng dần, lọc tùy chọn theo kết quả khớp; trang sau bắt đầu sau số dòng cuối. Kèm mã,
+// Dòng của bảng kê theo số dòng tăng dần, lọc tùy chọn theo kết quả khớp và theo chữ trong mã vận đơn (không phân biệt
+// hoa thường, strpos nên không có ký tự mẫu); trang sau bắt đầu sau số dòng cuối. Kèm mã,
 // số đơn của vận đơn đã khớp (view công bố của fulfillment, ord; dòng chưa khớp vận đơn: NULL) cho cột "Đơn" của màn.
 func (q *Queries) ListStatementLines(ctx context.Context, arg ListStatementLinesParams) ([]ListStatementLinesRow, error) {
 	rows, err := q.db.Query(ctx, listStatementLines,
 		arg.StatementID,
 		arg.MatchStatus,
+		arg.Tracking,
 		arg.AfterLineNo,
 		arg.Lim,
 	)
@@ -781,6 +785,45 @@ func (q *Queries) StatementIDByFile(ctx context.Context, arg StatementIDByFilePa
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const statementStatusCounts = `-- name: StatementStatusCounts :many
+SELECT status, count(*)::int AS n
+FROM cash.cod_statements
+WHERE (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = carrier_account_id) = $1
+  AND ($2::uuid IS NULL OR carrier_account_id = $2::uuid)
+GROUP BY status
+`
+
+type StatementStatusCountsParams struct {
+	SellerID         uuid.UUID
+	CarrierAccountID pgtype.UUID
+}
+
+type StatementStatusCountsRow struct {
+	Status string
+	N      int32
+}
+
+// Số bảng kê theo trạng thái cho thẻ lọc (Task 647), cùng phạm vi người bán và tài khoản hãng như ListStatements.
+func (q *Queries) StatementStatusCounts(ctx context.Context, arg StatementStatusCountsParams) ([]StatementStatusCountsRow, error) {
+	rows, err := q.db.Query(ctx, statementStatusCounts, arg.SellerID, arg.CarrierAccountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StatementStatusCountsRow{}
+	for rows.Next() {
+		var i StatementStatusCountsRow
+		if err := rows.Scan(&i.Status, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const statementTotals = `-- name: StatementTotals :many

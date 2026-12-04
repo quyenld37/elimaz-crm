@@ -5,9 +5,9 @@
 import { confirmCodStatement, type CodMatchTotal, type CodStatement, type CodStatementConfirmed } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, Notice } from "../../ui";
+import { Button, Notice, confirm } from "../../ui";
 import { headers } from "./codData";
-import { confirmSummary, formatMoney, timeDay } from "./codRules";
+import { confirmSummary, formatMoney, periodText, timeDay } from "./codRules";
 
 interface ConfirmBody {
   id: string;
@@ -25,11 +25,31 @@ export interface ConfirmBarProps {
   onConfirmed: (c: CodStatementConfirmed) => void;
 }
 
+/** Câu tóm tắt số tiền của lần chốt (dùng cho thanh dính đáy và hộp hỏi lại); số lấy từ tổng máy chủ, không cộng ở màn. */
+function Summary({ totals }: { totals: readonly CodMatchTotal[] }) {
+  const s = confirmSummary(totals);
+  return (
+    <>
+      {`Ghi tiền về shop cho ${String(s.matched)} dòng khớp`}
+      {s.mismatched > 0 && ` và ${String(s.mismatched)} dòng lệch theo số hãng thu`}
+      {s.short > 0 && (
+        <>
+          {"; phần thiếu "}
+          <span className="money">{formatMoney(s.short)}</span>
+          {' vẫn mở và vào "Lệch đối soát"'}
+        </>
+      )}
+      {". Tách phí hãng "}
+      <span className="money">{formatMoney(s.fee)}</span>
+      {". Dòng ngoài hệ thống, trùng không ghi."}
+    </>
+  );
+}
+
 export function ConfirmBar({ statement, totals, frozen, onSubmit, onConflict, onConfirmed }: ConfirmBarProps) {
   const write = useWriteAction((key, b: ConfirmBody) =>
     unwrap(confirmCodStatement({ path: { id: b.id }, body: { version: b.version }, headers: headers(key) })),
   );
-  const s = confirmSummary(totals);
 
   const submit = async () => {
     onSubmit();
@@ -44,33 +64,41 @@ export function ConfirmBar({ statement, totals, frozen, onSubmit, onConflict, on
     }
   };
 
+  // B9: hỏi lại một lần bằng hộp có tóm tắt số tiền; chốt xong không sửa được.
+  const ask = async () => {
+    const ok = await confirm({
+      title: `Chốt bảng kê ${statement.carrierAccountName ?? ""}${statement.periodFrom === undefined ? "" : " " + periodText(statement)}?`,
+      body: (
+        <>
+          <p>
+            <Summary totals={totals} />
+          </p>
+          <p>Chốt xong không sửa được bảng kê này; phần lệch xử lý bằng bảng kê bù hoặc điều chỉnh COD.</p>
+        </>
+      ),
+      confirmLabel: "Chốt bảng kê",
+      cancelLabel: "Quay lại",
+    });
+    if (ok) await submit();
+  };
+
+  // B10: thanh dính đáy màn, luôn thấy câu tóm tắt và nút.
   return (
     <div className="confirm-bar">
-      <Notice tone="info" title="Chốt bảng kê">
-        {`Ghi tiền về shop cho ${String(s.matched)} dòng khớp`}
-        {s.mismatched > 0 && ` và ${String(s.mismatched)} dòng lệch theo số hãng thu`}
-        {s.short > 0 && (
-          <>
-            {"; phần thiếu "}
-            <span className="money">{formatMoney(s.short)}</span>
-            {' vẫn mở và vào "Lệch đối soát"'}
-          </>
-        )}
-        {". Tách phí hãng "}
-        <span className="money">{formatMoney(s.fee)}</span>
-        {". Dòng ngoài hệ thống, trùng không ghi."}
-      </Notice>
-      <div className="confirm-act">
+      <div className="confirm-row">
+        <p className="confirm-text small">
+          <Summary totals={totals} />
+        </p>
         <Button
           variant="primary"
           disabled={frozen}
           loading={write.pending}
           loadingLabel="Đang chốt…"
           onClick={() => {
-            void submit();
+            void ask();
           }}
         >
-          Chốt bảng kê
+          Chốt bảng kê…
         </Button>
       </div>
       {write.message !== null && <Notice tone="err">{write.message}</Notice>}

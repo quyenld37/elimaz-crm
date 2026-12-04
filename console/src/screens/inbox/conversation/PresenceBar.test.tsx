@@ -64,8 +64,7 @@ describe("PresenceBar", () => {
     );
     renderConversation();
     expect(await screen.findByText("An đang trả lời…")).toBeTruthy();
-    expect(screen.getByText("Bình đang lên đơn")).toBeTruthy();
-    expect(screen.getByText("Chi đang xem")).toBeTruthy();
+    expect(screen.getByText("+2").getAttribute("title")).toBe("Bình đang lên đơn\nChi đang xem");
     expect(screen.queryByText("Tôi đang xem")).toBeNull();
   });
 

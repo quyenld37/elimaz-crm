@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createElement } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Grant } from "../api";
@@ -330,11 +331,13 @@ export const screens: readonly ScreenRoute[] = [
       expect(mod.SCREENS.map((s) => s.path)).toEqual(["/thu"]);
       const grants: Grant[] = [{ permission: "thu.read", scope: { type: "all", id: "" } }];
       render(
-        <MemoryRouter initialEntries={["/thu"]}>
-          <Layout screens={mod.SCREENS} grants={grants} email="a@b.vn" banner={null}>
-            <AppRoutes screens={mod.SCREENS} grants={grants} />
-          </Layout>
-        </MemoryRouter>,
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter initialEntries={["/thu"]}>
+            <Layout screens={mod.SCREENS} grants={grants} email="a@b.vn" banner={null}>
+              <AppRoutes screens={mod.SCREENS} grants={grants} />
+            </Layout>
+          </MemoryRouter>
+        </QueryClientProvider>,
       );
       const nav = screen.getByRole("navigation", { name: "Menu chính" });
       expect(within(nav).getByRole("link", { name: "Kho" }).getAttribute("aria-current")).toBe("page");

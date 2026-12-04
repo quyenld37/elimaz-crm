@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Bảng dữ liệu (Task 569, mockup bộ component mục 4): sắp xếp, chọn nhiều, ⋯ mỗi dòng, tải thêm, đủ trạng thái.
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataTable, type DataColumn, type DataTableProps } from "./DataTable";
@@ -73,13 +73,68 @@ describe("DataTable: dữ liệu", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(1 + 3 + 1); // đầu, 3 dòng, chân
     const price = screen.getByText("350000").closest("td");
     expect(price?.className).toContain("ui-dt-r");
-    expect(screen.getByText(/Đầm suông/u, { selector: "td" }).closest("td")?.className).toContain("ui-dt-trunc");
+    expect(screen.getByText(/Đầm suông/u, { selector: ".ui-dt-text" }).closest("td")?.className).toContain(
+      "ui-dt-trunc",
+    );
     expect(
       screen
-        .getByText(/Đầm suông/u, { selector: "td" })
+        .getByText(/Đầm suông/u, { selector: ".ui-dt-text" })
         .closest("td")
         ?.getAttribute("title"),
     ).toContain("Đầm suông");
+  });
+
+  it("kiểu cột (Task 661): chữ mặc định kẹp 2 dòng, `truncate` một dòng, tiền, số, ngày không bọc, không cắt", () => {
+    const cols: DataColumn<Row>[] = [
+      { key: "a", header: "Tên", cell: (r) => r.name },
+      { key: "b", header: "Ghi chú", cell: (r) => r.name, truncate: true },
+      { key: "c", header: "Tiền", kind: "money", cell: (r) => String(r.price) },
+      { key: "d", header: "Ngày", kind: "date", cell: () => "12/03/2026 14:30" },
+      { key: "e", header: "SL", kind: "number", cell: (r) => r.id },
+    ];
+    render(<DataTable<Row> caption="Kiểu cột" columns={cols} rows={ROWS} rowKey={(r) => r.id} />);
+    const row = within(screen.getByRole("table")).getAllByRole("row")[1];
+    if (row === undefined) throw new Error("thiếu dòng");
+    const cells = within(row).getAllByRole("cell");
+    expect(cells[0]?.querySelector(".ui-dt-text:not(.ui-dt-one)")).not.toBeNull();
+    expect(cells[1]?.querySelector(".ui-dt-text.ui-dt-one")).not.toBeNull();
+    for (const i of [2, 3, 4]) {
+      expect(cells[i]?.className).toContain("ui-dt-fixed");
+      expect(cells[i]?.querySelector(".ui-dt-text")).toBeNull();
+    }
+    expect(cells[2]?.className).toContain("ui-dt-r");
+    expect(cells[3]?.className).not.toContain("ui-dt-r");
+    // Chữ đủ vẫn nằm trong DOM (CSS chỉ cắt hiển thị), không phụ thuộc rê chuột.
+    expect(cells[0]?.textContent).toContain("Đầm suông công sở");
+    // Hai cột chữ chia nhau bề ngang, ba cột cố định.
+    const table = screen.getByRole("table");
+    expect(table.style.getPropertyValue("--dt-nt")).toBe("2");
+    expect(table.style.getPropertyValue("--dt-nf")).toBe("3");
+  });
+
+  it("ô nhiều phần (nút, nhiều dòng) không bị kẹp dòng: chỉ giới hạn bề ngang", () => {
+    const cols: DataColumn<Row>[] = [
+      {
+        key: "a",
+        header: "Đơn",
+        truncate: true,
+        cell: (r) => (
+          <span>
+            <b>{r.id}</b> <button type="button">Gọi</button>
+          </span>
+        ),
+      },
+      { key: "b", header: "Tên", cell: (r) => <a href="/x">{r.name}</a> },
+    ];
+    render(<DataTable<Row> caption="Nhiều phần" columns={cols} rows={ROWS} rowKey={(r) => r.id} />);
+    const row = within(screen.getByRole("table")).getAllByRole("row")[1];
+    if (row === undefined) throw new Error("thiếu dòng");
+    const cells = within(row).getAllByRole("cell");
+    expect(cells[0]?.querySelector(".ui-dt-text.ui-dt-free")).not.toBeNull();
+    expect(cells[0]?.className).not.toContain("ui-dt-trunc");
+    // Liên kết chỉ bọc chuỗi là ô chữ: kẹp 2 dòng như chuỗi trơn.
+    expect(cells[1]?.querySelector(".ui-dt-text:not(.ui-dt-free)")).not.toBeNull();
+    expect(within(row).getByRole("button", { name: "Gọi" })).toBeTruthy();
   });
 
   it("chân bảng chỉ có khi có cột khai `footer`", () => {
@@ -210,10 +265,10 @@ describe("DataTable: trạng thái", () => {
 });
 
 describe("DataTable: tải thêm", () => {
-  it("hiện 'Đang xem 3 / 9 mẫu' và nút 'Tải thêm 6' theo bước; bấm gọi onMore", () => {
+  it("hiện '3 trên 9 mẫu' và nút 'Tải thêm 6' theo bước; bấm gọi onMore", () => {
     const more = vi.fn();
     render(<Harness more={{ shown: 3, total: 9, hasMore: true, step: 50, noun: "mẫu", onMore: more }} />);
-    expect(screen.getByText("Đang xem 3 / 9 mẫu")).toBeTruthy();
+    expect(screen.getByText("3 trên 9 mẫu")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Tải thêm 6" }));
     expect(more).toHaveBeenCalled();
   });
@@ -308,5 +363,221 @@ describe("DataTable: cuộn ảo", () => {
     if (tr === null) throw new Error("không có dòng");
     fireEvent.drop(tr);
     expect(onDrop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("DataTable: onRowClick (Task 646)", () => {
+  it("bấm dòng mở chi tiết; không bắt khi bấm ô chọn, nút ⋯, liên kết trong dòng", () => {
+    const open = vi.fn();
+    const linkCols: DataColumn<Row>[] = [
+      ...COLS,
+      { key: "go", header: "Mở", cell: (r) => <a href={`#${r.id}`}>Xem {r.id}</a> },
+    ];
+    render(
+      <Harness columns={linkCols} onRowClick={open} rowActions={() => [{ label: "Sửa", onSelect: () => undefined }]} />,
+    );
+    const row = screen.getAllByRole("row")[2];
+    if (row === undefined) throw new Error("thiếu dòng");
+    expect(row.className).toContain("ui-dt-click");
+    fireEvent.click(within(row).getByText("Áo sơ mi lụa"));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenLastCalledWith(ROWS[1]);
+    fireEvent.click(within(row).getByRole("checkbox"));
+    fireEvent.click(within(row).getByRole("button", { name: "Thao tác" }));
+    fireEvent.click(within(row).getByRole("link"));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("bàn phím: dòng nhận Tab, Enter mở; Enter trên nút trong dòng không mở dòng", () => {
+    const open = vi.fn();
+    render(<Harness onRowClick={open} rowActions={() => [{ label: "Sửa", onSelect: () => undefined }]} />);
+    const row = screen.getAllByRole("row")[1];
+    if (row === undefined) throw new Error("thiếu dòng");
+    expect(row.tabIndex).toBe(0);
+    fireEvent.keyDown(row, { key: "Enter" });
+    expect(open).toHaveBeenCalledWith(ROWS[0]);
+    fireEvent.keyDown(within(row).getByRole("button", { name: "Thao tác" }), { key: "Enter" });
+    fireEvent.keyDown(row, { key: "a" });
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("không khai onRowClick: dòng không nhận Tab, không lớp bấm; đang tải lại thì không mở", () => {
+    const open = vi.fn();
+    const { rerender } = render(<Harness />);
+    const first = screen.getAllByRole("row")[1];
+    expect(first?.getAttribute("tabindex")).toBeNull();
+    expect(first?.className ?? "").not.toContain("ui-dt-click");
+    rerender(<Harness onRowClick={open} refreshing />);
+    const row = screen.getAllByRole("row")[1];
+    if (row === undefined) throw new Error("thiếu dòng");
+    fireEvent.click(within(row).getByText("350000"));
+    fireEvent.click(row);
+    fireEvent.keyDown(row, { key: "Enter" });
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("đang bôi đen chữ trong dòng thì không mở", () => {
+    const open = vi.fn();
+    render(<Harness onRowClick={open} />);
+    const row = screen.getAllByRole("row")[3];
+    if (row === undefined) throw new Error("thiếu dòng");
+    const spy = vi.spyOn(window, "getSelection").mockReturnValue({
+      isCollapsed: false,
+      toString: () => "Quần",
+    } as unknown as Selection);
+    fireEvent.click(row);
+    spy.mockRestore();
+    expect(open).not.toHaveBeenCalled();
+  });
+});
+
+describe("DataTable: nhấn lâu để chọn nhiều trên điện thoại (D5, Task 646)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function press(el: Element, type = "touch") {
+    fireEvent.pointerDown(el, { pointerType: type, clientX: 10, clientY: 10 });
+  }
+
+  it("giữ 500 ms một dòng: dòng được chọn, click sau đó không mở chi tiết", () => {
+    vi.useFakeTimers();
+    const open = vi.fn();
+    render(<Harness initial={[]} onRowClick={open} />);
+    const row = screen.getAllByRole("row")[2];
+    if (row === undefined) throw new Error("thiếu dòng");
+    press(row);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    fireEvent.pointerUp(row, { pointerType: "touch" });
+    fireEvent.click(row);
+    expect(open).not.toHaveBeenCalled();
+    expect(within(row).getByRole<HTMLInputElement>("checkbox").checked).toBe(true);
+  });
+
+  it("đang có dòng chọn: chạm một dòng là bật/tắt chọn, không mở chi tiết; chuột vẫn mở", () => {
+    const open = vi.fn();
+    render(<Harness initial={["a"]} onRowClick={open} />);
+    const row = screen.getAllByRole("row")[2];
+    if (row === undefined) throw new Error("thiếu dòng");
+    press(row);
+    fireEvent.pointerUp(row, { pointerType: "touch" });
+    fireEvent.click(row);
+    expect(within(row).getByRole<HTMLInputElement>("checkbox").checked).toBe(true);
+    expect(open).not.toHaveBeenCalled();
+    press(row);
+    fireEvent.pointerUp(row, { pointerType: "touch" });
+    fireEvent.click(row);
+    expect(within(row).getByRole<HTMLInputElement>("checkbox").checked).toBe(false);
+    press(row, "mouse");
+    fireEvent.pointerUp(row, { pointerType: "mouse" });
+    fireEvent.click(row);
+    expect(open).toHaveBeenCalledWith(ROWS[1]);
+  });
+
+  it("chuột giữ lâu, nhả sớm, kéo ngón tay, đang tải lại: không chọn", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<Harness initial={[]} />);
+    const row = () => {
+      const r = screen.getAllByRole("row")[1];
+      if (r === undefined) throw new Error("thiếu dòng");
+      return r;
+    };
+    const checked = () => within(row()).getByRole<HTMLInputElement>("checkbox").checked;
+    press(row(), "mouse");
+    act(() => {
+      vi.advanceTimersByTime(800);
+    });
+    expect(checked()).toBe(false);
+    press(row());
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    fireEvent.pointerUp(row(), { pointerType: "touch" });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(checked()).toBe(false);
+    press(row());
+    fireEvent.pointerMove(row(), { pointerType: "touch", clientX: 10, clientY: 40 });
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(checked()).toBe(false);
+    rerender(<Harness initial={[]} refreshing />);
+    press(row());
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(checked()).toBe(false);
+  });
+
+  it("bảng không có chọn nhiều: nhấn lâu không làm gì, click sau đó vẫn mở", () => {
+    vi.useFakeTimers();
+    const open = vi.fn();
+    render(<DataTable<Row> caption="Mẫu" columns={COLS} rows={ROWS} rowKey={(r) => r.id} onRowClick={open} />);
+    const row = screen.getAllByRole("row")[1];
+    if (row === undefined) throw new Error("thiếu dòng");
+    press(row);
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    fireEvent.pointerUp(row, { pointerType: "touch" });
+    fireEvent.click(row);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("thẻ trên điện thoại (ux-0312)", () => {
+  it("mặc định: cột chữ đầu là tiêu đề thẻ, cột khác là dòng nhãn · giá trị; bảng có lớp ui-dt-cards", () => {
+    render(<DataTable<Row> caption="Mẫu" columns={COLS} rows={ROWS} rowKey={(r) => r.id} />);
+    const table = screen.getByRole("table", { name: "Mẫu" });
+    expect(table.className).toContain("ui-dt-cards");
+    const cells = within(table).getAllByRole("row")[1]?.querySelectorAll("td") ?? [];
+    expect([...cells].map((c) => c.dataset.ph)).toEqual(["title", "row"]);
+    expect(cells[1]?.dataset.label).toBe("Giá bán");
+  });
+  it("cột khai `phone` theo khai; không cột nào khác thành tiêu đề", () => {
+    const cols: DataColumn<Row>[] = [
+      { key: "price", header: "Giá bán", cell: (r) => String(r.price), kind: "money", phone: "value" },
+      { key: "name", header: "Mẫu", cell: (r) => r.name, phone: "meta" },
+      { key: "id", header: "Mã", cell: (r) => r.id, phone: "title" },
+    ];
+    render(<DataTable<Row> caption="Mẫu" columns={cols} rows={ROWS} rowKey={(r) => r.id} />);
+    const cells = within(screen.getByRole("table")).getAllByRole("row")[1]?.querySelectorAll("td") ?? [];
+    expect([...cells].map((c) => c.dataset.ph)).toEqual(["value", "meta", "title"]);
+  });
+  it("dòng tổng (footer) có vai trò thẻ: cột tiêu đề là tiêu đề, cột có tổng là dòng nhãn · giá trị, cột trống ẩn", () => {
+    const cols: DataColumn<Row>[] = [
+      { key: "name", header: "Mẫu", cell: (r) => r.name, footer: "Tổng" },
+      { key: "id", header: "Mã", cell: (r) => r.id },
+      { key: "price", header: "Giá bán", cell: (r) => String(r.price), kind: "money", footer: "300" },
+    ];
+    render(<DataTable<Row> caption="Mẫu" columns={cols} rows={ROWS} rowKey={(r) => r.id} />);
+    const foot = screen.getByRole("table").querySelector("tfoot tr");
+    const cells = [...(foot?.querySelectorAll("td") ?? [])];
+    expect(cells.map((c) => c.dataset.ph)).toEqual(["title", "hide", "row"]);
+    expect(cells.map((c) => c.dataset.label)).toEqual([undefined, "Mã", "Giá bán"]);
+    expect(cells[2]?.textContent).toBe("300");
+  });
+  it("bảng ảo giữ dạng bảng (dòng cao cố định), không thành thẻ", () => {
+    render(
+      <DataTable<Row> caption="Mẫu" columns={COLS} rows={ROWS} rowKey={(r) => r.id} virtual={{ rowHeight: 48 }} />,
+    );
+    expect(screen.getByRole("table").className).not.toContain("ui-dt-cards");
+  });
+});
+
+describe("cột grow (lượt 2 design-critic)", () => {
+  it("cột khai grow có lớp ui-dt-grow ở tiêu đề và ô", () => {
+    const cols: DataColumn<Row>[] = [
+      { key: "name", header: "Mẫu", cell: (r) => r.name, grow: true, truncate: true },
+      { key: "price", header: "Giá bán", cell: (r) => String(r.price), kind: "money" },
+    ];
+    render(<DataTable<Row> caption="Mẫu" columns={cols} rows={ROWS} rowKey={(r) => r.id} />);
+    expect(screen.getByRole("columnheader", { name: "Mẫu" }).className).toContain("ui-dt-grow");
+    const cell = within(screen.getByRole("table")).getAllByRole("row")[1]?.querySelector("td");
+    expect(cell?.className).toContain("ui-dt-grow");
   });
 });

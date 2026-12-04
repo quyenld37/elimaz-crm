@@ -6,3 +6,67 @@
   min-width: 0;
   justify-items: start;
 }
+.au-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 0;
+}
+.au-detail dt {
+  margin-top: var(--space-sm);
+  font-size: 12px;
+  color: var(--muted);
+}
+.au-detail dd {
+  margin: 0;
+  min-width: 0;
+}
+.au-fields {
+  margin: 0;
+  padding-left: 18px;
+}
+/* Thanh lọc nằm trong Stack (khoảng cách do khung cha đặt), không thêm lề dưới của .toolbar. */
+.au-bar.toolbar {
+  margin-bottom: 0;
+}
+/* Người làm: tên và chip loại cùng dòng (xuống dòng khi hẹp). */
+.au-who-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+}
+/* Điện thoại: ô lọc hai cột đều, hai ô ngày một hàng chia đôi. */
+@media (max-width: 759px) {
+  .au-bar.toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-sm);
+  }
+  .au-bar > .select-wrap,
+  .au-bar > .au-dates {
+    min-width: 0;
+  }
+  .au-bar > .au-entity {
+    grid-column: 1 / -1;
+  }
+  .au-bar > .au-dates {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-sm);
+  }
+  .au-bar .au-dates .field,
+  .au-bar .au-dates .input {
+    min-width: 0;
+    width: 100%;
+  }
+}
+/* Cột Mục (bảng): ô co theo cột chính, chữ dài cắt "…" thay vì đẩy bảng rộng ra. */
+@media (min-width: 760px) {
+  .au-ent {
+    max-width: 0;
+    min-width: 100%;
+  }
+}

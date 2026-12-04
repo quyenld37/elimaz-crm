@@ -28,7 +28,7 @@ import { displayPhone } from "../len-don/orderRules";
 import { VariantPicker, optionText } from "../len-don/VariantPicker";
 import { formatMoney } from "../products/productRules";
 import { askAfterClaim, claimProblem, clockTime, itemsText, type ClaimProblem } from "./liveRules";
-import { Button } from "../../ui";
+import { Button, Notice } from "../../ui";
 
 /** Nhịp tim "đang lên đơn" (hạn 30 s ở máy chủ). */
 export const PRESENCE_EVERY_MS = 10_000;
@@ -59,6 +59,9 @@ export interface ClaimPanelProps {
   canCreate: boolean;
   canUpdate: boolean;
   canReadStock: boolean;
+  /** Comment có SĐT chưa lên đơn ngay sau comment này (L5), null khi hết. */
+  nextComment?: LiveComment | null;
+  onOpenNext?: (c: LiveComment) => void;
   /** Chốt xong: dòng comment đổi trạng thái ngay (không chờ báo hiệu). */
   onClaimed: (messageId: string, r: ClaimLiveCommentResult) => void;
   onClose: () => void;
@@ -131,14 +134,14 @@ function Problem({
   onFix: () => void;
   onClose: () => void;
 }) {
-  if (p === null) return message === null ? null : <div className="box box-err small">{message}</div>;
+  if (p === null) return message === null ? null : <Notice tone="err">{message}</Notice>;
   switch (p.kind) {
     case "claimed":
       return (
         <div className="stack-sm">
-          <div className="box box-info small">
-            <b>{`${p.by} đang lên đơn cho comment này.`}</b> Chỉ một đơn cho mỗi comment.
-          </div>
+          <Notice tone="info" title={`${p.by} đang lên đơn cho comment này.`}>
+            Chỉ một đơn cho mỗi comment.
+          </Notice>
           <div className="row">
             {p.orderId !== null && <Button to={`/don/${p.orderId}`}>{`Mở đơn ${p.orderCode ?? ""}`.trim()}</Button>}
             <Button variant="text" onClick={onClose}>
@@ -152,10 +155,9 @@ function Problem({
       const n = p.available === null ? "" : ` (còn ${String(p.available)})`;
       return (
         <div className="stack-sm">
-          <div className="box box-err small">
-            <b>{`Hết hàng${n}${l === undefined ? "" : `: ${lineName(l.hit)}`}.`}</b> Chưa tạo đơn nháp, không giữ món
-            nào.
-          </div>
+          <Notice tone="err" title={`Hết hàng${n}${l === undefined ? "" : `: ${lineName(l.hit)}`}.`}>
+            Chưa tạo đơn nháp, không giữ món nào.
+          </Notice>
           <div className="row">
             <Button variant="text" onClick={onFix}>
               Sửa số lượng
@@ -169,11 +171,10 @@ function Problem({
         <div className="stack-sm">
           {p.drafts.map((d) => (
             <div key={d.orderId} className="stack-sm">
-              <div className="box box-soft small">
-                <b>{`Khách đã có đơn nháp ${d.code} trong phiên này.`}</b>
+              <Notice tone="info" title={`Khách đã có đơn nháp ${d.code} trong phiên này.`}>
                 <br />
                 {itemsText(d.items)} · <span className="money">{formatMoney(d.grandTotal)}</span>
-              </div>
+              </Notice>
               <div className="row">
                 <div className="act">
                   <Button
@@ -197,16 +198,16 @@ function Problem({
       );
     case "seller_mismatch":
       return (
-        <div className="box box-err small">
-          <b>Sản phẩm không thuộc người bán của Page này.</b> Chọn sản phẩm khác.
-        </div>
+        <Notice tone="err" title="Sản phẩm không thuộc người bán của Page này.">
+          Chọn sản phẩm khác.
+        </Notice>
       );
     case "version_conflict":
       return (
         <div className="stack-sm">
-          <div className="box box-err small">
-            <b>Có người vừa sửa đơn nháp đó, tải lại.</b> Chưa thêm món nào.
-          </div>
+          <Notice tone="err" title="Có người vừa sửa đơn nháp đó, tải lại.">
+            Chưa thêm món nào.
+          </Notice>
           <div className="row">
             <Button variant="text" onClick={onFix}>
               Tải lại
@@ -216,9 +217,9 @@ function Problem({
       );
     case "forbidden":
       return (
-        <div className="box box-err small">
+        <Notice tone="err">
           Chưa có quyền lên đơn ở kho giữ hàng của đơn. Nhờ chủ shop gán quyền lên đơn ở kho này hoặc toàn shop.
-        </div>
+        </Notice>
       );
   }
 }
@@ -229,6 +230,8 @@ export function ClaimPanel({
   canCreate,
   canUpdate,
   canReadStock,
+  nextComment = null,
+  onOpenNext,
   onClaimed,
   onClose,
 }: ClaimPanelProps) {
@@ -300,6 +303,17 @@ export function ClaimPanel({
   const presence = others.map((p) => `${p.displayName} ${PRESENCE_TEXT[p.state]}`).join(", ");
   const claimed = comment.claim;
 
+  const next = nextComment !== null && onOpenNext !== undefined && (
+    <Button
+      variant="text"
+      onClick={() => {
+        onOpenNext(nextComment);
+      }}
+    >
+      Comment chưa xử lý kế tiếp ›
+    </Button>
+  );
+
   const head = (
     <div className="sec">
       <div className="row-between">
@@ -309,21 +323,19 @@ export function ClaimPanel({
         </Button>
       </div>
       {presence !== "" && <span className="xs muted">{presence}</span>}
-      <div className="box box-info small lc-x">{`"${comment.text}"`}</div>
+      <blockquote className="lv-quote lc-x">{`"${comment.text}"`}</blockquote>
     </div>
   );
 
   const customer = (
     <div className="sec">
-      {ctx.isError && <div className="box box-err small">Chưa tải được thông tin khách. Thử lại sau ít giây.</div>}
-      <div className="row" style={{ flexWrap: "nowrap" }}>
+      {ctx.isError && <Notice tone="err">Chưa tải được thông tin khách. Thử lại sau ít giây.</Notice>}
+      <div className="row lv-who">
         <span className="avatar" aria-hidden="true">
           {comment.customer.name.trim().charAt(0).toUpperCase()}
         </span>
-        <div className="grow" style={{ minWidth: 0 }}>
-          <b className="ellip" style={{ display: "block" }}>
-            {c?.name ?? comment.customer.name}
-          </b>
+        <div className="grow lv-who-n">
+          <b className="ellip">{c?.name ?? comment.customer.name}</b>
           {c !== undefined && (
             <span className="small muted">
               {c.orderCount === 0
@@ -359,9 +371,10 @@ export function ClaimPanel({
       <aside className="pane-side" aria-label="Khung chốt">
         {head}
         <div className="sec">
-          <div className="box box-ok small">{`Đã lên đơn ${claimed.orderCode} bởi ${claimed.by.name}.`}</div>
+          <Notice tone="ok">{`Đã lên đơn ${claimed.orderCode} bởi ${claimed.by.name}.`}</Notice>
           <div className="row">
             <Button to={`/don/${claimed.orderId}`}>{`Mở đơn ${claimed.orderCode}`}</Button>
+            {next}
           </div>
         </div>
         {customer}
@@ -376,24 +389,24 @@ export function ClaimPanel({
       <aside className="pane-side" aria-label="Khung chốt">
         {head}
         <div className="sec">
-          <div className="box box-ok small">
-            <b className="ok-text">{`${result.added ? "Đã thêm vào đơn" : "Đã tạo đơn nháp"} ${result.r.orderCode}`}</b>
-            {` · ${shown}`}
-          </div>
+          <Notice tone="ok" title={`${result.added ? "Đã thêm vào đơn" : "Đã tạo đơn nháp"} ${result.r.orderCode}`}>
+            {`· ${shown}`}
+          </Notice>
           {ask.ok ? (
             <p className="small">
               <b>Xin địa chỉ:</b> {ask.text}
             </p>
           ) : (
-            <div className="box box-info small">
-              <b>Chưa xin được địa chỉ.</b> {ask.text}
-            </div>
+            <Notice tone="warn" title="Chưa xin được địa chỉ.">
+              {ask.text}
+            </Notice>
           )}
           <div className="row">
             <Button to={`/don/${result.r.orderId}`}>{`Mở đơn ${result.r.orderCode}`}</Button>
             <Button variant="text" to={`/inbox/${comment.conversationId}`}>
               Mở hội thoại
             </Button>
+            {next}
           </div>
         </div>
         {customer}
@@ -445,6 +458,7 @@ export function ClaimPanel({
                   <input
                     className="input"
                     aria-label={`Số lượng ${l.hit.sku}`}
+                    placeholder="VD: 1"
                     inputMode="numeric"
                     value={l.qty}
                     onChange={(e) => {

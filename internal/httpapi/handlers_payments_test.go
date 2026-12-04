@@ -122,13 +122,9 @@ func TestPaymentsAPI_Record(t *testing.T) {
 	}
 }
 
-// Nghĩa vụ hoàn qua HTTP (TI09, Q-2): đơn có cọc 200.000 bị hủy → danh sách mở có nghĩa vụ kèm mã đơn; chi 250.000 →
-// 409 refund_exceeds_remaining; chi 150.000 → 200 paidAmount 150.000, audit cash.refund.pay; Kế toán miễn → 403; Chủ
-// miễn lý do khoảng trắng → 422 invalid_input, lý do rỗng → 400; có lý do → 200 waived, audit có lý do; chi sau khi
-// miễn → 409 invalid_transition; nghĩa vụ lạ → 404; trạng thái lọc lạ → 400.
-func TestPaymentsAPI_RefundObligations(t *testing.T) {
-	t.Parallel()
-	e := newM3Env(t)
+// cancelledDepositOrder dựng đơn có cọc 200.000 rồi hủy: consumer mở một nghĩa vụ hoàn 200.000 (nguồn order_cancel).
+func (e *m3Env) cancelledDepositOrder(t *testing.T) order.Order {
+	t.Helper()
 	shop, user := e.newCodShop()
 	o := e.payOrder(shop, user)
 	if code, b := e.send(http.MethodPost, "/api/v1/orders/"+o.ID.String()+"/payments", m3Accounter,
@@ -136,6 +132,17 @@ func TestPaymentsAPI_RefundObligations(t *testing.T) {
 		t.Fatalf("ghi cọc: %d %v", code, b)
 	}
 	e.cancelAndRefund(shop, user, o)
+	return o
+}
+
+// Nghĩa vụ hoàn qua HTTP (TI09, Q-2): đơn có cọc 200.000 bị hủy → danh sách mở có nghĩa vụ kèm mã đơn; chi 250.000 →
+// 409 refund_exceeds_remaining; chi 150.000 → 200 paidAmount 150.000, audit cash.refund.pay; Kế toán miễn → 403; Chủ
+// miễn lý do khoảng trắng → 422 invalid_input, lý do rỗng → 400; có lý do → 200 waived, audit có lý do; chi sau khi
+// miễn → 409 invalid_transition; nghĩa vụ lạ → 404; trạng thái lọc lạ → 400.
+func TestPaymentsAPI_RefundObligations(t *testing.T) {
+	t.Parallel()
+	e := newM3Env(t)
+	o := e.cancelledDepositOrder(t)
 	code, page := e.send(http.MethodGet, "/api/v1/refund-obligations?status=open", m3Accounter, "")
 	items, _ := page["items"].([]any)
 	if code != http.StatusOK || len(items) != 1 {
@@ -212,5 +219,50 @@ func checkWaiveAPI(t *testing.T, e *m3Env, id, pay string) {
 	if code, b := e.send(http.MethodGet, fmt.Sprintf("/api/v1/refund-obligations?status=waived&limit=%d", 5), m3Accounter, ""); code != http.StatusOK ||
 		len(b["items"].([]any)) != 1 { //nolint:forcetypeassert // test
 		t.Errorf("danh sách đã miễn: %d %v", code, b)
+	}
+}
+
+// Số đếm thẻ Nghĩa vụ hoàn (Task 647, B11) qua HTTP: chưa có nghĩa vụ → mọi số 0; đơn có cọc 200.000 bị hủy → mở 1,
+// còn phải hoàn 200.000; chi 150.000 → vẫn mở, còn 50.000; Chủ miễn → mở 0, đã miễn 1, còn 0 (nghĩa vụ đã đóng không
+// tính vào số còn phải hoàn); số mỗi trạng thái khớp danh sách lọc cùng trạng thái; Kho (không có cash.cod.read) → 403.
+func TestPaymentsAPI_RefundCounts(t *testing.T) {
+	t.Parallel()
+	e := newM3Env(t)
+	counts := func() map[string]any {
+		t.Helper()
+		code, got := e.send(http.MethodGet, "/api/v1/refund-obligations/counts", m3Accounter, "")
+		if code != http.StatusOK {
+			t.Fatalf("đếm nghĩa vụ hoàn: %d %v", code, got)
+		}
+		return got
+	}
+	if got := counts(); got["total"] != float64(0) || got["open"] != float64(0) || got["openRemaining"] != float64(0) {
+		t.Errorf("chưa có nghĩa vụ: %v", got)
+	}
+	e.cancelledDepositOrder(t)
+	if got := counts(); got["total"] != float64(1) || got["open"] != float64(1) || got["paid"] != float64(0) ||
+		got["waived"] != float64(0) || got["openRemaining"] != float64(200000) {
+		t.Errorf("sau khi hủy đơn: %v", got)
+	}
+	_, page := e.send(http.MethodGet, "/api/v1/refund-obligations?status=open", m3Accounter, "")
+	items, _ := page["items"].([]any)
+	if len(items) != 1 {
+		t.Fatalf("danh sách mở: %v", page)
+	}
+	id, _ := items[0].(map[string]any)["id"].(string)
+	if code, b := e.send(http.MethodPost, "/api/v1/refund-obligations/"+id+"/payments", m3Accounter, `{"amount":150000}`); code != http.StatusOK {
+		t.Fatalf("chi 150.000: %d %v", code, b)
+	}
+	if got := counts(); got["open"] != float64(1) || got["openRemaining"] != float64(50000) {
+		t.Errorf("sau khi chi một phần: %v", got)
+	}
+	if code, b := e.send(http.MethodPost, "/api/v1/refund-obligations/"+id+"/waive", m3Owner, `{"reason":"Khách đồng ý mất phần còn lại"}`); code != http.StatusOK {
+		t.Fatalf("miễn: %d %v", code, b)
+	}
+	if got := counts(); got["total"] != float64(1) || got["open"] != float64(0) || got["waived"] != float64(1) || got["openRemaining"] != float64(0) {
+		t.Errorf("sau khi miễn: %v", got)
+	}
+	if code, b := e.send(http.MethodGet, "/api/v1/refund-obligations/counts", m3Warehouse, ""); code != http.StatusForbidden || b["error"] != "forbidden" {
+		t.Errorf("Kho đếm: %d %v", code, b)
 	}
 }

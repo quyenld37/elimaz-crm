@@ -12,11 +12,21 @@ import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
 import { canOnPage } from "./conversation/conversationRules";
 import { sendErrorText, useRenderTemplate, useSendMessage } from "./conversation/messageWrites";
+import { initial } from "./inboxRules";
 import { CONVERSATION_TOPIC } from "./useConversationList";
 import { Button } from "../../ui";
 
 const HOURS = [1, 3, 6, 12] as const;
-const DEFAULT_HOURS = 3;
+export const DEFAULT_HOURS = 3;
+
+/** Truy vấn "Khách chưa trả lời": dùng chung cho danh sách và số trên chip của thanh trên (cùng khóa, một lần tải); xin tối đa 100 dòng (mặc định 50 làm chip đếm thiếu, Task 651). */
+export function followUpsQuery(pageId: string, hours: number) {
+  return {
+    queryKey: queryKey(CONVERSATION_TOPIC, "follow-ups", pageId, hours),
+    queryFn: () =>
+      unwrap(listFollowUps({ query: { afterHours: hours, limit: 100, ...(pageId === "" ? {} : { pageId }) } })),
+  };
+}
 
 /** "5 giờ", "40 phút" kể từ mốc (làm tròn xuống). */
 function since(iso: string, nowMs: number): string {
@@ -53,10 +63,7 @@ export function FollowUps({ pageId, search, now: nowMs, grants }: FollowUpsProps
   const [sent, setSent] = useState<ReadonlyMap<string, Sent>>(new Map());
   const [errors, setErrors] = useState<ReadonlyMap<string, string>>(new Map());
   const [busy, setBusy] = useState<string | null>(null);
-  const list = useQuery({
-    queryKey: queryKey(CONVERSATION_TOPIC, "follow-ups", pageId, hours),
-    queryFn: () => unwrap(listFollowUps({ query: { afterHours: hours, ...(pageId === "" ? {} : { pageId }) } })),
-  });
+  const list = useQuery(followUpsQuery(pageId, hours));
   const templates = useQuery({
     // Khóa khác hẳn khóa của menu "/" (TemplateMenu: [chủ đề, mã Page, chữ gõ]): hai hàm tải khác nhau.
     queryKey: queryKey("conversation.templates", "follow-ups", pageId),
@@ -148,23 +155,23 @@ export function FollowUps({ pageId, search, now: nowMs, grants }: FollowUpsProps
             const fit = tpl !== undefined && usable(tpl, r.pageId);
             const canSend = canOnPage(grants, "conversation.reply", r.pageId);
             return (
-              <li key={r.conversationId} className="cv">
-                <span className="avatar" aria-hidden="true">
-                  {r.customer.name.trim().charAt(0).toUpperCase()}
-                </span>
-                <Link className="cv-n ellip" to={`/inbox/${r.conversationId}${search}`}>
-                  {r.customer.name}
+              <li key={r.conversationId} className="fu-item">
+                <Link className="cv" to={`/inbox/${r.conversationId}${search}`}>
+                  <span className="av" aria-hidden="true">
+                    {initial(r.customer.name)}
+                  </span>
+                  <span className="cv-body">
+                    <span className="cv-n ellip">{r.customer.name}</span>
+                    {r.lastStaffSnippet !== undefined && (
+                      <span className="cv-s ellip">{`Bạn: ${r.lastStaffSnippet}`}</span>
+                    )}
+                    <span className="clock xs">{left(r.windowEndsAt, nowMs)}</span>
+                  </span>
+                  <span className="cv-r">
+                    <span className="cv-t">{since(r.lastStaffMessageAt, nowMs)}</span>
+                  </span>
                 </Link>
-                <span className="cv-r">
-                  <span className="cv-t">{since(r.lastStaffMessageAt, nowMs)}</span>
-                </span>
-                {r.lastStaffSnippet !== undefined && (
-                  <span className="cv-s ellip" style={{ gridColumn: "2 / -1" }}>{`Bạn: ${r.lastStaffSnippet}`}</span>
-                )}
-                <span className="cv-m">
-                  <span className="clock">{left(r.windowEndsAt, nowMs)}</span>
-                </span>
-                <span className="cv-m">
+                <div className="fu-act">
                   {done !== undefined ? (
                     <span className="meta">
                       <span className="st-ok">{`Đã gửi mẫu /${done.shortcut} lúc ${shortTime(done.at).split(" ")[0] ?? ""}`}</span>
@@ -179,12 +186,12 @@ export function FollowUps({ pageId, search, now: nowMs, grants }: FollowUpsProps
                   ) : (
                     <span className="small muted">{`Mẫu /${tpl.shortcut} chỉ dùng cho Page khác`}</span>
                   )}
-                </span>
-                {err !== undefined && (
-                  <span className="cv-m small err-text" role="alert">
-                    {err}
-                  </span>
-                )}
+                  {err !== undefined && (
+                    <span className="small err-text" role="alert">
+                      {err}
+                    </span>
+                  )}
+                </div>
               </li>
             );
           })}

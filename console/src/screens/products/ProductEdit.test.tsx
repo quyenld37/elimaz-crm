@@ -3,6 +3,7 @@
 // sửa theo version, SKU trùng → "Mã hàng đã có", người khác vừa lưu → "Mẫu đã thay đổi, tải lại.", chỉ đọc.
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes, useLocation } from "react-router";
+import { DialogHost } from "../../ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api";
 import type { Attribute, Grant, Me, Product, ProductClassification, ProductImage, Tag, Variant } from "../../api";
@@ -105,6 +106,7 @@ function renderEdit(me: Me, path: string) {
         <Route path="/san-pham/:id" element={<ProductEdit />} />
       </Routes>
       <Where />
+      <DialogHost />
     </>,
   );
 }
@@ -126,8 +128,8 @@ const clickSave = () => {
 const openNewOneVariant = async (code: string, name: string) => {
   renderEdit(mockApi(), "/san-pham/moi");
   await screen.findByRole("heading", { name: "Thêm mẫu" });
-  typeIn("Mã mẫu *", code);
-  typeIn("Tên mẫu *", name);
+  typeIn("Mã mẫu", code);
+  typeIn("Tên mẫu", name);
   addVia("Thêm màu", "Đen");
   addVia("Thêm size", "S");
   fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · S" }), { target: { value: "350000" } });
@@ -150,6 +152,24 @@ const sentUpdate = async () => {
   });
   return vi.mocked(api.updateProduct).mock.calls[0]?.[0].body;
 };
+/** Mở ngăn Bài viết chi tiết (khối soạn nằm trong ngăn). */
+const openArticle = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Mở" }));
+};
+/** Mở trang sửa mẫu rồi ngăn Bài viết, thêm một khối Đoạn văn. */
+const openWithParagraph = async () => {
+  renderEdit(mockApi(), `/san-pham/${PID}`);
+  await screen.findByRole("heading", { name: NAME_80 });
+  openArticle();
+  fireEvent.click(screen.getByRole("button", { name: "+ Đoạn văn" }));
+};
+/** Gõ vào ô Nhãn rồi trả lựa chọn tên đó. */
+const openTagOption = async (label: string) => {
+  const box = screen.getByRole("combobox", { name: /^Nhãn/ });
+  fireEvent.focus(box);
+  fireEvent.change(box, { target: { value: label } });
+  return screen.findByRole("option", { name: label });
+};
 /** Giá trị của ô nhập hay ô chọn. */
 const valueOf = (el: HTMLElement) =>
   el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement
@@ -157,6 +177,7 @@ const valueOf = (el: HTMLElement) =>
     : null;
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn(); // jsdom không có; màn cuộn tới ô lỗi đầu tiên
   product = {
     id: PID,
     code: "DAM0123",
@@ -180,9 +201,9 @@ describe("ProductEdit — tạo mẫu", () => {
   it("2 màu × 3 size → 6 dòng; Lưu gửi một createProduct có khóa chống trùng, rồi sang trang sửa", async () => {
     renderEdit(mockApi(), "/san-pham/moi");
     expect(await screen.findByRole("heading", { name: "Thêm mẫu" })).toBeTruthy();
-    typeIn("Mã mẫu *", "DAM0123");
-    typeIn("Tên mẫu *", NAME_80);
-    expect(screen.getByText("80 ký tự")).toBeTruthy();
+    typeIn("Mã mẫu", "DAM0123");
+    typeIn("Tên mẫu", NAME_80);
+    expect(screen.getByText("80 / 200 ký tự")).toBeTruthy();
     for (const c of ["Đen", "Be"]) addVia("Thêm màu", c);
     for (const s of ["S", "M", "L"]) addVia("Thêm size", s);
     const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
@@ -221,8 +242,8 @@ describe("ProductEdit — tạo mẫu", () => {
   it("SKU đã có ở mẫu khác (sku_taken) → câu Mã hàng đã có, ở lại trang tạo", async () => {
     renderEdit(mockApi(), "/san-pham/moi");
     await screen.findByRole("heading", { name: "Thêm mẫu" });
-    typeIn("Mã mẫu *", "AO0456");
-    typeIn("Tên mẫu *", "Áo");
+    typeIn("Mã mẫu", "AO0456");
+    typeIn("Tên mẫu", "Áo");
     addVia("Thêm màu", "Đen");
     addVia("Thêm size", "L");
     fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · L" }), { target: { value: "420000" } });
@@ -237,23 +258,23 @@ describe("ProductEdit — sửa mẫu", () => {
   it("hiện mẫu: tên 80 ký tự, chip trạng thái, phân loại đang gán, bảng 2 dòng", async () => {
     renderEdit(mockApi(), `/san-pham/${PID}`);
     expect(await screen.findByRole("heading", { name: NAME_80 })).toBeTruthy();
-    expect(screen.getByText("Đang bán", { selector: ".chip" })).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "Mã mẫu *" }).matches(":disabled")).toBe(true);
+    expect(screen.getByText("Đang bán", { selector: ".ui-chip" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Mã mẫu" }).matches(":disabled")).toBe(true);
     expect(valueOf(await screen.findByRole("combobox", { name: "Danh mục" }))).toBe(VAY);
     expect(screen.getByText("Hàng mới")).toBeTruthy();
     expect(within(screen.getByRole("table")).getAllByRole("row").length - 1).toBe(2);
-    expect(screen.queryByText("Có thay đổi chưa lưu")).toBeNull();
+    expect(screen.queryByText(/thay đổi chưa lưu$/)).toBeNull();
   });
 
   it("đổi tên, giá, thêm nhãn, thêm size → updateProduct, setProductClassification, addVariant, updateVariant theo version", async () => {
     renderEdit(mockApi(), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
-    typeIn("Tên mẫu *", "Đầm suông");
+    typeIn("Tên mẫu", "Đầm suông");
     fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · M" }), { target: { value: "390.000" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Thêm nhãn" }), { target: { value: CONG_SO } });
+    fireEvent.mouseDown(await openTagOption("Công sở"));
     addVia("Thêm size", "L");
     fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · L" }), { target: { value: "420.000" } });
-    expect(screen.getAllByText("Có thay đổi chưa lưu").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/thay đổi chưa lưu$/).length).toBeGreaterThan(0);
 
     vi.mocked(api.updateProduct).mockImplementation((o) => ok({ ...product, name: o.body.name ?? "", version: 6 }));
     vi.mocked(api.setProductClassification).mockImplementation((o) =>
@@ -290,7 +311,7 @@ describe("ProductEdit — sửa mẫu", () => {
   it("SKU trùng khi sửa biến thể → Mã hàng đã có ở đúng dòng; bước trước đã lưu không gửi lại", async () => {
     renderEdit(mockApi(), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
-    typeIn("Tên mẫu *", "Đầm suông");
+    typeIn("Tên mẫu", "Đầm suông");
     fireEvent.change(screen.getByRole("textbox", { name: "SKU của Đen · M" }), { target: { value: "AO0456-DEN-L" } });
     vi.mocked(api.updateProduct).mockImplementation(() => ok({ ...product, name: "Đầm suông", version: 6 }));
     vi.mocked(api.updateVariant).mockImplementation(() => fail(409, "sku_taken"));
@@ -312,7 +333,7 @@ describe("ProductEdit — sửa mẫu", () => {
   it("người khác vừa lưu (version_conflict) → Mẫu đã thay đổi, tải lại; Tải lại mẫu bỏ bản nháp, đọc bản mới", async () => {
     renderEdit(mockApi(), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
-    typeIn("Tên mẫu *", "Tên của tôi");
+    typeIn("Tên mẫu", "Tên của tôi");
     vi.mocked(api.updateProduct).mockImplementation(() => fail(409, "version_conflict"));
     clickSave();
     expect(await screen.findByText("Mẫu đã thay đổi, tải lại.")).toBeTruthy();
@@ -321,36 +342,36 @@ describe("ProductEdit — sửa mẫu", () => {
     cls = { ...cls, version: 6 };
     fireEvent.click(screen.getByRole("button", { name: "Tải lại mẫu" }));
     expect(await screen.findByRole("heading", { name: "Tên người khác vừa lưu" })).toBeTruthy();
-    expect(valueOf(screen.getByRole("textbox", { name: "Tên mẫu *" }))).toBe("Tên người khác vừa lưu");
+    expect(valueOf(screen.getByRole("textbox", { name: "Tên mẫu" }))).toBe("Tên người khác vừa lưu");
     expect(screen.queryByText("Mẫu đã thay đổi, tải lại.")).toBeNull();
   });
 
   it("lưu xong mà đọc lại lỗi → giữ giá trị vừa lưu, báo chưa tải lại được (không hiện lại bản cũ)", async () => {
     renderEdit(mockApi(), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
-    typeIn("Tên mẫu *", "Đầm suông");
+    typeIn("Tên mẫu", "Đầm suông");
     vi.mocked(api.updateProduct).mockImplementation(() => ok({ ...product, name: "Đầm suông", version: 6 }));
     vi.mocked(api.getProduct).mockImplementation(() => fail(503, "internal"));
     clickSave();
     expect(await screen.findByText(/^Đã lưu, nhưng chưa tải lại được mẫu/)).toBeTruthy();
-    expect(valueOf(screen.getByRole("textbox", { name: "Tên mẫu *" }))).toBe("Đầm suông");
+    expect(valueOf(screen.getByRole("textbox", { name: "Tên mẫu" }))).toBe("Đầm suông");
     expect(screen.getByRole("heading", { name: "Đầm suông" })).toBeTruthy();
-    expect(screen.queryByText("Có thay đổi chưa lưu")).toBeNull();
+    expect(screen.queryByText(/thay đổi chưa lưu$/)).toBeNull();
   });
 
   it("Hủy thay đổi đưa bản nháp về bản đã lưu", async () => {
     renderEdit(mockApi(), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
-    typeIn("Tên mẫu *", "Khác");
-    fireEvent.click(screen.getByRole("button", { name: "Hủy thay đổi" }));
-    expect(valueOf(screen.getByRole("textbox", { name: "Tên mẫu *" }))).toBe(NAME_80);
+    typeIn("Tên mẫu", "Khác");
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ thay đổi" }));
+    expect(valueOf(screen.getByRole("textbox", { name: "Tên mẫu" }))).toBe(NAME_80);
   });
 
   it("chỉ có catalog.read → chỉ xem, không nút Lưu", async () => {
     renderEdit(mockApi([{ permission: "catalog.read", scope: { type: "all", id: "" } }]), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
     expect(screen.queryByRole("button", { name: "Lưu mẫu" })).toBeNull();
-    expect(screen.getByRole("textbox", { name: "Tên mẫu *" }).matches(":disabled")).toBe(true);
+    expect(screen.getByRole("textbox", { name: "Tên mẫu" }).matches(":disabled")).toBe(true);
     expect(screen.queryByRole("button", { name: "Đưa Đen · M lên" })).toBeNull();
   });
 
@@ -358,7 +379,7 @@ describe("ProductEdit — sửa mẫu", () => {
     renderEdit(mockApi(), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
     fireEvent.click(screen.getByRole("button", { name: "Đưa Đen · M lên" }));
-    expect(screen.getAllByText("Có thay đổi chưa lưu").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/thay đổi chưa lưu$/).length).toBeGreaterThan(0);
     addVia("Thêm size", "L");
     fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · L" }), { target: { value: "420.000" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · S" }), { target: { value: "360.000" } });
@@ -405,7 +426,7 @@ describe("ProductEdit — sửa mẫu", () => {
     const me = mockApi();
     vi.mocked(api.getProduct).mockImplementation(() => fail(404, "not_found"));
     renderEdit(me, `/san-pham/${PID}`);
-    expect(await screen.findByText("Không tìm thấy, có thể đã bị xóa")).toBeTruthy();
+    expect(await screen.findByText("Không có mẫu này")).toBeTruthy();
     cleanup();
     vi.mocked(api.getProduct).mockClear();
     renderEdit(me, "/san-pham/abc");
@@ -440,7 +461,7 @@ describe("ProductEdit — khối Ảnh (Task 325)", () => {
       expect(api.reorderProductImages).toHaveBeenCalledTimes(1);
     });
     expect(vi.mocked(api.reorderProductImages).mock.calls[0]?.[0].body.productVersion).toBe(5);
-    typeIn("Tên mẫu *", "Đầm suông");
+    typeIn("Tên mẫu", "Đầm suông");
     vi.mocked(api.updateProduct).mockImplementation(() => ok({ ...product, name: "Đầm suông", version: 7 }));
     await waitFor(() => {
       expect(saveButtons()[0]?.hasAttribute("disabled")).toBe(false);
@@ -468,7 +489,7 @@ describe("ProductEdit — khối Ảnh (Task 325)", () => {
     const f = new File(["x"], "IMG_2040.jpg", { type: "image/jpeg" });
     fireEvent.change(screen.getByLabelText("Chọn ảnh từ máy"), { target: { files: [f] } });
     expect(await screen.findByText("IMG_2040.jpg")).toBeTruthy();
-    typeIn("Tên mẫu *", "Đầm suông");
+    typeIn("Tên mẫu", "Đầm suông");
     vi.mocked(api.updateProduct).mockImplementation(() => ok({ ...product, name: "Đầm suông", version: 6 }));
     clickSave();
     await waitFor(() => {
@@ -481,7 +502,7 @@ describe("ProductEdit — khối Ảnh (Task 325)", () => {
     product = { ...product, images: [IMG(1), IMG(2)] };
     renderEdit(mockApi(), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
-    typeIn("Tên mẫu *", "Đầm suông");
+    typeIn("Tên mẫu", "Đầm suông");
     vi.mocked(api.updateProduct).mockImplementation(() => new Promise<never>(() => undefined));
     clickSave();
     await waitFor(() => {
@@ -494,7 +515,8 @@ describe("ProductEdit — khối Ảnh (Task 325)", () => {
   it("trang thêm mẫu chưa có khối Ảnh (chưa có mã mẫu để gắn)", async () => {
     renderEdit(mockApi(UPLOAD_GRANTS), "/san-pham/moi");
     await screen.findByRole("heading", { name: "Thêm mẫu" });
-    expect(screen.queryByRole("heading", { name: "Ảnh" })).toBeNull();
+    expect(screen.queryByLabelText("Chọn ảnh từ máy")).toBeNull();
+    expect(screen.getByText("Lưu mẫu lần đầu rồi thêm ảnh ở đây.")).toBeTruthy();
   });
 });
 
@@ -511,8 +533,9 @@ describe("ProductEdit — bài viết (Task 326)", () => {
     };
     renderEdit(mockApi(), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
-    expect(screen.getByText("2 khối")).toBeTruthy();
-    expect(screen.queryByText("Có thay đổi chưa lưu")).toBeNull();
+    expect(screen.getByText(/^2 khối/)).toBeTruthy();
+    expect(screen.queryByText(/thay đổi chưa lưu$/)).toBeNull();
+    openArticle();
     fireEvent.click(screen.getByRole("button", { name: "Đưa khối 2 lên" }));
     fireEvent.click(screen.getByRole("button", { name: "+ Danh sách" }));
     typeIn("Khối 3 · Danh sách", "Giặt tay\nKhông vắt");
@@ -537,9 +560,7 @@ describe("ProductEdit — bài viết (Task 326)", () => {
   });
 
   it("khối sai trước khi gửi → không gửi, hộp lỗi trạng thái C, khối tô đỏ", async () => {
-    renderEdit(mockApi(), `/san-pham/${PID}`);
-    await screen.findByRole("heading", { name: NAME_80 });
-    fireEvent.click(screen.getByRole("button", { name: "+ Đoạn văn" }));
+    await openWithParagraph();
     fireEvent.click(screen.getByRole("button", { name: "+ Danh sách" }));
     typeIn("Khối 1 · Đoạn văn", "Ổn");
     clickSave();
@@ -567,6 +588,7 @@ describe("ProductEdit — bài viết (Task 326)", () => {
     };
     renderEdit(mockApi(), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
+    openArticle();
     typeIn("Khối 3 · Đoạn văn", "Đoạn 3 sửa");
     vi.mocked(api.updateProduct).mockImplementation(() => fail(422, "invalid_article"));
     clickSave();
@@ -587,9 +609,7 @@ describe("ProductEdit — bài viết (Task 326)", () => {
   });
 
   it("máy chủ trả invalid_article mà màn không tìm ra khối → câu chung", async () => {
-    renderEdit(mockApi(), `/san-pham/${PID}`);
-    await screen.findByRole("heading", { name: NAME_80 });
-    fireEvent.click(screen.getByRole("button", { name: "+ Đoạn văn" }));
+    await openWithParagraph();
     typeIn("Khối 1 · Đoạn văn", "Ổn");
     vi.mocked(api.updateProduct).mockImplementation(() => fail(422, "invalid_article"));
     clickSave();
@@ -598,6 +618,7 @@ describe("ProductEdit — bài viết (Task 326)", () => {
 
   it("tạo mẫu kèm bài viết → createProduct gửi article; trang thêm mẫu tắt + Ảnh", async () => {
     await openNewOneVariant("DAM0123", "Đầm");
+    openArticle();
     expect(screen.getByRole("button", { name: "+ Ảnh" }).matches(":disabled")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "+ Tiêu đề" }));
     typeIn("Khối 1 · Tiêu đề", "Form dáng");

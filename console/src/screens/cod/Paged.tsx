@@ -31,9 +31,20 @@ export interface PagedTableProps<T> {
   emptyText: string;
   /** Danh từ ghi cạnh số dòng đã tải ("đơn", "bảng kê mới nhất"). */
   noun: string;
+  /** Rỗng vì đang lọc (khác rỗng thật): câu và nút "Xem tất cả". */
+  filtered?: { text: string; onClear: () => void };
 }
 
-export function PagedTable<T>({ paged, caption, columns, rowKey, emptyTitle, emptyText, noun }: PagedTableProps<T>) {
+export function PagedTable<T>({
+  paged,
+  caption,
+  columns,
+  rowKey,
+  emptyTitle,
+  emptyText,
+  noun,
+  filtered,
+}: PagedTableProps<T>) {
   const { list, rows } = paged;
   const failed = list.isError && list.data === undefined;
   // Lỗi khi tải trang sau: giữ bảng đã có và nói rõ (không để nút "Tải thêm" quay lại như chưa có gì xảy ra).
@@ -66,6 +77,9 @@ export function PagedTable<T>({ paged, caption, columns, rowKey, emptyTitle, emp
           void list.refetch();
         }}
         empty={{ title: emptyTitle, text: emptyText }}
+        {...(filtered === undefined
+          ? {}
+          : { filtered: true, filteredText: filtered.text, onClearFilters: filtered.onClear })}
         more={{
           shown: rows.length,
           hasMore: list.hasNextPage,

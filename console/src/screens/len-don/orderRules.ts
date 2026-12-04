@@ -100,6 +100,14 @@ export interface AddressInput {
 
 export const EMPTY_ADDRESS: AddressInput = { name: "", phone: "", line: "", provinceCode: "", wardCode: "" };
 
+/** Hai địa chỉ giống nhau ở mọi trường gửi đi (tên xã chỉ để hiện nên không so). */
+export const sameAddressInput = (a: AddressInput, b: AddressInput): boolean =>
+  a.name === b.name &&
+  a.phone === b.phone &&
+  a.line === b.line &&
+  a.provinceCode === b.provinceCode &&
+  a.wardCode === b.wardCode;
+
 /** complete: đủ người nhận, SĐT, số nhà, tỉnh, xã; empty: chưa điền gì; partial: còn lại. */
 export function addressState(a: AddressInput): "complete" | "empty" | "partial" {
   const filled = [a.name, a.phone, a.line, a.provinceCode, a.wardCode].map((v) => v.trim() !== "");

@@ -109,7 +109,9 @@ forEachViewport((vp) => {
   test("hộp xóa có liên kết dài không tràn ngang", async ({ page, api }) => {
     await looksApi(api);
     await page.goto("/website/bo-phoi");
-    await page.getByRole("button", { name: "Xóa", exact: true }).click();
+    // "Xóa…" nằm trong menu "…" của bộ phối đang chọn.
+    await page.getByRole("button", { name: "Thao tác với bộ phối đang chọn" }).click();
+    await page.getByRole("menuitem", { name: "Xóa…" }).click();
     await expect(page.getByRole("dialog")).toContainText("sẽ không mở được nữa");
     await noHorizontalScroll(page);
     await shot(page, "xoa", vp.width);

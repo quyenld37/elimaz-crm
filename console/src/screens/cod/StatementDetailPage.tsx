@@ -13,7 +13,7 @@ import {
   type CodStatementLine,
 } from "../../api";
 import { unwrap } from "../../app/errors";
-import { DataTable, ErrorState, LoadingState, Notice, PageHeader, Tabs, type DataColumn } from "../../ui";
+import { DataTable, ErrorState, LoadingState, Notice, PageHeader, Stack, Tabs, type DataColumn } from "../../ui";
 import { detailKey, entityMeta, usePerms } from "./codData";
 import {
   COD_TOPIC,
@@ -61,25 +61,27 @@ const LINE_COLUMNS: DataColumn<CodStatementLine>[] = [
   {
     key: "line",
     header: "Dòng · mã vận đơn",
+    phone: "title",
     cell: (l) => (
-      <span className="who-c">
+      <span className="cod-who">
         <span className="num bold">{l.trackingCode}</span>
         <span className="xs muted">{`Dòng ${String(l.lineNo)}`}</span>
       </span>
     ),
   },
-  { key: "order", header: "Đơn", cell: orderCell },
+  { key: "order", header: "Đơn", phone: "meta", cell: orderCell },
   {
     key: "cod",
     header: "Hãng thu",
-    align: "right",
+    kind: "money",
+    phone: "value",
     cell: (l) => <span className="money">{formatMoney(l.codAmount)}</span>,
   },
-  { key: "expected", header: "CRM chờ", align: "right", cell: (l) => optionalMoney(l.expectedAmount) },
+  { key: "expected", header: "CRM chờ", kind: "money", cell: (l) => optionalMoney(l.expectedAmount) },
   {
     key: "diff",
     header: "Lệch",
-    align: "right",
+    kind: "money",
     cell: (l) =>
       l.diffAmount === undefined ? (
         <span className="muted">—</span>
@@ -90,22 +92,29 @@ const LINE_COLUMNS: DataColumn<CodStatementLine>[] = [
   {
     key: "fee",
     header: "Phí hãng",
-    align: "right",
+    kind: "money",
     cell: (l) => <span className="money">{feeMoney(l.feeAmount + l.otherFee)}</span>,
   },
 ];
 
 const EXTERNAL_COLUMNS: DataColumn<CodStatementLine>[] = [
-  { key: "tracking", header: "Ngoài hệ thống", cell: (l) => <span className="num bold">{l.trackingCode}</span> },
+  {
+    key: "tracking",
+    header: "Ngoài hệ thống",
+    phone: "title",
+    cell: (l) => <span className="num bold">{l.trackingCode}</span>,
+  },
   {
     key: "cod",
     header: "Hãng thu",
-    align: "right",
+    kind: "money",
+    phone: "value",
     cell: (l) => <span className="money">{formatMoney(l.codAmount)}</span>,
   },
   {
     key: "note",
     header: "Ghi chú",
+    phone: "meta",
     cell: () => <span className="small">Không có vận đơn này trong CRM (đơn Nhanh cũ) · không tính vào số liệu</span>,
   },
 ];
@@ -171,17 +180,16 @@ export function StatementDetailPage() {
     void qc.invalidateQueries({ queryKey: [COD_TOPIC, "detail", id] });
   };
 
+  const crumbs = [{ label: "Tiền COD" }, { label: "Đối soát COD", to: "/cod/statements" }, { label: "Bảng kê" }];
   return (
     <div className="cod">
-      <PageHeader
-        title="Bảng kê COD"
-        crumbs={[{ label: "Tiền COD" }, { label: "Đối soát COD", to: "/cod/statements" }, { label: "Bảng kê COD" }]}
-      />
-      <div className="stack">
-        <div className="row-between">
-          <div>
-            <h2>{period === "—" ? accountTitle(st) : `${accountTitle(st)} · ${period}`}</h2>
-            <p className="small muted">
+      <Stack gap="lg">
+        <PageHeader
+          title={period === "—" ? accountTitle(st) : `${accountTitle(st)} · ${period}`}
+          crumbs={crumbs}
+          status={<StatusCell st={st} />}
+          meta={
+            <span>
               {`${String(st.lineCount)} dòng`}
               {st.declaredTotal !== undefined && (
                 <>
@@ -192,17 +200,17 @@ export function StatementDetailPage() {
               {` · nhập ${timeDay(st.createdAt).replace(" · ", " ")}${
                 st.importedBy === undefined ? "" : ` bởi ${st.importedBy.name}`
               }`}
-            </p>
-          </div>
-          <StatusCell st={st} />
-        </div>
+            </span>
+          }
+        />
+        {working && <Notice tone="info">Các nhóm dòng và số tiền hiện ở đây khi phân tích xong.</Notice>}
         {st.status === "parse_failed" && (
           <Notice tone="err" title={`Tệp lỗi: ${parseErrorText(st.parseError)}.`}>
             {parseErrorHelp(st.parseError)}
           </Notice>
         )}
         {!working && st.status !== "parse_failed" && (
-          <>
+          <Stack gap="md">
             <Tabs
               label="Nhóm dòng"
               value={group}
@@ -249,7 +257,7 @@ export function StatementDetailPage() {
               }
             />
             <p className="hint">Lệch tiền tính bằng hãng thu − CRM chờ</p>
-          </>
+          </Stack>
         )}
         {frozen !== null && (
           <Notice tone="err" title={TEXT_CHANGED} action={{ label: "Tải lại", onClick: reload }}>
@@ -276,7 +284,7 @@ export function StatementDetailPage() {
           />
         )}
         {confirmed !== null && <ConfirmedBox result={confirmed} />}
-      </div>
+      </Stack>
     </div>
   );
 }

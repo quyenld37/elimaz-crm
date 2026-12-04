@@ -1,0 +1,5 @@
+/* Trang Bộ component: ô nhập trong lưới mẫu không giãn theo ô cao nhất cùng hàng (ô ngày cao 40px như mọi ô, DESIGN.md
+   Ô nhập); nhãn các ô cùng hàng cùng một dòng nên khung ô vẫn thẳng nhau. */
+.ui-gallery-table {
+  align-items: start;
+}

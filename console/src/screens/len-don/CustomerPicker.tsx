@@ -1,7 +1,7 @@
 // Ô tìm và chọn khách của màn Lên đơn (mockup docs/mockups/m2/len-don.html trạng thái A; HV03, HV05). Tìm bằng
 // listCustomers (mã KH, SĐT đủ hay đuôi 4 số trở lên, tên không dấu; luật ở customer.Search). Gợi ý che giữa SĐT tới khi
 // chọn. Dòng cuối "+ Khách mới" để lên đơn cho khách chưa có hồ sơ (tên, SĐT lấy từ người nhận).
-import { Button, StatusChip } from "../../ui";
+import { Button, Stack, StatusChip } from "../../ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useState, type RefObject } from "react";
 import { getCustomer, listCustomers, type CustomerListItem } from "../../api";
@@ -81,86 +81,81 @@ export function CustomerPicker({ value, onChange, inputRef }: CustomerPickerProp
 
   return (
     <section className="card" aria-labelledby={`${listId}-h`}>
-      <div className="row-between">
-        <h2 id={`${listId}-h`}>Khách</h2>
-        <span className="small muted">
-          <span className="kbd">F2</span> tìm khách
-        </span>
-      </div>
-      <div className="combo" onBlur={nav.onBlur}>
-        <input
-          ref={inputRef}
-          className="input is-search"
-          type="search"
-          role="combobox"
-          aria-label="Tìm khách theo đuôi SĐT, tên hoặc mã KH"
-          aria-expanded={count > 0}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          autoComplete="off"
-          maxLength={100}
-          placeholder="Đuôi SĐT (4 số trở lên), tên không dấu hoặc mã KH"
-          value={text}
-          {...nav.input((s) => {
-            setText(s);
-          })}
-        />
-        {count > 0 && (
-          <div className="sugg" role="listbox" id={listId} aria-label="Kết quả tìm khách" onMouseDown={nav.keepFocus}>
-            {hits.map((c, i) => (
-              <div
-                key={c.id}
-                className="sugg-i"
-                role="option"
-                aria-selected={nav.active === i}
-                onClick={() => {
-                  pick(i);
-                }}
-              >
-                <b className="ellip">{c.fullName}</b>
-                <span className="small muted num">{c.code}</span>
-                <span className="sub">
-                  <MaskedPhone c={c} /> · {statsText(c)}
-                </span>
-              </div>
-            ))}
-            {canNew && (
-              <div
-                className="sugg-new"
-                role="option"
-                aria-selected={nav.active === hits.length}
-                onClick={() => {
-                  pick(hits.length);
-                }}
-              >
-                <span className="wrap-any">{`+ Khách mới "${text.trim()}"`}</span>
-              </div>
-            )}
-          </div>
+      <h2 id={`${listId}-h`}>Khách</h2>
+      <Stack gap="md">
+        <div className="combo" onBlur={nav.onBlur}>
+          <input
+            ref={inputRef}
+            className="input"
+            type="search"
+            role="combobox"
+            aria-label="Tìm khách theo đuôi SĐT, tên hoặc mã KH"
+            aria-expanded={count > 0}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            autoComplete="off"
+            maxLength={100}
+            placeholder="Đuôi SĐT (4 số trở lên), tên không dấu hoặc mã KH"
+            value={text}
+            {...nav.input((s) => {
+              setText(s);
+            })}
+          />
+          {count > 0 && (
+            <div className="sugg" role="listbox" id={listId} aria-label="Kết quả tìm khách" onMouseDown={nav.keepFocus}>
+              {hits.map((c, i) => (
+                <div
+                  key={c.id}
+                  className="sugg-i"
+                  role="option"
+                  aria-selected={nav.active === i}
+                  onClick={() => {
+                    pick(i);
+                  }}
+                >
+                  <b className="ellip">{c.fullName}</b>
+                  <span className="small muted num">{c.code}</span>
+                  <span className="sub">
+                    <MaskedPhone c={c} /> · {statsText(c)}
+                  </span>
+                </div>
+              ))}
+              {canNew && (
+                <div
+                  className="sugg-new"
+                  role="option"
+                  aria-selected={nav.active === hits.length}
+                  onClick={() => {
+                    pick(hits.length);
+                  }}
+                >
+                  <span className="wrap-any">{`+ Khách mới "${text.trim()}"`}</span>
+                </div>
+              )}
+            </div>
+          )}
+          {typed.kind === "short" && open ? (
+            <p className="hint">{typed.text}</p>
+          ) : (
+            count > 0 && (
+              <p className="hint">
+                ↑ ↓ để chọn, Enter để lấy khách. Số đủ 10 chữ số thì tìm đúng số; 4–9 số là đuôi số. Danh sách che giữa
+                số khi chưa chọn.
+              </p>
+            )
+          )}
+          {found.isError && open && <p className="field-err">Chưa tìm được khách. Thử lại sau ít giây.</p>}
+        </div>
+        {value !== null && (
+          <Picked
+            value={value}
+            onClear={() => {
+              onChange(null, "");
+              inputRef.current?.focus();
+            }}
+          />
         )}
-        {typed.kind === "short" && open ? (
-          <p className="hint" style={{ marginTop: 6 }}>
-            {typed.text}
-          </p>
-        ) : (
-          count > 0 && (
-            <p className="hint" style={{ marginTop: 6 }}>
-              ↑ ↓ để chọn, Enter để lấy khách. Số đủ 10 chữ số thì tìm đúng số; 4–9 số là đuôi số. Danh sách che giữa số
-              khi chưa chọn.
-            </p>
-          )
-        )}
-        {found.isError && open && <p className="field-err">Chưa tìm được khách. Thử lại sau ít giây.</p>}
-      </div>
-      {value !== null && (
-        <Picked
-          value={value}
-          onClear={() => {
-            onChange(null, "");
-            inputRef.current?.focus();
-          }}
-        />
-      )}
+      </Stack>
     </section>
   );
 }
@@ -174,11 +169,11 @@ function Picked({ value, onClear }: { value: CustomerChoice; onClear: () => void
   });
   if (value.kind === "new") {
     return (
-      <div className="picked" style={{ marginTop: 16 }}>
+      <div className="picked">
         <span className="avatar" aria-hidden="true">
           +
         </span>
-        <div className="grow stack-sm" style={{ gap: 4 }}>
+        <div className="grow ld-pick-txt">
           <b>Khách mới</b>
           <p className="small muted">Tên và SĐT lấy từ người nhận ở phần Giao tới; hồ sơ tạo khi lưu đơn.</p>
         </div>
@@ -192,11 +187,11 @@ function Picked({ value, onClear }: { value: CustomerChoice; onClear: () => void
   const phone = c?.identities.find((x) => x.kind === "phone")?.value;
   const s = c?.stats;
   return (
-    <div className="picked" style={{ marginTop: 16 }}>
+    <div className="picked">
       <span className="avatar" aria-hidden="true">
         {Array.from(value.fullName.trim().split(/\s+/).at(-1) ?? "?")[0]}
       </span>
-      <div className="grow stack-sm" style={{ gap: 4, minWidth: 0 }}>
+      <div className="grow ld-pick-txt">
         <div className="row">
           <b className="wrap-any">{value.fullName}</b>
           <StatusChip tone="off">{value.code}</StatusChip>

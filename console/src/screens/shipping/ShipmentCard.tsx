@@ -9,6 +9,7 @@
 // có nội dung tin để chép và nút "Đã nhắn" (ReturnMessageBox).
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { syncShipment, type Order, type Shipment } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
@@ -35,7 +36,7 @@ import {
   statusText,
   syncErrorText,
 } from "./shipmentRules";
-import { Button } from "../../ui";
+import { ActionMenu, Button, type ActionMenuItem } from "../../ui";
 import { shipmentKey, useFulfillmentSettings, useGrants, useOpenAddressChange } from "./useShipment";
 
 const account = (s: Shipment) => s.accountName ?? s.carrierKey;
@@ -103,6 +104,9 @@ function StuckNote({ s }: { s: Shipment }) {
   );
 }
 
+/** Lý do khóa một mục của menu "Thêm" (null: bấm được) → thuộc tính của ActionMenuItem. */
+const reasonOf = (why: string | null): { disabledReason?: string } => (why === null ? {} : { disabledReason: why });
+
 /** Lý do mờ nút "Hủy / đổi hãng" (null: bấm được). */
 function cancelReason(s: Shipment, allowed: boolean): string | null {
   if (s.status === "cancel_requested") return "Đang chờ hãng trả lời yêu cầu hủy";
@@ -137,6 +141,7 @@ export function ShipmentExtras({ s, order: o }: { s: Shipment; order: Order }) {
 /** Nội dung khối Vận chuyển của vận đơn s (đã gửi hãng) của đơn o, kèm các hộp thoại của nó. */
 export function ShipmentCard({ s, order: o }: { s: Shipment; order: Order }) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const { loaded, grants } = useGrants();
   const wh = o.warehouseId ?? "";
   const canShip = canAt(grants, "fulfillment.ship", wh);
@@ -174,6 +179,64 @@ export function ShipmentCard({ s, order: o }: { s: Shipment; order: Order }) {
   const returnWhy = !loaded ? "Đang tải quyền" : canReplace ? null : "Bạn không có quyền hủy vận đơn ở kho của đơn này";
   const returnNote = returnRequestText(s.returnRequest);
 
+  // D10, D21: thao tác phụ của vận đơn vào menu "Thêm ▾" (mục khóa nói lý do; mục đỏ đứng cuối); chỉ "Đồng bộ lại"
+  // (hoặc "Cập nhật trạng thái" với vận đơn tay) đứng ngoài.
+  const more: ActionMenuItem[] = [];
+  if (!closed) {
+    if (canPrint && !manual) {
+      more.push({
+        label: "In nhãn",
+        onSelect: () => {
+          void navigate("/warehouse/pack");
+        },
+      });
+    }
+    if (canAddress) {
+      more.push({
+        label: "Đổi địa chỉ",
+        ...reasonOf(addressWhy),
+        onSelect: () => {
+          setOpen("address");
+        },
+      });
+    }
+    if (partialAllowed(s)) {
+      more.push({
+        label: "Ghi giao một phần",
+        ...reasonOf(correctWhy),
+        onSelect: () => {
+          setOpen("partial");
+        },
+      });
+    }
+    if (s.returnRequestable === true) {
+      more.push({
+        label: "Khách hủy — yêu cầu hoàn",
+        danger: true,
+        ...reasonOf(returnWhy),
+        onSelect: () => {
+          setOpen("return");
+        },
+      });
+    }
+    more.push({
+      label: "Hủy / đổi hãng",
+      danger: true,
+      ...reasonOf(cancelWhy),
+      onSelect: () => {
+        setOpen("cancel");
+      },
+    });
+  } else if (s.status === "delivered") {
+    more.push({
+      label: 'Đảo "Thành công"',
+      ...reasonOf(correctWhy),
+      onSelect: () => {
+        setOpen("correct");
+      },
+    });
+  }
+
   return (
     <>
       <div className="ship-h">
@@ -204,9 +267,9 @@ export function ShipmentCard({ s, order: o }: { s: Shipment; order: Order }) {
         <div className={`box small ${returnNote.err ? "box-err" : "box-soft"}`}>{returnNote.text}</div>
       )}
       <ReturnMessageBox s={s} order={o} why={returnWhy} />
-      {!closed && (
+      {(!closed || s.status === "delivered") && (
         <div className="row">
-          {!manual && (
+          {!closed && !manual && (
             <Button
               disabled={sync.pending}
               onClick={() => {
@@ -221,8 +284,7 @@ export function ShipmentCard({ s, order: o }: { s: Shipment; order: Order }) {
               Đồng bộ lại
             </Button>
           )}
-          {canPrint && !manual && <Button to="/warehouse/pack">In nhãn</Button>}
-          {manual && (
+          {!closed && manual && (
             <Act reason={manualWhy}>
               <Button
                 disabled={manualWhy !== null || !loaded}
@@ -234,69 +296,7 @@ export function ShipmentCard({ s, order: o }: { s: Shipment; order: Order }) {
               </Button>
             </Act>
           )}
-          {canAddress && (
-            <Act reason={addressWhy}>
-              <Button
-                disabled={addressWhy !== null}
-                onClick={() => {
-                  setOpen("address");
-                }}
-              >
-                Đổi địa chỉ
-              </Button>
-            </Act>
-          )}
-          {partialAllowed(s) && (
-            <Act reason={correctWhy}>
-              <Button
-                disabled={correctWhy !== null}
-                onClick={() => {
-                  setOpen("partial");
-                }}
-              >
-                Ghi giao một phần
-              </Button>
-            </Act>
-          )}
-          {s.returnRequestable === true && (
-            <Act reason={returnWhy}>
-              <Button
-                variant="danger"
-                disabled={returnWhy !== null}
-                onClick={() => {
-                  setOpen("return");
-                }}
-              >
-                Khách hủy — yêu cầu hoàn
-              </Button>
-            </Act>
-          )}
-          <Act reason={cancelWhy}>
-            <Button
-              variant="danger"
-
-              disabled={cancelWhy !== null}
-              onClick={() => {
-                setOpen("cancel");
-              }}
-            >
-              Hủy / đổi hãng
-            </Button>
-          </Act>
-        </div>
-      )}
-      {s.status === "delivered" && (
-        <div className="row">
-          <Act reason={correctWhy}>
-            <Button
-              disabled={correctWhy !== null}
-              onClick={() => {
-                setOpen("correct");
-              }}
-            >
-              Đảo &quot;Thành công&quot;
-            </Button>
-          </Act>
+          {more.length > 0 && <ActionMenu label="Thêm" items={more} />}
         </div>
       )}
       {synced && <p className="hint">Đã nhờ CRM hỏi hãng ngay; kết quả hiện ở đây khi hãng trả lời.</p>}

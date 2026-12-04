@@ -6,6 +6,7 @@ import { useState } from "react";
 import { getSalesBestSellers, type SalesBestSellerRow, type SalesBestSellersReport } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { Button, DataTable, EmptyState, Segmented, type DataColumn } from "../../ui";
+import { CalcNote } from "./CalcNote";
 import { ExportButton } from "./ExportButton";
 import { ReportBanners } from "./ReportBanners";
 import { ReportPeriodPicker, SalesReportPage } from "./SalesReportPage";
@@ -37,28 +38,31 @@ function Name({ text }: { text: string }) {
 function BestTable({ rows, level }: { rows: readonly SalesBestSellerRow[]; level: Level }) {
   const sku = level === "sku";
   const cols: DataColumn<SalesBestSellerRow & { rank: number }>[] = [
-    { key: "rank", header: "#", align: "right", cell: (r) => r.rank },
-    ...(sku ? [{ key: "sku", header: "SKU", cell: (r: SalesBestSellerRow) => r.sku ?? "—" }] : []),
-    { key: "name", header: sku ? "Tên" : "Mẫu", truncate: true, cell: (r) => <Name text={r.name} /> },
+    { key: "rank", header: "#", align: "right", phone: "hide", cell: (r) => r.rank },
+    ...(sku
+      ? [{ key: "sku", header: "SKU", phone: "meta" as const, cell: (r: SalesBestSellerRow) => r.sku ?? "—" }]
+      : []),
+    { key: "name", header: sku ? "Tên" : "Mẫu", truncate: true, phone: "title", cell: (r) => <Name text={r.name} /> },
     ...(sku
       ? [
           {
             key: "variant",
             header: "Màu / size",
+            phone: "meta" as const,
             cell: (r: SalesBestSellerRow) =>
               [r.color, r.size].filter((x) => x !== undefined && x !== "").join(" / ") || "—",
           },
         ]
       : []),
     { key: "qty", header: "Số lượng", align: "right", cell: (r) => count(r.quantity) },
-    { key: "orders", header: "Số đơn", align: "right", cell: (r) => count(r.orders) },
+    { key: "orders", header: "Số đơn", align: "right", phone: "hide", cell: (r) => count(r.orders) },
     {
       key: "goods",
       header: "Doanh số",
       align: "right",
       cell: (r) => <span className="money">{vnd(r.goodsAmount)}</span>,
     },
-    { key: "ret", header: "Hàng khách trả", align: "right", cell: (r) => count(r.returnedQuantity) },
+    { key: "ret", header: "Hàng khách trả", align: "right", phone: "hide", cell: (r) => count(r.returnedQuantity) },
   ];
   return (
     <DataTable<SalesBestSellerRow & { rank: number }>
@@ -187,12 +191,16 @@ export function BestSellers() {
               {moreError !== null && <p className="field-err">{moreError}</p>}
             </>
           )}
-          <p className="small muted">Doanh số = tiền hàng sau giảm giá, chưa gồm ship; chưa phải doanh thu kế toán.</p>
-          {level === "product" && (
-            <p className="xs muted">
-              Xếp theo số lượng giảm dần; bằng nhau thì theo doanh số. Mức mẫu không có cột SKU, màu, size.
+          <CalcNote>
+            <p className="small muted">
+              Doanh số = tiền hàng sau giảm giá, chưa gồm ship; chưa phải doanh thu kế toán.
             </p>
-          )}
+            {level === "product" && (
+              <p className="xs muted">
+                Xếp theo số lượng giảm dần; bằng nhau thì theo doanh số. Mức mẫu không có cột SKU, màu, size.
+              </p>
+            )}
+          </CalcNote>
         </>
       )}
     </SalesReportPage>

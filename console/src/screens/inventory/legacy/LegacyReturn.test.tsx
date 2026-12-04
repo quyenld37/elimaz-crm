@@ -44,10 +44,16 @@ async function scan(code: string) {
   });
 }
 
+/** Bấm Nhập kho ở thanh dưới, rồi xác nhận trong hộp hỏi. */
+async function confirmSubmit() {
+  await userEvent.click(screen.getByRole("button", { name: "Nhập kho" }));
+  await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Nhập kho" }));
+}
+
 describe("A: nhập một kiện", () => {
   it("mã tham chiếu 'vtp 1234 5678' hiện bản chuẩn hóa VTP12345678", async () => {
     renderScreens(screens, "/kho/hang-hoan-cu");
-    const input = await screen.findByLabelText("Mã tham chiếu");
+    const input = await screen.findByLabelText(/^Mã tham chiếu/);
     await userEvent.type(input, "vtp 1234 5678");
     expect(screen.getByText(/VTP12345678/)).toBeTruthy();
   });
@@ -66,13 +72,13 @@ describe("A: nhập một kiện", () => {
   it("nhập kho: gửi kho, mã chuẩn hóa, dòng; hiện kết quả với liên kết hai phiếu", async () => {
     fake.replies.push({ status: 201, body: created() });
     renderScreens(screens, "/kho/hang-hoan-cu");
-    await userEvent.type(await screen.findByLabelText("Mã tham chiếu"), "vtp 1234 5678");
+    await userEvent.type(await screen.findByLabelText(/^Mã tham chiếu/), "vtp 1234 5678");
     await scan("DAM0123-DEN-S");
     await scan("QU0789-DEN-M");
     const g = screen.getByRole("radiogroup", { name: "Tình trạng QU0789-DEN-M" });
     await userEvent.click(within(g).getByRole("radio", { name: "Hỏng" }));
     await userEvent.type(screen.getByLabelText("Ghi chú (không bắt buộc)"), "khách trả vì sai size");
-    await userEvent.click(screen.getByRole("button", { name: "Nhập kho" }));
+    await confirmSubmit();
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);
     });
@@ -98,12 +104,13 @@ describe("A: nhập một kiện", () => {
     renderScreens(screens, "/kho/hang-hoan-cu");
     const btn = await screen.findByRole("button", { name: "Nhập kho" });
     expect((btn as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("Thêm ít nhất một món và mã tham chiếu thì nút mở.")).toBeTruthy();
+    expect(btn.getAttribute("title")).toBe("Thêm ít nhất một món và mã tham chiếu thì nút mở.");
+    expect(screen.getByText("Chưa có món nào")).toBeTruthy();
   });
 
   it("mã tham chiếu ngắn và số lượng 0 báo ở ô, nút khóa", async () => {
     renderScreens(screens, "/kho/hang-hoan-cu");
-    await userEvent.type(await screen.findByLabelText("Mã tham chiếu"), "V1");
+    await userEvent.type(await screen.findByLabelText(/^Mã tham chiếu/), "V1");
     expect(await screen.findByText("Mã tham chiếu từ 3 đến 64 ký tự.")).toBeTruthy();
     await scan("DAM0123-DEN-S");
     fireEvent.change(await screen.findByLabelText("Số lượng DAM0123-DEN-S"), { target: { value: "0" } });
@@ -124,12 +131,13 @@ describe("A: nhập một kiện", () => {
     });
     fake.replies.push({ status: 201, body: created() });
     renderScreens(screens, "/kho/hang-hoan-cu");
-    await userEvent.type(await screen.findByLabelText("Mã tham chiếu"), "VTP12345678");
+    await userEvent.type(await screen.findByLabelText(/^Mã tham chiếu/), "VTP12345678");
     await scan("DAM0123-DEN-S");
-    const btn = screen.getByRole("button", { name: "Nhập kho" });
-    await userEvent.click(btn);
-    await userEvent.click(btn);
-    expect(await screen.findByText("Đang nhập…")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Nhập kho" }));
+    const ok = within(await screen.findByRole("dialog")).getByRole("button", { name: "Nhập kho" });
+    await userEvent.click(ok);
+    await userEvent.click(ok);
+    expect((await screen.findAllByText(/Đang nhập…/)).length).toBeGreaterThan(0);
     release();
     await screen.findByText(/Đã nhập kiện/);
     expect(fake.writes).toHaveLength(1);
@@ -139,9 +147,9 @@ describe("A: nhập một kiện", () => {
     fake.legacyById.set(RET, created());
     fake.replies.push({ status: 409, body: { error: "legacy_return_exists", request_id: "t", existingId: RET } });
     renderScreens(screens, "/kho/hang-hoan-cu");
-    await userEvent.type(await screen.findByLabelText("Mã tham chiếu"), "VTP12345678");
+    await userEvent.type(await screen.findByLabelText(/^Mã tham chiếu/), "VTP12345678");
     await scan("DAM0123-DEN-S");
-    await userEvent.click(screen.getByRole("button", { name: "Nhập kho" }));
+    await confirmSubmit();
     expect(await screen.findByText("Kiện VTP12345678 đã nhập rồi.")).toBeTruthy();
     await waitFor(() => {
       expect(screen.getByText(/Hùng/)).toBeTruthy();

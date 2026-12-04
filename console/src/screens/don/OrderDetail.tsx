@@ -13,10 +13,12 @@ import {
   ProductThumb,
   Notice,
   PageState,
+  Segmented,
   Select,
   TextField,
   type DataColumn,
   PageHeader,
+  Stack,
   StatusChip,
   Steps,
   type ActionMenuItem,
@@ -52,9 +54,11 @@ import {
   usePerms,
   useSources,
 } from "./orderData";
+import { nextStep } from "./orderStep";
 import { ReturnDialog } from "./ReturnDialog";
 import { ReturnsCard } from "./ReturnsCard";
 import { DeliveryStatsBadge } from "../len-don/DeliveryStatsBadge";
+import { usePhone } from "../inventory/m7Parts";
 import { OrderRefundsCard } from "../payments/OrderRefundsCard";
 import { PaymentsBox } from "../payments/PaymentsBox";
 import { ShippingPanel } from "../shipping/ShippingPanel";
@@ -64,41 +68,66 @@ import "./don.css";
 
 export const TEXT_CONFLICT = "Đơn đã thay đổi, tải lại để xem bản mới.";
 
-/** Ô "Sản phẩm" của dòng hàng: mã rồi tên (tối đa 2 dòng). */
-function ItemName({ sku, name }: { sku: string; name: string }) {
-  return (
-    <span className="sp">
-      <span className="code">{sku}</span>
-      <span className="nm clamp2">{name}</span>
-    </span>
-  );
-}
-
-const ITEM_COLUMNS: DataColumn<OrderItem>[] = [
-  {
-    key: "sp",
-    header: "Sản phẩm",
-    // Ảnh món của dòng (Task 593, getOrder.items[].thumbnail); dòng không có ảnh hiện ô trống "chưa có ảnh".
-    cell: (it) => {
-      const pic = it.thumbnail === undefined ? undefined : coverPicture(it.thumbnail);
-      return (
-        <span className="o-line">
-          <ProductThumb src={pic?.kind === "ready" ? pic.src : undefined} alt={`Ảnh ${it.sku}`} />
-          <ItemName sku={it.sku} name={it.name} />
-        </span>
-      );
+// Cột tên chiếm phần còn lại của bảng, cột tiền vừa đủ; điện thoại: thẻ tên + "đơn giá × SL" (trái) + thành tiền (phải).
+// Cột "Giảm dòng" chỉ hiện khi có dòng được giảm.
+function itemColumns(items: readonly OrderItem[]): DataColumn<OrderItem>[] {
+  const hasLineDiscount = items.some((it) => (it.lineDiscount ?? 0) !== 0);
+  return [
+    {
+      key: "sp",
+      header: "Sản phẩm",
+      width: "100%",
+      phone: "title",
+      // Ảnh món của dòng (Task 593, getOrder.items[].thumbnail); dòng không có ảnh hiện ô trống "chưa có ảnh".
+      cell: (it) => {
+        const pic = it.thumbnail === undefined ? undefined : coverPicture(it.thumbnail);
+        return (
+          <span className="o-line">
+            <ProductThumb src={pic?.kind === "ready" ? pic.src : undefined} alt={`Ảnh ${it.sku}`} />
+            {/* ux-0312 don-chi-tiet: tên một dòng cắt "…", mã SKU ở dòng phụ. */}
+            <span className="o-line-txt">
+              <span className="o-line-nm" title={it.name}>
+                {it.name}
+              </span>
+              <span className="small muted num">{it.sku}</span>
+            </span>
+          </span>
+        );
+      },
     },
-  },
-  { key: "gia", header: "Đơn giá", align: "right", cell: (it) => <Money amount={it.unitPrice} /> },
-  { key: "sl", header: "SL", align: "right", cell: (it) => it.qty },
-  { key: "giam", header: "Giảm dòng", align: "right", cell: (it) => <Money amount={it.lineDiscount ?? 0} /> },
-  {
-    key: "tt",
-    header: "Thành tiền",
-    align: "right",
-    cell: (it) => <Money amount={it.netAmount + (it.allocatedOrderDiscount ?? 0)} />,
-  },
-];
+    {
+      key: "gia",
+      header: "Đơn giá",
+      kind: "money",
+      phone: "meta",
+      cell: (it) => (
+        <>
+          <Money amount={it.unitPrice} />
+          <span className="o-ph-only">{` × ${String(it.qty)}`}</span>
+        </>
+      ),
+    },
+    { key: "sl", header: "SL", kind: "number", phone: "hide", cell: (it) => it.qty },
+    ...(hasLineDiscount
+      ? [
+          {
+            key: "giam",
+            header: "Giảm dòng",
+            kind: "money" as const,
+            phone: "hide" as const,
+            cell: (it: OrderItem) => <Money amount={it.lineDiscount ?? 0} />,
+          },
+        ]
+      : []),
+    {
+      key: "tt",
+      header: "Thành tiền",
+      kind: "money",
+      phone: "value",
+      cell: (it) => <Money amount={it.netAmount + (it.allocatedOrderDiscount ?? 0)} />,
+    },
+  ];
+}
 
 const timeText = (iso: string) => shortTime(iso).replace(" ", " · ");
 const percent = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
@@ -122,7 +151,7 @@ function statusTitle(s: Readonly<Record<string, string>>): string {
 function TimelineRow({ t }: { t: TimelineItem }) {
   const s = t.summary ?? {};
   let title: string;
-  let detail: string | null = null;
+  let detail: string | null;
   if (t.kind === "status") {
     title = statusTitle(s);
     detail = historyReasonText(s.reason);
@@ -132,6 +161,7 @@ function TimelineRow({ t }: { t: TimelineItem }) {
     detail = fields.length === 0 ? null : fields.map((k) => `${FIELD_TEXT[k] ?? k}: đã đổi`).join(" · ");
   } else if (t.kind === "note") {
     title = "Ghi chú nội bộ";
+    detail = t.note ?? null;
   } else {
     return null;
   }
@@ -214,8 +244,11 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
   const [dialog, setDialog] = useState<"edit" | "cancel" | "return" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [noteText, setNoteText] = useState("");
+  const [feed, setFeed] = useState<"all" | "notes">("all");
+  const [changing, setChanging] = useState<"care" | "source" | null>(null);
 
   const act = useWriteAction(sendAct);
+  const phone = usePhone();
   const note = useWriteAction((key, b: { id: string; body: string }) =>
     unwrap(addOrderNote({ path: { id: b.id }, body: { body: b.body }, headers: { "Idempotency-Key": key } })),
   );
@@ -238,31 +271,15 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
   // không hiện trên thanh, lý do hiện cạnh mục khóa khi mở "Thêm".
   let primary: ReactNode = null;
   const more: ActionMenuItem[] = [];
-  if (open && waitsApproval && can("order.discount.approve")) {
+  const step = nextStep(o, can);
+  if (step !== null && step.kind !== "blocked") {
     primary = (
-      <Button variant="primary" disabled={act.pending} onClick={() => void run({ kind: "approve", id: o.id, version })}>
-        {st === "new" ? "Duyệt giảm giá và xác nhận" : "Duyệt giảm giá"}
+      <Button variant="primary" disabled={act.pending} onClick={() => void run({ kind: step.kind, id: o.id, version })}>
+        {step.text}
       </Button>
     );
-  } else if (open && can("order.confirm")) {
-    const why = waitsApproval
-      ? "Cần duyệt giảm giá trước"
-      : st === "draft" && o.addressComplete !== true
-        ? "Cần đủ địa chỉ giao (tỉnh, xã/phường) trước"
-        : undefined;
-    if (why === undefined) {
-      primary = (
-        <Button
-          variant="primary"
-          disabled={act.pending}
-          onClick={() => void run({ kind: "confirm", id: o.id, version })}
-        >
-          Xác nhận
-        </Button>
-      );
-    } else {
-      more.push({ label: "Xác nhận", disabledReason: why, onSelect: () => undefined });
-    }
+  } else if (step !== null) {
+    more.push({ label: step.text, disabledReason: step.why, onSelect: () => undefined });
   } else if (st === "delivered" && can("order.return")) {
     primary = (
       <Button
@@ -302,6 +319,16 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
       },
     });
   }
+  // H3 (chủ shop duyệt 03/12): trên điện thoại nút phụ "Sửa đơn" vào menu "…".
+  const editInMenu = canEdit && phone;
+  if (editInMenu) {
+    more.unshift({
+      label: "Sửa đơn",
+      onSelect: () => {
+        setDialog("edit");
+      },
+    });
+  }
   const hasActions = primary !== null || canEdit || more.length > 0;
 
   const conflict = act.error instanceof ApiError && act.error.code === "version_conflict";
@@ -335,277 +362,382 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
     channel,
   ].filter((x) => x !== "" && x !== "Nguồn ");
 
+  const hasNotices =
+    (perms.loaded && !hasActions) ||
+    (waitsApproval && perms.loaded && !can("order.discount.approve")) ||
+    conflict ||
+    act.message !== null ||
+    notice !== null;
+
   return (
-    <div>
-      <PageHeader
-        title={o.code}
-        crumbs={[{ label: "Đơn hàng", to: "/don" }, { label: o.code }]}
-        actions={
-          <div role="group" aria-label="Thao tác đơn" data-ready={perms.loaded ? "true" : "false"} className="o-acts">
-            {primary}
-            {canEdit && (
-              <Button
-                onClick={() => {
-                  setDialog("edit");
+    <div className="o-detail">
+      <Stack gap="lg">
+        <Stack gap="md">
+          <PageHeader
+            title={o.code}
+            crumbs={[{ label: "Đơn hàng", to: "/don" }, { label: o.code }]}
+            status={
+              <>
+                <StatusChip tone={chip.tone}>{chip.text}</StatusChip>
+                {o.duplicateSuspect === true && (
+                  <Link className="ui-chip ui-chip-danger o-chip-link" to="/don/trung">
+                    Nghi trùng
+                  </Link>
+                )}
+              </>
+            }
+            meta={<span className="o-sub">{sub.join(" · ")}</span>}
+            actions={
+              <div
+                role="group"
+                aria-label="Thao tác đơn"
+                data-ready={perms.loaded ? "true" : "false"}
+                className="o-acts"
+              >
+                {canEdit && !editInMenu && (
+                  <Button
+                    onClick={() => {
+                      setDialog("edit");
+                    }}
+                  >
+                    Sửa đơn
+                  </Button>
+                )}
+                {primary}
+                {more.length > 0 && <ActionMenu label="Thêm" items={more} disabled={act.pending} />}
+              </div>
+            }
+          />
+          {steps !== null && <Steps label="Tiến trình đơn" steps={steps.names} current={steps.current} />}
+        </Stack>
+        {hasNotices && (
+          <Stack gap="sm">
+            {perms.loaded && !hasActions && (
+              <p className="muted">Không còn thao tác nào cho đơn ở trạng thái này với quyền của bạn.</p>
+            )}
+            {waitsApproval && perms.loaded && !can("order.discount.approve") && (
+              <Notice tone="warn">Đang chờ Chủ hoặc Quản lý duyệt giảm giá</Notice>
+            )}
+            {conflict ? (
+              <Notice
+                tone="err"
+                title={TEXT_CONFLICT}
+                action={{
+                  label: "Tải lại đơn",
+                  onClick: () => {
+                    act.reset();
+                    refetch();
+                  },
                 }}
               >
-                Sửa đơn
-              </Button>
-            )}
-            {more.length > 0 && <ActionMenu label="Thêm" items={more} disabled={act.pending} />}
-          </div>
-        }
-      />
-      <p className="o-chips">
-        <StatusChip tone={chip.tone}>{chip.text}</StatusChip>
-        {o.duplicateSuspect === true && (
-          <Link className="ui-chip ui-chip-danger" to="/don/trung">
-            Nghi trùng
-          </Link>
-        )}
-        <span className="small muted">{sub.join(" · ")}</span>
-      </p>
-      {steps !== null && <Steps label="Tiến trình đơn" steps={steps.names} current={steps.current} />}
-      {perms.loaded && !hasActions && (
-        <p className="muted">Không còn thao tác nào cho đơn ở trạng thái này với quyền của bạn.</p>
-      )}
-      {waitsApproval && perms.loaded && !can("order.discount.approve") && (
-        <Notice tone="warn">Đang chờ Chủ hoặc Quản lý duyệt giảm giá</Notice>
-      )}
-      {conflict ? (
-        <Notice
-          tone="err"
-          title={TEXT_CONFLICT}
-          action={{
-            label: "Tải lại đơn",
-            onClick: () => {
-              act.reset();
-              refetch();
-            },
-          }}
-        >
-          Thao tác chưa được lưu.
-        </Notice>
-      ) : (
-        act.message !== null && <Notice tone="err">{act.message}</Notice>
-      )}
-      {notice !== null && <Notice tone="ok">{notice}</Notice>}
-
-      <div className="cols">
-        <div className="stack">
-          <section className="card" aria-label="Sản phẩm">
-            <div className="row-between">
-              <h2>Sản phẩm</h2>
-              <span className="small muted">{`${String(items.length)} dòng · ${String(qtyTotal)} món`}</span>
-            </div>
-            <DataTable<OrderItem> caption="Dòng sản phẩm" columns={ITEM_COLUMNS} rows={items} rowKey={(it) => it.id} />
-            <div className="sum" style={{ marginTop: 12, maxWidth: 420, marginLeft: "auto" }}>
-              <div className="sum-r">
-                <span>Tạm tính</span>
-                <span className="money">{formatMoney(o.subtotal)}</span>
-              </div>
-              <div className="sum-r">
-                <span>Giảm trên dòng</span>
-                <span className="money">{minus(o.lineDiscountTotal ?? 0)}</span>
-              </div>
-              <div className="sum-r">
-                <span>Giảm cấp đơn</span>
-                <span className="money">{minus(o.orderDiscount ?? 0)}</span>
-              </div>
-              <div className="sum-r">
-                <span>Mã giảm giá</span>
-                {o.couponCode === undefined || o.couponCode === "" ? (
-                  <span className="small muted">Không dùng</span>
-                ) : (
-                  <span className="money">{`${o.couponCode} ${minus(o.couponDiscount ?? 0)}`}</span>
-                )}
-              </div>
-              <div className="sum-r">
-                <span>Phí ship báo khách</span>
-                <span className="money">{formatMoney(o.shippingFee)}</span>
-              </div>
-              <div className="sum-r is-total">
-                <span>Tổng</span>
-                <span className="money">{formatMoney(o.grandTotal)}</span>
-              </div>
-              <div className="sum-r">
-                <span>Đã trả trước</span>
-                <span className="money">{formatMoney(o.prepaidTotal ?? 0)}</span>
-              </div>
-              <div className="sum-r">
-                <span>Thu hộ (COD)</span>
-                <span className="money">{formatMoney(o.codAmount)}</span>
-              </div>
-            </div>
-            <p className="hint">
-              {waitsApproval && settings.data !== undefined
-                ? `Giảm tay ${formatMoney(t.lineDiscountTotal + t.orderDiscount)} = ${bpText(bp)} tạm tính, vượt mức ${bpText(settings.data.discountApprovalThresholdBp)} của shop. `
-                : ""}
-              Mỗi dòng giữ giá lúc đặt kể cả khi giá sản phẩm đổi sau.
-            </p>
-          </section>
-
-          {(st === "delivered" || (o.returns ?? []).length > 0) && (
-            <ReturnsCard order={o} returns={returns} error={returnsError} can={can} />
-          )}
-          <OrderShipmentCards order={o} />
-          <section className="card">
-            <div className="row-between">
-              <h2>Lịch sử thao tác</h2>
-              <span className="small muted">Ai làm, lúc nào, đổi gì</span>
-            </div>
-            {timeline.isError ? (
-              <Notice tone="err">{errorMessage(timeline.error)}</Notice>
+                Thao tác chưa được lưu.
+              </Notice>
             ) : (
-              <ul className="tl" aria-label="Lịch sử thao tác">
-                {(timeline.data?.items ?? []).map((x) => (
-                  <TimelineRow key={`${x.kind}-${x.refId}`} t={x} />
-                ))}
-              </ul>
+              act.message !== null && <Notice tone="err">{act.message}</Notice>
             )}
-            <p className="hint">Chỉ ghi tên trường đã đổi, không ghi giá trị cũ của địa chỉ, SĐT.</p>
-          </section>
+            {notice !== null && <Notice tone="ok">{notice}</Notice>}
+          </Stack>
+        )}
 
-          <section className="card">
-            <h2>Ghi chú nội bộ</h2>
-            <div className="stack-sm">
-              {notes.length === 0 && <p className="small muted">Chưa có ghi chú.</p>}
-              {notes.map((n) => (
-                <div key={n.refId} className="note-box">
-                  <p className="small muted">{`${n.actor?.name ?? ""} · ${timeText(n.at)}`}</p>
-                  <p>{n.note ?? ""}</p>
+        <div className="cols">
+          <div className="stack">
+            <section className="card" aria-label="Sản phẩm">
+              <div className="row-between">
+                <h2>Sản phẩm</h2>
+                <span className="small muted">{`${String(items.length)} dòng · ${String(qtyTotal)} món`}</span>
+              </div>
+              <div className="o-items">
+                <DataTable<OrderItem>
+                  caption="Dòng sản phẩm"
+                  columns={itemColumns(items)}
+                  rows={items}
+                  rowKey={(it) => it.id}
+                />
+              </div>
+            </section>
+            {/* Thanh toán là thẻ riêng (ux-0312 don-chi-tiet.html), không gộp vào cuối thẻ Sản phẩm. */}
+            <section className="card" aria-label="Thanh toán">
+              <h2>Thanh toán</h2>
+              <div className="sum o-pay">
+                <div className="sum-r">
+                  <span>Tạm tính</span>
+                  <span className="money">{formatMoney(o.subtotal)}</span>
                 </div>
-              ))}
+                {(o.lineDiscountTotal ?? 0) !== 0 && (
+                  <div className="sum-r">
+                    <span>Giảm trên dòng</span>
+                    <span className="money">{minus(o.lineDiscountTotal ?? 0)}</span>
+                  </div>
+                )}
+                {(o.orderDiscount ?? 0) !== 0 && (
+                  <div className="sum-r">
+                    <span>Giảm cấp đơn</span>
+                    <span className="money">{minus(o.orderDiscount ?? 0)}</span>
+                  </div>
+                )}
+                {o.couponCode !== undefined && o.couponCode !== "" && (
+                  <div className="sum-r">
+                    <span className="o-pay-l">
+                      <span>Mã giảm giá</span>
+                      <span className="small muted num">{o.couponCode}</span>
+                    </span>
+                    <span className="money">{minus(o.couponDiscount ?? 0)}</span>
+                  </div>
+                )}
+                <div className="sum-r">
+                  <span>Phí ship báo khách</span>
+                  <span className="money">{formatMoney(o.shippingFee)}</span>
+                </div>
+                <div className="sum-r is-total">
+                  <span>Tổng</span>
+                  <span className="money">{formatMoney(o.grandTotal)}</span>
+                </div>
+                {(o.prepaidTotal ?? 0) !== 0 && (
+                  <div className="sum-r">
+                    <span>Đã trả trước</span>
+                    <span className="money">{formatMoney(o.prepaidTotal ?? 0)}</span>
+                  </div>
+                )}
+                <div className="sum-r">
+                  <span>Thu hộ (COD)</span>
+                  <span className="money">{formatMoney(o.codAmount)}</span>
+                </div>
+              </div>
+              {waitsApproval && settings.data !== undefined && (
+                <p className="small muted" title="Mỗi dòng giữ giá lúc đặt kể cả khi giá sản phẩm đổi sau.">
+                  {`Giảm tay ${bpText(bp)} · vượt mức ${bpText(settings.data.discountApprovalThresholdBp)} của shop (${formatMoney(t.lineDiscountTotal + t.orderDiscount)})`}
+                </p>
+              )}
+            </section>
+
+            {(st === "delivered" || (o.returns ?? []).length > 0) && (
+              <ReturnsCard order={o} returns={returns} error={returnsError} can={can} />
+            )}
+            <OrderShipmentCards order={o} />
+            <section className="card" aria-label="Hoạt động">
+              <div className="row-between">
+                <h2>Hoạt động</h2>
+                <Segmented
+                  label="Lọc hoạt động"
+                  value={feed}
+                  onChange={(v) => {
+                    setFeed(v === "notes" ? "notes" : "all");
+                  }}
+                  options={[
+                    { value: "all", label: "Tất cả" },
+                    { value: "notes", label: `Ghi chú ${String(notes.length)}` },
+                  ]}
+                />
+              </div>
               {can("order.update") && (
-                <>
+                <div className="stack-sm">
                   <TextField
                     label="Thêm ghi chú"
-                    multiline
                     maxLength={2000}
-                    placeholder="Ghi chú cho người trong shop, không gửi hãng vận chuyển"
+                    placeholder="Thêm ghi chú nội bộ (không gửi hãng)…"
                     value={noteText}
                     onChange={setNoteText}
                   />
                   {note.message !== null && <Notice tone="err">{note.message}</Notice>}
-                  <div className="row" style={{ justifyContent: "flex-end" }}>
+                  {noteText.trim() !== "" && (
+                    <div className="row o-end">
+                      <Button
+                        disabled={note.pending}
+                        onClick={() => {
+                          void note.run({ id: o.id, body: noteText.trim() }).then((r) => {
+                            if (!r.ok) return;
+                            setNoteText("");
+                            void qc.invalidateQueries({ queryKey: timelineKey(o.id) });
+                          });
+                        }}
+                      >
+                        Thêm ghi chú
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+              {timeline.isError ? (
+                <Notice tone="err">{errorMessage(timeline.error)}</Notice>
+              ) : (
+                <ul className="tl" aria-label="Lịch sử thao tác">
+                  {(timeline.data?.items ?? [])
+                    .filter((x) => feed === "all" || x.kind === "note")
+                    .map((x) => (
+                      <TimelineRow key={`${x.kind}-${x.refId}`} t={x} />
+                    ))}
+                </ul>
+              )}
+            </section>
+          </div>
+
+          <div className="stack">
+            <section className="card">
+              <div className="row-between">
+                <h2>Khách</h2>
+                {o.customer !== undefined && (
+                  <Button variant="text" size="sm" to={`/khach/${o.customer.rootId}`}>
+                    Hồ sơ
+                  </Button>
+                )}
+              </div>
+              <Stack gap="ms">
+                <Stack gap="xs">
+                  <p className="bold clamp2">{o.customer?.fullName ?? ""}</p>
+                  <div className="o-cus-id">
+                    <span className="small muted num">{o.customer?.code ?? ""}</span>
+                    {/* Có số đơn của khách thì chỉ còn nhãn "Hay hoàn"/"Có hoàn"; số nhận/hoàn ở hàng ba số bên dưới. */}
+                    <DeliveryStatsBadge customerId={o.customerId} chipOnly={stats !== undefined} />
+                  </div>
+                </Stack>
+                {stats !== undefined && (
+                  <>
+                    {/* Một hàng ba số nhỏ (ux-0312 don-chi-tiet.html `.mini`): Đơn · Hoàn · Tỷ lệ hoàn. */}
+                    <div className="o-mini">
+                      <div>
+                        <span className="label">Đơn</span>
+                        <b className="num">{stats.orderCount}</b>
+                      </div>
+                      <div>
+                        <span className="label">Hoàn</span>
+                        <b className="num">{stats.returnedCount}</b>
+                      </div>
+                      <div>
+                        <span className="label">Tỷ lệ hoàn</span>
+                        <b className="num">{bpText(stats.returnRateBp)}</b>
+                      </div>
+                    </div>
+                    <p className="small muted">
+                      Đã chi <span className="money">{formatMoney(stats.totalSpent)}</span>
+                      {stats.lastOrderAt === undefined
+                        ? ""
+                        : ` · mua gần nhất ${shortTime(stats.lastOrderAt).split(" ")[1] ?? ""}`}
+                    </p>
+                  </>
+                )}
+              </Stack>
+            </section>
+            <section className="card" aria-label="Giao tới">
+              <div className="row-between">
+                <h2>Giao tới</h2>
+                {canEdit && (
+                  <Button
+                    variant="text"
+                    size="sm"
+                    onClick={() => {
+                      setDialog("edit");
+                    }}
+                  >
+                    Sửa
+                  </Button>
+                )}
+              </div>
+              <Stack gap="ms">
+                {a === undefined ? (
+                  <p className="small muted">Chưa có địa chỉ giao.</p>
+                ) : (
+                  <Stack gap="xs">
+                    <p>
+                      <b>{a.name}</b> · <span className="num">{displayPhone(a.phone)}</span>
+                    </p>
+                    <p className="small">{where}</p>
+                  </Stack>
+                )}
+                {o.carrierNote !== undefined && o.carrierNote !== "" && (
+                  <Stack gap="xs">
+                    <p className="label">Ghi chú cho hãng</p>
+                    <p className="small">{o.carrierNote}</p>
+                  </Stack>
+                )}
+              </Stack>
+            </section>
+            <ShippingPanel
+              order={o}
+              {...(canEdit
+                ? {
+                    onEdit: () => {
+                      setDialog("edit");
+                    },
+                  }
+                : {})}
+            />
+            {can("cash.payments.record") && <PaymentsBox order={o} />}
+            {can("cash.cod.read") && <OrderRefundsCard order={o} />}
+            <section className="card" aria-label="Phụ trách, nguồn">
+              <h2>Phụ trách, nguồn</h2>
+              <div className="stack-sm">
+                <div className="row-between">
+                  <p>
+                    <span className="small muted">Phụ trách </span>
+                    <b>{o.careBy?.name ?? "Chưa giao ai"}</b>
+                  </p>
+                  {canCare && changing !== "care" && (
                     <Button
-                      disabled={noteText.trim() === "" || note.pending}
+                      variant="text"
+                      size="sm"
+                      aria-label="Đổi người phụ trách"
+                      disabled={act.pending}
                       onClick={() => {
-                        void note.run({ id: o.id, body: noteText.trim() }).then((r) => {
-                          if (!r.ok) return;
-                          setNoteText("");
-                          void qc.invalidateQueries({ queryKey: timelineKey(o.id) });
-                        });
+                        setChanging("care");
                       }}
                     >
-                      Thêm ghi chú
+                      Đổi
                     </Button>
-                  </div>
-                </>
-              )}
-            </div>
-          </section>
-        </div>
-
-        <div className="stack">
-          <section className="card">
-            <div className="row-between">
-              <h2>Khách</h2>
-              {o.customer !== undefined && (
-                <Button variant="text" size="sm" to={`/khach/${o.customer.rootId}`}>
-                  Hồ sơ
-                </Button>
-              )}
-            </div>
-            <p className="bold clamp2">{o.customer?.fullName ?? ""}</p>
-            <p className="small muted">{o.customer?.code ?? ""}</p>
-            <DeliveryStatsBadge customerId={o.customerId} />
-            {stats !== undefined && (
-              <>
-                <div className="kpis kh-kpis">
-                  <div className="kpi">
-                    <p className="small muted">Đơn</p>
-                    <p className="v">{stats.orderCount}</p>
-                    <p className="xs muted">{`${String(stats.deliveredCount)} thành công · ${String(stats.returnedCount)} hoàn`}</p>
-                  </div>
-                  <div className="kpi">
-                    <p className="small muted">Tỷ lệ hoàn</p>
-                    <p className="v">{bpText(stats.returnRateBp)}</p>
-                    <p className="xs muted">trên đơn đã kết thúc</p>
-                  </div>
+                  )}
                 </div>
-                <p className="small" style={{ marginTop: 8 }}>
-                  Đã chi <span className="money">{formatMoney(stats.totalSpent)}</span>
-                  {stats.lastOrderAt === undefined
-                    ? ""
-                    : ` · mua gần nhất ${shortTime(stats.lastOrderAt).split(" ")[1] ?? ""}`}
-                </p>
-              </>
-            )}
-          </section>
-          <section className="card">
-            <h2>Giao tới</h2>
-            {a === undefined ? (
-              <p className="small muted">Chưa có địa chỉ giao.</p>
-            ) : (
-              <>
-                <p>
-                  <b>{a.name}</b> · <span className="num">{displayPhone(a.phone)}</span>
-                </p>
-                <p className="small">{where}</p>
-              </>
-            )}
-            {o.carrierNote !== undefined && o.carrierNote !== "" && (
-              <>
-                <p className="label" style={{ marginTop: 12 }}>
-                  Ghi chú cho hãng
-                </p>
-                <p className="small">{o.carrierNote}</p>
-              </>
-            )}
-          </section>
-          <ShippingPanel
-            order={o}
-            {...(canEdit
-              ? {
-                  onEdit: () => {
-                    setDialog("edit");
-                  },
-                }
-              : {})}
-          />
-          {can("cash.payments.record") && <PaymentsBox order={o} />}
-          {can("cash.cod.read") && <OrderRefundsCard order={o} />}
-          <section className="card">
-            <h2>Phụ trách, nguồn</h2>
-            <div className="stack-sm">
-              <Select
-                label="Người phụ trách"
-                disabled={!canCare || act.pending}
-                value={o.careBy?.id ?? ""}
-                placeholder={o.careBy === undefined ? "Chưa giao ai" : undefined}
-                onChange={(v) => {
-                  if (v !== "") void run({ kind: "update", id: o.id, req: { version, careBy: v } });
-                }}
-                options={careOptions.map((u) => ({ value: u.id, label: u.name }))}
-              />
-              <Select
-                label="Nguồn đơn"
-                disabled={!canSource || act.pending}
-                value={o.trafficSourceId ?? ""}
-                placeholder={o.trafficSourceId === undefined ? "Chưa có" : undefined}
-                onChange={(v) => {
-                  if (v !== "") void run({ kind: "update", id: o.id, req: { version, trafficSourceId: v } });
-                }}
-                options={sourceOptions.map((x) => ({ value: x.id, label: x.name }))}
-              />
-              {!canStaff && canCare && (
-                <p className="hint">Chỉ người quản lý nhân viên thấy đủ danh sách; bạn có thể nhận đơn về mình.</p>
-              )}
-            </div>
-          </section>
+                {changing === "care" && (
+                  <Select
+                    label="Người phụ trách"
+                    disabled={!canCare || act.pending}
+                    value={o.careBy?.id ?? ""}
+                    placeholder={o.careBy === undefined ? "Chưa giao ai" : undefined}
+                    onChange={(v) => {
+                      setChanging(null);
+                      if (v !== "") void run({ kind: "update", id: o.id, req: { version, careBy: v } });
+                    }}
+                    options={careOptions.map((u) => ({ value: u.id, label: u.name }))}
+                  />
+                )}
+                <div className="row-between">
+                  <p>
+                    <span className="small muted">Nguồn </span>
+                    <b>{o.trafficSourceId === undefined ? "Chưa có" : sources.nameOf(o.trafficSourceId)}</b>
+                  </p>
+                  {canSource && changing !== "source" && (
+                    <Button
+                      variant="text"
+                      size="sm"
+                      aria-label="Đổi nguồn đơn"
+                      disabled={act.pending}
+                      onClick={() => {
+                        setChanging("source");
+                      }}
+                    >
+                      Đổi
+                    </Button>
+                  )}
+                </div>
+                {changing === "source" && (
+                  <Select
+                    label="Nguồn đơn"
+                    disabled={!canSource || act.pending}
+                    value={o.trafficSourceId ?? ""}
+                    placeholder={o.trafficSourceId === undefined ? "Chưa có" : undefined}
+                    onChange={(v) => {
+                      setChanging(null);
+                      if (v !== "") void run({ kind: "update", id: o.id, req: { version, trafficSourceId: v } });
+                    }}
+                    options={sourceOptions.map((x) => ({ value: x.id, label: x.name }))}
+                  />
+                )}
+                {!canStaff && canCare && (
+                  <p className="hint">Chỉ người quản lý nhân viên thấy đủ danh sách; bạn có thể nhận đơn về mình.</p>
+                )}
+              </div>
+            </section>
+          </div>
         </div>
-      </div>
+      </Stack>
 
       {dialog === "edit" && (
         <EditOrderDialog

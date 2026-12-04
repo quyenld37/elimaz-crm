@@ -13,7 +13,7 @@
   background: var(--paper);
   color: var(--ink);
   font:
-    600 12px/20px ui-monospace,
+    500 12px/20px ui-monospace,
     Menlo,
     monospace;
   white-space: nowrap;
@@ -25,8 +25,16 @@
   align-items: center;
   font-size: 13px;
 }
+/* Hàng phím tắt ở đầu trang: chỉ laptop (điện thoại không có phím F2, F3). */
+.ld-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
 @media (max-width: 999px) {
-  .keys-desk {
+  .keys-desk,
+  .ld-keys {
     display: none;
   }
 }
@@ -35,7 +43,13 @@
 .ld .combo {
   position: relative;
   display: grid;
-  gap: 0;
+  gap: var(--space-xs);
+}
+/* Chữ cạnh ảnh đại diện của khách đã chọn: các dòng cách 4px. */
+.ld-pick-txt {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
 }
 .sugg {
   border: 1px solid var(--rule);
@@ -75,7 +89,7 @@
 .ld mark {
   background: var(--soft);
   color: var(--title);
-  font-weight: 700;
+  font-weight: 600;
   padding: 0 1px;
 }
 .sugg-new {
@@ -84,7 +98,7 @@
   gap: 8px;
   padding: 8px 12px;
   min-height: var(--tap);
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
 }
 .sugg-new[aria-selected="true"] {
@@ -110,7 +124,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-weight: 700;
+  font-weight: 600;
   flex: none;
 }
 
@@ -159,7 +173,7 @@
 }
 .sp .nm {
   color: var(--name);
-  font-weight: 600;
+  font-weight: 500;
 }
 .ld .avail {
   font-size: 12px;
@@ -167,7 +181,7 @@
 }
 .ld .avail.is-low {
   color: var(--buy);
-  font-weight: 600;
+  font-weight: 500;
 }
 .stepper {
   display: inline-flex;
@@ -220,7 +234,7 @@
 }
 .sum-r.is-total > span:first-child {
   color: var(--title);
-  font-weight: 700;
+  font-weight: 600;
 }
 .sum-r .input {
   width: 150px;
@@ -264,4 +278,33 @@ fieldset.lock {
 }
 fieldset.lock:disabled .card {
   opacity: 0.6;
+}
+
+/* Ô mã giảm giá trong khối tiền: nhãn thẳng hàng chữ trong ô, ô và báo lỗi canh phải. */
+.sum-r.ld-coupon {
+  align-items: flex-start;
+}
+.ld-coupon > label {
+  padding-top: var(--space-sm);
+}
+.ld-coupon-f {
+  justify-items: end;
+}
+
+/* Ô "Số nhà, đường" rộng hết hàng (Stack giữ nhãn đứng một mình theo bề ngang chữ, ô nhập trong nhãn bị hẹp). */
+.ld .ui-stack > label.field {
+  justify-self: stretch;
+}
+/* Thanh lưu trên điện thoại: "…" (Lưu nháp, Lưu (mới)) không giãn, nút chính chiếm phần còn lại. */
+@media (max-width: 759px) {
+  .ui-sb .ui-menu-root {
+    flex: none;
+  }
+  .ui-sb:has(.ui-menu-root) .ui-sb-note {
+    flex-basis: 100%;
+  }
+  .ui-sb .ui-menu-root .ui-btn {
+    flex: none;
+    width: 44px;
+  }
 }

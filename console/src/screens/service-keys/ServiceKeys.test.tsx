@@ -2,9 +2,10 @@
 // Màn Khóa dịch vụ (Task 208, M5-25; mockup docs/mockups/m5/service-keys.html trạng thái A–D; HV13). Kế hoạch Step 1:
 // tạo khóa → hộp hiện khóa; gửi lại cùng khóa chống trùng nhận 409 already_processed → hộp báo không hiện lại được;
 // khóa không bao giờ vào localStorage, sessionStorage hay log của trình duyệt; thu hồi cần xác nhận; 409 → tải lại.
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reply } from "../../app/screenTestkit";
+import { DialogHost } from "../../ui";
 import { K2, K3, LONG_NAME, SECRET, installFake, renderAt, stubDialog, type Fake } from "./serviceKeysTestkit";
 
 let fake: Fake;
@@ -25,6 +26,11 @@ const rowOf = (name: string) => {
   const tr = screen.getByText(name).closest("tr");
   if (tr === null) throw new Error(`không có dòng ${name}`);
   return tr;
+};
+/** Mở menu ⋯ của dòng rồi chọn "Thu hồi khóa…" (W18). */
+const openRevoke = (name: string) => {
+  fireEvent.click(within(rowOf(name)).getByRole("button", { name: `Thao tác với khóa ${name}` }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Thu hồi khóa…" }));
 };
 const dialog = (name: string) => screen.findByRole("dialog", { name });
 
@@ -47,7 +53,8 @@ describe("danh sách (trạng thái A)", () => {
     expect(main.textContent).toContain("08:14 · 21/11");
     expect(main.textContent).toContain("Tạo 14/11/2026");
     expect(within(main).getByText("Đang dùng")).toBeTruthy();
-    expect(within(main).getByRole("button", { name: "Thu hồi" })).toBeTruthy();
+    expect(within(main).queryByRole("button", { name: "Thu hồi" })).toBeNull();
+    expect(within(main).getByRole("button", { name: "Thao tác với khóa Website ELIMAZ — bản chính" })).toBeTruthy();
     expect(rowOf("Website ELIMAZ — bản thử (staging)").textContent).toContain("13.140.64.56/32");
     const long = rowOf(LONG_NAME);
     expect(long.textContent).toContain("Đọc danh mục");
@@ -197,7 +204,7 @@ describe("tạo khóa (trạng thái B, C)", () => {
       {},
       { timeout: 3000 },
     );
-    expect(box.closest(".box")?.textContent).toContain(
+    expect(box.closest(".ui-notice")?.textContent).toContain(
       'thu hồi khóa "Website ELIMAZ — bản chính" trong danh sách rồi tạo khóa mới',
     );
     expect(fake.writes).toHaveLength(2);
@@ -240,7 +247,7 @@ describe("thu hồi (trạng thái D)", () => {
   it("cần xác nhận; Đóng thì không gửi; xác nhận gửi version đã đọc, tải lại danh sách", async () => {
     renderAt();
     await table();
-    fireEvent.click(within(rowOf("Website ELIMAZ — bản thử (staging)")).getByRole("button", { name: "Thu hồi" }));
+    openRevoke("Website ELIMAZ — bản thử (staging)");
     let d = await dialog("Thu hồi khóa này?");
     expect(d.textContent).toContain("ek_aaaabbbb0002_…");
     expect(d.textContent).toContain("Không mở lại được");
@@ -249,7 +256,7 @@ describe("thu hồi (trạng thái D)", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
     expect(fake.writes).toHaveLength(0);
-    fireEvent.click(within(rowOf("Website ELIMAZ — bản thử (staging)")).getByRole("button", { name: "Thu hồi" }));
+    openRevoke("Website ELIMAZ — bản thử (staging)");
     d = await dialog("Thu hồi khóa này?");
     fireEvent.click(within(d).getByRole("button", { name: "Thu hồi khóa" }));
     await waitFor(() => {
@@ -259,18 +266,72 @@ describe("thu hồi (trạng thái D)", () => {
     expect(await screen.findByText("Đã thu hồi 24/11")).toBeTruthy();
   });
 
-  it("409 version_conflict → hộp khóa vừa được người khác đổi, tải lại danh sách", async () => {
+  it("409 version_conflict → hộp useConflict (W13), Tải bản mới rồi sửa lại nạp lại danh sách", async () => {
     fake.replies.push({ status: 409, body: { error: "version_conflict", request_id: "t" } });
+    render(<DialogHost />);
     renderAt();
     await table();
     const before = fake.listCalls;
-    fireEvent.click(within(rowOf(LONG_NAME)).getByRole("button", { name: "Thu hồi" }));
+    openRevoke(LONG_NAME);
     const d = await dialog("Thu hồi khóa này?");
     fireEvent.click(within(d).getByRole("button", { name: "Thu hồi khóa" }));
-    expect(await screen.findByText("Khóa vừa được người khác đổi.")).toBeTruthy();
+    const c = await screen.findByRole("alertdialog", { name: "Có người vừa sửa khóa này" });
+    fireEvent.click(within(c).getByRole("button", { name: "Tải bản mới rồi sửa lại" }));
     await waitFor(() => {
       expect(fake.listCalls).toBeGreaterThan(before);
     });
     expect(fake.writes[0]?.path).toBe(`/api/v1/identity/service-keys/${K3}/revoke`);
+  });
+});
+
+describe("khóa hiện một lần (W13, mockup mục 9)", () => {
+  async function created() {
+    render(<DialogHost />);
+    const d = await openCreate();
+    fireEvent.change(within(d).getByRole("textbox", { name: "Tên khóa" }), { target: { value: "Khóa mới" } });
+    fireEvent.click(within(d).getByRole("button", { name: "Tạo khóa" }));
+    return dialog('Đã tạo khóa "Khóa mới"');
+  }
+
+  it("không có ✕; Esc hỏi lại: ở lại thì giữ hộp, đóng thì mất khóa", async () => {
+    const once = await created();
+    expect(within(once).queryByRole("button", { name: "Đóng" })).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    const ask = await screen.findByRole("alertdialog", { name: "Bạn đã chép khóa chưa?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Ở lại chép khóa" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+    expect(screen.getByRole("dialog", { name: 'Đã tạo khóa "Khóa mới"' })).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    const ask2 = await screen.findByRole("alertdialog", { name: "Bạn đã chép khóa chưa?" });
+    fireEvent.click(within(ask2).getByRole("button", { name: "Đóng, không xem lại được" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(document.body.innerHTML).not.toContain(SECRET);
+  });
+
+  it("bấm nền cũng hỏi lại; chép lỗi → câu hướng dẫn chép tay", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: () => Promise.reject(new Error("no")) },
+      configurable: true,
+    });
+    const once = await created();
+    fireEvent.click(within(once).getByRole("button", { name: "Chép" }));
+    expect(await within(once).findByText(/Chưa chép được\. Bấm vào ô khóa/)).toBeTruthy();
+    const scrim = once.parentElement;
+    if (scrim === null) throw new Error("không có nền");
+    fireEvent.mouseDown(scrim);
+    expect(await screen.findByRole("alertdialog", { name: "Bạn đã chép khóa chưa?" })).toBeTruthy();
+  });
+});
+
+describe("đường dẫn (W17)", () => {
+  it("ghi 'Cài đặt / Khóa dịch vụ'", async () => {
+    renderAt();
+    await table();
+    const crumb = screen.getByRole("navigation", { name: "Đường dẫn" });
+    expect(crumb.textContent).toBe("Cài đặtKhóa dịch vụ");
   });
 });

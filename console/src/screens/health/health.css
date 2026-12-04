@@ -1,57 +1,121 @@
-/* Màn Sức khỏe hệ thống (Task 53). Lớp chép từ docs/mockups/m1/m1.css (kpis, kpi, dot, ok-text) và khối <style> của
-   docs/mockups/m1/suc-khoe.html (st-l, alerts). Chữ trạng thái viết hoa bằng CSS như mockup ("ĐANG CHẠY", "GẤP");
-   nội dung vẫn là câu thường cho trình đọc màn hình. */
-.kpis {
-  display: grid;
-  gap: var(--space-md);
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+/* Màn Sức khỏe hệ thống (Task 53; ux-0312, DESIGN.md mục Lưới). Ô tóm tắt: lưới số cột chia hết (data-cols, tính ở
+   healthRules.tileCols), ô cao bằng nhau, chữ trạng thái là StatusChip (không viết hoa toàn bộ). Điện thoại 2 cột;
+   số ô lẻ thì ô cuối trải hết hàng, không nằm lẻ nửa hàng. */
+.hk-tiles {
+  /* Hàng cuối thiếu ô thì các ô còn lại giãn ra lấp đủ hàng (không ô nằm lẻ, không lỗ trống): flex xuống dòng, mỗi ô
+     rộng tối thiểu 1/--hk-cols hàng. */
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-ms);
 }
-.kpi {
+.hk-tiles > * {
+  flex: 1 1 calc((100% - (var(--hk-cols, 4) - 1) * var(--space-ms)) / var(--hk-cols, 4));
+}
+.hk-tiles[data-cols="1"] {
+  --hk-cols: 1;
+}
+.hk-tiles[data-cols="2"] {
+  --hk-cols: 2;
+}
+.hk-tiles[data-cols="3"] {
+  --hk-cols: 3;
+}
+.hk-tiles[data-cols="4"] {
+  --hk-cols: 4;
+}
+.hk-tiles[data-cols="5"] {
+  --hk-cols: 5;
+}
+@media (max-width: 759px) {
+  .hk-tiles,
+  .hk-tiles[data-cols] {
+    --hk-cols: 2;
+  }
+  .hk-tiles[data-cols="1"],
+  .hk-tiles.hk-tiles-one[data-cols] {
+    --hk-cols: 1;
+  }
+}
+.hk-tile {
+  display: grid;
+  align-content: start;
+  gap: var(--space-xs);
+  min-width: 0;
+  padding: var(--space-md);
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
-  padding: var(--space-md);
-  min-width: 0;
+  background: var(--paper);
+  color: inherit;
+  text-decoration: none;
 }
-.kpi .v {
-  font-size: 26px;
-  font-family: var(--font-display);
-  font-weight: 700;
+.hk-tile.is-bad {
+  border-color: var(--buy);
+}
+/* Cần chú ý (không chắc đã gửi): vàng, không đỏ. */
+.hk-tile.is-warn {
+  border-color: var(--warn);
+}
+.hk-tile.is-warn .hk-v {
+  color: var(--warn-text);
+}
+.hk-link.is-warn:hover,
+.hk-link.is-warn:focus-visible {
+  border-color: var(--warn-text);
+}
+.hk-l {
+  font-size: 13px;
+  color: var(--label);
+  overflow-wrap: anywhere;
+}
+.hk-tile.is-bad .hk-l {
+  color: var(--danger-text);
+}
+.hk-v {
+  font: 700 24px/1.15 var(--font-display);
   color: var(--title);
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
 }
-.kpi.is-bad {
-  border-color: var(--buy);
-  background: var(--soft-sale);
+.hk-tile.is-bad .hk-v {
+  color: var(--danger-text);
 }
-.kpi.is-bad .v {
-  color: var(--buy);
+.hk-st {
+  display: flex;
 }
-.kpi .st-l {
+.hk-link:hover,
+.hk-link:focus-visible {
+  border-color: var(--title);
+}
+.hk-link.is-bad:hover,
+.hk-link.is-bad:focus-visible {
+  border-color: var(--danger-text);
+}
+
+/* Hai thẻ cuối: lỗi nhiều nhất | cảnh báo đã gửi, cao bằng nhau; dưới 1000px xếp dọc. */
+.hk-cards {
+  display: grid;
+  gap: var(--space-lg);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+@media (max-width: 999px) {
+  .hk-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.hk-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-ms);
+}
+.hk-card-h {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-weight: 700;
-  font-size: 13px;
-  margin-top: 4px;
-  text-transform: uppercase;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-height: var(--field);
 }
-.dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--edge);
-  flex: none;
-}
-.dot-ok {
-  background: var(--success);
-}
-.dot-err {
-  background: var(--buy);
-}
-.ok-text {
-  color: var(--success);
+.hk-card-h h2 {
+  margin: 0;
 }
 .alerts {
   list-style: none;
@@ -59,15 +123,12 @@
   padding: 0;
 }
 .alerts .row-between {
-  padding: 10px 0;
+  padding: var(--space-ms) 0;
   border-top: 1px solid var(--rule);
   flex-wrap: nowrap;
 }
 .alerts .row-between > :last-child {
   flex: none;
-}
-.alerts .chip-err {
-  text-transform: uppercase;
 }
 .alerts .wrap {
   overflow-wrap: anywhere;

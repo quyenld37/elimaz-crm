@@ -1,7 +1,7 @@
 // Thanh tab và bộ lọc dùng chung của màn Tồn và xuất nhập tồn (Task 241, M6-18; mockup ton-kho.html: .tabs, .rep-f).
 import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { Notice } from "../../ui";
+import { Notice, SELECT_SEARCH_OVER, Segmented, Select, TextField } from "../../ui";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { useReportWarehouses } from "./inventoryData";
 import { useReportAccess } from "./reportAccess";
@@ -10,37 +10,22 @@ export const TAB_STOCK = "ton";
 export const TAB_MOVEMENTS = "xuat-nhap-ton";
 export const MAX_SKU = 64;
 
+/** B6: Tồn / Xuất nhập tồn là nút chọn hai lựa chọn, đầu hàng bộ lọc (không còn hàng thẻ thứ hai). */
 export function InventoryTabs({ tab }: { tab: typeof TAB_STOCK | typeof TAB_MOVEMENTS }) {
   const [, setSp] = useSearchParams();
-  const go = (t: string) => {
-    if (t === tab) return;
-    setSp(t === TAB_STOCK ? {} : { tab: t });
-  };
   return (
-    <div className="tabs" role="tablist">
-      <button
-        type="button"
-        className="tab"
-        role="tab"
-        aria-selected={tab === TAB_STOCK}
-        onClick={() => {
-          go(TAB_STOCK);
-        }}
-      >
-        Tồn
-      </button>
-      <button
-        type="button"
-        className="tab"
-        role="tab"
-        aria-selected={tab === TAB_MOVEMENTS}
-        onClick={() => {
-          go(TAB_MOVEMENTS);
-        }}
-      >
-        Xuất nhập tồn
-      </button>
-    </div>
+    <Segmented
+      label="Báo cáo tồn"
+      value={tab}
+      onChange={(t) => {
+        if (t === tab) return;
+        setSp(t === TAB_STOCK ? {} : { tab: t });
+      }}
+      options={[
+        { value: TAB_STOCK, label: "Tồn" },
+        { value: TAB_MOVEMENTS, label: "Xuất nhập tồn" },
+      ]}
+    />
   );
 }
 
@@ -78,44 +63,42 @@ export function useSkuFilter(): SkuFilter {
 /** Ô "Mã SKU bắt đầu bằng" (bộ lọc của báo cáo tồn và hộp xuất danh sách sản phẩm). */
 export function SkuInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <label className="field">
-      <span>Mã SKU bắt đầu bằng</span>
-      <input
-        className="input"
-        placeholder="VD: AO-A"
-        maxLength={MAX_SKU}
-        value={value}
-        onChange={(e) => {
-          onChange(e.target.value);
-        }}
-      />
-    </label>
+    <TextField
+      label="Mã SKU bắt đầu bằng"
+      placeholder="VD: AO-A"
+      maxLength={MAX_SKU}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 
-export function InventoryFilters({ filter, children }: { filter: SkuFilter; children?: React.ReactNode }) {
+export function InventoryFilters({
+  tab,
+  filter,
+  children,
+}: {
+  tab: typeof TAB_STOCK | typeof TAB_MOVEMENTS;
+  filter: SkuFilter;
+  children?: React.ReactNode;
+}) {
   const warehouses = useReportWarehouses();
+  const options = [
+    { value: "", label: "Mọi kho" },
+    ...(warehouses.data ?? []).map((w) => ({ value: w.id, label: w.name })),
+  ];
   return (
     <div className="rep-f">
+      <InventoryTabs tab={tab} />
       {children}
-      <label className="field">
-        <span>Kho</span>
-        <span className="select-wrap">
-          <select
-            value={filter.warehouseId}
-            onChange={(e) => {
-              filter.setWarehouseId(e.target.value);
-            }}
-          >
-            <option value="">Mọi kho</option>
-            {(warehouses.data ?? []).map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name}
-              </option>
-            ))}
-          </select>
-        </span>
-      </label>
+      <Select
+        label="Kho"
+        value={filter.warehouseId}
+        options={options}
+        // Trên 7 kho ô thành ô có tìm: cần chữ gợi ý (dưới đó là ô chọn thường, đã có dòng "Mọi kho").
+        {...(options.length > SELECT_SEARCH_OVER ? { placeholder: "Mọi kho, hoặc gõ tên kho" } : {})}
+        onChange={filter.setWarehouseId}
+      />
       <SkuInput value={filter.text} onChange={filter.setText} />
     </div>
   );

@@ -10,10 +10,13 @@ import {
   Button,
   RemovableChip,
   SaveBar,
+  Segmented,
+  Stack,
   StatusChip,
   Steps,
   Tabs,
   toast,
+  useLongPress,
   type DataColumn,
 } from "../../ui";
 
@@ -50,6 +53,26 @@ const COLS: DataColumn<Model>[] = [
   },
 ];
 
+/** Thẻ đơn kiểu điện thoại (D5): giữ lâu để chọn, chạm để mở. */
+function LongPressCard() {
+  const bind = useLongPress();
+  return (
+    <div
+      className="ui-gallery-card"
+      role="button"
+      tabIndex={0}
+      onClick={() => {
+        toast("Mở đơn DH1024");
+      }}
+      {...bind(() => {
+        toast("Đã chọn đơn DH1024 (nhấn lâu)");
+      })}
+    >
+      Thẻ đơn DH1024 — giữ lâu trên điện thoại để chọn
+    </div>
+  );
+}
+
 export function GalleryTables() {
   const [sel, setSel] = useState<ReadonlySet<string>>(new Set(["m1", "m2"]));
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" }>({ key: "price", dir: "desc" });
@@ -60,11 +83,12 @@ export function GalleryTables() {
     { key: "debt", label: "Có công nợ" },
     { key: "st", label: "Đang dùng" },
   ]);
+  const [range, setRange] = useState("7d");
   const [dirty, setDirty] = useState(true);
   const [saved, setSaved] = useState<Date | undefined>(undefined);
   return (
     <>
-      <section aria-labelledby="g-bang">
+      <section aria-labelledby="g-bang" className="ui-gallery-bulk">
         <h2 id="g-bang">4. Bảng</h2>
         <BulkBar
           count={sel.size}
@@ -82,6 +106,12 @@ export function GalleryTables() {
                 toast("Xuất Excel");
               },
             },
+            {
+              label: "In nhãn",
+              onClick: () => {
+                toast("In nhãn");
+              },
+            },
           ]}
           onClear={() => {
             setSel(new Set());
@@ -92,6 +122,10 @@ export function GalleryTables() {
           columns={COLS}
           rows={MODELS}
           rowKey={(m) => m.id}
+          // Bấm cả dòng mở chi tiết (Task 646); điện thoại: giữ lâu một dòng để chọn, đang chọn thì chạm là bật/tắt.
+          onRowClick={(m) => {
+            toast(`Mở ${m.sku}`);
+          }}
           // Trạng thái dòng: m2 đang mở (is-open), m3 mờ vì ngừng bán (is-muted); is-err cho dòng lỗi.
           rowClass={(m) => (m.id === "m2" ? "is-open" : m.id === "m3" ? "is-muted" : undefined)}
           sort={sort}
@@ -126,6 +160,7 @@ export function GalleryTables() {
             },
           }}
         />
+        <LongPressCard />
         <DataTable<Model>
           caption="Đang tải"
           columns={COLS}
@@ -156,7 +191,24 @@ export function GalleryTables() {
       </section>
       <section aria-labelledby="g-khung">
         <h2 id="g-khung">8. Khung trang</h2>
-        <PageHeader title="Nhà cung cấp" crumbs={[{ label: "Kho", to: "/kho" }, { label: "Nhà cung cấp" }]} />
+        <PageHeader
+          title="Nhà cung cấp"
+          status={<StatusChip tone="success">Đang dùng</StatusChip>}
+          meta="Cập nhật 14:22 · 24 nhà cung cấp"
+        />
+        <Stack gap="sm">
+          <p className="small muted">
+            Stack: khoảng cách giữa các khối theo thang xs 4 · sm 8 · ms 12 · md 16 · lg 24.
+          </p>
+          <div className="ui-ph-meta">
+            <StatusChip tone="new">Mới</StatusChip>
+            <StatusChip tone="current">Đang xác nhận</StatusChip>
+            <StatusChip tone="attention">Chờ khách xác nhận</StatusChip>
+            <StatusChip tone="danger">Chờ duyệt giảm giá</StatusChip>
+            <StatusChip tone="success">Đã giao</StatusChip>
+            <StatusChip tone="off">Nháp</StatusChip>
+          </div>
+        </Stack>
         <Tabs
           label="Trạng thái nhà cung cấp"
           tabs={[
@@ -174,6 +226,18 @@ export function GalleryTables() {
             setOpen((v) => !v);
           }}
           panel={<p className="small muted">Khung lọc chi tiết do màn dựng.</p>}
+          extra={
+            <Segmented
+              label="Kỳ"
+              value={range}
+              onChange={setRange}
+              options={[
+                { value: "today", label: "Hôm nay" },
+                { value: "7d", label: "7 ngày" },
+                { value: "month", label: "Tháng này" },
+              ]}
+            />
+          }
           chips={chips}
           onRemoveChip={(k) => {
             setChips((c) => c.filter((x) => x.key !== k));

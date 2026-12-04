@@ -13,6 +13,95 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const discrepancySummary = `-- name: DiscrepancySummary :many
+WITH lines AS (
+    SELECT l.id, l.shipment_id, l.match_status, st.carrier_key::text AS carrier_key
+    FROM cash.cod_statement_lines l
+    JOIN cash.cod_statements st ON st.id = l.statement_id AND st.status = 'confirmed'
+    WHERE l.match_status IN ('duplicate', 'external', 'amount_mismatch')
+      AND (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = st.carrier_account_id) = $1
+      AND (l.match_status <> 'amount_mismatch'
+        OR EXISTS (SELECT 1 FROM cash.cod_open_holdings h WHERE h.shipment_id = l.shipment_id))
+), line_money AS (
+    SELECT DISTINCT ON (ln.shipment_id) ln.carrier_key, h.carrier_holding
+    FROM lines ln
+    JOIN cash.cod_open_holdings h ON h.shipment_id = ln.shipment_id
+    WHERE ln.match_status = 'amount_mismatch'
+    ORDER BY ln.shipment_id, ln.id
+)
+SELECT 'statement_line'::text AS kind, c.carrier_key::text AS carrier_key, c.items::bigint AS items,
+       coalesce(m.short_amount, 0)::bigint AS short_amount, coalesce(m.over_amount, 0)::bigint AS over_amount
+FROM (SELECT carrier_key, count(*) AS items FROM lines GROUP BY carrier_key) c
+LEFT JOIN (SELECT carrier_key,
+                  sum(carrier_holding) FILTER (WHERE carrier_holding > 0) AS short_amount,
+                  -sum(carrier_holding) FILTER (WHERE carrier_holding < 0) AS over_amount
+           FROM line_money GROUP BY carrier_key) m ON m.carrier_key = c.carrier_key
+UNION ALL
+SELECT 'open_remainder', s.carrier_key::text, count(*)::bigint,
+       coalesce(sum(b.carrier_holding) FILTER (WHERE b.carrier_holding > 0), 0)::bigint,
+       coalesce(-sum(b.carrier_holding) FILTER (WHERE b.carrier_holding < 0), 0)::bigint
+FROM cash.cod_open_remainders b
+JOIN fulfillment.shipments_v s ON s.id = b.shipment_id
+WHERE s.seller_id = $1
+  AND EXISTS (SELECT 1
+              FROM cash.cod_transfers t
+              WHERE t.shipment_id = b.shipment_id
+                AND t.kind = 'remitted'
+                AND NOT EXISTS (SELECT 1 FROM cash.cod_transfers r WHERE r.reverses_transfer_id = t.id))
+  AND NOT EXISTS (SELECT 1
+                  FROM cash.cod_statement_lines ml
+                  JOIN cash.cod_statements mst ON mst.id = ml.statement_id AND mst.status = 'confirmed'
+                  WHERE ml.shipment_id = b.shipment_id
+                    AND ml.match_status = 'amount_mismatch')
+GROUP BY s.carrier_key
+UNION ALL
+SELECT 'remitted_then_returned', s.carrier_key::text, count(*)::bigint, 0::bigint, 0::bigint
+FROM cash.reconcile_findings f
+JOIN fulfillment.shipments_v s ON s.id = f.shipment_id
+WHERE f.kind = 'remitted_then_returned'
+  AND s.seller_id = $1
+GROUP BY s.carrier_key
+ORDER BY 1, 2
+`
+
+type DiscrepancySummaryRow struct {
+	Kind        string
+	CarrierKey  string
+	Items       int64
+	ShortAmount int64
+	OverAmount  int64
+}
+
+// Tổng của TOÀN BỘ "Lệch đối soát" theo (loại, hãng), cùng tập mục với ListDiscrepancies (Task 636): số mục, tiền thiếu
+// (số dư hãng giữ > 0 của vận đơn còn mở) và tiền dư (< 0, trị tuyệt đối), mỗi vận đơn tính tiền một lần (dòng
+// amount_mismatch của nhiều bảng kê cùng một vận đơn chỉ tính một lần). Mục không có tiền (trùng, ngoài hệ thống, tiền về
+// rồi hoàn): chỉ số mục. Chỉ mục của người bán @seller_id. Sắp theo loại rồi hãng.
+func (q *Queries) DiscrepancySummary(ctx context.Context, sellerID uuid.UUID) ([]DiscrepancySummaryRow, error) {
+	rows, err := q.db.Query(ctx, discrepancySummary, sellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DiscrepancySummaryRow{}
+	for rows.Next() {
+		var i DiscrepancySummaryRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.CarrierKey,
+			&i.Items,
+			&i.ShortAmount,
+			&i.OverAmount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDiscrepancies = `-- name: ListDiscrepancies :many
 
 SELECT kind, item_id, coalesce(statement_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS statement_id,
@@ -33,9 +122,11 @@ FROM ((SELECT 'statement_line'::text AS kind, l.id AS item_id, l.statement_id::u
         AND (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = st.carrier_account_id) = $1
         AND (l.match_status <> 'amount_mismatch'
           OR EXISTS (SELECT 1 FROM cash.cod_open_holdings h WHERE h.shipment_id = l.shipment_id))
-        AND ($2::uuid IS NULL OR l.id < $2::uuid)
+        AND ($2::text IS NULL OR $2::text = 'statement_line')
+        AND ($3::text IS NULL OR st.carrier_key = $3::text)
+        AND ($4::uuid IS NULL OR l.id < $4::uuid)
       ORDER BY l.id DESC
-      LIMIT $3)
+      LIMIT $5)
       UNION ALL
       (SELECT 'open_remainder', b.shipment_id, NULL, NULL, b.shipment_id, o.id, o.code, s.carrier_key, s.tracking_code,
              s.cod_amount,
@@ -54,9 +145,11 @@ FROM ((SELECT 'statement_line'::text AS kind, l.id AS item_id, l.statement_id::u
                         JOIN cash.cod_statements mst ON mst.id = ml.statement_id AND mst.status = 'confirmed'
                         WHERE ml.shipment_id = b.shipment_id
                           AND ml.match_status = 'amount_mismatch')
-        AND ($2::uuid IS NULL OR b.shipment_id < $2::uuid)
+        AND ($2::text IS NULL OR $2::text = 'open_remainder')
+        AND ($3::text IS NULL OR s.carrier_key = $3::text)
+        AND ($4::uuid IS NULL OR b.shipment_id < $4::uuid)
       ORDER BY b.shipment_id DESC
-      LIMIT $3)
+      LIMIT $5)
       UNION ALL
       (SELECT 'remitted_then_returned', f.id, NULL, NULL, f.shipment_id, o.id, o.code, s.carrier_key, s.tracking_code,
              s.cod_amount, NULL,
@@ -66,17 +159,21 @@ FROM ((SELECT 'statement_line'::text AS kind, l.id AS item_id, l.statement_id::u
       LEFT JOIN ord.orders_v o ON o.id = s.order_id
       WHERE f.kind = 'remitted_then_returned'
         AND s.seller_id = $1
-        AND ($2::uuid IS NULL OR f.id < $2::uuid)
+        AND ($2::text IS NULL OR $2::text = 'remitted_then_returned')
+        AND ($3::text IS NULL OR s.carrier_key = $3::text)
+        AND ($4::uuid IS NULL OR f.id < $4::uuid)
       ORDER BY f.id DESC
-      LIMIT $3)) d
+      LIMIT $5)) d
 ORDER BY item_id DESC
-LIMIT $3
+LIMIT $5
 `
 
 type ListDiscrepanciesParams struct {
-	SellerID uuid.UUID
-	BeforeID pgtype.UUID
-	Lim      int32
+	SellerID   uuid.UUID
+	Kind       pgtype.Text
+	CarrierKey pgtype.Text
+	BeforeID   pgtype.UUID
+	Lim        int32
 }
 
 type ListDiscrepanciesRow struct {
@@ -106,9 +203,17 @@ type ListDiscrepanciesRow struct {
 // số dư): mọi kế hoạch đều không duyệt vận đơn hãng giữ tiền mà chưa trả lần nào.
 // Chỉ mục của người bán @seller_id (ADR-29): dòng bảng kê theo tài khoản hãng của bảng kê (cả dòng ngoài hệ thống, không
 // vận đơn; câu con theo khóa chính), mục khác theo người bán của vận đơn.
+// Lọc (Task 636): @kind (một trong ba loại) và @carrier_key (hãng của bảng kê hay của vận đơn) nằm TRONG từng nhánh,
+// trước LIMIT của nhánh, để trang đủ mục và con trỏ đúng; NULL = không lọc.
 // Cột không có ở một loại mục: mã rỗng (uuid toàn 0), số 0, chuỗi rỗng (bên đọc bỏ qua).
 func (q *Queries) ListDiscrepancies(ctx context.Context, arg ListDiscrepanciesParams) ([]ListDiscrepanciesRow, error) {
-	rows, err := q.db.Query(ctx, listDiscrepancies, arg.SellerID, arg.BeforeID, arg.Lim)
+	rows, err := q.db.Query(ctx, listDiscrepancies,
+		arg.SellerID,
+		arg.Kind,
+		arg.CarrierKey,
+		arg.BeforeID,
+		arg.Lim,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -151,16 +256,18 @@ WHERE b.carrier_holding > 0
   AND s.seller_id = $1
   AND s.status = 'delivered'
   AND s.delivered_at < $2::timestamptz
-  AND ($3::uuid IS NULL OR b.shipment_id > $3::uuid)
+  AND ($3::text IS NULL OR s.carrier_key = $3::text)
+  AND ($4::uuid IS NULL OR b.shipment_id > $4::uuid)
 ORDER BY b.shipment_id
-LIMIT $4
+LIMIT $5
 `
 
 type ListOverdueParams struct {
-	SellerID uuid.UUID
-	Cutoff   time.Time
-	AfterID  pgtype.UUID
-	Lim      int32
+	SellerID   uuid.UUID
+	Cutoff     time.Time
+	CarrierKey pgtype.Text
+	AfterID    pgtype.UUID
+	Lim        int32
 }
 
 type ListOverdueRow struct {
@@ -180,6 +287,7 @@ func (q *Queries) ListOverdue(ctx context.Context, arg ListOverdueParams) ([]Lis
 	rows, err := q.db.Query(ctx, listOverdue,
 		arg.SellerID,
 		arg.Cutoff,
+		arg.CarrierKey,
 		arg.AfterID,
 		arg.Lim,
 	)
@@ -199,6 +307,52 @@ func (q *Queries) ListOverdue(ctx context.Context, arg ListOverdueParams) ([]Lis
 			&i.DeliveredAt,
 			&i.CarrierHolding,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const overdueSummary = `-- name: OverdueSummary :many
+SELECT s.carrier_key::text AS carrier_key, count(*)::bigint AS shipments,
+       coalesce(sum(b.carrier_holding), 0)::bigint AS carrier_holding
+FROM cash.cod_open_holdings b
+JOIN fulfillment.shipments_v s ON s.id = b.shipment_id
+JOIN ord.orders_v o ON o.id = s.order_id
+WHERE b.carrier_holding > 0
+  AND s.seller_id = $1
+  AND s.status = 'delivered'
+  AND s.delivered_at < $2::timestamptz
+GROUP BY s.carrier_key
+ORDER BY s.carrier_key
+`
+
+type OverdueSummaryParams struct {
+	SellerID uuid.UUID
+	Cutoff   time.Time
+}
+
+type OverdueSummaryRow struct {
+	CarrierKey     string
+	Shipments      int64
+	CarrierHolding int64
+}
+
+// Tổng tiền hãng đang giữ theo hãng của mọi vận đơn quá hạn (cùng tập với ListOverdue, không phân trang; Task 636).
+func (q *Queries) OverdueSummary(ctx context.Context, arg OverdueSummaryParams) ([]OverdueSummaryRow, error) {
+	rows, err := q.db.Query(ctx, overdueSummary, arg.SellerID, arg.Cutoff)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OverdueSummaryRow{}
+	for rows.Next() {
+		var i OverdueSummaryRow
+		if err := rows.Scan(&i.CarrierKey, &i.Shipments, &i.CarrierHolding); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

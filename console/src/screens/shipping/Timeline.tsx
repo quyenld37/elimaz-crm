@@ -107,7 +107,7 @@ export function ShipmentHistory({ order: o }: { order: Order }) {
       {q.isError ? (
         <div className="box box-err small">Chưa đọc được các vận đơn của đơn. Tải lại trang.</div>
       ) : (
-        <ul className="tl" style={{ marginTop: 8 }}>
+        <ul className="tl">
           {items.map((s) => (
             <HistoryRow key={s.id} s={s} current={s.id === o.currentShipmentId} />
           ))}

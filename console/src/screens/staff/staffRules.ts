@@ -32,6 +32,14 @@ export function scopeLabel(s: ScopeRef): string {
   return "Toàn shop";
 }
 
+/** Phạm vi cho dòng phụ trong bảng: mã kho/Page quá dài nên rút còn 6 ký tự cuối (mã mới tạo trùng phần đầu; đủ mã ở màn Sửa quyền). */
+export function shortScopeLabel(s: ScopeRef): string {
+  const short = s.id.length > 8 ? `…${s.id.slice(-6)}` : s.id;
+  if (s.type === "warehouse") return `Kho ${short}`;
+  if (s.type === "page") return `Page ${short}`;
+  return "Toàn shop";
+}
+
 /** Tên vai trò như trên màn: vai trò tự tạo có thêm "(tự tạo)"; khóa lạ (vai trò đã xóa) hiện nguyên khóa. */
 export function roleName(key: string, roles: readonly Role[]): string {
   const r = roles.find((x) => x.key === key);
@@ -130,4 +138,25 @@ export function warningsFor(g: StaffGrant, warnings: readonly ScopeWarning[] | u
   return (warnings ?? []).filter(
     (w) => w.roleKey === g.roleKey && w.scopeType === g.scopeType && w.scopeId === g.scopeId,
   );
+}
+
+export const STAFF_TABS = [
+  { value: "active", label: "Đang hoạt động" },
+  { value: "locked", label: "Đã khóa" },
+  { value: "all", label: "Tất cả" },
+] as const;
+export type StaffTab = (typeof STAFF_TABS)[number]["value"];
+
+export const isStaffTab = (v: string): v is StaffTab => STAFF_TABS.some((t) => t.value === v);
+
+/** H11: người có thuộc thẻ không. */
+export function inStaffTab(m: { status: string }, tab: StaffTab): boolean {
+  if (tab === "all") return true;
+  return tab === "locked" ? m.status === "locked" : m.status !== "locked";
+}
+
+/** H11: số người trên từng thẻ. */
+export function staffTabCounts(staff: readonly { status: string }[]): Record<StaffTab, number> {
+  const locked = staff.filter((m) => m.status === "locked").length;
+  return { active: staff.length - locked, locked, all: staff.length };
 }

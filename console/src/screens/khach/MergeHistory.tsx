@@ -51,14 +51,16 @@ export function MergeHistory({ customer, canMerge }: { customer: Customer; canMe
     {
       key: "at",
       header: "Lúc",
+      kind: "date",
+      phone: "meta",
       cell: (e) => (
         <span id={`gop-${e.id}`} className="num">
           {timeText(e.at)}
         </span>
       ),
     },
-    { key: "merge", header: "Gộp", cell: (e) => `${label(e.mergedId)} vào ${label(e.survivorId)}` },
-    { key: "actor", header: "Người làm", cell: (e) => (e.actor === "" ? "—" : e.actor) },
+    { key: "merge", header: "Gộp", phone: "title", cell: (e) => `${label(e.mergedId)} vào ${label(e.survivorId)}` },
+    { key: "actor", header: "Người làm", phone: "value", cell: (e) => (e.actor === "" ? "—" : e.actor) },
     {
       key: "undo",
       header: "Hoàn tác",
@@ -93,11 +95,7 @@ export function MergeHistory({ customer, canMerge }: { customer: Customer; canMe
       <h2>Các lần gộp</h2>
       {tl.isError && <Notice tone="err">{errorMessage(tl.error)}</Notice>}
       {tl.isSuccess && entries.length === 0 && <p className="muted">Chưa có lần gộp nào.</p>}
-      {entries.length > 0 && (
-        <div style={{ marginTop: 8 }}>
-          <DataTable caption="Các lần gộp" columns={columns} rows={entries} rowKey={(e) => e.id} />
-        </div>
-      )}
+      {entries.length > 0 && <DataTable caption="Các lần gộp" columns={columns} rows={entries} rowKey={(e) => e.id} />}
       {tl.hasNextPage && (
         <div className="more">
           <span>Mới nhất trước</span>
@@ -113,29 +111,25 @@ export function MergeHistory({ customer, canMerge }: { customer: Customer; canMe
         </div>
       )}
       {failed !== null && (
-        <div style={{ marginTop: 12 }}>
-          <Notice tone="err" title="Chưa hoàn tác được.">
-            {typeof blockingId === "string" ? (
-              blocking === undefined ? (
-                "Sau lần gộp này còn một lần gộp khác chạm các hồ sơ đó. Hoàn tác lần gộp đó trước."
-              ) : (
-                <>
-                  {`Sau lần gộp này còn lần gộp lúc ${timeText(blocking.at)} chạm các hồ sơ đó. Hoàn tác lần gộp ${timeText(blocking.at)} trước. `}
-                  <a className="cell-a" href={`#gop-${blocking.id}`}>
-                    Mở lần gộp đó
-                  </a>
-                </>
-              )
+        <Notice tone="err" title="Chưa hoàn tác được.">
+          {typeof blockingId === "string" ? (
+            blocking === undefined ? (
+              "Sau lần gộp này còn một lần gộp khác chạm các hồ sơ đó. Hoàn tác lần gộp đó trước."
             ) : (
-              errorMessage(failed.error)
-            )}
-          </Notice>
-        </div>
+              <>
+                {`Sau lần gộp này còn lần gộp lúc ${timeText(blocking.at)} chạm các hồ sơ đó. Hoàn tác lần gộp ${timeText(blocking.at)} trước. `}
+                <a className="cell-a" href={`#gop-${blocking.id}`}>
+                  Mở lần gộp đó
+                </a>
+              </>
+            )
+          ) : (
+            errorMessage(failed.error)
+          )}
+        </Notice>
       )}
       {done !== null && (
-        <div style={{ marginTop: 12 }}>
-          <Notice tone="ok">{`Đã hoàn tác lần gộp ${timeText(done.at)}: hai hồ sơ tách lại như trước.`}</Notice>
-        </div>
+        <Notice tone="ok">{`Đã hoàn tác lần gộp ${timeText(done.at)}: hai hồ sơ tách lại như trước.`}</Notice>
       )}
     </div>
   );

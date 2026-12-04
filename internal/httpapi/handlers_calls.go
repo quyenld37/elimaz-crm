@@ -177,6 +177,10 @@ func customerConversationOut(c conversation.CustomerConversation, names map[uuid
 	if c.LastSnippet != "" {
 		out.LastSnippet = gen.NewOptString(c.LastSnippet)
 	}
+	if c.LastDirection != "" {
+		out.LastDirection = gen.NewOptMessageDirection(gen.MessageDirection(c.LastDirection))
+		out.LastSendFailed = gen.NewOptBool(c.LastSendFailed)
+	}
 	if c.PostID != nil {
 		post := gen.ChatPostRef{ID: *c.PostID}
 		if c.PostSnippet != "" {

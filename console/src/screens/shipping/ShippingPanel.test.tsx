@@ -310,7 +310,7 @@ describe("Gửi hãng (VC03, HV10)", () => {
     const w = shipWrites()[0];
     expect(w?.key).toBeTruthy();
     expect(w?.body).toMatchObject({ carrierAccountId: A_VTP, quoteId: Q_VTP, service: "VCN" });
-    expect(await within(panel()).findByText("Đang gửi hãng…")).toBeTruthy();
+    expect(await within(panel()).findByText("Đang gửi hãng")).toBeTruthy();
     expect(shipWrites()).toHaveLength(1);
   });
 
@@ -360,7 +360,7 @@ describe("Gửi hãng (VC03, HV10)", () => {
     fake.replies.push(BUSY, BUSY);
     renderPanel(confirmedOrder());
     fireEvent.click(await sendButton(/^Gửi hãng · Viettel Post/));
-    expect(await within(panel()).findByText("Đang gửi hãng…")).toBeTruthy();
+    expect(await within(panel()).findByText("Đang gửi hãng")).toBeTruthy();
     const ws = shipWrites();
     expect(ws).toHaveLength(3);
     expect(new Set(ws.map((w) => w.key)).size).toBe(1);
@@ -628,7 +628,7 @@ describe("Kết quả lệnh tạo (VC16, HV11)", () => {
 
   it("pending: Đang gửi hãng…, có mã CRM, không nút gửi", async () => {
     renderPanel(withShipment({}));
-    expect(await within(panel()).findByText("Đang gửi hãng…")).toBeTruthy();
+    expect(await within(panel()).findByText("Đang gửi hãng")).toBeTruthy();
     expect(within(panel()).getByText("E261121K7Q2MX")).toBeTruthy();
     expect(within(panel()).queryByRole("button")).toBeNull();
   });

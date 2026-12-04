@@ -1,7 +1,11 @@
-// Chọn tài khoản kênh trên đầu cột danh sách (HV03 đã sửa: "tài khoản kênh" thay "Page" để sau này Zalo OA, TikTok
-// vào cùng danh sách). Dòng đầu "Tất cả tài khoản" cộng mọi số; mỗi tài khoản: biểu tượng chữ của kênh, tên, chip
-// trạng thái (Mất kết nối, Đã ngắt, Chỉ xem; HV08) và số hội thoại chưa đọc (countConversations, trên 99 → "99+").
+// Ô "Mọi Page ▾" nằm cùng hàng với ô tìm ở đầu cột danh sách (mockup ux-0312 C-c; trước đó C2 Task 621): chọn tài khoản kênh,
+// kèm bộ lọc phụ (Trạng thái, Người phụ trách, Nhãn, Loại: `menuExtra`) ở cuối menu ▾ này, không còn nút "Bộ lọc" riêng.
+// Mục đầu "Mọi Page" bỏ lọc tài khoản; mỗi tài khoản: biểu tượng chữ của kênh, tên, chip trạng thái (Mất kết nối, Đã
+// ngắt, Chỉ xem; HV08) và số hội thoại chưa đọc (countConversations, trên 99 → "99+"). Bàn phím: mở bằng Enter / ↓,
+// ↑ ↓ chọn, Enter chốt, Escape đóng (bộ lọc phụ chọn bằng Tab).
+import { useId, useRef, useState, type ReactNode } from "react";
 import type { ChannelAccount, ConversationCounts } from "../../api";
+import { useCloseOnOutside } from "../../ui/useCloseOnOutside";
 import { accountChip, channelBadge, unreadText } from "./inboxRules";
 
 export interface PageColumnProps {
@@ -10,6 +14,18 @@ export interface PageColumnProps {
   /** Tài khoản đang lọc; "" là tất cả. */
   value: string;
   onChange: (pageId: string) => void;
+  /** Bộ lọc phụ dựng trong menu, dưới danh sách tài khoản. */
+  menuExtra?: ReactNode;
+  /** Số bộ lọc phụ đang bật (ghi cạnh tên trên nút). */
+  extraCount?: number;
+}
+
+interface Option {
+  id: string;
+  name: string;
+  badge: string;
+  chip: ReturnType<typeof accountChip>;
+  unread: number;
 }
 
 function Unread({ n }: { n: number }) {
@@ -21,43 +37,112 @@ function Unread({ n }: { n: number }) {
   );
 }
 
-export function PageColumn({ accounts, counts, value, onChange }: PageColumnProps) {
+export function PageColumn({ accounts, counts, value, onChange, menuExtra, extraCount = 0 }: PageColumnProps) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const listId = useId();
   const unreadOf = (id: string) => counts?.byPage.find((c) => c.pageId === id)?.unread ?? 0;
   const total = accounts.reduce((n, a) => n + unreadOf(a.id), 0);
+  const options: Option[] = [
+    { id: "", name: "Mọi Page", badge: "", chip: null, unread: total },
+    ...accounts.map((a) => ({
+      id: a.id,
+      name: a.name,
+      badge: channelBadge(a.channel),
+      chip: accountChip(a),
+      unread: unreadOf(a.id),
+    })),
+  ];
+  const selectedAt = Math.max(
+    0,
+    options.findIndex((o) => o.id === value),
+  );
+  const cur = options[selectedAt];
+
+  useCloseOnOutside(open, root, () => {
+    setOpen(false);
+  });
+
+  const choose = (id: string) => {
+    setOpen(false);
+    trigger.current?.focus();
+    if (id !== value) onChange(id);
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    // Phím trong bộ lọc phụ (ô chọn) là của ô đó, trừ Escape đóng menu.
+    if (e.key !== "Escape" && e.target instanceof Element && e.target.closest(".pagesel-x") !== null) return;
+    if (e.key === "Escape" && open) {
+      e.preventDefault();
+      setOpen(false);
+      trigger.current?.focus();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) {
+        setActive(selectedAt);
+        setOpen(true);
+      } else setActive((a) => (a + (e.key === "ArrowDown" ? 1 : options.length - 1)) % options.length);
+    } else if (e.key === "Enter" && open) {
+      e.preventDefault();
+      choose(options[active]?.id ?? "");
+    }
+  };
+
   return (
-    <nav className="pg" aria-label="Tài khoản kênh">
+    <div className="pagesel-w" ref={root} onKeyDown={onKeyDown}>
       <button
+        ref={trigger}
         type="button"
-        className="pg-a"
-        aria-pressed={value === ""}
+        className="pagesel"
+        aria-label="Tài khoản kênh"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
         onClick={() => {
-          onChange("");
+          setActive(selectedAt);
+          setOpen((v) => !v);
         }}
       >
-        <span className="grow">Tất cả tài khoản</span>
-        {total > 0 ? <Unread n={total} /> : counts !== undefined && <span className="small muted">đã đọc hết</span>}
+        <span className="grow ellip">{accounts.length === 0 ? "Bộ lọc" : (cur?.name ?? "")}</span>
+        {extraCount > 0 && <span className="pagesel-n">{extraCount}</span>}
+        <span className="muted" aria-hidden="true">
+          ▾
+        </span>
       </button>
-      {accounts.map((a) => {
-        const chip = accountChip(a);
-        return (
-          <button
-            key={a.id}
-            type="button"
-            className="pg-a"
-            aria-pressed={value === a.id}
-            onClick={() => {
-              onChange(a.id);
-            }}
-          >
-            <span className="ch-ic is-sm" aria-hidden="true">
-              {channelBadge(a.channel)}
-            </span>
-            <span className="grow ellip">{a.name}</span>
-            {chip !== null && <span className={chip.cls}>{chip.text}</span>}
-            <Unread n={unreadOf(a.id)} />
-          </button>
-        );
-      })}
-    </nav>
+      {open && (
+        <div className="pagesel-menu">
+          {accounts.length > 0 && (
+            <div role="listbox" id={listId} aria-label="Chọn tài khoản kênh">
+              {options.map((o, i) => (
+                <div
+                  key={o.id}
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={o.id === value}
+                  className={i === active ? "pg-a is-active" : "pg-a"}
+                  onMouseEnter={() => {
+                    setActive(i);
+                  }}
+                  onClick={() => {
+                    choose(o.id);
+                  }}
+                >
+                  {o.badge !== "" && (
+                    <span className="ch-ic is-sm" aria-hidden="true">
+                      {o.badge}
+                    </span>
+                  )}
+                  <span className="grow ellip">{o.name}</span>
+                  {o.chip !== null && <span className={o.chip.cls}>{o.chip.text}</span>}
+                  <Unread n={o.unread} />
+                </div>
+              ))}
+            </div>
+          )}
+          {menuExtra !== undefined && <div className="pagesel-x">{menuExtra}</div>}
+        </div>
+      )}
+    </div>
   );
 }

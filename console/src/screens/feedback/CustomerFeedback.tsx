@@ -4,11 +4,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { listFeedback, type Feedback, type FeedbackPage } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
-import { Button } from "../../ui";
+import { Button, Notice, StatusChip } from "../../ui";
 import { shortDate } from "../len-don/orderRules";
 import { TEXT_NO_PERMISSION } from "./FeedbackList";
 import { PROFILE_PAGE, customerKey } from "./feedbackData";
-import { STATE_CHIP, STATE_TEXT, TOPIC_TEXT } from "./feedbackRules";
+import { STATE_TEXT, STATE_TONE, TOPIC_TEXT } from "./feedbackRules";
 import "./feedback.css";
 
 function heading(p: FeedbackPage | undefined): string {
@@ -24,7 +24,7 @@ export function CustomerFeedback({ customerId }: { customerId: string }) {
   const q = useQuery({ queryKey: customerKey(customerId), queryFn: () => unwrap(listFeedback({ query })) });
   const items = q.data?.items ?? [];
   return (
-    <section className="card stack-sm">
+    <section className="card fb-card">
       <div className="row-between">
         <h2>{heading(q.data)}</h2>
         <Button variant="text" to={`/khach/gop-y?khach=${customerId}`}>
@@ -32,9 +32,9 @@ export function CustomerFeedback({ customerId }: { customerId: string }) {
         </Button>
       </div>
       {q.isError ? (
-        <p className="box box-err">
+        <Notice tone="err">
           {q.error instanceof ApiError && q.error.status === 403 ? TEXT_NO_PERMISSION : errorMessage(q.error)}
-        </p>
+        </Notice>
       ) : q.isPending ? (
         <p className="muted small">Đang tải góp ý…</p>
       ) : items.length === 0 ? (
@@ -45,7 +45,10 @@ export function CustomerFeedback({ customerId }: { customerId: string }) {
             <li key={f.id}>
               <span className="at">{shortDate(f.createdAt)}</span>
               <div>
-                <b>{title(f)}</b> <span className={STATE_CHIP[f.state]}>{STATE_TEXT[f.state]}</span>
+                <span className="fb-t">
+                  <b>{title(f)}</b>
+                  <StatusChip tone={STATE_TONE[f.state]}>{STATE_TEXT[f.state]}</StatusChip>
+                </span>
                 <p className="small clamp2 wrap-any">{f.body}</p>
               </div>
             </li>

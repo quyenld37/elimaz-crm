@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import type { Balance, BalanceCounts, BalancePage, BalanceProduct, Grant, Me, Warehouse } from "../../api";
 import { queryKey } from "../../app/queryClient";
-import { Balances, discontinued, signed, TEXT_NO_SHORT, TEXT_NO_WAREHOUSE } from "./Balances";
+import { Balances, discontinued, signed, stockChip, TEXT_NO_SHORT, TEXT_NO_WAREHOUSE } from "./Balances";
 
 const W1 = "0195f3b2-0000-7000-8000-00000000a001";
 const W2 = "0195f3b2-0000-7000-8000-00000000a002";
@@ -145,7 +145,7 @@ describe("Balances", () => {
     expect(row).not.toBeNull();
     const r = within(row as HTMLElement);
     expect(r.getByText("−2")).toBeTruthy();
-    expect(r.getByText("Thiếu 2 so với phần giữ")).toBeTruthy();
+    expect(r.getByText("Thiếu 2")).toBeTruthy();
     expect(calls[0]?.get("warehouseId")).toBe(W1);
     expect(calls[0]?.get("onlyShort")).toBeNull();
   });
@@ -269,7 +269,7 @@ describe("Balances", () => {
     renderScreen();
     await screen.findByRole("table", { name: "Tồn kho" });
     const opts = within(screen.getByRole("combobox", { name: "Kho" })).getAllByRole("option");
-    expect(opts.map((o) => o.textContent)).toEqual(["Kho chính"]);
+    expect(opts.map((o) => o.textContent)).toEqual(["Kho · Kho chính"]);
     expect(calls.every((p) => p.get("warehouseId") === W1)).toBe(true);
   });
 
@@ -330,10 +330,10 @@ describe("Balances", () => {
     const heads = within(table)
       .getAllByRole("columnheader")
       .map((h) => h.textContent);
-    expect(heads).toEqual(["Mẫu", "Tồn", "Tồn trong kho", "Lỗi", "Tạm giữ", "Đang giao", "Có thể bán"]);
+    expect(heads).toEqual(["Mẫu", "Tình trạng", "Tồn", "Tồn trong kho", "Lỗi", "Tạm giữ", "Đang giao", "Có thể bán"]);
     const { group, cells } = await groupRow("Đầm suông");
     // Tồn 22, Tồn trong kho 22 − 3 = 19, Lỗi 1, Tạm giữ 3, Đang giao 3, Có thể bán 15.
-    expect(cells.slice(1)).toEqual(["22", "19", "1", "3", "3", "15"]);
+    expect(cells.slice(2)).toEqual(["22", "19", "1", "3", "3", "15"]);
     expect(within(group).getByText(/DAM0123 · 2 mã/)).toBeTruthy();
     expect(screen.queryByText(/DAM-S ·/)).toBeNull();
     fireEvent.click(within(group).getByRole("button", { name: "Mở DAM0123" }));
@@ -372,7 +372,7 @@ describe("Balances", () => {
     ];
     renderScreen();
     const { group, cells } = await groupRow("Đầm suông");
-    expect(cells.slice(1)).toEqual(["58", "55", "3", "6", "3", "46"]);
+    expect(cells.slice(2)).toEqual(["58", "55", "3", "6", "3", "46"]);
     expect(within(group).getByText(/DAM0123 · đang hiện 1\/8 mã/)).toBeTruthy();
     expect(within(group).getByRole("img", { name: "Đầm suông" }).getAttribute("src")).toBe("https://img.test/d160.jpg");
     expect(screen.queryByText(/Số cộng theo mẫu chỉ tính/)).toBeNull();
@@ -383,6 +383,67 @@ describe("Balances", () => {
   it("mẫu chưa có ảnh: khung trống có nhãn", async () => {
     renderScreen();
     expect(await screen.findAllByRole("img", { name: "Quần âu (chưa có ảnh)" })).toHaveLength(2);
+  });
+
+  it('công thức vào hộp "Cách tính" ở dòng mô tả, không còn dòng chữ dưới tiêu đề', async () => {
+    renderScreen();
+    await screen.findByRole("table", { name: "Tồn kho" });
+    expect(screen.queryByText(/Có thể bán = Tồn/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Cách tính/ }));
+    const dlg = await screen.findByRole("dialog", { name: "Cách tính tồn kho" });
+    expect(within(dlg).getByText(/Tồn − Lỗi − Tạm giữ − Đang giao/)).toBeTruthy();
+    expect(within(dlg).getByText(/Tồn trong kho/)).toBeTruthy();
+  });
+
+  it("S7: nút Kiểm kho cạnh Tạo phiếu kho, chỉ khi có quyền kiểm kho", async () => {
+    renderScreen(grantsOf("inventory.documents.create"));
+    await screen.findByRole("link", { name: "Tạo phiếu kho" });
+    expect(screen.queryByRole("link", { name: "Kiểm kho" })).toBeNull();
+    cleanup();
+    renderScreen(grantsOf("inventory.documents.create", "inventory.stocktake"));
+    expect((await screen.findByRole("link", { name: "Kiểm kho" })).getAttribute("href")).toBe("/kho/kiem-kho");
+  });
+
+  it("S22: mẫu mở ra hiện tối đa 4 mã, Xem thêm N mã hiện nốt", async () => {
+    pages = {
+      [W1]: ["S", "M", "L", "XL", "XXL", "3XL"].map((size) =>
+        bal(`DAM-${size}`, { productCode: "DAM0123", productName: "Đầm suông", size, onHand: 5 }),
+      ),
+      [W2]: [],
+    };
+    renderScreen();
+    const { group } = await groupRow("Đầm suông");
+    fireEvent.click(within(group).getByRole("button", { name: "Mở DAM0123" }));
+    expect(await screen.findByText(/DAM-XL ·/)).toBeTruthy();
+    expect(screen.queryByText(/DAM-XXL ·/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Xem thêm 2 mã của DAM0123" }));
+    expect(await screen.findByText(/DAM-3XL ·/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Xem thêm/ })).toBeNull();
+  });
+
+  it("S18: nút Quét mã chuyển sang Theo mã và đưa con trỏ vào ô tìm; có thể bán ≤ 2 có chip Sắp hết", async () => {
+    pages = { [W1]: [bal("A1", { onHand: 2 })], [W2]: [] };
+    renderScreen();
+    const table = await screen.findByRole("table", { name: "Tồn kho" });
+    expect((await within(table).findAllByText("Sắp hết")).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Quét mã" }));
+    expect(screen.getByRole("radio", { name: "Theo mã" }).getAttribute("aria-checked")).toBe("true");
+    expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "Tìm mã hàng" }));
+  });
+
+  it("chip tình trạng: Ngừng bán trước, rồi Thiếu N, Hết hàng, Sắp hết", () => {
+    expect(stockChip({ available: -3, discontinued: true, short: true })).toEqual({ tone: "off", text: "Ngừng bán" });
+    expect(stockChip({ available: -3, discontinued: false, short: false })).toEqual({
+      tone: "danger",
+      text: "Thiếu 3",
+    });
+    expect(stockChip({ available: 5, discontinued: false, short: true })).toEqual({ tone: "danger", text: "Thiếu" });
+    expect(stockChip({ available: 0, discontinued: false, short: false })?.text).toBe("Hết hàng");
+    expect(stockChip({ available: 2, discontinued: false, short: false })).toEqual({
+      tone: "attention",
+      text: "Sắp hết",
+    });
+    expect(stockChip({ available: 3, discontinued: false, short: false })).toBeNull();
   });
 
   it("dấu trừ thật và ngừng bán", () => {

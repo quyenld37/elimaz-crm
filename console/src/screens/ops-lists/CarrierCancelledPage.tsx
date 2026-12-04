@@ -5,7 +5,7 @@ import { listCarrierCancelledShipments, type CarrierCancelledShipment } from "..
 import { unwrap } from "../../app/errors";
 import { Button, DataTable, type DataColumn } from "../../ui";
 import { carrierName } from "../shipping/QuoteTable";
-import { cancelledKey, useOpsPaged } from "./opsData";
+import { cancelledKey, useOpsCounts, useOpsPaged } from "./opsData";
 import { clock, dayMonth } from "./opsRules";
 import { OpsFrame, pagedTable } from "./OpsTabs";
 import "./ops.css";
@@ -14,8 +14,9 @@ const columns: DataColumn<CarrierCancelledShipment>[] = [
   {
     key: "order",
     header: "Đơn · vận đơn",
+    phone: "title",
     cell: (s) => (
-      <span className="who-c">
+      <span className="ops-who">
         <Link className="num bold" to={`/don/${s.orderId}`}>
           {s.orderCode}
         </Link>
@@ -30,9 +31,17 @@ const columns: DataColumn<CarrierCancelledShipment>[] = [
   {
     key: "at",
     header: "Hãng hủy lúc",
+    kind: "date",
+    phone: "value",
     cell: (s) => <span className="num">{`${clock(s.cancelledAt)} · ${dayMonth(s.cancelledAt)}`}</span>,
   },
-  { key: "why", header: "Lý do hãng báo", truncate: true, cell: (s) => s.subStatus ?? "Hãng không ghi lý do" },
+  {
+    key: "why",
+    header: "Lý do hãng báo",
+    truncate: true,
+    phone: "meta",
+    cell: (s) => s.subStatus ?? "Hãng không ghi lý do",
+  },
   {
     key: "act",
     header: <span className="sr-only">Thao tác</span>,
@@ -45,9 +54,13 @@ const columns: DataColumn<CarrierCancelledShipment>[] = [
 ];
 
 export function CarrierCancelledPage() {
+  const counts = useOpsCounts().data;
   const { list } = useOpsPaged(cancelledKey(), (query) => unwrap(listCarrierCancelledShipments({ query })));
   return (
-    <OpsFrame title="HVC hủy đơn" sub="Vận đơn do hãng vận chuyển chủ động hủy; mới nhất đứng đầu.">
+    <OpsFrame
+      title="Hãng hủy đơn"
+      meta={`${counts === undefined ? "" : `${counts.carrierCancelled.toLocaleString("vi-VN")} vận đơn · `}mới nhất trước · không gồm vận đơn shop tự hủy`}
+    >
       <DataTable
         caption="Vận đơn hãng hủy"
         columns={columns}
@@ -55,9 +68,6 @@ export function CarrierCancelledPage() {
         empty={{ title: "Không có đơn hãng hủy", text: "Vận đơn nào hãng chủ động hủy sẽ vào đây." }}
         {...pagedTable(list, "vận đơn")}
       />
-      <p className="hint">
-        Chỉ gồm vận đơn hãng hủy, không gồm vận đơn shop tự hủy. Mở đơn để báo phí lại và gửi hãng khác, hoặc hủy đơn.
-      </p>
     </OpsFrame>
   );
 }

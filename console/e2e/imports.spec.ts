@@ -184,7 +184,15 @@ async function importApi(
 const file = (name: string, size = 2048) => ({ name, mimeType: XLSX, buffer: Buffer.alloc(size, 1) });
 
 async function pick(page: Page, name: string, size?: number) {
-  await page.locator('input[type="file"]').setInputFiles(file(name, size));
+  // Ô ẩn "Chọn tệp Excel" (nút "Chọn tệp đã sửa" ở bản nhập) đứng trước ô thả tệp ở khung bắt đầu: chỉ hiện một trong hai
+  // cách chọn tại một lúc, còn ô ẩn luôn có, nên lấy ô cuối.
+  await page.locator('input[type="file"]').last().setInputFiles(file(name, size));
+}
+
+/** Bản nhập hợp lệ: dòng tên tệp kèm chip "Hợp lệ" (bản B bỏ tiêu đề "<tên> sẵn sàng"). */
+async function expectReady(page: Page, name: string) {
+  await expect(page.locator(".imp-name", { hasText: name })).toBeVisible();
+  await expect(page.getByText("Hợp lệ", { exact: true })).toBeVisible();
 }
 
 test.use({ timezoneId: "Asia/Ho_Chi_Minh" });
@@ -202,7 +210,7 @@ forEachViewport(() => {
     const path = await dl.path();
     const { readFile } = await import("node:fs/promises");
     expect(Buffer.compare(await readFile(path), TEMPLATE_BYTES)).toBe(0);
-    await expect(page.locator(".steps li.is-done")).toHaveText(["1Tải tệp mẫu"]);
+    await expect(page.locator(".ui-steps .ui-step-done")).toHaveText(["✓Tải tệp mẫu (đã xong)"]);
     await noHorizontalScroll(page);
   });
 
@@ -247,8 +255,8 @@ forEachViewport(() => {
     await page.goto("/nhap-excel");
     await pick(page, LONG);
     await expect(page.getByText("Đang kiểm")).toBeVisible();
-    await expect(page.getByRole("heading", { name: `${LONG} sẵn sàng` })).toBeVisible();
-    const kpi = (label: string) => page.locator(".kpi", { hasText: label }).locator(".v");
+    await expectReady(page, LONG);
+    const kpi = (label: string) => page.locator(".ui-stat", { hasText: label }).locator(".ui-stat-v");
     await expect(kpi("Mẫu")).toHaveText("200");
     await expect(kpi("Biến thể tạo mới")).toHaveText("1.000");
     await expect(kpi("Biến thể cập nhật")).toHaveText("0");
@@ -280,18 +288,21 @@ forEachViewport(() => {
     await importApi(api, page);
     await page.goto("/nhap-excel");
     await pick(page, "mau-200.xlsx");
-    await expect(page.getByRole("heading", { name: "mau-200.xlsx sẵn sàng" })).toBeVisible();
+    await expectReady(page, "mau-200.xlsx");
     await page.reload();
-    await expect(page.getByRole("heading", { name: "mau-200.xlsx sẵn sàng" })).toBeVisible();
+    await expectReady(page, "mau-200.xlsx");
   });
 
   test("tệp không đọc được: sai đuôi hay quá 5 MB chặn ngay, tệp hỏng do máy chủ báo", async ({ page, api }) => {
     const fake = await importApi(api, page);
     await page.goto("/nhap-excel");
+    // Tệp không nhận bị chặn ngay ở trình duyệt: khung bắt đầu hiện "Chưa nhập được." kèm câu giải thích.
     await pick(page, "san-pham.csv");
-    await expect(page.getByText("Không đọc được tệp.")).toBeVisible();
+    await expect(page.getByText("Chưa nhập được.")).toBeVisible();
+    await expect(page.getByText("Tệp không phải Excel (.xlsx), hoặc quá 5 MB", { exact: false })).toBeVisible();
     await pick(page, "to.xlsx", 5 * 1024 * 1024 + 1);
-    await expect(page.getByText("Không đọc được tệp.")).toBeVisible();
+    await expect(page.getByText("Chưa nhập được.")).toBeVisible();
+    await expect(page.getByText("Tệp không phải Excel (.xlsx), hoặc quá 5 MB", { exact: false })).toBeVisible();
     expect(fake.log.writes).toHaveLength(0);
 
     await pick(page, "hong.xlsx");
@@ -311,8 +322,8 @@ forEachViewport(() => {
     await page.goto("/nhap-excel");
     await expect(page.getByText(TEXT_NO_UPLOAD_RIGHT)).toBeVisible();
     await expect(page.getByRole("button", { name: "Tải tệp mẫu (.xlsx)" })).toBeEnabled();
-    await expect(page.getByRole("button", { name: "Chọn tệp" })).toHaveCount(0);
-    await expect(page.getByText("Kéo tệp .xlsx vào đây")).toHaveCount(0);
+    await expect(page.getByLabel("Chọn tệp .xlsx đã điền")).toHaveCount(0);
+    await expect(page.getByText("Kéo tệp vào đây hoặc bấm để chọn")).toHaveCount(0);
     expect(fake.log.writes).toEqual([]);
     await noHorizontalScroll(page);
   });
@@ -335,7 +346,7 @@ forEachViewport(() => {
     await pick(page, "mau-200.xlsx");
     await expect(page.getByText("Không tải được loại tệp này vào chỗ này")).toBeVisible();
     await pick(page, "mau-200.xlsx");
-    await expect(page.getByRole("heading", { name: "mau-200.xlsx sẵn sàng" })).toBeVisible();
+    await expectReady(page, "mau-200.xlsx");
   });
 
   test("áp dụng bị từ chối vì người khác vừa đổi (version_conflict): câu lỗi, vẫn ở xem trước", async ({
@@ -348,9 +359,11 @@ forEachViewport(() => {
     await page.getByRole("button", { name: "Áp dụng…" }).click();
     fake.log.failNext = { status: 409, code: "version_conflict" };
     await page.getByRole("dialog").getByRole("button", { name: "Áp dụng", exact: true }).click();
-    await expect(page.getByRole("alert")).toHaveText("Người khác vừa sửa mục này. Tải lại để xem bản mới rồi sửa lại");
+    await expect(page.getByRole("alert")).toContainText(
+      "Người khác vừa sửa mục này. Tải lại để xem bản mới rồi sửa lại",
+    );
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "mau-200.xlsx sẵn sàng" })).toBeVisible();
+    await expectReady(page, "mau-200.xlsx");
   });
 
   test("mở bản nhập không có: câu lỗi và khung bắt đầu", async ({ page, api }) => {
@@ -358,6 +371,7 @@ forEachViewport(() => {
     await page.goto("/nhap-excel?id=0195f3b2-0000-7000-8000-999999999999&tep=x.xlsx");
     await expect(page.getByText("Không mở được bản nhập.")).toBeVisible();
     await expect(page.getByText("Không tìm thấy, có thể đã bị xóa")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Chọn tệp", exact: true })).toBeVisible();
+    await expect(page.getByLabel("Chọn tệp .xlsx đã điền")).toBeAttached();
+    await expect(page.getByText("Kéo tệp vào đây hoặc bấm để chọn")).toBeVisible();
   });
 });

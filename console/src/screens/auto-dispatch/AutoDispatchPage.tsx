@@ -4,7 +4,7 @@
 // (422). Bật gửi thật (hết chạy bóng) cần quyền fulfillment.auto_dispatch.go_live (chỉ Chủ). Thẻ trạng thái từng hãng
 // (cầu dao, nút Mở lại chỉ Chủ) ở BreakerCard.tsx (Task 602).
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   getAutoDispatchSettings,
   getMe,
@@ -17,7 +17,7 @@ import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
-import { Button, ErrorState, LoadingState, Notice } from "../../ui";
+import { Button, ErrorState, LoadingState, Notice, PageHeader, Stack, StatusChip, Tabs, confirm } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import {
   CARRIER_LABELS,
@@ -33,6 +33,7 @@ import {
 } from "./autoDispatchData";
 import { BreakerCard } from "./BreakerCard";
 import { ShadowReport } from "./ShadowReport";
+import { exampleFor } from "../carriers/carrierRules";
 import "../carriers/carriers.css";
 
 const settingsKey = queryKey(SETTINGS_KEY);
@@ -55,7 +56,7 @@ function Check({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label className="row" style={{ gap: 8, alignItems: "flex-start" }}>
+    <label className="ad-check">
       <input
         type="checkbox"
         checked={checked}
@@ -64,9 +65,9 @@ function Check({
           onChange(e.target.checked);
         }}
       />
-      <span>
+      <span className="ad-check-t">
         {label}
-        {hint !== undefined && <span className="small muted"> {hint}</span>}
+        {hint !== undefined && <span className="small muted">{hint}</span>}
       </span>
     </label>
   );
@@ -98,6 +99,7 @@ function NumberField({
           className={error === undefined ? "input" : "input is-err"}
           {...(error === undefined ? {} : { "aria-invalid": true })}
           aria-label={`${label} (${unit})`}
+          placeholder={exampleFor(unit)}
         />
         <span>{unit}</span>
       </span>
@@ -146,18 +148,20 @@ function StateNotice({ f }: { f: Form }) {
       </Notice>
     );
   }
-  if (f.shadow) {
-    return (
-      <Notice tone="warn" title="Đang chạy thử bóng.">
-        Hệ thống chỉ ghi “sẽ gửi” hay “cần duyệt”, không tạo vận đơn thật.
-      </Notice>
-    );
-  }
+  // Chạy thử bóng: chip "Chạy thử bóng" cạnh tiêu đề đã báo, không thêm khung vàng (ux-0312 điểm 6).
+  if (f.shadow) return null;
   return (
     <Notice tone="ok" title="Đang tự gửi thật.">
       Đơn đủ điều kiện sẽ được tạo vận đơn ở Viettel Post theo từng lô.
     </Notice>
   );
+}
+
+/** Chip trạng thái đã lưu cạnh tiêu đề trang (câu giải thích ở khung báo của thẻ Cài đặt). */
+function HeaderChip({ s }: { s: AutoDispatchSettings }) {
+  if (!s.enabled) return <StatusChip tone="off">Đang tắt</StatusChip>;
+  if (s.shadow) return <StatusChip tone="attention">Chạy thử bóng</StatusChip>;
+  return <StatusChip tone="current">Đang gửi thật</StatusChip>;
 }
 
 function RuleRow({
@@ -174,7 +178,7 @@ function RuleRow({
   const r = f.rules[def.code];
   if (r === undefined) return null;
   return (
-    <div className="stack" style={{ padding: "8px 0", borderTop: "1px solid var(--line)" }}>
+    <div className="stack ad-rule">
       <div className="row-between">
         <Check
           label={`${def.code} — ${def.title}`}
@@ -183,7 +187,7 @@ function RuleRow({
             set((x) => ({ ...x, rules: { ...x.rules, [def.code]: { ...r, enabled: v } } }));
           }}
         />
-        <span className="chip">{LEVEL_TEXT[def.level] ?? def.level}</span>
+        <StatusChip tone="off">{LEVEL_TEXT[def.level] ?? def.level}</StatusChip>
       </div>
       {def.params.length > 0 && (
         <div className="set-g">
@@ -210,13 +214,15 @@ function RuleRow({
 
 interface SettingsFormProps {
   s: AutoDispatchSettings;
+  /** Thẻ trạng thái từng hãng, đặt ngay dưới câu báo trạng thái (câu báo theo form đang sửa). */
+  breaker: ReactNode;
   canGoLive: boolean;
   /** "Đã lưu" giữ ở trang: form dựng lại theo version mới sau khi lưu. */
   saved: boolean;
   setSaved: (v: boolean) => void;
 }
 
-function SettingsForm({ s, canGoLive, saved, setSaved }: SettingsFormProps) {
+function SettingsForm({ s, breaker, canGoLive, saved, setSaved }: SettingsFormProps) {
   const qc = useQueryClient();
   const initial = toForm(s);
   const [f, setF] = useState<Form>(initial);
@@ -230,6 +236,17 @@ function SettingsForm({ s, canGoLive, saved, setSaved }: SettingsFormProps) {
     setF(fn);
   };
   const onSave = async () => {
+    // G8: tắt "Chạy thử bóng" (bắt đầu gửi thật) thì hỏi xác nhận trước khi lưu.
+    if (s.shadow && !f.shadow && f.enabled) {
+      const ok = await confirm({
+        title: "Bắt đầu gửi thật?",
+        body: "Từ lô tới, đơn Website đủ điều kiện sẽ được tạo vận đơn thật ở hãng, không cần nhân viên bấm.",
+        tone: "warn",
+        confirmLabel: "Lưu và gửi thật",
+        cancelLabel: "Quay lại",
+      });
+      if (!ok) return;
+    }
     const r = await save.run(toRequest(f, s));
     if (!r.ok) return;
     setSaved(true);
@@ -244,30 +261,35 @@ function SettingsForm({ s, canGoLive, saved, setSaved }: SettingsFormProps) {
   return (
     <>
       <StateNotice f={f} />
+      {breaker}
       <section className="card" aria-label="Bật tự gửi">
         <div className="row-between">
           <h2>Bật tự gửi</h2>
           {s.version === 0 && <span className="small muted">Đang dùng mặc định (chưa lưu lần nào)</span>}
         </div>
-        <div className="stack" style={{ marginTop: 12 }}>
+        <div className="stack">
           <Check
             label="Tự gửi toàn shop"
             checked={f.enabled}
-            hint="(tắt là dừng ngay; đơn vẫn xếp hàng, bật lại thì đi tiếp)"
+            hint="Tắt là dừng ngay; đơn vẫn xếp hàng, bật lại thì đi tiếp."
             onChange={(v) => {
               set((x) => ({ ...x, enabled: v }));
             }}
           />
           <Check
-            label="Chạy thử bóng (chỉ ghi quyết định, không gửi thật)"
+            label="Chạy thử bóng"
             checked={f.shadow}
             disabled={shadowLocked}
-            hint={shadowLocked ? "Chỉ Chủ được bật gửi thật." : undefined}
+            hint={
+              shadowLocked
+                ? "Chỉ ghi quyết định, không gửi thật. Chỉ Chủ được bật gửi thật."
+                : "Chỉ ghi quyết định, không gửi thật."
+            }
             onChange={(v) => {
               set((x) => ({ ...x, shadow: v }));
             }}
           />
-          <div>
+          <Stack gap="sm">
             <h3>Hãng</h3>
             {Object.keys(f.carriers).map((k) => (
               <Check
@@ -280,8 +302,8 @@ function SettingsForm({ s, canGoLive, saved, setSaved }: SettingsFormProps) {
               />
             ))}
             <p className="hint">Hãng khác chưa có API trong CRM: gửi tay.</p>
-          </div>
-          <div>
+          </Stack>
+          <Stack gap="sm">
             <h3>Kênh</h3>
             {Object.keys(f.channels).map((k) => (
               <Check
@@ -294,12 +316,12 @@ function SettingsForm({ s, canGoLive, saved, setSaved }: SettingsFormProps) {
               />
             ))}
             <p className="hint">Đơn từ hộp chat và đơn tạo tay chưa bật tự gửi: gửi tay như trước.</p>
-          </div>
+          </Stack>
         </div>
       </section>
       <section className="card" aria-label="Giữ đơn và lô gửi">
         <h2>Giữ đơn, khung giờ và lô gửi</h2>
-        <div className="set-g" style={{ marginTop: 12 }}>
+        <div className="set-g">
           <NumberField
             label="Giữ đơn trước khi tự gửi"
             unit="phút"
@@ -344,7 +366,7 @@ function SettingsForm({ s, canGoLive, saved, setSaved }: SettingsFormProps) {
             }}
           />
         </div>
-        <div className="stack" style={{ marginTop: 12 }}>
+        <div className="stack">
           <Check
             label="Gửi cả Chủ nhật"
             checked={f.workOnSunday}
@@ -355,7 +377,7 @@ function SettingsForm({ s, canGoLive, saved, setSaved }: SettingsFormProps) {
           <Check
             label="Có lô cuối trước giờ chốt"
             checked={f.cutoffOn}
-            hint="(chưa chốt giờ: chốt sau khi chạy thử bóng và hỏi hãng giờ lấy hàng)"
+            hint="Chốt giờ sau khi chạy thử bóng và hỏi hãng giờ lấy hàng."
             onChange={(v) => {
               set((x) => ({ ...x, cutoffOn: v }));
             }}
@@ -374,7 +396,7 @@ function SettingsForm({ s, canGoLive, saved, setSaved }: SettingsFormProps) {
       </section>
       <section className="card" aria-label="Thẻ khách">
         <h2>Thẻ khách</h2>
-        <div className="set-g" style={{ marginTop: 12 }}>
+        <div className="set-g">
           {(["blockTags", "trustTags"] as const).map((key) => (
             <div className="field" key={key}>
               <span aria-hidden="true">
@@ -383,6 +405,7 @@ function SettingsForm({ s, canGoLive, saved, setSaved }: SettingsFormProps) {
               <input
                 className={errors[key] === undefined ? "input" : "input is-err"}
                 aria-label={key === "blockTags" ? "Thẻ chặn tự gửi" : "Thẻ khách quen"}
+                placeholder={key === "blockTags" ? "VD: bom hàng, khách khó" : "VD: khách quen, VIP"}
                 {...(errors[key] === undefined ? {} : { "aria-invalid": true })}
                 value={f[key]}
                 onChange={(e) => {
@@ -401,7 +424,7 @@ function SettingsForm({ s, canGoLive, saved, setSaved }: SettingsFormProps) {
           Luật “Chặn” đưa đơn vào danh sách Cần duyệt; “Cảnh báo” vẫn tự gửi kèm nhãn; “Ưu tiên” nới luật khác.
         </p>
         {groups.map((g) => (
-          <div key={g} style={{ marginTop: 12 }}>
+          <div key={g}>
             <h3>{g}</h3>
             {s.catalog
               .filter((d) => d.group === g)
@@ -473,7 +496,7 @@ function ChangeLog({ catalog }: { catalog: readonly AutoDispatchRuleDef[] }) {
       <LoadingState active={q.isPending} label="Đang tải nhật ký" kind="lines" />
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.isSuccess && items.length === 0 && <p className="muted">Chưa có lần đổi nào.</p>}
-      <ul className="stack" style={{ listStyle: "none", padding: 0, marginTop: 12 }}>
+      <ul className="stack ad-log">
         {items.map((c) => (
           <li key={c.id}>
             <b>{new Date(c.changedAt).toLocaleString("vi-VN")}</b>
@@ -505,26 +528,49 @@ export function AutoDispatchPage() {
   const q = useQuery({ queryKey: settingsKey, queryFn: () => unwrap(getAutoDispatchSettings()) });
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
   const [saved, setSaved] = useState(false);
+  const [tab, setTab] = useState<"settings" | "shadow" | "log">("settings");
   const canGoLive = hasPermission(me.data?.grants ?? [], GO_LIVE);
   return (
-    <div className="carriers stack">
-      <div className="page-h">
-        <div className="grow">
-          <p className="crumb">Vận chuyển / Tự gửi hãng</p>
-          <h1>Tự gửi hãng</h1>
-          <p className="sub">Đơn sạch tự tạo vận đơn theo lô; đơn rủi ro vào danh sách Cần duyệt để nhân viên xử lý.</p>
-        </div>
-      </div>
-      <LoadingState active={q.isPending} label="Đang tải cài đặt tự gửi" kind="lines" />
-      {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
-      {q.data !== undefined && (
-        <>
-          <BreakerCard settings={q.data} canReset={canGoLive} />
-          <SettingsForm key={q.data.version} s={q.data} canGoLive={canGoLive} saved={saved} setSaved={setSaved} />
-          {q.data.shadow && <ShadowReport />}
-          <ChangeLog catalog={q.data.catalog} />
-        </>
-      )}
+    <div className="carriers">
+      <Stack gap="lg">
+        <PageHeader
+          title="Tự gửi hãng"
+          crumbs={[{ label: "Cài đặt", to: "/settings" }, { label: "Tự gửi hãng" }]}
+          status={q.data === undefined ? undefined : <HeaderChip s={q.data} />}
+          meta="Đơn sạch tự tạo vận đơn theo lô; đơn rủi ro vào Cần duyệt."
+        />
+        <LoadingState active={q.isPending} label="Đang tải cài đặt tự gửi" kind="lines" />
+        {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
+        {q.data !== undefined && (
+          <Stack gap="md">
+            <Tabs
+              label="Phần của Tự gửi hãng"
+              value={tab === "shadow" && !q.data.shadow ? "settings" : tab}
+              onChange={(k) => {
+                setTab(k === "shadow" || k === "log" ? k : "settings");
+              }}
+              tabs={[
+                { key: "settings", label: "Cài đặt" },
+                ...(q.data.shadow ? [{ key: "shadow", label: "Báo cáo chạy bóng" }] : []),
+                { key: "log", label: "Nhật ký đổi cài đặt" },
+              ]}
+            />
+            {/* Thẻ Cài đặt luôn dựng (chỉ ẩn) để chuyển thẻ không làm mất thay đổi chưa lưu. */}
+            <div className="stack ad-settings" hidden={tab !== "settings" && !(tab === "shadow" && !q.data.shadow)}>
+              <SettingsForm
+                key={q.data.version}
+                s={q.data}
+                breaker={<BreakerCard settings={q.data} canReset={canGoLive} />}
+                canGoLive={canGoLive}
+                saved={saved}
+                setSaved={setSaved}
+              />
+            </div>
+            {tab === "shadow" && q.data.shadow && <ShadowReport />}
+            {tab === "log" && <ChangeLog catalog={q.data.catalog} />}
+          </Stack>
+        )}
+      </Stack>
     </div>
   );
 }

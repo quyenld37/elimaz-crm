@@ -3,20 +3,30 @@
    (bảng, ô nhập, nút) thêm cùng màn đó. */
 :root {
   --paper: #ffffff;
-  --surface: #f5f2ef;
-  --rule: #e8e2dc;
+  --surface: #f7f6f4;
+  --rule: #e4dfda;
   --ink: #2b2624;
   --label: #58504d;
-  --muted: #6e6560;
+  --muted: #625a55;
   --title: #1a1614;
   --buy: #c0392b;
   --error: var(--buy);
   --soft: #f9ebe7;
   --soft-sale: #fcf2ef;
+  /* ux-0312 (apps/crm/DESIGN.md): be đậm cho chip/số đếm thường, tông đỏ chữ cho nền hồng, tông vàng "cần chú ý" (chủ
+     shop duyệt 03/12), nền xanh nhạt cho "xong". */
+  --surface-strong: #f0eeeb;
+  --danger-text: #a8321f;
+  --danger-soft: #fbebe7;
+  --warn: #b07800;
+  --warn-text: #8a5a00;
+  --warn-soft: #fbf1dc;
+  --success-soft: #eaf2ed;
   --font-display: "Mulish", Arial, sans-serif;
   --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-logo: "Playfair Display", Georgia, serif;
   --space-sm: 8px;
+  --space-ms: 12px;
   --space-md: 16px;
   --space-lg: 24px;
   --space-xl: 40px;
@@ -42,6 +52,11 @@
 }
 * {
   box-sizing: border-box;
+}
+/* Ô tích, nút chọn của trình duyệt theo màu mực, không xanh dương mặc định (bản B). */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--ink);
 }
 html {
   -webkit-text-size-adjust: 100%;
@@ -72,6 +87,7 @@ p {
 }
 .stack-sm {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-sm);
 }
 a {
@@ -88,7 +104,7 @@ a {
   background: var(--paper);
   color: var(--ink);
   cursor: pointer;
-  font: 600 14px/1 var(--font-body);
+  font: 500 14px/1 var(--font-body);
   padding: 0;
   flex: none;
 }
@@ -123,7 +139,7 @@ a {
 }
 .brand .xs {
   color: var(--label);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.08em;
 }
 .side nav:focus {
@@ -135,7 +151,7 @@ a {
 .nav-g > p {
   padding: 0 var(--space-lg);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--label);
   line-height: 2;
 }
@@ -151,8 +167,9 @@ a {
   font-size: 14px;
 }
 .nav-a[aria-current="page"] {
-  border-left-color: var(--buy);
-  font-weight: 700;
+  /* Bản B (03/12): mục đang chọn chỉ nền be + chữ đậm vừa, không vạch đỏ một bên (DESIGN.md: đỏ chỉ cho việc gấp). */
+  border-left-color: transparent;
+  font-weight: 600;
   background: var(--surface);
 }
 .nav-a:hover {
@@ -161,6 +178,9 @@ a {
 /* Số đếm cạnh mục menu (HV02 M3, docs/mockups/m3/m3.css): quá hạn thì nền đỏ */
 .nav-a .grow {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .nav-n {
   display: inline-flex;
@@ -170,11 +190,12 @@ a {
   height: 20px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--surface);
+  background: transparent;
   color: var(--label);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   flex: none;
 }
 .nav-n.is-late {
@@ -198,6 +219,14 @@ a {
   padding-top: var(--space-md);
   border-top: 1px solid var(--rule);
   font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.side-user-t {
+  display: grid;
+  min-width: 0;
 }
 .top,
 .scrim {
@@ -207,6 +236,11 @@ a {
   padding: var(--space-lg) var(--space-xl) var(--space-xl);
   max-width: 1320px;
   width: 100%;
+  /* Tên dài không dấu cách (mã, tên 120 ký tự) bẻ dòng thay vì nới rộng cả trang; ô bảng giữ nguyên, cuộn trong khung. */
+  overflow-wrap: anywhere;
+}
+.main .ui-dt-scroll {
+  overflow-wrap: normal;
 }
 .banners {
   display: grid;
@@ -216,7 +250,7 @@ a {
 .banner {
   border-radius: var(--r-box);
   padding: var(--space-md);
-  font-weight: 600;
+  font-weight: 500;
 }
 .banner-info {
   background: var(--surface);
@@ -227,6 +261,13 @@ a {
 .banner-err {
   background: var(--soft-sale);
   border: 1px solid var(--buy);
+}
+.banner-act {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
 }
 /* Điện thoại, máy tính bảng: thanh trên 56px; menu trượt từ trái khi bấm ☰ (mockup M1). */
 @media (max-width: 999px) {
@@ -279,7 +320,7 @@ a {
     flex: 1 1 auto;
     min-width: 0;
     font-family: var(--font-display);
-    font-weight: 700;
+    font-weight: 600;
     font-size: 16px;
     color: var(--title);
   }
@@ -316,23 +357,24 @@ h3 {
   margin: 0;
 }
 h1 {
-  font-size: 26px;
+  font-size: 24px;
   line-height: 1.25;
   font-weight: 700;
 }
 h2 {
-  font-size: 18px;
-  line-height: 1.35;
-  font-weight: 700;
+  /* DESIGN.md: tiêu đề khối 16px (bản B đậm 600). */
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 600;
 }
 h3 {
   font-size: 16px;
   line-height: 1.4;
-  font-weight: 700;
+  font-weight: 600;
 }
 @media (max-width: 759px) {
   h1 {
-    font-size: 18px;
+    font-size: 20px;
   }
 }
 .small {
@@ -354,6 +396,7 @@ h3 {
   align-items: center;
   gap: var(--space-sm);
   flex-wrap: wrap;
+  min-width: 0;
 }
 .row-between {
   display: flex;
@@ -361,10 +404,19 @@ h3 {
   justify-content: space-between;
   gap: var(--space-sm);
   flex-wrap: wrap;
+  min-width: 0;
 }
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-md);
+}
+/* Trong ô bảng, cột tự co theo nội dung (bảng chia cột theo chiều rộng nội dung), không ép 0 */
+td > .stack,
+td > .stack-sm,
+th > .stack,
+th > .stack-sm {
+  grid-template-columns: none;
 }
 /* Đầu trang */
 .page-h {
@@ -402,7 +454,7 @@ h3 {
   min-width: var(--tap);
   padding: 0 var(--space-md);
   border-radius: var(--r);
-  font: 600 14px/1.2 var(--font-body);
+  font: 500 14px/1.2 var(--font-body);
   border: 1px solid var(--ink);
   background: var(--paper);
   color: var(--ink);
@@ -458,7 +510,7 @@ h3 {
   background: var(--paper);
   color: var(--ink);
   cursor: pointer;
-  font: 600 14px/1 var(--font-body);
+  font: 500 14px/1 var(--font-body);
   padding: 0;
   flex: none;
 }
@@ -484,7 +536,7 @@ h3 {
 .field > span:first-child,
 .field > label:first-child {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--label);
 }
 .input,
@@ -512,8 +564,9 @@ textarea.input {
   border-color: var(--buy);
 }
 .input.is-search {
-  background: var(--surface);
-  border-color: var(--surface);
+  /* Bản B: ô tìm như mọi ô nhập (nền giấy, viền --edge), không nền be. */
+  background: var(--paper);
+  border-color: var(--edge);
 }
 .input[readonly] {
   background: var(--surface);
@@ -580,30 +633,33 @@ textarea.input {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 1px 10px;
+  min-height: 24px;
+  padding: 0 10px;
   border-radius: 999px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   border: 1px solid var(--rule);
-  background: var(--surface);
-  color: var(--label);
+  background: transparent;
+  color: var(--ink);
   white-space: nowrap;
-  line-height: 1.6;
+  line-height: 1.4;
 }
+/* Lớp chip cũ theo 6 tông của DESIGN.md (ux-0312): không nền đen đặc, đỏ chỉ cho lỗi. */
 .chip-ok {
-  background: var(--paper);
-  border-color: var(--success);
+  background: var(--success-soft);
   color: var(--success);
 }
 .chip-err {
-  background: var(--soft-sale);
-  border-color: var(--buy);
-  color: var(--buy);
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+.chip-ok,
+.chip-err {
+  border-color: transparent;
 }
 .chip-dark {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
+  background: transparent;
+  color: var(--ink);
 }
 .chip-line {
   background: var(--paper);
@@ -667,7 +723,7 @@ textarea.input {
 .tbl th {
   text-align: left;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--label);
   padding: 8px 12px;
   border-bottom: 1px solid var(--rule);
@@ -868,10 +924,10 @@ dialog.drawer {
 }
 .money {
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 500;
 }
 .bold {
-  font-weight: 700;
+  font-weight: 600;
 }
 .nowrap {
   white-space: nowrap;
@@ -967,7 +1023,7 @@ dialog.drawer {
   border: 1px solid var(--rule);
   border-radius: 999px;
   background: var(--paper);
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   font-family: var(--font-body);
   font-size: 14px;
@@ -982,7 +1038,7 @@ dialog.drawer {
 /* Lớp chung của biểu mẫu hai cột (Task 324, chép từ m1.css): nhãn nhỏ, lưới ô nhập, hai cột, phần chỉ hiện từ 1000 px. */
 .label {
   color: var(--label);
-  font-weight: 600;
+  font-weight: 500;
   font-size: 13px;
 }
 .grid-f {
@@ -1029,47 +1085,95 @@ dialog.drawer {
   flex: 1 1 auto;
   min-width: 0;
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 16px;
   color: var(--title);
 }
 .top-menu,
 .top-wm,
-.top-search,
 .top-user {
   display: none;
 }
-.top-new {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs, 4px);
-  flex: none;
-  text-decoration: none;
+/* ux-0312: đường dẫn ở thanh trên (của PageHeader qua ô #top-crumb, không có thì "nhóm / màn"). */
+.top-crumb {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--muted);
 }
-.kbar {
+.top-crumb ol {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  width: calc(100% - 2 * var(--space-md));
-  margin: 0 var(--space-md) var(--space-sm);
-  min-height: 40px;
-  padding: 0 var(--space-sm);
-  border: 1px solid var(--rule);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.top-crumb li {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top-crumb li + li::before {
+  content: "/";
+  margin-right: var(--space-sm);
+  color: var(--muted);
+}
+.top-crumb a {
+  color: var(--label);
+  text-decoration: none;
+}
+.top-crumb a:hover {
+  text-decoration: underline;
+}
+.top-crumb li:last-child,
+.top-crumb [aria-current="page"] {
+  color: var(--ink);
+  font-weight: 500;
+}
+.top-crumb .ui-crumb {
+  font-size: 13px;
+}
+.top-crumb .ui-crumb li + li::before {
+  margin-right: var(--space-sm);
+}
+.top-crumb:has(.ui-crumb) .top-trail {
+  display: none;
+}
+.top-search {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex: none;
+  width: 320px;
+  height: 36px;
+  padding: 0 var(--space-ms);
+  border: 1px solid var(--edge);
   border-radius: var(--r);
   background: var(--paper);
-  color: var(--label);
+  color: var(--muted);
   font: 400 13px/1 var(--font-body);
   cursor: pointer;
   text-align: left;
 }
-.kbar .grow {
-  flex: 1 1 auto;
+.top-search:hover {
+  border-color: var(--ink);
 }
-.kbar kbd {
-  font: 600 11px/1 var(--font-body);
+.top-search-t {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top-search kbd {
+  font: 500 11px/1 var(--font-body);
   border: 1px solid var(--rule);
   border-radius: 4px;
-  padding: 2px 5px;
+  padding: 3px 5px;
+  color: var(--label);
 }
 .nav-ic {
   flex: none;
@@ -1084,7 +1188,7 @@ button.nav-a {
   text-align: left;
 }
 button.nav-a[data-active="true"] {
-  font-weight: 700;
+  font-weight: 600;
 }
 .nav-a .chev {
   margin-left: var(--space-sm);
@@ -1110,7 +1214,7 @@ button.nav-a[data-active="true"] {
   background: var(--surface);
 }
 .nav-s[aria-current="page"] {
-  font-weight: 700;
+  font-weight: 600;
   background: var(--surface);
 }
 .nav-s .grow {
@@ -1135,32 +1239,94 @@ button.nav-a[data-active="true"] {
   top: 72px;
 }
 .settings-toc a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
   padding: 8px var(--space-sm);
   border-radius: var(--r);
   color: var(--ink);
   text-decoration: none;
   font-size: 14px;
 }
+.settings-toc-g {
+  display: grid;
+  gap: 2px;
+  margin-top: var(--space-sm);
+}
+.settings-toc-g p {
+  margin: 0;
+  padding: 0 var(--space-sm);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--label);
+}
+.settings-toc a.settings-toc-tech {
+  margin-top: var(--space-md);
+  font-size: 12px;
+  color: var(--label);
+}
 .settings-toc a:hover {
   background: var(--surface);
 }
 .settings-toc a[aria-current="page"] {
   background: var(--surface);
-  font-weight: 700;
+  font-weight: 600;
 }
+.settings-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+  gap: var(--space-lg);
+  align-items: start;
+}
+.settings-sec {
+  display: grid;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.settings-sec-h {
+  font-size: 14px;
+  margin: 0;
+}
+/* Mỗi nhóm một khung, mỗi mục một dòng đều nhau: tên, một dòng mô tả, › (ux-0312). */
 .settings-list {
   list-style: none;
+  margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: var(--space-sm);
-}
-.settings-list a {
-  display: block;
-  padding: var(--space-md);
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
+}
+.settings-list li + li {
+  border-top: 1px solid var(--rule);
+}
+.settings-list a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-ms);
+  row-gap: 2px;
+  align-items: center;
+  padding: var(--space-ms) var(--space-md);
   text-decoration: none;
+  min-width: 0;
+}
+.settings-list a > :not(.settings-go) {
+  grid-column: 1;
+}
+.settings-go {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  color: var(--muted);
+  font-size: 18px;
+}
+.settings-list a:hover {
+  background: var(--surface);
+}
+.settings-card-t {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.settings-card-t b {
   font-weight: 600;
 }
 .kpal {
@@ -1170,7 +1336,7 @@ button.nav-a[data-active="true"] {
 }
 .kpal-h {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--label);
   margin: var(--space-sm) 0 4px;
 }
@@ -1188,8 +1354,15 @@ button.nav-a[data-active="true"] {
   text-decoration: none;
 }
 .kpal-list a:hover,
-.kpal-list a:focus-visible {
+.kpal-list a:focus-visible,
+.kpal-list a[data-active="true"] {
   background: var(--surface);
+}
+.kpal-list a {
+  overflow-wrap: anywhere;
+}
+.kpal-keys {
+  margin: var(--space-sm) 0 0;
 }
 @media (max-width: 999px) {
   .top {
@@ -1197,9 +1370,20 @@ button.nav-a[data-active="true"] {
   }
   .top-menu,
   .top-wm,
-  .top-search,
   .top-user {
     display: inline-flex;
+  }
+  .top-search {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-color: transparent;
+    justify-content: center;
+    color: var(--ink);
+  }
+  .top-search-t,
+  .top-search kbd {
+    display: none;
   }
   .top-wm {
     display: inline;
@@ -1240,7 +1424,7 @@ button.nav-a[data-active="true"] {
   }
   .tabbar a[aria-current="page"] {
     color: var(--title);
-    font-weight: 700;
+    font-weight: 600;
   }
   .tabbar .nav-ic {
     margin: 0;
@@ -1259,4 +1443,107 @@ button.nav-a[data-active="true"] {
   .settings-toc a {
     white-space: nowrap;
   }
+}
+/* Điện thoại: thanh trên chỉ còn ☰, tên màn, (chip của màn), tìm, "+" Lên đơn (mockup man-chinh, bản 390); chữ ELIMAZ và
+   nút tài khoản ẩn vì menu trượt đã có tên và tài khoản. Mục lục Cài đặt xếp nhiều dòng thay vì một hàng dài 930 px. */
+@media (max-width: 759px) {
+  .top-wm,
+  .top-user {
+    display: none;
+  }
+  /* Điện thoại: không lặp tiêu đề; màn có đường dẫn thì chỉ hiện "‹ mục cha" để quay lại. */
+  .top-crumb .top-trail {
+    display: none;
+  }
+  .top-crumb .ui-crumb li {
+    display: none;
+  }
+  .top-crumb .ui-crumb li:nth-last-child(2) {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .top-crumb .ui-crumb ol {
+    flex-wrap: nowrap;
+  }
+  .top-crumb .ui-crumb li:nth-last-child(2) a {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .top-crumb .ui-crumb li:nth-last-child(2)::before {
+    content: "‹";
+    margin: 0;
+    flex: none;
+  }
+  .top .top-slot {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .top .top-chip {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Điện thoại (ux-0312): mục lục Cài đặt là MỘT hàng chip cuộn ngang, không chiếm nửa màn đầu. */
+  .settings-toc {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: var(--space-sm);
+    overflow-x: auto;
+    scrollbar-width: none;
+    height: auto;
+  }
+  .settings-toc-g {
+    display: contents;
+  }
+  .settings-toc-g p,
+  .settings-toc a.settings-toc-tech {
+    display: none;
+  }
+  .settings-toc a {
+    flex: none;
+    white-space: nowrap;
+    min-height: 36px;
+    padding: 0 var(--space-ms);
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    font-size: 13px;
+  }
+  .settings-toc a[aria-current="page"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
+  }
+}
+
+/* H14, H18: liên kết (hoặc nút) căng ra phủ cả dòng bảng; nút khác trong dòng đặt .row-above để vẫn bấm riêng được. */
+tr:has(.row-link) {
+  position: relative;
+  cursor: pointer;
+}
+.row-link {
+  color: inherit;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+}
+.row-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.row-above {
+  position: relative;
+  z-index: 1;
 }

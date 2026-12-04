@@ -10,7 +10,7 @@
 // đang áp được hỏi lại mỗi 2 s (không có báo hiệu realtime cho bản nhập). Mọi đường ghi qua useWriteAction (khóa chống
 // trùng sinh lúc bấm, gửi lại cùng khóa khi mạng chập, máy chủ bận).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type DragEvent } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import {
   applyCatalogImport,
@@ -29,10 +29,11 @@ import { useAbortOnUnmount, useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
 import { xhrPut } from "../products/useUpload";
-import { Button, Dialog } from "../../ui";
+import { Button, Dialog, FileDrop, Notice, PageHeader, Stack, StatTile, StatTiles, StatusChip, Steps } from "../../ui";
 import { ImportErrors } from "./ImportErrors";
 import {
   IMPORT_PURPOSE,
+  MAX_BYTES,
   POLL_MS,
   XLSX_TYPE,
   checkLocalFile,
@@ -90,24 +91,6 @@ function useImport(id: string | null) {
   });
 }
 
-function Steps({ view }: { view: View }) {
-  const step = stepOf(view);
-  return (
-    <ol className="steps">
-      {STEPS.map((label, i) => {
-        const n = i + 1;
-        const cls = n < step ? "is-done" : n === step ? "is-on" : undefined;
-        return (
-          <li key={label} className={cls}>
-            <b>{n}</b>
-            {label}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 export function ImportPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -127,7 +110,6 @@ export function ImportPage() {
   const [uploading, setUploading] = useState<Uploading | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [confirm, setConfirm] = useState(false);
-  const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const abort = useAbortOnUnmount();
 
@@ -219,12 +201,6 @@ export function ImportPage() {
     input.current?.click();
   };
 
-  const onDrop = (e: DragEvent) => {
-    e.preventDefault();
-    setOver(false);
-    void pick(e.dataTransfer.files[0]);
-  };
-
   const doApply = async () => {
     if (data === undefined) return;
     const r = await apply.run({ id: data.id, version: data.version });
@@ -246,21 +222,25 @@ export function ImportPage() {
   const name = fileName === "" ? "Tệp" : fileName;
 
   return (
-    <>
-      <div className="page-h">
-        <div>
-          <h1>Nhập sản phẩm từ Excel</h1>
-          <p className="sub">
-            Một dòng mỗi biến thể, khớp theo SKU: có rồi thì cập nhật, chưa có thì tạo. Kiểm hết trước; có một lỗi là
-            không ghi gì.
-          </p>
+    <div className="imp-page">
+      <Stack gap="md">
+        <PageHeader
+          title="Nhập sản phẩm từ Excel"
+          crumbs={[{ label: "Sản phẩm", to: "/san-pham" }, { label: "Nhập Excel" }]}
+          meta="Khớp theo SKU: có rồi thì cập nhật, chưa có thì tạo. Có một lỗi là không ghi gì."
+        />
+        <div className="imp-steps">
+          <Steps label="Các bước nhập" steps={STEPS} current={stepOf(view) - 1} />
         </div>
-      </div>
-      <Steps view={view} />
+        <p className="imp-step-ph small" aria-hidden="true">
+          {`Bước ${String(stepOf(view))}/${String(STEPS.length)} · ${STEPS[stepOf(view) - 1] ?? ""}`}
+        </p>
+      </Stack>
       <input
         ref={input}
         type="file"
         accept={ACCEPT}
+        aria-label="Chọn tệp Excel"
         hidden
         onChange={(e) => {
           const f = e.currentTarget.files?.[0];
@@ -271,46 +251,62 @@ export function ImportPage() {
 
       <div className="stack">
         {problem?.kind === "file" && (
-          <div className="box box-err">
-            <b>{TEXT_NOT_READABLE}</b> <span>{TEXT_NOT_READABLE_HINT}</span>
-          </div>
+          <Notice tone="err" title="Chưa nhập được.">
+            {TEXT_NOT_READABLE_HINT}
+          </Notice>
         )}
         {problem?.kind === "text" && (
-          <div className="box box-err" role="alert">
-            <b>Chưa nhập được.</b> <span>{problem.text}</span>
-          </div>
+          <Notice tone="err" title="Chưa nhập được.">
+            {problem.text}
+          </Notice>
         )}
         {problem === null && openFailed && (
-          <div className="box box-err" role="alert">
-            <b>Không mở được bản nhập.</b> <span>{errorMessage(imp.error)}</span>
-          </div>
+          <Notice
+            tone="err"
+            title="Không mở được bản nhập."
+            action={{
+              label: "Thử lại",
+              onClick: () => {
+                void imp.refetch();
+              },
+            }}
+          >
+            {errorMessage(imp.error)}
+          </Notice>
         )}
 
         {uploading !== null && (
-          <div className="card">
-            <div className="row-between">
-              <b className="imp-name">{uploading.name}</b>
-              <span className="small muted num">
-                {fmtSize(uploading.size)} · {percent(uploading.loaded, uploading.size)}%
-              </span>
-            </div>
-            <div className="bar mt-sm">
+          <div className="card imp-card">
+            <FileRow
+              name={uploading.name}
+              chip={<StatusChip tone="current">Đang tải lên</StatusChip>}
+              meta={`${fmtSize(uploading.size)} · ${String(percent(uploading.loaded, uploading.size))}%`}
+            />
+            <div
+              className="bar"
+              role="progressbar"
+              aria-label={`Đang tải ${uploading.name}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={percent(uploading.loaded, uploading.size)}
+            >
               <i style={{ width: `${String(percent(uploading.loaded, uploading.size))}%` }} />
             </div>
           </div>
         )}
 
         {showStart && (
-          <div className="cols">
-            <div className="card">
+          <div className="imp-start">
+            <div className="card imp-card">
               <h2>1. Tải tệp mẫu</h2>
               <p>
-                Tệp mẫu có sẵn danh sách danh mục, trạng thái và một cột cho mỗi thuộc tính đang có. Trang "Hướng dẫn"
-                trong tệp ghi cách điền.
+                Có sẵn danh sách danh mục, trạng thái và một cột cho mỗi thuộc tính. Trang "Hướng dẫn" ghi cách điền.
               </p>
-              <div className="mt-md">
+              <div>
                 <Button
-                  disabled={downloading}
+                  variant={downloaded ? "secondary" : "primary"}
+                  loading={downloading}
+                  loadingLabel="Đang tải tệp mẫu…"
                   onClick={() => {
                     void download();
                   }}
@@ -319,35 +315,36 @@ export function ImportPage() {
                 </Button>
               </div>
               {downloadError !== null && (
-                <p className="err-text mt-sm" role="alert">
+                <p className="err-text" role="alert">
                   {downloadError}
                 </p>
               )}
-              <p className="hint mt-sm">Không nhận tệp xuất từ Nhanh: chép dữ liệu sang tệp mẫu của CRM.</p>
+              <p className="hint">Không nhận tệp xuất từ Nhanh: chép dữ liệu sang tệp mẫu của CRM.</p>
             </div>
-            <div className="card">
+            <div className="card imp-card">
               <h2>2. Chọn tệp đã điền</h2>
-              {!canUpload && <p className="reason">{TEXT_NO_UPLOAD_RIGHT}</p>}
+              {!canUpload && (
+                <Notice tone="err" title="Không có quyền tải tệp.">
+                  {TEXT_NO_UPLOAD_RIGHT}
+                </Notice>
+              )}
               {canUpload && (
-                <div
-                  className={over ? "drop is-over" : "drop"}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setOver(true);
-                  }}
-                  onDragLeave={() => {
-                    setOver(false);
-                  }}
-                  onDrop={onDrop}
-                >
-                  <p>
-                    <b>Kéo tệp .xlsx vào đây</b> hoặc
-                  </p>
-                  <Button variant="primary" onClick={choose}>
-                    Chọn tệp
-                  </Button>
-                  <p className="hint">Tối đa 5 MB, 20.000 dòng. Ô có công thức sẽ bị từ chối.</p>
-                </div>
+                <>
+                  <FileDrop
+                    label="Chọn tệp .xlsx đã điền"
+                    accept={[XLSX_TYPE]}
+                    extensions={[".xlsx"]}
+                    maxBytes={MAX_BYTES}
+                    noun="tệp"
+                    onFiles={(files) => {
+                      void pick(files[0]);
+                    }}
+                    onReject={() => {
+                      setProblem({ kind: "file" });
+                    }}
+                  />
+                  <p className="hint">Tối đa 20.000 dòng. Ô có công thức sẽ bị từ chối.</p>
+                </>
               )}
             </div>
           </div>
@@ -372,6 +369,7 @@ export function ImportPage() {
         <Dialog
           open
           title="Áp dụng tệp nhập?"
+          tone="info"
           busy={apply.pending}
           onClose={() => {
             setConfirm(false);
@@ -379,6 +377,7 @@ export function ImportPage() {
           footer={
             <>
               <Button
+                disabled={apply.pending}
                 onClick={() => {
                   setConfirm(false);
                 }}
@@ -387,7 +386,8 @@ export function ImportPage() {
               </Button>
               <Button
                 variant="primary"
-                disabled={apply.pending}
+                loading={apply.pending}
+                loadingLabel="Đang áp dụng…"
                 onClick={() => {
                   void doApply();
                 }}
@@ -399,11 +399,12 @@ export function ImportPage() {
         >
           <p>
             Tạo <b>{fmtInt(data.summary.create)}</b> biến thể, cập nhật <b>{fmtInt(data.summary.update)}</b> biến thể
-            của <b>{fmtInt(data.summary.models)}</b> mẫu. Giá đổi của mẫu đang bán hiện trên web ngay sau đó.
+            của <b>{fmtInt(data.summary.models)}</b> mẫu.
           </p>
+          <p>Giá đổi của mẫu đang bán hiện trên web ngay sau đó.</p>
         </Dialog>
       )}
-    </>
+    </div>
   );
 }
 
@@ -418,14 +419,48 @@ interface ImportViewProps {
   applyMessage: string | null;
 }
 
-function ChooseAgain({ onChoose, label }: { onChoose: (() => void) | null; label: string }) {
-  if (onChoose === null) return <p className="reason mt-sm">{TEXT_NO_UPLOAD_RIGHT}</p>;
+/** Dòng tên tệp + chip kết quả + nút ở bên phải: khuôn chung của mọi kết quả kiểm (mockup mục 3). */
+function FileRow({
+  name,
+  chip,
+  meta,
+  children,
+}: {
+  name: string;
+  chip: ReactNode;
+  meta?: string;
+  children?: ReactNode;
+}) {
   return (
-    <div className="row mt-sm">
-      <Button variant="primary" onClick={onChoose}>
-        {label}
-      </Button>
+    <div className="imp-file">
+      <b className="imp-name" title={name}>
+        {name}
+      </b>
+      {chip}
+      {meta !== undefined && <span className="small muted num">{meta}</span>}
+      {children !== undefined && <span className="imp-acts">{children}</span>}
     </div>
+  );
+}
+
+/** Nút "chọn tệp" của một kết quả; thiếu quyền tải tệp thì nói lý do ngay cạnh nút (khóa). */
+function ChooseButton({
+  onChoose,
+  label,
+  primary,
+}: {
+  onChoose: (() => void) | null;
+  label: string;
+  primary: boolean;
+}) {
+  return (
+    <Button
+      variant={primary ? "primary" : "secondary"}
+      disabledReason={onChoose === null ? "Chưa có quyền tải tệp" : undefined}
+      onClick={onChoose ?? undefined}
+    >
+      {label}
+    </Button>
   );
 }
 
@@ -434,15 +469,12 @@ function ImportView({ imp, name, originalAt, onChoose, onApply, applyMessage }: 
   switch (imp.status) {
     case "validating":
       return (
-        <div className="card">
-          <div className="row-between">
-            <b className="imp-name">{name}</b>
-            <span className="chip">Đang kiểm</span>
-          </div>
-          <p className="small muted mt-sm">
+        <div className="card imp-card">
+          <FileRow name={name} chip={<StatusChip tone="current">Đang kiểm</StatusChip>} />
+          <p className="small muted">
             Đang đọc và kiểm từng dòng, thường dưới một phút. Có thể rời trang; kết quả giữ ở đây.
           </p>
-          <div className="bar is-busy mt-sm">
+          <div className="bar is-busy">
             <i />
           </div>
         </div>
@@ -450,115 +482,111 @@ function ImportView({ imp, name, originalAt, onChoose, onApply, applyMessage }: 
     case "invalid":
       if (fileErrors(imp))
         return (
-          <div className="box box-err">
-            <b>{TEXT_NOT_READABLE}</b> <span>{imp.errors.map((e) => e.message).join(" ")}</span>
-            <ChooseAgain onChoose={onChoose} label="Chọn tệp khác" />
+          <div className="stack">
+            <FileRow name={name} chip={<StatusChip tone="danger">Không đọc được</StatusChip>}>
+              <ChooseButton onChoose={onChoose} label="Chọn tệp khác" primary />
+            </FileRow>
+            <Notice tone="err" title={TEXT_NOT_READABLE}>
+              {imp.errors.map((e) => e.message).join(" ")}
+            </Notice>
           </div>
         );
       return (
-        <>
-          <div className="box box-err">
-            <b>Chưa ghi gì: tệp có {fmtInt(s.errors ?? imp.errors.length)} lỗi.</b>{" "}
-            <span>
-              Sửa các dòng dưới trong tệp rồi tải lên lại. Số dòng là số dòng trong Excel (dòng 1 là tiêu đề).
-            </span>
-            {imp.errors.length < (s.errors ?? 0) && (
-              <p className="small mt-sm">Đang hiện {fmtInt(imp.errors.length)} lỗi đầu.</p>
-            )}
-            <ChooseAgain onChoose={onChoose} label="Chọn tệp đã sửa" />
-          </div>
+        <div className="stack">
+          <FileRow
+            name={name}
+            chip={<StatusChip tone="danger">{`${fmtInt(s.errors ?? imp.errors.length)} lỗi`}</StatusChip>}
+          >
+            <ChooseButton onChoose={onChoose} label="Chọn tệp đã sửa" primary />
+          </FileRow>
+          <Notice tone="err" title={`Chưa ghi gì: tệp có ${fmtInt(s.errors ?? imp.errors.length)} lỗi.`}>
+            Sửa các dòng dưới trong tệp rồi tải lên lại. Số dòng là số dòng trong Excel (dòng 1 là tiêu đề).
+          </Notice>
           <ImportErrors errors={imp.errors} />
-        </>
+          <p className="small muted">
+            {imp.errors.length < (s.errors ?? 0)
+              ? `Đang hiện ${fmtInt(imp.errors.length)} lỗi đầu trong ${fmtInt(s.errors ?? 0)} lỗi.`
+              : `Đang hiện ${fmtInt(imp.errors.length)} lỗi.`}
+          </p>
+        </div>
       );
     case "ready":
       return (
-        <div className="card">
-          <div className="row-between">
-            <h2 className="imp-name">{name} sẵn sàng</h2>
-            <span className="chip chip-ok">Hợp lệ</span>
-          </div>
-          <div className="kpis">
-            <Kpi label="Mẫu" value={s.models} />
-            <Kpi label="Biến thể tạo mới" value={s.create} />
-            <Kpi label="Biến thể cập nhật" value={s.update} />
-            <Kpi label="Giữ nguyên" value={s.unchanged} />
-          </div>
-          <p className="small muted mt-md">
-            Áp dụng ghi tất cả trong một lần: hoặc đủ {fmtInt(variantTotal(s))} biến thể, hoặc không gì cả.
-          </p>
-          {applyMessage !== null && (
-            <p className="err-text mt-sm" role="alert">
-              {applyMessage}
-            </p>
-          )}
-          <div className="savebar mt-md">
+        <div className="stack">
+          <FileRow name={name} chip={<StatusChip tone="success">Hợp lệ</StatusChip>}>
             {onChoose !== null && <Button onClick={onChoose}>Chọn tệp khác</Button>}
             <Button variant="primary" onClick={onApply}>
               Áp dụng…
             </Button>
-          </div>
+          </FileRow>
+          <StatTiles label="Kết quả kiểm">
+            <StatTile label="Mẫu" value={fmtInt(s.models)} />
+            <StatTile label="Biến thể tạo mới" value={fmtInt(s.create)} />
+            <StatTile label="Biến thể cập nhật" value={fmtInt(s.update)} />
+            <StatTile label="Giữ nguyên" value={fmtInt(s.unchanged)} />
+          </StatTiles>
+          <p className="small muted">
+            Áp dụng ghi tất cả trong một lần: hoặc đủ {fmtInt(variantTotal(s))} biến thể, hoặc không gì cả.
+          </p>
+          {applyMessage !== null && <Notice tone="err">{applyMessage}</Notice>}
         </div>
       );
     case "applying":
       return (
-        <div className="card">
-          <div className="row-between">
-            <b>Đang áp dụng…</b>
-            <span className="chip">Đang ghi</span>
-          </div>
-          <div className="bar is-busy mt-sm">
+        <div className="card imp-card">
+          <FileRow name="Đang áp dụng…" chip={<StatusChip tone="current">Đang ghi</StatusChip>} />
+          <div className="bar is-busy">
             <i />
           </div>
-          <p className="small muted mt-sm">Thường dưới 20 giây cho 1.000 biến thể.</p>
+          <p className="small muted">Thường dưới 20 giây cho 1.000 biến thể.</p>
         </div>
       );
     case "applied":
       return (
-        <div className="box box-ok">
-          <b className="ok-text">Đã nhập xong.</b> {fmtInt(s.models)} mẫu: tạo {fmtInt(s.create)} biến thể, cập nhật{" "}
-          {fmtInt(s.update)}.
-          <div className="row mt-sm">
-            <Button to="/san-pham">Xem danh sách sản phẩm</Button>
+        <div className="stack">
+          <Notice tone="ok" title="Đã nhập xong.">
+            {fmtInt(s.models)} mẫu: tạo {fmtInt(s.create)} biến thể, cập nhật {fmtInt(s.update)}.
+          </Notice>
+          <div className="row">
+            <Button variant="primary" to="/san-pham">
+              Xem danh sách sản phẩm
+            </Button>
           </div>
         </div>
       );
     case "duplicate":
       return (
-        <div className="box box-info">
-          <b>
-            {originalAt === undefined
-              ? "Tệp này đã nhập trước đây."
-              : `Tệp này đã nhập lúc ${fmtTime(new Date(originalAt))}.`}
-          </b>{" "}
-          Nội dung giống hệt lần đó nên không có gì thay đổi. Muốn sửa thì sửa tệp rồi tải lên lại.
-          <ChooseAgain onChoose={onChoose} label="Chọn tệp khác" />
+        <div className="stack">
+          <FileRow name={name} chip={<StatusChip tone="off">Đã nhập trước đây</StatusChip>}>
+            <ChooseButton onChoose={onChoose} label="Chọn tệp khác" primary />
+          </FileRow>
+          <Notice
+            tone="info"
+            title={
+              originalAt === undefined
+                ? "Tệp này đã nhập trước đây."
+                : `Tệp này đã nhập lúc ${fmtTime(new Date(originalAt))}.`
+            }
+          >
+            Nội dung giống hệt lần đó nên không có gì thay đổi. Muốn sửa thì sửa tệp rồi tải lên lại.
+          </Notice>
         </div>
       );
     case "failed": {
       const [only] = imp.errors;
       return (
-        <>
-          <div className="box box-err">
-            <b>Không ghi được, không có gì thay đổi.</b>{" "}
-            <span>
-              {imp.errors.length === 1 && only !== undefined
-                ? `${only.row === 0 ? "" : `Dòng ${rowText(only.row)}: `}${only.message.replace(/[.\s]+$/, "")}. Sửa tệp rồi tải lên lại.`
-                : "Sửa các dòng dưới trong tệp rồi tải lên lại."}
-            </span>
-            <ChooseAgain onChoose={onChoose} label="Chọn tệp đã sửa" />
-          </div>
+        <div className="stack">
+          <FileRow name={name} chip={<StatusChip tone="danger">Không ghi được</StatusChip>}>
+            <ChooseButton onChoose={onChoose} label="Chọn tệp đã sửa" primary />
+          </FileRow>
+          <Notice tone="err" title="Không ghi được, không có gì thay đổi.">
+            {imp.errors.length === 1 && only !== undefined
+              ? `${only.row === 0 ? "" : `Dòng ${rowText(only.row)}: `}${only.message.replace(/[.\s]+$/, "")}. Sửa tệp rồi tải lên lại.`
+              : "Sửa các dòng dưới trong tệp rồi tải lên lại."}
+          </Notice>
           {imp.errors.length > 1 && <ImportErrors errors={imp.errors} />}
-        </>
+        </div>
       );
     }
   }
-}
-
-function Kpi({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="kpi">
-      <span className="small muted">{label}</span>
-      <div className="v">{fmtInt(value)}</div>
-    </div>
-  );
 }

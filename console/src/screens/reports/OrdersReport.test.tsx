@@ -35,7 +35,7 @@ describe("OrdersReport — số liệu kịch bản chín đơn", () => {
   it("nhóm Nhân viên phụ trách: An 4 / Bình 3 / Chưa phân công 1, dòng Tổng 8, 1.910.000, TB 272.857, 66,66%", async () => {
     const f = fakeSales();
     renderSales(f, PATH);
-    await screen.findByText("Nguyễn Thị An");
+    await screen.findAllByText("Nguyễn Thị An");
     expect(within(rowOf("Nguyễn Thị An")).getByRole("button", { name: "4" })).toBeTruthy();
     expect(within(rowOf("Nguyễn Thị An")).getByText("1.150.000 ₫")).toBeTruthy();
     expect(within(rowOf("Nguyễn Thị An")).getByText("287.500 ₫")).toBeTruthy();
@@ -63,9 +63,9 @@ describe("OrdersReport — số liệu kịch bản chín đơn", () => {
   it("đổi Nhóm theo sang Kênh: gọi lại groupBy=channel; số cũ không hiện khi đang tải", async () => {
     const f = fakeSales();
     renderSales(f, PATH);
-    await screen.findByText("Nguyễn Thị An");
+    await screen.findAllByText("Nguyễn Thị An");
     fireEvent.click(screen.getByRole("radio", { name: "Kênh" }));
-    expect(screen.queryByText("Nguyễn Thị An")).toBeNull();
+    expect(screen.queryAllByText("Nguyễn Thị An")).toHaveLength(0);
     expect(screen.queryByRole("table", { name: "Báo cáo đơn" })).toBeNull();
     await waitFor(() => {
       expect(asQuery(ordersGets(f).at(-1)).get("groupBy")).toBe("channel");
@@ -98,7 +98,7 @@ describe("OrdersReport — bấm ô số mở danh sách chi tiết (hành vi (a
   it("bấm ô 4 của An: ngăn chi tiết 'Nguyễn Thị An · Đơn lên · 4 đơn', gọi metric=placed, cellDimension=care_by, cellKey của An", async () => {
     const f = fakeSales();
     renderSales(f, PATH);
-    await screen.findByText("Nguyễn Thị An");
+    await screen.findAllByText("Nguyễn Thị An");
     fireEvent.click(within(rowOf("Nguyễn Thị An")).getByRole("button", { name: "4" }));
     const panel = await screen.findByRole("complementary", { name: "Danh sách chi tiết" });
     expect(await within(panel).findByText("Nguyễn Thị An · Đơn lên · 4 đơn")).toBeTruthy();
@@ -116,7 +116,7 @@ describe("OrdersReport — bấm ô số mở danh sách chi tiết (hành vi (a
   it("bấm ô Doanh số mở metric=placed_active; ô Thành công mở metric=delivered", async () => {
     const f = fakeSales();
     renderSales(f, PATH);
-    await screen.findByText("Nguyễn Thị An");
+    await screen.findAllByText("Nguyễn Thị An");
     fireEvent.click(within(rowOf("Nguyễn Thị An")).getByRole("button", { name: "1.150.000 ₫" }));
     await screen.findByText("Nguyễn Thị An · Đơn chưa hủy · 4 đơn");
     expect(asQuery(f.gets.filter((g) => g.includes("/drilldown")).at(-1)).get("metric")).toBe("placed_active");
@@ -127,7 +127,7 @@ describe("OrdersReport — bấm ô số mở danh sách chi tiết (hành vi (a
 
   it("ô 0 không bấm được", async () => {
     renderSales(fakeSales(), PATH);
-    await screen.findByText("Nguyễn Thị An");
+    await screen.findAllByText("Nguyễn Thị An");
     // Bình không có đơn thành công: "0" là chữ tĩnh.
     const cells = within(rowOf(LONG_NAME)).getAllByText("0");
     for (const c of cells) expect(c.tagName).not.toBe("BUTTON");
@@ -144,7 +144,7 @@ describe("OrdersReport — cơ sở ngày hoàn tất", () => {
   it("đổi sang Ngày hoàn tất: cột Đơn lên, Hủy ẩn; Số đơn là chữ tĩnh; Doanh số (đơn giao xong) bấm được", async () => {
     const f = fakeSales();
     renderSales(f, PATH);
-    await screen.findByText("Nguyễn Thị An");
+    await screen.findAllByText("Nguyễn Thị An");
     expect(screen.getByRole("columnheader", { name: "Đơn lên" })).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Ngày hoàn tất" }));
     await screen.findByRole("table", { name: "Báo cáo đơn" });
@@ -179,23 +179,24 @@ describe("OrdersReport — bộ lọc nhiều lựa chọn", () => {
   it("lọc Page P1: gửi pageId=P1; chọn thêm P2 gửi hai pageId; danh sách chi tiết mang cùng bộ lọc", async () => {
     const f = fakeSales();
     renderSales(f, PATH);
-    await screen.findByText("Nguyễn Thị An");
-    fireEvent.click(screen.getByRole("button", { name: "Lọc" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Page: tất cả" }));
+    await screen.findAllByText("Nguyễn Thị An");
+    fireEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
     const group = await screen.findByRole("group", { name: "Lọc theo Page" });
     fireEvent.click(within(group).getByRole("checkbox", { name: "Page ELIMAZ Công Sở" }));
-    fireEvent.click(within(group).getByRole("button", { name: "Áp dụng" }));
+    expect(screen.getAllByRole("group", { name: /^Lọc theo / })).toHaveLength(6);
+    fireEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
     await waitFor(() => {
       expect(asQuery(ordersGets(f).at(-1)).getAll("pageId")).toEqual([P1]);
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Page: 1 đã chọn" }));
+    expect(await screen.findByText(/^Page: Page ELIMAZ Công Sở$/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Bộ lọc · 1" }));
     const again = await screen.findByRole("group", { name: "Lọc theo Page" });
     fireEvent.click(within(again).getByRole("checkbox", { name: "Page ELIMAZ Dạo Phố" }));
-    fireEvent.click(within(again).getByRole("button", { name: "Áp dụng" }));
+    fireEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
     await waitFor(() => {
       expect(asQuery(ordersGets(f).at(-1)).getAll("pageId")).toEqual([P1, P2]);
     });
-    await screen.findByText("Nguyễn Thị An");
+    await screen.findAllByText("Nguyễn Thị An");
     fireEvent.click(within(rowOf("Nguyễn Thị An")).getByRole("button", { name: "4" }));
     await screen.findByRole("complementary", { name: "Danh sách chi tiết" });
     expect(asQuery(f.gets.find((g) => g.includes("/drilldown"))).getAll("pageId")).toEqual([P1, P2]);
@@ -204,7 +205,7 @@ describe("OrdersReport — bộ lọc nhiều lựa chọn", () => {
   it("bộ lọc không có ô gõ chữ; Bỏ lọc xóa hết", async () => {
     const f = fakeSales();
     renderSales(f, `${PATH}?page=${P1}`);
-    await screen.findByText("Nguyễn Thị An");
+    await screen.findAllByText("Nguyễn Thị An");
     expect(screen.queryByRole("textbox")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc" }));
     await waitFor(() => {
@@ -212,10 +213,51 @@ describe("OrdersReport — bộ lọc nhiều lựa chọn", () => {
     });
   });
 
+  it("chip có × gỡ riêng từng nhóm lọc (B3)", async () => {
+    const f = fakeSales();
+    renderSales(f, `${PATH}?page=${P1}`);
+    await screen.findAllByText("Nguyễn Thị An");
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc Page" }));
+    await waitFor(() => {
+      expect(asQuery(ordersGets(f).at(-1)).getAll("pageId")).toEqual([]);
+    });
+  });
+
+  it("Nhóm theo: 4 nút hay dùng + ô Khác (B2)", async () => {
+    const f = fakeSales();
+    renderSales(f, PATH);
+    await screen.findAllByText("Nguyễn Thị An");
+    const seg = screen.getByRole("radiogroup", { name: "Nhóm theo" });
+    expect(within(seg).getAllByRole("radio")).toHaveLength(4);
+    expect(
+      within(seg)
+        .getAllByRole("radio")
+        .map((r) => r.textContent),
+    ).toEqual(["Nhân viên phụ trách", "Kênh", "Hãng", "Ngày"]);
+    // Bốn chiều còn lại nằm trong ô Khác.
+    const other = screen.getByRole("combobox", { name: "Khác" });
+    for (const name of ["Trạng thái", "Nguồn", "Người tạo", "Page"]) {
+      expect(screen.getByRole("option", { name })).toBeTruthy();
+    }
+    fireEvent.change(other, { target: { value: "page" } });
+    await waitFor(() => {
+      expect(asQuery(ordersGets(f).at(-1)).get("groupBy")).toBe("page");
+    });
+    expect(await screen.findByRole("combobox", { name: "Khác: Page" })).toBeTruthy();
+  });
+
+  it("Cách tính ▾ gom câu giải thích dưới bảng (B4)", async () => {
+    renderSales(fakeSales(), PATH);
+    await screen.findAllByText("Nguyễn Thị An");
+    const calc = screen.getByText("Cách tính").closest("details");
+    expect(calc?.open).toBe(false);
+    expect(within(calc as HTMLElement).getByText(/Tỷ lệ thành công = thành công/)).toBeTruthy();
+  });
+
   it("giá trị lạ trên địa chỉ (nhóm, cơ sở, mã lọc) bị bỏ, không gửi lên máy chủ", async () => {
     const f = fakeSales();
     renderSales(f, `${PATH}?nhom=sql&tinh=x&page=a%20b%3B&hang=vtp`);
-    await screen.findByText("Nguyễn Thị An");
+    await screen.findAllByText("Nguyễn Thị An");
     const q = asQuery(ordersGets(f)[0]);
     expect(q.get("groupBy")).toBe("care_by");
     expect(q.get("basis")).toBe("placed");
@@ -248,14 +290,14 @@ describe("OrdersReport — trạng thái, chạy nền, xuất Excel, quyền", 
       params: { groupBy: "care_by", basis: "placed" },
     });
     await settleRun(f, qc, { status: "ready", report: "orders", result: { ...CARE_BY } });
-    expect(await screen.findByText("Nguyễn Thị An")).toBeTruthy();
+    expect(await screen.findAllByText("Nguyễn Thị An")).toBeTruthy();
     expect(f.writes).toHaveLength(1);
   });
 
   it("xuất Excel (có report.export): một POST report=orders, format=xlsx, params đủ kỳ, cơ sở, nhóm, lọc", async () => {
     const f = fakeSales();
     renderSales(f, `${PATH}?page=${P1}`);
-    await screen.findByText("Nguyễn Thị An");
+    await screen.findAllByText("Nguyễn Thị An");
     expect(await exportExcel(f)).toEqual({
       report: "orders",
       format: "xlsx",
@@ -265,7 +307,7 @@ describe("OrdersReport — trạng thái, chạy nền, xuất Excel, quyền", 
 
   it("người chỉ có quyền một Page: không có nút Xuất Excel; có dòng Phạm vi", async () => {
     renderSales(fakeSales({ grants: ONE_PAGE }), PATH);
-    await screen.findByText("Nguyễn Thị An");
+    await screen.findAllByText("Nguyễn Thị An");
     expect(screen.queryByRole("button", { name: "Xuất Excel" })).toBeNull();
     expect(screen.getByText(/Phạm vi: chỉ đơn của Page bạn được giao/)).toBeTruthy();
   });

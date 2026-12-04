@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // Gọi điện và ghi kết quả cuộc gọi (Task 176; mockup khung-ben-phai.html trạng thái A, C; HV30; CH17 phía màn hình).
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { typeDateTime } from "../../../ui/dateTestkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CallButton } from "./CallButton";
+import { CustomerCard } from "./CustomerCard";
 import { CONV, CUST, call, card, renderSide, sideFake, stubSide } from "./sidePanelTestkit";
 
 afterEach(() => {
@@ -17,50 +18,48 @@ function tomorrowAt15(): string {
   return `${String(d.getFullYear())}-${p(d.getMonth() + 1)}-${p(d.getDate())}T15:00`;
 }
 
+const callCard = (c = card(), canReply = true) => (
+  <CustomerCard card={c} canWriteCustomer={false} canReply={canReply} conversationId={CONV} />
+);
+
 async function openDialog() {
-  fireEvent.click(screen.getByRole("button", { name: "Ghi kết quả cuộc gọi" }));
+  fireEvent.click(screen.getByRole("button", { name: "Thao tác với khách" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Ghi kết quả cuộc gọi" }));
   return screen.findByRole("dialog", { name: "Kết quả cuộc gọi" });
 }
 
 /** Dựng nút gọi của thẻ mẫu, mở hộp thoại, chọn kết quả outcome; trả API giả và hộp thoại. */
 async function openWith(outcome: string) {
   const f = stubSide(sideFake());
-  renderSide(<CallButton card={card()} conversationId={CONV} canReply />);
+  renderSide(callCard());
   const dlg = await openDialog();
   fireEvent.click(within(dlg).getByRole("radio", { name: outcome }));
   return { f, dlg };
 }
 
-describe("nút gọi", () => {
-  it("thẻ có SĐT → liên kết tel: và lần gọi trước", async () => {
+describe("gọi điện trong thẻ khách", () => {
+  it("thẻ có SĐT → SĐT hiện ở thẻ, 'Gọi điện' dùng được trong menu ⋯ và lần gọi trước", async () => {
     stubSide(sideFake({ calls: [call()] }));
-    renderSide(<CallButton card={card()} conversationId={CONV} canReply />);
-    expect(screen.getByRole("link", { name: "Gọi 0912 345 678" }).getAttribute("href")).toBe("tel:0912345678");
-    expect(await screen.findByText(/Lần gọi trước: 17\/11 · Không nghe máy · Trần Minh An/)).toBeTruthy();
+    renderSide(callCard());
+    expect(screen.getByText("0912 345 678")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Thao tác với khách" }));
+    expect(screen.getByRole("menuitem", { name: "Gọi điện" }).getAttribute("aria-disabled")).toBeNull();
+    expect(await screen.findByText(/17\/11 · Không nghe máy/)).toBeTruthy();
   });
 
-  it("khách không có SĐT (hay người xem không có customer.read) → không có nút gọi", () => {
+  it("khách không có SĐT → Gọi điện khóa; không có conversation.reply → không có mục ghi kết quả", () => {
     stubSide(sideFake());
-    renderSide(<CallButton card={card({ phones: [] })} conversationId={CONV} canReply />);
-    expect(screen.queryByRole("link", { name: /^Gọi / })).toBeNull();
-    const c = card();
-    delete c.customer.phones;
-    cleanup();
-    renderSide(<CallButton card={c} conversationId={CONV} canReply />);
-    expect(screen.queryByRole("link", { name: /^Gọi / })).toBeNull();
-  });
-
-  it("không có conversation.reply → không có nút ghi kết quả", () => {
-    stubSide(sideFake());
-    renderSide(<CallButton card={card()} conversationId={CONV} canReply={false} />);
-    expect(screen.queryByRole("button", { name: "Ghi kết quả cuộc gọi" })).toBeNull();
+    renderSide(callCard(card({ phones: [] }), false));
+    fireEvent.click(screen.getByRole("button", { name: "Thao tác với khách" }));
+    expect(screen.getByRole("menuitem", { name: /Gọi điện/ }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByRole("menuitem", { name: "Ghi kết quả cuộc gọi" })).toBeNull();
   });
 });
 
 describe("hộp thoại kết quả cuộc gọi (HV30)", () => {
   it("sáu kết quả", async () => {
     stubSide(sideFake());
-    renderSide(<CallButton card={card()} conversationId={CONV} canReply />);
+    renderSide(callCard());
     const dlg = await openDialog();
     expect(
       within(dlg)
@@ -80,7 +79,7 @@ describe("hộp thoại kết quả cuộc gọi (HV30)", () => {
   it("đủ giờ → createCallLog đúng thân (kết quả, giờ, hội thoại, ghi chú) rồi đóng", async () => {
     const { f, dlg } = await openWith("Hẹn gọi lại");
     const at = tomorrowAt15();
-    fireEvent.change(within(dlg).getByLabelText("Gọi lại lúc *"), { target: { value: at } });
+    typeDateTime(within(dlg).getByLabelText("Gọi lại lúc *"), at);
     fireEvent.change(within(dlg).getByLabelText("Ghi chú"), { target: { value: "Khách đang họp" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu" }));
     await waitFor(() => {
@@ -112,7 +111,7 @@ describe("hộp thoại kết quả cuộc gọi (HV30)", () => {
 
   it("chưa chọn kết quả → nút Lưu khóa", async () => {
     stubSide(sideFake());
-    renderSide(<CallButton card={card()} conversationId={CONV} canReply />);
+    renderSide(callCard());
     const dlg = await openDialog();
     expect(within(dlg).getByRole<HTMLButtonElement>("button", { name: "Lưu" }).disabled).toBe(true);
   });

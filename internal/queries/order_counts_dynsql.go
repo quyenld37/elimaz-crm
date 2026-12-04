@@ -14,51 +14,82 @@ import (
 // Số đếm theo nhãn và ảnh món của danh sách đơn (Task 576, rà UI 29/11: nhãn có số đơn, cột Món có ảnh).
 
 // OrderLabelCounts trả số đơn của người bán f.SellerID khớp f theo từng nhãn gộp (đủ 17 nhãn của orderview.Labels(),
-// nhãn không có đơn là 0). f.Labels bị bỏ qua (đếm mọi nhãn); các điều kiện khác đúng như OrderList (orderWhere). Đếm
-// theo bốn trục (trạng thái, lý do chờ, đóng gói, trạng thái vận đơn hiện hành) rồi gán nhãn bằng orderview.Label —
-// cùng một hàm với cột Label của OrderList. Lỗi: ErrInvalidOrderFilter. Chạy trong tenancy.WithTenant.
+// nhãn không có đơn là 0): phần Labels của OrderCounts. Chạy trong tenancy.WithTenant.
 func OrderLabelCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (map[orderview.LabelKey]int64, error) {
+	c, err := OrderCounts(ctx, tx, f)
+	return c.Labels, err
+}
+
+// OrderCountsResult là số đơn theo nhãn gộp (đủ 17 khóa của orderview.Labels()) và theo loại hủy của các đơn cancelled
+// (đủ 4 khóa của orderview.CancelKinds(); cộng lại bằng Labels[LabelCancelled]). Khóa không có đơn là 0.
+type OrderCountsResult struct {
+	Labels      map[orderview.LabelKey]int64
+	CancelKinds map[orderview.CancelKind]int64
+}
+
+// OrderCounts trả số đơn của người bán f.SellerID khớp f theo từng nhãn gộp và từng loại hủy (Task 576, Task 635).
+// f.Labels, f.CancelKinds bị bỏ qua (đếm mọi nhãn); các điều kiện khác đúng như OrderList (orderWhere). Đếm theo bốn
+// trục (trạng thái, lý do chờ, đóng gói, trạng thái vận đơn hiện hành) cộng lý do hủy, cờ hủy qua hãng của đơn
+// cancelled, rồi gán nhãn bằng orderview.Label, loại hủy bằng orderview.CancelKindOf — cùng các hàm với cột Label,
+// CancelKind của OrderList. Lỗi: ErrInvalidOrderFilter. Chạy trong tenancy.WithTenant.
+func OrderCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (OrderCountsResult, error) {
 	sql, args, err := orderCountSQL(f)
 	if err != nil {
-		return nil, err
+		return OrderCountsResult{}, err
 	}
 	rows, err := tx.Query(ctx, sql, args...)
 	if err != nil {
-		return nil, fmt.Errorf("đếm đơn theo nhãn: %w", err)
+		return OrderCountsResult{}, fmt.Errorf("đếm đơn theo nhãn: %w", err)
 	}
-	out := make(map[orderview.LabelKey]int64, len(orderview.Labels()))
+	out := OrderCountsResult{
+		Labels:      make(map[orderview.LabelKey]int64, len(orderview.Labels())),
+		CancelKinds: make(map[orderview.CancelKind]int64, len(orderview.CancelKinds())),
+	}
 	for _, l := range orderview.Labels() {
-		out[l] = 0
+		out.Labels[l] = 0
+	}
+	for _, k := range orderview.CancelKinds() {
+		out.CancelKinds[k] = 0
 	}
 	var (
-		a orderview.Axes
-		n int64
+		a      orderview.Axes
+		reason string
+		via    bool
+		n      int64
 	)
-	if _, err := pgx.ForEachRow(rows, []any{&a.Status, &a.PendingReason, &a.PackingStatus, &a.ShipmentStatus, &n}, func() error {
-		if l := orderview.Label(a); l != "" {
-			out[l] += n
+	dest := []any{&a.Status, &a.PendingReason, &a.PackingStatus, &a.ShipmentStatus, &reason, &via, &n}
+	if _, err := pgx.ForEachRow(rows, dest, func() error {
+		l := orderview.Label(a)
+		if l != "" {
+			out.Labels[l] += n
+		}
+		if l == orderview.LabelCancelled {
+			out.CancelKinds[orderview.CancelKindOf(reason, via)] += n
 		}
 		return nil
 	}); err != nil {
-		return nil, fmt.Errorf("đếm đơn theo nhãn: %w", err)
+		return OrderCountsResult{}, fmt.Errorf("đếm đơn theo nhãn: %w", err)
 	}
 	return out, nil
 }
 
-// orderCountSQL dựng câu đếm theo bốn trục trên cùng bộ điều kiện với danh sách (orderWhere, bỏ nhãn). Không nối khách
+// orderCountSQL dựng câu đếm theo bốn trục (cộng lý do hủy, cờ hủy qua hãng chỉ của đơn cancelled, để nhóm khác không
+// tách thêm) trên cùng bộ điều kiện với danh sách (orderWhere, bỏ nhãn). Không nối khách
 // (điều kiện tìm theo khách là câu con trên o.customer_id); số dư COD chỉ nối khi lọc CODState. Vận đơn hiện hành đọc
 // bằng LATERAL … LIMIT 1 theo khóa chính (không có LIMIT ngoài như danh sách, phép nối thường — kể cả LATERAL không
 // LIMIT, bị kéo phẳng — làm planner băm cả bảng vận đơn); cột của
 // s đủ cho shipmentConds (id, status, carrier_key, label_printed_at).
 func orderCountSQL(f OrderFilter) (string, []any, error) {
-	f.Labels = nil
+	f.Labels, f.CancelKinds = nil, nil
 	a := &sqlArgs{}
 	where, err := orderWhere(f, a)
 	if err != nil {
 		return "", nil, err
 	}
 	var b strings.Builder
-	b.WriteString(`SELECT o.status, o.pending_reason, o.packing_status, COALESCE(s.status, ''), count(*)
+	b.WriteString(`SELECT o.status, o.pending_reason, o.packing_status, COALESCE(s.status, ''),
+       CASE WHEN o.status = 'cancelled' THEN COALESCE(o.cancel_reason, '') ELSE '' END,
+       o.status = 'cancelled' AND o.cancelled_via_carrier, count(*)
 FROM ord.orders_v AS o
 LEFT JOIN LATERAL (
     SELECT sh.id, sh.status, sh.carrier_key, sh.label_printed_at
@@ -75,7 +106,7 @@ LEFT JOIN LATERAL (
 ) AS cod ON true
 `)
 	}
-	b.WriteString("WHERE " + strings.Join(where, "\n  AND ") + "\nGROUP BY 1, 2, 3, 4")
+	b.WriteString("WHERE " + strings.Join(where, "\n  AND ") + "\nGROUP BY 1, 2, 3, 4, 5, 6")
 	return b.String(), a.args, nil
 }
 

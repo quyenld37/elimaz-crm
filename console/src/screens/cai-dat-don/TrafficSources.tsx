@@ -2,7 +2,7 @@
 // bật lại. Thứ tự là thứ tự trong ô chọn khi lên đơn. Nguồn hệ thống (có key, ví dụ website) không có nút Tắt theo
 // mockup; nguồn đã tắt đứng cuối, chỉ có Bật lại. Đổi vị trí: mỗi nguồn đổi chỗ là một PATCH riêng có version (API
 // không có lệnh sắp xếp cả danh sách); lỗi giữa chừng thì dừng, báo và đọc lại danh sách.
-import { Button } from "../../ui";
+import { Button, Stack } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -120,163 +120,159 @@ export function TrafficSources() {
   const shownErr = err !== null && !isTaken(err);
 
   return (
-    <div className="card" style={{ marginTop: 24 }}>
+    <div className="card">
       <div className="row-between">
         <h2>Nguồn đơn</h2>
-        <span className="small muted">Thứ tự này là thứ tự trong ô chọn khi lên đơn</span>
+        <span className="small muted">Thứ tự trong ô chọn khi lên đơn</span>
       </div>
-      <ul className="olist sources">
-        {active.map((s, i) =>
-          editing?.id === s.id ? (
-            <li className="oitem" key={s.id}>
-              <span className="grow">
-                <input
-                  className="input"
-                  aria-label="Tên nguồn"
-                  maxLength={MAX_NAME}
-                  value={editing.name}
-                  onChange={(e) => {
-                    setEditing({ id: s.id, name: e.target.value });
+      <Stack gap="ms">
+        <ul className="olist sources">
+          {active.map((s, i) =>
+            editing?.id === s.id ? (
+              <li className="oitem" key={s.id}>
+                <span className="grow">
+                  <input
+                    className="input"
+                    aria-label="Tên nguồn"
+                    maxLength={MAX_NAME}
+                    value={editing.name}
+                    onChange={(e) => {
+                      setEditing({ id: s.id, name: e.target.value });
+                    }}
+                  />
+                </span>
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={pending}
+                  onClick={() => {
+                    void rename();
                   }}
-                />
-              </span>
-              <Button
-                type="button"
-                variant="primary"
-                disabled={pending}
-                onClick={() => {
-                  void rename();
-                }}
-              >
-                Lưu
-              </Button>
-              <Button
-                type="button"
-                variant="text"
-                onClick={() => {
-                  setEditing(null);
-                  setNameError(null);
-                }}
-              >
-                Hủy
-              </Button>
-            </li>
-          ) : (
-            <li className="oitem" key={s.id}>
-              <span className="grow">
-                <b>{s.name}</b>
-                {s.key !== undefined && (
-                  <>
-                    <br />
-                    <span className="xs muted">Nguồn hệ thống</span>
-                  </>
-                )}
-              </span>
-              <button
-                type="button"
-                className="ibtn"
-                aria-label={`Đưa ${s.name} lên`}
-                disabled={pending || i === 0}
-                onClick={() => {
-                  move(i, -1);
-                }}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                className="ibtn"
-                aria-label={`Đưa ${s.name} xuống`}
-                disabled={pending || i === active.length - 1}
-                onClick={() => {
-                  move(i, 1);
-                }}
-              >
-                ↓
-              </button>
-              <Button
-                type="button"
-                variant="text"
-                disabled={pending}
-                onClick={() => {
-                  setEditing({ id: s.id, name: s.name });
-                  setNameError(null);
-                }}
-              >
-                Đổi tên
-              </Button>
-              {s.key === undefined && (
+                >
+                  Lưu
+                </Button>
+                <Button
+                  type="button"
+                  variant="text"
+                  onClick={() => {
+                    setEditing(null);
+                    setNameError(null);
+                  }}
+                >
+                  Hủy
+                </Button>
+              </li>
+            ) : (
+              <li className="oitem" key={s.id}>
+                <span className="grow">
+                  <b>{s.name}</b>
+                  {s.key !== undefined && (
+                    <>
+                      <br />
+                      <span className="xs muted">Nguồn hệ thống</span>
+                    </>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className="ibtn"
+                  aria-label={`Đưa ${s.name} lên`}
+                  disabled={pending || i === 0}
+                  onClick={() => {
+                    move(i, -1);
+                  }}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="ibtn"
+                  aria-label={`Đưa ${s.name} xuống`}
+                  disabled={pending || i === active.length - 1}
+                  onClick={() => {
+                    move(i, 1);
+                  }}
+                >
+                  ↓
+                </button>
                 <Button
                   type="button"
                   variant="text"
                   disabled={pending}
                   onClick={() => {
-                    void runPatches([{ id: s.id, body: { version: s.version, active: false } }]);
+                    setEditing({ id: s.id, name: s.name });
+                    setNameError(null);
                   }}
                 >
-                  Tắt
+                  Đổi tên
                 </Button>
-              )}
+                {s.key === undefined && (
+                  <Button
+                    type="button"
+                    variant="text"
+                    disabled={pending}
+                    onClick={() => {
+                      void runPatches([{ id: s.id, body: { version: s.version, active: false } }]);
+                    }}
+                  >
+                    Tắt
+                  </Button>
+                )}
+              </li>
+            ),
+          )}
+          {off.map((s) => (
+            <li className="oitem is-off" key={s.id}>
+              <span className="grow">
+                <b>{s.name}</b> · đã tắt
+                <br />
+                <span className="xs">Đơn cũ giữ nguồn này; không chọn được cho đơn mới</span>
+              </span>
+              <Button
+                type="button"
+                variant="text"
+                disabled={pending}
+                onClick={() => {
+                  void runPatches([{ id: s.id, body: { version: s.version, active: true } }]);
+                }}
+              >
+                Bật lại
+              </Button>
             </li>
-          ),
-        )}
-        {off.map((s) => (
-          <li className="oitem is-off" key={s.id}>
-            <span className="grow">
-              <b>{s.name}</b> · đã tắt
-              <br />
-              <span className="xs">Đơn cũ giữ nguồn này; không chọn được cho đơn mới</span>
-            </span>
-            <Button
-              type="button"
-              variant="text"
-              disabled={pending}
-              onClick={() => {
-                void runPatches([{ id: s.id, body: { version: s.version, active: true } }]);
-              }}
-            >
-              Bật lại
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <div className="inline-f" style={{ marginTop: 12 }}>
-        <input
-          className="input"
-          placeholder="Tên nguồn mới, ví dụ TikTok"
-          aria-label="Tên nguồn mới"
-          maxLength={MAX_NAME}
-          value={newName}
-          onChange={(e) => {
-            setNewName(e.target.value);
-          }}
-        />
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={pending}
-          onClick={() => {
-            void add();
-          }}
-        >
-          Thêm nguồn
-        </Button>
-      </div>
-      {nameError !== null && (
-        <p className="field-err" style={{ marginTop: 8 }}>
-          {nameError}
-        </p>
-      )}
-      {shownErr && (
-        <div style={{ marginTop: 12 }}>
+          ))}
+        </ul>
+        <div className="inline-f">
+          <input
+            className="input"
+            placeholder="Tên nguồn mới, ví dụ TikTok"
+            aria-label="Tên nguồn mới"
+            maxLength={MAX_NAME}
+            value={newName}
+            onChange={(e) => {
+              setNewName(e.target.value);
+            }}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={pending}
+            onClick={() => {
+              void add();
+            }}
+          >
+            Thêm nguồn
+          </Button>
+        </div>
+        {nameError !== null && <p className="field-err">{nameError}</p>}
+        {shownErr && (
           <RefusalBox
             error={err}
             message={create.error !== null ? create.message : update.message}
             conflictTitle="Nguồn đơn vừa được người khác sửa, tải lại"
             onReload={reload}
           />
-        </div>
-      )}
+        )}
+      </Stack>
     </div>
   );
 }

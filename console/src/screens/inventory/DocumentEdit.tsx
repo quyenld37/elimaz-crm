@@ -9,7 +9,7 @@
 //   (listBalances, cũng cho cột "Có thể bán").
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
   cancelStockDocument,
   createStockDocument,
@@ -34,7 +34,18 @@ import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import { formatMoney } from "../products/productRules";
-import { Button, DataTable, Dialog, type DataColumn } from "../../ui";
+import {
+  Button,
+  DataTable,
+  Dialog,
+  LoadingState,
+  Notice,
+  PageHeader,
+  Stack,
+  StatusChip,
+  statusTone,
+  type DataColumn,
+} from "../../ui";
 import { DOCS_PATH, NEW_DOC } from "./DocumentList";
 import { SupplierPicker } from "./SupplierPicker";
 import {
@@ -42,7 +53,6 @@ import {
   KIND_LABEL,
   KIND_TITLE,
   MAX_LINES,
-  STATUS_CHIP,
   STATUS_LABEL,
   addScanned,
   checkLines,
@@ -243,104 +253,94 @@ function NewDocument({ initialKind }: { initialKind: StockDocumentKind }) {
     }
   };
 
+  const title = `${KIND_TITLE[kind]} mới`;
   if (!hasCreate) {
     return (
-      <>
-        <BackLink />
-        <div className="box box-err" role="alert">
-          Bạn chưa được cấp quyền soạn phiếu kho.
-        </div>
-      </>
+      <Stack gap="lg">
+        <PageHeader title={title} crumbs={docCrumbs("Phiếu mới")} />
+        <Notice tone="err">Bạn chưa được cấp quyền soạn phiếu kho.</Notice>
+      </Stack>
     );
   }
 
   return (
-    <>
-      <BackLink />
+    <Stack gap="lg">
+      <PageHeader
+        title={title}
+        crumbs={docCrumbs("Phiếu mới")}
+        status={<StatusChip tone={statusTone("stockDocument", "draft")}>Nháp</StatusChip>}
+        meta="Chưa lưu. Loại, kho, nhà cung cấp chọn được tới lần lưu đầu."
+      />
       <div className="card">
-        <div className="row-between">
-          <div>
-            <h2>{`${KIND_TITLE[kind]} mới`}</h2>
-            <p className="small muted">Nháp, chưa lưu. Loại, kho, nhà cung cấp chọn được tới lần lưu đầu.</p>
-          </div>
-          <span className="chip">Nháp</span>
-        </div>
-        {warehouses.isError && (
-          <div className="box box-err" role="alert">
-            {errorMessage(warehouses.error)}
-          </div>
-        )}
-        {noAdjustWarehouse && <p className="reason">{TEXT_NO_ADJUST_WAREHOUSE}</p>}
-        <div className="grid-f">
-          <label className="field">
-            <span>Loại phiếu</span>
-            <span className="select-wrap">
-              <select
-                value={kind}
+        <Stack gap="lg">
+          {warehouses.isError && <Notice tone="err">{errorMessage(warehouses.error)}</Notice>}
+          {noAdjustWarehouse && <p className="reason">{TEXT_NO_ADJUST_WAREHOUSE}</p>}
+          <div className="grid-f">
+            <label className="field">
+              <span>Loại phiếu</span>
+              <span className="select-wrap">
+                <select
+                  value={kind}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (isKind(v)) setKind(v);
+                  }}
+                >
+                  {KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {KIND_LABEL[k]}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </label>
+            <label className="field">
+              <span>Kho</span>
+              <span className="select-wrap">
+                <WarehouseSelect warehouses={list} value={wh?.id ?? ""} onChange={setPicked} />
+              </span>
+            </label>
+            {hasSupplier(kind) && <SupplierPicker value={supplier} onChange={setSupplier} canCreate={canSupplier} />}
+            <label className="field">
+              <span>Ghi chú</span>
+              <input
+                className="input"
+                maxLength={1000}
+                value={note}
                 onChange={(e) => {
-                  const v = e.target.value;
-                  if (isKind(v)) setKind(v);
+                  setNote(e.target.value);
                 }}
-              >
-                {KINDS.map((k) => (
-                  <option key={k} value={k}>
-                    {KIND_LABEL[k]}
-                  </option>
-                ))}
-              </select>
-            </span>
-          </label>
-          <label className="field">
-            <span>Kho</span>
-            <span className="select-wrap">
-              <WarehouseSelect warehouses={list} value={wh?.id ?? ""} onChange={setPicked} />
-            </span>
-          </label>
-          {hasSupplier(kind) && <SupplierPicker value={supplier} onChange={setSupplier} canCreate={canSupplier} />}
-          <label className="field">
-            <span>Ghi chú</span>
-            <input
-              className="input"
-              maxLength={1000}
-              value={note}
-              onChange={(e) => {
-                setNote(e.target.value);
-              }}
-            />
-          </label>
-        </div>
-
-        <LinesEditor
-          kind={kind}
-          lines={lines}
-          errors={errs}
-          shortage={null}
-          balances={balances.data}
-          editable
-          onChange={setLines}
-        />
-        <Totals kind={kind} lines={lines} />
-        {message !== null && (
-          <div className="box box-err" role="alert" style={{ marginTop: 8 }}>
-            {message}
+              />
+            </label>
           </div>
-        )}
-        <div className="savebar is-sticky" style={{ marginTop: 8 }}>
-          <Button variant="secondary" disabled={saving || wh === undefined} onClick={() => void save()}>
-            {saving ? "Đang lưu…" : "Lưu nháp"}
-          </Button>
-        </div>
+
+          <LinesEditor
+            kind={kind}
+            lines={lines}
+            errors={errs}
+            shortage={null}
+            balances={balances.data}
+            editable
+            onChange={setLines}
+          />
+          <Stack gap="sm">
+            <Totals kind={kind} lines={lines} />
+            {message !== null && <Notice tone="err">{message}</Notice>}
+            <div className="savebar is-sticky">
+              <Button variant="secondary" disabled={saving || wh === undefined} onClick={() => void save()}>
+                {saving ? "Đang lưu…" : "Lưu nháp"}
+              </Button>
+            </div>
+          </Stack>
+        </Stack>
       </div>
-    </>
+    </Stack>
   );
 }
 
-function BackLink() {
-  return (
-    <p className="crumb">
-      <Link to={DOCS_PATH}>← Phiếu kho</Link>
-    </p>
-  );
+/** Đường dẫn trên thanh trên (thay dòng "← Phiếu kho" cũ; trên điện thoại là nút quay lại). */
+function docCrumbs(last: string) {
+  return [{ label: "Phiếu kho", to: DOCS_PATH }, { label: last }];
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -352,15 +352,13 @@ function ExistingDocument({ id }: { id: string }) {
   if (doc.data === undefined) {
     if (doc.isError) {
       return (
-        <>
-          <BackLink />
-          <div className="box box-err" role="alert">
-            {errorMessage(doc.error)}
-          </div>
-        </>
+        <Stack gap="lg">
+          <PageHeader title="Phiếu kho" crumbs={docCrumbs("Phiếu")} />
+          <Notice tone="err">{errorMessage(doc.error)}</Notice>
+        </Stack>
       );
     }
-    return <p className="muted">Đang tải…</p>;
+    return <LoadingState active label="Đang tải phiếu kho" kind="lines" delayMs={0} />;
   }
   // Tải lại lỗi: trả lỗi để trình soạn báo, không lấy bản cũ trong bộ đệm.
   const reload = () =>
@@ -533,122 +531,114 @@ function Editor({ initial, reload }: { initial: StockDocument; reload: () => Pro
   };
 
   const t = totals(lines);
-  const sub = draft
-    ? `Nháp · ${whName} · tạo lúc ${formatTime(doc.createdAt)}`
-    : doc.status === "posted" && doc.postedAt !== undefined
-      ? `Ghi sổ lúc ${formatTime(doc.postedAt)} · ${whName}`
-      : `Đã hủy · ${whName} · tạo lúc ${formatTime(doc.createdAt)}`;
+  // Trạng thái đã ở chip cạnh tiêu đề; dòng mô tả chỉ còn kho và giờ.
+  const sub =
+    doc.status === "posted" && doc.postedAt !== undefined
+      ? `${whName} · ghi sổ lúc ${formatTime(doc.postedAt)}`
+      : `${whName} · tạo lúc ${formatTime(doc.createdAt)}`;
 
   return (
-    <>
-      <BackLink />
+    <Stack gap="lg">
+      <PageHeader
+        title={`${KIND_TITLE[doc.kind]} ${doc.code}`}
+        crumbs={docCrumbs(doc.code)}
+        status={<StatusChip tone={statusTone("stockDocument", doc.status)}>{STATUS_LABEL[doc.status]}</StatusChip>}
+        meta={<span className="wrap-any">{sub}</span>}
+      />
       <div className="card">
-        <div className="row-between">
-          <div>
-            <h2>{`${KIND_TITLE[doc.kind]} ${doc.code}`}</h2>
-            <p className="small muted">{sub}</p>
-          </div>
-          <span className={STATUS_CHIP[doc.status]}>{STATUS_LABEL[doc.status]}</span>
-        </div>
-
-        <dl className="grid-f" style={{ margin: 0 }}>
-          {hasSupplier(doc.kind) && (
+        <Stack gap="lg">
+          <dl className="grid-f doc-info">
+            {hasSupplier(doc.kind) && (
+              <div className="field">
+                <dt className="label">Nhà cung cấp</dt>
+                <dd className="wrap-any">{doc.supplierName === "" ? "—" : doc.supplierName}</dd>
+              </div>
+            )}
             <div className="field">
-              <dt className="label">Nhà cung cấp</dt>
-              <dd style={{ margin: 0 }} className="wrap-any">
-                {doc.supplierName === "" ? "—" : doc.supplierName}
-              </dd>
+              <dt className="label">Loại phiếu</dt>
+              <dd>{KIND_LABEL[doc.kind]}</dd>
             </div>
-          )}
-          <div className="field">
-            <dt className="label">Loại phiếu</dt>
-            <dd style={{ margin: 0 }}>{KIND_LABEL[doc.kind]}</dd>
-          </div>
-          <div className="field">
-            <dt className="label">Kho</dt>
-            <dd style={{ margin: 0 }}>{whName}</dd>
-          </div>
-          {doc.note !== "" && (
             <div className="field">
-              <dt className="label">Ghi chú</dt>
-              <dd style={{ margin: 0 }} className="wrap-any">
-                {doc.note}
-              </dd>
+              <dt className="label">Kho</dt>
+              <dd className="wrap-any">{whName}</dd>
             </div>
+            {doc.note !== "" && (
+              <div className="field">
+                <dt className="label">Ghi chú</dt>
+                <dd className="wrap-any">{doc.note}</dd>
+              </div>
+            )}
+          </dl>
+
+          {shortage !== null && <ShortageBox s={shortage} balances={balances.data} />}
+          {conflict && (
+            <Notice
+              tone="err"
+              action={{
+                label: "Tải lại",
+                onClick: () => {
+                  void onReload();
+                },
+              }}
+            >
+              {errorMessage(new ApiError({ status: 409, code: "version_conflict", details: {} }))}
+            </Notice>
           )}
-        </dl>
 
-        {shortage !== null && <ShortageBox s={shortage} balances={balances.data} />}
-        {conflict && (
-          <div className="box box-err row-between" role="alert" style={{ marginTop: 16 }}>
-            <span>{errorMessage(new ApiError({ status: 409, code: "version_conflict", details: {} }))}</span>
-            <Button variant="secondary" onClick={() => void onReload()}>
-              Tải lại
-            </Button>
-          </div>
-        )}
+          <LinesEditor
+            kind={doc.kind}
+            lines={lines}
+            errors={errs}
+            shortage={shortage}
+            balances={balances.data}
+            editable={editable}
+            onChange={(ls) => {
+              setLines(ls);
+              setInfo(null);
+            }}
+          />
+          <Stack gap="sm">
+            <Totals kind={doc.kind} lines={lines} />
 
-        <LinesEditor
-          kind={doc.kind}
-          lines={lines}
-          errors={errs}
-          shortage={shortage}
-          balances={balances.data}
-          editable={editable}
-          onChange={(ls) => {
-            setLines(ls);
-            setInfo(null);
-          }}
-        />
-        <Totals kind={doc.kind} lines={lines} />
-
-        {message !== null && (
-          <div className="box box-err" role="alert" style={{ marginTop: 8 }}>
-            {message}
-          </div>
-        )}
-        {info !== null && (
-          <p className="small muted" role="status" style={{ marginTop: 8 }}>
-            {info}
-          </p>
-        )}
-        {editable && (
-          <>
-            <div className="savebar is-sticky" style={{ marginTop: 8 }}>
-              <Button
-                variant="danger"
-                disabled={busy}
-                onClick={() => {
-                  setDialog("cancel");
-                }}
-              >
-                Hủy phiếu
-              </Button>
-              <Button variant="secondary" disabled={busy} onClick={() => void onSave()}>
-                Lưu nháp
-              </Button>
-              <Button
-                variant={canPost ? "primary" : "secondary"}
-                disabled={!canPost || busy || lines.length === 0}
-                onClick={() => {
-                  setDialog("post");
-                }}
-              >
-                Ghi sổ…
-              </Button>
-            </div>
-            {!canPost && (
-              <p className="reason" style={{ textAlign: "right", marginTop: 4 }}>
-                {TEXT_NO_POST_RIGHT}
+            {message !== null && <Notice tone="err">{message}</Notice>}
+            {info !== null && (
+              <p className="small muted" role="status">
+                {info}
               </p>
             )}
-          </>
-        )}
-        {doc.status === "posted" && (
-          <p className="small muted" style={{ marginTop: 16 }}>
-            Phiếu đã ghi sổ không sửa được. Sửa sai bằng phiếu điều chỉnh.
-          </p>
-        )}
+            {editable && (
+              <>
+                <div className="savebar is-sticky">
+                  <Button
+                    variant="text"
+                    disabled={busy}
+                    onClick={() => {
+                      setDialog("cancel");
+                    }}
+                  >
+                    Hủy phiếu
+                  </Button>
+                  <Button variant="secondary" disabled={busy} onClick={() => void onSave()}>
+                    Lưu nháp
+                  </Button>
+                  <Button
+                    variant={canPost ? "primary" : "secondary"}
+                    disabled={!canPost || busy || lines.length === 0}
+                    onClick={() => {
+                      setDialog("post");
+                    }}
+                  >
+                    Ghi sổ…
+                  </Button>
+                </div>
+                {!canPost && <p className="reason doc-reason">{TEXT_NO_POST_RIGHT}</p>}
+              </>
+            )}
+            {doc.status === "posted" && (
+              <p className="small muted">Phiếu đã ghi sổ không sửa được. Sửa sai bằng phiếu điều chỉnh.</p>
+            )}
+          </Stack>
+        </Stack>
       </div>
 
       {dialog === "post" && (
@@ -687,7 +677,7 @@ function Editor({ initial, reload }: { initial: StockDocument; reload: () => Pro
           <p>Phiếu nháp bị hủy, tồn không đổi. Phiếu đã hủy không mở lại được.</p>
         </ConfirmDialog>
       )}
-    </>
+    </Stack>
   );
 }
 
@@ -772,14 +762,11 @@ function PostEffect(p: { kind: StockDocumentKind; warehouse: string; units: numb
 function ShortageBox(p: { s: Shortage; balances: readonly Balance[] | undefined }) {
   const b = p.balances?.find((x) => x.variantId === p.s.variantId);
   return (
-    <div className="box box-err" role="alert" style={{ marginTop: 16 }}>
-      <b>{`${p.s.text}.`}</b>{" "}
-      <span>
-        {b !== undefined &&
-          `Mã ${b.sku} chỉ còn ${String(Math.max(b.available, 0))} có thể bán${b.held > 0 ? ` (${String(b.held)} cái đang giữ cho đơn)` : ""}. `}
-        Phiếu vẫn là nháp, tồn chưa đổi. Giảm số lượng rồi ghi sổ lại.
-      </span>
-    </div>
+    <Notice tone="err" title={`${p.s.text}.`}>
+      {b !== undefined &&
+        `Mã ${b.sku} chỉ còn ${String(Math.max(b.available, 0))} có thể bán${b.held > 0 ? ` (${String(b.held)} cái đang giữ cho đơn)` : ""}. `}
+      Phiếu vẫn là nháp, tồn chưa đổi. Giảm số lượng rồi ghi sổ lại.
+    </Notice>
   );
 }
 
@@ -830,6 +817,7 @@ function LinesEditor(p: {
         <input
           className={err !== null ? "input is-err" : "input"}
           inputMode="numeric"
+          placeholder="VD: 5"
           aria-label="Số lượng"
           value={l.qty}
           onChange={(e) => {
@@ -853,13 +841,14 @@ function LinesEditor(p: {
     {
       key: "sku",
       header: "Mã hàng",
+      phone: "title",
       cell: (l) => {
         const v = infoOf(l.variantId);
         const err = errOf(l);
         return (
-          <span className="v-cell">
-            <span className="sku">{skuOf(l)}</span>
-            {v !== undefined && <span className="clamp2">{`${v.productName} · ${v.color} · ${v.size}`}</span>}
+          <span className="doc-line">
+            <span className="doc-line-sku">{skuOf(l)}</span>
+            {v !== undefined && <span className="doc-line-name">{`${v.productName} · ${v.color} · ${v.size}`}</span>}
             {err !== null && <span className="field-err">{err}</span>}
           </span>
         );
@@ -890,7 +879,7 @@ function LinesEditor(p: {
           {
             key: "amount",
             header: "Thành tiền",
-            align: "right" as const,
+            kind: "money" as const,
             cell: (l: EditLine) => {
               const cost = lineCost(l);
               return cost === null ? (
@@ -905,7 +894,7 @@ function LinesEditor(p: {
           {
             key: "available",
             header: "Có thể bán",
-            align: "right" as const,
+            kind: "number" as const,
             cell: (l: EditLine) => <span className="num">{availableOf(l.variantId)}</span>,
           },
         ]),
@@ -913,7 +902,8 @@ function LinesEditor(p: {
       ? [
           {
             key: "remove",
-            header: <span className="sr">Xóa</span>,
+            header: <span className="sr-only">Xóa</span>,
+            phone: "badge" as const,
             cell: (l: EditLine) => (
               <button
                 type="button"
@@ -931,7 +921,7 @@ function LinesEditor(p: {
       : []),
   ];
   return (
-    <>
+    <Stack gap="md">
       {p.editable && (
         <ScanField
           full={p.lines.length >= MAX_LINES}
@@ -941,23 +931,21 @@ function LinesEditor(p: {
         />
       )}
       {p.lines.length > 0 && (
-        <div style={{ marginTop: 16 }}>
-          <DataTable
-            caption="Dòng hàng của phiếu"
-            columns={columns}
-            rows={p.lines}
-            rowKey={(l) => l.variantId}
-            rowClass={(l) => (errOf(l) !== null ? "is-err" : undefined)}
-          />
-        </div>
+        <DataTable
+          caption="Dòng hàng của phiếu"
+          columns={columns}
+          rows={p.lines}
+          rowKey={(l) => l.variantId}
+          rowClass={(l) => (errOf(l) !== null ? "is-err" : undefined)}
+        />
       )}
       {p.editable && !isImport && (
-        <p className="hint" style={{ marginTop: 8 }}>
+        <p className="hint">
           Phiếu xuất, chuyển hàng lỗi, xuất hàng lỗi không có nhà cung cấp. Phiếu điều chỉnh nhận số âm (bớt) và số
           dương (thêm).
         </p>
       )}
-    </>
+    </Stack>
   );
 }
 
@@ -1027,13 +1015,12 @@ function ScanField({ full, onPick }: { full: boolean; onPick: (variantId: string
   };
 
   return (
-    <div className="field combo" style={{ marginTop: 24 }}>
+    <div className="field combo">
       <label htmlFor="scan">Thêm dòng</label>
       <input
         id="scan"
-        className="input is-search"
-        placeholder="Quét barcode hoặc gõ SKU, tên mẫu rồi Enter"
-        style={{ fontVariantNumeric: "tabular-nums" }}
+        className="input is-search num"
+        placeholder="Quét barcode hoặc gõ SKU, tên mẫu"
         maxLength={100}
         autoComplete="off"
         value={q}
@@ -1063,7 +1050,7 @@ function ScanField({ full, onPick }: { full: boolean; onPick: (variantId: string
         </div>
       )}
       <span className={hint === null ? "hint" : "field-err"}>
-        {hint ?? "Máy quét dạng bàn phím: quét cùng mã nhiều lần thì số lượng cộng thêm 1."}
+        {hint ?? "Gõ xong bấm Enter. Máy quét dạng bàn phím: quét cùng mã nhiều lần thì số lượng cộng thêm 1."}
       </span>
     </div>
   );

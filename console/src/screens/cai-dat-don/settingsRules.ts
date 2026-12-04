@@ -17,6 +17,8 @@ export interface SettingRow {
   desc: string;
   unit: Unit;
   hint: string;
+  /** Số ví dụ làm chữ gợi ý của ô (bộ kiểm check-ui đòi mọi ô chữ có gợi ý). */
+  example: string;
   outOfRange: string;
 }
 
@@ -24,33 +26,37 @@ export const SETTING_ROWS: readonly SettingRow[] = [
   {
     field: "draftTtlMinutes",
     title: "Giữ đơn nháp",
-    desc: "Đơn nháp giữ hàng trong thời gian này rồi tự hủy, nhả hàng. Dùng khi đang chờ khách gửi địa chỉ.",
+    desc: "Đơn nháp giữ hàng trong khoảng này rồi tự hủy, nhả hàng.",
     unit: "hours",
-    hint: "10 phút (0,17 giờ) đến 7 ngày (168 giờ); nhập số lẻ được",
+    hint: "0,17 (10 phút) đến 168 giờ (7 ngày)",
+    example: "24",
     outOfRange: "Giữ đơn nháp chỉ từ 10 phút đến 7 ngày",
   },
   {
     field: "duplicateWindowMinutes",
     title: "Khoảng tìm đơn trùng",
-    desc: "Hai đơn cùng khách hoặc cùng SĐT người nhận, có sản phẩm chung, tạo cách nhau dưới khoảng này thì bị đánh dấu nghi trùng. 0 là tắt.",
+    desc: "Hai đơn cùng khách hoặc cùng SĐT, có sản phẩm chung, tạo cách nhau dưới khoảng này thì bị đánh dấu nghi trùng.",
     unit: "hours",
-    hint: "0 đến 7 ngày (168 giờ)",
+    hint: "0 (tắt) đến 168 giờ (7 ngày)",
+    example: "24",
     outOfRange: "Khoảng tìm đơn trùng chỉ từ 0 đến 7 ngày",
   },
   {
     field: "discountApprovalThresholdBp",
     title: "Mức giảm tay cần duyệt",
-    desc: "Giảm dòng cộng giảm cấp đơn vượt mức này (tính trên tạm tính) thì đơn chờ Chủ hoặc Quản lý duyệt. Mã giảm giá không tính.",
+    desc: "Giảm tay (dòng và cả đơn) vượt mức này của tạm tính thì đơn chờ Chủ hoặc Quản lý duyệt. Không tính mã giảm giá.",
     unit: "percent",
     hint: "0 đến 100%",
+    example: "10",
     outOfRange: "Mức giảm tay cần duyệt chỉ từ 0 đến 100%",
   },
   {
     field: "returnWarningDays",
     title: "Cảnh báo đổi trả muộn",
-    desc: "Tạo phiếu trả cho đơn giao xong quá số ngày này thì hiện cảnh báo; vẫn tạo được.",
+    desc: "Phiếu trả cho đơn giao xong quá số ngày này thì hiện cảnh báo, vẫn tạo được.",
     unit: "days",
-    hint: "0 đến 365",
+    hint: "0 đến 365 ngày",
+    example: "7",
     outOfRange: "Cảnh báo đổi trả muộn chỉ từ 0 đến 365 ngày",
   },
 ];

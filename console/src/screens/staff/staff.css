@@ -1,22 +1,64 @@
 /* Lớp riêng của màn Nhân viên và quyền, chép từ mockup đã duyệt (docs/mockups/m1/nhan-vien.html, khối <style>). */
+.who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.who-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  min-width: 0;
+}
 .who b {
   color: var(--name);
 }
+/* Vai trò · phạm vi: chip viền mảnh không nền (bản B 03/12), tối đa 2 chip rồi "+n". */
 .grants {
   display: flex;
-  gap: 6px;
+  gap: var(--space-xs);
   flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
 }
-.grant-cell {
-  display: grid;
-  gap: var(--space-sm);
+.st-grant-item {
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
   justify-items: start;
+  align-content: start;
+  min-width: 0;
+  max-width: 100%;
+  margin-right: var(--space-sm);
+}
+.st-grant {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.4;
+  /* Chip chỉ có tên vai trò, một dòng; tên dài cắt "…" (đủ tên ở title của mục). */
+  white-space: nowrap;
+}
+.st-grant > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-more {
+  color: var(--muted);
 }
 .role-opt {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 2px 10px;
-  padding: 10px 12px;
+  gap: 2px var(--space-ms);
+  padding: var(--space-ms);
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
   cursor: pointer;
@@ -39,7 +81,7 @@
 .role-opt .why {
   grid-column: 2;
   font-size: 12px;
-  color: var(--buy);
+  color: var(--danger-text);
 }
 .role-opt .d {
   grid-column: 2;
@@ -49,22 +91,24 @@
 .grant-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: var(--space-sm);
   align-items: end;
-  padding: 12px 0;
+  padding: var(--space-ms) 0;
   border-top: 1px solid var(--rule);
 }
 /* Cảnh báo của Task 315 ngay dưới dòng vai trò bị ảnh hưởng (lớp có sẵn: chữ đỏ cỡ nhỏ). */
 .grant-warn {
-  padding-bottom: 12px;
+  padding-bottom: var(--space-ms);
+}
+.grant-row-add {
+  border-top: 0;
+  padding: 0;
+}
+/* Cảnh báo vai trò thiếu phạm vi (Task 315): cần chú ý, không phải lỗi (DESIGN.md: vàng). */
+.st-warn {
+  color: var(--warn-text);
 }
 @media (max-width: 759px) {
-  .grants {
-    justify-content: flex-end;
-  }
-  .grant-cell {
-    justify-items: end;
-  }
   .grant-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }

@@ -1,0 +1,20 @@
+/* Màn Nhận đơn web: thẻ trạng thái là lưới một cột; lý do tạm dừng dài không dấu cách phải xuống dòng trong thẻ,
+   không đẩy trang rộng ra (check-ui 03/12). Chỉ dùng biến có sẵn. */
+.wi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+  max-width: 760px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.card.wi > .row-between + * {
+  margin-top: 0;
+}
+/* Nút xác nhận và câu "Nhập lý do" dưới nút, canh phải trong chân hộp thoại. */
+.wi-act {
+  justify-items: end;
+}
+.wi .row-between > * {
+  min-width: 0;
+}

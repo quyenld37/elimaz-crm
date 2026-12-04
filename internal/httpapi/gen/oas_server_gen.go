@@ -217,6 +217,13 @@ type Handler interface {
 	//
 	// GET /api/v1/order-duplicate-check
 	CheckOrderDuplicates(ctx context.Context, params CheckOrderDuplicatesParams) (CheckOrderDuplicatesRes, error)
+	// CheckStaffEmail implements checkStaffEmail operation.
+	//
+	// Email đã có tài khoản chưa (kiểm khi rời ô ở hộp Thêm nhân viên, Task 647, HV26);
+	// tên chỉ trả khi tài khoản thuộc shop này.
+	//
+	// GET /api/v1/identity/users/email-check
+	CheckStaffEmail(ctx context.Context, params CheckStaffEmailParams) (CheckStaffEmailRes, error)
 	// ClaimConversation implements claimConversation operation.
 	//
 	// Nhận hội thoại về mình; người khác đang nhận → 409 already_assigned (Task 160).
@@ -287,6 +294,12 @@ type Handler interface {
 	//
 	// POST /api/v1/channels/facebook/pages
 	ConnectFacebookPage(ctx context.Context, req *ConnectFacebookPageRequest, params ConnectFacebookPageParams) (ConnectFacebookPageRes, error)
+	// CountAuditLogs implements countAuditLogs operation.
+	//
+	// Cùng bộ lọc với listAuditLogs (không có cursor); bộ lọc sai → 400 invalid_input.
+	//
+	// GET /api/v1/identity/audit-logs/count
+	CountAuditLogs(ctx context.Context, params CountAuditLogsParams) (CountAuditLogsRes, error)
 	// CountBalances implements countBalances operation.
 	//
 	// Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số
@@ -296,6 +309,13 @@ type Handler interface {
 	//
 	// GET /api/v1/inventory/balances/counts
 	CountBalances(ctx context.Context, params CountBalancesParams) (CountBalancesRes, error)
+	// CountCodStatements implements countCodStatements operation.
+	//
+	// Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã
+	// chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7).
+	//
+	// GET /api/v1/cod-statements/counts
+	CountCodStatements(ctx context.Context, params CountCodStatementsParams) (CountCodStatementsRes, error)
 	// CountConversations implements countConversations operation.
 	//
 	// Số hội thoại chưa đọc, đang mở theo Page; của tôi; chưa ai nhận (Task 159).
@@ -323,6 +343,26 @@ type Handler interface {
 	//
 	// GET /api/v1/feedback/counts
 	CountFeedback(ctx context.Context) (CountFeedbackRes, error)
+	// CountFlashSales implements countFlashSales operation.
+	//
+	// Số đợt flash sale theo trạng thái cho thẻ lọc (Task 637).
+	//
+	// GET /api/v1/flash-sales/counts
+	CountFlashSales(ctx context.Context) (CountFlashSalesRes, error)
+	// CountJobs implements countJobs operation.
+	//
+	// Số việc nền cần người xử lý theo trạng thái (dead, in_doubt, expired = Đã bỏ)
+	// cho thẻ lọc (Task 647, H9).
+	//
+	// GET /api/v1/platform/jobs/counts
+	CountJobs(ctx context.Context) (CountJobsRes, error)
+	// CountLivePending implements countLivePending operation.
+	//
+	// Số đơn nháp "đã chốt, thiếu địa chỉ" của mọi phiên live bắt đầu từ mốc
+	// since trên các Page được xem; số trên menu Live (Task 637).
+	//
+	// GET /api/v1/live-sessions/pending-count
+	CountLivePending(ctx context.Context, params CountLivePendingParams) (CountLivePendingRes, error)
 	// CountOrderRequests implements countOrderRequests operation.
 	//
 	// Đếm mọi yêu cầu của shop, không theo bộ lọc loại hay ô tìm.
@@ -348,6 +388,20 @@ type Handler interface {
 	//
 	// GET /api/v1/catalog/products/counts
 	CountProducts(ctx context.Context, params CountProductsParams) (CountProductsRes, error)
+	// CountRefundObligations implements countRefundObligations operation.
+	//
+	// Số nghĩa vụ hoàn theo trạng thái và tổng còn phải hoàn của nghĩa vụ đang mở
+	// (Task 647, B11).
+	//
+	// GET /api/v1/refund-obligations/counts
+	CountRefundObligations(ctx context.Context) (CountRefundObligationsRes, error)
+	// CountWebCampaigns implements countWebCampaigns operation.
+	//
+	// Số chiến dịch giảm giá theo trạng thái hiển thị tính lúc đọc cho thẻ lọc,
+	// chưa xóa, của người bán mặc định (Task 637).
+	//
+	// GET /api/v1/web-campaigns/counts
+	CountWebCampaigns(ctx context.Context) (CountWebCampaignsRes, error)
 	// CreateAttribute implements createAttribute operation.
 	//
 	// Tạo thuộc tính (mã chữ thường, không trùng).
@@ -614,6 +668,13 @@ type Handler interface {
 	//
 	// DELETE /api/v1/conversation-tags/{id}
 	DeleteConversationTag(ctx context.Context, params DeleteConversationTagParams) (DeleteConversationTagRes, error)
+	// DeleteCoupon implements deleteCoupon operation.
+	//
+	// Xóa mã chưa ai dùng (chưa có lượt dùng, chưa trao cho khách); đã dùng hay đã trao
+	// → 409 coupon_locked_after_use (Task 637).
+	//
+	// DELETE /api/v1/coupons/{couponId}
+	DeleteCoupon(ctx context.Context, params DeleteCouponParams) (DeleteCouponRes, error)
 	// DeleteCustomer implements deleteCustomer operation.
 	//
 	// Chuyển cả nhóm khách (gốc hay hồ sơ con) vào "Đã xóa" khi version của gốc còn
@@ -627,6 +688,20 @@ type Handler interface {
 	//
 	// DELETE /api/v1/customers/{id}/addresses/{addressId}
 	DeleteCustomerAddress(ctx context.Context, params DeleteCustomerAddressParams) (DeleteCustomerAddressRes, error)
+	// DeleteCustomerTag implements deleteCustomerTag operation.
+	//
+	// Xóa nhãn khách: gỡ khỏi mọi khách (cả nhãn theo quy tắc), xóa quy tắc của nhãn;
+	// khách giữ nguyên (Task 637).
+	//
+	// DELETE /api/v1/customer-tags/{tagId}
+	DeleteCustomerTag(ctx context.Context, params DeleteCustomerTagParams) (DeleteCustomerTagRes, error)
+	// DeleteFlashSale implements deleteFlashSale operation.
+	//
+	// Xóa đợt nháp cùng món của nó; đợt đã lên lịch, đang mở, đã đóng → 422
+	// not_editable (Task 637).
+	//
+	// DELETE /api/v1/flash-sales/{flashSaleId}
+	DeleteFlashSale(ctx context.Context, params DeleteFlashSaleParams) (DeleteFlashSaleRes, error)
 	// DeleteProduct implements deleteProduct operation.
 	//
 	// Chuyển mẫu vào "Đã xóa" khi version còn khớp (khôi phục được 30 ngày; website
@@ -1411,14 +1486,16 @@ type Handler interface {
 	ListChannelAccounts(ctx context.Context) (ListChannelAccountsRes, error)
 	// ListCodDiscrepancies implements listCodDiscrepancies operation.
 	//
-	// Lệch đối soát: dòng lệch tiền, trùng, ngoài hệ thống; phần thiếu còn mở;
-	// tiền về rồi mới hoàn (Task M3-32).
+	// Kind và carrierKey lọc ngay trong câu SQL (trang đủ mục, con trỏ đúng). summary (chỉ
+	// trang đầu, không cursor) là tổng của TOÀN BỘ danh sách theo (loại, hãng), không
+	// phụ thuộc bộ lọc: màn cộng các dòng khớp bộ lọc (Task 636).
 	//
 	// GET /api/v1/cod/discrepancies
 	ListCodDiscrepancies(ctx context.Context, params ListCodDiscrepanciesParams) (ListCodDiscrepanciesRes, error)
 	// ListCodOverdue implements listCodOverdue operation.
 	//
-	// Vận đơn giao xong quá hạn mà hãng chưa trả tiền COD (Task M3-32).
+	// CarrierKey lọc theo hãng. summary (chỉ trang đầu) là tổng tiền hãng đang giữ theo
+	// hãng của TOÀN BỘ danh sách quá hạn, không phụ thuộc bộ lọc (Task 636).
 	//
 	// GET /api/v1/cod/overdue
 	ListCodOverdue(ctx context.Context, params ListCodOverdueParams) (ListCodOverdueRes, error)
@@ -1581,7 +1658,8 @@ type Handler interface {
 	ListLegacyReturns(ctx context.Context, params ListLegacyReturnsParams) (ListLegacyReturnsRes, error)
 	// ListLiveComments implements listLiveComments operation.
 	//
-	// Comment của phiên live theo thời gian; lọc có SĐT, chưa xử lý (Task 172).
+	// Comment của phiên live theo thời gian; lọc có SĐT, chưa xử lý, tìm theo tên khách
+	// hay chữ trong comment (Task 172, 637).
 	//
 	// GET /api/v1/live-sessions/{id}/comments
 	ListLiveComments(ctx context.Context, params ListLiveCommentsParams) (ListLiveCommentsRes, error)

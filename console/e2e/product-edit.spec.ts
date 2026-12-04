@@ -307,7 +307,12 @@ async function openMockup(page: Page, api: FakeApi): Promise<{ fake: FakeCatalog
   return { fake, p };
 }
 
-const grid = (page: Page) => page.locator("table.vtbl");
+const grid = (page: Page) => page.locator(".vtbl table");
+/** Điện thoại: các phần của mẫu là thẻ tab (Biến thể / Phân loại / Bài viết), mỗi lần hiện một phần. */
+async function showPane(page: Page, name: "Biến thể" | "Phân loại") {
+  const tab = page.getByRole("tab", { name: new RegExp(`^${name}`) });
+  if (await tab.isVisible()) await tab.click();
+}
 
 forEachViewport((vp) => {
   test("tạo mẫu 2 màu × 3 size → 6 biến thể, một createProduct, sang trang sửa", async ({ page, api }) => {
@@ -316,8 +321,8 @@ forEachViewport((vp) => {
     await serveCatalog(api, fake);
     await page.goto("/san-pham/moi");
     await expect(page.getByRole("heading", { name: "Thêm mẫu" })).toBeVisible();
-    await page.getByRole("textbox", { name: "Mã mẫu *" }).fill("DAM0200");
-    await page.getByRole("textbox", { name: "Tên mẫu *" }).fill(NAME_80);
+    await page.getByRole("textbox", { name: "Mã mẫu", exact: true }).fill("DAM0200");
+    await page.getByRole("textbox", { name: "Tên mẫu", exact: true }).fill(NAME_80);
     for (const c of ["Đen", "Be"]) {
       await page.getByRole("textbox", { name: "Thêm màu" }).fill(c);
       await page.getByRole("textbox", { name: "Thêm màu" }).press("Enter");
@@ -330,7 +335,10 @@ forEachViewport((vp) => {
     await expect(page.getByText("2 màu × 3 size = 6 biến thể")).toBeVisible();
     for (const name of ["Đen · S", "Đen · M", "Đen · L", "Be · S", "Be · M", "Be · L"])
       await page.getByRole("textbox", { name: `Giá bán của ${name}` }).fill("350.000");
-    await page.getByRole("combobox", { name: "Thêm nhãn" }).selectOption(MOI);
+    await showPane(page, "Phân loại");
+    await page.getByRole("combobox", { name: /^Nhãn/ }).click();
+    await page.getByRole("option", { name: "Hàng mới" }).click();
+    await showPane(page, "Biến thể");
     await noHorizontalScroll(page);
     await page.getByRole("button", { name: "Lưu mẫu" }).last().click();
     await expect(page).toHaveURL(/\/san-pham\/0195f3b2-/);
@@ -349,8 +357,8 @@ forEachViewport((vp) => {
     await api.live({ grants: MANAGER });
     await serveCatalog(api, fake);
     await page.goto("/san-pham/moi");
-    await page.getByRole("textbox", { name: "Mã mẫu *" }).fill("DAM0300");
-    await page.getByRole("textbox", { name: "Tên mẫu *" }).fill("Đầm thử mạng");
+    await page.getByRole("textbox", { name: "Mã mẫu", exact: true }).fill("DAM0300");
+    await page.getByRole("textbox", { name: "Tên mẫu", exact: true }).fill("Đầm thử mạng");
     await page.getByRole("textbox", { name: "Thêm màu" }).fill("Đen");
     await page.getByRole("textbox", { name: "Thêm màu" }).press("Enter");
     await page.getByRole("textbox", { name: "Thêm size" }).fill("S");
@@ -373,8 +381,10 @@ forEachViewport((vp) => {
     await expect(h1).toBeVisible();
     const box = await h1.boundingBox();
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(vp.width);
+    await showPane(page, "Phân loại");
     await expect(page.getByRole("combobox", { name: "Danh mục" })).toHaveValue(VAY_DAI);
-    await expect(page.getByRole("button", { name: "Bỏ nhãn Công sở" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Bỏ Công sở" })).toBeVisible();
+    await showPane(page, "Biến thể");
     await expect(grid(page).locator("tbody tr")).toHaveCount(6);
     await expect(grid(page).locator("tbody tr.is-muted")).toHaveCount(1);
     await expect(page.getByRole("textbox", { name: "Giá bán của Đen · L" })).toHaveValue("420.000");
@@ -383,7 +393,9 @@ forEachViewport((vp) => {
     await noHorizontalScroll(page);
     if (vp.width < 1000) {
       await expect(page.getByRole("button", { name: "Lưu mẫu" })).toHaveCount(1);
-      await expect(page.getByRole("button", { name: "Hủy thay đổi" })).toBeInViewport();
+      // Bản B: "Bỏ thay đổi" chỉ hiện khi có thay đổi; mẫu mới mở thì thanh lưu dính đáy chỉ có nút Lưu mẫu (khóa).
+      await expect(page.getByRole("button", { name: "Lưu mẫu" })).toBeInViewport();
+      await expect(page.getByRole("button", { name: "Bỏ thay đổi" })).toHaveCount(0);
     } else {
       await expect(page.getByRole("button", { name: "Lưu mẫu" }).first()).toBeInViewport();
     }
@@ -415,14 +427,16 @@ forEachViewport((vp) => {
     // Người khác lưu tên mới (version 13).
     fake.products.set(PID, { ...p, name: "Đầm suông bản người khác vừa lưu" });
     fake.bump(PID);
-    await page.getByRole("textbox", { name: "Tên mẫu *" }).fill("Tên của tôi");
+    await page.getByRole("textbox", { name: "Tên mẫu", exact: true }).fill("Tên của tôi");
     await page.getByRole("button", { name: "Lưu mẫu" }).last().click();
     await expect(page.getByText("Mẫu đã thay đổi, tải lại.")).toBeVisible();
     await expect(page.getByText("Có người vừa lưu mẫu này. Thay đổi của bạn chưa được lưu.")).toBeVisible();
     await noHorizontalScroll(page);
     await page.getByRole("button", { name: "Tải lại mẫu" }).click();
     await expect(page.getByRole("heading", { name: "Đầm suông bản người khác vừa lưu" })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "Tên mẫu *" })).toHaveValue("Đầm suông bản người khác vừa lưu");
+    await expect(page.getByRole("textbox", { name: "Tên mẫu", exact: true })).toHaveValue(
+      "Đầm suông bản người khác vừa lưu",
+    );
     expect(fake.products.get(PID)?.name).toBe("Đầm suông bản người khác vừa lưu");
   });
 });

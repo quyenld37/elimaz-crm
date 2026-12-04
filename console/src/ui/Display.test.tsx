@@ -9,6 +9,7 @@ import {
   Money,
   ProductThumb,
   Progress,
+  RateBar,
   StatTile,
   StatTiles,
   StatusChip,
@@ -201,5 +202,52 @@ describe("StatTile", () => {
     render(<StatTile label="Tỷ lệ hoàn" value="6,2%" delta={<i>▼ 0,8 điểm</i>} />);
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByText("▼ 0,8 điểm")).toBeTruthy();
+  });
+});
+
+describe("RateBar (Task 646: thanh nhận/hoàn ở hồ sơ, danh sách khách)", () => {
+  it("chữ theo mockup, hai phần của thanh theo tỷ lệ máy chủ trả (không tự tính lại)", () => {
+    const { container } = render(<RateBar received={9} returned={2} rateBp={1818} />);
+    expect(screen.getByText("Nhận 9 · hoàn 2 (18,18%)")).toBeTruthy();
+    const bar = container.querySelector(".ui-rate-bar");
+    expect(bar?.getAttribute("aria-hidden")).toBe("true");
+    expect(container.querySelector<HTMLElement>(".ui-rate-ret")?.style.width).toBe("18.18%");
+    expect(container.querySelector<HTMLElement>(".ui-rate-ok")?.style.width).toBe("81.82%");
+    expect(container.querySelector(".ui-rate-hi")).toBeNull();
+  });
+
+  it("Hay hoàn (alert): chữ đỏ đậm; chỉ thanh (showText=false) thì thanh có tên cho trình đọc", () => {
+    const { container, rerender } = render(<RateBar received={6} returned={4} rateBp={4000} alert />);
+    expect(container.querySelector(".ui-rate")?.className).toContain("ui-rate-hi");
+    rerender(<RateBar received={6} returned={4} rateBp={4000} alert showText={false} />);
+    expect(screen.queryByText(/Nhận 6/)).toBeNull();
+    expect(screen.getByRole("img", { name: "Nhận 6 · hoàn 4 (40%)" })).toBeTruthy();
+  });
+
+  it("chưa có đơn nào xong: '—', thanh rỗng; tỷ lệ ngoài khoảng bị chặn 0–100%", () => {
+    const { container, rerender } = render(<RateBar received={0} returned={0} rateBp={0} />);
+    expect(screen.getByText("—")).toBeTruthy();
+    expect(container.querySelector<HTMLElement>(".ui-rate-ok")?.style.width).toBe("0%");
+    expect(container.querySelector<HTMLElement>(".ui-rate-ret")?.style.width).toBe("0%");
+    rerender(<RateBar received={1} returned={0} rateBp={-5} />);
+    expect(container.querySelector<HTMLElement>(".ui-rate-ok")?.style.width).toBe("100%");
+    rerender(<RateBar received={0} returned={3} rateBp={12000} />);
+    expect(container.querySelector<HTMLElement>(".ui-rate-ret")?.style.width).toBe("100%");
+    expect(container.querySelector<HTMLElement>(".ui-rate-ok")?.style.width).toBe("0%");
+  });
+});
+
+describe("StatTile tông (ux-0312)", () => {
+  it("attention là ô vàng; alert (gấp) thắng attention", () => {
+    render(
+      <>
+        <StatTile label="Thiếu so với phần giữ" value="7" attention />
+        <StatTile label="Lỗi" value="2" alert attention />
+      </>,
+    );
+    expect(screen.getByText("Thiếu so với phần giữ").parentElement?.className).toContain("ui-stat-attention");
+    const bad = screen.getByText("Lỗi").parentElement?.className ?? "";
+    expect(bad).toContain("ui-stat-alert");
+    expect(bad).not.toContain("ui-stat-attention");
   });
 });

@@ -3,16 +3,18 @@
    .kpi, .note-box, .scroll-x, .toast (../don/don.css), .tbl, .check, .box, .chip, .empty, .cols, .savebar, .field
    (styles.css). Chỉ biến có sẵn: không màu, cỡ chữ, bo góc mới. Không có gì chỉ hiện khi rê chuột. */
 
-.bg .bg-gap,
-.bg .bg-run,
-.bg .bg-kpis {
-  margin-bottom: var(--space-md);
+/* Bốn ô số (ui/StatTiles) bọc khung mang data-testid: khung giãn để ô cao bằng nhau; khoảng cách do Stack đặt. */
+.bg .bg-kpis .ui-stats {
+  margin-bottom: 0;
 }
-.bg .bg-panel {
-  margin-top: var(--space-md);
+.bg .bg-kpi {
+  display: grid;
+  min-width: 0;
 }
-.bg .bg-batch {
-  margin-top: var(--space-lg);
+@media (max-width: 759px) {
+  .bg .bg-kpis .ui-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .bg .bg-pre {
   white-space: pre-wrap;
@@ -35,36 +37,15 @@
   gap: 2px;
   min-width: 0;
 }
-.bg .tabs {
-  display: flex;
-  width: max-content;
-  min-width: 100%;
-  border-bottom: 1px solid var(--rule);
-}
-.bg .tab {
-  min-height: var(--field);
-  padding: 0 var(--space-md);
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  font: 600 14px/1 var(--font-body);
-  color: var(--muted);
-  cursor: pointer;
-}
-.bg .tab[aria-selected="true"] {
-  color: var(--ink);
-  border-bottom-color: var(--buy);
-}
 .bg .selbar {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
   flex-wrap: wrap;
-  margin-bottom: var(--space-md);
   background: var(--ink);
   color: var(--paper);
   border-radius: var(--r-box);
-  padding: 8px 8px 8px var(--space-md);
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md);
 }
 .bg .selbar .btn {
   border-color: var(--paper);
@@ -91,7 +72,7 @@
 .bg .unit {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-sm);
 }
 .bg .unit .input {
   width: 120px;
@@ -109,5 +90,25 @@
   }
   .bg .bd td.who-c {
     width: 30%;
+  }
+}
+/* W7: dòng trạng thái một hàng, nút phụ "Tạo mã ngay" cuối hàng. */
+.bg .bg-run-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+/* Bảng "Cần nhắn" trên laptop: cột Khách rộng tới trần cột chữ, ba nút thao tác một hàng (không xếp hai tầng). */
+@media (min-width: 760px) {
+  .bg .ui-dt-text:has(> .who) {
+    --dt-w: 360px;
+  }
+  .bg .ui-dt-text:has(> .bg-act) {
+    max-width: none;
+  }
+  .bg .bg-act {
+    flex-wrap: nowrap;
   }
 }

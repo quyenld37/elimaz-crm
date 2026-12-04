@@ -111,10 +111,7 @@ export function TotalsPanel(p: TotalsPanelProps) {
           lưu được.
         </p>
       )}
-      <p className="hint">
-        Số hiện ở đây là tính trước trên máy; số máy chủ trả về là số cuối. Mã giảm giá kiểm ngay khi gõ xong, không tốn
-        lượt; lượt chỉ bị trừ khi lưu đơn.
-      </p>
+      <p className="hint">Số tạm tính; số cuối do máy chủ trả về khi lưu.</p>
     </section>
   );
 }

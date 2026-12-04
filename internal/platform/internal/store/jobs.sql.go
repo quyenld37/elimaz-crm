@@ -173,6 +173,44 @@ func (q *Queries) CompleteJob(ctx context.Context, arg CompleteJobParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const countAttentionJobs = `-- name: CountAttentionJobs :many
+SELECT status, count(*)::int AS n
+FROM platform.jobs
+WHERE tenant_id = $1 AND status = ANY ($2::text[])
+GROUP BY status
+`
+
+type CountAttentionJobsParams struct {
+	TenantID pgtype.UUID
+	Statuses []string
+}
+
+type CountAttentionJobsRow struct {
+	Status string
+	N      int32
+}
+
+// Số việc của tenant theo trạng thái thuộc statuses cho thẻ lọc màn Việc nền (Task 647); chỉ đọc, không khóa.
+func (q *Queries) CountAttentionJobs(ctx context.Context, arg CountAttentionJobsParams) ([]CountAttentionJobsRow, error) {
+	rows, err := q.db.Query(ctx, countAttentionJobs, arg.TenantID, arg.Statuses)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountAttentionJobsRow{}
+	for rows.Next() {
+		var i CountAttentionJobsRow
+		if err := rows.Scan(&i.Status, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const expirePending = `-- name: ExpirePending :execrows
 UPDATE platform.jobs
 SET status = 'expired', finished_at = now()

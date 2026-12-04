@@ -1,13 +1,15 @@
-/* Màn Tệp bị mất (Task 331; mockup docs/mockups/m1/tep-bi-mat.html). Chỉ phần riêng của màn; còn lại là lớp của khung. */
+/* Màn Tệp bị mất (Task 331; mockup docs/mockups/m1/tep-bi-mat.html). Chỉ phần riêng của màn; còn lại là lớp của khung.
+   Mã mẫu dài không dấu cách: một dòng, cắt "…" trong ô (không đẩy thẻ điện thoại rộng ra). */
 .lf-link {
   display: inline-flex;
   align-items: center;
   min-height: var(--tap);
   min-width: var(--tap);
+  max-width: 100%;
 }
-.lf-gap {
-  margin-bottom: var(--space-md);
-}
-.lf-note {
-  margin-top: 8px;
+.lf-link > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

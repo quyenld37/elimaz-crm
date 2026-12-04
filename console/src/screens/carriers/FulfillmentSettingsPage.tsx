@@ -2,7 +2,9 @@
 // thái F; HV06): ngưỡng đơn kẹt theo trạng thái, hạn gọi lại, quá hạn tiền, giữ hàng quá hạn, khách hay hoàn (tỷ lệ theo
 // %), cân nặng mặc định, hạn báo phí. Chu kỳ tra trạng thái không hiện: gửi lại nguyên giá trị đang lưu. Ghi cả bộ kèm
 // version (409 → tải lại); máy chủ kiểm khoảng (422 setting_out_of_range nêu tên trường → báo dưới đúng ô).
-import { Button } from "../../ui";
+// ux-0312 (DESIGN.md): lỗi tại ô chỉ hiện sau khi rời ô hoặc bấm Lưu (không báo khi vừa mở); ô cùng hàng thẳng mép dưới
+// dù nhãn xuống hai dòng (lưới con chia ba hàng nhãn / ô / lỗi); thẻ không lặp tiêu đề trang.
+import { Button, LoadingState, Notice, PageHeader, Stack } from "../../ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -27,6 +29,7 @@ import {
   readSettings,
   rowOfServerField,
   settingInputs,
+  exampleFor,
   type SettingInputs,
   type SettingRow,
 } from "./carrierRules";
@@ -39,20 +42,24 @@ function Cell({
   value,
   error,
   onChange,
+  onBlur,
 }: {
   row: SettingRow;
   value: string;
   error: string | undefined;
   onChange: (v: string) => void;
+  onBlur: () => void;
 }) {
   return (
     <div className="field">
       <span aria-hidden="true">{row.label}</span>
       <span className="unit">
         <input
+          onBlur={onBlur}
           className={error === undefined ? "input" : "input is-err"}
           inputMode={row.unit === "%" ? "decimal" : "numeric"}
           aria-label={`${row.label} (${row.unit})`}
+          placeholder={exampleFor(row.unit)}
           {...(error === undefined ? {} : { "aria-invalid": true })}
           value={value}
           onChange={(e) => {
@@ -78,6 +85,9 @@ function SettingsForm({ s, saved, setSaved }: SettingsFormProps) {
   const initial = settingInputs(s);
   const [inputs, setInputs] = useState<SettingInputs>(initial);
   const [serverErr, setServerErr] = useState<Record<string, string>>({});
+  // Ô đã rời ít nhất một lần, hoặc đã bấm Lưu: mới báo lỗi tại chỗ (DESIGN.md mục Ô nhập).
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [tried, setTried] = useState(false);
   const save = useWriteAction((key, body: UpdateFulfillmentSettingsRequest) =>
     unwrap(updateFulfillmentSettings({ body, headers: { "Idempotency-Key": key } })),
   );
@@ -86,7 +96,8 @@ function SettingsForm({ s, saved, setSaved }: SettingsFormProps) {
     const v = readSetting(r.unit, inputs[r.path] ?? "");
     if (typeof v === "string") localErr[r.path] = v;
   }
-  const errors = { ...serverErr, ...localErr };
+  const shownLocal = Object.fromEntries(Object.entries(localErr).filter(([k]) => tried || touched[k] === true));
+  const errors = { ...serverErr, ...shownLocal };
   const changed = ALL_ROWS.some((r) => inputs[r.path] !== initial[r.path]);
   const set = (path: string, v: string) => {
     setSaved(false);
@@ -94,6 +105,7 @@ function SettingsForm({ s, saved, setSaved }: SettingsFormProps) {
     setInputs((x) => ({ ...x, [path]: v }));
   };
   const onSave = async () => {
+    setTried(true);
     const { body } = readSettings(s, inputs);
     if (body === null) return;
     const r = await save.run(body);
@@ -118,77 +130,69 @@ function SettingsForm({ s, saved, setSaved }: SettingsFormProps) {
       onChange={(v) => {
         set(r.path, v);
       }}
+      onBlur={() => {
+        setTouched((t) => ({ ...t, [r.path]: true }));
+      }}
     />
   );
   const conflict = save.error instanceof ApiError && save.error.code === "version_conflict";
   const fieldErr = Object.keys(serverErr).length > 0;
-  return (
-    <section className="card" aria-label="Các ngưỡng">
-      <div className="row-between">
-        <h2>Cài đặt vận chuyển</h2>
-        {s.version === 0 && <span className="small muted">Đang dùng mặc định (chưa lưu lần nào)</span>}
-      </div>
-      <div className="stack" style={{ marginTop: 16 }}>
-        <div>
-          <h3>Đơn kẹt: hãng không cập nhật quá</h3>
-          <div className="set-g" style={{ marginTop: 8 }}>
-            {STUCK_ROWS.map(cell)}
-          </div>
-        </div>
-        <div className="set-g">{DEADLINE_ROWS.map(cell)}</div>
-        <div>
-          <h3>Khách hay hoàn</h3>
-          <div className="set-g" style={{ marginTop: 8 }}>
-            {RISK_ROWS.map(cell)}
-          </div>
-        </div>
-        <div className="set-g">{OTHER_ROWS.map(cell)}</div>
-      </div>
-      <div className="savebar" style={{ marginTop: 16 }}>
-        <Button
-          type="button"
-          variant="text"
-          onClick={() => {
-            setServerErr({});
-            setSaved(false);
-            setInputs(settingInputs({ ...DEFAULT_SETTINGS, pollMinutes: s.pollMinutes, version: s.version }));
-          }}
-        >
-          Về mặc định
-        </Button>
-        <Button
-          type="button"
-          variant="primary"
-          disabled={!changed || Object.keys(localErr).length > 0 || save.pending}
-          onClick={() => {
-            void onSave();
-          }}
-        >
-          Lưu cài đặt
-        </Button>
-      </div>
-      {saved && (
-        <p className="small ok-text" role="status">
-          Đã lưu cài đặt.
-        </p>
-      )}
-      {conflict ? (
-        <RefusalBox
-          error={save.error}
-          message={save.message}
-          conflictTitle="Cài đặt vừa được người khác sửa — tải lại"
-          onReload={() => {
-            void qc.invalidateQueries({ queryKey: settingsKey });
-          }}
-        />
-      ) : (
-        save.error !== null && !fieldErr && <RefusalBox error={save.error} message={save.message} />
-      )}
-      <p className="hint">
-        Mọi số phải lớn hơn 0. Chu kỳ tra trạng thái theo từng trạng thái để ở mặc định (máy chủ giữ), không hiện trên
-        màn này.
-      </p>
+  const group = (title: string, rows: readonly SettingRow[]) => (
+    <section className="card set-card" aria-label={title}>
+      <h2>{title}</h2>
+      <div className="set-g">{rows.map(cell)}</div>
     </section>
+  );
+  return (
+    <Stack gap="lg">
+      {group("Đơn kẹt: hãng không cập nhật quá", STUCK_ROWS)}
+      {group("Gọi lại, tiền, giữ hàng", DEADLINE_ROWS)}
+      {group("Khách hay hoàn, cân nặng, báo phí", [...RISK_ROWS, ...OTHER_ROWS])}
+      <Stack gap="ms">
+        <div className="savebar">
+          {saved && (
+            <span className="small" role="status">
+              Đã lưu cài đặt.
+            </span>
+          )}
+          <Button
+            type="button"
+            variant="text"
+            onClick={() => {
+              setServerErr({});
+              setTouched({});
+              setTried(false);
+              setSaved(false);
+              setInputs(settingInputs({ ...DEFAULT_SETTINGS, pollMinutes: s.pollMinutes, version: s.version }));
+            }}
+          >
+            Về mặc định
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={!changed || Object.keys(localErr).length > 0 || save.pending}
+            onClick={() => {
+              void onSave();
+            }}
+          >
+            Lưu cài đặt
+          </Button>
+        </div>
+        {conflict ? (
+          <RefusalBox
+            error={save.error}
+            message={save.message}
+            conflictTitle="Cài đặt vừa được người khác sửa — tải lại"
+            onReload={() => {
+              void qc.invalidateQueries({ queryKey: settingsKey });
+            }}
+          />
+        ) : (
+          save.error !== null && !fieldErr && <RefusalBox error={save.error} message={save.message} />
+        )}
+      </Stack>
+    </Stack>
   );
 }
 
@@ -197,20 +201,21 @@ export function FulfillmentSettingsPage() {
   const [saved, setSaved] = useState(false);
   return (
     <div className="carriers">
-      <div className="page-h">
-        <div className="grow">
-          <p className="crumb">Vận chuyển / Cài đặt vận chuyển</p>
-          <h1>Cài đặt vận chuyển</h1>
-          <p className="sub">Ngưỡng của các danh sách vận hành, mức khách hay hoàn, cân nặng và hạn báo phí.</p>
-        </div>
-      </div>
-      {q.isError && (
-        <div className="box box-err" role="alert">
-          {errorMessage(q.error)}
-        </div>
-      )}
-      {q.isPending && <p className="muted">Đang tải…</p>}
-      {q.data !== undefined && <SettingsForm key={q.data.version} s={q.data} saved={saved} setSaved={setSaved} />}
+      <Stack gap="lg">
+        <PageHeader
+          title="Cài đặt vận chuyển"
+          crumbs={[{ label: "Cài đặt", to: "/settings" }, { label: "Cài đặt vận chuyển" }]}
+          meta={
+            <>
+              Ngưỡng của danh sách vận hành, khách hay hoàn, cân nặng và hạn báo phí.
+              {q.data?.version === 0 && <span> Đang dùng mặc định (chưa lưu lần nào)</span>}
+            </>
+          }
+        />
+        {q.isError && <Notice tone="err">{errorMessage(q.error)}</Notice>}
+        {q.isPending && <LoadingState active label="Đang tải cài đặt" kind="lines" />}
+        {q.data !== undefined && <SettingsForm key={q.data.version} s={q.data} saved={saved} setSaved={setSaved} />}
+      </Stack>
     </div>
   );
 }

@@ -131,8 +131,7 @@ export function CancelDialog(props: {
       <label className="field">
         <span>Lý do *</span>
         <textarea
-          className="input"
-          style={{ minHeight: 64 }}
+          className="input ship-note"
           maxLength={500}
           value={reason}
           onChange={(e) => {

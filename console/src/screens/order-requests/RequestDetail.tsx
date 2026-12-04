@@ -6,7 +6,7 @@ import { Link, useParams } from "react-router";
 import type { Order, OrderRequest } from "../../api";
 import { errorMessage } from "../../app/errors";
 import { shortTime } from "../../app/time";
-import { Button, DataTable, Notice, StatusChip } from "../../ui";
+import { Button, DataTable, Notice, PageHeader, Stack, StatusChip } from "../../ui";
 import { formatMoney } from "../products/productRules";
 import { useRequest, useRequestOrder, usePerms } from "./requestData";
 import {
@@ -74,6 +74,7 @@ function Lines({ r }: { r: OrderRequest }) {
           {
             key: "item",
             header: "Món đã mua",
+            phone: "title",
             cell: (l) => (
               <span className="rq-sp">
                 <span className="wrap-any">{l.name ?? "Biến thể"}</span>
@@ -81,10 +82,11 @@ function Lines({ r }: { r: OrderRequest }) {
               </span>
             ),
           },
-          { key: "qty", header: "SL", cell: (l) => <span className="num">{l.qty}</span> },
+          { key: "qty", header: "SL", kind: "number", phone: "value", cell: (l) => l.qty },
           {
             key: "reason",
             header: "Lý do",
+            phone: "meta",
             cell: (l) => (
               <span className="rq-sp">
                 <span>{lineReasonText(l.reason)}</span>
@@ -167,9 +169,12 @@ function Photos({ r }: { r: OrderRequest }) {
   );
 }
 
+/** Yêu cầu hủy đơn đã gửi hãng: thân trang có nút phụ "Mở đơn để hủy vận đơn" (nút chính duy nhất là nút xử lý), đầu trang không lặp nút mở đơn. */
+const shippedCancel = (r: OrderRequest, o: Order | undefined): boolean =>
+  r.kind === "cancel" && !isClosed(r.status) && o?.currentShipmentId !== undefined;
+
 /** Hộp trạng thái đã đóng / hướng dẫn gửi trả / yêu cầu hủy đơn đã gửi hãng (mockup C, E). */
 function StateBox({ r, o, canOrder }: { r: OrderRequest; o: Order | undefined; canOrder: boolean }) {
-  const shippedCancel = r.kind === "cancel" && !isClosed(r.status) && o?.currentShipmentId !== undefined;
   return (
     <>
       {r.status === "cancelled" && (
@@ -198,22 +203,16 @@ function StateBox({ r, o, canOrder }: { r: OrderRequest; o: Order | undefined; c
           </dl>
         </Notice>
       )}
-      {shippedCancel && (
+      {shippedCancel(r, o) && (
         <section className="card">
-          <p>
-            {`Đơn ${r.orderCode} `}
-            <b>đã gửi hãng</b> nên website không tự hủy được; khách gửi yêu cầu hủy.
-          </p>
-          {canOrder && (
-            <div className="acts">
-              <Button variant="primary" to={`/don/${r.orderId}`}>
-                Mở đơn để hủy vận đơn
-              </Button>
-            </div>
-          )}
-          <p className="hint">
-            Hủy đơn, đổi hãng làm ở màn Đơn (khối Vận chuyển). Xong thì quay lại đây chọn Hoàn tất.
-          </p>
+          <Stack gap="ms">
+            <p>
+              {`Đơn ${r.orderCode} `}
+              <b>đã gửi hãng</b> nên website không tự hủy được; khách gửi yêu cầu hủy.
+            </p>
+            {canOrder && <Button to={`/don/${r.orderId}`}>Mở đơn để hủy vận đơn</Button>}
+            <p className="hint">Hủy vận đơn ở màn Đơn, xong quay lại đây chọn Hoàn tất.</p>
+          </Stack>
         </section>
       )}
     </>
@@ -228,36 +227,26 @@ function Body({ r, perms }: { r: OrderRequest; perms: ReturnType<typeof usePerms
   const [busy, setBusy] = useState(false);
   const closed = isClosed(r.status);
   return (
-    <div>
-      <p className="crumb">
-        <Link to="/don/yeu-cau">Yêu cầu về đơn hàng</Link> / {r.ref}
-      </p>
-      <header className="page-h">
-        <div className="grow">
-          <div className="row">
-            <h1>{`${KIND_TITLE[r.kind]} ${r.ref}`}</h1>
-            <StatusChip tone={statusTone(r.status)}>{STATUS_TEXT[r.status]}</StatusChip>
-          </div>
-          <p className="sub">{`Gửi từ website lúc ${shortTime(r.createdAt)} · cập nhật ${shortTime(r.updatedAt)}`}</p>
-        </div>
-        {canOrder && (
-          <div className="row">
-            <Button to={`/don/${r.orderId}`}>{`Mở đơn ${r.orderCode}`}</Button>
-          </div>
-        )}
-      </header>
-      <div className="cols">
-        <div className="stack">
-          <StateBox r={r} o={o} canOrder={canOrder} />
-          <OrderCard r={r} o={o} canOrder={canOrder} />
-          <Lines r={r} />
-          <Photos r={r} />
-          <Thread r={r} canWrite={canManage && !closed} busy={busy} onPending={setBusy} />
-        </div>
-        <aside className="stack">
+    <div className="rq-detail">
+      <Stack gap="lg">
+        <PageHeader
+          title={`${KIND_TITLE[r.kind]} ${r.ref}`}
+          crumbs={[
+            { label: "Đơn hàng", to: "/don" },
+            { label: "Yêu cầu về đơn hàng", to: "/don/yeu-cau" },
+            { label: r.ref },
+          ]}
+          status={<StatusChip tone={statusTone(r.status)}>{STATUS_TEXT[r.status]}</StatusChip>}
+          meta={`Gửi từ website lúc ${shortTime(r.createdAt)} · cập nhật ${shortTime(r.updatedAt)}`}
+          {...(canOrder && !shippedCancel(r, o)
+            ? { actions: <Button to={`/don/${r.orderId}`}>{`Mở đơn ${r.orderCode}`}</Button> }
+            : {})}
+        />
+        <div className="cols">
+          {/* Thẻ xử lý đứng đầu trong mã để điện thoại thấy nút ngay màn đầu; máy tính đặt cột phải bằng CSS. */}
           {!closed && canManage && <StatusPanel r={r} busy={busy} onPending={setBusy} />}
           {!closed && !canManage && (
-            <section className="card">
+            <section className="card rq-act">
               <h2>Xử lý yêu cầu</h2>
               <p className="small muted">
                 Bạn chỉ có quyền xem yêu cầu (thiếu quyền &quot;Xử lý yêu cầu về đơn hàng&quot;). Không gửi tin, không
@@ -265,9 +254,16 @@ function Body({ r, perms }: { r: OrderRequest; perms: ReturnType<typeof usePerms
               </p>
             </section>
           )}
+          <div className="stack rq-main">
+            <StateBox r={r} o={o} canOrder={canOrder} />
+            <OrderCard r={r} o={o} canOrder={canOrder} />
+            <Lines r={r} />
+            <Photos r={r} />
+            <Thread r={r} canWrite={canManage && !closed} busy={busy} onPending={setBusy} />
+          </div>
           <History r={r} />
-        </aside>
-      </div>
+        </div>
+      </Stack>
     </div>
   );
 }

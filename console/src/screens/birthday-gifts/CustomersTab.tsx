@@ -13,7 +13,7 @@ import {
 } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, DataTable } from "../../ui";
+import { Button, DataTable, Notice, StatusChip } from "../../ui";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { MoreBar } from "../ma-giam-gia/MoreBar";
 import { Pick } from "../web-campaigns/CampaignList";
@@ -112,9 +112,9 @@ export function CustomersTab(o: { enabled: boolean; canManage: boolean; onToast:
               cell: (c) => {
                 const chip = stateChip(c.state, o.enabled);
                 return (
-                  <span className={chip.className}>
+                  <StatusChip tone={chip.tone}>
                     {c.usedOrderCode === undefined ? chip.label : `${chip.label} · ${c.usedOrderCode}`}
-                  </span>
+                  </StatusChip>
                 );
               },
             },
@@ -170,7 +170,7 @@ export function CustomersTab(o: { enabled: boolean; canManage: boolean; onToast:
           </Button>
         )}
       </div>
-      {exportError !== null && <div className="box box-err bg-gap">{exportError}</div>}
+      {exportError !== null && <Notice tone="err">{exportError}</Notice>}
       {body()}
       {o.canManage && (
         <p className="hint">

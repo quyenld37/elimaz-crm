@@ -2,8 +2,11 @@
 // Màn Nhận đơn web /website/nhan-don-web (kế hoạch M5 Task 462; mockup docs/mockups/m5/web-intake.html trạng thái
 // A–D; HV23): đang nhận / đang tạm dừng kèm lý do, người, giờ; tạm dừng cần lý do ≤ 300 và xác nhận (thiếu lý do → nút
 // khóa); mở lại cần xác nhận; đang lưu khóa nút; 409 → tải lại và báo; chỉ có quyền xem → nút khóa kèm câu; 403, 422.
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { DialogHost } from "../../ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderScreens } from "../../app/screenTestkit";
+import { WebPausedNotice } from "./WebIntake";
 import { grantsOf, installFake, intake, renderAt, stubDialog, type Fake } from "./webIntakeTestkit";
 
 let fake: Fake;
@@ -44,7 +47,8 @@ const submitPause = (d: HTMLElement) => {
 describe("Trạng thái", () => {
   it("đang nhận đơn: tiêu đề, chip, ai mở lại lúc nào", async () => {
     renderAt();
-    expect(await screen.findByRole("heading", { name: "Website đang nhận đơn" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Nhận đơn" })).toBeTruthy();
+    expect(screen.getByText("Đang nhận đơn")).toBeTruthy();
     expect(screen.getByText("Đang nhận đơn")).toBeTruthy();
     expect(screen.getByText("Mở lại lúc 08:00 · 20/11/2026 bởi Nguyễn Thị Lan.")).toBeTruthy();
   });
@@ -52,14 +56,14 @@ describe("Trạng thái", () => {
   it("chưa ai đổi → không có dòng mở lại", async () => {
     fake.state = { paused: false, version: 1 };
     renderAt();
-    await screen.findByRole("heading", { name: "Website đang nhận đơn" });
+    await screen.findByRole("heading", { name: "Nhận đơn" });
     expect(screen.queryByText(/Mở lại lúc/)).toBeNull();
   });
 
   it("đang tạm dừng: lý do, người, giờ (có năm)", async () => {
     fake.state = intake({ paused: true, reason: REASON, changedAt: "2026-11-21T06:05:00Z" });
     renderAt();
-    expect(await screen.findByRole("heading", { name: "Website đang tạm dừng nhận đơn mới" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Nhận đơn" })).toBeTruthy();
     expect(screen.getByText("Đang tạm dừng")).toBeTruthy();
     expect(screen.getByText(`Lý do: ${REASON}`)).toBeTruthy();
     expect(screen.getByText("Nguyễn Thị Lan · 13:05 · 21/11/2026")).toBeTruthy();
@@ -77,7 +81,8 @@ describe("Trạng thái", () => {
     expect(await screen.findByText("Chưa tải được trạng thái nhận đơn web.")).toBeTruthy();
     fake.readError = null;
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    expect(await screen.findByRole("heading", { name: "Website đang nhận đơn" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Nhận đơn" })).toBeTruthy();
+    expect(screen.getByText("Đang nhận đơn")).toBeTruthy();
   });
 });
 
@@ -103,7 +108,7 @@ describe("Tạm dừng", () => {
     expect(fake.writes[0]?.method).toBe("PUT");
     expect(fake.writes[0]?.body).toEqual({ paused: true, reason: REASON, version: 3 });
     expect(fake.writes[0]?.key).toBeTruthy();
-    expect(await screen.findByRole("heading", { name: "Website đang tạm dừng nhận đơn mới" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Nhận đơn" })).toBeTruthy();
     expect(screen.getByText(`Lý do: ${REASON}`)).toBeTruthy();
     expect(screen.getByText("Tôi · 13:05 · 21/11/2026")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -124,7 +129,7 @@ describe("Tạm dừng", () => {
     expect(within(d).getByLabelText("Lý do")).toHaveProperty("disabled", true);
     fireEvent.click(saving);
     release();
-    await screen.findByRole("heading", { name: "Website đang tạm dừng nhận đơn mới" });
+    await screen.findByRole("heading", { name: "Nhận đơn" });
     expect(fake.writes).toHaveLength(1);
   });
 
@@ -137,7 +142,8 @@ describe("Tạm dừng", () => {
     expect(within(d).getByLabelText("Lý do")).toHaveProperty("value", REASON);
   });
 
-  it("409 (người khác vừa đổi) → đóng hộp, tải lại, báo trạng thái mới; Đã hiểu ẩn câu báo", async () => {
+  it("409 (người khác vừa đổi) → hộp useConflict; Tải bản mới rồi sửa lại nạp trạng thái mới", async () => {
+    render(<DialogHost />);
     renderAt();
     const d = await openPause();
     fireEvent.change(within(d).getByLabelText("Lý do"), { target: { value: REASON } });
@@ -150,18 +156,23 @@ describe("Tạm dừng", () => {
       version: 4,
     });
     fireEvent.click(within(d).getByRole("button", { name: "Xác nhận tạm dừng" }));
-    expect(await screen.findByText("Trạng thái vừa được người khác đổi.")).toBeTruthy();
-    expect(
-      screen.getByText(
-        'Đã tải lại: website đang tạm dừng (Trần Minh Thư, 13:04 · 21/11/2026, lý do "Sự cố hãng giao hàng"). Chưa đổi gì thêm.',
-      ),
-    ).toBeTruthy();
+    const dlg = await screen.findByRole("alertdialog", { name: "Có người vừa sửa trạng thái nhận đơn web" });
+    expect(within(dlg).getByText(/Phần bạn sửa chưa lưu/)).toBeTruthy();
+    expect(fake.writes).toHaveLength(1);
+    fireEvent.click(within(dlg).getByRole("button", { name: "Tải bản mới rồi sửa lại" }));
+    expect(await screen.findByRole("heading", { name: "Nhận đơn" })).toBeTruthy();
+    expect(screen.getByText("Lý do: Sự cố hãng giao hàng")).toBeTruthy();
     expect(fake.reads).toBeGreaterThan(readsBefore);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Website đang tạm dừng nhận đơn mới" })).toBeTruthy();
     expect(fake.writes).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Đã hiểu" }));
-    expect(screen.queryByText("Trạng thái vừa được người khác đổi.")).toBeNull();
+  });
+
+  it("nút Tạm dừng viền đỏ (không đặc) và có dòng 'Khi tạm dừng' nói khách thấy gì", async () => {
+    renderAt();
+    const b = await screen.findByRole("button", { name: "Tạm dừng nhận đơn" });
+    expect(b.className).toContain("ui-btn-danger-line");
+    expect(screen.getByText(/Khi tạm dừng/)).toBeTruthy();
+    expect(screen.getByText(/khách vẫn xem sản phẩm nhưng không đặt được đơn mới/)).toBeTruthy();
   });
 
   it("Đóng → không gửi gì", async () => {
@@ -189,7 +200,8 @@ describe("Mở lại", () => {
     fireEvent.click(within(d).getByRole("button", { name: "Mở lại nhận đơn" }));
     await written(1);
     expect(fake.writes[0]?.body).toEqual({ paused: false, version: 7 });
-    expect(await screen.findByRole("heading", { name: "Website đang nhận đơn" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Nhận đơn" })).toBeTruthy();
+    expect(screen.getByText("Đang nhận đơn")).toBeTruthy();
     expect(screen.getByText("Mở lại lúc 13:05 · 21/11/2026 bởi Tôi.")).toBeTruthy();
   });
 });
@@ -215,5 +227,42 @@ describe("Quyền", () => {
     await waitFor(() => {
       expect(b).toHaveProperty("disabled", true);
     });
+  });
+});
+
+describe("Băng toàn CRM (W16)", () => {
+  it("đang tạm dừng → băng có chữ và nút mở trang Nhận đơn web; đang nhận → không hiện", async () => {
+    fake.state = intake({ paused: true, reason: REASON, changedByName: "Lan", changedAt: "2026-11-21T06:05:00Z" });
+    renderScreens(
+      [{ path: "/x", label: "x", group: "Website", permission: "order.read", order: 1, element: <WebPausedNotice /> }],
+      "/x",
+    );
+    expect(await screen.findByText(/Website đang tạm dừng nhận đơn mới \(từ/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Mở trang Nhận đơn web" })).toBeTruthy();
+  });
+
+  it("đang nhận đơn → không hiện băng", async () => {
+    fake.state = intake({ paused: false });
+    renderScreens(
+      [
+        {
+          path: "/x",
+          label: "x",
+          group: "Website",
+          permission: "order.read",
+          order: 1,
+          element: (
+            <>
+              <p>trang</p>
+              <WebPausedNotice />
+            </>
+          ),
+        },
+      ],
+      "/x",
+    );
+    expect(await screen.findByText("trang")).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText(/đang tạm dừng nhận đơn mới/)).toBeNull();
   });
 });

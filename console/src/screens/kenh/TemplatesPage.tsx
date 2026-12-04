@@ -4,7 +4,7 @@
 // conversation.settings cả shop, mẫu của một Page cần quyền đó trên Page (Task 161 quyết định 1). Sửa chỉ gửi trường đã
 // đổi (PATCH) kèm version; nút trả lời nhanh, tệp đính kèm của mẫu giữ nguyên.
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   createReplyTemplate,
   deleteReplyTemplate,
@@ -15,7 +15,7 @@ import {
   type ReplyTemplateList,
   type UpdateReplyTemplateRequest,
 } from "../../api";
-import { ApiError, errorMessage, unwrap } from "../../app/errors";
+import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { TEMPLATES_KEY, useChannels, useMe, useTemplates } from "./kenhData";
 import {
@@ -31,7 +31,7 @@ import {
 } from "./kenhRules";
 import { SettingsShell } from "./PageSettingsPage";
 import { Block, Cnt, DeleteDialog, useBlock } from "./settingsKit";
-import { Button, DataTable } from "../../ui";
+import { Button, DataTable, Notice, SearchField, Select } from "../../ui";
 
 const EMPTY: ReplyTemplate = { id: "", shortcut: "", title: "", body: "", quickReplies: [], version: 0, createdAt: "" };
 
@@ -126,6 +126,19 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
     if (fresh !== undefined) b.reset(fresh);
     update.reset();
   };
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  /** L14: chèn biến vào chỗ con trỏ (không có con trỏ thì cuối nội dung), rồi đặt con trỏ sau biến. */
+  const insertVar = (name: string) => {
+    const el = bodyRef.current;
+    const token = `{${name}}`;
+    const start = el?.selectionStart ?? v.body.length;
+    const end = el?.selectionEnd ?? start;
+    b.setInputs((x) => ({ ...x, body: x.body.slice(0, start) + token + x.body.slice(end) }));
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(start + token.length, start + token.length);
+    });
+  };
   const fieldShown = Object.keys(errs).length > 0;
   const cnt = counter(v.body, TEMPLATE_BODY_MAX);
   const input = (f: Field) => ({
@@ -167,11 +180,12 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
           </>
         }
       >
-        <div className="grid-f" style={{ gap: 8 }}>
+        <div className="grid-f">
           <label className="field">
             <span>Phím tắt *</span>
             <input
               {...input("shortcut")}
+              placeholder="VD: gia-ao"
               onChange={(e) => {
                 set("shortcut", e.target.value);
               }}
@@ -212,6 +226,7 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
           <span>Tên mẫu *</span>
           <input
             {...input("title")}
+            placeholder="VD: Báo giá áo thun"
             onChange={(e) => {
               set("title", e.target.value);
             }}
@@ -224,21 +239,34 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
           </span>
           <textarea
             {...input("body")}
+            placeholder="VD: Chào {ten_khach}, áo này giá 199.000đ ạ"
+            ref={bodyRef}
             onChange={(e) => {
               set("body", e.target.value);
             }}
           />
           {errs.body !== undefined && <span className="field-err">{errs.body}</span>}
         </label>
-        <DataTable
-          caption="Biến dùng trong mẫu"
-          rows={TEMPLATE_VARIABLES}
-          rowKey={(x) => x.name}
-          columns={[
-            { key: "name", header: "Biến", cell: (x) => <code>{`{${x.name}}`}</code> },
-            { key: "desc", header: "Thay bằng", cell: (x) => x.desc },
-          ]}
-        />
+        <div className="field">
+          <span>Bấm để chèn biến vào chỗ con trỏ</span>
+          <div className="qrs">
+            {TEMPLATE_VARIABLES.map((x) => (
+              <button
+                key={x.name}
+                type="button"
+                className="qr"
+                title={x.desc}
+                disabled={!canEdit}
+                onClick={() => {
+                  insertVar(x.name);
+                }}
+              >
+                <code>{`{${x.name}}`}</code>
+              </button>
+            ))}
+          </div>
+          <span className="hint">{TEMPLATE_VARIABLES.map((x) => `{${x.name}}: ${x.desc}`).join(" · ")}</span>
+        </div>
       </Block>
       {askDelete && (
         <DeleteDialog
@@ -266,19 +294,25 @@ export function TemplatesPage() {
   const grants = me.data?.grants ?? [];
   const accounts = channels.data?.items ?? [];
   const [editing, setEditing] = useState<ReplyTemplate | "new" | null>(null);
-  const items = templates.data?.items ?? [];
+  const [query, setQuery] = useState("");
+  const [scope, setScope] = useState("all");
+  const all = templates.data?.items ?? [];
+  const q = query.trim().toLowerCase();
+  const items = all.filter(
+    (t) =>
+      (scope === "all" || (t.pageId ?? "") === scope) &&
+      (q === "" || `${t.shortcut} ${t.title} ${t.body}`.toLowerCase().includes(q)),
+  );
   const canCreate =
     hasAll(grants, "conversation.settings") || accounts.some((a) => hasOnPage(grants, "conversation.settings", a.id));
   const scopeName = (t: ReplyTemplate) =>
     t.pageId === undefined ? "Mọi Page" : (accounts.find((a) => a.id === t.pageId)?.name ?? "Page khác");
   return (
     <SettingsShell>
-      <div className="cfg">
+      <div className={editing === null ? "cfg" : "set-split set-split-tpl"}>
         <section className="card">
           <div className="row-between">
-            <h2>
-              Mẫu trả lời <span className="small muted">{String(items.length)}</span>
-            </h2>
+            <h2>Mẫu trả lời</h2>
             {canCreate && (
               <Button
                 onClick={() => {
@@ -289,34 +323,81 @@ export function TemplatesPage() {
               </Button>
             )}
           </div>
-          {templates.isError && <div className="box box-err small">{errorMessage(templates.error)}</div>}
-          {templates.data !== undefined && items.length === 0 && <p className="muted">Chưa có mẫu nào.</p>}
-          <ul className="olines">
-            {items.map((t) => (
-              <li key={t.id}>
-                <Button
-                  variant="text"
-                  onClick={() => {
-                    setEditing(t);
-                  }}
-                >
-                  <b>/{t.shortcut}</b> · {t.title}
-                </Button>
-                <span className="small muted">{scopeName(t)}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="tpl-filter">
+            <SearchField label="Tìm mẫu" placeholder="Tìm theo phím tắt, tên, nội dung" onSearch={setQuery} />
+            <Select
+              label="Áp cho"
+              placeholder="Chọn phạm vi"
+              value={scope}
+              options={[
+                { value: "all", label: "Mọi phạm vi" },
+                { value: "", label: "Mọi Page" },
+                ...accounts.map((a) => ({ value: a.id, label: a.name })),
+              ]}
+              onChange={setScope}
+            />
+          </div>
+          {templates.isError && (
+            <Notice tone="err" title="Chưa tải được mẫu trả lời.">
+              <Button variant="text" onClick={() => void templates.refetch()}>
+                Thử lại
+              </Button>
+            </Notice>
+          )}
+          <DataTable
+            caption="Mẫu trả lời"
+            rows={templates.data === undefined ? undefined : items}
+            rowKey={(t) => t.id}
+            loading={templates.isPending}
+            empty={{ title: "Chưa có mẫu nào." }}
+            filtered={all.length > 0 && items.length === 0}
+            filteredText="Không có mẫu nào khớp."
+            onClearFilters={() => {
+              setQuery("");
+              setScope("all");
+            }}
+            rowClass={(t) => (editing !== null && editing !== "new" && editing.id === t.id ? "is-open" : undefined)}
+            columns={[
+              {
+                key: "t",
+                header: "Mẫu",
+                phone: "title",
+                cell: (t) => (
+                  <Button
+                    variant="text"
+                    onClick={() => {
+                      setEditing(t);
+                    }}
+                  >
+                    <span className="tpl-name" title={`/${t.shortcut} · ${t.title}`}>
+                      <b className="ellip">/{t.shortcut}</b> <span className="ellip">· {t.title}</span>
+                    </span>
+                  </Button>
+                ),
+              },
+              { key: "scope", header: "Áp cho", phone: "meta", truncate: true, cell: scopeName },
+              {
+                key: "body",
+                header: "Nội dung",
+                phone: "hide",
+                truncate: true,
+                cell: (t) => <span className="muted">{t.body}</span>,
+              },
+            ]}
+          />
         </section>
         {editing !== null && (
-          <TemplateEditor
-            key={editing === "new" ? "new" : editing.id}
-            tpl={editing === "new" ? null : editing}
-            accounts={accounts}
-            grants={grants}
-            onDone={() => {
-              setEditing(null);
-            }}
-          />
+          <div className="set-edit">
+            <TemplateEditor
+              key={editing === "new" ? "new" : editing.id}
+              tpl={editing === "new" ? null : editing}
+              accounts={accounts}
+              grants={grants}
+              onDone={() => {
+                setEditing(null);
+              }}
+            />
+          </div>
         )}
       </div>
     </SettingsShell>

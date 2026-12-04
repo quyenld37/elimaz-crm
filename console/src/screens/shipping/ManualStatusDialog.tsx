@@ -9,7 +9,7 @@ import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { reloadOrder } from "../don/orderData";
 import { parseMoney } from "../products/editRules";
-import { FormDialog } from "../../ui";
+import { DateTimeInput, FormDialog } from "../../ui";
 import { DialogNotes } from "./dialogParts";
 import { MANUAL_TARGETS, STATUS_TEXT, fromVnLocal, toVnLocal, type ManualTarget } from "./shipmentRules";
 import { shipmentKey } from "./useShipment";
@@ -100,14 +100,7 @@ export function ManualStatusDialog({ s, onClose }: { s: Shipment; onClose: () =>
       </label>
       <label className="field">
         <span>Lúc *</span>
-        <input
-          className="input num"
-          type="datetime-local"
-          value={at}
-          onChange={(e) => {
-            setAt(e.target.value);
-          }}
-        />
+        <DateTimeInput className="input num" value={at} onChange={setAt} />
       </label>
       {to === "delivered" && (
         <label className="field">

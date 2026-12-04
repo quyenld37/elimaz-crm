@@ -1,5 +1,6 @@
-// Màn Kho — danh bạ nhà cung cấp (kế hoạch M1 Task 327; chuyển sang src/ui ở Task 572, mockup ux-2911). Lưu trữ (ẩn khỏi
-// ô chọn, dùng lại được) khác Xóa (Task 570, HV23: vào "Đã xóa", khôi phục trong 30 ngày, còn phiếu nhập nháp thì chặn).
+// Màn Kho — danh bạ nhà cung cấp (kế hoạch M1 Task 327; chuyển sang src/ui ở Task 572, mockup ux-2911; ba thẻ có số S14 ở
+// Task 641). Lưu trữ (ẩn khỏi ô chọn, dùng lại được) khác Xóa (Task 570, HV23: vào "Đã xóa", khôi phục trong 30 ngày, còn
+// phiếu nhập nháp thì chặn). Máy chủ trả cả mục lưu trữ (tối đa 200) nên chia thẻ Đang dùng / Đã lưu trữ và đếm ở máy.
 // Sửa, lưu trữ, xóa, khôi phục gửi version đang xem; người khác vừa sửa → version_conflict → "Nhà cung cấp đã thay đổi,
 // tải lại.". Nút ghi chỉ hiện khi có inventory.suppliers.manage; API vẫn kiểm từng yêu cầu.
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -22,13 +23,12 @@ import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
 import {
   Button,
-  Checkbox,
   DataTable,
   FormDialog,
   Notice,
   PageHeader,
   SearchField,
-  StatusChip,
+  Stack,
   Tabs,
   TextField,
   confirm,
@@ -49,14 +49,14 @@ import {
   formatPhone,
   phoneValid,
 } from "./supplierRules";
-import "./inventory.css";
+import "./m7.css";
 
 const PERM_MANAGE = "inventory.suppliers.manage";
 const TEXT_ADD = "Thêm nhà cung cấp";
 export const TEXT_DELETED_EMPTY = "Chưa có nhà cung cấp nào bị xóa";
 
 type Editing = { mode: "new" } | { mode: "edit"; s: Supplier };
-type TabKey = "list" | "deleted";
+type TabKey = "active" | "archived" | "deleted";
 
 const isConflict = (e: unknown) => e instanceof ApiError && e.code === "version_conflict";
 
@@ -76,25 +76,18 @@ export function Suppliers() {
   const qc = useQueryClient();
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
   const canManage = hasPermission(me.data?.grants ?? [], PERM_MANAGE);
-  const [tab, setTab] = useState<TabKey>("list");
+  const [tab, setTab] = useState<TabKey>("active");
   const [term, setTerm] = useState("");
-  const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<Editing | null>(null);
 
   const list = useQuery({
-    queryKey: [...SUPPLIERS_KEY, "list", { q: term, includeArchived: showArchived }],
-    queryFn: () =>
-      unwrap(
-        listSuppliers({
-          query: { ...(term !== "" && { q: term }), ...(showArchived && { includeArchived: true }) },
-        }),
-      ),
+    queryKey: [...SUPPLIERS_KEY, "list", { q: term }],
+    queryFn: () => unwrap(listSuppliers({ query: { ...(term !== "" && { q: term }), includeArchived: true } })),
     placeholderData: keepPreviousData,
   });
   const deleted = useQuery({
     queryKey: [...SUPPLIERS_KEY, "deleted"],
     queryFn: () => unwrap(listDeletedSuppliers()),
-    enabled: tab === "deleted",
   });
 
   const setStatus = useWriteAction((key, b: { id: string; version: number; status: SupplierStatus }) =>
@@ -140,15 +133,18 @@ export function Suppliers() {
     });
     if (ok) await runStatus(s, "archived");
   };
-  const rows = list.data;
+  const activeRows = list.data?.filter((s) => s.status === "active");
+  const archivedRows = list.data?.filter((s) => s.status === "archived");
+  const rows = tab === "archived" ? archivedRows : activeRows;
   const searching = term !== "";
   const err = setStatus.error !== null ? setStatus : null;
 
   const columns: DataColumn<Supplier>[] = [
-    { key: "name", header: "Tên", cell: (s) => <b>{s.name}</b> },
+    { key: "name", header: "Tên", truncate: true, phone: "title", cell: (s) => <b>{s.name}</b> },
     {
       key: "phone",
       header: "Điện thoại",
+      phone: "meta",
       cell: (s) =>
         s.phone === "" ? <span className="muted">—</span> : <span className="num">{formatPhone(s.phone)}</span>,
     },
@@ -156,17 +152,8 @@ export function Suppliers() {
       key: "note",
       header: "Ghi chú",
       truncate: true,
+      phone: "meta",
       cell: (s) => (s.note === "" ? <span className="muted">—</span> : s.note),
-    },
-    {
-      key: "status",
-      header: "Trạng thái",
-      cell: (s) =>
-        s.status === "archived" ? (
-          <StatusChip tone="off">Đã lưu trữ</StatusChip>
-        ) : (
-          <StatusChip tone="success">Đang dùng</StatusChip>
-        ),
     },
   ];
   const actions = (s: Supplier): ActionMenuItem[] => [
@@ -178,105 +165,122 @@ export function Suppliers() {
     },
     s.status === "archived"
       ? { label: "Dùng lại", onSelect: () => void runStatus(s, "active") }
-      : { label: "Lưu trữ", onSelect: () => void archive(s) },
-    { label: "Xóa", danger: true, onSelect: () => void soft.remove(s) },
+      : { label: "Lưu trữ…", onSelect: () => void archive(s) },
+    { label: "Xóa…", danger: true, onSelect: () => void soft.remove(s) },
   ];
   return (
     <>
-      <PageHeader
-        title="Nhà cung cấp"
-        actions={
-          canManage && tab === "list" ? (
-            <Button
-              variant="primary"
-              onClick={() => {
-                setEditing({ mode: "new" });
-              }}
-            >
-              {TEXT_ADD}
-            </Button>
-          ) : undefined
-        }
-      />
-      <p className="muted">
-        Dùng trên phiếu nhập. Lưu trữ để ẩn khỏi ô chọn; xóa thì vào "Đã xóa" và khôi phục được trong 30 ngày. Phiếu cũ
-        vẫn giữ tên.
-      </p>
-      <Tabs
-        label="Nhóm nhà cung cấp"
-        value={tab}
-        onChange={(k) => {
-          setTab(k === "deleted" ? "deleted" : "list");
-        }}
-        tabs={[
-          { key: "list", label: "Nhà cung cấp" },
-          { key: "deleted", label: "Đã xóa" },
-        ]}
-      />
+      <Stack gap="lg">
+        <PageHeader
+          title="Nhà cung cấp"
+          actions={
+            canManage && tab !== "deleted" ? (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setEditing({ mode: "new" });
+                }}
+              >
+                {TEXT_ADD}
+              </Button>
+            ) : undefined
+          }
+        />
+        <Stack gap="md">
+          <Tabs
+            label="Nhóm nhà cung cấp"
+            value={tab}
+            onChange={(k) => {
+              setTab(k === "deleted" ? "deleted" : k === "archived" ? "archived" : "active");
+            }}
+            tabs={[
+              { key: "active", label: "Đang dùng", count: activeRows?.length },
+              { key: "archived", label: "Đã lưu trữ", count: archivedRows?.length },
+              { key: "deleted", label: "Đã xóa", count: deleted.data?.length },
+            ]}
+          />
 
-      {tab === "list" && (
-        <>
-          <div className="stk-bar">
-            <SearchField
-              label="Tìm nhà cung cấp"
-              // API chỉ tìm theo tên (bỏ dấu), không tìm theo số điện thoại.
-              placeholder="Tìm theo tên"
-              onSearch={(q) => {
-                setTerm(q.trim());
-              }}
-            />
-            <Checkbox label="Hiện cả đã lưu trữ" checked={showArchived} onChange={setShowArchived} />
-          </div>
-          {err !== null && (
-            <Refusal
-              error={err.error}
-              message={err.message}
-              onReload={() => {
-                err.reset();
-                void refresh();
-              }}
+          {tab !== "deleted" && (
+            <>
+              <div className="sup-bar">
+                <SearchField
+                  label="Tìm nhà cung cấp"
+                  // API chỉ tìm theo tên (bỏ dấu), không tìm theo số điện thoại.
+                  placeholder="Tìm theo tên"
+                  onSearch={(q) => {
+                    setTerm(q.trim());
+                  }}
+                />
+              </div>
+              {err !== null && (
+                <Refusal
+                  error={err.error}
+                  message={err.message}
+                  onReload={() => {
+                    err.reset();
+                    void refresh();
+                  }}
+                />
+              )}
+              <Stack gap="sm">
+                <div className="sup-tbl">
+                  <DataTable
+                    caption={tab === "archived" ? "Nhà cung cấp đã lưu trữ" : "Nhà cung cấp"}
+                    columns={columns}
+                    rows={rows}
+                    rowKey={(s) => s.id}
+                    rowActions={canManage ? actions : undefined}
+                    actionsLabel={(s) => `Thao tác với ${s.name}`}
+                    loading={list.isPending}
+                    refreshing={(list.isFetching && rows !== undefined) || busy}
+                    error={list.isError ? list.error : undefined}
+                    onRetry={() => void list.refetch()}
+                    more={
+                      rows === undefined || rows.length === 0
+                        ? undefined
+                        : { shown: rows.length, hasMore: false, noun: "nhà cung cấp", onMore: () => undefined }
+                    }
+                    empty={
+                      searching
+                        ? { title: TEXT_NO_MATCH }
+                        : tab === "archived"
+                          ? {
+                              title: "Chưa có nhà cung cấp nào lưu trữ",
+                              text: "Nhà cung cấp lưu trữ không hiện trong ô chọn của phiếu nhập mới; dùng lại được bất cứ lúc nào.",
+                            }
+                          : {
+                              title: TEXT_EMPTY,
+                              text: 'Thêm ở đây, hoặc gõ tên ngay trong ô "Nhà cung cấp" khi soạn phiếu nhập.',
+                              action: canManage
+                                ? {
+                                    label: TEXT_ADD,
+                                    onClick: () => {
+                                      setEditing({ mode: "new" });
+                                    },
+                                  }
+                                : undefined,
+                            }
+                    }
+                  />
+                </div>
+              </Stack>
+            </>
+          )}
+
+          {tab === "deleted" && (
+            <DeletedItemsTable
+              caption="Nhà cung cấp đã xóa"
+              nameColumn={{ key: "name", header: "Tên", cell: (d) => <b>{d.name}</b> }}
+              query={deleted}
+              busy={busy}
+              emptyTitle={TEXT_DELETED_EMPTY}
+              emptyText="Nhà cung cấp xóa trong 30 ngày gần nhất hiện ở đây."
+              label={(d) => `Thao tác với ${d.name}`}
+              onRestore={canManage ? (d) => void soft.undo(d) : undefined}
             />
           )}
-          <DataTable
-            caption="Nhà cung cấp"
-            columns={columns}
-            rows={rows}
-            rowKey={(s) => s.id}
-            rowActions={canManage ? actions : undefined}
-            actionsLabel={(s) => `Thao tác với ${s.name}`}
-            loading={list.isPending}
-            refreshing={(list.isFetching && rows !== undefined) || busy}
-            error={list.isError ? list.error : undefined}
-            onRetry={() => void list.refetch()}
-            empty={{
-              title: searching ? TEXT_NO_MATCH : TEXT_EMPTY,
-              text: searching ? undefined : 'Thêm ở đây, hoặc gõ tên ngay trong ô "Nhà cung cấp" khi soạn phiếu nhập.',
-              action:
-                !searching && canManage
-                  ? {
-                      label: TEXT_ADD,
-                      onClick: () => {
-                        setEditing({ mode: "new" });
-                      },
-                    }
-                  : undefined,
-            }}
-          />
-        </>
-      )}
-
-      {tab === "deleted" && (
-        <DeletedItemsTable
-          caption="Nhà cung cấp đã xóa"
-          nameColumn={{ key: "name", header: "Tên", cell: (d) => <b>{d.name}</b> }}
-          query={deleted}
-          busy={busy}
-          emptyTitle={TEXT_DELETED_EMPTY}
-          emptyText="Nhà cung cấp xóa trong 30 ngày gần nhất hiện ở đây."
-          label={(d) => `Thao tác với ${d.name}`}
-          onRestore={canManage ? (d) => void soft.undo(d) : undefined}
-        />
-      )}
+        </Stack>
+      </Stack>
 
       {editing !== null && (
         <SupplierDialog
@@ -353,6 +357,7 @@ function SupplierDialog(p: { editing: Editing; onReload: () => Promise<void>; on
       <TextField
         label="Tên"
         required
+        placeholder="VD: Xưởng lụa Vạn Phúc"
         maxLength={NAME_MAX}
         value={name}
         error={nameTaken ? TEXT_NAME_TAKEN : undefined}
@@ -363,6 +368,7 @@ function SupplierDialog(p: { editing: Editing; onReload: () => Promise<void>; on
       />
       <TextField
         label="Điện thoại"
+        placeholder="VD: 0912 345 678"
         maxLength={PHONE_MAX}
         value={phone}
         error={phoneBad ? TEXT_BAD_PHONE : undefined}
@@ -371,7 +377,14 @@ function SupplierDialog(p: { editing: Editing; onReload: () => Promise<void>; on
           setPhoneBad(false);
         }}
       />
-      <TextField label="Ghi chú" multiline maxLength={NOTE_MAX} value={note} onChange={setNote} />
+      <TextField
+        label="Ghi chú"
+        placeholder="VD: giao thứ 3, đổi lỗi 7 ngày"
+        multiline
+        maxLength={NOTE_MAX}
+        value={note}
+        onChange={setNote}
+      />
       {save.error !== null && !nameTaken && (
         <Refusal error={save.error} message={save.message} onReload={() => void p.onReload()} />
       )}

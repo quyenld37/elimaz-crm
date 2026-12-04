@@ -21,7 +21,7 @@ import { ProvinceField, WardField } from "../len-don/AddressFields";
 import type { AddressInput } from "../len-don/orderRules";
 import { DialogNotes } from "./dialogParts";
 import { Act, TEXT_NO_SHIP_PERM } from "./CreateStateBanner";
-import { Button, FormDialog } from "../../ui";
+import { Button, FormDialog, StatusChip } from "../../ui";
 import { shipmentCarrier } from "./CancelDialog";
 import { addressChangeKey, shipmentKey } from "./useShipment";
 import { AddressFeePreview } from "./AddressFeePreview";
@@ -171,7 +171,7 @@ export function AddressChangeBox(props: { c: AddressChange; s: Shipment; orderId
     <section className="card ship" aria-label="Đổi địa chỉ">
       <div className="row-between">
         <h2>Đổi địa chỉ</h2>
-        <span className="chip">Chờ hãng nhận</span>
+        <StatusChip tone="attention">Chờ hãng nhận</StatusChip>
       </div>
       <div className="box box-soft small">
         <b>{n.lead}</b>

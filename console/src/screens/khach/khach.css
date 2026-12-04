@@ -19,12 +19,15 @@
   gap: 4px;
   flex-wrap: wrap;
 }
+/* Phần SĐT khớp lần tìm: đậm + gạch chân, không nền (nền màu chỉ để báo trạng thái). */
 .k-tags mark,
 .tbl mark {
-  background: var(--soft);
+  background: transparent;
   color: var(--title);
-  font-weight: 700;
-  padding: 0 1px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 0;
 }
 
 /* Hồ sơ: nhãn, liên hệ, địa chỉ */
@@ -100,13 +103,317 @@
   color: var(--buy);
 }
 
+/* "Hay hoàn" là nhãn cần chú ý, không phải việc gấp (DESIGN.md Luật Một Màu Một Nghĩa): vàng, không đỏ. */
 .k-return-hi {
-  color: var(--buy);
-  font-weight: 600;
+  color: var(--warn-text);
+  font-weight: 500;
 }
 
 .k-chips {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+
+/* Task 640 (UI-KH, mockup ux-2911 nhom-khach.html): dòng khách, thanh nhận/hoàn, thẻ hồ sơ trên điện thoại. */
+.k-cus {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.k-cus .c-cus a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* K3: liên kết tên phủ cả dòng (ui/DataTable chưa có onRowClick). */
+.k-row {
+  position: relative;
+}
+.k-cus .cell-a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.k-rr {
+  display: grid;
+  gap: 4px;
+  min-width: 120px;
+}
+.k-bar {
+  display: block;
+  height: 4px;
+  border-radius: var(--r);
+  background: var(--rule);
+  overflow: hidden;
+}
+.k-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+.k-bar-hi i {
+  background: var(--warn);
+}
+.k-mtabs {
+  display: none;
+}
+@media (max-width: 759px) {
+  .k-mtabs {
+    display: block;
+  }
+  .k-pane {
+    display: none;
+  }
+  .k-pane.is-on {
+    display: block;
+  }
+  .k-acts {
+    position: sticky;
+    bottom: 64px;
+    z-index: 5;
+    display: flex;
+    gap: 8px;
+    padding: 8px 0;
+    background: var(--paper);
+  }
+}
+
+/* Task 660 (check-ui): hồ sơ và màn gộp không vượt bề ngang khi tên khách dài không dấu cách; chữ khớp tìm kiếm dùng màu
+   token (bảng cũ .tbl không còn, danh sách là DataTable). */
+.k-page {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.k-page .stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+.c-cus mark {
+  background: transparent;
+  color: var(--title);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding: 0;
+}
+/* Dòng phụ dưới tên: mã · SĐT; SĐT không bao giờ cắt, điện thoại xuống một dòng riêng. */
+.k-sub {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-xs);
+  min-width: 0;
+}
+.k-sub > span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.k-sub > .k-ph {
+  white-space: nowrap;
+}
+@media (max-width: 759px) {
+  .k-sep {
+    display: none;
+  }
+  .k-ph {
+    flex-basis: 100%;
+  }
+}
+/* Nút chọn khách, nhãn theo quy tắc mang tên dài: xuống dòng trong khung, không đẩy trang rộng ra (Task 660). */
+.k-page .stack-sm {
+  grid-template-columns: minmax(0, 1fr);
+}
+.k-page .ui-btn,
+.k-page .chip {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.k-page .ui-btn {
+  line-height: 1.3;
+  padding-block: 6px;
+}
+
+/* ux-0312 (apps/crm/DESIGN.md): khoảng cách bằng gap của khung cha, theo thang token. */
+.k-notices {
+  display: grid;
+  gap: var(--space-ms);
+}
+.k-notices:empty {
+  display: none;
+}
+.k-cands {
+  list-style: none;
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-sm);
+}
+.k-cands li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-ms);
+}
+.k-cands li .grow {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.k-page .ui-stats,
+.k-list .ui-stats {
+  margin-bottom: 0;
+}
+/* Số tiền ô "Đã chi" một dòng, "₫" đi liền số; ô hẹp (điện thoại) dùng cỡ số nhỏ hơn. */
+.k-page .ui-stat-v {
+  white-space: nowrap;
+}
+@media (max-width: 759px) {
+  .k-page .ui-stat-v {
+    font-size: 22px;
+  }
+}
+.k-body {
+  display: grid;
+  gap: var(--space-md);
+  min-width: 0;
+}
+.k-side {
+  gap: var(--space-lg);
+}
+@media (min-width: 1200px) {
+  .k-cols {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}
+/* Thẻ trong hồ sơ: tiêu đề và nội dung cách nhau bằng gap (không margin rải rác). */
+.k-page .card {
+  display: grid;
+  gap: var(--space-md);
+  align-content: start;
+}
+.k-page .card > h2 + *,
+.k-page .card > .row-between + * {
+  margin-top: 0;
+}
+.k-addr-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+}
+.k-note {
+  margin-top: var(--space-xs);
+}
+.k-end {
+  justify-content: flex-end;
+}
+.k-tag-add {
+  max-width: 240px;
+}
+/* Nút × trong chip nhãn: vùng bấm đủ lớn, không viền. */
+.k-tag-x {
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  margin-right: -4px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.k-tag-x:focus-visible {
+  outline: 2px solid var(--ink);
+  border-radius: var(--r);
+}
+/* Hàng ô nhập: ô cùng hàng thẳng mép dưới dù nhãn dài; chip, nút canh giữa ô nhập. */
+.k-frow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-ms);
+  min-width: 0;
+}
+.k-f-grow {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.k-f-md {
+  flex: 0 1 160px;
+  min-width: 0;
+}
+.k-f-sm {
+  flex: 0 1 140px;
+  min-width: 0;
+}
+.k-f-xs {
+  flex: 0 1 120px;
+  min-width: 0;
+}
+.k-f-at {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--field);
+}
+/* Thanh lọc danh sách khách: ô tìm giãn, ô Nhãn cùng hàng, nhãn chữ chỉ cho trình đọc màn hình ("Mọi nhãn" đủ rõ). */
+.k-fsel {
+  width: 200px;
+}
+.k-fsel .ui-lbl {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.k-fb .ui-fb-extra {
+  align-items: center;
+}
+/* Điện thoại: ô lọc nằm trong khung "Bộ lọc", mỗi ô một hàng đầy bề ngang. */
+.k-panel {
+  display: grid;
+  gap: var(--space-sm);
+}
+@media (max-width: 759px) {
+  .k-panel .k-fsel {
+    width: auto;
+  }
+}
+/* Màn gộp: tên và mã trên một hàng; các nút chọn khách xếp hàng, canh trái. */
+.k-side-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xs) var(--space-sm);
+  min-width: 0;
+}
+.k-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+/* Nút chữ trong thẻ (Các lần gộp, + Thêm SĐT…): thẳng mép chữ với nội dung thẻ, không thụt vào bằng lề nút. */
+.k-page .card .ui-btn-text {
+  padding-inline: 0;
+}
+/* Nhãn tên dài không dấu cách: chip xuống dòng trong thẻ, không đẩy trang rộng ra. */
+.k-page .ui-chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* Thẻ khách trên điện thoại: tên, mã dài cắt "…" trong thẻ. */
+@media (max-width: 759px) {
+  .k-list .ui-dt-cards td[data-ph="title"] {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .k-list .k-cus .c-cus {
+    flex: 1 1 auto;
+  }
+  .k-list .c-cus > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }

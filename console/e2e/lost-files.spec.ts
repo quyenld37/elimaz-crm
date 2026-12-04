@@ -67,7 +67,8 @@ forEachViewport((vp) => {
     await page.goto(PATH);
     await expect(page.getByRole("heading", { name: "Tệp bị mất", exact: true })).toBeVisible();
     if (vp.width >= 1000) {
-      const link = page.locator("aside.side").getByRole("link", { name: "Tệp bị mất" });
+      // Bản B: màn nằm trong mục lục Cài đặt (nhóm Hệ thống), không còn là mục của menu chính.
+      const link = page.getByRole("navigation", { name: "Mục lục cài đặt" }).getByRole("link", { name: "Tệp bị mất" });
       await expect(link).toHaveAttribute("aria-current", "page");
     }
     const rows = page.locator("tbody tr");

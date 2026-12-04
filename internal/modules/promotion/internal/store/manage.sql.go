@@ -114,6 +114,18 @@ func (q *Queries) CouponByID(ctx context.Context, id uuid.UUID) (CouponByIDRow, 
 	return i, err
 }
 
+const couponHasCustomerUses = `-- name: CouponHasCustomerUses :one
+SELECT EXISTS (SELECT 1 FROM promotion.coupon_customer_uses WHERE coupon_id = $1) AS used
+`
+
+// Mã đã có dòng lượt dùng của khách nào (bên gọi đã khóa dòng mã): chặn xóa mã (Task 637).
+func (q *Queries) CouponHasCustomerUses(ctx context.Context, couponID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, couponHasCustomerUses, couponID)
+	var used bool
+	err := row.Scan(&used)
+	return used, err
+}
+
 const couponStateCounts = `-- name: CouponStateCounts :one
 SELECT
     count(*)::int AS total,
@@ -198,6 +210,19 @@ func (q *Queries) CustomerRoot(ctx context.Context, id uuid.UUID) (uuid.UUID, er
 	var root_id uuid.UUID
 	err := row.Scan(&root_id)
 	return root_id, err
+}
+
+const deleteCoupon = `-- name: DeleteCoupon :execrows
+DELETE FROM promotion.coupons WHERE id = $1 AND used_count = 0 AND given_at IS NULL
+`
+
+// Chỉ mã chưa ai dùng, chưa trao cho khách (Task 637); bên gọi đã khóa dòng và kiểm lượt dùng.
+func (q *Queries) DeleteCoupon(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCoupon, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getBatch = `-- name: GetBatch :one

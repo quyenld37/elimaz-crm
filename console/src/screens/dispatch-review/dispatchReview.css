@@ -1,42 +1,80 @@
-/* Màn Cần duyệt trước khi gửi (Task 583): chỉ cách xếp, không màu, cỡ chữ hay bo góc mới (dùng token của styles.css). */
-.dr {
-  display: grid;
-  gap: var(--space-md);
-  align-content: start;
-}
+/* Màn Chờ duyệt gửi (Task 583): chỉ cách xếp, không màu, cỡ chữ hay bo góc mới (dùng token của styles.css). */
 .dr-why {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 3px;
+  gap: var(--space-xs);
   font-size: 13px;
+}
+.dr-why {
+  grid-template-columns: minmax(0, 1fr);
 }
 .dr-why li {
   display: flex;
   gap: 6px;
   align-items: baseline;
 }
+.dr-why li > * {
+  min-width: 0;
+}
+/* Mã lý do: chữ nhỏ màu nhãn, không khung, không đỏ (đỏ chỉ cho việc gấp; ux-0312); mã dài cắt "…", đủ ở title. */
 .dr-code {
-  min-width: 26px;
-  text-align: center;
-  border: 1px solid var(--rule);
-  border-radius: var(--r);
-  padding: 0 5px;
-  font-size: 11px;
+  flex: none;
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--label);
 }
-.dr-code-block {
-  border-color: var(--buy);
-  color: var(--buy);
+/* Cột lý do chiếm phần còn lại của bảng (không bị dồn hẹp còn 190px). */
+.dr .ui-dt-text:has(> .dr-why) {
+  max-width: none;
+  min-width: 320px;
+}
+@media (max-width: 759px) {
+  .dr .ui-dt-text:has(> .dr-why) {
+    min-width: 0;
+  }
+}
+.dr-order > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .dr-order {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
-  gap: 4px;
+  gap: var(--space-xs);
   justify-items: start;
 }
 .dr-acts {
   display: flex;
-  gap: 6px;
+  gap: var(--space-sm);
+  flex-wrap: nowrap;
+}
+/* Mã đơn không bẻ giữa chừng ("DAM00/01"); mã dài bất thường cắt "…". */
+@media (min-width: 760px) {
+  .dr-order > a {
+    max-width: 16ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 759px) {
+  .dr-acts {
+    flex-wrap: wrap;
+  }
+}
+.dr-bar {
+  display: flex;
   flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+}
+.dr-bar .ui-fb {
+  flex: 1 1 260px;
+  min-width: 0;
 }

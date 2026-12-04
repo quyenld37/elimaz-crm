@@ -65,7 +65,7 @@ const props = async () => {
 describe("lên đơn trong khung chat (01 mục 6)", () => {
   it("mở lên đơn → OrderForm nhận hội thoại, nguồn đơn của bối cảnh, khách của hội thoại; gửi nhịp tim drafting_order", async () => {
     const f = renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Lên đơn" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lên đơn cho khách này" }));
     const p = await props();
     expect(p.conversationId).toBe(CONV);
     expect(p.initialTrafficSourceId).toBe(SRC_LIVE);
@@ -79,7 +79,7 @@ describe("lên đơn trong khung chat (01 mục 6)", () => {
 
   it('tạo đơn xong → gợi ý "Gắn nhãn Đã lên đơn" (không tự gắn); bấm → addConversationTag đúng một lần (HV27)', async () => {
     const f = renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Lên đơn" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lên đơn cho khách này" }));
     const p = await props();
     p.onCreated?.(created);
     const chip = await screen.findByRole("button", { name: 'Gắn nhãn "Đã lên đơn"' });
@@ -100,7 +100,7 @@ describe("lên đơn trong khung chat (01 mục 6)", () => {
 
   it('"Bỏ qua" đóng gợi ý mà không gắn nhãn', async () => {
     const f = renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Lên đơn" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lên đơn cho khách này" }));
     (await props()).onCreated?.(created);
     fireEvent.click(await screen.findByRole("button", { name: "Bỏ qua" }));
     expect(screen.queryByRole("button", { name: 'Gắn nhãn "Đã lên đơn"' })).toBeNull();
@@ -110,7 +110,7 @@ describe("lên đơn trong khung chat (01 mục 6)", () => {
   it("không có order.create → khung lên đơn khóa sẵn kèm lý do, không có nút Lên đơn (HV28)", () => {
     renderPanel([], [onPage("conversation.read"), onPage("conversation.reply")]);
     expect(screen.getByText("Bạn chưa lên đơn được ở đây.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Lên đơn" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Lên đơn cho khách này" })).toBeNull();
   });
 });
 
@@ -184,7 +184,10 @@ describe("hoàn tất đơn nháp từ Live (LV04, HV25)", () => {
       );
       fireEvent.click(screen.getByRole("button", { name: button }));
     };
-    open([msg("12 ngõ 45 Trần Duy Hưng, Cầu Giấy", at), msg("Chị lấy size M", new Date().toISOString())], "Lên đơn");
+    open(
+      [msg("12 ngõ 45 Trần Duy Hưng, Cầu Giấy", at), msg("Chị lấy size M", new Date().toISOString())],
+      "Lên đơn cho khách này",
+    );
     await waitFor(() => {
       expect(form.props?.addressFromMessage).toEqual({
         label: `Lấy địa chỉ từ tin ${hm} của khách`,

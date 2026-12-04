@@ -23,7 +23,7 @@
 .rp .rt th {
   text-align: right;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--label);
   padding: 8px 12px;
   border-bottom: 1px solid var(--rule);
@@ -54,7 +54,7 @@
   text-align: left;
 }
 .rp .rt tr.is-total td {
-  font-weight: 700;
+  font-weight: 600;
   background: var(--surface);
   border-bottom: 0;
 }
@@ -78,6 +78,8 @@
   align-items: center;
   min-height: var(--tap);
   min-width: var(--tap);
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* Ô số bấm được: gạch chân chấm để thấy bấm được mà không cần rê chuột. */
@@ -88,7 +90,7 @@
   border: 0;
   background: none;
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ink);
   text-decoration: underline dotted;
   text-underline-offset: 3px;
@@ -105,8 +107,18 @@
   white-space: nowrap;
 }
 
-/* Ô số tổng quan (StatTile của ui/, cả ô là một liên kết khi có đơn): chỉ chỉnh chữ dài và điện thoại. */
+/* Ô số (StatTile của ui/, cả ô là một liên kết khi có đơn; ux-0312 DESIGN.md mục Lưới): một hàng, ô cao bằng nhau,
+   số tabular không xuống dòng giữa chừng; khoảng cách do khung cha (không lề dưới riêng). Liên kết không gạch chân
+   (cả ô là nút, viền đậm khi rê/đang mở). Điện thoại 2 cột; số ô lẻ thì ô cuối trải hết hàng, không nằm lẻ nửa hàng. */
+.rp .ui-stats {
+  margin-bottom: 0;
+  gap: var(--space-ms);
+}
+.rp .ui-stat-btn {
+  text-decoration: none;
+}
 .rp .ui-stat-v {
+  font-size: 24px;
   overflow-wrap: anywhere;
 }
 @media (max-width: 759px) {
@@ -114,11 +126,46 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-sm);
   }
+  .rp .ui-stats > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
   .rp .ui-stat {
-    padding: 8px 12px;
+    padding: var(--space-sm) var(--space-ms);
   }
   .rp .ui-stat-v {
-    font-size: 18px;
+    font-size: 20px;
+  }
+}
+
+/* Nút đầu trang: "Tệp đã xuất" là nút ít dùng, trên điện thoại vào menu "…" (H3). */
+.rp .rp-phone {
+  display: none;
+}
+@media (max-width: 759px) {
+  .rp .rp-desk {
+    display: none;
+  }
+  .rp .rp-phone {
+    display: inline-flex;
+  }
+}
+
+/* Nhóm nút chọn (kỳ, tính theo, nhóm theo): rộng vừa chữ, không giãn hết hàng; điện thoại nhiều lựa chọn thì hàng nút
+   cuộn ngang trong khung, chữ không bị cắt "…". */
+.rp .ui-seg {
+  justify-self: start;
+  max-width: 100%;
+}
+@media (max-width: 759px) {
+  .rp .ui-seg {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .rp .ui-seg-b {
+    flex: none;
+    padding: 0 6px;
+    overflow: visible;
+    text-overflow: clip;
   }
 }
 
@@ -158,11 +205,11 @@
 }
 .rp .ui-stat .delta-good {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 500;
 }
 .rp .ui-stat .delta-bad {
   color: var(--buy);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* Chọn kỳ: các nút .toggle cùng hai ô ngày khi chọn Tùy chọn. */
@@ -206,7 +253,7 @@
 }
 .rp .meta b {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* Thanh ngang theo ngày (Q15: không thư viện biểu đồ). */
@@ -336,26 +383,47 @@
   }
 }
 
-/* Task 241 (M6-18): bộ lọc, tab, dòng tồn hết hàng, bảng Tệp xuất. Chép từ docs/m6/mockup/m6.css. */
+/* Task 241 (M6-18): bộ lọc, tab, dòng tồn hết hàng, bảng Tệp xuất. Chép từ docs/m6/mockup/m6.css. Thanh lọc một hàng
+   (DESIGN.md mục Thanh lọc): nút chọn và ô chọn cùng chiều cao, cách 8px, thẳng mép dưới; nhãn ô chọn trong hàng này ẩn
+   khỏi mắt (chữ gợi ý trong ô đã đủ rõ), vẫn đọc được bằng trình đọc màn hình. */
 .rp .rep-f {
   display: flex;
-  gap: var(--space-sm) var(--space-md);
+  gap: var(--space-sm);
   flex-wrap: wrap;
-  align-items: end;
+  align-items: flex-end;
 }
-.rp .rep-f .field {
-  flex: 0 1 240px;
+.rp .rep-f .field,
+.rp .rep-f .ui-fld {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+.rp .rep-f .ui-fld .ui-lbl {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
 }
 @media (max-width: 759px) {
-  .rp .rep-f .field {
+  .rp .rep-f .field,
+  .rp .rep-f .ui-fld {
     flex: 1 1 100%;
   }
 }
 .rp .rt td.bold {
-  font-weight: 700;
+  font-weight: 600;
 }
 .rp .rt td .nm.is-wide {
   max-width: 420px;
+}
+/* Tên trong ô của DataTable (bảng Tồn): tự cắt "…" trong ô, không tràn ra ngoài khung cắt của cột (Task 661). */
+.rp .ui-dt td .nm {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .rp .rt td .block {
   display: block;
@@ -394,10 +462,22 @@
   padding: 8px 0;
 }
 
-/* HV21 (Task 574): tên báo cáo dưới hàng thẻ của trang Báo cáo. */
-.rp .rp-tab-title {
-  font-size: 16px;
-  margin: 0;
+/* HV21 (Task 574): tên báo cáo dưới hàng thẻ của trang Báo cáo (tiêu đề khối 16px, DESIGN.md). */
+/* Nút "Bộ lọc" (và chip bộ lọc đang áp) cùng hàng với Tính theo, Nhóm theo, Khác; khung chọn mở ra chiếm một hàng
+   riêng phía dưới. */
+.rp .rep-f .ms-root {
+  display: contents;
+}
+.rp .rep-f .ms-panel {
+  flex: 1 1 100%;
+}
+
+/* Biểu đồ cột của Báo cáo đơn: khung kẻ nhạt, cột màu viền (không đậm hơn nút chính), số trên cột. */
+.rp .rp-chart {
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  padding: var(--space-md);
+  min-width: 0;
 }
 
 /* Task 591: ô tóm tắt Báo cáo đơn (5 ô, StatTile), biểu đồ giờ, khối Bán chạy có ảnh. */
@@ -430,25 +510,29 @@
 }
 .rp .avail.is-low {
   color: var(--buy);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* Cột size của Bán chạy hôm nay: mỗi size một chip, hết gạch ngang, sắp hết viền đỏ. */
 .rp .top-sizes {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-xs);
+  max-width: 100%;
 }
 .rp .top-size {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  line-height: 20px;
   height: 22px;
   padding: 0 6px;
   border: 1px solid var(--rule);
   border-radius: var(--r);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .rp .top-size.is-low {
   border-color: var(--buy);
@@ -458,4 +542,82 @@
   color: var(--muted);
   background: var(--surface);
   text-decoration: line-through;
+}
+
+/* Cách tính ▾ (B4): mục gập dưới bảng báo cáo. */
+.rp .rp-calc > summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--muted);
+  font-size: 13px;
+  list-style: none;
+}
+.rp .rp-calc > summary::-webkit-details-marker {
+  display: none;
+}
+.rp .rp-calc > summary::after {
+  content: " ▾";
+}
+.rp .rp-calc[open] > summary::after {
+  content: " ▴";
+}
+.rp .rp-calc-body {
+  margin-top: 8px;
+}
+
+/* Task 660 (check-ui): trang báo cáo không vượt bề ngang. Cột lưới nhận min 0 (tên không dấu cách dài không đẩy cả trang
+   rộng ra), chữ dài tự xuống dòng, hàng chọn kỳ nhiều nút cuộn ngang trong khung như hàng thẻ. */
+.rp > .ui-stack {
+  overflow-wrap: anywhere;
+}
+
+/* Tệp xuất: chip trạng thái và dòng "Đã cắt ở N dòng" xếp dọc trong ô. */
+.rp .rp-run-st {
+  display: grid;
+  gap: var(--space-xs);
+  justify-items: start;
+}
+
+/* Điện thoại: hàng chip cuộn ngang + nút Bộ lọc (PhoneFilters). Chip không xuống dòng, không bị bóp. */
+.rp .rp-pf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-sm);
+}
+.rp .rp-pf-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.rp .rp-pf-chips {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+/* Mép phải mờ dần báo hàng chip còn cuộn được (cùng cách .ui-tabs). */
+.rp .rp-pf-chips {
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  padding-right: var(--space-md);
+}
+.rp .rp-pf-chips::-webkit-scrollbar {
+  display: none;
+}
+.rp .rp-pf-chips > li {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.rp .rp-pf-row > .ui-btn {
+  flex: 0 0 auto;
+}
+.rp .rp-pf-body {
+  padding: var(--space-md);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  background: var(--surface);
 }

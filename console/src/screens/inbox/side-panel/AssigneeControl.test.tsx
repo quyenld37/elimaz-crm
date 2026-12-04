@@ -12,42 +12,23 @@ afterEach(() => {
 
 const LEAD = [...SALE, onPage("conversation.assign")];
 
-describe("nhận hội thoại", () => {
-  it('chưa ai nhận → "Chưa ai nhận" và nút "Nhận" gửi claimConversation một lần có khóa', async () => {
+describe("người phụ trách (nhận ở đầu hội thoại, Task 621 C6)", () => {
+  it('chưa ai nhận → "Chưa ai nhận", không có nút Nhận ở khung này (một chỗ: đầu hội thoại)', () => {
     const f = stubSide(sideFake());
     renderSide(<AssigneeControl detail={f.detail} grants={SALE} meId={ME} />);
     expect(screen.getByText("Chưa ai nhận")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Nhận" }));
-    await waitFor(() => {
-      expect(f.writes).toHaveLength(1);
-    });
-    expect(f.writes[0]).toMatchObject({ method: "POST", path: `/api/v1/conversations/${CONV}/claim` });
-    expect(f.writes[0]?.key).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Nhận" })).toBeNull();
   });
 
-  it("người khác vừa nhận → câu báo already_assigned tiếng Việt", async () => {
-    const f = stubSide(sideFake());
-    f.replies.push({ status: 409, body: { error: "already_assigned", request_id: "t" } });
-    renderSide(<AssigneeControl detail={f.detail} grants={SALE} meId={ME} />);
-    fireEvent.click(screen.getByRole("button", { name: "Nhận" }));
-    expect(await screen.findByText(/Hội thoại đã có người khác nhận/)).toBeTruthy();
-  });
-
-  it("đã có người nhận → hiện tên, không có nút Nhận; của tôi ghi (bạn)", () => {
+  it("đã có người nhận → ảnh nhỏ chữ cái đầu và tên; của tôi ghi (bạn)", () => {
     const f = stubSide(sideFake({ detail: detail({ assignee: { id: ME, name: "Nguyễn Thị Lan" } }) }));
     renderSide(<AssigneeControl detail={f.detail} grants={SALE} meId={ME} />);
     expect(screen.getByText("Nguyễn Thị Lan (bạn)")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Nhận" })).toBeNull();
-  });
-
-  it("không có conversation.reply (chỉ xem) → không có nút Nhận", () => {
-    const f = stubSide(sideFake());
-    renderSide(<AssigneeControl detail={f.detail} grants={[onPage("conversation.read")]} meId={ME} />);
-    expect(screen.queryByRole("button", { name: "Nhận" })).toBeNull();
+    expect(screen.getByText("N").className).toContain("av");
   });
 });
 
-describe("giao cho người khác (HV31)", () => {
+describe('giao cho người khác (HV31): chữ cạnh tiêu đề "Người phụ trách"', () => {
   it('không có conversation.assign → không có "Giao cho…", "Trả lại"', () => {
     const f = stubSide(sideFake({ detail: detail({ assignee: { id: ME, name: "Nguyễn Thị Lan" } }) }));
     renderSide(<AssigneeControl detail={f.detail} grants={SALE} meId={ME} />);

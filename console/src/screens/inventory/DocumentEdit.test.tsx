@@ -128,7 +128,7 @@ describe("DocumentEdit — phiếu xuất nháp", () => {
     await screen.findByText("Không đủ hàng: còn 2.");
     expect(within(row).getByText("Không đủ hàng: còn 2")).toBeTruthy();
     expect(row.className).toContain("is-err");
-    expect(screen.getByText("Nháp", { selector: ".chip" })).toBeTruthy();
+    expect(screen.getByText("Nháp", { selector: ".ui-chip" })).toBeTruthy();
     expect(posts()).toHaveLength(1);
     expect(posts()[0]?.body).toEqual({ version: 1 });
   });
@@ -150,7 +150,7 @@ describe("DocumentEdit — phiếu xuất nháp", () => {
       expect(fake.holdPost).not.toBe(placeholder);
     });
     fake.holdPost();
-    await screen.findByText("Đã ghi sổ", { selector: ".chip" });
+    await screen.findByText("Đã ghi sổ", { selector: ".ui-chip" });
     expect(posts()).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Lưu nháp" })).toBeNull();
     expect(screen.getByText("Phiếu đã ghi sổ không sửa được. Sửa sai bằng phiếu điều chỉnh.")).toBeTruthy();
@@ -163,7 +163,7 @@ describe("DocumentEdit — phiếu xuất nháp", () => {
     fireEvent.click(within(row).getByRole("button", { name: "Bớt 1" }));
     fireEvent.click(screen.getByRole("button", { name: "Ghi sổ…" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Ghi sổ" }));
-    await screen.findByText("Đã ghi sổ", { selector: ".chip" });
+    await screen.findByText("Đã ghi sổ", { selector: ".ui-chip" });
     const paths = fake.writes.map((w) => w.path.split("/").at(-1));
     expect(paths).toEqual(["lines", "post"]);
     expect(fake.writes[0]?.body).toEqual({
@@ -199,7 +199,7 @@ describe("DocumentEdit — phiếu xuất nháp", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Hủy phiếu" }));
     const dlg = await screen.findByRole("dialog", { name: "Hủy phiếu PX-000045?" });
     fireEvent.click(within(dlg).getByRole("button", { name: "Hủy phiếu" }));
-    await screen.findByText("Đã hủy", { selector: ".chip" });
+    await screen.findByText("Đã hủy", { selector: ".ui-chip" });
     expect(fake.writes.map((w) => [w.path.split("/").at(-1), w.body])).toEqual([["cancel", { version: 1 }]]);
   });
 
@@ -239,7 +239,7 @@ describe("DocumentEdit — phiếu nhập đã ghi sổ", () => {
     renderDocs(ALL, `/kho/phieu/${DOC_IMPORT}`, ui);
     await screen.findByRole("heading", { name: "Phiếu nhập PN-000123" });
     expect(screen.getByText("Xưởng Hoa")).toBeTruthy();
-    expect(screen.getByText(/Ghi sổ lúc 09:15 18\/11/)).toBeTruthy();
+    expect(screen.getByText(/ghi sổ lúc 09:15 18\/11/)).toBeTruthy();
     expect(await screen.findByText("Kho chính")).toBeTruthy();
     expect(screen.getAllByText("1.800.000 ₫").length).toBeGreaterThan(0);
     expect(screen.queryByRole("textbox")).toBeNull();

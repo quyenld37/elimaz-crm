@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { PlatformHealth } from "../../api";
 import {
   STALE_AFTER_S,
+  groupAlerts,
   allClear,
   ageText,
   beatText,
@@ -12,6 +13,7 @@ import {
   downAlertAt,
   hoursText,
   processRows,
+  tileCols,
 } from "./healthRules";
 
 const health = (extra: Partial<PlatformHealth> = {}): PlatformHealth => ({
@@ -144,5 +146,26 @@ describe("allClear", () => {
     expect(allClear(health({ errors: [e] }))).toBe(false);
     // Việc đang chờ không làm mất trạng thái bình thường.
     expect(allClear(health({ queue: { oldestPendingAgeS: 30, pending: 12, dead: 0, inDoubt: 0 } }))).toBe(true);
+  });
+});
+
+describe("groupAlerts (H7)", () => {
+  it("cùng tên gộp một dòng có số lần; gấp nếu có lần gấp; dòng mới nhất lên đầu", () => {
+    const got = groupAlerts([
+      { key: "a", severity: "normal", sentAt: "2026-12-01T01:00:00Z" },
+      { key: "b", severity: "normal", sentAt: "2026-12-01T05:00:00Z" },
+      { key: "a", severity: "urgent", sentAt: "2026-12-01T03:00:00Z" },
+    ]);
+    expect(got).toEqual([
+      { key: "b", times: 1, severity: "normal", lastAt: "2026-12-01T05:00:00Z" },
+      { key: "a", times: 2, severity: "urgent", lastAt: "2026-12-01T03:00:00Z" },
+    ]);
+    expect(groupAlerts([])).toEqual([]);
+  });
+});
+
+describe("tileCols", () => {
+  it("tới 5 ô một hàng; nhiều hơn thì chia hết hoặc hàng cuối đầy nhất", () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(tileCols)).toEqual([1, 2, 3, 4, 5, 3, 4, 4, 3, 4]);
   });
 });

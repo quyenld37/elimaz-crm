@@ -1,6 +1,7 @@
 // Bảng "trạng thái → tông" dùng chung (Task 562, mockup bộ component mục 3): mọi màn chọn màu nhãn trạng thái từ đây,
-// không tự chọn. Năm tông: new (mới, chưa ai xử lý), current (đang chạy / đang chọn), success (xong tốt), danger (cần
-// xử lý ngay), off (đã tắt, đã hủy, đã đóng). Mỗi bảng là Record theo kiểu của máy chủ, nên thêm trạng thái mới ở
+// không tự chọn. Sáu tông (ux-0312, apps/crm/DESIGN.md): new (mới, chưa ai xử lý), current (đang chạy bình thường),
+// attention (cần chú ý, vàng; chủ shop duyệt 03/12), success (đã xong tốt; "đang hoạt động" bình thường là current), danger (phải xử lý ngay), off (đã tắt, đã hủy,
+// đã đóng). Mỗi bảng là Record theo kiểu của máy chủ, nên thêm trạng thái mới ở
 // hợp đồng thì tsc báo thiếu dòng ở đây.
 import type {
   CarrierAccountStatus,
@@ -17,13 +18,13 @@ import type {
   WebCampaignStatus,
 } from "../api";
 
-export type Tone = "new" | "current" | "success" | "danger" | "off";
+export type Tone = "new" | "current" | "attention" | "success" | "danger" | "off";
 
 const order: Readonly<Record<OrderLabel, Tone>> = {
   draft: "off",
   new: "new",
   awaiting_discount_approval: "danger",
-  awaiting_customer: "new",
+  awaiting_customer: "attention",
   out_of_stock: "danger",
   confirmed: "current",
   packing: "current",
@@ -32,8 +33,8 @@ const order: Readonly<Record<OrderLabel, Tone>> = {
   awaiting_pickup: "current",
   shipping: "current",
   delivery_failed: "danger",
-  returning: "danger",
-  cancel_requested: "danger",
+  returning: "attention",
+  cancel_requested: "attention",
   cancelled: "off",
   delivered: "success",
   returned: "off",
@@ -45,9 +46,9 @@ const shipment: Readonly<Record<ShipmentStatus, Tone>> = {
   shipping: "current",
   delivery_failed: "danger",
   delivered: "success",
-  returning: "danger",
+  returning: "attention",
   returned: "off",
-  cancel_requested: "danger",
+  cancel_requested: "attention",
   cancelled: "off",
 };
 
@@ -57,7 +58,7 @@ const stockDocument: Readonly<Record<StockDocumentStatus, Tone>> = {
   cancelled: "off",
 };
 
-const coupon: Readonly<Record<CouponStatus, Tone>> = { active: "success", disabled: "off" };
+const coupon: Readonly<Record<CouponStatus, Tone>> = { active: "current", disabled: "off" };
 
 const codStatement: Readonly<Record<CodStatementStatus, Tone>> = {
   imported: "new",
@@ -88,7 +89,7 @@ const orderReturn: Readonly<Record<ReturnStatus, Tone>> = {
 const carrierAccount: Readonly<Record<CarrierAccountStatus, Tone>> = {
   draft: "new",
   checking: "current",
-  active: "success",
+  active: "current",
   auth_failed: "danger",
   paused: "off",
   revoked: "off",
@@ -103,8 +104,8 @@ const flashSale: Readonly<Record<FlashSaleStatus, Tone>> = {
 };
 
 const channelAccount: Readonly<Record<ChannelAccountStatus, Tone>> = {
-  active: "success",
-  degraded: "danger",
+  active: "current",
+  degraded: "attention",
   disconnected: "danger",
 };
 
@@ -113,7 +114,7 @@ const messageSend: Readonly<Record<MessageSendStatus, Tone>> = {
   sent: "success",
   failed: "danger",
   checking: "current",
-  in_doubt: "danger",
+  in_doubt: "attention",
   expired: "off",
   discarded: "off",
 };
@@ -122,7 +123,7 @@ const webCampaign: Readonly<Record<WebCampaignStatus, Tone>> = {
   draft: "off",
   paused: "off",
   scheduled: "new",
-  active: "success",
+  active: "current",
   ended: "off",
 };
 

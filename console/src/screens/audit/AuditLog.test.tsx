@@ -76,11 +76,12 @@ describe("Nhật ký thao tác", () => {
     expect(within(r2).getByText("Tạo yêu cầu về đơn hàng")).toBeTruthy();
     expect(within(r2).getByText("Yêu cầu")).toBeTruthy();
     // Có tên dễ đọc (Task 488) → hiện tên thay mã.
-    expect(within(r2).getByText("YC-0000144").className).toContain("wrap-any");
+    expect(within(r2).getByText("YC-0000144").className).toContain("ellip");
     expect(r2.textContent).not.toContain("00000000aa01");
     expect(within(r2).getByText("—")).toBeTruthy();
 
-    expect(within(r3).getAllByText("Hệ thống")).toHaveLength(2);
+    // Hệ thống làm: tên đã là loại, không lặp chip "Hệ thống".
+    expect(within(r3).getAllByText("Hệ thống")).toHaveLength(1);
     expect(within(r3).getByText("Tạo mã quà sinh nhật")).toBeTruthy();
 
     // Mã chưa có nhãn hiện nguyên mã.
@@ -169,14 +170,14 @@ describe("Nhật ký thao tác", () => {
   it("khoảng ngày → from, to theo giờ VN (lấy trọn ngày cuối); ngày đầu sau ngày cuối → câu lỗi, không gọi API", async () => {
     renderAt();
     await screen.findByRole("table");
-    fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2026-11-21" } });
-    fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2026-11-21" } });
+    fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "21/11/2026" } });
+    fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "21/11/2026" } });
     await waitFor(() => {
       expect(lastCall().get("to")).toBe("2026-11-21T17:00:00.000Z");
     });
     expect(lastCall().get("from")).toBe("2026-11-20T17:00:00.000Z");
     const calls = fake.listCalls.length;
-    fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2026-11-23" } });
+    fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "23/11/2026" } });
     expect(await screen.findByText('"Từ ngày" phải trước hoặc bằng "Đến ngày".')).toBeTruthy();
     expect(fake.listCalls).toHaveLength(calls);
     expect(screen.queryByRole("table")).toBeNull();
@@ -188,7 +189,7 @@ describe("Nhật ký thao tác", () => {
     expect(await screen.findByText("Chưa có thao tác nào")).toBeTruthy();
     fireEvent.change(screen.getByRole("combobox", { name: "Hành động" }), { target: { value: "order.cancel" } });
     expect(await screen.findByText("Không có thao tác phù hợp")).toBeTruthy();
-    expect(screen.getByText("Đổi hành động, người làm hoặc khoảng ngày.")).toBeTruthy();
+    expect(screen.getByText("Đổi hành động, người làm, loại mục hoặc khoảng ngày.")).toBeTruthy();
   });
 
   it("403 → câu không có quyền, không vẽ như rỗng; lỗi khác → Thử lại", async () => {

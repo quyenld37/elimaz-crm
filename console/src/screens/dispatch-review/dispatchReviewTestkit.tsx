@@ -1,4 +1,4 @@
-// API giả (fetch) cho test vitest của màn Cần duyệt trước khi gửi (Task 583). Chỉ test nhập tệp này.
+// API giả (fetch) cho test vitest của màn Chờ duyệt gửi (Task 583). Chỉ test nhập tệp này.
 import type { DispatchReviewItem, DispatchReviewPage, Grant, ShipAccount } from "../../api";
 import {
   NOT_FOUND,

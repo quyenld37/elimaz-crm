@@ -1,9 +1,8 @@
 // Danh sách bộ phối (mockup docs/mockups/m5/web-looks.html trạng thái A): tìm, đếm x/6 trên trang chủ, mỗi dòng có ảnh
-// nhỏ, tên, các món, hiện/ẩn kèm lý do, ô "Trang chủ" (bộ thứ 7 khóa), lên/xuống, chép liên kết. Màn tải cả danh sách
+// nhỏ, tên, các món, hiện/ẩn kèm lý do, ô "Trang chủ" (bộ thứ 7 khóa), lên/xuống. Chép liên kết, Nhân bản, Xóa… ở đầu form (W12). Màn tải cả danh sách
 // (≤ 500) một lần vì lưu là lưu cả danh sách.
 import type { Look, LookStatus } from "../../api";
 import { MAX_HOME, canTurnOnHome, hiddenLine, homeCount, lookProblem, matchLook } from "./lookRules";
-import { Button } from "../../ui";
 
 export interface LookListProps {
   looks: readonly Look[];
@@ -13,13 +12,10 @@ export interface LookListProps {
   selected: string | null;
   query: string;
   locked: boolean;
-  /** Bộ đã lưu (chép được liên kết). */
-  saved: ReadonlySet<string>;
   onQuery: (q: string) => void;
   onSelect: (id: string) => void;
   onHome: (id: string) => void;
   onMove: (i: number, dir: -1 | 1) => void;
-  onCopy: (id: string) => void;
 }
 
 const TEXT_HOME_FULL = 'Trang chủ hiện tối đa 6 bộ phối. Tắt "Trang chủ" ở một bộ khác trước.';
@@ -34,7 +30,13 @@ function StatusLine({
   names: LookListProps["names"];
 }) {
   const problem = lookProblem(look);
-  if (problem !== null) return <span className="why-hide">Chưa đủ để hiện: {problem}</span>;
+  // Lý do chi tiết nói một lần ở khung Xem trước; ở mục chỉ có chip nhỏ một dòng (rê chuột thấy lý do).
+  if (problem !== null)
+    return (
+      <span className="why-hide wlk-chip" title={problem}>
+        Chưa đủ để hiện
+      </span>
+    );
   if (status === undefined) return <span className="small muted">Đang tính trạng thái…</span>;
   const line = hiddenLine(status, status.productId === undefined ? undefined : names.get(status.productId));
   return line.warn ? <span className="why-hide">{line.text}</span> : <span className="small muted">{line.text}</span>;
@@ -46,12 +48,12 @@ export function LookList(p: LookListProps) {
   const searching = p.query.trim() !== "";
   const homeFull = home >= MAX_HOME && p.looks.some((l) => !l.onHome);
   return (
-    <section className="card stack bl" aria-label="Bộ phối">
+    <section className="card wlk-card bl" aria-label="Bộ phối">
       <div className="toolbar">
         <input
           className="input is-search"
           type="search"
-          placeholder="Tìm bộ phối theo tên dịp hoặc sản phẩm"
+          placeholder="Tìm bộ phối"
           aria-label="Tìm bộ phối"
           value={p.query}
           onChange={(e) => {
@@ -124,17 +126,6 @@ export function LookList(p: LookListProps) {
                 >
                   ↓
                 </button>
-                <Button
-                  variant="text"
-                  aria-label={`Chép liên kết bộ ${n}`}
-                  title={p.saved.has(l.id) ? undefined : "Lưu bộ phối trước khi chép liên kết"}
-                  disabled={!p.saved.has(l.id)}
-                  onClick={() => {
-                    p.onCopy(l.id);
-                  }}
-                >
-                  Chép liên kết
-                </Button>
               </div>
             </li>
           );

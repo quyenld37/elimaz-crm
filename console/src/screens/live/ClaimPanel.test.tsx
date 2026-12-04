@@ -64,7 +64,7 @@ describe("ClaimPanel", () => {
     expect(screen.getByText('Nhắn riêng xin địa chỉ (mẫu "Xin địa chỉ live")')).toBeTruthy();
   });
 
-  it("chốt thành công: thân đúng, có khóa; dòng 'Đã lên đơn DH0001241 · Trần Minh An'; khung hiện đã xếp tin xin địa chỉ", async () => {
+  it("chốt thành công: thân đúng, có khóa; dòng 'Đã lên đơn DH0001241' bởi Trần Minh An; khung hiện đã xếp tin xin địa chỉ", async () => {
     const fake = await openAndPick();
     fireEvent.click(chot());
     await screen.findByText("Đã tạo đơn nháp DH0001241");
@@ -73,7 +73,8 @@ describe("ClaimPanel", () => {
     expect(w[0]?.path).toBe(`/api/v1/live-comments/${COMMENT.messageId}/claim`);
     expect(w[0]?.key).toBeTruthy();
     expect(w[0]?.body).toEqual({ items: [{ variantId: HIT?.variantId, qty: 1 }], mode: "new", askAddress: true });
-    expect(screen.getByText("Đã lên đơn DH0001241 · Trần Minh An")).toBeTruthy();
+    expect(screen.getByText("Đã lên đơn DH0001241")).toBeTruthy();
+    expect(screen.getByText("bởi Trần Minh An")).toBeTruthy();
     expect(screen.getByText(/Đã xếp tin nhắn riêng xin địa chỉ/)).toBeTruthy();
   });
 

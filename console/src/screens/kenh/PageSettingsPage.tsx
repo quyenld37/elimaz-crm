@@ -6,10 +6,12 @@
 // chỉ đổi trường của mình trên bản mới nhất; trường của khối đã bị người khác đổi so với lúc mở → "Có người vừa sửa".
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { Link, Navigate, useLocation, useParams } from "react-router";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router";
 import {
   updatePageSettings,
+  type AutomationRule,
   type ChannelAccount,
+  type ChannelFeatures,
   type CommentPollMode,
   type PageSettings,
   type ReplyTemplate,
@@ -20,7 +22,8 @@ import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
 import { useOrderSettings } from "../don/orderData";
-import { AutomationForms, TemplateOptions } from "./AutomationForms";
+import { AutomationForms, NIL_UUID, TemplateOptions, type AutomationSection } from "./AutomationForms";
+import { LostAccessBar, isLostAccess } from "./ChannelsPage";
 import {
   pageSettingsKey,
   useAssignableUsers,
@@ -28,6 +31,7 @@ import {
   useChannels,
   useMe,
   usePageSettings,
+  useTags,
   useTemplates,
   useTrafficSources,
 } from "./kenhData";
@@ -40,9 +44,19 @@ import {
   slotErrors,
   type SlotInput,
 } from "./kenhRules";
-import { Block, DirtyGuard, NumField, OnOff, Seg, useBlock } from "./settingsKit";
+import { Block, DirtyGuard, NumField, OnOff, Seg, useBlock, useDirtyTitles, useGuardedNavigate } from "./settingsKit";
 import "./kenh.css";
-import { Button } from "../../ui";
+import {
+  Button,
+  ErrorState,
+  LoadingState,
+  NotFoundState,
+  Notice,
+  PageHeader,
+  Select,
+  StatusChip,
+  Tabs,
+} from "../../ui";
 
 /** Mẫu dùng được trên Page: mẫu chung và mẫu của chính Page. */
 export const templatesForPage = (all: readonly ReplyTemplate[], pageId: string) =>
@@ -50,44 +64,106 @@ export const templatesForPage = (all: readonly ReplyTemplate[], pageId: string) 
 
 // --- Khung trang có thẻ ---
 
-function Tabs({ accounts }: { accounts: readonly ChannelAccount[] }) {
-  const { pathname } = useLocation();
-  const tabs = [
-    ...accounts.map((a) => ({ to: `/settings/pages/${a.id}`, label: `${channelIcon(a.channel)} · ${a.name}` })),
-    { to: "/settings/tags", label: "Nhãn" },
-    { to: "/settings/templates", label: "Mẫu trả lời" },
-  ];
+/** Chữ phụ sau tên Page trong ô chọn (L9): Page cần chú ý hiện ngay, khỏi mở từng Page. */
+const pageTag = (a: ChannelAccount): string =>
+  a.status === "disconnected"
+    ? " · Đã ngắt"
+    : isLostAccess(a)
+      ? " · Mất quyền"
+      : a.sendMode === "read_only"
+        ? " · Chỉ xem"
+        : "";
+
+type TabKey = "pages" | "tags" | "templates";
+
+/** Khung chung của các thẻ cài đặt: tên trang, ô chọn Page, ba thẻ cố định, bảo vệ rời trang khi còn khối chưa lưu. */
+export function SettingsShell({ children }: { children: ReactNode }) {
   return (
-    <nav className="tabs" aria-label="Phần cài đặt">
-      {tabs.map((t) => (
-        <Link key={t.to} to={t.to} className="tab" {...(t.to === pathname ? { "aria-current": "page" } : {})}>
-          {t.label}
-        </Link>
-      ))}
-    </nav>
+    <DirtyGuard>
+      <ShellBody>{children}</ShellBody>
+    </DirtyGuard>
   );
 }
 
-/** Khung chung của các thẻ cài đặt: tên trang, thẻ, bảo vệ rời trang khi còn khối chưa lưu. */
-export function SettingsShell({ children }: { children: ReactNode }) {
+// Tách thân khỏi DirtyGuard để useGuardedNavigate đọc được ngữ cảnh của nó.
+function ShellBody({ children }: { children: ReactNode }) {
   const channels = useChannels();
+  const tags = useTags();
+  const templates = useTemplates();
+  const { pathname } = useLocation();
+  const go = useGuardedNavigate();
+  const accounts = channels.data?.items ?? [];
+  const tab: TabKey = pathname.startsWith("/settings/tags")
+    ? "tags"
+    : pathname.startsWith("/settings/templates")
+      ? "templates"
+      : "pages";
+  const pageId = /^\/settings\/pages\/([^/]+)/.exec(pathname)?.[1] ?? "";
+  const goTab = (key: string) => {
+    if (key === "tags") go("/settings/tags");
+    else if (key === "templates") go("/settings/templates");
+    else if (accounts[0] !== undefined) go(`/settings/pages/${accounts[0].id}`);
+  };
   return (
-    <DirtyGuard>
+    <>
       <div className="chat-set">
-        <div className="page-h">
-          <div>
-            <h1>Cài đặt hộp chat</h1>
-            <p className="sub">
-              Cài đặt theo từng tài khoản kênh (Page) và cài đặt chung cho cả shop (nhãn, mẫu trả lời). Mỗi khối lưu
-              riêng.
-            </p>
+        <PageHeader
+          title="Cài đặt hộp chat"
+          crumbs={[{ label: "Cài đặt", to: "/settings" }, { label: "Cài đặt hộp chat" }]}
+        />
+        {channels.isError && <Notice tone="err">{errorMessage(channels.error)}</Notice>}
+        <LostAccessBar accounts={accounts} />
+        <Tabs
+          label="Phần cài đặt"
+          value={tab}
+          onChange={goTab}
+          tabs={[
+            { key: "pages", label: "Theo Page", disabled: accounts.length === 0 },
+            {
+              key: "tags",
+              label: "Nhãn hội thoại",
+              ...(tags.data === undefined ? {} : { count: tags.data.items.length }),
+            },
+            {
+              key: "templates",
+              label: "Mẫu trả lời",
+              ...(templates.data === undefined ? {} : { count: templates.data.items.length }),
+            },
+          ]}
+        />
+        {channels.data !== undefined && accounts.length === 0 && (
+          <Notice
+            tone="info"
+            title="Chưa có Page nào."
+            action={{
+              label: "Mở Kênh kết nối",
+              onClick: () => {
+                go("/settings/channels");
+              },
+            }}
+          >
+            Nối Page ở Kênh kết nối. Nhãn hội thoại và Mẫu trả lời vẫn sửa được.
+          </Notice>
+        )}
+        {tab === "pages" && accounts.length > 0 && (
+          <div className="page-pick">
+            <Select
+              label="Page"
+              value={pageId}
+              placeholder="Chọn Page"
+              options={accounts.map((a) => ({
+                value: a.id,
+                label: `${channelIcon(a.channel)} · ${a.name}${pageTag(a)}`,
+              }))}
+              onChange={(id) => {
+                go(`/settings/pages/${id}`);
+              }}
+            />
           </div>
-        </div>
-        {channels.isError && <div className="box box-err">{errorMessage(channels.error)}</div>}
-        <Tabs accounts={channels.data?.items ?? []} />
-        <div style={{ marginTop: 16 }}>{children}</div>
+        )}
+        <div className="set-body">{children}</div>
       </div>
-    </DirtyGuard>
+    </>
   );
 }
 
@@ -329,6 +405,7 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
                   <input
                     className={err === undefined ? "input num" : "input num is-err"}
                     aria-label={`Từ (khung ${String(i + 1)})`}
+                    placeholder="VD: 08:00"
                     value={s.from}
                     disabled={!p.canEdit}
                     onChange={(e) => {
@@ -338,6 +415,7 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
                   <input
                     className={err === undefined ? "input num" : "input num is-err"}
                     aria-label={`Đến (khung ${String(i + 1)})`}
+                    placeholder="VD: 17:30"
                     value={s.to}
                     disabled={!p.canEdit}
                     onChange={(e) => {
@@ -423,7 +501,7 @@ function SourcesForm(
         });
       }}
     >
-      <div className="grid-f" style={{ gap: 8 }}>
+      <div className="grid-f">
         <label className="field">
           <span>Nguồn đơn cho tin nhắn</span>
           <SourceSelect
@@ -489,6 +567,121 @@ function SourcesForm(
 
 // --- Thẻ của một Page ---
 
+type SectionKey = AutomationSection | "round_robin" | "live" | "sources";
+
+interface SectionRow {
+  key: SectionKey;
+  title: string;
+  /** Bật/Tắt của khối có công tắc; khối không có công tắc thì không có chip. */
+  on?: boolean;
+  summary: string;
+}
+
+const listPosts = (n: number) => (n === 0 ? "mọi bài" : `${String(n)} bài`);
+
+/** Dòng tóm tắt từng khối (L10): khỏi mở từng khối để biết đang bật hay tắt và cài gì. */
+function sectionRows(
+  rules: readonly AutomationRule[],
+  settings: PageSettings,
+  templates: readonly ReplyTemplate[],
+  f: ChannelFeatures,
+): SectionRow[] {
+  const rule = (k: AutomationSection) => rules.find((r) => r.kind === k);
+  const rows: SectionRow[] = [];
+  const hide = rule("auto_hide");
+  if (f.hideComment && hide !== undefined) {
+    const c = hide.config.kind === "auto_hide" ? hide.config : undefined;
+    const mode = c?.mode === "all" ? "Tất cả" : c?.mode === "phone_only" ? "Chỉ có SĐT" : "Chưa cài";
+    const except = c !== undefined && c.exceptPostIds.length > 0 ? ` · Trừ ${String(c.exceptPostIds.length)} bài` : "";
+    rows.push({ key: "auto_hide", title: "Tự ẩn comment", on: hide.enabled, summary: `${mode}${except}` });
+  }
+  const reply = rule("auto_reply_comment");
+  if (f.comments && reply !== undefined) {
+    const c = reply.config.kind === "auto_reply_comment" ? reply.config : undefined;
+    const pm = c?.privateMessage;
+    const priv =
+      pm === undefined ? "không tin riêng" : pm.templateId !== undefined ? "tin riêng theo mẫu" : "tin riêng";
+    rows.push({
+      key: "auto_reply_comment",
+      title: "Tự trả lời comment",
+      on: reply.enabled,
+      summary:
+        c === undefined
+          ? "Chưa cài"
+          : `${String(c.replies.length)} câu · ${priv} · ${listPosts(c.postIds.length)} · ${String(c.perUserPerPostHours)} giờ`,
+    });
+  }
+  const greet = rule("greeting");
+  if (greet !== undefined) {
+    const n = greet.config.kind === "greeting" ? greet.config.quickReplies.length : 0;
+    rows.push({ key: "greeting", title: "Tin chào", on: greet.enabled, summary: `${String(n)} nút trả lời nhanh` });
+  }
+  const follow = rule("follow_up");
+  if (follow !== undefined) {
+    const c = follow.config.kind === "follow_up" ? follow.config : undefined;
+    rows.push({
+      key: "follow_up",
+      title: "Nhắn lại khách chưa trả lời",
+      on: follow.enabled,
+      summary: c === undefined || c.templateId === NIL_UUID ? "Chưa chọn mẫu" : `Sau ${String(c.afterHours)} giờ`,
+    });
+  }
+  rows.push({
+    key: "round_robin",
+    title: "Xoay vòng phân công",
+    on: settings.roundRobinEnabled,
+    summary: settings.roundRobinEnabled
+      ? `${String(settings.roundRobinUserIds.length)} người`
+      : "Hội thoại mới không tự giao",
+  });
+  if (f.liveComments) {
+    const ask = templates.find((t) => t.id === settings.askAddressTemplateId);
+    rows.push({
+      key: "live",
+      title: "Live",
+      summary: `${String(settings.liveSlots.length)} khung giờ · ${ask === undefined ? "chưa chọn mẫu xin địa chỉ" : `mẫu "${ask.title}"`}`,
+    });
+  }
+  rows.push({
+    key: "sources",
+    title: "Nguồn đơn và nâng cao",
+    summary: `đọc định kỳ: ${POLL_MODES.find((m) => m.value === settings.commentPollMode)?.label ?? "Tự động"}`,
+  });
+  return rows;
+}
+
+function SectionList(p: { rows: readonly SectionRow[]; value: SectionKey; onPick: (k: SectionKey) => void }) {
+  const dirty = useDirtyTitles();
+  return (
+    <nav className="set-list" aria-label="Khối cài đặt">
+      {p.rows.map((r) => (
+        <button
+          key={r.key}
+          type="button"
+          className="set-item"
+          aria-current={r.key === p.value ? "true" : undefined}
+          onClick={() => {
+            p.onPick(r.key);
+          }}
+        >
+          <span className="row-between">
+            <b>{r.title}</b>
+            {dirty.has(r.title) ? (
+              <StatusChip tone="attention">Chưa lưu</StatusChip>
+            ) : r.on === undefined ? null : r.on ? (
+              <StatusChip tone="current">Bật</StatusChip>
+            ) : (
+              // "Tắt" lùi xuống thành chữ phụ (không chip) để khác hẳn "Bật" (bản B: chip off và current cùng viền mảnh).
+              <span className="xs muted">Tắt</span>
+            )}
+          </span>
+          <span className="xs muted">{r.summary}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 function PageTab({ account }: { account: ChannelAccount }) {
   const me = useMe();
   const grants = me.data?.grants ?? [];
@@ -498,20 +691,32 @@ function PageTab({ account }: { account: ChannelAccount }) {
   const rules = useAutomationRules(account.id);
   const templates = useTemplates();
   const sources = useTrafficSources(canReadOrders);
+  const navigate = useNavigate();
+  const [sel, setSel] = useState<SectionKey>("auto_hide");
   const f = featuresOf(account);
   const pageTemplates = templatesForPage(templates.data?.items ?? [], account.id);
   const srcs = sources.data?.items ?? [];
 
   const failed = [settings, rules, templates].find((q) => q.isError);
-  if (failed !== undefined) return <div className="box box-err">{errorMessage(failed.error)}</div>;
+  if (failed !== undefined) {
+    return (
+      <ErrorState
+        title="Chưa tải được cài đặt của Page"
+        message={errorMessage(failed.error)}
+        onRetry={() => void failed.refetch()}
+      />
+    );
+  }
   if (
     settings.data === undefined ||
     rules.data === undefined ||
     templates.data === undefined ||
     me.data === undefined
   ) {
-    return <p className="muted">Đang tải…</p>;
+    return <LoadingState active label="Đang tải cài đặt của Page" kind="lines" />;
   }
+  const rows = sectionRows(rules.data.items, settings.data, pageTemplates, f);
+  const current: SectionKey = rows.some((r) => r.key === sel) ? sel : (rows[0]?.key ?? "round_robin");
   const common = {
     account,
     latest: settings.data,
@@ -519,31 +724,42 @@ function PageTab({ account }: { account: ChannelAccount }) {
     templates: pageTemplates,
     reload: async () => (await settings.refetch()).data,
   };
+  const pane = (k: SectionKey, node: ReactNode) => <div hidden={current !== k}>{node}</div>;
   return (
     <div className="stack-sm">
       {!canEdit && (
-        <div className="box box-info small">
-          <b>Bạn chỉ xem được cài đặt của Page này.</b> Sửa cần quyền "Cài đặt hộp chat" trên Page {account.name}.
-        </div>
+        <Notice tone="info" title="Bạn chỉ xem được cài đặt của Page này.">
+          Sửa cần quyền "Cài đặt hộp chat" trên Page {account.name}.
+        </Notice>
       )}
       {account.sendMode === "read_only" && account.status !== "disconnected" && (
-        <div className="box box-soft small">
-          <b>Page {account.name} đang ở chế độ chỉ xem.</b> CRM chưa gửi gì ra Facebook, kể cả tin tự động, cho tới khi
-          tắt chỉ xem ở Kênh kết nối.
-        </div>
+        <Notice
+          tone="warn"
+          title="Page đang chỉ xem."
+          action={{ label: "Mở Kênh kết nối", onClick: () => void navigate("/settings/channels") }}
+        >
+          CRM chưa gửi gì ra Facebook, kể cả tin tự động.
+        </Notice>
       )}
-      <div className="cfg">
-        <AutomationForms
-          pageId={account.id}
-          rules={rules.data.items}
-          canEdit={canEdit}
-          features={f}
-          templates={pageTemplates}
-          reload={async () => (await rules.refetch()).data}
-        />
-        <RoundRobinForm {...common} />
-        {f.liveComments && <LiveForm {...common} sources={srcs} canReadOrders={canReadOrders} />}
-        <SourcesForm {...common} sources={srcs} canReadOrders={canReadOrders} comments={f.comments} />
+      <div className="set-split">
+        <SectionList rows={rows} value={current} onPick={setSel} />
+        <div className="set-edit">
+          <AutomationForms
+            pageId={account.id}
+            rules={rules.data.items}
+            canEdit={canEdit}
+            features={f}
+            templates={pageTemplates}
+            active={current}
+            reload={async () => (await rules.refetch()).data}
+          />
+          {pane("round_robin", <RoundRobinForm {...common} />)}
+          {f.liveComments && pane("live", <LiveForm {...common} sources={srcs} canReadOrders={canReadOrders} />)}
+          {pane(
+            "sources",
+            <SourcesForm {...common} sources={srcs} canReadOrders={canReadOrders} comments={f.comments} />,
+          )}
+        </div>
       </div>
     </div>
   );
@@ -557,7 +773,10 @@ export function PageSettingsPage() {
   return (
     <SettingsShell>
       {channels.data !== undefined && account === undefined && (
-        <p className="muted">Không tìm thấy Page này, hoặc bạn chưa được giao Page.</p>
+        <NotFoundState
+          title="Không tìm thấy Page này, hoặc bạn chưa được giao Page."
+          back={{ label: "Về Kênh kết nối", to: "/settings/channels" }}
+        />
       )}
       {account !== undefined && <PageTab key={account.id} account={account} />}
     </SettingsShell>

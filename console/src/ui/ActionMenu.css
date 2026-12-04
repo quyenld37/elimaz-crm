@@ -1,0 +1,11 @@
+/* Nút chữ của menu chọn một giá trị (ActionMenu có triggerText, Task 621: "Đang mở ▾") và mục đang chọn. */
+.ui-menu-pill {
+  /* DESIGN.md: nút bo --r (2px); tròn hẳn chỉ cho chip. */
+  border-radius: var(--r);
+  padding: 0 10px;
+  font-weight: 500;
+}
+.ui-menu-cur {
+  background: var(--surface);
+  font-weight: 600;
+}

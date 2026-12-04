@@ -161,7 +161,7 @@ func (e *importEnv) get(id uuid.UUID, match string, after int32, limit int) cash
 	var d cash.StatementDetail
 	if err := e.tx(func(tx pgx.Tx) error {
 		var err error
-		d, err = e.mod.Service.GetStatement(e.t.Context(), tx, id, match, after, limit)
+		d, err = e.mod.Service.GetStatement(e.t.Context(), tx, id, match, "", after, limit)
 		return err //nolint:wrapcheck // test
 	}); err != nil {
 		e.t.Fatalf("GetStatement: %v", err)

@@ -104,6 +104,17 @@ describe("Segmented", () => {
     expect(screen.getByRole("radio", { name: "Ngày" }).getAttribute("aria-checked")).toBe("false");
   });
 
+  it("tone soft: nhóm phụ có lớp ui-seg-soft, mặc định thì không", () => {
+    const opts = [
+      { value: "a", label: "A" },
+      { value: "b", label: "B" },
+    ];
+    const { rerender } = render(<Segmented label="Phụ" value="a" onChange={vi.fn()} options={opts} tone="soft" />);
+    expect(screen.getByRole("radiogroup", { name: "Phụ" }).className).toContain("ui-seg-soft");
+    rerender(<Segmented label="Phụ" value="a" onChange={vi.fn()} options={opts} />);
+    expect(screen.getByRole("radiogroup", { name: "Phụ" }).className).not.toContain("ui-seg-soft");
+  });
+
   it("mũi tên phải/trái chuyển đoạn, vòng tròn; chỉ đoạn đang chọn nằm trong thứ tự Tab", () => {
     render(<Seg />);
     const first = screen.getByRole("radio", { name: "Ngày" });

@@ -5,7 +5,7 @@ import { getMe, listPermissions, listRoles, listStaff, type Grant } from "../../
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
-import { Button } from "../../ui";
+import { Notice } from "../../ui";
 import { permissionKinds, type PermissionKinds } from "./staffRules";
 
 /** Khóa truy vấn danh sách nhân viên; ghi xong thì làm mới khóa này. */
@@ -65,16 +65,14 @@ export function RefusalBox({ error, message, onReload, conflictTitle = TEXT_VERS
   const title = code === "version_conflict" ? conflictTitle : (message ?? errorMessage(error));
   const detail = Object.hasOwn(REFUSAL_DETAIL, code) ? REFUSAL_DETAIL[code] : undefined;
   return (
-    <div className="box box-err" role="alert">
-      <b>{sentence(title)}</b>
-      {detail !== undefined && <span> {detail}</span>}
-      {code === "version_conflict" && onReload !== undefined && (
-        <div className="row" style={{ marginTop: 8 }}>
-          <Button variant="primary" onClick={onReload}>
-            Tải lại
-          </Button>
-        </div>
-      )}
-    </div>
+    <Notice
+      tone="err"
+      title={sentence(title)}
+      {...(code === "version_conflict" && onReload !== undefined
+        ? { action: { label: "Tải lại", onClick: onReload } }
+        : {})}
+    >
+      {detail}
+    </Notice>
   );
 }

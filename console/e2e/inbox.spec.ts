@@ -190,8 +190,8 @@ function inboxCases(vp: { width: number; height: number }) {
     await fakeInbox(page, api);
     await page.goto("/inbox");
     await expect(page.getByText(NAME_60)).toBeVisible();
-    await expect(page.getByText("Page ELIMAZ Official mất kết nối, cần quản trị kết nối lại.")).toBeVisible();
-    await expect(page.getByText("Page ELIMAZ Sale đang ở chế độ chỉ xem.")).toBeVisible();
+    await expect(page.getByText("Page ELIMAZ Official mất kết nối.")).toBeVisible();
+    await expect(page.getByText(/chế độ chỉ xem/)).toHaveCount(0);
     await expect(page.getByLabel("120 chưa đọc").first()).toHaveText("99+");
     await rowsFit(page);
     await noHorizontalScroll(page);

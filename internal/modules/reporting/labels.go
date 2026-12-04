@@ -26,10 +26,10 @@ const unknownLabel = "Không xác định"
 //nolint:gochecknoglobals // bảng hằng chỉ đọc
 var statusLabels = map[orderview.LabelKey]string{
 	orderview.LabelDraft: "Nháp", orderview.LabelNew: "Mới", orderview.LabelAwaitingDiscountApproval: "Chờ duyệt giảm giá",
-	orderview.LabelAwaitingCustomer: "Chờ khách xác nhận", orderview.LabelOutOfStock: "Hết hàng",
+	orderview.LabelAwaitingCustomer: "Chờ khách xác nhận", orderview.LabelOutOfStock: "Chờ hàng",
 	orderview.LabelConfirmed: "Đã xác nhận", orderview.LabelPacking: "Đang đóng gói", orderview.LabelPacked: "Đã đóng gói",
 	orderview.LabelSending: "Đang gửi hãng", orderview.LabelAwaitingPickup: "Chờ thu gom", orderview.LabelShipping: "Đang chuyển",
-	orderview.LabelDeliveryFailed: "Thất bại", orderview.LabelReturning: "Đang chuyển hoàn",
+	orderview.LabelDeliveryFailed: "Thất bại", orderview.LabelReturning: "Đang hoàn",
 	orderview.LabelCancelRequested: "Đang yêu cầu hủy", orderview.LabelCancelled: "Đã hủy",
 	orderview.LabelDelivered: "Thành công", orderview.LabelReturned: "Đã hoàn",
 }

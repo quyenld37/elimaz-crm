@@ -1,46 +1,5 @@
-/* Lớp riêng của màn Nhập Excel, chép từ mockup đã duyệt (docs/mockups/m1/nhap-excel.html và m1.css: thanh bước,
-   thanh tiến độ, vùng thả tệp, ô số xem trước, độ rộng cột bảng lỗi). Khoảng cách viết inline trong mockup thành lớp
-   .mt-sm (8px), .mt-md (16px). */
-.steps {
-  display: flex;
-  gap: var(--space-sm);
-  flex-wrap: wrap;
-  list-style: none;
-  padding: 0;
-  margin: 0 0 var(--space-md);
-}
-.steps li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  font-size: 13px;
-  color: var(--muted);
-}
-.steps li b {
-  display: inline-flex;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--edge);
-  font-size: 12px;
-  color: var(--ink);
-}
-.steps li.is-on {
-  color: var(--ink);
-  font-weight: 600;
-}
-.steps li.is-on b {
-  background: var(--ink);
-  color: var(--paper);
-  border-color: var(--ink);
-}
-.steps li.is-done b {
-  background: var(--success);
-  color: var(--paper);
-  border-color: var(--success);
-}
+/* Lớp riêng của màn Nhập Excel (Task 641, mockup nhom-san-pham-kho mục 3): thanh tiến độ, dòng "tên tệp + chip + nút".
+   Thanh bước, vùng thả tệp, ô số, hộp thông báo là thành phần src/ui. */
 .bar {
   height: 8px;
   border-radius: 999px;
@@ -71,49 +30,71 @@
     animation: none;
   }
 }
-.drop {
-  border: 1px dashed var(--edge);
-  border-radius: var(--r-box);
-  padding: var(--space-lg);
-  text-align: center;
-  display: grid;
-  gap: var(--space-sm);
-  justify-items: center;
-  background: var(--paper);
-}
-.drop.is-over {
-  border-color: var(--ink);
-  background: var(--surface);
-}
-.kpis {
-  display: grid;
-  gap: var(--space-md);
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-}
-.kpi {
-  border: 1px solid var(--rule);
-  border-radius: var(--r-box);
-  padding: var(--space-md);
-  min-width: 0;
-}
-.kpi .v {
-  font-size: 26px;
-  font-family: var(--font-display);
-  font-weight: 700;
-  color: var(--title);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
 .imp-name {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.mt-sm {
-  margin-top: var(--space-sm);
+/* ux-0312 (apps/crm/DESIGN.md): đầu trang + thanh bước cách nhau 16, khối nội dung cách 24; khoảng cách trong thẻ bằng gap. */
+.imp-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-lg);
+  min-width: 0;
 }
-.mt-md {
-  margin-top: var(--space-md);
+.imp-card {
+  display: grid;
+  gap: var(--space-ms);
+  align-content: start;
 }
-.ok-text {
-  color: var(--success);
+.imp-card > h2 + * {
+  margin-top: 0;
+}
+/* Bước 1 và 2 cạnh nhau, cao bằng nhau. */
+.imp-start {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--space-lg);
+  align-items: stretch;
+}
+.imp-page .ui-stats {
+  margin-bottom: 0;
+}
+/* Khuôn chung của mọi kết quả kiểm: tên tệp (cắt dài, xuống dòng ở điện thoại), chip, nút chính bên phải. */
+.imp-file {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-md);
+}
+.imp-file .imp-name {
+  flex: 1 1 240px;
+}
+.imp-acts {
+  display: flex;
+  gap: var(--space-sm);
+  margin-left: auto;
+}
+@media (max-width: 759px) {
+  .imp-acts {
+    width: 100%;
+  }
+  .imp-acts .ui-btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* Thanh bước: laptop đủ bốn bước; điện thoại một dòng "Bước 1/4 · Tải tệp mẫu" (bốn bước không vừa một hàng 390px). */
+.imp-step-ph {
+  display: none;
+  margin: 0;
+  color: var(--label);
+  font-weight: 500;
+}
+@media (max-width: 759px) {
+  .imp-steps {
+    display: none;
+  }
+  .imp-step-ph {
+    display: block;
+  }
 }

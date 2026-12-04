@@ -21,7 +21,7 @@ import { CHANNELS_KEY } from "./kenhData";
 import { PageAvatar } from "./PageAvatar";
 
 export const TEXT_NO_CODE = "Chưa nối được: Facebook không trả mã đăng nhập (có thể bạn đã hủy).";
-const TEXT_NO_CODE_HELP = "Muốn nối Page thì làm lại; nhớ tích Page cần nối ở bước Facebook hỏi quyền.";
+const TEXT_NO_CODE_HELP = "Làm lại và tích Page cần nối ở bước Facebook hỏi quyền.";
 const CHANNELS_PATH = "/settings/channels";
 /** Quá chừng này chưa có danh sách Page thì báo Facebook chậm và mời thử lại (HV2). */
 export const SLOW_MS = 15_000;

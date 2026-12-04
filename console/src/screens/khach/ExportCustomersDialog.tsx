@@ -2,13 +2,13 @@
 // thái A–B). Chỉ hiện khi có customer.export phạm vi toàn shop (Chủ, Quản lý; máy chủ vẫn kiểm). Hộp chọn bộ lọc theo
 // CustomerExportParams (nhãn, loại khách, ngày tạo, ngày mua cuối, số đơn tối thiểu); KHÔNG có ô gõ chữ tự do, để tham số
 // (và nhật ký) không chứa dữ liệu khách. POST /api/v1/reports/customers/exports qua useWriteAction (một khóa cho một lần
-// bấm) → "Đang tạo tệp, xem ở Tệp xuất".
+// bấm) → "Đang tạo tệp, xem ở Tệp xuất". Mở từ menu "Công cụ" của danh sách khách (K1).
 import { useState } from "react";
 import { createCustomerExport } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { Checkbox, DateField, FieldShell, Select } from "../../ui";
-import { ExportDialog, ExportLauncher } from "../reports/ExportDialog";
+import { ExportDialog } from "../reports/ExportDialog";
 import { useReportAccess } from "../reports/reportAccess";
 import { useTags } from "./customerData";
 
@@ -51,7 +51,7 @@ export function exportParams(f: Form): Record<string, unknown> {
   };
 }
 
-function ExportCustomersDialog({ onClose }: { onClose: () => void }) {
+export function ExportCustomersDialog({ onClose }: { onClose: () => void }) {
   const tags = useTags();
   const [form, setForm] = useState<Form>(EMPTY);
   const [done, setDone] = useState(false);
@@ -61,6 +61,9 @@ function ExportCustomersDialog({ onClose }: { onClose: () => void }) {
   const set = (patch: Partial<Form>) => {
     setForm({ ...form, ...patch });
   };
+  // Ô ngày gõ dở/sai đưa "" lên: phải khóa Xuất, không thì tệp có tên, SĐT khách xuất rộng hơn ngày đang hiện.
+  const [badDates, setBadDates] = useState<ReadonlySet<string>>(new Set());
+  const dateBad = badDates.size > 0;
   const rangeBad = badRange(form.createdFrom, form.createdTo) || badRange(form.lastOrderFrom, form.lastOrderTo);
   const n = Number(form.minOrders);
   const ordersBad = form.minOrders !== "" && !(Number.isInteger(n) && n >= 1 && n <= MAX_MIN_ORDERS);
@@ -79,12 +82,20 @@ function ExportCustomersDialog({ onClose }: { onClose: () => void }) {
       onChange={(v) => {
         set({ [key]: v });
       }}
+      onInvalidChange={(bad) => {
+        setBadDates((prev) => {
+          const next = new Set(prev);
+          if (bad) next.add(key);
+          else next.delete(key);
+          return next;
+        });
+      }}
     />
   );
   return (
     <ExportDialog
       title="Xuất danh sách khách"
-      disabled={write.pending || rangeBad || ordersBad}
+      disabled={write.pending || rangeBad || ordersBad || dateBad}
       error={write.message}
       done={done}
       onSubmit={submit}
@@ -153,8 +164,7 @@ function ExportCustomersDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function ExportCustomersButton() {
-  const access = useReportAccess();
-  if (!access.customersExport) return null;
-  return <ExportLauncher label="Xuất danh sách khách" dialog={(close) => <ExportCustomersDialog onClose={close} />} />;
+/** Người xem có quyền xuất danh sách khách toàn shop (Chủ, Quản lý). */
+export function useCanExportCustomers(): boolean {
+  return useReportAccess().customersExport;
 }

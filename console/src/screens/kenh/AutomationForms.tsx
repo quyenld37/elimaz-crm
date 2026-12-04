@@ -3,7 +3,7 @@
 // (updateAutomationRule, kiểm version của quy tắc); giới hạn báo tại ô trước khi gửi (≤ 5 câu, ≤ 13 nút, nút ≤ 20 ký
 // tự); khối mà kênh không hỗ trợ bị ẩn hẳn (features). Quy tắc chưa cấu hình có version 0 (Task 165 quyết định 5).
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   updateAutomationRule,
   type AutoHideConfig,
@@ -280,6 +280,7 @@ export function AutoReplyForm(p: RuleFormProps) {
                   <input
                     className={fieldCls(err)}
                     aria-label={`Câu ${String(i + 1)}`}
+                    placeholder="VD: Cảm ơn bạn, shop đã nhắn riêng nhé!"
                     value={line}
                     disabled={!p.canEdit}
                     {...invalid(err)}
@@ -347,6 +348,7 @@ export function AutoReplyForm(p: RuleFormProps) {
           </span>
           <textarea
             className={fieldCls(errs.pm)}
+            placeholder="VD: Chào bạn, shop gửi bạn thông tin sản phẩm ạ"
             value={v.pmText}
             disabled={!p.canEdit}
             {...invalid(errs.pm)}
@@ -396,6 +398,7 @@ export function AutoReplyForm(p: RuleFormProps) {
         <span>Mỗi người mỗi bài chỉ một lần trong (giờ, 1–72)</span>
         <input
           className={fieldCls(errs.hours, "input num")}
+          placeholder="VD: 24"
           inputMode="numeric"
           style={{ maxWidth: 120 }}
           value={v.hours}
@@ -483,6 +486,7 @@ export function GreetingForm(p: RuleFormProps) {
         </span>
         <textarea
           className={fieldCls(textErr)}
+          placeholder="VD: Chào bạn, shop có thể giúp gì cho bạn ạ?"
           style={{ minHeight: 72 }}
           value={v.text}
           disabled={!p.canEdit}
@@ -529,6 +533,7 @@ export function GreetingForm(p: RuleFormProps) {
                 </span>
                 <input
                   className={fieldCls(newErr ?? undefined)}
+                  placeholder="VD: Xem giá"
                   value={newQr}
                   disabled={full}
                   {...invalid(newErr ?? undefined)}
@@ -643,19 +648,30 @@ export function TemplateOptions({ templates }: { templates: readonly ReplyTempla
   ));
 }
 
-/** Bốn khối theo tính năng của kênh (HV33: không hỗ trợ thì ẩn hẳn). */
-export function AutomationForms(p: Omit<RuleFormProps, "rule"> & { rules: readonly AutomationRule[] }) {
+/** Mã khối trong danh sách bên trái của thẻ Page (L10). */
+export type AutomationSection = "auto_hide" | "auto_reply_comment" | "greeting" | "follow_up";
+
+/**
+ * Bốn khối theo tính năng của kênh (HV33: không hỗ trợ thì ẩn hẳn). `active` (L10): chỉ khối được chọn hiện, các khối
+ * còn lại vẫn dựng (ẩn) để ô đang sửa và dấu "Chưa lưu" của chúng không mất khi đổi khối.
+ */
+export function AutomationForms(
+  p: Omit<RuleFormProps, "rule"> & { rules: readonly AutomationRule[]; active?: string },
+) {
   const rule = (kind: AutomationRuleKind) => p.rules.find((r) => r.kind === kind);
   const hide = rule("auto_hide");
   const reply = rule("auto_reply_comment");
   const greet = rule("greeting");
   const follow = rule("follow_up");
+  const pane = (kind: AutomationSection, node: ReactNode) => (
+    <div hidden={p.active !== undefined && p.active !== kind}>{node}</div>
+  );
   return (
     <>
-      {p.features.hideComment && hide !== undefined && <AutoHideForm {...p} rule={hide} />}
-      {p.features.comments && reply !== undefined && <AutoReplyForm {...p} rule={reply} />}
-      {greet !== undefined && <GreetingForm {...p} rule={greet} />}
-      {follow !== undefined && <FollowUpForm {...p} rule={follow} />}
+      {p.features.hideComment && hide !== undefined && pane("auto_hide", <AutoHideForm {...p} rule={hide} />)}
+      {p.features.comments && reply !== undefined && pane("auto_reply_comment", <AutoReplyForm {...p} rule={reply} />)}
+      {greet !== undefined && pane("greeting", <GreetingForm {...p} rule={greet} />)}
+      {follow !== undefined && pane("follow_up", <FollowUpForm {...p} rule={follow} />)}
     </>
   );
 }

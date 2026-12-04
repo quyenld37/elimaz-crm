@@ -7,9 +7,9 @@ import { columnText, rowText } from "./importRules";
 type Row = CatalogImportError & { i: number };
 
 const COLUMNS: readonly DataColumn<Row>[] = [
-  { key: "row", header: "Dòng", width: "80px", cell: (e) => <b className="num">{rowText(e.row)}</b> },
-  { key: "column", header: "Cột", width: "160px", cell: (e) => columnText(e.column) },
-  { key: "message", header: "Lỗi", cell: (e) => e.message },
+  { key: "row", header: "Dòng", width: "80px", phone: "title", cell: (e) => <b className="num">{rowText(e.row)}</b> },
+  { key: "column", header: "Cột", width: "160px", phone: "value", cell: (e) => columnText(e.column) },
+  { key: "message", header: "Lỗi", phone: "meta", cell: (e) => e.message },
 ];
 
 export function ImportErrors({ errors }: { errors: readonly CatalogImportError[] }) {

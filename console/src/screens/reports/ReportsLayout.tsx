@@ -5,7 +5,7 @@
 // Dòng "Phạm vi" hiện khi người xem chỉ có quyền đọc báo cáo bán hàng theo Page.
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { Button, Notice, PageHeader, Tabs, type TabItem } from "../../ui";
+import { ActionMenu, Button, Notice, PageHeader, Stack, Tabs, type TabItem } from "../../ui";
 import { EXPORTS_PATH } from "./ExportButton";
 import { useReportAccess } from "./reportAccess";
 import "./reports.css";
@@ -54,42 +54,69 @@ export function ReportsPage({
   const isTab = tab !== undefined;
   const visible = REPORT_TABS.filter((t) => !access.known || access.can(t.permission));
   const items: TabItem[] = visible.map((t) => ({ key: t.key, label: t.label }));
-  const filesButton = (
-    <Button variant="text" to={EXPORTS_PATH}>
-      Tệp đã xuất
-    </Button>
+  const header = (
+    <PageHeader
+      title={isTab ? "Báo cáo" : title}
+      {...(underReports ? { crumbs: [{ label: "Báo cáo", to: REPORTS_HOME }, { label: title }] } : {})}
+      {...(!isTab && sub !== undefined ? { meta: sub } : {})}
+      actions={
+        isTab || actions !== undefined ? (
+          <>
+            {isTab && (
+              <span className="rp-desk">
+                <Button variant="text" to={EXPORTS_PATH}>
+                  Tệp đã xuất
+                </Button>
+              </span>
+            )}
+            {actions}
+            {isTab && (
+              <span className="rp-phone">
+                <ActionMenu
+                  label="Thêm thao tác"
+                  items={[
+                    {
+                      label: "Tệp đã xuất",
+                      onSelect: () => {
+                        void go(EXPORTS_PATH);
+                      },
+                    },
+                  ]}
+                />
+              </span>
+            )}
+          </>
+        ) : undefined
+      }
+    />
   );
   return (
-    <div className="rp stack">
-      <PageHeader
-        title={isTab ? "Báo cáo" : title}
-        {...(underReports ? { crumbs: [{ label: "Báo cáo", to: REPORTS_HOME }, { label: title }] } : {})}
-        actions={
-          <>
-            {isTab && filesButton}
-            {isTab && actions}
-          </>
-        }
-      />
-      {!isTab && actions !== undefined && <div className="row">{actions}</div>}
-      {isTab && (
-        <Tabs
-          label="Báo cáo"
-          tabs={items}
-          value={tab}
-          onChange={(k) => {
-            void go(`/bao-cao/${k}`);
-          }}
-        />
-      )}
-      {isTab && <h2 className="rp-tab-title">{title}</h2>}
-      {sub !== undefined && <p className="sub muted">{sub}</p>}
-      {salesScope && access.known && !access.salesAll && (
-        <Notice tone="info" title={TEXT_PAGE_SCOPE_HEAD}>
-          {TEXT_PAGE_SCOPE_TAIL}
-        </Notice>
-      )}
-      {children}
+    <div className="rp">
+      <Stack gap="lg">
+        {isTab ? (
+          <Stack gap="md">
+            {header}
+            <Tabs
+              label="Báo cáo"
+              tabs={items}
+              value={tab}
+              onChange={(k) => {
+                void go(`/bao-cao/${k}`);
+              }}
+            />
+          </Stack>
+        ) : (
+          header
+        )}
+        {/* Tên báo cáo đã là tab đang chọn: không lặp thành tiêu đề khối, chỉ giữ một dòng mô tả. */}
+        {isTab && sub !== undefined && <p className="small muted">{sub}</p>}
+        {salesScope && access.known && !access.salesAll && (
+          <Notice tone="info" title={TEXT_PAGE_SCOPE_HEAD}>
+            {TEXT_PAGE_SCOPE_TAIL}
+          </Notice>
+        )}
+        {children}
+      </Stack>
     </div>
   );
 }

@@ -1,8 +1,8 @@
-// Bộ lọc nhiều lựa chọn của Báo cáo đơn (Task 240, M6-17; mockup don.html trạng thái A, D: .chips, .ms). Mỗi bộ lọc là
-// một chip ("Page: tất cả" / "Page: 2 đã chọn"); bấm mở khung tích chọn, "Áp dụng" mới gửi (một lần tải cho cả lần
-// chọn). Không có ô gõ chữ: danh sách lấy từ getSalesReportFilters, đã giới hạn theo phạm vi người xem ở máy chủ.
+// Bộ lọc nhiều lựa chọn của Báo cáo đơn (Task 240, M6-17; B3 mockup ux-2911/nhom-bao-cao-tien.html): nút "Lọc" mở MỘT
+// khung có đủ nhóm tích chọn và một nút "Áp dụng" (một lần tải cho cả lần chọn); bộ lọc đang áp là chip có × gỡ riêng
+// từng nhóm. Không có ô gõ chữ: danh sách lấy từ getSalesReportFilters, đã giới hạn theo phạm vi người xem ở máy chủ.
 import { useState } from "react";
-import { Button, Checkbox } from "../../ui";
+import { Button, Checkbox, RemovableChip } from "../../ui";
 import type { SalesReportFilters } from "../../api";
 import {
   FILTER_FIELDS,
@@ -56,49 +56,61 @@ export interface MultiFilterProps {
   lists: SalesReportFilters | undefined;
   onChange: (next: OrderFilters) => void;
   disabled?: boolean;
+  /** Chữ nút mở khung (mặc định "Bộ lọc"; điện thoại đã có nút Bộ lọc bên ngoài nên đổi để không trùng tên). */
+  label?: string;
 }
 
-export function MultiFilter({ value, lists, onChange, disabled = false }: MultiFilterProps) {
-  const [open, setOpen] = useState<FilterField | null>(null);
-  // Mọi bộ lọc gom sau một nút "Lọc"; đang có bộ lọc thì mở sẵn để thấy cái gì đang áp.
-  const [shown, setShown] = useState(() => hasFilters(value));
-  const active = FILTER_FIELDS.filter((f) => value[f.field].length > 0).length;
-  const [draft, setDraft] = useState<string[]>([]);
-  const current = FILTER_FIELDS.find((f) => f.field === open);
+export function MultiFilter({ value, lists, onChange, disabled = false, label = "Bộ lọc" }: MultiFilterProps) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<OrderFilters>(value);
+  const active = FILTER_FIELDS.filter((f) => value[f.field].length > 0);
 
-  const toggleChip = (field: FilterField) => {
-    if (open === field) {
-      setOpen(null);
-      return;
-    }
-    setDraft(value[field]);
-    setOpen(field);
+  const toggle = (field: FilterField, id: string, on: boolean) => {
+    setDraft((d) => ({ ...d, [field]: on ? [...d[field], id] : d[field].filter((x) => x !== id) }));
   };
   const apply = () => {
-    if (current === undefined) return;
-    onChange({ ...value, [current.field]: draft });
-    setOpen(null);
+    onChange(draft);
+    setOpen(false);
   };
+  const names = (field: FilterField): string =>
+    optionsOf(field, lists, value[field])
+      .filter((o) => value[field].includes(o.id))
+      .map((o) => o.name)
+      .join(", ");
 
   return (
-    <div className="stack-sm">
+    <div className="ms-root">
       <div className="chips">
         <Button
-          aria-expanded={shown}
+          aria-expanded={open}
           disabled={disabled}
           onClick={() => {
-            setShown(!shown);
-            setOpen(null);
+            // Mở khung thì bắt đầu từ bộ lọc đang áp.
+            if (!open) setDraft(value);
+            setOpen(!open);
           }}
         >
-          {active > 0 ? `Lọc · ${String(active)}` : "Lọc"}
+          {active.length > 0 ? `${label} · ${String(active.length)}` : label}
         </Button>
+        {active.map((f) => (
+          <RemovableChip
+            key={f.field}
+            disabled={disabled}
+            removeLabel={`Bỏ lọc ${f.label}`}
+            onRemove={() => {
+              setOpen(false);
+              onChange({ ...value, [f.field]: [] });
+            }}
+          >
+            {`${f.label}: ${names(f.field)}`}
+          </RemovableChip>
+        ))}
         {hasFilters(value) && (
           <Button
             variant="text"
             disabled={disabled}
             onClick={() => {
-              setOpen(null);
+              setOpen(false);
               onChange(noFilters());
             }}
           >
@@ -106,46 +118,29 @@ export function MultiFilter({ value, lists, onChange, disabled = false }: MultiF
           </Button>
         )}
       </div>
-      {shown && (
-        <div className="chips">
-          <span className="small label">Lọc:</span>
-          {FILTER_FIELDS.map((f) => {
-            const n = value[f.field].length;
-            return (
-              <Button
-                key={f.field}
-                size="sm"
-                variant={open === f.field ? "primary" : "secondary"}
-                aria-expanded={open === f.field}
-                disabled={disabled}
-                onClick={() => {
-                  toggleChip(f.field);
-                }}
-              >
-                {`${f.label}: ${n === 0 ? "tất cả" : `${String(n)} đã chọn`}`}
-              </Button>
-            );
-          })}
-        </div>
-      )}
-      {current !== undefined && (
-        <div className="ms" role="group" aria-label={`Lọc theo ${current.label}`}>
-          {optionsOf(current.field, lists, draft).map((o) => (
-            <Checkbox
-              key={o.id}
-              label={o.name}
-              checked={draft.includes(o.id)}
-              disabled={!draft.includes(o.id) && draft.length >= MAX_PICKED}
-              onChange={(on) => {
-                setDraft(on ? [...draft, o.id] : draft.filter((d) => d !== o.id));
-              }}
-            />
+      {open && (
+        <div className="ms-panel stack-sm">
+          {FILTER_FIELDS.map((f) => (
+            <div className="ms" role="group" aria-label={`Lọc theo ${f.label}`} key={f.field}>
+              <span className="small label">{f.label}</span>
+              {optionsOf(f.field, lists, draft[f.field]).map((o) => (
+                <Checkbox
+                  key={o.id}
+                  label={o.name}
+                  checked={draft[f.field].includes(o.id)}
+                  disabled={!draft[f.field].includes(o.id) && draft[f.field].length >= MAX_PICKED}
+                  onChange={(on) => {
+                    toggle(f.field, o.id, on);
+                  }}
+                />
+              ))}
+            </div>
           ))}
           <div className="row ms-actions">
             <Button
               variant="text"
               onClick={() => {
-                setDraft([]);
+                setDraft(noFilters());
               }}
             >
               Bỏ chọn
@@ -156,9 +151,6 @@ export function MultiFilter({ value, lists, onChange, disabled = false }: MultiF
           </div>
         </div>
       )}
-      <p className="xs muted">
-        Danh sách Page, nguồn, nhân viên, hãng lấy trong phạm vi người xem. Bộ lọc không có ô gõ chữ.
-      </p>
     </div>
   );
 }

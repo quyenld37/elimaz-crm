@@ -206,12 +206,22 @@ const (
 	DiscrepancyRemittedThenReturned = lists.KindRemittedThenReturned
 )
 
-// ListDiscrepancies đọc "Lệch đối soát" của người bán seller (ADR-29; mới nhất trước, limit mục sau mã mục before) trong
-// tx của tenant; next là mã mục cuối khi còn trang sau.
+// DiscrepancyFilter lọc "Lệch đối soát" theo loại (Discrepancy*) và hãng; trường rỗng = không lọc (Task 636).
+type DiscrepancyFilter = lists.Filter
+
+// DiscrepancySummaryRow là tổng của một (loại, hãng): số mục, tiền thiếu, tiền dư (Task 636).
+type DiscrepancySummaryRow = lists.SummaryRow
+
+// OverdueSummaryRow là tiền hãng đang giữ của một hãng trong "Quá hạn chưa có tiền" (Task 636).
+type OverdueSummaryRow = lists.OverdueSummaryRow
+
+// ListDiscrepancies đọc "Lệch đối soát" của người bán seller (ADR-29; mới nhất trước, limit mục sau mã mục before, khớp
+// bộ lọc f) trong tx của tenant; next là mã mục cuối khi còn trang sau.
 func (*Service) ListDiscrepancies(ctx context.Context, tx pgx.Tx, seller uuid.UUID, before *uuid.UUID, limit int,
+	f DiscrepancyFilter,
 ) (items []Discrepancy, next *uuid.UUID, err error) {
 	limit = max(limit, 1)
-	items, err = lists.Discrepancies(ctx, tx, seller, before, limit+1)
+	items, err = lists.Discrepancies(ctx, tx, seller, before, limit+1, f)
 	if err != nil {
 		return nil, nil, err //nolint:wrapcheck // lists đã bọc
 	}
@@ -222,16 +232,32 @@ func (*Service) ListDiscrepancies(ctx context.Context, tx pgx.Tx, seller uuid.UU
 	return items, next, nil
 }
 
+// DiscrepancySummary đọc tổng của TOÀN BỘ "Lệch đối soát" của người bán seller theo (loại, hãng) trong tx của tenant:
+// số mục, tiền thiếu (hãng còn giữ), tiền dư (hãng chuyển dư); không phụ thuộc bộ lọc của danh sách (Task 636).
+func (*Service) DiscrepancySummary(ctx context.Context, tx pgx.Tx, seller uuid.UUID) ([]DiscrepancySummaryRow, error) {
+	return lists.Summary(ctx, tx, seller) //nolint:wrapcheck // lists đã bọc
+}
+
+// OverdueSummary đọc tiền hãng đang giữ theo hãng của mọi vận đơn quá hạn của người bán seller (Task 636).
+func (s *Service) OverdueSummary(ctx context.Context, tx pgx.Tx, seller uuid.UUID) ([]OverdueSummaryRow, error) {
+	set, _, err := fulfillment.LoadSettings(ctx, tx)
+	if err != nil {
+		return nil, fmt.Errorf("đọc số ngày quá hạn COD: %w", err)
+	}
+	return lists.OverdueTotals(ctx, tx, seller, s.d.Now(), set.CODOverdueDays) //nolint:wrapcheck // lists đã bọc
+}
+
 // ListOverdue đọc "Quá hạn chưa có tiền" trong tx của tenant: vận đơn của người bán seller (ADR-29) giao xong trước Now − CODOverdueDays (cài đặt
-// vận chuyển) còn carrier_holding > 0, theo mã vận đơn sau after; next là mã vận đơn cuối khi còn trang sau.
-func (s *Service) ListOverdue(ctx context.Context, tx pgx.Tx, seller uuid.UUID, after *uuid.UUID, limit int,
+// vận chuyển) còn carrier_holding > 0, theo mã vận đơn sau after; next là mã vận đơn cuối khi còn trang sau. carrierKey
+// không rỗng: chỉ hãng đó.
+func (s *Service) ListOverdue(ctx context.Context, tx pgx.Tx, seller uuid.UUID, after *uuid.UUID, limit int, carrierKey string,
 ) (items []Overdue, next *uuid.UUID, err error) {
 	set, _, err := fulfillment.LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, nil, fmt.Errorf("đọc số ngày quá hạn COD: %w", err)
 	}
 	limit = max(limit, 1)
-	items, err = lists.OverdueList(ctx, tx, seller, s.d.Now(), set.CODOverdueDays, after, limit+1)
+	items, err = lists.OverdueList(ctx, tx, seller, s.d.Now(), set.CODOverdueDays, after, limit+1, carrierKey)
 	if err != nil {
 		return nil, nil, err //nolint:wrapcheck // lists đã bọc
 	}

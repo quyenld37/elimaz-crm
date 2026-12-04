@@ -40,6 +40,9 @@ async function addProduct(sku: string) {
 }
 
 async function fillAddress() {
+  // D14: khách có địa chỉ đã lưu thì ô Giao tới là ô chọn; muốn gõ tay phải chọn "Nhập địa chỉ khác".
+  const saved = screen.queryByRole("combobox", { name: /^Địa chỉ giao/ });
+  if (saved !== null) fireEvent.change(saved, { target: { value: "other" } });
   fireEvent.change(screen.getByRole("textbox", { name: "Người nhận *" }), { target: { value: "Nguyễn Văn Tùng" } });
   fireEvent.change(screen.getByRole("textbox", { name: "SĐT người nhận *" }), { target: { value: "0987 654 321" } });
   const prov = screen.getByRole("combobox", { name: "Tỉnh/thành *" });
@@ -580,5 +583,79 @@ describe("lên đơn cạnh khung chat (M4, Task 176)", () => {
     });
     const btn = await screen.findByRole<HTMLButtonElement>("button", { name: "Lưu và xác nhận" });
     expect(btn.disabled).toBe(true);
+  });
+});
+
+describe("Giao tới và thanh lưu (D12, D14, Task 648)", () => {
+  const savedBox = () => screen.getByRole<HTMLSelectElement>("combobox", { name: /^Địa chỉ giao/ });
+
+  it("D14: khách có địa chỉ đã lưu → ô chọn tự điền địa chỉ mặc định, 4 ô nhập ẩn; lưu đơn được ngay", async () => {
+    renderForm();
+    await pickCustomerByKeys();
+    await screen.findByText("KH000231", { selector: ".ui-chip" });
+    await waitFor(() => {
+      expect(savedBox().value).not.toBe("");
+    });
+    expect(savedBox().selectedOptions[0]?.textContent).toContain("Số 5 Láng Hạ");
+    expect(screen.queryByRole("textbox", { name: "Người nhận *" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Tỉnh/thành *" })).toBeNull();
+    await addProduct("DAM0123-BE-M");
+    await waitFor(() => {
+      expect(confirmBtn().disabled).toBe(false);
+    });
+    fireEvent.click(confirmBtn());
+    await screen.findByText("Đã tạo đơn DH0001236.");
+    expect(fake.writes[0]?.body.shipAddress).toMatchObject({ line: "Số 5 Láng Hạ", provinceCode: "01" });
+  });
+
+  it("D14: 'Nhập địa chỉ khác' mở 4 ô trống; chọn lại địa chỉ đã lưu thì ẩn và điền lại", async () => {
+    renderForm();
+    await pickCustomerByKeys();
+    await waitFor(() => {
+      expect(savedBox().value).not.toBe("");
+    });
+    const savedId = savedBox().value;
+    fireEvent.change(savedBox(), { target: { value: "other" } });
+    const name = await screen.findByRole<HTMLInputElement>("textbox", { name: "Người nhận *" });
+    expect(name.value).toBe("");
+    fireEvent.change(savedBox(), { target: { value: savedId } });
+    expect(screen.queryByRole("textbox", { name: "Người nhận *" })).toBeNull();
+  });
+
+  it("D14: khách mới hoặc chưa có địa chỉ → các ô nhập mở sẵn, không có ô chọn", () => {
+    renderForm();
+    expect(screen.getByRole("textbox", { name: "Người nhận *" })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: /^Địa chỉ giao/ })).toBeNull();
+  });
+
+  it("D12: ba nút lưu nằm trên thanh dính đáy kèm Thu hộ (COD) và số món", async () => {
+    await readyOrder();
+    const bar = screen.getByRole("region", { name: "Thao tác" });
+    expect(within(bar).getByRole("button", { name: "Lưu và xác nhận" })).toBeTruthy();
+    expect(within(bar).getByRole("button", { name: "Lưu (mới)" })).toBeTruthy();
+    expect(within(bar).getByRole("button", { name: "Lưu nháp" })).toBeTruthy();
+    expect(bar.textContent).toMatch(/Thu hộ \(COD\) 690\.000 ₫ · 1 món/u);
+  });
+
+  it("D14: đổi sang khách không có địa chỉ đã lưu thì địa chỉ tự điền của khách trước bị xóa", async () => {
+    renderForm();
+    await pickCustomerByKeys();
+    await waitFor(() => {
+      expect(savedBox().value).not.toBe("");
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Đổi khách/ }));
+    const name = await screen.findByRole<HTMLInputElement>("textbox", { name: "Người nhận *" });
+    expect(name.value).toBe("");
+  });
+
+  it("D14: địa chỉ nhân viên đã gõ không bị đè khi khách có địa chỉ đã lưu; mở sẵn các ô", async () => {
+    renderForm();
+    fireEvent.change(screen.getByRole("textbox", { name: "Người nhận *" }), { target: { value: "Khách đặt hộ" } });
+    await pickCustomerByKeys();
+    await screen.findByText("KH000231", { selector: ".ui-chip" });
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Người nhận *" }).value).toBe("Khách đặt hộ");
+    await waitFor(() => {
+      expect(savedBox().value).toBe("other");
+    });
   });
 });

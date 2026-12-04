@@ -23,7 +23,7 @@
   border-radius: 999px;
   background: var(--paper);
   color: var(--ink);
-  font: 600 14px/1 var(--font-body);
+  font: 500 14px/1 var(--font-body);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -43,7 +43,7 @@
 }
 .lbl.is-attn .n {
   color: var(--buy);
-  font-weight: 700;
+  font-weight: 600;
 }
 .lbl[aria-pressed="true"] .n {
   color: var(--paper);
@@ -54,12 +54,25 @@
   display: grid;
   gap: 2px;
   justify-items: start;
+  min-width: 0;
+  max-width: 220px;
+}
+/* Mã đơn rất dài cắt "…" một dòng (bộ kiểm check-ui: bảng rộng 2.450px); đọc đủ ở khung xem nhanh. */
+.o-code-top > button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .o-cus {
   display: grid;
   gap: 0;
   min-width: 0;
   max-width: 260px;
+}
+.o-care {
+  display: block;
+  max-width: 180px;
 }
 .tbl tr.o-row {
   cursor: pointer;
@@ -149,7 +162,6 @@
   display: grid;
   gap: var(--space-md);
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: 12px;
 }
 .kpi {
   border: 1px solid var(--rule);
@@ -160,7 +172,7 @@
 .kpi .v {
   font-size: 26px;
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--title);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
@@ -190,9 +202,6 @@
   padding: var(--space-md);
   display: grid;
   gap: var(--space-md);
-}
-.pair-c + .pair-c {
-  margin-top: var(--space-md);
 }
 .split {
   display: grid;
@@ -230,9 +239,14 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Điện thoại: nhãn trên, giá trị dưới (không chia hai cột làm giá trị dồn 3–4 dòng). */
 @media (max-width: 759px) {
   .kv {
-    grid-template-columns: 112px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .kv > dd + dt {
+    margin-top: var(--space-sm);
   }
 }
 .mini {
@@ -249,7 +263,7 @@
   gap: 8px;
 }
 .same {
-  background: var(--soft);
+  background: var(--surface-strong);
   border-radius: var(--r);
   padding: 0 4px;
 }
@@ -292,8 +306,516 @@ dialog.dlg.dlg-form {
   min-width: 0;
 }
 
-/* Nhãn "Hay hoàn" dưới tên khách (Task 594): chữ đậm màu mua hàng của mockup HV14. */
-.o-often {
-  color: var(--buy);
+/* Ảnh món nhỏ trong bảng dòng sản phẩm (cột trái 464px ở 1280): bảng vừa khung, không cuộn ngang. */
+.o-line .ui-thumb {
+  width: 40px;
+  height: 50px;
+  flex: none;
+}
+/* Cột tên (ux-0312 don-chi-tiet): chiếm phần còn lại của bảng (th rộng 100%); nội dung không đòi bề ngang (width 0 +
+   min-width 100%) nên tên dài cắt "…" một dòng thay vì đẩy bảng rộng ra. */
+.o-items td[data-ph="title"] .ui-dt-text {
+  max-width: none;
+  min-width: 200px;
+}
+.o-items .o-line {
+  width: 0;
+  min-width: 100%;
+  align-items: center;
+}
+.o-line-txt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.o-line-txt > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-line-nm {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-ph-only {
+  display: none;
+}
+@media (max-width: 759px) {
+  .o-items td[data-ph="title"] .ui-dt-text {
+    min-width: 0;
+  }
+  .o-items td[data-ph="title"] {
+    grid-column: 1 / -1;
+  }
+  .o-ph-only {
+    display: inline;
+  }
+  /* Thẻ điện thoại: tên món tối đa 2 dòng, mã SKU dài xuống dòng (không tràn mép phải). */
+  .o-line-nm {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .o-line-txt > .small {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .o-items td[data-ph="meta"] {
+    justify-self: start;
+    text-align: left;
+    color: var(--muted);
+  }
+}
+
+/* Đầu đơn: các nút cách 8px (DESIGN.md mục Nút); khối tiền canh phải dưới bảng; nút "Thêm ghi chú" canh phải. */
+.o-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.o-sum {
+  max-width: 420px;
+  margin-left: auto;
+}
+.o-end {
+  justify-content: flex-end;
+}
+/* Các bước một hàng, cuộn ngang khi hẹp (ux-0312: đường nối ngắn lại trên điện thoại). */
+.o-detail .ui-steps {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+@media (max-width: 759px) {
+  .o-detail .ui-step {
+    gap: var(--space-xs);
+  }
+  /* Bốn bước vừa 358px ở 390 (không cắt "4 Giao xong"): đường nối 8px. */
+  .o-detail .ui-step-ln {
+    width: 8px;
+    margin: 0 2px;
+  }
+}
+
+/* Tên khách + chip "Hay hoàn" cùng hàng (ux-0312 don.html): tên cắt "…", chip không cắt. */
+.o-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.o-name > .ellip {
+  flex: 0 1 auto;
+  /* Tên luôn còn ít nhất vài chữ cạnh chip "Hay hoàn" (không co về "Đ…"). */
+  min-width: 5em;
+}
+/* Cột khách đủ rộng cho tên + chip "Hay hoàn" (mockup: tên tới 280px); chip không bị cắt mép cột. */
+.o-list td:has(.o-name) .ui-dt-text {
+  max-width: none;
+}
+.o-list .o-cus:has(.o-name) {
+  min-width: 220px;
+}
+.o-name > .ui-chip {
+  flex: none;
+}
+
+/* Thanh lọc một hàng (ux-0312; danh sách đơn, yêu cầu về đơn): ô chọn đặt ở khe `extra` của FilterBar đưa lên đầu
+   hàng, ô tìm giãn, nút Lọc; nhãn ô chọn chỉ cho trình đọc màn hình. Điện thoại: ô tìm một hàng riêng. */
+.o-fb .ui-fb-row {
+  align-items: center;
+}
+.o-fb .ui-fb-extra {
+  order: -1;
+}
+.o-range {
+  width: 180px;
+}
+.o-range .ui-lbl {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* H1: hàng lọc nhanh theo nhãn của nhóm (ux-0312 .quick/.qchip), cuộn ngang trong hàng trên điện thoại. */
+.o-quick {
+  display: flex;
+  gap: var(--space-sm);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.o-qchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 32px;
+  padding: 0 var(--space-ms);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 13px/1 var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.o-qchip[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+.o-qchip[aria-pressed="true"] .ui-count:not(.ui-count-red) {
+  background: var(--paper);
+  color: var(--ink);
+}
+.o-qchip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 759px) {
+  .o-fb .ui-fb-search {
+    flex-basis: 100%;
+    order: -2;
+  }
+  .o-fb .ui-fb-extra {
+    flex: 1 1 0;
+  }
+  .o-range {
+    width: 100%;
+  }
+  /* Thẻ đơn: tên khách chữ thường như mockup (ô "meta" mặc định chữ nhỏ xám). */
+  /* Chip trạng thái luôn ở dòng đầu cạnh mã đơn (cột Trạng thái đứng sau cột Khách trong bảng). */
+  .o-list .ui-dt-cards td[data-ph="badge"] {
+    grid-row: 1;
+  }
+  .o-list .o-cus:has(.o-name) {
+    min-width: 0;
+  }
+  .o-list .ui-dt-cards td[data-ph="meta"] .o-cus {
+    text-align: left;
+    justify-items: start;
+  }
+  .o-list .ui-dt-cards td[data-ph="meta"] .o-name {
+    color: var(--ink);
+    font-size: 14px;
+  }
+}
+
+/* D1/D3: dòng bấm được */
+tbody tr:has(.o-code) {
+  cursor: pointer;
+}
+
+/* Sửa chống vỡ (Task 655, bộ kiểm check-ui): tên dài không dấu cách không đẩy cột; mã đơn cắt "…" từ đầu; ảnh món nhỏ. */
+.o-detail .cols > *,
+.o-detail .stack > *,
+.o-detail .row-between > *,
+.o-detail .tl li > div {
+  min-width: 0;
+}
+.o-detail .stack,
+.o-detail .side-c,
+.pair-c,
+.side-c {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pair-c,
+.side-c,
+.mini li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.o-detail .card,
+.o-detail .o-chips,
+.o-detail .tl {
+  overflow-wrap: anywhere;
+}
+.o-detail .sum-r > span {
+  min-width: 0;
+}
+.o-detail .sum-r > .money {
+  text-align: right;
+}
+.o-code-top > button {
+  display: block;
+  text-align: left;
+}
+.o-thumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.o-thumbs .ui-thumb {
+  width: 32px;
+  height: auto;
+  aspect-ratio: 4 / 5;
+}
+/* Bảng dòng sản phẩm giữ cách ngắt chữ của bảng (cuộn trong khung); mã giảm giá dài ngắt trong ô tiền; tiền ở khối đơn trùng không ngắt. */
+.o-detail .ui-dt-scroll {
+  overflow-wrap: normal;
+}
+.o-detail .sum-r > .money {
+  white-space: normal;
+  max-width: 70%;
+}
+.mini li > .money {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Dòng "Tạo … bởi …" của đầu đơn: tối đa 2 dòng rồi "…" (Task 661), tên người tạo đủ chữ ở dòng thời gian bên dưới. */
+.o-detail .o-sub {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-width: 0;
+}
+
+/* Nút, chip trong khối xếp dọc của chi tiết đơn giữ bề ngang theo chữ (Stack kéo giãn mọi con). */
+.o-detail .ui-stack > .ui-btn,
+.o-detail .ui-stack > .ui-chip {
+  justify-self: start;
+}
+/* Mã SKU dưới tên món giữ chữ thường kể cả ở tiêu đề thẻ điện thoại (tiêu đề thẻ in đậm cả ô). */
+.o-line-txt > .small {
+  font-weight: 400;
+}
+
+/* Danh sách đơn theo bản B đã chốt (docs/mockups/ux-0312/don-b.html): mã đơn đậm 600, không gạch chân, thẳng mép tiêu
+   đề cột, dòng nguồn bên dưới; nút ⋯ kiểu chữ không viền. */
+.o-code-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  max-width: 100%;
+}
+.o-list .o-code .o-code-btn {
+  min-height: 0;
+  padding: 0;
+  font-size: 14px;
   font-weight: 600;
+  text-decoration: none;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.o-list .o-code .o-code-btn:hover {
+  text-decoration: underline;
+}
+.o-code-top > .ui-chip {
+  flex: none;
+}
+/* Cột Đơn đủ rộng cho mã + chip "Nghi trùng" (chip không tràn sang cột Khách); dòng nguồn một dòng, cắt "…". */
+.o-list td:has(> .ui-dt-text > .o-code) > .ui-dt-text {
+  max-width: none;
+}
+.o-list .o-code {
+  max-width: 240px;
+}
+.o-list .o-src {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-sub-ph {
+  display: none;
+}
+.o-list .ui-dt-act .ui-btn-icon {
+  border-color: transparent;
+  background: transparent;
+}
+.o-list .ui-dt-act .ui-btn-icon:hover {
+  background: var(--surface);
+}
+
+/* Thẻ điện thoại đúng 3 hàng như `.ocard` của don-b.html: mã + chip / tên + nhãn / "SĐT · n món · giờ" + tiền. Ô mã và
+   ô khách "mở" ra (display: contents) để từng phần nằm đúng hàng của lưới thẻ. */
+@media (max-width: 759px) {
+  .o-list .ui-dt-cards td[data-ph="title"],
+  .o-list .ui-dt-cards td[data-ph="title"] > .ui-dt-text,
+  .o-list .ui-dt-cards td[data-ph="meta"],
+  .o-list .ui-dt-cards td[data-ph="meta"] > .ui-dt-text,
+  .o-list .ui-dt-cards .o-code,
+  .o-list .ui-dt-cards td[data-ph="meta"] .o-cus {
+    display: contents;
+  }
+  /* Hai cột: trái co giãn, phải vừa số tiền. Chip trạng thái ở hàng 1 nằm trong cột trái (sát phải), nên dòng "SĐT · n
+     món · giờ" ở hàng 3 không bị chip rộng ép cụt. */
+  .o-list .ui-dt-cards tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  /* Hàng 1: mã (+ chip "Nghi trùng" xuống dưới mã nếu có) / chip trạng thái / ⋯. Tên ở hàng 2 được cả bề ngang. */
+  .o-list .ui-dt-cards .o-code-top {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    align-self: start;
+    flex-wrap: wrap;
+    max-width: 45%;
+  }
+  .o-list .ui-dt-cards .o-code-btn {
+    max-width: 100%;
+    white-space: nowrap;
+  }
+  .o-list .ui-dt-cards .o-src,
+  .o-list .ui-dt-cards .o-sub-desk,
+  .o-list .ui-dt-cards .o-collect > .xs {
+    display: none;
+  }
+  .o-list .ui-dt-cards .o-name {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    color: var(--ink);
+    font-size: 14px;
+  }
+  /* Tên được ưu tiên chỗ (tối thiểu 60% hàng); nhãn nhỏ nằm sau tên. */
+  .o-list .ui-dt-cards .o-name > .ellip {
+    min-width: 60%;
+  }
+  .o-list .ui-dt-cards .o-name > .ui-chip {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .o-list .ui-dt-cards .o-sub-ph {
+    display: block;
+    grid-column: 1;
+    grid-row: 3;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .o-list .ui-dt-cards td[data-ph="badge"] {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: end;
+    align-self: start;
+    margin-right: 40px;
+  }
+  .o-list .ui-dt-cards td[data-ph="value"] {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .o-list .ui-dt-cards td.ui-dt-act {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: start;
+  }
+  .o-list .ui-dt-cards td[data-ph="badge"] .ui-chip {
+    white-space: nowrap;
+  }
+  /* ⋯ kiểu chữ, không viền, nhỏ ở góc (không chiếm cả hàng 44px). */
+  .o-list .ui-dt-cards td.ui-dt-act .ui-btn-icon {
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+/* Chi tiết đơn theo don-chi-tiet.html: bảng dòng sản phẩm không lồng khung trong thẻ; thẻ Thanh toán riêng, các dòng
+   cách 8px, rộng hết thẻ; thẻ Khách một hàng ba số nhỏ; chip "Nghi trùng" là liên kết nhưng không gạch chân. */
+.o-items .ui-dt-wrap {
+  border: 0;
+  border-radius: 0;
+}
+.o-pay.sum {
+  gap: var(--space-sm);
+}
+.o-pay .sum-r {
+  min-height: 0;
+  padding: 0;
+  align-items: baseline;
+}
+.o-pay .sum-r.is-total {
+  margin-top: var(--space-xs);
+  padding-top: var(--space-ms);
+}
+.o-pay-l {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-sm);
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.o-pay-l > .small {
+  color: var(--muted);
+}
+.o-detail .o-pay .sum-r > .money {
+  flex: none;
+  white-space: nowrap;
+  max-width: none;
+}
+.o-cus-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.o-mini {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+.o-mini > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-ms);
+  border-radius: var(--r-box);
+  background: var(--surface);
+}
+.o-mini b {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--title);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 759px) {
+  .o-mini b {
+    font-size: 16px;
+  }
+}
+.o-detail a.o-chip-link {
+  text-decoration: none;
+}
+.o-detail a.o-chip-link:hover {
+  text-decoration: underline;
+}
+
+/* Đơn trùng: "Hủy đơn này" là nút phụ cỡ thường, không giãn hết thẻ. */
+.side-c > .ui-btn {
+  justify-self: start;
+}
+/* Dòng "Tạo … bởi …" không để một chữ mồ côi ở dòng cuối ("Mẫu\n1"). */
+.o-detail .o-sub {
+  text-wrap: pretty;
 }

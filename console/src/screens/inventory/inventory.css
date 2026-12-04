@@ -1,54 +1,211 @@
-/* Lớp riêng của màn Tồn kho, chép từ mockup đã duyệt (docs/mockups/m1/kho-ton.html, khối <style>). Luật điện thoại
-   viết .tbl.stk vì styles.css (nạp sau) có .tbl tr, .tbl td cùng độ ưu tiên với .stk tr của mockup. */
-.v-cell {
-  display: grid;
-  gap: 2px;
+/* Màn Tồn kho (ux-0312, docs/mockups/ux-0312/ton-kho.html, chủ shop chốt 03/12): dòng bảng ~60px, ảnh + tên + mã cùng
+   hàng với các con số; chip tình trạng cột riêng; điện thoại mỗi mẫu một thẻ, "Có thể bán N" góc phải. */
+.bal-tiles .ui-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-md);
+  margin-bottom: 0;
+}
+/* Ô "Thiếu so với phần giữ" là việc cần chú ý (vàng), không phải lỗi (StatTile chưa có tông vàng: xem báo cáo). */
+.bal-tiles .ui-stat-alert {
+  background: var(--warn-soft);
+  border-color: transparent;
+}
+.bal-tiles .ui-stat-alert .ui-stat-l,
+.bal-tiles .ui-stat-alert .ui-stat-v,
+.bal-tiles .ui-stat-alert .xs {
+  color: var(--warn-text);
+}
+.bal-tiles .ui-stat-alert.ui-stat-on,
+.bal-tiles .ui-stat-alert:hover {
+  border-color: var(--warn);
+}
+/* contain: tên kho dài không đẩy rộng khung đầu trang (ô .ui-ph-head là lưới cột auto), chỉ cắt "…". */
+.bal-meta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-sm);
   min-width: 0;
+  max-width: 100%;
+}
+.bal-at {
+  flex: none;
+  white-space: nowrap;
+}
+.bal-how {
+  flex: none;
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.bal-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.bal-wh {
+  flex: 0 1 280px;
+  min-width: 200px;
+}
+.bal-find {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.bal-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.bal-phone,
+.bal-ph {
+  display: none;
+}
+/* Cột Mẫu rộng tới 420px như mockup (bề ngang chung của cột chữ chia đều cho cả cột chip nên quá hẹp). */
+.bal-table .ui-dt-text:has(> .bal-item) {
   max-width: 420px;
 }
-.v-cell .sku {
-  font-size: 13px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
+.bal-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-ms);
+  min-width: 0;
 }
-.v-cell .clamp2 {
-  color: var(--name);
-  font-weight: 600;
+.bal-indent {
+  padding-left: var(--space-xl);
 }
-.avail {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+.bal-item .ui-thumb {
+  width: 36px;
+  height: 44px;
+  aspect-ratio: auto;
+}
+/* Ô ảnh ở mọi dòng (mockup ton-kho): chưa có ảnh hay đang tải đều là ô be đậm cùng cỡ. */
+.bal-item .ui-thumb:not(.ui-thumb-broken) {
+  background: var(--surface-strong);
+}
+.bal-tog {
+  width: 32px;
+  min-width: 32px;
+  padding: 0;
+  flex: none;
+}
+.bal-chev {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s;
+}
+.bal-chev.is-open {
+  transform: rotate(90deg);
+}
+.bal-two {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.bal-name,
+.bal-ell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.bal-name {
+  font-weight: 500;
+  color: var(--title);
 }
 @media (max-width: 759px) {
-  .v-cell {
-    max-width: none;
+  .bal-tiles .ui-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-sm);
   }
-  .tbl.stk tr {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0 8px;
+  .bal-desk {
+    display: none;
   }
-  .tbl.stk td.lead,
-  .tbl.stk td.av {
+  .bal-phone {
+    display: inline-flex;
+  }
+  .bal-ph {
+    display: block;
+  }
+  .bal-find {
+    flex-basis: 100%;
+    order: -1;
+  }
+  .bal-wh {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+  .bal-indent {
+    padding-left: 0;
+  }
+  .bal-item {
+    gap: var(--space-ms);
+  }
+  /* Thẻ điện thoại như mockup: ảnh + tên, không nút mở mã (xem từng mã bằng "Theo mã" hay Quét mã). */
+  .bal-tog {
+    display: none;
+  }
+  /* Thẻ: hàng 1 ảnh + tên (tối đa 2 dòng) + mã + "Giữ · Lỗi" cả bề ngang; hàng 2 chip tình trạng bên trái, "Có thể bán
+     N" bên phải (chip không chiếm hàng tên). */
+  .bal-table .ui-dt-cards td[data-ph="title"] {
     grid-column: 1 / -1;
+    grid-row: 1;
+    font-weight: 400;
   }
-  .tbl.stk td[data-label]:not(.av) {
-    display: grid;
-    justify-items: start;
-    text-align: left;
-    gap: 0;
+  .bal-table .ui-dt-cards td[data-ph="badge"] {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    align-self: center;
   }
-  .tbl.stk td.av {
-    border-top: 1px solid var(--rule) !important;
-    margin-top: 4px;
-    padding-top: 8px;
+  .bal-table .ui-dt-cards td[data-ph="badge"]:empty {
+    display: none;
+  }
+  .bal-table .ui-dt-cards td[data-ph="value"] {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    align-self: center;
+    font-weight: 400;
+    white-space: nowrap;
+  }
+  .bal-table .bal-name {
+    display: -webkit-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .bal-table .bal-ell {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .bal-table .ui-dt-cards td[data-ph="value"]::before {
+    content: "Có thể bán ";
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .bal-table .ui-dt-cards td[data-ph="value"]:empty::before {
+    content: none;
   }
 }
 
 /* Màn Nhà cung cấp, chép từ mockup đã duyệt (docs/mockups/m1/kho-nha-cung-cap.html, khối <style>). */
 .s-name {
   color: var(--name);
-  font-weight: 600;
+  font-weight: 500;
   overflow-wrap: anywhere;
   max-width: 520px;
   display: block;
@@ -102,7 +259,7 @@
   border-bottom: 0;
 }
 .combo-opt.is-add {
-  font-weight: 700;
+  font-weight: 600;
   background: var(--surface);
 }
 .sup-name {
@@ -115,9 +272,20 @@
 }
 .stepper .input {
   width: 72px;
+  height: var(--field);
   text-align: center;
   font-variant-numeric: tabular-nums;
   padding: 8px 4px;
+}
+/* − ô số + cùng cao (40px laptop, 44px điện thoại). */
+.stepper .ibtn {
+  width: var(--field);
+  height: var(--field);
+}
+/* Ô "Thêm dòng" của phiếu là ô nhập chuẩn: nền giấy, viền --edge. */
+.combo .input.is-search {
+  background: var(--paper);
+  border-color: var(--edge);
 }
 .ltbl .c-q {
   width: 150px;
@@ -153,14 +321,80 @@
   }
 }
 
-/* Task 572: thanh chọn kho, tìm, cách xem, lọc của màn Tồn kho (thành phần ui/ xếp hàng ngang, xuống dòng khi hẹp). */
-.stk-bar {
+/* Ô chọn không nhãn trên (Task 641): chữ trong ô là nhãn ("Kho · Kho chính"); nhãn vẫn còn cho trình đọc màn hình. */
+.inv-nolbl .ui-lbl {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Phiếu kho (Task 641, ux-0312): hàng ô chọn không nhãn trên, nút Tạo phiếu nhập kèm "…"; thẻ điện thoại do DataTable. */
+.inv-filters {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: var(--space-sm);
 }
-.stk-bar > :first-child {
-  min-width: 160px;
+.inv-filters > * {
+  flex: 1 1 200px;
+  max-width: 280px;
+}
+.doc-new {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+@media (max-width: 759px) {
+  .inv-filters > * {
+    max-width: none;
+  }
+  /* Chip trạng thái luôn ở góc phải dòng đầu của thẻ (cột Trạng thái đứng sau các cột phụ). */
+  .doc-list .ui-dt-cards td[data-ph="badge"] {
+    grid-row: 1;
+  }
+  /* Mã phiếu không bị cắt: xuống dòng đủ (khung kẹp 2 dòng làm liên kết dài lộ ra dưới thẻ, đè chân bảng). */
+  .doc-list .ui-dt-cards td[data-ph="title"] .ui-dt-text {
+    display: block;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  .doc-list .ui-dt-cards td[data-ph="title"] a {
+    display: block;
+  }
+}
+
+/* Đầu phiếu (ux-0312): ô thông tin; tên kho, nhà cung cấp dài không dấu cách xuống dòng trong ô (wrap-any). */
+dl.grid-f.doc-info {
+  margin: 0;
+}
+dl.grid-f.doc-info > .field {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+dl.grid-f.doc-info dd {
+  margin: 0;
+}
+.doc-reason {
+  text-align: right;
+}
+/* Dòng hàng của phiếu: SKU nhỏ trên, tên mẫu · màu · size đậm dưới, lỗi của dòng cuối. */
+.doc-line {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.doc-line > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.doc-line-sku {
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.doc-line-name {
+  font-weight: 500;
+  color: var(--title);
 }

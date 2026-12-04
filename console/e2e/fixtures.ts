@@ -107,6 +107,17 @@ export const test = base.extend<{ apiGuard: string[]; api: FakeApi }>({
           grants: OWNER_GRANTS,
           ...me,
         };
+        // Số đếm menu mà khung gọi ở mọi màn: rỗng hợp lệ. Khai TRƯỚC route của spec nên spec cần số khác thì khai đè.
+        await page.route(/\/api\/v1\/shipments\/review(\?|$)/, (r) =>
+          json(r, 200, {
+            items: [],
+            counts: { carrierCancelled: 0, review: 0, stuck: 0, callbacksOpen: 0, callbacksOverdue: 0, inDoubt: 0 },
+          }),
+        );
+        await page.route(/\/api\/v1\/fulfillment-dispatch-reviews(\?|$)/, (r) =>
+          json(r, 200, { items: [], counts: { total: 0, customer: 0, order: 0, address: 0, stock: 0, changed: 0 } }),
+        );
+        await page.route(/\/api\/v1\/follow-ups(\?|$)/, (r) => json(r, 200, { items: [] }));
         await page.route("**/health/live", (r) => json(r, 200, { status: "ok" }));
         await page.route("**/api/v1/me", (r) => json(r, 200, body));
         // Luồng mở và im: không trả lời (watchdog của lớp realtime là 60 s, dài hơn mọi test).
@@ -114,6 +125,10 @@ export const test = base.extend<{ apiGuard: string[]; api: FakeApi }>({
       },
       async catalog() {
         await page.route(/\/api\/v1\/catalog\/products(\?|$)/, (r) => json(r, 200, { items: [] }));
+        await page.route(/\/api\/v1\/catalog\/products\/counts(\?|$)/, (r) =>
+          json(r, 200, { total: 0, draft: 0, active: 0, discontinued: 0, missingImage: 0 }),
+        );
+        await page.route("**/api/v1/catalog/deleted-products", (r) => json(r, 200, []));
         await page.route("**/api/v1/catalog/categories", (r) => json(r, 200, []));
         await page.route("**/api/v1/catalog/tags", (r) => json(r, 200, []));
         await page.route("**/api/v1/inventory/warehouses", (r) => json(r, 200, []));

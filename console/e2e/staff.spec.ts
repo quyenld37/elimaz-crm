@@ -195,6 +195,34 @@ async function noHorizontalScroll(page: import("@playwright/test").Page) {
 const rowOf = (page: import("@playwright/test").Page, name: string) =>
   page.getByRole("row").filter({ has: page.getByText(name, { exact: true }) });
 
+type Page = import("@playwright/test").Page;
+
+/** Bản B: mỗi vai trò là một khối (tên vai trò + dòng phụ phạm vi); phạm vi kho chỉ hiện mã rút gọn "Kho …" + 6 ký tự cuối. */
+const grantOf = (row: ReturnType<typeof rowOf>, role: string, scope: string) =>
+  row
+    .locator(".st-grant-item")
+    .filter({ has: row.page().getByText(role, { exact: true }) })
+    .filter({ hasText: scope });
+const KHO_SHORT = `Kho …${KHO_CHINH.slice(-6)}`;
+
+/** Thẻ lọc trạng thái (mở sẵn "Đang hoạt động"). */
+const tabOf = (page: Page, label: string) =>
+  page
+    .getByRole("radiogroup", { name: "Lọc nhân viên theo trạng thái" })
+    .getByRole("radio", { name: new RegExp(`^${label}`) });
+
+/** Bản B: "Khóa" nằm trong menu "…" của dòng (Thêm thao tác cho <tên>), mục "Khóa…". */
+async function openLock(page: Page, name: string) {
+  await rowOf(page, name)
+    .getByRole("button", { name: `Thêm thao tác cho ${name}` })
+    .click();
+  await page.getByRole("menuitem", { name: "Khóa…" }).click();
+}
+
+/** Nút "Thêm" của vùng vai trò (ở điện thoại thanh dưới cũng có nút "Thêm" mở menu). */
+const addGrant = (page: Page) =>
+  page.getByRole("region", { name: "Vai trò và phạm vi" }).getByRole("button", { name: "Thêm", exact: true });
+
 forEachViewport(() => {
   test("danh sách: chính mình không có nút sửa quyền hay khóa; người khác có; người bị khóa có Mở khóa", async ({
     page,
@@ -205,14 +233,19 @@ forEachViewport(() => {
     await expect(page.getByRole("heading", { name: "Nhân viên và quyền" })).toBeVisible();
     const me = rowOf(page, "Nguyễn Thị Lan");
     await expect(me.getByText("Bạn", { exact: true })).toBeVisible();
-    await expect(me.getByText("Không tự sửa quyền hay khóa chính mình")).toBeVisible();
+    // Task 663: câu này là chữ cho trình đọc màn hình (đã nói ở dòng mô tả đầu trang).
+    await expect(me.getByText("Không tự sửa quyền hay khóa chính mình")).toBeAttached();
     await expect(me.getByRole("button")).toHaveCount(0);
     await expect(me.getByRole("link")).toHaveCount(0);
     const minh = rowOf(page, "Lê Văn Minh");
-    await expect(minh.getByText(`Kho · Kho ${KHO_CHINH}`)).toBeVisible();
-    await expect(minh.getByText("Bán hàng · Toàn shop")).toBeVisible();
+    await expect(grantOf(minh, "Kho", KHO_SHORT)).toBeVisible();
+    await expect(grantOf(minh, "Bán hàng", "Toàn shop")).toBeVisible();
     await expect(minh.getByRole("link", { name: "Sửa quyền" })).toBeVisible();
-    await expect(minh.getByRole("button", { name: "Khóa" })).toBeVisible();
+    // Bản B: "Khóa" nằm trong menu "…" của dòng; người bị khóa nằm ở thẻ "Đã khóa" và có nút Mở khóa.
+    await minh.getByRole("button", { name: "Thêm thao tác cho Lê Văn Minh" }).click();
+    await expect(page.getByRole("menuitem", { name: "Khóa…" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await tabOf(page, "Đã khóa").click();
     const mai = rowOf(page, "Đỗ Thị Mai");
     await expect(mai.getByText("Đã khóa")).toBeVisible();
     await expect(mai.getByRole("button", { name: "Mở khóa" })).toBeVisible();
@@ -241,13 +274,13 @@ forEachViewport(() => {
     await expect(page.getByRole("heading", { name: "Quyền của Vũ Bảo Ngọc" })).toBeVisible();
     await page.getByRole("radio", { name: /^Kho/ }).check();
     await page.getByLabel("Phạm vi của vai trò Kho").selectOption({ label: `Kho ${KHO_CHINH}` });
-    await page.getByRole("button", { name: "Thêm", exact: true }).click();
+    await addGrant(page).click();
     await expect(page.getByRole("button", { name: "Gỡ vai trò Kho" })).toBeVisible();
     await noHorizontalScroll(page);
     await page.getByRole("button", { name: "Lưu quyền" }).click();
 
     await expect(page.getByRole("heading", { name: "Nhân viên và quyền" })).toBeVisible();
-    await expect(rowOf(page, "Vũ Bảo Ngọc").getByText(`Kho · Kho ${KHO_CHINH}`)).toBeVisible();
+    await expect(grantOf(rowOf(page, "Vũ Bảo Ngọc"), "Kho", KHO_SHORT)).toBeVisible();
     const put = fake.writes.find((w) => w.method === "PUT");
     expect(put?.body).toEqual({
       version: 1,
@@ -275,14 +308,14 @@ forEachViewport(() => {
     fake.failNext = { status: 403, code: "grant_exceeds_actor" };
     await page.getByRole("button", { name: "Gỡ vai trò Bán hàng" }).click();
     await page.getByRole("button", { name: "Lưu quyền" }).click();
-    await expect(page.getByText("Bạn không thể cấp quyền mà chính bạn không có.")).toBeVisible();
+    await expect(page.getByRole("alert").getByText("Bạn không thể cấp quyền mà chính bạn không có.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Quyền của Lê Văn Minh" })).toBeVisible();
   });
 
   test("khóa Chủ cuối cùng bị chặn → Phải còn ít nhất một Chủ đang hoạt động", async ({ page, api }) => {
     const fake = await staffApi(api, LAN, OWNER);
     await page.goto("/nhan-vien");
-    await rowOf(page, "Trần Văn Hùng").getByRole("button", { name: "Khóa" }).click();
+    await openLock(page, "Trần Văn Hùng");
     const dlg = page.getByRole("dialog", { name: "Khóa Trần Văn Hùng?" });
     await expect(dlg.getByText("không dùng được CRM từ thao tác kế tiếp")).toBeVisible();
     fake.failNext = { status: 409, code: "last_owner" };
@@ -295,10 +328,15 @@ forEachViewport(() => {
   test("khóa rồi mở khóa: trạng thái đổi theo câu trả lời của máy chủ", async ({ page, api }) => {
     const fake = await staffApi(api, LAN, OWNER);
     await page.goto("/nhan-vien");
-    await rowOf(page, "Phạm Thu Hà").getByRole("button", { name: "Khóa" }).click();
+    await openLock(page, "Phạm Thu Hà");
     await page.getByRole("dialog", { name: "Khóa Phạm Thu Hà?" }).getByRole("button", { name: "Khóa" }).click();
+    // Bản B: danh sách lọc theo thẻ; người vừa khóa chuyển sang thẻ "Đã khóa".
+    await expect(rowOf(page, "Phạm Thu Hà")).toHaveCount(0);
+    await tabOf(page, "Đã khóa").click();
     await expect(rowOf(page, "Phạm Thu Hà").getByText("Đã khóa")).toBeVisible();
     await rowOf(page, "Đỗ Thị Mai").getByRole("button", { name: "Mở khóa" }).click();
+    await expect(rowOf(page, "Đỗ Thị Mai")).toHaveCount(0);
+    await tabOf(page, "Đang hoạt động").click();
     await expect(rowOf(page, "Đỗ Thị Mai").getByText("Đang hoạt động")).toBeVisible();
     expect(fake.writes.map((w) => `${w.method} ${w.path}`)).toEqual([
       `POST /api/v1/identity/users/${HA}/lock`,
@@ -314,14 +352,11 @@ forEachViewport(() => {
     await page.goto(`/nhan-vien/${MINH}/quyen`);
     await page.getByRole("radio", { name: /^Quản lý/ }).check();
     await page.getByLabel("Phạm vi của vai trò Quản lý").selectOption({ label: `Kho ${KHO_CHINH}` });
-    await page.getByRole("button", { name: "Thêm", exact: true }).click();
+    await addGrant(page).click();
     await page.getByRole("button", { name: "Lưu quyền" }).click();
     const minh = rowOf(page, "Lê Văn Minh");
-    await expect(
-      minh.getByText(
-        `Quản lý · Kho ${KHO_CHINH}: quyền quản trị chỉ hiệu lực khi gán toàn shop, các quyền đó đang không dùng được`,
-      ),
-    ).toBeVisible();
+    // Task 663: trên danh sách là chip ngắn; câu đầy đủ ở trang Sửa quyền (kiểm bên dưới).
+    await expect(minh.getByText("Có quyền chưa dùng được")).toBeVisible();
     await noHorizontalScroll(page);
     // Trang sửa quyền cũng hiện cảnh báo ngay dưới dòng vai trò đó.
     await minh.getByRole("link", { name: "Sửa quyền" }).click();

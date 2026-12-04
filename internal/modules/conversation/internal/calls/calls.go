@@ -303,13 +303,17 @@ type CustomerConversation struct {
 	UnreadCount            int32
 	LastMessageAt          time.Time
 	LastSnippet            string
-	PostID                 *uuid.UUID
-	PostSnippet            string
-	PostPostedAt           *time.Time
-	PostPermalink          string
-	PostImageFileID        *uuid.UUID
-	HasOpenDraft, NewLead  bool
-	Version                int32
+	// LastDirection là hướng tin cuối ("in" khách, "out" shop; rỗng: chưa có tin) và LastSendFailed: tin cuối của
+	// shop gửi lỗi (failed, expired); chỉ danh sách hội thoại điền (Task 651), danh sách theo khách để trống.
+	LastDirection         string
+	LastSendFailed        bool
+	PostID                *uuid.UUID
+	PostSnippet           string
+	PostPostedAt          *time.Time
+	PostPermalink         string
+	PostImageFileID       *uuid.UUID
+	HasOpenDraft, NewLead bool
+	Version               int32
 }
 
 // Conversations trả một trang hội thoại của cả nhóm khách customerID (mọi hồ sơ cùng root_id) trên các Page u có

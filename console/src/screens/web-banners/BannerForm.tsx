@@ -417,7 +417,7 @@ export function BannerForm(p: BannerFormProps) {
     p.onChange({ ...b, ...x });
   };
   return (
-    <fieldset className="card stack wbn-form" disabled={p.disabled} aria-label={`Sửa banner ${String(p.n)}`}>
+    <fieldset className="card wbn-card wbn-form" disabled={p.disabled} aria-label={`Sửa banner ${String(p.n)}`}>
       <div className="row-between">
         <h2>
           Banner {p.n} · {KIND_TEXT[b.kind]}
@@ -426,7 +426,7 @@ export function BannerForm(p: BannerFormProps) {
           <Button variant="text" onClick={p.onClone} disabled={p.disabled || p.full}>
             Nhân bản
           </Button>
-          <Button variant="danger" onClick={p.onRemove} disabled={p.disabled}>
+          <Button variant="danger-line" onClick={p.onRemove} disabled={p.disabled}>
             Xóa
           </Button>
         </div>

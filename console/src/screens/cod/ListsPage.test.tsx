@@ -143,8 +143,8 @@ describe("Chưa chuyển tiền", () => {
     if (row === null) throw new Error("không có dòng");
     expect(within(row).getByText("Viettel Post · 1234567812345")).toBeTruthy();
     expect(row.textContent).toContain("03/11 · 19 ngày");
-    // Dưới 30 ngày: "Chưa chuyển tiền"; từ 30 ngày: "Chậm chuyển tiền".
-    expect(within(row).getByText("Chưa chuyển tiền")).toBeTruthy();
+    // Dưới 30 ngày: không chip (chính là tên màn); từ 30 ngày: chip đỏ "Chậm chuyển tiền".
+    expect(within(row).queryByText("Chưa chuyển tiền")).toBeNull();
     const late = (await screen.findByText("DH0000999")).closest("tr");
     if (late === null) throw new Error("không có dòng chậm");
     expect(within(late).getByText("Chậm chuyển tiền").className).toContain("ui-chip-danger");

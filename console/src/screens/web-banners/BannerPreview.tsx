@@ -3,6 +3,7 @@
 // nền, số sản phẩm ghim, ảnh đã xử lý. Sản phẩm và giá thật do website tự lấy (Task 464), không vẽ ở đây.
 import { useState } from "react";
 import type { HomeBanner, HomeBannerList, HomeBannerStatus, HomeBannerTheme } from "../../api";
+import { Segmented } from "../../ui";
 import { FRAME, HIDDEN_TEXT, KIND_TEXT, type Slot } from "./bannerRules";
 
 /** Màu tự động như website: đỏ cho giảm giá, đen cho xu hướng, sáng cho loại khác. */
@@ -85,11 +86,14 @@ function Frame({
 
 export function BannerPreview({
   banners,
+  first = 1,
   statuses,
   url,
   error,
 }: {
   banners: readonly HomeBanner[];
+  /** Số thứ tự (trong danh sách) của banner đầu tiên được xem trước; màn chỉ xem trước banner đang chọn. */
+  first?: number;
   statuses: ReadonlyMap<string, HomeBannerStatus>;
   url: ImageUrl;
   /** Câu lỗi của lần xem trước cuối (luật sai: 422), null khi không có. */
@@ -100,34 +104,23 @@ export function BannerPreview({
     <section className="card stack" aria-label="Xem trước">
       <div className="row-between">
         <h2>Xem trước</h2>
-        <div className="row" role="group" aria-label="Thiết bị">
-          <button
-            type="button"
-            className="toggle"
-            aria-pressed={device === "desktop"}
-            onClick={() => {
-              setDevice("desktop");
-            }}
-          >
-            Máy tính
-          </button>
-          <button
-            type="button"
-            className="toggle"
-            aria-pressed={device === "mobile"}
-            onClick={() => {
-              setDevice("mobile");
-            }}
-          >
-            Điện thoại
-          </button>
-        </div>
+        <Segmented
+          label="Thiết bị"
+          value={device}
+          onChange={(v) => {
+            setDevice(v === "mobile" ? "mobile" : "desktop");
+          }}
+          options={[
+            { value: "desktop", label: "Máy tính" },
+            { value: "mobile", label: "Điện thoại" },
+          ]}
+        />
       </div>
       <p className="hint">Tự làm mới 0,35 giây sau khi ngừng sửa. Sản phẩm và giá thật do website lấy khi hiện.</p>
       {error !== null && <div className="box box-err">Chưa xem trước được: {error}</div>}
       {banners.length === 0 && <p className="small muted">Chưa có banner để xem trước.</p>}
       {banners.map((b, i) => (
-        <Frame key={b.id} b={b} n={i + 1} device={device} status={statuses.get(b.id)} url={url} />
+        <Frame key={b.id} b={b} n={first + i} device={device} status={statuses.get(b.id)} url={url} />
       ))}
     </section>
   );

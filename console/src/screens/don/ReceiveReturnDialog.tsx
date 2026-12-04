@@ -5,10 +5,11 @@
 import { useState, type ReactNode } from "react";
 import type { OrderItem, ReceiveReturnRequest, Return } from "../../api";
 import { formatMoney } from "../products/productRules";
-import { Button, Dialog, Notice, StatusChip } from "../../ui";
+import { Button, Dialog, IconButton, Notice, Stack, StatusChip } from "../../ui";
 import {
   EMPTY_SPLIT,
   QTY_KEYS,
+  parseQty,
   QTY_TEXT,
   checkReceive,
   fromCarrier,
@@ -30,55 +31,95 @@ export interface ReceiveReturnProps {
 function useReceiveForm({ ret, items }: Pick<ReceiveReturnProps, "ret" | "items">) {
   const [splits, setSplits] = useState<ReadonlyMap<string, Split>>(new Map());
   const item = (id: string) => items.find((i) => i.id === id);
-  const skuOf = (id: string) => item(id)?.sku ?? "";
+  // Dòng thiếu mã thì hiện tên; thiếu cả hai thì "Mã chưa có tên" (không để dòng trống hay mục rỗng trong câu báo).
+  const skuOf = (id: string) => {
+    const it = item(id);
+    const sku = it?.sku.trim() ?? "";
+    return sku !== "" ? sku : (it?.name.trim() ?? "") !== "" ? (it?.name ?? "") : "Mã chưa có tên";
+  };
   const check = checkReceive(ret, splits, skuOf);
+  // Chỉ báo "còn thiếu / chưa khớp" sau khi nhân viên đã chạm vào số (mở ra chưa báo lỗi).
+  const [touched, setTouched] = useState(false);
   const set = (id: string, k: QtyKey, v: string) => {
+    setTouched(true);
     setSplits((m) => new Map(m).set(id, { ...(m.get(id) ?? EMPTY_SPLIT), [k]: v }));
+  };
+  // G10: nút − / + đổi một đơn vị (không xuống dưới 0); "Tất cả tốt" điền Tốt = số trên phiếu, Hỏng và Thiếu = 0.
+  const step = (id: string, k: QtyKey, d: number) => {
+    set(id, k, String(Math.max(0, (parseQty((splits.get(id) ?? EMPTY_SPLIT)[k]) ?? 0) + d)));
+  };
+  const allGood = () => {
+    setTouched(true);
+    setSplits(
+      new Map(ret.items.map((it) => [it.orderItemId, { sellable: String(it.qty), damaged: "0", missing: "0" }])),
+    );
   };
   const sent = fromCarrier(ret) ? "Gửi đi" : "Khách trả";
   const body = (
-    <>
+    <Stack gap="sm">
+      <Button size="sm" onClick={allGood}>
+        Tất cả tốt
+      </Button>
       {ret.items.map((it) => {
         const sp = splits.get(it.orderItemId) ?? EMPTY_SPLIT;
         const sku = skuOf(it.orderItemId);
         return (
-          <div key={it.id} className={check.badLines.has(it.orderItemId) ? "rline is-err" : "rline"}>
+          <div key={it.id} className={touched && check.badLines.has(it.orderItemId) ? "rline is-err" : "rline"}>
             <div className="sp">
               <span className="code">{sku}</span>
-              <span className="nm clamp2">{item(it.orderItemId)?.name ?? ""}</span>
+              {sku !== item(it.orderItemId)?.name && (
+                <span className="nm clamp2">{item(it.orderItemId)?.name ?? ""}</span>
+              )}
               <span className="xs">{`${sent} ${String(it.qty)}`}</span>
             </div>
             <div className="q3">
               {QTY_KEYS.map((k) => (
-                <label key={k} className="field">
+                <div key={k} className="field">
                   <span>{QTY_TEXT[k]}</span>
-                  <input
-                    className="input"
-                    inputMode="numeric"
-                    aria-label={`${QTY_TEXT[k]} ${sku}`}
-                    value={sp[k]}
-                    onChange={(e) => {
-                      set(it.orderItemId, k, e.target.value);
-                    }}
-                  />
-                </label>
+                  <span className="q3-step">
+                    <IconButton
+                      size="sm"
+                      label={`Giảm ${QTY_TEXT[k]} ${sku}`}
+                      icon="−"
+                      onClick={() => {
+                        step(it.orderItemId, k, -1);
+                      }}
+                    />
+                    <input
+                      className="input"
+                      inputMode="numeric"
+                      aria-label={`${QTY_TEXT[k]} ${sku}`}
+                      placeholder="0"
+                      value={sp[k]}
+                      onChange={(e) => {
+                        set(it.orderItemId, k, e.target.value);
+                      }}
+                    />
+                    <IconButton
+                      size="sm"
+                      label={`Tăng ${QTY_TEXT[k]} ${sku}`}
+                      icon="+"
+                      onClick={() => {
+                        step(it.orderItemId, k, 1);
+                      }}
+                    />
+                  </span>
+                </div>
               ))}
             </div>
           </div>
         );
       })}
-      {check.message !== null ? (
-        <p className="field-err" style={{ marginTop: 8 }}>
-          {check.message}
-        </p>
+      {touched && check.message !== null ? (
+        <p className="field-err">{check.message}</p>
       ) : (
-        <ul className="fx small" style={{ marginTop: 8 }} aria-label="Nhận xong">
+        <ul className="fx small" aria-label="Nhận xong">
           {receiveEffects(ret, check.totals).map((t) => (
             <li key={t}>{t}</li>
           ))}
         </ul>
       )}
-    </>
+    </Stack>
   );
   return { body, ok: check.ok, lines: () => receiveLines(ret, splits) };
 }

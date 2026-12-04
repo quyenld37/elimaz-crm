@@ -70,7 +70,8 @@ ON CONFLICT (tenant_id, message_id) DO NOTHING;
 -- name: ListSessionComments :many
 -- Comment live của khách dưới bài của phiên (khớp mã bài, mã live hay mã video như MatchLiveComment), theo (sent_at, id)
 -- tăng dần sau mốc after; lọc có SĐT (mẫu thô, Go lọc lại chính xác) và chưa chốt. Kèm khách, ghi nhận, tin riêng mới
--- nhất của comment, khách có nháp của phiên.
+-- nhất của comment, khách có nháp của phiên. @search (đã thoát %, _, \ ở bên gọi; rỗng: không lọc, Task 637): tên khách
+-- hay chữ trong comment, không phân biệt hoa thường.
 SELECT m.id, m.conversation_id, m.external_id, coalesce(m.body, '')::text AS body, m.is_hidden, m.sent_at,
        c.customer_id, coalesce(cu.full_name, '')::text AS customer_name,
        cl.order_id AS claim_order_id, cl.claimed_by AS claim_by, coalesce(u.display_name, '')::text AS claim_by_name,
@@ -104,5 +105,6 @@ WHERE m.channel_account_id = @channel_account_id
   AND (m.sent_at, m.id) > (@after_at::timestamptz, @after_id::uuid)
   AND (NOT @phone_only::boolean OR m.body ~ '[0-9]')
   AND (NOT @unhandled_only::boolean OR cl.message_id IS NULL)
+  AND (@search::text = '' OR m.body ILIKE '%' || @search::text || '%' OR cu.full_name ILIKE '%' || @search::text || '%')
 ORDER BY m.sent_at, m.id
 LIMIT @lim::int;

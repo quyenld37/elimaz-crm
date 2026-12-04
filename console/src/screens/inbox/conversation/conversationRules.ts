@@ -3,6 +3,7 @@
 // lỗi gửi (bảng chép từ send.FailReasonText của máy chủ, Task 156/157: API trả mã, màn hình đổi sang câu). Không gọi
 // API, không đụng DOM.
 import type { ChatMessage, ConversationDetail, Grant, SendDenyReason } from "../../../api";
+import { VN_TIME_ZONE } from "../../../app/time";
 
 /** Có quyền perm ở phạm vi cả shop hoặc đúng Page pageId (máy chủ vẫn kiểm; thiếu → 404/403). */
 export function canOnPage(grants: readonly Grant[], perm: string, pageId: string): boolean {
@@ -59,8 +60,8 @@ export function composerPolicy(d: ConversationDetail, canReply: boolean, nowMs: 
   if (d.page.sendMode === "read_only" || p.reason === "read_only")
     return {
       locked: true,
-      title: `${d.page.name} đang ở chế độ chỉ xem:`,
-      more: "CRM nhận tin nhưng không gửi gì ra Facebook (chạy thử). Trả lời khách bằng công cụ đang dùng. Quản trị bật gửi ở Kênh kết nối.",
+      title: "Chỉ xem:",
+      more: "trả lời khách bằng công cụ đang dùng.",
       box: "box-info",
     };
   if (!p.allowed) {
@@ -212,4 +213,51 @@ const HIDDEN_REASON_TEXT: Readonly<Record<NonNullable<ChatMessage["hiddenReason"
 /** "tự ẩn vì có SĐT; " theo lý do ẩn; không có lý do → "". */
 export function hiddenNote(reason: ChatMessage["hiddenReason"]): string {
   return reason === undefined ? "" : `${HIDDEN_REASON_TEXT[reason]}; `;
+}
+
+const dayKey = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: VN_TIME_ZONE }).format(ms);
+
+/** Nhãn dải ngày giữa dòng tin: "Hôm nay", "Hôm qua", "20/11", năm khác "20/11/2025" (giờ Việt Nam). */
+export function dayLabel(iso: string, nowMs: number): string {
+  const ms = Date.parse(iso);
+  const key = dayKey(ms);
+  if (key === dayKey(nowMs)) return "Hôm nay";
+  if (key === dayKey(nowMs - 86_400_000)) return "Hôm qua";
+  const [y, m, d] = key.split("-");
+  const sameYear = y === dayKey(nowMs).slice(0, 4);
+  return `${d ?? ""}/${m ?? ""}${sameYear ? "" : `/${y ?? ""}`}`;
+}
+
+/** Tin đã xếp chỗ: dải ngày trước nó (nếu là tin đầu của ngày), có liền với tin trước, có phải tin cuối nhóm. */
+export interface PlacedMessage {
+  m: ChatMessage;
+  day: string | null;
+  cont: boolean;
+  last: boolean;
+}
+
+/** Khóa nhóm: tin liền nhau cùng khóa (cùng người, cùng ngày) gom lại; tin hệ thống, comment, ghi chú không gom. */
+function groupKey(m: ChatMessage): string | null {
+  if (m.kind === "system" || m.kind === "comment" || m.kind === "note" || m.origin === "history") return null;
+  if (m.direction === "in") return "in";
+  return m.origin === "automation" ? "out:auto" : `out:${m.senderName ?? m.sender?.name ?? ""}`;
+}
+
+/** Dải ngày và gom tin liền nhau (mockup hop-chat.html): giờ và trạng thái gửi chỉ ghi dưới tin cuối của nhóm. */
+export function placeMessages(items: readonly ChatMessage[], nowMs: number): PlacedMessage[] {
+  const out: PlacedMessage[] = [];
+  let prevDay = "";
+  items.forEach((m, i) => {
+    const key = dayKey(Date.parse(m.sentAt));
+    const day = key === prevDay ? null : dayLabel(m.sentAt, nowMs);
+    prevDay = key;
+    const g = groupKey(m);
+    const prev = items[i - 1];
+    const next = items[i + 1];
+    const same = (o: ChatMessage | undefined) =>
+      o !== undefined && g !== null && groupKey(o) === g && dayKey(Date.parse(o.sentAt)) === key;
+    const failed = m.sendStatus !== undefined && m.sendStatus !== "sent" && m.sendStatus !== "queued";
+    out.push({ m, day, cont: day === null && same(prev), last: !same(next) || failed });
+  });
+  return out;
 }

@@ -17,13 +17,13 @@ import {
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { ActionBar, Button, Checkbox, Dialog, IconButton, Notice, Select, TextField } from "../../ui";
-import { CUSTOMER_TOPIC, headers, reloadCustomers, useTags } from "./customerData";
+import { ActionBar, Button, Checkbox, Dialog, IconButton, Notice, Select, StatusChip, TextField } from "../../ui";
+import { CUSTOMER_TOPIC, headers, reloadCustomers, useCustomerCounts, useTags } from "./customerData";
 import {
   OP_TEXT,
   TAG_COLORS,
   TAG_FIELDS,
-  tagChip,
+  tagTone,
   toDisplayValue,
   toServerValue,
   valueHint,
@@ -78,13 +78,12 @@ function TagForm({ tag, onDone }: { tag: CustomerTag | null; onDone: () => void 
     onDone();
   };
   return (
-    <div className="card">
-      <h2>{tag === null ? "Tạo nhãn" : `Đổi tên, màu: ${tag.name}`}</h2>
-      <div className="row" style={{ marginTop: 8 }}>
-        <div style={{ flex: "1 1 180px" }}>
+    <div className="stack-sm">
+      <div className="k-frow">
+        <div className="k-f-grow">
           <TextField label="Tên nhãn" maxLength={MAX_TAG_NAME} value={name} onChange={setName} />
         </div>
-        <div style={{ flex: "0 1 160px" }}>
+        <div className="k-f-md">
           <Select
             label="Màu"
             value={color}
@@ -92,7 +91,9 @@ function TagForm({ tag, onDone }: { tag: CustomerTag | null; onDone: () => void 
             onChange={setColor}
           />
         </div>
-        <span className={tagChip(color)}>{name.trim() === "" ? "Nhãn" : name.trim()}</span>
+        <span className="k-f-at">
+          <StatusChip tone={tagTone(color)}>{name.trim() === "" ? "Nhãn" : name.trim()}</StatusChip>
+        </span>
       </div>
       {message !== null && <Notice tone="err">{message}</Notice>}
       <ActionBar>
@@ -165,20 +166,19 @@ export function TagRuleEditor({ tag, rule, onDone }: TagRuleEditorProps) {
   const conflict = put.error instanceof ApiError && put.error.code === "version_conflict";
 
   return (
-    <div className="card">
+    <div className="stack-sm">
       <div className="row-between">
-        <h2>{`Quy tắc: ${tag.name}`}</h2>
         <Checkbox label="Đang bật" checked={enabled} onChange={setEnabled} />
       </div>
       <p className="small muted">
         Khách đạt <b>mọi</b> điều kiện thì tự gắn; không còn đạt thì tự gỡ. Tính lại khi đơn của khách đổi và mỗi đêm.
       </p>
-      <div className="stack-sm" style={{ marginTop: 12 }}>
+      <div className="stack-sm">
         {rows.map((r, i) => {
           const n = String(i + 1);
           return (
-            <div className="row" key={r.key}>
-              <div style={{ flex: "1 1 180px" }}>
+            <div className="k-frow" key={r.key}>
+              <div className="k-f-grow">
                 <Select
                   label={`Chỉ số ${n}`}
                   value={r.field}
@@ -188,7 +188,7 @@ export function TagRuleEditor({ tag, rule, onDone }: TagRuleEditorProps) {
                   }}
                 />
               </div>
-              <div style={{ flex: "0 1 120px" }}>
+              <div className="k-f-xs">
                 <Select
                   label={`Phép so ${n}`}
                   value={r.op}
@@ -201,7 +201,7 @@ export function TagRuleEditor({ tag, rule, onDone }: TagRuleEditorProps) {
                   }}
                 />
               </div>
-              <div style={{ flex: "0 1 140px" }}>
+              <div className="k-f-sm">
                 <TextField
                   label={`Giá trị ${n}`}
                   value={r.value}
@@ -272,9 +272,11 @@ export function TagRuleEditor({ tag, rule, onDone }: TagRuleEditorProps) {
 
 type Editing = { kind: "tag"; tag: CustomerTag | null } | { kind: "rule"; tag: CustomerTag } | null;
 
-/** Hộp quản lý nhãn khách mở từ nút "Nhãn" của danh sách khách. */
+/** Hộp quản lý nhãn khách mở từ menu "Công cụ" của danh sách khách. Đổi tên, màu hay quy tắc thì thay nội dung hộp
+ * (K11), có "‹ Nhãn" quay lại danh sách. Xóa nhãn: máy chủ chưa có. */
 export function TagsDialog({ onClose }: { onClose: () => void }) {
   const tags = useTags();
+  const counts = useCustomerCounts();
   const items = tags.data?.items ?? [];
   const rules = useQueries({
     queries: items.map((t) => ({ queryKey: ruleKey(t.id), queryFn: () => readRule(t.id) })),
@@ -284,74 +286,98 @@ export function TagsDialog({ onClose }: { onClose: () => void }) {
     setEditing(null);
   };
   const ruleOf = (i: number) => rules[i]?.data;
+  const countOf = (id: string) => counts.data?.tags.find((x) => x.tagId === id)?.count;
+  const title =
+    editing === null
+      ? "Nhãn khách"
+      : editing.kind === "rule"
+        ? `Quy tắc: ${editing.tag.name}`
+        : editing.tag === null
+          ? "Tạo nhãn"
+          : `Đổi tên, màu: ${editing.tag.name}`;
 
   return (
     <Dialog
       open
-      title="Nhãn khách"
+      title={title}
       onClose={onClose}
       footer={
-        <Button variant="primary" onClick={onClose}>
-          Xong
-        </Button>
+        editing === null ? (
+          <Button variant="primary" onClick={onClose}>
+            Xong
+          </Button>
+        ) : undefined
       }
     >
       <div className="stack">
-        <div className="row-between">
-          <p className="small muted">{`${String(items.length)} nhãn`}</p>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setEditing({ kind: "tag", tag: null });
-            }}
-          >
-            + Tạo nhãn
-          </Button>
-        </div>
-        {tags.isError && <Notice tone="err">{`Chưa đọc được danh sách nhãn. ${errorMessage(tags.error)}`}</Notice>}
-        {editing?.kind === "tag" && <TagForm key={editing.tag?.id ?? "new"} tag={editing.tag} onDone={done} />}
-        {items.length > 0 && (
-          <div className="olist">
-            {items.map((t, i) => {
-              const rule = ruleOf(i);
-              return (
-                <div className="oitem" key={t.id}>
-                  <span className="grow">
-                    <span className={tagChip(t.color)}>{t.name}</span>{" "}
-                    {rules[i]?.isError === true && <span className="small err-text">chưa đọc được quy tắc</span>}
-                    {rule !== undefined && (
-                      <span className="small muted">
-                        {rule === null ? "gắn tay" : rule.enabled ? "theo quy tắc" : "quy tắc đang tắt"}
-                      </span>
-                    )}
-                  </span>
-                  <Button
-                    variant="text"
-                    onClick={() => {
-                      setEditing({ kind: "tag", tag: t });
-                    }}
-                  >
-                    Đổi tên, màu
-                  </Button>
-                  {rule !== undefined && (
-                    <Button
-                      variant={rule === null ? "text" : "secondary"}
-                      onClick={() => {
-                        setEditing({ kind: "rule", tag: t });
-                      }}
-                    >
-                      {rule === null ? "Thêm quy tắc" : "Sửa quy tắc"}
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
+        {editing !== null && (
+          <div>
+            <Button variant="text" size="sm" onClick={done}>
+              ‹ Nhãn
+            </Button>
           </div>
         )}
-        <p className="hint">
-          Nhãn có quy tắc vẫn gắn tay được; dòng gắn tay và dòng do quy tắc gắn tách nhau, quy tắc không gỡ nhãn gắn
-          tay.
-        </p>
+        {editing === null && (
+          <>
+            <div className="row-between">
+              <p className="small muted">{`${String(items.length)} nhãn`}</p>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setEditing({ kind: "tag", tag: null });
+                }}
+              >
+                + Tạo nhãn
+              </Button>
+            </div>
+            {tags.isError && <Notice tone="err">{`Chưa đọc được danh sách nhãn. ${errorMessage(tags.error)}`}</Notice>}
+            {items.length > 0 && (
+              <div className="olist">
+                {items.map((t, i) => {
+                  const rule = ruleOf(i);
+                  const n = countOf(t.id);
+                  return (
+                    <div className="oitem" key={t.id}>
+                      <span className="grow">
+                        <StatusChip tone={tagTone(t.color)}>{t.name}</StatusChip>{" "}
+                        {rules[i]?.isError === true && <span className="small err-text">chưa đọc được quy tắc</span>}
+                        {rule !== undefined && (
+                          <span className="small muted">
+                            {rule === null ? "gắn tay" : rule.enabled ? "theo quy tắc" : "quy tắc đang tắt"}
+                          </span>
+                        )}
+                        {n !== undefined && <span className="small muted">{` · ${String(n)} khách`}</span>}
+                      </span>
+                      <Button
+                        variant="text"
+                        onClick={() => {
+                          setEditing({ kind: "tag", tag: t });
+                        }}
+                      >
+                        Đổi tên
+                      </Button>
+                      {rule !== undefined && (
+                        <Button
+                          variant={rule === null ? "text" : "secondary"}
+                          onClick={() => {
+                            setEditing({ kind: "rule", tag: t });
+                          }}
+                        >
+                          Quy tắc
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <p className="hint">
+              Nhãn có quy tắc vẫn gắn tay được; dòng gắn tay và dòng do quy tắc gắn tách nhau, quy tắc không gỡ nhãn gắn
+              tay.
+            </p>
+          </>
+        )}
+        {editing?.kind === "tag" && <TagForm key={editing.tag?.id ?? "new"} tag={editing.tag} onDone={done} />}
         {editing?.kind === "rule" && (
           <TagRuleEditor
             key={editing.tag.id}

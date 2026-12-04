@@ -1,4 +1,4 @@
-// Dải "ai đang xem" ngay dưới đầu hội thoại (Task 175; mockup hoi-thoai.html trạng thái A, B; CH10; HV23). Đọc
+// "Ai đang xem" ngay trong đầu hội thoại (gộp vào dòng phụ, ux-0312 C-e) (Task 175; mockup hoi-thoai.html trạng thái A, B; CH10; HV23). Đọc
 // getPresence; báo hiệu conversation.presence của đúng hội thoại tải lại; thêm tự tải mỗi 15 giây vì máy chủ không báo
 // khi một người hết hạn (30 giây không có nhịp tim). Không hiện chính mình.
 import { useQuery } from "@tanstack/react-query";
@@ -14,6 +14,8 @@ const VERB: Readonly<Record<PresenceState, string>> = {
 };
 
 const POLL_MS = 15_000;
+/** Gộp vào dòng phụ của đầu hội thoại: chỉ người đầu, còn lại "+N" (đủ tên ở title). */
+const SHOWN = 1;
 
 export function PresenceBar({ conversationId, meId }: { conversationId: string; meId: string }) {
   const meta: RealtimeMeta = { realtimeEntity: conversationId };
@@ -25,14 +27,18 @@ export function PresenceBar({ conversationId, meId }: { conversationId: string; 
   });
   const others = (q.data?.items ?? []).filter((p) => p.userId !== meId);
   if (others.length === 0) return null;
+  const rest = others.slice(SHOWN);
+  const line = (p: (typeof others)[number]) => `${p.displayName} ${VERB[p.state]}`;
   return (
-    <div className="presence" role="status">
-      {others.map((p) => (
-        <span key={p.userId} className="row presence-i">
-          <span className="dot dot-ok" aria-hidden="true" />
-          <span>{`${p.displayName} ${VERB[p.state]}`}</span>
+    <span className="pres" role="status" title={others.map(line).join("\n")}>
+      {others.slice(0, SHOWN).map((p) => (
+        <span key={p.userId} className="pres-i">
+          {line(p)}
         </span>
       ))}
-    </div>
+      {rest.length > 0 && (
+        <span className="pres-more" title={rest.map(line).join("\n")}>{`+${String(rest.length)}`}</span>
+      )}
+    </span>
   );
 }

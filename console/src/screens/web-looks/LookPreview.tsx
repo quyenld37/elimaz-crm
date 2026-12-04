@@ -3,6 +3,7 @@
 // phần CRM có: giá, size, còn hàng do website tự lấy (Task 464), không vẽ ở đây.
 import { useState } from "react";
 import type { Look, LookStatus } from "../../api";
+import { Segmented } from "../../ui";
 import { hiddenText, modelLine } from "./lookRules";
 
 interface Props {
@@ -31,7 +32,15 @@ function Card({ look, names, photo }: { look: Look; names: Props["names"]; photo
           <img src={photo} alt="" />
         )}
         {look.items.map((it, k) => (
-          <span key={it.productId} className="lk-dot" style={{ left: `${String(it.x)}%`, top: `${String(it.y)}%` }}>
+          <span
+            key={it.productId}
+            className="lk-dot"
+            // Huy hiệu nằm trọn trong khung ảnh dù điểm ở sát mép (không bị khung cắt nửa).
+            style={{
+              left: `clamp(calc(var(--tap) / 2), ${String(it.x)}%, calc(100% - var(--tap) / 2))`,
+              top: `clamp(calc(var(--tap) / 2), ${String(it.y)}%, calc(100% - var(--tap) / 2))`,
+            }}
+          >
             {k + 1}
           </span>
         ))}
@@ -59,28 +68,17 @@ export function LookPreview({ look, n, status, skip, names, photo, error }: Prop
     <section className="card stack-sm" aria-label="Xem trước">
       <div className="row-between">
         <h3>Xem trước{look === undefined ? "" : ` · Bộ ${String(n)}`}</h3>
-        <div className="row" role="group" aria-label="Thiết bị">
-          <button
-            type="button"
-            className="toggle"
-            aria-pressed={!phone}
-            onClick={() => {
-              setPhone(false);
-            }}
-          >
-            Máy tính
-          </button>
-          <button
-            type="button"
-            className="toggle"
-            aria-pressed={phone}
-            onClick={() => {
-              setPhone(true);
-            }}
-          >
-            Điện thoại
-          </button>
-        </div>
+        <Segmented
+          label="Thiết bị"
+          value={phone ? "phone" : "desk"}
+          onChange={(v) => {
+            setPhone(v === "phone");
+          }}
+          options={[
+            { value: "desk", label: "Máy tính" },
+            { value: "phone", label: "Điện thoại" },
+          ]}
+        />
       </div>
       {error !== null && <div className="box box-err">{error}</div>}
       {skip !== undefined && (

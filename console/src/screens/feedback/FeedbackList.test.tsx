@@ -80,7 +80,7 @@ const written = (n: number) =>
     expect(fake.writes).toHaveLength(n);
   });
 const openRow = async (text: string) => {
-  fireEvent.click(within(await row(text)).getByRole("button", { name: "Mở" }));
+  fireEvent.click(within(await row(text)).getByRole("button", { name: new RegExp(text) }));
   return screen.findByRole("region", { name: "Chi tiết góp ý" });
 };
 
@@ -113,7 +113,10 @@ describe("Danh sách góp ý", () => {
     const r4 = await row("Nhắn page");
     expect(within(r4).getByText("Tư vấn, chăm sóc")).toBeTruthy();
     expect(within(r4).getByText("1/5 · Rất không hài lòng")).toBeTruthy();
-    expect(within(r4).getByText(`${LONG_NAME} · 0987 654 321`).className).toContain("wrap-any");
+    // Tên dài một dòng, cắt "…", đủ chữ ở title.
+    const who = within(r4).getByText(`${LONG_NAME} · 0987 654 321`);
+    expect(who.className).toContain("fb-name");
+    expect(who.getAttribute("title")).toBe(`${LONG_NAME} · 0987 654 321`);
     expect(within(r4).getByText("Đã phản hồi")).toBeTruthy();
 
     const r5 = await row("Đà Nẵng");
@@ -133,8 +136,8 @@ describe("Danh sách góp ý", () => {
     renderAt("/khach/gop-y");
     await row("Shipper giao trễ");
     expect(fake.listCalls[0]?.get("state")).toBeNull();
-    expect(screen.getByRole("button", { name: /^Tất cả/ }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: /^Đã xem/ }));
+    expect(screen.getByRole("tab", { name: /^Tất cả/ }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(screen.getByRole("tab", { name: /^Đã xem/ }));
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("state")).toBe("seen");
     });
@@ -167,14 +170,14 @@ describe("Danh sách góp ý", () => {
     );
     renderAt("/khach/gop-y");
     await row("#0#");
-    expect(screen.getByText("50 góp ý, còn nữa")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Tải thêm" }));
+    expect(screen.getByText("Đang xem 50 góp ý, còn nữa")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Tải thêm/ }));
     await row("#99#");
-    expect(screen.getByText("100 góp ý, còn nữa")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Tải thêm" }));
+    expect(screen.getByText("Đang xem 100 góp ý, còn nữa")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Tải thêm/ }));
     await row("#119#");
-    expect(screen.getByText("120 góp ý")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Tải thêm" })).toBeNull();
+    expect(screen.getByText("Đã xem hết 120 góp ý")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Tải thêm/ })).toBeNull();
     expect(new Set(fake.listCalls.map((q) => q.get("cursor"))).size).toBe(3);
   });
 
@@ -212,12 +215,13 @@ describe("Dòng mở", () => {
     expect(within(d).queryByRole("button", { name: "Đánh dấu chưa xem" })).toBeNull();
     expect(within(d).getByRole<HTMLButtonElement>("button", { name: "Lưu ghi chú" }).disabled).toBe(true);
 
-    // Mở dòng khác thì dòng trước đóng.
+    // Khung bên là hộp trượt: Đóng rồi mở dòng khác (K12).
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đóng" }));
     const d2 = await openRow("Trang mới dễ xem");
     expect(within(d2).getByText(SCRIPT_BODY)).toBeTruthy();
     expect(within(d2).queryByText(/Mã đơn/)).toBeNull();
     expect(screen.getAllByRole("region", { name: "Chi tiết góp ý" })).toHaveLength(1);
-    fireEvent.click(within(await row("Trang mới dễ xem")).getByRole("button", { name: "Đóng" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đóng" }));
     expect(screen.queryByRole("region", { name: "Chi tiết góp ý" })).toBeNull();
   });
 
@@ -342,13 +346,13 @@ describe("Số trên thanh nhãn (Task 486)", () => {
   it("mỗi nhãn có số góp ý của cả shop; đổi trạng thái một góp ý thì số đọc lại", async () => {
     renderAt("/khach/gop-y");
     for (const name of ["Mới 2", "Đã xem 1", "Đã phản hồi 2", "Tất cả 5"]) {
-      expect(await screen.findByRole("button", { name })).toBeTruthy();
+      expect(await screen.findByRole("tab", { name })).toBeTruthy();
     }
     const d = await openRow("Shipper giao trễ");
     fireEvent.click(within(d).getByRole("button", { name: "Đã phản hồi khách" }));
     await written(1);
-    expect(await screen.findByRole("button", { name: "Đã phản hồi 3" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Mới 1" })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "Đã phản hồi 3" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Mới 1" })).toBeTruthy();
     expect(fake.countReads).toBe(2);
   });
 });

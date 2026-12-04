@@ -2,6 +2,7 @@
 // danh sách thông tin. Chỉ dùng màu, cỡ chữ, bo góc đã duyệt (styles.css, :root).
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
+import { formatPercentBp } from "./fieldFormat";
 import type { Tone } from "./statusTone";
 
 /** Nhãn trạng thái: tông lấy từ bảng `statusTone` (statusTone.ts), không tự chọn màu ở màn. */
@@ -50,6 +51,8 @@ export interface StatTileProps {
   sub?: ReactNode;
   /** Ô cần xử lý: viền và nhãn đỏ (vd "Thiếu so với phần giữ"). */
   alert?: boolean;
+  /** Ô cần chú ý (vàng, ux-0312): việc nên xem nhưng chưa gấp, vd "Thiếu so với phần giữ". */
+  attention?: boolean;
   /** Bấm ô là lọc (Task 597): ô thành nút, `pressed` là đang lọc theo ô này. */
   onClick?: () => void;
   pressed?: boolean;
@@ -66,13 +69,14 @@ export function StatTile({
   value,
   sub,
   alert = false,
+  attention = false,
   onClick,
   pressed = false,
   delta,
   to,
   current = false,
 }: StatTileProps) {
-  const cls = `ui-stat${alert ? " ui-stat-alert" : ""}${pressed || current ? " ui-stat-on" : ""}`;
+  const cls = `ui-stat${alert ? " ui-stat-alert" : attention ? " ui-stat-attention" : ""}${pressed || current ? " ui-stat-on" : ""}`;
   const body = (
     <>
       <span className="ui-stat-l">{label}</span>
@@ -219,6 +223,41 @@ export function Progress({
         <i style={{ width: `${String(Math.round(ratio * 100))}%` }} />
       </span>
       <span className="small">{text}</span>
+    </span>
+  );
+}
+
+/** Thanh nhận/hoàn của khách (Task 646; mockup nhóm Khách, hồ sơ và cột "Nhận / hoàn"): phần đậm là đơn nhận, phần
+ * đỏ là đơn hoàn, chữ "Nhận 9 · hoàn 2 (18,18%)". Tỷ lệ là số máy chủ trả (`rateBp`, phần vạn, làm tròn xuống), không tự
+ * tính lại. `alert` (nhãn Hay hoàn) tô chữ đỏ đậm. `showText=false` chỉ vẽ thanh (ô số ở hồ sơ tự ghi chữ). */
+export function RateBar({
+  received,
+  returned,
+  rateBp,
+  alert = false,
+  showText = true,
+}: {
+  received: number;
+  returned: number;
+  rateBp: number;
+  alert?: boolean;
+  showText?: boolean;
+}) {
+  const none = received + returned <= 0;
+  const bp = Math.min(10000, Math.max(0, Math.trunc(rateBp)));
+  const text = none ? "—" : `Nhận ${String(received)} · hoàn ${String(returned)} (${formatPercentBp(bp)})`;
+  const ret = none ? 0 : bp / 100;
+  const ok = none ? 0 : (10000 - bp) / 100;
+  return (
+    <span className={alert ? "ui-rate ui-rate-hi" : "ui-rate"}>
+      <span
+        className="ui-rate-bar"
+        {...(showText ? { "aria-hidden": true } : { role: "img", "aria-label": none ? "Chưa có đơn xong" : text })}
+      >
+        <i className="ui-rate-ok" style={{ width: `${String(ok)}%` }} />
+        <i className="ui-rate-ret" style={{ width: `${String(ret)}%` }} />
+      </span>
+      {showText && <span className="ui-rate-text">{text}</span>}
     </span>
   );
 }

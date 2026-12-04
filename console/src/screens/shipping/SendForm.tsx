@@ -102,7 +102,7 @@ export function ParcelFields(props: {
   const blank = own ? "Không" : "Theo tài khoản";
   return (
     <>
-      <div className="grid-f" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))" }}>
+      <div className="grid-f ship-opts">
         <label className="field">
           <span>Cân nặng</span>
           <span className="unit">
@@ -205,8 +205,7 @@ export function ParcelFields(props: {
       <label className="field">
         <span>Ghi chú cho hãng</span>
         <textarea
-          className="input"
-          style={{ minHeight: 64 }}
+          className="input ship-note"
           maxLength={500}
           disabled={disabled}
           value={f.note}

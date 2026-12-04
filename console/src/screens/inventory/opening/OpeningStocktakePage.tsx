@@ -1,11 +1,11 @@
-// Màn Kho — Kiểm kho mở sổ (kế hoạch M7 Task 273; mockup đã duyệt docs/mockups/m7/kiem-kho-mo-so.html, trạng thái A–G).
-// Đếm toàn bộ hàng của một kho CHƯA có tồn để làm số tồn đầu tiên; đăng xong tồn mỗi mã bằng đúng số đếm. Máy chủ giữ
-// mọi luật (kho trống, đủ mã, đăng một lần, khóa); màn chỉ hiện đúng điều máy chủ báo (HV01, HV03–HV09).
-//   OpeningStart   /kho/mo-so       chọn kho, tạo phiên (A)
-//   OpeningSession /kho/mo-so/:id   đếm (B), còn N mã chưa đếm và đăng (C, E), nhập Excel (D), kết quả kiểm (F), quyền, lỗi (G)
+// Màn Kho — Kiểm kho mở sổ (kế hoạch M7 Task 273; mockup đã duyệt docs/mockups/m7/kiem-kho-mo-so.html; làm lại theo
+// mockup nhom-san-pham-kho mục 7, Task 641). Đếm toàn bộ hàng của một kho CHƯA có tồn để làm số tồn đầu tiên; đăng xong tồn
+// mỗi mã bằng đúng số đếm. Máy chủ giữ mọi luật (kho trống, đủ mã, đăng một lần, khóa); màn chỉ hiện đúng điều máy chủ báo.
+//   OpeningStart   /kho/mo-so       chọn kho, tạo phiên
+//   OpeningSession /kho/mo-so/:id   đếm (băng mất mạng, tiến độ, quét, Nhập 0, Excel trong khung bên S21), đăng, kiểm lại
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { useMemo, useState, type ReactNode } from "react";
+import { useParams, useSearchParams } from "react-router";
 import {
   cancelStocktake,
   checkOpeningStocktake,
@@ -26,44 +26,42 @@ import { useWriteAction } from "../../../app/idempotency";
 import { queryKey } from "../../../app/queryClient";
 import { shortTime } from "../../../app/time";
 import { fmtInt } from "../../imports/importRules";
-import { Button, DataTable, Dialog, type DataColumn } from "../../../ui";
+import {
+  ActionBar,
+  ActionMenu,
+  Button,
+  DataTable,
+  Dialog,
+  Drawer,
+  ErrorState,
+  LoadingState,
+  Notice,
+  PageHeader,
+  Progress,
+  StatusChip,
+  TextField,
+  type DataColumn,
+} from "../../../ui";
 import { useMeAndWarehouses } from "../Stocktake";
 import { matchHit, canAt } from "../stocktakeRules";
-import { WarehouseSelect } from "../WarehouseSelect";
-import { ConfirmFooter, ErrorBox, useLater } from "../m7Parts";
+import { WarehouseField } from "../WarehouseSelect";
+import { ConfirmFooter, useLater, usePhone, WarehouseGate } from "../m7Parts";
 import "../stocktake.css";
 import "../m7.css";
 import { CountImport } from "./CountImport";
 import { canPost, postBlockedReason, remaining } from "./openingRules";
-import { ScanCounter } from "./ScanCounter";
+import { OfflineScans, RecentScans, ScanPanel, useScanSession } from "./ScanCounter";
 
 export const PERM_OPENING = "inventory.stocktake.opening";
 export const TEXT_NO_OPENING_WAREHOUSE = "Bạn chưa được mở sổ kho nào";
 
 const openingKey = (id: string) => queryKey("inventory.opening", id);
-
-function PageHead(props: { crumb?: boolean }) {
-  return (
-    <div className="page-h">
-      <div>
-        {props.crumb === true && (
-          <p className="crumb">
-            <Link to="/kho/kiem-kho">Kiểm kho</Link> / Mở sổ
-          </p>
-        )}
-        <h1>Kiểm kho mở sổ</h1>
-        <p className="sub">
-          Đếm toàn bộ hàng của một kho chưa có tồn để làm số tồn đầu tiên. Đăng xong, tồn của mỗi mã bằng đúng số đếm.
-        </p>
-      </div>
-    </div>
-  );
-}
+const CRUMBS = [{ label: "Kiểm kho", to: "/kho/kiem-kho" }, { label: "Mở sổ" }];
 
 const whName = (list: readonly Warehouse[] | undefined, id: string) =>
   list?.find((w) => w.id === id)?.name ?? "kho này";
 
-/** Trạng thái A: chọn kho (chỉ kho được quyền mở sổ), bắt đầu phiên; báo đúng lỗi máy chủ trả. */
+/** Màn bắt đầu: chọn kho (chỉ kho được quyền mở sổ), bắt đầu phiên; báo đúng lỗi máy chủ trả. */
 export function OpeningStart() {
   const { me, warehouses } = useMeAndWarehouses();
   const [params] = useSearchParams();
@@ -112,90 +110,96 @@ export function OpeningStart() {
   const refusedName = refusal === null ? "" : whName(warehouses.data, refusal.warehouseId);
 
   return (
-    <div className="m7 stack">
-      <PageHead crumb />
-      {loading && <p className="muted">Đang tải…</p>}
-      {failed !== null && <ErrorBox error={failed} />}
-      {!loading && failed === null && wh === undefined && (
-        <div className="empty">
-          <h2>{TEXT_NO_OPENING_WAREHOUSE}</h2>
-          <p className="muted">Nhờ Chủ shop gán vai trò có quyền mở sổ kho.</p>
-        </div>
-      )}
-      {wh !== undefined && (
-        <div className="card">
-          <h2>Bắt đầu mở sổ</h2>
-          <label className="field">
-            <span>Kho</span>
-            <span className="select-wrap">
-              <WarehouseSelect ariaLabel="Kho" warehouses={options} value={wh.id} onChange={setPicked} />
-            </span>
-          </label>
-          <p className="hint" style={{ marginTop: 8 }}>
-            Chỉ hiện kho bạn có quyền mở sổ. Chỉ mở sổ được kho chưa có phiếu, tồn hay hàng giữ nào; mỗi kho mở sổ một
-            lần.
-          </p>
-          <div style={{ marginTop: 16 }}>
-            <Button
-              variant="primary"
-              disabled={create.pending}
-              onClick={() => {
-                void begin();
-              }}
-            >
-              {`Bắt đầu đếm ${wh.name}`}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {created !== null && (
-        <div className="toast">
-          <span className="grow">
-            {`Đã tạo phiên · ${whName(warehouses.data, created.warehouseId)} · `}
-            <b>{`${fmtInt(created.linesExpected)} mã`}</b> phải đếm.
-          </span>
-          <Button variant="secondary" to={`/kho/mo-so/${created.stocktakeId}`}>
-            Vào đếm
-          </Button>
-        </div>
-      )}
-
-      {refusal !== null && refusal.code === "opening_exists" && (
-        <div className="box box-info" role="alert">
-          <b>{`${refusedName} đã có phiên mở sổ.`}</b> Mọi người cùng đếm vào một phiên.
-          {refusal.existing !== null && (
-            <div className="row" style={{ marginTop: 8 }}>
-              <Button variant="primary" to={`/kho/mo-so/${refusal.existing.stocktakeId}`}>
-                Vào phiên đang đếm
+    <div className="stk-narrow">
+      <PageHeader title="Kiểm kho mở sổ" crumbs={CRUMBS} />
+      <WarehouseGate
+        loading={loading}
+        error={failed}
+        hasWarehouse={wh !== undefined}
+        onRetry={() => {
+          void me.refetch();
+          void warehouses.refetch();
+        }}
+        emptyTitle={TEXT_NO_OPENING_WAREHOUSE}
+        emptyText="Nhờ Chủ shop gán vai trò có quyền mở sổ kho."
+      />
+      <div className="stk-stack">
+        {wh !== undefined && (
+          <div className="stk-panel">
+            <h2>Bắt đầu mở sổ</h2>
+            <WarehouseField
+              warehouses={options}
+              value={wh.id}
+              hint="Chỉ kho bạn có quyền mở sổ, chưa có phiếu, tồn hay hàng giữ."
+              onChange={setPicked}
+            />
+            <div>
+              <Button
+                variant="primary"
+                aria-label={`Bắt đầu đếm ${wh.name}`}
+                loading={create.pending}
+                loadingLabel="Đang tạo phiên"
+                onClick={() => {
+                  void begin();
+                }}
+              >
+                Bắt đầu đếm
               </Button>
             </div>
-          )}
-        </div>
-      )}
-      {refusal !== null && (refusal.code === "warehouse_not_empty" || refusal.code === "stocktake_open") && (
-        <div className="box box-err" role="alert">
-          <b>
-            {refusal.code === "stocktake_open"
-              ? `${refusedName} đang có phiên kiểm thường.`
-              : `${refusedName} đã có hàng hoặc phiếu kho.`}
-          </b>{" "}
-          <span>{errorMessage(create.error)}</span>
-          <div className="row" style={{ marginTop: 8 }}>
-            <Button variant="secondary" to="/kho/kiem-kho">
-              Sang Kiểm kho
-            </Button>
-          </div>
-        </div>
-      )}
-      {refusal !== null &&
-        refusal.code !== "opening_exists" &&
-        refusal.code !== "warehouse_not_empty" &&
-        refusal.code !== "stocktake_open" && (
-          <div className="box box-err" role="alert">
-            {errorMessage(create.error)}
           </div>
         )}
+
+        {created !== null && (
+          <>
+            <Notice tone="ok" title="Đã tạo phiên.">
+              {`${whName(warehouses.data, created.warehouseId)} · ${fmtInt(created.linesExpected)} mã phải đếm.`}
+            </Notice>
+            <div>
+              <Button variant="primary" to={`/kho/mo-so/${created.stocktakeId}`}>
+                Vào đếm
+              </Button>
+            </div>
+          </>
+        )}
+
+        {refusal !== null && refusal.code === "opening_exists" && (
+          <>
+            <Notice tone="info" title={`${refusedName} đã có phiên mở sổ.`}>
+              Mọi người cùng đếm vào một phiên.
+            </Notice>
+            {refusal.existing !== null && (
+              <div>
+                <Button variant="primary" to={`/kho/mo-so/${refusal.existing.stocktakeId}`}>
+                  Vào phiên đang đếm
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+        {refusal !== null && (refusal.code === "warehouse_not_empty" || refusal.code === "stocktake_open") && (
+          <>
+            <Notice
+              tone="err"
+              title={
+                refusal.code === "stocktake_open"
+                  ? `${refusedName} đang có phiên kiểm thường.`
+                  : `${refusedName} đã có hàng hoặc phiếu kho.`
+              }
+            >
+              {errorMessage(create.error)}
+            </Notice>
+            <div>
+              <Button variant="secondary" to="/kho/kiem-kho">
+                Sang Kiểm kho
+              </Button>
+            </div>
+          </>
+        )}
+        {refusal !== null &&
+          refusal.code !== "opening_exists" &&
+          refusal.code !== "warehouse_not_empty" &&
+          refusal.code !== "stocktake_open" && <Notice tone="err" title={errorMessage(create.error)} />}
+      </div>
     </div>
   );
 }
@@ -213,71 +217,63 @@ export function OpeningSession() {
   };
   const refreshSoon = useLater(refresh, 700);
 
-  if (op.isPending) {
-    return (
-      <div className="m7 stack">
-        <PageHead crumb />
-        <p className="muted">Đang tải…</p>
-      </div>
-    );
-  }
   if (op.data === undefined) {
+    if (op.isPending) {
+      return (
+        <div className="stk-wide">
+          <PageHeader title="Kiểm kho mở sổ" crumbs={CRUMBS} />
+          <LoadingState active label="Đang tải phiên mở sổ" kind="lines" />
+        </div>
+      );
+    }
     const forbidden = op.error instanceof ApiError && op.error.status === 403;
     return (
-      <div className="m7 stack">
-        <PageHead crumb />
-        {forbidden && (
-          <div className="empty">
-            <h2>Bạn không có quyền ở kho này</h2>
-            <p className="small muted">
-              Cần quyền mở sổ kho của kho này (Chủ, Quản lý hoặc nhân viên kho được giao kho). Báo Chủ nếu cần.
-            </p>
-          </div>
-        )}
-        <div className="box box-err" role="alert">
-          <b>{errorMessage(op.error)}</b> {!forbidden && <span>Các lần quét chờ gửi vẫn giữ trên máy.</span>}
-          <div className="row" style={{ marginTop: 8 }}>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                void op.refetch();
-              }}
-            >
-              Thử lại
-            </Button>
-          </div>
-        </div>
+      <div className="stk-wide">
+        <PageHeader title="Kiểm kho mở sổ" crumbs={CRUMBS} />
+        <ErrorState
+          error={op.error}
+          title={forbidden ? "Bạn không có quyền ở kho này" : "Không tải được phiên"}
+          message={
+            forbidden
+              ? `${errorMessage(op.error)} Cần quyền mở sổ kho của kho này (Chủ, Quản lý hoặc nhân viên kho được giao kho).`
+              : `${errorMessage(op.error)} Các lần quét chờ gửi vẫn giữ trên máy.`
+          }
+          onRetry={() => {
+            void op.refetch();
+          }}
+          retrying={op.isFetching}
+        />
       </div>
     );
   }
   const o = op.data;
   const name = whName(warehouses.data, o.warehouseId);
   return (
-    <div className="m7 stack">
-      <PageHead crumb />
-      <div className="row-between">
-        <div>
-          <b>{`Mở sổ · ${name}`}</b>
-          {o.appliedAt !== undefined && (
-            <>
-              <br />
-              <span className="small muted">{`Đăng lúc ${shortTime(o.appliedAt)}`}</span>
-            </>
-          )}
-        </div>
-        <span className={o.status === "open" ? "chip chip-ok" : "chip"}>
-          {o.status === "open" ? "Đang đếm" : o.status === "applied" ? "Đã đăng" : "Đã hủy"}
-        </span>
-      </div>
-
-      {o.status === "cancelled" && (
-        <div className="box box-info">
-          <b>Phiên này đã hủy.</b> Tồn không đổi. Kho vẫn mở sổ được bằng một phiên mới ở màn Mở sổ.
-        </div>
+    <div className="stk-wide">
+      {o.status === "open" ? (
+        <OpenBody o={o} name={name} onSaved={refreshSoon} onChanged={refresh} />
+      ) : (
+        <>
+          <PageHeader
+            title={`Mở sổ · ${name}`}
+            crumbs={CRUMBS}
+            status={
+              <StatusChip tone={o.status === "applied" ? "success" : "off"}>
+                {o.status === "applied" ? "Đã đăng" : "Đã hủy"}
+              </StatusChip>
+            }
+            {...(o.appliedAt === undefined ? {} : { meta: `Đăng lúc ${shortTime(o.appliedAt)}` })}
+          />
+          <div className="stk-stack">
+            {o.status === "cancelled" && (
+              <Notice tone="info" title="Phiên này đã hủy.">
+                Tồn không đổi. Kho vẫn mở sổ được bằng một phiên mới ở màn Mở sổ.
+              </Notice>
+            )}
+            {o.status === "applied" && <AppliedBody o={o} name={name} />}
+          </div>
+        </>
       )}
-
-      {o.status === "open" && <OpenBody o={o} name={name} onSaved={refreshSoon} onChanged={refresh} />}
-      {o.status === "applied" && <AppliedBody o={o} name={name} />}
     </div>
   );
 }
@@ -285,29 +281,75 @@ export function OpeningSession() {
 function OpenBody(props: { o: OpeningStocktake; name: string; onSaved: () => void; onChanged: () => void }) {
   const { o, name, onSaved, onChanged } = props;
   const left = remaining(o);
-  const pct = o.linesExpected === 0 ? 0 : Math.min(100, Math.round((o.linesCounted / o.linesExpected) * 100));
+  const [importing, setImporting] = useState(false);
+  const scan = useScanSession({ stocktakeId: o.stocktakeId, onSaved, onClosed: onChanged });
+  const post = usePosting(o, name, onChanged);
   return (
     <>
-      <div className="prog">
-        <div className="row-between">
-          <span className="v">{`${fmtInt(o.linesCounted)} / ${fmtInt(o.linesExpected)} mã`}</span>
+      <OfflineScans s={scan} />
+      <PageHeader title={`Mở sổ · ${name}`} crumbs={CRUMBS} status={<StatusChip tone="current">Đang đếm</StatusChip>} />
+      <div className="stk-stack">
+        <div className="m7-prog">
+          <Progress value={o.linesCounted} max={o.linesExpected} unit="mã" warnAt={2} />
           <span className="small muted">{left > 0 ? `Còn ${fmtInt(left)} mã chưa đếm` : "Đã đếm đủ mọi mã"}</span>
         </div>
-        <div className="bar">
-          <i style={{ width: `${String(pct)}%` }} />
+        {post.notices}
+        <div className="stk-grid">
+          <ScanPanel s={scan} />
+          <div className="stk-stack">
+            <ZeroCount o={o} onDone={onChanged} />
+            <div>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setImporting(true);
+                }}
+              >
+                Nhập số đếm từ Excel…
+              </Button>
+            </div>
+            <RecentScans s={scan} />
+          </div>
         </div>
       </div>
-      <ScanCounter stocktakeId={o.stocktakeId} onSaved={onSaved} onClosed={onChanged} />
-      <ZeroCount o={o} onDone={onChanged} left={left} />
-      <CountImport stocktakeId={o.stocktakeId} onDone={onChanged} />
-      <PostCard o={o} name={name} onChanged={onChanged} />
+      {post.bar}
+      {post.dialogs}
+      <ImportDrawer
+        open={importing}
+        stocktakeId={o.stocktakeId}
+        onDone={onChanged}
+        onClose={() => {
+          setImporting(false);
+          onChanged();
+        }}
+      />
     </>
   );
 }
 
+/** S21: nhập số đếm từ Excel trong khung bên phải (thay thẻ luôn mở). */
+function ImportDrawer(props: { open: boolean; stocktakeId: string; onDone: () => void; onClose: () => void }) {
+  const [reading, setReading] = useState(false);
+  return (
+    <Drawer
+      open={props.open}
+      title="Nhập số đếm từ Excel"
+      busy={reading}
+      onClose={props.onClose}
+      footer={
+        <Button disabled={reading} onClick={props.onClose}>
+          Đóng
+        </Button>
+      }
+    >
+      <CountImport stocktakeId={props.stocktakeId} onDone={props.onDone} onReadingChange={setReading} />
+    </Drawer>
+  );
+}
+
 /** "Nhập 0": mã không có hàng trên kệ vẫn phải có số đếm 0 thì mới đăng được (máy chủ chưa có danh sách mã chưa đếm). */
-function ZeroCount(props: { o: OpeningStocktake; left: number; onDone: () => void }) {
-  const { o, left, onDone } = props;
+function ZeroCount(props: { o: OpeningStocktake; onDone: () => void }) {
+  const { o, onDone } = props;
   const [code, setCode] = useState("");
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -351,33 +393,28 @@ function ZeroCount(props: { o: OpeningStocktake; left: number; onDone: () => voi
     }
   };
   return (
-    <div className="card">
-      <h2>{left > 0 ? `Còn ${fmtInt(left)} mã chưa đếm` : "Mã không có hàng"}</h2>
-      <p className="small muted">
-        Phải có số cho mọi mã đang bán mới đăng được. Mã thật sự không có trên kệ thì nhập mã đó rồi bấm "Nhập 0".
-      </p>
-      <div className="row" style={{ marginTop: 8 }}>
-        <input
-          className="input"
-          aria-label="Mã không có hàng trên kệ"
+    <div className="stk-panel">
+      <h2>Mã không có hàng</h2>
+      <div className="m7-inline">
+        <TextField
+          label="Mã không có hàng trên kệ"
+          hideLabel
           placeholder="Gõ SKU hoặc barcode"
           value={code}
-          onChange={(e) => {
-            setCode(e.target.value);
-          }}
+          onChange={setCode}
         />
         <Button
           variant="secondary"
-          disabled={busy || code.trim() === ""}
-          onClick={() => {
-            void run();
-          }}
+          loading={busy}
+          loadingLabel="Đang nhập"
+          disabled={code.trim() === ""}
+          onClick={() => void run()}
         >
           Nhập 0
         </Button>
       </div>
       {note !== null && (
-        <p className={note.ok ? "small ok-text" : "small err-text"} role="status" style={{ marginTop: 8 }}>
+        <p className={note.ok ? "small ok-text" : "small err-text"} role="status">
           {note.text}
         </p>
       )}
@@ -385,11 +422,21 @@ function ZeroCount(props: { o: OpeningStocktake; left: number; onDone: () => voi
   );
 }
 
-function PostCard(props: { o: OpeningStocktake; name: string; onChanged: () => void }) {
-  const { o, name, onChanged } = props;
+interface Posting {
+  /** Hộp báo kết quả đăng (hiện trong trang, phía trên cột quét). */
+  notices: ReactNode;
+  /** Thanh dính đáy: Hủy phiên…, Đăng mở sổ…. */
+  bar: ReactNode;
+  /** Hộp hỏi Đăng, Hủy phiên. */
+  dialogs: ReactNode;
+}
+
+/** Đăng và hủy phiên mở sổ (hỏi trước, báo từng lỗi máy chủ trả); giao diện chia ba phần để đặt đúng chỗ của trang. */
+function usePosting(o: OpeningStocktake, name: string, onChanged: () => void): Posting {
   const [confirm, setConfirm] = useState(false);
   const [cancelAsk, setCancelAsk] = useState(false);
   const [result, setResult] = useState<{ code: string; count: number | null } | null>(null);
+  const phone = usePhone();
   const post = useWriteAction((key: string, b: { id: string }) =>
     unwrap(postOpeningStocktake({ path: { id: b.id }, headers: { "Idempotency-Key": key } })),
   );
@@ -420,90 +467,76 @@ function PostCard(props: { o: OpeningStocktake; name: string; onChanged: () => v
     setCancelAsk(false);
     if (r.ok) onChanged();
   };
+  const askCancel = () => {
+    cancel.reset();
+    setCancelAsk(true);
+  };
 
-  return (
-    <div className="stack">
-      <div className="card">
-        <div className="row-between">
-          <h2>Đăng mở sổ</h2>
-          <span className="chip">{`${fmtInt(o.linesCounted)} / ${fmtInt(o.linesExpected)}`}</span>
-        </div>
-        <div className="kpis" style={{ marginTop: 16 }}>
-          <div className="kpi">
-            <span className="small muted">Đã đếm</span>
-            <div className="v">{`${fmtInt(o.linesCounted)} mã`}</div>
-          </div>
-          <div className="kpi">
-            <span className="small muted">Tổng số cái</span>
-            <div className="v">{fmtInt(o.unitsCounted)}</div>
-          </div>
-        </div>
-        <div className="savebar" style={{ marginTop: 16 }}>
-          <Button
-            variant="primary"
-            disabled={!canPost(o) || post.pending}
-            onClick={() => {
-              setConfirm(true);
-            }}
-          >
-            Đăng mở sổ…
-          </Button>
-        </div>
-        {reason !== null && (
-          <p className="reason" style={{ marginTop: 4 }}>
-            {reason}
-          </p>
-        )}
-      </div>
-
+  const notices = (
+    <>
       {result?.code === "uncounted_lines" && (
-        <div className="box box-err" role="alert">
-          <b>{`Chưa đăng: còn ${result.count === null ? "mã" : fmtInt(result.count)} ${result.count === null ? "chưa đếm" : "mã chưa đếm"}.`}</b>{" "}
-          <span>Có mã mới được bật bán trong lúc đếm. Đếm các mã đó rồi đăng lại.</span>
-        </div>
+        <Notice
+          tone="err"
+          title={`Chưa đăng: còn ${result.count === null ? "mã" : fmtInt(result.count)} ${result.count === null ? "chưa đếm" : "mã chưa đếm"}.`}
+        >
+          Có mã mới được bật bán trong lúc đếm. Đếm các mã đó rồi đăng lại.
+        </Notice>
       )}
       {result?.code === "stocktake_not_open" && (
-        <div className="box box-info" role="alert">
-          <b>Phiên này đã được đăng hoặc hủy bởi người khác.</b> Không đăng lại. Màn chuyển sang kết quả.
-        </div>
+        <Notice tone="info" title="Phiên này đã được đăng hoặc hủy bởi người khác.">
+          Không đăng lại. Màn chuyển sang kết quả.
+        </Notice>
       )}
       {result?.code === "warehouse_not_empty" && (
-        <div className="box box-err" role="alert">
-          <b>{`Không đăng được: ${name} vừa có phiếu kho khác.`}</b>{" "}
-          <span>
-            Có người ghi phiếu vào kho này sau khi bắt đầu đếm, nên kho không còn trống. Không số nào được ghi. Kho này
-            không mở sổ được nữa: hủy phiên mở sổ rồi dùng Kiểm kho thường.
-          </span>
-          <div className="row" style={{ marginTop: 8 }}>
-            <Button
-              variant="danger"
-              onClick={() => {
-                setCancelAsk(true);
-              }}
-            >
-              Hủy phiên…
-            </Button>
-          </div>
-        </div>
+        <Notice
+          tone="err"
+          title={`Không đăng được: ${name} vừa có phiếu kho khác.`}
+          action={{ label: "Hủy phiên…", onClick: askCancel }}
+        >
+          Có người ghi phiếu vào kho này sau khi bắt đầu đếm, nên kho không còn trống. Không số nào được ghi. Kho này
+          không mở sổ được nữa: hủy phiên mở sổ rồi dùng Kiểm kho thường.
+        </Notice>
       )}
       {result !== null &&
         result.code !== "uncounted_lines" &&
         result.code !== "stocktake_not_open" &&
-        result.code !== "warehouse_not_empty" && (
-          <div className="box box-err" role="alert">
-            {post.message ?? errorMessage(post.error)}
-          </div>
-        )}
-      {cancel.message !== null && (
-        <div className="box box-err" role="alert">
-          {cancel.message}
-        </div>
-      )}
+        result.code !== "warehouse_not_empty" && <Notice tone="err" title={post.message ?? errorMessage(post.error)} />}
+      {cancel.message !== null && <Notice tone="err" title={cancel.message} />}
+    </>
+  );
 
+  const bar = (
+    <ActionBar note={`${fmtInt(o.unitsCounted)} cái đã đếm`}>
+      {!phone && (
+        <Button variant="danger-line" onClick={askCancel}>
+          Hủy phiên…
+        </Button>
+      )}
+      {phone && (
+        <ActionMenu label="Thao tác khác" items={[{ label: "Hủy phiên…", danger: true, onSelect: askCancel }]} />
+      )}
+      <Button
+        variant="primary"
+        loading={post.pending}
+        loadingLabel="Đang đăng"
+        disabled={!canPost(o)}
+        disabledReason={reason ?? undefined}
+        onClick={() => {
+          setConfirm(true);
+        }}
+      >
+        Đăng mở sổ…
+      </Button>
+    </ActionBar>
+  );
+
+  const dialogs = (
+    <>
       {confirm && (
         <Dialog
           open
           title={`Đăng mở sổ ${name}?`}
+          tone="warn"
           busy={post.pending}
           onClose={() => {
             setConfirm(false);
@@ -534,6 +567,7 @@ function PostCard(props: { o: OpeningStocktake; name: string; onChanged: () => v
         <Dialog
           open
           title="Hủy phiên mở sổ?"
+          tone="danger"
           busy={cancel.pending}
           onClose={() => {
             setCancelAsk(false);
@@ -552,11 +586,12 @@ function PostCard(props: { o: OpeningStocktake; name: string; onChanged: () => v
             />
           }
         >
-          <p>Số đã đếm của phiên này bị bỏ. Tồn không đổi.</p>
+          <p>{`Số đã đếm của ${fmtInt(o.linesCounted)} mã bị bỏ. Tồn không đổi. Kho vẫn mở sổ được bằng một phiên mới.`}</p>
         </Dialog>
       )}
-    </div>
+    </>
   );
+  return { notices, bar, dialogs };
 }
 
 function AppliedBody(props: { o: OpeningStocktake; name: string }) {
@@ -578,28 +613,24 @@ function AppliedBody(props: { o: OpeningStocktake; name: string }) {
     }
   };
   return (
-    <div className="stack">
-      <div className="box box-ok">
-        <b className="ok-text">{`Đã mở sổ ${name}.`}</b>
-        {` ${fmtInt(o.linesCounted)} mã, ${fmtInt(o.unitsCounted)} cái.`}
+    <div className="stk-stack">
+      <Notice tone="ok" title={`Đã mở sổ ${name}.`}>
+        {`${fmtInt(o.linesCounted)} mã, ${fmtInt(o.unitsCounted)} cái.`}
         {o.appliedAt !== undefined && ` Đăng lúc ${shortTime(o.appliedAt)}.`}
-      </div>
-      <div className="card">
-        <div className="row-between">
+      </Notice>
+      <div className="stk-panel">
+        <div className="stk-between">
           <h2>Kiểm lại</h2>
           {res !== null && <ResultChip r={res} />}
         </div>
         {res === null && <p className="small muted">So số đếm với sổ kho và tồn hiện tại. Đây là mốc A của đêm mở.</p>}
         {res !== null && <CheckBody o={o} r={res} at={at} />}
-        {err !== null && (
-          <div className="box box-err" role="alert" style={{ marginTop: 8 }}>
-            {errorMessage(err)}
-          </div>
-        )}
-        <div className="row" style={{ marginTop: 8 }}>
+        {err !== null && <Notice tone="err" title={errorMessage(err)} />}
+        <div>
           <Button
             variant="secondary"
-            disabled={busy}
+            loading={busy}
+            loadingLabel="Đang kiểm"
             onClick={() => {
               void check();
             }}
@@ -608,25 +639,25 @@ function AppliedBody(props: { o: OpeningStocktake; name: string }) {
           </Button>
         </div>
       </div>
-      <div className="box box-info">
-        <b>Phát hiện đếm sai sau khi đăng?</b> Tạo phiếu điều chỉnh có lý do ở Phiếu kho. Phiên mở sổ không mở lại.
-        <div className="row" style={{ marginTop: 8 }}>
-          <Button variant="secondary" to="/kho/phieu">
-            Sang Phiếu kho
-          </Button>
-        </div>
+      <Notice tone="info" title="Phát hiện đếm sai sau khi đăng?">
+        Tạo phiếu điều chỉnh có lý do ở Phiếu kho. Phiên mở sổ không mở lại.
+      </Notice>
+      <div>
+        <Button variant="secondary" to="/kho/phieu">
+          Sang Phiếu kho
+        </Button>
       </div>
     </div>
   );
 }
 
 function ResultChip({ r }: { r: OpeningCheckResult }) {
-  if (!r.ok) return <span className="chip chip-err">{`Lệch ${String(r.mismatches.length)} mã`}</span>;
-  return <span className="chip chip-ok">{r.changedSince ? "Sổ khớp" : "Khớp"}</span>;
+  if (!r.ok) return <StatusChip tone="danger">{`Lệch ${String(r.mismatches.length)} mã`}</StatusChip>;
+  return <StatusChip tone="success">{r.changedSince ? "Sổ khớp" : "Khớp"}</StatusChip>;
 }
 
 const MISMATCH_COLUMNS: readonly DataColumn<OpeningMismatch>[] = [
-  { key: "sku", header: "Mã", cell: (m) => <span className="bold nowrap">{m.sku}</span> },
+  { key: "sku", header: "Mã", phone: "title", cell: (m) => <span className="bold nowrap">{m.sku}</span> },
   { key: "counted", header: "Đếm", align: "right", cell: (m) => <span className="num">{m.counted}</span> },
   { key: "ledger", header: "Sổ mở sổ", align: "right", cell: (m) => <span className="num">{m.ledgerOpening}</span> },
   { key: "onHand", header: "Tồn hiện tại", align: "right", cell: (m) => <span className="num">{m.onHand}</span> },
@@ -636,18 +667,14 @@ function CheckBody({ o, r, at }: { o: OpeningStocktake; r: OpeningCheckResult; a
   if (!r.ok) {
     return (
       <>
-        <div style={{ marginTop: 8 }}>
-          <DataTable
-            caption="Mã lệch ở mốc A"
-            columns={MISMATCH_COLUMNS}
-            rows={r.mismatches}
-            rowKey={(m) => m.variantId}
-            rowClass={() => "is-err"}
-          />
-        </div>
-        <p className="small" style={{ marginTop: 8 }}>
-          Mốc A chưa đạt. Báo người quyết đêm mở trước khi mở bán.
-        </p>
+        <DataTable
+          caption="Mã lệch ở mốc A"
+          columns={MISMATCH_COLUMNS}
+          rows={r.mismatches}
+          rowKey={(m) => m.variantId}
+          rowClass={() => "is-err"}
+        />
+        <p className="small">Mốc A chưa đạt. Báo người quyết đêm mở trước khi mở bán.</p>
       </>
     );
   }

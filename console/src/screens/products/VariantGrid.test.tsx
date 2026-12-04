@@ -45,7 +45,36 @@ function addVia(label: string, value: string) {
   fireEvent.keyDown(input, { key: "Enter" });
 }
 
+/** Nháp của mẫu đã lưu một biến thể (Đen · S). */
+function savedDraft(): Draft {
+  return draftFromProduct(
+    {
+      id: saved.productId,
+      code: "DAM0123",
+      name: "Đầm",
+      description: "",
+      article: [],
+      articleHtml: "",
+      status: "active",
+      version: 3,
+      variants: [saved],
+      images: [],
+    },
+    { productId: saved.productId, version: 3, attributeValueIds: [], tagIds: [] },
+  );
+}
+
 describe("VariantGrid", () => {
+  it("mọi ô SKU, Barcode, Giá bán có chữ gợi ý; tên màu dài có title đủ chữ (check-ui 658)", () => {
+    const long = "Đầmsuôngcôngsởcổvuôngtaylỡphốinútngọcmàu";
+    const d = savedDraft();
+    render(<Harness initial={addOption(d, "color", long)} />);
+    for (const name of ["SKU của Đen · S", "Barcode của Đen · S", "Giá bán của Đen · S"]) {
+      expect(screen.getByRole("textbox", { name }).getAttribute("placeholder")).toMatch(/^VD: /u);
+    }
+    expect(screen.getByText(long).closest(".v-tag")?.getAttribute("title")).toBe(long);
+  });
+
   it("thêm 2 màu, 3 size bằng Enter → 6 dòng, SKU gợi ý, câu đếm", () => {
     render(<Harness initial={setCode(emptyDraft(), "DAM0123")} />);
     expect(screen.getByText("Thêm màu và size để có biến thể.")).toBeTruthy();
@@ -61,25 +90,7 @@ describe("VariantGrid", () => {
   });
 
   it("nút bỏ màu: chỉ có ở màu chưa có biến thể đã lưu; bỏ màu mới bỏ dòng của nó", () => {
-    const d = addOption(
-      draftFromProduct(
-        {
-          id: saved.productId,
-          code: "DAM0123",
-          name: "Đầm",
-          description: "",
-          article: [],
-          articleHtml: "",
-          status: "active",
-          version: 3,
-          variants: [saved],
-          images: [],
-        },
-        { productId: saved.productId, version: 3, attributeValueIds: [], tagIds: [] },
-      ),
-      "color",
-      "Be",
-    );
+    const d = addOption(savedDraft(), "color", "Be");
     render(<Harness initial={d} />);
     expect(screen.queryByRole("button", { name: "Bỏ màu Đen" })).toBeNull();
     expect(screen.getAllByRole("row").length - 1).toBe(2);

@@ -69,6 +69,13 @@ describe("Danh sách đơn", () => {
     expect(document.body.textContent).not.toMatch(/Nhãn của vận chuyển/);
   });
 
+  it("không còn dòng 'Tự cập nhật khi có đơn đổi'; giờ cập nhật là chữ nhỏ 'Cập nhật hh:mm' cuối hàng nhóm", async () => {
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    expect(document.body.textContent).not.toContain("Tự cập nhật khi có đơn đổi");
+    expect(screen.getByText(/^Cập nhật \d{2}:\d{2}/)).toBeTruthy();
+  });
+
   it("mặc định nhóm Xác nhận, 7 ngày qua; dòng có mã, khách, SĐT, chip, Thu khách (COD), phụ trách, dấu Nghi trùng", async () => {
     renderAt("/don");
     const row = await screen.findByRole("row", { name: /DH0001236/ });
@@ -133,6 +140,37 @@ describe("Danh sách đơn", () => {
     expect(within(sub).getByRole("button", { name: /^Mới/ }).textContent).not.toMatch(/cần xử lý/);
   });
 
+  // Nhãn lặp trong dữ liệu (Task 655) chỉ hiện một nút và chỉ gửi một nhãn lên API.
+  it.each([
+    ["màn không tự gộp (Task 635)", ["draft", "new"]],
+    ["nhãn lặp chỉ hiện và gửi một lần (Task 655)", ["draft", "draft", "new"]],
+  ] as const)("nhãn con của nhóm và nhãn gửi lên API lấy từ nhóm máy chủ trả: %s", async (_name, confirm) => {
+    fake.counts = {
+      total: 1,
+      labels: [],
+      cancelKinds: [],
+      groups: [
+        { group: "confirm", count: 1, attention: 0, labels: [...confirm] },
+        { group: "pack", count: 0, attention: 0, labels: ["packing"] },
+        { group: "ship", count: 0, attention: 0, labels: [] },
+        { group: "done", count: 0, attention: 0, labels: ["delivered"] },
+        { group: "returns", count: 0, attention: 0, labels: [] },
+        { group: "cancel", count: 0, attention: 0, labels: ["cancelled"] },
+      ],
+    };
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    expect(fake.listCalls.at(-1)?.getAll("label")).toEqual(["draft", "new"]);
+    const sub = screen.getByRole("group", { name: "Nhãn trong nhóm Xác nhận" });
+    expect(
+      within(sub)
+        .getAllByRole("button")
+        .map((b) => b.textContent.trim()),
+    ).toEqual(["Tất cả 1", "Nháp", "Mới"]);
+    // Chưa có số đếm thì chưa gọi danh sách của nhóm (không gửi danh sách trống = mọi đơn).
+    expect(fake.listCalls.every((c) => c.getAll("label").length > 0)).toBe(true);
+  });
+
   it("bấm nhóm Hủy lọc theo 2 nhãn của nhóm, bấm nhãn con lọc đúng một nhãn, Tất cả bỏ lọc nhãn", async () => {
     renderAt("/don");
     await screen.findByRole("row", { name: /DH0001236/ });
@@ -152,11 +190,50 @@ describe("Danh sách đơn", () => {
     expect(screen.queryByRole("group", { name: /Nhãn trong nhóm/ })).toBeNull();
   });
 
+  it("H1: hàng lọc nhanh có 'Tất cả' đầu hàng; một chạm lọc nhãn, 'Tất cả' bỏ nhãn con; không còn dòng giải thích số đỏ", async () => {
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    expect(document.body.textContent).not.toContain("Nhãn có số đỏ là việc cần xử lý.");
+    const quick = screen.getByRole("group", { name: "Nhãn trong nhóm Xác nhận" });
+    const all = within(quick).getByRole("button", { name: /^Tất cả/ });
+    expect(all.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(within(quick).getByRole("button", { name: /Chờ duyệt giảm giá/ }));
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.getAll("label")).toEqual(["awaiting_discount_approval"]);
+    });
+    expect(all.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(all);
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.getAll("label")).toEqual(CONFIRM_LABELS);
+    });
+  });
+
   it("đơn hủy hiện theo lý do (Khách hủy, Hết hàng, Hệ thống hủy); chờ hàng hiện 'Chờ hàng', không phải 'Hết hàng'", async () => {
     fake.list = [
-      listItem({ id: O1, code: "DH0000001", label: "cancelled", status: "cancelled", cancelReason: "unreachable" }),
-      listItem({ id: O2, code: "DH0000002", label: "cancelled", status: "cancelled", cancelReason: "out_of_stock" }),
-      listItem({ id: O3, code: "DH0000003", label: "cancelled", status: "cancelled", cancelReason: "draft_expired" }),
+      listItem({
+        id: O1,
+        code: "DH0000001",
+        label: "cancelled",
+        status: "cancelled",
+        cancelReason: "unreachable",
+        cancelKind: "customer",
+      }),
+      listItem({
+        id: O2,
+        code: "DH0000002",
+        label: "cancelled",
+        status: "cancelled",
+        cancelReason: "out_of_stock",
+        cancelKind: "out_of_stock",
+      }),
+      listItem({
+        id: O3,
+        code: "DH0000003",
+        label: "cancelled",
+        status: "cancelled",
+        cancelReason: "draft_expired",
+        cancelKind: "system",
+      }),
       listItem({ id: "x4", code: "DH0000004", label: "out_of_stock", pendingReason: "out_of_stock" }),
     ];
     renderAt("/don");
@@ -178,6 +255,7 @@ describe("Danh sách đơn", () => {
         status: "cancelled",
         cancelReason: "unreachable",
         cancelledViaCarrier: true,
+        cancelKind: "carrier",
         customerDeliveredCount: 4,
         customerReturnedCount: 1,
       }),
@@ -293,14 +371,17 @@ describe("Danh sách đơn", () => {
     });
   });
 
-  it("nút Lọc mở khung nguồn, phụ trách, ngày, nghi trùng; bộ lọc đang bật thành thẻ có × bỏ riêng; số cặp trùng ở nút đầu trang", async () => {
+  it("nút Lọc mở khung nguồn, phụ trách, ngày, nghi trùng; bộ lọc đang bật thành thẻ có × bỏ riêng; D1 bỏ nút Đơn trùng, D2 kỳ ngày ngoài khung Lọc", async () => {
     fake.duplicates = [
       { order: listItem(), otherOrder: listItem({ id: O2 }), matchedBy: "phone", createdAt: "2026-11-18T07:31:00Z" },
     ];
     renderAt("/don");
     await screen.findByRole("row", { name: /DH0001236/ });
-    expect(await screen.findByRole("link", { name: "Đơn trùng (1)" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Lọc" }));
+    // D1: không còn nút "Đơn trùng" ở đầu trang (số đơn trùng nằm ở menu trái); D2: kỳ ngày ở ngoài khung Lọc.
+    expect(screen.queryByRole("link", { name: /Đơn trùng/ })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Kỳ" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
+    expect(screen.queryByRole("combobox", { name: "Ngày tạo" })).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Nghi trùng" }));
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("duplicateSuspect")).toBe("true");
@@ -311,7 +392,7 @@ describe("Danh sách đơn", () => {
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.getAll("trafficSourceId")).toEqual([fake.list[0]?.trafficSourceId]);
     });
-    expect(screen.getByRole("button", { name: "Lọc · 2" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Bộ lọc · 2" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc Nguồn: Zalo" }));
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.getAll("trafficSourceId")).toEqual([]);
@@ -325,8 +406,7 @@ describe("Danh sách đơn", () => {
     vi.setSystemTime(new Date("2026-11-19T16:59:50Z")); // 23:59:50 ngày 19/11 giờ Việt Nam
     renderAt("/don");
     await screen.findByRole("row", { name: /DH0001236/ });
-    fireEvent.click(screen.getByRole("button", { name: "Lọc" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Ngày tạo" }), { target: { value: "today" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Kỳ" }), { target: { value: "today" } });
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("createdFrom")).toBe("2026-11-18T17:00:00.000Z");
     });
@@ -471,6 +551,42 @@ describe("Danh sách đơn: khung chi tiết bên phải (HV15)", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "DH0001236" })).toBeNull();
     });
+  });
+
+  it("D3: bấm vào bất kỳ chỗ nào trên dòng (trừ ô tích và ⋯) mở khung xem nhanh", async () => {
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    fireEvent.click(within(rowOf(/DH0001236/)).getByText("0987 654 321"));
+    expect(await screen.findByRole("dialog", { name: "DH0001236" })).toBeTruthy();
+    cleanup();
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    fireEvent.click(within(rowOf(/DH0001236/)).getByRole("checkbox"));
+    fireEvent.click(within(rowOf(/DH0001236/)).getByRole("button", { name: "Thao tác DH0001236" }));
+    expect(screen.queryByRole("dialog", { name: "DH0001236" })).toBeNull();
+  });
+
+  it("D4: khung xem nhanh có nút chính theo bước của đơn (Xác nhận) dùng đúng lệnh xác nhận đang có", async () => {
+    fake.grants = grantsOf("order.confirm");
+    fake.orders.set(O1, order({ id: O1, code: "DH0001236", version: 7, status: "new", label: "new" }));
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    fireEvent.click(within(rowOf(/DH0001236/)).getByRole("button", { name: "DH0001236" }));
+    const drawer = await screen.findByRole("dialog", { name: "DH0001236" });
+    fireEvent.click(await within(drawer).findByRole("button", { name: "Xác nhận" }));
+    await waitFor(() => {
+      expect(fake.writes.at(-1)).toMatchObject({ path: `/api/v1/orders/${O1}/confirm`, body: { version: 7 } });
+    });
+  });
+
+  it("D4: đơn chờ duyệt giảm giá, người có quyền duyệt thấy 'Duyệt giảm giá và xác nhận'; luôn còn 'Mở trang đầy đủ'", async () => {
+    fake.grants = grantsOf("order.confirm", "order.discount.approve");
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001235/ });
+    fireEvent.click(within(rowOf(/DH0001235/)).getByRole("button", { name: "DH0001235" }));
+    const drawer = await screen.findByRole("dialog", { name: "DH0001235" });
+    expect(await within(drawer).findByRole("button", { name: "Duyệt giảm giá và xác nhận" })).toBeTruthy();
+    expect(within(drawer).getByRole("link", { name: "Mở trang đầy đủ" })).toBeTruthy();
   });
 
   it("menu ⋯ của dòng: Xem nhanh và Mở trang đầy đủ", async () => {

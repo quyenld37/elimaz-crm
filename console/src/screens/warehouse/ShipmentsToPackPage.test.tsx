@@ -92,11 +92,11 @@ describe("Đóng gói — danh sách", () => {
   it("bộ lọc: Chưa in nhãn gửi labelPrinted=false; Đã đóng gói gửi packingStatus=packed; đổi kho gửi warehouseId", async () => {
     renderAt("/warehouse/pack");
     await screen.findByRole("row", { name: /DH0001240/ });
-    fireEvent.click(screen.getByRole("button", { name: "Chưa in nhãn" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Chưa in nhãn" }));
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("labelPrinted")).toBe("false");
     });
-    fireEvent.click(screen.getByRole("button", { name: "Đã đóng gói" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Đã đóng gói" }));
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("packingStatus")).toBe("packed");
     });
@@ -117,7 +117,7 @@ describe("Đóng gói — danh sách", () => {
     fake.nextCursor = "c2";
     renderAt("/warehouse/pack");
     expect(await screen.findByRole("button", { name: "Tải thêm" })).toBeTruthy();
-    expect(screen.getByText("Đang hiện 5 vận đơn, còn nữa")).toBeTruthy();
+    expect(screen.getByText("Đang xem 5 vận đơn, còn nữa")).toBeTruthy();
   });
 
   it("chọn 5 dòng: thanh chọn nhiều kể số theo hãng; thiếu quyền in thì không có In nhãn, In phiếu nhặt", async () => {
@@ -222,7 +222,7 @@ describe("Đóng gói — in nhãn theo lô (VC04)", () => {
     const bar = await selectAll();
     fireEvent.click(within(bar).getByRole("button", { name: "In nhãn" }));
     await waitFor(() => {
-      expect(document.querySelector(".box-err")).not.toBeNull();
+      expect(screen.getByRole("alert")).toBeTruthy();
     });
     expect(screen.queryByRole("dialog")).toBeNull();
   });

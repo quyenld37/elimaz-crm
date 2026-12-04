@@ -20,6 +20,7 @@ import {
   Notice,
   ProductThumb,
   Progress,
+  RateBar,
   STATUS_TONE,
   StatTile,
   StatTiles,
@@ -119,6 +120,19 @@ export function ComponentGallery() {
               },
             ]}
           />
+          <ActionMenu
+            label="Trạng thái mẫu"
+            triggerText="Đang mở"
+            items={[
+              { label: "Đang mở", current: true, onSelect: () => undefined },
+              {
+                label: "Xong",
+                onSelect: () => {
+                  setPicked("Xong");
+                },
+              },
+            ]}
+          />
           {picked !== "" && <span className="small muted">Đã chọn: {picked}</span>}
         </div>
       </section>
@@ -159,6 +173,13 @@ export function ComponentGallery() {
           <Money amount={-300_000} />
           <Progress value={87} max={200} unit="lượt" />
           <Progress value={96} max={100} warnText="sắp hết" />
+        </div>
+        {/* Thanh nhận/hoàn (Task 646): danh sách khách, hồ sơ khách, thẻ Khách trong chi tiết đơn. */}
+        <div className="ui-gallery-row">
+          <RateBar received={9} returned={2} rateBp={1818} />
+          <RateBar received={6} returned={4} rateBp={4000} alert />
+          <RateBar received={0} returned={0} rateBp={0} />
+          <RateBar received={21} returned={1} rateBp={454} showText={false} />
         </div>
         <InfoList
           items={[

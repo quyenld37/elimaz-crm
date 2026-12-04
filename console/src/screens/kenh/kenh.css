@@ -1,6 +1,23 @@
 /* Màn Kênh kết nối và Cài đặt hộp chat (Task 178). Lớp chép từ mockup đã chốt docs/mockups/m4/m4.css, cai-dat.html
    (style riêng của trang), m1.css (.tabs), m2.css (.kv, .act, .radios); chỉ dùng biến có sẵn của console (không màu,
    cỡ chữ, bo góc mới). Bọc trong .chat-set để không đè lớp cùng tên của màn khác. */
+
+/* Khung trang (ux-0312, DESIGN.md mục Layout): đầu trang → thông báo → thẻ → nội dung xếp dọc cách 24px bằng gap,
+   không margin rải rác. */
+.chat-set {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-content: start;
+  min-width: 0;
+}
+.chat-set .set-body {
+  min-width: 0;
+}
+.chat-set .card.chlist {
+  padding: 0;
+  gap: 0;
+}
 .chat-set .cfg {
   display: grid;
   gap: var(--space-md);
@@ -16,8 +33,14 @@
 .chat-set .card > .stack-sm {
   min-width: 0;
 }
-.chat-set .card > .stack-sm {
-  margin-top: var(--space-sm);
+/* Thẻ: tiêu đề + nút cùng hàng, nội dung cách 16px (gap, không margin). */
+.chat-set .card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+}
+.chat-set .card > .row-between + * {
+  margin-top: 0;
 }
 .chat-set .card-f {
   display: flex;
@@ -28,10 +51,11 @@
   padding-top: var(--space-md);
   border-top: 1px solid var(--rule);
 }
+/* Chưa lưu: cần chú ý (vàng), không phải lỗi. */
 .chat-set .unsaved {
   font-size: 13px;
-  font-weight: 600;
-  color: var(--buy);
+  font-weight: 500;
+  color: var(--warn-text);
 }
 
 /* Thẻ (m1.css .tabs) */
@@ -49,14 +73,14 @@
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
-  font: 600 14px/1 var(--font-body);
+  font: 500 14px/1 var(--font-body);
   color: var(--muted);
   cursor: pointer;
   text-decoration: none;
 }
 .chat-set .tab[aria-current="page"] {
   color: var(--ink);
-  border-bottom-color: var(--buy);
+  border-bottom-color: var(--ink);
 }
 
 /* Nhóm nút chọn một (m4.css .seg) */
@@ -90,6 +114,8 @@
   object-fit: cover;
   flex: none;
   background: var(--surface);
+  /* Ảnh chưa tải xong hay trong suốt vẫn thấy khung tròn, không thành khoảng trống. */
+  box-shadow: inset 0 0 0 1px var(--rule);
 }
 .chat-set .chrow {
   display: grid;
@@ -122,6 +148,12 @@
 .chat-set .chrow > * {
   min-width: 0;
 }
+.chat-set .chrow .stack-sm {
+  grid-template-columns: minmax(0, 1fr);
+}
+.chat-set .chrow .small {
+  overflow-wrap: anywhere;
+}
 .chat-set .c-end {
   justify-items: start;
 }
@@ -130,14 +162,15 @@
     grid-template-columns: 40px minmax(0, 1fr);
     padding: var(--space-md) var(--space-sm);
   }
+  /* Nút thẳng mép trái với tên (cột 2), không lệch ra dưới ảnh đại diện. */
   .chat-set .chrow > .c-end {
-    grid-column: 1 / -1;
+    grid-column: 2 / -1;
   }
 }
 .chat-set .feats {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 6px;
+  gap: var(--space-xs) var(--space-sm);
 }
 
 /* m2.css .kv, .act, .radios */
@@ -182,12 +215,12 @@
 }
 .chat-set .cnt.is-over {
   color: var(--buy);
-  font-weight: 600;
+  font-weight: 500;
 }
 .chat-set .qrs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-sm);
 }
 .chat-set .qr {
   display: inline-flex;
@@ -209,7 +242,7 @@
 }
 .chat-set .qr.is-err {
   border-color: var(--buy);
-  background: var(--soft-sale);
+  background: var(--danger-soft);
 }
 .chat-set .lines-f {
   display: grid;
@@ -244,21 +277,30 @@
 .chat-set .lbs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-sm);
 }
 .chat-set .lb {
   display: inline-flex;
   align-items: center;
   padding: 0 8px;
-  border-radius: var(--r);
+  /* Bản B (tag-n): nhãn bo tròn, sắc "Xám" không nền mà viền mảnh. */
+  border-radius: 999px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 20px;
   white-space: nowrap;
   max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
   border: 1px solid transparent;
+}
+.chat-set .lb-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-set .lb .ibtn {
+  flex: none;
 }
 .chat-set .lb-btn {
   min-height: var(--tap);
@@ -270,8 +312,9 @@
   color: var(--title);
 }
 .chat-set .lb-2 {
-  background: var(--surface);
+  background: transparent;
   color: var(--label);
+  border-color: var(--rule);
 }
 .chat-set .lb-3 {
   background: var(--paper);
@@ -370,4 +413,120 @@
 }
 .pg-why {
   color: var(--ink);
+}
+
+/* L9, L10: ô chọn Page; danh sách khối bên trái, khung sửa một khối bên phải. */
+.chat-set .page-pick {
+  max-width: 420px;
+}
+.chat-set .set-split {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: start;
+}
+@media (max-width: 759px) {
+  .chat-set .set-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.chat-set .set-list {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.chat-set .set-item {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+}
+.chat-set .set-item[aria-current="true"] {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+.chat-set .set-item .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-set .set-edit {
+  min-width: 0;
+}
+.chat-set .set-edit[hidden],
+.chat-set .set-edit [hidden] {
+  display: none;
+}
+/* L13: bảng mẫu bên trái, khung sửa bên phải; thanh Lưu dính đáy khung sửa. */
+.chat-set .set-split.set-split-tpl {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 440px);
+}
+@media (max-width: 759px) {
+  .chat-set .set-split.set-split-tpl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.chat-set .set-edit .card-f {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+  padding-top: var(--space-sm);
+}
+
+/* Thanh lọc của Mẫu trả lời: ô tìm giãn + ô chọn phạm vi cùng một hàng, cùng cao; nhãn ô chọn chỉ cho trình đọc màn hình
+   (ô tìm cũng không có nhãn hiện), để hai ô thẳng mép trên. Điện thoại: hai hàng. */
+.chat-set .tpl-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
+  gap: var(--space-sm);
+  align-items: start;
+}
+.chat-set .tpl-filter .ui-lbl {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 759px) {
+  .chat-set .tpl-filter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Tên mẫu dài: nút chữ không vượt ô, cắt "…" (tên đủ ở title). */
+.chat-set .ui-dt-text > .ui-btn {
+  max-width: 100%;
+  min-width: 0;
+}
+/* Phím tắt và tên mẫu cùng một dòng, mỗi phần tự cắt "…" trong ô. */
+.chat-set .tpl-name {
+  display: flex;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.chat-set .tpl-name > .ellip {
+  flex: 0 1 auto;
+}
+/* Phím tắt ngắn giữ đủ (chỉ cắt khi dài hơn nửa ô); tên mẫu chịu phần cắt. */
+.chat-set .tpl-name > b.ellip {
+  flex: 0 0 auto;
+  max-width: 50%;
+}
+.chat-set .tpl-name > span.ellip {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* Nhãn trong bảng Nhãn hội thoại: tên dài xuống dòng trong nhãn, không cắt cụt. */
+.chat-set .lb.lb-wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }

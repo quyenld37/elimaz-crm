@@ -21,6 +21,7 @@ const retA: Return = {
   code: "TH0000031",
   orderId: OA,
   shipmentId: SA,
+  trackingCode: "BE0098811111VN",
   kind: "carrier_return",
   status: "requested",
   refundAmount: 0,
@@ -99,6 +100,27 @@ describe("Nhận hàng hoàn — danh sách", () => {
 });
 
 describe("Nhận hàng hoàn — theo món (TD04)", () => {
+  it("G10: 'Tất cả tốt' điền Tốt = số gửi đi, Hỏng và Thiếu = 0; nút − / + đổi một đơn vị và vẫn sửa tay được", async () => {
+    renderAt(`/warehouse/returns/receive/${RA}`);
+    const c = await card();
+    fireEvent.click(within(c).getByRole("button", { name: "Tất cả tốt" }));
+    expect(box(c, "Tốt DAM0123-BE-M")).toHaveProperty("value", "2");
+    expect(box(c, "Tốt TUI0090-NAU")).toHaveProperty("value", "1");
+    expect(box(c, "Hỏng DAM0123-BE-M")).toHaveProperty("value", "0");
+    expect(within(c).getByRole<HTMLButtonElement>("button", { name: "Nhận vào kho" }).disabled).toBe(false);
+    // Chuyển một món từ Tốt sang Hỏng bằng − / +: tổng giữ nguyên.
+    fireEvent.click(within(c).getByRole("button", { name: "Giảm Tốt DAM0123-BE-M" }));
+    expect(within(c).getByRole<HTMLButtonElement>("button", { name: "Nhận vào kho" }).disabled).toBe(true);
+    fireEvent.click(within(c).getByRole("button", { name: "Tăng Hỏng DAM0123-BE-M" }));
+    expect(box(c, "Hỏng DAM0123-BE-M")).toHaveProperty("value", "1");
+    expect(within(c).getByRole<HTMLButtonElement>("button", { name: "Nhận vào kho" }).disabled).toBe(false);
+    // − không xuống dưới 0.
+    fireEvent.click(within(c).getByRole("button", { name: "Giảm Thiếu DAM0123-BE-M" }));
+    expect(box(c, "Thiếu DAM0123-BE-M")).toHaveProperty("value", "0");
+    fireEvent.change(box(c, "Tốt TUI0090-NAU"), { target: { value: "0" } });
+    expect(within(c).getByRole<HTMLButtonElement>("button", { name: "Nhận vào kho" }).disabled).toBe(true);
+  });
+
   it("gửi 2, nhập 1 / 0 / 0 → nút khóa, 'Còn thiếu 1 món chưa phân loại'", async () => {
     renderAt(`/warehouse/returns/receive/${RA}`);
     const c = await card();
@@ -189,6 +211,72 @@ describe("Nhận hàng hoàn — theo món (TD04)", () => {
     fake.returns.set(RA, { ...retA, status: "cancelled" });
     renderAt(`/warehouse/returns/receive/${RA}`);
     expect(await screen.findByText("Phiếu TH0000031 không còn chờ nhận.")).toBeTruthy();
-    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("textbox", { name: /^Tốt / })).toBeNull();
+  });
+});
+
+describe("Nhận hàng hoàn — quét / gõ mã vận đơn (G11)", () => {
+  const input = () => screen.findByRole("textbox", { name: "Mã vận đơn" });
+
+  it("gõ mã (thường, có khoảng trắng) → hỏi máy chủ theo mã và nhảy thẳng tới phiếu", async () => {
+    renderAt("/warehouse/returns/receive");
+    fireEvent.change(await input(), { target: { value: " be0098811111vn " } });
+    fireEvent.click(screen.getByRole("button", { name: "Mở phiếu" }));
+    expect(await screen.findByRole("region", { name: "Nhận hàng hoàn · TH0000031" })).toBeTruthy();
+    expect(
+      fake.returnQueries.some((q) => q.includes("trackingCode=be0098811111vn") && q.includes("status=requested")),
+    ).toBe(true);
+  });
+
+  it("phiếu khách trả cùng vận đơn không bị mở nhầm như hàng hoàn của hãng", async () => {
+    fake.returns.set("0195f3b2-0000-7000-8000-00000000a199", {
+      ...retA,
+      id: "0195f3b2-0000-7000-8000-00000000a199",
+      code: "TH0000099",
+      kind: "customer_return",
+    });
+    renderAt("/warehouse/returns/receive");
+    fireEvent.change(await input(), { target: { value: "BE0098811111VN" } });
+    fireEvent.click(screen.getByRole("button", { name: "Mở phiếu" }));
+    expect(await screen.findByRole("region", { name: "Nhận hàng hoàn · TH0000031" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Phiếu khớp mã vận đơn" })).toBeNull();
+  });
+
+  it("mã không có phiếu chờ nhận → báo 'Không có phiếu chờ nhận cho mã …', ở lại trang", async () => {
+    renderAt("/warehouse/returns/receive");
+    fireEvent.change(await input(), { target: { value: "KHONGCO1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Mở phiếu" }));
+    expect(await screen.findByText("Không có phiếu chờ nhận cho mã KHONGCO1")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Nhận hàng hoàn · TH0000031" })).toBeNull();
+  });
+
+  it("ô trống thì nút khóa; trình duyệt không có BarcodeDetector thì không có nút Quét mã", async () => {
+    renderAt("/warehouse/returns/receive");
+    await input();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Mở phiếu" }).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Quét mã" })).toBeNull();
+  });
+
+  it("có BarcodeDetector và camera: bấm Quét mã mở camera; đọc được mã thì mở phiếu", async () => {
+    const stop = vi.fn();
+    vi.stubGlobal(
+      "BarcodeDetector",
+      class {
+        detect() {
+          return Promise.resolve([{ rawValue: "BE0098811111VN" }]);
+        }
+      },
+    );
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: () => Promise.resolve({ getTracks: () => [{ stop }] }) },
+    });
+    HTMLMediaElement.prototype.play = () => Promise.resolve();
+    renderAt("/warehouse/returns/receive");
+    fireEvent.click(await screen.findByRole("button", { name: "Quét mã" }));
+    expect(await screen.findByRole("region", { name: "Nhận hàng hoàn · TH0000031" })).toBeTruthy();
+    await waitFor(() => {
+      expect(stop).toHaveBeenCalled();
+    });
   });
 });

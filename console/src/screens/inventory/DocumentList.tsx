@@ -3,7 +3,7 @@
 // API không kèm dòng hay người tạo, nên bảng không có cột "Số lượng" và cột "Tạo" chỉ có giờ (tệp task, Q3).
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import {
   getMe,
   listStockDocuments,
@@ -12,13 +12,23 @@ import {
   type StockDocumentKind,
   type StockDocumentStatus,
 } from "../../api";
-import { errorMessage, unwrap } from "../../app/errors";
+import { unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
-import { KINDS, KIND_LABEL, STATUSES, STATUS_CHIP, STATUS_LABEL, formatTime } from "./documentRules";
+import { KINDS, KIND_LABEL, STATUSES, STATUS_LABEL, formatTime } from "./documentRules";
 import { canAt } from "./stocktakeRules";
-import { WarehouseSelect } from "./WarehouseSelect";
+import { warehouseSearchHint } from "./WarehouseSelect";
 import "./inventory.css";
-import { Button, DataTable, type DataColumn } from "../../ui";
+import {
+  ActionMenu,
+  Button,
+  DataTable,
+  PageHeader,
+  Select,
+  Stack,
+  StatusChip,
+  statusTone,
+  type DataColumn,
+} from "../../ui";
 
 export const DOCS_PATH = "/kho/phieu";
 export const NEW_DOC = "moi";
@@ -28,6 +38,7 @@ const isKind = (v: string): v is StockDocumentKind => KINDS.some((k) => k === v)
 const isStatus = (v: string): v is StockDocumentStatus => STATUSES.some((s) => s === v);
 
 export function DocumentList() {
+  const navigate = useNavigate();
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
   const warehouses = useQuery({
     queryKey: queryKey("inventory.warehouses"),
@@ -62,127 +73,146 @@ export function DocumentList() {
   });
 
   const list = warehouses.data ?? [];
-  const rows = docs.data?.pages.flatMap((p) => p.items) ?? [];
+  const warehouseName = (id: string) => list.find((w) => w.id === id)?.name ?? "—";
+  const rows = docs.data?.pages.flatMap((p) => p.items);
+  const filtered = status !== "" || kind !== "" || warehouseId !== "";
+
+  const columns: readonly DataColumn<StockDocument>[] = [
+    {
+      key: "code",
+      header: "Phiếu",
+      phone: "title",
+      cell: (d) => (
+        <Link className="bold cell-a" to={`${DOCS_PATH}/${encodeURIComponent(d.id)}`}>
+          {d.code}
+        </Link>
+      ),
+    },
+    { key: "kind", header: "Loại", phone: "meta", cell: (d) => KIND_LABEL[d.kind] },
+    { key: "warehouse", header: "Kho", phone: "meta", truncate: true, cell: (d) => warehouseName(d.warehouseId) },
+    {
+      key: "supplier",
+      header: "Nhà cung cấp",
+      phone: "hide",
+      truncate: true,
+      cell: (d) => (d.supplierName === "" ? <span className="muted">—</span> : d.supplierName),
+    },
+    {
+      key: "status",
+      header: "Trạng thái",
+      phone: "badge",
+      cell: (d) => <StatusChip tone={statusTone("stockDocument", d.status)}>{STATUS_LABEL[d.status]}</StatusChip>,
+    },
+    {
+      key: "created",
+      header: "Tạo",
+      kind: "date",
+      phone: "value",
+      cell: (d) => <span className="small num">{formatTime(d.createdAt)}</span>,
+    },
+  ];
 
   return (
-    <>
-      <div className="page-h">
-        <div>
-          <h1>Phiếu kho</h1>
-          <p className="sub">
-            Phiếu nháp chưa đổi tồn. Chỉ khi ghi sổ tồn kho mới thay đổi; phiếu đã ghi sổ không sửa được.
-          </p>
-        </div>
-        {canCreate && (
-          <div className="row">
-            <Button variant="primary" to={`${DOCS_PATH}/${NEW_DOC}`}>
-              Tạo phiếu
-            </Button>
+    <div className="doc-list">
+      <Stack gap="lg">
+        <PageHeader
+          title="Phiếu kho"
+          actions={
+            canCreate ? (
+              <span className="doc-new">
+                <Button variant="primary" to={`${DOCS_PATH}/${NEW_DOC}?kind=import`}>
+                  Tạo phiếu nhập
+                </Button>
+                <ActionMenu
+                  label="Tạo loại phiếu khác"
+                  items={KINDS.filter((k) => k !== "import").map((k) => ({
+                    label: `Tạo ${KIND_LABEL[k].toLowerCase()}`,
+                    onSelect: () => {
+                      void navigate(`${DOCS_PATH}/${NEW_DOC}?kind=${k}`);
+                    },
+                  }))}
+                />
+              </span>
+            ) : undefined
+          }
+        />
+
+        <Stack gap="md">
+          <div className="inv-filters inv-nolbl">
+            <Select
+              label="Kho"
+              placeholder={warehouseSearchHint(list.length + 1)}
+              value={warehouseId}
+              options={[
+                { value: "", label: "Kho · Mọi kho" },
+                ...list.map((w) => ({ value: w.id, label: `Kho · ${w.name}` })),
+              ]}
+              onChange={setWarehouseId}
+            />
+            <Select
+              label="Trạng thái phiếu"
+              value={status}
+              options={[
+                { value: "", label: "Trạng thái · Mọi trạng thái" },
+                ...STATUSES.map((s) => ({ value: s, label: `Trạng thái · ${STATUS_LABEL[s]}` })),
+              ]}
+              onChange={(v) => {
+                setStatus(isStatus(v) ? v : "");
+              }}
+            />
+            <Select
+              label="Loại phiếu"
+              value={kind}
+              options={[
+                { value: "", label: "Loại · Mọi loại" },
+                ...KINDS.map((k) => ({ value: k, label: `Loại · ${KIND_LABEL[k]}` })),
+              ]}
+              onChange={(v) => {
+                setKind(isKind(v) ? v : "");
+              }}
+            />
           </div>
-        )}
-      </div>
 
-      <div className="toolbar">
-        <div className="select-wrap">
-          <WarehouseSelect
-            ariaLabel="Kho"
-            allLabel="Mọi kho"
-            warehouses={list}
-            value={warehouseId}
-            onChange={setWarehouseId}
+          <DataTable
+            caption="Phiếu kho"
+            columns={columns}
+            rows={rows}
+            rowKey={(d) => d.id}
+            rowClass={rowClass}
+            loading={docs.isPending}
+            loadingLabel="Đang tải phiếu kho"
+            refreshing={docs.isFetching && !docs.isFetchingNextPage && rows !== undefined}
+            error={docs.isError ? docs.error : undefined}
+            onRetry={() => void docs.refetch()}
+            empty={{
+              title: "Chưa có phiếu kho nào",
+              text: "Phiếu nhập làm tồn kho tăng khi ghi sổ.",
+              action: canCreate ? { label: "Tạo phiếu nhập", to: `${DOCS_PATH}/${NEW_DOC}?kind=import` } : undefined,
+            }}
+            filtered={filtered}
+            filteredText="Đổi hoặc bỏ bớt bộ lọc để xem thêm."
+            onClearFilters={() => {
+              setWarehouseId("");
+              setStatus("");
+              setKind("");
+            }}
+            more={
+              rows === undefined
+                ? undefined
+                : {
+                    shown: rows.length,
+                    hasMore: docs.hasNextPage,
+                    noun: "phiếu mới nhất",
+                    step: PAGE_SIZE,
+                    onMore: () => void docs.fetchNextPage(),
+                    loading: docs.isFetchingNextPage,
+                  }
+            }
           />
-        </div>
-        <div className="select-wrap">
-          <select
-            aria-label="Trạng thái phiếu"
-            value={status}
-            onChange={(e) => {
-              const v = e.target.value;
-              setStatus(isStatus(v) ? v : "");
-            }}
-          >
-            <option value="">Mọi trạng thái</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABEL[s]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="select-wrap">
-          <select
-            aria-label="Loại phiếu"
-            value={kind}
-            onChange={(e) => {
-              const v = e.target.value;
-              setKind(isKind(v) ? v : "");
-            }}
-          >
-            <option value="">Mọi loại</option>
-            {KINDS.map((k) => (
-              <option key={k} value={k}>
-                {KIND_LABEL[k]}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {docs.isError && (
-        <div className="box box-err" role="alert" style={{ marginBottom: 16 }}>
-          {errorMessage(docs.error)}
-        </div>
-      )}
-      {docs.isPending && <p className="muted">Đang tải…</p>}
-      {docs.isSuccess && rows.length === 0 && (
-        <div className="empty">
-          <h2>{status === "" && kind === "" ? "Chưa có phiếu kho nào" : "Không có phiếu nào khớp"}</h2>
-        </div>
-      )}
-
-      {rows.length > 0 && (
-        <>
-          <DataTable caption="Phiếu kho" columns={COLUMNS} rows={rows} rowKey={(d) => d.id} rowClass={rowClass} />
-          {docs.hasNextPage && (
-            <div className="more">
-              <span>{`Đang hiện ${String(rows.length)} phiếu mới nhất.`}</span>
-              <Button variant="text" disabled={docs.isFetchingNextPage} onClick={() => void docs.fetchNextPage()}>
-                {`Tải thêm ${String(PAGE_SIZE)}`}
-              </Button>
-            </div>
-          )}
-        </>
-      )}
-    </>
+        </Stack>
+      </Stack>
+    </div>
   );
 }
 
 const rowClass = (d: StockDocument) => (d.status === "cancelled" ? "is-muted" : undefined);
-
-const COLUMNS: readonly DataColumn<StockDocument>[] = [
-  {
-    key: "code",
-    header: "Phiếu",
-    cell: (d) => (
-      <Link className="bold cell-a" to={`${DOCS_PATH}/${encodeURIComponent(d.id)}`}>
-        {d.code}
-      </Link>
-    ),
-  },
-  { key: "kind", header: "Loại", cell: (d) => KIND_LABEL[d.kind] },
-  {
-    key: "supplier",
-    header: "Nhà cung cấp",
-    cell: (d) => (
-      <span className={d.supplierName === "" ? "muted" : "clamp2 sup-name"}>
-        {d.supplierName === "" ? "—" : d.supplierName}
-      </span>
-    ),
-  },
-  {
-    key: "status",
-    header: "Trạng thái",
-    cell: (d) => <span className={STATUS_CHIP[d.status]}>{STATUS_LABEL[d.status]}</span>,
-  },
-  { key: "created", header: "Tạo", cell: (d) => <span className="small">{formatTime(d.createdAt)}</span> },
-];

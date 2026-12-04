@@ -8,17 +8,17 @@ import { resendShipment, resolveShipmentCreate, type Shipment } from "../../api"
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
-import { Button } from "../../ui";
+import { Button, StatusChip, type Tone } from "../../ui";
 import { reloadOrder } from "../don/orderData";
 import { shipmentKey } from "./useShipment";
 
 export const TEXT_NO_SHIP_PERM = 'Bạn không có quyền gửi hãng ở kho của đơn này (quyền "Gửi hãng" theo kho)';
 
-function Head({ chip, chipClass }: { chip: string; chipClass: string }) {
+function Head({ chip, tone }: { chip: string; tone: Tone }) {
   return (
     <div className="row-between">
       <h2>Vận chuyển</h2>
-      <span className={chipClass}>{chip}</span>
+      <StatusChip tone={tone}>{chip}</StatusChip>
     </div>
   );
 }
@@ -93,7 +93,7 @@ function Unknown({ s, canShip, orderId }: { s: Shipment; canShip: boolean; order
       : 'Vận đơn về "Chưa gửi được", rồi bấm Gửi lại';
   return (
     <>
-      <Head chip="Không rõ hãng đã tạo chưa" chipClass="chip chip-err" />
+      <Head chip="Không rõ hãng đã tạo chưa" tone="danger" />
       <div className="box box-err small">
         <b>{`Không rõ ${account(s)} đã tạo vận đơn chưa.`}</b>
         {` Gửi lúc ${shortTime(s.createdAt)}; hãng chưa trả lời chắc chắn. Vào trang hãng tìm mã `}
@@ -148,7 +148,7 @@ function NotSent({ s, canShip, orderId }: { s: Shipment; canShip: boolean; order
   );
   return (
     <>
-      <Head chip="Chưa gửi được" chipClass="chip chip-err" />
+      <Head chip="Chưa gửi được" tone="danger" />
       <div className="box box-err small">
         <b>Hãng xác nhận chưa tạo vận đơn.</b>
         {` ${account(s)} · mã CRM `}
@@ -211,14 +211,14 @@ export function CreateStateBanner(props: {
       case "rejected":
         return (
           <>
-            <Head chip="Chưa gửi hãng" chipClass="chip" />
+            <Head chip="Chưa gửi hãng" tone="new" />
             <RejectedNote s={s} onEdit={props.onEdit} />
           </>
         );
       default:
         return (
           <>
-            <Head chip="Đang gửi hãng…" chipClass="chip chip-dark" />
+            <Head chip="Đang gửi hãng" tone="current" />
             <p className="small">
               {`${account(s)} · gửi lúc ${shortTime(s.createdAt)} · `}
               <span className="num">{s.code}</span>

@@ -1,7 +1,18 @@
 // Luật hiện của màn Kiểm kho (kế hoạch M1 Task 329; mockup docs/mockups/m1/kho-kiem-kho.html, trạng thái C, D, F).
 import { describe, expect, it } from "vitest";
 import type { Grant, StocktakeLine, VariantSearchHit } from "../../api";
-import { canAt, confirmText, lineKind, matchHit, parseCount, preview, signedDelta } from "./stocktakeRules";
+import {
+  bySeverity,
+  canAt,
+  confirmText,
+  lineKind,
+  matchesQuery,
+  matchHit,
+  parseCount,
+  preview,
+  signedDelta,
+  totals,
+} from "./stocktakeRules";
 
 const WH = "0195f3b2-0000-7000-8000-00000000a001";
 const OTHER = "0195f3b2-0000-7000-8000-00000000a002";
@@ -54,17 +65,53 @@ describe("lineKind", () => {
   });
 });
 
-describe("preview", () => {
-  it("mã lệch và mã khớp có hàng đang giao hiện riêng; mã khớp còn lại gộp; danh sách thiếu so với phần giữ", () => {
-    const p = preview([KH05, KH07, OVER, MATCH1, MATCH2]);
-    expect(p.rows.map((l) => l.variantId)).toEqual(["v1", "v2", "v3"]);
-    expect(p.matched.map((l) => l.variantId)).toEqual(["v4", "v5"]);
-    expect(p.changed.map((l) => l.variantId)).toEqual(["v2", "v3"]);
+describe("preview (S12)", () => {
+  it("chỉ mã lệch nằm ở rows, xếp thiếu so với phần giữ → thiếu → thừa; mọi mã khớp gom vào matched (kể cả KH05)", () => {
+    const p = preview([OVER, KH05, UNDER, KH07, MATCH1, MATCH2]);
+    expect(p.rows.map((l) => l.variantId)).toEqual(["v2", "v6", "v3"]);
+    expect(p.matched.map((l) => l.variantId)).toEqual(["v1", "v4", "v5"]);
+    expect(p.changed.map((l) => l.variantId)).toEqual(["v3", "v6", "v2"]);
     expect(p.shortHeld.map((l) => l.variantId)).toEqual(["v2"]);
+  });
+
+  it("cùng mức giữ thứ tự máy chủ trả", () => {
+    const a = line(10, { delta: 1, availableAfter: 5 });
+    const b = line(11, { delta: 4, availableAfter: 5 });
+    expect(bySeverity([b, a]).map((l) => l.variantId)).toEqual(["v11", "v10"]);
   });
 
   it("phiên rỗng", () => {
     expect(preview([])).toEqual({ rows: [], matched: [], changed: [], shortHeld: [] });
+  });
+});
+
+describe("totals: bốn ô tóm tắt", () => {
+  it("khớp, thừa (mã, cái), thiếu (mã, cái; gồm cả thiếu so với phần giữ), thiếu so với phần giữ", () => {
+    expect(totals([KH05, KH07, OVER, MATCH1, UNDER])).toEqual({
+      matched: 2,
+      over: { codes: 1, units: 1 },
+      under: { codes: 2, units: 5 },
+      shortHeld: 1,
+    });
+  });
+  it("rỗng", () => {
+    expect(totals([])).toEqual({
+      matched: 0,
+      over: { codes: 0, units: 0 },
+      under: { codes: 0, units: 0 },
+      shortHeld: 0,
+    });
+  });
+});
+
+describe("matchesQuery (S11)", () => {
+  it("mọi từ gõ phải có, bỏ dấu, không phân biệt hoa thường; ô trống khớp hết", () => {
+    const f = ["DAM0123-DEN-M", "Đầm suông công sở", "Đen", "M"];
+    expect(matchesQuery("", f)).toBe(true);
+    expect(matchesQuery("  dam0123 ", f)).toBe(true);
+    expect(matchesQuery("dam suong", f)).toBe(true);
+    expect(matchesQuery("dam xanh", f)).toBe(false);
+    expect(matchesQuery("den m", [undefined, ...f])).toBe(true);
   });
 });
 

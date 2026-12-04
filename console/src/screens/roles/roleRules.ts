@@ -1,6 +1,7 @@
 // Luật hiển thị của màn Vai trò (kế hoạch M1 Task M1-56; mockup docs/mockups/m1/vai-tro.html). Luật thật ở API
 // (identity.CreateRole, UpdateRole, ArchiveRole): các hàm ở đây chỉ dựng nhãn và làm mờ quyền chắc chắn bị từ chối.
 import type { Grant, PermissionInfo, Role } from "../../api";
+import { foldVN } from "../../ui";
 import { isCustom } from "../staff/staffRules";
 
 export const OWNER_KEY = "owner";
@@ -62,4 +63,41 @@ export function blockedChanges(
   actor: readonly Grant[],
 ): PermissionInfo[] {
   return catalog.filter((p) => before.includes(p.key) !== after.has(p.key) && !canChange(p, actor));
+}
+
+/** H16: quyền khớp từ khóa (không dấu, không phân biệt hoa thường) theo nhãn, mã quyền hoặc tên nhóm; rỗng → hết. */
+export function matchPermissions(items: readonly PermissionInfo[], query: string): PermissionInfo[] {
+  const q = foldVN(query).trim();
+  if (q === "") return [...items];
+  return items.filter((p) => foldVN(`${p.label} ${p.key} ${p.group}`).includes(q));
+}
+
+/**
+ * H17: tích hay bỏ cả nhóm một lần. Bỏ qua quyền người sửa không đổi được (canChange), nên nhóm có quyền mờ thì
+ * "cả nhóm" chỉ là phần được phép. Trả về tập mới (không sửa tập cũ).
+ */
+export function toggleGroup(
+  selected: ReadonlySet<string>,
+  items: readonly PermissionInfo[],
+  on: boolean,
+  actor: readonly Grant[],
+): Set<string> {
+  const next = new Set(selected);
+  for (const p of items) {
+    if (!canChange(p, actor)) continue;
+    if (on) next.add(p.key);
+    else next.delete(p.key);
+  }
+  return next;
+}
+
+/** Trạng thái ô "chọn cả nhóm": chỉ tính các quyền đổi được; không có quyền nào đổi được thì tắt. */
+export function groupState(
+  selected: ReadonlySet<string>,
+  items: readonly PermissionInfo[],
+  actor: readonly Grant[],
+): { checked: boolean; mixed: boolean; disabled: boolean } {
+  const own = items.filter((p) => canChange(p, actor));
+  const n = own.filter((p) => selected.has(p.key)).length;
+  return { checked: own.length > 0 && n === own.length, mixed: n > 0 && n < own.length, disabled: own.length === 0 };
 }

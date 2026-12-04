@@ -245,7 +245,7 @@ describe("ImageManager — ghi", () => {
     renderManager();
     const sel = screen.getByRole("combobox", { name: "Màu của ảnh 1" });
     expect(sel instanceof HTMLSelectElement && sel.value).toBe("Kem");
-    expect(screen.getByRole("option", { name: "Màu: Kem (không còn biến thể)" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Kem (không còn biến thể)" })).toBeTruthy();
   });
 
   it("Ảnh gốc → getOriginalImageUrl rồi tải đường dẫn ký sẵn", async () => {

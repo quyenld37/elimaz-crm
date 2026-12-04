@@ -65,17 +65,16 @@ export function CouponField({ text, onText, onCommit, onClear, check, failed, re
           : null;
   const ok = err === null && check?.ok === true;
   return (
-    <div className="sum-r" style={{ alignItems: "flex-start" }}>
-      <label htmlFor={id} style={{ paddingTop: 8 }}>
-        Mã giảm giá
-      </label>
-      <div className="stack-sm" style={{ justifyItems: "end" }}>
+    <div className="sum-r ld-coupon">
+      <label htmlFor={id}>Mã giảm giá</label>
+      <div className="stack-sm ld-coupon-f">
         <div className="inline-f">
           <input
             id={id}
             className={err === null ? "input" : "input is-err"}
             maxLength={32}
             autoComplete="off"
+            placeholder="VD: ELIMAZ10"
             aria-invalid={err !== null}
             aria-describedby={`${id}-m`}
             value={text}

@@ -50,7 +50,7 @@ const tile = (s: HTMLElement, label: string) => {
 };
 
 describe("OrdersReport — ô tóm tắt so kỳ trước", () => {
-  it("Đơn lên 8 ▲60%, Doanh số ▲19%, Thành công ▼50%, Hoàn kỳ trước 0 không phần trăm, Hủy bằng kỳ trước", async () => {
+  it("Đơn lên 8 ▲60%, Doanh số ▲19%, Thành công ▼50%, Hoàn kỳ trước 0 không phần trăm; không còn ô Hủy (ô thứ năm trùng ý, đã có cột Hủy ở bảng)", async () => {
     renderSales(withPrevious(), PATH);
     const s = await summary();
     await within(s).findByText("▲ 60% so kỳ trước");
@@ -61,7 +61,7 @@ describe("OrdersReport — ô tóm tắt so kỳ trước", () => {
     expect(within(tile(s, "Thành công")).getByText("▼ 50% so kỳ trước")).toBeTruthy();
     expect(within(tile(s, "Hoàn")).getByText("1")).toBeTruthy();
     expect(within(tile(s, "Hoàn")).queryByText(/so kỳ trước/)).toBeNull();
-    expect(within(tile(s, "Hủy")).getByText("= kỳ trước")).toBeTruthy();
+    expect(within(s).queryByText("Hủy")).toBeNull();
   });
 
   it("gọi kỳ trước đúng: 7 ngày 21–27/11 → 14–20/11, cùng cơ sở, nhóm theo kênh, sau khi kỳ này xong", async () => {

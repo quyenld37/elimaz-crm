@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // Chi tiết mã (mockup docs/mockups/m2/ma-giam-gia.html trạng thái D, E). Kế hoạch M2 Task M2-30 Step 1: mã đã dùng →
 // ô giá trị khóa (theo coupon_locked_after_use: chỉ đổi tên, hạn cuối, tổng lượt, trạng thái).
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { DialogHost, clearDialogs, ToastHost, clearToasts } from "../../ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ID1,
@@ -171,11 +172,40 @@ describe("Mã đã có lượt dùng", () => {
     });
   });
 
-  it("người khác vừa sửa (409 version_conflict): báo và có nút tải lại", async () => {
+  it("người khác vừa sửa (409 version_conflict): hộp conflict của bộ component, giữ chữ đang gõ", async () => {
+    render(<DialogHost />);
     fake.replies.push({ status: 409, body: { error: "version_conflict", request_id: "t" } });
     await renameAndSave();
-    expect(await screen.findByText("Người khác vừa sửa mã này, tải lại.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Tải lại" })).toBeTruthy();
+    const dlg = await screen.findByRole("alertdialog", { name: "Có người vừa sửa mã này" });
+    expect(within(dlg).getByRole("button", { name: "Tải bản mới rồi sửa lại" })).toBeTruthy();
+    expect(input("Tên").value).toBe("Tên mới");
+    clearDialogs();
+  });
+});
+
+describe("W3 và 4 ô số", () => {
+  it("4 ô số: lượt đã dùng, doanh số mang về, còn, đã trả lượt (đếm từ bảng lượt dùng)", async () => {
+    fake.coupons = [coupon({ revenue: 54_300_000 })];
+    await openThu10();
+    const g = screen.getByRole("group", { name: "Tóm tắt mã" });
+    expect(within(g).getByText("Lượt đã dùng")).toBeTruthy();
+    expect(within(g).getByText("87 / 200")).toBeTruthy();
+    expect(within(g).getByText("54.300.000 ₫")).toBeTruthy();
+    expect(within(g).getByText("Đã trả lượt (đơn hủy)")).toBeTruthy();
+    expect(within(g).getByText("1")).toBeTruthy();
+  });
+
+  it("W3: nút chép mã cạnh tên mã ở trang chi tiết", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    clearToasts();
+    render(<ToastHost />);
+    await openThu10();
+    fireEvent.click(screen.getByRole("button", { name: "Chép mã THU10" }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith("THU10");
+    });
+    expect(await screen.findByText("Đã chép mã THU10")).toBeTruthy();
   });
 });
 

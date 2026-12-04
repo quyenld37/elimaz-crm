@@ -53,7 +53,7 @@ import {
   useNowUntil,
   useQuotes,
 } from "./useShipment";
-import { Button } from "../../ui";
+import { Button, StatusChip } from "../../ui";
 import "./shipping.css";
 
 export const TEXT_QUOTE_STALE_REQUOTED = "Giá đã cũ hoặc đơn vừa đổi: đã báo phí lại. Kiểm lại giá rồi gửi.";
@@ -104,7 +104,7 @@ function Head({ chip }: { chip: string }) {
   return (
     <div className="row-between">
       <h2>Vận chuyển</h2>
-      <span className="chip">{chip}</span>
+      <StatusChip tone="new">{chip}</StatusChip>
     </div>
   );
 }

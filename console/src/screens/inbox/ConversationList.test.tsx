@@ -6,27 +6,14 @@ import { MemoryRouter } from "react-router";
 import { afterEach, expect, it } from "vitest";
 import type { ConversationSummary } from "../../api";
 import { ConversationList, type ConversationListProps } from "./ConversationList";
-import { ME, NAME_60, P1, P2, U2, conv, convId, tag } from "./inboxTestkit";
+import { ME, NAME_60, P2, U2, conv, convId } from "./inboxTestkit";
 
 afterEach(cleanup);
-
-const NAMES = new Map([
-  [P1, "ELIMAZ Official"],
-  [P2, "ELIMAZ Sale"],
-]);
 
 function renderList(rows: ConversationSummary[], p: Partial<ConversationListProps> = {}) {
   return render(
     <MemoryRouter>
-      <ConversationList
-        rows={rows}
-        flash={new Set()}
-        meId={ME}
-        accountName={(id) => NAMES.get(id) ?? ""}
-        search=""
-        now={Date.parse("2026-11-26T03:00:00Z")}
-        {...p}
-      />
+      <ConversationList rows={rows} flash={new Set()} search="" now={Date.parse("2026-11-26T03:00:00Z")} {...p} />
     </MemoryRouter>,
   );
 }
@@ -47,19 +34,13 @@ it("200 hội thoại → chỉ dựng phần đang thấy: dưới 60 dòng tro
   expect(screen.queryByText("Khách 0200")).toBeNull();
 });
 
-it("dòng tin nhắn: Page · Tin nhắn, nhãn tối đa 3 rồi +n, 99+, Của tôi; dòng comment: chữ Comment và tên bài", () => {
+it("C-d (ux-0312): hai dòng chữ; dấu loại tin; 99+; comment 'Bình luận: …'; trạng thái chỉ khi 'Chờ khách'; không còn dòng Bài hay người phụ trách", () => {
   renderList([
-    conv(1, {
-      customer: { id: "c1", name: "Lê Hà My" },
-      unreadCount: 120,
-      assignee: { id: ME, name: "Trần Minh An" },
-      tags: Array.from({ length: 14 }, (_, i) => tag(i + 1)),
-    }),
+    conv(1, { customer: { id: "c1", name: "Lê Hà My" }, unreadCount: 120 }),
     conv(2, {
       customer: { id: "c2", name: "Hoàng Văn Nam" },
       kind: "comment",
       pageId: P2,
-      unreadCount: 1,
       post: { id: "post1", snippet: "Áo khoác dạ dáng dài" },
     }),
     conv(3, {
@@ -67,26 +48,26 @@ it("dòng tin nhắn: Page · Tin nhắn, nhãn tối đa 3 rồi +n, 99+, Của
       status: "done",
       assignee: { id: U2, name: "Lê Thu Hằng" },
     }),
+    conv(4, { customer: { id: "c4", name: "Vũ Bình" }, status: "pending", assignee: { id: ME, name: "Trần Minh An" } }),
   ]);
   const my = rowOf("Lê Hà My");
-  expect(my.getByText("ELIMAZ Official · Tin nhắn")).toBeTruthy();
+  expect(my.getByRole("img", { name: "Tin nhắn" })).toBeTruthy();
   expect(my.getByText("99+").getAttribute("aria-label")).toBe("120 chưa đọc");
-  expect(my.getByText("Nhãn 1")).toBeTruthy();
-  expect(my.queryByText("Nhãn 4")).toBeNull();
-  expect(my.getByText("+11").getAttribute("aria-label")).toBe("Còn 11 nhãn");
-  expect(my.getByText("· Của tôi")).toBeTruthy();
 
   const nam = rowOf("Hoàng Văn Nam");
-  expect(nam.getByText("Comment")).toBeTruthy();
-  expect(nam.getByText("Bài: Áo khoác dạ dáng dài")).toBeTruthy();
-  expect(nam.getByText("· Chưa ai nhận")).toBeTruthy();
+  expect(nam.getByRole("img", { name: "Comment" })).toBeTruthy();
+  expect(nam.getByText(/^Bình luận: /)).toBeTruthy();
+  expect(nam.queryByText(/^Bài/)).toBeNull();
+  expect(nam.queryByText("Chưa nhận")).toBeNull();
 
   const quan = rowOf("Đỗ Minh Quân");
-  expect(quan.getByText("· Xong · Lê Thu Hằng")).toBeTruthy();
+  expect(quan.queryByText("Xong")).toBeNull();
+  expect(quan.queryByRole("img", { name: /Phụ trách/ })).toBeNull();
   expect(quan.queryByLabelText(/chưa đọc/)).toBeNull();
+  expect(rowOf("Vũ Bình").getByText("Chờ khách")).toBeTruthy();
 });
 
-it("CH08 (Task 501): newLead → chip 'Khách tiềm năng mới' trước nhãn, ở dòng tin nhắn và dòng comment; không newLead → không", () => {
+it("CH08 (Task 501): newLead → '· mới' cạnh tên, ở dòng tin nhắn và dòng comment; không newLead → không", () => {
   renderList([
     conv(1, { customer: { id: "c1", name: "Lê Hà My" }, newLead: true }),
     conv(2, {
@@ -97,11 +78,9 @@ it("CH08 (Task 501): newLead → chip 'Khách tiềm năng mới' trước nhãn
     }),
     conv(3, { customer: { id: "c3", name: "Đỗ Minh Quân" } }),
   ]);
-  expect(rowOf("Lê Hà My").getByText("Khách tiềm năng mới").classList.contains("chip")).toBe(true);
-  const nam = rowOf("Hoàng Văn Nam");
-  expect(nam.getByText("Khách tiềm năng mới")).toBeTruthy();
-  expect(nam.getByText("· Chưa ai nhận")).toBeTruthy();
-  expect(rowOf("Đỗ Minh Quân").queryByText("Khách tiềm năng mới")).toBeNull();
+  expect(rowOf("Lê Hà My").getByText("· mới")).toBeTruthy();
+  expect(rowOf("Hoàng Văn Nam").getByText("· mới")).toBeTruthy();
+  expect(rowOf("Đỗ Minh Quân").queryByText("· mới")).toBeNull();
 });
 
 it("tên khách 60 ký tự liền: giữ nguyên chữ, ô tên cắt một dòng (ellip), dòng là lưới có cột co được", () => {
@@ -128,4 +107,29 @@ it("tên và đoạn tin là chữ thuần: không dựng HTML từ nội dung c
   ]);
   expect(container.querySelector("img")).toBeNull();
   expect(screen.getByText("<img src=x onerror=alert(1)>")).toBeTruthy();
+});
+
+it("Task 651: tin cuối của shop → 'Bạn: …'; gửi lỗi → 'Chưa gửi được · …' (không 'Bạn:'); tin khách và dữ liệu cũ → chỉ đoạn tin", () => {
+  renderList([
+    conv(1, { customer: { id: "c1", name: "Lê Hà My" }, lastDirection: "out", lastSendFailed: false }),
+    conv(2, { customer: { id: "c2", name: "Trần Thu Hà" }, lastDirection: "out", lastSendFailed: true }),
+    conv(3, { customer: { id: "c3", name: "Đỗ Minh Quân" }, lastDirection: "in", lastSendFailed: false }),
+    conv(4, { customer: { id: "c4", name: "Vũ Bình" } }),
+    conv(5, { customer: { id: "c5", name: "Ngô Lan" }, lastDirection: "out", lastSendFailed: false, lastSnippet: "" }),
+  ]);
+  const my = rowOf("Lê Hà My");
+  expect(my.getByText("Bạn: Tin cuối 0001")).toBeTruthy();
+  expect(my.queryByText("Chưa gửi được")).toBeNull();
+
+  const ha = rowOf("Trần Thu Hà");
+  const fail = ha.getByText("Chưa gửi được");
+  expect(fail.className).toContain("cv-fail");
+  expect(fail.parentElement?.textContent).toBe("Chưa gửi được · Tin cuối 0002");
+  expect(ha.queryByText(/Bạn:/)).toBeNull();
+
+  expect(rowOf("Đỗ Minh Quân").getByText("Tin cuối 0003")).toBeTruthy();
+  expect(rowOf("Vũ Bình").getByText("Tin cuối 0004")).toBeTruthy();
+  expect(screen.queryAllByText(/Bạn:/)).toHaveLength(1);
+  // Tin cuối chỉ có tệp (không có đoạn chữ): vẫn không vẽ "Bạn:" trơ trọi.
+  expect(rowOf("Ngô Lan").queryByText(/Bạn:/)).toBeNull();
 });

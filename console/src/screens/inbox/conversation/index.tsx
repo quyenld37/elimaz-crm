@@ -8,16 +8,19 @@ export interface ConversationPaneProps {
   conversationId: string;
   /** Đường về danh sách (kèm bộ lọc). */
   backTo: string;
+  /** Mở thẻ khách trên màn hẹp (C9). */
+  onInfo?: () => void;
   /** Chỉ test: PUT giả lên kho tệp khi gửi ảnh. */
   uploadOptions?: UploadOptions;
 }
 
-export default function ConversationPane({ conversationId, backTo, uploadOptions }: ConversationPaneProps) {
+export default function ConversationPane({ conversationId, backTo, onInfo, uploadOptions }: ConversationPaneProps) {
   return (
     <ConversationView
       key={conversationId}
       conversationId={conversationId}
       backTo={backTo}
+      {...(onInfo === undefined ? {} : { onInfo })}
       {...(uploadOptions === undefined ? {} : { uploadOptions })}
     />
   );

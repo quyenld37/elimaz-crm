@@ -1,10 +1,10 @@
 // Danh sách Chiến dịch giảm giá /khuyen-mai/chien-dich (kế hoạch M5 Task 458, M5-46; mockup
 // docs/mockups/m5/web-campaigns.html trạng thái A, C, D; HV16). Máy chủ trả mới nhất trước, lọc một trạng thái hiển thị,
-// q theo tên; tải thêm theo con trỏ, giữ cỡ trang 10/20/50. Kích hoạt, tạm dừng, sửa khi đang chạy, xóa là hộp thoại
+// q theo tên; tải thêm theo con trỏ, luôn 20 dòng mỗi lần (W4); bấm chỗ nào trên dòng cũng mở trang sửa (W1). Kích hoạt, tạm dừng, sửa khi đang chạy, xóa là hộp thoại
 // trên danh sách. Báo hiệu promotion.web_campaign tải lại danh sách.
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { listWebCampaigns, type WebCampaign, type WebCampaignPage, type WebCampaignStatus } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
@@ -12,10 +12,11 @@ import {
   ActionMenu,
   Button,
   DataTable,
+  FilterBar,
+  Notice,
   PageHeader,
   Progress,
-  SearchField,
-  Select,
+  Stack,
   StatusChip,
   Tabs,
   toast,
@@ -26,10 +27,9 @@ import {
 import { CAMPAIGN_TOPIC, reloadCampaigns, storeCampaign, usePerms } from "./campaignData";
 import { DeleteDialog, StateDialog, type StateMode } from "./CampaignDialogs";
 import {
-  DEFAULT_PAGE_SIZE,
+  PAGE_SIZE,
   DEFAULT_TAB,
   LIST_TABS,
-  PAGE_SIZES,
   TEXT_READ_ONLY,
   campaignLink,
   linkText,
@@ -49,15 +49,14 @@ type Open = { kind: StateMode | "delete"; campaign: WebCampaign } | null;
 
 const ACTION_TEXT: Readonly<Record<RowAction, string>> = {
   edit: "Sửa",
-  pauseEdit: "Sửa",
-  pause: "Tạm dừng",
-  enable: "Kích hoạt",
-  delete: "Xóa",
+  pauseEdit: "Sửa…",
+  pause: "Tạm dừng…",
+  enable: "Kích hoạt…",
+  delete: "Xóa…",
   copy: "Chép liên kết",
 };
 
 const asStatus = (v: string): WebCampaignStatus | "" => LIST_TABS.find((s) => s === v) ?? "";
-const asSize = (v: string): number => PAGE_SIZES.find((n) => String(n) === v) ?? DEFAULT_PAGE_SIZE;
 
 /**
  * Ô chọn của thanh lọc: options là [giá trị, chữ]. Còn dùng ở birthday-gifts (BatchList, CustomersTab). Giữ <select> gốc:
@@ -88,19 +87,23 @@ function columns(now: number, menuOf: (c: WebCampaign) => ActionMenuItem[]): Dat
     {
       key: "name",
       header: "Chiến dịch",
+      phone: "title",
       cell: (c) => (
         <div className="nm">
-          <b className="clamp2" title={c.name}>
-            {c.name}
-          </b>
+          <Link to={`/khuyen-mai/chien-dich/${c.id}`} className="nm-link">
+            <b className="ellip" title={c.name}>
+              {c.name}
+            </b>
+          </Link>
           <span className="small muted">{rowSub(c)}</span>
         </div>
       ),
     },
-    { key: "percent", header: "Giảm", align: "right", cell: (c) => <b>{`${String(c.percent)}%`}</b> },
+    { key: "percent", header: "Giảm", kind: "number", phone: "value", cell: (c) => <b>{`${String(c.percent)}%`}</b> },
     {
       key: "period",
       header: "Thời gian (giờ VN)",
+      phone: "meta",
       cell: (c) => {
         const t = timeProgress(c, now);
         return (
@@ -111,10 +114,11 @@ function columns(now: number, menuOf: (c: WebCampaign) => ActionMenuItem[]): Dat
         );
       },
     },
-    { key: "left", header: "Còn", cell: (c) => <span className="small">{remainingText(c, now)}</span> },
+    { key: "left", header: "Còn", phone: "hide", cell: (c) => <span className="small">{remainingText(c, now)}</span> },
     {
       key: "status",
       header: "Trạng thái",
+      phone: "badge",
       cell: (c) => {
         const chip = statusChip(c.status);
         return <StatusChip tone={chip.tone}>{chip.label}</StatusChip>;
@@ -141,11 +145,10 @@ export function CampaignList() {
   const [now] = useState(() => Date.now());
   // Đổi khóa để dựng lại ô tìm (ô giữ chữ riêng) khi "Bỏ mọi bộ lọc".
   const [filterKey, setFilterKey] = useState(0);
-  const [size, setSize] = useState(DEFAULT_PAGE_SIZE);
   const [open, setOpen] = useState<Open>(null);
   const canManage = perms.can("promotion.manage");
 
-  const query = { ...(q === "" ? {} : { q }), ...(status === "" ? {} : { status }), limit: size };
+  const query = { ...(q === "" ? {} : { q }), ...(status === "" ? {} : { status }), limit: PAGE_SIZE };
   const list = useInfiniteQuery({
     queryKey: queryKey(CAMPAIGN_TOPIC, "list", query),
     initialPageParam: "",
@@ -199,76 +202,85 @@ export function CampaignList() {
 
   return (
     <div className="wc">
-      <PageHeader
-        title="Chiến dịch giảm giá"
-        crumbs={[{ label: "Khuyến mãi" }, { label: "Chiến dịch giảm giá" }]}
-        actions={create}
-      />
-      <p className="sub">
-        Giảm theo phần trăm trên website. Giờ nhập theo giờ Việt Nam. CRM tính giá khi khách xem và đặt hàng; nhiều
-        chiến dịch cùng một món thì lấy giá thấp nhất.
-      </p>
-      {perms.loaded && !canManage && <p className="reason">{TEXT_READ_ONLY}</p>}
+      <Stack gap="lg">
+        <PageHeader
+          title="Chiến dịch giảm giá"
+          crumbs={[{ label: "Khuyến mãi" }, { label: "Chiến dịch giảm giá" }]}
+          actions={create}
+          meta="Giảm % trên website · giờ nhập theo giờ Việt Nam · nhiều chiến dịch cùng một món thì lấy giá thấp nhất"
+        />
+        {perms.loaded && !canManage && <Notice tone="info">{TEXT_READ_ONLY}</Notice>}
 
-      <Tabs
-        label="Trạng thái chiến dịch"
-        tabs={tabs}
-        value={status}
-        onChange={(k) => {
-          setStatus(asStatus(k));
-        }}
-      />
-      <div className="toolbar">
-        <SearchField
-          key={filterKey}
-          label="Tìm chiến dịch"
-          placeholder="Tìm chiến dịch theo tên"
-          onSearch={(v) => {
-            setQ(v.trim());
-          }}
-        />
-        <Select
-          label="Số dòng mỗi trang"
-          value={String(size)}
-          options={PAGE_SIZES.map((n) => ({ value: String(n), label: `${String(n)} / trang` }))}
-          onChange={(v) => {
-            setSize(asSize(v));
-          }}
-        />
-      </div>
-      <DataTable
-        caption="Chiến dịch giảm giá"
-        columns={cols}
-        rows={list.data === undefined ? undefined : rows}
-        rowKey={(c) => c.id}
-        loading={list.isPending}
-        loadingLabel="Đang tải chiến dịch"
-        error={list.isError && list.data === undefined ? list.error : undefined}
-        onRetry={() => void list.refetch()}
-        empty={{
-          title: "Chưa có chiến dịch",
-          text: "Tạo chiến dịch để giảm giá theo phần trăm trên website.",
-          action: canManage ? { label: "+ Tạo chiến dịch", to: "/khuyen-mai/chien-dich/moi" } : undefined,
-        }}
-        filtered={filtered}
-        filteredText={status === "" ? "Không có chiến dịch nào khớp" : "Không có chiến dịch nào ở nhãn này"}
-        onClearFilters={() => {
-          setQ("");
-          setStatus("");
-          setFilterKey((k) => k + 1);
-        }}
-        more={{
-          shown: rows.length,
-          hasMore: list.hasNextPage,
-          noun: "chiến dịch",
-          loading: list.isFetchingNextPage,
-          onMore: () => {
-            void list.fetchNextPage().then((r) => {
-              if (r.isError) toast(errorMessage(r.error), { tone: "err" });
-            });
-          },
-        }}
-      />
+        <Stack gap="md">
+          <Tabs
+            label="Trạng thái chiến dịch"
+            tabs={tabs}
+            value={status}
+            onChange={(k) => {
+              setStatus(asStatus(k));
+            }}
+          />
+          <FilterBar
+            key={filterKey}
+            search={{
+              label: "Tìm chiến dịch",
+              placeholder: "Tìm chiến dịch theo tên",
+              onSearch: (v) => {
+                setQ(v.trim());
+              },
+            }}
+          />
+          {/* W1: bấm chỗ nào trên dòng cũng mở trang sửa (DataTable chưa có onRowClick: bắt ở bảng, bỏ qua nút, liên kết, menu). */}
+          <div
+            className="wc-list"
+            onClick={(e) => {
+              const target = e.target instanceof Element ? e.target : null;
+              if (target === null || target.closest("a,button,input,select,[role='menu'],[role='menuitem']")) return;
+              const tr = target.closest("tbody tr");
+              const idx = tr === null ? -1 : Array.from(tr.parentElement?.children ?? []).indexOf(tr);
+              const c = rows[idx];
+              if (c !== undefined) void navigate(`/khuyen-mai/chien-dich/${c.id}`);
+            }}
+          >
+            <DataTable
+              caption="Chiến dịch giảm giá"
+              columns={cols}
+              rows={list.data === undefined ? undefined : rows}
+              rowKey={(c) => c.id}
+              loading={list.isPending}
+              loadingLabel="Đang tải chiến dịch"
+              error={list.isError && list.data === undefined ? list.error : undefined}
+              onRetry={() => void list.refetch()}
+              empty={{
+                title: "Chưa có chiến dịch",
+                text: "Tạo chiến dịch để giảm giá theo phần trăm trên website.",
+                action: canManage ? { label: "+ Tạo chiến dịch", to: "/khuyen-mai/chien-dich/moi" } : undefined,
+              }}
+              filtered={filtered}
+              filteredText={status === "" ? "Không có chiến dịch nào khớp" : "Không có chiến dịch nào ở nhãn này"}
+              onClearFilters={
+                q === ""
+                  ? undefined
+                  : () => {
+                      setQ("");
+                      setFilterKey((k) => k + 1);
+                    }
+              }
+              more={{
+                shown: rows.length,
+                hasMore: list.hasNextPage,
+                noun: "chiến dịch",
+                loading: list.isFetchingNextPage,
+                onMore: () => {
+                  void list.fetchNextPage().then((r) => {
+                    if (r.isError) toast(errorMessage(r.error), { tone: "err" });
+                  });
+                },
+              }}
+            />
+          </div>
+        </Stack>
+      </Stack>
 
       {open !== null && openCampaign !== null && open.kind !== "delete" && (
         <StateDialog

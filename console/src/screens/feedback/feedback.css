@@ -6,6 +6,14 @@
   gap: 2px;
   min-width: 0;
 }
+/* Người gửi: một dòng cho tên (cắt "…", đủ tên ở title), một dòng cho liên kết hồ sơ. */
+.fb-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  max-width: 320px;
+}
 .fb-d {
   display: grid;
   gap: 12px;
@@ -14,4 +22,81 @@
 .fb-d .body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.fb-open {
+  all: unset;
+  display: -webkit-box;
+  cursor: pointer;
+  min-width: 0;
+  max-width: 420px;
+}
+.fb-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+/* Liên kết hồ sơ nằm trên lớp phủ của dòng để bấm riêng được. */
+.fb-who .cell-a {
+  position: relative;
+  z-index: 1;
+}
+.fb-open:focus-visible {
+  outline: 2px solid var(--ink);
+}
+
+/* ux-0312 (DESIGN.md): thanh lọc một hàng, ô chọn chủ đề cao bằng ô nhập, nhãn chỉ cho trình đọc màn hình (chữ gợi ý
+   "Mọi chủ đề" đủ rõ). Khối góp ý trong hồ sơ khách: tiêu đề và chip trên một hàng. */
+.fb-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.fb-sel {
+  width: 220px;
+  max-width: 100%;
+}
+.fb-sel .ui-lbl {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.fb-card {
+  display: grid;
+  gap: var(--space-md);
+  align-content: start;
+}
+.fb-card > h2 + *,
+.fb-card > .row-between + * {
+  margin-top: 0;
+}
+.fb-t {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+@media (max-width: 759px) {
+  .fb-sel {
+    width: 100%;
+  }
+  .fb-open {
+    max-width: none;
+    width: 100%;
+  }
+  /* Thẻ góp ý: chủ đề (trái) và giờ (phải) chung dòng phụ. */
+  .fb-page .ui-dt-cards tbody tr {
+    grid-auto-flow: row dense;
+  }
+}
+.fb-card .tl li {
+  grid-template-columns: 56px minmax(0, 1fr);
+}
+/* "Xem ở Góp ý" thẳng mép phải thẻ (nút chữ không lề). */
+.fb-card .ui-btn-text {
+  padding-inline: 0;
 }

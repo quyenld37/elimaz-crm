@@ -10,7 +10,7 @@ import { shortTime } from "../../app/time";
 import { CodAdjustmentDialog } from "../payments/CodAdjustmentDialog";
 import { KIND_TEXT, entriesText, newestFirst } from "../payments/codLedger";
 import { formatMoney } from "../products/productRules";
-import { Button } from "../../ui";
+import { Button, Notice, StatusChip } from "../../ui";
 import { useShipmentCod } from "./useShipment";
 
 const CELLS: readonly { key: keyof CodBalances; text: string; flow: boolean }[] = [
@@ -35,7 +35,7 @@ export function CodBox({
   const q = useShipmentCod(s.id, canRead === true);
   const [adjust, setAdjust] = useState(false);
   return (
-    <section className="card" aria-label="Tiền thu hộ (COD)">
+    <section className="card ship-card" aria-label="Tiền thu hộ (COD)">
       <div className="row-between">
         <h2>Tiền thu hộ (COD)</h2>
         {canRead === true && canAdjust && (
@@ -53,15 +53,15 @@ export function CodBox({
       ) : !canRead ? (
         <p className="small muted">Số tiền thu hộ chỉ hiện với người được xem COD (quyền "Xem tiền COD").</p>
       ) : q.isError ? (
-        <div className="box box-err small">{errorMessage(q.error)}</div>
+        <Notice tone="err">{errorMessage(q.error)}</Notice>
       ) : q.data === undefined ? (
         <p className="small muted">Đang tải số tiền thu hộ…</p>
       ) : (
         <>
-          <div className="cod" style={{ marginTop: 8 }}>
+          <div className="ship-cod">
             {CELLS.map((c) => {
               const v = q.data.balances[c.key];
-              const cls = c.flow && v < 0 ? "cod-c is-bad" : c.flow && v > 0 ? "cod-c is-on" : "cod-c";
+              const cls = c.flow && v < 0 ? "ship-cod-c is-bad" : c.flow && v > 0 ? "ship-cod-c is-on" : "ship-cod-c";
               return (
                 <div key={c.key} className={cls} aria-label={c.text}>
                   <span className="xs muted">{c.text}</span>
@@ -72,9 +72,9 @@ export function CodBox({
           </div>
           {q.data.transfers.length > 0 && (
             <>
-              <div className="row-between" style={{ marginTop: 12 }}>
+              <div className="row-between">
                 <p className="label">{`Sổ COD · ${s.trackingCode ?? s.code}`}</p>
-                <span className="chip chip-line">Chỉ ghi thêm</span>
+                <StatusChip tone="off">Chỉ ghi thêm</StatusChip>
               </div>
               <ul className="tl" aria-label="Sổ COD">
                 {newestFirst(q.data.transfers).map((t) => {

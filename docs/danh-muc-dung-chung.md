@@ -1019,6 +1019,10 @@ type Job struct {
 	Attempts  int
 	CreatedAt time.Time
 }
+type JobCounts struct {
+	Total, Dead, InDoubt, Expired int
+}
+func CountAttention(ctx context.Context, tx pgx.Tx, tenant uuid.UUID) (JobCounts, error)
 type JobQueue interface {
 	Enqueue(ctx context.Context, tx pgx.Tx, k Kind, j NewJob) (id uuid.UUID, created bool, err error)
 }

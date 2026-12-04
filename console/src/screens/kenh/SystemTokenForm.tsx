@@ -76,6 +76,7 @@ export function SystemTokenForm({ onClose, onConnected }: SystemTokenFormProps) 
             data-autofocus
             className="ui-ctl"
             type="password"
+            placeholder="VD: EAAG… (dán mã từ Meta Business)"
             autoComplete="off"
             spellCheck={false}
             {...(fieldErr.token === undefined ? {} : { "aria-invalid": true })}

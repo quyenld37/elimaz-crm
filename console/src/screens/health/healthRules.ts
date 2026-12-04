@@ -96,3 +96,40 @@ export function allClear(h: PlatformHealth): boolean {
     h.errors.length === 0
   );
 }
+
+export interface AlertGroup {
+  key: string;
+  /** Số lần gửi trong 24 giờ. */
+  times: number;
+  /** Gấp nếu có ít nhất một lần gấp. */
+  severity: AlertSummary["severity"];
+  /** Lần gửi mới nhất (ISO). */
+  lastAt: string;
+}
+
+/** H7: cảnh báo cùng tên gộp một dòng có số lần; dòng mới nhất lên đầu. */
+export function groupAlerts(alerts: readonly AlertSummary[]): AlertGroup[] {
+  const by = new Map<string, AlertGroup>();
+  for (const a of alerts) {
+    const g = by.get(a.key);
+    if (g === undefined) {
+      by.set(a.key, { key: a.key, times: 1, severity: a.severity, lastAt: a.sentAt });
+      continue;
+    }
+    g.times += 1;
+    if (a.severity === "urgent") g.severity = "urgent";
+    if (new Date(a.sentAt) > new Date(g.lastAt)) g.lastAt = a.sentAt;
+  }
+  return [...by.values()].sort((x, y) => new Date(y.lastAt).getTime() - new Date(x.lastAt).getTime());
+}
+
+/** Số cột của lưới ô (DESIGN.md, Lưới): tới 5 ô thì một hàng; nhiều hơn thì 4 hay 3 cột, ưu tiên chia hết, không thì
+ * cột cho hàng cuối đầy nhất (không để một ô nằm lẻ). */
+export function tileCols(n: number): number {
+  if (n <= 5) return Math.max(1, n);
+  const r4 = n % 4;
+  const r3 = n % 3;
+  if (r4 === 0) return 4;
+  if (r3 === 0) return 3;
+  return r4 >= r3 ? 4 : 3;
+}

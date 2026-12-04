@@ -59,7 +59,13 @@ it("CH16: bật 'Khách chưa trả lời' → danh sách listFollowUps (afterHo
     windowEndsAt: hoursAhead(20),
   });
   const { router } = renderScreens(screens, "/inbox");
-  fireEvent.click(await screen.findByRole("button", { name: "Chưa trả lời" }));
+  // C8: chip "Khách chưa trả lời" trên thanh trên (có số của danh sách).
+  const chip = await screen.findByRole("button", { name: /^Khách chưa trả lời/ });
+  await waitFor(() => {
+    expect(chip.textContent).toBe("Khách chưa trả lời 2");
+  });
+  expect(chip.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(chip);
   const list = await screen.findByRole("list", { name: "Khách chưa trả lời" });
   expect(within(list).getByText("Vũ Thị Lan Anh")).toBeTruthy();
   expect(within(list).getByText("Còn 19 giờ để nhắn")).toBeTruthy();
@@ -67,6 +73,8 @@ it("CH16: bật 'Khách chưa trả lời' → danh sách listFollowUps (afterHo
   expect(within(list).getByText("Bạn: Dạ mẫu này còn màu đen và be ạ")).toBeTruthy();
   expect(within(list).getAllByText(/^Bạn: /)).toHaveLength(1);
   expect(f.followUpCalls.at(-1)?.get("afterHours")).toBe("3");
+  // Task 651: xin tối đa 100 dòng để số trên chip không bị cắt ở 50 (từ 100 trở lên chip hiện "99+").
+  expect(f.followUpCalls.at(-1)?.get("limit")).toBe("100");
   expect(router.state.location.search).toContain("followup=1");
   fireEvent.change(screen.getByRole("combobox", { name: "Im lặng quá" }), { target: { value: "6" } });
   await waitFor(() => {

@@ -59,6 +59,8 @@ async function supplierApi(api: FakeApi, opts: { manage?: boolean; list?: Suppli
   const fake: Fake = { list: [...(opts.list ?? ROWS)], reads: [], writes: [], failNext: null };
   const rec = writeRecorder(fake);
   await api.live({ grants: opts.manage === false ? OWNER_GRANTS : MANAGER });
+  // Bản B: thẻ "Đã xóa" có số nên màn gọi thêm listDeletedSuppliers; ở đây không có mục nào bị xóa.
+  await api.on("**/api/v1/inventory/deleted-suppliers", (r: Route) => json(r, 200, []));
   await api.on(/\/api\/v1\/inventory\/suppliers(\?|$)/, async (r: Route) => {
     const req = r.request();
     if (req.method() === "GET") {
@@ -110,17 +112,23 @@ forEachViewport((vp) => {
     }
     await expect(page.getByText(NAME_200)).toBeVisible();
     await expect(page.getByText("Vải Ninh Hiệp cô Thủy")).toHaveCount(0);
-    await page.getByRole("checkbox", { name: "Hiện cả đã lưu trữ" }).check();
+    // Bản B: mục đã lưu trữ nằm ở thẻ "Đã lưu trữ" (có số), nút Dùng lại nằm trong menu "…" của dòng.
+    await expect(page.getByRole("tab", { name: /^Đang dùng/ })).toContainText("3");
+    await expect(page.getByRole("tab", { name: /^Đã lưu trữ/ })).toContainText("1");
+    await page.getByRole("tab", { name: /^Đã lưu trữ/ }).click();
     const old = page.getByRole("row").filter({ hasText: "Vải Ninh Hiệp cô Thủy" });
-    await expect(old).toHaveClass(/is-muted/);
-    await expect(old.getByText("Đã lưu trữ")).toBeVisible();
-    await expect(old.getByRole("button", { name: "Dùng lại" })).toBeVisible();
+    await expect(old).toBeVisible();
+    await expect(page.getByText(NAME_200)).toHaveCount(0);
+    await old.getByRole("button", { name: "Thao tác với Vải Ninh Hiệp cô Thủy" }).click();
+    await expect(page.getByRole("menuitem", { name: "Dùng lại" })).toBeVisible();
+    await page.keyboard.press("Escape");
     expect(fake.reads.at(-1)?.get("includeArchived")).toBe("true");
+    await page.getByRole("tab", { name: /^Đang dùng/ }).click();
     const first = page.getByRole("row").filter({ hasText: NAME_200 });
     await expect(first.getByText("0912 345 678")).toBeVisible();
     await expect(page.getByRole("row").filter({ hasText: "Xưởng Hoa" }).first().getByText("—")).toHaveCount(2);
-    // Tên dài xuống dòng trong ô, không đẩy bảng rộng ra.
-    const name = first.locator(".s-name");
+    // Bản B cắt tên dài bằng dấu … trong ô (không đẩy bảng rộng ra).
+    const name = first.locator("b").first();
     const box = await name.boundingBox();
     expect(box?.width ?? 0).toBeLessThanOrEqual(vp.width >= 1000 ? 520 : vp.width);
     await noHorizontalScroll(page);
@@ -132,7 +140,7 @@ forEachViewport((vp) => {
     await page.goto("/kho/nha-cung-cap");
     await page.getByRole("button", { name: "Thêm nhà cung cấp" }).click();
     const dlg = page.getByRole("dialog", { name: "Thêm nhà cung cấp" });
-    await dlg.getByLabel("Tên *").fill("Xưởng Hoa");
+    await dlg.getByRole("textbox", { name: "Tên", exact: true }).fill("Xưởng Hoa");
     await dlg.getByLabel("Điện thoại").fill("09123");
     await dlg.getByRole("button", { name: "Lưu" }).click();
     await expect(dlg.getByText("Số điện thoại cần 8–15 chữ số, có thể bắt đầu bằng +.")).toBeVisible();
@@ -147,7 +155,7 @@ forEachViewport((vp) => {
     await noHorizontalScroll(page);
     await page.screenshot({ path: `test-results/nha-cung-cap-them-${String(vp.width)}.png` });
 
-    await dlg.getByLabel("Tên *").fill("Xưởng Hoa Mới");
+    await dlg.getByRole("textbox", { name: "Tên", exact: true }).fill("Xưởng Hoa Mới");
     await dlg.getByLabel("Điện thoại").fill("0911 222 333");
     await dlg.getByRole("button", { name: "Lưu" }).click();
     await expect(dlg).toBeHidden();
@@ -162,8 +170,13 @@ forEachViewport((vp) => {
     const fake = await supplierApi(api);
     await page.goto("/kho/nha-cung-cap");
     const row = page.getByRole("row").filter({ hasText: "Xưởng may Hoa Sen" });
-    await row.getByRole("button", { name: "Lưu trữ" }).click();
-    const dlg = page.getByRole("dialog", { name: 'Lưu trữ "Xưởng may Hoa Sen"?' });
+    // Bản B: Lưu trữ nằm trong menu "…" của dòng.
+    const archiveFromMenu = async () => {
+      await row.getByRole("button", { name: "Thao tác với Xưởng may Hoa Sen" }).click();
+      await page.getByRole("menuitem", { name: "Lưu trữ…" }).click();
+    };
+    await archiveFromMenu();
+    const dlg = page.getByRole("alertdialog", { name: 'Lưu trữ "Xưởng may Hoa Sen"?' });
     await expect(dlg.getByText(/Phiếu cũ vẫn giữ tên/)).toBeVisible();
     await page.screenshot({ path: `test-results/nha-cung-cap-luu-tru-${String(vp.width)}.png` });
     // Người khác vừa sửa: version trên máy chủ thành 4.
@@ -174,8 +187,8 @@ forEachViewport((vp) => {
     expect(fake.writes.at(-1)).toMatchObject({ method: "PATCH", body: { version: 3, status: "archived" } });
     await page.getByRole("button", { name: "Tải lại" }).click();
     await expect(page.getByText("Nhà cung cấp đã thay đổi, tải lại.")).toBeHidden();
-    await row.getByRole("button", { name: "Lưu trữ" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Lưu trữ" }).click();
+    await archiveFromMenu();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Lưu trữ" }).click();
     await expect(row).toHaveCount(0);
     expect(fake.writes.at(-1)).toMatchObject({ method: "PATCH", body: { version: 4, status: "archived" } });
     await noHorizontalScroll(page);

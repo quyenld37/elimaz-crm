@@ -1,66 +1,209 @@
-/* Màn Hộp chat (Task 174). Chép đúng lớp của docs/mockups/m4/m4.css (ba cột, chọn tài khoản kênh, số chưa đọc, băng,
-   dòng hội thoại, nhãn, biểu tượng kênh), chỉ bằng biến của hệ thiết kế (m1.css → styles.css): không màu, cỡ chữ, bo
-   góc mới. Lớp chung (.chip, .toggle, .select-wrap, .input.is-search, .empty, .more, .box) ở styles.css.
-   Không có gì chỉ hiện khi rê chuột. */
+/* Màn Hộp chat (Task 174; viết lại ở Task 621 theo docs/mockups/ux-2911/hop-chat.html, C1–C9). Chỉ biến của hệ thiết kế
+   (styles.css): không màu, cỡ chữ, bo góc mới. Khung chiếm hết chiều cao dưới thanh trên; mỗi cột cuộn riêng (cột trái:
+   danh sách, cột giữa: tin, cột phải: thẻ khách); ô soạn dính đáy cột giữa. Cột trái 330, cột phải 300, nội dung không
+   tràn (min-width: 0). Không có gì chỉ hiện khi rê chuột. */
 
-/* Trang hộp chat dùng hết bề ngang (m4.css .main.is-chat) */
+/* Trang hộp chat dùng hết bề ngang và chiều cao còn lại của khung. */
 .main:has(.inbox) {
   max-width: none;
-  padding: var(--space-md) var(--space-md) var(--space-xl);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 56px);
+  min-height: 0;
 }
 @media (max-width: 999px) {
   .main:has(.inbox) {
-    padding: var(--space-md) var(--space-md) 96px;
+    /* thanh dưới điện thoại 56px */
+    height: calc(100dvh - 56px - 56px);
   }
 }
-
-/* Bố cục: danh sách 340px | hội thoại | khung bên phải 360px. Dưới 1200px khung bên phải xuống dưới; dưới 1000px mỗi
-   lúc một màn: /inbox chỉ danh sách, /inbox/:id chỉ hội thoại (HV02). */
-.chat {
-  display: grid;
-  grid-template-columns: 340px minmax(0, 1fr) 360px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-box);
-  background: var(--paper);
-  align-items: stretch;
+@media (max-width: 759px) {
+  /* Đang mở một hội thoại: màn riêng (C-h), không còn thanh trên lẫn thanh dưới; nút ‹ nằm trong đầu hội thoại. */
+  .main:has(.chat.has-conv) {
+    height: 100dvh;
+  }
+  body:has(.chat.has-conv) .tabbar,
+  body:has(.chat.has-conv) .page > .top {
+    display: none;
+  }
+}
+.inbox {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   min-width: 0;
 }
+/* Băng báo trên đầu hộp chat: một khung xếp dọc cách 8px; không có băng thì khung rỗng, không chiếm chỗ. */
+.inbox-notes {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md) 0;
+  flex: none;
+}
+.inbox-notes:empty {
+  display: none;
+}
+.inbox-bar {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  justify-content: flex-end;
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--rule);
+}
+
+/* Phần của màn trên thanh trên của khung (ô #top-slot) */
+.top-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: auto;
+  flex: none;
+}
+.top-chip {
+  cursor: pointer;
+  font-family: inherit;
+}
+@media (max-width: 759px) {
+  /* Điện thoại: chip rút còn "Chưa trả lời N" và tên màn không bị bóp, để đọc đủ "Hộp chat". */
+  .top-chip-l {
+    display: inline-block;
+  }
+  /* Ẩn bằng cách chỉ-cho-trình-đọc (không display:none) để tên truy cập vẫn là "Khách chưa trả lời N". */
+  .top-chip-k {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .top-chip-l::first-letter {
+    text-transform: uppercase;
+  }
+  .top:has(.top-chip) .t {
+    flex: 0 0 auto;
+  }
+}
+.chip-soft {
+  background: var(--surface-strong);
+  border-color: var(--surface-strong);
+  color: var(--label);
+}
+.chip-on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.top-chip[aria-pressed="false"]:hover {
+  border-color: var(--edge);
+}
+.top-bell[aria-pressed="false"] {
+  color: var(--muted);
+}
+
+/* Bố cục: danh sách 330 | hội thoại | khung khách 300. 760–1099: hai cột, khung khách là tấm trượt từ dưới. Dưới 760:
+   mỗi lúc một màn (/inbox chỉ danh sách, /inbox/:id chỉ hội thoại). */
+.chat {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr) 300px;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  background: var(--paper);
+}
 .chat.is-2 {
-  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-columns: 330px minmax(0, 1fr);
 }
 .chat > * {
   min-width: 0;
+  min-height: 0;
 }
-.chat > * + * {
-  border-left: 1px solid var(--rule);
+.col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-right: 1px solid var(--rule);
 }
-@media (max-width: 1199px) {
-  .chat {
-    grid-template-columns: 340px minmax(0, 1fr);
+.col:last-child {
+  border-right: 0;
+}
+.pane-side {
+  overflow-y: auto;
+}
+.sheet-h,
+.info-scrim {
+  display: none;
+}
+@media (max-width: 1099px) {
+  .chat,
+  .chat.is-2 {
+    grid-template-columns: 300px minmax(0, 1fr);
   }
   .chat > .pane-side {
-    grid-column: 1 / -1;
-    border-left: 0;
-    border-top: 1px solid var(--rule);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    max-height: 82dvh;
+    background: var(--paper);
+    border: 0;
+    border-radius: 14px 14px 0 0;
+    box-shadow: var(--shadow);
+    transform: translateY(105%);
+    visibility: hidden;
+    transition:
+      transform 0.2s ease-out,
+      visibility 0s linear 0.2s;
+  }
+  .chat.info-open > .pane-side {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.2s ease-out;
+  }
+  .chat.info-open > .info-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 19;
+    border: 0;
+    background: var(--scrim);
+    cursor: default;
+  }
+  .sheet-h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px 0;
+  }
+  .sheet-h .grab {
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--rule);
+    margin: 4px 0 0 calc(50% - 60px);
   }
 }
-@media (max-width: 999px) {
+@media (prefers-reduced-motion: reduce) {
+  .chat > .pane-side {
+    transition: none;
+  }
+}
+@media (max-width: 759px) {
   .chat,
   .chat.is-2 {
     grid-template-columns: minmax(0, 1fr);
-    border: 0;
-    border-radius: 0;
   }
-  .chat > * + * {
-    border-left: 0;
-    border-top: 1px solid var(--rule);
+  .chat > .col {
+    border-right: 0;
   }
   .chat.has-conv > .pane-list,
   .chat:not(.has-conv) > .pane-conv {
     display: none;
-  }
-  .chat.has-conv > .pane-conv {
-    border-top: 0;
   }
 }
 .pane-h {
@@ -78,40 +221,84 @@
   gap: var(--space-md);
   align-content: start;
 }
-.pane-list > .pane-b:first-child {
-  gap: 12px;
-}
-@media (max-width: 999px) {
-  .pane-h {
-    padding: var(--space-sm) 0;
-  }
-  .pane-b {
-    padding: var(--space-md) 0;
-  }
-}
-.only-phone {
+.ibtn.only-phone {
   display: none;
 }
-@media (max-width: 999px) {
-  .only-phone {
+@media (max-width: 759px) {
+  .ibtn.only-phone {
     display: inline-flex;
   }
 }
-.list-h {
+.ibtn.only-narrow {
+  display: none;
+}
+@media (max-width: 1099px) {
+  .ibtn.only-narrow {
+    display: inline-flex;
+  }
+}
+
+/* Đầu cột trái: chọn Page + Lọc, ô tìm, 4 lọc nhanh */
+.lh {
+  padding: var(--space-ms) var(--space-ms) var(--space-sm);
+  display: grid;
   gap: var(--space-sm);
-  align-items: center;
+  border-bottom: 1px solid var(--rule);
+  flex: none;
 }
 .f-row {
   gap: var(--space-sm);
 }
-.f-row > .select-wrap {
+.pagesel-w {
+  position: relative;
+  min-width: 0;
+  flex: none;
+  width: 140px;
+}
+.pagesel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  max-width: 140px;
+  margin-left: auto;
+  min-height: var(--field);
+  padding: 0 var(--space-ms);
+  border: 1px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 13px/1.2 var(--font-body);
+  text-align: left;
+  cursor: pointer;
   min-width: 0;
 }
-
-/* Chọn tài khoản kênh: mỗi tài khoản một dòng, số chưa đọc bên phải (HV03) */
-.pg {
-  display: grid;
-  gap: 0;
+.pagesel .grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pagesel-n {
+  font-weight: 700;
+}
+.pagesel-x {
+  padding: var(--space-sm) var(--space-xs) var(--space-xs);
+  margin-top: var(--space-xs);
+  border-top: 1px solid var(--rule);
+}
+.pagesel-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  width: 300px;
+  max-width: calc(100vw - 2 * var(--space-md));
+  z-index: 6;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  background: var(--paper);
+  box-shadow: var(--shadow);
 }
 .pg-a {
   display: flex;
@@ -119,25 +306,55 @@
   gap: var(--space-sm);
   min-height: var(--tap);
   padding: 0 var(--space-sm);
-  border: 0;
   border-radius: var(--r);
-  background: transparent;
   color: var(--ink);
-  font: inherit;
-  text-align: left;
-  width: 100%;
+  font-size: 13px;
   cursor: pointer;
-}
-.pg-a[aria-pressed="true"] {
-  background: var(--surface);
-  font-weight: 700;
-  box-shadow: inset 2px 0 0 var(--buy);
-}
-.pg-a .grow {
   min-width: 0;
 }
+.pg-a.is-active {
+  background: var(--surface);
+}
+.pg-a[aria-selected="true"] {
+  font-weight: 600;
+  background: var(--surface);
+}
+.pg-a .grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Lọc nhanh: một hàng chip (mockup ux-0312 .quick), không cắt nhãn; chật thì cuộn ngang. */
+.q-chips {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: center;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.q-chips::-webkit-scrollbar {
+  display: none;
+}
+/* Chip giãn đều hết hàng (khoảng trống chia cho cả bốn), lề trong tối thiểu 4px để bốn nhãn vừa cột 330px. */
+.q-chips .ui-btn {
+  flex: 1 0 auto;
+  padding: 0 var(--space-xs);
+  font-size: 12px;
+  border-color: var(--rule);
+  border-radius: 999px;
+}
+.q-chips .ui-btn[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.f-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-sm);
+}
 
-/* Biểu tượng chữ của kênh (m4.css .ch-ic; cỡ nhỏ trong danh sách tài khoản) */
+/* Biểu tượng chữ của kênh (cỡ nhỏ trong ô chọn tài khoản) */
 .ch-ic {
   display: inline-flex;
   align-items: center;
@@ -148,14 +365,15 @@
   background: var(--surface);
   border: 1px solid var(--edge);
   color: var(--title);
-  font: 700 12px/1 var(--font-body);
+  font: 600 12px/1 var(--font-body);
   flex: none;
   letter-spacing: 0.02em;
 }
 .ch-ic.is-sm {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: var(--r);
+  font-size: 10px;
 }
 
 /* Số chưa đọc: trên 99 hiện "99+" (số thật nằm trong aria-label) */
@@ -163,45 +381,103 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 22px;
-  height: 22px;
+  min-width: 20px;
+  height: 20px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--buy);
+  /* Bản B (hop-chat-b): số chưa đọc nền nâu (--ink) chữ trắng; chưa đọc không phải việc gấp nên không đỏ. */
+  background: var(--ink);
   color: var(--paper);
-  font: 700 12px/1 var(--font-body);
+  font: 700 11px/1 var(--font-body);
   font-variant-numeric: tabular-nums;
   flex: none;
 }
 
-/* Băng báo trên đầu danh sách */
-.bnr {
+/* Băng báo trên đầu hộp chat: khung Notice của ui/ (viền, nền theo tông, biểu tượng); chữ và nút cùng dòng, nút về phải. */
+.chb-row {
   display: flex;
-  gap: var(--space-sm);
-  align-items: flex-start;
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--r-box);
-  font-size: 13px;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+}
+/* Một dòng: chữ dài cắt "…" (lý do đầy đủ ở title); điện thoại chỉ còn tên Page + nút. */
+.chb-t {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 759px) {
+  .chb-more {
+    display: none;
+  }
+}
+.chb-acts {
+  display: flex;
   flex-wrap: wrap;
+  gap: var(--space-xs);
+  align-items: center;
+  flex: none;
 }
-.bnr .grow {
-  min-width: 180px;
-}
-.bnr-info {
-  background: var(--surface);
-}
-.bnr-warn {
-  background: var(--soft);
-}
-.bnr-err {
-  background: var(--soft-sale);
-  border: 1px solid var(--buy);
-}
-.bnr-err b:first-child {
-  color: var(--buy);
+.chb-list {
+  margin: var(--space-sm) 0 0;
+  padding: 0 0 0 var(--space-md);
+  display: grid;
+  gap: var(--space-xs);
 }
 
-/* Dòng hội thoại */
+/* Ảnh chữ cái đầu: tròn; dấu nhỏ loại tin ở góc dưới phải; cỡ .sm cho người phụ trách */
+.av {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 13px/1 var(--font-display);
+  /* Bản B: ảnh chữ cái đầu nền be nhạt, chữ nhãn (không mảng nâu đậm). */
+  color: var(--label);
+  background: var(--surface);
+  flex: none;
+}
+.av.sm {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
+}
+.av .bd {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--paper);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--label);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.av .bd svg {
+  width: 11px;
+  height: 11px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.2;
+}
+.new {
+  color: var(--success);
+  font-weight: 600;
+}
+
+/* Danh sách hội thoại: khung cuộn riêng; dòng hai dòng chữ (comment thêm dòng tên bài) */
+.rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
 .cvlist {
   display: grid;
   gap: 0;
@@ -211,137 +487,88 @@
   min-width: 0;
 }
 .cv {
+  /* Hai dòng (C-d): tên | giờ, tin cuối | số chưa đọc hay "Chờ khách". */
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto;
-  gap: 2px var(--space-sm);
-  padding: 10px var(--space-sm);
+  grid-template-rows: auto auto;
+  column-gap: var(--space-ms);
+  row-gap: 2px;
+  padding: var(--space-ms) var(--space-md);
   border-bottom: 1px solid var(--rule);
-  align-items: start;
+  align-items: center;
   color: var(--ink);
   text-decoration: none;
   min-width: 0;
 }
-.cv[aria-current="true"] {
-  background: var(--surface);
-  box-shadow: inset 2px 0 0 var(--buy);
-}
-.cv.is-new {
-  background: var(--soft);
-}
-.cv .avatar {
-  grid-row: span 3;
+.cv .av {
+  grid-row: 1 / span 2;
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+}
+.cv-body {
+  display: contents;
+}
+.cv[aria-current="true"] {
   background: var(--surface);
-  color: var(--label);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
+}
+.cv.is-new {
+  background: var(--surface);
 }
 .cv-n {
+  grid-column: 2;
+  grid-row: 1;
   font-weight: 600;
   color: var(--title);
 }
 .cv.is-unread .cv-n {
-  font-weight: 700;
+  font-weight: 800;
+}
+.cv-s {
+  grid-column: 2;
+  grid-row: 2;
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 0;
+}
+.cv-fail {
+  color: var(--buy);
+  font-weight: 600;
 }
 .cv.is-unread .cv-s {
   color: var(--ink);
-  font-weight: 600;
-}
-.cv-s {
-  grid-column: 2 / -1;
-  color: var(--muted);
-  font-size: 13px;
 }
 .cv-t {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
   font-size: 12px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-  text-align: right;
   white-space: nowrap;
 }
-.cv-m {
-  grid-column: 2 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  align-items: center;
-  font-size: 12px;
-  min-width: 0;
+.cv > .unr,
+.cv > .cv-wait {
+  grid-column: 3;
+  grid-row: 2;
+  justify-self: end;
 }
-.cv-m .ellip {
-  max-width: 100%;
-}
-.cv-r {
-  display: grid;
-  justify-items: end;
-  gap: 4px;
-}
-@media (max-width: 999px) {
-  .cv {
-    padding: 10px 0;
-  }
-}
-
-/* Nhãn hội thoại: tên kèm một trong bốn sắc nền có sẵn */
-.lb {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 8px;
-  border-radius: var(--r);
+.cv-wait {
   font-size: 12px;
   font-weight: 600;
-  line-height: 20px;
+  color: var(--warn-text);
   white-space: nowrap;
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  border: 1px solid transparent;
 }
-.lb-1 {
-  background: var(--soft);
-  color: var(--title);
-}
-.lb-2 {
-  background: var(--surface);
-  color: var(--label);
-}
-.lb-3 {
-  background: var(--paper);
-  color: var(--success);
-  border-color: var(--success);
-}
-.lb-4 {
-  background: var(--paper);
-  color: var(--ink);
-  border-color: var(--edge);
-}
-.lb-more {
-  background: var(--paper);
-  color: var(--muted);
-  border-color: var(--rule);
-}
-
-/* Khung bên phải */
-.sec {
-  display: grid;
+.more {
+  display: flex;
   gap: var(--space-sm);
-  padding: var(--space-md);
-  min-width: 0;
-}
-.sec > h3 {
-  font-size: 14px;
-}
-@media (max-width: 999px) {
-  .sec {
-    padding: var(--space-md) 0;
-  }
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-sm) var(--space-md);
+  font-size: 13px;
+  color: var(--muted);
 }
 
-/* Khách chưa trả lời (Inbox trạng thái D, CH16) */
+/* Khách chưa trả lời (thay danh sách hội thoại khi bật chip trên thanh trên) */
 .fu {
   display: grid;
   gap: 12px;
@@ -361,21 +588,124 @@
   margin: 0;
   padding: 0;
 }
-
-/* HV6 (Task 563): khung lọc chi tiết trong nút Lọc và 4 nhãn lọc nhanh. */
-.f-panel {
+.fu-item {
+  border-bottom: 1px solid var(--rule);
+}
+.fu-item .cv {
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+.fu-act {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-sm);
+  gap: 4px;
+  justify-items: start;
+  padding: 0 12px 10px 58px;
 }
-.q-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs, 4px);
+
+/* Nhãn hội thoại: tên kèm một trong bốn sắc nền có sẵn (dùng ở khung khách) */
+.lb {
+  display: inline-flex;
   align-items: center;
+  padding: 0 8px;
+  /* Bản B (tag-n): nhãn bo tròn, sắc "Xám" không nền mà viền mảnh. */
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid transparent;
 }
-.q-chips .ui-btn[aria-pressed="true"] {
-  background: var(--title);
-  border-color: var(--title);
-  color: var(--paper);
+.lb-1 {
+  background: var(--soft);
+  color: var(--title);
+}
+.lb-2 {
+  background: transparent;
+  color: var(--label);
+  border-color: var(--rule);
+}
+.lb-3 {
+  background: var(--paper);
+  color: var(--success);
+  border-color: var(--success);
+}
+.lb-4 {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--edge);
+}
+
+/* Khung bên phải: mục gọn, tiêu đề chữ hoa nhỏ, thao tác là chữ bên phải tiêu đề */
+.sec {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-ms) var(--space-md);
+  min-width: 0;
+  border-bottom: 1px solid var(--rule);
+}
+/* Tên mục: chữ thường đậm (DESIGN.md: không viết hoa toàn bộ) */
+.sec > h3,
+.sec-h > h3 {
+  margin: 0;
+  font: 600 14px/1.4 var(--font-display);
+  color: var(--title);
+}
+.sec-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.sec-h .ui-btn-text {
+  font-size: 12px;
+}
+/* Nút trả lời nhanh trong bong bóng: tên dài cắt "…" (đủ ở title), không tràn bong bóng. */
+.qr-chip {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+
+/* Ô tìm và "Mọi Page ▾" cùng một hàng (C-c): ô tìm giãn, ô Page cố định 120px. */
+.lh .ui-fb-row {
+  flex-wrap: nowrap;
+}
+.lh .ui-fb-search {
+  flex: 1 1 0;
+}
+.lh .ui-fb-extra {
+  flex: none;
+}
+.lh .pagesel-w {
+  width: 120px;
+}
+/* Máy hẹp (≤ 360 px, phông Linux/Android rộng hơn): ô chọn Page co lại (tên Page cắt "…"), không đẩy hàng lọc tràn ngang. */
+.lh .ui-fb {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lh .ui-fb-row {
+  min-width: 0;
+}
+@media (max-width: 379px) {
+  .lh .ui-fb-extra {
+    flex: 0 1 auto;
+  }
+  .lh .pagesel-w {
+    width: auto;
+    flex: 0 1 120px;
+    min-width: 88px;
+  }
+}
+.chb-t b {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
 }

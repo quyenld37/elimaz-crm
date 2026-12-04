@@ -15,8 +15,9 @@ import {
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { Dialog, Button } from "../../ui";
+import { Dialog, Button, Notice, Stack } from "../../ui";
 import { carrierName, safeFileUrl, skippedMessages } from "./warehouseRules";
+import "./warehouse.css";
 
 /** Chủ đề báo hiệu lô nhãn xong (máy chủ: fulfillment signalLabelBatch). */
 export const LABEL_BATCH_TOPIC = "label_batch.ready";
@@ -51,14 +52,16 @@ function BatchRow({
   const count = `${String(batch.count)} vận đơn`;
   if (q.data?.status === "failed") {
     return (
-      <div className="box box-err small">
-        <b>{`${name}: hãng không trả nhãn.`}</b> Thử lại sau ít phút; các lô khác không ảnh hưởng.{" "}
-        <span style={{ display: "block", marginTop: 8 }}>
-          <Button disabled={retrying} onClick={onRetry}>
-            {`Thử lại lô ${name}`}
-          </Button>
-        </span>
-      </div>
+      <Notice tone="err" title={`${name}: hãng không trả nhãn.`}>
+        <Stack gap="sm">
+          <span>Thử lại sau ít phút; các lô khác không ảnh hưởng.</span>
+          <span>
+            <Button disabled={retrying} onClick={onRetry}>
+              {`Thử lại lô ${name}`}
+            </Button>
+          </span>
+        </Stack>
+      </Notice>
     );
   }
   const url = q.data?.status === "ready" ? safeFileUrl(q.data.url) : null;
@@ -76,7 +79,7 @@ function BatchRow({
         )}
       </span>
       {url !== null ? (
-        <Button variant="primary" href={url} target="_blank">
+        <Button href={url} target="_blank">
           Mở tệp nhãn (PDF)
         </Button>
       ) : (
@@ -142,31 +145,33 @@ export function LabelBatchDialog({ created, rows, canReadAccounts, onClose }: La
         </Button>
       }
     >
-      {batches.map((b) => (
-        <BatchRow
-          key={b.id}
-          batch={b}
-          name={nameOf(b.carrierAccountId)}
-          retrying={retry.pending}
-          onRetry={() => void runRetry(b)}
-        />
-      ))}
-      {skipped.length > 0 && (
-        <div className="box box-info small">
-          {skipped.map((t) => (
-            <b key={t} style={{ display: "block" }}>
-              {t}
-            </b>
-          ))}
-          In phiếu nhặt để dán mã đơn lên gói.
-        </div>
-      )}
-      {batches.length === 0 && skipped.length === 0 && <p className="muted">Không có vận đơn nào để in.</p>}
-      {retry.message !== null && <div className="box box-err">{retry.message}</div>}
-      <p className="hint">
-        Nhãn đúng mẫu của hãng; không ghép tệp giữa các hãng. Liên kết tệp hết hạn sau 5 phút, mở lại thì lấy liên kết
-        mới. In lại không đổi cột &quot;Đóng gói&quot;.
-      </p>
+      <Stack gap="ms">
+        {batches.map((b) => (
+          <BatchRow
+            key={b.id}
+            batch={b}
+            name={nameOf(b.carrierAccountId)}
+            retrying={retry.pending}
+            onRetry={() => void runRetry(b)}
+          />
+        ))}
+        {skipped.length > 0 && (
+          <Notice tone="info">
+            {skipped.map((t) => (
+              <b key={t} className="lb-skip">
+                {t}
+              </b>
+            ))}
+            In phiếu nhặt để dán mã đơn lên gói.
+          </Notice>
+        )}
+        {batches.length === 0 && skipped.length === 0 && <p className="muted">Không có vận đơn nào để in.</p>}
+        {retry.message !== null && <Notice tone="err">{retry.message}</Notice>}
+        <p className="hint">
+          Nhãn đúng mẫu của hãng; không ghép tệp giữa các hãng. Liên kết tệp hết hạn sau 5 phút, mở lại thì lấy liên kết
+          mới. In lại không đổi cột &quot;Đóng gói&quot;.
+        </p>
+      </Stack>
     </Dialog>
   );
 }

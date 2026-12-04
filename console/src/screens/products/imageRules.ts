@@ -66,8 +66,8 @@ export function colorChoices(current: string | undefined, colors: readonly strin
   const uniq = [...new Set(colors)];
   const out: ColorChoice[] = [];
   if (current !== undefined && current !== "" && !uniq.includes(current))
-    out.push({ value: current, label: `Màu: ${current} (không còn biến thể)` });
-  for (const c of uniq) out.push({ value: c, label: `Màu: ${c}` });
+    out.push({ value: current, label: `${current} (không còn biến thể)` });
+  for (const c of uniq) out.push({ value: c, label: c });
   out.push({ value: "", label: "Chưa gắn" });
   return out;
 }

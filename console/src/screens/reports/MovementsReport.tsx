@@ -3,7 +3,7 @@
 // điều chỉnh (có dấu), cuối kỳ. Mọi số do máy chủ tính; màn không tính lại cuối kỳ.
 import { getInventoryMovements, type InventoryMovementRow, type InventoryMovements } from "../../api";
 import { unwrap } from "../../app/errors";
-import { InventoryFilters, InventoryTabs, TAB_MOVEMENTS, WarehouseScope, useSkuFilter } from "./InventoryFilters";
+import { InventoryFilters, TAB_MOVEMENTS, WarehouseScope, useSkuFilter } from "./InventoryFilters";
 import { ReportPeriodPicker, SalesReportPage } from "./SalesReportPage";
 import { PagedReport } from "./PagedReport";
 import { ReportBanners } from "./ReportBanners";
@@ -64,9 +64,10 @@ export function MovementsReport() {
     {
       key: "SKU",
       header: "SKU",
+      phone: "title",
       cell: (r) => <span title={r.productName}>{r.sku}</span>,
     },
-    { key: "Kho", header: "Kho", cell: (r) => names.get(r.warehouseId) ?? "—" },
+    { key: "Kho", header: "Kho", phone: "meta", cell: (r) => names.get(r.warehouseId) ?? "—" },
     { key: "Đầu kỳ", header: "Đầu kỳ", align: "right", cell: (r) => count(r.opening) },
     { key: "Nhập", header: "Nhập", align: "right", cell: (r) => count(r.imported) },
     { key: "Nhập trả", header: "Nhập trả", align: "right", cell: (r) => count(r.returnedIn) },
@@ -87,9 +88,8 @@ export function MovementsReport() {
       salesScope={false}
     >
       <WarehouseScope />
-      <InventoryTabs tab={TAB_MOVEMENTS} />
       <ReportPeriodPicker rp={rp} disabled={loading} />
-      <InventoryFilters filter={filter} />
+      <InventoryFilters tab={TAB_MOVEMENTS} filter={filter} />
 
       {bad === null && <ReportBanners rep={rep} failedHint="Thử kỳ ngắn hơn (ví dụ một tháng), rồi bấm Tải lại." />}
       {rep.phase === "ready" && rep.data !== null && (

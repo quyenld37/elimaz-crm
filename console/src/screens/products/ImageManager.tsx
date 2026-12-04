@@ -28,7 +28,7 @@ import { useWriteAction, type WriteResult } from "../../app/idempotency";
 import { colorChoices, IMAGE_ACCEPT, moveTo, replaceOrder } from "./imageRules";
 import { coverPicture } from "./productRules";
 import type { Replace, UploadItem, Uploads } from "./useUpload";
-import { Button } from "../../ui";
+import { Button, Notice } from "../../ui";
 
 export const TEXT_IMAGE_CONFLICT = "Mẫu đã thay đổi, tải lại.";
 const TEXT_ALREADY_ATTACHED = "Ảnh này đã có trong mẫu. Tải lại trang để thấy.";
@@ -360,11 +360,7 @@ export function ImageManager(props: ImageManagerProps) {
           <p className="hint">JPEG, PNG, WebP · tối đa 20 MB và 40 triệu điểm ảnh mỗi ảnh · chọn nhiều ảnh một lần</p>
         </div>
       )}
-      {message !== null && (
-        <div className="box box-err p-img-msg" role="alert">
-          {message}
-        </div>
-      )}
+      {message !== null && <Notice tone="err">{message}</Notice>}
       {uploads.items.length > 0 && (
         <div className="stack-sm p-img-ups">
           <p className="label">Đang tải lên (chưa thuộc mẫu)</p>
@@ -426,18 +422,20 @@ export function ImageManager(props: ImageManagerProps) {
                   <div className="img-act">
                     {img.status === "lost" ? (
                       canUpload && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => {
-                            setReplaceTarget(
-                              img.color === undefined ? { imageId: img.id } : { imageId: img.id, color: img.color },
-                            );
-                            pickOne.current?.click();
-                          }}
-                        >
-                          Tải lại
-                        </Button>
+                        <span className="img-wide">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              setReplaceTarget(
+                                img.color === undefined ? { imageId: img.id } : { imageId: img.id, color: img.color },
+                              );
+                              pickOne.current?.click();
+                            }}
+                          >
+                            Tải lại
+                          </Button>
+                        </span>
                       )
                     ) : (
                       <>
@@ -463,15 +461,17 @@ export function ImageManager(props: ImageManagerProps) {
                         >
                           →
                         </button>
-                        <Button
-                          variant="text"
-                          size="sm"
-                          onClick={() => {
-                            void original(img);
-                          }}
-                        >
-                          Ảnh gốc
-                        </Button>
+                        <span className="img-orig">
+                          <Button
+                            variant="text"
+                            size="sm"
+                            onClick={() => {
+                              void original(img);
+                            }}
+                          >
+                            Ảnh gốc
+                          </Button>
+                        </span>
                       </>
                     )}
                     <button
@@ -510,7 +510,9 @@ export function ImageManager(props: ImageManagerProps) {
 
 function Tile({ img, n }: { img: ProductImage; n: number }) {
   const pos = (
-    <span className={`chip img-pos${n === 1 ? " chip-dark" : ""}`}>{n === 1 ? "1 · Ảnh bìa" : String(n)}</span>
+    <span className="img-pos">
+      <span className="img-n">{n === 1 ? "1 · Ảnh bìa" : String(n)}</span>
+    </span>
   );
   const c = coverPicture(coverOf(img));
   if (c.kind !== "ready")

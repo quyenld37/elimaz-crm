@@ -1,6 +1,6 @@
 // API giả (fetch) và cách dựng khối Vận chuyển cho test vitest. Chỉ test nhập tệp này. Trả đúng kiểu của client sinh.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect } from "vitest";
 import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
@@ -272,12 +272,27 @@ export function renderPanel(o: Order, onEdit?: () => void) {
   return { qc, ...view };
 }
 
-/** Chờ nút "Đổi địa chỉ" bấm được, bấm, trả hộp "Đổi địa chỉ giao". */
-export async function openAddressDialog(): Promise<HTMLElement> {
-  const open = await screen.findByRole<HTMLButtonElement>("button", { name: "Đổi địa chỉ" });
+/** Mở menu "Thêm ▾" của thẻ vận đơn (D10) trong root và trả mục tên name (chờ tới khi có). */
+export async function moreItem(root: HTMLElement, name: string): Promise<HTMLElement> {
+  const trigger = await within(root).findByRole("button", { name: "Thêm" });
+  if (trigger.getAttribute("aria-expanded") !== "true") fireEvent.click(trigger);
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return screen.findByRole("menuitem", { name: new RegExp(`^${esc}`) });
+}
+
+export const isOff = (el: HTMLElement) => el.getAttribute("aria-disabled") === "true";
+
+/** Mở "Thêm ▾", chờ mục name bấm được, bấm. */
+export async function pickMore(root: HTMLElement, name: string): Promise<void> {
+  const item = await moreItem(root, name);
   await waitFor(() => {
-    expect(open.disabled).toBe(false);
+    expect(isOff(item)).toBe(false);
   });
-  fireEvent.click(open);
+  fireEvent.click(item);
+}
+
+/** Chờ mục "Đổi địa chỉ" của menu Thêm bấm được, bấm, trả hộp "Đổi địa chỉ giao". */
+export async function openAddressDialog(): Promise<HTMLElement> {
+  await pickMore(screen.getByRole("region", { name: "Vận chuyển" }), "Đổi địa chỉ");
   return screen.getByRole("dialog", { name: "Đổi địa chỉ giao" });
 }

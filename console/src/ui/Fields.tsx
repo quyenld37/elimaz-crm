@@ -7,6 +7,8 @@ import { formatPhone, groupDigits, isPasteableMoney, normalizePhone, parseMoneyI
 
 interface FieldBase {
   label: string;
+  /** Ẩn nhãn hiện trên màn, giữ cho trình đọc màn hình (ô trên thanh lọc). */
+  hideLabel?: boolean;
   required?: boolean;
   hint?: string;
   /** Lỗi từ máy chủ (vd. mã đã có): hiện ngay. */
@@ -104,6 +106,7 @@ export interface MoneyFieldProps extends FieldBase {
   unit?: string;
   min?: number;
   max?: number;
+  /** Mặc định "0" (mockup bộ component mục 9: "Giá bán * 0 đ"). */
   placeholder?: string;
   name?: string;
 }
@@ -131,7 +134,7 @@ export function MoneyField(p: MoneyFieldProps) {
           inputMode="numeric"
           className="ui-ctl ui-num"
           value={p.value === null ? "" : groupDigits(p.value)}
-          placeholder={p.placeholder}
+          placeholder={p.placeholder ?? "0"}
           disabled={p.disabled}
           onBlur={f.touch}
           onPaste={(e) => {
@@ -294,6 +297,7 @@ export function Select(p: SelectProps) {
     return (
       <Combobox
         label={p.label}
+        hideLabel={p.hideLabel}
         required={p.required}
         hint={p.hint}
         error={p.error}
@@ -338,7 +342,18 @@ function NativeSelect(p: SelectProps) {
           ))}
         </select>
         <span className="ui-chev" aria-hidden="true">
-          ▾
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
         </span>
       </>
     </FieldBox>

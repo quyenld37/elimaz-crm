@@ -102,6 +102,7 @@ export function CallResultDialog({ customerId, conversationId, who, onSaved, onC
         <span>Ghi chú</span>
         <textarea
           className="input"
+          placeholder="VD: Khách hẹn nhận hàng chiều mai"
           style={{ minHeight: 64 }}
           maxLength={MAX_NOTE}
           value={note}

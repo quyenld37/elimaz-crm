@@ -122,8 +122,21 @@ async function open(page: Page, api: FakeApi, article: ArticleBlock[]) {
   return { fake, dialogs };
 }
 
+// Bản B: thẻ "Bài viết chi tiết" chỉ có tóm tắt và nút Mở; trình soạn nằm trong khung trượt (Drawer) cùng tên.
 const card = (page: Page) =>
   page.locator(".card").filter({ has: page.getByRole("heading", { name: "Bài viết chi tiết" }) });
+const drawer = (page: Page) => page.getByRole("dialog", { name: "Bài viết chi tiết" });
+const openArticle = async (page: Page) => {
+  // Điện thoại: các phần của mẫu là thẻ tab; thẻ bài viết chỉ hiện khi chọn tab "Bài viết".
+  const tab = page.getByRole("tab", { name: "Bài viết" });
+  if (await tab.isVisible()) await tab.click();
+  await card(page).getByRole("button", { name: "Mở" }).click();
+  await expect(drawer(page)).toBeVisible();
+};
+const closeArticle = async (page: Page) => {
+  await drawer(page).getByRole("button", { name: "Xong" }).click();
+  await expect(drawer(page)).toBeHidden();
+};
 const blocks = (page: Page) => page.getByTestId("article-block");
 const save = (page: Page) => page.getByRole("button", { name: "Lưu mẫu" }).last().click();
 
@@ -133,7 +146,10 @@ forEachViewport((vp) => {
     api,
   }, info) => {
     const { dialogs } = await open(page, api, thirty());
+    await openArticle(page);
+    await closeArticle(page);
     await expect(card(page).getByText("30 khối")).toBeVisible();
+    await openArticle(page);
     await expect(blocks(page)).toHaveCount(6);
     await expect(page.getByRole("button", { name: "Khối 5–28 (24 khối) đang thu gọn — bấm để mở" })).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Khối 29 · Đoạn văn" })).toHaveValue(XSS);
@@ -142,10 +158,10 @@ forEachViewport((vp) => {
       IMAGES[1]?.fileId ?? "",
     );
     await expect(blocks(page).nth(3).locator(".thumb img")).toBeVisible();
-    const box = await card(page).boundingBox();
+    const box = await drawer(page).boundingBox();
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(vp.width);
     await noHorizontalScroll(page);
-    await card(page).screenshot({ path: info.outputPath(`bai-viet-trang-thai-a-${String(vp.width)}.png`) });
+    await drawer(page).screenshot({ path: info.outputPath(`bai-viet-trang-thai-a-${String(vp.width)}.png`) });
     expect(dialogs).toEqual([]);
   });
 
@@ -154,7 +170,8 @@ forEachViewport((vp) => {
     api,
   }) => {
     const { dialogs } = await open(page, api, thirty());
-    await card(page).getByRole("tab", { name: "Xem trước" }).click();
+    await openArticle(page);
+    await drawer(page).getByRole("tab", { name: "Xem trước" }).click();
     const pv = page.getByTestId("article-preview");
     await expect(pv.getByText(XSS)).toBeVisible();
     await expect(pv.getByRole("heading", { name: "Chất liệu và form dáng" })).toBeVisible();
@@ -167,24 +184,35 @@ forEachViewport((vp) => {
 
   test("bài 0 khối → thêm 30 khối, lưu, tải lại → đúng 30 khối đúng thứ tự", async ({ page, api }) => {
     const { fake, dialogs } = await open(page, api, []);
-    await expect(card(page).getByText("Bài viết chưa có khối nào. Website chỉ hiện mô tả ngắn.")).toBeVisible();
+    await openArticle(page);
+    await closeArticle(page);
+    await expect(card(page).getByText("Chưa có khối nào · website chỉ hiện mô tả ngắn")).toBeVisible();
+    await openArticle(page);
+    await expect(drawer(page).getByText("Bài viết chưa có khối nào. Website chỉ hiện mô tả ngắn.")).toBeVisible();
     const want: string[] = [];
     for (let i = 1; i <= 30; i++) {
       const text = i === 29 ? XSS : `Đoạn ${String(i)}`;
       want.push(text);
-      await card(page).getByRole("button", { name: "+ Đoạn văn" }).click();
+      await drawer(page).getByRole("button", { name: "+ Đoạn văn" }).click();
       await page.getByRole("textbox", { name: `Khối ${String(i)} · Đoạn văn` }).fill(text);
     }
     // Đổi chỗ khối 1 và 2.
     await page.getByRole("button", { name: "Đưa khối 1 xuống" }).click();
     want.splice(0, 2, want[1] ?? "", want[0] ?? "");
+    await closeArticle(page);
     await save(page);
     await expect.poll(() => fake.product.version).toBe(13);
     expect(fake.product.article).toEqual(want.map((text) => ({ type: "paragraph", text })));
 
+    // Chờ màn ghi nhận đã lưu (hết "chưa lưu") rồi mới tải lại, kẻo hộp hỏi rời trang chặn.
+    await expect(page.getByRole("region", { name: "Lưu thay đổi" })).toContainText(/Đã lưu lúc|Chưa có thay đổi/);
+    await expect(page.getByRole("button", { name: "Lưu mẫu" })).toBeDisabled();
     await page.reload();
     await expect(page.getByRole("heading", { name: NAME_80 })).toBeVisible();
+    await openArticle(page);
+    await closeArticle(page);
     await expect(card(page).getByText("30 khối")).toBeVisible();
+    await openArticle(page);
     await page.getByRole("button", { name: /đang thu gọn — bấm để mở$/ }).click();
     await expect(blocks(page)).toHaveCount(30);
     const got = await blocks(page)
@@ -198,13 +226,16 @@ forEachViewport((vp) => {
     const art = thirty();
     art[29] = { type: "image", fileId: GONE };
     const { fake } = await open(page, api, art);
+    await openArticle(page);
     await page.getByRole("textbox", { name: "Khối 2 · Đoạn văn" }).fill("Lụa Hàn, sửa lại.");
+    await closeArticle(page);
     fake.failNext = "invalid_article";
     await save(page);
     await expect(page.getByText("Chưa lưu: bài viết có 1 khối sai.")).toBeVisible();
     await expect(
       page.getByText("Khối 30 (Ảnh): ảnh này không còn dùng được, chọn ảnh khác. Sửa khối được tô đỏ rồi lưu lại."),
     ).toBeVisible();
+    await openArticle(page);
     const bad = blocks(page).filter({ hasText: "30 · Ảnh" });
     await expect(bad).toHaveClass(/is-err/);
     await expect(bad.getByText("Ảnh này không còn dùng được, chọn ảnh khác.")).toBeVisible();
@@ -213,6 +244,7 @@ forEachViewport((vp) => {
     // Chọn ảnh khác rồi lưu → qua.
     await page.getByRole("combobox", { name: "Chọn từ ảnh của mẫu (khối 30)" }).selectOption(IMAGES[0]?.fileId ?? "");
     await expect(page.locator(".block.is-err")).toHaveCount(0);
+    await closeArticle(page);
     await save(page);
     await expect.poll(() => fake.product.version).toBe(13);
     expect(fake.product.article[29]).toEqual({ type: "image", fileId: IMAGES[0]?.fileId });

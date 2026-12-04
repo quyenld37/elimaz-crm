@@ -222,6 +222,25 @@ func (*Service) ListRefundObligations(ctx context.Context, tx pgx.Tx, seller uui
 	return items, next, nil
 }
 
+// RefundCounts là số nghĩa vụ hoàn theo trạng thái và tổng còn phải hoàn (số tiền trừ số đã chi, đồng) của nghĩa vụ mở.
+type RefundCounts struct {
+	Total, Open, Paid, Waived int32
+	OpenRemaining             int64
+}
+
+// CountRefundObligations đếm nghĩa vụ của đơn của người bán seller (cùng phạm vi ListRefundObligations) cho thẻ lọc và
+// tổng còn phải hoàn của màn Nghĩa vụ hoàn (Task 647).
+func (*Service) CountRefundObligations(ctx context.Context, tx pgx.Tx, seller uuid.UUID) (RefundCounts, error) {
+	r, err := store.New(tx).RefundObligationCounts(ctx, seller)
+	if err != nil {
+		return RefundCounts{}, fmt.Errorf("đếm nghĩa vụ hoàn: %w", err)
+	}
+	return RefundCounts{
+		Total: r.OpenCount + r.PaidCount + r.WaivedCount, Open: r.OpenCount, Paid: r.PaidCount, Waived: r.WaivedCount,
+		OpenRemaining: r.OpenRemaining,
+	}, nil
+}
+
 func getObligation(ctx context.Context, q *store.Queries, id uuid.UUID) (RefundObligation, error) {
 	r, err := q.GetRefundObligation(ctx, id)
 	if err != nil {

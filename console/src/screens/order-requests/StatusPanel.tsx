@@ -1,7 +1,8 @@
-// Thẻ "Xử lý yêu cầu" (mockup docs/mockups/m5/order-requests.html trạng thái B, C, D, F; HV08). Ô chọn chỉ có trạng thái
-// kế tiếp theo sơ đồ của máy chủ. Đang kiểm tra, Đã nhận hàng gửi về, Đã xác nhận đổi (kèm hướng dẫn gửi trả) lưu ngay;
-// Cần bổ sung, Từ chối, Hoàn tất mở hộp riêng. Gửi version đã đọc; 409 version_conflict → báo, tải lại yêu cầu, giữ chữ
-// đang gõ, không tự gửi lại. Đang ghi (kể cả đang gửi tin) thì khóa mọi thao tác.
+// Thẻ "Xử lý yêu cầu" (mockup docs/mockups/ux-2911/nhom-don.html mục 7, D16, D17; HV08). Mỗi trạng thái kế tiếp theo sơ
+// đồ của máy chủ là một nút. Đang kiểm tra, Đã nhận hàng gửi về lưu ngay; nút có "…" (Đã xác nhận đổi kèm hướng dẫn gửi
+// trả, Cần bổ sung, Từ chối, Hoàn tất) mở hộp riêng, lời nhắn cho khách nằm trong hộp của trạng thái đó. Gửi version đã
+// đọc; 409 version_conflict → báo, tải lại yêu cầu, giữ chữ đang gõ, không tự gửi lại. Đang ghi (kể cả đang gửi tin)
+// thì khóa mọi thao tác.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import {
@@ -12,7 +13,7 @@ import {
 } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, Dialog, Notice } from "../../ui";
+import { ActionMenu, Button, DateInput, Dialog, Notice } from "../../ui";
 import { headers, reloadRequests } from "./requestData";
 import {
   MSG_MAX,
@@ -69,8 +70,11 @@ interface DialogInput {
 }
 
 function StatusDialog(o: {
-  status: DialogStatus;
+  status: DialogStatus | "confirmed";
   input: DialogInput;
+  ship: ShipBackInput;
+  today: string;
+  onShip: (p: Partial<ShipBackInput>) => void;
   onInput: (p: Partial<DialogInput>) => void;
   pending: boolean;
   error: string | null;
@@ -81,17 +85,20 @@ function StatusDialog(o: {
   const msgErr = messageError(input.message, true);
   const reasonLen = runeCount(input.reason.trim());
   const trackLen = runeCount(input.tracking.trim());
+  const optMsgErr = messageError(input.message, false);
   const invalid =
     status === "needs_info"
       ? msgErr !== null
-      : status === "rejected"
-        ? reasonLen === 0 || reasonLen > REASON_MAX
-        : trackLen > TRACKING_MAX;
+      : status === "confirmed"
+        ? optMsgErr !== null || Object.values(shipBackErrors(o.ship, o.today)).some((e) => e !== null)
+        : status === "rejected"
+          ? reasonLen === 0 || reasonLen > REASON_MAX
+          : trackLen > TRACKING_MAX;
   return (
     <Dialog
       open
       busy={o.pending}
-      title={DIALOG_TITLE[status]}
+      title={status === "confirmed" ? "Đã xác nhận đổi" : DIALOG_TITLE[status]}
       onClose={o.onClose}
       footer={
         <>
@@ -104,7 +111,7 @@ function StatusDialog(o: {
             disabled={invalid}
             onClick={o.onGo}
           >
-            {DIALOG_GO[status]}
+            {status === "confirmed" ? "Lưu" : DIALOG_GO[status]}
           </Button>
         </>
       }
@@ -125,6 +132,22 @@ function StatusDialog(o: {
             Khách thấy lời nhắn ở trang đơn hàng và gửi thêm thông tin; yêu cầu quay về &quot;Đang kiểm tra&quot; khi
             nhân viên xem lại.
           </p>
+        </>
+      )}
+      {status === "confirmed" && (
+        <>
+          <ShipBackFields v={o.ship} today={o.today} onChange={o.onShip} />
+          <Field label="Lời nhắn cho khách" error={optMsgErr}>
+            <textarea
+              className="input"
+              placeholder="Không bắt buộc"
+              maxLength={MSG_MAX + 200}
+              value={input.message}
+              onChange={(e) => {
+                o.onInput({ message: e.target.value });
+              }}
+            />
+          </Field>
         </>
       )}
       {status === "rejected" && (
@@ -205,13 +228,12 @@ function ShipBackFields(o: { v: ShipBackInput; onChange: (p: Partial<ShipBackInp
           />
         </Field>
         <Field label="Gửi trước ngày (giờ Việt Nam) *" error={shown("deadline")}>
-          <input
+          <DateInput
             className="input num"
-            type="date"
             min={o.today}
             value={o.v.deadline}
-            onChange={(e) => {
-              o.onChange({ deadline: e.target.value });
+            onChange={(deadline) => {
+              o.onChange({ deadline });
             }}
           />
         </Field>
@@ -234,7 +256,7 @@ function bodyFor(
 ): SetOrderRequestStatusRequest {
   const req: SetOrderRequestStatusRequest = { status, version: r.version };
   const msg = message.trim();
-  if (status !== "rejected" && status !== "resolved" && msg !== "") req.message = msg;
+  if ((status === "needs_info" || status === "confirmed") && msg !== "") req.message = msg;
   if (status === "confirmed") {
     req.shipBack = { address: ship.address.trim(), packageCode: ship.packageCode.trim(), deadline: ship.deadline };
   }
@@ -243,24 +265,36 @@ function bodyFor(
   return req;
 }
 
+/** Nút của trạng thái kế tiếp: có "…" khi mở hộp (D16). */
+const BUTTON_TEXT: Readonly<Partial<Record<OrderRequestStatus, string>>> = {
+  in_review: "Đang kiểm tra",
+  items_received: "Đã nhận hàng gửi về",
+  confirmed: "Đã xác nhận đổi…",
+  needs_info: "Cần bổ sung…",
+  rejected: "Từ chối…",
+  resolved: "Hoàn tất…",
+};
+
 /** Thẻ xử lý của người có order.requests.manage, yêu cầu chưa đóng. busy: đang gửi tin ở thẻ Trao đổi. */
 export function StatusPanel(o: { r: OrderRequest; busy: boolean; onPending: (p: boolean) => void }) {
   const { r } = o;
   const qc = useQueryClient();
-  const [next, setNext] = useState<OrderRequestStatus | "">("");
   const [message, setMessage] = useState("");
   const [ship, setShip] = useState<ShipBackInput>(EMPTY_SHIP);
   const [dlg, setDlg] = useState<Omit<DialogInput, "message">>(EMPTY_DLG);
-  const [open, setOpen] = useState<DialogStatus | null>(null);
+  const [open, setOpen] = useState<OrderRequestStatus | null>(null);
   const [conflict, setConflict] = useState(false);
   const [today] = useState(() => vnToday(Date.now()));
   const write = useWriteAction((key, b: StatusBody) =>
     unwrap(setOrderRequestStatus({ path: { id: b.id }, body: b.req, headers: headers(key) })),
   );
   const options = nextStatuses(r.kind, r.status);
-  // Sau khi tải lại (409, báo hiệu), trạng thái đã chọn có thể không còn hợp lệ: coi như "Giữ nguyên".
-  const chosen = next !== "" && options.includes(next) ? next : "";
   const locked = write.pending || o.busy;
+  // Một nút chính (trạng thái kế tiếp đầu tiên, không phải Từ chối); các trạng thái còn lại vào menu "…" (ux-0312 điểm 8).
+  const primary = options.find((s) => s !== "rejected") ?? options[0];
+  const rest = options.filter((s) => s !== primary);
+  // Sau khi tải lại (409, báo hiệu), trạng thái của hộp đang mở có thể không còn hợp lệ: đóng hộp.
+  const dialogStatus = open !== null && options.includes(open) ? open : null;
 
   const submit = async (status: OrderRequestStatus) => {
     setConflict(false);
@@ -268,7 +302,6 @@ export function StatusPanel(o: { r: OrderRequest; busy: boolean; onPending: (p: 
     const res = await write.run({ id: r.id, req: bodyFor(r, status, message, ship, dlg) });
     o.onPending(false);
     if (res.ok) {
-      setNext("");
       setMessage("");
       setShip(EMPTY_SHIP);
       setDlg(EMPTY_DLG);
@@ -284,21 +317,17 @@ export function StatusPanel(o: { r: OrderRequest; busy: boolean; onPending: (p: 
     }
   };
 
-  const msgErr = messageError(message, false);
-  const shipInvalid = chosen === "confirmed" && Object.values(shipBackErrors(ship, today)).some((e) => e !== null);
-  const canSave = chosen !== "" && !locked && (isDialogStatus(chosen) || (msgErr === null && !shipInvalid));
-  const onSave = () => {
-    if (chosen === "") return;
-    if (isDialogStatus(chosen)) {
-      write.reset();
-      setOpen(chosen);
+  const pick = (status: OrderRequestStatus) => {
+    if (status === "in_review" || status === "items_received") {
+      void submit(status);
       return;
     }
-    void submit(chosen);
+    write.reset();
+    setOpen(status);
   };
 
   return (
-    <section className="card">
+    <section className="card rq-act">
       <h2>Xử lý yêu cầu</h2>
       {conflict && (
         <Notice
@@ -311,64 +340,47 @@ export function StatusPanel(o: { r: OrderRequest; busy: boolean; onPending: (p: 
             },
           }}
         >
-          {`Đã tải lại: yêu cầu giờ là "${STATUS_TEXT[r.status]}". Chữ bạn đang gõ vẫn giữ trong ô; xem lại rồi lưu.`}
+          {`Đã tải lại: yêu cầu giờ là "${STATUS_TEXT[r.status]}". Chữ bạn đang gõ vẫn giữ; mở lại hộp để xem.`}
         </Notice>
       )}
-      <Field label="Trạng thái tiếp theo">
-        <span className="select-wrap">
-          <select
-            value={chosen}
+      <p className="small muted">Chuyển sang:</p>
+      <div className="row" role="group" aria-label="Chuyển sang trạng thái">
+        {primary !== undefined && (
+          <Button
+            variant="primary"
             disabled={locked}
-            onChange={(e) => {
-              setNext(options.find((s) => s === e.target.value) ?? "");
+            onClick={() => {
+              pick(primary);
             }}
           >
-            <option value="">Giữ nguyên, chỉ trả lời</option>
-            {options.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_TEXT[s]}
-              </option>
-            ))}
-          </select>
-        </span>
-      </Field>
-      <p className="hint">
-        {`Từ "${STATUS_TEXT[r.status]}" chuyển được sang: ${options.map((s) => STATUS_TEXT[s]).join(", ")}. Hoàn tất và Từ chối hỏi xác nhận vì không mở lại được.`}
-      </p>
-      {chosen === "confirmed" && (
-        <ShipBackFields
-          v={ship}
-          today={today}
-          onChange={(p) => {
-            setShip((s) => ({ ...s, ...p }));
-          }}
-        />
-      )}
-      {chosen !== "rejected" && chosen !== "resolved" && (
-        <Field label="Lời nhắn cho khách" error={msgErr}>
-          <textarea
-            className="input"
-            placeholder="Không bắt buộc; bắt buộc khi chọn Cần bổ sung"
-            maxLength={MSG_MAX + 200}
-            value={message}
+            {BUTTON_TEXT[primary] ?? STATUS_TEXT[primary]}
+          </Button>
+        )}
+        {rest.length > 0 && (
+          <ActionMenu
+            label="Trạng thái khác"
             disabled={locked}
-            onChange={(e) => {
-              setMessage(e.target.value);
-            }}
+            items={rest.map((s) => ({
+              label: BUTTON_TEXT[s] ?? STATUS_TEXT[s],
+              danger: s === "rejected",
+              onSelect: () => {
+                pick(s);
+              },
+            }))}
           />
-        </Field>
-      )}
-      {open === null && write.message !== null && <Notice tone="err">{write.message}</Notice>}
-      <div className="savebar">
-        <span className="xs muted grow">Thay đổi được ghi vào nhật ký thao tác.</span>
-        <Button variant="primary" disabled={!canSave} onClick={onSave}>
-          Lưu xử lý
-        </Button>
+        )}
       </div>
-      {open !== null && (
+      <p className="xs muted">Hoàn tất, Từ chối không mở lại được.</p>
+      {dialogStatus === null && write.message !== null && <Notice tone="err">{write.message}</Notice>}
+      {dialogStatus !== null && (
         <StatusDialog
-          status={open}
+          status={dialogStatus === "confirmed" ? "confirmed" : isDialogStatus(dialogStatus) ? dialogStatus : "resolved"}
           input={{ ...dlg, message }}
+          ship={ship}
+          today={today}
+          onShip={(p) => {
+            setShip((v) => ({ ...v, ...p }));
+          }}
           onInput={({ message: m, ...p }) => {
             if (m !== undefined) setMessage(m);
             setDlg((d) => ({ ...d, ...p }));
@@ -376,7 +388,7 @@ export function StatusPanel(o: { r: OrderRequest; busy: boolean; onPending: (p: 
           pending={write.pending}
           error={write.message}
           onGo={() => {
-            void submit(open);
+            void submit(dialogStatus);
           }}
           onClose={() => {
             if (!write.pending) setOpen(null);

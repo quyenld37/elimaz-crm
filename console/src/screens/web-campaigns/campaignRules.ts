@@ -14,8 +14,7 @@ export const WEBSITE_ORIGIN = "https://elimaz.com.vn";
 export const NAME_MAX = 120;
 export const TARGET_MAX = 30;
 export const REASON_MAX = 300;
-export const PAGE_SIZES = [10, 20, 50] as const;
-export const DEFAULT_PAGE_SIZE = 20;
+export const PAGE_SIZE = 20;
 
 export const STATUSES: readonly WebCampaignStatus[] = ["draft", "paused", "scheduled", "active", "ended"];
 export const SCOPES: readonly WebCampaignScope[] = ["categories", "all", "products"];

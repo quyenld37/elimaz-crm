@@ -174,13 +174,20 @@ export const UPLOAD_OPTS: UploadOptions = {
 };
 
 /** Dựng khung hội thoại CONV ở /inbox/CONV. */
-export function renderConversation(uploadOptions: UploadOptions = UPLOAD_OPTS) {
+export function renderConversation(uploadOptions: UploadOptions = UPLOAD_OPTS, onInfo?: () => void) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(
     [
       {
         path: "/inbox/:conversationId",
-        element: <ConversationPane conversationId={CONV} backTo="/inbox" uploadOptions={uploadOptions} />,
+        element: (
+          <ConversationPane
+            conversationId={CONV}
+            backTo="/inbox"
+            uploadOptions={uploadOptions}
+            {...(onInfo === undefined ? {} : { onInfo })}
+          />
+        ),
       },
     ],
     { initialEntries: [`/inbox/${CONV}`] },

@@ -1,5 +1,7 @@
 // API giả (fetch) và cách dựng cho test vitest của màn Đối soát COD. Chỉ test nhập tệp này. Trả đúng kiểu của client sinh.
+import { render } from "@testing-library/react";
 import { vi } from "vitest";
+import { DialogHost } from "../../ui";
 import type {
   CarrierAccount,
   CodDiscrepancy,
@@ -190,6 +192,8 @@ export interface Fake {
   detailCalls: URLSearchParams[];
   accounts: CarrierAccount[] | "forbidden";
   accountCalls: URLSearchParams[];
+  /** Tham số của các lần đọc danh sách bảng kê. */
+  listCalls: URLSearchParams[];
   discrepancies: CodDiscrepancy[];
   overdue: CodOverdue[];
   writes: Write[];
@@ -211,7 +215,13 @@ function readRoutes(fake: Fake): [RegExp, Handler][] {
       /^\/api\/v1\/cod-statements$/,
       (_m, q) => {
         const more = fake.more;
-        if (more === undefined) return reply({ items: fake.statements });
+        fake.listCalls.push(q);
+        const st = q.get("status");
+        const acc = q.get("carrierAccountId");
+        const items = fake.statements.filter(
+          (x) => (st === null || x.status === st) && (acc === null || x.carrierAccountId === acc),
+        );
+        if (more === undefined) return reply({ items });
         if (q.get("cursor") === "c2")
           return more.fail ? reply({ error: "internal", request_id: "t" }, 500) : reply({ items: more.page2 });
         return reply({ items: fake.statements, nextCursor: "c2" });
@@ -252,6 +262,7 @@ export function installFake(): Fake {
     detailCalls: [],
     accounts: [account(), account({ id: ACC_SPX, carrierKey: "spx", name: "SPX — Kho chính", status: "revoked" })],
     accountCalls: [],
+    listCalls: [],
     discrepancies: [],
     overdue: [],
     writes: [],
@@ -288,6 +299,8 @@ export function installFake(): Fake {
 
 /** Dựng các màn của route.tsx ở đường `path` (cùng trang đơn giả cho liên kết sang màn Đơn). */
 export function renderAt(path: string) {
+  // Hộp hỏi gọi bằng hàm (confirm) cần DialogHost; ở app thật nó nằm trong App.
+  render(<DialogHost />);
   return renderScreens(screens, path, [{ path: "/don/:id", element: <p>Trang đơn</p> }]);
 }
 

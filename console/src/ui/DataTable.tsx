@@ -1,6 +1,7 @@
 // Bảng dữ liệu duy nhất của CRM (Task 569, mockup bộ component mục 4): sắp xếp, chọn nhiều, ⋯ mỗi dòng, tải thêm, đủ
 // trạng thái tải / trống / lỗi. Đầu bảng dính khi cuộn; tên dài cắt "…" một dòng; cột số canh phải. Tải lại khi đã có
 // dữ liệu thì giữ bảng cũ, có thanh mảnh chạy trên đầu và khóa mọi thao tác (không ghi chồng).
+// Task 646: bấm cả dòng mở chi tiết (`onRowClick`); có chọn nhiều thì giữ lâu một dòng bằng ngón tay để chọn (D5).
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import {
   useCallback,
@@ -8,14 +9,20 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  isValidElement,
   useState,
+  type CSSProperties,
   type DragEventHandler,
+  type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
 } from "react";
 import { ActionMenu, type ActionMenuItem } from "./ActionMenu";
 import { Button } from "./Button";
 import { Checkbox } from "./Choice";
 import { EmptyState, ErrorState, type EmptyAction } from "./PageState";
+import { groupDigits } from "./fieldFormat";
+import { useLongPress } from "./useLongPress";
 
 export interface DataColumn<T> {
   key: string;
@@ -24,9 +31,18 @@ export interface DataColumn<T> {
   align?: "right";
   /** Bấm tiêu đề để sắp xếp (gọi `onSort(key)`; bên gọi quyết định chiều). */
   sortable?: boolean;
-  /** Cắt chữ dài "…" ở một dòng (đọc đủ ở màn chi tiết). */
+  /** Kiểu cột (Task 661): `text` (mặc định) là chữ như tên, SKU, ghi chú: rộng tối đa 360px, tối đa 2 dòng rồi cắt "…",
+   * chuỗi dài không dấu cách tự bẻ. `money`, `number` canh phải, `date` canh trái; cả ba không bao giờ xuống dòng hay bị cắt. */
+  kind?: "text" | "money" | "number" | "date";
+  /** Cắt chữ dài "…" ở một dòng (đọc đủ ở màn chi tiết); chỉ cho cột chữ. */
   truncate?: boolean;
   width?: string;
+  /** Cột chữ chính (tên): chiếm phần bề ngang còn lại của bảng, một dòng cắt "…" (không bị chia đều với cột khác). */
+  grow?: boolean;
+  /** Vị trí trong thẻ trên điện thoại (dưới 760px, ux-0312): `title` dòng đầu bên trái (mặc định: cột chữ đầu tiên),
+   * `badge` dòng đầu bên phải (chip trạng thái), `meta` dòng phụ bên trái, `value` bên phải dòng phụ (tiền), `hide` bỏ
+   * trên điện thoại. Không khai: một dòng "nhãn cột · giá trị". Bảng ảo (`virtual`) giữ dạng bảng cuộn ngang. */
+  phone?: "title" | "badge" | "meta" | "value" | "hide";
   /** Ô ở chân bảng (tổng); không cột nào khai thì không có chân bảng. */
   footer?: ReactNode;
 }
@@ -68,6 +84,10 @@ export interface DataTableProps<T> {
   onSort?: (key: string) => void;
   selection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void; rowLabel: (row: T) => string };
   rowActions?: (row: T) => readonly ActionMenuItem[];
+  /** Bấm cả dòng (hay Enter khi dòng có tiêu điểm) để mở chi tiết (Task 646). Không chạy khi bấm ô chọn, nút, liên kết,
+   * ô nhập trong dòng, khi đang bôi đen chữ, khi bảng đang tải lại. Trên điện thoại, đang có dòng chọn thì chạm dòng là
+   * bật/tắt chọn thay vì mở. */
+  onRowClick?: (row: T) => void;
   /** Lớp thêm của dòng: `ui-dt-flash` (vừa đổi), `is-err` (lỗi), `is-muted` (mờ), `is-open` (đang mở ở khung chi tiết); không dùng để đổi bố cục. */
   rowClass?: (row: T) => string | undefined;
   /** Dòng kéo thả được (vd. đổi thứ tự biến thể): thuộc tính kéo và `data-key` của dòng; không đổi bố cục. */
@@ -92,6 +112,43 @@ export interface DataTableProps<T> {
 }
 
 const SKELETON_ROWS = 3;
+
+/** Biến CSS của bảng: số cột chữ và số cột còn lại (xem `.ui-dt-text` ở ui.css). */
+interface TableVars extends CSSProperties {
+  "--dt-nt": number;
+  "--dt-nf": number;
+}
+
+/** Phần tử tự xử lý bấm bên trong dòng: bấm vào đó không mở dòng. */
+const INTERACTIVE =
+  'a, button, input, select, textarea, label, summary, [role="button"], [role="menuitem"], [role="checkbox"], [contenteditable="true"]';
+
+/** Cột tiền, số, ngày: giữ nguyên một dòng, không cắt. */
+function isFixedKind(c: { kind?: string; align?: string }): boolean {
+  return c.kind === "money" || c.kind === "number" || c.kind === "date" || c.align === "right";
+}
+
+function rightAligned(c: { kind?: string; align?: string }): boolean {
+  return c.align === "right" || c.kind === "money" || c.kind === "number";
+}
+
+/** Ô chỉ có chữ (chuỗi, số, hay một thẻ chỉ bọc chuỗi như liên kết tên): kẹp dòng được. Ô nhiều phần (chip, nút, nhiều
+ * dòng) tự quản chữ dài của từng phần, nên chỉ giới hạn bề ngang và cho bẻ chữ. */
+function isPlainText(content: ReactNode): boolean {
+  if (typeof content === "string" || typeof content === "number") return true;
+  return isValidElement<{ children?: unknown }>(content) && typeof content.props.children === "string";
+}
+
+function fromInteractive(target: EventTarget, row: HTMLElement): boolean {
+  if (!(target instanceof Element)) return false;
+  const hit = target.closest(INTERACTIVE);
+  return hit !== null && hit !== row && row.contains(hit);
+}
+
+function selectingText(): boolean {
+  const s = window.getSelection();
+  return s !== null && !s.isCollapsed && s.toString().length > 0;
+}
 
 interface Win {
   items: readonly { index: number; start: number; end: number }[];
@@ -149,6 +206,9 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
   const hasError = p.error !== undefined && p.error !== null;
   const virt = p.virtual;
   const win = p.win;
+  const longPress = useLongPress({ disabled: locked || p.selection === undefined });
+  // Loại con trỏ của lần nhấn gần nhất: chạm khi đang có dòng chọn thì bấm dòng là bật/tắt chọn.
+  const lastPointer = useRef("mouse");
   if (hasError) return <ErrorState error={p.error} title="Không tải được danh sách" onRetry={p.onRetry} />;
   if (p.rows === undefined) {
     if (p.loading !== true) return null;
@@ -191,7 +251,16 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
   const keys = all.map(p.rowKey);
   const chosen = sel ? keys.filter((k) => sel.selected.has(k)).length : 0;
   const allOn = all.length > 0 && chosen === all.length;
+  // Số cột chữ (chia nhau bề ngang còn lại) và số cột còn lại, để CSS tính độ rộng tối đa của cột chữ.
+  const nText = Math.max(1, p.columns.filter((c) => !isFixedKind(c)).length);
+  const tableVars: TableVars = { "--dt-nt": nText, "--dt-nf": cols - nText };
   const hasFooter = p.columns.some((c) => c.footer !== undefined);
+  // Thẻ trên điện thoại: cột nào khai `phone` theo khai; không cột nào là `title` thì cột chữ đầu tiên làm tiêu đề thẻ.
+  const titleKey = p.columns.some((c) => c.phone === "title")
+    ? undefined
+    : p.columns.find((c) => c.phone === undefined && !isFixedKind(c))?.key;
+  const phoneRole = (c: DataColumn<T>) => c.phone ?? (c.key === titleKey ? "title" : "row");
+  const cards = virt === undefined;
   const toggleAll = (on: boolean) => {
     if (!sel) return;
     const next = new Set(sel.selected);
@@ -208,6 +277,23 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
     else next.delete(k);
     sel.onChange(next);
   };
+  const clickable = p.onRowClick !== undefined;
+  const rowClick = (row: T, k: string, e: MouseEvent<HTMLTableRowElement>) => {
+    const pointer = lastPointer.current;
+    lastPointer.current = "mouse";
+    if (locked || fromInteractive(e.target, e.currentTarget)) return;
+    if (sel !== undefined && sel.selected.size > 0 && (pointer === "touch" || pointer === "pen")) {
+      toggleOne(k, !sel.selected.has(k));
+      return;
+    }
+    if (selectingText()) return;
+    p.onRowClick?.(row);
+  };
+  const rowKeyDown = (row: T, e: KeyboardEvent<HTMLTableRowElement>) => {
+    if (e.key !== "Enter" || e.target !== e.currentTarget || locked) return;
+    e.preventDefault();
+    p.onRowClick?.(row);
+  };
 
   return (
     <div className={win === undefined ? "ui-dt-wrap" : "ui-dt-wrap ui-dt-wrap-win"}>
@@ -215,7 +301,12 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
       {/* Bảng ảo cuộn theo cửa sổ (useWindowVirtualizer): khung không được tự cuộn dọc, nếu không bộ ảo hóa không thấy
           cuộn và chỉ dựng vài chục dòng đầu (reviewer gộp Task 574). */}
       <div className={win === undefined ? "ui-dt-scroll" : "ui-dt-scroll ui-dt-scroll-win"}>
-        <table className="ui-dt" aria-label={p.caption} aria-busy={locked ? true : undefined}>
+        <table
+          className={["ui-dt", sel ? "ui-dt-lp" : "", cards ? "ui-dt-cards" : ""].filter((c) => c !== "").join(" ")}
+          style={tableVars}
+          aria-label={p.caption}
+          aria-busy={locked ? true : undefined}
+        >
           <thead>
             <tr>
               {sel && (
@@ -237,7 +328,10 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
                   <th
                     key={c.key}
                     scope="col"
-                    className={`${c.align === "right" ? "ui-dt-r " : ""}${active ? "ui-dt-sorted" : ""}`}
+                    className={
+                      `${rightAligned(c) ? "ui-dt-r " : ""}${active ? "ui-dt-sorted " : ""}${c.grow === true ? "ui-dt-grow" : ""}`.trim() ||
+                      undefined
+                    }
                     style={c.width ? { width: c.width } : undefined}
                     aria-sort={active ? (active.dir === "asc" ? "ascending" : "descending") : undefined}
                   >
@@ -275,10 +369,39 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
             {rows.map((row) => {
               const k = p.rowKey(row);
               const on = sel?.selected.has(k) === true;
+              const lp = sel
+                ? longPress(() => {
+                    if (!sel.selected.has(k)) toggleOne(k, true);
+                  })
+                : undefined;
               return (
                 <tr
                   key={k}
-                  className={[on ? "ui-dt-sel" : "", p.rowClass?.(row) ?? ""].join(" ").trim() || undefined}
+                  className={
+                    [on ? "ui-dt-sel" : "", clickable ? "ui-dt-click" : "", p.rowClass?.(row) ?? ""]
+                      .filter((c) => c !== "")
+                      .join(" ") || undefined
+                  }
+                  tabIndex={clickable ? 0 : undefined}
+                  {...lp}
+                  onPointerDown={(e) => {
+                    lastPointer.current = e.pointerType;
+                    lp?.onPointerDown(e);
+                  }}
+                  onClick={
+                    clickable || sel
+                      ? (e) => {
+                          rowClick(row, k, e);
+                        }
+                      : undefined
+                  }
+                  onKeyDown={
+                    clickable
+                      ? (e) => {
+                          rowKeyDown(row, e);
+                        }
+                      : undefined
+                  }
                   style={virt ? { height: virt.rowHeight } : undefined}
                   data-key={p.rowDrag?.(row)?.dataKey}
                   draggable={p.rowDrag?.(row)?.draggable}
@@ -303,13 +426,21 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
                   )}
                   {p.columns.map((c) => {
                     const content = c.cell(row);
+                    const fixed = isFixedKind(c);
+                    // Bảng ảo: mọi dòng cao đúng `rowHeight`, nên chữ luôn một dòng.
+                    const oneLine = c.truncate === true || virt !== undefined;
+                    const plain = isPlainText(content);
+                    const cls = `${rightAligned(c) ? "ui-dt-r " : ""}${fixed ? "ui-dt-fixed" : oneLine && plain ? "ui-dt-trunc" : ""}${c.grow === true ? " ui-dt-grow" : ""}`;
+                    const wrapCls = !plain ? "ui-dt-text ui-dt-free" : oneLine ? "ui-dt-text ui-dt-one" : "ui-dt-text";
                     return (
                       <td
                         key={c.key}
-                        className={`${c.align === "right" ? "ui-dt-r " : ""}${c.truncate === true ? "ui-dt-trunc" : ""}`}
-                        title={c.truncate === true && typeof content === "string" ? content : undefined}
+                        className={cls.trim() || undefined}
+                        title={!fixed && oneLine && typeof content === "string" ? content : undefined}
+                        data-ph={phoneRole(c)}
+                        data-label={typeof c.header === "string" ? c.header : undefined}
                       >
-                        {content}
+                        {fixed ? content : <div className={wrapCls}>{content}</div>}
                       </td>
                     );
                   })}
@@ -334,13 +465,19 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
           {hasFooter && (
             <tfoot>
               <tr>
-                {sel && <td />}
+                {sel && <td data-ph="hide" />}
+                {/* Điện thoại: dòng tổng thành một thẻ; ô cột tiêu đề (thường "Tổng") đứng đầu, ô khác "nhãn · giá trị". */}
                 {p.columns.map((c) => (
-                  <td key={c.key} className={c.align === "right" ? "ui-dt-r" : undefined}>
+                  <td
+                    key={c.key}
+                    className={rightAligned(c) ? "ui-dt-r" : undefined}
+                    data-ph={c.footer === undefined ? "hide" : c.key === titleKey ? "title" : "row"}
+                    data-label={c.key !== titleKey && typeof c.header === "string" ? c.header : undefined}
+                  >
                     {c.footer}
                   </td>
                 ))}
-                {p.rowActions && <td />}
+                {p.rowActions && <td data-ph="hide" />}
               </tr>
             </tfoot>
           )}
@@ -356,7 +493,7 @@ function MoreBar({ more, locked, id }: { more: DataTableMore; locked: boolean; i
   const n = more.step !== undefined ? (left !== undefined ? Math.min(more.step, left) : more.step) : left;
   const text =
     more.total !== undefined
-      ? `Đang xem ${String(more.shown)} / ${String(more.total)} ${more.noun}`
+      ? `${groupDigits(more.shown)} trên ${groupDigits(more.total)} ${more.noun}`
       : more.hasMore
         ? `Đang xem ${String(more.shown)} ${more.noun}, còn nữa`
         : `Đã xem hết ${String(more.shown)} ${more.noun}`;

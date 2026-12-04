@@ -21,7 +21,7 @@ import { useWriteAction } from "../../app/idempotency";
 import { moveTo, rejectText } from "../products/imageRules";
 import { useUploads, type UploadItem, type UploadOptions } from "../products/useUpload";
 import { BannerForm } from "./BannerForm";
-import { ConflictDialog, SaveBar, useReload } from "./listEditor";
+import { ConflictDialog, SaveBar, changeSummary, useReload } from "./listEditor";
 import { fileProblem } from "./BannerImage";
 import { BannerPreview, savedImageUrl } from "./BannerPreview";
 import { bannersKey, headers, useBannerFileWatch, useBannerPreview, useBanners, usePerms } from "./bannerData";
@@ -41,10 +41,9 @@ import {
   type Slot,
 } from "./bannerRules";
 import "./web-banners.css";
-import { Button } from "../../ui";
+import { ActionMenu, Notice, PageHeader, Stack, toast, useUnsavedGuard } from "../../ui";
 
 const TEXT_READ_ONLY = 'Bạn chỉ có quyền xem nội dung website (thiếu quyền "Quản lý nội dung website").';
-const isKind = (v: string): v is HomeBannerKind => KINDS.some((k) => k === v);
 const isConflict = (e: unknown) => e instanceof ApiError && e.code === "version_conflict";
 
 /** Tên hiện của banner ở danh sách: tiêu đề, mô tả ảnh, tên chiến dịch, danh mục, hoặc loại. */
@@ -55,6 +54,26 @@ function bannerName(b: HomeBanner, l: HomeBannerList): string {
   if (b.kind === "category") return l.categories.find((c) => c.id === b.categoryId)?.name ?? KIND_TEXT[b.kind];
   return KIND_TEXT[b.kind];
 }
+
+/** Tên tiếng Việt của từng trường banner cho câu "đổi gì" khi rời trang (W14). */
+const CHANGE_FIELDS: Readonly<Record<string, string>> = {
+  enabled: "bật/tắt",
+  kind: "loại",
+  campaignId: "chiến dịch",
+  categoryId: "danh mục",
+  kicker: "dòng nhỏ",
+  title: "tiêu đề",
+  cta: "chữ trên nút",
+  theme: "màu nền",
+  startsAt: "giờ bắt đầu",
+  endsAt: "giờ kết thúc",
+  productIds: "sản phẩm ghim",
+  imageDesktop: "ảnh máy tính",
+  imageMobile: "ảnh điện thoại",
+  alt: "mô tả ảnh",
+  linkKind: "đích bấm",
+  linkId: "đích bấm",
+};
 
 const slotKey = (id: string, slot: Slot) => `${id}:${slot}`;
 
@@ -75,19 +94,16 @@ export function BannerEditor({ uploadOptions }: { uploadOptions?: UploadOptions 
   const q = useBanners();
   return (
     <div className="wbn">
-      <div className="page-h">
-        <div className="grow">
-          <p className="crumb">Website / Banner trang chủ</p>
-          <h1>Banner trang chủ</h1>
-          <p className="sub">
-            Tối đa 8 banner chạy lần lượt trên trang chủ. Banner tự động lấy sản phẩm và giá từ CRM; banner ảnh hiện
-            đúng ảnh thiết kế. Lưu là lưu cả danh sách.
-          </p>
-        </div>
-      </div>
-      {q.isPending && <p className="muted">Đang tải danh sách banner…</p>}
-      {q.isError && <div className="box box-err">{errorMessage(q.error)}</div>}
-      {q.data !== undefined && <Editor server={q.data} uploadOptions={uploadOptions ?? {}} />}
+      <Stack gap="lg">
+        <PageHeader
+          title="Banner trang chủ"
+          crumbs={[{ label: "Website" }, { label: "Banner trang chủ" }]}
+          meta="Tối đa 8 banner chạy lần lượt trên trang chủ. Banner tự động lấy sản phẩm và giá từ CRM; banner ảnh hiện đúng ảnh thiết kế. Lưu là lưu cả danh sách."
+        />
+        {q.isPending && <p className="muted">Đang tải danh sách banner…</p>}
+        {q.isError && <Notice tone="err">{errorMessage(q.error)}</Notice>}
+        {q.data !== undefined && <Editor server={q.data} uploadOptions={uploadOptions ?? {}} />}
+      </Stack>
     </div>
   );
 }
@@ -106,7 +122,6 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
   const [base, setBase] = useState(server);
   const [draft, setDraft] = useState<HomeBanner[]>(server.banners);
   const [selected, setSelected] = useState<string | null>(server.banners[0]?.id ?? null);
-  const [newKind, setNewKind] = useState<HomeBannerKind>("campaign");
   const [conflict, setConflict] = useState(false);
   const [saved, setSaved] = useState(false);
   const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
@@ -133,6 +148,15 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
   const dirty = !sameBanners(draft, base.banners);
   const saving = save.pending;
   const locked = !canManage || saving || reloading;
+  // W14: rời trang khi chưa lưu thì hỏi, kèm danh sách đổi gì (màn tự so với bản đã lưu).
+  const changes = dirty
+    ? changeSummary(base.banners, draft, {
+        unit: "Banner",
+        norm: (b) => ({ ...toRequest([b])[0] }),
+        fields: CHANGE_FIELDS,
+      })
+    : { count: 0, detail: "" };
+  useUnsavedGuard(dirty, { count: changes.count, detail: changes.detail });
 
   // Bản mới nhất đã đọc (báo hiệu content.banners): nạp ngay khi không có thay đổi chưa lưu — kể cả khi người dùng vừa
   // hoàn tác tay về đúng gốc cũ — để màn không vẽ bản cũ như bản đã lưu. Đang sửa thì giữ gốc cũ (lưu báo 409).
@@ -196,9 +220,9 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
   const update = (b: HomeBanner) => {
     edit(draft.map((x) => (x.id === b.id ? b : x)));
   };
-  const add = () => {
+  const add = (kind: HomeBannerKind) => {
     if (draft.length >= MAX_BANNERS) return;
-    const b = newBanner(newKind, crypto.randomUUID());
+    const b = newBanner(kind, crypto.randomUUID());
     edit([...draft, b]);
     setSelected(b.id);
   };
@@ -254,9 +278,9 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
 
   return (
     <>
-      {perms.loaded && !canManage && <p className="reason">{TEXT_READ_ONLY}</p>}
+      {perms.loaded && !canManage && <Notice tone="info">{TEXT_READ_ONLY}</Notice>}
       <div className="ed">
-        <section className="card stack bl">
+        <section className="card wbn-card bl">
           <div className="row-between">
             <h2>Banner trên trang chủ</h2>
             <span className="small muted">
@@ -293,7 +317,8 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
                     <br />
                     <span className="small muted">
                       {KIND_TEXT[b.kind]}
-                      {line !== "" && !hidden ? ` · ${line}` : " · "}
+                      {/* "·" chỉ khi phía sau có chữ (dòng hiện/ẩn); chưa có trạng thái thì chỉ ghi loại. */}
+                      {line === "" ? "" : ` · ${hidden ? "" : line}`}
                     </span>
                     {hidden && <span className="why-hide">{line}</span>}
                   </button>
@@ -339,25 +364,17 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
           </ol>
           {saving && <p className="reason">Trong lúc lưu không bật/tắt, đổi thứ tự, sửa hay kéo thả được.</p>}
           <div className="inline-f">
-            <span className="select-wrap grow">
-              <select
-                aria-label="Loại banner mới"
-                value={newKind}
-                disabled={locked || full}
-                onChange={(e) => {
-                  if (isKind(e.target.value)) setNewKind(e.target.value);
-                }}
-              >
-                {KINDS.map((k) => (
-                  <option key={k} value={k}>
-                    {KIND_TEXT[k]}
-                  </option>
-                ))}
-              </select>
-            </span>
-            <Button disabled={locked || full} onClick={add}>
-              + Thêm banner
-            </Button>
+            <ActionMenu
+              label="Thêm banner"
+              triggerText="Thêm banner"
+              disabled={locked || full}
+              items={KINDS.map((k) => ({
+                label: KIND_TEXT[k],
+                onSelect: () => {
+                  add(k);
+                },
+              }))}
+            />
           </div>
           {full && <p className="reason">Đã đủ 8 banner. Xóa một banner để thêm banner mới.</p>}
         </section>
@@ -366,8 +383,8 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
           <div className="empty">
             <h2>Chưa có banner</h2>
             <p className="muted">
-              Trang chủ đang dùng banner mặc định. Chọn một loại ở "Thêm banner" để bắt đầu, ví dụ Giảm giá cho chiến
-              dịch đang chạy.
+              Trang chủ đang dùng banner mặc định. Bấm "Thêm banner" rồi chọn một loại để bắt đầu, ví dụ Giảm giá cho
+              chiến dịch đang chạy.
             </p>
           </div>
         ) : (
@@ -398,9 +415,23 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
               setSelected(c.id);
             }}
             onRemove={() => {
-              const next = draft.filter((b) => b.id !== current.id);
+              // W10: xóa ngay trên màn (chỉ áp khi Lưu), không hỏi; "Hoàn tác" trả lại đúng vị trí trong 10 giây.
+              const gone = current;
+              const at = idx;
+              const next = draft.filter((b) => b.id !== gone.id);
               edit(next);
-              setSelected(next[Math.min(idx, next.length - 1)]?.id ?? null);
+              setSelected(next[Math.min(at, next.length - 1)]?.id ?? null);
+              toast(`Đã xóa banner ${String(at + 1)}`, {
+                action: {
+                  label: "Hoàn tác",
+                  onClick: () => {
+                    setDraft((xs) =>
+                      xs.some((b) => b.id === gone.id) ? xs : [...xs.slice(0, at), gone, ...xs.slice(at)],
+                    );
+                    setSelected(gone.id);
+                  },
+                },
+              });
             }}
             image={(slot) => {
               const k = slotKey(current.id, slot);
@@ -424,6 +455,14 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
             }}
           />
         )}
+
+        <BannerPreview
+          banners={current === undefined ? [] : [current]}
+          first={idx + 1}
+          statuses={statuses}
+          url={savedImageUrl(images)}
+          error={previewError === null ? null : errorMessage(previewError)}
+        />
       </div>
 
       <SaveBar
@@ -442,13 +481,6 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
         onSave={() => {
           void onSave();
         }}
-      />
-
-      <BannerPreview
-        banners={draft}
-        statuses={statuses}
-        url={savedImageUrl(images)}
-        error={previewError === null ? null : errorMessage(previewError)}
       />
 
       {conflict && (

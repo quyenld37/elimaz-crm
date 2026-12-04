@@ -32,8 +32,8 @@ describe("PeriodPicker", () => {
 
   it("chọn 01/01/2026–03/01/2027 → nút Xem bị khóa, có lời giải thích số ngày", () => {
     const onChange = setup({ preset: "custom", from: "2026-11-01", to: TODAY });
-    fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2026-01-01" } });
-    fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2027-01-03" } });
+    fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "01/01/2026" } });
+    fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "03/01/2027" } });
     const see = screen.getByRole("button", { name: "Xem" });
     expect((see as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/Khoảng tối đa 366 ngày; đang chọn 368 ngày/)).toBeTruthy();
@@ -43,15 +43,16 @@ describe("PeriodPicker", () => {
 
   it("ngày tương lai → khóa Xem; ô ngày không cho chọn quá hôm nay (max)", () => {
     setup({ preset: "custom", from: "2026-11-20", to: TODAY });
-    expect(screen.getByLabelText("Đến ngày").getAttribute("max")).toBe(TODAY);
-    fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2026-11-28" } });
+    const picker = screen.getByLabelText("Đến ngày").parentElement?.querySelector(".ui-date-native");
+    expect(picker?.getAttribute("max")).toBe(TODAY);
+    fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "28/11/2026" } });
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Xem" }).disabled).toBe(true);
     expect(screen.getByText("Không chọn được ngày sau hôm nay (27/11/2026).")).toBeTruthy();
   });
 
   it("khoảng hợp lệ → Xem báo kỳ tùy chọn", () => {
     const onChange = setup({ preset: "custom", from: "2026-11-01", to: TODAY });
-    fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2026-11-05" } });
+    fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "05/11/2026" } });
     fireEvent.click(screen.getByRole("button", { name: "Xem" }));
     expect(onChange).toHaveBeenCalledWith({ preset: "custom", from: "2026-11-05", to: TODAY });
   });

@@ -3,6 +3,7 @@
 // món, lên lịch (xác nhận, thiếu hàng liệt kê đủ mã, chồng giờ), đóng sớm cần xác nhận, thêm suất, số trực tiếp tải lại
 // khi có báo hiệu, 409 tải lại, không quyền không nút ghi, tên 120 ký tự.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { readDateTime } from "../../ui/dateTestkit";
 import { describe, expect, it, vi } from "vitest";
 import { onRealtimeChanged } from "../../app/queryClient";
 import {
@@ -26,12 +27,12 @@ hookFlashFake((f) => {
 const type = typeInto;
 const btn = (name: string | RegExp) => screen.getByRole("button", { name });
 const kpiBar = (): HTMLElement => {
-  const el = document.querySelector<HTMLElement>(".kpis");
+  const el = document.querySelector<HTMLElement>(".ui-stats");
   if (el === null) throw new Error("chưa có hàng số tổng");
   return el;
 };
 const kpi = (label: string): HTMLElement => {
-  const el = within(kpiBar()).getByText(label).closest<HTMLElement>(".kpi");
+  const el = within(kpiBar()).getByText(label).closest<HTMLElement>(".ui-stat");
   if (el === null) throw new Error(`không có ô ${label}`);
   return el;
 };
@@ -112,7 +113,7 @@ describe("Đợt nháp", () => {
     await open();
     fireEvent.click(btn("Sửa tên, giờ"));
     const d = await dlg("Sửa tên, giờ");
-    expect(within(d).getByLabelText<HTMLInputElement>(/^Giờ mở/).value).toBe("2026-12-12T00:00");
+    expect(readDateTime(within(d).getByLabelText(/^Giờ mở/))).toBe("2026-12-12T00:00");
     await renameAndSave(d);
     expect(Object.keys(fake.writes[0]?.body ?? {}).sort()).toEqual(["name", "version"]);
   });
@@ -417,16 +418,24 @@ describe("Đợt đang mở", () => {
 
   it("số trực tiếp: tổng và từng món; món hết suất tô lỗi; không hiện tên, SĐT khách", async () => {
     await openLive();
-    expect(within(kpi("Suất")).getByText("240")).toBeTruthy();
+    // Còn trống đứng đầu và nổi; không còn ô "Suất" riêng (tổng suất nằm ở dòng phụ và "đã bán / suất").
+    expect(kpiBar().firstElementChild?.textContent).toContain("Còn trống");
+    expect(kpi("Còn trống").closest(".fs-lead")).not.toBeNull();
+    expect(kpiBar().children).toHaveLength(5);
+    expect(within(kpiBar()).queryByText("Suất")).toBeNull();
     expect(within(kpi("Còn trống")).getByText("26")).toBeTruthy();
     expect(within(kpi("Suất đang giữ")).getByText("20")).toBeTruthy();
-    expect(within(kpi("Suất đã bán")).getByText("194")).toBeTruthy();
+    expect(within(kpi("Suất đã bán")).getByText("194 / 240")).toBeTruthy();
     expect(within(kpi("Người mua (cộng theo món)")).getByText("190")).toBeTruthy();
     const row = rowOf("SP0002-DEN-M");
     expect(row.querySelectorAll("td")[2]?.querySelector(".err-text")).not.toBeNull();
     expect(rowOf("SP0001-DEN-M").querySelectorAll("td")[2]?.querySelector(".err-text")).toBeNull();
     expect(within(row).getByText("134")).toBeTruthy();
     expect(screen.getByText(/tự làm mới mỗi 5 giây/)).toBeTruthy();
+    // W6: "Tải lại" là chữ nhỏ cạnh giờ cập nhật, không nằm trong cụm nút đầu trang; Đóng sớm viền đỏ.
+    const reload = screen.getByRole("button", { name: "Tải lại" });
+    expect(reload.closest(".ui-ph")).toBeNull();
+    expect(btn("Đóng sớm").className).toContain("ui-btn-danger-line");
   });
 
   it("báo hiệu flash_sale.changed → số trực tiếp tải lại trong 1 giây", async () => {

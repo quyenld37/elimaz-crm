@@ -1,21 +1,42 @@
 /* Lớp riêng của màn Đợt flash sale, chép từ khối <style> của mockup đã duyệt docs/mockups/m5/flash-sales.html (.fsl, .fsi,
-   .res, .hold-l, .kpis hai cột trên điện thoại) và .fs-bar, .fs-key của docs/mockups/m5/m5.css; .unit của m3.css. Chỉ biến
+   .res, .hold-l (nay .fs-hold), ô số hai cột trên điện thoại) và .fs-bar, .fs-key của docs/mockups/m5/m5.css; .unit của m3.css. Chỉ biến
    có sẵn của styles.css: không màu, cỡ chữ, bo góc mới. Không có gì chỉ hiện khi rê chuột. */
 
-.fs .hold-l {
+.fs-hold {
   display: grid;
-  gap: 4px;
+  gap: var(--space-xs);
 }
+/* Ô số trực tiếp (ui/StatTiles): điện thoại hai cột, ô đầu chiếm cả hàng để 5 ô hay 3 ô không để ô nào nằm lẻ. */
 @media (max-width: 759px) {
-  .fs .kpis {
+  .fs-tiles .ui-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .fs-tiles .ui-stat:first-child {
+    grid-column: 1 / -1;
+  }
 }
-.fs .ui-ph h1 {
-  overflow-wrap: anywhere;
+/* Ô "Còn trống" đứng đầu hàng số liệu trực tiếp và nổi (mockup m5 trạng thái E, F): viền đậm. */
+.fs-lead .ui-stat:first-child {
+  border: 2px solid var(--ink);
 }
-.fs .fs-gap {
-  margin-top: 16px;
+/* H3: nút phụ ở đầu trang hiện đủ trên laptop, điện thoại gom vào menu "…". */
+.fs-phone {
+  display: none;
+}
+@media (max-width: 759px) {
+  .fs-desk {
+    display: none;
+  }
+  .fs-phone {
+    display: inline-flex;
+  }
+}
+/* Dòng "Cập nhật …, tự làm mới" và nút chữ Tải lại cạnh nhau. */
+.fs-live {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
 }
 .fs-fs {
   border: 0;
@@ -65,4 +86,85 @@
 .fs-key.is-held {
   background: var(--edge);
   border-color: var(--edge);
+}
+
+/* Thẻ điện thoại (ux-0312 don.html 390): chip trạng thái cạnh tên ở dòng đầu, giá trị cạnh dòng phụ, dù các cột đó
+   đứng sau trong bảng laptop. */
+@media (max-width: 759px) {
+  .fs-table .ui-dt-cards tbody tr {
+    grid-auto-flow: row dense;
+  }
+  .fs-table .ui-dt-cards td[data-ph="badge"] {
+    order: -1;
+  }
+}
+/* Tên món dài không dấu cách (120 ký tự) trong ô Món: xuống dòng trong khung, không vượt mép thẻ điện thoại. */
+.fs-table .sp,
+.fs-hold .sp {
+  min-width: 0;
+}
+.fs-table .sp > *,
+.fs-hold .sp > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Bảng đợt trên laptop: cột Đợt rộng tới trần của cột chữ (360px) thay vì chia đều với các cột ngắn; tên một dòng "…". */
+@media (min-width: 760px) {
+  .fs-table td:first-child > .ui-dt-text {
+    --dt-w: 360px;
+  }
+}
+.fs-table .nm {
+  display: grid;
+  min-width: 0;
+}
+/* Thẻ điện thoại: "Đã bán / suất" bên phải dòng giờ, chữ số trên, thanh tiến độ ngay dưới. */
+@media (max-width: 759px) {
+  .fs-table td[data-ph="value"] .ui-progress-row {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: var(--space-xs);
+  }
+}
+
+/* Thẻ điện thoại 3 hàng (mockup don-b.html): tên (tối đa 2 dòng) + chip + ⋯ nhỏ / giờ một dòng / số có nhãn bên phải. */
+@media (max-width: 759px) {
+  .fs-table .ui-dt-cards td[data-ph="meta"] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .fs-table .ui-dt-cards td[data-ph="meta"] .num {
+    white-space: nowrap;
+  }
+  .fs-table .ui-dt-cards td[data-ph="value"] {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: end;
+    font-weight: 400;
+  }
+  .fs-table .ui-dt-cards td[data-ph="value"]::before {
+    content: "Đã bán ";
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .fs-table .ui-dt-cards td[data-ph="title"] .ellip {
+    display: -webkit-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .fs-table .ui-dt-cards td .ui-btn-icon {
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
 }

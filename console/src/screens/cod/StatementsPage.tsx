@@ -1,10 +1,12 @@
 // Danh sách bảng kê COD /cod/statements (kế hoạch M3 Task 137; mockup docs/mockups/m3/doi-soat-cod.html trạng thái A;
 // HV30). Mới nhất trước, tải thêm theo con trỏ. Máy chủ đọc tệp, khớp dòng chạy nền: dòng "Đang phân tích" đổi theo báo
 // hiệu cod_statement.changed (khóa truy vấn theo chủ đề). Lỗi tệp hiện câu tiếng Việt và "Nhập lại".
-import { useState } from "react";
-import { listCodStatements, type CodStatement } from "../../api";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { listCarrierAccounts, listCodStatements, type CodStatement, type CodStatementStatus } from "../../api";
+import { queryKey } from "../../app/queryClient";
 import { unwrap } from "../../app/errors";
-import { Button, PageHeader, StatusChip } from "../../ui";
+import { Button, PageHeader, Segmented, Select, Stack, StatusChip } from "../../ui";
 import { listKey, usePerms } from "./codData";
 import {
   accountTitle,
@@ -42,7 +44,7 @@ interface Reimport {
 function Action({ st, canImport, onReimport }: { st: CodStatement; canImport: boolean; onReimport: () => void }) {
   if (isWorking(st)) {
     return (
-      <Button size="sm" variant="text" disabled>
+      <Button size="sm" disabled>
         Xem
       </Button>
     );
@@ -56,99 +58,189 @@ function Action({ st, canImport, onReimport }: { st: CodStatement; canImport: bo
   }
   const href = `/cod/statements/${st.id}`;
   return st.status === "matched" ? (
-    <Button size="sm" variant="primary" to={href}>
+    <Button size="sm" to={href}>
       Xem và chốt
     </Button>
   ) : (
-    <Button size="sm" variant="text" to={href}>
+    <Button size="sm" to={href}>
       Xem
     </Button>
   );
 }
 
+/** Thẻ lọc trạng thái (B7). Máy chủ lọc được một trạng thái; "Đang xử lý" gồm ba trạng thái nên lọc ở màn trên các dòng đã tải. */
+const FILTERS = [
+  { value: "all", label: "Tất cả" },
+  { value: "matched", label: "Chờ chốt" },
+  { value: "working", label: "Đang xử lý" },
+  { value: "parse_failed", label: "Lỗi tệp" },
+  { value: "confirmed", label: "Đã chốt" },
+] as const;
+type Filter = (typeof FILTERS)[number]["value"];
+
 export function StatementsPage({ put }: { put?: PutFile }) {
   const perms = usePerms();
   const canImport = perms.can("cash.statements.import") && perms.can("files.upload");
   const [dialog, setDialog] = useState<Reimport | "new" | null>(null);
-  const paged = usePaged(listKey(), (query) => unwrap(listCodStatements({ query })));
+  const [filter, setFilter] = useState<Filter>("all");
+  const [account, setAccount] = useState("");
+  const accounts = useQuery({
+    queryKey: queryKey("fulfillment.carrier_accounts", "list"),
+    queryFn: () => unwrap(listCarrierAccounts({ query: { limit: 100 } })),
+  });
+  const accountItems = accounts.data?.items ?? [];
+  const serverStatus: CodStatementStatus | undefined = filter === "all" || filter === "working" ? undefined : filter;
+  const paged = usePaged([...listKey(), filter, account], (query) =>
+    unwrap(
+      listCodStatements({
+        query: {
+          ...query,
+          ...(serverStatus === undefined ? {} : { status: serverStatus }),
+          ...(account === "" ? {} : { carrierAccountId: account }),
+        },
+      }),
+    ),
+  );
+  const shown = filter === "working" ? { ...paged, rows: paged.rows.filter(isWorking) } : paged;
+  // Lọc "Đang xử lý" chạy ở màn: còn trang sau mà trang đã tải chưa có dòng nào thì tải tiếp, không báo "không có".
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = paged.list;
+  const needMore =
+    filter === "working" && shown.rows.length === 0 && hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
+  useEffect(() => {
+    if (needMore) void fetchNextPage();
+  }, [needMore, fetchNextPage]);
+  const filtering = filter !== "all" || account !== "";
+  const clear = () => {
+    setFilter("all");
+    setAccount("");
+  };
+  const filterLabel = FILTERS.find((f) => f.value === filter)?.label ?? "";
+  const accountName = accountItems.find((a) => a.id === account)?.name;
 
   return (
-    <div className="cod">
-      <PageHeader
-        title="Đối soát COD"
-        crumbs={[{ label: "Tiền COD" }, { label: "Đối soát COD" }]}
-        actions={
-          canImport ? (
-            <Button
-              variant="primary"
-              onClick={() => {
-                setDialog("new");
-              }}
-            >
-              Nhập bảng kê
-            </Button>
-          ) : undefined
-        }
-      />
-      <p className="sub">
-        Bảng kê tiền thu hộ của hãng: nhập tệp, CRM tự khớp từng dòng theo mã vận đơn và tài khoản hãng, kế toán chốt.
-      </p>
-      <PagedTable<CodStatement>
-        paged={paged}
-        caption="Bảng kê COD"
-        rowKey={(st) => st.id}
-        emptyTitle="Chưa có bảng kê nào"
-        emptyText="Nhập tệp bảng kê tiền thu hộ của hãng để CRM tự khớp theo mã vận đơn."
-        noun="bảng kê mới nhất"
-        columns={[
-          {
-            key: "statement",
-            header: "Bảng kê",
-            cell: (st) => (
-              <span className="who-c">
-                <b>{accountTitle(st)}</b>
-                <span className="xs muted">{importedText(st)}</span>
-              </span>
-            ),
-          },
-          { key: "period", header: "Kỳ", cell: (st) => <span className="small num">{periodText(st)}</span> },
-          {
-            key: "lines",
-            header: "Dòng",
-            align: "right",
-            cell: (st) => (!isWorking(st) && st.status !== "parse_failed" ? String(st.lineCount) : "—"),
-          },
-          {
-            key: "declared",
-            header: "Tổng khai trên tệp",
-            align: "right",
-            cell: (st) =>
-              st.declaredTotal === undefined ? (
-                <span className="small muted">—</span>
-              ) : (
-                <span className="money">{formatMoney(st.declaredTotal)}</span>
-              ),
-          },
-          { key: "status", header: "Trạng thái", cell: (st) => <StatusCell st={st} /> },
-          {
-            key: "act",
-            header: <span className="sr-only">Thao tác</span>,
-            align: "right",
-            cell: (st) => (
-              <Action
-                st={st}
-                canImport={canImport}
-                onReimport={() => {
-                  setDialog({
-                    accountId: st.carrierAccountId,
-                    problem: `Tệp lỗi: ${lowerFirst(parseErrorText(st.parseError))}. ${parseErrorHelp(st.parseError)}`,
-                  });
+    <div className="cod cod-statements">
+      <Stack gap="lg">
+        <PageHeader
+          title="Đối soát COD"
+          crumbs={[{ label: "Tiền COD" }, { label: "Đối soát COD" }]}
+          meta="Nhập bảng kê tiền thu hộ của hãng; CRM tự khớp từng dòng theo mã vận đơn, kế toán chốt."
+          actions={
+            canImport ? (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setDialog("new");
                 }}
+              >
+                Nhập bảng kê
+              </Button>
+            ) : undefined
+          }
+        />
+        <Stack gap="md">
+          <div className="cod-filters">
+            <Segmented
+              label="Lọc theo trạng thái"
+              value={filter}
+              onChange={(v) => {
+                const next = FILTERS.find((f) => f.value === v);
+                if (next !== undefined) setFilter(next.value);
+              }}
+              options={[...FILTERS]}
+            />
+            {accountItems.length > 0 && (
+              <Select
+                label="Tài khoản hãng"
+                value={account}
+                placeholder="Mọi tài khoản"
+                options={[
+                  { value: "", label: "Mọi tài khoản" },
+                  ...accountItems.map((a) => ({ value: a.id, label: a.name })),
+                ]}
+                onChange={setAccount}
               />
-            ),
-          },
-        ]}
-      />
+            )}
+          </div>
+          <PagedTable<CodStatement>
+            paged={shown}
+            {...(filtering
+              ? {
+                  filtered: {
+                    text: [
+                      filter === "all" ? null : `Không có bảng kê "${filterLabel}".`,
+                      accountName === undefined ? null : `Tài khoản: ${accountName}.`,
+                    ]
+                      .filter((t) => t !== null)
+                      .join(" "),
+                    onClear: clear,
+                  },
+                }
+              : {})}
+            caption="Bảng kê COD"
+            rowKey={(st) => st.id}
+            emptyTitle="Chưa có bảng kê nào"
+            emptyText="Nhập tệp bảng kê tiền thu hộ của hãng để CRM tự khớp theo mã vận đơn."
+            noun="bảng kê mới nhất"
+            columns={[
+              {
+                key: "statement",
+                header: "Bảng kê",
+                phone: "title",
+                cell: (st) => (
+                  <span className="cod-who">
+                    <b>{accountTitle(st)}</b>
+                    <span className="xs muted">{importedText(st)}</span>
+                  </span>
+                ),
+              },
+              {
+                key: "period",
+                header: "Kỳ",
+                kind: "date",
+                phone: "meta",
+                cell: (st) => <span className="small num">{periodText(st)}</span>,
+              },
+              {
+                key: "lines",
+                header: "Dòng",
+                kind: "number",
+                phone: "hide",
+                cell: (st) => (!isWorking(st) && st.status !== "parse_failed" ? String(st.lineCount) : "—"),
+              },
+              {
+                key: "declared",
+                header: "Tổng khai trên tệp",
+                kind: "money",
+                phone: "value",
+                cell: (st) =>
+                  st.declaredTotal === undefined ? (
+                    <span className="small muted">—</span>
+                  ) : (
+                    <span className="money">{formatMoney(st.declaredTotal)}</span>
+                  ),
+              },
+              { key: "status", header: "Trạng thái", phone: "badge", cell: (st) => <StatusCell st={st} /> },
+              {
+                key: "act",
+                header: <span className="sr-only">Thao tác</span>,
+                align: "right",
+                cell: (st) => (
+                  <Action
+                    st={st}
+                    canImport={canImport}
+                    onReimport={() => {
+                      setDialog({
+                        accountId: st.carrierAccountId,
+                        problem: `Tệp lỗi: ${lowerFirst(parseErrorText(st.parseError))}. ${parseErrorHelp(st.parseError)}`,
+                      });
+                    }}
+                  />
+                ),
+              },
+            ]}
+          />
+        </Stack>
+      </Stack>
       {dialog !== null && (
         <ImportDialog
           {...(dialog === "new" ? {} : dialog)}

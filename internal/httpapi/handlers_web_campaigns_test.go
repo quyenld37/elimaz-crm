@@ -64,6 +64,14 @@ func TestWebCampaignAPI_Lifecycle(t *testing.T) {
 		t.Fatalf("chiến dịch mới: %v", c)
 	}
 	base := "/api/v1/web-campaigns/" + id
+	if g := e.ok("chi tiết", e.do(http.MethodGet, base, couponManager, "", ""), http.StatusOK); g["revenue"] != float64(0) {
+		t.Errorf("chi tiết chiến dịch chưa có đơn giao: revenue %v, mong 0 (Task 636)", g["revenue"])
+	}
+	if l := e.ok("danh sách", e.do(http.MethodGet, "/api/v1/web-campaigns", couponManager, "", ""), http.StatusOK); true {
+		if its, _ := l["items"].([]any); len(its) == 0 || its[0].(map[string]any)["revenue"] != float64(0) { //nolint:forcetypeassert // test
+			t.Errorf("danh sách chiến dịch: revenue %v, mong 0 (Task 636)", l["items"])
+		}
+	}
 	expect(t, "bật khi chưa xem trước", e.post(base+"/state", "w3",
 		`{"revision":1,"state":"enabled","reason":"duyệt","preview":{"revision":1,"modelCount":1,"variantCount":2}}`),
 		http.StatusUnprocessableEntity, "preview_required")

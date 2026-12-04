@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { STATUS_TONE, statusTone, type StatusDomain, type Tone } from "./statusTone";
 
-const TONES: readonly Tone[] = ["new", "current", "success", "danger", "off"];
+const TONES: readonly Tone[] = ["new", "current", "attention", "success", "danger", "off"];
 
 describe("bảng trạng thái → tông", () => {
-  it("mọi dòng của mọi lĩnh vực là một trong 5 tông", () => {
+  it("mọi dòng của mọi lĩnh vực là một trong 6 tông", () => {
     for (const [domain, table] of Object.entries(STATUS_TONE)) {
       for (const [status, tone] of Object.entries(table)) {
         expect(TONES, `${domain}.${status}`).toContain(tone);
@@ -26,10 +26,22 @@ describe("bảng trạng thái → tông", () => {
     expect(statusTone("coupon", "disabled")).toBe("off");
   });
 
+  it("ux-0312: cần chú ý (vàng) cho việc chờ người khác hay đang lệch, không đỏ", () => {
+    expect(statusTone("order", "awaiting_customer")).toBe("attention");
+    expect(statusTone("order", "returning")).toBe("attention");
+    expect(statusTone("order", "cancel_requested")).toBe("attention");
+    expect(statusTone("shipment", "returning")).toBe("attention");
+    expect(statusTone("channelAccount", "degraded")).toBe("attention");
+    expect(statusTone("messageSend", "in_doubt")).toBe("attention");
+    // Việc phải làm ngay vẫn đỏ.
+    expect(statusTone("order", "awaiting_discount_approval")).toBe("danger");
+    expect(statusTone("order", "out_of_stock")).toBe("danger");
+  });
+
   it("cùng một chữ ở hai lĩnh vực có thể khác tông nhưng mỗi lĩnh vực cố định", () => {
     const domains: StatusDomain[] = ["order", "shipment", "coupon"];
     for (const d of domains) expect(Object.keys(STATUS_TONE[d]).length).toBeGreaterThan(0);
     expect(statusTone("flashSale", "open")).toBe("current");
-    expect(statusTone("webCampaign", "active")).toBe("success");
+    expect(statusTone("webCampaign", "active")).toBe("current"); // ux-0312 bản B: đang chạy bình thường không xanh
   });
 });

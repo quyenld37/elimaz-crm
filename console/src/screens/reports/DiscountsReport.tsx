@@ -4,6 +4,7 @@
 import { unwrap } from "../../app/errors";
 import { getSalesDiscountsReport, type SalesDiscountRow, type SalesDiscountsReport } from "../../api";
 import { DataTable, type DataColumn } from "../../ui";
+import { CalcNote } from "./CalcNote";
 import { MoneyCell } from "./CellNumber";
 import { PeriodReportFrame, ReportEmpty, ReportMeta } from "./ReportBlocks";
 import { count, periodText, rate } from "./format";
@@ -46,13 +47,28 @@ function SourceCell({ r }: { r: SalesDiscountRow }) {
 function DiscountTable({ d }: { d: SalesDiscountsReport }) {
   const t = d.totals;
   const cols: DataColumn<SalesDiscountRow>[] = [
-    { key: "source", header: "Nguồn giảm", footer: "Tổng cả kỳ", truncate: true, cell: (r) => <SourceCell r={r} /> },
-    { key: "kind", header: "Loại", cell: (r) => KIND_LABEL[r.kind] },
-    { key: "orders", header: "Số đơn", align: "right", footer: count(t.orders), cell: (r) => count(r.orders) },
+    {
+      key: "source",
+      header: "Nguồn giảm",
+      phone: "title",
+      footer: "Tổng cả kỳ",
+      truncate: true,
+      cell: (r) => <SourceCell r={r} />,
+    },
+    { key: "kind", header: "Loại", phone: "badge", cell: (r) => KIND_LABEL[r.kind] },
+    {
+      key: "orders",
+      header: "Số đơn",
+      align: "right",
+      phone: "hide",
+      footer: count(t.orders),
+      cell: (r) => count(r.orders),
+    },
     {
       key: "goods",
       header: "Tiền hàng",
       align: "right",
+      phone: "hide",
       footer: <MoneyCell v={t.goods} />,
       cell: (r) => <MoneyCell v={r.goods} />,
     },
@@ -68,6 +84,7 @@ function DiscountTable({ d }: { d: SalesDiscountsReport }) {
       key: "avg",
       header: "Giảm TB mỗi đơn",
       align: "right",
+      phone: "hide",
       footer: <MoneyCell v={t.avgDiscount} />,
       cell: (r) => <MoneyCell v={r.avgDiscount} />,
     },
@@ -113,13 +130,15 @@ export function DiscountsReport() {
           ) : (
             <DiscountTable d={data} />
           )}
-          <p className="xs muted">
-            Tiền hàng là tiền hàng trước giảm. Tỷ lệ chiết khấu = tiền giảm ÷ tiền hàng. Một đơn dùng cả mã lẫn chiến
-            dịch được tính ở cả hai dòng, nên cộng các dòng &quot;Số đơn&quot; có thể lớn hơn số đơn thật; dòng Tổng
-            tính đúng theo từng đơn. &quot;Giảm tay và khác&quot; là phần giảm còn lại sau khi trừ mã và chiến dịch.
-            Chiến dịch tính theo số giảm lúc tạo đơn; nhân viên sửa đơn sau đó chỉ làm đổi phần giảm tay và khác. Giảm
-            TB ở dòng Tổng chia cho đơn có giảm.
-          </p>
+          <CalcNote>
+            <p className="xs muted">
+              Tiền hàng là tiền hàng trước giảm. Tỷ lệ chiết khấu = tiền giảm ÷ tiền hàng. Một đơn dùng cả mã lẫn chiến
+              dịch được tính ở cả hai dòng, nên cộng các dòng &quot;Số đơn&quot; có thể lớn hơn số đơn thật; dòng Tổng
+              tính đúng theo từng đơn. &quot;Giảm tay và khác&quot; là phần giảm còn lại sau khi trừ mã và chiến dịch.
+              Chiến dịch tính theo số giảm lúc tạo đơn; nhân viên sửa đơn sau đó chỉ làm đổi phần giảm tay và khác. Giảm
+              TB ở dòng Tổng chia cho đơn có giảm.
+            </p>
+          </CalcNote>
         </>
       )}
     </PeriodReportFrame>

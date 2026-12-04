@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { listAgedReservations, listWarehouses, type AgedReservation } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { Button, DataTable, Segmented, type DataColumn } from "../../ui";
+import { Button, DataTable, Segmented, StatusChip, type DataColumn } from "../../ui";
 import { agedKey, useOpsPaged, usePerms } from "./opsData";
 import { agedState, dayMonth } from "./opsRules";
 import { OpsFrame, pagedTable } from "./OpsTabs";
@@ -37,16 +37,52 @@ export function AgedHoldsPage() {
     {
       key: "order",
       header: "Đơn",
+      phone: "title",
       cell: (r) => (
         <Link className="num bold" to={`/don/${r.orderId}`}>
           {r.orderCode}
         </Link>
       ),
     },
-    { key: "sku", header: "Mẫu · kho", truncate: true, cell: (r) => `${r.sku} · ${name(r.warehouseId)}` },
-    { key: "state", header: "Trạng thái", cell: (r) => agedState(r) },
-    { key: "qty", header: "SL", align: "right", cell: (r) => <span className="num">{r.quantity}</span> },
-    { key: "since", header: "Từ ngày", cell: (r) => <span className="num">{dayMonth(r.since)}</span> },
+    {
+      key: "state",
+      header: "Trạng thái",
+      phone: "badge",
+      // Giữ hàng quá hạn: việc cần chú ý (vàng), không phải lỗi.
+      cell: (r) => <StatusChip tone="attention">{agedState(r)}</StatusChip>,
+    },
+    {
+      key: "sku",
+      header: "Mẫu · kho",
+      truncate: true,
+      phone: "meta",
+      cell: (r) => `${r.sku} · ${name(r.warehouseId)}`,
+    },
+    // Thẻ điện thoại (ux-0312): SL bên phải hàng mẫu · kho, ngày giữ thành dòng phụ; chữ "SL", "Giữ từ" chỉ hiện trên thẻ.
+    {
+      key: "qty",
+      header: "SL",
+      kind: "number",
+      phone: "value",
+      cell: (r) => (
+        <span className="num">
+          <span className="ops-ph">SL </span>
+          {r.quantity}
+        </span>
+      ),
+    },
+    {
+      key: "since",
+      header: "Từ ngày",
+      kind: "date",
+      phone: "meta",
+      cell: (r) => (
+        <span className="num">
+          <span className="ops-ph">Giữ từ </span>
+          {dayMonth(r.since)}
+        </span>
+      ),
+    },
     {
       key: "act",
       header: <span className="sr-only">Thao tác</span>,
@@ -58,15 +94,17 @@ export function AgedHoldsPage() {
     },
   ];
   return (
-    <OpsFrame title="Giữ hàng quá hạn" sub="Hàng đang giữ cho đơn quá 20 ngày, hay đang giao quá 180 ngày; chỉ để xem.">
-      <Segmented
-        label="Trạng thái hàng"
-        value={state}
-        options={STATE_FILTERS}
-        onChange={(v) => {
-          setState(v === "held" || v === "in_transit" ? v : "");
-        }}
-      />
+    <OpsFrame title="Giữ hàng quá hạn" meta="Chỉ hiện kho bạn có quyền xem · hệ thống không tự trả hàng về kho">
+      <div className="ops-filters">
+        <Segmented
+          label="Trạng thái hàng"
+          value={state}
+          options={STATE_FILTERS}
+          onChange={(v) => {
+            setState(v === "held" || v === "in_transit" ? v : "");
+          }}
+        />
+      </div>
       <DataTable
         caption="Hàng giữ quá hạn"
         columns={columns}
@@ -74,10 +112,6 @@ export function AgedHoldsPage() {
         empty={{ title: "Không có hàng giữ quá hạn", text: "Hàng giữ hay đang giao quá lâu sẽ hiện ở đây." }}
         {...pagedTable(list, "dòng")}
       />
-      <p className="hint">
-        Hệ thống không tự trả hàng về kho. Người xử lý mở đơn: hủy đơn (hàng về "có thể bán") hoặc liên hệ hãng về kiện
-        đang giao quá lâu. Chỉ hiện kho bạn có quyền xem.
-      </p>
     </OpsFrame>
   );
 }

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hộp chat rút gọn · mockup ux-0312</title>
+<link rel="stylesheet" href="he-thong.css">
+<style>
+/* Hộp chat rút gọn (ux-0312 bản 2): một việc chính là trả lời khách; mỗi thông tin nói một lần; phần phụ ẩn sau ⋯ / ⓘ.
+   Giữ C1–C9 đã duyệt 29/11. Chỉ dùng token của he-thong.css. */
+body { height: 100vh; overflow: hidden; }
+.app { height: 100vh; min-height: 0; }
+.page { display: grid; grid-template-rows: 56px auto minmax(0, 1fr); min-height: 0; height: 100vh; }
+.side .nav a.on { background: var(--surface); font-weight: 700; }
+.chip-top { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; background: var(--surface-strong); font: 600 12px/1 var(--font-body); white-space: nowrap; }
+.strip { display: flex; align-items: center; gap: var(--space-ms); padding: 0 var(--space-md) 0 var(--space-md); height: 40px; background: var(--danger-soft); color: var(--danger-text); font-size: 13px; border-bottom: 1px solid var(--rule); }
+.strip b { font-weight: 700; }
+.strip a { margin-left: auto; color: var(--danger-text); font-weight: 700; white-space: nowrap; }
+.inbox { display: grid; grid-template-columns: 320px minmax(0, 1fr) 340px; min-height: 0; }
+.col { min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+/* Cột danh sách */
+.list { border-right: 1px solid var(--rule); grid-template-rows: auto auto minmax(0, 1fr); }
+.list-top { padding: var(--space-md) var(--space-md) var(--space-sm); display: grid; gap: var(--space-sm); }
+.lsearch { white-space: nowrap; display: flex; align-items: center; gap: var(--space-sm); height: 40px; padding: 0 var(--space-ms); border: 1px solid var(--edge); border-radius: var(--r); color: var(--muted); font-size: 14px; }
+.lsearch .acct { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font-size: 13px; font-weight: 600; border-left: 1px solid var(--rule); padding-left: var(--space-ms); height: 24px; }
+.ltabs { display: flex; gap: var(--space-md); padding: 0 var(--space-md); border-bottom: 1px solid var(--rule); }
+.ltabs a { height: 40px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--label); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.ltabs a.on { color: var(--ink); border-bottom-color: var(--ink); }
+.conv { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 2px var(--space-ms); padding: var(--space-ms) var(--space-md); border-bottom: 1px solid var(--rule); align-items: center; text-decoration: none; }
+.conv.on { background: var(--surface); }
+.av { width: 40px; height: 40px; border-radius: 50%; background: var(--surface-strong); display: grid; place-items: center; font: 700 14px/1 var(--font-body); color: var(--label); position: relative; grid-row: span 2; }
+.av .ch { position: absolute; right: -2px; bottom: -2px; width: 16px; height: 16px; border-radius: 50%; background: var(--paper); border: 1px solid var(--rule); display: grid; place-items: center; }
+.av .ch svg { width: 10px; height: 10px; }
+.conv .nm { font-weight: 600; }
+.conv.unread .nm { font-weight: 800; }
+.conv .tm { font-size: 12px; color: var(--muted); justify-self: end; }
+.conv .sn { font-size: 13px; color: var(--muted); }
+.conv.unread .sn { color: var(--ink); }
+.dot-n { justify-self: end; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--ink); color: var(--paper); font: 700 11px/20px var(--font-body); text-align: center; }
+.wait { justify-self: end; font-size: 12px; color: var(--warn-text); font-weight: 600; white-space: nowrap; }
+/* Cột hội thoại */
+.thread { grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; }
+.th-h { display: flex; align-items: center; gap: var(--space-ms); padding: var(--space-ms) var(--space-lg); border-bottom: 1px solid var(--rule); }
+.th-h .who { display: grid; gap: 2px; min-width: 0; }
+.th-h .who b { font: 700 16px/1.3 var(--font-display); color: var(--title); }
+.th-h .tools { margin-left: auto; display: flex; gap: var(--space-sm); align-items: center; }
+.btn-sm { height: 32px; padding: 0 var(--space-ms); font-size: 13px; }
+.msgs { grid-template-columns: minmax(0, 1fr); overflow: auto; padding: var(--space-lg); display: grid; gap: var(--space-ms); align-content: start; background: var(--paper); }
+.day { justify-self: center; font-size: 12px; color: var(--muted); }
+.ctx { max-width: 100%; min-width: 0; display: flex; align-items: center; gap: var(--space-ms); font-size: 13px; color: var(--muted); padding: var(--space-sm) var(--space-ms); border: 1px solid var(--rule); border-radius: var(--r-box); justify-self: start; max-width: 520px; }
+.ctx .pic { width: 32px; height: 32px; border-radius: 4px; background: #d8c6b6; flex: none; }
+.ctx a { color: var(--ink); font-weight: 600; white-space: nowrap; }
+.b { max-width: 70%; min-width: 0; display: grid; gap: 4px; }
+.b .file { max-width: 100%; }
+.b .bx { padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.45; }
+.b.in { justify-self: start; }
+.b.in .bx { background: var(--surface); border-bottom-left-radius: 4px; }
+.b.out { justify-self: end; justify-items: end; }
+.b.out .bx { background: var(--ink); color: var(--paper); border-bottom-right-radius: 4px; }
+.b .meta { font-size: 12px; color: var(--muted); }
+.b .acts { font-size: 12px; color: var(--label); display: flex; gap: var(--space-ms); }
+.b .acts a { color: var(--label); }
+.file { display: flex; align-items: center; gap: var(--space-ms); padding: 10px 12px; border: 1px solid var(--rule); border-radius: var(--r-box); background: var(--paper); min-width: 260px; }
+.file .fi { width: 32px; height: 40px; border-radius: 4px; background: var(--surface-strong); flex: none; display: grid; place-items: center; font: 700 11px/1 var(--font-body); color: var(--label); }
+.file .fn { display: grid; gap: 2px; min-width: 0; font-size: 13px; }
+.file .fn span { color: var(--muted); font-size: 12px; }
+.file .dl { margin-left: auto; width: 32px; height: 32px; border: 0; background: none; color: var(--ink); display: grid; place-items: center; }
+.gone { justify-self: start; font-size: 13px; color: var(--muted); font-style: italic; }
+.composer { border-top: 1px solid var(--rule); padding: var(--space-ms) var(--space-lg) var(--space-md); display: grid; gap: var(--space-sm); }
+.cmode { display: flex; gap: var(--space-md); font-size: 13px; font-weight: 600; color: var(--label); }
+.cmode .on { color: var(--ink); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+.cbox { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-sm) 0 var(--space-ms); border: 1px solid var(--edge); border-radius: var(--r-box); }
+.cbox .ph { flex: 1; color: var(--muted); }
+.ibt { width: 32px; height: 32px; display: grid; place-items: center; border: 0; background: none; color: var(--label); border-radius: var(--r); }
+.ro { font-size: 13px; color: var(--muted); }
+.ro a { color: var(--ink); font-weight: 600; }
+/* Cột khách */
+.cus { border-left: 1px solid var(--rule); overflow: auto; align-content: start; grid-template-rows: auto; }
+.cus-in { padding: var(--space-lg); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); align-content: start; min-width: 0; }
+.cus-h { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
+.cus-h .r1 { min-width: 0; }
+.cus-h .r1 { display: flex; align-items: center; gap: var(--space-sm); }
+.cus-h b { font: 700 16px/1.3 var(--font-display); color: var(--title); }
+.cus-h .r1 .btn { margin-left: auto; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag-n { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--surface-strong); font: 600 12px/1 var(--font-body); }
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px var(--space-md); font-size: 13px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; text-align: right; }
+.sec { display: grid; gap: var(--space-sm); padding-top: var(--space-md); border-top: 1px solid var(--rule); }
+.sec h3 { font: 700 13px/1.4 var(--font-body); color: var(--label); margin: 0; }
+.draft { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-ms); align-items: center; font-size: 13px; }
+.draft b { font-size: 14px; }
+.cus-foot { position: sticky; bottom: 0; background: var(--paper); padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--rule); }
+.cus-foot .btn { width: 100%; }
+.phone-only { display: none; }
+@media (max-width: 999px) {
+  .inbox { grid-template-columns: minmax(0, 1fr); }
+  .list, .cus { display: none; }
+  .strip { height: 40px; padding: 0 var(--space-md); }
+  body:not(.v-list) .top { display: none; }
+  body:not(.v-list) .page { grid-template-rows: auto minmax(0, 1fr); }
+  .top .phone-only:last-of-type { margin-right: auto; }
+  .th-h .who span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .th-h { padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-xs); }
+  .msgs { padding: var(--space-md); }
+  .b { max-width: 85%; }
+  .ctx { justify-self: stretch; overflow: hidden; }
+  .file { min-width: 0; }
+  .composer { padding: var(--space-sm) var(--space-md) var(--space-md); }
+  .phone-only { display: inline-grid; }
+  .desk-only { display: none !important; }
+  .page { grid-template-rows: 56px auto minmax(0, 1fr); }
+  .top .search { display: none; }
+  body.v-list .thread { display: none; }
+  body.v-list .list { display: grid; border-right: 0; }
+  body.v-list .tabbar { display: grid; }
+  .tabbar { position: fixed; bottom: 0; left: 0; right: 0; display: none; }
+}
+</style></head>
+<body>
+<div class="app">
+<aside class="side"><div class="logo">ELIMAZ<small>CRM</small></div>
+<nav class="nav"><a href="#"><svg class="ico" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21H3z"/></svg><span>Tổng quan</span></a>
+<a class="on" href="#"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg><span>Hộp chat</span><span class="cnt">21</span></a>
+<a href="#"><svg class="ico" viewBox="0 0 24 24"><path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Đơn hàng</span><span class="cnt">7</span></a>
+<a href="#"><svg class="ico" viewBox="0 0 24 24"><path d="M2 6h12v10H2z"/><path d="M14 10h4l3 3v3h-7"/></svg><span>Giao hàng</span><span class="cnt hot">3</span></a>
+<a href="#"><svg class="ico" viewBox="0 0 24 24"><path d="M3 6h12v12H3z"/><path d="m15 10 6-3v10l-6-3"/></svg><span>Live</span></a></nav>
+<nav class="nav"><div class="nav-h">Hàng hóa</div><a href="#"><svg class="ico" viewBox="0 0 24 24"><path d="M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3a4 4 0 0 1-8 0z"/></svg><span>Sản phẩm</span></a><a href="#"><svg class="ico" viewBox="0 0 24 24"><path d="m12 3 9 5v8l-9 5-9-5V8z"/></svg><span>Kho</span></a></nav>
+<nav class="nav"><div class="nav-h">Khách và bán</div><a href="#"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Khách hàng</span></a><a href="#"><svg class="ico" viewBox="0 0 24 24"><path d="M3 3h8l10 10-8 8L3 11z"/></svg><span>Khuyến mãi</span></a></nav>
+</aside>
+<div class="page">
+<header class="top">
+<button class="iconbtn phone-only" aria-label="Mở menu"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+<span class="phone-only" style="font:700 16px/1 var(--font-display)">Hộp chat</span>
+<div class="crumb desk-only"><b>Hộp chat</b></div>
+<span class="chip-top desk-only">Khách chưa trả lời <span class="cnt">3</span></span>
+<div class="search desk-only"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>Tìm đơn, khách, mã sản phẩm</span><kbd>⌘K</kbd></div>
+<button class="iconbtn desk-only" aria-label="Âm báo"><svg class="ico" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg></button>
+</header>
+<div class="strip"><b>Page ELIMAZ Hà Đông mất kết nối.</b><span class="desk-only">Tin gửi cho khách của Page này đang chờ.</span><a href="#">Kết nối lại</a></div>
+<div class="inbox">
+<section class="col list">
+<div class="list-top"><div class="lsearch"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Tìm tên, 4 số cuối SĐT<span class="acct">Mọi Page<svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></div></div>
+<nav class="ltabs"><a class="on" href="#">Tất cả</a><a href="#">Chưa đọc <span class="cnt">21</span></a><a href="#">Của tôi</a><a href="#">Chưa nhận</a></nav>
+<div style="overflow:auto">
+<a class="conv unread on" href="#"><span class="av">TL<span class="ch"><svg viewBox="0 0 24 24" fill="#2b2624"><path d="M4 5h16v11H8l-4 4z"/></svg></span></span><span class="nm ell">Trần Ngọc Bảo Châu Nguyễn Hoàng Phương Linh</span><span class="tm">14:05</span><span class="sn ell">Chị ơi váy này còn size M màu kem không ạ?</span><span class="dot-n">2</span></a>
+<a class="conv" href="#"><span class="av">LA<span class="ch"><svg viewBox="0 0 24 24" fill="#2b2624"><path d="M3 4h18v12H7l-4 4z"/></svg></span></span><span class="nm ell">Lê Mai Anh</span><span class="tm">13:48</span><span class="sn ell">Bạn: Dạ em gửi chị bảng size nhé</span><span class="wait">Chờ khách</span></a>
+<a class="conv unread" href="#"><span class="av">VH<span class="ch"><svg viewBox="0 0 24 24" fill="#2b2624"><path d="M4 5h16v11H8l-4 4z"/></svg></span></span><span class="nm ell">Võ Thanh Hương</span><span class="tm">13:31</span><span class="sn ell">Bình luận: Giá bao nhiêu vậy shop</span><span class="dot-n">1</span></a>
+<a class="conv" href="#"><span class="av">ĐH<span class="ch"><svg viewBox="0 0 24 24" fill="#2b2624"><path d="M4 5h16v11H8l-4 4z"/></svg></span></span><span class="nm ell">Đặng Thu Hà</span><span class="tm">12:10</span><span class="sn ell">Ok em, chị chuyển khoản rồi nha</span><span></span></a>
+<a class="conv" href="#"><span class="av">BC<span class="ch"><svg viewBox="0 0 24 24" fill="#2b2624"><path d="M3 4h18v12H7l-4 4z"/></svg></span></span><span class="nm ell">Bùi Minh Châu</span><span class="tm">Hôm qua</span><span class="sn ell">Cảm ơn shop ạ</span><span></span></a>
+</div>
+</section>
+<section class="col thread">
+<div class="th-h">
+<button class="iconbtn phone-only" aria-label="Quay lại danh sách"><svg class="ico" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button><span class="av desk-only" style="grid-row:auto">TL</span>
+<div class="who"><b class="ell">Trần Ngọc Bảo Châu Nguyễn Hoàng Phương Linh</b><span class="small muted">Messenger · ELIMAZ Cầu Giấy · Lan phụ trách</span></div>
+<div class="tools"><button class="btn btn-sm">Đang mở<svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><button class="iconbtn phone-only" aria-label="Thông tin khách"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg></button><button class="iconbtn desk-only" aria-label="Thêm thao tác"><svg class="ico" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button></div>
+</div>
+<div class="msgs">
+<span class="day">Hôm nay</span>
+<div class="ctx"><span class="pic"></span><span class="ell">Bình luận trên bài đăng 30/11: "Đầm suông cổ vuông tay phồng — về đủ 4 màu"</span><a href="#">Xem bài</a></div>
+<div class="b in"><div class="bx">Shop ơi váy cổ vuông này còn màu kem không ạ</div><span class="acts"><a href="#">Trả lời công khai</a><a href="#">Nhắn riêng</a><a href="#">Ẩn</a></span></div>
+<span class="gone">Khách đã xóa một bình luận · 14:02</span>
+<div class="b out"><div class="bx">Dạ còn chị ạ. Em gửi chị ảnh thật và bảng size nhé</div>
+<div class="file"><span class="fi">JPG</span><span class="fn"><b class="ell">anh-that-dam-kem.jpg</b><span>1,2 MB</span></span><button class="dl" aria-label="Tải về"><svg class="ico" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg></button></div>
+<div class="file"><span class="fi">PDF</span><span class="fn"><b class="ell">bang-size-dam.pdf</b><span>240 KB</span></span><button class="dl" aria-label="Tải về"><svg class="ico" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg></button></div>
+<span class="meta">Lan · 14:01 · Đã gửi</span></div>
+<div class="b in"><div class="bx">Chị ơi váy này còn size M màu kem không ạ? Chị lấy 1 cái giao về Đống Đa</div><span class="meta">14:05</span></div>
+</div>
+<div class="composer">
+<div class="cmode"><span class="on">Trả lời</span><span>Ghi chú nội bộ</span></div>
+<div class="cbox"><button class="ibt" aria-label="Gửi ảnh"><svg class="ico" viewBox="0 0 24 24"><path d="M3 5h18v14H3z"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/></svg></button><button class="ibt" aria-label="Câu trả lời nhanh">/</button><span class="ph">Nhắn cho khách…</span><button class="btn btn-primary btn-sm">Gửi</button></div>
+</div>
+</section>
+<aside class="col cus">
+<div class="cus-in">
+<div class="cus-h"><div class="r1"><b class="ell">Trần Ngọc Bảo Châu Nguyễn Hoàng Phương Linh</b><button class="iconbtn" aria-label="Thao tác khách"><svg class="ico" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button></div>
+<span class="small muted num">0987 112 908 · <a href="#">Mở hồ sơ</a></span></div>
+<div class="tags"><span class="chip warn">Hay hoàn</span><span class="chip warn">Không liên hệ</span><span class="tag-n">Khách quen</span><span class="tag-n">+2</span></div>
+<dl class="facts"><dt>Đơn</dt><dd class="num">14 · hoàn 4 (29%)</dd><dt>Đã chi</dt><dd class="num">8.450.000 đ</dd><dt>Mua gần nhất</dt><dd>21/11</dd><dt>Gọi gần nhất</dt><dd>30/11 · đã chốt</dd></dl>
+<p class="small muted">Có 1 hồ sơ có thể trùng SĐT · <a href="#">So sánh</a></p>
+<div class="sec"><h3>Đơn nháp đang mở</h3><div class="draft"><b class="num">DH24120317</b><a class="btn btn-sm" href="#">Tiếp tục</a><span class="muted num">2.355.500 đ · giữ hàng tới 16:00</span></div></div>
+</div>
+<div class="cus-foot"><button class="btn btn-primary">Lên đơn</button></div>
+</aside>
+</div></div>
+<nav class="tabbar"><a href="#">Tổng quan</a><a class="on" href="#">Chat</a><a href="#">Đơn</a><a href="#">Giao</a><a href="#">Thêm</a></nav>
+</div>
+</body></html>

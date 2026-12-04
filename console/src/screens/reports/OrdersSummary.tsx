@@ -12,7 +12,8 @@ import {
 import { unwrap } from "../../app/errors";
 import { StatTile, StatTiles } from "../../ui";
 import { queryKey } from "../../app/queryClient";
-import { Delta } from "./Delta";
+import { Delta, deltaText } from "./Delta";
+import { shortMoney, useWidth } from "./HourChart";
 import { count, vnd } from "./format";
 import { previousRange } from "./period";
 import { groupLabel, isOrdersReport } from "./salesTables";
@@ -42,22 +43,21 @@ function tiles(t: SalesOrdersRow, p: SalesOrdersRow | undefined): Tile[] {
         cur: t.goodsAmount,
         prev: p?.goodsAmount,
       },
-      { label: "Thành công", value: count(t.delivered), cur: t.delivered, prev: p?.delivered },
-      { label: "Hoàn", value: count(t.returned), cur: t.returned, prev: p?.returned, badUp: true },
+      ...outcomeTiles(t, p),
     ];
   }
   return [
     { label: "Đơn lên", value: count(t.placed), cur: t.placed, prev: p?.placed ?? undefined },
     { label: "Doanh số", value: vnd(t.goodsAmount), money: true, cur: t.goodsAmount, prev: p?.goodsAmount },
+    ...outcomeTiles(t, p),
+  ];
+}
+
+/** Hai ô cuối chung cho cả hai cơ sở ngày: giao xong và hoàn. */
+function outcomeTiles(t: SalesOrdersRow, p: SalesOrdersRow | undefined): Tile[] {
+  return [
     { label: "Thành công", value: count(t.delivered), cur: t.delivered, prev: p?.delivered },
     { label: "Hoàn", value: count(t.returned), cur: t.returned, prev: p?.returned, badUp: true },
-    {
-      label: "Hủy",
-      value: count(t.cancelled ?? 0),
-      cur: t.cancelled ?? 0,
-      prev: p?.cancelled ?? undefined,
-      badUp: true,
-    },
   ];
 }
 
@@ -81,69 +81,106 @@ function usePrevious(params: Params): SalesOrdersRow | null {
 
 export function OrdersSummary({ d, params }: { d: SalesOrdersReport; params: Params }) {
   const prev = usePrevious(params);
+  const list = tiles(d.totals, prev ?? undefined);
+  const isFlat = (t: Tile) => deltaText(t.cur, t.prev)?.tone === "flat";
+  // "= kỳ trước" lặp ở nhiều ô thì gom thành một chú thích chung dưới hàng ô.
+  const mergeFlat = list.filter(isFlat).length >= 2;
   return (
-    <section className="stack-sm" aria-label="Tóm tắt kỳ">
+    <section className="stack" aria-label="Tóm tắt kỳ">
       <StatTiles label="Số của kỳ">
-        {tiles(d.totals, prev ?? undefined).map((t) => (
+        {list.map((t) => (
           <StatTile
             key={t.label}
             label={t.label}
             value={t.money === true ? <span className="money">{t.value}</span> : t.value}
-            delta={<Delta cur={t.cur} prev={t.prev} {...(t.badUp === true ? { badUp: true } : {})} />}
+            delta={
+              mergeFlat && isFlat(t) ? undefined : (
+                <Delta cur={t.cur} prev={t.prev} {...(t.badUp === true ? { badUp: true } : {})} />
+              )
+            }
           />
         ))}
       </StatTiles>
+      {mergeFlat && <p className="xs muted">Ô không có mũi tên ▲▼ là bằng kỳ trước.</p>}
       <BarChart d={d} />
     </section>
   );
 }
 
-const W = 700;
-const H = 150;
-const Y_TOP = 20;
-const Y_BASE = 128;
+const H = 180;
+const Y_TOP = 24;
+const Y_BASE = 148;
 
-/** Cột doanh số mỗi dòng của bảng, từ 2 tới 31 dòng; dòng 0 đồng vẫn có cột mảnh để thấy ngày/nhóm đó có mặt. */
+/** Cột doanh số mỗi dòng của bảng, từ 2 tới 31 dòng; dòng 0 đồng vẫn có cột mảnh để thấy ngày/nhóm đó có mặt. Cột màu
+ * viền (không đậm hơn nút chính, DESIGN.md), số doanh số gọn trên đầu cột khi đủ chỗ, tên dưới chân cột. */
 function BarChart({ d }: { d: SalesOrdersReport }) {
+  if (d.rows.length < 2 || d.rows.length > MAX_BARS) return null;
+  return <Bars d={d} />;
+}
+
+/** Vẽ đúng bề ngang khung đo được (không co cả hình), nên chữ SVG giữ cỡ 12 trên điện thoại. */
+function Bars({ d }: { d: SalesOrdersReport }) {
+  const { ref, w: W } = useWidth();
   const rows = d.rows;
-  if (rows.length < 2 || rows.length > MAX_BARS) return null;
   const max = Math.max(1, ...rows.map((r) => r.goodsAmount));
   const slot = (W - 40) / rows.length;
-  const w = Math.min(50, slot * 0.6);
-  const label = (s: string) => (s.length > 10 ? `${s.slice(0, 9)}…` : s);
+  const w = Math.min(40, slot * 0.6);
+  // Cột hẹp: chỉ ghi tên mỗi k cột để chữ cỡ 12 không đè nhau.
+  const step = slot >= 40 ? 1 : Math.ceil(40 / slot);
+  const room = Math.max(4, Math.floor((slot * step) / 7));
+  const label = (s: string) => (s.length > room ? `${s.slice(0, room - 1)}…` : s);
+  const showValues = slot >= 44;
   return (
-    <svg
-      viewBox={`0 0 ${String(W)} ${String(H)}`}
-      width="100%"
-      height={H}
-      role="img"
-      aria-label={`Biểu đồ cột doanh số theo ${groupLabel(d.groupBy)}`}
-    >
-      <g fill="var(--ink)">
-        {rows.map((r, i) => {
-          const h = r.goodsAmount <= 0 ? 3 : Math.max(3, ((Y_BASE - Y_TOP) * r.goodsAmount) / max);
-          return (
-            <rect
-              key={r.key}
-              data-bar=""
-              x={20 + i * slot + (slot - w) / 2}
-              y={Y_BASE - h}
-              width={w}
-              height={h}
-              fill={r.goodsAmount <= 0 ? "var(--rule)" : "var(--ink)"}
-            >
-              <title>{`${r.label}: ${vnd(r.goodsAmount)}`}</title>
-            </rect>
-          );
-        })}
-      </g>
-      <g fontSize="11" fill="var(--muted)" fontFamily="sans-serif" textAnchor="middle">
-        {rows.map((r, i) => (
-          <text key={r.key} x={20 + i * slot + slot / 2} y={H - 8}>
-            {label(r.label)}
-          </text>
-        ))}
-      </g>
-    </svg>
+    <div className="rp-chart" ref={ref}>
+      <svg
+        viewBox={`0 0 ${String(W)} ${String(H)}`}
+        width="100%"
+        height={H}
+        role="img"
+        aria-label={`Biểu đồ cột doanh số theo ${groupLabel(d.groupBy)}`}
+      >
+        <line x1="20" y1={Y_BASE} x2={W - 20} y2={Y_BASE} stroke="var(--rule)" strokeWidth="1" />
+        <g>
+          {rows.map((r, i) => {
+            const h = r.goodsAmount <= 0 ? 3 : Math.max(3, ((Y_BASE - Y_TOP) * r.goodsAmount) / max);
+            return (
+              <rect
+                key={r.key}
+                data-bar=""
+                x={20 + i * slot + (slot - w) / 2}
+                y={Y_BASE - h}
+                width={w}
+                height={h}
+                rx="2"
+                fill={r.goodsAmount <= 0 ? "var(--rule)" : "var(--edge)"}
+              >
+                <title>{`${r.label}: ${vnd(r.goodsAmount)}`}</title>
+              </rect>
+            );
+          })}
+        </g>
+        {showValues && (
+          <g fontSize="12" fill="var(--ink)" fontFamily="sans-serif" textAnchor="middle" fontWeight="600">
+            {rows.map((r, i) => {
+              const h = r.goodsAmount <= 0 ? 3 : Math.max(3, ((Y_BASE - Y_TOP) * r.goodsAmount) / max);
+              return (
+                <text key={r.key} x={20 + i * slot + slot / 2} y={Y_BASE - h - 6}>
+                  {r.goodsAmount <= 0 ? "0" : shortMoney(r.goodsAmount)}
+                </text>
+              );
+            })}
+          </g>
+        )}
+        <g fontSize="12" fill="var(--muted)" fontFamily="sans-serif" textAnchor="middle">
+          {rows.map((r, i) =>
+            i % step === 0 ? (
+              <text key={r.key} x={20 + i * slot + slot / 2} y={H - 10}>
+                {label(r.label)}
+              </text>
+            ) : null,
+          )}
+        </g>
+      </svg>
+    </div>
   );
 }

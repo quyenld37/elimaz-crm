@@ -9,22 +9,57 @@
 }
 .p-cell .grow {
   display: block;
+  min-width: 0;
 }
 .p-cell .code {
-  display: block;
+  display: inline;
   font-size: 13px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.p-cell .clamp2 {
+.p-cell .p-name,
+.pl-card .p-name {
+  display: block;
   color: var(--name);
-  font-weight: 600;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Cột Mẫu không bị cột khác ép hẹp (laptop). */
+@media (min-width: 760px) {
+  .pl-page .p-cell {
+    min-width: 260px;
+  }
+}
+/* Dòng phụ dưới tên (mã · danh mục · số màu): một dòng, cắt "…", đủ chữ ở title. */
+.p-cell .p-sub {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Ô ảnh ở mọi dòng: chưa có ảnh hay đang tải là ô be đậm cùng cỡ. */
+.p-cell .ui-thumb:not(.ui-thumb-broken) {
+  background: var(--surface-strong);
+}
+.p-meta-line {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
 }
 .filters-on {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  margin: -8px 0 16px;
 }
 .filters-on .tag {
   min-height: var(--tap);
@@ -65,23 +100,6 @@
 .p-title {
   max-width: 860px;
 }
-.p-meta,
-.p-info-more {
-  margin-top: 8px;
-}
-.p-info-more {
-  margin-top: 16px;
-}
-.p-box {
-  margin-bottom: 16px;
-}
-.p-box-act {
-  margin-top: 8px;
-}
-.p-savebar,
-.v-card {
-  margin-top: 24px;
-}
 .opt-row {
   display: flex;
   gap: 8px;
@@ -90,6 +108,15 @@
 }
 .opt-row .tag {
   min-height: var(--tap);
+  min-width: 0;
+  max-width: 100%;
+}
+/* Tên màu, size dài không có dấu cách: cắt bằng "…" (title có đủ chữ), nút × luôn còn. */
+.opt-row .tag-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .opt-row .tag button {
   border: 0;
@@ -102,13 +129,7 @@
 }
 .opt-row .input {
   width: 160px;
-}
-.v-frame,
-.v-empty {
-  margin-top: 16px;
-}
-.v-hint {
-  margin-top: 8px;
+  max-width: 100%;
 }
 .vtbl td .input,
 .vtbl td .select-wrap {
@@ -143,7 +164,7 @@
   border-radius: 50%;
   border: 1px solid var(--edge);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   flex: none;
 }
 .v-f {
@@ -164,7 +185,7 @@
     flex: 0 1 62%;
   }
   .vtbl .v-name {
-    font-weight: 700;
+    font-weight: 600;
     justify-content: flex-start;
   }
   .attr {
@@ -184,12 +205,6 @@
   gap: var(--space-sm);
   justify-items: center;
   background: var(--paper);
-}
-.p-images .drop,
-.p-img-msg,
-.p-img-ups,
-.p-imgs {
-  margin-top: 16px;
 }
 .up-row {
   display: flex;
@@ -271,10 +286,6 @@
   gap: 4px;
   flex-wrap: wrap;
 }
-/* Nút chữ ("Tải lại", "Ảnh gốc") giãn đều hàng như lớp grow của bản cũ. */
-.img-act .ui-btn {
-  flex: 1 1 auto;
-}
 .toast {
   display: flex;
   align-items: center;
@@ -293,15 +304,26 @@
 .p-img-toast {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  /* Trên thanh Lưu dính đáy (z-index 11, cao khoảng 56px): xóa ảnh làm mẫu có thay đổi nên thanh Lưu luôn hiện, thông báo
+     nằm dưới nó thì nút Hoàn tác bị che. */
+  bottom: 72px;
   transform: translateX(-50%);
   width: calc(100% - 32px);
-  z-index: 6;
+  z-index: 12;
+  /* Một hàng: chữ (tối đa hai dòng) bên trái, nút Hoàn tác bên phải — không xếp nút xuống hàng riêng trên điện thoại. */
+  flex-wrap: nowrap;
+}
+.p-img-toast .grow {
+  min-width: 0;
+}
+.p-img-toast > .ui-btn {
+  flex: none;
+  max-width: none;
 }
 @media (max-width: 999px) {
-  /* Trên thanh Lưu dính đáy. */
+  /* Thêm thanh 5 mục dưới đáy (56px). */
   .p-img-toast {
-    bottom: 80px;
+    bottom: calc(128px + env(safe-area-inset-bottom, 0px));
   }
 }
 @media (max-width: 759px) {
@@ -311,30 +333,31 @@
   }
 }
 
-/* Task 572: thanh chọn của màn Sản phẩm, ô size, lưới ảnh (HV17). Màu theo biến sẵn có. */
-.pl-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  margin: 12px 0 16px;
-}
+/* Task 572: ô size, lưới ảnh (HV17) của màn Sản phẩm. Màu theo biến sẵn có. */
 .pl-sizes {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   align-items: center;
 }
+/* Size: nhãn tròn viền mảnh như tag-n của bản B. */
 .pl-size {
-  border: 1px solid var(--edge);
-  border-radius: 4px;
-  padding: 1px 6px;
-  font-size: 13px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 12px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+  display: inline-block;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+/* Size sắp hết: cần chú ý (vàng), không phải việc gấp (DESIGN.md Luật Một Màu Một Nghĩa). */
 .pl-size-low {
-  border-color: var(--buy);
-  color: var(--buy);
+  border-color: var(--warn);
+  color: var(--warn-text);
 }
 .pl-size-out {
   color: var(--muted);
@@ -347,6 +370,21 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 16px;
+}
+.pl-card {
+  position: relative;
+}
+.pl-card-menu {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.pl-quick {
+  overflow-x: auto;
+}
+.pl-quick .ui-tabs {
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 .pl-card a {
   display: flex;
@@ -364,7 +402,279 @@
 }
 .pl-more {
   display: flex;
-  gap: 12px;
+  gap: var(--space-ms);
   align-items: center;
-  margin-top: 16px;
+}
+
+/* Ô của lưới màu / size co được: giá trị dài không đẩy trang rộng ra (tag cắt bằng "…"). */
+.p-edit .field {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Nhãn thuộc tính dài không dấu cách (tên thuộc tính do cửa hàng đặt) xuống dòng thay vì đẩy trang rộng ra. */
+.p-edit .ui-lbl {
+  overflow-wrap: anywhere;
+}
+
+/* ux-0312 (apps/crm/DESIGN.md): thanh lọc một hàng của Danh sách sản phẩm. Ô tìm giãn, các ô chọn cao bằng ô nhập, nhãn
+   chữ chỉ cho trình đọc màn hình (chữ gợi ý "Mọi danh mục", "Mọi nhãn", tên kho đủ rõ). Điện thoại: ô tìm một hàng. */
+.pl-fb .ui-fb-extra {
+  align-items: center;
+}
+.pl-sel {
+  width: 180px;
+  min-width: 0;
+}
+.pl-sel-wh {
+  width: 220px;
+}
+.pl-sel .ui-lbl {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* Điện thoại: ô chọn nằm trong khung "Bộ lọc", mỗi ô một hàng đầy bề ngang. */
+.pl-panel {
+  display: grid;
+  gap: var(--space-sm);
+}
+@media (max-width: 759px) {
+  .pl-fb .ui-fb-search {
+    flex-basis: 100%;
+  }
+  .pl-fb .ui-fb-extra {
+    flex: 0 0 auto;
+  }
+  .pl-panel .pl-sel,
+  .pl-panel .pl-sel-wh {
+    width: auto;
+  }
+  .pl-page .p-cell {
+    max-width: none;
+  }
+  .pl-page .p-meta-line {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+  /* Thẻ điện thoại: tên + mã chiếm cả hàng đầu (cạnh nút ⋯), chip trạng thái và giá ở hàng dưới (thứ tự tên → mã →
+     giá, chip không ép tên còn vài chữ). */
+  .pl-page .ui-dt-cards td[data-ph="title"] {
+    grid-column: 1 / 3;
+  }
+  .pl-page .ui-dt-cards td[data-ph="badge"] {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+  }
+  .pl-page .ui-dt-cards td[data-ph="badge"]:empty {
+    display: none;
+  }
+  .pl-page .ui-dt-cards td[data-ph="value"] {
+    grid-row: 2;
+    grid-column: 2 / 4;
+  }
+  /* Tên mẫu tối đa 2 dòng (không cắt sớm sau vài chữ). */
+  .pl-page .p-cell .p-name {
+    display: -webkit-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  /* Thẻ điện thoại: dòng phụ xuống dòng đủ chữ (mã dài không đẩy thẻ rộng ra). */
+  .pl-page .p-cell .p-sub {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .pl-page .p-meta-line > span:not(.ui-chip),
+  .pl-page .pl-size {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Sửa mẫu (ux-0312; mockup ux-2911 nhom-san-pham-kho mục 2): laptop hai cột (trái Thông tin + Bài viết, phải Ảnh +
+   Phân loại), Biến thể cả bề ngang bên dưới; các thẻ cách nhau 24. Dưới 1200px một cột. Điện thoại chia thẻ
+   Biến thể / Phân loại / Bài viết (S17): thẻ hiện một phần, thứ tự Thông tin → Ảnh → thẻ → phần đang chọn. */
+.p-notices {
+  display: grid;
+  gap: var(--space-ms);
+}
+.p-notices:empty {
+  display: none;
+}
+.p-sections,
+.p-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-content: start;
+  min-width: 0;
+}
+.p-s-tabs {
+  display: none;
+}
+@media (min-width: 1200px) {
+  .p-sections {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  .p-s-variants {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 759px) {
+  .p-sections {
+    gap: var(--space-md);
+  }
+  .p-col {
+    display: contents;
+  }
+  .p-s-info {
+    order: 1;
+  }
+  .p-s-images {
+    order: 2;
+  }
+  .p-s-tabs {
+    display: block;
+    order: 3;
+  }
+  .p-pane {
+    order: 4;
+  }
+  .p-pane[data-on="false"] {
+    display: none;
+  }
+}
+/* Thẻ của Sửa mẫu: tiêu đề và các khối trong thẻ cách nhau bằng gap (16), không margin rải rác. */
+.p-card,
+.p-images {
+  display: grid;
+  gap: var(--space-md);
+  align-content: start;
+}
+.p-card > h2 + *,
+.p-card > .row-between + *,
+.p-images > h2 + *,
+.p-images > .row-between + * {
+  margin-top: 0;
+}
+.p-article-h {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+/* Hàng ô nhập: ô cùng hàng thẳng mép dưới dù nhãn dài (nhãn, ô, chú thích là ba hàng chung của lưới con). */
+.p-frow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  column-gap: var(--space-ms);
+  row-gap: var(--space-md);
+  align-items: start;
+}
+.p-frow-3 {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+.p-frow > .ui-fld {
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: var(--space-xs);
+}
+.p-frow > .ui-fld > .ui-lbl {
+  align-self: end;
+}
+.p-fstack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+}
+/* Biến thể: màu và size là chip cùng dáng với chip khác (bo tròn, nền be), nút × trong chip. */
+.v-opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-md);
+}
+.v-opt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.opt-row {
+  min-width: 0;
+}
+.opt-row .v-tag {
+  min-height: 32px;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+.opt-row .v-tag .ui-chip-x {
+  min-width: 24px;
+  min-height: 24px;
+}
+/* Ô ảnh: hàng nút ba ô đều (← → ×), "Ảnh gốc" một hàng riêng; ảnh bị mất: "Tải lại" hai ô + ×. Ô chọn màu rộng hết ô.
+   Ở cột phải (laptop) ảnh ba cột cho cột không quá dài. */
+.img-b .select-wrap,
+.img-b .select-wrap select {
+  display: block;
+  width: 100%;
+}
+.img-b .select-wrap select {
+  height: var(--field);
+}
+/* Số thứ tự ảnh: nhãn số nhỏ trên nền giấy, không phải chip trạng thái (không chấm). */
+.img-n {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.img-act {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-xs);
+  align-items: center;
+}
+.img-act > .ibtn {
+  width: 100%;
+}
+.img-act > .ibtn:last-child {
+  grid-column: 3;
+}
+.img-orig {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.img-wide {
+  grid-column: 1 / 3;
+}
+.img-orig .ui-btn,
+.img-wide .ui-btn {
+  width: 100%;
+}
+@media (min-width: 1200px) {
+  .p-col-side .imgs {
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: var(--space-ms);
+  }
+}
+/* Ô ảnh không rộng hơn cột lưới (chữ "Ảnh bị mất", ô chọn màu dài không đẩy ô ra ngoài thẻ). */
+.img-tile {
+  grid-template-columns: minmax(0, 1fr);
+  /* Ô thấp hơn ô bên cạnh không giãn các hàng: ô chọn màu và mũi tên thẳng hàng giữa các ô. */
+  align-content: start;
+}
+.img-b {
+  align-content: start;
 }

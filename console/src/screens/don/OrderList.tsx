@@ -3,14 +3,20 @@
 // Xác nhận / Giao cho; máy chủ vẫn kiểm từng đơn. HV15: bấm mã đơn mở khung bên phải. Báo hiệu order.changed của đơn X:
 // đơn X đang hiện thì chỉ đọc lại đúng dòng đó (tìm theo mã) và tô nền 5 giây; đơn X chưa hiện thì đọc đơn X, nhãn khớp
 // bộ lọc mới tải lại trang đầu. Cả trang và số đếm tự tải lại mỗi 20 giây (lưới an toàn khi mất báo hiệu) và khi nối lại.
-import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type QueryKey } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+  type QueryKey,
+} from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
   countOrders,
   createLabelBatch,
   getOrder,
-  listOrderDuplicates,
   listOrders,
   listStaff,
   type CountOrdersData,
@@ -38,21 +44,14 @@ import {
   PageHeader,
   ProductThumb,
   Select,
+  Stack,
   StatusChip,
   Tabs,
   type DataColumn,
 } from "../../ui";
 import { displayPhone } from "../len-don/orderRules";
 import { coverPicture } from "../products/productRules";
-import {
-  ORDER_GROUPS,
-  attentionByGroup,
-  groupCounts,
-  isAttention,
-  rowChip,
-  LABEL_TEXT,
-  type OrderGroupKey,
-} from "./labels";
+import { GROUP_KEYS, GROUP_TEXT, findGroup, isAttention, rowChip, LABEL_TEXT, type OrderGroupKey } from "./labels";
 import { ORDER_TOPIC, usePerms, useSources } from "./orderData";
 import { sendAct } from "./orderActions";
 import { LabelBatchDialog } from "../warehouse/LabelBatchDialog";
@@ -195,7 +194,7 @@ function useRowRefresh(key: QueryKey, labels: readonly OrderLabel[]) {
 }
 
 // Dòng dưới tên khách (mockup mục 3): SĐT · "Nhận d/n" — d giao xong, n giao xong + hoàn của khách gốc (Task 593);
-// khách chưa có đơn kết thúc thì không hiện phần nhận.
+// khách chưa có đơn kết thúc thì không hiện phần nhận. Nhãn "Hay hoàn" là chip vàng cạnh tên (ux-0312, không đỏ).
 function CustomerSub({ o }: { o: OrderListItem }) {
   const done = o.customerDeliveredCount ?? 0;
   const ended = done + (o.customerReturnedCount ?? 0);
@@ -203,32 +202,39 @@ function CustomerSub({ o }: { o: OrderListItem }) {
     o.shipPhone === undefined || o.shipPhone === "" ? "" : displayPhone(o.shipPhone),
     ended > 0 ? `Nhận ${String(done)}/${String(ended)}` : "",
   ].filter((x) => x !== "");
-  const often = o.customerOftenReturns === true;
-  if (parts.length === 0 && !often) return null;
+  if (parts.length === 0) return null;
+  return <span className="small muted num o-sub-desk">{parts.join(" · ")}</span>;
+}
+
+// Dòng ba của thẻ điện thoại (ux-0312 don-b.html `.ocard`): "SĐT · n món · giờ"; laptop ẩn (đã có cột Món, Lúc).
+function CardSub({ o, today }: { o: OrderListItem; today: number }) {
+  const parts = [
+    o.shipPhone === undefined || o.shipPhone === "" ? "" : displayPhone(o.shipPhone),
+    `${String(o.itemCount)} món`,
+    listTime(o.createdAt, today),
+  ].filter((x) => x !== "");
   return (
-    <span className="small muted num">
+    <span className="small muted num o-sub-ph" aria-hidden="true">
       {parts.join(" · ")}
-      {often && (
-        <>
-          {parts.length > 0 && " · "}
-          <b className="o-often">Hay hoàn</b>
-        </>
-      )}
     </span>
   );
 }
 
+// Luôn có ít nhất một ô ảnh (ô giữ chỗ khi dòng không có ảnh) rồi "+n" số dòng còn lại (ux-0312 don-b.html `.thumbs`).
 function Thumbs({ o }: { o: OrderListItem }) {
   const shown = o.thumbnails ?? [];
-  const extra = (o.lineCount ?? shown.length) - shown.length;
+  const lines = o.lineCount ?? shown.length;
+  const holder = shown.length === 0 && lines > 0;
+  const extra = lines - Math.max(shown.length, holder ? 1 : 0);
   return (
     <span className="o-thumbs">
       {shown.map((c) => {
         const pic = coverPicture(c);
         return <ProductThumb key={c.imageId} src={pic.kind === "ready" ? pic.src : undefined} alt="Ảnh món" />;
       })}
-      {extra > 0 && <span className="small muted">{`+${String(extra)}`}</span>}
-      {shown.length === 0 && <span className="small muted num">{`${String(o.itemCount)} món`}</span>}
+      {holder && <ProductThumb alt="Ảnh món" />}
+      {extra > 0 && <span className="small muted num">{`+${String(extra)}`}</span>}
+      {lines === 0 && <span className="small muted num">{`${String(o.itemCount)} món`}</span>}
     </span>
   );
 }
@@ -236,12 +242,16 @@ function Thumbs({ o }: { o: OrderListItem }) {
 function Collect({ o }: { o: OrderListItem }) {
   const paid = o.grandTotal - o.codAmount;
   return (
-    <span className="o-cus">
+    <span className="o-cus o-collect">
       <Money amount={o.codAmount > 0 || paid <= 0 ? o.codAmount : o.grandTotal} />
       <span className="xs muted">{paid > 0 ? `Đã cọc ${formatDong(paid)}` : "COD"}</span>
     </span>
   );
 }
+
+// Mỗi nhãn con chỉ hiện một lần (dữ liệu lặp nhãn làm hai nút "Nháp" cùng lúc và trùng key).
+const uniqueLabels = (l: readonly OrderLabel[] | undefined): readonly OrderLabel[] | undefined =>
+  l === undefined ? undefined : [...new Set(l)];
 
 const formatDong = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/gu, ".")} đ`;
 
@@ -274,9 +284,6 @@ export function OrderList() {
   const [report, setReport] = useState<BulkReport | null>(null);
   const today = useVnToday();
 
-  const groupLabels: readonly OrderLabel[] =
-    group === "all" ? [] : (ORDER_GROUPS.find((g) => g.key === group)?.labels ?? []);
-  const labels: readonly OrderLabel[] = sub === "" ? groupLabels : [sub];
   const base: CountQuery = {
     ...rangeQuery(range, today),
     ...(q === "" ? {} : { q }),
@@ -284,10 +291,22 @@ export function OrderList() {
     ...(careBy === "" ? {} : { careBy }),
     ...(dup ? { duplicateSuspect: true } : {}),
   };
+  const counts = useQuery({
+    queryKey: queryKey(ORDER_TOPIC, "counts", base),
+    meta: { realtimeManual: true },
+    refetchInterval: REFRESH_MS,
+    placeholderData: keepPreviousData,
+    queryFn: () => unwrap(countOrders({ query: base })),
+  });
+  // Nhãn con của nhóm lấy từ câu đếm của máy chủ (Task 635); chưa có số đếm thì chưa gọi danh sách nhóm đó.
+  const groupLabels: readonly OrderLabel[] | undefined =
+    group === "all" ? [] : uniqueLabels(findGroup(counts.data, group)?.labels);
+  const labels: readonly OrderLabel[] = sub === "" ? (groupLabels ?? []) : [sub];
   const query: Query = { ...base, ...(labels.length === 0 ? {} : { label: [...labels] }), limit: PAGE };
   const key = queryKey(ORDER_TOPIC, "list", query);
   const list = useInfiniteQuery({
     queryKey: key,
+    enabled: groupLabels !== undefined,
     meta: { realtimeManual: true },
     refetchInterval: REFRESH_MS,
     // "" là trang đầu (chưa có con trỏ).
@@ -296,26 +315,10 @@ export function OrderList() {
     queryFn: ({ pageParam }) =>
       unwrap(listOrders({ query: { ...query, ...(pageParam === "" ? {} : { cursor: pageParam }) } })),
   });
-  const counts = useQuery({
-    queryKey: queryKey(ORDER_TOPIC, "counts", base),
-    meta: { realtimeManual: true },
-    refetchInterval: REFRESH_MS,
-    queryFn: () => unwrap(countOrders({ query: base })),
-  });
   const flash = useRowRefresh(key, labels);
   const rows = list.data?.pages.flatMap((p) => p.items);
 
-  const byGroup = counts.data === undefined ? undefined : groupCounts(counts.data);
-  const attn = counts.data === undefined ? undefined : attentionByGroup(counts.data);
   const countOf = (l: OrderLabel) => counts.data?.labels.find((x) => x.label === l)?.count;
-
-  const dups = useQuery({
-    queryKey: queryKey(ORDER_TOPIC, "duplicates", "count"),
-    queryFn: () => unwrap(listOrderDuplicates({ query: { limit: 100 } })),
-  });
-  const dupCount = dups.data === undefined ? 0 : dups.data.items.length;
-  const dupText =
-    dupCount === 0 ? "Đơn trùng" : `Đơn trùng (${dups.data?.nextCursor === undefined ? String(dupCount) : "100+"})`;
 
   const canStaff = perms.can("identity.users.manage");
   const staff = useQuery({
@@ -384,317 +387,381 @@ export function OrderList() {
     setSub("");
     resetSelection();
   };
-  const groupText = group === "all" ? "Tất cả" : (ORDER_GROUPS.find((g) => g.key === group)?.text ?? "");
+  const groupText = group === "all" ? "Tất cả" : GROUP_TEXT[group];
   const labelName = sub === "" ? groupText : LABEL_TEXT[sub];
 
+  // Dòng nguồn dưới mã đơn (ux-0312 don-b.html: "Facebook · Live"): tên nguồn đơn · kênh.
+  const sourceLine = (o: OrderListItem) =>
+    [sources.nameOf(o.trafficSourceId), o.channel === "manual" ? "Nhập tay" : (o.channel ?? "")]
+      .filter((x) => x !== "")
+      .join(" · ");
   const columns: DataColumn<OrderListItem>[] = [
     {
       key: "code",
       header: "Đơn",
+      phone: "title",
       cell: (o) => (
         <span className="o-code">
-          <button
-            type="button"
-            className="ui-btn ui-btn-text ui-btn-sm bold num"
-            onClick={() => {
-              setPeek(o.id);
-            }}
-          >
-            {o.code}
-          </button>
-          {o.duplicateSuspect && <StatusChip tone="danger">Nghi trùng</StatusChip>}
+          <span className="o-code-top">
+            <button
+              type="button"
+              className="ui-btn ui-btn-text ui-btn-sm num o-code-btn"
+              onClick={() => {
+                setPeek(o.id);
+              }}
+            >
+              {o.code}
+            </button>
+            {o.duplicateSuspect && <StatusChip tone="danger">Nghi trùng</StatusChip>}
+          </span>
+          {sourceLine(o) !== "" && <span className="small muted o-src">{sourceLine(o)}</span>}
         </span>
       ),
     },
     {
       key: "customer",
       header: "Khách",
+      phone: "meta",
       cell: (o) => (
         <span className="o-cus">
-          <span className="ellip">{o.customerName}</span>
+          <span className="o-name">
+            <span className="ellip" title={o.customerName}>
+              {o.customerName}
+            </span>
+            {o.customerOftenReturns === true && <StatusChip tone="attention">Hay hoàn</StatusChip>}
+          </span>
           <CustomerSub o={o} />
+          <CardSub o={o} today={today} />
         </span>
       ),
     },
-    { key: "items", header: "Món", cell: (o) => <Thumbs o={o} /> },
+    { key: "items", header: "Món", phone: "hide", cell: (o) => <Thumbs o={o} /> },
     {
       key: "status",
       header: "Trạng thái",
+      phone: "badge",
       cell: (o) => {
         const c = rowChip(o);
         return <StatusChip tone={c.tone}>{c.text}</StatusChip>;
       },
     },
-    { key: "collect", header: "Thu khách", cell: (o) => <Collect o={o} />, align: "right" },
+    { key: "collect", header: "Thu khách", phone: "value", cell: (o) => <Collect o={o} />, align: "right" },
     {
       key: "care",
       header: "Phụ trách",
-      cell: (o) => (o.careBy === undefined ? <span className="muted">Chưa giao ai</span> : o.careBy.name),
+      phone: "hide",
+      // Tên dài cắt "…" (bộ kiểm check-ui báo bảng rộng 2.450px khi tên người phụ trách 120 ký tự).
+      cell: (o) =>
+        o.careBy === undefined ? (
+          <span className="muted">Chưa giao ai</span>
+        ) : (
+          <span className="ellip o-care" title={o.careBy.name}>
+            {o.careBy.name}
+          </span>
+        ),
     },
-    { key: "at", header: "Lúc", cell: (o) => <span className="num nowrap">{listTime(o.createdAt, today)}</span> },
+    {
+      key: "at",
+      header: "Lúc",
+      phone: "hide",
+      cell: (o) => <span className="num nowrap">{listTime(o.createdAt, today)}</span>,
+    },
   ];
 
   const chips = [
     ...(source === "" ? [] : [{ key: "source", label: `Nguồn: ${sources.nameOf(source)}` }]),
     ...(careBy === "" ? [] : [{ key: "care", label: `Phụ trách: ${careName(careBy, perms.userId, staff.data)}` }]),
-    ...(range === "7d" ? [] : [{ key: "range", label: RANGE_TEXT[range] }]),
     ...(dup ? [{ key: "dup", label: "Nghi trùng" }] : []),
   ];
   const clearChip = (k: string) => {
     if (k === "source") setSource("");
     if (k === "care") setCareBy("");
-    if (k === "range") setRange("7d");
     if (k === "dup") setDup(false);
   };
   const noConfirm = perms.can("order.confirm") ? undefined : "Cần quyền xác nhận đơn";
   const noAssign = perms.can("order.update") ? undefined : "Cần quyền sửa đơn";
 
-  return (
-    <div>
-      <PageHeader
-        title="Đơn hàng"
-        actions={
-          <>
-            <Button to="/don/trung">{dupText}</Button>
-            {perms.can("order.create") && (
-              <Button variant="primary" to="/don/moi">
-                Lên đơn
-              </Button>
-            )}
-          </>
-        }
-      />
-      <p className="sub">
-        Tự cập nhật khi có đơn đổi
-        {list.dataUpdatedAt > 0 && ` · lần cuối ${new Date(list.dataUpdatedAt).toLocaleTimeString("vi-VN")}`}
-      </p>
+  const updated =
+    list.dataUpdatedAt > 0
+      ? `Cập nhật ${new Date(list.dataUpdatedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · tự làm mới mỗi 20 giây`
+      : undefined;
+  const groupCount = group === "all" ? undefined : findGroup(counts.data, group)?.count;
 
-      <Tabs
-        label="Nhóm đơn"
-        value={group}
-        onChange={(k) => {
-          pickGroup(k === "all" ? "all" : (ORDER_GROUPS.find((g) => g.key === k)?.key ?? "confirm"));
-        }}
-        tabs={[
-          ...ORDER_GROUPS.map((g) => ({
-            key: g.key,
-            label: g.text,
-            ...(byGroup === undefined ? {} : { count: byGroup[g.key] }),
-          })),
-          { key: "all", label: "Tất cả", ...(counts.data === undefined ? {} : { count: counts.data.total }) },
-        ]}
-      />
-      {group !== "all" && (
-        <div className="o-sub" role="group" aria-label={`Nhãn trong nhóm ${groupText}`}>
-          {groupLabels.map((l) => {
-            const n = countOf(l);
-            const red = isAttention(l) && (n ?? 0) > 0;
-            return (
-              <Button
-                key={l}
-                size="sm"
-                variant={sub === l ? "primary" : "secondary"}
-                aria-pressed={sub === l}
+  return (
+    <div className="o-list o-fb">
+      <Stack gap="lg">
+        <PageHeader
+          title="Đơn hàng"
+          {...(updated === undefined ? {} : { meta: <span className="num">{updated}</span> })}
+          actions={
+            <>
+              {perms.can("order.create") && (
+                <Button variant="primary" to="/don/moi">
+                  Lên đơn
+                </Button>
+              )}
+            </>
+          }
+        />
+        <Stack gap="md">
+          <Tabs
+            label="Nhóm đơn"
+            value={group}
+            onChange={(k) => {
+              pickGroup(GROUP_KEYS.find((g) => g === k) ?? "all");
+            }}
+            tabs={[
+              ...GROUP_KEYS.map((g) => {
+                const n = findGroup(counts.data, g)?.count;
+                return { key: g, label: GROUP_TEXT[g], ...(n === undefined ? {} : { count: n }) };
+              }),
+              { key: "all", label: "Tất cả", ...(counts.data === undefined ? {} : { count: counts.data.total }) },
+            ]}
+          />
+          <FilterBar
+            search={{
+              label: "Tìm đơn",
+              placeholder: "Mã đơn (DH…), SĐT hoặc 4 số cuối, tên khách",
+              onSearch: (v) => {
+                setQ(v.trim());
+                resetSelection();
+              },
+            }}
+            filterCount={chips.length}
+            filtersOpen={filtersOpen}
+            onToggleFilters={() => {
+              setFiltersOpen((v) => !v);
+            }}
+            chips={chips}
+            onRemoveChip={clearChip}
+            onClearAll={() => {
+              setSource("");
+              setCareBy("");
+              setRange("7d");
+              setDup(false);
+            }}
+            extra={
+              <div className="o-range">
+                <Select
+                  label="Kỳ"
+                  value={range}
+                  onChange={(v) => {
+                    const r = RANGES.find((x) => x === v);
+                    if (r !== undefined) setRange(r);
+                  }}
+                  options={RANGES.map((r) => ({ value: r, label: RANGE_TEXT[r] }))}
+                />
+              </div>
+            }
+            panel={
+              <div className="o-filters">
+                <Select
+                  label="Nguồn đơn"
+                  value={source}
+                  onChange={setSource}
+                  options={[
+                    { value: "", label: "Mọi nguồn" },
+                    ...sources.items.map((s) => ({ value: s.id, label: s.name })),
+                  ]}
+                />
+                <Select
+                  label="Người phụ trách"
+                  value={careBy}
+                  onChange={setCareBy}
+                  options={[{ value: "", label: "Mọi người" }, ...staffOptions(staff.data, perms.userId, "Của tôi")]}
+                />
+                <Checkbox label="Nghi trùng" checked={dup} onChange={setDup} />
+              </div>
+            }
+          />
+          {/* H1 (chủ shop duyệt 03/12): hàng lọc nhanh theo nhãn của nhóm đang chọn, một chạm là lọc; nhãn lấy từ câu đếm. */}
+          {group !== "all" && (
+            <div className="o-quick" role="group" aria-label={`Nhãn trong nhóm ${groupText}`}>
+              <button
+                type="button"
+                className="o-qchip"
+                aria-pressed={sub === ""}
                 onClick={() => {
-                  setSub(sub === l ? "" : l);
+                  setSub("");
                   resetSelection();
                 }}
               >
-                {LABEL_TEXT[l]}
-                {n !== undefined && (
+                Tất cả
+                {groupCount !== undefined && (
                   <>
                     {" "}
-                    <Count n={n} alert={red} />
+                    <Count n={groupCount} />
                   </>
                 )}
-                {red && <span className="sr-only"> cần xử lý</span>}
-              </Button>
-            );
-          })}
-          {attn !== undefined && attn[group] > 0 && <span className="xs muted">Nhãn có số đỏ là việc cần xử lý.</span>}
-        </div>
-      )}
-
-      <FilterBar
-        search={{
-          label: "Tìm đơn",
-          placeholder: "Mã đơn (DH…), SĐT hoặc 4 số cuối, tên khách",
-          onSearch: (v) => {
-            setQ(v.trim());
-            resetSelection();
-          },
-        }}
-        filterCount={chips.length}
-        filtersOpen={filtersOpen}
-        onToggleFilters={() => {
-          setFiltersOpen((v) => !v);
-        }}
-        chips={chips}
-        onRemoveChip={clearChip}
-        onClearAll={() => {
-          setSource("");
-          setCareBy("");
-          setRange("7d");
-          setDup(false);
-        }}
-        panel={
-          <div className="o-filters">
-            <Select
-              label="Nguồn đơn"
-              value={source}
-              onChange={setSource}
-              options={[
-                { value: "", label: "Mọi nguồn" },
-                ...sources.items.map((s) => ({ value: s.id, label: s.name })),
-              ]}
-            />
-            <Select
-              label="Người phụ trách"
-              value={careBy}
-              onChange={setCareBy}
-              options={[{ value: "", label: "Mọi người" }, ...staffOptions(staff.data, perms.userId, "Của tôi")]}
-            />
-            <Select
-              label="Ngày tạo"
-              value={range}
-              onChange={(v) => {
-                const r = RANGES.find((x) => x === v);
-                if (r !== undefined) setRange(r);
-              }}
-              options={RANGES.map((r) => ({ value: r, label: RANGE_TEXT[r] }))}
-            />
-            <Checkbox label="Nghi trùng" checked={dup} onChange={setDup} />
-          </div>
-        }
-      />
-
-      <BulkBar
-        count={selected.size}
-        noun="đơn"
-        busy={busy || printLabels.pending}
-        onClear={resetSelection}
-        actions={[
-          {
-            label: `Xác nhận ${String(selected.size)} đơn`,
-            disabledReason: noConfirm,
-            onClick: () => void runBulk("confirm"),
-          },
-          {
-            label: "Giao cho…",
-            disabledReason: noAssign,
-            onClick: () => {
-              setAssigning(true);
-            },
-          },
-          {
-            label: "In nhãn",
-            disabledReason: noPrint,
-            onClick: () => void runPrintLabels(),
-          },
-          {
-            label: "In phiếu nhặt",
-            disabledReason: noPrint,
-            onClick: () => {
-              window.open(pickingListPath(shipmentIds, ""), "_blank", "noopener");
-            },
-          },
-        ]}
-      />
-      {printLabels.error !== null && <Notice tone="warn">{errorMessage(printLabels.error)}</Notice>}
-      {printed !== null && (
-        <LabelBatchDialog
-          created={printed.created}
-          rows={printed.rows}
-          canReadAccounts={perms.can("fulfillment.carrier_accounts.read")}
-          onClose={() => {
-            setPrinted(null);
-            printLabels.reset();
-          }}
-        />
-      )}
-      {report !== null && (
-        <Notice tone={report.failed.length === 0 ? "ok" : "warn"}>
-          {report.done > 0 && `${report.verb} ${String(report.done)} đơn. `}
-          {report.failed.length > 0 && (
-            <>
-              {`${String(report.failed.length)} đơn chưa làm được:`}
-              <ul>
-                {report.failed.map((f) => (
-                  <li key={f.code}>{`${f.code}: ${f.reason}`}</li>
-                ))}
-              </ul>
-            </>
+              </button>
+              {(groupLabels ?? []).map((l) => {
+                const n = countOf(l);
+                const red = isAttention(l) && (n ?? 0) > 0;
+                return (
+                  <button
+                    key={l}
+                    type="button"
+                    className="o-qchip"
+                    aria-pressed={sub === l}
+                    onClick={() => {
+                      setSub(sub === l ? "" : l);
+                      resetSelection();
+                    }}
+                  >
+                    {LABEL_TEXT[l]}
+                    {n !== undefined && (
+                      <>
+                        {" "}
+                        <Count n={n} alert={red} />
+                      </>
+                    )}
+                    {red && <span className="sr-only"> cần xử lý</span>}
+                  </button>
+                );
+              })}
+            </div>
           )}
-        </Notice>
-      )}
+          <BulkBar
+            count={selected.size}
+            noun="đơn"
+            busy={busy || printLabels.pending}
+            onClear={resetSelection}
+            actions={[
+              {
+                label: `Xác nhận ${String(selected.size)} đơn`,
+                disabledReason: noConfirm,
+                onClick: () => void runBulk("confirm"),
+              },
+              {
+                label: "Giao cho…",
+                disabledReason: noAssign,
+                onClick: () => {
+                  setAssigning(true);
+                },
+              },
+              {
+                label: "In nhãn",
+                disabledReason: noPrint,
+                onClick: () => void runPrintLabels(),
+              },
+              {
+                label: "In phiếu nhặt",
+                disabledReason: noPrint,
+                onClick: () => {
+                  window.open(pickingListPath(shipmentIds, ""), "_blank", "noopener");
+                },
+              },
+            ]}
+          />
+          {printLabels.error !== null && <Notice tone="warn">{errorMessage(printLabels.error)}</Notice>}
+          {printed !== null && (
+            <LabelBatchDialog
+              created={printed.created}
+              rows={printed.rows}
+              canReadAccounts={perms.can("fulfillment.carrier_accounts.read")}
+              onClose={() => {
+                setPrinted(null);
+                printLabels.reset();
+              }}
+            />
+          )}
+          {report !== null && (
+            <Notice tone={report.failed.length === 0 ? "ok" : "warn"}>
+              {report.done > 0 && `${report.verb} ${String(report.done)} đơn. `}
+              {report.failed.length > 0 && (
+                <>
+                  {`${String(report.failed.length)} đơn chưa làm được:`}
+                  <ul>
+                    {report.failed.map((f) => (
+                      <li key={f.code}>{`${f.code}: ${f.reason}`}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </Notice>
+          )}
 
-      <DataTable<OrderListItem>
-        caption="Danh sách đơn"
-        columns={columns}
-        rows={rows}
-        rowKey={(o) => o.id}
-        loading={list.isPending}
-        loadingLabel="Đang tải đơn"
-        refreshing={busy}
-        error={list.isError ? list.error : undefined}
-        onRetry={() => void list.refetch()}
-        selection={{ selected, onChange: setSelected, rowLabel: (o) => `Chọn đơn ${o.code}` }}
-        rowClass={(o) => (flash.has(o.id) ? "ui-dt-flash" : undefined)}
-        rowActions={(o) => [
-          {
-            label: "Xem nhanh",
-            onSelect: () => {
-              setPeek(o.id);
-            },
-          },
-          {
-            label: "Mở trang đầy đủ",
-            onSelect: () => {
-              openFull(o.id);
-            },
-          },
-        ]}
-        actionsLabel={(o) => `Thao tác ${o.code}`}
-        empty={
-          q === ""
-            ? {
-                title:
-                  sub === "" && group === "all" ? "Không có đơn nào" : `Không có đơn ${groupOrLabel(sub, groupText)}`,
-                text:
-                  (sub === "" ? undefined : EMPTY_HINT[sub]) ??
-                  `Chưa có đơn nào trong ${RANGE_TEXT[range].toLowerCase()}.`,
-              }
-            : {
-                title: "Không tìm thấy đơn nào",
-                text:
-                  range === "all"
-                    ? `Không có đơn khớp "${q}".`
-                    : `Không có đơn khớp "${q}" trong ${RANGE_TEXT[range].toLowerCase()}.`,
-                ...(range === "all"
-                  ? {}
+          {/* D3: bấm bất kỳ chỗ nào trên dòng (trừ ô tích, nút, liên kết) mở khung xem nhanh; DataTable chưa có onRowClick
+          (xem "Việc phát hiện thêm" của Task 638), nên bắt ở khung bọc rồi bấm hộ nút mã đơn của dòng đó. */}
+          <div
+            onClick={(e) => {
+              const t = e.target;
+              if (!(t instanceof Element) || t.closest("input, button, a, label, [role='menu']") !== null) return;
+              t.closest("tbody tr")?.querySelector<HTMLButtonElement>(".o-code button")?.click();
+            }}
+          >
+            <DataTable<OrderListItem>
+              caption="Danh sách đơn"
+              columns={columns}
+              rows={rows}
+              rowKey={(o) => o.id}
+              loading={list.isPending}
+              loadingLabel="Đang tải đơn"
+              refreshing={busy}
+              error={list.isError ? list.error : groupLabels === undefined && counts.isError ? counts.error : undefined}
+              onRetry={() => void (list.isError ? list.refetch() : counts.refetch())}
+              selection={{ selected, onChange: setSelected, rowLabel: (o) => `Chọn đơn ${o.code}` }}
+              rowClass={(o) => (flash.has(o.id) ? "ui-dt-flash" : undefined)}
+              rowActions={(o) => [
+                {
+                  label: "Xem nhanh",
+                  onSelect: () => {
+                    setPeek(o.id);
+                  },
+                },
+                {
+                  label: "Mở trang đầy đủ",
+                  onSelect: () => {
+                    openFull(o.id);
+                  },
+                },
+              ]}
+              actionsLabel={(o) => `Thao tác ${o.code}`}
+              empty={
+                q === ""
+                  ? {
+                      title:
+                        sub === "" && group === "all"
+                          ? "Không có đơn nào"
+                          : `Không có đơn ${groupOrLabel(sub, groupText)}`,
+                      text:
+                        (sub === "" ? undefined : EMPTY_HINT[sub]) ??
+                        `Chưa có đơn nào trong ${RANGE_TEXT[range].toLowerCase()}.`,
+                    }
                   : {
-                      action: {
-                        label: "Tìm trong mọi ngày",
-                        onClick: () => {
-                          setRange("all");
-                        },
-                      },
-                    }),
+                      title: "Không tìm thấy đơn nào",
+                      text:
+                        range === "all"
+                          ? `Không có đơn khớp "${q}".`
+                          : `Không có đơn khớp "${q}" trong ${RANGE_TEXT[range].toLowerCase()}.`,
+                      ...(range === "all"
+                        ? {}
+                        : {
+                            action: {
+                              label: "Tìm trong mọi ngày",
+                              onClick: () => {
+                                setRange("all");
+                              },
+                            },
+                          }),
+                    }
               }
-        }
-        more={
-          rows !== undefined && rows.length > 0
-            ? {
-                shown: rows.length,
-                hasMore: list.hasNextPage,
-                noun: `đơn mới nhất của "${labelName}"`,
-                step: PAGE,
-                loading: list.isFetchingNextPage,
-                onMore: () => void list.fetchNextPage(),
+              more={
+                rows !== undefined && rows.length > 0
+                  ? {
+                      shown: rows.length,
+                      hasMore: list.hasNextPage,
+                      noun: `đơn mới nhất của "${labelName}"`,
+                      step: PAGE,
+                      loading: list.isFetchingNextPage,
+                      onMore: () => void list.fetchNextPage(),
+                    }
+                  : undefined
               }
-            : undefined
-        }
-      />
+            />
+          </div>
+        </Stack>
+      </Stack>
 
       <Drawer
         open={peek !== null}

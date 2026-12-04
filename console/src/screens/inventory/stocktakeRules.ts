@@ -2,6 +2,7 @@
 // (Task 35): trên kệ theo sổ = Tồn − Đang giao lúc ghi số đếm; chênh = đếm − trên kệ; có thể bán sau = có thể bán +
 // chênh. Màn chỉ phân loại và viết câu.
 import type { Grant, StocktakeLine, VariantSearchHit } from "../../api";
+import { foldVN } from "../../ui";
 
 /** Số đếm lớn nhất API nhận (RecordStocktakeCountRequest.counted). */
 export const MAX_COUNT = 1_000_000;
@@ -47,9 +48,9 @@ export function lineKind(l: StocktakeLine): LineKind {
 }
 
 export interface Preview {
-  /** Dòng hiện riêng: lệch sổ, hoặc khớp nhưng có hàng đang giao (KH05: ghi rõ "Tồn 10, đang giao 3"). */
+  /** Mã lệch sổ (chênh khác 0), xếp theo mức nghiêm trọng: thiếu so với phần giữ, thiếu, thừa (S12). */
   rows: StocktakeLine[];
-  /** Mã khớp sổ không có hàng đang giao: gộp một dòng "N mã khớp sổ". */
+  /** Mã khớp sổ (chênh 0): gom một dòng gập "N mã khớp sổ · Không chỉnh" (S12). */
   matched: StocktakeLine[];
   /** Mã sẽ được chỉnh Tồn (chênh khác 0). */
   changed: StocktakeLine[];
@@ -57,13 +58,55 @@ export interface Preview {
   shortHeld: StocktakeLine[];
 }
 
+const SEVERITY: Record<LineKind, number> = { short_held: 0, under: 1, over: 2, match: 3 };
+
+/** Xếp theo mức nghiêm trọng; trong cùng mức giữ thứ tự máy chủ trả (Array.sort ổn định). */
+export function bySeverity(lines: readonly StocktakeLine[]): StocktakeLine[] {
+  return [...lines].sort((a, b) => SEVERITY[lineKind(a)] - SEVERITY[lineKind(b)]);
+}
+
 export function preview(lines: readonly StocktakeLine[]): Preview {
+  const changed = lines.filter((l) => l.delta !== 0);
   return {
-    rows: lines.filter((l) => l.delta !== 0 || l.inTransit > 0),
-    matched: lines.filter((l) => l.delta === 0 && l.inTransit <= 0),
-    changed: lines.filter((l) => l.delta !== 0),
+    rows: bySeverity(changed),
+    matched: lines.filter((l) => l.delta === 0),
+    changed,
     shortHeld: lines.filter((l) => lineKind(l) === "short_held"),
   };
+}
+
+export interface DiffTotals {
+  matched: number;
+  over: { codes: number; units: number };
+  under: { codes: number; units: number };
+  shortHeld: number;
+}
+
+/** Bốn ô tóm tắt của màn Chênh lệch. "Thiếu" gồm cả mã thiếu so với phần giữ (ô thứ tư là phần con của ô Thiếu). */
+export function totals(lines: readonly StocktakeLine[]): DiffTotals {
+  const t: DiffTotals = { matched: 0, over: { codes: 0, units: 0 }, under: { codes: 0, units: 0 }, shortHeld: 0 };
+  for (const l of lines) {
+    if (l.delta === 0) t.matched++;
+    else if (l.delta > 0) {
+      t.over.codes++;
+      t.over.units += l.delta;
+    } else {
+      t.under.codes++;
+      t.under.units += -l.delta;
+    }
+    if (lineKind(l) === "short_held") t.shortHeld++;
+  }
+  return t;
+}
+
+/** Lọc danh sách đã đếm trên máy (S11): theo SKU, tên mẫu, màu, size; bỏ dấu, không phân biệt hoa thường. */
+export function matchesQuery(q: string, fields: readonly (string | undefined)[]): boolean {
+  const words = foldVN(q.trim())
+    .split(/\s+/)
+    .filter((w) => w !== "");
+  if (words.length === 0) return true;
+  const hay = foldVN(fields.join(" "));
+  return words.every((w) => hay.includes(w));
 }
 
 const MAX_LISTED = 5;

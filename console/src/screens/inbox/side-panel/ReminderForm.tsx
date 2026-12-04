@@ -1,6 +1,6 @@
 // Nhắc việc trên hội thoại (Task 176; mockup khung-ben-phai.html trạng thái A "nhac-viec"; Task 169): nhắc của chính
 // người xem (listMyReminders, máy chủ không có danh sách theo hội thoại) lọc theo hội thoại này; "Xong" →
-// completeReminder; "Nhắc tôi lúc…" mở ô giờ (giờ máy, đổi sang UTC) và việc cần làm → createReminder. Giờ trống hay đã
+// completeReminder; "+ Nhắc" mở ô giờ (giờ máy, đổi sang UTC) và việc cần làm → createReminder. Giờ trống hay đã
 // qua báo tại ô, không gửi (máy chủ còn kiểm tối đa 90 ngày). Ghi cần conversation.reply trên Page.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -63,14 +63,26 @@ export function ReminderForm({ conversationId, canEdit }: ReminderFormProps) {
 
   return (
     <section className="sec" aria-label="Nhắc việc">
-      <h3>Nhắc việc</h3>
+      <div className="sec-h">
+        <h3>Nhắc việc</h3>
+        {canEdit && !open && (
+          <Button
+            variant="text"
+            onClick={() => {
+              setOpen(true);
+            }}
+          >
+            + Nhắc
+          </Button>
+        )}
+      </div>
       {list.isError && (
         <p className="err-text" role="alert">
           {errorMessage(list.error)}
         </p>
       )}
       {mine.map((r) => (
-        <div key={r.id} className="row-between">
+        <div key={r.id} className="sec-h">
           <p className="small">
             {r.note === undefined || r.note === "" ? "Nhắc việc" : r.note} · <b>{shortTime(r.remindAt)}</b>
             {r.status === "fired" && " · đã tới giờ"}
@@ -89,22 +101,11 @@ export function ReminderForm({ conversationId, canEdit }: ReminderFormProps) {
           )}
         </div>
       ))}
-      {list.isSuccess && mine.length === 0 && !open && <p className="small muted">Chưa có nhắc việc nào của bạn.</p>}
+      {list.isSuccess && mine.length === 0 && !open && <p className="small muted">Chưa có nhắc việc.</p>}
       {done.message !== null && (
         <p className="err-text" role="alert">
           {done.message}
         </p>
-      )}
-      {canEdit && !open && (
-        <div className="row">
-          <Button
-            onClick={() => {
-              setOpen(true);
-            }}
-          >
-            Nhắc tôi lúc…
-          </Button>
-        </div>
       )}
       {canEdit && open && (
         <div className="mini-f">
@@ -121,6 +122,7 @@ export function ReminderForm({ conversationId, canEdit }: ReminderFormProps) {
             <span>Việc cần làm</span>
             <input
               className="input"
+              placeholder="VD: Gọi lại báo hàng về"
               maxLength={MAX_NOTE}
               value={note}
               onChange={(e) => {

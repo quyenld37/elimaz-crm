@@ -14,18 +14,28 @@
   border: 1px solid var(--ink);
   border-radius: var(--r);
   background: var(--paper);
-  font: 600 14px/1 var(--font-body);
+  font: 500 14px/1 var(--font-body);
   color: var(--ink);
   white-space: nowrap;
   cursor: pointer;
   text-decoration: none;
+  /* nhãn dài (tên 120 ký tự không dấu cách) cắt "…" thay vì đẩy nút ra khỏi màn */
+  max-width: 100%;
+  min-width: 0;
+}
+.ui-btn-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ui-btn-primary {
   background: var(--ink);
   color: var(--paper);
+  font-weight: 600;
 }
 .ui-btn-secondary {
-  border-color: var(--rule);
+  border-color: var(--edge);
 }
 .ui-btn-danger {
   background: var(--buy);
@@ -57,9 +67,8 @@
 }
 .ui-btn:disabled,
 .ui-btn[disabled] {
-  background: var(--surface);
-  border-color: var(--rule);
-  color: var(--muted);
+  /* Nút bị khóa giữ đúng kiểu (nút chính vẫn là nút chính), chỉ mờ đi; không biến mọi nút thành ô be giống nhau. */
+  opacity: 0.45;
   cursor: not-allowed;
 }
 .ui-btn-loading:disabled {
@@ -160,31 +169,63 @@
 .ui-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  border: 1px solid var(--rule);
+  gap: 6px;
+  min-height: 24px;
+  border: 1px solid transparent;
   border-radius: 999px;
-  padding: 0 9px;
-  font: 600 12px/1.8 var(--font-body);
+  padding: 0 10px;
+  font: 500 12px/1.4 var(--font-body);
   white-space: nowrap;
+  /* Bản B (chủ shop chọn 03/12): chip bình thường không nền, viền mảnh; chỉ vàng/đỏ/xanh có nền. */
+  background: transparent;
+  border-color: var(--rule);
   color: var(--ink);
 }
+/* Chip trạng thái, sáu tông (apps/crm/DESIGN.md, ux-0312): nền nhạt theo tông, chấm màu đầu chip; bình thường thì nhạt,
+   chỉ "gấp" mới đỏ. Không chip nền đen đặc. */
+.ui-chip-new::before,
+.ui-chip-current::before,
+.ui-chip-attention::before,
+.ui-chip-success::before,
+.ui-chip-danger::before,
+.ui-chip-off::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.7;
+  flex: none;
+}
+.ui-chip-new {
+  background: var(--paper);
+  border-color: var(--edge);
+}
 .ui-chip-current {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
+  background: transparent;
+}
+.ui-chip-attention {
+  border-color: transparent;
+  background: var(--warn-soft);
+  color: var(--warn-text);
+}
+.ui-chip-attention::before {
+  background: var(--warn);
+  opacity: 1;
 }
 .ui-chip-success {
-  border-color: var(--success);
+  border-color: transparent;
+  background: var(--success-soft);
   color: var(--success);
 }
 .ui-chip-danger {
-  border-color: var(--buy);
-  color: var(--buy);
+  border-color: transparent;
+  background: var(--danger-soft);
+  color: var(--danger-text);
 }
 .ui-chip-off {
-  background: var(--surface);
-  border-color: var(--surface);
-  color: var(--label);
+  background: transparent;
+  color: var(--muted);
 }
 /* Ô tóm tắt (Task 597, mockup ux-2911 mục 6). */
 .ui-stats {
@@ -217,15 +258,24 @@
   color: var(--label);
 }
 .ui-stat-v {
-  font: 800 26px/1.1 var(--font-display);
+  font: 700 26px/1.1 var(--font-display);
   color: var(--title);
 }
+.ui-stat-attention {
+  background: var(--warn-soft);
+  border-color: transparent;
+}
+.ui-stat-attention .ui-stat-l,
+.ui-stat-attention .ui-stat-v {
+  color: var(--warn-text);
+}
 .ui-stat-alert {
-  border-color: var(--buy);
+  background: var(--danger-soft);
+  border-color: transparent;
 }
 .ui-stat-alert .ui-stat-l,
 .ui-stat-alert .ui-stat-v {
-  color: var(--buy);
+  color: var(--danger-text);
 }
 .ui-count {
   display: inline-flex;
@@ -235,8 +285,9 @@
   height: 20px;
   border-radius: 999px;
   padding: 0 6px;
-  font: 700 11px/1 var(--font-body);
-  background: var(--surface);
+  font: 600 11px/1 var(--font-body);
+  /* Bản B: số đếm thường không nền; chỉ số gấp (ui-count-red) có nền đỏ. */
+  background: transparent;
   color: var(--label);
 }
 .ui-count-red {
@@ -250,9 +301,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font: 700 12px/1 var(--font-display);
-  color: var(--paper);
-  background: var(--band);
+  font: 600 12px/1 var(--font-display);
+  color: var(--label);
+  background: var(--surface-strong);
   flex: none;
 }
 .ui-thumb {
@@ -275,18 +326,20 @@
   opacity: 0;
 }
 .ui-thumb-broken {
-  background: var(--soft);
-  border: 1px dashed var(--buy);
+  /* Mất ảnh không phải việc gấp (bản B): ô trung tính. */
+  background: var(--surface-strong);
+  border: 1px dashed var(--edge);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 10px;
-  color: var(--buy);
+  color: var(--muted);
   text-align: center;
 }
 .ui-money {
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: 600;
+  white-space: nowrap;
 }
 .ui-money s {
   color: var(--muted);
@@ -316,7 +369,41 @@
   background: var(--ink);
 }
 .ui-progress-red i {
+  /* Sắp hết / dùng gần hết là cần chú ý, không phải gấp (bản B). */
+  background: var(--warn);
+}
+/* Thanh nhận/hoàn (RateBar, Task 646): phần đậm là nhận, phần đỏ là hoàn; chữ dưới thanh. */
+.ui-rate {
+  display: inline-grid;
+  gap: 4px;
+  min-width: 0;
+}
+.ui-rate-bar {
+  display: flex;
+  height: 6px;
+  min-width: 120px;
+  border-radius: 3px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.ui-rate-bar i {
+  display: block;
+  height: 100%;
+}
+.ui-rate-ok {
+  background: var(--ink);
+}
+.ui-rate-ret {
   background: var(--buy);
+}
+.ui-rate-text {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ui-rate-hi .ui-rate-text {
+  color: var(--buy);
+  font-weight: 600;
 }
 .ui-info {
   display: grid;
@@ -341,18 +428,28 @@
 
 /* Thông báo */
 .ui-notice {
+  border: 1px solid var(--rule);
   border-radius: var(--r-box);
   padding: 10px 12px;
   font-size: 13px;
   display: grid;
-  grid-template-columns: 20px 1fr auto;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
   gap: 8px;
   align-items: start;
+  overflow-wrap: anywhere;
 }
 .ui-notice-acts {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   align-items: center;
+  overflow-wrap: normal;
+}
+@media (max-width: 759px) {
+  /* Điện thoại: nút của thông báo xuống dưới chữ, thẳng hàng với chữ */
+  .ui-notice-acts {
+    grid-column: 2;
+  }
 }
 .ui-notice-ic {
   width: 20px;
@@ -361,7 +458,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font: 800 12px/1 var(--font-body);
+  font: 700 12px/1 var(--font-body);
   color: var(--paper);
 }
 .ui-notice-info {
@@ -371,20 +468,21 @@
   background: var(--label);
 }
 .ui-notice-ok {
-  background: #eef3f0;
+  background: var(--success-soft);
 }
 .ui-notice-ok .ui-notice-ic {
   background: var(--success);
 }
 .ui-notice-warn {
-  background: var(--paper);
-  border: 1px solid var(--edge);
+  background: var(--warn-soft);
+  border-color: var(--warn);
 }
 .ui-notice-warn .ui-notice-ic {
-  background: var(--ink);
+  background: var(--warn);
 }
 .ui-notice-err {
-  background: var(--soft);
+  background: var(--danger-soft);
+  border-color: var(--danger-text);
 }
 .ui-notice-err .ui-notice-ic {
   background: var(--buy);
@@ -431,7 +529,7 @@
   border: 0;
   background: transparent;
   color: var(--paper);
-  font: 700 13px/1 var(--font-body);
+  font: 600 13px/1 var(--font-body);
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -530,6 +628,25 @@
   align-items: center;
   flex-wrap: wrap;
 }
+/* Thẻ mẫu nhấn lâu (useLongPress, Task 646). */
+/* Trang Bộ component: thanh chọn nhiều chỉ là mẫu xem, không cố định ở đáy màn điện thoại (không phủ nội dung trang) */
+.ui-gallery-bulk .ui-bulk {
+  position: static;
+  box-shadow: none;
+}
+.ui-gallery-bulk .ui-bulk-pad {
+  display: none;
+}
+.ui-gallery-card {
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  background: var(--paper);
+  font-size: 13px;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
 .ui-gallery-table {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -594,7 +711,7 @@
 .ui-dlg-title {
   flex: 1;
   min-width: 0;
-  font: 700 16px/1.35 var(--font-display);
+  font: 600 16px/1.35 var(--font-display);
   color: var(--title);
   overflow-wrap: anywhere;
 }
@@ -607,7 +724,7 @@
   height: 32px;
   border-radius: 50%;
   background: var(--ink);
-  font: 800 15px/1 var(--font-body);
+  font: 700 15px/1 var(--font-body);
   color: var(--paper);
 }
 .ui-dlg-ic-danger {
@@ -701,7 +818,7 @@
   min-width: 0;
 }
 .ui-lbl {
-  font: 600 13px/1.3 var(--font-body);
+  font: 500 13px/1.3 var(--font-body);
   color: var(--label);
 }
 .ui-req {
@@ -715,7 +832,7 @@
 .ui-err {
   font-size: 12px;
   color: var(--buy);
-  font-weight: 600;
+  font-weight: 500;
 }
 .ui-inp {
   display: flex;
@@ -808,7 +925,7 @@
   transform: translateY(-50%);
   pointer-events: none;
   color: var(--label);
-  font-size: 12px;
+  display: flex;
 }
 /* tìm */
 .ui-search-ic {
@@ -869,11 +986,11 @@
   background: var(--surface);
 }
 .ui-opt-on {
-  font-weight: 700;
+  font-weight: 600;
 }
 .ui-opt-new {
   border-top: 1px solid var(--rule);
-  font-weight: 600;
+  font-weight: 500;
 }
 .ui-opt[aria-disabled="true"] {
   color: var(--muted);
@@ -901,12 +1018,13 @@
   border: 1px solid var(--rule);
   border-radius: 999px;
   padding: 0 4px 0 10px;
-  font: 600 12px/1.8 var(--font-body);
+  font: 500 12px/1.8 var(--font-body);
   white-space: nowrap;
 }
 .ui-tag-x {
   border: 0;
   background: transparent;
+  font: inherit;
   cursor: pointer;
   min-width: 24px;
   min-height: 24px;
@@ -1030,23 +1148,31 @@
 }
 .ui-seg {
   display: inline-flex;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--edge);
   border-radius: var(--r);
   overflow: hidden;
   max-width: 100%;
 }
 .ui-seg-b {
   padding: 0 12px;
-  min-height: var(--tap);
-  display: inline-flex;
-  align-items: center;
-  font: 600 13px/1 var(--font-body);
+  font: 500 13px/var(--tap) var(--font-body);
   border: 0;
   border-right: 1px solid var(--rule);
   background: var(--paper);
   color: var(--ink);
   cursor: pointer;
   white-space: nowrap;
+  /* nhiều lựa chọn trên điện thoại: co lại, chữ dài cắt "…" thay vì vượt mép */
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: var(--tap);
+}
+@media (max-width: 759px) {
+  .ui-seg-b {
+    padding: 0 8px;
+  }
 }
 .ui-seg-b:last-child {
   border-right: 0;
@@ -1055,9 +1181,21 @@
   background: var(--ink);
   color: var(--paper);
 }
+/* Nhóm phụ (tone="soft"): đoạn đang chọn nền surface-strong chữ ink, để chỉ nhóm chính mang nền đen. */
+.ui-seg-soft .ui-seg-on {
+  background: var(--surface-strong);
+  color: var(--ink);
+  font-weight: 600;
+}
 .ui-seg-b:disabled {
   color: var(--muted);
   cursor: not-allowed;
+}
+/* Khóa: không nền mực (chữ xám trên nâu đậm không đọc được); mục đang chọn chỉ nền be + chữ đậm. */
+.ui-seg-on:disabled {
+  background: var(--surface-strong);
+  color: var(--ink);
+  font-weight: 600;
 }
 /* khoảng ngày */
 .ui-range {
@@ -1080,7 +1218,7 @@
   background: var(--paper);
   padding: 0 12px;
   min-height: var(--tap);
-  font: 600 12px/1 var(--font-body);
+  font: 500 12px/1 var(--font-body);
   color: var(--ink);
   cursor: pointer;
 }
@@ -1147,17 +1285,21 @@
   height: 100%;
   object-fit: cover;
 }
+.ui-thumb[draggable="true"] {
+  cursor: grab;
+}
 .ui-thumb-bad {
-  background: var(--soft);
-  border: 1px dashed var(--buy);
+  /* Mất ảnh không phải việc gấp: ô trung tính, chữ nhạt (bản B). */
+  background: var(--surface-strong);
+  border: 1px dashed var(--edge);
 }
 .ui-thumb-err {
   display: flex;
   height: 100%;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
-  color: var(--buy);
+  font-size: 11px;
+  color: var(--muted);
   text-align: center;
   padding: 2px;
 }
@@ -1266,8 +1408,9 @@
   z-index: 1;
   padding: 8px 10px;
   border-bottom: 1px solid var(--rule);
-  background: var(--surface);
-  font: 600 12px/1.4 var(--font-body);
+  /* Bản B: tiêu đề bảng không nền, chỉ kẻ dưới (nền giấy để đầu bảng dính không trong suốt khi cuộn). */
+  background: var(--paper);
+  font: 500 12px/1.4 var(--font-body);
   color: var(--label);
   text-align: left;
   white-space: nowrap;
@@ -1284,11 +1427,55 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.ui-dt-trunc {
-  max-width: 420px;
+/* Cột chữ mặc định (Task 661): các cột chữ chia nhau bề ngang còn lại của khung bảng (--dt-nt cột chữ, --dt-nf cột
+   khác, mỗi cột khác tính 130px, mỗi ô chữ trừ 20px đệm), mỗi cột 120–360px, tối đa 2 dòng rồi "…", chuỗi dài không dấu cách tự bẻ; cột
+   `truncate` và mọi bảng ảo chỉ một dòng. Ô nhiều phần (nút, ô nhập, chip, nhiều dòng: .ui-dt-free) chỉ giới hạn bề ngang và bẻ chữ, không kẹp (khỏi cắt mất nút). Tiền, số, ngày
+   (.ui-dt-fixed) luôn một dòng, không cắt. */
+.ui-dt-wrap {
+  container-type: inline-size;
+}
+.ui-dt-text {
+  --dt-w: clamp(120px, calc((100cqw - 130px * var(--dt-nf, 0) - 60px) / var(--dt-nt, 1) - 20px), 360px);
+  max-width: var(--dt-w);
+  /* Cột không co hẹp hơn 4em dù chữ trong có bẻ ở mọi chỗ: hẹp quá thì bảng cuộn trong khung thay vì dồn chữ. */
+  min-width: min(var(--dt-w), 4em);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+.ui-dt-text:has(> .ui-chip:only-child) {
+  /* Chip trạng thái không bao giờ bị cắt (DESIGN.md): ô chỉ có một chip thì rộng theo chip. */
+  max-width: none;
+  overflow: visible;
+}
+.ui-dt-text.ui-dt-free {
+  display: block;
+  overflow: visible;
+  min-width: min(var(--dt-w), 4em);
+}
+/* Ô có ô nhập, nút: không giới hạn bề ngang (ô nhập có bề ngang riêng, không được tràn đè nút bên cạnh). */
+.ui-dt-text.ui-dt-free:has(input, select, textarea) {
+  max-width: none;
+  min-width: 0;
+}
+.ui-dt-text.ui-dt-one {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.ui-dt-fixed {
+  white-space: nowrap;
+}
+/* Khung hẹp (cột phải của trang chi tiết, điện thoại): đệm ngang ô nhỏ lại để bảng ít phải cuộn. */
+@container (max-width: 640px) {
+  .ui-dt th,
+  .ui-dt td {
+    padding-inline: 6px;
+  }
 }
 .ui-dt-pad td {
   padding: 0;
@@ -1301,9 +1488,28 @@
 .ui-dt-sel td {
   background: var(--surface);
 }
+/* Bấm cả dòng mở chi tiết (DataTable onRowClick, Task 646). Nền khi rê chuột thấp hơn lớp is-err/is-open. */
+.ui-dt-click {
+  cursor: pointer;
+}
+.ui-dt-click:hover td {
+  background: var(--surface);
+}
+.ui-dt tr.ui-dt-click:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+/* Bảng có chọn nhiều trên máy cảm ứng: giữ lâu để chọn, không bật menu chép chữ của hệ điều hành. */
+@media (hover: none) {
+  .ui-dt-lp tbody tr {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
 .ui-dt tfoot td {
   background: var(--surface);
-  font-weight: 700;
+  font-weight: 600;
   border-top: 1px solid var(--rule);
 }
 .ui-dt-ck {
@@ -1451,11 +1657,50 @@
 .ui-bulk-clear {
   margin-left: auto;
 }
+/* Điện thoại (Task 646, G9/D5): thanh cố định ở đáy, trên tab bar (56 px + 8 px), nút thứ phoneMain+1 trở đi và Bỏ chọn
+   vào ⋯ (menu mở lên trên); khoảng đệm cùng cao để dòng cuối không bị che. */
+.ui-bulk-more,
+.ui-bulk-pad {
+  display: none;
+}
+@media (max-width: 759px) {
+  .ui-bulk {
+    position: fixed;
+    left: var(--space-sm);
+    right: var(--space-sm);
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    z-index: 11;
+    box-shadow: var(--shadow);
+  }
+  .ui-bulk > b {
+    margin-right: auto;
+  }
+  .ui-bulk-wide {
+    display: none;
+  }
+  .ui-bulk-more {
+    display: inline-flex;
+  }
+  .ui-bulk-more .ui-menu {
+    top: auto;
+    bottom: calc(100% + 4px);
+  }
+  .ui-bulk-pad {
+    display: block;
+    height: 72px;
+  }
+}
 
 /* Khung trang: đầu trang, thẻ, thanh lọc, thanh lưu, các bước (Task 569, mockup mục 8) */
 .ui-ph {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-sm);
+}
+/* Tên, mã dài không dấu cách (tiêu đề, đường dẫn) xuống dòng trong khung, không đẩy trang rộng ra (Task 661). */
+.ui-crumb li {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .ui-crumb ol {
   display: flex;
@@ -1470,25 +1715,66 @@
   margin-right: 6px;
 }
 .ui-ph-row {
+  /* Nút cùng hàng với tiêu đề; dòng mô tả trải hết bề ngang bên dưới (không bị nút ép hẹp trên điện thoại). */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-md);
+  row-gap: var(--space-sm);
+}
+.ui-ph-head {
+  display: contents;
+}
+.ui-ph-title {
+  grid-column: 1;
+  grid-row: 1;
+}
+.ui-ph-meta {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.ui-ph-acts {
+  grid-column: 2;
+  grid-row: 1;
+  justify-content: flex-end;
+}
+.ui-ph-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
+  gap: var(--space-ms);
+  min-width: 0;
 }
 .ui-ph-row h1 {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .ui-ph-acts {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-sm);
+}
+.ui-ph-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
 }
 .ui-tabs {
   display: flex;
   gap: var(--space-md);
   border-bottom: 1px solid var(--rule);
   overflow-x: auto;
+  scrollbar-width: none;
+}
+/* Điện thoại: tab cuộn ngang có mép phải mờ dần để biết còn tab (không cắt chữ đột ngột). */
+@media (max-width: 759px) {
+  .ui-tabs {
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    padding-right: var(--space-lg);
+  }
 }
 .ui-tab {
   display: inline-flex;
@@ -1500,7 +1786,7 @@
   border-bottom: 2px solid transparent;
   background: none;
   color: var(--label);
-  font: 600 14px/1 var(--font-body);
+  font: 500 14px/1 var(--font-body);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -1528,6 +1814,14 @@
 }
 .ui-fb-search {
   flex: 1 1 220px;
+  min-width: 0;
+}
+/* Khe cạnh nút Lọc (Task 646), vd. ô chọn kỳ. */
+.ui-fb-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-sm);
   min-width: 0;
 }
 .ui-fb-panel {
@@ -1562,7 +1856,7 @@
 .ui-sb {
   position: sticky;
   bottom: 0;
-  z-index: 5;
+  z-index: 11;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1570,16 +1864,21 @@
   padding: 10px 14px;
   border-top: 1px solid var(--rule);
   background: var(--paper);
-  box-shadow: 0 -6px 16px rgba(43, 38, 36, 0.08);
+}
+/* Điện thoại: thanh lưu nằm ngay trên thanh 5 mục dưới đáy (cao 56px), không bị che. */
+@media (max-width: 999px) {
+  .ui-sb {
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
 }
 .ui-sb-note {
   margin-right: auto;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--label);
 }
 .ui-sb-dirty {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--buy);
 }
 .ui-steps {
@@ -1590,7 +1889,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font: 600 12px/1 var(--font-body);
+  font: 500 12px/1 var(--font-body);
 }
 .ui-step {
   display: flex;
@@ -1604,7 +1903,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1.5px solid var(--rule);
+  border: 1.5px solid var(--edge);
   border-radius: 50%;
   font-style: normal;
   font-size: 11px;
@@ -1631,6 +1930,14 @@
   background: var(--rule);
 }
 @media (max-width: 759px) {
+  /* Bốn bước vừa 358px (mockup ux-0312 390): đường nối ngắn lại. */
+  .ui-step-ln {
+    width: 12px;
+    margin: 0 4px;
+  }
+  .ui-step {
+    gap: 4px;
+  }
   .ui-sb .ui-btn {
     flex: 1 1 auto;
     min-height: 44px;
@@ -1647,4 +1954,217 @@
 /* Dòng đang mở ở khung chi tiết cạnh bảng (vd. Góp ý): nền như dòng chọn. */
 .ui-dt tr.is-open td {
   background: var(--surface);
+}
+
+/* Bảng thành thẻ trên điện thoại (ux-0312, apps/crm/DESIGN.md mục Bảng): mỗi dòng là một thẻ; dòng đầu là tiêu đề
+   (trái) và chip (phải), dòng phụ (trái) và tiền (phải), các cột khác thành dòng "nhãn · giá trị". Ô chọn và nút ⋯
+   nằm góc phải trên. Bảng ảo không đổi (dòng cao cố định). */
+@media (max-width: 759px) {
+  .ui-dt-cards thead {
+    display: none;
+  }
+  .ui-dt-cards,
+  .ui-dt-cards tbody,
+  .ui-dt-cards tfoot {
+    display: block;
+    width: 100%;
+  }
+  /* Thẻ cuộn theo trang, không trong khung 70vh (khung giới hạn làm thẻ tràn đè thanh Tải thêm). */
+  .ui-dt-wrap:has(.ui-dt-cards) .ui-dt-scroll {
+    overflow: visible;
+    max-height: none;
+  }
+  .ui-dt-cards :is(tbody, tfoot) tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-ms);
+    row-gap: 6px;
+    align-items: center;
+    padding: var(--space-ms) var(--space-md);
+    border-top: 1px solid var(--rule);
+  }
+  .ui-dt-cards tbody tr:first-child {
+    border-top: 0;
+  }
+  .ui-dt-cards :is(tbody, tfoot) td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    text-align: left;
+  }
+  .ui-dt-cards .ui-dt-text {
+    max-width: none;
+  }
+  .ui-dt-cards :is(tbody, tfoot) tr {
+    grid-template-columns: minmax(0, 1fr) fit-content(50%) auto;
+  }
+  .ui-dt-cards td[data-ph="title"] {
+    grid-column: 1;
+    grid-row: 1;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  .ui-dt-cards td[data-ph="badge"] {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    text-align: right;
+  }
+  .ui-dt-cards td[data-ph="badge"] .ui-chip {
+    white-space: normal;
+  }
+  .ui-dt-cards td[data-ph="meta"] {
+    grid-column: 1;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .ui-dt-cards td[data-ph="value"] {
+    grid-column: 2;
+    justify-self: end;
+    text-align: right;
+    font-weight: 600;
+  }
+  .ui-dt-cards td[data-ph="hide"] {
+    display: none;
+  }
+  .ui-dt-cards td[data-ph="row"] {
+    grid-column: 1 / 3;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-ms);
+    font-size: 13px;
+  }
+  .ui-dt-cards td[data-ph="row"][data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    flex: none;
+  }
+  .ui-dt-cards td[data-ph="row"] > * {
+    text-align: right;
+    min-width: 0;
+  }
+  /* Chọn nhiều trên điện thoại: giữ lâu một thẻ (Task 646, D5); ô chọn không chiếm chỗ trong thẻ. */
+  .ui-dt-cards td.ui-dt-ck {
+    display: none;
+  }
+  /* Nút ⋯ ở góc phải hàng đầu của thẻ, sau chip. */
+  .ui-dt-cards td.ui-dt-act {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  /* Dòng tổng: một thẻ cuối cùng nền với chân bảng ở máy tính (không ẩn: báo cáo không hiện tổng chỗ khác). */
+  .ui-dt-cards tfoot tr {
+    background: var(--surface);
+  }
+}
+
+/* Xếp dọc theo thang khoảng cách (ui/Stack.tsx, ux-0312). Khối (thẻ, bảng, form) giãn hết ngang; nút, chip, liên kết
+   đứng một mình giữ bề ngang của nó. */
+.ui-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+}
+.ui-stack > :is(button, a, .ui-btn, .ui-chip, .ui-chip-btn, .ui-seg, label) {
+  justify-self: start;
+}
+/* Trong Stack, khoảng cách do gap lo; bỏ lề riêng của khối có lề sẵn. */
+.ui-stack > .ui-stats {
+  margin-bottom: 0;
+}
+.ui-stack-xs {
+  gap: var(--space-xs);
+}
+.ui-stack-sm {
+  gap: var(--space-sm);
+}
+.ui-stack-ms {
+  gap: var(--space-ms);
+}
+.ui-stack-md {
+  gap: var(--space-md);
+}
+.ui-stack-lg {
+  gap: var(--space-lg);
+}
+
+/* Ô số trên điện thoại: luôn 2 cột, không để ô lẻ một cột ở 360px (ux-0312). */
+@media (max-width: 759px) {
+  .ui-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Cột chữ chính (DataColumn.grow): chiếm phần còn lại, không bị trần bề ngang chia đều (lượt 2 design-critic). */
+.ui-dt th.ui-dt-grow {
+  width: 100%;
+}
+.ui-dt td.ui-dt-grow .ui-dt-text {
+  max-width: none;
+}
+
+/* Ô ngày dd/mm/yyyy (DateInput): ô chữ + nút lịch + ô ngày gốc ẩn chỉ để mở bộ chọn. */
+.ui-date {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+.ui-date > input:not(.ui-date-native) {
+  flex: 1;
+  min-width: 0;
+  padding-right: 32px;
+}
+.ui-date-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ui-date-btn:hover:not(:disabled) {
+  color: var(--ink);
+}
+.ui-date-native {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Ô ngày giờ (DateTimeInput): ô ngày + ô giờ HH:mm cạnh nhau. */
+.ui-datetime {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ui-datetime > .ui-date {
+  flex: 1 1 130px;
+}
+.ui-datetime > .ui-time {
+  flex: 0 0 56px;
+  width: 56px;
+  min-width: 0;
+  text-align: center;
 }

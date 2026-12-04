@@ -60,6 +60,56 @@ export function useStartFacebookOAuth() {
   return { run, pending: start.pending, message };
 }
 
+/** Page mất quyền (không tính bị Meta chặn): cần quản trị Page kết nối lại. */
+export const isLostAccess = (a: ChannelAccount) =>
+  a.status === "degraded" && degradedText(a.statusReason).chip === "Mất quyền";
+
+/**
+ * L8: thanh đỏ đầu trang Kênh kết nối và đầu Cài đặt hộp chat khi có Page mất quyền; "Kết nối lại" làm đúng việc của
+ * nút cùng tên trên dòng Page (đăng nhập Facebook lại).
+ */
+const LOST_SHOWN = 3;
+const LOST_NAME_MAX = 40;
+/** Tên Page trong câu báo: tối đa 3 tên, mỗi tên cắt ở 40 ký tự, còn lại ghi "và N Page khác" (đủ tên ở các dòng bên dưới). */
+function lostNames(lost: readonly ChannelAccount[]): string {
+  const cut = (n: string) => (n.length > LOST_NAME_MAX ? `${n.slice(0, LOST_NAME_MAX - 1)}…` : n);
+  const shown = lost.slice(0, LOST_SHOWN).map((a) => cut(a.name));
+  const more = lost.length - shown.length;
+  return more > 0 ? `${shown.join(", ")} và ${String(more)} Page khác` : shown.join(", ");
+}
+
+export function LostAccessBar({
+  accounts,
+  withAction = true,
+}: {
+  accounts: readonly ChannelAccount[];
+  /** Nút "Kết nối lại" trong khung báo; trang Kênh kết nối tắt vì nút đã nằm trên dòng Page (ux-0312 điểm 6). */
+  withAction?: boolean;
+}) {
+  const oauth = useStartFacebookOAuth();
+  const lost = accounts.filter(isLostAccess);
+  if (lost.length === 0) return null;
+  return (
+    <>
+      <Notice
+        tone="err"
+        title={`${String(lost.length)} Page mất quyền: ${lostNames(lost)}.`}
+        {...(withAction
+          ? {
+              action: {
+                label: oauth.pending ? "Đang mở Facebook…" : "Kết nối lại",
+                onClick: () => void oauth.run(),
+              },
+            }
+          : {})}
+      >
+        Vẫn nhận tin, comment nhưng không gửi được; quản trị Page cần kết nối lại.
+      </Notice>
+      {oauth.message !== null && <Notice tone="err" title={oauth.message} />}
+    </>
+  );
+}
+
 /** Câu giải thích lý do `degraded` (Task 150 quyết định 7). */
 function degradedText(reason: string | undefined): { chip: string; title: string; detail: string } {
   if (reason?.startsWith("meta_policy") === true) {
@@ -194,11 +244,17 @@ function ChannelRow({
     <div className={fresh ? "chrow is-fresh" : "chrow"}>
       <PageAvatar name={a.name} url={a.pictureUrl} />
       <div className="stack-sm">
-        <div className="row" style={{ gap: 6 }}>
+        <div className="row">
           <b className="ellip" title={a.name}>
             {a.name}
           </b>
-          <StatusChip tone={statusTone("channelAccount", a.status)}>{chip}</StatusChip>
+          <StatusChip
+            tone={
+              isLostAccess(a) ? "danger" : a.status === "disconnected" ? "off" : statusTone("channelAccount", a.status)
+            }
+          >
+            {chip}
+          </StatusChip>
           {connected &&
             (readOnly ? (
               <StatusChip tone="off">Chỉ xem</StatusChip>
@@ -210,7 +266,7 @@ function ChannelRow({
       </div>
       <div className="row c-end">
         {!connected || a.status === "degraded" ? (
-          <Button variant="primary" size="sm" disabled={reconnecting} onClick={onReconnect}>
+          <Button size="sm" disabled={reconnecting} onClick={onReconnect}>
             Kết nối lại
           </Button>
         ) : null}
@@ -424,10 +480,16 @@ export function ChannelsPage({ top, children }: { top?: ReactNode; children?: Re
     <div className="chat-set">
       <PageHeader
         title="Kênh kết nối"
+        crumbs={[{ label: "Cài đặt", to: "/settings" }, { label: "Kênh kết nối" }]}
         actions={
           <>
-            <Button variant="primary" loading={oauth.pending} onClick={connectNow}>
-              {oauth.pending ? "Đang mở Facebook…" : "Kết nối Page Facebook"}
+            <Button
+              variant="primary"
+              loading={oauth.pending}
+              onClick={connectNow}
+              {...(oauth.pending ? {} : { "aria-label": "Kết nối Page Facebook" })}
+            >
+              {oauth.pending ? "Đang mở Facebook…" : "Thêm Page"}
             </Button>
             <ActionMenu
               label="Thêm cách kết nối"
@@ -442,11 +504,10 @@ export function ChannelsPage({ top, children }: { top?: ReactNode; children?: Re
             />
           </>
         }
+        meta="Mỗi dòng là một tài khoản kênh nhắn tin đổ tin vào Hộp chat (hiện có Facebook Page)."
       />
-      <p className="sub">
-        Mỗi dòng là một tài khoản của một kênh nhắn tin, đổ tin vào Hộp chat. Hiện có Facebook Page.
-      </p>
       {top}
+      <LostAccessBar accounts={channels.data?.items ?? []} withAction={false} />
       {oauth.message !== null && <Notice tone="err" title={oauth.message} />}
       {justConnected !== null && (
         <Notice
@@ -479,7 +540,7 @@ export function ChannelsPage({ top, children }: { top?: ReactNode; children?: Re
         }}
       >
         {(d) => (
-          <div className="card" style={{ padding: 0 }}>
+          <div className="card chlist">
             {d.items.map((a) => (
               <ChannelRow
                 key={a.id}

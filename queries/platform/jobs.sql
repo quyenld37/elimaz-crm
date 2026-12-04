@@ -138,6 +138,13 @@ WHERE tenant_id = @tenant_id AND status = ANY (sqlc.arg(statuses)::text[])
 ORDER BY created_at DESC, id DESC
 LIMIT @lim;
 
+-- name: CountAttentionJobs :many
+-- Số việc của tenant theo trạng thái thuộc statuses cho thẻ lọc màn Việc nền (Task 647); chỉ đọc, không khóa.
+SELECT status, count(*)::int AS n
+FROM platform.jobs
+WHERE tenant_id = @tenant_id AND status = ANY (sqlc.arg(statuses)::text[])
+GROUP BY status;
+
 -- Khóa dòng việc của tenant trước khi đổi (thứ tự khóa ADR-46 ngoại lệ (c): jobs trước idempotency_keys).
 -- name: LockTenantJob :one
 SELECT id, kind, status, attempts, last_error, created_at, finished_at

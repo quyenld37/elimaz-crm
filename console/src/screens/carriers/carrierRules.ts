@@ -25,7 +25,7 @@ export function statusChip(a: Pick<CarrierAccount, "status" | "hasCredentials" |
     case "draft":
       return { text: a.hasCredentials ? "Nháp" : "Nháp · chưa có khóa", cls: "chip chip-line" };
     case "checking":
-      return { text: "Đang kiểm tra…", cls: "chip" };
+      return { text: "Đang kiểm tra", cls: "chip" };
     case "active":
       return { text: "Đang hoạt động", cls: "chip chip-ok" };
     case "auth_failed":
@@ -38,12 +38,12 @@ export function statusChip(a: Pick<CarrierAccount, "status" | "hasCredentials" |
   }
 }
 
-/** Chip của trạng thái trên màn (StatusChip): đang chờ kết quả kiểm thì luôn "Đang kiểm tra…". */
+/** Chip của trạng thái trên màn (StatusChip): đang chờ kết quả kiểm thì luôn "Đang kiểm tra". */
 export function accountChip(
   a: Pick<CarrierAccount, "status" | "hasCredentials" | "mode">,
   checking: boolean,
 ): { text: string; tone: Tone } {
-  if (checking) return { text: "Đang kiểm tra…", tone: statusTone("carrierAccount", "checking") };
+  if (checking) return { text: "Đang kiểm tra", tone: statusTone("carrierAccount", "checking") };
   return { text: statusChip(a).text, tone: statusTone("carrierAccount", a.status) };
 }
 
@@ -150,6 +150,20 @@ export type SettingPath =
   | "returnRisk.highRateBp"
   | "defaultWeightGramsPerItem"
   | "quoteValidMinutes";
+
+/** Chữ gợi ý của ô số theo đơn vị (ví dụ thật, không phải giá trị mặc định). */
+export function exampleFor(unit: string): string {
+  const e: Record<string, string> = {
+    giờ: "48",
+    ngày: "7",
+    phút: "30",
+    đơn: "3",
+    "%": "25",
+    bp: "25",
+    gam: "300",
+  };
+  return `VD: ${e[unit] ?? "10"}`;
+}
 
 export interface SettingRow {
   path: SettingPath;

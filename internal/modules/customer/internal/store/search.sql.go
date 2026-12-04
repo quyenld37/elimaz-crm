@@ -136,6 +136,103 @@ func (q *Queries) ListRoots(ctx context.Context, arg ListRootsParams) ([]ListRoo
 	return items, nil
 }
 
+const listRootsSorted = `-- name: ListRootsSorted :many
+SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_count, c.total_spent, c.last_order_at,
+       c.created_at, k.sort_key::bigint AS sort_key
+FROM customer.customers AS c
+CROSS JOIN LATERAL (SELECT CASE $1::text
+                              WHEN 'last_order' THEN coalesce((extract(epoch FROM c.last_order_at) * 1000000)::bigint, -1)
+                              WHEN 'total_spent' THEN c.total_spent
+                              ELSE c.order_count::bigint END AS sort_key) AS k
+WHERE c.id = c.root_id
+  AND c.deleted_at IS NULL
+  AND ($2::bigint IS NULL
+       OR (k.sort_key, c.id) < ($2::bigint, $3::uuid))
+  AND ($4::uuid IS NULL
+       OR EXISTS (SELECT 1
+                  FROM customer.customer_tag_links AS l
+                  JOIN customer.customers AS m ON m.tenant_id = l.tenant_id AND m.id = l.customer_id
+                  WHERE l.tag_id = $4::uuid AND m.root_id = c.id))
+  AND ($5::text IS NULL
+       OR (CASE WHEN c.order_count = 0 THEN 'prospect'
+                WHEN c.last_order_at < $6::timestamptz THEN 'lapsed'
+                WHEN c.total_spent >= $7::bigint THEN 'big_spender'
+                WHEN c.delivered_count >= $8::int THEN 'frequent'
+                ELSE 'common' END) = $5::text)
+ORDER BY k.sort_key DESC, c.id DESC
+LIMIT $9::int
+`
+
+type ListRootsSortedParams struct {
+	Sort         string
+	AfterKey     pgtype.Int8
+	AfterID      pgtype.UUID
+	TagID        pgtype.UUID
+	Segment      pgtype.Text
+	LapsedBefore time.Time
+	BigSpendMin  int64
+	FrequentMin  int32
+	Lim          int32
+}
+
+type ListRootsSortedRow struct {
+	ID             uuid.UUID
+	Code           string
+	FullName       string
+	OrderCount     int32
+	DeliveredCount int32
+	ReturnedCount  int32
+	TotalSpent     int64
+	LastOrderAt    pgtype.Timestamptz
+	CreatedAt      time.Time
+	SortKey        int64
+}
+
+// Như ListRoots nhưng xếp theo khóa sort_key giảm dần rồi id giảm dần (Task 647), trang theo (sort_key, id):
+// sort = 'last_order' (micro giây Unix của lần mua gần nhất, chưa mua là -1 nên xuống cuối), 'total_spent' (đồng),
+// 'order_count'. Không dùng được index customers_roots_created nên chỉ gọi cho cách xếp khác mặc định; lọc nhãn, nhóm
+// giữ đúng như ListRoots.
+func (q *Queries) ListRootsSorted(ctx context.Context, arg ListRootsSortedParams) ([]ListRootsSortedRow, error) {
+	rows, err := q.db.Query(ctx, listRootsSorted,
+		arg.Sort,
+		arg.AfterKey,
+		arg.AfterID,
+		arg.TagID,
+		arg.Segment,
+		arg.LapsedBefore,
+		arg.BigSpendMin,
+		arg.FrequentMin,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRootsSortedRow{}
+	for rows.Next() {
+		var i ListRootsSortedRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.FullName,
+			&i.OrderCount,
+			&i.DeliveredCount,
+			&i.ReturnedCount,
+			&i.TotalSpent,
+			&i.LastOrderAt,
+			&i.CreatedAt,
+			&i.SortKey,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSearchRoots = `-- name: ListSearchRoots :many
 SELECT c.id, c.code, c.full_name, c.order_count, c.delivered_count, c.returned_count, c.total_spent, c.last_order_at
 FROM (SELECT DISTINCT u.id FROM unnest($1::uuid[]) AS u (id)) AS r

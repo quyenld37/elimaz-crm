@@ -58,16 +58,21 @@ describe("cài đặt vận chuyển (trạng thái F)", () => {
     });
   });
 
-  it('nhập "0" ở tỷ lệ → lỗi tại ô, nút lưu khóa, không gửi', async () => {
+  it('nhập "0" ở tỷ lệ → rời ô mới báo lỗi tại ô, nút lưu khóa, không gửi', async () => {
     renderAt("/settings/fulfillment");
     await screen.findByLabelText("Chờ thu gom (giờ)");
     fireEvent.change(rate(), { target: { value: "0" } });
+    // Chưa rời ô: chưa báo lỗi (DESIGN.md mục Ô nhập), nhưng nút lưu đã khóa.
+    expect(rate().getAttribute("aria-invalid")).toBeNull();
+    expect(saveBtn().hasAttribute("disabled")).toBe(true);
+    fireEvent.blur(rate());
     expect(rate().getAttribute("aria-invalid")).toBe("true");
     const wrap = rate().closest(".field");
     if (!(wrap instanceof HTMLElement)) throw new Error("thiếu ô");
     expect(within(wrap).getByText("Nhập từ 1% đến 100%")).toBeTruthy();
     expect(saveBtn().hasAttribute("disabled")).toBe(true);
     fireEvent.change(field("Chờ thu gom (giờ)"), { target: { value: "0" } });
+    fireEvent.blur(field("Chờ thu gom (giờ)"));
     expect(screen.getByText("Nhập số nguyên lớn hơn 0")).toBeTruthy();
     expect(fake.writes).toHaveLength(0);
   });
@@ -84,6 +89,18 @@ describe("cài đặt vận chuyển (trạng thái F)", () => {
     await waitFor(() => {
       expect(rate().getAttribute("aria-invalid")).toBe("true");
     });
+  });
+
+  it("giá trị đang lưu ngoài khoảng: mở trang không báo lỗi đỏ, rời ô mới báo", async () => {
+    fake.settings = { ...fake.settings, callbackDeadlineHours: 0 };
+    renderAt("/settings/fulfillment");
+    await screen.findByLabelText("Chờ thu gom (giờ)");
+    const cb = field("Hạn gọi lại sau khi giao thất bại (giờ)");
+    expect(screen.queryByText("Nhập số nguyên lớn hơn 0")).toBeNull();
+    expect(cb.getAttribute("aria-invalid")).toBeNull();
+    fireEvent.blur(cb);
+    expect(cb.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("Nhập số nguyên lớn hơn 0")).toBeTruthy();
   });
 
   it("409 version_conflict → câu tải lại", async () => {

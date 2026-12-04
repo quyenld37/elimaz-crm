@@ -1,0 +1,81 @@
+<title>Quy trình giao diện CRM</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700&display=swap">
+<style>
+/* Bố cục: kết luận → vì sao phải sửa lại → 8 bước dạng dòng thời gian → cái gì chặn agent bỏ bước → cần chủ shop quyết. */
+:root{--bg:#fff;--panel:#f7f6f4;--line:#e4dfda;--fg:#2b2624;--dim:#625a55;--head:#1a1614;--warn:#8a5a00;--warnbg:#fbf1dc;--ok:#3e6252;--okbg:#eaf2ed;
+--f-head:"Mulish",-apple-system,"Segoe UI",Arial,sans-serif;--f-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#191615;--panel:#232020;--line:#3a3431;--fg:#ece6e2;--dim:#b3aaa4;--head:#faf6f3;--warn:#e6b85c;--warnbg:#352b18;--ok:#8cc2a6;--okbg:#1f2e27;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#191615;--panel:#232020;--line:#3a3431;--fg:#ece6e2;--dim:#b3aaa4;--head:#faf6f3;--warn:#e6b85c;--warnbg:#352b18;--ok:#8cc2a6;--okbg:#1f2e27;color-scheme:dark}
+*{box-sizing:border-box} body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--f-body)}
+.wrap{max-width:860px;margin:0 auto;padding-block:48px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:40px}
+.col{display:grid;gap:12px}
+h1,h2,h3{font-family:var(--f-head);color:var(--head);margin:0;text-wrap:balance;line-height:1.25}
+h1{font-size:32px;font-weight:700} h2{font-size:22px;font-weight:700} h3{font-size:16px;font-weight:600}
+p,ul,ol{margin:0} ul{padding-left:20px;display:grid;gap:6px} .dim{color:var(--dim)}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--panel);padding:1px 5px;border-radius:4px}
+.why{display:grid;gap:0;border:1px solid var(--line);border-radius:8px}
+.why div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:12px 16px}
+.why div+div{border-top:1px solid var(--line)}
+.why b{font-weight:600}
+@media (max-width:640px){.why div{grid-template-columns:minmax(0,1fr);gap:4px}}
+.steps{list-style:none;padding:0;display:grid;gap:0;counter-reset:s}
+.steps li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;counter-increment:s;padding-bottom:20px;position:relative}
+.steps li::before{content:counter(s);width:32px;height:32px;border-radius:50%;border:1.5px solid var(--fg);display:grid;place-items:center;font:700 14px/1 var(--f-head);background:var(--bg);z-index:1}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:15px;top:34px;bottom:2px;width:1.5px;background:var(--line)}
+.steps li div{display:grid;gap:4px;padding-top:4px}
+.tag{display:inline-block;font:600 12px/1.7 var(--f-body);padding:0 8px;border-radius:999px;margin-left:6px;white-space:nowrap}
+.tm{background:var(--warnbg);color:var(--warn)} .tr{background:var(--okbg);color:var(--ok)}
+.box{border:1px solid var(--line);border-radius:8px;padding:16px 18px;display:grid;gap:8px}
+.ask{border:1.5px solid var(--fg)}
+</style>
+<div class="wrap">
+<header class="col">
+<p class="dim">CRM ELIMAZ · 03/12/2026 · chỉ áp cho CRM</p>
+<h1>Quy trình để AI làm giao diện CRM đúng ngay lần đầu</h1>
+<p>Từ nay mọi việc sửa giao diện CRM của agent AI đi qua 8 bước cố định. Agent không tự bỏ bước được, vì máy chặn báo xong và chặn commit khi thiếu kết quả soát. Bạn chỉ nhận ảnh khi màn đã qua cả máy soát lẫn người soát bằng mắt.</p>
+</header>
+
+<section class="col">
+<h2>Vì sao CRM phải sửa đi sửa lại</h2>
+<div class="why">
+<div><b>Chưa có hệ thống thiết kế viết ra</b><span>Mỗi màn tự chọn màu, chữ đậm, khoảng cách. Nay có <code>DESIGN.md</code> và bộ thành phần dùng chung.</span></div>
+<div><b>Agent chỉ được giao "sửa cho khớp"</b><span>Không ai giao việc bớt chữ, nên màn đủ chức năng mà vẫn rối. Nay "bớt" là một bước bắt buộc.</span></div>
+<div><b>Máy chỉ bắt chỗ vỡ</b><span><code>check-ui</code> báo 0 lỗi trong khi màn vẫn xấu. Nay có <code>design-critic</code> soát bằng mắt.</span></div>
+<div><b>Bạn thành người tìm lỗi</b><span>Ảnh gửi bạn trước khi tự soát. Nay chỉ gửi sau khi <code>design-critic</code> chấm "Đạt".</span></div>
+<div><b>Đổi bố cục mà không có ảnh duyệt trước</b><span>Nay màn mới, đổi bố cục, đổi hành vi phải có mockup bạn chốt rồi mới code.</span></div>
+</div>
+</section>
+
+<section class="col">
+<h2>Tám bước</h2>
+<ol class="steps">
+<li><div><h3>Phân loại</h3><p class="dim">Loại <b>M</b>: màn mới, đổi bố cục, đổi hành vi. Loại <b>N</b>: sửa màu, khoảng cách, câu chữ, lỗi vỡ. Không chắc thì là M.</p></div></li>
+<li><div><h3>Việc chính của màn</h3><p class="dim">Một câu "Nhân viên vào màn này để ___" và ba thứ phải thấy ngay trên laptop và điện thoại.</p></div></li>
+<li><div><h3>Bớt trước khi vẽ</h3><p class="dim">Sáu câu hỏi: nói lặp, câu dài, khung gộp được, nút phụ đưa vào ⋯, quá nhiều chữ đậm, nền không báo trạng thái.</p></div></li>
+<li><div><h3>Mockup <span class="tag tm">chỉ loại M</span></h3><p class="dim">Trang "Hiện tại / Đề xuất" ở 1512 và 390, kèm bảng đổi hành vi đánh số. Chờ bạn chốt rồi mới code.</p></div></li>
+<li><div><h3>Code bằng bộ thành phần chung</h3><p class="dim">Chỉ dùng <code>ui/</code>. Lint chặn khoảng cách viết tay; cấm màu mới, chip nền đặc, đỏ cho việc không gấp.</p></div></li>
+<li><div><h3>Máy soát <span class="tag tr">check-ui</span></h3><p class="dim">Chụp trước và sau ở 1512, 390, với dữ liệu thường và dữ liệu khó. Không loại lỗi nào được tăng.</p></div></li>
+<li><div><h3>Mắt soát <span class="tag tr">design-critic</span></h3><p class="dim">Một agent riêng chỉ nhìn ảnh, không đọc code, chấm theo <code>DESIGN.md</code> và mockup. Lặp lại tới khi "Đạt" và không còn lỗi Nặng hay Vừa.</p></div></li>
+<li><div><h3>Gửi bạn</h3><p class="dim">Ảnh trước/sau, kèm danh sách đổi hành vi và câu chữ cần bạn OK.</p></div></li>
+</ol>
+</section>
+
+<section class="col">
+<h2>Cái gì giữ agent làm đúng</h2>
+<ul>
+<li><b>Luật trong <code>apps/crm/CLAUDE.md</code>:</b> mọi phiên CRM đọc luật này đầu tiên.</li>
+<li><b>Skill <code>lam-giao-dien</code>:</b> agent làm theo từng bước như một danh sách việc.</li>
+<li><b>Cổng chặn tự động:</b> task đổi màn mà tệp task thiếu mục "Giao diện" (kết quả <code>check-ui</code> và <code>design-critic</code> "Đạt") thì không báo xong được, không commit được. Đã thử 3 trường hợp: thiếu mục → chặn; "Chưa đạt" → chặn; "Đạt" → cho qua.</li>
+<li><b>Lint:</b> chặn khoảng cách viết tay trong code màn.</li>
+</ul>
+</section>
+
+<section class="col"><div class="box ask">
+<h3>Mình đã chọn thay bạn, bạn đổi được</h3>
+<ul>
+<li>Sửa nhỏ (loại N) không cần mockup, chỉ cần qua máy soát và mắt soát. Nếu bạn muốn mọi thay đổi đều có mockup, mình đổi một dòng.</li>
+<li>"Đạt, có lỗi nhỏ" vẫn được gửi bạn, với điều kiện không còn lỗi Nặng hay Vừa.</li>
+</ul>
+</div></section>
+</div>

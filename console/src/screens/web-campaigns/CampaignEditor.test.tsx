@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Form chiến dịch giảm giá (mockup docs/mockups/m5/web-campaigns.html trạng thái B, D). Kế hoạch M5 Task 458 Step 1:
 // 409 giữ form; không promotion.manage → không nút ghi; chọn đích tối đa 30; giờ Việt Nam; xem trước giá.
+import { readDateTime, typeDateTime } from "../../ui/dateTestkit";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CampaignTarget } from "../../api";
@@ -47,11 +48,17 @@ async function openNew() {
   return screen.findByRole("heading", { name: "Tạo chiến dịch", level: 1 });
 }
 
+it("ô tên và phần trăm có chữ gợi ý ví dụ thật (check-ui 03/12)", async () => {
+  await openNew();
+  expect(field("Tên chiến dịch *").getAttribute("placeholder")).toBe("Ví dụ: Thu đông giảm 15%");
+  expect(field("Phần trăm giảm *").getAttribute("placeholder")).toBe("Ví dụ: 15");
+});
+
 function fillNew() {
   type(field("Tên chiến dịch *"), "Bộ sưu tập Tết 2027");
   type(field("Phần trăm giảm *"), "10");
-  type(field("Bắt đầu (giờ Việt Nam) *"), "2027-01-05T00:00");
-  type(field("Kết thúc (giờ Việt Nam) *"), "2027-01-25T23:59");
+  typeDateTime(field("Bắt đầu (giờ Việt Nam) *"), "2027-01-05T00:00");
+  typeDateTime(field("Kết thúc (giờ Việt Nam) *"), "2027-01-25T23:59");
 }
 
 describe("Tạo chiến dịch", () => {
@@ -158,12 +165,51 @@ describe("Sửa chiến dịch", () => {
     renderAt(`/khuyen-mai/chien-dich/${C2}`);
     expect(await screen.findByDisplayValue("Tri ân khách quen tháng 11")).toBeTruthy();
     expect(field("Phần trăm giảm *")).toHaveProperty("value", "15");
-    expect(field("Bắt đầu (giờ Việt Nam) *")).toHaveProperty("value", "2026-11-15T00:00");
+    expect(readDateTime(field("Bắt đầu (giờ Việt Nam) *"))).toBe("2026-11-15T00:00");
     expect(await screen.findByRole("button", { name: "Bỏ Đầm công sở" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Bỏ Áo dài cách tân" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Lưu" })).toBeTruthy();
     // Danh sách đích chỉ đọc cho ô tìm (trang 50), không đọc trang 100 để dò tên đích.
     expect(fake.targetCalls.every((q) => q.get("limit") === "50")).toBe(true);
+  });
+
+  it("W5: đầu trang sửa có Kích hoạt… (khi không chạy), bấm mở đúng hộp Kích hoạt của danh sách", async () => {
+    renderAt(`/khuyen-mai/chien-dich/${C2}`);
+    await screen.findByDisplayValue("Tri ân khách quen tháng 11");
+    expect(screen.queryByRole("button", { name: "Tạm dừng…" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Kích hoạt…" }));
+    expect(screen.getByRole("dialog", { name: "Kích hoạt: Tri ân khách quen tháng 11" })).toBeTruthy();
+  });
+
+  it("W5: form đang sửa dở → Kích hoạt… bị khóa (tránh kích hoạt bản đã lưu khác bản đang gõ)", async () => {
+    renderAt(`/khuyen-mai/chien-dich/${C2}`);
+    const name = await screen.findByDisplayValue("Tri ân khách quen tháng 11");
+    type(name, "Tên sửa dở");
+    const btn = screen.getByRole("button", { name: "Kích hoạt…" });
+    expect((btn as HTMLButtonElement).disabled || btn.getAttribute("aria-disabled") === "true").toBe(true);
+  });
+
+  it("W5: chiến dịch đang chạy có Tạm dừng… ở đầu trang, gửi state paused kèm lý do", async () => {
+    renderAt(`/khuyen-mai/chien-dich/${C1}`);
+    await screen.findByDisplayValue("Xả hàng thu đông");
+    expect(screen.queryByRole("button", { name: "Kích hoạt…" })).toBeNull();
+    screen
+      .getAllByRole("button", { name: "Tạm dừng…" })
+      .slice(0, 1)
+      .forEach((b) => fireEvent.click(b));
+    const dlg = screen.getByRole("dialog", { name: "Tạm dừng: Xả hàng thu đông" });
+    type(within(dlg).getByLabelText(/^Lý do/), "Đổi phạm vi");
+    fireEvent.click(within(dlg).getByRole("button", { name: "Tạm dừng" }));
+    await waitFor(() => {
+      expect(fake.writes[0]?.body).toMatchObject({ state: "paused", reason: "Đổi phạm vi" });
+    });
+  });
+
+  it("không có promotion.manage: không Kích hoạt…, Tạm dừng… ở đầu trang", async () => {
+    fake.grants = grantsOf();
+    renderAt(`/khuyen-mai/chien-dich/${C2}`);
+    await screen.findByDisplayValue("Tri ân khách quen tháng 11");
+    expect(screen.queryByRole("button", { name: "Kích hoạt…" })).toBeNull();
   });
 
   it("đích không còn trong danh sách → hiện mục không còn kèm đuôi mã", async () => {

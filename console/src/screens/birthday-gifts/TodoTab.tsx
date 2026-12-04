@@ -6,7 +6,7 @@ import { useState } from "react";
 import { markBirthdayMessaged, type BirthdayGift, type BirthdayGiftList } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, DataTable } from "../../ui";
+import { Button, DataTable, Notice } from "../../ui";
 import { ErrorBox, Who } from "./BirthdayParts";
 import { TODO_LIMIT, headers, reloadBirthday } from "./birthdayData";
 import { birthdayInText, giftMessage, lastDay, maskPhone, zaloLink } from "./birthdayRules";
@@ -85,7 +85,7 @@ export function TodoTab(o: {
           </Button>
         </div>
       )}
-      {mark.message !== null && <div className="box box-err bg-gap">{mark.message}</div>}
+      {mark.message !== null && <Notice tone="err">{mark.message}</Notice>}
       <DataTable
         caption="Mã cần nhắn tay"
         rows={items}
@@ -122,7 +122,7 @@ export function TodoTab(o: {
             key: "act",
             header: "Thao tác",
             cell: (g) => (
-              <div className="row">
+              <div className="row bg-act">
                 <Button
                   size="sm"
                   variant="text"
@@ -133,7 +133,7 @@ export function TodoTab(o: {
                   Chép tin
                 </Button>
                 <Button size="sm" variant="text" href={zaloLink(g.phone)} target="_blank">
-                  Mở Zalo
+                  Mở Zalo ↗
                 </Button>
                 {o.canManage && (
                   <Button

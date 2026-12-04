@@ -5,7 +5,7 @@
 // Gửi revision đã đọc; 409 version_conflict giữ nguyên form và mời mở bản mới ở tab khác. Chiến dịch đang bật không
 // sửa được (máy chủ trả campaign_running): form khóa, nút Tạm dừng và sửa. Không promotion.manage: form chỉ đọc.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useLocation, useNavigate, useParams } from "react-router";
 import {
@@ -35,6 +35,7 @@ import {
   PageHeader,
   PageState,
   Select,
+  Stack,
   StatusChip,
   TextField,
   toast,
@@ -42,7 +43,7 @@ import {
   useUnsavedGuard,
   type DataColumn,
 } from "../../ui";
-import { StateDialog, usePreview } from "./CampaignDialogs";
+import { StateDialog, usePreview, type StateMode } from "./CampaignDialogs";
 import {
   campaignKey,
   headers,
@@ -107,6 +108,7 @@ function TargetPicker(o: {
     <div className="stack-sm">
       <TextField
         label={o.scope === "products" ? "Tìm sản phẩm theo mã hoặc tên" : "Tìm trong toàn bộ danh mục"}
+        placeholder={o.scope === "products" ? "Ví dụ: DAM0001 hoặc đầm suông" : "Ví dụ: Đầm, Áo sơ mi"}
         maxLength={120}
         value={text}
         onChange={setText}
@@ -190,28 +192,39 @@ const SAMPLE_COLUMNS: readonly DataColumn<Sample>[] = [
   },
 ];
 
-function PreviewCard(o: { preview: WebCampaignPreview | null; base: WebCampaign | null; stale: boolean }) {
+function PreviewCard(o: {
+  preview: WebCampaignPreview | null;
+  base: WebCampaign | null;
+  stale: boolean;
+  action: ReactNode;
+}) {
   const p = o.preview;
   if (p === null) {
     const saved = o.base?.preview;
     return (
-      <section className="card stack-sm">
-        <h2>Xem trước giá</h2>
+      <section className="card wc-card">
+        <div className="wc-ph">
+          <h2>Xem trước giá</h2>
+          {o.action}
+        </div>
         <p className="small muted">
           {saved !== undefined && o.base !== null && saved.revision === o.base.revision
             ? `Đã xem trước phiên bản ${String(saved.revision)}: ${String(saved.modelCount)} mẫu · ${String(saved.variantCount)} biến thể.`
-            : "Chưa xem trước. Bấm Xem trước giá để xem giá mẫu trước khi kích hoạt."}
+            : "Chưa xem trước. Bấm Xem để xem giá mẫu trước khi kích hoạt."}
         </p>
       </section>
     );
   }
   return (
-    <section className="card stack-sm">
-      <h2>{`Xem trước: ${String(p.modelCount)} mẫu · ${String(p.variantCount)} biến thể`}</h2>
+    <section className="card wc-card">
+      <div className="wc-ph">
+        <h2>{`Xem trước: ${String(p.modelCount)} mẫu · ${String(p.variantCount)} biến thể`}</h2>
+        {o.action}
+      </div>
       <p className="small muted">
         {`Theo phạm vi và phần trăm đã lưu, phiên bản ${String(p.revision)}. Giá chỉ áp khi thấp hơn giá niêm yết.`}
       </p>
-      {o.stale && <p className="small">Form đã sửa sau lần xem này; bấm Xem trước giá để xem lại.</p>}
+      {o.stale && <p className="small">Form đã sửa sau lần xem này; bấm Xem để xem lại.</p>}
       {p.samples.length > 0 && (
         <DataTable
           caption="Giá mẫu theo chiến dịch"
@@ -246,7 +259,8 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
   // Bản đã lưu gần nhất của form: "chưa lưu" là khác bản này (hỏi trước khi rời trang).
   const [savedDraft, setSavedDraft] = useState<CampaignDraft>(draft0);
   const conflictBox = useConflict();
-  const [pausing, setPausing] = useState(false);
+  // Hộp Kích hoạt / Tạm dừng / Tạm dừng và sửa: cùng StateDialog và API với danh sách (W5).
+  const [stateMode, setStateMode] = useState<StateMode | null>(null);
   const create = useWriteAction((key: string, input: WebCampaignInput) =>
     unwrap(createWebCampaign({ body: input, headers: headers(key) })),
   );
@@ -386,162 +400,194 @@ function EditorForm(o: { base: WebCampaign | null; targets: PickedTarget[]; auto
 
   return (
     <div className="wc">
-      <PageHeader
-        title={base === null ? "Tạo chiến dịch" : "Sửa chiến dịch"}
-        crumbs={[{ label: "Khuyến mãi" }, { label: "Chiến dịch giảm giá", to: LIST }]}
-        actions={chip !== null && <StatusChip tone={chip.tone}>{chip.label}</StatusChip>}
-      />
-      {perms.loaded && !canManage && <p className="reason">{TEXT_READ_ONLY}</p>}
-      {canManage && running && (
-        <Notice
-          tone="warn"
-          action={{
-            label: "Tạm dừng và sửa",
-            onClick: () => {
-              setPausing(true);
-            },
-          }}
-        >
-          Chiến dịch đang chạy. <b>Tạm dừng để sửa</b>: trong lúc sửa, giá trên website trở về giá gốc. Sửa xong bấm
-          Kích hoạt ở danh sách để chạy lại.
-        </Notice>
-      )}
-      <div className="cols">
-        <section className="card stack">
-          <h2>{base === null ? "Chiến dịch mới" : "Nội dung chiến dịch"}</h2>
-          <fieldset className="wc-fs stack" disabled={locked || busy}>
-            <TextField
-              label="Tên chiến dịch"
-              required
-              error={errors.name}
-              hint="1–120 ký tự; phần đầu tên thành liên kết /uu-dai/… trên website"
-              maxLength={NAME_MAX + 20}
-              value={draft.name}
-              onChange={(v) => {
-                edit({ name: v });
-              }}
-            />
-            <div className="grid-f">
-              <Select
-                label="Phạm vi"
-                value={draft.scope}
-                options={SCOPES.map((v) => ({ value: v, label: SCOPE_TEXT[v] }))}
-                onChange={(v) => {
-                  edit({ scope: asScope(v), targets: [] });
-                }}
-              />
-              <TextField
-                label="Phần trăm giảm"
-                required
-                error={
-                  errors.percent ??
-                  (tooHigh ? `${percentTooHighText(draft.percent, maxPercent)} ${TEXT_RAISE_CAP}` : undefined)
-                }
-                hint={percentHint(maxPercent)}
-                maxLength={3}
-                suffix="%"
-                value={draft.percent}
-                onChange={(v) => {
-                  edit({ percent: v });
-                }}
-              />
-            </div>
-            {draft.scope !== "all" && !locked && (
-              <TargetPicker
-                key={draft.scope}
-                scope={draft.scope}
-                picked={draft.targets}
-                error={errors.targets}
-                onChange={(targets) => {
-                  edit({ targets });
-                }}
-              />
-            )}
-            {draft.scope !== "all" && locked && (
-              <div className="picks">
-                {draft.targets.map((t) => (
-                  <span key={t.id} className="tag">
-                    {t.name}
-                  </span>
-                ))}
-              </div>
-            )}
-            <div className="grid-f">
-              <DateTimeField
-                required
-                label="Bắt đầu (giờ Việt Nam)"
-                value={draft.start}
-                error={errors.start}
-                onChange={(v) => {
-                  edit({ start: v });
-                }}
-              />
-              <DateTimeField
-                required
-                label="Kết thúc (giờ Việt Nam)"
-                value={draft.end}
-                error={errors.end}
-                onChange={(v) => {
-                  edit({ end: v });
-                }}
-              />
-            </div>
-            <Checkbox
-              label="Cho dùng mã giảm giá cùng chiến dịch"
-              description="Tắt: món đang có giá chiến dịch không tính vào tiền được giảm của mã."
-              checked={draft.allowCoupon}
-              onChange={(v) => {
-                edit({ allowCoupon: v });
-              }}
-            />
-            <Checkbox
-              label='Hàng cắt mã: hiện các mẫu này trong mục "Siêu ưu đãi" trên website'
-              checked={draft.clearance}
-              onChange={(v) => {
-                edit({ clearance: v });
-              }}
-            />
-          </fieldset>
-          {otherError !== null && <Notice tone="err">{otherError}</Notice>}
-          {previewAction.message !== null && !conflict && <Notice tone="err">{previewAction.message}</Notice>}
-          <ActionBar
-            note={
-              saved ? (
-                <span className="small" role="status">
-                  Đã lưu.
-                </span>
-              ) : undefined
-            }
-          >
-            <Button variant="text" to={LIST}>
-              {locked ? "Quay lại" : "Hủy"}
-            </Button>
-            {!locked && (
+      <Stack gap="lg">
+        <PageHeader
+          title={base === null ? "Tạo chiến dịch" : "Sửa chiến dịch"}
+          crumbs={[{ label: "Khuyến mãi" }, { label: "Chiến dịch giảm giá", to: LIST }]}
+          status={chip === null ? undefined : <StatusChip tone={chip.tone}>{chip.label}</StatusChip>}
+          actions={
+            chip !== null && (
               <>
-                <Button disabled={busy} onClick={() => void onPreview()}>
-                  Xem trước giá
-                </Button>
-                <Button variant="primary" disabled={busy} onClick={() => void onSave()}>
-                  {base === null || base.state === "draft" ? "Lưu bản nháp" : "Lưu"}
-                </Button>
+                {canManage && base !== null && (
+                  <Button
+                    disabled={dirty}
+                    disabledReason={dirty ? "Lưu thay đổi trước khi đổi trạng thái." : undefined}
+                    onClick={() => {
+                      setStateMode(running ? "pause" : "enable");
+                    }}
+                  >
+                    {running ? "Tạm dừng…" : "Kích hoạt…"}
+                  </Button>
+                )}
               </>
-            )}
-          </ActionBar>
-        </section>
-        <aside className="stack">
-          <PreviewCard preview={preview} base={base} stale={stale} />
-        </aside>
-      </div>
+            )
+          }
+        />
+        {perms.loaded && !canManage && <Notice tone="info">{TEXT_READ_ONLY}</Notice>}
+        {canManage && running && (
+          <Notice
+            tone="warn"
+            action={{
+              label: "Tạm dừng và sửa",
+              onClick: () => {
+                setStateMode("pauseEdit");
+              },
+            }}
+          >
+            Chiến dịch đang chạy. <b>Tạm dừng để sửa</b>: trong lúc sửa, giá trên website trở về giá gốc. Sửa xong bấm
+            Kích hoạt để chạy lại.
+          </Notice>
+        )}
+        <div className="cols">
+          <section className="card wc-card">
+            <h2>{base === null ? "Chiến dịch mới" : "Nội dung chiến dịch"}</h2>
+            <fieldset className="wc-fs wc-form" disabled={locked || busy}>
+              <TextField
+                label="Tên chiến dịch"
+                placeholder="Ví dụ: Thu đông giảm 15%"
+                required
+                error={errors.name}
+                hint="1–120 ký tự; phần đầu tên thành liên kết /uu-dai/… trên website"
+                maxLength={NAME_MAX + 20}
+                value={draft.name}
+                onChange={(v) => {
+                  edit({ name: v });
+                }}
+              />
+              <div className="wc-row">
+                <Select
+                  label="Phạm vi"
+                  value={draft.scope}
+                  options={SCOPES.map((v) => ({ value: v, label: SCOPE_TEXT[v] }))}
+                  onChange={(v) => {
+                    edit({ scope: asScope(v), targets: [] });
+                  }}
+                />
+                <TextField
+                  label="Phần trăm giảm"
+                  placeholder="Ví dụ: 15"
+                  required
+                  error={
+                    errors.percent ??
+                    (tooHigh ? `${percentTooHighText(draft.percent, maxPercent)} ${TEXT_RAISE_CAP}` : undefined)
+                  }
+                  hint={percentHint(maxPercent)}
+                  maxLength={3}
+                  suffix="%"
+                  value={draft.percent}
+                  onChange={(v) => {
+                    edit({ percent: v });
+                  }}
+                />
+              </div>
+              {draft.scope !== "all" && !locked && (
+                <TargetPicker
+                  key={draft.scope}
+                  scope={draft.scope}
+                  picked={draft.targets}
+                  error={errors.targets}
+                  onChange={(targets) => {
+                    edit({ targets });
+                  }}
+                />
+              )}
+              {draft.scope !== "all" && locked && (
+                <div className="picks">
+                  {draft.targets.map((t) => (
+                    <span key={t.id} className="tag">
+                      {t.name}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="wc-row">
+                <DateTimeField
+                  required
+                  label="Bắt đầu (giờ Việt Nam)"
+                  value={draft.start}
+                  error={errors.start}
+                  onChange={(v) => {
+                    edit({ start: v });
+                  }}
+                />
+                <DateTimeField
+                  required
+                  label="Kết thúc (giờ Việt Nam)"
+                  value={draft.end}
+                  error={errors.end}
+                  onChange={(v) => {
+                    edit({ end: v });
+                  }}
+                />
+              </div>
+              <Checkbox
+                label="Cho dùng mã giảm giá cùng chiến dịch"
+                description="Tắt: món đang có giá chiến dịch không tính vào tiền được giảm của mã."
+                checked={draft.allowCoupon}
+                onChange={(v) => {
+                  edit({ allowCoupon: v });
+                }}
+              />
+              <Checkbox
+                label='Hàng cắt mã: hiện các mẫu này trong mục "Siêu ưu đãi" trên website'
+                checked={draft.clearance}
+                onChange={(v) => {
+                  edit({ clearance: v });
+                }}
+              />
+            </fieldset>
+            {otherError !== null && <Notice tone="err">{otherError}</Notice>}
+            {previewAction.message !== null && !conflict && <Notice tone="err">{previewAction.message}</Notice>}
+          </section>
+          <aside className="stack">
+            <PreviewCard
+              preview={preview}
+              base={base}
+              stale={stale}
+              action={
+                !locked && (
+                  <Button disabled={busy} aria-label="Xem trước giá" onClick={() => void onPreview()}>
+                    Xem
+                  </Button>
+                )
+              }
+            />
+          </aside>
+        </div>
+        {/* Ghi chú luôn có (rỗng khi chưa lưu) để nút nằm bên phải thanh như thanh Lưu của màn khác. */}
+        <ActionBar
+          note={
+            saved ? (
+              <span className="small" role="status">
+                Đã lưu.
+              </span>
+            ) : (
+              ""
+            )
+          }
+        >
+          <Button variant="text" to={LIST}>
+            {locked ? "Quay lại" : "Hủy"}
+          </Button>
+          {!locked && (
+            <>
+              <Button variant="primary" disabled={busy} onClick={() => void onSave()}>
+                {base === null || base.state === "draft" ? "Lưu bản nháp" : "Lưu"}
+              </Button>
+            </>
+          )}
+        </ActionBar>
+      </Stack>
 
-      {pausing && base !== null && (
+      {stateMode !== null && base !== null && (
         <StateDialog
           campaign={base}
-          mode="pauseEdit"
+          mode={stateMode}
           onClose={() => {
-            setPausing(false);
+            setStateMode(null);
           }}
           onDone={(c) => {
-            setPausing(false);
+            setStateMode(null);
             setBase(c);
             after(c);
           }}

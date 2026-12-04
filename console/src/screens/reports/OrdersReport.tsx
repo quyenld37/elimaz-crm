@@ -11,18 +11,23 @@ import {
   type SalesOrdersRow,
 } from "../../api";
 import { unwrap } from "../../app/errors";
-import { DataTable, EmptyState, Notice, Segmented, type DataColumn } from "../../ui";
+import { DataTable, EmptyState, Notice, Segmented, Select, type DataColumn } from "../../ui";
 import { queryKey } from "../../app/queryClient";
+import { CalcNote } from "./CalcNote";
 import { CellNumber, MoneyCell } from "./CellNumber";
 import { DrilldownPanel } from "./DrilldownPanel";
 import { MultiFilter } from "./MultiFilter";
+import { PhoneFilters, useIsPhone } from "./PhoneFilters";
 import { OrdersSummary } from "./OrdersSummary";
 import { ReportBanners } from "./ReportBanners";
 import { ReportPeriodPicker, SalesReportPage } from "./SalesReportPage";
 import { parseCell, writeCell, type Basis, type Cell } from "./cells";
 import { clockTime, count, periodText, rate, vnd } from "./format";
 import {
+  COMMON_GROUPS,
+  FILTER_FIELDS,
   GROUPS,
+  OTHER_GROUPS,
   filterQuery,
   groupLabel,
   hasFilters,
@@ -38,8 +43,7 @@ import { useReportPeriod } from "./useReportPeriod";
 import { useExportRun } from "./useRunNotice";
 
 export const TEXT_EMPTY = "Không có đơn khớp bộ lọc";
-const SUB =
-  "Đơn theo trạng thái, nguồn, nhân viên, kênh, Page, hãng hoặc ngày. Tổng của bảng bằng tổng các ô, bằng số dòng của danh sách chi tiết khi bấm vào ô.";
+const SUB = "Đơn theo trạng thái, nguồn, nhân viên, kênh, Page, hãng hoặc ngày. Bấm một ô số để xem các đơn.";
 
 const parseBasis = (v: string | null): Basis => (v === "completed" ? "completed" : "placed");
 
@@ -168,6 +172,7 @@ export function OrdersReport() {
   const { sp, setSp, period, bad } = rp;
   const basis = parseBasis(sp.get("tinh"));
   const groupBy: ReportDimension = parseGroup(sp.get("nhom"));
+  const isCommon = COMMON_GROUPS.includes(groupBy);
   const filters = parseFilters(sp);
   const parsedCell = parseCell(sp);
   const open = parsedCell !== null && (parsedCell.basis ?? "placed") === basis ? parsedCell : null;
@@ -197,6 +202,12 @@ export function OrdersReport() {
       writeFilters(n, f);
     });
   };
+  const phone = useIsPhone();
+  const chipsOf = [
+    periodText(period.from, period.to),
+    basis === "completed" ? "Ngày hoàn tất" : "Ngày lên đơn",
+    `Nhóm theo ${groupLabel(groupBy).toLowerCase()}`,
+  ];
   const loading = rep.phase === "loading" && bad === null;
   const data = rep.phase === "ready" ? rep.data : null;
   const showPanel = open !== null && data !== null;
@@ -206,43 +217,75 @@ export function OrdersReport() {
     <SalesReportPage title="Báo cáo đơn" tab="don" sub={SUB} rep={rep} exp={exp} periodBad={bad !== null}>
       <div className={showPanel ? "dd is-open" : "dd"}>
         <div className="rep-main stack">
-          <ReportPeriodPicker rp={rp} disabled={loading} />
-          <div className="rep-f">
-            <Segmented
-              label="Tính theo"
-              value={basis}
-              options={[
-                { value: "placed", label: "Ngày lên đơn" },
-                { value: "completed", label: "Ngày hoàn tất" },
-              ]}
-              onChange={(v) => {
-                update((n) => {
-                  n.set("tinh", parseBasis(v));
-                });
-              }}
-            />
-            <Segmented
-              label="Nhóm theo"
-              value={groupBy}
-              options={GROUPS.map((g) => ({ value: g.value, label: g.label }))}
-              onChange={(v) => {
-                update((n) => {
-                  n.set("nhom", parseGroup(v));
-                });
-              }}
-            />
-          </div>
-          <MultiFilter value={filters} lists={lists.data} onChange={onFilters} disabled={loading} />
+          <PhoneFilters chips={chipsOf} count={FILTER_FIELDS.filter((f) => filters[f.field].length > 0).length}>
+            <ReportPeriodPicker rp={rp} disabled={loading} />
+            <div className="rep-f">
+              <Segmented
+                tone="soft"
+                label="Tính theo"
+                value={basis}
+                options={[
+                  { value: "placed", label: "Ngày lên đơn" },
+                  { value: "completed", label: "Ngày hoàn tất" },
+                ]}
+                onChange={(v) => {
+                  update((n) => {
+                    n.set("tinh", parseBasis(v));
+                  });
+                }}
+              />
+              <Segmented
+                tone="soft"
+                label="Nhóm theo"
+                value={isCommon ? groupBy : ""}
+                options={GROUPS.filter((g) => COMMON_GROUPS.includes(g.value)).map((g) => ({
+                  value: g.value,
+                  label: g.label,
+                }))}
+                onChange={(v) => {
+                  update((n) => {
+                    n.set("nhom", parseGroup(v));
+                  });
+                }}
+              />
+              <Select
+                label={isCommon ? "Khác" : `Khác: ${groupLabel(groupBy)}`}
+                placeholder="Khác"
+                value={isCommon ? "" : groupBy}
+                options={OTHER_GROUPS.map((g) => ({ value: g.value, label: g.label }))}
+                onChange={(v) => {
+                  if (v === "") return;
+                  update((n) => {
+                    n.set("nhom", parseGroup(v));
+                  });
+                }}
+              />
+              <MultiFilter
+                value={filters}
+                lists={lists.data}
+                onChange={onFilters}
+                disabled={loading}
+                label={phone ? "Lọc thêm" : "Bộ lọc"}
+              />
+            </div>
+          </PhoneFilters>
           {lists.isError && <Notice tone="err">Không tải được danh sách bộ lọc. Tải lại trang để thử lại.</Notice>}
           <ReportBanners rep={rep} failedHint="Thu hẹp kỳ hay thêm bộ lọc, rồi bấm Tải lại." />
           {data !== null && rep.updatedAt !== null && (
             <>
               <div className="meta">
-                <span>
-                  Theo <b>{basis === "completed" ? "ngày hoàn tất" : "ngày lên đơn"}</b>
-                  {basis === "completed" ? " (giao thành công hoặc hoàn về kho)" : ""} ·{" "}
-                  {periodText(period.from, period.to)}, giờ Việt Nam
-                </span>
+                {/* Điện thoại: chip lọc đã ghi cơ sở ngày và kỳ, không lặp lại; chỉ giữ phần giải thích của ngày hoàn tất. */}
+                {(!phone || basis === "completed") && (
+                  <span>
+                    {!phone && (
+                      <>
+                        Theo <b>{basis === "completed" ? "ngày hoàn tất" : "ngày lên đơn"}</b>
+                      </>
+                    )}
+                    {basis === "completed" ? `${phone ? "" : " "}(giao thành công hoặc hoàn về kho)` : ""}
+                    {!phone && ` · ${periodText(period.from, period.to)}, giờ Việt Nam`}
+                  </span>
+                )}
                 <span>
                   Cập nhật lúc <b>{clockTime(rep.updatedAt)}</b>
                 </span>
@@ -277,14 +320,16 @@ export function OrdersReport() {
                   />
                 </>
               )}
-              <p className="xs muted">
-                {basis === "completed"
-                  ? 'Theo ngày hoàn tất: tập là đơn giao xong hoặc hoàn trong kỳ; số đơn = thành công + hoàn; doanh số chỉ của đơn giao xong; cột Đơn lên, Hủy ẩn. Đơn thiếu kênh vào "Không xác định", không tự gán vào Facebook.'
-                  : 'Tỷ lệ thành công = thành công ÷ (thành công + hoàn); chưa có đơn kết thúc thì hiện "—". Giá trị TB = doanh số ÷ đơn lên chưa hủy, làm tròn tới đồng.'}
-              </p>
-              <p className="small muted">
-                Doanh số = tiền hàng sau giảm giá, chưa gồm ship; chưa phải doanh thu kế toán.
-              </p>
+              <CalcNote>
+                <p className="xs muted">
+                  {basis === "completed"
+                    ? 'Theo ngày hoàn tất: tập là đơn giao xong hoặc hoàn trong kỳ; số đơn = thành công + hoàn; doanh số chỉ của đơn giao xong; cột Đơn lên, Hủy ẩn. Đơn thiếu kênh vào "Không xác định", không tự gán vào Facebook.'
+                    : 'Tỷ lệ thành công = thành công ÷ (thành công + hoàn); chưa có đơn kết thúc thì hiện "—". Giá trị TB = doanh số ÷ đơn lên chưa hủy, làm tròn tới đồng.'}
+                </p>
+                <p className="small muted">
+                  Doanh số = tiền hàng sau giảm giá, chưa gồm ship; chưa phải doanh thu kế toán.
+                </p>
+              </CalcNote>
             </>
           )}
         </div>

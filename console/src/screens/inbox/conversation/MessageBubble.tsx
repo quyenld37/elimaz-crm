@@ -43,8 +43,18 @@ function Body({ text, extra }: { text: string; extra?: ReactNode }) {
   );
 }
 
+/** Comment đang được trả lời ở ô soạn đáy (C4): công khai hay nhắn riêng. */
+export interface ReplyTarget {
+  m: ChatMessage;
+  mode: "public" | "private";
+}
+
 export interface BubbleContext {
   conversationId: string;
+  /** Bấm "Trả lời công khai" / "Nhắn riêng" dưới comment → ô soạn đáy nhận comment đó làm đích. */
+  onReply: (target: ReplyTarget) => void;
+  /** Đích đang chọn ở ô soạn (để làm sáng chữ thao tác của đúng comment). */
+  target: ReplyTarget | null;
   canReply: boolean;
   readOnly: boolean;
   features: ChannelFeatures | undefined;
@@ -74,7 +84,7 @@ function OutBody({ m, ctx }: { m: ChatMessage; ctx: BubbleContext }) {
       {(m.quickReplies?.length ?? 0) > 0 && (
         <div className="lbs qr-out">
           {m.quickReplies?.map((q) => (
-            <span key={q.payload} className="chip chip-line">
+            <span key={q.payload} className="chip chip-line qr-chip" title={q.title}>
               {q.title}
             </span>
           ))}
@@ -95,18 +105,25 @@ export function MessageBubble({
   m,
   replies = [],
   ctx,
+  cont = false,
+  last = true,
 }: {
   m: ChatMessage;
   /** Trả lời công khai của shop cho comment này (lồng dưới). */
   replies?: readonly ChatMessage[];
   ctx: BubbleContext;
+  /** Liền với tin trước của cùng người (gom nhóm): ẩn tên người gửi, khoảng cách hẹp. */
+  cont?: boolean;
+  /** Tin cuối của nhóm: chỉ tin này ghi giờ. */
+  last?: boolean;
 }) {
+  const grp = `${cont ? " cont" : ""}${last ? " last" : ""}`;
   if (m.kind === "system") return <p className="sys">{m.body ?? ""}</p>;
 
   if (m.origin === "history") {
     const who = m.direction === "in" ? "Khách" : "Page";
     return (
-      <div className={`msg ${m.direction} hist`}>
+      <div className={`msg ${m.direction} hist${grp}`}>
         <span className="who">{`${who} · ${dayMonth(m.sentAt)} · trước khi kết nối CRM`}</span>
         {m.body !== undefined && <Body text={m.body} />}
         <AttachmentView
@@ -120,7 +137,7 @@ export function MessageBubble({
 
   if (m.kind === "note")
     return (
-      <div className="msg out note">
+      <div className={`msg out note${grp}`}>
         <span className="who">{`${m.senderName ?? m.sender?.name ?? ""} · ghi chú`}</span>
         <Body text={m.body ?? ""} extra={<span className="bub-k">Ghi chú nội bộ · Chỉ nhân viên thấy</span>} />
         <div className="meta">{`${hhmm(m.sentAt)} · không gửi cho khách`}</div>
@@ -136,7 +153,7 @@ export function MessageBubble({
           : "";
     const who = m.kind === "private_reply" ? `Nhắn riêng · ${outWho(m)}` : outWho(m);
     return (
-      <div className={`msg out${cls}${m.sendStatus === "discarded" ? " gone" : ""}`}>
+      <div className={`msg out${cls}${m.sendStatus === "discarded" ? " gone" : ""}${grp}`}>
         {who !== "" && <span className="who">{who}</span>}
         <OutBody m={m} ctx={ctx} />
       </div>
@@ -146,17 +163,18 @@ export function MessageBubble({
   const comment = m.kind === "comment";
   const name = m.senderName ?? "";
   return (
-    <div className={m.removed ? "msg in gone" : "msg in"}>
+    <div className={`${m.removed ? "msg in gone" : "msg in"}${comment ? " cmt" : ""}${grp}`}>
       {comment && <span className="who">{name === "" ? "comment" : `${name} · comment`}</span>}
       {m.removed ? (
         <>
-          <div className="bub">Khách đã xóa comment này</div>
-          <ul className="revs" aria-label="Nội dung trước khi xóa">
-            <li>
-              <span className="at">{`${hhmm(m.sentAt)} · trước khi xóa`}</span>
-              {m.body ?? ""}
-            </li>
-          </ul>
+          <p className="gone-line">
+            {`Khách đã xóa comment này · ${hhmm(m.sentAt)}`}
+            {m.body !== undefined && m.body !== "" && (
+              <span className="gone-old" aria-label="Nội dung trước khi xóa">
+                {` · trước khi xóa: “${m.body}”`}
+              </span>
+            )}
+          </p>
         </>
       ) : (
         <>
@@ -187,6 +205,8 @@ export function MessageBubble({
               readOnly={ctx.readOnly}
               nowMs={ctx.nowMs}
               onChanged={ctx.onChanged}
+              onReply={ctx.onReply}
+              target={ctx.target}
             />
           )}
         </>
@@ -194,7 +214,7 @@ export function MessageBubble({
       {replies.length > 0 && (
         <div className="reply-in">
           {replies.map((r) => (
-            <div key={r.id} className="msg out reply">
+            <div key={r.id} className="msg out reply last">
               <span className="who">{`Trả lời công khai · ${outWho(r)}`}</span>
               <OutBody m={r} ctx={ctx} />
             </div>

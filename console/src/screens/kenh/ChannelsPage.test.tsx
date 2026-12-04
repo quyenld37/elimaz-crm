@@ -83,6 +83,31 @@ describe("danh sách tài khoản kênh", () => {
     expect(within(d).getByText(/mã truy cập còn hiệu lực · đủ quyền/)).toBeTruthy();
   });
 
+  it("L8: Page mất quyền → thanh đỏ đầu trang chỉ báo; nút Kết nối lại duy nhất nằm trên dòng Page", async () => {
+    fake.channels = [account({ status: "degraded", statusReason: "token_invalid", name: "ELIMAZ Sale", id: P2 })];
+    fake.replies.push({ status: 200, body: { authorizeUrl: "https://www.facebook.com/v23.0/dialog/oauth?state=s" } });
+    renderPage();
+    await screen.findByText("1 Page mất quyền: ELIMAZ Sale.");
+    // Điểm 6 (ux-0312): khung báo không lặp nút; chỉ còn nút trên dòng Page.
+    const btns = screen.getAllByRole("button", { name: "Kết nối lại" });
+    expect(btns).toHaveLength(1);
+    const [rowBtn] = btns;
+    if (rowBtn === undefined) throw new Error("thiếu nút Kết nối lại");
+    fireEvent.click(rowBtn);
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith("https://www.facebook.com/v23.0/dialog/oauth?state=s");
+    });
+  });
+
+  it("L8: nhiều Page mất quyền → thanh đỏ ghi 3 tên (mỗi tên cắt ở 40 ký tự) và 'và N Page khác'", async () => {
+    const long = "Đ".repeat(60);
+    fake.channels = ["A", "B", long, "D", "E"].map((name, i) =>
+      account({ status: "degraded", statusReason: "token_invalid", name, id: `p${String(i)}` }),
+    );
+    renderPage();
+    await screen.findByText(`5 Page mất quyền: A, B, ${"Đ".repeat(39)}… và 2 Page khác.`);
+  });
+
   it("Page mất quyền (HT15): chip đỏ, hộp đỏ nói tin vẫn được nhận, nút chính Kết nối lại mở Facebook cùng tab", async () => {
     fake.channels = [account({ status: "degraded", statusReason: "token_invalid", name: "ELIMAZ Sale", id: P2 })];
     fake.replies.push({ status: 200, body: { authorizeUrl: "https://www.facebook.com/v23.0/dialog/oauth?state=s" } });

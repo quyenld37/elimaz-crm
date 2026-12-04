@@ -161,6 +161,28 @@ func UpdateFlashSale(ctx context.Context, tx pgx.Tx, id uuid.UUID, in FlashSaleI
 	return FlashSaleChange{Before: before, After: flashSaleFrom(store.FlashSaleByIDRow(row))}, nil
 }
 
+// DeleteFlashSale xóa đợt nháp id cùng các món của nó (Task 637): khóa dòng đợt (ADR-46 nhóm 10), kiểm còn nháp (đợt đã
+// lên lịch, đang mở, đã đóng giữ lại làm lịch sử, → ErrNotEditable), xóa món rồi đợt. Trả đợt trước khi xóa cho audit.
+// Không có → ErrNotFound.
+func DeleteFlashSale(ctx context.Context, tx pgx.Tx, id uuid.UUID) (FlashSale, error) {
+	q := store.New(tx)
+	before, err := lockDraftSale(ctx, q, id)
+	if err != nil {
+		return FlashSale{}, err
+	}
+	if _, err := q.DeleteFlashItemsBySale(ctx, id); err != nil {
+		return FlashSale{}, fmt.Errorf("xóa món của đợt flash sale: %w", err)
+	}
+	n, err := q.DeleteFlashSale(ctx, id)
+	if err != nil {
+		return FlashSale{}, fmt.Errorf("xóa đợt flash sale: %w", err)
+	}
+	if n != 1 {
+		return FlashSale{}, ErrNotEditable // không xảy ra khi giữ khóa dòng
+	}
+	return before, nil
+}
+
 // AddFlashItem thêm món vào đợt nháp saleID: biến thể bán được (người bán lấy từ biến thể), giá flash nhỏ hơn giá
 // thường, kho là kho mặc định của shop. Đợt không có → ErrNotFound; không nháp → ErrNotEditable; biến thể không có hay
 // không bán được → ErrVariantNotForSale; giá không giảm → ErrNotADiscount; biến thể đã có → ErrFlashItemExists; số

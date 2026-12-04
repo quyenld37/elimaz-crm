@@ -145,6 +145,19 @@ export function CallbackDrawer(props: {
               Giao cho…
             </Button>
           )}
+          {task.assignee === undefined && (
+            <Button
+              loading={claim.pending}
+              disabled={write.pending}
+              onClick={() => {
+                void claim.run(task).then(() => {
+                  reloadOps(qc);
+                });
+              }}
+            >
+              Nhận việc
+            </Button>
+          )}
           <Button
             variant="primary"
             loading={write.pending}

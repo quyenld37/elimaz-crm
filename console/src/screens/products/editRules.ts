@@ -553,3 +553,51 @@ export function applyOrder({ base, edit }: Pair, p: Product): Pair {
   delete next.moved;
   return { base: { ...base, rows, version: p.version }, edit: next };
 }
+
+const NUMBER_VI = new Intl.NumberFormat("vi-VN");
+
+/** Việc cần lưu theo từng bước, dựng câu "tên mẫu, giá bán 2 biến thể" cho thanh Lưu và hộp hỏi khi rời trang (S, HV24). */
+export function changeSummary(plan: readonly SaveStep[]): { count: number; text: string } {
+  const items: string[] = [];
+  const PRODUCT_FIELD: Readonly<Record<string, string>> = {
+    name: "tên mẫu",
+    description: "mô tả",
+    status: "trạng thái",
+    article: "bài viết",
+    measureCm: "số đo",
+  };
+  const variantFields = new Map<string, number>();
+  let added = 0;
+  for (const s of plan) {
+    switch (s.kind) {
+      case "product":
+        for (const k of Object.keys(s.body)) items.push(PRODUCT_FIELD[k] ?? k);
+        break;
+      case "classification":
+        items.push("phân loại");
+        break;
+      case "add":
+        added++;
+        break;
+      case "order":
+        items.push("thứ tự biến thể");
+        break;
+      case "variant":
+        for (const k of Object.keys(s.body)) {
+          if (k === "version") continue;
+          variantFields.set(k, (variantFields.get(k) ?? 0) + 1);
+        }
+        break;
+    }
+  }
+  if (added > 0) items.push(`${NUMBER_VI.format(added)} biến thể mới`);
+  const VARIANT_FIELD: Readonly<Record<string, string>> = {
+    sku: "SKU",
+    barcode: "barcode",
+    price: "giá bán",
+    costPrice: "giá nhập",
+    status: "trạng thái",
+  };
+  for (const [k, n] of variantFields) items.push(`${VARIANT_FIELD[k] ?? k} ${NUMBER_VI.format(n)} biến thể`);
+  return { count: items.length, text: items.join(", ") };
+}

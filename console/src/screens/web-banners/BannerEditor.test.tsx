@@ -5,6 +5,8 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HomeBannerHidden } from "../../api";
+import { clearDialogs, clearToasts } from "../../ui";
+import { readDateTime } from "../../ui/dateTestkit";
 import { HIDDEN_TEXT } from "./bannerRules";
 import {
   B,
@@ -32,6 +34,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  clearToasts();
+  clearDialogs();
   vi.unstubAllGlobals();
 });
 
@@ -61,6 +65,12 @@ const bannerIds = () => {
   return Array.isArray(bs) ? bs.map((b: { id: string }) => b.id) : [];
 };
 
+/** W11: "Thêm banner" là một nút có menu loại; chọn một loại để thêm. */
+function addKind(label: string) {
+  fireEvent.click(button("Thêm banner"));
+  fireEvent.click(screen.getByRole("menuitem", { name: label }));
+}
+
 /** Mở màn với danh sách l; chờ quyền đọc xong (ô bật của banner 1, hay nút thêm khi chưa có banner, mở khóa). */
 async function open(l = fake.list, waitManage = true) {
   fake.list = l;
@@ -68,8 +78,7 @@ async function open(l = fake.list, waitManage = true) {
   await screen.findByRole("list", { name: "Banner trên trang chủ" });
   if (!waitManage) return view;
   await waitFor(() => {
-    const el =
-      l.banners.length === 0 ? button("+ Thêm banner") : screen.getByRole("checkbox", { name: "Bật banner 1" });
+    const el = l.banners.length === 0 ? button("Thêm banner") : screen.getByRole("checkbox", { name: "Bật banner 1" });
     expect(el).toHaveProperty("disabled", false);
   });
   return view;
@@ -115,15 +124,14 @@ describe("Danh sách (trạng thái A)", () => {
   it("0 banner → khối Chưa có banner, vẫn thêm được", async () => {
     await open(list([]));
     expect(screen.getByRole("heading", { name: "Chưa có banner" })).toBeTruthy();
-    expect(button("+ Thêm banner")).toHaveProperty("disabled", false);
+    expect(button("Thêm banner")).toHaveProperty("disabled", false);
   });
 });
 
 describe("Sửa danh sách", () => {
   it("8 banner → ô loại và nút thêm khóa, câu Đã đủ 8", async () => {
     await open(list([1, 2, 3, 4, 5, 6, 7, 8].map((n) => promo(n))));
-    expect(button("+ Thêm banner")).toHaveProperty("disabled", true);
-    expect(screen.getByLabelText("Loại banner mới")).toHaveProperty("disabled", true);
+    expect(button("Thêm banner")).toHaveProperty("disabled", true);
     expect(screen.getByText("Đã đủ 8 banner. Xóa một banner để thêm banner mới.")).toBeTruthy();
     expect(button("Nhân bản")).toHaveProperty("disabled", true);
   });
@@ -131,8 +139,7 @@ describe("Sửa danh sách", () => {
   it("thêm Xu hướng, bật/tắt, lên, nhân bản (bản sao tắt), xóa → lưu gửi revision và đúng danh sách", async () => {
     await open(list([promo(1), promo(2)]));
     expect(screen.queryByRole("button", { name: "Lưu banner" })).toBeNull();
-    fireEvent.change(screen.getByLabelText("Loại banner mới"), { target: { value: "trending" } });
-    fireEvent.click(button("+ Thêm banner"));
+    addKind("Xu hướng");
     expect(rows()).toHaveLength(3);
     expect(screen.getByRole("heading", { name: "Banner 3 · Xu hướng" })).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: "Bật banner 1" }));
@@ -227,8 +234,8 @@ describe("Sửa danh sách", () => {
     fireEvent.click(button("Bỏ ghim Áo len cổ lọ"));
     expect(screen.getByLabelText("Tìm sản phẩm để ghim")).toBeTruthy();
     fireEvent.click(button("Theo thời gian chiến dịch"));
-    expect(screen.getByLabelText("Hiện từ (giờ Việt Nam)")).toHaveProperty("value", "2026-11-15T00:00");
-    expect(screen.getByLabelText("Hiện đến (giờ Việt Nam)")).toHaveProperty("value", "2026-11-25T23:59");
+    expect(readDateTime(screen.getByLabelText("Hiện từ (giờ Việt Nam)"))).toBe("2026-11-15T00:00");
+    expect(readDateTime(screen.getByLabelText("Hiện đến (giờ Việt Nam)"))).toBe("2026-11-25T23:59");
     fireEvent.change(screen.getByLabelText("Tiêu đề (dấu phẩy để xuống dòng)"), {
       target: { value: "Xả hàng thu đông, chỉ còn 10 ngày" },
     });
@@ -343,8 +350,8 @@ describe("Xem trước (trạng thái D)", () => {
     });
     expect(fake.previews).toHaveLength(1);
     expect(fake.previews[0]).toMatchObject({ banners: [{ id: B(1), enabled: false }] });
-    fireEvent.click(button("Điện thoại"));
-    expect(button("Điện thoại").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Điện thoại" }));
+    expect(screen.getByRole("radio", { name: "Điện thoại" }).getAttribute("aria-checked")).toBe("true");
   });
 });
 
@@ -396,7 +403,7 @@ describe("Lưu (trạng thái E)", () => {
     await screen.findByRole("button", { name: "Đang lưu…" });
     expect(locked(screen.getByRole("checkbox", { name: "Bật banner 1" }))).toBe(true);
     expect(locked(button("Đưa banner 1 xuống"))).toBe(true);
-    expect(locked(button("+ Thêm banner"))).toBe(true);
+    expect(locked(button("Thêm banner"))).toBe(true);
     expect(locked(button("Nhân bản"))).toBe(true);
     expect(locked(button("Bỏ thay đổi"))).toBe(true);
     expect(screen.getByText("Trong lúc lưu không bật/tắt, đổi thứ tự, sửa hay kéo thả được.")).toBeTruthy();
@@ -428,7 +435,7 @@ describe("Lưu (trạng thái E)", () => {
     await open(list([promo(1)]), false);
     await screen.findByText(/Bạn chỉ có quyền xem nội dung website/);
     expect(locked(screen.getByRole("checkbox", { name: "Bật banner 1" }))).toBe(true);
-    expect(locked(button("+ Thêm banner"))).toBe(true);
+    expect(locked(button("Thêm banner"))).toBe(true);
     expect(locked(button("Xóa"))).toBe(true);
     expect(rows()[0]?.getAttribute("draggable")).toBe("false");
   });
@@ -440,5 +447,76 @@ describe("Lưu (trạng thái E)", () => {
     fireEvent.click(button("Lưu banner"));
     await screen.findByText("Sản phẩm ghim phải đang bán và thuộc chiến dịch hoặc danh mục của banner");
     expect(button("Lưu banner")).toHaveProperty("disabled", false);
+  });
+});
+
+describe("Bố cục, thêm, xóa có hoàn tác, rời trang (W9, W10, W11, W14)", () => {
+  it("W11: menu có đúng 5 loại; chọn Danh mục thêm banner danh mục", async () => {
+    await open(list([promo(1)]));
+    fireEvent.click(button("Thêm banner"));
+    const items = screen.getAllByRole("menuitem").map((x) => x.textContent);
+    expect(items).toEqual(["Giảm giá", "Xu hướng", "Hàng mới", "Danh mục", "Ảnh thiết kế"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Danh mục" }));
+    expect(screen.getByRole("heading", { name: "Banner 2 · Danh mục" })).toBeTruthy();
+  });
+
+  it("W11: đủ 8 banner → nút Thêm khóa và có lý do bằng chữ", async () => {
+    await open(list([1, 2, 3, 4, 5, 6, 7, 8].map((n) => promo(n))));
+    expect(locked(button("Thêm banner"))).toBe(true);
+    expect(screen.getByText("Đã đủ 8 banner. Xóa một banner để thêm banner mới.")).toBeTruthy();
+  });
+
+  it("W9: xem trước nằm cùng khung 3 cột với danh sách và form, không còn ở cuối trang", async () => {
+    await open(list([promo(1)]));
+    const grid = screen.getByRole("list", { name: "Banner trên trang chủ" }).closest(".ed");
+    expect(grid).not.toBeNull();
+    expect(grid?.contains(screen.getByRole("region", { name: "Xem trước" }))).toBe(true);
+    expect(grid?.contains(screen.getByRole("group", { name: "Sửa banner 1" }))).toBe(true);
+  });
+
+  it("W10: Xóa không hỏi, hiện toast Hoàn tác; Hoàn tác trả đúng vị trí và hết thay đổi chưa lưu", async () => {
+    await open(list([promo(1), promo(2), promo(3)]));
+    fireEvent.click(within(rows()[1] ?? document.body).getByRole("button", { name: /Banner 2/ }));
+    fireEvent.click(button("Xóa"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(rows()).toHaveLength(2);
+    expect(screen.getByText("Đã xóa banner 2")).toBeTruthy();
+    expect(button("Lưu banner")).toBeTruthy();
+    fireEvent.click(button("Hoàn tác"));
+    expect(rows()).toHaveLength(3);
+    expect(rows()[1]?.textContent).toContain("Banner 2");
+    expect(screen.queryByRole("button", { name: "Lưu banner" })).toBeNull();
+  });
+
+  it("W10: xóa chỉ áp khi bấm Lưu (chưa Lưu thì chưa gửi gì)", async () => {
+    await open(list([promo(1), promo(2)]));
+    fireEvent.click(button("Xóa"));
+    expect(fake.writes.filter((w) => w.method === "PUT")).toHaveLength(0);
+    await saveFirst();
+    expect(bannerIds()).toEqual([B(2)]);
+  });
+
+  it("W14: rời trang khi chưa lưu → hỏi, liệt kê đổi gì; Ở lại giữ nguyên, Bỏ thay đổi đi tiếp", async () => {
+    const { router } = await open(list([promo(1), promo(2)]));
+    fireEvent.click(button("Xóa"));
+    void router.navigate("/other");
+    const dlg = await screen.findByRole("alertdialog", { name: "Bỏ 1 thay đổi chưa lưu?" });
+    expect(within(dlg).getByText(/Đã xóa Banner 1/)).toBeTruthy();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Ở lại" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+    expect(router.state.location.pathname).toBe("/website/banner");
+    void router.navigate("/other");
+    const again = await screen.findByRole("alertdialog", { name: "Bỏ 1 thay đổi chưa lưu?" });
+    fireEvent.click(within(again).getByRole("button", { name: "Bỏ thay đổi" }));
+    await screen.findByText("Trang khác");
+  });
+
+  it("W14: không có thay đổi thì rời trang không hỏi", async () => {
+    const { router } = await open(list([promo(1)]));
+    void router.navigate("/other");
+    await screen.findByText("Trang khác");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });

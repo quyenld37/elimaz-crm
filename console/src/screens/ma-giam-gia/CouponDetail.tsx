@@ -3,7 +3,7 @@
 // cuối, tổng lượt (không dưới số đã dùng) và bật/tắt; ô khác khóa và chỉ gửi bốn trường đó (coupon_locked_after_use).
 // API chưa cho bỏ trống một mức đã đặt (giảm tối đa, tổng lượt, lượt mỗi khách): ô đó không để trống được.
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { updateCoupon, type Coupon, type UpdateCouponRequest } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -18,16 +18,23 @@ import {
   Notice,
   PageHeader,
   SaveBar,
+  Stack,
+  StatTile,
+  StatTiles,
   StatusChip,
   TextField,
+  isVersionConflict,
+  useConflict,
   type DataColumn,
 } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
+import { copyCode } from "./copyCode";
 import { headers, reloadCoupons, useCoupon, usePerms, useRedemptions } from "./couponData";
 import { MAX_NAME, TEXT_NEED_NAME, discountRow, termFields } from "./CouponForm";
 import {
   STATE_CHIP,
   changedTerms,
+  remainingText,
   couponState,
   readTerms,
   termsOf,
@@ -38,8 +45,10 @@ import {
 import "../don/don.css";
 import "./ma-giam-gia.css";
 
-const TEXT_CONFLICT = "Người khác vừa sửa mã này, tải lại";
 const TEXT_CANT_CLEAR = "Mã đã đặt mức này, không bỏ trống được";
+
+/** Ô "Còn" chỉ ghi thời gian còn lại; hết hạn, hết lượt, đã tắt đã nằm ở chip đầu trang. */
+const hasTimeLeft = (s: ReturnType<typeof couponState>) => s === "active" || s === "upcoming";
 
 type Errors = TermsErrors & { name?: string };
 
@@ -65,9 +74,11 @@ interface EditCardProps {
   /** Version máy chủ trả sau lần lưu gần nhất; thẻ dựng lại theo version nên câu "Đã lưu." do màn cha nhớ. */
   savedVersion: number | null;
   onSaved: (version: number) => void;
+  /** Cột phải (lượt dùng) cạnh thẻ; thanh Lưu nằm dưới cả hai cột để dính đáy trang. */
+  side: ReactNode;
 }
 
-function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps) {
+function EditCard({ c, locked, canManage, savedVersion, onSaved, side }: EditCardProps) {
   const qc = useQueryClient();
   const [name, setName] = useState(c.name);
   const [draft, setDraft] = useState<TermsDraft>(() => termsOf(c));
@@ -81,6 +92,7 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
   const toggle = useWriteAction((key, body: UpdateCouponRequest) =>
     unwrap(updateCoupon({ path: { couponId: c.id }, body, headers: headers(key) })),
   );
+  const conflictBox = useConflict();
   const readOnly = !canManage;
   const f = termFields({
     draft,
@@ -115,16 +127,29 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
       ...allowed,
     };
     const res = await save.run(body);
-    if (!res.ok) return;
+    if (!res.ok) {
+      void onConflict(res.error);
+      return;
+    }
     setEdited(false);
     onSaved(res.data.version);
     reloadCoupons(qc);
   };
 
+  /** W13: 409 version_conflict thành hộp conflict; chữ đang gõ giữ nguyên tới khi chọn "Tải bản mới rồi sửa lại". */
+  const onConflict = (err: unknown) =>
+    conflictBox.handle(err, {
+      what: "mã này",
+      onReload: () => {
+        reloadCoupons(qc);
+      },
+    });
+
   const setStatus = async (status: "active" | "disabled") => {
     const res = await toggle.run({ version: c.version, status });
     setAskOff(false);
     if (res.ok) reloadCoupons(qc);
+    else void onConflict(res.error);
   };
   const failed = save.error ?? toggle.error;
   const failedMsg = save.error !== null ? save.message : toggle.message;
@@ -132,6 +157,7 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
   const nameField = (
     <TextField
       label="Tên"
+      placeholder="Ví dụ: Mùa thu cho khách quay lại"
       error={errors.name}
       maxLength={MAX_NAME}
       disabled={readOnly}
@@ -144,100 +170,86 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
   );
 
   return (
-    <div className="card">
-      {locked && (
-        <div style={{ marginTop: 12 }}>
-          <Notice tone="info">
-            {`Mã đã có lượt dùng: chỉ đổi được tên, ngày hết hạn, tổng lượt (không dưới ${String(c.usedCount)}) và tắt mã. Muốn đổi mức giảm thì tạo mã mới.`}
-          </Notice>
+    <>
+      <div className="cols">
+        <div className="card c-form">
+          {locked && (
+            <Notice tone="info">
+              {`Mã đã có lượt dùng: chỉ đổi được tên, ngày hết hạn, tổng lượt (không dưới ${String(c.usedCount)}) và tắt mã. Muốn đổi mức giảm thì tạo mã mới.`}
+            </Notice>
+          )}
+          {locked ? (
+            <>
+              <div className="c-row c-row-3">
+                {nameField}
+                {f.to}
+                {f.maxUses("Tổng lượt", "Để trống: không giới hạn")}
+              </div>
+              <div className="c-row c-row-3">
+                {f.kind}
+                {f.value}
+                {f.maxDiscount}
+                {f.minSubtotal}
+                {f.from}
+                {f.perCustomer}
+              </div>
+            </>
+          ) : (
+            <>
+              {nameField}
+              {discountRow(f)}
+              <div className="c-row">
+                {f.from}
+                {f.to}
+                {f.maxUses("Tổng lượt", "Để trống: không giới hạn")}
+                {f.perCustomer}
+              </div>
+            </>
+          )}
+          <div className="c-sec">
+            {f.channels}
+            {f.release}
+          </div>
+          {canManage && (
+            <div className="row">
+              {c.status === "active" ? (
+                <Button
+                  variant="danger-line"
+                  disabled={toggle.pending || save.pending}
+                  onClick={() => {
+                    setAskOff(true);
+                  }}
+                >
+                  Tắt mã
+                </Button>
+              ) : (
+                <Button
+                  loading={toggle.pending}
+                  disabled={save.pending}
+                  loadingLabel="Đang bật…"
+                  onClick={() => {
+                    void setStatus("active");
+                  }}
+                >
+                  Bật lại
+                </Button>
+              )}
+            </div>
+          )}
+          {saved && <p className="small muted">Đã lưu.</p>}
+          {failed !== null && !isVersionConflict(failed) && <RefusalBox error={failed} message={failedMsg} />}
         </div>
-      )}
-      {locked ? (
-        <>
-          <div className="grid-f" style={{ marginTop: 16 }}>
-            {nameField}
-            {f.to}
-            {f.maxUses("Tổng lượt", "Để trống: không giới hạn")}
-          </div>
-          <div className="grid-f" style={{ marginTop: 16 }}>
-            {f.kind}
-            {f.value}
-            {f.maxDiscount}
-            {f.minSubtotal}
-            {f.from}
-            {f.perCustomer}
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="grid-f" style={{ marginTop: 16 }}>
-            {nameField}
-          </div>
-          <div style={{ marginTop: 16 }}>{discountRow(f)}</div>
-          <div className="grid-f" style={{ marginTop: 16 }}>
-            {f.from}
-            {f.to}
-            {f.maxUses("Tổng lượt", "Để trống: không giới hạn")}
-            {f.perCustomer}
-          </div>
-        </>
-      )}
-      <div className="stack-sm" style={{ marginTop: 16 }}>
-        {f.channels}
-        {f.release}
+        {side}
       </div>
       {canManage && (
-        <div className="stack-sm" style={{ marginTop: 16 }}>
-          <div className="row">
-            {c.status === "active" ? (
-              <Button
-                variant="danger-line"
-                disabled={toggle.pending || save.pending}
-                onClick={() => {
-                  setAskOff(true);
-                }}
-              >
-                Tắt mã
-              </Button>
-            ) : (
-              <Button
-                loading={toggle.pending}
-                disabled={save.pending}
-                loadingLabel="Đang bật…"
-                onClick={() => {
-                  void setStatus("active");
-                }}
-              >
-                Bật lại
-              </Button>
-            )}
-          </div>
-          <SaveBar
-            dirty={edited}
-            saving={save.pending}
-            {...(toggle.pending ? { blockedReason: "Đang đổi trạng thái mã" } : {})}
-            onSave={() => {
-              void onSave();
-            }}
-          />
-        </div>
-      )}
-      {saved && (
-        <p className="small muted" style={{ marginTop: 8 }}>
-          Đã lưu.
-        </p>
-      )}
-      {failed !== null && (
-        <div style={{ marginTop: 12 }}>
-          <RefusalBox
-            error={failed}
-            message={failedMsg}
-            conflictTitle={TEXT_CONFLICT}
-            onReload={() => {
-              reloadCoupons(qc);
-            }}
-          />
-        </div>
+        <SaveBar
+          dirty={edited}
+          saving={save.pending}
+          {...(toggle.pending ? { blockedReason: "Đang đổi trạng thái mã" } : {})}
+          onSave={() => {
+            void onSave();
+          }}
+        />
       )}
       {askOff && (
         <Dialog
@@ -274,7 +286,7 @@ function EditCard({ c, locked, canManage, savedVersion, onSaved }: EditCardProps
           <p>{`Đơn mới không dùng được mã này nữa. ${String(c.usedCount)} đơn đã dùng giữ nguyên phần giảm. Bật lại được bất cứ lúc nào.`}</p>
         </Dialog>
       )}
-    </div>
+    </>
   );
 }
 
@@ -312,7 +324,7 @@ function Redemptions({ id }: { id: string }) {
   const r = useRedemptions(id);
   const rows = r.data?.pages.flatMap((p) => p.items);
   return (
-    <div className="card">
+    <div className="card c-card">
       <h2>Lượt dùng</h2>
       <DataTable
         caption="Lượt dùng của mã"
@@ -348,12 +360,13 @@ export function CouponDetail() {
   const [savedVersion, setSavedVersion] = useState<number | null>(null);
   const c = coupon.data;
   const hasRedemption = (red.data?.pages[0]?.items.length ?? 0) > 0;
+  const releasedCount = red.data?.pages.flatMap((p) => p.items).filter((x) => x.status !== "active").length ?? 0;
   const chip = c === undefined ? undefined : STATE_CHIP[couponState(c, now)];
 
   return (
-    <div>
+    <Stack gap="lg">
       {c === undefined && (
-        <p style={{ marginBottom: 8 }}>
+        <p>
           <Button variant="text" size="sm" to="/ma-giam-gia">
             ← Mã giảm giá
           </Button>
@@ -370,28 +383,60 @@ export function CouponDetail() {
       )}
       {c !== undefined && chip !== undefined && (
         <>
-          <PageHeader title={c.code} crumbs={[{ label: "Mã giảm giá", to: "/ma-giam-gia" }, { label: c.code }]} />
-          <div className="row-between" style={{ marginBottom: 12 }}>
-            <StatusChip tone={chip.tone}>{chip.label}</StatusChip>
-            <span className="small muted">{usesLine(c)}</span>
-          </div>
-          <div className="cols">
-            {(red.isSuccess || red.isError || c.usedCount > 0) && perms.loaded ? (
-              <EditCard
-                key={c.version}
-                c={c}
-                locked={c.usedCount > 0 || hasRedemption}
-                canManage={perms.can("promotion.manage")}
-                savedVersion={savedVersion}
-                onSaved={setSavedVersion}
-              />
-            ) : (
+          <PageHeader
+            title={c.code}
+            crumbs={[{ label: "Khuyến mãi" }, { label: "Mã giảm giá", to: "/ma-giam-gia" }, { label: c.code }]}
+            status={<StatusChip tone={chip.tone}>{chip.label}</StatusChip>}
+            meta={usesLine(c)}
+            actions={
+              <Button
+                onClick={() => {
+                  copyCode(c.code);
+                }}
+                aria-label={`Chép mã ${c.code}`}
+              >
+                Chép mã
+              </Button>
+            }
+          />
+          <StatTiles label="Tóm tắt mã">
+            <StatTile
+              label="Lượt đã dùng"
+              value={c.maxUses === undefined ? String(c.usedCount) : `${String(c.usedCount)} / ${String(c.maxUses)}`}
+            />
+            <StatTile
+              label="Doanh số mang về"
+              value={c.revenue === undefined ? "—" : <span className="c-stat-money">{formatMoney(c.revenue)}</span>}
+            />
+            <StatTile
+              label="Còn"
+              value={hasTimeLeft(couponState(c, now)) ? remainingText(c, now) : "—"}
+              alert={couponState(c, now) === "active" && Date.parse(c.validTo) - now < 3_600_000}
+            />
+            <StatTile
+              label="Đã trả lượt (đơn hủy)"
+              value={red.data === undefined ? "…" : String(releasedCount)}
+              sub={red.hasNextPage ? "trong các lượt đã tải" : undefined}
+            />
+          </StatTiles>
+          {(red.isSuccess || red.isError || c.usedCount > 0) && perms.loaded ? (
+            <EditCard
+              key={c.version}
+              c={c}
+              locked={c.usedCount > 0 || hasRedemption}
+              canManage={perms.can("promotion.manage")}
+              savedVersion={savedVersion}
+              onSaved={setSavedVersion}
+              side={<Redemptions id={id} />}
+            />
+          ) : (
+            <div className="cols">
               <LoadingState active label="Đang tải điều khoản mã" kind="lines" />
-            )}
-            <Redemptions id={id} />
-          </div>
+              <Redemptions id={id} />
+            </div>
+          )}
         </>
       )}
-    </div>
+    </Stack>
   );
 }

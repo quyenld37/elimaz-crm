@@ -12,13 +12,13 @@ import {
   type RunInBackground,
 } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
-import { ExportButton, ExportNotice } from "./ExportButton";
-import { InventoryFilters, InventoryTabs, TAB_STOCK, WarehouseScope, useSkuFilter } from "./InventoryFilters";
-import { ProductsExportButton } from "./ProductsExportButton";
+import { ExportNotice } from "./ExportButton";
+import { InventoryFilters, TAB_STOCK, WarehouseScope, useSkuFilter } from "./InventoryFilters";
+import { StockExportMenu } from "./StockExportMenu";
 import { ReportsPage } from "./ReportsLayout";
 import { PagedReport } from "./PagedReport";
 import { ReloadButton, ReportBanners } from "./ReportBanners";
-import { Notice, type DataColumn } from "../../ui";
+import { DateField, Notice, Segmented, type DataColumn } from "../../ui";
 import { clockTime, count, dayLabel } from "./format";
 import { STOCK_PAGE, inventoryRunApi, inventoryRunFile, parseStock } from "./inventoryData";
 import { isDay, vnToday } from "./period";
@@ -59,23 +59,24 @@ async function loadStock(query: StockQuery): Promise<StockView | RunInBackground
 }
 
 const COLUMNS: readonly DataColumn<InventoryStockRow>[] = [
-  { key: "SKU", header: "SKU", cell: (r) => r.sku },
+  { key: "SKU", header: "SKU", phone: "title", cell: (r) => r.sku },
   {
     key: "Tên",
     header: "Tên",
     truncate: true,
+    phone: "meta",
     cell: (r) => (
       <span className="nm is-wide" title={r.productName}>
         {r.productName}
       </span>
     ),
   },
-  { key: "Màu / size", header: "Màu / size", cell: (r) => `${r.color} / ${r.size}` },
-  { key: "Kho", header: "Kho", cell: (r) => r.warehouseName },
-  { key: "Tồn sổ", header: "Tồn sổ", align: "right", cell: (r) => count(r.onHand) },
-  { key: "Đang giữ", header: "Đang giữ", align: "right", cell: (r) => count(r.held) },
-  { key: "Đang giao", header: "Đang giao", align: "right", cell: (r) => count(r.inTransit) },
-  { key: "Hàng lỗi", header: "Hàng lỗi", align: "right", cell: (r) => count(r.damaged) },
+  { key: "Màu / size", header: "Màu / size", phone: "meta", cell: (r) => `${r.color} / ${r.size}` },
+  { key: "Kho", header: "Kho", phone: "meta", cell: (r) => r.warehouseName },
+  { key: "Tồn sổ", header: "Tồn sổ", align: "right", phone: "hide", cell: (r) => count(r.onHand) },
+  { key: "Đang giữ", header: "Đang giữ", align: "right", phone: "hide", cell: (r) => count(r.held) },
+  { key: "Đang giao", header: "Đang giao", align: "right", phone: "hide", cell: (r) => count(r.inTransit) },
+  { key: "Hàng lỗi", header: "Hàng lỗi", align: "right", phone: "hide", cell: (r) => count(r.damaged) },
   {
     key: "Có thể bán",
     header: "Có thể bán",
@@ -166,56 +167,31 @@ export function StockReport() {
       actions={
         <>
           <ReloadButton rep={rep} />
-          <ProductsExportButton />
-          <ExportButton exp={exp} disabled={rep.phase === "loading"} />
+          <StockExportMenu exp={exp} disabled={rep.phase === "loading"} />
         </>
       }
     >
       <ExportNotice exp={exp} />
       <WarehouseScope />
-      <InventoryTabs tab={TAB_STOCK} />
-      <InventoryFilters filter={filter}>
-        <div className="field">
-          <span>Ngày</span>
-          <div className="row" role="group" aria-label="Ngày">
-            <button
-              type="button"
-              className="toggle"
-              aria-pressed={!choosing}
-              onClick={() => {
-                setChoosing(false);
-                setTyped("");
-                setDate("");
-              }}
-            >
-              Hôm nay
-            </button>
-            <button
-              type="button"
-              className="toggle"
-              aria-pressed={choosing}
-              onClick={() => {
-                setChoosing(true);
-              }}
-            >
-              Chọn ngày
-            </button>
-          </div>
-        </div>
-        {choosing && (
-          <label className="field">
-            <span>Ngày đã qua</span>
-            <input
-              className="input num"
-              type="date"
-              max={today}
-              value={typed}
-              onChange={(e) => {
-                onDate(e.target.value);
-              }}
-            />
-          </label>
-        )}
+      <InventoryFilters tab={TAB_STOCK} filter={filter}>
+        <Segmented
+          label="Ngày"
+          value={choosing ? "past" : "today"}
+          onChange={(v) => {
+            if (v === "today") {
+              setChoosing(false);
+              setTyped("");
+              setDate("");
+            } else {
+              setChoosing(true);
+            }
+          }}
+          options={[
+            { value: "today", label: "Hôm nay" },
+            { value: "past", label: "Ngày đã qua…" },
+          ]}
+        />
+        {choosing && <DateField label="Ngày đã qua" max={today} value={typed} onChange={onDate} />}
       </InventoryFilters>
       {futureDay && <p className="field-err">{TEXT_FUTURE_DAY}</p>}
 

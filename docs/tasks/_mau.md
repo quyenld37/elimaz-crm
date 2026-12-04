@@ -22,6 +22,18 @@ Trả lời từng mục 5.1–5.12 (khớp kiến trúc) và 6.1–6.13 (đúng
 
 CHƯA ĐIỀN
 
+## Giao diện
+
+Chỉ khi task chạm `console/src` (ngoài test, mã sinh); không chạm thì ghi "không áp dụng". Quy trình:
+`docs/quy-trinh-giao-dien.md`, skill `lam-giao-dien`.
+
+- Loại: CHƯA ĐIỀN (M: mockup <đường dẫn>, chủ shop chốt <ngày> | N: <lý do không cần mockup>)
+- Việc chính: CHƯA ĐIỀN
+- Bớt: CHƯA ĐIỀN
+- Ảnh trước/sau: CHƯA ĐIỀN
+- check-ui: CHƯA ĐIỀN (TỔNG trước → TỔNG sau)
+- design-critic: CHƯA ĐIỀN (Đạt | Đạt, có lỗi nhỏ)
+
 ## Bằng chứng
 
 | Tiêu chí | Test | Lệnh | Kết quả |
