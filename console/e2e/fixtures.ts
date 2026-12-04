@@ -6,7 +6,7 @@
 // "Việc phát hiện thêm").
 // `api`: API giả bằng page.route, đúng kiểu của client sinh (src/api/types.gen.ts).
 import { test as base, expect, type Page, type Route } from "@playwright/test";
-import type { Grant, Me } from "../src/api";
+import type { Balance, BalanceCounts, Grant, Me } from "../src/api";
 
 /** Laptop của chủ shop và điện thoại (mockup M1). */
 export const DESKTOP = { width: 1512, height: 767 } as const;
@@ -72,6 +72,20 @@ export function writeRecorder(log: WriteLog) {
 }
 
 /** Trang không cuộn ngang (khung hẹp 390, 360). */
+/** Số tóm tắt tồn của cả kho như máy chủ (countBalances; Sắp hết: có thể bán 1–2), tính từ dữ liệu giả của spec. */
+export function balanceCountsOf(items: readonly Balance[]): BalanceCounts {
+  const pos = items.filter((b) => b.available > 0);
+  return {
+    variants: items.length,
+    availableUnits: pos.reduce((n, b) => n + b.available, 0),
+    availableVariants: pos.length,
+    heldUnits: items.reduce((n, b) => n + b.held, 0),
+    lowStock: items.filter((b) => b.available > 0 && b.available <= 2).length,
+    outOfStock: items.filter((b) => b.available === 0).length,
+    shortage: items.filter((b) => b.available < 0).length,
+  };
+}
+
 export async function noHorizontalScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);

@@ -197,8 +197,9 @@ for (const vp of [
       // Tên dài có cả ở bảng tài khoản và ở khối "Hãng trên website" (hiddenCarriers): kiểm ở bảng.
       await expect(page.getByRole("table", { name: "Tài khoản hãng" }).getByText(LONG)).toBeVisible();
       if (vp.width >= 1000) {
-        const nav = page.getByRole("navigation", { name: "Menu chính" });
-        await expect(nav.getByRole("link", { name: "Kết nối vận chuyển" })).toHaveAttribute("aria-current", "page");
+        // Bản B: màn nằm trong mục lục Cài đặt, không còn là mục của menu chính.
+        const toc = page.getByRole("navigation", { name: "Mục lục cài đặt" });
+        await expect(toc.getByRole("link", { name: "Kết nối vận chuyển" })).toHaveAttribute("aria-current", "page");
       }
       await noHorizontalScroll(page);
       await inside(page);
@@ -224,6 +225,8 @@ for (const vp of [
       await carriersApi(api);
       await page.goto("/settings/fulfillment");
       await page.getByLabel("và tỷ lệ hoàn từ (%)").fill("0");
+      // ux-0312: lỗi tại ô chỉ hiện sau khi rời ô.
+      await page.getByLabel("và tỷ lệ hoàn từ (%)").blur();
       await expect(page.getByText("Nhập từ 1% đến 100%")).toBeVisible();
       await noHorizontalScroll(page);
       await inside(page);

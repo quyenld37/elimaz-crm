@@ -123,7 +123,8 @@ function accountColumns(
     {
       key: "lastCheck",
       header: "Lần kiểm gần nhất",
-      kind: "date",
+      // Cột chữ (tối đa 2 dòng), không ép một dòng: câu lỗi dài của hãng ép một dòng thì bảng rộng hơn khung ở 1280
+      // (menu + mục lục Cài đặt chiếm ~500px) và nút Thao tác bị đẩy ra ngoài.
       cell: (a) => {
         const last = lastCheckCell(a, isChecking(a, pending[a.id]));
         return (
