@@ -3,6 +3,7 @@
 // nền, số sản phẩm ghim, ảnh đã xử lý. Sản phẩm và giá thật do website tự lấy (Task 464), không vẽ ở đây.
 import { useState } from "react";
 import type { HomeBanner, HomeBannerList, HomeBannerStatus, HomeBannerTheme } from "../../api";
+import { Segmented } from "../../ui";
 import { FRAME, HIDDEN_TEXT, KIND_TEXT, type Slot } from "./bannerRules";
 
 /** Màu tự động như website: đỏ cho giảm giá, đen cho xu hướng, sáng cho loại khác. */
@@ -103,28 +104,17 @@ export function BannerPreview({
     <section className="card stack" aria-label="Xem trước">
       <div className="row-between">
         <h2>Xem trước</h2>
-        <div className="row" role="group" aria-label="Thiết bị">
-          <button
-            type="button"
-            className="toggle"
-            aria-pressed={device === "desktop"}
-            onClick={() => {
-              setDevice("desktop");
-            }}
-          >
-            Máy tính
-          </button>
-          <button
-            type="button"
-            className="toggle"
-            aria-pressed={device === "mobile"}
-            onClick={() => {
-              setDevice("mobile");
-            }}
-          >
-            Điện thoại
-          </button>
-        </div>
+        <Segmented
+          label="Thiết bị"
+          value={device}
+          onChange={(v) => {
+            setDevice(v === "mobile" ? "mobile" : "desktop");
+          }}
+          options={[
+            { value: "desktop", label: "Máy tính" },
+            { value: "mobile", label: "Điện thoại" },
+          ]}
+        />
       </div>
       <p className="hint">Tự làm mới 0,35 giây sau khi ngừng sửa. Sản phẩm và giá thật do website lấy khi hiện.</p>
       {error !== null && <div className="box box-err">Chưa xem trước được: {error}</div>}

@@ -90,14 +90,14 @@ describe("PendingDraftsPage", () => {
   it("khách đã trả lời → 'Mở hội thoại để hoàn tất' mở hộp thư của khách (inboxConversationId, Task 501)", async () => {
     installLiveFake({ drafts: [{ ...D0, inboxConversationId: INBOX }] });
     renderLive(`/live/${S_LIVE}/thieu-dia-chi`);
-    fireEvent.click(await screen.findByRole("link", { name: "Mở hội thoại để hoàn tất" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Mở hội thoại" }));
     await screen.findByText(`Trang hội thoại ${INBOX}`);
   });
 
   it("khách chưa có hộp thư trên Page → mở hội thoại comment của lần chốt (conversationId)", async () => {
     installLiveFake({ drafts: [D0] });
     renderLive(`/live/${S_LIVE}/thieu-dia-chi`);
-    fireEvent.click(await screen.findByRole("link", { name: "Mở hội thoại để hoàn tất" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Mở hội thoại" }));
     await screen.findByText(`Trang hội thoại ${D0.conversationId}`);
   });
 

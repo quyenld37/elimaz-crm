@@ -14,8 +14,12 @@ export interface QaRoute {
   group: string;
 }
 
+/** Route khung khai trong src/app/router.tsx, không nằm trong route.tsx của màn nào (Task 663: trang "Tất cả cài đặt"
+ * trước đây không được bộ kiểm mở). */
+export const SHELL_ROUTES: readonly QaRoute[] = [{ path: "/cai-dat", url: "/cai-dat", group: "shell" }];
+
 export function listRoutes(screensDir: string): QaRoute[] {
-  const out: QaRoute[] = [];
+  const out: QaRoute[] = [...SHELL_ROUTES];
   for (const group of readdirSync(screensDir).sort()) {
     const file = join(screensDir, group, "route.tsx");
     if (!existsSync(file)) continue;

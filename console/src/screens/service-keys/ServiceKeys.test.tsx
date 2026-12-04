@@ -204,7 +204,7 @@ describe("tạo khóa (trạng thái B, C)", () => {
       {},
       { timeout: 3000 },
     );
-    expect(box.closest(".box")?.textContent).toContain(
+    expect(box.closest(".ui-notice")?.textContent).toContain(
       'thu hồi khóa "Website ELIMAZ — bản chính" trong danh sách rồi tạo khóa mới',
     );
     expect(fake.writes).toHaveLength(2);
@@ -331,6 +331,7 @@ describe("đường dẫn (W17)", () => {
   it("ghi 'Cài đặt / Khóa dịch vụ'", async () => {
     renderAt();
     await table();
-    expect(screen.getByText("Cài đặt / Khóa dịch vụ")).toBeTruthy();
+    const crumb = screen.getByRole("navigation", { name: "Đường dẫn" });
+    expect(crumb.textContent).toBe("Cài đặtKhóa dịch vụ");
   });
 });

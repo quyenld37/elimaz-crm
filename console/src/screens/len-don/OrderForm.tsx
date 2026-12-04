@@ -5,7 +5,7 @@
 // Chế độ sửa (prop edit, Task 85, HV23): cùng form điền sẵn từ đơn, khách cố định, phần ngoài editScope khóa kèm lý do;
 // gửi updateOrder với version đã đọc và chỉ trường đã đổi (buildUpdate). 409 version_conflict: giữ nguyên phần đang
 // gõ, câu báo và nút "Tải lại đơn" (bên gọi dựng lại form từ bản mới).
-import { ActionBar, Button, DataTable, Money } from "../../ui";
+import { ActionBar, ActionMenu, Button, DataTable, Money, Stack } from "../../ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -27,6 +27,7 @@ import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
+import { usePhone } from "../inventory/m7Parts";
 import { moneyInput, parseMoney } from "../products/editRules";
 import { formatMoney } from "../products/productRules";
 import { AddressFields } from "./AddressFields";
@@ -501,6 +502,7 @@ export function OrderForm({
   const blockDraft = block("draft");
   const blockConfirm = block("confirmed");
   const busy = w.pending;
+  const narrow = usePhone();
   const btnText = (intent: Intent, label: string) => {
     if (pendingIntent !== intent || !busy) return label;
     const retry = attempt - 1;
@@ -536,10 +538,12 @@ export function OrderForm({
       );
     } else if (err instanceof ApiError && err.code === "version_conflict" && edit !== undefined) {
       alert = (
-        <div className="box box-err">
-          <b>{TEXT_VERSION_CONFLICT}</b> Thay đổi của bạn chưa được lưu và vẫn còn trong ô; chép lại sau khi tải nếu
-          cần.
-          <div className="row" style={{ marginTop: 8 }}>
+        <div className="box box-err stack-sm">
+          <p>
+            <b>{TEXT_VERSION_CONFLICT}</b> Thay đổi của bạn chưa được lưu và vẫn còn trong ô; chép lại sau khi tải nếu
+            cần.
+          </p>
+          <div className="row">
             <Button variant="primary" onClick={edit.onReload}>
               Tải lại đơn
             </Button>
@@ -549,9 +553,12 @@ export function OrderForm({
     } else if (outcomeUnknown(err) && lastEdit !== null) {
       const b = lastEdit;
       alert = (
-        <div className="box box-err">
-          <b>{`${w.message ?? ""}.`.replace(/\.\.$/, ".")}</b> Chưa chắc đã lưu. Bấm "Gửi lại" sẽ gửi đúng thay đổi cũ.
-          <div className="row" style={{ marginTop: 8 }}>
+        <div className="box box-err stack-sm">
+          <p>
+            <b>{`${w.message ?? ""}.`.replace(/\.\.$/, ".")}</b> Chưa chắc đã lưu. Bấm "Gửi lại" sẽ gửi đúng thay đổi
+            cũ.
+          </p>
+          <div className="row">
             <Button
               variant="primary"
 
@@ -567,10 +574,12 @@ export function OrderForm({
     } else if (outcomeUnknown(err) && lastBody !== null) {
       const body = lastBody;
       alert = (
-        <div className="box box-err">
-          <b>{`${write.message ?? ""}.`.replace(/\.\.$/, ".")}</b> Đơn chưa chắc đã lưu. Bấm "Gửi lại" sẽ gửi đúng đơn
-          cũ: nếu máy chủ đã lưu thì nhận lại đơn đó, không tạo đơn mới.
-          <div className="row" style={{ marginTop: 8 }}>
+        <div className="box box-err stack-sm">
+          <p>
+            <b>{`${write.message ?? ""}.`.replace(/\.\.$/, ".")}</b> Đơn chưa chắc đã lưu. Bấm "Gửi lại" sẽ gửi đúng đơn
+            cũ: nếu máy chủ đã lưu thì nhận lại đơn đó, không tạo đơn mới.
+          </p>
+          <div className="row">
             <Button
               variant="primary"
 
@@ -613,7 +622,7 @@ export function OrderForm({
               }}
             />
             {addressFromMessage !== undefined && (
-              <p style={{ marginTop: 8 }}>
+              <p>
                 <Button
                   variant="text"
                   onClick={() => {
@@ -634,159 +643,161 @@ export function OrderForm({
                   {lines.length === 0 ? "0 dòng" : `${String(lines.length)} dòng · ${String(itemCount)} món`}
                 </span>
               </div>
-              <VariantPicker onPick={addLine} inputRef={productRef} canReadStock={canReadStock} />
-              {lines.length === 0 ? (
-                <div className="empty" style={{ marginTop: 12 }}>
-                  <p className="muted">Chưa có sản phẩm. Gõ mã hoặc tên ở ô trên, hoặc quét barcode.</p>
-                </div>
-              ) : (
-                // Lớp ltbl (len-don.css): nền đỏ của dòng lỗi tồn, cỡ ô nhập trên điện thoại.
-                <div className="ltbl">
-                  <DataTable<{ l: (typeof lines)[number]; i: number }>
-                    caption="Dòng sản phẩm"
-                    rows={lines.map((l, i) => ({ l, i }))}
-                    rowKey={(r) => r.l.variantId}
-                    rowClass={(r) => (r.l.variantId === errVariant ? "is-err" : undefined)}
-                    columns={[
-                      {
-                        key: "sp",
-                        header: "Sản phẩm",
-                        cell: ({ l }) => {
-                          const isErr = l.variantId === errVariant;
-                          const avail = isErr
-                            ? errorMessage(err)
-                            : l.available === null
-                              ? null
-                              : `Có thể bán: ${String(l.available)}`;
-                          return (
-                            <span className="sp">
-                              <span className="code">{[l.sku, l.option].filter(Boolean).join(" · ")}</span>
-                              <span className="nm clamp2">{l.name}</span>
-                              {avail !== null && (
-                                <span
-                                  className={
-                                    isErr || (l.available !== null && l.available <= 2) ? "avail is-low" : "avail"
-                                  }
-                                >
-                                  {avail}
-                                </span>
-                              )}
-                            </span>
-                          );
+              <Stack gap="ms">
+                <VariantPicker onPick={addLine} inputRef={productRef} canReadStock={canReadStock} />
+                {lines.length === 0 ? (
+                  <div className="empty">
+                    <p className="muted">Chưa có sản phẩm. Gõ mã hoặc tên ở ô trên, hoặc quét barcode.</p>
+                  </div>
+                ) : (
+                  // Lớp ltbl (len-don.css): nền đỏ của dòng lỗi tồn, cỡ ô nhập trên điện thoại.
+                  <div className="ltbl">
+                    <DataTable<{ l: (typeof lines)[number]; i: number }>
+                      caption="Dòng sản phẩm"
+                      rows={lines.map((l, i) => ({ l, i }))}
+                      rowKey={(r) => r.l.variantId}
+                      rowClass={(r) => (r.l.variantId === errVariant ? "is-err" : undefined)}
+                      columns={[
+                        {
+                          key: "sp",
+                          header: "Sản phẩm",
+                          cell: ({ l }) => {
+                            const isErr = l.variantId === errVariant;
+                            const avail = isErr
+                              ? errorMessage(err)
+                              : l.available === null
+                                ? null
+                                : `Có thể bán: ${String(l.available)}`;
+                            return (
+                              <span className="sp">
+                                <span className="code">{[l.sku, l.option].filter(Boolean).join(" · ")}</span>
+                                <span className="nm clamp2">{l.name}</span>
+                                {avail !== null && (
+                                  <span
+                                    className={
+                                      isErr || (l.available !== null && l.available <= 2) ? "avail is-low" : "avail"
+                                    }
+                                  >
+                                    {avail}
+                                  </span>
+                                )}
+                              </span>
+                            );
+                          },
                         },
-                      },
-                      {
-                        key: "gia",
-                        header: "Đơn giá",
-                        align: "right",
-                        cell: ({ l }) => <Money amount={l.unitPrice} />,
-                      },
-                      {
-                        key: "sl",
-                        header: "Số lượng",
-                        cell: ({ l, i }) => {
-                          const q = qtys[i] ?? null;
-                          return (
-                            <span className="stepper">
-                              <button
-                                type="button"
-                                className="ibtn"
-                                aria-label={`Bớt 1 ${l.sku}`}
-                                disabled={q === null || q <= 1}
-                                onClick={() => {
-                                  setLine(i, { qty: String((q ?? 2) - 1) });
-                                }}
-                              >
-                                −
-                              </button>
+                        {
+                          key: "gia",
+                          header: "Đơn giá",
+                          align: "right",
+                          cell: ({ l }) => <Money amount={l.unitPrice} />,
+                        },
+                        {
+                          key: "sl",
+                          header: "Số lượng",
+                          cell: ({ l, i }) => {
+                            const q = qtys[i] ?? null;
+                            return (
+                              <span className="stepper">
+                                <button
+                                  type="button"
+                                  className="ibtn"
+                                  aria-label={`Bớt 1 ${l.sku}`}
+                                  disabled={q === null || q <= 1}
+                                  onClick={() => {
+                                    setLine(i, { qty: String((q ?? 2) - 1) });
+                                  }}
+                                >
+                                  −
+                                </button>
+                                <input
+                                  className={q === null ? "input is-err" : "input"}
+                                  inputMode="numeric"
+                                  autoComplete="off"
+                                  aria-label={`Số lượng ${l.sku}`}
+                                  aria-invalid={q === null}
+                                  value={l.qty}
+                                  onChange={(e) => {
+                                    setLine(i, { qty: e.target.value });
+                                  }}
+                                  onKeyDown={onNumberKey}
+                                />
+                                <button
+                                  type="button"
+                                  className="ibtn"
+                                  aria-label={`Thêm 1 ${l.sku}`}
+                                  disabled={q === null || q >= MAX_QTY}
+                                  onClick={() => {
+                                    setLine(i, { qty: String((q ?? 0) + 1) });
+                                  }}
+                                >
+                                  +
+                                </button>
+                              </span>
+                            );
+                          },
+                        },
+                        {
+                          key: "giam",
+                          header: "Giảm dòng",
+                          cell: ({ l, i }) => {
+                            const d = lineDiscounts[i] ?? null;
+                            return (
                               <input
-                                className={q === null ? "input is-err" : "input"}
+                                className={d === null ? "input num is-err" : "input num"}
                                 inputMode="numeric"
                                 autoComplete="off"
-                                aria-label={`Số lượng ${l.sku}`}
-                                aria-invalid={q === null}
-                                value={l.qty}
+                                placeholder="0"
+                                aria-label={`Giảm dòng ${l.sku} (đồng)`}
+                                aria-invalid={d === null}
+                                disabled={!can("discounts")}
+                                value={l.discount}
                                 onChange={(e) => {
-                                  setLine(i, { qty: e.target.value });
+                                  setLine(i, { discount: e.target.value });
+                                }}
+                                onBlur={() => {
+                                  if (d !== null && d > 0) setLine(i, { discount: moneyInput(d) });
                                 }}
                                 onKeyDown={onNumberKey}
                               />
-                              <button
-                                type="button"
-                                className="ibtn"
-                                aria-label={`Thêm 1 ${l.sku}`}
-                                disabled={q === null || q >= MAX_QTY}
-                                onClick={() => {
-                                  setLine(i, { qty: String((q ?? 0) + 1) });
-                                }}
-                              >
-                                +
-                              </button>
-                            </span>
-                          );
+                            );
+                          },
                         },
-                      },
-                      {
-                        key: "giam",
-                        header: "Giảm dòng",
-                        cell: ({ l, i }) => {
-                          const d = lineDiscounts[i] ?? null;
-                          return (
-                            <input
-                              className={d === null ? "input num is-err" : "input num"}
-                              inputMode="numeric"
-                              autoComplete="off"
-                              placeholder="0"
-                              aria-label={`Giảm dòng ${l.sku} (đồng)`}
-                              aria-invalid={d === null}
-                              disabled={!can("discounts")}
-                              value={l.discount}
-                              onChange={(e) => {
-                                setLine(i, { discount: e.target.value });
+                        {
+                          key: "tt",
+                          header: "Thành tiền",
+                          align: "right",
+                          cell: ({ i }) => {
+                            const lt = totals?.lines[i];
+                            return lt === undefined ? "—" : <Money amount={lt.base} />;
+                          },
+                        },
+                        {
+                          key: "x",
+                          header: <span className="sr-only">Bỏ dòng</span>,
+                          cell: ({ l, i }) => (
+                            <button
+                              type="button"
+                              className="ibtn"
+                              aria-label={`Bỏ dòng ${l.sku}`}
+                              onClick={() => {
+                                setLines((ls) => ls.filter((_, j) => j !== i));
                               }}
-                              onBlur={() => {
-                                if (d !== null && d > 0) setLine(i, { discount: moneyInput(d) });
-                              }}
-                              onKeyDown={onNumberKey}
-                            />
-                          );
+                            >
+                              ×
+                            </button>
+                          ),
                         },
-                      },
-                      {
-                        key: "tt",
-                        header: "Thành tiền",
-                        align: "right",
-                        cell: ({ i }) => {
-                          const lt = totals?.lines[i];
-                          return lt === undefined ? "—" : <Money amount={lt.base} />;
-                        },
-                      },
-                      {
-                        key: "x",
-                        header: <span className="sr-only">Bỏ dòng</span>,
-                        cell: ({ l, i }) => (
-                          <button
-                            type="button"
-                            className="ibtn"
-                            aria-label={`Bỏ dòng ${l.sku}`}
-                            onClick={() => {
-                              setLines((ls) => ls.filter((_, j) => j !== i));
-                            }}
-                          >
-                            ×
-                          </button>
-                        ),
-                      },
-                    ]}
-                  />
-                </div>
-              )}
-              <p className="hint" style={{ marginTop: 8 }}>
-                {eo === undefined
-                  ? 'Đơn giá lấy giá bán hiện hành, không sửa tay; muốn bớt thì giảm dòng. "Có thể bán" của kho mặc định, đỏ khi còn 1–2. Enter trong ô số lượng chỉ sang ô kế tiếp, không gửi đơn.'
-                  : "Dòng đang có giữ giá lúc đặt; dòng thêm mới lấy giá bán hiện hành. Enter trong ô số lượng chỉ sang ô kế tiếp."}
-              </p>
-              {!can("lines") && <p className="reason">{TEXT_LOCKED}</p>}
+                      ]}
+                    />
+                  </div>
+                )}
+                <p className="hint">
+                  {eo === undefined
+                    ? 'Đơn giá lấy giá bán hiện hành, không sửa tay; muốn bớt thì giảm dòng. "Có thể bán" của kho mặc định, đỏ khi còn 1–2. Enter trong ô số lượng chỉ sang ô kế tiếp, không gửi đơn.'
+                    : "Dòng đang có giữ giá lúc đặt; dòng thêm mới lấy giá bán hiện hành. Enter trong ô số lượng chỉ sang ô kế tiếp."}
+                </p>
+                {!can("lines") && <p className="reason">{TEXT_LOCKED}</p>}
+              </Stack>
             </section>
           </fieldset>
         </div>
@@ -853,7 +864,7 @@ export function OrderForm({
                 <span>Ghi chú cho hãng vận chuyển</span>
                 <textarea
                   className="input"
-                  style={{ minHeight: 72 }}
+                  rows={3}
                   maxLength={500}
                   placeholder="VD: Cho khách xem hàng, gọi trước khi giao"
                   disabled={!can("carrierNote")}
@@ -956,39 +967,39 @@ export function OrderForm({
           )}
           <div className="card keys-desk">
             <h2>Phím tắt</h2>
-            <div className="keys" style={{ marginTop: 12 }}>
-              <span>
-                <span className="kbd">F2</span>
-              </span>
-              <span>Tìm khách</span>
-              <span>
-                <span className="kbd">F3</span>
-              </span>
-              <span>Thêm dòng (ô tìm sản phẩm)</span>
-              <span>
-                <span className="kbd">Tab</span>
-              </span>
-              <span>Sang ô kế tiếp; Shift + Tab lùi lại</span>
-              <span>
-                <span className="kbd">Enter</span>
-              </span>
-              <span>Chọn gợi ý đang sáng; trong ô số chỉ sang ô kế</span>
-              <span>
-                <span className="kbd">Ctrl</span> <span className="kbd">S</span>
-              </span>
-              <span>Lưu (mới)</span>
-              <span>
-                <span className="kbd">Ctrl</span> <span className="kbd">Enter</span>
-              </span>
-              <span>Lưu và xác nhận</span>
-              <span>
-                <span className="kbd">Esc</span>
-              </span>
-              <span>Đóng danh sách gợi ý</span>
-            </div>
-            <p className="hint" style={{ marginTop: 8 }}>
-              Trên Mac: ⌘ thay Ctrl. Không phím nào gửi đơn ngoài hai phím lưu.
-            </p>
+            <Stack gap="sm">
+              <div className="keys">
+                <span>
+                  <span className="kbd">F2</span>
+                </span>
+                <span>Tìm khách</span>
+                <span>
+                  <span className="kbd">F3</span>
+                </span>
+                <span>Thêm dòng (ô tìm sản phẩm)</span>
+                <span>
+                  <span className="kbd">Tab</span>
+                </span>
+                <span>Sang ô kế tiếp; Shift + Tab lùi lại</span>
+                <span>
+                  <span className="kbd">Enter</span>
+                </span>
+                <span>Chọn gợi ý đang sáng; trong ô số chỉ sang ô kế</span>
+                <span>
+                  <span className="kbd">Ctrl</span> <span className="kbd">S</span>
+                </span>
+                <span>Lưu (mới)</span>
+                <span>
+                  <span className="kbd">Ctrl</span> <span className="kbd">Enter</span>
+                </span>
+                <span>Lưu và xác nhận</span>
+                <span>
+                  <span className="kbd">Esc</span>
+                </span>
+                <span>Đóng danh sách gợi ý</span>
+              </div>
+              <p className="hint">Trên Mac: ⌘ thay Ctrl. Không phím nào gửi đơn ngoài hai phím lưu.</p>
+            </Stack>
           </div>
         </div>
       </div>
@@ -1008,22 +1019,48 @@ export function OrderForm({
           </Button>
         ) : (
           <>
-            <Button
-              disabled={busy || blockDraft !== null}
-              onClick={() => {
-                save("draft");
-              }}
-            >
-              {btnText("draft", "Lưu nháp")}
-            </Button>
-            <Button
-              disabled={busy || block("new") !== null}
-              onClick={() => {
-                save("new");
-              }}
-            >
-              {btnText("new", "Lưu (mới)")}
-            </Button>
+            {/* H3: trên điện thoại hai nút lưu phụ vào "…", chỉ "Lưu và xác nhận" là nút chính trên thanh đáy. */}
+            {narrow ? (
+              <ActionMenu
+                label="Cách lưu khác"
+                disabled={busy}
+                items={[
+                  {
+                    label: btnText("draft", "Lưu nháp"),
+                    ...(blockDraft === null ? {} : { disabledReason: blockDraft }),
+                    onSelect: () => {
+                      save("draft");
+                    },
+                  },
+                  {
+                    label: btnText("new", "Lưu (mới)"),
+                    ...(block("new") === null ? {} : { disabledReason: block("new") ?? "" }),
+                    onSelect: () => {
+                      save("new");
+                    },
+                  },
+                ]}
+              />
+            ) : (
+              <>
+                <Button
+                  disabled={busy || blockDraft !== null}
+                  onClick={() => {
+                    save("draft");
+                  }}
+                >
+                  {btnText("draft", "Lưu nháp")}
+                </Button>
+                <Button
+                  disabled={busy || block("new") !== null}
+                  onClick={() => {
+                    save("new");
+                  }}
+                >
+                  {btnText("new", "Lưu (mới)")}
+                </Button>
+              </>
+            )}
             <Button
               variant="primary"
               disabled={busy || blockConfirm !== null}

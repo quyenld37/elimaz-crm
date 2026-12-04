@@ -30,7 +30,7 @@ const timeText = (iso: string): string =>
 
 type Shown = "running" | "stopped" | "retrying" | "manual";
 const SHOWN: Readonly<Record<Shown, { tone: Tone; text: string }>> = {
-  running: { tone: "success", text: "Đang chạy" },
+  running: { tone: "current", text: "Đang chạy" },
   stopped: { tone: "danger", text: "Đang dừng" },
   retrying: { tone: "current", text: "Đang thử lại" },
   manual: { tone: "off", text: "Tắt tay" },
@@ -96,17 +96,32 @@ export function BreakerCard({ settings, canReset }: { settings: AutoDispatchSett
   };
 
   const columns: DataColumn<Row>[] = [
-    { key: "carrier", header: "Hãng", cell: (r) => <b>{name(r.carrier)}</b> },
+    { key: "carrier", header: "Hãng", phone: "title", cell: (r) => <b>{name(r.carrier)}</b> },
     {
       key: "state",
       header: "Trạng thái",
+      phone: "badge",
+      // Cột vừa chip (một dòng, không cắt), để cột Chi tiết rộng ra đọc đủ câu lỗi.
+      kind: "date",
       cell: (r) => <StatusChip tone={SHOWN[r.shown].tone}>{SHOWN[r.shown].text}</StatusChip>,
     },
-    { key: "detail", header: "Chi tiết", cell: (r) => detail(r, list?.threshold ?? 3, list?.openForMinutes ?? 10) },
+    {
+      key: "detail",
+      header: "Chi tiết",
+      phone: "meta",
+      // Hai phần con (chữ + <wbr />) để DataTable coi là ô nhiều phần: không kẹp 2 dòng "…", câu lỗi xuống dòng đọc đủ.
+      cell: (r) => (
+        <span>
+          {detail(r, list?.threshold ?? 3, list?.openForMinutes ?? 10)}
+          <wbr />
+        </span>
+      ),
+    },
     {
       key: "action",
       header: "",
       align: "right",
+      kind: "date",
       cell: (r) =>
         canReset && (r.shown === "stopped" || r.shown === "retrying") ? (
           <Button
@@ -124,9 +139,9 @@ export function BreakerCard({ settings, canReset }: { settings: AutoDispatchSett
   ];
   const stopped = rows.some((r) => r.shown === "stopped" || r.shown === "retrying");
   return (
-    <section className="card" aria-label="Trạng thái từng hãng">
+    <section className="card ad-flat-table" aria-label="Trạng thái từng hãng">
       <h2>Trạng thái từng hãng</h2>
-      <p className="muted">
+      <p className="small muted">
         Hãng lỗi 3 lần liên tiếp thì hệ thống tự dừng hãng đó; đơn đứng chờ và đi tiếp khi hãng trả lời lại.
       </p>
       {stopped && !canReset && <p className="small muted">Chỉ Chủ được mở lại hãng bằng tay.</p>}

@@ -7,7 +7,19 @@ import { useNavigate } from "react-router";
 import { createCoupon, type CreateCouponBatchRequest, type CreateCouponRequest } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, ForbiddenState, LoadingState, PageHeader, SaveBar, TextField, useUnsavedGuard } from "../../ui";
+import {
+  Button,
+  ForbiddenState,
+  InfoList,
+  LoadingState,
+  Notice,
+  PageHeader,
+  SaveBar,
+  Stack,
+  TextField,
+  useUnsavedGuard,
+  type InfoItem,
+} from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import { handOffBatch, headers, reloadCoupons, usePerms } from "./couponData";
 import { MAX_NAME, TEXT_NEED_NAME, discountRow, termFields } from "./CouponForm";
@@ -36,26 +48,22 @@ function shortLocal(s: string): string {
   return m === null ? "—" : `${m[3] ?? ""} ${m[2] ?? ""}/${m[1] ?? ""}`;
 }
 
-/** Khung "Khách sẽ thấy": chép từ ô bên trái, không gọi máy chủ. */
-function Preview({ title, draft }: { title: string; draft: TermsDraft }) {
-  const rows: [string, string][] = [
-    ["Giảm", draftDiscount(draft)],
-    ["Điều kiện", draftCondition(draft)],
-    ["Thời gian", `${shortLocal(draft.from)} → ${shortLocal(draft.to)}`],
+/** Khung "Khách sẽ thấy": chép từ ô bên trái, không gọi máy chủ; nhãn và giá trị thẳng hàng (InfoList). */
+function Preview({ head, title, draft }: { head: string; title: string; draft: TermsDraft }) {
+  const items: InfoItem[] = [
+    { label: head, value: title },
+    { label: "Giảm", value: draftDiscount(draft) },
+    { label: "Điều kiện", value: draftCondition(draft) },
+    {
+      label: "Thời gian",
+      value: draft.from === "" && draft.to === "" ? "" : `${shortLocal(draft.from)} → ${shortLocal(draft.to)}`,
+    },
+    { label: "Lượt", value: draft.maxUses.trim() === "" ? "Không giới hạn" : `${draft.maxUses.trim()} lượt` },
   ];
-  if (draft.maxUses.trim() !== "") rows.push(["Lượt", `${draft.maxUses.trim()} lượt`]);
   return (
-    <aside className="card stack-sm" role="region" aria-label="Khách sẽ thấy">
+    <aside className="card c-preview" role="region" aria-label="Khách sẽ thấy">
       <h2>Khách sẽ thấy</h2>
-      <p className="bold num">{title === "" ? "—" : title}</p>
-      <dl className="stack-sm">
-        {rows.map(([k, v]) => (
-          <div key={k}>
-            <dt className="small muted">{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
+      <InfoList items={items} />
       <p className="small muted">Tóm tắt chép từ ô bên trái, không gọi máy chủ.</p>
     </aside>
   );
@@ -80,10 +88,13 @@ function CreateShell(o: ShellProps) {
     return <ForbiddenState what="tạo mã giảm giá" permissionName="Quản lý khuyến mãi" />;
   }
   return (
-    <div>
-      <PageHeader title={o.title} crumbs={[{ label: "Mã giảm giá", to: LIST }, { label: o.title }]} />
+    <Stack gap="lg">
+      <PageHeader
+        title={o.title}
+        crumbs={[{ label: "Khuyến mãi" }, { label: "Mã giảm giá", to: LIST }, { label: o.title }]}
+      />
       <div className="cols">
-        <div className="card stack">{o.form}</div>
+        <div className="card c-form">{o.form}</div>
         {o.side}
       </div>
       <SaveBar
@@ -97,7 +108,7 @@ function CreateShell(o: ShellProps) {
           </Button>
         }
       />
-    </div>
+    </Stack>
   );
 }
 
@@ -153,47 +164,53 @@ export function CreateCouponPage() {
       onSave={() => {
         void save();
       }}
-      side={<Preview title={code.trim().toUpperCase()} draft={draft} />}
+      side={<Preview head="Mã" title={code.trim().toUpperCase()} draft={draft} />}
       form={
         <>
           {taken ? (
-            <div className="box box-err" role="alert">
-              <b>{`Mã ${sentCode} đã có.`}</b> Chọn mã khác hoặc để trống để tự sinh.
-            </div>
+            <Notice tone="err" title={`Mã ${sentCode} đã có.`}>
+              Chọn mã khác hoặc để trống để tự sinh.
+            </Notice>
           ) : (
             create.error !== null && <RefusalBox error={create.error} message={create.message} />
           )}
-          <h2>Mã</h2>
-          <div className="grid-f">
-            <TextField
-              label="Mã"
-              hint="Chữ, số, dấu -; 3–32 ký tự; không phân biệt hoa thường"
-              error={errors.code}
-              maxLength={32}
-              placeholder="Để trống để tự sinh 8 ký tự"
-              value={code}
-              onChange={setCode}
-            />
-            <TextField
-              label="Tên (cho nhân viên)"
-              error={errors.name}
-              maxLength={MAX_NAME}
-              placeholder="VD: Mùa thu cho khách quay lại mua lần hai"
-              value={name}
-              onChange={setName}
-            />
-          </div>
-          <h2>Giảm bao nhiêu</h2>
-          {discountRow(f)}
-          <h2>Khi nào, bao nhiêu lượt, kênh nào</h2>
-          <div className="grid-f">
-            {f.from}
-            {f.to}
-            {f.maxUses("Tổng lượt (để trống: không giới hạn)")}
-            {f.perCustomer}
-          </div>
-          {f.channels}
-          {f.release}
+          <section className="c-sec">
+            <h2>Mã</h2>
+            <div className="c-row">
+              <TextField
+                label="Mã"
+                hint="Chữ, số, dấu -; 3–32 ký tự; không phân biệt hoa thường"
+                error={errors.code}
+                maxLength={32}
+                placeholder="Để trống để tự sinh 8 ký tự"
+                value={code}
+                onChange={setCode}
+              />
+              <TextField
+                label="Tên (cho nhân viên)"
+                error={errors.name}
+                maxLength={MAX_NAME}
+                placeholder="VD: Mùa thu cho khách quay lại mua lần hai"
+                value={name}
+                onChange={setName}
+              />
+            </div>
+          </section>
+          <section className="c-sec">
+            <h2>Giảm bao nhiêu</h2>
+            {discountRow(f)}
+          </section>
+          <section className="c-sec">
+            <h2>Khi nào, bao nhiêu lượt, kênh nào</h2>
+            <div className="c-row">
+              {f.from}
+              {f.to}
+              {f.maxUses("Tổng lượt", "Để trống: không giới hạn")}
+              {f.perCustomer}
+            </div>
+            {f.channels}
+            {f.release}
+          </section>
         </>
       }
     />
@@ -263,46 +280,52 @@ export function CreateBatchPage() {
       saving={false}
       saveLabel={qty === null ? "Tạo mã" : `Tạo ${NUM.format(qty)} mã`}
       onSave={submit}
-      side={<Preview title={name.trim()} draft={draft} />}
+      side={<Preview head="Đợt" title={name.trim()} draft={draft} />}
       form={
         <>
-          <h2>Đợt</h2>
-          <TextField
-            label="Tên đợt"
-            error={errors.name}
-            maxLength={MAX_NAME}
-            placeholder="VD: Sinh nhật tháng 12"
-            value={name}
-            onChange={setName}
-          />
-          <div className="grid-f">
+          <section className="c-sec">
+            <h2>Đợt</h2>
             <TextField
-              label="Tiền tố"
-              hint="Chữ in hoa và số, tối đa 8; mã có dạng SN-7KQ2M9XA"
-              error={errors.prefix}
-              maxLength={12}
-              placeholder="VD: SN"
-              value={prefix}
-              onChange={setPrefix}
+              label="Tên đợt"
+              error={errors.name}
+              maxLength={MAX_NAME}
+              placeholder="VD: Sinh nhật tháng 12"
+              value={name}
+              onChange={setName}
             />
-            <TextField
-              label="Số mã"
-              hint="1–100.000; mỗi mã dùng một lần"
-              error={errors.quantity}
-              placeholder="VD: 2.000"
-              value={quantity}
-              onChange={setQuantity}
-            />
-          </div>
-          <p className="small muted">Điều khoản dưới đây áp cho mọi mã của đợt.</p>
-          <h2>Giảm bao nhiêu</h2>
-          {discountRow(f)}
-          <h2>Khi nào, kênh nào</h2>
-          <div className="grid-f">
-            {f.from}
-            {f.to}
-          </div>
-          {f.channels}
+            <div className="c-row">
+              <TextField
+                label="Tiền tố"
+                hint="Chữ in hoa và số, tối đa 8; mã có dạng SN-7KQ2M9XA"
+                error={errors.prefix}
+                maxLength={12}
+                placeholder="VD: SN"
+                value={prefix}
+                onChange={setPrefix}
+              />
+              <TextField
+                label="Số mã"
+                hint="1–100.000; mỗi mã dùng một lần"
+                error={errors.quantity}
+                placeholder="VD: 2.000"
+                value={quantity}
+                onChange={setQuantity}
+              />
+            </div>
+          </section>
+          <section className="c-sec">
+            <h2>Giảm bao nhiêu</h2>
+            <p className="small muted">Điều khoản dưới đây áp cho mọi mã của đợt.</p>
+            {discountRow(f)}
+          </section>
+          <section className="c-sec">
+            <h2>Khi nào, kênh nào</h2>
+            <div className="c-row">
+              {f.from}
+              {f.to}
+            </div>
+            {f.channels}
+          </section>
         </>
       }
     />

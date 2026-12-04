@@ -3,6 +3,7 @@
 // món, lên lịch (xác nhận, thiếu hàng liệt kê đủ mã, chồng giờ), đóng sớm cần xác nhận, thêm suất, số trực tiếp tải lại
 // khi có báo hiệu, 409 tải lại, không quyền không nút ghi, tên 120 ký tự.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { readDateTime } from "../../ui/dateTestkit";
 import { describe, expect, it, vi } from "vitest";
 import { onRealtimeChanged } from "../../app/queryClient";
 import {
@@ -26,12 +27,12 @@ hookFlashFake((f) => {
 const type = typeInto;
 const btn = (name: string | RegExp) => screen.getByRole("button", { name });
 const kpiBar = (): HTMLElement => {
-  const el = document.querySelector<HTMLElement>(".kpis");
+  const el = document.querySelector<HTMLElement>(".ui-stats");
   if (el === null) throw new Error("chưa có hàng số tổng");
   return el;
 };
 const kpi = (label: string): HTMLElement => {
-  const el = within(kpiBar()).getByText(label).closest<HTMLElement>(".kpi");
+  const el = within(kpiBar()).getByText(label).closest<HTMLElement>(".ui-stat");
   if (el === null) throw new Error(`không có ô ${label}`);
   return el;
 };
@@ -112,7 +113,7 @@ describe("Đợt nháp", () => {
     await open();
     fireEvent.click(btn("Sửa tên, giờ"));
     const d = await dlg("Sửa tên, giờ");
-    expect(within(d).getByLabelText<HTMLInputElement>(/^Giờ mở/).value).toBe("2026-12-12T00:00");
+    expect(readDateTime(within(d).getByLabelText(/^Giờ mở/))).toBe("2026-12-12T00:00");
     await renameAndSave(d);
     expect(Object.keys(fake.writes[0]?.body ?? {}).sort()).toEqual(["name", "version"]);
   });
@@ -419,7 +420,7 @@ describe("Đợt đang mở", () => {
     await openLive();
     // Còn trống đứng đầu và nổi; không còn ô "Suất" riêng (tổng suất nằm ở dòng phụ và "đã bán / suất").
     expect(kpiBar().firstElementChild?.textContent).toContain("Còn trống");
-    expect(kpi("Còn trống").className).toContain("is-lead");
+    expect(kpi("Còn trống").closest(".fs-lead")).not.toBeNull();
     expect(kpiBar().children).toHaveLength(5);
     expect(within(kpiBar()).queryByText("Suất")).toBeNull();
     expect(within(kpi("Còn trống")).getByText("26")).toBeTruthy();

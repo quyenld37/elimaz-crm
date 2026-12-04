@@ -9,7 +9,6 @@ import { ApiError, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { useNow } from "../live/LivePage";
 import {
-  ActionMenu,
   Button,
   DataTable,
   EmptyState,
@@ -17,9 +16,11 @@ import {
   Notice,
   PageHeader,
   Progress,
+  Stack,
   StatusChip,
   Tabs,
   statusTone,
+  type ActionMenuItem,
   type DataColumn,
   type TabItem,
 } from "../../ui";
@@ -43,14 +44,15 @@ const PAGE = 20;
 const tabs: TabItem[] = STATUS_FILTERS.map((s) => ({ key: s, label: filterText(s) }));
 const asStatus = (k: string): FlashSaleStatus | "" => STATUS_FILTERS.find((s) => s === k) ?? "";
 
-function columns(now: number, go: (to: string) => void): DataColumn<FlashSaleSummary>[] {
+function columns(now: number): DataColumn<FlashSaleSummary>[] {
   return [
     {
       key: "name",
       header: "Đợt",
+      phone: "title",
       cell: (s) => (
         <div className="nm">
-          <b className="clamp2" title={s.name}>
+          <b className="ellip" title={s.name}>
             {s.name}
           </b>
           <span className="small muted">{saleSub(s, now)}</span>
@@ -60,16 +62,19 @@ function columns(now: number, go: (to: string) => void): DataColumn<FlashSaleSum
     {
       key: "period",
       header: "Giờ mở → giờ đóng (giờ VN)",
+      phone: "meta",
       cell: (s) => <span className="num small">{periodText(s)}</span>,
     },
     {
       key: "status",
       header: "Trạng thái",
+      phone: "badge",
       cell: (s) => <StatusChip tone={statusTone("flashSale", s.status)}>{statusChip(s.status).label}</StatusChip>,
     },
     {
       key: "sold",
       header: "Đã bán / suất",
+      phone: "value",
       cell: (s) =>
         s.status === "draft" ? (
           <span className="num">{`— / ${String(s.quantity)}`}</span>
@@ -77,23 +82,18 @@ function columns(now: number, go: (to: string) => void): DataColumn<FlashSaleSum
           <Progress value={s.sold} max={s.quantity} warnText="sắp hết" />
         ),
     },
-    { key: "left", header: "Còn", cell: (s) => <span className="small">{leftText(s, now)}</span> },
+    { key: "left", header: "Còn", phone: "hide", cell: (s) => <span className="small">{leftText(s, now)}</span> },
+  ];
+}
+
+/** Menu "…" của một dòng: mở trang của đợt (Sửa khi nháp, Xem khi đã đóng). */
+function rowMenu(s: FlashSaleSummary, go: (to: string) => void): readonly ActionMenuItem[] {
+  return [
     {
-      key: "act",
-      header: "",
-      cell: (s) => (
-        <ActionMenu
-          label={`Thao tác đợt ${s.name}`}
-          items={[
-            {
-              label: s.status === "draft" ? "Sửa" : s.status === "closed" ? "Xem" : "Mở",
-              onSelect: () => {
-                go(`/khuyen-mai/flash-sale/${s.id}`);
-              },
-            },
-          ]}
-        />
-      ),
+      label: s.status === "draft" ? "Sửa" : s.status === "closed" ? "Xem" : "Mở",
+      onSelect: () => {
+        go(`/khuyen-mai/flash-sale/${s.id}`);
+      },
     },
   ];
 }
@@ -163,51 +163,58 @@ export function FlashSaleList() {
       );
     }
     return (
-      <>
-        <DataTable
-          caption="Đợt flash sale"
-          columns={columns(now, (to) => void navigate(to))}
-          rows={list.isSuccess ? rows : undefined}
-          rowKey={(s) => s.id}
-          loading={list.isPending}
-          loadingLabel="Đang tải danh sách đợt"
-          more={{
-            shown: rows.length,
-            hasMore: list.hasNextPage,
-            noun: "đợt",
-            step: PAGE,
-            onMore: () => {
-              void list.fetchNextPage();
-            },
-            loading: list.isFetchingNextPage,
-          }}
-        />
-        {rows.length > 0 && <p className="small muted">Mới nhất trước</p>}
-      </>
+      <div className="fs-table">
+        <Stack gap="sm">
+          <DataTable
+            caption="Đợt flash sale"
+            columns={columns(now)}
+            rowActions={(s) => rowMenu(s, (to) => void navigate(to))}
+            actionsLabel={(s) => `Thao tác đợt ${s.name}`}
+            rows={list.isSuccess ? rows : undefined}
+            rowKey={(s) => s.id}
+            loading={list.isPending}
+            loadingLabel="Đang tải danh sách đợt"
+            more={{
+              shown: rows.length,
+              hasMore: list.hasNextPage,
+              noun: "đợt",
+              step: PAGE,
+              onMore: () => {
+                void list.fetchNextPage();
+              },
+              loading: list.isFetchingNextPage,
+            }}
+          />
+        </Stack>
+      </div>
     );
   }
 
   return (
-    <div className="fs">
-      <PageHeader crumbs={[{ label: "Khuyến mãi" }, { label: "Flash sale" }]} title="Flash sale" actions={create} />
-      <p className="sub small muted">
-        Giá rất thấp, số suất có hạn, mở đúng giờ trên website · giờ nhập theo giờ Việt Nam · tự cập nhật mỗi 20 giây
-      </p>
+    <Stack gap="lg">
+      <PageHeader
+        crumbs={[{ label: "Khuyến mãi" }, { label: "Flash sale" }]}
+        title="Flash sale"
+        actions={create}
+        meta="Giá rất thấp, số suất có hạn, mở đúng giờ trên website · giờ nhập theo giờ Việt Nam · tự cập nhật mỗi 20 giây"
+      />
       <Notice tone="info">
         Bấm Lên lịch là số suất được giữ riêng khỏi bán thường ngay (lên đơn, chat, website), không đợi tới giờ mở.
       </Notice>
       {perms.loaded && !canManage && (
         <Notice tone="info">Bạn chỉ có quyền xem flash sale (thiếu quyền "Quản lý flash sale").</Notice>
       )}
-      <Tabs
-        label="Lọc theo trạng thái"
-        tabs={tabs}
-        value={status}
-        onChange={(k) => {
-          setStatus(asStatus(k));
-        }}
-      />
-      {body()}
+      <Stack gap="md">
+        <Tabs
+          label="Lọc theo trạng thái"
+          tabs={tabs}
+          value={status}
+          onChange={(k) => {
+            setStatus(asStatus(k));
+          }}
+        />
+        {body()}
+      </Stack>
       {creating && (
         <SaleFormDialog
           onClose={() => {
@@ -219,6 +226,6 @@ export function FlashSaleList() {
           }}
         />
       )}
-    </div>
+    </Stack>
   );
 }

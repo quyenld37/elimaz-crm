@@ -1,6 +1,7 @@
 // Quy tắc thuần của màn Kho: Đóng gói, in nhãn theo lô, phiếu nhặt (mockup docs/mockups/m3/kho.html; HV23, HV24, HV25).
 import type { LabelBatchSkipped, OrderListItem, PackingResult } from "../../api";
 import { shortTime } from "../../app/time";
+import type { Tone } from "../../ui";
 
 export type PackingStatus = NonNullable<OrderListItem["packingStatus"]>;
 export type PackTo = "picking" | "packed";
@@ -10,10 +11,11 @@ export const PACK_TEXT: Readonly<Record<PackingStatus, string>> = {
   picking: "Đang đóng gói",
   packed: "Đã đóng gói",
 };
-export const PACK_CHIP: Readonly<Record<PackingStatus, string>> = {
-  none: "chip",
-  picking: "chip chip-dark",
-  packed: "chip chip-ok",
+/** Tông chip cột "Đóng gói" (DESIGN.md ux-0312): chưa làm là mới, đang làm là bình thường (không nền đen), xong là xanh. */
+export const PACK_TONE: Readonly<Record<PackingStatus, Tone>> = {
+  none: "new",
+  picking: "current",
+  packed: "success",
 };
 
 /** Mã hãng tự giao (fulfillment.SelfCarrierKey). */

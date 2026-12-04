@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Gọi điện và ghi kết quả cuộc gọi (Task 176; mockup khung-ben-phai.html trạng thái A, C; HV30; CH17 phía màn hình).
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { typeDateTime } from "../../../ui/dateTestkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CustomerCard } from "./CustomerCard";
 import { CONV, CUST, call, card, renderSide, sideFake, stubSide } from "./sidePanelTestkit";
@@ -43,7 +44,7 @@ describe("gọi điện trong thẻ khách", () => {
     expect(screen.getByText("0912 345 678")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Thao tác với khách" }));
     expect(screen.getByRole("menuitem", { name: "Gọi điện" }).getAttribute("aria-disabled")).toBeNull();
-    expect(await screen.findByText(/Lần gọi trước: 17\/11 · Không nghe máy · Trần Minh An/)).toBeTruthy();
+    expect(await screen.findByText(/17\/11 · Không nghe máy/)).toBeTruthy();
   });
 
   it("khách không có SĐT → Gọi điện khóa; không có conversation.reply → không có mục ghi kết quả", () => {
@@ -78,7 +79,7 @@ describe("hộp thoại kết quả cuộc gọi (HV30)", () => {
   it("đủ giờ → createCallLog đúng thân (kết quả, giờ, hội thoại, ghi chú) rồi đóng", async () => {
     const { f, dlg } = await openWith("Hẹn gọi lại");
     const at = tomorrowAt15();
-    fireEvent.change(within(dlg).getByLabelText("Gọi lại lúc *"), { target: { value: at } });
+    typeDateTime(within(dlg).getByLabelText("Gọi lại lúc *"), at);
     fireEvent.change(within(dlg).getByLabelText("Ghi chú"), { target: { value: "Khách đang họp" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu" }));
     await waitFor(() => {

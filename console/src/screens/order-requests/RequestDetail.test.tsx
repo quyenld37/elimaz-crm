@@ -37,8 +37,25 @@ const BTN: Record<string, string> = {
   rejected: "Từ chối…",
   resolved: "Hoàn tất…",
 };
+// Điểm 8 (ux-0312): một nút chính, các trạng thái còn lại nằm trong menu "…" (Trạng thái khác).
 const choose = (status: string) => {
-  fireEvent.click(screen.getByRole("button", { name: BTN[status] }));
+  const direct = screen.queryByRole("button", { name: BTN[status] });
+  if (direct !== null) {
+    fireEvent.click(direct);
+    return;
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Trạng thái khác" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: BTN[status] }));
+};
+/** Tên các trạng thái kế tiếp: nút chính rồi các mục của menu "…". */
+const stateNames = () => {
+  const g = within(screen.getByRole("group", { name: "Chuyển sang trạng thái" }));
+  const primary = g.getAllByRole("button").filter((b) => b.getAttribute("aria-haspopup") === null);
+  const menuBtn = g.queryByRole("button", { name: "Trạng thái khác" });
+  if (menuBtn !== null) fireEvent.click(menuBtn);
+  const items = screen.queryAllByRole("menuitem").map((i) => i.textContent);
+  if (menuBtn !== null) fireEvent.click(menuBtn);
+  return [...primary.map((b) => b.textContent), ...items];
 };
 /** Giá trị của ô nhập, ô chữ, ô chọn. */
 const valueOf = (el: HTMLElement) =>
@@ -176,7 +193,7 @@ describe("Trả lời khách", () => {
       expect(screen.getByRole("button", { name: /Đang gửi/ }).hasAttribute("disabled")).toBe(true);
     });
     expect(screen.getByRole("button", { name: "Đang kiểm tra" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByRole("button", { name: "Từ chối…" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Trạng thái khác" }).hasAttribute("disabled")).toBe(true);
     act(() => {
       release();
     });
@@ -189,10 +206,7 @@ describe("Trả lời khách", () => {
 describe("Đổi trạng thái", () => {
   it("chỉ hiện trạng thái kế tiếp máy chủ cho; Đã xác nhận đổi chỉ cho yêu cầu đổi hàng", async () => {
     await open();
-    const names = () =>
-      within(screen.getByRole("group", { name: "Chuyển sang trạng thái" }))
-        .getAllByRole("button")
-        .map((o) => o.textContent);
+    const names = stateNames;
     expect(names()).toEqual(["Đang kiểm tra", "Cần bổ sung…", "Đã xác nhận đổi…", "Hoàn tất…", "Từ chối…"]);
     // Không còn ô chọn + ô lời nhắn + nút Lưu xử lý (D16, D17).
     expect(screen.queryByRole("combobox", { name: "Trạng thái tiếp theo" })).toBeNull();
@@ -302,14 +316,14 @@ describe("Đổi trạng thái", () => {
     const date = screen.getByLabelText("Gửi trước ngày (giờ Việt Nam) *");
     type(addr, "Kho ELIM");
     type(code, "YC");
-    type(date, "2026-11-20");
+    type(date, "20/11/2026");
     expect(screen.getByText("Địa chỉ nhận hàng cần 10–300 ký tự.")).toBeTruthy();
     expect(screen.getByText("Mã ghi trên kiện cần 3–40 ký tự.")).toBeTruthy();
     expect(screen.getByText("Hạn gửi hàng không được là ngày đã qua.")).toBeTruthy();
     expect(within(dlgC).getByRole("button", { name: "Lưu" }).hasAttribute("disabled")).toBe(true);
     type(addr, "Kho ELIMAZ, 18 ngõ 64 Nguyễn Lương Bằng, Đống Đa, Hà Nội");
     type(code, "YC148-DOI");
-    type(date, "2026-11-21");
+    type(date, "21/11/2026");
     fireEvent.click(within(dlgC).getByRole("button", { name: "Lưu" }));
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);

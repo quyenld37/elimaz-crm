@@ -61,6 +61,9 @@ export function ExportCustomersDialog({ onClose }: { onClose: () => void }) {
   const set = (patch: Partial<Form>) => {
     setForm({ ...form, ...patch });
   };
+  // Ô ngày gõ dở/sai đưa "" lên: phải khóa Xuất, không thì tệp có tên, SĐT khách xuất rộng hơn ngày đang hiện.
+  const [badDates, setBadDates] = useState<ReadonlySet<string>>(new Set());
+  const dateBad = badDates.size > 0;
   const rangeBad = badRange(form.createdFrom, form.createdTo) || badRange(form.lastOrderFrom, form.lastOrderTo);
   const n = Number(form.minOrders);
   const ordersBad = form.minOrders !== "" && !(Number.isInteger(n) && n >= 1 && n <= MAX_MIN_ORDERS);
@@ -79,12 +82,20 @@ export function ExportCustomersDialog({ onClose }: { onClose: () => void }) {
       onChange={(v) => {
         set({ [key]: v });
       }}
+      onInvalidChange={(bad) => {
+        setBadDates((prev) => {
+          const next = new Set(prev);
+          if (bad) next.add(key);
+          else next.delete(key);
+          return next;
+        });
+      }}
     />
   );
   return (
     <ExportDialog
       title="Xuất danh sách khách"
-      disabled={write.pending || rangeBad || ordersBad}
+      disabled={write.pending || rangeBad || ordersBad || dateBad}
       error={write.message}
       done={done}
       onSubmit={submit}

@@ -47,7 +47,7 @@ import {
   toRequest,
 } from "./lookRules";
 import "./web-looks.css";
-import { Button, Dialog, toast, useUnsavedGuard } from "../../ui";
+import { Button, Dialog, Notice, PageHeader, Stack, toast, useUnsavedGuard } from "../../ui";
 
 const TEXT_READ_ONLY = 'Bạn chỉ có quyền xem nội dung website (thiếu quyền "Quản lý nội dung website").';
 const isConflict = (e: unknown) => e instanceof ApiError && e.code === "version_conflict";
@@ -72,32 +72,28 @@ export function LookEditor() {
   const q = useLooks();
   return (
     <div className="wlk">
-      {q.data === undefined && <Header add={null} />}
-      {q.isPending && <p className="muted">Đang tải danh sách bộ phối…</p>}
-      {q.isError && <div className="box box-err">{errorMessage(q.error)}</div>}
-      {q.data !== undefined && <Editor server={q.data} />}
+      <Stack gap="lg">
+        {q.data === undefined && <Header add={null} />}
+        {q.isPending && <p className="muted">Đang tải danh sách bộ phối…</p>}
+        {q.isError && <Notice tone="err">{errorMessage(q.error)}</Notice>}
+        {q.data !== undefined && <Editor server={q.data} />}
+      </Stack>
     </div>
   );
 }
 
 function Header({ add }: { add: { disabled: boolean; onClick: () => void } | null }) {
   return (
-    <div className="page-h">
-      <div className="grow">
-        <p className="crumb">Website / Bộ phối</p>
-        <h1>Bộ phối</h1>
-        <p className="sub">
-          Mục "Hôm nay mặc gì?" trên trang chủ: mỗi bộ là một ảnh người mẫu và 1–3 sản phẩm, chấm trên ảnh dẫn tới sản
-          phẩm. Bộ nào cũng có liên kết riêng để gửi khách; tối đa 6 bộ hiện trên trang chủ. Giá, size, còn hàng lấy từ
-          CRM.
-        </p>
-      </div>
-      <div className="row">
+    <PageHeader
+      title="Bộ phối"
+      crumbs={[{ label: "Website" }, { label: "Bộ phối" }]}
+      meta='Mục "Hôm nay mặc gì?" trên trang chủ: mỗi bộ là một ảnh người mẫu và 1–3 sản phẩm, chấm trên ảnh dẫn tới sản phẩm. Bộ nào cũng có liên kết riêng để gửi khách; tối đa 6 bộ hiện trên trang chủ. Giá, size, còn hàng lấy từ CRM.'
+      actions={
         <Button variant="primary" disabled={add?.disabled ?? true} onClick={add?.onClick}>
           + Thêm bộ phối
         </Button>
-      </div>
-    </div>
+      }
+    />
   );
 }
 
@@ -260,8 +256,8 @@ function Editor({ server }: { server: LookListData }) {
   return (
     <>
       <Header add={{ disabled: locked || full, onClick: add }} />
-      {perms.loaded && !canManage && <p className="reason">{TEXT_READ_ONLY}</p>}
-      {full && <p className="reason">Đã đủ 500 bộ phối. Xóa một bộ để thêm bộ mới.</p>}
+      {perms.loaded && !canManage && <Notice tone="info">{TEXT_READ_ONLY}</Notice>}
+      {full && <Notice tone="warn">Đã đủ 500 bộ phối. Xóa một bộ để thêm bộ mới.</Notice>}
       {draft.length === 0 ? (
         <div className="empty">
           <h2>Chưa có bộ phối nào</h2>

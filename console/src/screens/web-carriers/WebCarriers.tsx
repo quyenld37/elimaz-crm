@@ -41,7 +41,7 @@ import {
   type WebForm,
 } from "./webCarrierRules";
 import "./web-carriers.css";
-import { Button, Notice, useConflict } from "../../ui";
+import { Button, Notice, PageHeader, Stack, StatusChip, useConflict } from "../../ui";
 
 /** Cài đặt hãng trên web: chủ đề của tài khoản hãng, nên báo hiệu tài khoản đổi (bật, ẩn, đổi thứ tự) tải lại số. */
 export const WEB_SETTINGS_KEY = queryKey(CARRIER_ACCOUNT_TOPIC, "web-settings");
@@ -311,11 +311,7 @@ function SettingsForm({
           <p className="hint err-text">{errs.fee}</p>
         )}
       </fieldset>
-      {save.message !== null && (
-        <div className="box box-err" role="alert">
-          {save.message}
-        </div>
-      )}
+      {save.message !== null && <Notice tone="err">{save.message}</Notice>}
       <div className="savebar">
         <span className="small muted grow">{dirty ? "Có thay đổi chưa lưu." : "Chưa có thay đổi."}</span>
         <Button
@@ -480,11 +476,7 @@ export function WebCarriers({ accounts, manage }: { accounts: readonly CarrierAc
 
   return (
     <section className="webcar" aria-label="Hãng trên website">
-      {settings.isError && (
-        <div className="box box-err" role="alert">
-          {errorMessage(settings.error)}
-        </div>
-      )}
+      {settings.isError && <Notice tone="err">{errorMessage(settings.error)}</Notice>}
       {settings.isPending && <p className="muted">Đang tải…</p>}
       {data !== undefined && noActive && (
         <div className="empty">
@@ -499,7 +491,7 @@ export function WebCarriers({ accounts, manage }: { accounts: readonly CarrierAc
         <>
           <Readiness carrier={ready.carrier} fallback={ready.fallback} />
           <div className="wc-cols">
-            <div className="card stack-sm">
+            <div className="card webcar-card">
               <div className="row-between">
                 <div>
                   <h2>Hãng khách thấy</h2>
@@ -507,12 +499,10 @@ export function WebCarriers({ accounts, manage }: { accounts: readonly CarrierAc
                     Bật hiện, đổi thứ tự là lưu ngay từng tài khoản. Trong lúc một lần lưu đang chạy, các ô khác khóa.
                   </p>
                 </div>
-                <span className="chip chip-ok">{choices.length} hãng đang hiện</span>
+                <StatusChip tone="success">{`${String(choices.length)} hãng đang hiện`}</StatusChip>
               </div>
               {(patch.message ?? order.message) !== null && (
-                <div className="box box-err" role="alert">
-                  {patch.message ?? order.message}
-                </div>
+                <Notice tone="err">{patch.message ?? order.message}</Notice>
               )}
               <div className="olist">
                 {[...shown, ...hidden].map((a, i) => {
@@ -550,7 +540,7 @@ export function WebCarriers({ accounts, manage }: { accounts: readonly CarrierAc
                 </Notice>
               )}
             </div>
-            <div className="card stack-sm">
+            <div className="card webcar-card">
               <h2>Khi khách đặt hàng</h2>
               {settingsForm}
             </div>
@@ -591,20 +581,14 @@ export function WebCarriersPage() {
     body = <WebCarriers accounts={accounts.data} manage={manage} />;
   }
   return (
-    <div className="stack">
-      <div className="page-h">
-        <div className="grow">
-          <p className="crumb">Website / Hãng trên web</p>
-          <h1>Hãng trên web</h1>
-          <p className="sub">Thứ tự là thứ tự khách thấy ở bước đặt hàng.</p>
-        </div>
-        <div className="row">
-          <Button variant="text" to="/settings/carriers">
-            Kết nối vận chuyển ›
-          </Button>
-        </div>
-      </div>
+    <Stack gap="lg">
+      <PageHeader
+        title="Hãng trên web"
+        crumbs={[{ label: "Website" }, { label: "Hãng trên web" }]}
+        meta="Thứ tự là thứ tự khách thấy ở bước đặt hàng."
+        actions={<Button to="/settings/carriers">Kết nối vận chuyển ›</Button>}
+      />
       {body}
-    </div>
+    </Stack>
   );
 }

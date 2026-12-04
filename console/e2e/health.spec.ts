@@ -104,11 +104,13 @@ forEachViewport(() => {
     await expect(banner).toContainText("Đã gửi cảnh báo gấp lúc 14:29.");
 
     const worker = page.getByRole("group", { name: "worker", exact: true });
-    await expect(worker).toHaveClass(/is-bad/);
+    // Tiến trình ngừng: chip tông trung tính "off" (HealthPage, Một Màu Một Nghĩa), không đỏ.
+    await expect(worker.locator(".ui-chip-off")).toHaveText("Ngừng 3 phút");
     await expect(worker).toContainText("Ngừng 3 phút");
     await expect(worker).toContainText("Nhịp sống cuối 200 giây trước");
     const apiBox = page.getByRole("group", { name: "api", exact: true });
-    await expect(apiBox).not.toHaveClass(/is-bad/);
+    await expect(apiBox.locator(".ui-chip-off")).toHaveCount(0);
+    await expect(apiBox.locator(".ui-chip-current")).toHaveText("Đang chạy");
     await expect(apiBox).toContainText("Đang chạy");
     await expect(apiBox).toContainText("Nhịp sống 4 giây trước");
     await expect(page.getByRole("group", { name: "ingest", exact: true })).toContainText("Đang chạy");
@@ -121,8 +123,9 @@ forEachViewport(() => {
     await expect(dead).toHaveClass(/is-bad/);
     await expect(dead).toContainText("Cần người xem");
     const doubt = page.getByRole("group", { name: "Không chắc đã gửi" });
-    await expect(doubt).toHaveClass(/is-bad/);
-    await expect(doubt).toContainText("Không tự gửi lại; cần tra ở bên nhận");
+    // Task 663 (DESIGN.md): "không chắc đã gửi" là việc nên xem (vàng), không phải gấp.
+    await expect(doubt).toHaveClass(/is-warn/);
+    await expect(doubt).toContainText("Cần tra ở bên nhận");
 
     await expect(page.getByRole("group", { name: "Tin chờ ghi (ingest)" })).toContainText("0");
     await expect(page.getByRole("group", { name: "Sao lưu đầy đủ gần nhất" })).toContainText("6 giờ");

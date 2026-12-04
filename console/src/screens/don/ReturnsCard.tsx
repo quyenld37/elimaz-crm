@@ -15,7 +15,7 @@ import {
 } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, DataTable, Money, Notice, StatusChip, confirmDelete, statusTone } from "../../ui";
+import { Button, DataTable, Money, Notice, Stack, StatusChip, confirmDelete, statusTone } from "../../ui";
 import { RETURN_KIND_TEXT, RETURN_STATUS_TEXT } from "./labels";
 import { returnCancellable } from "./returnRules";
 import { ORDER_TOPIC, orderKey, timelineKey } from "./orderData";
@@ -66,96 +66,96 @@ export function ReturnsCard({ order, returns, error, can }: ReturnsCardProps) {
   return (
     <section className="card" aria-label="Phiếu trả">
       <h2>Phiếu trả</h2>
-      {returns === null && error !== null ? (
-        <Notice tone="err">{errorMessage(error)}</Notice>
-      ) : returns === null ? (
-        <p className="muted">Đang tải phiếu trả…</p>
-      ) : returns.length === 0 ? (
-        <p className="muted">Đơn chưa có phiếu trả.</p>
-      ) : (
-        <DataTable<Return>
-          caption="Phiếu trả"
-          columns={[
-            { key: "code", header: "Phiếu", cell: (r) => <b className="num">{r.code}</b> },
-            {
-              key: "kind",
-              header: "Loại",
-              cell: (r) => (
-                <>
-                  {`${RETURN_KIND_TEXT[r.kind]} · ${String(itemCount(r))} món`}
-                  {r.replacementOrderId !== undefined && (
-                    <>
-                      {" → "}
-                      <Link to={`/don/${r.replacementOrderId}`}>đơn đổi</Link>
-                    </>
-                  )}
-                </>
-              ),
-            },
-            {
-              key: "status",
-              header: "Trạng thái",
-              cell: (r) => (
-                <StatusChip tone={statusTone("orderReturn", r.status)}>{RETURN_STATUS_TEXT[r.status]}</StatusChip>
-              ),
-            },
-            { key: "refund", header: "Hoàn dự kiến", align: "right", cell: (r) => <Money amount={r.refundAmount} /> },
-            {
-              key: "act",
-              header: <span className="sr-only">Thao tác</span>,
-              cell: (r) => (
-                <span className="row">
-                  {r.status === "requested" && can("order.return.receive") && (
-                    <Button
-                      onClick={() => {
-                        write.reset();
-                        setReceiving(r);
-                      }}
-                    >
-                      Nhận hàng trả
-                    </Button>
-                  )}
-                  {r.status === "requested" && returnCancellable(r) && can("order.return") && (
-                    <Button
-                      variant="text"
-                      disabled={write.pending}
-                      onClick={() => {
-                        // D11: hủy phiếu hỏi lại một lần (trước đây bấm là hủy ngay).
-                        void confirmDelete({
-                          title: `Hủy phiếu ${r.code}?`,
-                          body: "Phiếu chưa nhận hàng nên tồn và tiền không đổi. Muốn trả lại thì tạo phiếu mới.",
-                          confirmLabel: "Hủy phiếu",
-                          cancelLabel: "Không hủy",
-                        }).then((yes) => {
-                          if (yes) void run({ kind: "cancel", returnId: r.id, version: r.version });
-                        });
-                      }}
-                    >
-                      Hủy phiếu
-                    </Button>
-                  )}
-                  {r.status === "restocked" && can("order.return") && (
-                    <Button
-                      disabled={write.pending}
-                      onClick={() => {
-                        void run({ kind: "close", returnId: r.id, version: r.version });
-                      }}
-                    >
-                      Đóng phiếu
-                    </Button>
-                  )}
-                </span>
-              ),
-            },
-          ]}
-          rows={returns}
-          rowKey={(r) => r.id}
-        />
-      )}
-      {receiving === null && write.message !== null && <Notice tone="err">{write.message}</Notice>}
-      <p className="hint" style={{ marginTop: 8 }}>
-        Tạo phiếu không đổi tồn; tồn chỉ tăng khi kho bấm nhận.
-      </p>
+      <Stack gap="sm">
+        {returns === null && error !== null ? (
+          <Notice tone="err">{errorMessage(error)}</Notice>
+        ) : returns === null ? (
+          <p className="muted">Đang tải phiếu trả…</p>
+        ) : returns.length === 0 ? (
+          <p className="muted">Đơn chưa có phiếu trả.</p>
+        ) : (
+          <DataTable<Return>
+            caption="Phiếu trả"
+            columns={[
+              { key: "code", header: "Phiếu", cell: (r) => <b className="num">{r.code}</b> },
+              {
+                key: "kind",
+                header: "Loại",
+                cell: (r) => (
+                  <>
+                    {`${RETURN_KIND_TEXT[r.kind]} · ${String(itemCount(r))} món`}
+                    {r.replacementOrderId !== undefined && (
+                      <>
+                        {" → "}
+                        <Link to={`/don/${r.replacementOrderId}`}>đơn đổi</Link>
+                      </>
+                    )}
+                  </>
+                ),
+              },
+              {
+                key: "status",
+                header: "Trạng thái",
+                cell: (r) => (
+                  <StatusChip tone={statusTone("orderReturn", r.status)}>{RETURN_STATUS_TEXT[r.status]}</StatusChip>
+                ),
+              },
+              { key: "refund", header: "Hoàn dự kiến", align: "right", cell: (r) => <Money amount={r.refundAmount} /> },
+              {
+                key: "act",
+                header: <span className="sr-only">Thao tác</span>,
+                cell: (r) => (
+                  <span className="row">
+                    {r.status === "requested" && can("order.return.receive") && (
+                      <Button
+                        onClick={() => {
+                          write.reset();
+                          setReceiving(r);
+                        }}
+                      >
+                        Nhận hàng trả
+                      </Button>
+                    )}
+                    {r.status === "requested" && returnCancellable(r) && can("order.return") && (
+                      <Button
+                        variant="text"
+                        disabled={write.pending}
+                        onClick={() => {
+                          // D11: hủy phiếu hỏi lại một lần (trước đây bấm là hủy ngay).
+                          void confirmDelete({
+                            title: `Hủy phiếu ${r.code}?`,
+                            body: "Phiếu chưa nhận hàng nên tồn và tiền không đổi. Muốn trả lại thì tạo phiếu mới.",
+                            confirmLabel: "Hủy phiếu",
+                            cancelLabel: "Không hủy",
+                          }).then((yes) => {
+                            if (yes) void run({ kind: "cancel", returnId: r.id, version: r.version });
+                          });
+                        }}
+                      >
+                        Hủy phiếu
+                      </Button>
+                    )}
+                    {r.status === "restocked" && can("order.return") && (
+                      <Button
+                        disabled={write.pending}
+                        onClick={() => {
+                          void run({ kind: "close", returnId: r.id, version: r.version });
+                        }}
+                      >
+                        Đóng phiếu
+                      </Button>
+                    )}
+                  </span>
+                ),
+              },
+            ]}
+            rows={returns}
+            rowKey={(r) => r.id}
+          />
+        )}
+        {receiving === null && write.message !== null && <Notice tone="err">{write.message}</Notice>}
+        <p className="hint">Tạo phiếu không đổi tồn; tồn chỉ tăng khi kho bấm nhận.</p>
+      </Stack>
       {receiving !== null && (
         <ReceiveReturnDialog
           ret={receiving}

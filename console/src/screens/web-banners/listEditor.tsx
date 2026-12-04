@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { shortTime } from "../../app/time";
 import { isoToVnLocal, vnLocalToIso } from "../ma-giam-gia/couponRules";
 import { runeCount } from "../web-campaigns/campaignRules";
-import { Button, Dialog } from "../../ui";
+import { Button, DateTimeInput, Dialog, Notice } from "../../ui";
 
 /**
  * Tóm tắt thay đổi chưa lưu cho hộp "Bỏ thay đổi chưa lưu?" (W14): mỗi mục sửa/thêm/xóa một câu, thêm "Thứ tự đã đổi."
@@ -102,12 +102,11 @@ export function VnTimeInput({
   return (
     <label className="field">
       <span>{label}</span>
-      <input
+      <DateTimeInput
         className="input num"
-        type="datetime-local"
         value={value === undefined ? "" : isoToVnLocal(value)}
-        onChange={(e) => {
-          onChange(vnLocalToIso(e.target.value) ?? undefined);
+        onChange={(v) => {
+          onChange(vnLocalToIso(v) ?? undefined);
         }}
       />
     </label>
@@ -151,8 +150,8 @@ export function SaveBar(p: {
           </Button>
         </div>
       )}
-      {p.error !== null && <div className="box box-err">{p.error}</div>}
-      {p.done !== null && <p className="box box-ok">{p.done}</p>}
+      {p.error !== null && <Notice tone="err">{p.error}</Notice>}
+      {p.done !== null && <Notice tone="ok">{p.done}</Notice>}
     </>
   );
 }

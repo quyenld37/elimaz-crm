@@ -37,3 +37,10 @@ describe("selectRoutes", () => {
     expect(() => selectRoutes(all, { routes: [], groups: [], all: false })).toThrow(/--route/u);
   });
 });
+
+describe("route khung (Task 663)", () => {
+  it("có trang Tất cả cài đặt /cai-dat (khai ở router, không ở route.tsx)", () => {
+    const all = listRoutes(screensDir);
+    expect(all.find((r) => r.path === "/cai-dat")?.group).toBe("shell");
+  });
+});

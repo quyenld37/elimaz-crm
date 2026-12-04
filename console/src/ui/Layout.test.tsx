@@ -172,6 +172,32 @@ describe("PageHeader", () => {
     expect(last.getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("button", { name: "Thêm nhà cung cấp" })).toBeTruthy();
   });
+
+  it("ux-0312: có ô #top-crumb của khung thì đường dẫn lên thanh trên, không nằm trong trang; chip và dòng mô tả", () => {
+    const slot = document.createElement("div");
+    slot.id = "top-crumb";
+    document.body.append(slot);
+    try {
+      render(
+        <MemoryRouter>
+          <PageHeader
+            title="DH24120317"
+            crumbs={[{ label: "Đơn hàng", to: "/don" }, { label: "DH24120317" }]}
+            status={<span className="ui-chip ui-chip-danger">Chờ duyệt giảm giá</span>}
+            meta="Tạo 14:05 · 03/12 bởi Lan"
+          />
+        </MemoryRouter>,
+      );
+      const crumbs = screen.getByRole("navigation", { name: "Đường dẫn" });
+      expect(slot.contains(crumbs)).toBe(true);
+      expect(screen.getByRole("banner").contains(crumbs)).toBe(false);
+      expect(screen.getByText("Chờ duyệt giảm giá").closest(".ui-ph-title")).not.toBeNull();
+      expect(screen.getByText("Tạo 14:05 · 03/12 bởi Lan").className).toContain("ui-ph-meta");
+    } finally {
+      cleanup();
+      slot.remove();
+    }
+  });
 });
 
 describe("Tabs", () => {
@@ -219,7 +245,7 @@ describe("FilterBar", () => {
     const row = btn.closest(".ui-fb-row");
     expect(row).not.toBeNull();
     expect(btn.closest(".ui-fb-extra")).not.toBeNull();
-    expect(row?.contains(screen.getByRole("button", { name: "Lọc" }))).toBe(true);
+    expect(row?.contains(screen.getByRole("button", { name: "Bộ lọc" }))).toBe(true);
     expect(row?.contains(screen.getByRole("searchbox", { name: "Tìm đơn" }))).toBe(true);
   });
   it("ô tìm gọi onSearch sau khi ngừng gõ; nút Lọc kèm số bộ lọc, báo mở/đóng", () => {
@@ -238,7 +264,7 @@ describe("FilterBar", () => {
       vi.advanceTimersByTime(300);
     });
     expect(onSearch).toHaveBeenCalledWith("hoàng");
-    const btn = screen.getByRole("button", { name: "Lọc · 1" });
+    const btn = screen.getByRole("button", { name: "Bộ lọc · 1" });
     expect(btn.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(btn);
     expect(toggle).toHaveBeenCalled();

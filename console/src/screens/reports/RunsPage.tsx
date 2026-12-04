@@ -9,7 +9,7 @@ import { errorMessage, unwrap } from "../../app/errors";
 import { useQuery } from "@tanstack/react-query";
 import { listCustomerTags } from "../../api";
 import { tagsKey } from "../khach/customerData";
-import { Button, DataTable, LoadingState, Notice, type DataColumn } from "../../ui";
+import { Button, DataTable, LoadingState, Notice, StatusChip, type DataColumn, type Tone } from "../../ui";
 import { ReportsPage } from "./ReportsLayout";
 import { markSeen } from "./ExportsNavCount";
 import { count } from "./format";
@@ -64,32 +64,43 @@ function DownloadButton({ run, def }: { run: ReportRun; def: FamilyDef }) {
   );
 }
 
+/** Tông chip trạng thái lần chạy (DESIGN.md): chờ là mới, chạy là bình thường, xong là tốt, lỗi là gấp. */
+const RUN_TONE: Readonly<Record<ReportRun["status"], Tone>> = {
+  queued: "new",
+  running: "current",
+  ready: "success",
+  expired: "off",
+  failed: "danger",
+};
+
 function columnsOf(def: FamilyDef, tags: ReadonlyMap<string, string>): readonly DataColumn<ReportRun>[] {
   return [
-    { key: "report", header: "Báo cáo", cell: (run) => reportName(run) },
-    { key: "scope", header: def.scopeHeader, cell: (run) => scopeText(run, tags) },
+    { key: "report", header: "Báo cáo", phone: "title", cell: (run) => reportName(run) },
+    { key: "scope", header: def.scopeHeader, phone: "meta", cell: (run) => scopeText(run, tags) },
     {
       key: "by",
       header: "Người tạo",
       truncate: true,
+      phone: "hide",
       cell: (run) => <span title={run.requestedByName}>{run.requestedByName}</span>,
     },
     {
       key: "status",
       header: "Trạng thái",
+      phone: "badge",
       cell: (run) => (
-        <>
-          <span>{statusText(run)}</span>
+        <span className="rp-run-st">
+          <StatusChip tone={RUN_TONE[run.status]}>{statusText(run)}</StatusChip>
           {run.status === "ready" && run.truncated && run.rowCount !== undefined && (
-            <span className="small muted block">{`Đã cắt ở ${count(run.rowCount)} dòng`}</span>
+            <span className="xs muted">{`Đã cắt ở ${count(run.rowCount)} dòng`}</span>
           )}
-        </>
+        </span>
       ),
     },
     {
       key: "rows",
       header: "Số dòng",
-      align: "right",
+      kind: "number",
       cell: (run) => (run.rowCount === undefined ? "—" : count(run.rowCount)),
     },
     {
@@ -101,6 +112,7 @@ function columnsOf(def: FamilyDef, tags: ReadonlyMap<string, string>): readonly 
     {
       key: "act",
       header: "Thao tác",
+      phone: "value",
       cell: (run) => (
         <>
           {run.status === "ready" && run.format === "xlsx" && <DownloadButton run={run} def={def} />}

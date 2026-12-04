@@ -19,7 +19,7 @@ import {
   RETURN_WARN_BP,
   isReturnsRisk,
   segmentChips,
-  tagChip,
+  tagTone,
   toDisplayValue,
   toServerValue,
   undoDeadline,
@@ -62,12 +62,13 @@ describe("quy tắc nhãn", () => {
     expect(toDisplayValue("order_count", 2)).toBe("2");
   });
 
-  it("10 khóa màu đúng TagColors() của máy chủ; mỗi màu ra một lớp chip có sẵn", () => {
+  it("10 khóa màu đúng TagColors() của máy chủ; mỗi màu ra một tông chip, không tông đỏ", () => {
     const m = /TagColors\(\) \[\]string \{\s*return \[\]string\{([^}]*)\}/.exec(goSource("tags.go"));
     const server = [...(m?.[1] ?? "").matchAll(/"([a-z]+)"/g)].map((x) => x[1]);
     expect(TAG_COLORS.map((c) => c.key)).toEqual(server);
-    for (const c of TAG_COLORS) expect(tagChip(c.key)).toMatch(/^chip( chip-(line|err|ok|dark))?$/);
-    expect(tagChip("khong-co")).toBe("chip chip-line");
+    for (const c of TAG_COLORS) expect(["current", "attention", "success"]).toContain(tagTone(c.key));
+    expect(tagTone("red")).toBe("attention");
+    expect(tagTone("khong-co")).toBe("current");
   });
 });
 
@@ -213,7 +214,7 @@ describe("segmentChips (cột Nhãn của danh sách, Task 600)", () => {
   });
   it("hoàn từ 20% trở lên thêm chip Hay hoàn màu đỏ; 19,99% thì không", () => {
     const hi = segmentChips(stats({ deliveredCount: 4, returnRateBp: 2000 }), TH, NOW);
-    expect(hi.at(-1)).toEqual({ label: "Hay hoàn", tone: "danger" });
+    expect(hi.at(-1)).toEqual({ label: "Hay hoàn", tone: "attention" });
     expect(labels(stats({ returnRateBp: 1999 }), TH)).not.toContain("Hay hoàn");
   });
 });

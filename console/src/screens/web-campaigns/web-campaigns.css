@@ -9,7 +9,7 @@
 }
 .wc .picks {
   display: flex;
-  gap: 8px;
+  gap: var(--space-sm);
   flex-wrap: wrap;
 }
 .wc .picks .tag {
@@ -33,19 +33,26 @@
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
 }
-.wc .res .check {
-  padding: 6px 12px;
+/* Mỗi mục tìm được: lề trong 12 (ô tích không chạm viền khung), tên và dòng mã cách 4, các mục cách nhau bằng đường kẻ
+   và lề 12 nên dòng mã nằm gần tên của nó, xa tên mục dưới. */
+.wc .res > .ui-ck {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-ms);
   border-bottom: 1px solid var(--rule);
-  width: 100%;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-.wc .res .check:last-child {
+.wc .res > .ui-ck:last-child {
   border-bottom: 0;
+}
+.wc .res .ui-ck-row {
+  min-height: 0;
 }
 .wc-unit {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-sm);
 }
 .wc-unit .input {
   width: 96px;
@@ -69,13 +76,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-sm);
   flex-wrap: wrap;
 }
 .wc .nm-link {
   color: inherit;
   text-decoration: none;
   min-width: 0;
+  /* khối (không inline) để tên trong link cắt "…" theo bề ngang ô */
+  display: grid;
 }
 
 /* Lưới một cột mặc định rộng bằng nội dung dài nhất (tên danh mục 120 ký tự không dấu cách): ép về minmax(0,1fr)
@@ -89,4 +98,113 @@
 .wc .res,
 .wc .stack-sm {
   overflow-wrap: anywhere;
+}
+
+/* Thẻ và form (DESIGN.md mục Form, ux-0312): tiêu đề thẻ cách nội dung 16, các ô cách nhau 16; bỏ lề trên mặc định của
+   .card (styles.css `.card > h2 + *`) để không cộng hai lần với gap. */
+.wc .wc-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+  align-content: start;
+}
+.wc .card.wc-card > h2 + * {
+  margin-top: 0;
+}
+.wc .wc-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+}
+/* Hàng ô hai cột (một cột trên điện thoại); ô cùng hàng thẳng mép: nhãn, khung, gợi ý của mỗi ô là ba hàng con chung
+   lưới cha (subgrid), nhãn dài xuống dòng phía trên thì khung các ô vẫn cùng một đường. */
+.wc .wc-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+  align-items: start;
+}
+.wc .wc-row > .ui-fld {
+  grid-row: span 3;
+  display: grid;
+  grid-template-rows: subgrid;
+  row-gap: var(--space-xs);
+  min-width: 0;
+}
+.wc .wc-row > .ui-fld > .ui-lbl {
+  align-self: end;
+}
+@media (max-width: 759px) {
+  .wc .wc-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Thẻ điện thoại (ux-0312 don.html 390): chip trạng thái cạnh tên ở dòng đầu, giá trị cạnh dòng phụ, dù các cột đó
+   đứng sau trong bảng laptop. */
+@media (max-width: 759px) {
+  .wc .ui-dt-cards tbody tr {
+    grid-auto-flow: row dense;
+  }
+  .wc .ui-dt-cards td[data-ph="badge"] {
+    order: -1;
+  }
+}
+
+/* Bảng chiến dịch trên laptop: cột tên rộng tới trần cột chữ (360px), tên một dòng "…" (đủ tên ở title). */
+@media (min-width: 760px) {
+  .wc .wc-list td:first-child > .ui-dt-text {
+    --dt-w: 360px;
+  }
+}
+/* Thẻ điện thoại: nút ⋯ (cột cuối) ở góc phải hàng đầu, sau chip (DESIGN.md Bảng điện thoại). */
+@media (max-width: 759px) {
+  .wc .wc-list .ui-dt-cards td:last-child {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .wc .wc-list .ui-dt-cards td:last-child::before {
+    content: none;
+  }
+}
+
+/* Thẻ điện thoại 3 hàng (mockup don-b.html): tên (tối đa 2 dòng) + chip + ⋯ nhỏ / giờ một dòng / số có nhãn bên phải. */
+@media (max-width: 759px) {
+  .wc .ui-dt-cards td[data-ph="meta"] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .wc .ui-dt-cards td[data-ph="meta"] .num {
+    white-space: nowrap;
+  }
+  .wc .ui-dt-cards td[data-ph="value"] {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: end;
+    font-weight: 400;
+  }
+  .wc .ui-dt-cards td[data-ph="value"]::before {
+    content: "Giảm ";
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .wc .ui-dt-cards td[data-ph="title"] .ellip {
+    display: -webkit-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .wc .ui-dt-cards td .ui-btn-icon {
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
 }

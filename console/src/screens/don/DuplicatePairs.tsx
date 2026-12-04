@@ -20,7 +20,7 @@ import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
 import { displayPhone } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
-import { Button, Dialog, Notice, PageHeader, PageState, StatusChip } from "../../ui";
+import { Button, Dialog, Notice, PageHeader, PageState, Stack, StatusChip } from "../../ui";
 import { rowChip } from "./labels";
 import { ORDER_TOPIC, reloadOrder, useOrder, useOrderSettings, usePerms, useSources } from "./orderData";
 import "./don.css";
@@ -40,6 +40,12 @@ export function gapText(a: string, b: string): string {
   const m = min % 60;
   if (h === 0) return `Cách nhau ${String(m)} phút`;
   return m === 0 ? `Cách nhau ${String(h)} giờ` : `Cách nhau ${String(h)} giờ ${String(m)} phút`;
+}
+
+/** Khoảng nghi trùng bằng chữ dễ đọc: dưới một giờ ghi phút ("6 phút"), không ghi "0,1 giờ". */
+export function windowText(minutes: number): string {
+  if (minutes < 60) return `${String(Math.round(minutes))} phút`;
+  return `${percent.format(minutes / 60)} giờ`;
 }
 
 // Trạng thái hủy được (cancel.go): đơn đã gửi hãng thì máy chủ chuyển "Đang yêu cầu hủy".
@@ -110,7 +116,7 @@ function Side({
         <span className="money">{formatMoney(row.grandTotal)}</span>
       </div>
       {canResolve && CANCELLABLE.has(row.status) && (
-        <Button variant="danger-line" disabled={detail === undefined} onClick={onCancel}>
+        <Button disabled={detail === undefined} onClick={onCancel}>
           Hủy đơn này
         </Button>
       )}
@@ -169,10 +175,11 @@ function Pair({
           }}
         />
       </div>
+      {/* Cách hủy (lý do "Đơn trùng", nhả hàng, trả lượt mã) nói ở hộp xác nhận; ở đây chỉ còn câu riêng của cặp khác khách. */}
       <div className="row-between">
         <span className="small muted">
           {sameCustomer || p.matchedBy === "customer"
-            ? 'Sản phẩm chung tô nền hồng. Hủy một đơn: lý do "Đơn trùng", nhả hàng và trả lượt mã của đơn đó (đơn đã gửi hãng: khi hãng xác nhận hủy).'
+            ? ""
             : "Hai hồ sơ khách khác nhau dùng cùng một số: xem gợi ý gộp ở hồ sơ khách."}
         </span>
         {canResolve && (
@@ -267,15 +274,16 @@ export function DuplicatePairs() {
     );
   };
 
-  const hours = settings.data === undefined ? null : percent.format(settings.data.duplicateWindowMinutes / 60);
+  const win = settings.data === undefined ? null : windowText(settings.data.duplicateWindowMinutes);
   return (
-    <div>
-      <PageHeader title="Đơn trùng" crumbs={[{ label: "Đơn hàng", to: "/don" }, { label: "Đơn trùng" }]} />
-      <p className="sub">
-        {`Cặp đơn cùng khách hoặc cùng SĐT người nhận, có ít nhất một sản phẩm chung, tạo cách nhau dưới ${
-          hours === null ? "khoảng cài đặt" : `${hours} giờ`
+    <Stack gap="lg">
+      <PageHeader
+        title="Đơn trùng"
+        crumbs={[{ label: "Đơn hàng", to: "/don" }, { label: "Đơn trùng" }]}
+        meta={`Cặp đơn cùng khách hoặc cùng SĐT, chung ít nhất một sản phẩm (tô nền), tạo cách nhau dưới ${
+          win ?? "khoảng cài đặt"
         }. Hệ thống không tự hủy.`}
-      </p>
+      />
       {toast !== null && <Notice tone="ok">{toast}</Notice>}
       {write.message !== null && <Notice tone="err">{write.message}</Notice>}
       <PageState
@@ -289,7 +297,7 @@ export function DuplicatePairs() {
         }}
       >
         {(data) => (
-          <>
+          <Stack gap="md">
             {data.items.map((p) => (
               <Pair
                 key={`${p.order.id}-${p.otherOrder.id}`}
@@ -302,13 +310,11 @@ export function DuplicatePairs() {
               />
             ))}
             {data.nextCursor !== undefined && (
-              <p className="hint" style={{ marginTop: 16 }}>
-                Đang hiện 100 cặp mới nhất; xử lý bớt rồi tải lại trang để xem cặp cũ hơn.
-              </p>
+              <p className="hint">Đang hiện 100 cặp mới nhất; xử lý bớt rồi tải lại trang để xem cặp cũ hơn.</p>
             )}
-          </>
+          </Stack>
         )}
       </PageState>
-    </div>
+    </Stack>
   );
 }

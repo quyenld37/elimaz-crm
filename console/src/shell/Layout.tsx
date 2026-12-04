@@ -1,7 +1,9 @@
 // Khung điều hướng K1 (Task 577; mockup docs/mockups/ux-2911/man-chinh.html, HV7–HV11): từ 1000 px có cột menu trái 240 px
-// gồm ô tìm ⌘K, 12 mục có biểu tượng và số việc, mục có màn con mở xuống khi bấm (chỉ mục đang đứng mở sẵn); thanh trên
-// có nút "+ Lên đơn" ở mọi màn. Điện thoại, máy tính bảng: thanh trên 56 px (☰, tên màn, tìm, tài khoản), menu trượt từ
-// trái, và thanh 4 mục hay dùng dưới đáy (Tổng quan, Chat, Đơn, Giao) cùng "Thêm" mở menu đầy đủ.
+// gồm 12 mục có biểu tượng và số việc, mục có màn con mở xuống khi bấm (chỉ mục đang đứng mở sẵn).
+// ux-0312 (apps/crm/DESIGN.md, chủ shop duyệt 03/12): thanh trên không lặp tiêu đề trang và không còn nút "Lên đơn" (nút
+// này chỉ ở màn Đơn hàng); laptop: đường dẫn (của PageHeader, không có thì "nhóm / màn"), ô tìm ⌘K, tài khoản; điện
+// thoại: ☰, "‹ mục cha" khi màn có đường dẫn, tìm. Menu trượt từ trái, và thanh 4 mục hay dùng dưới đáy (Tổng quan,
+// Chat, Đơn, Giao) cùng "Thêm" mở menu đầy đủ.
 // Menu mở: phần nội dung bị inert, Escape hay bấm nền mờ thì đóng và trả focus về ☰; bấm một mục thì đi và đóng.
 import {
   useCallback,
@@ -15,16 +17,8 @@ import {
 } from "react";
 import { Link, useLocation } from "react-router";
 import type { Grant } from "../api";
-import {
-  buildMenu,
-  isSettingsPath,
-  menuItemFor,
-  NEW_ORDER_PATH,
-  SETTINGS_PATH,
-  type MenuItem,
-  type MenuKey,
-} from "../app/menu";
-import { canSee, currentScreen, isCurrent, type Screen } from "../app/nav";
+import { buildMenu, isSettingsPath, menuItemFor, SETTINGS_PATH, type MenuItem, type MenuKey } from "../app/menu";
+import { currentScreen, isCurrent, type Screen } from "../app/nav";
 import { Avatar, OfflineBanner } from "../ui";
 import { Icon } from "./icons";
 import { NavCountChip, NavCountSink } from "./NavCount";
@@ -90,22 +84,21 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
   const menuScreens = items.flatMap((i) => i.children);
   const cur = currentScreen(screens, pathname);
   const curKey = cur === undefined ? null : menuItemFor(cur);
-  // H: thanh trên trong Cài đặt là "Cài đặt › tên màn" (mockup nhom-he-thong mục 1).
-  const title =
+  // Đường dẫn mặc định của thanh trên (laptop) khi màn không khai đường dẫn ở PageHeader: "nhóm / màn".
+  const curItem = items.find((i) => i.key === curKey);
+  const trail =
     pathname === SETTINGS_PATH
-      ? "Cài đặt › Tất cả cài đặt"
+      ? ["Cài đặt", "Tất cả cài đặt"]
       : curKey === "settings" && cur !== undefined
-        ? `Cài đặt › ${cur.label}`
-        : (cur?.label ?? "");
+        ? ["Cài đặt", cur.label]
+        : [curItem?.label, cur?.label].filter(
+            (x, i, a): x is string => x !== undefined && x !== "" && a.indexOf(x) === i,
+          );
   const account = useAccount(grants, userId);
   const attention = useSystemAttention(grants);
   const who = account?.name ?? email;
   const initial = who.charAt(0).toUpperCase();
   const settingsItems = items.find((i) => i.key === "settings")?.children ?? [];
-  const newOrder = screens.find((s) => s.path === NEW_ORDER_PATH);
-  // C5 (Task 621): trên màn Hộp chat "Lên đơn" chỉ còn một chỗ, ở thẻ khách.
-  const onInbox = pathname === "/inbox" || pathname.startsWith("/inbox/");
-  const canNewOrder = newOrder !== undefined && canSee(grants, newOrder) && !onInbox;
 
   const close = useCallback((restoreFocus: boolean) => {
     setOpen(false);
@@ -169,18 +162,6 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
           <span className="wordmark">ELIMAZ</span>
           <span className="xs">CRM</span>
         </div>
-        <button
-          type="button"
-          className="kbar"
-          onClick={() => {
-            close(false);
-            setSearching(true);
-          }}
-        >
-          <Icon name="search" size={15} />
-          <span className="grow">Tìm đơn, khách, mã…</span>
-          <kbd>⌘K</kbd>
-        </button>
         <nav aria-label="Menu chính" ref={navRef} tabIndex={-1}>
           {sections.map((sec, si) => (
             <div
@@ -298,26 +279,31 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
           >
             ☰
           </button>
-          <span className="t ellip">{title}</span>
+          {/* PageHeader đưa đường dẫn của màn vào đây (createPortal); không có thì hiện "nhóm / màn". */}
+          <div className="top-crumb" id="top-crumb">
+            {trail.length > 0 && (
+              <ol className="top-trail">
+                {trail.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ol>
+            )}
+          </div>
           <span className="wordmark xs top-wm">ELIMAZ</span>
           {/* Ô cắm của màn (Hộp chat: chip "Khách chưa trả lời", chuông âm báo); màn khác để trống. */}
           <span id="top-slot" className="top-slot" />
           <button
             type="button"
-            className="ibtn top-search"
+            className="top-search"
             aria-label="Tìm mọi thứ"
             onClick={() => {
               setSearching(true);
             }}
           >
-            <Icon name="search" size={18} />
+            <Icon name="search" size={16} />
+            <span className="top-search-t">Tìm đơn, khách, mã sản phẩm</span>
+            <kbd>⌘K</kbd>
           </button>
-          {canNewOrder && (
-            <Link className="ui-btn ui-btn-primary top-new" to={NEW_ORDER_PATH} aria-label="Lên đơn">
-              <Icon name="plus" size={14} />
-              <span className="top-new-t">Lên đơn</span>
-            </Link>
-          )}
           {email !== "" && (
             <button
               type="button"

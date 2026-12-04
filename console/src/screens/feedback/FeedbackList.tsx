@@ -22,9 +22,9 @@ import {
   PageHeader,
   RemovableChip,
   Select,
+  Stack,
   StatusChip,
   Tabs,
-  type Tone,
   type DataColumn,
   type TabItem,
   DataTable,
@@ -32,14 +32,12 @@ import {
 import { usePerms } from "../don/orderData";
 import { FeedbackPanel } from "./FeedbackPanel";
 import { PAGE, countsKey, listKey } from "./feedbackData";
-import { STATES, STATE_TEXT, TOPICS, TOPIC_TEXT, asTopic, moodText } from "./feedbackRules";
+import { STATES, STATE_TEXT, STATE_TONE, TOPICS, TOPIC_TEXT, asTopic, moodText } from "./feedbackRules";
 import "../don/don.css";
 import "../khach/khach.css";
 import "./feedback.css";
 
 export const TEXT_NO_PERMISSION = "Bạn không có quyền xem góp ý của khách.";
-
-const STATE_TONE: Readonly<Record<FeedbackState, Tone>> = { new: "danger", seen: "off", answered: "success" };
 
 const isForbidden = (e: unknown) => e instanceof ApiError && e.status === 403;
 
@@ -49,7 +47,11 @@ function Sender({ f, canCustomer }: { f: Feedback; canCustomer: boolean }) {
   const profile = `Hồ sơ ${f.customerCode ?? f.customerName ?? "khách"}`;
   return (
     <div className="fb-who">
-      {who !== "" && <span className="clamp2 wrap-any">{who}</span>}
+      {who !== "" && (
+        <span className="fb-name" title={who}>
+          {who}
+        </span>
+      )}
       {f.customerId === undefined ? (
         <span className="small muted">Không gắn hồ sơ</span>
       ) : canCustomer ? (
@@ -110,16 +112,24 @@ export function FeedbackList() {
   ];
 
   const columns: DataColumn<Feedback>[] = [
-    { key: "at", header: "Lúc", cell: (f) => <span className="num small">{shortTime(f.createdAt)}</span> },
-    { key: "topic", header: "Chủ đề", cell: (f) => TOPIC_TEXT[f.topic] },
+    {
+      key: "at",
+      header: "Lúc",
+      kind: "date",
+      phone: "value",
+      cell: (f) => <span className="num small">{shortTime(f.createdAt)}</span>,
+    },
+    { key: "topic", header: "Chủ đề", phone: "meta", cell: (f) => TOPIC_TEXT[f.topic] },
     {
       key: "mood",
       header: "Mức",
+      phone: "hide",
       cell: (f) => <span className={f.mood === undefined ? "muted" : "small"}>{moodText(f.mood)}</span>,
     },
     {
       key: "body",
       header: "Nội dung",
+      phone: "title",
       // K12: bấm dòng mở khung bên phải; nút phủ cả dòng (ui/DataTable chưa có onRowClick).
       cell: (f) => (
         <button
@@ -134,82 +144,91 @@ export function FeedbackList() {
         </button>
       ),
     },
-    { key: "from", header: "Người gửi", cell: (f) => <Sender f={f} canCustomer={canCustomer} /> },
+    { key: "from", header: "Người gửi", phone: "hide", cell: (f) => <Sender f={f} canCustomer={canCustomer} /> },
     {
       key: "state",
       header: "Trạng thái",
+      phone: "badge",
       cell: (f) => <StatusChip tone={STATE_TONE[f.state]}>{STATE_TEXT[f.state]}</StatusChip>,
     },
   ];
 
   return (
-    <div>
-      <PageHeader title="Góp ý của khách" crumbs={[{ label: "Khách hàng", to: "/khach" }, { label: "Góp ý" }]} />
-      <p className="sub">Khách gửi từ trang &quot;Góp ý cho ELIMAZ&quot; trên website.</p>
+    <div className="fb-page">
+      <Stack gap="lg">
+        <PageHeader
+          title="Góp ý của khách"
+          crumbs={[{ label: "Khách hàng", to: "/khach" }, { label: "Góp ý" }]}
+          meta="Khách gửi từ trang “Góp ý cho ELIMAZ” trên website."
+        />
+        <Stack gap="md">
+          <Tabs
+            label="Lọc theo trạng thái"
+            tabs={tabs}
+            value={state === "" ? "all" : state}
+            onChange={(k) => {
+              setState(STATES.find((s) => s === k) ?? "");
+            }}
+          />
+          <div className="fb-bar">
+            <div className="fb-sel">
+              <Select
+                label="Chủ đề"
+                placeholder="Mọi chủ đề"
+                value={topic}
+                onChange={(v) => {
+                  setTopic(asTopic(v));
+                }}
+                options={TOPICS.map((t) => ({ value: t, label: TOPIC_TEXT[t] }))}
+              />
+            </div>
+            {customerId !== "" && (
+              <RemovableChip onRemove={clearCustomer} removeLabel="Bỏ lọc khách">
+                Góp ý của một khách
+              </RemovableChip>
+            )}
+          </div>
 
-      <Tabs
-        label="Lọc theo trạng thái"
-        tabs={tabs}
-        value={state === "" ? "all" : state}
-        onChange={(k) => {
-          setState(STATES.find((s) => s === k) ?? "");
-        }}
-      />
-      <div className="row" style={{ margin: "12px 0" }}>
-        <Select
-          label="Chủ đề"
-          placeholder="Mọi chủ đề"
-          value={topic}
-          onChange={(v) => {
-            setTopic(asTopic(v));
-          }}
-          options={TOPICS.map((t) => ({ value: t, label: TOPIC_TEXT[t] }))}
-        />
-        {customerId !== "" && (
-          <RemovableChip onRemove={clearCustomer} removeLabel="Bỏ lọc khách">
-            Góp ý của một khách
-          </RemovableChip>
-        )}
-      </div>
-
-      {list.isError && isForbidden(list.error) ? (
-        <EmptyState title={TEXT_NO_PERMISSION} text="Nhờ Chủ shop cấp quyền xem góp ý cho vai trò của bạn." />
-      ) : list.isError ? (
-        <ErrorState
-          title="Chưa tải được danh sách góp ý."
-          error={list.error}
-          onRetry={() => {
-            void list.refetch();
-          }}
-        />
-      ) : (
-        <DataTable
-          caption="Góp ý của khách"
-          columns={columns}
-          rows={rows}
-          rowKey={(f) => f.id}
-          rowClass={(f) => (f.id === open ? "k-row is-open" : "k-row")}
-          loading={list.isPending}
-          loadingLabel="Đang tải danh sách góp ý"
-          empty={{
-            title: filtered ? "Chưa có góp ý nào trong mục này" : "Chưa có góp ý nào",
-            text: filtered ? "Đổi bộ lọc trạng thái hoặc chủ đề." : "Góp ý khách gửi từ website sẽ hiện ở đây.",
-            ...(filtered ? { action: { label: "Xem tất cả góp ý", onClick: showAll } } : {}),
-          }}
-          more={
-            rows === undefined
-              ? undefined
-              : {
-                  shown: rows.length,
-                  hasMore: list.hasNextPage,
-                  noun: "góp ý",
-                  step: PAGE,
-                  onMore: () => void list.fetchNextPage(),
-                  loading: list.isFetchingNextPage,
-                }
-          }
-        />
-      )}
+          {list.isError && isForbidden(list.error) ? (
+            <EmptyState title={TEXT_NO_PERMISSION} text="Nhờ Chủ shop cấp quyền xem góp ý cho vai trò của bạn." />
+          ) : list.isError ? (
+            <ErrorState
+              title="Chưa tải được danh sách góp ý."
+              error={list.error}
+              onRetry={() => {
+                void list.refetch();
+              }}
+            />
+          ) : (
+            <DataTable
+              caption="Góp ý của khách"
+              columns={columns}
+              rows={rows}
+              rowKey={(f) => f.id}
+              rowClass={(f) => (f.id === open ? "k-row is-open" : "k-row")}
+              loading={list.isPending}
+              loadingLabel="Đang tải danh sách góp ý"
+              empty={{
+                title: filtered ? "Chưa có góp ý nào trong mục này" : "Chưa có góp ý nào",
+                text: filtered ? "Đổi bộ lọc trạng thái hoặc chủ đề." : "Góp ý khách gửi từ website sẽ hiện ở đây.",
+                ...(filtered ? { action: { label: "Xem tất cả góp ý", onClick: showAll } } : {}),
+              }}
+              more={
+                rows === undefined
+                  ? undefined
+                  : {
+                      shown: rows.length,
+                      hasMore: list.hasNextPage,
+                      noun: "góp ý",
+                      step: PAGE,
+                      onMore: () => void list.fetchNextPage(),
+                      loading: list.isFetchingNextPage,
+                    }
+              }
+            />
+          )}
+        </Stack>
+      </Stack>
 
       {openRow !== undefined && (
         <Drawer

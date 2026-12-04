@@ -18,7 +18,7 @@ import { reloadOrder } from "../don/orderData";
 import { TEXT_NEW_PREVIEW } from "../payments/paymentRules";
 import { DialogNotes } from "../shipping/dialogParts";
 import { shipmentKey } from "../shipping/useShipment";
-import { Dialog, Button } from "../../ui";
+import { Dialog, Button, Notice, Stack } from "../../ui";
 
 const RETRY_PREVIEW = new Set(["preview_stale", "correction_blocked"]);
 
@@ -106,44 +106,44 @@ export function CorrectionDialog({ s, order: o, canAdjust, onClose, onAdjust }: 
         </>
       }
     >
-      <p className="small muted">{`Vận đơn ${s.trackingCode ?? s.code} · Thành công → Đang hoàn`}</p>
-      <label className="field">
-        <span>Lý do *</span>
-        <input
-          className="input"
-          maxLength={500}
-          aria-label="Lý do"
-          value={reason}
-          disabled={preview !== null}
-          onChange={(e) => {
-            setReason(e.target.value);
-          }}
-        />
-      </label>
-      {preview !== null && fresh && (
-        <div className="box box-soft small" role="status">
-          {TEXT_NEW_PREVIEW}
-        </div>
-      )}
-      {preview !== null &&
-        (blocked ? (
-          <div className="box box-err small" role="alert">
-            {preview.p.blocking.map((b) => (
-              <p key={b}>{b}</p>
-            ))}
-            <p>CRM không tự sửa tiền; kế toán làm điều chỉnh COD có xem trước.</p>
-          </div>
-        ) : (
-          <>
-            <p className="label">Sẽ xảy ra</p>
-            <ul className="fx small" aria-label="Sẽ xảy ra">
-              {preview.p.effects.map((e) => (
-                <li key={e}>{e}</li>
-              ))}
-            </ul>
-          </>
-        ))}
-      <DialogNotes why={preview === null ? why : null} message={apply.message ?? look.message} />
+      <Stack gap="ms">
+        <p className="small muted">{`Vận đơn ${s.trackingCode ?? s.code} · Thành công → Đang hoàn`}</p>
+        <label className="field">
+          <span>Lý do *</span>
+          <input
+            className="input"
+            maxLength={500}
+            aria-label="Lý do"
+            value={reason}
+            disabled={preview !== null}
+            onChange={(e) => {
+              setReason(e.target.value);
+            }}
+          />
+        </label>
+        {preview !== null && fresh && <Notice tone="info">{TEXT_NEW_PREVIEW}</Notice>}
+        {preview !== null &&
+          (blocked ? (
+            <Notice tone="err">
+              <Stack gap="xs">
+                {preview.p.blocking.map((b) => (
+                  <span key={b}>{b}</span>
+                ))}
+                <span>CRM không tự sửa tiền; kế toán làm điều chỉnh COD có xem trước.</span>
+              </Stack>
+            </Notice>
+          ) : (
+            <Stack gap="xs">
+              <p className="label">Sẽ xảy ra</p>
+              <ul className="fx small" aria-label="Sẽ xảy ra">
+                {preview.p.effects.map((e) => (
+                  <li key={e}>{e}</li>
+                ))}
+              </ul>
+            </Stack>
+          ))}
+        <DialogNotes why={preview === null ? why : null} message={apply.message ?? look.message} />
+      </Stack>
     </Dialog>
   );
 }

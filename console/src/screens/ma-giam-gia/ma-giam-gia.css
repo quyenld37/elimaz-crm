@@ -19,21 +19,152 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.c-batch {
-  margin-bottom: 12px;
-}
 
-/* Một hàng lọc: ô tìm và ô "Đợt mã" cạnh nhau (ux-2911 mục 1). */
-.c-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: flex-end;
-}
-.c-filters > :first-child {
-  flex: 1 1 280px;
+/* Ô "Đợt mã" cạnh ô tìm trong thanh lọc (DESIGN.md mục Thanh lọc): cùng hàng, cùng chiều cao; nhãn chữ ẩn khỏi mắt
+   nhưng vẫn là nhãn của ô (placeholder "Mọi đợt mã" đủ rõ). */
+.c-batch-pick {
+  flex: 0 1 240px;
   min-width: 0;
 }
-.c-filters > :last-child {
-  flex: 0 1 240px;
+.c-batch-pick .ui-lbl {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Form tạo, sửa mã (DESIGN.md mục Form): nhóm cách nhau 24, trong nhóm 16; mỗi hàng ô hai cột (ba cột khi khai
+   .c-row-3), một cột trên điện thoại. Ô cùng hàng thẳng mép: mỗi ô là ba hàng con (nhãn, khung, gợi ý) chung lưới cha
+   (subgrid), nhãn dài xuống dòng phía trên thì khung các ô vẫn cùng một đường. */
+.c-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-content: start;
+}
+.c-sec {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+  min-width: 0;
+}
+.c-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-md);
+  row-gap: var(--space-md);
+  align-items: start;
+}
+.c-row-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.c-row > .ui-fld,
+.c-row > .c-fld {
+  grid-row: span 3;
+  display: grid;
+  grid-template-rows: subgrid;
+  row-gap: var(--space-xs);
+  min-width: 0;
+}
+.c-row > .ui-fld > .ui-lbl,
+.c-row > .c-fld > .ui-lbl {
+  align-self: end;
+}
+@media (max-width: 759px) {
+  .c-row,
+  .c-row-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.c-fld {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+/* Nút chọn "Phần trăm / Số tiền" cao bằng ô nhập cùng hàng, hai nút chia đều bề ngang ô. */
+.c-kind .ui-seg {
+  display: flex;
+}
+.c-kind .ui-seg-b {
+  flex: 1 1 0;
+  min-height: calc(var(--field) - 2px);
+  line-height: calc(var(--field) - 2px);
+}
+
+/* Cột phải "Khách sẽ thấy" và thẻ trong trang chi tiết: tiêu đề, nội dung cách 16. */
+.c-preview,
+.c-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+  align-content: start;
+}
+/* Thẻ đã xếp bằng gap: bỏ lề trên mặc định của .card (styles.css `.card > h2 + *`) để không cộng hai lần. */
+.card.c-preview > h2 + *,
+.card.c-card > h2 + *,
+.card.c-card > .row-between + * {
+  margin-top: 0;
+}
+/* H3: nút phụ ở đầu trang hiện đủ trên laptop, điện thoại gom vào menu "…". */
+.c-phone {
+  display: none;
+}
+@media (max-width: 759px) {
+  .c-desk {
+    display: none;
+  }
+  .c-phone {
+    display: inline-flex;
+  }
+  /* Ô "Đợt mã" một hàng riêng dưới ô tìm. */
+  .c-batch-pick {
+    flex-basis: 100%;
+  }
+  /* Thẻ điện thoại (ux-0312 don.html 390): chip trạng thái cạnh mã ở dòng đầu, tiền cạnh dòng phụ, dù cột chip, cột
+     tiền đứng sau trong bảng laptop. */
+  .c-list .ui-dt-cards tbody tr {
+    grid-auto-flow: row dense;
+  }
+  .c-list .ui-dt-cards td[data-ph="badge"] {
+    order: -1;
+  }
+}
+
+/* Kiểu giảm bị khóa (mã đã có lượt dùng): không nền đặc nâu mực; mục đang chọn chữ đậm, mục kia chữ phụ, cả hai nền be
+   như ô nhập bị khóa cùng hàng. (Nền: .ui-seg-on:disabled của ui/ nên làm sẵn kiểu này.) */
+.c-kind .ui-seg-b:disabled {
+  background: var(--surface);
+  color: var(--muted);
+}
+.c-kind .ui-seg-b.ui-seg-on:disabled {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Tiền trong ô tóm tắt không xuống dòng; điện thoại hạ số xuống cỡ tiêu đề trang điện thoại để vừa ô hai cột. */
+.c-stat-money {
+  white-space: nowrap;
+}
+@media (max-width: 759px) {
+  .c-stat-money {
+    font-size: 20px;
+  }
+}
+
+/* Thẻ điện thoại: "Đã dùng" bên phải dòng giảm, chữ số trên, thanh tiến độ ngay dưới. */
+@media (max-width: 759px) {
+  .c-list td[data-ph="value"] .ui-progress-row {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: var(--space-xs);
+  }
+}
+
+/* Điện thoại: khe "extra" của thanh lọc và ô "Đợt mã" rộng hết hàng (khe tự co theo nội dung nên ô chỉ rộng nửa màn). */
+@media (max-width: 759px) {
+  .ui-fb-extra:has(> .c-batch-pick) {
+    flex: 1 1 100%;
+  }
 }

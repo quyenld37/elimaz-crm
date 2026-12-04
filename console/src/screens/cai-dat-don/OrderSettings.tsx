@@ -1,7 +1,7 @@
 // Cài đặt đơn /cai-dat/don (kế hoạch M2 Task M2-30; mockup docs/mockups/m2/cai-dat-don.html trạng thái A, B). Bốn cài
 // đặt với giá trị hiện hành và giới hạn; máy chủ kiểm khoảng (422 setting_out_of_range nêu tên trường → báo dưới đúng
 // ô), version cũ → 409 "đã thay đổi, tải lại". API chưa trả người và lúc sửa gần nhất nên màn chưa hiện dòng đó.
-import { Button } from "../../ui";
+import { Button, PageHeader, Stack } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { updateOrderSettings, type OrderSettings as Settings, type UpdateOrderSettingsRequest } from "../../api";
@@ -85,8 +85,7 @@ function SettingsForm({ s, onSaved }: { s: Settings; onSaved: () => void }) {
             </div>
           );
         })}
-        <div className="row-between" style={{ marginTop: 8 }}>
-          <span className="small muted">Áp cho đơn tạo hoặc sửa từ lúc lưu.</span>
+        <div className="row o-set-foot">
           <Button
             type="button"
             variant="primary"
@@ -100,9 +99,11 @@ function SettingsForm({ s, onSaved }: { s: Settings; onSaved: () => void }) {
         </div>
       </div>
       {conflict ? (
-        <div className="box box-err" role="alert" style={{ marginTop: 12 }}>
-          <b>Cài đặt đã thay đổi, tải lại.</b> Có người vừa lưu cài đặt đơn. Giá trị bạn nhập chưa được lưu.
-          <div className="row" style={{ marginTop: 8 }}>
+        <div className="box box-err stack-sm" role="alert">
+          <p>
+            <b>Cài đặt đã thay đổi, tải lại.</b> Có người vừa lưu cài đặt đơn. Giá trị bạn nhập chưa được lưu.
+          </p>
+          <div className="row">
             <Button
               type="button"
               variant="primary"
@@ -115,12 +116,7 @@ function SettingsForm({ s, onSaved }: { s: Settings; onSaved: () => void }) {
           </div>
         </div>
       ) : (
-        save.error !== null &&
-        !fieldError && (
-          <div style={{ marginTop: 12 }}>
-            <RefusalBox error={save.error} message={save.message} />
-          </div>
-        )
+        save.error !== null && !fieldError && <RefusalBox error={save.error} message={save.message} />
       )}
     </>
   );
@@ -132,28 +128,25 @@ export function OrderSettings() {
   const s = settings.data;
   return (
     <div className="settings-page">
-      <div className="page-h">
-        <div>
-          <h1>Cài đặt đơn</h1>
-          <p className="sub">Áp cho đơn tạo hoặc sửa từ lúc lưu; đơn cũ giữ nguyên.</p>
-        </div>
-      </div>
-      {settings.isError && <div className="box box-err">{errorMessage(settings.error)}</div>}
-      {s !== undefined && (
-        <SettingsForm
-          key={s.version}
-          s={s}
-          onSaved={() => {
-            setSaved(true);
-          }}
-        />
-      )}
-      {saved && (
-        <p className="small muted" role="status" style={{ marginTop: 8 }}>
-          Đã lưu cài đặt.
-        </p>
-      )}
-      <TrafficSources />
+      <Stack gap="lg">
+        <PageHeader title="Cài đặt đơn" meta="Áp cho đơn tạo hoặc sửa từ lúc lưu; đơn cũ giữ nguyên." />
+        {settings.isError && <div className="box box-err">{errorMessage(settings.error)}</div>}
+        {s !== undefined && (
+          <SettingsForm
+            key={s.version}
+            s={s}
+            onSaved={() => {
+              setSaved(true);
+            }}
+          />
+        )}
+        {saved && (
+          <p className="small muted" role="status">
+            Đã lưu cài đặt.
+          </p>
+        )}
+        <TrafficSources />
+      </Stack>
     </div>
   );
 }

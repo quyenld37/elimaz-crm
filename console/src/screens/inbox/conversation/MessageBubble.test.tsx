@@ -141,7 +141,7 @@ describe("MessageBubble", () => {
     );
     renderConversation();
     expect(await screen.findByText("Khách đã xóa comment này", { exact: false })).toBeTruthy();
-    const list = screen.getByRole("list", { name: "Nội dung trước khi xóa" });
-    expect(within(list).getByText("Ship về Đà Nẵng mất mấy ngày?")).toBeTruthy();
+    // C-f: một dòng chữ nghiêng, nội dung cũ nằm trong cùng dòng.
+    expect(screen.getByLabelText("Nội dung trước khi xóa").textContent).toContain("Ship về Đà Nẵng mất mấy ngày?");
   });
 });

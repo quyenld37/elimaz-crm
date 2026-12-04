@@ -4,6 +4,7 @@
 // chỉ (hãng không sửa qua API → xác nhận tay), cập nhật trạng thái tay, khung COD bốn ngăn, dòng thời gian có nguồn.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { typeDateTime } from "../../ui/dateTestkit";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -570,7 +571,7 @@ describe("Cập nhật trạng thái tay (VC14, HV16)", () => {
     const status = within(d).getByLabelText("Trạng thái mới *");
     expect(within(status).queryByRole("option", { name: "Đã hoàn về kho" })).toBeNull();
     fireEvent.change(status, { target: { value: "delivered" } });
-    fireEvent.change(within(d).getByLabelText("Lúc *"), { target: { value: "2026-11-21T16:30" } });
+    typeDateTime(within(d).getByLabelText("Lúc *"), "2026-11-21T16:30");
     expect(within(d).getByLabelText<HTMLInputElement>(/^Tiền hãng đã thu/).value).toBe("1.960.000");
     const save = within(d).getByRole("button", { name: "Lưu" });
     expect((save as HTMLButtonElement).disabled).toBe(true);
@@ -711,7 +712,8 @@ describe("Huy hiệu nhận/hoàn của khách (DH03)", () => {
     const { unmount } = renderCards(<DeliveryStatsBadge customerId="c" />);
     const b = await screen.findByLabelText("Nhận, hoàn của khách");
     expect(b.textContent).toBe("Nhận 3 · Hoàn 2 (40%)Hay hoàn");
-    expect(within(b).getByText("Hay hoàn").className).toBe("chip chip-err");
+    // ux-0312 (DESIGN.md, Luật Một Màu Một Nghĩa): "Hay hoàn" là nhãn cần chú ý (vàng), không đỏ.
+    expect(within(b).getByText("Hay hoàn").className).toBe("ui-chip ui-chip-attention");
     unmount();
     fake.stats = { delivered: 9, returned: 1, returnRateBp: 1000, risk: "watch" };
     const second = renderCards(<DeliveryStatsBadge customerId="c" />);

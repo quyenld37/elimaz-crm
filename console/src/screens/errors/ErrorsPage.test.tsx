@@ -4,6 +4,7 @@
 // tự tải lại mỗi 20 s, nút Tải lại. Fetch giả trả đúng kiểu của client sinh.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ErrorSummary, PlatformHealth } from "../../api";
 import { ErrorsPage, REFRESH_MS, TEXT_EMPTY, TEXT_NO_ACCESS } from "./ErrorsPage";
@@ -60,7 +61,9 @@ function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <ErrorsPage />
+      <MemoryRouter>
+        <ErrorsPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }

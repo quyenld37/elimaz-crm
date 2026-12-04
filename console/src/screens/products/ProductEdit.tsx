@@ -90,6 +90,8 @@ import {
   PageHeader,
   SaveBar,
   Select,
+  Stack,
+  StatusChip,
   Tabs,
   TextField,
   useUnsavedGuard,
@@ -515,171 +517,172 @@ function EditForm({ mode, productId = "", initialImages = NO_IMAGES, uploads, in
 
   return (
     <div className="p-edit">
-      <PageHeader
-        title={title}
-        crumbs={[{ label: "Sản phẩm", to: LIST }, { label: mode === "create" ? "Thêm mẫu" : base.code }]}
-      />
-      <div className="row p-meta">
-        <span className={STATUS_CHIP[base.status].className}>{STATUS_CHIP[base.status].label}</span>
-        {mode === "edit" && (
-          <span className="small muted">
-            {NUM.format(base.rows.length)} biến thể · {NUM.format(images.length)} ảnh
-          </span>
-        )}
-      </div>
+      <Stack gap="lg">
+        <PageHeader
+          title={title}
+          crumbs={[{ label: "Sản phẩm", to: LIST }, { label: mode === "create" ? "Thêm mẫu" : base.code }]}
+          status={<StatusChip tone={STATUS_CHIP[base.status].tone}>{STATUS_CHIP[base.status].label}</StatusChip>}
+          {...(mode === "edit"
+            ? {
+                meta: (
+                  <span className="num">
+                    {NUM.format(base.rows.length)} biến thể · {NUM.format(images.length)} ảnh
+                  </span>
+                ),
+              }
+            : {})}
+        />
 
-      {readOnly && me.data !== undefined && (
-        <div className="p-box">
-          <Notice tone="info">Bạn đang xem. Cần quyền sửa sản phẩm để đổi mẫu này.</Notice>
-        </div>
-      )}
-      {articleBox !== null && (
-        <div className="p-box">
-          <Notice
-            tone="err"
-            title={articleBox.title}
-            action={{
-              label: "Mở bài viết",
-              onClick: () => {
-                setArticleOpen(true);
-              },
-            }}
-          >
-            {articleBox.detail}
-          </Notice>
-        </div>
-      )}
-      {message !== null && (
-        <div className="p-box">
-          <Notice tone="err">{message}</Notice>
-        </div>
-      )}
-
-      <div className="p-sections">
-        <div className="p-s-info">
-          <InfoCard
-            mode={mode}
-            draft={edit}
-            errors={fieldErr}
-            codeError={codeError}
-            disabled={lock}
-            onChange={setEdit}
-            onStatus={(s) => {
-              void changeStatus(s);
-            }}
-          />
-        </div>
-
-        <div className="p-s-article p-pane" data-pane="article" data-on={pane === "article"}>
-          <div className="card p-article-row">
-            <div className="row-between">
-              <div>
-                <h2>Bài viết chi tiết</h2>
-                <p className="small muted">{articleLine}</p>
-              </div>
-              <Button
-                onClick={() => {
+        <div className="p-notices">
+          {readOnly && me.data !== undefined && (
+            <Notice tone="info">Bạn đang xem. Cần quyền sửa sản phẩm để đổi mẫu này.</Notice>
+          )}
+          {articleBox !== null && (
+            <Notice
+              tone="err"
+              title={articleBox.title}
+              action={{
+                label: "Mở bài viết",
+                onClick: () => {
                   setArticleOpen(true);
+                },
+              }}
+            >
+              {articleBox.detail}
+            </Notice>
+          )}
+          {message !== null && <Notice tone="err">{message}</Notice>}
+        </div>
+
+        <div className="p-sections">
+          <div className="p-col p-col-main">
+            <div className="p-s-info">
+              <InfoCard
+                mode={mode}
+                draft={edit}
+                errors={fieldErr}
+                codeError={codeError}
+                disabled={lock}
+                onChange={setEdit}
+                onStatus={(s) => {
+                  void changeStatus(s);
                 }}
-              >
-                {readOnly ? "Xem" : "Mở"}
-              </Button>
+              />
             </div>
-            {fieldErr.article !== undefined && <p className="field-err">{fieldErr.article}</p>}
+
+            <div className="p-s-article p-pane" data-pane="article" data-on={pane === "article"}>
+              <div className="card p-card p-article-row">
+                <div className="row-between">
+                  <div className="p-article-h">
+                    <h2>Bài viết chi tiết</h2>
+                    <p className="small muted">{articleLine}</p>
+                  </div>
+                  <Button
+                    onClick={() => {
+                      setArticleOpen(true);
+                    }}
+                  >
+                    {readOnly ? "Xem" : "Mở"}
+                  </Button>
+                </div>
+                {fieldErr.article !== undefined && <p className="field-err">{fieldErr.article}</p>}
+              </div>
+            </div>
+          </div>
+
+          <div className="p-col p-col-side">
+            <div className="p-s-images">
+              {mode === "edit" && uploads !== undefined ? (
+                <fieldset className="fs-plain" disabled={lock}>
+                  <ImageManager
+                    productId={productId}
+                    images={images}
+                    version={edit.version}
+                    colors={savedColors}
+                    canManage={canManage}
+                    canUpload={canUpload}
+                    busy={saving}
+                    uploads={uploads}
+                    onProduct={onImages}
+                    onPending={setImagePending}
+                    onConflict={() => {
+                      void askConflict();
+                    }}
+                  />
+                </fieldset>
+              ) : (
+                <div className="card p-card p-images">
+                  <h2>Ảnh</h2>
+                  <p className="muted">Lưu mẫu lần đầu rồi thêm ảnh ở đây.</p>
+                </div>
+              )}
+            </div>
+
+            <div className="p-s-class p-pane" data-pane="classification" data-on={pane === "classification"}>
+              <ClassificationCard
+                draft={edit}
+                categories={cats.data ?? []}
+                tags={tags.data ?? []}
+                attributes={attrs.data ?? []}
+                disabled={lock}
+                onChange={setEdit}
+              />
+            </div>
+          </div>
+
+          <div className="p-s-tabs">
+            <Tabs
+              label="Phần của mẫu"
+              value={pane}
+              onChange={(k) => {
+                setPane(k === "classification" || k === "article" ? k : "variants");
+              }}
+              tabs={[
+                { key: "variants", label: "Biến thể", count: edit.rows.length },
+                { key: "classification", label: "Phân loại" },
+                { key: "article", label: "Bài viết" },
+              ]}
+            />
+          </div>
+
+          <div className="p-s-variants p-pane" data-pane="variants" data-on={pane === "variants"}>
+            <fieldset className="fs-plain" disabled={lock}>
+              <VariantGrid draft={edit} errors={rowErrors} readOnly={readOnly} busy={saving} onChange={setEdit} />
+              {fieldErr.variants !== undefined && <p className="field-err">{fieldErr.variants}</p>}
+            </fieldset>
           </div>
         </div>
 
-        <div className="p-s-images">
-          {mode === "edit" && uploads !== undefined ? (
-            <fieldset className="fs-plain" disabled={lock}>
-              <ImageManager
-                productId={productId}
-                images={images}
-                version={edit.version}
-                colors={savedColors}
-                canManage={canManage}
-                canUpload={canUpload}
-                busy={saving}
-                uploads={uploads}
-                onProduct={onImages}
-                onPending={setImagePending}
-                onConflict={() => {
-                  void askConflict();
-                }}
-              />
-            </fieldset>
-          ) : (
-            <div className="card p-images">
-              <h2>Ảnh</h2>
-              <p className="muted">Lưu mẫu lần đầu rồi thêm ảnh ở đây.</p>
-            </div>
-          )}
-        </div>
-
-        <div className="p-s-tabs">
-          <Tabs
-            label="Phần của mẫu"
-            value={pane}
-            onChange={(k) => {
-              setPane(k === "classification" || k === "article" ? k : "variants");
-            }}
-            tabs={[
-              { key: "variants", label: "Biến thể", count: edit.rows.length },
-              { key: "classification", label: "Phân loại" },
-              { key: "article", label: "Bài viết" },
-            ]}
-          />
-        </div>
-
-        <div className="p-s-class p-pane" data-pane="classification" data-on={pane === "classification"}>
-          <ClassificationCard
-            draft={edit}
-            categories={cats.data ?? []}
-            tags={tags.data ?? []}
-            attributes={attrs.data ?? []}
-            disabled={lock}
-            onChange={setEdit}
-          />
-        </div>
-
-        <div className="p-s-variants p-pane" data-pane="variants" data-on={pane === "variants"}>
-          <fieldset className="fs-plain" disabled={lock}>
-            <VariantGrid draft={edit} errors={rowErrors} readOnly={readOnly} busy={saving} onChange={setEdit} />
-            {fieldErr.variants !== undefined && <p className="field-err">{fieldErr.variants}</p>}
-          </fieldset>
-        </div>
-      </div>
-
-      <Drawer
-        open={articleOpen}
-        title="Bài viết chi tiết"
-        onClose={() => {
-          setArticleOpen(false);
-        }}
-        footer={
-          <Button
-            variant="primary"
-            onClick={() => {
-              setArticleOpen(false);
-            }}
-          >
-            Xong
-          </Button>
-        }
-      >
-        <ArticleEditor
-          embedded
-          blocks={edit.article}
-          images={images}
-          errors={articleErrors}
-          {...(fieldErr.article === undefined ? {} : { articleError: fieldErr.article })}
-          readOnly={lock}
-          onChange={(article) => {
-            setEdit({ ...edit, article });
+        <Drawer
+          open={articleOpen}
+          title="Bài viết chi tiết"
+          onClose={() => {
+            setArticleOpen(false);
           }}
-        />
-      </Drawer>
-
+          footer={
+            <Button
+              variant="primary"
+              onClick={() => {
+                setArticleOpen(false);
+              }}
+            >
+              Xong
+            </Button>
+          }
+        >
+          <ArticleEditor
+            embedded
+            blocks={edit.article}
+            images={images}
+            errors={articleErrors}
+            {...(fieldErr.article === undefined ? {} : { articleError: fieldErr.article })}
+            readOnly={lock}
+            onChange={(article) => {
+              setEdit({ ...edit, article });
+            }}
+          />
+        </Drawer>
+      </Stack>
       {!readOnly && (
         <SaveBar
           dirty={dirty}
@@ -722,9 +725,9 @@ function InfoCard({
 }) {
   const codeErr = errors.code ?? codeError ?? undefined;
   return (
-    <div className="card">
+    <div className="card p-card">
       <h2>Thông tin</h2>
-      <div className="grid-f">
+      <div className="p-frow">
         <TextField
           label="Mã mẫu"
           required
@@ -749,34 +752,32 @@ function InfoCard({
           }}
         />
       </div>
-      <div className="stack p-info-more">
-        <TextField
-          label="Tên mẫu"
-          required
-          value={draft.name}
-          placeholder="VD: Đầm suông công sở cổ vuông tay lỡ"
-          disabled={disabled}
-          error={errors.name}
-          hint={`${NUM.format(charCount(draft.name.trim()))} / ${NUM.format(MAX_NAME)} ký tự`}
-          onChange={(v) => {
-            onChange({ ...draft, name: v });
-          }}
-        />
-        <TextField
-          label="Mô tả ngắn"
-          multiline
-          value={draft.description}
-          placeholder="VD: Chất lụa Hàn mềm, không nhăn, đứng dáng. Hợp đi làm và dự tiệc nhẹ."
-          disabled={disabled}
-          error={errors.description}
-          hint={`${NUM.format(charCount(draft.description))} / ${NUM.format(MAX_DESCRIPTION)} ký tự · chữ thường, không định dạng`}
-          onChange={(v) => {
-            onChange({ ...draft, description: v });
-          }}
-        />
-      </div>
+      <TextField
+        label="Tên mẫu"
+        required
+        value={draft.name}
+        placeholder="VD: Đầm suông công sở cổ vuông tay lỡ"
+        disabled={disabled}
+        error={errors.name}
+        hint={`${NUM.format(charCount(draft.name.trim()))} / ${NUM.format(MAX_NAME)} ký tự`}
+        onChange={(v) => {
+          onChange({ ...draft, name: v });
+        }}
+      />
+      <TextField
+        label="Mô tả ngắn"
+        multiline
+        value={draft.description}
+        placeholder="VD: Chất lụa Hàn mềm, không nhăn, đứng dáng. Hợp đi làm và dự tiệc nhẹ."
+        disabled={disabled}
+        error={errors.description}
+        hint={`${NUM.format(charCount(draft.description))} / ${NUM.format(MAX_DESCRIPTION)} ký tự · chữ thường, không định dạng`}
+        onChange={(v) => {
+          onChange({ ...draft, description: v });
+        }}
+      />
       {/* Số đo của mẫu (Task 516, 517): website hiện "Dài 72,5 cm · Rộng 20 cm", chỉ các số đã nhập. */}
-      <div className="grid-f p-info-more">
+      <div className="p-frow p-frow-3">
         {MEASURE_KEYS.map((k) => (
           <TextField
             key={k}
@@ -825,9 +826,9 @@ function ClassificationCard({
     ...options.map((o) => ({ value: o.id, label: o.label })),
   ];
   return (
-    <div className="card">
+    <div className="card p-card">
       <h2>Phân loại</h2>
-      <div className="stack">
+      <div className="p-fstack">
         <Select
           label="Danh mục"
           value={current}

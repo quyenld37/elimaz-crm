@@ -5,11 +5,12 @@ import { useState } from "react";
 import { createCouponBatch, type CouponBatch, type CreateCouponBatchRequest } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button } from "../../ui";
+import { Button, Notice } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import { batchCodes, headers, reloadCoupons, saveTextFile } from "./couponData";
 import { codesCsv } from "./couponRules";
 import "../imports/imports.css";
+import "./ma-giam-gia.css";
 
 const NUM = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
 
@@ -63,7 +64,7 @@ export function BatchProgress({ job, onShow }: { job: BatchJob; onShow: (batchId
   };
 
   return (
-    <div className="card stack-sm c-batch">
+    <div className="card c-card">
       <div className="row-between">
         <h2 className="ellip">{body.name}</h2>
         <span className="small muted num">
@@ -124,11 +125,7 @@ export function BatchProgress({ job, onShow }: { job: BatchJob; onShow: (batchId
           {loaded !== null && (
             <p className="small muted num">{`Đang tải ${NUM.format(loaded)} / ${NUM.format(total)} mã`}</p>
           )}
-          {dlError !== null && (
-            <div className="box box-err" role="alert">
-              {errorMessage(dlError)}
-            </div>
-          )}
+          {dlError !== null && <Notice tone="err">{errorMessage(dlError)}</Notice>}
         </>
       )}
     </div>

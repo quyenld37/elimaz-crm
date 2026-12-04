@@ -10,7 +10,7 @@ import { unwrap } from "../../app/errors";
 import { useBatch } from "../ma-giam-gia/couponData";
 import { discountText } from "../ma-giam-gia/couponRules";
 import { MoreBar } from "../ma-giam-gia/MoreBar";
-import { DataTable } from "../../ui";
+import { DataTable, StatusChip } from "../../ui";
 import { formatMoney } from "../products/productRules";
 import { ErrorBox } from "./BirthdayParts";
 import { birthdayKey } from "./birthdayData";
@@ -32,7 +32,7 @@ export function BatchDetail({ id }: { id: string }) {
   const b = batch.data;
 
   return (
-    <div className="stack bg-batch" data-testid="bg-batch">
+    <div className="stack" data-testid="bg-batch">
       {batch.isError && <ErrorBox error={batch.error} />}
       {b !== undefined && (
         <div className="stack-sm">
@@ -66,7 +66,7 @@ export function BatchDetail({ id }: { id: string }) {
                 cell: (c) => {
                   const st = codeState(c, now);
                   return (
-                    <span className={st.className}>
+                    <StatusChip tone={st.tone}>
                       {st.label}
                       {c.usedOrderId !== undefined && c.usedOrderCode !== undefined && (
                         <>
@@ -76,7 +76,7 @@ export function BatchDetail({ id }: { id: string }) {
                           </Link>
                         </>
                       )}
-                    </span>
+                    </StatusChip>
                   );
                 },
               },

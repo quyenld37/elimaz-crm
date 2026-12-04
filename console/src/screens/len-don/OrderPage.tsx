@@ -6,7 +6,7 @@ import { useSearchParams } from "react-router";
 import { getCustomer, listCustomers } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { Notice } from "../../ui";
+import { Notice, PageHeader, Stack } from "../../ui";
 import { CUSTOMER_TOPIC } from "./CustomerPicker";
 import { OrderForm } from "./OrderForm";
 
@@ -37,22 +37,23 @@ export function OrderPage() {
   const waiting = khach !== "" && preset.isPending;
   const missing = khach !== "" && !waiting && (preset.data ?? null) === null;
   return (
-    <>
-      <div className="page-h">
-        <div>
-          <h1>Lên đơn</h1>
-          <p className="sub">Đơn nhập tay: khách gọi điện, nhắn Zalo, Messenger.</p>
-        </div>
-        <div className="row keys-desk">
-          <span className="kbd">F2</span>
-          <span className="small muted">khách</span>
-          <span className="kbd">F3</span>
-          <span className="small muted">thêm dòng</span>
-          <span className="kbd">Ctrl</span>
-          <span className="kbd">Enter</span>
-          <span className="small muted">lưu và xác nhận</span>
-        </div>
-      </div>
+    <Stack gap="lg">
+      <PageHeader
+        title="Lên đơn"
+        crumbs={[{ label: "Đơn hàng", to: "/don" }, { label: "Lên đơn" }]}
+        meta="Đơn nhập tay: khách gọi điện, nhắn Zalo, Messenger."
+        actions={
+          <div className="ld-keys">
+            <span className="kbd">F2</span>
+            <span className="small muted">khách</span>
+            <span className="kbd">F3</span>
+            <span className="small muted">thêm dòng</span>
+            <span className="kbd">Ctrl</span>
+            <span className="kbd">Enter</span>
+            <span className="small muted">lưu và xác nhận</span>
+          </div>
+        }
+      />
       {waiting && <p className="muted small">Đang mở hồ sơ khách…</p>}
       {missing && <Notice tone="warn">Không mở được khách "{khach}". Chọn khách ở ô tìm bên dưới.</Notice>}
       {!waiting && (
@@ -62,6 +63,6 @@ export function OrderPage() {
           onCreated={() => undefined}
         />
       )}
-    </>
+    </Stack>
   );
 }

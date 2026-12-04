@@ -2,6 +2,7 @@
 // Cả khung bên phải (Task 176; mockup khung-ben-phai.html trạng thái A): thẻ khách, nhãn (CH07), nhắc việc, người phụ
 // trách, đơn gần đây; quyền theo Page. OrderForm của M2 thay bằng bản giả (khung lên đơn có test riêng).
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { typeDateTime } from "../../../ui/dateTestkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import SidePanel from "./SidePanel";
 import {
@@ -41,7 +42,7 @@ describe("khung bên phải đủ phần (trạng thái A)", () => {
     stubSide(sideFake({ detail: detail({ newLead: true }) }));
     renderSide(<SidePanel conversationId={CONV} />);
     const khach = within(await screen.findByRole("region", { name: "Khách" }));
-    expect((await khach.findByText("Khách tiềm năng mới")).classList.contains("chip")).toBe(true);
+    expect((await khach.findByText("Khách tiềm năng mới")).closest(".ui-chip")).not.toBeNull();
     expect(screen.queryByRole("link", { name: "‹ Hội thoại" })).toBeNull();
   });
 
@@ -154,7 +155,7 @@ describe("nhắc việc", () => {
     expect(await within(box).findByText("Chọn giờ nhắc.")).toBeTruthy();
     expect(f.writes).toHaveLength(0);
     const at = tomorrowAt(9);
-    fireEvent.change(within(box).getByLabelText("Nhắc lúc *"), { target: { value: at } });
+    typeDateTime(within(box).getByLabelText("Nhắc lúc *"), at);
     fireEvent.change(within(box).getByLabelText("Việc cần làm"), { target: { value: "Gọi chốt size" } });
     fireEvent.click(within(box).getByRole("button", { name: "Lưu nhắc" }));
     await waitFor(() => {

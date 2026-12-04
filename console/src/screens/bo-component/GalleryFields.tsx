@@ -22,6 +22,7 @@ import {
   type DateRangeValue,
   type UploadItem,
 } from "../../ui";
+import "./bo-component.css";
 
 const SUPPLIERS = [
   { value: "s12", label: "Xưởng may Hoàng Gia", meta: "NCC012" },

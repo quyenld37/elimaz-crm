@@ -1,5 +1,7 @@
 // Ô ngày và khoảng ngày giờ (Task 567, mockup mục 2). Giờ luôn là giờ Việt Nam (UTC+7), ghi rõ trên ô; giá trị cho máy
 // chủ đổi sang ISO có +07:00 (`onIsoChange`), không phụ thuộc múi giờ của máy.
+import { useState } from "react";
+import { DateInput, DateTimeInput } from "./DateInput";
 import { FieldBox, useBlurError, useField, useFieldIds } from "./Field";
 import { rangePreset, vnLocalToIso, type RangePreset } from "./fieldFormat";
 
@@ -18,47 +20,47 @@ export interface DateFieldProps {
   hint?: string;
   error?: string;
   disabled?: boolean;
+  /** Báo màn cha khi ô có chữ gõ dở/sai (giá trị ra là ""), để màn khóa nút gửi thay vì coi như ô trống. */
+  onInvalidChange?: (invalid: boolean) => void;
 }
 
-interface NativeProps extends DateFieldProps {
-  type: "date" | "datetime-local";
-  /** Cách viết một giá trị giới hạn trong câu lỗi: ngày "29/11/2026", ngày giờ "09:30 29/11/2026". */
-  show: (v: string) => string;
-  noun: "ngày" | "giờ";
+/** Thuộc tính chung của ô DateInput, DateTimeInput trong khung FieldBox (id, aria, chạm, giá trị, giới hạn). */
+function ctlProps(p: DateFieldProps, f: ReturnType<typeof useField>, onInvalidChange: (invalid: boolean) => void) {
+  return {
+    id: f.id,
+    className: "ui-ctl",
+    value: p.value,
+    min: p.min,
+    max: p.max,
+    disabled: p.disabled,
+    onBlur: f.touch,
+    onChange: p.onChange,
+    onInvalidChange: (invalid: boolean) => {
+      onInvalidChange(invalid);
+      p.onInvalidChange?.(invalid);
+    },
+    ...f.aria,
+  };
 }
 
-function NativeField(p: NativeProps) {
+/** Ô ngày dd/mm/yyyy (gõ được, nút lịch); giá trị ra vẫn "YYYY-MM-DD". Không theo ngôn ngữ trình duyệt. */
+export function DateField(p: DateFieldProps) {
+  const [invalid, setInvalid] = useState(false);
   const f = useField(p, {
-    empty: p.value === "",
+    empty: p.value === "" && !invalid,
     verb: "nhập",
     check: () => {
-      if (p.max !== undefined && p.value > p.max) return `Chọn ${p.noun} không muộn hơn ${p.show(p.max)}.`;
-      if (p.min !== undefined && p.value < p.min) return `Chọn ${p.noun} không sớm hơn ${p.show(p.min)}.`;
+      if (invalid) return "Nhập ngày đúng dạng dd/mm/yyyy, ví dụ 29/11/2026.";
+      if (p.max !== undefined && p.value > p.max) return `Chọn ngày không muộn hơn ${dmy(p.max)}.`;
+      if (p.min !== undefined && p.value < p.min) return `Chọn ngày không sớm hơn ${dmy(p.min)}.`;
       return undefined;
     },
   });
   return (
     <FieldBox {...f.box}>
-      <input
-        id={f.id}
-        type={p.type}
-        className="ui-ctl"
-        value={p.value}
-        min={p.min}
-        max={p.max}
-        disabled={p.disabled}
-        onBlur={f.touch}
-        onChange={(e) => {
-          p.onChange(e.target.value);
-        }}
-        {...f.aria}
-      />
+      <DateInput {...ctlProps(p, f, setInvalid)} />
     </FieldBox>
   );
-}
-
-export function DateField(p: DateFieldProps) {
-  return <NativeField {...p} type="date" noun="ngày" show={dmy} />;
 }
 
 /** `value` dạng "YYYY-MM-DDTHH:mm" giờ Việt Nam. */
@@ -71,7 +73,22 @@ const dmyHm = (v: string) => {
 
 /** Ô ngày giờ (Task 594, "Gọi lại lúc"): cùng khung, câu lỗi và nhãn * với DateField; giờ là giờ Việt Nam. */
 export function DateTimeField(p: DateTimeFieldProps) {
-  return <NativeField {...p} type="datetime-local" noun="giờ" show={dmyHm} />;
+  const [invalid, setInvalid] = useState(false);
+  const f = useField(p, {
+    empty: p.value === "" && !invalid,
+    verb: "nhập",
+    check: () => {
+      if (invalid) return "Nhập đúng dạng dd/mm/yyyy và giờ HH:mm (24 giờ), ví dụ 29/11/2026 09:30.";
+      if (p.max !== undefined && p.value > p.max) return `Chọn giờ không muộn hơn ${dmyHm(p.max)}.`;
+      if (p.min !== undefined && p.value < p.min) return `Chọn giờ không sớm hơn ${dmyHm(p.min)}.`;
+      return undefined;
+    },
+  });
+  return (
+    <FieldBox {...f.box}>
+      <DateTimeInput {...ctlProps(p, f, setInvalid)} aria-label={p.label} />
+    </FieldBox>
+  );
 }
 
 export interface DateRangeValue {
@@ -130,15 +147,15 @@ export function DateRange({
           <label htmlFor={`${id}-from`} className="ui-pre">
             Từ
           </label>
-          <input
+          <DateTimeInput
             id={`${id}-from`}
-            type="datetime-local"
+            aria-label="Từ"
             className="ui-ctl"
             value={value.from}
             disabled={disabled}
             onBlur={touch}
-            onChange={(e) => {
-              set({ from: e.target.value, to: value.to });
+            onChange={(from) => {
+              set({ from, to: value.to });
             }}
           />
         </div>
@@ -147,15 +164,15 @@ export function DateRange({
           <label htmlFor={`${id}-to`} className="ui-pre">
             Đến
           </label>
-          <input
+          <DateTimeInput
             id={`${id}-to`}
-            type="datetime-local"
+            aria-label="Đến"
             className="ui-ctl"
             value={value.to}
             disabled={disabled}
             onBlur={touch}
-            onChange={(e) => {
-              set({ from: value.from, to: e.target.value });
+            onChange={(to) => {
+              set({ from: value.from, to });
             }}
             aria-invalid={bad ? true : undefined}
             aria-describedby={noteId}

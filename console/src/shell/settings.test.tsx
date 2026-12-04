@@ -132,8 +132,11 @@ describe("mục lục Cài đặt (H2–H4)", () => {
     renderAt("/cai-dat", ALL);
     const region = screen.getByRole("region", { name: "Bán hàng" });
     expect(within(region).getByRole("link", { name: /Cài đặt đơn/ }).textContent).toContain("Giữ đơn nháp");
-    const hub = document.querySelector(".stack-sm");
+    const hub = document.querySelector(".settings-groups");
+    expect(hub).not.toBeNull();
     expect(hub?.textContent).not.toContain("Bộ component");
+    // ux-0312: trang có đầu trang chuẩn.
+    expect(screen.getByRole("heading", { level: 1, name: "Cài đặt" })).toBeTruthy();
   });
 
   it("chưa được giao cài đặt nào → câu hướng dẫn", () => {

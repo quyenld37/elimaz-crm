@@ -20,7 +20,18 @@ import { VN_TIME_ZONE } from "../../app/time";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
 import { customerQuery, displayPhone } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
-import { ActionBar, Button, ErrorState, FormDialog, LoadingState, Notice, PageHeader, StatusChip } from "../../ui";
+import {
+  ActionBar,
+  Button,
+  ErrorState,
+  FormDialog,
+  LoadingState,
+  Notice,
+  PageHeader,
+  SearchField,
+  Stack,
+  StatusChip,
+} from "../../ui";
 import { CUSTOMER_TOPIC, headers, reloadCustomers, useCustomer, usePerms } from "./customerData";
 import { undoDeadline } from "./customerRules";
 import { MergeHistory } from "./MergeHistory";
@@ -66,9 +77,9 @@ function Side({
       <label className="check">
         <input type="radio" name="giu" checked={picked} onChange={onPick} /> <b>Giữ hồ sơ này làm đại diện</b>
       </label>
-      <div className="row">
+      <div className="k-side-h">
         <h2>{c.fullName}</h2>
-        <span className="chip">{c.code}</span>
+        <span className="small muted num">{c.code}</span>
       </div>
       <dl className="kv">
         <dt>SĐT</dt>
@@ -122,30 +133,34 @@ function PickOther({ c, onPick }: { c: Customer; onPick: (id: string, byStaff: b
     queryFn: () => unwrap(listCustomers({ query: { q: term, limit: SEARCH_LIMIT } })),
   });
   const hits = term === "" ? [] : (found.data?.items ?? []).filter((x) => x.id !== c.rootId);
+  const picks = (cands.data?.items ?? []).filter((m) => m.rootId !== c.rootId && m.code !== c.code);
   return (
-    <div className="card stack-sm">
+    <div className="card">
       <h2>Chọn khách để gộp với {c.code}</h2>
-      {(cands.data?.items ?? []).length > 0 && <p className="small muted">Có thể là cùng một khách (trùng SĐT):</p>}
-      {(cands.data?.items ?? []).map((m) => (
-        <div key={m.rootId} style={{ justifySelf: "start" }}>
-          <Button
-            onClick={() => {
-              onPick(m.rootId, false);
-            }}
-          >
-            {`${m.code} · ${m.fullName}`}
-          </Button>
+      {picks.length > 0 && (
+        <div className="stack-sm">
+          <p className="small muted">Có thể là cùng một khách (trùng SĐT):</p>
+          <div className="k-picks">
+            {picks.map((m) => (
+              <Button
+                key={m.rootId}
+                onClick={() => {
+                  onPick(m.rootId, false);
+                }}
+              >
+                {`${m.code} · ${m.fullName}`}
+              </Button>
+            ))}
+          </div>
         </div>
-      ))}
-      <input
-        className="input is-search"
-        type="search"
-        aria-label="Tìm khách để gộp"
+      )}
+      <p className="hint">Hệ thống không bao giờ tự gộp, kể cả khi trùng SĐT.</p>
+      <SearchField
+        label="Tìm khách để gộp"
         placeholder="4 số cuối SĐT trở lên, tên không dấu hoặc mã KH"
-        maxLength={100}
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
+        debounceMs={0}
+        onSearch={(v) => {
+          setText(v.slice(0, 100));
         }}
       />
       {typed.kind === "short" && <p className="field-err">{typed.text}</p>}
@@ -153,18 +168,21 @@ function PickOther({ c, onPick }: { c: Customer; onPick: (id: string, byStaff: b
         <Notice tone="err">{errorMessage(cands.isError ? cands.error : found.error)}</Notice>
       )}
       {found.isSuccess && term !== "" && hits.length === 0 && <p className="muted">Không tìm thấy khách khác.</p>}
-      {hits.map((h) => (
-        <div key={h.id} style={{ justifySelf: "start" }}>
-          <Button
-            variant="text"
-            onClick={() => {
-              onPick(h.id, true);
-            }}
-          >
-            {`Chọn ${h.code} · ${h.fullName}${h.phones[0] === undefined ? "" : ` · ${displayPhone(h.phones[0])}`}`}
-          </Button>
+      {hits.length > 0 && (
+        <div className="k-picks">
+          {hits.map((h) => (
+            <Button
+              key={h.id}
+              variant="text"
+              onClick={() => {
+                onPick(h.id, true);
+              }}
+            >
+              {`Chọn ${h.code} · ${h.fullName}${h.phones[0] === undefined ? "" : ` · ${displayPhone(h.phones[0])}`}`}
+            </Button>
+          ))}
         </div>
-      ))}
+      )}
     </div>
   );
 }
@@ -311,29 +329,32 @@ export function MergeView() {
 
   return (
     <div className="k-page">
-      <PageHeader
-        title="Gộp hai khách"
-        crumbs={[{ label: "Khách hàng", to: "/khach" }, { label: a.code, to: `/khach/${a.rootId}` }, { label: "Gộp" }]}
-      />
-      <p className="sub">
-        Gộp không dời đơn hay hội thoại: hai hồ sơ thành một nhóm, xem chung một chỗ. Hoàn tác được trong 30 ngày.
-      </p>
-      {canMerge && (
-        <div className="stack" style={{ marginBottom: 24 }}>
-          {voi === null ? (
-            <PickOther
-              c={a}
-              onPick={(other, staff) => {
-                setParams(staff ? { voi: other, theo: "staff" } : { voi: other });
-              }}
-            />
-          ) : (
-            <Compare key={voi} a={a} otherId={voi} byStaff={byStaff} />
-          )}
-          <p className="hint">Hệ thống không bao giờ tự gộp, kể cả khi trùng SĐT.</p>
-        </div>
-      )}
-      <MergeHistory customer={a} canMerge={canMerge} />
+      <Stack gap="lg">
+        <PageHeader
+          title="Gộp hai khách"
+          crumbs={[
+            { label: "Khách hàng", to: "/khach" },
+            { label: a.code, to: `/khach/${a.rootId}` },
+            { label: "Gộp" },
+          ]}
+          meta="Gộp không dời đơn hay hội thoại: hai hồ sơ thành một nhóm, xem chung một chỗ. Hoàn tác được trong 30 ngày."
+        />
+        {canMerge && (
+          <div className="stack">
+            {voi === null ? (
+              <PickOther
+                c={a}
+                onPick={(other, staff) => {
+                  setParams(staff ? { voi: other, theo: "staff" } : { voi: other });
+                }}
+              />
+            ) : (
+              <Compare key={voi} a={a} otherId={voi} byStaff={byStaff} />
+            )}
+          </div>
+        )}
+        <MergeHistory customer={a} canMerge={canMerge} />
+      </Stack>
     </div>
   );
 }

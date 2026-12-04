@@ -1,15 +1,25 @@
 /* Lớp riêng của thẻ Hãng trên website (cuối màn Kết nối vận chuyển), chép từ mockup đã duyệt
    (docs/mockups/m5/web-carriers.html khối <style>, m5.css .ord .sw, m2.css .olist .oitem .radios). Chỉ dùng biến có
    sẵn: không màu, cỡ chữ, bo góc mới. */
+/* Khoảng cách với khối trên do khung cha đặt (Stack của trang riêng, tab của Kết nối vận chuyển), không lề trên. */
 .webcar {
-  margin-top: var(--space-lg);
   display: grid;
+  gap: var(--space-lg);
+}
+.webcar .webcar-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-md);
+  align-content: start;
+}
+.webcar .card.webcar-card > h2 + *,
+.webcar .card.webcar-card > .row-between + * {
+  margin-top: 0;
 }
 .webcar .wc-cols {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-md);
+  gap: var(--space-lg);
   align-items: start;
 }
 /* Cột lưới mặc định là auto = rộng bằng nội dung dài nhất (tên tài khoản 120 ký tự): ép về minmax(0,1fr) để chữ xuống dòng. */
@@ -32,9 +42,9 @@
 }
 .webcar .oitem {
   display: flex;
-  gap: 8px 16px;
+  gap: var(--space-sm) var(--space-md);
   align-items: center;
-  padding: 8px 12px;
+  padding: var(--space-sm) var(--space-ms);
   border-bottom: 1px solid var(--rule);
   flex-wrap: wrap;
 }
@@ -60,7 +70,7 @@
   border-radius: var(--r-card);
   border: 1px solid var(--edge);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   flex: none;
 }
 .webcar .sw {
@@ -69,7 +79,7 @@
   gap: var(--space-sm);
   min-height: var(--tap);
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 500;
 }
 .webcar .sw input {
   width: 18px;
@@ -93,7 +103,7 @@
   gap: 0;
 }
 .webcar .radios .check {
-  padding: 4px 0;
+  padding: var(--space-xs) 0;
 }
 .webcar .box {
   margin-top: var(--space-md);

@@ -141,8 +141,8 @@ describe("Cần xem", () => {
     });
     renderAt("/ops/review");
     await screen.findByText(/Tìm mã E261121K7Q2MX/);
-    expect(screen.getByRole("radio", { name: "Mọi loại 5" })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Kiện hoàn thiếu món 2" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Mọi loại · 5" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Kiện hoàn thiếu món · 2" })).toBeTruthy();
     expect(within(rowOfCode("DH0001240")).getByRole("button", { name: "Đã tạo" })).toBeTruthy();
     expect(within(rowOfCode("DH0001240")).getByRole("button", { name: "Chưa tạo" })).toBeTruthy();
     expect(within(rowOfCode("DH0001088")).getByRole("button", { name: "Đã xử lý" })).toBeTruthy();
@@ -150,7 +150,7 @@ describe("Cần xem", () => {
     expect(within(rowOfCode("DH0001150")).getByRole("link", { name: "Ghi giao một phần" }).getAttribute("href")).toBe(
       `/don/${ORDER}`,
     );
-    fireEvent.click(screen.getByRole("radio", { name: "Kiện hoàn thiếu món 2" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Kiện hoàn thiếu món · 2" }));
     expect(screen.getAllByRole("link", { name: /^DH/ })).toHaveLength(2);
     expect(screen.queryByText(/Tìm mã E261121K7Q2MX/)).toBeNull();
   });

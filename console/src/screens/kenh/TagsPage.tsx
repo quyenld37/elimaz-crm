@@ -174,9 +174,7 @@ export function TagsPage() {
       <div className="cfg">
         <section className="card">
           <div className="row-between">
-            <h2>
-              Nhãn <span className="small muted">{String(items.length)}</span>
-            </h2>
+            <h2>Nhãn</h2>
             {canEdit && (
               <Button
                 onClick={() => {
@@ -204,12 +202,14 @@ export function TagsPage() {
               {
                 key: "name",
                 header: "Nhãn",
-                cell: (t) => <span className={`lb ${tagClass(t.color)}`}>{t.name}</span>,
+                phone: "title",
+                cell: (t) => <span className={`lb lb-wrap ${tagClass(t.color)}`}>{t.name}</span>,
               },
               {
                 key: "act",
                 header: "",
                 align: "right",
+                phone: "badge",
                 cell: (t) =>
                   canEdit ? (
                     <Button

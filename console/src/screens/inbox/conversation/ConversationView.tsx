@@ -1,6 +1,7 @@
 // Cột giữa của /inbox/:conversationId (Task 175; mockup docs/mockups/m4/hoi-thoai.html trạng thái A–D; Task 621 theo
-// ux-2911/hop-chat.html). Đầu hội thoại MỘT dòng: tên khách, "Page · loại · người phụ trách", "An đang xem", nút "Nhận" khi
-// chưa ai nhận, trạng thái là nút nhỏ "Đang mở ▾" mở menu (C3). Comment: thẻ bài viết gọn dưới đầu. Dòng tin cuộn riêng; ô
+// ux-2911/hop-chat.html; ux-0312 C-e, C-h). Đầu hội thoại: tên khách đủ chỗ, dưới là một dòng "kênh · Page · người phụ
+// trách" (không còn chip tài khoản; "An đang xem" chỉ hiện khi có người), nút "Nhận" khi chưa ai nhận, trạng thái là nút
+// nhỏ "Đang mở ▾" mở menu (C3). Điện thoại: không còn thanh trên riêng, nút ‹ nằm trong đầu hội thoại. Comment: thẻ bài viết gọn dưới đầu. Dòng tin cuộn riêng; ô
 // gõ dính đáy (C7). Điện thoại: màn riêng, nút "‹" về danh sách (giữ bộ lọc), nút ⓘ mở thẻ khách trượt từ dưới (C9, HV02).
 // Chi tiết hội thoại tải lại khi có báo hiệu conversation.changed của nó. "Giao cho…" và thẻ khách ở khung bên phải.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -148,11 +149,13 @@ export function ConversationView({ conversationId, backTo, onInfo, uploadOptions
         </span>
         <div className="th-t">
           <b className="ellip">{c.customer.name}</b>
-          <span className="xs muted ellip">
-            {`${d.page.name} · ${c.kind === "comment" ? "Comment" : "Tin nhắn"} · ${who}`}
+          <span className="th-sub xs muted">
+            <span className="ellip">
+              {`${c.kind === "comment" ? "Comment" : "Messenger"} · ${d.page.name} · ${who}`}
+            </span>
+            <PresenceBar conversationId={conversationId} meId={meId} />
           </span>
         </div>
-        <PresenceBar conversationId={conversationId} meId={meId} />
         {canReply && c.assignee === undefined && (
           <Button
             variant="primary"

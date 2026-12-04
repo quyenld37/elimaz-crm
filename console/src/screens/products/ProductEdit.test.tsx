@@ -258,7 +258,7 @@ describe("ProductEdit — sửa mẫu", () => {
   it("hiện mẫu: tên 80 ký tự, chip trạng thái, phân loại đang gán, bảng 2 dòng", async () => {
     renderEdit(mockApi(), `/san-pham/${PID}`);
     expect(await screen.findByRole("heading", { name: NAME_80 })).toBeTruthy();
-    expect(screen.getByText("Đang bán", { selector: ".chip" })).toBeTruthy();
+    expect(screen.getByText("Đang bán", { selector: ".ui-chip" })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Mã mẫu" }).matches(":disabled")).toBe(true);
     expect(valueOf(await screen.findByRole("combobox", { name: "Danh mục" }))).toBe(VAY);
     expect(screen.getByText("Hàng mới")).toBeTruthy();

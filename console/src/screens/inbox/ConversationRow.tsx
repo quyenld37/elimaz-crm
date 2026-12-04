@@ -1,6 +1,6 @@
-// Một dòng hội thoại (mockup ux-2911/hop-chat.html, C-hộp chat Task 621): ảnh chữ cái đầu kèm dấu nhỏ loại tin (tin nhắn /
-// comment), tên (cắt một dòng, "· mới" cho khách tiềm năng mới, CH08), đoạn tin cuối; comment thêm một dòng "Bài: …".
-// Bên phải: giờ, số chưa đọc đỏ (99+), ảnh nhỏ người phụ trách hay chữ "Chưa nhận"; trạng thái khi khác "Đang mở".
+// Một dòng hội thoại, đúng HAI dòng chữ (mockup ux-0312 hop-chat-so-sanh C-d): dòng 1 tên + giờ; dòng 2 tin cuối + số chưa
+// đọc (nền nâu, không đỏ). Ảnh chữ cái đầu kèm dấu nhỏ loại tin (tin nhắn / comment); "· mới" cho khách tiềm năng mới
+// (CH08); comment ghi "Bình luận: …". Trạng thái chỉ hiện khi "Chờ khách" (chữ vàng) và không có số chưa đọc.
 // Mọi chữ của khách là văn bản thuần (04 mục 13); ảnh đại diện Facebook (máy chủ ngoài) không nạp.
 import { Link } from "react-router";
 import type { ConversationSummary } from "../../api";
@@ -10,8 +10,6 @@ import { initial, timeText, unreadText } from "./inboxRules";
 export interface ConversationRowProps {
   row: ConversationSummary;
   index: number;
-  meId: string;
-  accountName: string;
   /** Chuỗi tham số bộ lọc (kể cả "?") gắn vào liên kết, để quay lại danh sách giữ bộ lọc. */
   search: string;
   selected: boolean;
@@ -38,7 +36,7 @@ function KindMark({ kind }: { kind: ConversationSummary["kind"] }) {
 /** Dòng tin cuối (Task 651): "Chưa gửi được · …" khi tin cuối của shop gửi lỗi; "Bạn: …" khi tin cuối do shop gửi; còn lại chỉ đoạn tin. */
 function lastLine(row: ConversationSummary) {
   const text = row.lastSnippet ?? "";
-  if (row.lastDirection !== "out") return text;
+  if (row.lastDirection !== "out") return row.kind === "comment" && text !== "" ? `Bình luận: ${text}` : text;
   if (row.lastSendFailed === true) {
     return (
       <>
@@ -50,20 +48,8 @@ function lastLine(row: ConversationSummary) {
   return text === "" ? "" : `Bạn: ${text}`;
 }
 
-export function ConversationRow({
-  row,
-  index,
-  meId,
-  accountName,
-  search,
-  selected,
-  fresh,
-  now,
-  measure,
-}: ConversationRowProps) {
+export function ConversationRow({ row, index, search, selected, fresh, now, measure }: ConversationRowProps) {
   const cls = ["cv", fresh ? "is-new" : "", row.unreadCount > 0 ? "is-unread" : ""].filter((c) => c !== "").join(" ");
-  const mine = row.assignee?.id === meId;
-  const postLine = row.post?.snippet === undefined ? `Bài trên ${accountName}` : `Bài: ${row.post.snippet}`;
   return (
     <Link
       ref={measure}
@@ -82,28 +68,15 @@ export function ConversationRow({
           {row.newLead === true && <span className="new xs">{" · mới"}</span>}
         </span>
         <span className="cv-s ellip">{lastLine(row)}</span>
-        {row.kind === "comment" && <span className="cv-s cv-post ellip">{postLine}</span>}
       </span>
-      <span className="cv-r">
-        <span className="cv-t">{timeText(row.lastMessageAt, now)}</span>
-        {row.unreadCount > 0 ? (
-          <span className="unr" aria-label={`${String(row.unreadCount)} chưa đọc`}>
-            {unreadText(row.unreadCount)}
-          </span>
-        ) : row.assignee === undefined ? (
-          <span className="xs muted">Chưa nhận</span>
-        ) : (
-          <span
-            className="av sm"
-            role="img"
-            aria-label={mine ? "Của tôi" : `Phụ trách: ${row.assignee.name}`}
-            title={row.assignee.name}
-          >
-            {initial(row.assignee.name)}
-          </span>
-        )}
-        {row.status !== "open" && <span className="xs muted">{STATUS_TEXT[row.status]}</span>}
-      </span>
+      <span className="cv-t">{timeText(row.lastMessageAt, now)}</span>
+      {row.unreadCount > 0 ? (
+        <span className="unr" aria-label={`${String(row.unreadCount)} chưa đọc`}>
+          {unreadText(row.unreadCount)}
+        </span>
+      ) : row.status === "pending" ? (
+        <span className="cv-wait">{STATUS_TEXT.pending}</span>
+      ) : null}
     </Link>
   );
 }

@@ -48,7 +48,11 @@ beforeEach(() => {
 afterEach(cleanupKhach);
 
 const tool = openTool;
-const deletedLink = async () => screen.findByRole("button", { name: /^Đã xóa/ });
+const statusSelect = async () => screen.findByRole("combobox", { name: "Trạng thái" });
+/** Chọn "Đã xóa" ở ô lọc Trạng thái (điểm 3: trước là nút "Đã xóa"). */
+const openDeletedView = async () => {
+  fireEvent.change(await statusSelect(), { target: { value: "deleted" } });
+};
 
 const search = () => screen.getByRole("searchbox", { name: "Tìm khách" });
 const searchFor = async (q: string) => {
@@ -61,7 +65,7 @@ const searchFor = async (q: string) => {
 /** Mở tab Đã xóa, bấm Khôi phục dòng "Nguyễn Văn Cũ" và trả dòng đó. */
 async function restoreFirstDeleted() {
   renderAt("/khach");
-  fireEvent.click(await deletedLink());
+  await openDeletedView();
   const row = await screen.findByRole("row", { name: /Nguyễn Văn Cũ/ });
   fireEvent.click(within(row).getByRole("button", { name: "Khôi phục" }));
   return row;
@@ -72,7 +76,8 @@ describe("Danh sách khách", () => {
     renderAt("/khach");
     const row = await screen.findByRole("row", { name: /KH000231/ });
     expect(within(row).getByRole("link", { name: "Trần Thị Thu Hà" }).getAttribute("href")).toBe(`/khach/${C1}`);
-    expect(within(row).getByText(/KH000231 · 0912 345 678/)).toBeTruthy();
+    expect(within(row).getByText("KH000231")).toBeTruthy();
+    expect(within(row).getByText("0912 345 678")).toBeTruthy();
     expect(within(row).getByText("12")).toBeTruthy();
     expect(within(row).getByText("8.450.000 ₫")).toBeTruthy();
     expect(within(row).getByText("18/11")).toBeTruthy();
@@ -293,7 +298,7 @@ describe("Danh sách khách: bổ sung sau review Task 595", () => {
     renderAt("/khach");
     await screen.findByRole("row", { name: /KH000231/ });
     await searchFor("5678");
-    fireEvent.click(await deletedLink());
+    await openDeletedView();
     await screen.findByText("Chưa có khách nào trong Đã xóa");
     fireEvent.click(screen.getByRole("tab", { name: /^Tất cả/ }));
     await screen.findByRole("row", { name: /KH000231/ });
@@ -357,10 +362,10 @@ describe("Đã xóa (Task 573 + 570, HV23)", () => {
   it("thẻ Đã xóa liệt kê khách đã xóa (không gọi danh sách khách), kèm hạn khôi phục; không có quyền ghi thì không có nút", async () => {
     fake.deleted = DELETED;
     renderAt("/khach");
-    const tab = await deletedLink();
+    await statusSelect();
     await screen.findByRole("row", { name: /KH000231/ });
     const before = fake.listCalls.length;
-    fireEvent.click(tab);
+    await openDeletedView();
     const row = await screen.findByRole("row", { name: /Nguyễn Văn Cũ/ });
     expect(within(row).getByText("KH000877")).toBeTruthy();
     expect(within(row).getByRole("link", { name: "Nguyễn Văn Cũ" }).getAttribute("href")).toBe(`/khach/${C2}`);
@@ -402,7 +407,7 @@ describe("Đã xóa (Task 573 + 570, HV23)", () => {
       release = r;
     });
     renderAt("/khach");
-    fireEvent.click(await deletedLink());
+    await openDeletedView();
     const a = await screen.findByRole("row", { name: /Nguyễn Văn Cũ/ });
     const b = await screen.findByRole("row", { name: /Lê Cũ Hơn/ });
     fireEvent.click(within(a).getByRole("button", { name: /Khôi phục/ }));
@@ -431,12 +436,12 @@ describe("Đã xóa (Task 573 + 570, HV23)", () => {
 
   it("Đã xóa trống: nói rõ; lỗi tải có Thử lại", async () => {
     renderAt("/khach");
-    fireEvent.click(await deletedLink());
+    await openDeletedView();
     expect(await screen.findByText("Chưa có khách nào trong Đã xóa")).toBeTruthy();
     cleanup();
     fake.failReads = [/deleted-customers/];
     renderAt("/khach");
-    fireEvent.click(await deletedLink());
+    await openDeletedView();
     expect(await screen.findByRole("button", { name: /Thử lại/ })).toBeTruthy();
   });
 });
@@ -485,16 +490,34 @@ describe("Nút Xuất danh sách khách (Task 241, M6-18; hành vi (c); mockup n
     expect(screen.queryByRole("button", { name: "Công cụ" })).toBeNull();
   });
 
+  it("ô ngày gõ dở/sai → nút Xuất khóa (không xuất rộng hơn ngày đang hiện); sửa đúng thì mở lại", async () => {
+    fake.grants = grantsOf("customer.export");
+    const dlg = await openDialog();
+    const go = within(dlg).getByRole<HTMLButtonElement>("button", { name: "Xuất" });
+    expect(go.disabled).toBe(false);
+    fireEvent.change(within(dlg).getByLabelText("Tạo từ ngày"), { target: { value: "31/02/2026" } });
+    expect(go.disabled).toBe(true);
+    fireEvent.change(within(dlg).getByLabelText("Tạo từ ngày"), { target: { value: "1/3/2026" } });
+    expect(within(dlg).getByLabelText<HTMLInputElement>("Tạo từ ngày").value).toBe("01/03/2026");
+    expect(go.disabled).toBe(false);
+    expect(fake.writes.length).toBe(0);
+  });
+
   it("hộp lọc chỉ có ô chọn, ngày, số (không ô chữ); Xuất gửi đúng params và một POST có khóa", async () => {
     fake.grants = grantsOf("customer.export");
     fake.replies = [{ status: 202, body: CUSTOMER_RUN }];
     const dlg = await openDialog();
-    expect(within(dlg).queryAllByRole("textbox").length).toBe(0);
+    // Ô ngày là ô chữ dd/mm/yyyy; ngoài chúng không có ô chữ tự do nào.
+    expect(
+      within(dlg)
+        .queryAllByRole("textbox")
+        .filter((t) => t.getAttribute("placeholder") !== "dd/mm/yyyy").length,
+    ).toBe(0);
     expect(within(dlg).getByText(/Tệp có tên và SĐT khách/)).toBeTruthy();
     fireEvent.click(await within(dlg).findByLabelText("Khách quen"));
     fireEvent.change(within(dlg).getByLabelText("Loại khách"), { target: { value: "customer" } });
-    fireEvent.change(within(dlg).getByLabelText("Tạo từ ngày"), { target: { value: "2026-11-01" } });
-    fireEvent.change(within(dlg).getByLabelText("Tạo đến ngày"), { target: { value: "2026-11-27" } });
+    fireEvent.change(within(dlg).getByLabelText("Tạo từ ngày"), { target: { value: "01/11/2026" } });
+    fireEvent.change(within(dlg).getByLabelText("Tạo đến ngày"), { target: { value: "27/11/2026" } });
     fireEvent.change(within(dlg).getByLabelText("Số đơn tối thiểu"), { target: { value: "2" } });
     const go = within(dlg).getByRole("button", { name: "Xuất" });
     fireEvent.click(go);
@@ -513,8 +536,8 @@ describe("Nút Xuất danh sách khách (Task 241, M6-18; hành vi (c); mockup n
     fake.grants = grantsOf("customer.export");
     fake.replies = [{ status: 202, body: CUSTOMER_RUN }];
     const dlg = await openDialog();
-    fireEvent.change(within(dlg).getByLabelText("Mua lần cuối từ ngày"), { target: { value: "2026-11-20" } });
-    fireEvent.change(within(dlg).getByLabelText("Mua lần cuối đến ngày"), { target: { value: "2026-11-10" } });
+    fireEvent.change(within(dlg).getByLabelText("Mua lần cuối từ ngày"), { target: { value: "20/11/2026" } });
+    fireEvent.change(within(dlg).getByLabelText("Mua lần cuối đến ngày"), { target: { value: "10/11/2026" } });
     expect(within(dlg).getByRole("button", { name: "Xuất" }).hasAttribute("disabled")).toBe(true);
     expect(within(dlg).getByText(/Ngày bắt đầu sau ngày kết thúc/)).toBeTruthy();
     fireEvent.change(within(dlg).getByLabelText("Mua lần cuối từ ngày"), { target: { value: "" } });

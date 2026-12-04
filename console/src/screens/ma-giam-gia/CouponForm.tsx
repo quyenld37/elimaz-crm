@@ -9,7 +9,7 @@ const lockedLabel = (label: string, locked: boolean) => (locked ? `${label} · k
 /** Hàng "kiểu giảm, giảm, giảm tối đa, đơn tối thiểu" (tạo mã, đợt mã, chi tiết mã chưa dùng). */
 export function discountRow(f: ReturnType<typeof termFields>) {
   return (
-    <div className="grid-f">
+    <div className="c-row">
       {f.kind}
       {f.value}
       {f.maxDiscount}
@@ -55,18 +55,25 @@ export function termFields({ draft, set, errors, locked = false, readOnly = fals
     );
   };
   return {
+    // Nhãn hiện trên nút chọn như các ô cùng hàng (Segmented của ui/ chưa có nhãn hiện); nhóm đã có aria-label nên
+    // chữ nhãn ẩn khỏi trình đọc màn hình để không đọc hai lần.
     kind: (
-      <Segmented
-        label={lockedLabel("Kiểu giảm", locked)}
-        value={draft.kind}
-        onChange={(k) => {
-          if (k === "percent" || k === "fixed") set({ kind: k, value: "" });
-        }}
-        options={[
-          { value: "percent", label: "Phần trăm", disabled: lockedOff },
-          { value: "fixed", label: "Số tiền", disabled: lockedOff },
-        ]}
-      />
+      <div className="c-fld c-kind">
+        <span className="ui-lbl" aria-hidden="true">
+          {lockedLabel("Kiểu giảm", locked)}
+        </span>
+        <Segmented
+          label={lockedLabel("Kiểu giảm", locked)}
+          value={draft.kind}
+          onChange={(k) => {
+            if (k === "percent" || k === "fixed") set({ kind: k, value: "" });
+          }}
+          options={[
+            { value: "percent", label: "Phần trăm", disabled: lockedOff },
+            { value: "fixed", label: "Số tiền", disabled: lockedOff },
+          ]}
+        />
+      </div>
     ),
     value:
       draft.kind === "percent"
@@ -95,8 +102,10 @@ export function termFields({ draft, set, errors, locked = false, readOnly = fals
       placeholder: "Ví dụ: 1",
     }),
     channels: (
-      <div className="field" role="group" aria-label={lockedLabel("Kênh", locked)}>
-        <span>{lockedLabel("Kênh", locked)}</span>
+      <div className="c-fld" role="group" aria-label={lockedLabel("Kênh", locked)}>
+        <span className="ui-lbl" aria-hidden="true">
+          {lockedLabel("Kênh", locked)}
+        </span>
         <div className="row">
           {CHANNELS.map((c) => (
             <Checkbox

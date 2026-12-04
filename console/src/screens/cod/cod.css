@@ -1,6 +1,8 @@
 /* Màn Đối soát COD (mockup docs/mockups/m3/doi-soat-cod.html, m3.css). Chỉ token có sẵn: không màu, cỡ chữ, bo góc mới. */
-.cod .who-c {
+/* Lớp riêng của màn (không dùng .who-c chung: màn khác khai .who-c không kèm phạm vi và lan sang đây). */
+.cod .cod-who {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -26,7 +28,7 @@
 /* Trạng thái đang phân tích: chip và thanh chạy (API chưa báo phần trăm). */
 .cod .st-busy {
   display: grid;
-  gap: 4px;
+  gap: var(--space-xs);
   min-width: 140px;
 }
 .cod .bar {
@@ -56,10 +58,14 @@
     animation: none;
   }
 }
+/* Chip "Lỗi tệp" và câu lỗi thẳng mép trái như chip các dòng khác (DESIGN.md Bảng: chip căn trái). */
 .cod .st-err {
   display: grid;
   gap: 2px;
-  justify-items: end;
+  justify-items: start;
+}
+.cod .st-err .err-text {
+  color: var(--danger-text);
 }
 
 /* Nhóm kết quả khớp: mỗi nhóm một ô có số dòng và tổng tiền (HV31). */
@@ -71,7 +77,7 @@
 .grp {
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
-  padding: 8px 12px;
+  padding: var(--space-sm) var(--space-ms);
   display: grid;
   gap: 2px;
   min-width: 0;
@@ -97,9 +103,9 @@
 /* Hộp nhập: tệp đã tải lên (ô kéo thả là FileDrop của ui/). */
 .cod-oitem {
   display: flex;
-  gap: 8px;
+  gap: var(--space-sm);
   align-items: center;
-  padding: 8px 12px;
+  padding: var(--space-sm) var(--space-ms);
   flex-wrap: wrap;
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
@@ -143,12 +149,37 @@
   margin-top: var(--space-sm);
 }
 
-/* B7: thẻ lọc trạng thái và ô chọn tài khoản hãng. */
+/* B7: thẻ lọc trạng thái và ô chọn tài khoản hãng, một hàng (ux-0312 thanh lọc): nhãn ô chọn chỉ cho trình đọc màn
+   hình (chữ "Mọi tài khoản" trong ô đã đủ rõ). Điện thoại: thẻ lọc cuộn ngang một hàng, ô chọn một hàng riêng. */
 .cod .cod-filters {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-md);
+  align-items: center;
+  gap: var(--space-sm);
+}
+.cod .cod-filters .ui-fld {
+  flex: 0 1 260px;
+  min-width: 0;
+}
+.cod .cod-filters .ui-lbl {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+@media (max-width: 759px) {
+  .cod .cod-filters > *,
+  .cod .cod-filters .ui-fld {
+    flex: 1 1 100%;
+  }
+  .cod .cod-filters .ui-seg {
+    overflow-x: auto;
+  }
+  .cod .cod-filters .ui-seg-b {
+    flex: none;
+  }
 }
 /* B8: bấm chỗ nào trên dòng cũng mở bảng kê (liên kết "Xem" phủ cả dòng). */
 .cod-statements tbody tr {
@@ -168,4 +199,46 @@
 }
 .cod .stack {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* Bộ lọc nhanh dạng viên tách nhau 8px, cao bằng ô chọn bên cạnh (ux-0312 `.qchip`; Cần sửa ở nền: đưa dáng này vào
+   ui/Segmented rồi bỏ đoạn này). */
+.cod .cod-filters .ui-seg {
+  display: flex;
+  gap: var(--space-sm);
+  border: 0;
+  border-radius: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cod .cod-filters .ui-seg-b {
+  flex: none;
+  min-height: var(--field);
+  padding: 0 var(--space-ms);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  line-height: calc(var(--field) - 2px);
+}
+.cod .cod-filters .ui-seg-b:last-child {
+  border-right: 1px solid var(--rule);
+}
+.cod .cod-filters .ui-seg-on,
+.cod .cod-filters .ui-seg-on:last-child {
+  border-color: var(--ink);
+}
+
+/* Chữ chỉ hiện trên thẻ điện thoại (cột laptop đã có tiêu đề). */
+.cod .cod-ph {
+  display: none;
+}
+@media (max-width: 759px) {
+  .cod .cod-ph {
+    display: inline;
+  }
+}
+@media (max-width: 759px) {
+  .cod .cod-filters .ui-seg {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
 }

@@ -136,14 +136,14 @@ export function OpeningStart() {
             <div>
               <Button
                 variant="primary"
-                title={`Bắt đầu đếm ${wh.name}`}
+                aria-label={`Bắt đầu đếm ${wh.name}`}
                 loading={create.pending}
                 loadingLabel="Đang tạo phiên"
                 onClick={() => {
                   void begin();
                 }}
               >
-                {`Bắt đầu đếm ${wh.name}`}
+                Bắt đầu đếm
               </Button>
             </div>
           </div>
@@ -254,14 +254,17 @@ export function OpeningSession() {
         <OpenBody o={o} name={name} onSaved={refreshSoon} onChanged={refresh} />
       ) : (
         <>
-          <PageHeader title={`Mở sổ · ${name}`} crumbs={CRUMBS} />
-          <div className="stk-stack">
-            <div className="stk-head">
+          <PageHeader
+            title={`Mở sổ · ${name}`}
+            crumbs={CRUMBS}
+            status={
               <StatusChip tone={o.status === "applied" ? "success" : "off"}>
                 {o.status === "applied" ? "Đã đăng" : "Đã hủy"}
               </StatusChip>
-              {o.appliedAt !== undefined && <span className="small muted">{`Đăng lúc ${shortTime(o.appliedAt)}`}</span>}
-            </div>
+            }
+            {...(o.appliedAt === undefined ? {} : { meta: `Đăng lúc ${shortTime(o.appliedAt)}` })}
+          />
+          <div className="stk-stack">
             {o.status === "cancelled" && (
               <Notice tone="info" title="Phiên này đã hủy.">
                 Tồn không đổi. Kho vẫn mở sổ được bằng một phiên mới ở màn Mở sổ.
@@ -284,23 +287,17 @@ function OpenBody(props: { o: OpeningStocktake; name: string; onSaved: () => voi
   return (
     <>
       <OfflineScans s={scan} />
-      <PageHeader title={`Mở sổ · ${name}`} crumbs={CRUMBS} />
+      <PageHeader title={`Mở sổ · ${name}`} crumbs={CRUMBS} status={<StatusChip tone="current">Đang đếm</StatusChip>} />
       <div className="stk-stack">
-        <div className="stk-head">
-          <StatusChip tone="current">Đang đếm</StatusChip>
-        </div>
         <div className="m7-prog">
           <Progress value={o.linesCounted} max={o.linesExpected} unit="mã" warnAt={2} />
-          <span className="small muted">
-            {left > 0 ? `Còn ${fmtInt(left)} mã chưa đếm` : "Đã đếm đủ mọi mã"}
-            {` · ${fmtInt(o.unitsCounted)} cái đã đếm`}
-          </span>
+          <span className="small muted">{left > 0 ? `Còn ${fmtInt(left)} mã chưa đếm` : "Đã đếm đủ mọi mã"}</span>
         </div>
         {post.notices}
         <div className="stk-grid">
           <ScanPanel s={scan} />
           <div className="stk-stack">
-            <ZeroCount o={o} onDone={onChanged} left={left} />
+            <ZeroCount o={o} onDone={onChanged} />
             <div>
               <Button
                 variant="secondary"
@@ -351,8 +348,8 @@ function ImportDrawer(props: { open: boolean; stocktakeId: string; onDone: () =>
 }
 
 /** "Nhập 0": mã không có hàng trên kệ vẫn phải có số đếm 0 thì mới đăng được (máy chủ chưa có danh sách mã chưa đếm). */
-function ZeroCount(props: { o: OpeningStocktake; left: number; onDone: () => void }) {
-  const { o, left, onDone } = props;
+function ZeroCount(props: { o: OpeningStocktake; onDone: () => void }) {
+  const { o, onDone } = props;
   const [code, setCode] = useState("");
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -397,10 +394,15 @@ function ZeroCount(props: { o: OpeningStocktake; left: number; onDone: () => voi
   };
   return (
     <div className="stk-panel">
-      <h2>{left > 0 ? `Còn ${fmtInt(left)} mã chưa đếm` : "Mã không có hàng"}</h2>
-      <p className="small muted">Mã thật sự không có trên kệ: nhập mã đó rồi bấm "Nhập 0".</p>
+      <h2>Mã không có hàng</h2>
       <div className="m7-inline">
-        <TextField label="Mã không có hàng trên kệ" placeholder="Gõ SKU hoặc barcode" value={code} onChange={setCode} />
+        <TextField
+          label="Mã không có hàng trên kệ"
+          hideLabel
+          placeholder="Gõ SKU hoặc barcode"
+          value={code}
+          onChange={setCode}
+        />
         <Button
           variant="secondary"
           loading={busy}
@@ -504,7 +506,7 @@ function usePosting(o: OpeningStocktake, name: string, onChanged: () => void): P
   );
 
   const bar = (
-    <ActionBar note={`${fmtInt(o.linesCounted)} / ${fmtInt(o.linesExpected)} mã · ${fmtInt(o.unitsCounted)} cái`}>
+    <ActionBar note={`${fmtInt(o.unitsCounted)} cái đã đếm`}>
       {!phone && (
         <Button variant="danger-line" onClick={askCancel}>
           Hủy phiên…
@@ -655,7 +657,7 @@ function ResultChip({ r }: { r: OpeningCheckResult }) {
 }
 
 const MISMATCH_COLUMNS: readonly DataColumn<OpeningMismatch>[] = [
-  { key: "sku", header: "Mã", cell: (m) => <span className="bold nowrap">{m.sku}</span> },
+  { key: "sku", header: "Mã", phone: "title", cell: (m) => <span className="bold nowrap">{m.sku}</span> },
   { key: "counted", header: "Đếm", align: "right", cell: (m) => <span className="num">{m.counted}</span> },
   { key: "ledger", header: "Sổ mở sổ", align: "right", cell: (m) => <span className="num">{m.ledgerOpening}</span> },
   { key: "onHand", header: "Tồn hiện tại", align: "right", cell: (m) => <span className="num">{m.onHand}</span> },

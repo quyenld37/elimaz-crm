@@ -1,7 +1,7 @@
-// Thẻ bài viết đầu hội thoại comment (Task 175, thêm trường ở Task 501; mockup hoi-thoai.html trạng thái C): ảnh bài
-// (đã chép về CRM, đường 5 phút xin qua getAttachmentUrl của hội thoại — ảnh bài là nội dung công khai của Page nên nạp
-// ngay, khác ảnh khách gửi), đoạn bài, giờ đăng, "Mở bài" trên Facebook ở tab mới. Bài chưa đọc được: chữ "Bài", câu
-// chung, không có nút.
+// Thẻ bài viết đầu hội thoại comment (Task 175, thêm trường ở Task 501; mockup hoi-thoai.html trạng thái C; ux-0312 C-e):
+// ảnh bài (đã chép về CRM, đường 5 phút xin qua getAttachmentUrl của hội thoại — ảnh bài là nội dung công khai của Page
+// nên nạp ngay, khác ảnh khách gửi), MỘT dòng "Bình luận trên bài đăng {giờ}: “đoạn bài”" và chữ "Xem bài" mở Facebook ở
+// tab mới. Bài chưa đọc được: chữ "Bài", câu chung, không có chữ "Xem bài".
 import { useQuery } from "@tanstack/react-query";
 import { getAttachmentUrl, type ChatPostRef } from "../../../api";
 import { unwrap } from "../../../app/errors";
@@ -20,7 +20,9 @@ export function PostCard({ conversationId, post }: { conversationId: string; pos
     staleTime: IMAGE_STALE_MS,
     refetchInterval: IMAGE_STALE_MS,
   });
-  const sub = post.postedAt === undefined ? "Comment trên bài này" : `Bài trên Page · đăng ${shortTime(post.postedAt)}`;
+  const text =
+    post.postedAt === undefined ? "Bình luận trên bài này" : `Bình luận trên bài đăng ${shortTime(post.postedAt)}`;
+  const snippet = post.snippet === undefined || post.snippet === "" ? "Bài viết trên Page" : post.snippet;
   return (
     <div className="post">
       {img.isSuccess ? (
@@ -30,13 +32,10 @@ export function PostCard({ conversationId, post }: { conversationId: string; pos
           Bài
         </span>
       )}
-      <div className="grow">
-        <b className="ellip">{post.snippet ?? "Bài viết trên Page"}</b>
-        <span className="xs muted">{sub}</span>
-      </div>
+      <span className="grow ellip small muted">{`${text}: “${snippet}”`}</span>
       {post.permalink !== undefined && (
-        <Button href={post.permalink} target="_blank" rel="noopener noreferrer">
-          Mở bài
+        <Button variant="text" href={post.permalink} target="_blank" rel="noopener noreferrer">
+          Xem bài
         </Button>
       )}
     </div>

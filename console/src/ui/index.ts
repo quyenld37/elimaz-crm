@@ -22,6 +22,8 @@ export {
   initials,
 } from "./Display";
 export type { InfoItem, StatTileProps } from "./Display";
+export { Stack } from "./Stack";
+export type { StackGap } from "./Stack";
 export { STATUS_TONE, statusTone } from "./statusTone";
 export type { StatusDomain, Tone } from "./statusTone";
 export { Banner, Notice } from "./Notice";
@@ -57,6 +59,7 @@ export { Form, useFormSubmitted } from "./Form";
 export type { FormProps } from "./Form";
 export type { FieldShellProps } from "./Field";
 export { MoneyField, PhoneField, SELECT_SEARCH_OVER, SearchField, Select, TextField } from "./Fields";
+export { deletedStatusOptions } from "./deletedStatus";
 export type {
   MoneyFieldProps,
   PhoneFieldProps,
@@ -71,6 +74,8 @@ export { Checkbox, RadioGroup, Segmented, Switch } from "./Choice";
 export type { CheckboxProps, ChoiceOption, RadioGroupProps, SegmentedProps, SwitchProps } from "./Choice";
 export { DateField, DateRange, DateTimeField } from "./DateFields";
 export type { DateFieldProps, DateRangeProps, DateRangeValue, DateTimeFieldProps } from "./DateFields";
+export { DateInput, DateTimeInput, dmyToIso, isoToDmy, validTime } from "./DateInput";
+export type { DateInputProps, DateTimeInputProps } from "./DateInput";
 export { DataTable } from "./DataTable";
 export type { DataColumn, DataTableMore, DataTableProps, DataTableSort, RowDrag } from "./DataTable";
 export { Pager, pageWindow } from "./Pager";

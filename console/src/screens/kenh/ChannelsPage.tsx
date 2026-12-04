@@ -78,7 +78,14 @@ function lostNames(lost: readonly ChannelAccount[]): string {
   return more > 0 ? `${shown.join(", ")} và ${String(more)} Page khác` : shown.join(", ");
 }
 
-export function LostAccessBar({ accounts }: { accounts: readonly ChannelAccount[] }) {
+export function LostAccessBar({
+  accounts,
+  withAction = true,
+}: {
+  accounts: readonly ChannelAccount[];
+  /** Nút "Kết nối lại" trong khung báo; trang Kênh kết nối tắt vì nút đã nằm trên dòng Page (ux-0312 điểm 6). */
+  withAction?: boolean;
+}) {
   const oauth = useStartFacebookOAuth();
   const lost = accounts.filter(isLostAccess);
   if (lost.length === 0) return null;
@@ -87,12 +94,16 @@ export function LostAccessBar({ accounts }: { accounts: readonly ChannelAccount[
       <Notice
         tone="err"
         title={`${String(lost.length)} Page mất quyền: ${lostNames(lost)}.`}
-        action={{
-          label: oauth.pending ? "Đang mở Facebook…" : "Kết nối lại",
-          onClick: () => void oauth.run(),
-        }}
+        {...(withAction
+          ? {
+              action: {
+                label: oauth.pending ? "Đang mở Facebook…" : "Kết nối lại",
+                onClick: () => void oauth.run(),
+              },
+            }
+          : {})}
       >
-        CRM vẫn nhận và lưu tin, comment mới nhưng không gửi được. Cần một quản trị của Page kết nối lại.
+        Vẫn nhận tin, comment nhưng không gửi được; quản trị Page cần kết nối lại.
       </Notice>
       {oauth.message !== null && <Notice tone="err" title={oauth.message} />}
     </>
@@ -233,11 +244,17 @@ function ChannelRow({
     <div className={fresh ? "chrow is-fresh" : "chrow"}>
       <PageAvatar name={a.name} url={a.pictureUrl} />
       <div className="stack-sm">
-        <div className="row" style={{ gap: 6 }}>
+        <div className="row">
           <b className="ellip" title={a.name}>
             {a.name}
           </b>
-          <StatusChip tone={statusTone("channelAccount", a.status)}>{chip}</StatusChip>
+          <StatusChip
+            tone={
+              isLostAccess(a) ? "danger" : a.status === "disconnected" ? "off" : statusTone("channelAccount", a.status)
+            }
+          >
+            {chip}
+          </StatusChip>
           {connected &&
             (readOnly ? (
               <StatusChip tone="off">Chỉ xem</StatusChip>
@@ -249,7 +266,7 @@ function ChannelRow({
       </div>
       <div className="row c-end">
         {!connected || a.status === "degraded" ? (
-          <Button variant="primary" size="sm" disabled={reconnecting} onClick={onReconnect}>
+          <Button size="sm" disabled={reconnecting} onClick={onReconnect}>
             Kết nối lại
           </Button>
         ) : null}
@@ -463,10 +480,16 @@ export function ChannelsPage({ top, children }: { top?: ReactNode; children?: Re
     <div className="chat-set">
       <PageHeader
         title="Kênh kết nối"
+        crumbs={[{ label: "Cài đặt", to: "/settings" }, { label: "Kênh kết nối" }]}
         actions={
           <>
-            <Button variant="primary" loading={oauth.pending} onClick={connectNow}>
-              {oauth.pending ? "Đang mở Facebook…" : "Kết nối Page Facebook"}
+            <Button
+              variant="primary"
+              loading={oauth.pending}
+              onClick={connectNow}
+              {...(oauth.pending ? {} : { "aria-label": "Kết nối Page Facebook" })}
+            >
+              {oauth.pending ? "Đang mở Facebook…" : "Thêm Page"}
             </Button>
             <ActionMenu
               label="Thêm cách kết nối"
@@ -481,12 +504,10 @@ export function ChannelsPage({ top, children }: { top?: ReactNode; children?: Re
             />
           </>
         }
+        meta="Mỗi dòng là một tài khoản kênh nhắn tin đổ tin vào Hộp chat (hiện có Facebook Page)."
       />
-      <p className="sub">
-        Mỗi dòng là một tài khoản của một kênh nhắn tin, đổ tin vào Hộp chat. Hiện có Facebook Page.
-      </p>
       {top}
-      <LostAccessBar accounts={channels.data?.items ?? []} />
+      <LostAccessBar accounts={channels.data?.items ?? []} withAction={false} />
       {oauth.message !== null && <Notice tone="err" title={oauth.message} />}
       {justConnected !== null && (
         <Notice
@@ -519,7 +540,7 @@ export function ChannelsPage({ top, children }: { top?: ReactNode; children?: Re
         }}
       >
         {(d) => (
-          <div className="card" style={{ padding: 0 }}>
+          <div className="card chlist">
             {d.items.map((a) => (
               <ChannelRow
                 key={a.id}

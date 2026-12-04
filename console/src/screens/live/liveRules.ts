@@ -5,6 +5,7 @@
 import type { AskAddressResult, LiveComment, LiveDraftItem, LiveDraftRef, LiveSession } from "../../api";
 import { ApiError } from "../../app/errors";
 import { VN_TIME_ZONE } from "../../app/time";
+import type { Tone } from "../../ui";
 
 /** Chủ đề báo hiệu realtime của comment live (máy chủ: conversation.TopicLiveComments; entity.id = mã phiên). */
 export const TOPIC_LIVE_COMMENTS = "live.comments";
@@ -185,9 +186,10 @@ export function askAfterClaim(ask: AskAddressResult): { ok: boolean; text: strin
 }
 
 /** Chip cột "Xin địa chỉ" của bảng đơn nháp (Task 173 Quyết định 4; tệp task 177 Quyết định 5). */
-export function askChip(ask: AskAddressResult): { cls: string; label: string; reason: string | null } {
+export function askChip(ask: AskAddressResult): { tone: Tone; label: string; reason: string | null } {
   const reason = ask.reason !== undefined && ask.reason !== "" ? ask.reason : null;
-  if (ask.status === "queued" && reason === null) return { cls: "chip chip-ok", label: "Đã xin địa chỉ", reason };
-  if (ask.status === "not_requested") return { cls: "chip", label: "Chưa xin", reason };
-  return { cls: "chip chip-err", label: "Chưa xin được", reason };
+  if (ask.status === "queued" && reason === null) return { tone: "success", label: "Đã xin địa chỉ", reason };
+  if (ask.status === "not_requested") return { tone: "off", label: "Chưa xin", reason };
+  // Cần chú ý (vàng, DESIGN.md): người làm Live xem lý do rồi nhắn tay; không phải lỗi hệ thống.
+  return { tone: "attention", label: "Chưa xin được", reason };
 }

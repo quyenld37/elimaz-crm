@@ -74,6 +74,13 @@ export default tseslint.config(
           selector: `JSXAttribute[name.name="className"] TemplateElement[value.raw=/${BTN}/]`,
           message: `Lớp btn viết tay bị chặn. ${USE_UI}`,
         },
+        {
+          // ux-0312 (apps/crm/DESIGN.md): khoảng cách đặt bằng gap của khung cha (ui/Stack hay CSS của màn bằng
+          // var(--space-*)), không đặt tay trên từng phần tử.
+          selector:
+            'JSXAttribute[name.name="style"] Property[key.name=/^(margin|padding|gap|rowGap|columnGap)(Top|Bottom|Left|Right|Block|Inline)?$/]',
+          message: "Khoảng cách viết tay trong style bị chặn: dùng ui/Stack hoặc CSS của màn với var(--space-*).",
+        },
       ],
     },
   },

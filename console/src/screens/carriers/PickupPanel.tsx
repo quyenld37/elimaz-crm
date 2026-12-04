@@ -65,7 +65,7 @@ function PickupForm({ p, warehouseId, saved, setSaved }: PickupFormProps) {
     qc.setQueryData(pickupKey(warehouseId), r.data);
   };
   return (
-    <div className="stack-sm" style={{ marginTop: 8 }}>
+    <div className="stack-sm">
       <label className="field">
         <span>Người giao hàng cho hãng *</span>
         <input

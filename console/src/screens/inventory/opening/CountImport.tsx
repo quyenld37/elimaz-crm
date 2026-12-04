@@ -212,8 +212,8 @@ export function CountImport(props: {
 }
 
 const ERROR_COLUMNS: readonly DataColumn<CountImportRowError>[] = [
-  { key: "row", header: "Dòng", cell: (r) => <span className="num">{r.row}</span> },
-  { key: "reason", header: "Lỗi", cell: (r) => importRowReason(r) },
+  { key: "row", header: "Dòng", kind: "number", phone: "value", cell: (r) => <span className="num">{r.row}</span> },
+  { key: "reason", header: "Lỗi", phone: "title", cell: (r) => importRowReason(r) },
 ];
 
 function ProblemBox({ problem }: { problem: Problem }) {

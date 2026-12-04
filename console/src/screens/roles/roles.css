@@ -85,7 +85,7 @@
 .perm-nav-b.is-on {
   border-color: var(--rule);
   background: var(--paper-2, var(--rule));
-  font-weight: 700;
+  font-weight: 600;
 }
 .perm-nav-t {
   min-width: 0;
@@ -106,5 +106,15 @@
   }
   .perm-nav-b {
     flex: none;
+  }
+}
+
+/* Danh sách vai trò: số quyền và người giữ chỉ hiện trong dòng phụ của thẻ điện thoại (bảng laptop có cột riêng). */
+.ro-ph {
+  display: none;
+}
+@media (max-width: 759px) {
+  .ro-ph {
+    display: inline;
   }
 }

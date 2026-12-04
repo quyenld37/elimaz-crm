@@ -69,7 +69,7 @@ it("gom theo mẫu, kê theo đơn (tự giao hiện mã vận đơn của shop)
     within(byOrder).getByRole("row", { name: /DH0001242 1234567890125 Viettel Post 64 112.450.000 ₫/ }),
   ).toBeTruthy();
   expect(paper.textContent).not.toMatch(/\+84|Lê Lợi/);
-  fireEvent.click(within(paper).getByRole("button", { name: "In" }));
+  fireEvent.click(screen.getByRole("button", { name: "In" }));
   expect(print).toHaveBeenCalledOnce();
 });
 

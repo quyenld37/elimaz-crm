@@ -122,3 +122,14 @@ export function groupAlerts(alerts: readonly AlertSummary[]): AlertGroup[] {
   }
   return [...by.values()].sort((x, y) => new Date(y.lastAt).getTime() - new Date(x.lastAt).getTime());
 }
+
+/** Số cột của lưới ô (DESIGN.md, Lưới): tới 5 ô thì một hàng; nhiều hơn thì 4 hay 3 cột, ưu tiên chia hết, không thì
+ * cột cho hàng cuối đầy nhất (không để một ô nằm lẻ). */
+export function tileCols(n: number): number {
+  if (n <= 5) return Math.max(1, n);
+  const r4 = n % 4;
+  const r3 = n % 3;
+  if (r4 === 0) return 4;
+  if (r3 === 0) return 3;
+  return r4 >= r3 ? 4 : 3;
+}

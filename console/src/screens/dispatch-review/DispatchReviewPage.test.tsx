@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Màn Cần duyệt trước khi gửi (Task 583): lý do (chặn trước cảnh báo), số đếm, lọc nhóm/mã/"đã đổi" đi lên máy chủ,
+// Màn Chờ duyệt gửi (Task 583): lý do (chặn trước cảnh báo), số đếm, lọc nhóm/mã/"đã đổi" đi lên máy chủ,
 // rỗng/lỗi/xem thêm, quyền (ẩn Gửi, Hủy), H1 khóa Gửi kèm lý do, Gửi (tài khoản mặc định theo hãng dự kiến, createShipment),
 // Hủy (version đang xem), banner chạy bóng chỉ khi có quyền cài đặt.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -23,7 +23,7 @@ const lastQuery = () => fake.listQueries[fake.listQueries.length - 1];
 async function openSendDialog() {
   renderAt(PATH);
   await screen.findByText("WEB-20481");
-  fireEvent.click(screen.getByRole("button", { name: "Gửi…" }));
+  fireEvent.click(screen.getByRole("button", { name: "Gửi" }));
   const dlg = await screen.findByRole("dialog", { name: /Gửi đơn/ });
   await within(dlg).findByLabelText("Tài khoản hãng");
   return dlg;
@@ -49,7 +49,7 @@ async function submitAndExpectReload(dlg: HTMLElement, button: string) {
   });
 }
 
-describe("Cần duyệt trước khi gửi", () => {
+describe("Chờ duyệt gửi", () => {
   it("hiện đơn, mọi lý do (cảnh báo có chú thích), số đếm trên thẻ nhóm", async () => {
     fake.counts = { total: 14, customer: 6, order: 7, address: 2, stock: 1, changed: 2 };
     renderAt(PATH);
@@ -85,7 +85,7 @@ describe("Cần duyệt trước khi gửi", () => {
       expect(lastQuery()?.get("code")).toBe("WEB-2048");
     });
     // G6: chip bật/tắt ngay, không có nút "Lọc" mở khung.
-    expect(screen.queryByRole("button", { name: "Lọc" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Bộ lọc" })).toBeNull();
     const chip = screen.getByRole("button", { name: /Đơn đã đổi sau khi chấm/ });
     expect(chip.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(chip);
@@ -133,7 +133,7 @@ describe("Cần duyệt trước khi gửi", () => {
     fake.grants = grantsOf("fulfillment.read");
     renderAt(PATH);
     await screen.findByText("WEB-20481");
-    expect(screen.queryByRole("button", { name: "Gửi…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Gửi" })).toBeNull();
     expect(screen.getByRole("link", { name: "WEB-20481" }).getAttribute("href")).toBe("/don/o-1");
     fireEvent.click(screen.getByRole("button", { name: /Thêm thao tác cho đơn WEB-20481/ }));
     expect(screen.getByRole("menuitem", { name: "Mở đơn" })).toBeTruthy();
@@ -144,7 +144,7 @@ describe("Cần duyệt trước khi gửi", () => {
     fake.items = [item(1, { reasons: [{ code: "H1", status: "block", reason: "Thiếu 1 hàng giữ" }] })];
     renderAt(PATH);
     await screen.findByText("WEB-20481");
-    const send = screen.getByRole("button", { name: "Gửi…" });
+    const send = screen.getByRole("button", { name: "Gửi" });
     expect(send.hasAttribute("disabled")).toBe(true);
     expect(screen.getByText("Hàng giữ cho đơn không còn đủ ở kho")).toBeTruthy();
   });
@@ -152,7 +152,7 @@ describe("Cần duyệt trước khi gửi", () => {
   it("Gửi: chọn sẵn tài khoản của hãng dự kiến, bỏ tài khoản tắt, createShipment kèm khóa chống trùng", async () => {
     renderAt(PATH);
     await screen.findByText("WEB-20481");
-    fireEvent.click(screen.getByRole("button", { name: "Gửi…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gửi" }));
     const dlg = await screen.findByRole("dialog", { name: /Gửi đơn WEB-20481/ });
     expect(within(dlg).getByText(/D1: COD 2.100.000đ vượt/)).toBeTruthy();
     expect(within(dlg).queryByText(/K8:/)).toBeNull(); // cảnh báo không nhắc như lý do chặn
@@ -205,12 +205,13 @@ describe("Cần duyệt trước khi gửi", () => {
     expect(fake.listQueries.length).toBe(before);
   });
 
-  it("khớp mockup: chip Chạy bóng ở đầu trang, mục Hủy đơn… trong ⋯, hộp hủy có Quay lại và nút nguy hiểm", async () => {
+  it("chạy bóng nói một lần (khung báo, không thêm chip ở đầu trang), mục Hủy đơn… trong ⋯, hộp hủy có Quay lại và nút nguy hiểm", async () => {
     fake.grants = grantsOf(...STAFF, "fulfillment.auto_dispatch.manage");
     renderAt(PATH);
     await screen.findByText("WEB-20481");
-    await screen.findByText("Chạy bóng: chưa gửi thật");
-    // G5: trên dòng chỉ còn "Gửi…"; Hủy đơn… (đỏ) nằm trong ⋯.
+    await screen.findByText(/Chạy thử bóng đang bật/);
+    expect(screen.queryByText("Chạy bóng: chưa gửi thật")).toBeNull();
+    // G5: trên dòng chỉ còn "Gửi"; Hủy đơn… (đỏ) nằm trong ⋯.
     expect(screen.queryByRole("button", { name: "Hủy đơn" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Thêm thao tác cho đơn WEB-20481/ }));
     const row = screen.getByRole("menuitem", { name: "Hủy đơn…" });

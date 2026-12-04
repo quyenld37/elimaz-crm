@@ -16,24 +16,13 @@ export interface ConversationListProps {
   /** Dòng vừa có tin mới (nền hồng 5 giây). */
   flash: ReadonlySet<string>;
   selectedId?: string;
-  meId: string;
-  accountName: (pageId: string) => string;
   search: string;
   now: number;
   /** Nội dung cuối khung cuộn (Đang xem n hội thoại, Tải thêm 50). */
   footer?: React.ReactNode;
 }
 
-export function ConversationList({
-  rows,
-  flash,
-  selectedId,
-  meId,
-  accountName,
-  search,
-  now,
-  footer,
-}: ConversationListProps) {
+export function ConversationList({ rows, flash, selectedId, search, now, footer }: ConversationListProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const v = useVirtualizer({
     count: rows.length,
@@ -70,8 +59,6 @@ export function ConversationList({
                 <ConversationRow
                   row={r}
                   index={it.index}
-                  meId={meId}
-                  accountName={accountName(r.pageId)}
                   search={search}
                   selected={r.id === selectedId}
                   fresh={flash.has(r.id)}

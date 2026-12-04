@@ -19,6 +19,7 @@ import {
   PageHeader,
   PageState,
   Segmented,
+  Stack,
   StatusChip,
   toast,
   type DataColumn,
@@ -110,6 +111,7 @@ export function JobsPage() {
     {
       key: "kind",
       header: "Loại việc",
+      phone: "title",
       cell: (j) => {
         const k = jobKind(j.kind);
         return (
@@ -123,10 +125,17 @@ export function JobsPage() {
     {
       key: "status",
       header: "Trạng thái",
+      // Điện thoại: cả danh sách cùng trạng thái của thẻ lọc đang chọn, không lặp chip trên từng thẻ.
+      phone: "hide",
       cell: (j) => <StatusChip tone={jobStatus(j.status).tone}>{jobStatus(j.status).text}</StatusChip>,
     },
-    { key: "when", header: "Lúc", cell: (j) => <span className="num nowrap">{whenText(jobWhen(j))}</span> },
-    { key: "attempts", header: "Số lượt", align: "right", cell: (j) => <span className="num">{j.attempts}</span> },
+    {
+      key: "when",
+      header: "Lúc",
+      phone: "meta",
+      cell: (j) => <span className="num nowrap">{whenText(jobWhen(j))}</span>,
+    },
+    { key: "attempts", header: "Số lượt", kind: "number", cell: (j) => <span className="num">{j.attempts}</span> },
     {
       key: "error",
       header: "Lỗi cuối",
@@ -136,10 +145,10 @@ export function JobsPage() {
       key: "action",
       header: <span className="sr-only">Việc cần làm</span>,
       align: "right",
+      phone: "badge",
       cell: (j) => (
         <span className="jobs-act">
           <Button
-            size="sm"
             aria-label={`Chạy lại ${j.kind}`}
             disabled={retry.pending || abandon.pending}
             onClick={() => {
@@ -168,53 +177,55 @@ export function JobsPage() {
   ];
 
   return (
-    <>
-      <PageHeader title="Việc nền" crumbs={[{ label: "Hệ thống" }, { label: "Việc nền" }]} />
-      <p className="muted">
-        Việc chạy nền đã thử hết số lần mà vẫn lỗi, hoặc không chắc đã tới bên nhận. Sửa nguyên nhân rồi bấm "Chạy lại";
-        mỗi lần chạy lại được ghi vào nhật ký.
-      </p>
-      <div className="jobs-bar">
-        <Segmented
-          label="Lọc theo trạng thái"
-          value={status}
-          onChange={(v) => {
-            if (isJobStatus(v)) setStatus(v);
-          }}
-          options={JOB_STATUSES.map((s) => {
-            const n = counts[s];
-            return { value: s, label: n === undefined ? FILTERS[s].label : `${FILTERS[s].label} (${String(n)})` };
-          })}
-        />
-      </div>
-      {status === "in_doubt" && (
-        <Notice tone="warn" title="Những việc này có thể đã tới bên nhận.">
-          Kiểm ở bên nhận (hãng, Facebook…) trước khi chạy lại; chạy lại có thể gửi lần nữa. Hệ thống không tự gửi lại.
-        </Notice>
-      )}
-      <PageState
-        query={q}
-        label="Đang tải việc nền"
-        what="xem việc nền"
-        skeleton={{ kind: "table", rows: 3, cols: 6 }}
-        isEmpty={(rows) => rows.length === 0}
-        empty={{ title: FILTERS[status].empty }}
-      >
-        {(rows) => (
-          <>
-            <DataTable
-              caption="Việc nền cần xử lý"
-              columns={columns}
-              rows={rows}
-              rowKey={(j) => j.id}
-              refreshing={q.isFetching}
-            />
-            {rows.length >= PAGE_LIMIT && (
-              <p className="small muted">{`Đang hiện ${String(PAGE_LIMIT)} việc mới nhất; xử lý bớt rồi tải lại để thấy việc cũ hơn.`}</p>
-            )}
-          </>
+    <Stack gap="lg">
+      <PageHeader
+        title="Việc nền"
+        crumbs={[{ label: "Cài đặt", to: "/settings" }, { label: "Việc nền" }]}
+        meta='Việc nền đã thử hết lần mà vẫn lỗi, hoặc không chắc đã tới bên nhận. Sửa nguyên nhân rồi bấm "Chạy lại".'
+      />
+      <Stack gap="md">
+        <div>
+          <Segmented
+            label="Lọc theo trạng thái"
+            value={status}
+            onChange={(v) => {
+              if (isJobStatus(v)) setStatus(v);
+            }}
+            options={JOB_STATUSES.map((s) => {
+              const n = counts[s];
+              return { value: s, label: n === undefined ? FILTERS[s].label : `${FILTERS[s].label} (${String(n)})` };
+            })}
+          />
+        </div>
+        {status === "in_doubt" && (
+          <Notice tone="warn" title="Những việc này có thể đã tới bên nhận.">
+            Kiểm ở bên nhận (hãng, Facebook…) trước khi chạy lại; chạy lại có thể gửi lần nữa.
+          </Notice>
         )}
-      </PageState>
+        <PageState
+          query={q}
+          label="Đang tải việc nền"
+          what="xem việc nền"
+          skeleton={{ kind: "table", rows: 3, cols: 6 }}
+          isEmpty={(rows) => rows.length === 0}
+          empty={{ title: FILTERS[status].empty }}
+        >
+          {(rows) => (
+            <Stack gap="ms">
+              <DataTable
+                caption="Việc nền cần xử lý"
+                columns={columns}
+                rows={rows}
+                rowKey={(j) => j.id}
+                refreshing={q.isFetching}
+              />
+              {rows.length >= PAGE_LIMIT && (
+                <p className="small muted">{`Đang hiện ${String(PAGE_LIMIT)} việc mới nhất; xử lý bớt rồi tải lại để thấy việc cũ hơn.`}</p>
+              )}
+            </Stack>
+          )}
+        </PageState>
+      </Stack>
       <FormDialog
         open={target !== null}
         onClose={() => {
@@ -238,6 +249,6 @@ export function JobsPage() {
           </Notice>
         )}
       </FormDialog>
-    </>
+    </Stack>
   );
 }

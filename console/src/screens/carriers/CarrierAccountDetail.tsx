@@ -2,10 +2,20 @@
 // trạng thái C, D, E; HV03, HV04). Không có operation đọc một tài khoản: lấy từ danh sách (carrierData.useAccounts).
 // Sửa chỉ gửi trường đã đổi kèm version (409 → tải lại); khóa chỉ "Thay khóa"; kiểm tra kết nối là việc nền, kết quả về
 // theo báo hiệu; URL webhook chỉ máy chủ trả cho quyền manage; người chỉ có quyền xem thấy bảng đọc.
-import { Button, Dialog, StatusChip, type Tone } from "../../ui";
+import {
+  Button,
+  Dialog,
+  LoadingState,
+  Notice,
+  NotFoundState,
+  PageHeader,
+  Stack,
+  StatusChip,
+  type Tone,
+} from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import {
   setCarrierAccountStatus,
   updateCarrierAccount,
@@ -84,16 +94,12 @@ function patchOf(a: CarrierAccount, d: EditDraft, webSort: number): UpdateCarrie
   return Object.keys(p).length === 1 ? null : p;
 }
 
-function AccountHead({ a, chip }: { a: CarrierAccount; chip: { text: string; tone: Tone } }) {
-  return (
-    <div className="row-between">
-      <h2 className="wrap-any">{a.name}</h2>
-      <StatusChip tone={chip.tone}>{chip.text}</StatusChip>
-    </div>
-  );
+/** Chip trạng thái tài khoản cạnh tiêu đề trang (tên tài khoản là tiêu đề trang, thẻ không lặp lại). */
+function AccountChip({ chip }: { chip: { text: string; tone: Tone } }) {
+  return <StatusChip tone={chip.tone}>{chip.text}</StatusChip>;
 }
 
-function EditCard({ a, chip }: { a: CarrierAccount; chip: { text: string; tone: Tone } }) {
+function EditCard({ a }: { a: CarrierAccount }) {
   const qc = useQueryClient();
   const warehouses = useWarehouses();
   const [d, setD] = useState<EditDraft>(() => draftOf(a));
@@ -117,7 +123,7 @@ function EditCard({ a, chip }: { a: CarrierAccount; chip: { text: string; tone: 
   const whName = warehouses.nameOf(d.warehouseId) || "kho này";
   return (
     <section className="card" aria-label="Thông tin tài khoản">
-      <AccountHead a={a} chip={chip} />
+      <h2>Thông tin tài khoản</h2>
       <div className="grid-f">
         <label className="field">
           <span>Tên tài khoản *</span>
@@ -198,7 +204,7 @@ function EditCard({ a, chip }: { a: CarrierAccount; chip: { text: string; tone: 
           </label>
         )}
       </div>
-      <div className="row" style={{ marginTop: 8 }}>
+      <div className="row">
         <label className="check">
           <input
             type="checkbox"
@@ -233,7 +239,7 @@ function EditCard({ a, chip }: { a: CarrierAccount; chip: { text: string; tone: 
         </label>
       </div>
       {webSort === null && <span className="field-err">Thứ tự từ 0 đến 1000</span>}
-      <div className="savebar" style={{ marginTop: 16 }}>
+      <div className="savebar">
         <Button
           type="button"
           variant="text"
@@ -266,25 +272,16 @@ function EditCard({ a, chip }: { a: CarrierAccount; chip: { text: string; tone: 
           }}
         />
       )}
-      <p className="hint">Chỉ gửi trường đã đổi, kèm phiên bản đang xem.</p>
     </section>
   );
 }
 
-function ReadCard({
-  a,
-  chip,
-  warehouse,
-}: {
-  a: CarrierAccount;
-  chip: { text: string; tone: Tone };
-  warehouse: string;
-}) {
+function ReadCard({ a, warehouse }: { a: CarrierAccount; warehouse: string }) {
   const last = lastCheckCell(a, false);
   return (
     <section className="card" aria-label="Thông tin tài khoản">
-      <AccountHead a={a} chip={chip} />
-      <dl className="kv" style={{ marginTop: 8 }}>
+      <h2>Thông tin tài khoản</h2>
+      <dl className="kv">
         <dt>Kho</dt>
         <dd>{a.isDefaultForWarehouse ? `${warehouse} · Mặc định` : warehouse}</dd>
         {a.mode === "api" && (
@@ -315,7 +312,7 @@ function CheckCard({ a, checking }: { a: CarrierAccount; checking: boolean }) {
       </p>
       {checking && (
         <p className="small" role="status">
-          <StatusChip tone="current">Đang kiểm tra…</StatusChip>
+          <StatusChip tone="current">Đang kiểm tra</StatusChip>
         </p>
       )}
       <Button
@@ -367,7 +364,7 @@ function StatusCard({ a }: { a: CarrierAccount }) {
   return (
     <section className="card" aria-label="Trạng thái tài khoản">
       <h2>Trạng thái tài khoản</h2>
-      <div className="acts" style={{ marginTop: 8 }}>
+      <div className="acts">
         <div className="act">
           {paused ? (
             <Button
@@ -469,39 +466,31 @@ function Detail({ a }: { a: CarrierAccount }) {
   const [rekey, setRekey] = useState(false);
   const manage = perms.can(PERM_MANAGE) && a.status !== "revoked";
   const checking = isChecking(a, pending[a.id]);
-  const chip = accountChip(a, checking);
   const warehouse = warehouses.nameOf(a.warehouseId);
   const caps = capabilityLines(a);
   const api = a.mode === "api";
   return (
     <>
       {a.status === "auth_failed" && (
-        <div className="box box-err small" style={{ marginBottom: 16 }}>
-          <b>Cần cấp quyền lại.</b>{" "}
+        <Notice tone="err" title="Cần cấp quyền lại.">
           {a.lastCheckAt === undefined
             ? "Hãng từ chối khóa."
             : `Lần kiểm ${shortTime(a.lastCheckAt).replace(" ", " · ")}: hãng từ chối khóa.`}{" "}
           Không báo phí, không gửi đơn mới bằng tài khoản này; CRM không tự chuyển sang tài khoản khác. Vận đơn đã gửi
           không được tra tự động tới khi thay khóa đạt; theo dõi trên trang hãng hoặc trong "Đơn kẹt".
-        </div>
+        </Notice>
       )}
       {a.status === "revoked" && (
-        <div className="box box-info small" style={{ marginBottom: 16 }}>
-          <b className="wrap-any">{`${a.name} · Đã thu hồi`}</b>. Không gửi đơn mới. Vận đơn cũ không được tra tự động
-          nữa; theo dõi trên trang hãng.
-        </div>
+        <Notice tone="info" title="Đã thu hồi.">
+          Không gửi đơn mới. Vận đơn cũ không được tra tự động nữa; theo dõi trên trang hãng.
+        </Notice>
       )}
       <div className="cols">
         <div className="stack">
-          {manage ? (
-            <EditCard key={a.version} a={a} chip={chip} />
-          ) : (
-            <ReadCard a={a} chip={chip} warehouse={warehouse} />
-          )}
+          {manage ? <EditCard key={a.version} a={a} /> : <ReadCard a={a} warehouse={warehouse} />}
           {!perms.can(PERM_MANAGE) && (
             <p className="hint">
-              Bạn chỉ có quyền xem kết nối vận chuyển. Sửa, thay khóa, URL webhook cần quyền "Quản lý kết nối vận
-              chuyển" (Chủ, Quản lý).
+              Bạn chỉ xem được. Sửa, thay khóa, URL webhook cần quyền "Quản lý kết nối vận chuyển".
             </p>
           )}
           {api && manage && (
@@ -519,14 +508,11 @@ function Detail({ a }: { a: CarrierAccount }) {
                 </Button>
               </div>
               <p>{a.hasCredentials ? "Đã lưu khóa" : "Chưa có khóa: tài khoản ở trạng thái Nháp"}</p>
-              <p className="hint">
-                Khóa không bao giờ hiện lại. "Thay khóa" mở hộp nhập khóa mới (ô trống), lưu xong tự kiểm tra kết nối.
-              </p>
+              <p className="hint">Khóa không bao giờ hiện lại. Thay khóa xong CRM tự kiểm tra kết nối.</p>
               {a.needsRewrap && (
-                <div className="box box-soft small" style={{ marginTop: 8 }}>
-                  <b>Khóa đang mã hóa bằng khóa cũ của hệ thống.</b> Nhập lại khóa (Thay khóa) để mã hóa bằng khóa mới;
-                  tài khoản vẫn gửi đơn bình thường.
-                </div>
+                <Notice tone="warn" title="Khóa đang mã hóa bằng khóa cũ của hệ thống.">
+                  Nhập lại khóa (Thay khóa) để mã hóa bằng khóa mới; tài khoản vẫn gửi đơn bình thường.
+                </Notice>
               )}
             </section>
           )}
@@ -580,7 +566,7 @@ function WebhookCard({ url, carrier }: { url: string; carrier: string }) {
   return (
     <section className="card" aria-label="Webhook của hãng">
       <h2>URL nhận tin của hãng (webhook)</h2>
-      <div className="copy" style={{ marginTop: 8 }}>
+      <div className="copy">
         <input className="input" readOnly value={url} aria-label="URL webhook" />
         <Button
           type="button"
@@ -605,8 +591,7 @@ function WebhookCard({ url, carrier }: { url: string; carrier: string }) {
         </span>
       )}
       <p className="hint">
-        Dán URL này vào trang quản lý của {carrier}. Tin của hãng chỉ là tín hiệu: CRM luôn hỏi lại hãng trước khi đổi
-        trạng thái. Chỉ người có quyền quản lý kết nối thấy URL.
+        Dán URL này vào trang quản lý của {carrier}. CRM luôn hỏi lại hãng trước khi đổi trạng thái đơn.
       </p>
     </section>
   );
@@ -617,32 +602,38 @@ export function CarrierAccountDetail() {
   const accounts = useAccounts();
   const perms = usePerms();
   const warehouses = useWarehouses();
+  const pending = usePendingChecks();
   const a = accounts.data?.find((x) => x.id === id);
   // Chưa biết quyền hay tên kho thì chưa vẽ (không vẽ bảng chỉ đọc rồi mới hiện ô sửa).
   const ready = perms.loaded && !warehouses.isPending;
+  const chip = a === undefined ? null : accountChip(a, isChecking(a, pending[a.id]));
   return (
     <div className="carriers">
-      <div className="page-h">
-        <div className="grow">
-          <p className="crumb">
-            <Link to="/settings/carriers">Kết nối vận chuyển</Link> / Tài khoản
-          </p>
-          <h1 className="wrap-any">{a?.name ?? "Tài khoản hãng"}</h1>
-          {a !== undefined && (
-            <p className="sub">{`${carrierName(a.carrierKey)} · ${a.mode === "api" ? "API" : "Nhập mã tay"}`}</p>
-          )}
-        </div>
-      </div>
-      {accounts.isError && (
-        <div className="box box-err" role="alert">
-          {errorMessage(accounts.error)}
-        </div>
-      )}
-      {(accounts.isPending || (!ready && !accounts.isError)) && <p className="muted">Đang tải…</p>}
-      {accounts.isSuccess && ready && a === undefined && (
-        <p className="muted">Không có tài khoản hãng này, hoặc bạn không được xem.</p>
-      )}
-      {a !== undefined && ready && <Detail a={a} />}
+      <Stack gap="lg">
+        <PageHeader
+          title={a?.name ?? "Tài khoản hãng"}
+          crumbs={[
+            { label: "Cài đặt", to: "/settings" },
+            { label: "Kết nối vận chuyển", to: "/settings/carriers" },
+            { label: "Tài khoản" },
+          ]}
+          status={chip === null ? undefined : <AccountChip chip={chip} />}
+          meta={
+            a === undefined ? undefined : `${carrierName(a.carrierKey)} · ${a.mode === "api" ? "API" : "Nhập mã tay"}`
+          }
+        />
+        {accounts.isError && <Notice tone="err">{errorMessage(accounts.error)}</Notice>}
+        {(accounts.isPending || (!ready && !accounts.isError)) && (
+          <LoadingState active label="Đang tải tài khoản hãng" kind="lines" />
+        )}
+        {accounts.isSuccess && ready && a === undefined && (
+          <NotFoundState
+            title="Không có tài khoản hãng này, hoặc bạn không được xem."
+            back={{ label: "Về Kết nối vận chuyển", to: "/settings/carriers" }}
+          />
+        )}
+        {a !== undefined && ready && <Detail a={a} />}
+      </Stack>
     </div>
   );
 }

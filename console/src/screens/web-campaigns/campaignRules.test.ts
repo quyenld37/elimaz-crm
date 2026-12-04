@@ -64,7 +64,7 @@ const valid = (p: Partial<CampaignDraft> = {}): CampaignDraft => ({
 
 describe("hiển thị", () => {
   it("chip theo trạng thái hiển thị", () => {
-    expect(statusChip("active")).toEqual({ label: "Đang áp dụng", tone: "success" });
+    expect(statusChip("active")).toEqual({ label: "Đang áp dụng", tone: "current" });
     expect(statusChip("scheduled")).toEqual({ label: "Đã hẹn giờ", tone: "new" });
     expect(statusChip("paused").label).toBe("Tạm dừng");
     expect(statusChip("draft").label).toBe("Bản nháp");

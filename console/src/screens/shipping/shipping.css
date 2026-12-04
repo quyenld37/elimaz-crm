@@ -19,7 +19,7 @@
 .ship-code {
   font-family: var(--font-display);
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--title);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -38,7 +38,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 2px var(--space-sm);
   align-items: center;
-  padding: 8px 12px;
+  padding: var(--space-sm) var(--space-ms);
   border-bottom: 1px solid var(--rule);
   min-height: var(--tap);
 }
@@ -75,7 +75,7 @@
 .unit {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-sm);
 }
 .unit .input {
   width: 96px;
@@ -100,28 +100,29 @@
   background: var(--ink);
 }
 
-/* Khung COD bốn ngăn (m3.css .cod, .cod-c): đang đi thu / hãng đang giữ / đã về / phí hãng */
-.cod {
+/* Khung COD bốn ngăn (m3.css .cod, .ship-cod-c): đang đi thu / hãng đang giữ / đã về / phí hãng. Đổi tên thành .ship-cod
+   (ux-0312): lớp .cod chung trùng khung trang Tiền COD (cod.css) và kéo trang đó thành hai cột. */
+.ship-cod {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-sm);
 }
-.cod-c {
+.ship-cod-c {
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
-  padding: 8px 12px;
+  padding: var(--space-sm) var(--space-ms);
   display: grid;
   gap: 2px;
   min-width: 0;
 }
-.cod-c .money {
+.ship-cod-c .money {
   font-size: 16px;
   overflow-wrap: anywhere;
 }
-.cod-c.is-on {
+.ship-cod-c.is-on {
   border-color: var(--ink);
 }
-.cod-c.is-bad {
+.ship-cod-c.is-bad {
   border-color: var(--buy);
   background: var(--soft-sale);
 }
@@ -132,7 +133,7 @@
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   flex-wrap: wrap;
 }
 
@@ -149,7 +150,7 @@
   padding: 0 8px;
   border-radius: 999px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   border: 1px solid var(--rule);
   color: var(--label);
   background: var(--paper);
@@ -159,4 +160,24 @@
 .src.is-staff {
   border-color: var(--edge);
   color: var(--ink);
+}
+
+/* ux-0312: ô tùy chọn gửi hãng chia cột theo bề ngang; ô ghi chú cho hãng thấp hơn ô nhiều dòng thường. */
+.grid-f.ship-opts {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+textarea.input.ship-note {
+  min-height: 64px;
+}
+/* Thẻ Tiền thu hộ: khoảng cách trong thẻ bằng gap của thẻ, không lề từng phần tử. */
+.ship-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-ms);
+}
+.ship-card > .row-between + * {
+  margin-top: 0;
+}
+.ship-card > p {
+  margin: 0;
 }

@@ -11,6 +11,8 @@ export interface FieldShellProps {
   error?: string;
   /** id của dòng gợi ý/lỗi, để ô gắn aria-describedby. */
   describedBy?: string;
+  /** Ẩn nhãn hiện trên màn (vẫn đọc được bằng trình đọc màn hình): ô trên thanh lọc, nơi ô tự rõ nghĩa (ux-0312). */
+  hideLabel?: boolean;
   children: ReactNode;
 }
 
@@ -20,10 +22,10 @@ export function useFieldIds(): { id: string; noteId: string } {
   return { id, noteId: `${id}-note` };
 }
 
-export function FieldShell({ id, label, required, hint, error, describedBy, children }: FieldShellProps) {
+export function FieldShell({ id, label, required, hint, error, describedBy, hideLabel, children }: FieldShellProps) {
   return (
     <div className="ui-fld">
-      <label htmlFor={id} className="ui-lbl">
+      <label htmlFor={id} className={hideLabel === true ? "ui-lbl sr-only" : "ui-lbl"}>
         {label}
         {required === true && (
           <span className="ui-req" aria-hidden="true">
@@ -132,6 +134,7 @@ export function a11yProps(
 
 interface FieldCommon {
   label: string;
+  hideLabel?: boolean;
   required?: boolean;
   hint?: string;
   error?: string;
@@ -161,6 +164,15 @@ export function useField(
     error,
     touch,
     aria: a11yProps(error, hint, noteId, p.required),
-    box: { id, noteId, label: p.label, required: p.required, hint, error, disabled: p.disabled },
+    box: {
+      id,
+      noteId,
+      label: p.label,
+      required: p.required,
+      hint,
+      error,
+      disabled: p.disabled,
+      hideLabel: p.hideLabel,
+    },
   };
 }

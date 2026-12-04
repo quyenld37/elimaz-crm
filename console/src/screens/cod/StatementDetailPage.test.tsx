@@ -43,7 +43,7 @@ afterEach(() => {
 const open = async () => {
   const r = renderAt(`/cod/statements/${S_MATCHED}`);
   await screen.findByRole("heading", { name: "Viettel Post — Kho chính · 08/11–14/11" });
-  await screen.findByText(/^Đang xem \d+ \/ \d+ dòng$|^Nhóm này không có dòng nào\.$/);
+  await screen.findByText(/^\d+ trên \d+ dòng$|^Nhóm này không có dòng nào\.$/);
   return r;
 };
 /** Bấm "Chốt bảng kê…" rồi xác nhận ở hộp hỏi lại (B9). */
@@ -195,7 +195,7 @@ describe("Chi tiết bảng kê", () => {
     const d = fake.details.get(S_MATCHED);
     if (d !== undefined) d.nextCursor = "140";
     await open();
-    expect(screen.getByText("Đang xem 3 / 3 dòng")).toBeTruthy();
+    expect(screen.getByText("3 trên 3 dòng")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Tải thêm" }));
     await waitFor(() => {
       expect(fake.detailCalls.at(-1)?.get("cursor")).toBe("140");
@@ -225,7 +225,7 @@ describe("Chi tiết bảng kê", () => {
     expect(screen.queryByText("Nhóm này không có dòng nào.")).toBeNull();
     fake.failLines = false;
     fireEvent.click(within(err).getByRole("button", { name: "Thử lại" }));
-    expect(await screen.findByText("Đang xem 3 / 3 dòng")).toBeTruthy();
+    expect(await screen.findByText("3 trên 3 dòng")).toBeTruthy();
   });
 
   it("chốt bị 403: báo lỗi, không hiện Đã chốt, nút Chốt dùng lại được, một lần gửi", async () => {

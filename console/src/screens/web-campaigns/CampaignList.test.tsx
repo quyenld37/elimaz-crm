@@ -143,11 +143,11 @@ describe("Danh sách", () => {
     }
   });
 
-  it("tên 120 ký tự: cắt hai dòng (clamp2), tên đủ trong title; không tràn ngang", async () => {
+  it("tên 120 ký tự: một dòng cắt … (ellip), tên đủ trong title; không tràn ngang", async () => {
     await openAll();
     const r = await row(/Siêu sale cuối năm/);
     const name = within(r).getByText(LONG_NAME);
-    expect(name.className).toContain("clamp2");
+    expect(name.className).toContain("ellip");
     expect(name.getAttribute("title")).toBe(LONG_NAME);
     expect(within(r).getByText("2 danh mục · dùng kèm mã giảm giá")).toBeTruthy();
   });

@@ -22,6 +22,9 @@
   flex: none;
   min-width: 0;
 }
+.th > .ui-btn {
+  flex: none;
+}
 .th .av {
   width: 34px;
   height: 34px;
@@ -35,7 +38,7 @@
   min-width: 0;
 }
 .th-t b {
-  font: 700 16px/1.25 var(--font-display);
+  font: 600 16px/1.25 var(--font-display);
   color: var(--title);
 }
 .conv-err {
@@ -43,38 +46,74 @@
   padding: 4px 16px;
   flex: none;
 }
+/* Dòng phụ của đầu: "kênh · Page · người phụ trách" + người đang xem, một dòng (ux-0312 C-e). */
+.th-sub {
+  display: flex;
+  gap: var(--space-xs);
+  min-width: 0;
+  align-items: baseline;
+}
+.th-sub > .ellip {
+  flex: 0 1 auto;
+}
 .pres {
   display: inline-flex;
-  gap: 8px;
+  gap: var(--space-xs);
   min-width: 0;
-  align-items: center;
-  font-size: 12px;
+  flex: 0 1 auto;
+  max-width: 45%;
   color: var(--label);
-  flex: none;
-  max-width: 40%;
+}
+.pres::before {
+  content: "·";
 }
 .pres-i {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  min-width: 0;
-}
-.pres-more {
-  flex: none;
-  white-space: nowrap;
-}
-.pres-i > span:last-child {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pres-more {
+  flex: none;
   white-space: nowrap;
 }
 @media (max-width: 759px) {
   .th {
     padding: 8px 10px;
   }
+  .th .av {
+    display: none;
+  }
+  /* Điện thoại: tên một hàng (cả bề ngang), dòng phụ + "Đang mở ▾" ở hàng dưới (C-e, C-h). */
+  .th {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    column-gap: var(--space-sm);
+  }
+  .th > .ibtn:first-child {
+    grid-row: 1 / span 2;
+    grid-column: 1;
+  }
+  .th-t {
+    display: contents;
+  }
+  .th-t b {
+    grid-row: 1;
+    grid-column: 2 / span 2;
+  }
+  .th-sub {
+    grid-row: 2;
+    grid-column: 2;
+  }
+  .th > .only-narrow {
+    grid-row: 1 / span 2;
+    grid-column: 4;
+  }
   .pres {
     display: none;
+  }
+  .th > :not(.ibtn):not(.th-t) {
+    grid-row: 2;
   }
 }
 .dot {
@@ -164,6 +203,8 @@
   min-width: 0;
 }
 .msg.in .bub {
+  /* Bản B (hop-chat-b): tin khách nền be, tin mình gửi nền nâu (--ink) chữ trắng. */
+  background: var(--surface);
   border-bottom-left-radius: 4px;
 }
 .msg.out .bub {
@@ -172,8 +213,9 @@
   border-bottom-right-radius: 4px;
 }
 .msg.auto .bub {
-  background: var(--band);
-  color: var(--paper);
+  background: var(--surface-strong);
+  color: var(--label);
+  font-style: italic;
 }
 .msg.ext .bub {
   background: var(--band);
@@ -213,7 +255,7 @@
 .msg.note .bub-k {
   color: var(--label);
   opacity: 1;
-  font-weight: 700;
+  font-weight: 600;
 }
 .msg.note .meta {
   justify-content: flex-start;
@@ -255,12 +297,12 @@
 }
 .meta .st-ok {
   color: var(--success);
-  font-weight: 700;
+  font-weight: 600;
 }
 .meta .st-wait,
 .ups .st-wait {
   color: var(--label);
-  font-weight: 600;
+  font-weight: 500;
 }
 .sendfix {
   display: grid;
@@ -317,6 +359,9 @@
 .post .grow b {
   font-size: 13px;
 }
+.post > .ui-btn {
+  flex: none;
+}
 .msg.cmt {
   max-width: 70%;
 }
@@ -341,7 +386,7 @@
   border: 0;
   background: none;
   padding: 0;
-  font: 700 12px/1.4 var(--font-body);
+  font: 600 12px/1.4 var(--font-body);
   color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -352,7 +397,7 @@
 }
 .lnk:disabled {
   color: var(--muted);
-  font-weight: 600;
+  font-weight: 500;
   text-decoration: line-through;
   cursor: not-allowed;
 }
@@ -443,13 +488,28 @@ img.att-img {
 .att-btn:disabled {
   cursor: default;
 }
+/* Một dòng: ô loại tệp, tên + loại, biểu tượng tải về (C-f). */
+.att-ext {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-box);
+  background: var(--surface-strong);
+  color: var(--label);
+  font: 700 10px/1 var(--font-body);
+}
+.att-file .grow b {
+  font-size: 13px;
+}
 .att-file {
   display: flex;
-  gap: var(--space-sm);
+  gap: var(--space-ms);
   align-items: center;
   border: 1px solid var(--rule);
   border-radius: var(--r-box);
-  padding: 8px 8px 8px 12px;
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-ms);
   max-width: min(420px, 100%);
   min-width: 0;
   background: var(--paper);
@@ -479,6 +539,11 @@ img.att-img {
 .cmp .box {
   min-width: 0;
   overflow-wrap: anywhere;
+  padding: var(--space-sm) var(--space-ms);
+}
+/* Lý do khóa ô gõ (hết 24 giờ, khách chặn…) là "cần chú ý", không phải lỗi gấp: vàng nhạt (DESIGN.md). Chỉ xem: be. */
+.cmp .box-soft {
+  background: var(--warn-soft);
 }
 .cmp-tabs {
   display: flex;
@@ -491,13 +556,13 @@ img.att-img {
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
-  font: 600 12px/1 var(--font-body);
+  font: 500 12px/1 var(--font-body);
   color: var(--muted);
   cursor: pointer;
 }
 .cmp-tabs .tab[aria-selected="true"] {
   color: var(--title);
-  border-bottom-color: var(--buy);
+  border-bottom-color: var(--ink);
 }
 .cmp-tabs .win {
   margin-left: auto;
@@ -527,6 +592,10 @@ img.att-img {
   padding: 6px 8px;
   min-width: 0;
 }
+/* Nút Ảnh, "/", Gửi giữ đủ chữ; ô gõ co lại thay cho nút. */
+.cbox > .ui-btn {
+  flex: none;
+}
 .cbox textarea.input {
   flex: 1 1 auto;
   min-width: 0;
@@ -542,16 +611,17 @@ img.att-img {
   outline: none;
   box-shadow: none;
 }
+/* Ghi chú nội bộ: nền be, viền nét đứt như ghi chú trong dòng tin (không đỏ: không phải lỗi). */
 .cmp.is-note .cbox {
-  background: var(--soft);
-  border-color: var(--buy);
+  background: var(--surface);
+  border-style: dashed;
 }
 .clock {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   color: var(--label);
-  font-weight: 600;
+  font-weight: 500;
 }
 .clock.is-low {
   color: var(--buy);
@@ -585,7 +655,6 @@ img.att-img {
 }
 .cmp-slash .sugg-i[aria-selected="true"] {
   background: var(--surface);
-  box-shadow: inset 2px 0 0 var(--buy);
 }
 .cmp-slash .sugg-i .sub {
   grid-column: 1 / -1;
@@ -617,4 +686,33 @@ img.att-img {
 .up .grow {
   min-width: 0;
   flex: 1 1 120px;
+}
+
+/* Nút trả lời nhanh trong tin đã gửi: chip xuống dòng trong bong bóng, không cắt chữ giữa từ. */
+.qr-out {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.qr-out .chip {
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+/* Comment khách đã xóa: một dòng chữ nghiêng (C-f). */
+.gone-line {
+  margin: 0;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.gone-old {
+  color: var(--muted);
+}
+.msg.in.gone {
+  align-self: flex-start;
 }

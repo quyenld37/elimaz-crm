@@ -205,7 +205,8 @@ forEachViewport(() => {
     await expect(page.getByRole("heading", { name: "Nhân viên và quyền" })).toBeVisible();
     const me = rowOf(page, "Nguyễn Thị Lan");
     await expect(me.getByText("Bạn", { exact: true })).toBeVisible();
-    await expect(me.getByText("Không tự sửa quyền hay khóa chính mình")).toBeVisible();
+    // Task 663: câu này là chữ cho trình đọc màn hình (đã nói ở dòng mô tả đầu trang).
+    await expect(me.getByText("Không tự sửa quyền hay khóa chính mình")).toBeAttached();
     await expect(me.getByRole("button")).toHaveCount(0);
     await expect(me.getByRole("link")).toHaveCount(0);
     const minh = rowOf(page, "Lê Văn Minh");
@@ -317,11 +318,8 @@ forEachViewport(() => {
     await page.getByRole("button", { name: "Thêm", exact: true }).click();
     await page.getByRole("button", { name: "Lưu quyền" }).click();
     const minh = rowOf(page, "Lê Văn Minh");
-    await expect(
-      minh.getByText(
-        `Quản lý · Kho ${KHO_CHINH}: quyền quản trị chỉ hiệu lực khi gán toàn shop, các quyền đó đang không dùng được`,
-      ),
-    ).toBeVisible();
+    // Task 663: trên danh sách là chip ngắn; câu đầy đủ ở trang Sửa quyền (kiểm bên dưới).
+    await expect(minh.getByText("Có quyền chưa dùng được")).toBeVisible();
     await noHorizontalScroll(page);
     // Trang sửa quyền cũng hiện cảnh báo ngay dưới dòng vai trò đó.
     await minh.getByRole("link", { name: "Sửa quyền" }).click();

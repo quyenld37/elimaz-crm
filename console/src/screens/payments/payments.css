@@ -1,0 +1,51 @@
+/* Lớp riêng của màn Nghĩa vụ hoàn (ux-0312, apps/crm/DESIGN.md): chip trạng thái và dòng ghi chú xếp dọc trong ô. */
+.ob-state {
+  display: grid;
+  gap: var(--space-xs);
+  justify-items: start;
+  min-width: 0;
+}
+@media (max-width: 759px) {
+  .ob-state {
+    justify-items: end;
+    text-align: right;
+  }
+}
+/* Nút, chip trong khối xếp dọc giữ bề ngang theo chữ (Stack kéo giãn mọi con). */
+.card .ui-stack > .ui-btn {
+  justify-self: start;
+}
+/* Mã đơn rất dài (không dấu cách) trên thẻ điện thoại xuống dòng trong thẻ, không tràn mép phải. */
+@media (max-width: 759px) {
+  .ob td[data-ph="title"] .cell-a {
+    display: inline;
+    overflow-wrap: anywhere;
+  }
+}
+/* Hai nút của dòng cùng một hàng, cách 8px (DESIGN.md Nút), không xếp dọc làm dòng cao gấp đôi. */
+.ob .ob-acts {
+  flex-wrap: nowrap;
+}
+.ob .ui-dt-text:has(> .ob-acts) {
+  max-width: none;
+  min-width: max-content;
+}
+.ob .ob-acts > *,
+.ob .ob-acts .ui-btn {
+  flex: none;
+}
+/* Chữ "Phải hoàn" chỉ hiện trên thẻ điện thoại (cột laptop đã có tiêu đề). */
+.ob .ob-ph {
+  display: none;
+}
+@media (max-width: 759px) {
+  .ob .ob-ph {
+    display: inline;
+  }
+  .ob .ob-acts {
+    flex-wrap: wrap;
+  }
+  .ob .ui-dt-text:has(> .ob-acts) {
+    min-width: 0;
+  }
+}

@@ -3,20 +3,15 @@
 // trả, người mua) với thanh chia phần. Màn không hiện tên, SĐT khách. Đang tải hay lỗi không vẽ như số 0.
 import type { FlashItem, FlashLiveItem, FlashSaleStatus } from "../../api";
 import { errorMessage } from "../../app/errors";
-import { Button, DataTable, LoadingState, Notice, type DataColumn } from "../../ui";
+import { Button, DataTable, LoadingState, Notice, Stack, StatTile, StatTiles, type DataColumn } from "../../ui";
 import { formatMoney } from "../products/productRules";
 import { barPercents, liveTotals } from "./flashRules";
 import { RetryBox } from "./RetryBox";
 
 const num = (n: number) => new Intl.NumberFormat("vi-VN").format(n);
 
-function Kpi(o: { label: string; value: number; of?: number; lead?: boolean }) {
-  return (
-    <div className={o.lead === true ? "kpi is-lead" : "kpi"}>
-      <p className="small muted">{o.label}</p>
-      <p className="v">{o.of === undefined ? num(o.value) : `${num(o.value)} / ${num(o.of)}`}</p>
-    </div>
-  );
+function Kpi(o: { label: string; value: number; of?: number }) {
+  return <StatTile label={o.label} value={o.of === undefined ? num(o.value) : `${num(o.value)} / ${num(o.of)}`} />;
 }
 
 function liveColumns(o: {
@@ -44,13 +39,14 @@ function liveColumns(o: {
     {
       key: "name",
       header: "Món",
+      phone: "title",
       cell: (i) => {
         const l = o.byId.get(i.id);
         const bar = l === undefined ? null : barPercents(l);
         return (
-          <div className="hold-l">
+          <div className="fs-hold">
             <div className="sp">
-              <span className="nm clamp2" title={i.name}>
+              <span className="nm ellip" title={i.name}>
                 {i.name}
               </span>
               <span className="code">
@@ -119,7 +115,7 @@ export function FlashSaleLive(o: {
   const byId = new Map(o.live.map((l) => [l.itemId, l]));
   const stale = o.error !== null && o.error !== undefined;
   return (
-    <>
+    <Stack gap="lg">
       {stale && (
         <Notice
           tone="err"
@@ -129,34 +125,35 @@ export function FlashSaleLive(o: {
           {errorMessage(o.error)} Đang hiện số liệu đã tải trước đó, đừng dựa vào nó để đóng sớm hay thêm suất.
         </Notice>
       )}
-      <div className="kpis">
-        {o.status !== "closed" && <Kpi lead label="Còn trống" value={t.available} />}
-        {o.status !== "closed" && <Kpi label="Suất đang giữ" value={t.held} />}
-        {o.status === "closed" ? (
-          <Kpi label="Đã bán" value={t.sold} />
-        ) : (
-          <Kpi label="Suất đã bán" value={t.sold} of={t.quantity} />
-        )}
-        <Kpi label="Đã trả về bán thường" value={t.released} />
-        <Kpi label="Người mua (cộng theo món)" value={t.buyers} />
+      {/* Ô số: một hàng trên laptop; điện thoại hai cột, ô đầu chiếm cả hàng để không ô nào nằm lẻ (5 ô, 3 ô). */}
+      <div className={o.status === "closed" ? "fs-tiles" : "fs-tiles fs-lead"}>
+        <StatTiles label="Số liệu tổng của đợt">
+          {o.status !== "closed" && <Kpi label="Còn trống" value={t.available} />}
+          {o.status !== "closed" && <Kpi label="Suất đang giữ" value={t.held} />}
+          {o.status === "closed" ? (
+            <Kpi label="Đã bán" value={t.sold} />
+          ) : (
+            <Kpi label="Suất đã bán" value={t.sold} of={t.quantity} />
+          )}
+          <Kpi label="Đã trả về bán thường" value={t.released} />
+          <Kpi label="Người mua (cộng theo món)" value={t.buyers} />
+        </StatTiles>
       </div>
       {o.status !== "closed" && (
-        <div className="fs-gap">
+        <Stack gap="sm">
           <DataTable
             caption="Số liệu từng món"
             columns={liveColumns({ status: o.status, byId, canAddSlots: o.canAddSlots, onAddSlots: o.onAddSlots })}
             rows={o.items}
             rowKey={(i) => i.id}
           />
-        </div>
+          <p className="small muted">
+            <span className="fs-key is-sold" /> Đã bán · <span className="fs-key is-held" /> Đang giữ ·{" "}
+            <span className="fs-key" /> Còn trống. "Người mua" đếm số khách đã lấy suất (đang giữ hoặc đã bán) của từng
+            món; khách mua hai món tính ở cả hai. Màn không hiện tên, SĐT khách.
+          </p>
+        </Stack>
       )}
-      {o.status !== "closed" && (
-        <p className="small muted fs-gap">
-          <span className="fs-key is-sold" /> Đã bán · <span className="fs-key is-held" /> Đang giữ ·{" "}
-          <span className="fs-key" /> Còn trống. "Người mua" đếm số khách đã lấy suất (đang giữ hoặc đã bán) của từng
-          món; khách mua hai món tính ở cả hai. Màn không hiện tên, SĐT khách.
-        </p>
-      )}
-    </>
+    </Stack>
   );
 }

@@ -56,9 +56,11 @@ export interface MultiFilterProps {
   lists: SalesReportFilters | undefined;
   onChange: (next: OrderFilters) => void;
   disabled?: boolean;
+  /** Chữ nút mở khung (mặc định "Bộ lọc"; điện thoại đã có nút Bộ lọc bên ngoài nên đổi để không trùng tên). */
+  label?: string;
 }
 
-export function MultiFilter({ value, lists, onChange, disabled = false }: MultiFilterProps) {
+export function MultiFilter({ value, lists, onChange, disabled = false, label = "Bộ lọc" }: MultiFilterProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<OrderFilters>(value);
   const active = FILTER_FIELDS.filter((f) => value[f.field].length > 0);
@@ -77,7 +79,7 @@ export function MultiFilter({ value, lists, onChange, disabled = false }: MultiF
       .join(", ");
 
   return (
-    <div className="stack-sm">
+    <div className="ms-root">
       <div className="chips">
         <Button
           aria-expanded={open}
@@ -88,7 +90,7 @@ export function MultiFilter({ value, lists, onChange, disabled = false }: MultiF
             setOpen(!open);
           }}
         >
-          {active.length > 0 ? `Lọc · ${String(active.length)}` : "Lọc"}
+          {active.length > 0 ? `${label} · ${String(active.length)}` : label}
         </Button>
         {active.map((f) => (
           <RemovableChip
@@ -149,9 +151,6 @@ export function MultiFilter({ value, lists, onChange, disabled = false }: MultiF
           </div>
         </div>
       )}
-      <p className="xs muted">
-        Danh sách Page, nguồn, nhân viên, hãng lấy trong phạm vi người xem. Bộ lọc không có ô gõ chữ.
-      </p>
     </div>
   );
 }

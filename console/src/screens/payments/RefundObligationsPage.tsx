@@ -16,7 +16,8 @@ import { Act } from "../shipping/CreateStateBanner";
 import { PayRefundDialog, WaiveRefundDialog } from "./RefundDialogs";
 import { SOURCE_TEXT, obligationState } from "./paymentRules";
 import "../cod/cod.css";
-import { Button, PageHeader, StatusChip, Tabs, type Tone } from "../../ui";
+import "./payments.css";
+import { Button, PageHeader, Stack, StatusChip, Tabs, type Tone } from "../../ui";
 
 type Status = RefundObligation["status"];
 const TABS: readonly [Status, string][] = [
@@ -45,98 +46,110 @@ export function RefundObligationsPage() {
     void qc.invalidateQueries({ queryKey: [OBLIGATION_TOPIC] });
   };
   return (
-    <div className="cod">
-      <PageHeader title="Nghĩa vụ hoàn" crumbs={[{ label: "Tiền COD" }, { label: "Nghĩa vụ hoàn" }]} />
-      <p className="sub">
-        Tiền shop còn phải trả lại khách: hủy đơn đã cọc, khách trả hàng, đổi hàng dư tiền, giao một phần. Chi một phần
-        được; nghĩa vụ chỉ đóng khi chi đủ hoặc được miễn kèm lý do.
-      </p>
-      <Tabs
-        label="Trạng thái nghĩa vụ"
-        tabs={TABS.map(([key, label]) => ({ key, label }))}
-        value={status}
-        onChange={(k) => {
-          const next = TABS.find(([key]) => key === k);
-          if (next !== undefined) setStatus(next[0]);
-        }}
-      />
-      <PagedTable<RefundObligation>
-        paged={paged}
-        caption="Nghĩa vụ hoàn"
-        rowKey={(o) => o.id}
-        emptyTitle="Không có nghĩa vụ hoàn nào ở mục này."
-        emptyText="Hủy đơn đã thu tiền, kho nhận hàng khách trả, đổi hàng dư tiền sẽ mở nghĩa vụ ở đây."
-        noun="nghĩa vụ"
-        columns={[
-          {
-            key: "order",
-            header: "Đơn",
-            cell: (o) => (
-              <Link className="cell-a num bold" to={`/don/${o.orderId}`}>
-                {o.orderCode ?? "Đơn"}
-              </Link>
-            ),
-          },
-          { key: "source", header: "Nguồn", cell: (o) => SOURCE_TEXT[o.source] },
-          {
-            key: "amount",
-            header: "Phải hoàn",
-            align: "right",
-            cell: (o) => <span className="money">{formatMoney(o.amount)}</span>,
-          },
-          {
-            key: "paid",
-            header: "Đã chi",
-            align: "right",
-            cell: (o) => <span className="money">{formatMoney(o.paidAmount)}</span>,
-          },
-          {
-            key: "state",
-            header: "Trạng thái",
-            cell: (o) => {
-              const st = obligationState(o);
-              return (
-                <>
-                  <StatusChip tone={toneOf(o)}>{st.chip}</StatusChip>
-                  {o.status !== "paid" && <span className="xs muted wrap-any">{` ${st.note}`}</span>}
-                </>
-              );
-            },
-          },
-          {
-            key: "act",
-            header: <span className="sr">Thao tác</span>,
-            cell: (o) =>
-              o.status === "open" ? (
-                <div className="row">
-                  {canPay && (
-                    <Button
-                      onClick={() => {
-                        setOpen({ kind: "pay", ob: o });
-                      }}
-                    >
-                      Ghi phiếu chi
-                    </Button>
-                  )}
-                  <Act reason={loaded && !canWaive ? "Chỉ Chủ được miễn hoàn" : null}>
-                    <Button
-                      variant="text"
-                      disabled={!canWaive}
-                      onClick={() => {
-                        setOpen({ kind: "waive", ob: o });
-                      }}
-                    >
-                      Miễn hoàn
-                    </Button>
-                  </Act>
-                </div>
-              ) : null,
-          },
-        ]}
-      />
-      <p className="hint">
-        Nghĩa vụ chỉ đóng khi đã chi đủ hoặc được miễn kèm lý do; chi một phần thì nghĩa vụ vẫn mở.
-      </p>
+    <div className="cod ob">
+      <Stack gap="lg">
+        <PageHeader
+          title="Nghĩa vụ hoàn"
+          crumbs={[{ label: "Tiền COD" }, { label: "Nghĩa vụ hoàn" }]}
+          meta="Tiền shop còn phải trả lại khách; chỉ đóng khi chi đủ hoặc được miễn kèm lý do."
+        />
+        <Stack gap="md">
+          <Tabs
+            label="Trạng thái nghĩa vụ"
+            tabs={TABS.map(([key, label]) => ({ key, label }))}
+            value={status}
+            onChange={(k) => {
+              const next = TABS.find(([key]) => key === k);
+              if (next !== undefined) setStatus(next[0]);
+            }}
+          />
+          <PagedTable<RefundObligation>
+            paged={paged}
+            caption="Nghĩa vụ hoàn"
+            rowKey={(o) => o.id}
+            emptyTitle="Không có nghĩa vụ hoàn nào ở mục này."
+            emptyText="Hủy đơn đã thu tiền, kho nhận hàng khách trả, đổi hàng dư tiền sẽ mở nghĩa vụ ở đây."
+            noun="nghĩa vụ"
+            columns={[
+              {
+                key: "order",
+                header: "Đơn",
+                phone: "title",
+                cell: (o) => (
+                  <Link className="cell-a num bold" to={`/don/${o.orderId}`}>
+                    {o.orderCode ?? "Đơn"}
+                  </Link>
+                ),
+              },
+              { key: "source", header: "Nguồn", phone: "meta", cell: (o) => SOURCE_TEXT[o.source] },
+              {
+                key: "amount",
+                header: "Phải hoàn",
+                kind: "money",
+                phone: "value",
+                cell: (o) => (
+                  <span>
+                    <span className="ob-ph">Phải hoàn </span>
+                    <span className="money">{formatMoney(o.amount)}</span>
+                  </span>
+                ),
+              },
+              {
+                key: "paid",
+                header: "Đã chi",
+                kind: "money",
+                cell: (o) => <span className="money">{formatMoney(o.paidAmount)}</span>,
+              },
+              {
+                key: "state",
+                header: "Trạng thái",
+                phone: "badge",
+                cell: (o) => {
+                  const st = obligationState(o);
+                  return (
+                    <span className="ob-state">
+                      <StatusChip tone={toneOf(o)}>{st.chip}</StatusChip>
+                      {/* Chi một phần: chip "Còn …" và hai cột tiền đã đủ, không thêm dòng "Đã chi …, còn nợ …". */}
+                      {(o.status === "waived" || (o.status === "open" && o.paidAmount === 0)) && (
+                        <span className="xs muted wrap-any">{st.note}</span>
+                      )}
+                    </span>
+                  );
+                },
+              },
+              {
+                key: "act",
+                header: <span className="sr">Thao tác</span>,
+                cell: (o) =>
+                  o.status === "open" ? (
+                    <div className="row ob-acts">
+                      {canPay && (
+                        <Button
+                          onClick={() => {
+                            setOpen({ kind: "pay", ob: o });
+                          }}
+                        >
+                          Ghi phiếu chi
+                        </Button>
+                      )}
+                      <Act reason={loaded && !canWaive ? "Chỉ Chủ được miễn hoàn" : null}>
+                        <Button
+                          variant="text"
+                          disabled={!canWaive}
+                          onClick={() => {
+                            setOpen({ kind: "waive", ob: o });
+                          }}
+                        >
+                          Miễn hoàn
+                        </Button>
+                      </Act>
+                    </div>
+                  ) : null,
+              },
+            ]}
+          />
+        </Stack>
+      </Stack>
       {open?.kind === "pay" && (
         <PayRefundDialog
           ob={open.ob}

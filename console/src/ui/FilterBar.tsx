@@ -1,4 +1,4 @@
-// Thanh lọc (Task 569, mockup mục 8): ô tìm, nút Lọc (kèm số bộ lọc đang áp), mỗi bộ lọc đang áp là một thẻ có × bỏ
+// Thanh lọc (Task 569, mockup mục 8; H2 ux-0312 chủ shop duyệt 03/12: nút "Bộ lọc"): ô tìm, nút Bộ lọc (kèm số bộ lọc đang áp), mỗi bộ lọc đang áp là một thẻ có × bỏ
 // riêng, "Bỏ mọi bộ lọc" khi có từ hai thẻ. Khung lọc chi tiết (`panel`) do màn dựng, chỉ hiện khi mở.
 import type { ReactNode } from "react";
 import { Button } from "./Button";
@@ -43,7 +43,7 @@ export function FilterBar({
         </div>
         {onToggleFilters !== undefined && (
           <Button aria-expanded={filtersOpen} onClick={onToggleFilters}>
-            {filterCount > 0 ? `Lọc · ${String(filterCount)}` : "Lọc"}
+            {filterCount > 0 ? `Bộ lọc · ${String(filterCount)}` : "Bộ lọc"}
           </Button>
         )}
         {extra !== undefined && <div className="ui-fb-extra">{extra}</div>}

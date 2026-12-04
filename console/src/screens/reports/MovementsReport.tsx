@@ -64,9 +64,10 @@ export function MovementsReport() {
     {
       key: "SKU",
       header: "SKU",
+      phone: "title",
       cell: (r) => <span title={r.productName}>{r.sku}</span>,
     },
-    { key: "Kho", header: "Kho", cell: (r) => names.get(r.warehouseId) ?? "—" },
+    { key: "Kho", header: "Kho", phone: "meta", cell: (r) => names.get(r.warehouseId) ?? "—" },
     { key: "Đầu kỳ", header: "Đầu kỳ", align: "right", cell: (r) => count(r.opening) },
     { key: "Nhập", header: "Nhập", align: "right", cell: (r) => count(r.imported) },
     { key: "Nhập trả", header: "Nhập trả", align: "right", cell: (r) => count(r.returnedIn) },

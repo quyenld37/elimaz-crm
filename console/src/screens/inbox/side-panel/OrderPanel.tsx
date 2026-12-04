@@ -152,9 +152,9 @@ function CompleteDraft({
   return (
     <>
       {conflict ? (
-        <div className="box box-err" role="alert">
+        <div className="box box-err draft-box" role="alert">
           <b>{TEXT_DRAFT_CONFLICT}</b>
-          <div className="row" style={{ marginTop: 8 }}>
+          <div className="row">
             <Button variant="primary" onClick={reload}>
               Tải lại đơn nháp
             </Button>
@@ -220,7 +220,7 @@ export function OrderPanel({ conversationId, pageId, customer, drafts, grants }:
           }}
         />
       )}
-      <section className="sec sec-order" aria-label="Lên đơn">
+      <section className={mode === null && canCreate ? "sec sec-order is-cta" : "sec sec-order"} aria-label="Lên đơn">
         {mode !== null && (
           <div className="sec-h">
             <h3>{draftCode === undefined ? "Lên đơn" : `Hoàn tất đơn ${draftCode}`}</h3>

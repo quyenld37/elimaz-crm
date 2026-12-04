@@ -261,7 +261,11 @@ describe("Cài đặt gom một chỗ (HV8)", () => {
     expect(within(toc).getByRole("link", { name: "Kênh kết nối" }).getAttribute("aria-current")).toBeNull();
     expect(within(nav()).getByRole("link", { name: "Cài đặt" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("heading", { name: "NV" })).toBeTruthy();
-    expect(document.querySelector(".top .t")?.textContent).toBe("Cài đặt › Nhân viên");
+    // ux-0312: thanh trên là đường dẫn "Cài đặt / Nhân viên", không lặp tiêu đề trang.
+    expect([...document.querySelectorAll(".top .top-trail li")].map((li) => li.textContent)).toEqual([
+      "Cài đặt",
+      "Nhân viên",
+    ]);
   });
 
   it("màn không phải cài đặt thì không có mục lục", () => {
@@ -270,33 +274,26 @@ describe("Cài đặt gom một chỗ (HV8)", () => {
   });
 });
 
-describe("nút + Lên đơn (HV10)", () => {
+describe("thanh trên ux-0312 (chủ shop duyệt 03/12)", () => {
   const withNew: Screen[] = [
     { path: "/don", label: "Danh sách đơn", group: "Đơn hàng", permission: "order.read", element: <h1>Đơn</h1> },
     { path: "/don/moi", label: "Lên đơn", group: "Đơn hàng", permission: "order.create", element: <h1>Lên đơn</h1> },
+    { path: "/inbox", label: "Hộp chat", group: "Hộp chat", permission: "conversation.read", element: <h1>Chat</h1> },
   ];
-  it("có quyền → nút cố định ở thanh trên, không có trên menu", () => {
-    renderAt("/don", [grant("order.read"), grant("order.create")], withNew);
-    const btn = within(screen.getByRole("banner")).getByRole("link", { name: "Lên đơn" });
-    expect(btn.getAttribute("href")).toBe("/don/moi");
-    expect(within(nav()).queryByRole("link", { name: "Lên đơn" })).toBeNull();
+  const all = [grant("order.read"), grant("order.create"), grant("conversation.read")];
+  it("không còn nút Lên đơn ở thanh trên của bất kỳ màn nào (nút chỉ ở màn Đơn hàng)", () => {
+    for (const path of ["/don", "/inbox"]) {
+      renderAt(path, all, withNew);
+      expect(within(screen.getByRole("banner")).queryByRole("link", { name: "Lên đơn" })).toBeNull();
+      cleanup();
+    }
   });
-  it("C5 (Task 621): trên màn Hộp chat thanh trên không có nút Lên đơn, có ô cắm cho chip và chuông; màn khác không đổi", () => {
-    const chat: Screen[] = [
-      ...withNew,
-      { path: "/inbox", label: "Hộp chat", group: "Hộp chat", permission: "conversation.read", element: <h1>Chat</h1> },
-    ];
-    renderAt("/inbox", [grant("order.read"), grant("order.create"), grant("conversation.read")], chat);
+  it("thanh trên không lặp tiêu đề: hiện đường dẫn nhóm / màn, còn ô cắm cho chip của Hộp chat", () => {
+    renderAt("/inbox", all, withNew);
     const bar = screen.getByRole("banner");
-    expect(within(bar).queryByRole("link", { name: "Lên đơn" })).toBeNull();
+    expect(within(bar).queryByRole("heading")).toBeNull();
     expect(bar.querySelector("#top-slot")).not.toBeNull();
-    cleanup();
-    renderAt("/don", [grant("order.read"), grant("order.create")], chat);
-    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Lên đơn" })).toBeTruthy();
-  });
-  it("không có quyền lên đơn → không có nút", () => {
-    renderAt("/don", [grant("order.read")], withNew);
-    expect(screen.queryByRole("link", { name: "Lên đơn" })).toBeNull();
+    expect(bar.querySelector("#top-crumb")).not.toBeNull();
   });
 });
 
@@ -354,9 +351,9 @@ describe("ô tìm mọi thứ (HV9)", () => {
     expect(await screen.findByRole("dialog", { name: "Tìm mọi thứ" })).toBeTruthy();
   });
 
-  it("nút ô tìm trên menu mở hộp tìm", async () => {
+  it("ô tìm ở thanh trên mở hộp tìm", async () => {
     renderAt("/san-pham", [grant("catalog.read")]);
-    fireEvent.click(screen.getByRole("button", { name: /Tìm đơn, khách, mã/ }));
+    fireEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: "Tìm mọi thứ" }));
     expect(await screen.findByRole("dialog", { name: "Tìm mọi thứ" })).toBeTruthy();
   });
 });

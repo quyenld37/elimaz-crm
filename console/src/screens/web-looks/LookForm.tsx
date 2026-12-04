@@ -193,7 +193,7 @@ export function LookForm(p: LookFormProps) {
   const name = look.name.trim() === "" ? "Bộ mới" : look.name;
   const height = look.modelHeightCm;
   return (
-    <section className="card stack lf" aria-label="Sửa bộ phối">
+    <section className="card wlk-card lf" aria-label="Sửa bộ phối">
       <div className="row-between">
         <h2 className="wrap-any">
           Bộ {p.n} · {name}

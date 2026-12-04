@@ -26,12 +26,14 @@ it("Page read_only và Page degraded → đúng hai câu băng; Page bình thư�
       />
     </MemoryRouter>,
   );
-  expect(screen.getByText("Page ELIMAZ Sale đang ở chế độ chỉ xem.")).toBeTruthy();
-  expect(screen.getByText("Page ELIMAZ Official mất kết nối, cần quản trị kết nối lại.")).toBeTruthy();
-  expect(screen.getByText(/đổi mật khẩu hoặc gỡ quyền/)).toBeTruthy();
+  // Chỉ xem không có băng (C-a): câu đó chỉ ở ô soạn. Mất kết nối: MỘT băng, lý do ở title.
+  expect(screen.queryByText(/chế độ chỉ xem/)).toBeNull();
+  expect(screen.queryByText(/ELIMAZ Sale/)).toBeNull();
+  expect(screen.getByText("Page ELIMAZ Official mất kết nối.")).toBeTruthy();
+  expect(screen.getByTitle(/đổi mật khẩu hoặc gỡ quyền/)).toBeTruthy();
   expect(screen.queryByText(/ELIMAZ Kids/)).toBeNull();
   expect(screen.queryByText(/ELIMAZ Cũ/)).toBeNull();
-  expect(screen.getByRole("link", { name: "Mở Kênh kết nối" }).getAttribute("href")).toBe("/settings/channels");
+  expect(screen.getByRole("link", { name: "Kết nối lại" }).getAttribute("href")).toBe("/settings/channels");
 });
 
 it("Page mất kết nối mà đang chỉ xem: chỉ băng mất kết nối; không có quyền quản trị kênh: không có nút", () => {
@@ -49,8 +51,8 @@ it("Page mất kết nối mà đang chỉ xem: chỉ băng mất kết nối; k
       />
     </MemoryRouter>,
   );
-  expect(screen.getByText("Page ELIMAZ Official mất kết nối, cần quản trị kết nối lại.")).toBeTruthy();
-  expect(screen.getByText(/Meta đang hạn chế Page này/)).toBeTruthy();
+  expect(screen.getByText("Page ELIMAZ Official mất kết nối.")).toBeTruthy();
+  expect(screen.getByTitle(/Meta đang hạn chế Page này/)).toBeTruthy();
   expect(screen.queryByText(/chế độ chỉ xem/)).toBeNull();
   expect(screen.queryByRole("link")).toBeNull();
 });
@@ -79,7 +81,7 @@ it("1 tài khoản mất kết nối → vẫn băng riêng như cũ, không có
       <ChannelBanners canManage accounts={broken(1, () => "ELIMAZ Official")} />
     </MemoryRouter>,
   );
-  expect(screen.getByText("Page ELIMAZ Official mất kết nối, cần quản trị kết nối lại.")).toBeTruthy();
+  expect(screen.getByText("Page ELIMAZ Official mất kết nối.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Xem danh sách" })).toBeNull();
 });
 
@@ -89,10 +91,10 @@ it("3 tài khoản mất kết nối → MỘT băng 'N tài khoản', danh sác
       <ChannelBanners canManage accounts={broken(3, (i) => `ELIMAZ Page ${String(i + 1)}`)} />
     </MemoryRouter>,
   );
-  expect(screen.getAllByRole("status")).toHaveLength(1);
-  expect(screen.getByText("3 tài khoản mất kết nối, cần quản trị kết nối lại.")).toBeTruthy();
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(screen.getByText("3 tài khoản mất kết nối.")).toBeTruthy();
   expect(screen.queryByText("ELIMAZ Page 2")).toBeNull();
-  expect(screen.getAllByRole("link", { name: "Mở Kênh kết nối" })).toHaveLength(1);
+  expect(screen.getAllByRole("link", { name: "Kết nối lại" })).toHaveLength(1);
   const toggle = screen.getByRole("button", { name: "Xem danh sách" });
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(toggle);
@@ -113,15 +115,15 @@ it("12 tài khoản tên dài → một băng, danh sách đủ 12 tên (không 
       <ChannelBanners canManage={false} accounts={broken(12, longName)} />
     </MemoryRouter>,
   );
-  expect(screen.getAllByRole("status")).toHaveLength(1);
-  expect(screen.getByText("12 tài khoản mất kết nối, cần quản trị kết nối lại.")).toBeTruthy();
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(screen.getByText("12 tài khoản mất kết nối.")).toBeTruthy();
   expect(screen.queryByRole("link")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Xem danh sách" }));
   expect(screen.getAllByRole("listitem")).toHaveLength(12);
   expect(screen.getByText(`Page ${longName(11)}`)).toBeTruthy();
 });
 
-it("2 tài khoản chỉ xem → gom một băng; mất kết nối và chỉ xem cùng lúc → hai băng", () => {
+it("tài khoản chỉ xem không có băng; mất kết nối và chỉ xem cùng lúc → chỉ MỘT băng mất kết nối", () => {
   render(
     <MemoryRouter>
       <ChannelBanners
@@ -134,6 +136,7 @@ it("2 tài khoản chỉ xem → gom một băng; mất kết nối và chỉ xe
       />
     </MemoryRouter>,
   );
-  expect(screen.getAllByRole("status")).toHaveLength(2);
-  expect(screen.getByText("2 tài khoản đang ở chế độ chỉ xem.")).toBeTruthy();
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(screen.queryAllByRole("status")).toHaveLength(0);
+  expect(screen.queryByText(/chỉ xem/)).toBeNull();
 });

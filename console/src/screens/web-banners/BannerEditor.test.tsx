@@ -6,6 +6,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HomeBannerHidden } from "../../api";
 import { clearDialogs, clearToasts } from "../../ui";
+import { readDateTime } from "../../ui/dateTestkit";
 import { HIDDEN_TEXT } from "./bannerRules";
 import {
   B,
@@ -233,8 +234,8 @@ describe("Sửa danh sách", () => {
     fireEvent.click(button("Bỏ ghim Áo len cổ lọ"));
     expect(screen.getByLabelText("Tìm sản phẩm để ghim")).toBeTruthy();
     fireEvent.click(button("Theo thời gian chiến dịch"));
-    expect(screen.getByLabelText("Hiện từ (giờ Việt Nam)")).toHaveProperty("value", "2026-11-15T00:00");
-    expect(screen.getByLabelText("Hiện đến (giờ Việt Nam)")).toHaveProperty("value", "2026-11-25T23:59");
+    expect(readDateTime(screen.getByLabelText("Hiện từ (giờ Việt Nam)"))).toBe("2026-11-15T00:00");
+    expect(readDateTime(screen.getByLabelText("Hiện đến (giờ Việt Nam)"))).toBe("2026-11-25T23:59");
     fireEvent.change(screen.getByLabelText("Tiêu đề (dấu phẩy để xuống dòng)"), {
       target: { value: "Xả hàng thu đông, chỉ còn 10 ngày" },
     });
@@ -349,8 +350,8 @@ describe("Xem trước (trạng thái D)", () => {
     });
     expect(fake.previews).toHaveLength(1);
     expect(fake.previews[0]).toMatchObject({ banners: [{ id: B(1), enabled: false }] });
-    fireEvent.click(button("Điện thoại"));
-    expect(button("Điện thoại").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Điện thoại" }));
+    expect(screen.getByRole("radio", { name: "Điện thoại" }).getAttribute("aria-checked")).toBe("true");
   });
 });
 

@@ -1,10 +1,23 @@
 /* Lớp riêng của màn Kiểm kho (Task 641, mockup nhom-san-pham-kho mục 6): hai cột đếm, ô quét cao 48 (52 trên điện thoại),
    bộ − + rộng 44 trên điện thoại, danh sách dòng, thẻ chênh lệch. Nút, hộp thoại, bảng, thông báo là của src/ui. */
+/* Khung màn: đầu trang, nội dung, thanh dưới cách nhau 24 (DESIGN.md mục Khung đầu trang). */
+.stk-narrow,
+.stk-wide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-lg);
+}
 .stk-narrow {
   max-width: 560px;
 }
+/* Màn đếm (Kiểm kho, Mở sổ) chiếm hết vùng nội dung: thanh thao tác thẳng mép phải với thanh trên. */
 .stk-wide {
-  max-width: 1100px;
+  max-width: none;
+}
+/* Nút của thanh thao tác luôn về mép phải, kể cả khi thanh không có dòng ghi chú. */
+.stk-wide .ui-sb {
+  justify-content: flex-end;
 }
 .stk-stack {
   display: grid;
@@ -21,13 +34,7 @@
   padding: var(--space-md);
 }
 .stk-back {
-  margin-top: var(--space-md);
-}
-.stk-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm) var(--space-md);
+  justify-self: start;
 }
 .stk-grid {
   display: grid;
@@ -57,6 +64,11 @@
   background: var(--paper);
   color: var(--ink);
 }
+/* Vòng chọn màu mực như mọi ô nhập (không xanh dương của trình duyệt). */
+.stk-scan:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+}
 .stk-last {
   border: 1px solid var(--ink);
   border-radius: var(--r-box);
@@ -68,14 +80,14 @@
 .stk-big {
   font-size: 34px;
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--title);
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .stk-nm {
   color: var(--name);
-  font-weight: 600;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 .stk-clamp {
@@ -146,12 +158,12 @@
   cursor: pointer;
   padding: var(--space-sm) 0;
   min-height: var(--tap);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--label);
 }
 .stk-block {
   display: block;
-  margin-top: var(--space-sm);
+  padding-top: var(--space-sm);
 }
 .stk-card {
   display: grid;
@@ -192,14 +204,19 @@
   }
 }
 
-/* Nút "Bắt đầu … <tên kho>": tên kho dài thì cắt bằng "…" (title có đủ chữ), nút không rộng hơn khung. */
-.stk-panel .ui-btn {
-  max-width: 100%;
-  min-width: 0;
+/* Ô "Thiếu so với phần giữ" là việc cần chú ý (vàng), không phải lỗi gấp (ux-0312); ui/StatTile chưa có tông vàng. */
+.stk-wide .ui-stat-alert {
+  background: var(--warn-soft);
+  border-color: transparent;
 }
-.stk-panel .ui-btn-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.stk-wide .ui-stat-alert .ui-stat-l,
+.stk-wide .ui-stat-alert .ui-stat-v {
+  color: var(--warn-text);
+}
+
+/* Liên kết trong câu (Mở sổ kho này): gạch chân như các liên kết khác. */
+.stk-link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }

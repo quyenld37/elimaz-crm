@@ -34,7 +34,7 @@ describe("ConversationView", () => {
     renderConversation();
     const name = await screen.findByText(NAME_60);
     expect(name.classList.contains("ellip")).toBe(true);
-    expect(screen.getByText("ELIMAZ Official · Tin nhắn · Trần Minh An phụ trách")).toBeTruthy();
+    expect(screen.getByText("Messenger · ELIMAZ Official · Trần Minh An phụ trách")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Về danh sách hội thoại" }).getAttribute("href")).toBe("/inbox");
   });
 
@@ -89,7 +89,7 @@ describe("ConversationView", () => {
     expect(onInfo).toHaveBeenCalledTimes(1);
   });
 
-  it("C-đầu: nhiều người cùng xem → hiện 3 người đầu, còn lại gom '+N người khác' (đủ tên ở title)", async () => {
+  it("C-đầu: nhiều người cùng xem → hiện người đầu, còn lại gom '+N' (đủ tên ở title)", async () => {
     stubConversation(
       convFake({
         presence: ["An", "Bình", "Chi", "Dũng", "Em"].map((displayName, i) => ({
@@ -101,11 +101,9 @@ describe("ConversationView", () => {
     );
     renderConversation();
     expect(await screen.findByText("An đang xem")).toBeTruthy();
-    expect(screen.getByText("Bình đang xem")).toBeTruthy();
-    expect(screen.getByText("Chi đang xem")).toBeTruthy();
-    expect(screen.queryByText("Dũng đang xem")).toBeNull();
-    const more = screen.getByText("+2 người khác");
-    expect(more.getAttribute("title")).toBe("Dũng đang xem\nEm đang xem");
+    expect(screen.queryByText("Bình đang xem")).toBeNull();
+    const more = screen.getByText("+4");
+    expect(more.getAttribute("title")).toBe("Bình đang xem\nChi đang xem\nDũng đang xem\nEm đang xem");
   });
 
   it("C7: ô soạn là con trực tiếp của khung hội thoại, sau khung tin cuộn riêng (dính đáy)", async () => {

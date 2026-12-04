@@ -16,7 +16,17 @@ import {
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { shortTime, VN_TIME_ZONE } from "../../app/time";
-import { DataTable, PageHeader, Segmented, Select, StatusChip, Tabs, FilterBar, type DataColumn } from "../../ui";
+import {
+  DataTable,
+  PageHeader,
+  Segmented,
+  Select,
+  Stack,
+  StatusChip,
+  Tabs,
+  FilterBar,
+  type DataColumn,
+} from "../../ui";
 import { PAGE, REQUEST_TOPIC, usePerms, useRequestCounts } from "./requestData";
 import { KINDS, KIND_TEXT, OPEN_STATUSES, STATUSES, STATUS_TEXT, isClosed, statusTone } from "./requestRules";
 import "../don/don.css";
@@ -94,6 +104,7 @@ export function RequestList() {
     {
       key: "ref",
       header: "Yêu cầu",
+      phone: "title",
       cell: (r) => (
         <span className="who">
           <Link className="bold num" to={`/don/yeu-cau/${r.id}`}>
@@ -106,6 +117,7 @@ export function RequestList() {
     {
       key: "order",
       header: "Đơn",
+      phone: "value",
       cell: (r) =>
         canOrder ? (
           <Link className="num" to={`/don/${r.orderId}`}>
@@ -115,99 +127,119 @@ export function RequestList() {
           <span className="num">{r.orderCode}</span>
         ),
     },
-    { key: "customer", header: "Khách", cell: (r) => <span className="clamp2 wrap-any">{r.customerName ?? "—"}</span> },
+    {
+      key: "customer",
+      header: "Khách",
+      phone: "meta",
+      cell: (r) => <span className="clamp2 wrap-any">{r.customerName ?? "—"}</span>,
+    },
     {
       key: "status",
       header: "Trạng thái",
+      phone: "badge",
       cell: (r) => <StatusChip tone={statusTone(r.status)}>{statusLine(r)}</StatusChip>,
     },
-    { key: "photos", header: "Ảnh", cell: (r) => <span className="num">{photos(r)}</span> },
-    { key: "updated", header: "Cập nhật", cell: (r) => <span className="small num">{shortTime(r.updatedAt)}</span> },
+    { key: "photos", header: "Ảnh", kind: "number", cell: (r) => <span className="num">{photos(r)}</span> },
+    {
+      key: "updated",
+      header: "Cập nhật",
+      kind: "date",
+      phone: "hide",
+      cell: (r) => <span className="small num">{shortTime(r.updatedAt)}</span>,
+    },
   ];
 
   return (
-    <div>
-      <PageHeader title="Yêu cầu về đơn hàng" />
-      <Tabs
-        label="Lọc theo trạng thái"
-        value={status === "open" ? "open" : closedMode ? CLOSED_TAB : status}
-        onChange={(k) => {
-          if (k === CLOSED_TAB) setStatus(CLOSED_STATUSES[0] ?? "");
-          else setStatus(k === "open" ? "open" : (OPEN_STATUSES.find((s) => s === k) ?? "open"));
-        }}
-        tabs={[
-          tab("open", "Đang mở"),
-          ...OPEN_STATUSES.map((s) => tab(s, STATUS_TEXT[s])),
-          {
-            key: CLOSED_TAB,
-            label: "Đã đóng ▾",
-            ...(counts.data === undefined ? {} : { count: counts.data.total - counts.data.open }),
-          },
-        ]}
-      />
-      {closedMode && (
-        <Segmented
-          label="Yêu cầu đã đóng"
-          value={status === "" ? "all" : status}
-          onChange={(k) => {
-            setStatus(k === "all" ? "" : (CLOSED_STATUSES.find((s) => s === k) ?? "resolved"));
-          }}
-          options={[
-            ...CLOSED_STATUSES.map((s) => ({ value: s, label: segLabel(STATUS_TEXT[s], countOf(s)) })),
-            { value: "all", label: segLabel("Tất cả", countOf("")) },
-          ]}
-        />
-      )}
-      <FilterBar
-        key={searchKey}
-        search={{
-          label: "Tìm yêu cầu",
-          placeholder: "Tìm mã yêu cầu, mã đơn, tên khách (gõ không dấu cũng được)",
-          onSearch: (v) => {
-            // Hợp đồng listOrderRequests: q tối đa 100 ký tự (quá thì 400 và bảng lỗi mãi).
-            setQ(v.trim().slice(0, Q_MAX));
-          },
-        }}
-      />
-      <Select
-        label="Loại yêu cầu"
-        value={kind}
-        onChange={(v) => {
-          setKind(asKind(v));
-        }}
-        options={[{ value: "", label: "Mọi loại" }, ...KINDS.map((k) => ({ value: k, label: KIND_TEXT[k] }))]}
-      />
+    <div className="rq o-fb">
+      <Stack gap="lg">
+        <PageHeader title="Yêu cầu về đơn hàng" />
+        <Stack gap="md">
+          <Tabs
+            label="Lọc theo trạng thái"
+            value={status === "open" ? "open" : closedMode ? CLOSED_TAB : status}
+            onChange={(k) => {
+              if (k === CLOSED_TAB) setStatus(CLOSED_STATUSES[0] ?? "");
+              else setStatus(k === "open" ? "open" : (OPEN_STATUSES.find((s) => s === k) ?? "open"));
+            }}
+            tabs={[
+              tab("open", "Đang mở"),
+              ...OPEN_STATUSES.map((s) => tab(s, STATUS_TEXT[s])),
+              {
+                key: CLOSED_TAB,
+                label: "Đã đóng ▾",
+                ...(counts.data === undefined ? {} : { count: counts.data.total - counts.data.open }),
+              },
+            ]}
+          />
+          {closedMode && (
+            <Segmented
+              label="Yêu cầu đã đóng"
+              value={status === "" ? "all" : status}
+              onChange={(k) => {
+                setStatus(k === "all" ? "" : (CLOSED_STATUSES.find((s) => s === k) ?? "resolved"));
+              }}
+              options={[
+                ...CLOSED_STATUSES.map((s) => ({ value: s, label: segLabel(STATUS_TEXT[s], countOf(s)) })),
+                { value: "all", label: segLabel("Tất cả", countOf("")) },
+              ]}
+            />
+          )}
+          <FilterBar
+            key={searchKey}
+            search={{
+              label: "Tìm yêu cầu",
+              placeholder: "Tìm mã yêu cầu, mã đơn, tên khách (gõ không dấu cũng được)",
+              onSearch: (v) => {
+                // Hợp đồng listOrderRequests: q tối đa 100 ký tự (quá thì 400 và bảng lỗi mãi).
+                setQ(v.trim().slice(0, Q_MAX));
+              },
+            }}
+            extra={
+              <div className="o-range">
+                <Select
+                  label="Loại yêu cầu"
+                  value={kind}
+                  onChange={(v) => {
+                    setKind(asKind(v));
+                  }}
+                  options={[{ value: "", label: "Mọi loại" }, ...KINDS.map((k) => ({ value: k, label: KIND_TEXT[k] }))]}
+                />
+              </div>
+            }
+          />
 
-      <DataTable<OrderRequestSummary>
-        caption="Yêu cầu về đơn hàng"
-        columns={columns}
-        rows={rows}
-        rowKey={(r) => r.id}
-        rowClass={(r) => (isClosed(r.status) ? "is-muted" : undefined)}
-        loading={list.isPending}
-        loadingLabel="Đang tải danh sách yêu cầu"
-        error={list.isError ? list.error : undefined}
-        onRetry={() => void list.refetch()}
-        filtered={filtered}
-        filteredText="Không có yêu cầu nào khớp bộ lọc."
-        onClearFilters={showAll}
-        empty={{
-          title: status === "open" ? "Không có yêu cầu đang mở" : "Chưa có yêu cầu nào",
-          text: "Yêu cầu mới từ website sẽ tự hiện ở đây.",
-          ...(status === "open" ? { action: { label: "Xem tất cả yêu cầu", onClick: showAll } } : {}),
-        }}
-        more={
-          rows !== undefined && rows.length > 0
-            ? {
-                shown: rows.length,
-                hasMore: list.hasNextPage,
-                noun: "yêu cầu",
-                loading: list.isFetchingNextPage,
-                onMore: () => void list.fetchNextPage(),
-              }
-            : undefined
-        }
-      />
+          <DataTable<OrderRequestSummary>
+            caption="Yêu cầu về đơn hàng"
+            columns={columns}
+            rows={rows}
+            rowKey={(r) => r.id}
+            rowClass={(r) => (isClosed(r.status) ? "is-muted" : undefined)}
+            loading={list.isPending}
+            loadingLabel="Đang tải danh sách yêu cầu"
+            error={list.isError ? list.error : undefined}
+            onRetry={() => void list.refetch()}
+            filtered={filtered}
+            filteredText="Không có yêu cầu nào khớp bộ lọc."
+            onClearFilters={showAll}
+            empty={{
+              title: status === "open" ? "Không có yêu cầu đang mở" : "Chưa có yêu cầu nào",
+              text: "Yêu cầu mới từ website sẽ tự hiện ở đây.",
+              ...(status === "open" ? { action: { label: "Xem tất cả yêu cầu", onClick: showAll } } : {}),
+            }}
+            more={
+              rows !== undefined && rows.length > 0
+                ? {
+                    shown: rows.length,
+                    hasMore: list.hasNextPage,
+                    noun: "yêu cầu",
+                    loading: list.isFetchingNextPage,
+                    onMore: () => void list.fetchNextPage(),
+                  }
+                : undefined
+            }
+          />
+        </Stack>
+      </Stack>
     </div>
   );
 }

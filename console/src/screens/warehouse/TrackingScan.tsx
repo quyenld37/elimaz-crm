@@ -2,7 +2,8 @@
 // "Quét mã": camera sau đọc mã vạch nhãn hãng bằng BarcodeDetector của trình duyệt (không thêm thư viện); trình duyệt
 // không có BarcodeDetector hay camera thì chỉ còn ô nhập. Màn không tự tìm phiếu: đưa mã lên qua onCode.
 import { useEffect, useRef, useState } from "react";
-import { Button, TextField } from "../../ui";
+import { Button, Notice, Stack, TextField } from "../../ui";
+import "./warehouse.css";
 
 /** Phần dùng của BarcodeDetector (chưa có trong kiểu DOM chuẩn). */
 interface Detector {
@@ -83,15 +84,9 @@ function Camera({ onCode, onClose }: { onCode: (code: string) => void; onClose: 
   return (
     <div className="scan-cam">
       {err === "" ? (
-        <video
-          ref={video}
-          muted
-          playsInline
-          aria-label="Camera quét mã vận đơn"
-          style={{ width: "100%", maxHeight: 240 }}
-        />
+        <video ref={video} muted playsInline aria-label="Camera quét mã vận đơn" />
       ) : (
-        <div className="box box-err">{err}</div>
+        <Notice tone="err">{err}</Notice>
       )}
       <Button onClick={onClose}>Đóng camera</Button>
     </div>
@@ -114,49 +109,53 @@ export function TrackingScan({
   };
   return (
     <section className="card" aria-label="Quét mã vận đơn">
-      <h2>Mở phiếu theo mã vận đơn</h2>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <TextField
-          label="Mã vận đơn"
-          value={text}
-          onChange={setText}
-          placeholder="Ví dụ: SPX0123456789 (quét nhãn hoặc gõ tay)"
-          maxLength={64}
-          error={error === "" ? undefined : error}
-          disabled={pending}
-        />
-        <div className="row" style={{ gap: 8, marginTop: 8 }}>
-          <Button type="submit" disabled={pending || text.trim() === ""}>
-            {pending ? "Đang tìm…" : "Mở phiếu"}
-          </Button>
-          {canScan() && (
-            <Button
-              onClick={() => {
-                setCam((c) => !c);
-              }}
-            >
-              Quét mã
+      <Stack gap="md">
+        <h2>Mở phiếu theo mã vận đơn</h2>
+        <form
+          className="scan-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <TextField
+            label="Mã vận đơn"
+            value={text}
+            onChange={setText}
+            placeholder="Ví dụ: SPX0123456789"
+            hint="Quét nhãn hoặc gõ tay."
+            maxLength={64}
+            error={error === "" ? undefined : error}
+            disabled={pending}
+          />
+          <div className="scan-acts">
+            <Button type="submit" disabled={pending || text.trim() === ""}>
+              {pending ? "Đang tìm…" : "Mở phiếu"}
             </Button>
-          )}
-        </div>
-      </form>
-      {cam && (
-        <Camera
-          onClose={() => {
-            setCam(false);
-          }}
-          onCode={(c) => {
-            setCam(false);
-            setText(c);
-            onCode(c);
-          }}
-        />
-      )}
+            {canScan() && (
+              <Button
+                onClick={() => {
+                  setCam((c) => !c);
+                }}
+              >
+                Quét mã
+              </Button>
+            )}
+          </div>
+        </form>
+        {cam && (
+          <Camera
+            onClose={() => {
+              setCam(false);
+            }}
+            onCode={(c) => {
+              setCam(false);
+              setText(c);
+              onCode(c);
+            }}
+          />
+        )}
+      </Stack>
     </section>
   );
 }

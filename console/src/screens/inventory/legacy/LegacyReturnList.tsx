@@ -96,11 +96,11 @@ export function LegacyReturnList(props: { focus: { day: string; id: string } | n
                     <span className="small muted">{`· ${shortTime(r.createdAt).slice(0, 5)} · ${r.createdBy.name}`}</span>
                   </span>
                   <span className="small">
-                    {`${name(r.warehouseId)} · ${fmtInt(c.sellable)} bán lại được`}
+                    {[name(r.warehouseId), `${fmtInt(c.sellable)} bán lại được`].filter((x) => x !== "").join(" · ")}
                     {c.damaged > 0 && (
                       <>
                         {", "}
-                        <span className="err-text">{`${fmtInt(c.damaged)} hỏng`}</span>
+                        <span className="bold">{`${fmtInt(c.damaged)} hỏng`}</span>
                       </>
                     )}
                   </span>

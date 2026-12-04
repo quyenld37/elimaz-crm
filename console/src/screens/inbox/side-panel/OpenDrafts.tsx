@@ -1,5 +1,5 @@
 // Đơn nháp đang mở của khách (Task 176; mockup khung-ben-phai.html trạng thái B "don-nhap-live"; HV25): đơn nháp của cả
-// nhóm khách (thẻ hội thoại, openDrafts), hạn giữ hàng; "Hoàn tất" mở khung lên đơn với đơn nháp đó (cần order.update và
+// nhóm khách (thẻ hội thoại, openDrafts), hạn giữ hàng; "Tiếp tục" mở khung lên đơn với đơn nháp đó (cần order.update và
 // order.confirm như máy chủ kiểm).
 import type { ChatOrderRef } from "../../../api";
 import { shortTime } from "../../../app/time";
@@ -18,31 +18,29 @@ export function OpenDrafts({ drafts, canComplete, onComplete }: OpenDraftsProps)
     <div className="sec">
       <h3>Đơn nháp đang mở</h3>
       {drafts.map((d) => (
-        <div key={d.id} className="box box-info small">
-          <b>{`${d.code} · tạo ${shortTime(d.createdAt)}`}</b>
-          <br />
-          <span className="money">{formatMoney(d.grandTotal)}</span>
-          {d.draftExpiresAt !== undefined && (
-            <>
-              <br />
-              {`Giữ hàng tới ${shortTime(d.draftExpiresAt)}`}
-            </>
-          )}
-          {canComplete && (
-            <div className="row" style={{ marginTop: 8 }}>
+        <div key={d.id} className="box box-info small draft-box">
+          <div className="draft-r1">
+            <b className="ellip" title={`tạo ${shortTime(d.createdAt)}`}>
+              {d.code}
+            </b>
+            {canComplete && (
               <Button
+                size="sm"
                 aria-label={`Hoàn tất ${d.code}`}
                 onClick={() => {
                   onComplete(d);
                 }}
               >
-                Hoàn tất
+                Tiếp tục
               </Button>
-            </div>
-          )}
+            )}
+          </div>
+          <span>
+            <span className="money">{formatMoney(d.grandTotal)}</span>
+            {d.draftExpiresAt !== undefined && ` · giữ hàng tới ${shortTime(d.draftExpiresAt)}`}
+          </span>
         </div>
       ))}
-      <p className="xs muted">Hoàn tất mở đơn nháp ở khung lên đơn bên dưới để điền địa chỉ rồi xác nhận.</p>
     </div>
   );
 }

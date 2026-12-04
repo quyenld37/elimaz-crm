@@ -106,7 +106,7 @@ export function CustomerTimeline({ customer, composer }: { customer: Customer; c
   const items = all.filter((i) => body(i, customer, pages) !== null);
   const n = customer.memberIds.length;
   return (
-    <div className="card">
+    <div className="card k-card">
       <div className="row-between">
         <h2>Dòng thời gian</h2>
         {n > 1 && <span className="small muted">{`Của cả ${String(n)} hồ sơ`}</span>}
@@ -114,7 +114,7 @@ export function CustomerTimeline({ customer, composer }: { customer: Customer; c
       {composer}
       {tl.isError && <Notice tone="err">{errorMessage(tl.error)}</Notice>}
       {tl.isSuccess && items.length === 0 && (
-        <div className="empty" style={{ marginTop: 12 }}>
+        <div className="empty">
           <p className="muted">Chưa có hoạt động.</p>
         </div>
       )}
@@ -131,11 +131,7 @@ export function CustomerTimeline({ customer, composer }: { customer: Customer; c
                     · <span className="who">{i.actor.name}</span>
                   </>
                 )}
-                {i.kind === "note" && i.note !== undefined && (
-                  <div className="note-box" style={{ marginTop: 4 }}>
-                    {i.note}
-                  </div>
-                )}
+                {i.kind === "note" && i.note !== undefined && <div className="note-box k-note">{i.note}</div>}
               </div>
             </li>
           ))}
@@ -177,7 +173,7 @@ export function NotesPanel({ customerId }: { customerId: string }) {
     reloadCustomers(qc);
   };
   return (
-    <div className="note-add">
+    <div className="note-add stack-sm">
       <TextField
         label="Ghi chú"
         multiline
@@ -187,7 +183,7 @@ export function NotesPanel({ customerId }: { customerId: string }) {
         onChange={setText}
       />
       {add.message !== null && <Notice tone="err">{add.message}</Notice>}
-      <div className="row" style={{ justifyContent: "flex-end", marginTop: 8 }}>
+      <div className="row k-end">
         <Button
           loading={add.pending}
           loadingLabel="Đang lưu…"

@@ -13,6 +13,7 @@ import {
   downAlertAt,
   hoursText,
   processRows,
+  tileCols,
 } from "./healthRules";
 
 const health = (extra: Partial<PlatformHealth> = {}): PlatformHealth => ({
@@ -160,5 +161,11 @@ describe("groupAlerts (H7)", () => {
       { key: "a", times: 2, severity: "urgent", lastAt: "2026-12-01T03:00:00Z" },
     ]);
     expect(groupAlerts([])).toEqual([]);
+  });
+});
+
+describe("tileCols", () => {
+  it("tới 5 ô một hàng; nhiều hơn thì chia hết hoặc hàng cuối đầy nhất", () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(tileCols)).toEqual([1, 2, 3, 4, 5, 3, 4, 4, 3, 4]);
   });
 });

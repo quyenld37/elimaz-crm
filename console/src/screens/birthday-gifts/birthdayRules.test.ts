@@ -50,11 +50,11 @@ describe("Ngày", () => {
 
 describe("Tám trạng thái", () => {
   it("chữ và màu như mockup; Đến hạn khi quà tắt ghi rõ", () => {
-    expect(stateChip("manual", true)).toEqual({ label: "Cần nhắn", className: "chip chip-err" });
-    expect(stateChip("due", true)).toEqual({ label: "Đến hạn, chờ tạo mã", className: "chip chip-err" });
-    expect(stateChip("due", false)).toEqual({ label: "Đến hạn · quà đang tắt", className: "chip" });
+    expect(stateChip("manual", true)).toEqual({ label: "Cần nhắn", tone: "danger" });
+    expect(stateChip("due", true)).toEqual({ label: "Đến hạn, chờ tạo mã", tone: "attention" });
+    expect(stateChip("due", false)).toEqual({ label: "Đến hạn · quà đang tắt", tone: "off" });
     expect(stateChip("stopped", true).label).toBe("Đã hủy nhận");
-    expect(stateChip("used", true).className).toBe("chip chip-ok");
+    expect(stateChip("used", true).tone).toBe("success");
   });
 });
 
@@ -67,7 +67,7 @@ describe("Mã trong đợt", () => {
     expect(codeState(c, now).label).toBe("Chưa tặng");
     expect(codeState({ ...c, validTo: "2026-11-09T17:00:00Z" }, now)).toEqual({
       label: "Hết hạn, chưa dùng",
-      className: "chip",
+      tone: "off",
       muted: true,
     });
   });

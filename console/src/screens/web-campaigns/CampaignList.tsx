@@ -12,9 +12,11 @@ import {
   ActionMenu,
   Button,
   DataTable,
+  FilterBar,
+  Notice,
   PageHeader,
   Progress,
-  SearchField,
+  Stack,
   StatusChip,
   Tabs,
   toast,
@@ -85,10 +87,11 @@ function columns(now: number, menuOf: (c: WebCampaign) => ActionMenuItem[]): Dat
     {
       key: "name",
       header: "Chiến dịch",
+      phone: "title",
       cell: (c) => (
         <div className="nm">
           <Link to={`/khuyen-mai/chien-dich/${c.id}`} className="nm-link">
-            <b className="clamp2" title={c.name}>
+            <b className="ellip" title={c.name}>
               {c.name}
             </b>
           </Link>
@@ -96,10 +99,11 @@ function columns(now: number, menuOf: (c: WebCampaign) => ActionMenuItem[]): Dat
         </div>
       ),
     },
-    { key: "percent", header: "Giảm", align: "right", cell: (c) => <b>{`${String(c.percent)}%`}</b> },
+    { key: "percent", header: "Giảm", kind: "number", phone: "value", cell: (c) => <b>{`${String(c.percent)}%`}</b> },
     {
       key: "period",
       header: "Thời gian (giờ VN)",
+      phone: "meta",
       cell: (c) => {
         const t = timeProgress(c, now);
         return (
@@ -110,10 +114,11 @@ function columns(now: number, menuOf: (c: WebCampaign) => ActionMenuItem[]): Dat
         );
       },
     },
-    { key: "left", header: "Còn", cell: (c) => <span className="small">{remainingText(c, now)}</span> },
+    { key: "left", header: "Còn", phone: "hide", cell: (c) => <span className="small">{remainingText(c, now)}</span> },
     {
       key: "status",
       header: "Trạng thái",
+      phone: "badge",
       cell: (c) => {
         const chip = statusChip(c.status);
         return <StatusChip tone={chip.tone}>{chip.label}</StatusChip>;
@@ -197,82 +202,85 @@ export function CampaignList() {
 
   return (
     <div className="wc">
-      <PageHeader
-        title="Chiến dịch giảm giá"
-        crumbs={[{ label: "Khuyến mãi" }, { label: "Chiến dịch giảm giá" }]}
-        actions={create}
-      />
-      <p className="sub small muted">
-        Giảm % trên website · giờ nhập theo giờ Việt Nam · nhiều chiến dịch cùng một món thì lấy giá thấp nhất
-      </p>
-      {perms.loaded && !canManage && <p className="reason">{TEXT_READ_ONLY}</p>}
+      <Stack gap="lg">
+        <PageHeader
+          title="Chiến dịch giảm giá"
+          crumbs={[{ label: "Khuyến mãi" }, { label: "Chiến dịch giảm giá" }]}
+          actions={create}
+          meta="Giảm % trên website · giờ nhập theo giờ Việt Nam · nhiều chiến dịch cùng một món thì lấy giá thấp nhất"
+        />
+        {perms.loaded && !canManage && <Notice tone="info">{TEXT_READ_ONLY}</Notice>}
 
-      <Tabs
-        label="Trạng thái chiến dịch"
-        tabs={tabs}
-        value={status}
-        onChange={(k) => {
-          setStatus(asStatus(k));
-        }}
-      />
-      <div className="toolbar">
-        <SearchField
-          key={filterKey}
-          label="Tìm chiến dịch"
-          placeholder="Tìm chiến dịch theo tên"
-          onSearch={(v) => {
-            setQ(v.trim());
-          }}
-        />
-      </div>
-      {/* W1: bấm chỗ nào trên dòng cũng mở trang sửa (DataTable chưa có onRowClick: bắt ở bảng, bỏ qua nút, liên kết, menu). */}
-      <div
-        onClick={(e) => {
-          const target = e.target instanceof Element ? e.target : null;
-          if (target === null || target.closest("a,button,input,select,[role='menu'],[role='menuitem']")) return;
-          const tr = target.closest("tbody tr");
-          const idx = tr === null ? -1 : Array.from(tr.parentElement?.children ?? []).indexOf(tr);
-          const c = rows[idx];
-          if (c !== undefined) void navigate(`/khuyen-mai/chien-dich/${c.id}`);
-        }}
-      >
-        <DataTable
-          caption="Chiến dịch giảm giá"
-          columns={cols}
-          rows={list.data === undefined ? undefined : rows}
-          rowKey={(c) => c.id}
-          loading={list.isPending}
-          loadingLabel="Đang tải chiến dịch"
-          error={list.isError && list.data === undefined ? list.error : undefined}
-          onRetry={() => void list.refetch()}
-          empty={{
-            title: "Chưa có chiến dịch",
-            text: "Tạo chiến dịch để giảm giá theo phần trăm trên website.",
-            action: canManage ? { label: "+ Tạo chiến dịch", to: "/khuyen-mai/chien-dich/moi" } : undefined,
-          }}
-          filtered={filtered}
-          filteredText={status === "" ? "Không có chiến dịch nào khớp" : "Không có chiến dịch nào ở nhãn này"}
-          onClearFilters={
-            q === ""
-              ? undefined
-              : () => {
-                  setQ("");
-                  setFilterKey((k) => k + 1);
-                }
-          }
-          more={{
-            shown: rows.length,
-            hasMore: list.hasNextPage,
-            noun: "chiến dịch",
-            loading: list.isFetchingNextPage,
-            onMore: () => {
-              void list.fetchNextPage().then((r) => {
-                if (r.isError) toast(errorMessage(r.error), { tone: "err" });
-              });
-            },
-          }}
-        />
-      </div>
+        <Stack gap="md">
+          <Tabs
+            label="Trạng thái chiến dịch"
+            tabs={tabs}
+            value={status}
+            onChange={(k) => {
+              setStatus(asStatus(k));
+            }}
+          />
+          <FilterBar
+            key={filterKey}
+            search={{
+              label: "Tìm chiến dịch",
+              placeholder: "Tìm chiến dịch theo tên",
+              onSearch: (v) => {
+                setQ(v.trim());
+              },
+            }}
+          />
+          {/* W1: bấm chỗ nào trên dòng cũng mở trang sửa (DataTable chưa có onRowClick: bắt ở bảng, bỏ qua nút, liên kết, menu). */}
+          <div
+            className="wc-list"
+            onClick={(e) => {
+              const target = e.target instanceof Element ? e.target : null;
+              if (target === null || target.closest("a,button,input,select,[role='menu'],[role='menuitem']")) return;
+              const tr = target.closest("tbody tr");
+              const idx = tr === null ? -1 : Array.from(tr.parentElement?.children ?? []).indexOf(tr);
+              const c = rows[idx];
+              if (c !== undefined) void navigate(`/khuyen-mai/chien-dich/${c.id}`);
+            }}
+          >
+            <DataTable
+              caption="Chiến dịch giảm giá"
+              columns={cols}
+              rows={list.data === undefined ? undefined : rows}
+              rowKey={(c) => c.id}
+              loading={list.isPending}
+              loadingLabel="Đang tải chiến dịch"
+              error={list.isError && list.data === undefined ? list.error : undefined}
+              onRetry={() => void list.refetch()}
+              empty={{
+                title: "Chưa có chiến dịch",
+                text: "Tạo chiến dịch để giảm giá theo phần trăm trên website.",
+                action: canManage ? { label: "+ Tạo chiến dịch", to: "/khuyen-mai/chien-dich/moi" } : undefined,
+              }}
+              filtered={filtered}
+              filteredText={status === "" ? "Không có chiến dịch nào khớp" : "Không có chiến dịch nào ở nhãn này"}
+              onClearFilters={
+                q === ""
+                  ? undefined
+                  : () => {
+                      setQ("");
+                      setFilterKey((k) => k + 1);
+                    }
+              }
+              more={{
+                shown: rows.length,
+                hasMore: list.hasNextPage,
+                noun: "chiến dịch",
+                loading: list.isFetchingNextPage,
+                onMore: () => {
+                  void list.fetchNextPage().then((r) => {
+                    if (r.isError) toast(errorMessage(r.error), { tone: "err" });
+                  });
+                },
+              }}
+            />
+          </div>
+        </Stack>
+      </Stack>
 
       {open !== null && openCampaign !== null && open.kind !== "delete" && (
         <StateDialog

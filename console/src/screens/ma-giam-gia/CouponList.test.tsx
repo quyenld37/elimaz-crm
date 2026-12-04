@@ -4,6 +4,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DialogHost, ToastHost, clearToasts } from "../../ui";
+import { typeDateTime } from "../../ui/dateTestkit";
 import { BATCH, batch, coupon, grantsOf, installFake, renderAt, stubDialog, type Fake } from "./couponTestkit";
 
 let fake: Fake;
@@ -229,8 +230,8 @@ function fillTerms(dlg: HTMLElement) {
   type(field(dlg, "Giảm (%)"), "10");
   type(field(dlg, "Giảm tối đa (đồng)"), "200.000");
   type(field(dlg, "Đơn tối thiểu (đồng)"), "300.000");
-  type(field(dlg, "Từ"), "2027-01-20T00:00");
-  type(field(dlg, "Đến"), "2027-02-10T23:59");
+  typeDateTime(field(dlg, "Từ"), "2027-01-20T00:00");
+  typeDateTime(field(dlg, "Đến"), "2027-02-10T23:59");
 }
 
 describe("Tạo mã", () => {
@@ -240,7 +241,7 @@ describe("Tạo mã", () => {
       ["Giảm (%)", "Ví dụ: 10"],
       ["Giảm tối đa (đồng)", "Ví dụ: 100.000"],
       ["Đơn tối thiểu (đồng)", "Ví dụ: 300.000"],
-      ["Tổng lượt (để trống: không giới hạn)", "Ví dụ: 100"],
+      ["Tổng lượt", "Ví dụ: 100"],
       ["Lượt mỗi khách", "Ví dụ: 1"],
     ] as const) {
       expect(field(dlg, label).getAttribute("placeholder")).toBe(ph);
@@ -252,7 +253,7 @@ describe("Tạo mã", () => {
     type(field(dlg, "Mã"), "TET2027");
     type(field(dlg, "Tên (cho nhân viên)"), "Tết 2027 khách cũ");
     fillTerms(dlg);
-    type(field(dlg, "Tổng lượt (để trống: không giới hạn)"), "300");
+    type(field(dlg, "Tổng lượt"), "300");
     type(field(dlg, "Lượt mỗi khách"), "1");
     fireEvent.click(within(dlg).getByRole("checkbox", { name: "Nhập tay" }));
     fireEvent.click(within(dlg).getByRole("checkbox", { name: "Facebook" }));
@@ -285,8 +286,8 @@ describe("Tạo mã", () => {
     type(field(dlg, "Tên (cho nhân viên)"), "Giảm thẳng");
     fireEvent.click(within(dlg).getByRole("radio", { name: "Số tiền" }));
     type(field(dlg, "Giảm (đồng)"), "50.000");
-    type(field(dlg, "Từ"), "2027-01-20T00:00");
-    type(field(dlg, "Đến"), "2027-02-10T23:59");
+    typeDateTime(field(dlg, "Từ"), "2027-01-20T00:00");
+    typeDateTime(field(dlg, "Đến"), "2027-02-10T23:59");
     fireEvent.click(within(dlg).getByRole("button", { name: "Tạo mã" }));
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);

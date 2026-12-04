@@ -5,7 +5,7 @@
 }
 .service-keys .perms {
   display: flex;
-  gap: 4px;
+  gap: var(--space-xs);
   flex-wrap: wrap;
   justify-content: flex-end;
 }
@@ -14,17 +14,11 @@
     justify-content: flex-start;
   }
 }
-.service-keys .sk-note {
-  margin-top: 8px;
-}
 .service-keys .code,
 .sk-dlg .code {
   font-family: ui-monospace, Menlo, monospace;
   font-size: 13px;
   overflow-wrap: anywhere;
-}
-.service-keys .box {
-  margin-bottom: var(--space-md);
 }
 .sk-dlg {
   display: contents;
@@ -62,7 +56,7 @@
 }
 .sk-dlg .copy {
   display: flex;
-  gap: 8px;
+  gap: var(--space-sm);
   align-items: stretch;
 }
 .sk-dlg .copy .input {
@@ -73,4 +67,15 @@
 }
 .sk-dlg .ok-text {
   color: var(--success);
+}
+
+/* Thẻ điện thoại (ux-0312 don.html 390): chip trạng thái cạnh tên ở dòng đầu, giá trị cạnh dòng phụ, dù các cột đó
+   đứng sau trong bảng laptop. */
+@media (max-width: 759px) {
+  .service-keys .ui-dt-cards tbody tr {
+    grid-auto-flow: row dense;
+  }
+  .service-keys .ui-dt-cards td[data-ph="badge"] {
+    order: -1;
+  }
 }

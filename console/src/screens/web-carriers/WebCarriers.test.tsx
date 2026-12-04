@@ -172,7 +172,7 @@ describe("trạng thái A: danh sách, thứ tự, số vận đơn, chọn sẵ
     open();
     const c = await card();
     expect(screen.getByRole("heading", { level: 1, name: "Hãng trên web" })).toBeTruthy();
-    expect(screen.getByText("Website / Hãng trên web")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Đường dẫn" }).textContent).toBe("WebsiteHãng trên web");
     expect(screen.getByRole("link", { name: "Kết nối vận chuyển ›" }).getAttribute("href")).toBe("/settings/carriers");
     await listed(c);
     expect(within(c).getByRole("heading", { name: "Hãng khách thấy" })).toBeTruthy();

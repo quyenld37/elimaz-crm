@@ -3,12 +3,12 @@
 // máy chủ vẫn là nơi quyết (grant_exceeds_actor, owner_role_locked, role_in_use…).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { archiveRole, createRole, listStaff, updateRole, type Grant, type PermissionInfo, type Role } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
-import { ActionBar, Button, Dialog, StatusChip } from "../../ui";
+import { ActionBar, Button, Dialog, Notice, NotFoundState, PageHeader, Stack, StatusChip } from "../../ui";
 import { RefusalBox, STAFF_KEY } from "../staff/staffData";
 import { PermPicker } from "./PermPicker";
 import { ROLES_KEY, useRoleData } from "./roleData";
@@ -23,13 +23,11 @@ export const TEXT_OWNER_INFO =
   "Vai trò Chủ luôn có mọi quyền, kể cả quyền mới thêm sau này. Không sửa, không lưu trữ được.";
 export const TEXT_ARCHIVED_INFO = "Vai trò đã lưu trữ: không gán được cho ai, không sửa được.";
 
-function Crumb({ label }: { label: string }) {
-  return (
-    <p className="crumb">
-      <Link to="/vai-tro">Vai trò</Link> / {label}
-    </p>
-  );
-}
+const crumbs = (label: string) => [
+  { label: "Cài đặt", to: "/settings" },
+  { label: "Vai trò", to: "/vai-tro" },
+  { label },
+];
 
 export function RoleEdit() {
   const { id = "" } = useParams();
@@ -44,10 +42,10 @@ export function RoleEdit() {
   const role = roles.data.find((r) => r.id === id);
   if (role === undefined) {
     return (
-      <div className="stack">
-        <Crumb label="Không tìm thấy" />
-        <p>Không tìm thấy vai trò này.</p>
-      </div>
+      <Stack gap="lg">
+        <PageHeader title="Vai trò" crumbs={crumbs("Không tìm thấy")} />
+        <NotFoundState title="Không tìm thấy vai trò này." back={{ label: "Về Vai trò", to: "/vai-tro" }} />
+      </Stack>
     );
   }
   if (isReadOnly(role)) return <RoleView role={role} catalog={permissions.data} />;
@@ -67,19 +65,13 @@ function RoleView({ role, catalog }: { role: Role; catalog: readonly PermissionI
   const owner = role.key === OWNER_KEY;
   const has = new Set(role.permissions);
   return (
-    <div className="stack">
-      <Crumb label={role.name} />
-      <div className="card">
-        <div className="row-between">
-          <h2 className="wrap-any">{role.name}</h2>
-          <StatusChip tone="off">Chỉ xem</StatusChip>
-        </div>
-        <div className="box box-info">{owner ? TEXT_OWNER_INFO : TEXT_ARCHIVED_INFO}</div>
-        <div style={{ marginTop: 16 }}>
-          <PermPicker catalog={catalog} selected={has} actor={[]} editable={false} />
-        </div>
-      </div>
-    </div>
+    <Stack gap="lg">
+      <PageHeader title={role.name} crumbs={crumbs(role.name)} status={<StatusChip tone="off">Chỉ xem</StatusChip>} />
+      <Notice tone="info">{owner ? TEXT_OWNER_INFO : TEXT_ARCHIVED_INFO}</Notice>
+      <section className="card" aria-label="Quyền của vai trò">
+        <PermPicker catalog={catalog} selected={has} actor={[]} editable={false} />
+      </section>
+    </Stack>
   );
 }
 
@@ -184,54 +176,48 @@ function RoleEditor({ role, catalog, actor, reload }: EditorProps) {
       : staff.data.filter((m) => m.status === "active" && m.grants.some((g) => g.roleKey === base.key));
   const writeError = save.error ?? archive.error;
   return (
-    <div className="stack">
-      <Crumb label={base === null ? "Tạo vai trò" : base.name} />
-      <div className="card">
-        <div className="row-between">
-          <h2>{title}</h2>
-          {base !== null && (
-            <span className="small muted">
-              {roleKind(base)} · {base.holderCount} người đang giữ
-            </span>
-          )}
-        </div>
-        <div className="field">
-          <label htmlFor={nameId}>Tên vai trò *</label>
-          <input
-            id={nameId}
-            className="input"
-            required
-            maxLength={100}
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-            }}
-          />
-        </div>
-        <div className="row-between" style={{ marginTop: 16 }}>
-          <b>Quyền ({toSubmit(selected, catalog).length} đã chọn)</b>
-          <span className="small muted">Thêm hay gỡ một quyền thì bạn phải có quyền đó trên toàn shop.</span>
-        </div>
-        <div style={{ marginTop: 8 }}>
-          <PermPicker catalog={catalog} selected={selected} actor={actor} editable onChange={setSelected} />
-        </div>
+    <Stack gap="lg">
+      <PageHeader
+        title={title}
+        crumbs={crumbs(base === null ? "Tạo vai trò" : base.name)}
+        meta={base === null ? undefined : `${roleKind(base)} · ${String(base.holderCount)} người đang giữ`}
+      />
+      <section className="card" aria-label={title}>
+        <Stack gap="md">
+          <div className="field">
+            <label htmlFor={nameId}>Tên vai trò *</label>
+            <input
+              id={nameId}
+              className="input"
+              required
+              maxLength={100}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+              }}
+            />
+          </div>
+          <Stack gap="sm">
+            <div className="row-between">
+              <b>Quyền ({toSubmit(selected, catalog).length} đã chọn)</b>
+              <span className="small muted">Thêm hay gỡ một quyền thì bạn phải có quyền đó trên toàn shop.</span>
+            </div>
+            <PermPicker catalog={catalog} selected={selected} actor={actor} editable onChange={setSelected} />
+          </Stack>
 
-        {writeError !== null && (
-          <div style={{ marginTop: 16 }}>
+          {writeError !== null && (
             <RefusalBox
               error={writeError}
               message={save.error !== null ? save.message : archive.message}
               conflictTitle={TEXT_ROLE_CONFLICT}
               onReload={reload === undefined ? undefined : () => void doReload()}
             />
-          </div>
-        )}
-        {writeError === null && blocked.length > 0 && (
-          <p className="small err-text" style={{ marginTop: 16 }}>
-            Bạn không thể cấp quyền mà chính bạn không có: {blocked.map((p) => p.label).join(", ")}.
-          </p>
-        )}
-        <div style={{ marginTop: 16 }}>
+          )}
+          {writeError === null && blocked.length > 0 && (
+            <p className="small err-text">
+              Bạn không thể cấp quyền mà chính bạn không có: {blocked.map((p) => p.label).join(", ")}.
+            </p>
+          )}
           <ActionBar>
             {base !== null && (
               <Button
@@ -247,8 +233,8 @@ function RoleEditor({ role, catalog, actor, reload }: EditorProps) {
               Lưu
             </Button>
           </ActionBar>
-        </div>
-      </div>
+        </Stack>
+      </section>
       <Dialog
         open={blockedArchive && base !== null}
         title="Không lưu trữ được vai trò này"
@@ -303,6 +289,6 @@ function RoleEditor({ role, catalog, actor, reload }: EditorProps) {
       >
         <p>Vai trò không còn trong danh sách gán ở màn Nhân viên. Không ai đang giữ vai trò này.</p>
       </Dialog>
-    </div>
+    </Stack>
   );
 }

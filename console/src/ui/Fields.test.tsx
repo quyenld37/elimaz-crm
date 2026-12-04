@@ -296,3 +296,22 @@ describe("Select", () => {
     expect(screen.getByRole("combobox", { name: "Kho" }).tagName).toBe("INPUT");
   });
 });
+
+describe("hideLabel (ux-0312, ô trên thanh lọc)", () => {
+  it("nhãn ẩn khỏi màn nhưng ô vẫn có tên đọc được", () => {
+    render(
+      <Select
+        label="Kỳ"
+        hideLabel
+        value="7"
+        onChange={() => undefined}
+        options={[
+          { value: "7", label: "7 ngày qua" },
+          { value: "30", label: "30 ngày qua" },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("combobox", { name: "Kỳ" })).toBeTruthy();
+    expect(screen.getByText("Kỳ").className).toContain("sr-only");
+  });
+});

@@ -25,7 +25,6 @@ import { formatMoney } from "../products/productRules";
 import {
   ActionMenu,
   type ActionMenuItem,
-  Avatar,
   Button,
   FormDialog,
   StatTile,
@@ -37,12 +36,14 @@ import {
   DateField,
   PageHeader,
   Select,
+  Stack,
   TextField,
   NotFoundState,
   ErrorState,
   StatusChip,
   confirmDelete,
   toast,
+  type NoticeAction,
 } from "../../ui";
 import { CUSTOMER_TOPIC, customerKey, headers, reloadCustomers, useCustomer, usePerms } from "./customerData";
 import { isReturnsRisk, percentText } from "./customerRules";
@@ -50,6 +51,7 @@ import { NameField } from "./CreateCustomerDialog";
 import { CustomerTimeline, NotesPanel } from "./NotesPanel";
 import { TagsEditor } from "./TagsEditor";
 import { CustomerFeedback } from "../feedback/CustomerFeedback";
+import { usePhone } from "../inventory/m7Parts";
 import "../don/don.css";
 import "./khach.css";
 
@@ -64,7 +66,7 @@ const KIND_TEXT: Readonly<Record<CustomerIdentity["kind"], string>> = {
 };
 const SOURCE_TEXT: Readonly<Record<CustomerIdentity["source"], string>> = {
   order: "từ đơn",
-  chat: "từ chat (M4 quản)",
+  chat: "từ chat",
   staff: "nhân viên thêm",
   web: "từ website",
   import: "nhập Excel",
@@ -204,102 +206,104 @@ function Contacts({ c, canWrite }: { c: Customer; canWrite: boolean }) {
   return (
     <div className="card">
       <h2>Liên hệ</h2>
-      {c.identities.length === 0 && <p className="muted">Chưa có SĐT hay email.</p>}
-      <div className="idl">
-        {c.identities.map((i) => {
-          const shown = identityText(i);
-          const meta = [
-            KIND_TEXT[i.kind],
-            SOURCE_TEXT[i.source],
-            ...(i.customerId === c.rootId ? [] : ["hồ sơ đã gộp"]),
-          ].join(" · ");
-          return (
-            <div className="idr" key={i.id}>
-              <span className="grow">
-                <b className={i.kind === "phone" ? "num" : undefined}>{shown === "" ? KIND_TEXT[i.kind] : shown}</b>
-                <br />
-                <span className="xs muted">{meta}</span>
-              </span>
-              {canWrite && REMOVABLE.has(i.kind) && (
-                <Button
-                  variant="text"
-                  size="sm"
-                  aria-label={`Gỡ ${shown}`}
-                  disabled={remove.pending}
-                  onClick={() => {
-                    void doRemove(i, shown);
-                  }}
-                >
-                  Gỡ
-                </Button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      {canWrite && !adding && (
-        <div style={{ marginTop: 8 }}>
-          <Button
-            variant="text"
-            size="sm"
-            onClick={() => {
-              setAdding(true);
-            }}
-          >
-            + Thêm SĐT hoặc email
-          </Button>
+      <div className="stack-sm">
+        {c.identities.length === 0 && <p className="muted">Chưa có SĐT hay email.</p>}
+        <div className="idl">
+          {c.identities.map((i) => {
+            const shown = identityText(i);
+            const meta = [
+              KIND_TEXT[i.kind],
+              SOURCE_TEXT[i.source],
+              ...(i.customerId === c.rootId ? [] : ["hồ sơ đã gộp"]),
+            ].join(" · ");
+            return (
+              <div className="idr" key={i.id}>
+                <span className="grow">
+                  <b className={i.kind === "phone" ? "num" : undefined}>{shown === "" ? KIND_TEXT[i.kind] : shown}</b>
+                  <br />
+                  <span className="xs muted">{meta}</span>
+                </span>
+                {canWrite && REMOVABLE.has(i.kind) && (
+                  <Button
+                    variant="text"
+                    size="sm"
+                    aria-label={`Gỡ ${shown}`}
+                    disabled={remove.pending}
+                    onClick={() => {
+                      void doRemove(i, shown);
+                    }}
+                  >
+                    Gỡ
+                  </Button>
+                )}
+              </div>
+            );
+          })}
         </div>
-      )}
-      {adding && (
-        <div className="row" style={{ marginTop: 8 }}>
-          <div style={{ flex: "0 1 140px" }}>
-            <Select
-              label="Loại liên hệ"
-              value={kind}
-              options={ADD_KINDS.map((k) => ({ value: k, label: KIND_TEXT[k] }))}
-              onChange={(v) => {
-                if (isAddKind(v)) setKind(v);
+        {canWrite && !adding && (
+          <div>
+            <Button
+              variant="text"
+              size="sm"
+              onClick={() => {
+                setAdding(true);
               }}
-            />
+            >
+              + Thêm SĐT hoặc email
+            </Button>
           </div>
-          <div style={{ flex: "1 1 160px" }}>
-            <TextField label="Liên hệ mới" maxLength={MAX_IDENTITY} value={value} onChange={setValue} />
+        )}
+        {adding && (
+          <div className="k-frow">
+            <div className="k-f-sm">
+              <Select
+                label="Loại liên hệ"
+                value={kind}
+                options={ADD_KINDS.map((k) => ({ value: k, label: KIND_TEXT[k] }))}
+                onChange={(v) => {
+                  if (isAddKind(v)) setKind(v);
+                }}
+              />
+            </div>
+            <div className="k-f-grow">
+              <TextField label="Liên hệ mới" maxLength={MAX_IDENTITY} value={value} onChange={setValue} />
+            </div>
+            <Button
+              size="sm"
+              onClick={() => {
+                setAdding(false);
+                add.reset();
+              }}
+            >
+              Hủy
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              loading={add.pending}
+              disabled={value.trim() === ""}
+              onClick={() => {
+                void doAdd();
+              }}
+            >
+              Thêm
+            </Button>
           </div>
-          <Button
-            size="sm"
-            onClick={() => {
-              setAdding(false);
-              add.reset();
-            }}
-          >
-            Hủy
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            loading={add.pending}
-            disabled={value.trim() === ""}
-            onClick={() => {
-              void doAdd();
-            }}
-          >
-            Thêm
-          </Button>
-        </div>
-      )}
-      {message !== null && (
-        <p className="err-text" role="alert">
-          {message}
-          {typeof owner === "string" && (
-            <>
-              {" "}
-              <Link className="cell-a" to={`/khach/${owner}`}>
-                Mở hồ sơ khách đó
-              </Link>
-            </>
-          )}
-        </p>
-      )}
+        )}
+        {message !== null && (
+          <p className="err-text" role="alert">
+            {message}
+            {typeof owner === "string" && (
+              <>
+                {" "}
+                <Link className="cell-a" to={`/khach/${owner}`}>
+                  Mở hồ sơ khách đó
+                </Link>
+              </>
+            )}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -308,26 +312,27 @@ function Addresses({ c }: { c: Customer }) {
   return (
     <div className="card">
       <h2>Địa chỉ</h2>
-      {c.addresses.length === 0 && <p className="muted">Chưa có địa chỉ.</p>}
-      <div className="idl">
-        {c.addresses.map((a) => (
-          <div className="idr" key={a.id}>
-            <span className="grow">
-              <b>
-                {a.address.name} · <span className="num">{displayPhone(a.address.phone)}</span>
-              </b>{" "}
-              {a.isDefault && <StatusChip tone="off">Mặc định</StatusChip>}
-              <br />
-              <span className="small">
-                {[a.address.line, a.address.wardName, a.address.provinceName].filter(Boolean).join(", ")}
+      <div className="stack-sm">
+        {c.addresses.length === 0 && <p className="muted">Chưa có địa chỉ.</p>}
+        <div className="idl">
+          {c.addresses.map((a) => (
+            <div className="idr" key={a.id}>
+              <span className="grow">
+                <span className="k-addr-h">
+                  <b>
+                    {a.address.name} · <span className="num">{displayPhone(a.address.phone)}</span>
+                  </b>
+                  {a.isDefault && <StatusChip tone="off">Mặc định</StatusChip>}
+                </span>
+                <span className="small">
+                  {[a.address.line, a.address.wardName, a.address.provinceName].filter(Boolean).join(", ")}
+                </span>
               </span>
-            </span>
-          </div>
-        ))}
+            </div>
+          ))}
+        </div>
+        <p className="hint">Địa chỉ mới được lưu khi lên đơn cho khách.</p>
       </div>
-      <p className="hint" style={{ marginTop: 8 }}>
-        Địa chỉ mới được lưu khi lên đơn cho khách.
-      </p>
     </div>
   );
 }
@@ -342,67 +347,106 @@ function Members({ c }: { c: Customer }) {
   return (
     <div className="card">
       <h2>Hồ sơ đã gộp</h2>
-      <div className="idl">
-        {[c.rootId, ...c.memberIds.filter((m) => m !== c.rootId)].map((m) => (
-          <div className="idr" key={m}>
-            <span className="grow">
-              {m === c.rootId ? (
-                <>
-                  <b>{c.code}</b> · {c.fullName}
-                  <br />
-                  <span className="xs muted">Hồ sơ đại diện</span>
-                </>
-              ) : (
-                <>
-                  <b>Hồ sơ đã gộp</b>
-                  <br />
-                  <span className="xs muted">{phonesOf(m) === "" ? "Không có SĐT riêng" : `SĐT ${phonesOf(m)}`}</span>
-                </>
-              )}
-            </span>
-          </div>
-        ))}
-      </div>
-      <div style={{ marginTop: 8 }}>
-        <Button variant="text" size="sm" to={`/khach/${c.rootId}/gop#lan-gop`}>
-          Các lần gộp
-        </Button>
+      <div className="stack-sm">
+        <div className="idl">
+          {[c.rootId, ...c.memberIds.filter((m) => m !== c.rootId)].map((m) => (
+            <div className="idr" key={m}>
+              <span className="grow">
+                {m === c.rootId ? (
+                  <>
+                    <b>{c.code}</b> · {c.fullName}
+                    <br />
+                    <span className="xs muted">Hồ sơ đại diện</span>
+                  </>
+                ) : (
+                  <>
+                    <b>Hồ sơ đã gộp</b>
+                    <br />
+                    <span className="xs muted">{phonesOf(m) === "" ? "Không có SĐT riêng" : `SĐT ${phonesOf(m)}`}</span>
+                  </>
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
+        <div>
+          <Button variant="text" size="sm" to={`/khach/${c.rootId}/gop#lan-gop`}>
+            Các lần gộp
+          </Button>
+        </div>
       </div>
     </div>
   );
 }
 
-function Candidates({ c, canMerge }: { c: Customer; canMerge: boolean }) {
+interface DeletedNote {
+  title: string;
+  text: string;
+  action: NoticeAction | undefined;
+}
+
+interface CandidateItem {
+  rootId: string;
+  code: string;
+  fullName: string;
+  matchedPhones: readonly string[];
+}
+
+function CandidateList({ c, items, canMerge }: { c: Customer; items: readonly CandidateItem[]; canMerge: boolean }) {
+  return (
+    <ul className="k-cands">
+      {items.map((m) => (
+        <li key={m.rootId}>
+          <span className="grow">{`${m.code} · ${m.fullName} · SĐT trùng ${[...new Set(m.matchedPhones.map(displayPhone))].join(", ")}`}</span>
+          {canMerge && (
+            <Button size="sm" to={`/khach/${c.rootId}/gop?voi=${m.rootId}`}>
+              So sánh và gộp
+            </Button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Khung báo đầu hồ sơ: "nằm trong Đã xóa" và "có thể là cùng một khách" cùng là vàng nên gộp MỘT khung có danh sách
+ * (DESIGN.md mục Khung báo); nút "Khôi phục" ở khung. */
+function Candidates({ c, canMerge, deleted }: { c: Customer; canMerge: boolean; deleted: DeletedNote | null }) {
   const q = useQuery({
     queryKey: queryKey(CUSTOMER_TOPIC, "merge-candidates", c.rootId),
     queryFn: () => unwrap(listCustomerMergeCandidates({ path: { id: c.rootId } })),
   });
-  const items = q.data?.items ?? [];
+  // Gợi ý không bao giờ là chính khách đang xem.
+  const items = (q.data?.items ?? []).filter((m) => m.rootId !== c.rootId && m.code !== c.code);
+  const gone =
+    deleted === null ? null : (
+      <Notice tone="warn" title={deleted.title} {...(deleted.action === undefined ? {} : { action: deleted.action })}>
+        {deleted.text}
+      </Notice>
+    );
   if (q.isError) {
     return (
-      <div style={{ marginBottom: 16 }}>
+      <>
+        {gone}
         <Notice tone="err">{`Chưa đọc được gợi ý "có thể là cùng một khách". ${errorMessage(q.error)}`}</Notice>
-      </div>
+      </>
     );
   }
-  if (items.length === 0) return null;
+  if (items.length === 0) return gone;
+  const lead =
+    items.length === 1 ? "Có thể là cùng một khách:" : `Có thể là cùng một khách (${String(items.length)} hồ sơ):`;
+  if (deleted === null) {
+    return (
+      <Notice tone="warn" title={lead}>
+        <CandidateList c={c} items={items} canMerge={canMerge} />
+      </Notice>
+    );
+  }
   return (
-    <div className="stack-sm" style={{ marginBottom: 16 }}>
-      {items.map((m) => (
-        <div className="box box-soft" key={m.rootId}>
-          <b>Có thể là cùng một khách:</b>{" "}
-          <span>{`${m.code} · ${m.fullName} có SĐT ${m.matchedPhones.map(displayPhone).join(", ")}, trùng SĐT với khách này.`}</span>
-          {canMerge && (
-            <>
-              {" "}
-              <Button size="sm" to={`/khach/${c.rootId}/gop?voi=${m.rootId}`}>
-                So sánh và gộp
-              </Button>
-            </>
-          )}
-        </div>
-      ))}
-    </div>
+    <Notice tone="warn" title={deleted.title} {...(deleted.action === undefined ? {} : { action: deleted.action })}>
+      {deleted.text} <b>{lead}</b>
+      <CandidateList c={c} items={items} canMerge={canMerge} />
+    </Notice>
   );
 }
 
@@ -432,6 +476,7 @@ export function CustomerProfile() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
+  const phone = usePhone();
   const [pane, setPane] = useState("activity");
   const del = useWriteAction((key, b: { id: string; version: number }) =>
     unwrap(deleteCustomer({ path: { id: b.id }, headers: headers(key), body: { version: b.version } })),
@@ -539,99 +584,108 @@ export function CustomerProfile() {
     if ((await runWrite(restore, c)).ok) toast("Đã khôi phục khách");
   };
 
+  const lifecycle = (
+    <StatusChip tone={c.lifecycle === "customer" ? "success" : "off"}>
+      {c.lifecycle === "customer" ? "Đã mua" : "Tiềm năng"}
+    </StatusChip>
+  );
+  const edit = () => {
+    setEditing(true);
+  };
+  // H3 (chủ shop duyệt 03/12): trên điện thoại nút phụ "Sửa" vào menu "…" cùng Gộp, Xóa.
+  const phoneMore: ActionMenuItem[] = [...(canWrite ? [{ label: "Sửa", onSelect: edit }] : []), ...more];
+
   return (
     <div className="k-page">
-      <PageHeader
-        title={c.fullName}
-        crumbs={[{ label: "Khách hàng", to: "/khach" }, { label: c.code }]}
-        actions={
-          <div className="k-acts">
-            {canWrite && (
-              <Button
-                onClick={() => {
-                  setEditing(true);
-                }}
-              >
-                Sửa
-              </Button>
-            )}
-            {more.length > 0 && <ActionMenu label="Thêm thao tác" items={more} disabled={del.pending} />}
-            {perms.can("order.create") && !deleted && (
-              <Button variant="primary" to={`/don/moi?khach=${c.rootId}`}>
-                Lên đơn cho khách này
-              </Button>
-            )}
-          </div>
-        }
-      />
-      <div className="row" style={{ marginBottom: 16 }}>
-        <Avatar name={c.fullName} />
-        <StatusChip tone={c.lifecycle === "customer" ? "success" : "off"}>
-          {c.lifecycle === "customer" ? "Đã mua" : "Tiềm năng"}
-        </StatusChip>
-        <p className="sub">{sub.join(" · ")}</p>
-      </div>
-
-      {c.deletedAt !== undefined && (
-        <div style={{ marginBottom: 16 }}>
-          <Notice
-            tone="warn"
-            title={`Khách này nằm trong Đã xóa từ ${dateText(c.deletedAt)}.`}
-            action={
-              mayWrite && !restore.pending
-                ? {
-                    label: "Khôi phục",
-                    onClick: () => {
-                      void doRestore();
-                    },
-                  }
-                : undefined
-            }
-          >
-            {`Khôi phục được tới khoảng ${restoreByText(c.deletedAt)}, sau đó xóa hẳn. Hồ sơ chỉ xem, chưa sửa được.`}
-          </Notice>
-        </div>
-      )}
-
-      <Candidates c={c} canMerge={perms.can("customer.merge") && !deleted} />
-
-      <StatTiles label="Số liệu của khách">
-        <StatTile label="Đơn (trừ nháp, đã hủy)" value={s.orderCount} />
-        <StatTile
-          label="Thành công / hoàn"
-          value={`${String(s.deliveredCount)} / ${String(s.returnedCount)}`}
-          sub={`hoàn ${percentText(s.returnRateBp)}`}
-          alert={isReturnsRisk(s.returnRateBp)}
+      <Stack gap="lg">
+        <PageHeader
+          title={c.fullName}
+          crumbs={[{ label: "Khách hàng", to: "/khach" }, { label: c.code }]}
+          status={lifecycle}
+          meta={sub.join(" · ")}
+          actions={
+            <div className="k-acts">
+              {phone ? (
+                phoneMore.length > 0 && <ActionMenu label="Thêm thao tác" items={phoneMore} disabled={del.pending} />
+              ) : (
+                <>
+                  {canWrite && <Button onClick={edit}>Sửa</Button>}
+                  {more.length > 0 && <ActionMenu label="Thêm thao tác" items={more} disabled={del.pending} />}
+                </>
+              )}
+              {perms.can("order.create") && !deleted && (
+                <Button variant="primary" to={`/don/moi?khach=${c.rootId}`}>
+                  Lên đơn cho khách này
+                </Button>
+              )}
+            </div>
+          }
         />
-        <StatTile label="Đã chi (thành công trừ trả hàng)" value={formatMoney(s.totalSpent)} />
-        <StatTile label="Mua gần nhất" value={s.lastOrderAt === undefined ? "—" : shortDate(s.lastOrderAt)} />
-      </StatTiles>
 
-      <div className="k-mtabs">
-        <Tabs label="Phần hồ sơ" tabs={paneTabs} value={pane} onChange={setPane} />
-      </div>
-      <div className="cols">
-        <div className={paneClass("activity")}>
-          <CustomerTimeline customer={c} composer={canWrite ? <NotesPanel customerId={c.rootId} /> : undefined} />
+        <div className="k-notices">
+          <Candidates
+            c={c}
+            canMerge={perms.can("customer.merge") && !deleted}
+            deleted={
+              c.deletedAt === undefined
+                ? null
+                : {
+                    title: `Khách này nằm trong Đã xóa từ ${dateText(c.deletedAt)}.`,
+                    text: `Khôi phục được tới khoảng ${restoreByText(c.deletedAt)}, sau đó xóa hẳn. Hồ sơ chỉ xem, chưa sửa được.`,
+                    action:
+                      mayWrite && !restore.pending
+                        ? {
+                            label: "Khôi phục",
+                            onClick: () => {
+                              void doRestore();
+                            },
+                          }
+                        : undefined,
+                  }
+            }
+          />
         </div>
-        <div className="stack">
-          <div className={paneClass("tags")}>
-            <TagsEditor customer={c} canWrite={canWrite} />
+
+        <StatTiles label="Số liệu của khách">
+          <StatTile label="Đơn (trừ nháp, đã hủy)" value={s.orderCount} />
+          <StatTile
+            label="Thành công / hoàn"
+            value={`${String(s.deliveredCount)} / ${String(s.returnedCount)}`}
+            sub={`hoàn ${percentText(s.returnRateBp)}`}
+            alert={isReturnsRisk(s.returnRateBp)}
+          />
+          <StatTile label="Đã chi (thành công trừ trả hàng)" value={formatMoney(s.totalSpent).replace(" ", "\u00a0")} />
+          <StatTile label="Mua gần nhất" value={s.lastOrderAt === undefined ? "—" : shortDate(s.lastOrderAt)} />
+        </StatTiles>
+
+        <div className="k-body">
+          <div className="k-mtabs">
+            <Tabs label="Phần hồ sơ" tabs={paneTabs} value={pane} onChange={setPane} />
           </div>
-          <div className={paneClass("contact")}>
-            <div className="stack">
-              <Contacts c={c} canWrite={canWrite} />
-              <Addresses c={c} />
-              <Members c={c} />
+          <div className="cols k-cols">
+            <div className={paneClass("activity")}>
+              <CustomerTimeline customer={c} composer={canWrite ? <NotesPanel customerId={c.rootId} /> : undefined} />
+            </div>
+            <div className="stack k-side">
+              <div className={paneClass("tags")}>
+                <TagsEditor customer={c} canWrite={canWrite} />
+              </div>
+              <div className={paneClass("contact")}>
+                <div className="stack k-side">
+                  <Contacts c={c} canWrite={canWrite} />
+                  <Addresses c={c} />
+                  <Members c={c} />
+                </div>
+              </div>
+              {showFeedback && (
+                <div className={paneClass("feedback")}>
+                  <CustomerFeedback customerId={c.rootId} />
+                </div>
+              )}
             </div>
           </div>
-          {showFeedback && (
-            <div className={paneClass("feedback")}>
-              <CustomerFeedback customerId={c.rootId} />
-            </div>
-          )}
         </div>
-      </div>
+      </Stack>
       {editing && (
         <EditDialog
           c={c}

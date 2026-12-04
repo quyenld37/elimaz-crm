@@ -6,6 +6,7 @@
 // (máy chủ lọc theo phạm vi; API vẫn kiểm từng yêu cầu).
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import {
   countBalances,
   getMe,
@@ -18,6 +19,7 @@ import {
 import { errorMessage, unwrap } from "../../app/errors";
 import { TOPICS, queryKey } from "../../app/queryClient";
 import {
+  ActionMenu,
   Button,
   DataTable,
   Dialog,
@@ -29,6 +31,7 @@ import {
   SearchField,
   Segmented,
   Select,
+  Stack,
   StatTile,
   StatTiles,
   StatusChip,
@@ -100,6 +103,7 @@ type Row =
 const rowKey = (r: Row) =>
   r.kind === "group" ? `g:${r.g.code}` : r.kind === "more" ? `m:${r.code}` : `v:${r.b.variantId}`;
 const PERM_STOCKTAKE = "inventory.stocktake";
+const STOCKTAKE_PATH = "/kho/kiem-kho";
 
 export function Balances() {
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
@@ -112,6 +116,8 @@ export function Balances() {
   const canCreateDoc = (warehouses.data ?? []).some(
     (w) => w.status === "active" && canAt(grants, PERM_CREATE_DOC, w.id),
   );
+  const canStocktake = hasPermission(grants, PERM_STOCKTAKE);
+  const navigate = useNavigate();
   const [picked, setPicked] = useState<string | null>(null);
   const [term, setTerm] = useState("");
   const [quick, setQuick] = useState<Quick>("");
@@ -182,11 +188,13 @@ export function Balances() {
     {
       key: "item",
       header: view === "model" ? "Mẫu" : "Mã hàng",
+      phone: "title",
+      width: "100%",
       cell: (r) => {
         if (r.kind === "group") return <GroupCell g={r.g} open={open.has(r.g.code)} onToggle={toggle} />;
         if (r.kind === "more")
           return (
-            <span className="v-cell" style={{ paddingLeft: 28 }}>
+            <span className="bal-item bal-indent">
               <button
                 type="button"
                 className="ui-btn ui-btn-text ui-btn-sm"
@@ -201,93 +209,142 @@ export function Balances() {
         return <VariantCell b={r.b} indent={r.indent} />;
       },
     },
+    {
+      key: "state",
+      header: <span className="sr-only">Tình trạng</span>,
+      phone: "badge",
+      width: "1%",
+      cell: (r) => (r.kind === "more" ? null : <RowChip r={r} />),
+    },
     ...(["onHand", "inShelf", "damaged", "held", "inTransit"] as const).map<DataColumn<Row>>((k) => ({
       key: k,
       header: COLUMN_TITLE[k],
-      align: "right",
+      kind: "number",
+      phone: "hide",
       cell: (r) =>
         r.kind === "more" ? null : <span className="num">{r.kind === "group" ? r.g[k] : variantNumber(r.b, k)}</span>,
     })),
     {
       key: "available",
       header: "Có thể bán",
-      align: "right",
+      kind: "number",
+      phone: "value",
       cell: (r) =>
-        r.kind === "more" ? null : <AvailableCell n={r.kind === "group" ? r.g.available : r.b.available} />,
+        r.kind === "more" ? null : (
+          <b className="num bal-avail">{signed(r.kind === "group" ? r.g.available : r.b.available)}</b>
+        ),
     },
   ];
 
   return (
-    <>
-      <PageHeader
-        title="Tồn kho"
-        actions={
-          <>
-            <Button
-              variant="text"
-              onClick={() => {
-                setHow(true);
-              }}
-            >
-              ⓘ Cách tính
-            </Button>
-            {hasPermission(grants, PERM_STOCKTAKE) && <Button to="/kho/kiem-kho">Kiểm kho</Button>}
-            {canCreateDoc && (
-              <Button variant="primary" to={NEW_DOC_PATH}>
-                Tạo phiếu kho
-              </Button>
-            )}
-          </>
-        }
-      />
-      {how && (
-        <Dialog
-          open
-          title="Cách tính tồn kho"
-          onClose={() => {
-            setHow(false);
-          }}
-          footer={
-            <Button
-              variant="primary"
-              onClick={() => {
-                setHow(false);
-              }}
-            >
-              Đóng
-            </Button>
+    <div className="bal">
+      <Stack gap="lg">
+        <PageHeader
+          title="Tồn kho"
+          meta={
+            <span className="bal-meta">
+              {wh !== undefined && (
+                <>
+                  <span className="bal-ell" title={wh.name}>
+                    {wh.name}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                </>
+              )}
+              {balances.dataUpdatedAt > 0 && (
+                <>
+                  <span className="bal-at num">{`cập nhật ${clock(balances.dataUpdatedAt)}`}</span>
+                  <span aria-hidden="true">·</span>
+                </>
+              )}
+              <button
+                type="button"
+                className="bal-how"
+                onClick={() => {
+                  setHow(true);
+                }}
+              >
+                Cách tính &ldquo;Có thể bán&rdquo;
+              </button>
+            </span>
           }
-        >
-          <p>
-            <b>Có thể bán</b> = Tồn − Lỗi − Tạm giữ − Đang giao
-          </p>
-          <p>
-            <b>Tồn trong kho</b> = Tồn − Đang giao (hàng đang nằm trên kệ)
-          </p>
-          <p className="small muted">Số tự cập nhật khi có phiếu, đơn, kiểm kho.</p>
-        </Dialog>
-      )}
+          actions={
+            <>
+              {canStocktake && (
+                <span className="bal-desk">
+                  <Button to={STOCKTAKE_PATH}>Kiểm kho</Button>
+                </span>
+              )}
+              {canCreateDoc && (
+                <Button variant="primary" to={NEW_DOC_PATH}>
+                  Tạo phiếu kho
+                </Button>
+              )}
+              {canStocktake && (
+                <span className="bal-phone">
+                  <ActionMenu
+                    label="Thêm thao tác"
+                    items={[
+                      {
+                        label: "Kiểm kho",
+                        onSelect: () => {
+                          void navigate(STOCKTAKE_PATH);
+                        },
+                      },
+                    ]}
+                  />
+                </span>
+              )}
+            </>
+          }
+        />
+        {how && (
+          <Dialog
+            open
+            title="Cách tính tồn kho"
+            onClose={() => {
+              setHow(false);
+            }}
+            footer={
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setHow(false);
+                }}
+              >
+                Đóng
+              </Button>
+            }
+          >
+            <p>
+              <b>Có thể bán</b> = Tồn − Lỗi − Tạm giữ − Đang giao
+            </p>
+            <p>
+              <b>Tồn trong kho</b> = Tồn − Đang giao (hàng đang nằm trên kệ)
+            </p>
+            <p className="small muted">Số tự cập nhật khi có phiếu, đơn, kiểm kho.</p>
+          </Dialog>
+        )}
 
-      <LoadingState active={warehouses.isPending} label="Đang tải kho" kind="lines" />
-      {warehouses.isError && (
-        <Notice
-          tone="err"
-          action={{
-            label: "Thử lại",
-            onClick: () => {
-              void warehouses.refetch();
-            },
-          }}
-        >
-          {errorMessage(warehouses.error)}
-        </Notice>
-      )}
-      {warehouses.isSuccess && wh === undefined && (
-        <EmptyState title={TEXT_NO_WAREHOUSE} text="Nhờ Chủ shop gán vai trò có quyền xem kho." />
-      )}
+        <LoadingState active={warehouses.isPending} label="Đang tải kho" kind="lines" />
+        {warehouses.isError && (
+          <Notice
+            tone="err"
+            action={{
+              label: "Thử lại",
+              onClick: () => {
+                void warehouses.refetch();
+              },
+            }}
+          >
+            {errorMessage(warehouses.error)}
+          </Notice>
+        )}
+        {warehouses.isSuccess && wh === undefined && (
+          <EmptyState title={TEXT_NO_WAREHOUSE} text="Nhờ Chủ shop gán vai trò có quyền xem kho." />
+        )}
 
-      {wh !== undefined && (
-        <>
+        {wh !== undefined && (
           <SummaryTiles
             query={counts}
             quick={quick}
@@ -295,102 +352,129 @@ export function Balances() {
               setQuick(quick === q ? "" : q);
             }}
           />
-          <div className="stk-bar">
-            <div className="inv-nolbl">
-              <Select
-                label="Kho"
-                placeholder={warehouseSearchHint(list.length)}
-                value={wh.id}
-                options={list.map((w) => ({
-                  value: w.id,
-                  label: `Kho · ${w.status === "closed" ? `${w.name} (đã đóng)` : w.name}`,
-                }))}
-                onChange={setPicked}
-              />
-            </div>
-            <div className="stk-search" ref={searchBox}>
-              <SearchField
-                label="Tìm mã hàng"
-                placeholder="Tìm theo SKU, barcode, mã mẫu, tên"
-                onSearch={(q) => {
-                  setTerm(q.trim().slice(0, 100));
-                }}
-              />
-            </div>
-            <span className="stk-scan-wrap">
-              <Button
-                size="sm"
-                aria-label="Quét mã"
-                onClick={() => {
-                  setView("code");
-                  searchBox.current?.querySelector("input")?.focus();
-                }}
-              >
-                ▦ Quét mã
-              </Button>
-            </span>
-            <Segmented
-              label="Cách xem"
-              value={view}
-              onChange={(v) => {
-                setView(v === "code" ? "code" : "model");
+        )}
+        {wh !== undefined && (
+          <Stack gap="md">
+            <Tabs
+              label="Lọc nhanh"
+              tabs={quickTabs(counts.data)}
+              value={quick}
+              onChange={(k) => {
+                setQuick(asQuick(k));
               }}
-              options={[
-                { value: "model", label: "Theo mẫu" },
-                { value: "code", label: "Theo mã" },
-              ]}
             />
-          </div>
-          <Tabs
-            label="Lọc nhanh"
-            tabs={quickTabs(counts.data)}
-            value={quick}
-            onChange={(k) => {
-              setQuick(asQuick(k));
-            }}
-          />
-          {onlyShort && (rows?.length ?? 0) > 0 && (
-            <Notice tone="warn" title="Các mã dưới đang thiếu so với hàng đã giữ cho đơn.">
-              Các đơn đã giữ vẫn giữ nguyên. Cần nhập thêm hàng, hoặc báo khách đổi mẫu và hủy phần giữ ở đơn.
-            </Notice>
-          )}
-          <div className="stk-cards">
-            <DataTable
-              caption="Tồn kho"
-              columns={columns}
-              rows={rows}
-              rowKey={rowKey}
-              loading={balances.isPending}
-              refreshing={balances.isFetching && !balances.isFetchingNextPage && rows !== undefined}
-              error={balances.isError ? balances.error : undefined}
-              onRetry={() => void balances.refetch()}
-              empty={emptyOf({
-                name,
-                quick,
-                searching: term !== "",
-                canCreate: canAt(grants, PERM_CREATE_DOC, wh.id),
-                clearQuick: () => {
-                  setQuick("");
-                },
-              })}
-              more={
-                loaded === undefined
-                  ? undefined
-                  : {
-                      shown: loaded.length,
-                      hasMore: balances.hasNextPage,
-                      noun: "mã hàng ở kho này",
-                      step: PAGE_SIZE,
-                      onMore: () => void balances.fetchNextPage(),
-                      loading: balances.isFetchingNextPage,
-                    }
-              }
-            />
-          </div>
-        </>
-      )}
-    </>
+            <div className="bal-filters">
+              <div className="bal-wh inv-nolbl">
+                <Select
+                  label="Kho"
+                  placeholder={warehouseSearchHint(list.length)}
+                  value={wh.id}
+                  options={list.map((w) => ({
+                    value: w.id,
+                    label: `Kho · ${w.status === "closed" ? `${w.name} (đã đóng)` : w.name}`,
+                  }))}
+                  onChange={setPicked}
+                />
+              </div>
+              <div className="bal-find" ref={searchBox}>
+                <div className="bal-search">
+                  <SearchField
+                    label="Tìm mã hàng"
+                    placeholder="SKU, barcode, mã mẫu hoặc tên"
+                    onSearch={(q) => {
+                      setTerm(q.trim().slice(0, 100));
+                    }}
+                  />
+                </div>
+                <span className="bal-phone">
+                  <Button
+                    aria-label="Quét mã"
+                    onClick={() => {
+                      setView("code");
+                      searchBox.current?.querySelector("input")?.focus();
+                    }}
+                  >
+                    ▦ Quét mã
+                  </Button>
+                </span>
+              </div>
+              <Segmented
+                label="Cách xem"
+                value={view}
+                onChange={(v) => {
+                  setView(v === "code" ? "code" : "model");
+                }}
+                options={[
+                  { value: "model", label: "Theo mẫu" },
+                  { value: "code", label: "Theo mã" },
+                ]}
+              />
+            </div>
+            {onlyShort && (rows?.length ?? 0) > 0 && (
+              <Notice tone="warn" title="Các mã dưới đang thiếu so với hàng đã giữ cho đơn.">
+                Các đơn đã giữ vẫn giữ nguyên. Cần nhập thêm hàng, hoặc báo khách đổi mẫu và hủy phần giữ ở đơn.
+              </Notice>
+            )}
+            <div className="bal-table">
+              <DataTable
+                caption="Tồn kho"
+                columns={columns}
+                rows={rows}
+                rowKey={rowKey}
+                loading={balances.isPending}
+                refreshing={balances.isFetching && !balances.isFetchingNextPage && rows !== undefined}
+                error={balances.isError ? balances.error : undefined}
+                onRetry={() => void balances.refetch()}
+                empty={emptyOf({
+                  name,
+                  quick,
+                  searching: term !== "",
+                  canCreate: canAt(grants, PERM_CREATE_DOC, wh.id),
+                  clearQuick: () => {
+                    setQuick("");
+                  },
+                })}
+                more={
+                  loaded === undefined || rows === undefined
+                    ? undefined
+                    : {
+                        ...moreCount({ view, rows, loaded: loaded.length, quick, term, counts: counts.data }),
+                        hasMore: balances.hasNextPage,
+                        step: PAGE_SIZE,
+                        onMore: () => void balances.fetchNextPage(),
+                        loading: balances.isFetchingNextPage,
+                      }
+                }
+              />
+            </div>
+          </Stack>
+        )}
+      </Stack>
+    </div>
   );
+}
+
+/** Giờ:phút lần tải số dư gần nhất (dòng mô tả "cập nhật 14:22"). */
+function clock(ms: number): string {
+  return new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(ms));
+}
+
+/** Chân bảng: "N trên M mã hàng" khi biết tổng (xem theo mã, không tìm); theo mẫu đếm số mẫu đang hiện. */
+function moreCount(p: {
+  view: "model" | "code";
+  rows: readonly Row[];
+  loaded: number;
+  quick: Quick;
+  term: string;
+  counts: BalanceCounts | undefined;
+}): { shown: number; total?: number; noun: string } {
+  if (p.view === "model") return { shown: p.rows.filter((r) => r.kind === "group").length, noun: "mẫu" };
+  const c = p.counts;
+  const total =
+    c === undefined || p.term !== ""
+      ? undefined
+      : { "": c.variants, low: c.lowStock, out: c.outOfStock, short: c.shortage }[p.quick];
+  return { shown: p.loaded, ...(total === undefined ? {} : { total }), noun: "mã hàng" };
 }
 
 const COLUMN_TITLE = {
@@ -421,48 +505,60 @@ function emptyOf(p: { name: string; quick: Quick; searching: boolean; canCreate:
   };
 }
 
-function GroupCell({ g, open, onToggle }: { g: ProductGroup; open: boolean; onToggle: (code: string) => void }) {
+function Chevron({ open }: { open: boolean }) {
   return (
-    <span className="v-cell">
+    <svg className={open ? "bal-chev is-open" : "bal-chev"} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  );
+}
+
+function GroupCell({ g, open, onToggle }: { g: ProductGroup; open: boolean; onToggle: (code: string) => void }) {
+  const partial = g.variants.length < g.variantCount;
+  const meta = partial
+    ? `${g.code} · đang hiện ${String(g.variants.length)}/${String(g.variantCount)} mã`
+    : `${g.code} · ${String(g.variantCount)} mã`;
+  const short = g.shortCount > 0 ? ` · ${String(g.shortCount)} mã thiếu` : "";
+  return (
+    <span className="bal-item">
       <button
         type="button"
-        className="ui-btn ui-btn-text ui-btn-sm"
+        className="ui-btn ui-btn-text ui-btn-sm bal-tog"
         aria-expanded={open}
         aria-label={`${open ? "Thu gọn" : "Mở"} ${g.code}`}
         onClick={() => {
           onToggle(g.code);
         }}
       >
-        {open ? "▾" : "▸"}
-      </button>{" "}
+        <Chevron open={open} />
+      </button>
       <ProductThumbOf g={g} />
-      <b>{g.name}</b>
-      <span className="sku">
-        {g.variants.length < g.variantCount
-          ? `${g.code} · đang hiện ${String(g.variants.length)}/${String(g.variantCount)} mã (do bộ lọc hoặc chưa tải hết)`
-          : `${g.code} · ${String(g.variantCount)} mã`}
-        {g.shortCount > 0 ? ` · ${String(g.shortCount)} mã thiếu` : ""}
+      <span className="bal-two">
+        <span className="bal-name" title={g.name}>
+          {g.name}
+        </span>
+        <span className="small muted num bal-ell" title={partial ? `${meta} (do bộ lọc hoặc chưa tải hết)` : undefined}>
+          {meta}
+          {short}
+        </span>
+        <span className="small muted num bal-ph">{`Giữ ${String(g.held)} · Lỗi ${String(g.damaged)}`}</span>
       </span>
-      {g.discontinuedAll && <StatusChip tone="off">Ngừng bán</StatusChip>}
     </span>
   );
 }
 
 function VariantCell({ b, indent }: { b: Balance; indent: boolean }) {
-  const off = discontinued(b);
+  const name = indent ? `${b.color} · ${b.size}` : `${b.productName} · ${b.color} · ${b.size}`;
   return (
-    <span className="v-cell" style={indent ? { paddingLeft: 28 } : undefined}>
-      <span className="sku">
-        {b.sku} · {b.barcode}
-      </span>
-      <span>
-        {indent ? `${b.color} · ${b.size}` : `${b.productName} · ${b.color} · ${b.size}`}
-        {off && (
-          <>
-            {" "}
-            <StatusChip tone="off">Ngừng bán</StatusChip>
-          </>
-        )}
+    <span className={indent ? "bal-item bal-indent" : "bal-item"}>
+      <span className="bal-two">
+        <span className="bal-name" title={name}>
+          {name}
+        </span>
+        <span className="small muted num bal-ell">
+          {b.sku} · {b.barcode}
+        </span>
+        <span className="small muted num bal-ph">{`Giữ ${String(b.held)} · Lỗi ${String(b.damaged)}`}</span>
       </span>
     </span>
   );
@@ -471,29 +567,40 @@ function VariantCell({ b, indent }: { b: Balance; indent: boolean }) {
 /** Từ mức này trở xuống ghi "sắp hết" (khớp bộ lọc Sắp hết của máy chủ). */
 const LOW_AT = 2;
 
-function AvailableCell({ n }: { n: number; strong?: boolean }) {
-  if (n < 0) {
-    return (
-      <span className="err-text">
-        <b className="num">{signed(n)}</b>
-        <br />
-        <span className="xs">{`Thiếu ${String(-n)} so với phần giữ`}</span>
-      </span>
-    );
-  }
-  if (n === 0) {
-    return (
-      <span className="avail-big">
-        <b className="num">0</b> <span className="xs muted">Hết hàng</span>
-      </span>
-    );
-  }
-  return (
-    <span className="avail-big">
-      <b className="num">{n}</b>
-      {n <= LOW_AT && <span className="xs muted"> sắp hết</span>}
-    </span>
-  );
+/** Chip tình trạng của dòng (ux-0312 ton-kho): Ngừng bán (tắt), Thiếu (gấp), Hết hàng, Sắp hết (cần chú ý). */
+export function stockChip(p: {
+  available: number;
+  discontinued: boolean;
+  short: boolean;
+  /** Chữ chip khi mẫu có mã thiếu ("Thiếu 3" món, hay "Thiếu 2 mã" khi chưa tải hết các mã). */
+  shortText?: string;
+}): { tone: "off" | "danger" | "attention"; text: string } | null {
+  if (p.discontinued) return { tone: "off", text: "Ngừng bán" };
+  if (p.available < 0) return { tone: "danger", text: `Thiếu ${String(-p.available)}` };
+  if (p.short) return { tone: "danger", text: p.shortText ?? "Thiếu" };
+  if (p.available === 0) return { tone: "attention", text: "Hết hàng" };
+  if (p.available <= LOW_AT) return { tone: "attention", text: "Sắp hết" };
+  return null;
+}
+
+/** "Thiếu 3" (số món thiếu, cộng các mã âm) khi đã tải đủ các mã của mẫu; chưa đủ thì "Thiếu 2 mã". */
+export function groupShortText(g: ProductGroup): string {
+  const units = g.variants.reduce((n, b) => n + Math.max(0, -b.available), 0);
+  if (g.variants.length >= g.variantCount && units > 0) return `Thiếu ${String(units)}`;
+  return `Thiếu ${String(g.shortCount)} mã`;
+}
+
+function RowChip({ r }: { r: Exclude<Row, { kind: "more" }> }) {
+  const c =
+    r.kind === "group"
+      ? stockChip({
+          available: r.g.available,
+          discontinued: r.g.discontinuedAll,
+          short: r.g.shortCount > 0,
+          shortText: groupShortText(r.g),
+        })
+      : stockChip({ available: r.b.available, discontinued: discontinued(r.b), short: false });
+  return c === null ? null : <StatusChip tone={c.tone}>{c.text}</StatusChip>;
 }
 
 /** Nhãn lọc nhanh; chưa có số (đang tải, lỗi) thì không vẽ số. */
@@ -524,35 +631,37 @@ function SummaryTiles({
       </Notice>
     );
   const c = query.data;
-  if (c === undefined) return <p className="xs muted">Đang tải số tóm tắt…</p>;
+  if (c === undefined) return <p className="small muted">Đang tải số tóm tắt…</p>;
   return (
-    <StatTiles label="Tóm tắt tồn kho">
-      <StatTile
-        label="Có thể bán"
-        value={groupDigits(c.availableUnits)}
-        sub={`cái · ${groupDigits(c.availableVariants)} mã`}
-      />
-      <StatTile label="Tạm giữ cho đơn" value={groupDigits(c.heldUnits)} sub="cái" />
-      <StatTile
-        label="Hết hàng"
-        value={groupDigits(c.outOfStock)}
-        sub="mã"
-        pressed={quick === "out"}
-        onClick={() => {
-          onQuick("out");
-        }}
-      />
-      <StatTile
-        label={TEXT_SHORT_TOGGLE}
-        value={groupDigits(c.shortage)}
-        sub="mã · cần nhập hoặc hủy giữ"
-        alert={c.shortage > 0}
-        pressed={quick === "short"}
-        onClick={() => {
-          onQuick("short");
-        }}
-      />
-    </StatTiles>
+    <div className="bal-tiles">
+      <StatTiles label="Tóm tắt tồn kho">
+        <StatTile
+          label="Có thể bán"
+          value={groupDigits(c.availableUnits)}
+          sub={`cái · ${groupDigits(c.availableVariants)} mã`}
+        />
+        <StatTile label="Tạm giữ cho đơn" value={groupDigits(c.heldUnits)} sub="cái" />
+        <StatTile
+          label="Hết hàng"
+          value={groupDigits(c.outOfStock)}
+          sub="mã"
+          pressed={quick === "out"}
+          onClick={() => {
+            onQuick("out");
+          }}
+        />
+        <StatTile
+          label={TEXT_SHORT_TOGGLE}
+          value={groupDigits(c.shortage)}
+          sub="mã · cần nhập hoặc hủy giữ"
+          alert={c.shortage > 0}
+          pressed={quick === "short"}
+          onClick={() => {
+            onQuick("short");
+          }}
+        />
+      </StatTiles>
+    </div>
   );
 }
 

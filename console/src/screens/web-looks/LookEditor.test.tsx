@@ -6,6 +6,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Look, LookHidden } from "../../api";
 import { clearDialogs, clearToasts } from "../../ui";
+import { typeDateTime } from "../../ui/dateTestkit";
 import { HIDDEN_TEXT } from "./lookRules";
 import {
   A2,
@@ -226,7 +227,7 @@ describe("Sửa một bộ (trạng thái B)", () => {
     fireEvent.change(screen.getByLabelText("Người mẫu cao (cm)"), { target: { value: "162" } });
     fireEvent.change(screen.getByLabelText("Đang mặc size"), { target: { value: "S" } });
     fireEvent.change(screen.getByLabelText("Thêm danh mục"), { target: { value: CAT1 } });
-    fireEvent.change(screen.getByLabelText("Hiện từ (giờ Việt Nam)"), { target: { value: "2026-12-01T08:00" } });
+    typeDateTime(screen.getByLabelText("Hiện từ (giờ Việt Nam)"), "2026-12-01T08:00");
     await waitFor(() => {
       expect(screen.getByLabelText("Dòng tiêu đề").getAttribute("placeholder")).toBe(
         "Tự động: Áo sơ mi lụa tay bồng, Chân váy bút chì, Giày mũi nhọn da bò",
@@ -401,8 +402,8 @@ describe("Xem trước (trạng thái C)", () => {
     fireEvent.click(within(rows()[0] ?? document.body).getByRole("button", { name: /Bộ 1/ }));
     const pv = screen.getByRole("region", { name: "Xem trước" });
     expect(within(pv).getByText("Bộ phối này đang ẩn:")).toBeTruthy();
-    fireEvent.click(button("Điện thoại"));
-    expect(button("Điện thoại").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Điện thoại" }));
+    expect(screen.getByRole("radio", { name: "Điện thoại" }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("bộ đang hiện: ảnh đã chọn, chấm, câu mở đầu mặc định, dòng người mẫu, tên món", async () => {

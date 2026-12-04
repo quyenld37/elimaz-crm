@@ -23,7 +23,7 @@ function commentDetail(post: NonNullable<ReturnType<typeof conv>["post"]>) {
 }
 
 describe("PostCard", () => {
-  it("bài có ảnh, giờ đăng, đường dẫn: ảnh nạp qua getAttachmentUrl của hội thoại, 'Mở bài' mở tab mới", async () => {
+  it("bài có ảnh, giờ đăng, đường dẫn: ảnh nạp qua getAttachmentUrl của hội thoại, 'Xem bài' mở tab mới", async () => {
     const f = stubConversation(
       convFake({
         detail: commentDetail({
@@ -37,9 +37,8 @@ describe("PostCard", () => {
     );
     renderConversation();
     const t = within(await thread());
-    expect(t.getByText("Áo khoác dạ dáng dài — hàng mới về")).toBeTruthy();
-    expect(t.getByText("Bài trên Page · đăng 20:00 18/11")).toBeTruthy();
-    const open = t.getByRole("link", { name: "Mở bài" });
+    expect(t.getByText("Bình luận trên bài đăng 20:00 18/11: “Áo khoác dạ dáng dài — hàng mới về”")).toBeTruthy();
+    const open = t.getByRole("link", { name: "Xem bài" });
     expect(open.getAttribute("href")).toBe("https://www.facebook.com/p1");
     expect(open.getAttribute("target")).toBe("_blank");
     expect(open.getAttribute("rel")).toContain("noopener");
@@ -48,13 +47,12 @@ describe("PostCard", () => {
     expect(f.reads.some((r) => r.path.endsWith(`/attachments/${IMG}/url`))).toBe(true);
   });
 
-  it("bài chưa đọc được (không ảnh, giờ, đường dẫn): chữ 'Bài', câu chung, không có nút Mở bài, không xin ảnh", async () => {
+  it("bài chưa đọc được (không ảnh, giờ, đường dẫn): chữ 'Bài', câu chung, không có chữ Xem bài, không xin ảnh", async () => {
     const f = stubConversation(convFake({ detail: commentDetail({ id: "p1" }) }));
     renderConversation();
     const t = within(await thread());
-    expect(t.getByText("Bài viết trên Page")).toBeTruthy();
-    expect(t.getByText("Comment trên bài này")).toBeTruthy();
-    expect(t.queryByRole("link", { name: "Mở bài" })).toBeNull();
+    expect(t.getByText("Bình luận trên bài này: “Bài viết trên Page”")).toBeTruthy();
+    expect(t.queryByRole("link", { name: "Xem bài" })).toBeNull();
     expect(t.queryByRole("img")).toBeNull();
     expect(f.reads.some((r) => r.path.includes("/attachments/"))).toBe(false);
   });

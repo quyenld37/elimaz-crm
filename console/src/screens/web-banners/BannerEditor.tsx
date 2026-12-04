@@ -41,7 +41,7 @@ import {
   type Slot,
 } from "./bannerRules";
 import "./web-banners.css";
-import { ActionMenu, toast, useUnsavedGuard } from "../../ui";
+import { ActionMenu, Notice, PageHeader, Stack, toast, useUnsavedGuard } from "../../ui";
 
 const TEXT_READ_ONLY = 'Bạn chỉ có quyền xem nội dung website (thiếu quyền "Quản lý nội dung website").';
 const isConflict = (e: unknown) => e instanceof ApiError && e.code === "version_conflict";
@@ -94,19 +94,16 @@ export function BannerEditor({ uploadOptions }: { uploadOptions?: UploadOptions 
   const q = useBanners();
   return (
     <div className="wbn">
-      <div className="page-h">
-        <div className="grow">
-          <p className="crumb">Website / Banner trang chủ</p>
-          <h1>Banner trang chủ</h1>
-          <p className="sub">
-            Tối đa 8 banner chạy lần lượt trên trang chủ. Banner tự động lấy sản phẩm và giá từ CRM; banner ảnh hiện
-            đúng ảnh thiết kế. Lưu là lưu cả danh sách.
-          </p>
-        </div>
-      </div>
-      {q.isPending && <p className="muted">Đang tải danh sách banner…</p>}
-      {q.isError && <div className="box box-err">{errorMessage(q.error)}</div>}
-      {q.data !== undefined && <Editor server={q.data} uploadOptions={uploadOptions ?? {}} />}
+      <Stack gap="lg">
+        <PageHeader
+          title="Banner trang chủ"
+          crumbs={[{ label: "Website" }, { label: "Banner trang chủ" }]}
+          meta="Tối đa 8 banner chạy lần lượt trên trang chủ. Banner tự động lấy sản phẩm và giá từ CRM; banner ảnh hiện đúng ảnh thiết kế. Lưu là lưu cả danh sách."
+        />
+        {q.isPending && <p className="muted">Đang tải danh sách banner…</p>}
+        {q.isError && <Notice tone="err">{errorMessage(q.error)}</Notice>}
+        {q.data !== undefined && <Editor server={q.data} uploadOptions={uploadOptions ?? {}} />}
+      </Stack>
     </div>
   );
 }
@@ -281,9 +278,9 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
 
   return (
     <>
-      {perms.loaded && !canManage && <p className="reason">{TEXT_READ_ONLY}</p>}
+      {perms.loaded && !canManage && <Notice tone="info">{TEXT_READ_ONLY}</Notice>}
       <div className="ed">
-        <section className="card stack bl">
+        <section className="card wbn-card bl">
           <div className="row-between">
             <h2>Banner trên trang chủ</h2>
             <span className="small muted">
@@ -320,7 +317,8 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
                     <br />
                     <span className="small muted">
                       {KIND_TEXT[b.kind]}
-                      {line !== "" && !hidden ? ` · ${line}` : " · "}
+                      {/* "·" chỉ khi phía sau có chữ (dòng hiện/ẩn); chưa có trạng thái thì chỉ ghi loại. */}
+                      {line === "" ? "" : ` · ${hidden ? "" : line}`}
                     </span>
                     {hidden && <span className="why-hide">{line}</span>}
                   </button>

@@ -234,7 +234,7 @@ describe("liveRules", () => {
   });
 
   it("askChip: đã xin, chưa xin được kèm lý do, chưa xin", () => {
-    expect(askChip({ status: "queued" })).toEqual({ cls: "chip chip-ok", label: "Đã xin địa chỉ", reason: null });
+    expect(askChip({ status: "queued" })).toEqual({ tone: "success", label: "Đã xin địa chỉ", reason: null });
     expect(askChip({ status: "skipped_policy", reason: "Page đang ở chế độ chỉ xem" }).label).toBe("Chưa xin được");
     expect(askChip({ status: "queued", reason: "Tin gửi lỗi" }).reason).toBe("Tin gửi lỗi");
     expect(askChip({ status: "not_requested", reason: "Page chưa chọn mẫu xin địa chỉ" }).label).toBe("Chưa xin");

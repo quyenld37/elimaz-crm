@@ -552,8 +552,10 @@ describe("Chi tiết đơn — phiếu trả", () => {
     const dlg = await screen.findByRole("dialog", { name: "Nhận hàng trả · TH0000012" });
     const send = within(dlg).getByRole<HTMLButtonElement>("button", { name: "Nhận vào kho" });
     expect(send.disabled).toBe(true);
-    expect(within(dlg).getByText("Còn thiếu 2 món chưa phân loại (DAM0123-BE-M).")).toBeTruthy();
+    // Mở ra chưa báo lỗi; chỉ báo sau khi nhân viên chạm vào số.
+    expect(within(dlg).queryByText(/Còn thiếu/)).toBeNull();
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Tốt DAM0123-BE-M" }), { target: { value: "1" } });
+    expect(within(dlg).getByText("Còn thiếu 1 món chưa phân loại (DAM0123-BE-M).")).toBeTruthy();
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Hỏng DAM0123-BE-M" }), { target: { value: "1" } });
     expect(send.disabled).toBe(false);
     fireEvent.click(send);
@@ -599,7 +601,9 @@ describe("Chi tiết đơn — nội dung", () => {
     await open();
     expect(screen.getByText("KH000877")).toBeTruthy();
     expect(screen.getByText("23")).toBeTruthy();
-    expect(screen.getByText("21 thành công · 1 hoàn")).toBeTruthy();
+    // Thẻ Khách: một hàng ba số nhỏ Đơn · Hoàn · Tỷ lệ hoàn (ux-0312), không còn dòng "n thành công · n hoàn".
+    expect(screen.getByText("Tỷ lệ hoàn")).toBeTruthy();
+    expect(screen.queryByText("21 thành công · 1 hoàn")).toBeNull();
     expect(screen.getByText("5%")).toBeTruthy();
     expect(screen.getByText("Chị Châu")).toBeTruthy();
     expect(screen.getByText("0903 111 222")).toBeTruthy();
@@ -684,10 +688,11 @@ describe("Chi tiết đơn — bố cục mới (D6–D9)", () => {
     expect(input.placeholder).toContain("Thêm ghi chú nội bộ");
   });
 
-  it("bảng tiền chỉ hiện dòng khác 0 (trừ Phí ship, Tổng, COD); không còn câu giải thích cố định", async () => {
+  it("thẻ Thanh toán riêng (ux-0312) chỉ hiện dòng khác 0 (trừ Phí ship, Tổng, COD); không còn câu giải thích cố định", async () => {
     fake.orders.set(O1, order({ lineDiscountTotal: 0, orderDiscount: 0, prepaidTotal: 0 }));
     await open();
-    const sec = screen.getByRole("region", { name: "Sản phẩm" });
+    const sec = screen.getByRole("region", { name: "Thanh toán" });
+    expect(within(screen.getByRole("region", { name: "Sản phẩm" })).queryByText("Tạm tính")).toBeNull();
     expect(within(sec).queryByText("Giảm trên dòng")).toBeNull();
     expect(within(sec).queryByText("Giảm cấp đơn")).toBeNull();
     expect(within(sec).queryByText("Mã giảm giá")).toBeNull();
@@ -699,8 +704,8 @@ describe("Chi tiết đơn — bố cục mới (D6–D9)", () => {
     cleanup();
     fake.orders.set(O1, order({ lineDiscountTotal: 20_000, orderDiscount: 7_000 }));
     await open();
-    expect(within(screen.getByRole("region", { name: "Sản phẩm" })).getByText("Giảm trên dòng")).toBeTruthy();
-    expect(within(screen.getByRole("region", { name: "Sản phẩm" })).getByText("Giảm cấp đơn")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Thanh toán" })).getByText("Giảm trên dòng")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Thanh toán" })).getByText("Giảm cấp đơn")).toBeTruthy();
   });
 });
 
@@ -763,15 +768,15 @@ describe("Chi tiết đơn — chỗ gắn khối Vận chuyển (M3 Task 133)",
 });
 
 describe("Chi tiết đơn — thẻ khách có mức nhận/hoàn (M3 Task 134, DH03)", () => {
-  it("tên khách 60+ ký tự giữ trong thẻ (cắt hai dòng); huy hiệu 'Nhận 3 · Hoàn 2 (40%)' 'Hay hoàn'", async () => {
+  it("tên khách 60+ ký tự giữ trong thẻ (cắt hai dòng); có số đơn của khách thì chỉ còn nhãn 'Hay hoàn' (không lặp Nhận · Hoàn)", async () => {
     fake.deliveryStats = { delivered: 3, returned: 2, returnRateBp: 4000, risk: "high" };
     await open();
     const name = screen.getByText(LONG_COMPANY);
     expect(LONG_COMPANY.length).toBeGreaterThanOrEqual(60);
     expect(name.className).toContain("clamp2");
-    const badge = await screen.findByLabelText("Nhận, hoàn của khách");
-    expect(badge.textContent).toBe("Nhận 3 · Hoàn 2 (40%)Hay hoàn");
-    expect(name.parentElement?.contains(badge)).toBe(true);
+    const chip = await screen.findByText("Hay hoàn");
+    expect(name.parentElement?.contains(chip)).toBe(true);
+    expect(screen.queryByText("Nhận 3 · Hoàn 2 (40%)")).toBeNull();
   });
 });
 

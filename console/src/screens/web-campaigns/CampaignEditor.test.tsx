@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Form chiến dịch giảm giá (mockup docs/mockups/m5/web-campaigns.html trạng thái B, D). Kế hoạch M5 Task 458 Step 1:
 // 409 giữ form; không promotion.manage → không nút ghi; chọn đích tối đa 30; giờ Việt Nam; xem trước giá.
+import { readDateTime, typeDateTime } from "../../ui/dateTestkit";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CampaignTarget } from "../../api";
@@ -56,8 +57,8 @@ it("ô tên và phần trăm có chữ gợi ý ví dụ thật (check-ui 03/12)
 function fillNew() {
   type(field("Tên chiến dịch *"), "Bộ sưu tập Tết 2027");
   type(field("Phần trăm giảm *"), "10");
-  type(field("Bắt đầu (giờ Việt Nam) *"), "2027-01-05T00:00");
-  type(field("Kết thúc (giờ Việt Nam) *"), "2027-01-25T23:59");
+  typeDateTime(field("Bắt đầu (giờ Việt Nam) *"), "2027-01-05T00:00");
+  typeDateTime(field("Kết thúc (giờ Việt Nam) *"), "2027-01-25T23:59");
 }
 
 describe("Tạo chiến dịch", () => {
@@ -164,7 +165,7 @@ describe("Sửa chiến dịch", () => {
     renderAt(`/khuyen-mai/chien-dich/${C2}`);
     expect(await screen.findByDisplayValue("Tri ân khách quen tháng 11")).toBeTruthy();
     expect(field("Phần trăm giảm *")).toHaveProperty("value", "15");
-    expect(field("Bắt đầu (giờ Việt Nam) *")).toHaveProperty("value", "2026-11-15T00:00");
+    expect(readDateTime(field("Bắt đầu (giờ Việt Nam) *"))).toBe("2026-11-15T00:00");
     expect(await screen.findByRole("button", { name: "Bỏ Đầm công sở" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Bỏ Áo dài cách tân" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Lưu" })).toBeTruthy();

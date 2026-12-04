@@ -15,7 +15,7 @@ import {
 import { unwrap } from "../../app/errors";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
-import { Button, EmptyState, ErrorState, LoadingState, Notice, StatusChip } from "../../ui";
+import { Button, Count, EmptyState, ErrorState, LoadingState, Notice, PageHeader, Stack, StatusChip } from "../../ui";
 import { ClaimPanel, PENDING_KEY } from "./ClaimPanel";
 import { LiveCommentList } from "./LiveCommentList";
 import { elapsedText, hourMinute, nextUnhandled, recentCount, sessionTitle, startOfTodayVN } from "./liveRules";
@@ -80,14 +80,14 @@ function SessionStats({ s, now, recent }: { s: LiveSession; now: number; recent?
     const meta = s.metaCommentCount;
     const missing = meta === undefined ? 0 : meta - s.receivedCount;
     return (
-      <div className="card">
-        <div className="row-between">
-          <h3>{sessionTitle(s)}</h3>
+      <section className="card lv-card" aria-label="Số liệu phiên">
+        <div className="lv-card-h">
+          <h2 className="wrap-any">{sessionTitle(s)}</h2>
           <StatusChip tone="off">
             {s.endedAt === undefined ? "Đã kết thúc" : `Đã kết thúc ${hourMinute(s.endedAt)}`}
           </StatusChip>
         </div>
-        <dl className="kv" style={{ marginTop: 8 }}>
+        <dl className="kv">
           <dt>Thời gian</dt>
           <dd>{sessionWhen(s)}</dd>
           <dt>Nhận được</dt>
@@ -113,7 +113,7 @@ function SessionStats({ s, now, recent }: { s: LiveSession; now: number; recent?
             thể không đọc được.
           </Notice>
         )}
-      </div>
+      </section>
     );
   }
   return (
@@ -216,74 +216,80 @@ export function LivePage() {
     void navigate(`/live/${id}`);
   };
   return (
-    <div className="stack live-page">
-      <div className="live-head">
-        <h1>Live</h1>
-        <SessionPicker
-          sessions={list}
-          selectedId={s?.id ?? null}
-          pageName={pages.name}
-          pages={pages.items}
-          canStart={canStart}
-          onPick={pickSession}
-        />
-        {s !== undefined && (
-          <Button variant="secondary" to={`/live/${s.id}/thieu-dia-chi`}>
-            Đã chốt, thiếu địa chỉ
-            {pending !== undefined && pending > 0 && (
-              <span className="live-count">{pending.toLocaleString("vi-VN")}</span>
-            )}
-          </Button>
-        )}
-      </div>
-      {sessions.isError && (
-        <ErrorState
-          title="Chưa tải được phiên live"
-          message="Thử lại sau ít giây."
-          onRetry={() => void sessions.refetch()}
-        />
-      )}
-      <LoadingState active={sessions.isPending} label="Đang tải phiên live" kind="lines" />
-      {sessions.isSuccess && list.length === 0 && (
-        <EmptyState
-          title="Chưa có phiên live hôm nay"
-          text="Khi Page bắt đầu live, CRM tự nhận trong vòng 30 giây và mở luồng comment. Không cần bấm gì."
-          action={
-            canStart
-              ? {
-                  label: "Thêm phiên bằng link video",
-                  onClick: () => {
-                    setAddingFirst(true);
-                  },
-                }
-              : undefined
+    <div className="live-page">
+      <Stack gap="lg">
+        <PageHeader
+          title="Live"
+          actions={
+            s === undefined ? undefined : (
+              <Button to={`/live/${s.id}/thieu-dia-chi`}>
+                Đã chốt, thiếu địa chỉ
+                {pending !== undefined && pending > 0 && <Count n={pending} alert />}
+              </Button>
+            )
           }
         />
-      )}
-      {sessions.isSuccess && list.length > 0 && s === undefined && (
-        <Notice tone="info">Không thấy phiên này trong các phiên hôm nay. Chọn một phiên ở ô phiên phía trên.</Notice>
-      )}
-      {addingFirst && (
-        <AddSessionDialog
-          pages={pages.items}
-          onClose={() => {
-            setAddingFirst(false);
-          }}
-        />
-      )}
-      {s !== undefined && (
-        <>
-          {s.status === "ended" && <SessionStats s={s} now={now} />}
-          <CommentsPane
-            key={s.id}
-            s={s}
-            now={now}
-            canCreate={hasPermission(grants, "order.create")}
-            canUpdate={hasPermission(grants, "order.update")}
-            canReadStock={hasPermission(grants, "inventory.read")}
+        <Stack gap="md">
+          <SessionPicker
+            sessions={list}
+            selectedId={s?.id ?? null}
+            pageName={pages.name}
+            pages={pages.items}
+            canStart={canStart}
+            onPick={pickSession}
           />
-        </>
-      )}
+          {sessions.isError && (
+            <ErrorState
+              title="Chưa tải được phiên live"
+              message="Thử lại sau ít giây."
+              onRetry={() => void sessions.refetch()}
+            />
+          )}
+          <LoadingState active={sessions.isPending} label="Đang tải phiên live" kind="lines" />
+          {sessions.isSuccess && list.length === 0 && (
+            <EmptyState
+              title="Chưa có phiên live hôm nay"
+              text="Khi Page bắt đầu live, CRM tự nhận trong vòng 30 giây và mở luồng comment. Không cần bấm gì."
+              action={
+                canStart
+                  ? {
+                      label: "Thêm phiên bằng link video",
+                      onClick: () => {
+                        setAddingFirst(true);
+                      },
+                    }
+                  : undefined
+              }
+            />
+          )}
+          {sessions.isSuccess && list.length > 0 && s === undefined && (
+            <Notice tone="info">
+              Không thấy phiên này trong các phiên hôm nay. Chọn một phiên ở ô phiên phía trên.
+            </Notice>
+          )}
+          {addingFirst && (
+            <AddSessionDialog
+              pages={pages.items}
+              onClose={() => {
+                setAddingFirst(false);
+              }}
+            />
+          )}
+          {s !== undefined && (
+            <>
+              {s.status === "ended" && <SessionStats s={s} now={now} />}
+              <CommentsPane
+                key={s.id}
+                s={s}
+                now={now}
+                canCreate={hasPermission(grants, "order.create")}
+                canUpdate={hasPermission(grants, "order.update")}
+                canReadStock={hasPermission(grants, "inventory.read")}
+              />
+            </>
+          )}
+        </Stack>
+      </Stack>
     </div>
   );
 }

@@ -113,7 +113,10 @@ describe("Danh sách góp ý", () => {
     const r4 = await row("Nhắn page");
     expect(within(r4).getByText("Tư vấn, chăm sóc")).toBeTruthy();
     expect(within(r4).getByText("1/5 · Rất không hài lòng")).toBeTruthy();
-    expect(within(r4).getByText(`${LONG_NAME} · 0987 654 321`).className).toContain("wrap-any");
+    // Tên dài một dòng, cắt "…", đủ chữ ở title.
+    const who = within(r4).getByText(`${LONG_NAME} · 0987 654 321`);
+    expect(who.className).toContain("fb-name");
+    expect(who.getAttribute("title")).toBe(`${LONG_NAME} · 0987 654 321`);
     expect(within(r4).getByText("Đã phản hồi")).toBeTruthy();
 
     const r5 = await row("Đà Nẵng");

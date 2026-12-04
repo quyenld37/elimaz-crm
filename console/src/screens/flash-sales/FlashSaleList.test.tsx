@@ -3,6 +3,7 @@
 // danh sách rỗng và 30 đợt; tạo đợt gửi Idempotency-Key, 503 rồi tự gửi lại cùng khóa; không quyền → không nút ghi; tên
 // 120 ký tự xuống dòng không tràn; lọc trạng thái; lỗi tải không vẽ như rỗng.
 import { fireEvent, screen, within } from "@testing-library/react";
+import { typeDateTime } from "../../ui/dateTestkit";
 import { describe, expect, it } from "vitest";
 import {
   LONG_NAME,
@@ -85,7 +86,7 @@ describe("Danh sách", () => {
     }
     const name = screen.getByText(LONG_NAME);
     expect(name.getAttribute("title")).toBe(LONG_NAME);
-    expect(name.className).toContain("clamp2");
+    expect(name.className).toContain("ellip");
   });
 
   it("menu ⋯ → Sửa mở trang của đợt (Task 600)", async () => {
@@ -228,8 +229,8 @@ describe("Tạo đợt", () => {
   };
   const fill = (d: HTMLElement, name: string, start: string, end: string) => {
     type(within(d).getByLabelText(/^Tên đợt/), name);
-    type(within(d).getByLabelText(/^Giờ mở/), start);
-    type(within(d).getByLabelText(/^Giờ đóng/), end);
+    typeDateTime(within(d).getByLabelText(/^Giờ mở/), start);
+    typeDateTime(within(d).getByLabelText(/^Giờ đóng/), end);
   };
 
   it("gửi tên và giờ VN → UTC kèm Idempotency-Key, xong mở trang đợt mới", async () => {
@@ -264,7 +265,7 @@ describe("Tạo đợt", () => {
     fill(d, "Đợt lỗi", "2026-12-12T00:00", "2026-12-11T23:00");
     expect(within(d).getByText("Giờ đóng phải sau giờ mở.")).toBeTruthy();
     expect(within(d).getByRole("button", { name: "Tạo đợt nháp" })).toHaveProperty("disabled", true);
-    type(within(d).getByLabelText(/^Giờ đóng/), "2026-12-20T02:00");
+    typeDateTime(within(d).getByLabelText(/^Giờ đóng/), "2026-12-20T02:00");
     expect(within(d).getByText("Đợt dài tối đa 7 ngày (đang là 8 ngày 2 giờ).")).toBeTruthy();
     expect(fake.writes).toHaveLength(0);
   });

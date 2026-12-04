@@ -116,9 +116,9 @@ const DAY = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", day
 export const fullDate = (iso: string) => DATE.format(Date.parse(iso));
 
 /** Chip trạng thái: đang dùng, hay đã thu hồi kèm ngày. */
-export function keyStatus(k: Pick<ServiceKey, "revokedAt">): { text: string; cls: string } {
-  if (k.revokedAt === undefined) return { text: "Đang dùng", cls: "chip chip-ok" };
-  return { text: `Đã thu hồi ${DAY.format(Date.parse(k.revokedAt))}`, cls: "chip chip-dark" };
+export function keyStatus(k: Pick<ServiceKey, "revokedAt">): { text: string; tone: "success" | "off" } {
+  if (k.revokedAt === undefined) return { text: "Đang dùng", tone: "success" };
+  return { text: `Đã thu hồi ${DAY.format(Date.parse(k.revokedAt))}`, tone: "off" };
 }
 
 /** Tiền tố hiện trong bảng: "ek_<tiền tố>_…" (không bao giờ có phần bí mật). */

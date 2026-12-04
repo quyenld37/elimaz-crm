@@ -1,7 +1,7 @@
 // Màn Hộp chat /inbox và /inbox/:conversationId (kế hoạch M4 Task 34, số toàn cục 174; mockup
 // docs/mockups/m4/inbox.html trạng thái A–C; hành vi HV02–HV08 cùng các dòng sửa HV03, HV04, HV06 của README).
-// - Cột danh sách: băng (mất kết nối realtime có "Tải lại ngay", tài khoản kênh chỉ xem / mất kết nối), chọn tài khoản
-//   kênh có số chưa đọc (một ô chọn, C2), bộ lọc, danh sách ảo cuộn riêng, "Tải thêm 50".
+// - Cột danh sách: băng một dòng (mất kết nối realtime có "Tải lại ngay", tài khoản kênh mất kết nối), một hàng "ô tìm +
+//   Mọi Page ▾" kèm bộ lọc phụ trong menu (ux-0312 C-c), danh sách ảo cuộn riêng, "Tải thêm 50".
 // - Task 621 (mockup ux-2911/hop-chat.html, C1–C9): không tiêu đề to và câu mô tả; chip "Khách chưa trả lời" và chuông âm
 //   báo (tắt mặc định) ở thanh trên của khung (InboxTopBar); mỗi cột cuộn riêng, ô soạn dính đáy.
 // - Bộ lọc nằm trên URL; mỗi lần đổi được nhớ trên máy; mở /inbox không tham số lọc → dùng bộ lọc lần trước.
@@ -33,11 +33,10 @@ import {
   writeFilters,
   type InboxFilters,
 } from "./inboxRules";
-import { PageColumn } from "./PageColumn";
 import { beep, readSavedFilters, readSound, saveFilters, writeSound } from "./prefs";
 import { useConversationList } from "./useConversationList";
 import "./inbox.css";
-import { Button, EmptyState, ErrorState, LoadingState } from "../../ui";
+import { Button, EmptyState, ErrorState, LoadingState, Notice } from "../../ui";
 
 const ConversationPane = lazy(() => import("./conversation/index"));
 const SidePanel = lazy(() => import("./side-panel/index"));
@@ -117,7 +116,6 @@ export function InboxPage() {
   // Số trên chip "Khách chưa trả lời" (C8): cùng truy vấn với danh sách nhắc lại (giờ mặc định).
   const followUps = useQuery(followUpsQuery(filters.page, DEFAULT_HOURS));
   const accountList = accounts.data?.items ?? [];
-  const nameOf = (id: string) => accountList.find((a) => a.id === id)?.name ?? "";
   const others = (staff.data ?? []).filter((u) => u.id !== meId && u.status === "active");
   // Tấm khách trên màn hẹp (C9): mở bằng ⓘ, nhớ theo hội thoại nên đổi hội thoại là tự đóng.
   const [infoFor, setInfoFor] = useState<string | null>(null);
@@ -149,34 +147,27 @@ export function InboxPage() {
           setFilters({ ...filters, followUp: !filters.followUp });
         }}
       />
-      {realtime === "reconnecting" && (
-        <div className="bnr bnr-warn" role="status">
-          <span className="grow">
-            <b>Mất kết nối, đang nối lại.</b> Tin mới có thể chưa hiện. Trong lúc chờ, danh sách tự tải lại mỗi 20 giây.
-          </span>
-          <Button onClick={list.reload}>Tải lại ngay</Button>
-        </div>
-      )}
-      <ChannelBanners accounts={accountList} canManage={canManage} />
+      <div className="inbox-notes">
+        {realtime === "reconnecting" && (
+          <Notice
+            tone="warn"
+            title="Mất kết nối, đang nối lại."
+            action={{ label: "Tải lại ngay", onClick: list.reload }}
+          />
+        )}
+        <ChannelBanners accounts={accountList} canManage={canManage} />
+      </div>
       <div className={chatClass}>
         <div className="pane-list col">
           <div className="lh">
-            {accountList.length > 0 && (
-              <PageColumn
-                accounts={accountList}
-                counts={counts.data}
-                value={filters.page}
-                onChange={(page) => {
-                  setFilters({ ...filters, page });
-                }}
-              />
-            )}
             <Filters
               value={filters}
               onChange={setFilters}
               tags={tags.data?.items ?? []}
               staff={others}
               unreadTotal={counts.data?.byPage.reduce((n, c) => n + c.unread, 0)}
+              accounts={accountList}
+              counts={counts.data}
             />
           </div>
           {filters.followUp ? (
@@ -226,8 +217,6 @@ export function InboxPage() {
                   rows={list.rows}
                   flash={list.flash}
                   {...(conversationId === undefined ? {} : { selectedId: conversationId })}
-                  meId={meId}
-                  accountName={nameOf}
                   search={search}
                   now={now}
                   footer={listFooter}

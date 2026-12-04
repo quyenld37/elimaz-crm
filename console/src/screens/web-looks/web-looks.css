@@ -6,7 +6,6 @@
   grid-template-columns: minmax(0, 340px) minmax(0, 1fr) minmax(0, 380px);
   gap: var(--space-lg);
   align-items: start;
-  margin-bottom: var(--space-lg);
 }
 @media (max-width: 1399px) {
   .wlk .ed {
@@ -41,9 +40,9 @@
 }
 .wlk .oitem {
   display: flex;
-  gap: 8px 12px;
+  gap: var(--space-sm) var(--space-ms);
   align-items: flex-start;
-  padding: 8px 12px;
+  padding: var(--space-sm) var(--space-ms);
   border-bottom: 1px solid var(--rule);
   flex-wrap: wrap;
 }
@@ -51,8 +50,8 @@
   border-bottom: 0;
 }
 .wlk .oitem.is-pick {
+  /* Dòng đang chọn chỉ nền be như menu (DESIGN.md: không viền một bên, đỏ không chỉ "đang chọn"). */
   background: var(--surface);
-  box-shadow: inset 2px 0 0 var(--buy);
 }
 .wlk .oitem.is-off {
   color: var(--muted);
@@ -86,12 +85,12 @@
   border-radius: 50%;
   border: 1px solid var(--edge);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   flex: none;
 }
 .wlk .why-hide {
   font-size: 12px;
-  color: var(--buy);
+  color: var(--warn-text);
 }
 .wlk .sw {
   display: inline-flex;
@@ -99,7 +98,7 @@
   gap: var(--space-sm);
   min-height: var(--tap);
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 500;
 }
 .wlk .sw input {
   width: 18px;
@@ -122,14 +121,14 @@
 }
 .wlk .step {
   border-top: 1px solid var(--rule);
-  padding-top: 16px;
+  padding-top: var(--space-md);
   display: grid;
-  gap: 8px;
+  gap: var(--space-sm);
   min-width: 0;
 }
 .wlk .chips {
   display: flex;
-  gap: 8px;
+  gap: var(--space-sm);
   flex-wrap: wrap;
 }
 .wlk .chips .tag button {
@@ -145,9 +144,9 @@
 .wlk .piece {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) minmax(0, 180px) auto;
-  gap: 8px;
+  gap: var(--space-sm);
   align-items: center;
-  padding: 8px 0;
+  padding: var(--space-sm) 0;
   border-bottom: 1px solid var(--rule);
 }
 @media (max-width: 759px) {
@@ -163,7 +162,7 @@
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 4px;
+  gap: var(--space-xs);
 }
 .wlk .wbn-res .ui-btn {
   width: 100%;
@@ -198,7 +197,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 8px;
+  padding: var(--space-sm);
 }
 .wlk .lk-dot {
   position: absolute;
@@ -209,7 +208,7 @@
   border: 2px solid var(--paper);
   background: var(--ink);
   color: var(--paper);
-  font: 700 14px/1 var(--font-body);
+  font: 600 14px/1 var(--font-body);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -254,7 +253,7 @@
 .wlk .lk-card {
   display: grid;
   grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--space-md);
   align-items: start;
 }
 .wlk .pv-frame.is-phone {
@@ -271,4 +270,43 @@
 .wlk .lk-items {
   margin: 0;
   padding-left: 20px;
+}
+
+/* Thẻ danh sách và thẻ sửa bộ phối: các khối cách nhau 16 bằng gap; bỏ lề trên mặc định của .card (styles.css
+   `.card > .row-between + *`) để không cộng hai lần. */
+.wlk .wlk-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+  align-content: start;
+}
+.wlk .card.wlk-card > .row-between + *,
+.wlk .card.wlk-card > h2 + * {
+  margin-top: 0;
+}
+
+/* Ô tìm theo DESIGN.md Ô nhập: nền trắng, viền --edge (lớp chung .is-search nền be không viền). */
+.wlk .input.is-search {
+  background: var(--paper);
+  border-color: var(--edge);
+}
+.wlk .input.is-search:disabled {
+  background: var(--surface);
+}
+/* Cột xem trước hẹp (ba cột trên laptop 1400–1600px): ảnh trên, chữ dưới, không dồn chữ thành cột 1–2 từ. */
+.wlk .pv-frame {
+  container-type: inline-size;
+}
+@container (max-width: 480px) {
+  .wlk .lk-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Chip "Chưa đủ để hiện" ở mục danh sách: nhỏ, một dòng, viền vàng mảnh (lý do ở khung Xem trước). */
+.wlk .wlk-chip {
+  display: inline-block;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--warn);
+  border-radius: 999px;
+  white-space: nowrap;
 }

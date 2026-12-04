@@ -37,11 +37,13 @@ import {
   ProductThumb,
   Segmented,
   Select,
+  Stack,
   StatusChip,
   Tabs,
   type ActionMenuItem,
   type DataColumn,
   type TabItem,
+  deletedStatusOptions,
 } from "../../ui";
 import {
   availableView,
@@ -66,6 +68,7 @@ import {
   type ListView,
   type QuickKey,
 } from "./productRules";
+import { usePhone } from "../inventory/m7Parts";
 import { warehouseSearchHint } from "../inventory/WarehouseSelect";
 import { ProductsExportButton } from "../reports/ProductsExportButton";
 import { useReportAccess } from "../reports/reportAccess";
@@ -258,191 +261,244 @@ export function ProductList() {
   };
   const summary = filterSummary(filters, names);
 
-  return (
-    <>
-      <PageHeader
-        title="Sản phẩm"
-        actions={
-          <>
-            {headerMenu.length > 0 && <ActionMenu label="Thao tác khác" items={headerMenu} />}
-            {canManage && <Button to={IMPORT_EXCEL}>Nhập Excel</Button>}
-            {canManage && (
-              <Button variant="primary" to={NEW_PRODUCT}>
-                Thêm mẫu
-              </Button>
-            )}
-          </>
-        }
-      />
-      <span hidden id={EXPORT_SLOT_ID}>
-        <ProductsExportButton />
-      </span>
-      <Tabs
-        label="Nhóm sản phẩm"
-        value={tab}
-        onChange={(k) => {
-          setUrl(filters, { view, tab: k === "deleted" ? "deleted" : "list" });
+  // H3 (chủ shop duyệt 03/12): trên điện thoại nút phụ "Nhập Excel" vào menu "…".
+  const phone = usePhone();
+  // Điện thoại: các ô chọn thu vào nút "Bộ lọc · n" (ô tìm giữ hiện); n = số ô đang lọc (kho, danh mục, nhãn).
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterCount =
+    (filters.warehouseId !== "" ? 1 : 0) + (filters.categoryId !== "" ? 1 : 0) + (filters.tagId !== "" ? 1 : 0);
+  const phoneMenu: ActionMenuItem[] = [
+    ...(canManage ? [{ label: "Nhập Excel", onSelect: () => void navigate(IMPORT_EXCEL) }] : []),
+    ...headerMenu,
+  ];
+
+  // Điểm 3: "Đã xóa" là một lựa chọn của ô lọc Trạng thái (trước là tab); địa chỉ ?tab=deleted giữ nguyên.
+  const statusSelect = (
+    <div className="pl-sel">
+      <Select
+        label="Trạng thái"
+        value={tab === "deleted" ? "deleted" : "active"}
+        onChange={(v) => {
+          setUrl(filters, { view, tab: v === "deleted" ? "deleted" : "list" });
         }}
-        tabs={[
-          { key: "list", label: "Sản phẩm", ...(counts.data === undefined ? {} : { count: counts.data.total }) },
-          { key: "deleted", label: "Đã xóa", ...(deleted.data === undefined ? {} : { count: deleted.data.length }) },
-        ]}
+        options={deletedStatusOptions(deleted.data?.length)}
       />
+    </div>
+  );
 
-      {tab === "list" && (
-        <>
-          <FilterBar
-            key={searchKey}
-            search={{
-              label: "Tìm sản phẩm",
-              placeholder: "Tìm theo mã mẫu, tên, SKU hoặc barcode",
-              defaultValue: filters.q,
-              onSearch: (q) => {
-                setFilters({ ...filters, q: q.trim().slice(0, MAX_Q) });
-              },
+  const selects = (
+    <>
+      {statusSelect}
+      {warehouses.length > 0 && (
+        <div className="pl-sel pl-sel-wh">
+          <Select
+            label="Kho tính có thể bán"
+            placeholder={warehouseSearchHint(warehouses.length)}
+            value={filters.warehouseId}
+            options={warehouses.map((w) => ({ value: w.id, label: w.label }))}
+            onChange={(v) => {
+              setFilters({ ...filters, warehouseId: v });
             }}
-            chips={chips}
-            onRemoveChip={removeChip}
-            onClearAll={clearFilters}
           />
-          <div className="pl-quick">
-            <Tabs
-              label="Lọc nhanh"
-              value={filters.quick}
-              onChange={(k) => {
-                setFilters({ ...filters, quick: QUICK_KEYS.find((q) => q === k) ?? "" });
-              }}
-              tabs={quickTabs}
-            />
-          </div>
-          {counts.isError && (
-            <p className="xs muted">
-              Chưa có số đếm của các nhãn lọc.{" "}
-              <Button size="sm" variant="text" onClick={() => void counts.refetch()}>
-                Thử lại
-              </Button>
-            </p>
-          )}
-          <div className="pl-bar">
-            {warehouses.length > 0 && (
-              <Select
-                label="Kho tính có thể bán"
-                placeholder={warehouseSearchHint(warehouses.length)}
-                value={filters.warehouseId}
-                options={warehouses.map((w) => ({ value: w.id, label: w.label }))}
-                onChange={(v) => {
-                  setFilters({ ...filters, warehouseId: v });
-                }}
-              />
-            )}
-            <Select
-              label="Danh mục"
-              value={filters.categoryId}
-              placeholder="Mọi danh mục"
-              options={catOptions.map((c) => ({ value: c.id, label: c.label }))}
-              onChange={(v) => {
-                setFilters({ ...filters, categoryId: v });
-              }}
-            />
-            <Select
-              label="Nhãn"
-              value={filters.tagId}
-              placeholder="Mọi nhãn"
-              options={(tags.data ?? []).map((t) => ({ value: t.id, label: t.name }))}
-              onChange={(v) => {
-                setFilters({ ...filters, tagId: v });
-              }}
-            />
-            <Segmented
-              label="Cách xem"
-              value={view}
-              onChange={(v) => {
-                setUrl(filters, { view: v === "grid" ? "grid" : "table", tab });
-              }}
-              options={[
-                { value: "table", label: "Bảng" },
-                { value: "grid", label: "Lưới ảnh" },
-              ]}
-            />
-          </div>
-
-          {view === "table" && (
-            <DataTable
-              caption="Sản phẩm"
-              columns={columns}
-              rows={items}
-              rowKey={(p) => p.id}
-              rowActions={rowActions}
-              actionsLabel={(p) => `Thao tác với mẫu ${p.code}`}
-              loading={list.isPending}
-              refreshing={busy || (list.isFetching && !list.isFetchingNextPage && items !== undefined)}
-              error={list.isError ? list.error : undefined}
-              onRetry={() => void list.refetch()}
-              empty={empty}
-              filtered={filtered}
-              filteredText={summary !== "" ? `Đang lọc: ${summary}.` : undefined}
-              onClearFilters={clearFilters}
-              more={
-                items === undefined
-                  ? undefined
-                  : {
-                      shown: items.length,
-                      hasMore: list.hasNextPage,
-                      noun: "mẫu",
-                      step: PAGE_SIZE,
-                      onMore: () => void list.fetchNextPage(),
-                      loading: list.isFetchingNextPage,
-                    }
-              }
-            />
-          )}
-          {view === "grid" && list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
-          {view === "grid" && <LoadingState active={list.isPending} label="Đang tải sản phẩm" kind="cards" />}
-          {view === "grid" && items?.length === 0 && (
-            <EmptyState
-              title={filtered ? "Không có kết quả nào khớp" : empty.title}
-              text={filtered ? (summary !== "" ? `Đang lọc: ${summary}.` : "Bỏ bớt bộ lọc để xem thêm.") : empty.text}
-              action={filtered ? { label: "Bỏ mọi bộ lọc", onClick: clearFilters } : empty.action}
-              secondary={filtered ? undefined : empty.secondary}
-            />
-          )}
-          {view === "grid" && items !== undefined && items.length > 0 && (
-            <ProductGrid
-              items={items}
-              showAvailable={showAvailable}
-              hasMore={list.hasNextPage}
-              loadingMore={list.isFetchingNextPage}
-              onMore={() => void list.fetchNextPage()}
-              rowActions={rowActions}
-            />
-          )}
-        </>
+        </div>
       )}
-
-      {tab === "deleted" && (
-        <DeletedItemsTable
-          caption="Mẫu đã xóa"
-          nameColumn={{
-            key: "name",
-            header: "Mẫu",
-            cell: (d) => (
-              <span className="p-cell">
-                <span className="grow">
-                  <span className="code">{d.code ?? ""}</span>
-                  <span className="p-name">{d.name}</span>
-                </span>
-              </span>
-            ),
+      <div className="pl-sel">
+        <Select
+          label="Danh mục"
+          value={filters.categoryId}
+          placeholder="Mọi danh mục"
+          options={catOptions.map((c) => ({ value: c.id, label: c.label }))}
+          onChange={(v) => {
+            setFilters({ ...filters, categoryId: v });
           }}
-          query={deleted}
-          busy={busy}
-          emptyTitle={TEXT_DELETED_EMPTY}
-          emptyText="Mẫu xóa trong 30 ngày gần nhất hiện ở đây."
-          label={(d) => `Thao tác với mẫu ${d.code ?? d.name}`}
-          onRestore={canManage ? (d) => void soft.undo(d) : undefined}
         />
-      )}
+      </div>
+      <div className="pl-sel">
+        <Select
+          label="Nhãn"
+          value={filters.tagId}
+          placeholder="Mọi nhãn"
+          options={(tags.data ?? []).map((t) => ({ value: t.id, label: t.name }))}
+          onChange={(v) => {
+            setFilters({ ...filters, tagId: v });
+          }}
+        />
+      </div>
     </>
+  );
+
+  return (
+    <div className="pl-page">
+      <Stack gap="lg">
+        <PageHeader
+          title="Sản phẩm"
+          actions={
+            <>
+              {phone ? (
+                phoneMenu.length > 0 && <ActionMenu label="Thao tác khác" items={phoneMenu} />
+              ) : (
+                <>
+                  {headerMenu.length > 0 && <ActionMenu label="Thao tác khác" items={headerMenu} />}
+                  {canManage && <Button to={IMPORT_EXCEL}>Nhập Excel</Button>}
+                </>
+              )}
+              {canManage && (
+                <Button variant="primary" to={NEW_PRODUCT}>
+                  Thêm mẫu
+                </Button>
+              )}
+            </>
+          }
+        />
+        <span hidden id={EXPORT_SLOT_ID}>
+          <ProductsExportButton />
+        </span>
+        <Stack gap="md">
+          {tab === "deleted" && <div className="pl-fb pl-status-only">{statusSelect}</div>}
+
+          {tab === "list" && (
+            <>
+              <div className="pl-fb">
+                <FilterBar
+                  key={searchKey}
+                  search={{
+                    label: "Tìm sản phẩm",
+                    placeholder: "Tìm theo mã mẫu, tên, SKU hoặc barcode",
+                    defaultValue: filters.q,
+                    onSearch: (q) => {
+                      setFilters({ ...filters, q: q.trim().slice(0, MAX_Q) });
+                    },
+                  }}
+                  chips={chips}
+                  onRemoveChip={removeChip}
+                  onClearAll={clearFilters}
+                  {...(phone
+                    ? {
+                        filterCount,
+                        filtersOpen,
+                        onToggleFilters: () => {
+                          setFiltersOpen(!filtersOpen);
+                        },
+                        panel: <div className="pl-panel">{selects}</div>,
+                      }
+                    : {})}
+                  extra={
+                    <>
+                      {!phone && selects}
+                      <Segmented
+                        label="Cách xem"
+                        value={view}
+                        onChange={(v) => {
+                          setUrl(filters, { view: v === "grid" ? "grid" : "table", tab });
+                        }}
+                        options={[
+                          { value: "table", label: "Bảng" },
+                          { value: "grid", label: "Lưới ảnh" },
+                        ]}
+                      />
+                    </>
+                  }
+                />
+              </div>
+              <div className="pl-quick">
+                <Tabs
+                  label="Lọc nhanh"
+                  value={filters.quick}
+                  onChange={(k) => {
+                    setFilters({ ...filters, quick: QUICK_KEYS.find((q) => q === k) ?? "" });
+                  }}
+                  tabs={quickTabs}
+                />
+              </div>
+              {counts.isError && (
+                <p className="xs muted">
+                  Chưa có số đếm của các nhãn lọc.{" "}
+                  <Button size="sm" variant="text" onClick={() => void counts.refetch()}>
+                    Thử lại
+                  </Button>
+                </p>
+              )}
+              {view === "table" && (
+                <DataTable
+                  caption="Sản phẩm"
+                  columns={columns}
+                  rows={items}
+                  rowKey={(p) => p.id}
+                  rowActions={rowActions}
+                  actionsLabel={(p) => `Thao tác với mẫu ${p.code}`}
+                  loading={list.isPending}
+                  refreshing={busy || (list.isFetching && !list.isFetchingNextPage && items !== undefined)}
+                  error={list.isError ? list.error : undefined}
+                  onRetry={() => void list.refetch()}
+                  empty={empty}
+                  filtered={filtered}
+                  filteredText={summary !== "" ? `Đang lọc: ${summary}.` : undefined}
+                  onClearFilters={clearFilters}
+                  more={
+                    items === undefined
+                      ? undefined
+                      : {
+                          shown: items.length,
+                          hasMore: list.hasNextPage,
+                          noun: "mẫu",
+                          step: PAGE_SIZE,
+                          onMore: () => void list.fetchNextPage(),
+                          loading: list.isFetchingNextPage,
+                        }
+                  }
+                />
+              )}
+              {view === "grid" && list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
+              {view === "grid" && <LoadingState active={list.isPending} label="Đang tải sản phẩm" kind="cards" />}
+              {view === "grid" && items?.length === 0 && (
+                <EmptyState
+                  title={filtered ? "Không có kết quả nào khớp" : empty.title}
+                  text={
+                    filtered ? (summary !== "" ? `Đang lọc: ${summary}.` : "Bỏ bớt bộ lọc để xem thêm.") : empty.text
+                  }
+                  action={filtered ? { label: "Bỏ mọi bộ lọc", onClick: clearFilters } : empty.action}
+                  secondary={filtered ? undefined : empty.secondary}
+                />
+              )}
+              {view === "grid" && items !== undefined && items.length > 0 && (
+                <ProductGrid
+                  items={items}
+                  showAvailable={showAvailable}
+                  hasMore={list.hasNextPage}
+                  loadingMore={list.isFetchingNextPage}
+                  onMore={() => void list.fetchNextPage()}
+                  rowActions={rowActions}
+                />
+              )}
+            </>
+          )}
+
+          {tab === "deleted" && (
+            <DeletedItemsTable
+              caption="Mẫu đã xóa"
+              nameColumn={{
+                key: "name",
+                header: "Mẫu",
+                cell: (d) => (
+                  <span className="p-cell">
+                    <span className="grow">
+                      <span className="code">{d.code ?? ""}</span>
+                      <span className="p-name">{d.name}</span>
+                    </span>
+                  </span>
+                ),
+              }}
+              query={deleted}
+              busy={busy}
+              emptyTitle={TEXT_DELETED_EMPTY}
+              emptyText="Mẫu xóa trong 30 ngày gần nhất hiện ở đây."
+              label={(d) => `Thao tác với mẫu ${d.code ?? d.name}`}
+              onRestore={canManage ? (d) => void soft.undo(d) : undefined}
+            />
+          )}
+        </Stack>
+      </Stack>
+    </div>
   );
 }
 
@@ -453,42 +509,68 @@ function productColumns(showAvailable: boolean): DataColumn<ProductListItem>[] {
     {
       key: "name",
       header: "Mẫu",
-      cell: (p) => (
-        <Link className="p-cell" to={productPath(p.id)}>
-          <Thumb p={p} />
-          <span className="grow">
-            <span className="p-meta-line">
-              <span className="code">{p.code}</span>
-              <span className="muted">
-                {p.categoryPath.length > 0 ? p.categoryPath.join(" › ") : "Chưa có danh mục"}
+      phone: "title",
+      width: "100%",
+      grow: true,
+      cell: (p) => {
+        const parts = [
+          p.code,
+          p.categoryPath.length > 0 ? p.categoryPath.join(" › ") : "Chưa có danh mục",
+          ...(p.colorCount !== undefined && p.colorCount > 0 ? [`${String(p.colorCount)} màu`] : []),
+        ];
+        const sub = parts.join(" · ");
+        return (
+          <Link className="p-cell" to={productPath(p.id)}>
+            <Thumb p={p} />
+            <span className="grow">
+              <span className="p-name" title={p.name}>
+                {p.name}
               </span>
-              {p.colorCount !== undefined && p.colorCount > 0 && <span className="muted">{p.colorCount} màu</span>}
-              {p.status !== "active" && <StatusChip tone="off">{STATUS_TEXT[p.status]}</StatusChip>}
+              <span className="p-sub" title={sub}>
+                {parts.map((x, i) => (
+                  <span key={`${String(i)}:${x}`}>
+                    {i > 0 && " · "}
+                    <span>{x}</span>
+                  </span>
+                ))}
+              </span>
             </span>
-            <span className="p-name">{p.name}</span>
-          </span>
-        </Link>
-      ),
+          </Link>
+        );
+      },
+    },
+    {
+      key: "status",
+      header: <span className="sr-only">Trạng thái</span>,
+      phone: "badge",
+      width: "1%",
+      cell: (p) => (p.status === "active" ? null : <StatusChip tone="off">{STATUS_TEXT[p.status]}</StatusChip>),
     },
     {
       key: "price",
       header: "Giá bán",
-      align: "right",
+      kind: "money",
+      phone: "value",
       cell: (p) => <span className="num nowrap">{priceText(p)}</span>,
     },
     ...(showAvailable
       ? [
-          { key: "sizes", header: "Size còn bán được", cell: (p: ProductListItem) => <SizeCell p={p} /> },
+          {
+            key: "sizes",
+            header: "Size còn bán được",
+            cell: (p: ProductListItem) => <SizeCell p={p} />,
+          },
           {
             key: "sold",
             header: "Bán 30 ngày",
-            align: "right" as const,
+            kind: "number" as const,
+            phone: "hide" as const,
             cell: (p: ProductListItem) => <span className="num">{p.sold30d ?? 0}</span>,
           },
           {
             key: "available",
             header: "Có thể bán",
-            align: "right" as const,
+            kind: "number" as const,
             cell: (p: ProductListItem) => <AvailableCell p={p} />,
           },
         ]
@@ -496,7 +578,7 @@ function productColumns(showAvailable: boolean): DataColumn<ProductListItem>[] {
           {
             key: "sold",
             header: "Bán 30 ngày",
-            align: "right" as const,
+            kind: "number" as const,
             cell: (p: ProductListItem) => <span className="num">{p.sold30d ?? 0}</span>,
           },
         ]),
@@ -509,7 +591,7 @@ function SizeCell({ p }: { p: ProductListItem }) {
   return (
     <span className="pl-sizes">
       {chips.map((c) => (
-        <span key={c.size} className={`pl-size pl-size-${c.tone}`}>
+        <span key={c.size} className={`pl-size pl-size-${c.tone}`} title={c.text}>
           {c.text}
         </span>
       ))}

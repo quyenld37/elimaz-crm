@@ -180,7 +180,7 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
           </>
         }
       >
-        <div className="grid-f" style={{ gap: 8 }}>
+        <div className="grid-f">
           <label className="field">
             <span>Phím tắt *</span>
             <input
@@ -312,9 +312,7 @@ export function TemplatesPage() {
       <div className={editing === null ? "cfg" : "set-split set-split-tpl"}>
         <section className="card">
           <div className="row-between">
-            <h2>
-              Mẫu trả lời <span className="small muted">{String(all.length)}</span>
-            </h2>
+            <h2>Mẫu trả lời</h2>
             {canCreate && (
               <Button
                 onClick={() => {
@@ -325,7 +323,7 @@ export function TemplatesPage() {
               </Button>
             )}
           </div>
-          <div className="line-f">
+          <div className="tpl-filter">
             <SearchField label="Tìm mẫu" placeholder="Tìm theo phím tắt, tên, nội dung" onSearch={setQuery} />
             <Select
               label="Áp cho"
@@ -363,6 +361,7 @@ export function TemplatesPage() {
               {
                 key: "t",
                 header: "Mẫu",
+                phone: "title",
                 cell: (t) => (
                   <Button
                     variant="text"
@@ -370,12 +369,20 @@ export function TemplatesPage() {
                       setEditing(t);
                     }}
                   >
-                    <b>/{t.shortcut}</b> · {t.title}
+                    <span className="tpl-name" title={`/${t.shortcut} · ${t.title}`}>
+                      <b className="ellip">/{t.shortcut}</b> <span className="ellip">· {t.title}</span>
+                    </span>
                   </Button>
                 ),
               },
-              { key: "scope", header: "Áp cho", cell: scopeName },
-              { key: "body", header: "Nội dung", truncate: true, cell: (t) => <span className="muted">{t.body}</span> },
+              { key: "scope", header: "Áp cho", phone: "meta", truncate: true, cell: scopeName },
+              {
+                key: "body",
+                header: "Nội dung",
+                phone: "hide",
+                truncate: true,
+                cell: (t) => <span className="muted">{t.body}</span>,
+              },
             ]}
           />
         </section>

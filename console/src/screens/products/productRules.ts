@@ -1,5 +1,6 @@
 // Luật hiển thị của màn Danh sách sản phẩm (kế hoạch M1 Task 50; mockup docs/mockups/m1/san-pham-danh-sach.html).
 // Tìm không dấu, lọc danh mục gồm con, tính "có thể bán" đều ở API (catalog.ListProducts); ở đây chỉ dựng chữ.
+import type { Tone } from "../../ui";
 import type {
   Category,
   FileVariant,
@@ -43,10 +44,11 @@ export function availableView(p: ProductListItem): AvailableView | null {
 }
 
 /** Chữ trên chip trạng thái của dòng. */
-export const STATUS_CHIP: Readonly<Record<ProductStatus, { label: string; className: string }>> = {
-  active: { label: "Đang bán", className: "chip chip-ok" },
-  draft: { label: "Nháp · ẩn với khách", className: "chip" },
-  discontinued: { label: "Ngừng bán", className: "chip chip-line" },
+/** Chip trạng thái mẫu (ux-0312, sáu tông): đang bán = xong tốt, nháp = mới (chưa đăng), ngừng bán = đã tắt. */
+export const STATUS_CHIP: Readonly<Record<ProductStatus, { label: string; tone: Tone }>> = {
+  active: { label: "Đang bán", tone: "success" },
+  draft: { label: "Nháp · ẩn với khách", tone: "new" },
+  discontinued: { label: "Ngừng bán", tone: "off" },
 };
 
 export const STATUSES: readonly ProductStatus[] = ["active", "draft", "discontinued"];

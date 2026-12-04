@@ -208,9 +208,7 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
         )}
         {lookupError !== null && <Notice tone="err" title={lookupError} />}
 
-        {lines.length === 0 ? (
-          <p className="small muted">Chưa có món nào. Quét hoặc gõ SKU để thêm.</p>
-        ) : (
+        {lines.length > 0 && (
           <div>
             {lines.map((l) => {
               const qe = qtyError(l.qty);
@@ -339,13 +337,17 @@ export function LegacyReturnForm(props: { onCreated: () => void; onJump: (day: s
         </>
       )}
 
-      <ActionBar note={create.pending ? "Đang nhập… không bấm lại" : summary(lines)}>
+      <ActionBar
+        note={
+          create.pending ? "Đang nhập… không bấm lại" : lines.length > 0 && reason !== null ? reason : summary(lines)
+        }
+      >
         <Button
           variant="primary"
           loading={create.pending}
           loadingLabel="Đang nhập…"
           disabled={reason !== null}
-          disabledReason={reason ?? undefined}
+          title={reason ?? undefined}
           onClick={() => {
             create.reset();
             setAsking(true);

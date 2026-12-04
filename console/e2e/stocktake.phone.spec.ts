@@ -268,7 +268,7 @@ test.describe("điện thoại 390", () => {
     await page.clock.runFor(799);
     expect(fake.writesTo(`/lines/${DAM.variantId}`)).toHaveLength(0);
     await page.clock.runFor(1);
-    await expect(last.getByText("Đã lưu")).toBeVisible();
+    await expect(last.getByText("Đã lưu")).toBeAttached();
     await page.clock.resume();
     const puts = fake.writesTo(`/lines/${DAM.variantId}`);
     expect(puts).toHaveLength(1);
@@ -374,7 +374,7 @@ test.describe("điện thoại 390", () => {
     await last.getByRole("button", { name: "Thêm 1" }).tap();
     await expect(last.locator(".count-big")).toHaveText("2");
     await last.getByRole("textbox", { name: "Số đếm" }).fill("11");
-    await expect(last.getByText("Đã lưu")).toBeVisible();
+    await expect(last.getByText("Đã lưu")).toBeAttached();
     await expect.poll(() => fake.stocktake?.lines.find((l) => l.variantId === SET.variantId)?.counted).toBe(11);
     await last.getByRole("button", { name: "Bớt 1" }).tap();
     await expect(lineOf(page, "SET0012-XAM-M").getByRole("textbox", { name: "Số đếm SET0012-XAM-M" })).toHaveValue(

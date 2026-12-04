@@ -97,7 +97,7 @@ describe("Danh sách bảng kê", () => {
     fake.statements = [statement({ id: S_FAILED, carrierAccountName: long })];
     renderAt("/cod/statements");
     const name = await screen.findByText(long);
-    expect(name.closest(".who-c")).not.toBeNull();
+    expect(name.closest(".cod-who")).not.toBeNull();
   });
 
   it("còn nextCursor: có Tải thêm và gọi đúng con trỏ; trang sau lỗi thì giữ bảng, báo lỗi và Thử lại tải được", async () => {

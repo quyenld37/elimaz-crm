@@ -5,7 +5,7 @@
 // (docs/tasks/task-329.md, Quyết định 1).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import {
   applyStocktake,
   cancelStocktake,
@@ -161,7 +161,7 @@ export function StocktakeStart() {
             <div>
               <Button
                 variant="primary"
-                title={`Bắt đầu kiểm ${wh.name}`}
+                aria-label={`Bắt đầu kiểm ${wh.name}`}
                 loading={start.pending}
                 loadingLabel="Đang bắt đầu"
                 onClick={() => {
@@ -179,7 +179,7 @@ export function StocktakeStart() {
                   });
                 }}
               >
-                {`Bắt đầu kiểm ${wh.name}`}
+                Bắt đầu kiểm
               </Button>
             </div>
             <p className="small muted">Mỗi kho chỉ có một phiên mở. Trong lúc kiểm vẫn bán và giao hàng bình thường.</p>
@@ -187,9 +187,9 @@ export function StocktakeStart() {
             {canAt(grants ?? [], PERM_OPENING, wh.id) && (
               <p className="small">
                 <span className="muted">Kho mới chưa có tồn? </span>
-                <Button variant="text" size="sm" to={`/kho/mo-so?kho=${wh.id}`}>
+                <Link className="stk-link" to={`/kho/mo-so?kho=${wh.id}`}>
                   Mở sổ kho này
-                </Button>
+                </Link>
               </p>
             )}
           </div>
@@ -296,6 +296,8 @@ const STATUS_TEXT: Record<Exclude<SaveStatus, "error">, { text: string; cls: str
 
 function SaveState({ e }: { e: ScanEntry }) {
   if (e.status === "error") return <span className="stk-save err-text">{e.message}</span>;
+  // Đã lưu là trạng thái bình thường: chỉ đọc cho trình đọc màn hình, không lặp chữ ở mọi dòng.
+  if (e.status === "saved") return <span className="sr-only">Đã lưu</span>;
   const s = STATUS_TEXT[e.status];
   return <span className={`stk-save ${s.cls}`}>{s.text}</span>;
 }
@@ -451,7 +453,7 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
   if (st.status === "cancelled") {
     return (
       <>
-        <PageHeader title={heading} crumbs={crumbs} />
+        <PageHeader title={heading} crumbs={crumbs} status={<StatusChip tone="off">Đã hủy</StatusChip>} />
         <Notice tone="info" title={`Phiên ${st.code} đã hủy.`}>
           Tồn không đổi.
         </Notice>
@@ -614,12 +616,13 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
   };
   return (
     <>
-      <PageHeader title={heading} crumbs={crumbs} />
+      <PageHeader
+        title={heading}
+        crumbs={crumbs}
+        status={<StatusChip tone="current">Đang mở</StatusChip>}
+        meta={`Mở lúc ${shortTime(st.createdAt)} · ${String(scan.entries.length)} mã đã đếm · vẫn bán và giao bình thường`}
+      />
       <div className="stk-stack">
-        <div className="stk-head">
-          <StatusChip tone="current">Đang mở</StatusChip>
-          <span className="small muted">{`Mở lúc ${shortTime(st.createdAt)} · ${String(scan.entries.length)} mã đã đếm · vẫn bán và giao bình thường`}</span>
-        </div>
         <div className="stk-grid">
           <ScanPanel scan={scan} nameOf={nameOf} canCount={canCount} />
           <CountedList scan={scan} nameOf={nameOf} canCount={canCount} />
@@ -836,7 +839,7 @@ function CountedList({ scan, nameOf, canCount }: { scan: Scan; nameOf: NameOf; c
 const KIND_CHIP: Record<LineKind, { text: string; tone: Tone }> = {
   match: { text: "Không chỉnh", tone: "off" },
   over: { text: "Thừa", tone: "current" },
-  under: { text: "Thiếu", tone: "new" },
+  under: { text: "Thiếu", tone: "attention" },
   short_held: { text: "Thiếu so với phần giữ", tone: "danger" },
 };
 
@@ -857,7 +860,8 @@ function LineName({ l, nameOf }: { l: StocktakeLine; nameOf: NameOf }) {
   );
 }
 
-const deltaCls = (d: number) => (d < 0 ? "bold num err-text" : "bold num");
+// Chênh âm không tô đỏ: chip "Thiếu" (vàng) đã báo; đỏ chỉ cho "Thiếu so với phần giữ" (ux-0312).
+const DELTA_CLS = "bold num";
 
 /** Bảng một dòng mỗi mã lệch (điện thoại: thẻ). */
 function DiffList({ rows, nameOf, phone }: { rows: readonly StocktakeLine[]; nameOf: NameOf; phone: boolean }) {
@@ -890,7 +894,7 @@ function DiffList({ rows, nameOf, phone }: { rows: readonly StocktakeLine[]; nam
               </div>
               <div>
                 <dt>Chênh</dt>
-                <dd className={deltaCls(l.delta)}>{signedDelta(l.delta)}</dd>
+                <dd className={DELTA_CLS}>{signedDelta(l.delta)}</dd>
               </div>
             </dl>
           </div>
@@ -913,7 +917,7 @@ function DiffList({ rows, nameOf, phone }: { rows: readonly StocktakeLine[]; nam
       key: "delta",
       header: "Chênh",
       align: "right",
-      cell: (l) => <span className={deltaCls(l.delta)}>{signedDelta(l.delta)}</span>,
+      cell: (l) => <span className={DELTA_CLS}>{signedDelta(l.delta)}</span>,
     },
     { key: "kind", header: "Kết quả", cell: (l) => <KindChip l={l} /> },
   ];

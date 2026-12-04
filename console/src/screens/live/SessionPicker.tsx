@@ -151,7 +151,7 @@ export function AddSessionDialog({ pages, onClose }: { pages: readonly ChannelAc
       }
     >
       {done !== null ? (
-        <div className="box box-ok small">{`Đã thêm phiên ${sessionTitle(done)}. CRM mở luồng comment trong ít giây.`}</div>
+        <Notice tone="ok">{`Đã thêm phiên ${sessionTitle(done)}. CRM mở luồng comment trong ít giây.`}</Notice>
       ) : (
         <>
           <label className="field">

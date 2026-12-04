@@ -21,6 +21,7 @@ import { ActionMenu, type ActionMenuItem } from "./ActionMenu";
 import { Button } from "./Button";
 import { Checkbox } from "./Choice";
 import { EmptyState, ErrorState, type EmptyAction } from "./PageState";
+import { groupDigits } from "./fieldFormat";
 import { useLongPress } from "./useLongPress";
 
 export interface DataColumn<T> {
@@ -36,6 +37,12 @@ export interface DataColumn<T> {
   /** Cắt chữ dài "…" ở một dòng (đọc đủ ở màn chi tiết); chỉ cho cột chữ. */
   truncate?: boolean;
   width?: string;
+  /** Cột chữ chính (tên): chiếm phần bề ngang còn lại của bảng, một dòng cắt "…" (không bị chia đều với cột khác). */
+  grow?: boolean;
+  /** Vị trí trong thẻ trên điện thoại (dưới 760px, ux-0312): `title` dòng đầu bên trái (mặc định: cột chữ đầu tiên),
+   * `badge` dòng đầu bên phải (chip trạng thái), `meta` dòng phụ bên trái, `value` bên phải dòng phụ (tiền), `hide` bỏ
+   * trên điện thoại. Không khai: một dòng "nhãn cột · giá trị". Bảng ảo (`virtual`) giữ dạng bảng cuộn ngang. */
+  phone?: "title" | "badge" | "meta" | "value" | "hide";
   /** Ô ở chân bảng (tổng); không cột nào khai thì không có chân bảng. */
   footer?: ReactNode;
 }
@@ -248,6 +255,12 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
   const nText = Math.max(1, p.columns.filter((c) => !isFixedKind(c)).length);
   const tableVars: TableVars = { "--dt-nt": nText, "--dt-nf": cols - nText };
   const hasFooter = p.columns.some((c) => c.footer !== undefined);
+  // Thẻ trên điện thoại: cột nào khai `phone` theo khai; không cột nào là `title` thì cột chữ đầu tiên làm tiêu đề thẻ.
+  const titleKey = p.columns.some((c) => c.phone === "title")
+    ? undefined
+    : p.columns.find((c) => c.phone === undefined && !isFixedKind(c))?.key;
+  const phoneRole = (c: DataColumn<T>) => c.phone ?? (c.key === titleKey ? "title" : "row");
+  const cards = virt === undefined;
   const toggleAll = (on: boolean) => {
     if (!sel) return;
     const next = new Set(sel.selected);
@@ -289,7 +302,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
           cuộn và chỉ dựng vài chục dòng đầu (reviewer gộp Task 574). */}
       <div className={win === undefined ? "ui-dt-scroll" : "ui-dt-scroll ui-dt-scroll-win"}>
         <table
-          className={sel ? "ui-dt ui-dt-lp" : "ui-dt"}
+          className={["ui-dt", sel ? "ui-dt-lp" : "", cards ? "ui-dt-cards" : ""].filter((c) => c !== "").join(" ")}
           style={tableVars}
           aria-label={p.caption}
           aria-busy={locked ? true : undefined}
@@ -315,7 +328,10 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
                   <th
                     key={c.key}
                     scope="col"
-                    className={`${rightAligned(c) ? "ui-dt-r " : ""}${active ? "ui-dt-sorted" : ""}`}
+                    className={
+                      `${rightAligned(c) ? "ui-dt-r " : ""}${active ? "ui-dt-sorted " : ""}${c.grow === true ? "ui-dt-grow" : ""}`.trim() ||
+                      undefined
+                    }
                     style={c.width ? { width: c.width } : undefined}
                     aria-sort={active ? (active.dir === "asc" ? "ascending" : "descending") : undefined}
                   >
@@ -414,13 +430,15 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
                     // Bảng ảo: mọi dòng cao đúng `rowHeight`, nên chữ luôn một dòng.
                     const oneLine = c.truncate === true || virt !== undefined;
                     const plain = isPlainText(content);
-                    const cls = `${rightAligned(c) ? "ui-dt-r " : ""}${fixed ? "ui-dt-fixed" : oneLine && plain ? "ui-dt-trunc" : ""}`;
+                    const cls = `${rightAligned(c) ? "ui-dt-r " : ""}${fixed ? "ui-dt-fixed" : oneLine && plain ? "ui-dt-trunc" : ""}${c.grow === true ? " ui-dt-grow" : ""}`;
                     const wrapCls = !plain ? "ui-dt-text ui-dt-free" : oneLine ? "ui-dt-text ui-dt-one" : "ui-dt-text";
                     return (
                       <td
                         key={c.key}
                         className={cls.trim() || undefined}
                         title={!fixed && oneLine && typeof content === "string" ? content : undefined}
+                        data-ph={phoneRole(c)}
+                        data-label={typeof c.header === "string" ? c.header : undefined}
                       >
                         {fixed ? content : <div className={wrapCls}>{content}</div>}
                       </td>
@@ -447,13 +465,19 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
           {hasFooter && (
             <tfoot>
               <tr>
-                {sel && <td />}
+                {sel && <td data-ph="hide" />}
+                {/* Điện thoại: dòng tổng thành một thẻ; ô cột tiêu đề (thường "Tổng") đứng đầu, ô khác "nhãn · giá trị". */}
                 {p.columns.map((c) => (
-                  <td key={c.key} className={rightAligned(c) ? "ui-dt-r" : undefined}>
+                  <td
+                    key={c.key}
+                    className={rightAligned(c) ? "ui-dt-r" : undefined}
+                    data-ph={c.footer === undefined ? "hide" : c.key === titleKey ? "title" : "row"}
+                    data-label={c.key !== titleKey && typeof c.header === "string" ? c.header : undefined}
+                  >
                     {c.footer}
                   </td>
                 ))}
-                {p.rowActions && <td />}
+                {p.rowActions && <td data-ph="hide" />}
               </tr>
             </tfoot>
           )}
@@ -469,7 +493,7 @@ function MoreBar({ more, locked, id }: { more: DataTableMore; locked: boolean; i
   const n = more.step !== undefined ? (left !== undefined ? Math.min(more.step, left) : more.step) : left;
   const text =
     more.total !== undefined
-      ? `Đang xem ${String(more.shown)} / ${String(more.total)} ${more.noun}`
+      ? `${groupDigits(more.shown)} trên ${groupDigits(more.total)} ${more.noun}`
       : more.hasMore
         ? `Đang xem ${String(more.shown)} ${more.noun}, còn nữa`
         : `Đã xem hết ${String(more.shown)} ${more.noun}`;

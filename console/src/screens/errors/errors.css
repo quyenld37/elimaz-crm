@@ -1,6 +1,6 @@
 /* Màn Sự kiện lỗi (mockup docs/mockups/m1/su-kien-loi.html): nội dung lỗi cắt 2 dòng, bấm thì mở đủ. */
 .err-msg {
-  margin-top: 4px;
+  margin-top: var(--space-xs);
   max-width: 640px;
 }
 .err-msg summary {

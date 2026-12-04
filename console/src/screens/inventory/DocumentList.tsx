@@ -18,7 +18,17 @@ import { KINDS, KIND_LABEL, STATUSES, STATUS_LABEL, formatTime } from "./documen
 import { canAt } from "./stocktakeRules";
 import { warehouseSearchHint } from "./WarehouseSelect";
 import "./inventory.css";
-import { ActionMenu, Button, DataTable, PageHeader, Select, StatusChip, statusTone, type DataColumn } from "../../ui";
+import {
+  ActionMenu,
+  Button,
+  DataTable,
+  PageHeader,
+  Select,
+  Stack,
+  StatusChip,
+  statusTone,
+  type DataColumn,
+} from "../../ui";
 
 export const DOCS_PATH = "/kho/phieu";
 export const NEW_DOC = "moi";
@@ -71,126 +81,137 @@ export function DocumentList() {
     {
       key: "code",
       header: "Phiếu",
+      phone: "title",
       cell: (d) => (
         <Link className="bold cell-a" to={`${DOCS_PATH}/${encodeURIComponent(d.id)}`}>
           {d.code}
         </Link>
       ),
     },
-    { key: "kind", header: "Loại", cell: (d) => KIND_LABEL[d.kind] },
-    { key: "warehouse", header: "Kho", cell: (d) => warehouseName(d.warehouseId) },
+    { key: "kind", header: "Loại", phone: "meta", cell: (d) => KIND_LABEL[d.kind] },
+    { key: "warehouse", header: "Kho", phone: "meta", truncate: true, cell: (d) => warehouseName(d.warehouseId) },
     {
       key: "supplier",
       header: "Nhà cung cấp",
+      phone: "hide",
       truncate: true,
       cell: (d) => (d.supplierName === "" ? <span className="muted">—</span> : d.supplierName),
     },
     {
       key: "status",
       header: "Trạng thái",
+      phone: "badge",
       cell: (d) => <StatusChip tone={statusTone("stockDocument", d.status)}>{STATUS_LABEL[d.status]}</StatusChip>,
     },
-    { key: "created", header: "Tạo", cell: (d) => <span className="small">{formatTime(d.createdAt)}</span> },
+    {
+      key: "created",
+      header: "Tạo",
+      kind: "date",
+      phone: "value",
+      cell: (d) => <span className="small num">{formatTime(d.createdAt)}</span>,
+    },
   ];
 
   return (
-    <>
-      <PageHeader
-        title="Phiếu kho"
-        actions={
-          canCreate ? (
-            <span className="doc-new">
-              <Button variant="primary" to={`${DOCS_PATH}/${NEW_DOC}?kind=import`}>
-                Tạo phiếu nhập
-              </Button>
-              <ActionMenu
-                label="Tạo loại phiếu khác"
-                items={KINDS.filter((k) => k !== "import").map((k) => ({
-                  label: `Tạo ${KIND_LABEL[k].toLowerCase()}`,
-                  onSelect: () => {
-                    void navigate(`${DOCS_PATH}/${NEW_DOC}?kind=${k}`);
-                  },
-                }))}
-              />
-            </span>
-          ) : undefined
-        }
-      />
-
-      <div className="inv-filters inv-nolbl">
-        <Select
-          label="Kho"
-          placeholder={warehouseSearchHint(list.length + 1)}
-          value={warehouseId}
-          options={[
-            { value: "", label: "Kho · Mọi kho" },
-            ...list.map((w) => ({ value: w.id, label: `Kho · ${w.name}` })),
-          ]}
-          onChange={setWarehouseId}
-        />
-        <Select
-          label="Trạng thái phiếu"
-          value={status}
-          options={[
-            { value: "", label: "Trạng thái · Mọi trạng thái" },
-            ...STATUSES.map((s) => ({ value: s, label: `Trạng thái · ${STATUS_LABEL[s]}` })),
-          ]}
-          onChange={(v) => {
-            setStatus(isStatus(v) ? v : "");
-          }}
-        />
-        <Select
-          label="Loại phiếu"
-          value={kind}
-          options={[
-            { value: "", label: "Loại · Mọi loại" },
-            ...KINDS.map((k) => ({ value: k, label: `Loại · ${KIND_LABEL[k]}` })),
-          ]}
-          onChange={(v) => {
-            setKind(isKind(v) ? v : "");
-          }}
-        />
-      </div>
-
-      <div className="doc-cards">
-        <DataTable
-          caption="Phiếu kho"
-          columns={columns}
-          rows={rows}
-          rowKey={(d) => d.id}
-          rowClass={rowClass}
-          loading={docs.isPending}
-          loadingLabel="Đang tải phiếu kho"
-          refreshing={docs.isFetching && !docs.isFetchingNextPage && rows !== undefined}
-          error={docs.isError ? docs.error : undefined}
-          onRetry={() => void docs.refetch()}
-          empty={{
-            title: "Chưa có phiếu kho nào",
-            text: "Phiếu nhập làm tồn kho tăng khi ghi sổ.",
-            action: canCreate ? { label: "Tạo phiếu nhập", to: `${DOCS_PATH}/${NEW_DOC}?kind=import` } : undefined,
-          }}
-          filtered={filtered}
-          filteredText="Đổi hoặc bỏ bớt bộ lọc để xem thêm."
-          onClearFilters={() => {
-            setWarehouseId("");
-            setStatus("");
-            setKind("");
-          }}
-          more={
-            rows === undefined
-              ? undefined
-              : {
-                  shown: rows.length,
-                  hasMore: docs.hasNextPage,
-                  noun: "phiếu mới nhất",
-                  step: PAGE_SIZE,
-                  onMore: () => void docs.fetchNextPage(),
-                  loading: docs.isFetchingNextPage,
-                }
+    <div className="doc-list">
+      <Stack gap="lg">
+        <PageHeader
+          title="Phiếu kho"
+          actions={
+            canCreate ? (
+              <span className="doc-new">
+                <Button variant="primary" to={`${DOCS_PATH}/${NEW_DOC}?kind=import`}>
+                  Tạo phiếu nhập
+                </Button>
+                <ActionMenu
+                  label="Tạo loại phiếu khác"
+                  items={KINDS.filter((k) => k !== "import").map((k) => ({
+                    label: `Tạo ${KIND_LABEL[k].toLowerCase()}`,
+                    onSelect: () => {
+                      void navigate(`${DOCS_PATH}/${NEW_DOC}?kind=${k}`);
+                    },
+                  }))}
+                />
+              </span>
+            ) : undefined
           }
         />
-      </div>
-    </>
+
+        <Stack gap="md">
+          <div className="inv-filters inv-nolbl">
+            <Select
+              label="Kho"
+              placeholder={warehouseSearchHint(list.length + 1)}
+              value={warehouseId}
+              options={[
+                { value: "", label: "Kho · Mọi kho" },
+                ...list.map((w) => ({ value: w.id, label: `Kho · ${w.name}` })),
+              ]}
+              onChange={setWarehouseId}
+            />
+            <Select
+              label="Trạng thái phiếu"
+              value={status}
+              options={[
+                { value: "", label: "Trạng thái · Mọi trạng thái" },
+                ...STATUSES.map((s) => ({ value: s, label: `Trạng thái · ${STATUS_LABEL[s]}` })),
+              ]}
+              onChange={(v) => {
+                setStatus(isStatus(v) ? v : "");
+              }}
+            />
+            <Select
+              label="Loại phiếu"
+              value={kind}
+              options={[
+                { value: "", label: "Loại · Mọi loại" },
+                ...KINDS.map((k) => ({ value: k, label: `Loại · ${KIND_LABEL[k]}` })),
+              ]}
+              onChange={(v) => {
+                setKind(isKind(v) ? v : "");
+              }}
+            />
+          </div>
+
+          <DataTable
+            caption="Phiếu kho"
+            columns={columns}
+            rows={rows}
+            rowKey={(d) => d.id}
+            rowClass={rowClass}
+            loading={docs.isPending}
+            loadingLabel="Đang tải phiếu kho"
+            refreshing={docs.isFetching && !docs.isFetchingNextPage && rows !== undefined}
+            error={docs.isError ? docs.error : undefined}
+            onRetry={() => void docs.refetch()}
+            empty={{
+              title: "Chưa có phiếu kho nào",
+              text: "Phiếu nhập làm tồn kho tăng khi ghi sổ.",
+              action: canCreate ? { label: "Tạo phiếu nhập", to: `${DOCS_PATH}/${NEW_DOC}?kind=import` } : undefined,
+            }}
+            filtered={filtered}
+            filteredText="Đổi hoặc bỏ bớt bộ lọc để xem thêm."
+            onClearFilters={() => {
+              setWarehouseId("");
+              setStatus("");
+              setKind("");
+            }}
+            more={
+              rows === undefined
+                ? undefined
+                : {
+                    shown: rows.length,
+                    hasMore: docs.hasNextPage,
+                    noun: "phiếu mới nhất",
+                    step: PAGE_SIZE,
+                    onMore: () => void docs.fetchNextPage(),
+                    loading: docs.isFetchingNextPage,
+                  }
+            }
+          />
+        </Stack>
+      </Stack>
+    </div>
   );
 }
 

@@ -124,10 +124,12 @@ export interface SegmentedProps {
   value: string;
   onChange: (value: string) => void;
   options: ChoiceOption[];
+  /** `soft`: đoạn đang chọn nền surface-strong, chữ ink (nhóm phụ); mặc định nền đen. Một màn chỉ nên có một nhóm nền đen. */
+  tone?: "default" | "soft";
 }
 
 /** Nút chọn đoạn (Ngày | Nhân viên | Kênh): một đoạn luôn được chọn; ←→ chuyển, Tab chỉ dừng ở đoạn đang chọn. */
-export function Segmented({ label, value, onChange, options }: SegmentedProps) {
+export function Segmented({ label, value, onChange, options, tone = "default" }: SegmentedProps) {
   const refs = useRef(new Map<string, HTMLButtonElement>());
   const enabled = options.filter((o) => o.disabled !== true);
   const current = enabled.some((o) => o.value === value) ? value : enabled[0]?.value;
@@ -143,7 +145,7 @@ export function Segmented({ label, value, onChange, options }: SegmentedProps) {
     refs.current.get(next.value)?.focus();
   };
   return (
-    <div className="ui-seg" role="radiogroup" aria-label={label}>
+    <div className={tone === "soft" ? "ui-seg ui-seg-soft" : "ui-seg"} role="radiogroup" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.value}

@@ -5,7 +5,7 @@
 // lên, tên không dấu); đang tìm thì tìm trong mọi khách (máy chủ không cho nhóm đi cùng chuỗi tìm). Tải thêm theo con trỏ.
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { listCustomers, type CustomerListItem, type CustomerPage } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
@@ -18,14 +18,17 @@ import {
   Notice,
   PageHeader,
   Select,
+  Stack,
   StatusChip,
   Tabs,
   type ActionMenuItem,
   type DataColumn,
   type TabItem,
+  deletedStatusOptions,
 } from "../../ui";
 import { customerQuery, displayPhone, shortDate } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
+import { usePhone } from "../inventory/m7Parts";
 import { CreateCustomerDialog } from "./CreateCustomerDialog";
 import { CUSTOMER_TOPIC, useCustomerCounts, useDeletedCustomers, usePerms, useTags } from "./customerData";
 import {
@@ -60,7 +63,7 @@ const digits = (s: string) => s.replace(/\D/g, "");
 
 /** SĐT hiện trên dòng: số khớp lần tìm (nếu có) với đuôi đã khớp được đánh dấu; không thì số đầu tiên. */
 function Phone({ c, q }: { c: CustomerListItem; q: string }) {
-  const byPhone = c.matchedBy === "phone" || c.matchedBy === "phone_tail";
+  const byPhone = q !== "" && (c.matchedBy === "phone" || c.matchedBy === "phone_tail");
   const want = digits(q);
   const phone = (byPhone ? c.phones.find((p) => digits(p).endsWith(want)) : undefined) ?? c.phones[0];
   if (phone === undefined) return <span className="muted">Chưa có</span>;
@@ -142,6 +145,7 @@ export function CustomerList() {
     {
       key: "name",
       header: "Khách",
+      phone: "title",
       cell: (r) => (
         <div className="k-cus">
           <Avatar name={r.fullName} />
@@ -149,8 +153,14 @@ export function CustomerList() {
             <Link className="cell-a bold" to={`/khach/${r.id}`} title={r.fullName}>
               {r.fullName}
             </Link>
-            <span className="small muted num">
-              {r.code} · <Phone c={r} q={q} />
+            <span className="small muted num k-sub">
+              <span>{r.code}</span>
+              <span className="k-sep" aria-hidden="true">
+                ·
+              </span>
+              <span className="k-ph">
+                <Phone c={r} q={q} />
+              </span>
             </span>
           </div>
         </div>
@@ -168,6 +178,7 @@ export function CustomerList() {
     {
       key: "tags",
       header: "Nhãn",
+      phone: "badge",
       cell: (r) => {
         const chips = segmentChips(r.stats, c?.thresholds, now);
         return chips.length === 0 ? (
@@ -183,10 +194,11 @@ export function CustomerList() {
         );
       },
     },
-    { key: "orders", header: "Đơn", align: "right", cell: (r) => r.stats.orderCount },
+    { key: "orders", header: "Đơn", kind: "number", phone: "hide", cell: (r) => r.stats.orderCount },
     {
       key: "receive",
       header: "Nhận / hoàn",
+      phone: "meta",
       cell: (r) => {
         const hi = isReturnsRisk(r.stats.returnRateBp);
         return (
@@ -199,10 +211,12 @@ export function CustomerList() {
         );
       },
     },
-    { key: "spent", header: "Đã chi", align: "right", cell: (r) => formatMoney(r.stats.totalSpent) },
+    { key: "spent", header: "Đã chi", kind: "money", phone: "value", cell: (r) => formatMoney(r.stats.totalSpent) },
     {
       key: "last",
       header: "Mua gần nhất",
+      kind: "date",
+      phone: "hide",
       cell: (r) => (r.stats.lastOrderAt === undefined ? "—" : shortDate(r.stats.lastOrderAt)),
     },
   ];
@@ -252,158 +266,184 @@ export function CustomerList() {
   const rowsEmptyTitle =
     searching || effectiveTag !== "" || segment !== undefined ? "Không có khách nào khớp" : "Chưa có khách nào";
 
-  return (
-    <div>
-      <PageHeader
-        title="Khách hàng"
-        actions={
-          <>
-            {tools.length > 0 && <ActionMenu label="Công cụ" items={tools} />}
-            {canCreate && (
-              <Button
-                onClick={() => {
-                  setOpen("create");
-                }}
-              >
-                Thêm khách
-              </Button>
-            )}
-            {perms.can("order.create") && (
-              <Button variant="primary" to="/don/moi">
-                Lên đơn
-              </Button>
-            )}
-          </>
-        }
-      />
-      <p className="sub">Mỗi dòng là một khách (các hồ sơ đã gộp tính là một)</p>
-
-      <Tabs
-        label="Nhóm khách"
-        tabs={tabs}
-        value={shownView}
-        onChange={(k) => {
-          setView(k === "all" || k === "returns" || isSegmentKey(k) ? k : "all");
-          setTagId("");
+  const phone = usePhone();
+  const navigate = useNavigate();
+  const canOrder = perms.can("order.create");
+  const openCreate = () => {
+    setOpen("create");
+  };
+  // H3 (chủ shop duyệt 03/12): trên điện thoại nút phụ "Thêm khách" vào menu "…".
+  // Điểm 2 (chủ shop giao tự chốt 04/12): "Lên đơn" giữ ở đầu trang; trên điện thoại cũng vào menu "…".
+  const phoneTools: ActionMenuItem[] = [
+    ...(canOrder ? [{ label: "Lên đơn", onSelect: () => void navigate("/don/moi") }] : []),
+    ...(canCreate ? [{ label: "Thêm khách", onSelect: openCreate }] : []),
+    ...tools,
+  ];
+  const openDeleted = () => {
+    // Đã xóa gỡ ô tìm khỏi màn: bỏ luôn chữ đã gõ, không để danh sách lọc ngầm khi quay lại (K2).
+    setView("deleted");
+    setQ("");
+    setTypedText("");
+    setTagId("");
+  };
+  // Điểm 3: "Đã xóa" là một lựa chọn của ô lọc Trạng thái (trước là nút chữ cạnh ô Nhãn).
+  const statusSelect = (
+    <div className="k-fsel">
+      <Select
+        label="Trạng thái"
+        value={view === "deleted" ? "deleted" : "active"}
+        onChange={(v) => {
+          if (v === "deleted") openDeleted();
+          else setView("all");
         }}
+        options={deletedStatusOptions(deleted.data?.length)}
       />
-      <p className="k-deleted-link">
-        <Button
-          variant="text"
-          size="sm"
-          onClick={() => {
-            // Đã xóa gỡ ô tìm khỏi màn: bỏ luôn chữ đã gõ, không để danh sách lọc ngầm khi quay lại (K2).
-            setView("deleted");
-            setQ("");
-            setTypedText("");
-            setTagId("");
-          }}
-        >
-          {deleted.data === undefined ? "Đã xóa" : `Đã xóa · ${String(deleted.data.length)}`}
-        </Button>
-      </p>
-      {counts.isError && (
-        <Notice
-          tone="warn"
-          action={{
-            label: "Thử lại",
-            onClick: () => {
-              void counts.refetch();
-            },
-          }}
-        >
-          Chưa tải được số khách theo nhóm; danh sách vẫn dùng được.
-        </Notice>
+    </div>
+  );
+  const tagSelect = view !== "returns" && (tags.data?.items.length ?? 0) > 0;
+  // Điện thoại: ô Nhãn, Trạng thái thu vào nút "Bộ lọc · n"; ô tìm giữ hiện.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const selects = (
+    <>
+      {tagSelect && (
+        <div className="k-fsel">
+          <Select
+            label="Nhãn"
+            placeholder="Mọi nhãn"
+            value={tagId}
+            onChange={setTagId}
+            options={(tags.data?.items ?? []).map((t) => ({ value: t.id, label: t.name }))}
+          />
+        </div>
       )}
-      {hint !== "" && (
-        <p className="muted small" style={{ margin: "8px 0" }}>
-          {hint}
-        </p>
-      )}
+      {statusSelect}
+    </>
+  );
 
-      {view !== "deleted" && (
-        <>
-          <FilterBar
-            search={{
-              label: "Tìm khách",
-              placeholder: "4 số cuối SĐT trở lên, tên không dấu hoặc mã KH",
-              onSearch: (text) => {
-                setTypedText(text);
-                const t = customerQuery(text);
-                setQ(t.kind === "query" ? t.q : "");
-              },
+  return (
+    <div className="k-list">
+      <Stack gap="lg">
+        <PageHeader
+          title="Khách hàng"
+          meta="Mỗi dòng là một khách (các hồ sơ đã gộp tính là một)"
+          actions={
+            <>
+              {phone ? (
+                phoneTools.length > 0 && <ActionMenu label="Công cụ" items={phoneTools} />
+              ) : (
+                <>
+                  {tools.length > 0 && <ActionMenu label="Công cụ" items={tools} />}
+                  {canCreate && <Button onClick={openCreate}>Thêm khách</Button>}
+                </>
+              )}
+              {canOrder && !phone && (
+                <Button variant="primary" to="/don/moi">
+                  Lên đơn
+                </Button>
+              )}
+            </>
+          }
+        />
+
+        <Stack gap="md">
+          <Tabs
+            label="Nhóm khách"
+            tabs={tabs}
+            value={shownView}
+            onChange={(k) => {
+              setView(k === "all" || k === "returns" || isSegmentKey(k) ? k : "all");
+              setTagId("");
             }}
           />
-          {view !== "returns" && (tags.data?.items.length ?? 0) > 0 && (
-            <Select
-              label="Nhãn"
-              placeholder="Mọi nhãn"
-              value={tagId}
-              onChange={setTagId}
-              options={(tags.data?.items ?? []).map((t) => ({ value: t.id, label: t.name }))}
-            />
-          )}
-          {typed.kind === "short" && (
-            <p className="field-err" style={{ marginBottom: 12 }}>
-              {typed.text}
-            </p>
-          )}
-          {searching && isSegmentKey(view) && (
-            <p className="muted small">Đang tìm trong mọi khách; xóa chữ tìm để quay lại nhóm.</p>
-          )}
-          <DataTable
-            caption="Danh sách khách"
-            columns={columns}
-            rows={rows}
-            rowKey={(r) => r.id}
-            loading={list.isPending}
-            error={list.isError ? list.error : undefined}
-            onRetry={() => void list.refetch()}
-            empty={{
-              title: rowsEmptyTitle,
-              text:
-                view === "all" && !filtered
-                  ? "Khách tự có khi lên đơn, hoặc nhập từ Excel."
-                  : "Tên tìm không dấu, đủ mọi từ. Thử tìm bằng 4 số cuối SĐT.",
-            }}
-            filtered={filtered && q !== ""}
-            filteredText={`Không tìm thấy "${q}". Tên tìm không dấu, đủ mọi từ. Thử tìm bằng 4 số cuối SĐT.`}
-            rowClass={() => "k-row"}
-            more={
-              rows === undefined
-                ? undefined
-                : {
-                    shown: rows.length,
-                    ...(listTotal === undefined ? {} : { total: listTotal }),
-                    hasMore: list.hasNextPage,
-                    noun: "khách",
-                    step: PAGE,
-                    onMore: () => void list.fetchNextPage(),
-                    loading: list.isFetchingNextPage,
-                  }
-            }
-          />
-        </>
-      )}
-      {view === "deleted" && (
-        <>
-          <p>
-            <Button
-              variant="text"
-              size="sm"
-              onClick={() => {
-                setView("all");
+          {counts.isError && (
+            <Notice
+              tone="warn"
+              action={{
+                label: "Thử lại",
+                onClick: () => {
+                  void counts.refetch();
+                },
               }}
             >
-              ‹ Về danh sách khách
-            </Button>
-          </p>
-          <p className="muted small">
-            Khách đã xóa giữ 30 ngày, khôi phục được trong thời gian đó; quá hạn máy chủ dọn đi.
-          </p>
-          <DeletedCustomers canRestore={canCreate} />
-        </>
-      )}
+              Chưa tải được số khách theo nhóm; danh sách vẫn dùng được.
+            </Notice>
+          )}
+          {hint !== "" && <p className="muted small">{hint}</p>}
+
+          {view !== "deleted" && (
+            <>
+              <div className="k-fb">
+                <FilterBar
+                  search={{
+                    label: "Tìm khách",
+                    placeholder: "4 số cuối SĐT trở lên, tên không dấu hoặc mã KH",
+                    onSearch: (text) => {
+                      setTypedText(text);
+                      const t = customerQuery(text);
+                      setQ(t.kind === "query" ? t.q : "");
+                    },
+                  }}
+                  {...(phone
+                    ? {
+                        filterCount: tagId !== "" ? 1 : 0,
+                        filtersOpen,
+                        onToggleFilters: () => {
+                          setFiltersOpen(!filtersOpen);
+                        },
+                        panel: <div className="k-panel">{selects}</div>,
+                      }
+                    : { extra: selects })}
+                />
+              </div>
+              {typed.kind === "short" && <p className="field-err">{typed.text}</p>}
+              {searching && isSegmentKey(view) && (
+                <p className="muted small">Đang tìm trong mọi khách; xóa chữ tìm để quay lại nhóm.</p>
+              )}
+              <DataTable
+                caption="Danh sách khách"
+                columns={columns}
+                rows={rows}
+                rowKey={(r) => r.id}
+                loading={list.isPending}
+                error={list.isError ? list.error : undefined}
+                onRetry={() => void list.refetch()}
+                empty={{
+                  title: rowsEmptyTitle,
+                  text:
+                    view === "all" && !filtered
+                      ? "Khách tự có khi lên đơn, hoặc nhập từ Excel."
+                      : "Tên tìm không dấu, đủ mọi từ. Thử tìm bằng 4 số cuối SĐT.",
+                }}
+                filtered={filtered && q !== ""}
+                filteredText={`Không tìm thấy "${q}". Tên tìm không dấu, đủ mọi từ. Thử tìm bằng 4 số cuối SĐT.`}
+                rowClass={() => "k-row"}
+                more={
+                  rows === undefined
+                    ? undefined
+                    : {
+                        shown: rows.length,
+                        ...(listTotal === undefined ? {} : { total: listTotal }),
+                        hasMore: list.hasNextPage,
+                        noun: "khách",
+                        step: PAGE,
+                        onMore: () => void list.fetchNextPage(),
+                        loading: list.isFetchingNextPage,
+                      }
+                }
+              />
+            </>
+          )}
+          {view === "deleted" && (
+            <>
+              <div className="k-fb">{statusSelect}</div>
+              <p className="muted small">
+                Khách đã xóa giữ 30 ngày, khôi phục được trong thời gian đó; quá hạn máy chủ dọn đi.
+              </p>
+              <DeletedCustomers canRestore={canCreate} />
+            </>
+          )}
+        </Stack>
+      </Stack>
 
       {open === "tags" && (
         <TagsDialog

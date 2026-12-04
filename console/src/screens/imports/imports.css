@@ -34,14 +34,30 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.mt-sm {
-  margin-top: var(--space-sm);
+/* ux-0312 (apps/crm/DESIGN.md): đầu trang + thanh bước cách nhau 16, khối nội dung cách 24; khoảng cách trong thẻ bằng gap. */
+.imp-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-lg);
+  min-width: 0;
 }
-.mt-md {
-  margin-top: var(--space-md);
+.imp-card {
+  display: grid;
+  gap: var(--space-ms);
+  align-content: start;
 }
-.imp-sub {
-  margin: 0 0 var(--space-md);
+.imp-card > h2 + * {
+  margin-top: 0;
+}
+/* Bước 1 và 2 cạnh nhau, cao bằng nhau. */
+.imp-start {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--space-lg);
+  align-items: stretch;
+}
+.imp-page .ui-stats {
+  margin-bottom: 0;
 }
 /* Khuôn chung của mọi kết quả kiểm: tên tệp (cắt dài, xuống dòng ở điện thoại), chip, nút chính bên phải. */
 .imp-file {
@@ -64,5 +80,21 @@
   }
   .imp-acts .ui-btn {
     flex: 1 1 auto;
+  }
+}
+
+/* Thanh bước: laptop đủ bốn bước; điện thoại một dòng "Bước 1/4 · Tải tệp mẫu" (bốn bước không vừa một hàng 390px). */
+.imp-step-ph {
+  display: none;
+  margin: 0;
+  color: var(--label);
+  font-weight: 500;
+}
+@media (max-width: 759px) {
+  .imp-steps {
+    display: none;
+  }
+  .imp-step-ph {
+    display: block;
   }
 }

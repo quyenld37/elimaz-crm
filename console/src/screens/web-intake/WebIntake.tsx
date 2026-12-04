@@ -10,7 +10,7 @@ import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { fullTime } from "../../app/time";
-import { Banner, Button, Dialog, useConflict } from "../../ui";
+import { Banner, Button, Dialog, Notice, PageHeader, Stack, StatusChip, useConflict } from "../../ui";
 import { usePerms } from "../don/orderData";
 import "../don/don.css";
 import "./web-intake.css";
@@ -106,7 +106,7 @@ function ChangeDialog({
             Đóng
           </Button>
           {/* Cùng một khung với hay không có câu lý do: nút không bị dựng lại khi gõ. */}
-          <div className="act" style={{ justifyItems: "end" }}>
+          <div className="act wi-act">
             {goButton}
             {missing && <span className="reason">Nhập lý do để tạm dừng</span>}
           </div>
@@ -142,11 +142,7 @@ function ChangeDialog({
       ) : (
         <p>Khách đặt được đơn mới trên website ngay (website đọc lại trạng thái trong vài giây).</p>
       )}
-      {save.message !== null && !isConflict(save.error) && (
-        <div className="box box-err" role="alert">
-          {save.message}
-        </div>
-      )}
+      {save.message !== null && !isConflict(save.error) && <Notice tone="err">{save.message}</Notice>}
     </Dialog>
   );
 }
@@ -173,23 +169,17 @@ function StateCard({
   );
   const when = w.changedAt === undefined ? "" : fullTime(w.changedAt);
   return (
-    <section className="card stack-sm wi" style={{ maxWidth: 760 }}>
+    <section className="card wi">
       <div className="row-between">
-        <h2>{w.paused ? "Website đang tạm dừng nhận đơn mới" : "Website đang nhận đơn"}</h2>
-        <span className={w.paused ? "chip chip-err" : "chip chip-ok"}>
+        <h2>Nhận đơn</h2>
+        <StatusChip tone={w.paused ? "attention" : "current"}>
           {w.paused ? "Đang tạm dừng" : "Đang nhận đơn"}
-        </span>
+        </StatusChip>
       </div>
       {w.paused ? (
-        <div className="box box-soft">
-          <b className="wrap-any">Lý do: {w.reason ?? "không ghi"}</b>
-          {when !== "" && (
-            <>
-              <br />
-              <span className="small">{[w.changedByName, when].filter((x) => x !== undefined).join(" · ")}</span>
-            </>
-          )}
-        </div>
+        <Notice tone="warn" title={`Lý do: ${w.reason ?? "không ghi"}`}>
+          {when === "" ? undefined : [w.changedByName, when].filter((x) => x !== undefined).join(" · ")}
+        </Notice>
       ) : (
         when !== "" && (
           <p className="small muted">
@@ -240,24 +230,22 @@ export function WebIntakeScreen() {
   if (intake.isError) {
     body =
       intake.error instanceof ApiError && intake.error.status === 403 ? (
-        <div className="box box-err stack-sm">
-          <b>{TEXT_NO_PERMISSION}</b>
-          <p>Nhờ Chủ shop cấp quyền xem đơn cho vai trò của bạn.</p>
-        </div>
+        <Notice tone="err" title={TEXT_NO_PERMISSION}>
+          Nhờ Chủ shop cấp quyền xem đơn cho vai trò của bạn.
+        </Notice>
       ) : (
-        <div className="box box-err stack-sm">
-          <b>Chưa tải được trạng thái nhận đơn web.</b>
-          <p>{errorMessage(intake.error)}</p>
-          <div>
-            <Button
-              onClick={() => {
-                void intake.refetch();
-              }}
-            >
-              Thử lại
-            </Button>
-          </div>
-        </div>
+        <Notice
+          tone="err"
+          title="Chưa tải được trạng thái nhận đơn web."
+          action={{
+            label: "Thử lại",
+            onClick: () => {
+              void intake.refetch();
+            },
+          }}
+        >
+          {errorMessage(intake.error)}
+        </Notice>
       );
   } else if (intake.isPending) {
     body = <p className="muted">Đang tải trạng thái nhận đơn web…</p>;
@@ -291,15 +279,13 @@ export function WebIntakeScreen() {
   }
 
   return (
-    <div className="stack">
-      <div className="page-h">
-        <div className="grow">
-          <p className="crumb">Website / Nhận đơn web</p>
-          <h1>Nhận đơn web</h1>
-          <p className="sub">Tạm dừng khi cần (kiểm kho, sự cố giao hàng…).</p>
-        </div>
-      </div>
+    <Stack gap="lg">
+      <PageHeader
+        title="Nhận đơn web"
+        crumbs={[{ label: "Website" }, { label: "Nhận đơn web" }]}
+        meta="Tạm dừng khi cần (kiểm kho, sự cố giao hàng…)."
+      />
       {body}
-    </div>
+    </Stack>
   );
 }

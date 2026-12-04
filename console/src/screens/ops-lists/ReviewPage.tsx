@@ -35,8 +35,9 @@ export function ReviewPage() {
     {
       key: "order",
       header: "Đơn · loại",
+      phone: "title",
       cell: (it) => (
-        <span className="who-c">
+        <span className="ops-who">
           {it.orderId === undefined ? (
             <span className="num bold">{it.orderCode}</span>
           ) : (
@@ -48,7 +49,12 @@ export function ReviewPage() {
         </span>
       ),
     },
-    { key: "todo", header: "Cần làm", cell: (it) => <span className="small wrap-any">{it.label}</span> },
+    {
+      key: "todo",
+      header: "Cần làm",
+      phone: "meta",
+      cell: (it) => <span className="small wrap-any">{it.label}</span>,
+    },
     {
       key: "act",
       header: <span className="sr-only">Thao tác</span>,
@@ -58,7 +64,6 @@ export function ReviewPage() {
             <>
               <Button
                 size="sm"
-                variant="primary"
                 disabledReason={canShip ? undefined : "Cần quyền gửi hãng ở kho của đơn"}
                 onClick={() => {
                   setPick({ item: it, how: "created" });
@@ -80,7 +85,6 @@ export function ReviewPage() {
             !openOrderOnly(it.kind) && (
               <Button
                 size="sm"
-                variant="primary"
                 disabledReason={canFix ? undefined : "Cần quyền sửa vận đơn"}
                 onClick={() => {
                   setPick({ item: it, how: "anomaly" });
@@ -104,15 +108,17 @@ export function ReviewPage() {
       title="Cần xem"
       meta={`${String(total ?? rows?.length ?? 0)} việc · lọc theo loại áp cho các việc đã tải`}
     >
-      <Segmented
-        label="Loại việc"
-        value={kind}
-        onChange={setKind}
-        options={[
-          { value: "", label: `Mọi loại ${String(total ?? rows?.length ?? 0)}` },
-          ...kinds.map((k) => ({ value: k.kind, label: `${clipLabel(reviewKindLabel(k.kind))} ${String(k.n)}` })),
-        ]}
-      />
+      <div className="ops-filters">
+        <Segmented
+          label="Loại việc"
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: "", label: `Mọi loại · ${String(total ?? rows?.length ?? 0)}` },
+            ...kinds.map((k) => ({ value: k.kind, label: `${clipLabel(reviewKindLabel(k.kind))} · ${String(k.n)}` })),
+          ]}
+        />
+      </div>
       <DataTable
         caption="Việc cần xem"
         columns={columns}

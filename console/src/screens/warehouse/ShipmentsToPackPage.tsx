@@ -14,19 +14,19 @@ import {
   type OrderListItem,
   type PackingResultList,
 } from "../../api";
-import { errorMessage, unwrap } from "../../app/errors";
+import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { ORDER_TOPIC, usePerms } from "../don/orderData";
-import { WarehouseSelect } from "../inventory/WarehouseSelect";
+import { warehouseSearchHint } from "../inventory/WarehouseSelect";
 import { formatMoney } from "../products/productRules";
 import { LabelBatchDialog } from "./LabelBatchDialog";
 import {
   MAX_SELECT,
-  PACK_CHIP,
   PACK_FILTERS,
   PACK_FILTER_TEXT,
   PACK_TEXT,
+  PACK_TONE,
   carrierName,
   labelCell,
   packFilterQuery,
@@ -37,7 +37,19 @@ import {
 } from "./warehouseRules";
 import "../don/don.css";
 import "./warehouse.css";
-import { Button, DataTable } from "../../ui";
+import {
+  Button,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Notice,
+  PageHeader,
+  Select,
+  Stack,
+  StatusChip,
+  Tabs,
+} from "../../ui";
 
 const PAGE = 50;
 
@@ -53,6 +65,10 @@ async function sendAct(key: string, a: Act): Promise<ActResult> {
   const data = await unwrap(setPackingStatus({ body: { orderIds: a.orderIds, to: a.to }, headers }));
   return { kind: "pack", data };
 }
+
+/** Dòng phụ dưới mã đơn: hãng · mã vận đơn. */
+const trackText = (o: OrderListItem) =>
+  `${carrierName(o.shipment?.carrierKey ?? "")} · ${o.shipment?.trackingCode ?? o.shipment?.code ?? ""}`;
 
 /** Đường trang in phiếu nhặt của các vận đơn đã chọn (mở ở tab mới). */
 export function pickingListPath(shipmentIds: readonly string[], warehouseId: string): string {
@@ -134,184 +150,173 @@ export function ShipmentsToPackPage() {
   };
 
   return (
-    <div className="stack">
-      <div className="page-h">
-        <div>
-          <p className="crumb">Kho / Đóng gói</p>
-          <h1>Đóng gói và in nhãn</h1>
-          <p className="sub">
-            Vận đơn &quot;Chờ thu gom&quot; của kho bạn có quyền. Chọn nhiều dòng để in nhãn theo lô, in phiếu nhặt,
-            đánh dấu đóng gói.
-          </p>
-        </div>
-        <div className="select-wrap" style={{ minWidth: 180 }}>
-          <WarehouseSelect
-            ariaLabel="Kho"
-            warehouses={active}
-            value={warehouseId}
-            onChange={(id) => {
-              changeView(() => {
-                setPicked(id);
-              });
-            }}
-          />
-        </div>
-      </div>
-
-      <div className="scroll-x">
-        <div className="lblbar" role="group" aria-label="Lọc vận đơn">
-          {PACK_FILTERS.map((f) => (
-            <button
-              key={f}
-              type="button"
-              className="lbl"
-              aria-pressed={filter === f}
-              onClick={() => {
+    <div className="pk">
+      <Stack gap="lg">
+        <PageHeader
+          title="Đóng gói và in nhãn"
+          meta="Vận đơn chờ thu gom của kho bạn có quyền. Chọn nhiều dòng để in nhãn theo lô, in phiếu nhặt, đánh dấu đóng gói."
+        />
+        <Stack gap="md">
+          <Tabs
+            label="Lọc vận đơn"
+            value={filter}
+            tabs={PACK_FILTERS.map((f) => ({ key: f, label: PACK_FILTER_TEXT[f] }))}
+            onChange={(k) => {
+              const f = PACK_FILTERS.find((x) => x === k);
+              if (f !== undefined)
                 changeView(() => {
                   setFilter(f);
                 });
-              }}
-            >
-              {PACK_FILTER_TEXT[f]}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {chosen.length > 0 && (
-        <div className="selbar" role="toolbar" aria-label="Thao tác với vận đơn đã chọn">
-          <span className="grow">{selectionText(chosen)}</span>
-          <Button
-            disabled={busy}
-            onClick={() => {
-              setSelected(new Map());
-              setCapped(false);
             }}
-          >
-            Bỏ chọn
-          </Button>
-          {perms.can("fulfillment.print") && (
-            <>
-              <Button disabled={busy} onClick={() => void printLabels()}>
-                In nhãn
-              </Button>
+          />
+          <div className="pk-filters">
+            <div className="pk-wh">
+              <Select
+                label="Kho"
+                hideLabel
+                placeholder={warehouseSearchHint(active.length)}
+                value={warehouseId}
+                options={active.map((w) => ({ value: w.id, label: w.name }))}
+                onChange={(id) => {
+                  changeView(() => {
+                    setPicked(id);
+                  });
+                }}
+              />
+            </div>
+          </div>
+
+          {chosen.length > 0 && (
+            <div className="selbar" role="toolbar" aria-label="Thao tác với vận đơn đã chọn">
+              <span className="grow">{selectionText(chosen)}</span>
               <Button
                 disabled={busy}
                 onClick={() => {
-                  window.open(pickingListPath(shipmentIds, warehouseId), "_blank", "noopener");
+                  setSelected(new Map());
+                  setCapped(false);
                 }}
               >
-                In phiếu nhặt
+                Bỏ chọn
               </Button>
-            </>
+              {perms.can("fulfillment.print") && (
+                <>
+                  <Button disabled={busy} onClick={() => void printLabels()}>
+                    In nhãn
+                  </Button>
+                  <Button
+                    disabled={busy}
+                    onClick={() => {
+                      window.open(pickingListPath(shipmentIds, warehouseId), "_blank", "noopener");
+                    }}
+                  >
+                    In phiếu nhặt
+                  </Button>
+                </>
+              )}
+              {perms.can("fulfillment.pack") && (
+                <>
+                  <Button disabled={busy} onClick={() => void pack("picking")}>
+                    Đang đóng gói
+                  </Button>
+                  <Button variant="primary" disabled={busy} onClick={() => void pack("packed")}>
+                    Đã đóng gói
+                  </Button>
+                </>
+              )}
+            </div>
           )}
-          {perms.can("fulfillment.pack") && (
-            <>
-              <Button disabled={busy} onClick={() => void pack("picking")}>
-                Đang đóng gói
-              </Button>
-              <Button variant="primary" disabled={busy} onClick={() => void pack("packed")}>
-                Đã đóng gói
-              </Button>
-            </>
+          {labels === null && write.message !== null && <Notice tone="err">{write.message}</Notice>}
+          {toast !== null && (
+            <div className="toast" role="status">
+              <span className="grow">{toast.text}</span>
+              {toast.first !== undefined && <Button to={`/don/${toast.first}`}>Xem đơn</Button>}
+            </div>
           )}
-        </div>
-      )}
-      {labels === null && write.message !== null && <div className="box box-err">{write.message}</div>}
-      {toast !== null && (
-        <div className="toast" role="status">
-          <span className="grow">{toast.text}</span>
-          {toast.first !== undefined && <Button to={`/don/${toast.first}`}>Xem đơn</Button>}
-        </div>
-      )}
 
-      {warehouses.isError ? (
-        <div className="box box-err">{errorMessage(warehouses.error)}</div>
-      ) : list.isError ? (
-        <div className="box box-err">{errorMessage(list.error)}</div>
-      ) : warehouses.isSuccess && active.length === 0 ? (
-        <div className="empty">
-          <h2>Không có kho đang dùng</h2>
-          <p className="small muted">Bạn chưa được giao kho nào, hoặc mọi kho đã đóng.</p>
-        </div>
-      ) : list.data === undefined ? (
-        <p className="muted">Đang tải vận đơn…</p>
-      ) : rows.length === 0 ? (
-        <div className="empty">
-          <h2>Không có đơn chờ đóng gói</h2>
-          <p className="small muted">Đơn gửi hãng xong sẽ vào đây.</p>
-        </div>
-      ) : (
-        <>
-          <DataTable
-            caption="Vận đơn chờ đóng gói"
-            rows={rows}
-            rowKey={(o) => o.id}
-            refreshing={busy}
-            selection={{
-              selected: new Set(selected.keys()),
-              onChange: applySelection,
-              rowLabel: (o) => `Chọn ${o.code}`,
-            }}
-            columns={[
-              {
-                key: "code",
-                header: "Đơn · vận đơn",
-                cell: (o) => (
-                  <span className="who-c">
-                    <Link className="cell-a num bold" to={`/don/${o.id}`}>
-                      {o.code}
-                    </Link>
-                    <span className="small muted num">
-                      {`${carrierName(o.shipment?.carrierKey ?? "")} · ${o.shipment?.trackingCode ?? o.shipment?.code ?? ""}`}
-                    </span>
-                  </span>
-                ),
-              },
-              { key: "items", header: "Món", align: "right", cell: (o) => o.itemCount },
-              {
-                key: "label",
-                header: "Nhãn",
-                cell: (o) => {
-                  const lbl = labelCell(o);
-                  return <span className={lbl.muted ? "small muted" : "small"}>{lbl.text}</span>;
-                },
-              },
-              {
-                key: "pack",
-                header: "Đóng gói",
-                cell: (o) => {
-                  const st = o.packingStatus ?? "none";
-                  return <span className={PACK_CHIP[st]}>{PACK_TEXT[st]}</span>;
-                },
-              },
-              {
-                key: "cod",
-                header: "Thu hộ",
-                align: "right",
-                cell: (o) => <span className="money">{formatMoney(o.codAmount)}</span>,
-              },
-            ]}
-          />
-          <div className="more">
-            <span>
-              {list.hasNextPage
-                ? `Đang hiện ${String(rows.length)} vận đơn, còn nữa`
-                : `${String(rows.length)} vận đơn chờ thu gom`}
-            </span>
-            {list.hasNextPage && (
-              <Button disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
-                {list.isFetchingNextPage ? "Đang tải…" : "Tải thêm"}
-              </Button>
-            )}
-            <span className={capped ? "err-text" : undefined} role={capped ? "alert" : undefined}>
-              {capped
-                ? `Đã chọn đủ ${String(MAX_SELECT)} dòng, chưa chọn thêm được. Bỏ bớt dòng rồi chọn tiếp.`
-                : `Chọn tối đa ${String(MAX_SELECT)} dòng mỗi lần`}
-            </span>
-          </div>
-        </>
-      )}
+          {warehouses.isError ? (
+            <ErrorState error={warehouses.error} onRetry={() => void warehouses.refetch()} />
+          ) : list.isError ? (
+            <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+          ) : warehouses.isSuccess && active.length === 0 ? (
+            <EmptyState title="Không có kho đang dùng" text="Bạn chưa được giao kho nào, hoặc mọi kho đã đóng." />
+          ) : list.data === undefined ? (
+            <LoadingState active label="Đang tải vận đơn" kind="lines" />
+          ) : rows.length === 0 ? (
+            <EmptyState title="Không có đơn chờ đóng gói" text="Đơn gửi hãng xong sẽ vào đây." />
+          ) : (
+            <>
+              <DataTable
+                caption="Vận đơn chờ đóng gói"
+                rows={rows}
+                more={{
+                  shown: rows.length,
+                  hasMore: list.hasNextPage,
+                  noun: "vận đơn",
+                  onMore: () => void list.fetchNextPage(),
+                  loading: list.isFetchingNextPage,
+                }}
+                rowKey={(o) => o.id}
+                refreshing={busy}
+                selection={{
+                  selected: new Set(selected.keys()),
+                  onChange: applySelection,
+                  rowLabel: (o) => `Chọn ${o.code}`,
+                }}
+                columns={[
+                  {
+                    key: "code",
+                    header: "Đơn · vận đơn",
+                    phone: "title",
+                    cell: (o) => (
+                      <span className="who-c">
+                        <Link className="cell-a num bold" to={`/don/${o.id}`} title={o.code}>
+                          {o.code}
+                        </Link>
+                        <span className="small muted num" title={trackText(o)}>
+                          {trackText(o)}
+                        </span>
+                      </span>
+                    ),
+                  },
+                  { key: "items", header: "Món", kind: "number", cell: (o) => o.itemCount },
+                  {
+                    key: "label",
+                    header: "Nhãn",
+                    phone: "meta",
+                    cell: (o) => {
+                      const lbl = labelCell(o);
+                      return <span className={lbl.muted ? "small muted" : "small"}>{lbl.text}</span>;
+                    },
+                  },
+                  {
+                    key: "pack",
+                    header: "Đóng gói",
+                    phone: "badge",
+                    cell: (o) => {
+                      const st = o.packingStatus ?? "none";
+                      return <StatusChip tone={PACK_TONE[st]}>{PACK_TEXT[st]}</StatusChip>;
+                    },
+                  },
+                  {
+                    key: "cod",
+                    header: "Thu hộ",
+                    kind: "money",
+                    phone: "value",
+                    cell: (o) => formatMoney(o.codAmount),
+                  },
+                ]}
+              />
+              {capped ? (
+                <p className="small err-text" role="alert">
+                  {`Đã chọn đủ ${String(MAX_SELECT)} dòng, chưa chọn thêm được. Bỏ bớt dòng rồi chọn tiếp.`}
+                </p>
+              ) : (
+                <p className="small muted pk-cap">{`Chọn tối đa ${String(MAX_SELECT)} dòng mỗi lần`}</p>
+              )}
+            </>
+          )}
+        </Stack>
+      </Stack>
 
       {labels !== null && (
         <LabelBatchDialog

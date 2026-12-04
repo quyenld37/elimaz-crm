@@ -86,21 +86,12 @@
   background: var(--soft);
 }
 
-/* Thanh trên của màn: tên màn, ô phiên (L1), nút ⋯ (L4), nút Đã chốt có số đỏ (L2) */
-.live-page .live-head {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-sm);
-  flex-wrap: wrap;
-}
-.live-page .live-head h1 {
-  margin-right: var(--space-sm);
-}
+/* Hàng chọn phiên (L1, L4) ngay dưới đầu trang: ô phiên giãn tới 560px, nút ⋯ cạnh; nhãn "Phiên" ẩn khỏi mắt (chữ trong
+   ô đã nói rõ phiên nào), vẫn đọc được bằng trình đọc màn hình. Ô và nút cùng chiều cao, thẳng mép dưới. */
 .live-page .sess-bar {
   display: flex;
   align-items: flex-end;
   gap: var(--space-sm);
-  flex: 1 1 320px;
   min-width: 0;
 }
 .live-page .sess-bar > :first-child {
@@ -108,20 +99,100 @@
   min-width: 0;
   max-width: 560px;
 }
-.live-page .live-count {
+.live-page .sess-bar .ui-lbl {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+.live-page .ui-ph-acts .ui-count {
   margin-left: var(--space-sm);
-  min-width: 20px;
-  padding: 0 6px;
-  border-radius: var(--r-box);
-  background: var(--error);
-  color: var(--paper);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+}
+
+/* Nút "Về Live": máy tính là nút phụ, điện thoại vào menu "…" (H3). */
+.live-page .lv-phone {
+  display: none;
 }
 @media (max-width: 759px) {
-  .live-page .sess-bar {
-    flex-basis: 100%;
+  .live-page .lv-desk {
+    display: none;
   }
+  .live-page .lv-phone {
+    display: inline-flex;
+  }
+}
+
+/* Ô số của "Đã chốt, thiếu địa chỉ": bốn ô một hàng, điện thoại 2 cột; khoảng cách do khung cha đặt. */
+.live-page .ui-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 0;
+}
+@media (max-width: 759px) {
+  .live-page .ui-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-sm);
+  }
+}
+
+/* Thẻ số liệu phiên đã kết thúc: tiêu đề và chip cùng hàng, các dòng cách 12px. */
+.live-page .lv-card {
+  display: grid;
+  gap: var(--space-ms);
+}
+.live-page .lv-card-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+.live-page .lv-card-h h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+/* Bảng đơn nháp: ô hai dòng (tên + mã, chip + lý do), cột thao tác căn phải, giờ hết hạn gấp đỏ. */
+.live-page .lv-two {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+.live-page .lv-two > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.live-page .lv-act {
+  justify-items: end;
+  min-width: 0;
+  max-width: 100%;
+}
+.live-page .lv-act .reason {
+  overflow-wrap: anywhere;
+}
+.live-page .lv-soon {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
+/* Khung chốt: trích comment, dòng khách. */
+.live-page .lv-quote {
+  margin: 0;
+  padding: var(--space-sm) var(--space-ms);
+  border-radius: var(--r-box);
+  background: var(--surface);
+  font-size: 13px;
+}
+.live-page .lv-who {
+  flex-wrap: nowrap;
+}
+.live-page .lv-who-n {
+  min-width: 0;
+}
+.live-page .lv-who-n .ellip {
+  display: block;
 }
 
 /* Số liệu phiên */
@@ -184,7 +255,7 @@
   color: var(--muted);
 }
 .live-page .lc-n {
-  font-weight: 600;
+  font-weight: 500;
   color: var(--title);
   font-size: 13px;
   min-width: 0;
@@ -255,4 +326,34 @@
   .live-page .tdc td:nth-child(2) {
     max-width: 220px;
   }
+}
+
+/* Chip trong dòng comment (mã đơn, tên người chốt dài): xuống dòng trong khung, không bị khung cuộn cắt mất. */
+.live-page .lc-m .ui-chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Cột thao tác là ô cố định (không cắt nút); lý do dưới nút xuống dòng trong khung. */
+.live-page .lv-act .reason {
+  white-space: normal;
+  max-width: 240px;
+}
+@media (max-width: 759px) {
+  .live-page .lv-act .reason {
+    max-width: 100%;
+  }
+}
+
+/* Khung "Bấm một comment để chốt" là gợi ý trong khung chốt, không phải trạng thái cả trang: viền liền nhạt. */
+.live-page .pane-side .ui-state {
+  border-style: solid;
+  border-color: var(--rule);
+}
+
+/* Cột thao tác: "Mở hội thoại" và "Nhắc" cùng cỡ nút, cùng bề ngang. */
+.live-page .lv-act .ui-btn {
+  min-width: 132px;
+  justify-content: center;
 }

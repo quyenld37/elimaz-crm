@@ -166,7 +166,7 @@ describe("Danh sách đơn", () => {
       within(sub)
         .getAllByRole("button")
         .map((b) => b.textContent.trim()),
-    ).toEqual(["Nháp", "Mới"]);
+    ).toEqual(["Tất cả 1", "Nháp", "Mới"]);
     // Chưa có số đếm thì chưa gọi danh sách của nhóm (không gửi danh sách trống = mọi đơn).
     expect(fake.listCalls.every((c) => c.getAll("label").length > 0)).toBe(true);
   });
@@ -188,6 +188,24 @@ describe("Danh sách đơn", () => {
       expect(fake.listCalls.at(-1)?.getAll("label")).toEqual([]);
     });
     expect(screen.queryByRole("group", { name: /Nhãn trong nhóm/ })).toBeNull();
+  });
+
+  it("H1: hàng lọc nhanh có 'Tất cả' đầu hàng; một chạm lọc nhãn, 'Tất cả' bỏ nhãn con; không còn dòng giải thích số đỏ", async () => {
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    expect(document.body.textContent).not.toContain("Nhãn có số đỏ là việc cần xử lý.");
+    const quick = screen.getByRole("group", { name: "Nhãn trong nhóm Xác nhận" });
+    const all = within(quick).getByRole("button", { name: /^Tất cả/ });
+    expect(all.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(within(quick).getByRole("button", { name: /Chờ duyệt giảm giá/ }));
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.getAll("label")).toEqual(["awaiting_discount_approval"]);
+    });
+    expect(all.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(all);
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.getAll("label")).toEqual(CONFIRM_LABELS);
+    });
   });
 
   it("đơn hủy hiện theo lý do (Khách hủy, Hết hàng, Hệ thống hủy); chờ hàng hiện 'Chờ hàng', không phải 'Hết hàng'", async () => {
@@ -362,7 +380,7 @@ describe("Danh sách đơn", () => {
     // D1: không còn nút "Đơn trùng" ở đầu trang (số đơn trùng nằm ở menu trái); D2: kỳ ngày ở ngoài khung Lọc.
     expect(screen.queryByRole("link", { name: /Đơn trùng/ })).toBeNull();
     expect(screen.getByRole("combobox", { name: "Kỳ" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Lọc" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
     expect(screen.queryByRole("combobox", { name: "Ngày tạo" })).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Nghi trùng" }));
     await waitFor(() => {
@@ -374,7 +392,7 @@ describe("Danh sách đơn", () => {
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.getAll("trafficSourceId")).toEqual([fake.list[0]?.trafficSourceId]);
     });
-    expect(screen.getByRole("button", { name: "Lọc · 2" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Bộ lọc · 2" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc Nguồn: Zalo" }));
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.getAll("trafficSourceId")).toEqual([]);

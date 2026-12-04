@@ -334,7 +334,7 @@ export function Composer({
           {replyLocked && (
             <div className={`box ${toComment ? "box-info" : policy.locked ? policy.box : "box-info"} small`}>
               {toComment ? (
-                <b>{!canReply ? TEXT_NO_REPLY : "Page chỉ xem: CRM không gửi gì ra Facebook."}</b>
+                <b>{!canReply ? TEXT_NO_REPLY : "Chỉ xem: CRM không gửi gì ra Facebook."}</b>
               ) : (
                 policy.locked && (
                   <>
@@ -418,7 +418,7 @@ export function Composer({
                     ? "Trả lời hiện dưới comment trên Page…"
                     : "Tin riêng tới hộp thư của khách…"
                   : policy.locked
-                    ? "Không gửi được tin cho khách lúc này"
+                    ? "Nhắn cho khách…"
                     : "Gõ trả lời… gõ / để chọn mẫu"
               }
               disabled={replyLocked}

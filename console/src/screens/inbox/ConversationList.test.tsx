@@ -6,27 +6,14 @@ import { MemoryRouter } from "react-router";
 import { afterEach, expect, it } from "vitest";
 import type { ConversationSummary } from "../../api";
 import { ConversationList, type ConversationListProps } from "./ConversationList";
-import { ME, NAME_60, P1, P2, U2, conv, convId } from "./inboxTestkit";
+import { ME, NAME_60, P2, U2, conv, convId } from "./inboxTestkit";
 
 afterEach(cleanup);
-
-const NAMES = new Map([
-  [P1, "ELIMAZ Official"],
-  [P2, "ELIMAZ Sale"],
-]);
 
 function renderList(rows: ConversationSummary[], p: Partial<ConversationListProps> = {}) {
   return render(
     <MemoryRouter>
-      <ConversationList
-        rows={rows}
-        flash={new Set()}
-        meId={ME}
-        accountName={(id) => NAMES.get(id) ?? ""}
-        search=""
-        now={Date.parse("2026-11-26T03:00:00Z")}
-        {...p}
-      />
+      <ConversationList rows={rows} flash={new Set()} search="" now={Date.parse("2026-11-26T03:00:00Z")} {...p} />
     </MemoryRouter>,
   );
 }
@@ -47,7 +34,7 @@ it("200 hội thoại → chỉ dựng phần đang thấy: dưới 60 dòng tro
   expect(screen.queryByText("Khách 0200")).toBeNull();
 });
 
-it("C-dòng (Task 621): hai dòng chữ; dấu loại tin; 99+; ảnh nhỏ người phụ trách; Chưa nhận; trạng thái khi khác Đang mở; comment có dòng tên bài", () => {
+it("C-d (ux-0312): hai dòng chữ; dấu loại tin; 99+; comment 'Bình luận: …'; trạng thái chỉ khi 'Chờ khách'; không còn dòng Bài hay người phụ trách", () => {
   renderList([
     conv(1, { customer: { id: "c1", name: "Lê Hà My" }, unreadCount: 120 }),
     conv(2, {
@@ -61,28 +48,23 @@ it("C-dòng (Task 621): hai dòng chữ; dấu loại tin; 99+; ảnh nhỏ ngư
       status: "done",
       assignee: { id: U2, name: "Lê Thu Hằng" },
     }),
-    conv(4, { customer: { id: "c4", name: "Vũ Bình" }, assignee: { id: ME, name: "Trần Minh An" } }),
+    conv(4, { customer: { id: "c4", name: "Vũ Bình" }, status: "pending", assignee: { id: ME, name: "Trần Minh An" } }),
   ]);
   const my = rowOf("Lê Hà My");
   expect(my.getByRole("img", { name: "Tin nhắn" })).toBeTruthy();
   expect(my.getByText("99+").getAttribute("aria-label")).toBe("120 chưa đọc");
-  expect(my.queryByText(/Bài/)).toBeNull();
 
   const nam = rowOf("Hoàng Văn Nam");
   expect(nam.getByRole("img", { name: "Comment" })).toBeTruthy();
-  expect(nam.getByText("Bài: Áo khoác dạ dáng dài")).toBeTruthy();
-  expect(nam.getByText("Chưa nhận")).toBeTruthy();
+  expect(nam.getByText(/^Bình luận: /)).toBeTruthy();
+  expect(nam.queryByText(/^Bài/)).toBeNull();
+  expect(nam.queryByText("Chưa nhận")).toBeNull();
 
   const quan = rowOf("Đỗ Minh Quân");
-  expect(quan.getByText("Xong")).toBeTruthy();
-  expect(quan.getByRole("img", { name: "Phụ trách: Lê Thu Hằng" }).textContent).toBe("L");
+  expect(quan.queryByText("Xong")).toBeNull();
+  expect(quan.queryByRole("img", { name: /Phụ trách/ })).toBeNull();
   expect(quan.queryByLabelText(/chưa đọc/)).toBeNull();
-  expect(rowOf("Vũ Bình").getByRole("img", { name: "Của tôi" })).toBeTruthy();
-});
-
-it("comment chưa đọc được tên bài → 'Bài trên <tên Page>'", () => {
-  renderList([conv(1, { kind: "comment", pageId: P1 })]);
-  expect(screen.getByText("Bài trên ELIMAZ Official")).toBeTruthy();
+  expect(rowOf("Vũ Bình").getByText("Chờ khách")).toBeTruthy();
 });
 
 it("CH08 (Task 501): newLead → '· mới' cạnh tên, ở dòng tin nhắn và dòng comment; không newLead → không", () => {

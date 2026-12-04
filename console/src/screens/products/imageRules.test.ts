@@ -47,16 +47,16 @@ describe("moveTo, replaceOrder — thứ tự gửi reorderProductImages", () =>
 describe("colorChoices — ô chọn màu của ảnh", () => {
   it("màu của biến thể (không trùng), rồi Chưa gắn", () => {
     expect(colorChoices(undefined, ["Đen", "Be", "Đen"])).toEqual([
-      { value: "Đen", label: "Màu: Đen" },
-      { value: "Be", label: "Màu: Be" },
+      { value: "Đen", label: "Đen" },
+      { value: "Be", label: "Be" },
       { value: "", label: "Chưa gắn" },
     ]);
   });
 
   it("màu trên ảnh không còn biến thể nào (đổi tên màu) → vẫn hiện, ghi rõ", () => {
     expect(colorChoices("Kem", ["Be"])).toEqual([
-      { value: "Kem", label: "Màu: Kem (không còn biến thể)" },
-      { value: "Be", label: "Màu: Be" },
+      { value: "Kem", label: "Kem (không còn biến thể)" },
+      { value: "Be", label: "Be" },
       { value: "", label: "Chưa gắn" },
     ]);
   });

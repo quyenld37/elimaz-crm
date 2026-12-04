@@ -49,6 +49,31 @@ describe("Danh sách khách: cách dùng mới (K1–K3)", () => {
     expect(screen.getByRole("link", { name: "Lên đơn" }).getAttribute("href")).toBe("/don/moi");
   });
 
+  it("Điện thoại (<760px): Lên đơn không còn là nút ở đầu trang, nằm trong menu ⋯", async () => {
+    fake.grants = grantsOf("customer.write", "order.create");
+    const real = Object.getOwnPropertyDescriptor(window, "matchMedia");
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      writable: true,
+      value: (q: string) => ({
+        matches: q.includes("max-width: 759px"),
+        media: q,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }),
+    });
+    try {
+      renderAt("/khach");
+      await screen.findByRole("row", { name: /KH000231/ });
+      expect(screen.queryByRole("link", { name: "Lên đơn" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Công cụ" }));
+      expect(screen.getAllByRole("menuitem").map((x) => x.textContent)).toEqual(["Lên đơn", "Thêm khách"]);
+    } finally {
+      if (real === undefined) Reflect.deleteProperty(window, "matchMedia");
+      else Object.defineProperty(window, "matchMedia", real);
+    }
+  });
+
   it("K1: mục trong menu mở đúng hộp thoại", async () => {
     fake.grants = grantsOf("customer.tags.manage");
     renderAt("/khach");
@@ -63,7 +88,7 @@ describe("Danh sách khách: cách dùng mới (K1–K3)", () => {
     expect(screen.queryByRole("button", { name: "Công cụ" })).toBeNull();
   });
 
-  it("K2: Đã xóa là chữ cuối hàng thẻ có số, không còn là một thẻ nhóm; bấm mở danh sách đã xóa, có nút về danh sách", async () => {
+  it("K2: Đã xóa là một lựa chọn của ô lọc Trạng thái (không phải thẻ nhóm); chọn thì mở danh sách đã xóa, chọn Đang dùng thì quay về", async () => {
     fake.deleted = [
       {
         id: C2,
@@ -77,19 +102,22 @@ describe("Danh sách khách: cách dùng mới (K1–K3)", () => {
     renderAt("/khach");
     await screen.findByRole("row", { name: /KH000231/ });
     expect(screen.queryByRole("tab", { name: /Đã xóa/ })).toBeNull();
-    fireEvent.click(await screen.findByRole("button", { name: "Đã xóa · 1" }));
+    const status = await screen.findByRole("combobox", { name: "Trạng thái" });
+    expect(within(status).getByRole("option", { name: "Đã xóa · 1" })).toBeTruthy();
+    fireEvent.change(status, { target: { value: "deleted" } });
     expect(await screen.findByRole("row", { name: /Vũ Cũ/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "‹ Về danh sách khách" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Trạng thái" }), { target: { value: "active" } });
     expect(await screen.findByRole("row", { name: /KH000231/ })).toBeTruthy();
   });
 
-  it("K3: dòng khách có liên kết phủ cả dòng; ảnh chữ cái, mã và SĐT dưới tên; cuối bảng ghi Đang xem n / tổng", async () => {
+  it("K3: dòng khách có liên kết phủ cả dòng; ảnh chữ cái, mã và SĐT dưới tên; cuối bảng ghi n trên tổng", async () => {
     renderAt("/khach");
     const row = await screen.findByRole("row", { name: /KH000231/ });
     expect(row.className).toContain("k-row");
     expect(within(row).getByRole("img", { name: "Trần Thị Thu Hà" }).textContent).toBe("TH");
-    expect(within(row).getByText(/KH000231 · 0912 345 678/)).toBeTruthy();
-    expect(await screen.findByText(/Đang xem 2 \/ 4\.?511 khách/, undefined, { timeout: 8000 })).toBeTruthy();
+    expect(within(row).getByText("KH000231")).toBeTruthy();
+    expect(within(row).getByText("0912 345 678")).toBeTruthy();
+    expect(await screen.findByText(/2 trên 4\.?511 khách/, undefined, { timeout: 8000 })).toBeTruthy();
   });
 
   it("thanh nhận/hoàn: từ 20% thì đỏ và có chip Hay hoàn", async () => {
@@ -116,7 +144,7 @@ describe("Thêm khách có ngày sinh (K8)", () => {
   it("gửi birthday khi có chọn ngày", async () => {
     fake.grants = grantsOf("customer.write");
     renderAt("/khach");
-    await submitAddCustomer("Ngô Lan", "Ngày sinh", "1990-08-12");
+    await submitAddCustomer("Ngô Lan", "Ngày sinh", "12/08/1990");
     await waitFor(() => {
       expect(fake.writes.at(-1)?.body).toEqual({ fullName: "Ngô Lan", birthday: "1990-08-12" });
     });

@@ -52,11 +52,14 @@ export const OPEN_STATUSES: readonly OrderRequestStatus[] = [
   "items_received",
 ];
 
-/** Tông chip trạng thái (statusTone của src/ui): mới tiếp nhận cần xử lý, đang làm, hoàn tất, còn lại đã đóng. */
+/** Tông chip trạng thái (statusTone của src/ui, màu theo vai DESIGN.md): mới tiếp nhận là "mới" (viền), chờ khách bổ
+ * sung là "cần chú ý" (vàng), đang làm là "đang chạy", hoàn tất xanh, còn lại đã đóng. Không dùng đỏ: không trạng thái
+ * nào ở đây là hỏng. */
 export function statusTone(s: OrderRequestStatus): Tone {
-  if (s === "received") return "danger";
+  if (s === "received") return "new";
   if (s === "resolved") return "success";
-  if (s === "needs_info" || s === "confirmed" || s === "items_received") return "current";
+  if (s === "needs_info") return "attention";
+  if (s === "in_review" || s === "confirmed" || s === "items_received") return "current";
   return "off";
 }
 

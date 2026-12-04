@@ -37,8 +37,9 @@ export function StuckPage() {
     {
       key: "order",
       header: "Đơn · vận đơn",
+      phone: "title",
       cell: (s) => (
-        <span className="who-c">
+        <span className="ops-who">
           {s.orderId === undefined ? (
             <span className="num bold">{s.orderCode}</span>
           ) : (
@@ -60,16 +61,30 @@ export function StuckPage() {
     {
       key: "status",
       header: "Trạng thái",
-      cell: (s) => <StatusChip tone={statusTone("shipment", s.status)}>{statusText(s)}</StatusChip>,
+      phone: "badge",
+      // Chip ghi trạng thái ngắn của CRM; nhãn dài của hãng (nếu khác) là dòng phụ, đủ chữ ở title.
+      cell: (s) => (
+        <span className="ops-who">
+          <StatusChip tone={statusTone("shipment", s.status)}>{statusText({ status: s.status })}</StatusChip>
+          {statusText(s) !== statusText({ status: s.status }) && (
+            <span className="xs muted ops-carrier" title={statusText(s)}>
+              {statusText(s)}
+            </span>
+          )}
+        </span>
+      ),
     },
     {
       key: "age",
       header: "Không cập nhật",
+      kind: "number",
+      phone: "value",
       cell: (s) => <span className="num">{`${String(s.hoursSinceUpdate)} giờ`}</span>,
     },
     {
       key: "sync",
       header: "Lần CRM hỏi hãng",
+      phone: "meta",
       cell: (s) => <span className={hasSyncError(s) ? "small num err-text" : "small num"}>{syncText(s)}</span>,
     },
     {
@@ -93,7 +108,7 @@ export function StuckPage() {
             </Button>
           )}
           {s.orderId !== undefined && (
-            <Button size="sm" variant={s.status === "creating" ? "primary" : "secondary"} to={`/don/${s.orderId}`}>
+            <Button size="sm" to={`/don/${s.orderId}`}>
               {s.status === "creating" ? "Mở đơn, xử lý" : "Mở đơn"}
             </Button>
           )}

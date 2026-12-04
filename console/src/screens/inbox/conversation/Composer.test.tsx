@@ -73,7 +73,7 @@ describe("Composer: ô gõ theo chính sách gửi của Facebook", () => {
     );
     renderConversation();
     expect(isDisabled(await box())).toBe(true);
-    expect(screen.getByText("ELIMAZ Sale đang ở chế độ chỉ xem", { exact: false })).toBeTruthy();
+    expect(screen.getByText("Chỉ xem:", { exact: false })).toBeTruthy();
   });
 
   it("không có conversation.reply → ô gõ khóa kèm lý do quyền", async () => {

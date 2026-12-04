@@ -25,7 +25,7 @@ import { carrierName } from "./warehouseRules";
 import "../don/don.css";
 import "../len-don/len-don.css";
 import "./warehouse.css";
-import { Button } from "../../ui";
+import { Button, LoadingState, Notice, PageHeader, Stack, StatusChip } from "../../ui";
 import { TrackingScan } from "./TrackingScan";
 
 const PAGE = 50;
@@ -62,6 +62,10 @@ function useShipment(id: string | undefined, enabled: boolean) {
     enabled: enabled && id !== undefined,
   });
 }
+
+/** "Hãng mã"; bỏ mã khi trùng mã đơn hoặc tên hãng (tránh "DAM0001 · Hãng DAM0001"). */
+const carrierLabel = (name: string, code: string, orderCode: string) =>
+  code === orderCode || code === name ? name : `${name} ${code}`;
 
 const itemCount = (r: Return) => r.items.reduce((s, i) => s + i.qty, 0);
 
@@ -101,12 +105,12 @@ function Received({ ret }: { ret: Return }) {
     <section className="card" aria-label={`Đã nhận · ${ret.code}`}>
       <div className="row-between">
         <h2>{`Nhận hàng hoàn · ${ret.code}`}</h2>
-        <span className="chip chip-ok">Đã nhận vào kho</span>
+        <StatusChip tone="success">Đã nhận vào kho</StatusChip>
       </div>
       {ret.items.map((it) => (
         <div key={it.id} className="rline">
           <div className="sp">
-            <span className="code">{skuOf(it.orderItemId)}</span>
+            <span className="code">{skuOf(it.orderItemId) || "Mã chưa có tên"}</span>
             <span className="xs">{`Gửi đi ${String(it.qty)}`}</span>
           </div>
           <p className="small num">
@@ -131,24 +135,24 @@ function ReceivePanel({ returnId, canShip }: { returnId: string; canShip: boolea
   const order = useOrderOf(ret.data?.orderId ?? "");
   const ship = useShipment(ret.data?.shipmentId, canShip);
   const write = useWriteAction(sendReceive);
-  if (ret.isError) return <div className="box box-err">{errorMessage(ret.error)}</div>;
+  if (ret.isError) return <Notice tone="err">{errorMessage(ret.error)}</Notice>;
   if (ret.data === undefined || (order.data === undefined && !order.isError)) {
-    return <p className="muted">Đang tải phiếu…</p>;
+    return <LoadingState active label="Đang tải phiếu" kind="lines" />;
   }
-  if (order.isError) return <div className="box box-err">{errorMessage(order.error)}</div>;
+  if (order.isError) return <Notice tone="err">{errorMessage(order.error)}</Notice>;
   const r = ret.data;
   if (r.status !== "requested") {
     return r.receivedAt !== undefined ? (
       <Received ret={r} />
     ) : (
-      <div className="box box-info">{`Phiếu ${r.code} không còn chờ nhận.`}</div>
+      <Notice tone="info">{`Phiếu ${r.code} không còn chờ nhận.`}</Notice>
     );
   }
   const o = order.data;
   const sh = ship.data;
   const sub = [
     o.code,
-    sh === undefined ? null : `${carrierName(sh.carrierKey)} ${sh.trackingCode ?? sh.code}`,
+    sh === undefined ? null : carrierLabel(carrierName(sh.carrierKey), sh.trackingCode ?? sh.code, o.code),
     `${String(itemCount(r))} món`,
   ]
     .filter((x) => x !== null)
@@ -226,79 +230,74 @@ export function ReturnReceiptPage() {
   const fetching = lists.some((l) => l.isFetchingNextPage);
 
   return (
-    <div className="stack rcv">
-      <div className="page-h">
-        <div>
-          <p className="crumb">Kho / Nhận hàng hoàn</p>
-          <h1>Nhận hàng hoàn</h1>
-          <p className="sub">
-            Đếm từng món của kiện hoàn: Tốt / Hỏng / Thiếu. Tồn chỉ đổi khi bấm &quot;Nhận vào kho&quot;.
-          </p>
-        </div>
-      </div>
-      <div className="cols">
-        <div className="stack">
-          <TrackingScan onCode={scan.lookup} pending={scan.pending} error={scan.error} />
-          {scan.found.length > 0 && (
-            <section className="card" aria-label="Phiếu khớp mã vận đơn">
-              <h2>Nhiều phiếu khớp mã này</h2>
-              <ul className="tl">
-                {scan.found.map((r) => (
-                  <li key={r.id}>
-                    <Link className="cell-a bold" to={`${BASE}/${r.id}`}>
-                      {`${r.code} · ${r.trackingCode ?? ""}`}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+    <div className="rcv">
+      <Stack gap="lg">
+        <PageHeader title="Nhận hàng hoàn" meta="Đếm từng món của kiện hoàn: Tốt / Hỏng / Thiếu." />
+        <div className={returnId === undefined ? "cols rcv-cols" : "cols rcv-cols rcv-open"}>
+          <div className="stack">
+            <TrackingScan onCode={scan.lookup} pending={scan.pending} error={scan.error} />
+            {scan.found.length > 0 && (
+              <section className="card" aria-label="Phiếu khớp mã vận đơn">
+                <h2>Nhiều phiếu khớp mã này</h2>
+                <ul className="tl">
+                  {scan.found.map((r) => (
+                    <li key={r.id}>
+                      <Link className="cell-a bold" to={`${BASE}/${r.id}`}>
+                        {`${r.code} · ${r.trackingCode ?? ""}`}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            <section className="card" aria-label="Phiếu hoàn chờ nhận">
+              <Stack gap="sm">
+                <div className="row-between">
+                  <h2>Phiếu hoàn chờ nhận</h2>
+                  {!loading && err === undefined && (
+                    <span className="small muted">{`${String(rets.length)}${more ? "+" : ""} phiếu`}</span>
+                  )}
+                </div>
+                {err !== undefined ? (
+                  <Notice tone="err">{errorMessage(err)}</Notice>
+                ) : loading ? (
+                  <LoadingState active label="Đang tải phiếu" kind="lines" />
+                ) : rets.length === 0 ? (
+                  <p className="muted">Không có phiếu hoàn nào chờ nhận.</p>
+                ) : (
+                  <ul className="tl">
+                    {rets.map((r) => (
+                      <PendingRow key={r.id} ret={r} canShip={canShip} current={r.id === returnId} />
+                    ))}
+                  </ul>
+                )}
+                {more && (
+                  <div>
+                    <Button
+                      disabled={fetching}
+                      onClick={() => {
+                        for (const l of lists) if (l.hasNextPage) void l.fetchNextPage();
+                      }}
+                    >
+                      {fetching ? "Đang tải…" : "Tải thêm"}
+                    </Button>
+                  </div>
+                )}
+              </Stack>
             </section>
-          )}
-          <section className="card" aria-label="Phiếu hoàn chờ nhận">
-            <div className="row-between">
-              <h2>Phiếu hoàn chờ nhận</h2>
-              {!loading && err === undefined && (
-                <span className="small muted">{`${String(rets.length)}${more ? "+" : ""} phiếu`}</span>
-              )}
-            </div>
-            {err !== undefined ? (
-              <div className="box box-err">{errorMessage(err)}</div>
-            ) : loading ? (
-              <p className="muted">Đang tải phiếu…</p>
-            ) : rets.length === 0 ? (
-              <p className="muted">Không có phiếu hoàn nào chờ nhận.</p>
+            <Notice tone="info" title='Hãng báo "đã hoàn về shop" chưa làm đổi tồn.'>
+              Tồn chỉ tăng khi kho đếm hàng và bấm &quot;Nhận vào kho&quot;.
+            </Notice>
+          </div>
+          <div className="stack rcv-panel">
+            {returnId === undefined ? (
+              <p className="muted">Chọn một phiếu ở danh sách để đếm hàng và nhận vào kho.</p>
             ) : (
-              <ul className="tl" style={{ marginTop: 8 }}>
-                {rets.map((r) => (
-                  <PendingRow key={r.id} ret={r} canShip={canShip} current={r.id === returnId} />
-                ))}
-              </ul>
+              <ReceivePanel key={returnId} returnId={returnId} canShip={canShip} />
             )}
-            {more && (
-              <div style={{ marginTop: 8 }}>
-                <Button
-                  disabled={fetching}
-                  onClick={() => {
-                    for (const l of lists) if (l.hasNextPage) void l.fetchNextPage();
-                  }}
-                >
-                  {fetching ? "Đang tải…" : "Tải thêm"}
-                </Button>
-              </div>
-            )}
-          </section>
-          <div className="box box-info small">
-            <b>Hãng báo &quot;đã hoàn về shop&quot; chưa làm đổi tồn.</b> Tồn chỉ tăng khi kho đếm hàng và bấm
-            &quot;Nhận vào kho&quot;.
           </div>
         </div>
-        <div className="stack">
-          {returnId === undefined ? (
-            <p className="muted">Chọn một phiếu ở danh sách để đếm hàng và nhận vào kho.</p>
-          ) : (
-            <ReceivePanel key={returnId} returnId={returnId} canShip={canShip} />
-          )}
-        </div>
-      </div>
+      </Stack>
     </div>
   );
 }

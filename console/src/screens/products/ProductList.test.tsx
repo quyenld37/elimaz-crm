@@ -272,7 +272,7 @@ describe("ProductList", () => {
     expect(screen.queryByText(/chuyển sang Bảng/)).toBeNull();
   });
 
-  it("Thẻ đầu trang có số: Sản phẩm theo tổng, Đã xóa theo số mẫu đã xóa", async () => {
+  it("Ô lọc Trạng thái: Đang dùng và Đã xóa kèm số mẫu đã xóa", async () => {
     pages = () => ({ items: [product(1)] });
     const gone: DeletedItem = {
       id: "0195f3b2-0000-7000-8000-00000009a002",
@@ -286,9 +286,9 @@ describe("ProductList", () => {
     deletedRows = [gone];
     renderList(me);
     await screen.findByText("DAM0001");
-    const groups = within(screen.getByRole("tablist", { name: "Nhóm sản phẩm" }));
-    expect(await groups.findByRole("tab", { name: /Sản phẩm\s*99\+/ })).toBeTruthy();
-    expect(await groups.findByRole("tab", { name: /Đã xóa\s*1/ })).toBeTruthy();
+    const status = within(screen.getByRole("combobox", { name: "Trạng thái" }));
+    expect(status.getByRole("option", { name: "Đang dùng" })).toBeTruthy();
+    expect(await status.findByRole("option", { name: "Đã xóa · 1" })).toBeTruthy();
   });
 
   it("mở bằng ?xem=luoi → lưới ảnh; lưới trống có câu trống", async () => {
@@ -390,7 +390,10 @@ describe("ProductList", () => {
     pages = () => ({ items: [product(1)] });
     renderList(mockApi(READ_ALL_STOCK));
     await screen.findByText("DAM0001");
-    expect(screen.queryByRole("combobox", { name: "Trạng thái" })).toBeNull();
+    // Ô Trạng thái nay chỉ có Đang dùng / Đã xóa; trạng thái tồn kho nằm ở nhãn lọc nhanh.
+    expect(
+      within(screen.getByRole("combobox", { name: "Trạng thái" })).queryByRole("option", { name: /Sắp hết/ }),
+    ).toBeNull();
     const quick = within(await screen.findByRole("tablist", { name: "Lọc nhanh" }));
     await waitFor(() => {
       expect(quick.getByRole("tab", { name: /Sắp hết\s*14/ })).toBeTruthy();
@@ -632,7 +635,7 @@ describe("Xóa mềm mẫu và thẻ Đã xóa (Task 570 backend, Task 572, HV23
 
   it("thẻ Đã xóa: liệt kê mẫu, ngày hết hạn khôi phục; Khôi phục gửi version của mục; trống có câu riêng", async () => {
     await openList();
-    fireEvent.click(screen.getByRole("tab", { name: /^Đã xóa/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Trạng thái" }), { target: { value: "deleted" } });
     expect(await screen.findByText("DAM0900")).toBeTruthy();
     expect(screen.getByText("Xóa ngày 29/11, khôi phục được tới 29/12")).toBeTruthy();
     openMenu("DAM0900", "Khôi phục");

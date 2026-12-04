@@ -6,19 +6,18 @@
 // (customer.read). Cờ "không liên hệ" bật/tắt bằng setCustomerDoNotContact khi có customer.write. Đơn gần đây là mục
 // riêng (RecentOrders) ở cuối khung.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { listCustomerCalls, setCustomerDoNotContact, type ConversationCustomerCard, type Customer } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { STATUS_TEXT } from "../../don/labels";
-import { tagChip } from "../../khach/customerRules";
 import { displayPhone, shortDate } from "../../len-don/orderRules";
 import { formatMoney } from "../../products/productRules";
 import { CallResultDialog } from "./CallResultDialog";
 import { floorPercent, outcomeText } from "./labels";
 import { callsKey, cardKey, remindersKey } from "./sidePanelData";
-import { ActionMenu, Button, type ActionMenuItem } from "../../../ui";
+import { ActionMenu, Button, StatusChip, type ActionMenuItem, type Tone } from "../../../ui";
 import { initial } from "../inboxRules";
 import { RETURNS_TAG } from "../../khach/customerRules";
 
@@ -35,21 +34,31 @@ export interface CustomerCardProps {
   newLead?: boolean;
 }
 
+/**
+ * Tông chip của nhãn khách (ux-0312, một kiểu chip StatusChip cho mọi nhãn): màu nóng (đỏ, cam, hồng) và "Hay hoàn" là
+ * "cần chú ý" (vàng, không đỏ: Luật Một Màu Một Nghĩa), xanh lá/ngọc là tốt, còn lại là chip be thường.
+ */
+function tagTone(name: string, color: string): Tone {
+  if (name === RETURNS_TAG || color === "red" || color === "orange" || color === "pink") return "attention";
+  if (color === "green" || color === "teal") return "success";
+  return "current";
+}
+
 const STATUS_BY_KEY: ReadonlyMap<string, string> = new Map(Object.entries(STATUS_TEXT));
 const statusText = (s: string) => STATUS_BY_KEY.get(s) ?? s;
 
-function Stat({ name, value, hint, bad = false }: { name: string; value: string; hint?: string; bad?: boolean }) {
+/** Một dòng số liệu "nhãn · giá trị" (ux-0312 C-g). */
+function Row({ name, value, bad = false }: { name: string; value: string; bad?: boolean }) {
   return (
-    <div
-      className={bad ? "stat is-bad" : "stat"}
-      role="group"
-      aria-label={hint === undefined ? name : `${name}: ${hint}`}
-    >
-      <b className="v num">{value}</b>
-      <span className="xs muted">{name}</span>
+    <div className={bad ? "kv is-bad" : "kv"}>
+      <span className="muted">{name}</span>
+      <span className="num">{value}</span>
     </div>
   );
 }
+
+/** Nhãn hiện tối đa ngần này chip, còn lại gom "+n" (bấm mở hết). */
+const MAX_CHIPS = 3;
 
 export function CustomerCard({
   card,
@@ -62,6 +71,8 @@ export function CustomerCard({
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [callOpen, setCallOpen] = useState(false);
+  const [allTags, setAllTags] = useState(false);
+  const [dncOpen, setDncOpen] = useState(false);
   const c = card.customer;
   const phone = c.phones?.[0];
   const shown = phone === undefined ? "" : displayPhone(phone);
@@ -129,62 +140,67 @@ export function CustomerCard({
         <div className="cust-n">
           <b className="ellip">{c.name}</b>
           <span className="xs muted ellip">
-            {profile?.code !== undefined && profile.code !== "" && `${profile.code} · `}
-            {profile === undefined ? "chưa có quyền xem hồ sơ" : <Link to={`/khach/${c.rootId}`}>Mở hồ sơ</Link>}
+            {phone !== undefined && (
+              <>
+                <span className="num">{shown}</span>
+                {" · "}
+              </>
+            )}
+            {profile === undefined ? (
+              phone === undefined && "chưa có SĐT"
+            ) : phone === undefined ? (
+              <Link to={`/khach/${c.rootId}`}>+ Thêm SĐT</Link>
+            ) : (
+              <Link to={`/khach/${c.rootId}`}>Mở hồ sơ</Link>
+            )}
+            {profile?.code !== undefined && profile.code !== "" && ` · ${profile.code}`}
           </span>
         </div>
         <ActionMenu label="Thao tác với khách" items={menu} />
       </div>
-      {(tags.length > 0 || newLead) && (
-        <div className="lbs">
-          {newLead && <span className="chip">Khách tiềm năng mới</span>}
-          {tags.map((t) => (
-            <span key={t.tag.id} className={tagChip(t.tag.color)}>
-              {t.tag.name}
-            </span>
-          ))}
-        </div>
+      <ChipRow
+        doNotContact={c.doNotContact}
+        dncOpen={dncOpen}
+        onDnc={() => {
+          setDncOpen(!dncOpen);
+        }}
+        newLead={newLead}
+        tags={tags}
+        all={allTags}
+        onAll={() => {
+          setAllTags(true);
+        }}
+      />
+      {c.doNotContact && dncOpen && (
+        <p className="small muted">CRM không tự gửi tin hay nhắc lại; nhân viên vẫn nhắn, gọi được.</p>
       )}
-      <div className="kv">
-        <span className="muted">SĐT</span>
-        {phone === undefined ? (
-          profile === undefined ? (
-            <span className="muted">chưa có SĐT</span>
-          ) : (
-            <Link to={`/khach/${c.rootId}`}>+ Thêm SĐT</Link>
-          )
-        ) : (
-          <span className="num">{shown}</span>
-        )}
-      </div>
       <div className="stats">
-        <Stat name="Đơn" value={String(c.orderCount)} />
-        <Stat
-          name="Nhận / hoàn"
-          value={done > 0 ? `${String(c.deliveredCount)} / ${String(c.returnedCount)}` : "—"}
-          {...(done > 0 ? { hint: `hoàn ${String(floorPercent(c.returnRateBp))}%` } : {})}
+        <Row
+          name="Đơn"
+          value={
+            done > 0
+              ? `${String(c.orderCount)} · hoàn ${String(c.returnedCount)} (${String(floorPercent(c.returnRateBp))}%)`
+              : String(c.orderCount)
+          }
           bad={badReturns}
         />
-        <Stat name="Đã chi" value={formatMoney(c.totalSpent)} />
+        <Row name="Đã chi" value={formatMoney(c.totalSpent)} />
+        <Row name="Mua gần nhất" value={c.lastOrderAt === undefined ? "—" : shortDate(c.lastOrderAt)} />
+        <Row
+          name="Gọi gần nhất"
+          value={last === undefined ? "—" : `${shortDate(last.createdAt)} · ${outcomeText(last.outcome)}`}
+        />
       </div>
-      {last !== undefined && (
-        <p className="xs muted">
-          {`Lần gọi trước: ${shortDate(last.createdAt)} · ${outcomeText(last.outcome)} · ${last.createdBy.name}`}
-        </p>
-      )}
-      {c.doNotContact ? (
-        <div className="box box-err small">
-          <b>Không liên hệ.</b> Khách yêu cầu không gọi, không nhắn chào hàng. CRM không gửi tin tự động (tin chào, tự
-          trả lời, tự nhắn lại) và không đưa khách vào danh sách nhắc lại. Nhân viên vẫn nhắn và gọi được.
-        </div>
-      ) : null}
       {dnc.message !== null && (
         <p className="err-text" role="alert">
           {dnc.message}
         </p>
       )}
       {mergeWith !== undefined && (
-        <p className="small muted">Có thể là cùng một khách (một hồ sơ khác trùng SĐT hay thông tin). Không tự gộp.</p>
+        <p className="small muted">
+          {"Có 1 hồ sơ có thể trùng SĐT · "}
+          <Link to={`/khach/${c.rootId}/gop?voi=${mergeWith}`}>So sánh</Link>
+        </p>
       )}
       {callOpen && conversationId !== undefined && (
         <CallResultDialog
@@ -200,6 +216,81 @@ export function CustomerCard({
             void qc.invalidateQueries({ queryKey: remindersKey() });
           }}
         />
+      )}
+    </div>
+  );
+}
+
+function ChipRow({
+  doNotContact,
+  dncOpen,
+  onDnc,
+  newLead,
+  tags,
+  all,
+  onAll,
+}: {
+  doNotContact: boolean;
+  dncOpen: boolean;
+  onDnc: () => void;
+  newLead: boolean;
+  tags: readonly { tag: { id: string; name: string; color: string } }[];
+  all: boolean;
+  onAll: () => void;
+}) {
+  const items: { key: string; node: ReactNode }[] = [];
+  // Việc cần chú ý đi trước (vàng): "Không liên hệ", "Hay hoàn"; rồi khách mới, rồi nhãn còn lại.
+  if (doNotContact) {
+    items.push({
+      key: "dnc",
+      node: (
+        <button type="button" className="chip-btn" aria-expanded={dncOpen} onClick={onDnc}>
+          <StatusChip tone="attention">
+            <span className="ellip">Không liên hệ</span>
+          </StatusChip>
+        </button>
+      ),
+    });
+  }
+  const sorted = [...tags].sort(
+    (x, y) =>
+      Number(tagTone(y.tag.name, y.tag.color) === "attention") -
+      Number(tagTone(x.tag.name, x.tag.color) === "attention"),
+  );
+  if (newLead)
+    items.push({
+      key: "new",
+      node: (
+        <StatusChip tone="new">
+          <span className="ellip">Khách tiềm năng mới</span>
+        </StatusChip>
+      ),
+    });
+  for (const t of sorted) {
+    items.push({
+      key: t.tag.id,
+      node: (
+        <StatusChip tone={tagTone(t.tag.name, t.tag.color)}>
+          <span className="ellip" title={t.tag.name}>
+            {t.tag.name}
+          </span>
+        </StatusChip>
+      ),
+    });
+  }
+  if (items.length === 0) return null;
+  // Cột chỉ rộng ~280px: có chip "Không liên hệ" (rộng) thì chỉ thêm một chip nữa, rồi "+n".
+  const shown = all ? items : items.slice(0, doNotContact ? MAX_CHIPS - 1 : MAX_CHIPS);
+  const rest = items.length - shown.length;
+  return (
+    <div className="lbs">
+      {shown.map((i) => (
+        <Fragment key={i.key}>{i.node}</Fragment>
+      ))}
+      {rest > 0 && (
+        <button type="button" className="chip-btn" aria-label={`Xem thêm ${String(rest)} nhãn`} onClick={onAll}>
+          <StatusChip tone="current">{`+${String(rest)}`}</StatusChip>
+        </button>
       )}
     </div>
   );

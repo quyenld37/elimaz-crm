@@ -14,11 +14,7 @@ export function LegacyReturnPage() {
   const [focus, setFocus] = useState<{ day: string; id: string } | null>(null);
   return (
     <div className="stk-wide">
-      <PageHeader title="Hàng hoàn đơn cũ" />
-      <p className="small muted m7-lead">
-        Nhập vào kho hàng hoàn của đơn bán trên công cụ cũ (trước ngày mở CRM). Không tạo đơn hay vận đơn; mỗi kiện nhập
-        một lần theo mã tham chiếu. Tồn tăng ngay khi bấm Nhập kho.
-      </p>
+      <PageHeader title="Hàng hoàn đơn cũ" meta="Nhập hàng hoàn của đơn bán trước ngày mở CRM." />
       <div className="m7-cols">
         <LegacyReturnForm
           onCreated={() => {

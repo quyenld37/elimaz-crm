@@ -58,15 +58,16 @@ function OptionEditor({
     }
   };
   return (
-    <div className="field">
-      <span>{kind === "color" ? "Màu" : "Size"}</span>
+    <div className="v-opt">
+      <span className="label">{kind === "color" ? "Màu" : "Size"}</span>
       <div className="opt-row">
         {list.map((v) => (
-          <span className="tag" key={v} title={v}>
+          <span className="ui-chip ui-chip-soft v-tag" key={v} title={v}>
             <span className="tag-t">{v}</span>
             {!readOnly && canRemoveOption(draft, kind, v) && (
               <button
                 type="button"
+                className="ui-chip-x"
                 aria-label={`Bỏ ${word} ${v}`}
                 onClick={() => {
                   onChange(removeOption(draft, kind, v));
@@ -313,7 +314,7 @@ export function VariantGrid({ draft, errors, readOnly, busy = false, onChange }:
       width: "152px",
       cell: (r) => <OrderCell name={nameOf(r)} readOnly={readOnly} o={orderFor(r)} />,
     },
-    { key: "name", header: "Biến thể", cell: (r) => <span className="v-name">{nameOf(r)}</span> },
+    { key: "name", header: "Biến thể", phone: "title", cell: (r) => <span className="v-name">{nameOf(r)}</span> },
     {
       key: "sku",
       header: "SKU *",
@@ -346,6 +347,7 @@ export function VariantGrid({ draft, errors, readOnly, busy = false, onChange }:
       key: "status",
       header: "Trạng thái",
       width: "150px",
+      phone: "badge",
       cell: (r) => (
         <StatusCell
           row={r}
@@ -382,19 +384,19 @@ export function VariantGrid({ draft, errors, readOnly, busy = false, onChange }:
     };
   };
   return (
-    <div className="card v-card">
+    <div className="card v-card p-card">
       <div className="row-between">
         <h2>Biến thể</h2>
         <span className="small muted">{variantCountText(draft)}</span>
       </div>
-      <div className="grid-f">
+      <div className="v-opts">
         <OptionEditor kind="color" draft={draft} readOnly={readOnly} onChange={onChange} />
         <OptionEditor kind="size" draft={draft} readOnly={readOnly} onChange={onChange} />
       </div>
       {draft.rows.length === 0 ? (
-        <p className="muted v-empty">Thêm màu và size để có biến thể.</p>
+        <p className="muted">Thêm màu và size để có biến thể.</p>
       ) : (
-        <div className="vtbl v-frame" ref={frame}>
+        <div className="vtbl" ref={frame}>
           <DataTable
             caption="Biến thể"
             columns={columns}
@@ -405,7 +407,7 @@ export function VariantGrid({ draft, errors, readOnly, busy = false, onChange }:
           />
         </div>
       )}
-      <p className="hint v-hint">
+      <p className="hint">
         {readOnly
           ? ""
           : "Thứ tự ở đây là thứ tự khách thấy trên website. Kéo ⠿ hoặc bấm ↑ ↓ để đổi (trên ⠿ dùng được phím mũi tên lên, xuống); thứ tự lưu cùng nút Lưu. "}

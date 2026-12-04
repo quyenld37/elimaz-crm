@@ -47,13 +47,28 @@ function SourceCell({ r }: { r: SalesDiscountRow }) {
 function DiscountTable({ d }: { d: SalesDiscountsReport }) {
   const t = d.totals;
   const cols: DataColumn<SalesDiscountRow>[] = [
-    { key: "source", header: "Nguồn giảm", footer: "Tổng cả kỳ", truncate: true, cell: (r) => <SourceCell r={r} /> },
-    { key: "kind", header: "Loại", cell: (r) => KIND_LABEL[r.kind] },
-    { key: "orders", header: "Số đơn", align: "right", footer: count(t.orders), cell: (r) => count(r.orders) },
+    {
+      key: "source",
+      header: "Nguồn giảm",
+      phone: "title",
+      footer: "Tổng cả kỳ",
+      truncate: true,
+      cell: (r) => <SourceCell r={r} />,
+    },
+    { key: "kind", header: "Loại", phone: "badge", cell: (r) => KIND_LABEL[r.kind] },
+    {
+      key: "orders",
+      header: "Số đơn",
+      align: "right",
+      phone: "hide",
+      footer: count(t.orders),
+      cell: (r) => count(r.orders),
+    },
     {
       key: "goods",
       header: "Tiền hàng",
       align: "right",
+      phone: "hide",
       footer: <MoneyCell v={t.goods} />,
       cell: (r) => <MoneyCell v={r.goods} />,
     },
@@ -69,6 +84,7 @@ function DiscountTable({ d }: { d: SalesDiscountsReport }) {
       key: "avg",
       header: "Giảm TB mỗi đơn",
       align: "right",
+      phone: "hide",
       footer: <MoneyCell v={t.avgDiscount} />,
       cell: (r) => <MoneyCell v={r.avgDiscount} />,
     },

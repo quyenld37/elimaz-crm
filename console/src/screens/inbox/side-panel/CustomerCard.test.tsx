@@ -16,21 +16,24 @@ function Where() {
   const l = useLocation();
   return <p data-testid="where">{`${l.pathname}${l.search}`}</p>;
 }
-const tile = (name: string) => screen.getByRole("group", { name: new RegExp(`^${name}`) });
+/** Dòng số liệu "nhãn · giá trị" của thẻ (ux-0312 C-g). */
+const tile = (name: string) => {
+  const row = screen.getByText(name).closest(".kv");
+  if (!(row instanceof HTMLElement)) throw new Error(`không thấy dòng ${name}`);
+  return row;
+};
 const openMenu = () => {
   fireEvent.click(screen.getByRole("button", { name: "Thao tác với khách" }));
   return within(screen.getByRole("menu", { name: "Thao tác với khách" }));
 };
 
 describe("chỉ số của khách cũ (DH03)", () => {
-  it("12 đơn, 8 nhận, 2 hoàn, returnRateBP 2000 → Đơn 12, Nhận / hoàn 8 / 2 (hoàn 20%), Đã chi", () => {
+  it("12 đơn, 8 nhận, 2 hoàn, returnRateBP 2000 → Đơn '12 · hoàn 2 (20%)', Đã chi", () => {
     stubSide(sideFake());
     renderSide(<CustomerCard card={card()} profile={profile()} canWriteCustomer={false} />);
-    expect(tile("Đơn").textContent).toContain("12");
+    expect(tile("Đơn").textContent).toContain("12 · hoàn 2 (20%)");
     expect(tile("Đã chi").textContent).toContain("8.450.000 ₫");
-    expect(tile("Nhận / hoàn").textContent).toContain("8 / 2");
-    expect(tile("Nhận / hoàn").getAttribute("aria-label")).toBe("Nhận / hoàn: hoàn 20%");
-    expect(tile("Nhận / hoàn").className).not.toContain("is-bad");
+    expect(tile("Đơn").className).not.toContain("is-bad");
   });
 
   it("returnRateBP 1250 → hoàn 12% (làm tròn xuống, không tính lại từ số đơn)", () => {
@@ -41,11 +44,10 @@ describe("chỉ số của khách cũ (DH03)", () => {
         canWriteCustomer={false}
       />,
     );
-    expect(tile("Nhận / hoàn").getAttribute("aria-label")).toBe("Nhận / hoàn: hoàn 12%");
-    expect(tile("Nhận / hoàn").textContent).toContain("7 / 1");
+    expect(tile("Đơn").textContent).toContain("hoàn 1 (12%)");
   });
 
-  it('khách có nhãn "Hay hoàn" của M2 → ô Nhận / hoàn tô đỏ, nhãn khách và mã khách hiện ở thẻ (HV24)', () => {
+  it('khách có nhãn "Hay hoàn" của M2 → dòng Đơn tô vàng, nhãn khách và mã khách hiện ở thẻ (HV24)', () => {
     stubSide(sideFake());
     renderSide(
       <CustomerCard
@@ -59,8 +61,8 @@ describe("chỉ số của khách cũ (DH03)", () => {
         canWriteCustomer={false}
       />,
     );
-    expect(tile("Nhận / hoàn").className).toContain("is-bad");
-    expect(screen.getByText("Hay hoàn").className).toContain("chip-err");
+    expect(tile("Đơn").className).toContain("is-bad");
+    expect(screen.getByText("Hay hoàn").closest(".ui-chip")?.className).toContain("ui-chip-attention");
     expect(screen.getByText("KH000231", { exact: false })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Mở hồ sơ" }).getAttribute("href")).toBe(`/khach/${CUST}`);
   });
@@ -83,7 +85,7 @@ describe("chỉ số của khách cũ (DH03)", () => {
 });
 
 describe("khách mới", () => {
-  it('0 đơn → ba ô số về 0 / —, SĐT "+ Thêm SĐT" (có hồ sơ), "Chưa có đơn" ở mục đơn gần đây', () => {
+  it('0 đơn → các dòng số về 0 / —, SĐT "+ Thêm SĐT" (có hồ sơ), "Chưa có đơn" ở mục đơn gần đây', () => {
     stubSide(sideFake());
     const c = {
       ...card({ orderCount: 0, deliveredCount: 0, returnedCount: 0, returnRateBp: 0, totalSpent: 0, phones: [] }),
@@ -96,7 +98,7 @@ describe("khách mới", () => {
       </>,
     );
     expect(tile("Đơn").textContent).toContain("0");
-    expect(tile("Nhận / hoàn").textContent).toContain("—");
+    expect(tile("Mua gần nhất").textContent).toContain("—");
     expect(screen.getByRole("link", { name: "+ Thêm SĐT" }).getAttribute("href")).toBe(`/khach/${CUST}`);
     expect(screen.getByText("Chưa có đơn.")).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Đơn gần đây" })).toBeNull();
@@ -141,17 +143,24 @@ describe("nút ⋯ của thẻ khách (C6)", () => {
         <Where />
       </>,
     );
-    expect(screen.getByText(/Có thể là cùng một khách/)).toBeTruthy();
+    expect(screen.getByText(/Có 1 hồ sơ có thể trùng SĐT/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "So sánh" }).getAttribute("href")).toBe(
+      `/khach/${CUST}/gop?voi=${OTHER_CUST}`,
+    );
     fireEvent.click(openMenu().getByRole("menuitem", { name: "Xem hai hồ sơ trùng" }));
     expect(screen.getByTestId("where").textContent).toBe(`/khach/${CUST}/gop?voi=${OTHER_CUST}`);
   });
 });
 
 describe("không liên hệ (HV29)", () => {
-  it("không có customer.write → không có mục không liên hệ trong menu, chỉ có hộp báo", () => {
+  it("không có customer.write → không có mục không liên hệ trong menu, chỉ có chip vàng", () => {
     stubSide(sideFake());
     renderSide(<CustomerCard card={card({ doNotContact: true })} canWriteCustomer={false} />);
-    expect(screen.getByText("Không liên hệ.")).toBeTruthy();
+    // C-g: chip vàng "Không liên hệ"; bấm mới thấy giải thích.
+    const chip = screen.getByRole("button", { name: "Không liên hệ" });
+    expect(screen.queryByText(/CRM không tự gửi tin/)).toBeNull();
+    fireEvent.click(chip);
+    expect(screen.getByText(/CRM không tự gửi tin/)).toBeTruthy();
     const m = openMenu();
     expect(m.queryByRole("menuitem", { name: "Bỏ cờ không liên hệ" })).toBeNull();
     expect(m.queryByRole("menuitem", { name: "Đặt không liên hệ" })).toBeNull();

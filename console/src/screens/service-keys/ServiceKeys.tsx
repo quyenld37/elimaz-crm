@@ -9,7 +9,19 @@ import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
-import { ActionMenu, Button, DataTable, Dialog, confirm, useConflict, type DataColumn } from "../../ui";
+import {
+  ActionMenu,
+  Button,
+  DataTable,
+  Dialog,
+  Notice,
+  PageHeader,
+  Stack,
+  StatusChip,
+  confirm,
+  useConflict,
+  type DataColumn,
+} from "../../ui";
 import {
   KEY_PERMISSIONS,
   MAX_NAME,
@@ -31,6 +43,8 @@ const COLUMNS = (onRevoke: (k: ServiceKey) => void): readonly DataColumn<Service
   {
     key: "name",
     header: "Tên",
+    phone: "title",
+    grow: true,
     cell: (k) => (
       <div className="stack-sm sk-name">
         <b className="clamp2 wrap-any" title={k.name}>
@@ -40,7 +54,7 @@ const COLUMNS = (onRevoke: (k: ServiceKey) => void): readonly DataColumn<Service
       </div>
     ),
   },
-  { key: "prefix", header: "Tiền tố", cell: (k) => <span className="code">{prefixText(k)}</span> },
+  { key: "prefix", header: "Tiền tố", kind: "date", cell: (k) => <span className="code">{prefixText(k)}</span> },
   {
     key: "perms",
     header: "Quyền",
@@ -57,13 +71,16 @@ const COLUMNS = (onRevoke: (k: ServiceKey) => void): readonly DataColumn<Service
   {
     key: "ips",
     header: "IP được gọi",
+    kind: "date",
     cell: (k) => (
       <span className="small num">{k.allowedCidrs.length === 0 ? "Mọi địa chỉ" : k.allowedCidrs.join(", ")}</span>
     ),
   },
   {
     key: "lastUsed",
+    // Cột ngắn (giờ, chip, nút) vừa nội dung, một dòng; bề ngang còn lại cho các cột chữ.
     header: "Lần dùng cuối",
+    kind: "date",
     cell: (k) =>
       k.lastUsedAt === undefined ? (
         <span className="small muted">Chưa dùng</span>
@@ -74,18 +91,20 @@ const COLUMNS = (onRevoke: (k: ServiceKey) => void): readonly DataColumn<Service
   {
     key: "status",
     header: "Trạng thái",
+    phone: "badge",
+    kind: "date",
     cell: (k) => {
       const st = keyStatus(k);
-      return <span className={st.cls}>{st.text}</span>;
+      return <StatusChip tone={st.tone}>{st.text}</StatusChip>;
     },
   },
   {
     key: "act",
     header: <span className="sr-only">Thao tác</span>,
+    phone: "value",
+    kind: "date",
     cell: (k) =>
-      k.revokedAt !== undefined ? (
-        <span className="small muted">—</span>
-      ) : (
+      k.revokedAt !== undefined ? null : (
         <ActionMenu
           label={`Thao tác với khóa ${k.name}`}
           items={[
@@ -220,11 +239,7 @@ function CreateKeyDialog({
             <span className="hint err-text">{show("ips")}</span>
           )}
         </label>
-        {create.message !== null && !replayed && (
-          <div className="box box-err" role="alert">
-            {create.message}
-          </div>
-        )}
+        {create.message !== null && !replayed && <Notice tone="err">{create.message}</Notice>}
       </div>
     </Dialog>
   );
@@ -354,11 +369,7 @@ function RevokeDialog({
         Trong vài giây, mọi lần gọi bằng khóa này bị từ chối: website dùng khóa này sẽ không đọc được sản phẩm, không
         gửi được đơn. <b>Không mở lại được</b>; muốn dùng tiếp thì tạo khóa mới.
       </p>
-      {revoke.message !== null && (
-        <div className="box box-err" role="alert">
-          {revoke.message}
-        </div>
-      )}
+      {revoke.message !== null && <Notice tone="err">{revoke.message}</Notice>}
     </Dialog>
   );
 }
@@ -391,114 +402,103 @@ export function ServiceKeys() {
 
   return (
     <div className="service-keys">
-      <div className="page-h">
-        <div className="grow">
-          <p className="crumb">Cài đặt / Khóa dịch vụ</p>
-          <h1>Khóa dịch vụ</h1>
-          <p className="sub">
-            Khóa để website gọi CRM (đọc sản phẩm, gửi đơn, yêu cầu, góp ý…). Mỗi khóa chỉ có đúng các quyền website
-            cần; khóa đầy đủ chỉ hiện một lần lúc tạo.
-          </p>
-        </div>
-        <div className="row">{createBtn}</div>
-      </div>
+      <Stack gap="lg">
+        <PageHeader
+          title="Khóa dịch vụ"
+          crumbs={[{ label: "Cài đặt", to: "/settings" }, { label: "Khóa dịch vụ" }]}
+          meta="Khóa để website gọi CRM, mỗi khóa chỉ có quyền website cần. Khóa đầy đủ chỉ hiện một lần lúc tạo; danh sách chỉ giữ tiền tố."
+          actions={createBtn}
+        />
 
-      {replayed !== null && (
-        <div className="box box-err stack-sm" role="alert">
-          <b>Khóa đã được tạo ở lần bấm trước, không hiện lại được.</b>
-          <p>
-            Mạng chập chờn nên màn hình gửi lại; CRM không tạo khóa thứ hai. Nếu bạn chưa kịp chép khóa: thu hồi khóa
-            &quot;{replayed}&quot; trong danh sách rồi tạo khóa mới.
-          </p>
-          <div>
-            <Button
-              onClick={() => {
-                setReplayed(null);
+        {replayed !== null && (
+          <div role="alert">
+            <Notice
+              tone="err"
+              title="Khóa đã được tạo ở lần bấm trước, không hiện lại được."
+              action={{
+                label: "Về danh sách",
+                onClick: () => {
+                  setReplayed(null);
+                },
               }}
             >
-              Về danh sách
-            </Button>
+              Mạng chập chờn nên màn hình gửi lại; CRM không tạo khóa thứ hai. Nếu bạn chưa kịp chép khóa: thu hồi khóa
+              &quot;{replayed}&quot; trong danh sách rồi tạo khóa mới.
+            </Notice>
           </div>
-        </div>
-      )}
-      {keys.isError && (
-        <div className="box box-err" role="alert">
-          {errorMessage(keys.error)}
-        </div>
-      )}
-      {keys.isPending && <p className="muted">Đang tải…</p>}
-      {keys.isSuccess && all.length === 0 && (
-        <div className="empty">
-          <h2>Chưa có khóa nào</h2>
-          <p className="muted">Website chưa nối được CRM. Tạo một khóa rồi dán vào cấu hình website.</p>
-          {createBtn}
-        </div>
-      )}
-      {keys.isSuccess && all.length > 0 && (
-        <>
-          <DataTable
-            caption="Khóa dịch vụ"
-            columns={COLUMNS((x) => {
-              setRevoking(x);
-            })}
-            rows={all}
-            rowKey={(k) => k.id}
-            rowClass={(k) => (k.revokedAt !== undefined ? "is-muted" : undefined)}
-          />
-          <p className="hint sk-note">
-            Danh sách không bao giờ có khóa đầy đủ, chỉ có tiền tố để nhận ra khóa nào đang được dùng ở đâu.
-          </p>
-        </>
-      )}
+        )}
+        {keys.isError && <Notice tone="err">{errorMessage(keys.error)}</Notice>}
+        {keys.isPending && <p className="muted">Đang tải…</p>}
+        {keys.isSuccess && all.length === 0 && (
+          <div className="empty">
+            <h2>Chưa có khóa nào</h2>
+            <p className="muted">Website chưa nối được CRM. Tạo một khóa rồi dán vào cấu hình website.</p>
+            {createBtn}
+          </div>
+        )}
+        {keys.isSuccess && all.length > 0 && (
+          <Stack gap="sm">
+            <DataTable
+              caption="Khóa dịch vụ"
+              columns={COLUMNS((x) => {
+                setRevoking(x);
+              })}
+              rows={all}
+              rowKey={(k) => k.id}
+              rowClass={(k) => (k.revokedAt !== undefined ? "is-muted" : undefined)}
+            />
+          </Stack>
+        )}
 
-      {creating && (
-        <CreateKeyDialog
-          onClose={() => {
-            setCreating(false);
-          }}
-          onCreated={(name, secret) => {
-            setCreating(false);
-            setCreated({ name, secret });
-            reload();
-          }}
-          onReplayed={(name) => {
-            setCreating(false);
-            setReplayed(name);
-            reload();
-          }}
-        />
-      )}
-      {created !== null && (
-        <SecretDialog
-          name={created.name}
-          secret={created.secret}
-          onClose={() => {
-            setCreated(null);
-          }}
-        />
-      )}
-      {revoking !== null && (
-        <RevokeDialog
-          k={revoking}
-          onClose={() => {
-            setRevoking(null);
-          }}
-          onDone={() => {
-            setRevoking(null);
-            reload();
-          }}
-          onConflict={(err) => {
-            setRevoking(null);
-            void qc.refetchQueries({ queryKey: KEYS_KEY });
-            void conflict.handle(err, {
-              what: "khóa này",
-              onReload: async () => {
-                await qc.refetchQueries({ queryKey: KEYS_KEY });
-              },
-            });
-          }}
-        />
-      )}
+        {creating && (
+          <CreateKeyDialog
+            onClose={() => {
+              setCreating(false);
+            }}
+            onCreated={(name, secret) => {
+              setCreating(false);
+              setCreated({ name, secret });
+              reload();
+            }}
+            onReplayed={(name) => {
+              setCreating(false);
+              setReplayed(name);
+              reload();
+            }}
+          />
+        )}
+        {created !== null && (
+          <SecretDialog
+            name={created.name}
+            secret={created.secret}
+            onClose={() => {
+              setCreated(null);
+            }}
+          />
+        )}
+        {revoking !== null && (
+          <RevokeDialog
+            k={revoking}
+            onClose={() => {
+              setRevoking(null);
+            }}
+            onDone={() => {
+              setRevoking(null);
+              reload();
+            }}
+            onConflict={(err) => {
+              setRevoking(null);
+              void qc.refetchQueries({ queryKey: KEYS_KEY });
+              void conflict.handle(err, {
+                what: "khóa này",
+                onReload: async () => {
+                  await qc.refetchQueries({ queryKey: KEYS_KEY });
+                },
+              });
+            }}
+          />
+        )}
+      </Stack>
     </div>
   );
 }

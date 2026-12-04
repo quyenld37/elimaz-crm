@@ -59,23 +59,24 @@ async function loadStock(query: StockQuery): Promise<StockView | RunInBackground
 }
 
 const COLUMNS: readonly DataColumn<InventoryStockRow>[] = [
-  { key: "SKU", header: "SKU", cell: (r) => r.sku },
+  { key: "SKU", header: "SKU", phone: "title", cell: (r) => r.sku },
   {
     key: "Tên",
     header: "Tên",
     truncate: true,
+    phone: "meta",
     cell: (r) => (
       <span className="nm is-wide" title={r.productName}>
         {r.productName}
       </span>
     ),
   },
-  { key: "Màu / size", header: "Màu / size", cell: (r) => `${r.color} / ${r.size}` },
-  { key: "Kho", header: "Kho", cell: (r) => r.warehouseName },
-  { key: "Tồn sổ", header: "Tồn sổ", align: "right", cell: (r) => count(r.onHand) },
-  { key: "Đang giữ", header: "Đang giữ", align: "right", cell: (r) => count(r.held) },
-  { key: "Đang giao", header: "Đang giao", align: "right", cell: (r) => count(r.inTransit) },
-  { key: "Hàng lỗi", header: "Hàng lỗi", align: "right", cell: (r) => count(r.damaged) },
+  { key: "Màu / size", header: "Màu / size", phone: "meta", cell: (r) => `${r.color} / ${r.size}` },
+  { key: "Kho", header: "Kho", phone: "meta", cell: (r) => r.warehouseName },
+  { key: "Tồn sổ", header: "Tồn sổ", align: "right", phone: "hide", cell: (r) => count(r.onHand) },
+  { key: "Đang giữ", header: "Đang giữ", align: "right", phone: "hide", cell: (r) => count(r.held) },
+  { key: "Đang giao", header: "Đang giao", align: "right", phone: "hide", cell: (r) => count(r.inTransit) },
+  { key: "Hàng lỗi", header: "Hàng lỗi", align: "right", phone: "hide", cell: (r) => count(r.damaged) },
   {
     key: "Có thể bán",
     header: "Có thể bán",

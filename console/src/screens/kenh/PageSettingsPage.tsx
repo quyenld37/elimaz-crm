@@ -46,7 +46,17 @@ import {
 } from "./kenhRules";
 import { Block, DirtyGuard, NumField, OnOff, Seg, useBlock, useDirtyTitles, useGuardedNavigate } from "./settingsKit";
 import "./kenh.css";
-import { Button, ErrorState, LoadingState, Notice, PageHeader, Select, StatusChip, Tabs } from "../../ui";
+import {
+  Button,
+  ErrorState,
+  LoadingState,
+  NotFoundState,
+  Notice,
+  PageHeader,
+  Select,
+  StatusChip,
+  Tabs,
+} from "../../ui";
 
 /** Mẫu dùng được trên Page: mẫu chung và mẫu của chính Page. */
 export const templatesForPage = (all: readonly ReplyTemplate[], pageId: string) =>
@@ -97,7 +107,10 @@ function ShellBody({ children }: { children: ReactNode }) {
   return (
     <>
       <div className="chat-set">
-        <PageHeader title="Cài đặt hộp chat" />
+        <PageHeader
+          title="Cài đặt hộp chat"
+          crumbs={[{ label: "Cài đặt", to: "/settings" }, { label: "Cài đặt hộp chat" }]}
+        />
         {channels.isError && <Notice tone="err">{errorMessage(channels.error)}</Notice>}
         <LostAccessBar accounts={accounts} />
         <Tabs
@@ -148,7 +161,7 @@ function ShellBody({ children }: { children: ReactNode }) {
             />
           </div>
         )}
-        <div style={{ marginTop: 16 }}>{children}</div>
+        <div className="set-body">{children}</div>
       </div>
     </>
   );
@@ -488,7 +501,7 @@ function SourcesForm(
         });
       }}
     >
-      <div className="grid-f" style={{ gap: 8 }}>
+      <div className="grid-f">
         <label className="field">
           <span>Nguồn đơn cho tin nhắn</span>
           <SourceSelect
@@ -654,9 +667,12 @@ function SectionList(p: { rows: readonly SectionRow[]; value: SectionKey; onPick
           <span className="row-between">
             <b>{r.title}</b>
             {dirty.has(r.title) ? (
-              <StatusChip tone="danger">● Chưa lưu</StatusChip>
-            ) : r.on === undefined ? null : (
-              <StatusChip tone={r.on ? "current" : "off"}>{r.on ? "Bật" : "Tắt"}</StatusChip>
+              <StatusChip tone="attention">Chưa lưu</StatusChip>
+            ) : r.on === undefined ? null : r.on ? (
+              <StatusChip tone="current">Bật</StatusChip>
+            ) : (
+              // "Tắt" lùi xuống thành chữ phụ (không chip) để khác hẳn "Bật" (bản B: chip off và current cùng viền mảnh).
+              <span className="xs muted">Tắt</span>
             )}
           </span>
           <span className="xs muted">{r.summary}</span>
@@ -722,7 +738,7 @@ function PageTab({ account }: { account: ChannelAccount }) {
           title="Page đang chỉ xem."
           action={{ label: "Mở Kênh kết nối", onClick: () => void navigate("/settings/channels") }}
         >
-          CRM chưa gửi gì ra Facebook, kể cả tin tự động, cho tới khi tắt chỉ xem ở Kênh kết nối.
+          CRM chưa gửi gì ra Facebook, kể cả tin tự động.
         </Notice>
       )}
       <div className="set-split">
@@ -757,7 +773,10 @@ export function PageSettingsPage() {
   return (
     <SettingsShell>
       {channels.data !== undefined && account === undefined && (
-        <p className="muted">Không tìm thấy Page này, hoặc bạn chưa được giao Page.</p>
+        <NotFoundState
+          title="Không tìm thấy Page này, hoặc bạn chưa được giao Page."
+          back={{ label: "Về Kênh kết nối", to: "/settings/channels" }}
+        />
       )}
       {account !== undefined && <PageTab key={account.id} account={account} />}
     </SettingsShell>

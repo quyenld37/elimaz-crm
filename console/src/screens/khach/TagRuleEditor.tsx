@@ -17,13 +17,13 @@ import {
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { ActionBar, Button, Checkbox, Dialog, IconButton, Notice, Select, TextField } from "../../ui";
+import { ActionBar, Button, Checkbox, Dialog, IconButton, Notice, Select, StatusChip, TextField } from "../../ui";
 import { CUSTOMER_TOPIC, headers, reloadCustomers, useCustomerCounts, useTags } from "./customerData";
 import {
   OP_TEXT,
   TAG_COLORS,
   TAG_FIELDS,
-  tagChip,
+  tagTone,
   toDisplayValue,
   toServerValue,
   valueHint,
@@ -79,11 +79,11 @@ function TagForm({ tag, onDone }: { tag: CustomerTag | null; onDone: () => void 
   };
   return (
     <div className="stack-sm">
-      <div className="row">
-        <div style={{ flex: "1 1 180px" }}>
+      <div className="k-frow">
+        <div className="k-f-grow">
           <TextField label="Tên nhãn" maxLength={MAX_TAG_NAME} value={name} onChange={setName} />
         </div>
-        <div style={{ flex: "0 1 160px" }}>
+        <div className="k-f-md">
           <Select
             label="Màu"
             value={color}
@@ -91,7 +91,9 @@ function TagForm({ tag, onDone }: { tag: CustomerTag | null; onDone: () => void 
             onChange={setColor}
           />
         </div>
-        <span className={tagChip(color)}>{name.trim() === "" ? "Nhãn" : name.trim()}</span>
+        <span className="k-f-at">
+          <StatusChip tone={tagTone(color)}>{name.trim() === "" ? "Nhãn" : name.trim()}</StatusChip>
+        </span>
       </div>
       {message !== null && <Notice tone="err">{message}</Notice>}
       <ActionBar>
@@ -171,12 +173,12 @@ export function TagRuleEditor({ tag, rule, onDone }: TagRuleEditorProps) {
       <p className="small muted">
         Khách đạt <b>mọi</b> điều kiện thì tự gắn; không còn đạt thì tự gỡ. Tính lại khi đơn của khách đổi và mỗi đêm.
       </p>
-      <div className="stack-sm" style={{ marginTop: 12 }}>
+      <div className="stack-sm">
         {rows.map((r, i) => {
           const n = String(i + 1);
           return (
-            <div className="row" key={r.key}>
-              <div style={{ flex: "1 1 180px" }}>
+            <div className="k-frow" key={r.key}>
+              <div className="k-f-grow">
                 <Select
                   label={`Chỉ số ${n}`}
                   value={r.field}
@@ -186,7 +188,7 @@ export function TagRuleEditor({ tag, rule, onDone }: TagRuleEditorProps) {
                   }}
                 />
               </div>
-              <div style={{ flex: "0 1 120px" }}>
+              <div className="k-f-xs">
                 <Select
                   label={`Phép so ${n}`}
                   value={r.op}
@@ -199,7 +201,7 @@ export function TagRuleEditor({ tag, rule, onDone }: TagRuleEditorProps) {
                   }}
                 />
               </div>
-              <div style={{ flex: "0 1 140px" }}>
+              <div className="k-f-sm">
                 <TextField
                   label={`Giá trị ${n}`}
                   value={r.value}
@@ -337,7 +339,7 @@ export function TagsDialog({ onClose }: { onClose: () => void }) {
                   return (
                     <div className="oitem" key={t.id}>
                       <span className="grow">
-                        <span className={tagChip(t.color)}>{t.name}</span>{" "}
+                        <StatusChip tone={tagTone(t.color)}>{t.name}</StatusChip>{" "}
                         {rules[i]?.isError === true && <span className="small err-text">chưa đọc được quy tắc</span>}
                         {rule !== undefined && (
                           <span className="small muted">

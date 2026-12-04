@@ -47,7 +47,8 @@ const submitPause = (d: HTMLElement) => {
 describe("Trạng thái", () => {
   it("đang nhận đơn: tiêu đề, chip, ai mở lại lúc nào", async () => {
     renderAt();
-    expect(await screen.findByRole("heading", { name: "Website đang nhận đơn" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Nhận đơn" })).toBeTruthy();
+    expect(screen.getByText("Đang nhận đơn")).toBeTruthy();
     expect(screen.getByText("Đang nhận đơn")).toBeTruthy();
     expect(screen.getByText("Mở lại lúc 08:00 · 20/11/2026 bởi Nguyễn Thị Lan.")).toBeTruthy();
   });
@@ -55,14 +56,14 @@ describe("Trạng thái", () => {
   it("chưa ai đổi → không có dòng mở lại", async () => {
     fake.state = { paused: false, version: 1 };
     renderAt();
-    await screen.findByRole("heading", { name: "Website đang nhận đơn" });
+    await screen.findByRole("heading", { name: "Nhận đơn" });
     expect(screen.queryByText(/Mở lại lúc/)).toBeNull();
   });
 
   it("đang tạm dừng: lý do, người, giờ (có năm)", async () => {
     fake.state = intake({ paused: true, reason: REASON, changedAt: "2026-11-21T06:05:00Z" });
     renderAt();
-    expect(await screen.findByRole("heading", { name: "Website đang tạm dừng nhận đơn mới" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Nhận đơn" })).toBeTruthy();
     expect(screen.getByText("Đang tạm dừng")).toBeTruthy();
     expect(screen.getByText(`Lý do: ${REASON}`)).toBeTruthy();
     expect(screen.getByText("Nguyễn Thị Lan · 13:05 · 21/11/2026")).toBeTruthy();
@@ -80,7 +81,8 @@ describe("Trạng thái", () => {
     expect(await screen.findByText("Chưa tải được trạng thái nhận đơn web.")).toBeTruthy();
     fake.readError = null;
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    expect(await screen.findByRole("heading", { name: "Website đang nhận đơn" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Nhận đơn" })).toBeTruthy();
+    expect(screen.getByText("Đang nhận đơn")).toBeTruthy();
   });
 });
 
@@ -106,7 +108,7 @@ describe("Tạm dừng", () => {
     expect(fake.writes[0]?.method).toBe("PUT");
     expect(fake.writes[0]?.body).toEqual({ paused: true, reason: REASON, version: 3 });
     expect(fake.writes[0]?.key).toBeTruthy();
-    expect(await screen.findByRole("heading", { name: "Website đang tạm dừng nhận đơn mới" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Nhận đơn" })).toBeTruthy();
     expect(screen.getByText(`Lý do: ${REASON}`)).toBeTruthy();
     expect(screen.getByText("Tôi · 13:05 · 21/11/2026")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -127,7 +129,7 @@ describe("Tạm dừng", () => {
     expect(within(d).getByLabelText("Lý do")).toHaveProperty("disabled", true);
     fireEvent.click(saving);
     release();
-    await screen.findByRole("heading", { name: "Website đang tạm dừng nhận đơn mới" });
+    await screen.findByRole("heading", { name: "Nhận đơn" });
     expect(fake.writes).toHaveLength(1);
   });
 
@@ -158,7 +160,7 @@ describe("Tạm dừng", () => {
     expect(within(dlg).getByText(/Phần bạn sửa chưa lưu/)).toBeTruthy();
     expect(fake.writes).toHaveLength(1);
     fireEvent.click(within(dlg).getByRole("button", { name: "Tải bản mới rồi sửa lại" }));
-    expect(await screen.findByRole("heading", { name: "Website đang tạm dừng nhận đơn mới" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Nhận đơn" })).toBeTruthy();
     expect(screen.getByText("Lý do: Sự cố hãng giao hàng")).toBeTruthy();
     expect(fake.reads).toBeGreaterThan(readsBefore);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -198,7 +200,8 @@ describe("Mở lại", () => {
     fireEvent.click(within(d).getByRole("button", { name: "Mở lại nhận đơn" }));
     await written(1);
     expect(fake.writes[0]?.body).toEqual({ paused: false, version: 7 });
-    expect(await screen.findByRole("heading", { name: "Website đang nhận đơn" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Nhận đơn" })).toBeTruthy();
+    expect(screen.getByText("Đang nhận đơn")).toBeTruthy();
     expect(screen.getByText("Mở lại lúc 13:05 · 21/11/2026 bởi Tôi.")).toBeTruthy();
   });
 });

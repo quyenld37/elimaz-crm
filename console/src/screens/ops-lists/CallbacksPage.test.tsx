@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onRealtimeChanged } from "../../app/queryClient";
+import { typeDateTime } from "../../ui/dateTestkit";
 import {
   AN,
   DUC,
@@ -121,14 +122,14 @@ describe("Cần gọi lại", () => {
     expect(within(await rowOf("DH0001001")).queryByRole("button")).toBeNull();
   });
 
-  it("ghi 'Không nghe máy' hẹn 15:00 → gửi version và giờ; không còn việc kế thì khung đóng, dòng sang 'Đang xử lý · gọi lại 15:00'", async () => {
+  it("ghi 'Không nghe máy' hẹn 15:00 → gửi version và giờ; không còn việc kế thì khung đóng, dòng sang chip 'Đang xử lý' + dòng 'gọi lại 15:00'", async () => {
     const fake = installFake({ tasks: [task(1, -3)] });
     renderAt("/ops/callbacks");
     const dlg = await openDrawer("DH0001001");
     expect(saveBtn(dlg).disabled).toBe(true);
     expect(within(dlg).getByText("Chọn kết quả cuộc gọi")).toBeTruthy();
     fireEvent.click(within(dlg).getByLabelText("Không nghe máy"));
-    fireEvent.change(within(dlg).getByLabelText("Gọi lại lúc"), { target: { value: "2026-11-23T15:00" } });
+    typeDateTime(within(dlg).getByLabelText("Gọi lại lúc"), "2026-11-23T15:00");
     fireEvent.change(within(dlg).getByLabelText("Ghi chú"), { target: { value: "gọi lúc chiều" } });
     expect(saveBtn(dlg).disabled).toBe(false);
     fireEvent.click(saveBtn(dlg));
@@ -147,7 +148,9 @@ describe("Cần gọi lại", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
-    await within(await rowOf("DH0001001")).findByText("Đang xử lý · gọi lại 15:00");
+    // Chip chỉ ghi "Đang xử lý"; giờ hẹn gọi lại ở dòng phụ dưới chip.
+    await within(await rowOf("DH0001001")).findByText(/gọi lại 15:00/);
+    expect(within(await rowOf("DH0001001")).getByText("Đang xử lý")).toBeTruthy();
   });
 
   it("'Lưu và sang đơn tiếp': lưu xong khung mở việc liền sau; việc cuối cùng thì nút là 'Lưu kết quả'", async () => {

@@ -46,7 +46,11 @@ function Row({ c, current, onSelect }: { c: LiveComment; current: boolean; onSel
         {c.hasPhone && <StatusChip tone="current">Có SĐT</StatusChip>}
         {c.isHidden && <StatusChip tone="off">Đã ẩn trên Page</StatusChip>}
         {c.claim !== undefined ? (
-          <StatusChip tone="success">{`Đã lên đơn ${c.claim.orderCode} · ${c.claim.by.name}`}</StatusChip>
+          <>
+            {/* Chip chỉ mã đơn (chip một dòng, cao 24px); người chốt là chữ phụ cạnh chip. */}
+            <StatusChip tone="success">{`Đã lên đơn ${c.claim.orderCode}`}</StatusChip>
+            <span className="xs muted">{`bởi ${c.claim.by.name}`}</span>
+          </>
         ) : (
           c.customerHasOpenDraft && <StatusChip tone="new">Khách đã có đơn nháp</StatusChip>
         )}

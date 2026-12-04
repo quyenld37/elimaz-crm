@@ -17,8 +17,10 @@ import {
   PageHeader,
   Progress,
   Select,
+  Stack,
   StatusChip,
   Tabs,
+  type ActionMenuItem,
   type DataColumn,
   type TabItem,
 } from "../../ui";
@@ -42,15 +44,12 @@ function UsedCell({ c }: { c: Coupon }) {
   return <Progress value={c.usedCount} max={c.maxUses} />;
 }
 
-function columns(
-  now: number,
-  batchOf: Map<string, CouponBatch>,
-  open: (c: Coupon) => void,
-): readonly DataColumn<Coupon>[] {
+function columns(now: number, batchOf: Map<string, CouponBatch>): readonly DataColumn<Coupon>[] {
   return [
     {
       key: "code",
       header: "Mã",
+      phone: "title",
       cell: (c) => (
         <div className="c-code">
           <Link className="bold num" title={c.code} to={`/ma-giam-gia/${c.id}`}>
@@ -62,46 +61,48 @@ function columns(
         </div>
       ),
     },
-    { key: "discount", header: "Giảm", cell: (c) => discountText(c) },
-    { key: "condition", header: "Điều kiện", cell: (c) => conditionText(c) },
-    { key: "used", header: "Đã dùng", cell: (c) => <UsedCell c={c} /> },
+    { key: "discount", header: "Giảm", phone: "meta", cell: (c) => discountText(c) },
+    { key: "condition", header: "Điều kiện", truncate: true, phone: "hide", cell: (c) => conditionText(c) },
+    { key: "used", header: "Đã dùng", phone: "value", cell: (c) => <UsedCell c={c} /> },
     {
       key: "revenue",
       header: "Doanh số mang về",
-      align: "right",
+      kind: "money",
+      phone: "hide",
       cell: (c) => (c.revenue === undefined ? "—" : <span className="num">{formatMoney(c.revenue)}</span>),
     },
     {
       key: "state",
       header: "Trạng thái",
+      phone: "badge",
       cell: (c) => {
         const chip = STATE_CHIP[couponState(c, now)];
         return <StatusChip tone={chip.tone}>{chip.label}</StatusChip>;
       },
     },
-    { key: "left", header: "Còn", cell: (c) => <span className="small num">{remainingText(c, now)}</span> },
     {
-      key: "act",
-      header: <span className="sr-only">Thao tác</span>,
-      cell: (c) => (
-        <ActionMenu
-          label={`Thao tác với mã ${c.code}`}
-          items={[
-            {
-              label: "Xem chi tiết",
-              onSelect: () => {
-                open(c);
-              },
-            },
-            {
-              label: "Sao chép mã",
-              onSelect: () => {
-                copyCode(c.code);
-              },
-            },
-          ]}
-        />
-      ),
+      key: "left",
+      header: "Còn",
+      phone: "meta",
+      cell: (c) => <span className="small num">{remainingText(c, now)}</span>,
+    },
+  ];
+}
+
+/** Menu "…" của một dòng: xem chi tiết, sao chép mã. */
+function rowMenu(c: Coupon, open: (c: Coupon) => void): readonly ActionMenuItem[] {
+  return [
+    {
+      label: "Xem chi tiết",
+      onSelect: () => {
+        open(c);
+      },
+    },
+    {
+      label: "Sao chép mã",
+      onSelect: () => {
+        copyCode(c.code);
+      },
     },
   ];
 }
@@ -193,14 +194,31 @@ export function CouponList() {
 
   const actions = canManage && (
     <>
-      <Button
-        disabled={job.act.pending}
-        onClick={() => {
-          void navigate("/ma-giam-gia/tao-dot");
-        }}
-      >
-        Tạo đợt mã
-      </Button>
+      {/* H3: nút phụ hiện đủ trên laptop; điện thoại gom vào menu "…". */}
+      <span className="c-desk">
+        <Button
+          disabled={job.act.pending}
+          onClick={() => {
+            void navigate("/ma-giam-gia/tao-dot");
+          }}
+        >
+          Tạo đợt mã
+        </Button>
+      </span>
+      <span className="c-phone">
+        <ActionMenu
+          label="Thao tác khác với mã giảm giá"
+          disabled={job.act.pending}
+          items={[
+            {
+              label: "Tạo đợt mã",
+              onSelect: () => {
+                void navigate("/ma-giam-gia/tao-dot");
+              },
+            },
+          ]}
+        />
+      </span>
       <Button
         variant="primary"
         onClick={() => {
@@ -213,17 +231,18 @@ export function CouponList() {
   );
 
   return (
-    <div>
-      <PageHeader title="Mã giảm giá" actions={actions} />
-      <p className="small muted">
-        Mỗi đơn dùng tối đa một mã. Lượt dùng trừ khi tạo đơn, trả lại khi đơn bị hủy trước khi giao.
-      </p>
+    <Stack gap="lg">
+      <PageHeader
+        title="Mã giảm giá"
+        actions={actions}
+        meta="Mỗi đơn dùng tối đa một mã. Lượt dùng trừ khi tạo đơn, trả lại khi đơn bị hủy trước khi giao."
+      />
 
       <BatchProgress job={job} onShow={setBatchId} />
 
-      <Tabs label="Tình trạng mã" tabs={tabs} value={state} onChange={onTab} />
+      <Stack gap="md">
+        <Tabs label="Tình trạng mã" tabs={tabs} value={state} onChange={onTab} />
 
-      <div className="c-filters">
         <FilterBar
           key={filterKey}
           search={{
@@ -233,66 +252,75 @@ export function CouponList() {
               setQ(v.trim());
             },
           }}
-        />
-        <Select
-          label="Đợt mã"
-          placeholder="Mọi đợt"
-          value={batchId}
-          onChange={setBatchId}
-          options={[...batchOf.values()].map((b) => ({ value: b.id, label: b.name }))}
-        />
-      </div>
-
-      {/* W1: bấm chỗ nào trên dòng cũng mở chi tiết (DataTable chưa có onRowClick: ghi ở "Việc phát hiện thêm"). */}
-      <div
-        onClick={(e) => {
-          openRow(e, rows);
-        }}
-      >
-        <DataTable
-          caption="Danh sách mã giảm giá"
-          columns={columns(now, batchOf, (c) => {
-            void navigate(`/ma-giam-gia/${c.id}`);
-          })}
-          rows={rows}
-          rowKey={(c) => c.id}
-          loading={list.isPending}
-          error={list.isError ? list.error : undefined}
-          onRetry={() => void list.refetch()}
-          empty={{
-            title: "Chưa có mã giảm giá nào",
-            ...(canManage
-              ? {
-                  action: {
-                    label: "Tạo mã",
-                    onClick: () => {
-                      void navigate("/ma-giam-gia/tao");
-                    },
-                  },
-                }
-              : {}),
-          }}
-          filtered={filtered}
-          filteredText="Không có mã nào khớp"
-          onClearFilters={() => {
-            setQ("");
-            setState("");
-            setBatchId("");
-            setFilterKey((k) => k + 1);
-          }}
-          more={
-            rows === undefined || rows.length === 0
-              ? undefined
-              : {
-                  shown: rows.length,
-                  hasMore: list.hasNextPage,
-                  noun: filtered ? "mã khớp" : "mã mới nhất",
-                  onMore: () => void list.fetchNextPage(),
-                  loading: list.isFetchingNextPage,
-                }
+          extra={
+            <div className="c-batch-pick">
+              <Select
+                label="Đợt mã"
+                placeholder="Mọi đợt mã"
+                value={batchId}
+                onChange={setBatchId}
+                options={[...batchOf.values()].map((b) => ({ value: b.id, label: b.name }))}
+              />
+            </div>
           }
         />
-      </div>
-    </div>
+
+        {/* W1: bấm chỗ nào trên dòng cũng mở chi tiết (DataTable chưa có onRowClick: ghi ở "Việc phát hiện thêm"). */}
+        <div
+          className="c-list"
+          onClick={(e) => {
+            openRow(e, rows);
+          }}
+        >
+          <DataTable
+            caption="Danh sách mã giảm giá"
+            columns={columns(now, batchOf)}
+            rowActions={(c) =>
+              rowMenu(c, (x) => {
+                void navigate(`/ma-giam-gia/${x.id}`);
+              })
+            }
+            actionsLabel={(c) => `Thao tác với mã ${c.code}`}
+            rows={rows}
+            rowKey={(c) => c.id}
+            loading={list.isPending}
+            error={list.isError ? list.error : undefined}
+            onRetry={() => void list.refetch()}
+            empty={{
+              title: "Chưa có mã giảm giá nào",
+              ...(canManage
+                ? {
+                    action: {
+                      label: "Tạo mã",
+                      onClick: () => {
+                        void navigate("/ma-giam-gia/tao");
+                      },
+                    },
+                  }
+                : {}),
+            }}
+            filtered={filtered}
+            filteredText="Không có mã nào khớp"
+            onClearFilters={() => {
+              setQ("");
+              setState("");
+              setBatchId("");
+              setFilterKey((k) => k + 1);
+            }}
+            more={
+              rows === undefined || rows.length === 0
+                ? undefined
+                : {
+                    shown: rows.length,
+                    hasMore: list.hasNextPage,
+                    noun: filtered ? "mã khớp" : "mã mới nhất",
+                    onMore: () => void list.fetchNextPage(),
+                    loading: list.isFetchingNextPage,
+                  }
+            }
+          />
+        </div>
+      </Stack>
+    </Stack>
   );
 }

@@ -41,7 +41,7 @@ describe("danh sách tài khoản (trạng thái A)", () => {
     const vtp = rowOf("Viettel Post — Kho chính");
     expect(within(vtp).getByText("Đang hoạt động")).toBeTruthy();
     expect(within(vtp).getByText("Viettel Post · API", { exact: false })).toBeTruthy();
-    expect(within(vtp).getByText("Thật")).toBeTruthy();
+    expect(vtp.textContent).toContain("Viettel Post · API · Thật");
     expect(vtp.textContent).toContain("Kho chính · Mặc định");
     expect(vtp.textContent).toContain("Có · thứ tự 1");
     expect(vtp.textContent).toContain("09:12 · 21/11 · Đạt");

@@ -39,7 +39,7 @@ describe("StockReport — tồn hôm nay", () => {
     renderReports(f, PATH);
     await screen.findByText("AO-A-DEN-M");
     fireEvent.click(screen.getByRole("radio", { name: "Ngày đã qua…" }));
-    fireEvent.change(screen.getByLabelText("Ngày đã qua"), { target: { value: "2026-11-10" } });
+    fireEvent.change(screen.getByLabelText("Ngày đã qua"), { target: { value: "10/11/2026" } });
     expect(await screen.findByText(/Chưa có bản chụp trước ngày 15\/11\/2026/)).toBeTruthy();
     expect(screen.getByText(/Bạn chọn 10\/11\/2026/)).toBeTruthy();
     expect(screen.queryByText("AO-A-DEN-M")).toBeNull();
@@ -52,7 +52,7 @@ describe("StockReport — tồn hôm nay", () => {
     renderReports(f, PATH);
     await screen.findByText("AO-A-DEN-M");
     fireEvent.click(screen.getByRole("radio", { name: "Ngày đã qua…" }));
-    fireEvent.change(screen.getByLabelText("Ngày đã qua"), { target: { value: "2026-11-20" } });
+    fireEvent.change(screen.getByLabelText("Ngày đã qua"), { target: { value: "20/11/2026" } });
     expect(await screen.findByText("QUAN-B-BE-S")).toBeTruthy();
     expect(screen.getByText(/Tồn cuối ngày 20\/11\/2026/)).toBeTruthy();
     expect(f.gets.at(-1)).toBe("/api/v1/reports/inventory/stock?date=2026-11-20&limit=500");
@@ -64,7 +64,7 @@ describe("StockReport — tồn hôm nay", () => {
     await screen.findByText("AO-A-DEN-M");
     const before = f.gets.length;
     fireEvent.click(screen.getByRole("radio", { name: "Ngày đã qua…" }));
-    fireEvent.change(screen.getByLabelText("Ngày đã qua"), { target: { value: "2026-12-05" } });
+    fireEvent.change(screen.getByLabelText("Ngày đã qua"), { target: { value: "05/12/2026" } });
     expect(screen.getByText(/Không chọn ngày tương lai/)).toBeTruthy();
     expect(f.gets.length).toBe(before);
   });

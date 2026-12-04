@@ -29,6 +29,8 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-md);
+  /* Ô cùng hàng giữ đúng cao của ô (gợi ý dưới một ô không kéo ô bên cạnh cao ra). */
+  align-items: start;
 }
 .m7-acts {
   display: flex;
@@ -36,7 +38,6 @@
   gap: var(--space-sm);
 }
 .m7-lead {
-  margin: 0 0 var(--space-md);
   max-width: 760px;
 }
 
@@ -122,6 +123,8 @@
 .m7-list {
   position: sticky;
   top: var(--space-md);
+  /* Tiêu đề "Đã nhập" thẳng hàng với tiêu đề thẻ nhập kiện bên trái (thẻ có đệm 16). */
+  padding-top: var(--space-md);
 }
 
 /* Nhóm theo ngày của danh sách hàng hoàn cũ */
@@ -138,7 +141,18 @@
 /* Nhà cung cấp: hàng tìm kiếm trên bảng (S14) */
 .sup-bar {
   max-width: 420px;
-  margin-bottom: var(--space-md);
+}
+/* Tên đậm trong ô cắt "…": thẻ <b> tự cắt theo ô, không tràn ra ngoài khung. */
+.sup-tbl .ui-dt-one > b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Thẻ điện thoại: nút ⋯ ở góc phải dòng đầu, không nằm lẻ một dòng cuối thẻ. */
+@media (max-width: 759px) {
+  .sup-tbl .ui-dt-cards td.ui-dt-act {
+    grid-row: 1;
+  }
 }
 
 @media (max-width: 759px) {

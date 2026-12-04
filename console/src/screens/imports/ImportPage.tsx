@@ -29,7 +29,7 @@ import { useAbortOnUnmount, useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
 import { queryKey } from "../../app/queryClient";
 import { xhrPut } from "../products/useUpload";
-import { Button, Dialog, FileDrop, Notice, PageHeader, StatTile, StatTiles, StatusChip, Steps } from "../../ui";
+import { Button, Dialog, FileDrop, Notice, PageHeader, Stack, StatTile, StatTiles, StatusChip, Steps } from "../../ui";
 import { ImportErrors } from "./ImportErrors";
 import {
   IMPORT_PURPOSE,
@@ -222,13 +222,20 @@ export function ImportPage() {
   const name = fileName === "" ? "Tệp" : fileName;
 
   return (
-    <>
-      <PageHeader
-        title="Nhập sản phẩm từ Excel"
-        crumbs={[{ label: "Sản phẩm", to: "/san-pham" }, { label: "Nhập Excel" }]}
-      />
-      <p className="muted imp-sub">Khớp theo SKU: có rồi thì cập nhật, chưa có thì tạo. Có một lỗi là không ghi gì.</p>
-      <Steps label="Các bước nhập" steps={STEPS} current={stepOf(view) - 1} />
+    <div className="imp-page">
+      <Stack gap="md">
+        <PageHeader
+          title="Nhập sản phẩm từ Excel"
+          crumbs={[{ label: "Sản phẩm", to: "/san-pham" }, { label: "Nhập Excel" }]}
+          meta="Khớp theo SKU: có rồi thì cập nhật, chưa có thì tạo. Có một lỗi là không ghi gì."
+        />
+        <div className="imp-steps">
+          <Steps label="Các bước nhập" steps={STEPS} current={stepOf(view) - 1} />
+        </div>
+        <p className="imp-step-ph small" aria-hidden="true">
+          {`Bước ${String(stepOf(view))}/${String(STEPS.length)} · ${STEPS[stepOf(view) - 1] ?? ""}`}
+        </p>
+      </Stack>
       <input
         ref={input}
         type="file"
@@ -269,14 +276,14 @@ export function ImportPage() {
         )}
 
         {uploading !== null && (
-          <div className="card">
+          <div className="card imp-card">
             <FileRow
               name={uploading.name}
               chip={<StatusChip tone="current">Đang tải lên</StatusChip>}
               meta={`${fmtSize(uploading.size)} · ${String(percent(uploading.loaded, uploading.size))}%`}
             />
             <div
-              className="bar mt-sm"
+              className="bar"
               role="progressbar"
               aria-label={`Đang tải ${uploading.name}`}
               aria-valuemin={0}
@@ -289,13 +296,13 @@ export function ImportPage() {
         )}
 
         {showStart && (
-          <div className="cols">
-            <div className="card">
+          <div className="imp-start">
+            <div className="card imp-card">
               <h2>1. Tải tệp mẫu</h2>
               <p>
                 Có sẵn danh sách danh mục, trạng thái và một cột cho mỗi thuộc tính. Trang "Hướng dẫn" ghi cách điền.
               </p>
-              <div className="mt-md">
+              <div>
                 <Button
                   variant={downloaded ? "secondary" : "primary"}
                   loading={downloading}
@@ -308,13 +315,13 @@ export function ImportPage() {
                 </Button>
               </div>
               {downloadError !== null && (
-                <p className="err-text mt-sm" role="alert">
+                <p className="err-text" role="alert">
                   {downloadError}
                 </p>
               )}
-              <p className="hint mt-sm">Không nhận tệp xuất từ Nhanh: chép dữ liệu sang tệp mẫu của CRM.</p>
+              <p className="hint">Không nhận tệp xuất từ Nhanh: chép dữ liệu sang tệp mẫu của CRM.</p>
             </div>
-            <div className="card">
+            <div className="card imp-card">
               <h2>2. Chọn tệp đã điền</h2>
               {!canUpload && (
                 <Notice tone="err" title="Không có quyền tải tệp.">
@@ -336,7 +343,7 @@ export function ImportPage() {
                       setProblem({ kind: "file" });
                     }}
                   />
-                  <p className="hint mt-sm">Tối đa 5 MB, 20.000 dòng. Ô có công thức sẽ bị từ chối.</p>
+                  <p className="hint">Tối đa 20.000 dòng. Ô có công thức sẽ bị từ chối.</p>
                 </>
               )}
             </div>
@@ -397,7 +404,7 @@ export function ImportPage() {
           <p>Giá đổi của mẫu đang bán hiện trên web ngay sau đó.</p>
         </Dialog>
       )}
-    </>
+    </div>
   );
 }
 
@@ -462,12 +469,12 @@ function ImportView({ imp, name, originalAt, onChoose, onApply, applyMessage }: 
   switch (imp.status) {
     case "validating":
       return (
-        <div className="card">
+        <div className="card imp-card">
           <FileRow name={name} chip={<StatusChip tone="current">Đang kiểm</StatusChip>} />
-          <p className="small muted mt-sm">
+          <p className="small muted">
             Đang đọc và kiểm từng dòng, thường dưới một phút. Có thể rời trang; kết quả giữ ở đây.
           </p>
-          <div className="bar is-busy mt-sm">
+          <div className="bar is-busy">
             <i />
           </div>
         </div>
@@ -526,12 +533,12 @@ function ImportView({ imp, name, originalAt, onChoose, onApply, applyMessage }: 
       );
     case "applying":
       return (
-        <div className="card">
+        <div className="card imp-card">
           <FileRow name="Đang áp dụng…" chip={<StatusChip tone="current">Đang ghi</StatusChip>} />
-          <div className="bar is-busy mt-sm">
+          <div className="bar is-busy">
             <i />
           </div>
-          <p className="small muted mt-sm">Thường dưới 20 giây cho 1.000 biến thể.</p>
+          <p className="small muted">Thường dưới 20 giây cho 1.000 biến thể.</p>
         </div>
       );
     case "applied":

@@ -86,7 +86,7 @@ describe("ImportPage", () => {
     expect(within(steps).getAllByRole("listitem")[0]?.getAttribute("aria-current")).toBe("step");
     expect(screen.getByRole("button", { name: "Tải tệp mẫu (.xlsx)" })).toBeTruthy();
     expect(screen.getByLabelText("Chọn tệp .xlsx đã điền")).toBeTruthy();
-    expect(screen.getByText(/Tối đa 5 MB, 20.000 dòng/)).toBeTruthy();
+    expect(screen.getByText(/Tối đa 20.000 dòng/)).toBeTruthy();
   });
 
   it("thiếu quyền tải tệp: câu báo thay ô chọn tệp", async () => {

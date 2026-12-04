@@ -9,15 +9,18 @@ import type { FlashItem } from "../../api";
 import { ApiError, errorMessage } from "../../app/errors";
 import { useNow } from "../live/LivePage";
 import {
+  ActionMenu,
   Button,
   EmptyState,
   LoadingState,
   NotFoundState,
   Notice,
   PageHeader,
+  Stack,
   StatusChip,
   statusTone,
   DataTable,
+  type ActionMenuItem,
   type DataColumn,
 } from "../../ui";
 import { formatMoney } from "../products/productRules";
@@ -57,9 +60,10 @@ function DraftTable(o: {
     {
       key: "name",
       header: "Món",
+      phone: "title",
       cell: (i) => (
         <div className="sp">
-          <span className="nm clamp2" title={i.name}>
+          <span className="nm ellip" title={i.name}>
             {i.name}
           </span>
           <span className="code">{i.sku}</span>
@@ -125,7 +129,11 @@ function DraftTable(o: {
         ),
     },
   ];
-  return <DataTable caption="Món của đợt" columns={columns} rows={o.items} rowKey={(i) => i.id} />;
+  return (
+    <div className="fs-table">
+      <DataTable caption="Món của đợt" columns={columns} rows={o.items} rowKey={(i) => i.id} />
+    </div>
+  );
 }
 
 export function FlashSaleEditor() {
@@ -150,7 +158,7 @@ export function FlashSaleEditor() {
   if (q.isError && sale === undefined) {
     const gone = q.error instanceof ApiError && q.error.status === 404;
     return (
-      <div className="fs">
+      <Stack gap="lg">
         <PageHeader
           title="Flash sale"
           crumbs={[{ label: "Khuyến mãi" }, { label: "Flash sale", to: "/khuyen-mai/flash-sale" }]}
@@ -169,15 +177,11 @@ export function FlashSaleEditor() {
             }}
           />
         )}
-      </div>
+      </Stack>
     );
   }
   if (sale === undefined) {
-    return (
-      <div className="fs">
-        <LoadingState active label="Đang tải đợt" kind="lines" rows={3} />
-      </div>
-    );
+    return <LoadingState active label="Đang tải đợt" kind="lines" rows={3} />;
   }
 
   const chip = statusChip(sale.status);
@@ -198,8 +202,25 @@ export function FlashSaleEditor() {
   // Món của hộp Thêm suất lấy theo số mới nhất của đợt, không dùng bản chụp lúc bấm.
   const slotsItem = dlg?.kind === "slots" ? (items.find((i) => i.id === dlg.item.id) ?? dlg.item) : undefined;
 
+  const editItems: ActionMenuItem[] = act.edit
+    ? [
+        {
+          label: "Sửa tên, giờ",
+          onSelect: () => {
+            setDlg({ kind: "sale" });
+          },
+        },
+        {
+          label: "+ Thêm món",
+          onSelect: () => {
+            setDlg({ kind: "add" });
+          },
+        },
+      ]
+    : [];
+
   return (
-    <div className="fs">
+    <Stack gap="lg">
       {q.isError && (
         <Notice
           tone="err"
@@ -212,24 +233,21 @@ export function FlashSaleEditor() {
       <PageHeader
         title={sale.name}
         crumbs={[{ label: "Khuyến mãi" }, { label: "Flash sale", to: "/khuyen-mai/flash-sale" }]}
+        status={<StatusChip tone={statusTone("flashSale", sale.status)}>{chip.label}</StatusChip>}
+        meta={<span className="num">{sub}</span>}
         actions={
           <>
-            {act.edit && (
+            {/* H3: nút phụ hiện đủ trên laptop; điện thoại gom vào menu "…" để nút chính không bị đẩy xuống. */}
+            {editItems.length > 0 && (
               <>
-                <Button
-                  onClick={() => {
-                    setDlg({ kind: "sale" });
-                  }}
-                >
-                  Sửa tên, giờ
-                </Button>
-                <Button
-                  onClick={() => {
-                    setDlg({ kind: "add" });
-                  }}
-                >
-                  + Thêm món
-                </Button>
+                {editItems.map((it) => (
+                  <span key={it.label} className="fs-desk">
+                    <Button onClick={it.onSelect}>{it.label}</Button>
+                  </span>
+                ))}
+                <span className="fs-phone">
+                  <ActionMenu label="Thao tác khác với đợt" items={editItems} />
+                </span>
               </>
             )}
             {act.schedule && (
@@ -256,12 +274,9 @@ export function FlashSaleEditor() {
           </>
         }
       />
-      <p className="sub num">
-        <StatusChip tone={statusTone("flashSale", sale.status)}>{chip.label}</StatusChip> {sub}
-        {sale.status === "open" &&
-          live.isSuccess &&
-          ` · cập nhật ${clock(live.dataUpdatedAt)}, tự làm mới mỗi 5 giây · `}
-        {sale.status === "open" && (
+      {sale.status === "open" && (
+        <p className="small muted num fs-live">
+          {live.isSuccess && `Cập nhật ${clock(live.dataUpdatedAt)}, tự làm mới mỗi 5 giây`}
           <Button
             variant="text"
             size="sm"
@@ -271,8 +286,8 @@ export function FlashSaleEditor() {
           >
             Tải lại
           </Button>
-        )}
-      </p>
+        </p>
+      )}
 
       {perms.loaded && !canManage && (
         <Notice tone="info">Bạn chỉ có quyền xem flash sale (thiếu quyền "Quản lý flash sale").</Notice>
@@ -289,7 +304,7 @@ export function FlashSaleEditor() {
       {sale.status === "closed" && <Notice tone="info">Đợt đã đóng: chỉ xem. Muốn bán tiếp thì tạo đợt mới.</Notice>}
 
       {sale.status === "draft" ? (
-        <>
+        <Stack gap="sm">
           {items.length === 0 ? (
             <EmptyState title="Đợt chưa có món" text="Thêm ít nhất một món rồi bấm Lên lịch." />
           ) : (
@@ -304,11 +319,11 @@ export function FlashSaleEditor() {
               }}
             />
           )}
-          <p className="small muted fs-gap">
+          <p className="small muted">
             "Có thể bán lúc này" là tồn bán thường hiện tại của biến thể (chữ đỏ: ít hơn số suất, Lên lịch sẽ bị từ
             chối). Mỗi lượt mua flash là một đơn riêng chỉ có món đó, không vào giỏ chung, không dùng kèm mã giảm giá.
           </p>
-        </>
+        </Stack>
       ) : (
         <FlashSaleLive
           status={sale.status}
@@ -342,6 +357,6 @@ export function FlashSaleEditor() {
           onDone={done}
         />
       )}
-    </div>
+    </Stack>
   );
 }

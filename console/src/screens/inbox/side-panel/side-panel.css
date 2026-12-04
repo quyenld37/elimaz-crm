@@ -4,9 +4,9 @@
   min-width: 0;
 }
 .side .cust {
-  padding: 16px;
+  padding: var(--space-md);
   display: grid;
-  gap: 10px;
+  gap: var(--space-ms);
   border-bottom: 1px solid var(--rule);
   min-width: 0;
 }
@@ -28,7 +28,7 @@
   flex: 1 1 auto;
 }
 .side .cust-n b {
-  font: 700 16px/1.25 var(--font-display);
+  font: 600 16px/1.25 var(--font-display);
   color: var(--title);
 }
 .side .kv {
@@ -38,33 +38,36 @@
   font-size: 13px;
   align-items: center;
 }
+/* Bốn dòng số liệu "nhãn · giá trị" (C-g): không khung, một dòng mỗi thứ, số tiền không xuống dòng. */
 .side .stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border: 1px solid var(--rule);
-  border-radius: var(--r-box);
+  gap: var(--space-sm);
 }
-.side .stat {
-  padding: 8px 10px;
-  border-right: 1px solid var(--rule);
-  display: grid;
-  gap: 0;
-  min-width: 0;
-}
-.side .stat:last-child {
-  border-right: 0;
-}
-.side .stat .v {
-  font: 800 16px/1.2 var(--font-display);
-  color: var(--title);
+.side .stats .num {
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
 }
-.side .stat.is-bad {
-  background: var(--soft-sale);
+/* "Lên đơn" là nút chính dính đáy cột (C5, C-g): cuộn thế nào cũng thấy. */
+.side .sec-order.is-cta {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+  padding-top: var(--space-ms);
 }
-.side .stat.is-bad .v {
-  color: var(--buy);
+.side .kv.is-bad .num {
+  color: var(--warn-text);
+  font-weight: 600;
+}
+.side .chip-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  max-width: 100%;
+  min-width: 0;
 }
 .side .sec-acts {
   display: inline-flex;
@@ -105,10 +108,34 @@
   display: inline-flex;
   align-items: center;
 }
+/* Nhãn khách: MỘT hàng chip (C-g); chip dài co lại, cắt "…" trong chip (tên đủ ở title); "+n" luôn thấy. */
 .side .lbs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  gap: var(--space-sm);
+  min-width: 0;
+  overflow: hidden;
+}
+.side .lbs > * {
+  flex: 0 1 auto;
+  min-width: 36px;
+  max-width: 100%;
+}
+/* "Không liên hệ" và "+n" luôn thấy đủ; các chip nhãn khác co lại, cắt "…". */
+.side .lbs > .chip-btn {
+  min-width: auto;
+  flex: none;
+}
+.side .lbs .ui-chip {
+  display: inline-flex;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.side .lbs .ui-chip .ellip {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .side .lb-x {
   display: inline-flex;
@@ -158,4 +185,36 @@
 }
 .dlg .radios .check {
   padding: 4px 0;
+}
+
+/* Khung đơn nháp: chữ rồi hàng nút, cách 8px (thay marginTop rải rác). */
+.side .draft-r1 > .ui-btn {
+  flex: none;
+}
+.side .draft-r1 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.side .draft-box {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-ms);
+}
+/* Lượt 6: cột phải hẹp (~280px) — nhãn "Người phụ trách" một dòng; nút xuống hàng dưới khi không đủ chỗ, không cắt chữ. */
+.side .sec-h {
+  flex-wrap: wrap;
+  row-gap: var(--space-xs, 4px);
+}
+.side .sec-h > h3 {
+  white-space: nowrap;
+}
+.side .sec-acts {
+  flex-wrap: wrap;
+}
+.side .sec-acts .ui-btn {
+  white-space: nowrap;
+  max-width: none;
 }

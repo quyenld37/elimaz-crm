@@ -1,6 +1,6 @@
 // Thẻ (Task 569, mockup mục 8): đổi nhóm xem trong cùng một trang ("Đang dùng 24", "Đã ngừng 3"). Bàn phím: ← → đổi
 // thẻ (bỏ thẻ khóa, vòng tròn), Home/End về đầu/cuối; chỉ thẻ đang chọn nằm trong thứ tự Tab.
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Count } from "./Display";
 
 export interface TabItem {
@@ -20,6 +20,17 @@ export interface TabsProps {
 
 export function Tabs({ label, tabs, value, onChange }: TabsProps) {
   const base = useId();
+  const box = useRef<HTMLDivElement>(null);
+  // Hàng tab cuộn ngang (điện thoại): đưa tab đang chọn vào khung, chỉ cuộn hàng tab, không cuộn trang (ux-0312).
+  useEffect(() => {
+    const el = box.current;
+    const tab = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (el === null || tab === null || tab === undefined) return;
+    const left = tab.offsetLeft - el.offsetLeft;
+    if (left < el.scrollLeft || left + tab.offsetWidth > el.scrollLeft + el.clientWidth) {
+      el.scrollLeft = Math.max(0, left - 16);
+    }
+  }, [value]);
   const usable = tabs.filter((t) => t.disabled !== true);
   function onKey(e: React.KeyboardEvent, key: string) {
     const at = usable.findIndex((t) => t.key === key);
@@ -36,7 +47,7 @@ export function Tabs({ label, tabs, value, onChange }: TabsProps) {
     }
   }
   return (
-    <div className="ui-tabs" role="tablist" aria-label={label}>
+    <div className="ui-tabs" role="tablist" aria-label={label} ref={box}>
       {tabs.map((t) => {
         const on = t.key === value;
         return (

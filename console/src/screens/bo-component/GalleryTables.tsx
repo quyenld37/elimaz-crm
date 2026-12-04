@@ -11,6 +11,7 @@ import {
   RemovableChip,
   SaveBar,
   Segmented,
+  Stack,
   StatusChip,
   Steps,
   Tabs,
@@ -190,7 +191,24 @@ export function GalleryTables() {
       </section>
       <section aria-labelledby="g-khung">
         <h2 id="g-khung">8. Khung trang</h2>
-        <PageHeader title="Nhà cung cấp" crumbs={[{ label: "Kho", to: "/kho" }, { label: "Nhà cung cấp" }]} />
+        <PageHeader
+          title="Nhà cung cấp"
+          status={<StatusChip tone="success">Đang dùng</StatusChip>}
+          meta="Cập nhật 14:22 · 24 nhà cung cấp"
+        />
+        <Stack gap="sm">
+          <p className="small muted">
+            Stack: khoảng cách giữa các khối theo thang xs 4 · sm 8 · ms 12 · md 16 · lg 24.
+          </p>
+          <div className="ui-ph-meta">
+            <StatusChip tone="new">Mới</StatusChip>
+            <StatusChip tone="current">Đang xác nhận</StatusChip>
+            <StatusChip tone="attention">Chờ khách xác nhận</StatusChip>
+            <StatusChip tone="danger">Chờ duyệt giảm giá</StatusChip>
+            <StatusChip tone="success">Đã giao</StatusChip>
+            <StatusChip tone="off">Nháp</StatusChip>
+          </div>
+        </Stack>
         <Tabs
           label="Trạng thái nhà cung cấp"
           tabs={[

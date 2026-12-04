@@ -7,13 +7,27 @@
 .set {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 200px;
-  gap: 8px 24px;
-  padding: 16px 0;
+  gap: var(--space-sm) var(--space-lg);
+  padding: var(--space-md) 0;
   border-bottom: 1px solid var(--rule);
   align-items: start;
 }
+.set:first-child {
+  padding-top: 0;
+}
 .set:last-of-type {
   border-bottom: 0;
+}
+.set h3 {
+  margin: 0;
+}
+/* Tiêu đề và câu giải thích sát nhau (4px), không lề mặc định của h3/p. */
+.set > div:first-child {
+  display: grid;
+  gap: var(--space-xs);
+}
+.set > div:first-child p {
+  margin: 0;
 }
 @media (max-width: 759px) {
   .set {
@@ -22,7 +36,7 @@
 }
 .inline-f {
   display: flex;
-  gap: 8px;
+  gap: var(--space-sm);
   align-items: flex-start;
 }
 .inline-f .input {
@@ -31,8 +45,13 @@
 }
 ul.sources {
   list-style: none;
-  margin: 12px 0 0;
+  margin: 0;
   padding: 0;
+}
+/* Nút lưu ở cuối thẻ, canh phải (câu "Áp cho đơn…" đã ở đầu trang). */
+.o-set-foot {
+  justify-content: flex-end;
+  padding-top: var(--space-md);
 }
 
 /* Tên nguồn rất dài không dấu cách xuống dòng trong khung (Task 655, bộ kiểm check-ui: dòng tràn mép phải 640px). */

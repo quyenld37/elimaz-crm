@@ -26,14 +26,18 @@ import { SessionPicker } from "./SessionPicker";
 import "../don/don.css";
 import "./live.css";
 import {
+  ActionMenu,
   Button,
   DataTable,
   EmptyState,
   ErrorState,
   LoadingState,
   Notice,
+  PageHeader,
+  Stack,
   StatTile,
   StatTiles,
+  StatusChip,
   confirm,
 } from "../../ui";
 
@@ -71,9 +75,9 @@ function expiryText(iso: string | undefined, now: number): { text: string; soon:
  */
 function OpenConversation({ d }: { d: PendingDraft }) {
   return (
-    <div className="act" style={{ justifyItems: "end" }}>
-      <Button variant="primary" to={`/inbox/${d.inboxConversationId ?? d.conversationId}`}>
-        Mở hội thoại để hoàn tất
+    <div className="act lv-act">
+      <Button size="sm" to={`/inbox/${d.inboxConversationId ?? d.conversationId}`}>
+        Mở hội thoại
       </Button>
     </div>
   );
@@ -146,9 +150,43 @@ export function PendingDraftsPage() {
     void navigate(`/live/${id}/thieu-dia-chi`);
   };
   const pages = usePages();
+  const back = s === undefined ? "/live" : `/live/${s.id}`;
+  const canRemindAll = drafts.data !== undefined && items.length > 0;
   const header = (
-    <div className="live-head">
-      <h1>Đã chốt, thiếu địa chỉ</h1>
+    <>
+      <PageHeader
+        title="Đã chốt, thiếu địa chỉ"
+        meta={canRemindAll ? (noRemind ?? "Nhắc tất cả bỏ qua đơn vừa nhắc trong 60 phút.") : undefined}
+        actions={
+          <>
+            {canRemindAll && (
+              <Button
+                variant="primary"
+                disabled={noRemind !== null || write.pending || templateId === undefined}
+                onClick={() => void remind(null)}
+              >
+                {`Nhắc tất cả (${String(items.length)})`}
+              </Button>
+            )}
+            <span className="lv-desk">
+              <Button to={back}>Về Live</Button>
+            </span>
+            <span className="lv-phone">
+              <ActionMenu
+                label="Thêm thao tác"
+                items={[
+                  {
+                    label: "Về Live",
+                    onSelect: () => {
+                      void navigate(back);
+                    },
+                  },
+                ]}
+              />
+            </span>
+          </>
+        }
+      />
       <SessionPicker
         sessions={list}
         selectedId={s?.id ?? null}
@@ -157,20 +195,23 @@ export function PendingDraftsPage() {
         canStart={canOperate}
         onPick={pickSession}
       />
-      <Button variant="secondary" to={s === undefined ? "/live" : `/live/${s.id}`}>
-        Về Live
-      </Button>
-    </div>
+    </>
   );
 
   if (sessions.isSuccess && s === undefined) {
     return (
-      <div className="stack live-page">
-        {header}
-        <EmptyState
-          title={list.length === 0 ? "Chưa có phiên live hôm nay" : "Không thấy phiên này trong các phiên hôm nay"}
-          action={{ label: "Về Live", to: "/live" }}
-        />
+      <div className="live-page">
+        <Stack gap="lg">
+          {header}
+          {/* Cùng cách báo như màn Live; nút "Về Live" đã ở đầu trang nên không lặp trong khung. */}
+          {list.length === 0 ? (
+            <EmptyState title="Chưa có phiên live hôm nay" />
+          ) : (
+            <Notice tone="info">
+              Không thấy phiên này trong các phiên hôm nay. Chọn một phiên ở ô phiên phía trên.
+            </Notice>
+          )}
+        </Stack>
       </div>
     );
   }
@@ -179,18 +220,18 @@ export function PendingDraftsPage() {
   const queued = outcomes?.all === true ? outcomes.results.length - skipped.length : 0;
 
   return (
-    <div className="stack live-page">
-      {header}
-      {drafts.isError && (
-        <ErrorState
-          title="Chưa tải được đơn nháp"
-          message="Thử lại sau ít giây."
-          onRetry={() => void drafts.refetch()}
-        />
-      )}
-      <LoadingState active={drafts.isPending && s !== undefined} label="Đang tải đơn nháp" kind="lines" />
-      {drafts.data !== undefined && (
-        <div className="row-between">
+    <div className="live-page">
+      <Stack gap="lg">
+        {header}
+        {drafts.isError && (
+          <ErrorState
+            title="Chưa tải được đơn nháp"
+            message="Thử lại sau ít giây."
+            onRetry={() => void drafts.refetch()}
+          />
+        )}
+        <LoadingState active={drafts.isPending && s !== undefined} label="Đang tải đơn nháp" kind="lines" />
+        {drafts.data !== undefined && (
           <StatTiles label="Số đơn của phiên">
             <StatTile label="Còn nháp" value={items.length} />
             <StatTile
@@ -204,155 +245,144 @@ export function PendingDraftsPage() {
             <StatTile label="Đã xác nhận" value={drafts.data.confirmedCount} />
             <StatTile label="Hết hạn, đã hủy" value={drafts.data.expiredCount} />
           </StatTiles>
-          {items.length > 0 && (
-            <div className="act">
-              <Button
-                variant="primary"
-                disabled={noRemind !== null || write.pending || templateId === undefined}
-                onClick={() => void remind(null)}
-              >
-                {`Nhắc tất cả (${String(items.length)})`}
-              </Button>
-              <span className="reason">{noRemind ?? "Bỏ qua đơn vừa nhắc trong 60 phút."}</span>
-            </div>
+        )}
+        <Stack gap="md">
+          {write.message !== null && <Notice tone="err">{write.message}</Notice>}
+          {outcomes?.all === true && (
+            <Notice
+              tone="ok"
+              title={`Đã xếp ${String(queued)} tin nhắc`}
+              action={{
+                label: "Đóng",
+                onClick: () => {
+                  setOutcomes(null);
+                },
+              }}
+            >
+              {skipped.length > 0 && `Bỏ qua ${String(skipped.length)}. Lý do từng đơn ghi ngay dòng đơn.`}
+            </Notice>
           )}
-        </div>
-      )}
-      {write.message !== null && <Notice tone="err">{write.message}</Notice>}
-      {outcomes?.all === true && (
-        <Notice
-          tone="ok"
-          title={`Đã xếp ${String(queued)} tin nhắc`}
-          action={{
-            label: "Đóng",
-            onClick: () => {
-              setOutcomes(null);
-            },
-          }}
-        >
-          {skipped.length > 0 && `Bỏ qua ${String(skipped.length)}. Lý do từng đơn ghi ở cột Xin địa chỉ.`}
-        </Notice>
-      )}
-      {outcomes?.all === true && skipped.length > 0 && (
-        <ul className="olines res">
-          {skipped.map((o) => {
-            const d = codeOf(o.orderId);
-            return (
-              <li key={o.orderId}>
-                <span>{d === undefined ? o.orderId : `${d.orderCode} · ${d.customer.name}`}</span>
-                <span className="small muted">{o.reason ?? "Bỏ qua"}</span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {drafts.data !== undefined && drafts.data.expiredCount > 0 && (
-        <Notice
-          tone="info"
-          title={`${String(drafts.data.expiredCount)} đơn nháp quá hạn đã tự hủy`}
-          action={{ label: "Xem đơn", onClick: () => void navigate("/don") }}
-        >
-          Vì khách không gửi địa chỉ kịp hạn. Hàng đã trả về "có thể bán"; lý do "Hết hạn đơn nháp" ghi ở từng đơn.
-        </Notice>
-      )}
-      {drafts.data !== undefined && items.length === 0 && (
-        <EmptyState
-          title="Không còn đơn nào thiếu địa chỉ"
-          text={
-            s === undefined
-              ? undefined
-              : `Phiên "${sessionTitle(s)}": ${String(drafts.data.confirmedCount)} đơn đã xác nhận, ${String(drafts.data.expiredCount)} hết hạn.`
-          }
-          action={{ label: "Về Live", to: s === undefined ? "/live" : `/live/${s.id}` }}
-        />
-      )}
-      {shown.length > 0 && s !== undefined && (
-        <DataTable
-          caption="Đơn nháp thiếu địa chỉ"
-          rows={shown}
-          rowKey={(d) => d.orderId}
-          rowClass={(d) => (askChip(d.ask).cls.includes("chip-err") ? "is-err" : undefined)}
-          columns={[
-            {
-              key: "who",
-              header: "Khách · đơn",
-              cell: (d) => (
-                <span className="stack-sm" style={{ gap: 0, minWidth: 0 }}>
-                  <b className="ellip">{d.customer.name}</b>
-                  <span className="xs muted num">{`${d.orderCode} · chốt ${hourMinute(d.claimedAt)} · ${d.claimedBy.name}`}</span>
-                </span>
-              ),
-            },
-            { key: "items", header: "Món", cell: (d) => itemsText(d.items) },
-            {
-              key: "total",
-              header: "Tổng",
-              align: "right",
-              cell: (d) => <span className="money">{formatMoney(d.grandTotal)}</span>,
-            },
-            {
-              key: "exp",
-              header: "Hết hạn",
-              align: "right",
-              cell: (d) => {
-                const exp = expiryText(d.expiresAt, now);
-                return exp.soon ? <span className="err-text bold">{exp.text}</span> : exp.text;
-              },
-            },
-            {
-              key: "ask",
-              header: "Xin địa chỉ",
-              cell: (d) => {
-                const chip = askChip(d.ask);
+          {outcomes?.all === true && skipped.length > 0 && (
+            <ul className="olines res">
+              {skipped.map((o) => {
+                const d = codeOf(o.orderId);
                 return (
-                  <span className="stack-sm" style={{ gap: 0 }}>
-                    <span className={chip.cls}>{chip.label}</span>
-                    {chip.reason !== null && <span className="xs">{chip.reason}</span>}
-                  </span>
+                  <li key={o.orderId}>
+                    <span>{d === undefined ? o.orderId : `${d.orderCode} · ${d.customer.name}`}</span>
+                    <span className="small muted">{o.reason ?? "Bỏ qua"}</span>
+                  </li>
                 );
-              },
-            },
-            {
-              key: "reply",
-              header: "Khách trả lời",
-              cell: (d) =>
-                d.customerRepliedAfterAsk ? (
-                  <span className="chip chip-ok">Đã trả lời</span>
-                ) : (
-                  <span className="muted small">Chưa</span>
-                ),
-            },
-            {
-              key: "act",
-              header: <span className="sr-only">Thao tác</span>,
-              cell: (d) => {
-                if (d.customerRepliedAfterAsk) return <OpenConversation d={d} />;
-                const o = rowOutcome(d.orderId);
-                const why = noRemind ?? (d.canRemind.allowed ? null : (d.canRemind.reason ?? "Chưa nhắc được"));
-                return (
-                  <div className="act" style={{ justifyItems: "end" }}>
-                    <Button
-                      variant="text"
-                      aria-label={`Nhắc ${d.orderCode}`}
-                      disabled={why !== null || write.pending}
-                      onClick={() => void remind([d.orderId])}
-                    >
-                      Nhắc
-                    </Button>
-                    {o !== undefined ? (
-                      <span className="reason">
-                        {o.outcome === "queued" ? "Đã xếp tin nhắc" : (o.reason ?? "Bỏ qua")}
-                      </span>
+              })}
+            </ul>
+          )}
+          {drafts.data !== undefined && drafts.data.expiredCount > 0 && (
+            <Notice
+              tone="info"
+              title={`${String(drafts.data.expiredCount)} đơn nháp quá hạn đã tự hủy`}
+              action={{ label: "Xem đơn", onClick: () => void navigate("/don") }}
+            >
+              Hàng đã trả về &quot;có thể bán&quot;.
+            </Notice>
+          )}
+          {drafts.data !== undefined && items.length === 0 && (
+            <EmptyState
+              title="Không còn đơn nào thiếu địa chỉ"
+              text={
+                s === undefined
+                  ? undefined
+                  : `Phiên "${sessionTitle(s)}": ${String(drafts.data.confirmedCount)} đơn đã xác nhận, ${String(drafts.data.expiredCount)} hết hạn.`
+              }
+              action={{ label: "Về Live", to: s === undefined ? "/live" : `/live/${s.id}` }}
+            />
+          )}
+          {shown.length > 0 && s !== undefined && (
+            <DataTable
+              caption="Đơn nháp thiếu địa chỉ"
+              rows={shown}
+              rowKey={(d) => d.orderId}
+              columns={[
+                {
+                  key: "who",
+                  header: "Khách · đơn",
+                  phone: "title",
+                  cell: (d) => (
+                    <span className="lv-two">
+                      <b className="ellip">{d.customer.name}</b>
+                      <span className="xs muted num">{`${d.orderCode} · chốt ${hourMinute(d.claimedAt)} · ${d.claimedBy.name}`}</span>
+                    </span>
+                  ),
+                },
+                { key: "items", header: "Món", phone: "meta", truncate: true, cell: (d) => itemsText(d.items) },
+                {
+                  key: "total",
+                  header: "Tổng",
+                  kind: "money",
+                  phone: "value",
+                  cell: (d) => <span className="money">{formatMoney(d.grandTotal)}</span>,
+                },
+                {
+                  key: "exp",
+                  header: "Hết hạn",
+                  align: "right",
+                  cell: (d) => {
+                    const exp = expiryText(d.expiresAt, now);
+                    return exp.soon ? <span className="lv-soon">{exp.text}</span> : exp.text;
+                  },
+                },
+                {
+                  key: "ask",
+                  header: "Xin địa chỉ",
+                  cell: (d) => {
+                    const chip = askChip(d.ask);
+                    return <StatusChip tone={chip.tone}>{chip.label}</StatusChip>;
+                  },
+                },
+                {
+                  key: "reply",
+                  header: "Khách trả lời",
+                  cell: (d) =>
+                    d.customerRepliedAfterAsk ? (
+                      <StatusChip tone="success">Đã trả lời</StatusChip>
                     ) : (
-                      why !== null && <span className="reason">{why}</span>
-                    )}
-                  </div>
-                );
-              },
-            },
-          ]}
-        />
-      )}
+                      <span className="muted small">Chưa</span>
+                    ),
+                },
+                {
+                  key: "act",
+                  header: <span className="sr-only">Thao tác</span>,
+                  align: "right",
+                  cell: (d) => {
+                    if (d.customerRepliedAfterAsk) return <OpenConversation d={d} />;
+                    const o = rowOutcome(d.orderId);
+                    const why = noRemind ?? (d.canRemind.allowed ? null : (d.canRemind.reason ?? "Chưa nhắc được"));
+                    // Lý do chỉ ghi một lần, dưới nút Nhắc (cột "Xin địa chỉ" chỉ còn chip).
+                    const shownWhy = why ?? askChip(d.ask).reason;
+                    return (
+                      <div className="act lv-act">
+                        <Button
+                          size="sm"
+                          aria-label={`Nhắc ${d.orderCode}`}
+                          disabled={why !== null || write.pending}
+                          onClick={() => void remind([d.orderId])}
+                        >
+                          Nhắc
+                        </Button>
+                        {o !== undefined ? (
+                          <span className="reason">
+                            {o.outcome === "queued" ? "Đã xếp tin nhắc" : (o.reason ?? "Bỏ qua")}
+                          </span>
+                        ) : (
+                          shownWhy !== null && <span className="reason">{shownWhy}</span>
+                        )}
+                      </div>
+                    );
+                  },
+                },
+              ]}
+            />
+          )}
+        </Stack>
+      </Stack>
     </div>
   );
 }

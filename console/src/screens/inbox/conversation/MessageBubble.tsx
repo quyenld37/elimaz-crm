@@ -84,7 +84,7 @@ function OutBody({ m, ctx }: { m: ChatMessage; ctx: BubbleContext }) {
       {(m.quickReplies?.length ?? 0) > 0 && (
         <div className="lbs qr-out">
           {m.quickReplies?.map((q) => (
-            <span key={q.payload} className="chip chip-line">
+            <span key={q.payload} className="chip chip-line qr-chip" title={q.title}>
               {q.title}
             </span>
           ))}
@@ -167,13 +167,14 @@ export function MessageBubble({
       {comment && <span className="who">{name === "" ? "comment" : `${name} · comment`}</span>}
       {m.removed ? (
         <>
-          <div className="bub">Khách đã xóa comment này</div>
-          <ul className="revs" aria-label="Nội dung trước khi xóa">
-            <li>
-              <span className="at">{`${hhmm(m.sentAt)} · trước khi xóa`}</span>
-              {m.body ?? ""}
-            </li>
-          </ul>
+          <p className="gone-line">
+            {`Khách đã xóa comment này · ${hhmm(m.sentAt)}`}
+            {m.body !== undefined && m.body !== "" && (
+              <span className="gone-old" aria-label="Nội dung trước khi xóa">
+                {` · trước khi xóa: “${m.body}”`}
+              </span>
+            )}
+          </p>
         </>
       ) : (
         <>

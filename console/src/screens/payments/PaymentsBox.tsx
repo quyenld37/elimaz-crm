@@ -9,7 +9,7 @@ import { listOrderPayments, type Order, type Payment, type PaymentPage } from ".
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
-import { Button, Notice } from "../../ui";
+import { Button, Notice, Stack } from "../../ui";
 import { ORDER_TOPIC, entityMeta, reloadOrder } from "../don/orderData";
 import { formatMoney } from "../products/productRules";
 import { useReplacedReturn } from "./exchangeData";
@@ -93,45 +93,47 @@ export function PaymentsBox({ order: o }: { order: Order }) {
           Ghi phiếu thu
         </Button>
       </div>
-      {list.isPending ? (
-        <p className="small muted">Đang tải phiếu thu…</p>
-      ) : list.isError && list.data === undefined ? (
-        <Notice tone="err">{errorMessage(list.error)}</Notice>
-      ) : rows.length === 0 ? (
-        <p className="small muted">Chưa có phiếu thu, cọc nào.</p>
-      ) : (
-        <ul className="tl" aria-label="Phiếu thu của đơn">
-          {rows.map((p) => (
-            <PaymentRow key={p.id} p={p} />
-          ))}
-        </ul>
-      )}
-      {list.hasNextPage && (
-        <Button
-          variant="text"
-          loading={list.isFetchingNextPage}
-          onClick={() => {
-            void list.fetchNextPage();
-          }}
-        >
-          Xem thêm phiếu
-        </Button>
-      )}
-      <ShortCreditNote o={o} payments={rows} complete={list.isSuccess && !list.hasNextPage} />
-      <div className="sum" style={{ marginTop: 8 }}>
-        <div className="sum-r" aria-label="Tổng đơn">
-          <span>Tổng đơn</span>
-          <span className="money">{formatMoney(o.grandTotal)}</span>
+      <Stack gap="ms">
+        {list.isPending ? (
+          <p className="small muted">Đang tải phiếu thu…</p>
+        ) : list.isError && list.data === undefined ? (
+          <Notice tone="err">{errorMessage(list.error)}</Notice>
+        ) : rows.length === 0 ? (
+          <p className="small muted">Chưa có phiếu thu, cọc nào.</p>
+        ) : (
+          <ul className="tl" aria-label="Phiếu thu của đơn">
+            {rows.map((p) => (
+              <PaymentRow key={p.id} p={p} />
+            ))}
+          </ul>
+        )}
+        {list.hasNextPage && (
+          <Button
+            variant="text"
+            loading={list.isFetchingNextPage}
+            onClick={() => {
+              void list.fetchNextPage();
+            }}
+          >
+            Xem thêm phiếu
+          </Button>
+        )}
+        <ShortCreditNote o={o} payments={rows} complete={list.isSuccess && !list.hasNextPage} />
+        <div className="sum">
+          <div className="sum-r" aria-label="Tổng đơn">
+            <span>Tổng đơn</span>
+            <span className="money">{formatMoney(o.grandTotal)}</span>
+          </div>
+          <div className="sum-r" aria-label="Đã thu">
+            <span>Đã thu</span>
+            <span className="money">{formatMoney(o.prepaidTotal ?? 0)}</span>
+          </div>
+          <div className="sum-r is-total" aria-label="Thu hộ (COD)">
+            <span>Thu hộ (COD)</span>
+            <span className="money">{formatMoney(o.codAmount)}</span>
+          </div>
         </div>
-        <div className="sum-r" aria-label="Đã thu">
-          <span>Đã thu</span>
-          <span className="money">{formatMoney(o.prepaidTotal ?? 0)}</span>
-        </div>
-        <div className="sum-r is-total" aria-label="Thu hộ (COD)">
-          <span>Thu hộ (COD)</span>
-          <span className="money">{formatMoney(o.codAmount)}</span>
-        </div>
-      </div>
+      </Stack>
       {open && (
         <RecordPaymentDialog
           order={o}

@@ -104,7 +104,8 @@ describe("A: nhập một kiện", () => {
     renderScreens(screens, "/kho/hang-hoan-cu");
     const btn = await screen.findByRole("button", { name: "Nhập kho" });
     expect((btn as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("Thêm ít nhất một món và mã tham chiếu thì nút mở.")).toBeTruthy();
+    expect(btn.getAttribute("title")).toBe("Thêm ít nhất một món và mã tham chiếu thì nút mở.");
+    expect(screen.getByText("Chưa có món nào")).toBeTruthy();
   });
 
   it("mã tham chiếu ngắn và số lượng 0 báo ở ô, nút khóa", async () => {

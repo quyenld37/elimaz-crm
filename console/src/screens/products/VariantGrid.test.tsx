@@ -72,7 +72,7 @@ describe("VariantGrid", () => {
     for (const name of ["SKU của Đen · S", "Barcode của Đen · S", "Giá bán của Đen · S"]) {
       expect(screen.getByRole("textbox", { name }).getAttribute("placeholder")).toMatch(/^VD: /u);
     }
-    expect(screen.getByText(long).closest(".tag")?.getAttribute("title")).toBe(long);
+    expect(screen.getByText(long).closest(".v-tag")?.getAttribute("title")).toBe(long);
   });
 
   it("thêm 2 màu, 3 size bằng Enter → 6 dòng, SKU gợi ý, câu đếm", () => {

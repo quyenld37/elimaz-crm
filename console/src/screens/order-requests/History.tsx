@@ -37,14 +37,14 @@ export function historyEntries(r: OrderRequest): Entry[] {
 
 export function History({ r }: { r: OrderRequest }) {
   return (
-    <section className="card">
+    <section className="card rq-hist">
       <h2>Lịch sử</h2>
       <ol className="tl">
         {historyEntries(r).map((e) => (
           <li key={e.key}>
             <span className="at">{shortTime(e.at)}</span>
             <div>
-              <b>{e.what}</b>
+              {e.what.startsWith("Chuyển sang") ? <b>{e.what}</b> : <span>{e.what}</span>}
               <p className="who wrap-any">{e.who}</p>
             </div>
           </li>

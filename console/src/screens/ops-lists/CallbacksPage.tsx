@@ -13,7 +13,7 @@ import { AssignDialog } from "./AssignDialog";
 import { CallbackDrawer } from "./CallbackDrawer";
 import { callbacksKey, usePerms, useOpsCounts, useOpsPaged } from "./opsData";
 import { OpsFrame, pagedTable, refreshError } from "./OpsTabs";
-import { dueText, overdueLabel, riskChip, statsText, statusText } from "./opsRules";
+import { clock, dueText, overdueLabel, riskChip, statsText, statusText } from "./opsRules";
 import "./ops.css";
 
 type StatusFilter = "" | "open" | "in_progress" | "done";
@@ -77,37 +77,24 @@ export function CallbacksPage() {
       : `${open.toLocaleString("vi-VN")} việc mở${
           counts === undefined ? "" : ` · ${counts.callbacksOverdue.toLocaleString("vi-VN")} quá hạn`
         }`;
+  // Cột mã đơn đứng đầu: trên điện thoại là tiêu đề thẻ, chip hạn gọi nằm bên phải (ux-0312, mockup don.html 390).
   const columns: DataColumn<CallbackTask>[] = [
-    {
-      key: "due",
-      header: "Hạn gọi",
-      cell: (t) => {
-        const late = overdueLabel(t, now);
-        const st = statusText(t);
-        return (
-          <span className="who-c">
-            {late !== null && <StatusChip tone="danger">{late}</StatusChip>}
-            {st !== "" && <StatusChip tone="current">{st}</StatusChip>}
-            <span className="xs muted num">{dueText(t.dueAt)}</span>
-          </span>
-        );
-      },
-    },
     {
       key: "order",
       header: "Đơn · khách",
-      truncate: true,
+      phone: "title",
       cell: (t) => (
-        <span className="who-c">
+        <span className="ops-who">
           <Link className="num bold" to={`/don/${t.orderId}`}>
             {t.orderCode}
           </Link>
           <span className="small ellip-2">{t.customerName ?? "Khách"}</span>
           {t.deliveryStats !== undefined && (
-            <span className="xs muted">
+            <span className="ops-stats xs muted">
               {statsText(t.deliveryStats)}
+              {/* Nhãn tính cách khách: chỉ để chú ý khi gọi, không phải việc gấp (DESIGN.md: không đỏ). */}
               {riskChip(t.deliveryStats.risk) !== null && (
-                <StatusChip tone="danger">{riskChip(t.deliveryStats.risk) ?? ""}</StatusChip>
+                <StatusChip tone="attention">{riskChip(t.deliveryStats.risk) ?? ""}</StatusChip>
               )}
             </span>
           )}
@@ -115,10 +102,35 @@ export function CallbacksPage() {
       ),
     },
     {
+      key: "due",
+      header: "Hạn gọi",
+      phone: "badge",
+      cell: (t) => {
+        const late = overdueLabel(t, now);
+        // Chip chỉ ghi trạng thái ngắn; giờ hẹn gọi lại là dòng phụ (chip dài vỡ hai dòng trên điện thoại).
+        const st = statusText({ status: t.status });
+        return (
+          <span className="ops-who ops-due">
+            {late !== null && <StatusChip tone="danger">{late}</StatusChip>}
+            {st !== "" && <StatusChip tone="current">{st}</StatusChip>}
+            <span className="xs muted num">
+              {[
+                dueText(t.dueAt),
+                t.status === "in_progress" && t.nextCallAt !== undefined ? `gọi lại ${clock(t.nextCallAt)}` : "",
+              ]
+                .filter((x) => x !== "")
+                .join(" · ")}
+            </span>
+          </span>
+        );
+      },
+    },
+    {
       key: "why",
       header: "Giao thất bại",
+      phone: "meta",
       cell: (t) => (
-        <span className="who-c small">
+        <span className="ops-who small">
           <span className="xs muted">{`Lần ${String(t.attemptNo)}${t.carrierKey === undefined ? "" : ` · ${carrierName(t.carrierKey, t.carrierKey)}`}`}</span>
           <span>{t.failedReason ?? "Giao thất bại"}</span>
         </span>
@@ -127,6 +139,7 @@ export function CallbacksPage() {
     {
       key: "who",
       header: "Người làm",
+      phone: "hide",
       cell: (t) =>
         t.assignee === undefined ? (
           <span className="muted small">Chưa ai nhận</span>
@@ -143,7 +156,6 @@ export function CallbacksPage() {
           <span className="c-act">
             <Button
               size="sm"
-              variant="primary"
               onClick={() => {
                 setOpenId(t.id);
               }}

@@ -45,18 +45,18 @@ function fakeWithRows(extra: Partial<InboxFake> = {}) {
   );
 }
 
-it("danh sách tài khoản kênh: Tất cả tài khoản 99+, mỗi Page số chưa đọc (99+, 9); bấm Page → lọc pageId, URL có page", async () => {
+it("danh sách tài khoản kênh: Mọi Page 99+, mỗi Page số chưa đọc (99+, 9); bấm Page → lọc pageId, URL có page", async () => {
   const f = fakeWithRows();
   const { router } = renderScreens(screens, "/inbox");
   await screen.findByText("Phạm Thu Trang");
-  // C2: một ô chọn tài khoản kênh có số chưa đọc; mở ra thấy mỗi tài khoản kèm số của nó.
+  // C-c: ô "Mọi Page ▾" cùng hàng với ô tìm; mở ra thấy mỗi tài khoản kèm số chưa đọc của nó.
   const trigger = screen.getByRole("button", { name: "Tài khoản kênh" });
-  expect(trigger.textContent).toContain("Tất cả tài khoản");
-  expect(within(trigger).getByText("99+").getAttribute("aria-label")).toBe("129 chưa đọc");
+  expect(trigger.textContent).toContain("Mọi Page");
   expect(screen.queryByRole("listbox")).toBeNull();
   fireEvent.click(trigger);
   const list = within(screen.getByRole("listbox", { name: "Chọn tài khoản kênh" }));
-  const allOpt = list.getByRole("option", { name: /Tất cả tài khoản/ });
+  const allOpt = list.getByRole("option", { name: /Mọi Page/ });
+  expect(within(allOpt).getByText("99+").getAttribute("aria-label")).toBe("129 chưa đọc");
   expect(allOpt.getAttribute("aria-selected")).toBe("true");
   const sale = list.getByRole("option", { name: /ELIMAZ Sale/ });
   expect(within(sale).getByText("9")).toBeTruthy();
@@ -85,8 +85,8 @@ it("chọn Của tôi → yêu cầu có assignee=me, URL có tham số, Bỏ l�
     expect(screen.queryByText("Phạm Thu Trang")).toBeNull();
   });
   expect(screen.getByText("Lê Hà My")).toBeTruthy();
-  // "Bỏ lọc" nằm trong khung Lọc (C-hộp chat).
-  fireEvent.click(screen.getByRole("button", { name: "Lọc" }));
+  // "Bỏ lọc" và bộ lọc phụ nằm trong menu "Mọi Page ▾" (C-c).
+  fireEvent.click(screen.getByRole("button", { name: "Tài khoản kênh" }));
   expect(screen.getAllByRole("button", { name: "Bỏ lọc" }).length).toBeGreaterThan(0);
   fireEvent.change(screen.getByLabelText("Nhãn"), { target: { value: tag(1).id } });
   await waitFor(() => {
@@ -112,7 +112,7 @@ it("HV06: bộ lọc nhớ trên máy; mở /inbox không tham số → dùng b�
   expect(f.listCalls.every((q) => q.get("unread") === "true")).toBe(true);
   expect(second.router.state.location.search).toContain("unread=1");
   expect(screen.getByRole("button", { name: /^Chưa đọc/ }).getAttribute("aria-pressed")).toBe("true");
-  fireEvent.click(screen.getByRole("button", { name: "Lọc" }));
+  fireEvent.click(screen.getByRole("button", { name: "Tài khoản kênh" }));
   fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc" }));
   await waitFor(() => {
     expect(lastList(f).get("unread")).toBeNull();
@@ -146,8 +146,11 @@ it("CH01: báo hiệu tin mới của X → X lên đầu, số chưa đọc c�
   const row = within(screen.getByText("Lê Hà My").closest("a") ?? document.body);
   expect(row.getByText("1").getAttribute("aria-label")).toBe("1 chưa đọc");
   await waitFor(() => {
+    fireEvent.click(screen.getByRole("button", { name: "Tài khoản kênh" }));
     expect(
-      screen.getByRole("button", { name: "Tài khoản kênh" }).querySelector(".unr")?.getAttribute("aria-label"),
+      within(screen.getByRole("option", { name: /Mọi Page/ }))
+        .getByText("99+")
+        .getAttribute("aria-label"),
     ).toBe("130 chưa đọc");
   });
   expect(f.listCalls.filter((q) => q.get("updatedSince") !== null)).toHaveLength(1);
@@ -203,12 +206,11 @@ it("HV07: lớp realtime đang nối lại → băng Mất kết nối có Tải
   });
 });
 
-it("không có hội thoại nào khi đang lọc chưa đọc → trạng thái trống có Bỏ lọc; Tất cả tài khoản ghi đã đọc hết", async () => {
+it("không có hội thoại nào khi đang lọc chưa đọc → trạng thái trống có Bỏ lọc", async () => {
   stubInbox(inboxFake({ counts: { byPage: [], mine: 0, unassigned: 0 } }));
   renderScreens(screens, "/inbox?unread=1");
   await screen.findByText("Không có hội thoại nào");
   expect(screen.getByText("Không còn tin chưa đọc. Bỏ lọc để xem cả hội thoại đã đọc.")).toBeTruthy();
-  expect(screen.getByText("đã đọc hết")).toBeTruthy();
 });
 
 it("Page chỉ xem, Page mất kết nối: băng trên đầu danh sách và chip cạnh tên Page (HV08)", async () => {
@@ -222,8 +224,8 @@ it("Page chỉ xem, Page mất kết nối: băng trên đầu danh sách và ch
     }),
   );
   renderScreens(screens, "/inbox");
-  await screen.findByText("Page ELIMAZ Official mất kết nối, cần quản trị kết nối lại.");
-  expect(screen.getByText("Page ELIMAZ Sale đang ở chế độ chỉ xem.")).toBeTruthy();
+  await screen.findByText("Page ELIMAZ Official mất kết nối.");
+  expect(screen.queryByText(/ELIMAZ Sale đang ở chế độ chỉ xem/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Tài khoản kênh" }));
   const list = within(screen.getByRole("listbox", { name: "Chọn tài khoản kênh" }));
   expect(within(list.getByRole("option", { name: /ELIMAZ Official/ })).getByText("Mất kết nối")).toBeTruthy();
@@ -248,7 +250,7 @@ it("lỗi API danh sách → câu lỗi tiếng Việt, không vẽ như danh s�
   expect(screen.queryByText("Đang tải hội thoại…")).toBeNull();
 });
 
-it("HV6: ô tìm + nút Lọc; 4 nhãn lọc nhanh; trạng thái, người, nhãn, loại tin chỉ hiện khi mở nút Lọc", async () => {
+it("HV6/C-c: ô tìm + ô Mọi Page ▾; 4 nhãn lọc nhanh; trạng thái, người, nhãn, loại tin chỉ hiện khi mở nút Lọc", async () => {
   const f = fakeWithRows();
   renderScreens(screens, "/inbox");
   await screen.findByText("Phạm Thu Trang");
@@ -262,13 +264,13 @@ it("HV6: ô tìm + nút Lọc; 4 nhãn lọc nhanh; trạng thái, người, nh�
   expect(quick.getByRole("button", { name: "Tất cả" }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.queryByLabelText("Trạng thái")).toBeNull();
   expect(screen.queryByLabelText("Loại")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Lọc" }));
+  fireEvent.click(screen.getByRole("button", { name: "Tài khoản kênh" }));
   fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "pending" } });
   await waitFor(() => {
     expect(lastList(f).get("status")).toBe("pending");
   });
-  // Bộ lọc trong nút Lọc được đếm trên nút và hiện thành thẻ bỏ riêng.
-  expect(screen.getByRole("button", { name: "Lọc · 1" })).toBeTruthy();
+  // Bộ lọc phụ được đếm trên ô Mọi Page và hiện thành thẻ bỏ riêng.
+  expect(screen.getByRole("button", { name: "Tài khoản kênh" }).textContent).toContain("1");
   fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc Chờ khách" }));
   await waitFor(() => {
     expect(lastList(f).get("status")).toBe("open");

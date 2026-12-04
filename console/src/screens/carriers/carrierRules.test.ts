@@ -47,7 +47,7 @@ describe("trạng thái tài khoản", () => {
   it.each([
     [acc({ status: "draft", hasCredentials: false }), "Nháp · chưa có khóa", "chip chip-line"],
     [acc({ status: "draft" }), "Nháp", "chip chip-line"],
-    [acc({ status: "checking" }), "Đang kiểm tra…", "chip"],
+    [acc({ status: "checking" }), "Đang kiểm tra", "chip"],
     [acc({ status: "active" }), "Đang hoạt động", "chip chip-ok"],
     [acc({ status: "auth_failed" }), "Cần cấp quyền lại", "chip chip-err"],
     [acc({ status: "paused" }), "Tạm ngừng", "chip"],

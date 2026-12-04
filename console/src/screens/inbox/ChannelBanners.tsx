@@ -1,14 +1,14 @@
-// Băng trạng thái tài khoản kênh trên đầu danh sách (mockup inbox.html trạng thái C; HV08; HT15 phía màn hình), từ
-// listChannelAccounts (tải lại theo báo hiệu channel.status):
-// - status degraded: "Page {tên} mất kết nối, cần quản trị kết nối lại." kèm lý do theo statusReason (Task 149, 150);
-// - còn kết nối mà sendMode read_only: "Page {tên} đang ở chế độ chỉ xem." (CRM không gửi gì ra ngoài).
-// - từ 2 tài khoản cùng tình trạng trở lên: gom MỘT băng "N tài khoản mất kết nối" / "N tài khoản đang ở chế độ chỉ xem"
-//   kèm nút "Xem danh sách" (mở ra đủ tên, lý do từng tài khoản), để 390 px không xếp kín màn (Task 662).
-// Tài khoản quản trị đã ngắt (disconnected) không có băng. Nút sang Kênh kết nối chỉ hiện khi có channel.manage.
-import { useState } from "react";
+// Băng trạng thái tài khoản kênh trên đầu Hộp chat (mockup ux-0312 hop-chat-so-sanh C-a, C-b; HV08; HT15 phía màn hình), từ
+// listChannelAccounts (tải lại theo báo hiệu channel.status). Mỗi thứ nói một lần, một dòng:
+// - status degraded: MỘT băng "Page {tên} mất kết nối. Chưa gửi được gì ra Facebook." kèm nút "Kết nối lại" (chỉ khi có
+//   channel.manage); lý do chi tiết (statusReason) nằm ở title của băng và ở danh sách, điện thoại chỉ còn tên Page + nút;
+// - từ 2 tài khoản mất kết nối: gom MỘT băng "N tài khoản mất kết nối." kèm "Xem danh sách" (mở ra đủ tên, lý do);
+// - chế độ chỉ xem KHÔNG có băng: câu "chỉ xem" chỉ nói một lần, ở ô soạn của hội thoại thuộc Page đó (C-a).
+// Tài khoản quản trị đã ngắt (disconnected) không có băng.
+import { useState, type ReactNode } from "react";
 import type { ChannelAccount } from "../../api";
 import { accountNoun, channelName, degradedReason } from "./inboxRules";
-import { Button } from "../../ui";
+import { Button, Notice } from "../../ui";
 
 export const CHANNELS_PATH = "/settings/channels";
 
@@ -21,94 +21,96 @@ export interface ChannelBannersProps {
 /** Từ ngần này tài khoản cùng tình trạng thì gom một băng. */
 export const GROUP_FROM = 2;
 
-function GroupedBanner({
-  tone,
+const brokenLine = (a: ChannelAccount) => `${degradedReason(a)} Chưa gửi được gì ra ${channelName(a)}.`;
+
+/** Băng MỘT dòng theo Notice (viền, nền theo tông, biểu tượng đầu dòng); nút "Kết nối lại" ở cuối dòng. */
+function Bar({
   title,
-  accounts,
-  line,
+  text,
+  reason,
   action,
+  extra,
+  list,
 }: {
-  tone: "err" | "info";
   title: string;
-  accounts: readonly ChannelAccount[];
-  line: (a: ChannelAccount) => string;
+  /** Câu phụ sau tiêu đề; điện thoại ẩn (chỉ còn tên Page + nút). */
+  text?: string;
+  /** Lý do đầy đủ, hiện khi rê chuột / đọc bằng trình đọc màn hình. */
+  reason?: string;
   action: boolean;
+  extra?: ReactNode;
+  list?: ReactNode;
 }) {
+  return (
+    <div className="chb">
+      <Notice tone="err">
+        <div className="chb-row">
+          <span className="chb-t" title={reason}>
+            <b>{title}</b>
+            {text !== undefined && <span className="chb-more">{` ${text}`}</span>}
+          </span>
+          {(extra !== undefined || action) && (
+            <span className="chb-acts">
+              {extra}
+              {action && (
+                <Button size="sm" to={CHANNELS_PATH}>
+                  Kết nối lại
+                </Button>
+              )}
+            </span>
+          )}
+        </div>
+        {list}
+      </Notice>
+    </div>
+  );
+}
+
+function GroupedBanner({ accounts, action }: { accounts: readonly ChannelAccount[]; action: boolean }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className={`bnr bnr-${tone} bnr-group`} role="status">
-      <b>{title}</b>
-      <span className="grow" />
-      <Button
-        size="sm"
-        variant="text"
-        aria-expanded={open}
-        onClick={() => {
-          setOpen(!open);
-        }}
-      >
-        {open ? "Ẩn danh sách" : "Xem danh sách"}
-      </Button>
-      {action && <Button to={CHANNELS_PATH}>Mở Kênh kết nối</Button>}
-      {open && (
-        <ul className="bnr-list">
-          {accounts.map((a) => (
-            <li key={a.id}>
-              <b>{`${accountNoun(a)} ${a.name}`}</b>
-              {` ${line(a)}`}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <Bar
+      title={`${String(accounts.length)} tài khoản mất kết nối.`}
+      action={action}
+      extra={
+        <Button
+          size="sm"
+          variant="text"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open);
+          }}
+        >
+          {open ? "Ẩn danh sách" : "Xem danh sách"}
+        </Button>
+      }
+      list={
+        open && (
+          <ul className="chb-list">
+            {accounts.map((a) => (
+              <li key={a.id}>
+                <b>{`${accountNoun(a)} ${a.name}`}</b>
+                {` ${brokenLine(a)}`}
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    />
   );
 }
 
 export function ChannelBanners({ accounts, canManage }: ChannelBannersProps) {
   const broken = accounts.filter((a) => a.status === "degraded");
-  const readOnly = accounts.filter((a) => a.status === "active" && a.sendMode === "read_only");
-  if (broken.length === 0 && readOnly.length === 0) return null;
+  if (broken.length === 0) return null;
+  const [first] = broken;
+  if (broken.length >= GROUP_FROM || first === undefined) return <GroupedBanner accounts={broken} action={canManage} />;
   return (
-    <>
-      {broken.length >= GROUP_FROM ? (
-        <GroupedBanner
-          tone="err"
-          title={`${String(broken.length)} tài khoản mất kết nối, cần quản trị kết nối lại.`}
-          accounts={broken}
-          line={(a) => `${degradedReason(a)} CRM chưa gửi được gì ra ${channelName(a)} cho tới khi kết nối lại.`}
-          action={canManage}
-        />
-      ) : (
-        broken.map((a) => (
-          <div key={a.id} className="bnr bnr-err" role="status">
-            <b>{`${accountNoun(a)} ${a.name} mất kết nối, cần quản trị kết nối lại.`}</b>
-            <span className="grow">
-              {`${degradedReason(a)} CRM chưa gửi được gì ra ${channelName(a)} cho tới khi kết nối lại.`}
-            </span>
-            {canManage && <Button to={CHANNELS_PATH}>Mở Kênh kết nối</Button>}
-          </div>
-        ))
-      )}
-      {readOnly.length >= GROUP_FROM ? (
-        <GroupedBanner
-          tone="info"
-          title={`${String(readOnly.length)} tài khoản đang ở chế độ chỉ xem.`}
-          accounts={readOnly}
-          line={(a) =>
-            `CRM nhận tin và comment nhưng chưa gửi gì ra ${channelName(a)}. Quản trị bật gửi ở Kênh kết nối.`
-          }
-          action={false}
-        />
-      ) : (
-        readOnly.map((a) => (
-          <div key={a.id} className="bnr bnr-info" role="status">
-            <span className="grow">
-              <b>{`${accountNoun(a)} ${a.name} đang ở chế độ chỉ xem.`}</b>
-              {` CRM nhận tin và comment nhưng chưa gửi gì ra ${channelName(a)}. Quản trị bật gửi ở Kênh kết nối.`}
-            </span>
-          </div>
-        ))
-      )}
-    </>
+    <Bar
+      title={`${accountNoun(first)} ${first.name} mất kết nối.`}
+      text={`Chưa gửi được gì ra ${channelName(first)}.`}
+      reason={brokenLine(first)}
+      action={canManage}
+    />
   );
 }

@@ -5,7 +5,7 @@
 import { Link } from "react-router";
 import { listCodDiscrepancies, type CodDiscrepancy } from "../../api";
 import { unwrap } from "../../app/errors";
-import { Button, PageHeader } from "../../ui";
+import { Button, PageHeader, Stack } from "../../ui";
 import { discrepanciesKey, usePerms } from "./codData";
 import { carrierLine, discrepancyKind, formatMoney, signedMoney } from "./codRules";
 import { PagedTable, usePaged } from "./Paged";
@@ -22,83 +22,97 @@ export function DiscrepanciesPage() {
   const keys = new Map(paged.rows.map((d, i) => [d, rowKey(d, i)] as const));
   return (
     <div className="cod">
-      <PageHeader title="Lệch đối soát" crumbs={[{ label: "Tiền COD" }, { label: "Lệch đối soát" }]} />
-      <p className="sub">Dòng lệch tiền, phần thiếu còn mở, hãng chuyển tiền rồi báo hoàn.</p>
-      <PagedTable<CodDiscrepancy>
-        paged={paged}
-        caption="Lệch đối soát"
-        rowKey={(d) => keys.get(d) ?? rowKey(d, 0)}
-        emptyTitle="Không có lệch đối soát"
-        emptyText="Dòng bảng kê lệch tiền, trùng, ngoài hệ thống sau khi chốt sẽ vào đây."
-        noun="mục mới nhất"
-        columns={[
-          {
-            key: "order",
-            header: "Đơn · mã vận đơn",
-            cell: (d) => (
-              <span className="who-c">
-                {d.orderId === undefined ? (
-                  <span className="num bold">{d.orderCode ?? d.trackingCode ?? "—"}</span>
-                ) : (
-                  <Link className="cell-a num bold" to={`/don/${d.orderId}`}>
-                    {d.orderCode ?? "Đơn"}
-                  </Link>
-                )}
-                <span className="xs muted num">{carrierLine(d.carrierKey, d.trackingCode)}</span>
-              </span>
-            ),
-          },
-          {
-            key: "kind",
-            header: "Loại",
-            cell: (d) => (
-              <span className="small">
-                {discrepancyKind(d)}
-                {d.kind === "statement_line" && d.statementId !== undefined && d.lineNo !== undefined && (
-                  <>
-                    {" · "}
-                    <Link to={`/cod/statements/${d.statementId}`}>{`bảng kê dòng ${String(d.lineNo)}`}</Link>
-                  </>
-                )}
-              </span>
-            ),
-          },
-          {
-            key: "expected",
-            header: "CRM chờ",
-            align: "right",
-            cell: (d) =>
-              d.expectedAmount === undefined ? (
-                <span className="muted">—</span>
-              ) : (
-                <span className="money">{formatMoney(d.expectedAmount)}</span>
-              ),
-          },
-          {
-            key: "diff",
-            header: "Lệch",
-            align: "right",
-            cell: (d) =>
-              d.diff === undefined ? (
-                <span className="muted">—</span>
-              ) : (
-                <span className={d.diff < 0 ? "money err-text" : "money"}>{signedMoney(d.diff)}</span>
-              ),
-          },
-          {
-            key: "act",
-            header: <span className="sr-only">Thao tác</span>,
-            align: "right",
-            cell: (d) =>
-              canAdjust && d.orderId !== undefined && d.matchStatus !== "external" ? (
-                <Button size="sm" to={`/don/${d.orderId}`}>
-                  Điều chỉnh
-                </Button>
-              ) : null,
-          },
-        ]}
-      />
-      <p className="hint">Không có nút "bỏ qua": lệch chỉ đóng khi có bảng kê bù hoặc điều chỉnh COD có lý do.</p>
+      <Stack gap="lg">
+        <PageHeader
+          title="Lệch đối soát"
+          crumbs={[{ label: "Tiền COD" }, { label: "Lệch đối soát" }]}
+          meta="Dòng lệch tiền, phần thiếu còn mở, hãng chuyển tiền rồi báo hoàn."
+        />
+        <Stack gap="sm">
+          <PagedTable<CodDiscrepancy>
+            paged={paged}
+            caption="Lệch đối soát"
+            rowKey={(d) => keys.get(d) ?? rowKey(d, 0)}
+            emptyTitle="Không có lệch đối soát"
+            emptyText="Dòng bảng kê lệch tiền, trùng, ngoài hệ thống sau khi chốt sẽ vào đây."
+            noun="mục mới nhất"
+            columns={[
+              {
+                key: "order",
+                header: "Đơn · mã vận đơn",
+                phone: "title",
+                cell: (d) => (
+                  <span className="cod-who">
+                    {d.orderId === undefined ? (
+                      <span className="num bold">{d.orderCode ?? d.trackingCode ?? "—"}</span>
+                    ) : (
+                      <Link className="cell-a num bold" to={`/don/${d.orderId}`}>
+                        {d.orderCode ?? "Đơn"}
+                      </Link>
+                    )}
+                    <span className="xs muted num">{carrierLine(d.carrierKey, d.trackingCode)}</span>
+                  </span>
+                ),
+              },
+              {
+                key: "kind",
+                header: "Loại",
+                phone: "meta",
+                cell: (d) => (
+                  <span className="small">
+                    {discrepancyKind(d)}
+                    {d.kind === "statement_line" && d.statementId !== undefined && d.lineNo !== undefined && (
+                      <>
+                        {" · "}
+                        <Link to={`/cod/statements/${d.statementId}`}>{`bảng kê dòng ${String(d.lineNo)}`}</Link>
+                      </>
+                    )}
+                  </span>
+                ),
+              },
+              {
+                key: "expected",
+                header: "CRM chờ",
+                kind: "money",
+                cell: (d) =>
+                  d.expectedAmount === undefined ? (
+                    <span className="muted">—</span>
+                  ) : (
+                    <span className="money">{formatMoney(d.expectedAmount)}</span>
+                  ),
+              },
+              {
+                key: "diff",
+                header: "Lệch",
+                kind: "money",
+                phone: "value",
+                cell: (d) =>
+                  d.diff === undefined ? (
+                    <span className="muted">—</span>
+                  ) : (
+                    // Thẻ điện thoại ghi rõ "Lệch" trước số tiền (cột laptop đã có tiêu đề).
+                    <span>
+                      <span className="cod-ph">Lệch </span>
+                      <span className={d.diff < 0 ? "money err-text" : "money"}>{signedMoney(d.diff)}</span>
+                    </span>
+                  ),
+              },
+              {
+                key: "act",
+                header: <span className="sr-only">Thao tác</span>,
+                align: "right",
+                cell: (d) =>
+                  canAdjust && d.orderId !== undefined && d.matchStatus !== "external" ? (
+                    <Button size="sm" to={`/don/${d.orderId}`}>
+                      Điều chỉnh
+                    </Button>
+                  ) : null,
+              },
+            ]}
+          />
+          <p className="hint">Không có nút "bỏ qua": lệch chỉ đóng khi có bảng kê bù hoặc điều chỉnh COD có lý do.</p>
+        </Stack>
+      </Stack>
     </div>
   );
 }

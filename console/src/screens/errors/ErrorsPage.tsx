@@ -8,7 +8,7 @@ import { getPlatformHealth, type ErrorSummary } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
-import { Button, DataTable, toast, type DataColumn } from "../../ui";
+import { Button, DataTable, EmptyState, Notice, PageHeader, Stack, toast, type DataColumn } from "../../ui";
 import { clockTime, copyText, countText, errorCopyText, shortId } from "./errorsRules";
 import "./errors.css";
 
@@ -29,52 +29,42 @@ export function ErrorsPage() {
   const rows = forbidden ? [] : (health.data?.errors ?? []);
 
   return (
-    <>
-      <div className="page-h">
-        <div>
-          <h1>Sự kiện lỗi</h1>
-          <p className="sub">
-            10 loại lỗi xảy ra nhiều nhất trong 24 giờ qua. Lỗi cùng chỗ gộp làm một dòng. Nội dung đã che số điện
-            thoại, email.
-          </p>
-        </div>
-        {!forbidden && (
-          <Button
-            variant="text"
-            onClick={() => {
-              void health.refetch();
-            }}
-          >
-            Tải lại
-          </Button>
-        )}
-      </div>
+    <Stack gap="lg">
+      <PageHeader
+        title="Sự kiện lỗi"
+        crumbs={[{ label: "Cài đặt", to: "/settings" }, { label: "Sự kiện lỗi" }]}
+        meta="10 loại lỗi nhiều nhất 24 giờ qua; lỗi cùng chỗ gộp một dòng. Nội dung đã che SĐT, email."
+        actions={
+          forbidden ? undefined : (
+            <Button
+              onClick={() => {
+                void health.refetch();
+              }}
+            >
+              Tải lại
+            </Button>
+          )
+        }
+      />
 
       {health.isPending && <p className="muted">Đang tải…</p>}
 
       {forbidden && (
-        <div className="empty">
-          <h2>{TEXT_NO_ACCESS}</h2>
-          <p className="muted">Tài khoản của bạn không được xem Sự kiện lỗi. Cần thì nhờ Chủ shop cấp quyền.</p>
-        </div>
+        <EmptyState
+          title={TEXT_NO_ACCESS}
+          text="Tài khoản của bạn không được xem Sự kiện lỗi. Cần thì nhờ Chủ shop cấp quyền."
+        />
       )}
-      {health.isError && !forbidden && (
-        <div className="box box-err" role="alert" style={{ marginBottom: 16 }}>
-          {errorMessage(health.error)}
-        </div>
-      )}
+      {health.isError && !forbidden && <Notice tone="err">{errorMessage(health.error)}</Notice>}
 
       {health.isSuccess && rows.length === 0 && (
-        <div className="empty">
-          <h2>{TEXT_EMPTY}</h2>
-          <p className="muted">Lần kiểm {clockTime(health.dataUpdatedAt)}.</p>
-        </div>
+        <EmptyState title={TEXT_EMPTY} text={`Lần kiểm ${clockTime(health.dataUpdatedAt)}.`} />
       )}
 
       {rows.length > 0 && (
         <DataTable caption="Sự kiện lỗi" columns={COLUMNS} rows={rows} rowKey={(e) => e.fingerprint} />
       )}
-    </>
+    </Stack>
   );
 }
 
@@ -117,6 +107,8 @@ const COLUMNS: readonly DataColumn<ErrorSummary>[] = [
   {
     key: "error",
     header: "Lỗi",
+    phone: "title",
+    grow: true,
     cell: (e) => (
       <>
         <b className="wrap-any">{e.name}</b>
@@ -125,8 +117,25 @@ const COLUMNS: readonly DataColumn<ErrorSummary>[] = [
       </>
     ),
   },
-  { key: "role", header: "Tiến trình", cell: (e) => e.role },
-  { key: "count", header: "Số lần", align: "right", cell: (e) => <b className="num">{countText(e.count)}</b> },
-  { key: "first", header: "Lần đầu", cell: (e) => <span className="num nowrap">{shortTime(e.firstSeenAt)}</span> },
-  { key: "last", header: "Lần cuối", cell: (e) => <span className="num nowrap">{shortTime(e.lastSeenAt)}</span> },
+  { key: "role", header: "Tiến trình", phone: "meta", cell: (e) => e.role },
+  {
+    key: "count",
+    header: "Số lần",
+    kind: "number",
+    // Điện thoại: dòng "Số lần · N" (có nhãn), không số trơn bên phải.
+    cell: (e) => <b className="num">{countText(e.count)}</b>,
+  },
+  {
+    key: "first",
+    header: "Lần đầu",
+    kind: "date",
+    phone: "hide",
+    cell: (e) => <span className="num nowrap">{shortTime(e.firstSeenAt)}</span>,
+  },
+  {
+    key: "last",
+    header: "Lần cuối",
+    kind: "date",
+    cell: (e) => <span className="num nowrap">{shortTime(e.lastSeenAt)}</span>,
+  },
 ];

@@ -265,10 +265,10 @@ describe("DataTable: trạng thái", () => {
 });
 
 describe("DataTable: tải thêm", () => {
-  it("hiện 'Đang xem 3 / 9 mẫu' và nút 'Tải thêm 6' theo bước; bấm gọi onMore", () => {
+  it("hiện '3 trên 9 mẫu' và nút 'Tải thêm 6' theo bước; bấm gọi onMore", () => {
     const more = vi.fn();
     render(<Harness more={{ shown: 3, total: 9, hasMore: true, step: 50, noun: "mẫu", onMore: more }} />);
-    expect(screen.getByText("Đang xem 3 / 9 mẫu")).toBeTruthy();
+    expect(screen.getByText("3 trên 9 mẫu")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Tải thêm 6" }));
     expect(more).toHaveBeenCalled();
   });
@@ -526,5 +526,58 @@ describe("DataTable: nhấn lâu để chọn nhiều trên điện thoại (D5,
     fireEvent.pointerUp(row, { pointerType: "touch" });
     fireEvent.click(row);
     expect(open).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("thẻ trên điện thoại (ux-0312)", () => {
+  it("mặc định: cột chữ đầu là tiêu đề thẻ, cột khác là dòng nhãn · giá trị; bảng có lớp ui-dt-cards", () => {
+    render(<DataTable<Row> caption="Mẫu" columns={COLS} rows={ROWS} rowKey={(r) => r.id} />);
+    const table = screen.getByRole("table", { name: "Mẫu" });
+    expect(table.className).toContain("ui-dt-cards");
+    const cells = within(table).getAllByRole("row")[1]?.querySelectorAll("td") ?? [];
+    expect([...cells].map((c) => c.dataset.ph)).toEqual(["title", "row"]);
+    expect(cells[1]?.dataset.label).toBe("Giá bán");
+  });
+  it("cột khai `phone` theo khai; không cột nào khác thành tiêu đề", () => {
+    const cols: DataColumn<Row>[] = [
+      { key: "price", header: "Giá bán", cell: (r) => String(r.price), kind: "money", phone: "value" },
+      { key: "name", header: "Mẫu", cell: (r) => r.name, phone: "meta" },
+      { key: "id", header: "Mã", cell: (r) => r.id, phone: "title" },
+    ];
+    render(<DataTable<Row> caption="Mẫu" columns={cols} rows={ROWS} rowKey={(r) => r.id} />);
+    const cells = within(screen.getByRole("table")).getAllByRole("row")[1]?.querySelectorAll("td") ?? [];
+    expect([...cells].map((c) => c.dataset.ph)).toEqual(["value", "meta", "title"]);
+  });
+  it("dòng tổng (footer) có vai trò thẻ: cột tiêu đề là tiêu đề, cột có tổng là dòng nhãn · giá trị, cột trống ẩn", () => {
+    const cols: DataColumn<Row>[] = [
+      { key: "name", header: "Mẫu", cell: (r) => r.name, footer: "Tổng" },
+      { key: "id", header: "Mã", cell: (r) => r.id },
+      { key: "price", header: "Giá bán", cell: (r) => String(r.price), kind: "money", footer: "300" },
+    ];
+    render(<DataTable<Row> caption="Mẫu" columns={cols} rows={ROWS} rowKey={(r) => r.id} />);
+    const foot = screen.getByRole("table").querySelector("tfoot tr");
+    const cells = [...(foot?.querySelectorAll("td") ?? [])];
+    expect(cells.map((c) => c.dataset.ph)).toEqual(["title", "hide", "row"]);
+    expect(cells.map((c) => c.dataset.label)).toEqual([undefined, "Mã", "Giá bán"]);
+    expect(cells[2]?.textContent).toBe("300");
+  });
+  it("bảng ảo giữ dạng bảng (dòng cao cố định), không thành thẻ", () => {
+    render(
+      <DataTable<Row> caption="Mẫu" columns={COLS} rows={ROWS} rowKey={(r) => r.id} virtual={{ rowHeight: 48 }} />,
+    );
+    expect(screen.getByRole("table").className).not.toContain("ui-dt-cards");
+  });
+});
+
+describe("cột grow (lượt 2 design-critic)", () => {
+  it("cột khai grow có lớp ui-dt-grow ở tiêu đề và ô", () => {
+    const cols: DataColumn<Row>[] = [
+      { key: "name", header: "Mẫu", cell: (r) => r.name, grow: true, truncate: true },
+      { key: "price", header: "Giá bán", cell: (r) => String(r.price), kind: "money" },
+    ];
+    render(<DataTable<Row> caption="Mẫu" columns={cols} rows={ROWS} rowKey={(r) => r.id} />);
+    expect(screen.getByRole("columnheader", { name: "Mẫu" }).className).toContain("ui-dt-grow");
+    const cell = within(screen.getByRole("table")).getAllByRole("row")[1]?.querySelector("td");
+    expect(cell?.className).toContain("ui-dt-grow");
   });
 });

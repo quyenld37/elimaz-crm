@@ -51,6 +51,8 @@ export interface StatTileProps {
   sub?: ReactNode;
   /** Ô cần xử lý: viền và nhãn đỏ (vd "Thiếu so với phần giữ"). */
   alert?: boolean;
+  /** Ô cần chú ý (vàng, ux-0312): việc nên xem nhưng chưa gấp, vd "Thiếu so với phần giữ". */
+  attention?: boolean;
   /** Bấm ô là lọc (Task 597): ô thành nút, `pressed` là đang lọc theo ô này. */
   onClick?: () => void;
   pressed?: boolean;
@@ -67,13 +69,14 @@ export function StatTile({
   value,
   sub,
   alert = false,
+  attention = false,
   onClick,
   pressed = false,
   delta,
   to,
   current = false,
 }: StatTileProps) {
-  const cls = `ui-stat${alert ? " ui-stat-alert" : ""}${pressed || current ? " ui-stat-on" : ""}`;
+  const cls = `ui-stat${alert ? " ui-stat-alert" : attention ? " ui-stat-attention" : ""}${pressed || current ? " ui-stat-on" : ""}`;
   const body = (
     <>
       <span className="ui-stat-l">{label}</span>

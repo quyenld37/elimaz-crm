@@ -60,8 +60,8 @@ export function composerPolicy(d: ConversationDetail, canReply: boolean, nowMs: 
   if (d.page.sendMode === "read_only" || p.reason === "read_only")
     return {
       locked: true,
-      title: `${d.page.name} đang ở chế độ chỉ xem:`,
-      more: "CRM nhận tin nhưng không gửi gì ra Facebook (chạy thử). Trả lời khách bằng công cụ đang dùng. Quản trị bật gửi ở Kênh kết nối.",
+      title: "Chỉ xem:",
+      more: "trả lời khách bằng công cụ đang dùng.",
       box: "box-info",
     };
   if (!p.allowed) {

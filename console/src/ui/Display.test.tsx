@@ -236,3 +236,18 @@ describe("RateBar (Task 646: thanh nhận/hoàn ở hồ sơ, danh sách khách)
     expect(container.querySelector<HTMLElement>(".ui-rate-ok")?.style.width).toBe("0%");
   });
 });
+
+describe("StatTile tông (ux-0312)", () => {
+  it("attention là ô vàng; alert (gấp) thắng attention", () => {
+    render(
+      <>
+        <StatTile label="Thiếu so với phần giữ" value="7" attention />
+        <StatTile label="Lỗi" value="2" alert attention />
+      </>,
+    );
+    expect(screen.getByText("Thiếu so với phần giữ").parentElement?.className).toContain("ui-stat-attention");
+    const bad = screen.getByText("Lỗi").parentElement?.className ?? "";
+    expect(bad).toContain("ui-stat-alert");
+    expect(bad).not.toContain("ui-stat-attention");
+  });
+});

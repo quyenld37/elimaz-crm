@@ -13,7 +13,7 @@ import {
 } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, Dialog, Notice } from "../../ui";
+import { ActionMenu, Button, DateInput, Dialog, Notice } from "../../ui";
 import { headers, reloadRequests } from "./requestData";
 import {
   MSG_MAX,
@@ -228,13 +228,12 @@ function ShipBackFields(o: { v: ShipBackInput; onChange: (p: Partial<ShipBackInp
           />
         </Field>
         <Field label="Gửi trước ngày (giờ Việt Nam) *" error={shown("deadline")}>
-          <input
+          <DateInput
             className="input num"
-            type="date"
             min={o.today}
             value={o.v.deadline}
-            onChange={(e) => {
-              o.onChange({ deadline: e.target.value });
+            onChange={(deadline) => {
+              o.onChange({ deadline });
             }}
           />
         </Field>
@@ -291,6 +290,9 @@ export function StatusPanel(o: { r: OrderRequest; busy: boolean; onPending: (p: 
   );
   const options = nextStatuses(r.kind, r.status);
   const locked = write.pending || o.busy;
+  // Một nút chính (trạng thái kế tiếp đầu tiên, không phải Từ chối); các trạng thái còn lại vào menu "…" (ux-0312 điểm 8).
+  const primary = options.find((s) => s !== "rejected") ?? options[0];
+  const rest = options.filter((s) => s !== primary);
   // Sau khi tải lại (409, báo hiệu), trạng thái của hộp đang mở có thể không còn hợp lệ: đóng hộp.
   const dialogStatus = open !== null && options.includes(open) ? open : null;
 
@@ -325,7 +327,7 @@ export function StatusPanel(o: { r: OrderRequest; busy: boolean; onPending: (p: 
   };
 
   return (
-    <section className="card">
+    <section className="card rq-act">
       <h2>Xử lý yêu cầu</h2>
       {conflict && (
         <Notice
@@ -343,20 +345,32 @@ export function StatusPanel(o: { r: OrderRequest; busy: boolean; onPending: (p: 
       )}
       <p className="small muted">Chuyển sang:</p>
       <div className="row" role="group" aria-label="Chuyển sang trạng thái">
-        {options.map((s) => (
+        {primary !== undefined && (
           <Button
-            key={s}
-            variant={s === "rejected" ? "danger" : "secondary"}
+            variant="primary"
             disabled={locked}
             onClick={() => {
-              pick(s);
+              pick(primary);
             }}
           >
-            {BUTTON_TEXT[s] ?? STATUS_TEXT[s]}
+            {BUTTON_TEXT[primary] ?? STATUS_TEXT[primary]}
           </Button>
-        ))}
+        )}
+        {rest.length > 0 && (
+          <ActionMenu
+            label="Trạng thái khác"
+            disabled={locked}
+            items={rest.map((s) => ({
+              label: BUTTON_TEXT[s] ?? STATUS_TEXT[s],
+              danger: s === "rejected",
+              onSelect: () => {
+                pick(s);
+              },
+            }))}
+          />
+        )}
       </div>
-      <p className="xs muted">Hoàn tất và Từ chối không mở lại được. Thay đổi được ghi vào nhật ký thao tác.</p>
+      <p className="xs muted">Hoàn tất, Từ chối không mở lại được.</p>
       {dialogStatus === null && write.message !== null && <Notice tone="err">{write.message}</Notice>}
       {dialogStatus !== null && (
         <StatusDialog

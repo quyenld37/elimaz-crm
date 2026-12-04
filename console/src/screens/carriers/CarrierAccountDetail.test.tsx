@@ -130,7 +130,7 @@ describe("sửa tài khoản (trạng thái C)", () => {
     const card = screen.getByRole("region", { name: "Kiểm tra kết nối" });
     expect(card.textContent).toContain("09:12 · 21/11 · Đạt");
     fireEvent.click(within(card).getByRole("button", { name: "Kiểm tra kết nối" }));
-    await within(card).findByText("Đang kiểm tra…");
+    await within(card).findByText("Đang kiểm tra");
     expect(fake.writes.map((w) => [w.method, w.path])).toEqual([
       ["POST", `/api/v1/carrier-accounts/${accId(1)}/check`],
     ]);
@@ -147,7 +147,7 @@ describe("sửa tài khoản (trạng thái C)", () => {
       });
     });
     await within(card).findByText("10:30 · 21/11 · Hãng từ chối khóa");
-    expect(within(card).queryByText("Đang kiểm tra…")).toBeNull();
+    expect(within(card).queryByText("Đang kiểm tra")).toBeNull();
     expect(screen.getAllByText("Cần cấp quyền lại").length).toBeGreaterThan(0);
   });
 
@@ -187,7 +187,7 @@ describe("sửa tài khoản (trạng thái C)", () => {
 describe("cần cấp quyền lại, đã thu hồi (trạng thái D, VC15)", () => {
   it("auth_failed: hộp đỏ 'không tự chuyển sang tài khoản khác'", async () => {
     await open(3);
-    const box = screen.getByText(/Cần cấp quyền lại\./).closest(".box");
+    const box = screen.getByText(/Cần cấp quyền lại\./).closest(".ui-notice");
     expect(box?.textContent).toContain("CRM không tự chuyển sang tài khoản khác");
   });
 
@@ -212,7 +212,7 @@ describe("chỉ quyền xem (trạng thái E)", () => {
     expect(screen.queryByRole("button", { name: "Kiểm tra kết nối" })).toBeNull();
     expect(screen.queryByLabelText("URL webhook")).toBeNull();
     expect(screen.queryByLabelText("Tên tài khoản *")).toBeNull();
-    expect(screen.getByText(/Bạn chỉ có quyền xem kết nối vận chuyển/)).toBeTruthy();
+    expect(screen.getByText(/Bạn chỉ xem được\. Sửa, thay khóa/)).toBeTruthy();
     expect(screen.getByText("Kho chính · Mặc định")).toBeTruthy();
   });
 });

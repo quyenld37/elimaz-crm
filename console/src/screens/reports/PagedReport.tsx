@@ -2,6 +2,7 @@
 // của trang sau, chú thích công thức. Dùng chung cho Tồn và Xuất nhập tồn.
 import type { ReactNode } from "react";
 import { Button, DataTable, type DataColumn } from "../../ui";
+import { usePhone } from "../inventory/m7Parts";
 import { CalcNote } from "./CalcNote";
 import { count } from "./format";
 import type { MorePages } from "./useMorePages";
@@ -21,6 +22,9 @@ export interface PagedReportProps<T> {
 }
 
 export function PagedReport<T>({ meta, label, more, columns, rowKey, empty, footnote }: PagedReportProps<T>) {
+  // Điện thoại: bảng thành thẻ (DESIGN.md), nên không cuộn ảo (bảng ảo giữ dạng bảng cuộn ngang); thêm dòng bằng nút
+  // "Tải thêm" như trên laptop.
+  const phone = usePhone();
   return (
     <>
       <div className="meta">
@@ -35,10 +39,14 @@ export function PagedReport<T>({ meta, label, more, columns, rowKey, empty, foot
           rows={more.rows}
           columns={columns}
           rowKey={rowKey}
-          virtual={{
-            rowHeight: ROW_HEIGHT,
-            ...(more.hasMore && !more.loading && more.error === null ? { onNearEnd: more.loadMore } : {}),
-          }}
+          {...(phone
+            ? {}
+            : {
+                virtual: {
+                  rowHeight: ROW_HEIGHT,
+                  ...(more.hasMore && !more.loading && more.error === null ? { onNearEnd: more.loadMore } : {}),
+                },
+              })}
         />
       )}
       {more.error !== null && <p className="field-err">{more.error}</p>}

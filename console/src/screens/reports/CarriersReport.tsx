@@ -32,10 +32,17 @@ export function ordersOfCarrier(period: Period, carrierKey: string): string {
 
 function CarrierTable({ d, period }: { d: SalesCarriersReport; period: Period }) {
   const t = d.totals;
-  const num = (key: string, header: string, pick: (r: SalesCarrierRow) => number): DataColumn<SalesCarrierRow> => ({
+  // Điện thoại: thẻ chỉ giữ vận đơn tạo, giao thất bại chờ xử lý, tỷ lệ thành công, tổng COD; cột khác xem trên laptop.
+  const num = (
+    key: string,
+    header: string,
+    pick: (r: SalesCarrierRow) => number,
+    phone?: "hide",
+  ): DataColumn<SalesCarrierRow> => ({
     key,
     header,
     align: "right",
+    ...(phone === undefined ? {} : { phone }),
     footer: count(pick(t)),
     cell: (r) => count(pick(r)),
   });
@@ -43,10 +50,12 @@ function CarrierTable({ d, period }: { d: SalesCarriersReport; period: Period })
     key: string,
     header: string,
     pick: (r: SalesCarrierRow) => number | null,
+    phone?: "hide",
   ): DataColumn<SalesCarrierRow> => ({
     key,
     header,
     align: "right",
+    ...(phone === undefined ? {} : { phone }),
     footer: <MoneyCell v={pick(t)} />,
     cell: (r) => <MoneyCell v={pick(r)} />,
   });
@@ -54,6 +63,7 @@ function CarrierTable({ d, period }: { d: SalesCarriersReport; period: Period })
     {
       key: "carrier",
       header: "Hãng / tài khoản",
+      phone: "title",
       footer: "Tổng",
       cell: (r) => (
         <>
@@ -72,12 +82,12 @@ function CarrierTable({ d, period }: { d: SalesCarriersReport; period: Period })
       ),
     },
     num("created", "Vận đơn tạo", (r) => r.created),
-    num("cancelled", "Đã hủy", (r) => r.cancelled),
-    num("inProgress", "Đang đi", (r) => r.inProgress),
-    num("returning", "Đang hoàn", (r) => r.returning),
+    num("cancelled", "Đã hủy", (r) => r.cancelled, "hide"),
+    num("inProgress", "Đang đi", (r) => r.inProgress, "hide"),
+    num("returning", "Đang hoàn", (r) => r.returning, "hide"),
     num("failed", "Giao thất bại chờ xử lý", (r) => r.deliveryFailed),
-    num("delivered", "Thành công", (r) => r.delivered),
-    num("returned", "Hoàn", (r) => r.returned),
+    num("delivered", "Thành công", (r) => r.delivered, "hide"),
+    num("returned", "Hoàn", (r) => r.returned, "hide"),
     {
       key: "rate",
       header: "Tỷ lệ thành công",
@@ -85,8 +95,8 @@ function CarrierTable({ d, period }: { d: SalesCarriersReport; period: Period })
       footer: rate(t.successRateBp),
       cell: (r) => rate(r.successRateBp),
     },
-    money("fee", "Tổng phí", (r) => r.feeTotal),
-    money("feeAvg", "Phí TB", (r) => r.feeAvg),
+    money("fee", "Tổng phí", (r) => r.feeTotal, "hide"),
+    money("feeAvg", "Phí TB", (r) => r.feeAvg, "hide"),
     money("cod", "Tổng COD", (r) => r.codTotal),
   ];
   return (

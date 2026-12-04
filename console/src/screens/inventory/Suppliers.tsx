@@ -28,6 +28,7 @@ import {
   Notice,
   PageHeader,
   SearchField,
+  Stack,
   Tabs,
   TextField,
   confirm,
@@ -139,10 +140,11 @@ export function Suppliers() {
   const err = setStatus.error !== null ? setStatus : null;
 
   const columns: DataColumn<Supplier>[] = [
-    { key: "name", header: "Tên", truncate: true, cell: (s) => <b>{s.name}</b> },
+    { key: "name", header: "Tên", truncate: true, phone: "title", cell: (s) => <b>{s.name}</b> },
     {
       key: "phone",
       header: "Điện thoại",
+      phone: "meta",
       cell: (s) =>
         s.phone === "" ? <span className="muted">—</span> : <span className="num">{formatPhone(s.phone)}</span>,
     },
@@ -150,6 +152,7 @@ export function Suppliers() {
       key: "note",
       header: "Ghi chú",
       truncate: true,
+      phone: "meta",
       cell: (s) => (s.note === "" ? <span className="muted">—</span> : s.note),
     },
   ];
@@ -167,107 +170,117 @@ export function Suppliers() {
   ];
   return (
     <>
-      <PageHeader
-        title="Nhà cung cấp"
-        actions={
-          canManage && tab !== "deleted" ? (
-            <Button
-              variant="primary"
-              onClick={() => {
-                setEditing({ mode: "new" });
-              }}
-            >
-              {TEXT_ADD}
-            </Button>
-          ) : undefined
-        }
-      />
-      <Tabs
-        label="Nhóm nhà cung cấp"
-        value={tab}
-        onChange={(k) => {
-          setTab(k === "deleted" ? "deleted" : k === "archived" ? "archived" : "active");
-        }}
-        tabs={[
-          { key: "active", label: "Đang dùng", count: activeRows?.length },
-          { key: "archived", label: "Đã lưu trữ", count: archivedRows?.length },
-          { key: "deleted", label: "Đã xóa", count: deleted.data?.length },
-        ]}
-      />
-
-      {tab !== "deleted" && (
-        <>
-          <div className="sup-bar">
-            <SearchField
-              label="Tìm nhà cung cấp"
-              // API chỉ tìm theo tên (bỏ dấu), không tìm theo số điện thoại.
-              placeholder="Tìm theo tên"
-              onSearch={(q) => {
-                setTerm(q.trim());
-              }}
-            />
-          </div>
-          {err !== null && (
-            <Refusal
-              error={err.error}
-              message={err.message}
-              onReload={() => {
-                err.reset();
-                void refresh();
-              }}
-            />
-          )}
-          <DataTable
-            caption={tab === "archived" ? "Nhà cung cấp đã lưu trữ" : "Nhà cung cấp"}
-            columns={columns}
-            rows={rows}
-            rowKey={(s) => s.id}
-            rowActions={canManage ? actions : undefined}
-            actionsLabel={(s) => `Thao tác với ${s.name}`}
-            loading={list.isPending}
-            refreshing={(list.isFetching && rows !== undefined) || busy}
-            error={list.isError ? list.error : undefined}
-            onRetry={() => void list.refetch()}
-            empty={
-              searching
-                ? { title: TEXT_NO_MATCH }
-                : tab === "archived"
-                  ? {
-                      title: "Chưa có nhà cung cấp nào lưu trữ",
-                      text: "Nhà cung cấp lưu trữ không hiện trong ô chọn của phiếu nhập mới; dùng lại được bất cứ lúc nào.",
-                    }
-                  : {
-                      title: TEXT_EMPTY,
-                      text: 'Thêm ở đây, hoặc gõ tên ngay trong ô "Nhà cung cấp" khi soạn phiếu nhập.',
-                      action: canManage
-                        ? {
-                            label: TEXT_ADD,
-                            onClick: () => {
-                              setEditing({ mode: "new" });
-                            },
-                          }
-                        : undefined,
-                    }
-            }
-          />
-          {rows !== undefined && rows.length > 0 && (
-            <p className="small muted">{`${String(rows.length)} nhà cung cấp`}</p>
-          )}
-        </>
-      )}
-
-      {tab === "deleted" && (
-        <DeletedItemsTable
-          caption="Nhà cung cấp đã xóa"
-          nameColumn={{ key: "name", header: "Tên", cell: (d) => <b>{d.name}</b> }}
-          query={deleted}
-          busy={busy}
-          emptyTitle={TEXT_DELETED_EMPTY}
-          emptyText="Nhà cung cấp xóa trong 30 ngày gần nhất hiện ở đây."
-          label={(d) => `Thao tác với ${d.name}`}
-          onRestore={canManage ? (d) => void soft.undo(d) : undefined}
+      <Stack gap="lg">
+        <PageHeader
+          title="Nhà cung cấp"
+          actions={
+            canManage && tab !== "deleted" ? (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setEditing({ mode: "new" });
+                }}
+              >
+                {TEXT_ADD}
+              </Button>
+            ) : undefined
+          }
         />
-      )}
+        <Stack gap="md">
+          <Tabs
+            label="Nhóm nhà cung cấp"
+            value={tab}
+            onChange={(k) => {
+              setTab(k === "deleted" ? "deleted" : k === "archived" ? "archived" : "active");
+            }}
+            tabs={[
+              { key: "active", label: "Đang dùng", count: activeRows?.length },
+              { key: "archived", label: "Đã lưu trữ", count: archivedRows?.length },
+              { key: "deleted", label: "Đã xóa", count: deleted.data?.length },
+            ]}
+          />
+
+          {tab !== "deleted" && (
+            <>
+              <div className="sup-bar">
+                <SearchField
+                  label="Tìm nhà cung cấp"
+                  // API chỉ tìm theo tên (bỏ dấu), không tìm theo số điện thoại.
+                  placeholder="Tìm theo tên"
+                  onSearch={(q) => {
+                    setTerm(q.trim());
+                  }}
+                />
+              </div>
+              {err !== null && (
+                <Refusal
+                  error={err.error}
+                  message={err.message}
+                  onReload={() => {
+                    err.reset();
+                    void refresh();
+                  }}
+                />
+              )}
+              <Stack gap="sm">
+                <div className="sup-tbl">
+                  <DataTable
+                    caption={tab === "archived" ? "Nhà cung cấp đã lưu trữ" : "Nhà cung cấp"}
+                    columns={columns}
+                    rows={rows}
+                    rowKey={(s) => s.id}
+                    rowActions={canManage ? actions : undefined}
+                    actionsLabel={(s) => `Thao tác với ${s.name}`}
+                    loading={list.isPending}
+                    refreshing={(list.isFetching && rows !== undefined) || busy}
+                    error={list.isError ? list.error : undefined}
+                    onRetry={() => void list.refetch()}
+                    more={
+                      rows === undefined || rows.length === 0
+                        ? undefined
+                        : { shown: rows.length, hasMore: false, noun: "nhà cung cấp", onMore: () => undefined }
+                    }
+                    empty={
+                      searching
+                        ? { title: TEXT_NO_MATCH }
+                        : tab === "archived"
+                          ? {
+                              title: "Chưa có nhà cung cấp nào lưu trữ",
+                              text: "Nhà cung cấp lưu trữ không hiện trong ô chọn của phiếu nhập mới; dùng lại được bất cứ lúc nào.",
+                            }
+                          : {
+                              title: TEXT_EMPTY,
+                              text: 'Thêm ở đây, hoặc gõ tên ngay trong ô "Nhà cung cấp" khi soạn phiếu nhập.',
+                              action: canManage
+                                ? {
+                                    label: TEXT_ADD,
+                                    onClick: () => {
+                                      setEditing({ mode: "new" });
+                                    },
+                                  }
+                                : undefined,
+                            }
+                    }
+                  />
+                </div>
+              </Stack>
+            </>
+          )}
+
+          {tab === "deleted" && (
+            <DeletedItemsTable
+              caption="Nhà cung cấp đã xóa"
+              nameColumn={{ key: "name", header: "Tên", cell: (d) => <b>{d.name}</b> }}
+              query={deleted}
+              busy={busy}
+              emptyTitle={TEXT_DELETED_EMPTY}
+              emptyText="Nhà cung cấp xóa trong 30 ngày gần nhất hiện ở đây."
+              label={(d) => `Thao tác với ${d.name}`}
+              onRestore={canManage ? (d) => void soft.undo(d) : undefined}
+            />
+          )}
+        </Stack>
+      </Stack>
 
       {editing !== null && (
         <SupplierDialog

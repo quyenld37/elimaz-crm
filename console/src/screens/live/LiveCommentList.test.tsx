@@ -84,7 +84,7 @@ describe("LiveCommentList", () => {
     expect(screen.queryByRole("button", { name: /comment mới$/ })).toBeNull();
   });
 
-  it("dòng có nhãn Có SĐT, Đã ẩn trên Page, Đã lên đơn · người, Khách đã có đơn nháp, Đã nhắn riêng; nội dung là chữ thuần", async () => {
+  it("dòng có nhãn Có SĐT, Đã ẩn trên Page, Đã lên đơn + người chốt, Khách đã có đơn nháp, Đã nhắn riêng; nội dung là chữ thuần", async () => {
     installLiveFake({
       comments: [
         comment(1, {
@@ -97,7 +97,8 @@ describe("LiveCommentList", () => {
       ],
     });
     renderLive(`/live/${S_LIVE}`);
-    await screen.findByText("Đã lên đơn DH0001240 · Trần Minh An");
+    await screen.findByText("Đã lên đơn DH0001240");
+    expect(screen.getByText("bởi Trần Minh An")).toBeTruthy();
     expect(screen.getByText("Có SĐT")).toBeTruthy();
     expect(screen.getByText("Đã ẩn trên Page")).toBeTruthy();
     expect(screen.getByText("Khách đã có đơn nháp")).toBeTruthy();

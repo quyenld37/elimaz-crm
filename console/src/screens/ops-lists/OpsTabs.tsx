@@ -2,16 +2,20 @@
 // dòng tóm tắt dưới tiêu đề) và phần bảng theo trang dùng chung.
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { PageHeader, type DataTableProps } from "../../ui";
+import { PageHeader, Stack, type DataTableProps } from "../../ui";
 import { errorMessage } from "../../app/errors";
 
-/** Khung chung của trang (G1): đường dẫn, tiêu đề, một dòng tóm tắt. Chuyển giữa các danh sách bằng menu con Giao hàng. */
+/**
+ * Khung chung của trang (G1): đường dẫn, tiêu đề, một dòng tóm tắt (meta của PageHeader, cách tiêu đề 8px). Chuyển giữa
+ * các danh sách bằng menu con Giao hàng. Đầu trang → nội dung cách 24px; thanh lọc, báo, bảng cách nhau 16px.
+ */
 export function OpsFrame(props: { title: string; meta: string; children: ReactNode }) {
   return (
     <div className="ops">
-      <PageHeader title={props.title} crumbs={[{ label: "Vận chuyển" }, { label: props.title }]} />
-      <p className="small muted ops-meta">{props.meta}</p>
-      {props.children}
+      <Stack gap="lg">
+        <PageHeader title={props.title} crumbs={[{ label: "Giao hàng" }, { label: props.title }]} meta={props.meta} />
+        <Stack gap="md">{props.children}</Stack>
+      </Stack>
     </div>
   );
 }

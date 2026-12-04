@@ -30,7 +30,13 @@ function StatusLine({
   names: LookListProps["names"];
 }) {
   const problem = lookProblem(look);
-  if (problem !== null) return <span className="why-hide">Chưa đủ để hiện: {problem}</span>;
+  // Lý do chi tiết nói một lần ở khung Xem trước; ở mục chỉ có chip nhỏ một dòng (rê chuột thấy lý do).
+  if (problem !== null)
+    return (
+      <span className="why-hide wlk-chip" title={problem}>
+        Chưa đủ để hiện
+      </span>
+    );
   if (status === undefined) return <span className="small muted">Đang tính trạng thái…</span>;
   const line = hiddenLine(status, status.productId === undefined ? undefined : names.get(status.productId));
   return line.warn ? <span className="why-hide">{line.text}</span> : <span className="small muted">{line.text}</span>;
@@ -42,12 +48,12 @@ export function LookList(p: LookListProps) {
   const searching = p.query.trim() !== "";
   const homeFull = home >= MAX_HOME && p.looks.some((l) => !l.onHome);
   return (
-    <section className="card stack bl" aria-label="Bộ phối">
+    <section className="card wlk-card bl" aria-label="Bộ phối">
       <div className="toolbar">
         <input
           className="input is-search"
           type="search"
-          placeholder="Tìm bộ phối theo tên dịp hoặc sản phẩm"
+          placeholder="Tìm bộ phối"
           aria-label="Tìm bộ phối"
           value={p.query}
           onChange={(e) => {

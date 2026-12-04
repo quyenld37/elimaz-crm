@@ -4,6 +4,7 @@
    don.css (chỉ nạp ở màn Đơn) mà màn này cần. */
 .carriers .ten {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   min-width: 0;
 }
@@ -14,7 +15,7 @@
 /* Ô sao chép (URL webhook) */
 .carriers .copy {
   display: flex;
-  gap: 8px;
+  gap: var(--space-sm);
   align-items: stretch;
 }
 .carriers .copy .input {
@@ -29,7 +30,7 @@
 .carriers-dlg .unit {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-sm);
 }
 .carriers .unit .input,
 .carriers-dlg .unit .input {
@@ -52,7 +53,7 @@
 /* Nút kèm lý do (như don.css .acts) */
 .carriers .acts {
   display: flex;
-  gap: 8px;
+  gap: var(--space-sm);
   flex-wrap: wrap;
   align-items: flex-start;
 }
@@ -66,7 +67,7 @@
   font-size: 12px;
 }
 .carriers .caps {
-  margin: 8px 0 0;
+  margin: 0;
   padding-left: 20px;
 }
 
@@ -76,7 +77,7 @@
   gap: 0;
 }
 .carriers-dlg .radios .check {
-  padding: 4px 0;
+  padding: var(--space-xs) 0;
 }
 
 /* Ô tìm xã/phường của địa chỉ lấy hàng (như len-don.css .ld .combo) */
@@ -100,4 +101,100 @@
 }
 .carriers .unit {
   min-width: 0;
+}
+
+/* Cài đặt vận chuyển (ux-0312): mỗi nhóm ngưỡng một thẻ; ô cùng hàng thẳng mép dưới dù nhãn xuống hai dòng: lưới con
+   ba hàng (nhãn / ô / lỗi) chung cho cả hàng ô. */
+.carriers .set-card > h2 {
+  margin: 0;
+}
+.carriers .set-g {
+  grid-auto-rows: auto;
+  align-items: end;
+}
+.carriers .set-g > .field {
+  grid-row: span 3;
+  display: grid;
+  grid-template-rows: subgrid;
+  row-gap: var(--space-xs);
+}
+.carriers .set-g > .field > span:first-child {
+  align-self: end;
+}
+/* Điện thoại: ô số hẹp (96px) nên hai ô một hàng, không mỗi ô một hàng dài. */
+@media (max-width: 759px) {
+  .carriers .set-card .set-g {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.carriers .set-g > .field > .field-err {
+  align-self: start;
+}
+
+/* Thẻ của màn (ux-0312): khoảng cách trong thẻ bằng gap của thẻ, không lề từng phần tử. */
+.carriers .card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-md);
+}
+.carriers .card > h2 + *,
+.carriers .card > .row-between + * {
+  margin-top: 0;
+}
+.carriers .card > .grid-f,
+.carriers .card > p,
+.carriers .card > .hint {
+  margin: 0;
+}
+
+/* Tự gửi hãng (auto-dispatch dùng chung tệp này): ô đánh dấu kèm chữ, dòng luật, nhật ký. */
+.carriers .ad-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+/* Nhãn ô đánh dấu một dòng, câu giải thích ngay dưới (không ngoặc đơn nối đuôi). */
+.carriers .ad-check-t {
+  display: grid;
+  gap: 2px;
+}
+.carriers .ad-rule {
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--rule);
+}
+.carriers .ad-log {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.carriers .ad-settings[hidden] {
+  display: none;
+}
+.carriers .ad-settings {
+  gap: var(--space-lg);
+}
+/* Thanh lọc tài khoản: khoảng cách tới bảng do Stack của màn đặt (không cộng lề dưới chung của .toolbar). */
+.carriers .toolbar {
+  margin-bottom: 0;
+}
+
+/* Ô nhập cùng hàng thẳng nhau dù nhãn dài xuống hai dòng (DESIGN.md mục Lưới): nhãn giữ chỗ hai dòng, chữ dồn xuống đáy. */
+@media (min-width: 760px) {
+  .carriers .set-g > .field > span:first-child {
+    min-height: 2.8em;
+    display: flex;
+    align-items: flex-end;
+  }
+}
+
+/* Ô tìm trên thanh lọc như ô nhập chuẩn (nền giấy, viền --edge), cùng kiểu ô chọn bên cạnh. */
+.carriers .toolbar .input.is-search {
+  background: var(--paper);
+  border-color: var(--edge);
+}
+/* Bảng nằm trong thẻ: bỏ viền ngoài của bảng (khung lồng khung), giữ đường kẻ dòng. */
+.ad-flat-table .ui-dt-wrap {
+  border: 0;
+  border-radius: 0;
 }

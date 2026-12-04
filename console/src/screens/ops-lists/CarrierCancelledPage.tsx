@@ -14,8 +14,9 @@ const columns: DataColumn<CarrierCancelledShipment>[] = [
   {
     key: "order",
     header: "Đơn · vận đơn",
+    phone: "title",
     cell: (s) => (
-      <span className="who-c">
+      <span className="ops-who">
         <Link className="num bold" to={`/don/${s.orderId}`}>
           {s.orderCode}
         </Link>
@@ -30,9 +31,17 @@ const columns: DataColumn<CarrierCancelledShipment>[] = [
   {
     key: "at",
     header: "Hãng hủy lúc",
+    kind: "date",
+    phone: "value",
     cell: (s) => <span className="num">{`${clock(s.cancelledAt)} · ${dayMonth(s.cancelledAt)}`}</span>,
   },
-  { key: "why", header: "Lý do hãng báo", truncate: true, cell: (s) => s.subStatus ?? "Hãng không ghi lý do" },
+  {
+    key: "why",
+    header: "Lý do hãng báo",
+    truncate: true,
+    phone: "meta",
+    cell: (s) => s.subStatus ?? "Hãng không ghi lý do",
+  },
   {
     key: "act",
     header: <span className="sr-only">Thao tác</span>,
@@ -49,7 +58,7 @@ export function CarrierCancelledPage() {
   const { list } = useOpsPaged(cancelledKey(), (query) => unwrap(listCarrierCancelledShipments({ query })));
   return (
     <OpsFrame
-      title="HVC hủy đơn"
+      title="Hãng hủy đơn"
       meta={`${counts === undefined ? "" : `${counts.carrierCancelled.toLocaleString("vi-VN")} vận đơn · `}mới nhất trước · không gồm vận đơn shop tự hủy`}
     >
       <DataTable

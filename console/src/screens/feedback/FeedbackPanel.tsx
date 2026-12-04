@@ -8,7 +8,7 @@ import { updateFeedback, type Feedback, type UpdateFeedbackRequest } from "../..
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
-import { Button } from "../../ui";
+import { Button, Notice } from "../../ui";
 import { Counted } from "../web-banners/listEditor";
 import { headers, putFeedback, reloadFeedback } from "./feedbackData";
 import { STATE_ACTION, STATE_TEXT, nextStates } from "./feedbackRules";
@@ -21,12 +21,9 @@ const isConflict = (e: unknown) => e instanceof ApiError && e.status === 409 && 
 function ConflictBox({ f }: { f: Feedback }) {
   const who = [f.updatedByName, shortTime(f.updatedAt)].filter((x) => x !== undefined && x !== "").join(", ");
   return (
-    <div className="box box-err stack-sm">
-      <b>Góp ý vừa được người khác đổi.</b>
-      <p>
-        {`Đã tải lại: góp ý này giờ là "${STATE_TEXT[f.state]}" (${who}). Ghi chú bạn đang gõ vẫn giữ trong ô; lưu lại nếu cần.`}
-      </p>
-    </div>
+    <Notice tone="err" title="Góp ý vừa được người khác đổi.">
+      {`Đã tải lại: góp ý này giờ là "${STATE_TEXT[f.state]}" (${who}). Ghi chú bạn đang gõ vẫn giữ trong ô; lưu lại nếu cần.`}
+    </Notice>
   );
 }
 
@@ -102,8 +99,8 @@ export function FeedbackPanel({ f, canManage }: { f: Feedback; canManage: boolea
             ))}
           </div>
           {conflict && <ConflictBox f={f} />}
-          {save.message !== null && <div className="box box-err">{save.message}</div>}
-          {done !== null && <p className="box box-ok">{done}</p>}
+          {save.message !== null && <Notice tone="err">{save.message}</Notice>}
+          {done !== null && <Notice tone="ok">{done}</Notice>}
           <p className="xs muted">Thay đổi được ghi vào nhật ký thao tác (chỉ tên trường, không ghi nội dung).</p>
         </>
       ) : (
