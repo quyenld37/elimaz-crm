@@ -272,6 +272,8 @@ type Config struct {
 
 	Meta MetaConfig
 
+	Zalo ZaloConfig
+
 	ConversationRetentionMonths int
 
 	Report ReportConfig
@@ -327,6 +329,9 @@ type SPXConfig struct {
 	AddressFile string
 
 	InstantEnabled bool
+}
+type ZaloConfig struct {
+	SiteVerification string
 }
 ```
 
