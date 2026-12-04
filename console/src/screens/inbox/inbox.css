@@ -685,6 +685,23 @@
 .lh .pagesel-w {
   width: 120px;
 }
+/* Máy hẹp (≤ 360 px, phông Linux/Android rộng hơn): ô chọn Page co lại (tên Page cắt "…"), không đẩy hàng lọc tràn ngang. */
+.lh .ui-fb {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lh .ui-fb-row {
+  min-width: 0;
+}
+@media (max-width: 379px) {
+  .lh .ui-fb-extra {
+    flex: 0 1 auto;
+  }
+  .lh .pagesel-w {
+    width: auto;
+    flex: 0 1 120px;
+    min-width: 88px;
+  }
+}
 .chb-t b {
   display: inline-block;
   max-width: 100%;
