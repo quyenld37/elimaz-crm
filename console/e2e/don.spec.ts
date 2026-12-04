@@ -3,7 +3,18 @@
 // vitest của src/screens/don; ở đây kiểm bố cục không tràn và chụp test-results/don-*.png để so với
 // docs/mockups/m2/png/don-{danh-sach,chi-tiet,trung}-{1512,390,360}.png.
 import type { Page } from "@playwright/test";
-import type { Order, OrderDuplicate, OrderItem, OrderListItem, OrderSettings, Return, TimelineItem } from "../src/api";
+import type {
+  Order,
+  OrderCounts,
+  OrderDuplicate,
+  OrderGroup,
+  OrderItem,
+  OrderLabel,
+  OrderListItem,
+  OrderSettings,
+  Return,
+  TimelineItem,
+} from "../src/api";
 import { OWNER_GRANTS, expect, forEachViewport, json, noHorizontalScroll, test, type FakeApi } from "./fixtures";
 
 const id = (n: number) => `0195f3b2-0000-7000-8000-0000000f${String(n).padStart(4, "0")}`;
@@ -313,6 +324,60 @@ const PAIRS: OrderDuplicate[] = [
   { order: D1150, otherOrder: D1151, matchedBy: "phone", createdAt: "2026-11-17T14:15:00Z" },
 ];
 
+// Số đếm theo nhóm/nhãn của máy chủ (countOrders, Task 635): bảng nhóm như orderview.Groups(), tính từ danh sách giả.
+const GROUPS: { group: OrderGroup; labels: OrderLabel[] }[] = [
+  { group: "confirm", labels: ["draft", "new", "awaiting_discount_approval", "awaiting_customer", "out_of_stock"] },
+  { group: "pack", labels: ["confirmed", "packing", "packed", "sending"] },
+  { group: "ship", labels: ["awaiting_pickup", "shipping", "delivery_failed"] },
+  { group: "done", labels: ["delivered"] },
+  { group: "returns", labels: ["returning", "returned"] },
+  { group: "cancel", labels: ["cancel_requested", "cancelled"] },
+];
+// 17 nhãn theo thứ tự thanh nhãn (orderview.Labels()).
+const LABELS: OrderLabel[] = [
+  "draft",
+  "new",
+  "awaiting_discount_approval",
+  "awaiting_customer",
+  "out_of_stock",
+  "confirmed",
+  "packing",
+  "packed",
+  "sending",
+  "awaiting_pickup",
+  "shipping",
+  "delivery_failed",
+  "returning",
+  "cancel_requested",
+  "cancelled",
+  "delivered",
+  "returned",
+];
+const ATTENTION = new Set<OrderLabel>([
+  "awaiting_discount_approval",
+  "out_of_stock",
+  "delivery_failed",
+  "cancel_requested",
+]);
+
+function counts(list: OrderListItem[]): OrderCounts {
+  const n = (l: OrderLabel) => list.filter((o) => o.label === l).length;
+  return {
+    labels: LABELS.map((label) => ({ label, count: n(label) })),
+    groups: GROUPS.map(({ group, labels }) => ({
+      group,
+      labels,
+      count: labels.reduce((s, l) => s + n(l), 0),
+      attention: labels.filter((l) => ATTENTION.has(l)).reduce((s, l) => s + n(l), 0),
+    })),
+    cancelKinds: (["customer", "out_of_stock", "system", "carrier"] as const).map((kind) => ({
+      kind,
+      count: list.filter((o) => o.cancelKind === kind).length,
+    })),
+    total: list.length,
+  };
+}
+
 function pairOrder(r: OrderListItem, items: OrderItem[]): Order {
   return { ...DETAIL, id: r.id, code: r.code, status: r.status, label: r.label, items, grandTotal: r.grandTotal };
 }
@@ -356,6 +421,7 @@ async function orderApi(api: FakeApi, list: OrderListItem[] = ROWS) {
     const o = orders.get(oid);
     return o === undefined ? json(r, 404, { error: "not_found", request_id: "e2e" }) : json(r, 200, o);
   });
+  await api.on(/\/api\/v1\/orders\/counts(\?|$)/, (r) => json(r, 200, counts(list)));
   await api.on(/\/api\/v1\/returns\/[^/?]+$/, (r) => {
     const rid = new URL(r.request().url()).pathname.split("/").pop() ?? "";
     return json(
@@ -388,8 +454,10 @@ forEachViewport((vp) => {
     await orderApi(api);
     await page.goto("/don");
     await expect(page.getByRole("row", { name: /DH0001235/ })).toContainText("Chờ duyệt giảm giá");
-    await expect(page.getByRole("button", { name: "Tải thêm 50 đơn" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Đơn trùng (2)" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Tải thêm 50" })).toBeVisible();
+    // Task 638 (D1) bỏ nút "Đơn trùng (n)" trên danh sách; đơn nghi trùng hiện bằng chip trên dòng.
+    await expect(page.getByRole("row", { name: /DH0001236/ })).toContainText("Nghi trùng");
+    await expect(page.getByRole("row", { name: /DH0001198/ })).toContainText("Nghi trùng");
     await shot(page, `don-danh-sach-${String(vp.width)}`);
   });
 
@@ -405,7 +473,11 @@ forEachViewport((vp) => {
     await orderApi(api);
     await page.goto(`/don/${DETAIL.id}`);
     await expect(page.getByRole("button", { name: "Duyệt giảm giá và xác nhận" })).toBeVisible();
-    await expect(page.getByText("Cần duyệt giảm giá trước")).toBeVisible();
+    // Task 638 (D4): người có quyền duyệt thấy một nút chính; bước "Duyệt giảm giá" là bước đang làm, không băng chờ.
+    await expect(page.getByRole("list", { name: "Tiến trình đơn" }).locator('[aria-current="step"]')).toHaveText(
+      /Duyệt giảm giá/,
+    );
+    await expect(page.getByText("Đang chờ Chủ hoặc Quản lý duyệt giảm giá")).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Lịch sử thao tác" })).toContainText("Sản phẩm: đã đổi");
     await shot(page, `don-chi-tiet-${String(vp.width)}`);
   });
@@ -443,7 +515,10 @@ test.describe("360 × 800", () => {
     await expect(page.getByRole("row", { name: /DH0001235/ })).toBeVisible();
     await shot(page, "don-danh-sach-360");
     await page.goto(`/don/${DETAIL.id}`);
-    await expect(page.getByRole("button", { name: "Sửa đơn" })).toBeVisible();
+    // H3 (chủ shop duyệt 03/12): trên điện thoại "Sửa đơn" nằm trong menu "Thêm".
+    await page.getByRole("group", { name: "Thao tác đơn" }).getByRole("button", { name: "Thêm" }).click();
+    await expect(page.getByRole("menuitem", { name: "Sửa đơn" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await shot(page, "don-chi-tiet-360");
     await page.goto("/don/trung");
     await expect(page.getByRole("article", { name: "DH0001150 và DH0001151" })).toBeVisible();

@@ -12,7 +12,7 @@ import type {
   VariantSearchHit,
   Warehouse,
 } from "../src/api";
-import { expect, forEachViewport, json, noHorizontalScroll, test, type FakeApi } from "./fixtures";
+import { balanceCountsOf, expect, forEachViewport, json, noHorizontalScroll, test, type FakeApi } from "./fixtures";
 
 const KHO = "0195f3b2-0000-7000-8000-00000000a001";
 const V_DAM = "0195f3b2-0000-7000-8000-00000000b015";
@@ -81,6 +81,9 @@ async function docsApi(api: FakeApi, store: Store) {
         available: s.onHand - s.held,
       };
     });
+  await api.on(/\/api\/v1\/inventory\/balances\/counts\?/, (r) => {
+    return json(r, 200, balanceCountsOf(balances()));
+  });
   await api.on(/\/api\/v1\/inventory\/balances\?/, (r) => json(r, 200, { items: balances() }));
   await api.on(/\/api\/v1\/catalog\/variants\/search\?/, (r) => {
     const q = (new URL(r.request().url()).searchParams.get("q") ?? "").toUpperCase();
@@ -216,7 +219,8 @@ forEachViewport((vp) => {
     await docsApi(api, store);
     await page.goto("/kho/phieu");
     await expect(page.getByRole("heading", { name: "Phiếu kho", exact: true })).toBeVisible();
-    await page.getByRole("link", { name: "Tạo phiếu" }).click();
+    // Nút đầu trang (danh sách trống cũng có "Tạo phiếu nhập" ở ô trống).
+    await page.getByRole("link", { name: "Tạo phiếu nhập" }).first().click();
     await expect(page.getByRole("heading", { name: "Phiếu nhập mới" })).toBeVisible();
 
     const combo = page.getByRole("combobox", { name: "Nhà cung cấp" });
@@ -242,7 +246,7 @@ forEachViewport((vp) => {
     await expect(dlg).toContainText("Tồn ở Kho chính tăng 10 cái (1 mã). Nhà cung cấp: Xưởng Hoa.");
     await page.screenshot({ path: `test-results/kho-phieu-xac-nhan-${String(vp.width)}.png` });
     await dlg.getByRole("button", { name: "Ghi sổ" }).dblclick();
-    await expect(page.locator(".chip", { hasText: "Đã ghi sổ" })).toBeVisible();
+    await expect(page.getByRole("main").locator(".ui-chip", { hasText: "Đã ghi sổ" })).toBeVisible();
     await expect(page.getByText("Xưởng Hoa", { exact: true })).toBeVisible();
 
     const paths = store.writes.map((w) => `${w.method} ${w.path.replace(/0195[0-9a-f-]+/, ":id")}`);
@@ -259,8 +263,9 @@ forEachViewport((vp) => {
       lines: [{ variantId: V_DAM, quantity: 10, unitCost: 180000 }],
     });
 
-    // Bảng tồn: tồn 10.
+    // Bảng tồn (xem "Theo mã", mỗi dòng một mã): tồn 10.
     await page.goto("/kho/ton");
+    await page.getByRole("radiogroup", { name: "Cách xem" }).getByRole("radio", { name: "Theo mã" }).click();
     const bal = page.getByRole("row").filter({ hasText: "DAM0123-DEN-S" });
     await expect(bal.locator('td[data-label="Tồn"]')).toHaveText("10");
     // Danh sách: phiếu đã ghi sổ hiện tên nhà cung cấp.
@@ -297,7 +302,7 @@ forEachViewport((vp) => {
     await expect(page.getByText("Không đủ hàng: còn 2.")).toBeVisible();
     await expect(row.getByText("Không đủ hàng: còn 2")).toBeVisible();
     await expect(row).toHaveClass(/is-err/);
-    await expect(page.locator(".chip", { hasText: "Nháp" })).toBeVisible();
+    await expect(page.getByRole("main").locator(".ui-chip", { hasText: "Nháp" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Lưu nháp" })).toBeVisible();
     await noHorizontalScroll(page);
     await page.screenshot({ path: `test-results/kho-phieu-xuat-${String(vp.width)}.png`, fullPage: true });

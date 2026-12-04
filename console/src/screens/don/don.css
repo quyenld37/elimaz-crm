@@ -451,6 +451,8 @@ dialog.dlg.dlg-form {
 
 /* H1: hàng lọc nhanh theo nhãn của nhóm (ux-0312 .quick/.qchip), cuộn ngang trong hàng trên điện thoại. */
 .o-quick {
+  /* Khung chứa của chữ sr-only (position: absolute) trong chip: thiếu thì chữ ẩn thoát khỏi khung cuộn, trang cuộn ngang ở 360. */
+  position: relative;
   display: flex;
   gap: var(--space-sm);
   overflow-x: auto;

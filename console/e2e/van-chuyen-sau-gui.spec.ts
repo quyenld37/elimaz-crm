@@ -2,7 +2,7 @@
 // F, G) ở 1512 × 767 và 390 × 844, API giả. Hành vi (hủy, đổi địa chỉ, cập nhật tay, COD, dòng thời gian) kiểm ở vitest
 // src/screens/shipping; ở đây kiểm bố cục không tràn (tên khách 60 ký tự, mã vận đơn dài, 12 sự kiện, tiền 9 chữ số) và
 // chụp test-results/van-chuyen-sau-gui-*.png để so với docs/mockups/m3/png/don-van-chuyen-{1512,390}.png.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { Order, Shipment, ShipmentEvent } from "../src/api";
 import { OWNER_GRANTS, expect, forEachViewport, json, noHorizontalScroll, test, type FakeApi } from "./fixtures";
 
@@ -177,6 +177,14 @@ async function shippedApi(api: FakeApi, o: Order, s: Shipment, cod = { toCollect
     json(r, 200, { items: [{ code: "01", name: "Hà Nội", level: "province" }] }),
   );
   await api.on("**/api/v1/order-settings", (r) => json(r, 200, ORDER_SETTINGS));
+  // Thẻ "Nghĩa vụ hoàn" của trang đơn (listRefundObligations?orderId): đơn này chưa có nghĩa vụ hoàn.
+  await api.on(/\/api\/v1\/refund-obligations(\?|$)/, (r) => json(r, 200, { items: [] }));
+}
+
+/** Mở menu "Thêm" của khối Vận chuyển (D10, D21: thao tác phụ của vận đơn nằm trong menu) và trả mục name. */
+async function moreItem(panel: Locator, name: string): Promise<Locator> {
+  await panel.getByRole("button", { name: "Thêm" }).click();
+  return panel.getByRole("menu", { name: "Thêm" }).getByRole("menuitem", { name });
 }
 
 /** Không cuộn ngang; mọi con của các thẻ names nằm trọn trong thẻ (không chữ tràn); rồi chụp test-results/<file>.png. */
@@ -206,7 +214,8 @@ forEachViewport((vp) => {
     await page.goto(`/don/${id(10)}`);
     const panel = page.getByRole("region", { name: "Vận chuyển", exact: true });
     await expect(panel).toContainText("Cập nhật lần cuối lúc 14:20 22/11 (hãng) · CRM hỏi lúc 14:21");
-    await expect(panel.getByRole("button", { name: "Hủy / đổi hãng" })).toBeDisabled();
+    await expect(await moreItem(panel, "Hủy / đổi hãng")).toBeDisabled();
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("list", { name: "Sự kiện vận đơn" }).getByRole("listitem")).toHaveCount(12);
     await expect(page.getByRole("region", { name: "Tiền thu hộ (COD)" })).toContainText("1.960.000 ₫");
     await expect(page.getByText("Nhận 9 · Hoàn 1 (10%)")).toBeVisible();
@@ -245,7 +254,8 @@ forEachViewport((vp) => {
     await page.goto(`/don/${id(10)}`);
     const panel = page.getByRole("region", { name: "Vận chuyển", exact: true });
     await expect(panel).toContainText("Đang chờ hãng xác nhận hủy — hàng chưa được trả về kho.");
-    await expect(panel.getByRole("button", { name: "Hủy / đổi hãng" })).toBeDisabled();
+    await expect(await moreItem(panel, "Hủy / đổi hãng")).toBeDisabled();
+    await page.keyboard.press("Escape");
     await checkAndShot(page, ["Vận chuyển"], `van-chuyen-sau-gui-e2-${String(vp.width)}`);
   });
 
@@ -253,13 +263,13 @@ forEachViewport((vp) => {
     await shippedApi(api, order(), shipment({ status: "awaiting_pickup", label: "Chờ thu gom" }));
     await page.goto(`/don/${id(10)}`);
     const panel = page.getByRole("region", { name: "Vận chuyển", exact: true });
-    await panel.getByRole("button", { name: "Hủy / đổi hãng" }).click();
+    await (await moreItem(panel, "Hủy / đổi hãng")).click();
     const cancel = page.getByRole("dialog", { name: "Hủy vận đơn 1234567890123" });
     await cancel.getByLabel("Lý do *").fill("Viettel Post báo không lấy hàng được hôm nay");
     await expect(cancel.getByRole("button", { name: "Gửi yêu cầu hủy" })).toBeEnabled();
     await checkAndShot(page, [], `van-chuyen-sau-gui-f-huy-${String(vp.width)}`);
     await cancel.getByRole("button", { name: "Đóng" }).first().click();
-    await panel.getByRole("button", { name: "Đổi địa chỉ" }).click();
+    await (await moreItem(panel, "Đổi địa chỉ")).click();
     const addr = page.getByRole("dialog", { name: "Đổi địa chỉ giao" });
     await expect(addr).toContainText("Đang giao tới: 12 ngõ 45 Trần Duy Hưng, Phường Trung Hòa, Hà Nội");
     await addr.getByLabel("Địa chỉ mới *").fill("Tầng 5, 89 Láng Hạ");

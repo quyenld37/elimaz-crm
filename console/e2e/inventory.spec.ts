@@ -1,9 +1,10 @@
-// Màn Tồn kho (kế hoạch M1 Task 51; mockup docs/mockups/m1/kho-ton.html) ở 1512 × 767 và 390 × 844, API giả
-// (e2e/fixtures.ts). Luật thật ở API (Task 334: phạm vi kho, lọc thiếu); ở đây kiểm màn gửi đúng yêu cầu, hiện đúng
-// bốn ngăn và có thể bán, dòng âm ghi rõ bằng chữ, ô chọn kho chỉ có kho API trả, trạng thái trống.
+// Màn Tồn kho (kế hoạch M1 Task 51; Task 597 ô tóm tắt + lọc nhanh có số; giao diện ux-0312 bản B: gom theo mẫu, "Theo
+// mã" mỗi dòng một mã, chip tình trạng) ở 1512 × 767 và 390 × 844, API giả (e2e/fixtures.ts). Luật thật ở API (Task 334:
+// phạm vi kho, lọc thiếu); ở đây kiểm màn gửi đúng yêu cầu, hiện đúng các ngăn và có thể bán, dòng âm ghi rõ bằng chữ,
+// ô chọn kho chỉ có kho API trả, trạng thái trống.
 import type { Page, Route } from "@playwright/test";
 import type { Balance, BalancePage, Grant, Warehouse } from "../src/api";
-import { expect, forEachViewport, noHorizontalScroll, test, type FakeApi } from "./fixtures";
+import { balanceCountsOf, expect, forEachViewport, noHorizontalScroll, test, type FakeApi } from "./fixtures";
 
 const KHO_CHINH = "0195f3b2-0000-7000-8000-00000000a001";
 const KHO_PHU = "0195f3b2-0000-7000-8000-00000000a002";
@@ -54,24 +55,37 @@ const json = (route: Route, status: number, body: unknown) =>
 interface Fake {
   /** Tham số của mọi lần gọi listBalances. */
   calls: URLSearchParams[];
+  /** Tham số của mọi lần gọi countBalances. */
+  countCalls: URLSearchParams[];
 }
 
-/** API giả: listWarehouses trả `warehouses`; listBalances lọc theo kho, onlyShort, q, trang 7 dòng một lần khi `pages`. */
+/** API giả: listWarehouses trả `warehouses`; countBalances đếm cả kho; listBalances lọc theo kho, onlyShort, stock, q,
+ * trang theo `pageSize` (mặc định limit). Kho ngoài `byWarehouse` trả 403. */
 async function stockApi(
   api: FakeApi,
   opts: { grants?: Grant[]; warehouses?: Warehouse[]; byWarehouse?: Record<string, Balance[]>; pageSize?: number } = {},
 ): Promise<Fake> {
-  const fake: Fake = { calls: [] };
+  const fake: Fake = { calls: [], countCalls: [] };
   await api.live(opts.grants === undefined ? {} : { grants: opts.grants });
   await api.on("**/api/v1/inventory/warehouses", (r) => json(r, 200, opts.warehouses ?? WAREHOUSES));
   const data = opts.byWarehouse ?? { [KHO_CHINH]: ROWS, [KHO_PHU]: [] };
+  const forbidden = (r: Route) => json(r, 403, { error: "forbidden", request_id: "e2e" });
+  await api.on(/\/api\/v1\/inventory\/balances\/counts\?/, (r) => {
+    const p = new URL(r.request().url()).searchParams;
+    fake.countCalls.push(p);
+    const wh = p.get("warehouseId") ?? "";
+    if (!(wh in data)) return forbidden(r);
+    return json(r, 200, balanceCountsOf(data[wh] ?? []));
+  });
   await api.on(/\/api\/v1\/inventory\/balances\?/, (r) => {
     const p = new URL(r.request().url()).searchParams;
     fake.calls.push(p);
     const wh = p.get("warehouseId") ?? "";
-    if (!(wh in data)) return json(r, 403, { error: "forbidden", request_id: "e2e" });
+    if (!(wh in data)) return forbidden(r);
     let items = data[wh] ?? [];
     if (p.get("onlyShort") === "true") items = items.filter((b) => b.available < 0);
+    if (p.get("stock") === "low") items = items.filter((b) => b.available > 0 && b.available <= 2);
+    if (p.get("stock") === "out") items = items.filter((b) => b.available === 0);
     const q = (p.get("q") ?? "").toUpperCase();
     if (q !== "") items = items.filter((b) => b.sku.startsWith(q) || b.barcode === q);
     const size = opts.pageSize ?? Number(p.get("limit") ?? "50");
@@ -84,6 +98,12 @@ async function stockApi(
 }
 
 const rowOf = (page: Page, sku: string) => page.getByRole("row").filter({ has: page.getByText(sku, { exact: false }) });
+/** Chuyển bảng sang "Theo mã" (mỗi dòng một mã size-màu). */
+const byCode = async (page: Page) => {
+  const code = page.getByRole("radiogroup", { name: "Cách xem" }).getByRole("radio", { name: "Theo mã" });
+  await code.click();
+  await expect(code).toHaveAttribute("aria-checked", "true");
+};
 
 forEachViewport((vp) => {
   test("bảng tồn bốn ngăn và có thể bán; dòng âm ghi rõ bằng chữ; ngừng bán, hết hàng", async ({ page, api }) => {
@@ -95,35 +115,38 @@ forEachViewport((vp) => {
       const link = page.locator("aside.side").getByRole("link", { name: "Tồn kho" });
       await expect(link).toHaveAttribute("aria-current", "page");
     }
+    // Mặc định gom theo mẫu: mỗi mẫu một dòng (7 mã thuộc 7 mẫu).
+    await expect(page.locator("tbody tr")).toHaveCount(7);
+    await expect(rowOf(page, "DAM0123 · 1 mã")).toBeVisible();
+    await byCode(page);
     const first = rowOf(page, "DAM0123-DEN-S");
     await expect(first.getByText("DAM0123-DEN-S · 2000000000015")).toBeVisible();
     await expect(first.getByText(`${LONG_NAME} · Đen · S`)).toBeVisible();
     for (const [label, v] of [
       ["Tồn", "10"],
+      ["Tồn trong kho", "7"],
       ["Lỗi", "1"],
-      ["Đang giữ", "2"],
+      ["Tạm giữ", "2"],
       ["Đang giao", "3"],
       ["Có thể bán", "4"],
     ] as const) {
       await expect(first.locator(`td[data-label="${label}"]`)).toHaveText(v);
     }
     const short = rowOf(page, "QU0789-DEN-M");
-    await expect(short).toHaveClass(/is-err/);
     await expect(short.locator('td[data-label="Có thể bán"]')).toContainText("−2");
-    await expect(short.getByText("Thiếu 2 so với phần giữ")).toBeVisible();
-    await expect(rowOf(page, "AO0321-HONG-M").getByText("Thiếu 1 so với phần giữ")).toBeVisible();
+    await expect(short.locator(".ui-chip-danger")).toHaveText("Thiếu 2");
+    await expect(rowOf(page, "AO0321-HONG-M").locator(".ui-chip-danger")).toHaveText("Thiếu 1");
     await expect(rowOf(page, "VAY0101-DEN-S").getByText("Hết hàng")).toBeVisible();
-    const off = rowOf(page, "DAM0055-HOA-M");
-    await expect(off).toHaveClass(/is-muted/);
-    await expect(off.getByText("Ngừng bán")).toBeVisible();
-    await expect(page.getByText("Đang hiện cả 7 mã hàng ở Kho chính.")).toBeVisible();
+    await expect(rowOf(page, "DAM0055-HOA-M").locator(".ui-chip-off")).toHaveText("Ngừng bán");
+    await expect(page.getByText("7 trên 7 mã hàng")).toBeVisible();
     // Tên dài không tràn: tối đa hai dòng, không cuộn ngang.
-    const name = first.locator(".clamp2");
+    const name = first.locator(".bal-name");
     const lh = await name.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
     expect((await name.boundingBox())?.height ?? 0).toBeLessThanOrEqual(lh * 2 + 1);
     await noHorizontalScroll(page);
     expect(fake.calls[0]?.get("warehouseId")).toBe(KHO_CHINH);
     expect(fake.calls[0]?.get("onlyShort")).toBeNull();
+    expect(fake.countCalls[0]?.get("warehouseId")).toBe(KHO_CHINH);
     await page.screenshot({ path: `test-results/kho-ton-${String(vp.width)}.png`, fullPage: true });
   });
 
@@ -133,18 +156,19 @@ forEachViewport((vp) => {
   }) => {
     const fake = await stockApi(api, { byWarehouse: { [KHO_CHINH]: ROWS, [KHO_PHU]: ROWS.slice(3) } });
     await page.goto("/kho/ton");
-    await expect(rowOf(page, "DAM0123-DEN-S")).toBeVisible();
+    await expect(rowOf(page, "DAM0123")).toBeVisible();
     const toggle = page.getByRole("button", { name: /Thiếu so với phần giữ/ });
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("tab", { name: /Thiếu so với phần giữ/ })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByText("Các mã dưới đang thiếu so với hàng đã giữ cho đơn.")).toBeVisible();
     await expect(page.locator("tbody tr")).toHaveCount(2);
     expect(fake.calls.at(-1)?.get("onlyShort")).toBe("true");
     await noHorizontalScroll(page);
     await page.screenshot({ path: `test-results/kho-ton-thieu-${String(vp.width)}.png`, fullPage: true });
 
-    // Kho phụ không có dòng thiếu → trạng thái C, Tắt lọc về danh sách đủ.
+    // Kho phụ không có dòng thiếu → trạng thái trống, Tắt lọc về danh sách đủ.
     await page.getByRole("combobox", { name: "Kho" }).selectOption(KHO_PHU);
     await expect(page.getByRole("heading", { name: "Không có mã hàng nào thiếu so với phần giữ" })).toBeVisible();
     expect(fake.calls.at(-1)?.get("warehouseId")).toBe(KHO_PHU);
@@ -163,10 +187,11 @@ forEachViewport((vp) => {
       byWarehouse: { [KHO_CHINH]: ROWS },
     });
     await page.goto("/kho/ton");
-    await expect(rowOf(page, "DAM0123-DEN-S")).toBeVisible();
+    await expect(rowOf(page, "DAM0123")).toBeVisible();
     const select = page.getByRole("combobox", { name: "Kho" });
-    await expect(select.locator("option")).toHaveText(["Kho chính"]);
+    await expect(select.locator("option")).toHaveText(["Kho · Kho chính"]);
     expect(fake.calls.every((p) => p.get("warehouseId") === KHO_CHINH)).toBe(true);
+    expect(fake.countCalls.every((p) => p.get("warehouseId") === KHO_CHINH)).toBe(true);
   });
 
   test("kho chưa có hàng; tìm theo SKU; tải thêm theo con trỏ", async ({ page, api }) => {
@@ -176,11 +201,12 @@ forEachViewport((vp) => {
     const fake = await stockApi(api, { byWarehouse: { [KHO_CHINH]: many, [KHO_PHU]: [] } });
     await page.goto("/kho/ton");
     await expect(page.locator("tbody tr")).toHaveCount(50);
-    await expect(page.getByText("Đang hiện 50 mã hàng đầu ở Kho chính.")).toBeVisible();
+    await expect(page.getByText("Đang xem 50 mẫu, còn nữa")).toBeVisible();
     await page.getByRole("button", { name: "Tải thêm 50" }).click();
     await expect(page.locator("tbody tr")).toHaveCount(60);
     expect(fake.calls.at(-1)?.get("cursor")).toBe("50");
-    await expect(page.getByRole("button", { name: "Tải thêm 50" })).toHaveCount(0);
+    await expect(page.getByText("Đã xem hết 60 mẫu")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Tải thêm/ })).toHaveCount(0);
 
     await page.getByRole("searchbox", { name: "Tìm mã hàng" }).fill("ao0007");
     await expect(page.locator("tbody tr")).toHaveCount(1);

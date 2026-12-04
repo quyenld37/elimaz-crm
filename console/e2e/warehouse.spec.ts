@@ -258,14 +258,29 @@ for (const vp of [
   { width: 360, height: 800 },
 ]) {
   test.describe(`${String(vp.width)} × ${String(vp.height)}`, () => {
-    test.use({ viewport: vp });
+    test.use({ viewport: vp, hasTouch: vp.width < 760 });
 
     test("Đóng gói: chọn 5 dòng, thanh chọn nhiều, hộp In nhãn không tràn", async ({ page, api }) => {
       await warehouseApi(api);
       await page.goto("/warehouse/pack");
       await expect(page.getByRole("row", { name: /DH0001240/ })).toBeVisible();
-      for (const c of ["DH0001240", "DH0001241", "DH0001242", "DH0001243", "DH0001225"]) {
-        await page.getByRole("checkbox", { name: `Chọn ${c}` }).check();
+      for (const [i, c] of ["DH0001240", "DH0001241", "DH0001242", "DH0001243", "DH0001225"].entries()) {
+        const box = page.getByRole("checkbox", { name: `Chọn ${c}`, includeHidden: true });
+        if (vp.width >= 760) {
+          // Ô tích của ui: input ẩn nằm dưới ô vẽ (.ui-box); người dùng bấm vào nhãn/ô vẽ.
+          await page.locator("label", { has: box }).click();
+        } else {
+          // Điện thoại (Task 646): ô tích ẩn trong thẻ; giữ lâu thẻ đầu để vào chế độ chọn, rồi chạm các thẻ sau.
+          const cell = page.getByRole("row", { name: new RegExp(c) }).locator('td[data-ph="value"]');
+          if (i === 0) {
+            await cell.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true });
+            await expect(box).toBeChecked();
+            await cell.dispatchEvent("pointerup", { pointerType: "touch", isPrimary: true });
+          } else {
+            await cell.tap();
+          }
+        }
+        await expect(box).toBeChecked();
       }
       await expect(page.getByText("Đã chọn 5 vận đơn · Viettel Post 3, Best Express 1, tự giao 1")).toBeVisible();
       await noHorizontalScroll(page);
