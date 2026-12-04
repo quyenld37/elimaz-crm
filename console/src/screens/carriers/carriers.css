@@ -6,7 +6,66 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 2px;
-  min-width: 0;
+  /* Bề ngang tối thiểu của cột Tài khoản (1280: menu + mục lục Cài đặt chiếm ~500px, cột tên bị dồn còn ~60px). */
+  min-width: 10rem;
+}
+/* Cột Trạng thái: chip rồi dòng nhỏ lần kiểm gần nhất; bề ngang theo chip (dòng kiểm xuống tối đa 2 dòng). */
+.carriers .trang-thai {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+}
+.carriers .trang-thai > .ui-chip {
+  white-space: nowrap;
+}
+/* Như ô chỉ có một chip (ui.css): ô Trạng thái rộng theo chip, không bị trần bề ngang của ô chữ (chip dài
+   "Nháp · chưa có khóa" tràn đè cột bên). */
+.carriers .ui-dt-text:has(> .trang-thai) {
+  max-width: none;
+}
+/* Ô kho: bảng hẹp thì "Mặc định" là dòng nhỏ thứ hai, không dấu "·". */
+.carriers .kho-mac {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.carriers .kho-dot {
+  display: none;
+}
+/* Từ 1400px bảng đủ chỗ: ô kho một dòng "Kho · Mặc định" (dòng kiểm vẫn được xuống 2 dòng: câu lỗi dài của hãng). */
+@media (min-width: 1400px) {
+  .carriers .kho {
+    white-space: nowrap;
+  }
+  .carriers .kho-mac {
+    display: inline;
+    font-size: inherit;
+    color: inherit;
+  }
+  .carriers .kho-dot {
+    display: inline;
+  }
+}
+@media (max-width: 759px) {
+  .carriers .trang-thai {
+    justify-items: end;
+    text-align: right;
+  }
+  /* Chip không xuống dòng trong thẻ (luật chung ui.css cho chip ô badge là normal); tên bên trái co lại. */
+  .carriers .ui-dt-cards td[data-ph="badge"] .trang-thai > .ui-chip {
+    white-space: nowrap;
+  }
+  .carriers .ten {
+    min-width: 0;
+  }
+  /* Thẻ điện thoại: không rê chuột được, tên và dòng phụ xuống tối đa 2 dòng thay vì cắt một dòng. */
+  .carriers .ten > .ellip {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
 }
 .carriers .cols > .stack {
   min-width: 0;

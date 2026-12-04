@@ -70,6 +70,21 @@ export function lastCheckCell(a: CarrierAccount, checking: boolean): { text: str
   return { text: `${at} · ${checkResultText(a)}`, err: a.lastCheckResult !== "ok", muted: false };
 }
 
+/** Dòng nhỏ dưới chip ở cột Trạng thái của bảng (chủ shop 04/12, gộp cột "Lần kiểm gần nhất"): tài khoản nhập tay không
+ * có dòng (dòng phụ dưới tên đã nói "Nhập tay"); kiểm đạt chỉ ghi giờ (chip đã nói đang hoạt động); lỗi, chưa kiểm, đang
+ * hỏi ghi đủ chữ như lastCheckCell. */
+export function statusLine(
+  a: CarrierAccount,
+  checking: boolean,
+): { text: string; err: boolean; muted: boolean } | null {
+  if (a.mode === "manual") return null;
+  const last = lastCheckCell(a, checking);
+  if (!last.err && !last.muted && a.lastCheckAt !== undefined) {
+    return { ...last, text: shortTime(a.lastCheckAt).replace(" ", " · ") };
+  }
+  return last;
+}
+
 /** Dòng phụ dưới tên: hãng · cách nối (· môi trường cho tài khoản API). */
 export function accountKind(a: Pick<CarrierAccount, "carrierKey" | "mode">): string {
   if (a.carrierKey === SELF_CARRIER) return "Tự giao · Nhập tay";

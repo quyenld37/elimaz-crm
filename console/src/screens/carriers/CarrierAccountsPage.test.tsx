@@ -44,10 +44,13 @@ describe("danh sách tài khoản (trạng thái A)", () => {
     expect(vtp.textContent).toContain("Viettel Post · API · Thật");
     expect(vtp.textContent).toContain("Kho chính · Mặc định");
     expect(vtp.textContent).toContain("Có · thứ tự 1");
-    expect(vtp.textContent).toContain("09:12 · 21/11 · Đạt");
+    // Dòng dưới chip (chủ shop 04/12): kiểm đạt chỉ ghi giờ, chip đã nói đang hoạt động.
+    expect(within(vtp).getByText("09:12 · 21/11")).toBeTruthy();
+    expect(vtp.textContent).not.toContain("Đạt");
     const manual = rowOf("Best Express — Kho chính");
     expect(manual.textContent).toContain("Best Express · Nhập mã tay · không gọi API");
-    expect(manual.textContent).toContain("Không kiểm (nhập tay)");
+    // Nhập tay: không có dòng kiểm (dòng phụ dưới tên đã nói "Nhập mã tay").
+    expect(manual.textContent).not.toContain("Không kiểm");
     expect(within(rowOf("Best Express — Kho Hà Nội")).getByText("Tạm ngừng")).toBeTruthy();
     expect(rowOf("Best Express — Kho Hà Nội").textContent).toContain("Kho Hà Nội");
     const spx = rowOf("SPX — Kho chính");
@@ -56,15 +59,22 @@ describe("danh sách tài khoản (trạng thái A)", () => {
     expect(within(spx).getByRole("link", { name: "Xem" })).toBeTruthy();
   });
 
-  it("auth_failed: 'Cần cấp quyền lại', lần kiểm đỏ, nút 'Thay khóa'; tên 60 ký tự gói được (clamp2 wrap-any)", async () => {
+  it("auth_failed: 'Cần cấp quyền lại', lần kiểm đỏ cùng ô trạng thái, nút 'Thay khóa'; tên 60 ký tự một dòng cắt '…' (đủ tên khi rê)", async () => {
     renderAt("/settings/carriers");
     await table();
     const r = rowOf(LONG_NAME);
     expect(r.className).toContain("is-err");
     expect(within(r).getByText("Cần cấp quyền lại").className).toContain("ui-chip-danger");
-    expect(within(r).getByText("08:00 · 21/11 · Hãng từ chối khóa").className).toContain("err-text");
+    const last = within(r).getByText("08:00 · 21/11 · Hãng từ chối khóa");
+    expect(last.className).toContain("err-text");
+    expect(last.getAttribute("title")).toBe("08:00 · 21/11 · Hãng từ chối khóa");
+    // Chủ shop 04/12: "Lần kiểm gần nhất" gộp vào ô Trạng thái (cùng ô với chip), không còn cột riêng.
+    expect(last.closest("td")).toBe(within(r).getByText("Cần cấp quyền lại").closest("td"));
+    expect(screen.queryByRole("columnheader", { name: "Lần kiểm gần nhất" })).toBeNull();
     expect(within(r).getByRole("button", { name: "Thay khóa" })).toBeTruthy();
-    expect(within(r).getByText(LONG_NAME).className).toContain("clamp2 wrap-any");
+    const name = within(r).getByText(LONG_NAME);
+    expect(name.className).toContain("ellip");
+    expect(name.getAttribute("title")).toBe(LONG_NAME);
   });
 
   it("lọc theo tên, hãng, kho trên trang", async () => {
