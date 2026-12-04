@@ -6247,6 +6247,10 @@ export type SendPolicy = {
      * Hết hạn cửa sổ gửi hiện tại
      */
     until?: string;
+    /**
+     * Mốc hết miễn phí khi kênh tính phí phần sau của cửa sổ (Zalo OA, 48 giờ sau tương tác cuối của khách); không có khi kênh không tính phí hay đã qua mốc
+     */
+    freeUntil?: string;
     remaining?: number;
     reason?: SendDenyReason;
 };

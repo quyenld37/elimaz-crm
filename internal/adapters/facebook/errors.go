@@ -8,12 +8,12 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/observability"
+	"elimaz.com.vn/crm/internal/platform/outcall"
 )
 
 // SentState cho biết yêu cầu đã tới Meta chưa: not_sent chỉ khi yêu cầu chưa được ghi trọn lên kết nối.
@@ -66,12 +66,7 @@ func scrub(s string) string {
 }
 
 // redactToken che đúng token của lời gọi trong message (token thử hay dạng lạ mà tokenRe không bắt).
-func redactToken(s string, token logging.Secret) string {
-	if len(token) < 4 {
-		return s
-	}
-	return strings.ReplaceAll(s, string(token), "[Redacted]")
-}
+func redactToken(s string, token logging.Secret) string { return outcall.Redact(s, string(token)) }
 
 func asGraphError(err error) (*GraphError, bool) { return errors.AsType[*GraphError](err) }
 

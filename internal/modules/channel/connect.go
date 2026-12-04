@@ -34,6 +34,9 @@ var (
 	ErrConnectRequestInvalid = errors.New("channel: kênh báo yêu cầu kết nối sai (lỗi tích hợp)")
 )
 
+// channelZalo là khóa kênh Zalo OA (cột channel_accounts.channel; Task 671).
+const channelZalo = "zalo"
+
 // routeKind: loại tuyến webhook (platform.tenant_routes.kind) của kênh kết nối được.
 func routeKind(channel string) (string, bool) {
 	if channel == "facebook" {

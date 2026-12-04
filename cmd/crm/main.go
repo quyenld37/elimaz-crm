@@ -27,6 +27,7 @@ import (
 	"github.com/google/uuid"
 
 	"elimaz.com.vn/crm/internal/adapters/cfaccess"
+	"elimaz.com.vn/crm/internal/adapters/zalo"
 	"elimaz.com.vn/crm/internal/httpapi"
 	"elimaz.com.vn/crm/internal/imager"
 	"elimaz.com.vn/crm/internal/modules/cash"
@@ -613,6 +614,8 @@ func ingestHandler(cfg config.Config, d *db.DB, reg *metrics.Registry, logger *s
 	if err := registerDataDeletion(mux, cfg, d, logger); err != nil {
 		return nil, err
 	}
+	// Trang xác thực tên miền của Zalo (Task 670): chỉ khi có ZALO_SITE_VERIFICATION.
+	zalo.RegisterSiteVerification(mux, cfg.Zalo.SiteVerification)
 	return mux, nil
 }
 

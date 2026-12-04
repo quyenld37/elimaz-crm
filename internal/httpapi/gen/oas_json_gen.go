@@ -94592,6 +94592,12 @@ func (s *SendPolicy) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.FreeUntil.Set {
+			e.FieldStart("freeUntil")
+			s.FreeUntil.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
 		if s.Remaining.Set {
 			e.FieldStart("remaining")
 			s.Remaining.Encode(e)
@@ -94605,12 +94611,13 @@ func (s *SendPolicy) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfSendPolicy = [5]string{
+var jsonFieldsNameOfSendPolicy = [6]string{
 	0: "allowed",
 	1: "mode",
 	2: "until",
-	3: "remaining",
-	4: "reason",
+	3: "freeUntil",
+	4: "remaining",
+	5: "reason",
 }
 
 // Decode decodes SendPolicy from json.
@@ -94653,6 +94660,16 @@ func (s *SendPolicy) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"until\"")
+			}
+		case "freeUntil":
+			if err := func() error {
+				s.FreeUntil.Reset()
+				if err := s.FreeUntil.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"freeUntil\"")
 			}
 		case "remaining":
 			if err := func() error {
