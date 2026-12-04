@@ -169,6 +169,12 @@ describe("menu trái", () => {
     expect(main.firstElementChild?.textContent).toBe("băng");
   });
 
+  // Task 675: initials() bỏ từ bắt đầu bằng ký hiệu; email (chưa có tên tài khoản) vẫn ra chữ đầu.
+  it("ảnh ô người dùng: chữ đầu của email khi chưa có tên tài khoản", () => {
+    renderAt("/san-pham", [grant("catalog.read")]);
+    expect(screen.getByRole("img", { name: "lan@elimaz.vn" }).textContent).toBe("L");
+  });
+
   it("mỗi mục có biểu tượng (chỉ trang trí, ẩn với trình đọc màn hình)", () => {
     renderAt("/san-pham", [grant("catalog.read")]);
     const icon = within(nav()).getByRole("link", { name: "Sản phẩm" }).querySelector("svg.nav-ic");

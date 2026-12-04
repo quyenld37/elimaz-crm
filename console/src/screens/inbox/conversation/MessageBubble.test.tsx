@@ -7,6 +7,7 @@ import {
   FILE_IMG,
   FILE_PDF,
   convFake,
+  detail,
   msg,
   msgId,
   out,
@@ -143,5 +144,31 @@ describe("MessageBubble", () => {
     expect(await screen.findByText("Khách đã xóa comment này", { exact: false })).toBeTruthy();
     // C-f: một dòng chữ nghiêng, nội dung cũ nằm trong cùng dòng.
     expect(screen.getByLabelText("Nội dung trước khi xóa").textContent).toContain("Ship về Đà Nẵng mất mấy ngày?");
+  });
+
+  // Task 675 (mockup zalo-0412 mục 7): tin gửi từ OA Manager ghi "Gửi từ OA Manager", không thêm "không biết người gửi";
+  // Facebook giữ nguyên dòng meta cũ.
+  it.each([
+    ["zalo", true],
+    ["facebook", false],
+  ] as const)("tin ngoài CRM, kênh %s: ẩn 'không biết người gửi' = %s", async (channel, hidden) => {
+    stubConversation(
+      convFake({
+        detail: detail({ page: { ...detail().page, channel } }),
+        messages: [
+          out(1, "sent", {
+            origin: "page_external",
+            body: "Dạ shop gửi chị",
+            sender: undefined,
+            senderName: undefined,
+          }),
+        ],
+      }),
+    );
+    renderConversation();
+    const t = within(await thread());
+    expect(await t.findByText("Dạ shop gửi chị")).toBeTruthy();
+    expect(t.queryByText("không biết người gửi") === null).toBe(hidden);
+    if (hidden) expect(t.getByText("Gửi từ OA Manager")).toBeTruthy();
   });
 });

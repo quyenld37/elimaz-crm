@@ -21,8 +21,28 @@ function Loaded({ name, url }: { name: string; url: string }) {
   );
 }
 
-export function PageAvatar({ name, url }: { name: string; url?: string | undefined }) {
+function Picture({ name, url }: { name: string; url?: string | undefined }) {
   if (url === undefined || url === "") return <Avatar name={name} />;
   // key theo địa chỉ: đổi ảnh thì thử tải lại từ đầu.
   return <Loaded key={url} name={name} url={url} />;
+}
+
+/** Huy hiệu chữ của kênh trên ảnh (mockup zalo-0412 mục 3): Zalo "Z", Facebook "f". */
+const BADGE: Readonly<Record<string, { text: string; label: string }>> = {
+  zalo: { text: "Z", label: "Zalo" },
+  facebook: { text: "f", label: "Facebook" },
+};
+
+/** Ảnh tài khoản kênh kèm huy hiệu chữ của kênh ở góc (khi biết kênh). */
+export function PageAvatar({ name, url, channel }: { name: string; url?: string | undefined; channel?: string }) {
+  const b = channel === undefined ? undefined : BADGE[channel];
+  if (b === undefined) return <Picture name={name} url={url} />;
+  return (
+    <span className="pg-av-wrap">
+      <Picture name={name} url={url} />
+      <span className="pg-ch" role="img" aria-label={b.label} title={b.label}>
+        {b.text}
+      </span>
+    </span>
+  );
 }

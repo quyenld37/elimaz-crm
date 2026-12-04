@@ -163,7 +163,11 @@ export function LostAccessBar({
     <>
       <Notice
         tone="err"
-        title={`${String(lost.length)} ${allZalo ? "Zalo OA" : "Page"} mất quyền: ${lostNames(lost)}.`}
+        title={
+          allZalo
+            ? `Zalo OA ${lostNames(lost)} mất kết nối.`
+            : `${String(lost.length)} Page mất quyền: ${lostNames(lost)}.`
+        }
         {...(withAction
           ? {
               action: {
@@ -174,7 +178,7 @@ export function LostAccessBar({
           : {})}
       >
         {allZalo
-          ? "Vẫn nhận tin nhưng không gửi được; cần kết nối lại Zalo OA."
+          ? "Tin gửi cho khách Zalo đang chờ."
           : "Vẫn nhận tin, comment nhưng không gửi được; quản trị Page cần kết nối lại."}
       </Notice>
       {oauth.message !== null && <Notice tone="err" title={oauth.message} />}
@@ -201,6 +205,18 @@ function degradedText(reason: string | undefined): { chip: string; title: string
     chip: "Mất quyền",
     title: "Page mất quyền.",
     detail: `${reason !== undefined && Object.hasOwn(why, reason) ? `${why[reason] ?? ""} ` : ""}CRM vẫn nhận và lưu tin, comment mới nhưng không gửi được. Cần một quản trị của Page kết nối lại.`,
+  };
+}
+
+/** Câu của trạng thái degraded theo kênh: OA Zalo dùng "Mất kết nối" (mockup zalo-0412 mục 4), Page giữ câu cũ. */
+function degradedFor(a: ChannelAccount): { chip: string; title: string; detail: string } {
+  const d = degradedText(a.statusReason);
+  if (a.channel !== "zalo" || d.chip !== "Mất quyền") return d;
+  return {
+    chip: "Mất kết nối",
+    title: "Zalo OA mất kết nối.",
+    detail:
+      "Zalo không còn nhận mã truy cập của OA (mã làm mới hết hạn hoặc app bị gỡ quyền). CRM vẫn nhận tin mới nhưng không gửi được. Cần kết nối lại Zalo OA.",
   };
 }
 
@@ -299,13 +315,8 @@ function ChannelRow({
   const connected = a.status !== "disconnected";
   const f = featuresOf(a);
   const lastError = [sendMode, humanAgent, disconnect, health].find((w) => w.error !== null);
-  const deg = a.status === "degraded" ? degradedText(a.statusReason) : null;
-  const chip =
-    a.status === "active"
-      ? "Đang hoạt động"
-      : a.status === "disconnected"
-        ? "Đã ngắt"
-        : degradedText(a.statusReason).chip;
+  const deg = a.status === "degraded" ? degradedFor(a) : null;
+  const chip = a.status === "active" ? "Đang hoạt động" : a.status === "disconnected" ? "Đã ngắt" : degradedFor(a).chip;
 
   const setMode = async (mode: ChannelSendMode) => {
     const r = await sendMode.run({ id: a.id, mode, expectedVersion: a.version });
@@ -315,7 +326,7 @@ function ChannelRow({
 
   return (
     <div className={fresh ? "chrow is-fresh" : "chrow"}>
-      <PageAvatar name={a.name} url={a.pictureUrl} />
+      <PageAvatar name={a.name} url={a.pictureUrl} channel={a.channel} />
       <div className="stack-sm">
         <div className="row">
           <b className="ellip" title={a.name}>

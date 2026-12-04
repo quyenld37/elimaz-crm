@@ -96,7 +96,14 @@ function OutBody({ m, ctx }: { m: ChatMessage; ctx: BubbleContext }) {
       )}
       {ext ? (
         <div className="meta">
-          {hhmm(m.sentAt)} · <span>không biết người gửi</span>
+          {hhmm(m.sentAt)}
+          {/* Zalo: dòng trên đã ghi "Gửi từ OA Manager" (mockup zalo-0412 mục 7), không nói lại. */}
+          {ctx.channel !== "zalo" && (
+            <>
+              {" · "}
+              <span>không biết người gửi</span>
+            </>
+          )}
         </div>
       ) : (
         <SendStatus m={m} canReply={ctx.canReply} onChanged={ctx.onChanged} />

@@ -67,8 +67,10 @@ export function zaloWindow(d: ConversationDetail, nowMs: number): { text: string
   const p = d.sendPolicy;
   if (d.page.channel !== "zalo" || !p.allowed) return null;
   if (p.freeUntil !== undefined) {
-    const left = remaining(Date.parse(p.freeUntil), nowMs);
-    if (left !== null) return { text: `Miễn phí thêm ${left}`, paid: false };
+    const min = Math.floor((Date.parse(p.freeUntil) - nowMs) / 60_000);
+    // Mockup ghi theo giờ ("Miễn phí thêm 47 giờ"); dưới 1 giờ ghi phút.
+    if (min >= 60) return { text: `Miễn phí thêm ${String(Math.floor(min / 60))} giờ`, paid: false };
+    if (min >= 1) return { text: `Miễn phí thêm ${String(min)} phút`, paid: false };
   }
   if (p.until === undefined) return null;
   return { text: `Quá 48 giờ: có tính phí · gửi được tới ${shortTime(p.until)}`, paid: true };

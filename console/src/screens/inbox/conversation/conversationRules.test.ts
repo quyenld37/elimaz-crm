@@ -113,7 +113,7 @@ describe("cửa sổ gửi Zalo", () => {
     expect(
       zaloWindow(zalo({ allowed: true, mode: "standard", until: iso(7 * 1440), freeUntil: iso(47 * 60) }), NOW),
     ).toEqual({
-      text: "Miễn phí thêm 1 ngày 23 giờ",
+      text: "Miễn phí thêm 47 giờ",
       paid: false,
     });
     expect(zaloWindow(zalo({ allowed: true, mode: "standard", until: "2026-12-09T07:05:00Z" }), NOW)).toEqual({

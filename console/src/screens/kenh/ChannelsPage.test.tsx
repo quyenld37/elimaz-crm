@@ -412,14 +412,16 @@ describe("Kết nối Zalo OA", () => {
   });
 });
 
-it("OA Zalo mất quyền: khung đỏ gọi đúng Zalo OA, dòng có Kết nối lại (mở trang xin quyền Zalo)", async () => {
+it('OA Zalo mất kết nối: khung đỏ và chip gọi đúng Zalo OA "mất kết nối", dòng có Kết nối lại (mở trang xin quyền Zalo)', async () => {
   fake.channels = [
     account({ id: P2, name: "Elimaz fashion", channel: "zalo", status: "degraded", statusReason: "token_invalid" }),
   ];
   fake.replies.push({ status: 200, body: { authorizeUrl: "https://oauth.zaloapp.com/v4/oa/permission?state=r" } });
   renderPage();
-  expect(await screen.findByText("1 Zalo OA mất quyền: Elimaz fashion.")).toBeTruthy();
+  expect(await screen.findByText("Zalo OA Elimaz fashion mất kết nối.")).toBeTruthy();
+  expect(screen.getByText("Tin gửi cho khách Zalo đang chờ.")).toBeTruthy();
   const r = await row("Elimaz fashion");
+  expect(within(r).getByText("Mất kết nối")).toBeTruthy();
   fireEvent.click(within(r).getByRole("button", { name: "Kết nối lại" }));
   await waitFor(() => {
     expect(assign).toHaveBeenCalledWith("https://oauth.zaloapp.com/v4/oa/permission?state=r");

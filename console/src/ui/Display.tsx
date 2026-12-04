@@ -109,12 +109,12 @@ export function StatTiles({ label, children }: { label: string; children: ReactN
   );
 }
 
-/** Chữ cái đầu của tối đa hai từ cuối của tên; không có tên thì "?". */
+/** Chữ cái đầu của tối đa hai từ cuối của tên (bỏ từ không bắt đầu bằng chữ hay số, như "—", "(fb)"); không có thì "?". */
 export function initials(name: string): string {
   const words = name
     .trim()
     .split(/\s+/u)
-    .filter((w) => w !== "");
+    .filter((w) => /^[\p{L}\p{N}]/u.test(w));
   if (words.length === 0) return "?";
   const pick = words.length === 1 ? words : words.slice(-2);
   return pick

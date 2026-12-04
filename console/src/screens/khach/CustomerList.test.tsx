@@ -72,6 +72,15 @@ async function restoreFirstDeleted() {
 }
 
 describe("Danh sách khách", () => {
+  // Task 675: chữ viết tắt bỏ từ bắt đầu bằng ký hiệu ("(fb)"), trước ra "M(".
+  it("ảnh chữ viết tắt: 'Mai (fb)' → M, 'Lê Hà My' → HM", async () => {
+    renderAt("/khach");
+    const mai = await screen.findByRole("row", { name: /KH004511/ });
+    expect(within(mai).getByRole("img", { name: "Mai (fb)" }).textContent).toBe("M");
+    const my = screen.getByRole("row", { name: /KH004410/ });
+    expect(within(my).getByRole("img", { name: "Lê Hà My" }).textContent).toBe("HM");
+  });
+
   it("khách mới nhất: mã, SĐT đủ, số đơn, đã chi, mua gần nhất; khách chưa có SĐT ghi Chưa có", async () => {
     renderAt("/khach");
     const row = await screen.findByRole("row", { name: /KH000231/ });

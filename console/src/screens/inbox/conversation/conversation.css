@@ -634,6 +634,20 @@ img.att-img {
 .clock.is-low {
   color: var(--buy);
 }
+/* Dòng cửa sổ gửi Zalo (mockup zalo-0412 mục 6): hàng riêng dưới tab, chữ thường; 48 giờ–7 ngày vàng (cần chú ý, không
+   gấp). */
+.zwin {
+  color: var(--muted);
+}
+.zwin.is-paid {
+  color: var(--warn-text);
+}
+/* Zalo quá 7 ngày: khung trung tính thay ô soạn. */
+.zclosed {
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  padding: var(--space-md);
+}
 .cmp-slash {
   position: relative;
 }
@@ -723,4 +737,8 @@ img.att-img {
 }
 .msg.in.gone {
   align-self: flex-start;
+}
+/* Nút "Trả lời trong OA Manager" (Zalo quá 7 ngày, mockup zalo-0412 mục 6): dòng riêng dưới câu báo. */
+.box-act {
+  margin-top: 8px;
 }
