@@ -172,6 +172,18 @@ không push). Trên crm-thu bản này chạy dưới dạng image `crm:thu` (89
   Ingest không ghi dạng nào khớp vào log.
 - Thân yêu cầu Kiểm tra là `user_send_text` (281 byte); `webhook.split` xong một lượt, không sinh việc `inbound.zalo`
   (sự kiện thử bị bỏ qua, không tạo hội thoại).
+- **IP ngoài Việt Nam và dữ liệu người dùng Zalo** (crm-thu 04/12, máy chủ 13.140.64.56 ở Singapore):
+  - Đã đo: `GET v2.0/oa/listrecentchat` (offset 0, count 5) bằng token OA đã lưu (giải mã được, Zalo nhận yêu cầu) trả
+    `HTTP 200, mã -501: Personal information is limited due to IP address not inside Vietnam` (~17:24Z; chương trình
+    chẩn đoán tạm chỉ đọc, môi trường của worker, chỉ in lỗi; đã xóa chương trình và tệp env tạm).
+  - Chưa thử: webhook có giao tin thật của khách (`user_send_*`) tới máy chủ ngoài Việt Nam hay không (chưa có ai nhắn
+    thật vào OA tính tới lúc ghi).
+  - Đoán, chưa xác nhận: 7 sự kiện không giữ bật được (xem trên) có liên quan tới IP.
+  - Thông báo chính thức của Zalo (developers.zalo.me, bài post-7594) chỉ nói các trường thông tin người dùng "có thể bị
+    ảnh hưởng" khi gọi từ IP ngoài Việt Nam.
+  - Gửi tin (`v3.0/oa/message/cs`) chưa thử: thử là gửi tin thật cho khách.
+  - Hướng xử lý nếu thử thật cho thấy bị chặn (chờ chủ shop quyết, có chi phí, đổi nơi đặt CRM): trạm chuyển tiếp có IP
+    Việt Nam cho webhook và lời gọi Open API, hoặc đặt máy chủ tại Việt Nam. Chưa làm.
 
 ## Reviewer
 
