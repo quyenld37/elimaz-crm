@@ -26,15 +26,7 @@ import { WebCarriers } from "../web-carriers/WebCarriers";
 import { AddAccountDialog } from "./CarrierAccountForm";
 import { CredentialsDialog } from "./CredentialsDialog";
 import { useAccounts, usePendingChecks, useWarehouses } from "./carrierData";
-import {
-  CARRIER_CHOICES,
-  ENV_TEXT,
-  accountChip,
-  accountKind,
-  isChecking,
-  lastCheckCell,
-  webText,
-} from "./carrierRules";
+import { CARRIER_CHOICES, ENV_TEXT, accountChip, accountKind, isChecking, statusLine, webText } from "./carrierRules";
 import "./carriers.css";
 
 export const PERM_MANAGE = "fulfillment.carrier_accounts.manage";
@@ -89,10 +81,14 @@ function accountColumns(
       phone: "title",
       grow: true,
       cell: (a) => (
+        // DESIGN.md mục Bảng: tên một dòng cắt "…" (đủ tên khi rê), chữ phụ một dòng; cột có bề ngang tối thiểu
+        // (carriers.css .ten) để không bị các cột khác dồn còn vài ký tự ở 1280.
         <div className="ten">
-          <b className="clamp2 wrap-any">{a.name}</b>
+          <b className="ellip" title={a.name}>
+            {a.name}
+          </b>
           {/* Loại và môi trường là chữ phụ một dòng (không chip giữa dòng chữ). */}
-          <span className="small muted">
+          <span className="small muted ellip">
             {a.mode === "api" ? `${accountKind(a)} · ${ENV_TEXT[a.environment]}` : accountKind(a)}
           </span>
         </div>
@@ -102,35 +98,46 @@ function accountColumns(
       key: "warehouse",
       header: "Kho · mặc định",
       phone: "meta",
-      truncate: true,
+      // Cột chữ tối đa 2 dòng ("Kho chính · / Mặc định"), không ép một dòng: nhường bề ngang cho cột Tài khoản ở 1280.
       cell: (a) => {
         const name = warehouses.nameOf(a.warehouseId);
         if (!a.isDefaultForWarehouse) return name;
-        return name === "" ? "Mặc định" : `${name} · Mặc định`;
+        if (name === "") return "Mặc định";
+        // Bảng hẹp: "Mặc định" thành dòng nhỏ thứ hai (không treo "·"); bảng rộng: một dòng "Kho · Mặc định" (carriers.css).
+        return (
+          <span className="kho">
+            {name}
+            <span className="kho-mac">
+              <span className="kho-dot">{" · "}</span>
+              Mặc định
+            </span>
+          </span>
+        );
       },
     },
     {
       key: "status",
       header: "Trạng thái",
       phone: "badge",
-      // Cột vừa nội dung (kind "date": một dòng, không cắt), không chia phần bề ngang của cột tên.
-      kind: "date",
+      // Chip trạng thái + dòng nhỏ "lần kiểm gần nhất" (giờ · ngày · kết quả) gộp một cột (chủ shop 04/12): ở 1280 bảng
+      // 6 cột không vừa khung (menu + mục lục Cài đặt chiếm ~500px), cột Tài khoản bị dồn còn vài ký tự. Dòng kiểm tối
+      // đa 2 dòng, đủ câu khi rê.
       cell: (a) => {
-        const chip = accountChip(a, isChecking(a, pending[a.id]));
-        return <StatusChip tone={chip.tone}>{chip.text}</StatusChip>;
-      },
-    },
-    {
-      key: "lastCheck",
-      header: "Lần kiểm gần nhất",
-      // Cột chữ (tối đa 2 dòng), không ép một dòng: câu lỗi dài của hãng ép một dòng thì bảng rộng hơn khung ở 1280
-      // (menu + mục lục Cài đặt chiếm ~500px) và nút Thao tác bị đẩy ra ngoài.
-      cell: (a) => {
-        const last = lastCheckCell(a, isChecking(a, pending[a.id]));
+        const busy = isChecking(a, pending[a.id]);
+        const chip = accountChip(a, busy);
+        const line = statusLine(a, busy);
         return (
-          <span className={["small", last.muted ? "muted" : "num", last.err ? "err-text" : ""].join(" ").trim()}>
-            {last.text}
-          </span>
+          <div className="trang-thai">
+            <StatusChip tone={chip.tone}>{chip.text}</StatusChip>
+            {line !== null && (
+              <span
+                className={["small clamp2", line.muted ? "muted" : "num", line.err ? "err-text" : ""].join(" ")}
+                title={line.text}
+              >
+                {line.text}
+              </span>
+            )}
+          </div>
         );
       },
     },

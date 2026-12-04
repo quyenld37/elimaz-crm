@@ -10,6 +10,7 @@ import {
   credentialsBody,
   isChecking,
   lastCheckCell,
+  statusLine,
   parseWebSort,
   readSetting,
   readSettings,
@@ -77,6 +78,20 @@ describe("trạng thái tài khoản", () => {
     expect(lastCheckCell(acc({ mode: "manual" }), false).text).toBe("Không kiểm (nhập tay)");
     expect(lastCheckCell(acc(), false).text).toBe("Chưa kiểm");
     expect(lastCheckCell(acc(), true).text).toBe("Đang hỏi hãng");
+  });
+
+  it("dòng dưới chip ở bảng: nhập tay không có; đạt chỉ giờ; lỗi, chưa kiểm, đang hỏi đủ chữ", () => {
+    expect(statusLine(acc({ mode: "manual" }), false)).toBeNull();
+    expect(statusLine(acc({ lastCheckAt: "2026-11-21T02:12:00Z", lastCheckResult: "ok" }), false)).toEqual({
+      text: "09:12 · 21/11",
+      err: false,
+      muted: false,
+    });
+    expect(
+      statusLine(acc({ status: "auth_failed", lastCheckAt: "2026-11-21T01:00:00Z", lastCheckResult: "x" }), false),
+    ).toEqual({ text: "08:00 · 21/11 · Hãng từ chối khóa", err: true, muted: false });
+    expect(statusLine(acc(), false)?.text).toBe("Chưa kiểm");
+    expect(statusLine(acc(), true)?.text).toBe("Đang hỏi hãng");
   });
 
   it("dòng phụ và cột web", () => {
