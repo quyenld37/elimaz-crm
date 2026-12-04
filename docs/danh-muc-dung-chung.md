@@ -993,6 +993,39 @@ type Valkey struct{ Cache, Gate *cache.Conn }
 type ValkeyHealth struct{ Cache, Gate cache.Health }
 ```
 
+## `internal/platform/outcall` (gói `outcall`)
+
+Package outcall là phần chung của các adapter gọi API ngoài qua HTTP (adapter kênh Facebook, Zalo OA): gửi một yêu cầu có hạn, đọc thân trả lời có trần, và cho biết lỗi mạng xảy ra trước hay sau khi yêu cầu đã ghi trọn lên kết nối ("chắc chắn chưa gửi" hay "có thể đã gửi" — nền của not_sent/in_doubt, 04 mục 5.3); kèm vài việc nhỏ cùng mục đích (dựng yêu cầu JSON, che bí mật trong câu lỗi, nhãn lỗi cho chỉ số).
+
+**Khi nào không dùng:** Không dùng cho adapter hãng vận chuyển (lỗi theo lớp của fulfillment) và không để tải tệp từ máy chủ ngoài (cần chặn SSRF, theo bộ tải của adapter Facebook). Không đặt thử lại hay đọc vỏ trả lời của bên nào ở đây: Exchange chỉ gửi một lần và báo đã ghi yêu cầu hay chưa; adapter tự đổi mã lỗi, tự quyết not_sent/in_doubt.
+
+```go
+func Clock(now func() time.Time) func() time.Time
+func ErrorLabel(build bool, code, status int, notSent bool) string
+func HTTPClient(hc *http.Client, timeout time.Duration) *http.Client
+func JSONRequest(ctx context.Context, method, rawURL string, body any) (*http.Request, error)
+func Logger(lg *slog.Logger) *slog.Logger
+func Redact(s, secret string) string
+func SentFor[S ~string](wrote bool, notSent, maybeSent S) S
+type BuildError struct{ Err error }
+func (e *BuildError) Error() string
+func (e *BuildError) Unwrap() error
+type Reply struct {
+	Status int
+	Header http.Header
+	Body   []byte
+}
+func Exchange(ctx context.Context, hc *http.Client, timeout time.Duration, maxBody int64,
+	build func(context.Context) (*http.Request, error),
+) (Reply, error)
+type TransportError struct {
+	Wrote bool
+	Err   error
+}
+func (e *TransportError) Error() string
+func (e *TransportError) Unwrap() error
+```
+
 ## `internal/platform/queue` (gói `queue`)
 
 Package queue là lõi hàng đợi việc nền trên bảng platform.jobs (spec 04 mục 5.1): ghi việc trong transaction của bên gọi (JobQueue), worker nhận việc bằng FOR UPDATE SKIP LOCKED, thử lại theo lịch, thứ tự theo đối tượng (OrderKey), hết hạn, in_doubt khi giữ chỗ hết hạn, tắt êm, dấu vết đi qua hàng đợi.

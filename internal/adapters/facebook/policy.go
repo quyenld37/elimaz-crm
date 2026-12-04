@@ -69,7 +69,7 @@ func messagePolicy(c channel.ConversationState, now time.Time) channel.SendPolic
 }
 
 func allow(mode channel.SendMode, until time.Time) channel.SendPolicy {
-	return channel.SendPolicy{Allowed: true, Mode: mode, Until: &until}
+	return channel.Allow(mode, until)
 }
 
-func deny(r channel.DenyReason) channel.SendPolicy { return channel.SendPolicy{Reason: r} }
+func deny(r channel.DenyReason) channel.SendPolicy { return channel.Deny(r) }

@@ -190,24 +190,13 @@ func sentOrError(meta Meta, err error, externalID, recipientID string) (channel.
 // gốc của Meta). Chỉ lớp auth trả kèm lỗi.
 func outcome(err error) (channel.SendOutcome, error) {
 	reason, text := Reason(err)
-	o := channel.SendOutcome{Detail: text}
+	class := Classify(err)
+	o := channel.OutcomeOf(class, reason, text, RetryAfter(err))
 	if ge, ok := asGraphError(err); ok {
 		o.Code, o.Subcode = ge.Code, ge.Subcode
 	}
-	switch Classify(err) {
-	case channel.ErrorPolicy:
-		o.Status, o.Reason = channel.OutcomeRejected, reason
-	case channel.ErrorAuth:
-		o.Status, o.Reason = channel.OutcomeRejected, channel.DenyNoPermission
+	if class == channel.ErrorAuth {
 		return o, err
-	case channel.ErrorPermanent:
-		o.Status = channel.OutcomeRejected
-	case channel.ErrorRateLimited:
-		o.Status, o.RetryAfter = channel.OutcomeNotSent, RetryAfter(err)
-	case channel.ErrorNotSentRetry:
-		o.Status = channel.OutcomeNotSent
-	case channel.ErrorUnknown:
-		o.Status = channel.OutcomeUnknown
 	}
 	return o, nil
 }
