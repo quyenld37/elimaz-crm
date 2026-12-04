@@ -164,6 +164,14 @@ không push). Trên crm-thu bản này chạy dưới dạng image `crm:thu` (89
   `webhooks/split.go`; Zalo vẫn nhận 200). Nên đọc `event_name` trước, chỉ giải đủ thân cho loại đã xử lý (task backend riêng).
 - Zalo báo IP máy chủ 13.140.64.56 (Singapore) ngoài Việt Nam, khuyên dùng IP Việt Nam để webhook và API trả đủ trường.
   Cần xét khi lên production.
+- **Chữ ký webhook Zalo đã xác nhận với yêu cầu thật có ký** (crm-thu 04/12 17:19:50Z, nút Kiểm tra của Zalo, không còn
+  lớp trả 200 tạm): gateway ghi `status=200`, user-agent `ZaloWebhook`, có `x-zevent-signature`; hai POST không ký lúc
+  17:19:32Z, 17:19:35Z nhận 401 `bad_signature`. Dạng header (đọc từ `platform.webhook_deliveries.headers`, chỉ độ dài
+  và bộ ký tự, không đọc giá trị): `mac=` + 64 ký tự hex thường, tức `mac=` + hex(sha256(appId + thân + timestamp +
+  OA Secret Key)). Có thể thu hẹp `VerifySignature` về đúng dạng này (task riêng; hiện nhận cả hex hoa và base64).
+  Ingest không ghi dạng nào khớp vào log.
+- Thân yêu cầu Kiểm tra là `user_send_text` (281 byte); `webhook.split` xong một lượt, không sinh việc `inbound.zalo`
+  (sự kiện thử bị bỏ qua, không tạo hội thoại).
 
 ## Reviewer
 

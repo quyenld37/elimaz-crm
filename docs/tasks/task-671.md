@@ -125,6 +125,14 @@ Nguồn sự thật về API: docs.zaloplatforms.com/docs/OA (bộ tài liệu �
   việc riêng (theo giao việc).
 - Danh tính `zalo_uid` do chat tạo vẫn gỡ được bằng tay (`identity.go:115` chỉ chặn `fb_psid`, `web_account`); gỡ thì
   tin sau tạo khách mới. Cân nhắc chặn như `fb_psid` khi phạm vi khác rỗng.
+- **Chữ ký webhook Zalo đã xác nhận với yêu cầu thật có ký** (crm-thu 04/12 17:19:50Z, nút Kiểm tra của Zalo, không còn
+  lớp trả 200 tạm): gateway ghi `status=200`, user-agent `ZaloWebhook`, có `x-zevent-signature`; hai POST không ký lúc
+  17:19:32Z, 17:19:35Z nhận 401 `bad_signature`. Dạng header (đọc từ `platform.webhook_deliveries.headers`, chỉ độ dài
+  và bộ ký tự, không đọc giá trị): `mac=` + 64 ký tự hex thường, tức `mac=` + hex(sha256(appId + thân + timestamp +
+  OA Secret Key)). Có thể thu hẹp `VerifySignature` về đúng dạng này (task riêng; hiện nhận cả hex hoa và base64).
+  Ingest không ghi dạng nào khớp vào log.
+- Thân yêu cầu Kiểm tra là `user_send_text` (281 byte); `webhook.split` xong một lượt, không sinh việc `inbound.zalo`
+  (sự kiện thử bị bỏ qua, không tạo hội thoại).
 
 ## Reviewer
 
