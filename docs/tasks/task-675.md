@@ -150,6 +150,20 @@ không push). Trên crm-thu bản này chạy dưới dạng image `crm:thu` (89
   `ZaloWebhook`, có `X-ZEvent-Signature`, thân 281 byte — Zalo ký cả yêu cầu kiểm, cần OA Secret Key để trả 200.
 - App Zalo phải được kích hoạt (điền SĐT, email liên hệ, bật app) trước khi nối OA: trang xin quyền trả -14029 "The
   application is not approved" khi app "Chưa kích hoạt" (thử 04/12 ~16:3xZ, chưa cấp code).
+- Webhook Zalo trên crm-thu (05/12): Kiểm tra qua, Cập nhật lưu được, sau đó OA Secret Key mới hiện ở trang Webhook (khóa
+  chỉ hiện sau khi lưu URL; để lưu, gateway crm-thu tạm trả 200 cho POST /hooks/zalo, gỡ ngay khi ingest có khóa).
+- Sự kiện webhook bật được: user_send_location/image/link/text/sticker/gif/audio, user_received_message,
+  user_seen_message, follow. **Không giữ được** (tắt lại sau khi tải lại trang, thử 3 cách): unfollow, user_submit_info,
+  oa_send_* (text/image/list/gif/file/sticker), user_send_video, user_send_file, user_reacted_message,
+  oa_reacted_message. Thiếu oa_send_* thì tin nhân viên gửi từ OA Manager không về CRM, và tin CRM gửi "không rõ" không
+  đối chiếu được (Lookup của Zalo dựa vào oa_send_*). Cần tìm vì sao Zalo không lưu (có thể cần quyền hay gói OA).
+- Sự kiện bật sẵn ngoài ý muốn: user_feedback, change_oa_daily_quota, change_oa_template_tags, change_template_quality,
+  change_template_quota, event_journey_time_out, event_journey_acknowledged. Đã soát mã: ingest trả 200 sau khi kiểm chữ
+  ký và lưu, tách sự kiện chạy sau ở worker; loại lạ vào `Skipped` (`zalo/split.go`). Riêng thân có trường trùng tên mà
+  khác kiểu (vd `message` là chuỗi) thì `json.Unmarshal` lỗi → việc tách của bản nhận lỗi vĩnh viễn (`queue.ErrPermanent`,
+  `webhooks/split.go`; Zalo vẫn nhận 200). Nên đọc `event_name` trước, chỉ giải đủ thân cho loại đã xử lý (task backend riêng).
+- Zalo báo IP máy chủ 13.140.64.56 (Singapore) ngoài Việt Nam, khuyên dùng IP Việt Nam để webhook và API trả đủ trường.
+  Cần xét khi lên production.
 
 ## Reviewer
 
