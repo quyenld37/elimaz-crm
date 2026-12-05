@@ -211,3 +211,32 @@ describe("Composer: ô gõ theo chính sách gửi của Facebook", () => {
     expect(writesTo(f, "/messages")).toHaveLength(0);
   });
 });
+
+// Task 675 (mockup zalo-0412 mục 6, soát design-critic 04/12): dòng cửa sổ Zalo ở hàng riêng dưới tab; quá 7 ngày ô gõ
+// thay bằng câu báo và nút OA Manager.
+describe("Composer: hội thoại Zalo", () => {
+  const zalo = (sendPolicy: ReturnType<typeof detail>["sendPolicy"]) =>
+    detail({ page: { ...detail().page, channel: "zalo" }, sendPolicy });
+
+  it("trong 48 giờ: dòng 'Miễn phí thêm … giờ', ô gõ mở; không còn đồng hồ 'Còn … để trả lời'", async () => {
+    stubConversation(
+      convFake({
+        detail: zalo({ allowed: true, mode: "standard", until: minutes(7 * 1440), freeUntil: minutes(47 * 60) }),
+      }),
+    );
+    renderConversation();
+    expect(isDisabled(await box())).toBe(false);
+    expect(screen.getByText("Miễn phí thêm 47 giờ")).toBeTruthy();
+    expect(screen.queryByText(/để trả lời/)).toBeNull();
+  });
+
+  it("quá 7 ngày: không còn ô gõ, có câu báo và nút Trả lời trong OA Manager (tab mới)", async () => {
+    stubConversation(convFake({ detail: zalo({ allowed: false, reason: "window_closed" }) }));
+    renderConversation();
+    const link = await screen.findByRole("link", { name: "Trả lời trong OA Manager" });
+    expect(link.getAttribute("href")).toBe("https://oa.zalo.me");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(screen.getByText("Khách chưa nhắn lại 7 ngày nên Zalo không cho gửi từ CRM.")).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Nội dung trả lời" })).toBeNull();
+  });
+});

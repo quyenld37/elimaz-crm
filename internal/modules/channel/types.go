@@ -95,6 +95,9 @@ type SendPolicy struct {
 	Until     *time.Time
 	Remaining *int
 	Reason    DenyReason
+	// FreeUntil: mốc hết miễn phí khi kênh tính phí phần sau của cửa sổ (Zalo OA: 48 giờ sau tương tác cuối, Task 671);
+	// nil khi kênh không tính phí hay đã qua mốc. Until vẫn là mốc hết cửa sổ gửi.
+	FreeUntil *time.Time
 }
 
 // QuickReply là một nút trả lời nhanh kèm tin.

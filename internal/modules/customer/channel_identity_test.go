@@ -198,3 +198,24 @@ func TestAttachChannelIdentity(t *testing.T) {
 		t.Errorf("hồ sơ không có: %v", err)
 	}
 }
+
+// Task 671: danh tính Zalo OA (zalo_uid, phạm vi mã OA) được tìm-hoặc-tạo như fb_psid; cùng mã khách ở hai loại là hai
+// người khác nhau; gọi lại → cùng hồ sơ, không tạo thêm.
+func TestFindOrCreateByIdentityZalo(t *testing.T) {
+	t.Parallel()
+	e := newWriteEnv(t)
+	z := customer.ChannelIdentity{Kind: "zalo_uid", Scope: "388613280878808645", Value: "246845883529197922", DisplayName: "Khách Zalo", NameIsPlaceholder: true}
+	first, err := e.findOrCreate(e.tenant, z)
+	if err != nil || !first.Created {
+		t.Fatalf("lần đầu: %+v %v", first, err)
+	}
+	again, err := e.findOrCreate(e.tenant, z)
+	if err != nil || again.Created || again.CustomerID != first.CustomerID {
+		t.Fatalf("lần hai: %+v %v", again, err)
+	}
+	fb := customer.ChannelIdentity{Kind: "fb_psid", Scope: z.Scope, Value: z.Value, DisplayName: "Khách Facebook"}
+	other, err := e.findOrCreate(e.tenant, fb)
+	if err != nil || !other.Created || other.CustomerID == first.CustomerID {
+		t.Fatalf("fb_psid cùng mã: %+v %v", other, err)
+	}
+}

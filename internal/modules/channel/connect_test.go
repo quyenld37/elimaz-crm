@@ -62,18 +62,26 @@ func (c *testClock) Set(t time.Time) {
 
 func newConnEnv(t *testing.T) *connEnv {
 	t.Helper()
+	a := channeltest.NewConnectorAdapter("facebook")
+	return newConnEnvFor(t, a, a)
+}
+
+// newConnEnvFor dựng env với adapter giả a (gọi, đếm) đăng ký vào bộ adapter dưới dạng reg (a, hay a bọc thêm phần
+// riêng của kênh như OAConnector).
+func newConnEnvFor(t *testing.T, a *channeltest.ConnectorAdapter, reg channel.MessagingAdapter) *connEnv {
+	t.Helper()
 	e := &connEnv{
-		chEnv: newChEnv(t), adapter: channeltest.NewConnectorAdapter("facebook"), kr: testKeyring(t),
+		chEnv: newChEnv(t), adapter: a, kr: testKeyring(t),
 		bus: &realtimetest.RecordingBus{}, clock: &testClock{},
 	}
 	e.actor = identity.AuthUser{TenantID: e.tenant, UserID: e.staff.User(t, e.tenant, "chu@elimaz.test", "active")}
 	// Page giả khác kênh chỉ để testkit tạo người bán own; lấy seller_id của nó.
 	e.seller = e.account(e.staff.ChannelAccount(t, e.tenant, "fakechat", "seed", "Seed")).SellerID
-	reg, err := channel.NewRegistry(e.adapter)
+	r, err := channel.NewRegistry(reg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := channel.Deps{DB: e.staff.App, Queue: queue.NewQueue(), Bus: e.bus, Registry: reg, Keys: e.kr, Now: e.clock.Now}
+	d := channel.Deps{DB: e.staff.App, Queue: queue.NewQueue(), Bus: e.bus, Registry: r, Keys: e.kr, Now: e.clock.Now}
 	e.cmds, e.jobs = channel.CommandHandlers(d), channel.JobHandlers(d)
 	runner := commands.NewRunner(e.staff.App, e.cmds)
 	e.worker = queue.NewWorker(e.staff.App, nil, queue.WorkerOptions{WorkerID: "channel-connect/" + uuid.NewString(), Commands: runner})

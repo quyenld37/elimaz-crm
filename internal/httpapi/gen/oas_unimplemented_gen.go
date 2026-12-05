@@ -425,6 +425,18 @@ func (UnimplementedHandler) ConnectFacebookPage(ctx context.Context, req *Connec
 	return r, ht.ErrNotImplemented
 }
 
+// ConnectZaloOA implements connectZaloOA operation.
+//
+// State sai, hết hạn, đã dùng hay Zalo từ chối mã → 400 oauth_state_invalid; OA của
+// token khác oaId Zalo gửi về → 422 page_not_accessible; OA đã nối với shop khác → 409
+// page_connected_elsewhere; Zalo lỗi tạm → 503 retry_later (chưa lưu gì). Token không bao
+// giờ có trong câu trả lời.
+//
+// POST /api/v1/channels/zalo/oauth/connect
+func (UnimplementedHandler) ConnectZaloOA(ctx context.Context, req *ConnectZaloOARequest, params ConnectZaloOAParams) (r ConnectZaloOARes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CountAuditLogs implements countAuditLogs operation.
 //
 // Cùng bộ lọc với listAuditLogs (không có cursor); bộ lọc sai → 400 invalid_input.
@@ -3634,6 +3646,16 @@ func (UnimplementedHandler) StartLiveSessionManually(ctx context.Context, req *S
 //
 // POST /api/v1/inventory/stocktakes
 func (UnimplementedHandler) StartStocktake(ctx context.Context, req *StartStocktakeRequest, params StartStocktakeParams) (r StartStocktakeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// StartZaloOAuth implements startZaloOAuth operation.
+//
+// Bắt đầu kết nối Zalo OA (OAuth v4 + PKCE, mở trong cùng tab); trả địa chỉ xin
+// quyền có state hạn 15 phút (Task 673).
+//
+// POST /api/v1/channels/zalo/oauth/start
+func (UnimplementedHandler) StartZaloOAuth(ctx context.Context, params StartZaloOAuthParams) (r StartZaloOAuthRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

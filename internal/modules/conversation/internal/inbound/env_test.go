@@ -22,6 +22,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/adapters/facebook"
 	"elimaz.com.vn/crm/internal/adapters/fake"
+	"elimaz.com.vn/crm/internal/adapters/zalo"
 	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/deps"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/inbound"
@@ -80,10 +81,12 @@ type env struct {
 	tenant       uuid.UUID
 	page1, page2 uuid.UUID
 	fakePage     uuid.UUID
-	bus          *realtimetest.RecordingBus
-	reg          *metrics.Registry
-	logs         *syncBuffer
-	handlers     []queue.Handler
+	// zaloOA là tài khoản Zalo OA (chỉ khi dựng với withZalo; Task 671).
+	zaloOA   uuid.UUID
+	bus      *realtimetest.RecordingBus
+	reg      *metrics.Registry
+	logs     *syncBuffer
+	handlers []queue.Handler
 	// runner chạy lệnh của inbound (fetch_post) khi env dựng với máy Meta giả (newEnvWith); nil: lệnh giữ pending.
 	runner *commands.Runner
 	// deps là phụ thuộc handler vào dùng (lấy lại Parts trong test).
@@ -97,6 +100,7 @@ type env struct {
 type envOptions struct {
 	cdn   map[string][]byte
 	store files.FileStore
+	zalo  bool
 }
 
 type envOption func(*envOptions)
@@ -128,6 +132,9 @@ func (c cdnChannel) Download(_ context.Context, rawURL string, maxBytes int64) (
 		ContentType: http.DetectContentType(b), Size: int64(len(b)), SHA256: hex.EncodeToString(sum[:]),
 	}, nil
 }
+
+// withZalo: thêm tài khoản Zalo OA zaloOAExt, adapter và handler vào của nguồn zalo, ZALO_APP_ID = zaloAppID.
+func withZalo() envOption { return func(o *envOptions) { o.zalo = true } }
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
@@ -162,6 +169,11 @@ func newEnvWith(t *testing.T, fg *fakegraph.Server, opts ...envOption) *env {
 	for _, opt := range opts {
 		opt(&o)
 	}
+	if o.zalo {
+		e.zaloOA = staff.ChannelAccount(t, e.tenant, zalo.Key, zaloOAExt, "Elimaz fashion")
+		d.Config.Zalo = config.ZaloConfig{AppID: zaloAppID}
+		sources = append(sources, zalo.New(zalo.Options{AppID: zaloAppID}))
+	}
 	var fbAdapter channel.MessagingAdapter = fb
 	if o.cdn != nil {
 		fbAdapter, d.Files, e.files = cdnChannel{Channel: fb, files: o.cdn}, o.store, o.store
@@ -180,7 +192,11 @@ func newEnvWith(t *testing.T, fg *fakegraph.Server, opts ...envOption) *env {
 		e.runner = commands.NewRunner(staff.App, inbound.Parts(d).Commands)
 	}
 	e.deps = d
-	hs, err := webhooks.InboundJobHandlers(sources, []webhooks.InboundHandler{inbound.NewHandler(d, facebook.Key), inbound.NewHandler(d, fake.Key)})
+	ihs := []webhooks.InboundHandler{inbound.NewHandler(d, facebook.Key), inbound.NewHandler(d, fake.Key)}
+	if o.zalo {
+		ihs = append(ihs, inbound.NewHandler(d, zalo.Key))
+	}
+	hs, err := webhooks.InboundJobHandlers(sources, ihs)
 	if err != nil {
 		t.Fatal(err)
 	}

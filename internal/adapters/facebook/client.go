@@ -1,25 +1,21 @@
 package facebook
 
 import (
-	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
-	"io"
+	"errors"
 	"log/slog"
 	"net/http"
-	"net/http/httptrace"
 	"net/url"
-	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/metrics"
+	"elimaz.com.vn/crm/internal/platform/outcall"
 	"elimaz.com.vn/crm/internal/platform/urlerr"
 )
 
@@ -60,15 +56,7 @@ type Client struct {
 
 // NewClient tạo Graph client.
 func NewClient(o Options) *Client {
-	if o.Now == nil {
-		o.Now = time.Now
-	}
-	if o.HTTP == nil {
-		o.HTTP = &http.Client{Timeout: callTimeout}
-	}
-	if o.Logger == nil {
-		o.Logger = slog.New(slog.DiscardHandler)
-	}
+	o.Now, o.HTTP, o.Logger = outcall.Clock(o.Now), outcall.HTTPClient(o.HTTP, callTimeout), outcall.Logger(o.Logger)
 	return &Client{o: o, base: strings.TrimRight(o.BaseURL, "/"), dl: newDownloader(o.HTTP, o.AttachmentHosts)}
 }
 
@@ -83,37 +71,23 @@ func (c *Client) Do(ctx context.Context, method, path string, token logging.Secr
 }
 
 func (c *Client) do(ctx context.Context, method, path string, token logging.Secret, q url.Values, body, out any) (Meta, error) {
-	ctx, cancel := context.WithTimeout(ctx, callTimeout)
-	defer cancel()
-	var wrote atomic.Bool
-	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
-		WroteRequest: func(i httptrace.WroteRequestInfo) {
-			if i.Err == nil {
-				wrote.Store(true)
-			}
-		},
+	r, err := outcall.Exchange(ctx, c.o.HTTP, callTimeout, maxReply, func(ctx context.Context) (*http.Request, error) {
+		return c.newRequest(ctx, method, path, token, q, body)
 	})
-	req, err := c.newRequest(ctx, method, path, token, q, body)
-	if err != nil {
-		return Meta{}, &GraphError{Sent: NotSent, Message: "dựng yêu cầu Graph", build: true, err: err}
+	if be, ok := errors.AsType[*outcall.BuildError](err); ok {
+		return Meta{}, &GraphError{Sent: NotSent, Message: "dựng yêu cầu Graph", build: true, err: be.Err}
 	}
-	resp, err := c.o.HTTP.Do(req)
-	if err != nil {
-		return Meta{}, transportError(err, wrote.Load(), token)
+	meta := Meta{Usage: ParseUsage(r.Header)}
+	if te, ok := errors.AsType[*outcall.TransportError](err); ok {
+		return meta, transportError(te.Err, te.Wrote, token)
 	}
-	defer func() { _ = resp.Body.Close() }()
-	meta := Meta{Usage: ParseUsage(resp.Header)}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxReply))
-	if err != nil {
-		return meta, transportError(err, true, token)
-	}
-	if ge := decodeError(resp.StatusCode, raw, token); ge != nil {
-		ge.RetryAfter = retryHint(meta.Usage, resp.Header)
+	if ge := decodeError(r.Status, r.Body, token); ge != nil {
+		ge.RetryAfter = retryHint(meta.Usage, r.Header)
 		return meta, ge
 	}
-	if out != nil && len(raw) > 0 {
-		if err := json.Unmarshal(raw, out); err != nil {
-			return meta, &GraphError{HTTPStatus: resp.StatusCode, Sent: MaybeSent, Message: "đọc trả lời Graph", err: err}
+	if out != nil && len(r.Body) > 0 {
+		if err := json.Unmarshal(r.Body, out); err != nil {
+			return meta, &GraphError{HTTPStatus: r.Status, Sent: MaybeSent, Message: "đọc trả lời Graph", err: err}
 		}
 	}
 	return meta, nil
@@ -131,20 +105,9 @@ func (c *Client) newRequest(ctx context.Context, method, path string, token logg
 	if len(v) > 0 {
 		u += "?" + v.Encode()
 	}
-	var rd io.Reader
-	if body != nil {
-		b, err := json.Marshal(body)
-		if err != nil {
-			return nil, fmt.Errorf("mã hóa thân yêu cầu: %w", err)
-		}
-		rd = bytes.NewReader(b)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, u, rd)
+	req, err := outcall.JSONRequest(ctx, method, u, body)
 	if err != nil {
-		return nil, fmt.Errorf("dựng yêu cầu: %w", urlerr.Strip(err))
-	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+		return nil, err //nolint:wrapcheck // outcall đã bọc việc đang làm
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+string(token))
@@ -162,12 +125,8 @@ func (c *Client) proof(token logging.Secret) string {
 // transportError: lỗi mạng. Yêu cầu chưa ghi trọn lên kết nối → chắc chắn chưa gửi; còn lại → có thể đã gửi. Bỏ URL
 // khỏi lỗi; lỗi hết hạn vẫn khớp errors.Is(err, context.DeadlineExceeded).
 func transportError(err error, wrote bool, token logging.Secret) *GraphError {
-	err = urlerr.Strip(err)
-	sent := NotSent
-	if wrote {
-		sent = MaybeSent
-	}
-	return &GraphError{Sent: sent, Message: scrub(redactToken(err.Error(), token)), err: err}
+	err = urlerr.Strip(err) // outcall đã bóc; luồng live (openStream) gọi hc.Do thẳng nên vẫn cần bóc ở đây
+	return &GraphError{Sent: outcall.SentFor(wrote, NotSent, MaybeSent), Message: scrub(redactToken(err.Error(), token)), err: err}
 }
 
 // record ghi chỉ số và một dòng log debug (không token, không thân, đường dẫn đã bỏ mã).
@@ -189,17 +148,7 @@ func (c *Client) record(ctx context.Context, method, path string, took time.Dura
 }
 
 func errorLabel(ge *GraphError) string {
-	switch {
-	case ge.build:
-		return "build"
-	case ge.Code != 0:
-		return strconv.Itoa(ge.Code)
-	case ge.HTTPStatus != 0:
-		return "http_" + strconv.Itoa(ge.HTTPStatus)
-	case ge.Sent == NotSent:
-		return "not_sent"
-	}
-	return "transport"
+	return outcall.ErrorLabel(ge.build, ge.Code, ge.HTTPStatus, ge.Sent == NotSent)
 }
 
 // metricPath thay mỗi đoạn đường dẫn có chữ số (mã Page, PSID, comment, video) bằng ":id".

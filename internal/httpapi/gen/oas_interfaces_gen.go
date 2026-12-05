@@ -169,6 +169,10 @@ type ConnectFacebookPageRes interface {
 	connectFacebookPageRes()
 }
 
+type ConnectZaloOARes interface {
+	connectZaloOARes()
+}
+
 type CountAuditLogsRes interface {
 	countAuditLogsRes()
 }
@@ -1451,6 +1455,10 @@ type StartLiveSessionManuallyRes interface {
 
 type StartStocktakeRes interface {
 	startStocktakeRes()
+}
+
+type StartZaloOAuthRes interface {
+	startZaloOAuthRes()
 }
 
 type StreamRes interface {

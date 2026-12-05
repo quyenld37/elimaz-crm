@@ -4,14 +4,16 @@
 // trong khung Chi tiết bên phải; Page có lỗi giữ nút "Kết nối lại" ở ngoài. "Kết nối bằng mã system user" nằm trong
 // nút ⋯ (HV1). "Kết nối Page Facebook" mở Facebook trong cùng tab (startFacebookOAuth → window.location.assign).
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import {
   disconnectChannel,
   runChannelHealthCheck,
   setChannelHumanAgent,
   setChannelSendMode,
+  connectZaloOa,
   startFacebookOAuth,
+  startZaloOAuth,
   type ChannelAccount,
   type ChannelSendMode,
 } from "../../api";
@@ -33,7 +35,15 @@ import {
 import { RefusalBox } from "../staff/staffData";
 import { ConfirmDialog } from "./settingsKit";
 import { CHANNELS_KEY, useChannels } from "./kenhData";
-import { FEATURE_LABELS, WEBHOOK_FIELDS_TOTAL, channelKind, featuresOf, isFacebookAuthorizeUrl } from "./kenhRules";
+import {
+  FEATURE_LABELS,
+  WEBHOOK_FIELDS_TOTAL,
+  channelKind,
+  featuresOf,
+  isFacebookAuthorizeUrl,
+  isZaloAuthorizeUrl,
+  zaloReturn,
+} from "./kenhRules";
 import { PageAvatar } from "./PageAvatar";
 import { SystemTokenForm } from "./SystemTokenForm";
 import "./kenh.css";
@@ -42,22 +52,78 @@ export const TEXT_BAD_AUTHORIZE_URL = "Địa chỉ đăng nhập Facebook khôn
 /** Chờ kết quả kiểm tra kết nối (báo hiệu channel.status) tối đa chừng này. */
 export const HEALTH_WAIT_MS = 60_000;
 
-/** Bắt đầu đăng nhập Facebook rồi chuyển cả tab sang Facebook (HV35). */
-export function useStartFacebookOAuth() {
-  const start = useWriteAction((key: string) => unwrap(startFacebookOAuth({ headers: { "Idempotency-Key": key } })));
+/** Bắt đầu đăng nhập rồi chuyển cả tab sang trang của kênh khi địa chỉ máy chủ trả đúng máy của kênh (ok). */
+function useStartOAuth(
+  start: (key: string) => Promise<{ authorizeUrl: string }>,
+  ok: (raw: string) => boolean,
+  badText: string,
+) {
+  const begin = useWriteAction(start);
   const [badUrl, setBadUrl] = useState(false);
   const run = async () => {
     setBadUrl(false);
-    const r = await start.run(null);
+    const r = await begin.run(null);
     if (!r.ok) return;
-    if (!isFacebookAuthorizeUrl(r.data.authorizeUrl)) {
+    if (!ok(r.data.authorizeUrl)) {
       setBadUrl(true);
       return;
     }
     window.location.assign(r.data.authorizeUrl);
   };
-  const message = badUrl ? TEXT_BAD_AUTHORIZE_URL : start.message;
-  return { run, pending: start.pending, message };
+  const message = badUrl ? badText : begin.message;
+  return { run, pending: begin.pending, message };
+}
+
+/** Bắt đầu đăng nhập Facebook rồi chuyển cả tab sang Facebook (HV35). */
+export function useStartFacebookOAuth() {
+  return useStartOAuth(
+    (key) => unwrap(startFacebookOAuth({ headers: { "Idempotency-Key": key } })),
+    isFacebookAuthorizeUrl,
+    TEXT_BAD_AUTHORIZE_URL,
+  );
+}
+
+/** Đường màn Kênh mà Callback Url của Zalo chuyển trình duyệt về (ZALO_OAUTH_CONSOLE_URL của ingest). */
+export const ZALO_RETURN_PATH = "/settings/channels";
+export const TEXT_BAD_ZALO_URL = "Địa chỉ xin quyền Zalo không hợp lệ. Thử lại sau ít phút";
+export const TEXT_ZALO_DENIED = "Zalo chưa cấp quyền cho CRM (đã hủy ở trang Zalo). Bấm Kết nối Zalo OA để thử lại";
+
+/** Bắt đầu kết nối Zalo OA rồi chuyển cả tab sang trang xin quyền của Zalo (mockup zalo-0412 mục 1, Task 673). */
+export function useStartZaloOAuth() {
+  return useStartOAuth(
+    (key) => unwrap(startZaloOAuth({ headers: { "Idempotency-Key": key } })),
+    isZaloAuthorizeUrl,
+    TEXT_BAD_ZALO_URL,
+  );
+}
+
+/**
+ * Quay về từ Zalo (Callback Url trên ingest chuyển tiếp code, oa_id, state về màn Kênh): gọi connectZaloOA đúng một lần,
+ * xóa tham số khỏi địa chỉ; nối xong → onConnected (thanh "Đã nối … · đang chỉ xem"); lỗi → message.
+ */
+function useZaloReturn(onConnected: (a: ChannelAccount) => void) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Chỉ đúng trang Kênh (Callback Url của Zalo chuyển về đây); trang quay về của Facebook cũng dựng ChannelsPage với
+  // code, state riêng của Facebook.
+  const [ret] = useState(() =>
+    location.pathname.replace(/\/$/, "") === ZALO_RETURN_PATH ? zaloReturn(location.search) : null,
+  );
+  const started = useRef(false);
+  const connect = useWriteAction((key, b: { code: string; state: string; oaId?: string }) =>
+    unwrap(connectZaloOa({ body: b, headers: { "Idempotency-Key": key } })),
+  );
+  useEffect(() => {
+    if (ret === null || started.current) return;
+    started.current = true;
+    void navigate(location.pathname, { replace: true });
+    if ("error" in ret) return;
+    void connect.run(ret).then((r) => {
+      if (r.ok) onConnected(r.data);
+    });
+  }, [ret, connect, navigate, location.pathname, onConnected]);
+  if (ret !== null && "error" in ret) return { pending: false, message: TEXT_ZALO_DENIED };
+  return { pending: connect.pending, message: connect.message };
 }
 
 /** Page mất quyền (không tính bị Meta chặn): cần quản trị Page kết nối lại. */
@@ -86,24 +152,34 @@ export function LostAccessBar({
   /** Nút "Kết nối lại" trong khung báo; trang Kênh kết nối tắt vì nút đã nằm trên dòng Page (ux-0312 điểm 6). */
   withAction?: boolean;
 }) {
-  const oauth = useStartFacebookOAuth();
+  const fb = useStartFacebookOAuth();
+  const zl = useStartZaloOAuth();
   const lost = accounts.filter(isLostAccess);
   if (lost.length === 0) return null;
+  // Chỉ OA Zalo mất quyền (mockup zalo-0412 mục 4): gọi đúng tên, "Kết nối lại" mở trang xin quyền của Zalo.
+  const allZalo = lost.every((a) => a.channel === "zalo");
+  const oauth = allZalo ? zl : fb;
   return (
     <>
       <Notice
         tone="err"
-        title={`${String(lost.length)} Page mất quyền: ${lostNames(lost)}.`}
+        title={
+          allZalo
+            ? `Zalo OA ${lostNames(lost)} mất kết nối.`
+            : `${String(lost.length)} Page mất quyền: ${lostNames(lost)}.`
+        }
         {...(withAction
           ? {
               action: {
-                label: oauth.pending ? "Đang mở Facebook…" : "Kết nối lại",
+                label: oauth.pending ? (allZalo ? "Đang mở Zalo…" : "Đang mở Facebook…") : "Kết nối lại",
                 onClick: () => void oauth.run(),
               },
             }
           : {})}
       >
-        Vẫn nhận tin, comment nhưng không gửi được; quản trị Page cần kết nối lại.
+        {allZalo
+          ? "Tin gửi cho khách Zalo đang chờ."
+          : "Vẫn nhận tin, comment nhưng không gửi được; quản trị Page cần kết nối lại."}
       </Notice>
       {oauth.message !== null && <Notice tone="err" title={oauth.message} />}
     </>
@@ -132,11 +208,24 @@ function degradedText(reason: string | undefined): { chip: string; title: string
   };
 }
 
+/** Câu của trạng thái degraded theo kênh: OA Zalo dùng "Mất kết nối" (mockup zalo-0412 mục 4), Page giữ câu cũ. */
+function degradedFor(a: ChannelAccount): { chip: string; title: string; detail: string } {
+  const d = degradedText(a.statusReason);
+  if (a.channel !== "zalo" || d.chip !== "Mất quyền") return d;
+  return {
+    chip: "Mất kết nối",
+    title: "Zalo OA mất kết nối.",
+    detail:
+      "Zalo không còn nhận mã truy cập của OA (mã làm mới hết hạn hoặc app bị gỡ quyền). CRM vẫn nhận tin mới nhưng không gửi được. Cần kết nối lại Zalo OA.",
+  };
+}
+
 type Ask = "enable-send" | "disconnect" | null;
 
 /** Một dòng tóm tắt: tính năng chính của kênh, hoặc việc cần làm khi Page lỗi. */
 function summaryOf(a: ChannelAccount): string {
-  if (a.status === "degraded") return "Cần quản trị Page kết nối lại";
+  if (a.status === "degraded")
+    return a.channel === "zalo" ? "Zalo OA · cần kết nối lại" : "Cần quản trị Page kết nối lại";
   if (a.status === "disconnected") return "Đã ngắt, kết nối lại để nhận tin";
   const f = featuresOf(a);
   const short: [boolean, string][] = [
@@ -226,13 +315,8 @@ function ChannelRow({
   const connected = a.status !== "disconnected";
   const f = featuresOf(a);
   const lastError = [sendMode, humanAgent, disconnect, health].find((w) => w.error !== null);
-  const deg = a.status === "degraded" ? degradedText(a.statusReason) : null;
-  const chip =
-    a.status === "active"
-      ? "Đang hoạt động"
-      : a.status === "disconnected"
-        ? "Đã ngắt"
-        : degradedText(a.statusReason).chip;
+  const deg = a.status === "degraded" ? degradedFor(a) : null;
+  const chip = a.status === "active" ? "Đang hoạt động" : a.status === "disconnected" ? "Đã ngắt" : degradedFor(a).chip;
 
   const setMode = async (mode: ChannelSendMode) => {
     const r = await sendMode.run({ id: a.id, mode, expectedVersion: a.version });
@@ -242,19 +326,25 @@ function ChannelRow({
 
   return (
     <div className={fresh ? "chrow is-fresh" : "chrow"}>
-      <PageAvatar name={a.name} url={a.pictureUrl} />
+      <PageAvatar name={a.name} url={a.pictureUrl} channel={a.channel} />
       <div className="stack-sm">
         <div className="row">
           <b className="ellip" title={a.name}>
             {a.name}
           </b>
-          <StatusChip
-            tone={
-              isLostAccess(a) ? "danger" : a.status === "disconnected" ? "off" : statusTone("channelAccount", a.status)
-            }
-          >
-            {chip}
-          </StatusChip>
+          {a.status !== "active" && (
+            <StatusChip
+              tone={
+                isLostAccess(a)
+                  ? "danger"
+                  : a.status === "disconnected"
+                    ? "off"
+                    : statusTone("channelAccount", a.status)
+              }
+            >
+              {chip}
+            </StatusChip>
+          )}
           {connected &&
             (readOnly ? (
               <StatusChip tone="off">Chỉ xem</StatusChip>
@@ -295,7 +385,10 @@ function ChannelRow({
           )}
           <InfoList
             items={[
-              { label: "Loại", value: `${channelKind(a.channel)} · Page ID ${a.externalId}` },
+              {
+                label: "Loại",
+                value: `${channelKind(a.channel)} · ${a.channel === "zalo" ? "OA ID" : "Page ID"} ${a.externalId}`,
+              },
               {
                 label: "Lần kiểm gần nhất",
                 value:
@@ -304,9 +397,21 @@ function ChannelRow({
                     : `${fullTime(a.tokenCheckedAt)} · ${a.status === "active" ? "mã truy cập còn hiệu lực · đủ quyền" : "có lỗi"}`,
               },
               {
-                label: "Webhook",
-                value: `Đã đăng ký ${String(a.subscribedFields.length)}/${String(WEBHOOK_FIELDS_TOTAL)} trường`,
+                label: a.channel === "zalo" ? "Nhận tin" : "Webhook",
+                value:
+                  a.channel === "zalo"
+                    ? "Webhook đặt trong trang app Zalo; mã truy cập CRM tự làm mới"
+                    : `Đã đăng ký ${String(a.subscribedFields.length)}/${String(WEBHOOK_FIELDS_TOTAL)} trường`,
               },
+              ...(a.channel === "zalo"
+                ? [
+                    {
+                      label: "Gửi tin",
+                      value:
+                        "Miễn phí trong 48 giờ sau tin cuối của khách; 48 giờ–7 ngày trừ hạn mức tháng của OA; quá 7 ngày trả lời trong OA Manager",
+                    },
+                  ]
+                : []),
             ]}
           />
           <div className="feats" aria-label="Tính năng kênh hỗ trợ">
@@ -476,6 +581,15 @@ export function ChannelsPage({ top, children }: { top?: ReactNode; children?: Re
   const connectNow = () => {
     void oauth.run();
   };
+  const zaloOAuth = useStartZaloOAuth();
+  const connectZalo = () => {
+    void zaloOAuth.run();
+  };
+  const qcz = useQueryClient();
+  const zaloBack = useZaloReturn((a) => {
+    setJustConnected({ id: a.id, name: `${a.name} (Zalo OA)` });
+    void qcz.invalidateQueries({ queryKey: CHANNELS_KEY });
+  });
   return (
     <div className="chat-set">
       <PageHeader
@@ -491,9 +605,15 @@ export function ChannelsPage({ top, children }: { top?: ReactNode; children?: Re
             >
               {oauth.pending ? "Đang mở Facebook…" : "Thêm Page"}
             </Button>
+            <span className="zalo-connect">
+              <Button loading={zaloOAuth.pending} onClick={connectZalo}>
+                {zaloOAuth.pending ? "Đang mở Zalo…" : "Kết nối Zalo OA"}
+              </Button>
+            </span>
             <ActionMenu
               label="Thêm cách kết nối"
               items={[
+                { label: "Kết nối Zalo OA", onSelect: connectZalo },
                 {
                   label: "Kết nối bằng mã system user",
                   onSelect: () => {
@@ -504,11 +624,14 @@ export function ChannelsPage({ top, children }: { top?: ReactNode; children?: Re
             />
           </>
         }
-        meta="Mỗi dòng là một tài khoản kênh nhắn tin đổ tin vào Hộp chat (hiện có Facebook Page)."
+        meta="Mỗi dòng là một tài khoản kênh nhắn tin đổ tin vào Hộp chat: Facebook Page, Zalo OA."
       />
       {top}
       <LostAccessBar accounts={channels.data?.items ?? []} withAction={false} />
       {oauth.message !== null && <Notice tone="err" title={oauth.message} />}
+      {zaloOAuth.message !== null && <Notice tone="err" title={zaloOAuth.message} />}
+      {zaloBack.pending && <Notice tone="info" title="Đang nối Zalo OA…" />}
+      {zaloBack.message !== null && <Notice tone="err" title={zaloBack.message} />}
       {justConnected !== null && (
         <Notice
           tone="ok"
@@ -550,8 +673,8 @@ export function ChannelsPage({ top, children }: { top?: ReactNode; children?: Re
                 onEnableHandled={() => {
                   setEnableFor(null);
                 }}
-                reconnecting={oauth.pending}
-                onReconnect={connectNow}
+                reconnecting={a.channel === "zalo" ? zaloOAuth.pending : oauth.pending}
+                onReconnect={a.channel === "zalo" ? connectZalo : connectNow}
               />
             ))}
           </div>

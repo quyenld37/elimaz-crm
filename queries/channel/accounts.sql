@@ -45,7 +45,8 @@ WHERE id = @id;
 
 -- name: ClearCredentials :execrows
 UPDATE channel.channel_accounts
-SET credential_enc = NULL, credential_kid = NULL, token_kind = NULL, updated_at = now()
+SET credential_enc = NULL, credential_kid = NULL, token_kind = NULL, refresh_enc = NULL, refresh_kid = NULL,
+    access_expires_at = NULL, refresh_expires_at = NULL, updated_at = now()
 WHERE id = @id;
 
 -- name: SetSendMode :one
@@ -125,3 +126,23 @@ WHERE id = @id;
 UPDATE channel.channel_accounts
 SET token_checked_at = @checked_at, updated_at = now()
 WHERE id = @id;
+
+-- name: SetRefreshToken :execrows
+-- Refresh token mã hóa và hai mốc hết hạn của OA (Task 673); access token ghi bằng SetCredentials cùng tx.
+UPDATE channel.channel_accounts
+SET refresh_enc = @refresh_enc, refresh_kid = @refresh_kid, access_expires_at = @access_expires_at,
+    refresh_expires_at = @refresh_expires_at, updated_at = now()
+WHERE id = @id;
+
+-- name: GetRefreshToken :one
+SELECT tenant_id, refresh_enc, refresh_kid, access_expires_at
+FROM channel.channel_accounts
+WHERE id = @id;
+
+-- name: ListTokenRefreshDue :many
+-- Tài khoản chưa ngắt của shop có access token hết hạn trước @before (lịch channel.token_refresh, Task 673).
+SELECT id, tenant_id, channel, access_expires_at::timestamptz AS access_expires_at
+FROM channel.channel_accounts
+WHERE access_expires_at IS NOT NULL AND access_expires_at < @before AND refresh_enc IS NOT NULL
+  AND status <> 'disconnected'
+ORDER BY id;

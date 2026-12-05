@@ -1,6 +1,6 @@
 // Ô "Mọi Page ▾" nằm cùng hàng với ô tìm ở đầu cột danh sách (mockup ux-0312 C-c; trước đó C2 Task 621): chọn tài khoản kênh,
 // kèm bộ lọc phụ (Trạng thái, Người phụ trách, Nhãn, Loại: `menuExtra`) ở cuối menu ▾ này, không còn nút "Bộ lọc" riêng.
-// Mục đầu "Mọi Page" bỏ lọc tài khoản; mỗi tài khoản: biểu tượng chữ của kênh, tên, chip trạng thái (Mất kết nối, Đã
+// Mục đầu "Mọi kênh" (trước 04/12: "Mọi Page", mockup zalo-0412 mục 5) bỏ lọc tài khoản; mỗi tài khoản: biểu tượng chữ của kênh, tên, chip trạng thái (Mất kết nối, Đã
 // ngắt, Chỉ xem; HV08) và số hội thoại chưa đọc (countConversations, trên 99 → "99+"). Bàn phím: mở bằng Enter / ↓,
 // ↑ ↓ chọn, Enter chốt, Escape đóng (bộ lọc phụ chọn bằng Tab).
 import { useId, useRef, useState, type ReactNode } from "react";
@@ -46,7 +46,7 @@ export function PageColumn({ accounts, counts, value, onChange, menuExtra, extra
   const unreadOf = (id: string) => counts?.byPage.find((c) => c.pageId === id)?.unread ?? 0;
   const total = accounts.reduce((n, a) => n + unreadOf(a.id), 0);
   const options: Option[] = [
-    { id: "", name: "Mọi Page", badge: "", chip: null, unread: total },
+    { id: "", name: "Mọi kênh", badge: "", chip: null, unread: total },
     ...accounts.map((a) => ({
       id: a.id,
       name: a.name,

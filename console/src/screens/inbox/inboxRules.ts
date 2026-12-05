@@ -209,16 +209,19 @@ export function initial(name: string): string {
 
 /** Biểu tượng chữ của kênh (mockup Kênh kết nối, HV32: mọi kênh cùng một kiểu, không màu thương hiệu). */
 export function channelBadge(channel: string): string {
+  if (channel === "zalo") return "Z";
   return channel === "facebook" ? "FB" : channel.slice(0, 2).toUpperCase();
 }
 
 /** Tên loại tài khoản trong câu chữ: Page cho Facebook. */
 export function accountNoun(a: Pick<ChannelAccount, "channel">): string {
+  if (a.channel === "zalo") return "Zalo OA";
   return a.channel === "facebook" ? "Page" : "Tài khoản";
 }
 
 /** Tên nền tảng của kênh trong câu chữ. */
 export function channelName(a: Pick<ChannelAccount, "channel">): string {
+  if (a.channel === "zalo") return "Zalo";
   return a.channel === "facebook" ? "Facebook" : a.channel;
 }
 

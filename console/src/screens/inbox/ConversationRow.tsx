@@ -15,6 +15,8 @@ export interface ConversationRowProps {
   selected: boolean;
   fresh: boolean;
   now: number;
+  /** Hội thoại của OA Zalo: huy hiệu chữ "Z" thay dấu loại tin (mockup zalo-0412 mục 5). */
+  zalo?: boolean;
   measure: (el: HTMLAnchorElement | null) => void;
 }
 
@@ -48,7 +50,16 @@ function lastLine(row: ConversationSummary) {
   return text === "" ? "" : `Bạn: ${text}`;
 }
 
-export function ConversationRow({ row, index, search, selected, fresh, now, measure }: ConversationRowProps) {
+/** Huy hiệu kênh Zalo (chữ "Z", cùng chỗ dấu loại tin). */
+function ZaloMark() {
+  return (
+    <span className="bd bd-z" role="img" aria-label="Zalo" title="Zalo">
+      Z
+    </span>
+  );
+}
+
+export function ConversationRow({ row, index, search, selected, fresh, now, zalo, measure }: ConversationRowProps) {
   const cls = ["cv", fresh ? "is-new" : "", row.unreadCount > 0 ? "is-unread" : ""].filter((c) => c !== "").join(" ");
   return (
     <Link
@@ -60,7 +71,7 @@ export function ConversationRow({ row, index, search, selected, fresh, now, meas
     >
       <span className="av">
         <span aria-hidden="true">{initial(row.customer.name)}</span>
-        <KindMark kind={row.kind} />
+        {zalo === true ? <ZaloMark /> : <KindMark kind={row.kind} />}
       </span>
       <span className="cv-body">
         <span className="cv-n ellip">

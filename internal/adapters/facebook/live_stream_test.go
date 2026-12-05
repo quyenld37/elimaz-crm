@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"elimaz.com.vn/crm/internal/adapters/facebook"
 	"elimaz.com.vn/crm/internal/modules/channel"
+	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/webhooks"
 	"elimaz.com.vn/crm/internal/testkit/fakegraph"
 )
@@ -148,5 +150,27 @@ func waitFor(t *testing.T, cond func() bool) {
 			t.Fatal("quá 5 s chưa đúng")
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// Task 672 (reviewer): mở luồng gặp lỗi kết nối → lỗi không mang URL luồng (có appsecret_proof), Message không lộ.
+func TestStreamComments_ConnectErrorHidesURL(t *testing.T) {
+	t.Parallel()
+	closed := httptest.NewServer(http.NotFoundHandler())
+	closed.Close()
+	ch := facebook.New(facebook.Options{
+		BaseURL: closed.URL, StreamingBaseURL: closed.URL, Version: "v26.0", AppID: testAppID,
+		AppSecret: logging.Secret(testAppSecret), HTTP: &http.Client{Timeout: time.Second},
+	})
+	_, err := ch.StreamComments(t.Context(), channel.ChannelAccount{ExternalID: testPageID},
+		channel.Credentials{AccessToken: testToken}, liveVideoID, liveBase)
+	ge, ok := errors.AsType[*facebook.GraphError](err)
+	if !ok {
+		t.Fatalf("mong *GraphError, có %v", err)
+	}
+	for _, s := range []string{err.Error(), ge.Message, fmt.Sprint(errors.Unwrap(err))} {
+		if strings.Contains(s, "appsecret_proof") || strings.Contains(s, "live_comments") {
+			t.Errorf("lỗi lộ URL luồng: %s", s)
+		}
 	}
 }

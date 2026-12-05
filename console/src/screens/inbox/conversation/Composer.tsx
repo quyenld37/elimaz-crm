@@ -21,7 +21,7 @@ import { unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { IMAGE_ACCEPT } from "../../products/imageRules";
 import { useUploads, type UploadOptions } from "../../products/useUpload";
-import { composerPolicy, TEXT_NO_REPLY } from "./conversationRules";
+import { composerPolicy, OA_MANAGER_URL, TEXT_NO_REPLY, zaloWindow } from "./conversationRules";
 import { idem, sendErrorText, useRenderTemplate, useSendMessage } from "./messageWrites";
 import type { ReplyTarget } from "./MessageBubble";
 import { slashQuery, TemplateMenu, useTemplates } from "./TemplateMenu";
@@ -234,12 +234,17 @@ export function Composer({
   const err = toComment ? writeTarget.error : (send.error ?? render.error);
   const replyLocked = toComment ? targetLocked : policy.locked;
   const sending = toComment ? writeTarget.pending : send.pending;
+  const zalo = toComment ? null : zaloWindow(detail, nowMs);
+  // Zalo quá 7 ngày (mockup zalo-0412 mục 6): ô soạn thay bằng câu báo và lối sang OA Manager.
+  const oaManager = !toComment && policy.locked && policy.oaManager === true;
   const clock =
-    !toComment && !policy.locked && policy.clock !== null
-      ? policy.humanAgent
-        ? `Còn ${policy.clock}`
-        : `Còn ${policy.clock} để trả lời`
-      : "";
+    zalo !== null
+      ? ""
+      : !toComment && !policy.locked && policy.clock !== null
+        ? policy.humanAgent
+          ? `Còn ${policy.clock}`
+          : `Còn ${policy.clock} để trả lời`
+        : "";
 
   return (
     <div className={tab === "note" ? "cmp is-note" : "cmp"}>
@@ -321,6 +326,7 @@ export function Composer({
         </>
       ) : (
         <>
+          {zalo !== null && <p className={zalo.paid ? "zwin is-paid small" : "zwin small"}>{zalo.text}</p>}
           {menuOpen && (
             <TemplateMenu
               items={items}
@@ -331,7 +337,17 @@ export function Composer({
               onPick={(t) => void pick(t)}
             />
           )}
-          {replyLocked && (
+          {oaManager && (
+            <div className="zclosed small">
+              <span>{policy.title}</span>
+              <div className="box-act">
+                <Button size="sm" href={OA_MANAGER_URL} target="_blank">
+                  Trả lời trong OA Manager
+                </Button>
+              </div>
+            </div>
+          )}
+          {replyLocked && !oaManager && (
             <div className={`box ${toComment ? "box-info" : policy.locked ? policy.box : "box-info"} small`}>
               {toComment ? (
                 <b>{!canReply ? TEXT_NO_REPLY : "Chỉ xem: CRM không gửi gì ra Facebook."}</b>
@@ -374,73 +390,75 @@ export function Composer({
               ))}
             </ul>
           )}
-          <div className="cbox">
-            {!toComment && (
-              <>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept={IMAGE_ACCEPT}
-                  multiple
-                  hidden
-                  aria-label="Chọn ảnh gửi khách"
-                  onChange={(e) => {
-                    const files = Array.from(e.target.files ?? []);
-                    if (files.length > 0) uploads.add(files);
-                    e.target.value = "";
-                  }}
-                />
-                <Button variant="text" disabled={policy.locked} onClick={() => fileRef.current?.click()}>
-                  Ảnh
-                </Button>
-                <Button
-                  variant="text"
-                  disabled={policy.locked}
-                  aria-label="Mẫu /"
-                  onClick={() => {
-                    setText("/");
-                    setMenuClosed(false);
-                    setActive(0);
-                  }}
-                >
-                  /
-                </Button>
-              </>
-            )}
-            <textarea
-              className="input"
-              aria-label={
-                toComment ? (target.mode === "public" ? "Trả lời công khai" : "Nhắn riêng") : "Nội dung trả lời"
-              }
-              placeholder={
-                toComment
-                  ? target.mode === "public"
-                    ? "Trả lời hiện dưới comment trên Page…"
-                    : "Tin riêng tới hộp thư của khách…"
-                  : policy.locked
-                    ? "Nhắn cho khách…"
-                    : "Gõ trả lời… gõ / để chọn mẫu"
-              }
-              disabled={replyLocked}
-              maxLength={toComment ? (target.mode === "public" ? 8000 : 2000) : TEXT_MAX}
-              rows={1}
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setMenuClosed(false);
-                setActive(0);
-                onTyping(e.target.value !== "");
-              }}
-              onKeyDown={onKey}
-            />
-            <Button
-              variant="primary"
-              disabled={replyLocked || sending || text.trim() === ""}
-              onClick={() => void submit()}
-            >
-              {sendLabel}
-            </Button>
-          </div>
+          {!oaManager && (
+            <div className="cbox">
+              {!toComment && (
+                <>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept={IMAGE_ACCEPT}
+                    multiple
+                    hidden
+                    aria-label="Chọn ảnh gửi khách"
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files ?? []);
+                      if (files.length > 0) uploads.add(files);
+                      e.target.value = "";
+                    }}
+                  />
+                  <Button variant="text" disabled={policy.locked} onClick={() => fileRef.current?.click()}>
+                    Ảnh
+                  </Button>
+                  <Button
+                    variant="text"
+                    disabled={policy.locked}
+                    aria-label="Mẫu /"
+                    onClick={() => {
+                      setText("/");
+                      setMenuClosed(false);
+                      setActive(0);
+                    }}
+                  >
+                    /
+                  </Button>
+                </>
+              )}
+              <textarea
+                className="input"
+                aria-label={
+                  toComment ? (target.mode === "public" ? "Trả lời công khai" : "Nhắn riêng") : "Nội dung trả lời"
+                }
+                placeholder={
+                  toComment
+                    ? target.mode === "public"
+                      ? "Trả lời hiện dưới comment trên Page…"
+                      : "Tin riêng tới hộp thư của khách…"
+                    : policy.locked
+                      ? "Nhắn cho khách…"
+                      : "Gõ trả lời… gõ / để chọn mẫu"
+                }
+                disabled={replyLocked}
+                maxLength={toComment ? (target.mode === "public" ? 8000 : 2000) : TEXT_MAX}
+                rows={1}
+                value={text}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setMenuClosed(false);
+                  setActive(0);
+                  onTyping(e.target.value !== "");
+                }}
+                onKeyDown={onKey}
+              />
+              <Button
+                variant="primary"
+                disabled={replyLocked || sending || text.trim() === ""}
+                onClick={() => void submit()}
+              >
+                {sendLabel}
+              </Button>
+            </div>
+          )}
           {err !== null && (
             <p className="small err-text" role="alert">
               {sendErrorText(err)}

@@ -51,40 +51,52 @@ type ccEnv struct {
 
 func newCCEnv(t *testing.T) *ccEnv {
 	t.Helper()
-	e := &ccEnv{t: t, staff: testkit.OpenStaff(t), keys: cfaccesstest.AccessKeyServer(t), adapter: channeltest.NewConnectorAdapter("facebook")}
+	adapter := channeltest.NewConnectorAdapter("facebook")
+	adapter.AddCode("code-1", "EAAB-user-1")
+	adapter.AddPages("EAAB-user-1",
+		channeltest.FakePage{
+			PageID: "1001", Name: "Shop Một", Token: "EAAB-page-1", CanMessage: true, CanModerate: true,
+			PictureURL: ccPicture, Category: "Clothing (Brand)",
+		},
+		channeltest.FakePage{PageID: "1002", Name: "Shop Hai", Token: "EAAB-page-2", CanMessage: true})
+	adapter.AddPages("EAAB-system-9",
+		channeltest.FakePage{PageID: "1003", Name: "Shop Ba", Token: "EAAB-page-3", CanMessage: true, CanModerate: true})
+	e := newCCBase(t, adapter, time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC), func(d *Deps) {
+		d.Config.Meta = config.MetaConfig{
+			Enabled: true, AppID: "1626301872631379", LoginConfigID: "cfg-77", GraphVersion: "v26.0",
+			OAuthRedirectURL: "https://crm.elimaz.test/channels/facebook/callback",
+		}
+	})
+	e.adapter = adapter
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, ccOwner2, "active"), rolePerms(t, "owner"), "all", "")
+	return e
+}
+
+// newCCBase dựng shop A (người bán own, chủ shop ccOwner, nhân viên ccSale chỉ đọc hội thoại), khóa mã hóa, bộ adapter
+// chỉ có a, đồng hồ dừng ở start; tune sửa Deps trước khi dựng máy chủ.
+func newCCBase(t *testing.T, a channel.MessagingAdapter, start time.Time, tune func(*Deps)) *ccEnv {
+	t.Helper()
+	e := &ccEnv{t: t, staff: testkit.OpenStaff(t), keys: cfaccesstest.AccessKeyServer(t)}
 	e.tenant = e.staff.Tenant(t, "A")
 	// Người bán own của shop (testkit tạo cùng Page giả).
 	e.staff.ChannelAccount(t, e.tenant, "fakechat", "seed", "Seed")
-	owner := rolePerms(t, "owner")
-	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, ccOwner, "active"), owner, "all", "")
-	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, ccOwner2, "active"), owner, "all", "")
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, ccOwner, "active"), rolePerms(t, "owner"), "all", "")
 	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, ccSale, "active"), []string{"conversation.read"}, "all", "")
 	kr, err := fieldcrypt.ParseKeyring(logging.Secret("k1:" + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{5}, 32))))
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.kr = kr
-	e.adapter.AddCode("code-1", "EAAB-user-1")
-	e.adapter.AddPages("EAAB-user-1",
-		channeltest.FakePage{
-			PageID: "1001", Name: "Shop Một", Token: "EAAB-page-1", CanMessage: true, CanModerate: true,
-			PictureURL: ccPicture, Category: "Clothing (Brand)",
-		},
-		channeltest.FakePage{PageID: "1002", Name: "Shop Hai", Token: "EAAB-page-2", CanMessage: true})
-	e.adapter.AddPages("EAAB-system-9",
-		channeltest.FakePage{PageID: "1003", Name: "Shop Ba", Token: "EAAB-page-3", CanMessage: true, CanModerate: true})
-	reg, err := channel.NewRegistry(e.adapter)
+	reg, err := channel.NewRegistry(a)
 	if err != nil {
 		t.Fatal(err)
 	}
-	start := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
 	e.now.Store(&start)
 	d := testServerDeps(t, e.staff, e.keys, 0)
 	d.Channels, d.ChannelKeys = reg, kr
 	d.Now = func() time.Time { return *e.now.Load() }
-	d.Config.Meta = config.MetaConfig{
-		Enabled: true, AppID: "1626301872631379", LoginConfigID: "cfg-77", GraphVersion: "v26.0",
-		OAuthRedirectURL: "https://crm.elimaz.test/channels/facebook/callback",
+	if tune != nil {
+		tune(&d)
 	}
 	e.srv = NewServer(d)
 	return e
@@ -102,10 +114,16 @@ func (e *ccEnv) post(email, path, body string) *httptest.ResponseRecorder {
 	return serveAs(e.srv, e.keys, http.MethodPost, path, email, nextKey(), body)
 }
 
-// startState gọi start bằng email và trả state trong authorizeUrl.
+// startState gọi start của Facebook bằng email và trả state trong authorizeUrl.
 func (e *ccEnv) startState(email string) string {
 	e.t.Helper()
-	rec := e.post(email, "/api/v1/channels/facebook/oauth/start", "")
+	return e.startStateAt(email, "/api/v1/channels/facebook/oauth/start")
+}
+
+// startStateAt gọi start ở path bằng email và trả state trong authorizeUrl.
+func (e *ccEnv) startStateAt(email, path string) string {
+	e.t.Helper()
+	rec := e.post(email, path, "")
 	if rec.Code != http.StatusOK {
 		e.t.Fatalf("start: %d %s", rec.Code, rec.Body.String())
 	}

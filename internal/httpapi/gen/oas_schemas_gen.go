@@ -7921,6 +7921,7 @@ func (s *ChannelAccount) SetPictureUrl(val OptURI) {
 }
 
 func (*ChannelAccount) connectFacebookPageRes()   {}
+func (*ChannelAccount) connectZaloOARes()         {}
 func (*ChannelAccount) disconnectChannelRes()     {}
 func (*ChannelAccount) pageBackToReadOnlyRes()    {}
 func (*ChannelAccount) runChannelHealthCheckRes() {}
@@ -11026,6 +11027,44 @@ func (s *ConnectFacebookPageRequest) SetSessionId(val OptUUID) {
 // SetSystemUserToken sets the value of SystemUserToken.
 func (s *ConnectFacebookPageRequest) SetSystemUserToken(val OptString) {
 	s.SystemUserToken = val
+}
+
+// Ref: #/components/schemas/ConnectZaloOARequest
+type ConnectZaloOARequest struct {
+	Code  string `json:"code"`
+	State string `json:"state"`
+	// Mã OA Zalo gửi kèm khi quay về (oa_id); có thì phải khớp OA của token.
+	OaId OptString `json:"oaId"`
+}
+
+// GetCode returns the value of Code.
+func (s *ConnectZaloOARequest) GetCode() string {
+	return s.Code
+}
+
+// GetState returns the value of State.
+func (s *ConnectZaloOARequest) GetState() string {
+	return s.State
+}
+
+// GetOaId returns the value of OaId.
+func (s *ConnectZaloOARequest) GetOaId() OptString {
+	return s.OaId
+}
+
+// SetCode sets the value of Code.
+func (s *ConnectZaloOARequest) SetCode(val string) {
+	s.Code = val
+}
+
+// SetState sets the value of State.
+func (s *ConnectZaloOARequest) SetState(val string) {
+	s.State = val
+}
+
+// SetOaId sets the value of OaId.
+func (s *ConnectZaloOARequest) SetOaId(val OptString) {
+	s.OaId = val
 }
 
 // Ref: #/components/schemas/ConversationAssignment
@@ -18214,6 +18253,7 @@ func (*ErrorStatusCode) completeUploadRes()                {}
 func (*ErrorStatusCode) confirmCodStatementRes()           {}
 func (*ErrorStatusCode) confirmOrderRes()                  {}
 func (*ErrorStatusCode) connectFacebookPageRes()           {}
+func (*ErrorStatusCode) connectZaloOARes()                 {}
 func (*ErrorStatusCode) countAuditLogsRes()                {}
 func (*ErrorStatusCode) countBalancesRes()                 {}
 func (*ErrorStatusCode) countCodStatementsRes()            {}
@@ -18534,6 +18574,7 @@ func (*ErrorStatusCode) startFacebookOAuthRes()            {}
 func (*ErrorStatusCode) startLaunchStepRes()               {}
 func (*ErrorStatusCode) startLiveSessionManuallyRes()      {}
 func (*ErrorStatusCode) startStocktakeRes()                {}
+func (*ErrorStatusCode) startZaloOAuthRes()                {}
 func (*ErrorStatusCode) streamRes()                        {}
 func (*ErrorStatusCode) syncCarrierLocationsRes()          {}
 func (*ErrorStatusCode) syncShipmentRes()                  {}
@@ -48500,7 +48541,10 @@ type SendPolicy struct {
 	Allowed bool        `json:"allowed"`
 	Mode    OptSendMode `json:"mode"`
 	// Hết hạn cửa sổ gửi hiện tại.
-	Until     OptDateTime       `json:"until"`
+	Until OptDateTime `json:"until"`
+	// Mốc hết miễn phí khi kênh tính phí phần sau của cửa sổ (Zalo OA, 48 giờ sau
+	// tương tác cuối của khách); không có khi kênh không tính phí hay đã qua mốc.
+	FreeUntil OptDateTime       `json:"freeUntil"`
 	Remaining OptInt32          `json:"remaining"`
 	Reason    OptSendDenyReason `json:"reason"`
 }
@@ -48518,6 +48562,11 @@ func (s *SendPolicy) GetMode() OptSendMode {
 // GetUntil returns the value of Until.
 func (s *SendPolicy) GetUntil() OptDateTime {
 	return s.Until
+}
+
+// GetFreeUntil returns the value of FreeUntil.
+func (s *SendPolicy) GetFreeUntil() OptDateTime {
+	return s.FreeUntil
 }
 
 // GetRemaining returns the value of Remaining.
@@ -48543,6 +48592,11 @@ func (s *SendPolicy) SetMode(val OptSendMode) {
 // SetUntil sets the value of Until.
 func (s *SendPolicy) SetUntil(val OptDateTime) {
 	s.Until = val
+}
+
+// SetFreeUntil sets the value of FreeUntil.
+func (s *SendPolicy) SetFreeUntil(val OptDateTime) {
+	s.FreeUntil = val
 }
 
 // SetRemaining sets the value of Remaining.
@@ -63591,3 +63645,20 @@ func (s *WebWard) SetCode(val string) {
 func (s *WebWard) SetName(val string) {
 	s.Name = val
 }
+
+// Ref: #/components/schemas/ZaloOAuthStart
+type ZaloOAuthStart struct {
+	AuthorizeUrl url.URL `json:"authorizeUrl"`
+}
+
+// GetAuthorizeUrl returns the value of AuthorizeUrl.
+func (s *ZaloOAuthStart) GetAuthorizeUrl() url.URL {
+	return s.AuthorizeUrl
+}
+
+// SetAuthorizeUrl sets the value of AuthorizeUrl.
+func (s *ZaloOAuthStart) SetAuthorizeUrl(val url.URL) {
+	s.AuthorizeUrl = val
+}
+
+func (*ZaloOAuthStart) startZaloOAuthRes() {}

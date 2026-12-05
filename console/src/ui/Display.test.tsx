@@ -71,6 +71,11 @@ describe("StatusChip, Avatar", () => {
     ["  ", "?"],
     ["", "?"],
     ["đỗ quyên", "ĐQ"],
+    // Soát Task 675: từ bắt đầu bằng ký hiệu (dấu gạch, ngoặc, emoji) không thành chữ viết tắt.
+    ["Elimaz fashion — Đầm", "FĐ"],
+    ["Mai (fb)", "M"],
+    ["😀 Lan", "L"],
+    ["— —", "?"],
   ])("initials(%j) = %s", (name, want) => {
     expect(initials(name)).toBe(want);
   });

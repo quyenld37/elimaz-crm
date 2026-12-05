@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderScreens } from "../../app/screenTestkit";
-import { TEXT_BAD_AUTHORIZE_URL } from "./ChannelsPage";
+import { TEXT_BAD_AUTHORIZE_URL, TEXT_BAD_ZALO_URL, TEXT_ZALO_DENIED } from "./ChannelsPage";
 import { P1, P2, account, newFake, stubDialog, stubKenh, type KenhFake } from "./kenhTestkit";
 import { screens } from "./route";
 
@@ -52,7 +52,8 @@ describe("danh sách tài khoản kênh", () => {
     renderPage();
     const r = await row("ELIMAZ");
     expect(within(r).getByRole("img", { name: "ELIMAZ" }).textContent).toBe("E");
-    expect(within(r).getByText("Đang hoạt động")).toBeTruthy();
+    // zalo-0412 (chủ shop chốt 04/12): dòng bình thường không còn chip "Đang hoạt động", chỉ chip khi có vấn đề.
+    expect(within(r).queryByText("Đang hoạt động")).toBeNull();
     expect(within(r).getByText("Chỉ xem")).toBeTruthy();
     expect(within(r).getByText("Facebook Page · nhắn tin, comment, Live")).toBeTruthy();
     expect(within(r).getByRole("button", { name: "Chi tiết ELIMAZ" })).toBeTruthy();
@@ -358,5 +359,71 @@ describe("Human Agent, kiểm tra, ngắt kết nối", () => {
     await waitFor(() => {
       expect(fake.writes[0]?.path).toMatch(/\/disconnect$/);
     });
+  });
+});
+
+// Task 675 (mockup zalo-0412, chủ shop chốt 04/12): nút Kết nối Zalo OA, quay về từ Zalo, dòng OA Zalo.
+describe("Kết nối Zalo OA", () => {
+  it("bấm Kết nối Zalo OA → startZaloOAuth rồi mở trang xin quyền của Zalo trong cùng tab", async () => {
+    fake.replies.push({ status: 200, body: { authorizeUrl: "https://oauth.zaloapp.com/v4/oa/permission?state=s" } });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Kết nối Zalo OA" }));
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith("https://oauth.zaloapp.com/v4/oa/permission?state=s");
+    });
+    expect(fake.writes[0]?.path).toBe("/api/v1/channels/zalo/oauth/start");
+    expect(fake.writes[0]?.key).not.toBeNull();
+  });
+
+  it("máy chủ trả địa chỉ không phải oauth.zaloapp.com → không mở, báo lỗi", async () => {
+    fake.replies.push({ status: 200, body: { authorizeUrl: "https://evil.example/zalo" } });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Kết nối Zalo OA" }));
+    expect(await screen.findByText(TEXT_BAD_ZALO_URL)).toBeTruthy();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("quay về từ Zalo (code, oa_id, state) → nối OA đúng một lần, thanh Đã nối … · đang chỉ xem", async () => {
+    fake.replies.push({
+      status: 200,
+      body: account({ id: P2, name: "Elimaz fashion", channel: "zalo", externalId: "2669" }),
+    });
+    renderScreens(screens, "/settings/channels?code=c-1&oa_id=2669&state=st-1");
+    expect(await screen.findByText("Đã nối Elimaz fashion (Zalo OA) · đang chỉ xem")).toBeTruthy();
+    const connects = fake.writes.filter((w) => w.path === "/api/v1/channels/zalo/oauth/connect");
+    expect(connects).toHaveLength(1);
+    expect(connects[0]?.body).toEqual({ code: "c-1", state: "st-1", oaId: "2669" });
+  });
+
+  it("Zalo báo lỗi (người dùng hủy) → câu báo, không gọi API", async () => {
+    renderScreens(screens, "/settings/channels?error=access_denied");
+    expect(await screen.findByText(TEXT_ZALO_DENIED)).toBeTruthy();
+    expect(fake.writes).toHaveLength(0);
+  });
+
+  it("dòng OA Zalo: huy hiệu không màu, tóm tắt Zalo OA, chi tiết ghi OA ID và luật gửi 48 giờ / 7 ngày", async () => {
+    fake.channels = [account({ id: P2, name: "Elimaz fashion", channel: "zalo", externalId: "2669" })];
+    renderPage();
+    const r = await row("Elimaz fashion");
+    expect(within(r).getByText(/^Zalo OA/)).toBeTruthy();
+    const d = await detail("Elimaz fashion");
+    expect(within(d).getByText(/Zalo OA · OA ID 2669/)).toBeTruthy();
+    expect(within(d).getByText(/48 giờ/)).toBeTruthy();
+  });
+});
+
+it('OA Zalo mất kết nối: khung đỏ và chip gọi đúng Zalo OA "mất kết nối", dòng có Kết nối lại (mở trang xin quyền Zalo)', async () => {
+  fake.channels = [
+    account({ id: P2, name: "Elimaz fashion", channel: "zalo", status: "degraded", statusReason: "token_invalid" }),
+  ];
+  fake.replies.push({ status: 200, body: { authorizeUrl: "https://oauth.zaloapp.com/v4/oa/permission?state=r" } });
+  renderPage();
+  expect(await screen.findByText("Zalo OA Elimaz fashion mất kết nối.")).toBeTruthy();
+  expect(screen.getByText("Tin gửi cho khách Zalo đang chờ.")).toBeTruthy();
+  const r = await row("Elimaz fashion");
+  expect(within(r).getByText("Mất kết nối")).toBeTruthy();
+  fireEvent.click(within(r).getByRole("button", { name: "Kết nối lại" }));
+  await waitFor(() => {
+    expect(assign).toHaveBeenCalledWith("https://oauth.zaloapp.com/v4/oa/permission?state=r");
   });
 });

@@ -21,10 +21,22 @@ import (
 	"elimaz.com.vn/crm/internal/platform/webhooks"
 )
 
-// sourceFacebook là khóa nguồn (và cột channel_accounts.channel) của kênh Facebook: echo của CRM mang app_id =
-// META_APP_ID. Nguồn khác (kênh giả fakechat, chỉ ngoài production) không có app id: echo của CRM mang app id là chính
-// khóa nguồn (tệp task-153, Quyết định 3).
-const sourceFacebook = "facebook"
+// sourceFacebook, sourceZalo là khóa nguồn (và cột channel_accounts.channel) của kênh Facebook, Zalo OA: echo của CRM
+// mang app_id = META_APP_ID, ZALO_APP_ID. Nguồn khác (kênh giả fakechat, chỉ ngoài production) không có app id: echo
+// của CRM mang app id là chính khóa nguồn (tệp task-153, Quyết định 3).
+const (
+	sourceFacebook = "facebook"
+	sourceZalo     = "zalo"
+)
+
+// identityLabel: loại danh tính khách và tên tạm của khách mới theo nguồn source; nguồn khác Zalo dùng của Facebook
+// (kể cả kênh giả).
+func identityLabel(source string) (customer.IdentityKind, string) {
+	if source == sourceZalo {
+		return customer.IdentityZaloUID, "Khách Zalo"
+	}
+	return customer.IdentityFBPSID, placeholderName
+}
 
 // permConversationRead là quyền báo hiệu hội thoại đòi (Q36: theo Page).
 const permConversationRead identity.Permission = "conversation.read"
@@ -52,8 +64,11 @@ type handler struct {
 // hàm; loại chưa xử lý → chỉ số inbound_ignored (nhãn loại), xong việc. Data hỏng → queue.ErrPermanent.
 func NewHandler(d deps.Deps, source string) webhooks.InboundHandler { //nolint:ireturn // handler vào là interface của nền tảng
 	own := source
-	if source == sourceFacebook {
+	switch source {
+	case sourceFacebook:
 		own = d.Config.Meta.AppID
+	case sourceZalo:
+		own = d.Config.Zalo.AppID
 	}
 	return &handler{d: d, source: source, ownAppID: own, now: d.Clock()}
 }
@@ -157,15 +172,14 @@ func (h *handler) thread(ctx context.Context, tx pgx.Tx, acc channel.ChannelAcco
 	return row.ID, row.Inserted, nil
 }
 
-// customerFor tìm hoặc tạo khách theo PSID user của Page acc (nhóm 5 ADR-46, khóa tư vấn danh tính trước). name rỗng →
+// customerFor tìm hoặc tạo khách theo mã user của Page (OA) acc (fb_psid; zalo_uid với nguồn zalo) (nhóm 5 ADR-46, khóa tư vấn danh tính trước). name rỗng →
 // tên tạm placeholderName (tin nhắn); khác rỗng → tên thật kênh gửi kèm (comment). Chỉ dùng tên khi tạo mới.
 func (h *handler) customerFor(ctx context.Context, tx pgx.Tx, acc channel.ChannelAccount, user, name string,
 ) (customer.ChannelCustomer, error) {
-	in := customer.ChannelIdentity{
-		Kind: string(customer.IdentityFBPSID), Scope: acc.ExternalID, Value: user, DisplayName: name,
-	}
+	kind, placeholder := identityLabel(h.source)
+	in := customer.ChannelIdentity{Kind: string(kind), Scope: acc.ExternalID, Value: user, DisplayName: name}
 	if name == "" {
-		in.DisplayName, in.NameIsPlaceholder = placeholderName, true
+		in.DisplayName, in.NameIsPlaceholder = placeholder, true
 	}
 	w := customer.Writer{Events: h.d.Events, Queue: h.d.Queue, Realtime: h.d.Bus}
 	cc, err := w.FindOrCreateByIdentity(ctx, tx, in, customer.Actor{Type: customer.ActorSystem}, h.now().UTC())

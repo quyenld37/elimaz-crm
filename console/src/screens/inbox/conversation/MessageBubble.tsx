@@ -58,13 +58,17 @@ export interface BubbleContext {
   canReply: boolean;
   readOnly: boolean;
   features: ChannelFeatures | undefined;
+  /** Khóa kênh của tài khoản (facebook, zalo): chữ "gửi ngoài CRM" theo kênh (mockup zalo-0412 mục 7). */
+  channel?: string;
   nowMs: number;
   onChanged: () => void;
 }
 
-/** Người gửi của tin ra: tự động, ngoài CRM, hay tên nhân viên. */
-function outWho(m: ChatMessage): string {
+/** Người gửi của tin ra: tự động, ngoài CRM (Zalo: nhân viên gửi từ OA Manager), hay tên nhân viên. */
+export function outWho(m: ChatMessage, channel?: string): string {
   if (m.origin === "automation") return m.senderName === undefined ? "Tự động" : `Tự động · ${m.senderName}`;
+  if (channel === "zalo" && m.origin === "page_external") return "Gửi từ OA Manager";
+  if (channel === "zalo" && m.origin === "own_echo_unmatched") return "Gửi qua Zalo (ngoài CRM)";
   if (m.origin === "page_external" || m.origin === "own_echo_unmatched") return "Gửi từ ứng dụng Meta (ngoài CRM)";
   return m.senderName ?? m.sender?.name ?? "";
 }
@@ -92,7 +96,14 @@ function OutBody({ m, ctx }: { m: ChatMessage; ctx: BubbleContext }) {
       )}
       {ext ? (
         <div className="meta">
-          {hhmm(m.sentAt)} · <span>không biết người gửi</span>
+          {hhmm(m.sentAt)}
+          {/* Zalo: dòng trên đã ghi "Gửi từ OA Manager" (mockup zalo-0412 mục 7), không nói lại. */}
+          {ctx.channel !== "zalo" && (
+            <>
+              {" · "}
+              <span>không biết người gửi</span>
+            </>
+          )}
         </div>
       ) : (
         <SendStatus m={m} canReply={ctx.canReply} onChanged={ctx.onChanged} />
@@ -151,7 +162,7 @@ export function MessageBubble({
         : m.origin === "page_external" || m.origin === "own_echo_unmatched"
           ? " ext"
           : "";
-    const who = m.kind === "private_reply" ? `Nhắn riêng · ${outWho(m)}` : outWho(m);
+    const who = m.kind === "private_reply" ? `Nhắn riêng · ${outWho(m, ctx.channel)}` : outWho(m, ctx.channel);
     return (
       <div className={`msg out${cls}${m.sendStatus === "discarded" ? " gone" : ""}${grp}`}>
         {who !== "" && <span className="who">{who}</span>}
@@ -215,7 +226,7 @@ export function MessageBubble({
         <div className="reply-in">
           {replies.map((r) => (
             <div key={r.id} className="msg out reply last">
-              <span className="who">{`Trả lời công khai · ${outWho(r)}`}</span>
+              <span className="who">{`Trả lời công khai · ${outWho(r, ctx.channel)}`}</span>
               <OutBody m={r} ctx={ctx} />
             </div>
           ))}

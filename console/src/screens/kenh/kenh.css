@@ -530,3 +530,52 @@
   overflow-wrap: anywhere;
   max-width: 100%;
 }
+/* "Kết nối Zalo OA" (mockup zalo-0412 mục 1): nút phụ trên máy tính; điện thoại dùng mục cùng tên trong ⋯. */
+@media (max-width: 759px) {
+  .zalo-connect {
+    display: none;
+  }
+}
+/* Huy hiệu kênh Zalo trên ảnh tài khoản (mockup zalo-0412 mục 3): cùng cỡ huy hiệu ở Hộp chat. */
+.pg-av-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.pg-ch {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--rule);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink);
+}
+/* Tên tài khoản dài cắt "…" cùng hàng với chip (mockup zalo-0412, soát 04/12): chip không co, tên co. */
+.chat-set .chrow > .stack-sm > .row {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.chat-set .chrow > .stack-sm > .row > b {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.chat-set .chrow > .stack-sm > .row > .ui-chip {
+  flex: none;
+}
+/* Điện thoại (soát lượt 2): chip xuống dòng khi không đủ chỗ; tên chỉ cắt "…" khi dài hơn cả một dòng. */
+@media (max-width: 759px) {
+  .chat-set .chrow > .stack-sm > .row {
+    flex-wrap: wrap;
+  }
+  .chat-set .chrow > .stack-sm > .row > b {
+    max-width: 100%;
+  }
+}

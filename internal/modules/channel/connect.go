@@ -34,26 +34,38 @@ var (
 	ErrConnectRequestInvalid = errors.New("channel: kênh báo yêu cầu kết nối sai (lỗi tích hợp)")
 )
 
+// channelZalo là khóa kênh Zalo OA (cột channel_accounts.channel; Task 671).
+const channelZalo = "zalo"
+
 // routeKind: loại tuyến webhook (platform.tenant_routes.kind) của kênh kết nối được.
 func routeKind(channel string) (string, bool) {
-	if channel == "facebook" {
+	switch channel {
+	case "facebook":
 		return "fb_page", true
+	case channelZalo:
+		return "zalo_oa", true
 	}
 	return "", false
 }
 
 // connector trả adapter khóa key có Connector; không có → ErrNoConnector.
 func connector(reg *Registry, key string) (MessagingAdapter, Connector, error) { //nolint:ireturn // adapter là interface của kênh
+	return adapterWith[Connector](reg, key)
+}
+
+// adapterWith trả adapter khóa key của reg cùng phần T (Connector, OAConnector) của nó; không có → ErrNoConnector.
+func adapterWith[T any](reg *Registry, key string) (MessagingAdapter, T, error) { //nolint:ireturn // adapter là interface của kênh
+	var zero T
 	if reg == nil {
-		return nil, nil, ErrNoConnector
+		return nil, zero, ErrNoConnector
 	}
 	a, ok := reg.Get(key)
 	if !ok {
-		return nil, nil, ErrNoConnector
+		return nil, zero, ErrNoConnector
 	}
-	c, ok := a.(Connector)
+	c, ok := a.(T)
 	if !ok {
-		return nil, nil, ErrNoConnector
+		return nil, zero, ErrNoConnector
 	}
 	return a, c, nil
 }
@@ -174,22 +186,15 @@ type ConnectInput struct {
 // read_only, active; đã có → giữ send_mode, về active, xóa lý do), lưu token mã hóa, audit channel.connected hay
 // channel.reconnected (không token), báo hiệu channel.status, ghi lệnh subscribe_page. Không tăng version.
 func (w Writer) Connect(ctx context.Context, tx pgx.Tx, kr *fieldcrypt.Keyring, in ConnectInput, actor identity.AuthUser) (ChannelAccount, error) {
-	kind, ok := routeKind(in.Channel)
-	switch {
-	case !ok:
-		return ChannelAccount{}, ErrNoConnector
-	case kr == nil:
-		return ChannelAccount{}, ErrNoKeyring
-	case in.Token == "":
-		return ChannelAccount{}, ErrInvalidCredentials
-	case in.TokenKind != TokenPageUser && in.TokenKind != TokenSystemUser:
+	kind, err := connectKind(in.Channel, kr, in.Token != "")
+	if err != nil {
+		return ChannelAccount{}, err
+	}
+	if in.TokenKind != TokenPageUser && in.TokenKind != TokenSystemUser {
 		return ChannelAccount{}, ErrInvalidTokenKind
 	}
-	if err := tenancy.PutRoute(ctx, tx, kind, in.PageID); err != nil {
-		if errors.Is(err, tenancy.ErrRouteTaken) {
-			return ChannelAccount{}, ErrPageConnectedElsewhere
-		}
-		return ChannelAccount{}, fmt.Errorf("ghi tuyến Page: %w", err)
+	if err := putRoute(ctx, tx, kind, in.PageID); err != nil {
+		return ChannelAccount{}, err
 	}
 	r, err := store.New(tx).UpsertAccount(ctx, store.UpsertAccountParams{
 		TenantID: actor.TenantID, SellerID: in.SellerID, Channel: in.Channel, ExternalID: in.PageID, Name: in.Name,
@@ -210,27 +215,62 @@ func (w Writer) Connect(ctx context.Context, tx pgx.Tx, kr *fieldcrypt.Keyring, 
 	})
 }
 
+// connectKind kiểm đầu vào chung của một lần nối (kênh có loại tuyến, có khóa mã hóa, có token) và trả loại tuyến.
+func connectKind(channel string, kr *fieldcrypt.Keyring, hasToken bool) (string, error) {
+	kind, ok := routeKind(channel)
+	switch {
+	case !ok:
+		return "", ErrNoConnector
+	case kr == nil:
+		return "", ErrNoKeyring
+	case !hasToken:
+		return "", ErrInvalidCredentials
+	}
+	return kind, nil
+}
+
+// putRoute ghi tuyến webhook (kind, key) của shop trong tx; tuyến của shop khác → ErrPageConnectedElsewhere.
+func putRoute(ctx context.Context, tx pgx.Tx, kind, key string) error {
+	if err := tenancy.PutRoute(ctx, tx, kind, key); err != nil {
+		if errors.Is(err, tenancy.ErrRouteTaken) {
+			return ErrPageConnectedElsewhere
+		}
+		return fmt.Errorf("ghi tuyến webhook: %w", err)
+	}
+	return nil
+}
+
 // Disconnect ngắt Page id trong tx của bên gọi: khóa dòng, status = disconnected (giữ tuyến: tin tới sau vẫn được
-// lưu), audit channel.disconnected, báo hiệu, ghi lệnh unsubscribe_page; token chỉ bị xóa khi lệnh đó kết thúc. Đã
+// lưu), audit channel.disconnected, báo hiệu, ghi lệnh unsubscribe_page; token chỉ bị xóa khi lệnh đó kết thúc (OA
+// Zalo: xóa ngay, không lệnh). Đã
 // disconnected → trả tài khoản, không ghi gì. Không có → ErrAccountNotFound.
 func (w Writer) Disconnect(ctx context.Context, tx pgx.Tx, id uuid.UUID, actor identity.AuthUser) (ChannelAccount, error) {
 	r, err := store.New(tx).LockAccount(ctx, id)
 	if err != nil {
 		return ChannelAccount{}, notFound(err, "khóa tài khoản kênh")
 	}
-	if cur := accountFrom(accountRow(r)); cur.Status == StatusDisconnected {
+	cur := accountFrom(accountRow(r))
+	if cur.Status == StatusDisconnected {
 		return cur, nil
 	}
 	if _, err := MarkStatus(ctx, tx, id, StatusDisconnected, ""); err != nil {
 		return ChannelAccount{}, err
 	}
-	return w.record(ctx, tx, actor, id, "channel.disconnected", UnsubscribePageKind, func(a ChannelAccount) map[string]any {
+	kind := UnsubscribePageKind
+	if cur.Channel == channelZalo {
+		// Zalo không có API hủy webhook: xóa cặp token ngay, không lệnh (Task 673).
+		if err := ClearCredentials(ctx, tx, id); err != nil {
+			return ChannelAccount{}, err
+		}
+		kind = ""
+	}
+	return w.record(ctx, tx, actor, id, "channel.disconnected", kind, func(a ChannelAccount) map[string]any {
 		return map[string]any{"status": a.Status}
 	})
 }
 
 // record đọc lại tài khoản id sau khi ghi, ghi audit action của nhân viên actor (after(a) không bao giờ có token), báo
-// hiệu channel.status và ghi lệnh kind cho tài khoản.
+// hiệu channel.status và ghi lệnh kind cho tài khoản (kind rỗng: không lệnh).
 func (w Writer) record(ctx context.Context, tx pgx.Tx, actor identity.AuthUser, id uuid.UUID, action, kind string,
 	after func(ChannelAccount) map[string]any,
 ) (ChannelAccount, error) {
@@ -243,6 +283,9 @@ func (w Writer) record(ctx context.Context, tx pgx.Tx, actor identity.AuthUser, 
 	}
 	if err := w.signal(ctx, tx, a); err != nil {
 		return ChannelAccount{}, err
+	}
+	if kind == "" {
+		return a, nil
 	}
 	if err := enqueueAccountCommand(ctx, tx, a, kind); err != nil {
 		return ChannelAccount{}, err
