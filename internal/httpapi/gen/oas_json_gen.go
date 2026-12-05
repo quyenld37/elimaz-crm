@@ -125307,9 +125307,15 @@ func (s *WebLook) encodeFields(e *jx.Encoder) {
 			s.EndsAt.Encode(e, json.EncodeDateTime)
 		}
 	}
+	{
+		if s.Hidden.Set {
+			e.FieldStart("hidden")
+			s.Hidden.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfWebLook = [14]string{
+var jsonFieldsNameOfWebLook = [15]string{
 	0:  "id",
 	1:  "linkKey",
 	2:  "slug",
@@ -125324,6 +125330,7 @@ var jsonFieldsNameOfWebLook = [14]string{
 	11: "onHome",
 	12: "startsAt",
 	13: "endsAt",
+	14: "hidden",
 }
 
 // Decode decodes WebLook from json.
@@ -125504,6 +125511,16 @@ func (s *WebLook) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"endsAt\"")
+			}
+		case "hidden":
+			if err := func() error {
+				s.Hidden.Reset()
+				if err := s.Hidden.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hidden\"")
 			}
 		default:
 			return d.Skip()

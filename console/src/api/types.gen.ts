@@ -1439,7 +1439,7 @@ export type WebHomeBannerList = {
 };
 
 /**
- * Lý do bộ phối không hiện (đúng tên của website cũ)
+ * Lý do bộ phối không hiện (đúng tên của website cũ). Ở WebLook.hidden (chỉ webLook, Task 678): bộ đang ẩn trên trang link (không bao giờ disabled vì trang link mở cả bộ không lên trang chủ); thiếu = đang hiện.
  */
 export type LookHidden = 'disabled' | 'scheduled' | 'expired' | 'product-missing' | 'sold-out' | 'photo-missing';
 
@@ -1632,6 +1632,7 @@ export type WebLook = {
     onHome: boolean;
     startsAt?: string;
     endsAt?: string;
+    hidden?: LookHidden;
 };
 
 export type WebLookHidden = {

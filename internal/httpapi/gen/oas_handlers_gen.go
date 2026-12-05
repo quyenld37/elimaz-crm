@@ -39378,8 +39378,12 @@ func (s *Server) handleWebLocationsRequest(args [0]string, argsEscaped bool, w h
 
 // handleWebLookRequest handles webLook operation.
 //
-// Task 454. slug là tên hiện tại để website chuyển hướng liên kết cũ. Đọc từ
-// bộ đệm của webHomeLooks home=false (60 s).
+// Task 454. slug là tên hiện tại để website chuyển hướng liên kết cũ. Task 678 (kế
+// hoạch M5: trang /bo-phoi như nguồn cũ): bộ đã lưu mà đang ẩn (chưa tới giờ,
+// hết giờ, một món không bán, hết hàng, ảnh không còn) vẫn 200 kèm hidden là lý
+// do, để website hiện "tạm hết" kèm tên bộ; bộ đang hiện không có hidden. Chỉ
+// mã lạ, bộ đã xóa → 404. Bộ đệm SpaceLooks 60 s (khóa riêng gồm cả bộ ẩn),
+// làm mới sớm hơn theo content.looks.changed.
 //
 // GET /api/v1/web/content/looks/{linkKey}
 func (s *Server) handleWebLookRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -39412,7 +39416,7 @@ func (s *Server) handleWebLookRequest(args [1]string, argsEscaped bool, w http.R
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    WebLookOperation,
-			OperationSummary: "Một bộ phối theo 8 hex đầu của id (trang /bo-phoi), kể cả bộ không lên trang chủ; đã xóa hay đang ẩn → 404",
+			OperationSummary: "Một bộ phối theo 8 hex đầu của id (trang /bo-phoi), kể cả bộ không lên trang chủ và bộ đang ẩn; đã xóa → 404",
 			OperationID:      "webLook",
 			Body:             nil,
 			RawBody:          rawBody,

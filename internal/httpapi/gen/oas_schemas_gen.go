@@ -26095,7 +26095,9 @@ func (s *LookColor) SetHex(val OptString) {
 	s.Hex = val
 }
 
-// Lý do bộ phối không hiện (đúng tên của website cũ).
+// Lý do bộ phối không hiện (đúng tên của website cũ). Ở WebLook.hidden (chỉ webLook,
+// Task 678): bộ đang ẩn trên trang link (không bao giờ disabled vì trang link mở cả bộ
+// không lên trang chủ); thiếu = đang hiện.
 // Ref: #/components/schemas/LookHidden
 type LookHidden string
 
@@ -60824,10 +60826,11 @@ type WebLook struct {
 	Photo WebLookPhoto  `json:"photo"`
 	Items []WebLookItem `json:"items"`
 	// Danh mục cho "Bán chạy cho dịp này" (chọn, trống thì danh mục của các món).
-	CategoryIds []uuid.UUID `json:"categoryIds"`
-	OnHome      bool        `json:"onHome"`
-	StartsAt    OptDateTime `json:"startsAt"`
-	EndsAt      OptDateTime `json:"endsAt"`
+	CategoryIds []uuid.UUID   `json:"categoryIds"`
+	OnHome      bool          `json:"onHome"`
+	StartsAt    OptDateTime   `json:"startsAt"`
+	EndsAt      OptDateTime   `json:"endsAt"`
+	Hidden      OptLookHidden `json:"hidden"`
 }
 
 // GetID returns the value of ID.
@@ -60900,6 +60903,11 @@ func (s *WebLook) GetEndsAt() OptDateTime {
 	return s.EndsAt
 }
 
+// GetHidden returns the value of Hidden.
+func (s *WebLook) GetHidden() OptLookHidden {
+	return s.Hidden
+}
+
 // SetID sets the value of ID.
 func (s *WebLook) SetID(val uuid.UUID) {
 	s.ID = val
@@ -60968,6 +60976,11 @@ func (s *WebLook) SetStartsAt(val OptDateTime) {
 // SetEndsAt sets the value of EndsAt.
 func (s *WebLook) SetEndsAt(val OptDateTime) {
 	s.EndsAt = val
+}
+
+// SetHidden sets the value of Hidden.
+func (s *WebLook) SetHidden(val OptLookHidden) {
+	s.Hidden = val
 }
 
 func (*WebLook) webLookRes() {}

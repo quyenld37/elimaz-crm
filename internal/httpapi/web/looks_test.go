@@ -163,42 +163,68 @@ func TestWebHomeLooks(t *testing.T) {
 	}
 }
 
-// [KM04] Trang /bo-phoi: bộ không lên trang chủ vẫn 200 (link key chữ hoa cũng được); bộ hết giờ, mã lạ → 404; bộ đã xóa
-// khỏi danh sách → 404.
+// [KM04] Trang /bo-phoi: bộ không lên trang chủ vẫn 200 (link key chữ hoa cũng được), không có hidden; bộ đã lưu mà
+// đang ẩn (hết giờ, chưa tới giờ, một món hết hàng) vẫn 200 kèm hidden đúng lý do và tên bộ để website hiện "tạm hết"
+// như nguồn cũ (Task 678, kế hoạch M5 dòng 1640); home=false không đổi (không gồm bộ ẩn); mã lạ, bộ đã xóa → 404.
 func TestWebLook(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, nil)
 	pA, photoA := e.lookPiece("LKA", true)
-	past := time.Now().Add(-time.Hour)
+	pB, photoB := e.lookPiece("LKB", false)
+	past, future := time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
 	off := content.Look{ID: uuid.New(), Name: "Đứng lớp cả ngày", PhotoFileID: photoA, Items: []content.LookItem{{ProductID: pA, X: 50, Y: 50}}}
 	expired := off
-	expired.ID, expired.EndsAt = uuid.New(), &past
-	e.saveLooks([]content.Look{off, expired}, 0)
+	expired.ID, expired.Name, expired.EndsAt = uuid.New(), "Đi tiệc tối", &past
+	scheduled := off
+	scheduled.ID, scheduled.Name, scheduled.StartsAt = uuid.New(), "Dạo phố", &future
+	soldOut := content.Look{ID: uuid.New(), Name: "Cà phê sáng", PhotoFileID: photoB, Items: []content.LookItem{{ProductID: pB, X: 40, Y: 60}}}
+	e.saveLooks([]content.Look{off, expired, scheduled, soldOut}, 0)
 
 	key := content.LookLinkKey(off.ID)
 	for _, k := range []string{key, strings.ToUpper(key)} {
-		rec := e.get(e.key, looksPath+"/"+k)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("bộ không lên trang chủ %s: %d %s", k, rec.Code, rec.Body.String())
-		}
-		var l webLook
-		if err := json.Unmarshal(rec.Body.Bytes(), &l); err != nil {
-			t.Fatal(err)
-		}
+		l, raw := e.webLookByKey(k)
 		if l.ID != off.ID || l.OnHome || l.Slug != "dung-lop-ca-ngay" {
 			t.Fatalf("bộ: %+v", l)
 		}
-	}
-	for name, k := range map[string]string{"hết giờ": content.LookLinkKey(expired.ID), "mã lạ": "0badbeef"} {
-		if rec := e.get(e.key, looksPath+"/"+k); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `"not_found"`) {
-			t.Fatalf("%s: %d %s", name, rec.Code, rec.Body.String())
+		if _, has := raw["hidden"]; has {
+			t.Fatalf("bộ đang hiện không được có hidden: %v", raw)
 		}
 	}
+	for want, lk := range map[string]content.Look{"expired": expired, "scheduled": scheduled, "sold-out": soldOut} {
+		l, raw := e.webLookByKey(content.LookLinkKey(lk.ID))
+		if raw["hidden"] != want || l.ID != lk.ID || l.Name != lk.Name || len(l.Items) != 1 {
+			t.Errorf("bộ ẩn %q: mong 200 kèm hidden %q, có %v", lk.Name, want, raw)
+		}
+	}
+	list, _ := e.webLooks("false")
+	if got := ids(list.Items); len(got) != 1 || got[0] != off.ID {
+		t.Fatalf("home=false chỉ gồm bộ đang hiện, có %v", got)
+	}
+	if rec := e.get(e.key, looksPath+"/0badbeef"); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `"not_found"`) {
+		t.Fatalf("mã lạ: %d %s", rec.Code, rec.Body.String())
+	}
 	e.saveLooks(nil, 1)
-	if rec := e.get(e.key, looksPath+"/"+key); rec.Code != http.StatusNotFound {
-		t.Fatalf("bộ đã xóa: %d", rec.Code)
+	for _, k := range []string{key, content.LookLinkKey(expired.ID)} {
+		if rec := e.get(e.key, looksPath+"/"+k); rec.Code != http.StatusNotFound {
+			t.Fatalf("bộ đã xóa %s: %d", k, rec.Code)
+		}
 	}
 	if rec := e.get(e.otherKey, looksPath+"/"+key); rec.Code != http.StatusForbidden {
 		t.Fatalf("khóa thiếu quyền: %d", rec.Code)
 	}
+}
+
+// webLookByKey đọc một bộ theo link key, mong 200; trả bản đã giải mã và bản thô (để kiểm có khóa hay không).
+func (e *env) webLookByKey(k string) (webLook, map[string]any) {
+	e.t.Helper()
+	rec := e.get(e.key, looksPath+"/"+k)
+	if rec.Code != http.StatusOK {
+		e.t.Fatalf("bộ %s: mong 200, có %d %s", k, rec.Code, rec.Body.String())
+	}
+	var l webLook
+	var raw map[string]any
+	if json.Unmarshal(rec.Body.Bytes(), &l) != nil || json.Unmarshal(rec.Body.Bytes(), &raw) != nil {
+		e.t.Fatalf("bộ %s: %s", k, rec.Body.String())
+	}
+	return l, raw
 }

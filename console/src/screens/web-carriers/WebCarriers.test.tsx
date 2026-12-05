@@ -331,30 +331,30 @@ describe("bật, ẩn, đổi thứ tự (lưu ngay từng tài khoản)", () =>
   });
 });
 
+/** Tích ô "Dùng phí dự phòng…" (đổi trạng thái) rồi gõ phí vào ô. */
+function setFallback(c: HTMLElement, fee: string) {
+  fireEvent.click(
+    within(c).getByRole("checkbox", {
+      name: "Dùng phí dự phòng khi không hãng nào báo được phí hoặc website mất kết nối CRM",
+    }),
+  );
+  fireEvent.change(within(c).getByRole("textbox", { name: "Phí dự phòng" }), { target: { value: fee } });
+}
+
 describe("hãng chọn sẵn, phí dự phòng (nút Lưu riêng)", () => {
   it("chọn rẻ nhất, bật phí 30.000 → PUT đúng thân; Bỏ thay đổi trả về như cũ", async () => {
     open();
     const c = await card();
     await listed(c);
     fireEvent.click(within(c).getByRole("radio", { name: "Không chọn sẵn (website chọn hãng rẻ nhất)" }));
-    fireEvent.click(
-      within(c).getByRole("checkbox", {
-        name: "Dùng phí dự phòng khi không hãng nào báo được phí hoặc website mất kết nối CRM",
-      }),
-    );
-    fireEvent.change(within(c).getByRole("textbox", { name: "Phí dự phòng" }), { target: { value: "30.000" } });
+    setFallback(c, "30.000");
     expect(within(c).getByText("Có thay đổi chưa lưu.")).toBeTruthy();
     fireEvent.click(within(c).getByRole("button", { name: "Bỏ thay đổi" }));
     expect(within(c).getByText("Chưa có thay đổi.")).toBeTruthy();
     expect(within(c).getByRole<HTMLInputElement>("radio", { name: BEST }).checked).toBe(true);
 
     fireEvent.click(within(c).getByRole("radio", { name: "Không chọn sẵn (website chọn hãng rẻ nhất)" }));
-    fireEvent.click(
-      within(c).getByRole("checkbox", {
-        name: "Dùng phí dự phòng khi không hãng nào báo được phí hoặc website mất kết nối CRM",
-      }),
-    );
-    fireEvent.change(within(c).getByRole("textbox", { name: "Phí dự phòng" }), { target: { value: "30.000" } });
+    setFallback(c, "30.000");
     await saveOnce(c);
     expect(fake.writes[0]).toMatchObject({
       method: "PUT",
@@ -392,12 +392,7 @@ describe("hãng chọn sẵn, phí dự phòng (nút Lưu riêng)", () => {
     open();
     const c = await card();
     await listed(c);
-    fireEvent.click(
-      within(c).getByRole("checkbox", {
-        name: "Dùng phí dự phòng khi không hãng nào báo được phí hoặc website mất kết nối CRM",
-      }),
-    );
-    fireEvent.change(within(c).getByRole("textbox", { name: "Phí dự phòng" }), { target: { value: "600.000" } });
+    setFallback(c, "600.000");
     expect(within(c).getByText("Phí dự phòng từ 0 đến 500.000 ₫")).toBeTruthy();
     expect(within(c).getByRole<HTMLButtonElement>("button", { name: "Lưu" }).disabled).toBe(true);
   });

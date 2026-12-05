@@ -25746,7 +25746,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "GET":
 													r.name = WebLookOperation
-													r.summary = "Một bộ phối theo 8 hex đầu của id (trang /bo-phoi), kể cả bộ không lên trang chủ; đã xóa hay đang ẩn → 404"
+													r.summary = "Một bộ phối theo 8 hex đầu của id (trang /bo-phoi), kể cả bộ không lên trang chủ và bộ đang ẩn; đã xóa → 404"
 													r.operationID = "webLook"
 													r.operationGroup = ""
 													r.pathPattern = "/api/v1/web/content/looks/{linkKey}"

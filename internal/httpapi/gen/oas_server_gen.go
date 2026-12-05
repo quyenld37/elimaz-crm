@@ -3030,8 +3030,12 @@ type Handler interface {
 	WebLocations(ctx context.Context, params WebLocationsParams) (WebLocationsRes, error)
 	// WebLook implements webLook operation.
 	//
-	// Task 454. slug là tên hiện tại để website chuyển hướng liên kết cũ. Đọc từ
-	// bộ đệm của webHomeLooks home=false (60 s).
+	// Task 454. slug là tên hiện tại để website chuyển hướng liên kết cũ. Task 678 (kế
+	// hoạch M5: trang /bo-phoi như nguồn cũ): bộ đã lưu mà đang ẩn (chưa tới giờ,
+	// hết giờ, một món không bán, hết hàng, ảnh không còn) vẫn 200 kèm hidden là lý
+	// do, để website hiện "tạm hết" kèm tên bộ; bộ đang hiện không có hidden. Chỉ
+	// mã lạ, bộ đã xóa → 404. Bộ đệm SpaceLooks 60 s (khóa riêng gồm cả bộ ẩn),
+	// làm mới sớm hơn theo content.looks.changed.
 	//
 	// GET /api/v1/web/content/looks/{linkKey}
 	WebLook(ctx context.Context, params WebLookParams) (WebLookRes, error)
