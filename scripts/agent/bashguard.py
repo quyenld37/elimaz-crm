@@ -48,14 +48,26 @@ for p in parts:
 
 hit = [p for p in PROTECTED if re.search(p, cmd)]
 if hit:
-    stripped = re.sub(r"\d?>\s*/dev/null|2>&1", "", cmd)
-    # Chuyển hướng ra tệp KHÔNG thuộc vùng bảo vệ (ví dụ /tmp/ci.log, scratchpad) là vô hại: bỏ khỏi phần kiểm.
-    def _safe_redirect(m):
-        target = m.group(2)
-        return " " if not any(re.search(p, target) for p in PROTECTED) else m.group(0)
-    stripped = re.sub(r"(\d?>>?)\s*((?:\"[^\"]*\"|'[^']*')(?=[\s;&|]|$)|[^\s;&|]+)", _safe_redirect, stripped)  # đích có dấu nháy (đường có dấu cách) xét cả chuỗi
-    # Tiền tố CLAUDE_PROJECT_DIR=$(pwd) trước script quy trình được phép là vô hại.
-    stripped = stripped.replace("CLAUDE_PROJECT_DIR=$(pwd) ", "")
+    # Chuyển hướng xét trên token của shlex (đã bỏ nháy, ghép chuỗi như shell), không bằng regex trên chuỗi thô:
+    # đích thuộc vùng bảo vệ (kể cả sau realpath) hay không xác định được ($, `) thì chặn; đích vô hại (/tmp/ci.log) bỏ khỏi phần kiểm.
+    raw = cmd.replace("CLAUDE_PROJECT_DIR=$(pwd) ", "")  # tiền tố vô hại trước script quy trình được phép
+    def _protected_target(t):
+        if not t or "$" in t or "`" in t: return True
+        real = os.path.realpath(os.path.expanduser(t))
+        return any(re.search(p, t) or re.search(p, real) for p in PROTECTED)
+    def split_redirects(argv):
+        rest, i = [], 0
+        while i < len(argv):
+            t = argv[i]; k = t.find(">")
+            if k < 0: rest.append(t); i += 1; continue
+            head, tail = t[:k], t[k + 1:].lstrip(">")
+            if head and not re.fullmatch(r"\d+|&", head): rest.append(head)  # "x>tệp": x là đối số
+            if not tail:
+                i += 1; tail = argv[i] if i < len(argv) else ""
+            if _protected_target(tail):
+                block(f"chuyển hướng ghi vào vùng được bảo vệ hoặc đích không xác định: {tail[:80]}")
+            i += 1
+        return rest
     def ok(argv):
         env = False
         while argv and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", argv[0]): argv = argv[1:]; env = True
@@ -67,7 +79,7 @@ if hit:
         if SANCTIONED.match(line): return True
         if not SAFE_READ.match(line): return False
         return True
-    if ">" in stripped or "`" in stripped or "$(" in stripped or not all(ok(a) for a in parts):
+    if "`" in raw or "$(" in raw or not all(ok(split_redirects(a)) for a in parts):
         block(f"lệnh nhắc tới phần cấu hình quy trình ({hit[0].replace(chr(92), '')}) nhưng không phải lệnh chỉ đọc. Hook, cấu hình agent, git hook, dấu duyệt, trạng thái task chỉ chủ shop đổi. Đổi trạng thái task bằng scripts/agent/new-task.sh hoặc finish-task.sh; dấu duyệt do hook ghi khi reviewer kết luận.")
 
 GIT_OPTS_WITH_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
