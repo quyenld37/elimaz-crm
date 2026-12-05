@@ -37,7 +37,7 @@ fi
 # (HIGH_RISK_DIRS, migrations/, queries/, openapi/) → không đòi tệp task, dấu duyệt; chỉ quét bí mật bên dưới.
 small=""
 st0=$(sed -n 's/^Trạng thái: *//p' "$(git rev-parse --git-dir)/crm-task-state" 2>/dev/null | head -1)
-if [ "$st0" != "đang làm" ] && ! git diff --cached --name-only | grep -E -q "$(risky_paths_regex)"; then small=1; fi
+if [ "$st0" != "đang làm" ] && ! git -c core.quotePath=false diff --cached --name-only --no-renames | grep -E -q "$(risky_paths_regex)"; then small=1; fi
 if [ -z "$small" ] && git diff --cached --name-only | grep -E -q "$(code_paths_regex)"; then
   st=$(sed -n 's/^Trạng thái: *//p' "$(git rev-parse --git-dir)/crm-task-state" 2>/dev/null | head -1)
   if [ "$st" != "đang làm" ]; then
