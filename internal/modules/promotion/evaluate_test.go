@@ -1,6 +1,7 @@
 package promotion_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -171,8 +172,33 @@ func ruleCases() []evalCase {
 		{name: "gắn khách đứng trước min_subtotal", coupon: func(c *promotion.Coupon) {
 			c.BoundCustomerID, c.MinSubtotal = bound, 300000
 		}, input: func(in *promotion.EvalInput) { in.Base = 1 }, reason: promotion.ReasonBoundOther},
+	}
+}
+
+// usageCases (Task 679): hết lượt (UsedCount ≥ MaxUses) đứng sau hết hạn, trước kênh, người bán, gắn khách/SĐT —
+// website báo "hết lượt" cả khi chưa có SĐT, không báo "mã của người khác".
+func usageCases() []evalCase {
+	bound := uuid.MustParse("00000000-0000-7000-8000-0000000000bb")
+	return []evalCase{
+		{name: "hết lượt đứng trước gắn khách", coupon: func(c *promotion.Coupon) {
+			c.UsedCount, c.BoundCustomerID = 2, bound
+		}, input: func(in *promotion.EvalInput) { in.Base = 400000 }, reason: promotion.ReasonExhausted},
+		{name: "hết lượt đứng trước gắn SĐT, chưa có SĐT", coupon: func(c *promotion.Coupon) {
+			c.UsedCount, c.BoundPhone = 3, "+84901234567"
+		}, input: func(in *promotion.EvalInput) { in.Base, in.Phone = 400000, "" }, reason: promotion.ReasonExhausted},
+		{name: "hết lượt đứng trước kênh", coupon: func(c *promotion.Coupon) {
+			c.UsedCount, c.Channels = 2, []string{"web"}
+		}, input: func(in *promotion.EvalInput) { in.Base = 400000 }, reason: promotion.ReasonExhausted},
 		{
-			name: "không kiểm lượt", coupon: func(c *promotion.Coupon) { c.UsedCount = 2 },
+			name: "hết hạn đứng trước hết lượt", coupon: func(c *promotion.Coupon) { c.UsedCount = 2 },
+			input: func(in *promotion.EvalInput) { in.Base, in.Now = 400000, at(2027, 1, 1, 0, 0, 0) }, reason: promotion.ReasonExpired,
+		},
+		{
+			name: "còn lượt thì không chặn", coupon: func(c *promotion.Coupon) { c.UsedCount = 1 },
+			input: func(in *promotion.EvalInput) { in.Base = 400000 }, discount: 40000,
+		},
+		{
+			name: "không giới hạn lượt", coupon: func(c *promotion.Coupon) { c.MaxUses, c.UsedCount = nil, 99 },
 			input: func(in *promotion.EvalInput) { in.Base = 400000 }, discount: 40000,
 		},
 	}
@@ -180,7 +206,7 @@ func ruleCases() []evalCase {
 
 func TestEvaluate(t *testing.T) {
 	t.Parallel()
-	for _, tc := range append(priceCases(), ruleCases()...) {
+	for _, tc := range slices.Concat(priceCases(), ruleCases(), usageCases()) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			c := baseCoupon()

@@ -126,6 +126,35 @@ func TestCreateCoupon_BoundPhoneUsesRecipient(t *testing.T) {
 	}
 }
 
+// Task 679: mã gắn SĐT (quà sinh nhật) đã dùng hết lượt → đơn với SĐT người nhận khác bị từ chối exhausted (không phải
+// bound_other): bước tạo đơn kiểm hết lượt trước SĐT gắn mã, như báo giá. Không có đơn, used_count không đổi.
+func TestCreateCoupon_BoundPhoneExhaustedBeforeBound(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	c := sale10("", 0)
+	one := int32(1)
+	cid := e.createCoupon(promotion.CouponInput{
+		Code: "SN1HET", Name: "Quà sinh nhật", DiscountKind: c.kind, Value: c.value, ReleaseOnCancel: true,
+		ValidFrom: c.from, ValidTo: c.to, BoundPhone: shipPhone, MaxUses: &one,
+	})
+	e.exec(`UPDATE promotion.coupons SET used_count = 1 WHERE id = $1`, cid)
+	v := e.variant(250000, 5)
+	in := e.m2Input(0, ln(v, 1, 0))
+	in.CouponCode = "SN1HET"
+	addr := *fullAddress()
+	addr.Phone = "0909111222"
+	in.ShipAddress = &addr
+	if _, err := e.createM2(in); rejectReason(err) != promotion.ReasonExhausted {
+		t.Fatalf("mã gắn SĐT hết lượt, SĐT khác: %v, mong exhausted", err)
+	}
+	if n := e.count(`SELECT count(*) FROM ord.orders`); n != 0 {
+		t.Errorf("%d đơn, mong 0", n)
+	}
+	if n := e.count(`SELECT used_count FROM promotion.coupons WHERE id = $1`, cid); n != 1 {
+		t.Errorf("used_count = %d, mong 1", n)
+	}
+}
+
 // DH01 với SALE10 (gõ chữ thường): couponDiscount 50.000 (10% của 660.000, chặn trần), grandTotal 640.000, phần giảm
 // chia về dòng (trigger tổng tiền qua lúc commit), used_count 1, dòng coupon_redemptions active, sự kiện coupon.used.
 func TestCreateCoupon_DH01(t *testing.T) {

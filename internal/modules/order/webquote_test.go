@@ -203,9 +203,15 @@ func TestQuoteWeb_Coupon(t *testing.T) {
 	ok.Code = "WEB10"
 	expired.Code, expired.ValidFrom, expired.ValidTo = "CU10", e.now.Add(-48*time.Hour), e.now.Add(-time.Hour)
 	bound.Code, bound.BoundPhone = "LAN10", "0901234567"
-	for _, c := range []promotion.CouponInput{ok, expired, bound} {
+	// Task 679: mã quà sinh nhật gắn SĐT đã dùng hết lượt, hay đã hết hạn — website chưa có SĐT vẫn phải nhận đúng
+	// exhausted/expired, không phải bound_other.
+	usedUp, boundExpired := bound, expired
+	usedUp.Code, usedUp.MaxUses = "SN1HET", ptr[int32](1)
+	boundExpired.Code, boundExpired.BoundPhone = "SN1CU", "0901234567"
+	for _, c := range []promotion.CouponInput{ok, expired, bound, usedUp, boundExpired} {
 		e.quoteCoupon(c)
 	}
+	e.exec(`UPDATE promotion.coupons SET used_count = 1 WHERE code = 'SN1HET'`)
 	two := []order.WebLine{wl(vs[0], 2, 350000)}
 	other, lan := logging.Phone("0987654321"), logging.Phone("+84901234567")
 	for _, tc := range []struct {
@@ -221,6 +227,9 @@ func TestQuoteWeb_Coupon(t *testing.T) {
 		{"gắn SĐT khác", "LAN10", &other, two, false, string(promotion.ReasonBoundOther), 0},
 		{"gắn SĐT, không gửi SĐT", "LAN10", nil, two, false, string(promotion.ReasonBoundOther), 0},
 		{"gắn đúng SĐT", "LAN10", &lan, two, true, "", 50000},
+		{"gắn SĐT, hết lượt, không gửi SĐT", "SN1HET", nil, two, false, string(promotion.ReasonExhausted), 0},
+		{"gắn SĐT, hết lượt, SĐT khác", "SN1HET", &other, two, false, string(promotion.ReasonExhausted), 0},
+		{"gắn SĐT, hết hạn, không gửi SĐT", "SN1CU", nil, two, false, string(promotion.ReasonExpired), 0},
 		{"mã lạ", "KHONGCO", nil, two, false, string(promotion.ReasonNotFound), 0},
 		{"dưới tối thiểu", "WEB10", nil, []order.WebLine{wl(cheap[0], 1, 290000)}, false, string(promotion.ReasonMinSubtotal), 0},
 	} {
