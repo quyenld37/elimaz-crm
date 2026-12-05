@@ -111,6 +111,37 @@ func (q *Queries) ListOrderItems(ctx context.Context, arg ListOrderItemsParams) 
 	return items, nil
 }
 
+const noCouponItemIDs = `-- name: NoCouponItemIDs :many
+SELECT id FROM ord.order_items WHERE seller_id = $1 AND order_id = $2 AND no_coupon
+`
+
+type NoCouponItemIDsParams struct {
+	SellerID uuid.UUID
+	OrderID  uuid.UUID
+}
+
+// Dòng của đơn web thuộc chiến dịch cấm mã lúc đặt (Task 681; chỉ order.Edit đọc, đơn đã khóa). Câu riêng, không nằm
+// trong ListOrderItems, để test dựng lược đồ trước 0753 vẫn đọc được đơn.
+func (q *Queries) NoCouponItemIDs(ctx context.Context, arg NoCouponItemIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, noCouponItemIDs, arg.SellerID, arg.OrderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const orderItemIDs = `-- name: OrderItemIDs :many
 SELECT id
 FROM ord.order_items

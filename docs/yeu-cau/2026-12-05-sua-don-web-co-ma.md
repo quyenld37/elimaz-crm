@@ -58,7 +58,27 @@ màn Lên đơn → Sửa, đổi quần lên 2 → thấy "Mã giảm 40.000đ"
 
 **Chủ shop duyệt:** OK 05/12/2026 — đồng ý cả 3 đề xuất ở "Câu hỏi" (tính theo lúc khách đặt; không còn món được áp thì gỡ mã, trả lượt; đơn cũ theo cài đặt hiện tại của chiến dịch), chọn phương án A.
 
+## Quyết định (mỗi điểm quyết định một dòng; chủ shop chốt 06/12/2026)
+
+| Ngày | Quyết định | Được | Mất / rủi ro | Tốn (một lần / mỗi lần; ước ghi "ước") | Cách khác |
+|---|---|---|---|---|---|
+| 06/12 | Cờ lưu thành cột `no_coupon` trên dòng đơn, ghi cùng lúc ghi chiến dịch lên dòng đơn web | Sửa đơn biết dòng nào cấm mã theo đúng lúc khách đặt (câu hỏi 1); một chỗ ghi duy nhất | Thêm 1 cột; mọi tệp mã sinh của sqlc đổi theo (chỉ thêm trường) | Một lần: 1 migration, 2 câu SQL. Mỗi lần: không đáng kể | Đọc cài đặt chiến dịch hiện tại lúc sửa: không cần cột, nhưng sai khi chiến dịch đổi sau lúc đặt (trái câu hỏi 1) |
+| 06/12 | Cờ chỉ đọc lúc sửa đơn web, bằng một câu riêng; câu đọc đơn chung không đổi | Test dựng lược đồ cũ (vd `TestReturnItemsQty_BackfillM2`) vẫn chạy; đơn tay không tốn thêm câu nào | Thêm 1 câu SQL (đơn web: 1 lượt đọc mỗi lần sửa) | Một lần: nhỏ. Mỗi lần sửa đơn web: 1 câu đọc theo chỉ mục đơn | Đọc cờ trong câu đọc đơn chung: gọn hơn nhưng làm đỏ test lược đồ cũ (đã thử, đỏ) |
+| 06/12 | Đơn cũ điền theo cài đặt hiện tại, đọc qua view công bố `promotion.web_campaigns_v` | Đúng luật "module chỉ đọc view của module khác"; đã có test chạy lại đoạn điền | Dòng của chiến dịch **đã xóa** không được đánh dấu (view bỏ chiến dịch đã xóa): sửa các đơn đó vẫn tính như cũ | Một lần: chạy khi migrate, ước dưới 1 giây với số đơn hiện nay (chưa đo trên máy chủ) | Đọc thẳng bảng chiến dịch: phủ cả chiến dịch đã xóa nhưng phạm luật migration |
+| 06/12 | Nền mã khi sửa tính sau giảm cấp đơn (nếu nhân viên thêm giảm cấp đơn cho đơn web) rồi chia mã bằng `couponBases` + `pricing.Allocate` | Không có giảm cấp đơn (mọi đơn web lúc đặt) thì trùng hệ lúc tạo; có thì không làm mất phần giảm cấp đơn đã chia về dòng | Thêm 4 dòng code | Một lần: nhỏ. Mỗi lần: không đáng kể | Lấy đúng nền như lúc tạo (trước giảm cấp đơn): sai tiền hoàn khi đơn web có thêm giảm cấp đơn |
+| 06/12 | Ca 8: gỡ mã thì ghi một ghi chú đơn "Đã gỡ mã … vì không còn món được áp mã" | Nhân viên thấy lý do ngay trong lịch sử đơn, không đổi màn hình | Thêm 1 ghi chú mỗi lần gỡ | Không đáng kể | Không ghi gì: tiền đúng nhưng nhân viên không biết vì sao mã mất |
+
 ## Kết quả (agent điền khi xong)
 
 | Ca | Test | Kết quả |
 |---|---|---|
+| 1 | TestEditWebCoupon_Ca1_MoreB | Đạt: mã 40.000, tổng 710.000 (trước bản sửa: 75.000) |
+| 2 | TestEditWebCoupon_Ca2_AddC | Đạt: mã 50.000, tổng 800.000 (trước: 85.000) |
+| 3 | TestEditWebCoupon_Ca3_MoreA | Đạt: mã 20.000, tổng 880.000 khi giảm của A là 300.000 (trước: 90.000) |
+| 4 | TestEditWebCoupon_Ca4_Cap | Đạt: mã 30.000 (chạm trần), A không gánh phần nào |
+| 5 | TestEditWebCoupon_Ca5_ReturnA | Đạt: hoàn 350.000 (trước: 315.000) |
+| 6 | TestEditWebCoupon_Ca6_ReturnOneB | Đạt: hoàn 180.000 |
+| 7 | TestEditWebCoupon_Ca7_AddCode | Đạt: mã 20.000 (trước: 55.000) |
+| 8 | TestEditWebCoupon_Ca8_OnlyA | Đạt: gỡ mã, trả lượt dùng, đơn có ghi chú "Đã gỡ mã GIAM10 vì không còn món được áp mã" |
+| 9 | TestEditWebCoupon_Ca9_NoBlockedLines; TestEdit_Coupon (đơn tay) | Đạt: tính như cũ |
+| Đơn cũ (câu hỏi 3) | TestEditWebCoupon_BackfillOldOrders | Đạt: dòng chiến dịch cấm mã được đánh dấu, sửa xong tính đúng như ca 1 |

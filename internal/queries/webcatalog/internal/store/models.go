@@ -2136,6 +2136,7 @@ type OrdOrderItem struct {
 	WebCampaignPercent     pgtype.Int4
 	WebCampaignDiscount    pgtype.Int8
 	FlashSaleItemID        pgtype.UUID
+	NoCoupon               bool
 }
 
 type OrdOrderItemsV struct {

@@ -14,10 +14,11 @@ SET price_review = @price_review, web_quote = sqlc.narg(web_quote)::jsonb, submi
 WHERE seller_id = @seller_id AND id = @id;
 
 -- name: SetOrderItemWebCampaign :execrows
--- Ghi chiến dịch web lên dòng của biến thể variant_id trong đơn order_id vừa chèn trong cùng transaction.
+-- Ghi chiến dịch web lên dòng của biến thể variant_id trong đơn order_id vừa chèn trong cùng transaction; no_coupon:
+-- chiến dịch cấm mã lúc đặt (Task 681, order.Edit đọc lại).
 UPDATE ord.order_items
 SET web_campaign_id = @campaign_id, web_campaign_revision = @campaign_revision,
-    web_campaign_percent = @campaign_percent, web_campaign_discount = @campaign_discount
+    web_campaign_percent = @campaign_percent, web_campaign_discount = @campaign_discount, no_coupon = @no_coupon
 WHERE seller_id = @seller_id AND order_id = @order_id AND variant_id = @variant_id;
 
 -- name: OrderWebShipping :one
