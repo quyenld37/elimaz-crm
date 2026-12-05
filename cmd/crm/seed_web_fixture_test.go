@@ -163,6 +163,10 @@ func TestRunSeedWebFixture_Refusals(t *testing.T) {
 		{"--web-carrier", "Hãng giao hàng A", "--web-carrier-fee", "x"},
 		{"--web-carrier-fee", "30000"},
 		{"--web-carrier", "  "},
+		// Task 669: cờ lặp lại — tên sau rỗng, trùng tên (không phân biệt hoa thường), quá 5 hãng.
+		{"--web-carrier", "Hãng giao hàng A", "--web-carrier", " "},
+		{"--web-carrier", "Hãng giao hàng A", "--web-carrier", "hãng giao hàng a"},
+		{"--web-carrier", "A", "--web-carrier", "B", "--web-carrier", "C", "--web-carrier", "D", "--web-carrier", "E", "--web-carrier", "F"},
 	} {
 		usage = append(usage, append(slices.Clone(args), extra...))
 	}

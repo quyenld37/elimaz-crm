@@ -285,7 +285,7 @@ function SettingsForm({
               edit({ useFallback: e.target.checked });
             }}
           />
-          Dùng phí dự phòng khi không hãng nào báo được phí
+          Dùng phí dự phòng khi không hãng nào báo được phí hoặc website mất kết nối CRM
         </label>
         <div className="unit">
           <input

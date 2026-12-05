@@ -29,10 +29,20 @@ func notSoldStatuses() []string { return []string{"draft", "cancelled", "returne
 func NotSoldStatuses() []string { return notSoldStatuses() }
 
 // WebAvailability là còn/hết của một biến thể ở kho mặc định: Available khi có thể bán > 0; Low khi có thể bán từ 1
-// tới LowStockMax. Phần đã giữ cho đơn và cho đợt flash sale không tính (FS09).
+// tới LowStockMax; LowQuantity là số có thể bán khi Low, 0 khi không (Task 676, "Chỉ còn N" của website). Phần đã giữ
+// cho đơn và cho đợt flash sale không tính (FS09).
 type WebAvailability struct {
 	VariantID      uuid.UUID
 	Available, Low bool
+	LowQuantity    int
+}
+
+// lowQuantity trả số có thể bán available khi sắp hết (1..LowStockMax), 0 khi không.
+func lowQuantity(available int32) int {
+	if available >= 1 && available <= LowStockMax {
+		return int(available)
+	}
+	return 0
 }
 
 // WebSold là số đơn vị đã bán của một biến thể (kèm mẫu của nó) trong SoldWindow.
@@ -64,7 +74,8 @@ func Availability(ctx context.Context, tx pgx.Tx, variantIDs []uuid.UUID) ([]Web
 	}
 	out := make([]WebAvailability, len(rows))
 	for i, r := range rows {
-		out[i] = WebAvailability{VariantID: r.VariantID, Available: r.Available > 0, Low: r.Available >= 1 && r.Available <= LowStockMax}
+		q := lowQuantity(r.Available)
+		out[i] = WebAvailability{VariantID: r.VariantID, Available: r.Available > 0, Low: q > 0, LowQuantity: q}
 	}
 	return out, nil
 }

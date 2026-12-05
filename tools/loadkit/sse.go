@@ -148,7 +148,7 @@ func percentile(v []float64, pct int) float64 {
 }
 
 type sseClientOptions struct {
-	Base       string // gốc api, ví dụ http://127.0.0.1:4190
+	Base       string // gốc api, ví dụ http://127.0.0.1:4197
 	Token      string // thẻ Access của nhân viên
 	Index      int
 	MinBackoff time.Duration // lần nối lại đầu; gấp đôi mỗi lần hỏng liền, tối đa 5 s

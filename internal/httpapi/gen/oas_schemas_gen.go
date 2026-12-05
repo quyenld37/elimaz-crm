@@ -26095,7 +26095,9 @@ func (s *LookColor) SetHex(val OptString) {
 	s.Hex = val
 }
 
-// Lý do bộ phối không hiện (đúng tên của website cũ).
+// Lý do bộ phối không hiện (đúng tên của website cũ). Ở WebLook.hidden (chỉ webLook,
+// Task 678): bộ đang ẩn trên trang link (không bao giờ disabled vì trang link mở cả bộ
+// không lên trang chủ); thiếu = đang hiện.
 // Ref: #/components/schemas/LookHidden
 type LookHidden string
 
@@ -56892,6 +56894,9 @@ type WebAvailabilityItem struct {
 	VariantId uuid.UUID `json:"variantId"`
 	Available bool      `json:"available"`
 	Low       bool      `json:"low"`
+	// Số có thể bán khi low (1–3), null khi không low. Không bắt buộc để bản đệm cũ
+	// (trước Task 676) vẫn đọc được; thiếu khóa thì hiểu như null.
+	LowStockQuantity OptNilInt32 `json:"lowStockQuantity"`
 }
 
 // GetVariantId returns the value of VariantId.
@@ -56909,6 +56914,11 @@ func (s *WebAvailabilityItem) GetLow() bool {
 	return s.Low
 }
 
+// GetLowStockQuantity returns the value of LowStockQuantity.
+func (s *WebAvailabilityItem) GetLowStockQuantity() OptNilInt32 {
+	return s.LowStockQuantity
+}
+
 // SetVariantId sets the value of VariantId.
 func (s *WebAvailabilityItem) SetVariantId(val uuid.UUID) {
 	s.VariantId = val
@@ -56922,6 +56932,11 @@ func (s *WebAvailabilityItem) SetAvailable(val bool) {
 // SetLow sets the value of Low.
 func (s *WebAvailabilityItem) SetLow(val bool) {
 	s.Low = val
+}
+
+// SetLowStockQuantity sets the value of LowStockQuantity.
+func (s *WebAvailabilityItem) SetLowStockQuantity(val OptNilInt32) {
+	s.LowStockQuantity = val
 }
 
 // Ref: #/components/schemas/WebBirthdayBatchRequest
@@ -60811,10 +60826,11 @@ type WebLook struct {
 	Photo WebLookPhoto  `json:"photo"`
 	Items []WebLookItem `json:"items"`
 	// Danh mục cho "Bán chạy cho dịp này" (chọn, trống thì danh mục của các món).
-	CategoryIds []uuid.UUID `json:"categoryIds"`
-	OnHome      bool        `json:"onHome"`
-	StartsAt    OptDateTime `json:"startsAt"`
-	EndsAt      OptDateTime `json:"endsAt"`
+	CategoryIds []uuid.UUID   `json:"categoryIds"`
+	OnHome      bool          `json:"onHome"`
+	StartsAt    OptDateTime   `json:"startsAt"`
+	EndsAt      OptDateTime   `json:"endsAt"`
+	Hidden      OptLookHidden `json:"hidden"`
 }
 
 // GetID returns the value of ID.
@@ -60887,6 +60903,11 @@ func (s *WebLook) GetEndsAt() OptDateTime {
 	return s.EndsAt
 }
 
+// GetHidden returns the value of Hidden.
+func (s *WebLook) GetHidden() OptLookHidden {
+	return s.Hidden
+}
+
 // SetID sets the value of ID.
 func (s *WebLook) SetID(val uuid.UUID) {
 	s.ID = val
@@ -60955,6 +60976,11 @@ func (s *WebLook) SetStartsAt(val OptDateTime) {
 // SetEndsAt sets the value of EndsAt.
 func (s *WebLook) SetEndsAt(val OptDateTime) {
 	s.EndsAt = val
+}
+
+// SetHidden sets the value of Hidden.
+func (s *WebLook) SetHidden(val OptLookHidden) {
+	s.Hidden = val
 }
 
 func (*WebLook) webLookRes() {}
@@ -63422,8 +63448,12 @@ type WebVariant struct {
 	// Mẫu và biến thể đang bán (false → website ẩn, không đặt được).
 	Sellable bool `json:"sellable"`
 	// Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng).
-	Available   bool     `json:"available"`
-	WeightGrams OptInt32 `json:"weightGrams"`
+	Available bool `json:"available"`
+	// Task 676: số có thể bán ở kho mặc định khi còn 1–3 (như low của
+	// /web/availability), null khi không. Theo bộ đệm danh mục (60 s); số mới hơn ở
+	// /web/availability. Thiếu khóa (bản đệm cũ) hiểu như null.
+	LowStockQuantity OptNilInt32 `json:"lowStockQuantity"`
+	WeightGrams      OptInt32    `json:"weightGrams"`
 }
 
 // GetID returns the value of ID.
@@ -63469,6 +63499,11 @@ func (s *WebVariant) GetSellable() bool {
 // GetAvailable returns the value of Available.
 func (s *WebVariant) GetAvailable() bool {
 	return s.Available
+}
+
+// GetLowStockQuantity returns the value of LowStockQuantity.
+func (s *WebVariant) GetLowStockQuantity() OptNilInt32 {
+	return s.LowStockQuantity
 }
 
 // GetWeightGrams returns the value of WeightGrams.
@@ -63519,6 +63554,11 @@ func (s *WebVariant) SetSellable(val bool) {
 // SetAvailable sets the value of Available.
 func (s *WebVariant) SetAvailable(val bool) {
 	s.Available = val
+}
+
+// SetLowStockQuantity sets the value of LowStockQuantity.
+func (s *WebVariant) SetLowStockQuantity(val OptNilInt32) {
+	s.LowStockQuantity = val
 }
 
 // SetWeightGrams sets the value of WeightGrams.

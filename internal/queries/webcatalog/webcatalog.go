@@ -213,6 +213,7 @@ func attachVariants(ctx context.Context, q *store.Queries, ids []uuid.UUID, at m
 		wv := WebVariant{
 			ID: v.VariantID, SKU: v.Sku, Barcode: v.Barcode, Color: v.Color, Size: v.Size, Price: v.Price,
 			Status: v.VariantStatus, Sellable: v.Sellable.Valid && v.Sellable.Bool, Available: v.Available > 0,
+			LowQuantity: lowQuantity(v.Available),
 		}
 		if v.WeightGrams.Valid {
 			w := int(v.WeightGrams.Int32)

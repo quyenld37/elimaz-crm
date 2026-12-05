@@ -78,7 +78,7 @@ test-imager-compose: ## Container imager của compose dev: không biến bí m�
 	$(COMPOSE) --profile imager up -d --wait --build imager imager-port s3-imaging postgres seaweedfs
 	COMPOSE_PROJECT=$(COMPOSE_PROJECT) CRM_IMAGER_PORT=$(CRM_IMAGER_PORT) go test -tags imagercompose -count=1 -run '^TestImagerCompose_' -v ./internal/imager/
 
-# ---- Image chính và ba vai trò trên compose dev (Task 21). Cổng máy: CRM_API_PORT (4190), CRM_INGEST_PORT (4191).
+# ---- Image chính và ba vai trò trên compose dev (Task 21). Cổng máy: CRM_API_PORT (4197; 4190 nằm trong danh sách cổng fetch chặn), CRM_INGEST_PORT (4191).
 image: ## Dựng image chính $(CRM_IMAGE) (mặc định crm:<dự án compose>; Go tĩnh, distroless, không root)
 	docker build -t $(CRM_IMAGE) .
 

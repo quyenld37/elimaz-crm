@@ -60,6 +60,7 @@ func (e *env) availability(ids []uuid.UUID) []webcatalog.WebAvailability {
 
 // [WB02], [FS09]: tồn 2 → còn, sắp hết; 7 trừ 5 đã giữ cho đợt (phiếu xuất của M1) → 2 còn, sắp hết; 4 → còn, không
 // sắp hết; 0 (không có dòng số dư) → hết; 3 → sắp hết (biên); mã lạ, mã trùng → bỏ / một lần; theo mã tăng dần.
+// LowQuantity (Task 676, "Chỉ còn N" của website) = số có thể bán khi sắp hết, 0 khi không sắp hết.
 func TestAvailability(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -75,11 +76,11 @@ func TestAvailability(t *testing.T) {
 
 	got := e.availability([]uuid.UUID{four, two, uuid.New(), flash, none, three, two})
 	want := map[uuid.UUID]webcatalog.WebAvailability{
-		two:   {VariantID: two, Available: true, Low: true},
-		flash: {VariantID: flash, Available: true, Low: true},
+		two:   {VariantID: two, Available: true, Low: true, LowQuantity: 2},
+		flash: {VariantID: flash, Available: true, Low: true, LowQuantity: 2},
 		four:  {VariantID: four, Available: true, Low: false},
 		none:  {VariantID: none, Available: false, Low: false},
-		three: {VariantID: three, Available: true, Low: true},
+		three: {VariantID: three, Available: true, Low: true, LowQuantity: 3},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("mong %d dòng (bỏ mã lạ, mã trùng), có %+v", len(want), got)
@@ -94,7 +95,7 @@ func TestAvailability(t *testing.T) {
 	}
 	// Bán hết phần còn lại của đợt thường → hết hàng.
 	e.export(flash, 2)
-	if got := e.availability([]uuid.UUID{flash}); len(got) != 1 || got[0].Available || got[0].Low {
+	if got := e.availability([]uuid.UUID{flash}); len(got) != 1 || got[0].Available || got[0].Low || got[0].LowQuantity != 0 {
 		t.Fatalf("sau khi xuất hết: %+v", got)
 	}
 }

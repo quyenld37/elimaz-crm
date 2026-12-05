@@ -115278,12 +115278,19 @@ func (s *WebAvailabilityItem) encodeFields(e *jx.Encoder) {
 		e.FieldStart("low")
 		e.Bool(s.Low)
 	}
+	{
+		if s.LowStockQuantity.Set {
+			e.FieldStart("lowStockQuantity")
+			s.LowStockQuantity.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfWebAvailabilityItem = [3]string{
+var jsonFieldsNameOfWebAvailabilityItem = [4]string{
 	0: "variantId",
 	1: "available",
 	2: "low",
+	3: "lowStockQuantity",
 }
 
 // Decode decodes WebAvailabilityItem from json.
@@ -115330,6 +115337,16 @@ func (s *WebAvailabilityItem) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"low\"")
+			}
+		case "lowStockQuantity":
+			if err := func() error {
+				s.LowStockQuantity.Reset()
+				if err := s.LowStockQuantity.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"lowStockQuantity\"")
 			}
 		default:
 			return d.Skip()
@@ -125290,9 +125307,15 @@ func (s *WebLook) encodeFields(e *jx.Encoder) {
 			s.EndsAt.Encode(e, json.EncodeDateTime)
 		}
 	}
+	{
+		if s.Hidden.Set {
+			e.FieldStart("hidden")
+			s.Hidden.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfWebLook = [14]string{
+var jsonFieldsNameOfWebLook = [15]string{
 	0:  "id",
 	1:  "linkKey",
 	2:  "slug",
@@ -125307,6 +125330,7 @@ var jsonFieldsNameOfWebLook = [14]string{
 	11: "onHome",
 	12: "startsAt",
 	13: "endsAt",
+	14: "hidden",
 }
 
 // Decode decodes WebLook from json.
@@ -125487,6 +125511,16 @@ func (s *WebLook) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"endsAt\"")
+			}
+		case "hidden":
+			if err := func() error {
+				s.Hidden.Reset()
+				if err := s.Hidden.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hidden\"")
 			}
 		default:
 			return d.Skip()
@@ -131743,6 +131777,12 @@ func (s *WebVariant) encodeFields(e *jx.Encoder) {
 		e.Bool(s.Available)
 	}
 	{
+		if s.LowStockQuantity.Set {
+			e.FieldStart("lowStockQuantity")
+			s.LowStockQuantity.Encode(e)
+		}
+	}
+	{
 		if s.WeightGrams.Set {
 			e.FieldStart("weightGrams")
 			s.WeightGrams.Encode(e)
@@ -131750,17 +131790,18 @@ func (s *WebVariant) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfWebVariant = [10]string{
-	0: "id",
-	1: "sku",
-	2: "barcode",
-	3: "color",
-	4: "size",
-	5: "price",
-	6: "status",
-	7: "sellable",
-	8: "available",
-	9: "weightGrams",
+var jsonFieldsNameOfWebVariant = [11]string{
+	0:  "id",
+	1:  "sku",
+	2:  "barcode",
+	3:  "color",
+	4:  "size",
+	5:  "price",
+	6:  "status",
+	7:  "sellable",
+	8:  "available",
+	9:  "lowStockQuantity",
+	10: "weightGrams",
 }
 
 // Decode decodes WebVariant from json.
@@ -131875,6 +131916,16 @@ func (s *WebVariant) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"available\"")
+			}
+		case "lowStockQuantity":
+			if err := func() error {
+				s.LowStockQuantity.Reset()
+				if err := s.LowStockQuantity.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"lowStockQuantity\"")
 			}
 		case "weightGrams":
 			if err := func() error {

@@ -6465,9 +6465,10 @@ paths:
       operationId: webAvailability
       summary: Còn/hết của tối đa 100 biến thể ở kho mặc định, hạn sống 5 s
       description: |
-        Task 191 (M5-08). available = có thể bán > 0; low = có thể bán từ 1 tới 3. Phần đã giữ cho đơn và cho đợt flash
-        sale không tính. Mã không có trong cửa hàng không có trong items. Chỉ để hiện; đặt hàng luôn kiểm lại tồn ở CRM.
-        Bộ đệm từng biến thể 5 s, làm mới sớm hơn theo sự kiện tồn (stock.changed).
+        Task 191 (M5-08). available = có thể bán > 0; low = có thể bán từ 1 tới 3. lowStockQuantity (Task 676) = số có
+        thể bán khi low, null khi không (website hiện "Chỉ còn N"). Phần đã giữ cho đơn và cho đợt flash sale không tính.
+        Mã không có trong cửa hàng không có trong items. Chỉ để hiện; đặt hàng luôn kiểm lại tồn ở CRM. Bộ đệm từng biến
+        thể 5 s, làm mới sớm hơn theo sự kiện tồn (stock.changed).
       x-auth: service_key
       x-permission: web.catalog.read
       parameters:
@@ -6657,10 +6658,12 @@ paths:
   /api/v1/web/content/looks/{linkKey}:
     get:
       operationId: webLook
-      summary: Một bộ phối theo 8 hex đầu của id (trang /bo-phoi), kể cả bộ không lên trang chủ; đã xóa hay đang ẩn → 404
+      summary: Một bộ phối theo 8 hex đầu của id (trang /bo-phoi), kể cả bộ không lên trang chủ và bộ đang ẩn; đã xóa → 404
       description: |
-        Task 454. slug là tên hiện tại để website chuyển hướng liên kết cũ. Đọc từ bộ đệm của webHomeLooks home=false
-        (60 s).
+        Task 454. slug là tên hiện tại để website chuyển hướng liên kết cũ. Task 678 (kế hoạch M5: trang /bo-phoi như
+        nguồn cũ): bộ đã lưu mà đang ẩn (chưa tới giờ, hết giờ, một món không bán, hết hàng, ảnh không còn) vẫn 200 kèm
+        hidden là lý do, để website hiện "tạm hết" kèm tên bộ; bộ đang hiện không có hidden. Chỉ mã lạ, bộ đã xóa → 404.
+        Bộ đệm SpaceLooks 60 s (khóa riêng gồm cả bộ ẩn), làm mới sớm hơn theo content.looks.changed.
       x-auth: service_key
       x-permission: web.catalog.read
       parameters:
@@ -12506,6 +12509,14 @@ components:
         available:
           type: boolean
           description: Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng)
+        lowStockQuantity:
+          type: integer
+          format: int32
+          nullable: true
+          minimum: 1
+          description: >-
+            Task 676: số có thể bán ở kho mặc định khi còn 1–3 (như low của /web/availability), null khi không. Theo bộ
+            đệm danh mục (60 s); số mới hơn ở /web/availability. Thiếu khóa (bản đệm cũ) hiểu như null.
         weightGrams:
           type: integer
           format: int32
@@ -13240,7 +13251,9 @@ components:
             $ref: "#/components/schemas/WebHomeBanner"
     LookHidden:
       type: string
-      description: Lý do bộ phối không hiện (đúng tên của website cũ)
+      description: >-
+        Lý do bộ phối không hiện (đúng tên của website cũ). Ở WebLook.hidden (chỉ webLook, Task 678): bộ đang ẩn trên
+        trang link (không bao giờ disabled vì trang link mở cả bộ không lên trang chủ); thiếu = đang hiện.
       enum: [disabled, scheduled, expired, product-missing, sold-out, photo-missing]
     LookItem:
       type: object
@@ -13561,6 +13574,8 @@ components:
         endsAt:
           type: string
           format: date-time
+        hidden:
+          $ref: "#/components/schemas/LookHidden"
     WebLookHidden:
       type: object
       required: [id, name, reason]
@@ -14806,6 +14821,14 @@ components:
           type: boolean
         low:
           type: boolean
+        lowStockQuantity:
+          type: integer
+          format: int32
+          nullable: true
+          minimum: 1
+          description: >-
+            Số có thể bán khi low (1–3), null khi không low. Không bắt buộc để bản đệm cũ (trước Task 676) vẫn đọc được;
+            thiếu khóa thì hiểu như null.
     WebSold30:
       type: object
       required: [items, asOf]

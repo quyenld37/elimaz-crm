@@ -3,7 +3,7 @@
 # 5 → ghi sổ → đơn 2 cái ship 30000 → vận đơn ở hãng giả → hãng báo picked_up → hãng báo delivered. In từng bước, thời
 # gian và số dư sau bước đó. Mỗi lệnh ghi mang một Idempotency-Key mới.
 #
-# Dùng: scripts/demo/mot-don-di-tron.sh <base-url>     (ví dụ http://localhost:4190)
+# Dùng: scripts/demo/mot-don-di-tron.sh <base-url>     (ví dụ http://localhost:4197)
 #
 # Biến môi trường (không ghi bí mật vào tệp):
 #   WAREHOUSE_ID, CARRIER_ACCOUNT_ID  bắt buộc: kho MAIN và tài khoản hãng giả fake-1 (seed-dev tạo; RUNBOOK có câu SQL)

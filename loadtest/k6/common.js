@@ -10,7 +10,7 @@ import exec from 'k6/execution';
 import { Counter, Trend } from 'k6/metrics';
 
 const INGEST = __ENV.INGEST || 'http://127.0.0.1:4191';
-const API = __ENV.API || 'http://127.0.0.1:4190';
+const API = __ENV.API || 'http://127.0.0.1:4197';
 const SECRET = __ENV.SECRET || '';
 const TENANT_KEY = __ENV.TENANT_KEY || 'loadtest';
 const RUN = __ENV.RUN || 'r0';

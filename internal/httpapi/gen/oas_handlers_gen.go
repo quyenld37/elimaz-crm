@@ -36858,10 +36858,12 @@ func (s *Server) handleWaiveRefundObligationRequest(args [1]string, argsEscaped 
 
 // handleWebAvailabilityRequest handles webAvailability operation.
 //
-// Task 191 (M5-08). available = có thể bán > 0; low = có thể bán từ 1 tới 3. Phần đã
-// giữ cho đơn và cho đợt flash sale không tính. Mã không có trong cửa hàng không có
-// trong items. Chỉ để hiện; đặt hàng luôn kiểm lại tồn ở CRM. Bộ đệm từng
-// biến thể 5 s, làm mới sớm hơn theo sự kiện tồn (stock.changed).
+// Task 191 (M5-08). available = có thể bán > 0; low = có thể bán từ 1 tới 3.
+// lowStockQuantity (Task 676) = số có thể bán khi low, null khi không (website hiện "Chỉ
+// còn N"). Phần đã giữ cho đơn và cho đợt flash sale không tính. Mã không có trong
+// cửa hàng không có trong items. Chỉ để hiện; đặt hàng luôn kiểm lại tồn ở
+// CRM. Bộ đệm từng biến thể 5 s, làm mới sớm hơn theo sự kiện tồn
+// (stock.changed).
 //
 // GET /api/v1/web/availability
 func (s *Server) handleWebAvailabilityRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -39376,8 +39378,12 @@ func (s *Server) handleWebLocationsRequest(args [0]string, argsEscaped bool, w h
 
 // handleWebLookRequest handles webLook operation.
 //
-// Task 454. slug là tên hiện tại để website chuyển hướng liên kết cũ. Đọc từ
-// bộ đệm của webHomeLooks home=false (60 s).
+// Task 454. slug là tên hiện tại để website chuyển hướng liên kết cũ. Task 678 (kế
+// hoạch M5: trang /bo-phoi như nguồn cũ): bộ đã lưu mà đang ẩn (chưa tới giờ,
+// hết giờ, một món không bán, hết hàng, ảnh không còn) vẫn 200 kèm hidden là lý
+// do, để website hiện "tạm hết" kèm tên bộ; bộ đang hiện không có hidden. Chỉ
+// mã lạ, bộ đã xóa → 404. Bộ đệm SpaceLooks 60 s (khóa riêng gồm cả bộ ẩn),
+// làm mới sớm hơn theo content.looks.changed.
 //
 // GET /api/v1/web/content/looks/{linkKey}
 func (s *Server) handleWebLookRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -39410,7 +39416,7 @@ func (s *Server) handleWebLookRequest(args [1]string, argsEscaped bool, w http.R
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    WebLookOperation,
-			OperationSummary: "Một bộ phối theo 8 hex đầu của id (trang /bo-phoi), kể cả bộ không lên trang chủ; đã xóa hay đang ẩn → 404",
+			OperationSummary: "Một bộ phối theo 8 hex đầu của id (trang /bo-phoi), kể cả bộ không lên trang chủ và bộ đang ẩn; đã xóa → 404",
 			OperationID:      "webLook",
 			Body:             nil,
 			RawBody:          rawBody,

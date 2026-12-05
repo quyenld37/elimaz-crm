@@ -3947,10 +3947,12 @@ func (UnimplementedHandler) WaiveRefundObligation(ctx context.Context, req *Waiv
 
 // WebAvailability implements webAvailability operation.
 //
-// Task 191 (M5-08). available = có thể bán > 0; low = có thể bán từ 1 tới 3. Phần đã
-// giữ cho đơn và cho đợt flash sale không tính. Mã không có trong cửa hàng không có
-// trong items. Chỉ để hiện; đặt hàng luôn kiểm lại tồn ở CRM. Bộ đệm từng
-// biến thể 5 s, làm mới sớm hơn theo sự kiện tồn (stock.changed).
+// Task 191 (M5-08). available = có thể bán > 0; low = có thể bán từ 1 tới 3.
+// lowStockQuantity (Task 676) = số có thể bán khi low, null khi không (website hiện "Chỉ
+// còn N"). Phần đã giữ cho đơn và cho đợt flash sale không tính. Mã không có trong
+// cửa hàng không có trong items. Chỉ để hiện; đặt hàng luôn kiểm lại tồn ở
+// CRM. Bộ đệm từng biến thể 5 s, làm mới sớm hơn theo sự kiện tồn
+// (stock.changed).
 //
 // GET /api/v1/web/availability
 func (UnimplementedHandler) WebAvailability(ctx context.Context, params WebAvailabilityParams) (r WebAvailabilityRes, _ error) {
@@ -4302,8 +4304,12 @@ func (UnimplementedHandler) WebLocations(ctx context.Context, params WebLocation
 
 // WebLook implements webLook operation.
 //
-// Task 454. slug là tên hiện tại để website chuyển hướng liên kết cũ. Đọc từ
-// bộ đệm của webHomeLooks home=false (60 s).
+// Task 454. slug là tên hiện tại để website chuyển hướng liên kết cũ. Task 678 (kế
+// hoạch M5: trang /bo-phoi như nguồn cũ): bộ đã lưu mà đang ẩn (chưa tới giờ,
+// hết giờ, một món không bán, hết hàng, ảnh không còn) vẫn 200 kèm hidden là lý
+// do, để website hiện "tạm hết" kèm tên bộ; bộ đang hiện không có hidden. Chỉ
+// mã lạ, bộ đã xóa → 404. Bộ đệm SpaceLooks 60 s (khóa riêng gồm cả bộ ẩn),
+// làm mới sớm hơn theo content.looks.changed.
 //
 // GET /api/v1/web/content/looks/{linkKey}
 func (UnimplementedHandler) WebLook(ctx context.Context, params WebLookParams) (r WebLookRes, _ error) {

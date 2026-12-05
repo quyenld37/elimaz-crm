@@ -2493,9 +2493,10 @@ export const webCatalogTaxonomy = <ThrowOnError extends boolean = false>(options
 /**
  * Còn/hết của tối đa 100 biến thể ở kho mặc định, hạn sống 5 s
  *
- * Task 191 (M5-08). available = có thể bán > 0; low = có thể bán từ 1 tới 3. Phần đã giữ cho đơn và cho đợt flash
- * sale không tính. Mã không có trong cửa hàng không có trong items. Chỉ để hiện; đặt hàng luôn kiểm lại tồn ở CRM.
- * Bộ đệm từng biến thể 5 s, làm mới sớm hơn theo sự kiện tồn (stock.changed).
+ * Task 191 (M5-08). available = có thể bán > 0; low = có thể bán từ 1 tới 3. lowStockQuantity (Task 676) = số có
+ * thể bán khi low, null khi không (website hiện "Chỉ còn N"). Phần đã giữ cho đơn và cho đợt flash sale không tính.
+ * Mã không có trong cửa hàng không có trong items. Chỉ để hiện; đặt hàng luôn kiểm lại tồn ở CRM. Bộ đệm từng biến
+ * thể 5 s, làm mới sớm hơn theo sự kiện tồn (stock.changed).
  *
  */
 export const webAvailability = <ThrowOnError extends boolean = false>(options: Options<WebAvailabilityData, ThrowOnError>): RequestResult<WebAvailabilityResponses, WebAvailabilityErrors, ThrowOnError> => (options.client ?? client).get<WebAvailabilityResponses, WebAvailabilityErrors, ThrowOnError>({
@@ -2564,10 +2565,12 @@ export const webHomeBanners = <ThrowOnError extends boolean = false>(options?: O
 export const webHomeLooks = <ThrowOnError extends boolean = false>(options: Options<WebHomeLooksData, ThrowOnError>): RequestResult<WebHomeLooksResponses, WebHomeLooksErrors, ThrowOnError> => (options.client ?? client).get<WebHomeLooksResponses, WebHomeLooksErrors, ThrowOnError>({ url: '/api/v1/web/content/looks', ...options });
 
 /**
- * Một bộ phối theo 8 hex đầu của id (trang /bo-phoi), kể cả bộ không lên trang chủ; đã xóa hay đang ẩn → 404
+ * Một bộ phối theo 8 hex đầu của id (trang /bo-phoi), kể cả bộ không lên trang chủ và bộ đang ẩn; đã xóa → 404
  *
- * Task 454. slug là tên hiện tại để website chuyển hướng liên kết cũ. Đọc từ bộ đệm của webHomeLooks home=false
- * (60 s).
+ * Task 454. slug là tên hiện tại để website chuyển hướng liên kết cũ. Task 678 (kế hoạch M5: trang /bo-phoi như
+ * nguồn cũ): bộ đã lưu mà đang ẩn (chưa tới giờ, hết giờ, một món không bán, hết hàng, ảnh không còn) vẫn 200 kèm
+ * hidden là lý do, để website hiện "tạm hết" kèm tên bộ; bộ đang hiện không có hidden. Chỉ mã lạ, bộ đã xóa → 404.
+ * Bộ đệm SpaceLooks 60 s (khóa riêng gồm cả bộ ẩn), làm mới sớm hơn theo content.looks.changed.
  *
  */
 export const webLook = <ThrowOnError extends boolean = false>(options: Options<WebLookData, ThrowOnError>): RequestResult<WebLookResponses, WebLookErrors, ThrowOnError> => (options.client ?? client).get<WebLookResponses, WebLookErrors, ThrowOnError>({ url: '/api/v1/web/content/looks/{linkKey}', ...options });

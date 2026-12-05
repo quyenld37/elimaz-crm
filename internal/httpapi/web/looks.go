@@ -26,7 +26,30 @@ const (
 	looksTTL     = 60 * time.Second
 	looksHomeKey = "home"
 	looksLinkKey = "link"
+	// looksAllKey: mọi bộ đã lưu (cả bộ đang ẩn, kèm hidden) cho trang /bo-phoi (Look, Task 678). Báo hiệu
+	// content.looks.changed làm mới cả vùng SpaceLooks nên khóa này cũng được xóa.
+	looksAllKey = "all"
 )
+
+// lookMode chọn danh sách bộ phối: trang chủ, trang link (chỉ bộ đang hiện), hay mọi bộ đã lưu (kèm lý do ẩn).
+type lookMode int
+
+const (
+	lookHome lookMode = iota
+	lookLink
+	lookAll
+)
+
+func (m lookMode) key() string {
+	switch m {
+	case lookHome:
+		return looksHomeKey
+	case lookLink:
+		return looksLinkKey
+	case lookAll:
+	}
+	return looksAllKey
+}
 
 // lookWatched: lý do ẩn của bộ đang bật trang chủ mà website báo Telegram (watch.ts); bộ tắt, chưa tới giờ, hết giờ là
 // ẩn có chủ ý.
@@ -39,7 +62,11 @@ func lookWatched() []string {
 //
 //nolint:ireturn // kiểu trả của operation do ogen sinh (gen.Handler)
 func (c *Catalog) HomeLooks(ctx context.Context, tenant uuid.UUID, p gen.WebHomeLooksParams) (gen.WebHomeLooksRes, error) {
-	raw, err := c.lookList(ctx, tenant, p.Home)
+	mode := lookLink
+	if p.Home {
+		mode = lookHome
+	}
+	raw, err := c.lookList(ctx, tenant, mode)
 	if err != nil {
 		return nil, err
 	}
@@ -54,12 +81,12 @@ func (c *Catalog) HomeLooks(ctx context.Context, tenant uuid.UUID, p gen.WebHome
 	return &gen.WebLookListHeaders{ETag: gen.NewOptString(tag), Response: out}, nil
 }
 
-// Look trả bộ mở được bằng link key (8 hex đầu của id, không phân biệt hoa thường); không có, đã xóa, đang ẩn →
-// content.ErrLookNotFound (404).
+// Look trả bộ đã lưu theo link key (8 hex đầu của id, không phân biệt hoa thường); bộ đang ẩn trên trang link vẫn trả,
+// kèm hidden là lý do (Task 678: website hiện "tạm hết" như nguồn cũ); không có, đã xóa → content.ErrLookNotFound (404).
 //
 //nolint:ireturn // kiểu trả của operation do ogen sinh (gen.Handler)
 func (c *Catalog) Look(ctx context.Context, tenant uuid.UUID, p gen.WebLookParams) (gen.WebLookRes, error) {
-	raw, err := c.lookList(ctx, tenant, false)
+	raw, err := c.lookList(ctx, tenant, lookAll)
 	if err != nil {
 		return nil, err
 	}
@@ -75,18 +102,14 @@ func (c *Catalog) Look(ctx context.Context, tenant uuid.UUID, p gen.WebLookParam
 	return &all.Items[i], nil
 }
 
-// lookList đọc bản JSON của WebLookList (home hay link) qua bộ đệm.
-func (c *Catalog) lookList(ctx context.Context, tenant uuid.UUID, home bool) ([]byte, error) {
-	key := looksLinkKey
-	if home {
-		key = looksHomeKey
-	}
-	raw, _, err := c.rc.GetOrLoad(ctx, tenant, cache.SpaceLooks, key, looksTTL, func(ctx context.Context) ([]byte, error) {
+// lookList đọc bản JSON của WebLookList (theo mode) qua bộ đệm.
+func (c *Catalog) lookList(ctx context.Context, tenant uuid.UUID, mode lookMode) ([]byte, error) {
+	raw, _, err := c.rc.GetOrLoad(ctx, tenant, cache.SpaceLooks, mode.key(), looksTTL, func(ctx context.Context) ([]byte, error) {
 		var out gen.WebLookList
 		now := c.clock()
 		err := tenancy.WithTenant(ctx, c.db, tenant, func(tx pgx.Tx) error {
 			var err error
-			out, err = c.loadLooks(ctx, tx, now, home)
+			out, err = c.loadLooks(ctx, tx, now, mode)
 			return err
 		}, db.TxAPI)
 		if err != nil {
@@ -100,9 +123,11 @@ func (c *Catalog) lookList(ctx context.Context, tenant uuid.UUID, home bool) ([]
 	return raw, nil
 }
 
-// loadLooks: home → bộ hiện trên trang chủ ở now theo thứ tự, và bộ đang bật trang chủ mà bị ẩn vì lý do website báo;
-// không → mọi bộ hiện trên trang link (content.ForLink). Gán lại kết quả mỗi lần (RetryTx).
-func (c *Catalog) loadLooks(ctx context.Context, tx pgx.Tx, now time.Time, home bool) (gen.WebLookList, error) {
+// loadLooks: lookHome → bộ hiện trên trang chủ ở now theo thứ tự, và bộ đang bật trang chủ mà bị ẩn vì lý do website
+// báo; lookLink → mọi bộ hiện trên trang link (content.ForLink); lookAll → mọi bộ đã lưu, bộ ẩn trên trang link có
+// hidden là lý do. Gán lại kết quả mỗi lần (RetryTx).
+func (c *Catalog) loadLooks(ctx context.Context, tx pgx.Tx, now time.Time, mode lookMode) (gen.WebLookList, error) {
+	home := mode == lookHome
 	set, err := content.GetLooks(ctx, tx)
 	if err != nil {
 		return gen.WebLookList{}, err //nolint:wrapcheck // content đã bọc
@@ -120,6 +145,12 @@ func (c *Catalog) loadLooks(ctx context.Context, tx pgx.Tx, now time.Time, home 
 		st := content.LookStatuses([]content.Look{probe}, ref, now)[0]
 		if st.Shown {
 			out.Items = append(out.Items, webLook(l, ref))
+			continue
+		}
+		if mode == lookAll {
+			w := webLook(l, ref)
+			w.Hidden = gen.NewOptLookHidden(gen.LookHidden(st.Reason))
+			out.Items = append(out.Items, w)
 			continue
 		}
 		if home && l.OnHome && slices.Contains(lookWatched(), st.Reason) {

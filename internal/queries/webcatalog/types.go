@@ -67,13 +67,15 @@ type WebImageVariant struct {
 	URL    string
 }
 
-// WebVariant là một biến thể cho website. Available: còn hàng có thể bán ở kho mặc định; WeightGrams nil là chưa nhập.
+// WebVariant là một biến thể cho website. Available: còn hàng có thể bán ở kho mặc định; LowQuantity: số có thể bán khi
+// còn 1..LowStockMax, 0 khi không (Task 676); WeightGrams nil là chưa nhập.
 type WebVariant struct {
 	ID                        uuid.UUID
 	SKU, Barcode, Color, Size string
 	Price                     int64
 	Status                    string // active | discontinued
 	Sellable, Available       bool
+	LowQuantity               int
 	WeightGrams               *int
 }
 

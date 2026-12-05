@@ -200,7 +200,7 @@ func cmdAccess(ctx context.Context, fs *flag.FlagSet, args []string, logger *slo
 }
 
 func cmdSSE(ctx context.Context, fs *flag.FlagSet, args []string, logger *slog.Logger) error {
-	base := fs.String("base", "http://127.0.0.1:4190", "gốc api")
+	base := fs.String("base", "http://127.0.0.1:4197", "gốc api")
 	tokensPath := fs.String("tokens", "", "tokens.json của loadkit access")
 	clients := fs.Int("clients", 50, "số client SSE (mỗi client một nhân viên)")
 	runID := fs.String("run", "", "mã lượt chạy (phần run của eventId)")

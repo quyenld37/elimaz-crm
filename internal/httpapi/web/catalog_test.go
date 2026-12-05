@@ -406,6 +406,28 @@ func TestWebCatalogProducts_Weight(t *testing.T) {
 	}
 }
 
+// Task 676: biến thể còn 3 (biên sắp hết) → available, lowStockQuantity 3; còn 4 → lowStockQuantity null; chưa nhập kho
+// → không còn, null. Trường luôn có khóa (null khi không sắp hết) trong danh mục mới đọc.
+func TestWebCatalogProducts_LowStockQuantity(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, nil)
+	p := e.product("DAM03", "[]")
+	e.stock(p.Variants[0].ID, 3)
+	e.stock(p.Variants[1].ID, 4)
+	vs, _ := decode(t, e.get(e.key, "/api/v1/web/catalog/products?ids="+p.ID.String())).Items[0]["variants"].([]any)
+	want := []struct {
+		available bool
+		qty       any
+	}{{true, float64(3)}, {true, nil}, {false, nil}}
+	for i, w := range want {
+		v := obj(vs[i])
+		q, has := v["lowStockQuantity"]
+		if v["available"] != w.available || !has || q != w.qty {
+			t.Errorf("biến thể %d: mong available %v, lowStockQuantity %v; có %v", i, w.available, w.qty, v)
+		}
+	}
+}
+
 // Task 516, 517: số đo của mẫu (Dài 725 mm, Rộng 1 mm đặt qua catalog.Writer) → measureCm {length: 72.5, width: 0.1}
 // (cm) đúng dạng website (chỉ số đã nhập, không có height); mẫu chưa nhập số nào không có trường measureCm.
 func TestWebCatalogProducts_Measure(t *testing.T) {

@@ -53,7 +53,7 @@ const defaultWebCarrierFee = 30000
 var (
 	errSeedFixtureProduction = errors.New("lệnh seed-web-fixture chỉ chạy trên dev, test, staging")
 	errSeedFixtureUsage      = errors.New("cách gọi: `CRM_ROLE=migrate crm seed-web-fixture --file <tệp json> " +
-		"--staff-email <email nhân viên ghi audit> [--web-carrier <tên hãng trên web> [--web-carrier-fee <đồng>]]`")
+		"--staff-email <email nhân viên ghi audit> [--web-carrier <tên hãng trên web>]… [--web-carrier-fee <đồng>]`")
 	// errBadFixture: tệp không đúng định dạng version 1 (kiểm hết trước khi mở database, không ghi gì).
 	errBadFixture = errors.New("tệp fixture sai")
 )
@@ -382,12 +382,13 @@ func runSeedWebFixture(ctx context.Context, cfg config.Config, args []string, st
 	fs.SetOutput(io.Discard)
 	file := fs.String("file", "", "tệp JSON do website xuất")
 	email := fs.String("staff-email", "", "email nhân viên ghi audit")
-	carrierName := fs.String("web-carrier", "", "tên hãng giả hiện trên website (rỗng: không bật)")
+	var carrierNames stringList
+	fs.Var(&carrierNames, "web-carrier", "tên hãng giả hiện trên website, lặp lại được (hãng đầu là ưu tiên); không có: không bật")
 	carrierFee := fs.Int64("web-carrier-fee", defaultWebCarrierFee, "phí ship (đồng) của hãng giả, làm phí dự phòng")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || *file == "" || *email == "" {
 		return errSeedFixtureUsage
 	}
-	carrier, err := parseWebCarrierFlags(fs, *carrierName, *carrierFee)
+	carrier, err := parseWebCarrierFlags(fs, carrierNames, *carrierFee)
 	if err != nil {
 		return err
 	}
@@ -429,20 +430,45 @@ func runSeedWebFixture(ctx context.Context, cfg config.Config, args []string, st
 	return nil
 }
 
-// parseWebCarrierFlags kiểm cờ hãng: tên không rỗng sau khi bỏ khoảng trắng (khi có cờ), phí 0–trần phí dự phòng của
-// fulfillment, --web-carrier-fee chỉ đi kèm --web-carrier.
-func parseWebCarrierFlags(fs *flag.FlagSet, name string, fee int64) (webCarrierSeed, error) {
+// maxWebCarriers là số hãng giả tối đa của --web-carrier (bộ e2e website có hai: A, B).
+const maxWebCarriers = 5
+
+// stringList là cờ lặp lại được (flag.Value): mỗi lần gặp cờ thêm một giá trị.
+type stringList []string
+
+func (l *stringList) String() string { return strings.Join(*l, ", ") }
+
+func (l *stringList) Set(v string) error {
+	*l = append(*l, v)
+	return nil
+}
+
+// parseWebCarrierFlags kiểm cờ hãng: mỗi tên không rỗng sau khi bỏ khoảng trắng, không trùng nhau (không phân biệt
+// hoa thường), tối đa maxWebCarriers; phí 0–trần phí dự phòng của fulfillment; --web-carrier-fee chỉ đi kèm
+// --web-carrier. Hãng đầu (Name) là ưu tiên và mang phí dự phòng; các hãng sau (Also) chỉ hiện trên web (Task 669).
+func parseWebCarrierFlags(fs *flag.FlagSet, names []string, fee int64) (webCarrierSeed, error) {
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 	switch {
 	case !set["web-carrier"] && set["web-carrier-fee"],
-		set["web-carrier"] && blank(name),
+		len(names) > maxWebCarriers,
 		fee < 0 || fee > fulfillment.MaxWebFallbackFee:
 		return webCarrierSeed{}, errSeedFixtureUsage
 	case !set["web-carrier"]:
 		return webCarrierSeed{}, nil
 	}
-	return webCarrierSeed{Name: strings.TrimSpace(name), Fee: fee}, nil
+	seen := map[string]bool{}
+	clean := make([]string, 0, len(names))
+	for _, n := range names {
+		n = strings.TrimSpace(n)
+		k := strings.ToLower(n)
+		if n == "" || seen[k] {
+			return webCarrierSeed{}, errSeedFixtureUsage
+		}
+		seen[k] = true
+		clean = append(clean, n)
+	}
+	return webCarrierSeed{Name: clean[0], Also: clean[1:], Fee: fee}, nil
 }
 
 func (fx webFixture) imageCount() int {
