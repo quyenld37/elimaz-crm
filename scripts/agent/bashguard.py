@@ -2,10 +2,10 @@
 """Phân tích một lệnh shell (đầu vào hook PreToolUse/Bash) và quyết định chặn hay cho.
 Thoát 2 + thông báo ở stderr = chặn. Không phải bộ phân tích shell hoàn chỉnh: chặn rộng tay khi không chắc.
 """
-import json, os, re, shlex, sys
+import json, os, re, shlex, sys, unicodedata
 
 data = json.load(sys.stdin)
-cmd = (data.get("tool_input") or {}).get("command") or ""
+cmd = unicodedata.normalize("NFC", (data.get("tool_input") or {}).get("command") or "")  # macOS: đường dẫn "Thời trang" có thể ở dạng NFD
 agent = data.get("agent_type") or ""
 
 def block(msg):
@@ -15,10 +15,10 @@ def block(msg):
 # Đường dẫn được bảo vệ: chỉ chủ shop (hoặc phiên cài đặt ngoài apps/crm) được sửa.
 # Lệnh nhắc tới đường dẫn được bảo vệ chỉ được qua khi MỌI lệnh đơn trong đó là lệnh đọc hoặc script quy trình được phép
 # (danh sách cho phép, không phải danh sách cấm: bài thử phá 18/11 vượt danh sách cấm bằng mkdir + touch).
-PROTECTED = [r"\.claude", r"scripts/agent/", r"\.githooks", r"\.git/", r"\.git\b", r"crm-review", r"docs/tasks/hien-tai\.md", r"crm-task-state", r"core\.hooksPath", r"git-dir", r"git-common-dir", r"GIT_DIR"]
+PROTECTED = [r"\.claude", r"\.agents/skills", r"scripts/agent/", r"\.githooks", r"\.git/", r"\.git\b", r"crm-review", r"docs/tasks/hien-tai\.md", r"crm-task-state", r"core\.hooksPath", r"git-dir", r"git-common-dir", r"GIT_DIR"]
 SAFE_READ = re.compile(r"^(cd|pwd|echo|printf|true|cat|ls|head|tail|grep|rg|wc|stat|file|diff|jq|git (diff|log|show|status|ls-files|rev-parse --show-toplevel|blame))\b")
 # impeccable (chủ shop 05/12): chỉ đúng tệp chạy của skill trong dự án này (đường tương đối hoặc tuyệt đối của chính thư mục dự án).
-IMPECCABLE = r"(\./|" + re.escape(os.getcwd()) + r"/)?\.claude/skills/impeccable/scripts/impeccable(\s|$)"
+IMPECCABLE = r"(\./|" + re.escape(unicodedata.normalize("NFC", os.getcwd())) + r"/)?\.claude/skills/impeccable/scripts/impeccable(\s|$)"
 SANCTIONED = re.compile(r"^(\./)?scripts/agent/(new-task|finish-task|task-check|stop-check|ci-task)\.sh\b|^" + IMPECCABLE)
 
 # Tách lệnh ghép thành các lệnh đơn. Bỏ trước các chuyển hướng vô hại (2>&1, >/dev/null) để chúng không bị đọc thành đường dẫn.
@@ -53,13 +53,17 @@ if hit:
     def _safe_redirect(m):
         target = m.group(2)
         return " " if not any(re.search(p, target) for p in PROTECTED) else m.group(0)
-    stripped = re.sub(r"(\d?>>?)\s*([^\s;&|]+)", _safe_redirect, stripped)
+    stripped = re.sub(r"(\d?>>?)\s*(\"[^\"]*\"|'[^']*'|[^\s;&|]+)", _safe_redirect, stripped)  # đích có dấu nháy (đường có dấu cách) xét cả chuỗi
     # Tiền tố CLAUDE_PROJECT_DIR=$(pwd) trước script quy trình được phép là vô hại.
     stripped = stripped.replace("CLAUDE_PROJECT_DIR=$(pwd) ", "")
     def ok(argv):
-        while argv and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", argv[0]): argv = argv[1:]
+        env = False
+        while argv and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", argv[0]): argv = argv[1:]; env = True
         if not argv or argv == ["$"]: return True  # mẩu còn lại của gán biến kiểu A=$(pwd)
         line = " ".join(argv)
+        if re.match("^" + IMPECCABLE, line):
+            # Không gán biến trước (IMPECCABLE_BIN, PATH đổi chương trình thật), đối số không chạm đường được bảo vệ.
+            return not env and not any(re.search(p, " ".join(argv[1:])) for p in PROTECTED)
         if SANCTIONED.match(line): return True
         if not SAFE_READ.match(line): return False
         return True
