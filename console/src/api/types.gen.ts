@@ -999,6 +999,10 @@ export type WebVariant = {
      * Còn hàng có thể bán ở kho mặc định (số chính xác ở lúc đặt hàng)
      */
     available: boolean;
+    /**
+     * Task 676: số có thể bán ở kho mặc định khi còn 1–3 (như low của /web/availability), null khi không. Theo bộ đệm danh mục (60 s); số mới hơn ở /web/availability. Thiếu khóa (bản đệm cũ) hiểu như null.
+     */
+    lowStockQuantity?: number | null;
     weightGrams?: number;
 };
 
@@ -2403,6 +2407,10 @@ export type WebAvailabilityItem = {
     variantId: string;
     available: boolean;
     low: boolean;
+    /**
+     * Số có thể bán khi low (1–3), null khi không low. Không bắt buộc để bản đệm cũ (trước Task 676) vẫn đọc được; thiếu khóa thì hiểu như null.
+     */
+    lowStockQuantity?: number | null;
 };
 
 export type WebSold30 = {

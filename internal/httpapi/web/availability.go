@@ -54,7 +54,7 @@ func (c *Catalog) loadAvailability(ctx context.Context, tenant uuid.UUID, ids []
 			return err //nolint:wrapcheck // webcatalog đã bọc
 		}
 		for _, a := range as {
-			g := gen.WebAvailabilityItem{VariantId: a.VariantID, Available: a.Available, Low: a.Low}
+			g := gen.WebAvailabilityItem{VariantId: a.VariantID, Available: a.Available, Low: a.Low, LowStockQuantity: lowStockOut(a.LowQuantity)}
 			b, err := g.MarshalJSON()
 			if err != nil {
 				return fmt.Errorf("mã hóa còn/hết: %w", err)
@@ -100,6 +100,16 @@ func (c *Catalog) Sold30(ctx context.Context, tenant uuid.UUID) (gen.WebSold30dR
 		return nil, fmt.Errorf("đọc số đã bán trong bộ đệm: %w", err)
 	}
 	return &out, nil
+}
+
+// lowStockOut đổi số sắp hết (0 = không sắp hết) sang lowStockQuantity của website: luôn có khóa, null khi 0.
+func lowStockOut(q int) gen.OptNilInt32 {
+	if q <= 0 {
+		var out gen.OptNilInt32
+		out.SetToNull()
+		return out
+	}
+	return gen.NewOptNilInt32(int32(q)) //nolint:gosec // G115: q ≤ webcatalog.LowStockMax
 }
 
 // sortedUnique trả bản sao ids đã sắp tăng dần, bỏ trùng.

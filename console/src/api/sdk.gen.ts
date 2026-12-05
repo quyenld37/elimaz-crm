@@ -2493,9 +2493,10 @@ export const webCatalogTaxonomy = <ThrowOnError extends boolean = false>(options
 /**
  * Còn/hết của tối đa 100 biến thể ở kho mặc định, hạn sống 5 s
  *
- * Task 191 (M5-08). available = có thể bán > 0; low = có thể bán từ 1 tới 3. Phần đã giữ cho đơn và cho đợt flash
- * sale không tính. Mã không có trong cửa hàng không có trong items. Chỉ để hiện; đặt hàng luôn kiểm lại tồn ở CRM.
- * Bộ đệm từng biến thể 5 s, làm mới sớm hơn theo sự kiện tồn (stock.changed).
+ * Task 191 (M5-08). available = có thể bán > 0; low = có thể bán từ 1 tới 3. lowStockQuantity (Task 676) = số có
+ * thể bán khi low, null khi không (website hiện "Chỉ còn N"). Phần đã giữ cho đơn và cho đợt flash sale không tính.
+ * Mã không có trong cửa hàng không có trong items. Chỉ để hiện; đặt hàng luôn kiểm lại tồn ở CRM. Bộ đệm từng biến
+ * thể 5 s, làm mới sớm hơn theo sự kiện tồn (stock.changed).
  *
  */
 export const webAvailability = <ThrowOnError extends boolean = false>(options: Options<WebAvailabilityData, ThrowOnError>): RequestResult<WebAvailabilityResponses, WebAvailabilityErrors, ThrowOnError> => (options.client ?? client).get<WebAvailabilityResponses, WebAvailabilityErrors, ThrowOnError>({

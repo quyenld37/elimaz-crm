@@ -3947,10 +3947,12 @@ func (UnimplementedHandler) WaiveRefundObligation(ctx context.Context, req *Waiv
 
 // WebAvailability implements webAvailability operation.
 //
-// Task 191 (M5-08). available = có thể bán > 0; low = có thể bán từ 1 tới 3. Phần đã
-// giữ cho đơn và cho đợt flash sale không tính. Mã không có trong cửa hàng không có
-// trong items. Chỉ để hiện; đặt hàng luôn kiểm lại tồn ở CRM. Bộ đệm từng
-// biến thể 5 s, làm mới sớm hơn theo sự kiện tồn (stock.changed).
+// Task 191 (M5-08). available = có thể bán > 0; low = có thể bán từ 1 tới 3.
+// lowStockQuantity (Task 676) = số có thể bán khi low, null khi không (website hiện "Chỉ
+// còn N"). Phần đã giữ cho đơn và cho đợt flash sale không tính. Mã không có trong
+// cửa hàng không có trong items. Chỉ để hiện; đặt hàng luôn kiểm lại tồn ở
+// CRM. Bộ đệm từng biến thể 5 s, làm mới sớm hơn theo sự kiện tồn
+// (stock.changed).
 //
 // GET /api/v1/web/availability
 func (UnimplementedHandler) WebAvailability(ctx context.Context, params WebAvailabilityParams) (r WebAvailabilityRes, _ error) {

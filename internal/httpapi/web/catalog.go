@@ -301,6 +301,7 @@ func (c *Catalog) product(ctx context.Context, tx pgx.Tx, wp webcatalog.WebProdu
 		gv := gen.WebVariant{
 			ID: v.ID, Sku: v.SKU, Barcode: v.Barcode, Color: v.Color, Size: v.Size, Price: gen.Money(v.Price),
 			Status: gen.VariantStatus(v.Status), Sellable: v.Sellable, Available: v.Available,
+			LowStockQuantity: lowStockOut(v.LowQuantity),
 		}
 		if v.WeightGrams != nil {
 			gv.WeightGrams = gen.NewOptInt32(int32(*v.WeightGrams)) //nolint:gosec // G115: ≤ 50.000 (CHECK)

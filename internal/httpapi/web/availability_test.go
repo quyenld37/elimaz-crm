@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"slices"
@@ -30,6 +31,9 @@ type availabilityBody struct {
 		VariantID string `json:"variantId"`
 		Available bool   `json:"available"`
 		Low       bool   `json:"low"`
+		// LowStockQuantity: thiếu khóa (bản đệm cũ) và null đều ra nil; LowStockKey phân biệt hai trường hợp.
+		LowStockQuantity *int           `json:"lowStockQuantity"`
+		Raw              map[string]any `json:"-"`
 	} `json:"items"`
 	TTLS int `json:"ttlS"`
 }
@@ -42,8 +46,14 @@ func (e *env) availability(ids ...uuid.UUID) availabilityBody {
 	}
 	rec := e.get(e.key, "/api/v1/web/availability?variantIds="+strings.Join(s, ","))
 	var out availabilityBody
-	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &out) != nil {
+	var raw struct {
+		Items []map[string]any `json:"items"`
+	}
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &out) != nil || json.Unmarshal(rec.Body.Bytes(), &raw) != nil {
 		e.t.Fatalf("availability: %d %s", rec.Code, rec.Body.String())
+	}
+	for i := range out.Items {
+		out.Items[i].Raw = raw.Items[i]
 	}
 	return out
 }
@@ -74,31 +84,64 @@ func (e *env) export(v uuid.UUID, qty int32) {
 }
 
 // [WB02], [FS09]: tồn 2 → còn, sắp hết; 7 trừ 5 (đã giữ cho đợt, phiếu xuất của M1) → còn, sắp hết; 0 → hết; ttlS 5,
-// bộ đệm SpaceAvailability 5 s; mã lạ không có trong items; theo mã tăng dần.
+// bộ đệm SpaceAvailability 5 s; mã lạ không có trong items; theo mã tăng dần. lowStockQuantity (Task 676): số có thể
+// bán khi sắp hết (2, 2), null (có khóa) khi không; đọc lần hai từ bộ đệm (Valkey thật) ra cùng số.
 func TestWebAvailability(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t, nil)
+	_, conn := valkeyCache(t)
+	e := newEnv(t, conn)
 	p := e.product("AV1", "[]")
 	two, flash, none := p.Variants[0].ID, p.Variants[1].ID, p.Variants[2].ID
 	e.stock(two, 2)
 	e.stock(flash, 7)
 	e.export(flash, 5)
 
-	got := e.availability(none, two, uuid.New(), flash, two)
-	if got.TTLS != 5 || e.rc.ttl(cache.SpaceAvailability) != 5*time.Second {
-		t.Fatalf("ttlS %d, hạn sống trong bộ đệm %s", got.TTLS, e.rc.ttl(cache.SpaceAvailability))
+	type state struct {
+		available, low bool
+		qty            any // float64 khi có số, nil khi null
 	}
-	want := map[string][2]bool{two.String(): {true, true}, flash.String(): {true, true}, none.String(): {false, false}}
-	if len(got.Items) != len(want) {
-		t.Fatalf("mong %d dòng, có %+v", len(want), got.Items)
+	want := map[string]state{two.String(): {true, true, float64(2)}, flash.String(): {true, true, float64(2)}, none.String(): {false, false, nil}}
+	e.rc.take()
+	for round, wantSrc := range []cache.Source{cache.SourceDB, cache.SourceCache} {
+		got := e.availability(none, two, uuid.New(), flash, two)
+		if got.TTLS != 5 || e.rc.ttl(cache.SpaceAvailability) != 5*time.Second {
+			t.Fatalf("ttlS %d, hạn sống trong bộ đệm %s", got.TTLS, e.rc.ttl(cache.SpaceAvailability))
+		}
+		if len(got.Items) != len(want) {
+			t.Fatalf("lần %d: mong %d dòng, có %+v", round, len(want), got.Items)
+		}
+		for i, it := range got.Items {
+			qty, has := it.Raw["lowStockQuantity"]
+			if w, ok := want[it.VariantID]; !ok || !has || w != (state{it.Available, it.Low, qty}) {
+				t.Errorf("lần %d, %s: mong %+v, có %v", round, it.VariantID, w, it.Raw)
+			}
+			if i > 0 && it.VariantID < got.Items[i-1].VariantID {
+				t.Errorf("không theo mã tăng dần: %+v", got.Items)
+			}
+		}
+		if _, src := e.rc.take(); !slices.Contains(src, wantSrc) {
+			t.Errorf("lần %d: mong nguồn %s, có %v", round, wantSrc, src)
+		}
 	}
-	for i, it := range got.Items {
-		if w, ok := want[it.VariantID]; !ok || w != [2]bool{it.Available, it.Low} {
-			t.Errorf("%s: mong %v, có %+v", it.VariantID, w, it)
-		}
-		if i > 0 && it.VariantID < got.Items[i-1].VariantID {
-			t.Errorf("không theo mã tăng dần: %+v", got.Items)
-		}
+}
+
+// Bản đệm ghi trước Task 676 (không có lowStockQuantity) vẫn đọc được trong hạn sống 5 s sau khi đưa bản mới lên:
+// trả 200, không có khóa lowStockQuantity (website hiểu như không sắp hết). Valkey thật.
+func TestWebAvailability_OldCacheEntry(t *testing.T) {
+	_, conn := valkeyCache(t)
+	e := newEnv(t, conn)
+	v := e.product("AV3", "[]").Variants[0].ID
+	e.stock(v, 2)
+	old := []byte(`{"variantId":"` + v.String() + `","available":true,"low":true}`)
+	if _, _, err := e.rc.ReadCache.GetOrLoad(t.Context(), e.tenant, cache.SpaceAvailability, v.String(), time.Minute,
+		func(context.Context) ([]byte, error) { return old, nil }); err != nil {
+		t.Fatal(err)
+	}
+	it := e.availability(v).Items
+	if len(it) != 1 || !it[0].Available || !it[0].Low {
+		t.Fatalf("bản đệm cũ: %+v", it)
+	}
+	if _, has := it[0].Raw["lowStockQuantity"]; has {
+		t.Fatalf("bản đệm cũ không có lowStockQuantity, có %v", it[0].Raw)
 	}
 }
 
