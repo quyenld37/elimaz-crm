@@ -2,7 +2,7 @@
 //
 // `apiGuard` (tự bật cho mọi test): mọi yêu cầu /api/** và /health/** chưa được khai bị trả 501 và làm test đỏ, kể cả
 // spec quên dùng `api` (không lặng lẽ đi qua proxy của Vite tới API dev). Chỉ tắt khi CRM_E2E_REAL_API=1: spec chạy với
-// API dev thật (4190, dữ liệu seed-dev); đường đó còn cần thẻ Cloudflare Access cho máy dev (docs/tasks/task-48.md,
+// API dev thật (4197, dữ liệu seed-dev); đường đó còn cần thẻ Cloudflare Access cho máy dev (docs/tasks/task-48.md,
 // "Việc phát hiện thêm").
 // `api`: API giả bằng page.route, đúng kiểu của client sinh (src/api/types.gen.ts).
 import { test as base, expect, type Page, type Route } from "@playwright/test";

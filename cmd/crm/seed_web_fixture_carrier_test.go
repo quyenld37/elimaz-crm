@@ -51,9 +51,7 @@ func TestSeedWebFixture_WebCarrier(t *testing.T) {
 	if rep.Updated["carrier_account"] != 1 || rep.Updated["carrier_location"] != 4 || rep.Updated["web_carrier_settings"] != 1 || rep.Total() != 6 {
 		t.Fatalf("bật hãng lần đầu: %+v", rep)
 	}
-	opts, err := svc.QuoteForWeb(t.Context(), e.s.App, e.actor.TenantID, fulfillment.WebShipQuoteInput{
-		ProvinceCode: "101", WardCode: "10101", WeightGrams: 1200, Value: 499000, COD: 529000,
-	})
+	opts, err := e.quoteWeb(svc)
 	if err != nil || len(opts) != 1 || opts[0].CarrierName != e2eCarrierName || opts[0].Fee != 30000 ||
 		!opts[0].Preferred || opts[0].Estimated || opts[0].CarrierKey != fake.CarrierKey {
 		t.Fatalf("báo phí cho web = %+v %v", opts, err)
@@ -89,6 +87,43 @@ func TestSeedWebFixture_WebCarrier(t *testing.T) {
 	}
 	if n := e.count("SELECT count(*) FROM fulfillment.carrier_accounts"); n != 1 {
 		t.Fatalf("chạy nhiều lần phải dùng lại một tài khoản, có %d", n)
+	}
+}
+
+// Hai hãng giả trên web (Task 669; bộ e2e website: price-review chọn "Hãng giao hàng B"): seed trước chỉ có A, seed
+// lại với A, B → thêm đúng một tài khoản (web-e2e-2) hiện trên web, cài đặt (ưu tiên A, phí dự phòng) không đổi; báo
+// phí cho web ra hai lựa chọn A (ưu tiên, đứng đầu), B; chạy lại → 0 thay đổi; bỏ B khỏi cờ → B giữ nguyên (seed chỉ
+// thêm, sửa).
+func TestSeedWebFixture_TwoWebCarriers(t *testing.T) {
+	t.Parallel()
+	e := newSeedEnv(t)
+	svc := fakeCarrierService(t, e, 30000)
+	raw := readFixture(t)
+	e.seeder.Fulfillment, e.seeder.Carrier = svc, webCarrierSeed{Name: e2eCarrierName, Fee: 30000}
+	e.seed(raw)
+	const nameB = "Hãng giao hàng B"
+	e.seeder.Carrier = webCarrierSeed{Name: e2eCarrierName, Also: []string{nameB}, Fee: 30000}
+	if rep := e.seed(raw); rep.Updated["carrier_account"] != 1 || rep.Updated["web_carrier_settings"] != 0 || rep.Total() != 1 {
+		t.Fatalf("thêm hãng B: %+v, muốn đúng 1 carrier_account", rep)
+	}
+	opts, err := e.quoteWeb(svc)
+	if err != nil || len(opts) != 2 || opts[0].CarrierName != e2eCarrierName || !opts[0].Preferred ||
+		opts[1].CarrierName != nameB || opts[1].Preferred || opts[1].Estimated || opts[0].AccountID == opts[1].AccountID {
+		t.Fatalf("báo phí cho web với hai hãng = %+v %v", opts, err)
+	}
+	if n := e.count("SELECT count(*) FROM fulfillment.carrier_accounts WHERE external_account_ref = ANY($1::text[]) AND show_on_web",
+		[]string{"web-e2e", "web-e2e-2"}); n != 2 {
+		t.Fatalf("tài khoản web-e2e, web-e2e-2 hiện trên web = %d, mong 2", n)
+	}
+	if rep := e.seed(raw); rep.Total() != 0 {
+		t.Fatalf("chạy lại phải 0 thay đổi: %+v", rep)
+	}
+	e.seeder.Carrier = webCarrierSeed{Name: e2eCarrierName, Fee: 30000}
+	if rep := e.seed(raw); rep.Total() != 0 {
+		t.Fatalf("bỏ B khỏi cờ phải 0 thay đổi (seed không ẩn, không xóa): %+v", rep)
+	}
+	if cars := e.webCarriers(svc); len(cars) != 2 {
+		t.Fatalf("hãng trên web sau khi bỏ B khỏi cờ: %+v, mong vẫn 2", cars)
 	}
 }
 
@@ -152,6 +187,14 @@ func (e *seedEnv) webSettings() fulfillment.WebCarrierSettings {
 		return err //nolint:wrapcheck // test
 	})
 	return set
+}
+
+// quoteWeb báo phí cho web (đường thật của website, QuoteForWeb) tới một địa chỉ thử của tệp: 1,2 kg, COD 529.000.
+func (e *seedEnv) quoteWeb(svc *fulfillment.Service) ([]fulfillment.ShipOption, error) {
+	e.t.Helper()
+	return svc.QuoteForWeb(e.t.Context(), e.s.App, e.actor.TenantID, fulfillment.WebShipQuoteInput{ //nolint:wrapcheck // test
+		ProvinceCode: "101", WardCode: "10101", WeightGrams: 1200, Value: 499000, COD: 529000,
+	})
 }
 
 func (e *seedEnv) webCarriers(svc *fulfillment.Service) []fulfillment.WebCarrier {

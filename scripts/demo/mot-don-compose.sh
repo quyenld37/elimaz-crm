@@ -7,7 +7,7 @@
 #   4. chạy đủ 6 bước, rồi in sổ COD, tồn kho của đơn vừa chạy (đọc bằng chủ bảng trong ngữ cảnh tenant).
 #
 # Dùng: make demo-mot-don   (cần make db-up và make image trước; nhiều phiên song song: đặt COMPOSE_PROJECT và cổng)
-# Biến: COMPOSE_PROJECT (mặc định crm), CRM_API_PORT (4190), CRM_FAKECARRIER_PORT (4194), CRM_DEVACCESS_PORT (4195),
+# Biến: COMPOSE_PROJECT (mặc định crm), CRM_API_PORT (4197), CRM_FAKECARRIER_PORT (4194), CRM_DEVACCESS_PORT (4195),
 #       DEMO_EMAIL (mặc định chu-shop@elimaz.dev). Cần: docker, bash, curl, jq, openssl.
 set -euo pipefail
 
@@ -15,7 +15,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 PROJECT=${COMPOSE_PROJECT:-crm}
 IMAGE=${CRM_IMAGE:-crm:$PROJECT}
 export CRM_IMAGE=$IMAGE # compose dev đọc biến này cho bốn dịch vụ ứng dụng
-API_PORT=${CRM_API_PORT:-4190}
+API_PORT=${CRM_API_PORT:-4197}
 FC_PORT=${CRM_FAKECARRIER_PORT:-4194}
 DA_PORT=${CRM_DEVACCESS_PORT:-4195}
 EMAIL=${DEMO_EMAIL:-chu-shop@elimaz.dev}

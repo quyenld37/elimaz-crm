@@ -7,7 +7,7 @@ React + Vite. Luật: `../CLAUDE.md` (mục "Màn chỉ dùng `console/src/ui/`"
 | Test thành phần  | `npm test` (hoặc `npx vitest run <tệp>`) |
 | Kiểu             | `npx tsc --noEmit`                       |
 | Lint             | `npx eslint <tệp sửa>`                   |
-| Dev server       | `npm run dev` (cổng 4192, API dev 4190)  |
+| Dev server       | `npm run dev` (cổng 4192, API dev 4197)  |
 | Bộ kiểm chống vỡ | `npm run check-ui -- …` (dưới đây)       |
 
 ## Bộ kiểm chống vỡ `check-ui` (Task 634)

@@ -23,7 +23,10 @@ Tệp này lớn dần theo từng task; Task 23 soát lại toàn bộ.
   `Cache-Control: public, max-age=31536000, immutable`.
 - Luồng `/api/v1/stream` phải đi qua HTTP/2 suốt đường và không bị cổng vào giữ lại (buffering) (spec 04 mục 6).
 - Dev: `cd console && CRM_VITE_PORT=<cổng> npx vite` (mặc định 4192, chuyển `/api`, `/health` sang `CRM_API_URL`,
-  mặc định `http://127.0.0.1:4190`). Không dùng 4175, 4176, 4180, 4181.
+  mặc định `http://127.0.0.1:4197`). Không dùng 4175, 4176, 4180, 4181.
+- Cổng máy của api dev là 4197 (`CRM_API_PORT`, Task 669), không phải 4190: 4190 nằm trong danh sách "bad ports" của
+  chuẩn fetch (ManageSieve) nên trình duyệt và `fetch` của Node (website gọi CRM khi chạy e2e) từ chối gọi tới. Trong
+  container api vẫn nghe 4190 (`PORT`, `crm-api:4190` ở compose prod và tunnel); chỉ cổng ánh ra máy đổi.
 
 ## Migration (`crm migrate`, Task 3, Task 318)
 
@@ -88,6 +91,22 @@ Bản dev (`docker/postgres/init/01-roles.sql`) và bản diễn tập (`init-dr
 Cụm đã dựng trước Task M1-45 (máy chủ đã chạy, volume dev cũ) chạy thêm bằng `postgres`, trước khi migrate tới 0126:
 `CREATE ROLE crm_filesync LOGIN NOBYPASSRLS CONNECTION LIMIT 1 PASSWORD '<mới>'; GRANT CONNECT ON DATABASE crm TO
 crm_filesync;` (database thử của `internal/testkit` tự tạo role này, mật khẩu dev `crm_filesync_dev`).
+
+## Ảnh công khai đọc ẩn danh (Task 669; spec 04 mục 16)
+
+- Đường dẫn ảnh sản phẩm trả cho console và website là `FILES_PUBLIC_BASE_URL` + `/` + khóa (`docs/views.md`,
+  `platform.file_variants_v`). Trình duyệt tải ảnh **không có chữ ký**, nên kho chính phải cho GET ẩn danh đúng bucket
+  `<S3_BUCKET_PREFIX>public` và không gì khác.
+- Dev: `docker/seaweedfs/s3.json` có danh tính `anonymous` chỉ với `Read:crm-public` (không `List`, không ghi, không
+  bucket khác); `FILES_PUBLIC_BASE_URL` của compose dev là `http://127.0.0.1:<CRM_S3_PORT>/crm-public`. Kiểm:
+  `tests/deploy` `TestSeaweedIdentities_AnonymousOnlyReadsPublic` (tĩnh), `internal/platform/files`
+  `TestPublicBucket_AnonymousReadOnly` (SeaweedFS thật: ảnh công khai 200, bucket riêng tư, liệt kê, ghi → 403).
+  Kho dev đang chạy phải khởi động lại `seaweedfs` để đọc lại tệp danh tính.
+- Máy chủ (chưa làm, cần OK của chủ shop): (1) tệp danh tính `CRM_SEAWEEDFS_S3_CONFIG` thêm đúng khối
+  `{"name": "anonymous", "actions": ["Read:<tiền tố>public"]}` rồi khởi động lại `seaweedfs`; (2) một tên miền ảnh
+  riêng (khác gốc console, `meta.go` đòi) qua Cloudflare tới `seaweedfs:8333` (tuyến tunnel riêng, chỉ GET/HEAD đường
+  `/<tiền tố>public/*`), đệm vĩnh viễn (khóa theo mã băm); (3) `FILES_PUBLIC_BASE_URL=https://<tên miền ảnh>/<tiền tố>public`.
+  Thiếu một trong ba thì ảnh trên website và console không tải được (403 hoặc không tới được).
 
 ## Chép tệp sang kho ngoài mỗi giờ, đối chiếu mỗi ngày (Task M1-45, ADR-36)
 
@@ -463,6 +482,12 @@ CRM_ROLE=migrate go run ./cmd/crm seed-web-fixture --file /tmp/elimaz-fixture.js
   mã CRM). In thêm `sửa carrier_account 1, carrier_location 4, web_carrier_settings 1` lần đầu; chạy lại 0. Để báo
   phí đúng 30.000 kèm tên hãng: chạy `tools/fakecarrier` với `FAKECARRIER_QUOTE_FEE=30000` và đặt `FAKECARRIER_URL`
   cho `api` (và `worker`); hãng giả không chạy thì web chỉ có phí ước tính 30.000 không tên hãng.
+- Nhiều hãng (Task 669; price-review của website chọn "Hãng giao hàng B"): lặp cờ, `--web-carrier "Hãng giao hàng A"
+  --web-carrier "Hãng giao hàng B"` (tối đa 5, không trùng tên). Hãng đầu như trên (ưu tiên, phí dự phòng, tài khoản
+  `web-e2e`); hãng sau là tài khoản hãng giả riêng `web-e2e-2`, `web-e2e-3`… hiện trên web, không ưu tiên. Thêm B vào
+  database đã seed chỉ A: in `sửa carrier_account 1`. Hãng giả báo cùng một phí cố định cho mọi tài khoản
+  (`FAKECARRIER_QUOTE_FEE`), nên B cũng 30.000 (fixture website ghi 45.000; test price-review không kiểm phí của B).
+  Bỏ một hãng khỏi cờ không ẩn tài khoản đó (seed chỉ thêm, sửa): cần ẩn thì tắt ở màn "Hãng trên website".
 - Chưa làm (tệp task 218, 511): ảnh sản phẩm (cần kho tệp và worker xử lý ảnh); giữ thứ tự biến thể của fixture (CRM
   chưa có thứ tự biến thể do nhân viên đặt; web và màn hình nhân viên cùng xếp theo thứ tự tạo).
 

@@ -3,7 +3,7 @@
 #   loadtest/run.sh normal|heavy|chaos|soak
 # Thời lượng mặc định theo kế hoạch (30 phút, 15 phút, 15 phút, 8 giờ); DURATION=5m ghi đè (chạy khói, ngâm rút ngắn).
 #
-# Biến (mặc định trong ngoặc): COMPOSE_PROJECT (crm), CRM_PG_PORT (5442), CRM_API_PORT (4190), CRM_INGEST_PORT (4191),
+# Biến (mặc định trong ngoặc): COMPOSE_PROJECT (crm), CRM_PG_PORT (5442), CRM_API_PORT (4197), CRM_INGEST_PORT (4191),
 # CHAOS_LOAD (heavy; normal để gây hỏng giữa tải thường), LOADTEST_ACCESS_PORT (24222), LOADTEST_ACCESS_LISTEN (127.0.0.1; trên Linux đặt địa chỉ bridge của Docker để
 # host-gateway tới được), CRM_IMAGE (crm:loadtest; LOADTEST_BUILD=1 dựng lại), STAFF (50), LOADTEST_OUT
 # (loadtest/out). Cần: docker, k6, go, perl. PostgreSQL, SeaweedFS, Jaeger của dự án phải đang chạy (make db-up).
@@ -15,7 +15,7 @@ case "$MODE" in normal | heavy | chaos | soak) ;; *) echo "bài lạ: $MODE" >&2
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export PROJECT="${COMPOSE_PROJECT:-crm}"
-export CRM_PG_PORT="${CRM_PG_PORT:-5442}" CRM_API_PORT="${CRM_API_PORT:-4190}" CRM_INGEST_PORT="${CRM_INGEST_PORT:-4191}"
+export CRM_PG_PORT="${CRM_PG_PORT:-5442}" CRM_API_PORT="${CRM_API_PORT:-4197}" CRM_INGEST_PORT="${CRM_INGEST_PORT:-4191}"
 export LOADTEST_ACCESS_PORT="${LOADTEST_ACCESS_PORT:-24222}" CRM_IMAGE="${CRM_IMAGE:-crm:loadtest}"
 export TENANT_KEY="loadtest"
 STAFF="${STAFF:-50}"

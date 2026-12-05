@@ -14,7 +14,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 PROJECT=${COMPOSE_PROJECT:-crm}
 IMAGE=${CRM_IMAGE:-crm:$PROJECT}
 export CRM_IMAGE=$IMAGE # compose dev đọc biến này cho bốn dịch vụ ứng dụng
-API_PORT=${CRM_API_PORT:-4190}
+API_PORT=${CRM_API_PORT:-4197}
 INGEST_PORT=${CRM_INGEST_PORT:-4191}
 APP=(crm-ingest crm-api crm-worker)
 

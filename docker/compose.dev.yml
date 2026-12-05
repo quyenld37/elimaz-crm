@@ -296,7 +296,7 @@ services:
       HEALTH_TOKEN: dev-0123456789abcdef0123456789abcdef
       GOMEMLIMIT: 460MiB
     ports:
-      - "127.0.0.1:${CRM_API_PORT:-4190}:4190"
+      - "127.0.0.1:${CRM_API_PORT:-4197}:4190"
     volumes:
       - devaccess-ca:/etc/ssl/devaccess:ro
     mem_limit: 512m

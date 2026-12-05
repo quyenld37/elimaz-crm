@@ -17,6 +17,10 @@
       ]
     },
     {
+      "name": "anonymous",
+      "actions": ["Read:crm-public"]
+    },
+    {
       "name": "crm-filesync",
       "credentials": [{"accessKey": "crm-filesync-dev", "secretKey": "crm-filesync-dev-only-not-a-secret"}],
       "actions": [
