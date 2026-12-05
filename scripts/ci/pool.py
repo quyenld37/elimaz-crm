@@ -3,6 +3,7 @@
 này chạy song song, test song song, làm sao task làm nhanh nhất có thể"; Task 495, chủ shop 26/11: "máy t sử dụng để xử
 lý các task, còn chạy test thì dùng trong bể").
 
+Chủ shop 05/12/2026: CHỈ DÙNG GITHUB (blacksmith, ubicloud 0 chỗ; github không giới hạn phút vì repo public).
 Năm bể, mỗi bể có số chỗ; một lượt (ci-task, merge-test) giữ một chỗ tới khi xong:
   blacksmith  4 chỗ  runner Blacksmith 4 vCPU (toàn bộ test ~6,5 phút một máy); 3.000 phút/tháng, tính ×2 → hết ở 2.700
   ubicloud    3 chỗ  runner ubicloud-standard-2 (2 vCPU); chủ shop không muốn trả tiền (cutoff 1 USD/tháng ở console
@@ -43,8 +44,8 @@ import sys
 import time
 
 POOLS = [  # thứ tự chọn
-    ("blacksmith", 4),
-    ("ubicloud", 3),
+    ("blacksmith", 0),  # tắt (chủ shop 05/12: chỉ dùng GitHub); CRM_CI_POOL_SLOTS=blacksmith=4 bật lại
+    ("ubicloud", 0),  # tắt (chủ shop 05/12)
     ("github", 3),
     ("vps", 0),  # tắt mặc định (Task 498): chậm; CRM_CI_POOL_SLOTS=vps=1 bật lại
     ("mac", 0),  # máy dev không chạy test trong lượt chọn bình thường (Task 495); chỉ dự phòng cuối, MAC_LAST_RESORT chỗ
@@ -54,7 +55,7 @@ SLOTS = dict(POOLS)  # CRM_CI_POOL_SLOTS="blacksmith=1,github=2" đổi số ch�
 MAC_LAST_RESORT = 1  # số chỗ mac khi dự phòng cuối / --local-only / ép mac; CRM_CI_POOL_SLOTS có "mac=N" thì là N
 REMOTE = ("blacksmith", "ubicloud", "github", "vps")
 MULTIPLIER = {"blacksmith": 2, "ubicloud": 1, "github": 1, "vps": 0}  # phút tính trên mỗi phút máy
-BUDGET = {"blacksmith": 2700, "ubicloud": 1100, "github": 1600}
+BUDGET = {"blacksmith": 2700, "ubicloud": 1100}  # github: repo public từ 27/11, runner chuẩn không giới hạn phút
 LAST_RESORT_LINE = "== DỰ PHÒNG CUỐI: chạy trên máy Mac (lý do: {})"  # điều phối viên dò đúng chữ này
 VPS_MAX_PACKAGES = 15
 LEDGER = "crm-runner-minutes.tsv"

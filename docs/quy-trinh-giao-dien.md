@@ -9,7 +9,7 @@ Giao diện CRM đã phải làm lại 3 lần (29/11, 02/12, 03/12). Năm nguy�
 
 1. Không có hệ thống thiết kế viết ra, mỗi màn tự chọn màu, chữ đậm, khoảng cách → nay có `DESIGN.md` và `ui/`.
 2. Agent được giao "sửa cho khớp", không ai giao "bớt": màn đủ chức năng nhưng rối, nhiều chữ, nói lặp → bước 2.
-3. Chỉ máy kiểm chỗ **vỡ** (`check-ui`), không ai soát chỗ **xấu, rối** → bước 6 (`design-critic`).
+3. Chỉ máy kiểm chỗ **vỡ** (`check-ui`), không ai soát chỗ **xấu, rối** → bước 6 (skill `impeccable`, từ 05/12).
 4. Gửi chủ shop trước khi tự soát, nên chủ shop thành người tìm lỗi → bước 7.
 5. Đổi bố cục, hành vi mà không có ảnh để duyệt trước → bước 3.
 
@@ -49,9 +49,7 @@ trang "Hiện tại / Đề xuất" kèm bảng đổi hành vi đánh số. Ch�
 <thư mục>/sau.txt --shots <thư mục>/sau/` (chụp cả bản trước để so). Không loại lỗi nào tăng so với trước. Thêm test,
 `npx tsc --noEmit`, eslint các tệp đổi.
 
-**6. Mắt kiểm.** Tự mở từng ảnh sau (cả 390) trước, sửa chỗ thấy. Rồi gọi agent `design-critic` (`.claude/agents/`)
-với đường dẫn ảnh sau và ảnh mockup (nếu có). Sửa đến khi kết luận là "Đạt" hoặc "Đạt, có lỗi nhỏ" và không còn lỗi
-mức Nặng hay Vừa. Lỗi critic báo mà là quyết định của chủ shop thì ghi vào danh sách cần OK, không tự đổi.
+**6. Mắt kiểm (đổi 05/12: impeccable thay `design-critic`).** Tự mở từng ảnh sau (cả 390) trước, sửa chỗ thấy. Rồi gọi skill `impeccable` (`.claude/skills/impeccable`) lệnh `critique` cho màn đã đổi (màn mới, đổi bố cục: thêm `audit`), kèm ảnh mockup nếu có; nó đọc `DESIGN.md`. Sửa đến khi không còn lỗi mức nặng hay vừa. Lỗi nó báo mà là quyết định của chủ shop (đổi màu, bố cục, câu chữ đã chốt) thì ghi vào danh sách cần OK, không tự đổi; `DESIGN.md` và mockup đã chốt luôn thắng gợi ý của skill.
 
 **7. Gửi chủ shop.** Chỉ sau bước 6. Một trang ảnh trước/sau (1512, 390) + danh sách đổi hành vi và câu chữ cần OK.
 
@@ -64,10 +62,10 @@ mức Nặng hay Vừa. Lỗi critic báo mà là quyết định của chủ sh
 - Bớt: <đã bỏ/gộp gì>
 - Ảnh trước/sau: <thư mục>
 - check-ui: TỔNG: … (trước) → TỔNG: … (sau)
-- design-critic: Đạt | Đạt, có lỗi nhỏ (<số lỗi Nhẹ còn lại>)
+- impeccable: critique <kết luận> (<số lỗi nhẹ còn lại>)
 ```
 
-## Tự soát nhanh trước khi gọi critic (mười câu)
+## Tự soát nhanh trước khi gọi impeccable (mười câu)
 
 1. Một tiêu đề, tối đa một nút chính, thanh trên không lặp tiêu đề?
 2. Việc chính thấy ngay ở màn đầu cả 1512 và 390?

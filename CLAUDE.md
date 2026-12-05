@@ -1,58 +1,59 @@
 # CRM ELIMAZ — luật cho mọi phiên làm việc trong `apps/crm`
 
-Tệp này viết tay, giữ dưới 200 dòng. Chỉ ghi điều không đọc được từ code. Kiến trúc và lý do nằm ở spec, không chép lại ở đây.
+Viết tay, giữ ngắn: tệp này nạp vào **mọi lượt** của mọi phiên, mỗi dòng thừa tốn hạn mức. Chỉ ghi điều không đọc được
+từ code. Chi tiết lệnh, CI, bể máy, module mẫu: `docs/luat-chi-tiet.md` (đọc khi cần).
 
 - Spec (bản 2.1): `../../docs/crm/specs/2026-11-10-crm-rieng/`. ADR-44 là danh sách thư viện được dùng.
-- Kế hoạch đang chạy: M0 `../../docs/superpowers/plans/2026-11-15-crm-m0-nen-tang-ban-5.md`, M1 `../../docs/superpowers/plans/2026-11-18-crm-m1-san-pham-kho.md`; các mốc sau cùng thư mục. Số task toàn cục: `../../docs/superpowers/plans/danh-so-task-toan-cuc.md`.
-- Luật của website (Playwright, cổng 4175/4176, mockup DESIGN.md) **không áp dụng** ở đây.
-- Mở phiên CRM với thư mục làm việc là `apps/crm`. Hook (`.claude/settings.json`) và luật theo vùng (`.claude/rules/`) chỉ có hiệu lực khi phiên bắt đầu ở đây.
+- Kế hoạch: thư mục `../../docs/superpowers/plans/` (M0 `2026-11-15-crm-m0-nen-tang-ban-5.md`, M1 `2026-11-18-crm-m1-san-pham-kho.md`, các mốc sau cùng chỗ). Số task: `danh-so-task-toan-cuc.md` cùng thư mục.
+- Luật website (Playwright cổng 4175/4176, mockup DESIGN.md website) **không áp dụng** ở đây.
+- Mở phiên với thư mục làm việc là `apps/crm` (hoặc worktree của task): hook và `.claude/rules/` chỉ chạy khi đó.
 
 ## Người làm và người duyệt
 
-- Claude viết code; chủ shop duyệt. Chủ shop không đọc code: mọi báo cáo viết tiếng Việt, giữ thuật ngữ tiếng Anh và giải thích một lần.
-- Chỉ làm đúng task đang được giao. Việc ngoài phạm vi ghi vào "Việc phát hiện thêm" của tệp task, không tự làm.
+- Claude viết code; chủ shop duyệt, không đọc code: báo cáo tiếng Việt, giữ thuật ngữ tiếng Anh, giải thích một lần.
+- Chỉ làm đúng task được giao. Việc ngoài phạm vi ghi vào "Việc phát hiện thêm" của tệp task, không tự làm.
 - Commit cục bộ sau mỗi task là được phép. **Không push, không deploy, không vào máy chủ, không tạo tài khoản** khi chưa có OK riêng của chủ shop trong chat.
-- CRM không gọi Nhanh, không đọc dữ liệu Nhanh, trừ MỘT ngoại lệ (ADR-48, 28/11): lệnh `crm nhanh-snapshot`, lệnh `crm nhanh-import-products` (Task 541, chỉ đọc bản chụp) và gói `internal/adapters/nhanh`, chỉ đọc, chỉ trước và trong đêm mở; `tests/arch/no_nhanh_test.go` cấm mọi nơi khác. Dữ liệu khách thật chỉ ở server, không vào testdata hay nhánh `ci/*`.
-- Không chọn công nghệ vì "quen", "có sẵn", "tải nhỏ nên đủ". Thêm thư viện ngoài ADR-44 thì ghi một dòng vào `docs/phu-thuoc.md` (tên, phiên bản, giấy phép, việc nó làm, vì sao thư viện chuẩn không đủ).
+- CRM không gọi, không đọc dữ liệu Nhanh, trừ ngoại lệ ADR-48: `crm nhanh-snapshot`, `crm nhanh-import-products` (Task 541, chỉ đọc bản chụp), gói `internal/adapters/nhanh` (chỉ đọc, trước và trong đêm mở); `tests/arch/no_nhanh_test.go` cấm nơi khác. Dữ liệu khách thật chỉ ở server, không vào testdata hay nhánh `ci/*`.
+- **Gọn nhất đạt yêu cầu** (chủ shop 05/12/2026, plugin ponytail): thay đổi nhỏ nhất giải quyết trọn yêu cầu; không thêm tầng, cấu hình, trừu tượng, tham số chưa ai cần. Riêng vùng tiền, đơn, tồn kho, quyền, migration và vùng rủi ro cao (`HIGH_RISK_DIRS`): làm kỹ, đủ thủ tục như cũ. Chọn công nghệ thì so bằng kiến trúc, vận hành, số đo, không vì "quen". Thư viện ngoài ADR-44: thêm một dòng vào `docs/phu-thuoc.md` (tên, phiên bản, giấy phép, việc nó làm, vì sao thư viện chuẩn không đủ).
+- **Tích hợp dịch vụ ngoài** (Zalo, Facebook, hãng vận chuyển…): gọi API thật một lần trước khi thiết kế, ghi kết quả vào tệp task; tài liệu nói một đằng, API thật làm một nẻo thì theo API thật và báo chủ shop.
+
+## Phiên làm việc và chạy song song (chủ shop 05/12/2026)
+
+- **Một task (hay một màn UI) một phiên.** Không dồn nhiều task, nhiều màn vào một phiên dài.
+- **Ngữ cảnh quá 150 nghìn token** (hook `context-guard` nhắc): làm xong bước đang dở, ghi trạng thái vào tệp task
+  (mục "Trạng thái để phiên sau làm tiếp": đã xong gì, đang dở gì, lệnh kế tiếp, tệp liên quan), rồi báo chủ shop mở
+  phiên mới. Không cố làm tiếp trong phiên đã dài.
+- **Tối đa 2 phiên viết code CRM chạy cùng lúc** (phiên chỉ đọc không tính). Muốn mở phiên thứ 3 thì chờ một phiên xong.
+- **Chỉ một phiên giữ việc gộp vào `main`, push và deploy crm-thu** (phiên điều phối, hoặc phiên chủ shop chỉ định trong
+  chat). Phiên task chỉ commit trên nhánh của mình rồi báo; không gộp, không push, không deploy, không nhờ phiên khác
+  làm thay. Lên crm-thu chỉ bản đã gộp vào `main`, không bản WIP.
 
 ## Cách làm mỗi task
 
-Quy trình đầy đủ: `docs/quy-trinh-lam-viec.md`. Mỗi task một phiên sạch (`/clear` giữa hai task).
+Quy trình đầy đủ: `docs/quy-trinh-lam-viec.md`.
 
-0. Tạo tệp task: `scripts/agent/new-task.sh NN "Tên task"` (tạo từ mẫu `docs/tasks/_mau.md`, đặt làm task đang chạy; trạng thái lưu ngoài git, trong thư mục git của worktree, không cần commit).
-1. Đọc task trong kế hoạch, Interfaces của các task nó dùng, mục spec và ADR liên quan. Spec mơ hồ hay mâu thuẫn, cần đổi thiết kế, cần việc ngoài máy: dừng và hỏi chủ shop.
-2. **Trước khi viết test**, điền tệp task:
-   - **Ảnh hưởng:** ký hiệu Go xuất ra ngoài sẽ đổi và số chỗ tham chiếu (công cụ LSP `findReferences`), gói phụ thuộc ngược (`go list`), operation OpenAPI, chỗ dùng trên màn hình, câu sqlc và bảng, pha migration, test sẽ chạy.
-   - **Tái dùng:** đã kiểm gì trong `docs/danh-muc-dung-chung.md`; dùng lại cái nào, hoặc viết mới vì sao.
-   - **Soát thiết kế:** chỉ những câu ở mục 5, 6 của quy trình liên quan tới phần sẽ chạm (database, tiền, quyền, hàng đợi…).
-3. Test thất bại trước, rồi code cho qua, rồi dọn code. Thay đổi cấu trúc (dời, đổi tên, tách) và thay đổi hành vi ở hai commit khác nhau.
-4. Sửa định nghĩa một ký hiệu thì sửa mọi chỗ dùng trong cùng task (đổi tên dùng rename của gopls). Chuyển sang cách mới thì **xóa** cách cũ, không bọc cách cũ trong một điều kiện.
-5. Trước khi báo xong: hook Stop tự chạy build và vet của gói đổi và gói phụ thuộc (chủ shop 26/11: máy chỉ chạy nhanh; lint, test, mã sinh, dò trùng do `scripts/agent/ci-task.sh` kiểm, mặc định chạy từ xa). Không qua thì sửa tiếp. Hook chặn tới lần thứ 8 liền thì dừng và báo chủ shop, không tìm cách vượt hook.
+0. Tạo tệp task: `scripts/agent/new-task.sh NN "Tên task"` (từ mẫu `docs/tasks/_mau.md`, đặt làm task đang chạy; trạng thái lưu ngoài git).
+1. Đọc task trong kế hoạch, Interfaces của các task nó dùng, mục spec và ADR liên quan. Spec mơ hồ, mâu thuẫn, cần đổi thiết kế, cần việc ngoài máy: dừng và hỏi chủ shop.
+2. **Trước khi viết test**, điền tệp task: **Ảnh hưởng** (ký hiệu Go xuất ra ngoài sẽ đổi và số chỗ tham chiếu qua LSP `findReferences`, gói phụ thuộc ngược `go list`, operation OpenAPI, chỗ dùng trên màn hình, câu sqlc và bảng, pha migration, test sẽ chạy); **Tái dùng** (đã kiểm gì trong `docs/danh-muc-dung-chung.md`, dùng lại cái nào hoặc vì sao viết mới); **Soát thiết kế** (chỉ câu ở mục 5, 6 của quy trình liên quan tới phần sẽ chạm).
+3. Test thất bại trước, rồi code cho qua, rồi dọn. Đổi cấu trúc (dời, đổi tên, tách) và đổi hành vi ở hai commit khác nhau.
+4. Sửa định nghĩa một ký hiệu thì sửa mọi chỗ dùng trong cùng task (đổi tên bằng rename của gopls). Chuyển sang cách mới thì **xóa** cách cũ, không bọc trong điều kiện.
+5. Trước khi báo xong: hook Stop chạy build và vet của gói đổi và gói phụ thuộc; lint, test, mã sinh, dò trùng do `scripts/agent/ci-task.sh` kiểm (mặc định chạy từ xa). Không qua thì sửa tiếp. Hook chặn tới lần thứ 8 liền thì dừng và báo chủ shop, không vượt hook.
 6. Điền bảng bằng chứng: tiêu chí → tên test → lệnh đã chạy → trích kết quả. "Mọi test đều qua" một mình không phải bằng chứng.
-7. Task có mã: stage đúng các tệp sẽ commit bằng `git add <tệp>` (lệnh riêng, không `-A`), rồi chạy agent `reviewer` (nó review `git diff --cached`). Hook tự ghi dấu duyệt gắn với đúng phần mã đã stage; sửa mã sau đó thì phải stage và review lại. Chép kết luận vào mục Reviewer của tệp task. Chỉ sửa phát hiện ảnh hưởng tính đúng; bỏ qua phong cách. Task chỉ đổi tài liệu, cấu hình: không cần reviewer.
-8. `git commit -m "..."` (không kèm đường dẫn, không `-a`, không `--no-verify`; git hook chặn khi tệp task chưa đủ hoặc chưa có dấu duyệt), rồi `scripts/agent/finish-task.sh`, rồi báo chủ shop bằng tiếng Việt.
+7. Task có mã: `git add <tệp>` (lệnh riêng, không `-A`), rồi chạy agent `reviewer` (review `git diff --cached`; hook ghi dấu duyệt gắn với phần đã stage, sửa sau đó phải stage và review lại). Chép kết luận vào mục Reviewer của tệp task. Chỉ sửa phát hiện ảnh hưởng tính đúng. Task chỉ đổi tài liệu, cấu hình: không cần reviewer.
+8. `git commit -m "..."` (không đường dẫn, không `-a`, không `--no-verify`; git hook chặn khi tệp task chưa đủ hoặc chưa có dấu duyệt), rồi `scripts/agent/finish-task.sh`, rồi báo chủ shop bằng tiếng Việt.
 
-Dấu hiệu đang chệch hướng, gặp là dừng và báo: chạy vòng lặp sửa đi sửa lại; làm thêm thứ không ai yêu cầu; muốn tắt, xóa hay nới một test.
+Dấu hiệu chệch hướng, gặp là dừng và báo: sửa đi sửa lại một chỗ; làm thêm thứ không ai yêu cầu; muốn tắt, xóa, nới một test.
 
-## Lệnh
+## Lệnh (chi tiết: `docs/luat-chi-tiet.md`)
 
-Có dần theo kế hoạch; lệnh nào chưa có thì task tương ứng sẽ tạo.
-
-- `scripts/agent/ci-task.sh` — cổng kiểm của một task, chạy trước khi review (thay `make ci` trong phiên làm task, từ 18/11): đủ mọi cổng tĩnh như `make ci`, test chỉ gói đổi + gói phụ thuộc + cả bộ vùng rủi ro cao nếu chạm (đổi go.mod, testkit thì toàn bộ; migration mới chỉ thêm → gói dùng đối tượng nó chạm, migration thu hẹp hay sửa tệp cũ → toàn bộ, Task 473); so hợp đồng và test-guard với điểm tách nhánh. Toàn bộ test chạy trên `main` do điều phối viên sau mỗi đợt gộp.
-- Test từ xa trên GitHub Actions (Task 493, repo private, gói Free 2.000 phút/tháng): `scripts/ci/remote-test.sh <tree|commit> <base> <tệp gói> [tệp gói -race]` (tệp gói: mỗi dòng một gói, hoặc `ALL`) đẩy commit tạm lên `ci/<worktree>`, chạy `.github/workflows/test-remote.yml` (cổng tĩnh `scripts/ci/static-gates.sh` + test chia tối đa 6 phần), in kết quả, phút tính tiền, dòng FAIL; thoát 0 xanh, 1 đỏ, 2 sai tham số, 3 không chạy được từ xa. Điều phối viên gọi trực tiếp khi gộp. Sau khi chủ shop áp `scripts/ci/ci-task-tu-xa.patch`, ci-task chạy từ xa mặc định (`CRM_CI_REMOTE=0` ép chạy máy; `CRM_BASE_BRANCH` chọn nhánh gốc, mặc định dò m4/main). Ước một lượt `ALL` và cập nhật `scripts/ci/test-times.txt`: xem tệp đó.
-- Chia máy (Task 494, 495): `scripts/ci/pool.py` giữ chỗ trống theo thứ tự blacksmith (4) → ubicloud (3) → github (3); vps tắt mặc định (Task 498, chậm; `CRM_CI_POOL_SLOTS=vps=1` bật lại 1 chỗ, chỉ ≤ 15 gói, không ALL; ép `CRM_CI_RUNNER=vps` cũng cần bật); hết chỗ thì chờ chỗ đầu tiên trống; bể lỗi hạ tầng tạm hỏng 30 phút; sổ phút tháng (blacksmith ×2, hết ở 2.700; ubicloud ×1, hết ở 1.100 — chủ shop không trả tiền; github hết ở 1.600). Máy Mac 0 chỗ (chủ shop 26/11: máy để làm task, test chạy trong bể): chỉ dự phòng cuối khi không chạy được từ xa hay mọi bể từ xa bị loại, in `== DỰ PHÒNG CUỐI: chạy trên máy Mac (lý do: …)` — gặp dòng này thì báo chủ shop; `CRM_CI_POOL_SLOTS=mac=0` tắt hẳn cả dự phòng, `mac=1` cho mac vào lượt thường. `pool.py status` xem chỗ bận, phút. Cổng tĩnh (`static-gates.sh`) quét gitleaks chỉ phần `BASE..HEAD` của lượt (`make gitleaks GITLEAKS_LOG_OPTS=…`; không biến: mọi nhánh như `make ci`). `CRM_CI_RUNNER=blacksmith|ubicloud|mac|github|vps` ép bể (cả cho remote-test.sh). Điều phối viên test bản đã gộp: `scripts/ci/merge-test.sh [commit|tree] [base] [tệp gói] [tệp -race]` (mặc định HEAD, base cha thứ nhất, ALL), in `MERGE-TEST XANH|ĐỎ (<bể>)`, thoát 0 khi xanh. Gộp mốc (vd m4 vào main) thì test đủ cả e2e: `CRM_CI_E2E=1 scripts/ci/merge-test.sh <commit>` (Task 499: thêm job `e2e` — `tests/e2e` trên compose dev đủ profile — và `console-e2e` — Playwright; chỉ bể từ xa, không Mac, không vps). Bản vá ci-task (cùng tệp `.patch`) cho ci-task đi qua bộ điều phối.
-- `make ci` — toàn bộ cổng kiểm (từ Task 3): build, vet, golangci-lint, sinh lại mã và đòi không chênh, `sqlc vet`, `go test -race ./...`, govulncheck, test kiến trúc, oasdiff, jscpd, `test-guard.sh`, danh mục dùng chung, gitleaks.
-- Test một gói: `go test -race ./internal/platform/queue/...`
-- Chọn test: chỉ gói vừa đổi và gói nhập chúng. Ngoại lệ: chạm vào vùng rủi ro cao thì chạy cả bộ của vùng đó. `-race` chỉ cho gói có mã viết tay hay test bị sửa và vùng rủi ro cao bị chạm; gói chỉ dùng tới chạy test thường (`affected.py --split`, Task 473; toàn bộ `-race` vẫn chạy trên `main` sau mỗi đợt gộp). Vùng rủi ro cao (một nguồn: `HIGH_RISK_DIRS` trong `scripts/agent/lib.sh`): `internal/platform/{tenancy,queue,commands,idempotency,db,webhooks,fieldcrypt,files}`, `internal/modules/{identity,inventory,order,promotion,cash}`, `internal/imager`, `internal/httpapi/guard.go`, `fulfillment/status.go`, `catalog/internal/importer/apply.go`, `catalog/article_html.go` (mở rộng 20/11 sau đóng M1, M2).
-- Test mới của gói lớn (order, fulfillment, inventory, customer, catalog…) gọi `t.Parallel()` ở dòng đầu khi có database riêng (`testkit.OpenStaff`) và không dùng trạng thái chung của tiến trình (`t.Setenv`, biến cấp gói, `CaptureSpans`, cổng cố định); test con dùng chung một env chạy lần lượt. Gói order, fulfillment, inventory giới hạn 6 test song song bằng `testkit.SetParallel(6)` trong `TestMain` (máy chủ thử 300 kết nối, nhiều phiên); đổi bằng `-parallel N` (Task 469, 470).
-- `make gen` — sinh lại mã ogen, sqlc, bảng route (từ Task 4 và Task 6).
-- Màn hình (từ Task 17): `cd console && npm test`, `npx tsc --noEmit`, `npx eslint .`
-- **Màn chỉ dùng `console/src/ui/`** (rà UI 29/11, Task 566): màn mới và màn được sửa dựng bằng thành phần của `console/src/ui/` (Button, StatusChip, PageState, Dialog, toast…), không viết tay `<dialog>`, `<table>`, class `btn`, không tự chế hộp thoại, chip trạng thái, trạng thái tải/rỗng/lỗi. Thiếu thành phần thì thêm vào `ui/` (kèm test và mục trong trang "Bộ component"), không làm bản riêng trong màn. Không còn danh sách ngoại lệ (Task 617): lint chặn mọi tệp ngoài `src/ui`. Mockup chuẩn: `docs/mockups/ux-2911/` (`index`, `man-chinh`, `bo-component`), từ 03/12 cộng `DESIGN.md` (hệ thống thiết kế, chủ shop chốt) và `docs/mockups/ux-0312/` (đơn, chi tiết đơn, tồn kho); chỗ khác nhau thì `DESIGN.md` thắng; làm đúng mockup đã chốt, vòng chưa chốt thì không làm. Khoảng cách giữa khối dùng `ui/Stack`, không `marginTop` tay.
-- **Giao diện theo quy trình** (chủ shop 03/12, chỉ CRM): mọi task chạm `console/src` theo `docs/quy-trinh-giao-dien.md` (skill `lam-giao-dien`): phân loại M/N (M = màn mới, đổi bố cục, đổi hành vi → mockup chủ shop chốt trước), bớt chữ, chỉ `ui/`, `check-ui` trước/sau, agent `design-critic` "Đạt" rồi mới gửi chủ shop; `task-check` chặn khi thiếu mục "Giao diện".
-- PostgreSQL dev: `make db-up` (PostgreSQL 5442, Jaeger 16686, OTLP 4318). Không dùng cổng 4175, 4176, 4180, 4181.
-- Nhiều phiên song song trên một máy: mỗi phiên một tên dự án compose và cổng riêng, `make db-up COMPOSE_PROJECT=crm-tNN CRM_PG_PORT=54x2` (thêm `CRM_JAEGER_UI_PORT`, `CRM_OTLP_PORT` nếu cần); test đọc `CRM_TEST_DATABASE_URL` (crm_app, Makefile dựng từ `CRM_PG_PORT`). Chỉ xóa container, volume của dự án compose của mình.
-- Phép đo flash sale (module riêng `spikes/flashsale`): `make spike-test`; cách đo tải ở `docs/do-luong/flash-sale-go.md`.
-- Test thời gian (nhãn build `perf`, chạy trên máy rảnh): `make perf-test`. Test đúng/sai không lấy ngưỡng giờ thật làm tiêu chí (Task 400).
+- `scripts/agent/ci-task.sh` — cổng kiểm của một task, chạy trước khi review; mặc định chạy từ xa trên GitHub Actions (chủ shop 05/12: chỉ GitHub; `scripts/ci/pool.py` còn giữ chỗ). Gặp dòng `== DỰ PHÒNG CUỐI: chạy trên máy Mac` thì báo chủ shop.
+- Điều phối viên test bản đã gộp: `scripts/ci/merge-test.sh`; gộp mốc thì thêm e2e `CRM_CI_E2E=1`.
+- `make ci` — toàn bộ cổng kiểm. Một gói: `go test -race ./internal/platform/queue/...`. Chỉ test gói vừa đổi và gói nhập chúng; chạm vùng rủi ro cao (`HIGH_RISK_DIRS` trong `scripts/agent/lib.sh`) thì chạy cả bộ của vùng đó.
+- `make gen` — sinh lại ogen, sqlc, bảng route. PostgreSQL dev: `make db-up` (5442). Không dùng cổng 4175, 4176, 4180, 4181. Nhiều database song song: `COMPOSE_PROJECT=crm-tNN CRM_PG_PORT=54x2`, chỉ xóa container, volume của mình.
+- Test mới của gói lớn (order, fulfillment, inventory, customer, catalog…) gọi `t.Parallel()` khi có database riêng (`testkit.OpenStaff`) và không dùng trạng thái chung của tiến trình.
+- Màn hình: `cd console && npm test`, `npx tsc --noEmit`, `npx eslint .`
+- **Màn chỉ dùng `console/src/ui/`**: không viết tay `<dialog>`, `<table>`, class `btn`, chip, trạng thái tải/rỗng/lỗi (lint chặn ngoài `src/ui`); thiếu thì thêm vào `ui/` kèm test và mục trang "Bộ component". Chuẩn: `DESIGN.md` (thắng khi khác), mockup `docs/mockups/ux-2911/`, `docs/mockups/ux-0312/`. Khoảng cách giữa khối dùng `ui/Stack`.
+- **Giao diện theo quy trình** (chủ shop 03/12, đổi 05/12): task chạm `console/src` theo `docs/quy-trinh-giao-dien.md`: phân loại M/N (M cần mockup chốt trước); dùng skill **impeccable** (`.claude/skills/impeccable`, chạy `critique`/`audit`/`polish` theo `DESIGN.md`) thay agent `design-critic`; `check-ui` trước/sau; gửi chủ shop sau khi impeccable không còn lỗi nặng; `task-check` chặn khi thiếu mục "Giao diện".
 
 ## Không được sửa tay
 
@@ -81,32 +82,13 @@ Có dần theo kế hoạch; lệnh nào chưa có thì task tương ứng sẽ 
 - SQL tĩnh nằm trong `queries/**/*.sql` qua sqlc. SQL dựng lúc chạy chỉ nằm trong tệp `*_dynsql.go`, có `*_dynsql_test.go` chạy trên PostgreSQL thật.
 - Cấm chế độ simple protocol của pgx. Tiền là `int64` đồng.
 
-## Module mẫu
+## Module mẫu (chi tiết: `docs/luat-chi-tiet.md`)
 
-- **Module và đường đọc (Task 7):** `internal/modules/identity`. Phần công khai ở gói gốc (kiểu, sentinel lỗi, hàm
-  nhận `ctx` và `*db.DB`); câu SQL trong `queries/identity/*.sql`, sqlc sinh `internal/modules/identity/internal/store`
-  (khối riêng trong `sqlc.yaml`); mọi truy vấn trong `tenancy.WithTenant`; test ở gói `_test` trên PostgreSQL thật
-  (`testkit.OpenStaff`), quy luật bằng rapid. Đường đọc mẫu: `GET /api/v1/me` — hợp đồng `openapi.yaml` (`x-permission`)
-  → `auth` + `guard` → handler mỏng `internal/httpapi/handlers_me.go` → kết quả.
-- **Module có chiều người bán (Task 27):** `internal/modules/catalog` — mọi hàm đọc nhận `sellerID` (ADR-29),
-  sửa có `version` (khóa dòng rồi so), đường ghi là phương thức của một kiểu `Writer` tự ghi sự kiện, báo hiệu, audit
-  trong transaction của bên gọi; module khác đọc qua view `catalog.*_v` (`docs/views.md`).
-- **Số dư và sổ chỉ ghi thêm (Task 28):** `internal/modules/inventory` — mỗi lần đổi tồn là một câu UPDATE có điều kiện
-  (`movement.go`, `applyDelta`; 0 dòng → sentinel) cùng một dòng sổ trong tx của bên gọi, không đọc số ra Go rồi ghi lại;
-  khóa theo ADR-46 nhóm 11 (số dư theo khóa tăng dần, rồi giữ hàng); test quy luật rapid (`property_test.go`), test hai
-  đường song song không deadlock (`deadlock_test.go`); module khác nạp tồn bằng `invtest`. Dựng module mới: bản nháp
-  `docs/skill-drafts/them-module.md`.
-- **Gọi dịch vụ ngoài:** bộ nối ở `internal/adapters/<tên>` (mẫu: `cfaccess`), hiện thực interface do module khai;
-  `cmd/crm` nối. Module không nhập `net/http`.
-- **Đường ghi (Task 12):** `POST /api/v1/platform/jobs/{id}/retry` (`internal/httpapi/handlers_jobs.go`) — hợp đồng
-  có `x-permission` và `IdempotencyKey` → middleware chống trùng → `WriteTx` (một transaction tenant: khóa và đổi dòng
-  qua public API của gói sở hữu, `identity.RecordAudit`, lưu kết quả; truyền con trỏ `&gen.X{…}`) → lỗi nghiệp vụ là
-  sentinel, đổi sang HTTP ở `errors.go`. Test: 50 yêu cầu song song cùng khóa, `retry_later` không lưu, tenant khác 404.
-- **Lệnh điều phối nhiều module (Task 73):** `internal/modules/order` — `create_m2.go` (`Writer.Create`: kiểm không
-  database → đọc không khóa → khách → đơn → tồn theo ADR-46, một transaction của bên gọi, lỗi module khác bọc `%w`)
-  và `transition.go` (đổi trạng thái đơn chỉ qua `applyTransition`; câu SQL chỉ ở `queries/ord/transition.sql`).
-- **Gọi ra ngoài:** lệnh `commands` (Kind từ `CommandKind`, ghi bằng `Enqueue` trong transaction nghiệp vụ); không chắc
-  đã gửi → `in_doubt`, không tự gửi lại. Module và đường mới làm theo đúng các mẫu trên.
+Module và đường mới làm theo đúng mẫu: module, đường đọc `internal/modules/identity` + `GET /api/v1/me` (Task 7);
+chiều người bán `catalog` (Task 27); số dư và sổ chỉ ghi thêm `inventory` (Task 28); đường ghi
+`POST /api/v1/platform/jobs/{id}/retry` (Task 12); lệnh nhiều module `order` (`create_m2.go`, `transition.go`, Task 73);
+gọi dịch vụ ngoài: adapter `internal/adapters/<tên>` (mẫu `cfaccess`) + lệnh `commands` (`Enqueue` trong transaction,
+không chắc đã gửi → `in_doubt`, không tự gửi lại). Module không nhập `net/http`.
 
 ## Bẫy đã gặp
 
