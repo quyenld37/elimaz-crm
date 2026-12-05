@@ -30,9 +30,11 @@ type EvalInput struct {
 }
 
 // Evaluate tính phần giảm của mã c cho đơn in; thuần (không đọc database). Kiểm theo thứ tự: disabled, not_started
-// (Now < ValidFrom), expired (Now ≥ ValidTo), channel, seller, bound_other, min_subtotal (Base < MinSubtotal), rồi
-// zero_discount (phần giảm tính ra 0: không áp, không tiêu lượt); mã bị từ chối trả (0, lý do). Phần giảm: amountOf.
-// Không kiểm lượt (việc của Redeem, Check). Mã đạt trả (phần giảm > 0, "").
+// (Now < ValidFrom), expired (Now ≥ ValidTo), exhausted (UsedCount ≥ MaxUses theo dòng bên gọi đã đọc; Task 679: mã
+// hết lượt báo exhausted trước khi xét SĐT, khách gắn mã), channel, seller, bound_other, min_subtotal (Base <
+// MinSubtotal), rồi zero_discount (phần giảm tính ra 0: không áp, không tiêu lượt); mã bị từ chối trả (0, lý do). Phần
+// giảm: amountOf. Lượt mỗi khách và lần tăng lượt có điều kiện (chống hai đơn cùng lúc) vẫn là việc của Redeem, Check.
+// Mã đạt trả (phần giảm > 0, "").
 func Evaluate(c Coupon, in EvalInput) (discount int64, reason Reason) {
 	if r := rejectReason(c, in); r != "" {
 		return 0, r
@@ -73,6 +75,8 @@ func rejectReason(c Coupon, in EvalInput) Reason {
 		return ReasonNotStarted
 	case !in.Now.Before(c.ValidTo):
 		return ReasonExpired
+	case c.MaxUses != nil && c.UsedCount >= *c.MaxUses:
+		return ReasonExhausted
 	case len(c.Channels) > 0 && !slices.Contains(c.Channels, in.Channel):
 		return ReasonChannel
 	case c.SellerID != uuid.Nil && c.SellerID != in.SellerID:

@@ -97,13 +97,18 @@ func (w Writer) Redeem(ctx context.Context, tx pgx.Tx, code string, o OrderRef, 
 		return Redemption{}, err
 	}
 	discount, reason := Evaluate(c, in)
-	if reason != "" {
+	// Hết lượt (Task 679, Evaluate kiểm trước SĐT/khách gắn mã) vẫn đứng sau "đơn đã có mã" (lỗi của bên gọi) như
+	// trước: đơn đang dùng chính mã đó làm mã trông như hết lượt.
+	if reason != "" && reason != ReasonExhausted {
 		return Redemption{}, &RejectError{Reason: reason}
 	}
 	if _, err := q.ActiveRedemptionByOrder(ctx, orderID); err == nil {
 		return Redemption{}, errOrderHasCoupon
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return Redemption{}, fmt.Errorf("đọc lượt mã của đơn: %w", err)
+	}
+	if reason == ReasonExhausted {
+		return Redemption{}, &RejectError{Reason: reason}
 	}
 	n, err := q.IncrementUsed(ctx, c.ID)
 	if err != nil {
@@ -299,11 +304,11 @@ type CheckResult struct {
 	CouponID      uuid.UUID // uuid.Nil khi không có mã
 	Discount      int64     // 0 khi bị từ chối
 	Reason        Reason    // rỗng khi OK
-	RemainingUses *int32    // lượt còn của mã (nil: không giới hạn, hoặc mã bị từ chối trước bước kiểm lượt)
+	RemainingUses *int32    // lượt còn của mã (nil: không giới hạn, hoặc mã bị từ chối vì lý do khác hết lượt)
 }
 
 // Check kiểm mã code cho đơn in mà không đổi gì, không khóa: đổi khách gắn mã về gốc hiện tại, ownsBoundPhone,
-// Evaluate, rồi lượt còn lại của mã (hết → exhausted) và tổng lượt của nhóm khách in.CustomerRootID (đủ →
+// Evaluate (gồm hết lượt → exhausted, RemainingUses 0), rồi tổng lượt của nhóm khách in.CustomerRootID (đủ →
 // customer_limit; Nil → bỏ qua). Mã bị từ chối là kết quả (OK = false), không phải lỗi; kết quả có thể khác lúc Redeem
 // nếu người khác dùng mã giữa hai lần.
 func Check(ctx context.Context, tx pgx.Tx, code string, in EvalInput) (CheckResult, error) {
@@ -323,18 +328,17 @@ func Check(ctx context.Context, tx pgx.Tx, code string, in EvalInput) (CheckResu
 		return CheckResult{}, err
 	}
 	res := CheckResult{CouponID: c.ID}
-	discount, reason := Evaluate(c, in)
-	if reason != "" {
-		res.Reason = reason
-		return res, nil
-	}
 	if c.MaxUses != nil {
 		rem := max(*c.MaxUses-c.UsedCount, 0)
 		res.RemainingUses = &rem
-		if rem == 0 {
-			res.Reason = ReasonExhausted
-			return res, nil
+	}
+	discount, reason := Evaluate(c, in)
+	if reason != "" {
+		if reason != ReasonExhausted {
+			res.RemainingUses = nil
 		}
+		res.Reason = reason
+		return res, nil
 	}
 	if c.PerCustomerLimit != nil && in.CustomerRootID != uuid.Nil {
 		used, err := q.CustomerUsed(ctx, store.CustomerUsedParams{CouponID: c.ID, CustomerID: in.CustomerRootID})
