@@ -186,7 +186,9 @@ không push). Trên crm-thu bản này chạy dưới dạng image `crm:thu` (89
   - Đoán, chưa xác nhận: 7 sự kiện không giữ bật được (xem trên) có liên quan tới IP.
   - Thông báo chính thức của Zalo (developers.zalo.me, bài post-7594) chỉ nói các trường thông tin người dùng "có thể bị
     ảnh hưởng" khi gọi từ IP ngoài Việt Nam.
-  - Gửi tin (`v3.0/oa/message/cs`) chưa thử: thử là gửi tin thật cho khách.
+  - Đã đo: gửi tin (`v3.0/oa/message/cs`) từ máy chủ Singapore được. 05/12 chủ shop bảo bật gửi (go-live OA lúc
+    02:54:34Z, không bật quy tắc tự động); trả lời từ Hộp chat cho hội thoại thử: tạo 02:55:11.42Z, `send_status = sent`
+    lúc 02:55:11.81Z, không lỗi.
   - Hướng xử lý nếu cần tên, ảnh khách (hay nếu gửi tin cũng bị chặn) (chờ chủ shop quyết, có chi phí, đổi nơi đặt CRM): trạm chuyển tiếp có IP
     Việt Nam cho webhook và lời gọi Open API, hoặc đặt máy chủ tại Việt Nam. Chưa làm.
 - Lệnh đọc hồ sơ khách Zalo chạy dưới kind `command.fb.fetch_profile` (`conversation/internal/inbound/profile.go:30`,
