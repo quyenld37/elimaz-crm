@@ -30,6 +30,8 @@ từ code. Chi tiết lệnh, CI, bể máy, module mẫu: `docs/luat-chi-tiet.m
 
 ## Cách làm mỗi task
 
+Chức năng và lỗi chủ shop giao theo mẫu `docs/yeu-cau/_mau.md` (chủ shop 05/12): các ca trong yêu cầu là tiêu chí và là test; kế hoạch phải được chủ shop "OK" trong tệp yêu cầu trước khi code.
+
 Quy trình đầy đủ: `docs/quy-trinh-lam-viec.md`.
 
 0. Tạo tệp task: `scripts/agent/new-task.sh NN "Tên task"` (từ mẫu `docs/tasks/_mau.md`, đặt làm task đang chạy; trạng thái lưu ngoài git).
