@@ -56,7 +56,7 @@ màn Lên đơn → Sửa, đổi quần lên 2 → thấy "Mã giảm 40.000đ"
   - Mất: nhân viên không sửa được những đơn đó, phải hủy rồi tạo lại.
 - **Không làm gì:** mỗi lần sửa đơn web có mã trong mùa sale có thể giảm thừa, ví dụ 35.000đ ở ca 1.
 
-**Chủ shop duyệt:** chưa
+**Chủ shop duyệt:** OK 05/12/2026 — đồng ý cả 3 đề xuất ở "Câu hỏi" (tính theo lúc khách đặt; không còn món được áp thì gỡ mã, trả lượt; đơn cũ theo cài đặt hiện tại của chiến dịch), chọn phương án A.
 
 ## Kết quả (agent điền khi xong)
 
