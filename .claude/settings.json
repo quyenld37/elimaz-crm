@@ -94,7 +94,7 @@
   "enabledPlugins": {
     "gopls-lsp@claude-plugins-official": true,
     "figma@claude-plugins-official": false,
-    "superpowers@synced": false,
+    "superpowers@synced": true,
     "frontend-design@synced": false,
     "pdf-viewer@synced": false,
     "design@synced": false,

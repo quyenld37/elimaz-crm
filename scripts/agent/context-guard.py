@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# Hook UserPromptSubmit + PostToolUse (chủ shop 05/12/2026): nhắc khi ngữ cảnh của phiên vượt 150 nghìn token.
-# Đọc usage của lượt trả lời gần nhất trong transcript; nhắc một lần ở mỗi mốc 150k, 200k, 250k… để không làm ồn.
+# Hook UserPromptSubmit + PostToolUse (chủ shop 05/12/2026): nhắc khi ngữ cảnh của phiên vượt 400 nghìn token (lưới an toàn).
+# Đọc usage của lượt trả lời gần nhất trong transcript; nhắc một lần ở mỗi mốc 400k, 500k, 600k… để không làm ồn.
 import json, os, sys, tempfile
 
-NGUONG, BUOC = 150_000, 50_000
+NGUONG, BUOC = 400_000, 100_000
 
 def main():
     try:
@@ -28,7 +28,7 @@ def main():
     state = os.path.join(tempfile.gettempdir(), f"crm-ctx-{ev.get('session_id', 'x')}")
     if used < NGUONG:
         if os.path.exists(state):
-            os.remove(state)  # phiên vừa nén ngữ cảnh: lần vượt ngưỡng sau phải nhắc lại từ mốc 150k
+            os.remove(state)  # phiên vừa nén ngữ cảnh: lần vượt ngưỡng sau phải nhắc lại từ mốc 400k
         return
     moc = NGUONG + (used - NGUONG) // BUOC * BUOC
     try:
@@ -37,8 +37,8 @@ def main():
     except Exception:
         pass
     open(state, "w").write(str(moc))
-    msg = (f"[context-guard] Ngữ cảnh phiên này khoảng {used // 1000} nghìn token (ngưỡng 150 nghìn, CLAUDE.md mục "
-           "'Phiên làm việc'). Làm xong bước đang dở, ghi trạng thái vào tệp task (đã xong, đang dở, lệnh kế tiếp, tệp "
+    msg = (f"[context-guard] Ngữ cảnh phiên này khoảng {used // 1000} nghìn token (lưới an toàn 400 nghìn, CLAUDE.md mục "
+           "'Quy trình làm việc'). Làm xong bước đang dở, ghi trạng thái vào tệp task (đã xong, đang dở, lệnh kế tiếp, tệp "
            "liên quan), rồi báo chủ shop mở phiên mới. Không nhận thêm việc trong phiên này.")
     print(json.dumps({"hookSpecificOutput": {"hookEventName": ev.get("hook_event_name", "PostToolUse"),
                                              "additionalContext": msg}}, ensure_ascii=False))

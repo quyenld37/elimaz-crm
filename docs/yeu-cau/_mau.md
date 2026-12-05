@@ -1,6 +1,6 @@
 # Yêu cầu chức năng — <TÊN NGẮN>
 
-Mẫu chủ shop điền cho mỗi chức năng hay lỗi (quy trình 7 bước, chủ shop chốt 05/12/2026). Chép tệp này thành
+Mẫu cho việc vừa và lớn (quy trình trong `CLAUDE.md` mục "Quy trình làm việc", chủ shop chốt 06/12/2026; việc nhỏ không cần tệp này). Chép tệp này thành
 `docs/yeu-cau/<ngày>-<tên>.md`, điền phần của chủ shop, rồi dán **Câu lệnh mẫu** ở cuối vào một phiên CRM mới.
 
 ## Phần chủ shop điền (5–10 phút)
@@ -29,6 +29,11 @@ Mẫu chủ shop điền cho mỗi chức năng hay lỗi (quy trình 7 bước,
 được gì · mất gì / rủi ro · tốn bao nhiêu, và phương án đề xuất.
 
 **Chủ shop duyệt:** chưa (ghi "OK <ngày>" hoặc sửa)
+
+## Quyết định (mỗi điểm quyết định một dòng; chủ shop chốt 06/12/2026)
+
+| Ngày | Quyết định | Được | Mất / rủi ro | Tốn (một lần / mỗi lần; ước ghi "ước") | Cách khác |
+|---|---|---|---|---|---|
 
 ## Kết quả (agent điền khi xong)
 

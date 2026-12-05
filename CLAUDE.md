@@ -17,30 +17,52 @@ từ code. Chi tiết lệnh, CI, bể máy, module mẫu: `docs/luat-chi-tiet.m
 - **Gọn nhất đạt yêu cầu** (chủ shop 05/12/2026, plugin ponytail): thay đổi nhỏ nhất giải quyết trọn yêu cầu; không thêm tầng, cấu hình, trừu tượng, tham số chưa ai cần. Riêng vùng tiền, đơn, tồn kho, quyền, migration và vùng rủi ro cao (`HIGH_RISK_DIRS`): làm kỹ, đủ thủ tục như cũ. Chọn công nghệ thì so bằng kiến trúc, vận hành, số đo, không vì "quen". Thư viện ngoài ADR-44: thêm một dòng vào `docs/phu-thuoc.md` (tên, phiên bản, giấy phép, việc nó làm, vì sao thư viện chuẩn không đủ).
 - **Tích hợp dịch vụ ngoài** (Zalo, Facebook, hãng vận chuyển…): gọi API thật một lần trước khi thiết kế, ghi kết quả vào tệp task; tài liệu nói một đằng, API thật làm một nẻo thì theo API thật và báo chủ shop.
 
-## Phiên làm việc và chạy song song (chủ shop 05/12/2026)
+## Quy trình làm việc (chủ shop chốt 06/12/2026)
 
-- **Một task (hay một màn UI) một phiên.** Không dồn nhiều task, nhiều màn vào một phiên dài.
-- **Ngữ cảnh quá 150 nghìn token** (hook `context-guard` nhắc): làm xong bước đang dở, ghi trạng thái vào tệp task
-  (mục "Trạng thái để phiên sau làm tiếp": đã xong gì, đang dở gì, lệnh kế tiếp, tệp liên quan), rồi báo chủ shop mở
-  phiên mới. Không cố làm tiếp trong phiên đã dài.
-- **Tối đa 2 phiên viết code CRM chạy cùng lúc** (phiên chỉ đọc không tính). Muốn mở phiên thứ 3 thì chờ một phiên xong.
-- **Chỉ một phiên giữ việc gộp vào `main`, push và deploy crm-thu** (phiên điều phối, hoặc phiên chủ shop chỉ định trong
-  chat). Phiên task chỉ commit trên nhánh của mình rồi báo; không gộp, không push, không deploy, không nhờ phiên khác
-  làm thay. Lên crm-thu chỉ bản đã gộp vào `main`, không bản WIP.
+**Chia việc**
+- Nhỏ (tả trong 1 câu, không đổi hành vi, không chạm vùng rủi ro): làm luôn → test chỗ đổi → commit, không cần tệp task, reviewer.
+- Vừa: tệp `docs/yeu-cau/` có các ca có số → chủ shop OK → làm.
+- Lớn / API ngoài: phỏng vấn → đặc tả → gọi API thật trước → chia phần.
+- Giao diện: chủ shop duyệt ảnh trước, code sau.
+- Vùng rủi ro (`HIGH_RISK_DIRS` trong `scripts/agent/lib.sh`, `migrations/`, `queries/`, `openapi/`): luôn từ "vừa" trở lên; cổng commit chặn đường tắt.
+
+**Skill dùng ở đâu** (skill lo cách làm; trái nhau thì "Luật thắng" dưới đây thắng)
+
+| Lúc | Skill |
+|---|---|
+| Chưa rõ làm gì / làm cách nào (vừa, lớn, giao diện) | `brainstorming`; đầu ra là tệp `docs/yeu-cau/`, không viết `docs/superpowers/specs` |
+| Chia việc lớn thành phần | `writing-plans` (chỉ việc lớn) |
+| Sửa lỗi | `systematic-debugging` |
+| Viết code | `test-driven-development` + `ponytail` + `golang-*` theo vùng chạm |
+| Màn hình | `impeccable`, chỉ làm gọn màn có sẵn; `DESIGN.md` và mockup đã chốt thắng |
+| Trước khi báo xong | `verification-before-completion`; bằng chứng là kết quả `scripts/agent/ci-task.sh` |
+| Review | agent `reviewer` (chạm vùng rủi ro: gọi với `model: opus`; còn lại Sonnet) |
+
+Không dùng: `subagent-driven-development`, `executing-plans`, `dispatching-parallel-agents` để viết code,
+`requesting-code-review`, lệnh `/open-code-review:*` gọi trực tiếp, các lệnh vẽ lại giao diện của impeccable
+(`live`, `generate`, `bolder`, `overdrive`, `delight`, `document`).
+
+**Luật thắng khi trái nhau**
+- Mọi điểm quyết định ghi 4 dòng vào tệp yêu cầu: được · mất/rủi ro · tốn (dựng một lần / mỗi lần dùng; số ước ghi "ước") · cách khác.
+- Sửa cùng một lỗi 2 lần không được: dừng, ghi mục "Dừng để hỏi" trong tệp task, viết lại ca (thắng con số 3 của systematic-debugging).
+- Phải đổi kế hoạch giữa chừng: dừng, nêu đánh đổi, chờ chủ shop OK.
+- Thấy yêu cầu có rủi ro hay có cách rẻ hơn: nói ra kèm bằng chứng trước khi làm.
+- Đổi hành vi thì viết test thất bại trước; đổi chữ, cấu hình, tài liệu thì không cần test.
+- Mỗi task một phiên ngang hàng mở từ phiên điều phối, làm liền một mạch, không chia vì ngữ cảnh (lưới an toàn 400 nghìn token). Kết thúc: giữ nhánh và báo (finishing-a-development-branch chỉ lựa chọn giữ nhánh); chỉ phiên điều phối gộp, push, deploy. Tối đa 2 phiên viết code cùng lúc. Agent con chỉ để đọc, soát.
 
 ## Cách làm mỗi task
 
-Chức năng và lỗi chủ shop giao theo mẫu `docs/yeu-cau/_mau.md` (chủ shop 05/12): các ca trong yêu cầu là tiêu chí và là test; kế hoạch phải được chủ shop "OK" trong tệp yêu cầu trước khi code.
+Các bước dưới đây cho việc vừa, lớn (việc nhỏ: xem "Chia việc"). Tệp yêu cầu theo mẫu `docs/yeu-cau/_mau.md`; các ca là tiêu chí và là test.
 
 Quy trình đầy đủ: `docs/quy-trinh-lam-viec.md`.
 
 0. Tạo tệp task: `scripts/agent/new-task.sh NN "Tên task"` (từ mẫu `docs/tasks/_mau.md`, đặt làm task đang chạy; trạng thái lưu ngoài git).
 1. Đọc task trong kế hoạch, Interfaces của các task nó dùng, mục spec và ADR liên quan. Spec mơ hồ, mâu thuẫn, cần đổi thiết kế, cần việc ngoài máy: dừng và hỏi chủ shop.
 2. **Trước khi viết test**, điền tệp task: **Ảnh hưởng** (ký hiệu Go xuất ra ngoài sẽ đổi và số chỗ tham chiếu qua LSP `findReferences`, gói phụ thuộc ngược `go list`, operation OpenAPI, chỗ dùng trên màn hình, câu sqlc và bảng, pha migration, test sẽ chạy); **Tái dùng** (đã kiểm gì trong `docs/danh-muc-dung-chung.md`, dùng lại cái nào hoặc vì sao viết mới); **Soát thiết kế** (chỉ câu ở mục 5, 6 của quy trình liên quan tới phần sẽ chạm).
-3. Test thất bại trước, rồi code cho qua, rồi dọn. Đổi cấu trúc (dời, đổi tên, tách) và đổi hành vi ở hai commit khác nhau.
+3. Viết code theo skill `test-driven-development`. Đổi cấu trúc (dời, đổi tên, tách) và đổi hành vi ở hai commit khác nhau.
 4. Sửa định nghĩa một ký hiệu thì sửa mọi chỗ dùng trong cùng task (đổi tên bằng rename của gopls). Chuyển sang cách mới thì **xóa** cách cũ, không bọc trong điều kiện.
-5. Trước khi báo xong: hook Stop chạy build và vet của gói đổi và gói phụ thuộc; lint, test, mã sinh, dò trùng do `scripts/agent/ci-task.sh` kiểm (mặc định chạy từ xa). Không qua thì sửa tiếp. Hook chặn tới lần thứ 8 liền thì dừng và báo chủ shop, không vượt hook.
-6. Điền bảng bằng chứng: tiêu chí → tên test → lệnh đã chạy → trích kết quả. "Mọi test đều qua" một mình không phải bằng chứng.
+5. Trước khi báo xong: hook Stop chạy build và vet của gói đổi và gói phụ thuộc; lint, test, mã sinh, dò trùng do `scripts/agent/ci-task.sh` kiểm (mặc định chạy từ xa). Không qua thì sửa tiếp. Sửa cùng một lỗi 2 lần không qua thì dừng và báo chủ shop, không vượt hook.
+6. Điền bảng bằng chứng theo skill `verification-before-completion`: ca → tên test → lệnh đã chạy → trích kết quả.
 7. Task có mã: `git add <tệp>` (lệnh riêng, không `-A`), rồi chạy agent `reviewer` (model Sonnet, theo quy trình Open Code Review của Alibaba, luật dự án ở `.opencodereview/rule.json`; review `git diff --cached`; hook ghi dấu duyệt gắn với phần đã stage, sửa sau đó phải stage và review lại). Chép kết luận vào mục Reviewer của tệp task. Chỉ sửa phát hiện ảnh hưởng tính đúng. Task chỉ đổi tài liệu, cấu hình: không cần reviewer.
 8. `git commit -m "..."` (không đường dẫn, không `-a`, không `--no-verify`; git hook chặn khi tệp task chưa đủ hoặc chưa có dấu duyệt), rồi `scripts/agent/finish-task.sh`, rồi báo chủ shop bằng tiếng Việt.
 
