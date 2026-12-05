@@ -17,7 +17,7 @@ giá 200.000đ không sale; mã GIAM10 giảm 10%. Lúc khách đặt (A×1, B×
 | # | Loại | Tình huống | Kết quả mong muốn |
 |---|---|---|---|
 | 1 | Thường | Nhân viên đổi B từ 1 lên 2 | Mã giảm 40.000đ (không phải 75.000đ); tổng 710.000đ |
-| 2 | Thường | Nhân viên thêm món C 300.000đ không sale | Mã giảm 50.000đ (10% của B 200.000 + C 300.000); tổng 1.100.000đ |
+| 2 | Thường | Nhân viên thêm món C 300.000đ không sale | Mã giảm 50.000đ (10% của B 200.000 + C 300.000); tổng 800.000đ |
 | 3 | Thường | Nhân viên đổi số lượng A lên 2 | Mã vẫn giảm 20.000đ; tổng 880.000đ |
 | 4 | Khó | Mã có giảm tối đa 30.000đ; B lên 2 | Mã giảm 30.000đ (chạm trần, không phải 40.000đ) |
 | 5 | Khó | Sau lần sửa ở ca 1, khách trả lại áo A | Hoàn 350.000đ cho A (A không gánh phần nào của mã) |
