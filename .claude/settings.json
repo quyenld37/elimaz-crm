@@ -108,6 +108,7 @@
     "playwright@claude-plugins-official": false,
     "feature-dev@claude-plugins-official": false,
     "commit-commands@claude-plugins-official": false,
-    "ponytail@ponytail": true
+    "ponytail@ponytail": true,
+    "open-code-review@open-code-review": true
   }
 }

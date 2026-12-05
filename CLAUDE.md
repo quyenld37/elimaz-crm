@@ -39,7 +39,7 @@ Quy trình đầy đủ: `docs/quy-trinh-lam-viec.md`.
 4. Sửa định nghĩa một ký hiệu thì sửa mọi chỗ dùng trong cùng task (đổi tên bằng rename của gopls). Chuyển sang cách mới thì **xóa** cách cũ, không bọc trong điều kiện.
 5. Trước khi báo xong: hook Stop chạy build và vet của gói đổi và gói phụ thuộc; lint, test, mã sinh, dò trùng do `scripts/agent/ci-task.sh` kiểm (mặc định chạy từ xa). Không qua thì sửa tiếp. Hook chặn tới lần thứ 8 liền thì dừng và báo chủ shop, không vượt hook.
 6. Điền bảng bằng chứng: tiêu chí → tên test → lệnh đã chạy → trích kết quả. "Mọi test đều qua" một mình không phải bằng chứng.
-7. Task có mã: `git add <tệp>` (lệnh riêng, không `-A`), rồi chạy agent `reviewer` (review `git diff --cached`; hook ghi dấu duyệt gắn với phần đã stage, sửa sau đó phải stage và review lại). Chép kết luận vào mục Reviewer của tệp task. Chỉ sửa phát hiện ảnh hưởng tính đúng. Task chỉ đổi tài liệu, cấu hình: không cần reviewer.
+7. Task có mã: `git add <tệp>` (lệnh riêng, không `-A`), rồi chạy agent `reviewer` (model Sonnet, theo quy trình Open Code Review của Alibaba, luật dự án ở `.opencodereview/rule.json`; review `git diff --cached`; hook ghi dấu duyệt gắn với phần đã stage, sửa sau đó phải stage và review lại). Chép kết luận vào mục Reviewer của tệp task. Chỉ sửa phát hiện ảnh hưởng tính đúng. Task chỉ đổi tài liệu, cấu hình: không cần reviewer.
 8. `git commit -m "..."` (không đường dẫn, không `-a`, không `--no-verify`; git hook chặn khi tệp task chưa đủ hoặc chưa có dấu duyệt), rồi `scripts/agent/finish-task.sh`, rồi báo chủ shop bằng tiếng Việt.
 
 Dấu hiệu chệch hướng, gặp là dừng và báo: sửa đi sửa lại một chỗ; làm thêm thứ không ai yêu cầu; muốn tắt, xóa, nới một test.

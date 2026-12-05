@@ -5,7 +5,7 @@ Thoát 2 + thông báo ở stderr = chặn. Không phải bộ phân tích shell
 import json, os, re, shlex, sys, unicodedata
 
 data = json.load(sys.stdin)
-cmd = unicodedata.normalize("NFC", (data.get("tool_input") or {}).get("command") or "")  # macOS: đường dẫn "Thời trang" có thể ở dạng NFD
+cmd = (data.get("tool_input") or {}).get("command") or ""
 agent = data.get("agent_type") or ""
 
 def block(msg):
@@ -53,7 +53,7 @@ if hit:
     def _safe_redirect(m):
         target = m.group(2)
         return " " if not any(re.search(p, target) for p in PROTECTED) else m.group(0)
-    stripped = re.sub(r"(\d?>>?)\s*(\"[^\"]*\"|'[^']*'|[^\s;&|]+)", _safe_redirect, stripped)  # đích có dấu nháy (đường có dấu cách) xét cả chuỗi
+    stripped = re.sub(r"(\d?>>?)\s*((?:\"[^\"]*\"|'[^']*')(?=[\s;&|]|$)|[^\s;&|]+)", _safe_redirect, stripped)  # đích có dấu nháy (đường có dấu cách) xét cả chuỗi
     # Tiền tố CLAUDE_PROJECT_DIR=$(pwd) trước script quy trình được phép là vô hại.
     stripped = stripped.replace("CLAUDE_PROJECT_DIR=$(pwd) ", "")
     def ok(argv):
@@ -61,7 +61,7 @@ if hit:
         while argv and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", argv[0]): argv = argv[1:]; env = True
         if not argv or argv == ["$"]: return True  # mẩu còn lại của gán biến kiểu A=$(pwd)
         line = " ".join(argv)
-        if re.match("^" + IMPECCABLE, line):
+        if re.match("^" + IMPECCABLE, unicodedata.normalize("NFC", line)):  # chỉ chuẩn hóa để so với cwd (macOS trả NFD)
             # Không gán biến trước (IMPECCABLE_BIN, PATH đổi chương trình thật), đối số không chạm đường được bảo vệ.
             return not env and not any(re.search(p, " ".join(argv[1:])) for p in PROTECTED)
         if SANCTIONED.match(line): return True
@@ -111,7 +111,7 @@ if "commit" in subs and any(s in ("add", "stage", "rm", "mv") for s in subs):
 
 # Reviewer chỉ được chạy lệnh đọc.
 if agent == "reviewer":
-    READ_ONLY = re.compile(r"^(git (diff|log|show|status|ls-files|rev-parse|blame)|cat|ls|grep|rg|head|tail|wc|find|go (list|doc|vet)|gopls)\b")
+    READ_ONLY = re.compile(r"^(git (--no-pager )?(diff|log|show|status|ls-files|rev-parse|blame)|ocr (delegate (preview|rule)|rules check)|cat|ls|grep|rg|head|tail|wc|find|go (list|doc|vet)|gopls)\b")
     for argv in parts:
         line = " ".join(argv)
         if not READ_ONLY.match(line):

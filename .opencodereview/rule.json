@@ -1,0 +1,32 @@
+{
+  "exclude": [
+    "internal/httpapi/gen/**",
+    "**/internal/store/**",
+    "internal/httpapi/routes_gen.go",
+    "console/src/api/**",
+    "docs/**",
+    "**/testdata/**"
+  ],
+  "rules": [
+    {
+      "path": "migrations/**/*.sql",
+      "merge_system_rule": true,
+      "rule": "CRM ELIMAZ (PostgreSQL, RLS). A migration already committed must never be edited: flag any change to an existing file. A narrowing statement (DROP, RENAME, type change, SET NOT NULL) needs a `-- contract: <version no longer used>` line right above it. Every new table with tenant_id must enable tenant RLS (enable_tenant_rls) like the others."
+    },
+    {
+      "path": "queries/**/*.sql",
+      "merge_system_rule": true,
+      "rule": "CRM ELIMAZ sqlc queries. sum()/max() over an empty set return NULL: require coalesce(..., 0). A stock or money change must be one conditional UPDATE (0 rows means a sentinel error), never read-then-write. Money is bigint đồng."
+    },
+    {
+      "path": "**/*.go",
+      "merge_system_rule": true,
+      "rule": "CRM ELIMAZ (Go, PostgreSQL with RLS, one shop, up to 2 app processes, flash-sale bursts). Blocking defects to look for:\n- A query touching a table with tenant_id outside tenancy.WithTenant / a tx with set_config('app.tenant_id'): it silently returns 0 rows.\n- Business errors must be sentinels or typed errors of the owning module, wrapped once with %w and checked with errors.Is/As; string comparison of errors is a defect. HTTP mapping only in internal/httpapi/errors*.go.\n- Log only with log/slog, once at the edge (handler, worker); never log and also return the error. Phone numbers, addresses, message text, tokens must never reach logs, traces, alerts or audit.\n- SQL only via sqlc (queries/**) or *_dynsql.go with $n placeholders; pgx simple protocol is forbidden. Money is int64 đồng.\n- A function run inside db.RetryTx can run again: reassign every result variable inside it, never accumulate or call out.\n- Locks on several tables must follow docs/adr/0046-thu-tu-khoa.md.\n- External calls go through the commands queue (Enqueue inside the business tx); if it is unknown whether a call was sent, the state is in_doubt, never auto-resend.\n- Store results of a transaction into variables or memory only after commit succeeds.\n- Done/sent timestamps are written when the work finishes, not when it starts.\n- Business modules must not import net/http; external services go through internal/adapters.\n- Keep it lean: flag code nobody calls, options nobody sets, an abstraction with one implementation."
+    },
+    {
+      "path": "console/src/**/*.{ts,tsx}",
+      "merge_system_rule": true,
+      "rule": "CRM ELIMAZ staff console (React). Blocking defects:\n- Screens are built only from console/src/ui components (Button, StatusChip, PageState, Dialog, DataTable, Stack...): no hand-written <dialog>, <table>, .btn classes, inline margins, new colours or font sizes.\n- A paginated list with nextCursor still set is not 'empty' or 'the end'.\n- Loading, saving or a 403 must not render as empty data or a stale table; every write in flight disables actions (including drag).\n- PATCH sends only the fields the user changed.\n- The screen only shows behaviour the server really allows (permissions, blocks, errors); test mocks must match real permissions.\n- Money and order actions must not double-submit."
+    }
+  ]
+}
