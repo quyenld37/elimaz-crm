@@ -337,7 +337,11 @@ describe("hãng chọn sẵn, phí dự phòng (nút Lưu riêng)", () => {
     const c = await card();
     await listed(c);
     fireEvent.click(within(c).getByRole("radio", { name: "Không chọn sẵn (website chọn hãng rẻ nhất)" }));
-    fireEvent.click(within(c).getByRole("checkbox", { name: "Dùng phí dự phòng khi không hãng nào báo được phí" }));
+    fireEvent.click(
+      within(c).getByRole("checkbox", {
+        name: "Dùng phí dự phòng khi không hãng nào báo được phí hoặc website mất kết nối CRM",
+      }),
+    );
     fireEvent.change(within(c).getByRole("textbox", { name: "Phí dự phòng" }), { target: { value: "30.000" } });
     expect(within(c).getByText("Có thay đổi chưa lưu.")).toBeTruthy();
     fireEvent.click(within(c).getByRole("button", { name: "Bỏ thay đổi" }));
@@ -345,7 +349,11 @@ describe("hãng chọn sẵn, phí dự phòng (nút Lưu riêng)", () => {
     expect(within(c).getByRole<HTMLInputElement>("radio", { name: BEST }).checked).toBe(true);
 
     fireEvent.click(within(c).getByRole("radio", { name: "Không chọn sẵn (website chọn hãng rẻ nhất)" }));
-    fireEvent.click(within(c).getByRole("checkbox", { name: "Dùng phí dự phòng khi không hãng nào báo được phí" }));
+    fireEvent.click(
+      within(c).getByRole("checkbox", {
+        name: "Dùng phí dự phòng khi không hãng nào báo được phí hoặc website mất kết nối CRM",
+      }),
+    );
     fireEvent.change(within(c).getByRole("textbox", { name: "Phí dự phòng" }), { target: { value: "30.000" } });
     await saveOnce(c);
     expect(fake.writes[0]).toMatchObject({
@@ -384,7 +392,11 @@ describe("hãng chọn sẵn, phí dự phòng (nút Lưu riêng)", () => {
     open();
     const c = await card();
     await listed(c);
-    fireEvent.click(within(c).getByRole("checkbox", { name: "Dùng phí dự phòng khi không hãng nào báo được phí" }));
+    fireEvent.click(
+      within(c).getByRole("checkbox", {
+        name: "Dùng phí dự phòng khi không hãng nào báo được phí hoặc website mất kết nối CRM",
+      }),
+    );
     fireEvent.change(within(c).getByRole("textbox", { name: "Phí dự phòng" }), { target: { value: "600.000" } });
     expect(within(c).getByText("Phí dự phòng từ 0 đến 500.000 ₫")).toBeTruthy();
     expect(within(c).getByRole<HTMLButtonElement>("button", { name: "Lưu" }).disabled).toBe(true);
