@@ -16,6 +16,9 @@ if not msg and tp and os.path.exists(tp):
             continue
         c = m.get("content")
         t = "".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text") if isinstance(c, list) else (c or "")
+        if isinstance(c, list):  # báo cáo cuối của agent con có thể đi qua kênh hand-back (tool SubagentHandback)
+            t += "".join(str((x.get("input") or {}).get("message", "")) for x in c
+                         if isinstance(x, dict) and x.get("type") == "tool_use" and x.get("name") == "SubagentHandback")
         if t.strip():
             msg = t
 code_hash = os.environ.get("CODE_HASH", "")

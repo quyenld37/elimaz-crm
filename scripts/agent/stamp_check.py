@@ -5,7 +5,7 @@ Dấu (do hook SubagentStop ghi) là JSON trỏ tới bản ghi hội thoại c�
 bản ghi nằm trong ~/.claude/projects/**/subagents/, tệp .meta.json cạnh nó ghi agentType=reviewer,
 reviewer đã thật sự chạy 'git diff --cached', và câu trả lời cuối có dòng '## Kết luận: ĐẠT'.
 Không chống được người cố tình làm giả cả bản ghi hội thoại; việc đó cần CI trên máy khác (đề xuất 4)."""
-import json, os, sys
+import re, json, os, sys
 
 def fail(msg):
     sys.stderr.write("Cổng commit: dấu duyệt không hợp lệ: " + msg + "\n")
@@ -39,10 +39,12 @@ for line in open(tp, encoding="utf-8"):
         continue
     text = ""
     for b in m["content"]:
-        if b.get("type") == "tool_use" and "git diff --cached" in json.dumps(b.get("input"), ensure_ascii=False):
-            ran_diff = True
+        if b.get("type") == "tool_use" and re.search(r"git (--no-pager )?diff --cached", json.dumps(b.get("input"), ensure_ascii=False)):
+            ran_diff = True  # quy trình OCR dùng git --no-pager diff --cached
         if b.get("type") == "text":
             text += b.get("text", "")
+        if b.get("type") == "tool_use" and b.get("name") == "SubagentHandback":
+            text += str((b.get("input") or {}).get("message", ""))  # báo cáo cuối của agent con đi qua kênh hand-back
     if text.strip():
         last = text
 if not ran_diff:
