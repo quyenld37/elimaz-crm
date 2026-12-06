@@ -46,13 +46,17 @@ for p in parts:
     if p[0] == "kill" and any(not re.fullmatch(r"-\w+|-?\d+|\$!|%\d*|\$\w+|\$\{\w+\}", a) for a in p[1:]):
         block("kill chỉ nhận PID, $!, biến PID hoặc %job. Không dùng $(pgrep …) theo mẫu tên.")
 
-hit = [p for p in PROTECTED if re.search(p, cmd)]
+# Đường được bảo vệ có thể bị giấu sau dấu nháy (.cl''aude) hay glob (.clau*): xét cả token đã bỏ nháy và kết quả glob.
+import glob as _glob
+_seen = cmd + "\n" + " ".join(tokens) + "\n" + " ".join(m for tk in tokens if any(c in tk for c in "*?[") for m in _glob.glob(tk.lstrip("<>&0123456789"), recursive=False))
+hit = [p for p in PROTECTED if re.search(p, _seen)]
 if hit:
     # Chuyển hướng xét trên token của shlex (đã bỏ nháy, ghép chuỗi như shell), không bằng regex trên chuỗi thô:
     # đích thuộc vùng bảo vệ (kể cả sau realpath) hay không xác định được ($, `) thì chặn; đích vô hại (/tmp/ci.log) bỏ khỏi phần kiểm.
     raw = cmd.replace("CLAUDE_PROJECT_DIR=$(pwd) ", "")  # tiền tố vô hại trước script quy trình được phép
+    moves_cwd = any(a and a[0] in ("cd", "pushd", "popd") for a in parts)  # đích tương đối đổi nghĩa sau cd: coi như không xác định
     def _protected_target(t):
-        if not t or "$" in t or "`" in t: return True
+        if not t or moves_cwd or any(ch in t for ch in "$`*?[]{}"): return True
         real = os.path.realpath(os.path.expanduser(t))
         return any(re.search(p, t) or re.search(p, real) for p in PROTECTED)
     def split_redirects(argv):

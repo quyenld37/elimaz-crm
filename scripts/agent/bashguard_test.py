@@ -10,6 +10,7 @@ BLOCK = [
     "echo x > /tmp/l && ln -s x .claude/y", "IMPECCABLE_BIN=/tmp/e .claude/skills/impeccable/scripts/impeccable context",
     ".claude/skills/impeccable/scripts/impeccable shot --out .claude/agents/x", "touch .claude/x",
     'echo hi > "/x/.agents/skills/impeccable/scripts/impeccable"', "pkill -f ci-task.sh",
+    "cat .claude/a > /tmp/y; cd .claude && echo x > settings.json", "echo x > .clau*/settings.json", "echo x > .cl''aude/settings.json",
 ]
 ALLOW = [
     "cat .claude/settings.json", "grep -n x .claude/settings.json > /tmp/out.txt 2>&1", 'go test ./... > "/tmp/a b.log" 2>&1',
