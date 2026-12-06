@@ -138,7 +138,13 @@ func (w Writer) Edit(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, in 
 	if err := checkFlashLinesKept(ctx, q, cur, p.fields); err != nil {
 		return EditResult{}, err
 	}
-	e := editRun{w: w, stock: stock, tx: tx, q: q, cur: cur, tenant: locked.TenantID, p: p, a: a, now: now}
+	noCoupon, err := noCouponItems(ctx, q, cur)
+	if err != nil {
+		return EditResult{}, err
+	}
+	e := editRun{
+		w: w, stock: stock, tx: tx, q: q, cur: cur, tenant: locked.TenantID, p: p, a: a, now: now, noCoupon: noCoupon,
+	}
 	if err := e.run(ctx); err != nil {
 		return EditResult{}, err
 	}
@@ -370,6 +376,8 @@ type editRun struct {
 	p      editPlan
 	a      Actor
 	now    time.Time
+	// noCoupon: dòng đơn web thuộc chiến dịch cấm mã lúc đặt (theo mã dòng; nil ở đơn không phải web).
+	noCoupon map[uuid.UUID]bool
 
 	// Kết quả tính (gán lại mỗi lần run).
 	sale            map[uuid.UUID]line // dòng mới theo biến thể
@@ -395,11 +403,19 @@ func (e *editRun) run(ctx context.Context) error {
 		return err
 	}
 	e.version = e.cur.Version + 1
-	if in.CouponDiscount, err = e.applyCoupon(ctx, t); err != nil {
+	bases, base := e.couponBase(t)
+	if in.CouponDiscount, err = e.applyCoupon(ctx, base, bases != nil); err != nil {
 		return err
 	}
 	if e.totals, err = pricing.Compute(in); err != nil {
 		return pricingError(err)
+	}
+	if bases != nil { // mã chỉ chia về dòng được áp, cộng phần giảm cấp đơn đã chia (t chưa có mã)
+		for i, x := range pricing.Allocate(bases, in.CouponDiscount) {
+			lt := &e.totals.Lines[i]
+			lt.Allocated = t.Lines[i].Allocated + x
+			lt.Net = lt.Base - lt.Allocated
+		}
 	}
 	if err := e.writeLines(ctx); err != nil {
 		return err
@@ -505,37 +521,57 @@ func (e *editRun) decideApproval(ctx context.Context, t pricing.Totals) error {
 	return nil
 }
 
-// applyCoupon đổi lượt mã theo lần sửa (nhóm 10) và trả phần giảm của mã sau sửa.
-func (e *editRun) applyCoupon(ctx context.Context, t pricing.Totals) (int64, error) {
-	base := t.Subtotal - t.LineDiscountTotal - t.OrderDiscount
+// couponBase là nền mã của đơn sau sửa (t: tiền sau sửa, chưa có mã). Đơn có dòng cấm mã (đơn web, Task 681): chỉ dòng
+// được áp, nền từng dòng là tiền sau giảm dòng và giảm cấp đơn, như lúc tạo (couponBases; đơn web lúc tạo không có giảm
+// cấp đơn nên trùng create_coupon.go); bases là nền chia mã về dòng. Đơn khác: bases nil, nền là cả tạm tính như cũ.
+func (e *editRun) couponBase(t pricing.Totals) (bases []int64, base int64) {
+	blocked := func(l editedLine) bool { return l.item != nil && e.noCoupon[l.item.ID] }
+	if !slices.ContainsFunc(e.p.lines, blocked) {
+		return nil, t.Subtotal - t.LineDiscountTotal - t.OrderDiscount
+	}
+	lines := slices.Clone(t.Lines)
+	for i := range lines {
+		lines[i].Base = lines[i].Net
+	}
+	return couponBases(lines, func(i int) bool { return !blocked(e.p.lines[i]) })
+}
+
+// noCouponItems đọc các dòng cấm mã của đơn web cur (đã khóa); đơn khác → nil, không đọc.
+func noCouponItems(ctx context.Context, q *store.Queries, cur Order) (map[uuid.UUID]bool, error) {
+	if cur.Channel != ChannelWeb {
+		return nil, nil
+	}
+	ids, err := q.NoCouponItemIDs(ctx, store.NoCouponItemIDsParams{SellerID: cur.SellerID, OrderID: cur.ID})
+	if err != nil {
+		return nil, fmt.Errorf("đọc dòng cấm mã của đơn: %w", err)
+	}
+	m := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		m[id] = true
+	}
+	return m, nil
+}
+
+// applyCoupon đổi lượt mã theo lần sửa (nhóm 10) và trả phần giảm của mã sau sửa (base: nền mã của couponBase; blocked:
+// đơn có dòng cấm mã). Giữ mã mà không còn món được áp (blocked, base 0) → gỡ mã, trả lượt, ghi chú đơn (chủ shop
+// duyệt 05/12/2026).
+func (e *editRun) applyCoupon(ctx context.Context, base int64, blocked bool) (int64, error) {
 	oldBase := e.cur.Subtotal - e.cur.LineDiscountTotal - e.cur.OrderDiscount
 	switch {
 	case e.p.has(EditFieldCouponCode):
-		// Đổi mã chạm hai dòng mã: khóa cả hai theo id tăng dần trước Detach, Redeem (cùng thứ tự với ExpireDrafts).
-		if err := promotion.LockCoupons(ctx, e.tx, []string{e.p.coupon, *e.p.req.coupon}); err != nil {
-			return 0, fmt.Errorf("khóa mã cũ và mã mới: %w", err)
+		return e.changeCoupon(ctx, base)
+	case e.p.coupon != "" && blocked && base == 0:
+		if err := promotion.Detach(ctx, e.tx, e.cur.ID); err != nil {
+			return 0, fmt.Errorf("gỡ mã không còn món được áp: %w", err)
 		}
-		if e.p.coupon != "" {
-			if err := promotion.Detach(ctx, e.tx, e.cur.ID); err != nil {
-				return 0, fmt.Errorf("bỏ mã giảm giá: %w", err)
-			}
-		}
-		code := *e.p.req.coupon
-		if code == "" {
-			return 0, nil
-		}
-		eval, err := e.evalInput(ctx, base)
-		if err != nil {
+		if _, err := AddNote(ctx, e.tx, e.cur.SellerID, e.cur.ID,
+			"Đã gỡ mã "+e.p.coupon+" vì không còn món được áp mã", e.a, e.now); err != nil {
 			return 0, err
 		}
-		r, err := promotion.Writer{Events: e.w.Events, Queue: e.w.Queue}.Redeem(ctx, e.tx, code,
-			promotion.OrderRef{TenantID: e.tenant, ID: e.cur.ID, Version: e.version}, eval)
-		if err != nil {
-			return 0, fmt.Errorf("dùng mã giảm giá: %w", err)
-		}
-		return r.Discount, nil
-	case e.p.coupon != "" && base != oldBase:
-		// Giữ mã đã áp: chỉ tính lại theo tiền (mã tắt, hết hạn sau lúc áp vẫn giữ; Task 433, C-03).
+		return 0, nil
+	case e.p.coupon != "" && (blocked || base != oldBase):
+		// Giữ mã đã áp: chỉ tính lại theo tiền (mã tắt, hết hạn sau lúc áp vẫn giữ; Task 433, C-03). Đơn có dòng cấm mã
+		// luôn tính lại (oldBase là cả tạm tính, không so được với nền chỉ gồm dòng được áp).
 		d, err := promotion.Reprice(ctx, e.tx, e.cur.ID, base)
 		if err != nil {
 			return 0, fmt.Errorf("tính lại mã giảm giá: %w", err)
@@ -543,6 +579,33 @@ func (e *editRun) applyCoupon(ctx context.Context, t pricing.Totals) (int64, err
 		return d, nil
 	}
 	return e.cur.CouponDiscount, nil
+}
+
+// changeCoupon đổi mã của đơn theo lần sửa (bỏ mã cũ nếu có, áp mã mới trên nền base) và trả phần giảm của mã mới.
+func (e *editRun) changeCoupon(ctx context.Context, base int64) (int64, error) {
+	// Đổi mã chạm hai dòng mã: khóa cả hai theo id tăng dần trước Detach, Redeem (cùng thứ tự với ExpireDrafts).
+	if err := promotion.LockCoupons(ctx, e.tx, []string{e.p.coupon, *e.p.req.coupon}); err != nil {
+		return 0, fmt.Errorf("khóa mã cũ và mã mới: %w", err)
+	}
+	if e.p.coupon != "" {
+		if err := promotion.Detach(ctx, e.tx, e.cur.ID); err != nil {
+			return 0, fmt.Errorf("bỏ mã giảm giá: %w", err)
+		}
+	}
+	code := *e.p.req.coupon
+	if code == "" {
+		return 0, nil
+	}
+	eval, err := e.evalInput(ctx, base)
+	if err != nil {
+		return 0, err
+	}
+	r, err := promotion.Writer{Events: e.w.Events, Queue: e.w.Queue}.Redeem(ctx, e.tx, code,
+		promotion.OrderRef{TenantID: e.tenant, ID: e.cur.ID, Version: e.version}, eval)
+	if err != nil {
+		return 0, fmt.Errorf("dùng mã giảm giá: %w", err)
+	}
+	return r.Discount, nil
 }
 
 // evalInput là phần của đơn sau sửa mà luật mã cần khi áp mã mới (SĐT người nhận, khách gốc hiện tại; mã gắn SĐT còn

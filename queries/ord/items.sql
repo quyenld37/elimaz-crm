@@ -14,6 +14,11 @@ FROM ord.order_items
 WHERE seller_id = @seller_id AND order_id = @order_id
 ORDER BY position;
 
+-- name: NoCouponItemIDs :many
+-- Dòng của đơn web thuộc chiến dịch cấm mã lúc đặt (Task 681; chỉ order.Edit đọc, đơn đã khóa). Câu riêng, không nằm
+-- trong ListOrderItems, để test dựng lược đồ trước 0753 vẫn đọc được đơn.
+SELECT id FROM ord.order_items WHERE seller_id = @seller_id AND order_id = @order_id AND no_coupon;
+
 -- name: OrderItemIDs :many
 -- Mã các dòng đơn của đơn (đơn đã khóa bằng LockOrder).
 SELECT id

@@ -412,8 +412,8 @@ func (o *webOrder) writeWebFields(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 		n, err := st.SetOrderItemWebCampaign(ctx, store.SetOrderItemWebCampaignParams{
 			CampaignID: pgtype.UUID{Bytes: l.Campaign.ID, Valid: true}, CampaignRevision: pgtype.Int4{Int32: int32(l.Campaign.Revision), Valid: true}, //nolint:gosec // G115: revision của promotion là int4
 			CampaignPercent:  pgtype.Int4{Int32: int32(l.Campaign.Percent), Valid: true}, //nolint:gosec // G115: 1–99
-			CampaignDiscount: pgtype.Int8{Int64: l.CampaignDiscount, Valid: true},
-			SellerID:         o.seller, OrderID: id, VariantID: l.VariantID,
+			CampaignDiscount: pgtype.Int8{Int64: l.CampaignDiscount, Valid: true}, NoCoupon: !l.Campaign.AllowCoupon,
+			SellerID: o.seller, OrderID: id, VariantID: l.VariantID,
 		})
 		if err != nil {
 			return fmt.Errorf("ghi chiến dịch lên dòng đơn: %w", err)

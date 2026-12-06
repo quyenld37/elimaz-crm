@@ -33,8 +33,8 @@ func (q *Queries) OrderWebShipping(ctx context.Context, arg OrderWebShippingPara
 const setOrderItemWebCampaign = `-- name: SetOrderItemWebCampaign :execrows
 UPDATE ord.order_items
 SET web_campaign_id = $1, web_campaign_revision = $2,
-    web_campaign_percent = $3, web_campaign_discount = $4
-WHERE seller_id = $5 AND order_id = $6 AND variant_id = $7
+    web_campaign_percent = $3, web_campaign_discount = $4, no_coupon = $5
+WHERE seller_id = $6 AND order_id = $7 AND variant_id = $8
 `
 
 type SetOrderItemWebCampaignParams struct {
@@ -42,18 +42,21 @@ type SetOrderItemWebCampaignParams struct {
 	CampaignRevision pgtype.Int4
 	CampaignPercent  pgtype.Int4
 	CampaignDiscount pgtype.Int8
+	NoCoupon         bool
 	SellerID         uuid.UUID
 	OrderID          uuid.UUID
 	VariantID        uuid.UUID
 }
 
-// Ghi chiến dịch web lên dòng của biến thể variant_id trong đơn order_id vừa chèn trong cùng transaction.
+// Ghi chiến dịch web lên dòng của biến thể variant_id trong đơn order_id vừa chèn trong cùng transaction; no_coupon:
+// chiến dịch cấm mã lúc đặt (Task 681, order.Edit đọc lại).
 func (q *Queries) SetOrderItemWebCampaign(ctx context.Context, arg SetOrderItemWebCampaignParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setOrderItemWebCampaign,
 		arg.CampaignID,
 		arg.CampaignRevision,
 		arg.CampaignPercent,
 		arg.CampaignDiscount,
+		arg.NoCoupon,
 		arg.SellerID,
 		arg.OrderID,
 		arg.VariantID,
