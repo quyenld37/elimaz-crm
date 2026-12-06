@@ -64,15 +64,44 @@ func (p poolEnv) poolCmd(t *testing.T, extra []string, args ...string) *exec.Cmd
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "python3", append([]string{filepath.Join(repoRoot(t), "scripts/ci/pool.py")}, args...)...)
 	cmd.Dir = repoRoot(t)
-	cmd.Env = append(append(slices.DeleteFunc(os.Environ(), func(kv string) bool {
+	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool {
 		for _, k := range []string{"CRM_CI_RUNNER=", "CRM_CI_POOL_", "CRM_TEST_SLOT_", "CRM_CI_DOWN_"} {
 			if strings.HasPrefix(kv, k) {
 				return true
 			}
 		}
 		return false
-	}), p.env...), extra...)
+	}), withPoolSlots(append(slices.Clone(p.env), extra...))...)
 	return cmd
+}
+
+// multiPool: luật chọn bể (thứ tự, giữ chỗ, sổ phút, tạm hỏng) test trên đủ các bể như trước 05/12/2026. Mặc định
+// thật nay chỉ GitHub (chủ shop 05/12): TestPool_DefaultGithubOnly kiểm riêng.
+const multiPool = "blacksmith=4,ubicloud=3"
+
+// withPoolSlots thêm CRM_CI_POOL_SLOTS=multiPool vào env của test; mọi CRM_CI_POOL_SLOTS của chính test (env chung hay
+// riêng lần chạy) ghép sau, nên thắng.
+func withPoolSlots(extra []string) []string {
+	slots, out := multiPool, make([]string, 0, len(extra)+1)
+	for _, kv := range extra {
+		if v, ok := strings.CutPrefix(kv, "CRM_CI_POOL_SLOTS="); ok {
+			slots += "," + v
+			continue
+		}
+		out = append(out, kv)
+	}
+	return append(out, "CRM_CI_POOL_SLOTS="+slots)
+}
+
+// Mặc định không đặt CRM_CI_POOL_SLOTS: chỉ GitHub, blacksmith và ubicloud tắt (chủ shop 05/12/2026).
+func TestPool_DefaultGithubOnly(t *testing.T) {
+	p := newPoolEnv(t)
+	cmd := p.poolCmd(t, nil, append([]string{"run", "--count", "1"}, echoRunner()...)...)
+	cmd.Env = slices.DeleteFunc(cmd.Env, func(kv string) bool { return strings.HasPrefix(kv, "CRM_CI_POOL_SLOTS=") })
+	out, code := outputAndCode(t, cmd)
+	if code != 0 || !strings.Contains(out, "RUNNER=github") || !strings.Contains(out, "bỏ bể blacksmith") {
+		t.Fatalf("mặc định phải chạy trên github, bỏ blacksmith: %d\n%s", code, out)
+	}
 }
 
 func (p poolEnv) run(t *testing.T, extra []string, args ...string) (string, int) {
@@ -377,23 +406,19 @@ func TestPool_MonthlyMinutesBudget(t *testing.T) {
 	if gotRunner(t, out) != "github" || !strings.Contains(out, "bỏ bể ubicloud: hết phút tháng này (1100 ≥ 1100)") {
 		t.Errorf("ubicloud đã 1.100 phút: bỏ qua (báo lý do), chọn github (không phải mac):\n%s", out)
 	}
+	// github không còn sổ phút (repo public từ 27/11/2026, runner chuẩn không giới hạn; chủ shop 05/12): ghi bao nhiêu vẫn chọn github.
 	if _, code := p.run(t, nil, "record", "--runner", "github", "--run", "78", "--minutes", "1600"); code != 0 {
 		t.Fatal("record github")
 	}
-	out, _ = p.run(t, []string{vpsOn}, append([]string{"run", "--count", "2"}, echoRunner()...)...)
-	if gotRunner(t, out) != "vps" {
-		t.Errorf("blacksmith, ubicloud, github hết phút, vps bật: vps:\n%s", out)
-	}
-	// ALL (vps không nhận) mà mọi bể khác hết phút: dự phòng cuối trên mac, nói rõ lý do.
 	out, _ = p.run(t, nil, append([]string{"run", "--all"}, echoRunner()...)...)
-	if gotRunner(t, out) != "mac" || !strings.Contains(out, lastResort) || !strings.Contains(out, "ubicloud: hết phút") {
-		t.Errorf("mọi bể từ xa bị loại: mac dự phòng cuối, có lý do:\n%s", out)
+	if gotRunner(t, out) != "github" || strings.Contains(out, lastResort) {
+		t.Errorf("github không giới hạn phút: vẫn chọn github, không dự phòng cuối:\n%s", out)
 	}
 	if out, code := p.run(t, nil, "record", "--runner", "vps", "--run", "79", "--minutes", "40"); code != 0 {
 		t.Fatalf("record vps: %s", out)
 	}
 	out, _ = p.run(t, nil, "status")
-	for _, want := range []string{"blacksmith", "2700", "ubicloud", "1100/1100", "github", "1600", "vps", "mac", "dự phòng cuối"} {
+	for _, want := range []string{"blacksmith", "2700", "ubicloud", "1100/1100", "github: 0/3 chỗ bận; không tính phút", "vps", "mac", "dự phòng cuối"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("status thiếu %q:\n%s", want, out)
 		}
@@ -559,8 +584,8 @@ func (r remoteEnv) mergeTest(t *testing.T, extra []string, args ...string) (stri
 		}
 		return false
 	})
-	cmd.Env = append(append(append(env, "CRM_CI_POOL_DIR="+r.pool, "CRM_TEST_SLOT_LOCK="+filepath.Join(r.pool, "slot.lock"),
-		"CRM_CI_POOL_POLL=0.1"), r.env...), extra...)
+	cmd.Env = append(append(env, "CRM_CI_POOL_DIR="+r.pool, "CRM_TEST_SLOT_LOCK="+filepath.Join(r.pool, "slot.lock"),
+		"CRM_CI_POOL_POLL=0.1"), withPoolSlots(append(slices.Clone(r.env), extra...))...)
 	return outputAndCode(t, cmd)
 }
 
