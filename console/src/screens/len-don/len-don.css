@@ -308,3 +308,23 @@ fieldset.lock:disabled .card {
     width: 44px;
   }
 }
+
+/* Nút Đổi khách luôn đủ chữ (không cắt "Đối k…"), nằm cuối thẻ khách. */
+.picked > .ui-btn {
+  flex: none;
+}
+
+/* Lên đơn trong popup (Hộp chat): thân popup nền be, thẻ trắng nổi lên; thanh lưu là chân cố định ngang hết popup,
+   không hở hai bên, nội dung cuộn dưới nó. */
+.ui-panel-dialog:has(.ld.cols) .ui-dlg-b {
+  padding: 0;
+  gap: 0;
+  background: var(--surface);
+}
+.ui-panel-dialog:has(.ld.cols) .ld.cols {
+  padding: var(--space-md) var(--space-lg);
+}
+.ui-panel-dialog:has(.ld.cols) .ui-sb {
+  bottom: 0;
+  padding: var(--space-ms) var(--space-lg);
+}

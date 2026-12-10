@@ -10,7 +10,7 @@ import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
 import { LABEL_TEXT } from "../don/labels";
 import { Button, DataTable, IconButton, LoadingState, Notice, type DataColumn } from "../../ui";
-import { MoreBar } from "../ma-giam-gia/MoreBar";
+import { PagerBar, usePager } from "../ma-giam-gia/MoreBar";
 import { METRIC_TITLE, basisText, cellTitle, channelName, type Cell } from "./cells";
 import { count, periodText, vnd } from "./format";
 
@@ -124,7 +124,13 @@ export function DrilldownPanel({
     },
   ];
   const pages = q.data?.pages.filter((p): p is SalesOrdersDrilldown => p !== "busy") ?? [];
-  const items = pages.flatMap((p) => p.items);
+  const pager = usePager({
+    data: { pages },
+    hasNextPage: q.hasNextPage,
+    isFetchingNextPage: q.isFetchingNextPage,
+    fetchNextPage: () => q.fetchNextPage(),
+  });
+  const items = pager.rows;
   const total = pages[0]?.total;
   const title = label === undefined ? cellTitle(cell) : `${label} · ${METRIC_TITLE[cell.metric]}`;
 
@@ -172,17 +178,7 @@ export function DrilldownPanel({
           rowKey={(r) => r.orderId}
         />
       )}
-      {total !== undefined && items.length > 0 && (
-        <MoreBar
-          text={`Đang hiện ${count(items.length)} / ${count(total)} đơn`}
-          pages={{
-            hasNextPage: q.hasNextPage,
-            isFetchingNextPage: q.isFetchingNextPage,
-            fetchNextPage: () => q.fetchNextPage(),
-          }}
-          label="Xem thêm"
-        />
-      )}
+      {total !== undefined && items.length > 0 && <PagerBar text={`${count(total)} đơn`} pager={pager} />}
       <p className="xs muted">
         Chỉ hiện mã đơn và mã khách, không tên, SĐT, địa chỉ khách. Bấm mã đơn mở màn chi tiết đơn.
       </p>

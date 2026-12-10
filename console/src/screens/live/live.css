@@ -94,6 +94,10 @@
   gap: var(--space-sm);
   min-width: 0;
 }
+.live-page .sess-bar > .ui-btn,
+.live-page .sess-bar button {
+  min-height: var(--field);
+}
 .live-page .sess-bar > :first-child {
   flex: 1 1 auto;
   min-width: 0;

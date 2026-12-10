@@ -15,7 +15,7 @@ import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { Button, DataTable, Notice, StatusChip } from "../../ui";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
-import { MoreBar } from "../ma-giam-gia/MoreBar";
+import { PagerBar, usePager } from "../ma-giam-gia/MoreBar";
 import { Pick } from "../web-campaigns/CampaignList";
 import { ErrorBox, Who } from "./BirthdayParts";
 import { birthdayKey, headers, saveTextFile } from "./birthdayData";
@@ -58,7 +58,8 @@ export function CustomersTab(o: { enabled: boolean; canManage: boolean; onToast:
     unwrap(exportBirthdayCustomers({ body, headers: headers(key) })),
   );
   const first = list.data?.pages[0];
-  const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const pager = usePager(list);
+  const rows = pager.rows;
   const [now] = useState(() => Date.now());
 
   const onExport = () => {
@@ -120,7 +121,7 @@ export function CustomersTab(o: { enabled: boolean; canManage: boolean; onToast:
             },
           ]}
         />
-        <MoreBar text={`Đang hiện ${String(rows.length)} / ${String(first.total)} khách`} pages={list} />
+        <PagerBar text={`${String(first.total)} khách`} pager={pager} />
       </>
     );
   }

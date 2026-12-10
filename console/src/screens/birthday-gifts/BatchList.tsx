@@ -7,7 +7,7 @@ import { useState } from "react";
 import { listCouponBatches, type CouponBatchPage } from "../../api";
 import { unwrap } from "../../app/errors";
 import { Button, DataTable, Drawer } from "../../ui";
-import { MoreBar } from "../ma-giam-gia/MoreBar";
+import { PagerBar, usePager } from "../ma-giam-gia/MoreBar";
 import { Pick } from "../web-campaigns/CampaignList";
 import { BatchDetail } from "./BatchDetail";
 import { ErrorBox } from "./BirthdayParts";
@@ -32,7 +32,8 @@ export function BatchList(o: { open: string; onOpen: (id: string) => void; onClo
         listCouponBatches({ query: { purpose, limit: PAGE, ...(pageParam === "" ? {} : { cursor: pageParam }) } }),
       ),
   });
-  const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const pager = usePager(list);
+  const rows = pager.rows;
 
   function body() {
     if (list.isError) return <ErrorBox error={list.error} />;
@@ -86,7 +87,7 @@ export function BatchList(o: { open: string; onOpen: (id: string) => void; onClo
             },
           ]}
         />
-        <MoreBar text={`${String(rows.length)} đợt`} pages={list} />
+        <PagerBar text={`${String(rows.length)} đợt`} pager={pager} />
       </>
     );
   }

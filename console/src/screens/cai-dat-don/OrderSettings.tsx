@@ -67,19 +67,21 @@ function SettingsForm({ s, onSaved }: { s: Settings; onSaved: () => void }) {
                 <h3>{r.title}</h3>
                 <p className="small muted">{r.desc}</p>
               </div>
-              <div className="field">
-                <span>{UNIT_TITLE[r.unit]}</span>
-                <input
-                  className={err === undefined ? "input num" : "input num is-err"}
-                  inputMode="decimal"
-                  placeholder={`Ví dụ ${r.example}`}
-                  aria-label={`${r.title} (${UNIT_LABEL[r.unit]})`}
-                  {...(err === undefined ? {} : { "aria-invalid": true })}
-                  value={inputs[r.field]}
-                  onChange={(e) => {
-                    setInputs((x) => ({ ...x, [r.field]: e.target.value }));
-                  }}
-                />
+              <div className="field set-ctl">
+                <div className="set-in">
+                  <input
+                    className={err === undefined ? "input num" : "input num is-err"}
+                    inputMode="decimal"
+                    placeholder={`Ví dụ ${r.example}`}
+                    aria-label={`${r.title} (${UNIT_LABEL[r.unit]})`}
+                    {...(err === undefined ? {} : { "aria-invalid": true })}
+                    value={inputs[r.field]}
+                    onChange={(e) => {
+                      setInputs((x) => ({ ...x, [r.field]: e.target.value }));
+                    }}
+                  />
+                  <span className="set-unit">{UNIT_TITLE[r.unit]}</span>
+                </div>
                 {err === undefined ? <span className="hint">{r.hint}</span> : <span className="field-err">{err}</span>}
               </div>
             </div>

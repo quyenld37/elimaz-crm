@@ -4,6 +4,7 @@
 // cùng bộ lọc, nên quay lại từ trang sửa mẫu giữ nguyên. Khóa truy vấn bắt đầu bằng chủ đề catalog.product: báo hiệu
 // realtime tải lại danh sách đang mở.
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { PagerBar, usePager } from "../ma-giam-gia/MoreBar";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import {
@@ -195,7 +196,8 @@ export function ProductList() {
     initialPageParam: "",
     getNextPageParam: (last) => last.nextCursor,
   });
-  const items = useMemo(() => list.data?.pages.flatMap((p) => p.items), [list.data]);
+  const pager = usePager(list);
+  const items = useMemo(() => (list.data === undefined ? undefined : pager.rows), [list.data, pager.rows]);
   const deleted = useQuery({
     queryKey: queryKey(TOPICS.product, "deleted"),
     queryFn: () => unwrap(listDeletedProducts()),
@@ -441,18 +443,6 @@ export function ProductList() {
                   filtered={filtered}
                   filteredText={summary !== "" ? `Đang lọc: ${summary}.` : undefined}
                   onClearFilters={clearFilters}
-                  more={
-                    items === undefined
-                      ? undefined
-                      : {
-                          shown: items.length,
-                          hasMore: list.hasNextPage,
-                          noun: "mẫu",
-                          step: PAGE_SIZE,
-                          onMore: () => void list.fetchNextPage(),
-                          loading: list.isFetchingNextPage,
-                        }
-                  }
                 />
               )}
               {view === "grid" && list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
@@ -468,14 +458,10 @@ export function ProductList() {
                 />
               )}
               {view === "grid" && items !== undefined && items.length > 0 && (
-                <ProductGrid
-                  items={items}
-                  showAvailable={showAvailable}
-                  hasMore={list.hasNextPage}
-                  loadingMore={list.isFetchingNextPage}
-                  onMore={() => void list.fetchNextPage()}
-                  rowActions={rowActions}
-                />
+                <ProductGrid items={items} showAvailable={showAvailable} rowActions={rowActions} />
+              )}
+              {items !== undefined && items.length > 0 && (
+                <PagerBar text={`${String(items.length)} mẫu`} pager={pager} />
               )}
             </>
           )}
@@ -635,14 +621,11 @@ function Thumb({ p }: { p: ProductListItem }) {
 interface ProductGridProps {
   items: readonly ProductListItem[];
   showAvailable: boolean;
-  hasMore: boolean;
-  loadingMore: boolean;
-  onMore: () => void;
   rowActions: (p: ProductListItem) => ActionMenuItem[];
 }
 
 /** Lưới ảnh (HV17): ảnh to như trang web để soát ảnh; bấm vào ô mở trang sửa mẫu. */
-function ProductGrid({ items, showAvailable, hasMore, loadingMore, onMore, rowActions }: ProductGridProps) {
+function ProductGrid({ items, showAvailable, rowActions }: ProductGridProps) {
   return (
     <>
       <ul className="pl-grid" aria-label="Sản phẩm dạng lưới ảnh">
@@ -675,16 +658,6 @@ function ProductGrid({ items, showAvailable, hasMore, loadingMore, onMore, rowAc
           );
         })}
       </ul>
-      <div className="pl-more">
-        <span>
-          {hasMore ? `Đang xem ${String(items.length)} mẫu, còn nữa` : `Đã xem hết ${String(items.length)} mẫu`}
-        </span>
-        {hasMore && (
-          <Button size="sm" loading={loadingMore} loadingLabel="Đang tải thêm…" onClick={onMore}>
-            {`Tải thêm ${String(PAGE_SIZE)}`}
-          </Button>
-        )}
-      </div>
     </>
   );
 }

@@ -27,9 +27,10 @@ const COLUMNS: readonly DataColumn<Role>[] = [
     key: "kind",
     header: "Loại",
     phone: "meta",
+    kind: "date",
     // Điện thoại: số quyền và người giữ gộp vào dòng phụ (hai cột số ẩn), không thành hai dòng "nhãn · số".
     cell: (r) => (
-      <span>
+      <span className="wrap-any">
         {roleKind(r)}
         <span className="ro-ph">{` · ${String(r.permissions.length)} quyền · ${String(r.holderCount)} người giữ`}</span>
       </span>

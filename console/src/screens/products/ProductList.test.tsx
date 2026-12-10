@@ -150,11 +150,11 @@ describe("ProductList", () => {
     expect(r.getByText("390.000 ₫")).toBeTruthy();
     expect(r.queryByText("Đang bán")).toBeNull();
     expect(r.getByRole("link").getAttribute("href")).toBe(`/san-pham/${product(1).id}`);
-    expect(screen.getByText("Đã xem hết 1 mẫu")).toBeTruthy();
+    expect(screen.getByText("1 mẫu")).toBeTruthy();
     expect(calls[0]).toEqual({ limit: 50 });
   });
 
-  it("200 mẫu: trang đầu 50 dòng; Tải thêm 50 gửi con trỏ", async () => {
+  it("200 mẫu: trang 1 có 50 dòng; Sau gửi con trỏ, sang trang 2 (50 dòng khác)", async () => {
     const all = Array.from({ length: 200 }, (_, i) => product(i + 1));
     pages = (q) => {
       const start = q.cursor === undefined ? 0 : Number(q.cursor);
@@ -164,9 +164,10 @@ describe("ProductList", () => {
     renderList(mockApi());
     await screen.findByText("DAM0001");
     expect(screen.getAllByRole("row").length - 1).toBe(50); // trừ dòng tiêu đề
-    expect(screen.getByText("Đang xem 50 mẫu, còn nữa")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Tải thêm 50" }));
-    await screen.findByText("Đang xem 100 mẫu, còn nữa");
+    expect(screen.getByText("Trang 1")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
+    await screen.findByText("Trang 2");
+    expect(screen.getAllByRole("row").length - 1).toBe(50);
     expect(calls[1]).toEqual({ limit: 50, cursor: "50" });
   });
 

@@ -66,9 +66,6 @@ export function SettingsToc({
   }, [pathname]);
   return (
     <nav className="settings-toc" aria-label="Mục lục cài đặt" ref={box}>
-      <Link to="/cai-dat" aria-current={pathname === "/cai-dat" ? "page" : undefined}>
-        Tất cả cài đặt
-      </Link>
       {sections.map((sec) => (
         <div className="settings-toc-g" role="group" aria-label={sec.group} key={sec.group}>
           <p aria-hidden="true">{sec.group}</p>

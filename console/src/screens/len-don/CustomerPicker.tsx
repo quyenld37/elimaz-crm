@@ -177,7 +177,7 @@ function Picked({ value, onClear }: { value: CustomerChoice; onClear: () => void
           <b>Khách mới</b>
           <p className="small muted">Tên và SĐT lấy từ người nhận ở phần Giao tới; hồ sơ tạo khi lưu đơn.</p>
         </div>
-        <Button variant="text" onClick={onClear}>
+        <Button size="sm" onClick={onClear}>
           Đổi khách
         </Button>
       </div>
@@ -210,7 +210,7 @@ function Picked({ value, onClear }: { value: CustomerChoice; onClear: () => void
           </p>
         )}
       </div>
-      <Button variant="text" onClick={onClear}>
+      <Button size="sm" onClick={onClear}>
         Đổi khách
       </Button>
     </div>

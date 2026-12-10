@@ -92,20 +92,26 @@ describe("Nhật ký thao tác", () => {
     expect(screen.queryByRole("button", { name: "Xem thêm" })).toBeNull();
   });
 
-  it("120 dòng → 3 trang theo con trỏ, không trùng, không sót; còn trang thì ghi 'còn nữa'", async () => {
+  it("120 dòng → 3 trang (Trước / Sau theo con trỏ), không trùng, không sót; Trước không gọi lại máy chủ", async () => {
     fake.rows = many(120);
     renderAt();
-    await screen.findByText("50 dòng · còn nữa");
+    await screen.findByText("Trang 1");
     expect(bodyRows()).toHaveLength(50);
-    fireEvent.click(screen.getByRole("button", { name: "Xem thêm" }));
-    await screen.findByText("100 dòng · còn nữa");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Trước" }).disabled).toBe(true);
+    const seen = new Set(bodyRows().map((r) => r.textContent));
+    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
+    await screen.findByText("Trang 2");
     expect(lastCall().get("cursor")).toBe("50");
-    fireEvent.click(screen.getByRole("button", { name: "Xem thêm" }));
-    await screen.findByText("120 dòng");
-    expect(screen.queryByRole("button", { name: "Xem thêm" })).toBeNull();
-    const times = bodyRows().map((r) => r.textContent);
-    expect(times).toHaveLength(120);
-    expect(new Set(times).size).toBe(120);
+    expect(bodyRows()).toHaveLength(50);
+    bodyRows().forEach((r) => seen.add(r.textContent));
+    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
+    await screen.findByText("Trang 3");
+    expect(bodyRows()).toHaveLength(20);
+    bodyRows().forEach((r) => seen.add(r.textContent));
+    expect(seen.size).toBe(120);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Sau" }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Trước" }));
+    await screen.findByText("Trang 2");
     expect(fake.listCalls.map((q) => q.get("cursor"))).toEqual([null, "50", "100"]);
   });
 

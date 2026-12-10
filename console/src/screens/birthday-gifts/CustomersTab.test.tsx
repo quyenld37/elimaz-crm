@@ -77,13 +77,14 @@ describe("Tất cả khách", () => {
     );
   });
 
-  it("còn trang sau: hiện số đang hiện / tổng và Tải thêm", async () => {
+  it("còn trang sau: hiện tổng khách, Trước / Sau chuyển trang", async () => {
     fake.customers = Array.from({ length: 60 }, (_, i) => customer(i, "waiting"));
     await open();
-    expect(screen.getByText("Đang hiện 50 / 60 khách")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Tải thêm" }));
-    expect(await screen.findByText("Đang hiện 60 / 60 khách")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Tải thêm" })).toBeNull();
+    expect(screen.getByText("60 khách")).toBeTruthy();
+    expect(screen.getByText("Trang 1")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
+    expect(await screen.findByText("Trang 2")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Sau" }).disabled).toBe(true);
   });
 
   it("không khách khớp: câu trống", async () => {

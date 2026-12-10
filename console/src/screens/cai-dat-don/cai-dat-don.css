@@ -6,11 +6,11 @@
 }
 .set {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 200px;
+  grid-template-columns: minmax(0, 1fr) 260px;
   gap: var(--space-sm) var(--space-lg);
   padding: var(--space-md) 0;
   border-bottom: 1px solid var(--rule);
-  align-items: start;
+  align-items: center;
 }
 .set:first-child {
   padding-top: 0;
@@ -62,4 +62,23 @@ ul.sources .oitem .grow {
   min-width: 0;
   flex: 1 1 140px;
   overflow-wrap: anywhere;
+}
+/* Ô nhập một cột phải: ô số cố định bề ngang, đơn vị ngay cạnh, gợi ý giới hạn dưới; mọi dòng thẳng hàng. */
+.set-ctl {
+  display: grid;
+  gap: var(--space-xs);
+  justify-items: start;
+}
+.set-in {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.set-in .input {
+  width: 120px;
+  text-align: right;
+}
+.set-unit {
+  color: var(--label);
+  font-size: 14px;
 }

@@ -7,6 +7,9 @@
   --accent: #3b5bdb;
   --accent-deep: #2f49b3;
   --accent-soft: #edf1ff;
+  /* Hộp chat kiểu Zalo/Messenger: nền khung tin xanh xám nhạt, tin khách trắng, tin mình xanh nhạt. */
+  --chat-bg: #e9eef5;
+  --bubble-out: #d6e3ff;
   --surface: #f7f6f4;
   --rule: #e4dfda;
   --ink: #2b2624;
@@ -1243,6 +1246,11 @@ button.nav-a[data-active="true"] {
   gap: 2px;
   position: sticky;
   top: 72px;
+  /* Mục lục dài hơn màn hình thì cuộn riêng trong khung, không đẩy cả trang. */
+  max-height: calc(100dvh - 88px);
+  overflow-y: auto;
+  align-content: start;
+  scrollbar-width: thin;
 }
 .settings-toc a {
   display: flex;
@@ -1444,7 +1452,9 @@ button.nav-a[data-active="true"] {
   .settings-toc {
     position: static;
     grid-auto-flow: column;
+    max-height: none;
     overflow-x: auto;
+    overflow-y: visible;
   }
   .settings-toc a {
     white-space: nowrap;

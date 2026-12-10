@@ -52,33 +52,35 @@ describe("DrilldownPanel", () => {
     expect(q.get("metric")).toBe("placed");
   });
 
-  it("412 đơn: hiện 200 đầu, 'Đang hiện 200 / 412 đơn', Xem thêm gửi con trỏ rồi hiện 400", async () => {
+  it("412 đơn: trang 1 có 200 dòng, '412 đơn', Sau gửi con trỏ rồi hiện trang 2", async () => {
     const all = Array.from({ length: 412 }, (_, i) => orderRow(i + 1, { code: `DH${String(100000 + i)}` }));
     const f = fakeReports({ drill: { placed: all } });
     mount(f, { metric: "placed" });
     expect(await screen.findByRole("heading", { name: "Đơn lên · 412 đơn" })).toBeTruthy();
     await waitFor(() => {
-      expect(screen.getByText("Đang hiện 200 / 412 đơn")).toBeTruthy();
+      expect(screen.getByText("Trang 1")).toBeTruthy();
     });
+    expect(screen.getByText("412 đơn")).toBeTruthy();
     expect(new URLSearchParams(f.gets[0]?.split("?")[1]).get("limit")).toBe("200");
-    fireEvent.click(screen.getByRole("button", { name: "Xem thêm" }));
+    expect(screen.getAllByRole("row").length).toBe(201); // đầu bảng + 200 dòng
+    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
     await waitFor(() => {
-      expect(screen.getByText("Đang hiện 400 / 412 đơn")).toBeTruthy();
+      expect(screen.getByText("Trang 2")).toBeTruthy();
     });
     expect(f.gets.length).toBe(2);
     expect(new URLSearchParams(f.gets[1]?.split("?")[1]).get("cursor")).toBe("200");
-    expect(screen.getAllByRole("row").length).toBe(401); // đầu bảng + 400 dòng
+    expect(screen.getAllByRole("row").length).toBe(201);
   });
 
-  it("trang sau bận: giữ 200 dòng đã có và nói rõ vì sao không tải thêm", async () => {
+  it("trang sau bận: ở lại trang 1 (200 dòng) và nói rõ vì sao không sang trang sau", async () => {
     const all = Array.from({ length: 412 }, (_, i) => orderRow(i + 1, { code: `DH${String(100000 + i)}` }));
     const f = fakeReports({ drill: { placed: all } });
     f.drillBusyCursor = "200";
     mount(f, { metric: "placed" });
-    await screen.findByText("Đang hiện 200 / 412 đơn");
-    fireEvent.click(screen.getByRole("button", { name: "Xem thêm" }));
+    await screen.findByText("Trang 1");
+    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
     expect(await screen.findByText(TEXT_DRILL_BUSY)).toBeTruthy();
-    expect(screen.getByText("Đang hiện 200 / 412 đơn")).toBeTruthy();
+    expect(screen.getAllByRole("row").length).toBe(201);
   });
 
   it("tên nhân viên 120 ký tự cắt bằng dấu ba chấm (class nm), đủ tên ở title", async () => {

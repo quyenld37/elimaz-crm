@@ -22,7 +22,7 @@ import {
   toast,
   type DataColumn,
 } from "../../ui";
-import { MoreBar } from "../ma-giam-gia/MoreBar";
+import { PagerBar, usePager } from "../ma-giam-gia/MoreBar";
 import { copyText } from "../errors/errorsRules";
 import {
   ACTION_OPTIONS,
@@ -109,7 +109,9 @@ const columnsFor = (onOpen: (r: AuditLog) => void): readonly DataColumn<AuditLog
     header: "Trường đổi",
     kind: "date",
     cell: (r) => (
-      <span className={r.changedFields.length === 0 ? "small muted wrap-any" : "small wrap-any"}>{fieldsText(r.changedFields)}</span>
+      <span className={r.changedFields.length === 0 ? "small muted wrap-any" : "small wrap-any"}>
+        {fieldsText(r.changedFields)}
+      </span>
     ),
   },
 ];
@@ -142,7 +144,8 @@ export function AuditLogScreen() {
     queryFn: ({ pageParam }) =>
       unwrap(listAuditLogs({ query: { ...query, ...(pageParam === "" ? {} : { cursor: pageParam }) } })),
   });
-  const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const pager = usePager(list);
+  const rows = pager.rows;
   const filtered = action !== "" || actorId !== "" || entityType !== "" || fromDay !== "" || toDay !== "";
   const clearFilters = () => {
     setAction("");
@@ -208,11 +211,7 @@ export function AuditLogScreen() {
           rowKey={(r) => r.id}
           rowClass={(r) => (r.id === openId ? "is-open" : undefined)}
         />
-        <MoreBar
-          text={`${String(rows.length)} dòng${list.hasNextPage ? " · còn nữa" : ""}`}
-          label="Xem thêm"
-          pages={list}
-        />
+        <PagerBar text={`${String(rows.length)} dòng`} pager={pager} />
       </Stack>
     );
   }

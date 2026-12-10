@@ -9,7 +9,7 @@ import { listCoupons, type CouponPage } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useBatch } from "../ma-giam-gia/couponData";
 import { discountText } from "../ma-giam-gia/couponRules";
-import { MoreBar } from "../ma-giam-gia/MoreBar";
+import { PagerBar, usePager } from "../ma-giam-gia/MoreBar";
 import { DataTable, StatusChip } from "../../ui";
 import { formatMoney } from "../products/productRules";
 import { ErrorBox } from "./BirthdayParts";
@@ -27,7 +27,8 @@ export function BatchDetail({ id }: { id: string }) {
     queryFn: ({ pageParam }) =>
       unwrap(listCoupons({ query: { batchId: id, limit: PAGE, ...(pageParam === "" ? {} : { cursor: pageParam }) } })),
   });
-  const rows = codes.data?.pages.flatMap((p) => p.items) ?? [];
+  const pager = usePager(codes);
+  const rows = pager.rows;
   const [now] = useState(() => Date.now());
   const b = batch.data;
 
@@ -83,7 +84,7 @@ export function BatchDetail({ id }: { id: string }) {
               { key: "to", header: "Hạn dùng", cell: (c) => lastDay(c.validTo) },
             ]}
           />
-          <MoreBar text={`${String(rows.length)} mã`} pages={codes} />
+          <PagerBar text={`${String(rows.length)} mã`} pager={pager} />
         </>
       )}
     </div>
