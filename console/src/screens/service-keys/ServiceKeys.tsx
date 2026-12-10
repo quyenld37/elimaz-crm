@@ -54,7 +54,7 @@ const COLUMNS = (onRevoke: (k: ServiceKey) => void): readonly DataColumn<Service
       </div>
     ),
   },
-  { key: "prefix", header: "Tiền tố", kind: "date", cell: (k) => <span className="code">{prefixText(k)}</span> },
+  { key: "prefix", header: "Tiền tố", kind: "date", cell: (k) => <span className="code wrap-any">{prefixText(k)}</span> },
   {
     key: "perms",
     header: "Quyền",
@@ -73,7 +73,7 @@ const COLUMNS = (onRevoke: (k: ServiceKey) => void): readonly DataColumn<Service
     header: "IP được gọi",
     kind: "date",
     cell: (k) => (
-      <span className="small num">{k.allowedCidrs.length === 0 ? "Mọi địa chỉ" : k.allowedCidrs.join(", ")}</span>
+      <span className="small num wrap-any">{k.allowedCidrs.length === 0 ? "Mọi địa chỉ" : k.allowedCidrs.join(", ")}</span>
     ),
   },
   {

@@ -4,7 +4,12 @@
   display: grid;
   gap: 2px;
   min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
+}
+/* Ô con (tên, mã) không rộng hơn khung dù chữ không dấu cách: nowrap + justify-items:start làm ô rộng bằng cả dòng chữ. */
+.au-who > * {
+  max-width: 100%;
 }
 .au-detail {
   display: grid;

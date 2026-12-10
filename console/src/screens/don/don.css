@@ -693,8 +693,7 @@ tbody tr:has(.o-code) {
     min-width: 60%;
   }
   .o-list .ui-dt-cards .o-name > .ui-chip {
-    flex: 0 1 auto;
-    min-width: 0;
+    flex: none;
     white-space: nowrap;
   }
   .o-list .ui-dt-cards .o-sub-ph {

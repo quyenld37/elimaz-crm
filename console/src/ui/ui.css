@@ -1997,6 +1997,11 @@
   .ui-dt-cards .ui-dt-text {
     max-width: none;
   }
+  /* Ô ngày/số (một dòng) mà nội dung có thể dài không dấu cách (mã, danh sách): đánh dấu `wrap-any` thì thẻ bẻ chữ thay vì tràn. */
+  .ui-dt-cards .ui-dt-fixed:has(> .wrap-any) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .ui-dt-cards :is(tbody, tfoot) tr {
     grid-template-columns: minmax(0, 1fr) fit-content(50%) auto;
   }

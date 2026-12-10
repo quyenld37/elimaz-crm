@@ -81,7 +81,7 @@ const columnsFor = (onOpen: (r: AuditLog) => void): readonly DataColumn<AuditLog
     phone: "title",
     // Mã thao tác ngắn: một dòng, vừa nội dung (cột "date" = không xuống dòng, không cắt).
     kind: "date",
-    cell: (r) => <b>{actionText(r.action)}</b>,
+    cell: (r) => <b className="wrap-any">{actionText(r.action)}</b>,
   },
   {
     key: "entity",
@@ -109,7 +109,7 @@ const columnsFor = (onOpen: (r: AuditLog) => void): readonly DataColumn<AuditLog
     header: "Trường đổi",
     kind: "date",
     cell: (r) => (
-      <span className={r.changedFields.length === 0 ? "small muted" : "small"}>{fieldsText(r.changedFields)}</span>
+      <span className={r.changedFields.length === 0 ? "small muted wrap-any" : "small wrap-any"}>{fieldsText(r.changedFields)}</span>
     ),
   },
 ];
