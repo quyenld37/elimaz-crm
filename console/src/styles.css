@@ -1030,9 +1030,10 @@ dialog.drawer {
   color: var(--ink);
 }
 .toggle[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--surface-strong);
   border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 600;
 }
 
 /* Lớp chung của biểu mẫu hai cột (Task 324, chép từ m1.css): nhãn nhỏ, lưới ô nhập, hai cột, phần chỉ hiện từ 1000 px. */

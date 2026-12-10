@@ -29,7 +29,7 @@ import { addressSuggestion, type AddressSuggestion } from "./addressRules";
 import { OpenDrafts } from "./OpenDrafts";
 import { canCreateOrder, canOnPage, cardKey, hasPermission } from "./sidePanelData";
 import { TagSuggestion } from "./TagSuggestion";
-import { Button } from "../../../ui";
+import { Button, Dialog } from "../../../ui";
 
 /** Nhịp tim "đang lên đơn" (máy chủ giữ 30 giây). */
 export const HEARTBEAT_MS = 20_000;
@@ -220,21 +220,8 @@ export function OrderPanel({ conversationId, pageId, customer, drafts, grants }:
           }}
         />
       )}
-      <section className={mode === null && canCreate ? "sec sec-order is-cta" : "sec sec-order"} aria-label="Lên đơn">
-        {mode !== null && (
-          <div className="sec-h">
-            <h3>{draftCode === undefined ? "Lên đơn" : `Hoàn tất đơn ${draftCode}`}</h3>
-            <Button
-              variant="text"
-              onClick={() => {
-                setMode(null);
-              }}
-            >
-              Đóng
-            </Button>
-          </div>
-        )}
-        {mode === null && !canCreate && (
+      <section className={canCreate ? "sec sec-order is-cta" : "sec sec-order"} aria-label="Lên đơn">
+        {!canCreate && (
           <>
             <div className="box box-info small">
               <b>Bạn chưa lên đơn được ở đây.</b> Đơn phải giữ hàng ở một kho, nên cần quyền &quot;Tạo đơn&quot; ở kho
@@ -249,7 +236,7 @@ export function OrderPanel({ conversationId, pageId, customer, drafts, grants }:
             <p className="xs muted">Vẫn trả lời, gắn nhãn, ghi chú, nhắc việc được.</p>
           </>
         )}
-        {mode === null && canCreate && (
+        {canCreate && (
           <Button
             variant="primary"
             onClick={() => {
@@ -260,11 +247,20 @@ export function OrderPanel({ conversationId, pageId, customer, drafts, grants }:
             Lên đơn cho khách này
           </Button>
         )}
+      </section>
+      {/* Popup như trên web: form đủ rộng hai cột, không nhét vào cột phải hẹp. Đóng bằng nút ×, Esc hoặc bấm nền. */}
+      <Dialog
+        open={mode !== null}
+        onClose={() => {
+          setMode(null);
+        }}
+        title={draftCode === undefined ? "Lên đơn" : `Hoàn tất đơn ${draftCode}`}
+      >
         {mode?.kind === "new" && (
           <NewOrder conversationId={conversationId} customer={customer} onCreated={done} address={address} />
         )}
         {mode?.kind === "draft" && <CompleteDraft id={mode.id} onConfirmed={done} address={address} />}
-      </section>
+      </Dialog>
     </>
   );
 }

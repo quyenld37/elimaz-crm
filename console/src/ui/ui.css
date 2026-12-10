@@ -1178,8 +1178,10 @@
   border-right: 0;
 }
 .ui-seg-on {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--surface-strong);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--ink);
 }
 /* Nhóm phụ (tone="soft"): đoạn đang chọn nền surface-strong chữ ink, để chỉ nhóm chính mang nền đen. */
 .ui-seg-soft .ui-seg-on {
@@ -1613,9 +1615,10 @@
   color: var(--label);
 }
 .ui-pg-on {
-  background: var(--ink);
+  background: var(--surface-strong);
   border-color: var(--ink);
-  color: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
 }
 .ui-pg:focus-visible {
   outline: 2px solid var(--ink);

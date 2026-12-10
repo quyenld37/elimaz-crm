@@ -28,9 +28,10 @@
   white-space: nowrap;
 }
 .lbl[aria-pressed="true"] {
-  background: var(--ink);
+  background: var(--surface-strong);
   border-color: var(--ink);
-  color: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
 }
 .lbl.is-attn {
   border-color: var(--buy);
@@ -474,9 +475,10 @@ dialog.dlg.dlg-form {
   cursor: pointer;
 }
 .o-qchip[aria-pressed="true"] {
+  background: var(--surface-strong);
   border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
 }
 .o-qchip[aria-pressed="true"] .ui-count:not(.ui-count-red) {
   background: var(--paper);

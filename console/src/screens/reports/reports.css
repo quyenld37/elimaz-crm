@@ -171,7 +171,8 @@
 
 /* Khối "Việc cần làm ngay" (HV12): số hiện tại, không theo kỳ (viền đậm để khác ô theo kỳ). */
 .rp .todo {
-  border: 1px solid var(--ink);
+  border: 1px solid var(--rule);
+  background: var(--surface);
   border-radius: var(--r-box);
   padding: var(--space-md);
   min-width: 0;

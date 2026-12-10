@@ -93,9 +93,10 @@
   color: var(--label);
 }
 .chip-on {
-  background: var(--ink);
+  background: var(--surface-strong);
   border-color: var(--ink);
-  color: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
 }
 .top-chip[aria-pressed="false"]:hover {
   border-color: var(--edge);
@@ -344,9 +345,10 @@
   border-radius: 999px;
 }
 .q-chips .ui-btn[aria-pressed="true"] {
-  background: var(--ink);
+  background: var(--surface-strong);
   border-color: var(--ink);
-  color: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
 }
 .f-panel {
   display: grid;
@@ -386,8 +388,8 @@
   padding: 0 6px;
   border-radius: 999px;
   /* Bản B (hop-chat-b): số chưa đọc nền nâu (--ink) chữ trắng; chưa đọc không phải việc gấp nên không đỏ. */
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--surface-strong);
+  color: var(--ink);
   font: 700 11px/1 var(--font-body);
   font-variant-numeric: tabular-nums;
   flex: none;

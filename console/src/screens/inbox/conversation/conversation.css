@@ -211,17 +211,19 @@
   min-width: 0;
 }
 .msg.in .bub {
-  /* Bản B (hop-chat-b): tin khách nền be, tin mình gửi nền nâu (--ink) chữ trắng. */
+  /* Tin khách nền be viền mảnh; tin mình gửi nền be đậm hơn chữ ink (không đen đặc). */
   background: var(--surface);
+  border: 1px solid var(--rule);
   border-bottom-left-radius: 4px;
 }
 .msg.out .bub {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--surface-strong);
+  color: var(--ink);
   border-bottom-right-radius: 4px;
 }
 .msg.auto .bub {
-  background: var(--surface-strong);
+  background: var(--paper);
+  border: 1px dashed var(--rule);
   color: var(--label);
   font-style: italic;
 }

@@ -342,3 +342,8 @@
 .side .ltbl .ui-dt-cards td[data-ph="row"]:not([data-label]) {
   align-self: start;
 }
+
+/* Popup Lên đơn (OrderForm hai cột): rộng hơn hộp thường 440px. */
+.ui-panel-dialog:has(.ld.cols) {
+  max-width: 1040px;
+}

@@ -41,7 +41,7 @@ export const REFRESH_MS = 60_000;
 export const TEXT_BACKGROUND = "Báo cáo nặng, đang chạy nền. Sẽ báo khi xong.";
 
 const SUB =
-  "Việc cần làm ngay, cùng số đơn và doanh số của shop theo kỳ. Bấm một ô số để xem danh sách đơn tạo nên số đó.";
+  "Việc cần làm ngay và doanh số của shop theo kỳ.";
 
 const PLACED: Cell = { metric: "placed" };
 const ACTIVE: Cell = { metric: "placed_active" };
@@ -224,11 +224,10 @@ function Overview({ d, period, at, canTop, canStock }: BodyProps) {
     <>
       <div className="meta">
         <span>
-          Đơn lên, doanh số, hủy theo <b>ngày lên đơn</b>; thành công, hoàn theo <b>ngày hoàn tất</b>; hàng khách trả
-          theo <b>ngày nhận trả</b> · {periodText(period.from, period.to)}, giờ Việt Nam
+          Tính theo <b>ngày lên đơn</b> (thành công, hoàn: ngày hoàn tất) · {periodText(period.from, period.to)}
         </span>
         <span>
-          Cập nhật lúc <b>{clockTime(at)}</b> · tự tải lại mỗi 60 giây
+          Cập nhật lúc <b>{clockTime(at)}</b>
         </span>
       </div>
 
@@ -278,7 +277,7 @@ function Overview({ d, period, at, canTop, canStock }: BodyProps) {
         )}
       </StatTiles>
       <p className="xs muted">
-        Đơn hủy, thành công, hoàn và hàng khách trả xem ở <Link to={ordersReportHref(period)}>Báo cáo đơn</Link>.
+        Chi tiết hủy, hoàn: <Link to={ordersReportHref(period)}>Báo cáo đơn</Link>.
       </p>
 
       {d.placed.orders === 0 && (
