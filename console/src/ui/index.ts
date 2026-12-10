@@ -77,6 +77,7 @@ export type { DateFieldProps, DateRangeProps, DateRangeValue, DateTimeFieldProps
 export { DateInput, DateTimeInput, dmyToIso, isoToDmy, validTime } from "./DateInput";
 export type { DateInputProps, DateTimeInputProps } from "./DateInput";
 export { DataTable } from "./DataTable";
+export { usePaging } from "./DataTable";
 export type { DataColumn, DataTableMore, DataTableProps, DataTableSort, RowDrag } from "./DataTable";
 export { Pager, pageWindow } from "./Pager";
 export type { PagerProps } from "./Pager";

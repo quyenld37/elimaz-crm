@@ -2198,3 +2198,36 @@
   align-items: center;
   gap: var(--space-sm);
 }
+
+/* Chân bảng phân trang: số dòng đang xem bên trái, số trang và chọn số dòng/trang bên phải. */
+.ui-dt-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+  padding: 8px 12px;
+  border-top: 1px solid var(--rule);
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--label);
+}
+.ui-dt-foot .ui-pager {
+  margin: 0;
+}
+/* Từ 760px: bảng có chân trang cao tối đa bằng phần còn lại của cửa sổ (JS đặt --dt-max); thân bảng cuộn, đầu và chân đứng yên. */
+@media (min-width: 760px) {
+  .ui-dt-wrap:has(> .ui-dt-foot) {
+    display: flex;
+    flex-direction: column;
+    max-height: var(--dt-max, none);
+  }
+  .ui-dt-wrap:has(> .ui-dt-foot) > .ui-dt-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
+  .ui-dt-wrap > .ui-dt-foot {
+    flex: none;
+  }
+}

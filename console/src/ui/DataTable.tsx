@@ -20,6 +20,7 @@ import {
 import { ActionMenu, type ActionMenuItem } from "./ActionMenu";
 import { Button } from "./Button";
 import { Checkbox } from "./Choice";
+import { Pager } from "./Pager";
 import { EmptyState, ErrorState, type EmptyAction } from "./PageState";
 import { groupDigits } from "./fieldFormat";
 import { useLongPress } from "./useLongPress";
@@ -196,16 +197,142 @@ function VirtualHost<T>(p: DataTableProps<T>) {
   return <DataTableView {...p} win={{ items, margin, total: v.getTotalSize(), bodyRef }} />;
 }
 
-export function DataTable<T>(p: DataTableProps<T>) {
-  return p.virtual === undefined ? <DataTableView {...p} /> : <VirtualHost {...p} />;
+export const PAGE_SIZES: readonly number[] = [20, 50, 100];
+const DEFAULT_SIZE = 50;
+const SIZE_KEY = "crm.pageSize";
+
+function readSize(): number {
+  try {
+    const n = Number(globalThis.localStorage.getItem(SIZE_KEY));
+    return PAGE_SIZES.includes(n) ? n : DEFAULT_SIZE;
+  } catch {
+    return DEFAULT_SIZE;
+  }
 }
 
-function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
+/**
+ * Phân trang số trên các dòng đã tải (chủ shop 10/12: bảng có số trang và chọn số dòng mỗi trang, không "Tải thêm").
+ * Máy chủ vẫn trả theo con trỏ: sang trang chưa đủ dòng thì tự gọi `more.onMore` cho tới khi đủ hoặc hết.
+ * Đổi dòng đầu danh sách (đổi bộ lọc, sắp xếp) thì về trang 1. Số dòng/trang nhớ trong trình duyệt.
+ * shortcut: chưa có tổng (more.total) thì số trang cuối là "trang đã tải + 1"; có tổng thì đúng số trang.
+ */
+export function usePaging<T>(
+  rows: readonly T[] | undefined,
+  more: DataTableMore | undefined,
+  rowKey: (row: T) => string,
+  locked = false,
+) {
+  const [size, setSizeState] = useState(readSize);
+  const [page, setPage] = useState(1);
+  const total = rows?.length ?? 0;
+  const firstKey = rows !== undefined && rows.length > 0 && rows[0] !== undefined ? rowKey(rows[0]) : "";
+  const [seenFirst, setSeenFirst] = useState(firstKey);
+  if (seenFirst !== firstKey) {
+    setSeenFirst(firstKey);
+    setPage(1);
+  }
+  const hasMore = more?.hasMore === true;
+  const loadedPages = Math.max(1, Math.ceil(total / size));
+  const pageCount =
+    more?.total !== undefined ? Math.max(1, Math.ceil(more.total / size)) : loadedPages + (hasMore ? 1 : 0);
+  // Trang muốn tới là `page`; trang đang hiện chỉ là trang đã có dòng (chờ tải hay tải lỗi thì ở lại trang cũ, không hiện bảng rỗng).
+  const cur = Math.min(page, loadedPages, pageCount);
+  const loading = more?.loading === true;
+  const onMore = more?.onMore;
+  // Mỗi mức số dòng đã tải chỉ hỏi thêm một lần (onMore đổi mỗi lần vẽ, không dùng làm điều kiện chạy lại).
+  const asked = useRef(-1);
+  const onMoreRef = useRef(onMore);
+  useEffect(() => {
+    onMoreRef.current = onMore;
+  });
+  useEffect(() => {
+    // Trang đang muốn tới chưa đủ dòng mà máy chủ còn: lấy tiếp (một lần cho mỗi mức số dòng đã tải).
+    if (!hasMore || loading || total >= page * size) return;
+    if (asked.current === total) return;
+    asked.current = total;
+    onMoreRef.current?.();
+  }, [hasMore, loading, total, page, size]);
+  const from = total === 0 ? 0 : (cur - 1) * size + 1;
+  const to = Math.min(total, cur * size);
+  const noun = more?.noun ?? "dòng";
+  const text =
+    more?.total !== undefined
+      ? `${groupDigits(from)}–${groupDigits(to)} trên ${groupDigits(more.total)} ${noun}`
+      : `${groupDigits(from)}–${groupDigits(to)}${hasMore ? ` · còn nữa` : ` / ${groupDigits(total)} ${noun}`}`;
+  const footer =
+    more === undefined ? null : (
+      <div className="ui-dt-foot">
+        <span className="ui-dt-foot-t" aria-live="polite">
+          {text}
+        </span>
+        <Pager
+          page={cur}
+          pageCount={pageCount}
+          onPage={setPage}
+          pageSize={size}
+          pageSizes={PAGE_SIZES}
+          onPageSize={(n) => {
+            try {
+              globalThis.localStorage.setItem(SIZE_KEY, String(n));
+            } catch {
+              /* không lưu được thì thôi: chỉ là nhớ lựa chọn */
+            }
+            setSizeState(n);
+            setPage(1);
+          }}
+          disabled={locked || loading}
+        />
+      </div>
+    );
+  return {
+    rows: more === undefined || rows === undefined ? rows : rows.slice((cur - 1) * size, cur * size),
+    footer,
+  };
+}
+
+/** Bảng có phân trang vừa khung nhìn (chủ shop 10/12): chiều cao tối đa = phần còn lại của cửa sổ dưới đỉnh bảng, nên chân
+ * trang luôn thấy mà không phải cuộn trang; dòng dài hơn thì cuộn trong bảng. Điện thoại để trang cuộn bình thường. */
+function useFitViewport(ref: { current: HTMLElement | null }, enabled: boolean, deps: unknown) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!enabled || el === null) return;
+    const fit = () => {
+      if (window.innerWidth < 760) {
+        el.style.removeProperty("--dt-max");
+        return;
+      }
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      el.style.setProperty("--dt-max", `${String(Math.max(320, window.innerHeight - top - 16))}px`);
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    const ro = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(fit);
+    if (el.parentElement !== null) ro?.observe(el.parentElement);
+    return () => {
+      window.removeEventListener("resize", fit);
+      ro?.disconnect();
+    };
+  }, [ref, enabled, deps]);
+}
+
+function PagedHost<T>(p: DataTableProps<T>) {
+  const paging = usePaging(p.rows, p.more, p.rowKey, p.refreshing === true);
+  return <DataTableView {...p} rows={paging.rows} more={undefined} foot={paging.footer} />;
+}
+
+export function DataTable<T>(p: DataTableProps<T>) {
+  if (p.virtual !== undefined) return <VirtualHost {...p} />;
+  return p.more === undefined ? <DataTableView {...p} /> : <PagedHost {...p} />;
+}
+
+function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }) {
   const base = useId();
   const locked = p.refreshing === true;
   const hasError = p.error !== undefined && p.error !== null;
   const virt = p.virtual;
   const win = p.win;
+  const wrapRef = useRef<HTMLDivElement>(null);
+  useFitViewport(wrapRef, p.foot !== undefined, p.rows?.length);
   const longPress = useLongPress({ disabled: locked || p.selection === undefined });
   // Loại con trỏ của lần nhấn gần nhất: chạm khi đang có dòng chọn thì bấm dòng là bật/tắt chọn.
   const lastPointer = useRef("mouse");
@@ -296,7 +423,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
   };
 
   return (
-    <div className={win === undefined ? "ui-dt-wrap" : "ui-dt-wrap ui-dt-wrap-win"}>
+    <div ref={wrapRef} className={win === undefined ? "ui-dt-wrap" : "ui-dt-wrap ui-dt-wrap-win"}>
       {locked && <div className="ui-dt-bar" aria-hidden="true" />}
       {/* Bảng ảo cuộn theo cửa sổ (useWindowVirtualizer): khung không được tự cuộn dọc, nếu không bộ ảo hóa không thấy
           cuộn và chỉ dựng vài chục dòng đầu (reviewer gộp Task 574). */}
@@ -484,6 +611,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win }) {
         </table>
       </div>
       {p.more && <MoreBar more={p.more} locked={locked} id={`${base}-more`} />}
+      {p.foot}
     </div>
   );
 }

@@ -2,7 +2,7 @@
 // Danh sách chi tiết của một ô số (Task 239, M6-16; hành vi (a); mockup tong-quan.html trạng thái D, E): đầu bảng "N đơn"
 // bằng `total` của máy chủ, tải thêm theo con trỏ, bấm mã đơn mở chi tiết đơn, chỉ mã (không tên/SĐT/địa chỉ khách).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Cell } from "./cells";
@@ -10,6 +10,7 @@ import { DrilldownPanel, TEXT_DRILL_BUSY } from "./DrilldownPanel";
 import { LONG_NAME, fakeReports, orderRow, stubReports } from "./reportsTestkit";
 
 afterEach(() => {
+  localStorage.clear(); // số dòng/trang được nhớ trong trình duyệt
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -52,35 +53,38 @@ describe("DrilldownPanel", () => {
     expect(q.get("metric")).toBe("placed");
   });
 
-  it("412 đơn: trang 1 có 200 dòng, '412 đơn', Sau gửi con trỏ rồi hiện trang 2", async () => {
+  it("412 đơn: máy chủ trả 200 một lần; 100 dòng/trang: trang 1–2 lấy từ 200 đã tải, Trang sau tới trang 3 mới gửi con trỏ", async () => {
     const all = Array.from({ length: 412 }, (_, i) => orderRow(i + 1, { code: `DH${String(100000 + i)}` }));
     const f = fakeReports({ drill: { placed: all } });
     mount(f, { metric: "placed" });
     expect(await screen.findByRole("heading", { name: "Đơn lên · 412 đơn" })).toBeTruthy();
-    await waitFor(() => {
-      expect(screen.getByText("Trang 1")).toBeTruthy();
-    });
-    expect(screen.getByText("412 đơn")).toBeTruthy();
+    await screen.findByText("1–50 trên 412 đơn");
     expect(new URLSearchParams(f.gets[0]?.split("?")[1]).get("limit")).toBe("200");
-    expect(screen.getAllByRole("row").length).toBe(201); // đầu bảng + 200 dòng
-    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
-    await waitFor(() => {
-      expect(screen.getByText("Trang 2")).toBeTruthy();
-    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), { target: { value: "100" } });
+    await screen.findByText("1–100 trên 412 đơn");
+    expect(screen.getAllByRole("row").length).toBe(101); // đầu bảng + 100 dòng
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    await screen.findByText("101–200 trên 412 đơn");
+    expect(f.gets.length).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    await screen.findByText("201–300 trên 412 đơn");
     expect(f.gets.length).toBe(2);
     expect(new URLSearchParams(f.gets[1]?.split("?")[1]).get("cursor")).toBe("200");
-    expect(screen.getAllByRole("row").length).toBe(201);
+    expect(screen.getAllByRole("row").length).toBe(101);
   });
 
-  it("trang sau bận: ở lại trang 1 (200 dòng) và nói rõ vì sao không sang trang sau", async () => {
+  it("trang sau bận: ở lại trang đã có (100 dòng/trang, trang 2) và nói rõ vì sao không sang trang sau", async () => {
     const all = Array.from({ length: 412 }, (_, i) => orderRow(i + 1, { code: `DH${String(100000 + i)}` }));
     const f = fakeReports({ drill: { placed: all } });
     f.drillBusyCursor = "200";
     mount(f, { metric: "placed" });
-    await screen.findByText("Trang 1");
-    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
+    await screen.findByRole("combobox", { name: "Số dòng mỗi trang" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    await screen.findByText("101–200 trên 412 đơn");
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
     expect(await screen.findByText(TEXT_DRILL_BUSY)).toBeTruthy();
-    expect(screen.getAllByRole("row").length).toBe(201);
+    expect(screen.getAllByRole("row").length).toBe(101);
   });
 
   it("tên nhân viên 120 ký tự cắt bằng dấu ba chấm (class nm), đủ tên ở title", async () => {

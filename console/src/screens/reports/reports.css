@@ -118,7 +118,7 @@
   text-decoration: none;
 }
 .rp .ui-stat-v {
-  font-size: 24px;
+  font-size: 34px;
   overflow-wrap: anywhere;
 }
 @media (max-width: 759px) {
@@ -204,22 +204,47 @@
   font-size: 13px;
   text-decoration: none;
 }
+.rp .todo-chip:has(.err-text) {
+  border-color: var(--buy);
+  background: var(--danger-soft);
+}
 .rp .todo-chip:hover {
   border-color: var(--edge);
 }
 
 /* So kỳ trước trong ô số: tốt đậm, xấu đỏ (chỉ dùng màu đã có). */
 .rp .ui-stat .delta {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--label);
   font-size: 12px;
-  color: var(--muted);
+  font-weight: 600;
 }
 .rp .ui-stat .delta-good {
-  color: var(--ink);
-  font-weight: 500;
+  background: var(--up-soft);
+  color: var(--up);
 }
 .rp .ui-stat .delta-bad {
-  color: var(--buy);
-  font-weight: 500;
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+/* Bốn ô số có bốn màu nhận diện (vạch trên) để nhìn là phân biệt được; số to đậm. */
+.rp .ui-stats > .ui-stat {
+  border-top: 4px solid var(--kpi-1);
+}
+.rp .ui-stats > .ui-stat:nth-child(2) {
+  border-top-color: var(--kpi-2);
+}
+.rp .ui-stats > .ui-stat:nth-child(3) {
+  border-top-color: var(--kpi-3);
+}
+.rp .ui-stats > .ui-stat:nth-child(4) {
+  border-top-color: var(--kpi-4);
 }
 
 /* Chọn kỳ: các nút .toggle cùng hai ô ngày khi chọn Tùy chọn. */
@@ -277,7 +302,7 @@
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: var(--ink);
+  background: var(--accent);
 }
 .rp .bar.is-day {
   min-width: 120px;
@@ -299,13 +324,13 @@
   border-radius: 0;
 }
 .rp .bar.chan-bar > i:nth-child(2) {
-  background: var(--edge);
+  background: var(--kpi-2);
 }
 .rp .bar.chan-bar > i:nth-child(3) {
-  background: var(--rule);
+  background: var(--kpi-3);
 }
 .rp .bar.chan-bar > i:nth-child(4) {
-  background: var(--label);
+  background: var(--kpi-4);
 }
 .rp .chan-list {
   display: flex;

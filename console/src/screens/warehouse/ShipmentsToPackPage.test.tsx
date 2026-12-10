@@ -28,6 +28,7 @@ beforeEach(() => {
   fake.rows = fiveRows();
 });
 afterEach(() => {
+  localStorage.clear(); // số dòng/trang được nhớ trong trình duyệt
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -113,11 +114,10 @@ describe("Đóng gói — danh sách", () => {
     expect(await screen.findByText("Không có đơn chờ đóng gói")).toBeTruthy();
   });
 
-  it("còn trang sau: không coi là hết, có 'Tải thêm'", async () => {
+  it("còn trang sau: không coi là hết, Trang sau dùng được", async () => {
     fake.nextCursor = "c2";
     renderAt("/warehouse/pack");
-    expect(await screen.findByRole("button", { name: "Tải thêm" })).toBeTruthy();
-    expect(screen.getByText("Đang xem 5 vận đơn, còn nữa")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Trang sau" })).toBeTruthy();
   });
 
   it("chọn 5 dòng: thanh chọn nhiều kể số theo hãng; thiếu quyền in thì không có In nhãn, In phiếu nhặt", async () => {
@@ -285,14 +285,19 @@ describe("Đóng gói — chỉ đi tới (HV24)", () => {
 describe("Đóng gói — trần chọn", () => {
   const BAR = { name: "Thao tác với vận đơn đã chọn" };
   for (const total of [201, 203]) {
-    it(`trang ${String(total)} dòng: ô tiêu đề chọn đúng 200; dòng vượt trần chọn tay không được và có báo; Bỏ chọn xóa hết`, async () => {
+    it(`trang ${String(total)} dòng (100 dòng/trang): chọn hết từng trang tới đúng 200; dòng vượt trần chọn tay không được và có báo; Bỏ chọn xóa hết`, async () => {
       fake.rows = Array.from({ length: total }, (_, i) => packRow(i + 1));
       renderAt("/warehouse/pack");
       await screen.findByRole("row", { name: /DH0001201\b/ });
+      fireEvent.change(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), { target: { value: "100" } });
       fireEvent.click(screen.getByRole("checkbox", { name: "Chọn tất cả" }));
       const bar = await screen.findByRole("toolbar", BAR);
-      expect(within(bar).getByText("200 vận đơn", { exact: false })).toBeTruthy();
-      const last = screen.getByRole<HTMLInputElement>("checkbox", { name: `Chọn DH00012${String(total)}` });
+      expect(within(bar).getByText("100 vận đơn", { exact: false })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+      fireEvent.click(await screen.findByRole("checkbox", { name: "Chọn tất cả" }));
+      expect(within(screen.getByRole("toolbar", BAR)).getByText("200 vận đơn", { exact: false })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+      const last = await screen.findByRole<HTMLInputElement>("checkbox", { name: `Chọn DH00012${String(total)}` });
       expect(last.checked).toBe(false);
       fireEvent.click(last);
       expect(last.checked).toBe(false);

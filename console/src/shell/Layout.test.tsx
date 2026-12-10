@@ -250,10 +250,16 @@ describe("Cài đặt gom một chỗ (HV8)", () => {
   ];
   const g = [grant("ch.read"), grant("id.manage")];
 
-  it("mục Cài đặt dẫn tới trang /cai-dat liệt kê mọi cài đặt có quyền", () => {
+  it("vào Cài đặt (/cai-dat) là mở thẳng mục đầu tiên; mục lục liệt kê đủ mọi cài đặt có quyền, không còn Tất cả cài đặt", () => {
     renderAt("/cai-dat", g, set);
-    expect(screen.getByRole("region", { name: "Hộp chat" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Người và quyền" })).toBeTruthy();
+    const tocNav = screen.getByRole("navigation", { name: "Mục lục cài đặt" });
+    expect(within(tocNav).queryByRole("link", { name: "Tất cả cài đặt" })).toBeNull();
+    expect(
+      within(tocNav)
+        .getAllByRole("link")
+        .some((a) => a.getAttribute("aria-current") === "page"),
+    ).toBe(true);
+    expect(within(tocNav).getByRole("link", { name: /Nhân viên/ })).toBeTruthy();
     const toc = screen.getAllByRole("link", { name: /Kênh kết nối/ });
     expect(toc.length).toBeGreaterThan(0);
     expect(within(nav()).getByRole("link", { name: "Cài đặt" }).getAttribute("aria-current")).toBe("page");

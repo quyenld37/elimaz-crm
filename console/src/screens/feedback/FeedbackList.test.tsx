@@ -164,20 +164,20 @@ describe("Danh sách góp ý", () => {
     expect(fake.listCalls.at(-1)?.get("customerId")).toBeNull();
   });
 
-  it("120 góp ý: trang 50, còn trang sau thì không ghi hết; tải thêm tới khi hết", async () => {
+  it("120 góp ý: trang 50, còn trang sau thì không ghi hết; Trang sau tới khi hết", async () => {
     fake.rows = Array.from({ length: 120 }, (_, i) =>
       feedback({ id: `x${String(i)}`, body: `Góp ý số #${String(i)}#` }),
     );
     renderAt("/khach/gop-y");
     await row("#0#");
-    expect(screen.getByText("Đang xem 50 góp ý, còn nữa")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /^Tải thêm/ }));
+    expect(screen.getByText("1–50 · còn nữa")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
     await row("#99#");
-    expect(screen.getByText("Đang xem 100 góp ý, còn nữa")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /^Tải thêm/ }));
+    expect(screen.getByText("51–100 · còn nữa")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
     await row("#119#");
-    expect(screen.getByText("Đã xem hết 120 góp ý")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Tải thêm/ })).toBeNull();
+    expect(screen.getByText("101–120 / 120 góp ý")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Trang sau" }).disabled).toBe(true);
     expect(new Set(fake.listCalls.map((q) => q.get("cursor"))).size).toBe(3);
   });
 

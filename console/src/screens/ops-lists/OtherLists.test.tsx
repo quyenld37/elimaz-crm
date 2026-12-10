@@ -324,7 +324,7 @@ describe("HVC hủy đơn (Task 571)", () => {
     await screen.findByText(/^0 vận đơn · mới nhất trước/);
   });
 
-  it("rỗng có câu riêng; lỗi 403 không vẽ như rỗng; còn trang sau thì có 'Tải thêm'", async () => {
+  it("rỗng có câu riêng; lỗi 403 không vẽ như rỗng; còn trang sau thì có Trang sau", async () => {
     installFake({});
     renderAt("/ops/carrier-cancelled");
     await screen.findByText("Không có đơn hãng hủy");
@@ -341,8 +341,8 @@ describe("HVC hủy đơn (Task 571)", () => {
       ),
     });
     renderAt("/ops/carrier-cancelled");
-    await screen.findByText(/Đang xem 50 vận đơn, còn nữa/);
-    fireEvent.click(screen.getByRole("button", { name: /Tải thêm/ }));
-    await screen.findByText(/Đã xem hết 60 vận đơn/);
+    await screen.findByText("1–50 · còn nữa");
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    await screen.findByText("51–60 / 60 vận đơn");
   });
 });

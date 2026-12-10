@@ -359,15 +359,14 @@ describe("Danh sách đơn", () => {
     });
   });
 
-  it("Tải thêm 50 gửi con trỏ của trang trước; hết trang thì không còn nút", async () => {
+  it("còn trang sau mà trang chưa đủ dòng: tự gửi con trỏ của trang trước; hết trang thì Trang sau khóa", async () => {
     fake.listNextCursor = "c2";
     renderAt("/don");
-    fireEvent.click(await screen.findByRole("button", { name: "Tải thêm 50" }));
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("cursor")).toBe("c2");
     });
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "Tải thêm 50" })).toBeNull();
+      expect(screen.getByRole<HTMLButtonElement>("button", { name: "Trang sau" }).disabled).toBe(true);
     });
   });
 

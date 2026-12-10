@@ -150,11 +150,11 @@ describe("ProductList", () => {
     expect(r.getByText("390.000 ₫")).toBeTruthy();
     expect(r.queryByText("Đang bán")).toBeNull();
     expect(r.getByRole("link").getAttribute("href")).toBe(`/san-pham/${product(1).id}`);
-    expect(screen.getByText("1 mẫu")).toBeTruthy();
+    expect(screen.getByText("1–1 / 1 mẫu")).toBeTruthy();
     expect(calls[0]).toEqual({ limit: 50 });
   });
 
-  it("200 mẫu: trang 1 có 50 dòng; Sau gửi con trỏ, sang trang 2 (50 dòng khác)", async () => {
+  it("200 mẫu: trang 1 có 50 dòng; Trang sau gửi con trỏ, sang trang 2 (50 dòng khác)", async () => {
     const all = Array.from({ length: 200 }, (_, i) => product(i + 1));
     pages = (q) => {
       const start = q.cursor === undefined ? 0 : Number(q.cursor);
@@ -164,9 +164,9 @@ describe("ProductList", () => {
     renderList(mockApi());
     await screen.findByText("DAM0001");
     expect(screen.getAllByRole("row").length - 1).toBe(50); // trừ dòng tiêu đề
-    expect(screen.getByText("Trang 1")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
-    await screen.findByText("Trang 2");
+    expect(screen.getByText("1–50 · còn nữa")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    await screen.findByText("51–100 · còn nữa");
     expect(screen.getAllByRole("row").length - 1).toBe(50);
     expect(calls[1]).toEqual({ limit: 50, cursor: "50" });
   });
@@ -473,7 +473,7 @@ describe("ProductList", () => {
 describe("Nút Xuất danh sách sản phẩm (Task 241, M6-18; hành vi (d); mockup nut-xuat.html trạng thái C)", () => {
   const all = (permission: string): Grant => ({ permission, scope: { type: "all", id: "" } });
 
-  it("S2: có report.inventory.read và report.export toàn shop: mục trong nút ⋯ đầu trang mở hộp xuất; đầu trang không còn nút xuất riêng", async () => {
+  it("S2: có report.inventory.read và report.export toàn shop: nút Xuất Excel hiện ngay ở đầu trang (cùng cỡ các nút khác) và mở hộp xuất", async () => {
     const me = mockApi([
       all("catalog.read"),
       all("catalog.manage"),
@@ -482,22 +482,20 @@ describe("Nút Xuất danh sách sản phẩm (Task 241, M6-18; hành vi (d); mo
     ]);
     renderList(me);
     await screen.findByRole("heading", { name: TEXT_EMPTY_SHOP });
-    expect(screen.queryByRole("button", { name: "Xuất danh sách sản phẩm" })).toBeNull();
     const head = screen.getByRole("heading", { level: 1, name: "Sản phẩm" }).closest("header");
     if (!head) throw new Error("thiếu đầu trang");
-    fireEvent.click(within(head).getByRole("button", { name: "Thao tác khác" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Xuất danh sách sản phẩm…" }));
+    fireEvent.click(within(head).getByRole("button", { name: "Xuất Excel" }));
     expect(await screen.findByRole("dialog", { name: "Xuất danh sách sản phẩm" })).toBeTruthy();
   });
 
   it("thiếu report.export hoặc report.inventory.read: không có nút", async () => {
     renderList(mockApi([all("catalog.read"), all("report.inventory.read")]));
     await screen.findByRole("heading", { name: TEXT_EMPTY_SHOP });
-    expect(screen.queryByRole("button", { name: "Thao tác khác" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xuất Excel" })).toBeNull();
     cleanup();
     renderList(mockApi([all("catalog.read"), all("report.export")]));
     await screen.findByRole("heading", { name: TEXT_EMPTY_SHOP });
-    expect(screen.queryByRole("button", { name: "Thao tác khác" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xuất Excel" })).toBeNull();
   });
 });
 

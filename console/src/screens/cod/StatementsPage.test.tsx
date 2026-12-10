@@ -100,11 +100,11 @@ describe("Danh sách bảng kê", () => {
     expect(name.closest(".cod-who")).not.toBeNull();
   });
 
-  it("còn nextCursor: có Tải thêm và gọi đúng con trỏ; trang sau lỗi thì giữ bảng, báo lỗi và Thử lại tải được", async () => {
+  it("còn nextCursor: Trang sau gọi đúng con trỏ; trang sau lỗi thì giữ bảng, báo lỗi và Thử lại tải được", async () => {
     fake.more = { page2: [statement({ id: S_FAILED, carrierAccountName: "Hãng trang hai" })], fail: true };
     renderAt("/cod/statements");
     await rows();
-    fireEvent.click(await screen.findByRole("button", { name: /Tải thêm/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Trang sau" }));
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText("Không tải thêm được.")).toBeTruthy();
     // Bảng đã có vẫn còn.

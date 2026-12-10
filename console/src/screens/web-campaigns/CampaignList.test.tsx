@@ -100,7 +100,7 @@ describe("Danh sách", () => {
     const e = await row(/Sale 11.11/);
     expect(within(e).getByText("Đã hết hạn")).toBeTruthy();
     expect(within(e).getByText("Toàn bộ sản phẩm · Hàng cắt mã")).toBeTruthy();
-    expect(screen.getByText("Đã xem hết 5 chiến dịch")).toBeTruthy();
+    expect(screen.getByText("1–5 / 5 chiến dịch")).toBeTruthy();
   });
 
   it("mở ra ở nhãn Đang áp dụng (gửi status=active), Tất cả đứng cuối và bỏ status", async () => {
@@ -152,11 +152,11 @@ describe("Danh sách", () => {
     expect(within(r).getByText("2 danh mục · dùng kèm mã giảm giá")).toBeTruthy();
   });
 
-  it("tìm, lọc trạng thái gửi q, status, limit=20; không còn ô Số dòng mỗi trang (W4)", async () => {
+  it("tìm, lọc trạng thái gửi q, status, limit=20; chân bảng có ô Số dòng mỗi trang", async () => {
     renderAt("/khuyen-mai/chien-dich");
     await row(/Xả hàng thu đông/);
     expect(fake.listCalls[0]?.get("limit")).toBe("20");
-    expect(screen.queryByRole("combobox", { name: "Số dòng mỗi trang" })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Số dòng mỗi trang" })).toBeTruthy();
     type(screen.getByRole("searchbox", { name: "Tìm chiến dịch" }), "tết");
     fireEvent.click(screen.getByRole("tab", { name: "Bản nháp" }));
     await waitFor(() => {
@@ -167,13 +167,12 @@ describe("Danh sách", () => {
     });
   });
 
-  it("22 chiến dịch: trang đầu 20 dòng, Tải thêm lấy nốt", async () => {
+  it("22 chiến dịch (máy chủ trả 20 một lần): 50 dòng/trang tự lấy nốt, hiện đủ 22", async () => {
     seed22();
     renderAt("/khuyen-mai/chien-dich");
     await row(/^Đợt 0 cuối tuần/);
-    fireEvent.click(await screen.findByRole("button", { name: "Tải thêm" }));
     expect(await row(/^Đợt 21 cuối tuần/)).toBeTruthy();
-    expect(screen.getByText("Đã xem hết 22 chiến dịch")).toBeTruthy();
+    expect(screen.getByText("1–22 / 22 chiến dịch")).toBeTruthy();
   });
 
   it("W1: bấm chỗ nào trên dòng cũng mở trang sửa; bấm menu ⋯ thì không", async () => {
@@ -206,12 +205,9 @@ describe("Danh sách", () => {
     ).toBeTruthy();
   });
 
-  it("lỗi khi tải thêm: toast báo lỗi, danh sách đang có giữ nguyên", async () => {
+  it("lỗi khi lấy trang kế: toast báo lỗi, danh sách đang có giữ nguyên", async () => {
     seed22();
     render(<ToastHost />);
-    renderAt("/khuyen-mai/chien-dich");
-    await row(/^Đợt 0 cuối tuần/);
-    const more = await screen.findByRole("button", { name: "Tải thêm" });
     const real = vi.mocked(fetch).getMockImplementation();
     vi.mocked(fetch).mockImplementation((input, init) => {
       if (String(input instanceof Request ? input.url : input).includes("cursor=")) {
@@ -219,7 +215,8 @@ describe("Danh sách", () => {
       }
       return real === undefined ? Promise.reject(new Error("no fetch")) : real(input, init);
     });
-    fireEvent.click(more);
+    renderAt("/khuyen-mai/chien-dich");
+    await row(/^Đợt 0 cuối tuần/);
     expect(await screen.findByText(/Hệ thống gặp lỗi/)).toBeTruthy();
     expect(screen.getByRole("row", { name: /^Đợt 0 cuối tuần/ })).toBeTruthy();
   });

@@ -43,7 +43,7 @@ afterEach(() => {
 const open = async () => {
   const r = renderAt(`/cod/statements/${S_MATCHED}`);
   await screen.findByRole("heading", { name: "Viettel Post — Kho chính · 08/11–14/11" });
-  await screen.findByText(/^\d+ trên \d+ dòng$|^Nhóm này không có dòng nào\.$/);
+  await screen.findByText(/ trên \d+ dòng$|^Nhóm này không có dòng nào\.$/);
   return r;
 };
 /** Bấm "Chốt bảng kê…" rồi xác nhận ở hộp hỏi lại (B9). */
@@ -160,7 +160,7 @@ describe("Chi tiết bảng kê", () => {
     expect(group(/^Lệch tiền/).getAttribute("aria-selected")).toBe("true");
     expect(group(/^Ngoài hệ thống/).hasAttribute("disabled")).toBe(true);
     expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(4);
-    expect(screen.queryByRole("button", { name: /Tải thêm/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Trang sau" })).toBeNull(); // đang giữ bản cũ: không phân trang
     fireEvent.click(screen.getByRole("button", { name: "Tải lại" }));
     expect(await screen.findByRole("tab", { name: /999\.999\.999 ₫/ })).toBeTruthy();
     expect(screen.queryByText("Bảng kê vừa được người khác chốt hoặc đổi — tải lại.")).toBeNull();
@@ -182,7 +182,7 @@ describe("Chi tiết bảng kê", () => {
     expect(screen.queryByRole("button", { name: "Chốt bảng kê…" })).toBeNull();
   });
 
-  it("đang phân tích: thanh chạy, chưa có nhóm; nhiều trang: Tải thêm theo con trỏ", async () => {
+  it("đang phân tích: thanh chạy, chưa có nhóm; nhiều trang: tự lấy trang kế theo con trỏ cho đủ một trang", async () => {
     fake.details.set(S_PARSING, {
       statement: statement({ id: S_PARSING, status: "parsing", periodFrom: undefined, periodTo: undefined }),
       totals: [],
@@ -195,8 +195,7 @@ describe("Chi tiết bảng kê", () => {
     const d = fake.details.get(S_MATCHED);
     if (d !== undefined) d.nextCursor = "140";
     await open();
-    expect(screen.getByText("3 trên 3 dòng")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Tải thêm" }));
+    // Trang đầu (50 dòng/trang) chưa đủ dòng mà máy chủ còn trang: tự lấy trang kế bằng con trỏ.
     await waitFor(() => {
       expect(fake.detailCalls.at(-1)?.get("cursor")).toBe("140");
     });
@@ -225,7 +224,7 @@ describe("Chi tiết bảng kê", () => {
     expect(screen.queryByText("Nhóm này không có dòng nào.")).toBeNull();
     fake.failLines = false;
     fireEvent.click(within(err).getByRole("button", { name: "Thử lại" }));
-    expect(await screen.findByText("3 trên 3 dòng")).toBeTruthy();
+    expect(await screen.findByText("1–3 trên 3 dòng")).toBeTruthy();
   });
 
   it("chốt bị 403: báo lỗi, không hiện Đã chốt, nút Chốt dùng lại được, một lần gửi", async () => {

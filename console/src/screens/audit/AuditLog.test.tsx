@@ -88,30 +88,30 @@ describe("Nhật ký thao tác", () => {
     expect(within(r4).getByText("ma.moi.chua.nhan")).toBeTruthy();
     expect(within(r4).getByText("loai_moi")).toBeTruthy();
     expect(within(r4).getByText("ship_address")).toBeTruthy();
-    expect(screen.getByText("4 dòng")).toBeTruthy();
+    expect(screen.getByText("1–4 / 4 dòng")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Xem thêm" })).toBeNull();
   });
 
-  it("120 dòng → 3 trang (Trước / Sau theo con trỏ), không trùng, không sót; Trước không gọi lại máy chủ", async () => {
+  it("120 dòng → 3 trang (Trang sau / Trang trước theo con trỏ), không trùng, không sót; Trang trước không gọi lại máy chủ", async () => {
     fake.rows = many(120);
     renderAt();
-    await screen.findByText("Trang 1");
+    await screen.findByText("1–50 · còn nữa");
     expect(bodyRows()).toHaveLength(50);
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Trước" }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Trang trước" }).disabled).toBe(true);
     const seen = new Set(bodyRows().map((r) => r.textContent));
-    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
-    await screen.findByText("Trang 2");
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    await screen.findByText("51–100 · còn nữa");
     expect(lastCall().get("cursor")).toBe("50");
     expect(bodyRows()).toHaveLength(50);
     bodyRows().forEach((r) => seen.add(r.textContent));
-    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
-    await screen.findByText("Trang 3");
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    await screen.findByText("101–120 / 120 dòng");
     expect(bodyRows()).toHaveLength(20);
     bodyRows().forEach((r) => seen.add(r.textContent));
     expect(seen.size).toBe(120);
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Sau" }).disabled).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Trước" }));
-    await screen.findByText("Trang 2");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Trang sau" }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Trang trước" }));
+    await screen.findByText("51–100 / 120 dòng");
     expect(fake.listCalls.map((q) => q.get("cursor"))).toEqual([null, "50", "100"]);
   });
 

@@ -65,20 +65,20 @@ describe("Cần gọi lại", () => {
     expect(within(await rowOf("DH0001003")).queryByText(/Quá hạn/)).toBeNull();
   });
 
-  it("120 việc: hiện 50 kèm 'còn nữa', 'Tải thêm' lấy trang kế bằng con trỏ, không bao giờ coi là hết khi còn con trỏ", async () => {
+  it("120 việc: hiện 50 kèm 'còn nữa', Trang sau lấy trang kế bằng con trỏ, không bao giờ coi là hết khi còn con trỏ", async () => {
     const fake = installFake({
       tasks: Array.from({ length: 120 }, (_, i) => task(i, i + 1)),
       counts: { review: 0, stuck: 0, callbacksOpen: 120, callbacksOverdue: 0, inDoubt: 0, carrierCancelled: 0 },
     });
     renderAt("/ops/callbacks");
-    await screen.findByText(/Đang xem 50 việc, còn nữa/);
+    await screen.findByText("1–50 · còn nữa");
     expect(screen.getByText(/120 việc mở/)).toBeTruthy();
     expect(codes()).toHaveLength(50);
-    fireEvent.click(screen.getByRole("button", { name: /Tải thêm/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
     await waitFor(() => {
       expect(fake.listCalls.some((q) => q.get("cursor") === "50")).toBe(true);
     });
-    await screen.findByText(/Đang xem 100 việc, còn nữa/);
+    await screen.findByText("51–100 · còn nữa");
   });
 
   it("SĐT không có sẵn trong danh sách; 'Hiện số để gọi' đọc đơn rồi 'Gọi' là liên kết tel: và nhận việc cho mình", async () => {

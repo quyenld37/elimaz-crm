@@ -9,6 +9,13 @@
   --accent-soft: #edf1ff;
   /* Hộp chat kiểu Zalo/Messenger: nền khung tin xanh xám nhạt, tin khách trắng, tin mình xanh nhạt. */
   --chat-bg: #e9eef5;
+  /* Số liệu Tổng quan: xanh lá = tốt/tăng, đỏ = xấu/giảm; bốn màu nhận diện bốn ô số. */
+  --up: #12805c;
+  --up-soft: #e0f4ea;
+  --kpi-1: #3b5bdb;
+  --kpi-2: #0f9d8a;
+  --kpi-3: #8b5cf6;
+  --kpi-4: #e07a1f;
   --bubble-out: #d6e3ff;
   --surface: #f7f6f4;
   --rule: #e4dfda;

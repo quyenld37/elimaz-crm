@@ -19,10 +19,9 @@ describe("Đợt mã", () => {
     renderAt(`${PATH}?tab=dot-ma`);
     await screen.findByRole("row", { name: /Sinh nhật 1\/11\/2026/ });
     expect(fake.batchCalls[0]?.get("purpose")).toBe("birthday");
-    expect(screen.getByText("50 đợt")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
-    expect(await screen.findByText("10 đợt")).toBeTruthy();
-    expect(screen.getByText("Trang 2")).toBeTruthy();
+    expect(screen.getByText("1–50 · còn nữa")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    expect(await screen.findByText("51–60 / 60 đợt")).toBeTruthy();
     fireEvent.change(screen.getByRole("combobox", { name: "Loại đợt" }), { target: { value: "imported" } });
     await waitFor(() => {
       expect(fake.batchCalls.at(-1)?.get("purpose")).toBe("imported");

@@ -22,7 +22,6 @@ import {
   toast,
   type DataColumn,
 } from "../../ui";
-import { PagerBar, usePager } from "../ma-giam-gia/MoreBar";
 import { copyText } from "../errors/errorsRules";
 import {
   ACTION_OPTIONS,
@@ -144,8 +143,7 @@ export function AuditLogScreen() {
     queryFn: ({ pageParam }) =>
       unwrap(listAuditLogs({ query: { ...query, ...(pageParam === "" ? {} : { cursor: pageParam }) } })),
   });
-  const pager = usePager(list);
-  const rows = pager.rows;
+  const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
   const filtered = action !== "" || actorId !== "" || entityType !== "" || fromDay !== "" || toDay !== "";
   const clearFilters = () => {
     setAction("");
@@ -204,6 +202,13 @@ export function AuditLogScreen() {
       <Stack gap="ms">
         <DataTable
           caption="Nhật ký thao tác"
+          more={{
+            shown: rows.length,
+            hasMore: list.hasNextPage,
+            noun: "dòng",
+            onMore: () => void list.fetchNextPage(),
+            loading: list.isFetchingNextPage,
+          }}
           columns={columnsFor((r) => {
             setOpenId(r.id);
           })}
@@ -211,7 +216,6 @@ export function AuditLogScreen() {
           rowKey={(r) => r.id}
           rowClass={(r) => (r.id === openId ? "is-open" : undefined)}
         />
-        <PagerBar text={`${String(rows.length)} dòng`} pager={pager} />
       </Stack>
     );
   }

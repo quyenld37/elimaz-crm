@@ -30,7 +30,7 @@ import { listRoutes, selectRoutes, type QaRoute } from "./routes.ts";
 export const FONT_SIZES = [10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 26, 28, 34];
 export const EXTRA_RADII = [3, 4];
 const DEFAULT_WIDTHS = [1512, 1280, 390];
-const HEIGHT: Record<number, number> = { 390: 844, 360: 780 };
+const HEIGHT: Record<number, number> = { 390: 844, 360: 780, 1512: 767 };
 const FORBIDDEN_PORTS = [4175, 4176, 4180, 4181];
 /** Không còn yêu cầu API mới trong chừng này thì coi như trang đã vẽ xong (chờ cả khung xương 300 ms). */
 const QUIET_MS = 600;

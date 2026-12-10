@@ -7,7 +7,6 @@ import { useState } from "react";
 import { listCouponBatches, type CouponBatchPage } from "../../api";
 import { unwrap } from "../../app/errors";
 import { Button, DataTable, Drawer } from "../../ui";
-import { PagerBar, usePager } from "../ma-giam-gia/MoreBar";
 import { Pick } from "../web-campaigns/CampaignList";
 import { BatchDetail } from "./BatchDetail";
 import { ErrorBox } from "./BirthdayParts";
@@ -32,8 +31,7 @@ export function BatchList(o: { open: string; onOpen: (id: string) => void; onClo
         listCouponBatches({ query: { purpose, limit: PAGE, ...(pageParam === "" ? {} : { cursor: pageParam }) } }),
       ),
   });
-  const pager = usePager(list);
-  const rows = pager.rows;
+  const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
 
   function body() {
     if (list.isError) return <ErrorBox error={list.error} />;
@@ -49,6 +47,13 @@ export function BatchList(o: { open: string; onOpen: (id: string) => void; onClo
       <>
         <DataTable
           caption="Đợt mã"
+          more={{
+            shown: rows.length,
+            hasMore: list.hasNextPage,
+            noun: "đợt",
+            onMore: () => void list.fetchNextPage(),
+            loading: list.isFetchingNextPage,
+          }}
           rows={rows}
           rowKey={(b) => b.id}
           columns={[
@@ -87,7 +92,6 @@ export function BatchList(o: { open: string; onOpen: (id: string) => void; onClo
             },
           ]}
         />
-        <PagerBar text={`${String(rows.length)} đợt`} pager={pager} />
       </>
     );
   }

@@ -99,7 +99,10 @@ beforeEach(() => {
       if (url.searchParams.get("onlyShort") === "true") items = items.filter((b) => b.available < 0);
       if (url.searchParams.get("stock") === "low") items = items.filter((b) => b.available > 0 && b.available <= 2);
       if (url.searchParams.get("stock") === "out") items = items.filter((b) => b.available === 0);
-      const page: BalancePage = { items, products, ...(more ? { nextCursor: "c1" } : {}) };
+      // Trang thứ hai (có cursor) rỗng và hết: bảng tự lấy tiếp cho đủ trang cũng không nhân đôi dòng.
+      const hasCursor = url.searchParams.get("cursor") !== null;
+      if (hasCursor) items = [];
+      const page: BalancePage = { items, products, ...(more && !hasCursor ? { nextCursor: "c1" } : {}) };
       return body(page);
     }),
   );
@@ -373,7 +376,8 @@ describe("Balances", () => {
     renderScreen();
     const { group, cells } = await groupRow("Đầm suông");
     expect(cells.slice(2)).toEqual(["58", "55", "3", "6", "3", "46"]);
-    expect(within(group).getByText(/DAM0123 · đang hiện 1\/8 mã/)).toBeTruthy();
+    // Máy chủ còn trang: bảng tự lấy tiếp cho đủ trang, nên số mã đã tải có thể lớn hơn 1; chỉ cần vẫn ghi "đang hiện N/8".
+    expect(within(group).getByText(/DAM0123 · đang hiện \d+\/8 mã/)).toBeTruthy();
     expect(within(group).getByRole("img", { name: "Đầm suông" }).getAttribute("src")).toBe("https://img.test/d160.jpg");
     expect(screen.queryByText(/Số cộng theo mẫu chỉ tính/)).toBeNull();
     fireEvent.click(within(group).getByRole("button", { name: "Mở DAM0123" }));

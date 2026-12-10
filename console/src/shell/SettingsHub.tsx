@@ -4,44 +4,21 @@
 // ux-0312 (Task 663): trang có đầu trang chuẩn; mỗi nhóm là một danh sách dòng đều nhau (tên + một dòng mô tả + ›) thay
 // cho lưới thẻ cao thấp khác nhau; các nhóm xếp 2 cột trên laptop, 1 cột trên điện thoại.
 import { useEffect, useRef } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, Navigate } from "react-router";
 import type { Grant } from "../api";
 import { isCurrent, type Screen } from "../app/nav";
-import { Notice, PageHeader, Stack } from "../ui";
 import { countLabel } from "./NavCount";
-import { groupSettings, SETTINGS_DESC } from "./settingsGroups";
-import { useSystemAttention, type SystemAttention } from "./useSystemAttention";
+import { groupSettings } from "./settingsGroups";
+import type { SystemAttention } from "./useSystemAttention";
 
 const JOBS_PATH = "/he-thong/viec-nen";
 const HEALTH_PATH = "/suc-khoe";
-const ERRORS_PATH = "/he-thong/su-kien-loi";
 
 /** Số đỏ hay chấm đỏ cạnh một mục (H3); null khi không có gì cần xem. */
 function flag(path: string, a: SystemAttention): string | null {
   if (path === JOBS_PATH && a.dead + a.inDoubt > 0) return countLabel(a.dead + a.inDoubt);
   if (path === HEALTH_PATH && a.down.length > 0) return "•";
   return null;
-}
-
-/** Câu tóm tắt tình hình trên thẻ; chỉ những mục lấy được số từ Sức khỏe. */
-function summary(path: string, a: SystemAttention): string | null {
-  if (path === JOBS_PATH && a.dead + a.inDoubt > 0) {
-    return [a.dead > 0 && `${String(a.dead)} hỏng`, a.inDoubt > 0 && `${String(a.inDoubt)} không chắc đã gửi`]
-      .filter((x) => x !== false)
-      .join(" · ");
-  }
-  if (path === HEALTH_PATH && a.down.length > 0) return `${String(a.down.length)} tiến trình ngừng`;
-  if (path === ERRORS_PATH && a.errorKinds > 0) return `${String(a.errorKinds)} loại lỗi trong 24 giờ`;
-  return null;
-}
-
-/** Hộp "Hệ thống cần xem": câu liệt kê việc hỏng và tiến trình ngừng; null khi mọi thứ bình thường. */
-export function attentionText(a: SystemAttention): string | null {
-  const parts = [
-    a.dead + a.inDoubt > 0 && `${String(a.dead + a.inDoubt)} việc nền hỏng hoặc không chắc đã gửi`,
-    a.down.length > 0 && `tiến trình ${a.down.join(", ")} ngừng`,
-  ].filter((x) => x !== false);
-  return parts.length === 0 ? null : parts.join(", ");
 }
 
 export function SettingsToc({
@@ -98,70 +75,15 @@ export function SettingsToc({
   );
 }
 
-export function SettingsHub({ items, grants }: { items: readonly Screen[]; grants: readonly Grant[] }) {
-  const navigate = useNavigate();
-  const attention = useSystemAttention(grants);
+/** /cai-dat: vào Cài đặt là mở thẳng mục đầu tiên, mục lục bên trái đã liệt kê đủ mọi mục (chủ shop 10/12: bỏ trang "Tất cả cài đặt"). */
+export function SettingsHub({ items }: { items: readonly Screen[]; grants: readonly Grant[] }) {
   const { sections } = groupSettings(items);
-  const need = attentionText(attention);
-  const healthed = items.some((s) => s.path === HEALTH_PATH);
+  const first = sections[0]?.items[0];
+  if (first !== undefined) return <Navigate to={first.path} replace />;
   return (
-    <Stack gap="lg">
-      <PageHeader title="Cài đặt" meta="Chỉ hiện mục tài khoản này được giao." />
-      {sections.length === 0 ? (
-        <div className="empty">
-          <h2>Tài khoản này chưa được giao cài đặt nào</h2>
-          <p className="muted">Nhờ Chủ shop cấp quyền ở Cài đặt › Nhân viên.</p>
-        </div>
-      ) : (
-        <>
-          {need !== null && (
-            <Notice
-              tone="err"
-              title="Hệ thống cần xem:"
-              action={
-                healthed
-                  ? {
-                      label: "Mở Sức khỏe hệ thống",
-                      onClick: () => {
-                        void navigate(HEALTH_PATH);
-                      },
-                    }
-                  : undefined
-              }
-            >
-              {need}.
-            </Notice>
-          )}
-          <div className="settings-groups">
-            {sections.map((sec) => (
-              <section key={sec.group} aria-label={sec.group} className="settings-sec">
-                <h2 className="settings-sec-h">{sec.group}</h2>
-                <ul className="settings-list">
-                  {sec.items.map((s) => {
-                    const sum = summary(s.path, attention);
-                    const f = flag(s.path, attention);
-                    return (
-                      <li key={s.path}>
-                        <Link to={s.path}>
-                          <span className="settings-card-t">
-                            <b className="ellip">{s.label}</b>
-                            {f !== null && f !== "•" && <span className="nav-n is-late">{f}</span>}
-                          </span>
-                          {sum !== null && <span className="small err-text">{sum}</span>}
-                          <span className="small muted ellip">{SETTINGS_DESC[s.path] ?? ""}</span>
-                          <span className="settings-go" aria-hidden="true">
-                            ›
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))}
-          </div>
-        </>
-      )}
-    </Stack>
+    <div className="empty">
+      <h2>Tài khoản này chưa được giao cài đặt nào</h2>
+      <p className="muted">Nhờ Chủ shop cấp quyền ở Cài đặt › Nhân viên.</p>
+    </div>
   );
 }

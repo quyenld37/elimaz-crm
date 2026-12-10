@@ -122,8 +122,14 @@ export function HourChart({ rows, previous, upTo, labels }: HourChartProps) {
             points={line(prevHours, previous)}
           />
         )}
-        <polyline data-series="today" fill="none" stroke="var(--ink)" strokeWidth="2.4" points={line(curHours, rows)} />
-        <circle cx={x(last)} cy={y(at(rows, last))} r="4" fill="var(--ink)" />
+        <polyline
+          data-series="today"
+          fill="none"
+          stroke="var(--accent)"
+          strokeWidth="2.6"
+          points={line(curHours, rows)}
+        />
+        <circle cx={x(last)} cy={y(at(rows, last))} r="5" fill="var(--accent)" />
       </svg>
     </div>
   );

@@ -15,7 +15,6 @@ import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { Button, DataTable, Notice, StatusChip } from "../../ui";
 import { SEARCH_DELAY_MS, useDebounced } from "../inventory/Balances";
-import { PagerBar, usePager } from "../ma-giam-gia/MoreBar";
 import { Pick } from "../web-campaigns/CampaignList";
 import { ErrorBox, Who } from "./BirthdayParts";
 import { birthdayKey, headers, saveTextFile } from "./birthdayData";
@@ -58,8 +57,7 @@ export function CustomersTab(o: { enabled: boolean; canManage: boolean; onToast:
     unwrap(exportBirthdayCustomers({ body, headers: headers(key) })),
   );
   const first = list.data?.pages[0];
-  const pager = usePager(list);
-  const rows = pager.rows;
+  const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
   const [now] = useState(() => Date.now());
 
   const onExport = () => {
@@ -89,6 +87,14 @@ export function CustomersTab(o: { enabled: boolean; canManage: boolean; onToast:
       <>
         <DataTable
           caption="Khách có sinh nhật"
+          more={{
+            shown: rows.length,
+            hasMore: list.hasNextPage,
+            noun: "khách",
+            total: first.total,
+            onMore: () => void list.fetchNextPage(),
+            loading: list.isFetchingNextPage,
+          }}
           rows={rows}
           rowKey={(c) => c.customerId}
           rowClass={(c) => (c.state === "stopped" ? "is-muted" : undefined)}
@@ -121,7 +127,6 @@ export function CustomersTab(o: { enabled: boolean; canManage: boolean; onToast:
             },
           ]}
         />
-        <PagerBar text={`${String(first.total)} khách`} pager={pager} />
       </>
     );
   }

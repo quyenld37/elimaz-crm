@@ -128,15 +128,16 @@ describe("mục lục Cài đặt (H2–H4)", () => {
     expect(links.at(-1)?.textContent).toBe("Bộ component (kỹ thuật)");
   });
 
-  it("trang Tất cả cài đặt: thẻ có mô tả, không có thẻ Bộ component", () => {
+  it("/cai-dat mở thẳng mục đầu tiên (Cài đặt đơn); mục lục đủ mọi mục, không còn link Tất cả cài đặt, không có Bộ component ở nhóm", () => {
     renderAt("/cai-dat", ALL);
-    const region = screen.getByRole("region", { name: "Bán hàng" });
-    expect(within(region).getByRole("link", { name: /Cài đặt đơn/ }).textContent).toContain("Giữ đơn nháp");
-    const hub = document.querySelector(".settings-groups");
-    expect(hub).not.toBeNull();
-    expect(hub?.textContent).not.toContain("Bộ component");
-    // ux-0312: trang có đầu trang chuẩn.
-    expect(screen.getByRole("heading", { level: 1, name: "Cài đặt" })).toBeTruthy();
+    const toc = screen.getByRole("navigation", { name: "Mục lục cài đặt" });
+    expect(within(toc).queryByRole("link", { name: "Tất cả cài đặt" })).toBeNull();
+    expect(
+      within(toc)
+        .getByRole("link", { name: /Cài đặt đơn/ })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+    expect(document.querySelector(".settings-groups")).toBeNull();
   });
 
   it("chưa được giao cài đặt nào → câu hướng dẫn", () => {
@@ -146,7 +147,7 @@ describe("mục lục Cài đặt (H2–H4)", () => {
 });
 
 describe("số đỏ hệ thống cần xem (H3, H5)", () => {
-  it("2 việc hỏng + 1 không chắc + ingest ngừng → số đỏ ở Việc nền, chấm ở Sức khỏe, tổng ở menu, hộp đỏ ở trang", async () => {
+  it("2 việc hỏng + 1 không chắc + ingest ngừng → số đỏ ở Việc nền, chấm ở Sức khỏe, tổng ở menu", async () => {
     api.getPlatformHealth.mockImplementation(() => ok(health({ dead: 2, inDoubt: 1, ingestAge: 245 })));
     renderAt("/nhan-vien", ALL);
     const menu0 = screen.getByRole("navigation", { name: "Menu chính" });
@@ -168,13 +169,6 @@ describe("số đỏ hệ thống cần xem (H3, H5)", () => {
         .getByRole("link", { name: /Sức khỏe hệ thống/ })
         .querySelector(".nav-n")?.textContent,
     ).toBe("•");
-    cleanup();
-    renderAt("/cai-dat", ALL);
-    const box = await screen.findByRole("alert");
-    expect(box.textContent).toContain("3 việc nền hỏng hoặc không chắc đã gửi");
-    expect(box.textContent).toContain("ingest ngừng");
-    const card = screen.getByRole("region", { name: "Hệ thống" });
-    expect(within(card).getByRole("link", { name: /Việc nền/ }).textContent).toContain("2 hỏng · 1 không chắc đã gửi");
   });
 
   it.each([

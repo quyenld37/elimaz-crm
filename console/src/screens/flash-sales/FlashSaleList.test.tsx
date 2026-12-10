@@ -122,19 +122,21 @@ describe("Danh sách", () => {
     for (const [name, text] of want) expect(cell(name).textContent).toBe(text);
   });
 
-  it("30 đợt: trang đầu 20, Tải thêm lấy nốt 10", async () => {
+  it("30 đợt: 50 dòng/trang hiện đủ 30; chọn 20 dòng/trang thì trang 1 có 20, Trang sau có nốt 10", async () => {
     fake.sales = Array.from({ length: 30 }, (_, i) =>
       sale({ id: `0195f3b2-0000-7000-8000-00000000a${String(i).padStart(3, "0")}`, name: `Đợt số ${String(i + 1)}` }),
     );
     renderAt("/khuyen-mai/flash-sale");
     await showAll();
     await screen.findByText("Đợt số 1");
-    expect(screen.getAllByRole("button", { name: /^Thao tác/ })).toHaveLength(20);
-    expect(screen.getByText(/Đang xem 20 đợt/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /^Tải thêm/ }));
     await screen.findByText("Đợt số 30");
     expect(screen.getAllByRole("button", { name: /^Thao tác/ })).toHaveLength(30);
-    expect(screen.queryByRole("button", { name: /^Tải thêm/ })).toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), { target: { value: "20" } });
+    expect(screen.getAllByRole("button", { name: /^Thao tác/ })).toHaveLength(20);
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    await screen.findByText("Đợt số 30");
+    expect(screen.getAllByRole("button", { name: /^Thao tác/ })).toHaveLength(10);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Trang sau" }).disabled).toBe(true);
   });
 
   it("mặc định thẻ Đang mở: gửi ?status=open, thẻ đang chọn aria-selected, Tất cả nằm cuối", async () => {

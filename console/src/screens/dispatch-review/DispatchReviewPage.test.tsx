@@ -118,13 +118,11 @@ describe("Chờ duyệt gửi", () => {
     expect(screen.queryByText("Không có đơn nào cần duyệt")).toBeNull();
   });
 
-  it("còn trang sau thì có nút Tải thêm và nối tiếp, không trùng", async () => {
+  it("còn trang sau mà trang chưa đủ dòng thì tự lấy tiếp bằng con trỏ và nối vào, không trùng", async () => {
     fake.items = [item(1), item(2), item(3)];
     fake.pageSize = 2;
     renderAt(PATH);
     await screen.findByText("WEB-20482");
-    expect(screen.queryByText("WEB-20483")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Tải thêm/ }));
     await screen.findByText("WEB-20483");
     expect(screen.getAllByText(/^WEB-2048/)).toHaveLength(3);
   });

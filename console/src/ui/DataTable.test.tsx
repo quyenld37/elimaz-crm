@@ -5,7 +5,10 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataTable, type DataColumn, type DataTableProps } from "./DataTable";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear(); // số dòng/trang được nhớ trong trình duyệt
+});
 
 interface Row {
   id: string;
@@ -237,7 +240,7 @@ describe("DataTable: trạng thái", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: /Giá bán/u }).disabled).toBe(true);
     for (const b of screen.getAllByRole<HTMLButtonElement>("button", { name: /Thao tác/u }))
       expect(b.disabled).toBe(true);
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: /Tải thêm/u }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Trang sau" }).disabled).toBe(true);
   });
 
   it("trống thật: hiện EmptyState của màn, không vẽ bảng", () => {
@@ -264,27 +267,46 @@ describe("DataTable: trạng thái", () => {
   });
 });
 
-describe("DataTable: tải thêm", () => {
-  it("hiện '3 trên 9 mẫu' và nút 'Tải thêm 6' theo bước; bấm gọi onMore", () => {
+describe("DataTable: phân trang", () => {
+  const many = (n: number): Row[] =>
+    Array.from({ length: n }, (_, i) => ({ id: `r${String(i)}`, name: `Mẫu ${String(i + 1)}`, price: i }));
+
+  it("120 dòng đã tải: 50 dòng/trang, '1–50 / 120 mẫu'; Trang sau → 51–100; 20 dòng/trang → 20 dòng và về trang 1", () => {
+    render(<Harness rows={many(120)} more={{ shown: 120, hasMore: false, noun: "mẫu", onMore: () => undefined }} />);
+    expect(screen.getByText("1–50 / 120 mẫu")).toBeTruthy();
+    expect(screen.getAllByRole("row").length - 2).toBe(50); // trừ dòng đầu và dòng Tổng
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    expect(screen.getByText("51–100 / 120 mẫu")).toBeTruthy();
+    expect(screen.getByText("Mẫu 51")).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), { target: { value: "20" } });
+    expect(screen.getByText("1–20 / 120 mẫu")).toBeTruthy();
+    expect(screen.getAllByRole("row").length - 2).toBe(20);
+  });
+
+  it("biết tổng: '1–3 trên 9 mẫu', 1 trang; Trang trước khóa ở trang đầu", () => {
+    render(<Harness more={{ shown: 3, total: 9, hasMore: true, noun: "mẫu", onMore: () => undefined }} />);
+    expect(screen.getByText("1–3 trên 9 mẫu")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Trang trước" }).disabled).toBe(true);
+  });
+
+  it("còn trang trên máy chủ mà chưa đủ dòng cho trang đang mở: tự gọi onMore một lần; không biết tổng thì ghi 'còn nữa'", () => {
     const more = vi.fn();
-    render(<Harness more={{ shown: 3, total: 9, hasMore: true, step: 50, noun: "mẫu", onMore: more }} />);
-    expect(screen.getByText("3 trên 9 mẫu")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Tải thêm 6" }));
-    expect(more).toHaveBeenCalled();
+    render(<Harness rows={many(50)} more={{ shown: 50, hasMore: true, noun: "mẫu", onMore: more }} />);
+    expect(screen.getByText("1–50 · còn nữa")).toBeTruthy();
+    expect(more).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    expect(more).toHaveBeenCalledTimes(1);
   });
 
-  it("không biết tổng: còn trang tiếp thì không nói 'hết'; hết thật mới ẩn nút", () => {
-    const { rerender } = render(<Harness more={{ shown: 3, hasMore: true, noun: "mẫu", onMore: () => undefined }} />);
-    expect(screen.getByText("Đang xem 3 mẫu, còn nữa")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Tải thêm" })).toBeTruthy();
-    rerender(<Harness more={{ shown: 3, hasMore: false, noun: "mẫu", onMore: () => undefined }} />);
-    expect(screen.getByText("Đã xem hết 3 mẫu")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Tải thêm/u })).toBeNull();
-  });
-
-  it("đang tải thêm: nút quay, không bấm lại được", () => {
+  it("đang tải trang sau: khóa mọi nút phân trang", () => {
     render(<Harness more={{ shown: 3, hasMore: true, loading: true, noun: "mẫu", onMore: () => undefined }} />);
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: /Tải thêm/u }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Trang sau" }).disabled).toBe(true);
+  });
+
+  it("hết thật (hasMore false): ghi '1–3 / 3 mẫu', Trang sau khóa", () => {
+    render(<Harness more={{ shown: 3, hasMore: false, noun: "mẫu", onMore: () => undefined }} />);
+    expect(screen.getByText("1–3 / 3 mẫu")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Trang sau" }).disabled).toBe(true);
   });
 });
 

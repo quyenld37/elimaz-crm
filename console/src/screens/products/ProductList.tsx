@@ -4,7 +4,6 @@
 // cùng bộ lọc, nên quay lại từ trang sửa mẫu giữ nguyên. Khóa truy vấn bắt đầu bằng chủ đề catalog.product: báo hiệu
 // realtime tải lại danh sách đang mở.
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PagerBar, usePager } from "../ma-giam-gia/MoreBar";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import {
@@ -43,7 +42,9 @@ import {
   Tabs,
   type ActionMenuItem,
   type DataColumn,
+  type DataTableMore,
   type TabItem,
+  usePaging,
   deletedStatusOptions,
 } from "../../ui";
 import {
@@ -196,8 +197,17 @@ export function ProductList() {
     initialPageParam: "",
     getNextPageParam: (last) => last.nextCursor,
   });
-  const pager = usePager(list);
-  const items = useMemo(() => (list.data === undefined ? undefined : pager.rows), [list.data, pager.rows]);
+  const items = useMemo(() => list.data?.pages.flatMap((p) => p.items), [list.data]);
+  const more: DataTableMore | undefined =
+    items === undefined
+      ? undefined
+      : {
+          shown: items.length,
+          hasMore: list.hasNextPage,
+          noun: "mẫu",
+          onMore: () => void list.fetchNextPage(),
+          loading: list.isFetchingNextPage,
+        };
   const deleted = useQuery({
     queryKey: queryKey(TOPICS.product, "deleted"),
     queryFn: () => unwrap(listDeletedProducts()),
@@ -347,7 +357,7 @@ export function ProductList() {
                 phoneMenu.length > 0 && <ActionMenu label="Thao tác khác" items={phoneMenu} />
               ) : (
                 <>
-                  {headerMenu.length > 0 && <ActionMenu label="Thao tác khác" items={headerMenu} />}
+                  {headerMenu[0] !== undefined && <Button onClick={headerMenu[0].onSelect}>Xuất Excel</Button>}
                   {canManage && <Button to={IMPORT_EXCEL}>Nhập Excel</Button>}
                 </>
               )}
@@ -443,6 +453,7 @@ export function ProductList() {
                   filtered={filtered}
                   filteredText={summary !== "" ? `Đang lọc: ${summary}.` : undefined}
                   onClearFilters={clearFilters}
+                  more={more}
                 />
               )}
               {view === "grid" && list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
@@ -458,10 +469,7 @@ export function ProductList() {
                 />
               )}
               {view === "grid" && items !== undefined && items.length > 0 && (
-                <ProductGrid items={items} showAvailable={showAvailable} rowActions={rowActions} />
-              )}
-              {items !== undefined && items.length > 0 && (
-                <PagerBar text={`${String(items.length)} mẫu`} pager={pager} />
+                <ProductGrid items={items} more={more} showAvailable={showAvailable} rowActions={rowActions} />
               )}
             </>
           )}
@@ -620,12 +628,15 @@ function Thumb({ p }: { p: ProductListItem }) {
 
 interface ProductGridProps {
   items: readonly ProductListItem[];
+  more: DataTableMore | undefined;
   showAvailable: boolean;
   rowActions: (p: ProductListItem) => ActionMenuItem[];
 }
 
 /** Lưới ảnh (HV17): ảnh to như trang web để soát ảnh; bấm vào ô mở trang sửa mẫu. */
-function ProductGrid({ items, showAvailable, rowActions }: ProductGridProps) {
+function ProductGrid({ items: all, more, showAvailable, rowActions }: ProductGridProps) {
+  const paging = usePaging(all, more, (p) => p.id);
+  const items = paging.rows ?? [];
   return (
     <>
       <ul className="pl-grid" aria-label="Sản phẩm dạng lưới ảnh">
@@ -658,6 +669,7 @@ function ProductGrid({ items, showAvailable, rowActions }: ProductGridProps) {
           );
         })}
       </ul>
+      {paging.footer}
     </>
   );
 }

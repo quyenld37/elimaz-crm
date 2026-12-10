@@ -178,22 +178,21 @@ describe("Danh sách yêu cầu", () => {
     expect(box().value).toBe("");
   });
 
-  it("200 yêu cầu: tải 50 dòng mỗi lần theo con trỏ; còn nextCursor thì còn nút Tải thêm", async () => {
+  it("200 yêu cầu: tải 50 dòng mỗi lần theo con trỏ; Trang sau lấy trang kế, hết thì Trang sau khóa", async () => {
     fake.rows = Array.from({ length: 200 }, (_, i) => summary({ id: `x${String(i)}`, ref: `YC${String(10000 + i)}` }));
     renderAt("/don/yeu-cau");
     await row("YC10000");
     expect(screen.getAllByRole("row")).toHaveLength(51);
-    expect(screen.getByText("Đang xem 50 yêu cầu, còn nữa")).toBeTruthy();
+    expect(screen.getByText("1–50 · còn nữa")).toBeTruthy();
     for (let n = 100; n <= 200; n += 50) {
-      fireEvent.click(screen.getByRole("button", { name: "Tải thêm" }));
-      await waitFor(() => {
-        expect(screen.getAllByRole("row")).toHaveLength(n + 1);
-      });
+      fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+      await screen.findByText(new RegExp(`^${String(n - 49)}–${String(n)}`));
+      expect(screen.getAllByRole("row")).toHaveLength(51);
     }
     expect(fake.listCalls.map((q) => q.get("cursor"))).toEqual([null, "50", "100", "150"]);
     expect(fake.listCalls.every((q) => q.get("limit") === "50")).toBe(true);
-    expect(screen.getByText("Đã xem hết 200 yêu cầu")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Tải thêm" })).toBeNull();
+    expect(screen.getByText("151–200 / 200 yêu cầu")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Trang sau" }).disabled).toBe(true);
   });
 
   it("báo hiệu order_request.changed tải lại danh sách và số: yêu cầu mới tự hiện", async () => {
