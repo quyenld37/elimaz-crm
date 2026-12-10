@@ -383,6 +383,18 @@ describe("Dashboard — dữ liệu khó", () => {
 });
 
 describe("Dashboard — Việc cần làm ngay (HV12)", () => {
+  it("bố cục: bốn số chính hiện trước, Việc cần làm là một hàng chip gọn ngay dưới (không khối to phía trên)", async () => {
+    renderDashboard(fakeReports());
+    await screen.findByRole("link", { name: /^Đơn lên/ });
+    const todo = await screen.findByRole("region", { name: "Việc cần làm ngay" });
+    await within(todo).findByRole("link", { name: "Mở Gọi lại khách" });
+    const tiles = document.querySelector(".ui-stats");
+    expect(tiles).not.toBeNull();
+    // DOCUMENT_POSITION_FOLLOWING (4): khối việc đứng sau các ô số.
+    expect((tiles as Node).compareDocumentPosition(todo) & 4).toBe(4);
+    expect(todo.querySelectorAll("a.todo-chip").length).toBeGreaterThan(0);
+  });
+
   it("mỗi việc có số và nút Mở tới đúng màn; việc số 0 không hiện; quá hạn nói riêng; gọi đúng một GET /todo", async () => {
     const f = fakeReports();
     renderDashboard(f);

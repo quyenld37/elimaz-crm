@@ -347,3 +347,27 @@
 .ui-panel-dialog:has(.ld.cols) {
   max-width: 1040px;
 }
+
+/* Đơn nháp đang mở: mỗi đơn một dòng gọn (mã + tiền, hạn giữ hàng dưới), nút Tiếp tục bên phải; không thẻ nền riêng. */
+.side .draft-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--rule);
+  min-width: 0;
+}
+.side .draft-info {
+  display: grid;
+  min-width: 0;
+}
+.side .draft-row > .ui-btn {
+  flex: none;
+}
+.side .draft-l1 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-sm);
+  min-width: 0;
+}

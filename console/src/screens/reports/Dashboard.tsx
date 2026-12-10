@@ -40,9 +40,6 @@ import { useReportPeriod } from "./useReportPeriod";
 export const REFRESH_MS = 60_000;
 export const TEXT_BACKGROUND = "Báo cáo nặng, đang chạy nền. Sẽ báo khi xong.";
 
-const SUB =
-  "Việc cần làm ngay và doanh số của shop theo kỳ.";
-
 const PLACED: Cell = { metric: "placed" };
 const ACTIVE: Cell = { metric: "placed_active" };
 
@@ -218,13 +215,14 @@ function dayColumns(d: SalesDashboardReport): DataColumn<SalesDashboardDayRow>[]
   ];
 }
 
-function Overview({ d, period, at, canTop, canStock }: BodyProps) {
+function Overview({ d, period, at, canTop, canStock, todo }: BodyProps & { todo: ReactNode }) {
   const completed: Cell["basis"] = "completed";
   return (
     <>
       <div className="meta">
         <span>
-          Tính theo <b>ngày lên đơn</b> (thành công, hoàn: ngày hoàn tất) · {periodText(period.from, period.to)}
+          {periodText(period.from, period.to)} · tính theo <b>ngày lên đơn</b> · hủy, hoàn:{" "}
+          <Link to={ordersReportHref(period)}>Báo cáo đơn</Link>
         </span>
         <span>
           Cập nhật lúc <b>{clockTime(at)}</b>
@@ -276,9 +274,7 @@ function Overview({ d, period, at, canTop, canStock }: BodyProps) {
           />
         )}
       </StatTiles>
-      <p className="xs muted">
-        Chi tiết hủy, hoàn: <Link to={ordersReportHref(period)}>Báo cáo đơn</Link>.
-      </p>
+      {todo}
 
       {d.placed.orders === 0 && (
         <EmptyState title={emptyText(period)} text="Đơn nháp chưa chốt không tính. Chọn kỳ khác để xem số cũ." />
@@ -365,7 +361,7 @@ export function Dashboard() {
   return (
     <SalesReportPage
       title="Tổng quan"
-      sub={canSales ? SUB : "Việc cần làm ngay của bạn."}
+      sub={canSales ? undefined : "Việc cần làm ngay của bạn."}
       rep={rep}
       exp={exp}
       periodBad={bad !== null}
@@ -373,7 +369,10 @@ export function Dashboard() {
     >
       <div className={showPanel ? "dd is-open" : "dd"}>
         <div className="rep-main stack">
-          <TodoBlock />
+          {/* Có quyền doanh số: khối này nằm dưới các số chính (trong Overview); ở đây chỉ khi chưa có số để hiện. */}
+          {(!canSales || rep.phase === "error" || rep.phase === "background" || rep.phase === "failed") && (
+            <TodoBlock />
+          )}
           {canSales && (
             <>
               <ReportPeriodPicker rp={rp} disabled={loading} />
@@ -409,6 +408,7 @@ export function Dashboard() {
                     at={rep.updatedAt}
                     canTop={period.from === period.to}
                     canStock={access.can("inventory.read")}
+                    todo={<TodoBlock />}
                   />
                 </CellContext>
               )}

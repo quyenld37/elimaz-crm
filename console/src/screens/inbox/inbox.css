@@ -93,9 +93,9 @@
   color: var(--label);
 }
 .chip-on {
-  background: var(--surface-strong);
-  border-color: var(--ink);
-  color: var(--ink);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-deep);
   font-weight: 600;
 }
 .top-chip[aria-pressed="false"]:hover {
@@ -345,9 +345,9 @@
   border-radius: 999px;
 }
 .q-chips .ui-btn[aria-pressed="true"] {
-  background: var(--surface-strong);
-  border-color: var(--ink);
-  color: var(--ink);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-deep);
   font-weight: 600;
 }
 .f-panel {
@@ -388,8 +388,8 @@
   padding: 0 6px;
   border-radius: 999px;
   /* Bản B (hop-chat-b): số chưa đọc nền nâu (--ink) chữ trắng; chưa đọc không phải việc gấp nên không đỏ. */
-  background: var(--surface-strong);
-  color: var(--ink);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
   font: 700 11px/1 var(--font-body);
   font-variant-numeric: tabular-nums;
   flex: none;
@@ -717,4 +717,16 @@
   font-weight: 600;
   line-height: 1;
   color: var(--ink);
+}
+
+/* "Xem tin cũ hơn": liên kết chữ giữa khung tin, không phải nút có viền to. */
+.more-btn .ui-btn {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent-deep);
+  min-height: 28px;
+  font-size: 13px;
+}
+.more-btn .ui-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
 }

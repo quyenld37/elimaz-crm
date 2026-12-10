@@ -169,34 +169,43 @@
   }
 }
 
-/* Khối "Việc cần làm ngay" (HV12): số hiện tại, không theo kỳ (viền đậm để khác ô theo kỳ). */
+/* "Việc cần làm" (HV12): một hàng chip gọn dưới các số chính, số hiện tại không theo kỳ. */
 .rp .todo {
-  border: 1px solid var(--rule);
-  background: var(--surface);
-  border-radius: var(--r-box);
-  padding: var(--space-md);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
   min-width: 0;
+}
+.rp .todo-h {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label);
 }
 .rp .todo-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-}
-.rp .todo-list li {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-sm);
-  padding: 8px 0;
-  border-bottom: 1px solid var(--rule);
 }
-.rp .todo-list li:last-child {
-  border-bottom: 0;
+.rp .todo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  text-decoration: none;
 }
-@media (max-width: 759px) {
-  .rp .todo {
-    padding: var(--space-sm) 12px;
-  }
+.rp .todo-chip:hover {
+  border-color: var(--edge);
 }
 
 /* So kỳ trước trong ô số: tốt đậm, xấu đỏ (chỉ dùng màu đã có). */

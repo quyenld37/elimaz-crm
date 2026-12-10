@@ -11,7 +11,7 @@ import type { ExportRun } from "./useRunNotice";
 
 export interface SalesReportPageProps {
   title: string;
-  sub: string;
+  sub?: string;
   /** Thẻ của báo cáo trong trang Báo cáo (HV21); Tổng quan không thuộc thẻ nào. */
   tab?: ReportTab;
   /** Có dòng "Phạm vi" của báo cáo bán hàng (mặc định có; Xuất nhập tồn là báo cáo kho nên tắt). */

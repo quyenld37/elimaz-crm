@@ -217,7 +217,7 @@
   border-bottom-left-radius: 4px;
 }
 .msg.out .bub {
-  background: var(--surface-strong);
+  background: var(--accent-soft);
   color: var(--ink);
   border-bottom-right-radius: 4px;
 }

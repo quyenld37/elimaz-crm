@@ -6,7 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { getTodo, type Todo } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { Button, Count, EmptyState, ErrorState, LoadingState } from "../../ui";
+import { Link } from "react-router";
+import { Count, ErrorState, LoadingState } from "../../ui";
 
 export const TODO_REFRESH_MS = 60_000;
 
@@ -31,12 +32,9 @@ export function TodoBlock() {
   });
   const items = (q.data?.items ?? []).filter((i) => i.count > 0);
   return (
-    <section className="todo stack-sm" aria-label="Việc cần làm ngay">
-      <div className="row-between">
-        <h3>Việc cần làm ngay</h3>
-        <span className="xs muted">Số hiện tại, không theo kỳ</span>
-      </div>
-      {q.isPending && <LoadingState active label="Đang tải việc cần làm" kind="lines" rows={3} />}
+    <section className="todo" aria-label="Việc cần làm ngay">
+      <h3 className="todo-h">Việc cần làm</h3>
+      {q.isPending && <LoadingState active label="Đang tải việc cần làm" kind="lines" rows={1} />}
       {q.isError && (
         <ErrorState
           error={q.error}
@@ -46,23 +44,18 @@ export function TodoBlock() {
           }}
         />
       )}
-      {q.isSuccess && items.length === 0 && (
-        <EmptyState title="Không có việc nào cần làm ngay" text="Việc mới sẽ hiện ở đây khi có." />
-      )}
+      {q.isSuccess && items.length === 0 && <span className="small muted">Không có việc nào cần làm ngay</span>}
       {items.length > 0 && (
         <ul className="todo-list">
           {items.map((i) => (
             <li key={i.kind}>
-              <span className="grow">
-                {TODO_KINDS[i.kind].label} <Count n={i.count} />
+              <Link className="todo-chip" to={TODO_KINDS[i.kind].to} aria-label={`Mở ${TODO_KINDS[i.kind].label}`}>
+                <span aria-hidden="true">{TODO_KINDS[i.kind].label}</span>
+                <Count n={i.count} />
                 {i.overdue !== undefined && i.overdue > 0 && (
-                  <span className="err-text">{` · quá hạn ${String(i.overdue)}`}</span>
+                  <span className="err-text">{`quá hạn ${String(i.overdue)}`}</span>
                 )}
-              </span>
-              <Button size="sm" to={TODO_KINDS[i.kind].to}>
-                <span aria-hidden="true">Mở</span>
-                <span className="sr-only">{`Mở ${TODO_KINDS[i.kind].label}`}</span>
-              </Button>
+              </Link>
             </li>
           ))}
         </ul>

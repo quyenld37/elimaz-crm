@@ -107,6 +107,35 @@ describe("lên đơn trong khung chat (01 mục 6)", () => {
     expect(f.writes.filter((w) => w.path.includes("/tags/"))).toHaveLength(0);
   });
 
+  it("Lên đơn mở POPUP (hộp thoại) chứa form; đóng bằng nút × hoặc Esc thì nút Lên đơn hiện lại, form biến mất", async () => {
+    renderPanel();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Lên đơn cho khách này" }));
+    const dlg = await screen.findByRole("dialog", { name: "Lên đơn" });
+    expect(dlg.textContent).toContain("Form lên đơn giả");
+    fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(screen.getByRole("button", { name: "Lên đơn cho khách này" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Lên đơn cho khách này" }));
+    await screen.findByRole("dialog", { name: "Lên đơn" });
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
+  it("tạo đơn xong thì popup tự đóng (không bắt người dùng bấm đóng)", async () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Lên đơn cho khách này" }));
+    const p = await props();
+    p.onCreated?.(created);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
   it("không có order.create → khung lên đơn khóa sẵn kèm lý do, không có nút Lên đơn (HV28)", () => {
     renderPanel([], [onPage("conversation.read"), onPage("conversation.reply")]);
     expect(screen.getByText("Bạn chưa lên đơn được ở đây.")).toBeTruthy();
@@ -134,6 +163,13 @@ describe("hoàn tất đơn nháp từ Live (LV04, HV25)", () => {
     });
     return { f, p };
   }
+
+  it("Hoàn tất đơn nháp cũng mở popup mang tên đơn; mỗi đơn nháp một dòng có mã, tiền, hạn giữ hàng", async () => {
+    renderPanel([draftRef]);
+    expect(screen.getByText("giữ hàng tới", { exact: false })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hoàn tất DH0001238" }));
+    expect(await screen.findByRole("dialog", { name: "Hoàn tất đơn DH0001238" })).toBeTruthy();
+  });
 
   it("đơn nháp hiện trong Đơn nháp đang mở; Hoàn tất mở form sửa đơn đó, lưu xong confirmOrder với version mới nhất", async () => {
     const f = renderPanel([draftRef]);

@@ -3,6 +3,10 @@
    (bảng, ô nhập, nút) thêm cùng màn đó. */
 :root {
   --paper: #ffffff;
+  /* Màu nhấn của CRM (chủ shop 10/12: CRM không bắt buộc màu thương hiệu): nút chính, mục đang chọn. */
+  --accent: #3b5bdb;
+  --accent-deep: #2f49b3;
+  --accent-soft: #edf1ff;
   --surface: #f7f6f4;
   --rule: #e4dfda;
   --ink: #2b2624;
@@ -170,7 +174,8 @@ a {
   /* Bản B (03/12): mục đang chọn chỉ nền be + chữ đậm vừa, không vạch đỏ một bên (DESIGN.md: đỏ chỉ cho việc gấp). */
   border-left-color: transparent;
   font-weight: 600;
-  background: var(--surface);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
 }
 .nav-a:hover {
   background: var(--surface);
@@ -463,11 +468,11 @@ th > .stack-sm {
   white-space: nowrap;
 }
 .btn-dark {
-  background: var(--ink);
+  background: var(--accent);
   color: var(--paper);
 }
 .btn-dark:hover {
-  background: var(--band);
+  background: var(--accent-deep);
 }
 .btn-line:hover {
   background: var(--surface);
@@ -1030,9 +1035,9 @@ dialog.drawer {
   color: var(--ink);
 }
 .toggle[aria-pressed="true"] {
-  background: var(--surface-strong);
-  border-color: var(--ink);
-  color: var(--ink);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-deep);
   font-weight: 600;
 }
 

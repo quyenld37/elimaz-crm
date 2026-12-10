@@ -57,6 +57,17 @@ describe("gọi điện trong thẻ khách", () => {
 });
 
 describe("hộp thoại kết quả cuộc gọi (HV30)", () => {
+  it("Hủy đóng hộp thoại và không ghi gì lên máy chủ", async () => {
+    const f = stubSide(sideFake());
+    renderSide(callCard());
+    const dlg = await openDialog();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Hủy" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(f.writes.length).toBe(0);
+  });
+
   it("sáu kết quả", async () => {
     stubSide(sideFake());
     renderSide(callCard());

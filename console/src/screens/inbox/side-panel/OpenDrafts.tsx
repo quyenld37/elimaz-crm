@@ -18,27 +18,29 @@ export function OpenDrafts({ drafts, canComplete, onComplete }: OpenDraftsProps)
     <div className="sec">
       <h3>Đơn nháp đang mở</h3>
       {drafts.map((d) => (
-        <div key={d.id} className="box box-info small draft-box">
-          <div className="draft-r1">
-            <b className="ellip" title={`tạo ${shortTime(d.createdAt)}`}>
-              {d.code}
-            </b>
-            {canComplete && (
-              <Button
-                size="sm"
-                aria-label={`Hoàn tất ${d.code}`}
-                onClick={() => {
-                  onComplete(d);
-                }}
-              >
-                Tiếp tục
-              </Button>
+        <div key={d.id} className="draft-row small">
+          <div className="draft-info">
+            <span className="draft-l1">
+              <b className="ellip" title={`tạo ${shortTime(d.createdAt)}`}>
+                {d.code}
+              </b>
+              <span className="money">{formatMoney(d.grandTotal)}</span>
+            </span>
+            {d.draftExpiresAt !== undefined && (
+              <span className="xs muted">{`giữ hàng tới ${shortTime(d.draftExpiresAt)}`}</span>
             )}
           </div>
-          <span>
-            <span className="money">{formatMoney(d.grandTotal)}</span>
-            {d.draftExpiresAt !== undefined && ` · giữ hàng tới ${shortTime(d.draftExpiresAt)}`}
-          </span>
+          {canComplete && (
+            <Button
+              size="sm"
+              aria-label={`Hoàn tất ${d.code}`}
+              onClick={() => {
+                onComplete(d);
+              }}
+            >
+              Tiếp tục
+            </Button>
+          )}
         </div>
       ))}
     </div>
