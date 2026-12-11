@@ -54,7 +54,9 @@ func StartValkey(t testing.TB) *Valkey {
 	})
 	port, err := oexec.CommandContext(ctx, "docker", "port", v.id, "6379/tcp").Output() //nolint:gosec // mã container do docker trả
 	if err != nil {
-		t.Fatalf("testkit: docker port valkey: %v", err)
+		// Container thoát ngay thì không có cổng: kèm log để thấy lý do (CI GitHub báo cụt "exit status 1").
+		logs, _ := oexec.Command("docker", "logs", "--tail", "20", v.id).CombinedOutput() //nolint:gosec,noctx // mã container do docker trả
+		t.Fatalf("testkit: docker port valkey: %v; log container: %s", err, logs)
 	}
 	_, p, err := net.SplitHostPort(strings.TrimSpace(strings.Split(string(port), "\n")[0]))
 	if err != nil {

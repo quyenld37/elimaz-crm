@@ -633,7 +633,8 @@ func (r remoteEnv) run(t *testing.T, extra []string, args ...string) (string, in
 	cmd := exec.CommandContext(t.Context(), "bash", append([]string{filepath.Join(repoRoot(t), "scripts/ci/remote-test.sh")}, args...)...)
 	cmd.Dir = r.dir
 	env := slices.DeleteFunc(os.Environ(), func(kv string) bool {
-		return strings.HasPrefix(kv, "CRM_CI_RUNNER=") || strings.HasPrefix(kv, "CRM_CI_POOL_")
+		// TASK_FILE: ci.yml đặt sẵn cho cả job (task của worktree CI); test này tự quyết tệp task qua extra.
+		return strings.HasPrefix(kv, "CRM_CI_RUNNER=") || strings.HasPrefix(kv, "CRM_CI_POOL_") || strings.HasPrefix(kv, "TASK_FILE=")
 	})
 	cmd.Env = append(append(append(env, "CRM_CI_POOL_DIR="+r.pool), r.env...), extra...)
 	out, err := cmd.CombinedOutput()
