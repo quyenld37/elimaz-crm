@@ -4,7 +4,16 @@
 // docs/mockups/m2/png/khach-{danh-sach,ho-so,gop}-{1512,390,360}.png.
 import type { Page } from "@playwright/test";
 import type { Customer, CustomerListItem, CustomerTag, TimelineItem } from "../src/api";
-import { OWNER_GRANTS, expect, forEachViewport, json, noHorizontalScroll, test, type FakeApi } from "./fixtures";
+import {
+  OWNER_GRANTS,
+  expect,
+  forEachViewport,
+  json,
+  jsonFirstPage,
+  noHorizontalScroll,
+  test,
+  type FakeApi,
+} from "./fixtures";
 
 const id = (n: number) => `0195f3b2-0000-7000-8000-0000000c${String(n).padStart(4, "0")}`;
 const COMPANY = "Công ty TNHH Thương mại Dịch vụ Thời trang Hoàng Gia Minh Châu";
@@ -160,9 +169,8 @@ const TIMELINE: TimelineItem[] = [
 async function customerApi(api: FakeApi, rows: CustomerListItem[] = ROWS) {
   await api.live({ grants: GRANTS });
   await api.on(/\/api\/v1\/customers(\?|$)/, (r) => {
-    const sp = new URL(r.request().url()).searchParams;
-    const q = sp.get("q");
-    if (q === null) return json(r, 200, sp.has("cursor") ? { items: [] } : { items: rows, nextCursor: "c2" });
+    const q = new URL(r.request().url()).searchParams.get("q");
+    if (q === null) return jsonFirstPage(r, rows);
     const d = q.replace(/\D/g, "");
     const hits = rows
       .filter((c) => d !== "" && c.phones.some((p) => p.endsWith(d)))

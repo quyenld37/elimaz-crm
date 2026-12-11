@@ -4,7 +4,16 @@
 // chụp test-results/order-requests-*.png để so với mockup.
 import type { Page } from "@playwright/test";
 import type { Order, OrderRequest, OrderRequestKind, OrderRequestStatus, OrderRequestSummary } from "../src/api";
-import { OWNER_GRANTS, expect, forEachViewport, json, noHorizontalScroll, test, type FakeApi } from "./fixtures";
+import {
+  OWNER_GRANTS,
+  expect,
+  forEachViewport,
+  json,
+  jsonFirstPage,
+  noHorizontalScroll,
+  test,
+  type FakeApi,
+} from "./fixtures";
 
 const id = (n: number) => `0195f3b2-0000-7000-8000-0000000e${String(n).padStart(4, "0")}`;
 const ORD = id(500);
@@ -158,13 +167,7 @@ const ORDER: Order = {
 
 async function requestApi(api: FakeApi, detail: OrderRequest = DETAIL) {
   await api.live({ grants: GRANTS });
-  await api.on(/\/api\/v1\/order-requests(\?|$)/, (r) =>
-    json(
-      r,
-      200,
-      new URL(r.request().url()).searchParams.has("cursor") ? { items: [] } : { items: ROWS, nextCursor: "c2" },
-    ),
-  );
+  await api.on(/\/api\/v1\/order-requests(\?|$)/, (r) => jsonFirstPage(r, ROWS));
   await api.on(/\/api\/v1\/order-requests\/[^/?]+$/, (r) => json(r, 200, detail));
   // Đăng ký sau đường chi tiết: route đăng ký sau được xét trước.
   await api.on(/\/api\/v1\/order-requests\/counts$/, (r) => json(r, 200, COUNTS));

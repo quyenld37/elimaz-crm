@@ -4,7 +4,7 @@
 // thẻ, không cuộn ngang) và chụp test-results/kho-*.png để so với docs/mockups/m3/png/kho-{1512,390,360}.png.
 import type { Page } from "@playwright/test";
 import type { LabelBatch, OrderListItem, PickingList, Return } from "../src/api";
-import { OWNER_GRANTS, expect, json, noHorizontalScroll, test, type FakeApi } from "./fixtures";
+import { OWNER_GRANTS, expect, json, jsonFirstPage, noHorizontalScroll, test, type FakeApi } from "./fixtures";
 
 const id = (n: number) => `0195f3b2-0000-7000-8000-0000000d${String(n).padStart(4, "0")}`;
 const WH = id(9001);
@@ -137,13 +137,7 @@ async function warehouseApi(api: FakeApi) {
   await api.on("**/api/v1/inventory/warehouses", (r) =>
     json(r, 200, [{ id: WH, code: "MAIN", name: "Kho chính", status: "active" }]),
   );
-  await api.on(/\/api\/v1\/orders(\?|$)/, (r) =>
-    json(
-      r,
-      200,
-      new URL(r.request().url()).searchParams.has("cursor") ? { items: [] } : { items: ROWS, nextCursor: "c2" },
-    ),
-  );
+  await api.on(/\/api\/v1\/orders(\?|$)/, (r) => jsonFirstPage(r, ROWS));
   await api.on(/\/api\/v1\/carrier-accounts(\?|$)/, (r) =>
     json(r, 200, {
       items: [

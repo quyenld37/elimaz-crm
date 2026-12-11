@@ -41,6 +41,14 @@ const isApi = (url: URL) => /^\/(api|health)\//.test(url.pathname);
 export const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
+/** Danh sách có trang sau: trang đầu trả `items` kèm nextCursor; trang có `cursor` trả rỗng (bảng tự lấy tiếp không lặp dòng). */
+export const jsonFirstPage = (route: Route, items: unknown[]) =>
+  json(
+    route,
+    200,
+    new URL(route.request().url()).searchParams.has("cursor") ? { items: [] } : { items, nextCursor: "c2" },
+  );
+
 /** Nhật ký yêu cầu ghi của API giả có trạng thái, và lỗi trả cho lần ghi kế tiếp (mã HTTP, mã lỗi). */
 export interface WriteLog {
   writes: { method: string; path: string; key: string | null; body: unknown }[];

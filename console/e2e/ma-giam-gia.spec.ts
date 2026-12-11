@@ -3,7 +3,16 @@
 // kiểm bố cục không tràn và chụp test-results/ma-giam-gia-*.png để so với docs/mockups/m2/png/ma-giam-gia-*.png.
 import type { Page } from "@playwright/test";
 import type { Coupon, CouponBatch, CouponRedemption } from "../src/api";
-import { OWNER_GRANTS, expect, forEachViewport, json, noHorizontalScroll, test, type FakeApi } from "./fixtures";
+import {
+  OWNER_GRANTS,
+  expect,
+  forEachViewport,
+  json,
+  jsonFirstPage,
+  noHorizontalScroll,
+  test,
+  type FakeApi,
+} from "./fixtures";
 
 const id = (n: number) => `0195f3b2-0000-7000-8000-0000000d${String(n).padStart(4, "0")}`;
 const BATCH = id(90);
@@ -116,13 +125,7 @@ const REDEMPTIONS: CouponRedemption[] = [
 
 async function couponApi(api: FakeApi) {
   await api.live({ grants: GRANTS });
-  await api.on(/\/api\/v1\/coupons(\?|$)/, (r) =>
-    json(
-      r,
-      200,
-      new URL(r.request().url()).searchParams.has("cursor") ? { items: [] } : { items: ROWS, nextCursor: "c2" },
-    ),
-  );
+  await api.on(/\/api\/v1\/coupons(\?|$)/, (r) => jsonFirstPage(r, ROWS));
   await api.on(/\/api\/v1\/coupons\/[^/]+\/redemptions/, (r) => json(r, 200, { items: REDEMPTIONS }));
   await api.on(/\/api\/v1\/coupons\/[^/?]+$/, (r) => json(r, 200, base));
   await api.on(/\/api\/v1\/coupon-batches\/[^/]+$/, (r) => json(r, 200, BATCH_ROW));

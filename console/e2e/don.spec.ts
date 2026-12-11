@@ -15,7 +15,16 @@ import type {
   Return,
   TimelineItem,
 } from "../src/api";
-import { OWNER_GRANTS, expect, forEachViewport, json, noHorizontalScroll, test, type FakeApi } from "./fixtures";
+import {
+  OWNER_GRANTS,
+  expect,
+  forEachViewport,
+  json,
+  jsonFirstPage,
+  noHorizontalScroll,
+  test,
+  type FakeApi,
+} from "./fixtures";
 
 const id = (n: number) => `0195f3b2-0000-7000-8000-0000000f${String(n).padStart(4, "0")}`;
 const COMPANY = "Công ty TNHH Thương mại Dịch vụ Thời trang Hoàng Gia Minh Châu";
@@ -384,13 +393,7 @@ function pairOrder(r: OrderListItem, items: OrderItem[]): Order {
 
 async function orderApi(api: FakeApi, list: OrderListItem[] = ROWS) {
   await api.live({ grants: GRANTS });
-  await api.on(/\/api\/v1\/orders(\?|$)/, (r) =>
-    json(
-      r,
-      200,
-      new URL(r.request().url()).searchParams.has("cursor") ? { items: [] } : { items: list, nextCursor: "c2" },
-    ),
-  );
+  await api.on(/\/api\/v1\/orders(\?|$)/, (r) => jsonFirstPage(r, list));
   const orders = new Map<string, Order>([
     [DETAIL.id, DETAIL],
     [DELIVERED.id, DELIVERED],
