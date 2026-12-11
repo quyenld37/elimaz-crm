@@ -1,8 +1,6 @@
 module elimaz.com.vn/crm
 
-go 1.27
-
-toolchain go1.27.5
+go 1.27.5
 
 // Gói npm có thể kèm tệp .go (console/node_modules, Task 317): mẫu ./... của go và golangci-lint bỏ thư mục
 // node_modules ở mọi tầng.
