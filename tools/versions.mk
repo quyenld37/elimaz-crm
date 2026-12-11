@@ -1,7 +1,7 @@
 # Phiên bản ghim của công cụ dựng và kiểm (kế hoạch M0 bản 5, Global Constraints; ADR-44).
 # Đổi một dòng ở đây là một thay đổi phải ghi trong tệp task.
 
-GO_TOOLCHAIN        := go1.27.4
+GO_TOOLCHAIN        := go1.27.5
 GOPLS_VERSION       := v0.24.0
 GOFUMPT_VERSION     := v0.12.0
 GOIMPORTS_VERSION   := v0.52.0   # golang.org/x/tools/cmd/goimports

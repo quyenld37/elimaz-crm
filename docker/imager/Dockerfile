@@ -10,8 +10,8 @@
 
 # debian:trixie-slim (Debian 13), digest lấy ngày 18/11/2026
 ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
-# golang:1.27.4-trixie (cùng Debian 13 với image chạy), digest lấy ngày 18/11/2026
-ARG GO_IMAGE=golang:1.27.4-trixie@sha256:f18c3d73a184fb0582828510722e723b63a93f7188d11dd223d9be6f6880e65d
+# golang:1.27.5-trixie (cùng Debian 13 với image chạy), digest lấy ngày 18/11/2026
+ARG GO_IMAGE=golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c
 
 ARG VIPS_PKGS="libvips-tools=8.16.1-1+deb13u2 libheif-plugin-aomenc=1.23.6-2~deb13u1"
 

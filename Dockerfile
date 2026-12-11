@@ -5,8 +5,8 @@
 # Image chạy là distroless static: không shell, không trình quản lý gói; chạy bằng nonroot (65532). Kiểm sức khỏe
 # bằng chính tệp chạy (`crm healthcheck`).
 
-# golang:1.27.4-trixie, digest lấy ngày 18/11/2026 (cùng bản với docker/imager/Dockerfile)
-ARG GO_IMAGE=golang:1.27.4-trixie@sha256:f18c3d73a184fb0582828510722e723b63a93f7188d11dd223d9be6f6880e65d
+# golang:1.27.5-trixie, digest lấy ngày 18/11/2026 (cùng bản với docker/imager/Dockerfile)
+ARG GO_IMAGE=golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c
 # gcr.io/distroless/static-debian12:nonroot, digest của image index đa nền tảng, lấy ngày 18/11/2026
 ARG RUN_IMAGE=gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 
