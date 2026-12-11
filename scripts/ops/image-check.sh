@@ -52,7 +52,7 @@ cid=$(docker create "$IMAGE")
 files=$(docker export "$cid" | tar -t)
 docker rm "$cid" >/dev/null
 if printf '%s\n' "$files" | grep -E '(^|/)\.env' >&2; then die "image chứa tệp .env*"; fi
-printf '%s\n' "$files" | grep -qx 'crm' || die "image thiếu /crm"
+grep -qx 'crm' <<<"$files" || die "image thiếu /crm" # không dùng pipe: grep -q thoát sớm làm printf chết SIGPIPE dưới pipefail
 user=$(docker image inspect -f '{{.Config.User}}' "$IMAGE")
 [ "$user" = "65532:65532" ] || die "USER của image là '$user', muốn 65532:65532"
 
