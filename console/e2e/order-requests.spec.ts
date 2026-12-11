@@ -158,7 +158,13 @@ const ORDER: Order = {
 
 async function requestApi(api: FakeApi, detail: OrderRequest = DETAIL) {
   await api.live({ grants: GRANTS });
-  await api.on(/\/api\/v1\/order-requests(\?|$)/, (r) => json(r, 200, { items: ROWS, nextCursor: "c2" }));
+  await api.on(/\/api\/v1\/order-requests(\?|$)/, (r) =>
+    json(
+      r,
+      200,
+      new URL(r.request().url()).searchParams.has("cursor") ? { items: [] } : { items: ROWS, nextCursor: "c2" },
+    ),
+  );
   await api.on(/\/api\/v1\/order-requests\/[^/?]+$/, (r) => json(r, 200, detail));
   // Đăng ký sau đường chi tiết: route đăng ký sau được xét trước.
   await api.on(/\/api\/v1\/order-requests\/counts$/, (r) => json(r, 200, COUNTS));
@@ -185,7 +191,7 @@ forEachViewport((vp) => {
     await page.getByRole("tab", { name: /^Đã đóng/ }).click();
     await page.getByRole("radio", { name: /^Tất cả/ }).click();
     await expect(page.getByRole("link", { name: "YC0000148" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Tải thêm" })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Số dòng mỗi trang" })).toBeVisible(); // chân bảng phân trang
     await noHorizontalScroll(page);
     await shot(page, "danh-sach", vp.width);
   });

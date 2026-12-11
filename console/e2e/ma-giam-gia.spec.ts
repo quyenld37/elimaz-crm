@@ -116,7 +116,13 @@ const REDEMPTIONS: CouponRedemption[] = [
 
 async function couponApi(api: FakeApi) {
   await api.live({ grants: GRANTS });
-  await api.on(/\/api\/v1\/coupons(\?|$)/, (r) => json(r, 200, { items: ROWS, nextCursor: "c2" }));
+  await api.on(/\/api\/v1\/coupons(\?|$)/, (r) =>
+    json(
+      r,
+      200,
+      new URL(r.request().url()).searchParams.has("cursor") ? { items: [] } : { items: ROWS, nextCursor: "c2" },
+    ),
+  );
   await api.on(/\/api\/v1\/coupons\/[^/]+\/redemptions/, (r) => json(r, 200, { items: REDEMPTIONS }));
   await api.on(/\/api\/v1\/coupons\/[^/?]+$/, (r) => json(r, 200, base));
   await api.on(/\/api\/v1\/coupon-batches\/[^/]+$/, (r) => json(r, 200, BATCH_ROW));

@@ -201,12 +201,12 @@ forEachViewport((vp) => {
     const fake = await stockApi(api, { byWarehouse: { [KHO_CHINH]: many, [KHO_PHU]: [] } });
     await page.goto("/kho/ton");
     await expect(page.locator("tbody tr")).toHaveCount(50);
-    await expect(page.getByText("Đang xem 50 mẫu, còn nữa")).toBeVisible();
-    await page.getByRole("button", { name: "Tải thêm 50" }).click();
-    await expect(page.locator("tbody tr")).toHaveCount(60);
+    await expect(page.getByText("1–50 · còn nữa")).toBeVisible();
+    await page.getByRole("button", { name: "Trang sau" }).click();
+    await expect(page.locator("tbody tr")).toHaveCount(10);
     expect(fake.calls.at(-1)?.get("cursor")).toBe("50");
-    await expect(page.getByText("Đã xem hết 60 mẫu")).toBeVisible();
-    await expect(page.getByRole("button", { name: /Tải thêm/ })).toHaveCount(0);
+    await expect(page.getByText("51–60 / 60 mẫu")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Trang sau" })).toBeDisabled();
 
     await page.getByRole("searchbox", { name: "Tìm mã hàng" }).fill("ao0007");
     await expect(page.locator("tbody tr")).toHaveCount(1);

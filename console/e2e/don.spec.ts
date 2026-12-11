@@ -384,7 +384,13 @@ function pairOrder(r: OrderListItem, items: OrderItem[]): Order {
 
 async function orderApi(api: FakeApi, list: OrderListItem[] = ROWS) {
   await api.live({ grants: GRANTS });
-  await api.on(/\/api\/v1\/orders(\?|$)/, (r) => json(r, 200, { items: list, nextCursor: "c2" }));
+  await api.on(/\/api\/v1\/orders(\?|$)/, (r) =>
+    json(
+      r,
+      200,
+      new URL(r.request().url()).searchParams.has("cursor") ? { items: [] } : { items: list, nextCursor: "c2" },
+    ),
+  );
   const orders = new Map<string, Order>([
     [DETAIL.id, DETAIL],
     [DELIVERED.id, DELIVERED],
@@ -454,7 +460,7 @@ forEachViewport((vp) => {
     await orderApi(api);
     await page.goto("/don");
     await expect(page.getByRole("row", { name: /DH0001235/ })).toContainText("Chờ duyệt giảm giá");
-    await expect(page.getByRole("button", { name: "Tải thêm 50" })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Số dòng mỗi trang" })).toBeVisible(); // chân bảng phân trang
     // Task 638 (D1) bỏ nút "Đơn trùng (n)" trên danh sách; đơn nghi trùng hiện bằng chip trên dòng.
     await expect(page.getByRole("row", { name: /DH0001236/ })).toContainText("Nghi trùng");
     await expect(page.getByRole("row", { name: /DH0001198/ })).toContainText("Nghi trùng");

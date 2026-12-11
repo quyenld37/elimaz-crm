@@ -185,7 +185,7 @@ forEachViewport((vp) => {
     await page.screenshot({ path: info.outputPath(`trang-thai-d-${String(vp.width)}.png`), fullPage: true });
   });
 
-  test("1 mẫu → một dòng, Đã xem hết 1 mẫu, bấm dòng sang trang sửa mẫu", async ({ page, api }) => {
+  test("1 mẫu → một dòng, 1–1 / 1 mẫu, bấm dòng sang trang sửa mẫu", async ({ page, api }) => {
     await api.live();
     await serveProducts(api, [
       product(1, { code: "DAM0001", name: "Đầm bút chì cổ tim", minPrice: 390000, maxPrice: 390000 }),
@@ -194,7 +194,7 @@ forEachViewport((vp) => {
     await expect(page.getByText("DAM0001")).toBeVisible();
     await expect(dataRows(page)).toHaveCount(1);
     await expect(page.getByText("390.000 ₫")).toBeVisible();
-    await expect(page.getByText("Đã xem hết 1 mẫu")).toBeVisible();
+    await expect(page.getByText("1–1 / 1 mẫu")).toBeVisible();
     await noHorizontalScroll(page);
     // Trang sửa mẫu (Task 324) đọc mẫu, phân loại, thuộc tính.
     const id = "0195f3b2-0000-7000-8000-000000010001";
@@ -225,24 +225,29 @@ forEachViewport((vp) => {
     await expect(page.getByRole("heading", { name: "Đầm bút chì cổ tim" })).toBeVisible();
   });
 
-  test("200 mẫu: Tải thêm 50 theo con trỏ tới hết, mẫu đầu và mẫu cuối đều có", async ({ page, api }) => {
+  test("200 mẫu: Trang sau theo con trỏ tới hết, mẫu đầu và mẫu cuối đều có", async ({ page, api }) => {
     await api.live();
     const all = Array.from({ length: 200 }, (_, i) => product(i + 1));
     const seen = await serveProducts(api, all);
     await page.goto("/san-pham");
-    // Bản B bỏ cuộn ảo: trang theo con trỏ 50 mẫu, nút "Tải thêm 50" ở chân bảng.
-    await expect(page.getByText("Đang xem 50 mẫu, còn nữa")).toBeVisible();
+    // Phân trang số: 50 dòng/trang, "Trang sau" lấy trang kế theo con trỏ.
+    await expect(page.getByText("1–50 · còn nữa")).toBeVisible();
     await expect(dataRows(page)).toHaveCount(50);
-    for (const n of [100, 150, 200]) {
-      await page.getByRole("button", { name: "Tải thêm 50" }).click();
-      await expect(dataRows(page)).toHaveCount(n);
+    await expect(page.getByText("DAM0001")).toBeVisible();
+    for (const [from, to] of [
+      [51, 100],
+      [101, 150],
+      [151, 200],
+    ]) {
+      await page.getByRole("button", { name: "Trang sau" }).click();
+      await expect(page.getByText(new RegExp(`^${String(from)}–${String(to)}`))).toBeVisible();
+      await expect(dataRows(page)).toHaveCount(50);
     }
-    await expect(page.getByText("Đã xem hết 200 mẫu")).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Tải thêm/ })).toHaveCount(0);
+    await expect(page.getByText("151–200 / 200 mẫu")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Trang sau" })).toBeDisabled();
     expect(seen.map((s) => s.get("cursor"))).toEqual([null, "50", "100", "150"]);
     expect(seen.every((s) => s.get("limit") === "50")).toBe(true);
-    await expect(page.getByText("DAM0001")).toBeVisible();
-    await expect(page.getByText("DAM0200")).toBeAttached();
+    await expect(page.getByText("DAM0200")).toBeVisible();
     await noHorizontalScroll(page);
   });
 

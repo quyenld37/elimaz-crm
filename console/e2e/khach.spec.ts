@@ -160,8 +160,9 @@ const TIMELINE: TimelineItem[] = [
 async function customerApi(api: FakeApi, rows: CustomerListItem[] = ROWS) {
   await api.live({ grants: GRANTS });
   await api.on(/\/api\/v1\/customers(\?|$)/, (r) => {
-    const q = new URL(r.request().url()).searchParams.get("q");
-    if (q === null) return json(r, 200, { items: rows, nextCursor: "c2" });
+    const sp = new URL(r.request().url()).searchParams;
+    const q = sp.get("q");
+    if (q === null) return json(r, 200, sp.has("cursor") ? { items: [] } : { items: rows, nextCursor: "c2" });
     const d = q.replace(/\D/g, "");
     const hits = rows
       .filter((c) => d !== "" && c.phones.some((p) => p.endsWith(d)))
@@ -214,7 +215,7 @@ forEachViewport((vp) => {
     await customerApi(api);
     await page.goto("/khach");
     await expect(page.getByRole("row", { name: /KH000877/ })).toContainText("96.400.000 ₫");
-    await expect(page.getByRole("button", { name: "Tải thêm" })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Số dòng mỗi trang" })).toBeVisible(); // chân bảng phân trang
     await snap(page, `danh-sach-${String(vp.width)}`);
     await page.getByRole("searchbox", { name: "Tìm khách" }).fill("5678");
     await expect(page.getByRole("row", { name: /Đuôi SĐT/ })).toHaveCount(2);
