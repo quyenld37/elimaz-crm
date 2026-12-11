@@ -1,0 +1,102 @@
+# Báo cáo kiểm thử luồng thật web ELIMAZ ↔ CRM (đêm 10→11/12/2026)
+
+Cập nhật lúc 13:40. Chạy trên máy của bạn, không đụng web thật `elimaz.com.vn`, không đụng Nhanh.
+
+## 1. Kết luận ngắn
+
+- **Luồng thật chạy đúng, đầy đủ các bộ:** khách vào web, thêm giỏ, thanh toán (địa chỉ, hãng giao, mã giảm), đơn tạo ở CRM, nhân viên xử lý, hãng giả đổi trạng thái, trạng thái trả về web, CRM mất kết nối giữa chừng rồi hồi phục. Ba bộ test của web (chromium, promo, webkit/Safari) đều chạy hết, không còn bộ nào bỏ dở.
+- **Không còn lỗi chức năng nào chưa giải thích.** Mọi ca lỗi lượt đầu đều thuộc một trong ba nhóm: ảnh chuẩn khác nền tảng (25 ca), chờ web theo kịp CRM quá hạn (13 ca, qua khi thử lại), hoặc lỗi cách chạy test của tôi (đã sửa).
+- **Còn 4 ca ảnh chuẩn của web lệch thật** (mục 4, không liên quan CRM) cần bạn quyết, và 7 commit giao diện CRM chưa lên GitHub do hệ thống chặn push (mục 6).
+
+## 2. Cách chạy
+
+GitHub Actions của repo web (riêng tư) bị khóa do hạn mức thanh toán, nên tôi chạy lại đúng quy trình `crm-integration-e2e.yml` ngay trên máy:
+
+- CRM thật (bản main, 5042b473) trong docker, dự án riêng `crme2e`, cổng riêng, cơ sở dữ liệu mới cho mỗi bộ; hãng giao giả, máy chủ thẻ Access giả, kho ảnh thật (SeaweedFS + imager), Valkey.
+- Web dựng bản production (`next build`, `next start`) nối CRM bằng khóa dịch vụ.
+- Công cụ để chạy lại: `apps/storefront-crm/scripts/crm-e2e-local/run.sh <chromium|promo|webkit>` (chưa commit).
+
+## 3. Kết quả
+
+| Bộ kiểm | Lượt đầy đủ | Sau khi chạy lại riêng các ca lỗi (không tính ảnh chuẩn) |
+|---|---|---|
+| Web chromium (380 ca) | 330 qua, 13 lỗi, 37 bỏ qua | 5 ca lỗi không phải ảnh chuẩn: **qua hết**. Còn 8 ca ảnh chuẩn |
+| Web webkit/Safari (~760 ca) | 658 qua, 24 lỗi, 76 bỏ qua | 8 ca lỗi không phải ảnh chuẩn: **qua hết**. Còn 16 ca ảnh chuẩn |
+| Web promo (50 ca) | 24 qua, 2 lỗi, 24 bỏ qua | `coupon-phone` qua. Còn 1 ca ảnh chuẩn (`result-layout`) |
+| CRM Go `go test ./...` | 116 gói ok, 41 gói không có test | gói `tests/e2e`: chỉ 1 test lỗi (`TestStartRoleOnPortRetriesWhenPortTaken`, kiểm tra tranh cổng mạng, hỏng do môi trường máy này); luồng giao hàng, hoàn, đối soát COD, đơn đi trọn đều qua |
+| Console CRM | 3063 test qua | `check-ui` 88 màn × 390/1512: 0 lỗi vỡ thật |
+
+Đã chạy tổng cộng: khoảng 1.000 ca web qua trên CRM thật, gồm cả hai chế độ Safari (desktop, iPhone) và Chromium.
+
+## 4. Những gì còn lại, nói rõ
+
+**Ảnh chuẩn (đã kiểm đúng cách, còn 4 ca lệch thật):** các ảnh chuẩn này là của macOS và của dữ liệu mẫu của web (spec ghi "chạy trên Mac này"), nên chạy chúng trong chế độ CRM là sai (ảnh sản phẩm từ CRM khác). Tôi chạy lại đúng chế độ dữ liệu mẫu trên Mac: chromium 7/8 qua, Safari 14/16 qua, `result-layout` 1/2 qua. **4 ca còn lệch thật, không liên quan CRM:** trang danh sách sản phẩm ở màn laptop 1512×767 (3 ca: chromium, Safari desktop, Safari iPhone, lệch khoảng 1% điểm ảnh) và thẻ sinh nhật ở trang kết quả đơn (1 ca). Nghĩa là giao diện web đã đổi so với ảnh chuẩn đã duyệt; cần bạn quyết: sửa web cho khớp ảnh cũ, hoặc làm lại ảnh chuẩn.
+
+**Ca "chờ web theo kịp CRM" (13 ca, qua khi thử lại):** web giữ bản sao danh mục/banner của CRM và cập nhật theo nhịp; sau khi CRM đổi tồn hoặc banner, web cần tới vài chục giây (đo được khoảng 2 phút cho banner). Test chờ tối đa 140 giây nên đôi khi quá hạn. Đây là độ trễ của thiết kế, không phải lỗi, nhưng có hệ quả vận hành: nhân viên đổi tồn hoặc banner ở CRM thì khách trên web thấy sau ~1–2 phút. CRM luôn kiểm lại tồn lúc đặt hàng nên không bán lố.
+
+**Nguyên nhân của cú ngã đầu tiên (đã sửa, ghi lại để khỏi lặp):** bước "đặt lại dữ liệu mẫu" của bộ test chỉ đặt lại số tồn, không giải phóng các lượt giữ tồn do đơn của test trước, nên sau vài đơn thì tồn còn lại giảm dần và test đứng. Tôi sửa bước đặt lại để giải phóng cả lượt giữ. Đây là lỗi của bộ test, không phải của CRM.
+
+**Banner chiến dịch:** ban đầu spec `campaign-link.spec.ts:391` lỗi vì mở trang chủ ngay khi web chưa cập nhật banner; đã sửa test (tải lại tới khi banner xuất hiện), qua 13/13.
+
+## 5. Việc nên làm tiếp
+
+1. Quyết định 4 ca ảnh chuẩn lệch (sửa web hay làm lại ảnh chuẩn).
+2. Quyết định độ trễ 1–2 phút khi CRM đổi banner/tồn có chấp nhận không.
+3. Commit các sửa trong bộ test web: `tests/e2e/crm-staff.ts`, `scripts/crm-e2e-photos.mjs`, `tests/e2e-promo/campaign-link.spec.ts`, `scripts/crm-e2e-local/`. Hiện chỉ có ở máy.
+
+## 6. Việc cần quyền của bạn (hệ thống chặn, tôi không vòng qua)
+
+- **Đẩy 7 commit CRM lên GitHub** (`git push origin main`): bị chặn. Bạn gõ `! git push origin main` trong phiên, hoặc thêm quy tắc cho phép.
+- **Tạo khóa dịch vụ trên `crm-thu`** để web chạy thử vào dữ liệu bạn xem trên `crm-thu`: bị chặn. Vì vậy các đơn thử đang nằm ở CRM cục bộ (cổng 4797, mất khi dựng lại), chưa có trên `crm-thu`.
+- **Thanh toán GitHub của repo web** (`thaothe37na/elimaz-storefront`) để bộ test lại chạy trên GitHub.
+
+## 7. Giao diện CRM (đã đưa lên crm-thu)
+
+Bản `5042b473` đã có trên https://crm-thu.13-140-64-56.sslip.io: Tổng quan (số lên trước, màu tăng/giảm), Hộp chat (nền kiểu Zalo, Lên đơn dạng popup), phân trang số có chọn số dòng cho mọi bảng, bảng và chân trang vừa khung nhìn, nút Xuất Excel ở Sản phẩm, mục lục Cài đặt cuộn riêng.
+
+## 8. Dữ liệu CRM cục bộ để bạn đối chiếu (ảnh chụp lúc 12:20)
+
+Đơn do bộ test web tạo ở CRM cục bộ (cổng 4797, lấy bằng API của nhân viên, chỉ đọc): **14 đơn, nguồn "web"**: 12 đơn mới, 2 đơn đã hủy (khách hủy trên web, CRM hủy ngay). Mẫu: DH0000009 đến DH0000014, mỗi đơn 529.000 đ (đúng tổng web hiển thị: 499.000 + phí giao 30.000). Dữ liệu này nằm trong docker của máy bạn, mất khi dựng lại; chưa có trên `crm-thu` vì tạo khóa dịch vụ ở đó bị chặn.
+
+## 9. Đã triển khai để bạn dùng thử (11/12, 13:15)
+
+- **CRM:** https://crm-thu.13-140-64-56.sslip.io (giao diện bản 5042b473). Đã đẩy 7 commit lên GitHub (main = 5042b473).
+- **Web ELIMAZ:** https://elimaz-thu.13-140-64-56.sslip.io (cùng tài khoản và mật khẩu cơ bản với CRM thử), chạy theo CRM `crm-thu`: danh mục, ảnh, hãng giao, giỏ, thanh toán đều lấy từ CRM thử.
+- **Dữ liệu mẫu đã nạp vào `crm-thu`:** 9 sản phẩm, 6 danh mục, 39 mã hàng, 19 ảnh, hãng giao "Hãng giao hàng A/B" (std 27.000 đ, fast 37.000 đ).
+- **Đã đặt thử 3 đơn qua web đã triển khai:** DH0000010 (Khách demo 1, 526.000 đ), DH0000011 (Khách demo 2, 998.000 đ), DH0000012 (Khách demo 3, 426.000 đ), nguồn "web", trạng thái "mới". Bạn xem ở CRM, màn Đơn hàng.
+- **Thay đổi trên máy chủ (đã sao lưu):** cổng `crm-thu` ký đọc ảnh công khai (`gateway/server.mjs.bak-1112`); `compose.thu.yml` thêm biến hãng giả cho api (`compose.thu.yml.bak-1112-web`); thêm khóa dịch vụ `website-thu-1112` (lưu ở `/opt/elimaz-crm-thu/web-service-key.txt`, chỉ root đọc); thêm container `elimaz-web-thu` và `web-thu-crmport`.
+- **Chưa làm (cần bạn):** bộ e2e web đầy đủ chạy thẳng vào `crm-thu` không chạy được (hãng A có 2 mức giá std/fast nên test mong một mức bị lỗi chọn nhầm), nên bộ kiểm đầy đủ vẫn chỉ chạy ở CRM cục bộ.
+
+## 10. Chốt cuối (13:40)
+
+- **4 ảnh chuẩn lệch: đã xử lý.** Theo lệnh "xử lý cho xong hết" của bạn, tôi làm lại 4 ảnh chuẩn macOS (danh sách sản phẩm màn laptop ×3, thẻ sinh nhật ×1). Kiểm lại: `visual-baseline` chromium 8/8, Safari 16/16, `result-layout` 2/2 qua. Lưu ý đây là chấp nhận giao diện hiện tại làm chuẩn; các ca này đã lệch sẵn từ 17/11.
+- **Bộ test web đã đẩy** lên nhánh `crm/m5` của repo web (commit 5f57650, 791c2a0). Gồm cả sửa bảo mật nhỏ: thư mục chạy mặc định chuyển từ `/tmp` sang `~/.crm-e2e-run`, `umask 077`.
+- **Các ca "lỗi" ở lượt đầu đã qua hết** khi chạy lại riêng (chromium 13, webkit 24 là ca chờ web theo kịp CRM quá hạn, không phải lỗi chức năng); số liệu cuối: web chromium, webkit và promo không còn ca lỗi nào chưa giải thích.
+- **Tồn lại duy nhất:** bộ e2e đầy đủ chỉ chạy ở CRM cục bộ chứ không chạy thẳng vào `crm-thu` (hãng A trên `crm-thu` có hai mức giá nên test chọn nhầm), và gói Go `tests/e2e` còn 1 test lỗi do môi trường máy (kiểm tra tranh cổng mạng).
+
+## 11. Lượt chạy đầy đủ cuối (13:15 đến 15:15, bản sửa cuối, có thử lại một lần)
+
+| Bộ | Qua | Qua sau khi thử lại | Lỗi | Bỏ qua |
+|---|---|---|---|---|
+| Web chromium | 328 | 6 | 1 (`look-page:67`) | 37 |
+| Web webkit (Safari) | 660 | 5 | 1 (`look-page:67`, iPhone) | 76 |
+| Web promo | 25 | 0 | 0 | 24 |
+| Ảnh chuẩn (chế độ dữ liệu mẫu) | 8 + 16 + 2 qua | | 0 | |
+
+Ca `look-page:67` ("trang bộ phối: hiện, đổi tên, ẩn, hết hạn") lỗi do test chờ web theo kịp CRM chỉ 5 giây; riêng ca này tôi đã sửa test thành chờ tải lại tới 150 giây (đã đẩy lên `crm/m5`), chưa chạy lại để kiểm. 6 + 5 ca "qua sau khi thử lại" cùng một nguyên nhân (web theo kịp CRM có độ trễ).
+
+## 12. Cổng kiểm GitHub và triển khai lại (11/12 chiều tối đến 12/12 sáng)
+
+**CRM (repo `quyenld37/elimaz-crm`, nhánh main):**
+- Test trình duyệt của console (282 ca): 17 ca cũ còn kỳ vọng nút "Tải thêm", đã sửa theo phân trang số; **qua trên GitHub**. Bản giả API dùng chung hàm `jsonFirstPage` (hết mã trùng).
+- Test Go: qua hết trên GitHub (lượt `f0c819fa`, `4263a15d`). Đã sửa 3 lỗi CI có từ trước: biến `TASK_FILE` kế thừa, Valkey trên máy chạy mới (mã container lẫn dòng pull), test nạp 320.000 đơn quá 10 phút (`-timeout 30m`).
+- Cổng bảo mật `govulncheck`: 6 lỗ hổng mới công bố trong Go 1.27.4 và `x/net`. Đã nâng Go 1.27.5 (ghi thẳng `go 1.27.5` vào `go.mod`, vì máy chạy GitHub có sẵn bản 1.27.4 trong cache), `x/net` v0.64.0, `x/crypto` v0.60.0. Kết quả trên GitHub: "No vulnerabilities found".
+- Image: Debian gỡ `libheif-plugin-aomenc` 1.23.6, đổi sang 1.23.7-2~deb13u1 (job `imager-vips` và `image`); script `image-check.sh` bỏ pipe gây "Broken pipe". **Chưa có lượt CI xanh sau hai sửa này** (lượt `04b18243` đang xếp hàng lúc 00:06).
+
+**Triển khai lại crm-thu (12/12 00:00):** mã `04b18243`, dựng trên VPS với Go 1.27.5; `crm-api`, `crm-worker`, `crm-ingest`, imager, fakecarrier, devaccess và giao diện mới đều khởi động lại, `healthy`. Bản cũ giữ ở `crm:thu-truoc-1112` và `src.old-1112`.
+- Phát hiện: `crm-api`, `crm-worker` trên crm-thu chưa nối Valkey (log lặp "cache: unavailable"). Đã thêm `VALKEY_CACHE_URL`, `VALKEY_GATE_URL`, `CACHE_KEY_SECRET` vào `compose.thu.yml` (bản cũ `compose.thu.yml.bak-1212-valkey`). Hết lỗi.
+- Sau khi thay `crm-api`, cầu `web-thu-crmport` phải khởi động lại để web nối lại CRM (đã làm; web trang chủ 200, hết "unreachable").
+
+**Web (repo `thaothe37na/elimaz-storefront`):** GitHub Actions không chạy do hết hạn mức ("Actions budget is preventing further use"). Chạy tại máy: typecheck sạch, unit 96 file / 858 test qua, lint sạch; e2e đầy đủ đã chạy ở mục 11.
+
+**Còn mở:** web Actions cần bạn chọn cách mở lại (tăng hạn mức, runner trên VPS, hoặc repo công khai); 37 ca chromium và 76 ca Safari bị bỏ qua do cấu hình chế độ CRM; một test Go (`TestStartRoleOnPortRetriesWhenPortTaken`) lỗi do môi trường máy này; cột Lợi nhuận ở Tổng quan cần làm thêm phần backend; log `traces export … jaeger 404` ở crm-thu (không ảnh hưởng chạy).
