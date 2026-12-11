@@ -48,7 +48,9 @@ func StartValkey(t testing.TB) *Valkey {
 	if err != nil {
 		t.Fatalf("testkit: docker run valkey: %v: %s", err, out)
 	}
-	v := &Valkey{id: strings.TrimSpace(string(out))}
+	// Chưa có image trên máy (runner mới) thì docker in thêm dòng "Unable to find image…": mã container là dòng cuối.
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	v := &Valkey{id: strings.TrimSpace(lines[len(lines)-1])}
 	t.Cleanup(func() {
 		_ = oexec.Command("docker", "rm", "-f", "-v", v.id).Run() //nolint:gosec,noctx // mã container do docker trả; dọn sau khi test đã xong
 	})

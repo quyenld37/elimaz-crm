@@ -169,7 +169,7 @@ lint: ## golangci-lint theo .golangci.yml
 	golangci-lint run ./... --allow-serial-runners
 
 test: ## Mọi test, có -race, với PostgreSQL dev (make db-up trước)
-	go test -race -count=1 ./...
+	go test -race -count=1 -timeout 30m ./...
 
 # Một phần của test từ xa (Task 493, .github/workflows/test-remote.yml): qua make để có đủ biến test như make test
 # (CRM_TEST_DATABASE_URL, cổng kho S3…). RACE: gói chạy -race; PLAIN: gói chạy test thường.
