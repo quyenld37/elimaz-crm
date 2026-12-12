@@ -225,24 +225,27 @@ func dashboardQuery[T any](ctx context.Context, tx pgx.Tx, s DataScope, p Period
 	return out, nil
 }
 
-// profitSQL dựng câu của Lợi nhuận gộp: cùng tập đơn với ô Active (đơn lên trong kỳ, chưa hủy; cùng phạm vi người xem),
-// nối dòng đơn với giá vốn hiện tại của biến thể. Dòng có giá vốn: tiền hàng của dòng (net_amount, sau mọi giảm giá)
-// trừ số lượng × giá vốn; dòng chưa có giá vốn không vào tổng, chỉ được đếm. Trả: lợi nhuận, số dòng có giá vốn, số
-// dòng thiếu giá vốn.
-func profitSQL(s DataScope, p Period, b *sqlBuilder) (string, error) {
-	sel, err := orderSetSelect(s, OrderFilter{Period: p, Basis: BasisPlaced}, MetricPlacedActive, nil, b)
-	if err != nil {
-		return "", err
-	}
-	return `WITH order_set AS (
-	` + sel + `
+// profitBranch là câu của Lợi nhuận gộp: tập order_set, nối dòng đơn với giá vốn hiện tại của biến thể qua các view của
+// module order, catalog (không nhắc bảng gốc). Dòng có giá vốn: tiền hàng của dòng (net_amount, sau mọi giảm giá) trừ
+// số lượng × giá vốn; dòng chưa có giá vốn không vào tổng, chỉ được đếm. Trả: lợi nhuận, số dòng có giá vốn, số dòng
+// thiếu giá vốn; %s: thân tập.
+const profitBranch = `WITH order_set AS (
+	%s
 )
 	SELECT coalesce(sum(oi.net_amount - oi.quantity::bigint * v.cost_price) FILTER (WHERE v.cost_price IS NOT NULL), 0)::bigint,
 		count(*) FILTER (WHERE v.cost_price IS NOT NULL)::bigint,
 		count(*) FILTER (WHERE v.cost_price IS NULL)::bigint
 	FROM order_set os
-	JOIN ord.order_items oi ON oi.order_id = os.order_id
-	JOIN catalog.variants v ON v.id = oi.variant_id AND v.tenant_id = oi.tenant_id AND v.seller_id = oi.seller_id`, nil
+	JOIN ord.order_items_v oi ON oi.order_id = os.order_id
+	JOIN catalog.variants_v v ON v.variant_id = oi.variant_id AND v.seller_id = oi.seller_id`
+
+// profitSQL dựng câu của Lợi nhuận gộp: cùng tập đơn với ô Active (đơn lên trong kỳ, chưa hủy; cùng phạm vi người xem).
+func profitSQL(s DataScope, p Period, b *sqlBuilder) (string, error) {
+	sel, err := orderSetSelect(s, OrderFilter{Period: p, Basis: BasisPlaced}, MetricPlacedActive, nil, b)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf(profitBranch, sel), nil
 }
 
 // dashboardProfit chạy câu Lợi nhuận gộp cho kỳ p.
