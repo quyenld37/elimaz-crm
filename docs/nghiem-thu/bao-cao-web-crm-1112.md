@@ -156,7 +156,8 @@ Web chạy với `COMMERCE_SOURCE=crm` trên stack CRM thật (Postgres, Valkey,
 - `cart-addons`: trước bỏ qua 4 (chromium) + 8 (Safari) vì chưa có số bán chạy. **Đã phủ (13/12):** test tự tạo một đơn trên CRM rồi chờ web nhận số bán chạy (10 phút một lần); chromium 4/4 qua, Safari 8/8 qua.
 - `product-measure` 3/6: mẫu đồ ngủ không có biến thể/ảnh trong CRM → **chưa phủ**.
 - `checkout-note` 2 (chỉ Safari): sự kiện gõ tiếng Việt chỉ có trên Chromium.
-- `seo` 1/2, `crm-outage` 1/2: ca cần cấu hình riêng (`SITE_URL`) hoặc chạy trong bộ khác.
+- `seo` 1/2: ca sitemap cần `SITE_URL`. **Đã chạy với `SITE_URL` (13/12):** chromium 7/7, Safari 14/14 qua, không bỏ qua ca nào.
+- `crm-outage` 1/2: ca "CRM dừng lúc flash sale" là ca giữ chỗ cho flash sale vòng hai, cùng nhóm chờ quyết định bật flash cho CRM.
 
 **GitHub (repo web mới, fork):** workflow integration chạy với CRM `9156707c`: promo, chromium (55 ca), Safari (285 ca) đều qua; `crm-branch-tests` qua. CRM CI (ci, console-e2e, imager-vips, image) xanh.
 
