@@ -3,7 +3,7 @@
 // việc người xem không có quyền; việc có `count` = 0 (không mục nào làm được) không hiện; `count` nhỏ hơn số đã chọn
 // thì nút ghi "k/n". Việc ít dùng (`more`) vào ⋯. Không còn chữ lý do dưới nút (lý do nói trong khung làm việc).
 // Điện thoại < 760 px: thanh nổi ở đáy (trên tab bar), dòng 1 số đã chọn + Bỏ chọn, dòng 2 các nút; khoảng đệm cùng
-// cao để thanh không che dòng cuối.
+// cao để thanh không che dòng cuối. Điện thoại chỉ giữ 2 nút chính, phần còn lại vào ⋯ (sửa 12/12).
 import { ActionMenu } from "./ActionMenu";
 import { Button } from "./Button";
 
@@ -36,24 +36,32 @@ export function BulkBar({ count, noun, actions, onClear, busy = false }: BulkBar
   const doable = actions.filter((a) => a.count === undefined || a.count > 0);
   const main = doable.filter((a) => a.more !== true);
   const rest = doable.filter((a) => a.more === true);
+  const menu = (list: readonly BulkAction[]) =>
+    list.map((a) => {
+      const k = share(a, count);
+      return {
+        label: k === "" ? a.label : `${a.label} ${k}`,
+        onSelect: a.onClick,
+        danger: a.variant === "danger-line",
+      };
+    });
   return (
     <>
       <section className="ui-bulk" aria-label="Thao tác hàng loạt">
         <div className="ui-bulk-top">
           <b aria-live="polite">{`${String(count)} ${noun} đã chọn`}</b>
           {rest.length > 0 && (
-            <span className="ui-bulk-more">
+            <span className={main.length > 2 ? "ui-bulk-more ui-bulk-more-wide" : "ui-bulk-more"}>
+              <ActionMenu label={`Thao tác khác cho ${String(count)} ${noun}`} disabled={busy} items={menu(rest)} />
+            </span>
+          )}
+          {/* Điện thoại: nút chính thứ 3 trở đi (ẩn bằng CSS) vào ⋯ cùng việc ít dùng. */}
+          {main.length > 2 && (
+            <span className="ui-bulk-more ui-bulk-more-phone">
               <ActionMenu
-                label={`Thao tác khác cho ${String(count)} ${noun}`}
+                label={`Thêm việc cho ${String(count)} ${noun}`}
                 disabled={busy}
-                items={rest.map((a) => {
-                  const k = share(a, count);
-                  return {
-                    label: k === "" ? a.label : `${a.label} ${k}`,
-                    onSelect: a.onClick,
-                    danger: a.variant === "danger-line",
-                  };
-                })}
+                items={menu([...main.slice(2), ...rest])}
               />
             </span>
           )}
