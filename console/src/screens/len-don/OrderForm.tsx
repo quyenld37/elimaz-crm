@@ -607,7 +607,7 @@ export function OrderForm({
             <section className="card" aria-labelledby={`${id}-kh`}>
               <h2 id={`${id}-kh`}>Khách</h2>
               <p className="bold clamp2">{eo.customer?.fullName ?? ""}</p>
-              <p className="small muted">{eo.customer?.code ?? ""} · Khách của đơn không đổi khi sửa.</p>
+              <p className="small muted">{eo.customer?.code ?? ""}</p>
             </section>
           )}
           <fieldset className="lock" disabled={!can("address")}>
@@ -965,42 +965,6 @@ export function OrderForm({
               </p>
             </div>
           )}
-          <div className="card keys-desk">
-            <h2>Phím tắt</h2>
-            <Stack gap="sm">
-              <div className="keys">
-                <span>
-                  <span className="kbd">F2</span>
-                </span>
-                <span>Tìm khách</span>
-                <span>
-                  <span className="kbd">F3</span>
-                </span>
-                <span>Thêm dòng (ô tìm sản phẩm)</span>
-                <span>
-                  <span className="kbd">Tab</span>
-                </span>
-                <span>Sang ô kế tiếp; Shift + Tab lùi lại</span>
-                <span>
-                  <span className="kbd">Enter</span>
-                </span>
-                <span>Chọn gợi ý đang sáng; trong ô số chỉ sang ô kế</span>
-                <span>
-                  <span className="kbd">Ctrl</span> <span className="kbd">S</span>
-                </span>
-                <span>Lưu (mới)</span>
-                <span>
-                  <span className="kbd">Ctrl</span> <span className="kbd">Enter</span>
-                </span>
-                <span>Lưu và xác nhận</span>
-                <span>
-                  <span className="kbd">Esc</span>
-                </span>
-                <span>Đóng danh sách gợi ý</span>
-              </div>
-              <p className="hint">Trên Mac: ⌘ thay Ctrl. Không phím nào gửi đơn ngoài hai phím lưu.</p>
-            </Stack>
-          </div>
         </div>
       </div>
 

@@ -1,6 +1,5 @@
 // Ô mã giảm giá của màn Lên đơn (mockup docs/mockups/m2/len-don.html trạng thái A, F; HV10). Kiểm bằng checkCoupon khi
 // gõ xong (rời ô hoặc Enter): không trừ lượt; lý do từ chối bằng chữ ngay dưới ô. Mỗi đơn tối đa một mã (Q27).
-import { Button } from "../../ui";
 import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { checkCoupon, type CouponCheck } from "../../api";
@@ -68,7 +67,7 @@ export function CouponField({ text, onText, onCommit, onClear, check, failed, re
     <div className="sum-r ld-coupon">
       <label htmlFor={id}>Mã giảm giá</label>
       <div className="stack-sm ld-coupon-f">
-        <div className="inline-f">
+        <div className="ld-clear">
           <input
             id={id}
             className={err === null ? "input" : "input is-err"}
@@ -91,9 +90,9 @@ export function CouponField({ text, onText, onCommit, onClear, check, failed, re
             }}
           />
           {text !== "" && (
-            <Button variant="text" onClick={onClear}>
-              Bỏ mã
-            </Button>
+            <button type="button" className="ld-clear-x" aria-label="Xóa mã giảm giá" onClick={onClear}>
+              ×
+            </button>
           )}
         </div>
         <span id={`${id}-m`}>

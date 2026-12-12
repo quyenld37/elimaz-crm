@@ -181,7 +181,7 @@ describe("chọn khách, sản phẩm, tiền (trạng thái A, B)", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Giảm dòng DAM0123-BE-M (đồng)" }), {
       target: { value: "100.000" },
     });
-    fireEvent.change(screen.getByRole("textbox", { name: "Phí ship báo khách" }), { target: { value: "30.000" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Phí ship khách trả" }), { target: { value: "30.000" } });
     const code = screen.getByRole("textbox", { name: "Mã giảm giá" });
     fireEvent.change(code, { target: { value: "thu10" } });
     fireEvent.blur(code);
@@ -284,14 +284,14 @@ describe("chọn khách, sản phẩm, tiền (trạng thái A, B)", () => {
 
   it("giảm tay vượt ngưỡng với người không có quyền duyệt: cảnh báo trước khi lưu", async () => {
     await readyOrder();
-    fireEvent.change(screen.getByRole("textbox", { name: "Giảm cấp đơn" }), { target: { value: "103.500" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Giảm giá đơn" }), { target: { value: "103.500" } });
     expect(await screen.findByText("Giảm tay 15% tạm tính, vượt mức 10%.")).toBeTruthy();
   });
 
   it("có quyền duyệt giảm giá: không cảnh báo", async () => {
     fake.grants = [...fake.grants, { permission: "order.discount.approve", scope: { type: "all", id: "" } }];
     await readyOrder();
-    fireEvent.change(screen.getByRole("textbox", { name: "Giảm cấp đơn" }), { target: { value: "103.500" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Giảm giá đơn" }), { target: { value: "103.500" } });
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText(/vượt mức/)).toBeNull();
   });
@@ -473,7 +473,7 @@ describe("gửi đơn (useWriteAction, trạng thái D–H)", () => {
   it("khách được truyền sẵn (initialCustomer, dùng lại ở M4): không phải tìm", async () => {
     renderForm({ initialCustomer: { id: C1, code: "KH000231", fullName: "Trần Thị Thu Hà" } });
     expect(await screen.findByText("KH000231", { selector: ".ui-chip" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Đổi khách" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Bỏ chọn khách" })).toBeTruthy();
   });
 });
 
@@ -643,7 +643,7 @@ describe("Giao tới và thanh lưu (D12, D14, Task 648)", () => {
     await waitFor(() => {
       expect(savedBox().value).not.toBe("");
     });
-    fireEvent.click(screen.getByRole("button", { name: /Đổi khách/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ chọn khách" }));
     const name = await screen.findByRole<HTMLInputElement>("textbox", { name: "Người nhận *" });
     expect(name.value).toBe("");
   });

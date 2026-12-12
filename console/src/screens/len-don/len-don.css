@@ -18,13 +18,6 @@
     monospace;
   white-space: nowrap;
 }
-.keys {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 6px 12px;
-  align-items: center;
-  font-size: 13px;
-}
 /* Hàng phím tắt ở đầu trang: chỉ laptop (điện thoại không có phím F2, F3). */
 .ld-keys {
   display: flex;
@@ -33,7 +26,6 @@
   gap: var(--space-sm);
 }
 @media (max-width: 999px) {
-  .keys-desk,
   .ld-keys {
     display: none;
   }
@@ -251,9 +243,33 @@
   flex: 1 1 auto;
   min-width: 0;
 }
-.sum-r .inline-f .input {
-  width: 120px;
-  text-align: left;
+/* Ô mã giảm giá cùng bề rộng các ô tiền; nút × nằm trong ô để xóa mã. */
+.ld-clear {
+  position: relative;
+  width: 150px;
+}
+.ld-clear .input {
+  width: 100%;
+  padding-right: 36px;
+}
+.ld-clear-x {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ld-clear-x:hover {
+  background: var(--surface-strong);
+  color: var(--ink);
 }
 .ok-text {
   color: var(--success);
@@ -309,9 +325,10 @@ fieldset.lock:disabled .card {
   }
 }
 
-/* Nút Đổi khách luôn đủ chữ (không cắt "Đối k…"), nằm cuối thẻ khách. */
+/* Nút × bỏ chọn khách ở góc phải trên của thẻ khách. */
 .picked > .ui-btn {
   flex: none;
+  align-self: flex-start;
 }
 
 /* Lên đơn trong popup (Hộp chat): thân popup nền be, thẻ trắng nổi lên; thanh lưu là chân cố định ngang hết popup,

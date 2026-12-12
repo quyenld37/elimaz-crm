@@ -465,13 +465,13 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
                 </div>
                 {(o.lineDiscountTotal ?? 0) !== 0 && (
                   <div className="sum-r">
-                    <span>Giảm trên dòng</span>
+                    <span>Giảm theo món</span>
                     <span className="money">{minus(o.lineDiscountTotal ?? 0)}</span>
                   </div>
                 )}
                 {(o.orderDiscount ?? 0) !== 0 && (
                   <div className="sum-r">
-                    <span>Giảm cấp đơn</span>
+                    <span>Giảm giá đơn</span>
                     <span className="money">{minus(o.orderDiscount ?? 0)}</span>
                   </div>
                 )}
@@ -485,7 +485,7 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
                   </div>
                 )}
                 <div className="sum-r">
-                  <span>Phí ship báo khách</span>
+                  <span>Phí ship khách trả</span>
                   <span className="money">{formatMoney(o.shippingFee)}</span>
                 </div>
                 <div className="sum-r is-total">

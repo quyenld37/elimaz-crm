@@ -12,7 +12,7 @@ export interface MoneyFieldProps {
   onEnter: (e: KeyboardEvent<HTMLInputElement>) => void;
 }
 
-/** Ô tiền trong khối tổng (giảm cấp đơn, phí ship). */
+/** Ô tiền trong khối tổng (giảm giá đơn, phí ship). */
 function MoneyField({ label, value, onChange, invalid, onEnter }: MoneyFieldProps) {
   const id = useId();
   return (
@@ -71,11 +71,11 @@ export function TotalsPanel(p: TotalsPanelProps) {
           <span className="money">{t === null ? "—" : formatMoney(t.subtotal)}</span>
         </div>
         <div className="sum-r">
-          <span>Giảm trên dòng</span>
+          <span>Giảm theo món</span>
           <span className="money">{t === null ? "—" : minus(t.lineDiscountTotal)}</span>
         </div>
         <MoneyField
-          label="Giảm cấp đơn"
+          label="Giảm giá đơn"
           value={p.orderDiscount}
           onChange={p.onOrderDiscount}
           invalid={p.orderDiscountInvalid}
@@ -89,7 +89,7 @@ export function TotalsPanel(p: TotalsPanelProps) {
           </span>
         </div>
         <MoneyField
-          label="Phí ship báo khách"
+          label="Phí ship khách trả"
           value={p.shippingFee}
           onChange={p.onShippingFee}
           invalid={p.shippingFeeInvalid}
@@ -111,7 +111,6 @@ export function TotalsPanel(p: TotalsPanelProps) {
           lưu được.
         </p>
       )}
-      <p className="hint">Số tạm tính; số cuối do máy chủ trả về khi lưu.</p>
     </section>
   );
 }

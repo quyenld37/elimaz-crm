@@ -196,7 +196,7 @@ export function historyReasonText(reason: string | undefined): string | null {
 /** Tên trường đã sửa ở mục edit của lịch sử (EditField* của internal/modules/order/edit.go). */
 export const FIELD_TEXT: Readonly<Record<string, string>> = {
   lines: "Sản phẩm",
-  orderDiscount: "Giảm cấp đơn",
+  orderDiscount: "Giảm giá đơn",
   couponCode: "Mã giảm giá",
   shippingFee: "Phí ship",
   shipAddress: "Địa chỉ giao",
