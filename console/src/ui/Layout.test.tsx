@@ -67,6 +67,27 @@ describe("Pager", () => {
 });
 
 describe("BulkBar", () => {
+  it('điện thoại (sửa 12/12): nút chính thứ 3 trở đi và việc ít dùng nằm trong menu "Thêm việc"', () => {
+    vi.useRealTimers();
+    const run = vi.fn();
+    render(
+      <BulkBar
+        count={5}
+        noun="đơn"
+        actions={[
+          { label: "Gửi SPX", onClick: vi.fn() },
+          { label: "In nhãn", onClick: vi.fn() },
+          { label: "Đã đóng gói", count: 2, onClick: run },
+          { label: "In phiếu nhặt", more: true, onClick: vi.fn() },
+        ]}
+        onClear={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Thêm việc cho 5 đơn" }));
+    expect(screen.getByRole("menuitem", { name: "In phiếu nhặt" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Đã đóng gói 2/5" }));
+    expect(run).toHaveBeenCalled();
+  });
   it("không chọn gì thì không hiện; có chọn thì nói số lượng, chạy thao tác, bỏ chọn", () => {
     const run = vi.fn();
     const clear = vi.fn();

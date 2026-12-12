@@ -50,6 +50,7 @@
 .ui-btn-text {
   border-color: transparent;
   background: transparent;
+  color: var(--accent-deep);
   padding: 0 6px;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -1085,8 +1086,8 @@
 }
 .ui-box-on,
 .ui-box-mid {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 .ui-box-on::after {
   content: "";
@@ -1109,7 +1110,7 @@
   background: var(--paper);
 }
 .ui-rd-on {
-  border: 5px solid var(--ink);
+  border: 5px solid var(--accent);
 }
 .ui-ck-in:focus-visible ~ .ui-box,
 .ui-ck-in:focus-visible ~ .ui-rd,
@@ -1678,6 +1679,14 @@
   margin-right: var(--space-sm);
   white-space: nowrap;
 }
+.ui-bulk-more-phone {
+  display: none;
+}
+@media (max-width: 759px) {
+  .ui-bulk-more-phone {
+    display: inline-flex;
+  }
+}
 .ui-bulk-more {
   order: 2;
 }
@@ -1735,6 +1744,10 @@
   /* Nút chia đều hàng; không đủ chỗ thì xuống dòng (không cắt chữ, giữ số k/n). */
   .ui-bulk-acts > .ui-btn {
     flex: 1 1 auto;
+  }
+  .ui-bulk-acts > .ui-btn:nth-child(n + 3),
+  .ui-bulk-more-wide {
+    display: none;
   }
   .ui-bulk-more .ui-menu {
     top: auto;
