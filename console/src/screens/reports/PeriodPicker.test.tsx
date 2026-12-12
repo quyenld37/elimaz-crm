@@ -43,8 +43,14 @@ describe("PeriodPicker", () => {
 
   it("ngày tương lai → khóa Xem; ô ngày không cho chọn quá hôm nay (max)", () => {
     setup({ preset: "custom", from: "2026-11-20", to: TODAY });
-    const picker = screen.getByLabelText("Đến ngày").parentElement?.querySelector(".ui-date-native");
-    expect(picker?.getAttribute("max")).toBe(TODAY);
+    // Lịch riêng (ui/Calendar): ngày sau hôm nay bị khóa.
+    const box = screen.getByLabelText("Đến ngày").parentElement;
+    const open = box?.querySelector<HTMLButtonElement>('button[aria-label="Mở lịch chọn ngày"]');
+    if (open == null) throw new Error("thiếu nút mở lịch");
+    fireEvent.click(open);
+    const [y, m, d] = TODAY.split("-");
+    const next = `${String(Number(d) + 1).padStart(2, "0")}/${m ?? ""}/${y ?? ""}`;
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: next }).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "28/11/2026" } });
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Xem" }).disabled).toBe(true);
     expect(screen.getByText("Không chọn được ngày sau hôm nay (27/11/2026).")).toBeTruthy();

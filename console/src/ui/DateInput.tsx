@@ -1,7 +1,9 @@
 // Ô ngày luôn hiện dd/mm/yyyy, không theo ngôn ngữ trình duyệt (<input type="date"> hiện mm/dd/yyyy trên máy tiếng
-// Anh). Ô chữ gõ được (bàn phím số, tự chèn dấu /), nút lịch mở bộ chọn ngày gốc (ẩn). Giá trị ra/vào vẫn là
+// Anh). Ô chữ gõ được (bàn phím số, tự chèn dấu /), nút lịch mở lịch riêng (ui/Calendar, chủ shop 12/12). Giá trị ra/vào vẫn là
 // "YYYY-MM-DD" như ô ngày gốc ("" là trống; chưa gõ đủ hoặc ngày không có thật cũng ra "").
 import { useRef, useState } from "react";
+import { Calendar } from "./Calendar";
+import { useCloseOnOutside } from "./useCloseOnOutside";
 
 /** "2026-11-29" → "29/11/2026"; trống hoặc sai dạng → "". */
 export function isoToDmy(iso: string): string {
@@ -68,7 +70,6 @@ export function DateInput({
   ...rest
 }: DateInputProps) {
   const [draft, setDraft] = useState(isoToDmy(value));
-  const picker = useRef<HTMLInputElement>(null);
   // Giá trị đổi từ ngoài (nút lịch, đặt lại, nạp dữ liệu): chữ hiện theo giá trị; đang gõ dở thì giữ chữ đang gõ.
   const parsed = dmyToIso(draft);
   const text = (parsed ?? "") === value ? draft : isoToDmy(value);
@@ -79,17 +80,21 @@ export function DateInput({
     onInvalidChange?.(iso === null);
     onChange(iso ?? "");
   };
-  const openPicker = () => {
-    const el = picker.current;
-    if (el === null) return;
-    try {
-      el.showPicker();
-    } catch {
-      el.focus();
-    }
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  useCloseOnOutside(open, box, () => {
+    setOpen(false);
+  });
+  const pick = (day: string) => {
+    setDraft(isoToDmy(day));
+    onInvalidChange?.(false);
+    onChange(day);
+    setOpen(false);
+    btn.current?.focus();
   };
   return (
-    <span className="ui-date">
+    <span className="ui-date" ref={box}>
       <input
         {...rest}
         id={rest.id ?? undefined}
@@ -110,9 +115,13 @@ export function DateInput({
       <button
         type="button"
         className="ui-date-btn"
+        ref={btn}
         aria-label="Mở lịch chọn ngày"
+        aria-expanded={open}
         disabled={disabled}
-        onClick={openPicker}
+        onClick={() => {
+          setOpen((v) => !v);
+        }}
       >
         <svg
           viewBox="0 0 16 16"
@@ -127,23 +136,18 @@ export function DateInput({
           <path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" />
         </svg>
       </button>
-      <input
-        ref={picker}
-        type="date"
-        className="ui-date-native"
-        tabIndex={-1}
-        aria-hidden="true"
-        aria-label="Lịch chọn ngày"
-        value={value}
-        min={min}
-        max={max}
-        disabled={disabled}
-        onChange={(e) => {
-          setDraft(isoToDmy(e.target.value));
-          onInvalidChange?.(false);
-          onChange(e.target.value);
-        }}
-      />
+      {open && (
+        <Calendar
+          value={value}
+          min={min}
+          max={max}
+          onPick={pick}
+          onClose={() => {
+            setOpen(false);
+            btn.current?.focus();
+          }}
+        />
+      )}
     </span>
   );
 }
