@@ -151,7 +151,7 @@ Web chạy với `COMMERCE_SOURCE=crm` trên stack CRM thật (Postgres, Valkey,
 
 **Các ca bỏ qua, lý do từng nhóm:**
 - `flash-sale` 28/56: chỉ chạy khi bật cờ → đã chạy riêng (trên).
-- `visual-baseline` 8/16: ảnh chuẩn là của dữ liệu mẫu, không phải dữ liệu CRM → không so được; **chưa phủ** (cần dựng lại ảnh chuẩn từ CRM).
+- `visual-baseline` 8/16: ảnh chuẩn là của dữ liệu mẫu nên bỏ qua trên nguồn CRM. **Đã chạy trên nguồn dữ liệu mẫu (13/12):** chromium 8/8 qua, Safari 16/16 qua, tức giao diện đã duyệt không lệch.
 - `promotions` (promo) 24: nhánh flash sale vòng hai, CRM chưa có chương trình `TEST-FLASH-*` → **chưa phủ** ở bộ promo (flash sale đã được phủ bằng spec riêng ở trên).
 - `cart-addons`: trước bỏ qua 4 (chromium) + 8 (Safari) vì chưa có số bán chạy. **Đã phủ (13/12):** test tự tạo một đơn trên CRM rồi chờ web nhận số bán chạy (10 phút một lần); chromium 4/4 qua, Safari 8/8 qua.
 - `product-measure` 3/6: mẫu đồ ngủ không có biến thể/ảnh trong CRM → **chưa phủ**.
