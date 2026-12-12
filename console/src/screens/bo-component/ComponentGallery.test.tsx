@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { STATUS_TONE, ToastHost, clearToasts } from "../../ui";
@@ -77,5 +77,24 @@ describe("trang Bộ component: phần Task 646", () => {
     expect(screen.getByText("Nhận 9 · hoàn 2 (18,18%)")).toBeTruthy();
     expect(screen.getByRole("img", { name: "Nhận 21 · hoàn 1 (4,54%)" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Thao tác khác cho 2 mẫu" })).toBeTruthy();
+  });
+});
+
+describe("trang Bộ component: phần Task 684 (ux-1212)", () => {
+  it("BulkBar chỉ hiện việc làm được và ghi k/n; có khung báo kết quả; khung làm việc mở, đi tới, tự mở mục kế", () => {
+    render(
+      <MemoryRouter>
+        <ComponentGallery />
+        <ToastHost />
+      </MemoryRouter>,
+    );
+    const bulk = screen.getByRole("region", { name: "Thao tác hàng loạt" });
+    expect(within(bulk).getByRole("button", { name: "Ngừng bán 1/2" })).toBeTruthy();
+    expect(screen.getByText("Đã gửi SPX 2 đơn. 1 đơn chưa rõ kết quả.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Mở DH0000017" }));
+    const panel = screen.getByRole("complementary", { name: "DH0000017" });
+    expect(panel.textContent).toContain("2/3 trong Xác nhận");
+    fireEvent.click(within(panel).getByRole("button", { name: "Xác nhận đơn" }));
+    expect(screen.getByRole("complementary", { name: "DH0000016" })).toBeTruthy();
   });
 });

@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 // Chi tiết đơn (mockup docs/mockups/m2/don-chi-tiet.html, trạng thái A–F; HV16–HV24). Nút hiện theo editScope và quyền
 // trong /api/v1/me; sửa, chuyển trạng thái gửi version; 409 version_conflict giữ phần đang gõ (kế hoạch M2 Task M2-28).
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { DialogHost } from "../../ui";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Shipment } from "../../api";
 import { onRealtimeChanged } from "../../app/queryClient";
@@ -735,7 +734,7 @@ describe("Chi tiết đơn — D11 hủy phiếu trả hỏi lại một lần",
 
   it("bấm Hủy phiếu: hộp hỏi lại; Không hủy thì không gửi gì; Hủy phiếu thì gửi cancel với version của phiếu", async () => {
     withReturn();
-    render(<DialogHost />);
+    // Hộp hỏi lại: renderAt của donTestkit đã gắn DialogHost (như khung của app thật).
     await open(["order.return"]);
     const row = await screen.findByRole("row", { name: /TH0000012/ });
     fireEvent.click(within(row).getByRole("button", { name: "Hủy phiếu" }));

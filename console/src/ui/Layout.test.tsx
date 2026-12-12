@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Pager, BulkBar, PageHeader, Tabs, FilterBar, SaveBar, Steps (Task 569, mockup bộ component mục 4 và 8).
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BulkBar } from "./BulkBar";
@@ -72,86 +72,92 @@ describe("BulkBar", () => {
     const clear = vi.fn();
     const { rerender } = render(<BulkBar count={0} noun="mẫu" actions={[]} onClear={clear} />);
     expect(screen.queryByRole("region")).toBeNull();
-    rerender(
-      <BulkBar
-        count={2}
-        noun="mẫu"
-        actions={[
-          { label: "Ngừng bán", onClick: run },
-          { label: "Xuất Excel", onClick: () => undefined, disabledReason: "Cần quyền xuất" },
-        ]}
-        onClear={clear}
-      />,
-    );
+    rerender(<BulkBar count={2} noun="mẫu" actions={[{ label: "Ngừng bán", onClick: run }]} onClear={clear} />);
     expect(screen.getByRole("region", { name: "Thao tác hàng loạt" })).toBeTruthy();
     expect(screen.getByText("2 mẫu đã chọn")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Ngừng bán" }));
     expect(run).toHaveBeenCalled();
-    expect(screen.getByText("Cần quyền xuất")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Bỏ chọn" }));
     expect(clear).toHaveBeenCalled();
   });
-  it("đang chạy: khóa mọi nút kể cả Bỏ chọn", () => {
+  it("ca 1 (ux-1212): chỉ hiện nút làm được; nút có số mục làm được ghi k/n; không còn chữ xám dưới nút", () => {
+    const { container } = render(
+      <BulkBar
+        count={4}
+        noun="đơn"
+        actions={[
+          { label: "Xác nhận", count: 2, onClick: () => undefined },
+          { label: "Giao cho…", onClick: () => undefined },
+          { label: "In nhãn", count: 0, onClick: () => undefined },
+          { label: "Đã đóng gói", count: 4, onClick: () => undefined },
+        ]}
+        onClear={() => undefined}
+      />,
+    );
+    const bar = screen.getByRole("region", { name: "Thao tác hàng loạt" });
+    expect(within(bar).getByRole("button", { name: "Xác nhận 2/4" })).toBeTruthy();
+    expect(within(bar).getByRole("button", { name: "Giao cho…" })).toBeTruthy();
+    // 0 mục làm được: không hiện; làm được cả nhóm: không ghi 4/4.
+    expect(within(bar).queryByRole("button", { name: /In nhãn/ })).toBeNull();
+    expect(within(bar).getByRole("button", { name: "Đã đóng gói" })).toBeTruthy();
+    expect(container.querySelector(".ui-btn-why")).toBeNull();
+  });
+  it("ca 9: nút ít dùng (more) nằm trong ⋯; không có nút more thì không có ⋯", () => {
+    const pick = vi.fn();
+    const { rerender } = render(
+      <BulkBar
+        count={5}
+        noun="đơn"
+        actions={[
+          { label: "In nhãn", count: 3, onClick: () => undefined },
+          { label: "In phiếu nhặt", count: 3, more: true, onClick: pick },
+        ]}
+        onClear={() => undefined}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /^In phiếu nhặt/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Thao tác khác cho 5 đơn" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "In phiếu nhặt 3/5" }));
+    expect(pick).toHaveBeenCalled();
+    rerender(
+      <BulkBar
+        count={5}
+        noun="đơn"
+        actions={[{ label: "In nhãn", count: 3, onClick: () => undefined }]}
+        onClear={() => undefined}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Thao tác khác cho 5 đơn" })).toBeNull();
+  });
+  it("ca 17: điện thoại hai dòng (dòng 1 số đã chọn + Bỏ chọn, dòng 2 nút); có khoảng đệm để thanh không che dòng cuối", () => {
+    const { container } = render(
+      <BulkBar
+        count={2}
+        noun="vận đơn"
+        actions={[{ label: "In nhãn", onClick: () => undefined }]}
+        onClear={() => undefined}
+      />,
+    );
+    const top = container.querySelector(".ui-bulk-top");
+    expect(top?.textContent).toContain("2 vận đơn đã chọn");
+    expect(within(top as HTMLElement).getByRole("button", { name: "Bỏ chọn" })).toBeTruthy();
+    expect(container.querySelector(".ui-bulk-acts")?.textContent).toContain("In nhãn");
+    expect(container.querySelector(".ui-bulk-pad")?.getAttribute("aria-hidden")).toBe("true");
+  });
+  it("đang chạy: khóa mọi nút kể cả Bỏ chọn và ⋯", () => {
     render(
       <BulkBar
         count={3}
         noun="đơn"
         busy
-        actions={[{ label: "Xác nhận 3 đơn", onClick: () => undefined }]}
+        actions={[
+          { label: "Xác nhận", onClick: () => undefined },
+          { label: "In phiếu nhặt", more: true, onClick: () => undefined },
+        ]}
         onClear={() => undefined}
       />,
     );
     for (const b of screen.getAllByRole<HTMLButtonElement>("button")) expect(b.disabled).toBe(true);
-  });
-  it("điện thoại (G9, D5): phoneMain nút đầu hiện thẳng, còn lại và Bỏ chọn nằm trong ⋯; có khoảng đệm để thanh không che dòng cuối", () => {
-    const pick = vi.fn();
-    const clear = vi.fn();
-    const { container } = render(
-      <BulkBar
-        count={2}
-        noun="vận đơn"
-        phoneMain={2}
-        actions={[
-          { label: "In nhãn", onClick: () => undefined },
-          { label: "Đã đóng gói", onClick: () => undefined },
-          { label: "In phiếu nhặt", onClick: pick },
-          { label: "Đang đóng gói", onClick: () => undefined, disabledReason: "Đơn đã đóng gói" },
-        ]}
-        onClear={clear}
-      />,
-    );
-    const bar = screen.getByRole("region", { name: "Thao tác hàng loạt" });
-    expect(bar.className).toContain("ui-bulk");
-    // Hai nút đầu luôn hiện; nút thứ ba trở đi chỉ hiện ở màn rộng (lớp ui-bulk-wide, CSS ẩn < 760).
-    expect(screen.getByRole("button", { name: "In nhãn" }).closest(".ui-bulk-wide")).toBeNull();
-    expect(screen.getByRole("button", { name: "Đã đóng gói" }).closest(".ui-bulk-wide")).toBeNull();
-    expect(screen.getByRole("button", { name: "In phiếu nhặt" }).closest(".ui-bulk-wide")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Bỏ chọn" }).closest(".ui-bulk-wide")).not.toBeNull();
-    expect(container.querySelector(".ui-bulk-pad")?.getAttribute("aria-hidden")).toBe("true");
-    // ⋯ (chỉ hiện < 760): các việc còn lại + Bỏ chọn; mục khóa vẫn nói lý do.
-    const more = screen.getByRole("button", { name: "Thao tác khác cho 2 vận đơn" });
-    expect(more.closest(".ui-bulk-more")).not.toBeNull();
-    fireEvent.click(more);
-    const items = screen.getAllByRole("menuitem").map((m) => m.textContent);
-    expect(items[0]).toBe("In phiếu nhặt");
-    expect(items[1]).toContain("Đơn đã đóng gói");
-    expect(items[2]).toBe("Bỏ chọn");
-    fireEvent.click(screen.getByRole("menuitem", { name: "In phiếu nhặt" }));
-    expect(pick).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Thao tác khác cho 2 vận đơn" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Bỏ chọn" }));
-    expect(clear).toHaveBeenCalled();
-  });
-  it("phoneMain mặc định 2; phoneMain={1} (Đơn D5) chỉ giữ nút chính; busy khóa cả ⋯", () => {
-    const acts = [
-      { label: "Xác nhận 3 đơn", onClick: () => undefined },
-      { label: "Giao cho…", onClick: () => undefined },
-    ];
-    const { rerender } = render(<BulkBar count={3} noun="đơn" actions={acts} onClear={() => undefined} />);
-    expect(screen.getByRole("button", { name: "Giao cho…" }).closest(".ui-bulk-wide")).toBeNull();
-    rerender(<BulkBar count={3} noun="đơn" phoneMain={1} busy actions={acts} onClear={() => undefined} />);
-    expect(screen.getByRole("button", { name: "Giao cho…" }).closest(".ui-bulk-wide")).not.toBeNull();
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Thao tác khác cho 3 đơn" }).disabled).toBe(true);
   });
 });
 
