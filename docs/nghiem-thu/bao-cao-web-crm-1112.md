@@ -135,3 +135,31 @@ Lượt Safari đầy đủ ngày 11/12 chỉ lỗi 1 ca, nên cần điều tra
 - **`seo:34` Safari:** test chờ trang danh sách tải xong; qua (`b120b38`).
 - **`checkout:118` iPhone, gốc rễ là lỗi thật của web:** web hỏi CRM "sản phẩm nào đổi" với cửa sổ chồng 30 giây, ngắn hơn bộ đệm 60 giây của CRM; sản phẩm lấy đúng lúc bộ đệm còn bản cũ thì không được hỏi lại, số tồn cũ nằm lại ở web ("Chỉ còn 2" thay vì 3). Đã nâng cửa sổ lên 90 giây (`crm/m5` `fe0048e`); `checkout.spec` trên Safari qua 28/28 hai lần liên tiếp (2,7 phút, trước đó 4–6 phút và lỗi). **Chưa triển khai bản web này lên trang thử của web.**
 - **Chạy lại đầy đủ trên bản cuối:** chromium, promo, Safari đang chạy; kết quả bổ sung sau.
+
+## 16. Kết quả cuối (13/12, web `crm/m5` + CRM `9156707c`, chạy trên máy, Go 1.27.5)
+
+Web chạy với `COMMERCE_SOURCE=crm` trên stack CRM thật (Postgres, Valkey, S3, hãng giao hàng giả), đủ luồng khách → CRM → nhân viên → web.
+
+| Bộ | Qua | Lỗi | Bỏ qua |
+|---|---|---|---|
+| Chromium | 335 | 0 | 45 |
+| Promo (khuyến mãi, giá, voucher) | 26 | 0 | 24 |
+| Safari WebKit (iPhone + desktop) | 666 | 0 | 92 |
+| Flash sale (cờ `E2E_FLASH=1`, bộ riêng) | chromium 28 + Safari 56 | 0 (sau sửa 1 ca) | 0 |
+
+**Flash sale:** các ca này bỏ qua khi không bật cờ, nên chạy riêng với cờ. Lượt đầu 6 ca lỗi, cùng một ca `flash-sale:186` ("home: một món; sắp mở; tạm ngưng; tắt"): test bắt phần tử "30 suất" đầu tiên trong trang, đó là phần tử ẩn. Web hiển thị đúng; đã sửa test chọn phần tử đang hiện; chạy lại qua trên chromium và Safari (iPhone + desktop).
+
+**Các ca bỏ qua, lý do từng nhóm:**
+- `flash-sale` 28/56: chỉ chạy khi bật cờ → đã chạy riêng (trên).
+- `visual-baseline` 8/16: ảnh chuẩn là của dữ liệu mẫu, không phải dữ liệu CRM → không so được; **chưa phủ** (cần dựng lại ảnh chuẩn từ CRM).
+- `promotions` (promo) 24: nhánh flash sale vòng hai, CRM chưa có chương trình `TEST-FLASH-*` → **chưa phủ** ở bộ promo (flash sale đã được phủ bằng spec riêng ở trên).
+- `cart-addons` 4/8: danh mục mẫu không có sản phẩm bán chạy → **chưa phủ**.
+- `product-measure` 3/6: mẫu đồ ngủ không có biến thể/ảnh trong CRM → **chưa phủ**.
+- `checkout-note` 2 (chỉ Safari): sự kiện gõ tiếng Việt chỉ có trên Chromium.
+- `seo` 1/2, `crm-outage` 1/2: ca cần cấu hình riêng (`SITE_URL`) hoặc chạy trong bộ khác.
+
+**GitHub (repo web mới, fork):** workflow integration chạy với CRM `9156707c`: promo, chromium (55 ca), Safari (285 ca) đều qua; `crm-branch-tests` qua. CRM CI (ci, console-e2e, imager-vips, image) xanh.
+
+**Lỗi thật đã tìm và sửa trong đợt này:** cửa sổ chồng của web (30 giây) ngắn hơn bộ đệm CRM (60 giây) làm hiện tồn kho cũ → 90 giây; API Tổng quan làm rơi trường `profit`.
+
+**Còn lại (chưa phủ, không phải lỗi):** các nhóm "chưa phủ" ở trên; Lợi nhuận gộp trên crm-thu cần nhập giá vốn mới thấy số.
