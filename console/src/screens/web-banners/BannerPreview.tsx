@@ -116,7 +116,6 @@ export function BannerPreview({
           ]}
         />
       </div>
-      <p className="hint">Tự làm mới 0,35 giây sau khi ngừng sửa. Sản phẩm và giá thật do website lấy khi hiện.</p>
       {error !== null && <div className="box box-err">Chưa xem trước được: {error}</div>}
       {banners.length === 0 && <p className="small muted">Chưa có banner để xem trước.</p>}
       {banners.map((b, i) => (

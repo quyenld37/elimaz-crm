@@ -247,22 +247,25 @@ function TextBanner(p: BannerFormProps & { set: (x: Partial<HomeBanner>) => void
         />
       )}
       <Step label="2. Màu nền">
-        <div className="wbn-radios" role="radiogroup" aria-label="Màu nền">
+        {/* Ô màu thay nút tròn (12/12): bấm ô là chọn, ô đang chọn viền Chàm. */}
+        <div className="wbn-swatches" role="radiogroup" aria-label="Màu nền">
           {THEMES.map((t) => (
-            <label key={t} className="check">
+            <label key={t} className={`wbn-sw${(b.theme ?? "auto") === t ? " is-on" : ""}`}>
               <input
                 type="radio"
+                className="sr-only"
                 name={`theme-${b.id}`}
                 checked={(b.theme ?? "auto") === t}
                 onChange={() => {
                   p.set({ theme: t });
                 }}
-              />{" "}
+              />
+              <span className={`wbn-sw-c wbn-sw-${t}`} aria-hidden="true" />
               {THEME_TEXT[t]}
             </label>
           ))}
         </div>
-        <p className="hint">Tự động: đỏ cho giảm giá, đen cho xu hướng, sáng cho loại khác.</p>
+        <p className="hint">Tự động: đỏ khi giảm giá, đen khi xu hướng, sáng cho loại khác.</p>
       </Step>
       <Step
         label={

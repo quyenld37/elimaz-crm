@@ -98,7 +98,7 @@ export function BannerEditor({ uploadOptions }: { uploadOptions?: UploadOptions 
         <PageHeader
           title="Banner trang chủ"
           crumbs={[{ label: "Website" }, { label: "Banner trang chủ" }]}
-          meta="Tối đa 8 banner chạy lần lượt trên trang chủ. Banner tự động lấy sản phẩm và giá từ CRM; banner ảnh hiện đúng ảnh thiết kế. Lưu là lưu cả danh sách."
+          meta="Tối đa 8 banner, chạy lần lượt trên trang chủ."
         />
         {q.isPending && <p className="muted">Đang tải danh sách banner…</p>}
         {q.isError && <Notice tone="err">{errorMessage(q.error)}</Notice>}
@@ -379,90 +379,92 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
           {full && <p className="reason">Đã đủ 8 banner. Xóa một banner để thêm banner mới.</p>}
         </section>
 
-        {current === undefined ? (
-          <div className="empty">
-            <h2>Chưa có banner</h2>
-            <p className="muted">
-              Trang chủ đang dùng banner mặc định. Bấm "Thêm banner" rồi chọn một loại để bắt đầu, ví dụ Giảm giá cho
-              chiến dịch đang chạy.
-            </p>
-          </div>
-        ) : (
-          <BannerForm
-            key={current.id}
-            banner={current}
-            n={idx + 1}
-            list={base}
-            names={allNames}
-            disabled={locked}
-            full={full}
-            canSearch={canSearch}
-            onChange={update}
-            onKind={(k) => {
-              // Ảnh đang tải của banner này không gắn vào loại mới.
-              setSlots((x) =>
-                Object.fromEntries(Object.entries(x).filter(([key]) => !key.startsWith(`${current.id}:`))),
-              );
-              update(changeKind(current, k));
-            }}
-            onPickProduct={(id, name) => {
-              setNames((m) => new Map([...m, [id, name]]));
-            }}
-            onClone={() => {
-              if (full) return;
-              const c = cloneBanner(current, crypto.randomUUID());
-              edit([...draft.slice(0, idx + 1), c, ...draft.slice(idx + 1)]);
-              setSelected(c.id);
-            }}
-            onRemove={() => {
-              // W10: xóa ngay trên màn (chỉ áp khi Lưu), không hỏi; "Hoàn tác" trả lại đúng vị trí trong 10 giây.
-              const gone = current;
-              const at = idx;
-              const next = draft.filter((b) => b.id !== gone.id);
-              edit(next);
-              setSelected(next[Math.min(at, next.length - 1)]?.id ?? null);
-              toast(`Đã xóa banner ${String(at + 1)}`, {
-                action: {
-                  label: "Hoàn tác",
-                  onClick: () => {
-                    setDraft((xs) =>
-                      xs.some((b) => b.id === gone.id) ? xs : [...xs.slice(0, at), gone, ...xs.slice(at)],
-                    );
-                    setSelected(gone.id);
-                  },
-                },
-              });
-            }}
-            image={(slot) => {
-              const k = slotKey(current.id, slot);
-              const name = slots[k]?.name;
-              const fileId = slot === "desktop" ? current.imageDesktop : current.imageMobile;
-              const size = sizeOf(fileId);
-              return {
-                fileId,
-                state: slotState(current, slot),
-                ...(size === undefined ? {} : { size }),
-                ...(name === undefined ? {} : { name }),
-                problem: problems[k] ?? null,
-                canUpload,
-                onPick: (f) => {
-                  pick(current, slot, f);
-                },
-                onRemove: () => {
-                  unpick(current, slot);
-                },
-              };
-            }}
+        {/* Cột phải (12/12): xem trước lớn trên đầu, trình sửa ngay dưới — nhìn và sửa cùng một chỗ. */}
+        <div className="wbn-main">
+          <BannerPreview
+            banners={current === undefined ? [] : [current]}
+            first={idx + 1}
+            statuses={statuses}
+            url={savedImageUrl(images)}
+            error={previewError === null ? null : errorMessage(previewError)}
           />
-        )}
-
-        <BannerPreview
-          banners={current === undefined ? [] : [current]}
-          first={idx + 1}
-          statuses={statuses}
-          url={savedImageUrl(images)}
-          error={previewError === null ? null : errorMessage(previewError)}
-        />
+          {current === undefined ? (
+            <div className="empty">
+              <h2>Chưa có banner</h2>
+              <p className="muted">
+                Trang chủ đang dùng banner mặc định. Bấm "Thêm banner" rồi chọn một loại để bắt đầu, ví dụ Giảm giá cho
+                chiến dịch đang chạy.
+              </p>
+            </div>
+          ) : (
+            <BannerForm
+              key={current.id}
+              banner={current}
+              n={idx + 1}
+              list={base}
+              names={allNames}
+              disabled={locked}
+              full={full}
+              canSearch={canSearch}
+              onChange={update}
+              onKind={(k) => {
+                // Ảnh đang tải của banner này không gắn vào loại mới.
+                setSlots((x) =>
+                  Object.fromEntries(Object.entries(x).filter(([key]) => !key.startsWith(`${current.id}:`))),
+                );
+                update(changeKind(current, k));
+              }}
+              onPickProduct={(id, name) => {
+                setNames((m) => new Map([...m, [id, name]]));
+              }}
+              onClone={() => {
+                if (full) return;
+                const c = cloneBanner(current, crypto.randomUUID());
+                edit([...draft.slice(0, idx + 1), c, ...draft.slice(idx + 1)]);
+                setSelected(c.id);
+              }}
+              onRemove={() => {
+                // W10: xóa ngay trên màn (chỉ áp khi Lưu), không hỏi; "Hoàn tác" trả lại đúng vị trí trong 10 giây.
+                const gone = current;
+                const at = idx;
+                const next = draft.filter((b) => b.id !== gone.id);
+                edit(next);
+                setSelected(next[Math.min(at, next.length - 1)]?.id ?? null);
+                toast(`Đã xóa banner ${String(at + 1)}`, {
+                  action: {
+                    label: "Hoàn tác",
+                    onClick: () => {
+                      setDraft((xs) =>
+                        xs.some((b) => b.id === gone.id) ? xs : [...xs.slice(0, at), gone, ...xs.slice(at)],
+                      );
+                      setSelected(gone.id);
+                    },
+                  },
+                });
+              }}
+              image={(slot) => {
+                const k = slotKey(current.id, slot);
+                const name = slots[k]?.name;
+                const fileId = slot === "desktop" ? current.imageDesktop : current.imageMobile;
+                const size = sizeOf(fileId);
+                return {
+                  fileId,
+                  state: slotState(current, slot),
+                  ...(size === undefined ? {} : { size }),
+                  ...(name === undefined ? {} : { name }),
+                  problem: problems[k] ?? null,
+                  canUpload,
+                  onPick: (f) => {
+                    pick(current, slot, f);
+                  },
+                  onRemove: () => {
+                    unpick(current, slot);
+                  },
+                };
+              }}
+            />
+          )}
+        </div>
       </div>
 
       <SaveBar
