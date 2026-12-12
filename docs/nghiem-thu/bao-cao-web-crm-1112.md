@@ -117,3 +117,9 @@ Lượt Safari đầy đủ ngày 11/12 chỉ lỗi 1 ca, nên cần điều tra
 **Nguyên nhân hai lần chạy đầu chết ở bước ảnh:** việc xử lý ảnh bị lùi lịch đúng 30 phút. Thời gian lùi tính theo tuổi của việc, nên khi Mac ngủ làm đồng hồ máy ảo nhảy thì bị phình. Chạy với `caffeinate -dimsu` thì 19 ảnh gắn xong trong 44 giây. Đây là lỗi môi trường chạy test, nhưng cách tính lùi lịch theo tuổi việc đáng xem lại.
 
 **Chưa chạy:** Safari/chromium trên crm-thu thật (hãng giao hàng A ở crm-thu có nhiều mức giá làm ca chọn hãng bị trùng); Lợi nhuận ở Tổng quan (cần backend).
+
+## 14. Ba ca Safari còn lại: điều tra (12/12 chiều)
+
+- **`seo:34` (đã sửa, đã kiểm chứng):** hai lời gọi `wishlist` và `promotions` đang bay bị hủy khi test chuyển từ danh sách sang trang sản phẩm; Safari ghi thành lỗi trang, dù máy chủ trả 200 và code đã tự bắt lỗi. Test nay chờ trang danh sách tải xong (`networkidle`) rồi mới chuyển. Chạy lại: 12 ca qua trên cả hai dự án Safari. Đã đẩy lên `crm/m5` (`b120b38`).
+- **`home-looks` (Safari, chưa giải thích):** CRM đã lưu bộ phối (API nhân viên báo 1 bộ) và API dành cho web trả đúng bộ đó (200, có tên bộ); trang chủ web trên Safari vẫn không hiện khối "Hôm nay mặc gì?" suốt 72 giây (không có lỗi console, không có yêu cầu hỏng). Chromium qua ca này. Thử chờ có tải lại 150 giây không giúp được, nên đã bỏ sửa đó. Đối chứng với image CRM cũ: lỗi y hệt. Hệ thống không cho đọc thư mục dữ liệu của lượt test nên chưa xem được bản sao bộ phối của web; chưa kết luận nguyên nhân.
+- **`checkout:118` iPhone (chưa giải thích):** chạy riêng cả file `checkout` trên stack sạch thì 28 ca qua, chạy chung với `home-looks` và `seo` thì lỗi (quá giờ chờ số tồn web khớp fixture). Chưa tìm ra nguyên nhân.
