@@ -3,6 +3,9 @@
 // Xác nhận / Giao cho; máy chủ vẫn kiểm từng đơn. HV15: bấm mã đơn mở khung bên phải. Báo hiệu order.changed của đơn X:
 // đơn X đang hiện thì chỉ đọc lại đúng dòng đó (tìm theo mã) và tô nền 5 giây; đơn X chưa hiện thì đọc đơn X, nhãn khớp
 // bộ lọc mới tải lại trang đầu. Cả trang và số đếm tự tải lại mỗi 20 giây (lưới an toàn khi mất báo hiệu) và khi nối lại.
+// Task 684 (ux-1212): thanh chọn nhiều chỉ hiện việc làm được cho các đơn đã chọn ("Xác nhận 2/4"); kết quả làm nhiều
+// đơn ở khung BulkResult (mã đơn bấm mở khung làm việc); hỏi lại chỉ ở gửi SPX nhiều đơn và đã đóng gói nhiều đơn.
+// Khung làm việc ghim bên phải (WorkPanel), đi lần lượt các đơn của tab đang xem.
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -19,6 +22,7 @@ import {
   getOrder,
   listOrders,
   listStaff,
+  setPackingStatus,
   type CountOrdersData,
   type LabelBatchCreated,
   type ListOrdersData,
@@ -26,17 +30,17 @@ import {
   type OrderListItem,
   type OrderPage,
 } from "../../api";
-import { errorMessage, unwrap } from "../../app/errors";
+import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey, subscribeChanged } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
 import {
   BulkBar,
+  BulkResult,
   Button,
   Checkbox,
   Count,
   DataTable,
-  Drawer,
   FilterBar,
   FormDialog,
   Money,
@@ -47,6 +51,10 @@ import {
   Stack,
   StatusChip,
   Tabs,
+  WorkSplit,
+  confirm,
+  useWorkQueue,
+  type BulkProblem,
   type DataColumn,
 } from "../../ui";
 import { displayPhone } from "../len-don/orderRules";
@@ -56,6 +64,8 @@ import { ORDER_TOPIC, usePerms, useSources } from "./orderData";
 import { sendAct } from "./orderActions";
 import { LabelBatchDialog } from "../warehouse/LabelBatchDialog";
 import { pickingListPath } from "../warehouse/ShipmentsToPackPage";
+import { noCarrierLabel } from "../warehouse/warehouseRules";
+import { BulkShipDialog } from "./BulkShipDialog";
 import { OrderQuickView } from "./OrderQuickView";
 
 const PAGE = 50;
@@ -256,9 +266,33 @@ const uniqueLabels = (l: readonly OrderLabel[] | undefined): readonly OrderLabel
 const formatDong = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/gu, ".")} đ`;
 
 interface BulkReport {
-  verb: string;
-  done: number;
-  failed: { code: string; reason: string }[];
+  /** Câu phần đã xong ("Đã xác nhận 2 đơn."); null khi không đơn nào xong. */
+  done: string | null;
+  problems: BulkProblem[];
+}
+
+// Đơn làm được từng việc của thanh chọn nhiều (máy chủ vẫn kiểm từng đơn).
+const confirmable = (o: OrderListItem) =>
+  (o.status === "new" || o.status === "draft") && o.pendingReason !== "discount_approval";
+const sendable = (o: OrderListItem) => o.status === "confirmed" && o.shipment === undefined;
+const waitsPickup = (o: OrderListItem) => o.shipment?.status === "awaiting_pickup";
+const packable = (o: OrderListItem) => waitsPickup(o) && o.packingStatus !== "packed";
+const printable = (o: OrderListItem) => packable(o) && o.shipment?.id !== undefined && !noCarrierLabel(o);
+
+/** Lý do một đơn chưa làm được, không bảo người dùng tải lại (danh sách tự cập nhật). */
+function bulkReason(e: unknown): string {
+  if (e instanceof ApiError && e.code === "version_conflict") return "Đơn vừa đổi ở chỗ khác. Mở đơn để xem bản mới.";
+  return errorMessage(e);
+}
+
+/** "n đơn còn lại đã có vận đơn nên bỏ qua." cho hộp gửi SPX nhiều đơn. */
+function skippedText(rest: readonly OrderListItem[]): string {
+  if (rest.length === 0) return "";
+  const shipped = rest.filter((o) => o.shipment !== undefined).length;
+  const n = String(rest.length);
+  if (shipped === rest.length) return `${n} đơn còn lại đã có vận đơn nên bỏ qua.`;
+  if (shipped === 0) return `${n} đơn còn lại chưa xác nhận nên bỏ qua.`;
+  return `${n} đơn còn lại bỏ qua (${String(shipped)} đã có vận đơn, ${String(rest.length - shipped)} chưa xác nhận).`;
 }
 
 export function OrderList() {
@@ -278,7 +312,7 @@ export function OrderList() {
   const [dup, setDup] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [peek, setPeek] = useState<string | null>(null);
+  const [shipping, setShipping] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [assignee, setAssignee] = useState("");
   const [report, setReport] = useState<BulkReport | null>(null);
@@ -317,6 +351,8 @@ export function OrderList() {
   });
   const flash = useRowRefresh(key, labels);
   const rows = list.data?.pages.flatMap((p) => p.items);
+  const work = useWorkQueue((rows ?? []).map((o) => o.id));
+  const peek = work.current;
 
   const countOf = (l: OrderLabel) => counts.data?.labels.find((x) => x.label === l)?.count;
 
@@ -335,22 +371,66 @@ export function OrderList() {
   );
   const [printed, setPrinted] = useState<{ created: LabelBatchCreated; rows: OrderListItem[] } | null>(null);
   const chosenRows = (rows ?? []).filter((r) => selected.has(r.id));
-  const shipmentIds = chosenRows.flatMap((o) => (o.shipment?.id === undefined ? [] : [o.shipment.id]));
-  const noPrint = !perms.can("fulfillment.print")
-    ? "Cần quyền in phiếu"
-    : shipmentIds.length === 0
-      ? "Các đơn đã chọn chưa có vận đơn"
-      : undefined;
+  const shipIdsOf = (rs: readonly OrderListItem[]) =>
+    rs.flatMap((o) => (o.shipment?.id === undefined ? [] : [o.shipment.id]));
+  const toPrint = chosenRows.filter(printable);
+  const toConfirm = chosenRows.filter(confirmable);
+  const toSend = chosenRows.filter(sendable);
+  const toPack = chosenRows.filter(packable);
+  const withShipment = chosenRows.filter((o) => o.shipment?.id !== undefined);
   async function runPrintLabels() {
     setReport(null);
-    const r = await printLabels.run(shipmentIds);
-    if (r.ok) setPrinted({ created: r.data, rows: chosenRows });
+    const r = await printLabels.run(shipIdsOf(toPrint));
+    if (r.ok) setPrinted({ created: r.data, rows: toPrint });
+  }
+  // Đã đóng gói (ca 15): nhiều đơn thì hỏi lại (máy chủ chỉ cho đi tới); một đơn chạy luôn.
+  const pack = useWriteAction((k: string, orderIds: string[]) =>
+    unwrap(setPackingStatus({ body: { orderIds, to: "packed" }, headers: { "Idempotency-Key": k } })),
+  );
+  async function runPack() {
+    const target = toPack;
+    if (target.length > 1) {
+      const ok = await confirm({
+        title: `Đánh dấu ${String(target.length)} đơn đã đóng gói?`,
+        body: "Đơn đã đóng gói không lùi về bước trước được.",
+        confirmLabel: `Đánh dấu ${String(target.length)} đơn`,
+        cancelLabel: "Thôi",
+      });
+      if (!ok) return;
+    }
+    setReport(null);
+    const r = await pack.run(target.map((o) => o.id));
+    void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
+    if (!r.ok) {
+      setReport({
+        done: null,
+        problems: [{ key: "pack", code: "Đóng gói", reason: errorMessage(r.error), general: true }],
+      });
+      return;
+    }
+    const updated = r.data.items.filter((x) => x.result === "updated").map((x) => x.orderId);
+    const codeOf = (id: string) => rows?.find((o) => o.id === id)?.code ?? id;
+    setReport({
+      done: updated.length > 0 ? `Đã đánh dấu ${String(updated.length)} đơn đã đóng gói.` : null,
+      problems: r.data.items
+        .filter((x) => x.result === "not_allowed")
+        .map((x) => ({
+          key: x.orderId,
+          code: codeOf(x.orderId),
+          reason: "Không còn chờ thu gom hoặc ngoài kho bạn được giao.",
+        })),
+    });
+    setSelected(
+      (cur) =>
+        new Set([...cur].filter((id) => !r.data.items.some((x) => x.orderId === id && x.result !== "not_allowed"))),
+    );
   }
   const [busy, setBusy] = useState(false);
   async function runBulk(kind: "confirm" | "assign") {
-    const ids = [...selected];
+    const ids = kind === "confirm" ? toConfirm.map((o) => o.id) : [...selected];
     const codeOf = (id: string) => rows?.find((r) => r.id === id)?.code ?? id;
-    const out: BulkReport = { verb: kind === "confirm" ? "Đã xác nhận" : "Đã giao", done: 0, failed: [] };
+    let done = 0;
+    const failed: BulkProblem[] = [];
     const left = new Set(selected);
     setBusy(true);
     setReport(null);
@@ -364,18 +444,21 @@ export function OrderList() {
             : { kind: "update", id, req: { version, careBy: assignee } },
         );
         if (r.ok) {
-          out.done += 1;
+          done += 1;
           left.delete(id);
         } else {
-          out.failed.push({ code: codeOf(id), reason: errorText(r.error) });
+          failed.push({ key: id, code: codeOf(id), reason: bulkReason(r.error) });
         }
       } catch (e) {
-        out.failed.push({ code: codeOf(id), reason: errorText(e) });
+        failed.push({ key: id, code: codeOf(id), reason: bulkReason(e) });
       }
     }
     setBusy(false);
     setSelected(left);
-    setReport(out);
+    setReport({
+      done: done > 0 ? `${kind === "confirm" ? "Đã xác nhận" : "Đã giao"} ${String(done)} đơn.` : null,
+      problems: failed,
+    });
     void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
   }
 
@@ -407,7 +490,7 @@ export function OrderList() {
               type="button"
               className="ui-btn ui-btn-text ui-btn-sm num o-code-btn"
               onClick={() => {
-                setPeek(o.id);
+                work.open(o.id);
               }}
             >
               {o.code}
@@ -468,6 +551,10 @@ export function OrderList() {
     },
   ];
 
+  // Khung làm việc mở (ca 4): danh sách ẩn cột Món, Phụ trách, Lúc cho đủ chỗ.
+  const HIDE_WHEN_OPEN: ReadonlySet<string> = new Set(["items", "care", "at"]);
+  const shownColumns = peek === null ? columns : columns.filter((c) => !HIDE_WHEN_OPEN.has(c.key));
+
   const chips = [
     ...(source === "" ? [] : [{ key: "source", label: `Nguồn: ${sources.nameOf(source)}` }]),
     ...(careBy === "" ? [] : [{ key: "care", label: `Phụ trách: ${careName(careBy, perms.userId, staff.data)}` }]),
@@ -478,8 +565,6 @@ export function OrderList() {
     if (k === "care") setCareBy("");
     if (k === "dup") setDup(false);
   };
-  const noConfirm = perms.can("order.confirm") ? undefined : "Cần quyền xác nhận đơn";
-  const noAssign = perms.can("order.update") ? undefined : "Cần quyền sửa đơn";
 
   const updated =
     list.dataUpdatedAt > 0
@@ -624,33 +709,52 @@ export function OrderList() {
           <BulkBar
             count={selected.size}
             noun="đơn"
-            busy={busy || printLabels.pending}
+            busy={busy || printLabels.pending || pack.pending}
             onClear={resetSelection}
             actions={[
-              {
-                label: `Xác nhận ${String(selected.size)} đơn`,
-                disabledReason: noConfirm,
-                onClick: () => void runBulk("confirm"),
-              },
-              {
-                label: "Giao cho…",
-                disabledReason: noAssign,
-                onClick: () => {
-                  setAssigning(true);
-                },
-              },
-              {
-                label: "In nhãn",
-                disabledReason: noPrint,
-                onClick: () => void runPrintLabels(),
-              },
-              {
-                label: "In phiếu nhặt",
-                disabledReason: noPrint,
-                onClick: () => {
-                  window.open(pickingListPath(shipmentIds, ""), "_blank", "noopener");
-                },
-              },
+              ...(perms.can("order.confirm")
+                ? [{ label: "Xác nhận", count: toConfirm.length, onClick: () => void runBulk("confirm") }]
+                : []),
+              ...(perms.can("order.update")
+                ? [
+                    {
+                      label: "Giao cho…",
+                      onClick: () => {
+                        setAssigning(true);
+                      },
+                    },
+                  ]
+                : []),
+              ...(perms.can("fulfillment.ship")
+                ? [
+                    {
+                      label: "Gửi SPX",
+                      count: toSend.length,
+                      onClick: () => {
+                        setReport(null);
+                        setShipping(true);
+                      },
+                    },
+                  ]
+                : []),
+              ...(perms.can("fulfillment.print")
+                ? [{ label: "In nhãn", count: toPrint.length, onClick: () => void runPrintLabels() }]
+                : []),
+              ...(perms.can("fulfillment.pack")
+                ? [{ label: "Đã đóng gói", count: toPack.length, onClick: () => void runPack() }]
+                : []),
+              ...(perms.can("fulfillment.print")
+                ? [
+                    {
+                      label: "In phiếu nhặt",
+                      count: withShipment.length,
+                      more: true,
+                      onClick: () => {
+                        window.open(pickingListPath(shipIdsOf(withShipment), ""), "_blank", "noopener");
+                      },
+                    },
+                  ]
+                : []),
             ]}
           />
           {printLabels.error !== null && <Notice tone="warn">{errorMessage(printLabels.error)}</Notice>}
@@ -666,112 +770,138 @@ export function OrderList() {
             />
           )}
           {report !== null && (
-            <Notice tone={report.failed.length === 0 ? "ok" : "warn"}>
-              {report.done > 0 && `${report.verb} ${String(report.done)} đơn. `}
-              {report.failed.length > 0 && (
-                <>
-                  {`${String(report.failed.length)} đơn chưa làm được:`}
-                  <ul>
-                    {report.failed.map((f) => (
-                      <li key={f.code}>{`${f.code}: ${f.reason}`}</li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </Notice>
+            <BulkResult
+              done={report.done}
+              noun="đơn"
+              problems={report.problems}
+              onOpen={work.open}
+              onClose={() => {
+                setReport(null);
+              }}
+            />
           )}
 
           {/* D3: bấm bất kỳ chỗ nào trên dòng (trừ ô tích, nút, liên kết) mở khung xem nhanh; DataTable chưa có onRowClick
           (xem "Việc phát hiện thêm" của Task 638), nên bắt ở khung bọc rồi bấm hộ nút mã đơn của dòng đó. */}
-          <div
-            onClick={(e) => {
-              const t = e.target;
-              if (!(t instanceof Element) || t.closest("input, button, a, label, [role='menu']") !== null) return;
-              t.closest("tbody tr")?.querySelector<HTMLButtonElement>(".o-code button")?.click();
-            }}
+          <WorkSplit
+            open={peek !== null}
+            panel={
+              peek !== null && (
+                <OrderQuickView
+                  key={peek}
+                  id={peek}
+                  queue={work}
+                  where={labelName}
+                  row={rows?.find((o) => o.id === peek)}
+                />
+              )
+            }
           >
-            <DataTable<OrderListItem>
-              caption="Danh sách đơn"
-              columns={columns}
-              rows={rows}
-              rowKey={(o) => o.id}
-              loading={list.isPending}
-              loadingLabel="Đang tải đơn"
-              refreshing={busy}
-              error={list.isError ? list.error : groupLabels === undefined && counts.isError ? counts.error : undefined}
-              onRetry={() => void (list.isError ? list.refetch() : counts.refetch())}
-              selection={{ selected, onChange: setSelected, rowLabel: (o) => `Chọn đơn ${o.code}` }}
-              rowClass={(o) => (flash.has(o.id) ? "ui-dt-flash" : undefined)}
-              rowActions={(o) => [
-                {
-                  label: "Xem nhanh",
-                  onSelect: () => {
-                    setPeek(o.id);
+            <div
+              onClick={(e) => {
+                const t = e.target;
+                if (!(t instanceof Element) || t.closest("input, button, a, label, [role='menu']") !== null) return;
+                t.closest("tbody tr")?.querySelector<HTMLButtonElement>(".o-code button")?.click();
+              }}
+            >
+              <DataTable<OrderListItem>
+                caption="Danh sách đơn"
+                columns={shownColumns}
+                rows={rows}
+                rowKey={(o) => o.id}
+                loading={list.isPending}
+                loadingLabel="Đang tải đơn"
+                refreshing={busy}
+                error={
+                  list.isError ? list.error : groupLabels === undefined && counts.isError ? counts.error : undefined
+                }
+                onRetry={() => void (list.isError ? list.refetch() : counts.refetch())}
+                selection={{ selected, onChange: setSelected, rowLabel: (o) => `Chọn đơn ${o.code}` }}
+                rowClass={(o) =>
+                  [o.id === peek ? "is-open" : "", flash.has(o.id) ? "ui-dt-flash" : ""]
+                    .filter((x) => x !== "")
+                    .join(" ") || undefined
+                }
+                rowActions={(o) => [
+                  {
+                    label: "Xem nhanh",
+                    onSelect: () => {
+                      work.open(o.id);
+                    },
                   },
-                },
-                {
-                  label: "Mở trang đầy đủ",
-                  onSelect: () => {
-                    openFull(o.id);
+                  {
+                    label: "Mở trang đầy đủ",
+                    onSelect: () => {
+                      openFull(o.id);
+                    },
                   },
-                },
-              ]}
-              actionsLabel={(o) => `Thao tác ${o.code}`}
-              empty={
-                q === ""
-                  ? {
-                      title:
-                        sub === "" && group === "all"
-                          ? "Không có đơn nào"
-                          : `Không có đơn ${groupOrLabel(sub, groupText)}`,
-                      text:
-                        (sub === "" ? undefined : EMPTY_HINT[sub]) ??
-                        `Chưa có đơn nào trong ${RANGE_TEXT[range].toLowerCase()}.`,
-                    }
-                  : {
-                      title: "Không tìm thấy đơn nào",
-                      text:
-                        range === "all"
-                          ? `Không có đơn khớp "${q}".`
-                          : `Không có đơn khớp "${q}" trong ${RANGE_TEXT[range].toLowerCase()}.`,
-                      ...(range === "all"
-                        ? {}
-                        : {
-                            action: {
-                              label: "Tìm trong mọi ngày",
-                              onClick: () => {
-                                setRange("all");
+                ]}
+                actionsLabel={(o) => `Thao tác ${o.code}`}
+                empty={
+                  q === ""
+                    ? {
+                        title:
+                          sub === "" && group === "all"
+                            ? "Không có đơn nào"
+                            : `Không có đơn ${groupOrLabel(sub, groupText)}`,
+                        text:
+                          (sub === "" ? undefined : EMPTY_HINT[sub]) ??
+                          `Chưa có đơn nào trong ${RANGE_TEXT[range].toLowerCase()}.`,
+                      }
+                    : {
+                        title: "Không tìm thấy đơn nào",
+                        text:
+                          range === "all"
+                            ? `Không có đơn khớp "${q}".`
+                            : `Không có đơn khớp "${q}" trong ${RANGE_TEXT[range].toLowerCase()}.`,
+                        ...(range === "all"
+                          ? {}
+                          : {
+                              action: {
+                                label: "Tìm trong mọi ngày",
+                                onClick: () => {
+                                  setRange("all");
+                                },
                               },
-                            },
-                          }),
-                    }
-              }
-              more={
-                rows !== undefined && rows.length > 0
-                  ? {
-                      shown: rows.length,
-                      hasMore: list.hasNextPage,
-                      noun: `đơn mới nhất của "${labelName}"`,
-                      step: PAGE,
-                      loading: list.isFetchingNextPage,
-                      onMore: () => void list.fetchNextPage(),
-                    }
-                  : undefined
-              }
-            />
-          </div>
+                            }),
+                      }
+                }
+                more={
+                  rows !== undefined && rows.length > 0
+                    ? {
+                        shown: rows.length,
+                        hasMore: list.hasNextPage,
+                        noun: `đơn mới nhất của "${labelName}"`,
+                        step: PAGE,
+                        loading: list.isFetchingNextPage,
+                        onMore: () => void list.fetchNextPage(),
+                      }
+                    : undefined
+                }
+              />
+            </div>
+          </WorkSplit>
         </Stack>
       </Stack>
 
-      <Drawer
-        open={peek !== null}
-        onClose={() => {
-          setPeek(null);
-        }}
-        title={rows?.find((o) => o.id === peek)?.code ?? "Đơn"}
-      >
-        {peek !== null && <OrderQuickView id={peek} />}
-      </Drawer>
+      {shipping && (
+        <BulkShipDialog
+          rows={toSend}
+          skippedText={skippedText(chosenRows.filter((o) => !sendable(o)))}
+          onClose={() => {
+            setShipping(false);
+          }}
+          onDone={(r) => {
+            setShipping(false);
+            setSelected((cur) => new Set([...cur].filter((id) => !r.sent.includes(id))));
+            setReport({
+              done: r.sent.length > 0 ? `Đã gửi SPX ${String(r.sent.length)} đơn.` : null,
+              problems: r.problems,
+            });
+            void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
+          }}
+        />
+      )}
 
       <FormDialog
         open={assigning}
@@ -820,5 +950,3 @@ function careName(id: string, me: string, staff: readonly { id: string; displayN
   if (id === me) return "Của tôi";
   return staff?.find((u) => u.id === id)?.displayName ?? "đã chọn";
 }
-
-const errorText = (e: unknown) => errorMessage(e);

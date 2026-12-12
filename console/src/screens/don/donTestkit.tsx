@@ -1,8 +1,8 @@
 // API giả (fetch) và cách dựng cho test vitest của màn Đơn. Chỉ test nhập tệp này. Trả đúng kiểu của client sinh.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { render, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import type {
   DeliveryStats,
   Grant,
@@ -18,11 +18,14 @@ import type {
   RefundObligation,
   Return,
   Shipment,
+  ShippingQuote,
   StaffMember,
   TimelineItem,
   TrafficSource,
   VariantSearchHit,
 } from "../../api";
+import { DialogHost } from "../../ui";
+import { SETTINGS } from "../shipping/shippingTestkit";
 import { LABEL_ORDER } from "./labels";
 import { screens } from "./route";
 
@@ -213,6 +216,8 @@ export interface Fake {
   replies: { status: number; body: unknown }[];
   /** Có thì mọi yêu cầu ghi chờ lời hứa này rồi mới trả (giữ một lần ghi "đang chạy" trong test). */
   gate: Promise<void> | undefined;
+  /** Có thì mỗi lần đọc một đơn (getOrder) chờ lời hứa này (giữ đơn "đang tải" trong test). */
+  readGate: Promise<void> | undefined;
   returnWarningDays: number;
   /** Kết quả tìm biến thể (ô thêm sản phẩm của hộp thoại đổi hàng); mặc định rỗng. */
   variantHits: VariantSearchHit[];
@@ -228,6 +233,49 @@ export interface Fake {
   obligationCalls: URLSearchParams[];
   /** Vận đơn hiện hành của đơn (getShipment); null → 404 (hộp hủy dùng câu chung). */
   shipment: Shipment | null;
+  /** Báo phí gần nhất theo mã đơn (listShippingQuotes, mọi requestId); không có → rỗng. */
+  quotes: Map<string, ShippingQuote[]>;
+  /** Vận đơn của đơn theo mã đơn (listOrderShipments, mới nhất trước). */
+  orderShipments: Map<string, Shipment[]>;
+}
+
+export const WH1 = "0195f3b2-0000-7000-8000-0000000000a1";
+export const A_SPX = "0195f3b2-0000-7000-8000-00000000ac09";
+export const SH1 = "0195f3b2-0000-7000-8000-00000000af01";
+
+/** Báo phí SPX còn hạn 25 phút, phí 32.000 đ. */
+export function spxQuote(p: Partial<ShippingQuote> = {}): ShippingQuote {
+  return {
+    quoteId: "0195f3b2-0000-7000-8000-00000000ad09",
+    carrierAccountId: A_SPX,
+    accountName: "SPX — Kho chính",
+    carrierKey: "spx",
+    status: "ok",
+    feeTotal: 32_000,
+    validUntil: new Date(Date.now() + 25 * 60_000).toISOString(),
+    ...p,
+  };
+}
+
+/** Vận đơn SPX chờ thu gom của đơn O1. */
+export function spxShipment(p: Partial<Shipment> = {}): Shipment {
+  return {
+    id: SH1,
+    orderId: O1,
+    code: "E261212K7Q2MX",
+    carrierKey: "spx",
+    carrierAccountId: A_SPX,
+    accountName: "SPX — Kho chính",
+    mode: "api",
+    trackingCode: "SPXVN0418492203",
+    status: "awaiting_pickup",
+    createState: "created",
+    codAmount: 1_860_000,
+    fee: 32_000,
+    createdAt: "2026-12-12T03:42:00Z",
+    version: 1,
+    ...p,
+  };
 }
 
 const json = (b: unknown, status = 200) =>
@@ -254,6 +302,7 @@ export function installFake(): Fake {
     writes: [],
     replies: [],
     gate: undefined,
+    readGate: undefined,
     returnWarningDays: 7,
     variantHits: [],
     couponChecks: 0,
@@ -262,6 +311,8 @@ export function installFake(): Fake {
     obligations: [],
     obligationCalls: [],
     shipment: null,
+    quotes: new Map(),
+    orderShipments: new Map(),
   };
   // Yêu cầu ghi: ghi lại khóa, thân; trả câu trả lời xếp sẵn hoặc đối tượng hiện tại.
   const onWrite = async (req: Request, p: string): Promise<Response> => {
@@ -289,6 +340,21 @@ export function installFake(): Fake {
     }
     if (p.endsWith("/notes")) {
       return json({ id: "n1", body: "x", author: { id: ME, name: "Tôi" }, createdAt: "2026-11-19T01:00:00Z" }, 201);
+    }
+    if (p === "/api/v1/label-batches") return json({ batches: [], skipped: [] }, 202);
+    if (p === "/api/v1/orders/packing") {
+      const raw = fake.writes.at(-1)?.body.orderIds;
+      const ids = Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [];
+      return json({ items: ids.map((orderId) => ({ orderId, result: "updated" })) });
+    }
+    if (/^\/api\/v1\/orders\/[^/]+\/shipping-quotes$/.test(p)) {
+      return json({ requestId: "0195f3b2-0000-7000-8000-00000000ae09", accounts: [] }, 202);
+    }
+    const sm = /^\/api\/v1\/orders\/([^/]+)\/shipments$/.exec(p);
+    if (sm?.[1] !== undefined)
+      return json(spxShipment({ orderId: sm[1], status: "creating", createState: "pending" }), 202);
+    if (/^\/api\/v1\/shipments\/[^/]+\/cancel$/.test(p)) {
+      return json(spxShipment({ ...(fake.shipment ?? {}), status: "cancel_requested" }));
     }
     const rm = /^\/api\/v1\/returns\/([^/]+)/.exec(p);
     if (rm?.[1] !== undefined) return json(fake.returns.get(rm[1]) ?? NOT_FOUND, 200);
@@ -359,9 +425,18 @@ export function installFake(): Fake {
         fake.timelineCalls += 1;
         return json({ items: fake.timeline });
       }
+      const qm = /^\/api\/v1\/orders\/([^/]+)\/shipping-quotes$/.exec(p);
+      if (qm?.[1] !== undefined) return json({ items: fake.quotes.get(qm[1]) ?? [] });
+      const lm = /^\/api\/v1\/orders\/([^/]+)\/shipments$/.exec(p);
+      if (lm?.[1] !== undefined) return json({ items: fake.orderShipments.get(lm[1]) ?? [] });
+      if (/^\/api\/v1\/orders\/[^/]+\/shipping-accounts$/.test(p)) return json({ items: [] });
+      if (p === "/api/v1/fulfillment-settings") {
+        return json(SETTINGS);
+      }
       const om = /^\/api\/v1\/orders\/([^/]+)$/.exec(p);
       if (om?.[1] !== undefined) {
         fake.getCalls.push(om[1]);
+        if (fake.readGate !== undefined) await fake.readGate;
         const o = fake.orders.get(om[1]);
         return o === undefined ? json(NOT_FOUND, 404) : json(o);
       }
@@ -434,10 +509,19 @@ export function renderAt(path: string) {
             <Route key={s.path} path={s.path} element={s.element} />
           ))}
         </Routes>
+        <DialogHost />
       </MemoryRouter>
     </QueryClientProvider>,
   );
   return { qc, ...view };
+}
+
+/** Chờ đúng một lệnh ghi tới `path`, trả body của nó. */
+export async function onlyWrite(fake: Fake, path: string) {
+  await waitFor(() => {
+    expect(fake.writes.filter((w) => w.path === path)).toHaveLength(1);
+  });
+  return fake.writes.find((w) => w.path === path)?.body;
 }
 
 /** jsdom chưa có showModal của <dialog>. */

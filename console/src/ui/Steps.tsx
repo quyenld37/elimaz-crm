@@ -8,7 +8,7 @@ export function Steps({ label, steps, current }: { label: string; steps: readonl
         return (
           <li key={s} className={`ui-step ui-step-${state}`} aria-current={state === "cur" ? "step" : undefined}>
             <i aria-hidden="true">{state === "done" ? "✓" : String(i + 1)}</i>
-            {s}
+            <span className="ui-step-t">{s}</span>
             {state === "done" && <span className="sr-only"> (đã xong)</span>}
             {state === "cur" && <span className="sr-only"> (đang làm)</span>}
             {i < steps.length - 1 && <span className="ui-step-ln" aria-hidden="true" />}

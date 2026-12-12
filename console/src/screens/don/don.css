@@ -822,3 +822,162 @@ tbody tr:has(.o-code) {
 .o-detail .o-sub {
   text-wrap: pretty;
 }
+
+/* Khung làm việc của danh sách đơn (Task 684, ux-1212 mau.css mục 3): khối có tiêu đề + Sửa, khối của bước đang làm
+   viền đậm, dòng món, bảng thanh toán, bảng "Kiểm trước khi gửi" (mỗi dòng một nút Sửa). Chữ dài ngắt dòng, không tràn. */
+.o-work-sec {
+  display: grid;
+  gap: var(--space-ms);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.o-work-sec > h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin: 0;
+  font: 700 16px/1.4 var(--font-display);
+  color: var(--title);
+}
+.o-work-sec p {
+  margin: 0;
+}
+/* Khối của bước đang làm: viền Chàm (DESIGN.md "Chàm": bước đang làm; mockup mau-cham.css). */
+.o-work-now {
+  padding: var(--space-md);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-box);
+}
+.o-lines {
+  display: grid;
+  gap: var(--space-ms);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.o-wline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-ms);
+}
+/* Tên món một dòng cắt "…" (đủ tên khi rê chuột), mã · SL dòng dưới (mockup .line .nm .ell). */
+.o-wline-nm {
+  display: grid;
+  min-width: 0;
+}
+.o-wline-nm > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-wline > .num {
+  white-space: nowrap;
+}
+.o-sum,
+.o-chk {
+  display: grid;
+  margin: 0;
+  font-size: 14px;
+}
+.o-sum {
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: var(--space-xs);
+}
+.o-sum dt {
+  color: var(--label);
+}
+.o-sum dd {
+  margin: 0;
+  text-align: right;
+  white-space: nowrap;
+}
+.o-sum .o-sum-total {
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--rule);
+  font-weight: 600;
+  color: var(--title);
+}
+.o-chk {
+  grid-template-columns: 108px minmax(0, 1fr) auto;
+  align-items: center;
+}
+.o-chk-2 {
+  grid-template-columns: 132px minmax(0, 1fr);
+}
+.o-chk dt,
+.o-chk dd {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--rule);
+}
+.o-chk dt {
+  color: var(--label);
+}
+.o-chk dd {
+  padding-left: var(--space-ms);
+}
+.o-chk dt:first-of-type,
+.o-chk dt:first-of-type + dd,
+.o-chk dt:first-of-type + dd + dd {
+  border-top: 0;
+}
+/* Hộp gửi SPX nhiều đơn (ux-1212 b2-hoi-lai): mỗi đơn một dòng mã · khách | phí. */
+.o-bship {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.o-bship li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-ms);
+  align-items: baseline;
+}
+.o-bship-who {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.o-bship-err {
+  max-width: 220px;
+  color: var(--danger-text);
+  text-align: right;
+}
+/* Khung mở: danh sách hẹp lại, chip "Nghi trùng" xuống dòng dưới mã thay vì tràn sang cột Khách. */
+.ui-work-split.is-open .o-code-top {
+  flex-wrap: wrap;
+  row-gap: var(--space-xs);
+}
+/* Dưới 1000 px khung phủ toàn màn (ca 17): ẩn danh sách sau khung như mockup. */
+@media (max-width: 999px) {
+  .ui-work-split.is-open > .ui-work-list,
+  .o-list:has(.ui-work-split.is-open) :is(.ui-ph, .ui-tabs, .ui-fb, .o-quick, .ui-bulk, .ui-bulk-pad, .ui-bres) {
+    display: none;
+  }
+}
+/* Khung mở ở 1512 (danh sách còn ~650 px): cột Đơn hẹp lại để bảng không phải cuộn ngang. */
+.o-list .ui-work-split.is-open .o-code {
+  min-width: 96px;
+  max-width: 150px;
+}
+.o-list .ui-work-split.is-open .o-cus:has(.o-name) {
+  min-width: 130px;
+}
+/* Điện thoại (ux-1212 a-chon-nhieu 390): ô tích ở đầu mỗi thẻ đơn, cạnh mã; giữ lâu một thẻ vẫn chọn được (Task 646). */
+@media (max-width: 759px) {
+  .o-list .ui-dt-cards tbody tr {
+    position: relative;
+    padding-left: calc(var(--space-md) + 28px);
+  }
+  .o-list .ui-dt-cards td.ui-dt-ck {
+    position: absolute;
+    top: var(--space-ms);
+    left: var(--space-md);
+    display: block;
+    width: auto;
+  }
+}

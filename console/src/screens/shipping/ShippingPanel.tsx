@@ -53,7 +53,8 @@ import {
   useNowUntil,
   useQuotes,
 } from "./useShipment";
-import { Button, StatusChip } from "../../ui";
+import { Button, Checkbox, Notice, StatusChip, WorkActions, formatMoney as money } from "../../ui";
+import { displayPhone } from "../len-don/orderRules";
 import "./shipping.css";
 
 export const TEXT_QUOTE_STALE_REQUOTED = "Giá đã cũ hoặc đơn vừa đổi: đã báo phí lại. Kiểm lại giá rồi gửi.";
@@ -127,14 +128,24 @@ const ORDER_MOVED = new Set([
   "exchange_credit_pending",
 ]);
 
+/** Khối gọn trong khung làm việc của danh sách đơn (Task 684, ux-1212 b-gui-hang, e-gui-lai). */
+export interface CompactShip {
+  /** Khóa nút gửi (đơn mới mở chưa đọc xong từ máy chủ). */
+  locked: boolean;
+  /** Gửi hãng xong (vận đơn đã tạo). */
+  onSent?: () => void;
+}
+
 function Compose({
   o,
   onCreated,
   onEdit,
+  compact,
 }: {
   o: Order;
   onCreated: (s: Shipment) => void;
   onEdit?: (() => void) | undefined;
+  compact?: CompactShip | undefined;
 }) {
   const qc = useQueryClient();
   const { loaded, grants } = useGrants();
@@ -247,6 +258,11 @@ function Compose({
     }
   };
 
+  // Vận đơn gần nhất của đơn đã hủy (đổi hãng, gửi nhầm): khối gọn ghi "Đã hủy vận đơn …" và nút "Gửi lại".
+  const prev = latest.data?.status === "cancelled" && latest.data.cancelKind !== "create_rejected" ? latest.data : null;
+  const resend = prev !== null;
+  const [parcelOpen, setParcelOpen] = useState(false);
+
   // Nút chính: chữ, việc khi bấm, lý do mờ.
   let label = "Gửi hãng";
   let why: string | null = null;
@@ -271,7 +287,10 @@ function Compose({
         void requote(p);
       };
     } else if (isPriced(pick)) {
-      label = `Gửi hãng · ${carrierName(pick.q.carrierKey, pick.q.accountName)} · ${formatMoney(pick.q.feeTotal)}`;
+      label =
+        compact === undefined
+          ? `Gửi hãng · ${carrierName(pick.q.carrierKey, pick.q.accountName)} · ${formatMoney(pick.q.feeTotal)}`
+          : `${resend ? "Gửi lại" : "Gửi"} ${carrierName(pick.q.carrierKey, pick.q.accountName)} · ${money(pick.q.feeTotal)}`;
       why = loadingNew ? "Đang đọc giá mới" : null;
       onClick = () => void send(pick);
     }
@@ -300,6 +319,107 @@ function Compose({
     latest.data?.status === "cancelled" && latest.data.cancelKind === "create_rejected" ? latest.data : null;
   const showParcel = pick === null || pick.kind === "quote";
   const error = shipAct.message ?? quoteAct.message;
+
+  if (compact !== undefined) {
+    const a = o.shipAddress;
+    const where =
+      a === undefined ? "" : [a.line, a.wardName, a.provinceName].filter((x) => x !== undefined && x !== "").join(", ");
+    const carrier = pick?.kind === "quote" ? carrierName(pick.q.carrierKey, pick.q.accountName) : "SPX";
+    const fix = (what: string) =>
+      onEdit === undefined ? null : (
+        <Button size="sm" variant="text" aria-label={`Sửa ${what}`} disabled={busy} onClick={onEdit}>
+          Sửa
+        </Button>
+      );
+    const weight =
+      form.weight.trim() !== ""
+        ? `${form.weight.trim()} g`
+        : perItem === undefined
+          ? "Theo cài đặt"
+          : `${String(Math.max(items * perItem, 1))} g`;
+    const fee =
+      pick?.kind === "quote" && isPriced(pick)
+        ? money(pick.q.feeTotal)
+        : rows.some((r) => r.kind === "quote" && r.q.status === "pending")
+          ? "Đang hỏi phí"
+          : "Chưa có phí";
+    return (
+      <>
+        <section className="o-work-sec o-work-now" aria-label={`Kiểm trước khi gửi ${carrier}`}>
+          <h3>{`Kiểm trước khi gửi ${carrier}`}</h3>
+          {prev !== null && (
+            <Notice tone="ok">{`Đã hủy vận đơn ${prev.trackingCode ?? prev.code}. Thông tin giữ nguyên — sửa chỗ sai rồi gửi lại.`}</Notice>
+          )}
+          {rejected !== null && <RejectedNote s={rejected} onEdit={onEdit} />}
+          <dl className="o-chk">
+            <dt>Người nhận</dt>
+            <dd>{a === undefined ? "Chưa có" : `${a.name} · ${displayPhone(a.phone)}`}</dd>
+            <dd>{fix("người nhận")}</dd>
+            <dt>Địa chỉ</dt>
+            <dd>{where === "" ? "Chưa có địa chỉ giao" : where}</dd>
+            <dd>{fix("địa chỉ")}</dd>
+            <dt>Thu hộ</dt>
+            <dd>
+              <span className="num">{money(o.codAmount)}</span>
+              {o.codAmount === o.grandTotal && <span className="small muted"> = tổng đơn</span>}
+            </dd>
+            <dd>{fix("thu hộ")}</dd>
+            <dt>Cân nặng</dt>
+            <dd className="num">{weight}</dd>
+            <dd>
+              <Button
+                size="sm"
+                variant="text"
+                aria-label="Sửa cân nặng"
+                aria-expanded={parcelOpen}
+                disabled={busy}
+                onClick={() => {
+                  setParcelOpen((v) => !v);
+                }}
+              >
+                Sửa
+              </Button>
+            </dd>
+            <dt>{`Phí ${carrier}`}</dt>
+            <dd className="num">{fee}</dd>
+            <dd />
+          </dl>
+          {parcelOpen && (
+            <ParcelFields
+              orderNote={o.carrierNote ?? ""}
+              form={form}
+              onChange={setForm}
+              disabled={busy}
+              weightHint={perItem === undefined ? null : { items, perItem }}
+            />
+          )}
+          {stale && <Notice tone="info">{expired ? TEXT_EXPIRED : TEXT_PARAMS_CHANGED}</Notice>}
+          {info !== null && <Notice tone="info">{info}</Notice>}
+          {quotes.isError && <Notice tone="err">Chưa đọc được kết quả so phí.</Notice>}
+          {st?.risk === "high" && (
+            <Notice tone="warn">{`Khách hay hoàn (Nhận ${String(st.delivered)} · Hoàn ${String(st.returned)}). ${
+              st.hint === undefined || st.hint === "" ? "Nên xin cọc hoặc gọi xác nhận trước khi gửi." : st.hint
+            }`}</Notice>
+          )}
+          {offerSkip && (
+            <Checkbox label={TEXT_SKIP_CREDIT} checked={skipCredit} disabled={busy} onChange={setSkipCredit} />
+          )}
+          {error !== null && <Notice tone="err">{error}</Notice>}
+        </section>
+        <WorkActions locked={compact.locked || busy} notes={why === null ? [] : [why]}>
+          <Button
+            variant="primary"
+            loading={shipAct.pending}
+            loadingLabel="Đang gửi…"
+            disabled={why !== null || onClick === null}
+            onClick={onClick ?? undefined}
+          >
+            {label}
+          </Button>
+        </WorkActions>
+      </>
+    );
+  }
 
   return (
     <>
@@ -479,12 +599,34 @@ function CurrentExtras({ id, o }: { id: string; o: Order }) {
 }
 
 /** Khối Vận chuyển của đơn o: hiện khi đơn đã xác nhận hoặc đã có vận đơn hiện hành. */
-export function ShippingPanel({ order: o, onEdit }: { order: Order; onEdit?: () => void }) {
+export function ShippingPanel({
+  order: o,
+  onEdit,
+  compact,
+}: {
+  order: Order;
+  onEdit?: () => void;
+  /** Có thì vẽ gọn bước "Kiểm trước khi gửi" cho khung làm việc (không bảng so phí; chọn sẵn phí rẻ nhất). */
+  compact?: CompactShip;
+}) {
   const qc = useQueryClient();
   // Vận đơn vừa tạo trên khối này, hiện ngay khi đơn chưa đọc lại (đơn đọc lại thì currentShipmentId là nguồn).
   const [created, setCreated] = useState<{ id: string; version: number | undefined } | null>(null);
   if (o.status !== "confirmed" && o.currentShipmentId === undefined) return null;
   const id = o.currentShipmentId ?? (created !== null && created.version === o.version ? created.id : undefined);
+  const onCreated = (s: Shipment) => {
+    qc.setQueryData(shipmentKey(s.id), s);
+    setCreated({ id: s.id, version: o.version });
+    reloadOrder(qc, o.id);
+    compact?.onSent?.();
+  };
+  if (compact !== undefined) {
+    return id !== undefined ? (
+      <Current id={id} o={o} onEdit={onEdit} />
+    ) : (
+      <Compose o={o} onEdit={onEdit} compact={compact} onCreated={onCreated} />
+    );
+  }
   // Một <section> cho cả hai nhánh: gửi xong (Compose → Current) không dựng lại khối.
   return (
     <>
@@ -492,15 +634,7 @@ export function ShippingPanel({ order: o, onEdit }: { order: Order; onEdit?: () 
         {id !== undefined ? (
           <Current id={id} o={o} onEdit={onEdit} />
         ) : (
-          <Compose
-            o={o}
-            onEdit={onEdit}
-            onCreated={(s) => {
-              qc.setQueryData(shipmentKey(s.id), s);
-              setCreated({ id: s.id, version: o.version });
-              reloadOrder(qc, o.id);
-            }}
-          />
+          <Compose o={o} onEdit={onEdit} onCreated={onCreated} />
         )}
       </section>
       {id !== undefined && <CurrentExtras id={id} o={o} />}

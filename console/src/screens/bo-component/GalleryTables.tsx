@@ -1,7 +1,14 @@
 // Mục "4. Bảng" và "8. Khung trang" của trang Bộ component (Task 569): mỗi thành phần ở trạng thái chính. Không gọi API.
+// Task 684 (ux-1212): BulkBar chỉ hiện việc làm được ("k/n", việc ít dùng trong ⋯), khung báo kết quả làm nhiều mục,
+// khung làm việc bên phải đi lần lượt.
 import { useState } from "react";
 import {
   BulkBar,
+  BulkResult,
+  WorkActions,
+  WorkPanel,
+  WorkSplit,
+  useWorkQueue,
   DataTable,
   FilterBar,
   PageHeader,
@@ -73,6 +80,86 @@ function LongPressCard() {
   );
 }
 
+const WORK_IDS = ["DH0000018", "DH0000017", "DH0000016"];
+
+/** Mục 4b: khung báo kết quả và khung làm việc (Task 684, ux-1212). */
+function WorkDemo() {
+  const q = useWorkQueue(WORK_IDS);
+  const [shown, setShown] = useState(true);
+  return (
+    <section aria-labelledby="g-lam">
+      <h2 id="g-lam">4b. Làm nhiều mục, làm lần lượt</h2>
+      <Stack gap="md">
+        <p className="small muted">
+          BulkResult: một dòng tóm tắt, mục chưa được kèm lý do, mã bấm mở khung. WorkPanel: ghim cạnh danh sách, ‹ › và
+          n/N, tự mở mục kế khi xong; hàng nút chính dính đáy, khóa tới khi mục mới tải xong.
+        </p>
+        {shown && (
+          <BulkResult
+            done="Đã gửi SPX 2 đơn."
+            noun="đơn"
+            problems={[
+              {
+                key: "DH0000016",
+                code: "DH0000016",
+                reason: "SPX chưa trả lời. CRM đang tra lại, không tự gửi lần nữa để tránh trùng vận đơn.",
+                pending: true,
+              },
+            ]}
+            onOpen={q.open}
+            onClose={() => {
+              setShown(false);
+            }}
+          />
+        )}
+        <BulkResult done="Đã xác nhận 3 đơn." noun="đơn" problems={[]} onClose={() => undefined} />
+        <WorkSplit
+          open={q.current !== null}
+          panel={
+            q.current !== null && (
+              <WorkPanel
+                title={q.current}
+                queue={q}
+                where="Xác nhận"
+                badge={<StatusChip tone="new">Mới</StatusChip>}
+                sub={<b>Nguyễn Thị Thu Trang</b>}
+                subText="Nguyễn Thị Thu Trang"
+              >
+                <p className="small">Nội dung bước đang làm của đơn.</p>
+                <WorkActions locked={false}>
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      toast(`Đã xác nhận ${q.current ?? ""}`);
+                      q.done();
+                    }}
+                  >
+                    Xác nhận đơn
+                  </Button>
+                </WorkActions>
+              </WorkPanel>
+            )
+          }
+        >
+          <Stack gap="sm">
+            {WORK_IDS.map((id) => (
+              <Button
+                key={id}
+                variant="text"
+                onClick={() => {
+                  q.open(id);
+                }}
+              >
+                {`Mở ${id}`}
+              </Button>
+            ))}
+          </Stack>
+        </WorkSplit>
+      </Stack>
+    </section>
+  );
+}
+
 export function GalleryTables() {
   const [sel, setSel] = useState<ReadonlySet<string>>(new Set(["m1", "m2"]));
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" }>({ key: "price", dir: "desc" });
@@ -96,20 +183,22 @@ export function GalleryTables() {
           actions={[
             {
               label: "Ngừng bán",
+              count: Math.max(sel.size - 1, 0),
               onClick: () => {
                 toast("Ngừng bán");
-              },
-            },
-            {
-              label: "Xuất Excel",
-              onClick: () => {
-                toast("Xuất Excel");
               },
             },
             {
               label: "In nhãn",
               onClick: () => {
                 toast("In nhãn");
+              },
+            },
+            {
+              label: "Xuất Excel",
+              more: true,
+              onClick: () => {
+                toast("Xuất Excel");
               },
             },
           ]}
@@ -189,6 +278,7 @@ export function GalleryTables() {
           onPageSize={() => undefined}
         />
       </section>
+      <WorkDemo />
       <section aria-labelledby="g-khung">
         <h2 id="g-khung">8. Khung trang</h2>
         <PageHeader

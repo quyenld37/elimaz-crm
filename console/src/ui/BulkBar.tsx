@@ -1,14 +1,19 @@
-// Thanh thao tác hàng loạt (Task 569, mockup mục 4): hiện khi có dòng được chọn, nói số đã chọn, các việc chạy cho cả
-// nhóm, Bỏ chọn. Nút khóa phải nói lý do (Button.disabledReason).
-// Điện thoại < 760 px (Task 646, mockup Giao hàng G9, Đơn D5): thanh cố định ở đáy màn (trên tab bar), chỉ `phoneMain`
-// nút đầu hiện thẳng; các việc còn lại và Bỏ chọn vào ⋯. Khoảng đệm cùng cao để thanh không che dòng cuối.
+// Thanh thao tác hàng loạt (Task 569, mockup mục 4; sửa ở Task 684 theo docs/mockups/ux-1212 a-chon-nhieu, b-gui-hang):
+// hiện khi có dòng được chọn, nói số đã chọn, các việc chạy cho nhóm, Bỏ chọn. Chỉ hiện nút làm được: màn không đưa
+// việc người xem không có quyền; việc có `count` = 0 (không mục nào làm được) không hiện; `count` nhỏ hơn số đã chọn
+// thì nút ghi "k/n". Việc ít dùng (`more`) vào ⋯. Không còn chữ lý do dưới nút (lý do nói trong khung làm việc).
+// Điện thoại < 760 px: thanh nổi ở đáy (trên tab bar), dòng 1 số đã chọn + Bỏ chọn, dòng 2 các nút; khoảng đệm cùng
+// cao để thanh không che dòng cuối.
 import { ActionMenu } from "./ActionMenu";
 import { Button } from "./Button";
 
 export interface BulkAction {
   label: string;
   onClick: () => void;
-  disabledReason?: string;
+  /** Số mục đã chọn làm được việc này; 0 thì không hiện, nhỏ hơn số đã chọn thì ghi "k/n". Bỏ trống: cả nhóm. */
+  count?: number;
+  /** Việc ít dùng: vào menu ⋯. */
+  more?: boolean;
   variant?: "secondary" | "danger-line";
 }
 
@@ -20,50 +25,58 @@ export interface BulkBarProps {
   onClear: () => void;
   /** Đang chạy một thao tác: khóa mọi nút. */
   busy?: boolean;
-  /** Số nút đầu hiện thẳng trên điện thoại (mặc định 2); còn lại vào ⋯. */
-  phoneMain?: number;
 }
 
-export function BulkBar({ count, noun, actions, onClear, busy = false, phoneMain = 2 }: BulkBarProps) {
+/** Chữ k/n của việc a khi chọn n mục; rỗng khi làm được cả nhóm. */
+const share = (a: BulkAction, n: number) =>
+  a.count === undefined || a.count >= n ? "" : `${String(a.count)}/${String(n)}`;
+
+export function BulkBar({ count, noun, actions, onClear, busy = false }: BulkBarProps) {
   if (count <= 0) return null;
-  const rest = actions.slice(Math.max(0, phoneMain));
+  const doable = actions.filter((a) => a.count === undefined || a.count > 0);
+  const main = doable.filter((a) => a.more !== true);
+  const rest = doable.filter((a) => a.more === true);
   return (
     <>
       <section className="ui-bulk" aria-label="Thao tác hàng loạt">
-        <b aria-live="polite">{`${String(count)} ${noun} đã chọn`}</b>
-        {actions.map((a, i) => (
-          <span key={a.label} className={i < phoneMain ? "ui-bulk-main" : "ui-bulk-wide"}>
-            <Button
-              size="sm"
-              variant={a.variant ?? "secondary"}
-              disabled={busy}
-              disabledReason={a.disabledReason}
-              onClick={a.onClick}
-            >
-              {a.label}
-            </Button>
-          </span>
-        ))}
-        <span className="ui-bulk-clear ui-bulk-wide">
+        <div className="ui-bulk-top">
+          <b aria-live="polite">{`${String(count)} ${noun} đã chọn`}</b>
+          {rest.length > 0 && (
+            <span className="ui-bulk-more">
+              <ActionMenu
+                label={`Thao tác khác cho ${String(count)} ${noun}`}
+                disabled={busy}
+                items={rest.map((a) => {
+                  const k = share(a, count);
+                  return {
+                    label: k === "" ? a.label : `${a.label} ${k}`,
+                    onSelect: a.onClick,
+                    danger: a.variant === "danger-line",
+                  };
+                })}
+              />
+            </span>
+          )}
           <Button size="sm" variant="text" disabled={busy} onClick={onClear}>
             Bỏ chọn
           </Button>
-        </span>
-        <span className="ui-bulk-more">
-          <ActionMenu
-            label={`Thao tác khác cho ${String(count)} ${noun}`}
-            disabled={busy}
-            items={[
-              ...rest.map((a) => ({
-                label: a.label,
-                onSelect: a.onClick,
-                disabledReason: a.disabledReason,
-                danger: a.variant === "danger-line",
-              })),
-              { label: "Bỏ chọn", onSelect: onClear },
-            ]}
-          />
-        </span>
+        </div>
+        <div className="ui-bulk-acts">
+          {main.map((a) => {
+            const k = share(a, count);
+            return (
+              <Button key={a.label} size="sm" variant={a.variant ?? "secondary"} disabled={busy} onClick={a.onClick}>
+                {a.label}
+                {k !== "" && (
+                  <>
+                    {" "}
+                    <span className="ui-bulk-k num">{k}</span>
+                  </>
+                )}
+              </Button>
+            );
+          })}
+        </div>
       </section>
       <div className="ui-bulk-pad" aria-hidden="true" />
     </>
