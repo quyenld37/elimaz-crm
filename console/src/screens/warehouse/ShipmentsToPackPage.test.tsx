@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 // Màn Đóng gói (kế hoạch M3 Task 136, ca VC04; mockup docs/mockups/m3/kho.html trạng thái A, B, E; HV23, HV24): chọn 5
 // vận đơn hai hãng + tự giao → hai lô nhãn và câu "1 vận đơn tự giao không có nhãn hãng"; in lại không đổi cột
-// "Đóng gói"; đóng gói chỉ đi tới ("đã ở bước sau"); lô lỗi thử lại đúng vận đơn của tài khoản đó.
+// "Đóng gói"; đóng gói chỉ đi tới ("đã ở bước sau"); lô lỗi thử lại đúng vận đơn của tài khoản đó. Task 690 (ca 16,
+// mockup docs/mockups/ux-1212 d-kho-dong-goi): thanh chọn nhiều chung (In nhãn k/n, Đã đóng gói k/n, ⋯ In phiếu nhặt,
+// Đang đóng gói), báo kết quả ở BulkResult, bấm mã đơn mở khung làm việc của màn Đơn.
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { LabelBatchCreated, PackingResultList } from "../../api";
+import type { LabelBatchCreated } from "../../api";
+import { order, spxShipment } from "../don/donTestkit";
 import {
   ACC_BEST,
   ACC_VTP,
@@ -43,15 +46,23 @@ async function selectAll() {
   for (const code of ["DH0001240", "DH0001241", "DH0001242", "DH0001243", "DH0001225"]) {
     fireEvent.click(screen.getByRole("checkbox", { name: `Chọn ${code}` }));
   }
-  return screen.getByRole("toolbar", { name: "Thao tác với vận đơn đã chọn" });
+  return bulkBar();
 }
 
-/** Chọn 5 dòng, bấm In nhãn (máy chủ trả body nếu có), chờ hộp kết quả. */
+const bulkBar = () => screen.getByRole("region", { name: "Thao tác hàng loạt" });
+
+/** Bấm một việc trong ⋯ của thanh chọn nhiều. */
+function clickMore(bar: HTMLElement, item: RegExp) {
+  fireEvent.click(within(bar).getByRole("button", { name: /^Thao tác khác cho/ }));
+  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+}
+
+/** Chọn 5 dòng, bấm In nhãn 3/5 (đơn đã đóng gói, tự giao không in), máy chủ trả body nếu có, chờ hộp kết quả. */
 async function openLabels(body?: LabelBatchCreated) {
   if (body !== undefined) fake.replies.push({ status: 202, body });
   const bar = await selectAll();
-  fireEvent.click(within(bar).getByRole("button", { name: "In nhãn" }));
-  return screen.findByRole("dialog", { name: "In nhãn · 5 vận đơn" });
+  fireEvent.click(within(bar).getByRole("button", { name: "In nhãn 3/5" }));
+  return screen.findByRole("dialog", { name: "In nhãn · 3 vận đơn" });
 }
 
 const created: LabelBatchCreated = {
@@ -59,7 +70,7 @@ const created: LabelBatchCreated = {
     { id: B1, carrierAccountId: ACC_VTP, count: 3 },
     { id: B2, carrierAccountId: ACC_BEST, count: 1 },
   ],
-  skipped: [{ shipmentId: shipId(25), reason: "no_carrier_label" }],
+  skipped: [],
 };
 
 describe("Đóng gói — danh sách", () => {
@@ -120,29 +131,78 @@ describe("Đóng gói — danh sách", () => {
     expect(await screen.findByRole("button", { name: "Trang sau" })).toBeTruthy();
   });
 
-  it("chọn 5 dòng: thanh chọn nhiều kể số theo hãng; thiếu quyền in thì không có In nhãn, In phiếu nhặt", async () => {
+  it("ca 16: chọn 5 dòng → thanh chọn nhiều chung: In nhãn 3/5, Đã đóng gói 4/5, ⋯ In phiếu nhặt + Đang đóng gói 3/5; thiếu quyền in thì không có In nhãn, In phiếu nhặt", async () => {
     const bar = await selectAll();
-    expect(within(bar).getByText("Đã chọn 5 vận đơn · Viettel Post 3, Best Express 1, tự giao 1")).toBeTruthy();
-    for (const b of ["In nhãn", "In phiếu nhặt", "Đang đóng gói", "Đã đóng gói"]) {
-      expect(within(bar).getByRole("button", { name: b })).toBeTruthy();
-    }
+    expect(within(bar).getByText("5 đơn đã chọn")).toBeTruthy();
+    expect(within(bar).getByRole("button", { name: "In nhãn 3/5" })).toBeTruthy();
+    expect(within(bar).getByRole("button", { name: "Đã đóng gói 4/5" })).toBeTruthy();
+    expect(within(bar).queryByRole("button", { name: /Đang đóng gói|In phiếu nhặt/ })).toBeNull();
+    fireEvent.click(within(bar).getByRole("button", { name: "Thao tác khác cho 5 đơn" }));
+    expect(screen.getByRole("menuitem", { name: "In phiếu nhặt" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Đang đóng gói 3/5" })).toBeTruthy();
+    expect(screen.queryByRole("toolbar")).toBeNull(); // thanh selbar viết riêng đã bỏ
     cleanup();
     fake.grants = grantsOf("fulfillment.pack");
     const bar2 = await selectAll();
-    expect(within(bar2).queryByRole("button", { name: "In nhãn" })).toBeNull();
-    expect(within(bar2).queryByRole("button", { name: "In phiếu nhặt" })).toBeNull();
-    expect(within(bar2).getByRole("button", { name: "Đã đóng gói" })).toBeTruthy();
+    expect(within(bar2).queryByRole("button", { name: /In nhãn/ })).toBeNull();
+    expect(within(bar2).getByRole("button", { name: "Đã đóng gói 4/5" })).toBeTruthy();
+    fireEvent.click(within(bar2).getByRole("button", { name: "Thao tác khác cho 5 đơn" }));
+    expect(screen.queryByRole("menuitem", { name: "In phiếu nhặt" })).toBeNull();
   });
 
   it("In phiếu nhặt mở trang in ở tab mới với mã các vận đơn đã chọn", async () => {
     const open = vi.fn();
     vi.stubGlobal("open", open);
     const bar = await selectAll();
-    fireEvent.click(within(bar).getByRole("button", { name: "In phiếu nhặt" }));
+    clickMore(bar, /^In phiếu nhặt/);
     const url = new URL(String(open.mock.calls[0]?.[0]), "http://x");
     expect(url.pathname).toBe("/warehouse/picking-list");
     expect(url.searchParams.getAll("shipmentIds")).toEqual([40, 41, 42, 43, 25].map(shipId));
     expect(url.searchParams.get("warehouseId")).toBe(WH);
+  });
+});
+
+describe("Đóng gói — khung làm việc (ca 16)", () => {
+  it("bấm mã đơn: khung của màn Đơn bên phải, '2/5 trong Chờ thu gom', bước In nhãn và đóng gói, món cần nhặt; ẩn cột Món, Nhãn; Đã đóng gói một đơn chạy luôn rồi mở đơn kế", async () => {
+    for (const n of [41, 42]) {
+      fake.orders.set(
+        orderId(n),
+        order({
+          id: orderId(n),
+          code: `DH00012${String(n)}`,
+          status: "confirmed",
+          label: "awaiting_pickup",
+          currentShipmentId: shipId(n),
+          warehouseId: WH,
+          packingStatus: "none",
+        }),
+      );
+      fake.shipments.set(shipId(n), spxShipment({ id: shipId(n), orderId: orderId(n) }));
+    }
+    renderAt("/warehouse/pack");
+    await screen.findByRole("row", { name: /DH0001241/ });
+    expect(screen.getByRole("columnheader", { name: "Món" })).toBeTruthy();
+    // Bấm chỗ trống của dòng cũng mở khung (như màn Đơn).
+    fireEvent.click(within(screen.getByRole("row", { name: /DH0001241/ })).getByText("Chưa in"));
+    const panel = await screen.findByRole("complementary", { name: "DH0001241" });
+    expect(within(panel).getByText("2/5 trong Chờ thu gom")).toBeTruthy();
+    expect(await within(panel).findByRole("region", { name: "In nhãn và đóng gói" })).toBeTruthy();
+    expect(within(panel).getByRole("region", { name: /Sản phẩm cần nhặt/ })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Đơn trước" })).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: "Món" })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Nhãn" })).toBeNull();
+    fake.replies.push({ status: 200, body: { items: [{ orderId: orderId(41), result: "updated" }] } });
+    const packBtn = await within(panel).findByRole("button", { name: "Đã đóng gói" });
+    await waitFor(() => {
+      expect(packBtn.closest("fieldset")?.disabled).toBe(false);
+    });
+    fireEvent.click(packBtn);
+    expect(await screen.findByRole("complementary", { name: "DH0001242" })).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(fake.writes[0]).toMatchObject({
+      path: "/api/v1/orders/packing",
+      body: { orderIds: [orderId(41)], to: "packed" },
+    });
   });
 });
 
@@ -162,7 +222,7 @@ describe("Đóng gói — in nhãn theo lô (VC04)", () => {
     expect(fake.writes[0]).toMatchObject({
       method: "POST",
       path: "/api/v1/label-batches",
-      body: { shipmentIds: [40, 41, 42, 43, 25].map(shipId) },
+      body: { shipmentIds: [40, 41, 42].map(shipId) },
     });
     expect(fake.writes[0]?.key).toMatch(/.+/);
     expect(await within(dlg).findByText("Viettel Post — Kho chính")).toBeTruthy();
@@ -170,7 +230,6 @@ describe("Đóng gói — in nhãn theo lô (VC04)", () => {
     expect(link.getAttribute("href")).toBe("https://files.example/vtp.pdf?sig=1");
     expect(within(dlg).getByText("Best Express — Kho chính")).toBeTruthy();
     expect(within(dlg).getByText("1 vận đơn · đang lấy nhãn từ hãng…")).toBeTruthy();
-    expect(within(dlg).getByText("1 vận đơn tự giao không có nhãn hãng (DH0001225).")).toBeTruthy();
     // In không ghi gì vào đóng gói: chỉ một yêu cầu ghi (lô nhãn), cột Đóng gói giữ nguyên.
     fireEvent.click(within(dlg).getByRole("button", { name: "Đóng" }));
     expect(fake.writes.map((w) => w.path)).toEqual(["/api/v1/label-batches"]);
@@ -220,7 +279,7 @@ describe("Đóng gói — in nhãn theo lô (VC04)", () => {
   it("lỗi API khi in: hiện câu lỗi, không mở hộp", async () => {
     fake.replies.push({ status: 403, body: { error: "forbidden", request_id: "t" } });
     const bar = await selectAll();
-    fireEvent.click(within(bar).getByRole("button", { name: "In nhãn" }));
+    fireEvent.click(within(bar).getByRole("button", { name: "In nhãn 3/5" }));
     await waitFor(() => {
       expect(screen.getByRole("alert")).toBeTruthy();
     });
@@ -229,61 +288,89 @@ describe("Đóng gói — in nhãn theo lô (VC04)", () => {
 });
 
 describe("Đóng gói — chỉ đi tới (HV24)", () => {
-  it("Đã đóng gói rồi chọn lại Đang đóng gói → 'đã ở bước sau', dòng đó không đổi", async () => {
-    const packed: PackingResultList = {
-      items: [40, 41, 42, 43, 25].map((n) => ({ orderId: orderId(n), result: "updated" })),
-    };
-    fake.replies.push({ status: 200, body: packed });
+  it("ca 15: Đã đóng gói 4 đơn hỏi lại, Thôi không gửi; đồng ý gửi 4 đơn, báo ở khung kết quả; chọn lại Đang đóng gói → 'đã ở bước sau'", async () => {
     let bar = await selectAll();
+    fireEvent.click(within(bar).getByRole("button", { name: "Đã đóng gói 4/5" }));
+    let dlg = await screen.findByRole("alertdialog", { name: "Đánh dấu 4 đơn đã đóng gói?" });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Thôi" }));
+    expect(dlg.isConnected && screen.queryByRole("alertdialog") !== null).toBe(false); // Thôi: hộp đóng
+    expect(fake.writes).toEqual([]);
+    fake.replies.push({
+      status: 200,
+      body: { items: [40, 41, 42, 25].map((n) => ({ orderId: orderId(n), result: "updated" })) },
+    });
     // Máy chủ đổi xong thì lần đọc lại danh sách thấy cả năm đơn "Đã đóng gói".
     fake.rows = fiveRows().map((r) => ({ ...r, packingStatus: "packed" as const }));
-    fireEvent.click(within(bar).getByRole("button", { name: "Đã đóng gói" }));
-    expect(await screen.findByText('Đã đánh dấu 5 đơn "Đã đóng gói".')).toBeTruthy();
+    fireEvent.click(within(bar).getByRole("button", { name: "Đã đóng gói 4/5" }));
+    dlg = await screen.findByRole("alertdialog", { name: "Đánh dấu 4 đơn đã đóng gói?" });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Đánh dấu 4 đơn" }));
+    expect(await screen.findByText("Đã đánh dấu 4 đơn đã đóng gói.")).toBeTruthy();
+    expect(fake.writes).toHaveLength(1); // lần bấm Thôi không gửi gì
     expect(fake.writes[0]).toMatchObject({
       path: "/api/v1/orders/packing",
-      body: { orderIds: [40, 41, 42, 43, 25].map(orderId), to: "packed" },
+      body: { orderIds: [40, 41, 42, 25].map(orderId), to: "packed" },
     });
     await waitFor(() => {
       expect(within(screen.getByRole("row", { name: /DH0001241/ })).getByText("Đã đóng gói")).toBeTruthy();
     });
+    // Bỏ chọn các đơn đã xong; chọn lại một đơn, Đang đóng gói (một đơn, không hỏi).
+    expect(within(bulkBar()).getByText("1 đơn đã chọn")).toBeTruthy(); // DH0001243 không gửi nên còn chọn
+    fireEvent.click(within(bulkBar()).getByRole("button", { name: "Bỏ chọn" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Chọn DH0001241" }));
-    bar = screen.getByRole("toolbar", { name: "Thao tác với vận đơn đã chọn" });
+    bar = bulkBar();
+    expect(within(bar).queryByRole("button", { name: /Đã đóng gói/ })).toBeNull();
+    fireEvent.click(within(bar).getByRole("button", { name: "Thao tác khác cho 1 đơn" }));
+    expect(screen.queryByRole("menuitem", { name: /Đang đóng gói/ })).toBeNull(); // 0/1 làm được: không hiện
+    expect(screen.getByRole("menuitem", { name: "In phiếu nhặt" })).toBeTruthy();
+    // Danh sách còn bản cũ ở chỗ khác: dữ liệu dòng nói "Chưa đóng gói" nhưng máy chủ báo đã ở bước sau.
+    cleanup();
+    fake.rows = fiveRows();
+    fake.writes = [];
+    renderAt("/warehouse/pack");
+    await screen.findByRole("row", { name: /DH0001241/ });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn DH0001241" }));
     fake.replies.push({ status: 200, body: { items: [{ orderId: orderId(41), result: "already_further" }] } });
-    fireEvent.click(within(bar).getByRole("button", { name: "Đang đóng gói" }));
-    expect(
-      await screen.findByText(
-        'Đã đánh dấu 0 đơn "Đang đóng gói". 1 đơn đã ở bước sau (DH0001241 · Đã đóng gói), không đổi.',
-      ),
-    ).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Xem đơn" }).getAttribute("href")).toBe(`/don/${orderId(41)}`);
-    expect(fake.writes[1]?.body).toEqual({ orderIds: [orderId(41)], to: "picking" });
+    clickMore(bulkBar(), /^Đang đóng gói/);
+    expect(await screen.findByText("Đã ở bước sau (Chưa đóng gói), không đổi.")).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(fake.writes[0]?.body).toEqual({ orderIds: [orderId(41)], to: "picking" });
+    expect(screen.getByRole("status").textContent).toContain("1 đơn chưa làm được.");
+    expect(screen.getByRole("status").textContent).not.toMatch(/tải lại/i);
   });
 
-  it("đơn không đổi được (not_allowed) được kể ra", async () => {
+  it("đơn không đổi được (not_allowed) được kể ra trong khung kết quả, vẫn còn chọn", async () => {
     fake.replies.push({
       status: 200,
       body: {
         items: [
-          { orderId: orderId(40), result: "updated" },
-          { orderId: orderId(41), result: "not_allowed" },
+          { orderId: orderId(41), result: "updated" },
+          { orderId: orderId(42), result: "not_allowed" },
         ],
       },
     });
     renderAt("/warehouse/pack");
     await screen.findByRole("row", { name: /DH0001240/ });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn DH0001240" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Chọn DH0001241" }));
-    fireEvent.click(
-      within(screen.getByRole("toolbar", { name: "Thao tác với vận đơn đã chọn" })).getByRole("button", {
-        name: "Đang đóng gói",
-      }),
-    );
-    expect(await screen.findByText(/1 đơn không đổi được \(DH0001241\)/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn DH0001242" }));
+    clickMore(bulkBar(), /^Đang đóng gói/);
+    expect(await screen.findByText("Đã đánh dấu 1 đơn đang đóng gói. 1 đơn chưa làm được.")).toBeTruthy();
+    expect(screen.getByText("Không còn chờ thu gom hoặc ngoài kho bạn được giao.")).toBeTruthy();
+    expect(within(bulkBar()).getByText("1 đơn đã chọn")).toBeTruthy();
+  });
+
+  it("lỗi API khi đóng gói: một dòng lỗi chung trong khung kết quả", async () => {
+    fake.replies.push({ status: 403, body: { error: "forbidden", request_id: "t" } });
+    renderAt("/warehouse/pack");
+    await screen.findByRole("row", { name: /DH0001241/ });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn DH0001241" }));
+    fireEvent.click(within(bulkBar()).getByRole("button", { name: "Đã đóng gói" }));
+    expect(await screen.findByText("1 đơn chưa làm được.")).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });
 
 describe("Đóng gói — trần chọn", () => {
-  const BAR = { name: "Thao tác với vận đơn đã chọn" };
+  const BAR = { name: "Thao tác hàng loạt" };
   for (const total of [201, 203]) {
     it(`trang ${String(total)} dòng (100 dòng/trang): chọn hết từng trang tới đúng 200; dòng vượt trần chọn tay không được và có báo; Bỏ chọn xóa hết`, async () => {
       fake.rows = Array.from({ length: total }, (_, i) => packRow(i + 1));
@@ -291,21 +378,21 @@ describe("Đóng gói — trần chọn", () => {
       await screen.findByRole("row", { name: /DH0001201\b/ });
       fireEvent.change(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), { target: { value: "100" } });
       fireEvent.click(screen.getByRole("checkbox", { name: "Chọn tất cả" }));
-      const bar = await screen.findByRole("toolbar", BAR);
-      expect(within(bar).getByText("100 vận đơn", { exact: false })).toBeTruthy();
+      const bar = await screen.findByRole("region", BAR);
+      expect(within(bar).getByText("100 đơn đã chọn")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
       fireEvent.click(await screen.findByRole("checkbox", { name: "Chọn tất cả" }));
-      expect(within(screen.getByRole("toolbar", BAR)).getByText("200 vận đơn", { exact: false })).toBeTruthy();
+      expect(within(screen.getByRole("region", BAR)).getByText("200 đơn đã chọn")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
       const last = await screen.findByRole<HTMLInputElement>("checkbox", { name: `Chọn DH00012${String(total)}` });
       expect(last.checked).toBe(false);
       fireEvent.click(last);
       expect(last.checked).toBe(false);
       expect(await screen.findByRole("alert")).toBeTruthy();
-      expect(within(screen.getByRole("toolbar", BAR)).getByText("200 vận đơn", { exact: false })).toBeTruthy();
+      expect(within(screen.getByRole("region", BAR)).getByText("200 đơn đã chọn")).toBeTruthy();
       fireEvent.click(within(bar).getByRole("button", { name: "Bỏ chọn" }));
       await waitFor(() => {
-        expect(screen.queryByRole("toolbar", BAR)).toBeNull();
+        expect(screen.queryByRole("region", BAR)).toBeNull();
       });
       expect(screen.queryByRole("alert")).toBeNull();
     });

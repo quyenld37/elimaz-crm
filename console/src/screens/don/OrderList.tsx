@@ -22,7 +22,6 @@ import {
   getOrder,
   listOrders,
   listStaff,
-  setPackingStatus,
   type CountOrdersData,
   type LabelBatchCreated,
   type ListOrdersData,
@@ -36,7 +35,6 @@ import { queryKey, subscribeChanged } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
 import {
   BulkBar,
-  BulkResult,
   Button,
   Checkbox,
   Count,
@@ -52,7 +50,6 @@ import {
   StatusChip,
   Tabs,
   WorkSplit,
-  confirm,
   useWorkQueue,
   type BulkProblem,
   type DataColumn,
@@ -63,7 +60,7 @@ import { GROUP_KEYS, GROUP_TEXT, findGroup, isAttention, rowChip, LABEL_TEXT, ty
 import { ORDER_TOPIC, usePerms, useSources } from "./orderData";
 import { sendAct } from "./orderActions";
 import { LabelBatchDialog } from "../warehouse/LabelBatchDialog";
-import { pickingListPath } from "../warehouse/ShipmentsToPackPage";
+import { BulkReportView, pickingAction, shipIdsOf, usePackMany, type BulkReport } from "../warehouse/bulkPack";
 import { noCarrierLabel } from "../warehouse/warehouseRules";
 import { BulkShipDialog } from "./BulkShipDialog";
 import { OrderQuickView } from "./OrderQuickView";
@@ -265,12 +262,6 @@ const uniqueLabels = (l: readonly OrderLabel[] | undefined): readonly OrderLabel
 
 const formatDong = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/gu, ".")} đ`;
 
-interface BulkReport {
-  /** Câu phần đã xong ("Đã xác nhận 2 đơn."); null khi không đơn nào xong. */
-  done: string | null;
-  problems: BulkProblem[];
-}
-
 // Đơn làm được từng việc của thanh chọn nhiều (máy chủ vẫn kiểm từng đơn).
 const confirmable = (o: OrderListItem) =>
   (o.status === "new" || o.status === "draft") && o.pendingReason !== "discount_approval";
@@ -371,58 +362,25 @@ export function OrderList() {
   );
   const [printed, setPrinted] = useState<{ created: LabelBatchCreated; rows: OrderListItem[] } | null>(null);
   const chosenRows = (rows ?? []).filter((r) => selected.has(r.id));
-  const shipIdsOf = (rs: readonly OrderListItem[]) =>
-    rs.flatMap((o) => (o.shipment?.id === undefined ? [] : [o.shipment.id]));
   const toPrint = chosenRows.filter(printable);
   const toConfirm = chosenRows.filter(confirmable);
   const toSend = chosenRows.filter(sendable);
   const toPack = chosenRows.filter(packable);
-  const withShipment = chosenRows.filter((o) => o.shipment?.id !== undefined);
   async function runPrintLabels() {
     setReport(null);
     const r = await printLabels.run(shipIdsOf(toPrint));
     if (r.ok) setPrinted({ created: r.data, rows: toPrint });
   }
   // Đã đóng gói (ca 15): nhiều đơn thì hỏi lại (máy chủ chỉ cho đi tới); một đơn chạy luôn.
-  const pack = useWriteAction((k: string, orderIds: string[]) =>
-    unwrap(setPackingStatus({ body: { orderIds, to: "packed" }, headers: { "Idempotency-Key": k } })),
-  );
+  const pack = usePackMany();
   async function runPack() {
-    const target = toPack;
-    if (target.length > 1) {
-      const ok = await confirm({
-        title: `Đánh dấu ${String(target.length)} đơn đã đóng gói?`,
-        body: "Đơn đã đóng gói không lùi về bước trước được.",
-        confirmLabel: `Đánh dấu ${String(target.length)} đơn`,
-        cancelLabel: "Thôi",
-      });
-      if (!ok) return;
-    }
-    setReport(null);
-    const r = await pack.run(target.map((o) => o.id));
+    const out = await pack.run("packed", toPack);
+    if (out === null) return;
     void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
-    if (!r.ok) {
-      setReport({
-        done: null,
-        problems: [{ key: "pack", code: "Đóng gói", reason: errorMessage(r.error), general: true }],
-      });
-      return;
-    }
-    const updated = r.data.items.filter((x) => x.result === "updated").map((x) => x.orderId);
-    const codeOf = (id: string) => rows?.find((o) => o.id === id)?.code ?? id;
-    setReport({
-      done: updated.length > 0 ? `Đã đánh dấu ${String(updated.length)} đơn đã đóng gói.` : null,
-      problems: r.data.items
-        .filter((x) => x.result === "not_allowed")
-        .map((x) => ({
-          key: x.orderId,
-          code: codeOf(x.orderId),
-          reason: "Không còn chờ thu gom hoặc ngoài kho bạn được giao.",
-        })),
-    });
+    setReport(out.report);
+    const items = out.items ?? [];
     setSelected(
-      (cur) =>
-        new Set([...cur].filter((id) => !r.data.items.some((x) => x.orderId === id && x.result !== "not_allowed"))),
+      (cur) => new Set([...cur].filter((id) => !items.some((x) => x.orderId === id && x.result !== "not_allowed"))),
     );
   }
   const [busy, setBusy] = useState(false);
@@ -743,18 +701,7 @@ export function OrderList() {
               ...(perms.can("fulfillment.pack")
                 ? [{ label: "Đã đóng gói", count: toPack.length, onClick: () => void runPack() }]
                 : []),
-              ...(perms.can("fulfillment.print")
-                ? [
-                    {
-                      label: "In phiếu nhặt",
-                      count: withShipment.length,
-                      more: true,
-                      onClick: () => {
-                        window.open(pickingListPath(shipIdsOf(withShipment), ""), "_blank", "noopener");
-                      },
-                    },
-                  ]
-                : []),
+              ...(perms.can("fulfillment.print") ? [pickingAction(chosenRows, "")] : []),
             ]}
           />
           {printLabels.error !== null && <Notice tone="warn">{errorMessage(printLabels.error)}</Notice>}
@@ -769,17 +716,13 @@ export function OrderList() {
               }}
             />
           )}
-          {report !== null && (
-            <BulkResult
-              done={report.done}
-              noun="đơn"
-              problems={report.problems}
-              onOpen={work.open}
-              onClose={() => {
-                setReport(null);
-              }}
-            />
-          )}
+          <BulkReportView
+            report={report}
+            onOpen={work.open}
+            onClose={() => {
+              setReport(null);
+            }}
+          />
 
           {/* D3: bấm bất kỳ chỗ nào trên dòng (trừ ô tích, nút, liên kết) mở khung xem nhanh; DataTable chưa có onRowClick
           (xem "Việc phát hiện thêm" của Task 638), nên bắt ở khung bọc rồi bấm hộ nút mã đơn của dòng đó. */}

@@ -1,4 +1,5 @@
 // API giả (fetch) cho test vitest của màn Kho M3. Chỉ test nhập tệp này. Trả đúng kiểu của client sinh.
+import { render } from "@testing-library/react";
 import { vi } from "vitest";
 import type {
   CarrierAccount,
@@ -13,6 +14,7 @@ import type {
   Warehouse,
 } from "../../api";
 import { renderScreens, reply, bodyOf, NOT_FOUND, type Write } from "../../app/screenTestkit";
+import { DialogHost } from "../../ui";
 import { screens } from "./route";
 
 export const WH = "0195f3b2-0000-7000-8000-0000000000a1";
@@ -223,7 +225,11 @@ export function installFake(): Fake {
   return fake;
 }
 
-export const renderAt = (path: string) =>
-  renderScreens(screens, path, [{ path: "/don/:id", element: <p>Trang đơn</p> }]);
+/** Mở màn ở path; kèm DialogHost cho hộp hỏi confirm() (Task 690: Đã đóng gói nhiều đơn hỏi lại). */
+export function renderAt(path: string) {
+  const view = renderScreens(screens, path, [{ path: "/don/:id", element: <p>Trang đơn</p> }]);
+  render(<DialogHost />);
+  return view;
+}
 
 export { stubDialog } from "../don/donTestkit";
