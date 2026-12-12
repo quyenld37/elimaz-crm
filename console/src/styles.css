@@ -3,33 +3,33 @@
    (bảng, ô nhập, nút) thêm cùng màn đó. */
 :root {
   --paper: #ffffff;
-  /* Màu nhấn của CRM (chủ shop 10/12: CRM không bắt buộc màu thương hiệu): nút chính, mục đang chọn. */
-  --accent: #3b5bdb;
-  --accent-deep: #2f49b3;
-  --accent-soft: #edf1ff;
+  /* Màu nhấn Chàm (chủ shop chốt 12/12, mockup docs/mockups/ux-1212 Kiểu 1): nút chính, mục đang chọn, bước đang làm. */
+  --accent: #4f46e5;
+  --accent-deep: #4338ca;
+  --accent-soft: #eef0ff;
   /* Hộp chat kiểu Zalo/Messenger: nền khung tin xanh xám nhạt, tin khách trắng, tin mình xanh nhạt. */
-  --chat-bg: #e9eef5;
-  /* Số liệu Tổng quan: xanh lá = tốt/tăng, đỏ = xấu/giảm; bốn màu nhận diện bốn ô số. */
+  --chat-bg: #eef0f4;
+  /* Số liệu Tổng quan: xanh lá = tốt/tăng, đỏ = xấu/giảm; thang Chàm cho biểu đồ, thanh tỷ lệ (Task 683). */
   --up: #12805c;
   --up-soft: #e0f4ea;
-  --kpi-1: #3b5bdb;
-  --kpi-2: #0f9d8a;
-  --kpi-3: #8b5cf6;
-  --kpi-4: #e07a1f;
-  --bubble-out: #d6e3ff;
-  --surface: #f7f6f4;
-  --rule: #e4dfda;
-  --ink: #2b2624;
-  --label: #58504d;
-  --muted: #625a55;
-  --title: #1a1614;
+  --kpi-1: #4f46e5;
+  --kpi-2: #8b85f0;
+  --kpi-3: #b9b5f6;
+  --kpi-4: #dcdafb;
+  --bubble-out: #e4e2fd;
+  --surface: #f5f6f8;
+  --rule: #e5e7eb;
+  --ink: #1f2937;
+  --label: #4b5563;
+  --muted: #646b78;
+  --title: #111827;
   --buy: #c0392b;
   --error: var(--buy);
   --soft: #f9ebe7;
   --soft-sale: #fcf2ef;
   /* ux-0312 (apps/crm/DESIGN.md): be đậm cho chip/số đếm thường, tông đỏ chữ cho nền hồng, tông vàng "cần chú ý" (chủ
      shop duyệt 03/12), nền xanh nhạt cho "xong". */
-  --surface-strong: #f0eeeb;
+  --surface-strong: #eceef2;
   --danger-text: #a8321f;
   --danger-soft: #fbebe7;
   --warn: #b07800;
@@ -44,19 +44,19 @@
   --space-md: 16px;
   --space-lg: 24px;
   --space-xl: 40px;
-  --r: 2px;
-  --r-box: 8px;
-  --r-card: 14px;
+  --r: 8px;
+  --r-box: 12px;
+  --r-card: 16px;
   --field: 40px;
   --space-xs: 4px;
-  --name: #4a423e;
+  --name: #374151;
   --success: #3e6252;
-  --edge: #8f857f;
-  --band: #58504d;
+  --edge: #858c99;
+  --band: #4b5563;
   --tap: 32px;
-  --shadow: 0 8px 24px rgba(43, 38, 36, 0.16);
+  --shadow: 0 8px 24px rgba(17, 24, 39, 0.14);
   /* Nền mờ sau menu trượt: màu chữ --ink với độ trong 40%. */
-  --scrim: rgba(43, 38, 36, 0.4);
+  --scrim: rgba(17, 24, 39, 0.4);
 }
 @media (max-width: 999px) {
   :root {
@@ -67,10 +67,10 @@
 * {
   box-sizing: border-box;
 }
-/* Ô tích, nút chọn của trình duyệt theo màu mực, không xanh dương mặc định (bản B). */
+/* Ô tích, nút chọn của trình duyệt theo màu nhấn Chàm (ux-1212). */
 input[type="checkbox"],
 input[type="radio"] {
-  accent-color: var(--ink);
+  accent-color: var(--accent);
 }
 html {
   -webkit-text-size-adjust: 100%;
@@ -137,7 +137,8 @@ a {
   top: 0;
   height: 100vh;
   overflow-y: auto;
-  background: var(--paper);
+  /* Kiểu 1 (ux-1212): menu nền xám nhạt, vùng làm việc trắng. */
+  background: var(--surface);
 }
 .brand {
   display: flex;
@@ -173,7 +174,10 @@ a {
   display: flex;
   align-items: center;
   min-height: 40px;
-  padding: 0 var(--space-lg);
+  /* Kiểu 1 (ux-1212): mục menu là viên bo góc thụt vào 12px, đang chọn nền trắng chữ Chàm. */
+  margin: 0 var(--space-ms);
+  border-radius: var(--r);
+  padding: 0 var(--space-ms);
   color: var(--ink);
   text-decoration: none;
   border-left: 2px solid transparent;
@@ -184,11 +188,11 @@ a {
   /* Bản B (03/12): mục đang chọn chỉ nền be + chữ đậm vừa, không vạch đỏ một bên (DESIGN.md: đỏ chỉ cho việc gấp). */
   border-left-color: transparent;
   font-weight: 600;
-  background: var(--accent-soft);
+  background: var(--paper);
   color: var(--accent-deep);
 }
 .nav-a:hover {
-  background: var(--surface);
+  background: var(--surface-strong);
 }
 /* Số đếm cạnh mục menu (HV02 M3, docs/mockups/m3/m3.css): quá hạn thì nền đỏ */
 .nav-a .grow {
@@ -932,7 +936,7 @@ dialog.drawer {
 
 /* Lớp chung của danh sách (Task 50, chép từ m1.css): chữ số, thanh lọc, ảnh nhỏ, phân trang con trỏ, trạng thái trống. */
 :root {
-  --tint: #d8cfc8;
+  --tint: #d1d5db;
 }
 .num {
   font-variant-numeric: tabular-nums;
@@ -1196,7 +1200,7 @@ dialog.drawer {
   margin-right: var(--space-sm);
 }
 button.nav-a {
-  width: 100%;
+  width: calc(100% - 2 * var(--space-ms));
   border: 0;
   border-left: 2px solid transparent;
   background: transparent;
@@ -1221,17 +1225,21 @@ button.nav-a[data-active="true"] {
   display: flex;
   align-items: center;
   min-height: 36px;
-  padding: 0 var(--space-lg) 0 calc(var(--space-lg) + 28px);
+  margin: 0 var(--space-ms);
+  border-radius: var(--r);
+  padding: 0 var(--space-ms) 0 calc(var(--space-ms) + 28px);
   color: var(--ink);
   text-decoration: none;
   font-size: 13px;
 }
 .nav-s:hover {
-  background: var(--surface);
+  background: var(--surface-strong);
 }
 .nav-s[aria-current="page"] {
+  /* Menu nền xám (ux-1212): mục con đang chọn cùng kiểu mục cha đang chọn. */
   font-weight: 600;
-  background: var(--surface);
+  background: var(--paper);
+  color: var(--accent-deep);
 }
 .nav-s .grow {
   min-width: 0;

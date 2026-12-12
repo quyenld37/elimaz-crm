@@ -24,7 +24,7 @@ import { listRoutes, selectRoutes, type QaRoute } from "./routes.ts";
 
 /**
  * Thang cỡ chữ và bo góc được dùng (QĐ-634-3): cỡ chữ = các cỡ của ui.css, styles.css và mockup ux-2911 đã duyệt
- * (bo-component, man-chinh); bo góc = biến --r* của styles.css (2, 8, 14 px) cộng 3, 4 px mockup bo-component dùng
+ * (bo-component, man-chinh); bo góc = biến --r* của styles.css (8, 12, 16 px từ 12/12, Task 683) cộng 3, 4 px mockup bo-component dùng
  * cho ô tích và ảnh nhỏ. Bo tròn hẳn (viên thuốc, hình tròn) luôn được.
  */
 export const FONT_SIZES = [10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 26, 28, 34];

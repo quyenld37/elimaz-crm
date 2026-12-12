@@ -171,7 +171,7 @@
   align-self: center;
   font-size: 11px;
   color: var(--label);
-  background: rgba(43, 38, 36, 0.08);
+  background: rgba(17, 24, 39, 0.08);
   border-radius: 999px;
   padding: 2px 10px;
   margin: 8px 0;
@@ -219,7 +219,7 @@
   /* Như Zalo/Messenger: tin khách nền trắng nổi trên nền khung tin; tin mình xanh nhạt, chữ ink. */
   background: var(--paper);
   border: 0;
-  box-shadow: 0 1px 1px rgba(43, 38, 36, 0.12);
+  box-shadow: 0 1px 1px rgba(17, 24, 39, 0.12);
   border-bottom-left-radius: 4px;
 }
 .msg.out .bub {

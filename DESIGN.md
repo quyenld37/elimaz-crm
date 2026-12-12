@@ -1,16 +1,19 @@
 ---
 name: ELIMAZ CRM console
-description: Màn làm việc của nhân viên ELIMAZ: đơn, chat, kho, giao hàng, tiền. Gọn, rõ, màu chỉ để báo trạng thái.
+description: Màn làm việc của nhân viên ELIMAZ: đơn, chat, kho, giao hàng, tiền. Sáng, gọn, một màu nhấn Chàm; màu trạng thái giữ nghĩa.
 colors:
   paper: "#ffffff"
-  surface: "#f5f2ef"
-  surface-strong: "#efeae6"
-  rule: "#e8e2dc"
-  edge: "#8f857f"
-  ink: "#2b2624"
-  title: "#1a1614"
-  label: "#58504d"
-  muted: "#6e6560"
+  accent: "#4f46e5"
+  accent-deep: "#4338ca"
+  accent-soft: "#eef0ff"
+  surface: "#f5f6f8"
+  surface-strong: "#eceef2"
+  rule: "#e5e7eb"
+  edge: "#858c99"
+  ink: "#1f2937"
+  title: "#111827"
+  label: "#4b5563"
+  muted: "#646b78"
   buy: "#c0392b"
   danger-text: "#a8321f"
   danger-soft: "#fbebe7"
@@ -51,9 +54,9 @@ typography:
     fontWeight: 800
     lineHeight: 1.15
 rounded:
-  r: "2px"
-  box: "8px"
-  card: "14px"
+  r: "8px"
+  box: "12px"
+  card: "16px"
   pill: "999px"
 spacing:
   xs: "4px"
@@ -64,7 +67,7 @@ spacing:
   xl: "40px"
 components:
   button-primary:
-    backgroundColor: "{colors.ink}"
+    backgroundColor: "{colors.accent}"
     textColor: "{colors.paper}"
     rounded: "{rounded.r}"
     height: "40px"
@@ -119,20 +122,19 @@ components:
 
 # Design System: ELIMAZ CRM console
 
-Bản 1, 03/12/2026, viết sau lượt rà 87 màn (`docs/ra-uiux-crm-0312.html`). Chủ shop đã duyệt hai điểm: thêm tông vàng
-"cần chú ý" và chip trạng thái bình thường dùng nền nhạt; bỏ nút "Lên đơn" khỏi thanh trên của mọi màn. Phần còn lại
-chờ chủ shop chốt cùng mockup `docs/mockups/ux-0312/`.
+Bản 2, 12/12/2026 (Task 683): chủ shop chốt CRM **không cần giống web**, ưu tiên đẹp và dễ dùng; chọn Kiểu 1 "Sáng
+gọn" + màu nhấn Chàm #4f46e5 (mockup `docs/mockups/ux-1212/`, `kieu-1.css` + `mau-cham.css`). Bản 1 (03/12) theo họ màu nâu be
+của web; phần bố cục, khoảng cách, bảng, chip của bản 1 giữ nguyên.
 
-Tệp này áp cho `console/` (màn nhân viên). Website có hệ thống riêng (`apps/storefront-giftstatus/DESIGN.md`); CRM
-giữ cùng họ màu ấm và chữ Mulish để nhận ra cùng một thương hiệu, nhưng luật bố cục là của công cụ làm việc.
+Tệp này áp cho `console/` (màn nhân viên). Website có hệ thống riêng (`apps/storefront-giftstatus/DESIGN.md`); CRM chỉ
+giữ chữ ELIMAZ (Playfair Display) làm dấu thương hiệu.
 
 ## Overview
 
 **Creative North Star: "Bàn đóng gói gọn gàng"**
 
 Nhân viên mở CRM cả ngày để xử lý việc: xác nhận đơn, trả lời khách, đóng hàng, đối soát tiền. Màn phải giống một
-bàn làm việc ngăn nắp: mọi thứ có chỗ cố định, cái cần làm ngay nổi lên, cái đã xong lùi xuống. Nền trắng, chữ nâu
-đậm, đường kẻ nhạt; màu chỉ xuất hiện khi nó báo một trạng thái. Không trang trí.
+bàn làm việc ngăn nắp: mọi thứ có chỗ cố định, cái cần làm ngay nổi lên, cái đã xong lùi xuống. Nền trắng, chữ mực, đường kẻ nhạt; màu chỉ xuất hiện khi nó báo một trạng thái hoặc chỉ chỗ đang làm (Chàm). Không trang trí.
 
 Mật độ vừa phải: bảng dày thông tin nhưng mỗi dòng đọc được trong một lần lướt. Mọi khoảng cách lấy từ một thang,
 mọi khối thẳng mép với khối trên nó.
@@ -146,23 +148,26 @@ mọi khối thẳng mép với khối trên nó.
 
 ## Colors
 
-Họ màu ấm (nâu, be) của thương hiệu, độ bão hòa thấp. Màu trạng thái là ngoại lệ duy nhất được đậm.
+Nền xám trung tính lạnh, một màu nhấn Chàm. Ngoài Chàm, chỉ màu trạng thái được đậm.
 
 ### Primary
-- **Nâu mực** (#2b2624, `--ink`): chữ chính, nút chính, tab đang chọn. Nút chính là thứ đậm nhất trên màn, nên mỗi
-  màn chỉ có một.
+- **Chàm** (#4f46e5, `--accent`; đậm `--accent-deep` #4338ca, nhạt `--accent-soft` #eef0ff): nút chính, mục menu và tab
+  đang chọn, bước đang làm, dòng đang mở, ô tích. Chữ trắng trên Chàm 6,3 : 1. Chỉ dùng cho bốn vai đó, không tô mảng lớn.
+- **Thang Chàm cho số liệu** (`--kpi-1..4`: #4f46e5, #8b85f0, #b9b5f6, #dcdafb): đường biểu đồ, thanh tỷ lệ theo kênh (đậm → nhạt,
+  cách nhau 2px). Ô số Tổng quan không có vạch màu riêng.
+- **Mực** (#1f2937, `--ink`): chữ chính.
 - **Đỏ thương hiệu** (#c0392b, `--buy`): nút xóa, hủy, và số đếm việc **gấp** ở menu. Không dùng làm màu chữ trên
   nền hồng (dùng `--danger-text`).
 
 ### Neutral
 - **Giấy** (#ffffff, `--paper`): nền trang, nền thẻ, nền ô nhập.
-- **Be nhạt** (#f5f2ef, `--surface`): nền tiêu đề bảng, nền dòng đang chọn, chip "đã tắt".
-- **Be đậm** (#efeae6, `--surface-strong`): chip trạng thái bình thường, số đếm thường ở menu.
-- **Kẻ nhạt** (#e8e2dc, `--rule`): đường chia giữa các dòng, giữa các khối. Chỉ để chia, không làm viền ô nhập.
-- **Viền ô** (#8f857f, `--edge`): viền ô nhập, ô chọn, nút phụ (3,6 : 1 trên trắng, đạt 3 : 1 cho viền điều khiển).
+- **Xám nhạt** (#f5f6f8, `--surface`): nền menu trái, nền tiêu đề bảng, chip "đã tắt".
+- **Xám đậm** (#eceef2, `--surface-strong`): chip trạng thái bình thường, nền khi rê chuột trên menu.
+- **Kẻ nhạt** (#e5e7eb, `--rule`): đường chia giữa các dòng, giữa các khối. Chỉ để chia, không làm viền ô nhập.
+- **Viền ô** (#858c99, `--edge`): viền ô nhập, ô chọn, nút phụ (3,4 : 1 trên trắng, đạt 3 : 1 cho viền điều khiển).
   **Không dùng làm màu chữ.**
-- **Chữ tiêu đề** (#1a1614, `--title`), **chữ nhãn** (#58504d, `--label`, 7,9 : 1), **chữ phụ** (#6e6560, `--muted`,
-  5,7 : 1 trên trắng, 4,8 : 1 trên be đậm).
+- **Chữ tiêu đề** (#111827, `--title`), **chữ nhãn** (#4b5563, `--label`, 7,6 : 1), **chữ phụ** (#646b78, `--muted`,
+  5,0 : 1 trên xám nhạt, 4,6 : 1 trên xám đậm).
 
 ### Trạng thái
 - **Gấp** `--danger-text` #a8321f trên `--danger-soft` #fbebe7 (5,8 : 1).
@@ -173,7 +178,7 @@ Họ màu ấm (nâu, be) của thương hiệu, độ bão hòa thấp. Màu tr
 **Luật Một Màu Một Nghĩa.** Đỏ chỉ có nghĩa "phải làm ngay hoặc đã hỏng". Nhãn tính cách khách ("Hay hoàn"), số
 đếm thường, khung giải thích không dùng đỏ. Nếu một màn có hơn hai chỗ đỏ cùng lúc, có chỗ đang dùng sai.
 
-**Luật Bình Thường Thì Nhạt.** Trạng thái chiếm đa số (đang xác nhận, đang chuyển, đang đóng gói) dùng chip be đậm,
+**Luật Bình Thường Thì Nhạt.** Trạng thái chiếm đa số (đang xác nhận, đang chuyển, đang đóng gói) dùng chip xám đậm,
 không bao giờ nền đen đặc. Thứ đậm nhất trên màn là nút chính, không phải dữ liệu.
 
 ## Typography
@@ -236,19 +241,19 @@ trang: menu thả xuống, hộp thoại, thanh lưu dính đáy. Thẻ dùng vi
 
 ## Shapes
 
-- `--r` 2px: nút, ô nhập, ô chọn (giữ dáng vuông của thương hiệu).
-- `--r-box` 8px: thẻ, khung báo, bảng.
+- `--r` 8px: nút, ô nhập, ô chọn.
+- `--r-box` 12px: thẻ, khung báo, bảng.
 - Tròn hẳn: chip trạng thái, số đếm, ảnh đại diện.
-- `--r-card` 14px: chỉ hộp thoại và ngăn kéo trên điện thoại.
+- `--r-card` 16px: chỉ hộp thoại và ngăn kéo trên điện thoại.
 
 ## Components
 
-- **Nút:** cao 40px (điện thoại 44px). Chính: nền nâu mực. Phụ: nền trắng, viền `--edge`. Chữ: không viền. Nguy hiểm:
+- **Nút:** cao 40px (điện thoại 44px). Chính: nền Chàm. Phụ: nền trắng, viền `--edge`. Chữ: không viền. Nguy hiểm:
   nền đỏ. Các nút cạnh nhau cách 8px, không dính liền thành một khối. Nhãn nút không cắt chữ; thiếu chỗ thì nút phụ
   vào menu "…".
 - **Chip trạng thái:** cao 24px, chữ 12px đậm 600, nền nhạt theo tông, không viền (trừ tông "mới" có viền `--edge`).
   Sáu tông: mới, đang chạy, cần chú ý, gấp, xong, đã tắt. Bảng trạng thái → tông ở `ui/statusTone.ts`.
-- **Số đếm ở menu:** be đậm chữ nâu cho số thường; đỏ chỉ khi việc đó gấp (đơn chờ duyệt giảm giá, giao thất bại,
+- **Số đếm ở menu:** chữ nhãn, không nền cho số thường; đỏ chỉ khi việc đó gấp (đơn chờ duyệt giảm giá, giao thất bại,
   tiến trình ngừng).
 - **Khung báo (`Notice`):** viền đủ bốn cạnh + nền nhạt theo tông + biểu tượng đầu dòng. Không viền một bên. Nhiều
   cảnh báo cùng loại thì gộp làm một khung có danh sách, không xếp chồng ba khung giống nhau.

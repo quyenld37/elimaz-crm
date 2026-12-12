@@ -40,15 +40,14 @@ nằm ở `console/src/ui/`, màn nào dùng thì dùng lại, không viết ri�
 | 19 | Thường | Kiểu nhìn | Mọi màn CRM theo Kiểu 1 + màu nhấn Chàm #4f46e5: nền xám nhạt ở menu, vùng làm việc trắng, bo góc 8/12px, nút chính chàm; màu trạng thái giữ nghĩa (đỏ gấp, vàng chú ý, xanh lá xong) |
 
 **Không làm:** gộp hay bỏ màn Kho › Đóng gói, Giao hàng, trang chi tiết đơn (giữ nguyên, khung có "Mở trang đầy đủ" trong ⋯);
-so phí nhiều hãng (chỉ có SPX); nút "Hoàn tác" (máy chủ chưa lùi trạng thái đơn); lợi nhuận ở Tổng quan (yêu cầu riêng, chờ
-chủ shop chốt cách tính giá vốn).
+so phí nhiều hãng (chỉ có SPX); nút "Hoàn tác" (máy chủ chưa lùi trạng thái đơn); lợi nhuận ở Tổng quan (phiên khác đang làm).
 
 **Anh sẽ bấm thử thế nào trên crm-thu:** vào Đơn hàng, chọn mấy đơn lẫn trạng thái → thấy "Xác nhận k/n"; mở một đơn,
 xác nhận → gửi SPX → in nhãn → đã đóng gói mà không rời màn; gửi rồi hủy vận đơn → thấy quay về bước gửi, bấm "Gửi lại SPX".
 
 ## Phần agent điền, chủ shop duyệt trước khi code
 
-**Câu hỏi cho chủ shop:** SPX có thu phí khi hủy vận đơn trước lúc lấy hàng không (chưa có trong tài liệu)? Không chặn việc code.
+**Câu hỏi cho chủ shop:** không còn. SPX không thu phí hủy vận đơn trước lúc lấy hàng (chủ shop 12/12).
 
 **Kế hoạch:** chia 3 task, làm lần lượt (mỗi task một phiên, tối đa 2 phiên viết code):
 1. **Kiểu nhìn:** cập nhật `DESIGN.md` (bỏ dòng "giữ họ màu của web", thêm Kiểu 1 + Chàm), đổi biến màu, bo góc trong
@@ -67,7 +66,7 @@ xác nhận → gửi SPX → in nhãn → đã đóng gói mà không rời mà
 | 12/12 | Giữ các màn hiện có, làm trọn một đơn trong khung bên phải của danh sách (cách A) | Không chuyển màn, dùng lại khối có sẵn | Khung dài, phải chỉ hiện việc của bước hiện tại | ước 2 task | Nút "bước kế" trên dòng (không đủ cho việc nhiều bước); nút "Đơn kế tiếp" ở trang chi tiết (vẫn phải rời danh sách) |
 | 12/12 | Component chung ở `ui/`, chỉ chốt khi 2 màn thật dùng (Đơn + Kho › Đóng gói) | Đồng bộ, không phình | Sửa `BulkBar` đổi cả màn đang dùng (chỉ Đơn + trang mẫu) | +1 task | Sửa riêng màn Đơn trước rồi tách sau |
 | 12/12 | Hỏi lại chỉ ở: gửi SPX nhiều đơn, đã đóng gói nhiều đơn, hủy vận đơn, hủy đơn | Nhanh; hộp hỏi còn được đọc | Bấm nhầm "Xác nhận" phải hủy đơn để sửa | 2 hộp hỏi dùng `ui/Dialog` | Hỏi mọi nút (chậm, quen tay bấm qua) |
-| 12/12 | Gửi nhầm: "Hủy vận đơn" trong khung, hủy xong quay về bước gửi giữ nguyên thông tin | Sửa nhầm 2 lần bấm | Phí hủy SPX chưa rõ | Dùng `cancelShipment` có sẵn | Đi tìm màn khác để hủy |
+| 12/12 | Gửi nhầm: "Hủy vận đơn" trong khung, hủy xong quay về bước gửi giữ nguyên thông tin | Sửa nhầm 2 lần bấm, không tốn phí (SPX không thu phí hủy, chủ shop 12/12) | Hủy được chỉ khi SPX chưa lấy hàng | Dùng `cancelShipment` có sẵn | Đi tìm màn khác để hủy |
 | 12/12 | CRM không cần giống web; Kiểu 1 "Sáng gọn" + màu nhấn Chàm #4f46e5 | Đẹp, có điểm nhấn, tách màu trạng thái | Mọi màn đổi màu cùng lúc, phải rà | ước 1–2 task | Kiểu 0 nâu be, Kiểu 2 menu tối; Tím, Xanh ngọc, Hồng mận (lẫn chip đỏ) |
 
 ## Kết quả (agent điền khi xong)
