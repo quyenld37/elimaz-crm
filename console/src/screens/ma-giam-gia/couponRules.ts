@@ -101,17 +101,16 @@ export const periodText = (c: Coupon) => `${shortDate(c.validFrom)}–${shortDat
 const HOUR_MS = 3_600_000;
 const FAR_DAYS = 30;
 
-/** Cột "Còn" (mockup mục 8): "còn 3 ngày", "còn 5 giờ", "tới 30/12" khi còn xa hơn 30 ngày; mã không chạy được thì nói lý do. */
+/** Cột "Còn" (mockup mục 8): "còn 3 ngày", "còn 5 giờ", "tới 30/12" khi còn xa hơn 30 ngày; mã không chạy được thì "—" (lý do ở cột Trạng thái). */
 export function remainingText(c: Coupon, now: number): string {
   switch (couponState(c, now)) {
+    // Đã tắt, hết hạn, hết lượt: cột Trạng thái đã nói (chip), cột "Còn" để trống (chủ shop 12/12: "đã tắt" ở cột Còn khó hiểu).
     case "disabled":
-      return "đã tắt";
     case "expired":
-      return "đã hết hạn";
+    case "exhausted":
+      return "—";
     case "upcoming":
       return `bắt đầu ${shortDate(c.validFrom)}`;
-    case "exhausted":
-      return "hết lượt";
     case "active":
       break;
   }

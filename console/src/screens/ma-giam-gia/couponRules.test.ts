@@ -183,11 +183,11 @@ describe("remainingText (cột Còn)", () => {
     expect(remainingText(c({ validTo: "2026-12-30T16:59:00Z" }), now)).toBe("tới 30/12");
   });
   it("hết hạn, chưa tới ngày, hết lượt, đã tắt", () => {
-    expect(remainingText(c({ validTo: "2026-11-19T00:00:00Z" }), now)).toBe("đã hết hạn");
+    expect(remainingText(c({ validTo: "2026-11-19T00:00:00Z" }), now)).toBe("—");
     expect(remainingText(c({ validFrom: "2026-12-01T17:00:00Z", validTo: "2027-01-01T00:00:00Z" }), now)).toBe(
       "bắt đầu 02/12",
     );
-    expect(remainingText(c({ validTo: "2026-11-23T03:00:00Z", usedCount: 200 }), now)).toBe("hết lượt");
-    expect(remainingText(c({ validTo: "2026-11-23T03:00:00Z", status: "disabled" }), now)).toBe("đã tắt");
+    expect(remainingText(c({ validTo: "2026-11-23T03:00:00Z", usedCount: 200 }), now)).toBe("—");
+    expect(remainingText(c({ validTo: "2026-11-23T03:00:00Z", status: "disabled" }), now)).toBe("—");
   });
 });

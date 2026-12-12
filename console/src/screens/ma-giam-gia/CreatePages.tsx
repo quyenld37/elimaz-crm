@@ -136,7 +136,7 @@ export function CreateCouponPage() {
 
   // Mở chi tiết sau khi đã bỏ cờ "chưa lưu" (điều hướng cùng lượt với setState sẽ bị chính hộp hỏi chặn).
   useEffect(() => {
-    if (createdId !== null) void navigate(`${LIST}/${createdId}`);
+    if (createdId !== null) void navigate(`${LIST}?ma=${createdId}`);
   }, [createdId, navigate]);
 
   const save = async () => {

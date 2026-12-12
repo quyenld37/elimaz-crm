@@ -80,7 +80,12 @@ describe("Danh sách mã", () => {
     expect(within(thu).getByText("Đang chạy")).toBeTruthy();
     expect(within(thu).getByText("10%, tối đa 150.000 ₫")).toBeTruthy();
     expect(within(thu).getByText("87 / 200")).toBeTruthy();
-    expect(within(thu).getByRole("link", { name: "THU10" }).getAttribute("href")).toBe("/ma-giam-gia/" + coupon().id);
+    expect(within(thu).getByRole("link", { name: "THU10" }).getAttribute("href")).toBe(
+      "/ma-giam-gia?ma=" + coupon().id,
+    );
+    // Chủ shop 12/12: bấm mã mở chi tiết ngay trên danh sách (khung bên phải), không rời màn.
+    fireEvent.click(within(thu).getByRole("link", { name: "THU10" }));
+    expect(await screen.findByRole("dialog", { name: "Mã giảm giá" })).toBeTruthy();
     expect(within(await row("FLASH50")).getByText("Hết lượt")).toBeTruthy();
     expect(within(await row("FLASH50")).getByText("Mọi đơn · 1 lượt mỗi khách")).toBeTruthy();
     expect(within(await row("HE2026")).getByText("Hết hạn")).toBeTruthy();
@@ -171,11 +176,11 @@ describe("Danh sách mã", () => {
     expect(screen.getByRole("tab", { name: /^Tất cả/ }).getAttribute("aria-selected")).toBe("true");
   });
 
-  it('cột Còn thay cột Hạn: mã còn hạn ghi "tới dd/mm", mã hết hạn ghi "đã hết hạn"', async () => {
+  it('cột Còn thay cột Hạn: mã còn hạn ghi "tới dd/mm", mã hết hạn để trống (chip Trạng thái đã nói)', async () => {
     renderAt("/ma-giam-gia");
     const thu = await screen.findByRole("row", { name: /THU10/ });
     expect(within(thu).getByText("tới 30/11")).toBeTruthy();
-    expect(within(await screen.findByRole("row", { name: /HE2026/ })).getByText("đã hết hạn")).toBeTruthy();
+    expect(within(await screen.findByRole("row", { name: /HE2026/ })).queryByText("đã hết hạn")).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "Hạn" })).toBeNull();
     expect(screen.getByRole("columnheader", { name: "Còn" })).toBeTruthy();
   });

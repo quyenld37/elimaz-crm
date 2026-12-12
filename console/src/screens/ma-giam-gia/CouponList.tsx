@@ -4,7 +4,7 @@
 // trên trang (mã thuộc đợt) và đợt vừa tạo.
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type MouseEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { countCoupons, getCouponBatch, listCoupons, type Coupon, type CouponBatch, type CouponPage } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
@@ -13,6 +13,7 @@ import {
   ActionMenu,
   Button,
   DataTable,
+  Drawer,
   FilterBar,
   PageHeader,
   Progress,
@@ -27,6 +28,7 @@ import {
 import { BatchProgress, useBatchJob } from "./BatchForm";
 import { copyCode } from "./copyCode";
 import { batchKey, COUPON_TOPIC, PAGE, takeHandedBatch, usePerms } from "./couponData";
+import { CouponDetail } from "./CouponDetail";
 import { STATE_CHIP, conditionText, couponState, discountText, remainingText } from "./couponRules";
 import "./ma-giam-gia.css";
 
@@ -52,7 +54,7 @@ function columns(now: number, batchOf: Map<string, CouponBatch>): readonly DataC
       phone: "title",
       cell: (c) => (
         <div className="c-code">
-          <Link className="bold num" title={c.code} to={`/ma-giam-gia/${c.id}`}>
+          <Link className="bold num" title={c.code} to={`/ma-giam-gia?ma=${c.id}`}>
             {c.code}
           </Link>
           <span className="small muted ellip">
@@ -110,6 +112,15 @@ function rowMenu(c: Coupon, open: (c: Coupon) => void): readonly ActionMenuItem[
 export function CouponList() {
   const perms = usePerms();
   const navigate = useNavigate();
+  // Chi tiết mã mở ngay trên danh sách (khung bên phải, chủ shop 12/12): ?ma=<id>, quay lại không mất chỗ đang xem.
+  const [params, setParams] = useSearchParams();
+  const openId = params.get("ma");
+  const openCoupon = (id: string | null) => {
+    const next = new URLSearchParams(params);
+    if (id === null) next.delete("ma");
+    else next.set("ma", id);
+    setParams(next, { replace: id === null });
+  };
   const job = useBatchJob();
   // Trang "Tạo đợt mã" trao thân đã kiểm sang đây (couponData.handOffBatch): gửi một lần.
   useEffect(() => {
@@ -172,7 +183,7 @@ export function CouponList() {
     if (tr === null || list === undefined) return;
     const i = [...(tr.parentElement?.children ?? [])].indexOf(tr);
     const c = list[i];
-    if (c !== undefined) void navigate(`/ma-giam-gia/${c.id}`);
+    if (c !== undefined) openCoupon(c.id);
   };
 
   const n = counts.data;
@@ -277,7 +288,7 @@ export function CouponList() {
             columns={columns(now, batchOf)}
             rowActions={(c) =>
               rowMenu(c, (x) => {
-                void navigate(`/ma-giam-gia/${x.id}`);
+                openCoupon(x.id);
               })
             }
             actionsLabel={(c) => `Thao tác với mã ${c.code}`}
@@ -321,6 +332,15 @@ export function CouponList() {
           />
         </div>
       </Stack>
+      <Drawer
+        open={openId !== null}
+        title="Mã giảm giá"
+        onClose={() => {
+          openCoupon(null);
+        }}
+      >
+        {openId !== null && <CouponDetail id={openId} inPanel />}
+      </Drawer>
     </Stack>
   );
 }

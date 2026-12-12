@@ -351,8 +351,10 @@ function Redemptions({ id }: { id: string }) {
   );
 }
 
-export function CouponDetail() {
-  const id = useParams().id ?? "";
+/** Chi tiết một mã: trang riêng (/ma-giam-gia/:id, giữ cho liên kết cũ) hoặc trong khung bên phải của danh sách (`inPanel`). */
+export function CouponDetail({ id: idProp, inPanel = false }: { id?: string; inPanel?: boolean } = {}) {
+  const routeId = useParams().id ?? "";
+  const id = idProp ?? routeId;
   const perms = usePerms();
   const coupon = useCoupon(id);
   const red = useRedemptions(id);
@@ -365,7 +367,7 @@ export function CouponDetail() {
 
   return (
     <Stack gap="lg">
-      {c === undefined && (
+      {c === undefined && !inPanel && (
         <p>
           <Button variant="text" size="sm" to="/ma-giam-gia">
             ← Mã giảm giá
@@ -385,7 +387,9 @@ export function CouponDetail() {
         <>
           <PageHeader
             title={c.code}
-            crumbs={[{ label: "Khuyến mãi" }, { label: "Mã giảm giá", to: "/ma-giam-gia" }, { label: c.code }]}
+            {...(inPanel
+              ? {}
+              : { crumbs: [{ label: "Khuyến mãi" }, { label: "Mã giảm giá", to: "/ma-giam-gia" }, { label: c.code }] })}
             status={<StatusChip tone={chip.tone}>{chip.label}</StatusChip>}
             meta={usesLine(c)}
             actions={
