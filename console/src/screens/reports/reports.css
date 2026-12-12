@@ -204,10 +204,7 @@
   font-size: 13px;
   text-decoration: none;
 }
-.rp .todo-chip:has(.err-text) {
-  border-color: var(--buy);
-  background: var(--danger-soft);
-}
+/* Việc quá hạn: chỉ chữ "quá hạn N" màu đỏ (DESIGN.md: không quá hai mảng đỏ một màn), chip giữ nền trắng. */
 .rp .todo-chip:hover {
   border-color: var(--edge);
 }
@@ -233,19 +230,7 @@
   background: var(--danger-soft);
   color: var(--danger-text);
 }
-/* Bốn ô số có bốn màu nhận diện (vạch trên) để nhìn là phân biệt được; số to đậm. */
-.rp .ui-stats > .ui-stat {
-  border-top: 4px solid var(--kpi-1);
-}
-.rp .ui-stats > .ui-stat:nth-child(2) {
-  border-top-color: var(--kpi-2);
-}
-.rp .ui-stats > .ui-stat:nth-child(3) {
-  border-top-color: var(--kpi-3);
-}
-.rp .ui-stats > .ui-stat:nth-child(4) {
-  border-top-color: var(--kpi-4);
-}
+/* Ô số không còn vạch bốn màu (Task 683, Kiểu 1): một màu nhấn cho cả CRM, nhãn và số đủ phân biệt các ô. */
 
 /* Chọn kỳ: các nút .toggle cùng hai ô ngày khi chọn Tùy chọn. */
 .rp .period {
@@ -314,9 +299,10 @@
   }
 }
 
-/* Thanh tỷ lệ doanh số theo kênh (mockup man-chinh): các đoạn nối nhau, đổi màu theo thứ tự. */
+/* Thanh tỷ lệ doanh số theo kênh: các đoạn theo thang Chàm đậm → nhạt (--kpi-1..4), cách nhau 2px. */
 .rp .bar.chan-bar {
   display: flex;
+  gap: 2px;
   height: 8px;
   border-radius: 4px;
 }

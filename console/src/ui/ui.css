@@ -31,6 +31,7 @@
 }
 .ui-btn-primary {
   background: var(--accent);
+  border-color: var(--accent);
   color: var(--paper);
   font-weight: 600;
 }
@@ -595,7 +596,7 @@
   display: block;
   height: 10px;
   border-radius: var(--r);
-  background: linear-gradient(90deg, var(--surface) 0, #ece7e2 50%, var(--surface) 100%);
+  background: linear-gradient(90deg, var(--surface) 0, var(--surface-strong) 50%, var(--surface) 100%);
   background-size: 200% 100%;
   animation: ui-shim 1.4s ease-in-out infinite;
 }
@@ -806,7 +807,7 @@
     width: 100%;
     max-width: none;
     max-height: 88dvh;
-    border-radius: 14px 14px 0 0;
+    border-radius: var(--r-card) var(--r-card) 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0);
   }
   .ui-grab {
@@ -1809,15 +1810,16 @@
   cursor: pointer;
 }
 .ui-tab-on {
-  color: var(--title);
-  border-bottom-color: var(--ink);
+  /* Tab đang chọn theo màu nhấn Chàm (mockup ux-1212). */
+  color: var(--accent-deep);
+  border-bottom-color: var(--accent);
 }
 .ui-tab:disabled {
   cursor: not-allowed;
   opacity: 0.5;
 }
 .ui-tab:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 .ui-fb {
