@@ -2251,9 +2251,6 @@
 .ui-dt tr.is-open td {
   background: var(--accent-soft);
 }
-.ui-dt tr.is-open td:first-child {
-  box-shadow: inset 3px 0 0 var(--accent);
-}
 
 /* Bảng thành thẻ trên điện thoại (ux-0312, apps/crm/DESIGN.md mục Bảng): mỗi dòng là một thẻ; dòng đầu là tiêu đề
    (trái) và chip (phải), dòng phụ (trái) và tiền (phải), các cột khác thành dòng "nhãn · giá trị". Ô chọn và nút ⋯
