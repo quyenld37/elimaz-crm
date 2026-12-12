@@ -4,7 +4,7 @@
   gap: 12px;
   align-items: center;
   min-width: 0;
-  max-width: 460px;
+  max-width: 560px;
   text-decoration: none;
 }
 .p-cell .grow {
@@ -45,6 +45,24 @@
 /* Ô ảnh ở mọi dòng: chưa có ảnh hay đang tải là ô be đậm cùng cỡ. */
 .p-cell .ui-thumb:not(.ui-thumb-broken) {
   background: var(--surface-strong);
+}
+/* Bảng sản phẩm gọn (12/12): ảnh 48 × 60, dòng thấp hơn; trạng thái (Nháp, Ngừng bán) nằm cạnh tên, không thành cột
+   lơ lửng giữa bảng. */
+.p-cell .ui-thumb {
+  width: 48px;
+  height: 60px;
+}
+.p-name-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.p-name-row .p-name {
+  min-width: 0;
+}
+.p-name-row .ui-chip {
+  flex: none;
 }
 .p-meta-line {
   display: flex;
@@ -340,10 +358,11 @@
   gap: 4px;
   align-items: center;
 }
-/* Laptop: size một hàng (cột size giãn theo số size, bớt khoảng trống giữa tên và giá). */
+/* Laptop: cột size đủ rộng cho 4–5 size trên một hàng; nhiều size hơn thì xuống dòng, không kéo bảng cuộn ngang. */
 @media (min-width: 1000px) {
   .pl-sizes {
-    flex-wrap: nowrap;
+    min-width: 220px;
+    max-width: 340px;
   }
 }
 /* Size: nhãn tròn viền mảnh như tag-n của bản B. */

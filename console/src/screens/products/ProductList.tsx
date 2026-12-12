@@ -524,8 +524,11 @@ function productColumns(showAvailable: boolean): DataColumn<ProductListItem>[] {
           <Link className="p-cell" to={productPath(p.id)}>
             <Thumb p={p} />
             <span className="grow">
-              <span className="p-name" title={p.name}>
-                {p.name}
+              <span className="p-name-row">
+                <span className="p-name" title={p.name}>
+                  {p.name}
+                </span>
+                {p.status !== "active" && <StatusChip tone="off">{STATUS_TEXT[p.status]}</StatusChip>}
               </span>
               <span className="p-sub" title={sub}>
                 {parts.map((x, i) => (
@@ -539,13 +542,6 @@ function productColumns(showAvailable: boolean): DataColumn<ProductListItem>[] {
           </Link>
         );
       },
-    },
-    {
-      key: "status",
-      header: <span className="sr-only">Trạng thái</span>,
-      phone: "badge",
-      width: "1%",
-      cell: (p) => (p.status === "active" ? null : <StatusChip tone="off">{STATUS_TEXT[p.status]}</StatusChip>),
     },
     {
       key: "price",
