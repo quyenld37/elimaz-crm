@@ -152,7 +152,7 @@ Web chạy với `COMMERCE_SOURCE=crm` trên stack CRM thật (Postgres, Valkey,
 **Các ca bỏ qua, lý do từng nhóm:**
 - `flash-sale` 28/56: chỉ chạy khi bật cờ → đã chạy riêng (trên).
 - `visual-baseline` 8/16: ảnh chuẩn là của dữ liệu mẫu nên bỏ qua trên nguồn CRM. **Đã chạy trên nguồn dữ liệu mẫu (13/12):** chromium 8/8 qua, Safari 16/16 qua, tức giao diện đã duyệt không lệch.
-- `promotions` (promo) 24: nhánh flash sale vòng hai, CRM chưa có chương trình `TEST-FLASH-*` → **chưa phủ** ở bộ promo (flash sale đã được phủ bằng spec riêng ở trên).
+- `promotions` (promo) 24: các ca kiểm giao diện giá khuyến mãi theo cơ chế chương trình cũ (`.pdp-sale-band`, `.sale-price`, `.home-flash-strip`, nhãn "Giảm 10%"). **Đã thử (13/12):** tạo một đợt flash thật trong CRM (chân váy 449.000) và chạy 8 test; sau khi sửa reseed để không xóa giữ hàng của đợt flash, đợt flash tồn tại suốt lượt chạy, nhưng 24/24 ca lỗi vì web nguồn CRM không vẽ các phần tử giao diện cũ đó (flash của CRM có giao diện riêng, đã được phủ bằng `flash-sale.spec.ts`: chromium 28, Safari 56 qua). Kết luận: 24 ca này **không áp dụng cho nguồn CRM**; đã hoàn lại thay đổi thử nghiệm.
 - `cart-addons`: trước bỏ qua 4 (chromium) + 8 (Safari) vì chưa có số bán chạy. **Đã phủ (13/12):** test tự tạo một đơn trên CRM rồi chờ web nhận số bán chạy (10 phút một lần); chromium 4/4 qua, Safari 8/8 qua.
 - `product-measure` 3/6: mẫu đồ ngủ không có biến thể/ảnh trong CRM → **chưa phủ**.
 - `checkout-note` 2 (chỉ Safari): sự kiện gõ tiếng Việt chỉ có trên Chromium.
