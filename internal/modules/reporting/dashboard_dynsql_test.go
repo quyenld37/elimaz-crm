@@ -289,7 +289,7 @@ func TestDashboard_ExplainNoSeqScan(t *testing.T) {
 	period := mustPeriod(t, "2026-03-01", "2026-03-31")
 	for _, s := range []DataScope{e.all} {
 		for name, build := range map[string]func(DataScope, Period, *sqlBuilder) (string, error){
-			"ô số": dashboardSQL, "theo ngày": dashboardDaySQL, "theo giờ": dashboardHourSQL,
+			"ô số": dashboardSQL, "theo ngày": dashboardDaySQL, "theo giờ": dashboardHourSQL, "lợi nhuận": profitSQL,
 		} {
 			b := &sqlBuilder{}
 			q, err := build(s, period, b)
@@ -523,5 +523,60 @@ func TestDashboard_SameHourPrevious(t *testing.T) {
 	}
 	if x := run("2026-11-18", "2026-11-18", time.Date(2026, 11, 19, 0, 0, 0, 0, VN)); x.Previous.Active != full.Previous.Active {
 		t.Errorf("kỳ đã qua phải so cả ngày: %+v", x.Previous.Active)
+	}
+}
+
+// Lợi nhuận gộp (yêu cầu 12/12/2026, ca 1–4, 6): tiền hàng sau giảm trừ giá vốn hiện tại của các dòng đơn chưa hủy; dòng
+// thiếu giá vốn không vào tổng mà được đếm; đơn hủy không tính; kỳ trước có số riêng; không dòng nào có giá vốn thì
+// LinesWithCost = 0 (màn hiện "Chưa có giá vốn", không phải 0 đồng).
+func TestDashboard_Profit(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	own := e.seed.Own()
+	shirt := e.seed.Variant(own, "Áo thun", "AO-PF")
+	skirt := e.seed.Variant(own, "Váy xòe", "VAY-PF")
+	noCost := e.seed.Variant(own, "Phụ kiện", "PK-PF")
+	e.seed.SetCost(shirt, 180_000)
+	e.seed.SetCost(skirt, 320_000)
+	day := time.Date(2026, 11, 17, 3, 0, 0, 0, time.UTC) // 10:00 giờ VN
+	placed := func(at time.Time, items []reportseed.Item, discount int64, last string) {
+		hist := []reportseed.Step{{To: "new", At: at}}
+		if last != "new" {
+			hist = append(hist, reportseed.Step{To: last, At: at.Add(time.Minute)})
+		}
+		e.seed.Order(reportseed.OrderSpec{Channel: "manual", Items: items, Discount: discount, History: hist})
+	}
+	placed(day, []reportseed.Item{{Variant: shirt, Qty: 2, Price: 300_000}}, 0, "confirmed")                                      // 600.000 − 360.000 = 240.000
+	placed(day, []reportseed.Item{{Variant: skirt, Qty: 1, Price: 500_000}}, 50_000, "confirmed")                                 // 450.000 − 320.000 = 130.000
+	placed(day, []reportseed.Item{{Variant: shirt, Qty: 1, Price: 300_000}, {Variant: noCost, Qty: 1, Price: 200_000}}, 0, "new") // 120.000, một dòng thiếu giá vốn
+	placed(day, []reportseed.Item{{Variant: skirt, Qty: 1, Price: 500_000}}, 0, "cancelled")                                      // đơn hủy: không tính
+	placed(day.AddDate(0, 0, -1), []reportseed.Item{{Variant: shirt, Qty: 1, Price: 300_000}}, 0, "confirmed")                    // kỳ trước: 120.000
+
+	r := mustDashboard(t, e, e.all, "2026-11-17", "2026-11-17")
+	if r.Profit == nil || *r.Profit != (Profit{GrossProfit: 490_000, LinesWithCost: 3, LinesMissingCost: 1}) {
+		t.Errorf("Profit = %+v, mong {490.000 3 1}", r.Profit)
+	}
+	if r.Previous == nil || r.Previous.Profit == nil || *r.Previous.Profit != (Profit{GrossProfit: 120_000, LinesWithCost: 1}) {
+		t.Errorf("Previous.Profit = %+v, mong {120.000 1 0}", r.Previous)
+	}
+
+	// Ngày chỉ có đơn không giá vốn: không có dòng nào để tính lãi.
+	placed(day.AddDate(0, 0, 3), []reportseed.Item{{Variant: noCost, Qty: 1, Price: 200_000}}, 0, "confirmed")
+	r = mustDashboard(t, e, e.all, "2026-11-20", "2026-11-20")
+	if r.Profit == nil || *r.Profit != (Profit{LinesMissingCost: 1}) {
+		t.Errorf("không giá vốn: Profit = %+v, mong {0 0 1}", r.Profit)
+	}
+
+	// Ngày không có đơn: mọi số 0, vẫn có Profit (không nil).
+	r = mustDashboard(t, e, e.all, "2026-12-01", "2026-12-01")
+	if r.Profit == nil || *r.Profit != (Profit{}) {
+		t.Errorf("ngày rỗng: Profit = %+v, mong {0 0 0}", r.Profit)
+	}
+
+	// Sửa giá vốn thì lợi nhuận đổi theo (đơn không lưu giá vốn lúc bán).
+	e.seed.SetCost(shirt, 100_000)
+	r = mustDashboard(t, e, e.all, "2026-11-17", "2026-11-17")
+	if r.Profit == nil || r.Profit.GrossProfit != 600_000-200_000+130_000+200_000 {
+		t.Errorf("sau khi đổi giá vốn: Profit = %+v, mong GrossProfit 730.000", r.Profit)
 	}
 }

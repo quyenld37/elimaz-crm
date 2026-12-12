@@ -81,6 +81,9 @@ func dashboardResponse(r reporting.DashboardReport) (gen.SalesDashboardReport, e
 		}
 		out.ReturnRate30 = gen.NewOptSalesDashboardReturnRate30(rate)
 	}
+	if r.Profit != nil {
+		out.Profit = gen.NewOptSalesDashboardProfit(profitOut(*r.Profit))
+	}
 	for _, c := range r.ByChannel {
 		out.ByChannel = append(out.ByChannel, gen.SalesDashboardChannelRow{
 			Channel: c.Channel, Placed: reportAmounts(c.Placed), Active: reportAmounts(c.Active),
@@ -134,11 +137,22 @@ func dashboardPrevious(p reporting.DashboardPrevious) (gen.SalesDashboardPreviou
 	if err != nil {
 		return gen.SalesDashboardPrevious{}, err
 	}
-	return gen.SalesDashboardPrevious{
+	out := gen.SalesDashboardPrevious{
 		Period: gen.ReportPeriod{From: from, To: to}, Placed: reportAmounts(p.Placed), Active: reportAmounts(p.Active),
 		Cancelled: reportAmounts(p.Cancelled), Delivered: reportAmounts(p.Delivered), Returned: reportAmounts(p.Returned),
 		AvgGoodsAmount: reportMoneyOrNull(p.AvgGoodsAmount), ByHour: hoursOut(p.ByHour),
-	}, nil
+	}
+	if p.Profit != nil {
+		out.Profit = gen.NewOptSalesDashboardProfit(profitOut(*p.Profit))
+	}
+	return out, nil
+}
+
+// profitOut đổi lợi nhuận gộp ước tính của module sang kiểu của hợp đồng.
+func profitOut(p reporting.Profit) gen.SalesDashboardProfit {
+	return gen.SalesDashboardProfit{
+		GrossProfit: p.GrossProfit, LinesWithCost: gen.ReportCount(p.LinesWithCost), LinesMissingCost: gen.ReportCount(p.LinesMissingCost),
+	}
 }
 
 // hoursOut đổi số theo giờ (Task 587) sang kiểu của hợp đồng; nil (kỳ nhiều ngày, kết quả cũ) → không có trường.

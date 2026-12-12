@@ -5,7 +5,12 @@
 // chi tiết (ngăn bên phải; điện thoại: trang riêng). Tự tải lại mỗi 60 s khi tab đang hiện (Q21).
 import { createContext, useContext, type ReactNode } from "react";
 import { Link } from "react-router";
-import { getSalesDashboard, type SalesDashboardDayRow, type SalesDashboardReport } from "../../api";
+import {
+  getSalesDashboard,
+  type SalesDashboardDayRow,
+  type SalesDashboardProfit,
+  type SalesDashboardReport,
+} from "../../api";
 import { unwrap } from "../../app/errors";
 import {
   Button,
@@ -215,6 +220,26 @@ function dayColumns(d: SalesDashboardReport): DataColumn<SalesDashboardDayRow>[]
   ];
 }
 
+/** Lợi nhuận gộp ước tính (giá vốn hiện tại của biến thể). Chưa có dòng nào có giá vốn thì nói rõ, không hiện 0 ₫. */
+function ProfitKpi({ profit, previous }: { profit: SalesDashboardProfit; previous: SalesDashboardProfit | undefined }) {
+  const known = profit.linesWithCost > 0;
+  const missing = profit.linesMissingCost > 0 ? ` · ${count(profit.linesMissingCost)} dòng chưa có giá vốn` : "";
+  return (
+    <Kpi
+      label="Lợi nhuận gộp"
+      value={known ? vnd(profit.grossProfit) : "Chưa có giá vốn"}
+      money={known}
+      sub={known ? `ước tính, giá vốn hiện tại${missing}` : `nhập giá vốn ở Sản phẩm${missing}`}
+      delta={
+        known && previous && previous.linesWithCost > 0 ? (
+          <Delta cur={profit.grossProfit} prev={previous.grossProfit} />
+        ) : undefined
+      }
+      cell={null}
+    />
+  );
+}
+
 function Overview({ d, period, at, canTop, canStock, todo }: BodyProps & { todo: ReactNode }) {
   const completed: Cell["basis"] = "completed";
   return (
@@ -238,6 +263,7 @@ function Overview({ d, period, at, canTop, canStock, todo }: BodyProps & { todo:
           delta={<Delta cur={d.active.goodsAmount} prev={d.previous?.active.goodsAmount} />}
           cell={orNone(d.active.orders, ACTIVE)}
         />
+        {d.profit !== undefined && <ProfitKpi profit={d.profit} previous={d.previous?.profit} />}
         <Kpi
           label="Đơn lên"
           value={count(d.placed.orders)}

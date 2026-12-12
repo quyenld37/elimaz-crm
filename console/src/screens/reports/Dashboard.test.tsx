@@ -57,8 +57,8 @@ describe("Dashboard — số liệu kịch bản chín đơn", () => {
     // Hoàn 1 / (thành công 2 + hoàn 1) = 33,3%.
     expect(within(kpi(/^Tỷ lệ hoàn/)).getByText("33,3%")).toBeTruthy();
     expect(within(kpi(/^Tỷ lệ hoàn/)).getByText("1 hoàn / 3 đơn đã xong")).toBeTruthy();
-    // Bốn số chính (mockup man-chinh); bốn ô còn lại ở Báo cáo đơn.
-    expect(document.querySelectorAll(".ui-stats .ui-stat").length).toBe(4);
+    // Bốn số chính (mockup man-chinh) cộng ô Lợi nhuận gộp (chủ shop yêu cầu 12/12/2026); bốn ô còn lại ở Báo cáo đơn.
+    expect(document.querySelectorAll(".ui-stats .ui-stat").length).toBe(5);
     expect(screen.queryByRole("link", { name: /^Đơn hủy/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /^Hàng khách trả/ })).toBeNull();
     expect(screen.getByRole("link", { name: "Báo cáo đơn" }).getAttribute("href")).toBe("/bao-cao/don?ky=today");
@@ -462,6 +462,66 @@ describe("Dashboard — so với kỳ trước", () => {
     renderDashboard(fakeReports());
     await screen.findByRole("link", { name: /^Đơn lên/ });
     expect(screen.queryByText(/so kỳ trước/)).toBeNull();
+  });
+});
+
+describe("Dashboard — Lợi nhuận gộp (yêu cầu 12/12/2026)", () => {
+  const prof = (grossProfit: number, linesWithCost: number, linesMissingCost: number) => ({
+    grossProfit,
+    linesWithCost,
+    linesMissingCost,
+  });
+  const prev = (profit: ReturnType<typeof prof>) => ({
+    period: { from: "2026-11-26", to: "2026-11-26" },
+    placed: amounts(5, 1000000),
+    active: amounts(8, 2000000),
+    cancelled: amounts(0, 0),
+    delivered: amounts(4, 900000),
+    returned: amounts(0, 0),
+    avgGoodsAmount: 250000,
+    profit,
+  });
+  const tile = () => owner(screen.getByText("Lợi nhuận gộp").closest(".ui-stat"));
+
+  it("ca 1, 6: hiện lợi nhuận ước tính, tăng so kỳ trước thì ▲ xanh", async () => {
+    renderDashboard(
+      fakeReports({ dashboard: { ...DASH, profit: prof(370000, 3, 0), previous: prev(prof(200000, 2, 0)) } }),
+    );
+    await screen.findByRole("link", { name: /^Đơn lên/ });
+    const t = tile();
+    expect(within(t).getByText("370.000 ₫")).toBeTruthy();
+    expect(within(t).getByText("ước tính, giá vốn hiện tại")).toBeTruthy();
+    expect(within(t).getByText("▲ 85% so kỳ trước").className).toContain("delta-good");
+    expect(t.tagName).toBe("DIV");
+  });
+
+  it("ca 6: lợi nhuận giảm thì ▼ đỏ", async () => {
+    renderDashboard(
+      fakeReports({ dashboard: { ...DASH, profit: prof(100000, 1, 0), previous: prev(prof(200000, 2, 0)) } }),
+    );
+    await screen.findByRole("link", { name: /^Đơn lên/ });
+    expect(within(tile()).getByText("▼ 50% so kỳ trước").className).toContain("delta-bad");
+  });
+
+  it("ca 2: dòng thiếu giá vốn được ghi rõ để không hiểu nhầm là lãi", async () => {
+    renderDashboard(fakeReports({ dashboard: { ...DASH, profit: prof(490000, 3, 1) } }));
+    await screen.findByRole("link", { name: /^Đơn lên/ });
+    expect(within(tile()).getByText("ước tính, giá vốn hiện tại · 1 dòng chưa có giá vốn")).toBeTruthy();
+  });
+
+  it('ca 4: chưa dòng nào có giá vốn thì nói "Chưa có giá vốn", không hiện 0 ₫, không so kỳ trước', async () => {
+    renderDashboard(fakeReports({ dashboard: { ...DASH, profit: prof(0, 0, 2), previous: prev(prof(200000, 2, 0)) } }));
+    await screen.findByRole("link", { name: /^Đơn lên/ });
+    const t = tile();
+    expect(within(t).getByText("Chưa có giá vốn")).toBeTruthy();
+    expect(within(t).queryByText(/₫/)).toBeNull();
+    expect(within(t).queryByText(/so kỳ trước/)).toBeNull();
+  });
+
+  it("kết quả cũ đã lưu không có profit: không có ô Lợi nhuận", async () => {
+    renderDashboard(fakeReports({ dashboard: { ...DASH, profit: undefined } }));
+    await screen.findByRole("link", { name: /^Đơn lên/ });
+    expect(screen.queryByText("Lợi nhuận gộp")).toBeNull();
   });
 });
 

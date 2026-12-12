@@ -33818,6 +33818,52 @@ func (o OptSalesDashboardPrevious) Or(d SalesDashboardPrevious) SalesDashboardPr
 	return d
 }
 
+// NewOptSalesDashboardProfit returns new OptSalesDashboardProfit with value set to v.
+func NewOptSalesDashboardProfit(v SalesDashboardProfit) OptSalesDashboardProfit {
+	return OptSalesDashboardProfit{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSalesDashboardProfit is optional SalesDashboardProfit.
+type OptSalesDashboardProfit struct {
+	Value SalesDashboardProfit
+	Set   bool
+}
+
+// IsSet returns true if OptSalesDashboardProfit was set.
+func (o OptSalesDashboardProfit) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSalesDashboardProfit) Reset() {
+	var v SalesDashboardProfit
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSalesDashboardProfit) SetTo(v SalesDashboardProfit) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSalesDashboardProfit) Get() (v SalesDashboardProfit, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSalesDashboardProfit) Or(d SalesDashboardProfit) SalesDashboardProfit {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSalesDashboardReturnRate30 returns new OptSalesDashboardReturnRate30 with value set to v.
 func NewOptSalesDashboardReturnRate30(v SalesDashboardReturnRate30) OptSalesDashboardReturnRate30 {
 	return OptSalesDashboardReturnRate30{
@@ -46346,7 +46392,8 @@ type SalesDashboardPrevious struct {
 	// placed, active, cancelled, delivered, returned, avgGoodsAmount của kỳ trước chỉ tính tới
 	// mốc này (cùng giờ phút của hôm qua, loại trừ) để so cùng giờ; period và byHour
 	// vẫn là cả ngày. Không có: các ô là cả kỳ trước (Task 636).
-	SameHourUntil OptDateTime `json:"sameHourUntil"`
+	SameHourUntil OptDateTime             `json:"sameHourUntil"`
+	Profit        OptSalesDashboardProfit `json:"profit"`
 }
 
 // GetPeriod returns the value of Period.
@@ -46394,6 +46441,11 @@ func (s *SalesDashboardPrevious) GetSameHourUntil() OptDateTime {
 	return s.SameHourUntil
 }
 
+// GetProfit returns the value of Profit.
+func (s *SalesDashboardPrevious) GetProfit() OptSalesDashboardProfit {
+	return s.Profit
+}
+
 // SetPeriod sets the value of Period.
 func (s *SalesDashboardPrevious) SetPeriod(val ReportPeriod) {
 	s.Period = val
@@ -46439,6 +46491,55 @@ func (s *SalesDashboardPrevious) SetSameHourUntil(val OptDateTime) {
 	s.SameHourUntil = val
 }
 
+// SetProfit sets the value of Profit.
+func (s *SalesDashboardPrevious) SetProfit(val OptSalesDashboardProfit) {
+	s.Profit = val
+}
+
+// Lợi nhuận gộp ước tính của các đơn chưa hủy trong kỳ (cùng tập đơn với
+// active): tiền hàng sau giảm trừ giá vốn HIỆN TẠI của biến thể (đơn không lưu
+// giá vốn lúc bán nên sửa giá vốn thì đơn cũ đổi theo). Chưa trừ ship, phí sàn,
+// chi phí khác; không tính tiền hoàn. Dòng đơn chưa có giá vốn không vào grossProfit
+// và được đếm ở linesMissingCost. linesWithCost = 0: chưa có lợi nhuận để báo
+// (không phải 0 đồng).
+// Ref: #/components/schemas/SalesDashboardProfit
+type SalesDashboardProfit struct {
+	// Đồng; âm khi giá vốn cao hơn tiền hàng.
+	GrossProfit      int64       `json:"grossProfit"`
+	LinesWithCost    ReportCount `json:"linesWithCost"`
+	LinesMissingCost ReportCount `json:"linesMissingCost"`
+}
+
+// GetGrossProfit returns the value of GrossProfit.
+func (s *SalesDashboardProfit) GetGrossProfit() int64 {
+	return s.GrossProfit
+}
+
+// GetLinesWithCost returns the value of LinesWithCost.
+func (s *SalesDashboardProfit) GetLinesWithCost() ReportCount {
+	return s.LinesWithCost
+}
+
+// GetLinesMissingCost returns the value of LinesMissingCost.
+func (s *SalesDashboardProfit) GetLinesMissingCost() ReportCount {
+	return s.LinesMissingCost
+}
+
+// SetGrossProfit sets the value of GrossProfit.
+func (s *SalesDashboardProfit) SetGrossProfit(val int64) {
+	s.GrossProfit = val
+}
+
+// SetLinesWithCost sets the value of LinesWithCost.
+func (s *SalesDashboardProfit) SetLinesWithCost(val ReportCount) {
+	s.LinesWithCost = val
+}
+
+// SetLinesMissingCost sets the value of LinesMissingCost.
+func (s *SalesDashboardProfit) SetLinesMissingCost(val ReportCount) {
+	s.LinesMissingCost = val
+}
+
 // Ref: #/components/schemas/SalesDashboardReport
 type SalesDashboardReport struct {
 	Status         SalesDashboardReportStatus `json:"status"`
@@ -46462,6 +46563,7 @@ type SalesDashboardReport struct {
 	ByHour       []SalesDashboardHourRow       `json:"byHour"`
 	Previous     OptSalesDashboardPrevious     `json:"previous"`
 	ReturnRate30 OptSalesDashboardReturnRate30 `json:"returnRate30"`
+	Profit       OptSalesDashboardProfit       `json:"profit"`
 }
 
 // GetStatus returns the value of Status.
@@ -46544,6 +46646,11 @@ func (s *SalesDashboardReport) GetReturnRate30() OptSalesDashboardReturnRate30 {
 	return s.ReturnRate30
 }
 
+// GetProfit returns the value of Profit.
+func (s *SalesDashboardReport) GetProfit() OptSalesDashboardProfit {
+	return s.Profit
+}
+
 // SetStatus sets the value of Status.
 func (s *SalesDashboardReport) SetStatus(val SalesDashboardReportStatus) {
 	s.Status = val
@@ -46622,6 +46729,11 @@ func (s *SalesDashboardReport) SetPrevious(val OptSalesDashboardPrevious) {
 // SetReturnRate30 sets the value of ReturnRate30.
 func (s *SalesDashboardReport) SetReturnRate30(val OptSalesDashboardReturnRate30) {
 	s.ReturnRate30 = val
+}
+
+// SetProfit sets the value of Profit.
+func (s *SalesDashboardReport) SetProfit(val OptSalesDashboardProfit) {
+	s.Profit = val
 }
 
 // Phiếu khách trả nhận trong kỳ (theo Page của đơn gốc).

@@ -89,10 +89,22 @@ type DashboardReport struct {
 	Previous *DashboardPrevious `json:"previous,omitempty"`
 	// ReturnRate30: tỷ lệ hoàn 30 ngày kết thúc cuối kỳ (Task 601); nil ở kết quả cũ đã lưu.
 	ReturnRate30 *ReturnRate30 `json:"returnRate30,omitempty"`
+	// Profit: lợi nhuận gộp ước tính của đơn chưa hủy trong kỳ; nil ở kết quả cũ đã lưu.
+	Profit *Profit `json:"profit,omitempty"`
 }
 
 // returnRateDays là độ dài cửa sổ của tỷ lệ hoàn.
 const returnRateDays = 30
+
+// Profit là Lợi nhuận gộp ước tính của các đơn chưa hủy trong kỳ (cùng tập đơn với Active): tiền hàng sau giảm trừ giá vốn
+// HIỆN TẠI của biến thể (đơn không lưu giá vốn lúc bán, nên sửa giá vốn thì đơn cũ đổi theo). Chưa trừ ship, phí sàn,
+// chi phí khác; không tính tiền hoàn. Dòng đơn chưa có giá vốn không vào GrossProfit và được đếm ở LinesMissingCost;
+// LinesWithCost = 0 thì chưa có lợi nhuận để báo (màn hiện "Chưa có giá vốn", không phải 0 đồng).
+type Profit struct {
+	GrossProfit      int64 `json:"grossProfit"`
+	LinesWithCost    int64 `json:"linesWithCost"`
+	LinesMissingCost int64 `json:"linesMissingCost"`
+}
 
 // ReturnRate30 là số đơn giao thành công và đơn hoàn (theo ngày hoàn tất, cùng tập ô Delivered, Returned) của 30 ngày
 // kết thúc cuối kỳ đang xem, và của 30 ngày liền trước nó. Tỷ lệ = Returned / (Delivered + Returned); không đổi theo
@@ -149,6 +161,8 @@ type DashboardPrevious struct {
 	// chỉ tính tới mốc này (cùng giờ phút của hôm qua, loại trừ) để so "hôm nay tới 14h" với "hôm qua tới 14h"; nil:
 	// các ô số là cả kỳ trước. Period và ByHour của kỳ trước vẫn là cả ngày.
 	SameHourUntil *time.Time `json:"sameHourUntil,omitempty"`
+	// Profit: như DashboardReport.Profit của kỳ trước (cùng cửa sổ với các ô số, kể cả SameHourUntil); nil ở kết quả cũ.
+	Profit *Profit `json:"profit,omitempty"`
 }
 
 // PreviousPeriod là kỳ liền trước p cùng số ngày (kết thúc ngay trước ngày đầu của p).
@@ -231,6 +245,9 @@ func dashboard(ctx context.Context, tx pgx.Tx, s DataScope, p *DashboardParams) 
 		Period: prev, Placed: pr.Placed, Active: pr.Active, Cancelled: pr.Cancelled, Delivered: pr.Delivered,
 		Returned: pr.Returned, AvgGoodsAmount: pr.AvgGoodsAmount, SameHourUntil: until,
 	}
+	if err = fillProfit(ctx, tx, s, &r, period, window); err != nil {
+		return DashboardReport{}, err
+	}
 	if r.ReturnRate30, err = returnRate30(ctx, tx, s, period); err != nil {
 		return DashboardReport{}, err
 	}
@@ -250,6 +267,23 @@ func dashboard(ctx context.Context, tx pgx.Tx, s DataScope, p *DashboardParams) 
 		r.ByDay = fillDays(period, days)
 	}
 	return r, nil
+}
+
+// fillProfit điền Profit của kỳ đang xem và của kỳ trước (cửa sổ prevWindow; rỗng thì kỳ trước chưa có phút nào để so).
+func fillProfit(ctx context.Context, tx pgx.Tx, s DataScope, r *DashboardReport, period, prevWindow Period) error {
+	cur, err := dashboardProfit(ctx, tx, s, period)
+	if err != nil {
+		return err
+	}
+	r.Profit = &cur
+	prev := Profit{}
+	if prevWindow.Start.Before(prevWindow.End) {
+		if prev, err = dashboardProfit(ctx, tx, s, prevWindow); err != nil {
+			return err
+		}
+	}
+	r.Previous.Profit = &prev
+	return nil
 }
 
 // cellRow là một dòng của câu ô số: tập (Metric) × kênh.

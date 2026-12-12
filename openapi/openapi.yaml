@@ -23060,6 +23060,25 @@ components:
             Có khi kỳ đang xem là đúng một ngày và hôm nay giờ VN nằm trong kỳ: các ô số placed, active, cancelled,
             delivered, returned, avgGoodsAmount của kỳ trước chỉ tính tới mốc này (cùng giờ phút của hôm qua, loại
             trừ) để so cùng giờ; period và byHour vẫn là cả ngày. Không có: các ô là cả kỳ trước (Task 636)
+        profit:
+          $ref: "#/components/schemas/SalesDashboardProfit"
+    SalesDashboardProfit:
+      type: object
+      required: [grossProfit, linesWithCost, linesMissingCost]
+      description: >-
+        Lợi nhuận gộp ước tính của các đơn chưa hủy trong kỳ (cùng tập đơn với active): tiền hàng sau giảm trừ giá vốn
+        HIỆN TẠI của biến thể (đơn không lưu giá vốn lúc bán nên sửa giá vốn thì đơn cũ đổi theo). Chưa trừ ship, phí
+        sàn, chi phí khác; không tính tiền hoàn. Dòng đơn chưa có giá vốn không vào grossProfit và được đếm ở
+        linesMissingCost. linesWithCost = 0: chưa có lợi nhuận để báo (không phải 0 đồng)
+      properties:
+        grossProfit:
+          type: integer
+          format: int64
+          description: Đồng; âm khi giá vốn cao hơn tiền hàng
+        linesWithCost:
+          $ref: "#/components/schemas/ReportCount"
+        linesMissingCost:
+          $ref: "#/components/schemas/ReportCount"
     SalesDashboardReport:
       type: object
       required: [status, period, generatedAt, placed, active, cancelled, delivered, returned, avgGoodsAmount, customerReturns, pending, byChannel, byDay]
@@ -23122,6 +23141,8 @@ components:
           $ref: "#/components/schemas/SalesDashboardPrevious"
         returnRate30:
           $ref: "#/components/schemas/SalesDashboardReturnRate30"
+        profit:
+          $ref: "#/components/schemas/SalesDashboardProfit"
     SalesDashboardReturnRate30:
       type: object
       required: [period, delivered, returned, previousDelivered, previousReturned]

@@ -160,6 +160,15 @@ func (s *Seed) Variant(seller uuid.UUID, product, sku string) uuid.UUID {
 		VALUES ($1, $2, $3, $4, $5, 'Mặc định', $4, 100000) RETURNING id`, s.tenant, seller, pid, sku, "B"+strconv.Itoa(1000+s.next()))
 }
 
+// SetCost đặt giá vốn (cost_price) của biến thể; biến thể chèn bằng Variant chưa có giá vốn.
+func (s *Seed) SetCost(variant uuid.UUID, cost int64) {
+	s.t.Helper()
+	s.exec("đặt giá vốn", func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE catalog.variants SET cost_price = $2 WHERE id = $1`, variant, cost)
+		return err //nolint:wrapcheck // exec bọc
+	})
+}
+
 // account là tài khoản hãng carrierKey của người bán seller (tạo ở lần gọi đầu; kho lấy hàng là kho mặc định).
 func (s *Seed) account(seller uuid.UUID, carrierKey string) uuid.UUID {
 	key := seller.String() + "/" + carrierKey

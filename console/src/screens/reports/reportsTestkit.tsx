@@ -38,6 +38,7 @@ export const DASH: SalesDashboardReport = {
   delivered: amounts(2, 750000, 60000),
   returned: amounts(1, 250000, 30000),
   avgGoodsAmount: 272857,
+  profit: { grossProfit: 490000, linesWithCost: 3, linesMissingCost: 1 },
   customerReturns: { items: 1, refundAmount: 150000 },
   pending: { confirm: 1, ship: 1, cancelRequested: 1 },
   byChannel: [
@@ -160,6 +161,7 @@ export const EMPTY_DASH: SalesDashboardReport = {
   delivered: amounts(0, 0),
   returned: amounts(0, 0),
   avgGoodsAmount: null,
+  profit: { grossProfit: 0, linesWithCost: 0, linesMissingCost: 0 },
   customerReturns: { items: 0, refundAmount: 0 },
   pending: { confirm: 0, ship: 0, cancelRequested: 0 },
   byChannel: [],

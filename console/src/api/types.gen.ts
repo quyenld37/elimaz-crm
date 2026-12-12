@@ -7081,6 +7081,19 @@ export type SalesDashboardPrevious = {
      * Có khi kỳ đang xem là đúng một ngày và hôm nay giờ VN nằm trong kỳ: các ô số placed, active, cancelled, delivered, returned, avgGoodsAmount của kỳ trước chỉ tính tới mốc này (cùng giờ phút của hôm qua, loại trừ) để so cùng giờ; period và byHour vẫn là cả ngày. Không có: các ô là cả kỳ trước (Task 636)
      */
     sameHourUntil?: string;
+    profit?: SalesDashboardProfit;
+};
+
+/**
+ * Lợi nhuận gộp ước tính của các đơn chưa hủy trong kỳ (cùng tập đơn với active): tiền hàng sau giảm trừ giá vốn HIỆN TẠI của biến thể (đơn không lưu giá vốn lúc bán nên sửa giá vốn thì đơn cũ đổi theo). Chưa trừ ship, phí sàn, chi phí khác; không tính tiền hoàn. Dòng đơn chưa có giá vốn không vào grossProfit và được đếm ở linesMissingCost. linesWithCost = 0: chưa có lợi nhuận để báo (không phải 0 đồng)
+ */
+export type SalesDashboardProfit = {
+    /**
+     * Đồng; âm khi giá vốn cao hơn tiền hàng
+     */
+    grossProfit: number;
+    linesWithCost: ReportCount;
+    linesMissingCost: ReportCount;
 };
 
 export type SalesDashboardReport = {
@@ -7119,6 +7132,7 @@ export type SalesDashboardReport = {
     byHour?: Array<SalesDashboardHourRow>;
     previous?: SalesDashboardPrevious;
     returnRate30?: SalesDashboardReturnRate30;
+    profit?: SalesDashboardProfit;
 };
 
 /**

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -153,8 +154,9 @@ func TestReportsDashboard_Ready(t *testing.T) {
 // checkDashboardAll kiểm thân tổng quan ngày 17/11 của người phạm vi all trên kịch bản chín đơn.
 func checkDashboardAll(t *testing.T, all map[string]any, num func(any) string, amounts func(any) string) {
 	t.Helper()
-	// 13 khóa của Task 229 + previous (kỳ liền trước, Task 576) + byHour (kỳ một ngày, Task 587) + returnRate30 (Task 601).
-	if len(all) != 16 || all["status"] != "ready" || all["previous"] == nil {
+	// 13 khóa của Task 229 + previous (kỳ liền trước, Task 576) + byHour (kỳ một ngày, Task 587) + returnRate30 (Task 601)
+	// + profit (Lợi nhuận gộp, 12/12/2026).
+	if len(all) != 17 || all["status"] != "ready" || all["previous"] == nil || all["profit"] == nil {
 		t.Fatalf("thân: %v", all)
 	}
 	if h, _ := all["byHour"].([]any); len(h) != 24 {
@@ -222,5 +224,49 @@ func checkReturnRate30(t *testing.T, all map[string]any, num func(any) string) {
 		num(rr["delivered"]) != "2" || num(rr["returned"]) != "1" ||
 		num(rr["previousDelivered"]) != "0" || num(rr["previousReturned"]) != "0" {
 		t.Errorf("returnRate30 = %v", all["returnRate30"])
+	}
+}
+
+// Lợi nhuận gộp (yêu cầu 12/12/2026): API trả profit của kỳ và của kỳ trước (bắt lỗi quên đổi trường ở tầng API, khi mà
+// test của module đã đúng).
+func TestReportsDashboard_Profit(t *testing.T) {
+	t.Parallel()
+	staff, keys := testkit.OpenStaff(t), cfaccesstest.AccessKeyServer(t)
+	tenant := staff.Tenant(t, "A")
+	seed := reportseed.New(t, staff.Owner, tenant)
+	shirt := seed.Variant(seed.Own(), "Áo thun", "AO-PF")
+	noCost := seed.Variant(seed.Own(), "Phụ kiện", "PK-PF")
+	seed.SetCost(shirt, 180_000)
+	day := time.Date(2026, 11, 17, 3, 0, 0, 0, time.UTC)
+	seed.Order(reportseed.OrderSpec{
+		Channel: "manual", Items: []reportseed.Item{{Variant: shirt, Qty: 2, Price: 300_000}, {Variant: noCost, Qty: 1, Price: 100_000}},
+		History: []reportseed.Step{{To: "new", At: day}, {To: "confirmed", At: day.Add(time.Minute)}},
+	})
+	seed.Order(reportseed.OrderSpec{
+		Channel: "manual", Items: []reportseed.Item{{Variant: shirt, Qty: 1, Price: 300_000}},
+		History: []reportseed.Step{{To: "new", At: day.AddDate(0, 0, -1)}, {To: "confirmed", At: day.AddDate(0, 0, -1).Add(time.Minute)}},
+	})
+	staff.Grant(t, tenant, staff.User(t, tenant, "banhang@elimaz.test", "active"), []string{"report.sales.read"}, "all", "")
+	srv := testServer(t, staff, keys, 0)
+	rec := serveAs(srv, keys, http.MethodGet, "/api/v1/reports/sales/dashboard?from=2026-11-17&to=2026-11-17", "banhang@elimaz.test", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("mã %d (%s)", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Profit   map[string]int64 `json:"profit"`
+		Previous struct {
+			Profit map[string]int64 `json:"profit"`
+		} `json:"previous"`
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int64{"grossProfit": 240_000, "linesWithCost": 1, "linesMissingCost": 1}
+	if fmt.Sprint(body.Profit) != fmt.Sprint(want) {
+		t.Errorf("profit = %v, mong %v", body.Profit, want)
+	}
+	prev := map[string]int64{"grossProfit": 120_000, "linesWithCost": 1, "linesMissingCost": 0}
+	if fmt.Sprint(body.Previous.Profit) != fmt.Sprint(prev) {
+		t.Errorf("previous.profit = %v, mong %v", body.Previous.Profit, prev)
 	}
 }
