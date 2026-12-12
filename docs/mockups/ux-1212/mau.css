@@ -1,0 +1,117 @@
+/* Mockup ux-1212 (12/12/2026): ba component dùng chung cho luồng "làm trọn tại chỗ".
+   Nạp SAU ../ux-0312/he-thong.css và diu.css. Chỉ dùng token có trong DESIGN.md. */
+
+/* Khung có khung làm việc bên phải: menu 240 | danh sách | khung 520 */
+.app.has-wp { grid-template-columns: 240px minmax(0, 1fr) 520px; }
+
+/* ---------- 1. Thanh chọn nhiều (BulkBar, sửa lại) ---------- */
+.bulk { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap;
+  min-height: 56px; padding: var(--space-sm) var(--space-md); background: var(--surface); border: 1px solid var(--rule);
+  border-radius: var(--r-box); }
+.bulk-n { font-weight: 600; margin-right: var(--space-sm); white-space: nowrap; }
+.bulk .btn { height: 40px; }
+.bulk .btn .of { font-weight: 400; color: var(--muted); }
+.bulk .end { margin-left: auto; }
+
+/* ---------- 2. Báo kết quả làm nhiều mục ---------- */
+.result { display: grid; gap: var(--space-sm); padding: var(--space-ms) var(--space-md); border: 1px solid #ecd9b0;
+  background: var(--warn-soft); border-radius: var(--r-box); font-size: 14px; }
+.result.ok { border-color: #cfe0d6; background: var(--success-soft); }
+.result-h { display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; }
+.result-h .ico { color: var(--warn); }
+.result.ok .result-h .ico { color: var(--success); }
+.result-h .btn { height: 32px; margin-left: auto; }
+.result ul { list-style: none; padding: 0; display: grid; gap: var(--space-xs); }
+.result li { display: flex; gap: var(--space-sm); align-items: baseline; flex-wrap: wrap; }
+.result li a { font-weight: 600; }
+
+/* ---------- 3. Khung làm việc bên phải (WorkPanel) ---------- */
+.wp { position: sticky; top: 0; height: 100vh; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto;
+  border-left: 1px solid var(--rule); background: var(--paper); min-width: 0; }
+.wp-top { display: flex; align-items: center; gap: var(--space-sm); height: 56px; padding: 0 var(--space-md);
+  border-bottom: 1px solid var(--rule); }
+.wp-top .pos { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.wp-top .end { margin-left: auto; display: flex; gap: var(--space-xs); }
+.wp-head { display: grid; gap: var(--space-ms); padding: var(--space-md) var(--space-lg); border-bottom: 1px solid var(--rule); }
+.wp-head h2 { font-size: 20px; font-weight: 700; }
+.wp-body { overflow-y: auto; padding: var(--space-lg); display: grid; gap: var(--space-lg); align-content: start; }
+.wp-sec { display: grid; gap: var(--space-ms); }
+.wp-sec h3 { font: 600 14px/1.4 var(--font-body); color: var(--title); display: flex; align-items: center; justify-content: space-between; }
+.wp-sec h3 .btn { height: 32px; }
+.wp-sec.now { padding: var(--space-md); border: 1px solid var(--ink); border-radius: var(--r-box); }
+.wp-foot { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-ms) var(--space-lg);
+  border-top: 1px solid var(--rule); background: var(--paper); flex-wrap: wrap; }
+.wp-foot .btn-primary { flex: 1; }
+.wp-foot .next { width: 100%; display: flex; align-items: center; gap: var(--space-sm); font-size: 13px; color: var(--label); }
+.box { width: 18px; height: 18px; border: 1.5px solid var(--edge); border-radius: 2px; display: inline-grid; place-items: center; flex: none; }
+.box.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.box.on::after { content: ""; width: 9px; height: 5px; border: 2px solid currentColor; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
+
+/* Dòng món trong khung */
+.lines { display: grid; gap: var(--space-ms); }
+.line { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: var(--space-ms); align-items: center; }
+.line .ph-img { width: 44px; height: 56px; border-radius: var(--r); }
+.line .nm { display: grid; min-width: 0; }
+.lines-more { color: var(--label); font-size: 13px; }
+.sum { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--space-xs); font-size: 14px; }
+.sum dt { color: var(--label); }
+.sum dd { margin: 0; text-align: right; }
+.sum .total { font-weight: 600; padding-top: var(--space-xs); border-top: 1px solid var(--rule); }
+
+/* So phí (bước Gửi hãng) */
+.quotes { display: grid; border: 1px solid var(--rule); border-radius: var(--r-box); }
+.quote { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: var(--space-ms); align-items: center;
+  padding: var(--space-ms) var(--space-md); border-top: 1px solid var(--rule); }
+.quote:first-child { border-top: 0; }
+.quote.on { background: var(--surface); }
+.radio { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--edge); display: inline-grid; place-items: center; }
+.quote.on .radio { border-color: var(--ink); }
+.quote.on .radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-ms); }
+.fld { display: grid; gap: var(--space-xs); }
+.fld span.in { height: 40px; border: 1px solid var(--edge); border-radius: var(--r); display: flex; align-items: center; padding: 0 var(--space-ms); }
+
+/* Dòng đang mở trong danh sách */
+tr.open td { background: var(--surface); }
+.ck-box.on { background: var(--ink); border-color: var(--ink); }
+
+/* Điện thoại: khung làm việc phủ toàn màn, danh sách ẩn sau nó */
+@media (max-width: 999px) {
+  .app.has-wp { grid-template-columns: minmax(0, 1fr); }
+  .app.has-wp > .stack { display: none; }
+  .wp { position: fixed; inset: 0; height: auto; border-left: 0; z-index: 5; }
+  .wp-body { padding: var(--space-md); }
+  .wp-head { padding: var(--space-md); }
+  .wp-foot { padding: var(--space-ms) var(--space-md); }
+  .wp-foot .btn { height: 44px; }
+  .bulk { position: fixed; left: 8px; right: 8px; bottom: 64px; top: auto; z-index: 4; box-shadow: 0 4px 16px rgba(0,0,0,.12); background: var(--paper); }
+  .bulk .hide-phone { display: none; }
+}
+
+/* Sửa sau lượt tự soát 1 */
+.bulk-acts { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
+.ck-box.on { position: relative; }
+.ck-box.on::after { content: ""; position: absolute; left: 4px; top: 1px; width: 5px; height: 9px; border: solid var(--paper); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+td .two .small { white-space: nowrap; }
+@media (max-width: 999px) {
+  .bulk { display: grid; grid-template-columns: 1fr auto; row-gap: var(--space-xs); }
+  .bulk .end { grid-column: 2; grid-row: 1; }
+  .bulk-acts { grid-column: 1 / -1; flex-wrap: nowrap; }
+  .bulk-acts .btn:not(.btn-sq) { flex: 1; }
+  .wp-head .steps span:not(.now) { font-size: 0; gap: 0; }
+  .wp-head .steps hr { width: 16px; }
+  .wp-top .btn.phone-only { padding: 0 var(--space-xs); gap: 2px; margin-right: auto; }
+  .wp-top .pos { display: none; }
+}
+
+/* Kiểm trước khi gửi: mỗi dòng sửa ngay tại chỗ */
+.chk { display: grid; grid-template-columns: 108px minmax(0, 1fr) auto; gap: 0; margin: 0; }
+.chk dd { padding-left: var(--space-ms) !important; }
+.chk dt, .chk dd { margin: 0; padding: var(--space-sm) 0; border-top: 1px solid var(--rule); }
+.chk dt:first-child, .chk dt:first-child + dd, .chk dt:first-child + dd + dd { border-top: 0; }
+.chk dt { color: var(--label); }
+.chk .act .btn { height: 28px; }
+/* Hộp hỏi lại */
+.dlg-bg { position: fixed; inset: 0; background: rgba(26, 22, 20, .4); display: grid; place-items: center; z-index: 10; padding: var(--space-md); }
+.dlg { width: min(440px, 100%); background: var(--paper); border-radius: 14px; padding: var(--space-lg); display: grid; gap: var(--space-md); }
+.btns.end { justify-content: flex-end; }

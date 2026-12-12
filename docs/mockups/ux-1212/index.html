@@ -1,0 +1,69 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xử lý đơn tại chỗ · Hiện tại / Đề xuất · ux-1212</title>
+<link rel="stylesheet" href="../ux-0312/he-thong.css"><link rel="stylesheet" href="../ux-0312/diu.css">
+<style>
+body{max-width:1240px;margin:0 auto;padding:40px 24px 80px}
+section{display:grid;gap:16px;margin-top:40px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+.pair.ph{grid-template-columns:repeat(3,1fr)}
+figure{margin:0;display:grid;gap:8px}figcaption{font:600 13px/1.4 var(--font-body);color:var(--label)}
+img{width:100%;border:1px solid var(--rule);border-radius:8px}
+table{border:1px solid var(--rule)}td,th{height:auto;padding:10px 12px;vertical-align:top}
+ol{padding-left:20px;display:grid;gap:6px}
+</style></head><body>
+<h1>Xử lý đơn tại chỗ — Hiện tại / Đề xuất</h1>
+<p class="muted" style="margin-top:8px"><b>Chủ shop chốt 12/12/2026: bố cục này + Kiểu 1 + màu nhấn Chàm #4f46e5.</b> Yêu cầu: docs/yeu-cau/2026-12-12-xu-ly-don-tai-cho.md. Mở các trang mẫu để xem cỡ thật: <a href="a-xac-nhan.html">A Xác nhận</a> · <a href="a-chon-nhieu.html">A' Chọn nhiều</a> · <a href="b-gui-hang.html">B Gửi SPX</a> · <a href="b2-hoi-lai.html">B2 Hỏi lại khi gửi nhiều</a> · <a href="e-gui-lai.html">E Hủy rồi gửi lại</a> · <a href="c-dong-goi.html">C In nhãn, đóng gói</a> · <a href="d-kho-dong-goi.html">D Kho › Đóng gói</a></p>
+
+<section><h2>Hiện tại</h2>
+<ol><li>Một đơn đi qua 4 chỗ: Danh sách (chỉ xác nhận) → Trang chi tiết (gửi hãng) → Kho › Đóng gói (in nhãn, phiếu nhặt, đã đóng gói) → Giao hàng.</li>
+<li>Thanh chọn nhiều hiện mọi nút dù đơn không làm được; nút mờ kèm chữ xám bên dưới làm thanh lệch.</li>
+<li>Bấm "Xác nhận" cho đơn đã xác nhận mới báo lỗi, khung vàng to, bảo "tải lại".</li></ol>
+<div class="pair"><figure><img src="hien-tai/thanh-chon.png"><figcaption>Thanh chọn nhiều hiện tại</figcaption></figure>
+<figure><img src="hien-tai/bao-loi.png"><figcaption>Báo lỗi hiện tại</figcaption></figure></div></section>
+
+<section><h2>Đề xuất — laptop 1512</h2>
+<div class="pair"><figure><img src="anh/a-xac-nhan-1512.png"><figcaption>A. Tab bất kỳ: chọn 4 đơn lẫn trạng thái → "Xác nhận 2/4" chỉ làm 2 đơn được; khung phải làm trọn đơn đang mở</figcaption></figure>
+<figure><img src="anh/b-gui-hang-1512.png"><figcaption>B. "Kiểm trước khi gửi SPX": người nhận, địa chỉ, thu hộ, cân nặng — sai chỗ nào bấm Sửa ngay dòng đó, rồi một nút gửi</figcaption></figure>
+<figure><img src="anh/b2-hoi-lai-1512.png"><figcaption>B2. Gửi nhiều đơn: hỏi lại một lần, ghi rõ đơn nào, tổng phí, đơn nào bỏ qua</figcaption></figure>
+<figure><img src="anh/e-gui-lai-1512.png"><figcaption>E. Gửi nhầm → "Hủy vận đơn" ngay trong khung → quay về bước gửi, mọi thông tin giữ nguyên, sửa rồi "Gửi lại SPX" một nút</figcaption></figure>
+<figure><img src="anh/c-dong-goi-1512.png"><figcaption>C. Báo kết quả gọn một khung, mã đơn bấm được; bước In nhãn / Đã đóng gói, có "Hủy vận đơn" khi gửi nhầm</figcaption></figure>
+<figure><img src="anh/d-kho-dong-goi-1512.png"><figcaption>D. Kho › Đóng gói dùng lại đúng thanh chọn nhiều + khung làm việc</figcaption></figure></div></section>
+
+<section><h2>Đề xuất — điện thoại 390</h2>
+<div class="pair ph"><figure><img src="anh/a-chon-nhieu-390.png"><figcaption>Chọn nhiều: thanh nổi đáy</figcaption></figure>
+<figure><img src="anh/e-gui-lai-390.png"><figcaption>Hủy rồi gửi lại trên điện thoại</figcaption></figure>
+<figure><img src="anh/c-dong-goi-390.png"><figcaption>Đơn 6 món, tên khách dài</figcaption></figure></div></section>
+
+<section><h2>Kiểu nhìn — chọn một (CRM không cần giống web)</h2>
+<p class="muted">Cùng bố cục, chỉ đổi màu, chữ, bo góc. Chọn xong mình ghi vào DESIGN.md của CRM và áp cho mọi màn qua bộ component.</p>
+<div class="pair ph"><figure><img src="anh/b-gui-hang-1512.png"><figcaption>Kiểu 0 — hiện tại: nâu be theo web, góc vuông</figcaption></figure>
+<figure><img src="anh/b-gui-hang-k1-1512.png"><figcaption>Kiểu 1 — Sáng gọn: xám trung tính, một màu nhấn xanh, bo góc mềm</figcaption></figure>
+<figure><img src="anh/b-gui-hang-k2-1512.png"><figcaption>Kiểu 2 — Menu tối: như Kiểu 1, menu trái nền tối</figcaption></figure></div>
+<div class="pair ph"><figure><img src="anh/a-xac-nhan-k1-1512.png"><figcaption>Kiểu 1 · Xác nhận</figcaption></figure>
+<figure><img src="anh/a-xac-nhan-k2-1512.png"><figcaption>Kiểu 2 · Xác nhận</figcaption></figure>
+<figure><img src="anh/c-dong-goi-k1-390.png"><figcaption>Kiểu 1 · điện thoại</figcaption></figure></div></section>
+<section><h2>Màu nhấn cho Kiểu 1 — chọn một</h2>
+<p class="muted">Màu nhấn dùng cho nút chính, tab, bước đang làm, dòng đang chọn. Không được trùng màu trạng thái: đỏ = gấp, vàng = chú ý, xanh lá = xong.</p>
+<div class="pair"><figure><img src="anh/b-gui-hang-cham-1512.png"><figcaption>Chàm #4f46e5 — hiện đại, tách hẳn khỏi màu trạng thái</figcaption></figure>
+<figure><img src="anh/b-gui-hang-tim-1512.png"><figcaption>Tím #7c3aed — trẻ, nổi bật, hợp thời trang</figcaption></figure>
+<figure><img src="anh/b-gui-hang-ngoc-1512.png"><figcaption>Xanh ngọc #0f766e — dịu mắt; hơi gần chip xanh lá "Đã đóng gói"</figcaption></figure>
+<figure><img src="anh/a-xac-nhan-man-1512.png"><figcaption>Hồng mận #9d174d — sang, hợp thời trang; dễ lẫn với chip đỏ "Chờ duyệt giảm giá"</figcaption></figure></div></section>
+<section><h2>Ba component dùng chung</h2>
+<table><tr><th>Component</th><th>Việc làm</th><th>Màn dùng</th></tr>
+<tr><td>Thanh chọn nhiều (sửa <code>BulkBar</code>)</td><td>Chỉ hiện nút làm được; ghi "2/4" khi chỉ làm được một phần; nút ít dùng vào ⋯; không chữ xám dưới nút; điện thoại nổi đáy</td><td>Đơn hàng, Kho › Đóng gói (đang tự viết thanh riêng), sau: Chờ duyệt gửi, Yêu cầu đơn web, đơn hoàn</td></tr>
+<tr><td>Báo kết quả làm nhiều mục (mới)</td><td>Một dòng tóm tắt + danh sách đơn chưa được kèm lý do và cách gỡ; mã đơn bấm mở khung</td><td>Mọi màn có thanh chọn nhiều</td></tr>
+<tr><td>Khung làm việc bên phải (mới, từ <code>Drawer</code>)</td><td>Đầu: vị trí "2/5", ‹ ›, mã, trạng thái, các bước. Giữa: việc của bước hiện tại đóng khung đậm. Đáy: một nút chính + "Xong thì mở đơn kế tiếp"</td><td>Đơn hàng, Kho › Đóng gói, sau: Chờ duyệt gửi, đơn hoàn, Yêu cầu đơn web</td></tr></table></section>
+
+<section><h2>Đổi hành vi — cần OK từng mục</h2>
+<table><tr><th>#</th><th>Đổi gì</th><th>Ghi chú</th></tr>
+<tr><td>1</td><td>Thanh chọn nhiều chỉ hiện nút làm được với đơn đang chọn; "Xác nhận 2/4" chỉ gửi 2 đơn hợp lệ</td><td>Sửa đúng lỗi ảnh 2</td></tr>
+<tr><td>2</td><td>Bấm đơn mở khung làm việc ghim bên phải (không phủ lên danh sách); danh sách bớt cột Món, Phụ trách, Lúc khi khung mở</td><td>Hiện là khung xem nhanh chỉ có nút Xác nhận</td></tr>
+<tr><td>3</td><td>Gửi hãng, sửa địa chỉ, sửa món, hủy, in nhãn, đã đóng gói làm ngay trong khung</td><td>Dùng lại khối có sẵn của trang chi tiết; trang chi tiết vẫn giữ (vào qua ⋯ "Mở trang đầy đủ")</td></tr>
+<tr><td>4</td><td>Xong một bước tự mở đơn kế tiếp trong tab (tắt được bằng ô tích)</td><td></td></tr>
+<tr><td>5</td><td>Nút "Gửi SPX" cho nhiều đơn, có hộp hỏi lại (đơn nào, tổng phí)</td><td>Mới hoàn toàn; máy chủ kiểm từng đơn</td></tr>
+<tr><td>5b</td><td>Bước gửi đổi thành "Kiểm trước khi gửi SPX" (không còn bảng so phí vì chỉ có SPX); sửa từng dòng tại chỗ</td><td>Chặn sai trước khi gửi</td></tr>
+<tr><td>5c</td><td>"Hủy vận đơn" nằm ngay bước đóng gói; hủy xong quay về bước gửi, giữ nguyên thông tin, nút "Gửi lại SPX"</td><td>Hủy được khi SPX chưa lấy hàng (đã thử môi trường thử SPX 30/11); phí hủy chưa rõ</td></tr>
+<tr><td>5d</td><td>Hỏi lại: chỉ khi gửi SPX nhiều đơn, đã đóng gói nhiều đơn, hủy vận đơn, hủy đơn. Còn lại bấm là chạy</td><td></td></tr>
+<tr><td>6</td><td>Kho › Đóng gói đổi sang cùng thanh chọn nhiều và khung làm việc</td><td>"In phiếu nhặt" vào ⋯</td></tr>
+<tr><td>7</td><td>Báo kết quả: một khung, không "tải lại", danh sách tự cập nhật</td><td></td></tr></table></section>
+</body></html>

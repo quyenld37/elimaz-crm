@@ -1,0 +1,14 @@
+/* Kiểu 2 "Menu tối": như Kiểu 1, menu trái nền tối để vùng làm việc nổi lên. */
+@import url("kieu-1.css");
+.side { background: #161b26; color: #cdd2db; }
+.logo { color: #fff; } .logo small { color: #98a2b3; }
+.nav-h { color: #7d8698; }
+.nav a { color: #cdd2db; }
+.nav a.on { background: #2a3142; color: #fff; box-shadow: none; }
+.nav a .cnt { color: #cdd2db; }
+.top { background: var(--paper); border-bottom: 1px solid var(--rule); }
+body { background: var(--paper); }
+.main { border-radius: 0; box-shadow: none; }
+/* Soát impeccable: chữ xám trên nền tối đủ tương phản. */
+.nav-h, .logo small { color: #a3acbb; }
+.nav a .cnt { color: #e4e7ec; }

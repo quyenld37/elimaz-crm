@@ -1,0 +1,42 @@
+/* Kiểu 1 "Sáng gọn": xám trung tính lạnh, một màu nhấn xanh (đã có trong console: --accent #3b5bdb), bo góc mềm. */
+:root { --paper:#fff; --surface:#f5f6f8; --surface-strong:#eceef2; --rule:#e5e7eb; --edge:#8f96a3;
+  --ink:#1f2937; --title:#111827; --label:#4b5563; --muted:#6b7280; --accent:#3b5bdb; --accent-soft:#eef2ff;
+  --r:8px; --r-box:12px; --font-display: var(--font-body); }
+body { background: var(--surface); }
+h1 { font-weight: 700; letter-spacing: -.01em; }
+.side { background: var(--surface); border-right: 0; }
+.nav a { border-radius: 8px; margin: 0 12px; padding: 0 12px; height: 38px; }
+.nav a.on { background: var(--paper); color: var(--accent); box-shadow: 0 1px 2px rgba(16,24,40,.06); font-weight: 600; }
+.nav a.sub { padding-left: 44px; }
+.top { background: var(--surface); border-bottom: 0; }
+.main { background: var(--paper); border-radius: 16px 0 0 0; box-shadow: 0 0 0 1px var(--rule); }
+.btn { border-color: #d0d5dd; border-radius: var(--r); font-weight: 500; box-shadow: 0 1px 2px rgba(16,24,40,.05); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn-text { box-shadow: none; color: var(--accent); }
+.field, .search, .fld span.in { border-color: #d0d5dd; border-radius: var(--r); }
+.tabs a.on { color: var(--accent); border-bottom-color: var(--accent); }
+.tabs .cnt { background: var(--surface-strong); border-radius: 999px; padding: 0 7px; }
+.tbl { border-radius: var(--r-box); }
+th { background: var(--surface); }
+.chip { background: var(--surface-strong); color: var(--ink); }
+.chip.new { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+.ck-box { border-color: #b7bcc6; border-radius: 4px; }
+.ck-box.on { background: var(--accent); border-color: var(--accent); }
+.box.on { background: var(--accent); border-color: var(--accent); }
+tr.open td { background: var(--accent-soft); }
+.bulk { background: var(--paper); border-color: var(--accent); box-shadow: 0 4px 12px rgba(59,91,219,.10); }
+.wp { background: var(--paper); border-left: 1px solid var(--rule); }
+.wp-sec.now { border: 1.5px solid var(--accent); background: #fafbff; border-radius: var(--r-box); }
+.steps .done i { background: var(--accent); border-color: var(--accent); }
+.steps .now { color: var(--accent); } .steps .now i { border-color: var(--accent); color: var(--accent); }
+a { color: var(--accent); } .o-code a, td a.num { color: var(--ink); text-decoration: none; }
+.dlg { border-radius: 16px; }
+.nav a { color: var(--ink); }
+.btn-text { border-color: transparent; background: none; }
+.tabs { gap: 14px; } .tabs .cnt { padding: 0 6px; }
+.crumb a { color: var(--label); }
+/* Soát impeccable: bỏ khung thẻ bao vùng nội dung (thẻ lồng thẻ); vùng làm việc nền trắng, menu và thanh trên nền xám. */
+body { background: var(--paper); }
+.main { border-radius: 0; box-shadow: none; }
+.top { background: var(--paper); border-bottom: 1px solid var(--rule); }
+.side { border-right: 1px solid var(--rule); }
