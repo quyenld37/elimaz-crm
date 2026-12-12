@@ -1,25 +1,20 @@
 // Màn Đóng gói /warehouse/pack (kế hoạch M3 Task 136; mockup docs/mockups/m3/kho.html trạng thái A, B, E; HV23, HV24,
-// chủ shop OK 21/11). Vận đơn "Chờ thu gom" của một kho; chọn nhiều dòng → thanh đen: In nhãn (hộp kết quả theo lô),
-// In phiếu nhặt (trang in, tab mới), Đang đóng gói, Đã đóng gói (chỉ đi tới; máy chủ trả kết quả từng đơn). Danh sách
-// tải theo con trỏ, tự tải lại khi có báo hiệu order.changed.
+// chủ shop OK 21/11; Task 690 theo docs/mockups/ux-1212 d-kho-dong-goi, ca 16). Vận đơn "Chờ thu gom" của một kho.
+// Chọn nhiều dòng → thanh chọn nhiều chung (ui/BulkBar, như màn Đơn): In nhãn k/n (hộp kết quả theo lô), Đã đóng gói
+// k/n (nhiều đơn thì hỏi lại; chỉ đi tới, máy chủ trả kết quả từng đơn, báo ở ui/BulkResult), ⋯ In phiếu nhặt, Đang
+// đóng gói. Bấm mã đơn mở khung làm việc của màn Đơn (OrderQuickView: in nhãn, đã đóng gói, hủy vận đơn, món cần
+// nhặt), đi lần lượt các dòng của tab. Danh sách tải theo con trỏ, tự tải lại khi có báo hiệu order.changed.
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
-import {
-  createLabelBatch,
-  listOrders,
-  listWarehouses,
-  setPackingStatus,
-  type LabelBatchCreated,
-  type OrderListItem,
-  type PackingResultList,
-} from "../../api";
+import { createLabelBatch, listOrders, listWarehouses, type LabelBatchCreated, type OrderListItem } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
+import { OrderQuickView } from "../don/OrderQuickView";
 import { ORDER_TOPIC, usePerms } from "../don/orderData";
 import { warehouseSearchHint } from "../inventory/WarehouseSelect";
 import { formatMoney } from "../products/productRules";
+import { BulkReportView, pickingAction, shipIdsOf, usePackMany, type BulkReport } from "./bulkPack";
 import { LabelBatchDialog } from "./LabelBatchDialog";
 import {
   MAX_SELECT,
@@ -29,15 +24,15 @@ import {
   PACK_TONE,
   carrierName,
   labelCell,
+  noCarrierLabel,
   packFilterQuery,
-  packingMessage,
-  selectionText,
   type PackFilter,
   type PackTo,
 } from "./warehouseRules";
 import "../don/don.css";
 import "./warehouse.css";
 import {
+  BulkBar,
   Button,
   DataTable,
   EmptyState,
@@ -49,34 +44,28 @@ import {
   Stack,
   StatusChip,
   Tabs,
+  WorkSplit,
+  useWorkQueue,
+  type BulkAction,
+  type DataColumn,
 } from "../../ui";
 
 const PAGE = 50;
+/** Cột ẩn khi khung làm việc mở (như màn Đơn), để danh sách không chật. */
+const HIDE_WHEN_OPEN: ReadonlySet<string> = new Set(["items", "label"]);
 
-type Act = { kind: "label"; shipmentIds: string[] } | { kind: "pack"; orderIds: string[]; to: PackTo };
-type ActResult = { kind: "label"; data: LabelBatchCreated } | { kind: "pack"; data: PackingResultList };
+/** Còn đóng gói được (máy chủ chỉ cho đi tới). */
+const packable = (o: OrderListItem) => o.packingStatus !== "packed";
+/** In nhãn được: như màn Đơn, chưa đóng gói, có vận đơn của hãng (tự giao không có nhãn hãng). */
+const printable = (o: OrderListItem) => packable(o) && o.shipment?.id !== undefined && !noCarrierLabel(o);
 
-async function sendAct(key: string, a: Act): Promise<ActResult> {
-  const headers = { "Idempotency-Key": key };
-  if (a.kind === "label") {
-    const data = await unwrap(createLabelBatch({ body: { shipmentIds: a.shipmentIds }, headers }));
-    return { kind: "label", data };
-  }
-  const data = await unwrap(setPackingStatus({ body: { orderIds: a.orderIds, to: a.to }, headers }));
-  return { kind: "pack", data };
-}
+/** In nhãn theo lô các vận đơn đã chọn. */
+const sendLabels = (key: string, shipmentIds: string[]) =>
+  unwrap(createLabelBatch({ body: { shipmentIds }, headers: { "Idempotency-Key": key } }));
 
 /** Dòng phụ dưới mã đơn: hãng · mã vận đơn. */
 const trackText = (o: OrderListItem) =>
   `${carrierName(o.shipment?.carrierKey ?? "")} · ${o.shipment?.trackingCode ?? o.shipment?.code ?? ""}`;
-
-/** Đường trang in phiếu nhặt của các vận đơn đã chọn (mở ở tab mới). */
-export function pickingListPath(shipmentIds: readonly string[], warehouseId: string): string {
-  const q = new URLSearchParams();
-  for (const id of shipmentIds) q.append("shipmentIds", id);
-  if (warehouseId !== "") q.set("warehouseId", warehouseId);
-  return `/warehouse/picking-list?${q.toString()}`;
-}
 
 export function ShipmentsToPackPage() {
   const qc = useQueryClient();
@@ -91,9 +80,10 @@ export function ShipmentsToPackPage() {
   const [filter, setFilter] = useState<PackFilter>("all");
   const [selected, setSelected] = useState<ReadonlyMap<string, OrderListItem>>(new Map());
   const [capped, setCapped] = useState(false);
-  const [toast, setToast] = useState<{ text: string; first?: string } | null>(null);
+  const [report, setReport] = useState<BulkReport | null>(null);
   const [labels, setLabels] = useState<{ created: LabelBatchCreated; rows: OrderListItem[] } | null>(null);
-  const write = useWriteAction(sendAct);
+  const write = useWriteAction(sendLabels);
+  const packMany = usePackMany();
 
   const params = { shipmentStatus: ["awaiting_pickup" as const], warehouseId, limit: PAGE, ...packFilterQuery(filter) };
   const list = useInfiniteQuery({
@@ -105,13 +95,19 @@ export function ShipmentsToPackPage() {
     enabled: warehouseId !== "",
   });
   const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
-  const busy = write.pending;
+  const work = useWorkQueue(rows.map((o) => o.id));
+  const peek = work.current;
+  const busy = write.pending || packMany.pending;
 
-  const changeView = (f: () => void) => {
-    f();
+  const clearSelection = () => {
     setSelected(new Map());
     setCapped(false);
-    setToast(null);
+  };
+  const changeView = (f: () => void) => {
+    f();
+    clearSelection();
+    setReport(null);
+    work.close();
   };
   /** DataTable báo tập mã mới: giữ phần đã chọn, thêm theo thứ tự dòng tới MAX_SELECT (bỏ chọn thì bỏ ngay).
    * Bỏ chọn cả loạt khi trang dài hơn trần đã có nút "Bỏ chọn" trên thanh chọn. */
@@ -130,31 +126,97 @@ export function ShipmentsToPackPage() {
     setSelected(n);
   };
   const chosen = [...selected.values()];
-  const shipmentIds = chosen.flatMap((o) => (o.shipment?.id === undefined ? [] : [o.shipment.id]));
+  const toPrint = chosen.filter(printable);
+  const toPack = chosen.filter(packable);
+  const toPick = chosen.filter((o) => (o.packingStatus ?? "none") === "none");
 
   const printLabels = async () => {
-    setToast(null);
-    const r = await write.run({ kind: "label", shipmentIds });
-    if (r.ok && r.data.kind === "label") setLabels({ created: r.data.data, rows: chosen });
+    setReport(null);
+    const r = await write.run(shipIdsOf(toPrint));
+    if (r.ok) setLabels({ created: r.data, rows: toPrint });
   };
-  const pack = async (to: PackTo) => {
-    setToast(null);
-    const byId = new Map(selected);
-    const r = await write.run({ kind: "pack", orderIds: chosen.map((o) => o.id), to });
-    if (!r.ok || r.data.kind !== "pack") return;
-    const further = r.data.data.items.find((i) => i.result === "already_further");
-    setToast({ text: packingMessage(to, r.data.data.items, byId), first: further?.orderId });
-    setSelected(new Map());
+  const pack = async (to: PackTo, target: readonly OrderListItem[]) => {
+    setReport(null);
+    const out = await packMany.run(to, target);
+    if (out === null) return;
+    void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
+    setReport(out.report);
+    // Đơn không đổi được giữ lại trong phần đã chọn để làm tiếp; đơn đã xong bỏ chọn.
+    const left = new Map(selected);
+    for (const x of out.items ?? []) if (x.result !== "not_allowed") left.delete(x.orderId);
+    setSelected(left);
     setCapped(false);
-    void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC, "pack") });
   };
+
+  const actions: BulkAction[] = [
+    ...(perms.can("fulfillment.print")
+      ? [{ label: "In nhãn", count: toPrint.length, onClick: () => void printLabels() }]
+      : []),
+    ...(perms.can("fulfillment.pack")
+      ? [{ label: "Đã đóng gói", count: toPack.length, onClick: () => void pack("packed", toPack) }]
+      : []),
+    ...(perms.can("fulfillment.print") ? [pickingAction(chosen, warehouseId)] : []),
+    ...(perms.can("fulfillment.pack")
+      ? [{ label: "Đang đóng gói", count: toPick.length, more: true, onClick: () => void pack("picking", toPick) }]
+      : []),
+  ];
+
+  const columns: DataColumn<OrderListItem>[] = [
+    {
+      key: "code",
+      header: "Đơn · vận đơn",
+      phone: "title",
+      cell: (o) => (
+        <span className="who-c pk-code">
+          <Button
+            size="sm"
+            variant="text"
+            onClick={() => {
+              work.open(o.id);
+            }}
+          >
+            {o.code}
+          </Button>
+          <span className="small muted num" title={trackText(o)}>
+            {trackText(o)}
+          </span>
+        </span>
+      ),
+    },
+    { key: "items", header: "Món", kind: "number", cell: (o) => o.itemCount },
+    {
+      key: "label",
+      header: "Nhãn",
+      phone: "meta",
+      cell: (o) => {
+        const lbl = labelCell(o);
+        return <span className={lbl.muted ? "small muted" : "small"}>{lbl.text}</span>;
+      },
+    },
+    {
+      key: "pack",
+      header: "Đóng gói",
+      phone: "badge",
+      cell: (o) => {
+        const st = o.packingStatus ?? "none";
+        return <StatusChip tone={PACK_TONE[st]}>{PACK_TEXT[st]}</StatusChip>;
+      },
+    },
+    {
+      key: "cod",
+      header: "Thu hộ",
+      kind: "money",
+      phone: "value",
+      cell: (o) => formatMoney(o.codAmount),
+    },
+  ];
 
   return (
     <div className="pk">
       <Stack gap="lg">
         <PageHeader
           title="Đóng gói và in nhãn"
-          meta="Vận đơn chờ thu gom của kho bạn có quyền. Chọn nhiều dòng để in nhãn theo lô, in phiếu nhặt, đánh dấu đóng gói."
+          meta="Vận đơn chờ thu gom của kho bạn có quyền. Bấm mã đơn để làm từng đơn; chọn nhiều dòng để in nhãn, đóng gói cả loạt."
         />
         <Stack gap="md">
           <Tabs
@@ -186,52 +248,15 @@ export function ShipmentsToPackPage() {
             </div>
           </div>
 
-          {chosen.length > 0 && (
-            <div className="selbar" role="toolbar" aria-label="Thao tác với vận đơn đã chọn">
-              <span className="grow">{selectionText(chosen)}</span>
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  setSelected(new Map());
-                  setCapped(false);
-                }}
-              >
-                Bỏ chọn
-              </Button>
-              {perms.can("fulfillment.print") && (
-                <>
-                  <Button disabled={busy} onClick={() => void printLabels()}>
-                    In nhãn
-                  </Button>
-                  <Button
-                    disabled={busy}
-                    onClick={() => {
-                      window.open(pickingListPath(shipmentIds, warehouseId), "_blank", "noopener");
-                    }}
-                  >
-                    In phiếu nhặt
-                  </Button>
-                </>
-              )}
-              {perms.can("fulfillment.pack") && (
-                <>
-                  <Button disabled={busy} onClick={() => void pack("picking")}>
-                    Đang đóng gói
-                  </Button>
-                  <Button variant="primary" disabled={busy} onClick={() => void pack("packed")}>
-                    Đã đóng gói
-                  </Button>
-                </>
-              )}
-            </div>
-          )}
-          {labels === null && write.message !== null && <Notice tone="err">{write.message}</Notice>}
-          {toast !== null && (
-            <div className="toast" role="status">
-              <span className="grow">{toast.text}</span>
-              {toast.first !== undefined && <Button to={`/don/${toast.first}`}>Xem đơn</Button>}
-            </div>
-          )}
+          <BulkBar count={chosen.length} noun="đơn" actions={actions} onClear={clearSelection} busy={busy} />
+          {labels === null && report === null && write.message !== null && <Notice tone="err">{write.message}</Notice>}
+          <BulkReportView
+            report={report}
+            onOpen={work.open}
+            onClose={() => {
+              setReport(null);
+            }}
+          />
 
           {warehouses.isError ? (
             <ErrorState error={warehouses.error} onRetry={() => void warehouses.refetch()} />
@@ -244,68 +269,50 @@ export function ShipmentsToPackPage() {
           ) : rows.length === 0 ? (
             <EmptyState title="Không có đơn chờ đóng gói" text="Đơn gửi hãng xong sẽ vào đây." />
           ) : (
-            <>
-              <DataTable
-                caption="Vận đơn chờ đóng gói"
-                rows={rows}
-                more={{
-                  shown: rows.length,
-                  hasMore: list.hasNextPage,
-                  noun: "vận đơn",
-                  onMore: () => void list.fetchNextPage(),
-                  loading: list.isFetchingNextPage,
+            <WorkSplit
+              open={peek !== null}
+              panel={
+                peek !== null && (
+                  <OrderQuickView
+                    key={peek}
+                    id={peek}
+                    queue={work}
+                    where={PACK_FILTER_TEXT[filter]}
+                    row={rows.find((o) => o.id === peek)}
+                  />
+                )
+              }
+            >
+              {/* Bấm chỗ trống trên dòng (trừ ô tích, nút, liên kết) mở khung làm việc như màn Đơn; DataTable chưa có
+              onRowClick nên bắt ở khung bọc rồi bấm hộ nút mã đơn của dòng đó. */}
+              <div
+                onClick={(e) => {
+                  const t = e.target;
+                  if (!(t instanceof Element) || t.closest("input, button, a, label, [role='menu']") !== null) return;
+                  t.closest("tbody tr")?.querySelector<HTMLButtonElement>(".pk-code button")?.click();
                 }}
-                rowKey={(o) => o.id}
-                refreshing={busy}
-                selection={{
-                  selected: new Set(selected.keys()),
-                  onChange: applySelection,
-                  rowLabel: (o) => `Chọn ${o.code}`,
-                }}
-                columns={[
-                  {
-                    key: "code",
-                    header: "Đơn · vận đơn",
-                    phone: "title",
-                    cell: (o) => (
-                      <span className="who-c">
-                        <Link className="cell-a num bold" to={`/don/${o.id}`} title={o.code}>
-                          {o.code}
-                        </Link>
-                        <span className="small muted num" title={trackText(o)}>
-                          {trackText(o)}
-                        </span>
-                      </span>
-                    ),
-                  },
-                  { key: "items", header: "Món", kind: "number", cell: (o) => o.itemCount },
-                  {
-                    key: "label",
-                    header: "Nhãn",
-                    phone: "meta",
-                    cell: (o) => {
-                      const lbl = labelCell(o);
-                      return <span className={lbl.muted ? "small muted" : "small"}>{lbl.text}</span>;
-                    },
-                  },
-                  {
-                    key: "pack",
-                    header: "Đóng gói",
-                    phone: "badge",
-                    cell: (o) => {
-                      const st = o.packingStatus ?? "none";
-                      return <StatusChip tone={PACK_TONE[st]}>{PACK_TEXT[st]}</StatusChip>;
-                    },
-                  },
-                  {
-                    key: "cod",
-                    header: "Thu hộ",
-                    kind: "money",
-                    phone: "value",
-                    cell: (o) => formatMoney(o.codAmount),
-                  },
-                ]}
-              />
+              >
+                <DataTable
+                  caption="Vận đơn chờ đóng gói"
+                  rows={rows}
+                  more={{
+                    shown: rows.length,
+                    hasMore: list.hasNextPage,
+                    noun: "vận đơn",
+                    onMore: () => void list.fetchNextPage(),
+                    loading: list.isFetchingNextPage,
+                  }}
+                  rowKey={(o) => o.id}
+                  rowClass={(o) => (o.id === peek ? "is-open" : undefined)}
+                  refreshing={busy}
+                  selection={{
+                    selected: new Set(selected.keys()),
+                    onChange: applySelection,
+                    rowLabel: (o) => `Chọn ${o.code}`,
+                  }}
+                  columns={peek === null ? columns : columns.filter((c) => !HIDE_WHEN_OPEN.has(c.key))}
+                />
+              </div>
               {capped ? (
                 <p className="small err-text" role="alert">
                   {`Đã chọn đủ ${String(MAX_SELECT)} dòng, chưa chọn thêm được. Bỏ bớt dòng rồi chọn tiếp.`}
@@ -313,7 +320,7 @@ export function ShipmentsToPackPage() {
               ) : (
                 <p className="small muted pk-cap">{`Chọn tối đa ${String(MAX_SELECT)} dòng mỗi lần`}</p>
               )}
-            </>
+            </WorkSplit>
           )}
         </Stack>
       </Stack>
@@ -326,6 +333,7 @@ export function ShipmentsToPackPage() {
           onClose={() => {
             setLabels(null);
             write.reset();
+            void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC, "pack") });
           }}
         />
       )}

@@ -1,43 +1,7 @@
 // @vitest-environment jsdom
-// Quy tắc thuần của màn Kho (HV23, HV24): câu thanh chọn nhiều, câu sau đóng gói, câu vận đơn bỏ qua khi in nhãn,
-// đường dẫn tệp nhãn an toàn.
+// Quy tắc thuần của màn Kho (HV23): câu vận đơn bỏ qua khi in nhãn, đường dẫn tệp nhãn an toàn.
 import { describe, expect, it } from "vitest";
-import { packRow } from "./warehouseTestkit";
-import { packingMessage, safeFileUrl, selectionText, skippedMessages } from "./warehouseRules";
-
-describe("selectionText", () => {
-  it("gom theo hãng theo thứ tự xuất hiện; tự giao viết thường", () => {
-    const rows = [packRow(1), packRow(2, {}, { carrierKey: "self" }), packRow(3), packRow(4, {}, { carrierKey: "lạ" })];
-    expect(selectionText(rows)).toBe("Đã chọn 4 vận đơn · Viettel Post 2, tự giao 1, lạ 1");
-  });
-});
-
-describe("packingMessage", () => {
-  it("chỉ cập nhật: một câu", () => {
-    const r = packRow(1);
-    expect(packingMessage("packed", [{ orderId: r.id, result: "updated" }], new Map([[r.id, r]]))).toBe(
-      'Đã đánh dấu 1 đơn "Đã đóng gói".',
-    );
-  });
-  it("kể đơn đã ở bước sau kèm trạng thái, đơn không đổi được", () => {
-    const a = packRow(1, { packingStatus: "packed" });
-    const b = packRow(2);
-    const m = packingMessage(
-      "picking",
-      [
-        { orderId: a.id, result: "already_further" },
-        { orderId: b.id, result: "not_allowed" },
-      ],
-      new Map([
-        [a.id, a],
-        [b.id, b],
-      ]),
-    );
-    expect(m).toBe(
-      'Đã đánh dấu 0 đơn "Đang đóng gói". 1 đơn đã ở bước sau (DH0001201 · Đã đóng gói), không đổi. 1 đơn không đổi được (DH0001202): không còn chờ thu gom hoặc ngoài kho bạn được giao.',
-    );
-  });
-});
+import { safeFileUrl, skippedMessages } from "./warehouseRules";
 
 describe("skippedMessages", () => {
   it("gom theo lý do: tự giao, nhập tay, chưa có mã hãng, đã hủy", () => {

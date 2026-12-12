@@ -1,5 +1,5 @@
 // Quy tắc thuần của màn Kho: Đóng gói, in nhãn theo lô, phiếu nhặt (mockup docs/mockups/m3/kho.html; HV23, HV24, HV25).
-import type { LabelBatchSkipped, OrderListItem, PackingResult } from "../../api";
+import type { LabelBatchSkipped, OrderListItem } from "../../api";
 import { shortTime } from "../../app/time";
 import type { Tone } from "../../ui";
 
@@ -61,45 +61,6 @@ export function labelCell(o: OrderListItem): { text: string; muted: boolean } {
   if (noCarrierLabel(o)) return { text: "Không có nhãn hãng", muted: true };
   const at = o.shipment?.labelPrintedAt;
   return at === undefined ? { text: "Chưa in", muted: true } : { text: `Đã in ${shortTime(at)}`, muted: false };
-}
-
-/** "Đã chọn 5 vận đơn · Viettel Post 3, Best Express 1, tự giao 1" (hãng theo thứ tự xuất hiện). */
-export function selectionText(rows: readonly OrderListItem[]): string {
-  const counts = new Map<string, number>();
-  for (const r of rows) {
-    const key = r.shipment?.carrierKey ?? "";
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  const parts = [...counts].map(([k, n]) => `${k === SELF_CARRIER ? "tự giao" : carrierName(k)} ${String(n)}`);
-  return `Đã chọn ${String(rows.length)} vận đơn · ${parts.join(", ")}`;
-}
-
-/** Câu thông báo sau khi đánh dấu đóng gói (HV24: chỉ đi tới; dòng lùi bước không đổi và được kể ra). */
-export function packingMessage(
-  to: PackTo,
-  results: readonly PackingResult[],
-  byId: ReadonlyMap<string, OrderListItem>,
-): string {
-  const code = (id: string) => byId.get(id)?.code ?? id;
-  const updated = results.filter((r) => r.result === "updated");
-  const further = results.filter((r) => r.result === "already_further");
-  const denied = results.filter((r) => r.result === "not_allowed");
-  const parts = [`Đã đánh dấu ${String(updated.length)} đơn "${PACK_TEXT[to]}".`];
-  if (further.length > 0) {
-    const list = further
-      .map((r) => {
-        const st = byId.get(r.orderId)?.packingStatus;
-        return st === undefined ? code(r.orderId) : `${code(r.orderId)} · ${PACK_TEXT[st]}`;
-      })
-      .join(", ");
-    parts.push(`${String(further.length)} đơn đã ở bước sau (${list}), không đổi.`);
-  }
-  if (denied.length > 0) {
-    parts.push(
-      `${String(denied.length)} đơn không đổi được (${denied.map((r) => code(r.orderId)).join(", ")}): không còn chờ thu gom hoặc ngoài kho bạn được giao.`,
-    );
-  }
-  return parts.join(" ");
 }
 
 /** Các câu của vận đơn bị bỏ qua khi in nhãn: gom theo lý do; codeOf trả mã đơn của vận đơn. */
