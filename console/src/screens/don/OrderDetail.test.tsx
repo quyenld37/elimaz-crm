@@ -387,6 +387,40 @@ describe("Chi tiết đơn — sửa đơn giữ mã giảm giá", () => {
     expect(within(dlg).getByRole<HTMLButtonElement>("button", { name: "Lưu thay đổi" }).disabled).toBe(false);
   });
 
+  it("đơn đã xác nhận, địa chỉ cũ thiếu tỉnh/xã: sửa một ô phí ship là Lưu thay đổi sáng (chủ shop 12/12)", async () => {
+    fake.orders.set(
+      O1,
+      order({
+        status: "confirmed",
+        label: "confirmed",
+        shipAddress: { name: "Khách", phone: "+84900000013", line: "12 đường thử nghiệm" },
+      }),
+    );
+    const { dlg } = await openEdit();
+    fireEvent.change(within(dlg).getByRole("textbox", { name: "Phí ship khách trả" }), { target: { value: "45.000" } });
+    const btn = within(dlg).getByRole<HTMLButtonElement>("button", { name: "Lưu thay đổi" });
+    expect([btn.disabled, [...dlg.querySelectorAll(".reason")].map((e) => e.textContent).join("|")]).toEqual([
+      false,
+      "",
+    ]);
+  });
+
+  it.each([
+    ["Phí ship khách trả", "45.000"],
+    ["Người nhận *", "Chị Lan"],
+    ["SĐT người nhận *", "0912 000 111"],
+    ["Số nhà, đường *", "Số 9 phố Huế"],
+  ])("sửa một ô %s là nút Lưu thay đổi sáng", async (name, value) => {
+    fake.orders.set(O1, order());
+    const { dlg } = await openEdit();
+    fireEvent.change(within(dlg).getByRole("textbox", { name }), { target: { value } });
+    const btn = within(dlg).getByRole<HTMLButtonElement>("button", { name: "Lưu thay đổi" });
+    expect([btn.disabled, within(dlg).queryByText(/./, { selector: ".reason" })?.textContent ?? ""]).toEqual([
+      false,
+      "",
+    ]);
+  });
+
   it("đổi giảm cấp đơn: tính lại khi lưu; chỉ đổi phí ship: giữ số giảm, tổng chắc", async () => {
     fake.orders.set(O1, withCoupon());
     const { dlg, sum } = await openEdit();

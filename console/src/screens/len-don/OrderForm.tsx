@@ -328,8 +328,11 @@ export function OrderForm({
   const editBlock =
     eo === undefined
       ? null
-      : (block(eo.status === "confirmed" || confirmAfter ? "confirmed" : "new") ??
-        (editReq === null && !confirmAfter ? TEXT_NO_CHANGE : null));
+      : // Đơn đã xác nhận chỉ đòi địa chỉ đủ tỉnh, xã khi lần sửa này đổi địa chỉ (hay hoàn tất nháp): đơn cũ thiếu
+        // tỉnh/xã vẫn sửa được phí ship, món, giảm giá (chủ shop 12/12: sửa một ô mà nút Lưu không sáng).
+        (block(
+          (eo.status === "confirmed" && editReq?.shipAddress !== undefined) || confirmAfter ? "confirmed" : "new",
+        ) ?? (editReq === null && !confirmAfter ? TEXT_NO_CHANGE : null));
 
   const variantIds = [...new Set(lines.map((l) => l.variantId))].sort();
   const dupKey = customerId ?? (customer?.kind === "new" ? phoneOrNull : null);
