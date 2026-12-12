@@ -302,7 +302,15 @@ export function OrderList() {
   const [range, setRange] = useState<Range>("7d");
   const [dup, setDup] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // Chọn tay (ô tích) thì giữ đúng nhóm đã chọn; chưa chọn tay thì dấu tích theo đơn đang mở ở khung bên phải
+  // (chủ shop 12/12: phải thấy tích đơn đang xử lý, kể cả khi khung tự sang đơn kế).
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const setSelected = (s: ReadonlySet<string> | ((cur: ReadonlySet<string>) => ReadonlySet<string>)) => {
+    setPicked((cur) => {
+      const next = typeof s === "function" ? s(cur ?? new Set()) : s;
+      return next.size === 0 ? null : next;
+    });
+  };
   const [shipping, setShipping] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [assignee, setAssignee] = useState("");
@@ -344,6 +352,7 @@ export function OrderList() {
   const rows = list.data?.pages.flatMap((p) => p.items);
   const work = useWorkQueue((rows ?? []).map((o) => o.id));
   const peek = work.current;
+  const selected: ReadonlySet<string> = picked ?? (peek === null ? new Set() : new Set([peek]));
 
   const countOf = (l: OrderLabel) => counts.data?.labels.find((x) => x.label === l)?.count;
 
@@ -665,7 +674,7 @@ export function OrderList() {
             </div>
           )}
           <BulkBar
-            count={selected.size}
+            count={picked?.size ?? 0}
             noun="đơn"
             busy={busy || printLabels.pending || pack.pending}
             onClear={resetSelection}

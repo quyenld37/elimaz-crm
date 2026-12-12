@@ -740,6 +740,9 @@ describe("Danh sách đơn: khung làm việc bên phải (HV15, ux-1212)", () =
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(table()).toBeTruthy();
     expect(rowOf(/DH0001236/).className).toContain("is-open");
+    // Chủ shop 12/12: đơn đang mở được tích; chưa chọn tay thì không hiện thanh chọn nhiều.
+    expect(within(rowOf(/DH0001236/)).getByRole<HTMLInputElement>("checkbox").checked).toBe(true);
+    expect(screen.queryByRole("region", { name: "Thao tác hàng loạt" })).toBeNull();
     for (const h of ["Món", "Phụ trách", "Lúc"]) {
       expect(within(table()).queryByRole("columnheader", { name: h })).toBeNull();
     }

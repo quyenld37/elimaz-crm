@@ -29,7 +29,16 @@ import { parseMoney } from "../products/editRules";
 import { formatMoney } from "../products/productRules";
 import { CancelDialog } from "./CancelDialog";
 import { Act, CreateStateBanner, RejectedNote, TEXT_NO_SHIP_PERM } from "./CreateStateBanner";
-import { QuoteTable, buildRows, carrierName, isExpired, isPriced, resolvePick, type PickRow } from "./QuoteTable";
+import {
+  QuoteTable,
+  buildRows,
+  carrierName,
+  isExpired,
+  isPriced,
+  quoteErrorText,
+  resolvePick,
+  type PickRow,
+} from "./QuoteTable";
 import {
   ManualFields,
   ParcelFields,
@@ -264,7 +273,7 @@ function Compose({
   const [parcelOpen, setParcelOpen] = useState(false);
 
   // Nút chính: chữ, việc khi bấm, lý do mờ.
-  let label = "Gửi hãng";
+  let label = compact === undefined ? "Gửi hãng" : "Gửi SPX";
   let why: string | null = null;
   let onClick: (() => void) | null = null;
   if (!canShip) {
@@ -337,12 +346,21 @@ function Compose({
         : perItem === undefined
           ? "Theo cài đặt"
           : `${String(Math.max(items * perItem, 1))} g`;
+    const pending = rows.some((r) => r.kind === "quote" && r.q.status === "pending");
     const fee =
-      pick?.kind === "quote" && isPriced(pick)
-        ? money(pick.q.feeTotal)
-        : rows.some((r) => r.kind === "quote" && r.q.status === "pending")
-          ? "Đang hỏi phí"
-          : "Chưa có phí";
+      pick?.kind === "quote" && isPriced(pick) ? money(pick.q.feeTotal) : pending ? "Đang hỏi phí" : "Chưa có";
+    // Chưa có giá để gửi: nói lý do một dòng (kho chưa có tài khoản, hãng không báo được phí) thay cho nút mờ câm.
+    const failed = rows.find((r) => r.kind === "quote" && (r.q.status === "error" || r.q.status === "unavailable"));
+    const noFee =
+      pick !== null || pending || busy
+        ? null
+        : rows.length === 0 && (noApi || quotes.isSuccess)
+          ? "Kho của đơn chưa có tài khoản SPX báo phí được. Thêm ở Cài đặt › Vận chuyển."
+          : failed?.kind === "quote"
+            ? failed.q.status === "unavailable"
+              ? "Tài khoản SPX chưa sẵn sàng (chưa kết nối, tạm dừng hoặc lỗi khóa)."
+              : `${quoteErrorText(failed.q.errorCode)}.`
+            : null;
     return (
       <>
         <section className="o-work-sec o-work-now" aria-label={`Kiểm trước khi gửi ${carrier}`}>
@@ -380,10 +398,32 @@ function Compose({
                 Sửa
               </Button>
             </dd>
+            <dt>Khách trả ship</dt>
+            <dd className="num">{money(o.shippingFee)}</dd>
+            <dd />
             <dt>{`Phí ${carrier}`}</dt>
-            <dd className="num">{fee}</dd>
+            <dd>
+              <span className="num">{fee}</span>
+              <span className="small muted"> · shop trả hãng</span>
+            </dd>
             <dd />
           </dl>
+          {noFee !== null && (
+            <Notice tone="warn">
+              {noFee}{" "}
+              {params !== null && canQuote && (
+                <Button
+                  size="sm"
+                  variant="text"
+                  onClick={() => {
+                    void requote(params);
+                  }}
+                >
+                  Hỏi phí lại
+                </Button>
+              )}
+            </Notice>
+          )}
           {parcelOpen && (
             <ParcelFields
               orderNote={o.carrierNote ?? ""}
@@ -406,7 +446,7 @@ function Compose({
           )}
           {error !== null && <Notice tone="err">{error}</Notice>}
         </section>
-        <WorkActions locked={compact.locked || busy} notes={why === null ? [] : [why]}>
+        <WorkActions locked={compact.locked || busy} notes={why === null || noFee !== null ? [] : [why]}>
           <Button
             variant="primary"
             loading={shipAct.pending}

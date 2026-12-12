@@ -901,7 +901,8 @@ tbody tr:has(.o-code) {
 }
 .o-chk {
   grid-template-columns: 108px minmax(0, 1fr) auto;
-  align-items: center;
+  /* Ô cao bằng nhau trong một hàng để đường kẻ liền một mạch qua cả ba cột. */
+  align-items: stretch;
 }
 .o-chk-2 {
   grid-template-columns: 132px minmax(0, 1fr);
@@ -912,6 +913,10 @@ tbody tr:has(.o-code) {
   margin: 0;
   padding: var(--space-sm) 0;
   border-top: 1px solid var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
 }
 .o-chk dt {
   color: var(--label);

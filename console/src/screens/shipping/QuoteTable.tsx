@@ -31,7 +31,7 @@ const QUOTE_ERROR_TEXT: Readonly<Record<string, string>> = {
   rejected: "Hãng từ chối báo phí cho đơn này",
 };
 
-const quoteErrorText = (code: string | undefined) =>
+export const quoteErrorText = (code: string | undefined) =>
   code !== undefined && Object.hasOwn(QUOTE_ERROR_TEXT, code)
     ? (QUOTE_ERROR_TEXT[code] ?? "")
     : "Hãng chưa báo được phí";
