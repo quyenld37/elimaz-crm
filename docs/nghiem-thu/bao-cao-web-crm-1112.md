@@ -127,3 +127,11 @@ Lượt Safari đầy đủ ngày 11/12 chỉ lỗi 1 ca, nên cần điều tra
 **Bổ sung mục 14 (12/12 chiều):** trong lượt Safari/chromium đầy đủ, `home-looks` **qua** trên chromium và Safari iPhone, mỗi lần mất khoảng 2,1 phút (web cập nhật bộ phối từ CRM theo chu kỳ 60 giây rồi mới hiện); chỉ Safari desktop lỗi. Ca chẩn đoán của tôi chỉ chờ 72 giây nên chưa thấy bộ phối hiện. Nhiều khả năng ca này chỉ lỗi khi độ trễ cập nhật rơi vào phần đuôi dài (trên 2 phút), không phải mất bộ phối. Chưa chứng minh. Ý nghĩa với cửa hàng: nhân viên lưu bộ phối trong CRM thì trang chủ web hiện sau khoảng 1–2,5 phút.
 
 **Bổ sung 2 mục 14 (12/12 chiều):** `checkout:118` iPhone lỗi ổn định khi chạy riêng. Dòng chẩn đoán cho thấy web hiển thị Xanh than XL còn **2** trong khi fixture là **3**, suốt 140 giây; còn DB của CRM đúng (tồn 3, giữ chỗ 0, còn 3). Nguyên nhân khả dĩ: script đặt lại tồn kho của bộ test (`reseed.sh`) trả giữ chỗ bằng SQL trực tiếp nên không có sự kiện thay đổi để bản sao của web cập nhật. Ngoài thực tế, giữ chỗ được trả qua code ứng dụng (có sự kiện), nên đây là điểm yếu của bộ test, chưa sửa.
+
+## 15. Chốt (12/12)
+
+- **Lợi nhuận gộp ở Tổng quan (Task 682):** đã commit và đẩy (`8f2b8f85`); reviewer của dự án kết luận ĐẠT. Giá vốn lấy theo giá hiện tại của biến thể, chỉ đơn chưa hủy, dòng thiếu giá vốn được đếm riêng, so kỳ trước. Phát hiện khi kiểm trên crm-thu: tầng API làm rơi trường `profit` (đã sửa, có test `TestReportsDashboard_Profit`). Đã chạy trên crm-thu; dữ liệu thử chưa có giá vốn nên ô ghi "Chưa có giá vốn".
+- **`home-looks` Safari:** sửa test chờ tải lại (web theo kịp CRM 1–2,5 phút); qua trên iPhone và desktop (`crm/m5` `9e4ae03`).
+- **`seo:34` Safari:** test chờ trang danh sách tải xong; qua (`b120b38`).
+- **`checkout:118` iPhone, gốc rễ là lỗi thật của web:** web hỏi CRM "sản phẩm nào đổi" với cửa sổ chồng 30 giây, ngắn hơn bộ đệm 60 giây của CRM; sản phẩm lấy đúng lúc bộ đệm còn bản cũ thì không được hỏi lại, số tồn cũ nằm lại ở web ("Chỉ còn 2" thay vì 3). Đã nâng cửa sổ lên 90 giây (`crm/m5` `fe0048e`); `checkout.spec` trên Safari qua 28/28 hai lần liên tiếp (2,7 phút, trước đó 4–6 phút và lỗi). **Chưa triển khai bản web này lên trang thử của web.**
+- **Chạy lại đầy đủ trên bản cuối:** chromium, promo, Safari đang chạy; kết quả bổ sung sau.
