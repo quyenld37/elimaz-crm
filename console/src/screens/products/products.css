@@ -340,6 +340,12 @@
   gap: 4px;
   align-items: center;
 }
+/* Laptop: size một hàng (cột size giãn theo số size, bớt khoảng trống giữa tên và giá). */
+@media (min-width: 1000px) {
+  .pl-sizes {
+    flex-wrap: nowrap;
+  }
+}
 /* Size: nhãn tròn viền mảnh như tag-n của bản B. */
 .pl-size {
   border: 1px solid var(--rule);

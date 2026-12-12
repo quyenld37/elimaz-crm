@@ -158,11 +158,11 @@ export function ConversationView({ conversationId, backTo, onInfo, uploadOptions
         </div>
         {canReply && c.assignee === undefined && (
           <Button
-            variant="primary"
+            variant="secondary"
             disabled={claim.pending}
             onClick={() => void claim.run({ id: conversationId }).then(refresh)}
           >
-            Nhận
+            Nhận xử lý
           </Button>
         )}
         {canReply && (

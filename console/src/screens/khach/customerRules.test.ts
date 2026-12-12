@@ -172,12 +172,12 @@ describe("nhóm khách dựng sẵn (Task 573, HV19)", () => {
 });
 
 describe("cột Nhận / hoàn của danh sách (HV19)", () => {
-  it("giao xong và hoàn: Nhận n · hoàn m (tỷ lệ); chưa có đơn nào xong thì —", () => {
+  it("giao xong và hoàn: Nhận n · hoàn m (tỷ lệ); chưa có đơn nào xong thì Chưa có đơn", () => {
     expect(receiveReturnText({ deliveredCount: 9, returnedCount: 2, returnRateBp: 1818 })).toBe(
       "Nhận 9 · hoàn 2 (18,18%)",
     );
     expect(receiveReturnText({ deliveredCount: 21, returnedCount: 0, returnRateBp: 0 })).toBe("Nhận 21 · hoàn 0 (0%)");
-    expect(receiveReturnText({ deliveredCount: 0, returnedCount: 0, returnRateBp: 0 })).toBe("—");
+    expect(receiveReturnText({ deliveredCount: 0, returnedCount: 0, returnRateBp: 0 })).toBe("Chưa có đơn");
   });
 });
 

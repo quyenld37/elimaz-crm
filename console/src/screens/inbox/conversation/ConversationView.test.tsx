@@ -41,7 +41,7 @@ describe("ConversationView", () => {
   it("CH06: chưa ai nhận → 'Nhận' gọi claimConversation", async () => {
     const f = stubConversation(convFake());
     renderConversation();
-    fireEvent.click(await screen.findByRole("button", { name: "Nhận" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Nhận xử lý" }));
     await waitFor(() => {
       expect(writesTo(f, "/claim")).toHaveLength(1);
     });
@@ -52,7 +52,7 @@ describe("ConversationView", () => {
     const f = stubConversation(convFake());
     f.queued["/claim"] = [{ status: 409, body: { error: "already_assigned", request_id: "t" } }];
     renderConversation();
-    fireEvent.click(await screen.findByRole("button", { name: "Nhận" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Nhận xử lý" }));
     expect(await screen.findByText(/Hội thoại đã có người khác nhận/)).toBeTruthy();
   });
 
@@ -81,10 +81,10 @@ describe("ConversationView", () => {
     );
     const onInfo = vi.fn();
     renderConversation(undefined, onInfo);
-    const head = (await screen.findByRole("button", { name: "Nhận" })).closest(".th");
+    const head = (await screen.findByRole("button", { name: "Nhận xử lý" })).closest(".th");
     expect(head).not.toBeNull();
     expect(await within(head as HTMLElement).findByText("An đang xem")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Nhận" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Nhận xử lý" })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Thông tin khách" }));
     expect(onInfo).toHaveBeenCalledTimes(1);
   });

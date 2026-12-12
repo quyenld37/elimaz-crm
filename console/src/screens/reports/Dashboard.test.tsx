@@ -507,7 +507,8 @@ describe("Dashboard — Lợi nhuận gộp (yêu cầu 12/12/2026)", () => {
     renderDashboard(fakeReports({ dashboard: { ...DASH, profit: prof(0, 0, 2), previous: prev(prof(200000, 2, 0)) } }));
     await screen.findByRole("link", { name: /^Đơn lên/ });
     const t = tile();
-    expect(within(t).getByText("Chưa có giá vốn")).toBeTruthy();
+    expect(within(t).getByText("—")).toBeTruthy();
+    expect(within(t).getByText(/Chưa có giá vốn · nhập ở Sản phẩm/)).toBeTruthy();
     expect(within(t).queryByText(/₫/)).toBeNull();
     expect(within(t).queryByText(/so kỳ trước/)).toBeNull();
   });

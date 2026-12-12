@@ -227,9 +227,9 @@ function ProfitKpi({ profit, previous }: { profit: SalesDashboardProfit; previou
   return (
     <Kpi
       label="Lợi nhuận gộp"
-      value={known ? vnd(profit.grossProfit) : "Chưa có giá vốn"}
+      value={known ? vnd(profit.grossProfit) : "—"}
       money={known}
-      sub={known ? `ước tính, giá vốn hiện tại${missing}` : `nhập giá vốn ở Sản phẩm${missing}`}
+      sub={known ? `ước tính, giá vốn hiện tại${missing}` : "Chưa có giá vốn · nhập ở Sản phẩm"}
       delta={
         known && previous && previous.linesWithCost > 0 ? (
           <Delta cur={profit.grossProfit} prev={previous.grossProfit} />

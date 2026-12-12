@@ -200,6 +200,8 @@ export function CustomerList() {
       header: "Nhận / hoàn",
       phone: "meta",
       cell: (r) => {
+        // Chưa có đơn nào giao xong hay hoàn: chỉ một dòng chữ, không vẽ thanh tỷ lệ rỗng.
+        if (r.stats.deliveredCount + r.stats.returnedCount === 0) return <span className="muted">Chưa có đơn</span>;
         const hi = isReturnsRisk(r.stats.returnRateBp);
         return (
           <span className={hi ? "k-rr k-return-hi" : "k-rr"}>

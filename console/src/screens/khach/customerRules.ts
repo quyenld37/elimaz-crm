@@ -62,9 +62,9 @@ export function percentText(bp: number): string {
   return `${toDisplayValue("return_rate_bp", bp)}%`;
 }
 
-/** Cột "Nhận / hoàn" của danh sách khách (mockup HV19): "Nhận 9 · hoàn 2 (18,18%)"; chưa có đơn nào xong thì "—". */
+/** Cột "Nhận / hoàn" của danh sách khách (mockup HV19): "Nhận 9 · hoàn 2 (18,18%)"; chưa có đơn nào xong thì "Chưa có đơn". */
 export function receiveReturnText(s: { deliveredCount: number; returnedCount: number; returnRateBp: number }): string {
-  if (s.deliveredCount + s.returnedCount === 0) return "—";
+  if (s.deliveredCount + s.returnedCount === 0) return "Chưa có đơn";
   return `Nhận ${String(s.deliveredCount)} · hoàn ${String(s.returnedCount)} (${percentText(s.returnRateBp)})`;
 }
 

@@ -17,7 +17,7 @@ describe("người phụ trách (nhận ở đầu hội thoại, Task 621 C6)",
     const f = stubSide(sideFake());
     renderSide(<AssigneeControl detail={f.detail} grants={SALE} meId={ME} />);
     expect(screen.getByText("Chưa ai nhận")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Nhận" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Nhận xử lý" })).toBeNull();
   });
 
   it("đã có người nhận → ảnh nhỏ chữ cái đầu và tên; của tôi ghi (bạn)", () => {
