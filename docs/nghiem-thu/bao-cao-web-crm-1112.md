@@ -100,3 +100,20 @@ Ca `look-page:67` ("trang bộ phối: hiện, đổi tên, ẩn, hết hạn") 
 **Web (repo `thaothe37na/elimaz-storefront`):** GitHub Actions không chạy do hết hạn mức ("Actions budget is preventing further use"). Chạy tại máy: typecheck sạch, unit 96 file / 858 test qua, lint sạch; e2e đầy đủ đã chạy ở mục 11.
 
 **Còn mở:** web Actions cần bạn chọn cách mở lại (tăng hạn mức, runner trên VPS, hoặc repo công khai); 37 ca chromium và 76 ca Safari bị bỏ qua do cấu hình chế độ CRM; một test Go (`TestStartRoleOnPortRetriesWhenPortTaken`) lỗi do môi trường máy này; cột Lợi nhuận ở Tổng quan cần làm thêm phần backend; log `traces export … jaeger 404` ở crm-thu (không ảnh hưởng chạy).
+
+## 13. Chạy lại e2e web ↔ CRM trên bản cuối (12/12 sáng, CRM `f9bc17ec`, Go 1.27.5, image arm64 dựng tại máy)
+
+| Bộ | Qua | Lỗi | Bỏ qua | Ghi chú |
+|---|---|---|---|---|
+| Web chromium | 331 | 12 | 37 | 8 lỗi so ảnh chụp (`visual-baseline`, chỉ đúng ở chế độ dữ liệu mẫu); 4 ca quá giờ 2,3 phút. Chạy lại 4 ca: 34 qua, còn `audit-0611:79`; chạy riêng `audit-0611`: 15 qua. |
+| Web promo | 26 | 0 | | |
+| Web webkit (Safari) | 659 | 23 | 76 | 16 lỗi so ảnh chụp; 7 ca quá giờ ở 7 spec. Chạy lại: 5 lỗi; chạy lại lần hai: còn 4 lỗi (`checkout:118` iPhone, `home-looks` iPhone, `seo:34` cả hai). `layout-matrix`, `engagement`, `order-bar`, `top-bar-run` qua khi chạy lại. |
+
+**Ba ca Safari lặp lại ổn định** (`checkout:118` iPhone, `home-looks`, `seo:34`): đã chạy đối chứng với image CRM cũ (Go 1.27.4); kết quả lỗi y hệt, nên **không phải do bản nâng Go 1.27.5 hay `x/net`**. Dữ liệu phía CRM đúng (Xanh than XL: tồn 3, giữ chỗ 0). Nguyên nhân chưa chứng minh:
+- `checkout:118` và `home-looks`: test chờ bản sao catalogue/bộ phối của web theo kịp CRM nhưng quá giờ (140 giây).
+- `seo:34`: console Safari ghi "due to access control checks" cho `/api/engagement/wishlist` và `/promotions` (lời gọi bị hủy giữa lúc điều hướng); chromium không lỗi ca này.
+Lượt Safari đầy đủ ngày 11/12 chỉ lỗi 1 ca, nên cần điều tra riêng nếu muốn ba ca này xanh; chưa làm.
+
+**Nguyên nhân hai lần chạy đầu chết ở bước ảnh:** việc xử lý ảnh bị lùi lịch đúng 30 phút. Thời gian lùi tính theo tuổi của việc, nên khi Mac ngủ làm đồng hồ máy ảo nhảy thì bị phình. Chạy với `caffeinate -dimsu` thì 19 ảnh gắn xong trong 44 giây. Đây là lỗi môi trường chạy test, nhưng cách tính lùi lịch theo tuổi việc đáng xem lại.
+
+**Chưa chạy:** Safari/chromium trên crm-thu thật (hãng giao hàng A ở crm-thu có nhiều mức giá làm ca chọn hãng bị trùng); Lợi nhuận ở Tổng quan (cần backend).
