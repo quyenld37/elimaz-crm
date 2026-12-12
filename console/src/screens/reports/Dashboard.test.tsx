@@ -433,20 +433,23 @@ describe("Dashboard — Việc cần làm ngay (HV12)", () => {
   });
 });
 
+/** Kỳ trước dùng chung cho các ca so sánh (hôm qua 26/11). */
+const PREV = {
+  period: { from: "2026-11-26", to: "2026-11-26" },
+  placed: amounts(5, 1000000),
+  active: amounts(8, 2000000),
+  cancelled: amounts(0, 0),
+  delivered: amounts(4, 900000),
+  returned: amounts(0, 0),
+  avgGoodsAmount: 250000,
+};
+
 describe("Dashboard — so với kỳ trước", () => {
   it("có previous: ▲ tăng, ▼ giảm theo %; hoàn tăng là xấu (đỏ); kỳ trước 0 thì không có phần trăm", async () => {
     const f = fakeReports({
       dashboard: {
         ...DASH,
-        previous: {
-          period: { from: "2026-11-26", to: "2026-11-26" },
-          placed: amounts(5, 1000000),
-          active: amounts(8, 2000000),
-          cancelled: amounts(0, 0),
-          delivered: amounts(4, 900000),
-          returned: amounts(0, 0),
-          avgGoodsAmount: 250000,
-        },
+        previous: PREV,
       },
     });
     renderDashboard(f);
@@ -471,16 +474,7 @@ describe("Dashboard — Lợi nhuận gộp (yêu cầu 12/12/2026)", () => {
     linesWithCost,
     linesMissingCost,
   });
-  const prev = (profit: ReturnType<typeof prof>) => ({
-    period: { from: "2026-11-26", to: "2026-11-26" },
-    placed: amounts(5, 1000000),
-    active: amounts(8, 2000000),
-    cancelled: amounts(0, 0),
-    delivered: amounts(4, 900000),
-    returned: amounts(0, 0),
-    avgGoodsAmount: 250000,
-    profit,
-  });
+  const prev = (profit: ReturnType<typeof prof>) => ({ ...PREV, profit });
   const tile = () => owner(screen.getByText("Lợi nhuận gộp").closest(".ui-stat"));
 
   it("ca 1, 6: hiện lợi nhuận ước tính, tăng so kỳ trước thì ▲ xanh", async () => {

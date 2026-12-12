@@ -147,13 +147,19 @@ func dashboardDaySQL(s DataScope, p Period, b *sqlBuilder) (string, error) {
 	return strings.Join(parts, "\nUNION ALL\n"), nil
 }
 
-// dashboardHourSQL dựng câu theo giờ của kỳ p: tập đơn lên chưa hủy (MetricPlacedActive, cùng tập với ô Active).
-func dashboardHourSQL(s DataScope, p Period, b *sqlBuilder) (string, error) {
+// activeSetSQL dựng câu dùng tập đơn lên chưa hủy của kỳ p (MetricPlacedActive, cùng tập với ô Active, cùng phạm vi người
+// xem): branch là câu có đúng một %s cho thân tập (hourBranch, profitBranch).
+func activeSetSQL(branch string, s DataScope, p Period, b *sqlBuilder) (string, error) {
 	sel, err := orderSetSelect(s, OrderFilter{Period: p, Basis: BasisPlaced}, MetricPlacedActive, nil, b)
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf(hourBranch, sel), nil
+	return fmt.Sprintf(branch, sel), nil
+}
+
+// dashboardHourSQL dựng câu theo giờ của kỳ p (xem activeSetSQL).
+func dashboardHourSQL(s DataScope, p Period, b *sqlBuilder) (string, error) {
+	return activeSetSQL(hourBranch, s, p, b)
 }
 
 // hourRow là một dòng của câu theo giờ.
@@ -239,24 +245,21 @@ const profitBranch = `WITH order_set AS (
 	JOIN ord.order_items_v oi ON oi.order_id = os.order_id
 	JOIN catalog.variants_v v ON v.variant_id = oi.variant_id AND v.seller_id = oi.seller_id`
 
-// profitSQL dựng câu của Lợi nhuận gộp: cùng tập đơn với ô Active (đơn lên trong kỳ, chưa hủy; cùng phạm vi người xem).
+// profitSQL dựng câu của Lợi nhuận gộp của kỳ p (xem activeSetSQL).
 func profitSQL(s DataScope, p Period, b *sqlBuilder) (string, error) {
-	sel, err := orderSetSelect(s, OrderFilter{Period: p, Basis: BasisPlaced}, MetricPlacedActive, nil, b)
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf(profitBranch, sel), nil
+	return activeSetSQL(profitBranch, s, p, b)
 }
 
-// dashboardProfit chạy câu Lợi nhuận gộp cho kỳ p.
+// dashboardProfit chạy câu Lợi nhuận gộp cho kỳ p (một dòng tổng, kể cả khi không có đơn).
 func dashboardProfit(ctx context.Context, tx pgx.Tx, s DataScope, p Period) (Profit, error) {
-	rows, err := dashboardQuery(ctx, tx, s, p, profitSQL, "lợi nhuận gộp", func(r pgx.CollectableRow) (Profit, error) {
-		var o Profit
-		err := r.Scan(&o.GrossProfit, &o.LinesWithCost, &o.LinesMissingCost)
-		return o, err //nolint:wrapcheck // dashboardQuery bọc
-	})
-	if err != nil || len(rows) == 0 {
+	b := &sqlBuilder{}
+	q, err := profitSQL(s, p, b)
+	if err != nil {
 		return Profit{}, err
 	}
-	return rows[0], nil
+	var out Profit
+	if err := tx.QueryRow(ctx, q, b.args...).Scan(&out.GrossProfit, &out.LinesWithCost, &out.LinesMissingCost); err != nil {
+		return Profit{}, fmt.Errorf("đọc lợi nhuận gộp: %w", err)
+	}
+	return out, nil
 }

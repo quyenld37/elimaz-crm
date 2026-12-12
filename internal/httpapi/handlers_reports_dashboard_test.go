@@ -231,7 +231,8 @@ func checkReturnRate30(t *testing.T, all map[string]any, num func(any) string) {
 // test của module đã đúng).
 func TestReportsDashboard_Profit(t *testing.T) {
 	t.Parallel()
-	staff, keys := testkit.OpenStaff(t), cfaccesstest.AccessKeyServer(t)
+	staff := testkit.OpenStaff(t)
+	keys := cfaccesstest.AccessKeyServer(t)
 	tenant := staff.Tenant(t, "A")
 	seed := reportseed.New(t, staff.Owner, tenant)
 	shirt := seed.Variant(seed.Own(), "Áo thun", "AO-PF")
