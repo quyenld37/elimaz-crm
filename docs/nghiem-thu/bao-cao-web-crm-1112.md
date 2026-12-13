@@ -163,4 +163,19 @@ Web chạy với `COMMERCE_SOURCE=crm` trên stack CRM thật (Postgres, Valkey,
 
 **Lỗi thật đã tìm và sửa trong đợt này:** cửa sổ chồng của web (30 giây) ngắn hơn bộ đệm CRM (60 giây) làm hiện tồn kho cũ → 90 giây; API Tổng quan làm rơi trường `profit`.
 
+**Lượt chạy đầy đủ cuối (13/12, sau khi xóa 25 ca flash cũ, máy đang tải nặng):**
+
+| Bộ | Qua | Lỗi (hết giờ) | Bỏ qua | Chạy riêng lại các file lỗi |
+|---|---|---|---|---|
+| Chromium | 331 | 8 | 40 (28 là flash, chạy riêng và qua) | 26/26 qua (`fonts`, `home-cats-deal`, `home-design`, `unhappy`, `home-banners`) |
+| Safari | 669 | 5 | 76 | 4/5 file qua (`audit-0611`, `checkout`, `live-behaviour`, `radius-scale`); `look-page` chưa qua |
+| Promo | 26 | 0 | 0 | |
+| `crm-outage` | 1 | 0 | 0 | |
+| `product-measure` (CRM) | 6 | 0 | 0 | |
+
+- Mọi lỗi đều là hết giờ (treo), không có ca nào sai nội dung. Máy lúc đó tải trung bình 8–24, bộ nhớ trống rất ít, có hai bộ CRM khác chạy cùng lúc, và máy có dấu hiệu ngủ giữa chừng. Chưa chứng minh được máy chậm là nguyên nhân của từng ca.
+- **Chưa xử lý xong:** `look-page.spec.ts:67` ("trang riêng của một bộ phối") hết giờ lặp lại khi chạy riêng, trên cả Safari lẫn Chromium, dù trong lượt Chromium đầy đủ nó qua (5,3 phút). Ca này chờ web làm mới bản sao nội dung sau mỗi lần lưu (khoảng 62 giây mỗi lần). Chưa biết là lỗi thật hay nhạy với máy chậm; cần đọc `error-context.md` hoặc trace của ca này để biết.
+- Bỏ qua còn lại có lý do: 2 ca `checkout-note` trên Safari (sự kiện chỉ có trên Chromium, Chromium đã chạy ca này). Ca đồ ngủ không còn bị bỏ qua: ca chỉ được tạo ở nguồn dữ liệu mẫu. 25 ca flash/chiến dịch cũ đã xóa theo quyết định của chủ shop (13/12).
+- Số 335 / 666 ở bảng trên là lượt chạy trước khi xóa; số ở bảng này là lượt chạy sau cùng.
+
 **Còn lại (chưa phủ, không phải lỗi):** các nhóm "chưa phủ" ở trên; Lợi nhuận gộp trên crm-thu cần nhập giá vốn mới thấy số.
