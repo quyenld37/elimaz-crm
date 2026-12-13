@@ -333,6 +333,11 @@ fieldset.lock:disabled .card {
 
 /* Lên đơn trong popup (Hộp chat): thân popup nền be, thẻ trắng nổi lên; thanh lưu là chân cố định ngang hết popup,
    không hở hai bên, nội dung cuộn dưới nó. */
+/* Form 2 cột cần popup rộng hơn hộp thường 440px. Luật nằm ở đây (CSS đi cùng form), không ở CSS Hộp chat: màn Đơn
+   hàng không tải CSS Hộp chat nên popup Sửa đơn từng bị bóp vỡ. */
+.ui-panel-dialog:has(.ld.cols) {
+  max-width: 1040px;
+}
 .ui-panel-dialog:has(.ld.cols) .ui-dlg-b {
   padding: 0;
   gap: 0;

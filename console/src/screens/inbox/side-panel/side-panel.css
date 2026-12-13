@@ -343,11 +343,6 @@
   align-self: start;
 }
 
-/* Popup Lên đơn (OrderForm hai cột): rộng hơn hộp thường 440px. */
-.ui-panel-dialog:has(.ld.cols) {
-  max-width: 1040px;
-}
-
 /* Đơn nháp đang mở: mỗi đơn một dòng gọn (mã + tiền, hạn giữ hàng dưới), nút Tiếp tục bên phải; không thẻ nền riêng. */
 .side .draft-row {
   display: flex;

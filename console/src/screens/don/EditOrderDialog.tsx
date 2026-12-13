@@ -6,7 +6,7 @@ import { useState } from "react";
 import { getOrder, type Order } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { OrderForm } from "../len-don/OrderForm";
-import { Button, Dialog, Notice } from "../../ui";
+import { Dialog, Notice } from "../../ui";
 import { entityMeta, orderKey, reloadOrder } from "./orderData";
 
 export function EditOrderDialog({ order, onClose }: { order: Order; onClose: () => void }) {
@@ -34,7 +34,7 @@ export function EditOrderDialog({ order, onClose }: { order: Order; onClose: () 
   };
 
   return (
-    <Dialog open title={`Sửa đơn ${order.code}`} onClose={onClose} footer={<Button onClick={onClose}>Đóng</Button>}>
+    <Dialog open title={`Sửa đơn ${order.code}`} onClose={onClose}>
       {reloadError !== null && <Notice tone="err">{reloadError}</Notice>}
       <OrderForm
         key={`${String(snap.version ?? 0)}-${String(round)}`}
