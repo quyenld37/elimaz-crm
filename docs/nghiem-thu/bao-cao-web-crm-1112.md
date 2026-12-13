@@ -184,7 +184,8 @@ Web chạy với `COMMERCE_SOURCE=crm` trên stack CRM thật (Postgres, Valkey,
 | 3 | 338 | 1 | 50,1 phút | `delivery-estimate` (treo 15 phút) |
 | 4 | 337 | 2 | 39,3 phút | `look-page` (hết giờ 330 giây), `price-review` ở 390px (hết giờ 30 giây) |
 
-- **Không có lượt Chromium đầy đủ nào 0 lỗi.** Mọi ca lỗi đều là **hết giờ**, không ca nào sai nội dung, và các ca đã chạy riêng lại đều qua. Ca lỗi mỗi lượt một khác; Safari đầy đủ thì sạch (674 qua, 0 lỗi).
+- **Lượt 5 (14/12, máy rảnh, bản `f402ffb`): 339 qua, 0 lỗi, 37 bỏ qua, 33,8 phút. Chromium đầy đủ sạch.** Lượt này có thêm một dòng ghi thời gian bước dọn dữ liệu trước mỗi ca (không đổi hành vi, đã gỡ): bước dọn trung vị 0,5 giây, chậm nhất 1,2 giây trên 261 ca, nên không phải nguồn của các điểm treo ở bốn lượt trước. Nguyên nhân của các điểm treo ở lượt 1–4 vẫn chưa rõ (chưa chứng minh được là do máy).
+- **Lượt 1–4 không có lượt nào 0 lỗi.** Mọi ca lỗi đều là **hết giờ**, không ca nào sai nội dung, và các ca đã chạy riêng lại đều qua. Ca lỗi mỗi lượt một khác; Safari đầy đủ thì sạch (674 qua, 0 lỗi).
 - **Chưa tìm ra nguyên nhân** của các điểm treo ngẫu nhiên trong lượt Chromium. Log web và log CRM không có lỗi ở các đoạn đó; không phải do dữ liệu sót lại trong CRM (đã kiểm). `look-page` đặc biệt nhạy vì chờ 62 giây mỗi lần lưu.
 - **Việc tiếp theo cần quyết:** chạy Chromium đầy đủ với nhật ký chi tiết để bắt đúng bước treo (tốn 1–2 giờ máy), hoặc chấp nhận bản này.
 
