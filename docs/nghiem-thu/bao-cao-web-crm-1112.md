@@ -163,7 +163,19 @@ Web chạy với `COMMERCE_SOURCE=crm` trên stack CRM thật (Postgres, Valkey,
 
 **Lỗi thật đã tìm và sửa trong đợt này:** cửa sổ chồng của web (30 giây) ngắn hơn bộ đệm CRM (60 giây) làm hiện tồn kho cũ → 90 giây; API Tổng quan làm rơi trường `profit`.
 
-**Lượt chạy đầy đủ cuối (13/12, sau khi xóa 25 ca flash cũ, máy đang tải nặng):**
+**Lượt chạy đầy đủ sau cùng (13–14/12, máy rảnh, tải 3–4, sau khi xóa 25 ca flash cũ):**
+
+| Bộ | Qua | Lỗi | Bỏ qua | Chạy riêng lại ca lỗi |
+|---|---|---|---|---|
+| Safari (iPhone + desktop) | **674** | **0** | 76 | không cần |
+| Chromium | 331 | 8 (hết giờ, nhóm trang sản phẩm: `price-review`, `product-bar-first-screen`, `product-cart`, `product-design`) | 37 | 32/32 qua trong 2,1 phút |
+
+- Safari sạch hoàn toàn. Chromium vẫn có một cụm ca hết giờ 15–17 phút mỗi ca trong lượt chạy đầy đủ (lượt trước là nhóm trang chủ, lượt này là nhóm trang sản phẩm; mỗi lần một nhóm khác nhau) và các ca đó qua khi chạy riêng. Không ca nào sai nội dung. Chưa tìm ra nguyên nhân: chưa chứng minh được đó là máy hay một điểm treo ngẫu nhiên trong lượt chạy dài của Chromium (2,1 giờ); nên theo dõi.
+- Bỏ qua còn lại có lý do: 28 ca flash chỉ chạy khi bật cờ (chạy riêng, qua), 2 ca `checkout-note` trên Safari (sự kiện chỉ có trên Chromium, Chromium đã chạy ca này).
+
+Lượt chạy trước (máy tải nặng), giữ lại để đối chiếu:
+
+**Lượt chạy đầy đủ trước (13/12, máy đang tải nặng):**
 
 | Bộ | Qua | Lỗi (hết giờ) | Bỏ qua | Chạy riêng lại các file lỗi |
 |---|---|---|---|---|
