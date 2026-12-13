@@ -29,7 +29,7 @@ const (
 	MaxLabelShipments = 200
 	// labelURLTTL: hạn của đường dẫn tải nhãn ký sẵn.
 	labelURLTTL = 5 * time.Minute
-	// labelFileName: tên tệp khi trình duyệt tải nhãn về.
+	// labelFileName: tên tệp ghi ở dòng tệp nhãn.
 	labelFileName = "nhan-van-don.pdf"
 
 	// LabelFileExpired là errorCode của lô ready mà tệp nhãn đã quá hạn giữ hay mất (không có URL).
@@ -165,7 +165,8 @@ func (s *Service) LabelBatch(ctx context.Context, tx pgx.Tx, id uuid.UUID, autho
 		if s.d.Files == nil {
 			return LabelBatchView{}, errFilesNotWired
 		}
-		v.URL, err = files.DownloadURL(ctx, tx, s.d.Files, b.FileID.Bytes, labelURLTTL, labelFileName)
+		// Không tên tải về: trình duyệt mở PDF ngay trong tab để in (chủ shop 13/12), không ép lưu tệp.
+		v.URL, err = files.DownloadURL(ctx, tx, s.d.Files, b.FileID.Bytes, labelURLTTL, "")
 		switch {
 		case errors.Is(err, files.ErrExpired), errors.Is(err, files.ErrNotFound):
 			// Tệp quá hạn giữ 30 ngày hay đã mất: lô vẫn ready, không có đường dẫn; in lại tạo lô mới.

@@ -67,7 +67,7 @@ async function openLabels(body?: LabelBatchCreated) {
 
 const created: LabelBatchCreated = {
   batches: [
-    { id: B1, carrierAccountId: ACC_VTP, count: 3 },
+    { id: B1, carrierAccountId: ACC_VTP, count: 2 },
     { id: B2, carrierAccountId: ACC_BEST, count: 1 },
   ],
   skipped: [],
@@ -212,7 +212,7 @@ describe("Đóng gói — in nhãn theo lô (VC04)", () => {
       id: B1,
       carrierAccountId: ACC_VTP,
       status: "ready",
-      count: 3,
+      count: 2,
       url: "https://files.example/vtp.pdf?sig=1",
       createdAt: "2026-11-21T08:20:00Z",
     });
@@ -226,7 +226,7 @@ describe("Đóng gói — in nhãn theo lô (VC04)", () => {
     });
     expect(fake.writes[0]?.key).toMatch(/.+/);
     expect(await within(dlg).findByText("Viettel Post — Kho chính")).toBeTruthy();
-    const link = await within(dlg).findByRole("link", { name: "Mở tệp nhãn (PDF)" });
+    const link = await within(dlg).findByRole("link", { name: "Mở nhãn để in" });
     expect(link.getAttribute("href")).toBe("https://files.example/vtp.pdf?sig=1");
     expect(within(dlg).getByText("Best Express — Kho chính")).toBeTruthy();
     expect(within(dlg).getByText("1 vận đơn · đang lấy nhãn từ hãng…")).toBeTruthy();
@@ -238,14 +238,14 @@ describe("Đóng gói — in nhãn theo lô (VC04)", () => {
   });
 
   it("lô lỗi: 'Thử lại lô …' gửi lại đúng vận đơn của tài khoản đó, lô khác giữ nguyên", async () => {
-    fake.batches.set(B1, { id: B1, carrierAccountId: ACC_VTP, status: "failed", count: 3, createdAt: "" });
+    fake.batches.set(B1, { id: B1, carrierAccountId: ACC_VTP, status: "failed", count: 2, createdAt: "" });
     fake.batches.set(B2, { id: B2, carrierAccountId: ACC_BEST, status: "pending", count: 1, createdAt: "" });
-    fake.batches.set(B3, { id: B3, carrierAccountId: ACC_VTP, status: "pending", count: 3, createdAt: "" });
+    fake.batches.set(B3, { id: B3, carrierAccountId: ACC_VTP, status: "pending", count: 2, createdAt: "" });
     const dlg = await openLabels(created);
     expect(await within(dlg).findByText("Viettel Post — Kho chính: hãng không trả nhãn.")).toBeTruthy();
     fake.replies.push({
       status: 202,
-      body: { batches: [{ id: B3, carrierAccountId: ACC_VTP, count: 3 }], skipped: [] },
+      body: { batches: [{ id: B3, carrierAccountId: ACC_VTP, count: 2 }], skipped: [] },
     });
     fireEvent.click(within(dlg).getByRole("button", { name: "Thử lại lô Viettel Post — Kho chính" }));
     await waitFor(() => {
@@ -253,7 +253,7 @@ describe("Đóng gói — in nhãn theo lô (VC04)", () => {
     });
     expect(fake.writes[1]?.body).toEqual({ shipmentIds: [40, 41, 42].map(shipId) });
     expect(fake.writes[1]?.key).not.toBe(fake.writes[0]?.key);
-    expect(await within(dlg).findAllByText("3 vận đơn · đang lấy nhãn từ hãng…")).toHaveLength(1);
+    expect(await within(dlg).findAllByText("2 vận đơn · đang lấy nhãn từ hãng…")).toHaveLength(1);
     expect(within(dlg).queryByText("Viettel Post — Kho chính: hãng không trả nhãn.")).toBeNull();
     expect(within(dlg).getByText("1 vận đơn · đang lấy nhãn từ hãng…")).toBeTruthy();
   });

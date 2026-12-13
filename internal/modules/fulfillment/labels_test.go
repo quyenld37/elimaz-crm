@@ -273,6 +273,10 @@ func (e *labelEnv) checkReady(out fulfillment.LabelBatchCreated) {
 		if v.Status != "ready" || v.URL == "" || v.ErrorCode != "" || v.Count != b.Count {
 			e.t.Fatalf("lô sau worker = %+v, muốn ready có URL", v)
 		}
+		// Mở ngay trong tab trình duyệt để in, không ép tải về (chủ shop 13/12: "in nhãn không mở được").
+		if strings.Contains(v.URL, "attachment") {
+			e.t.Fatalf("URL nhãn ép tải về (attachment): %s", v.URL)
+		}
 		if pdf := e.content(b.ID); !bytes.HasPrefix(pdf, []byte("%PDF-")) {
 			e.t.Fatalf("tệp nhãn không phải PDF: %q", pdf[:min(len(pdf), 20)])
 		}

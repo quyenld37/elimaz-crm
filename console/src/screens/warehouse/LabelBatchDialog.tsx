@@ -80,7 +80,7 @@ function BatchRow({
       </span>
       {url !== null ? (
         <Button href={url} target="_blank">
-          Mở tệp nhãn (PDF)
+          Mở nhãn để in
         </Button>
       ) : (
         <Button disabled>Mở tệp nhãn</Button>
@@ -137,7 +137,7 @@ export function LabelBatchDialog({ created, rows, canReadAccounts, onClose }: La
     <Dialog
       open
       closeButton={false}
-      title={`In nhãn · ${String(rows.length)} vận đơn`}
+      title={`In nhãn · ${String(batches.reduce((n, b) => n + b.count, 0) + created.skipped.length)} vận đơn`}
       onClose={onClose}
       footer={
         <Button variant="text" onClick={onClose}>
@@ -167,10 +167,6 @@ export function LabelBatchDialog({ created, rows, canReadAccounts, onClose }: La
         )}
         {batches.length === 0 && skipped.length === 0 && <p className="muted">Không có vận đơn nào để in.</p>}
         {retry.message !== null && <Notice tone="err">{retry.message}</Notice>}
-        <p className="hint">
-          Nhãn đúng mẫu của hãng; không ghép tệp giữa các hãng. Liên kết tệp hết hạn sau 5 phút, mở lại thì lấy liên kết
-          mới. In lại không đổi cột &quot;Đóng gói&quot;.
-        </p>
       </Stack>
     </Dialog>
   );
