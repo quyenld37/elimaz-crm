@@ -18,6 +18,8 @@ export interface WorkQueue {
   total: number;
   hasPrev: boolean;
   hasNext: boolean;
+  /** Mục › sẽ mở (null: hết); màn dùng để tải sẵn, chuyển mục không chớp trắng. */
+  nextId: string | null;
   open: (id: string) => void;
   close: () => void;
   prev: () => void;
@@ -54,6 +56,7 @@ export function useWorkQueue(ids: readonly string[]): WorkQueue {
     total: ids.length,
     hasPrev: cur !== null && prevAt >= 0 && ids[prevAt] !== undefined,
     hasNext,
+    nextId: cur === null ? null : (ids[nextAt] ?? null),
     open: (id) => {
       setCur({ id, at: Math.max(ids.indexOf(id), 0) });
     },

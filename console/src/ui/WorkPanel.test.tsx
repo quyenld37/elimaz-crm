@@ -65,10 +65,12 @@ describe("useWorkQueue", () => {
     act(() => {
       result.current.open("b");
     });
+    expect(result.current.nextId).toBe("c");
     ids = ["a", "c"];
     rerender();
     expect(result.current.current).toBe("b");
     expect(result.current.index).toBe(-1);
+    expect(result.current.nextId).toBe("c");
     act(() => {
       result.current.next();
     });
@@ -155,6 +157,7 @@ describe("WorkPanel", () => {
       total: 3,
       hasPrev: true,
       hasNext: true,
+      nextId: "y",
       open: f,
       close: f,
       prev: f,

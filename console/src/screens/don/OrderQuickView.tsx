@@ -4,7 +4,7 @@
 // đơn; nút chính khóa tới khi đơn mới mở đọc xong từ máy chủ (bấm đúp không chạy luôn đơn kế). Đơn ở bước khác (đang
 // tạo vận đơn, đang giao…) hiện khối Vận chuyển như trang chi tiết; trang đầy đủ ở ⋯ của khung.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { getOrder, type Order, type OrderListItem } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
@@ -55,6 +55,17 @@ export function OrderQuickView({
     queryFn: () => unwrap(getOrder({ path: { id } })),
   });
   const ready = q.isSuccess && q.isFetchedAfterMount && !q.isFetching;
+  // Tải sẵn đơn kế tiếp: xong bước tự mở đơn kế thì hiện ngay, không chớp trắng "Đang tải đơn".
+  const qc = useQueryClient();
+  const nextId = queue.nextId;
+  useEffect(() => {
+    if (nextId === null) return;
+    qc.query({
+      queryKey: orderKey(nextId),
+      meta: entityMeta(nextId),
+      queryFn: () => unwrap(getOrder({ path: { id: nextId } })),
+    }).catch(() => undefined);
+  }, [qc, nextId]);
   const o = q.data;
   const name = o?.customer?.fullName ?? row?.customerName ?? "";
   const phone = o?.shipAddress?.phone ?? row?.shipPhone;
