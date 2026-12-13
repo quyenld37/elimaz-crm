@@ -173,6 +173,8 @@ Web chạy với `COMMERCE_SOURCE=crm` trên stack CRM thật (Postgres, Valkey,
 - Safari sạch hoàn toàn. Chromium vẫn có một cụm ca hết giờ 15–17 phút mỗi ca trong lượt chạy đầy đủ (lượt trước là nhóm trang chủ, lượt này là nhóm trang sản phẩm; mỗi lần một nhóm khác nhau) và các ca đó qua khi chạy riêng. Không ca nào sai nội dung. Chưa tìm ra nguyên nhân: chưa chứng minh được đó là máy hay một điểm treo ngẫu nhiên trong lượt chạy dài của Chromium (2,1 giờ); nên theo dõi.
 - Bỏ qua còn lại có lý do: 28 ca flash chỉ chạy khi bật cờ (chạy riêng, qua), 2 ca `checkout-note` trên Safari (sự kiện chỉ có trên Chromium, Chromium đã chạy ca này).
 
+**Lượt Chromium đầy đủ thứ ba (14/12, máy rảnh): 338 qua, 1 lỗi, 37 bỏ qua, chạy 34,5 phút** (hai lượt trước 2,1 giờ vì bị máy làm chậm). Ca lỗi duy nhất `look-page` hết giờ ở 3,4 phút trên máy rảnh: biên thời gian dự phòng quanh bước chờ bản sao nội dung (62 giây mỗi lần lưu) chỉ có 13 giây, nên bị vượt. **Đã sửa** (commit `crm-staff.ts`, dự phòng 60 giây) và chạy lại: qua (5,3 phút). Chưa chạy lại cả bộ Chromium sau sửa này; ca duy nhất bị ảnh hưởng đã qua.
+
 Lượt chạy trước (máy tải nặng), giữ lại để đối chiếu:
 
 **Lượt chạy đầy đủ trước (13/12, máy đang tải nặng):**
