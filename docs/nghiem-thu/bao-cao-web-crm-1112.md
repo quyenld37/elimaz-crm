@@ -175,6 +175,19 @@ Web chạy với `COMMERCE_SOURCE=crm` trên stack CRM thật (Postgres, Valkey,
 
 **Lượt Chromium đầy đủ thứ ba (14/12, máy rảnh): 338 qua, 1 lỗi, 37 bỏ qua, chạy 34,5 phút** (hai lượt trước 2,1 giờ vì bị máy làm chậm). Ca lỗi duy nhất `look-page` hết giờ ở 3,4 phút trên máy rảnh: biên thời gian dự phòng quanh bước chờ bản sao nội dung (62 giây mỗi lần lưu) chỉ có 13 giây, nên bị vượt. **Đã sửa** (commit `crm-staff.ts`, dự phòng 60 giây) và chạy lại: qua (5,3 phút). Chưa chạy lại cả bộ Chromium sau sửa này; ca duy nhất bị ảnh hưởng đã qua.
 
+**Bốn lượt Chromium đầy đủ liên tiếp (13–14/12) sau khi xóa 25 ca flash cũ, tổng hợp:**
+
+| Lượt | Qua | Lỗi | Thời gian | Ca lỗi |
+|---|---|---|---|---|
+| 1 | 331 | 8 | 2,1 giờ | nhóm trang sản phẩm, mỗi ca treo 15–17 phút |
+| 2 | 338 | 1 | 34,5 phút | `look-page` (biên thời gian mỏng, đã sửa) |
+| 3 | 338 | 1 | 50,1 phút | `delivery-estimate` (treo 15 phút) |
+| 4 | 337 | 2 | 39,3 phút | `look-page` (hết giờ 330 giây), `price-review` ở 390px (hết giờ 30 giây) |
+
+- **Không có lượt Chromium đầy đủ nào 0 lỗi.** Mọi ca lỗi đều là **hết giờ**, không ca nào sai nội dung, và các ca đã chạy riêng lại đều qua. Ca lỗi mỗi lượt một khác; Safari đầy đủ thì sạch (674 qua, 0 lỗi).
+- **Chưa tìm ra nguyên nhân** của các điểm treo ngẫu nhiên trong lượt Chromium. Log web và log CRM không có lỗi ở các đoạn đó; không phải do dữ liệu sót lại trong CRM (đã kiểm). `look-page` đặc biệt nhạy vì chờ 62 giây mỗi lần lưu.
+- **Việc tiếp theo cần quyết:** chạy Chromium đầy đủ với nhật ký chi tiết để bắt đúng bước treo (tốn 1–2 giờ máy), hoặc chấp nhận bản này.
+
 Lượt chạy trước (máy tải nặng), giữ lại để đối chiếu:
 
 **Lượt chạy đầy đủ trước (13/12, máy đang tải nặng):**
