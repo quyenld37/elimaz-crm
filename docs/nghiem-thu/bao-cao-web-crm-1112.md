@@ -152,12 +152,12 @@ Web chạy với `COMMERCE_SOURCE=crm` trên stack CRM thật (Postgres, Valkey,
 **Các ca bỏ qua, lý do từng nhóm:**
 - `flash-sale` 28/56: chỉ chạy khi bật cờ → đã chạy riêng (trên).
 - `visual-baseline` 8/16: ảnh chuẩn là của dữ liệu mẫu nên bỏ qua trên nguồn CRM. **Đã chạy trên nguồn dữ liệu mẫu (13/12):** chromium 8/8 qua, Safari 16/16 qua, tức giao diện đã duyệt không lệch.
-- `promotions` (promo) 24: các ca kiểm giao diện giá khuyến mãi theo cơ chế chương trình cũ (`.pdp-sale-band`, `.sale-price`, `.home-flash-strip`, nhãn "Giảm 10%"). **Đã thử (13/12):** tạo một đợt flash thật trong CRM (chân váy 449.000) và chạy 8 test; sau khi sửa reseed để không xóa giữ hàng của đợt flash, đợt flash tồn tại suốt lượt chạy, nhưng 24/24 ca lỗi vì web nguồn CRM không vẽ các phần tử giao diện cũ đó (flash của CRM có giao diện riêng, đã được phủ bằng `flash-sale.spec.ts`: chromium 28, Safari 56 qua). Kết luận: 24 ca này **không áp dụng cho nguồn CRM**; đã hoàn lại thay đổi thử nghiệm.
+- `promotions` (promo) 24 ca flash/chiến dịch cũ: **đã xóa khỏi bộ test (13/12, chủ shop: flash sale, banner trang chủ, chiến dịch tạo mới hết trong CRM, không dùng gì của web cũ)**. Trước khi xóa đã thử chạy trên một đợt flash thật của CRM: 24/24 lỗi vì web nguồn CRM không vẽ giao diện giá khuyến mãi cũ. Phần flash của CRM được phủ bằng `flash-sale.spec.ts` (chromium 28, Safari 56 qua): trang chủ, trang flash, trang sản phẩm, ô điện thoại, trang giữ suất, hoàn tất đơn COD (tổng 329.000, không có ô mã giảm giá). Bộ promo sau khi xóa: 26 qua, 0 bỏ qua, 0 lỗi.
 - `cart-addons`: trước bỏ qua 4 (chromium) + 8 (Safari) vì chưa có số bán chạy. **Đã phủ (13/12):** test tự tạo một đơn trên CRM rồi chờ web nhận số bán chạy (10 phút một lần); chromium 4/4 qua, Safari 8/8 qua.
 - `product-measure` 3/6: mẫu đồ ngủ không có biến thể/ảnh trong CRM → **chưa phủ**.
 - `checkout-note` 2 (chỉ Safari): sự kiện gõ tiếng Việt chỉ có trên Chromium.
 - `seo` 1/2: ca sitemap cần `SITE_URL`. **Đã chạy với `SITE_URL` (13/12):** chromium 7/7, Safari 14/14 qua, không bỏ qua ca nào.
-- `crm-outage` 1/2: ca "CRM dừng lúc flash sale" là ca giữ chỗ cho flash sale vòng hai, cùng nhóm chờ quyết định bật flash cho CRM.
+- `crm-outage` 1/2: ca giữ chỗ "CRM dừng lúc flash sale" đã xóa cùng đợt (13/12); ca cần `SITE_URL` đã chạy riêng và qua.
 
 **GitHub (repo web mới, fork):** workflow integration chạy với CRM `9156707c`: promo, chromium (55 ca), Safari (285 ca) đều qua; `crm-branch-tests` qua. CRM CI (ci, console-e2e, imager-vips, image) xanh.
 
