@@ -207,3 +207,5 @@ Lượt chạy trước (máy tải nặng), giữ lại để đối chiếu:
 - Số 335 / 666 ở bảng trên là lượt chạy trước khi xóa; số ở bảng này là lượt chạy sau cùng.
 
 **Còn lại (chưa phủ, không phải lỗi):** các nhóm "chưa phủ" ở trên; Lợi nhuận gộp trên crm-thu cần nhập giá vốn mới thấy số.
+
+**Safari đầy đủ trên bản cuối (14/12, web `f402ffb`, CRM `9156707c`):** **674 qua, 0 lỗi**, 76 bỏ qua (56 flash khi tắt cờ, chạy riêng có cờ đã qua; 16 so ảnh giao diện chỉ có ảnh chuẩn theo dữ liệu mẫu; 2 seo cần `SITE_URL`, chạy riêng đã qua; 2 `checkout-note` chỉ có trên Chromium), 1,0 giờ. `look-page` qua trên cả iPhone và desktop (5,2 phút mỗi ca). Cùng với Chromium lượt 5 (339 qua, 0 lỗi) và promo (26 qua), cả ba bộ chạy đầy đủ trên bản cuối đều không có ca lỗi. Chỗ duy nhất chưa phủ: so ảnh giao diện theo dữ liệu CRM (cần chủ shop duyệt ảnh chuẩn mới).
