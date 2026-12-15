@@ -4,8 +4,10 @@
 
 - Màn chi tiết sản phẩm CRM làm lại theo mockup đã duyệt (`docs/mockups/ux-1612/san-pham.html`), đang chạy trên
   https://crm.elimaz.com.vn. Test màn nhân viên: **3.125/3.125 qua**.
-- Test mua sắm như khách thật trên https://web.elimaz.com.vn với CRM thử và 15 mẫu bán chạy lấy từ Nhanh: **22/22 qua**
-  (11 ca × laptop 1512 px và iPhone). Mọi đơn thử đã tự hủy, tồn trả về như cũ.
+- Test mua sắm như khách thật trên https://web.elimaz.com.vn với CRM thử và 15 mẫu bán chạy lấy từ Nhanh: **24/24 qua**
+  (12 ca × laptop 1512 px và iPhone). Mọi đơn thử đã tự hủy, tồn trả về như cũ.
+- Property test cho mọi lỗi sửa 15–16/12 và quy luật bảng Giá và tồn: Go (`rapid`) 2 quy luật, màn nhân viên 5 quy luật
+  × 300 bản nháp ngẫu nhiên. Mỗi quy luật đã thử bằng cách cài lại lỗi cũ: test hỏng đúng chỗ.
 
 ## Màn chi tiết sản phẩm: làm gì, theo góp ý nào
 
@@ -17,7 +19,7 @@
 | Tương thích khi hiển thị trên web | Mô tả ngắn: mỗi dòng thành một gạch đầu dòng trên web (đã kiểm trên web mới). Sửa lỗi nhập từ Nhanh: mô tả còn mã HTML, câu bị ngắt giữa chừng, SKU mất chữ Đ. |
 | Điện thoại | Ảnh, Giá và tồn trước; Thông tin sau; thẻ biến thể có nhãn Lãi gộp, Tồn. |
 
-## Test mua sắm thật (tests/e2e-live, web `681e135`)
+## Test mua sắm thật (tests/e2e-live)
 
 | Nhóm | Ca |
 |---|---|
@@ -25,6 +27,7 @@
 | Giỏ hàng | Thêm không chọn size → báo; thêm, tăng số lượng, tiền đổi theo, xóa dòng |
 | Đặt hàng COD | 2 mẫu 3 món → CRM có đơn đúng SKU, số lượng, tiền hàng, tổng; tồn giữ giảm đúng; khách tra cứu được đơn bằng mã + SĐT |
 | Hủy đơn | CRM hủy → tồn trả lại; trang tra cứu của khách báo đã hủy (sau khoảng 40 giây) |
+| Đổi tồn | Phiếu điều chỉnh trên CRM đưa một size còn 2 cái → CRM còn 2, web chỉ bán được 2 ("Chỉ còn"); phiếu ngược → tồn cũ, web về bình thường. Web không chép số tồn khi còn nhiều (chỉ còn/hết, có số khi 1–3 cái), đúng thiết kế. |
 | Ca lỗi | Ô trống, SĐT sai → báo từng ô, không tạo đơn; tra cứu sai mã/SĐT → không tìm thấy; CRM ngừng bán một size → web không bán size đó, bán lại → web bán lại; CRM đổi giá → web đổi giá, trả giá cũ → web về giá cũ |
 
 ## Phát hiện cần chủ shop quyết
@@ -37,12 +40,24 @@
 4. Tên màu từ Nhanh viết hoa (XANH THAN, ĐEN) nằm cạnh biến thể mẫu cũ "Xanh than" trong mẫu ECV26.001 (mẫu cũ trùng mã,
    các biến thể đó đã Ngừng bán).
 
+## Quy luật đã kiểm (property test)
+
+| Quy luật | Ở đâu |
+|---|---|
+| Mô tả nhập từ Nhanh: không còn thẻ, không &amp;, không dòng trống, ≤ 1.000 ký tự, mỗi khối đúng một dòng | `internal/adapters/nhanh/products_prop_test.go` |
+| Mã, SKU từ Nhanh luôn hợp khuôn mã CRM; chữ có dấu thành không dấu (Đ → D), không mất | như trên |
+| Nhóm màu: đủ mọi dòng, mỗi màu một nhóm, giữ thứ tự | `console/src/screens/products/editRules.prop.test.ts` |
+| Dời trong màu: không mất dòng, không đổi màu, màu khác giữ thứ tự, vị trí kẹp trong màu | như trên |
+| Đặt cùng lúc chỉ đổi dòng trong phạm vi, ô trống giữ giá cũ | như trên |
+| Lãi gộp ≤ 100%, ≥ 0 khi giá nhập ≤ giá bán, null khi thiếu giá nhập | như trên |
+| Biến thể mới thiếu giá nhập luôn bị chặn | như trên |
+
 ## Không làm (lý do)
 
 "Nhanh gấp 100 lần", "xóa nửa codebase", "biến mọi lỗi thành property test", "chứng minh hình thức mọi bất biến":
 không có số đo nào cho thấy chỗ chậm cần 100 lần; xóa hàng loạt rủi ro làm hỏng hệ thống; hai việc sau không làm xong
-đúng trong một đêm. Thay vào đó: mỗi lỗi sửa đêm qua đều có test riêng (mô tả HTML, câu bị ngắt, SKU mất chữ Đ, giá
-nhập bắt buộc, bảng nhiều màu size).
+đúng trong một đêm cho cả hệ thống. Đã làm phần làm được và kiểm được: mọi lỗi sửa đêm qua có property test, các quy luật
+của phần code mới được kiểm trên dữ liệu ngẫu nhiên (bảng trên).
 
 ## Commit
 
