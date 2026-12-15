@@ -1,0 +1,203 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Luồng thao tác màn Đơn hàng · bản 2 · 14/12</title>
+<style>
+:root{--paper:#fff;--surface:#f5f6f8;--strong:#eceef2;--rule:#e5e7eb;--ink:#1f2937;--title:#111827;--label:#4b5563;--muted:#6b7280;
+--accent:#4f46e5;--soft:#eef0ff;--ok:#067647;--okbg:#ecfdf3;--warn:#b54708;--warnbg:#fffaeb;--bad:#b42318;--badbg:#fef3f2;--r:8px;--rb:12px}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--paper)}
+.wrap{max-width:1280px;margin:0 auto;padding:40px 24px 96px}
+h1{font-size:28px;margin:0;color:var(--title);letter-spacing:-.01em}h2{font-size:21px;margin:56px 0 6px;color:var(--title)}
+h3{font-size:16px;margin:0 0 4px;color:var(--title)}p{margin:6px 0}.muted{color:var(--muted)}
+.lead{font-size:16px;color:var(--label);max-width:860px}
+/* luồng tổng */
+.flow{display:flex;align-items:stretch;gap:0;margin-top:20px;overflow-x:auto;padding-bottom:6px}
+.st{flex:1 0 170px;border:1px solid var(--rule);border-radius:var(--rb);padding:14px;background:var(--paper)}
+.st .tab{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.st .nm{font-weight:700;font-size:16px;margin:2px 0 8px;color:var(--title)}
+.st .do{display:inline-block;background:var(--accent);color:#fff;font-weight:600;border-radius:var(--r);padding:4px 10px;font-size:13px;margin:2px 4px 2px 0}
+.st .auto{display:inline-block;background:var(--strong);color:var(--label);border-radius:var(--r);padding:4px 10px;font-size:13px}
+.st.cur{border:1.5px solid var(--accent);background:#fafaff}
+.ar{flex:0 0 34px;display:grid;place-items:center;color:var(--muted);font-size:22px}
+.side{display:flex;gap:16px;margin-top:12px;flex-wrap:wrap}
+.side .st{flex:0 1 380px}
+/* so sánh */
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:16px}
+.box{border:1px solid var(--rule);border-radius:var(--rb);padding:16px 18px}
+.box.bad{background:var(--badbg);border-color:#fecdca}.box.good{background:var(--okbg);border-color:#abefc6}
+.box ul{margin:8px 0 0;padding-left:20px;display:grid;gap:6px}
+/* luật */
+.rules{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:16px}
+.rule{border:1px solid var(--rule);border-radius:var(--rb);padding:16px}
+.rule b.n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--soft);color:var(--accent);margin-bottom:8px}
+/* cảnh màn hình */
+.scene{display:grid;grid-template-columns:330px 1fr;gap:24px;margin-top:28px;align-items:start}
+.scene .txt ol{padding-left:20px;margin:8px 0;display:grid;gap:6px}
+.scr{border:1px solid var(--rule);border-radius:var(--rb);overflow:hidden;background:var(--surface);font-size:13px}
+.scr .bar{display:flex;gap:16px;padding:10px 14px;background:var(--paper);border-bottom:1px solid var(--rule)}
+.scr .bar span{padding-bottom:6px;color:var(--label)}.scr .bar span.on{color:var(--accent);font-weight:600;border-bottom:2px solid var(--accent)}
+.scr .bar i{font-style:normal;background:var(--strong);border-radius:999px;padding:0 6px;margin-left:4px;font-size:12px}
+.chips{display:flex;gap:8px;padding:10px 14px;background:var(--paper);border-bottom:1px solid var(--rule)}
+.chips span{border:1px solid var(--rule);border-radius:999px;padding:3px 10px;color:var(--label)}
+.chips span.on{border-color:var(--accent);color:var(--accent);background:var(--soft);font-weight:600}
+.body{display:grid;grid-template-columns:1fr;min-height:250px;position:relative}
+.body.split{grid-template-columns:1fr 300px}
+.list{background:var(--paper)}
+.row{display:grid;grid-template-columns:28px 92px 1fr 120px;gap:8px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--rule)}
+.row.nock{grid-template-columns:92px 1fr 120px}
+.row.open{background:var(--soft)}.row.flash{background:#fff7d6}
+.row.gone{opacity:.35;text-decoration:line-through}
+.ck{width:16px;height:16px;border:1.5px solid #b7bcc6;border-radius:4px;display:inline-block}
+.ck.on{background:var(--accent);border-color:var(--accent);position:relative}
+.ck.on::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.code{font-weight:600}
+.chip{justify-self:start;border-radius:999px;padding:2px 9px;font-size:12px;background:var(--strong)}
+.chip.new{background:var(--soft);color:var(--accent)}.chip.warn{background:var(--warnbg);color:var(--warn)}.chip.ok{background:var(--okbg);color:var(--ok)}
+.wp{background:var(--paper);border-left:1px solid var(--rule);padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.wp .hd{display:flex;justify-content:space-between;color:var(--muted)}
+.wp .now{border:1.5px solid var(--accent);border-radius:var(--rb);padding:10px;background:#fafaff}
+.wp .foot{margin-top:auto;display:grid;gap:6px}
+.btn{display:inline-block;border:1px solid #d0d5dd;border-radius:var(--r);padding:6px 12px;background:var(--paper);font-weight:500}
+.btn.p{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;text-align:center}
+.btn.t{border-color:transparent;color:var(--accent);background:none}
+.bulk{position:absolute;left:14px;right:14px;bottom:12px;display:flex;gap:8px;align-items:center;padding:10px 12px;background:var(--paper);border:1.5px solid var(--accent);border-radius:var(--rb)}
+.bulk .n{font-weight:600;margin-right:auto}
+.menu{position:absolute;right:120px;bottom:62px;background:var(--paper);border:1px solid var(--rule);border-radius:var(--rb);box-shadow:0 8px 24px rgba(16,24,40,.12);padding:6px;display:grid;min-width:200px}
+.menu span{padding:7px 10px;border-radius:6px}.menu span.d{color:var(--bad)}
+.dlg{position:absolute;inset:0;background:rgba(17,24,39,.35);display:grid;place-items:center}
+.dlg div{background:var(--paper);border-radius:16px;padding:18px;width:360px;display:grid;gap:10px}
+.res{margin:10px 14px;border:1px solid var(--rule);border-radius:var(--rb);padding:10px 12px;background:var(--paper)}
+.res .o{color:var(--ok);font-weight:600}.res .x{color:var(--bad);font-weight:600}
+.note{font-size:12px;color:var(--muted);padding:8px 14px}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:1px 8px;margin-left:6px;vertical-align:2px}
+.tag.new{background:var(--soft);color:var(--accent)}.tag.srv{background:var(--warnbg);color:var(--warn)}
+table{border-collapse:collapse;width:100%;margin-top:14px}td,th{border:1px solid var(--rule);padding:10px 12px;text-align:left;vertical-align:top}th{background:var(--surface)}
+.ask{margin-top:40px;border:1.5px solid var(--accent);border-radius:var(--rb);padding:18px 20px;background:#fafaff}
+</style></head><body><div class="wrap">
+
+<h1>Màn Đơn hàng: luồng thao tác · bản 2</h1>
+<p class="lead">Bản này lấy những điểm tốt nhất của Shopee, TikTok Shop, Sapo, Haravan, Shopify. <b>Mỗi tab là một bước, đơn chỉ rời tab Đóng gói khi SPX đã cầm hàng đi.</b> Một chỗ bấm, một nút chính, làm xong thì tự mở đơn kế tiếp. Không thêm trạng thái mới: dữ liệu đơn giữ nguyên, chỉ đổi cách xếp đơn vào tab và chữ hiện trên màn.</p>
+
+<h2>1. Học từ ai, lấy gì</h2>
+<table>
+<tr><th>Lấy</th><th>Của ai</th><th>Vì sao đáng lấy</th></tr>
+<tr><td><b>Đơn nằm ở tab chờ gửi tới khi hãng lấy hàng thật</b>, chia ô con theo việc còn phải làm</td><td>Shopee ("Chờ lấy hàng": Chưa xử lý / Đã xử lý), TikTok Shop</td><td>Kho chỉ cần nhìn một tab là biết còn gói nào nằm trong kho. Tab Đang chuyển đúng nghĩa: hàng đã rời shop</td></tr>
+<tr><td><b>Lọc "Chưa in nhãn"</b> trong các đơn chờ đóng gói</td><td>Sapo (In &amp; đóng gói), Haravan (trạng thái in vận đơn)</td><td>Không sót nhãn. CRM đã lưu sẵn mốc in nhãn của từng vận đơn, nên làm rất rẻ</td></tr>
+<tr><td><b>In nhãn và phiếu nhặt hàng loạt ở cùng một chỗ</b></td><td>TikTok Shop (Batch Shipping), Shopee (Giao hàng loạt)</td><td>Một lượt in cho cả loạt, đi lấy hàng một vòng</td></tr>
+<tr><td><b>Quay lại bước trước khi gửi nhầm</b></td><td>Shopify ("Revert to unfulfilled")</td><td>Hủy vận đơn thì đơn về "Chưa gửi hãng", thông tin giữ nguyên, sửa rồi gửi lại</td></tr>
+<tr><td><b>Mỗi màn một bước</b>, nút đúng việc của bước đó</td><td>Sapo (Chờ xác nhận → Chờ xử lý → In &amp; đóng gói → Bàn giao)</td><td>Không còn nút vô nghĩa ở tab không liên quan</td></tr>
+<tr><td style="color:var(--muted)">Chưa lấy bây giờ: quét mã vạch khi đóng gói (Sapo), cảnh báo quá hạn gửi (Shopee), gộp đơn trùng khách (Haravan)</td><td colspan="2" style="color:var(--muted)">Có giá trị nhưng là việc riêng: cần máy quét, cần luật hạn gửi, cần luật gộp. Mình ghi lại để làm sau</td></tr>
+</table>
+
+<h2>2. Một đơn đi qua các tab</h2>
+<p class="muted">Ô viền chàm là bước người làm. Ô xám là việc tự chạy, không ai phải bấm.</p>
+<div class="flow">
+  <div class="st cur"><div class="tab">Tab Xác nhận</div><div class="nm">Đơn mới</div><span class="do">Xác nhận</span></div>
+  <div class="ar">→</div>
+  <div class="st cur"><div class="tab">Đóng gói › Chưa gửi hãng</div><div class="nm">Đã xác nhận</div><span class="do">Gửi SPX</span></div>
+  <div class="ar">→</div>
+  <div class="st cur"><div class="tab">Đóng gói › Chờ đóng gói</div><div class="nm">Có vận đơn, chưa gói</div><span class="do">In nhãn</span><span class="do">Đã đóng gói</span></div>
+  <div class="ar">→</div>
+  <div class="st"><div class="tab">Đóng gói › Chờ SPX lấy</div><div class="nm">Gói xong, nằm ở kho</div><span class="auto">SPX tới lấy</span></div>
+  <div class="ar">→</div>
+  <div class="st"><div class="tab">Đang chuyển → Thành công / Chuyển hoàn</div><div class="nm">Hàng đã rời shop</div><span class="auto">SPX tự báo</span></div>
+</div>
+<div class="side">
+  <div class="st"><div class="tab">Gửi nhầm</div><div class="nm">Hủy vận đơn</div><p class="muted" style="margin:0">Làm được ở Chờ đóng gói và Chờ SPX lấy, một hay nhiều đơn. Đơn về "Chưa gửi hãng" với chip vàng <b>Cần gửi lại</b>. SPX không thu phí hủy.</p></div>
+  <div class="st"><div class="tab">Đóng gói trước, gửi sau</div><div class="nm">Cũng được</div><p class="muted" style="margin:0">Đơn đã gói nhưng chưa gửi thì vẫn ở "Chưa gửi hãng", có chip "Đã đóng gói". Bấm Gửi SPX xong, đơn sang thẳng "Chờ SPX lấy".</p></div>
+  <div class="st"><div class="tab">Khách không lấy nữa</div><div class="nm">Hủy đơn</div><p class="muted" style="margin:0">Nằm trong ⋯ ở tab Xác nhận và Đóng gói. Đơn sang tab Hủy.</p></div>
+</div>
+
+<h2>3. Bốn luật chọn đơn (giống nhau ở mọi tab)</h2>
+<div class="rules">
+  <div class="rule"><b class="n">1</b><h3>Bấm vào dòng</h3><p>Mở đơn ở khung phải. Mọi nút trong khung chỉ làm cho <b>đúng đơn đó</b>.</p></div>
+  <div class="rule"><b class="n">2</b><h3>Tích từ 2 đơn</h3><p>Khung phải tự đóng. Chỉ còn thanh dưới đáy "Đã chọn N đơn". Nút ở đó làm cho <b>cả N đơn</b>.</p></div>
+  <div class="rule"><b class="n">3</b><h3>Bỏ tích còn 1 đơn</h3><p>Mở lại đơn đó ở khung phải. Bỏ tích hết thì đóng tất cả.</p></div>
+  <div class="rule"><b class="n">4</b><h3>Làm xong</h3><p>Đơn rời ô hoặc tab. Khung tự mở đơn kế tiếp, đã tải sẵn nên không chớp. Làm nhiều đơn thì báo kết quả một khung: bao nhiêu đơn xong, đơn nào chưa được và vì sao.</p></div>
+</div>
+
+<h2>4. Từng cảnh thao tác</h2>
+
+<div class="scene"><div class="txt"><h3>A. Xác nhận từng đơn</h3><ol>
+  <li>Vào tab Xác nhận, bấm dòng đầu tiên.</li><li>Khung phải hiện món, khách, tiền và một nút <b>Xác nhận</b>.</li>
+  <li>Bấm Xác nhận: đơn rời tab, khung mở luôn đơn kế tiếp. Có thể bấm liên tục tới hết.</li></ol></div>
+<div class="scr"><div class="bar"><span class="on">Xác nhận<i>12</i></span><span>Đóng gói<i>15</i></span><span>Đang chuyển<i>20</i></span><span>Thành công</span><span>Chuyển hoàn</span><span>Hủy</span></div>
+<div class="body split"><div class="list">
+  <div class="row open"><span class="ck"></span><span class="code">DH1042</span><span>Trần Minh Anh · 1 món</span><span class="chip new">Mới</span></div>
+  <div class="row"><span class="ck"></span><span class="code">DH1043</span><span>Lê Thu Trang · 3 món</span><span class="chip new">Mới</span></div>
+  <div class="row"><span class="ck"></span><span class="code">DH1044</span><span>Phạm Hà · 1 món</span><span class="chip warn">Chờ duyệt giảm giá</span></div>
+  <div class="row"><span class="ck"></span><span class="code">DH1045</span><span>Võ Ngọc Lan · 2 món</span><span class="chip new">Mới</span></div></div>
+<div class="wp"><div class="hd"><span>1/12 ‹ ›</span><b style="color:var(--ink)">DH1042</b><span>✕</span></div>
+  <div class="now"><b>Kiểm đơn</b><p class="muted" style="margin:4px 0 0">Đầm đen S × 1 · 390.000 · COD<br>Trần Minh Anh · Q. Cầu Giấy, Hà Nội</p></div>
+  <div class="foot"><span class="btn p">Xác nhận</span><span class="muted" style="font-size:12px">☑ Xong thì mở đơn kế tiếp · ⋯ Sửa đơn, Giao cho…, Hủy đơn</span></div></div></div></div></div>
+
+<div class="scene"><div class="txt"><h3>B. Xác nhận nhiều đơn một lần</h3><ol>
+  <li>Tích ô đầu bảng (chọn tất) hoặc tích từng đơn.</li><li>Từ 2 đơn, khung phải đóng. Thanh đáy ghi rõ <b>"Xác nhận 10/11 đơn"</b>.</li>
+  <li>Đơn không làm được (ở đây là đơn chờ duyệt giảm giá) không bị gửi đi. Khung kết quả ghi rõ đơn đó và lý do.</li></ol></div>
+<div class="scr"><div class="bar"><span class="on">Xác nhận<i>12</i></span><span>Đóng gói<i>15</i></span><span>Đang chuyển<i>20</i></span><span>Thành công</span><span>Chuyển hoàn</span><span>Hủy</span></div>
+<div class="body"><div class="list">
+  <div class="row"><span class="ck on"></span><span class="code">DH1042</span><span>Trần Minh Anh · 1 món</span><span class="chip new">Mới</span></div>
+  <div class="row"><span class="ck on"></span><span class="code">DH1043</span><span>Lê Thu Trang · 3 món</span><span class="chip new">Mới</span></div>
+  <div class="row"><span class="ck on"></span><span class="code">DH1044</span><span>Phạm Hà · 1 món</span><span class="chip warn">Chờ duyệt giảm giá</span></div>
+  <div class="row"><span class="ck on"></span><span class="code">DH1045</span><span>Võ Ngọc Lan · 2 món</span><span class="chip new">Mới</span></div>
+  <div class="row" style="border:0"></div></div>
+<div class="bulk"><span class="n">Đã chọn 11 đơn</span><span class="btn p">Xác nhận 10/11 đơn</span><span class="btn">⋯</span><span class="btn t">Bỏ chọn</span></div></div></div></div>
+
+<div class="scene"><div class="txt"><h3>C. Gửi SPX cả loạt</h3><ol>
+  <li>Vào tab Đóng gói. Ô <b>Chưa gửi hãng</b> mở sẵn khi còn đơn chưa gửi.</li><li>Chọn tất, bấm <b>Gửi SPX 8 đơn</b>, rồi xác nhận một lần (số đơn, tổng phí).</li>
+  <li>Khung kết quả: đơn gửi được tự sang ô "Chờ đóng gói". Đơn lỗi ở lại "Chưa gửi hãng", có lý do và nút Mở đơn để sửa.</li></ol></div>
+<div class="scr"><div class="bar"><span>Xác nhận<i>2</i></span><span class="on">Đóng gói<i>15</i></span><span>Đang chuyển<i>20</i></span><span>Thành công</span><span>Chuyển hoàn</span><span>Hủy</span></div>
+<div class="chips"><span class="on">Chưa gửi hãng 1</span><span>Chờ đóng gói 7</span><span>Chờ SPX lấy 7</span></div>
+<div class="res"><span class="o">7 đơn đã gửi SPX</span>, chuyển sang "Chờ đóng gói" · phí 210.000<br><span class="x">1 đơn chưa gửi được:</span> DH1047, địa chỉ thiếu phường/xã · <a style="color:var(--accent)">Mở đơn</a></div>
+<div class="body" style="min-height:120px"><div class="list">
+  <div class="row"><span class="ck"></span><span class="code">DH1047</span><span>Đỗ Quỳnh · 1 món</span><span class="chip">Đã xác nhận</span></div></div></div></div></div>
+
+<div class="scene"><div class="txt"><h3>D. In nhãn, nhặt hàng, đóng gói</h3><ol>
+  <li>Chọn ô <b>Chờ đóng gói</b>. Bấm <b>Chưa in nhãn</b> để chỉ thấy đơn chưa in.</li><li>Chọn tất, bấm <b>In nhãn</b>: PDF mở ở tab mới, in luôn. Chip "Chưa in nhãn" biến mất.</li>
+  <li>Muốn đi lấy hàng một lượt: chọn ⋯ › <b>In phiếu nhặt</b> (một tờ gộp các món: Đầm đen S × 3…).</li>
+  <li>Gói xong, bấm <b>Đã đóng gói</b>: đơn sang ô "Chờ SPX lấy".</li></ol></div>
+<div class="scr"><div class="bar"><span>Xác nhận<i>2</i></span><span class="on">Đóng gói<i>15</i></span><span>Đang chuyển<i>20</i></span><span>Thành công</span><span>Chuyển hoàn</span><span>Hủy</span></div>
+<div class="chips"><span>Chưa gửi hãng 1</span><span class="on">Chờ đóng gói 7</span><span>Chờ SPX lấy 7</span><span style="margin-left:auto">☐ Chưa in nhãn 3</span></div>
+<div class="body" style="min-height:290px"><div class="list">
+  <div class="row"><span class="ck on"></span><span class="code">DH1041</span><span>Nguyễn Thị Hoa · SPXVN0684…</span><span class="chip warn">Chưa in nhãn</span></div>
+  <div class="row"><span class="ck on"></span><span class="code">DH1042</span><span>Trần Minh Anh · SPXVN0685…</span><span class="chip warn">Chưa in nhãn</span></div>
+  <div class="row"><span class="ck on"></span><span class="code">DH1043</span><span>Lê Thu Trang · SPXVN0686…</span><span class="chip">Đã in nhãn</span></div></div>
+<div class="menu"><span>In phiếu nhặt</span><span>Giao cho…</span><span class="d">Hủy 7 vận đơn</span></div>
+<div class="bulk"><span class="n">Đã chọn 7 đơn</span><span class="btn">In nhãn</span><span class="btn p">Đã đóng gói 7 đơn</span><span class="btn">⋯</span><span class="btn t">Bỏ chọn</span></div></div></div></div>
+
+<div class="scene"><div class="txt"><h3>E. Chờ SPX lấy</h3><ol>
+  <li>Ô <b>Chờ SPX lấy</b>: gói đã xong, đang nằm ở kho. Không có nút chính, vì chỉ chờ shipper tới.</li>
+  <li>Shipper lấy xong (SPX tự báo): đơn rời tab Đóng gói, sang Đang chuyển.</li>
+  <li>Vẫn in lại nhãn, hay hủy vận đơn, được qua ⋯.</li></ol></div>
+<div class="scr"><div class="bar"><span>Xác nhận<i>2</i></span><span class="on">Đóng gói<i>15</i></span><span>Đang chuyển<i>20</i></span><span>Thành công</span><span>Chuyển hoàn</span><span>Hủy</span></div>
+<div class="chips"><span>Chưa gửi hãng 1</span><span>Chờ đóng gói 7</span><span class="on">Chờ SPX lấy 7</span></div>
+<div class="body" style="min-height:160px"><div class="list">
+  <div class="row"><span class="ck"></span><span class="code">DH1031</span><span>Bùi Lan · SPXVN0679…</span><span class="chip ok">Đã đóng gói</span></div>
+  <div class="row"><span class="ck"></span><span class="code">DH1032</span><span>Hồ Mai · SPXVN0680…</span><span class="chip ok">Đã đóng gói</span></div></div></div></div></div>
+
+<div class="scene"><div class="txt"><h3>F. Hủy vận đơn (một hay nhiều đơn)</h3><ol>
+  <li>Chọn ⋯ › <b>Hủy vận đơn</b>. Hỏi lại một lần.</li><li>Đơn về ô <b>Chưa gửi hãng</b>, dòng nháy sáng một lần và có chip vàng <b>Cần gửi lại</b>.</li>
+  <li>Sửa (nếu cần) rồi bấm Gửi SPX lại như cảnh C.</li></ol></div>
+<div class="scr"><div class="bar"><span>Xác nhận<i>2</i></span><span class="on">Đóng gói<i>15</i></span><span>Đang chuyển<i>20</i></span><span>Thành công</span><span>Chuyển hoàn</span><span>Hủy</span></div>
+<div class="chips"><span class="on">Chưa gửi hãng 3</span><span>Chờ đóng gói 5</span><span>Chờ SPX lấy 7</span></div>
+<div class="body" style="min-height:230px"><div class="list">
+  <div class="row flash"><span class="ck"></span><span class="code">DH1041</span><span>Nguyễn Thị Hoa · 2 món</span><span class="chip warn">Cần gửi lại</span></div>
+  <div class="row flash"><span class="ck"></span><span class="code">DH1042</span><span>Trần Minh Anh · 1 món</span><span class="chip warn">Cần gửi lại</span></div></div>
+<div class="dlg"><div><b>Hủy 2 vận đơn SPX?</b><span class="muted">DH1041, DH1042. Đơn về "Chưa gửi hãng", sau đó phải gửi lại. SPX không thu phí hủy.</span><span style="display:flex;gap:8px;justify-content:flex-end"><span class="btn">Thôi</span><span class="btn p" style="background:var(--bad);border-color:var(--bad)">Hủy 2 vận đơn</span></span></div></div></div></div></div>
+
+<div class="scene"><div class="txt"><h3>G. Các tab chỉ để xem</h3><ol>
+  <li>Đang chuyển, Thành công, Chuyển hoàn, Hủy: <b>không có ô tích</b>, không có thanh nút.</li><li>Bấm dòng để xem đơn: hành trình SPX, tiền thu hộ.</li>
+  <li>Giao thất bại có chip đỏ. Mở đơn để chọn Giao lại hoặc Chuyển hoàn.</li></ol></div>
+<div class="scr"><div class="bar"><span>Xác nhận<i>2</i></span><span>Đóng gói<i>15</i></span><span class="on">Đang chuyển<i>20</i></span><span>Thành công</span><span>Chuyển hoàn</span><span>Hủy</span></div>
+<div class="body" style="min-height:160px"><div class="list">
+  <div class="row nock"><span class="code">DH1021</span><span>Ngô Thảo · SPX đang giao</span><span class="chip">Đang chuyển</span></div>
+  <div class="row nock"><span class="code">DH1022</span><span>Đinh Hương · khách không nghe máy</span><span class="chip" style="background:var(--badbg);color:var(--bad)">Thất bại</span></div></div></div></div></div>
+
+<h2>5. Đánh đổi</h2>
+<table>
+<tr><th>Được</th><td>Mỗi tab và mỗi ô con chỉ có một việc, nút chính luôn ở cùng một chỗ. Một đơn đi hết luồng chỉ cần bấm 4 lần: Xác nhận, Gửi SPX, In nhãn, Đã đóng gói. Làm cả loạt cũng chỉ ngần ấy lần bấm. Không sót nhãn. Tab Đang chuyển chỉ còn hàng đã rời shop.</td></tr>
+<tr><th>Mất / rủi ro</th><td>Tab xếp khác Nhanh một chút: "Chờ thu gom" thuộc tab Đóng gói, không thuộc tab Đang chuyển. Các tab xem không còn tích được nhiều đơn; hiện cũng không có việc hàng loạt nào ở đó. Phải đổi cách máy chủ xếp đơn vào tab và thêm lọc ô con. Đây là vùng đơn hàng nên làm kỹ, đủ test.</td></tr>
+<tr><th>Tốn</th><td>Ước khoảng 1 đến 1,5 ngày (chưa đo): máy chủ xếp lại tab, thêm ô con và lọc chưa in nhãn; màn Đơn hàng; màn Kho › Đóng gói dùng cùng luồng; hủy vận đơn hàng loạt; test. Mỗi lần dùng không tốn thêm gì.</td></tr>
+<tr><th>Cách khác</th><td>(a) Chỉ sửa màn, giữ cách xếp tab: khoảng nửa ngày, nhưng In nhãn vẫn phải bấm ở tab Đang chuyển, chỗ rối gốc còn nguyên. (b) Một danh sách "Việc cần làm" thay cho tab: gọn nhất nhưng khác xa Nhanh và Shopee, nhân viên phải học lại.</td></tr>
+</table>
+
+<div class="ask"><b>Cần anh/chị chốt:</b> làm theo bản 2 này (A–G)? Muốn sửa cảnh nào thì ghi chữ cái.</div>
+</div></body></html>

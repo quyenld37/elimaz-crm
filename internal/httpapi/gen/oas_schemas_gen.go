@@ -32622,6 +32622,52 @@ func (o OptOrderOrderType) Or(d OrderOrderType) OrderOrderType {
 	return d
 }
 
+// NewOptOrderPackStep returns new OptOrderPackStep with value set to v.
+func NewOptOrderPackStep(v OrderPackStep) OptOrderPackStep {
+	return OptOrderPackStep{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOrderPackStep is optional OrderPackStep.
+type OptOrderPackStep struct {
+	Value OrderPackStep
+	Set   bool
+}
+
+// IsSet returns true if OptOrderPackStep was set.
+func (o OptOrderPackStep) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOrderPackStep) Reset() {
+	var v OrderPackStep
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOrderPackStep) SetTo(v OrderPackStep) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOrderPackStep) Get() (v OrderPackStep, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOrderPackStep) Or(d OrderPackStep) OrderPackStep {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptOrderPackingStatus returns new OptOrderPackingStatus with value set to v.
 func NewOptOrderPackingStatus(v OrderPackingStatus) OptOrderPackingStatus {
 	return OptOrderPackingStatus{
@@ -36186,6 +36232,11 @@ type OrderCounts struct {
 	// Đủ 17 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0.
 	Labels []OrderCountsLabelsItem `json:"labels"`
 	Total  int32                   `json:"total"`
+	// Đủ 3 ô con của nhóm Đóng gói theo thứ tự làm (Task 693, orderview.PackSteps); cộng
+	// lại bằng số của nhóm pack.
+	PackSteps []OrderCountsPackStepsItem `json:"packSteps"`
+	// Số đơn của ô to_pack mà vận đơn hiện hành chưa in nhãn (Task 693).
+	ToPackUnprinted OptInt32 `json:"toPackUnprinted"`
 }
 
 // GetGroups returns the value of Groups.
@@ -36208,6 +36259,16 @@ func (s *OrderCounts) GetTotal() int32 {
 	return s.Total
 }
 
+// GetPackSteps returns the value of PackSteps.
+func (s *OrderCounts) GetPackSteps() []OrderCountsPackStepsItem {
+	return s.PackSteps
+}
+
+// GetToPackUnprinted returns the value of ToPackUnprinted.
+func (s *OrderCounts) GetToPackUnprinted() OptInt32 {
+	return s.ToPackUnprinted
+}
+
 // SetGroups sets the value of Groups.
 func (s *OrderCounts) SetGroups(val []OrderCountsGroupsItem) {
 	s.Groups = val
@@ -36226,6 +36287,16 @@ func (s *OrderCounts) SetLabels(val []OrderCountsLabelsItem) {
 // SetTotal sets the value of Total.
 func (s *OrderCounts) SetTotal(val int32) {
 	s.Total = val
+}
+
+// SetPackSteps sets the value of PackSteps.
+func (s *OrderCounts) SetPackSteps(val []OrderCountsPackStepsItem) {
+	s.PackSteps = val
+}
+
+// SetToPackUnprinted sets the value of ToPackUnprinted.
+func (s *OrderCounts) SetToPackUnprinted(val OptInt32) {
+	s.ToPackUnprinted = val
 }
 
 func (*OrderCounts) countOrdersRes() {}
@@ -36324,6 +36395,31 @@ func (s *OrderCountsLabelsItem) SetLabel(val OrderLabel) {
 
 // SetCount sets the value of Count.
 func (s *OrderCountsLabelsItem) SetCount(val int32) {
+	s.Count = val
+}
+
+type OrderCountsPackStepsItem struct {
+	Step  OrderPackStep `json:"step"`
+	Count int32         `json:"count"`
+}
+
+// GetStep returns the value of Step.
+func (s *OrderCountsPackStepsItem) GetStep() OrderPackStep {
+	return s.Step
+}
+
+// GetCount returns the value of Count.
+func (s *OrderCountsPackStepsItem) GetCount() int32 {
+	return s.Count
+}
+
+// SetStep sets the value of Step.
+func (s *OrderCountsPackStepsItem) SetStep(val OrderPackStep) {
+	s.Step = val
+}
+
+// SetCount sets the value of Count.
+func (s *OrderCountsPackStepsItem) SetCount(val int32) {
 	s.Count = val
 }
 
@@ -36983,6 +37079,9 @@ type OrderListItem struct {
 	// Đơn hủy qua hãng — màn hiện HVC hủy (Task 593).
 	CancelledViaCarrier OptBool            `json:"cancelledViaCarrier"`
 	CancelKind          OptOrderCancelKind `json:"cancelKind"`
+	// Đơn đã xác nhận, không còn vận đơn hiện hành, từng có vận đơn bị hủy:
+	// màn hiện "Cần gửi lại" (Task 693).
+	ResendNeeded OptBool `json:"resendNeeded"`
 	// Gốc của khách.
 	CustomerId   uuid.UUID `json:"customerId"`
 	CustomerName string    `json:"customerName"`
@@ -37052,6 +37151,11 @@ func (s *OrderListItem) GetCancelledViaCarrier() OptBool {
 // GetCancelKind returns the value of CancelKind.
 func (s *OrderListItem) GetCancelKind() OptOrderCancelKind {
 	return s.CancelKind
+}
+
+// GetResendNeeded returns the value of ResendNeeded.
+func (s *OrderListItem) GetResendNeeded() OptBool {
+	return s.ResendNeeded
 }
 
 // GetCustomerId returns the value of CustomerId.
@@ -37187,6 +37291,11 @@ func (s *OrderListItem) SetCancelledViaCarrier(val OptBool) {
 // SetCancelKind sets the value of CancelKind.
 func (s *OrderListItem) SetCancelKind(val OptOrderCancelKind) {
 	s.CancelKind = val
+}
+
+// SetResendNeeded sets the value of ResendNeeded.
+func (s *OrderListItem) SetResendNeeded(val OptBool) {
+	s.ResendNeeded = val
 }
 
 // SetCustomerId sets the value of CustomerId.
@@ -37375,6 +37484,58 @@ func (s *OrderOrderType) UnmarshalText(data []byte) error {
 		return nil
 	case OrderOrderTypeCustomerReturn:
 		*s = OrderOrderTypeCustomerReturn
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ô con của nhóm Đóng gói (Task 693, orderview.PackStepOf): to_send Chưa gửi hãng (chưa
+// có vận đơn còn sống), to_pack Chờ đóng gói (chờ thu gom, chưa gói), to_pickup Chờ
+// hãng lấy (chờ thu gom, đã gói).
+// Ref: #/components/schemas/OrderPackStep
+type OrderPackStep string
+
+const (
+	OrderPackStepToSend   OrderPackStep = "to_send"
+	OrderPackStepToPack   OrderPackStep = "to_pack"
+	OrderPackStepToPickup OrderPackStep = "to_pickup"
+)
+
+// AllValues returns all OrderPackStep values.
+func (OrderPackStep) AllValues() []OrderPackStep {
+	return []OrderPackStep{
+		OrderPackStepToSend,
+		OrderPackStepToPack,
+		OrderPackStepToPickup,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s OrderPackStep) MarshalText() ([]byte, error) {
+	switch s {
+	case OrderPackStepToSend:
+		return []byte(s), nil
+	case OrderPackStepToPack:
+		return []byte(s), nil
+	case OrderPackStepToPickup:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *OrderPackStep) UnmarshalText(data []byte) error {
+	switch OrderPackStep(data) {
+	case OrderPackStepToSend:
+		*s = OrderPackStepToSend
+		return nil
+	case OrderPackStepToPack:
+		*s = OrderPackStepToPack
+		return nil
+	case OrderPackStepToPickup:
+		*s = OrderPackStepToPickup
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

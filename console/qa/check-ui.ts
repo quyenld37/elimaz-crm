@@ -249,10 +249,11 @@ async function main() {
           // Lần mở đầu Vite còn gom thư viện (có thể tải lại trang), nên hạn chờ rộng.
           await page.goto(`${base}${route.url}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
           await settle(page, () => hits, before);
-          // CRM_QA_CLICK="Lên đơn cho khách này": bấm nút có chữ đó rồi mới kiểm/chụp (xem trạng thái hộp thoại).
+          // CRM_QA_CLICK="Lên đơn cho khách này": bấm nút (hay tab) có chữ đó rồi mới kiểm/chụp (xem hộp thoại, tab khác).
           const clickText = process.env.CRM_QA_CLICK;
           if (clickText !== undefined && clickText !== "") {
-            await page.getByRole("button", { name: clickText }).first().click({ timeout: 10_000 });
+            const name = { name: clickText };
+            await page.getByRole("button", name).or(page.getByRole("tab", name)).first().click({ timeout: 10_000 });
             await settle(page, () => hits, hits.n);
           }
           if (tokens === undefined) {

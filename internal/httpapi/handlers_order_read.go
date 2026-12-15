@@ -97,6 +97,7 @@ func orderPageItemOut(r queries.OrderListRow, names map[uuid.UUID]string, ln que
 		CancelledViaCarrier:    gen.NewOptBool(r.CancelledViaCarrier),
 		CustomerDeliveredCount: gen.NewOptInt32(int32n(r.CustomerDelivered)),
 		CustomerReturnedCount:  gen.NewOptInt32(int32n(r.CustomerReturned)),
+		ResendNeeded:           gen.NewOptBool(r.ResendNeeded),
 	}
 	if r.PendingReason != "" {
 		item.PendingReason = gen.NewOptPendingReason(gen.PendingReason(r.PendingReason))
@@ -242,7 +243,7 @@ func listOrdersFilter(p gen.ListOrdersParams) queries.OrderFilter {
 	f := queries.OrderFilter{
 		TrafficSourceIDs: p.TrafficSourceId, CareBy: optUUID(p.CareBy), CarrierKey: p.CarrierKey.Or(""),
 		CODState: string(p.CodState.Or("")), PackingStatus: string(p.PackingStatus.Or("")),
-		WarehouseID: optUUID(p.WarehouseId),
+		WarehouseID: optUUID(p.WarehouseId), PackStep: orderview.PackStep(p.PackStep.Or("")),
 	}
 	if v, ok := p.LabelPrinted.Get(); ok {
 		f.LabelPrinted = &v

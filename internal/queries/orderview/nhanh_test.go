@@ -61,7 +61,7 @@ func TestCancelKindOf_AlwaysKnown(t *testing.T) {
 	})
 }
 
-// 6 nhóm của Nhanh (HV5, doi-chieu-nhanh mục 3) phủ đủ 17 nhãn, mỗi nhãn đúng một nhóm, nhãn trong nhóm theo thứ tự
+// 6 nhóm của Nhanh (HV5; Task 693: Chờ thu gom thuộc Đóng gói, đơn rời Đóng gói khi hãng lấy hàng như Shopee), doi-chieu-nhanh mục 3) phủ đủ 17 nhãn, mỗi nhãn đúng một nhóm, nhãn trong nhóm theo thứ tự
 // thanh nhãn; nhóm của từng nhãn đúng bảng.
 func TestGroups_CoverLabels(t *testing.T) {
 	t.Parallel()
@@ -70,8 +70,11 @@ func TestGroups_CoverLabels(t *testing.T) {
 			orderview.LabelDraft, orderview.LabelNew, orderview.LabelAwaitingDiscountApproval,
 			orderview.LabelAwaitingCustomer, orderview.LabelOutOfStock,
 		},
-		orderview.GroupPack:    {orderview.LabelConfirmed, orderview.LabelPacking, orderview.LabelPacked, orderview.LabelSending},
-		orderview.GroupShip:    {orderview.LabelAwaitingPickup, orderview.LabelShipping, orderview.LabelDeliveryFailed},
+		orderview.GroupPack: {
+			orderview.LabelConfirmed, orderview.LabelPacking, orderview.LabelPacked, orderview.LabelSending,
+			orderview.LabelAwaitingPickup,
+		},
+		orderview.GroupShip:    {orderview.LabelShipping, orderview.LabelDeliveryFailed},
 		orderview.GroupDone:    {orderview.LabelDelivered},
 		orderview.GroupReturns: {orderview.LabelReturning, orderview.LabelReturned},
 		orderview.GroupCancel:  {orderview.LabelCancelRequested, orderview.LabelCancelled},
@@ -116,6 +119,58 @@ func TestNeedsAttention(t *testing.T) {
 	for _, l := range orderview.Labels() {
 		if got := orderview.NeedsAttention(l); got != slices.Contains(want, l) {
 			t.Errorf("NeedsAttention(%s) = %v", l, got)
+		}
+	}
+}
+
+// Ba ô con của nhóm Đóng gói (Task 693, ca 1, 2, 3, 5): chưa có vận đơn còn sống → Chưa gửi hãng (cả đã gói trước, đang
+// gửi, vận đơn đã hủy); chờ thu gom chưa gói → Chờ đóng gói; chờ thu gom đã gói → Chờ hãng lấy; ngoài nhóm → "".
+func TestPackStepOf(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		a    orderview.Axes
+		want orderview.PackStep
+	}{
+		{orderview.Axes{Status: "confirmed", PackingStatus: "none"}, orderview.PackToSend},
+		{orderview.Axes{Status: "confirmed", PackingStatus: "picking"}, orderview.PackToSend},
+		{orderview.Axes{Status: "confirmed", PackingStatus: "packed"}, orderview.PackToSend},
+		{orderview.Axes{Status: "confirmed", PackingStatus: "none", ShipmentStatus: "creating"}, orderview.PackToSend},
+		{orderview.Axes{Status: "confirmed", PackingStatus: "packed", ShipmentStatus: "cancelled"}, orderview.PackToSend},
+		{orderview.Axes{Status: "confirmed", PackingStatus: "none", ShipmentStatus: "awaiting_pickup"}, orderview.PackToPack},
+		{orderview.Axes{Status: "confirmed", PackingStatus: "picking", ShipmentStatus: "awaiting_pickup"}, orderview.PackToPack},
+		{orderview.Axes{Status: "confirmed", PackingStatus: "packed", ShipmentStatus: "awaiting_pickup"}, orderview.PackToPickup},
+		{orderview.Axes{Status: "confirmed", PackingStatus: "packed", ShipmentStatus: "shipping"}, ""},
+		{orderview.Axes{Status: "new"}, ""},
+		{orderview.Axes{Status: "cancelled", ShipmentStatus: "awaiting_pickup"}, ""},
+	}
+	for _, c := range cases {
+		if got := orderview.PackStepOf(c.a); got != c.want {
+			t.Errorf("PackStepOf(%+v) = %q, muốn %q", c.a, got, c.want)
+		}
+	}
+	if got, want := orderview.PackSteps(), []orderview.PackStep{
+		orderview.PackToSend, orderview.PackToPack, orderview.PackToPickup,
+	}; !slices.Equal(got, want) {
+		t.Errorf("PackSteps() = %v, muốn %v", got, want)
+	}
+}
+
+// Mọi đơn thuộc nhóm Đóng gói có đúng một ô con; đơn ngoài nhóm không có ô nào (duyệt hết các tổ hợp trục).
+func TestPackStepOf_MatchesGroup(t *testing.T) {
+	t.Parallel()
+	shipmentStatuses := []string{
+		"", "creating", "awaiting_pickup", "shipping", "delivery_failed", "returning", "returned", "cancel_requested",
+		"cancelled",
+	}
+	for _, st := range []string{"draft", "new", "confirmed", "cancel_requested", "cancelled", "delivered", "returned"} {
+		for _, pk := range []string{"none", "picking", "packed"} {
+			for _, sh := range shipmentStatuses {
+				a := orderview.Axes{Status: st, PackingStatus: pk, ShipmentStatus: sh}
+				inPack := orderview.GroupOf(orderview.Label(a)) == orderview.GroupPack
+				if step := orderview.PackStepOf(a); (step != "") != inPack {
+					t.Errorf("PackStepOf(%+v) = %q, nhóm Đóng gói = %v", a, step, inPack)
+				}
+			}
 		}
 	}
 }

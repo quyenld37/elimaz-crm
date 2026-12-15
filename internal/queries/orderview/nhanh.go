@@ -58,14 +58,16 @@ func Groups() []GroupKey {
 
 // GroupLabels trả các nhãn của nhóm g theo thứ tự Labels() (nhóm lạ → nil); mỗi lần gọi một slice mới. Nhãn CRM thêm
 // (Nháp, Chờ duyệt giảm giá, Đang gửi hãng, Đang yêu cầu hủy) nằm trong nhóm gần nhất của Nhanh, không tách nhóm.
+// Chờ thu gom thuộc Đóng gói (chủ shop 14/12, Task 693, như "Chờ lấy hàng" của Shopee): đơn chỉ sang Đang chuyển khi
+// hãng đã lấy hàng, nên in nhãn, đóng gói đều làm ở tab Đóng gói.
 func GroupLabels(g GroupKey) []LabelKey {
 	switch g {
 	case GroupConfirm:
 		return []LabelKey{LabelDraft, LabelNew, LabelAwaitingDiscountApproval, LabelAwaitingCustomer, LabelOutOfStock}
 	case GroupPack:
-		return []LabelKey{LabelConfirmed, LabelPacking, LabelPacked, LabelSending}
+		return []LabelKey{LabelConfirmed, LabelPacking, LabelPacked, LabelSending, LabelAwaitingPickup}
 	case GroupShip:
-		return []LabelKey{LabelAwaitingPickup, LabelShipping, LabelDeliveryFailed}
+		return []LabelKey{LabelShipping, LabelDeliveryFailed}
 	case GroupDone:
 		return []LabelKey{LabelDelivered}
 	case GroupReturns:
@@ -90,4 +92,32 @@ func GroupOf(l LabelKey) GroupKey {
 // giảm giá, chờ hàng, thất bại, đang yêu cầu hủy.
 func NeedsAttention(l LabelKey) bool {
 	return slices.Contains([]LabelKey{LabelAwaitingDiscountApproval, LabelOutOfStock, LabelDeliveryFailed, LabelCancelRequested}, l)
+}
+
+// PackStep là ô con của nhóm Đóng gói (Task 693): việc còn phải làm với đơn, suy từ ba trục, không phải trạng thái mới.
+type PackStep string
+
+// Ba ô con theo thứ tự làm.
+const (
+	PackToSend   PackStep = "to_send"   // Chưa gửi hãng: chưa có vận đơn còn sống (cả đã gói trước, đang gửi)
+	PackToPack   PackStep = "to_pack"   // Chờ đóng gói: hãng đã nhận vận đơn, chưa gói
+	PackToPickup PackStep = "to_pickup" // Chờ hãng lấy: đã gói, chờ shipper
+)
+
+// PackSteps trả ba ô con theo thứ tự làm; mỗi lần gọi một slice mới.
+func PackSteps() []PackStep {
+	return []PackStep{PackToSend, PackToPack, PackToPickup}
+}
+
+// PackStepOf trả ô con của đơn có ba trục a; đơn ngoài nhóm Đóng gói → "".
+func PackStepOf(a Axes) PackStep {
+	switch l := Label(a); {
+	case l == LabelAwaitingPickup && a.PackingStatus == "packed":
+		return PackToPickup
+	case l == LabelAwaitingPickup:
+		return PackToPack
+	case GroupOf(l) == GroupPack:
+		return PackToSend
+	}
+	return ""
 }

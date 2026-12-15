@@ -4,6 +4,7 @@
 // k/n (nhiều đơn thì hỏi lại; chỉ đi tới, máy chủ trả kết quả từng đơn, báo ở ui/BulkResult), ⋯ In phiếu nhặt, Đang
 // đóng gói. Bấm mã đơn mở khung làm việc của màn Đơn (OrderQuickView: in nhãn, đã đóng gói, hủy vận đơn, món cần
 // nhặt), đi lần lượt các dòng của tab. Danh sách tải theo con trỏ, tự tải lại khi có báo hiệu order.changed.
+// Một chỗ bấm như màn Đơn (Task 693): tích một dòng mở dòng đó ở khung; từ hai dòng chỉ còn thanh chọn nhiều.
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { createLabelBatch, listOrders, listWarehouses, type LabelBatchCreated, type OrderListItem } from "../../api";
@@ -109,12 +110,24 @@ export function ShipmentsToPackPage() {
     setReport(null);
     work.close();
   };
+  /** Phần đã chọn sau một thay đổi: từ hai dòng thì đóng khung; còn một thì mở dòng đó ở khung; hết thì đóng. */
+  const keep = (n: ReadonlyMap<string, OrderListItem>) => {
+    const [only] = n.keys();
+    if (n.size >= 2 || only === undefined) {
+      setSelected(n);
+      work.close();
+      return;
+    }
+    setSelected(new Map());
+    work.open(only);
+  };
   /** DataTable báo tập mã mới: giữ phần đã chọn, thêm theo thứ tự dòng tới MAX_SELECT (bỏ chọn thì bỏ ngay).
    * Bỏ chọn cả loạt khi trang dài hơn trần đã có nút "Bỏ chọn" trên thanh chọn. */
   const applySelection = (next: ReadonlySet<string>) => {
     setCapped(false);
     const n = new Map<string, OrderListItem>();
-    for (const [id, o] of selected) if (next.has(id)) n.set(id, o);
+    const cur = selected.size > 0 ? selected : new Map(rows.filter((r) => r.id === peek).map((r) => [r.id, r]));
+    for (const [id, o] of cur) if (next.has(id)) n.set(id, o);
     for (const r of rows) {
       if (!next.has(r.id) || n.has(r.id)) continue;
       if (n.size >= MAX_SELECT) {
@@ -123,7 +136,7 @@ export function ShipmentsToPackPage() {
       }
       n.set(r.id, r);
     }
-    setSelected(n);
+    keep(n);
   };
   const chosen = [...selected.values()];
   const toPrint = chosen.filter(printable);
@@ -144,7 +157,7 @@ export function ShipmentsToPackPage() {
     // Đơn không đổi được giữ lại trong phần đã chọn để làm tiếp; đơn đã xong bỏ chọn.
     const left = new Map(selected);
     for (const x of out.items ?? []) if (x.result !== "not_allowed") left.delete(x.orderId);
-    setSelected(left);
+    keep(left);
     setCapped(false);
   };
 
@@ -172,6 +185,7 @@ export function ShipmentsToPackPage() {
             size="sm"
             variant="text"
             onClick={() => {
+              clearSelection();
               work.open(o.id);
             }}
           >
@@ -306,7 +320,7 @@ export function ShipmentsToPackPage() {
                   rowClass={(o) => (o.id === peek ? "is-open" : undefined)}
                   refreshing={busy}
                   selection={{
-                    selected: new Set(selected.keys()),
+                    selected: new Set(selected.size > 0 ? selected.keys() : peek === null ? [] : [peek]),
                     onChange: applySelection,
                     rowLabel: (o) => `Chọn ${o.code}`,
                   }}

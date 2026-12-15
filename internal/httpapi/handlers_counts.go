@@ -47,7 +47,8 @@ func (h *handler) CountOrders(ctx context.Context, params gen.CountOrdersParams)
 }
 
 // orderCountsOut là OrderCounts của countOrders: 17 nhãn theo thứ tự thanh, total; 6 nhóm Nhanh (số, số cần xử lý, nhãn
-// con) cộng từ chính số của nhãn nên tổng nhóm = total; 4 loại hủy (Task 635).
+// con) cộng từ chính số của nhãn nên tổng nhóm = total; 4 loại hủy (Task 635); 3 ô con của Đóng gói, số chưa in nhãn
+// (Task 693).
 func orderCountsOut(c queries.OrderCountsResult) *gen.OrderCounts {
 	out := &gen.OrderCounts{
 		Labels:      make([]gen.OrderCountsLabelsItem, 0, len(orderview.Labels())),
@@ -71,6 +72,12 @@ func orderCountsOut(c queries.OrderCountsResult) *gen.OrderCounts {
 		}
 		out.Groups = append(out.Groups, item)
 	}
+	for _, st := range orderview.PackSteps() {
+		out.PackSteps = append(out.PackSteps, gen.OrderCountsPackStepsItem{
+			Step: gen.OrderPackStep(st), Count: int32n(int(c.PackSteps[st])),
+		})
+	}
+	out.ToPackUnprinted = gen.NewOptInt32(int32n(int(c.ToPackUnprinted)))
 	for _, k := range orderview.CancelKinds() {
 		out.CancelKinds = append(out.CancelKinds, gen.OrderCountsCancelKindsItem{
 			Kind: gen.OrderCancelKind(k), Count: int32n(int(c.CancelKinds[k])),

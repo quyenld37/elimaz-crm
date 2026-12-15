@@ -75,6 +75,52 @@ export function useWorkQueue(ids: readonly string[]): WorkQueue {
   };
 }
 
+export interface PickQueue {
+  /** Dấu tích của bảng: các mục chọn nhiều, không thì mục đang mở ở khung. */
+  selected: ReadonlySet<string>;
+  /** Số mục chọn nhiều (từ 2); 0 khi chỉ làm một mục ở khung: thanh chọn nhiều hiện khi lớn hơn 0. */
+  many: number;
+  /** Ô tích của bảng đổi: từ 2 mục thì đóng khung; còn 1 thì mở mục đó ở khung; 0 thì đóng hết. */
+  change: (next: ReadonlySet<string> | ((cur: ReadonlySet<string>) => ReadonlySet<string>)) => void;
+  /** Mở một mục ở khung, bỏ chọn nhiều. */
+  open: (id: string) => void;
+  /** Bỏ chọn nhiều và đóng khung. */
+  clear: () => void;
+}
+
+/**
+ * Một chỗ bấm (chủ shop 14/12, Task 693): một mục thì làm ở khung bên phải, từ hai mục thì chỉ có thanh chọn nhiều;
+ * không bao giờ có khung và thanh cùng lúc.
+ */
+export function usePickQueue(work: WorkQueue): PickQueue {
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const selected: ReadonlySet<string> = picked ?? (work.current === null ? new Set() : new Set([work.current]));
+  return {
+    selected,
+    many: picked?.size ?? 0,
+    change: (s) => {
+      const next = typeof s === "function" ? s(selected) : s;
+      if (next.size >= 2) {
+        setPicked(next);
+        work.close();
+        return;
+      }
+      setPicked(null);
+      const [only] = next;
+      if (only === undefined) work.close();
+      else work.open(only);
+    },
+    open: (id) => {
+      setPicked(null);
+      work.open(id);
+    },
+    clear: () => {
+      setPicked(null);
+      work.close();
+    },
+  };
+}
+
 /** Chia hai cột: danh sách bên trái, khung làm việc bên phải khi `open`. */
 export function WorkSplit({ open, panel, children }: { open: boolean; panel: ReactNode; children: ReactNode }) {
   return (

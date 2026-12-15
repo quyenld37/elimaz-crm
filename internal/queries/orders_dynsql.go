@@ -69,6 +69,8 @@ type OrderFilter struct {
 	PackingStatus          string
 	WarehouseID            *uuid.UUID
 	LabelPrinted           *bool
+	// PackStep: ô con của nhóm Đóng gói (orderview.PackStepOf, Task 693); "" không lọc, ô lạ → ErrInvalidOrderFilter.
+	PackStep orderview.PackStep
 	// CancelKinds: chỉ đơn cancelled có loại hủy (orderview.CancelKindOf) thuộc danh sách (Task 635); loại lạ →
 	// ErrInvalidOrderFilter.
 	CancelKinds []orderview.CancelKind
@@ -128,6 +130,8 @@ type OrderListRow struct {
 	// CustomerDelivered, CustomerReturned: số đơn giao xong, hoàn của khách gốc (số M2 ở customer.customers_v) cho
 	// "Nhận d/n" (Task 593).
 	CustomerDelivered, CustomerReturned int
+	// ResendNeeded: đơn đã xác nhận, không còn vận đơn hiện hành mà từng có vận đơn bị hủy ("Cần gửi lại", Task 693).
+	ResendNeeded bool
 }
 
 // LogValue chỉ ghi mã đơn (không tên khách, SĐT).
@@ -180,7 +184,7 @@ func scanOrderListRow(r pgx.CollectableRow) (OrderListRow, error) {
 		&o.ShipPhone, &o.GrandTotal, &o.CodAmount, &items, &o.Channel, &o.TrafficSource, &o.CareBy, &o.CreatedAt,
 		&o.DuplicateSuspect, &shipID, &code, &carrier, &tracking, &status, &sub, &stuck, &review,
 		&toCollect, &holding, &received, &accountID, &mode, &printed, &cancelReason, &o.CancelledViaCarrier,
-		&delivered, &returned); err != nil {
+		&delivered, &returned, &o.ResendNeeded); err != nil {
 		return OrderListRow{}, err //nolint:wrapcheck // bên gọi bọc
 	}
 	o.ItemCount = int(items)
@@ -258,6 +262,36 @@ func OrderLabelCond(l orderview.LabelKey) (string, error) {
 			ss + " = ''))", nil
 	}
 	return "", fmt.Errorf("nhãn đơn lạ: %w", ErrInvalidOrderFilter)
+}
+
+// packStepCond trả điều kiện SQL (bí danh o, s như OrderLabelCond) của ô con st, khớp orderview.PackStepOf: Chưa gửi
+// hãng là các nhãn khác Chờ thu gom của nhóm Đóng gói; hai ô kia là Chờ thu gom chia theo đã đóng gói. Ô lạ →
+// ErrInvalidOrderFilter.
+func packStepCond(st orderview.PackStep) (string, error) {
+	pickup, err := OrderLabelCond(orderview.LabelAwaitingPickup)
+	if err != nil {
+		return "", err
+	}
+	switch st {
+	case orderview.PackToPack:
+		return "(" + pickup + " AND o.packing_status <> 'packed')", nil
+	case orderview.PackToPickup:
+		return "(" + pickup + " AND o.packing_status = 'packed')", nil
+	case orderview.PackToSend:
+		var conds []string
+		for _, l := range orderview.GroupLabels(orderview.GroupPack) {
+			if l == orderview.LabelAwaitingPickup {
+				continue
+			}
+			c, err := OrderLabelCond(l)
+			if err != nil {
+				return "", err
+			}
+			conds = append(conds, c)
+		}
+		return "(" + strings.Join(conds, " OR ") + ")", nil
+	}
+	return "", fmt.Errorf("ô con đóng gói lạ: %w", ErrInvalidOrderFilter)
 }
 
 // cancelKindCond trả điều kiện SQL (trên bí danh o) của loại hủy k, khớp từng nhánh của orderview.CancelKindOf; chỉ
@@ -352,6 +386,13 @@ func orderWhere(f OrderFilter, a *sqlArgs) ([]string, error) {
 			conds = append(conds, cond)
 		}
 		where = append(where, "("+strings.Join(conds, " OR ")+")")
+	}
+	if f.PackStep != "" {
+		cond, err := packStepCond(f.PackStep)
+		if err != nil {
+			return nil, err
+		}
+		where = append(where, cond)
 	}
 	where = append(where, orderFieldConds(f, a)...)
 	ship, err := shipmentConds(f, a)
@@ -457,7 +498,11 @@ const orderListSelect = `SELECT o.id, o.code, o.status, o.pending_reason, o.pack
        o.channel, o.traffic_source_id, o.care_by, o.created_at, o.duplicate_suspect,
        s.id, s.code, s.carrier_key, s.tracking_code, s.status, s.sub_status, s.stuck_since, s.needs_review,
        cod.to_collect, cod.carrier_holding, cod.shop_received, s.carrier_account_id, s.mode, s.label_printed_at,
-       o.cancel_reason, o.cancelled_via_carrier, r.delivered_count, r.returned_count
+       o.cancel_reason, o.cancelled_via_carrier, r.delivered_count, r.returned_count,
+       CASE WHEN o.status = 'confirmed' AND o.current_shipment_id IS NULL THEN COALESCE((
+           SELECT true FROM fulfillment.shipments_v AS x
+           WHERE x.tenant_id = o.tenant_id AND x.order_id = o.id AND x.seller_id = o.seller_id AND x.status = 'cancelled'
+           LIMIT 1), false) ELSE false END
 FROM ord.orders_v AS o
 JOIN customer.customers_v AS c ON c.id = o.customer_id
 JOIN customer.customers_v AS r ON r.id = c.root_id

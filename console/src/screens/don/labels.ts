@@ -7,6 +7,7 @@ import type {
   OrderCounts,
   OrderGroup,
   OrderLabel,
+  OrderPackStep,
   OrderStatus,
   PendingReason,
   ReturnKind,
@@ -65,6 +66,14 @@ export const GROUP_TEXT: Readonly<Record<OrderGroupKey, string>> = {
   returns: "Chuyển hoàn",
   cancel: "Hủy",
 };
+/** Ba ô con của tab Đóng gói theo thứ tự làm (orderview.PackSteps, Task 693). */
+export const PACK_STEP_TEXT: Readonly<Record<OrderPackStep, string>> = {
+  to_send: "Chưa gửi hãng",
+  to_pack: "Chờ đóng gói",
+  to_pickup: "Chờ SPX lấy",
+};
+export const PACK_STEPS: readonly OrderPackStep[] = ["to_send", "to_pack", "to_pickup"];
+
 export const GROUP_KEYS: readonly OrderGroupKey[] = ["confirm", "pack", "ship", "done", "returns", "cancel"];
 
 type CountGroup = OrderCounts["groups"][number];
@@ -115,12 +124,26 @@ export function rowChip(o: {
   cancelReason?: CancelReason | undefined;
   cancelledViaCarrier?: boolean | undefined;
   careBy?: unknown;
+  resendNeeded?: boolean | undefined;
+  packingStatus?: string | undefined;
+  /** Vận đơn hiện hành đã in nhãn chưa; bỏ trống khi không biết (chi tiết đơn). */
+  labelPrinted?: boolean | undefined;
+  /** Vận đơn hiện hành đang chờ hãng xác nhận hủy. */
+  cancelPending?: boolean | undefined;
 }): RowChip {
   if (o.label === "cancelled") {
     const kind = o.cancelKind ?? deriveCancelKind(o.cancelReason, o.cancelledViaCarrier);
     return { text: CANCEL_KIND_TEXT[kind], tone: statusTone("order", "cancelled") };
   }
   if (o.label === "new" && o.careBy !== undefined) return { text: "Đang xác nhận", tone: "current" };
+  // Task 693: ở tab Đóng gói chip nói việc còn phải làm (suy ra, không thêm trạng thái).
+  if (o.resendNeeded === true) return { text: "Cần gửi lại", tone: "attention" };
+  if (o.cancelPending === true && o.label !== "cancel_requested") return { text: "Chờ hãng hủy", tone: "attention" };
+  if (o.label === "awaiting_pickup") {
+    if (o.packingStatus === "packed") return { text: "Đã đóng gói", tone: statusTone("order", "packed") };
+    if (o.labelPrinted === false) return { text: "Chưa in nhãn", tone: "attention" };
+    return { text: o.labelPrinted === true ? "Đã in nhãn" : "Chờ đóng gói", tone: statusTone("order", o.label) };
+  }
   return { text: LABEL_TEXT[o.label], tone: statusTone("order", o.label) };
 }
 

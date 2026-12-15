@@ -6,6 +6,9 @@
 // Task 684 (ux-1212): thanh chọn nhiều chỉ hiện việc làm được cho các đơn đã chọn ("Xác nhận 2/4"); kết quả làm nhiều
 // đơn ở khung BulkResult (mã đơn bấm mở khung làm việc); hỏi lại chỉ ở gửi SPX nhiều đơn và đã đóng gói nhiều đơn.
 // Khung làm việc ghim bên phải (WorkPanel), đi lần lượt các đơn của tab đang xem.
+// Task 693 (docs/mockups/ux-1412/luong-don.html bản 2): mỗi tab một bước. Tab Đóng gói chia 3 ô con (Chưa gửi hãng →
+// Chờ đóng gói → Chờ SPX lấy, máy chủ đếm và lọc), mỗi ô chỉ có nút của việc đó; tab chỉ để xem (Đang chuyển trở đi,
+// Tất cả) không có ô tích. Một chỗ bấm (usePickQueue): một đơn làm ở khung, từ hai đơn chỉ có thanh chọn nhiều.
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -17,6 +20,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
+  cancelShipment,
   countOrders,
   createLabelBatch,
   getOrder,
@@ -27,6 +31,7 @@ import {
   type ListOrdersData,
   type OrderLabel,
   type OrderListItem,
+  type OrderPackStep,
   type OrderPage,
 } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
@@ -49,14 +54,27 @@ import {
   Stack,
   StatusChip,
   Tabs,
+  TextField,
   WorkSplit,
+  usePickQueue,
   useWorkQueue,
+  type BulkAction,
   type BulkProblem,
   type DataColumn,
 } from "../../ui";
 import { displayPhone } from "../len-don/orderRules";
 import { coverPicture } from "../products/productRules";
-import { GROUP_KEYS, GROUP_TEXT, findGroup, isAttention, rowChip, LABEL_TEXT, type OrderGroupKey } from "./labels";
+import {
+  GROUP_KEYS,
+  GROUP_TEXT,
+  PACK_STEPS,
+  PACK_STEP_TEXT,
+  findGroup,
+  isAttention,
+  rowChip,
+  LABEL_TEXT,
+  type OrderGroupKey,
+} from "./labels";
 import { ORDER_TOPIC, usePerms, useSources } from "./orderData";
 import { sendAct } from "./orderActions";
 import { LabelBatchDialog } from "../warehouse/LabelBatchDialog";
@@ -268,7 +286,11 @@ const confirmable = (o: OrderListItem) =>
 const sendable = (o: OrderListItem) => o.status === "confirmed" && o.shipment === undefined;
 const waitsPickup = (o: OrderListItem) => o.shipment?.status === "awaiting_pickup";
 const packable = (o: OrderListItem) => waitsPickup(o) && o.packingStatus !== "packed";
-const printable = (o: OrderListItem) => packable(o) && o.shipment?.id !== undefined && !noCarrierLabel(o);
+// In lại nhãn được cả khi đã đóng gói (ô Chờ SPX lấy, ⋯ In lại nhãn).
+const printable = (o: OrderListItem) => waitsPickup(o) && o.shipment?.id !== undefined && !noCarrierLabel(o);
+
+/** Tab chỉ để xem: không ô tích, không thanh chọn nhiều (Task 693, ca 12). */
+const viewOnlyGroup = (g: OrderGroupKey | "all") => g !== "confirm" && g !== "pack";
 
 /** Lý do một đơn chưa làm được, không bảo người dùng tải lại (danh sách tự cập nhật). */
 function bulkReason(e: unknown): string {
@@ -302,16 +324,11 @@ export function OrderList() {
   const [range, setRange] = useState<Range>("7d");
   const [dup, setDup] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  // Chọn tay (ô tích) thì giữ đúng nhóm đã chọn; chưa chọn tay thì dấu tích theo đơn đang mở ở khung bên phải
-  // (chủ shop 12/12: phải thấy tích đơn đang xử lý, kể cả khi khung tự sang đơn kế).
-  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
-  const setSelected = (s: ReadonlySet<string> | ((cur: ReadonlySet<string>) => ReadonlySet<string>)) => {
-    setPicked((cur) => {
-      const next = typeof s === "function" ? s(cur ?? new Set()) : s;
-      return next.size === 0 ? null : next;
-    });
-  };
+  const [step, setStep] = useState<OrderPackStep>("to_send");
+  const [unprinted, setUnprinted] = useState(false);
   const [shipping, setShipping] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelWhy, setCancelWhy] = useState("");
   const [assigning, setAssigning] = useState(false);
   const [assignee, setAssignee] = useState("");
   const [report, setReport] = useState<BulkReport | null>(null);
@@ -334,8 +351,18 @@ export function OrderList() {
   // Nhãn con của nhóm lấy từ câu đếm của máy chủ (Task 635); chưa có số đếm thì chưa gọi danh sách nhóm đó.
   const groupLabels: readonly OrderLabel[] | undefined =
     group === "all" ? [] : uniqueLabels(findGroup(counts.data, group)?.labels);
-  const labels: readonly OrderLabel[] = sub === "" ? (groupLabels ?? []) : [sub];
-  const query: Query = { ...base, ...(labels.length === 0 ? {} : { label: [...labels] }), limit: PAGE };
+  const isPack = group === "pack";
+  const viewOnly = viewOnlyGroup(group);
+  const labels: readonly OrderLabel[] = sub === "" || isPack ? (groupLabels ?? []) : [sub];
+  const query: Query = {
+    ...base,
+    ...(isPack
+      ? { packStep: step, ...(step === "to_pack" && unprinted ? { labelPrinted: false } : {}) }
+      : labels.length === 0
+        ? {}
+        : { label: [...labels] }),
+    limit: PAGE,
+  };
   const key = queryKey(ORDER_TOPIC, "list", query);
   const list = useInfiniteQuery({
     queryKey: key,
@@ -352,7 +379,9 @@ export function OrderList() {
   const rows = list.data?.pages.flatMap((p) => p.items);
   const work = useWorkQueue((rows ?? []).map((o) => o.id));
   const peek = work.current;
-  const selected: ReadonlySet<string> = picked ?? (peek === null ? new Set() : new Set([peek]));
+  const pick = usePickQueue(work);
+  const selected = pick.selected;
+  const setSelected = pick.change;
 
   const countOf = (l: OrderLabel) => counts.data?.labels.find((x) => x.label === l)?.count;
 
@@ -375,6 +404,7 @@ export function OrderList() {
   const toConfirm = chosenRows.filter(confirmable);
   const toSend = chosenRows.filter(sendable);
   const toPack = chosenRows.filter(packable);
+  const toCancel = chosenRows.filter(waitsPickup);
   async function runPrintLabels() {
     setReport(null);
     const r = await printLabels.run(shipIdsOf(toPrint));
@@ -429,16 +459,150 @@ export function OrderList() {
     void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
   }
 
-  const resetSelection = () => {
-    setSelected(new Set());
+  // Hủy vận đơn nhiều đơn (Task 693, ca 13): hỏi lại một lần kèm lý do (máy chủ bắt buộc), mỗi vận đơn một lần gọi,
+  // kết quả từng đơn ở khung kết quả; đơn hủy xong về ô Chưa gửi hãng với chip "Cần gửi lại".
+  const cancelShip = useWriteAction((key: string, b: { id: string; reason: string }) =>
+    unwrap(cancelShipment({ path: { id: b.id }, body: { reason: b.reason }, headers: { "Idempotency-Key": key } })),
+  );
+  async function runCancelShip(reason: string) {
+    let done = 0;
+    let asked = 0;
+    const failed: BulkProblem[] = [];
+    const gone = new Set<string>();
+    setBusy(true);
+    setReport(null);
+    for (const o of toCancel) {
+      const sid = o.shipment?.id;
+      if (sid === undefined) continue;
+      const r = await cancelShip.run({ id: sid, reason });
+      if (r.ok) {
+        // Hãng xác nhận ngay → đã hủy; còn lại là yêu cầu hủy chờ hãng (SPX tay, gọi hãng chạy nền).
+        if (r.data.status === "cancelled") done += 1;
+        else asked += 1;
+        gone.add(o.id);
+      } else {
+        failed.push({ key: o.id, code: o.code, reason: bulkReason(r.error) });
+      }
+    }
+    setBusy(false);
+    setSelected((cur) => new Set([...cur].filter((id) => !gone.has(id))));
+    const parts = [
+      done > 0 ? `Đã hủy ${String(done)} vận đơn, đơn về "Chưa gửi hãng" để gửi lại.` : "",
+      asked > 0 ? `Đã gửi yêu cầu hủy ${String(asked)} vận đơn, chờ hãng xác nhận rồi đơn mới về "Chưa gửi hãng".` : "",
+    ].filter((x) => x !== "");
+    setReport({ done: parts.length > 0 ? parts.join(" ") : null, problems: failed });
+    void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
+  }
+
+  const resetSelection = pick.clear;
+  // Vào tab Đóng gói: mở ô đầu tiên còn đơn (ca 11), không thì Chưa gửi hãng.
+  const stepCount = (st: OrderPackStep) => counts.data?.packSteps?.find((x) => x.step === st)?.count;
+  const pickStep = (st: OrderPackStep) => {
+    setStep(st);
+    setUnprinted(false);
+    resetSelection();
   };
   const pickGroup = (g: OrderGroupKey | "all") => {
     setGroup(g);
     setSub("");
+    if (g === "pack") {
+      setStep(PACK_STEPS.find((st) => (stepCount(st) ?? 0) > 0) ?? "to_send");
+      setUnprinted(false);
+    }
     resetSelection();
   };
   const groupText = group === "all" ? "Tất cả" : GROUP_TEXT[group];
-  const labelName = sub === "" ? groupText : LABEL_TEXT[sub];
+  const labelName = isPack ? PACK_STEP_TEXT[step] : sub === "" ? groupText : LABEL_TEXT[sub];
+
+  // Nút của thanh chọn nhiều theo tab, ô con (Task 693, ca 10, 11): một nút chính, việc ít dùng vào ⋯.
+  const assignAct: BulkAction[] = perms.can("order.update")
+    ? [
+        {
+          label: "Giao cho…",
+          more: true,
+          onClick: () => {
+            setAssigning(true);
+          },
+        },
+      ]
+    : [];
+  const printAct = (again: boolean): BulkAction[] =>
+    perms.can("fulfillment.print")
+      ? [
+          {
+            label: again ? "In lại nhãn" : "In nhãn",
+            count: toPrint.length,
+            more: again,
+            onClick: () => void runPrintLabels(),
+          },
+        ]
+      : [];
+  const cancelShipAct: BulkAction[] = perms.can("fulfillment.cancel")
+    ? [
+        {
+          label: "Hủy vận đơn",
+          count: toCancel.length,
+          more: true,
+          variant: "danger-line",
+          onClick: () => {
+            setCancelWhy("");
+            setCancelling(true);
+          },
+        },
+      ]
+    : [];
+  const bulkActions: BulkAction[] =
+    group === "confirm"
+      ? [
+          ...(perms.can("order.confirm")
+            ? [
+                {
+                  label: "Xác nhận",
+                  count: toConfirm.length,
+                  variant: "primary" as const,
+                  onClick: () => void runBulk("confirm"),
+                },
+              ]
+            : []),
+          ...assignAct,
+        ]
+      : !isPack
+        ? []
+        : step === "to_send"
+          ? [
+              ...(perms.can("fulfillment.ship")
+                ? [
+                    {
+                      label: "Gửi SPX",
+                      count: toSend.length,
+                      variant: "primary" as const,
+                      onClick: () => {
+                        setReport(null);
+                        setShipping(true);
+                      },
+                    },
+                  ]
+                : []),
+              ...assignAct,
+            ]
+          : step === "to_pack"
+            ? [
+                ...printAct(false),
+                ...(perms.can("fulfillment.pack")
+                  ? [
+                      {
+                        label: "Đã đóng gói",
+                        count: toPack.length,
+                        variant: "primary" as const,
+                        onClick: () => void runPack(),
+                      },
+                    ]
+                  : []),
+                ...(perms.can("fulfillment.print") ? [pickingAction(chosenRows, "")] : []),
+                ...assignAct,
+                ...cancelShipAct,
+              ]
+            : [...printAct(true), ...assignAct, ...cancelShipAct];
 
   // Dòng nguồn dưới mã đơn (ux-0312 don-b.html: "Facebook · Live"): tên nguồn đơn · kênh.
   const sourceLine = (o: OrderListItem) =>
@@ -457,7 +621,7 @@ export function OrderList() {
               type="button"
               className="ui-btn ui-btn-text ui-btn-sm num o-code-btn"
               onClick={() => {
-                work.open(o.id);
+                pick.open(o.id);
               }}
             >
               {o.code}
@@ -491,7 +655,15 @@ export function OrderList() {
       header: "Trạng thái",
       phone: "badge",
       cell: (o) => {
-        const c = rowChip(o);
+        const c = rowChip({
+          ...o,
+          ...(o.shipment === undefined
+            ? {}
+            : {
+                labelPrinted: o.shipment.labelPrintedAt !== undefined,
+                cancelPending: o.shipment.status === "cancel_requested",
+              }),
+        });
         return <StatusChip tone={c.tone}>{c.text}</StatusChip>;
       },
     },
@@ -627,7 +799,52 @@ export function OrderList() {
             }
           />
           {/* H1 (chủ shop duyệt 03/12): hàng lọc nhanh theo nhãn của nhóm đang chọn, một chạm là lọc; nhãn lấy từ câu đếm. */}
-          {group !== "all" && (
+          {isPack && (
+            <div className="o-quick" role="group" aria-label="Bước trong nhóm Đóng gói">
+              {PACK_STEPS.map((st) => {
+                const n = stepCount(st);
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    className="o-qchip"
+                    aria-pressed={step === st}
+                    onClick={() => {
+                      pickStep(st);
+                    }}
+                  >
+                    {PACK_STEP_TEXT[st]}
+                    {n !== undefined && (
+                      <>
+                        {" "}
+                        <Count n={n} />
+                      </>
+                    )}
+                  </button>
+                );
+              })}
+              {step === "to_pack" && (
+                <button
+                  type="button"
+                  className="o-qchip o-qchip-end"
+                  aria-pressed={unprinted}
+                  onClick={() => {
+                    setUnprinted((v) => !v);
+                    resetSelection();
+                  }}
+                >
+                  Chưa in nhãn
+                  {counts.data?.toPackUnprinted !== undefined && (
+                    <>
+                      {" "}
+                      <Count n={counts.data.toPackUnprinted} alert={counts.data.toPackUnprinted > 0} />
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          )}
+          {group !== "all" && !isPack && (
             <div className="o-quick" role="group" aria-label={`Nhãn trong nhóm ${groupText}`}>
               <button
                 type="button"
@@ -674,44 +891,11 @@ export function OrderList() {
             </div>
           )}
           <BulkBar
-            count={picked?.size ?? 0}
+            count={viewOnly ? 0 : pick.many}
             noun="đơn"
             busy={busy || printLabels.pending || pack.pending}
             onClear={resetSelection}
-            actions={[
-              ...(perms.can("order.confirm")
-                ? [{ label: "Xác nhận", count: toConfirm.length, onClick: () => void runBulk("confirm") }]
-                : []),
-              ...(perms.can("order.update")
-                ? [
-                    {
-                      label: "Giao cho…",
-                      onClick: () => {
-                        setAssigning(true);
-                      },
-                    },
-                  ]
-                : []),
-              ...(perms.can("fulfillment.ship")
-                ? [
-                    {
-                      label: "Gửi SPX",
-                      count: toSend.length,
-                      onClick: () => {
-                        setReport(null);
-                        setShipping(true);
-                      },
-                    },
-                  ]
-                : []),
-              ...(perms.can("fulfillment.print")
-                ? [{ label: "In nhãn", count: toPrint.length, onClick: () => void runPrintLabels() }]
-                : []),
-              ...(perms.can("fulfillment.pack")
-                ? [{ label: "Đã đóng gói", count: toPack.length, onClick: () => void runPack() }]
-                : []),
-              ...(perms.can("fulfillment.print") ? [pickingAction(chosenRows, "")] : []),
-            ]}
+            actions={bulkActions}
           />
           {printLabels.error !== null && <Notice tone="warn">{errorMessage(printLabels.error)}</Notice>}
           {printed !== null && (
@@ -727,7 +911,7 @@ export function OrderList() {
           )}
           <BulkReportView
             report={report}
-            onOpen={work.open}
+            onOpen={pick.open}
             onClose={() => {
               setReport(null);
             }}
@@ -768,7 +952,9 @@ export function OrderList() {
                   list.isError ? list.error : groupLabels === undefined && counts.isError ? counts.error : undefined
                 }
                 onRetry={() => void (list.isError ? list.refetch() : counts.refetch())}
-                selection={{ selected, onChange: setSelected, rowLabel: (o) => `Chọn đơn ${o.code}` }}
+                {...(viewOnly
+                  ? {}
+                  : { selection: { selected, onChange: setSelected, rowLabel: (o) => `Chọn đơn ${o.code}` } })}
                 rowClass={(o) =>
                   [o.id === peek ? "is-open" : "", flash.has(o.id) ? "ui-dt-flash" : ""]
                     .filter((x) => x !== "")
@@ -778,7 +964,7 @@ export function OrderList() {
                   {
                     label: "Xem nhanh",
                     onSelect: () => {
-                      work.open(o.id);
+                      pick.open(o.id);
                     },
                   },
                   {
@@ -795,9 +981,11 @@ export function OrderList() {
                         title:
                           sub === "" && group === "all"
                             ? "Không có đơn nào"
-                            : `Không có đơn ${groupOrLabel(sub, groupText)}`,
+                            : isPack
+                              ? `Không có đơn "${PACK_STEP_TEXT[step]}"`
+                              : `Không có đơn ${groupOrLabel(sub, groupText)}`,
                         text:
-                          (sub === "" ? undefined : EMPTY_HINT[sub]) ??
+                          (sub === "" || isPack ? undefined : EMPTY_HINT[sub]) ??
                           `Chưa có đơn nào trong ${RANGE_TEXT[range].toLowerCase()}.`,
                       }
                     : {
@@ -854,6 +1042,28 @@ export function OrderList() {
           }}
         />
       )}
+
+      <FormDialog
+        open={cancelling}
+        onClose={() => {
+          setCancelling(false);
+        }}
+        title={`Hủy ${String(toCancel.length)} vận đơn?`}
+        submitLabel={`Hủy ${String(toCancel.length)} vận đơn`}
+        submitVariant="danger"
+        submitDisabledReason={cancelWhy.trim() === "" ? "Ghi lý do" : undefined}
+        onSubmit={() => {
+          setCancelling(false);
+          void runCancelShip(cancelWhy.trim());
+        }}
+      >
+        <Stack gap="sm">
+          <p>
+            {`${toCancel.map((o) => o.code).join(", ")}. Hãng xác nhận hủy thì đơn về "Chưa gửi hãng" để gửi lại. SPX không thu phí hủy.`}
+          </p>
+          <TextField label="Lý do" value={cancelWhy} onChange={setCancelWhy} placeholder="Ví dụ: gửi nhầm địa chỉ" />
+        </Stack>
+      </FormDialog>
 
       <FormDialog
         open={assigning}

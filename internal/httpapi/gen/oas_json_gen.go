@@ -67043,13 +67043,31 @@ func (s *OrderCounts) encodeFields(e *jx.Encoder) {
 		e.FieldStart("total")
 		e.Int32(s.Total)
 	}
+	{
+		if s.PackSteps != nil {
+			e.FieldStart("packSteps")
+			e.ArrStart()
+			for _, elem := range s.PackSteps {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
+		if s.ToPackUnprinted.Set {
+			e.FieldStart("toPackUnprinted")
+			s.ToPackUnprinted.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfOrderCounts = [4]string{
+var jsonFieldsNameOfOrderCounts = [6]string{
 	0: "groups",
 	1: "cancelKinds",
 	2: "labels",
 	3: "total",
+	4: "packSteps",
+	5: "toPackUnprinted",
 }
 
 // Decode decodes OrderCounts from json.
@@ -67126,6 +67144,33 @@ func (s *OrderCounts) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"total\"")
+			}
+		case "packSteps":
+			if err := func() error {
+				s.PackSteps = make([]OrderCountsPackStepsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem OrderCountsPackStepsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.PackSteps = append(s.PackSteps, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"packSteps\"")
+			}
+		case "toPackUnprinted":
+			if err := func() error {
+				s.ToPackUnprinted.Reset()
+				if err := s.ToPackUnprinted.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"toPackUnprinted\"")
 			}
 		default:
 			return d.Skip()
@@ -67556,6 +67601,117 @@ func (s *OrderCountsLabelsItem) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OrderCountsLabelsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *OrderCountsPackStepsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *OrderCountsPackStepsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("step")
+		s.Step.Encode(e)
+	}
+	{
+		e.FieldStart("count")
+		e.Int32(s.Count)
+	}
+}
+
+var jsonFieldsNameOfOrderCountsPackStepsItem = [2]string{
+	0: "step",
+	1: "count",
+}
+
+// Decode decodes OrderCountsPackStepsItem from json.
+func (s *OrderCountsPackStepsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode OrderCountsPackStepsItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "step":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Step.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"step\"")
+			}
+		case "count":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int32()
+				s.Count = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"count\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode OrderCountsPackStepsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfOrderCountsPackStepsItem) {
+					name = jsonFieldsNameOfOrderCountsPackStepsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *OrderCountsPackStepsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OrderCountsPackStepsItem) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -68769,6 +68925,12 @@ func (s *OrderListItem) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.ResendNeeded.Set {
+			e.FieldStart("resendNeeded")
+			s.ResendNeeded.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("customerId")
 		json.EncodeUUID(e, s.CustomerId)
 	}
@@ -68874,7 +69036,7 @@ func (s *OrderListItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOrderListItem = [27]string{
+var jsonFieldsNameOfOrderListItem = [28]string{
 	0:  "id",
 	1:  "code",
 	2:  "label",
@@ -68883,25 +69045,26 @@ var jsonFieldsNameOfOrderListItem = [27]string{
 	5:  "cancelReason",
 	6:  "cancelledViaCarrier",
 	7:  "cancelKind",
-	8:  "customerId",
-	9:  "customerName",
-	10: "customerDeliveredCount",
-	11: "customerReturnedCount",
-	12: "customerOftenReturns",
-	13: "shipPhone",
-	14: "grandTotal",
-	15: "codAmount",
-	16: "itemCount",
-	17: "channel",
-	18: "trafficSourceId",
-	19: "careBy",
-	20: "createdAt",
-	21: "duplicateSuspect",
-	22: "packingStatus",
-	23: "shipment",
-	24: "cod",
-	25: "lineCount",
-	26: "thumbnails",
+	8:  "resendNeeded",
+	9:  "customerId",
+	10: "customerName",
+	11: "customerDeliveredCount",
+	12: "customerReturnedCount",
+	13: "customerOftenReturns",
+	14: "shipPhone",
+	15: "grandTotal",
+	16: "codAmount",
+	17: "itemCount",
+	18: "channel",
+	19: "trafficSourceId",
+	20: "careBy",
+	21: "createdAt",
+	22: "duplicateSuspect",
+	23: "packingStatus",
+	24: "shipment",
+	25: "cod",
+	26: "lineCount",
+	27: "thumbnails",
 }
 
 // Decode decodes OrderListItem from json.
@@ -68997,8 +69160,18 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"cancelKind\"")
 			}
+		case "resendNeeded":
+			if err := func() error {
+				s.ResendNeeded.Reset()
+				if err := s.ResendNeeded.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"resendNeeded\"")
+			}
 		case "customerId":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := json.DecodeUUID(d)
 				s.CustomerId = v
@@ -69010,7 +69183,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"customerId\"")
 			}
 		case "customerName":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.CustomerName = string(v)
@@ -69062,7 +69235,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"shipPhone\"")
 			}
 		case "grandTotal":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.GrandTotal.Decode(d); err != nil {
 					return err
@@ -69072,7 +69245,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"grandTotal\"")
 			}
 		case "codAmount":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				if err := s.CodAmount.Decode(d); err != nil {
 					return err
@@ -69082,7 +69255,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"codAmount\"")
 			}
 		case "itemCount":
-			requiredBitSet[2] |= 1 << 0
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int32()
 				s.ItemCount = int32(v)
@@ -69124,7 +69297,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"careBy\"")
 			}
 		case "createdAt":
-			requiredBitSet[2] |= 1 << 4
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -69136,7 +69309,7 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"createdAt\"")
 			}
 		case "duplicateSuspect":
-			requiredBitSet[2] |= 1 << 5
+			requiredBitSet[2] |= 1 << 6
 			if err := func() error {
 				v, err := d.Bool()
 				s.DuplicateSuspect = bool(v)
@@ -69215,8 +69388,8 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [4]uint8{
 		0b00001111,
-		0b11000011,
-		0b00110001,
+		0b10000110,
+		0b01100011,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -69343,6 +69516,48 @@ func (s OrderOrderType) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OrderOrderType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes OrderPackStep as json.
+func (s OrderPackStep) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes OrderPackStep from json.
+func (s *OrderPackStep) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode OrderPackStep to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch OrderPackStep(v) {
+	case OrderPackStepToSend:
+		*s = OrderPackStepToSend
+	case OrderPackStepToPack:
+		*s = OrderPackStepToPack
+	case OrderPackStepToPickup:
+		*s = OrderPackStepToPickup
+	default:
+		*s = OrderPackStep(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OrderPackStep) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OrderPackStep) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

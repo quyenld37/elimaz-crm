@@ -57,6 +57,37 @@ func TestOrderAPI_NhanhGroups(t *testing.T) {
 		}
 	}
 	expect(t, "loại hủy lạ", e.get(orderViewer, "/api/v1/orders?cancelKind=la"), http.StatusBadRequest, "")
+
+	checkPackSteps(t, e, body, groups)
+}
+
+// checkPackSteps (Task 693): Chờ thu gom thuộc Đóng gói; 3 ô con theo thứ tự cộng lại bằng nhóm; lọc packStep; ô lạ → 400.
+func checkPackSteps(t *testing.T, e *orderAPIEnv, body map[string]any, groups map[string]countGroup) {
+	t.Helper()
+	if p := groups["pack"]; !slices.Equal(p.labels, []string{"confirmed", "packing", "packed", "sending", "awaiting_pickup"}) {
+		t.Errorf("nhãn con nhóm Đóng gói: %v", p.labels)
+	}
+	if s := groups["ship"]; !slices.Equal(s.labels, []string{"shipping", "delivery_failed"}) {
+		t.Errorf("nhãn con nhóm Đang chuyển: %v", s.labels)
+	}
+	steps, _ := body["packSteps"].([]any)
+	var order []any
+	var sum float64
+	for _, it := range steps {
+		m, _ := it.(map[string]any)
+		order = append(order, m["step"])
+		n, _ := m["count"].(float64)
+		sum += n
+	}
+	if !slices.Equal(order, []any{"to_send", "to_pack", "to_pickup"}) || sum != groups["pack"].count ||
+		body["toPackUnprinted"] != float64(0) {
+		t.Errorf("packSteps %v (tổng %v, nhóm %v), toPackUnprinted %v", steps, sum, groups["pack"].count, body["toPackUnprinted"])
+	}
+	send := mustOK(t, "ô Chưa gửi hãng", e.get(orderViewer, "/api/v1/orders?packStep=to_send"), http.StatusOK)
+	if n := float64(len(listCodes(t, send))); n != groups["pack"].count {
+		t.Errorf("packStep=to_send: %v đơn, muốn %v", n, groups["pack"].count)
+	}
+	expect(t, "ô con lạ", e.get(orderViewer, "/api/v1/orders?packStep=la"), http.StatusBadRequest, "")
 }
 
 // countGroup là một nhóm của OrderCounts.groups.

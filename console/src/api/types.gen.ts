@@ -1827,6 +1827,17 @@ export type OrderCounts = {
         count: number;
     }>;
     total: number;
+    /**
+     * Đủ 3 ô con của nhóm Đóng gói theo thứ tự làm (Task 693, orderview.PackSteps); cộng lại bằng số của nhóm pack
+     */
+    packSteps?: Array<{
+        step: OrderPackStep;
+        count: number;
+    }>;
+    /**
+     * Số đơn của ô to_pack mà vận đơn hiện hành chưa in nhãn (Task 693)
+     */
+    toPackUnprinted?: number;
 };
 
 export type ProductCounts = {
@@ -2979,6 +2990,11 @@ export type OrderLabel = 'draft' | 'new' | 'awaiting_discount_approval' | 'await
 export type OrderGroup = 'confirm' | 'pack' | 'ship' | 'done' | 'returns' | 'cancel';
 
 /**
+ * Ô con của nhóm Đóng gói (Task 693, orderview.PackStepOf): to_send Chưa gửi hãng (chưa có vận đơn còn sống), to_pack Chờ đóng gói (chờ thu gom, chưa gói), to_pickup Chờ hãng lấy (chờ thu gom, đã gói)
+ */
+export type OrderPackStep = 'to_send' | 'to_pack' | 'to_pickup';
+
+/**
  * Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng), carrier HVC hủy (hủy qua hãng, dù lý do là gì)
  */
 export type OrderCancelKind = 'customer' | 'out_of_stock' | 'system' | 'carrier';
@@ -3445,6 +3461,10 @@ export type OrderListItem = {
      */
     cancelledViaCarrier?: boolean;
     cancelKind?: OrderCancelKind;
+    /**
+     * Đơn đã xác nhận, không còn vận đơn hiện hành, từng có vận đơn bị hủy: màn hiện "Cần gửi lại" (Task 693)
+     */
+    resendNeeded?: boolean;
     /**
      * Gốc của khách
      */
@@ -10720,6 +10740,10 @@ export type ListOrdersData = {
          * true = vận đơn hiện hành đã in nhãn; false = có vận đơn hiện hành, chưa in nhãn (Task M3-45)
          */
         labelPrinted?: boolean;
+        /**
+         * Chỉ đơn thuộc ô con này của nhóm Đóng gói (Task 693)
+         */
+        packStep?: OrderPackStep;
         /**
          * Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635)
          */
