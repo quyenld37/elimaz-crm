@@ -6,6 +6,11 @@ import { editBlocks, newBlock } from "./articleRules";
 import {
   addOption,
   applyOrder,
+  bulkSet,
+  colorGroups,
+  marginPct,
+  missingCostCount,
+  moveInGroup,
   applyProduct,
   applyVariant,
   canRemoveOption,
@@ -443,5 +448,59 @@ describe("changeSummary (thanh Lưu, hộp hỏi khi rời trang)", () => {
     const sum = changeSummary(savePlan(base, edit));
     expect(sum.text).toBe("tên mẫu, trạng thái, phân loại, 1 biến thể mới, giá bán 2 biến thể");
     expect(sum.count).toBe(5);
+  });
+});
+
+describe("bảng Giá và tồn (16/12)", () => {
+  it("nhóm theo màu: màu theo lần xuất hiện đầu, dòng trong nhóm giữ thứ tự bảng (kể cả bảng xen kẽ màu)", () => {
+    const d = draftFromProduct(
+      product([variant(1, "Đen", "S"), variant(2, "Be", "S"), variant(3, "đen", "M"), variant(4, "Be", "M")]),
+      CLS,
+    );
+    const g = colorGroups(d);
+    expect(g.map((x) => x.color)).toEqual(["Đen", "Be"]);
+    expect(g.map((x) => x.rows.map((r) => r.size))).toEqual([
+      ["S", "M"],
+      ["S", "M"],
+    ]);
+  });
+  it("dời trong nhóm: bảng xếp theo nhóm, dòng đánh dấu đã dời, không ra khỏi nhóm", () => {
+    const d = draftFromProduct(
+      product([variant(1, "Đen", "S"), variant(2, "Be", "S"), variant(3, "Đen", "M"), variant(4, "Be", "M")]),
+      CLS,
+    );
+    const m = d.rows[2]?.key ?? "";
+    const e = moveInGroup(d, m, 0);
+    expect(e.rows.map((r) => `${r.color}${r.size}`)).toEqual(["ĐenM", "ĐenS", "BeS", "BeM"]);
+    expect(e.moved).toEqual([m]);
+    expect(moveInGroup(d, m, 9)).toBe(d); // đã ở cuối nhóm: không dời, không đánh dấu
+    expect(moveInGroup(d, "khong-co", 0)).toBe(d);
+  });
+  it("đặt cùng lúc: cả mẫu hay một màu; ô trống không đổi; cả hai trống trả nguyên bản nháp", () => {
+    const d = newDraft();
+    const all = bulkSet(d, null, { price: "450.000", costPrice: "" });
+    expect(all.rows.every((r) => r.price === "450.000" && r.costPrice === "")).toBe(true);
+    const be = bulkSet(all, "be", { price: "", costPrice: "200.000" });
+    expect(be.rows.filter((r) => r.costPrice === "200.000").map((r) => r.color)).toEqual(["Be", "Be", "Be"]);
+    expect(be.rows.every((r) => r.price === "450.000")).toBe(true);
+    expect(bulkSet(d, null, { price: " ", costPrice: "" })).toBe(d);
+  });
+  it("lãi gộp %: một chữ số lẻ; thiếu giá nhập, giá sai, giá bán 0 → null; lỗ thì âm", () => {
+    expect(marginPct("449.000", "150.000")).toBe(66.6);
+    expect(marginPct("449.000", "")).toBeNull();
+    expect(marginPct("abc", "1")).toBeNull();
+    expect(marginPct("0", "0")).toBeNull();
+    expect(marginPct("100.000", "120.000")).toBe(-20);
+  });
+  it("đếm biến thể đang bán thiếu giá nhập (ngừng bán không tính)", () => {
+    const d = draftFromProduct(
+      product([
+        variant(1, "Đen", "S", { costPrice: undefined }),
+        variant(2, "Đen", "M", { costPrice: undefined, status: "discontinued" }),
+        variant(3, "Đen", "L"),
+      ]),
+      CLS,
+    );
+    expect(missingCostCount(d)).toBe(1);
   });
 });

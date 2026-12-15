@@ -1,15 +1,33 @@
 // Bảng biến thể màu × size của màn Sửa mẫu (kế hoạch M1 Task 324; mockup docs/mockups/m1/san-pham-sua.html, thẻ "Biến
 // thể"). Thêm màu/size bằng Enter (hay rời ô) sinh dòng cho mọi tổ hợp còn thiếu; biến thể đã lưu không xóa, chỉ chuyển
 // Ngừng bán; nút × của màu/size chỉ có khi không biến thể đã lưu nào dùng nó. Dưới 760 px mỗi dòng thành một thẻ.
-// Cột Thứ tự (Task 513; mockup docs/mockups/m5/variant-order.html): kéo dòng (HTML5 như ImageManager), phím ↑ ↓ trên tay
-// nắm, nút ↑ ↓ cho điện thoại; chỉ đổi bản nháp, nút Lưu gửi một lần sắp lại.
+// Thứ tự (Task 513): kéo dòng (HTML5 như ImageManager), phím ↑ ↓ trên tay nắm, "Đưa lên / Đưa xuống" trong menu ⋯ của
+// dòng; chỉ đổi bản nháp, nút Lưu gửi một lần sắp lại.
+// 16/12 (mockup docs/mockups/ux-1612/san-pham.html, chủ shop duyệt): thẻ "Giá và tồn" lên đầu; biến thể nhóm theo màu
+// (một bảng mỗi màu, dời chỉ trong màu); cột Lãi gộp tự tính, cột Tồn chỉ đọc (sửa ở Kho để sổ kho đúng); barcode sửa
+// trong menu ⋯; "Đặt cùng lúc" giá bán, giá nhập cho cả mẫu hay một màu; khung báo biến thể chưa có giá nhập.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useNavigate } from "react-router";
 import type { VariantStatus } from "../../api";
-import { DataTable, type DataColumn, type RowDrag } from "../../ui";
+import {
+  ActionMenu,
+  Button,
+  DataTable,
+  FormDialog,
+  Notice,
+  Select,
+  TextField,
+  type DataColumn,
+  type RowDrag,
+} from "../../ui";
 import {
   addOption,
+  bulkSet,
   canRemoveOption,
-  moveRow,
+  colorGroups,
+  marginPct,
+  missingCostCount,
+  moveInGroup,
   removeOption,
   setRow,
   type Draft,
@@ -29,6 +47,10 @@ export interface VariantGridProps {
   readOnly: boolean;
   /** Một lần lưu đang chạy: khóa cả kéo thả (fieldset disabled chỉ khóa nút, ô). */
   busy?: boolean;
+  /** Số có thể bán theo mã biến thể (cộng mọi kho được xem); không có (không có quyền xem kho) thì ẩn cột Tồn. */
+  stock?: ReadonlyMap<string, number>;
+  /** Đường sang Kho để đổi tồn (Phiếu kho mới); null khi không có quyền lập phiếu. */
+  stockLinks?: { importHref: string; adjustHref: string } | null;
   onChange: (d: Draft) => void;
 }
 
@@ -154,41 +176,17 @@ interface RowOrder {
   onDrop: (() => void) | null;
 }
 
-function OrderCell({ name, readOnly, o }: { name: string; readOnly: boolean; o: RowOrder }) {
-  if (readOnly) return <span className="ord">{o.index + 1}</span>;
+function Grip({ name, o }: { name: string; o: RowOrder }) {
+  if (o.locked) return null;
   const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
     e.preventDefault();
     o.onMove(o.index + (e.key === "ArrowUp" ? -1 : 1), true);
   };
   return (
-    <span className="v-ord">
-      <button type="button" className="ibtn v-grip" aria-label={`Kéo để dời ${name}`} onKeyDown={onKey}>
-        ⠿
-      </button>
-      <button
-        type="button"
-        className="ibtn"
-        aria-label={`Đưa ${name} lên`}
-        disabled={o.index === 0}
-        onClick={() => {
-          o.onMove(o.index - 1, false);
-        }}
-      >
-        ↑
-      </button>
-      <button
-        type="button"
-        className="ibtn"
-        aria-label={`Đưa ${name} xuống`}
-        disabled={o.index === o.count - 1}
-        onClick={() => {
-          o.onMove(o.index + 1, false);
-        }}
-      >
-        ↓
-      </button>
-    </span>
+    <button type="button" className="ibtn v-grip" aria-label={`Kéo để dời ${name}`} onKeyDown={onKey}>
+      ⠿
+    </button>
   );
 }
 
@@ -245,8 +243,53 @@ export function variantCountText(d: Draft): string {
   return `${String(n)} biến thể`;
 }
 
-export function VariantGrid({ draft, errors, readOnly, busy = false, onChange }: VariantGridProps) {
+const NUM = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
+
+/** Ô "Đặt cùng lúc": giá bán, giá nhập cho cả mẫu hay một màu; chỉ đổi bản nháp (lưu cùng nút Lưu mẫu). */
+function PriceBulk({ draft, onChange }: { draft: Draft; onChange: (d: Draft) => void }) {
+  const [scope, setScope] = useState("");
+  const [price, setPrice] = useState("");
+  const [cost, setCost] = useState("");
+  const groups = colorGroups(draft);
+  const apply = () => {
+    onChange(bulkSet(draft, scope === "" ? null : scope, { price, costPrice: cost }));
+    setPrice("");
+    setCost("");
+  };
+  return (
+    <div className="v-bulk" role="group" aria-label="Đặt giá cùng lúc">
+      <b className="v-bulk-t">Đặt cùng lúc</b>
+      <Select
+        label="Áp cho"
+        hideLabel
+        value={scope}
+        options={[
+          { value: "", label: `Cả mẫu (${String(draft.rows.length)})` },
+          ...groups.map((g) => ({ value: g.color, label: `Màu ${g.color} (${String(g.rows.length)})` })),
+        ]}
+        onChange={setScope}
+      />
+      <TextField label="Giá bán cùng lúc" hideLabel value={price} placeholder="Giá bán" onChange={setPrice} />
+      <TextField label="Giá nhập cùng lúc" hideLabel value={cost} placeholder="Giá nhập" onChange={setCost} />
+      <Button variant="secondary" disabled={price.trim() === "" && cost.trim() === ""} onClick={apply}>
+        Áp
+      </Button>
+    </div>
+  );
+}
+
+export function VariantGrid({
+  draft,
+  errors,
+  readOnly,
+  busy = false,
+  stock,
+  stockLinks = null,
+  onChange,
+}: VariantGridProps) {
+  const navigate = useNavigate();
   const [dragging, setDragging] = useState<string | null>(null);
+  const [barcodeOf, setBarcodeOf] = useState<{ key: string; value: string } | null>(null);
   // Dời bằng phím: React dời nút trong DOM có thể làm mất tiêu điểm; đặt lại vào tay nắm của dòng vừa dời.
   const focusKey = useRef<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -261,38 +304,40 @@ export function VariantGrid({ draft, errors, readOnly, busy = false, onChange }:
   });
   const moved = new Set(draft.moved ?? []);
   const locked = readOnly || busy;
-  const orderOf = (r: VariantRow, i: number): RowOrder => ({
-    locked,
-    index: i,
-    count: draft.rows.length,
-    moved: moved.has(r.key),
-    dragging: dragging === r.key,
-    onMove: (to, keyboard) => {
-      onChange(moveRow(draft, i, to));
-      if (keyboard) focusKey.current = r.key;
-    },
-    onDragStart: () => {
-      setDragging(r.key);
-    },
-    onDragEnd: () => {
-      setDragging(null);
-    },
-    onDrop:
-      locked || dragging === null || dragging === r.key
-        ? null
-        : () => {
-            const from = draft.rows.findIndex((x) => x.key === dragging);
-            if (from >= 0) onChange(moveRow(draft, from, i));
-            setDragging(null);
-          },
-  });
-  const indexOf = new Map(draft.rows.map((r, i) => [r.key, i]));
-  const orderFor = (r: VariantRow) => orderOf(r, indexOf.get(r.key) ?? 0);
+  const groups = colorGroups(draft);
+  const orderOf = (r: VariantRow, rows: readonly VariantRow[]): RowOrder => {
+    const i = rows.findIndex((x) => x.key === r.key);
+    return {
+      locked,
+      index: i,
+      count: rows.length,
+      moved: moved.has(r.key),
+      dragging: dragging === r.key,
+      onMove: (to, keyboard) => {
+        onChange(moveInGroup(draft, r.key, to));
+        if (keyboard) focusKey.current = r.key;
+      },
+      onDragStart: () => {
+        setDragging(r.key);
+      },
+      onDragEnd: () => {
+        setDragging(null);
+      },
+      // Chỉ thả trong cùng màu (mỗi màu một bảng).
+      onDrop:
+        locked || dragging === null || dragging === r.key || !rows.some((x) => x.key === dragging)
+          ? null
+          : () => {
+              onChange(moveInGroup(draft, dragging, i));
+              setDragging(null);
+            },
+    };
+  };
   const nameOf = (r: VariantRow) => `${r.color} · ${r.size}`;
   const field = (
     r: VariantRow,
     label: string,
-    key: "sku" | "barcode" | "price" | "costPrice",
+    key: "sku" | "price" | "costPrice",
     extra: { placeholder?: string; numeric?: boolean } = {},
   ) => (
     <Cell
@@ -307,46 +352,93 @@ export function VariantGrid({ draft, errors, readOnly, busy = false, onChange }:
       {...extra}
     />
   );
-  const columns: DataColumn<VariantRow>[] = [
+  const columnsFor = (rows: readonly VariantRow[]): DataColumn<VariantRow>[] => [
     {
-      key: "order",
-      header: "Thứ tự",
-      width: "152px",
-      cell: (r) => <OrderCell name={nameOf(r)} readOnly={readOnly} o={orderFor(r)} />,
+      key: "size",
+      header: "Size",
+      width: "92px",
+      phone: "title",
+      cell: (r) => (
+        <span className="v-size">
+          <Grip name={nameOf(r)} o={orderOf(r, rows)} />
+          <span className="v-name" title={nameOf(r)}>
+            {r.size}
+          </span>
+        </span>
+      ),
     },
-    { key: "name", header: "Biến thể", phone: "title", cell: (r) => <span className="v-name">{nameOf(r)}</span> },
     {
       key: "sku",
       header: "SKU *",
-      width: "190px",
-      cell: (r) => field(r, "SKU", "sku", { placeholder: "VD: DAM0123-DO-S" }),
-    },
-    {
-      key: "barcode",
-      header: "Barcode",
-      width: "170px",
-      cell: (r) =>
-        field(r, "Barcode", "barcode", {
-          numeric: true,
-          placeholder: r.id === undefined ? "Tự sinh khi lưu" : "VD: 8934567890123",
-        }),
+      cell: (r) => (
+        <span className="v-sku">
+          {field(r, "SKU", "sku", { placeholder: "VD: DAM0123-DO-S" })}
+          {errors[r.key]?.barcode !== undefined && (
+            <span className="field-err" aria-invalid="true">
+              Barcode: {errors[r.key]?.barcode}
+            </span>
+          )}
+        </span>
+      ),
     },
     {
       key: "price",
       header: "Giá bán *",
-      width: "140px",
+      width: "136px",
       cell: (r) => field(r, "Giá bán", "price", { numeric: true, placeholder: "VD: 450000" }),
     },
     {
       key: "cost",
       header: "Giá nhập *",
-      width: "140px",
-      cell: (r) => field(r, "Giá nhập", "costPrice", { numeric: true, placeholder: "VD: 250000" }),
+      width: "136px",
+      cell: (r) => (
+        <span className={r.costPrice.trim() === "" && r.status === "active" ? "v-nocost" : undefined}>
+          {field(r, "Giá nhập", "costPrice", { numeric: true, placeholder: "Chưa có" })}
+        </span>
+      ),
     },
+    {
+      key: "margin",
+      header: "Lãi gộp",
+      width: "84px",
+      kind: "number",
+      phone: "meta",
+      cell: (r) => {
+        const m = marginPct(r.price, r.costPrice);
+        return m === null ? (
+          <span className="muted" title="Chưa đủ giá bán, giá nhập">
+            —
+          </span>
+        ) : (
+          <span className={m < 0 ? "v-loss" : "v-margin"}>{NUM.format(m)}%</span>
+        );
+      },
+    },
+    ...(stock === undefined
+      ? []
+      : [
+          {
+            key: "stock",
+            header: "Tồn",
+            width: "64px",
+            kind: "number" as const,
+            phone: "value" as const,
+            cell: (r: VariantRow) => {
+              const n = r.id === undefined ? undefined : stock.get(r.id);
+              return n === undefined ? (
+                <span className="muted">—</span>
+              ) : (
+                <span className={n <= 0 ? "v-out" : undefined} title="Có thể bán, cộng các kho">
+                  {NUM.format(n)}
+                </span>
+              );
+            },
+          },
+        ]),
     {
       key: "status",
       header: "Trạng thái",
-      width: "150px",
+      width: "136px",
       phone: "badge",
       cell: (r) => (
         <StatusCell
@@ -359,62 +451,172 @@ export function VariantGrid({ draft, errors, readOnly, busy = false, onChange }:
         />
       ),
     },
+    {
+      key: "more",
+      header: <span className="sr-only">Thao tác</span>,
+      width: "48px",
+      cell: (r) => {
+        if (readOnly) return null;
+        const o = orderOf(r, rows);
+        return (
+          <ActionMenu
+            label={`Thao tác của ${nameOf(r)}`}
+            disabled={busy}
+            items={[
+              {
+                label: "Đưa lên",
+                onSelect: () => {
+                  o.onMove(o.index - 1, false);
+                },
+                ...(o.index === 0 ? { disabledReason: "đã ở đầu màu" } : {}),
+              },
+              {
+                label: "Đưa xuống",
+                onSelect: () => {
+                  o.onMove(o.index + 1, false);
+                },
+                ...(o.index === o.count - 1 ? { disabledReason: "đã ở cuối màu" } : {}),
+              },
+              {
+                label: r.barcode === "" ? "Barcode: tự sinh khi lưu" : `Barcode: ${r.barcode}`,
+                onSelect: () => {
+                  setBarcodeOf({ key: r.key, value: r.barcode });
+                },
+              },
+            ]}
+          />
+        );
+      },
+    },
   ];
-  const rowDrag = (r: VariantRow): RowDrag => {
-    const o = orderFor(r);
-    const drop = o.onDrop;
-    return {
-      dataKey: r.key,
-      draggable: o.locked ? undefined : true,
-      onDragStart: o.locked ? undefined : o.onDragStart,
-      onDragEnd: o.locked ? undefined : o.onDragEnd,
-      onDragOver:
-        drop === null
-          ? undefined
-          : (e) => {
-              e.preventDefault();
-            },
-      onDrop:
-        drop === null
-          ? undefined
-          : (e) => {
-              e.preventDefault();
-              drop();
-            },
+  const rowDrag =
+    (rows: readonly VariantRow[]) =>
+    (r: VariantRow): RowDrag => {
+      const o = orderOf(r, rows);
+      const drop = o.onDrop;
+      return {
+        dataKey: r.key,
+        draggable: o.locked ? undefined : true,
+        onDragStart: o.locked ? undefined : o.onDragStart,
+        onDragEnd: o.locked ? undefined : o.onDragEnd,
+        onDragOver:
+          drop === null
+            ? undefined
+            : (e) => {
+                e.preventDefault();
+              },
+        onDrop:
+          drop === null
+            ? undefined
+            : (e) => {
+                e.preventDefault();
+                drop();
+              },
+      };
     };
-  };
+  const missing = missingCostCount(draft);
+  const stockOf = (rows: readonly VariantRow[]) =>
+    stock === undefined
+      ? null
+      : rows.reduce((n, r) => n + Math.max(0, (r.id === undefined ? undefined : stock.get(r.id)) ?? 0), 0);
+  const editing = barcodeOf === null ? undefined : draft.rows.find((r) => r.key === barcodeOf.key);
   return (
     <div className="card v-card p-card">
       <div className="row-between">
-        <h2>Biến thể</h2>
-        <span className="small muted">{variantCountText(draft)}</span>
+        <h2>Giá và tồn</h2>
+        <span className="v-head-r">
+          <span className="small muted">{variantCountText(draft)}</span>
+          {stockLinks !== null && (
+            <ActionMenu
+              label="Đổi tồn kho"
+              triggerText="Đổi tồn ▾"
+              items={[
+                {
+                  label: "Nhập thêm hàng (phiếu nhập)",
+                  onSelect: () => {
+                    void navigate(stockLinks.importHref);
+                  },
+                },
+                {
+                  label: "Điều chỉnh tồn (phiếu điều chỉnh)",
+                  onSelect: () => {
+                    void navigate(stockLinks.adjustHref);
+                  },
+                },
+              ]}
+            />
+          )}
+        </span>
       </div>
       <div className="v-opts">
         <OptionEditor kind="color" draft={draft} readOnly={readOnly} onChange={onChange} />
         <OptionEditor kind="size" draft={draft} readOnly={readOnly} onChange={onChange} />
       </div>
+      {missing > 0 && (
+        <Notice tone="warn">
+          {NUM.format(missing)} biến thể đang bán chưa có giá nhập: chưa tính được lãi gộp.
+          {readOnly ? "" : " Nhập nhanh bằng ô Đặt cùng lúc."}
+        </Notice>
+      )}
+      {!readOnly && draft.rows.length > 1 && <PriceBulk draft={draft} onChange={onChange} />}
       {draft.rows.length === 0 ? (
         <p className="muted">Thêm màu và size để có biến thể.</p>
       ) : (
-        <div className="vtbl" ref={frame}>
-          <DataTable
-            caption="Biến thể"
-            columns={columns}
-            rows={draft.rows}
-            rowKey={(r) => r.key}
-            rowClass={(r) => rowClassOf(r, errors[r.key] !== undefined, orderFor(r))}
-            rowDrag={rowDrag}
-          />
+        <div className="v-groups" ref={frame}>
+          {groups.map((g) => {
+            const sum = stockOf(g.rows);
+            return (
+              <section className="v-group" key={g.color} aria-label={`Màu ${g.color}`}>
+                <div className="v-group-h">
+                  <b title={g.color}>{g.color}</b>
+                  <span className="small muted">
+                    {NUM.format(g.rows.length)} biến thể{sum === null ? "" : ` · tồn ${NUM.format(sum)}`}
+                  </span>
+                </div>
+                <div className="vtbl">
+                  <DataTable
+                    caption={`Biến thể màu ${g.color}`}
+                    columns={columnsFor(g.rows)}
+                    rows={g.rows}
+                    rowKey={(r) => r.key}
+                    rowClass={(r) => rowClassOf(r, errors[r.key] !== undefined, orderOf(r, g.rows))}
+                    rowDrag={rowDrag(g.rows)}
+                  />
+                </div>
+              </section>
+            );
+          })}
         </div>
       )}
       <p className="hint">
         {readOnly
           ? ""
-          : "Thứ tự ở đây là thứ tự khách thấy trên website. Kéo ⠿ hoặc bấm ↑ ↓ để đổi (trên ⠿ dùng được phím mũi tên lên, xuống); thứ tự lưu cùng nút Lưu. "}
-        Barcode để trống thì CRM tự sinh mã EAN-13 bắt đầu bằng 2 khi lưu; sửa được từng biến thể. Biến thể đã lưu không
-        xóa, chỉ chuyển "Ngừng bán" (không lên đơn mới được, đơn cũ vẫn tra được); nút × ở màu, size chỉ bỏ được biến
-        thể chưa lưu.
+          : "Thứ tự ở đây là thứ tự khách thấy trên website: kéo ⠿ (hay phím ↑ ↓ trên ⠿) hoặc dùng menu ⋯ để dời trong cùng màu; lưu cùng nút Lưu. "}
+        Tồn là số có thể bán, chỉ đọc: đổi tồn bằng phiếu kho để sổ kho đúng. Barcode để trống thì CRM tự sinh khi lưu.
+        Biến thể đã lưu không xóa, chỉ chuyển "Ngừng bán"; nút × ở màu, size chỉ bỏ được biến thể chưa lưu.
       </p>
+      <FormDialog
+        open={editing !== undefined}
+        title={editing === undefined ? "Barcode" : `Barcode của ${nameOf(editing)}`}
+        submitLabel="Xong"
+        onClose={() => {
+          setBarcodeOf(null);
+        }}
+        onSubmit={() => {
+          if (barcodeOf !== null) onChange(setRow(draft, barcodeOf.key, { barcode: barcodeOf.value.trim() }));
+          setBarcodeOf(null);
+        }}
+      >
+        <TextField
+          label="Barcode"
+          value={barcodeOf?.value ?? ""}
+          placeholder={editing?.id === undefined ? "Để trống: tự sinh khi lưu" : "VD: 8934567890123"}
+          hint="4–32 chữ không dấu, số. Lưu cùng nút Lưu mẫu."
+          onChange={(v) => {
+            setBarcodeOf((b) => (b === null ? b : { ...b, value: v }));
+          }}
+        />
+      </FormDialog>
     </div>
   );
 }

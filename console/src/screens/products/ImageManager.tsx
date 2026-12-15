@@ -75,6 +75,9 @@ export function ImageManager(props: ImageManagerProps) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [pending, setPending] = useState(0);
   const [dragging, setDragging] = useState<string | null>(null);
+  // Ảnh đang sửa (mockup ux-1612 mục 5): ô ảnh chỉ còn ảnh và màu; bấm ô mới hiện màu, dời, ảnh bìa, ảnh gốc, xóa.
+  // Theo mã ảnh nên dời hay xóa ảnh khác vẫn giữ đúng ảnh; ảnh đó không còn thì về ảnh bìa.
+  const [picked, setPicked] = useState<string | null>(null);
   const ver = useRef(version);
   const imgs = useRef(images);
   const propsRef = useRef(props);
@@ -312,6 +315,9 @@ export function ImageManager(props: ImageManagerProps) {
   };
 
   const n = images.length;
+  const found = images.findIndex((x) => x.id === picked);
+  const sel = found < 0 ? 0 : found;
+  const current = images[sel];
   return (
     <div className="card p-images">
       <div className="row-between">
@@ -383,7 +389,7 @@ export function ImageManager(props: ImageManagerProps) {
           {images.map((img, i) => (
             <div
               key={img.id}
-              className={`img-tile${dragging === img.id ? " is-drag" : ""}`}
+              className={`img-tile${dragging === img.id ? " is-drag" : ""}${i === sel ? " is-sel" : ""}`}
               data-testid="img-tile"
               draggable={canManage && !busy}
               onDragStart={(e) => {
@@ -400,95 +406,123 @@ export function ImageManager(props: ImageManagerProps) {
                 onDropTile(e, i);
               }}
             >
-              <Tile img={img} n={i + 1} />
-              <div className="img-b">
-                <span className="select-wrap">
-                  <select
-                    aria-label={`Màu của ảnh ${String(i + 1)}`}
-                    value={img.color ?? ""}
-                    disabled={!canManage}
-                    onChange={(e) => {
-                      setColor(img, e.target.value);
-                    }}
-                  >
-                    {colorChoices(img.color, colors).map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
+              <button
+                type="button"
+                className="img-pick"
+                aria-pressed={i === sel}
+                aria-label={`Chọn ảnh ${String(i + 1)}`}
+                onClick={() => {
+                  setPicked(img.id);
+                }}
+              >
+                <Tile img={img} n={i + 1} />
+                <span className="img-clr">
+                  {colorChoices(img.color, colors).find((c) => c.value === (img.color ?? ""))?.label}
                 </span>
-                {canManage && (
-                  <div className="img-act">
-                    {img.status === "lost" ? (
-                      canUpload && (
-                        <span className="img-wide">
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => {
-                              setReplaceTarget(
-                                img.color === undefined ? { imageId: img.id } : { imageId: img.id, color: img.color },
-                              );
-                              pickOne.current?.click();
-                            }}
-                          >
-                            Tải lại
-                          </Button>
-                        </span>
-                      )
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          className="ibtn"
-                          aria-label={`Dời ảnh ${String(i + 1)} sang trái`}
-                          disabled={i === 0}
-                          onClick={() => {
-                            reorder(img.id, i - 1);
-                          }}
-                        >
-                          ←
-                        </button>
-                        <button
-                          type="button"
-                          className="ibtn"
-                          aria-label={`Dời ảnh ${String(i + 1)} sang phải`}
-                          disabled={i === n - 1}
-                          onClick={() => {
-                            reorder(img.id, i + 1);
-                          }}
-                        >
-                          →
-                        </button>
-                        <span className="img-orig">
-                          <Button
-                            variant="text"
-                            size="sm"
-                            onClick={() => {
-                              void original(img);
-                            }}
-                          >
-                            Ảnh gốc
-                          </Button>
-                        </span>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      className="ibtn"
-                      aria-label={`Xóa ảnh ${String(i + 1)}`}
-                      onClick={() => {
-                        remove(img, i + 1);
-                      }}
-                    >
-                      ×
-                    </button>
-                  </div>
-                )}
-              </div>
+              </button>
             </div>
           ))}
+        </div>
+      )}
+      {current !== undefined && (
+        <div className="img-panel" role="group" aria-label={`Sửa ảnh ${String(sel + 1)}`}>
+          <b>
+            Ảnh {String(sel + 1)}
+            {sel === 0 ? " · ảnh bìa" : ""}
+          </b>
+          <span className="select-wrap">
+            <select
+              aria-label={`Màu của ảnh ${String(sel + 1)}`}
+              value={current.color ?? ""}
+              disabled={!canManage}
+              onChange={(e) => {
+                setColor(current, e.target.value);
+              }}
+            >
+              {colorChoices(current.color, colors).map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </span>
+          {canManage && (
+            <div className="img-act">
+              {current.status === "lost" ? (
+                canUpload && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setReplaceTarget(
+                        current.color === undefined
+                          ? { imageId: current.id }
+                          : { imageId: current.id, color: current.color },
+                      );
+                      pickOne.current?.click();
+                    }}
+                  >
+                    Tải lại
+                  </Button>
+                )
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="ibtn"
+                    aria-label={`Dời ảnh ${String(sel + 1)} sang trái`}
+                    disabled={sel === 0}
+                    onClick={() => {
+                      reorder(current.id, sel - 1);
+                    }}
+                  >
+                    ←
+                  </button>
+                  <button
+                    type="button"
+                    className="ibtn"
+                    aria-label={`Dời ảnh ${String(sel + 1)} sang phải`}
+                    disabled={sel === n - 1}
+                    onClick={() => {
+                      reorder(current.id, sel + 1);
+                    }}
+                  >
+                    →
+                  </button>
+                  {sel > 0 && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        reorder(current.id, 0);
+                      }}
+                    >
+                      Đặt làm ảnh bìa
+                    </Button>
+                  )}
+                  <Button
+                    variant="text"
+                    size="sm"
+                    onClick={() => {
+                      void original(current);
+                    }}
+                  >
+                    Ảnh gốc
+                  </Button>
+                </>
+              )}
+              <Button
+                variant="text"
+                size="sm"
+                aria-label={`Xóa ảnh ${String(sel + 1)}`}
+                onClick={() => {
+                  remove(current, sel + 1);
+                }}
+              >
+                Xóa ảnh
+              </Button>
+            </div>
+          )}
         </div>
       )}
       {toast !== null && (

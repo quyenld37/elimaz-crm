@@ -545,11 +545,9 @@
   display: none;
 }
 @media (min-width: 1200px) {
+  /* Cột chính (Giá và tồn, Thông tin, Bài viết) + cột phụ 380px (Ảnh, Phân loại), mockup ux-1612. */
   .p-sections {
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  }
-  .p-s-variants {
-    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) 380px;
   }
 }
 @media (max-width: 759px) {
@@ -702,4 +700,137 @@
 }
 .img-b {
   align-content: start;
+}
+
+/* Thẻ "Giá và tồn" (mockup docs/mockups/ux-1612/san-pham.html). Nhiều màu, nhiều size: chip tự xuống dòng, mỗi màu một
+   bảng nên bảng không dài ngang; tên màu dài cắt "…" ở đầu nhóm (đủ chữ trong title). Chip màu, size tự xuống dòng
+   (.opt-row ở trên). */
+.v-head-r {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-ms);
+}
+.v-bulk {
+  display: grid;
+  grid-template-columns: auto minmax(150px, 1.2fr) minmax(110px, 1fr) minmax(110px, 1fr) auto;
+  gap: var(--space-sm);
+  align-items: center;
+  padding: var(--space-ms);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  background: var(--surface);
+}
+.v-bulk-t {
+  white-space: nowrap;
+}
+@media (max-width: 759px) {
+  .v-bulk {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .v-bulk-t,
+  .v-bulk > .ui-fld:first-of-type {
+    grid-column: 1 / -1;
+  }
+}
+.v-groups {
+  display: grid;
+  gap: var(--space-md);
+}
+.v-group {
+  display: grid;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.v-group-h {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.v-group-h b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 60%;
+}
+.v-size {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-weight: 600;
+}
+.v-sku {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 140px;
+}
+.v-nocost .input {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+}
+.v-margin {
+  color: var(--success);
+  font-weight: 600;
+}
+.v-loss,
+.v-out {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+/* Thuộc tính đã chọn hai cột (một cột trên điện thoại). */
+.p-kv {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-md) var(--space-ms);
+}
+/* Ảnh gọn (mockup ux-1612 mục 5): ô chỉ có ảnh, số thứ tự và màu; ô đang chọn viền Chàm; khung sửa dưới lưới. Vùng
+   thả tệp thấp hơn ở cột phải. */
+.p-col-side .drop {
+  padding: var(--space-md);
+}
+.img-pick {
+  display: grid;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.img-clr {
+  display: block;
+  padding: var(--space-xs) var(--space-sm);
+  font-size: 12px;
+  color: var(--label);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.img-tile.is-sel {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.img-panel {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-ms);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  background: var(--surface);
+}
+.img-panel .select-wrap,
+.img-panel .select-wrap select {
+  display: block;
+  width: 100%;
+}
+.img-panel .img-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+}
+.img-panel .img-act > .ibtn {
+  width: auto;
 }

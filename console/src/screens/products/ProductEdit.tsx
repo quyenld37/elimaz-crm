@@ -10,6 +10,9 @@
 // "Còn N ô cần sửa", cuộn tới ô sai đầu tiên), hộp hỏi khi rời trang chưa lưu (useUnsavedGuard, HV24), chọn Ngừng bán thì
 // hỏi (S4), "có người vừa sửa" là hộp hỏi Ở lại / Tải lại (S19), bài viết thu một dòng và soạn trong khung bên phải (S20),
 // điện thoại chia thẻ Biến thể / Phân loại / Bài viết (S17).
+// 16/12 (mockup docs/mockups/ux-1612/san-pham.html): thẻ "Giá và tồn" đầu cột chính, cột phải 380px (Ảnh, Phân loại);
+// trạng thái chỉ một chỗ (chip + menu "Trạng thái ▾" ở đầu trang); tồn đọc từ Kho (listBalances theo mã mẫu, cộng các kho
+// được xem); thuộc tính chưa chọn thu vào một dòng.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -21,8 +24,10 @@ import {
   getProduct,
   getProductClassification,
   listAttributes,
+  listBalances,
   listCategories,
   listTags,
+  listWarehouses,
   reorderProductVariants,
   setProductClassification,
   updateProduct,
@@ -87,6 +92,7 @@ import {
   MultiSelect,
   NotFoundState,
   Notice,
+  ActionMenu,
   PageHeader,
   SaveBar,
   Select,
@@ -226,6 +232,28 @@ function EditForm({ mode, productId = "", initialImages = NO_IMAGES, uploads, in
   const cats = useQuery({ queryKey: queryKey("catalog.categories"), queryFn: () => unwrap(listCategories()) });
   const tags = useQuery({ queryKey: queryKey("catalog.tags"), queryFn: () => unwrap(listTags()) });
   const attrs = useQuery({ queryKey: queryKey("catalog.attributes"), queryFn: () => unwrap(listAttributes()) });
+  const grants = me.data?.grants ?? [];
+  const canReadStock = mode === "edit" && hasPermission(grants, "inventory.read");
+  const canStockDoc = hasPermission(grants, "inventory.documents.create");
+  const warehouses = useQuery({
+    queryKey: queryKey("inventory.warehouses"),
+    queryFn: () => unwrap(listWarehouses()),
+    enabled: canReadStock,
+  });
+  // Tồn của mẫu: số có thể bán theo biến thể, cộng mọi kho người xem đọc được (q = mã mẫu, tối đa 100 dòng mỗi kho).
+  const stock = useQuery({
+    queryKey: queryKey(TOPICS.product, "stock", productId, (warehouses.data ?? []).map((w) => w.id).join(",")),
+    enabled: canReadStock && warehouses.data !== undefined && initial.code !== "",
+    queryFn: async () => {
+      const m = new Map<string, number>();
+      for (const w of warehouses.data ?? []) {
+        const page = await unwrap(listBalances({ query: { warehouseId: w.id, q: initial.code, limit: 100 } }));
+        for (const b of page.items)
+          if (b.productCode === initial.code) m.set(b.variantId, (m.get(b.variantId) ?? 0) + b.available);
+      }
+      return m;
+    },
+  });
 
   const [pair, setPair] = useState<Pair>({ base: initial, edit: initial });
   const { base, edit } = pair;
@@ -508,6 +536,8 @@ function EditForm({ mode, productId = "", initialImages = NO_IMAGES, uploads, in
   };
 
   const title = mode === "create" ? "Thêm mẫu" : base.name;
+  const stockTotal =
+    stock.data === undefined ? null : Array.from(stock.data.values()).reduce((n, v) => n + Math.max(0, v), 0);
   const blocked = imagePending ? "Chờ ảnh tải xong" : wrong > 0 ? `Còn ${NUM.format(wrong)} ô cần sửa` : undefined;
   const blockKinds = Array.from(new Set(edit.article.map((b) => BLOCK_LABEL[b.type])));
   const articleLine =
@@ -526,11 +556,38 @@ function EditForm({ mode, productId = "", initialImages = NO_IMAGES, uploads, in
             ? {
                 meta: (
                   <span className="num">
-                    {NUM.format(base.rows.length)} biến thể · {NUM.format(images.length)} ảnh
+                    {[
+                      base.code,
+                      (cats.data ?? []).find((c) => c.id === base.categoryId)?.name,
+                      `${NUM.format(base.rows.length)} biến thể`,
+                      `${NUM.format(images.length)} ảnh`,
+                      stockTotal === null ? undefined : `Tồn ${NUM.format(stockTotal)}`,
+                    ]
+                      .filter((x) => x !== undefined && x !== "")
+                      .join(" · ")}
                   </span>
                 ),
               }
             : {})}
+          {...(readOnly
+            ? {}
+            : {
+                actions: (
+                  <ActionMenu
+                    label="Đổi trạng thái mẫu"
+                    triggerText={`${STATUS_OPTION[edit.status]}${edit.status === base.status ? "" : " (chưa lưu)"} ▾`}
+                    disabled={lock}
+                    items={STATUSES.map((st) => ({
+                      label: STATUS_OPTION[st],
+                      current: st === edit.status,
+                      ...(st === "discontinued" ? { danger: true } : {}),
+                      onSelect: () => {
+                        void changeStatus(st);
+                      },
+                    }))}
+                  />
+                ),
+              })}
         />
 
         <div className="p-notices">
@@ -556,6 +613,24 @@ function EditForm({ mode, productId = "", initialImages = NO_IMAGES, uploads, in
 
         <div className="p-sections">
           <div className="p-col p-col-main">
+            <div className="p-s-variants p-pane" data-pane="variants" data-on={pane === "variants"}>
+              <fieldset className="fs-plain" disabled={lock}>
+                <VariantGrid
+                  draft={edit}
+                  errors={rowErrors}
+                  readOnly={readOnly}
+                  busy={saving}
+                  {...(stock.data === undefined ? {} : { stock: stock.data })}
+                  stockLinks={
+                    mode === "edit" && canStockDoc
+                      ? { importHref: "/kho/phieu/moi?kind=import", adjustHref: "/kho/phieu/moi?kind=adjust" }
+                      : null
+                  }
+                  onChange={setEdit}
+                />
+                {fieldErr.variants !== undefined && <p className="field-err">{fieldErr.variants}</p>}
+              </fieldset>
+            </div>
             <div className="p-s-info">
               <InfoCard
                 mode={mode}
@@ -564,9 +639,6 @@ function EditForm({ mode, productId = "", initialImages = NO_IMAGES, uploads, in
                 codeError={codeError}
                 disabled={lock}
                 onChange={setEdit}
-                onStatus={(s) => {
-                  void changeStatus(s);
-                }}
               />
             </div>
 
@@ -644,13 +716,6 @@ function EditForm({ mode, productId = "", initialImages = NO_IMAGES, uploads, in
               ]}
             />
           </div>
-
-          <div className="p-s-variants p-pane" data-pane="variants" data-on={pane === "variants"}>
-            <fieldset className="fs-plain" disabled={lock}>
-              <VariantGrid draft={edit} errors={rowErrors} readOnly={readOnly} busy={saving} onChange={setEdit} />
-              {fieldErr.variants !== undefined && <p className="field-err">{fieldErr.variants}</p>}
-            </fieldset>
-          </div>
         </div>
 
         <Drawer
@@ -713,7 +778,6 @@ function InfoCard({
   codeError,
   disabled,
   onChange,
-  onStatus,
 }: {
   mode: "create" | "edit";
   draft: Draft;
@@ -721,12 +785,11 @@ function InfoCard({
   codeError: string | null;
   disabled: boolean;
   onChange: (d: Draft) => void;
-  onStatus: (s: ProductStatus) => void;
 }) {
   const codeErr = errors.code ?? codeError ?? undefined;
   return (
     <div className="card p-card">
-      <h2>Thông tin</h2>
+      <h2>Thông tin trên web</h2>
       <div className="p-frow">
         <TextField
           label="Mã mẫu"
@@ -739,16 +802,6 @@ function InfoCard({
           hint={mode === "edit" ? "Mẫu đã lưu không đổi mã." : undefined}
           onChange={(v) => {
             onChange(setCode(draft, v));
-          }}
-        />
-        <Select
-          label="Trạng thái"
-          value={draft.status}
-          disabled={disabled}
-          options={STATUSES.map((s) => ({ value: s, label: STATUS_OPTION[s] }))}
-          onChange={(v) => {
-            const s = STATUSES.find((x) => x === v);
-            if (s !== undefined) onStatus(s);
           }}
         />
       </div>
@@ -767,11 +820,12 @@ function InfoCard({
       <TextField
         label="Mô tả ngắn"
         multiline
+        rows={8}
         value={draft.description}
         placeholder="VD: Chất lụa Hàn mềm, không nhăn, đứng dáng. Hợp đi làm và dự tiệc nhẹ."
         disabled={disabled}
         error={errors.description}
-        hint={`${NUM.format(charCount(draft.description))} / ${NUM.format(MAX_DESCRIPTION)} ký tự · chữ thường, không định dạng`}
+        hint={`${NUM.format(charCount(draft.description))} / ${NUM.format(MAX_DESCRIPTION)} ký tự · chữ thường; mỗi dòng thành một đoạn trên web`}
         onChange={(v) => {
           onChange({ ...draft, description: v });
         }}
@@ -814,6 +868,7 @@ function ClassificationCard({
   disabled: boolean;
   onChange: (d: Draft) => void;
 }) {
+  const [showAll, setShowAll] = useState(false);
   const options = categoryOptions(categories);
   // Danh mục đang gán đã lưu trữ: vẫn hiện (không tự bỏ khi lưu phần khác).
   const current = draft.categoryId;
@@ -849,22 +904,48 @@ function ClassificationCard({
             onChange({ ...draft, tagIds: v });
           }}
         />
-        {attributes.map((a) => {
-          const ids = new Set(a.values.map((v) => v.id));
-          const chosen = draft.attributeValueIds.find((v) => ids.has(v)) ?? "";
+        {/* Thuộc tính đã chọn hai cột; chưa chọn thu vào một dòng (mockup ux-1612 mục 6). */}
+        {/* Mở hết: một lưới theo thứ tự gốc, chọn xong ô không nhảy chỗ. */}
+        {[true, false].map((isChosen) => {
+          const list = showAll
+            ? isChosen
+              ? attributes
+              : []
+            : attributes.filter((a) => a.values.some((v) => draft.attributeValueIds.includes(v.id)) === isChosen);
+          if (list.length === 0) return null;
+          if (!isChosen)
+            return (
+              <Button
+                key="more"
+                variant="text"
+                onClick={() => {
+                  setShowAll(true);
+                }}
+              >
+                {NUM.format(list.length)} thuộc tính chưa chọn ▾
+              </Button>
+            );
           return (
-            <Select
-              key={a.id}
-              label={a.name}
-              value={chosen}
-              placeholder="Chưa chọn"
-              disabled={disabled}
-              options={a.values.map((v) => ({ value: v.id, label: v.value }))}
-              onChange={(v) => {
-                const rest = draft.attributeValueIds.filter((x) => !ids.has(x));
-                onChange({ ...draft, attributeValueIds: v === "" ? rest : [...rest, v] });
-              }}
-            />
+            <div className="p-kv" key={String(isChosen)}>
+              {list.map((a) => {
+                const ids = new Set(a.values.map((v) => v.id));
+                const chosen = draft.attributeValueIds.find((v) => ids.has(v)) ?? "";
+                return (
+                  <Select
+                    key={a.id}
+                    label={a.name}
+                    value={chosen}
+                    placeholder="Chưa chọn"
+                    disabled={disabled}
+                    options={a.values.map((v) => ({ value: v.id, label: v.value }))}
+                    onChange={(v) => {
+                      const rest = draft.attributeValueIds.filter((x) => !ids.has(x));
+                      onChange({ ...draft, attributeValueIds: v === "" ? rest : [...rest, v] });
+                    }}
+                  />
+                );
+              })}
+            </div>
           );
         })}
       </div>

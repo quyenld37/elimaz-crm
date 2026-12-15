@@ -90,6 +90,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** Chọn ảnh thứ n để hiện khung sửa của nó (16/12). */
+const pick = (n: number) => {
+  fireEvent.click(screen.getByRole("button", { name: `Chọn ảnh ${String(n)}` }));
+};
+
 describe("ImageManager — hiện ảnh", () => {
   it("ảnh bìa, số ảnh, ảnh mất có ghi chú và nút Tải lại", () => {
     renderManager();
@@ -99,18 +104,26 @@ describe("ImageManager — hiện ảnh", () => {
     const lost = tiles()[2] ?? document.body;
     expect(within(lost).getByText("Ảnh bị mất")).toBeTruthy();
     expect(within(lost).getByText("Kho tệp không còn ảnh này. Tải lại ảnh.")).toBeTruthy();
-    expect(within(lost).getByRole("button", { name: "Tải lại" })).toBeTruthy();
-    expect(within(lost).queryByRole("button", { name: "Ảnh gốc" })).toBeNull();
+    // Ô ảnh chỉ có ảnh và màu (16/12); khung sửa của ảnh đang chọn (mặc định ảnh bìa) ở dưới lưới.
+    expect(within(tiles()[0] ?? document.body).getByText("Đen")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Dời ảnh 1 sang trái" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByRole("button", { name: "Dời ảnh 2 sang phải" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.queryByRole("button", { name: "Đặt làm ảnh bìa" })).toBeNull();
     const sel = screen.getByRole("combobox", { name: "Màu của ảnh 1" });
     expect(sel instanceof HTMLSelectElement && sel.value).toBe("Đen");
+    pick(2);
+    expect(screen.getByRole("button", { name: "Dời ảnh 2 sang phải" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Đặt làm ảnh bìa" })).toBeTruthy();
+    pick(3);
+    expect(screen.getByRole("button", { name: "Tải lại" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ảnh gốc" })).toBeNull();
     expect(screen.getByText("Kéo ảnh vào đây")).toBeTruthy();
   });
 
   it("không có catalog.manage → không nút, không vùng tải lên; không files.upload → không vùng tải lên", () => {
     renderManager({ canManage: false });
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(
+      screen.queryAllByRole("button").filter((b) => !(b.getAttribute("aria-label") ?? "").startsWith("Chọn ảnh")),
+    ).toEqual([]);
     expect(screen.queryByText("Kéo ảnh vào đây")).toBeNull();
     cleanup();
     renderManager({ canUpload: false });
@@ -174,6 +187,7 @@ describe("ImageManager — ghi", () => {
   it("người khác vừa sửa (version_conflict) → câu Mẫu đã thay đổi", async () => {
     vi.mocked(api.reorderProductImages).mockImplementation(() => fail(409, "version_conflict"));
     const { props } = renderManager();
+    pick(2);
     fireEvent.click(screen.getByRole("button", { name: "Dời ảnh 2 sang trái" }));
     expect(await screen.findByText("Mẫu đã thay đổi, tải lại.")).toBeTruthy();
     expect(props.onProduct).not.toHaveBeenCalled();
@@ -184,6 +198,7 @@ describe("ImageManager — ghi", () => {
     vi.mocked(api.deleteProductImage).mockImplementation(() => ok(product(left, 8)));
     vi.mocked(api.restoreProductImage).mockImplementation(() => ok(product(images, 9)));
     const { props } = renderManager();
+    pick(2);
     fireEvent.click(screen.getByRole("button", { name: "Xóa ảnh 2" }));
     expect(await screen.findByText("Đã xóa ảnh 2. Khôi phục được trong 30 ngày.")).toBeTruthy();
     expect(props.onProduct).toHaveBeenCalledWith(product(left, 8), true);
@@ -233,6 +248,7 @@ describe("ImageManager — ghi", () => {
     });
     expect(vi.mocked(api.setProductImageColor).mock.calls[0]?.[0].body).toEqual({ productVersion: 7, color: "Be" });
     expect(vi.mocked(api.setProductImageColor).mock.calls[0]?.[0].path).toEqual({ id: PID, imageId: id(1) });
+    pick(2);
     fireEvent.change(screen.getByRole("combobox", { name: "Màu của ảnh 2" }), { target: { value: "" } });
     await waitFor(() => {
       expect(props.onProduct).toHaveBeenCalledTimes(2);
@@ -254,7 +270,8 @@ describe("ImageManager — ghi", () => {
     );
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     renderManager();
-    fireEvent.click(within(tiles()[1] ?? document.body).getByRole("button", { name: "Ảnh gốc" }));
+    pick(2);
+    fireEvent.click(screen.getByRole("button", { name: "Ảnh gốc" }));
     await waitFor(() => {
       expect(click).toHaveBeenCalledTimes(1);
     });
@@ -322,6 +339,7 @@ describe("ImageManager — ghi", () => {
   it("chọn tệp từ nút Tải lại → uploads.add kèm ảnh cần thay", () => {
     const uploads = fakeUploads();
     renderManager({ uploads });
+    pick(3);
     fireEvent.click(screen.getByRole("button", { name: "Tải lại" }));
     const f = new File(["x"], "moi.jpg", { type: "image/jpeg" });
     fireEvent.change(screen.getByLabelText("Chọn ảnh thay ảnh bị mất"), { target: { files: [f] } });

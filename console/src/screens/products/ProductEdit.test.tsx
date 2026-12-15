@@ -3,7 +3,7 @@
 // sửa theo version, SKU trùng → "Mã hàng đã có", người khác vừa lưu → "Mẫu đã thay đổi, tải lại.", chỉ đọc.
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes, useLocation } from "react-router";
-import { DialogHost } from "../../ui";
+import { clearDialogs, DialogHost } from "../../ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api";
 import type { Attribute, Grant, Me, Product, ProductClassification, ProductImage, Tag, Variant } from "../../api";
@@ -27,6 +27,8 @@ vi.mock("../../api", async (orig) => ({
   reorderProductVariants: vi.fn(),
   deleteProductImage: vi.fn(),
   createUpload: vi.fn(),
+  listWarehouses: vi.fn(),
+  listBalances: vi.fn(),
 }));
 
 const PID = "0195f3b2-0000-7000-8000-000000000001";
@@ -125,6 +127,12 @@ const clickSave = () => {
   fireEvent.click(b);
 };
 /** Mở trang thêm mẫu, nhập mã, tên, một biến thể Đen · S giá 350000. */
+/** Dời biến thể bằng menu ⋯ của dòng (16/12: thay nút ↑ ↓). */
+const moveVia = async (row: string, item: "Đưa lên" | "Đưa xuống") => {
+  fireEvent.click(screen.getByRole("button", { name: `Thao tác của ${row}` }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: new RegExp(`^${item}`, "u") }));
+};
+
 const openNewOneVariant = async (code: string, name: string) => {
   renderEdit(mockApi(), "/san-pham/moi");
   await screen.findByRole("heading", { name: "Thêm mẫu" });
@@ -195,6 +203,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  clearDialogs(); // hộp hỏi còn mở của ca trước (vd. xung đột) không chặn hộp hỏi của ca sau
   vi.clearAllMocks();
 });
 
@@ -207,7 +216,7 @@ describe("ProductEdit — tạo mẫu", () => {
     expect(screen.getByText("80 / 200 ký tự")).toBeTruthy();
     for (const c of ["Đen", "Be"]) addVia("Thêm màu", c);
     for (const s of ["S", "M", "L"]) addVia("Thêm size", s);
-    const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    const rows = Array.from(document.querySelectorAll<HTMLElement>("tr[data-key]"));
     expect(rows.length).toBe(6);
     for (const r of rows) {
       fireEvent.change(within(r).getByRole("textbox", { name: /^Giá bán/ }), { target: { value: "350.000" } });
@@ -272,7 +281,7 @@ describe("ProductEdit — sửa mẫu", () => {
     expect(screen.getByRole("textbox", { name: "Mã mẫu" }).matches(":disabled")).toBe(true);
     expect(valueOf(await screen.findByRole("combobox", { name: "Danh mục" }))).toBe(VAY);
     expect(screen.getByText("Hàng mới")).toBeTruthy();
-    expect(within(screen.getByRole("table")).getAllByRole("row").length - 1).toBe(2);
+    expect(document.querySelectorAll("tr[data-key]").length).toBe(2);
     expect(screen.queryByText(/thay đổi chưa lưu$/)).toBeNull();
   });
 
@@ -328,7 +337,7 @@ describe("ProductEdit — sửa mẫu", () => {
     vi.mocked(api.updateVariant).mockImplementation(() => fail(409, "sku_taken"));
     clickSave();
     const err = await screen.findByText("Mã hàng đã có");
-    expect(err.closest("tr")?.textContent).toContain("Đen · M");
+    expect(err.closest("tr")?.querySelector(".v-name")?.getAttribute("title")).toBe("Đen · M");
     // Lưu lại: chỉ còn bước sửa biến thể.
     vi.mocked(api.updateVariant).mockImplementation(() =>
       ok(variant(2, "Đen", "M", { version: 5, sku: "DAM0123-DEN-M" })),
@@ -383,13 +392,13 @@ describe("ProductEdit — sửa mẫu", () => {
     await screen.findByRole("heading", { name: NAME_80 });
     expect(screen.queryByRole("button", { name: "Lưu mẫu" })).toBeNull();
     expect(screen.getByRole("textbox", { name: "Tên mẫu" }).matches(":disabled")).toBe(true);
-    expect(screen.queryByRole("button", { name: "Đưa Đen · M lên" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Thao tác của Đen · M" })).toBeNull();
   });
 
   it("dời biến thể, thêm size → addVariant rồi reorderProductVariants (mọi biến thể theo bảng, version kế), rồi updateVariant (Task 513)", async () => {
     renderEdit(mockApi(), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
-    fireEvent.click(screen.getByRole("button", { name: "Đưa Đen · M lên" }));
+    await moveVia("Đen · M", "Đưa lên");
     expect(screen.getAllByText(/thay đổi chưa lưu$/).length).toBeGreaterThan(0);
     addVia("Thêm size", "L");
     fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · L" }), { target: { value: "420.000" } });
@@ -423,7 +432,7 @@ describe("ProductEdit — sửa mẫu", () => {
   it("sắp thứ tự báo version_conflict → Mẫu đã thay đổi; không gửi bước nào khác", async () => {
     renderEdit(mockApi(), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
-    fireEvent.click(screen.getByRole("button", { name: "Đưa Đen · S xuống" }));
+    await moveVia("Đen · S", "Đưa xuống");
     vi.mocked(api.reorderProductVariants).mockImplementation(() => fail(409, "version_conflict"));
     clickSave();
     await waitFor(() => {
@@ -454,11 +463,12 @@ describe("ProductEdit — khối Ảnh (Task 325)", () => {
     product = { ...product, images: [IMG(1), IMG(2)] };
     renderEdit(mockApi(), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
-    expect(screen.getByText("2 biến thể · 2 ảnh")).toBeTruthy();
+    expect(screen.getByText(/2 biến thể · 2 ảnh/u)).toBeTruthy();
     expect(screen.getByText("2 ảnh")).toBeTruthy();
     vi.mocked(api.deleteProductImage).mockImplementation(() => ok({ ...product, images: [IMG(1)], version: 6 }));
+    fireEvent.click(screen.getByRole("button", { name: "Chọn ảnh 2" }));
     fireEvent.click(screen.getByRole("button", { name: "Xóa ảnh 2" }));
-    expect(await screen.findByText("2 biến thể · 1 ảnh")).toBeTruthy();
+    expect(await screen.findByText(/2 biến thể · 1 ảnh/u)).toBeTruthy();
   });
 
   it("thao tác ảnh tăng version → lần lưu mẫu sau gửi version mới (không báo xung đột oan)", async () => {
@@ -675,5 +685,96 @@ describe("ProductEdit — số đo (Task 516, 517)", () => {
     typeIn("Dài (cm)", "88");
     typeIn("Rộng (cm)", "20");
     expect((await saveCreated()).measureCm).toEqual({ length: 88, width: 20 });
+  });
+});
+
+describe("ProductEdit — bố cục 16/12 (mockup ux-1612)", () => {
+  const W1 = "0195f3b2-0000-7000-8000-00000000f001";
+  const W2 = "0195f3b2-0000-7000-8000-00000000f002";
+  const bal = (v: Variant, available: number, code = "DAM0123"): api.Balance => ({
+    variantId: v.id,
+    sku: v.sku,
+    barcode: v.barcode,
+    productCode: code,
+    productName: NAME_80,
+    color: v.color,
+    size: v.size,
+    productStatus: "active",
+    variantStatus: "active",
+    onHand: available,
+    held: 0,
+    inTransit: 0,
+    damaged: 0,
+    available,
+  });
+
+  it("trạng thái chỉ ở đầu trang: menu đổi, Ngừng bán hỏi lại, lưu gửi status", async () => {
+    renderEdit(mockApi(), `/san-pham/${PID}`);
+    await screen.findByRole("heading", { name: NAME_80 });
+    expect(screen.queryByRole("combobox", { name: "Trạng thái" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Đổi trạng thái mẫu" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Ngừng bán" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Chọn Ngừng bán" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Đổi trạng thái mẫu" }).textContent).toContain("Ngừng bán (chưa lưu)");
+    });
+    vi.mocked(api.updateProduct).mockImplementation(() => ok({ ...product, status: "discontinued", version: 6 }));
+    clickSave();
+    await waitFor(() => {
+      expect(api.updateProduct).toHaveBeenCalledTimes(1);
+    });
+    expect(vi.mocked(api.updateProduct).mock.calls[0]?.[0].body).toEqual({ version: 5, status: "discontinued" });
+  });
+
+  it("có quyền xem kho: cột Tồn cộng các kho theo biến thể, bỏ dòng của mẫu khác; tổng ở đầu trang", async () => {
+    const [v1, v2] = product.variants;
+    if (v1 === undefined || v2 === undefined) throw new Error("thiếu biến thể");
+    vi.mocked(api.listWarehouses).mockImplementation(() =>
+      ok([
+        { id: W1, code: "K1", name: "Kho chính", status: "active" },
+        { id: W2, code: "K2", name: "Kho phụ", status: "active" },
+      ]),
+    );
+    vi.mocked(api.listBalances).mockImplementation((o) =>
+      ok({
+        items:
+          o.query.warehouseId === W1
+            ? [bal(v1, 3), bal(v2, 0), bal({ ...v1, id: "khac" }, 9, "DAM01234")]
+            : [bal(v1, 2)],
+      }),
+    );
+    renderEdit(
+      mockApi([...MANAGER, { permission: "inventory.read", scope: { type: "all", id: "" } }]),
+      `/san-pham/${PID}`,
+    );
+    await screen.findByRole("heading", { name: NAME_80 });
+    expect(await screen.findByText(/· Tồn 5$/u)).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Tồn" })).toBeTruthy();
+    expect(screen.getByText("2 biến thể · tồn 5")).toBeTruthy();
+    expect(vi.mocked(api.listBalances).mock.calls.map((c) => c[0].query.q)).toEqual(["DAM0123", "DAM0123"]);
+  });
+
+  it("không có quyền xem kho: không gọi Kho, không cột Tồn; có quyền lập phiếu thì có menu Đổi tồn", async () => {
+    renderEdit(
+      mockApi([...MANAGER, { permission: "inventory.documents.create", scope: { type: "all", id: "" } }]),
+      `/san-pham/${PID}`,
+    );
+    await screen.findByRole("heading", { name: NAME_80 });
+    expect(api.listBalances).not.toHaveBeenCalled();
+    expect(screen.queryByRole("columnheader", { name: "Tồn" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Đổi tồn kho" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Điều chỉnh tồn/u }));
+    await waitFor(() => {
+      expect(screen.getByTestId("where").textContent).toBe("/kho/phieu/moi");
+    });
+  });
+
+  it("thuộc tính chưa chọn thu vào một dòng; mở ra chọn được, chọn rồi vẫn ở chỗ cũ", async () => {
+    renderEdit(mockApi(), `/san-pham/${PID}`);
+    await screen.findByRole("heading", { name: NAME_80 });
+    expect(screen.queryByRole("combobox", { name: "Chất liệu" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "1 thuộc tính chưa chọn ▾" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Chất liệu" }), { target: { value: LUA } });
+    expect(screen.getByRole("combobox", { name: "Chất liệu" })).toBeTruthy();
   });
 });

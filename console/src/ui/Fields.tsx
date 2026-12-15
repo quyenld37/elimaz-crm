@@ -22,6 +22,8 @@ export interface TextFieldProps extends FieldBase {
   placeholder?: string;
   /** Ô nhiều dòng; kèm `maxLength` thì có bộ đếm "n / tối đa". */
   multiline?: boolean;
+  /** Số dòng thấy được của ô nhiều dòng (mặc định 3). */
+  rows?: number;
   maxLength?: number;
   readOnly?: boolean;
   /** Chữ nhỏ trước/sau giá trị (vd. đơn vị). */
@@ -59,7 +61,7 @@ export function TextField(p: TextFieldProps) {
           <textarea
             {...common}
             className="ui-ctl"
-            rows={3}
+            rows={p.rows ?? 3}
             onChange={(e) => {
               p.onChange(e.target.value);
             }}

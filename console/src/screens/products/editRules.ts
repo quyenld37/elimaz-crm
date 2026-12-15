@@ -604,3 +604,60 @@ export function changeSummary(plan: readonly SaveStep[]): { count: number; text:
   for (const [k, n] of variantFields) items.push(`${VARIANT_FIELD[k] ?? k} ${NUMBER_VI.format(n)} biến thể`);
   return { count: items.length, text: items.join(", ") };
 }
+
+// ---- Bảng "Giá và tồn" (mockup docs/mockups/ux-1612/san-pham.html, chủ shop 16/12) ----
+
+/** Biến thể theo nhóm màu: màu theo thứ tự xuất hiện đầu tiên trong bảng, trong nhóm giữ thứ tự bảng. */
+export function colorGroups(d: Draft): { color: string; rows: VariantRow[] }[] {
+  const groups = new Map<string, { color: string; rows: VariantRow[] }>();
+  for (const r of d.rows) {
+    const k = norm(r.color);
+    const g = groups.get(k);
+    if (g === undefined) groups.set(k, { color: r.color, rows: [r] });
+    else g.rows.push(r);
+  }
+  return Array.from(groups.values());
+}
+
+/**
+ * Dời một dòng tới vị trí `to` trong nhóm màu của nó. Bảng xếp lại theo nhóm trước (thứ tự khách thấy trên web là thứ
+ * tự hiện trên màn), rồi moveRow đánh dấu dòng đã dời để bước order gửi đúng thứ tự này.
+ */
+export function moveInGroup(d: Draft, key: string, to: number): Draft {
+  const groups = colorGroups(d);
+  const g = groups.find((x) => x.rows.some((r) => r.key === key));
+  if (g === undefined) return d;
+  const from = g.rows.findIndex((r) => r.key === key);
+  const at = Math.min(Math.max(to, 0), g.rows.length - 1);
+  if (at === from) return d;
+  const flat = groups.flatMap((x) => x.rows);
+  const first = g.rows[0];
+  if (first === undefined) return d;
+  const start = flat.indexOf(first);
+  return moveRow({ ...d, rows: flat }, start + from, start + at);
+}
+
+/** Đặt cùng lúc giá bán, giá nhập cho cả mẫu (color null) hay một màu; ô để trống thì không đổi. */
+export function bulkSet(d: Draft, color: string | null, patch: { price: string; costPrice: string }): Draft {
+  const p: RowPatch = {};
+  if (patch.price.trim() !== "") p.price = patch.price.trim();
+  if (patch.costPrice.trim() !== "") p.costPrice = patch.costPrice.trim();
+  if (Object.keys(p).length === 0) return d;
+  return {
+    ...d,
+    rows: d.rows.map((r) => (color === null || norm(r.color) === norm(color) ? { ...r, ...p } : r)),
+  };
+}
+
+/** Lãi gộp % (làm tròn một chữ số lẻ) từ chữ trong ô giá; thiếu, sai hay giá bán 0 → null. */
+export function marginPct(price: string, cost: string): number | null {
+  const pr = parseMoney(price);
+  const co = cost.trim() === "" ? null : parseMoney(cost);
+  if (pr === null || co === null || pr <= 0) return null;
+  return Math.round(((pr - co) / pr) * 1000) / 10;
+}
+
+/** Số biến thể đang bán chưa có giá nhập (khung báo trên bảng). */
+export function missingCostCount(d: Draft): number {
+  return d.rows.filter((r) => r.status === "active" && r.costPrice.trim() === "").length;
+}

@@ -77,6 +77,11 @@ describe("TextField", () => {
     expect(area.getAttribute("maxlength")).toBe("10");
   });
 
+  it("ô nhiều dòng: mặc định 3 dòng, rows đổi chiều cao", () => {
+    render(<TextField label="Mô tả" multiline rows={8} value="" onChange={() => undefined} />);
+    expect(screen.getByLabelText("Mô tả").getAttribute("rows")).toBe("8");
+  });
+
   it("khóa và chỉ đọc", () => {
     const { rerender } = render(<TextField label="Kho" value="Kho chính" onChange={vi.fn()} disabled />);
     expect(screen.getByLabelText<HTMLInputElement>("Kho").disabled).toBe(true);
