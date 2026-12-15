@@ -28,7 +28,7 @@ export const screens: readonly ScreenRoute[] = [
   },
   {
     path: "/ma-giam-gia/tao-dot",
-    label: "Tạo đợt mã",
+    label: "Tạo mã riêng hàng loạt",
     group: "Khuyến mãi",
     permission: "promotion.manage",
     hidden: true,

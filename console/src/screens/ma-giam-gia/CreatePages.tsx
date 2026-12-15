@@ -157,10 +157,10 @@ export function CreateCouponPage() {
 
   return (
     <CreateShell
-      title="Tạo mã"
+      title="Tạo mã chung"
       dirty={dirty && createdId === null}
       saving={create.pending}
-      saveLabel="Tạo mã"
+      saveLabel="Tạo mã chung"
       onSave={() => {
         void save();
       }}
@@ -275,7 +275,7 @@ export function CreateBatchPage() {
 
   return (
     <CreateShell
-      title="Tạo đợt mã"
+      title="Tạo mã riêng hàng loạt"
       dirty={dirty && sent === null}
       saving={false}
       saveLabel={qty === null ? "Tạo mã" : `Tạo ${NUM.format(qty)} mã`}

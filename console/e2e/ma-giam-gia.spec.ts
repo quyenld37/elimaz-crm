@@ -149,19 +149,19 @@ forEachViewport((vp) => {
     await couponApi(api);
     await page.goto("/ma-giam-gia");
     // W2: "Tạo mã" và "Tạo đợt mã" là trang riêng (không còn hộp); "Hủy" ở thanh dưới về danh sách.
-    await page.getByRole("button", { name: "Tạo mã" }).click();
-    await expect(page.getByRole("heading", { name: "Tạo mã", level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "Tạo mã chung" }).click();
+    await expect(page.getByRole("heading", { name: "Tạo mã chung", level: 1 })).toBeVisible();
     await noHorizontalScroll(page);
     await shot(page, "tao-ma", vp.width);
     await page.getByRole("link", { name: "Hủy" }).click();
     // Laptop: nút "Tạo đợt mã"; điện thoại: mục trong menu "…".
     if (vp.width < 760) {
       await page.getByRole("button", { name: "Thao tác khác với mã giảm giá" }).click();
-      await page.getByRole("menuitem", { name: "Tạo đợt mã" }).click();
+      await page.getByRole("menuitem", { name: "Tạo mã riêng hàng loạt" }).click();
     } else {
-      await page.getByRole("button", { name: "Tạo đợt mã" }).click();
+      await page.getByRole("button", { name: "Tạo mã riêng hàng loạt" }).click();
     }
-    await expect(page.getByRole("heading", { name: "Tạo đợt mã", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Tạo mã riêng hàng loạt", level: 1 })).toBeVisible();
     await noHorizontalScroll(page);
     await shot(page, "tao-dot", vp.width);
   });

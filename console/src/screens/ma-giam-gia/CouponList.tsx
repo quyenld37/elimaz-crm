@@ -215,7 +215,7 @@ export function CouponList() {
             void navigate("/ma-giam-gia/tao-dot");
           }}
         >
-          Tạo đợt mã
+          Tạo mã riêng hàng loạt
         </Button>
       </span>
       <span className="c-phone">
@@ -224,7 +224,7 @@ export function CouponList() {
           disabled={job.act.pending}
           items={[
             {
-              label: "Tạo đợt mã",
+              label: "Tạo mã riêng hàng loạt",
               onSelect: () => {
                 void navigate("/ma-giam-gia/tao-dot");
               },
@@ -238,7 +238,7 @@ export function CouponList() {
           void navigate("/ma-giam-gia/tao");
         }}
       >
-        Tạo mã
+        Tạo mã chung
       </Button>
     </>
   );
@@ -304,7 +304,7 @@ export function CouponList() {
               ...(canManage
                 ? {
                     action: {
-                      label: "Tạo mã",
+                      label: "Tạo mã chung",
                       onClick: () => {
                         void navigate("/ma-giam-gia/tao");
                       },

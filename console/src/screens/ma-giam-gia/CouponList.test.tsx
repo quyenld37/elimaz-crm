@@ -65,7 +65,7 @@ function pickRowAction(row: HTMLElement, item: string) {
 /** Mở trang "Tạo đợt mã" (W2: trang riêng, không còn hộp thoại). */
 async function openBatchDialog() {
   renderAt("/ma-giam-gia/tao-dot");
-  await screen.findByRole("heading", { name: "Tạo đợt mã" });
+  await screen.findByRole("heading", { name: "Tạo mã riêng hàng loạt" });
   return document.body;
 }
 const type = (el: HTMLElement, v: string) => {
@@ -165,7 +165,7 @@ describe("Danh sách mã", () => {
     renderAt("/ma-giam-gia");
     expect(await screen.findByText("Chưa có mã giảm giá nào")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Bỏ mọi bộ lọc/ })).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Tạo mã" }).length).toBeGreaterThan(1);
+    expect(screen.getAllByRole("button", { name: "Tạo mã chung" }).length).toBeGreaterThan(1);
   });
 
   it("Bỏ mọi bộ lọc đưa nhãn về Tất cả (không gửi state)", async () => {
@@ -212,8 +212,8 @@ describe("Danh sách mã", () => {
     fake.grants = grantsOf();
     renderAt("/ma-giam-gia");
     await screen.findByRole("row", { name: /THU10/ });
-    expect(screen.queryByRole("button", { name: "Tạo mã" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Tạo đợt mã" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tạo mã chung" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tạo mã riêng hàng loạt" })).toBeNull();
   });
 
   it("lỗi API của danh sách hiện câu riêng", async () => {
@@ -227,7 +227,7 @@ describe("Danh sách mã", () => {
 
 async function openCreate() {
   renderAt("/ma-giam-gia/tao");
-  await screen.findByRole("heading", { name: "Tạo mã" });
+  await screen.findByRole("heading", { name: "Tạo mã chung" });
   return document.body;
 }
 
@@ -262,7 +262,7 @@ describe("Tạo mã", () => {
     type(field(dlg, "Lượt mỗi khách"), "1");
     fireEvent.click(within(dlg).getByRole("checkbox", { name: "Nhập tay" }));
     fireEvent.click(within(dlg).getByRole("checkbox", { name: "Facebook" }));
-    fireEvent.click(within(dlg).getByRole("button", { name: "Tạo mã" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Tạo mã chung" }));
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);
     });
@@ -293,7 +293,7 @@ describe("Tạo mã", () => {
     type(field(dlg, "Giảm (đồng)"), "50.000");
     typeDateTime(field(dlg, "Từ"), "2027-01-20T00:00");
     typeDateTime(field(dlg, "Đến"), "2027-02-10T23:59");
-    fireEvent.click(within(dlg).getByRole("button", { name: "Tạo mã" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Tạo mã chung" }));
     await waitFor(() => {
       expect(fake.writes).toHaveLength(1);
     });
@@ -306,7 +306,7 @@ describe("Tạo mã", () => {
     const dlg = await openCreate();
     type(field(dlg, "Mã"), "a b");
     type(field(dlg, "Giảm (%)"), "150");
-    fireEvent.click(within(dlg).getByRole("button", { name: "Tạo mã" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Tạo mã chung" }));
     expect(within(dlg).getByText("Điền tên mã cho nhân viên")).toBeTruthy();
     expect(within(dlg).getByText("Chữ, số, dấu -; 3–32 ký tự")).toBeTruthy();
     expect(within(dlg).getByText("Từ 0,01 đến 100%")).toBeTruthy();
@@ -320,7 +320,7 @@ describe("Tạo mã", () => {
     type(field(dlg, "Mã"), "TET2027");
     type(field(dlg, "Tên (cho nhân viên)"), "Tết");
     fillTerms(dlg);
-    fireEvent.click(within(dlg).getByRole("button", { name: "Tạo mã" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Tạo mã chung" }));
     expect(await within(dlg).findByText("Mã TET2027 đã có.")).toBeTruthy();
     expect(within(dlg).getByText(/Chọn mã khác hoặc để trống để tự sinh/)).toBeTruthy();
   });
@@ -336,12 +336,12 @@ describe("W1, W2: bấm dòng, trang tạo", () => {
 
   it("W2: nút Tạo mã và Tạo đợt mã ở đầu danh sách mở trang riêng", async () => {
     renderAt("/ma-giam-gia");
-    fireEvent.click(await screen.findByRole("button", { name: "Tạo đợt mã" }));
-    expect(await screen.findByRole("heading", { name: "Tạo đợt mã" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Tạo mã riêng hàng loạt" }));
+    expect(await screen.findByRole("heading", { name: "Tạo mã riêng hàng loạt" })).toBeTruthy();
     cleanup();
     renderAt("/ma-giam-gia");
-    fireEvent.click(await screen.findByRole("button", { name: "Tạo mã" }));
-    expect(await screen.findByRole("heading", { name: "Tạo mã" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Tạo mã chung" }));
+    expect(await screen.findByRole("heading", { name: "Tạo mã chung" })).toBeTruthy();
   });
 
   it("W2: khung Khách sẽ thấy đọc lại điều kiện từ ô đã nhập, không gọi máy chủ", async () => {
@@ -427,7 +427,7 @@ describe("Tạo đợt mã", () => {
     fireEvent.click(within(dlg).getByRole("button", { name: "Tạo 5 mã" }));
     await screen.findByRole("heading", { name: "Mã giảm giá" });
     await screen.findByText(/^Đang sinh 5 mã…/);
-    expect(screen.getByRole("button", { name: "Tạo đợt mã" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Tạo mã riêng hàng loạt" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("số mã ngoài 1–100.000 hay tiền tố sai: báo dưới ô, không gửi", async () => {
