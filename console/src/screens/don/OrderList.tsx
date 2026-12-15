@@ -963,6 +963,7 @@ export function OrderList() {
                 rowActions={(o) => [
                   {
                     label: "Xem nhanh",
+                    icon: "view",
                     onSelect: () => {
                       pick.open(o.id);
                     },

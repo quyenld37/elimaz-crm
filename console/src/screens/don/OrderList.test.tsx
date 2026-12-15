@@ -980,11 +980,11 @@ describe("Danh sách đơn: khung làm việc bên phải (HV15, ux-1212)", () =
     expect(await screen.findByRole("heading", { name: /DH0001235/ })).toBeTruthy();
   });
 
-  it("menu ⋯ của dòng: Xem nhanh và Mở trang đầy đủ", async () => {
+  it("dòng: nút Xem nhanh; ⋯ có Mở trang đầy đủ", async () => {
     renderAt("/don");
     await screen.findByRole("row", { name: /DH0001236/ });
+    expect(within(rowOf(/DH0001236/)).getByRole("button", { name: "Xem nhanh" })).toBeTruthy();
     fireEvent.click(within(rowOf(/DH0001236/)).getByRole("button", { name: "Thao tác DH0001236" }));
-    expect(screen.getByRole("menuitem", { name: "Xem nhanh" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Mở trang đầy đủ" })).toBeTruthy();
   });
 });

@@ -91,6 +91,7 @@ function rowMenu(s: FlashSaleSummary, go: (to: string) => void): readonly Action
   return [
     {
       label: s.status === "draft" ? "Sửa" : s.status === "closed" ? "Xem" : "Mở",
+      icon: s.status === "draft" ? "edit" : "view",
       onSelect: () => {
         go(`/khuyen-mai/flash-sale/${s.id}`);
       },

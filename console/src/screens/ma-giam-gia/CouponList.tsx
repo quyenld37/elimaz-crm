@@ -96,12 +96,14 @@ function rowMenu(c: Coupon, open: (c: Coupon) => void): readonly ActionMenuItem[
   return [
     {
       label: "Xem chi tiết",
+      icon: "view",
       onSelect: () => {
         open(c);
       },
     },
     {
       label: "Sao chép mã",
+      icon: "copy",
       onSelect: () => {
         copyCode(c.code);
       },

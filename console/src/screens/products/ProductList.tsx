@@ -234,8 +234,10 @@ export function ProductList() {
   const busy = soft.pending;
   const navigate = useNavigate();
   const rowActions = (p: ProductListItem): ActionMenuItem[] => [
-    { label: "Mở mẫu", onSelect: () => void navigate(productPath(p.id)) },
-    ...(canManage ? [{ label: "Xóa…", danger: true, onSelect: () => void soft.remove(p) }] : []),
+    { label: "Mở mẫu", icon: "view", onSelect: () => void navigate(productPath(p.id)) },
+    ...(canManage
+      ? [{ label: "Xóa…", icon: "delete" as const, danger: true, onSelect: () => void soft.remove(p) }]
+      : []),
   ];
   // S2: "Xuất danh sách sản phẩm" nằm trong nút ⋯ đầu trang. Hộp xuất do màn Báo cáo dựng (ProductsExportButton, không
   // thuộc thư mục này): giữ nút của nó ẩn và bấm hộ khi chọn mục.

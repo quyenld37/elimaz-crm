@@ -1,3 +1,4 @@
+import { clickRowAction } from "../../ui/rowActionTestkit";
 // @vitest-environment jsdom
 // Màn Mã giảm giá: danh sách, tạo mã, tạo đợt (mockup docs/mockups/m2/ma-giam-gia.html trạng thái A–C). Kế hoạch M2
 // Task M2-30 Step 1: nhập 10% → gửi value 1000; tạo đợt 500 mã → hiện tiến độ và tải được danh sách mã.
@@ -58,8 +59,7 @@ async function searchNothingThenClear() {
 
 /** Mở menu ⋯ của một dòng rồi chọn một mục. */
 function pickRowAction(row: HTMLElement, item: string) {
-  fireEvent.click(within(row).getByRole("button", { name: /Thao tác/ }));
-  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+  clickRowAction(row, /Thao tác/, item);
 }
 
 /** Mở trang "Tạo đợt mã" (W2: trang riêng, không còn hộp thoại). */

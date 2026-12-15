@@ -17,7 +17,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { ActionMenu, type ActionMenuItem } from "./ActionMenu";
+import { RowActions, type ActionMenuItem } from "./ActionMenu";
 import { Button } from "./Button";
 import { Checkbox } from "./Choice";
 import { Pager } from "./Pager";
@@ -573,7 +573,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                   })}
                   {p.rowActions && (
                     <td className="ui-dt-act">
-                      <ActionMenu
+                      <RowActions
                         label={p.actionsLabel?.(row) ?? "Thao tác"}
                         items={p.rowActions(row)}
                         disabled={locked}

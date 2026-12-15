@@ -4,8 +4,8 @@ import "./ui.css";
 
 export { Button, IconButton } from "./Button";
 export type { ButtonProps, ButtonVariant } from "./Button";
-export { ActionMenu } from "./ActionMenu";
-export type { ActionMenuItem } from "./ActionMenu";
+export { ActionMenu, RowActions } from "./ActionMenu";
+export type { ActionMenuItem, RowIcon } from "./ActionMenu";
 export {
   Avatar,
   Count,

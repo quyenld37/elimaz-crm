@@ -1,3 +1,4 @@
+import { clickRowAction } from "../../ui/rowActionTestkit";
 // @vitest-environment jsdom
 // Danh sách đợt flash sale (mockup docs/mockups/m5/flash-sales.html trạng thái A, B, H). Kế hoạch M5 Task 206 Step 1:
 // danh sách rỗng và 30 đợt; tạo đợt gửi Idempotency-Key, 503 rồi tự gửi lại cùng khóa; không quyền → không nút ghi; tên
@@ -34,8 +35,7 @@ async function showAll() {
 }
 /** Mở menu ⋯ của dòng rồi chọn mục. */
 function pick(name: string, item: string) {
-  fireEvent.click(within(rowOf(name)).getByRole("button", { name: /^Thao tác/ }));
-  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+  clickRowAction(rowOf(name), /^Thao tác/, item);
 }
 
 describe("Danh sách", () => {
@@ -80,9 +80,7 @@ describe("Danh sách", () => {
       ["Sale 11.11 nửa đêm", "Xem"],
       ["Trưa thứ Sáu đồng giá 199k", "Mở"],
     ] as const) {
-      fireEvent.click(within(rowOf(n)).getByRole("button", { name: /^Thao tác/ }));
-      expect(screen.getByRole("menuitem", { name: item })).toBeTruthy();
-      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+      expect(within(rowOf(n)).getByRole("button", { name: item })).toBeTruthy();
     }
     const name = screen.getByText(LONG_NAME);
     expect(name.getAttribute("title")).toBe(LONG_NAME);
@@ -130,12 +128,12 @@ describe("Danh sách", () => {
     await showAll();
     await screen.findByText("Đợt số 1");
     await screen.findByText("Đợt số 30");
-    expect(screen.getAllByRole("button", { name: /^Thao tác/ })).toHaveLength(30);
+    expect(screen.getAllByRole("button", { name: /^(Sửa|Xem|Mở)$/u })).toHaveLength(30);
     fireEvent.change(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), { target: { value: "20" } });
-    expect(screen.getAllByRole("button", { name: /^Thao tác/ })).toHaveLength(20);
+    expect(screen.getAllByRole("button", { name: /^(Sửa|Xem|Mở)$/u })).toHaveLength(20);
     fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
     await screen.findByText("Đợt số 30");
-    expect(screen.getAllByRole("button", { name: /^Thao tác/ })).toHaveLength(10);
+    expect(screen.getAllByRole("button", { name: /^(Sửa|Xem|Mở)$/u })).toHaveLength(10);
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Trang sau" }).disabled).toBe(true);
   });
 

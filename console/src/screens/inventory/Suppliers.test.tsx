@@ -1,3 +1,4 @@
+import { clickRowAction } from "../../ui/rowActionTestkit";
 // @vitest-environment jsdom
 // Màn Nhà cung cấp (kế hoạch M1 Task 327; mockup docs/mockups/m1/kho-nha-cung-cap.html, trạng thái A–D): danh sách,
 // hiện cả đã lưu trữ, thêm (tên trùng, số điện thoại sai), sửa khi người khác vừa sửa, lưu trữ có xác nhận, dùng lại,
@@ -63,8 +64,8 @@ const rowOf = async (name: string) => {
 
 /** Mở menu ⋯ của dòng và bấm một mục. */
 const pick = (rowName: string, item: string) => {
-  fireEvent.click(screen.getByRole("button", { name: `Thao tác với ${rowName}` }));
-  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+  const menu = `Thao tác với ${rowName}`;
+  clickRowAction(screen.getByRole("button", { name: menu }).closest("tr") as HTMLElement, menu, item);
 };
 
 describe("Suppliers", () => {
@@ -91,8 +92,11 @@ describe("Suppliers", () => {
     expect(old.getByText("Ngừng lấy từ 09/2026")).toBeTruthy();
     expect(screen.queryByText("Xưởng Hoa")).toBeNull();
     // Thẻ Đã lưu trữ: Sửa, Dùng lại, Xóa…
+    // Sửa, Xóa là nút icon; Dùng lại trong ⋯.
+    expect(old.getByRole("button", { name: "Sửa" })).toBeTruthy();
+    expect(old.getByRole("button", { name: "Xóa" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Thao tác với Vải Ninh Hiệp cô Thủy" }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Sửa", "Dùng lại", "Xóa…"]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Dùng lại"]);
   });
 
   it("thẻ Đã lưu trữ trống có câu riêng, không có nút Thêm trong câu trống", async () => {

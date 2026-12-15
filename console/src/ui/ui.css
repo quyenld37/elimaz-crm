@@ -1537,6 +1537,17 @@
 .ui-dt-act {
   width: 44px;
   text-align: right;
+  white-space: nowrap;
+}
+/* Cột thao tác: nút icon vuông cạnh nhau, cùng cỡ nút "⋯". */
+.ui-rowact {
+  display: inline-flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.ui-rowact > .ui-btn {
+  width: var(--tap);
+  padding: 0;
 }
 .ui-dt-cell-ck .ui-ck-row > span:not(.ui-box) {
   position: absolute;

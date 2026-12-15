@@ -159,6 +159,7 @@ export function Suppliers() {
   const actions = (s: Supplier): ActionMenuItem[] => [
     {
       label: "Sửa",
+      icon: "edit",
       onSelect: () => {
         setEditing({ mode: "edit", s });
       },
@@ -166,7 +167,7 @@ export function Suppliers() {
     s.status === "archived"
       ? { label: "Dùng lại", onSelect: () => void runStatus(s, "active") }
       : { label: "Lưu trữ…", onSelect: () => void archive(s) },
-    { label: "Xóa…", danger: true, onSelect: () => void soft.remove(s) },
+    { label: "Xóa…", icon: "delete", danger: true, onSelect: () => void soft.remove(s) },
   ];
   return (
     <>

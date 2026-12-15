@@ -1,6 +1,7 @@
 // Menu thao tác "⋯" (Task 562, mockup mục 1 Cỡ và biểu tượng): gom thao tác phụ của một dòng, một trang. Mục khóa
 // nói lý do; mục nguy hiểm đứng cuối, màu đỏ. Bàn phím: ↑ ↓ chọn, Enter chạy, Escape đóng và trả focus về nút.
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { IconButton } from "./Button";
 import "./ActionMenu.css";
 import { useCloseOnOutside } from "./useCloseOnOutside";
 import { useFloating } from "./useFloating";
@@ -13,6 +14,83 @@ export interface ActionMenuItem {
   disabledReason?: string;
   /** Mục đang chọn (menu chọn một giá trị, vd. trạng thái): in đậm, aria-current. */
   current?: boolean;
+  /** Thao tác chính của dòng bảng: laptop hiện thành nút icon cạnh "⋯" (RowActions); điện thoại vẫn trong menu. */
+  icon?: RowIcon;
+}
+
+export type RowIcon = "view" | "edit" | "delete" | "copy";
+
+const ICON_PATHS: Record<RowIcon, ReactNode> = {
+  view: <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z" />,
+  edit: <path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" />,
+  delete: <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />,
+  copy: <path d="M9 9h11v11H9zM5 15H4V4h11v1" />,
+};
+
+function RowIconSvg({ name }: { name: RowIcon }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {ICON_PATHS[name]}
+    </svg>
+  );
+}
+
+const PHONE = "(max-width: 759px)";
+function subscribePhone(cb: () => void): () => void {
+  if (typeof window.matchMedia !== "function") return () => undefined;
+  const m = window.matchMedia(PHONE);
+  m.addEventListener("change", cb);
+  return () => {
+    m.removeEventListener("change", cb);
+  };
+}
+const phoneNow = (): boolean => typeof window.matchMedia === "function" && window.matchMedia(PHONE).matches;
+
+/**
+ * Cột thao tác của dòng bảng (chủ shop 16/12: "cột cuối dùng icon xem / sửa / xóa"): mục có `icon` hiện thành nút icon
+ * bấm một lần; mục còn lại (và mọi mục trên điện thoại) nằm trong "⋯". Mục khóa: nút khóa, lý do ở tooltip.
+ */
+export function RowActions({
+  label,
+  items,
+  disabled = false,
+}: {
+  label: string;
+  items: readonly ActionMenuItem[];
+  disabled?: boolean;
+}) {
+  const phone = useSyncExternalStore(subscribePhone, phoneNow, () => false);
+  const shown = phone ? [] : items.filter((i) => i.icon !== undefined);
+  const rest = phone ? items : items.filter((i) => i.icon === undefined);
+  return (
+    <span className="ui-rowact">
+      {shown.map((i) => (
+        <IconButton
+          key={i.label}
+          size="sm"
+          variant={i.danger === true ? "danger-line" : "secondary"}
+          label={
+            i.disabledReason === undefined
+              ? i.label.replace(/…$/u, "")
+              : `${i.label.replace(/…$/u, "")}: ${i.disabledReason}`
+          }
+          icon={<RowIconSvg name={i.icon ?? "view"} />}
+          disabled={disabled || i.disabledReason !== undefined}
+          onClick={i.onSelect}
+        />
+      ))}
+      {rest.length > 0 && <ActionMenu label={label} items={rest} disabled={disabled} />}
+    </span>
+  );
 }
 
 export function ActionMenu({

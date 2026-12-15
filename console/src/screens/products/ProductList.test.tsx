@@ -1,3 +1,4 @@
+import { clickRowAction } from "../../ui/rowActionTestkit";
 // @vitest-environment jsdom
 // Màn Danh sách sản phẩm (kế hoạch M1 Task 50; mockup docs/mockups/m1/san-pham-danh-sach.html, trạng thái A–E):
 // 0 / 1 / 200 mẫu, tên 80 ký tự, lọc, tìm không thấy, cột "Có thể bán" theo kho người xem có quyền, lỗi API.
@@ -538,8 +539,7 @@ describe("Xóa mềm mẫu và thẻ Đã xóa (Task 570 backend, Task 572, HV23
   };
   const openMenu = (code: string, item: string) => {
     const row = screen.getByText(code).closest("tr") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: `Thao tác với mẫu ${code}` }));
-    fireEvent.click(screen.getByRole("menuitem", { name: item }));
+    clickRowAction(row, `Thao tác với mẫu ${code}`, item);
   };
 
   it("xóa: hộp nêu khôi phục 30 ngày, đọc version rồi gửi kèm khóa chống trùng, toast Hoàn tác khôi phục bằng version mới", async () => {
@@ -625,9 +625,9 @@ describe("Xóa mềm mẫu và thẻ Đã xóa (Task 570 backend, Task 572, HV23
     pages = () => ({ items: [product(1)] });
     renderList(mockApi());
     await screen.findByText("DAM0001");
-    fireEvent.click(screen.getByRole("button", { name: "Thao tác với mẫu DAM0001" }));
-    expect(screen.getByRole("menuitem", { name: "Mở mẫu" })).toBeTruthy();
-    expect(screen.queryByRole("menuitem", { name: "Xóa…" })).toBeNull();
+    const row = screen.getByText("DAM0001").closest("tr") as HTMLElement;
+    expect(within(row).getByRole("button", { name: "Mở mẫu" })).toBeTruthy();
+    expect(within(row).queryByRole("button", { name: "Xóa" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Thêm mẫu" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Nhập Excel" })).toBeNull();
   });
