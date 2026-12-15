@@ -244,7 +244,7 @@ export interface SizeChip {
 /** Ô size của cột "Size còn bán được": hết (0) chỉ ghi tên size, từ 2 trở xuống (kể cả âm) là sắp hết. */
 export function sizeChips(sizes: readonly ProductSizeStock[] | undefined): SizeChip[] {
   return (sizes ?? []).map((s) => {
-    if (s.available === 0) return { size: s.size, text: s.size, tone: "out" };
+    if (s.available === 0) return { size: s.size, text: `${s.size} 0`, tone: "out" };
     const n = s.available < 0 ? `−${NUM.format(-s.available)}` : NUM.format(s.available);
     return { size: s.size, text: `${s.size} ${n}`, tone: s.available <= 2 ? "low" : "ok" };
   });

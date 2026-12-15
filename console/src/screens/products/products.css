@@ -384,9 +384,10 @@
   border-color: var(--warn);
   color: var(--warn-text);
 }
+/* Hết: số 0 mờ, viền đứt (gạch ngang chữ "L" trông như "Ł"). */
 .pl-size-out {
   color: var(--muted);
-  text-decoration: line-through;
+  border-style: dashed;
 }
 .pl-grid {
   list-style: none;

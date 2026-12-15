@@ -220,7 +220,7 @@ describe("sizeChips (Task 572, cột Size còn bán được)", () => {
     ).toEqual([
       { size: "S", text: "S 12", tone: "ok" },
       { size: "M", text: "M 2", tone: "low" },
-      { size: "L", text: "L", tone: "out" },
+      { size: "L", text: "L 0", tone: "out" },
       { size: "XL", text: "XL −2", tone: "low" },
     ]);
   });

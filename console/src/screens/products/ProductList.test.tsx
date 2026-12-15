@@ -206,7 +206,7 @@ describe("ProductList", () => {
     expect(within(screen.getByRole("table")).queryByText("Đang bán")).toBeNull();
   });
 
-  it("cột Bán 30 ngày luôn có; Size còn bán được chỉ có khi tính theo kho (ô size hết gạch, ≤ 2 viền đỏ)", async () => {
+  it("cột Bán 30 ngày luôn có; Size còn bán được chỉ có khi tính theo kho (ô size hết ghi 0, ≤ 2 viền vàng)", async () => {
     pages = () => ({
       items: [
         product(1, {
@@ -227,7 +227,7 @@ describe("ProductList", () => {
     expect(within(row).getByText("38")).toBeTruthy();
     expect(within(row).getByText("S 12").className).toContain("pl-size-ok");
     expect(within(row).getByText("M 2").className).toContain("pl-size-low");
-    expect(within(row).getByText("L").className).toContain("pl-size-out");
+    expect(within(row).getByText("L 0").className).toContain("pl-size-out");
     expect(within(row).getByText("2 màu")).toBeTruthy();
     cleanup();
     renderList(mockApi());

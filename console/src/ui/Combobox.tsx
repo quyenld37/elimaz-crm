@@ -1,5 +1,6 @@
 // Ô chọn có tìm, thêm mới và chọn nhiều (Task 567, mockup mục 2). Tìm không cần gõ dấu. Không thấy thì cho thêm mới
 // ngay (`onCreate`); việc tạo thật là của màn gọi. Bàn phím: ↑↓ đi, Enter chọn, Esc đóng.
+import { useFloating } from "./useFloating";
 import { useId, useState, type KeyboardEvent } from "react";
 import { FieldBox, useField } from "./Field";
 import { foldVN } from "./fieldFormat";
@@ -51,9 +52,16 @@ function Popup(props: {
   selected: ReadonlySet<string>;
   onPick: (it: Item) => void;
 }) {
-  if (props.items.length === 0) return <div className="ui-pop ui-pop-empty">Không có kết quả.</div>;
+  const empty = useFloating<HTMLDivElement>("stretch");
+  const list = useFloating<HTMLUListElement>("stretch");
+  if (props.items.length === 0)
+    return (
+      <div ref={empty} className="ui-pop ui-pop-empty">
+        Không có kết quả.
+      </div>
+    );
   return (
-    <ul className="ui-pop" role="listbox" id={props.listId}>
+    <ul ref={list} className="ui-pop" role="listbox" id={props.listId}>
       {props.items.map((it, i) => {
         const on = it.kind === "option" && props.selected.has(it.option.value);
         return (

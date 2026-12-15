@@ -77,20 +77,22 @@ export function Pager({ page, pageCount, onPage, pageSize, pageSizes, onPageSize
       </button>
       {sizeable && (
         <label className="ui-pg-size muted">
-          <select
-            aria-label="Số dòng mỗi trang"
-            value={pageSize}
-            disabled={disabled}
-            onChange={(e) => {
-              onPageSize(Number(e.target.value));
-            }}
-          >
-            {pageSizes.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>{" "}
+          <span className="select-wrap">
+            <select
+              aria-label="Số dòng mỗi trang"
+              value={pageSize}
+              disabled={disabled}
+              onChange={(e) => {
+                onPageSize(Number(e.target.value));
+              }}
+            >
+              {pageSizes.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </span>
           dòng / trang
         </label>
       )}

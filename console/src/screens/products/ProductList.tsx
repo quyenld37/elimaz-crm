@@ -543,6 +543,15 @@ function productColumns(showAvailable: boolean): DataColumn<ProductListItem>[] {
         );
       },
     },
+    ...(showAvailable
+      ? [
+          {
+            key: "sizes",
+            header: "Size còn bán được",
+            cell: (p: ProductListItem) => <SizeCell p={p} />,
+          },
+        ]
+      : []),
     {
       key: "price",
       header: "Giá bán",
@@ -552,11 +561,6 @@ function productColumns(showAvailable: boolean): DataColumn<ProductListItem>[] {
     },
     ...(showAvailable
       ? [
-          {
-            key: "sizes",
-            header: "Size còn bán được",
-            cell: (p: ProductListItem) => <SizeCell p={p} />,
-          },
           {
             key: "sold",
             header: "Bán 30 ngày",

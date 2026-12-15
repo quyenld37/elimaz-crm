@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import "./ActionMenu.css";
 import { useCloseOnOutside } from "./useCloseOnOutside";
+import { useFloating } from "./useFloating";
 
 export interface ActionMenuItem {
   label: string;
@@ -32,6 +33,7 @@ export function ActionMenu({
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menuId = useId();
+  const menu = useFloating<HTMLDivElement>("end");
 
   useEffect(() => {
     if (!open) return;
@@ -82,7 +84,7 @@ export function ActionMenu({
         <span aria-hidden="true">{triggerText === undefined ? "⋯" : `${triggerText} ▾`}</span>
       </button>
       {open && (
-        <div className="ui-menu" role="menu" id={menuId} aria-label={label}>
+        <div ref={menu} className="ui-menu" role="menu" id={menuId} aria-label={label}>
           {items.map((item) => {
             const off = item.disabledReason !== undefined;
             return (

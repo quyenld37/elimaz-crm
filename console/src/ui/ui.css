@@ -1646,14 +1646,26 @@
   text-align: center;
 }
 .ui-pg-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   margin-left: 8px;
 }
-.ui-pg-size select {
+/* Cùng cao, cùng viền với nút số; mũi tên nằm trong ô (select-wrap), không dùng mũi tên mặc định. */
+.ui-pg-size .select-wrap select {
+  min-height: 32px;
   height: 32px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r);
-  background: var(--paper);
+  width: auto;
+  padding: 0 30px 0 10px;
   font: inherit;
+  color: var(--ink);
+}
+.ui-pg-size .select-wrap::after {
+  right: 11px;
+  width: 6px;
+  height: 6px;
+  margin-top: -5px;
+  border-width: 1.5px;
 }
 /* Dính đầu màn khi cuộn danh sách dài (mockup mau.css mục 1); viền Chàm (mau-cham.css). */
 .ui-bulk {
