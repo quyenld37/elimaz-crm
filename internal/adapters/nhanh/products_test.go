@@ -112,6 +112,10 @@ func TestBuildDrafts_CodeShape(t *testing.T) {
 	if ds[1].Code != "X-Y" {
 		t.Errorf("mã = %q, muốn X-Y", ds[1].Code)
 	}
+	// Mã có dấu (Nhanh thật 15/12: "…-ĐEN-S" thành "…--EN-S"): bỏ dấu như gợi ý SKU của màn hình, Đ → D.
+	if c := nhanh.BuildDrafts([]nhanh.Product{{ID: 3, List: raw(`{"id":3,"code":"ECV26.001-Đen-Xám Nhạt"}`)}})[0].Code; c != "ECV26.001-DEN-XAM-NHAT" {
+		t.Errorf("mã có dấu = %q, muốn ECV26.001-DEN-XAM-NHAT", c)
+	}
 }
 
 func TestSelect(t *testing.T) {

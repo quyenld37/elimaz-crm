@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"elimaz.com.vn/crm/internal/platform/textnorm"
 )
 
 // Từ bản chụp (Task 540) sang bản nháp sản phẩm của CRM (kế hoạch M7, Task 541 = M7-41; ADR-48). Phần này thuần: không
@@ -452,7 +454,8 @@ func description(d nhProduct) string {
 // thì dùng fallback. Đổi giá trị thì ghi Problem (không kèm giá trị).
 func sanitizeCode(s, fallback string, d *Draft, field string) string {
 	raw := strings.TrimSpace(s)
-	c := clip(strings.TrimLeft(codeBadRe.ReplaceAllString(strings.ToUpper(raw), "-"), "._-"), maxCode)
+	// Bỏ dấu trước (Đ → D) như gợi ý SKU của màn hình; không thì mỗi chữ có dấu thành "-".
+	c := clip(strings.TrimLeft(codeBadRe.ReplaceAllString(strings.ToUpper(textnorm.Fold(raw)), "-"), "._-"), maxCode)
 	if c == "" {
 		d.problem(field, "thiếu mã, đặt mã từ mã Nhanh")
 		return fallback
