@@ -236,3 +236,14 @@ func TestImageFetcher_BlocksInsecureAndInternal(t *testing.T) {
 		t.Errorf("lỗi lộ địa chỉ: %v", err)
 	}
 }
+
+// API Nhanh thật trả description là HTML (bản chụp 15/12): bỏ thẻ, giải mã ký tự (&amp;), mỗi khối một dòng.
+func TestBuildDrafts_DescriptionHTMLBecomesText(t *testing.T) {
+	t.Parallel()
+	p := fakeProduct()
+	p.Detail = raw(`{"id":100,"name":"Áo sơ mi mẫu","categoryId":55,"description":` +
+		`"<p><strong><span>CHẤT LIỆU SỢI TRE &amp; THOÁNG MÁT</span></strong></p>\n<ul><li><p>Mềm   mại</p></li></ul>"}`)
+	if got, want := nhanh.BuildDrafts([]nhanh.Product{p})[0].Description, "CHẤT LIỆU SỢI TRE & THOÁNG MÁT\nMềm mại"; got != want {
+		t.Fatalf("description = %q, muốn %q", got, want)
+	}
+}

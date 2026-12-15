@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io/fs"
 	"math"
 	"os"
@@ -431,19 +432,20 @@ func categoryID(a, b nhProduct) int64 {
 	return 0
 }
 
-// description: mô tả ngắn của Nhanh; không có thì nội dung (HTML) bỏ thẻ; tối đa 1000 ký tự.
+// description: mô tả ngắn của Nhanh, không có thì nội dung; cả hai đều có thể là HTML (API thật 15/12): bỏ thẻ, giải
+// mã ký tự, mỗi khối một dòng; tối đa 1000 ký tự.
 func description(d nhProduct) string {
-	s := strings.TrimSpace(d.Description)
-	if s == "" {
-		var kept []string
-		for l := range strings.SplitSeq(tagRe.ReplaceAllString(d.Content, "\n"), "\n") {
-			if l = strings.TrimSpace(spaceRe.ReplaceAllString(l, " ")); l != "" {
-				kept = append(kept, l)
-			}
-		}
-		s = strings.Join(kept, "\n")
+	src := d.Description
+	if strings.TrimSpace(src) == "" {
+		src = d.Content
 	}
-	return clip(s, maxDescription)
+	var kept []string
+	for l := range strings.SplitSeq(tagRe.ReplaceAllString(src, "\n"), "\n") {
+		if l = strings.TrimSpace(spaceRe.ReplaceAllString(html.UnescapeString(l), " ")); l != "" {
+			kept = append(kept, l)
+		}
+	}
+	return clip(strings.Join(kept, "\n"), maxDescription)
 }
 
 // sanitizeCode đổi s thành mã hợp khuôn của catalog (chữ hoa, số, . _ -, tối đa 64, bắt đầu bằng chữ hay số); rỗng
