@@ -144,8 +144,15 @@ describe("lưới màu × size", () => {
 describe("validate", () => {
   it("bản đủ không lỗi", () => {
     let d = newDraft();
-    for (const r of d.rows) d = setRow(d, r.key, { price: "350.000" });
+    for (const r of d.rows) d = setRow(d, r.key, { price: "350.000", costPrice: "200.000" });
     expect(validate(d, "create").ok).toBe(true);
+  });
+  it("biến thể mới thiếu giá nhập → lỗi; biến thể đã lưu chưa có giá nhập vẫn lưu được", () => {
+    let d = newDraft();
+    for (const r of d.rows) d = setRow(d, r.key, { price: "350.000" });
+    expect(validate(d, "create").rows[d.rows[0]?.key ?? ""]?.costPrice).toBe("Nhập giá nhập");
+    const saved = draftFromProduct(product([variant(1, "Đen", "S", { costPrice: undefined })]), CLS);
+    expect(validate(saved, "edit").ok).toBe(true);
   });
   it("thiếu mã, tên, giá; SKU sai dạng; SKU trùng trong bảng (không phân biệt hoa thường); barcode sai dạng", () => {
     let d = { ...newDraft(), code: "", name: " " };

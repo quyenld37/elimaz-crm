@@ -133,6 +133,7 @@ const openNewOneVariant = async (code: string, name: string) => {
   addVia("Thêm màu", "Đen");
   addVia("Thêm size", "S");
   fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · S" }), { target: { value: "350000" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Giá nhập của Đen · S" }), { target: { value: "200000" } });
 };
 /** Lưu mẫu mới (createProduct trả 201), chờ đúng một createProduct và trả thân của nó. */
 const saveCreated = async () => {
@@ -208,8 +209,10 @@ describe("ProductEdit — tạo mẫu", () => {
     for (const s of ["S", "M", "L"]) addVia("Thêm size", s);
     const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
     expect(rows.length).toBe(6);
-    for (const r of rows)
+    for (const r of rows) {
       fireEvent.change(within(r).getByRole("textbox", { name: /^Giá bán/ }), { target: { value: "350.000" } });
+      fireEvent.change(within(r).getByRole("textbox", { name: /^Giá nhập/ }), { target: { value: "200.000" } });
+    }
 
     const created: Product = { ...product, variants: [], version: 1, status: "draft" };
     vi.mocked(api.createProduct).mockImplementation(() => ok(created, 201));
@@ -221,7 +224,13 @@ describe("ProductEdit — tạo mẫu", () => {
     const call = vi.mocked(api.createProduct).mock.calls[0]?.[0];
     expect(call?.headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(call?.body.variants.length).toBe(6);
-    expect(call?.body.variants[5]).toEqual({ sku: "DAM0123-BE-L", color: "Be", size: "L", price: 350000 });
+    expect(call?.body.variants[5]).toEqual({
+      sku: "DAM0123-BE-L",
+      color: "Be",
+      size: "L",
+      price: 350000,
+      costPrice: 200000,
+    });
     expect(call?.body.status).toBe("draft");
     expect(api.setProductClassification).not.toHaveBeenCalled();
   });
@@ -247,6 +256,7 @@ describe("ProductEdit — tạo mẫu", () => {
     addVia("Thêm màu", "Đen");
     addVia("Thêm size", "L");
     fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · L" }), { target: { value: "420000" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Giá nhập của Đen · L" }), { target: { value: "250000" } });
     vi.mocked(api.createProduct).mockImplementation(() => fail(409, "sku_taken"));
     clickSave();
     expect(await screen.findByText(/^Mã hàng đã có/)).toBeTruthy();
@@ -274,6 +284,7 @@ describe("ProductEdit — sửa mẫu", () => {
     fireEvent.mouseDown(await openTagOption("Công sở"));
     addVia("Thêm size", "L");
     fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · L" }), { target: { value: "420.000" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Giá nhập của Đen · L" }), { target: { value: "250.000" } });
     expect(screen.getAllByText(/thay đổi chưa lưu$/).length).toBeGreaterThan(0);
 
     vi.mocked(api.updateProduct).mockImplementation((o) => ok({ ...product, name: o.body.name ?? "", version: 6 }));
@@ -382,6 +393,7 @@ describe("ProductEdit — sửa mẫu", () => {
     expect(screen.getAllByText(/thay đổi chưa lưu$/).length).toBeGreaterThan(0);
     addVia("Thêm size", "L");
     fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · L" }), { target: { value: "420.000" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Giá nhập của Đen · L" }), { target: { value: "250.000" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · S" }), { target: { value: "360.000" } });
     const l = variant(3, "Đen", "L", { price: 420000 });
     vi.mocked(api.addVariant).mockImplementation(() => ok(l, 201));

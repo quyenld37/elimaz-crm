@@ -373,7 +373,10 @@ export function validate(d: Draft, mode: "create" | "edit"): Validation {
     else if (bc !== "" && !BARCODE_RE.test(bc)) e.barcode = "Barcode 4–32 ký tự chữ không dấu, số";
     if (r.price.trim() === "") e.price = "Nhập giá bán";
     else if (parseMoney(r.price) === null) e.price = TEXT_BAD_PRICE;
-    if (r.costPrice.trim() !== "" && parseMoney(r.costPrice) === null) e.costPrice = TEXT_BAD_PRICE;
+    // Biến thể mới phải có giá nhập (chủ shop 15/12, để tính lãi gộp); biến thể cũ chưa có vẫn lưu được.
+    if (r.costPrice.trim() === "") {
+      if (r.id === undefined) e.costPrice = "Nhập giá nhập";
+    } else if (parseMoney(r.costPrice) === null) e.costPrice = TEXT_BAD_PRICE;
     if (Object.keys(e).length > 0) rows[r.key] = e;
   }
   return {

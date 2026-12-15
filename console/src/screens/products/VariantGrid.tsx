@@ -339,9 +339,9 @@ export function VariantGrid({ draft, errors, readOnly, busy = false, onChange }:
     },
     {
       key: "cost",
-      header: "Giá nhập",
+      header: "Giá nhập *",
       width: "140px",
-      cell: (r) => field(r, "Giá nhập", "costPrice", { numeric: true, placeholder: "Không bắt buộc" }),
+      cell: (r) => field(r, "Giá nhập", "costPrice", { numeric: true, placeholder: "VD: 250000" }),
     },
     {
       key: "status",
