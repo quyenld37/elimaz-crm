@@ -1,25 +1,10 @@
 // Bộ lọc của Báo cáo đơn trên điện thoại (<760px; ux-0312 điểm 5, chủ shop duyệt): một hàng chip tóm tắt bộ lọc đang áp
 // (cuộn ngang) và nút "Bộ lọc" mở phần còn lại (kỳ, tính theo, nhóm theo, lọc thêm). Máy tính để bàn giữ nguyên các ô
 // trải ra như cũ, nên component chỉ gọi `children` một lần ở cả hai chế độ.
-import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { Button } from "../../ui";
+import { useState, type ReactNode } from "react";
+import { Button, useIsPhone } from "../../ui";
 
-const PHONE = "(max-width: 759px)";
-
-function subscribe(onChange: () => void): () => void {
-  if (typeof window.matchMedia !== "function") return () => undefined;
-  const m = window.matchMedia(PHONE);
-  m.addEventListener("change", onChange);
-  return () => {
-    m.removeEventListener("change", onChange);
-  };
-}
-
-const snapshot = (): boolean => typeof window.matchMedia === "function" && window.matchMedia(PHONE).matches;
-
-export function useIsPhone(): boolean {
-  return useSyncExternalStore(subscribe, snapshot, () => false);
-}
+export { useIsPhone };
 
 export function PhoneFilters({
   chips,

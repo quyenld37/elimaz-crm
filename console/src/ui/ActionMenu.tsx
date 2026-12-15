@@ -1,6 +1,7 @@
 // Menu thao tác "⋯" (Task 562, mockup mục 1 Cỡ và biểu tượng): gom thao tác phụ của một dòng, một trang. Mục khóa
 // nói lý do; mục nguy hiểm đứng cuối, màu đỏ. Bàn phím: ↑ ↓ chọn, Enter chạy, Escape đóng và trả focus về nút.
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useIsPhone } from "./useIsPhone";
 import { IconButton } from "./Button";
 import "./ActionMenu.css";
 import { useCloseOnOutside } from "./useCloseOnOutside";
@@ -44,17 +45,6 @@ function RowIconSvg({ name }: { name: RowIcon }) {
   );
 }
 
-const PHONE = "(max-width: 759px)";
-function subscribePhone(cb: () => void): () => void {
-  if (typeof window.matchMedia !== "function") return () => undefined;
-  const m = window.matchMedia(PHONE);
-  m.addEventListener("change", cb);
-  return () => {
-    m.removeEventListener("change", cb);
-  };
-}
-const phoneNow = (): boolean => typeof window.matchMedia === "function" && window.matchMedia(PHONE).matches;
-
 /**
  * Cột thao tác của dòng bảng (chủ shop 16/12: "cột cuối dùng icon xem / sửa / xóa"): mục có `icon` hiện thành nút icon
  * bấm một lần; mục còn lại (và mọi mục trên điện thoại) nằm trong "⋯". Mục khóa: nút khóa, lý do ở tooltip.
@@ -68,7 +58,7 @@ export function RowActions({
   items: readonly ActionMenuItem[];
   disabled?: boolean;
 }) {
-  const phone = useSyncExternalStore(subscribePhone, phoneNow, () => false);
+  const phone = useIsPhone();
   const shown = phone ? [] : items.filter((i) => i.icon !== undefined);
   const rest = phone ? items : items.filter((i) => i.icon === undefined);
   return (

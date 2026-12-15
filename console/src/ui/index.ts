@@ -110,3 +110,4 @@ export {
   rangePreset,
   vnLocalToIso,
 } from "./fieldFormat";
+export { useIsPhone } from "./useIsPhone";
