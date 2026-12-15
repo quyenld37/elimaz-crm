@@ -83,9 +83,8 @@ describe("VariantGrid", () => {
     const long = "Đầmsuôngcôngsởcổvuôngtaylỡphốinútngọcmàu";
     const d = savedDraft();
     render(<Harness initial={addOption(d, "color", long)} />);
-    for (const name of ["SKU của Đen · S", "Giá bán của Đen · S"]) {
-      expect(screen.getByRole("textbox", { name }).getAttribute("placeholder")).toMatch(/^VD: /u);
-    }
+    expect(screen.getByRole("textbox", { name: "Giá bán của Đen · S" }).getAttribute("placeholder")).toMatch(/^VD: /u);
+    expect(rowOf("Đen · S")?.querySelector(".v-sku-t")?.getAttribute("title")).toBe("DAM0123-DEN-S");
     expect(screen.getByRole("textbox", { name: `Giá nhập của ${long} · S` }).getAttribute("placeholder")).toBe(
       "Chưa có",
     );
@@ -101,7 +100,7 @@ describe("VariantGrid", () => {
     expect(order()).toEqual(["Đen · S", "Đen · M", "Đen · L", "Be · S", "Be · M", "Be · L"]);
     expect(screen.getByRole("region", { name: "Màu Đen" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Màu Be" })).toBeTruthy();
-    expect(valueOf(screen.getByRole("textbox", { name: "SKU của Be · L" }))).toBe("DAM0123-BE-L");
+    expect(rowOf("Be · L")?.querySelector(".v-sku-t")?.textContent).toBe("DAM0123-BE-L");
     expect(screen.getByText("2 màu × 3 size = 6 biến thể")).toBeTruthy();
     expect(valueOf(screen.getByRole("textbox", { name: "Thêm size" }))).toBe("");
   });
@@ -125,10 +124,8 @@ describe("VariantGrid", () => {
     render(
       <Harness initial={d} errors={{ [key]: { sku: "Mã hàng đã có", price: "Nhập giá bán", barcode: "Trùng" } }} />,
     );
-    const sku = screen.getByRole("textbox", { name: "SKU của Đen · L" });
-    expect(sku.className).toContain("is-err");
+    const sku = screen.getByText("SKU: Mã hàng đã có");
     expect(sku.getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByText("Mã hàng đã có")).toBeTruthy();
     expect(screen.getByText("Nhập giá bán")).toBeTruthy();
     expect(screen.getByText("Barcode: Trùng")).toBeTruthy();
     expect(sku.closest("tr")?.className).toContain("is-err");
@@ -203,6 +200,16 @@ describe("VariantGrid", () => {
     fireEvent.change(box, { target: { value: " 8934567890123 " } });
     fireEvent.click(screen.getByRole("button", { name: "Xong" }));
     expect(await menuItem("Đen · S", "Barcode: 8934567890123")).toBeTruthy();
+  });
+
+  it("SKU sửa trong menu ⋯: hộp nhập có SKU hiện tại, Xong ghi vào bản nháp và dòng hiện SKU mới", async () => {
+    render(<Harness initial={savedDraft()} />);
+    fireEvent.click(await menuItem("Đen · S", "Sửa SKU: DAM0123-DEN-S"));
+    const box = await screen.findByRole("textbox", { name: "SKU" });
+    expect(valueOf(box)).toBe("DAM0123-DEN-S");
+    fireEvent.change(box, { target: { value: "DAM0123-DEN-S2 " } });
+    fireEvent.click(screen.getByRole("button", { name: "Xong" }));
+    expect(rowOf("Đen · S")?.querySelector(".v-sku-t")?.textContent).toBe("DAM0123-DEN-S2");
   });
 
   describe("thứ tự (Task 513, dời trong cùng màu từ 16/12)", () => {

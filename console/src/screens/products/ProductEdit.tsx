@@ -575,7 +575,7 @@ function EditForm({ mode, productId = "", initialImages = NO_IMAGES, uploads, in
                 actions: (
                   <ActionMenu
                     label="Đổi trạng thái mẫu"
-                    triggerText={`${STATUS_OPTION[edit.status]}${edit.status === base.status ? "" : " (chưa lưu)"} ▾`}
+                    triggerText={`${STATUS_OPTION[edit.status]}${edit.status === base.status ? "" : " (chưa lưu)"}`}
                     disabled={lock}
                     items={STATUSES.map((st) => ({
                       label: STATUS_OPTION[st],

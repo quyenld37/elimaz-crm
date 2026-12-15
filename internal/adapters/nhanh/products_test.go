@@ -251,3 +251,15 @@ func TestBuildDrafts_DescriptionHTMLBecomesText(t *testing.T) {
 		t.Fatalf("description = %q, muốn %q", got, want)
 	}
 }
+
+// Thẻ trong dòng (span, strong, a) không cắt câu: web hiện mỗi dòng thành một đoạn (Nhanh thật 15/12:
+// "<p><span>… từ </span><strong><span>chất liệu</span></strong><span> với …</span></p>").
+func TestBuildDrafts_DescriptionInlineTagsKeepSentence(t *testing.T) {
+	t.Parallel()
+	p := fakeProduct()
+	p.Detail = raw(`{"id":100,"name":"Áo","categoryId":55,"description":` +
+		`"<p><span>Thiết kế từ </span><strong><span>chéo Hàn</span></strong><span> mịn.</span></p><p>Dòng hai<br>dòng ba</p>"}`)
+	if got, want := nhanh.BuildDrafts([]nhanh.Product{p})[0].Description, "Thiết kế từ chéo Hàn mịn.\nDòng hai\ndòng ba"; got != want {
+		t.Fatalf("description = %q, muốn %q", got, want)
+	}
+}

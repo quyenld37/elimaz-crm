@@ -133,6 +133,14 @@ const moveVia = async (row: string, item: "Đưa lên" | "Đưa xuống") => {
   fireEvent.click(await screen.findByRole("menuitem", { name: new RegExp(`^${item}`, "u") }));
 };
 
+/** Sửa SKU bằng menu ⋯ của dòng (16/12). */
+const setSkuVia = async (row: string, sku: string) => {
+  fireEvent.click(screen.getByRole("button", { name: `Thao tác của ${row}` }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: /^Sửa SKU/u }));
+  fireEvent.change(await screen.findByRole("textbox", { name: "SKU" }), { target: { value: sku } });
+  fireEvent.click(screen.getByRole("button", { name: "Xong" }));
+};
+
 const openNewOneVariant = async (code: string, name: string) => {
   renderEdit(mockApi(), "/san-pham/moi");
   await screen.findByRole("heading", { name: "Thêm mẫu" });
@@ -332,17 +340,17 @@ describe("ProductEdit — sửa mẫu", () => {
     renderEdit(mockApi(), `/san-pham/${PID}`);
     await screen.findByRole("heading", { name: NAME_80 });
     typeIn("Tên mẫu", "Đầm suông");
-    fireEvent.change(screen.getByRole("textbox", { name: "SKU của Đen · M" }), { target: { value: "AO0456-DEN-L" } });
+    await setSkuVia("Đen · M", "AO0456-DEN-L");
     vi.mocked(api.updateProduct).mockImplementation(() => ok({ ...product, name: "Đầm suông", version: 6 }));
     vi.mocked(api.updateVariant).mockImplementation(() => fail(409, "sku_taken"));
     clickSave();
-    const err = await screen.findByText("Mã hàng đã có");
+    const err = await screen.findByText("SKU: Mã hàng đã có");
     expect(err.closest("tr")?.querySelector(".v-name")?.getAttribute("title")).toBe("Đen · M");
     // Lưu lại: chỉ còn bước sửa biến thể.
     vi.mocked(api.updateVariant).mockImplementation(() =>
       ok(variant(2, "Đen", "M", { version: 5, sku: "DAM0123-DEN-M" })),
     );
-    fireEvent.change(screen.getByRole("textbox", { name: "SKU của Đen · M" }), { target: { value: "DAM0123-DEN-M" } });
+    await setSkuVia("Đen · M", "DAM0123-DEN-M");
     clickSave();
     await waitFor(() => {
       expect(api.updateVariant).toHaveBeenCalledTimes(2);

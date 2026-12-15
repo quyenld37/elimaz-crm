@@ -289,7 +289,7 @@ export function VariantGrid({
 }: VariantGridProps) {
   const navigate = useNavigate();
   const [dragging, setDragging] = useState<string | null>(null);
-  const [barcodeOf, setBarcodeOf] = useState<{ key: string; value: string } | null>(null);
+  const [codeOf, setCodeOf] = useState<{ key: string; field: "sku" | "barcode"; value: string } | null>(null);
   // Dời bằng phím: React dời nút trong DOM có thể làm mất tiêu điểm; đặt lại vào tay nắm của dòng vừa dời.
   const focusKey = useRef<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -337,7 +337,7 @@ export function VariantGrid({
   const field = (
     r: VariantRow,
     label: string,
-    key: "sku" | "price" | "costPrice",
+    key: "price" | "costPrice",
     extra: { placeholder?: string; numeric?: boolean } = {},
   ) => (
     <Cell
@@ -354,43 +354,46 @@ export function VariantGrid({
   );
   const columnsFor = (rows: readonly VariantRow[]): DataColumn<VariantRow>[] => [
     {
-      key: "size",
-      header: "Size",
-      width: "92px",
+      key: "variant",
+      header: "Size · SKU",
       phone: "title",
-      cell: (r) => (
-        <span className="v-size">
-          <Grip name={nameOf(r)} o={orderOf(r, rows)} />
-          <span className="v-name" title={nameOf(r)}>
-            {r.size}
-          </span>
-        </span>
-      ),
-    },
-    {
-      key: "sku",
-      header: "SKU *",
-      cell: (r) => (
-        <span className="v-sku">
-          {field(r, "SKU", "sku", { placeholder: "VD: DAM0123-DO-S" })}
-          {errors[r.key]?.barcode !== undefined && (
-            <span className="field-err" aria-invalid="true">
-              Barcode: {errors[r.key]?.barcode}
+      cell: (r) => {
+        const e = errors[r.key];
+        return (
+          <span className="v-var">
+            <Grip name={nameOf(r)} o={orderOf(r, rows)} />
+            <span className="v-var-t">
+              <span className="v-name" title={nameOf(r)}>
+                {r.size}
+              </span>
+              <span className="v-sku-t" title={r.sku}>
+                {r.sku === "" ? "Chưa có SKU" : r.sku}
+              </span>
+              {e?.sku !== undefined && (
+                <span className="field-err" aria-invalid="true">
+                  SKU: {e.sku}
+                </span>
+              )}
+              {e?.barcode !== undefined && (
+                <span className="field-err" aria-invalid="true">
+                  Barcode: {e.barcode}
+                </span>
+              )}
             </span>
-          )}
-        </span>
-      ),
+          </span>
+        );
+      },
     },
     {
       key: "price",
       header: "Giá bán *",
-      width: "136px",
+      width: "124px",
       cell: (r) => field(r, "Giá bán", "price", { numeric: true, placeholder: "VD: 450000" }),
     },
     {
       key: "cost",
       header: "Giá nhập *",
-      width: "136px",
+      width: "124px",
       cell: (r) => (
         <span className={r.costPrice.trim() === "" && r.status === "active" ? "v-nocost" : undefined}>
           {field(r, "Giá nhập", "costPrice", { numeric: true, placeholder: "Chưa có" })}
@@ -402,7 +405,6 @@ export function VariantGrid({
       header: "Lãi gộp",
       width: "84px",
       kind: "number",
-      phone: "meta",
       cell: (r) => {
         const m = marginPct(r.price, r.costPrice);
         return m === null ? (
@@ -422,7 +424,6 @@ export function VariantGrid({
             header: "Tồn",
             width: "64px",
             kind: "number" as const,
-            phone: "value" as const,
             cell: (r: VariantRow) => {
               const n = r.id === undefined ? undefined : stock.get(r.id);
               return n === undefined ? (
@@ -438,7 +439,7 @@ export function VariantGrid({
     {
       key: "status",
       header: "Trạng thái",
-      width: "136px",
+      width: "148px",
       phone: "badge",
       cell: (r) => (
         <StatusCell
@@ -478,9 +479,15 @@ export function VariantGrid({
                 ...(o.index === o.count - 1 ? { disabledReason: "đã ở cuối màu" } : {}),
               },
               {
+                label: `Sửa SKU: ${r.sku === "" ? "chưa có" : r.sku}`,
+                onSelect: () => {
+                  setCodeOf({ key: r.key, field: "sku", value: r.sku });
+                },
+              },
+              {
                 label: r.barcode === "" ? "Barcode: tự sinh khi lưu" : `Barcode: ${r.barcode}`,
                 onSelect: () => {
-                  setBarcodeOf({ key: r.key, value: r.barcode });
+                  setCodeOf({ key: r.key, field: "barcode", value: r.barcode });
                 },
               },
             ]}
@@ -519,7 +526,8 @@ export function VariantGrid({
     stock === undefined
       ? null
       : rows.reduce((n, r) => n + Math.max(0, (r.id === undefined ? undefined : stock.get(r.id)) ?? 0), 0);
-  const editing = barcodeOf === null ? undefined : draft.rows.find((r) => r.key === barcodeOf.key);
+  const editing = codeOf === null ? undefined : draft.rows.find((r) => r.key === codeOf.key);
+  const codeLabel = codeOf?.field === "sku" ? "SKU" : "Barcode";
   return (
     <div className="card v-card p-card">
       <div className="row-between">
@@ -529,7 +537,7 @@ export function VariantGrid({
           {stockLinks !== null && (
             <ActionMenu
               label="Đổi tồn kho"
-              triggerText="Đổi tồn ▾"
+              triggerText="Đổi tồn"
               items={[
                 {
                   label: "Nhập thêm hàng (phiếu nhập)",
@@ -592,28 +600,42 @@ export function VariantGrid({
         {readOnly
           ? ""
           : "Thứ tự ở đây là thứ tự khách thấy trên website: kéo ⠿ (hay phím ↑ ↓ trên ⠿) hoặc dùng menu ⋯ để dời trong cùng màu; lưu cùng nút Lưu. "}
-        Tồn là số có thể bán, chỉ đọc: đổi tồn bằng phiếu kho để sổ kho đúng. Barcode để trống thì CRM tự sinh khi lưu.
-        Biến thể đã lưu không xóa, chỉ chuyển "Ngừng bán"; nút × ở màu, size chỉ bỏ được biến thể chưa lưu.
+        Tồn là số có thể bán, chỉ đọc: đổi tồn bằng phiếu kho để sổ kho đúng. SKU, barcode sửa trong menu ⋯ (barcode để
+        trống thì CRM tự sinh khi lưu). Biến thể đã lưu không xóa, chỉ chuyển "Ngừng bán"; nút × ở màu, size chỉ bỏ được
+        biến thể chưa lưu.
       </p>
       <FormDialog
         open={editing !== undefined}
-        title={editing === undefined ? "Barcode" : `Barcode của ${nameOf(editing)}`}
+        title={editing === undefined ? codeLabel : `${codeLabel} của ${nameOf(editing)}`}
         submitLabel="Xong"
         onClose={() => {
-          setBarcodeOf(null);
+          setCodeOf(null);
         }}
         onSubmit={() => {
-          if (barcodeOf !== null) onChange(setRow(draft, barcodeOf.key, { barcode: barcodeOf.value.trim() }));
-          setBarcodeOf(null);
+          if (codeOf !== null) {
+            const v = codeOf.value.trim();
+            onChange(setRow(draft, codeOf.key, codeOf.field === "sku" ? { sku: v } : { barcode: v }));
+          }
+          setCodeOf(null);
         }}
       >
         <TextField
-          label="Barcode"
-          value={barcodeOf?.value ?? ""}
-          placeholder={editing?.id === undefined ? "Để trống: tự sinh khi lưu" : "VD: 8934567890123"}
-          hint="4–32 chữ không dấu, số. Lưu cùng nút Lưu mẫu."
+          label={codeLabel}
+          value={codeOf?.value ?? ""}
+          placeholder={
+            codeOf?.field === "sku"
+              ? "VD: DAM0123-DO-S"
+              : editing?.id === undefined
+                ? "Để trống: tự sinh khi lưu"
+                : "VD: 8934567890123"
+          }
+          hint={
+            codeOf?.field === "sku"
+              ? "Chữ không dấu, số, dấu . _ -; không trùng mẫu khác. Lưu cùng nút Lưu mẫu."
+              : "4–32 chữ không dấu, số. Lưu cùng nút Lưu mẫu."
+          }
           onChange={(v) => {
-            setBarcodeOf((b) => (b === null ? b : { ...b, value: v }));
+            setCodeOf((c) => (c === null ? c : { ...c, value: v }));
           }}
         />
       </FormDialog>

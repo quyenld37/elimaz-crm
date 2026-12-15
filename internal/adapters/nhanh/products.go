@@ -203,6 +203,8 @@ func sizeNames() []string  { return []string{"size", "kích cỡ", "kích thư�
 var (
 	codeBadRe = regexp.MustCompile(`[^A-Z0-9._-]+`)
 	tagRe     = regexp.MustCompile(`<[^>]*>`)
+	// Thẻ khối (đoạn, dòng danh sách, tiêu đề, xuống dòng) mới thành dòng mới; thẻ trong dòng (span, strong) bỏ đi.
+	blockRe   = regexp.MustCompile(`(?i)<\s*(br|/?p|/?div|/?li|/?ul|/?ol|/?h[1-6]|/?tr|/?table|/?blockquote)\b[^>]*>`)
 	spaceRe   = regexp.MustCompile(`[ \t]+`)
 	barcodeRe = regexp.MustCompile(`^[0-9A-Za-z-]{4,32}$`)
 )
@@ -442,7 +444,7 @@ func description(d nhProduct) string {
 		src = d.Content
 	}
 	var kept []string
-	for l := range strings.SplitSeq(tagRe.ReplaceAllString(src, "\n"), "\n") {
+	for l := range strings.SplitSeq(tagRe.ReplaceAllString(blockRe.ReplaceAllString(src, "\n"), ""), "\n") {
 		if l = strings.TrimSpace(spaceRe.ReplaceAllString(html.UnescapeString(l), " ")); l != "" {
 			kept = append(kept, l)
 		}

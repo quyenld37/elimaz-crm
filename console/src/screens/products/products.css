@@ -557,17 +557,18 @@
   .p-col {
     display: contents;
   }
-  .p-s-info {
-    order: 1;
-  }
+  /* Điện thoại (mockup ux-1612): ảnh, thẻ chọn phần, phần đang chọn (Giá và tồn trước), rồi Thông tin. */
   .p-s-images {
-    order: 2;
+    order: 1;
   }
   .p-s-tabs {
     display: block;
-    order: 3;
+    order: 2;
   }
   .p-pane {
+    order: 3;
+  }
+  .p-s-info {
     order: 4;
   }
   .p-pane[data-on="false"] {
@@ -753,16 +754,27 @@
   white-space: nowrap;
   max-width: 60%;
 }
-.v-size {
-  display: inline-flex;
+/* Cột "Size · SKU": tay nắm, size đậm, SKU chữ nhỏ một dòng cắt "…" (đủ chữ trong title, sửa ở menu ⋯). */
+.v-var {
+  min-width: 150px;
+  display: flex;
   align-items: center;
   gap: var(--space-xs);
+  min-width: 0;
+}
+.v-var-t {
+  display: grid;
+  min-width: 0;
+}
+.v-var-t .v-name {
   font-weight: 600;
 }
-.v-sku {
-  display: grid;
-  gap: var(--space-xs);
-  min-width: 140px;
+.v-sku-t {
+  font-size: 13px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .v-nocost .input {
   border-color: var(--warn);
@@ -832,5 +844,14 @@
   align-items: center;
 }
 .img-panel .img-act > .ibtn {
-  width: auto;
+  width: var(--tap);
+  flex: none;
+}
+/* Số tiền và trạng thái không bị cắt (DESIGN.md): ô giá, ô trạng thái giữ bề ngang tối thiểu; cột Size · SKU chia phần
+   còn lại (SKU cắt "…"). */
+.v-group .vtbl td .input.num {
+  min-width: 104px;
+}
+.v-group .vtbl td .select-wrap {
+  min-width: 128px;
 }
