@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Màn chi tiết sản phẩm — đề xuất 16/12</title>
+<meta name="claude:search" content="Mockup duyệt bố cục màn chi tiết sản phẩm của CRM ELIMAZ: ảnh màn hiện tại, danh sách chỗ khó dùng, tám thay đổi đề xuất và bản vẽ laptop 1512px, điện thoại 390px với bảng giá và tồn theo màu.">
+<style>
+:root{--paper:#fff;--accent:#4f46e5;--accent-deep:#4338ca;--accent-soft:#eef0ff;--surface:#f5f6f8;--surface-strong:#eceef2;
+--rule:#e5e7eb;--edge:#858c99;--ink:#1f2937;--title:#111827;--label:#4b5563;--muted:#646b78;--buy:#c0392b;
+--warn:#b07800;--warn-text:#8a5a00;--warn-soft:#fbf1dc;--success:#3e6252;--success-soft:#eaf2ed;
+--r:8px;--r-box:12px;--display:Mulish,Arial,sans-serif;--body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 var(--body);color:var(--ink);background:#e9eaee}
+.doc{max-width:1600px;margin:0 auto;padding:32px 24px 80px;display:grid;gap:32px}
+.doc>h1{font:800 26px/1.2 var(--display);margin:0}.doc>p{margin:0;color:var(--label);max-width:980px}
+.frame-t{font:700 15px var(--display);margin:0 0 8px}
+.frame{background:var(--paper);border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.12);overflow:hidden}
+.now img{display:block;width:100%}
+/* app chrome */
+.app{display:grid;grid-template-columns:240px 1fr;min-height:1180px;width:1512px}
+.side{background:var(--surface);border-right:1px solid var(--rule);padding:20px 12px}
+.brand{font:600 18px "Playfair Display",Georgia,serif;letter-spacing:.18em;padding:0 12px 20px}.brand small{font:700 11px var(--body);letter-spacing:.08em;color:var(--label)}
+.nav{display:grid;gap:2px}.nav a{display:flex;align-items:center;height:38px;padding:0 12px;border-radius:8px;color:var(--ink);text-decoration:none}
+.nav .grp{font:600 12px var(--body);color:var(--label);padding:14px 12px 4px}.nav a.on{background:var(--paper);color:var(--accent);font-weight:600;box-shadow:0 1px 2px rgba(16,24,40,.06)}.nav a.sub{padding-left:32px}
+.top{height:56px;border-bottom:1px solid var(--rule);display:flex;align-items:center;justify-content:space-between;padding:0 40px}
+.crumb{color:var(--label);font-size:13px}.crumb b{color:var(--ink);font-weight:600}
+.search{width:320px;height:36px;border:1px solid #d0d5dd;border-radius:8px;color:var(--muted);display:flex;align-items:center;padding:0 12px;font-size:13px}
+.page{padding:24px 40px 96px;display:grid;gap:24px}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;gap:24px}
+.ph h2{font:800 24px/1.25 var(--display);color:var(--title);margin:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.meta{margin-top:8px;color:var(--label);font-size:13px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.meta .dot{color:var(--edge)}
+.acts{display:flex;gap:8px;flex:none}
+.btn{height:40px;padding:0 16px;border:1px solid #d0d5dd;border-radius:8px;background:var(--paper);font:500 14px var(--body);color:var(--ink);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}.btn.txt{border-color:transparent;background:none;color:var(--accent)}
+.btn.sm{height:32px;padding:0 12px;font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font:600 12px var(--body);background:var(--surface-strong);color:var(--ink);white-space:nowrap}
+.chip.ok{background:var(--success-soft);color:var(--success)}.chip.ok::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--success)}
+.chip.warn{background:var(--warn-soft);color:var(--warn-text)}.chip.off{background:var(--surface);color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start}
+.col{display:grid;gap:24px}
+.card{background:var(--paper);border:1px solid var(--rule);border-radius:12px;padding:20px;display:grid;gap:16px}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:12px}.ch h3{font:700 16px/1.4 var(--display);margin:0;color:var(--title)}.ch .sub{color:var(--muted);font-size:13px}
+.lbl{font:600 12px var(--body);color:var(--label);display:block;margin-bottom:4px}
+.in{height:40px;border:1px solid var(--edge);border-radius:8px;padding:0 12px;display:flex;align-items:center;background:var(--paper);color:var(--ink);gap:8px}
+.in.ro{background:var(--surface);border-color:var(--rule);color:var(--label)}.in.ph{color:var(--muted)}
+.in.sel::after{content:"";margin-left:auto;width:8px;height:8px;border-right:1.5px solid var(--label);border-bottom:1.5px solid var(--label);transform:translateY(-2px) rotate(45deg)}
+.ta{border:1px solid var(--edge);border-radius:8px;padding:10px 12px;min-height:132px;white-space:pre-line;color:var(--ink)}
+.hint{font-size:13px;color:var(--muted);margin-top:4px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.notice{border:1px solid #e9cf8f;background:var(--warn-soft);color:var(--warn-text);border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;font-size:13px}
+.notice b{font-weight:700}.notice .btn{margin-left:auto}
+/* variant table */
+.opts{display:flex;gap:24px;flex-wrap:wrap;align-items:center}.opts .g{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.opts .g>span{font:600 12px var(--body);color:var(--label);margin-right:4px}
+.tag{height:32px;border:1px solid var(--rule);background:var(--surface);border-radius:999px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.tag i{width:12px;height:12px;border-radius:50%;display:inline-block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.tag.add{background:var(--paper);border:1px dashed var(--edge);color:var(--label)}
+.bulk{white-space:nowrap;display:flex;gap:8px;align-items:center;background:var(--accent-soft);border:1px solid #c9ccfb;border-radius:12px;padding:10px 12px;font-size:13px}
+.bulk .in{height:34px;width:140px;font-size:13px}.bulk b{color:var(--accent-deep)}
+table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+th{background:var(--surface);font:600 12px var(--body);color:var(--label);text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid var(--rule);height:52px;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+th.n,td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td .cell{height:36px;border:1px solid var(--edge);border-radius:8px;padding:0 10px;display:flex;align-items:center;justify-content:flex-end;font-variant-numeric:tabular-nums;min-width:104px}
+td .cell.empty{border-color:var(--warn);background:#fffdf6;color:var(--warn-text);justify-content:flex-start}
+tr.grp td{background:#fafbfc;height:44px;padding:8px 12px}
+.gname{display:flex;align-items:center;gap:10px;font-weight:600}.gname img{width:28px;height:36px;object-fit:cover;border-radius:4px}.gname small{font-weight:400;color:var(--muted)}
+.sku{font-size:13px;color:var(--label);white-space:nowrap}
+.size{font-weight:600}
+.margin{color:var(--success);font-weight:600}.margin.na{color:var(--muted);font-weight:400}
+.stock0{color:var(--buy);font-weight:600}
+.sw{width:36px;height:20px;border-radius:999px;background:var(--accent);position:relative;display:inline-block;vertical-align:middle}.sw::after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.sw.offs{background:#c9cdd4}.sw.offs::after{right:auto;left:2px}
+.more{width:32px;height:32px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:var(--label);border:1px solid transparent}
+.foot{font-size:13px;color:var(--muted)}
+/* photos */
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ph1{position:relative;border-radius:10px;overflow:hidden;aspect-ratio:3/4;background:var(--surface);border:1px solid var(--rule)}
+.ph1 img{width:100%;height:100%;object-fit:cover;display:block}
+.ph1 .cover{position:absolute;left:6px;top:6px;background:rgba(17,24,39,.78);color:#fff;font:600 11px var(--body);border-radius:999px;padding:2px 8px}
+.ph1 .clr{position:absolute;left:6px;bottom:6px;background:rgba(255,255,255,.92);font:600 11px var(--body);border-radius:999px;padding:2px 8px;color:var(--ink)}
+.ph1.sel{outline:2px solid var(--accent);outline-offset:2px}
+.ph1.add{border:1.5px dashed var(--edge);background:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--label);gap:4px;font-size:13px;text-align:center;padding:8px}
+.ph1.add b{font-size:22px;line-height:1;color:var(--accent)}
+.phedit{border:1px solid var(--rule);border-radius:10px;padding:12px;display:grid;gap:10px;background:#fafbfc}
+.phedit .r{display:flex;gap:8px;align-items:center}
+/* attributes */
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.collapse{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--rule);padding-top:12px;color:var(--accent);font-weight:600;font-size:13px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;border:1px solid var(--edge);border-radius:8px;padding:6px;min-height:40px;align-items:center}
+.tags .chip{background:var(--accent-soft);color:var(--accent-deep)}.tags .ph{color:var(--muted);font-size:13px;padding:0 6px}
+.savebar{position:sticky;bottom:0;background:var(--paper);border-top:1px solid var(--rule);box-shadow:0 -4px 12px rgba(16,24,40,.06);display:flex;align-items:center;justify-content:space-between;padding:12px 40px}
+.savebar .chg{font-weight:600}.savebar .chg span{color:var(--muted);font-weight:400}
+.compare{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.compare .card{gap:8px}.compare ul{margin:0;padding-left:18px;display:grid;gap:6px}
+.compare h4{margin:0;font:700 15px var(--display)}
+/* phone */
+.phone{width:390px;background:var(--paper)}
+.ptop{height:56px;border-bottom:1px solid var(--rule);display:flex;align-items:center;padding:0 16px;gap:10px;font-weight:600}
+.ppage{padding:16px;display:grid;gap:16px}
+.ppage h2{font:800 20px/1.3 var(--display);margin:0}
+.strip{display:flex;gap:8px;overflow:hidden}.strip .ph1{width:104px;flex:none}
+.vcard{border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.vcard .hd{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fafbfc;border-bottom:1px solid var(--rule);font-weight:600}
+.vcard .hd img{width:28px;height:36px;object-fit:cover;border-radius:4px}
+.vrow{display:grid;grid-template-columns:40px 1fr 1fr 48px;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--rule);font-size:13px}
+.vrow:last-child{border-bottom:0}.vrow .cell{height:36px;border:1px solid var(--edge);border-radius:8px;display:flex;align-items:center;justify-content:flex-end;padding:0 8px;font-variant-numeric:tabular-nums}
+.vrow .cell.empty{border-color:var(--warn);color:var(--warn-text);justify-content:flex-start;background:#fffdf6}
+.vrow.h{font:600 11px var(--body);color:var(--label);padding:6px 12px;background:var(--paper)}
+.psave{position:sticky;bottom:0;border-top:1px solid var(--rule);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;background:var(--paper)}
+.psave .btn{height:44px}
+.phones{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.note{font-size:13px;color:var(--label)}
+</style>
+</head>
+<body>
+<div class="doc">
+<h1>Màn chi tiết sản phẩm: hiện tại và đề xuất</h1>
+<p>Mẫu thật ECV26.001 trên crm.elimaz.com.vn. Dùng đúng màu, chữ, khoảng cách của DESIGN.md (Chàm, Mulish). Đây là ảnh duyệt bố cục,
+chưa có code. Số tồn, số đã bán, giá nhập trong mockup là số minh họa. Bạn chốt hoặc sửa từng điểm ở mục "Thay đổi" bên dưới.</p>
+
+<section>
+<p class="frame-t">Hiện tại (1512px)</p>
+<div class="frame now"><img src="hien-tai-1512.jpg" alt="Màn sản phẩm hiện tại"></div>
+</section>
+
+<section class="compare">
+<div class="card"><h4>Chỗ khó dùng ở màn hiện tại</h4>
+<ul>
+<li>Bảng biến thể (giá bán, giá nhập, tồn) là phần sửa nhiều nhất nhưng nằm cuối trang, phải cuộn qua 8 ô thuộc tính mới tới.</li>
+<li>Cột trái ngắn, cột phải dài: bên trái trống một mảng lớn, hai cột lệch nhau.</li>
+<li>Mỗi ảnh có ô chọn màu, 3 nút và chữ "Ảnh gốc": khối ảnh cao gấp đôi cần thiết, chỉ 3 ảnh một hàng.</li>
+<li>Không thấy tồn kho và lãi gộp trong bảng; giá nhập trống không nổi lên.</li>
+<li>Cột "Thứ tự" chiếm chỗ với 3 nút mỗi dòng; barcode ít sửa nhưng chiếm một cột.</li>
+<li>Trạng thái hiện hai lần (chip cạnh tên và ô chọn); 6 thuộc tính "Chưa chọn" chiếm nửa màn.</li>
+</ul></div>
+<div class="card"><h4>Thay đổi đề xuất (mỗi điểm chốt riêng)</h4>
+<ul>
+<li><b>1.</b> "Giá và tồn" lên đầu cột chính; biến thể nhóm theo màu, có ảnh nhỏ của màu; thêm cột Tồn và Lãi gộp (tự tính, chỉ đọc).</li>
+<li><b>2.</b> Ô "Đặt cùng lúc": nhập giá bán / giá nhập một lần cho cả màu hoặc cả mẫu.</li>
+<li><b>3.</b> Biến thể thiếu giá nhập: viền vàng + khung báo "3 biến thể chưa có giá nhập".</li>
+<li><b>4.</b> Barcode và đổi thứ tự vào menu "⋯" của dòng (kéo thả vẫn giữ); bỏ 3 nút mũi tên mỗi dòng.</li>
+<li><b>5.</b> Ảnh gọn: chỉ ảnh + nhãn màu; bấm một ảnh mới hiện khung sửa (màu, đặt ảnh bìa, xem ảnh gốc, xóa).</li>
+<li><b>6.</b> Thuộc tính đã chọn hiện 2 cột; thuộc tính chưa chọn gom vào "6 thuộc tính chưa chọn ▾".</li>
+<li><b>7.</b> Trạng thái chỉ một chỗ: chip cạnh tên, đổi trong menu "⋯ Đổi trạng thái"; thêm nút "Xem trên web".</li>
+<li><b>8.</b> Mô tả ngắn là chữ thường (đã sửa lỗi HTML từ Nhanh), ô cao hơn để đọc hết.</li>
+</ul></div>
+</section>
+
+<section>
+<p class="frame-t">Đề xuất, laptop 1512px</p>
+<div class="frame" style="overflow-x:auto">
+<div class="app">
+<aside class="side">
+<div class="brand">ELIMAZ <small>CRM</small></div>
+<nav class="nav">
+<a>Tổng quan</a><a>Hộp chat</a><a>Đơn hàng</a><a>Giao hàng</a>
+<div class="grp">Hàng hóa</div><a>Sản phẩm</a><a class="sub on">Danh sách sản phẩm</a><a class="sub">Nhập Excel</a><a>Kho</a>
+<div class="grp">Khách và bán</div><a>Khách hàng</a><a>Khuyến mãi</a><a>Website</a>
+<div class="grp">Tiền và số liệu</div><a>Tiền COD</a><a>Báo cáo</a>
+</nav>
+</aside>
+<main>
+<div class="top"><div class="crumb">Sản phẩm / <b>ECV26.001</b></div><div class="search">Tìm đơn, khách, mã sản phẩm</div></div>
+<div class="page">
+<div class="ph">
+<div>
+<h2>CHÂN VÁY CÔNG SỞ DÁNG DÀI CẠP CAO 3 ĐĨA THANH LỊCH <span class="chip ok">Đang bán</span></h2>
+<div class="meta"><span>ECV26.001</span><span class="dot">·</span><span>Chân váy nữ</span><span class="dot">·</span><span>2 màu, 4 size, 8 biến thể</span><span class="dot">·</span><span>Tồn 132</span><span class="dot">·</span><span>Đã bán 30 ngày: 97</span></div>
+</div>
+<div class="acts"><span class="btn">Xem trên web ↗</span><span class="btn">⋯</span></div>
+</div>
+
+<div class="grid">
+<div class="col">
+<div class="card">
+<div class="ch"><h3>Giá và tồn</h3><span class="sub">8 biến thể</span></div>
+<div class="opts">
+<div class="g"><span>Màu</span><span class="tag"><i style="background:#1f2a44"></i>Xanh than</span><span class="tag"><i style="background:#111"></i>Đen</span><span class="tag add">+ Thêm màu</span></div>
+<div class="g"><span>Size</span><span class="tag">S</span><span class="tag">M</span><span class="tag">L</span><span class="tag">XL</span><span class="tag add">+ Thêm size</span></div>
+</div>
+<div class="notice">⚠ <span><b>4 biến thể màu Đen chưa có giá nhập</b>: chưa tính được lãi gộp của các biến thể này.</span><span class="btn sm">Nhập cho cả màu Đen</span></div>
+<div class="bulk"><b>Đặt cùng lúc</b> cho <span class="in sel" style="width:150px">Cả mẫu (8)</span> Giá bán <span class="in ph">449.000</span> Giá nhập <span class="in ph">VD: 150.000</span><span class="btn sm pri">Áp</span></div>
+<table>
+<thead><tr><th style="width:64px">Size</th><th>SKU</th><th class="n">Giá bán</th><th class="n">Giá nhập</th><th class="n">Lãi gộp</th><th class="n">Tồn</th><th>Bán</th><th style="width:44px"></th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="8"><div class="gname"><img src="anh/0866a00939-320.webp" alt="">Xanh than <small>· 4 biến thể · tồn 78</small></div></td></tr>
+<tr><td class="size">S</td><td class="sku">ECV26.001-XANH-THAN-S</td><td class="n"><span class="cell">449.000</span></td><td class="n"><span class="cell">150.000</span></td><td class="n margin">66,6%</td><td class="n">21</td><td><span class="sw"></span></td><td><span class="more">⋯</span></td></tr>
+<tr><td class="size">M</td><td class="sku">ECV26.001-XANH-THAN-M</td><td class="n"><span class="cell">449.000</span></td><td class="n"><span class="cell">150.000</span></td><td class="n margin">66,6%</td><td class="n">28</td><td><span class="sw"></span></td><td><span class="more">⋯</span></td></tr>
+<tr><td class="size">L</td><td class="sku">ECV26.001-XANH-THAN-L</td><td class="n"><span class="cell">449.000</span></td><td class="n"><span class="cell">150.000</span></td><td class="n margin">66,6%</td><td class="n">19</td><td><span class="sw"></span></td><td><span class="more">⋯</span></td></tr>
+<tr><td class="size">XL</td><td class="sku">ECV26.001-XANH-THAN-XL</td><td class="n"><span class="cell">449.000</span></td><td class="n"><span class="cell">150.000</span></td><td class="n margin">66,6%</td><td class="n">10</td><td><span class="sw"></span></td><td><span class="more">⋯</span></td></tr>
+<tr class="grp"><td colspan="8"><div class="gname"><img src="anh/60c3dfd9ec-320.webp" alt="">Đen <small>· 4 biến thể · tồn 54</small></div></td></tr>
+<tr><td class="size">S</td><td class="sku">ECV26.001-DEN-S</td><td class="n"><span class="cell">449.000</span></td><td class="n"><span class="cell empty">Chưa có</span></td><td class="n margin na">—</td><td class="n">14</td><td><span class="sw"></span></td><td><span class="more">⋯</span></td></tr>
+<tr><td class="size">M</td><td class="sku">ECV26.001-DEN-M</td><td class="n"><span class="cell">449.000</span></td><td class="n"><span class="cell empty">Chưa có</span></td><td class="n margin na">—</td><td class="n">22</td><td><span class="sw"></span></td><td><span class="more">⋯</span></td></tr>
+<tr><td class="size">L</td><td class="sku">ECV26.001-DEN-L</td><td class="n"><span class="cell">449.000</span></td><td class="n"><span class="cell empty">Chưa có</span></td><td class="n margin na">—</td><td class="n">18</td><td><span class="sw"></span></td><td><span class="more">⋯</span></td></tr>
+<tr><td class="size">XL</td><td class="sku">ECV26.001-DEN-XL</td><td class="n"><span class="cell">449.000</span></td><td class="n"><span class="cell empty">Chưa có</span></td><td class="n stock0">—</td><td class="n stock0">0</td><td><span class="sw offs"></span></td><td><span class="more">⋯</span></td></tr>
+</tbody></table>
+<div class="foot">Kéo dòng để đổi thứ tự khách thấy trên web. Barcode, đổi thứ tự bằng phím, ngừng bán hẳn: menu ⋯ của dòng. Tồn chỉ đọc (sửa ở Kho).</div>
+</div>
+
+<div class="card">
+<div class="ch"><h3>Thông tin trên web</h3></div>
+<div><span class="lbl">Tên mẫu *</span><div class="in">CHÂN VÁY CÔNG SỞ DÁNG DÀI CẠP CAO 3 ĐĨA THANH LỊCH</div><div class="hint">50 / 200 ký tự</div></div>
+<div><span class="lbl">Mô tả ngắn</span><div class="ta">CHẤT LIỆU CHÉO HÀN NHẬP – CAO CẤP, ĐỨNG FORM &amp; TÔN DÁNG
+Chân váy ELIMAZ được thiết kế từ chất liệu chéo Hàn nhập khẩu, bề mặt vải mịn, đứng form, ít nhăn.
+Cạp cao 3 đĩa giúp tôn eo, kéo dài đôi chân; dáng dài qua gối thanh lịch cho công sở.
+Bền đẹp, dễ phối đồ: phối cùng sơ mi, áo kiểu hay vest đều hợp.</div><div class="hint">412 / 1.000 ký tự · chữ thường, mỗi dòng một đoạn</div></div>
+<div class="row3">
+<div><span class="lbl">Dài (cm)</span><div class="in">88</div></div>
+<div><span class="lbl">Rộng (cm)</span><div class="in ph">VD: 72,5</div></div>
+<div><span class="lbl">Cao (cm)</span><div class="in ph">VD: 72,5</div></div>
+</div>
+<div class="ch" style="border-top:1px solid var(--rule);padding-top:16px"><div><b>Bài viết chi tiết</b><div class="hint">Chưa có khối nào · web chỉ hiện mô tả ngắn</div></div><span class="btn">Soạn bài viết</span></div>
+</div>
+</div>
+
+<div class="col">
+<div class="card">
+<div class="ch"><h3>Ảnh</h3><span class="sub">4 ảnh · kéo để đổi thứ tự</span></div>
+<div class="photos">
+<div class="ph1 sel"><img src="anh/0866a00939-640.webp" alt=""><span class="cover">Ảnh bìa</span><span class="clr">Xanh than</span></div>
+<div class="ph1"><img src="anh/60c3dfd9ec-640.webp" alt=""><span class="clr">Đen</span></div>
+<div class="ph1"><img src="anh/8d581513a9-640.webp" alt=""><span class="clr">Xanh than</span></div>
+<div class="ph1"><img src="anh/17e25f0d16-640.webp" alt=""><span class="clr">Đen</span></div>
+<div class="ph1 add"><b>+</b>Thêm ảnh<br><small>hoặc kéo ảnh vào</small></div>
+</div>
+<div class="phedit">
+<div class="r"><b>Ảnh 1</b><span class="hint" style="margin:0">đang chọn</span></div>
+<div><span class="lbl">Màu của ảnh</span><div class="in sel">Xanh than</div></div>
+<div class="r"><span class="btn sm">Đặt làm ảnh bìa</span><span class="btn sm txt">Xem ảnh gốc</span><span class="btn sm txt" style="color:var(--buy);margin-left:auto">Xóa ảnh</span></div>
+</div>
+</div>
+
+<div class="card">
+<div class="ch"><h3>Phân loại</h3></div>
+<div><span class="lbl">Danh mục</span><div class="in sel">Chân váy nữ</div></div>
+<div><span class="lbl">Nhãn (điều khiển kệ hàng trên web)</span><div class="tags"><span class="chip">Bán chạy</span><span class="chip">Công sở</span><span class="ph">+ Thêm nhãn</span></div></div>
+<div class="kv">
+<div><span class="lbl">Chất liệu</span><div class="in sel">Chéo Hàn nhập</div></div>
+<div><span class="lbl">Xuất xứ</span><div class="in sel">Việt Nam</div></div>
+<div><span class="lbl">Độ dài</span><div class="in sel">Qua gối</div></div>
+<div><span class="lbl">Mùa</span><div class="in sel">Bốn mùa</div></div>
+</div>
+<div class="collapse"><span>6 thuộc tính chưa chọn</span><span>▾</span></div>
+</div>
+</div>
+</div>
+</div>
+<div class="savebar"><div class="chg">2 thay đổi chưa lưu <span>· giá nhập của 4 biến thể</span></div><div class="acts"><span class="btn">Bỏ thay đổi</span><span class="btn pri">Lưu mẫu</span></div></div>
+</main>
+</div>
+</div>
+</section>
+
+<section>
+<p class="frame-t">Đề xuất, điện thoại 390px</p>
+<div class="phones">
+<div class="frame phone">
+<div class="ptop">‹ Sản phẩm</div>
+<div class="ppage">
+<div><h2>CHÂN VÁY CÔNG SỞ DÁNG DÀI CẠP CAO 3 ĐĨA THANH LỊCH</h2><div class="meta"><span class="chip ok">Đang bán</span><span>ECV26.001 · Tồn 132</span></div></div>
+<div class="strip">
+<div class="ph1"><img src="anh/0866a00939-320.webp" alt=""><span class="cover">Bìa</span></div>
+<div class="ph1"><img src="anh/60c3dfd9ec-320.webp" alt=""></div>
+<div class="ph1"><img src="anh/8d581513a9-320.webp" alt=""></div>
+<div class="ph1 add"><b>+</b>Thêm</div>
+</div>
+<div class="notice">⚠ <span><b>4 biến thể chưa có giá nhập</b></span></div>
+<div class="vcard">
+<div class="hd"><img src="anh/0866a00939-320.webp" alt="">Xanh than <small style="color:var(--muted);font-weight:400">· tồn 78</small></div>
+<div class="vrow h"><span>Size</span><span>Giá bán</span><span>Giá nhập</span><span style="text-align:right">Tồn</span></div>
+<div class="vrow"><b>S</b><span class="cell">449.000</span><span class="cell">150.000</span><span style="text-align:right">21</span></div>
+<div class="vrow"><b>M</b><span class="cell">449.000</span><span class="cell">150.000</span><span style="text-align:right">28</span></div>
+<div class="vrow"><b>L</b><span class="cell">449.000</span><span class="cell">150.000</span><span style="text-align:right">19</span></div>
+</div>
+<div class="vcard">
+<div class="hd"><img src="anh/60c3dfd9ec-320.webp" alt="">Đen <small style="color:var(--muted);font-weight:400">· tồn 54</small></div>
+<div class="vrow h"><span>Size</span><span>Giá bán</span><span>Giá nhập</span><span style="text-align:right">Tồn</span></div>
+<div class="vrow"><b>S</b><span class="cell">449.000</span><span class="cell empty">Chưa có</span><span style="text-align:right">14</span></div>
+<div class="vrow"><b>M</b><span class="cell">449.000</span><span class="cell empty">Chưa có</span><span style="text-align:right">22</span></div>
+</div>
+<div class="card" style="padding:16px"><div class="ch"><h3>Thông tin trên web</h3><span>›</span></div></div>
+<div class="card" style="padding:16px"><div class="ch"><h3>Phân loại</h3><span class="sub">Chân váy nữ · 4 thuộc tính ›</span></div></div>
+</div>
+<div class="psave"><span class="chg" style="font-weight:600">2 thay đổi</span><span class="btn pri">Lưu mẫu</span></div>
+</div>
+<div class="note" style="max-width:420px">
+<p><b>Điện thoại:</b> ảnh thành một hàng cuộn ngang; mỗi màu một thẻ, mỗi size một dòng (giá bán, giá nhập, tồn); "Thông tin" và
+"Phân loại" thu gọn, bấm để mở. Nút Lưu dính đáy cao 44px.</p>
+<p><b>Giữ nguyên:</b> menu trái, thanh trên, thanh lưu dính đáy, luật bắt buộc giá nhập cho biến thể mới, cách lưu một lần cho cả mẫu.</p>
+<p><b>Chưa làm trong đợt này:</b> sửa tồn ngay trong bảng (tồn vẫn sửa ở Kho để còn sổ kho).</p>
+</div>
+</div>
+</section>
+</div>
+</body>
+</html>
