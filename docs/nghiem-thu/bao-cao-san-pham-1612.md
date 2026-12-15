@@ -4,8 +4,8 @@
 
 - Màn chi tiết sản phẩm CRM làm lại theo mockup đã duyệt (`docs/mockups/ux-1612/san-pham.html`), đang chạy trên
   https://crm.elimaz.com.vn. Test màn nhân viên: **3.125/3.125 qua**.
-- Test mua sắm như khách thật trên https://web.elimaz.com.vn với CRM thử và 15 mẫu bán chạy lấy từ Nhanh: **24/24 qua**
-  (12 ca × laptop 1512 px và iPhone). Mọi đơn thử đã tự hủy, tồn trả về như cũ.
+- Test mua sắm như khách thật trên https://web.elimaz.com.vn với CRM thử và 15 mẫu bán chạy lấy từ Nhanh: **30/30 qua**
+  (15 ca × laptop 1512 px và iPhone). Mọi đơn thử đã tự hủy, tồn trả về như cũ.
 - Property test cho mọi lỗi sửa 15–16/12 và quy luật bảng Giá và tồn: Go (`rapid`) 2 quy luật, màn nhân viên 5 quy luật
   × 300 bản nháp ngẫu nhiên. Mỗi quy luật đã thử bằng cách cài lại lỗi cũ: test hỏng đúng chỗ.
 
@@ -28,6 +28,7 @@
 | Đặt hàng COD | 2 mẫu 3 món → CRM có đơn đúng SKU, số lượng, tiền hàng, tổng; tồn giữ giảm đúng; khách tra cứu được đơn bằng mã + SĐT |
 | Hủy đơn | CRM hủy → tồn trả lại; trang tra cứu của khách báo đã hủy (sau khoảng 40 giây) |
 | Đổi tồn | Phiếu điều chỉnh trên CRM đưa một size còn 2 cái → CRM còn 2, web chỉ bán được 2 ("Chỉ còn"); phiếu ngược → tồn cũ, web về bình thường. Web không chép số tồn khi còn nhiều (chỉ còn/hết, có số khi 1–3 cái), đúng thiết kế. |
+| Giỏ hàng khi kho đổi | Giỏ trống vào trang đặt → báo giỏ trống, không nút đặt; giỏ có 3 cái mà kho còn 2 → "Chỉ còn 2 sản phẩm; bạn đang chọn 3", chặn đặt tới khi giảm; món trong giỏ bị ngừng bán → để riêng "Tạm hết hàng", bán lại → tính lại |
 | Ca lỗi | Ô trống, SĐT sai → báo từng ô, không tạo đơn; tra cứu sai mã/SĐT → không tìm thấy; CRM ngừng bán một size → web không bán size đó, bán lại → web bán lại; CRM đổi giá → web đổi giá, trả giá cũ → web về giá cũ |
 
 ## Phát hiện cần chủ shop quyết
@@ -37,7 +38,9 @@
 2. **Độ trễ CRM → web**: đổi giá, ngừng bán tới web sau 1–2 phút; hủy đơn tới trang tra cứu sau khoảng 40 giây. Đúng thiết
    kế (web đọc bản sao), không phải lỗi; nếu muốn nhanh hơn thì rút chu kỳ đồng bộ.
 3. **Mẫu không có** trả mã 200 (Next.js gửi trang theo luồng) nhưng có noindex nên không hại SEO.
-4. Tên màu từ Nhanh viết hoa (XANH THAN, ĐEN) nằm cạnh biến thể mẫu cũ "Xanh than" trong mẫu ECV26.001 (mẫu cũ trùng mã,
+4. Đã sửa thêm dữ liệu: 63 SKU có chữ có dấu khác (VÀNG → V-NG, TRẮNG → TR-NG) nay đúng (VANG, TRANG); code nhập đã
+   sửa từ trước (`0c919d4f`), đây là dữ liệu nhập trước lần sửa.
+5. Tên màu từ Nhanh viết hoa (XANH THAN, ĐEN) nằm cạnh biến thể mẫu cũ "Xanh than" trong mẫu ECV26.001 (mẫu cũ trùng mã,
    các biến thể đó đã Ngừng bán).
 
 ## Quy luật đã kiểm (property test)
