@@ -45,7 +45,9 @@ export function TextField(p: TextFieldProps) {
     id: f.id,
     name: p.name,
     value: p.value,
-    placeholder: p.placeholder,
+    // Chủ shop 16/12: mọi ô có chữ gợi ý; màn không truyền thì dùng "Nhập <tên ô>" (ô khóa, chỉ đọc thì không cần).
+    placeholder:
+      p.placeholder ?? (p.readOnly === true || p.disabled === true ? undefined : `Nhập ${p.label.toLowerCase()}`),
     disabled: p.disabled,
     readOnly: p.readOnly,
     maxLength: p.maxLength,
