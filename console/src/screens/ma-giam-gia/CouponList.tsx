@@ -13,7 +13,7 @@ import {
   ActionMenu,
   Button,
   DataTable,
-  Drawer,
+  Dialog,
   FilterBar,
   PageHeader,
   Progress,
@@ -334,7 +334,8 @@ export function CouponList() {
           />
         </div>
       </Stack>
-      <Drawer
+      <Dialog
+        wide
         open={openId !== null}
         title="Mã giảm giá"
         onClose={() => {
@@ -342,7 +343,7 @@ export function CouponList() {
         }}
       >
         {openId !== null && <CouponDetail id={openId} inPanel />}
-      </Drawer>
+      </Dialog>
     </Stack>
   );
 }

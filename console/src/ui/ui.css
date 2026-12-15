@@ -685,6 +685,9 @@
 .ui-panel:focus {
   outline: none;
 }
+.ui-panel-wide {
+  max-width: 1080px;
+}
 .ui-panel-drawer {
   width: min(360px, 88%);
   max-width: none;
@@ -2185,6 +2188,10 @@
 @media (max-width: 999px) {
   .ui-sb {
     bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Trong hộp/khung không có thanh tab dưới: dính sát đáy hộp. */
+  .ui-panel .ui-sb {
+    bottom: 0;
   }
 }
 .ui-sb-note {

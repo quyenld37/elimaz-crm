@@ -51,6 +51,8 @@ export interface OverlayProps {
   onSubmit?: () => void;
   kind: "dialog" | "drawer";
   tone: DialogTone;
+  /** Hộp rộng (tới 1080px) cho màn chi tiết có bảng, thay cho khung bên phải hẹp. */
+  wide?: boolean;
 }
 
 export function Overlay({
@@ -68,6 +70,7 @@ export function Overlay({
   onSubmit,
   kind,
   tone,
+  wide = false,
 }: OverlayProps) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -165,7 +168,7 @@ export function Overlay({
     >
       <div
         ref={panel}
-        className={`ui-panel ui-panel-${kind}`}
+        className={`ui-panel ui-panel-${kind}${wide ? " ui-panel-wide" : ""}`}
         role={role}
         aria-modal="true"
         aria-labelledby={titleId}
@@ -201,6 +204,8 @@ export interface DialogProps {
   describedBy?: string;
   role?: "dialog" | "alertdialog";
   closeButton?: boolean;
+  /** Hộp rộng cho màn chi tiết (bảng, nhiều cột). */
+  wide?: boolean;
 }
 
 export function Dialog({ tone = "plain", closeButton, ...rest }: DialogProps) {
