@@ -1,4 +1,4 @@
-/* Lớp riêng của màn Chiến dịch giảm giá, chép từ khối <style> của mockup đã duyệt docs/mockups/m5/web-campaigns.html
+/* Lớp riêng của màn Chiến dịch giảm giá, chép từ khối \3c style> của mockup đã duyệt docs/mockups/m5/web-campaigns.html
    (.picks, .res) và .unit của docs/mockups/m3/m3.css; .toast nạp từ ../don/don.css. Chỉ biến có sẵn của
    styles.css: không màu, cỡ chữ, bo góc mới. Không có gì chỉ hiện khi rê chuột. */
 
@@ -48,20 +48,6 @@
 }
 .wc .res .ui-ck-row {
   min-height: 0;
-}
-.wc-unit {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-}
-.wc-unit .input {
-  width: 96px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.wc-unit span {
-  color: var(--muted);
-  font-size: 13px;
 }
 /* fieldset chỉ để khóa cả form một lần (đang ghi, đang chạy, chỉ xem): không viền, không lề */
 .wc-fs {

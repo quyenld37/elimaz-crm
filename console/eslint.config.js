@@ -60,7 +60,7 @@ export default tseslint.config(
   },
   {
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/ui/**", "src/**/*.test.{ts,tsx}"],
+    ignores: ["src/ui/**", "src/components/ui/**", "src/**/*.test.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -82,6 +82,18 @@ export default tseslint.config(
           message: "Khoảng cách viết tay trong style bị chặn: dùng ui/Stack hoặc CSS của màn với var(--space-*).",
         },
       ],
+    },
+  },
+  {
+    // Mã component shadcn/ui chép bằng `npx shadcn add` (Task 704): giữ gần bản gốc để lấy bản mới dễ; chỉ nới các luật
+    // kiểu viết mà mã gốc không theo. Màn hình không nhập thẳng từ đây, chỉ qua src/ui.
+    files: ["src/components/ui/**/*.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/consistent-type-assertions": "off",
+      "@typescript-eslint/prefer-nullish-coalescing": "off",
+      "@typescript-eslint/array-type": "off",
+      "@typescript-eslint/restrict-template-expressions": "off",
+      "@typescript-eslint/no-unnecessary-condition": "off",
     },
   },
   {

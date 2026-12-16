@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Dialog, Drawer } from "./Dialog";
 
 afterEach(cleanup);
+
+const tick = () =>
+  act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
 
 function scrim(): Element {
   const el = document.querySelector(".ui-scrim");
@@ -35,13 +40,17 @@ describe("Dialog", () => {
     const d = screen.getByRole("dialog", { name: "Tiêu đề" });
     expect(d.getAttribute("aria-modal")).toBe("true");
   });
-  it("Esc và bấm nền đóng", () => {
+  it("Esc và bấm nền đóng", async () => {
     const onClose = vi.fn();
     render(<Plain onClose={onClose} />);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
-    fireEvent.mouseDown(scrim());
-    expect(onClose).toHaveBeenCalledTimes(2);
+    // Dialog của shadcn (Radix, Task 704) nghe "bấm ra ngoài" bằng pointerdown, gắn sau một nhịp.
+    await tick();
+    fireEvent.pointerDown(scrim());
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(2);
+    });
   });
   it("bấm trong hộp không đóng", () => {
     const onClose = vi.fn();
@@ -49,11 +58,13 @@ describe("Dialog", () => {
     fireEvent.mouseDown(screen.getByRole("button", { name: "trong" }));
     expect(onClose).not.toHaveBeenCalled();
   });
-  it.each([{ busy: true }, { dirty: true }])("%o: Esc và bấm nền không đóng", (flag) => {
+  it.each([{ busy: true }, { dirty: true }])("%o: Esc và bấm nền không đóng", async (flag) => {
     const onClose = vi.fn();
     render(<Plain onClose={onClose} {...flag} />);
     fireEvent.keyDown(document, { key: "Escape" });
-    fireEvent.mouseDown(scrim());
+    await tick();
+    fireEvent.pointerDown(scrim());
+    await tick();
     expect(onClose).not.toHaveBeenCalled();
   });
   it("đang lưu khóa cả nút ✕", () => {
@@ -64,7 +75,7 @@ describe("Dialog", () => {
     );
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Đóng" }).disabled).toBe(true);
   });
-  it("focus vào phần tử đầu (hoặc data-autofocus) và trả về nút mở khi đóng", () => {
+  it("focus vào phần tử đầu (hoặc data-autofocus) và trả về nút mở khi đóng", async () => {
     function Host({ open }: { open: boolean }) {
       return (
         <>
@@ -81,7 +92,10 @@ describe("Dialog", () => {
     rerender(<Host open />);
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "hai" }));
     rerender(<Host open={false} />);
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "mở" }));
+    // Radix trả focus sau một nhịp.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "mở" }));
+    });
   });
   it("Tab quay vòng trong hộp", () => {
     render(
@@ -91,9 +105,10 @@ describe("Dialog", () => {
     );
     const last = screen.getByRole("button", { name: "cuối" });
     last.focus();
-    fireEvent.keyDown(document, { key: "Tab" });
+    // Phím gửi vào chỗ đang có focus, như trình duyệt; FocusScope của Radix đưa focus vòng về đầu / cuối.
+    fireEvent.keyDown(last, { key: "Tab" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Đóng" }));
-    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Đóng" }), { key: "Tab", shiftKey: true });
     expect(document.activeElement).toBe(last);
   });
   it("hộp chồng: chỉ hộp trên cùng nhận Esc; khóa cuộn trang rồi trả lại", () => {
@@ -109,12 +124,13 @@ describe("Dialog", () => {
         </Dialog>
       </>,
     );
-    expect(document.body.style.overflow).toBe("hidden");
+    // Radix khóa cuộn bằng react-remove-scroll (gắn data-scroll-locked lên body).
+    expect(document.body.hasAttribute("data-scroll-locked")).toBe(true);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(b).toHaveBeenCalledTimes(1);
     expect(a).not.toHaveBeenCalled();
     rerender(<></>);
-    expect(document.body.style.overflow).toBe("");
+    expect(document.body.hasAttribute("data-scroll-locked")).toBe(false);
   });
   it("chân hộp hiện nút do bên gọi đưa", () => {
     render(

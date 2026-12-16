@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Cell } from "./cells";
 import { DrilldownPanel, TEXT_DRILL_BUSY } from "./DrilldownPanel";
 import { LONG_NAME, fakeReports, orderRow, stubReports } from "./reportsTestkit";
+import { changeValue } from "../../ui/selectTestkit";
 
 afterEach(() => {
   localStorage.clear(); // số dòng/trang được nhớ trong trình duyệt
@@ -60,7 +61,7 @@ describe("DrilldownPanel", () => {
     expect(await screen.findByRole("heading", { name: "Đơn lên · 412 đơn" })).toBeTruthy();
     await screen.findByText("1–50 trên 412 đơn");
     expect(new URLSearchParams(f.gets[0]?.split("?")[1]).get("limit")).toBe("200");
-    fireEvent.change(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), { target: { value: "100" } });
+    changeValue(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), "100");
     await screen.findByText("1–100 trên 412 đơn");
     expect(screen.getAllByRole("row").length).toBe(101); // đầu bảng + 100 dòng
     fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
@@ -79,7 +80,7 @@ describe("DrilldownPanel", () => {
     f.drillBusyCursor = "200";
     mount(f, { metric: "placed" });
     await screen.findByRole("combobox", { name: "Số dòng mỗi trang" });
-    fireEvent.change(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), { target: { value: "100" } });
+    changeValue(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), "100");
     fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
     await screen.findByText("101–200 trên 412 đơn");
     fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));

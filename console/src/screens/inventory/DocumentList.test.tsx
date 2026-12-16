@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DocumentEdit } from "./DocumentEdit";
 import { DocumentList } from "./DocumentList";
 import * as kit from "./documentsTestkit";
+import { changeValue, findOption } from "../../ui/selectTestkit";
 
 const { doc, grantsOf, renderDocs, DOC_EXPORT, DOC_IMPORT } = kit;
 
@@ -131,7 +132,7 @@ describe("DocumentList", () => {
     renderDocs(grantsOf("inventory.documents.create"), "/kho/phieu", ui);
     expect(await screen.findByText("Chưa có phiếu kho nào")).toBeTruthy();
     expect(screen.getAllByRole("link", { name: /\+ Nhập hàng/ }).length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByRole("combobox", { name: "Loại phiếu" }), { target: { value: "adjust" } });
+    changeValue(screen.getByRole("combobox", { name: "Loại phiếu" }), "adjust");
     expect(await screen.findByText("Không có kết quả nào khớp")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Bỏ mọi bộ lọc" }));
     expect(await screen.findByText("Chưa có phiếu kho nào")).toBeTruthy();
@@ -142,7 +143,7 @@ describe("DocumentList", () => {
     await screen.findByRole("link", { name: "PN-000123" });
     expect(screen.queryByRole("group", { name: "Tạo phiếu" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: /Nháp/ }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Loại phiếu" }), { target: { value: "import" } });
+    changeValue(screen.getByRole("combobox", { name: "Loại phiếu" }), "import");
     await waitFor(() => {
       const last = fake.listCalls.filter((q) => q.get("limit") !== "200").at(-1);
       expect(last?.get("status")).toBe("draft");
@@ -160,7 +161,7 @@ describe("DocumentList", () => {
     fake.warehouses = [...kit.WAREHOUSES, { id: kit.W2, code: "SUB", name: "Kho phụ", status: "closed" }];
     renderDocs([...grantsOf(), kit.grantAt("inventory.documents.create", kit.W2)], "/kho/phieu", ui);
     await screen.findByRole("link", { name: "PN-000123" });
-    await screen.findByRole("option", { name: "Kho · Kho phụ" });
+    await findOption(document.body, "Kho · Kho phụ");
     expect(screen.queryByRole("group", { name: "Tạo phiếu" })).toBeNull();
   });
 });

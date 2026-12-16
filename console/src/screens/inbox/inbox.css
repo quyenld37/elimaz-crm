@@ -256,9 +256,6 @@
   border-bottom: 1px solid var(--rule);
   flex: none;
 }
-.f-row {
-  gap: var(--space-sm);
-}
 .pagesel-w {
   position: relative;
   min-width: 0;

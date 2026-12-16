@@ -4,6 +4,7 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkActions, WorkPanel, WorkSplit, usePickQueue, useWorkQueue, type WorkQueue } from "./WorkPanel";
+import { isChecked } from "./selectTestkit";
 
 afterEach(cleanup);
 
@@ -249,10 +250,10 @@ describe("WorkPanel", () => {
   it("ca 7: ô 'Xong thì mở đơn kế tiếp' mặc định tích, bỏ tích được", () => {
     render(<Panel />);
     fireEvent.click(screen.getByRole("button", { name: "Mở b" }));
-    const box = screen.getByRole<HTMLInputElement>("checkbox", { name: "Xong thì mở đơn kế tiếp" });
-    expect(box.checked).toBe(true);
+    const box = screen.getByRole("checkbox", { name: "Xong thì mở đơn kế tiếp" });
+    expect(isChecked(box)).toBe(true);
     fireEvent.click(box);
-    expect(box.checked).toBe(false);
+    expect(isChecked(box)).toBe(false);
   });
 
   it("ca 8, 17: hàng nút chính khóa tới khi mục mới tải xong; hàng nút dính đáy khung (lớp ui-work-acts)", () => {

@@ -113,7 +113,7 @@ function AskDialog({ pending }: { pending: Pending }) {
         </Button>
       ))}
     >
-      <div id={hintId} className="ui-dlg-text">
+      <div id={hintId} className="ui-dlg-text wrap-anywhere">
         {spec.body}
       </div>
       {mustType !== undefined && (

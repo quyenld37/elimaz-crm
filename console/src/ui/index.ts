@@ -1,6 +1,5 @@
 // Bộ component nền của CRM (Task 562, rà UI 29/11 bản 2, mockup docs/mockups/ux-2911/bo-component.html). Màn mới chỉ lắp
 // từ đây; lint chặn <dialog>, <table>, lớp `btn` viết tay ngoài src/ui.
-import "./ui.css";
 
 export { Button, IconButton } from "./Button";
 export type { ButtonProps, ButtonVariant } from "./Button";
@@ -113,3 +112,6 @@ export {
 export { useIsPhone } from "./useIsPhone";
 export { GuideButton, GuidePanel } from "./Guide";
 export type { GuideContent, GuideTask } from "./Guide";
+export { Spinner, classesOf as buttonClass } from "./Button";
+export { AFF, CTL, ERR, FLD, HINT, LBL, PRE, inpBox } from "./fieldStyles";
+export { cn } from "./cn";

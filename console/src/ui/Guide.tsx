@@ -42,7 +42,7 @@ export function GuidePanel({ guide, onClose }: { guide: GuideContent; onClose: (
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
-    // Laptop: nội dung trang lùi sang trái nhường chỗ cho khung (ui.css `.ui-guide-open .main`), không nút nào bị che.
+    // Laptop: nội dung trang lùi sang trái nhường chỗ cho khung (shell/Layout: lớp `.ui-guide-open` trên <html> làm `.main` chừa lề phải), không nút nào bị che.
     document.documentElement.classList.add("ui-guide-open");
     return () => {
       document.removeEventListener("keydown", onKey);
@@ -51,9 +51,12 @@ export function GuidePanel({ guide, onClose }: { guide: GuideContent; onClose: (
   }, [onClose]);
   const current = guide.tasks.find((t) => t.label === task) ?? guide.tasks[0];
   return (
-    <aside className="ui-guide" aria-labelledby={titleId}>
-      <div className="ui-guide-h">
-        <h2 id={titleId}>{`Hướng dẫn · ${guide.screen}`}</h2>
+    <aside
+      className="ui-guide fixed inset-x-0 top-14 bottom-14 z-40 grid content-start gap-3 overflow-y-auto border-t border-rule bg-paper px-5 py-4 shadow-pop md:top-16 md:right-4 md:bottom-4 md:left-auto md:w-90 md:rounded-box md:border [&_.ui-seg]:overflow-x-auto"
+      aria-labelledby={titleId}
+    >
+      <div className="ui-guide-h flex items-center justify-between gap-2">
+        <h2 id={titleId} className="m-0 font-display text-md font-bold text-title">{`Hướng dẫn · ${guide.screen}`}</h2>
         <IconButton label="Đóng hướng dẫn" icon={<span aria-hidden="true">✕</span>} size="sm" onClick={onClose} />
       </div>
       {guide.tasks.length > 1 && (
@@ -66,7 +69,7 @@ export function GuidePanel({ guide, onClose }: { guide: GuideContent; onClose: (
       )}
       {current !== undefined && (
         <>
-          <ol className="ui-guide-steps">
+          <ol className="ui-guide-steps m-0 grid gap-2 pl-5 text-base">
             {current.steps.map((s) => (
               <li key={s}>
                 <Rich text={s} />
@@ -74,14 +77,14 @@ export function GuidePanel({ guide, onClose }: { guide: GuideContent; onClose: (
             ))}
           </ol>
           {current.tip !== undefined && (
-            <p className="ui-guide-tip">
+            <p className="ui-guide-tip m-0 rounded-r bg-warn-soft px-3 py-2.5 text-small text-warn-text">
               <Rich text={current.tip} />
             </p>
           )}
         </>
       )}
       {guide.note !== undefined && (
-        <p className="small muted">
+        <p className="text-small text-muted-foreground">
           <Rich text={guide.note} />
         </p>
       )}

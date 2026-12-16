@@ -2,6 +2,15 @@
 // năm + ‹ ›, hàng T2–CN, hôm nay có viền, ngày chọn nền Chàm, ngày ngoài min/max mờ không bấm được, nút Hôm nay / Xóa.
 // Phím: mũi tên đổi ngày (sang tháng khi cần), PageUp/PageDown đổi tháng, Enter chọn, Esc đóng. Giá trị "YYYY-MM-DD".
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { cn } from "./cn";
+
+const PLAIN =
+  "cursor-pointer border-0 bg-transparent [font:inherit] text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary";
+const NAV = cn("ui-cal-nav size-8 rounded-r text-lg hover:bg-surface-strong", PLAIN);
+const LINK = cn(
+  "ui-cal-link rounded-r px-1.5 py-1 text-small font-medium text-primary-deep disabled:cursor-default disabled:text-muted-foreground",
+  PLAIN,
+);
 
 const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
@@ -70,11 +79,17 @@ export function Calendar({ value, min, max, onPick, onClose }: CalendarProps) {
     }
   };
   return (
-    <div ref={root} className="ui-cal" role="dialog" aria-label="Chọn ngày" onKeyDown={onKey}>
-      <div className="ui-cal-h">
+    <div
+      ref={root}
+      className="ui-cal grid w-72 max-w-[calc(100vw-16px)] gap-2 rounded-box border border-rule bg-paper p-3 font-body text-base text-ink shadow-pop"
+      role="dialog"
+      aria-label="Chọn ngày"
+      onKeyDown={onKey}
+    >
+      <div className="ui-cal-h flex items-center justify-between">
         <button
           type="button"
-          className="ui-cal-nav"
+          className={NAV}
           aria-label="Tháng trước"
           onClick={() => {
             shiftMonth(-1);
@@ -82,10 +97,10 @@ export function Calendar({ value, min, max, onPick, onClose }: CalendarProps) {
         >
           ‹
         </button>
-        <b aria-live="polite">{`Tháng ${String(m)}, ${String(y)}`}</b>
+        <b className="font-semibold text-title" aria-live="polite">{`Tháng ${String(m)}, ${String(y)}`}</b>
         <button
           type="button"
-          className="ui-cal-nav"
+          className={NAV}
           aria-label="Tháng sau"
           onClick={() => {
             shiftMonth(1);
@@ -94,21 +109,25 @@ export function Calendar({ value, min, max, onPick, onClose }: CalendarProps) {
           ›
         </button>
       </div>
-      <div className="ui-cal-g" role="grid">
+      <div className="ui-cal-g grid grid-cols-7 gap-0.5" role="grid">
         {WEEKDAYS.map((w) => (
-          <span key={w} className="ui-cal-wd" role="columnheader">
+          <span
+            key={w}
+            className="ui-cal-wd py-1 text-center text-xs font-semibold text-muted-foreground"
+            role="columnheader"
+          >
             {w}
           </span>
         ))}
         {grid.map((d) => {
-          const cls = [
-            "ui-cal-d",
-            d.slice(5, 7) !== String(m).padStart(2, "0") ? "is-other" : "",
-            d === today ? "is-today" : "",
-            d === value ? "is-on" : "",
-          ]
-            .filter((x) => x !== "")
-            .join(" ");
+          const other = d.slice(5, 7) !== String(m).padStart(2, "0");
+          const cls = cn(
+            "ui-cal-d h-8.5 rounded-r text-small tabular-nums max-md:h-11 enabled:hover:bg-primary-soft disabled:cursor-not-allowed disabled:text-rule",
+            PLAIN,
+            other && "is-other text-muted-foreground",
+            d === today && "is-today ring-1 ring-primary ring-inset",
+            d === value && "is-on bg-primary font-semibold text-paper enabled:hover:bg-primary",
+          );
           return (
             <button
               key={d}
@@ -128,10 +147,10 @@ export function Calendar({ value, min, max, onPick, onClose }: CalendarProps) {
           );
         })}
       </div>
-      <div className="ui-cal-f">
+      <div className="ui-cal-f flex justify-between border-t border-rule pt-2">
         <button
           type="button"
-          className="ui-cal-link"
+          className={LINK}
           onClick={() => {
             onPick("");
           }}
@@ -140,7 +159,7 @@ export function Calendar({ value, min, max, onPick, onClose }: CalendarProps) {
         </button>
         <button
           type="button"
-          className="ui-cal-link"
+          className={LINK}
           disabled={outOfRange(today)}
           onClick={() => {
             onPick(today);

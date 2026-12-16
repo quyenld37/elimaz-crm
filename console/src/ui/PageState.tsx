@@ -1,6 +1,10 @@
 // Trạng thái của cả trang (Task 562, mockup bộ component mục 7; gộp khuôn U4): đang tải (khung xương, chỉ hiện sau
 // 0,3 giây), trống lần đầu, lỗi tải (có Thử lại và mã lỗi), không có quyền, không tìm thấy, mất mạng. `PageState` nối
 // thẳng một truy vấn TanStack: màn chỉ khai nhãn, cách đếm trống và nội dung khi có dữ liệu.
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { classesOf } from "./Button";
+import { cn } from "./cn";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ApiError, NetworkError, errorMessage } from "../app/errors";
@@ -8,6 +12,13 @@ import { Button } from "./Button";
 import { Banner, Notice } from "./Notice";
 
 /** Dưới ngưỡng này khung xương không hiện, để màn tải nhanh không nháy. */
+// Khung xương đang tải và các trạng thái cả trang (Task 704: kiểu bằng lớp Tailwind theo src/theme.css).
+const SK = "ui-sk h-2.5 rounded-r bg-surface-strong motion-reduce:animate-none";
+const STATE =
+  "ui-state grid justify-items-center gap-2 rounded-box border border-dashed border-edge px-6 py-10 text-center [&_h2]:text-md [&_p]:max-w-[48ch]";
+const STATE_ERR = "ui-state-err border-buy bg-soft-sale";
+const ACTS = "ui-state-acts flex flex-wrap justify-center gap-2";
+
 export const SKELETON_DELAY_MS = 300;
 
 /** true khi `active` đã liên tục đủ `delayMs`; `active` tắt là về false ngay. */
@@ -54,34 +65,34 @@ export function LoadingState({
     <div role="status" aria-busy="true">
       <span className="sr-only">{label}</span>
       {kind === "table" && (
-        <div className="ui-sk-table" aria-hidden="true">
+        <div className="ui-sk-table grid gap-2" aria-hidden="true">
           {Array.from({ length: rows }, (_, r) => (
             <div
-              className="ui-sk-row"
+              className="ui-sk-row grid gap-4 border-b border-rule py-2"
               key={r}
               style={{ gridTemplateColumns: `repeat(${String(cols)}, minmax(0, 1fr))` }}
             >
               {Array.from({ length: cols }, (_, c) => (
-                <span className="ui-sk" key={c} style={{ width: WIDTHS[(r + c) % WIDTHS.length] }} />
+                <Skeleton className={SK} key={c} style={{ width: WIDTHS[(r + c) % WIDTHS.length] }} />
               ))}
             </div>
           ))}
         </div>
       )}
       {kind === "cards" && (
-        <div className="ui-sk-cards" aria-hidden="true">
+        <div className="ui-sk-cards grid gap-2" aria-hidden="true">
           {Array.from({ length: rows }, (_, r) => (
-            <div className="ui-sk-card" key={r}>
-              <span className="ui-sk" style={{ width: WIDTHS[r % WIDTHS.length] }} />
-              <span className="ui-sk" style={{ width: "30%" }} />
+            <div className="ui-sk-card grid gap-2 rounded-box border border-rule p-4" key={r}>
+              <Skeleton className={SK} style={{ width: WIDTHS[r % WIDTHS.length] }} />
+              <Skeleton className={SK} style={{ width: "30%" }} />
             </div>
           ))}
         </div>
       )}
       {kind === "lines" && (
-        <div className="ui-sk-lines" aria-hidden="true">
+        <div className="ui-sk-lines grid gap-2" aria-hidden="true">
           {Array.from({ length: rows }, (_, r) => (
-            <span className="ui-sk" key={r} style={{ width: WIDTHS[(r + 1) % WIDTHS.length] }} />
+            <Skeleton className={SK} key={r} style={{ width: WIDTHS[(r + 1) % WIDTHS.length] }} />
           ))}
         </div>
       )}
@@ -108,11 +119,16 @@ function StateShell({
   tone?: "err";
 }) {
   return (
-    <div className={tone === "err" ? "ui-state ui-state-err" : "ui-state"}>
-      <h2>{title}</h2>
-      {text !== undefined && <p className="small muted">{text}</p>}
-      {children !== undefined && <div className="ui-state-acts">{children}</div>}
-    </div>
+    // Empty của shadcn/ui (Task 704): trạng thái trống, không quyền, không tìm thấy.
+    <Empty className={cn(STATE, tone === "err" && STATE_ERR)}>
+      <EmptyHeader>
+        <EmptyTitle>
+          <h2 className="m-0 font-heading text-md font-bold text-title">{title}</h2>
+        </EmptyTitle>
+        {text !== undefined && <EmptyDescription className="text-small text-muted-foreground">{text}</EmptyDescription>}
+      </EmptyHeader>
+      {children !== undefined && <EmptyContent className={ACTS}>{children}</EmptyContent>}
+    </Empty>
   );
 }
 
@@ -174,18 +190,26 @@ export function ErrorState({
 }: ErrorStateProps) {
   const requestId = error instanceof ApiError ? error.requestId : undefined;
   return (
-    <div className="ui-state ui-state-err" role="alert">
-      <h2>{title}</h2>
-      <p className="small muted">{message ?? errorMessage(error)}</p>
+    <Empty className={cn(STATE, STATE_ERR)} role="alert">
+      <EmptyHeader>
+        <EmptyTitle>
+          <h2 className="m-0 font-heading text-md font-bold text-title">{title}</h2>
+        </EmptyTitle>
+        <EmptyDescription className="text-small text-muted-foreground">
+          {message ?? errorMessage(error)}
+        </EmptyDescription>
+      </EmptyHeader>
       {onRetry !== undefined && (
-        <div className="ui-state-acts">
+        <div className={ACTS}>
           <Button variant="secondary" loading={retrying} loadingLabel="Đang thử lại" onClick={onRetry}>
             Thử lại
           </Button>
         </div>
       )}
-      {requestId !== undefined && <p className="xs muted">Mã lỗi: {requestId} (gửi kỹ thuật nếu lặp lại)</p>}
-    </div>
+      {requestId !== undefined && (
+        <p className="text-xs text-muted-foreground">Mã lỗi: {requestId} (gửi kỹ thuật nếu lặp lại)</p>
+      )}
+    </Empty>
   );
 }
 
@@ -216,7 +240,7 @@ export function NotFoundState({
   return (
     <StateShell title={title} text={text}>
       {back !== undefined && (
-        <Link className="ui-btn ui-btn-secondary" to={back.to}>
+        <Link className={classesOf("secondary")} to={back.to}>
           {back.label}
         </Link>
       )}

@@ -24,6 +24,7 @@ import {
   Button,
   DataTable,
   Dialog,
+  HINT,
   MoneyField,
   Notice,
   RadioGroup,
@@ -161,7 +162,7 @@ function Step2({ p, fresh }: { p: CodAdjustmentPreview; fresh: boolean }) {
           {`${w}. Kiểm lại số tiền; vẫn xác nhận được nếu đúng.`}
         </Notice>
       ))}
-      <p className="ui-hint">Ghi một bút toán điều chỉnh hai vế, kèm lý do và người làm. Không xóa bút toán cũ.</p>
+      <p className={HINT}>Ghi một bút toán điều chỉnh hai vế, kèm lý do và người làm. Không xóa bút toán cũ.</p>
     </>
   );
 }
@@ -252,7 +253,7 @@ export function CodAdjustmentDialog({ s, orderCode, onClose }: CodAdjustmentDial
     >
       {preview === null ? (
         <>
-          <p className="ui-hint">{`Bước 1/2 · ${where}`}</p>
+          <p className={HINT}>{`Bước 1/2 · ${where}`}</p>
           {cod.isError ? (
             <Notice tone="err">{errorMessage(cod.error)}</Notice>
           ) : (
@@ -264,12 +265,12 @@ export function CodAdjustmentDialog({ s, orderCode, onClose }: CodAdjustmentDial
               transfers={cod.data?.transfers ?? []}
             />
           )}
-          {why !== null && <p className="ui-hint">{why}</p>}
+          {why !== null && <p className={HINT}>{why}</p>}
           {look.message !== null && <Notice tone="err">{look.message}</Notice>}
         </>
       ) : (
         <>
-          <p className="ui-hint">{`Bước 2/2 · chưa ghi gì · ${where}`}</p>
+          <p className={HINT}>{`Bước 2/2 · chưa ghi gì · ${where}`}</p>
           <Step2 p={preview.p} fresh={fresh} />
           {(save.message ?? look.message) !== null && <Notice tone="err">{save.message ?? look.message}</Notice>}
         </>

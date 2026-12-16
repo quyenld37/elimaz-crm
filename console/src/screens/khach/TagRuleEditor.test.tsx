@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { T1, T2, grantsOf, installFake, listItem, renderAt, stubDialog, type Fake } from "./khachTestkit";
+import { changeValue } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -64,11 +65,11 @@ describe("Nhãn khách", () => {
     fireEvent.click(within(item(dlg, "Hay hoàn")).getByRole("button", { name: "Quy tắc" }));
     const v1 = within(dlg).getByRole("textbox", { name: "Giá trị 1" });
     expect((v1 as HTMLInputElement).value).toBe("30");
-    fireEvent.change(v1, { target: { value: "25" } });
+    changeValue(v1, "25");
     fireEvent.click(within(dlg).getByRole("button", { name: "Bỏ điều kiện 2" }));
     fireEvent.click(within(dlg).getByRole("button", { name: "+ Thêm điều kiện (VÀ)" }));
-    fireEvent.change(within(dlg).getByRole("combobox", { name: "Chỉ số 2" }), { target: { value: "total_spent" } });
-    fireEvent.change(within(dlg).getByRole("combobox", { name: "Phép so 2" }), { target: { value: "lte" } });
+    changeValue(within(dlg).getByRole("combobox", { name: "Chỉ số 2" }), "total_spent");
+    changeValue(within(dlg).getByRole("combobox", { name: "Phép so 2" }), "lte");
     type(dlg, 2, "5.000.000");
     fireEvent.click(within(dlg).getByRole("checkbox", { name: "Đang bật" }));
     saveRule(dlg);
@@ -111,8 +112,8 @@ describe("Nhãn khách", () => {
     const dlg = await openTags();
     await within(dlg).findByText("theo quy tắc");
     fireEvent.click(within(dlg).getByRole("button", { name: "+ Tạo nhãn" }));
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Tên nhãn" }), { target: { value: "VIP" } });
-    fireEvent.change(within(dlg).getByRole("combobox", { name: "Màu" }), { target: { value: "tim" } });
+    changeValue(within(dlg).getByRole("textbox", { name: "Tên nhãn" }), "VIP");
+    changeValue(within(dlg).getByRole("combobox", { name: "Màu" }), "tim");
     fireEvent.mouseDown(await screen.findByRole("option", { name: "Tím" }));
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu nhãn" }));
     await waitFor(() => {
@@ -123,7 +124,7 @@ describe("Nhãn khách", () => {
       });
     });
     fireEvent.click(within(item(dlg, "Khách quen")).getByRole("button", { name: "Đổi tên" }));
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Tên nhãn" }), { target: { value: "Khách thân" } });
+    changeValue(within(dlg).getByRole("textbox", { name: "Tên nhãn" }), "Khách thân");
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu nhãn" }));
     await waitFor(() => {
       expect(fake.writes.at(-1)).toMatchObject({

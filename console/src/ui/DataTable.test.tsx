@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataTable, type DataColumn, type DataTableProps } from "./DataTable";
+import { changeValue, isChecked, isMixed } from "./selectTestkit";
 
 afterEach(() => {
   cleanup();
@@ -159,21 +160,21 @@ describe("DataTable: dữ liệu", () => {
 describe("DataTable: chọn nhiều", () => {
   it("chọn từng dòng; ô đầu bảng ở trạng thái 'một phần' rồi 'tất cả'; bỏ chọn tất cả", () => {
     render(<Harness />);
-    const all = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "Chọn tất cả" });
+    const all = () => screen.getByRole("checkbox", { name: "Chọn tất cả" });
     fireEvent.click(screen.getByRole("checkbox", { name: "Chọn Áo sơ mi lụa" }));
-    expect(all().indeterminate).toBe(true);
-    expect(all().checked).toBe(false);
+    expect(isMixed(all())).toBe(true);
+    expect(isChecked(all())).toBe(false);
     fireEvent.click(all());
-    expect(screen.getAllByRole<HTMLInputElement>("checkbox").every((c) => c.checked)).toBe(true);
-    expect(all().indeterminate).toBe(false);
+    expect(screen.getAllByRole<HTMLInputElement>("checkbox").every((c) => isChecked(c))).toBe(true);
+    expect(isMixed(all())).toBe(false);
     fireEvent.click(all());
-    expect(screen.getAllByRole<HTMLInputElement>("checkbox").every((c) => !c.checked)).toBe(true);
+    expect(screen.getAllByRole<HTMLInputElement>("checkbox").every((c) => !isChecked(c))).toBe(true);
   });
 
   it("dòng đã chọn tô nền; mục đã chọn không còn trong trang không làm ô đầu bảng sai", () => {
     render(<Harness initial={["a", "zz"]} />);
     expect(screen.getByRole("checkbox", { name: /Chọn Đầm suông/u }).closest("tr")?.className).toContain("ui-dt-sel");
-    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Chọn tất cả" }).indeterminate).toBe(true);
+    expect(isMixed(screen.getByRole("checkbox", { name: "Chọn tất cả" }))).toBe(true);
   });
 
   it("chọn tất cả giữ nguyên các mục đã chọn ở trang khác (chỉ thêm/bỏ các dòng đang hiện)", () => {
@@ -278,7 +279,7 @@ describe("DataTable: phân trang", () => {
     fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
     expect(screen.getByText("51–100 / 120 mẫu")).toBeTruthy();
     expect(screen.getByText("Mẫu 51")).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), { target: { value: "20" } });
+    changeValue(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), "20");
     expect(screen.getByText("1–20 / 120 mẫu")).toBeTruthy();
     expect(screen.getAllByRole("row").length - 2).toBe(20);
   });
@@ -475,7 +476,7 @@ describe("DataTable: nhấn lâu để chọn nhiều trên điện thoại (D5,
     fireEvent.pointerUp(row, { pointerType: "touch" });
     fireEvent.click(row);
     expect(open).not.toHaveBeenCalled();
-    expect(within(row).getByRole<HTMLInputElement>("checkbox").checked).toBe(true);
+    expect(isChecked(within(row).getByRole("checkbox"))).toBe(true);
   });
 
   it("đang có dòng chọn: chạm một dòng là bật/tắt chọn, không mở chi tiết; chuột vẫn mở", () => {
@@ -486,12 +487,12 @@ describe("DataTable: nhấn lâu để chọn nhiều trên điện thoại (D5,
     press(row);
     fireEvent.pointerUp(row, { pointerType: "touch" });
     fireEvent.click(row);
-    expect(within(row).getByRole<HTMLInputElement>("checkbox").checked).toBe(true);
+    expect(isChecked(within(row).getByRole("checkbox"))).toBe(true);
     expect(open).not.toHaveBeenCalled();
     press(row);
     fireEvent.pointerUp(row, { pointerType: "touch" });
     fireEvent.click(row);
-    expect(within(row).getByRole<HTMLInputElement>("checkbox").checked).toBe(false);
+    expect(isChecked(within(row).getByRole("checkbox"))).toBe(false);
     press(row, "mouse");
     fireEvent.pointerUp(row, { pointerType: "mouse" });
     fireEvent.click(row);
@@ -506,7 +507,7 @@ describe("DataTable: nhấn lâu để chọn nhiều trên điện thoại (D5,
       if (r === undefined) throw new Error("thiếu dòng");
       return r;
     };
-    const checked = () => within(row()).getByRole<HTMLInputElement>("checkbox").checked;
+    const checked = () => isChecked(within(row()).getByRole("checkbox"));
     press(row(), "mouse");
     act(() => {
       vi.advanceTimersByTime(800);

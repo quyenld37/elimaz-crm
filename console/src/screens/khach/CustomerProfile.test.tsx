@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastHost, DialogHost, clearDialogs, clearToasts } from "../../ui";
 import { C1, C2, C3, T1, T3, customer, grantsOf, installFake, renderAt, stubDialog, type Fake } from "./khachTestkit";
+import { changeValue, findOption } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -102,9 +103,9 @@ describe("Hồ sơ khách", () => {
     renderAt(`/khach/${C1}`);
     await screen.findByRole("heading", { name: "Trần Thị Thu Hà", level: 1 });
     const sel = await within(card("Nhãn")).findByRole("combobox", { name: "Thêm nhãn" });
-    await within(sel).findByRole("option", { name: "Khách sỉ" });
+    await findOption(sel, "Khách sỉ");
     expect(within(sel).queryByRole("option", { name: "Khách quen" })).toBeNull();
-    fireEvent.change(sel, { target: { value: T3 } });
+    changeValue(sel, T3);
     await waitFor(() => {
       expect(fake.writes.at(-1)).toMatchObject({ method: "PUT", path: `/api/v1/customers/${C1}/tags/${T3}` });
     });
@@ -126,7 +127,7 @@ describe("Hồ sơ khách", () => {
     renderAt(`/khach/${C1}`);
     await screen.findByRole("heading", { name: "Trần Thị Thu Hà", level: 1 });
     const box = screen.getByRole("textbox", { name: "Ghi chú" });
-    fireEvent.change(box, { target: { value: "Khách muốn giao giờ hành chính" } });
+    changeValue(box, "Khách muốn giao giờ hành chính");
     fireEvent.click(screen.getByRole("button", { name: "Lưu ghi chú" }));
     await waitFor(() => {
       expect(fake.writes.at(-1)).toMatchObject({
@@ -226,7 +227,7 @@ describe("Hồ sơ khách", () => {
     await screen.findByRole("heading", { name: "Trần Thị Thu Hà", level: 1 });
     fireEvent.click(screen.getByRole("button", { name: "Sửa" }));
     const dlg = screen.getByRole("dialog", { name: "Sửa hồ sơ khách" });
-    fireEvent.change(within(dlg).getByLabelText("Họ tên"), { target: { value: "Trần Thu Hà" } });
+    changeValue(within(dlg).getByLabelText("Họ tên"), "Trần Thu Hà");
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu" }));
     expect(await within(dlg).findByText("Hồ sơ đã thay đổi, tải lại.")).toBeTruthy();
     expect(fake.writes.at(-1)).toMatchObject({

@@ -2,8 +2,9 @@
 // Anh). Ô chữ gõ được (bàn phím số, tự chèn dấu /), nút lịch mở lịch riêng (ui/Calendar, chủ shop 12/12). Giá trị ra/vào vẫn là
 // "YYYY-MM-DD" như ô ngày gốc ("" là trống; chưa gõ đủ hoặc ngày không có thật cũng ra "").
 import { useRef, useState } from "react";
+import { Popover } from "radix-ui";
 import { Calendar } from "./Calendar";
-import { useCloseOnOutside } from "./useCloseOnOutside";
+import { cn } from "./cn";
 
 /** "2026-11-29" → "29/11/2026"; trống hoặc sai dạng → "". */
 export function isoToDmy(iso: string): string {
@@ -81,11 +82,7 @@ export function DateInput({
     onChange(iso ?? "");
   };
   const [open, setOpen] = useState(false);
-  const box = useRef<HTMLSpanElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
-  useCloseOnOutside(open, box, () => {
-    setOpen(false);
-  });
   const pick = (day: string) => {
     setDraft(isoToDmy(day));
     onInvalidChange?.(false);
@@ -94,49 +91,63 @@ export function DateInput({
     btn.current?.focus();
   };
   return (
-    <span className="ui-date" ref={box}>
-      <input
-        {...rest}
-        id={rest.id ?? undefined}
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        placeholder="dd/mm/yyyy"
-        maxLength={10}
-        className={className}
-        value={text}
-        disabled={disabled}
-        aria-invalid={invalid ? true : rest["aria-invalid"]}
-        onBlur={onBlur}
-        onChange={(e) => {
-          edit(maskDmy(e.target.value));
-        }}
-      />
-      <button
-        type="button"
-        className="ui-date-btn"
-        ref={btn}
-        aria-label="Mở lịch chọn ngày"
-        aria-expanded={open}
-        disabled={disabled}
-        onClick={() => {
-          setOpen((v) => !v);
+    // Lịch nổi bằng Radix Popover (ca 3 Task 704): nằm ở lớp trên cùng, không bị thân hộp thoại đang cuộn cắt mất,
+    // không làm hộp thoại cuộn theo; hết chỗ phía dưới thì lật lên.
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Anchor asChild>
+        <span className="ui-date relative flex min-w-0 flex-1 items-center">
+          <input
+            {...rest}
+            id={rest.id ?? undefined}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="dd/mm/yyyy"
+            maxLength={10}
+            className={cn(className, "min-w-0 flex-1 pr-8")}
+            value={text}
+            disabled={disabled}
+            aria-invalid={invalid ? true : rest["aria-invalid"]}
+            onBlur={onBlur}
+            onChange={(e) => {
+              edit(maskDmy(e.target.value));
+            }}
+          />
+          <Popover.Trigger asChild>
+            <button
+              type="button"
+              className="ui-date-btn absolute top-1/2 right-0 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center border-0 bg-transparent text-muted-foreground enabled:hover:text-ink"
+              ref={btn}
+              aria-label="Mở lịch chọn ngày"
+              aria-expanded={open}
+              disabled={disabled}
+            >
+              <svg
+                viewBox="0 0 16 16"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                aria-hidden="true"
+              >
+                <rect x="2" y="3" width="12" height="11" rx="2" />
+                <path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" />
+              </svg>
+            </button>
+          </Popover.Trigger>
+        </span>
+      </Popover.Anchor>{" "}
+      <Popover.Content
+        side="bottom"
+        align="start"
+        sideOffset={4}
+        collisionPadding={8}
+        className="z-70"
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
         }}
       >
-        <svg
-          viewBox="0 0 16 16"
-          width="16"
-          height="16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.4"
-          aria-hidden="true"
-        >
-          <rect x="2" y="3" width="12" height="11" rx="2" />
-          <path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" />
-        </svg>
-      </button>
-      {open && (
         <Calendar
           value={value}
           min={min}
@@ -147,8 +158,8 @@ export function DateInput({
             btn.current?.focus();
           }}
         />
-      )}
-    </span>
+      </Popover.Content>
+    </Popover.Root>
   );
 }
 
@@ -189,7 +200,7 @@ export function DateTimeInput({ value, onChange, onInvalidChange, min, max, clas
   };
   const label = rest["aria-label"];
   return (
-    <span className="ui-datetime">
+    <span className="ui-datetime flex min-w-0 flex-1 items-center gap-2 [&>.ui-date]:flex-[1_1_130px]">
       <DateInput
         {...rest}
         value={cur.d}
@@ -209,7 +220,7 @@ export function DateTimeInput({ value, onChange, onInvalidChange, min, max, clas
         autoComplete="off"
         placeholder="HH:mm"
         maxLength={5}
-        className={`${className ?? ""} ui-time`.trim()}
+        className={cn(className, "ui-time w-14 min-w-0 flex-[0_0_56px] text-center")}
         value={cur.t}
         disabled={rest.disabled}
         aria-label={label === undefined ? "Giờ HH:mm" : `HH:mm của ${label}`}

@@ -5,6 +5,7 @@
 // thoại: ☰, "‹ mục cha" khi màn có đường dẫn, tìm. Menu trượt từ trái, và thanh 4 mục hay dùng dưới đáy (Tổng quan,
 // Chat, Đơn, Giao) cùng "Thêm" mở menu đầy đủ.
 // Menu mở: phần nội dung bị inert, Escape hay bấm nền mờ thì đóng và trả focus về ☰; bấm một mục thì đi và đóng.
+import { cn } from "../ui/cn";
 import {
   useCallback,
   useEffect,
@@ -156,7 +157,9 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
   const tabs = TABS.flatMap((k) => items.filter((i) => i.key === k));
 
   return (
-    <div className={open ? "app nav-open" : "app"}>
+    <div
+      className={cn("app lg:has-[.ui-work-split.is-open]:grid-cols-[240px_minmax(0,1fr)_520px]", open && "nav-open")}
+    >
       <aside className="side" id="side-nav">
         <div className="brand">
           <span className="wordmark">ELIMAZ</span>
@@ -317,7 +320,10 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
             </button>
           )}
         </header>
-        <main className="main" inert={open}>
+        <main
+          className="main max-md:has-[.ui-bulk]:pb-[calc(var(--space-xl)+176px)] md:[.ui-guide-open_&]:pr-[calc(360px+var(--space-md)+var(--space-lg))]"
+          inert={open}
+        >
           {banner}
           <OfflineBanner />
           {frame ? (

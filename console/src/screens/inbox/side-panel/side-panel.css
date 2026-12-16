@@ -205,16 +205,6 @@
 }
 
 /* Khung đơn nháp: chữ rồi hàng nút, cách 8px (thay marginTop rải rác). */
-.side .draft-r1 > .ui-btn {
-  flex: none;
-}
-.side .draft-r1 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  min-width: 0;
-}
 .side .draft-box {
   display: grid;
   gap: var(--space-sm);

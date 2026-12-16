@@ -5,6 +5,7 @@
 // ô "Xong thì mở đơn kế tiếp". Hàng nút chính (WorkActions) dính đáy khung, khóa khi `locked` (màn khóa tới khi mục mới
 // tải xong, để bấm đúp không chạy luôn mục kế). Dưới 1000 px: khung phủ toàn màn, "‹ Danh sách" thay ×.
 // Khi nào không dùng: xem nhanh chỉ đọc không cần đi lần lượt (dùng Drawer); việc một bước có hộp hỏi (Dialog).
+import { cn } from "./cn";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActionMenu, type ActionMenuItem } from "./ActionMenu";
 import { Button } from "./Button";
@@ -124,8 +125,8 @@ export function usePickQueue(work: WorkQueue): PickQueue {
 /** Chia hai cột: danh sách bên trái, khung làm việc bên phải khi `open`. */
 export function WorkSplit({ open, panel, children }: { open: boolean; panel: ReactNode; children: ReactNode }) {
   return (
-    <div className={open ? "ui-work-split is-open" : "ui-work-split"}>
-      <div className="ui-work-list">{children}</div>
+    <div className={cn("ui-work-split", open && "is-open")}>
+      <div className="ui-work-list min-w-0">{children}</div>
       {open && panel}
     </div>
   );
@@ -175,15 +176,20 @@ export function WorkPanel({ title, queue: q, where, badge, sub, subText, head, m
     titleRef.current?.focus({ preventScroll: true });
   }, [title]);
   return (
-    <aside className="ui-work" aria-label={title}>
-      <div className="ui-work-nav">
-        <span className="ui-work-back">
+    <aside
+      className="ui-work fixed inset-0 z-30 grid min-w-0 grid-rows-[auto_auto_minmax(0,1fr)_auto] bg-paper lg:inset-auto lg:top-0 lg:right-0 lg:bottom-0 lg:z-3 lg:w-130 lg:border-l lg:border-rule"
+      aria-label={title}
+    >
+      <div className="ui-work-nav flex h-14 items-center gap-2 border-b border-rule px-4">
+        <span className="ui-work-back mr-auto inline-flex lg:hidden">
           <Button size="sm" variant="text" onClick={q.close}>
             ‹ Danh sách
           </Button>
         </span>
-        <span className="ui-work-pos small muted num">{pos}</span>
-        <span className="ui-work-pn">
+        <span className="ui-work-pos num hidden text-small whitespace-nowrap text-muted-foreground lg:inline">
+          {pos}
+        </span>
+        <span className="ui-work-pn ml-auto flex items-center gap-1">
           <Button size="sm" variant="secondary" aria-label="Đơn trước" disabled={!q.hasPrev} onClick={q.prev}>
             ‹
           </Button>
@@ -191,29 +197,38 @@ export function WorkPanel({ title, queue: q, where, badge, sub, subText, head, m
             ›
           </Button>
           {menu !== undefined && menu.length > 0 && <ActionMenu label={`Thao tác khác ${title}`} items={menu} />}
-          <span className="ui-work-x">
+          <span className="ui-work-x hidden lg:inline">
             <Button size="sm" variant="text" aria-label="Đóng khung" onClick={q.close}>
               ×
             </Button>
           </span>
         </span>
       </div>
-      <div className="ui-work-h">
-        <div className="ui-work-tr">
-          <h2 ref={titleRef} tabIndex={-1} className="ui-work-t num">
+      <div className="ui-work-h grid min-w-0 gap-2 border-b border-rule px-4 py-4 lg:px-6 [&>.ui-steps]:mt-1 max-md:[&_.ui-step:not(.ui-step-cur)]:gap-0 max-md:[&_.ui-step:not(.ui-step-cur)>.ui-step-t]:sr-only max-md:[&_.ui-step-ln]:w-4">
+        <div className="ui-work-tr flex min-w-0 items-center justify-between gap-2 [&>.ui-chip]:flex-none">
+          <h2
+            ref={titleRef}
+            tabIndex={-1}
+            className="ui-work-t num m-0 min-w-0 truncate font-display text-xl leading-[1.25] font-extrabold text-title focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
             {title}
           </h2>
           {badge}
         </div>
         {sub !== undefined && (
-          <p className="ui-work-sub small" title={subText}>
+          <p
+            className="ui-work-sub m-0 flex min-w-0 gap-1 text-small whitespace-nowrap [&>*]:flex-none [&>:first-child]:min-w-0 [&>:first-child]:flex-[0_1_auto] [&>:first-child]:truncate"
+            title={subText}
+          >
             {sub}
           </p>
         )}
         {head}
       </div>
-      <div className="ui-work-b">{children}</div>
-      <div className="ui-work-f">
+      <div className="ui-work-b grid min-h-0 content-start gap-6 overflow-y-auto px-4 pt-4 lg:px-6 lg:pt-6 [&_.ui-work-acts]:-mx-4 lg:[&_.ui-work-acts]:-mx-6">
+        {children}
+      </div>
+      <div className="ui-work-f border-t border-rule px-4 py-2 text-small text-label lg:px-6">
         <Checkbox label="Xong thì mở đơn kế tiếp" checked={q.autoNext} onChange={q.setAutoNext} />
       </div>
     </aside>
@@ -234,13 +249,17 @@ export function WorkActions({
   notes?: readonly string[];
 }) {
   return (
-    <div className="ui-work-acts">
+    <div className="ui-work-acts sticky bottom-0 grid gap-1 border-t border-rule bg-paper px-4 py-3 lg:px-6 [&_.ui-btn-primary]:flex-1 max-lg:[&_.ui-btn]:min-h-field">
       {notes.map((n) => (
-        <p key={n} className="small muted">
+        <p key={n} className="text-small text-muted-foreground">
           {n}
         </p>
       ))}
-      <fieldset disabled={locked} aria-busy={locked ? true : undefined}>
+      <fieldset
+        className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0"
+        disabled={locked}
+        aria-busy={locked ? true : undefined}
+      >
         {children}
       </fieldset>
     </div>

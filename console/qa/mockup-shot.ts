@@ -5,12 +5,8 @@
 //   node qa/mockup-shot.ts <thư mục src của mockup> <thư mục ảnh> [tên tệp không đuôi …]
 import { mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium, type Route } from "@playwright/test";
-import { createServer } from "vite";
-import { QA_HOST, loadSpec, routeFakeApi } from "./fakeApi.ts";
+import { openQaPage } from "./qaPage.ts";
 
-const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const [srcDir, outDir, ...only] = process.argv.slice(2);
 if (srcDir === undefined || outDir === undefined) {
   process.stderr.write("node qa/mockup-shot.ts <src> <out> [tên …]\n");
@@ -20,27 +16,9 @@ const css = readFileSync(join(srcDir, "mock.css"), "utf8");
 const files = readdirSync(srcDir)
   .filter((f) => f.endsWith(".html") && (only.length === 0 || only.includes(basename(f, ".html"))))
   .sort();
-const spec = loadSpec(here("../../openapi/openapi.yaml"));
-const port = Number(process.env.CRM_QA_PORT ?? "5151");
-const server = await createServer({
-  configFile: here("../vite.config.ts"),
-  root: here(".."),
-  logLevel: "error",
-  server: { port, strictPort: true, host: "127.0.0.1" },
-});
-await server.listen();
-const base = `http://127.0.0.1:${String(port)}`;
-const browser = await chromium.launch();
+const qa = await openQaPage(Number(process.env.CRM_QA_PORT ?? "5151"), "thuong");
+const { base, page } = qa;
 try {
-  const context = await browser.newContext();
-  await context.route("**/*", async (route: Route) => {
-    const url = new URL(route.request().url());
-    if (url.origin === base) await route.fallback();
-    else if (url.hostname === QA_HOST) await route.fulfill({ status: 404 });
-    else await route.abort("blockedbyclient");
-  });
-  const page = await context.newPage();
-  await routeFakeApi(page, spec, "thuong");
   mkdirSync(outDir, { recursive: true });
   for (const f of files) {
     const html = readFileSync(join(srcDir, f), "utf8");
@@ -77,6 +55,5 @@ try {
     }
   }
 } finally {
-  await browser.close();
-  await server.close();
+  await qa.close();
 }

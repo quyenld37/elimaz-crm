@@ -37,9 +37,6 @@
   flex-wrap: wrap;
   gap: var(--space-sm);
 }
-.m7-lead {
-  max-width: 760px;
-}
 
 /* Nút cộng/bớt lớn của lần quét vừa rồi (đếm bằng điện thoại: ngón cái bấm được) */
 .big-acts {

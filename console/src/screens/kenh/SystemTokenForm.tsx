@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { connectFacebookPage, type ChannelAccount } from "../../api";
 import { unwrap } from "../../app/errors";
-import { FieldShell, FormDialog, TextField } from "../../ui";
+import { CTL, FieldShell, FormDialog, inpBox, TextField } from "../../ui";
 import { CHANNELS_KEY } from "./kenhData";
 import { ConnectError } from "./connectErrors";
 
@@ -69,12 +69,12 @@ export function SystemTokenForm({ onClose, onConnected }: SystemTokenFormProps) 
         required
         {...(fieldErr.token === undefined ? {} : { error: fieldErr.token })}
       >
-        <div className={fieldErr.token === undefined ? "ui-inp" : "ui-inp ui-inp-bad"}>
+        <div className={inpBox({ error: fieldErr.token !== undefined })}>
           <input
             id={tokenId}
             ref={tokenRef}
             data-autofocus
-            className="ui-ctl"
+            className={CTL}
             type="password"
             placeholder="VD: EAAG… (dán mã từ Meta Business)"
             autoComplete="off"

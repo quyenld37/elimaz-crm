@@ -4,12 +4,6 @@
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: var(--space-md);
 }
-.ctv-card {
-  display: grid;
-  gap: var(--space-md);
-  align-content: start;
-  min-width: 0;
-}
 .ctv-split {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

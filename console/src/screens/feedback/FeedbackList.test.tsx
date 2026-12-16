@@ -15,6 +15,7 @@ import {
   renderAt,
   type Fake,
 } from "./feedbackTestkit";
+import { changeValue } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -68,8 +69,10 @@ afterEach(() => {
 });
 
 /** Dòng tóm tắt đầu tiên khớp chữ (dòng mở bên dưới cũng chứa nội dung). */
+// Hộp thoại / khung bên của shadcn (Radix, Task 704) ẩn phần trang phía sau với trình đọc màn hình khi đang mở:
+// test xem phần trang đó thì hỏi kèm `hidden: true`.
 const row = async (text: string) => {
-  const rows = await screen.findAllByRole("row", { name: new RegExp(text) });
+  const rows = await screen.findAllByRole("row", { name: new RegExp(text), hidden: true });
   const first = rows[0];
   if (first === undefined) throw new Error(`không có dòng ${text}`);
   return first;
@@ -143,7 +146,7 @@ describe("Danh sách góp ý", () => {
     });
     expect(await row("Áo sơ mi lụa")).toBeTruthy();
     expect(screen.queryByRole("row", { name: /Shipper/ })).toBeNull();
-    fireEvent.change(screen.getByRole("combobox", { name: "Chủ đề" }), { target: { value: "delivery" } });
+    changeValue(screen.getByRole("combobox", { name: "Chủ đề" }), "delivery");
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("topic")).toBe("delivery");
     });
@@ -228,7 +231,7 @@ describe("Dòng mở", () => {
   it("đổi trạng thái chỉ gửi version và state, có Idempotency-Key; dòng cập nhật", async () => {
     renderAt("/khach/gop-y");
     const d = await openRow("Shipper giao trễ");
-    fireEvent.change(within(d).getByRole("textbox", { name: "Ghi chú nội bộ" }), { target: { value: "đang gõ" } });
+    changeValue(within(d).getByRole("textbox", { name: "Ghi chú nội bộ" }), "đang gõ");
     fireEvent.click(within(d).getByRole("button", { name: "Đã phản hồi khách" }));
     await written(1);
     const w = fake.writes[0];
@@ -249,7 +252,7 @@ describe("Dòng mở", () => {
     const d = await openRow("Shipper giao trễ");
     const note = within(d).getByRole<HTMLTextAreaElement>("textbox", { name: "Ghi chú nội bộ" });
     expect(note.maxLength).toBe(1000);
-    fireEvent.change(note, { target: { value: "Đã gọi lại khách" } });
+    changeValue(note, "Đã gọi lại khách");
     fireEvent.click(within(d).getByRole("button", { name: "Lưu ghi chú" }));
     await written(1);
     expect(fake.writes[0]?.body).toEqual({ version: 1, note: "Đã gọi lại khách" });
@@ -257,7 +260,7 @@ describe("Dòng mở", () => {
     await waitFor(() => {
       expect(within(d).getByRole<HTMLButtonElement>("button", { name: "Lưu ghi chú" }).disabled).toBe(true);
     });
-    fireEvent.change(note, { target: { value: "  " } });
+    changeValue(note, "  ");
     fireEvent.click(within(d).getByRole("button", { name: "Lưu ghi chú" }));
     await written(2);
     expect(fake.writes[1]?.body).toEqual({ version: 2, note: "" });
@@ -296,7 +299,7 @@ describe("Dòng mở", () => {
     });
     fake.replies.push({ status: 409, body: { error: "version_conflict", request_id: "t" } });
     const note = within(d).getByRole<HTMLTextAreaElement>("textbox", { name: "Ghi chú nội bộ" });
-    fireEvent.change(note, { target: { value: "Ghi chú của tôi" } });
+    changeValue(note, "Ghi chú của tôi");
     fireEvent.click(within(d).getByRole("button", { name: "Lưu ghi chú" }));
     const box = await within(d).findByText("Góp ý vừa được người khác đổi.");
     const text = box.parentElement?.textContent ?? "";
@@ -334,7 +337,7 @@ describe("Dòng mở", () => {
     const store = vi.spyOn(Storage.prototype, "setItem");
     renderAt("/khach/gop-y");
     const d = await openRow("Shipper giao trễ");
-    fireEvent.change(within(d).getByRole("textbox", { name: "Ghi chú nội bộ" }), { target: { value: "Gọi 0912" } });
+    changeValue(within(d).getByRole("textbox", { name: "Ghi chú nội bộ" }), "Gọi 0912");
     fireEvent.click(within(d).getByRole("button", { name: "Lưu ghi chú" }));
     await written(1);
     for (const s of spies) expect(s).not.toHaveBeenCalled();
@@ -351,8 +354,8 @@ describe("Số trên thanh nhãn (Task 486)", () => {
     const d = await openRow("Shipper giao trễ");
     fireEvent.click(within(d).getByRole("button", { name: "Đã phản hồi khách" }));
     await written(1);
-    expect(await screen.findByRole("tab", { name: "Đã phản hồi 3" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Mới 1" })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "Đã phản hồi 3", hidden: true })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Mới 1", hidden: true })).toBeTruthy();
     expect(fake.countReads).toBe(2);
   });
 });

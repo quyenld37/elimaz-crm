@@ -1,8 +1,12 @@
 // Ô chữ, tiền, SĐT, tìm, chọn (Task 567, mockup bộ component mục 2). Mỗi ô: nhãn ở trên, gợi ý hoặc lỗi dưới; lỗi
 // tại chỗ hiện khi rời ô (HV26). Ô chỉ giữ giá trị do màn đưa vào (controlled), không tự gọi API.
+import { Select as ShadSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { cn } from "./cn";
 import { Combobox } from "./Combobox";
-import { FieldBox, useField } from "./Field";
+import { FieldBox, FieldShell, useField } from "./Field";
+import { InputGroupInput, InputGroupTextarea } from "@/components/ui/input-group";
+import { AFF, CTL, PRE, inpBox } from "./fieldStyles";
 import { formatPhone, groupDigits, isPasteableMoney, normalizePhone, parseMoneyInput, phoneError } from "./fieldFormat";
 
 interface FieldBase {
@@ -56,31 +60,39 @@ export function TextField(p: TextFieldProps) {
     ...f.aria,
   };
   return (
-    <FieldBox {...f.box} readOnly={p.readOnly} extra={p.multiline === true ? "ui-inp-area" : undefined}>
+    <FieldBox
+      {...f.box}
+      readOnly={p.readOnly}
+      extra={p.multiline === true ? "ui-inp-area items-start px-3 pt-2.5 pb-5.5" : undefined}
+    >
       <>
-        {p.prefix !== undefined && <span className="ui-pre">{p.prefix}</span>}
+        {p.prefix !== undefined && (
+          <span data-slot="input-group-addon" className={PRE}>
+            {p.prefix}
+          </span>
+        )}
         {p.multiline === true ? (
-          <textarea
+          <InputGroupTextarea
             {...common}
-            className="ui-ctl"
+            className={cn(CTL, "min-h-15 resize-y leading-normal whitespace-pre-wrap")}
             rows={p.rows ?? 3}
             onChange={(e) => {
               p.onChange(e.target.value);
             }}
           />
         ) : (
-          <input
+          <InputGroupInput
             {...common}
             type="text"
-            className="ui-ctl"
+            className={CTL}
             onChange={(e) => {
               p.onChange(e.target.value);
             }}
           />
         )}
-        {p.suffix !== undefined && <span className="ui-aff">{p.suffix}</span>}
+        {p.suffix !== undefined && <span className={AFF}>{p.suffix}</span>}
         {p.multiline === true && p.maxLength !== undefined && (
-          <span className="ui-cnt">{`${String(p.value.length)} / ${String(p.maxLength)}`}</span>
+          <span className="ui-cnt absolute right-2.5 bottom-1.5 text-2xs text-muted-foreground">{`${String(p.value.length)} / ${String(p.maxLength)}`}</span>
         )}
       </>
     </FieldBox>
@@ -131,12 +143,12 @@ export function MoneyField(p: MoneyFieldProps) {
   return (
     <FieldBox {...f.box}>
       <>
-        <input
+        <InputGroupInput
           id={f.id}
           name={p.name}
           type="text"
           inputMode="numeric"
-          className="ui-ctl ui-num"
+          className={cn(CTL, "ui-num tabular-nums")}
           value={p.value === null ? "" : groupDigits(p.value)}
           placeholder={p.placeholder ?? "0"}
           disabled={p.disabled}
@@ -157,7 +169,7 @@ export function MoneyField(p: MoneyFieldProps) {
           }}
           {...f.aria}
         />
-        <span className="ui-aff">{unit}</span>
+        <span className={AFF}>{unit}</span>
       </>
     </FieldBox>
   );
@@ -180,14 +192,16 @@ export function PhoneField(p: PhoneFieldProps) {
   return (
     <FieldBox {...f.box}>
       <>
-        <span className="ui-pre">+84</span>
-        <input
+        <span data-slot="input-group-addon" className={PRE}>
+          +84
+        </span>
+        <InputGroupInput
           id={f.id}
           name={p.name}
           type="tel"
           inputMode="tel"
           autoComplete="tel"
-          className="ui-ctl ui-num"
+          className={cn(CTL, "ui-num tabular-nums")}
           value={formatPhone(p.value)}
           placeholder="0912 345 678"
           disabled={p.disabled}
@@ -235,14 +249,14 @@ export function SearchField({ label, onSearch, defaultValue = "", placeholder, d
     latest.current(q);
   };
   return (
-    <div className="ui-inp ui-search">
-      <span className="ui-search-ic" aria-hidden="true">
+    <div className={inpBox({ extra: "ui-search" })}>
+      <span className="ui-search-ic text-muted-foreground" aria-hidden="true">
         ⌕
       </span>
-      <input
+      <InputGroupInput
         type="search"
         aria-label={label}
-        className="ui-ctl"
+        className={cn(CTL, "[&::-webkit-search-cancel-button]:hidden")}
         value={text}
         placeholder={placeholder}
         onChange={(e) => {
@@ -261,7 +275,7 @@ export function SearchField({ label, onSearch, defaultValue = "", placeholder, d
       {text !== "" && (
         <button
           type="button"
-          className="ui-x"
+          className="ui-x -mr-2.5 min-h-tap min-w-tap cursor-pointer border-0 bg-transparent text-small text-muted-foreground"
           aria-label="Xóa chữ tìm"
           onClick={() => {
             setText("");
@@ -315,51 +329,62 @@ export function Select(p: SelectProps) {
       />
     );
   }
-  return <NativeSelect {...p} />;
+  return <ListSelect {...p} />;
 }
 
-function NativeSelect(p: SelectProps) {
+/** Giá trị nội bộ của mục "chưa chọn" (Radix Select không nhận chuỗi rỗng làm giá trị mục). */
+const NONE = "__ui_none__";
+
+/**
+ * Ô chọn = Select của shadcn/ui (ca 1 Task 704): danh sách nổi theo màu CRM thay menu của hệ điều hành; ↑↓ chuyển
+ * mục, Enter chọn, Esc đóng, gõ chữ đầu để nhảy. Danh sách nổi ở lớp trên cùng nên không bị khung cuộn cắt.
+ */
+function ListSelect(p: SelectProps) {
   const f = useField(p, {
     empty: p.value === "",
     verb: "chọn",
   });
+  const value = p.value === "" ? (p.placeholder !== undefined ? NONE : undefined) : p.value;
+  const bad = f.box.error !== undefined;
   return (
-    <FieldBox {...f.box} extra="ui-inp-sel">
-      <>
-        <select
+    <FieldShell {...f.box} describedBy={f.box.noteId}>
+      <ShadSelect
+        value={value}
+        name={p.name}
+        disabled={p.disabled}
+        onValueChange={(v) => {
+          p.onChange(v === NONE ? "" : v);
+        }}
+        onOpenChange={(open) => {
+          if (!open) f.touch();
+        }}
+      >
+        <SelectTrigger
           id={f.id}
-          name={p.name}
-          className="ui-ctl"
-          value={p.value}
-          disabled={p.disabled}
+          data-value={p.value}
+          className={cn(
+            "ui-inp ui-inp-sel w-full min-w-0 bg-background text-ink [&>[data-slot=select-value]]:min-w-0 [&>[data-slot=select-value]]:truncate",
+            bad && "ui-inp-bad border-buy shadow-bad",
+            p.disabled === true && "ui-inp-off border-rule bg-surface text-muted-foreground opacity-100",
+          )}
           onBlur={f.touch}
-          onChange={(e) => {
-            p.onChange(e.target.value);
-          }}
           {...f.aria}
         >
-          {p.placeholder !== undefined && <option value="">{p.placeholder}</option>}
+          <SelectValue placeholder={p.placeholder ?? ""} />
+        </SelectTrigger>
+        <SelectContent position="popper" sideOffset={4} className="w-(--radix-select-trigger-width) font-body">
+          {p.placeholder !== undefined && (
+            <SelectItem value={NONE} data-value="" className="text-muted-foreground">
+              {p.placeholder}
+            </SelectItem>
+          )}
           {p.options.map((o) => (
-            <option key={o.value} value={o.value} disabled={o.disabled}>
+            <SelectItem key={o.value} value={o.value} data-value={o.value} disabled={o.disabled}>
               {o.label}
-            </option>
+            </SelectItem>
           ))}
-        </select>
-        <span className="ui-chev" aria-hidden="true">
-          <svg
-            viewBox="0 0 24 24"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </span>
-      </>
-    </FieldBox>
+        </SelectContent>
+      </ShadSelect>
+    </FieldShell>
   );
 }

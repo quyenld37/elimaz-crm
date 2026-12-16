@@ -1,5 +1,5 @@
 /* Lớp riêng của thẻ Hãng trên website (cuối màn Kết nối vận chuyển), chép từ mockup đã duyệt
-   (docs/mockups/m5/web-carriers.html khối <style>, m5.css .ord .sw, m2.css .olist .oitem .radios). Chỉ dùng biến có
+   (docs/mockups/m5/web-carriers.html khối \3c style>, m5.css .ord .sw, m2.css .olist .oitem .radios). Chỉ dùng biến có
    sẵn: không màu, cỡ chữ, bo góc mới. */
 /* Khoảng cách với khối trên do khung cha đặt (Stack của trang riêng, tab của Kết nối vận chuyển), không lề trên. */
 .webcar {

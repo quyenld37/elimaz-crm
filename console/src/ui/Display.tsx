@@ -2,12 +2,22 @@
 // danh sách thông tin. Chỉ dùng màu, cỡ chữ, bo góc đã duyệt (styles.css, :root).
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
+import { Avatar as ShadAvatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Progress as ShadProgress } from "@/components/ui/progress";
+import { cn } from "./cn";
 import { formatPercentBp } from "./fieldFormat";
 import type { Tone } from "./statusTone";
 
 /** Nhãn trạng thái: tông lấy từ bảng `statusTone` (statusTone.ts), không tự chọn màu ở màn. */
 export function StatusChip({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return <span className={`ui-chip ui-chip-${tone}`}>{children}</span>;
+  // Badge của shadcn/ui với tông CRM (Task 704; mockup ux-1612 m-chip).
+  return (
+    <Badge variant={tone} dot className={cn(`ui-chip ui-chip-${tone}`, "leading-[1.4]")}>
+      {children}
+    </Badge>
+  );
 }
 
 /** Chip có nút × (Task 603): bộ lọc đang áp, mục đã chọn. Nút × là nút thật, có tên đọc được. */
@@ -24,12 +34,18 @@ export function RemovableChip({
   disabled?: boolean;
 }) {
   return (
-    <span className="ui-chip ui-chip-soft">
+    <Badge variant="off" className="ui-chip ui-chip-soft min-h-6 gap-1.5 bg-surface px-2.5 leading-[1.4] text-ink">
       {children}
-      <button type="button" className="ui-chip-x" aria-label={removeLabel} disabled={disabled} onClick={onRemove}>
+      <button
+        type="button"
+        className="ui-chip-x cursor-pointer border-0 bg-transparent px-0.5 [font:inherit] text-label focus-visible:rounded-r focus-visible:outline-2 focus-visible:outline-ink"
+        aria-label={removeLabel}
+        disabled={disabled}
+        onClick={onRemove}
+      >
         ×
       </button>
-    </span>
+    </Badge>
   );
 }
 
@@ -37,9 +53,16 @@ export function RemovableChip({
 export function Count({ n, alert = false }: { n: number; alert?: boolean }) {
   const text = n > 99 ? "99+" : String(Math.max(0, Math.trunc(n)));
   return (
-    <span className={alert ? "ui-count ui-count-red" : "ui-count"} title={String(n)}>
+    <Badge
+      variant={alert ? "destructive" : "current"}
+      className={cn(
+        "ui-count h-5 min-w-5 px-1.5 text-2xs leading-none font-semibold",
+        alert ? "ui-count-red bg-buy text-paper" : "bg-transparent",
+      )}
+      title={String(n)}
+    >
       {text}
-    </span>
+    </Badge>
   );
 }
 
@@ -82,26 +105,42 @@ export function StatTile({
   featured = false,
   extra,
 }: StatTileProps) {
-  const cls = `ui-stat${alert ? " ui-stat-alert" : attention ? " ui-stat-attention" : featured ? " ui-stat-featured" : ""}${pressed || current ? " ui-stat-on" : ""}`;
+  // Ô số theo mockup ux-1612 (m-kpi, m-hero): khung bo 12 viền nhạt; ô chính nền chàm nhạt bo 16; ô cần chú ý vàng, gấp đỏ.
+  const cls = cn(
+    "ui-stat grid min-w-0 content-start gap-1 rounded-box border border-rule bg-paper px-4 py-3.5 text-left [font:inherit] text-ink no-underline",
+    alert &&
+      "ui-stat-alert border-transparent bg-danger-soft [&_.ui-stat-l]:text-danger-text [&_.ui-stat-v]:text-danger-text",
+    !alert &&
+      attention &&
+      "ui-stat-attention border-transparent bg-warn-soft [&_.ui-stat-l]:text-warn-text [&_.ui-stat-v]:text-warn-text",
+    !alert &&
+      !attention &&
+      featured &&
+      "ui-stat-featured gap-1.5 rounded-card border-transparent bg-primary-soft p-5 text-primary-deep [&_.ui-stat-l]:text-base [&_.ui-stat-l]:font-semibold [&_.ui-stat-l]:text-primary-deep [&_.ui-stat-v]:text-primary-deep",
+    (pressed || current) && "ui-stat-on border-primary ring-1 ring-primary ring-inset",
+  );
+  const btn = "ui-stat-btn cursor-pointer hover:border-primary";
   const body = (
     <>
-      <span className="ui-stat-l">{label}</span>
-      <span className="ui-stat-v num">{value}</span>
-      {sub !== undefined && <span className="xs muted">{sub}</span>}
+      <span className="ui-stat-l flex items-center gap-1.5 text-small text-label">{label}</span>
+      <span className="ui-stat-v num font-display text-2xl leading-[1.15] font-extrabold whitespace-nowrap text-title tabular-nums">
+        {value}
+      </span>
+      {sub !== undefined && <span className="text-xs text-muted-foreground">{sub}</span>}
       {delta}
       {extra}
     </>
   );
   if (to !== undefined) {
     return (
-      <Link className={`${cls} ui-stat-btn`} to={to} aria-current={current ? "true" : undefined}>
+      <Link className={cn(cls, btn)} to={to} aria-current={current ? "true" : undefined}>
         {body}
       </Link>
     );
   }
-  if (onClick === undefined) return <div className={cls}>{body}</div>;
+  if (onClick === undefined) return <Card className={cn(cls, "py-3.5 shadow-none ring-0")}>{body}</Card>;
   return (
-    <button type="button" className={`${cls} ui-stat-btn`} aria-pressed={pressed} onClick={onClick}>
+    <button type="button" className={cn(cls, btn)} aria-pressed={pressed} onClick={onClick}>
       {body}
     </button>
   );
@@ -110,7 +149,11 @@ export function StatTile({
 /** Lưới các ô tóm tắt, tự xuống dòng ở màn hẹp. */
 export function StatTiles({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="ui-stats" role="group" aria-label={label}>
+    <div
+      className="ui-stats grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]"
+      role="group"
+      aria-label={label}
+    >
       {children}
     </div>
   );
@@ -135,9 +178,11 @@ export function initials(name: string): string {
 
 export function Avatar({ name }: { name: string }) {
   return (
-    <span className="ui-avatar" role="img" aria-label={name.trim() === "" ? "Chưa có tên" : name}>
-      {initials(name)}
-    </span>
+    <ShadAvatar className="ui-avatar after:hidden" role="img" aria-label={name.trim() === "" ? "Chưa có tên" : name}>
+      <AvatarFallback className="bg-surface-strong font-display text-xs leading-none font-semibold text-label">
+        {initials(name)}
+      </AvatarFallback>
+    </ShadAvatar>
   );
 }
 
@@ -146,26 +191,49 @@ export function ProductThumb({ src, alt, lost = false }: { src?: string; alt: st
   // `lost`: mẫu có ảnh bìa nhưng tệp đã mất (Task 572) → khung "Mất ảnh" như ảnh tải lỗi, không lẫn với chưa có ảnh.
   if (lost)
     return (
-      <span className="ui-thumb ui-thumb-broken">
+      <span
+        className={cn(
+          THUMB,
+          "ui-thumb-broken flex items-center justify-center border border-dashed border-edge bg-surface-strong text-center text-2xs text-muted-foreground",
+        )}
+      >
         <span role="img" aria-label={`${alt} (ảnh mất)`}>
           Mất ảnh
         </span>
       </span>
     );
   if (src === undefined || src === "")
-    return <span className="ui-thumb ui-thumb-none" role="img" aria-label={`${alt} (chưa có ảnh)`} />;
+    return <span className={cn(THUMB, "ui-thumb-none")} role="img" aria-label={`${alt} (chưa có ảnh)`} />;
   // key theo src: đổi ảnh thì trạng thái tải/mất bắt đầu lại, không dính trạng thái của ảnh trước.
   return <LoadedThumb key={src} src={src} alt={alt} />;
 }
 
+const THUMB = "ui-thumb relative inline-block aspect-[4/5] w-14 flex-none overflow-hidden rounded-xs bg-surface";
+const BAR_TONE: Record<Tone, string> = {
+  new: "bg-primary",
+  current: "bg-ink",
+  attention: "bg-warn",
+  success: "bg-success",
+  danger: "bg-buy",
+  off: "bg-edge",
+};
+
 function LoadedThumb({ src, alt }: { src: string; alt: string }) {
   const [state, setState] = useState<"loading" | "ok" | "broken">("loading");
   return (
-    <span className={`ui-thumb ui-thumb-${state}`}>
+    <span
+      className={cn(
+        THUMB,
+        `ui-thumb-${state}`,
+        state === "broken" &&
+          "flex items-center justify-center border border-dashed border-edge bg-surface-strong text-center text-2xs text-muted-foreground",
+      )}
+    >
       {state !== "broken" && (
         <img
           src={src}
           alt={alt}
+          className={cn("block size-full object-cover", state === "loading" && "opacity-0")}
           onLoad={() => {
             setState("ok");
           }}
@@ -193,9 +261,9 @@ export function formatMoney(amount: number): string {
 /** Tiền; `was` là giá gốc gạch ngang (khi đang giảm); `sale` tô đỏ. */
 export function Money({ amount, was, sale = false }: { amount: number; was?: number; sale?: boolean }) {
   return (
-    <span className={sale ? "ui-money ui-money-sale" : "ui-money"}>
+    <span className={cn("ui-money font-semibold whitespace-nowrap tabular-nums", sale && "ui-money-sale text-buy")}>
       {formatMoney(amount)}
-      {was !== undefined && <s>{formatMoney(was)}</s>}
+      {was !== undefined && <s className="ml-1.5 font-normal text-muted-foreground">{formatMoney(was)}</s>}
     </span>
   );
 }
@@ -221,20 +289,22 @@ export function Progress({
   const warn = max > 0 && ratio >= warnAt;
   const text = `${String(value)} / ${String(max)}${unit !== undefined ? ` ${unit}` : ""}${warn && warnText !== undefined ? ` · ${warnText}` : ""}`;
   return (
-    <span className="ui-progress-row">
-      <span
-        className={
-          warn ? "ui-progress ui-progress-red" : tone === undefined ? "ui-progress" : `ui-progress ui-progress-${tone}`
-        }
-        role="progressbar"
+    <span className="ui-progress-row inline-flex flex-wrap items-center gap-2">
+      <ShadProgress
+        className={cn(
+          "ui-progress inline-flex h-1.5 w-auto min-w-30 rounded-2xs bg-surface",
+          warn ? "ui-progress-red" : tone !== undefined && `ui-progress-${tone}`,
+        )}
+        indicatorClassName={warn ? "bg-warn" : tone === undefined ? "bg-ink" : BAR_TONE[tone]}
+        value={Math.min(max, Math.max(0, value))}
+        max={max > 0 ? max : 1}
+        getValueLabel={() => text}
         aria-valuemin={0}
         aria-valuemax={max}
         aria-valuenow={Math.min(max, Math.max(0, value))}
         aria-valuetext={text}
-      >
-        <i style={{ width: `${String(Math.round(ratio * 100))}%` }} />
-      </span>
-      <span className="small">{text}</span>
+      />
+      <span className="text-small">{text}</span>
     </span>
   );
 }
@@ -261,15 +331,21 @@ export function RateBar({
   const ret = none ? 0 : bp / 100;
   const ok = none ? 0 : (10000 - bp) / 100;
   return (
-    <span className={alert ? "ui-rate ui-rate-hi" : "ui-rate"}>
+    <span className={cn("ui-rate inline-grid min-w-0 gap-1", alert && "ui-rate-hi")}>
       <span
-        className="ui-rate-bar"
+        className="ui-rate-bar flex h-1.5 min-w-30 overflow-hidden rounded-2xs bg-surface"
         {...(showText ? { "aria-hidden": true } : { role: "img", "aria-label": none ? "Chưa có đơn xong" : text })}
       >
-        <i className="ui-rate-ok" style={{ width: `${String(ok)}%` }} />
-        <i className="ui-rate-ret" style={{ width: `${String(ret)}%` }} />
+        <i className="ui-rate-ok block h-full bg-ink" style={{ width: `${String(ok)}%` }} />
+        <i className="ui-rate-ret block h-full bg-buy" style={{ width: `${String(ret)}%` }} />
       </span>
-      {showText && <span className="ui-rate-text">{text}</span>}
+      {showText && (
+        <span
+          className={cn("ui-rate-text text-xs text-muted-foreground tabular-nums", alert && "font-semibold text-buy")}
+        >
+          {text}
+        </span>
+      )}
     </span>
   );
 }
@@ -282,11 +358,11 @@ export interface InfoItem {
 /** Danh sách thông tin nhãn–giá trị; ô trống ghi "—", không để khoảng trắng. */
 export function InfoList({ items }: { items: readonly InfoItem[] }) {
   return (
-    <dl className="ui-info">
+    <dl className="ui-info m-0 grid gap-1.5 text-base">
       {items.map((it) => (
-        <div className="ui-info-row" key={it.label}>
-          <dt>{it.label}</dt>
-          <dd>{isBlank(it.value) ? "—" : it.value}</dd>
+        <div className="ui-info-row grid grid-cols-[130px_minmax(0,1fr)] gap-3" key={it.label}>
+          <dt className="text-small text-muted-foreground">{it.label}</dt>
+          <dd className="m-0 min-w-0 wrap-anywhere">{isBlank(it.value) ? "—" : it.value}</dd>
         </div>
       ))}
     </dl>

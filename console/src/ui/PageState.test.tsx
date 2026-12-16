@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 // Trạng thái cả trang (Task 562): khung xương chỉ hiện sau 0,3 giây; trống có nút; lỗi có Thử lại và mã lỗi; 403, 404,
 // mất mạng; PageState nối truy vấn; reduced-motion tắt chuyển động ở CSS.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, NetworkError } from "../app/errors";
+import { Spinner } from "./Button";
 import {
   EmptyState,
   ErrorState,
@@ -78,12 +77,14 @@ describe("LoadingState", () => {
     expect(container.querySelectorAll(selector).length).toBe(blocks);
   });
 
-  it("CSS: reduced-motion tắt chuyển động của khung xương và vòng quay", () => {
-    const css = readFileSync(join(import.meta.dirname, "ui.css"), "utf8");
-    const block = /@media \(prefers-reduced-motion: reduce\) \{([^}]*\{[^}]*\})\s*\}/u.exec(css)?.[1] ?? "";
-    expect(block).toContain(".ui-sk");
-    expect(block).toContain(".ui-spin");
-    expect(block).toContain("animation: none");
+  it("reduced-motion tắt chuyển động của khung xương và vòng quay (lớp motion-reduce:animate-none, Task 704)", () => {
+    const { container } = render(<LoadingState active kind="lines" rows={1} label="x" delayMs={0} />);
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+    expect(container.querySelector(".ui-sk")?.className).toContain("motion-reduce:animate-none");
+    const spin = render(<Spinner />).container.querySelector(".ui-spin");
+    expect(spin?.getAttribute("class")).toContain("motion-reduce:animate-none");
   });
 });
 

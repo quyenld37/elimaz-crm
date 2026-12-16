@@ -37,7 +37,7 @@ describe("Góp ý (K12, K13)", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Shipper giao trễ/ }));
     const dlg = await screen.findByRole("dialog");
     expect(within(dlg).getByRole("region", { name: "Chi tiết góp ý" })).toBeTruthy();
-    expect(screen.getAllByRole("row").length).toBeGreaterThan(1);
+    expect(screen.getAllByRole("row", { hidden: true }).length).toBeGreaterThan(1);
     fireEvent.click(within(dlg).getByRole("button", { name: "Đóng" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });

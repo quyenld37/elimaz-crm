@@ -30,6 +30,7 @@ import {
   type Fake,
 } from "./shippingTestkit";
 import { TEXT_SKIP_CREDIT, TEXT_WAIT_CREDIT } from "./ShippingPanel";
+import { isChecked } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -109,7 +110,7 @@ describe("So phí (VC02, HV07, HV08)", () => {
     expect(g.textContent).not.toContain("0 ₫ ");
     expect(within(g).queryByText(/^0\s?₫$/)).toBeNull();
     const vtp = within(g).getByRole("radio", { name: /Viettel Post — Kho chính/ });
-    expect(vtp).toHaveProperty("checked", true);
+    expect(isChecked(vtp)).toBe(true);
     expect(within(g).getByText("32.000 ₫")).toBeTruthy();
     expect(within(g).getByText("35.500 ₫")).toBeTruthy();
     expect(within(g).getByText(/rẻ nhất/)).toBeTruthy();
@@ -345,7 +346,7 @@ describe("Gửi hãng (VC03, HV10)", () => {
       expect(quoteWrites()).toHaveLength(1);
     });
     const btn = await sendButton("Gửi hãng · Best Express · 36.000 ₫");
-    expect(within(rows()).getByRole("radio", { name: /Best Express — Kho chính/ })).toHaveProperty("checked", true);
+    expect(isChecked(within(rows()).getByRole("radio", { name: /Best Express — Kho chính/ }))).toBe(true);
     expect(within(panel()).getByText(/đã báo phí lại/)).toBeTruthy();
     expect(shipWrites()).toHaveLength(1);
     fireEvent.click(btn);
@@ -558,7 +559,7 @@ describe("Tài khoản nhập mã tay, tự giao (VC14, HV16)", () => {
     fake.accounts = [account()];
     fake.replies.push({ status: 202, body: { requestId: REQ2, accounts: [] } });
     renderPanel(confirmedOrder());
-    expect(await within(panel()).findByRole("radio", { name: /GHN — nhập mã tay/ })).toHaveProperty("checked", true);
+    expect(isChecked(await within(panel()).findByRole("radio", { name: /GHN — nhập mã tay/ }))).toBe(true);
     expect(within(panel()).getByText("Không báo phí")).toBeTruthy();
     expect(within(panel()).getByText(/Kho này chưa có tài khoản hãng báo phí được/)).toBeTruthy();
   });
@@ -761,7 +762,7 @@ describe("Hãng khách chọn trên website (Task 490)", () => {
     );
     await sendButton("Gửi hãng · Best Express · 35.500 ₫");
     expect(within(panel()).getByText("Khách chọn: Best Express · STD · 35.500 ₫")).toBeTruthy();
-    expect(within(rows()).getByRole("radio", { name: /Best Express — Kho chính/ })).toHaveProperty("checked", true);
+    expect(isChecked(within(rows()).getByRole("radio", { name: /Best Express — Kho chính/ }))).toBe(true);
     expect(shipWrites()).toHaveLength(0);
   });
 

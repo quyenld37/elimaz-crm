@@ -11,6 +11,7 @@ import { ActionBar, SaveBar } from "./SaveBar";
 import { RemovableChip } from "./Display";
 import { Steps } from "./Steps";
 import { Tabs } from "./Tabs";
+import { changeValue } from "./selectTestkit";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -55,7 +56,7 @@ describe("Pager", () => {
         onPageSize={onSize}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Số dòng mỗi trang"), { target: { value: "100" } });
+    changeValue(screen.getByLabelText("Số dòng mỗi trang"), "100");
     expect(onSize).toHaveBeenCalledWith(100);
     rerender(<Pager page={1} pageCount={1} onPage={() => undefined} />);
     expect(container.firstChild).toBeNull();
@@ -286,7 +287,7 @@ describe("FilterBar", () => {
         onToggleFilters={toggle}
       />,
     );
-    fireEvent.change(screen.getByRole("searchbox", { name: "Tìm nhà cung cấp" }), { target: { value: "hoàng" } });
+    changeValue(screen.getByRole("searchbox", { name: "Tìm nhà cung cấp" }), "hoàng");
     act(() => {
       vi.advanceTimersByTime(300);
     });

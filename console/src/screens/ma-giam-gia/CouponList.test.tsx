@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DialogHost, ToastHost, clearToasts } from "../../ui";
 import { typeDateTime } from "../../ui/dateTestkit";
 import { BATCH, batch, coupon, grantsOf, installFake, renderAt, stubDialog, type Fake } from "./couponTestkit";
+import { changeValue, findOption } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -69,13 +70,13 @@ async function openBatchDialog() {
   return document.body;
 }
 const type = (el: HTMLElement, v: string) => {
-  fireEvent.change(el, { target: { value: v } });
+  changeValue(el, v);
 };
 
 describe("Danh sách mã", () => {
   it("mỗi trạng thái một chip; mã thuộc đợt ghi tên đợt; mã dẫn tới chi tiết", async () => {
     renderAt("/ma-giam-gia");
-    const row = (code: string) => screen.findByRole("row", { name: new RegExp(code) });
+    const row = (code: string) => screen.findByRole("row", { name: new RegExp(code), hidden: true });
     const thu = await row("THU10");
     expect(within(thu).getByText("Đang chạy")).toBeTruthy();
     expect(within(thu).getByText("10%, tối đa 150.000 ₫")).toBeTruthy();
@@ -105,8 +106,8 @@ describe("Danh sách mã", () => {
       expect(last?.get("q")).toBe("thu");
       expect(last?.get("state")).toBe("disabled");
     });
-    await screen.findByRole("option", { name: "Sinh nhật tháng 12" });
-    fireEvent.change(screen.getByRole("combobox", { name: "Đợt mã" }), { target: { value: BATCH } });
+    await findOption(document.body, "Sinh nhật tháng 12");
+    changeValue(screen.getByRole("combobox", { name: "Đợt mã" }), BATCH);
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("batchId")).toBe(BATCH);
     });

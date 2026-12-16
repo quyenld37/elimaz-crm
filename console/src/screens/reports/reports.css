@@ -4,16 +4,6 @@
 
 /* Bảng số liệu (.rt): KHÔNG đổi thành thẻ dưới 760px; luôn nằm trong .rt-frame.scroll-x, rộng hơn màn thì cuộn ngang
    trong khung, cột đầu dính trái; trang không cuộn ngang. */
-.rp .scroll-x {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-.rp .rt-frame {
-  border: 1px solid var(--rule);
-  border-radius: var(--r-box);
-  min-width: 0;
-  max-width: 100%;
-}
 .rp .rt {
   width: 100%;
   border-collapse: separate;

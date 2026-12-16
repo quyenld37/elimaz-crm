@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Variant } from "../../api";
 import { addOption, draftFromProduct, emptyDraft, setCode, type Draft, type RowErrors } from "./editRules";
 import { VariantGrid } from "./VariantGrid";
+import { changeValue } from "../../ui/selectTestkit";
 
 afterEach(cleanup);
 
@@ -114,7 +115,7 @@ describe("VariantGrid", () => {
     expect(order().length).toBe(1);
     // Biến thể đã lưu có ô trạng thái; Ngừng bán làm mờ dòng.
     const status = screen.getByRole("combobox", { name: "Trạng thái của Đen · S" });
-    fireEvent.change(status, { target: { value: "discontinued" } });
+    changeValue(status, "discontinued");
     expect(status.closest("tr")?.className).toContain("is-muted");
   });
 
@@ -147,8 +148,8 @@ describe("VariantGrid", () => {
     expect(rowOf("Đen · M")?.textContent).toContain("—");
     // Dòng mới Đen · M chưa có giá nhập (đang bán) → 1.
     expect(screen.getByText(/1 biến thể đang bán chưa có giá nhập/u)).toBeTruthy();
-    fireEvent.change(screen.getByRole("textbox", { name: "Giá bán của Đen · M" }), { target: { value: "300.000" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Giá nhập của Đen · M" }), { target: { value: "330.000" } });
+    changeValue(screen.getByRole("textbox", { name: "Giá bán của Đen · M" }), "300.000");
+    changeValue(screen.getByRole("textbox", { name: "Giá nhập của Đen · M" }), "330.000");
     expect(rowOf("Đen · M")?.querySelector(".v-loss")?.textContent).toBe("-10%");
     expect(screen.queryByText(/chưa có giá nhập/u)).toBeNull();
   });
@@ -160,12 +161,12 @@ describe("VariantGrid", () => {
     render(<Harness initial={d} />);
     const apply = screen.getByRole("button", { name: "Áp" });
     expect(apply.hasAttribute("disabled")).toBe(true);
-    fireEvent.change(screen.getByRole("textbox", { name: "Giá bán cùng lúc" }), { target: { value: "450.000" } });
+    changeValue(screen.getByRole("textbox", { name: "Giá bán cùng lúc" }), "450.000");
     fireEvent.click(apply);
     for (const n of ["Đen · S", "Đen · M", "Be · S", "Be · M"])
       expect(valueOf(screen.getByRole("textbox", { name: `Giá bán của ${n}` }))).toBe("450.000");
-    fireEvent.change(screen.getByRole("combobox", { name: "Áp cho" }), { target: { value: "Be" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Giá nhập cùng lúc" }), { target: { value: "200.000" } });
+    changeValue(screen.getByRole("combobox", { name: "Áp cho" }), "Be");
+    changeValue(screen.getByRole("textbox", { name: "Giá nhập cùng lúc" }), "200.000");
     fireEvent.click(screen.getByRole("button", { name: "Áp" }));
     expect(valueOf(screen.getByRole("textbox", { name: "Giá nhập của Be · M" }))).toBe("200.000");
     expect(valueOf(screen.getByRole("textbox", { name: "Giá nhập của Đen · M" }))).toBe("");
@@ -197,7 +198,7 @@ describe("VariantGrid", () => {
     render(<Harness initial={savedDraft()} />);
     fireEvent.click(await menuItem("Đen · S", "Barcode: 2000000000015"));
     const box = await screen.findByRole("textbox", { name: "Barcode" });
-    fireEvent.change(box, { target: { value: " 8934567890123 " } });
+    changeValue(box, " 8934567890123 ");
     fireEvent.click(screen.getByRole("button", { name: "Xong" }));
     expect(await menuItem("Đen · S", "Barcode: 8934567890123")).toBeTruthy();
   });
@@ -207,7 +208,7 @@ describe("VariantGrid", () => {
     fireEvent.click(await menuItem("Đen · S", "Sửa SKU: DAM0123-DEN-S"));
     const box = await screen.findByRole("textbox", { name: "SKU" });
     expect(valueOf(box)).toBe("DAM0123-DEN-S");
-    fireEvent.change(box, { target: { value: "DAM0123-DEN-S2 " } });
+    changeValue(box, "DAM0123-DEN-S2 ");
     fireEvent.click(screen.getByRole("button", { name: "Xong" }));
     expect(rowOf("Đen · S")?.querySelector(".v-sku-t")?.textContent).toBe("DAM0123-DEN-S2");
   });

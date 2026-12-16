@@ -1,6 +1,10 @@
 // Khung chung của mọi ô nhập (Task 567, mockup bộ component mục 2): nhãn ở trên, dấu * bắt buộc, gợi ý hoặc lỗi dưới
 // ô. HV26: lỗi tại chỗ chỉ hiện sau khi rời ô (không báo lúc đang gõ); lỗi từ máy chủ (`error`) hiện ngay.
+import { Popover } from "radix-ui";
 import { useId, useState, type ReactNode } from "react";
+import { InputGroup } from "@/components/ui/input-group";
+import { cn } from "./cn";
+import { ERR, FLD, HINT, LBL, inpBox } from "./fieldStyles";
 import { useFormSubmitted } from "./Form";
 
 export interface FieldShellProps {
@@ -24,23 +28,23 @@ export function useFieldIds(): { id: string; noteId: string } {
 
 export function FieldShell({ id, label, required, hint, error, describedBy, hideLabel, children }: FieldShellProps) {
   return (
-    <div className="ui-fld">
-      <label htmlFor={id} className={hideLabel === true ? "ui-lbl sr-only" : "ui-lbl"}>
+    <div className={FLD}>
+      <label htmlFor={id} className={hideLabel === true ? `${LBL} sr-only` : LBL}>
         {label}
         {required === true && (
-          <span className="ui-req" aria-hidden="true">
+          <span className="ui-req ml-0.5 text-buy" aria-hidden="true">
             *
           </span>
         )}
       </label>
       {children}
       {error !== undefined ? (
-        <div className="ui-err" id={describedBy}>
+        <div className={ERR} id={describedBy}>
           {error}
         </div>
       ) : (
         hint !== undefined && (
-          <div className="ui-hint" id={describedBy}>
+          <div className={HINT} id={describedBy}>
             {hint}
           </div>
         )
@@ -61,25 +65,20 @@ export interface FieldBoxProps extends Omit<FieldShellProps, "describedBy"> {
 
 /** Khung chung: nhãn + khung viền `.ui-inp` (đỏ khi lỗi, mờ khi khóa) + chú thích dưới. */
 export function FieldBox({ noteId, disabled, readOnly, extra, popup, error, children, ...shell }: FieldBoxProps) {
-  const cls = [
-    "ui-inp",
-    error !== undefined ? "ui-inp-bad" : "",
-    disabled === true ? "ui-inp-off" : "",
-    readOnly === true ? "ui-inp-ro" : "",
-    extra ?? "",
-  ]
-    .filter((c) => c !== "")
-    .join(" ");
-  const box = <div className={cls}>{children}</div>;
+  const cls = inpBox({ error: error !== undefined, disabled, readOnly, extra });
+  // Khung ô = InputGroup của shadcn/ui (Task 704), số đo CRM: cao h-field, viền edge, bo 8, chữ 14.
+  const box = <InputGroup className={cn(cls, "h-auto")}>{children}</InputGroup>;
   return (
     <FieldShell {...shell} error={error} describedBy={noteId}>
       {popup === undefined ? (
         box
       ) : (
-        <div className="ui-combo">
-          {box}
-          {popup}
-        </div>
+        <Popover.Root open={popup !== null}>
+          <div className="ui-combo relative">
+            <Popover.Anchor asChild>{box}</Popover.Anchor>
+            {popup}
+          </div>
+        </Popover.Root>
       )}
     </FieldShell>
   );

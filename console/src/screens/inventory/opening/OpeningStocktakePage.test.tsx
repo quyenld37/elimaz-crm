@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderScreens } from "../../../app/screenTestkit";
 import { screens } from "../route";
 import { OPENING, ST, W1, W2, grantsAll, newFake, stub, stubDialog, userEvent, type Fake } from "./openingTestkit";
+import { optionsOf } from "../../../ui/selectTestkit";
 
 const PERMS = ["inventory.read", "catalog.read", "inventory.stocktake", "inventory.stocktake.opening"];
 let fake: Fake;
@@ -33,11 +34,7 @@ describe("A: tạo phiên mở sổ", () => {
     ];
     renderScreens(screens, "/kho/mo-so");
     const select = await screen.findByRole("combobox", { name: "Kho" });
-    expect(
-      within(select)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["Kho phụ Bình Thạnh"]);
+    expect(optionsOf(select).map((o) => o.textContent)).toEqual(["Kho phụ Bình Thạnh"]);
   });
 
   it("tạo phiên: gửi warehouseId kèm khóa chống trùng, báo số mã phải đếm, nút Vào đếm", async () => {

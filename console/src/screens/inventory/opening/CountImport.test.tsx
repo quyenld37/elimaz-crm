@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StocktakeCountImport } from "../../../api";
 import { CountImport } from "./CountImport";
 import { ST, grantsAll, newFake, stub, userEvent, type Fake } from "./openingTestkit";
+import { isChecked } from "../../../ui/selectTestkit";
 
 vi.mock("../../products/useUpload", () => ({
   xhrPut: vi.fn(() => Promise.resolve()),
@@ -61,7 +62,7 @@ describe("CountImport", () => {
     queueUpload({ status: 202, body: imp({ status: "queued", appliedRows: 0 }) });
     fake.imports.set(IMP, imp({}));
     renderIt();
-    expect(screen.getByRole("radio", { name: /Đặt bằng số trong tệp/ })).toHaveProperty("checked", true);
+    expect(isChecked(screen.getByRole("radio", { name: /Đặt bằng số trong tệp/ }))).toBe(true);
     await pick("dem-khu-B.xlsx");
     await waitFor(() => {
       expect(fake.writes).toHaveLength(3);

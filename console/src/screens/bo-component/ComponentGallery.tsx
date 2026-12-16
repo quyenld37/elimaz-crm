@@ -62,7 +62,7 @@ export function ComponentGallery() {
   const [name, setName] = useState("");
   const [drawer, setDrawer] = useState(false);
   return (
-    <div className="ui-gallery">
+    <div className="ui-gallery grid gap-6 [&>section]:grid [&>section]:gap-4 [&>section]:border-t [&>section]:border-rule [&>section]:pt-4">
       <h1>Bộ component</h1>
       <p className="muted">
         Trang nội bộ cho Chủ: mọi màn chỉ lắp từ bộ này. Mockup: docs/mockups/ux-2911/bo-component.html.
@@ -70,7 +70,7 @@ export function ComponentGallery() {
 
       <section aria-labelledby="g-nut">
         <h2 id="g-nut">1. Nút</h2>
-        <div className="ui-gallery-row">
+        <div className="ui-gallery-row flex flex-wrap items-center gap-2">
           <Button variant="primary">Lưu sản phẩm</Button>
           <Button>Hủy</Button>
           <Button variant="danger">Xóa vĩnh viễn</Button>
@@ -79,7 +79,7 @@ export function ComponentGallery() {
           <Button size="sm">Sửa</Button>
           <IconButton label="Mở" icon="↗" size="sm" />
         </div>
-        <div className="ui-gallery-row">
+        <div className="ui-gallery-row flex flex-wrap items-center gap-2">
           <Button
             variant="primary"
             loading={busy}
@@ -143,7 +143,7 @@ export function ComponentGallery() {
 
       <section aria-labelledby="g-hien">
         <h2 id="g-hien">3. Hiển thị</h2>
-        <div className="ui-gallery-row">
+        <div className="ui-gallery-row flex flex-wrap items-center gap-2">
           <StatusChip tone="new">Mới</StatusChip>
           <StatusChip tone="current">Đang chọn</StatusChip>
           <StatusChip tone="success">Thành công</StatusChip>
@@ -169,7 +169,7 @@ export function ComponentGallery() {
             onClick={() => undefined}
           />
         </StatTiles>
-        <div className="ui-gallery-row">
+        <div className="ui-gallery-row flex flex-wrap items-center gap-2">
           <Money amount={1_800_000} />
           <Money amount={289_000} was={350_000} sale />
           <Money amount={-300_000} />
@@ -177,7 +177,7 @@ export function ComponentGallery() {
           <Progress value={96} max={100} warnText="sắp hết" />
         </div>
         {/* Thanh nhận/hoàn (Task 646): danh sách khách, hồ sơ khách, thẻ Khách trong chi tiết đơn. */}
-        <div className="ui-gallery-row">
+        <div className="ui-gallery-row flex flex-wrap items-center gap-2">
           <RateBar received={9} returned={2} rateBp={1818} />
           <RateBar received={6} returned={4} rateBp={4000} alert />
           <RateBar received={0} returned={0} rateBp={0} />
@@ -191,11 +191,11 @@ export function ComponentGallery() {
           ]}
         />
         <h3>Bảng trạng thái → tông</h3>
-        <div className="ui-gallery-table">
+        <div className="ui-gallery-table grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-x-4 gap-y-2">
           {DOMAINS.map(({ key: d, title }) => (
             <div key={d}>
               <h4>{title}</h4>
-              <div className="ui-gallery-row">
+              <div className="ui-gallery-row flex flex-wrap items-center gap-2">
                 {toneRows(d).map(([k, tone]) => (
                   <StatusChip key={k} tone={tone}>
                     {k}
@@ -236,7 +236,7 @@ export function ComponentGallery() {
         >
           Page ELIMAZ mất quyền: không gửi được tin.
         </Banner>
-        <div className="ui-gallery-row">
+        <div className="ui-gallery-row flex flex-wrap items-center gap-2">
           <Button
             onClick={() => {
               toast("Đã lưu sản phẩm DAM0123");
@@ -281,7 +281,7 @@ export function ComponentGallery() {
         <p className="muted">
           Esc hoặc bấm nền để đóng (trừ khi đang lưu hay có chữ chưa lưu). Dưới 760px thành tấm trượt từ đáy.
         </p>
-        <div className="ui-gallery-row">
+        <div className="ui-gallery-row flex flex-wrap items-center gap-2">
           <Button
             onClick={() => {
               void confirm({
@@ -350,7 +350,7 @@ export function ComponentGallery() {
           <label>
             Tên
             <input
-              className="ui-dlg-input"
+              className="ui-dlg-input block h-field w-full rounded-r border border-edge bg-paper px-3 text-base text-ink"
               value={name}
               onChange={(e) => {
                 setName(e.target.value);

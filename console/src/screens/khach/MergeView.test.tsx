@@ -4,6 +4,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { C1, C2, C3, customer, grantsOf, installFake, nth, renderAt, stubDialog, type Fake } from "./khachTestkit";
+import { isChecked } from "../../ui/selectTestkit";
 
 let fake: Fake;
 const TUNG = customer({
@@ -62,7 +63,7 @@ describe("Gộp hai khách", () => {
     expect(screen.getAllByText("0987 654 321", { selector: ".same" }).length).toBeGreaterThan(0);
     const radios = screen.getAllByRole("radio", { name: "Giữ hồ sơ này làm đại diện" });
     expect(radios).toHaveLength(2);
-    expect(radios.every((r) => !(r as HTMLInputElement).checked)).toBe(true);
+    expect(radios.every((r) => !isChecked(r as HTMLInputElement))).toBe(true);
     expect((mergeButton() as HTMLButtonElement).disabled).toBe(true);
   });
 

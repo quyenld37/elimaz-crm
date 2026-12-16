@@ -17,6 +17,7 @@ import {
   shipment,
   type Fake,
 } from "../shipping/shippingTestkit";
+import { changeValue, optionValues } from "../../ui/selectTestkit";
 
 const T_COLLECT = "0195f3b2-0000-7000-8000-0000000c0002";
 const T_REV = "0195f3b2-0000-7000-8000-0000000c0003";
@@ -128,12 +129,12 @@ describe("Điều chỉnh COD (hai bước)", () => {
     const dlg = await openAdjust();
     expect(dlg.textContent).toContain("Bước 1/2 · Viettel Post — Kho chính 1234567890001");
     fireEvent.click(within(dlg).getByRole("radio", { name: "Chuyển tiền giữa hai ngăn" }));
-    fireEvent.change(within(dlg).getByRole("combobox", { name: "Từ ngăn" }), { target: { value: "carrier_holding" } });
-    fireEvent.change(within(dlg).getByRole("combobox", { name: "Sang ngăn" }), { target: { value: "carrier_fee" } });
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Số tiền" }), { target: { value: "120.000" } });
+    changeValue(within(dlg).getByRole("combobox", { name: "Từ ngăn" }), "carrier_holding");
+    changeValue(within(dlg).getByRole("combobox", { name: "Sang ngăn" }), "carrier_fee");
+    changeValue(within(dlg).getByRole("textbox", { name: "Số tiền" }), "120.000");
     const look = within(dlg).getByRole<HTMLButtonElement>("button", { name: "Xem trước" });
     expect(look.disabled).toBe(true);
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Lý do" }), { target: { value: "Phí hãng thu thiếu" } });
+    changeValue(within(dlg).getByRole("textbox", { name: "Lý do" }), "Phí hãng thu thiếu");
     fake.replies.push({ status: 200, body: preview() });
     fireEvent.click(look);
     expect(await within(dlg).findByText(/Bước 2\/2 · chưa ghi gì/)).toBeTruthy();
@@ -171,8 +172,8 @@ describe("Điều chỉnh COD (hai bước)", () => {
   it("409 preview_stale: hiện bản xem trước mới kèm câu, xác nhận lại gửi token mới", async () => {
     setup(["cash.adjust"]);
     const dlg = await openAdjust();
-    fireEvent.change(within(dlg).getByRole("combobox", { name: "Bút toán cần đảo" }), { target: { value: T_COLLECT } });
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Lý do" }), { target: { value: "Ghi nhầm" } });
+    changeValue(within(dlg).getByRole("combobox", { name: "Bút toán cần đảo" }), T_COLLECT);
+    changeValue(within(dlg).getByRole("textbox", { name: "Lý do" }), "Ghi nhầm");
     fake.replies.push({ status: 200, body: preview({ warnings: [] }) });
     fireEvent.click(within(dlg).getByRole("button", { name: "Xem trước" }));
     await within(dlg).findByRole("button", { name: "Xác nhận điều chỉnh" });
@@ -193,8 +194,8 @@ describe("Điều chỉnh COD (hai bước)", () => {
   it("bút toán đã bị đảo và bút toán đảo không có trong danh sách đảo", async () => {
     setup(["cash.adjust"], [tr({ id: T_REV, kind: "reversal", reversesTransferId: T_COLLECT }), tr({})]);
     const dlg = await openAdjust();
-    const sel = within(dlg).getByRole<HTMLSelectElement>("combobox", { name: "Bút toán cần đảo" });
-    const values = Array.from(sel.options).map((o) => o.value);
+    const sel = within(dlg).getByRole("combobox", { name: "Bút toán cần đảo" });
+    const values = optionValues(sel);
     expect(values).not.toContain(T_COLLECT);
     expect(values).not.toContain(T_REV);
   });

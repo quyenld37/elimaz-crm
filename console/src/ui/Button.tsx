@@ -1,6 +1,9 @@
 // Nút duy nhất của CRM (Task 562, mockup bộ component mục 1). Mỗi màn tối đa một nút "primary". Nút khóa phải nói lý do
 // (`disabledReason`), không chỉ chuyển xám; nút đang chạy giữ nguyên bề rộng và không bấm lại được.
+import { cn } from "./cn";
 import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { buttonVariants as shadcnButton } from "@/components/ui/button";
+import { Spinner as ShadSpinner } from "@/components/ui/spinner";
 import { Link } from "react-router";
 
 export type ButtonVariant = "primary" | "secondary" | "danger" | "danger-line" | "text";
@@ -27,10 +30,33 @@ export type ButtonProps = CommonProps &
     download?: string;
   };
 
+// Nút của CRM dựng trên Button của shadcn/ui (src/components/ui/button.tsx, Task 704). Tên biến thể cũ giữ nguyên cho
+// màn; lớp `ui-btn*` là mốc cho test và CSS màn cũ, không mang kiểu.
+const VARIANT = {
+  primary: "default",
+  secondary: "outline",
+  danger: "destructive",
+  "danger-line": "destructive-outline",
+  text: "link",
+} as const;
+
+function buttonClass(variant: ButtonVariant, size: "md" | "sm", loading: boolean): string {
+  return cn(
+    "ui-btn",
+    `ui-btn-${variant}`,
+    size === "sm" && "ui-btn-sm",
+    loading && "ui-btn-loading disabled:cursor-progress",
+    shadcnButton({ variant: VARIANT[variant], size: size === "sm" ? "sm" : "default" }),
+  );
+}
+
+/** Lớp của nút theo biến thể, cho phần tử tự dựng trông như nút (nút mở menu). */
+export function classesOf(variant: ButtonVariant, size: "md" | "sm" = "md"): string {
+  return buttonClass(variant, size, false);
+}
+
 function classes(variant: ButtonVariant, size: "md" | "sm", loading: boolean): string {
-  return ["ui-btn", `ui-btn-${variant}`, size === "sm" ? "ui-btn-sm" : "", loading ? "ui-btn-loading" : ""]
-    .filter((c) => c !== "")
-    .join(" ");
+  return buttonClass(variant, size, loading);
 }
 
 export function Button({
@@ -52,8 +78,10 @@ export function Button({
   const blocked = disabled || loading || disabledReason !== undefined;
   const body = (
     <>
-      {loading && <span className="ui-spin" aria-hidden="true" />}
-      <span className={loading ? "ui-btn-label ui-btn-label-hidden" : "ui-btn-label"}>{children}</span>
+      {loading && <Spinner className="absolute" />}
+      <span className={cn("ui-btn-label min-w-0 truncate", loading && "ui-btn-label-hidden invisible")}>
+        {children}
+      </span>
       {loading && loadingLabel !== undefined && <span className="sr-only">{loadingLabel}</span>}
     </>
   );
@@ -92,9 +120,9 @@ export function Button({
   );
   if (disabledReason === undefined) return button;
   return (
-    <span className="ui-btn-wrap">
+    <span className="ui-btn-wrap inline-flex flex-col items-start gap-1">
       {button}
-      <span className="ui-btn-why xs" id={whyId}>
+      <span className="ui-btn-why max-w-[28ch] text-xs text-muted-foreground" id={whyId}>
         {disabledReason}
       </span>
     </span>
@@ -109,9 +137,22 @@ export function IconButton({
 }: { label: string; icon: ReactNode } & Omit<ButtonProps, "children" | "aria-label">) {
   return (
     <Button {...rest} aria-label={label} title={label}>
-      <span className="ui-icon" aria-hidden="true">
+      <span className="ui-icon inline-flex size-4" aria-hidden="true">
         {icon}
       </span>
     </Button>
+  );
+}
+
+/** Vòng quay "đang chạy" (nút đang lưu, ô đang tải): Spinner của shadcn, ẩn với trình đọc màn hình (câu "Đang lưu…" do
+ * `loadingLabel` của nút đọc). */
+export function Spinner({ className }: { className?: string }) {
+  return (
+    <ShadSpinner
+      role="presentation"
+      aria-label={undefined}
+      aria-hidden="true"
+      className={cn("ui-spin size-3.5 flex-none motion-reduce:animate-none", className)}
+    />
   );
 }

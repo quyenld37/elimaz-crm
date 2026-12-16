@@ -302,11 +302,6 @@
 .chat-set .lb .ibtn {
   flex: none;
 }
-.chat-set .lb-btn {
-  min-height: var(--tap);
-  cursor: pointer;
-  font-family: var(--font-body);
-}
 .chat-set .lb-1 {
   background: var(--soft);
   color: var(--title);
@@ -345,13 +340,6 @@
 }
 .chat-set .olines li:last-child {
   border-bottom: 0;
-}
-.chat-set .olines-b {
-  justify-content: flex-start;
-  text-align: left;
-  padding: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 /* Chọn bài của quy tắc tự động (Task 501) */

@@ -1,6 +1,7 @@
 // Thông báo nhanh (Task 562, mockup bộ component mục 5): góc dưới giữa màn, tự tắt sau 5 giây; thông báo có nút việc
 // ("Hoàn tác" sau khi xóa) giữ 10 giây; lỗi không tự tắt (người dùng thấy rồi mới đóng). Gọi `toast(...)` từ bất kỳ
 // đâu; `<ToastHost />` đặt một lần ở khung ứng dụng.
+import { cn } from "./cn";
 import { useSyncExternalStore } from "react";
 
 export interface ToastAction {
@@ -85,10 +86,17 @@ export function ToastHost() {
   );
   if (list.length === 0) return null;
   return (
-    <div className="ui-toasts" role="region" aria-label="Thông báo nhanh">
+    <div
+      className="ui-toasts fixed bottom-6 left-1/2 z-80 grid w-max max-w-[calc(100vw-32px)] -translate-x-1/2 gap-2"
+      role="region"
+      aria-label="Thông báo nhanh"
+    >
       {list.map((t) => (
         <div
-          className={t.tone === "err" ? "ui-toast ui-toast-err" : "ui-toast"}
+          className={cn(
+            "ui-toast flex items-center gap-3.5 rounded-box bg-ink px-3.5 py-2.5 text-small text-paper shadow-pop",
+            t.tone === "err" && "ui-toast-err bg-buy",
+          )}
           key={t.id}
           role={t.tone === "err" ? "alert" : "status"}
         >
@@ -96,7 +104,7 @@ export function ToastHost() {
           {t.action !== undefined && (
             <button
               type="button"
-              className="ui-toast-act"
+              className="ui-toast-act min-h-tap cursor-pointer border-0 bg-transparent font-body text-small leading-none font-semibold text-paper underline underline-offset-3"
               onClick={() => {
                 dismissToast(t.id);
                 t.action?.onClick();
@@ -107,7 +115,7 @@ export function ToastHost() {
           )}
           <button
             type="button"
-            className="ui-toast-x"
+            className="ui-toast-x min-h-tap min-w-tap cursor-pointer border-0 bg-transparent text-md leading-none text-paper"
             aria-label="Đóng thông báo"
             onClick={() => {
               dismissToast(t.id);

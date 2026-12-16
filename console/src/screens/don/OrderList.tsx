@@ -41,7 +41,9 @@ import { shortTime } from "../../app/time";
 import {
   BulkBar,
   Button,
+  buttonClass,
   Checkbox,
+  cn,
   Count,
   DataTable,
   FilterBar,
@@ -55,12 +57,12 @@ import {
   StatusChip,
   Tabs,
   TextField,
-  WorkSplit,
-  usePickQueue,
-  useWorkQueue,
   type BulkAction,
   type BulkProblem,
   type DataColumn,
+  usePickQueue,
+  useWorkQueue,
+  WorkSplit,
 } from "../../ui";
 import { displayPhone } from "../len-don/orderRules";
 import { coverPicture } from "../products/productRules";
@@ -623,7 +625,7 @@ export function OrderList() {
           <span className="o-code-top">
             <button
               type="button"
-              className="ui-btn ui-btn-text ui-btn-sm num o-code-btn"
+              className={cn(buttonClass("text", "sm"), "num o-code-btn")}
               onClick={() => {
                 pick.open(o.id);
               }}

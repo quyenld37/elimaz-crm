@@ -1,5 +1,5 @@
 /* Lớp riêng của màn Kho M3 (Đóng gói, phiếu nhặt, Nhận hàng hoàn), chép từ docs/mockups/m3/m3.css (.c-chk,
-   .q3, .rline, .paper, .fx) và khối <style> của docs/mockups/m3/kho.html (.who-c). Lớp đã có dùng lại: .lblbar, .lbl,
+   .q3, .rline, .paper, .fx) và khối \3c style> của docs/mockups/m3/kho.html (.who-c). Lớp đã có dùng lại: .lblbar, .lbl,
    .scroll-x, .toast, .tl (don.css), .sp (len-don.css), .oitem (khach.css), .tbl, .check, .box, .chip, .empty, .cols
    (styles.css). Chỉ dùng biến có sẵn: không màu, cỡ chữ, bo góc mới. Không có gì chỉ hiện khi rê chuột. */
 

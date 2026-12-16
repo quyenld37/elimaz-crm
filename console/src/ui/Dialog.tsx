@@ -2,13 +2,14 @@
 // Dialog, FormDialog và Drawer: dưới 760px (CSS) mọi hộp thành tấm trượt từ đáy, nút to hết bề ngang.
 // Esc và bấm nền chỉ đóng khi không `busy` (đang lưu) và không `dirty` (có chữ chưa lưu). Bẫy phím Tab trong hộp,
 // trả focus về chỗ cũ khi đóng; hộp mở chồng lên nhau thì chỉ hộp trên cùng nhận Esc.
-import { useEffect, useId, useRef, type SyntheticEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useId, useRef, type SyntheticEvent, type ReactNode } from "react";
+import { Dialog as ShadDialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "./cn";
+import { useIsPhone } from "./useIsPhone";
 
 export type DialogTone = "plain" | "info" | "warn" | "danger";
 
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const TRASH = (
   <svg
     className="ui-trash"
@@ -28,9 +29,6 @@ const TRASH = (
 const ICON: Record<DialogTone, ReactNode> = { plain: "", info: "?", warn: "!", danger: TRASH };
 
 /** Chồng các lớp đang mở: chỉ lớp trên cùng nhận Esc và Tab. */
-const stack: symbol[] = [];
-/** Giá trị overflow của trang trước khi hộp đầu tiên mở (nhiều hộp chồng nhau chỉ khóa và trả một lần). */
-let savedOverflow = "";
 
 export interface OverlayProps {
   open: boolean;
@@ -72,77 +70,38 @@ export function Overlay({
   tone,
   wide = false,
 }: OverlayProps) {
-  const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const closeRef = useRef(onClose);
-  const lockedRef = useRef(false);
-  useEffect(() => {
-    closeRef.current = onClose;
-    lockedRef.current = busy || dirty;
-  });
+  const phone = useIsPhone();
+  const locked = busy || dirty;
+  // Đóng hộp thì focus về chỗ đang đứng lúc mở (màn không dùng DialogTrigger nên Radix không biết nút mở).
+  const before = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const me = Symbol("overlay");
-    if (stack.length === 0) {
-      savedOverflow = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-    }
-    stack.push(me);
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const el = panel.current;
-    const first = el?.querySelector<HTMLElement>("[data-autofocus]") ?? el?.querySelector<HTMLElement>(FOCUSABLE);
-    (first ?? el)?.focus();
-    function onKey(e: KeyboardEvent) {
-      if (stack[stack.length - 1] !== me) return;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        if (!lockedRef.current) closeRef.current();
-        return;
-      }
-      if (e.key !== "Tab" || el === null) return;
-      const items = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)];
-      if (items.length === 0) {
-        e.preventDefault();
-        return;
-      }
-      const head = items[0];
-      const tail = items[items.length - 1];
-      if (head === undefined || tail === undefined) return;
-      if (e.shiftKey && (document.activeElement === head || document.activeElement === el)) {
-        e.preventDefault();
-        tail.focus();
-      } else if (!e.shiftKey && document.activeElement === tail) {
-        e.preventDefault();
-        head.focus();
-      }
-    }
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      const at = stack.indexOf(me);
-      if (at >= 0) stack.splice(at, 1);
-      if (stack.length === 0) document.body.style.overflow = savedOverflow;
-      if (before?.isConnected === true) before.focus();
-    };
-  }, [open]);
-
-  if (!open) return null;
+  const Title = kind === "drawer" ? SheetTitle : DialogTitle;
   const inner = (
     <>
-      <div className="ui-dlg-h">
+      <div className="ui-dlg-h flex items-center gap-3 border-b border-rule px-5 py-4">
         {tone !== "plain" && (
-          <span className={`ui-dlg-ic ui-dlg-ic-${tone}`} aria-hidden="true">
+          <span
+            className={cn(
+              `ui-dlg-ic ui-dlg-ic-${tone}`,
+              "flex size-8 flex-none items-center justify-center rounded-full bg-ink font-body text-md leading-none font-bold text-paper",
+              tone === "danger" && "bg-buy",
+            )}
+            aria-hidden="true"
+          >
             {ICON[tone]}
           </span>
         )}
-        <b id={titleId} className="ui-dlg-title">
+        <Title
+          id={titleId}
+          className="ui-dlg-title min-w-0 flex-1 font-display text-xl leading-[1.3] font-bold wrap-anywhere text-title"
+        >
           {title}
-        </b>
+        </Title>
         {closeButton && (
           <button
             type="button"
-            className="ui-dlg-x"
+            className="ui-dlg-x ml-auto flex size-7.5 flex-none cursor-pointer items-center justify-center rounded-r border border-rule bg-paper text-label focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-muted-foreground"
             aria-label="Đóng"
             disabled={busy}
             onClick={onCloseClick ?? onClose}
@@ -151,42 +110,111 @@ export function Overlay({
           </button>
         )}
       </div>
-      <div className={tone === "plain" ? "ui-dlg-b ui-dlg-b-full" : "ui-dlg-b"}>{children}</div>
-      {footer !== undefined && <div className="ui-dlg-f">{footer}</div>}
+      <div
+        className={cn(
+          "ui-dlg-b grid min-h-0 gap-2.5 overflow-y-auto text-small text-label",
+          tone === "plain" ? "ui-dlg-b-full px-4.5 py-3" : "pt-1 pr-4.5 pb-3.5 pl-4.5 md:pl-15.5",
+          kind === "drawer" && "flex-1 px-4 py-3",
+        )}
+      >
+        {children}
+      </div>
+      {footer !== undefined && (
+        <div
+          className={cn(
+            "ui-dlg-f flex flex-col-reverse flex-wrap items-center justify-end gap-2 bg-paper px-4 pt-2.5 pb-4 md:flex-row md:border-t md:border-rule md:px-5 md:py-3",
+            "[&_.ui-btn]:min-w-24 max-md:[&_.ui-btn]:w-full max-md:[&_.ui-btn-wrap]:w-full md:[&_.ui-btn-wrap]:contents",
+            "[&_.ui-btn-why]:-order-1 [&_.ui-btn-why]:mr-auto [&_.ui-btn-why]:max-w-none [&_.ui-btn-why]:text-small",
+          )}
+        >
+          {footer}
+        </div>
+      )}
     </>
   );
   function submit(e: SyntheticEvent) {
     e.preventDefault();
     onSubmit?.();
   }
-  return createPortal(
-    <div
-      className={`ui-scrim ui-scrim-${kind}`}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !lockedRef.current) onClose();
-      }}
-    >
-      <div
-        ref={panel}
-        className={`ui-panel ui-panel-${kind}${wide ? " ui-panel-wide" : ""}`}
-        role={role}
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={describedBy}
-        aria-busy={busy ? true : undefined}
-        tabIndex={-1}
-      >
-        <div className="ui-grab" aria-hidden="true" />
-        {onSubmit !== undefined ? (
-          <form className="ui-panel-form" onSubmit={submit} noValidate>
-            {inner}
-          </form>
-        ) : (
-          inner
+  const body = (
+    <>
+      <div className="ui-grab mx-auto mt-2 h-1 w-9 rounded-xs bg-rule md:hidden" aria-hidden="true" />
+      {onSubmit !== undefined ? (
+        <form className="ui-panel-form flex min-h-0 flex-col" onSubmit={submit} noValidate>
+          {inner}
+        </form>
+      ) : (
+        inner
+      )}
+    </>
+  );
+  // Dialog, Sheet của shadcn/ui (Task 704): Radix lo khóa cuộn trang, giữ focus trong hộp, Esc và bấm nền đóng (trừ khi
+  // đang lưu hay còn thay đổi chưa lưu), xếp chồng hộp, trả focus về chỗ cũ. Ô `data-autofocus` được focus trước.
+  const shared = {
+    role,
+    "aria-modal": true,
+    "aria-describedby": describedBy,
+    "aria-busy": busy ? true : undefined,
+    // Bấm nền: đóng bằng onPointerDown của lớp nền (dưới), chặn đường đóng mặc định của Radix để không đóng hai lần.
+    onPointerDownOutside: (e: Event) => {
+      e.preventDefault();
+    },
+    onCloseAutoFocus: (e: Event) => {
+      e.preventDefault();
+      if (before.current?.isConnected === true) before.current.focus();
+      before.current = null;
+    },
+    onOpenAutoFocus: (e: Event) => {
+      // Lúc này focus chưa vào hộp: nhớ chỗ cũ để trả lại khi đóng.
+      before.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const box = e.currentTarget;
+      const first = box instanceof HTMLElement ? box.querySelector<HTMLElement>("[data-autofocus]") : null;
+      if (first !== null) {
+        e.preventDefault();
+        first.focus();
+      }
+    },
+  } as const;
+  const onScrim = () => {
+    if (!locked) onClose();
+  };
+  const onOpenChange = (next: boolean) => {
+    if (!next && !locked) onClose();
+  };
+  const panel = cn(
+    `ui-panel ui-panel-${kind}`,
+    "flex max-h-[88dvh] flex-col gap-0 overflow-hidden rounded-t-card bg-paper p-0 pb-[env(safe-area-inset-bottom,0)] font-body text-sm text-ink shadow-pop ring-0 focus:outline-none",
+  );
+  if (kind === "drawer")
+    return (
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent
+          {...shared}
+          side={phone ? "bottom" : "right"}
+          showCloseButton={false}
+          overlayProps={{ className: "ui-scrim ui-scrim-drawer", onPointerDown: onScrim }}
+          className={cn(panel, "md:max-h-none md:w-[min(360px,88%)] md:max-w-none md:rounded-l-box md:rounded-r-none")}
+        >
+          {body}
+        </SheetContent>
+      </Sheet>
+    );
+  return (
+    <ShadDialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        {...shared}
+        showCloseButton={false}
+        overlayProps={{ className: "ui-scrim ui-scrim-dialog", onPointerDown: onScrim }}
+        className={cn(
+          panel,
+          "max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0",
+          "md:max-h-[calc(100dvh-40px)] md:w-[calc(100%-40px)] md:max-w-110 md:rounded-box",
+          wide && "ui-panel-wide md:max-w-270",
         )}
-      </div>
-    </div>,
-    document.body,
+      >
+        {body}
+      </DialogContent>
+    </ShadDialog>
   );
 }
 

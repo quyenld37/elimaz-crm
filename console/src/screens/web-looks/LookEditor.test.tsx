@@ -27,6 +27,7 @@ import {
   stubDialog,
   type Fake,
 } from "./lookTestkit";
+import { isChecked } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -51,7 +52,10 @@ const pickMenu = (name: string) => {
   openMenu();
   fireEvent.click(screen.getByRole("menuitem", { name }));
 };
-const rows = () => within(screen.getByRole("list", { name: "Danh sách bộ phối" })).getAllByRole("listitem");
+const rows = () =>
+  within(screen.getByRole("list", { name: "Danh sách bộ phối", hidden: true })).getAllByRole("listitem", {
+    hidden: true,
+  });
 const homeBox = (n: number) => screen.getByRole("checkbox", { name: `Trang chủ: bộ ${String(n)}` });
 const locked = (el: HTMLElement) =>
   el.closest("fieldset")?.disabled === true ||
@@ -324,7 +328,7 @@ describe("Sửa một bộ (trạng thái B)", () => {
     pickMenu("Nhân bản");
     expect(rows()).toHaveLength(3);
     expect(screen.getByRole("heading", { name: "Bộ 2 · Tiệc cuối năm công ty" })).toBeTruthy();
-    expect(homeBox(2)).toHaveProperty("checked", false);
+    expect(isChecked(homeBox(2))).toBe(false);
     fireEvent.click(within(rows()[0] ?? document.body).getByRole("button", { name: /Tiệc cuối năm công ty/ }));
     pickMenu("Xóa…");
     const dlg = screen.getByRole("dialog", { name: 'Xóa bộ "Tiệc cuối năm công ty"?' });

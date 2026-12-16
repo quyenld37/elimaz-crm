@@ -13,6 +13,7 @@ import { FILTERS_STORAGE_KEY, SOUND_STORAGE_KEY } from "./inboxRules";
 import { ME, P1, P2, account, all, conv, convId, inboxFake, stubInbox, tag, type InboxFake } from "./inboxTestkit";
 import { screens } from "./route";
 import { CONVERSATION_TOPIC } from "./useConversationList";
+import { changeValue } from "../../ui/selectTestkit";
 
 beforeEach(() => {
   localStorage.clear();
@@ -88,7 +89,7 @@ it("chọn Của tôi → yêu cầu có assignee=me, URL có tham số, Bỏ l�
   // "Bỏ lọc" và bộ lọc phụ nằm trong menu "Mọi Page ▾" (C-c).
   fireEvent.click(screen.getByRole("button", { name: "Tài khoản kênh" }));
   expect(screen.getAllByRole("button", { name: "Bỏ lọc" }).length).toBeGreaterThan(0);
-  fireEvent.change(screen.getByLabelText("Nhãn"), { target: { value: tag(1).id } });
+  changeValue(screen.getByLabelText("Nhãn"), tag(1).id);
   await waitFor(() => {
     expect(lastList(f).get("tagId")).toBe(tag(1).id);
   });
@@ -265,7 +266,7 @@ it("HV6/C-c: ô tìm + ô Mọi Page ▾; 4 nhãn lọc nhanh; trạng thái, ng
   expect(screen.queryByLabelText("Trạng thái")).toBeNull();
   expect(screen.queryByLabelText("Loại")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Tài khoản kênh" }));
-  fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "pending" } });
+  changeValue(screen.getByLabelText("Trạng thái"), "pending");
   await waitFor(() => {
     expect(lastList(f).get("status")).toBe("pending");
   });
@@ -305,7 +306,7 @@ it("HV6: gõ vào ô tìm rồi URL cập nhật thì ô không bị dựng lạ
   await screen.findByText("Phạm Thu Trang");
   const box = screen.getByRole<HTMLInputElement>("searchbox", { name: "Tìm theo tên hoặc SĐT khách" });
   box.focus();
-  fireEvent.change(box, { target: { value: "Trang" } });
+  changeValue(box, "Trang");
   await waitFor(() => {
     expect(router.state.location.search).toContain("q=Trang");
   });

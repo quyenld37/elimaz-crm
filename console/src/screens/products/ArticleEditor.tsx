@@ -306,7 +306,7 @@ function BlockCard({
       break;
   }
   return (
-    <div className={`block${invalid ? " is-err" : ""}`} data-testid="article-block">
+    <div className={`art-block${invalid ? " is-err" : ""}`} data-testid="article-block">
       <div className="block-h">
         <span className="grow">
           {n} · {BLOCK_LABEL[b.type]}

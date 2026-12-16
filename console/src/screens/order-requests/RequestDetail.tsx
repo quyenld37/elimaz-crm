@@ -6,7 +6,7 @@ import { Link, useParams } from "react-router";
 import type { Order, OrderRequest } from "../../api";
 import { errorMessage } from "../../app/errors";
 import { shortTime } from "../../app/time";
-import { Button, DataTable, Notice, PageHeader, Stack, StatusChip } from "../../ui";
+import { Button, buttonClass, DataTable, Notice, PageHeader, Stack, StatusChip } from "../../ui";
 import { formatMoney } from "../products/productRules";
 import { useRequest, useRequestOrder, usePerms } from "./requestData";
 import {
@@ -139,7 +139,7 @@ function Photos({ r }: { r: OrderRequest }) {
               <div key={f.fileId} className="img-tile">
                 <div className="img-ph">{`Ảnh ${String(i + 1)}`}</div>
                 <div className="img-b">
-                  <a className="ui-btn ui-btn-text ui-btn-sm" href={url} target="_blank" rel="noopener noreferrer">
+                  <a className={buttonClass("text", "sm")} href={url} target="_blank" rel="noopener noreferrer">
                     Mở ảnh
                   </a>
                   <span className="xs muted">Mở ở tab mới · link có hạn 10 phút</span>

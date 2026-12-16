@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reply } from "../../app/screenTestkit";
 import { DialogHost } from "../../ui";
 import { K2, K3, LONG_NAME, SECRET, installFake, renderAt, stubDialog, type Fake } from "./serviceKeysTestkit";
+import { isChecked } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -95,8 +96,8 @@ describe("tạo khóa (trạng thái B, C)", () => {
     const d = await openCreate();
     const boxes = within(d).getAllByRole<HTMLInputElement>("checkbox");
     expect(boxes).toHaveLength(10);
-    expect(boxes.filter((b) => b.checked)).toHaveLength(9);
-    expect(within(d).getByRole<HTMLInputElement>("checkbox", { name: /Mua flash sale/ }).checked).toBe(false);
+    expect(boxes.filter((b) => isChecked(b))).toHaveLength(9);
+    expect(isChecked(within(d).getByRole("checkbox", { name: /Mua flash sale/ }))).toBe(false);
     fireEvent.change(within(d).getByRole("textbox", { name: "Tên khóa" }), {
       target: { value: "  Website ELIMAZ — bản mới  " },
     });
@@ -224,7 +225,7 @@ describe("tạo khóa (trạng thái B, C)", () => {
     expect(within(d).getByText("Tên 1–80 ký tự")).toBeTruthy();
     fireEvent.change(within(d).getByRole("textbox", { name: "Tên khóa" }), { target: { value: "Khóa" } });
     expect(submit.disabled).toBe(false);
-    for (const b of within(d).getAllByRole<HTMLInputElement>("checkbox")) if (b.checked) fireEvent.click(b);
+    for (const b of within(d).getAllByRole<HTMLInputElement>("checkbox")) if (isChecked(b)) fireEvent.click(b);
     expect(within(d).getByText("Chọn ít nhất một quyền")).toBeTruthy();
     expect(submit.disabled).toBe(true);
     fireEvent.click(within(d).getByRole("checkbox", { name: /Đọc danh mục/ }));
@@ -320,9 +321,10 @@ describe("khóa hiện một lần (W13, mockup mục 9)", () => {
     const once = await created();
     fireEvent.click(within(once).getByRole("button", { name: "Chép" }));
     expect(await within(once).findByText(/Chưa chép được\. Bấm vào ô khóa/)).toBeTruthy();
-    const scrim = once.parentElement;
+    // Nền mờ của Dialog shadcn (Task 704) nằm cạnh hộp, đóng bằng pointerdown.
+    const scrim = document.querySelector(".ui-scrim");
     if (scrim === null) throw new Error("không có nền");
-    fireEvent.mouseDown(scrim);
+    fireEvent.pointerDown(scrim);
     expect(await screen.findByRole("alertdialog", { name: "Bạn đã chép khóa chưa?" })).toBeTruthy();
   });
 });
@@ -332,6 +334,6 @@ describe("đường dẫn (W17)", () => {
     renderAt();
     await table();
     const crumb = screen.getByRole("navigation", { name: "Đường dẫn" });
-    expect(crumb.textContent).toBe("Cài đặtKhóa dịch vụ");
+    expect(crumb.textContent).toBe("Cài đặt/Khóa dịch vụ");
   });
 });

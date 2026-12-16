@@ -29,6 +29,7 @@ import {
   Checkbox,
   DataTable,
   DateTimeField,
+  ERR,
   IconButton,
   LoadingState,
   Notice,
@@ -39,9 +40,9 @@ import {
   StatusChip,
   TextField,
   toast,
+  type DataColumn,
   useConflict,
   useUnsavedGuard,
-  type DataColumn,
 } from "../../ui";
 import { StateDialog, usePreview, type StateMode } from "./CampaignDialogs";
 import {
@@ -142,7 +143,7 @@ function TargetPicker(o: {
           ? `Đã chọn ${String(n)}/${String(TARGET_MAX)} — bỏ bớt một mục để chọn thêm.`
           : `Đã chọn ${String(n)}/${String(TARGET_MAX)}`}
       </p>
-      {o.error !== undefined && <div className="ui-err">{o.error}</div>}
+      {o.error !== undefined && <div className={ERR}>{o.error}</div>}
       {n > 0 && (
         <div className="picks">
           {o.picked.map((t) => (

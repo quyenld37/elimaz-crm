@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ActionMenu } from "./ActionMenu";
 
@@ -23,13 +23,15 @@ function setup() {
 }
 
 describe("ActionMenu", () => {
-  it("đóng lúc đầu; bấm mở, focus vào mục đầu; chọn mục chạy việc và đóng", () => {
+  it("đóng lúc đầu; bấm mở (focus vào menu, ↓ tới mục đầu); chọn mục chạy việc và đóng", () => {
     const { sua } = setup();
     const trigger = screen.getByRole("button", { name: "Thao tác đơn DH001" });
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("menu")).toBeNull();
     fireEvent.click(trigger);
-    expect(screen.getByRole("menu")).toBeTruthy();
+    // Radix (DropdownMenu của shadcn, Task 704): mở bằng chuột thì focus vào khung menu; ↓ tới mục đầu.
+    expect(document.activeElement).toBe(screen.getByRole("menu"));
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "ArrowDown" });
     expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Sửa" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Sửa" }));
     expect(sua).toHaveBeenCalledTimes(1);
@@ -48,26 +50,36 @@ describe("ActionMenu", () => {
     expect(screen.getByRole("menu")).toBeTruthy();
   });
 
-  it("↑ ↓ đi vòng qua các mục không khóa; Escape đóng và trả focus", () => {
+  it("↑ ↓ đi vòng qua các mục không khóa; Escape đóng và trả focus", async () => {
     setup();
     const trigger = screen.getByRole("button", { name: "Thao tác đơn DH001" });
     fireEvent.click(trigger);
-    const menu = screen.getByRole("menu");
-    fireEvent.keyDown(menu, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Xóa" }));
-    fireEvent.keyDown(menu, { key: "ArrowDown" });
+    // Phím gửi vào chỗ đang có focus, như trên trình duyệt; Radix dời focus sau một nhịp.
+    const key = async (k: string) => {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: k });
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 0));
+      });
+    };
+    await key("ArrowDown");
     expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Sửa" }));
-    fireEvent.keyDown(menu, { key: "ArrowUp" });
+    await key("ArrowDown");
     expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Xóa" }));
-    fireEvent.keyDown(menu, { key: "Escape" });
+    await key("ArrowDown");
+    expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Sửa" }));
+    await key("ArrowUp");
+    expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Xóa" }));
+    await key("Escape");
     expect(screen.queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("bấm ra ngoài thì đóng", () => {
+  it("bấm ra ngoài thì đóng", async () => {
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Thao tác đơn DH001" }));
-    fireEvent.mouseDown(document.body);
+    // Radix gắn bộ nghe "bấm ra ngoài" sau một nhịp; trình duyệt phát pointerdown trước mousedown.
+    await new Promise((r) => setTimeout(r, 0));
+    fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("menu")).toBeNull();
   });
 

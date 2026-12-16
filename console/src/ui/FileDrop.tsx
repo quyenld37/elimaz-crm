@@ -1,8 +1,12 @@
 // Tải ảnh, tệp (Task 567, mockup mục 2). Ô chỉ nhận, kiểm loại và dung lượng, rồi đưa tệp cho màn; việc tải lên và
 // tiến độ là của màn (qua `items`). Đổi thứ tự bằng nút (dùng được bằng bàn phím), ảnh đầu là ảnh bìa.
+import { cn } from "./cn";
+import { ERR, FLD, HINT } from "./fieldStyles";
 import { useId, useRef, useState, type DragEvent } from "react";
 
 const MB = 1024 * 1024;
+
+const MINI = "size-5.5 cursor-pointer rounded-full border-0 bg-paper text-ink shadow-pop max-md:size-7";
 
 export interface RejectedFile {
   file: File;
@@ -81,9 +85,13 @@ export function FileDrop(p: FileDropProps) {
     receive(Array.from(e.dataTransfer.files));
   };
   return (
-    <div className="ui-fld">
+    <div className={FLD}>
       <div
-        className={`ui-drop${over ? " ui-drop-over" : ""}${off ? " ui-drop-off" : ""}`}
+        className={cn(
+          "ui-drop relative grid justify-items-center gap-1.5 rounded-box border-[1.5px] border-dashed border-edge p-4 text-center text-small text-label",
+          over && "ui-drop-over border-ink bg-surface",
+          off && "ui-drop-off border-rule bg-surface text-muted-foreground",
+        )}
         data-testid="file-drop-zone"
         onDragOver={(e) => {
           e.preventDefault();
@@ -97,7 +105,7 @@ export function FileDrop(p: FileDropProps) {
         <input
           id={inputId}
           type="file"
-          className="ui-drop-in"
+          className="ui-drop-in absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
           aria-label={p.label}
           accept={[...p.accept, ...(p.extensions ?? [])].join(",")}
           multiple={p.multiple === true}
@@ -110,13 +118,13 @@ export function FileDrop(p: FileDropProps) {
         <label htmlFor={inputId} className="ui-drop-lbl" aria-hidden="true">
           Kéo {noun} vào đây hoặc bấm để chọn
         </label>
-        <div className="ui-hint">
+        <div className={HINT}>
           {p.accept.map(mimeName).join(", ")} · tối đa {mbText(p.maxBytes)} mỗi {noun}
         </div>
-        {off && p.disabledReason !== undefined && <div className="ui-hint">{p.disabledReason}</div>}
+        {off && p.disabledReason !== undefined && <div className={HINT}>{p.disabledReason}</div>}
       </div>
       {rejected.length > 0 && (
-        <ul className="ui-err ui-rej" role="alert">
+        <ul className={cn(ERR, "ui-rej m-0 pl-4")} role="alert">
           {rejected.map((r, i) => (
             <li key={`${r.file.name}-${String(i)}`}>{`${r.file.name}: ${r.reason}`}</li>
           ))}
@@ -156,7 +164,7 @@ export function ImageUpload(p: ImageUploadProps) {
   // Ảnh đang được kéo trong danh sách (Task 634, mockup "kéo để đổi thứ tự"). null: kéo tệp từ máy, không đổi chỗ.
   const dragging = useRef<string | null>(null);
   return (
-    <div className="ui-fld">
+    <div className={FLD}>
       <FileDrop
         label={p.label}
         accept={p.accept ?? ["image/jpeg", "image/png", "image/webp"]}
@@ -170,10 +178,13 @@ export function ImageUpload(p: ImageUploadProps) {
         onReject={p.onReject}
       />
       {p.items.length > 0 && (
-        <ul className="ui-thumbs">
+        <ul className="ui-thumbs m-0 flex list-none flex-wrap gap-2 p-0">
           {p.items.map((it, i) => (
             <li
-              className={`ui-thumb${it.error !== undefined ? " ui-thumb-bad" : ""}`}
+              className={cn(
+                "ui-thumb relative h-22.5 w-18 flex-none cursor-grab overflow-hidden rounded-xs bg-surface",
+                it.error !== undefined && "ui-thumb-bad border border-dashed border-edge bg-surface-strong",
+              )}
               key={it.id}
               draggable
               onDragStart={(e) => {
@@ -197,26 +208,35 @@ export function ImageUpload(p: ImageUploadProps) {
               }}
             >
               {it.error !== undefined ? (
-                <span className="ui-thumb-err">{it.error}</span>
+                <span className="ui-thumb-err flex h-full items-center justify-center p-0.5 text-center text-2xs text-muted-foreground">
+                  {it.error}
+                </span>
               ) : it.url !== undefined ? (
-                <img src={it.url} alt={it.name} />
+                <img src={it.url} alt={it.name} className="size-full object-cover" />
               ) : null}
-              {i === 0 && <span className="ui-thumb-cover">Ảnh bìa</span>}
+              {i === 0 && (
+                <span className="ui-thumb-cover absolute bottom-0.5 left-0.5 rounded-full bg-ink px-1.25 py-px text-2xs text-paper">
+                  Ảnh bìa
+                </span>
+              )}
               {it.progress !== undefined && it.error === undefined && (
                 <span
-                  className="ui-thumb-prog"
+                  className="ui-thumb-prog absolute inset-x-1.5 bottom-6 h-1 rounded-2xs bg-paper"
                   role="progressbar"
                   aria-label={`Đang tải ${it.name}`}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.round(it.progress * 100)}
                 >
-                  <span style={{ width: `${String(Math.round(it.progress * 100))}%` }} />
+                  <span
+                    className="block h-full rounded-2xs bg-ink"
+                    style={{ width: `${String(Math.round(it.progress * 100))}%` }}
+                  />
                 </span>
               )}
               <button
                 type="button"
-                className="ui-thumb-x"
+                className={cn("ui-thumb-x absolute top-0.5 right-0.5 text-2xs", MINI)}
                 aria-label={`Xóa ảnh ${it.name}`}
                 onClick={() => {
                   p.onRemove(it.id);
@@ -224,10 +244,11 @@ export function ImageUpload(p: ImageUploadProps) {
               >
                 ✕
               </button>
-              <span className="ui-thumb-mv">
+              <span className="ui-thumb-mv absolute top-0.5 left-0.5 grid gap-0.5">
                 {i > 0 && (
                   <button
                     type="button"
+                    className={cn("text-2xs", MINI)}
                     aria-label={`Đưa ${it.name} lên trước`}
                     onClick={() => {
                       p.onMove(it.id, i - 1);
@@ -239,6 +260,7 @@ export function ImageUpload(p: ImageUploadProps) {
                 {i < p.items.length - 1 && (
                   <button
                     type="button"
+                    className={cn("text-2xs", MINI)}
                     aria-label={`Đưa ${it.name} ra sau`}
                     onClick={() => {
                       p.onMove(it.id, i + 1);

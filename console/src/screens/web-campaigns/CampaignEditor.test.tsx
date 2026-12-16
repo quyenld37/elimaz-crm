@@ -21,6 +21,7 @@ import {
   stubDialog,
   type Fake,
 } from "./campaignTestkit";
+import { changeValue } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -34,7 +35,7 @@ afterEach(() => {
 });
 
 const type = (el: HTMLElement, v: string) => {
-  fireEvent.change(el, { target: { value: v } });
+  changeValue(el, v);
 };
 /** Ô theo nhãn (bỏ " *": ui/ vẽ dấu * riêng, ẩn với trình đọc) khớp từ đầu nhãn. */
 const field = (name: string) =>
@@ -103,13 +104,13 @@ describe("Tạo chiến dịch", () => {
   it("đổi phạm vi sang sản phẩm: bỏ đích đã chọn, tìm theo kind=product", async () => {
     await openNew();
     fireEvent.click(await screen.findByRole("checkbox", { name: /Đầm công sở/ }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Phạm vi" }), { target: { value: "products" } });
+    changeValue(screen.getByRole("combobox", { name: "Phạm vi" }), "products");
     expect(screen.getByText("Đã chọn 0/30")).toBeTruthy();
     await waitFor(() => {
       expect(fake.targetCalls.at(-1)?.get("kind")).toBe("product");
     });
     expect(screen.getByLabelText("Tìm sản phẩm theo mã hoặc tên")).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox", { name: "Phạm vi" }), { target: { value: "all" } });
+    changeValue(screen.getByRole("combobox", { name: "Phạm vi" }), "all");
     expect(screen.queryByText(/Đã chọn/)).toBeNull();
   });
 

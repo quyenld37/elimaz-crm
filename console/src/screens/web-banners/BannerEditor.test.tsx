@@ -40,7 +40,10 @@ afterEach(() => {
 });
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
-const rows = () => within(screen.getByRole("list", { name: "Banner trên trang chủ" })).getAllByRole("listitem");
+const rows = () =>
+  within(screen.getByRole("list", { name: "Banner trên trang chủ", hidden: true })).getAllByRole("listitem", {
+    hidden: true,
+  });
 /** Ô bị khóa: chính ô hay fieldset bao nó (jsdom không đổi thuộc tính disabled của ô trong fieldset khóa). */
 const locked = (el: HTMLElement) =>
   el.closest("fieldset")?.disabled === true ||

@@ -23,6 +23,7 @@ import {
   stubDialog,
   type Fake,
 } from "./warehouseTestkit";
+import { changeValue, isChecked } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -113,7 +114,7 @@ describe("Đóng gói — danh sách", () => {
       expect(fake.listCalls.at(-1)?.get("packingStatus")).toBe("packed");
     });
     expect(fake.listCalls.at(-1)?.get("labelPrinted")).toBeNull();
-    fireEvent.change(screen.getByRole("combobox", { name: "Kho" }), { target: { value: WH2 } });
+    changeValue(screen.getByRole("combobox", { name: "Kho" }), WH2);
     await waitFor(() => {
       expect(fake.listCalls.at(-1)?.get("warehouseId")).toBe(WH2);
     });
@@ -381,7 +382,7 @@ describe("Đóng gói — trần chọn", () => {
       fake.rows = Array.from({ length: total }, (_, i) => packRow(i + 1));
       renderAt("/warehouse/pack");
       await screen.findByRole("row", { name: /DH0001201\b/ });
-      fireEvent.change(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), { target: { value: "100" } });
+      changeValue(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), "100");
       fireEvent.click(screen.getByRole("checkbox", { name: "Chọn tất cả" }));
       const bar = await screen.findByRole("region", BAR);
       expect(within(bar).getByText("100 đơn đã chọn")).toBeTruthy();
@@ -390,9 +391,9 @@ describe("Đóng gói — trần chọn", () => {
       expect(within(screen.getByRole("region", BAR)).getByText("200 đơn đã chọn")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
       const last = await screen.findByRole<HTMLInputElement>("checkbox", { name: `Chọn DH00012${String(total)}` });
-      expect(last.checked).toBe(false);
+      expect(isChecked(last)).toBe(false);
       fireEvent.click(last);
-      expect(last.checked).toBe(false);
+      expect(isChecked(last)).toBe(false);
       expect(await screen.findByRole("alert")).toBeTruthy();
       expect(within(screen.getByRole("region", BAR)).getByText("200 đơn đã chọn")).toBeTruthy();
       fireEvent.click(within(bar).getByRole("button", { name: "Bỏ chọn" }));

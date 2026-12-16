@@ -1,5 +1,7 @@
 // Thẻ (Task 569, mockup mục 8): đổi nhóm xem trong cùng một trang ("Đang dùng 24", "Đã ngừng 3"). Bàn phím: ← → đổi
 // thẻ (bỏ thẻ khóa, vòng tròn), Home/End về đầu/cuối; chỉ thẻ đang chọn nằm trong thứ tự Tab.
+import { Tabs as ShadTabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "./cn";
 import { useEffect, useId, useRef } from "react";
 import { Count } from "./Display";
 import type { Tone } from "./statusTone";
@@ -20,6 +22,15 @@ export interface TabsProps {
   value: string;
   onChange: (key: string) => void;
 }
+
+const DOT: Record<string, string> = {
+  success: "bg-success",
+  attention: "bg-warn",
+  new: "bg-primary",
+  current: "bg-ink",
+  danger: "bg-buy",
+  off: "bg-edge",
+};
 
 export function Tabs({ label, tabs, value, onChange }: TabsProps) {
   const base = useId();
@@ -50,37 +61,53 @@ export function Tabs({ label, tabs, value, onChange }: TabsProps) {
     }
   }
   return (
-    <div className="ui-tabs" role="tablist" aria-label={label} ref={box}>
-      {tabs.map((t) => {
-        const on = t.key === value;
-        return (
-          <button
-            key={t.key}
-            id={`${base}-${t.key}`}
-            type="button"
-            role="tab"
-            className={on ? "ui-tab ui-tab-on" : "ui-tab"}
-            aria-selected={on}
-            tabIndex={on ? 0 : -1}
-            disabled={t.disabled}
-            onClick={() => {
-              onChange(t.key);
-            }}
-            onKeyDown={(e) => {
-              onKey(e, t.key);
-            }}
-          >
-            {t.tone !== undefined && <span className={`ui-dot ui-dot-${t.tone}`} aria-hidden="true" />}
-            {t.label}
-            {t.count !== undefined && (
-              <>
-                {" "}
-                <Count n={t.count} />
-              </>
-            )}
-          </button>
-        );
-      })}
-    </div>
+    // Tabs của shadcn/ui, kiểu "line" (Task 704), theo mockup ux-1612 (m-tabs): cách nhau 24, tab đang chọn chữ chàm vạch
+    // chàm dưới, số đếm viên xám. Chỉ có hàng tab (nội dung do màn vẽ), nên không gắn aria-controls.
+    <ShadTabs value={value} onValueChange={onChange} activationMode="manual" className="ui-tabs-root min-w-0 gap-0">
+      <TabsList
+        variant="line"
+        ref={box}
+        aria-label={label}
+        className="ui-tabs h-auto w-full justify-start gap-6 overflow-x-auto rounded-none border-b border-rule p-0 [scrollbar-width:none] max-md:pr-6 max-md:mask-[linear-gradient(to_right,#000_calc(100%-32px),transparent)]"
+      >
+        {tabs.map((t) => {
+          const on = t.key === value;
+          return (
+            <TabsTrigger
+              key={t.key}
+              value={t.key}
+              id={`${base}-${t.key}`}
+              aria-controls={undefined}
+              tabIndex={on ? 0 : -1}
+              disabled={t.disabled}
+              onKeyDown={(e) => {
+                onKey(e, t.key);
+              }}
+              className={cn(
+                "ui-tab min-h-field flex-none rounded-none border-0 px-0.5 font-body text-sm font-normal text-label data-active:font-semibold data-active:text-primary",
+                "group-data-horizontal/tabs:after:bottom-0 after:bg-primary",
+                "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed",
+                "[&_.ui-count]:bg-surface-strong [&_.ui-count]:text-xs",
+                on && "ui-tab-on",
+              )}
+            >
+              {t.tone !== undefined && (
+                <span
+                  className={cn(`ui-dot ui-dot-${t.tone}`, "inline-block size-2 rounded-full", DOT[t.tone])}
+                  aria-hidden="true"
+                />
+              )}
+              {t.label}
+              {t.count !== undefined && (
+                <>
+                  {" "}
+                  <Count n={t.count} />
+                </>
+              )}
+            </TabsTrigger>
+          );
+        })}
+      </TabsList>
+    </ShadTabs>
   );
 }

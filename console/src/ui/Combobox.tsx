@@ -1,8 +1,10 @@
 // Ô chọn có tìm, thêm mới và chọn nhiều (Task 567, mockup mục 2). Tìm không cần gõ dấu. Không thấy thì cho thêm mới
 // ngay (`onCreate`); việc tạo thật là của màn gọi. Bàn phím: ↑↓ đi, Enter chọn, Esc đóng.
-import { useFloating } from "./useFloating";
-import { useId, useState, type KeyboardEvent } from "react";
+import { Popover } from "radix-ui";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { cn } from "./cn";
 import { FieldBox, useField } from "./Field";
+import { CTL, OPT, OPT_ACTIVE, OPT_META, POP } from "./fieldStyles";
 import { foldVN } from "./fieldFormat";
 
 export interface ComboOption {
@@ -52,16 +54,35 @@ function Popup(props: {
   selected: ReadonlySet<string>;
   onPick: (it: Item) => void;
 }) {
-  const empty = useFloating<HTMLDivElement>("stretch");
-  const list = useFloating<HTMLUListElement>("stretch");
+  // Danh sách nổi bằng Radix Popover neo vào khung ô (ui/Field FieldBox): nằm ở lớp trên cùng, không bị bảng, thẻ, hộp
+  // thoại cuộn cắt mất; hết chỗ phía dưới thì lật lên. Tiêu điểm ở lại ô gõ.
+  const content = (body: ReactNode) => (
+    <Popover.Content
+      side="bottom"
+      align="start"
+      sideOffset={4}
+      collisionPadding={8}
+      onOpenAutoFocus={(e) => {
+        e.preventDefault();
+      }}
+      onCloseAutoFocus={(e) => {
+        e.preventDefault();
+      }}
+      className="z-70 w-(--radix-popover-trigger-width) font-body text-ink"
+    >
+      {body}
+    </Popover.Content>
+  );
   if (props.items.length === 0)
-    return (
-      <div ref={empty} className="ui-pop ui-pop-empty">
-        Không có kết quả.
-      </div>
+    return content(
+      <div className={cn(POP, "ui-pop-empty block p-3 text-small text-muted-foreground")}>Không có kết quả.</div>,
     );
-  return (
-    <ul ref={list} className="ui-pop" role="listbox" id={props.listId}>
+  return content(
+    <ul
+      className={cn(POP, "max-h-[min(260px,var(--radix-popover-content-available-height))]")}
+      role="listbox"
+      id={props.listId}
+    >
       {props.items.map((it, i) => {
         const on = it.kind === "option" && props.selected.has(it.option.value);
         return (
@@ -71,7 +92,12 @@ function Popup(props: {
             role="option"
             aria-selected={on}
             aria-disabled={it.kind === "option" && it.option.disabled === true ? true : undefined}
-            className={`ui-opt${i === props.active ? " ui-opt-act" : ""}${on ? " ui-opt-on" : ""}${it.kind === "create" ? " ui-opt-new" : ""}`}
+            className={cn(
+              OPT,
+              i === props.active && OPT_ACTIVE,
+              on && "ui-opt-on font-semibold",
+              it.kind === "create" && "ui-opt-new border-t border-rule font-medium",
+            )}
             onMouseDown={(e) => {
               e.preventDefault();
               if (it.kind === "option" && it.option.disabled === true) return;
@@ -79,11 +105,11 @@ function Popup(props: {
             }}
           >
             <span>{itemLabel(it, props.createLabel)}</span>
-            {it.kind === "option" && it.option.meta !== undefined && <span className="ui-opt-m">{it.option.meta}</span>}
+            {it.kind === "option" && it.option.meta !== undefined && <span className={OPT_META}>{it.option.meta}</span>}
           </li>
         );
       })}
-    </ul>
+    </ul>,
   );
 }
 
@@ -214,7 +240,7 @@ export function Combobox(p: ComboboxProps) {
           nav={nav}
           items={items}
           value={query ?? (p.value === null ? "" : (selected?.label ?? p.value))}
-          className="ui-ctl"
+          className={cn(CTL, "pr-5")}
           placeholder={p.placeholder}
           disabled={p.disabled}
           describedBy={f.aria}
@@ -225,7 +251,10 @@ export function Combobox(p: ComboboxProps) {
             f.touch();
           }}
         />
-        <span className="ui-chev" aria-hidden="true">
+        <span
+          className="ui-chev pointer-events-none absolute top-1/2 right-3 flex -translate-y-1/2 text-label"
+          aria-hidden="true"
+        >
           <svg
             viewBox="0 0 24 24"
             width="16"
@@ -284,7 +313,7 @@ export function MultiSelect(p: MultiSelectProps) {
   return (
     <FieldBox
       {...f.box}
-      extra="ui-tagin"
+      extra="ui-tagin h-auto flex-wrap gap-1 px-2 py-1"
       popup={
         nav.open ? (
           <Popup
@@ -300,11 +329,14 @@ export function MultiSelect(p: MultiSelectProps) {
     >
       <>
         {p.value.map((v) => (
-          <span className="ui-tag" key={v}>
+          <span
+            className="ui-tag inline-flex items-center gap-0.5 rounded-full border border-rule py-0 pr-1 pl-2.5 font-body text-xs leading-[1.8] font-medium whitespace-nowrap"
+            key={v}
+          >
             {labelOf(v)}
             <button
               type="button"
-              className="ui-tag-x"
+              className="ui-tag-x min-h-6 min-w-6 cursor-pointer border-0 bg-transparent [font:inherit] text-muted-foreground"
               aria-label={`Bỏ ${labelOf(v)}`}
               disabled={p.disabled}
               onClick={() => {
@@ -320,7 +352,7 @@ export function MultiSelect(p: MultiSelectProps) {
           nav={nav}
           items={items}
           value={query}
-          className="ui-ctl ui-tagin-ctl"
+          className={cn(CTL, "ui-tagin-ctl min-h-[calc(var(--tap)-2px)] min-w-20")}
           placeholder={p.placeholder}
           disabled={p.disabled}
           describedBy={f.aria}

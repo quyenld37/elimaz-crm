@@ -145,7 +145,7 @@ describe('Đảo "Thành công" (TI08)', () => {
     renderPanel(sent({ status: "delivered", label: "Thành công" }));
     const b = await moreItem(panel(), 'Đảo "Thành công"');
     await waitFor(() => {
-      expect(panel().textContent).toContain('Cần quyền "Sửa vận đơn" (Chủ, Quản lý)');
+      expect(screen.getByRole("menu").textContent).toContain('Cần quyền "Sửa vận đơn" (Chủ, Quản lý)');
     });
     expect(isOff(b)).toBe(true);
   });
@@ -220,7 +220,7 @@ describe("Giao một phần (TD09, HV29)", () => {
     renderPanel(sent({ status: "shipping", label: "Đang chuyển" }));
     const b = await moreItem(panel(), "Ghi giao một phần");
     await waitFor(() => {
-      expect(panel().textContent).toContain('Cần quyền "Sửa vận đơn" (Chủ, Quản lý)');
+      expect(screen.getByRole("menu").textContent).toContain('Cần quyền "Sửa vận đơn" (Chủ, Quản lý)');
     });
     expect(isOff(b)).toBe(true);
   });

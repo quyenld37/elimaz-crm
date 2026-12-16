@@ -20,6 +20,7 @@ import {
   sale,
   type Fake,
 } from "./flashTestkit";
+import { changeValue } from "../../ui/selectTestkit";
 
 let fake: Fake;
 hookFlashFake((f) => {
@@ -129,7 +130,7 @@ describe("Danh sách", () => {
     await screen.findByText("Đợt số 1");
     await screen.findByText("Đợt số 30");
     expect(screen.getAllByRole("button", { name: /^(Sửa|Xem|Mở)$/u })).toHaveLength(30);
-    fireEvent.change(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), { target: { value: "20" } });
+    changeValue(screen.getByRole("combobox", { name: "Số dòng mỗi trang" }), "20");
     expect(screen.getAllByRole("button", { name: /^(Sửa|Xem|Mở)$/u })).toHaveLength(20);
     fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
     await screen.findByText("Đợt số 30");

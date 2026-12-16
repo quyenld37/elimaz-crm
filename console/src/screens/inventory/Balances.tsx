@@ -21,9 +21,12 @@ import { TOPICS, queryKey } from "../../app/queryClient";
 import {
   ActionMenu,
   Button,
+  buttonClass,
+  cn,
   DataTable,
   Dialog,
   EmptyState,
+  groupDigits,
   LoadingState,
   Notice,
   PageHeader,
@@ -35,7 +38,6 @@ import {
   StatTile,
   StatTiles,
   StatusChip,
-  groupDigits,
   type DataColumn,
 } from "../../ui";
 import { coverUrl } from "../products/productRules";
@@ -194,7 +196,7 @@ export function Balances() {
             <span className="bal-item bal-indent">
               <button
                 type="button"
-                className="ui-btn ui-btn-text ui-btn-sm"
+                className={buttonClass("text", "sm")}
                 onClick={() => {
                   setAll((prev) => new Set(prev).add(r.code));
                 }}
@@ -513,7 +515,7 @@ function GroupCell({ g, open, onToggle }: { g: ProductGroup; open: boolean; onTo
     <span className="bal-item">
       <button
         type="button"
-        className="ui-btn ui-btn-text ui-btn-sm bal-tog"
+        className={cn(buttonClass("text", "sm"), "bal-tog")}
         aria-expanded={open}
         aria-label={`${open ? "Thu gọn" : "Mở"} ${g.code}`}
         onClick={() => {

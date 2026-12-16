@@ -1,4 +1,4 @@
-/* Lớp riêng của màn Bộ phối, chép từ mockup đã duyệt (docs/mockups/m5/web-looks.html khối <style>, m5.css .lk-photo
+/* Lớp riêng của màn Bộ phối, chép từ mockup đã duyệt (docs/mockups/m5/web-looks.html khối \3c style>, m5.css .lk-photo
    .lk-dot .lk-thumbs .lk-thumb .ed .oitem.is-pick .ord .why-hide .pv-frame, m2.css .olist .oitem, m1.css .toast .tag).
    Chỉ dùng biến có sẵn: không màu, cỡ chữ, bo góc mới. Gắn tiền tố .wlk để không đụng màn khác. */
 .wlk .ed {

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Order } from "../../api";
 import { C1, C3, C4, O_OLD, S_MANUAL, S_ZALO, V1, V2, installFake, order, renderForm, type Fake } from "./orderTestkit";
+import { changeValue, findOption, isChecked, selectedValue } from "../../ui/selectTestkit";
 
 let fake: Fake;
 
@@ -23,7 +24,7 @@ const confirmBtn = () => btn("Lưu và xác nhận");
 
 async function pickCustomerByKeys(text = "5678", downs = 0) {
   const box = customerBox();
-  fireEvent.change(box, { target: { value: text } });
+  changeValue(box, text);
   const list = await screen.findByRole("listbox", { name: "Kết quả tìm khách" });
   await within(list).findByText("Trần Thị Thu Hà");
   for (let i = 0; i < downs; i++) fireEvent.keyDown(box, { key: "ArrowDown" });
@@ -32,7 +33,7 @@ async function pickCustomerByKeys(text = "5678", downs = 0) {
 
 async function addProduct(sku: string) {
   const box = productBox();
-  fireEvent.change(box, { target: { value: sku } });
+  changeValue(box, sku);
   const list = await screen.findByRole("listbox", { name: "Kết quả tìm sản phẩm" });
   await within(list).findByText(sku, { exact: false });
   fireEvent.keyDown(box, { key: "Enter" });
@@ -42,19 +43,17 @@ async function addProduct(sku: string) {
 async function fillAddress() {
   // D14: khách có địa chỉ đã lưu thì ô Giao tới là ô chọn; muốn gõ tay phải chọn "Nhập địa chỉ khác".
   const saved = screen.queryByRole("combobox", { name: /^Địa chỉ giao/ });
-  if (saved !== null) fireEvent.change(saved, { target: { value: "other" } });
-  fireEvent.change(screen.getByRole("textbox", { name: "Người nhận *" }), { target: { value: "Nguyễn Văn Tùng" } });
-  fireEvent.change(screen.getByRole("textbox", { name: "SĐT người nhận *" }), { target: { value: "0987 654 321" } });
+  if (saved !== null) changeValue(saved, "other");
+  changeValue(screen.getByRole("textbox", { name: "Người nhận *" }), "Nguyễn Văn Tùng");
+  changeValue(screen.getByRole("textbox", { name: "SĐT người nhận *" }), "0987 654 321");
   const prov = screen.getByRole("combobox", { name: "Tỉnh/thành *" });
-  await within(prov).findByRole("option", { name: "Hà Nội" });
-  fireEvent.change(prov, { target: { value: "01" } });
+  await findOption(prov, "Hà Nội");
+  changeValue(prov, "01");
   const ward = screen.getByRole("combobox", { name: "Xã/phường *" });
-  fireEvent.change(ward, { target: { value: "cau" } });
+  changeValue(ward, "cau");
   await screen.findByRole("option", { name: "Cầu Giấy" });
   fireEvent.keyDown(ward, { key: "Enter" });
-  fireEvent.change(screen.getByRole("textbox", { name: "Số nhà, đường *" }), {
-    target: { value: "Số 12 ngõ 68 Trần Thái Tông" },
-  });
+  changeValue(screen.getByRole("textbox", { name: "Số nhà, đường *" }), "Số 12 ngõ 68 Trần Thái Tông");
 }
 
 /** Chờ nút lưu sáng rồi lưu và xác nhận; trả sau khi màn báo đã tạo đơn. */
@@ -81,7 +80,7 @@ describe("bàn phím (HV03)", () => {
   it('gõ "5678" ở ô khách, ↓ rồi Enter chọn khách thứ hai; gợi ý che giữa SĐT', async () => {
     renderForm();
     const box = customerBox();
-    fireEvent.change(box, { target: { value: "5678" } });
+    changeValue(box, "5678");
     const list = await screen.findByRole("listbox", { name: "Kết quả tìm khách" });
     await within(list).findByText("Trần Thị Thu Hà");
     expect(list.textContent).not.toContain("0912");
@@ -96,7 +95,7 @@ describe("bàn phím (HV03)", () => {
 
   it("dưới 4 số: nhắc gõ ít nhất 4 số cuối, không gọi API", async () => {
     renderForm();
-    fireEvent.change(customerBox(), { target: { value: "567" } });
+    changeValue(customerBox(), "567");
     expect(await screen.findByText("Gõ ít nhất 4 số cuối")).toBeTruthy();
     await new Promise((r) => setTimeout(r, 400)); // quá thời gian chờ gõ (300 ms)
     expect(fake.customerCalls).toEqual([]);
@@ -149,7 +148,7 @@ describe("chọn khách, sản phẩm, tiền (trạng thái A, B)", () => {
 
   it("gợi ý sản phẩm hiện giá và số có thể bán của kho mặc định; dòng có tên dài, số có thể bán đỏ khi còn 1–2", async () => {
     renderForm();
-    fireEvent.change(productBox(), { target: { value: "AO" } });
+    changeValue(productBox(), "AO");
     const list = await screen.findByRole("listbox", { name: "Kết quả tìm sản phẩm" });
     expect(await within(list).findByText("350.000 ₫ · có thể bán 1")).toBeTruthy();
     fireEvent.keyDown(productBox(), { key: "Enter" });
@@ -159,13 +158,13 @@ describe("chọn khách, sản phẩm, tiền (trạng thái A, B)", () => {
 
   it("biến thể không có dòng số dư: trang cuối → hết hàng; còn trang sau (nextCursor) → chưa biết, không báo hết", async () => {
     renderForm();
-    fireEvent.change(productBox(), { target: { value: "TUI" } });
+    changeValue(productBox(), "TUI");
     let list = await screen.findByRole("listbox", { name: "Kết quả tìm sản phẩm" });
     expect(await within(list).findByText("hết hàng")).toBeTruthy();
     cleanup();
     fake.balanceNextCursor = "c2";
     renderForm();
-    fireEvent.change(productBox(), { target: { value: "TUI" } });
+    changeValue(productBox(), "TUI");
     list = await screen.findByRole("listbox", { name: "Kết quả tìm sản phẩm" });
     expect(await within(list).findByText("290.000 ₫")).toBeTruthy();
     expect(within(list).queryByText("hết hàng")).toBeNull();
@@ -178,12 +177,10 @@ describe("chọn khách, sản phẩm, tiền (trạng thái A, B)", () => {
     fake.coupon = { ok: true, discount: 150000, remainingUses: 12 };
     await readyOrder();
     fireEvent.click(screen.getByRole("button", { name: "Thêm 1 DAM0123-BE-M" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Giảm dòng DAM0123-BE-M (đồng)" }), {
-      target: { value: "100.000" },
-    });
-    fireEvent.change(screen.getByRole("textbox", { name: "Phí ship khách trả" }), { target: { value: "30.000" } });
+    changeValue(screen.getByRole("textbox", { name: "Giảm dòng DAM0123-BE-M (đồng)" }), "100.000");
+    changeValue(screen.getByRole("textbox", { name: "Phí ship khách trả" }), "30.000");
     const code = screen.getByRole("textbox", { name: "Mã giảm giá" });
-    fireEvent.change(code, { target: { value: "thu10" } });
+    changeValue(code, "thu10");
     fireEvent.blur(code);
     expect(await screen.findByText("Áp được: giảm 150.000 ₫ · còn 12 lượt")).toBeTruthy();
     const sum = screen.getByRole("region", { name: "Tiền" });
@@ -200,7 +197,7 @@ describe("chọn khách, sản phẩm, tiền (trạng thái A, B)", () => {
     fake.coupon = { ok: false, discount: 0, reason: "exhausted" };
     await readyOrder();
     const code = screen.getByRole("textbox", { name: "Mã giảm giá" });
-    fireEvent.change(code, { target: { value: "FLASH50" } });
+    changeValue(code, "FLASH50");
     fireEvent.keyDown(code, { key: "Enter" });
     expect(await screen.findByText("Mã đã hết lượt dùng")).toBeTruthy();
     expect(code.getAttribute("aria-invalid")).toBe("true");
@@ -217,9 +214,9 @@ describe("chọn khách, sản phẩm, tiền (trạng thái A, B)", () => {
 
   it("A-01: khách mới mà SĐT đã thuộc hồ sơ khác: hai nút, Dùng hồ sơ đó chọn hồ sơ có sẵn, không tự gộp", async () => {
     renderForm();
-    fireEvent.change(customerBox(), { target: { value: "Lan Anh" } });
+    changeValue(customerBox(), "Lan Anh");
     fireEvent.click(await screen.findByRole("option", { name: /Khách mới/ }));
-    fireEvent.change(screen.getByRole("textbox", { name: "SĐT người nhận *" }), { target: { value: "0987 654 321" } });
+    changeValue(screen.getByRole("textbox", { name: "SĐT người nhận *" }), "0987 654 321");
     const box = (await screen.findByText("Số này đang là của khách Nguyễn Văn Tùng.")).parentElement;
     expect(box?.textContent).toContain("Khách mới sẽ không giữ số này");
     expect(box?.textContent).not.toContain("Không tự gộp.Không tự gộp");
@@ -231,7 +228,7 @@ describe("chọn khách, sản phẩm, tiền (trạng thái A, B)", () => {
 
   it("A-01: Vẫn tạo khách mới: ghi nhận lựa chọn, khách vẫn là khách mới và gửi phoneIsCustomers (máy chủ không gắn số)", async () => {
     renderForm();
-    fireEvent.change(customerBox(), { target: { value: "Lan Anh" } });
+    changeValue(customerBox(), "Lan Anh");
     fireEvent.click(await screen.findByRole("option", { name: /Khách mới/ }));
     await addProduct("DAM0123-BE-M");
     await fillAddress();
@@ -250,7 +247,7 @@ describe("chọn khách, sản phẩm, tiền (trạng thái A, B)", () => {
   it("A-05: khách có sẵn chưa có SĐT: ô Số này là của khách bật sẵn, gửi phoneIsCustomers cùng customerId; tắt thì không gửi", async () => {
     const pickLead = async () => {
       renderForm();
-      fireEvent.change(customerBox(), { target: { value: "Lead Chưa Số" } });
+      changeValue(customerBox(), "Lead Chưa Số");
       fireEvent.click(await screen.findByRole("option", { name: /^Lead Chưa Số/ }));
       await screen.findByText("KH000999", { selector: ".ui-chip" });
       await addProduct("DAM0123-BE-M");
@@ -260,7 +257,7 @@ describe("chọn khách, sản phẩm, tiền (trạng thái A, B)", () => {
     const check = await screen.findByRole<HTMLInputElement>("checkbox", {
       name: "Số này là của khách (gắn vào hồ sơ)",
     });
-    expect(check.checked).toBe(true);
+    expect(isChecked(check)).toBe(true);
     await saveAndWait();
     expect(fake.writes[0]?.body.customerId).toBe(C4);
     expect(fake.writes[0]?.body.phoneIsCustomers).toBe(true);
@@ -284,14 +281,14 @@ describe("chọn khách, sản phẩm, tiền (trạng thái A, B)", () => {
 
   it("giảm tay vượt ngưỡng với người không có quyền duyệt: cảnh báo trước khi lưu", async () => {
     await readyOrder();
-    fireEvent.change(screen.getByRole("textbox", { name: "Giảm giá đơn" }), { target: { value: "103.500" } });
+    changeValue(screen.getByRole("textbox", { name: "Giảm giá đơn" }), "103.500");
     expect(await screen.findByText("Giảm tay 15% tạm tính, vượt mức 10%.")).toBeTruthy();
   });
 
   it("có quyền duyệt giảm giá: không cảnh báo", async () => {
     fake.grants = [...fake.grants, { permission: "order.discount.approve", scope: { type: "all", id: "" } }];
     await readyOrder();
-    fireEvent.change(screen.getByRole("textbox", { name: "Giảm giá đơn" }), { target: { value: "103.500" } });
+    changeValue(screen.getByRole("textbox", { name: "Giảm giá đơn" }), "103.500");
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText(/vượt mức/)).toBeNull();
   });
@@ -410,7 +407,7 @@ describe("gửi đơn (useWriteAction, trạng thái D–H)", () => {
     fake.coupon = { ok: true, discount: 50000 };
     await readyOrder();
     const code = screen.getByRole("textbox", { name: "Mã giảm giá" });
-    fireEvent.change(code, { target: { value: "THU10" } });
+    changeValue(code, "THU10");
     fireEvent.blur(code);
     await screen.findByText(/Áp được/);
     fake.replies = [{ status: 422, body: { error: "coupon_rejected", request_id: "r", reason: "expired" } }];
@@ -422,7 +419,7 @@ describe("gửi đơn (useWriteAction, trạng thái D–H)", () => {
   it("Ctrl+Enter ngay trong ô mã (chưa rời ô): gửi đúng mã đang gõ, một lần", async () => {
     await readyOrder();
     const code = screen.getByRole("textbox", { name: "Mã giảm giá" });
-    fireEvent.change(code, { target: { value: "sale5" } });
+    changeValue(code, "sale5");
     fireEvent.keyDown(code, { key: "Enter", ctrlKey: true });
     expect(await screen.findByText("Đã tạo đơn DH0001236.")).toBeTruthy();
     expect(fake.writes).toHaveLength(1);
@@ -534,7 +531,7 @@ describe("lên đơn cạnh khung chat (M4, Task 176)", () => {
     expect((line as HTMLInputElement).value).toBe("");
     fireEvent.click(screen.getByRole("button", { name: "Lấy địa chỉ từ tin 09:14 của khách" }));
     expect((line as HTMLInputElement).value).toBe("12 ngõ 45 Trần Duy Hưng");
-    fireEvent.change(line, { target: { value: "12 ngõ 45 Trần Duy Hưng, Trung Hòa" } });
+    changeValue(line, "12 ngõ 45 Trần Duy Hưng, Trung Hòa");
     expect((line as HTMLInputElement).value).toBe("12 ngõ 45 Trần Duy Hưng, Trung Hòa");
   });
 
@@ -587,16 +584,16 @@ describe("lên đơn cạnh khung chat (M4, Task 176)", () => {
 });
 
 describe("Giao tới và thanh lưu (D12, D14, Task 648)", () => {
-  const savedBox = () => screen.getByRole<HTMLSelectElement>("combobox", { name: /^Địa chỉ giao/ });
+  const savedBox = () => screen.getByRole("combobox", { name: /^Địa chỉ giao/ });
 
   it("D14: khách có địa chỉ đã lưu → ô chọn tự điền địa chỉ mặc định, 4 ô nhập ẩn; lưu đơn được ngay", async () => {
     renderForm();
     await pickCustomerByKeys();
     await screen.findByText("KH000231", { selector: ".ui-chip" });
     await waitFor(() => {
-      expect(savedBox().value).not.toBe("");
+      expect(selectedValue(savedBox())).not.toBe("");
     });
-    expect(savedBox().selectedOptions[0]?.textContent).toContain("Số 5 Láng Hạ");
+    expect(savedBox().textContent).toContain("Số 5 Láng Hạ");
     expect(screen.queryByRole("textbox", { name: "Người nhận *" })).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Tỉnh/thành *" })).toBeNull();
     await addProduct("DAM0123-BE-M");
@@ -612,13 +609,13 @@ describe("Giao tới và thanh lưu (D12, D14, Task 648)", () => {
     renderForm();
     await pickCustomerByKeys();
     await waitFor(() => {
-      expect(savedBox().value).not.toBe("");
+      expect(selectedValue(savedBox())).not.toBe("");
     });
-    const savedId = savedBox().value;
-    fireEvent.change(savedBox(), { target: { value: "other" } });
+    const savedId = selectedValue(savedBox());
+    changeValue(savedBox(), "other");
     const name = await screen.findByRole<HTMLInputElement>("textbox", { name: "Người nhận *" });
     expect(name.value).toBe("");
-    fireEvent.change(savedBox(), { target: { value: savedId } });
+    changeValue(savedBox(), savedId);
     expect(screen.queryByRole("textbox", { name: "Người nhận *" })).toBeNull();
   });
 
@@ -641,7 +638,7 @@ describe("Giao tới và thanh lưu (D12, D14, Task 648)", () => {
     renderForm();
     await pickCustomerByKeys();
     await waitFor(() => {
-      expect(savedBox().value).not.toBe("");
+      expect(selectedValue(savedBox())).not.toBe("");
     });
     fireEvent.click(screen.getByRole("button", { name: "Bỏ chọn khách" }));
     const name = await screen.findByRole<HTMLInputElement>("textbox", { name: "Người nhận *" });
@@ -650,12 +647,12 @@ describe("Giao tới và thanh lưu (D12, D14, Task 648)", () => {
 
   it("D14: địa chỉ nhân viên đã gõ không bị đè khi khách có địa chỉ đã lưu; mở sẵn các ô", async () => {
     renderForm();
-    fireEvent.change(screen.getByRole("textbox", { name: "Người nhận *" }), { target: { value: "Khách đặt hộ" } });
+    changeValue(screen.getByRole("textbox", { name: "Người nhận *" }), "Khách đặt hộ");
     await pickCustomerByKeys();
     await screen.findByText("KH000231", { selector: ".ui-chip" });
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Người nhận *" }).value).toBe("Khách đặt hộ");
     await waitFor(() => {
-      expect(savedBox().value).toBe("other");
+      expect(selectedValue(savedBox())).toBe("other");
     });
   });
 });

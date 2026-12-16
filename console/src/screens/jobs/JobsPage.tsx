@@ -241,7 +241,9 @@ export function JobsPage() {
         }}
       >
         {target !== null && (
-          <p className="ui-dlg-text">{target.mode === "abandon" ? abandonBody(target.job) : confirmBody(target.job)}</p>
+          <p className="ui-dlg-text wrap-anywhere">
+            {target.mode === "abandon" ? abandonBody(target.job) : confirmBody(target.job)}
+          </p>
         )}
         {act.message !== null && (
           <Notice tone="err" title={target?.mode === "abandon" ? "Chưa bỏ được." : "Chưa chạy lại được."}>

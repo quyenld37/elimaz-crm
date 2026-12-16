@@ -1,5 +1,9 @@
 {
-  "format": ["go", "typescript", "tsx"],
+  "format": [
+    "go",
+    "typescript",
+    "tsx"
+  ],
   "minTokens": 50,
   "minLines": 5,
   "similarity": 0.8,
@@ -8,12 +12,15 @@
     "**/internal/store/**",
     "**/internal/httpapi/routes_gen.go",
     "**/console/src/api/**",
+    "**/console/src/components/ui/**",
     "**/testdata/**",
     "**/node_modules/**",
     "spikes/**",
     "**/.worktrees/**"
   ],
-  "reporters": ["console"],
+  "reporters": [
+    "console"
+  ],
   "gitignore": true,
   "exitCode": 1
 }

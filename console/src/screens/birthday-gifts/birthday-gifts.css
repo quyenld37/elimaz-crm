@@ -1,4 +1,4 @@
-/* Lớp riêng của màn Quà sinh nhật, theo mockup đã duyệt docs/mockups/m5/birthday-gifts.html (khối <style>: .code,
+/* Lớp riêng của màn Quà sinh nhật, theo mockup đã duyệt docs/mockups/m5/birthday-gifts.html (khối \3c style>: .code,
    .who, cột thao tác) và docs/mockups/m3/m3.css (.selbar, .c-chk, .set-g, .unit, .tabs). Lớp đã có dùng lại: .kpis,
    .kpi, .note-box, .scroll-x, .toast (../don/don.css), .tbl, .check, .box, .chip, .empty, .cols, .savebar, .field
    (styles.css). Chỉ biến có sẵn: không màu, cỡ chữ, bo góc mới. Không có gì chỉ hiện khi rê chuột. */
@@ -18,15 +18,6 @@
 }
 .bg .bg-pre {
   white-space: pre-wrap;
-}
-.bg .linkbtn {
-  border: 0;
-  padding: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
 }
 .bg .code {
   font-family: ui-monospace, Menlo, monospace;

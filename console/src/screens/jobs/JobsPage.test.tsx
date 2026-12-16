@@ -270,7 +270,7 @@ describe("chạy lại", () => {
       }),
     );
     await sentOneRetry("j1");
-    for (const b of t.getAllByRole("button", { name: /^Chạy lại/ }))
+    for (const b of t.getAllByRole("button", { name: /^Chạy lại/, hidden: true }))
       expect((b as HTMLButtonElement).disabled).toBe(true);
     release();
     await waitFor(() => {

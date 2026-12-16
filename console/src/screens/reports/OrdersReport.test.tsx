@@ -17,6 +17,7 @@ import {
   settleRun,
   CARE_BY,
 } from "./salesTablesTestkit";
+import { changeValue, optionNames } from "../../ui/selectTestkit";
 
 installFakeNow();
 
@@ -236,10 +237,8 @@ describe("OrdersReport — bộ lọc nhiều lựa chọn", () => {
     ).toEqual(["Nhân viên phụ trách", "Kênh", "Hãng", "Ngày"]);
     // Bốn chiều còn lại nằm trong ô Khác.
     const other = screen.getByRole("combobox", { name: "Khác" });
-    for (const name of ["Trạng thái", "Nguồn", "Người tạo", "Page"]) {
-      expect(screen.getByRole("option", { name })).toBeTruthy();
-    }
-    fireEvent.change(other, { target: { value: "page" } });
+    expect(optionNames(other)).toEqual(expect.arrayContaining(["Trạng thái", "Nguồn", "Người tạo", "Page"]));
+    changeValue(other, "page");
     await waitFor(() => {
       expect(asQuery(ordersGets(f).at(-1)).get("groupBy")).toBe("page");
     });
