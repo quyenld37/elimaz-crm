@@ -42,8 +42,11 @@ export function GuidePanel({ guide, onClose }: { guide: GuideContent; onClose: (
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
+    // Laptop: nội dung trang lùi sang trái nhường chỗ cho khung (ui.css `.ui-guide-open .main`), không nút nào bị che.
+    document.documentElement.classList.add("ui-guide-open");
     return () => {
       document.removeEventListener("keydown", onKey);
+      document.documentElement.classList.remove("ui-guide-open");
     };
   }, [onClose]);
   const current = guide.tasks.find((t) => t.label === task) ?? guide.tasks[0];

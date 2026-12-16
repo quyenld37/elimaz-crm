@@ -2702,6 +2702,12 @@
   color: var(--warn-text);
   font-size: 13px;
 }
+/* Vùng nội dung của khung (shell/Layout `.main`) chừa chỗ bằng bề ngang khung + lề, để khung không che nút nào. */
+@media (min-width: 760px) {
+  .ui-guide-open .main {
+    padding-right: calc(360px + var(--space-md) + var(--space-lg));
+  }
+}
 @media (max-width: 759px) {
   .ui-guide {
     top: 56px;

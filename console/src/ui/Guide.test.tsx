@@ -55,13 +55,15 @@ describe("Hướng dẫn sử dụng", () => {
     expect(within(panel).queryByText(/Chưa chắc thì/u)).toBeNull();
   });
 
-  it("đóng bằng ✕, bằng Esc, bằng bấm lại nút; không phải hộp thoại (trang vẫn bấm được)", () => {
+  it("đóng bằng ✕, bằng Esc, bằng bấm lại nút; không phải hộp thoại; mở thì trang chừa chỗ (ui-guide-open)", () => {
     renderHeader(GUIDE);
     const open = screen.getByRole("button", { name: "? Hướng dẫn" });
     fireEvent.click(open);
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.documentElement.classList.contains("ui-guide-open")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Đóng hướng dẫn" }));
     expect(screen.queryByRole("complementary")).toBeNull();
+    expect(document.documentElement.classList.contains("ui-guide-open")).toBe(false);
     fireEvent.click(open);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("complementary")).toBeNull();
