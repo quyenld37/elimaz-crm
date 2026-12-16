@@ -83,11 +83,19 @@ Nguồn: [Klaviyo CRM bán lẻ](https://www.klaviyo.com/platform/crm-retail) ·
    [Marketing Messages FAQ](https://developers.facebook.com/documentation/business-messaging/messenger-platform/marketing-messages-on-messenger/faq).
    → Đề xuất giữ: tin hỏi thăm không có mã (K1, K2) gửi tự động được khi còn khung; tin có mã ngoài 24 giờ chuyển thành
    việc cho nhân viên, hoặc dùng Marketing Messages khi khách đã đồng ý nhận. Chờ chủ shop chốt.
-2. Việc chăm sóc không giao riêng ai: **ai vào trước thì xử lý** (hàng việc chung; ai bấm nhận thì việc mang tên người đó).
+2. Việc chăm sóc **không có bước nhận việc**: CRM chỉ 1–2 người dùng, ai vào thấy việc hay tin của khách thì chủ động
+   xử lý; việc xong ghi tên người làm.
 3. Số tin chăm sóc tối đa mỗi khách mỗi tuần: **cài đặt được** (mặc định 2).
-4. Thứ tự A → B → C → D: **OK**. Gửi tự động "qua nick của chủ shop trước". Cần làm rõ "nick": trang Facebook/Zalo OA
-   nối qua Pancake bằng tài khoản Pancake của chủ shop (làm được qua API Pancake), hay tài khoản cá nhân Facebook/Zalo
-   (không có API chính thức; tự động hóa tài khoản cá nhân có thể trái điều khoản Zalo/Facebook và bị khóa nick).
+4. Thứ tự A → B → C → D: **OK**. Gửi tự động qua **trang Facebook và Zalo OA** của shop (nối qua Pancake), không dùng nick
+   cá nhân.
+
+## Lượt 3 (16/12)
+
+- Chủ shop hỏi lại câu 1 ("nhắn đến Messenger là được mà"). Agent giữ ý, kèm nguồn Meta ở trên: nhắn được, nhưng quá 24
+  giờ thì tin có mã giảm giá phải đi đường Marketing Messages (khách đồng ý nhận) hoặc tin trả tiền. Phần D thiết kế
+  theo đó; chủ shop chưa chốt.
+- Zalo OA: luật gửi tin chủ động cho người theo dõi (tin tư vấn, ZNS) phải kiểm bằng tài liệu Zalo và gọi thử API thật
+  trước khi thiết kế phần D.
 
 ## Hướng dẫn sử dụng (mục 5) — chủ shop OK 16/12
 
