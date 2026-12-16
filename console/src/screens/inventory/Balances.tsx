@@ -35,10 +35,8 @@ import {
   StatTile,
   StatTiles,
   StatusChip,
-  Tabs,
   groupDigits,
   type DataColumn,
-  type TabItem,
 } from "../../ui";
 import { coverUrl } from "../products/productRules";
 import { groupByProduct, inShelf, type ProductGroup } from "./stockRules";
@@ -62,8 +60,6 @@ export const TEXT_COUNTS_ERR = "Không tải được số tóm tắt";
 
 /** Lọc nhanh: "" là tất cả; low, out gửi stock; short gửi onlyShort=true. */
 export type Quick = "" | "low" | "out" | "short";
-const QUICK_KEYS: readonly Quick[] = ["", "low", "out", "short"];
-const asQuick = (k: string): Quick => QUICK_KEYS.find((q) => q === k) ?? "";
 export const TEXT_NO_MATCH = "Không có mã hàng nào khớp";
 export const TEXT_NO_WAREHOUSE = "Bạn chưa được xem kho nào";
 
@@ -217,7 +213,7 @@ export function Balances() {
       width: "1%",
       cell: (r) => (r.kind === "more" ? null : <RowChip r={r} />),
     },
-    ...(["onHand", "inShelf", "damaged", "held", "inTransit"] as const).map<DataColumn<Row>>((k) => ({
+    ...(["inShelf", "damaged", "held"] as const).map<DataColumn<Row>>((k) => ({
       key: k,
       header: COLUMN_TITLE[k],
       kind: "number",
@@ -357,14 +353,6 @@ export function Balances() {
         )}
         {wh !== undefined && (
           <Stack gap="md">
-            <Tabs
-              label="Lọc nhanh"
-              tabs={quickTabs(counts.data)}
-              value={quick}
-              onChange={(k) => {
-                setQuick(asQuick(k));
-              }}
-            />
             <div className="bal-filters">
               <div className="bal-wh inv-nolbl">
                 <Select
@@ -479,12 +467,12 @@ function moreCount(p: {
   return { shown: p.loaded, ...(total === undefined ? {} : { total }), noun: "mã hàng" };
 }
 
+// ux-1612 (chủ shop chốt 16/12): bảng chỉ còn các số trừ ra "Có thể bán": Trong kho − Lỗi − Tạm giữ; Tồn, Đang giao
+// xem ở hộp "Cách tính" và chi tiết mã.
 const COLUMN_TITLE = {
-  onHand: "Tồn",
-  inShelf: "Tồn trong kho",
+  inShelf: "Trong kho",
   damaged: "Lỗi",
   held: "Tạm giữ",
-  inTransit: "Đang giao",
 } as const;
 
 function variantNumber(b: Balance, k: keyof typeof COLUMN_TITLE): number {
@@ -605,18 +593,8 @@ function RowChip({ r }: { r: Exclude<Row, { kind: "more" }> }) {
   return c === null ? null : <StatusChip tone={c.tone}>{c.text}</StatusChip>;
 }
 
-/** Nhãn lọc nhanh; chưa có số (đang tải, lỗi) thì không vẽ số. */
-function quickTabs(c: BalanceCounts | undefined): TabItem[] {
-  const n = (v: number | undefined) => (v === undefined ? {} : { count: v });
-  return [
-    { key: "", label: "Tất cả", ...n(c?.variants) },
-    { key: "low", label: "Sắp hết", ...n(c?.lowStock) },
-    { key: "out", label: "Hết hàng", ...n(c?.outOfStock) },
-    { key: "short", label: TEXT_SHORT_TOGGLE, ...n(c?.shortage) },
-  ];
-}
-
-/** 4 ô tóm tắt (mockup mục 6): Hết hàng, Thiếu là nút lọc; đang tải không vẽ số; lỗi có Thử lại riêng. */
+/** 4 ô tóm tắt là bộ lọc nhanh (ux-1612, thay hàng tab trùng số): bấm ô lọc, bấm lại bỏ lọc; đang tải hay lỗi vẫn bấm được
+ * (số là "—"), lỗi có Thử lại riêng. */
 function SummaryTiles({
   query,
   quick,
@@ -626,26 +604,42 @@ function SummaryTiles({
   quick: Quick;
   onQuick: (q: Quick) => void;
 }) {
-  if (query.isError)
-    return (
-      <Notice tone="err" action={{ label: "Thử lại", onClick: () => void query.refetch() }}>
-        {TEXT_COUNTS_ERR}
-      </Notice>
-    );
   const c = query.data;
-  if (c === undefined) return <p className="small muted">Đang tải số tóm tắt…</p>;
+  const n = (v: number | undefined) => (v === undefined ? "—" : groupDigits(v));
   return (
     <div className="bal-tiles">
-      <StatTiles label="Tóm tắt tồn kho">
+      {query.isError && (
+        <Notice tone="err" action={{ label: "Thử lại", onClick: () => void query.refetch() }}>
+          {TEXT_COUNTS_ERR}
+        </Notice>
+      )}
+      <StatTiles label="Lọc nhanh">
         <StatTile
-          label="Có thể bán"
-          value={groupDigits(c.availableUnits)}
-          sub={`cái · ${groupDigits(c.availableVariants)} mã`}
+          label="Tất cả"
+          value={n(c?.variants)}
+          sub={
+            c === undefined
+              ? "mã"
+              : `mã · ${groupDigits(c.availableUnits)} cái có thể bán · ${groupDigits(c.heldUnits)} cái tạm giữ`
+          }
+          pressed={quick === ""}
+          onClick={() => {
+            onQuick("");
+          }}
         />
-        <StatTile label="Tạm giữ cho đơn" value={groupDigits(c.heldUnits)} sub="cái" />
+        <StatTile
+          label="Sắp hết"
+          value={n(c?.lowStock)}
+          sub="mã"
+          attention={(c?.lowStock ?? 0) > 0}
+          pressed={quick === "low"}
+          onClick={() => {
+            onQuick("low");
+          }}
+        />
         <StatTile
           label="Hết hàng"
-          value={groupDigits(c.outOfStock)}
+          value={n(c?.outOfStock)}
           sub="mã"
           pressed={quick === "out"}
           onClick={() => {
@@ -654,9 +648,9 @@ function SummaryTiles({
         />
         <StatTile
           label={TEXT_SHORT_TOGGLE}
-          value={groupDigits(c.shortage)}
+          value={n(c?.shortage)}
           sub="mã · cần nhập hoặc hủy giữ"
-          alert={c.shortage > 0}
+          alert={(c?.shortage ?? 0) > 0}
           pressed={quick === "short"}
           onClick={() => {
             onQuick("short");

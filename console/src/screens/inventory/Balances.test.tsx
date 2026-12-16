@@ -156,7 +156,7 @@ describe("Balances", () => {
   it('nhãn "Thiếu so với phần giữ" gửi onlyShort=true; kho không có dòng thiếu → câu trống và Tắt lọc', async () => {
     renderScreen();
     await screen.findByRole("table", { name: "Tồn kho" });
-    fireEvent.click(screen.getByRole("tab", { name: /^Thiếu so với phần giữ/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Thiếu so với phần giữ/ }));
     await waitFor(() => {
       expect(calls.at(-1)?.get("onlyShort")).toBe("true");
     });
@@ -171,13 +171,12 @@ describe("Balances", () => {
     expect(calls.at(-1)?.get("onlyShort")).toBeNull();
   });
 
-  it("4 ô tóm tắt lấy số countBalances của kho đang xem (tính trên cả kho)", async () => {
+  it("4 ô lọc nhanh lấy số countBalances của kho đang xem (tính trên cả kho)", async () => {
     renderScreen();
-    const tiles = await screen.findByRole("group", { name: "Tóm tắt tồn kho" });
+    const tiles = await screen.findByRole("group", { name: "Lọc nhanh" });
     const t = within(tiles);
-    expect(t.getByText("2.418")).toBeTruthy();
-    expect(t.getByText("cái · 1.062 mã")).toBeTruthy();
-    expect(t.getByText("96")).toBeTruthy();
+    expect(await t.findByText("mã · 2.418 cái có thể bán · 96 cái tạm giữ")).toBeTruthy();
+    expect(t.getByRole("button", { name: /Sắp hết\s*14/ })).toBeTruthy();
     expect(t.getByRole("button", { name: /Hết hàng\s*41/ })).toBeTruthy();
     const short = t.getByRole("button", { name: /Thiếu so với phần giữ\s*2/ });
     expect(short.className).toContain("ui-stat-alert");
@@ -188,39 +187,39 @@ describe("Balances", () => {
     });
   });
 
-  it("nhãn lọc nhanh có số; Sắp hết gửi stock=low, Hết hàng stock=out, Tất cả bỏ lọc", async () => {
+  it("ô lọc nhanh có số; Sắp hết gửi stock=low, Hết hàng stock=out, Tất cả bỏ lọc", async () => {
     pages = {
       [W1]: [bal("A1", { onHand: 2 }), bal("A2", { onHand: 9 }), bal("A3", { onHand: 1, damaged: 1 })],
       [W2]: [],
     };
     renderScreen();
-    const tabs = await screen.findByRole("tablist", { name: "Lọc nhanh" });
+    const tabs = await screen.findByRole("group", { name: "Lọc nhanh" });
     await waitFor(() => {
-      expect(within(tabs).getByRole("tab", { name: /Sắp hết/ }).textContent).toContain("14");
+      expect(within(tabs).getByRole("button", { name: /Sắp hết/ }).textContent).toContain("14");
     });
     expect(
       within(tabs)
-        .getAllByRole("tab")
-        .map((x) => x.textContent),
-    ).toEqual(["Tất cả 99+", "Sắp hết 14", "Hết hàng 41", "Thiếu so với phần giữ 2"]);
-    fireEvent.click(within(tabs).getByRole("tab", { name: /Sắp hết/ }));
+        .getAllByRole("button")
+        .map((x) => x.querySelector(".ui-stat-l")?.textContent),
+    ).toEqual(["Tất cả", "Sắp hết", "Hết hàng", "Thiếu so với phần giữ"]);
+    fireEvent.click(within(tabs).getByRole("button", { name: /Sắp hết/ }));
     await waitFor(() => {
       expect(calls.at(-1)?.get("stock")).toBe("low");
     });
     expect(calls.at(-1)?.get("onlyShort")).toBeNull();
-    fireEvent.click(within(tabs).getByRole("tab", { name: /Hết hàng/ }));
+    fireEvent.click(within(tabs).getByRole("button", { name: /Hết hàng/ }));
     await waitFor(() => {
       expect(calls.at(-1)?.get("stock")).toBe("out");
     });
-    fireEvent.click(within(tabs).getByRole("tab", { name: /Tất cả/ }));
+    fireEvent.click(within(tabs).getByRole("button", { name: /Tất cả/ }));
     await waitFor(() => {
       expect(calls.at(-1)?.get("stock")).toBeNull();
     });
   });
 
-  it("bấm ô Hết hàng / Thiếu là lọc theo ô đó (nhãn cùng chọn); bấm lại ô đang lọc thì bỏ lọc", async () => {
+  it("bấm ô Hết hàng / Thiếu là lọc theo ô đó; bấm lại ô đang lọc thì bỏ lọc, về Tất cả", async () => {
     renderScreen();
-    const tiles = await screen.findByRole("group", { name: "Tóm tắt tồn kho" });
+    const tiles = await screen.findByRole("group", { name: "Lọc nhanh" });
     fireEvent.click(within(tiles).getByRole("button", { name: /Thiếu so với phần giữ/ }));
     await waitFor(() => {
       expect(calls.at(-1)?.get("onlyShort")).toBe("true");
@@ -230,7 +229,6 @@ describe("Balances", () => {
         .getByRole("button", { name: /Thiếu so với phần giữ/ })
         .getAttribute("aria-pressed"),
     ).toBe("true");
-    expect(screen.getByRole("tab", { name: /^Thiếu so với phần giữ/ }).getAttribute("aria-selected")).toBe("true");
     fireEvent.click(within(tiles).getByRole("button", { name: /Hết hàng/ }));
     await waitFor(() => {
       expect(calls.at(-1)?.get("stock")).toBe("out");
@@ -239,32 +237,36 @@ describe("Balances", () => {
     await waitFor(() => {
       expect(calls.at(-1)?.get("stock")).toBeNull();
     });
-    expect(screen.getByRole("tab", { name: /Tất cả/ }).getAttribute("aria-selected")).toBe("true");
+    expect(
+      within(tiles)
+        .getByRole("button", { name: /Tất cả/ })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
   });
 
-  it("countBalances lỗi: ô tóm tắt báo lỗi riêng có Thử lại, nhãn không có số, bảng vẫn hiện", async () => {
+  it("countBalances lỗi: báo lỗi riêng có Thử lại, ô lọc vẫn bấm được với số “—”, bảng vẫn hiện", async () => {
     countsFail = true;
     renderScreen();
     expect(await screen.findByText(/Không tải được số tóm tắt/)).toBeTruthy();
-    expect(screen.queryByRole("group", { name: "Tóm tắt tồn kho" })).toBeNull();
-    expect(screen.getByRole("tab", { name: "Tất cả" }).textContent).toBe("Tất cả");
+    const tiles = screen.getByRole("group", { name: "Lọc nhanh" });
+    expect(within(tiles).getByRole("button", { name: /Hết hàng/ }).textContent).toContain("—");
     expect(await screen.findByRole("table", { name: "Tồn kho" })).toBeTruthy();
     countsFail = false;
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    expect(await screen.findByRole("group", { name: "Tóm tắt tồn kho" })).toBeTruthy();
+    expect(await within(tiles).findByRole("button", { name: /Hết hàng\s*41/ })).toBeTruthy();
   });
 
-  it("đang tải số: không vẽ ô tóm tắt bằng số 0", async () => {
+  it("đang tải số: ô lọc ghi “—”, không vẽ số 0", async () => {
     let open: (() => void) | undefined;
     countsGate = new Promise<void>((r) => {
       open = r;
     });
     renderScreen();
-    expect(await screen.findByText("Đang tải số tóm tắt…")).toBeTruthy();
-    expect(screen.queryByRole("group", { name: "Tóm tắt tồn kho" })).toBeNull();
-    expect(screen.getByRole("tab", { name: "Sắp hết" }).textContent).toBe("Sắp hết");
+    const tiles = await screen.findByRole("group", { name: "Lọc nhanh" });
+    expect(within(tiles).getByRole("button", { name: /Sắp hết/ }).textContent).toContain("—");
+    expect(within(tiles).queryByText("0")).toBeNull();
     open?.();
-    expect(await screen.findByRole("group", { name: "Tóm tắt tồn kho" })).toBeTruthy();
+    expect(await within(tiles).findByRole("button", { name: /Sắp hết\s*14/ })).toBeTruthy();
   });
 
   it("chỉ có kho API trả (phạm vi w1): không có lựa chọn w2, không gọi w2", async () => {
@@ -312,7 +314,7 @@ describe("Balances", () => {
     expect(await screen.findByRole("link", { name: "Tạo phiếu nhập" })).toBeTruthy();
   });
 
-  it("mặc định gom theo mẫu: dòng mẫu có số cộng, Tạm giữ, Tồn trong kho; bấm ▸ mở các mã", async () => {
+  it("mặc định gom theo mẫu: dòng mẫu có Trong kho, Lỗi, Tạm giữ, Có thể bán; bấm ▸ mở các mã", async () => {
     pages = {
       [W1]: [
         bal("DAM-S", {
@@ -333,10 +335,10 @@ describe("Balances", () => {
     const heads = within(table)
       .getAllByRole("columnheader")
       .map((h) => h.textContent);
-    expect(heads).toEqual(["Mẫu", "Tình trạng", "Tồn", "Tồn trong kho", "Lỗi", "Tạm giữ", "Đang giao", "Có thể bán"]);
+    expect(heads).toEqual(["Mẫu", "Tình trạng", "Trong kho", "Lỗi", "Tạm giữ", "Có thể bán"]);
     const { group, cells } = await groupRow("Đầm suông");
-    // Tồn 22, Tồn trong kho 22 − 3 = 19, Lỗi 1, Tạm giữ 3, Đang giao 3, Có thể bán 15.
-    expect(cells.slice(2)).toEqual(["22", "19", "1", "3", "3", "15"]);
+    // Tồn 22, Đang giao 3 → Trong kho 19; Lỗi 1, Tạm giữ 3 → Có thể bán 19 − 1 − 3 = 15.
+    expect(cells.slice(2)).toEqual(["19", "1", "3", "15"]);
     expect(within(group).getByText(/DAM0123 · 2 mã/)).toBeTruthy();
     expect(screen.queryByText(/DAM-S ·/)).toBeNull();
     fireEvent.click(within(group).getByRole("button", { name: "Mở DAM0123" }));
@@ -375,7 +377,7 @@ describe("Balances", () => {
     ];
     renderScreen();
     const { group, cells } = await groupRow("Đầm suông");
-    expect(cells.slice(2)).toEqual(["58", "55", "3", "6", "3", "46"]);
+    expect(cells.slice(2)).toEqual(["55", "3", "6", "46"]);
     // Máy chủ còn trang: bảng tự lấy tiếp cho đủ trang, nên số mã đã tải có thể lớn hơn 1; chỉ cần vẫn ghi "đang hiện N/8".
     expect(within(group).getByText(/DAM0123 · đang hiện \d+\/8 mã/)).toBeTruthy();
     expect(within(group).getByRole("img", { name: "Đầm suông" }).getAttribute("src")).toBe("https://img.test/d160.jpg");
