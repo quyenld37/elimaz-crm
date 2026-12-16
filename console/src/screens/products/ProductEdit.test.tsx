@@ -126,6 +126,15 @@ const clickSave = () => {
   if (b === undefined) throw new Error("không có nút Lưu mẫu");
   fireEvent.click(b);
 };
+
+/** Bấm Lưu mẫu, chờ đúng một lần gọi updateProduct, trả body đã gửi. */
+const saveOnce = async () => {
+  clickSave();
+  await waitFor(() => {
+    expect(api.updateProduct).toHaveBeenCalledTimes(1);
+  });
+  return vi.mocked(api.updateProduct).mock.calls[0]?.[0].body;
+};
 /** Mở trang thêm mẫu, nhập mã, tên, một biến thể Đen · S giá 350000. */
 /** Dời biến thể bằng menu ⋯ của dòng (16/12: thay nút ↑ ↓). */
 const moveVia = async (row: string, item: "Đưa lên" | "Đưa xuống") => {
@@ -496,11 +505,7 @@ describe("ProductEdit — khối Ảnh (Task 325)", () => {
     await waitFor(() => {
       expect(saveButtons()[0]?.hasAttribute("disabled")).toBe(false);
     });
-    clickSave();
-    await waitFor(() => {
-      expect(api.updateProduct).toHaveBeenCalledTimes(1);
-    });
-    expect(vi.mocked(api.updateProduct).mock.calls[0]?.[0].body).toEqual({ version: 6, name: "Đầm suông" });
+    expect(await saveOnce()).toEqual({ version: 6, name: "Đầm suông" });
   });
 
   it("xóa ảnh mà người khác vừa sửa mẫu (version nhảy) → hộp Mẫu đã thay đổi", async () => {
@@ -727,11 +732,7 @@ describe("ProductEdit — bố cục 16/12 (mockup ux-1612)", () => {
       expect(screen.getByRole("button", { name: "Đổi trạng thái mẫu" }).textContent).toContain("Ngừng bán (chưa lưu)");
     });
     vi.mocked(api.updateProduct).mockImplementation(() => ok({ ...product, status: "discontinued", version: 6 }));
-    clickSave();
-    await waitFor(() => {
-      expect(api.updateProduct).toHaveBeenCalledTimes(1);
-    });
-    expect(vi.mocked(api.updateProduct).mock.calls[0]?.[0].body).toEqual({ version: 5, status: "discontinued" });
+    expect(await saveOnce()).toEqual({ version: 5, status: "discontinued" });
   });
 
   it("có quyền xem kho: cột Tồn cộng các kho theo biến thể, bỏ dòng của mẫu khác; tổng ở đầu trang", async () => {
