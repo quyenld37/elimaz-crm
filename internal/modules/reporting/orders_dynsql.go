@@ -318,8 +318,8 @@ var groupNameSQL = map[Dimension]string{
 	DimPage:      "(SELECT a.name FROM channel.channel_accounts_v a WHERE a.id = g.k1::uuid)",
 }
 
-// groupPart là một phần của báo cáo: tập của cột số m và bảy cột số của phần (n, active, cancelled, delivered,
-// returned, goods, ship) trên order_set.
+// groupPart là một phần của báo cáo: tập của cột số m và tám cột số của phần (n, active, cancelled, delivered,
+// returned, goods, ship, shipped) trên order_set.
 type groupPart struct {
 	m    Metric
 	aggs string
@@ -333,10 +333,12 @@ var groupParts = map[Basis][]groupPart{
 	BasisPlaced: {{MetricPlaced, `count(*), count(*) FILTER (WHERE status <> 'cancelled'), count(*) FILTER (WHERE status = 'cancelled'),
 		count(*) FILTER (WHERE status = 'delivered'), count(*) FILTER (WHERE status = 'returned'),
 		coalesce(sum(goods_amount) FILTER (WHERE status <> 'cancelled'), 0),
-		coalesce(sum(shipping_fee_charged) FILTER (WHERE status <> 'cancelled'), 0)`}},
+		coalesce(sum(shipping_fee_charged) FILTER (WHERE status <> 'cancelled'), 0),
+		count(*) FILTER (WHERE status IN ('delivered', 'returned') OR (status <> 'cancelled'
+			AND ship_status IN ('shipping', 'delivery_failed', 'returning', 'returned')))`}},
 	BasisCompleted: {
-		{MetricDelivered, "0, 0, 0, count(*), 0, coalesce(sum(goods_amount), 0), coalesce(sum(shipping_fee_charged), 0)"},
-		{MetricReturned, "0, 0, 0, 0, count(*), 0, 0"},
+		{MetricDelivered, "0, 0, 0, count(*), 0, coalesce(sum(goods_amount), 0), coalesce(sum(shipping_fee_charged), 0), 0"},
+		{MetricReturned, "0, 0, 0, 0, count(*), 0, 0, 0"},
 	},
 }
 
@@ -364,11 +366,11 @@ func orderGroupsSQL(s DataScope, f OrderFilter, dim Dimension, b *sqlBuilder) (s
 	if n, ok := groupNameSQL[dim]; ok {
 		name = n
 	}
-	return "SELECT g.k1, g.k2, g.k3, g.k4, " + name + ", g.n, g.active, g.cancelled, g.delivered, g.returned, g.goods, g.ship\n" +
+	return "SELECT g.k1, g.k2, g.k3, g.k4, " + name + ", g.n, g.active, g.cancelled, g.delivered, g.returned, g.goods, g.ship, g.shipped\n" +
 		"FROM (SELECT k1, k2, k3, k4, sum(n)::bigint AS n, sum(active)::bigint AS active, sum(cancelled)::bigint AS cancelled,\n" +
 		"\tsum(delivered)::bigint AS delivered, sum(returned)::bigint AS returned, sum(goods)::bigint AS goods,\n" +
-		"\tsum(ship)::bigint AS ship\n" +
-		"FROM (" + strings.Join(subs, "\nUNION ALL\n") + ") AS p(k1, k2, k3, k4, n, active, cancelled, delivered, returned, goods, ship)\n" +
+		"\tsum(ship)::bigint AS ship, sum(shipped)::bigint AS shipped\n" +
+		"FROM (" + strings.Join(subs, "\nUNION ALL\n") + ") AS p(k1, k2, k3, k4, n, active, cancelled, delivered, returned, goods, ship, shipped)\n" +
 		"GROUP BY k1, k2, k3, k4) AS g", nil
 }
 
@@ -389,7 +391,7 @@ func orderGroups(ctx context.Context, tx pgx.Tx, s DataScope, f OrderFilter, dim
 		var name *string
 		a := &g.agg
 		if err := r.Scan(&k[0], &k[1], &k[2], &k[3], &name, &a.n, &a.active, &a.cancelled, &a.delivered, &a.returned,
-			&a.goods, &a.ship); err != nil {
+			&a.goods, &a.ship, &a.shipped); err != nil {
 			return g, err //nolint:wrapcheck // CollectRows bọc dưới đây
 		}
 		for i, v := range k {

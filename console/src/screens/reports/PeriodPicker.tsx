@@ -8,6 +8,8 @@ const OPTIONS: readonly { preset: PeriodPreset; label: string }[] = [
   { preset: "today", label: "Hôm nay" },
   { preset: "yesterday", label: "Hôm qua" },
   { preset: "7d", label: "7 ngày" },
+  { preset: "14d", label: "14 ngày" },
+  { preset: "30d", label: "30 ngày" },
   { preset: "month", label: "Tháng này" },
   { preset: "custom", label: "Tùy chọn" },
 ];
@@ -19,9 +21,14 @@ export interface PeriodPickerProps {
   onChange: (p: Period) => void;
   /** Đang tải: khóa mọi nút. */
   disabled?: boolean;
+  /** Có nút 14 ngày, 30 ngày (Task 701, chỉ Báo cáo bán chạy). */
+  longer?: boolean;
 }
 
-export function PeriodPicker({ value, today, onChange, disabled = false }: PeriodPickerProps) {
+const LONGER: ReadonlySet<PeriodPreset> = new Set(["14d", "30d"]);
+
+export function PeriodPicker({ value, today, onChange, disabled = false, longer = false }: PeriodPickerProps) {
+  const options = OPTIONS.filter((o) => longer || !LONGER.has(o.preset) || o.preset === value.preset);
   const [editing, setEditing] = useState(value.preset === "custom");
   const [draft, setDraft] = useState({ from: value.from, to: value.to });
   const error = periodError(draft, today);
@@ -41,9 +48,9 @@ export function PeriodPicker({ value, today, onChange, disabled = false }: Perio
       <Segmented
         label="Chọn kỳ"
         value={customOn ? "custom" : value.preset}
-        options={OPTIONS.map((o) => ({ value: o.preset, label: o.label, disabled }))}
+        options={options.map((o) => ({ value: o.preset, label: o.label, disabled }))}
         onChange={(v) => {
-          const o = OPTIONS.find((x) => x.preset === v);
+          const o = options.find((x) => x.preset === v);
           if (o !== undefined) pick(o.preset);
         }}
       />

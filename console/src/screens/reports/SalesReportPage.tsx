@@ -58,7 +58,15 @@ export function SalesReportPage({
 }
 
 /** Bộ chọn kỳ; đổi kỳ thì dựng lại (ô ngày tự chọn theo kỳ mới). */
-export function ReportPeriodPicker({ rp, disabled }: { rp: ReportPeriod; disabled: boolean }) {
+export function ReportPeriodPicker({
+  rp,
+  disabled,
+  longer,
+}: {
+  rp: ReportPeriod;
+  disabled: boolean;
+  longer?: boolean;
+}) {
   const { period } = rp;
   return (
     <PeriodPicker
@@ -67,6 +75,7 @@ export function ReportPeriodPicker({ rp, disabled }: { rp: ReportPeriod; disable
       today={rp.today}
       onChange={rp.onChange}
       disabled={disabled}
+      longer={longer}
     />
   );
 }

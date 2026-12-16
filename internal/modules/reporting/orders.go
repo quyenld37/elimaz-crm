@@ -112,6 +112,9 @@ type OrdersRow struct {
 	AvgGoodsAmount                  *int64
 	Delivered, Returned             int64
 	SuccessRateBp                   *int32
+	// Shipped (Task 701): đơn lên chưa hủy mà hãng đã nhận (giao xong, hoàn, hay vận đơn hiện hành đang chuyển, giao
+	// thất bại, đang hoàn, đã hoàn); chỉ cơ sở placed, nil ở cơ sở completed và ở kết quả cũ đã lưu.
+	Shipped *int64 `json:",omitempty"`
 }
 
 // OrdersReport là kết quả của báo cáo đơn (Status "ready").
@@ -187,7 +190,7 @@ func checkPageFilter(s DataScope, f OrderFilter) error {
 // orderAgg là các số đếm, tổng tiền của một nhóm (hay dòng). Cơ sở placed: n là đơn lên; cơ sở completed: delivered,
 // returned đếm theo phần (tập giao xong, tập hoàn), goods, ship chỉ của tập giao xong.
 type orderAgg struct {
-	n, active, cancelled, delivered, returned, goods, ship int64
+	n, active, cancelled, delivered, returned, goods, ship, shipped int64
 }
 
 func (a *orderAgg) add(b orderAgg) {
@@ -198,6 +201,7 @@ func (a *orderAgg) add(b orderAgg) {
 	a.returned += b.returned
 	a.goods += b.goods
 	a.ship += b.ship
+	a.shipped += b.shipped
 }
 
 func (a orderAgg) row(basis Basis, key, label string) OrdersRow {
@@ -207,7 +211,7 @@ func (a orderAgg) row(basis Basis, key, label string) OrdersRow {
 	div := a.delivered
 	if basis == BasisPlaced {
 		r.Orders = a.n
-		r.Placed, r.Active, r.Cancelled = new(a.n), new(a.active), new(a.cancelled)
+		r.Placed, r.Active, r.Cancelled, r.Shipped = new(a.n), new(a.active), new(a.cancelled), new(a.shipped)
 		div = a.active
 	} else {
 		r.Orders = a.delivered + a.returned

@@ -4,7 +4,8 @@
 import { dayLabel } from "./format";
 import { VN_TIME_ZONE } from "../../app/time";
 
-export type PeriodPreset = "today" | "yesterday" | "7d" | "month" | "custom";
+/** "14d", "30d" (Task 701): chỉ Báo cáo bán chạy hiện hai nút này (PeriodPicker `longer`). */
+export type PeriodPreset = "today" | "yesterday" | "7d" | "14d" | "30d" | "month" | "custom";
 
 export interface Period {
   preset: PeriodPreset;
@@ -14,7 +15,7 @@ export interface Period {
 
 export const MAX_DAYS = 366;
 const DAY_MS = 86_400_000;
-const PRESETS: readonly PeriodPreset[] = ["today", "yesterday", "7d", "month", "custom"];
+const PRESETS: readonly PeriodPreset[] = ["today", "yesterday", "7d", "14d", "30d", "month", "custom"];
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 const VN_DAY = new Intl.DateTimeFormat("en-CA", {
@@ -69,6 +70,10 @@ export function presetPeriod(preset: PeriodPreset, today: string): Period {
     }
     case "7d":
       return { preset, from: addDays(today, -6), to: today };
+    case "14d":
+      return { preset, from: addDays(today, -13), to: today };
+    case "30d":
+      return { preset, from: addDays(today, -29), to: today };
     case "month":
       return { preset, from: `${today.slice(0, 7)}-01`, to: today };
     default:

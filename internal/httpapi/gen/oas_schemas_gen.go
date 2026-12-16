@@ -7943,6 +7943,9 @@ type BirthdayYearGifts struct {
 	Issued int32 `json:"issued"`
 	// Số mã quà năm này đã dùng.
 	Used int32 `json:"used"`
+	// Doanh số mang về của các mã quà năm này đã dùng: tiền hàng sau giảm của đơn
+	// đã giao thành công, như doanh số mang về của mã giảm giá (Task 576, 701).
+	Revenue OptInt64 `json:"revenue"`
 }
 
 // GetYear returns the value of Year.
@@ -7960,6 +7963,11 @@ func (s *BirthdayYearGifts) GetUsed() int32 {
 	return s.Used
 }
 
+// GetRevenue returns the value of Revenue.
+func (s *BirthdayYearGifts) GetRevenue() OptInt64 {
+	return s.Revenue
+}
+
 // SetYear sets the value of Year.
 func (s *BirthdayYearGifts) SetYear(val int32) {
 	s.Year = val
@@ -7973,6 +7981,11 @@ func (s *BirthdayYearGifts) SetIssued(val int32) {
 // SetUsed sets the value of Used.
 func (s *BirthdayYearGifts) SetUsed(val int32) {
 	s.Used = val
+}
+
+// SetRevenue sets the value of Revenue.
+func (s *BirthdayYearGifts) SetRevenue(val OptInt64) {
+	s.Revenue = val
 }
 
 // Ref: #/components/schemas/CallLog
@@ -38558,6 +38571,52 @@ func (o OptReportBasis) Or(d ReportBasis) ReportBasis {
 	return d
 }
 
+// NewOptReportCount returns new OptReportCount with value set to v.
+func NewOptReportCount(v ReportCount) OptReportCount {
+	return OptReportCount{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportCount is optional ReportCount.
+type OptReportCount struct {
+	Value ReportCount
+	Set   bool
+}
+
+// IsSet returns true if OptReportCount was set.
+func (o OptReportCount) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportCount) Reset() {
+	var v ReportCount
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportCount) SetTo(v ReportCount) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportCount) Get() (v ReportCount, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportCount) Or(d ReportCount) ReportCount {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptReportDimension returns new OptReportDimension with value set to v.
 func NewOptReportDimension(v ReportDimension) OptReportDimension {
 	return OptReportDimension{
@@ -38828,6 +38887,52 @@ func (o OptReturnStatus) Get() (v ReturnStatus, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptReturnStatus) Or(d ReturnStatus) ReturnStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSalesBestSellersSummary returns new OptSalesBestSellersSummary with value set to v.
+func NewOptSalesBestSellersSummary(v SalesBestSellersSummary) OptSalesBestSellersSummary {
+	return OptSalesBestSellersSummary{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSalesBestSellersSummary is optional SalesBestSellersSummary.
+type OptSalesBestSellersSummary struct {
+	Value SalesBestSellersSummary
+	Set   bool
+}
+
+// IsSet returns true if OptSalesBestSellersSummary was set.
+func (o OptSalesBestSellersSummary) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSalesBestSellersSummary) Reset() {
+	var v SalesBestSellersSummary
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSalesBestSellersSummary) SetTo(v SalesBestSellersSummary) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSalesBestSellersSummary) Get() (v SalesBestSellersSummary, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSalesBestSellersSummary) Or(d SalesBestSellersSummary) SalesBestSellersSummary {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -51662,6 +51767,8 @@ type SalesBestSellerRow struct {
 	// thể (như available của listProducts) ở mức product; chỉ khi gửi warehouseId và xem
 	// tại chỗ (Task 587).
 	Available OptInt64 `json:"available"`
+	// Số cái đã bán theo size, theo thứ tự biến thể; chỉ ở mức product (Task 701).
+	Sizes []SalesBestSellerRowSizesItem `json:"sizes"`
 }
 
 // GetProductId returns the value of ProductId.
@@ -51724,6 +51831,11 @@ func (s *SalesBestSellerRow) GetAvailable() OptInt64 {
 	return s.Available
 }
 
+// GetSizes returns the value of Sizes.
+func (s *SalesBestSellerRow) GetSizes() []SalesBestSellerRowSizesItem {
+	return s.Sizes
+}
+
 // SetProductId sets the value of ProductId.
 func (s *SalesBestSellerRow) SetProductId(val uuid.UUID) {
 	s.ProductId = val
@@ -51784,6 +51896,36 @@ func (s *SalesBestSellerRow) SetAvailable(val OptInt64) {
 	s.Available = val
 }
 
+// SetSizes sets the value of Sizes.
+func (s *SalesBestSellerRow) SetSizes(val []SalesBestSellerRowSizesItem) {
+	s.Sizes = val
+}
+
+type SalesBestSellerRowSizesItem struct {
+	Size     string      `json:"size"`
+	Quantity ReportCount `json:"quantity"`
+}
+
+// GetSize returns the value of Size.
+func (s *SalesBestSellerRowSizesItem) GetSize() string {
+	return s.Size
+}
+
+// GetQuantity returns the value of Quantity.
+func (s *SalesBestSellerRowSizesItem) GetQuantity() ReportCount {
+	return s.Quantity
+}
+
+// SetSize sets the value of Size.
+func (s *SalesBestSellerRowSizesItem) SetSize(val string) {
+	s.Size = val
+}
+
+// SetQuantity sets the value of Quantity.
+func (s *SalesBestSellerRowSizesItem) SetQuantity(val ReportCount) {
+	s.Quantity = val
+}
+
 // Ref: #/components/schemas/SalesBestSellersReport
 type SalesBestSellersReport struct {
 	Status    SalesBestSellersReportStatus `json:"status"`
@@ -51792,6 +51934,7 @@ type SalesBestSellersReport struct {
 	Basis     SalesBestSellersReportBasis  `json:"basis"`
 	Rows      []SalesBestSellerRow         `json:"rows"`
 	TotalRows ReportCount                  `json:"totalRows"`
+	Summary   OptSalesBestSellersSummary   `json:"summary"`
 }
 
 // GetStatus returns the value of Status.
@@ -51824,6 +51967,11 @@ func (s *SalesBestSellersReport) GetTotalRows() ReportCount {
 	return s.TotalRows
 }
 
+// GetSummary returns the value of Summary.
+func (s *SalesBestSellersReport) GetSummary() OptSalesBestSellersSummary {
+	return s.Summary
+}
+
 // SetStatus sets the value of Status.
 func (s *SalesBestSellersReport) SetStatus(val SalesBestSellersReportStatus) {
 	s.Status = val
@@ -51852,6 +52000,11 @@ func (s *SalesBestSellersReport) SetRows(val []SalesBestSellerRow) {
 // SetTotalRows sets the value of TotalRows.
 func (s *SalesBestSellersReport) SetTotalRows(val ReportCount) {
 	s.TotalRows = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *SalesBestSellersReport) SetSummary(val OptSalesBestSellersSummary) {
+	s.Summary = val
 }
 
 type SalesBestSellersReportBasis string
@@ -52041,6 +52194,59 @@ func NewRunInBackgroundSalesBestSellersResponse(v RunInBackground) SalesBestSell
 }
 
 func (*SalesBestSellersResponse) getSalesBestSellersRes() {}
+
+// Ba ô đầu Báo cáo bán chạy (Task 701). quantity: tổng cái mọi dòng (không theo
+// limit); previousQuantity: của kỳ liền trước cùng số ngày. Hai ô cần kho chỉ khi
+// gửi warehouseId: lowCover là số dòng đã bán mà còn ÷ (đã bán ÷ số ngày của
+// kỳ) dưới 10 ngày (còn ≤ 0 cũng tính); unsoldInStock là số mẫu còn tồn (> 0) ở
+// kho mà 0 cái trong kỳ.
+// Ref: #/components/schemas/SalesBestSellersSummary
+type SalesBestSellersSummary struct {
+	Quantity         ReportCount    `json:"quantity"`
+	PreviousQuantity ReportCount    `json:"previousQuantity"`
+	LowCover         OptReportCount `json:"lowCover"`
+	UnsoldInStock    OptReportCount `json:"unsoldInStock"`
+}
+
+// GetQuantity returns the value of Quantity.
+func (s *SalesBestSellersSummary) GetQuantity() ReportCount {
+	return s.Quantity
+}
+
+// GetPreviousQuantity returns the value of PreviousQuantity.
+func (s *SalesBestSellersSummary) GetPreviousQuantity() ReportCount {
+	return s.PreviousQuantity
+}
+
+// GetLowCover returns the value of LowCover.
+func (s *SalesBestSellersSummary) GetLowCover() OptReportCount {
+	return s.LowCover
+}
+
+// GetUnsoldInStock returns the value of UnsoldInStock.
+func (s *SalesBestSellersSummary) GetUnsoldInStock() OptReportCount {
+	return s.UnsoldInStock
+}
+
+// SetQuantity sets the value of Quantity.
+func (s *SalesBestSellersSummary) SetQuantity(val ReportCount) {
+	s.Quantity = val
+}
+
+// SetPreviousQuantity sets the value of PreviousQuantity.
+func (s *SalesBestSellersSummary) SetPreviousQuantity(val ReportCount) {
+	s.PreviousQuantity = val
+}
+
+// SetLowCover sets the value of LowCover.
+func (s *SalesBestSellersSummary) SetLowCover(val OptReportCount) {
+	s.LowCover = val
+}
+
+// SetUnsoldInStock sets the value of UnsoldInStock.
+func (s *SalesBestSellersSummary) SetUnsoldInStock(val OptReportCount) {
+	s.UnsoldInStock = val
+}
 
 // Ref: #/components/schemas/SalesCarrierRow
 type SalesCarrierRow struct {
@@ -53942,7 +54148,10 @@ type SalesOrdersRow struct {
 	AvgGoodsAmount     NilReportMoneyOrNull `json:"avgGoodsAmount"`
 	Delivered          ReportCount          `json:"delivered"`
 	Returned           ReportCount          `json:"returned"`
-	SuccessRateBp      NilReportRateBp      `json:"successRateBp"`
+	// Đơn lên chưa hủy mà hãng đã nhận (giao xong, hoàn, đang chuyển, giao thất bại,
+	// đang hoàn); chỉ khi basis = placed (Task 701, bước Đã gửi hãng của phễu).
+	Shipped       OptReportCount  `json:"shipped"`
+	SuccessRateBp NilReportRateBp `json:"successRateBp"`
 }
 
 // GetKey returns the value of Key.
@@ -53998,6 +54207,11 @@ func (s *SalesOrdersRow) GetDelivered() ReportCount {
 // GetReturned returns the value of Returned.
 func (s *SalesOrdersRow) GetReturned() ReportCount {
 	return s.Returned
+}
+
+// GetShipped returns the value of Shipped.
+func (s *SalesOrdersRow) GetShipped() OptReportCount {
+	return s.Shipped
 }
 
 // GetSuccessRateBp returns the value of SuccessRateBp.
@@ -54058,6 +54272,11 @@ func (s *SalesOrdersRow) SetDelivered(val ReportCount) {
 // SetReturned sets the value of Returned.
 func (s *SalesOrdersRow) SetReturned(val ReportCount) {
 	s.Returned = val
+}
+
+// SetShipped sets the value of Shipped.
+func (s *SalesOrdersRow) SetShipped(val OptReportCount) {
+	s.Shipped = val
 }
 
 // SetSuccessRateBp sets the value of SuccessRateBp.

@@ -2,10 +2,22 @@
 // docs/mockups/m5/web-campaigns.html trạng thái A, C, D; HV16). Máy chủ trả mới nhất trước, lọc một trạng thái hiển thị,
 // q theo tên; tải thêm theo con trỏ, luôn 20 dòng mỗi lần (W4); bấm chỗ nào trên dòng cũng mở trang sửa (W1). Kích hoạt, tạm dừng, sửa khi đang chạy, xóa là hộp thoại
 // trên danh sách. Báo hiệu promotion.web_campaign tải lại danh sách.
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+// Task 701 (mockup ux-1612 chien-dich): cột Kết quả "N đơn · X" lấy từ báo cáo Chiết khấu (dòng kind=campaign, ghép theo
+// mã chiến dịch) của 365 ngày tới hôm nay; chỉ khi người xem có report.sales.read. "Còn …" về dưới thanh thời gian.
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { listWebCampaigns, type WebCampaign, type WebCampaignPage, type WebCampaignStatus } from "../../api";
+import {
+  getSalesDiscountsReport,
+  listWebCampaigns,
+  type SalesDiscountRow,
+  type WebCampaign,
+  type WebCampaignPage,
+  type WebCampaignStatus,
+} from "../../api";
+import { shortMoney } from "../reports/HourChart";
+import { addDays, vnToday } from "../reports/period";
+import { useReportAccess } from "../reports/reportAccess";
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import {
@@ -90,7 +102,27 @@ export function Pick(o: { label: string; value: string; options: [string, string
   );
 }
 
-function columns(now: number, menuOf: (c: WebCampaign) => ActionMenuItem[]): DataColumn<WebCampaign>[] {
+/** Số ngày của kỳ báo cáo Chiết khấu đọc kết quả chiến dịch (giới hạn kỳ của báo cáo là 366 ngày). */
+export const RESULT_DAYS = 365;
+
+/** Kết quả trong đợt (Task 701, ca 14–15): đơn chưa hủy có dòng thuộc chiến dịch, tiền hàng trước giảm. */
+function resultCell(r: SalesDiscountRow | undefined) {
+  if (r === undefined || r.orders === 0) return <span className="muted">—</span>;
+  return (
+    <span
+      className="small num"
+      title={`Tiền hàng trước giảm ${r.goods.toLocaleString("vi-VN")} ₫ (Báo cáo chiết khấu)`}
+    >
+      {`${r.orders.toLocaleString("vi-VN")} đơn · ${shortMoney(r.goods)}`}
+    </span>
+  );
+}
+
+function columns(
+  now: number,
+  menuOf: (c: WebCampaign) => ActionMenuItem[],
+  results: ReadonlyMap<string, SalesDiscountRow> | null,
+): DataColumn<WebCampaign>[] {
   return [
     {
       key: "name",
@@ -124,11 +156,21 @@ function columns(now: number, menuOf: (c: WebCampaign) => ActionMenuItem[]): Dat
           <div className="nm">
             <span className="small num">{periodText(c)}</span>
             <Progress value={t.value} max={t.max} unit={t.unit} tone={statusChip(c.status).tone} />
+            <span className="small muted">{remainingText(c, now)}</span>
           </div>
         );
       },
     },
-    { key: "left", header: "Còn", phone: "hide", cell: (c) => <span className="small">{remainingText(c, now)}</span> },
+    ...(results === null
+      ? []
+      : [
+          {
+            key: "result",
+            header: "Kết quả",
+            phone: "meta" as const,
+            cell: (c: WebCampaign) => resultCell(results.get(c.id)),
+          },
+        ]),
     {
       key: "status",
       header: "Trạng thái",
@@ -212,7 +254,18 @@ export function CampaignList() {
         else onAction(a, c);
       },
     }));
-  const cols = columns(now, menuOf);
+  const access = useReportAccess();
+  const canResults = access.known && access.can("report.sales.read");
+  const today = vnToday(new Date(now));
+  const report = useQuery({
+    queryKey: queryKey(CAMPAIGN_TOPIC, "results", today),
+    queryFn: () => unwrap(getSalesDiscountsReport({ query: { from: addDays(today, -RESULT_DAYS), to: today } })),
+    enabled: canResults,
+  });
+  const ready = report.data?.status === "ready" ? report.data : null;
+  const results =
+    ready === null ? null : new Map(ready.rows.filter((r) => r.kind === "campaign").map((r) => [r.key, r] as const));
+  const cols = columns(now, menuOf, results);
   const tabs: TabItem[] = LIST_TABS.map((s) =>
     s === "" ? { key: s, label: "Tất cả" } : { key: s, label: statusText(s), tone: statusChip(s).tone },
   );

@@ -3,6 +3,7 @@
 // "Xem thêm" tới 500, mức mẫu Áo A 7 đứng đầu và Quần B trước Váy C, cơ sở đơn thành công, tên sản phẩm 120 ký tự.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { INVENTORY_OWNER, WH_ID } from "./reportsTestkit";
 import { LONG_LEN_PRODUCT, exportExcel, fakeSales, installFakeNow, renderSales, skuRow } from "./salesTablesTestkit";
 
 installFakeNow();
@@ -127,5 +128,86 @@ describe("BestSellers — trạng thái, xuất Excel, quyền", () => {
       format: "xlsx",
       params: { from: "2026-11-01", to: "2026-11-27", level: "sku", basis: "placed" },
     });
+  });
+});
+
+describe("BestSellers — tóm tắt, Còn, Đủ bán (Task 701, ca 8–12)", () => {
+  const PRODUCTS = [
+    {
+      productId: "p1",
+      name: "Đầm suông",
+      quantity: 62,
+      orders: 50,
+      goodsAmount: 27_900_000,
+      returnedQuantity: 0,
+      available: 4,
+      sizes: [
+        { size: "S", quantity: 8 },
+        { size: "M", quantity: 54 },
+      ],
+    },
+    {
+      productId: "p2",
+      name: "Áo khoác",
+      quantity: 21,
+      orders: 20,
+      goodsAmount: 18_900_000,
+      returnedQuantity: 0,
+      available: 9,
+    },
+    {
+      productId: "p3",
+      name: "Quần ống",
+      quantity: 19,
+      orders: 19,
+      goodsAmount: 6_600_000,
+      returnedQuantity: 0,
+      available: 14,
+    },
+    {
+      productId: "p4",
+      name: "Chân váy",
+      quantity: 38,
+      orders: 30,
+      goodsAmount: 11_400_000,
+      returnedQuantity: 0,
+      available: 0,
+    },
+  ];
+
+  it("có kho: gửi warehouseId; 3 ô; cột Còn và Đủ bán theo tồn ÷ tốc độ bán 14 ngày; size dưới tên", async () => {
+    const f = fakeSales({
+      grants: INVENTORY_OWNER,
+      productRows: PRODUCTS,
+      bestSummary: { quantity: 412, previousQuantity: 338, lowCover: 6, unsoldInStock: 23 },
+    });
+    renderSales(f, "/bao-cao/ban-chay?ky=14d&xem=product");
+    const sum = await screen.findByRole("group", { name: "Tóm tắt bán chạy" });
+    expect(new URLSearchParams(bestGets(f)[0]?.split("?")[1]).get("warehouseId")).toBe(WH_ID);
+    expect(within(sum).getByText("412")).toBeTruthy();
+    expect(within(sum).getByText("▲ 22% so kỳ trước")).toBeTruthy();
+    expect(within(sum).getByText("6 mẫu")).toBeTruthy();
+    expect(within(sum).getByText("23")).toBeTruthy();
+    const row = (name: string) => {
+      const r = table().getByText(name).closest("tr");
+      if (r === null) throw new Error("thiếu dòng");
+      return within(r);
+    };
+    expect(row("Đầm suông").getByText("dưới 1 ngày")).toBeTruthy();
+    expect(row("Đầm suông").getByText("S 8 · M 54")).toBeTruthy();
+    expect(row("Áo khoác").getByText("6 ngày")).toBeTruthy();
+    expect(row("Quần ống").getByText("10 ngày")).toBeTruthy();
+    expect(row("Chân váy").getByText("hết hàng")).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Còn" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "14 ngày" })).toBeTruthy();
+  });
+
+  it("không có quyền kho: không gửi warehouseId, không cột Còn, Đủ bán; máy chủ cũ không summary thì không có ô", async () => {
+    const f = fakeSales({ productRows: PRODUCTS.map((p) => ({ ...p, available: undefined })) });
+    renderSales(f, "/bao-cao/ban-chay?ky=month&xem=product");
+    await screen.findByRole("table", { name: "Bán chạy" });
+    expect(new URLSearchParams(bestGets(f)[0]?.split("?")[1]).has("warehouseId")).toBe(false);
+    expect(screen.queryByRole("columnheader", { name: "Đủ bán" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Tóm tắt bán chạy" })).toBeNull();
   });
 });

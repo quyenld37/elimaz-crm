@@ -120,16 +120,21 @@ export function OrdersSummary({ d, params }: { d: SalesOrdersReport; params: Par
 
 const pct = (n: number, of: number) => (of <= 0 ? "—" : `${String(Math.round((n * 100) / of))}%`);
 
-/** "Đơn đi tới đâu" (ux-1612, chủ shop chốt 16/12): đơn lên → không hủy → giao xong / hoàn / chưa xong, từ dòng Tổng.
- * Chỉ cơ sở ngày lên đơn (ngày hoàn tất không có đơn lên, hủy). Bước "đã gửi hãng" chờ máy chủ có số. */
+/** "Đơn đi tới đâu" (ux-1612, chủ shop chốt 16/12): đơn lên → không hủy → đã gửi hãng → giao xong / hoàn / chưa xong,
+ * từ dòng Tổng. Chỉ cơ sở ngày lên đơn (ngày hoàn tất không có đơn lên, hủy). "Đã gửi hãng" (Task 701) là số của máy
+ * chủ (shipped); kết quả cũ đã lưu không có số này thì không có bước đó và giao xong, hoàn tính trên đơn không hủy. */
 function OrdersFlow({ t }: { t: SalesOrdersRow }) {
   if (t.placed === null || t.active === null || t.placed === 0) return null;
   const open = Math.max(0, t.active - t.delivered - t.returned);
+  const sent = t.shipped;
+  const base = sent ?? t.active;
+  const of = sent === undefined ? "đơn không hủy" : "đơn đã gửi";
   const steps: { label: string; n: number; sub: string; tone?: "ok" | "warn" }[] = [
     { label: "Đơn lên", n: t.placed, sub: "100%" },
     { label: "Không hủy", n: t.active, sub: `${pct(t.active, t.placed)} · ${count(t.cancelled ?? 0)} hủy` },
-    { label: "Giao thành công", n: t.delivered, sub: `${pct(t.delivered, t.active)} đơn không hủy`, tone: "ok" },
-    { label: "Hoàn về shop", n: t.returned, sub: `${pct(t.returned, t.active)} đơn không hủy`, tone: "warn" },
+    ...(sent === undefined ? [] : [{ label: "Đã gửi hãng", n: sent, sub: pct(sent, t.placed) }]),
+    { label: "Giao thành công", n: t.delivered, sub: `${pct(t.delivered, base)} ${of}`, tone: "ok" },
+    { label: "Hoàn về shop", n: t.returned, sub: `${pct(t.returned, base)} ${of}`, tone: "warn" },
     { label: "Chưa xong", n: open, sub: "đang chuyển, chờ gửi" },
   ];
   return (

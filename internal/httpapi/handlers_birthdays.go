@@ -155,7 +155,17 @@ func (h *handler) ListBirthdayCustomers(ctx context.Context, params gen.ListBirt
 		if err != nil {
 			return err
 		}
+		// Doanh số mang về của quà năm nay (Task 701): như mã giảm giá (couponRevenue, Task 576), đơn giao thành công.
+		rev, err := couponRevenue(ctx, tx, p.YearUsedCoupons)
+		if err != nil {
+			return err
+		}
 		out = birthdayPageOut(p, orders)
+		var total int64
+		for _, v := range rev {
+			total += v
+		}
+		out.YearGifts.Revenue = gen.NewOptInt64(total)
 		return nil
 	}); err != nil {
 		return nil, fmt.Errorf("đọc khách sinh nhật: %w", err)

@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { runBirthdayGifts, type BirthdayRun, type BirthdaySettings } from "../../api";
+import { shortMoney } from "../reports/HourChart";
 import { Button, Notice, PageHeader, Stack, StatTile, StatTiles, StatusChip, Tabs, confirm } from "../../ui";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
@@ -109,10 +110,16 @@ function Kpis({ enabled }: { enabled: boolean }) {
   const n = (v: number | undefined) => (v === undefined ? (totals.isError ? "—" : "…") : NUM.format(v));
   const todoCount = todo.data?.items.length;
   const saved = c === undefined ? undefined : STATES.reduce((sum, s) => sum + c[s], 0);
-  const usedPct =
-    year === undefined || year.issued === 0
-      ? "mã đã tặng"
-      : `${String(Math.round((year.used * 100) / year.issued))}% mã đã tặng`;
+  // Mockup ux-1612: "43% · mang về 18,2tr doanh số"; thiếu doanh số thì "43% mã đã tặng", chưa tặng mã thì "mã đã tặng".
+  const pct =
+    year === undefined || year.issued === 0 ? undefined : `${String(Math.round((year.used * 100) / year.issued))}%`;
+  const revenue = year?.revenue === undefined ? undefined : `mang về ${shortMoney(year.revenue)} doanh số`;
+  const usedNote =
+    pct !== undefined && revenue !== undefined
+      ? `${pct} · ${revenue}`
+      : pct !== undefined
+        ? `${pct} mã đã tặng`
+        : (revenue ?? "mã đã tặng");
   return (
     <div className="bg-kpis" data-testid="bg-kpis">
       <StatTiles label="Số tổng quà sinh nhật">
@@ -139,7 +146,7 @@ function Kpis({ enabled }: { enabled: boolean }) {
           id="kpi-used"
           label={year === undefined ? "Mã đã dùng · năm nay" : `Mã đã dùng · năm ${String(year.year)}`}
           value={year === undefined ? n(undefined) : `${NUM.format(year.used)} / ${NUM.format(year.issued)}`}
-          note={usedPct}
+          note={usedNote}
         />
         <Kpi
           id="kpi-saved"

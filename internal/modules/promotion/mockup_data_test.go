@@ -191,6 +191,10 @@ func TestListBirthdayCustomers_WeekAndYear(t *testing.T) {
 	if p.UpcomingWeek != 2 || p.Year != 2026 || p.YearIssued != 2 || p.YearUsed != 1 {
 		t.Fatalf("số đầu trang: tuần %d, năm %d %d/%d", p.UpcomingWeek, p.Year, p.YearUsed, p.YearIssued)
 	}
+	// Task 701: mã của quà đã dùng năm nay, để tính doanh số mang về.
+	if len(p.YearUsedCoupons) != 1 || p.YearUsedCoupons[0] != usedCoupon {
+		t.Errorf("mã quà đã dùng năm nay: %v, muốn [%v]", p.YearUsedCoupons, usedCoupon)
+	}
 	for _, c := range p.Items {
 		switch {
 		case c.CustomerID == used.customerID && c.CouponID != usedCoupon:

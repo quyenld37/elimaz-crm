@@ -435,3 +435,38 @@ describe("Tạm dừng, sửa khi đang chạy, xóa", () => {
     expect(await within(dlg).findByText(/Chiến dịch đang bật/)).toBeTruthy();
   });
 });
+
+describe("Kết quả trong đợt (Task 701, ca 14–15)", () => {
+  const disc = (key: string, orders: number, goods: number) => ({
+    kind: "campaign",
+    key,
+    name: "",
+    orders,
+    goods,
+    discount: 0,
+    rateBp: 0,
+    avgDiscount: null,
+  });
+
+  it("có report.sales.read: một lần đọc báo cáo Chiết khấu 365 ngày; '182 đơn · 41,2tr'; chưa có đơn → —", async () => {
+    fake.grants = grantsOf("promotion.manage", "report.sales.read");
+    fake.discounts = [disc(C1, 182, 41_200_000), { ...disc("SN01", 3, 900_000), kind: "coupon" }];
+    await openAll();
+    const r1 = await row(/Xả hàng thu đông/);
+    expect(await within(r1).findByText("182 đơn · 41,2tr")).toBeTruthy();
+    const draft = await row(/Bộ sưu tập Tết 2027/);
+    expect(within(draft).getAllByText("—", { selector: ".muted" }).length).toBeGreaterThan(0);
+    expect(within(draft).queryByText(/đơn ·/)).toBeNull();
+    expect(fake.reportCalls).toHaveLength(1);
+    const q = fake.reportCalls[0];
+    expect(q?.get("to")).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Kết quả" })).toBeTruthy();
+  });
+
+  it("không có report.sales.read: không có cột Kết quả, không gọi báo cáo", async () => {
+    await openAll();
+    await row(/Bộ sưu tập Tết 2027/);
+    expect(screen.queryByRole("columnheader", { name: "Kết quả" })).toBeNull();
+    expect(fake.reportCalls).toHaveLength(0);
+  });
+});

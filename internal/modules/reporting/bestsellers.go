@@ -36,6 +36,9 @@ type BestSellersParams struct {
 	Level string `json:"level,omitempty"`
 	Basis string `json:"basis,omitempty"`
 	Limit int    `json:"limit,omitempty"`
+	// WarehouseID (Task 701): kho để tính hai ô cần tồn của tóm tắt (sắp hết, còn tồn không bán); bên gọi đã kiểm
+	// inventory.read ở kho này. Chỉ bản xem tại chỗ dùng.
+	WarehouseID *uuid.UUID `json:"warehouseId,omitempty"`
 }
 
 // Validate kiểm kỳ, mức, cơ sở và Limit (0–500); sai → ErrBadParams (kỳ: lỗi ngày của ParsePeriod).
@@ -72,6 +75,8 @@ type BestSellerRow struct {
 	Name                                            string
 	Color, Size                                     *string
 	Quantity, Orders, GoodsAmount, ReturnedQuantity int64
+	// Sizes (Task 701): số cái theo size, chỉ ở mức product của bản xem tại chỗ.
+	Sizes []SizeQty `json:",omitempty"`
 }
 
 // BestSellersReport là kết quả: các dòng đã sắp (số lượng giảm, tiền giảm, SKU/tên tăng) và tổng số dòng trước khi
@@ -80,6 +85,8 @@ type BestSellersReport struct {
 	Status    string
 	Rows      []BestSellerRow
 	TotalRows int64
+	// Summary (Task 701): ba ô đầu báo cáo; nil ở kết quả cũ đã lưu.
+	Summary *BestSellersSummary `json:",omitempty"`
 }
 
 // ReportRows là số dòng của kết quả (thuộc tính report.rows của span).
@@ -102,5 +109,22 @@ func bestSellersJSON(ctx context.Context, tx pgx.Tx, s DataScope, p Params) (any
 	if err != nil {
 		return nil, err
 	}
-	return BestSellersReport{Status: "ready", Rows: rows, TotalRows: total}, nil
+	sum, err := bestSellersSummary(ctx, tx, s, bp)
+	if err != nil {
+		return nil, err
+	}
+	if bp.level() == LevelProduct {
+		ids := make([]uuid.UUID, len(rows))
+		for i, r := range rows {
+			ids[i] = r.ProductID
+		}
+		sizes, err := bestSellerSizes(ctx, tx, s, bp, ids)
+		if err != nil {
+			return nil, err
+		}
+		for i := range rows {
+			rows[i].Sizes = sizes[rows[i].ProductID]
+		}
+	}
+	return BestSellersReport{Status: "ready", Rows: rows, TotalRows: total, Summary: &sum}, nil
 }

@@ -5912,6 +5912,10 @@ export type BirthdayYearGifts = {
      * Số mã quà năm này đã dùng
      */
     used: number;
+    /**
+     * Doanh số mang về của các mã quà năm này đã dùng: tiền hàng sau giảm của đơn đã giao thành công, như doanh số mang về của mã giảm giá (Task 576, 701)
+     */
+    revenue?: number;
 };
 
 export type BirthdayExportRequest = {
@@ -7254,6 +7258,7 @@ export type SalesOrdersRow = {
     avgGoodsAmount: ReportMoneyOrNull;
     delivered: ReportCount;
     returned: ReportCount;
+    shipped?: ReportCount;
     successRateBp: ReportRateBp;
 };
 
@@ -7403,6 +7408,13 @@ export type SalesBestSellerRow = {
      * Có thể bán ở kho warehouseId (có thể âm): biến thể ở mức sku, tổng mọi biến thể (như available của listProducts) ở mức product; chỉ khi gửi warehouseId và xem tại chỗ (Task 587)
      */
     available?: number;
+    /**
+     * Số cái đã bán theo size, theo thứ tự biến thể; chỉ ở mức product (Task 701)
+     */
+    sizes?: Array<{
+        size: string;
+        quantity: ReportCount;
+    }>;
 };
 
 export type SalesBestSellersReport = {
@@ -7412,6 +7424,17 @@ export type SalesBestSellersReport = {
     basis: 'placed' | 'delivered';
     rows: Array<SalesBestSellerRow>;
     totalRows: ReportCount;
+    summary?: SalesBestSellersSummary;
+};
+
+/**
+ * Ba ô đầu Báo cáo bán chạy (Task 701). quantity: tổng cái mọi dòng (không theo limit); previousQuantity: của kỳ liền trước cùng số ngày. Hai ô cần kho chỉ khi gửi warehouseId: lowCover là số dòng đã bán mà còn ÷ (đã bán ÷ số ngày của kỳ) dưới 10 ngày (còn ≤ 0 cũng tính); unsoldInStock là số mẫu còn tồn (> 0) ở kho mà 0 cái trong kỳ
+ */
+export type SalesBestSellersSummary = {
+    quantity: ReportCount;
+    previousQuantity: ReportCount;
+    lowCover?: ReportCount;
+    unsoldInStock?: ReportCount;
 };
 
 export type SalesBestSellersResponse = ({

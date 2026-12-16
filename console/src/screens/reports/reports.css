@@ -551,7 +551,9 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* 5 hay 6 bước (Task 701 thêm Đã gửi hãng): luôn một hàng ở màn rộng. */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: var(--space-xs);
 }
 .rp-flow li {
@@ -575,6 +577,7 @@
 }
 @media (max-width: 759px) {
   .rp-flow ol {
+    grid-auto-flow: row;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -829,4 +832,11 @@
   .rp .todo-t .xs {
     display: none;
   }
+}
+
+/* Bán chạy mức mẫu (Task 701): size bán dưới tên. */
+.rp .bs-nm {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }

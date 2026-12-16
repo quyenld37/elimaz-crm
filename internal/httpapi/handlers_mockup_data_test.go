@@ -147,6 +147,19 @@ func TestBirthdayAPI_MockupData(t *testing.T) {
 		year["used"] != float64(1) {
 		t.Fatalf("số đầu trang: %v", all)
 	}
+	// Task 701 (ca 16): doanh số mang về chỉ tính đơn giao thành công: đơn của mã chưa giao → 0; giao xong → tiền hàng.
+	if year["revenue"] != float64(0) {
+		t.Errorf("doanh số mang về khi đơn chưa giao: %v, muốn 0", year["revenue"])
+	}
+	var goods float64
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `UPDATE ord.orders SET status = 'delivered' WHERE id = $1
+			RETURNING (subtotal - discount_total)::float8`, o.ID).Scan(&goods)
+	})
+	again := e.ok("sau khi giao", e.do(http.MethodGet, bdCustomersPath+"?limit=10", couponSale, "", ""), http.StatusOK)
+	if y, _ := again["yearGifts"].(map[string]any); goods <= 0 || y["revenue"] != goods {
+		t.Errorf("doanh số mang về sau khi giao: %v, muốn %v", y["revenue"], goods)
+	}
 	used := 0
 	for _, it := range all["items"].([]any) { //nolint:forcetypeassert // test
 		c, _ := it.(map[string]any)

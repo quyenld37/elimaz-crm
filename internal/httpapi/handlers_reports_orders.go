@@ -167,5 +167,8 @@ func ordersRow(r reporting.OrdersRow) gen.SalesOrdersRow {
 	if r.SuccessRateBp != nil {
 		out.SuccessRateBp = gen.NewNilReportRateBp(gen.ReportRateBp(*r.SuccessRateBp))
 	}
+	if r.Shipped != nil {
+		out.Shipped = gen.NewOptReportCount(gen.ReportCount(*r.Shipped))
+	}
 	return out
 }

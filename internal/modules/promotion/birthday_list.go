@@ -269,7 +269,8 @@ type BirthdayCustomerQuery struct {
 // và mỗi tháng (đã lọc trạng thái, tìm; chỉ số 0 = tháng 1), tổng số khách khớp mọi bộ lọc.
 // UpcomingWeek (lọc như StateCounts): khách chờ ngày gửi, đã có đơn giao thành công, ngày gửi trong 7 ngày tới (sau hôm
 // nay, tới hôm nay + 7). Year (năm hiện tại, giờ Việt Nam), YearIssued, YearUsed: số quà của năm sinh nhật Year đã
-// phát và đã dùng, không theo bộ lọc (Task 487).
+// phát và đã dùng, không theo bộ lọc (Task 487). YearUsedCoupons: mã quà (coupon) của các quà năm Year đã dùng, để
+// bên gọi tính doanh số mang về (Task 701).
 type BirthdayCustomerPage struct {
 	Items        []BirthdayCustomer
 	Next         *string
@@ -280,6 +281,8 @@ type BirthdayCustomerPage struct {
 	Year         int
 	YearIssued   int
 	YearUsed     int
+	// YearUsedCoupons: mã (coupon id) của quà năm Year đã dùng (used_count > 0), mỗi mã một lần.
+	YearUsedCoupons []uuid.UUID
 }
 
 // upcomingDays là cửa sổ "Sắp gửi · 7 ngày tới".
@@ -299,6 +302,7 @@ func ListBirthdayCustomers(ctx context.Context, tx pgx.Tx, q BirthdayCustomerQue
 	text, digits := customer.NormalizeName(strings.TrimSpace(q.Q)), onlyDigits(q.Q)
 	page := BirthdayCustomerPage{
 		StateCounts: map[string]int{}, Year: year.year, YearIssued: year.issued, YearUsed: year.used,
+		YearUsedCoupons: year.usedCoupons,
 	}
 	weekEnd := civilOf(now) + upcomingDays
 	for _, st := range BirthdayStates() {
@@ -396,6 +400,7 @@ func onlyDigits(s string) string {
 // yearGifts là số quà của năm sinh nhật year đã phát, đã dùng.
 type yearGifts struct {
 	year, issued, used int
+	usedCoupons        []uuid.UUID
 }
 
 // birthdayCustomers tính trạng thái của mọi hồ sơ lúc now, đã sắp, và số quà của năm hiện tại.
@@ -426,6 +431,7 @@ func birthdayCustomers(ctx context.Context, tx pgx.Tx, now time.Time) ([]Birthda
 			stats.issued++
 			if g.UsedCount > 0 {
 				stats.used++
+				stats.usedCoupons = append(stats.usedCoupons, g.CouponID)
 			}
 		}
 	}

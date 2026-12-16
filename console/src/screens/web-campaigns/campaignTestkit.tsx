@@ -105,6 +105,9 @@ export interface Fake extends WriteQueue {
   /** Số thứ tự banner đang trỏ chiến dịch, theo id (getWebCampaign). */
   banners: Record<string, number[]>;
   detailCalls: string[];
+  /** Task 701: dòng của báo cáo Chiết khấu (kết quả chiến dịch); mọi GET báo cáo đã nhận. */
+  discounts: unknown[];
+  reportCalls: URLSearchParams[];
 }
 
 function read(fake: Fake, p: string, q: URLSearchParams): Response {
@@ -123,6 +126,15 @@ function read(fake: Fake, p: string, q: URLSearchParams): Response {
         q,
       ),
     );
+  }
+  if (p === "/api/v1/reports/sales/discounts") {
+    fake.reportCalls.push(q);
+    return reply({
+      status: "ready",
+      period: { from: q.get("from"), to: q.get("to") },
+      rows: fake.discounts,
+      totals: { orders: 0, discountedOrders: 0, goods: 0, discount: 0, rateBp: 0, avgDiscount: null },
+    });
   }
   if (p === "/api/v1/web-campaign-settings") {
     return fake.maxPercent === null
@@ -185,6 +197,8 @@ export function installFake(): Fake {
     maxPercent: 50,
     banners: {},
     detailCalls: [],
+    discounts: [],
+    reportCalls: [],
     ...emptyWrites(),
   };
   return stubApi(fake, read, write);

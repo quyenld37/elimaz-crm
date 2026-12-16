@@ -22279,6 +22279,14 @@ components:
           type: integer
           format: int32
           description: Số mã quà năm này đã dùng
+        revenue:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          description: >-
+            Doanh số mang về của các mã quà năm này đã dùng: tiền hàng sau giảm của đơn đã giao thành công, như doanh số
+            mang về của mã giảm giá (Task 576, 701)
     BirthdayExportRequest:
       type: object
       additionalProperties: false
@@ -24688,6 +24696,11 @@ components:
           $ref: "#/components/schemas/ReportCount"
         returned:
           $ref: "#/components/schemas/ReportCount"
+        shipped:
+          $ref: "#/components/schemas/ReportCount"
+          description: >-
+            Đơn lên chưa hủy mà hãng đã nhận (giao xong, hoàn, đang chuyển, giao thất bại, đang hoàn); chỉ khi basis =
+            placed (Task 701, bước Đã gửi hãng của phễu)
         successRateBp:
           $ref: "#/components/schemas/ReportRateBp"
     SalesOrdersReport:
@@ -24932,6 +24945,17 @@ components:
           type: integer
           format: int64
           description: 'Có thể bán ở kho warehouseId (có thể âm): biến thể ở mức sku, tổng mọi biến thể (như available của listProducts) ở mức product; chỉ khi gửi warehouseId và xem tại chỗ (Task 587)'
+        sizes:
+          type: array
+          description: Số cái đã bán theo size, theo thứ tự biến thể; chỉ ở mức product (Task 701)
+          items:
+            type: object
+            required: [size, quantity]
+            properties:
+              size:
+                type: string
+              quantity:
+                $ref: "#/components/schemas/ReportCount"
     SalesBestSellersReport:
       type: object
       required: [status, period, level, basis, rows, totalRows]
@@ -24952,6 +24976,24 @@ components:
           items:
             $ref: "#/components/schemas/SalesBestSellerRow"
         totalRows:
+          $ref: "#/components/schemas/ReportCount"
+        summary:
+          $ref: "#/components/schemas/SalesBestSellersSummary"
+    SalesBestSellersSummary:
+      type: object
+      required: [quantity, previousQuantity]
+      description: >-
+        Ba ô đầu Báo cáo bán chạy (Task 701). quantity: tổng cái mọi dòng (không theo limit); previousQuantity: của kỳ
+        liền trước cùng số ngày. Hai ô cần kho chỉ khi gửi warehouseId: lowCover là số dòng đã bán mà còn ÷ (đã bán ÷
+        số ngày của kỳ) dưới 10 ngày (còn ≤ 0 cũng tính); unsoldInStock là số mẫu còn tồn (> 0) ở kho mà 0 cái trong kỳ
+      properties:
+        quantity:
+          $ref: "#/components/schemas/ReportCount"
+        previousQuantity:
+          $ref: "#/components/schemas/ReportCount"
+        lowCover:
+          $ref: "#/components/schemas/ReportCount"
+        unsoldInStock:
           $ref: "#/components/schemas/ReportCount"
     SalesBestSellersResponse:
       oneOf:

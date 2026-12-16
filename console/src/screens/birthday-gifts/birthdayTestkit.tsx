@@ -124,7 +124,7 @@ export interface Fake extends WriteQueue {
   codes: Coupon[];
   /** Số "Sắp gửi · 7 ngày tới" và quà của năm máy chủ trả ở listBirthdayCustomers. */
   upcomingWeek: number;
-  yearGifts: { year: number; issued: number; used: number };
+  yearGifts: { year: number; issued: number; used: number; revenue?: number };
   /** Mọi GET của promotion trả 403 (vai trò mất quyền promotion.read). */
   forbidden: boolean;
 }

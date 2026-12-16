@@ -103,6 +103,13 @@ describe("Đầu trang", () => {
     expect(within(r).getByText("Đến hạn · quà đang tắt")).toBeTruthy();
   });
 
+  it("ca 16 (Task 701): máy chủ có revenue → '43% · mang về 18,2tr doanh số' (mockup ux-1612)", async () => {
+    fake.yearGifts = { year: 2026, issued: 96, used: 41, revenue: 18_200_000 };
+    renderAt(PATH);
+    const used = await screen.findByTestId("kpi-used");
+    expect(await within(used).findByText("43% · mang về 18,2tr doanh số")).toBeTruthy();
+  });
+
   it("năm chưa có quà, không ai sắp gửi: số 0 (tập rỗng), không ô trống", async () => {
     renderAt(PATH);
     const used = await screen.findByTestId("kpi-used");

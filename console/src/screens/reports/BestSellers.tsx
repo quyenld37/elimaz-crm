@@ -2,10 +2,27 @@
 // kỳ theo mã hàng (SKU) hay theo mẫu; cơ sở "đơn lên chưa hủy" (theo ngày lên đơn) hay "đơn thành công" (theo ngày hoàn
 // tất). 50 dòng đầu; "Xem thêm" lấy tới 500 dòng bằng một lần gọi riêng (limit=500; tệp Excel có đủ mọi dòng). Hàng
 // khách trả ở cột riêng, không trừ ngược vào kỳ bán. Thứ tự và số do máy chủ trả.
+// Task 701 (mockup ux-1612 bao-cao-ban-chay, chủ shop chốt 16/12): ba ô tóm tắt (cái đã bán so kỳ trước, bán chạy sắp
+// hết, mẫu không bán được) từ summary của máy chủ; người đọc được kho thì gửi kho đang hoạt động đầu tiên để có cột Còn
+// và Đủ bán … ngày (còn ÷ đã bán × số ngày của kỳ, cover.ts: đỏ dưới 3, vàng dưới 10); mức mẫu có size bán dưới tên.
+// Giữ kỳ và nút cơ sở đang có (chủ shop chọn), thêm 14 ngày, 30 ngày.
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { getSalesBestSellers, type SalesBestSellerRow, type SalesBestSellersReport } from "../../api";
+import {
+  getSalesBestSellers,
+  listWarehouses,
+  type SalesBestSellerRow,
+  type SalesBestSellersReport,
+  type SalesBestSellersSummary,
+} from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
-import { Button, DataTable, EmptyState, Segmented, type DataColumn } from "../../ui";
+import { queryKey } from "../../app/queryClient";
+import { Button, DataTable, EmptyState, Segmented, StatTile, StatTiles, StatusChip, type DataColumn } from "../../ui";
+import { warehouseOptions } from "../products/productRules";
+import { COVER_WARN, coverDays, coverText, coverTone } from "./cover";
+import { Delta } from "./Delta";
+import { daysBetween } from "./period";
+import { useReportAccess } from "./reportAccess";
 import { CalcNote } from "./CalcNote";
 import { ExportButton } from "./ExportButton";
 import { ReportBanners } from "./ReportBanners";
@@ -35,14 +52,61 @@ function Name({ text }: { text: string }) {
   );
 }
 
-function BestTable({ rows, level }: { rows: readonly SalesBestSellerRow[]; level: Level }) {
+/** "S 8 · M 31" (mức mẫu). */
+const sizesText = (r: SalesBestSellerRow) => (r.sizes ?? []).map((z) => `${z.size} ${count(z.quantity)}`).join(" · ");
+
+/** Ba ô đầu báo cáo (Task 701, ca 11–12): hai ô cần kho chỉ khi máy chủ có số. */
+function Summary({ s, total, unit, days }: { s: SalesBestSellersSummary; total: number; unit: string; days: number }) {
+  return (
+    <StatTiles label="Tóm tắt bán chạy">
+      <StatTile
+        label="Cái đã bán"
+        value={count(s.quantity)}
+        sub={`${count(total)} ${unit} có bán`}
+        delta={<Delta cur={s.quantity} prev={s.previousQuantity} />}
+      />
+      {s.lowCover !== undefined && (
+        <StatTile
+          label="Bán chạy sắp hết"
+          value={`${count(s.lowCover)} ${unit}`}
+          sub={`đủ bán dưới ${String(COVER_WARN)} ngày · nên nhập thêm`}
+          attention={s.lowCover > 0}
+        />
+      )}
+      {s.unsoldInStock !== undefined && (
+        <StatTile
+          label="Mẫu không bán được"
+          value={count(s.unsoldInStock)}
+          sub={`còn tồn, 0 cái trong ${String(days)} ngày`}
+        />
+      )}
+    </StatTiles>
+  );
+}
+
+function BestTable({ rows, level, days }: { rows: readonly SalesBestSellerRow[]; level: Level; days: number }) {
   const sku = level === "sku";
+  const stock = rows.some((r) => r.available !== undefined);
   const cols: DataColumn<SalesBestSellerRow & { rank: number }>[] = [
     { key: "rank", header: "#", align: "right", phone: "hide", cell: (r) => r.rank },
     ...(sku
       ? [{ key: "sku", header: "SKU", phone: "meta" as const, cell: (r: SalesBestSellerRow) => r.sku ?? "—" }]
       : []),
-    { key: "name", header: sku ? "Tên" : "Mẫu", truncate: true, phone: "title", cell: (r) => <Name text={r.name} /> },
+    {
+      key: "name",
+      header: sku ? "Tên" : "Mẫu",
+      truncate: true,
+      phone: "title",
+      cell: (r) =>
+        sku || sizesText(r) === "" ? (
+          <Name text={r.name} />
+        ) : (
+          <span className="bs-nm">
+            <Name text={r.name} />
+            <span className="xs muted">{sizesText(r)}</span>
+          </span>
+        ),
+    },
     ...(sku
       ? [
           {
@@ -63,6 +127,26 @@ function BestTable({ rows, level }: { rows: readonly SalesBestSellerRow[]; level
       cell: (r) => <span className="money">{vnd(r.goodsAmount)}</span>,
     },
     { key: "ret", header: "Hàng khách trả", align: "right", phone: "hide", cell: (r) => count(r.returnedQuantity) },
+    ...(stock
+      ? [
+          {
+            key: "avail",
+            header: "Còn",
+            align: "right" as const,
+            cell: (r: SalesBestSellerRow) => (r.available === undefined ? "—" : count(r.available)),
+          },
+          {
+            key: "cover",
+            header: "Đủ bán",
+            phone: "badge" as const,
+            cell: (r: SalesBestSellerRow) => {
+              if (r.available === undefined) return "—";
+              const d = coverDays(r.available, r.quantity, days);
+              return <StatusChip tone={coverTone(d)}>{coverText(r.available, d)}</StatusChip>;
+            },
+          },
+        ]
+      : []),
   ];
   return (
     <DataTable<SalesBestSellerRow & { rank: number }>
@@ -85,14 +169,27 @@ export function BestSellers() {
   const { sp, setSp, period, bad } = rp;
   const level = parseLevel(sp.get("xem"));
   const basis = parseBasis(sp.get("tinh"));
+  // Kho đang hoạt động đầu tiên người xem đọc được (như Tổng quan); chờ danh sách kho xong rồi mới tải báo cáo.
+  const access = useReportAccess();
+  const canStock = access.known && access.can("inventory.read");
+  const whs = useQuery({
+    queryKey: queryKey("inventory.warehouses"),
+    queryFn: () => unwrap(listWarehouses()),
+    enabled: canStock,
+  });
+  const warehouseId = warehouseOptions(whs.data ?? []).at(0)?.id;
+  const settled = access.known && (!canStock || !whs.isPending);
   const base = { from: period.from, to: period.to, level, basis };
+  // Kho chỉ cho bản xem tại chỗ (lần chạy nền, tệp xuất không có cột tồn); khóa tải lại theo cả kho.
+  const view = { ...base, ...(warehouseId === undefined ? {} : { warehouseId }) };
+  const days = Math.max(1, daysBetween(period.from, period.to));
 
   const rep = useReport<SalesBestSellersReport>({
     report: "best_sellers",
     params: base,
-    load: () => unwrap(getSalesBestSellers({ query: { ...base, limit: FIRST_LIMIT } })),
+    load: () => unwrap(getSalesBestSellers({ query: { ...view, limit: FIRST_LIMIT } })),
     parse: (v) => (isBestSellers(v) ? v : null),
-    enabled: bad === null,
+    enabled: bad === null && settled,
   });
   const exp = useExportRun({
     report: "best_sellers",
@@ -110,7 +207,7 @@ export function BestSellers() {
     if (loadingMore) return;
     setLoadingMore(true);
     setMoreError(null);
-    void unwrap(getSalesBestSellers({ query: { ...base, limit: MAX_LIMIT } })).then(
+    void unwrap(getSalesBestSellers({ query: { ...view, limit: MAX_LIMIT } })).then(
       (r) => {
         setLoadingMore(false);
         if (r.status === "ready") setExpanded({ forKey, data: r });
@@ -134,7 +231,7 @@ export function BestSellers() {
 
   return (
     <SalesReportPage title="Bán chạy" tab="ban-chay" sub={SUB} rep={rep} exp={exp} periodBad={bad !== null}>
-      <ReportPeriodPicker rp={rp} disabled={loading} />
+      <ReportPeriodPicker rp={rp} disabled={loading} longer />
       <div className="rep-f">
         <Segmented
           label="Xem theo"
@@ -175,11 +272,12 @@ export function BestSellers() {
               Cập nhật lúc <b>{clockTime(rep.updatedAt)}</b>
             </span>
           </div>
+          {shown.summary !== undefined && <Summary s={shown.summary} total={shown.totalRows} unit={unit} days={days} />}
           {shown.rows.length === 0 ? (
             <EmptyState title={TEXT_EMPTY} text='Chọn kỳ khác hoặc đổi sang "Đơn lên chưa hủy".' />
           ) : (
             <>
-              <BestTable rows={shown.rows} level={level} />
+              <BestTable rows={shown.rows} level={level} days={days} />
               <BestBar
                 shown={shown.rows.length}
                 total={shown.totalRows}

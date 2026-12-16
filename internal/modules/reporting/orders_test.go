@@ -108,6 +108,18 @@ func fmtRow(r OrdersRow) string {
 
 // Kịch bản chín đơn, cơ sở ngày lên đơn (kế hoạch M6, Task 230 Step 1): nhóm theo nhân viên phụ trách, nguồn, hãng,
 // nhãn trạng thái, kênh, Page, ngày; dòng tổng; nhãn tiếng Việt của nhóm không xác định.
+// wantShipped (Task 701, ca 13): đã gửi hãng = đơn lên chưa hủy mà hãng đã nhận: O1, O9 giao xong, O2 hoàn, O3 đang
+// chuyển; O8 đang yêu cầu hủy (vận đơn cancel_requested), O4 chưa gửi, O6 hủy không tính. binh: khóa dòng của Bình.
+func wantShipped(t *testing.T, r *OrdersReport, binh string) {
+	t.Helper()
+	if r.Totals.Shipped == nil || *r.Totals.Shipped != 4 {
+		t.Errorf("tổng đã gửi hãng = %v, mong 4", r.Totals.Shipped)
+	}
+	if b := rowByKey(t, r, binh).Shipped; b == nil || *b != 1 {
+		t.Errorf("Bình đã gửi hãng = %v, mong 1 (O3 đang chuyển)", b)
+	}
+}
+
 func TestOrdersReport_NineOrdersPlaced(t *testing.T) {
 	t.Parallel()
 	e, sc := newNineEnv(t)
@@ -138,6 +150,7 @@ func TestOrdersReport_NineOrdersPlaced(t *testing.T) {
 		SuccessRateBp: i32(6666),
 	})
 
+	wantShipped(t, r, sc.Binh.String())
 	orders := func(dim Dimension) map[string]int64 {
 		out := map[string]int64{}
 		for _, row := range mustOrders(t, e.st.App, e.all, dayParams(nineDay, BasisPlaced, dim)).Rows {
@@ -221,6 +234,9 @@ func TestOrdersReport_NineOrdersCompletedAndScope(t *testing.T) {
 	e, sc := newNineEnv(t)
 
 	r := mustOrders(t, e.st.App, e.all, dayParams(nineDay, BasisCompleted, DimCareBy))
+	if r.Totals.Shipped != nil {
+		t.Errorf("cơ sở hoàn tất không có đã gửi hãng: %v", *r.Totals.Shipped)
+	}
 	wantRow(t, "tổng theo ngày hoàn tất", r.Totals, OrdersRow{
 		Key: TotalKey, Label: "Tổng", Orders: 3, GoodsAmount: 750_000, ShippingFeeCharged: 60_000,
 		AvgGoodsAmount: i64(375_000), Delivered: 2, Returned: 1, SuccessRateBp: i32(6666),

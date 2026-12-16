@@ -77,6 +77,28 @@ describe("OrdersReport — ô tóm tắt so kỳ trước", () => {
     expect(tile(s, "Hoàn").className).toContain("ui-stat-attention");
   });
 
+  it("ca 13 (Task 701): máy chủ có shipped → bước Đã gửi hãng sau Không hủy, giao xong / hoàn tính trên đơn đã gửi", async () => {
+    const cur = { ...CARE_BY, totals: { ...CARE_BY.totals, shipped: 4 } };
+    renderSales(
+      withPrevious({
+        orders: (q) => (q.get("groupBy") === "channel" ? PREVIOUS : { ...cur, groupBy: q.get("groupBy") }),
+      }),
+      PATH,
+    );
+    const flow = within(await summary()).getByRole("region", { name: "Đơn đi tới đâu" });
+    const items = within(flow).getAllByRole("listitem");
+    expect(items.map((li) => li.querySelector("span")?.textContent)).toEqual([
+      "Đơn lên",
+      "Không hủy",
+      "Đã gửi hãng",
+      "Giao thành công",
+      "Hoàn về shop",
+      "Chưa xong",
+    ]);
+    expect(items[2]?.textContent).toBe("Đã gửi hãng450%");
+    expect(items[3]?.textContent).toContain("50% đơn đã gửi");
+  });
+
   it("gọi kỳ trước đúng: 7 ngày 21–27/11 → 14–20/11, cùng cơ sở, nhóm theo kênh, sau khi kỳ này xong", async () => {
     const f = withPrevious();
     renderSales(f, `${PATH}?ky=7d&tinh=placed`);

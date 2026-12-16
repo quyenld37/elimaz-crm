@@ -36,6 +36,7 @@ func (h *handler) GetSalesBestSellers(ctx context.Context, params gen.GetSalesBe
 		if err := canAt(u, wh, permInvRead); err != nil {
 			return nil, err
 		}
+		p.WarehouseID = &wh
 	}
 	res, bg, err := h.runReport(ctx, reporting.KeyBestSellers, p)
 	if err != nil {
@@ -119,15 +120,33 @@ func bestSellersOut(p *reporting.BestSellersParams, res any) (gen.SalesBestSelle
 	}
 	rows := make([]gen.SalesBestSellerRow, 0, len(rep.Rows))
 	for _, r := range rep.Rows {
-		rows = append(rows, gen.SalesBestSellerRow{
+		row := gen.SalesBestSellerRow{
 			ProductId: r.ProductID, VariantId: optUUIDOut(r.VariantID), Sku: optStringOut(r.SKU), Name: r.Name,
 			Color: optStringOut(r.Color), Size: optStringOut(r.Size), Quantity: gen.ReportCount(r.Quantity),
 			Orders: gen.ReportCount(r.Orders), GoodsAmount: gen.Money(r.GoodsAmount),
 			ReturnedQuantity: gen.ReportCount(r.ReturnedQuantity),
-		})
+		}
+		for _, z := range r.Sizes {
+			row.Sizes = append(row.Sizes, gen.SalesBestSellerRowSizesItem{Size: z.Size, Quantity: gen.ReportCount(z.Quantity)})
+		}
+		rows = append(rows, row)
+	}
+	var summary gen.OptSalesBestSellersSummary
+	if sm := rep.Summary; sm != nil {
+		v := gen.SalesBestSellersSummary{
+			Quantity: gen.ReportCount(sm.Quantity), PreviousQuantity: gen.ReportCount(sm.PreviousQuantity),
+		}
+		if sm.LowCover != nil {
+			v.LowCover = gen.NewOptReportCount(gen.ReportCount(*sm.LowCover))
+		}
+		if sm.UnsoldInStock != nil {
+			v.UnsoldInStock = gen.NewOptReportCount(gen.ReportCount(*sm.UnsoldInStock))
+		}
+		summary = gen.NewOptSalesBestSellersSummary(v)
 	}
 	return gen.SalesBestSellersReport{
-		Status: gen.SalesBestSellersReportStatusReady, Period: period,
+		Summary: summary,
+		Status:  gen.SalesBestSellersReportStatusReady, Period: period,
 		Level: gen.SalesBestSellersReportLevel(cmp.Or(p.Level, reporting.LevelSKU)),
 		Basis: gen.SalesBestSellersReportBasis(cmp.Or(p.Basis, reporting.SalesBasisPlaced)),
 		Rows:  rows, TotalRows: gen.ReportCount(rep.TotalRows),

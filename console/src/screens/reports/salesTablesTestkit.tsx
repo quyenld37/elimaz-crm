@@ -346,6 +346,8 @@ export interface SalesTablesFake extends ReportsFake {
   /** Mọi dòng bán chạy theo mức; trả theo limit. */
   skuRows: SalesBestSellerRow[];
   productRows: SalesBestSellerRow[];
+  /** Task 701: summary của bán chạy (không có → máy chủ cũ không trả). */
+  bestSummary?: SalesBestSellersReport["summary"];
   /** Danh sách chi tiết theo "metric|cellKey" (cellKey rỗng khi cả bảng). */
   cells: Record<string, SalesOrdersDrilldownItem[]>;
   /** Có thì trả lỗi này cho mọi GET báo cáo của ba màn. */
@@ -387,6 +389,7 @@ function bestReply(f: SalesTablesFake, q: URLSearchParams): SalesBestSellersRepo
     basis: q.get("basis") === "delivered" ? "delivered" : "placed",
     rows: rows.slice(0, limit),
     totalRows: rows.length,
+    ...(f.bestSummary === undefined ? {} : { summary: f.bestSummary }),
   };
 }
 

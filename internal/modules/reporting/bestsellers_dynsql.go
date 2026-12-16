@@ -58,9 +58,12 @@ grouped AS (
 	JOIN catalog.variants_v v ON v.variant_id = l.variant_id AND v.seller_id = {seller}{join}
 	GROUP BY {group}
 )
-SELECT product_id, variant_id, sku, name, color, size, quantity, orders, goods_amount, returned_quantity,
+{final}`
+
+// bestSellersRowsFinal là phần SELECT cuối của câu dòng bán chạy (bestSellersTemplate {final}).
+const bestSellersRowsFinal = `SELECT product_id, variant_id, sku, name, color, size, quantity, orders, goods_amount, returned_quantity,
 	count(*) OVER () AS total_rows
-FROM grouped
+FROM {grouped}
 ORDER BY quantity DESC, goods_amount DESC, {order}{limit}`
 
 // bestSellersSQL dựng câu bán chạy (Task 232): dòng hàng của tập đơn theo cơ sở (orderSet: placed → placed_active cơ
@@ -73,6 +76,24 @@ func bestSellersSQL(s DataScope, p *BestSellersParams, limit int) (string, []any
 	if err != nil {
 		return "", nil, err
 	}
+	return bestSellersQuery(s, p, period, func(b *sqlBuilder, _ string) string {
+		lim := ""
+		if limit > 0 {
+			lim = "\nLIMIT " + b.Arg(limit)
+		}
+		return strings.NewReplacer("{order}", bestSellersLevelSQL[p.level()].order, "{limit}", lim).Replace(bestSellersRowsFinal)
+	})
+}
+
+// finalRefs thay chỗ giữ tên CTE trong phần SELECT cuối ({grouped}, {lines}; như {order_set}): phần cuối là chuỗi
+// riêng, không khai báo CTE.
+//
+//nolint:gochecknoglobals // bảng thay hằng chỉ đọc
+var finalRefs = strings.NewReplacer("{grouped}", "grouped", "{lines}", "lines")
+
+// bestSellersQuery dựng các CTE của bán chạy (order_set, lines, grouped) cho kỳ period và nối phần SELECT cuối do
+// final dựng (final nhận builder và tham số người bán đã đặt). Task 701: dùng chung cho dòng, tóm tắt, số theo size.
+func bestSellersQuery(s DataScope, p *BestSellersParams, period Period, final func(*sqlBuilder, string) string) (string, []any, error) {
 	f, m := OrderFilter{Period: period, Basis: BasisPlaced}, MetricPlacedActive
 	if p.basis() == SalesBasisDelivered {
 		f, m = OrderFilter{Period: period, Basis: BasisCompleted}, MetricDelivered
@@ -92,17 +113,14 @@ func bestSellersSQL(s DataScope, p *BestSellersParams, limit int) (string, []any
 		"r.kind = 'customer_return'", "r.status <> 'cancelled'",
 		"r.received_at >= " + b.Arg(period.Start), "r.received_at < " + b.Arg(period.End),
 	}, pageConds...)
-	join, lim := "", ""
+	join := ""
 	if lv.join != "" {
 		join = lv.join + seller
-	}
-	if limit > 0 {
-		lim = "\nLIMIT " + b.Arg(limit)
 	}
 	sql := strings.NewReplacer(
 		"{order_set_cte}", cte, "{order_set}", orderSetName, "{seller}", seller,
 		"{return_conds}", strings.Join(returnConds, "\n\t  AND "), "{cols}", lv.cols, "{join}", join,
-		"{group}", lv.group, "{order}", lv.order, "{limit}", lim,
+		"{group}", lv.group, "{final}", finalRefs.Replace(final(b, seller)),
 	).Replace(bestSellersTemplate)
 	return sql, b.args, nil
 }

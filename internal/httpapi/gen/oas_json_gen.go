@@ -18453,12 +18453,19 @@ func (s *BirthdayYearGifts) encodeFields(e *jx.Encoder) {
 		e.FieldStart("used")
 		e.Int32(s.Used)
 	}
+	{
+		if s.Revenue.Set {
+			e.FieldStart("revenue")
+			s.Revenue.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfBirthdayYearGifts = [3]string{
+var jsonFieldsNameOfBirthdayYearGifts = [4]string{
 	0: "year",
 	1: "issued",
 	2: "used",
+	3: "revenue",
 }
 
 // Decode decodes BirthdayYearGifts from json.
@@ -18505,6 +18512,16 @@ func (s *BirthdayYearGifts) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"used\"")
+			}
+		case "revenue":
+			if err := func() error {
+				s.Revenue.Reset()
+				if err := s.Revenue.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"revenue\"")
 			}
 		default:
 			return d.Skip()
@@ -73961,6 +73978,39 @@ func (s *OptReconcileFindingDetail) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ReportCount as json.
+func (o OptReportCount) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ReportCount from json.
+func (o *OptReportCount) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptReportCount to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptReportCount) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptReportCount) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ReportDimension as json.
 func (o OptReportDimension) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -74156,6 +74206,39 @@ func (s OptReturnStatus) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptReturnStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SalesBestSellersSummary as json.
+func (o OptSalesBestSellersSummary) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes SalesBestSellersSummary from json.
+func (o *OptSalesBestSellersSummary) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptSalesBestSellersSummary to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptSalesBestSellersSummary) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptSalesBestSellersSummary) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -100074,9 +100157,19 @@ func (s *SalesBestSellerRow) encodeFields(e *jx.Encoder) {
 			s.Available.Encode(e)
 		}
 	}
+	{
+		if s.Sizes != nil {
+			e.FieldStart("sizes")
+			e.ArrStart()
+			for _, elem := range s.Sizes {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
 }
 
-var jsonFieldsNameOfSalesBestSellerRow = [12]string{
+var jsonFieldsNameOfSalesBestSellerRow = [13]string{
 	0:  "productId",
 	1:  "variantId",
 	2:  "sku",
@@ -100089,6 +100182,7 @@ var jsonFieldsNameOfSalesBestSellerRow = [12]string{
 	9:  "returnedQuantity",
 	10: "cover",
 	11: "available",
+	12: "sizes",
 }
 
 // Decode decodes SalesBestSellerRow from json.
@@ -100224,6 +100318,23 @@ func (s *SalesBestSellerRow) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"available\"")
 			}
+		case "sizes":
+			if err := func() error {
+				s.Sizes = make([]SalesBestSellerRowSizesItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem SalesBestSellerRowSizesItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Sizes = append(s.Sizes, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sizes\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -100282,6 +100393,117 @@ func (s *SalesBestSellerRow) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *SalesBestSellerRowSizesItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SalesBestSellerRowSizesItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("size")
+		e.Str(s.Size)
+	}
+	{
+		e.FieldStart("quantity")
+		s.Quantity.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfSalesBestSellerRowSizesItem = [2]string{
+	0: "size",
+	1: "quantity",
+}
+
+// Decode decodes SalesBestSellerRowSizesItem from json.
+func (s *SalesBestSellerRowSizesItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SalesBestSellerRowSizesItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "size":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Size = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"size\"")
+			}
+		case "quantity":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Quantity.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"quantity\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SalesBestSellerRowSizesItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfSalesBestSellerRowSizesItem) {
+					name = jsonFieldsNameOfSalesBestSellerRowSizesItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SalesBestSellerRowSizesItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SalesBestSellerRowSizesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *SalesBestSellersReport) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -100318,15 +100540,22 @@ func (s *SalesBestSellersReport) encodeFields(e *jx.Encoder) {
 		e.FieldStart("totalRows")
 		s.TotalRows.Encode(e)
 	}
+	{
+		if s.Summary.Set {
+			e.FieldStart("summary")
+			s.Summary.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfSalesBestSellersReport = [6]string{
+var jsonFieldsNameOfSalesBestSellersReport = [7]string{
 	0: "status",
 	1: "period",
 	2: "level",
 	3: "basis",
 	4: "rows",
 	5: "totalRows",
+	6: "summary",
 }
 
 // Decode decodes SalesBestSellersReport from json.
@@ -100405,6 +100634,16 @@ func (s *SalesBestSellersReport) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"totalRows\"")
+			}
+		case "summary":
+			if err := func() error {
+				s.Summary.Reset()
+				if err := s.Summary.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"summary\"")
 			}
 		default:
 			return d.Skip()
@@ -100618,6 +100857,12 @@ func (s SalesBestSellersResponse) encodeFields(e *jx.Encoder) {
 				e.FieldStart("totalRows")
 				s.TotalRows.Encode(e)
 			}
+			{
+				if s.Summary.Set {
+					e.FieldStart("summary")
+					s.Summary.Encode(e)
+				}
+			}
 		}
 	case RunInBackgroundSalesBestSellersResponse:
 		e.FieldStart("status")
@@ -100698,6 +100943,149 @@ func (s SalesBestSellersResponse) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *SalesBestSellersResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *SalesBestSellersSummary) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SalesBestSellersSummary) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("quantity")
+		s.Quantity.Encode(e)
+	}
+	{
+		e.FieldStart("previousQuantity")
+		s.PreviousQuantity.Encode(e)
+	}
+	{
+		if s.LowCover.Set {
+			e.FieldStart("lowCover")
+			s.LowCover.Encode(e)
+		}
+	}
+	{
+		if s.UnsoldInStock.Set {
+			e.FieldStart("unsoldInStock")
+			s.UnsoldInStock.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfSalesBestSellersSummary = [4]string{
+	0: "quantity",
+	1: "previousQuantity",
+	2: "lowCover",
+	3: "unsoldInStock",
+}
+
+// Decode decodes SalesBestSellersSummary from json.
+func (s *SalesBestSellersSummary) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SalesBestSellersSummary to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "quantity":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Quantity.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"quantity\"")
+			}
+		case "previousQuantity":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.PreviousQuantity.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"previousQuantity\"")
+			}
+		case "lowCover":
+			if err := func() error {
+				s.LowCover.Reset()
+				if err := s.LowCover.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"lowCover\"")
+			}
+		case "unsoldInStock":
+			if err := func() error {
+				s.UnsoldInStock.Reset()
+				if err := s.UnsoldInStock.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unsoldInStock\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SalesBestSellersSummary")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfSalesBestSellersSummary) {
+					name = jsonFieldsNameOfSalesBestSellersSummary[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SalesBestSellersSummary) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SalesBestSellersSummary) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -104763,12 +105151,18 @@ func (s *SalesOrdersRow) encodeFields(e *jx.Encoder) {
 		s.Returned.Encode(e)
 	}
 	{
+		if s.Shipped.Set {
+			e.FieldStart("shipped")
+			s.Shipped.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("successRateBp")
 		s.SuccessRateBp.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfSalesOrdersRow = [12]string{
+var jsonFieldsNameOfSalesOrdersRow = [13]string{
 	0:  "key",
 	1:  "label",
 	2:  "orders",
@@ -104780,7 +105174,8 @@ var jsonFieldsNameOfSalesOrdersRow = [12]string{
 	8:  "avgGoodsAmount",
 	9:  "delivered",
 	10: "returned",
-	11: "successRateBp",
+	11: "shipped",
+	12: "successRateBp",
 }
 
 // Decode decodes SalesOrdersRow from json.
@@ -104906,8 +105301,18 @@ func (s *SalesOrdersRow) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"returned\"")
 			}
+		case "shipped":
+			if err := func() error {
+				s.Shipped.Reset()
+				if err := s.Shipped.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"shipped\"")
+			}
 		case "successRateBp":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.SuccessRateBp.Decode(d); err != nil {
 					return err
@@ -104927,7 +105332,7 @@ func (s *SalesOrdersRow) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001111,
+		0b00010111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
