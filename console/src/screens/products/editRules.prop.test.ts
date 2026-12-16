@@ -31,7 +31,7 @@ const RUNS = 300;
 
 function randomDraft(r: () => number): Draft {
   let d = setCode(emptyDraft(), "DAM0123");
-  const pick = <T,>(l: readonly T[]) => l[Math.floor(r() * l.length)] as T;
+  const pick = <T>(l: readonly T[]) => l[Math.floor(r() * l.length)] as T;
   for (let i = 0, n = 1 + Math.floor(r() * 5); i < n; i++) d = addOption(d, "color", pick(COLORS));
   for (let i = 0, n = 1 + Math.floor(r() * 5); i < n; i++) d = addOption(d, "size", pick(SIZES));
   // Xáo thứ tự dòng (bảng đã lưu có thể xen kẽ màu) và đặt giá ngẫu nhiên.
