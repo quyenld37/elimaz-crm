@@ -37,8 +37,9 @@ type BestSellersParams struct {
 	Basis string `json:"basis,omitempty"`
 	Limit int    `json:"limit,omitempty"`
 	// WarehouseID (Task 701): kho để tính hai ô cần tồn của tóm tắt (sắp hết, còn tồn không bán); bên gọi đã kiểm
-	// inventory.read ở kho này. Chỉ bản xem tại chỗ dùng.
-	WarehouseID *uuid.UUID `json:"warehouseId,omitempty"`
+	// inventory.read ở kho này. Chỉ bản xem tại chỗ dùng: không đọc từ JSON, nên lần chạy nền gửi warehouseId bị từ
+	// chối (ErrBadParams), không lách được bước kiểm kho của handler.
+	WarehouseID *uuid.UUID `json:"-"`
 }
 
 // Validate kiểm kỳ, mức, cơ sở và Limit (0–500); sai → ErrBadParams (kỳ: lỗi ngày của ParsePeriod).

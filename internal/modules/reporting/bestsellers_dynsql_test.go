@@ -246,6 +246,11 @@ func TestBestSellers_BadParams(t *testing.T) {
 	if !errors.Is(err, ErrBadParams) {
 		t.Errorf("DecodeParams limit 501: %v, %v", p, err)
 	}
+	// Lần chạy nền không nhận kho: kho chỉ cho bản xem tại chỗ, nơi handler đã kiểm inventory.read ở kho đó.
+	p, err = DecodeParams(KeyBestSellers, []byte(`{"from":"2026-11-01","to":"2026-11-02","warehouseId":"00000000-0000-0000-0000-000000000001"}`))
+	if !errors.Is(err, ErrBadParams) {
+		t.Errorf("DecodeParams warehouseId: %v, %v", p, err)
+	}
 }
 
 // EXPLAIN bằng crm_app của câu bán chạy kỳ 31 ngày trên 100.000 đơn (hai mức, hai cơ sở, phạm vi Page): không Seq Scan.
