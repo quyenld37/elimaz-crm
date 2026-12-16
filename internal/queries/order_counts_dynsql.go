@@ -22,9 +22,14 @@ func OrderLabelCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (map[orderv
 
 // OrderCountsResult là số đơn theo nhãn gộp (đủ 17 khóa của orderview.Labels()) và theo loại hủy của các đơn cancelled
 // (đủ 4 khóa của orderview.CancelKinds(); cộng lại bằng Labels[LabelCancelled]). Khóa không có đơn là 0.
+//
+// PackSteps: số đơn theo ô con của nhóm Đóng gói (đủ 3 khóa của orderview.PackSteps(); cộng lại bằng nhóm Đóng gói);
+// ToPackUnprinted: số đơn của ô Chờ đóng gói mà vận đơn hiện hành chưa in nhãn (Task 693).
 type OrderCountsResult struct {
-	Labels      map[orderview.LabelKey]int64
-	CancelKinds map[orderview.CancelKind]int64
+	Labels          map[orderview.LabelKey]int64
+	CancelKinds     map[orderview.CancelKind]int64
+	PackSteps       map[orderview.PackStep]int64
+	ToPackUnprinted int64
 }
 
 // OrderCounts trả số đơn của người bán f.SellerID khớp f theo từng nhãn gộp và từng loại hủy (Task 576, Task 635).
@@ -44,6 +49,10 @@ func OrderCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (OrderCountsResu
 	out := OrderCountsResult{
 		Labels:      make(map[orderview.LabelKey]int64, len(orderview.Labels())),
 		CancelKinds: make(map[orderview.CancelKind]int64, len(orderview.CancelKinds())),
+		PackSteps:   make(map[orderview.PackStep]int64, len(orderview.PackSteps())),
+	}
+	for _, st := range orderview.PackSteps() {
+		out.PackSteps[st] = 0
 	}
 	for _, l := range orderview.Labels() {
 		out.Labels[l] = 0
@@ -55,9 +64,10 @@ func OrderCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (OrderCountsResu
 		a      orderview.Axes
 		reason string
 		via    bool
+		noLbl  bool
 		n      int64
 	)
-	dest := []any{&a.Status, &a.PendingReason, &a.PackingStatus, &a.ShipmentStatus, &reason, &via, &n}
+	dest := []any{&a.Status, &a.PendingReason, &a.PackingStatus, &a.ShipmentStatus, &reason, &via, &noLbl, &n}
 	if _, err := pgx.ForEachRow(rows, dest, func() error {
 		l := orderview.Label(a)
 		if l != "" {
@@ -65,6 +75,12 @@ func OrderCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (OrderCountsResu
 		}
 		if l == orderview.LabelCancelled {
 			out.CancelKinds[orderview.CancelKindOf(reason, via)] += n
+		}
+		if st := orderview.PackStepOf(a); st != "" {
+			out.PackSteps[st] += n
+			if st == orderview.PackToPack && noLbl {
+				out.ToPackUnprinted += n
+			}
 		}
 		return nil
 	}); err != nil {
@@ -74,13 +90,14 @@ func OrderCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (OrderCountsResu
 }
 
 // orderCountSQL dựng câu đếm theo bốn trục (cộng lý do hủy, cờ hủy qua hãng chỉ của đơn cancelled, để nhóm khác không
-// tách thêm) trên cùng bộ điều kiện với danh sách (orderWhere, bỏ nhãn). Không nối khách
+// tách thêm; cờ chưa in nhãn chỉ của vận đơn chờ thu gom, Task 693) trên cùng bộ điều kiện với danh sách (orderWhere,
+// bỏ nhãn, loại hủy, ô con). Không nối khách
 // (điều kiện tìm theo khách là câu con trên o.customer_id); số dư COD chỉ nối khi lọc CODState. Vận đơn hiện hành đọc
 // bằng LATERAL … LIMIT 1 theo khóa chính (không có LIMIT ngoài như danh sách, phép nối thường — kể cả LATERAL không
 // LIMIT, bị kéo phẳng — làm planner băm cả bảng vận đơn); cột của
 // s đủ cho shipmentConds (id, status, carrier_key, label_printed_at).
 func orderCountSQL(f OrderFilter) (string, []any, error) {
-	f.Labels, f.CancelKinds = nil, nil
+	f.Labels, f.CancelKinds, f.PackStep = nil, nil, ""
 	a := &sqlArgs{}
 	where, err := orderWhere(f, a)
 	if err != nil {
@@ -89,7 +106,8 @@ func orderCountSQL(f OrderFilter) (string, []any, error) {
 	var b strings.Builder
 	b.WriteString(`SELECT o.status, o.pending_reason, o.packing_status, COALESCE(s.status, ''),
        CASE WHEN o.status = 'cancelled' THEN COALESCE(o.cancel_reason, '') ELSE '' END,
-       o.status = 'cancelled' AND o.cancelled_via_carrier, count(*)
+       o.status = 'cancelled' AND o.cancelled_via_carrier,
+       COALESCE(s.status, '') = 'awaiting_pickup' AND s.label_printed_at IS NULL, count(*)
 FROM ord.orders_v AS o
 LEFT JOIN LATERAL (
     SELECT sh.id, sh.status, sh.carrier_key, sh.label_printed_at
@@ -106,7 +124,7 @@ LEFT JOIN LATERAL (
 ) AS cod ON true
 `)
 	}
-	b.WriteString("WHERE " + strings.Join(where, "\n  AND ") + "\nGROUP BY 1, 2, 3, 4, 5, 6")
+	b.WriteString("WHERE " + strings.Join(where, "\n  AND ") + "\nGROUP BY 1, 2, 3, 4, 5, 6, 7")
 	return b.String(), a.args, nil
 }
 

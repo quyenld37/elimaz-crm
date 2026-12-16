@@ -449,12 +449,11 @@ const pickAll = (codes: string[]) => {
 };
 const confirmWrites = () => fake.writes.filter((w) => w.path.endsWith("/confirm"));
 
-/** Tab Tất cả: 2 Mới, 1 chờ duyệt giảm giá, 1 đã xác nhận (yêu cầu 2026-12-12 ca 1). */
+/** Tab Xác nhận: 2 Mới, 1 chờ duyệt giảm giá (yêu cầu 2026-12-12 ca 1). */
 function mixedConfirm() {
   fake.list = [
     listItem({ id: O1, code: "DH0000018" }),
     listItem({ id: O2, code: "DH0000017", label: "awaiting_discount_approval", pendingReason: "discount_approval" }),
-    listItem({ id: O3, code: "DH0000015", status: "confirmed", label: "confirmed" }),
     listItem({ id: O4, code: "DH0000016" }),
   ];
   fake.orders.set(O1, order({ id: O1, code: "DH0000018", version: 7 }));
@@ -464,6 +463,8 @@ function mixedConfirm() {
 const SHIP_C = "0195f3b2-0000-7000-8000-000000000a03";
 const SHIP_D = "0195f3b2-0000-7000-8000-000000000a04";
 const SHIP_E = "0195f3b2-0000-7000-8000-000000000a05";
+const SHIP_F = "0195f3b2-0000-7000-8000-000000000a06";
+const O6 = "0195f3b2-0000-7000-8000-00000000d006";
 const waiting = (id: string, p: Partial<NonNullable<ReturnType<typeof listItem>["shipment"]>> = {}) => ({
   id,
   code: `E${id.slice(-3)}`,
@@ -473,29 +474,40 @@ const waiting = (id: string, p: Partial<NonNullable<ReturnType<typeof listItem>[
   status: "awaiting_pickup" as const,
   ...p,
 });
+const PRINTED = "2026-12-12T03:00:00Z";
 
-/** Tab Đóng gói: 2 chưa gửi hãng, 3 đã có vận đơn chờ lấy (1 đã đóng gói) — ca 9. */
+/**
+ * Tab Đóng gói (Task 693): Chưa gửi hãng 2 (DH…11, DH…10 — DH…10 vận đơn cũ đã hủy), Chờ đóng gói 2 (DH…09 chưa in nhãn,
+ * DH…08 đã in), Chờ SPX lấy 2 (DH…07, DH…06 đã gói).
+ */
 function packTab() {
   fake.list = [
     listItem({ id: O1, code: "DH0000011", status: "confirmed", label: "confirmed" }),
-    listItem({ id: O2, code: "DH0000010", status: "confirmed", label: "confirmed" }),
-    listItem({ id: O3, code: "DH0000009", status: "confirmed", label: "packing", shipment: waiting(SHIP_C) }),
+    listItem({ id: O2, code: "DH0000010", status: "confirmed", label: "confirmed", resendNeeded: true }),
+    listItem({ id: O3, code: "DH0000009", status: "confirmed", label: "awaiting_pickup", shipment: waiting(SHIP_C) }),
     listItem({
       id: O4,
       code: "DH0000008",
       status: "confirmed",
-      label: "packing",
+      label: "awaiting_pickup",
       packingStatus: "picking",
-      shipment: waiting(SHIP_D, { labelPrintedAt: "2026-12-12T03:00:00Z" }),
+      shipment: waiting(SHIP_D, { labelPrintedAt: PRINTED }),
     }),
-    listItem({
-      id: O5,
-      code: "DH0000007",
-      status: "confirmed",
-      label: "packed",
-      packingStatus: "packed",
-      shipment: waiting(SHIP_E),
-    }),
+    ...(
+      [
+        [O5, "DH0000007", SHIP_E],
+        [O6, "DH0000006", SHIP_F],
+      ] as const
+    ).map(([id, code, sid]) =>
+      listItem({
+        id,
+        code,
+        status: "confirmed",
+        label: "awaiting_pickup",
+        packingStatus: "packed",
+        shipment: waiting(sid, { labelPrintedAt: PRINTED }),
+      }),
+    ),
   ];
   for (const [id, code] of [
     [O1, "DH0000011"],
@@ -505,23 +517,78 @@ function packTab() {
     fake.quotes.set(id, [spxQuote()]);
   }
 }
-const SHIPPER = ["order.confirm", "fulfillment.quote", "fulfillment.ship", "fulfillment.print", "fulfillment.pack"];
+const SHIPPER = [
+  "order.confirm",
+  "order.update",
+  "fulfillment.quote",
+  "fulfillment.ship",
+  "fulfillment.print",
+  "fulfillment.pack",
+  "fulfillment.cancel",
+];
+const steps = () => screen.getByRole("group", { name: "Bước trong nhóm Đóng gói" });
+const barButtons = () =>
+  within(bar())
+    .getAllByRole("button")
+    .map((b) => b.textContent.trim());
+const moreItems = (n: number) => {
+  fireEvent.click(within(bar()).getByRole("button", { name: `Thao tác khác cho ${String(n)} đơn` }));
+  return screen.getAllByRole("menuitem").map((m) => m.textContent.trim());
+};
 
-describe("Danh sách đơn: chọn nhiều đơn (ux-1212)", () => {
-  it("ca 1, 2: chọn 4 đơn lẫn trạng thái: 'Xác nhận 2/4' và 'Giao cho…', không In nhãn / Đã đóng gói, không chữ xám; bấm là gửi đúng 2 đơn, không hỏi", async () => {
+describe("Danh sách đơn: một chỗ bấm (Task 693, ca 7, 8, 9)", () => {
+  it("tích 1 đơn → mở khung đơn đó, không có thanh; tích đơn thứ 2 → khung đóng, thanh '2 đơn đã chọn'; bỏ tích còn 1 → mở lại khung", async () => {
+    fake.grants = grantsOf("order.confirm");
+    mixedConfirm();
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0000018/ });
+    pickAll(["DH0000018"]);
+    expect(await screen.findByRole("complementary", { name: "DH0000018" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Thao tác hàng loạt" })).toBeNull();
+    pickAll(["DH0000016"]);
+    await waitFor(() => {
+      expect(screen.queryByRole("complementary")).toBeNull();
+    });
+    expect(within(bar()).getByText("2 đơn đã chọn")).toBeTruthy();
+    pickAll(["DH0000018"]);
+    expect(await screen.findByRole("complementary", { name: "DH0000016" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Thao tác hàng loạt" })).toBeNull();
+    // Đang chọn nhiều mà bấm mã một đơn: chỉ làm đơn đó.
+    pickAll(["DH0000018"]);
+    expect(within(bar()).getByText("2 đơn đã chọn")).toBeTruthy();
+    fireEvent.click(within(rowOf(/DH0000017/)).getByRole("button", { name: "DH0000017" }));
+    expect(await screen.findByRole("complementary", { name: "DH0000017" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Thao tác hàng loạt" })).toBeNull();
+  });
+
+  it("ca 12: tab chỉ để xem (Đang chuyển, Tất cả) không có ô tích; bấm dòng vẫn mở khung xem", async () => {
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0001236/ });
+    for (const tab of [/Đang chuyển/, /^Tất cả/]) {
+      fireEvent.click(screen.getByRole("tab", { name: tab }));
+      await waitFor(() => {
+        expect(within(table()).queryAllByRole("checkbox")).toHaveLength(0);
+      });
+    }
+    fireEvent.click(within(rowOf(/DH0001236/)).getByRole("button", { name: "DH0001236" }));
+    expect(await screen.findByRole("complementary", { name: "DH0001236" })).toBeTruthy();
+  });
+});
+
+describe("Danh sách đơn: chọn nhiều đơn (ux-1212, Task 693)", () => {
+  it("ca 10, 1, 2: tab Xác nhận chọn 3 đơn: 'Xác nhận 2/3', ⋯ chỉ có 'Giao cho…'; bấm là gửi đúng 2 đơn, không hỏi", async () => {
     fake.grants = grantsOf("order.confirm", "order.update", "fulfillment.print", "fulfillment.pack");
     mixedConfirm();
     renderAt("/don");
     await screen.findByRole("row", { name: /DH0000018/ });
-    fireEvent.click(screen.getByRole("tab", { name: /Tất cả/ }));
-    await screen.findByRole("row", { name: /DH0000015/ });
-    pickAll(["DH0000018", "DH0000017", "DH0000015", "DH0000016"]);
-    expect(within(bar()).getByText("4 đơn đã chọn")).toBeTruthy();
-    expect(within(bar()).getByRole("button", { name: "Xác nhận 2/4" })).toBeTruthy();
-    expect(within(bar()).getByRole("button", { name: "Giao cho…" })).toBeTruthy();
+    pickAll(["DH0000018", "DH0000017", "DH0000016"]);
+    expect(within(bar()).getByText("3 đơn đã chọn")).toBeTruthy();
+    expect(within(bar()).getByRole("button", { name: "Xác nhận 2/3" }).className).toContain("ui-btn-primary");
     expect(within(bar()).queryByRole("button", { name: /In nhãn|Đã đóng gói|Gửi SPX/ })).toBeNull();
     expect(bar().querySelector(".ui-btn-why")).toBeNull();
-    fireEvent.click(within(bar()).getByRole("button", { name: "Xác nhận 2/4" }));
+    expect(moreItems(3)).toEqual(["Giao cho…"]);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    fireEvent.click(within(bar()).getByRole("button", { name: "Xác nhận 2/3" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await waitFor(() => {
       expect(confirmWrites()).toHaveLength(2);
@@ -548,11 +615,13 @@ describe("Danh sách đơn: chọn nhiều đơn (ux-1212)", () => {
     pickAll(["DH0000018", "DH0000016"]);
   }
 
-  /** Mở tab Đóng gói rồi chọn các đơn có mã trong `codes`. */
-  async function pickInPackTab(codes: string[]) {
+  /** Mở tab Đóng gói (mở sẵn ô đầu còn đơn), chọn ô con `step` rồi chọn các đơn có mã trong `codes`. */
+  async function pickInPackTab(codes: string[], step = "Chưa gửi hãng") {
     renderAt("/don");
+    await screen.findByRole("row", { name: /DH0000011/ });
     fireEvent.click(await screen.findByRole("tab", { name: /Đóng gói/ }));
-    await screen.findByRole("row", { name: /DH0000007/ });
+    fireEvent.click(await within(steps()).findByRole("button", { name: new RegExp(`^${step}`) }));
+    await screen.findByRole("row", { name: new RegExp(must(codes[0])) });
     pickAll(codes);
   }
 
@@ -562,7 +631,7 @@ describe("Danh sách đơn: chọn nhiều đơn (ux-1212)", () => {
     fireEvent.click(within(dlg).getByRole("button", { name: "Gửi 2 đơn" }));
   }
 
-  it("ca 3: 1 đơn bị máy chủ từ chối (409): tóm tắt + mã kèm lý do, bấm mã mở khung làm việc; không có chữ 'tải lại'; danh sách tự tải lại", async () => {
+  it("ca 3: 1 đơn bị máy chủ từ chối (409): tóm tắt + mã kèm lý do; không có chữ 'tải lại'; còn đúng đơn lỗi → mở đơn đó ở khung", async () => {
     await pickOneConflict();
     const before = fake.listCalls.length;
     fireEvent.click(within(bar()).getByRole("button", { name: "Xác nhận" }));
@@ -574,8 +643,9 @@ describe("Danh sách đơn: chọn nhiều đơn (ux-1212)", () => {
     await waitFor(() => {
       expect(fake.listCalls.length).toBeGreaterThan(before);
     });
-    // Đơn lỗi vẫn được chọn để làm lại; đơn xong thì bỏ chọn.
-    expect(within(bar()).getByText("1 đơn đã chọn")).toBeTruthy();
+    // Còn một đơn (đơn lỗi) thì làm tiếp ở khung, không còn thanh chọn nhiều.
+    expect(await screen.findByRole("complementary", { name: "DH0000016" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Thao tác hàng loạt" })).toBeNull();
     fireEvent.click(within(must(box)).getByRole("button", { name: "DH0000016" }));
     expect(await screen.findByRole("complementary", { name: "DH0000016" })).toBeTruthy();
   });
@@ -594,53 +664,162 @@ describe("Danh sách đơn: chọn nhiều đơn (ux-1212)", () => {
     expect(panel.textContent).toContain("Đã rời");
   });
 
-  it("ca 9: tab Đóng gói, chọn 5 đơn (2 chưa gửi, 3 có vận đơn): 'Gửi SPX 2/5', 'In nhãn 2/5', 'Đã đóng gói 2/5', ⋯ có 'In phiếu nhặt 3/5'", async () => {
+  it("ca 1, 11: tab Đóng gói có 3 ô con có số, mở sẵn ô đầu còn đơn; mỗi ô lọc packStep; chip theo việc của ô", async () => {
     fake.grants = grantsOf(...SHIPPER);
     packTab();
-    await pickInPackTab(["DH0000011", "DH0000010", "DH0000009", "DH0000008", "DH0000007"]);
-    expect(within(bar()).getByRole("button", { name: "Gửi SPX 2/5" })).toBeTruthy();
-    expect(within(bar()).getByRole("button", { name: "In nhãn 2/5" })).toBeTruthy();
-    expect(within(bar()).getByRole("button", { name: "Đã đóng gói 2/5" })).toBeTruthy();
-    expect(within(bar()).queryByRole("button", { name: /^Xác nhận/ })).toBeNull();
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0000011/ });
+    fireEvent.click(screen.getByRole("tab", { name: /Đóng gói/ }));
+    const g = await screen.findByRole("group", { name: "Bước trong nhóm Đóng gói" });
+    expect(
+      within(g)
+        .getAllByRole("button")
+        .map((b) => b.textContent.trim()),
+    ).toEqual(["Chưa gửi hãng 2", "Chờ đóng gói 2", "Chờ SPX lấy 2"]);
+    expect(
+      within(g)
+        .getByRole("button", { name: /^Chưa gửi hãng/ })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.get("packStep")).toBe("to_send");
+    });
+    expect(fake.listCalls.at(-1)?.getAll("label")).toEqual([]);
+    expect(within(await screen.findByRole("row", { name: /DH0000010/ })).getByText("Cần gửi lại")).toBeTruthy();
+    expect(screen.queryByRole("row", { name: /DH0000009/ })).toBeNull();
+    fireEvent.click(within(g).getByRole("button", { name: /^Chờ đóng gói/ }));
+    expect(within(await screen.findByRole("row", { name: /DH0000009/ })).getByText("Chưa in nhãn")).toBeTruthy();
+    expect(within(rowOf(/DH0000008/)).getByText("Đã in nhãn")).toBeTruthy();
+    expect(fake.listCalls.at(-1)?.get("packStep")).toBe("to_pack");
+    // ca 6: lọc "Chưa in nhãn 1" chỉ còn đơn chưa in.
+    fireEvent.click(within(g).getByRole("button", { name: /^Chưa in nhãn/ }));
+    await waitFor(() => {
+      expect(fake.listCalls.at(-1)?.get("labelPrinted")).toBe("false");
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("row", { name: /DH0000008/ })).toBeNull();
+    });
+    fireEvent.click(within(g).getByRole("button", { name: /^Chờ SPX lấy/ }));
+    expect(within(await screen.findByRole("row", { name: /DH0000007/ })).getByText("Đã đóng gói")).toBeTruthy();
+    expect(fake.listCalls.at(-1)?.get("labelPrinted")).toBeNull();
+  });
+
+  it("ca 11: Chưa gửi hãng: nút chính 'Gửi SPX', ⋯ Giao cho…; không In nhãn, Đã đóng gói, Hủy vận đơn", async () => {
+    fake.grants = grantsOf(...SHIPPER);
+    packTab();
+    await pickInPackTab(["DH0000011", "DH0000010"]);
+    expect(barButtons()).toEqual(["⋯", "Bỏ chọn", "Gửi SPX"]);
+    expect(within(bar()).getByRole("button", { name: "Gửi SPX" }).className).toContain("ui-btn-primary");
+    expect(moreItems(2)).toEqual(["Giao cho…"]);
+  });
+
+  it("ca 11: Chờ đóng gói: 'In nhãn' và 'Đã đóng gói' (nút chính); ⋯ In phiếu nhặt, Giao cho…, Hủy vận đơn", async () => {
+    fake.grants = grantsOf(...SHIPPER);
+    packTab();
+    await pickInPackTab(["DH0000009", "DH0000008"], "Chờ đóng gói");
+    expect(within(bar()).getByRole("button", { name: "In nhãn" })).toBeTruthy();
+    expect(within(bar()).getByRole("button", { name: "Đã đóng gói" }).className).toContain("ui-btn-primary");
+    expect(within(bar()).queryByRole("button", { name: /Gửi SPX/ })).toBeNull();
     const open = vi.spyOn(window, "open").mockReturnValue(null);
-    fireEvent.click(within(bar()).getByRole("button", { name: "Thao tác khác cho 5 đơn" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "In phiếu nhặt 3/5" }));
+    expect(moreItems(2)).toEqual(["In phiếu nhặt", "Giao cho…", "Hủy vận đơn"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "In phiếu nhặt" }));
     expect(open).toHaveBeenCalledWith(
-      `/warehouse/picking-list?shipmentIds=${SHIP_C}&shipmentIds=${SHIP_D}&shipmentIds=${SHIP_E}`,
+      `/warehouse/picking-list?shipmentIds=${SHIP_C}&shipmentIds=${SHIP_D}`,
       "_blank",
       "noopener",
     );
     open.mockRestore();
   });
 
-  it("ca 9: In nhãn chỉ gửi vận đơn in được (bỏ đơn đã đóng gói)", async () => {
+  it("ca 11: Chờ SPX lấy: không nút chính; ⋯ In lại nhãn, Giao cho…, Hủy vận đơn; In lại gửi cả vận đơn đã gói", async () => {
     stubDialog();
     fake.grants = grantsOf(...SHIPPER);
     packTab();
-    await pickInPackTab(["DH0000009", "DH0000008", "DH0000007"]);
-    fireEvent.click(within(bar()).getByRole("button", { name: "In nhãn 2/3" }));
-    expect(await onlyWrite(fake, "/api/v1/label-batches")).toEqual({ shipmentIds: [SHIP_C, SHIP_D] });
+    await pickInPackTab(["DH0000007", "DH0000006"], "Chờ SPX lấy");
+    expect(barButtons()).toEqual(["⋯", "Bỏ chọn"]);
+    expect(moreItems(2)).toEqual(["In lại nhãn", "Giao cho…", "Hủy vận đơn"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "In lại nhãn" }));
+    expect(await onlyWrite(fake, "/api/v1/label-batches")).toEqual({ shipmentIds: [SHIP_E, SHIP_F] });
   });
 
-  it("ca 10: 'Gửi SPX 2/5' hỏi lại: từng đơn + phí, tổng phí ước, số đơn bỏ qua và vì sao; Thôi không gửi; 'Gửi 2 đơn' gửi lần lượt", async () => {
+  /** Ô Chờ đóng gói: chọn DH…09, DH…08, ⋯ Hủy vận đơn; trả hộp "Hủy 2 vận đơn?". */
+  async function openCancelTwo() {
+    await pickInPackTab(["DH0000009", "DH0000008"], "Chờ đóng gói");
+    moreItems(2);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Hủy vận đơn" }));
+    return screen.findByRole("dialog", { name: "Hủy 2 vận đơn?" });
+  }
+
+  it("ca 13: hủy 2 vận đơn: hỏi lại một lần, ghi mã đơn, bắt buộc lý do; mỗi vận đơn một lần gọi; báo về Chưa gửi hãng", async () => {
     fake.grants = grantsOf(...SHIPPER);
     packTab();
-    await pickInPackTab(["DH0000011", "DH0000010", "DH0000009", "DH0000008", "DH0000007"]);
-    fireEvent.click(within(bar()).getByRole("button", { name: "Gửi SPX 2/5" }));
+    const dlg = await openCancelTwo();
+    expect(dlg.textContent).toContain("DH0000009, DH0000008");
+    expect(dlg.textContent).toContain("Chưa gửi hãng");
+    const go = within(dlg).getByRole("button", { name: "Hủy 2 vận đơn" });
+    fireEvent.click(go);
+    expect(fake.writes.filter((w) => w.path.endsWith("/cancel"))).toHaveLength(0);
+    fireEvent.change(within(dlg).getByRole("textbox", { name: "Lý do" }), { target: { value: "Gửi nhầm" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Hủy 2 vận đơn" }));
+    await waitFor(() => {
+      expect(fake.writes.filter((w) => w.path.endsWith("/cancel"))).toHaveLength(2);
+    });
+    const cancels = fake.writes.filter((w) => w.path.endsWith("/cancel"));
+    expect(cancels.map((w) => w.path)).toEqual([
+      `/api/v1/shipments/${SHIP_C}/cancel`,
+      `/api/v1/shipments/${SHIP_D}/cancel`,
+    ]);
+    expect(cancels[0]?.body).toEqual({ reason: "Gửi nhầm" });
+    expect(cancels[0]?.key).not.toBe(cancels[1]?.key);
+    // Máy giả trả "cancel_requested": chỉ là yêu cầu hủy chờ hãng, không báo "Đã hủy".
+    expect(
+      await screen.findByText(/Đã gửi yêu cầu hủy 2 vận đơn, chờ hãng xác nhận rồi đơn mới về "Chưa gửi hãng"\./),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Đã hủy 2 vận đơn/)).toBeNull();
+  });
+
+  it("ca 13: hãng xác nhận hủy ngay → 'Đã hủy n vận đơn, đơn về Chưa gửi hãng'", async () => {
+    fake.grants = grantsOf(...SHIPPER);
+    packTab();
+    fake.replies = [
+      { status: 200, body: spxShipment({ id: SHIP_C, status: "cancelled" }) },
+      { status: 200, body: spxShipment({ id: SHIP_D, status: "cancelled" }) },
+    ];
+    const dlg = await openCancelTwo();
+    fireEvent.change(within(dlg).getByRole("textbox", { name: "Lý do" }), { target: { value: "Gửi nhầm" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Hủy 2 vận đơn" }));
+    expect(await screen.findByText(/Đã hủy 2 vận đơn, đơn về "Chưa gửi hãng" để gửi lại\./)).toBeTruthy();
+  });
+
+  it("dòng có vận đơn đang chờ hãng hủy hiện chip 'Chờ hãng hủy'", async () => {
+    packTab();
+    fake.list = fake.list.map((o) =>
+      o.id === O1 ? { ...o, shipment: waiting(SHIP_C, { status: "cancel_requested" as const }) } : o,
+    );
+    renderAt("/don");
+    await screen.findByRole("row", { name: /DH0000011/ });
+    fireEvent.click(screen.getByRole("tab", { name: /Đóng gói/ }));
+    expect(within(await screen.findByRole("row", { name: /DH0000011/ })).getByText("Chờ hãng hủy")).toBeTruthy();
+  });
+
+  it("ca 10 (Gửi SPX): hỏi lại từng đơn + phí, tổng phí ước; Thôi không gửi; 'Gửi 2 đơn' gửi lần lượt", async () => {
+    fake.grants = grantsOf(...SHIPPER);
+    packTab();
+    await pickInPackTab(["DH0000011", "DH0000010"]);
+    fireEvent.click(within(bar()).getByRole("button", { name: "Gửi SPX" }));
     let dlg = await screen.findByRole("dialog", { name: "Gửi SPX 2 đơn?" });
     await within(dlg).findByText("64.000 đ");
     expect(within(dlg).getByText("DH0000011")).toBeTruthy();
     expect(within(dlg).getByText("DH0000010")).toBeTruthy();
     expect(within(dlg).getAllByText("32.000 đ")).toHaveLength(2);
     expect(within(dlg).getByText("Tổng phí ước")).toBeTruthy();
-    expect(dlg.textContent).toContain("3 đơn còn lại đã có vận đơn nên bỏ qua.");
     fireEvent.click(within(dlg).getByRole("button", { name: "Thôi" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "Gửi SPX 2 đơn?" })).toBeNull();
     });
     expect(fake.writes.filter((w) => w.path.endsWith("/shipments"))).toHaveLength(0);
 
-    fireEvent.click(within(bar()).getByRole("button", { name: "Gửi SPX 2/5" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Gửi SPX" }));
     dlg = await screen.findByRole("dialog", { name: "Gửi SPX 2 đơn?" });
     await sendTwo(dlg);
     await waitFor(() => {
@@ -653,7 +832,7 @@ describe("Danh sách đơn: chọn nhiều đơn (ux-1212)", () => {
     expect(await screen.findByText(/Đã gửi SPX 2 đơn\./)).toBeTruthy();
   });
 
-  it("ca 11: SPX không trả lời một đơn: khung kết quả ghi 'chưa rõ kết quả, CRM đang tra lại'; không tự gửi lại", async () => {
+  it("ca 14 (SPX không trả lời một đơn): khung kết quả ghi 'chưa rõ kết quả, CRM đang tra lại'; không tự gửi lại", async () => {
     fake.grants = grantsOf(...SHIPPER);
     packTab();
     fake.replies = [
@@ -673,58 +852,81 @@ describe("Danh sách đơn: chọn nhiều đơn (ux-1212)", () => {
     expect(fake.writes.filter((w) => w.path.endsWith("/shipments"))).toHaveLength(2);
   });
 
-  it("ca 15: chọn 3 đơn, 'Đã đóng gói' hỏi lại 'Đánh dấu 3 đơn đã đóng gói?'; 1 đơn thì chạy luôn", async () => {
+  it("ca 14 (SPX từ chối một đơn thiếu địa chỉ): khung kết quả ghi lý do, nút mã đơn; đơn ở lại Chưa gửi hãng", async () => {
     fake.grants = grantsOf(...SHIPPER);
     packTab();
-    fake.list = fake.list.map((o) => (o.id === O5 ? { ...o, packingStatus: "picking", label: "packing" } : o));
-    await pickInPackTab(["DH0000009", "DH0000008", "DH0000007"]);
+    fake.replies = [
+      { status: 201, body: spxShipment({ orderId: O1, status: "awaiting_pickup" }) },
+      { status: 422, body: { error: "address_incomplete", request_id: "r1" } },
+    ];
+    await pickInPackTab(["DH0000011", "DH0000010"]);
+    fireEvent.click(within(bar()).getByRole("button", { name: "Gửi SPX" }));
+    await sendTwo(await screen.findByRole("dialog", { name: "Gửi SPX 2 đơn?" }));
+    const res = (await screen.findByText(/Đã gửi SPX 1 đơn\./)).closest<HTMLElement>(".ui-bres");
+    expect(res?.textContent).toContain("1 đơn chưa làm được.");
+    expect(res?.textContent).toContain("Địa chỉ giao chưa đủ tỉnh, xã, số nhà");
+    expect(within(must(res)).getByRole("button", { name: "DH0000010" })).toBeTruthy();
+    expect(fake.listCalls.at(-1)?.get("packStep")).toBe("to_send");
+    expect(within(table()).getByRole("row", { name: /DH0000010/ })).toBeTruthy();
+  });
+
+  it("ca 15 (hủy vận đơn khi hãng đã lấy hàng): báo lý do, không đếm vào đã hủy hay đã gửi yêu cầu hủy", async () => {
+    fake.grants = grantsOf(...SHIPPER);
+    packTab();
+    fake.replies = [
+      { status: 200, body: spxShipment({ id: SHIP_C, status: "cancelled" }) },
+      { status: 409, body: { error: "shipment_not_cancellable", request_id: "r1" } },
+    ];
+    const dlg = await openCancelTwo();
+    fireEvent.change(within(dlg).getByRole("textbox", { name: "Lý do" }), { target: { value: "Gửi nhầm" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Hủy 2 vận đơn" }));
+    const res = (await screen.findByText(/Đã hủy 1 vận đơn/)).closest<HTMLElement>(".ui-bres");
+    expect(res?.textContent).toContain("Hãng đã lấy hàng, không hủy được vận đơn. Chờ hãng chuyển hoàn");
+    expect(within(must(res)).getByRole("button", { name: "DH0000008" })).toBeTruthy();
+    expect(res?.textContent).not.toContain("Đã gửi yêu cầu hủy");
+  });
+
+  it("ca 15 (Đã đóng gói nhiều đơn): hỏi lại 'Đánh dấu 2 đơn đã đóng gói?' rồi gửi một lần; xong thì bỏ chọn", async () => {
+    fake.grants = grantsOf(...SHIPPER);
+    packTab();
+    await pickInPackTab(["DH0000009", "DH0000008"], "Chờ đóng gói");
     fireEvent.click(within(bar()).getByRole("button", { name: "Đã đóng gói" }));
-    const ask = await screen.findByRole("alertdialog", { name: "Đánh dấu 3 đơn đã đóng gói?" });
-    fireEvent.click(within(ask).getByRole("button", { name: "Đánh dấu 3 đơn" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Đánh dấu 2 đơn đã đóng gói?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Đánh dấu 2 đơn" }));
     await waitFor(() => {
       expect(fake.writes.filter((w) => w.path === "/api/v1/orders/packing")).toHaveLength(1);
     });
     expect(fake.writes.find((w) => w.path === "/api/v1/orders/packing")?.body).toEqual({
-      orderIds: [O3, O4, O5],
+      orderIds: [O3, O4],
       to: "packed",
     });
-    expect(await screen.findByText(/Đã đánh dấu 3 đơn đã đóng gói\./)).toBeTruthy();
-    // Xong thì bỏ chọn các đơn đã đánh dấu; chọn một đơn: chạy luôn, không hỏi.
+    expect(await screen.findByText(/Đã đánh dấu 2 đơn đã đóng gói\./)).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Thao tác hàng loạt" })).toBeNull();
-    pickAll(["DH0000009"]);
-    fireEvent.click(within(bar()).getByRole("button", { name: "Đã đóng gói" }));
-    await waitFor(() => {
-      expect(fake.writes.filter((w) => w.path === "/api/v1/orders/packing")).toHaveLength(2);
-    });
-    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  it("ca 18: không có quyền xác nhận, gửi hãng, in, đóng gói, sửa: thanh chỉ còn số đã chọn và Bỏ chọn", async () => {
+  it("ca 18: không có quyền xác nhận, gửi hãng, in, đóng gói, sửa, hủy: thanh chỉ còn số đã chọn và Bỏ chọn", async () => {
     packTab();
-    await pickInPackTab(["DH0000011", "DH0000009"]);
-    expect(
-      within(bar())
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["Bỏ chọn"]);
+    await pickInPackTab(["DH0000009", "DH0000008"], "Chờ đóng gói");
+    expect(barButtons()).toEqual(["Bỏ chọn"]);
     fireEvent.click(within(bar()).getByRole("button", { name: "Bỏ chọn" }));
     expect(screen.queryByRole("region", { name: "Thao tác hàng loạt" })).toBeNull();
   });
 
-  it("Giao cho… đổi người phụ trách của các đơn đã chọn bằng version đã đọc", async () => {
+  it("Giao cho… (⋯) đổi người phụ trách của các đơn đã chọn bằng version đã đọc", async () => {
     fake.grants = grantsOf("order.confirm", "order.update");
     renderAt("/don");
     await screen.findByRole("row", { name: /DH0001236/ });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn đơn DH0001235" }));
-    fireEvent.click(within(bar()).getByRole("button", { name: "Giao cho…" }));
+    pickAll(["DH0001236", "DH0001235"]);
+    moreItems(2);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Giao cho…" }));
     const dlg = await screen.findByRole("dialog", { name: "Giao cho" });
     fireEvent.change(within(dlg).getByRole("combobox", { name: "Người phụ trách" }), { target: { value: ME } });
-    fireEvent.click(within(dlg).getByRole("button", { name: "Giao 1 đơn" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Giao 2 đơn" }));
     await waitFor(() => {
-      expect(fake.writes).toHaveLength(1);
+      expect(fake.writes).toHaveLength(2);
     });
-    expect(fake.writes[0]?.method).toBe("PATCH");
-    expect(fake.writes[0]?.body).toMatchObject({ version: 4 });
+    expect(fake.writes.every((w) => w.method === "PATCH")).toBe(true);
+    expect(fake.writes.map((w) => w.body.version)).toEqual([7, 4]);
     expect(fake.writes[0]?.body).toHaveProperty("careBy");
   });
 });
@@ -754,7 +956,7 @@ describe("Danh sách đơn: khung làm việc bên phải (HV15, ux-1212)", () =
     expect(within(table()).getByRole("columnheader", { name: "Món" })).toBeTruthy();
   });
 
-  it("D3: bấm vào bất kỳ chỗ nào trên dòng (trừ ô tích và ⋯) mở khung", async () => {
+  it("D3: bấm vào bất kỳ chỗ nào trên dòng (trừ ⋯) mở khung", async () => {
     renderAt("/don");
     await screen.findByRole("row", { name: /DH0001236/ });
     fireEvent.click(within(rowOf(/DH0001236/)).getByText("0987 654 321"));
@@ -762,7 +964,6 @@ describe("Danh sách đơn: khung làm việc bên phải (HV15, ux-1212)", () =
     cleanup();
     renderAt("/don");
     await screen.findByRole("row", { name: /DH0001236/ });
-    fireEvent.click(within(rowOf(/DH0001236/)).getByRole("checkbox"));
     fireEvent.click(within(rowOf(/DH0001236/)).getByRole("button", { name: "Thao tác DH0001236" }));
     expect(screen.queryByRole("complementary", { name: "DH0001236" })).toBeNull();
   });

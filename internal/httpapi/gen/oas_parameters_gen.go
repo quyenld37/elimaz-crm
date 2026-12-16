@@ -30889,6 +30889,8 @@ type ListOrdersParams struct {
 	// True = vận đơn hiện hành đã in nhãn; false = có vận đơn hiện hành, chưa in nhãn
 	// (Task M3-45).
 	LabelPrinted OptBool `json:",omitempty,omitzero"`
+	// Chỉ đơn thuộc ô con này của nhóm Đóng gói (Task 693).
+	PackStep OptOrderPackStep `json:",omitempty,omitzero"`
 	// Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều
 	// loại; Task 635).
 	CancelKind []OrderCancelKind `json:",omitempty"`
@@ -31049,6 +31051,15 @@ func unpackListOrdersParams(packed middleware.Parameters) (params ListOrdersPara
 		}
 		if v, ok := packed[key]; ok {
 			params.LabelPrinted = v.(OptBool)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "packStep",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.PackStep = v.(OptOrderPackStep)
 		}
 	}
 	{
@@ -32066,6 +32077,62 @@ func decodeListOrdersParams(args [0]string, argsEscaped bool, r *http.Request) (
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "labelPrinted",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: packStep.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "packStep",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotPackStepVal OrderPackStep
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPackStepVal = OrderPackStep(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PackStep.SetTo(paramsDotPackStepVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.PackStep.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "packStep",
 			In:   "query",
 			Err:  err,
 		}

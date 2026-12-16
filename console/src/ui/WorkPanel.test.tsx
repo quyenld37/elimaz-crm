@@ -3,9 +3,81 @@
 // danh sách, ‹ › và "n/N trong <tab>", tự mở mục kế khi xong, khóa nút chính tới khi mục mới tải xong.
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { WorkActions, WorkPanel, WorkSplit, useWorkQueue, type WorkQueue } from "./WorkPanel";
+import { WorkActions, WorkPanel, WorkSplit, usePickQueue, useWorkQueue, type WorkQueue } from "./WorkPanel";
 
 afterEach(cleanup);
+
+describe("usePickQueue (Task 693: một chỗ bấm)", () => {
+  const setup = () =>
+    renderHook(() => {
+      const work = useWorkQueue(["a", "b", "c"]);
+      return { work, pick: usePickQueue(work) };
+    });
+
+  it("ca 7: mở một dòng → tích đúng dòng đó, khung mở, không có thanh chọn nhiều", () => {
+    const { result } = setup();
+    act(() => {
+      result.current.pick.open("b");
+    });
+    expect(result.current.work.current).toBe("b");
+    expect([...result.current.pick.selected]).toEqual(["b"]);
+    expect(result.current.pick.many).toBe(0);
+  });
+
+  it("ca 8: tích thêm dòng thứ hai → khung đóng, thanh đếm 2; chọn tất → đếm đủ", () => {
+    const { result } = setup();
+    act(() => {
+      result.current.pick.open("a");
+    });
+    act(() => {
+      result.current.pick.change(new Set([...result.current.pick.selected, "c"]));
+    });
+    expect(result.current.work.current).toBeNull();
+    expect(result.current.pick.many).toBe(2);
+    act(() => {
+      result.current.pick.change(new Set(["a", "b", "c"]));
+    });
+    expect(result.current.pick.many).toBe(3);
+  });
+
+  it("ca 9: bỏ tích còn 1 → mở lại khung cho đơn đó; bỏ hết → đóng tất cả", () => {
+    const { result } = setup();
+    act(() => {
+      result.current.pick.change(new Set(["a", "c"]));
+    });
+    act(() => {
+      result.current.pick.change((cur) => new Set([...cur].filter((x) => x !== "a")));
+    });
+    expect(result.current.work.current).toBe("c");
+    expect(result.current.pick.many).toBe(0);
+    expect([...result.current.pick.selected]).toEqual(["c"]);
+    act(() => {
+      result.current.pick.change(new Set());
+    });
+    expect(result.current.work.current).toBeNull();
+    expect(result.current.pick.selected.size).toBe(0);
+  });
+
+  it("ca 7: đang chọn nhiều mà bấm mở một dòng → bỏ chọn nhiều, chỉ làm đơn đó", () => {
+    const { result } = setup();
+    act(() => {
+      result.current.pick.change(new Set(["a", "b"]));
+    });
+    act(() => {
+      result.current.pick.open("c");
+    });
+    expect(result.current.pick.many).toBe(0);
+    expect(result.current.work.current).toBe("c");
+    act(() => {
+      result.current.pick.change(new Set(["a", "b"]));
+    });
+    act(() => {
+      result.current.pick.clear();
+    });
+    expect(result.current.pick.many).toBe(0);
+    expect(result.current.work.current).toBeNull();
+  });
+});
 
 describe("useWorkQueue", () => {
   it("mở một mục: vị trí n/N đúng; ‹ › đi lùi, đi tới; hết đầu/cuối thì không đi", () => {

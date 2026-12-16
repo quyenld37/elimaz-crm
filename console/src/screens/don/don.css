@@ -474,6 +474,10 @@ dialog.dlg.dlg-form {
   white-space: nowrap;
   cursor: pointer;
 }
+/* Lọc "Chưa in nhãn" đứng cuối hàng ô con Đóng gói (Task 693). */
+.o-qchip-end {
+  margin-left: auto;
+}
 .o-qchip[aria-pressed="true"] {
   background: var(--accent-soft);
   border-color: var(--accent);

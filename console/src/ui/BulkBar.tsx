@@ -14,7 +14,7 @@ export interface BulkAction {
   count?: number;
   /** Việc ít dùng: vào menu ⋯. */
   more?: boolean;
-  variant?: "secondary" | "danger-line";
+  variant?: "primary" | "secondary" | "danger-line";
 }
 
 export interface BulkBarProps {

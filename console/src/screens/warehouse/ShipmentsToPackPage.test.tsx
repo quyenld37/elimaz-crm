@@ -313,22 +313,21 @@ describe("Đóng gói — chỉ đi tới (HV24)", () => {
     await waitFor(() => {
       expect(within(screen.getByRole("row", { name: /DH0001241/ })).getByText("Đã đóng gói")).toBeTruthy();
     });
-    // Bỏ chọn các đơn đã xong; chọn lại một đơn, Đang đóng gói (một đơn, không hỏi).
-    expect(within(bulkBar()).getByText("1 đơn đã chọn")).toBeTruthy(); // DH0001243 không gửi nên còn chọn
-    fireEvent.click(within(bulkBar()).getByRole("button", { name: "Bỏ chọn" }));
+    // Bỏ chọn các đơn đã xong; còn một đơn (DH0001243 không gửi) thì làm tiếp ở khung, không còn thanh (Task 693).
+    expect(await screen.findByRole("complementary", { name: "DH0001243" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Thao tác hàng loạt" })).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Chọn DH0001241" }));
     bar = bulkBar();
     expect(within(bar).queryByRole("button", { name: /Đã đóng gói/ })).toBeNull();
-    fireEvent.click(within(bar).getByRole("button", { name: "Thao tác khác cho 1 đơn" }));
+    fireEvent.click(within(bar).getByRole("button", { name: "Thao tác khác cho 2 đơn" }));
     expect(screen.queryByRole("menuitem", { name: /Đang đóng gói/ })).toBeNull(); // 0/1 làm được: không hiện
     expect(screen.getByRole("menuitem", { name: "In phiếu nhặt" })).toBeTruthy();
     // Danh sách còn bản cũ ở chỗ khác: dữ liệu dòng nói "Chưa đóng gói" nhưng máy chủ báo đã ở bước sau.
     cleanup();
     fake.rows = fiveRows();
     fake.writes = [];
-    renderAt("/warehouse/pack");
-    await screen.findByRole("row", { name: /DH0001241/ });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn DH0001241" }));
+    await openAndPick41And42();
+    // DH0001242 đang đóng gói nên "Đang đóng gói 1/2" chỉ gửi DH0001241.
     fake.replies.push({ status: 200, body: { items: [{ orderId: orderId(41), result: "already_further" }] } });
     clickMore(bulkBar(), /^Đang đóng gói/);
     expect(await screen.findByText("Đã ở bước sau (Chưa đóng gói), không đổi.")).toBeTruthy();
@@ -355,19 +354,25 @@ describe("Đóng gói — chỉ đi tới (HV24)", () => {
     clickMore(bulkBar(), /^Đang đóng gói/);
     expect(await screen.findByText("Đã đánh dấu 1 đơn đang đóng gói. 1 đơn chưa làm được.")).toBeTruthy();
     expect(screen.getByText("Không còn chờ thu gom hoặc ngoài kho bạn được giao.")).toBeTruthy();
-    expect(within(bulkBar()).getByText("1 đơn đã chọn")).toBeTruthy();
+    // Còn đúng một đơn chưa làm được: mở đơn đó ở khung để làm tiếp (Task 693).
+    expect(await screen.findByRole("complementary", { name: "DH0001242" })).toBeTruthy();
   });
 
   it("lỗi API khi đóng gói: một dòng lỗi chung trong khung kết quả", async () => {
     fake.replies.push({ status: 403, body: { error: "forbidden", request_id: "t" } });
-    renderAt("/warehouse/pack");
-    await screen.findByRole("row", { name: /DH0001241/ });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Chọn DH0001241" }));
-    fireEvent.click(within(bulkBar()).getByRole("button", { name: "Đã đóng gói" }));
-    expect(await screen.findByText("1 đơn chưa làm được.")).toBeTruthy();
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await openAndPick41And42();
+    fireEvent.click(within(bulkBar()).getByRole("button", { name: /^Đã đóng gói/ }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: /^Đánh dấu/ }));
+    expect(await screen.findByText(/đơn chưa làm được\./)).toBeTruthy();
   });
 });
+
+/** Mở màn Đóng gói rồi chọn DH0001241, DH0001242 (từ hai dòng mới có thanh chọn nhiều, Task 693). */
+async function openAndPick41And42() {
+  renderAt("/warehouse/pack");
+  await screen.findByRole("row", { name: /DH0001241/ });
+  for (const c of ["DH0001241", "DH0001242"]) fireEvent.click(screen.getByRole("checkbox", { name: `Chọn ${c}` }));
+}
 
 describe("Đóng gói — trần chọn", () => {
   const BAR = { name: "Thao tác hàng loạt" };

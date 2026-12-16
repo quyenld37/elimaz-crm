@@ -22842,6 +22842,10 @@ func (s *Server) handleListOrdersRequest(args [0]string, argsEscaped bool, w htt
 					In:   "query",
 				}: params.LabelPrinted,
 				{
+					Name: "packStep",
+					In:   "query",
+				}: params.PackStep,
+				{
 					Name: "cancelKind",
 					In:   "query",
 				}: params.CancelKind,

@@ -14,6 +14,7 @@ import type {
   OrderItem,
   OrderLabel,
   OrderListItem,
+  OrderPackStep,
   Payment,
   RefundObligation,
   Return,
@@ -32,12 +33,17 @@ import { screens } from "./route";
 // Bảng nhóm của MÁY CHỦ (orderview.Groups(), Task 635) cho máy chủ giả: màn không giữ bảng này, chỉ test mới cần.
 const FAKE_GROUPS: { group: OrderGroup; labels: OrderLabel[] }[] = [
   { group: "confirm", labels: ["draft", "new", "awaiting_discount_approval", "awaiting_customer", "out_of_stock"] },
-  { group: "pack", labels: ["confirmed", "packing", "packed", "sending"] },
-  { group: "ship", labels: ["awaiting_pickup", "shipping", "delivery_failed"] },
+  { group: "pack", labels: ["confirmed", "packing", "packed", "sending", "awaiting_pickup"] },
+  { group: "ship", labels: ["shipping", "delivery_failed"] },
   { group: "done", labels: ["delivered"] },
   { group: "returns", labels: ["returning", "returned"] },
   { group: "cancel", labels: ["cancel_requested", "cancelled"] },
 ];
+/** Ô con của tab Đóng gói như orderview.PackStepOf (Task 693). */
+function fakePackStep(o: OrderListItem): OrderPackStep | undefined {
+  if (o.label === "awaiting_pickup") return o.packingStatus === "packed" ? "to_pickup" : "to_pack";
+  return FAKE_GROUPS[1]?.labels.includes(o.label) === true ? "to_send" : undefined;
+}
 const FAKE_ATTENTION: ReadonlySet<OrderLabel> = new Set([
   "awaiting_discount_approval",
   "out_of_stock",
@@ -393,6 +399,13 @@ export function installFake(): Fake {
             count: cancelled.get(kind) ?? 0,
           })),
           total: fake.list.length,
+          packSteps: (["to_send", "to_pack", "to_pickup"] as const).map((step) => ({
+            step,
+            count: fake.list.filter((o) => fakePackStep(o) === step).length,
+          })),
+          toPackUnprinted: fake.list.filter(
+            (o) => fakePackStep(o) === "to_pack" && o.shipment?.labelPrintedAt === undefined,
+          ).length,
         } satisfies OrderCounts);
       }
       if (p === "/api/v1/orders") {
@@ -400,8 +413,14 @@ export function installFake(): Fake {
         const code = q.get("q");
         if (code !== null && /^DH\d+$/.test(code)) return json({ items: fake.list.filter((o) => o.code === code) });
         const cursor = q.get("cursor");
+        const step = q.get("packStep");
+        const rows = fake.list.filter(
+          (o) =>
+            (step === null || fakePackStep(o) === step) &&
+            (q.get("labelPrinted") !== "false" || o.shipment?.labelPrintedAt === undefined),
+        );
         return json({
-          items: cursor === null ? fake.list : [],
+          items: cursor === null ? rows : [],
           ...(fake.listNextCursor === undefined || cursor !== null ? {} : { nextCursor: fake.listNextCursor }),
         });
       }
