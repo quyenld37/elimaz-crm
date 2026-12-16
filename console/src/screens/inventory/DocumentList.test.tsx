@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Danh sách phiếu kho (kế hoạch M1 Task 328; mockup docs/mockups/m1/kho-phieu.html trạng thái A): cột theo API, lọc
-// gửi đúng tham số, phiếu hủy mờ, nút "Tạo phiếu" chỉ khi có quyền soạn.
+// Danh sách phiếu kho (kế hoạch M1 Task 328; mockup docs/mockups/ux-1612 chốt 16/12): ô loại phiếu (chỉ khi có quyền
+// soạn), tab trạng thái có số phiếu nháp, loại có dấu hướng, người tạo, lọc gửi đúng tham số, phiếu hủy mờ.
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DocumentEdit } from "./DocumentEdit";
@@ -37,72 +37,104 @@ describe("DocumentList", () => {
     expect(link.getAttribute("href")).toBe(`/kho/phieu/${DOC_IMPORT}`);
     const imp = link.closest("tr");
     if (imp === null) throw new Error("không có dòng");
-    expect(within(imp).getByText("Nhập hàng")).toBeTruthy();
+    expect(within(imp).getByText(/Nhập hàng/).textContent).toBe("↓ Nhập hàng");
     expect(within(imp).getByText(LONG)).toBeTruthy();
     expect(within(imp).getByText("Đã ghi sổ")).toBeTruthy();
     expect(within(imp).getByText("14:30 18/11")).toBeTruthy();
     const exp = screen.getByRole("link", { name: "PX-000045" }).closest("tr");
     if (exp === null) throw new Error("không có dòng");
-    expect(within(exp).getByText("Xuất khác")).toBeTruthy();
+    expect(within(exp).getByText(/Xuất khác/).textContent).toBe("↑ Xuất khác");
     expect(within(exp).getByText("—")).toBeTruthy();
     expect(within(exp).getByText("Nháp")).toBeTruthy();
     const adj = screen.getByRole("link", { name: "DC-000003" }).closest("tr");
     expect(adj?.className).toContain("is-muted");
-    expect((await screen.findByRole("link", { name: "Tạo phiếu nhập" })).getAttribute("href")).toBe(
+    expect((await screen.findByRole("link", { name: /\+ Nhập hàng/ })).getAttribute("href")).toBe(
       "/kho/phieu/moi?kind=import",
     );
     // S9: cột Kho (Số dòng chưa có vì danh sách API không kèm dòng).
     expect(within(imp).getByText("Kho chính")).toBeTruthy();
   });
 
-  it("S8: ▾ chọn 4 loại khác, bấm một loại mở phiếu mới loại đó", async () => {
+  it("ô loại phiếu: đủ 5 loại API có, mỗi ô ghi dùng khi nào, bấm mở phiếu mới loại đó", async () => {
     renderDocs(grantsOf("inventory.documents.create"), "/kho/phieu", ui);
-    fireEvent.click(await screen.findByRole("button", { name: "Tạo loại phiếu khác" }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
-      "Tạo xuất khác",
-      "Tạo chuyển hàng lỗi",
-      "Tạo xuất hàng lỗi",
-      "Tạo điều chỉnh",
+    const nav = await screen.findByRole("group", { name: "Tạo phiếu" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((l) => l.getAttribute("href"))).toEqual([
+      "/kho/phieu/moi?kind=import",
+      "/kho/phieu/moi?kind=export",
+      "/kho/phieu/moi?kind=damage",
+      "/kho/phieu/moi?kind=damage_export",
+      "/kho/phieu/moi?kind=adjust",
     ]);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Tạo xuất khác" }));
+    expect(links[0]?.textContent).toContain("hàng mới về từ nhà cung cấp");
+    expect(within(nav).queryByText(/Chuyển kho/)).toBeNull();
+    fireEvent.click(within(nav).getByRole("link", { name: /\+ Xuất khác/ }));
     expect(await screen.findByRole("heading", { name: "Phiếu xuất mới" })).toBeTruthy();
+  });
+
+  it("tab trạng thái: Nháp có số phiếu nháp; bấm tab gửi status; người tạo cạnh giờ tạo", async () => {
+    fake.docs.set(
+      "d-draft2",
+      doc("d-draft2", { code: "PN-000124", kind: "import", createdBy: { id: "u1", name: "Lan" } }),
+    );
+    renderDocs(grantsOf(), "/kho/phieu", ui);
+    const draftTab = await screen.findByRole("tab", { name: /Nháp/ });
+    const drafts = [...fake.docs.values()].filter((d) => d.status === "draft").length;
+    expect(drafts).toBeGreaterThan(1);
+    await waitFor(() => {
+      expect(draftTab.textContent).toBe(`Nháp ${String(drafts)}`);
+    });
+    expect(screen.getByRole("tab", { name: "Tất cả" }).getAttribute("aria-selected")).toBe("true");
+    const row = (await screen.findByRole("link", { name: "PN-000124" })).closest("tr");
+    if (row === null) throw new Error("không có dòng");
+    expect(row.textContent).toContain(" · Lan");
+    expect(within(row).getByTitle("Lan")).toBeTruthy();
+    fireEvent.click(draftTab);
+    await waitFor(() => {
+      expect(
+        fake.listCalls
+          .filter((q) => q.get("limit") !== "200")
+          .at(-1)
+          ?.get("status"),
+      ).toBe("draft");
+    });
   });
 
   it("danh sách trống có nút tạo phiếu nhập; trống do lọc có Bỏ mọi bộ lọc", async () => {
     fake.docs.clear();
     renderDocs(grantsOf("inventory.documents.create"), "/kho/phieu", ui);
     expect(await screen.findByText("Chưa có phiếu kho nào")).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "Tạo phiếu nhập" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: /\+ Nhập hàng/ }).length).toBeGreaterThan(0);
     fireEvent.change(screen.getByRole("combobox", { name: "Loại phiếu" }), { target: { value: "adjust" } });
     expect(await screen.findByText("Không có kết quả nào khớp")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Bỏ mọi bộ lọc" }));
     expect(await screen.findByText("Chưa có phiếu kho nào")).toBeTruthy();
   });
 
-  it("lọc trạng thái, loại gửi status, kind; không quyền soạn thì không có nút Tạo phiếu", async () => {
+  it("lọc trạng thái, loại gửi status, kind; không quyền soạn thì không có ô tạo phiếu", async () => {
     renderDocs(grantsOf(), "/kho/phieu", ui);
     await screen.findByRole("link", { name: "PN-000123" });
-    expect(screen.queryByRole("link", { name: "Tạo phiếu nhập" })).toBeNull();
-    fireEvent.change(screen.getByRole("combobox", { name: "Trạng thái phiếu" }), { target: { value: "draft" } });
+    expect(screen.queryByRole("group", { name: "Tạo phiếu" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /Nháp/ }));
     fireEvent.change(screen.getByRole("combobox", { name: "Loại phiếu" }), { target: { value: "import" } });
     await waitFor(() => {
-      const last = fake.listCalls.at(-1);
+      const last = fake.listCalls.filter((q) => q.get("limit") !== "200").at(-1);
       expect(last?.get("status")).toBe("draft");
       expect(last?.get("kind")).toBe("import");
     });
-    expect(fake.listCalls[0]?.has("status")).toBe(false);
+    expect(fake.listCalls.find((q) => q.get("limit") !== "200")?.has("status")).toBe(false);
   });
 
   // E-01: nút Tạo phiếu chỉ khi có quyền soạn ở ít nhất một kho đang dùng mà người xem thấy.
   it("quyền soạn ở một kho thấy được → có Tạo phiếu; chỉ ở kho không thấy (hay ngừng dùng) → không", async () => {
     fake.warehouses = kit.TWO_WAREHOUSES;
     renderDocs([...grantsOf(), kit.grantAt("inventory.documents.create", kit.W2)], "/kho/phieu", ui);
-    expect(await screen.findByRole("link", { name: "Tạo phiếu nhập" })).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Tạo phiếu" })).toBeTruthy();
     cleanup();
     fake.warehouses = [...kit.WAREHOUSES, { id: kit.W2, code: "SUB", name: "Kho phụ", status: "closed" }];
     renderDocs([...grantsOf(), kit.grantAt("inventory.documents.create", kit.W2)], "/kho/phieu", ui);
     await screen.findByRole("link", { name: "PN-000123" });
     await screen.findByRole("option", { name: "Kho · Kho phụ" });
-    expect(screen.queryByRole("link", { name: "Tạo phiếu nhập" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Tạo phiếu" })).toBeNull();
   });
 });

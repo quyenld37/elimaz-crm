@@ -1,9 +1,10 @@
-// Màn Kho — danh sách phiếu kho (kế hoạch M1 Task 328; mockup đã duyệt docs/mockups/m1/kho-phieu.html, trạng thái A).
-// Lọc kho, trạng thái, loại gửi thẳng listStockDocuments; máy chủ chỉ trả phiếu của kho người xem được đọc. Danh sách
-// API không kèm dòng hay người tạo, nên bảng không có cột "Số lượng" và cột "Tạo" chỉ có giờ (tệp task, Q3).
+// Màn Kho — danh sách phiếu kho (kế hoạch M1 Task 328; bố cục theo mockup docs/mockups/ux-1612 chủ shop chốt 16/12).
+// Đầu trang: ô loại phiếu (bấm là tạo phiếu loại đó; chỉ các loại API có, không có "Chuyển kho"). Trạng thái là tab, tab
+// Nháp có số phiếu nháp (đọc riêng status=draft, còn trang sau thì "+"). Lọc kho, trạng thái, loại gửi thẳng
+// listStockDocuments; máy chủ chỉ trả phiếu của kho người xem được đọc. Loại phiếu có màu và mũi tên theo hướng hàng.
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import {
   getMe,
   listStockDocuments,
@@ -18,17 +19,7 @@ import { KINDS, KIND_LABEL, STATUSES, STATUS_LABEL, formatTime } from "./documen
 import { canAt } from "./stocktakeRules";
 import { warehouseSearchHint } from "./WarehouseSelect";
 import "./inventory.css";
-import {
-  ActionMenu,
-  Button,
-  DataTable,
-  PageHeader,
-  Select,
-  Stack,
-  StatusChip,
-  statusTone,
-  type DataColumn,
-} from "../../ui";
+import { DataTable, PageHeader, Select, Stack, StatusChip, Tabs, statusTone, type DataColumn } from "../../ui";
 import { DOCUMENTS_GUIDE } from "./documentsGuide";
 
 export const DOCS_PATH = "/kho/phieu";
@@ -38,8 +29,27 @@ export const PAGE_SIZE = 50;
 const isKind = (v: string): v is StockDocumentKind => KINDS.some((k) => k === v);
 const isStatus = (v: string): v is StockDocumentStatus => STATUSES.some((s) => s === v);
 
+/** Ô loại phiếu ở đầu trang: dấu hướng hàng, màu và câu "dùng khi nào" (mockup ux-1612). */
+export const KIND_MAKE: Readonly<Record<StockDocumentKind, { sign: string; tone: string; when: string }>> = {
+  import: { sign: "↓", tone: "in", when: "hàng mới về từ nhà cung cấp" },
+  export: { sign: "↑", tone: "out", when: "tặng, dùng nội bộ, mất" },
+  damage: { sign: "!", tone: "warn", when: "tách hàng lỗi khỏi hàng bán" },
+  damage_export: { sign: "↑", tone: "warn", when: "bỏ hay trả hàng lỗi ra khỏi kho" },
+  adjust: { sign: "±", tone: "adj", when: "sửa số sai sau khi ghi sổ" },
+};
+/** Trần số phiếu nháp đọc để đếm trên tab. */
+const DRAFT_LIMIT = 200;
+
+function KindTag({ kind }: { kind: StockDocumentKind }) {
+  const m = KIND_MAKE[kind];
+  return (
+    <span className={`doc-kind doc-kind-${m.tone}`}>
+      <span aria-hidden="true">{m.sign}</span> {KIND_LABEL[kind]}
+    </span>
+  );
+}
+
 export function DocumentList() {
-  const navigate = useNavigate();
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
   const warehouses = useQuery({
     queryKey: queryKey("inventory.warehouses"),
@@ -73,6 +83,23 @@ export function DocumentList() {
     placeholderData: keepPreviousData,
   });
 
+  // Số phiếu nháp (theo kho, loại đang lọc) cho tab Nháp: nháp ít nên đọc một trang là đủ, còn trang sau thì "+".
+  const drafts = useQuery({
+    queryKey: queryKey(TOPICS.balance, "documents", "draft-count", { warehouseId, kind }),
+    queryFn: () =>
+      unwrap(
+        listStockDocuments({
+          query: {
+            limit: DRAFT_LIMIT,
+            status: "draft",
+            ...(warehouseId !== "" && { warehouseId }),
+            ...(kind !== "" && { kind }),
+          },
+        }),
+      ),
+  });
+  const draftCount = drafts.data?.items.length;
+
   const list = warehouses.data ?? [];
   const warehouseName = (id: string) => list.find((w) => w.id === id)?.name ?? "—";
   const rows = docs.data?.pages.flatMap((p) => p.items);
@@ -89,7 +116,7 @@ export function DocumentList() {
         </Link>
       ),
     },
-    { key: "kind", header: "Loại", phone: "meta", cell: (d) => KIND_LABEL[d.kind] },
+    { key: "kind", header: "Loại", phone: "meta", cell: (d) => <KindTag kind={d.kind} /> },
     { key: "warehouse", header: "Kho", phone: "meta", truncate: true, cell: (d) => warehouseName(d.warehouseId) },
     {
       key: "supplier",
@@ -109,37 +136,56 @@ export function DocumentList() {
       header: "Tạo",
       kind: "date",
       phone: "value",
-      cell: (d) => <span className="small num">{formatTime(d.createdAt)}</span>,
+      cell: (d) => (
+        <span className="small">
+          <span className="num">{formatTime(d.createdAt)}</span>
+          {d.createdBy !== undefined && (
+            <span className="muted doc-who">
+              {" · "}
+              <span className="doc-by" title={d.createdBy.name}>
+                {d.createdBy.name}
+              </span>
+            </span>
+          )}
+        </span>
+      ),
     },
   ];
 
   return (
     <div className="doc-list">
       <Stack gap="lg">
-        <PageHeader
-          guide={DOCUMENTS_GUIDE}
-          title="Phiếu kho"
-          actions={
-            canCreate ? (
-              <span className="doc-new">
-                <Button variant="primary" to={`${DOCS_PATH}/${NEW_DOC}?kind=import`}>
-                  Tạo phiếu nhập
-                </Button>
-                <ActionMenu
-                  label="Tạo loại phiếu khác"
-                  items={KINDS.filter((k) => k !== "import").map((k) => ({
-                    label: `Tạo ${KIND_LABEL[k].toLowerCase()}`,
-                    onSelect: () => {
-                      void navigate(`${DOCS_PATH}/${NEW_DOC}?kind=${k}`);
-                    },
-                  }))}
-                />
-              </span>
-            ) : undefined
-          }
-        />
+        <PageHeader guide={DOCUMENTS_GUIDE} title="Phiếu kho" meta="Mọi lần hàng vào, ra kho và tách hàng lỗi" />
+        {canCreate && (
+          <div className="doc-makes" role="group" aria-label="Tạo phiếu">
+            {KINDS.map((k) => (
+              <Link key={k} className="doc-make" to={`${DOCS_PATH}/${NEW_DOC}?kind=${k}`}>
+                <span className={`doc-make-i doc-kind-${KIND_MAKE[k].tone}`} aria-hidden="true">
+                  {KIND_MAKE[k].sign}
+                </span>
+                <span className="doc-make-l">{`+ ${KIND_LABEL[k]}`}</span>
+                <span className="xs muted">{KIND_MAKE[k].when}</span>
+              </Link>
+            ))}
+          </div>
+        )}
 
         <Stack gap="md">
+          <Tabs
+            label="Trạng thái phiếu"
+            tabs={[
+              { key: "", label: "Tất cả" },
+              ...STATUSES.map((st) => ({
+                key: st,
+                label: STATUS_LABEL[st],
+                ...(st === "draft" && draftCount !== undefined && draftCount > 0 ? { count: draftCount } : {}),
+              })),
+            ]}
+            value={status}
+            onChange={(v) => {
+              setStatus(isStatus(v) ? v : "");
+            }}
+          />
           <div className="inv-filters inv-nolbl">
             <Select
               label="Kho"
@@ -150,17 +196,6 @@ export function DocumentList() {
                 ...list.map((w) => ({ value: w.id, label: `Kho · ${w.name}` })),
               ]}
               onChange={setWarehouseId}
-            />
-            <Select
-              label="Trạng thái phiếu"
-              value={status}
-              options={[
-                { value: "", label: "Trạng thái · Mọi trạng thái" },
-                ...STATUSES.map((s) => ({ value: s, label: `Trạng thái · ${STATUS_LABEL[s]}` })),
-              ]}
-              onChange={(v) => {
-                setStatus(isStatus(v) ? v : "");
-              }}
             />
             <Select
               label="Loại phiếu"
@@ -189,7 +224,7 @@ export function DocumentList() {
             empty={{
               title: "Chưa có phiếu kho nào",
               text: "Phiếu nhập làm tồn kho tăng khi ghi sổ.",
-              action: canCreate ? { label: "Tạo phiếu nhập", to: `${DOCS_PATH}/${NEW_DOC}?kind=import` } : undefined,
+              action: canCreate ? { label: "+ Nhập hàng", to: `${DOCS_PATH}/${NEW_DOC}?kind=import` } : undefined,
             }}
             filtered={filtered}
             filteredText="Đổi hoặc bỏ bớt bộ lọc để xem thêm."

@@ -341,11 +341,6 @@
   flex: 1 1 200px;
   max-width: 280px;
 }
-.doc-new {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-sm);
-}
 @media (max-width: 759px) {
   .inv-filters > * {
     max-width: none;
@@ -397,4 +392,107 @@ dl.grid-f.doc-info dd {
 .doc-line-name {
   font-weight: 500;
   color: var(--title);
+}
+
+/* Phiếu kho (ux-1612, chủ shop chốt 16/12): ô loại phiếu ở đầu trang, bấm là tạo phiếu loại đó. */
+.doc-makes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-sm);
+}
+.doc-make {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-ms);
+  align-items: center;
+  padding: var(--space-ms) var(--space-md);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  min-height: var(--tap);
+}
+.doc-make:hover {
+  border-color: var(--accent);
+}
+.doc-make:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.doc-make-i {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r);
+  font-weight: 600;
+  font-size: 16px;
+}
+.doc-make-l {
+  font-weight: 600;
+}
+/* Loại phiếu có màu theo hướng hàng: vào xanh, ra xám, hàng lỗi vàng, điều chỉnh chàm. */
+.doc-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--r);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.doc-kind-in {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.doc-kind-out {
+  background: var(--surface-strong);
+  color: var(--label);
+}
+.doc-kind-warn {
+  background: var(--warn-soft);
+  color: var(--warn-text);
+}
+.doc-kind-adj {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+/* Năm ô: laptop rộng một hàng 5, laptop hẹp 3 + 2; điện thoại 2 cột, ô cuối lẻ chiếm cả hàng (không ô nằm lẻ). */
+@media (min-width: 1100px) {
+  .doc-makes {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (min-width: 760px) and (max-width: 1099px) {
+  .doc-makes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 759px) {
+  .doc-makes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .doc-make:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .doc-make {
+    padding: var(--space-sm);
+  }
+}
+/* Tên người tạo dài cắt "…" một dòng (cột Tạo không xuống dòng). */
+.doc-by {
+  display: inline-block;
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+/* Điện thoại: thẻ phiếu chỉ giữ giờ tạo ở góc phải (tên người tạo xem trong phiếu), không đè tên kho. */
+@media (max-width: 759px) {
+  .doc-list .ui-dt-cards .doc-who {
+    display: none;
+  }
 }

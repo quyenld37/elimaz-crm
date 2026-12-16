@@ -190,7 +190,12 @@ export function installFake(): Fake {
       }
       if (p === "/api/v1/inventory/documents" && m === "GET") {
         fake.listCalls.push(url.searchParams);
-        return json({ items: [...fake.docs.values()].map((d) => ({ ...d, lines: [] })) });
+        const st = url.searchParams.get("status");
+        const kd = url.searchParams.get("kind");
+        const items = [...fake.docs.values()].filter(
+          (d) => (st === null || d.status === st) && (kd === null || d.kind === kd),
+        );
+        return json({ items: items.map((d) => ({ ...d, lines: [] })) });
       }
       if (p === "/api/v1/inventory/documents" && m === "POST") {
         const sup = fake.suppliers.find((s) => s.id === rec.supplierId);

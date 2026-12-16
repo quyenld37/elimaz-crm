@@ -7,7 +7,7 @@ export const DOCUMENTS_GUIDE: GuideContent = {
     {
       label: "Nhập hàng mới",
       steps: [
-        "Bấm **Tạo phiếu nhập**.",
+        "Bấm ô **+ Nhập hàng** ở đầu màn.",
         "Chọn kho, nhà cung cấp; ở ô **Thêm dòng**, quét hoặc gõ SKU và số cái.",
         "Bấm **Lưu nháp**.",
         "Kiểm lại với phiếu giao của xưởng rồi bấm **Ghi sổ…** → **Ghi sổ**.",
@@ -17,7 +17,7 @@ export const DOCUMENTS_GUIDE: GuideContent = {
     {
       label: "Loại phiếu khác",
       steps: [
-        "Mở menu cạnh nút tạo, chọn **Xuất khác**, **Chuyển hàng lỗi**, **Xuất hàng lỗi** hoặc **Điều chỉnh**.",
+        "Bấm ô loại phiếu ở đầu màn: **+ Xuất khác**, **+ Chuyển hàng lỗi**, **+ Xuất hàng lỗi** hoặc **+ Điều chỉnh**.",
         "Điền như phiếu nhập, **Lưu nháp** rồi **Ghi sổ…**.",
       ],
     },
