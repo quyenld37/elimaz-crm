@@ -17,25 +17,8 @@ import (
 // có dòng trống hay khoảng trắng đầu cuối, tối đa 1.000 ký tự, và mỗi khối là đúng một dòng (thẻ trong dòng không cắt câu).
 func TestBuildDrafts_DescriptionProperties(t *testing.T) {
 	t.Parallel()
-	words := []string{"Chất", "liệu", "tơ", "Hàn", "&amp;", "mềm", "Đứng", "form", "100%", "co giãn"}
-	inline := []string{"span", "strong", "em", "b", "i"}
 	rapid.Check(t, func(t *rapid.T) {
-		blocks := rapid.SliceOfN(rapid.Custom(func(t *rapid.T) string {
-			n := rapid.IntRange(1, 6).Draw(t, "n")
-			var b strings.Builder
-			for i := range n {
-				w := rapid.SampledFrom(words).Draw(t, "w")
-				if rapid.Bool().Draw(t, "wrap") {
-					tag := rapid.SampledFrom(inline).Draw(t, "tag")
-					w = "<" + tag + ">" + w + "</" + tag + ">"
-				}
-				if i > 0 {
-					b.WriteString(" ")
-				}
-				b.WriteString(w)
-			}
-			return b.String()
-		}), 1, 8).Draw(t, "blocks")
+		blocks := rapid.SliceOfN(htmlBlock(), 1, 8).Draw(t, "blocks")
 		wrapper := rapid.SampledFrom([]string{"p", "li", "h3", "div"}).Draw(t, "block")
 		var src strings.Builder
 		for _, b := range blocks {
@@ -47,22 +30,49 @@ func TestBuildDrafts_DescriptionProperties(t *testing.T) {
 			List:   json.RawMessage(`{"id":1,"code":"M1","name":"Mẫu"}`),
 			Detail: json.RawMessage(`{"id":1,"name":"Mẫu","description":` + string(desc) + `}`),
 		}})[0].Description
-		if strings.ContainsAny(got, "<>") || strings.Contains(got, "&amp;") {
-			t.Fatalf("còn thẻ hay ký tự mã hóa: %q", got)
-		}
-		if utf8.RuneCountInString(got) > 1000 {
-			t.Fatalf("quá 1.000 ký tự: %d", utf8.RuneCountInString(got))
-		}
-		lines := strings.Split(got, "\n")
-		for _, l := range lines {
-			if l == "" || strings.TrimSpace(l) != l {
-				t.Fatalf("dòng trống hay thừa khoảng trắng: %q", got)
-			}
-		}
-		if utf8.RuneCountInString(got) < 1000 && len(lines) != len(blocks) {
-			t.Fatalf("%d khối thành %d dòng (thẻ trong dòng cắt câu?): %q", len(blocks), len(lines), got)
-		}
+		checkDescription(t, got, len(blocks))
 	})
+}
+
+// htmlBlock: nội dung một khối, 1–6 từ, mỗi từ có thể bọc trong một thẻ trong dòng.
+func htmlBlock() *rapid.Generator[string] {
+	words := []string{"Chất", "liệu", "tơ", "Hàn", "&amp;", "mềm", "Đứng", "form", "100%", "co giãn"}
+	inline := []string{"span", "strong", "em", "b", "i"}
+	return rapid.Custom(func(t *rapid.T) string {
+		n := rapid.IntRange(1, 6).Draw(t, "n")
+		var b strings.Builder
+		for i := range n {
+			w := rapid.SampledFrom(words).Draw(t, "w")
+			if rapid.Bool().Draw(t, "wrap") {
+				tag := rapid.SampledFrom(inline).Draw(t, "tag")
+				w = "<" + tag + ">" + w + "</" + tag + ">"
+			}
+			if i > 0 {
+				b.WriteString(" ")
+			}
+			b.WriteString(w)
+		}
+		return b.String()
+	})
+}
+
+// checkDescription: các quy luật của mô tả nhập vào (xem chú thích TestBuildDrafts_DescriptionProperties).
+func checkDescription(t *rapid.T, got string, blocks int) {
+	if strings.ContainsAny(got, "<>") || strings.Contains(got, "&amp;") {
+		t.Fatalf("còn thẻ hay ký tự mã hóa: %q", got)
+	}
+	if utf8.RuneCountInString(got) > 1000 {
+		t.Fatalf("quá 1.000 ký tự: %d", utf8.RuneCountInString(got))
+	}
+	lines := strings.Split(got, "\n")
+	for _, l := range lines {
+		if l == "" || strings.TrimSpace(l) != l {
+			t.Fatalf("dòng trống hay thừa khoảng trắng: %q", got)
+		}
+	}
+	if utf8.RuneCountInString(got) < 1000 && len(lines) != blocks {
+		t.Fatalf("%d khối thành %d dòng (thẻ trong dòng cắt câu?): %q", blocks, len(lines), got)
+	}
 }
 
 var codeShape = regexp.MustCompile(`^[A-Z0-9][A-Z0-9._-]{0,63}$`)
