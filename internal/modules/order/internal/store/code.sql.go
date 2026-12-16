@@ -50,19 +50,6 @@ func (q *Queries) ItemOrders(ctx context.Context, arg ItemOrdersParams) ([]ItemO
 	return items, nil
 }
 
-const nextOrderCode = `-- name: NextOrderCode :one
-
-SELECT ('DH' || lpad(nextval('ord.order_code_seq')::text, 7, '0'))::text AS code
-`
-
-// Mã đơn (kế hoạch M1, Task M1-30; Q26): một chỗ sinh duy nhất, không khóa dòng.
-func (q *Queries) NextOrderCode(ctx context.Context) (string, error) {
-	row := q.db.QueryRow(ctx, nextOrderCode)
-	var code string
-	err := row.Scan(&code)
-	return code, err
-}
-
 const nextReturnCode = `-- name: NextReturnCode :one
 SELECT ('TH' || lpad(nextval('ord.return_code_seq')::text, 7, '0'))::text AS code
 `
@@ -73,6 +60,20 @@ func (q *Queries) NextReturnCode(ctx context.Context) (string, error) {
 	var code string
 	err := row.Scan(&code)
 	return code, err
+}
+
+const orderCodeTaken = `-- name: OrderCodeTaken :one
+
+SELECT EXISTS (SELECT 1 FROM ord.orders WHERE code = $1)::bool AS taken
+`
+
+// Mã đơn (kế hoạch M1, Task M1-30; Q26): một chỗ sinh duy nhất, không khóa dòng.
+// Mã đơn ngẫu nhiên (chủ shop 16/12): order.nextCode thử lại khi mã đã có trong shop (unique theo tenant, RLS).
+func (q *Queries) OrderCodeTaken(ctx context.Context, code string) (bool, error) {
+	row := q.db.QueryRow(ctx, orderCodeTaken, code)
+	var taken bool
+	err := row.Scan(&taken)
+	return taken, err
 }
 
 const orderCodes = `-- name: OrderCodes :many

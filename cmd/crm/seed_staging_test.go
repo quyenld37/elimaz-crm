@@ -161,14 +161,27 @@ type stagingSnapshot struct {
 func (e *stagingEnv) snapshot(tenant uuid.UUID) stagingSnapshot {
 	return stagingSnapshot{
 		products: e.strs(tenant, `SELECT code FROM catalog.products ORDER BY code`),
-		orders:   e.strs(tenant, `SELECT code || ':' || status || ':' || grand_total FROM ord.orders ORDER BY code`),
+		// Mã đơn ngẫu nhiên từ Task 693 (chủ shop 16/12): so trạng thái và tổng tiền, mã chỉ kiểm dạng ở checkOrderCodes.
+		orders: e.strs(tenant, `SELECT status || ':' || grand_total FROM ord.orders ORDER BY status, grand_total`),
 		stock: e.strs(tenant, `SELECT v.sku || ':' || b.on_hand || ':' || b.held FROM inventory.stock_balances b
 			JOIN catalog.variants v ON v.id = b.variant_id ORDER BY v.sku`),
 	}
 }
 
+// checkOrderCodes: mọi mã đơn dạng DH + 8 số và không trùng (Task 693).
+func (e *stagingEnv) checkOrderCodes(tenant uuid.UUID) {
+	e.t.Helper()
+	if n := e.count(tenant, `SELECT count(*) FROM ord.orders WHERE code !~ '^DH[0-9]{8}$'`); n != 0 {
+		e.t.Errorf("%d mã đơn không phải DH + 8 số", n)
+	}
+	if n := e.count(tenant, `SELECT count(*) - count(DISTINCT code) FROM ord.orders`); n != 0 {
+		e.t.Errorf("%d mã đơn trùng", n)
+	}
+}
+
 // Task 275: số lượng đúng cờ, SĐT toàn dải 09999, sổ tồn đạt, tổng sổ COD bằng 0, đơn đủ nhóm trạng thái, nhân viên
-// mỗi vai trò, kho trống thứ hai; cùng --seed trên database trống thứ hai → cùng mã mẫu, mã đơn, số lượng; chạy lại
+// mỗi vai trò, kho trống thứ hai; cùng --seed trên database trống thứ hai → cùng mã mẫu, cùng trạng thái và tổng tiền
+// đơn, số lượng (mã đơn ngẫu nhiên từ Task 693: chỉ kiểm DH + 8 số, không trùng); chạy lại
 // trên tenant đã có sản phẩm bị từ chối, không ghi thêm.
 func TestSeedStaging_DataInvariantsAndDeterminism(t *testing.T) {
 	t.Parallel()
@@ -191,6 +204,7 @@ func TestSeedStaging_DataInvariantsAndDeterminism(t *testing.T) {
 	if !slices.Equal(sa.products, sb.products) || !slices.Equal(sa.orders, sb.orders) || !slices.Equal(sa.stock, sb.stock) {
 		t.Fatalf("cùng --seed phải cùng dữ liệu:\n%v\n%v", sa, sb)
 	}
+	a.checkOrderCodes(ta)
 	a.checkCustomersAndLedger(ta)
 	a.checkOrderGroups(ta)
 	a.checkStaffAndWarehouse(ta)

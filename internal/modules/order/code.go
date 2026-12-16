@@ -2,7 +2,10 @@ package order
 
 import (
 	"context"
+	"crypto/rand"
+	"errors"
 	"fmt"
+	"math/big"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -10,14 +13,28 @@ import (
 	"elimaz.com.vn/crm/internal/modules/order/internal/store"
 )
 
-// nextCode là chỗ duy nhất sinh mã đơn (Q26): 'DH' || lpad(nextval('ord.order_code_seq'), 7, '0'). Sequence không
-// lùi theo transaction nên mã có thể nhảy số; không bao giờ trùng.
+// nextCode là chỗ duy nhất sinh mã đơn: "DH" + 8 chữ số ngẫu nhiên (crypto/rand). Chủ shop 16/12: mã khách thấy không
+// được đánh số liên tiếp (dò được đơn của người khác, lộ số đơn của shop); thay sequence của Q26. Mã cũ DH0000001… giữ.
+// Vẫn khớp CHECK ^DH[0-9]{7,}$ và ô tìm "DH" + số.
+// shortcut: hai đơn cùng lúc rút trúng cùng một mã chưa có (xác suất ~1e-8) thì đơn sau lỗi unique, khách đặt lại; đổi
+// sang bắt lỗi unique rồi thử lại nếu shop lên hàng triệu đơn.
 func nextCode(ctx context.Context, tx pgx.Tx) (string, error) {
-	code, err := store.New(tx).NextOrderCode(ctx)
-	if err != nil {
-		return "", fmt.Errorf("sinh mã đơn: %w", err)
+	q := store.New(tx)
+	for range 8 {
+		n, err := rand.Int(rand.Reader, big.NewInt(100_000_000))
+		if err != nil {
+			return "", fmt.Errorf("sinh mã đơn: %w", err)
+		}
+		code := fmt.Sprintf("DH%08d", n.Int64())
+		taken, err := q.OrderCodeTaken(ctx, code)
+		if err != nil {
+			return "", fmt.Errorf("sinh mã đơn: %w", err)
+		}
+		if !taken {
+			return code, nil
+		}
 	}
-	return code, nil
+	return "", errors.New("sinh mã đơn: 8 lần rút đều trùng mã đã có")
 }
 
 // nextReturnCode là chỗ duy nhất sinh mã phiếu trả (kế hoạch M2, Task M2-05): 'TH' || lpad(nextval(
