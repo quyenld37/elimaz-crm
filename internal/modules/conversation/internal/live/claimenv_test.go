@@ -230,15 +230,23 @@ func (e *claimEnv) sendEnv() conversation.SendEnv {
 
 // claim chốt comment c bằng nhân viên u trong một transaction tenant (như WriteTx: chạy lại khi lỗi tạm).
 func (e *claimEnv) claim(u identity.AuthUser, c uuid.UUID, in conversation.LiveClaimInput) (conversation.LiveClaimResult, error) {
+	out, _, err := e.claimTries(u, c, in)
+	return out, err
+}
+
+// claimTries như claim, trả thêm số lần chạy thân transaction (1 + số lần RetryTx chạy lại).
+func (e *claimEnv) claimTries(u identity.AuthUser, c uuid.UUID, in conversation.LiveClaimInput) (conversation.LiveClaimResult, int, error) {
 	var out conversation.LiveClaimResult
+	tries := 0
 	w := order.Writer{Events: e.d.Events, Queue: e.d.Queue, Realtime: e.bus}
 	err := tenancy.WithTenant(e.t.Context(), e.staff.App, e.tenant, func(tx pgx.Tx) error {
+		tries++
 		var err error
 		out, err = conversation.ClaimLiveComment(e.t.Context(), tx, e.sendEnv(), w,
 			order.Actor{TenantID: u.TenantID, UserID: u.UserID}, u, c, in, time.Now().UTC())
 		return err //nolint:wrapcheck // test
 	})
-	return out, err //nolint:wrapcheck // test
+	return out, tries, err //nolint:wrapcheck // test
 }
 
 // newClaim là yêu cầu chốt mode new các dòng items (biến thể, số lượng), xin địa chỉ.

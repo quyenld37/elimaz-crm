@@ -13,12 +13,13 @@ import (
 
 	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/order"
+	"elimaz.com.vn/crm/internal/platform/db"
 )
 
 // Quy luật (rapid, 100 lượt; LV07, LV08, LV09, DH08): mỗi lượt 1–3 biến thể có tồn ngẫu nhiên 0–5, 1–3 khách; một chuỗi
 // ngẫu nhiên 1–6 lô thao tác chạy song song trong lô (chốt comment mới, thêm vào nháp đang có, gửi lại đúng comment đã
 // chốt) → tổng số lượng giữ của các đơn nháp mỗi biến thể = tồn ban đầu − "có thể bán" và không bao giờ vượt tồn ban
-// đầu; mỗi comment ≤ 1 dòng ghi nhận, ≤ 1 tin riêng; mọi lỗi là lỗi nghiệp vụ dự kiến.
+// đầu; mỗi comment ≤ 1 dòng ghi nhận, ≤ 1 tin riêng; mọi lỗi là lỗi nghiệp vụ dự kiến hay db.ErrRetryLater (Task 712).
 func TestClaimProperty_NeverOversellOneClaimPerComment(t *testing.T) {
 	t.Parallel()
 	e := newClaimEnv(t)
@@ -71,10 +72,10 @@ func (e *claimEnv) propBatch(rt *rapid.T, n, b int, ops []int, variants, custome
 		}
 		jobs = append(jobs, job{c: e.comment(e.fbPage, customers[cust], from, "chốt", time.Now().Add(-time.Minute)), in: in})
 	}
-	errs := make([]error, len(jobs))
+	errs, tries := make([]error, len(jobs)), make([]int, len(jobs))
 	var wg sync.WaitGroup
 	for i, j := range jobs {
-		wg.Go(func() { _, errs[i] = e.claim(e.an, j.c.id, j.in) })
+		wg.Go(func() { _, tries[i], errs[i] = e.claimTries(e.an, j.c.id, j.in) })
 	}
 	wg.Wait()
 	var out []liveComment
@@ -84,8 +85,16 @@ func (e *claimEnv) propBatch(rt *rapid.T, n, b int, ops []int, variants, custome
 			out = append(out, jobs[i].c)
 		case errors.Is(err, order.ErrOutOfStock), errors.Is(err, conversation.ErrCommentClaimed),
 			errors.Is(err, conversation.ErrOpenDraftExists), errors.Is(err, order.ErrVersionConflict):
+		case errors.Is(err, db.ErrRetryLater):
+			// Task 712: lần đỏ duy nhất (Mac, 16/12) không tái hiện được trên GitHub (1208 ca, -race); nghi máy tải
+			// nặng làm lần chốt hết lượt chạy lại (lock_timeout, deadlock). ErrRetryLater lùi cả transaction: không
+			// đơn, không giữ hàng, không ghi nhận — quy luật vẫn kiểm ở checkProperty. API trả 503 retry_later.
+			code, _ := db.TransientCode(err)
+			rt.Logf("lô %d thao tác %d: thử lại sau (SQLSTATE %s) sau %d lần chạy: %v", b, i, code, tries[i], err)
 		default:
-			rt.Fatalf("lỗi lạ: %v", err)
+			code, _ := db.TransientCode(err)
+			rt.Fatalf("lỗi lạ ở lô %d thao tác %d (comment %s, %+v), SQLSTATE %q, %d lần chạy: %v", b, i, jobs[i].c.ext,
+				jobs[i].in, code, tries[i], err)
 		}
 	}
 	return out
