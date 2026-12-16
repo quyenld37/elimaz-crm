@@ -160,6 +160,36 @@ func (UnimplementedHandler) ApplyStocktake(ctx context.Context, req *VersionRequ
 	return r, ht.ErrNotImplemented
 }
 
+// ApproveAffiliate implements approveAffiliate operation.
+//
+// Duyệt CTV đang chờ, xếp nhóm, cấp mã (rỗng = tự sinh từ tên); giai đoạn thử
+// có giới hạn số CTV.
+//
+// POST /api/v1/affiliates/{id}/approve
+func (UnimplementedHandler) ApproveAffiliate(ctx context.Context, req *ApproveAffiliateRequest, params ApproveAffiliateParams) (r ApproveAffiliateRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ApproveAffiliateCommissionRule implements approveAffiliateCommissionRule operation.
+//
+// Duyệt quy tắc nháp (không hồi tố; bản cũ cùng quy tắc hết hiệu lực khi bản
+// mới bắt đầu).
+//
+// POST /api/v1/affiliate-commission-rules/{id}/approve
+func (UnimplementedHandler) ApproveAffiliateCommissionRule(ctx context.Context, params ApproveAffiliateCommissionRuleParams) (r ApproveAffiliateCommissionRuleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ApproveAffiliatePayoutRun implements approveAffiliatePayoutRun operation.
+//
+// Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409
+// payout_stale, bấm Làm mới).
+//
+// POST /api/v1/affiliate-payout-runs/{id}/approve
+func (UnimplementedHandler) ApproveAffiliatePayoutRun(ctx context.Context, req *AffiliateVersionRequest, params ApproveAffiliatePayoutRunParams) (r ApproveAffiliatePayoutRunRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ApproveOrderDiscount implements approveOrderDiscount operation.
 //
 // Duyệt giảm giá vượt ngưỡng (Q3) (Task M2-19).
@@ -219,6 +249,15 @@ func (UnimplementedHandler) AttachProductImage(ctx context.Context, req *AttachP
 	return r, ht.ErrNotImplemented
 }
 
+// CancelAffiliatePayoutRun implements cancelAffiliatePayoutRun operation.
+//
+// Hủy kỳ chưa có khoản nào đã trả.
+//
+// POST /api/v1/affiliate-payout-runs/{id}/cancel
+func (UnimplementedHandler) CancelAffiliatePayoutRun(ctx context.Context, req *AffiliateVersionRequest, params CancelAffiliatePayoutRunParams) (r CancelAffiliatePayoutRunRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CancelOrder implements cancelOrder operation.
 //
 // Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu
@@ -273,6 +312,15 @@ func (UnimplementedHandler) CancelStockDocument(ctx context.Context, req *StockD
 //
 // POST /api/v1/inventory/stocktakes/{id}/cancel
 func (UnimplementedHandler) CancelStocktake(ctx context.Context, req *VersionRequest, params CancelStocktakeParams) (r CancelStocktakeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ChangeAffiliateCode implements changeAffiliateCode operation.
+//
+// Đổi mã CTV (lộ mã); mã cũ hết hiệu lực ngay, không cấp lại cho ai.
+//
+// POST /api/v1/affiliates/{id}/code
+func (UnimplementedHandler) ChangeAffiliateCode(ctx context.Context, req *ChangeCodeRequest, params ChangeAffiliateCodeParams) (r ChangeAffiliateCodeRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -374,6 +422,15 @@ func (UnimplementedHandler) CloseWatch(ctx context.Context, req *CloseWatchReque
 	return r, ht.ErrNotImplemented
 }
 
+// CompleteAffiliatePayoutTrial implements completeAffiliatePayoutTrial operation.
+//
+// Đóng kỳ thử sau khi kế toán đối soát (ghi chú); từ đó lập được kỳ thật.
+//
+// POST /api/v1/affiliate-payout-runs/{id}/complete-trial
+func (UnimplementedHandler) CompleteAffiliatePayoutTrial(ctx context.Context, req *CompleteTrialRequest, params CompleteAffiliatePayoutTrialParams) (r CompleteAffiliatePayoutTrialRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CompleteReminder implements completeReminder operation.
 //
 // Đánh dấu nhắc việc đã xong (cập nhật có điều kiện) (Task 169).
@@ -390,6 +447,15 @@ func (UnimplementedHandler) CompleteReminder(ctx context.Context, params Complet
 //
 // POST /api/v1/files/{id}/complete
 func (UnimplementedHandler) CompleteUpload(ctx context.Context, params CompleteUploadParams) (r CompleteUploadRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ConfirmAffiliateTaxPolicy implements confirmAffiliateTaxPolicy operation.
+//
+// Xác nhận chính sách thuế sau ý kiến kế toán (ghi chú ≥ 10 ký tự).
+//
+// POST /api/v1/affiliate-settings/tax-confirmation
+func (UnimplementedHandler) ConfirmAffiliateTaxPolicy(ctx context.Context, req *TaxConfirmRequest, params ConfirmAffiliateTaxPolicyParams) (r ConfirmAffiliateTaxPolicyRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -587,6 +653,51 @@ func (UnimplementedHandler) CountRefundObligations(ctx context.Context) (r Count
 //
 // GET /api/v1/web-campaigns/counts
 func (UnimplementedHandler) CountWebCampaigns(ctx context.Context) (r CountWebCampaignsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateAffiliate implements createAffiliate operation.
+//
+// Nhân viên tạo CTV (chờ xác thực, duyệt).
+//
+// POST /api/v1/affiliates
+func (UnimplementedHandler) CreateAffiliate(ctx context.Context, req *AffiliateInput, params CreateAffiliateParams) (r CreateAffiliateRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateAffiliateAdjustment implements createAffiliateAdjustment operation.
+//
+// Bút toán điều chỉnh (±) vào ngăn được duyệt của CTV, có lý do.
+//
+// POST /api/v1/affiliates/{id}/adjustments
+func (UnimplementedHandler) CreateAffiliateAdjustment(ctx context.Context, req *AdjustmentRequest, params CreateAffiliateAdjustmentParams) (r CreateAffiliateAdjustmentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateAffiliateCommissionRule implements createAffiliateCommissionRule operation.
+//
+// Soạn quy tắc nháp (ruleKey có = phiên bản mới của quy tắc đó).
+//
+// POST /api/v1/affiliate-commission-rules
+func (UnimplementedHandler) CreateAffiliateCommissionRule(ctx context.Context, req *CreateCommissionRuleRequest, params CreateAffiliateCommissionRuleParams) (r CreateAffiliateCommissionRuleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateAffiliatePayoutRun implements createAffiliatePayoutRun operation.
+//
+// Lập kỳ chi tháng (thử hay thật) và dựng ngay các khoản từ sổ.
+//
+// POST /api/v1/affiliate-payout-runs
+func (UnimplementedHandler) CreateAffiliatePayoutRun(ctx context.Context, req *CreatePayoutRunRequest, params CreateAffiliatePayoutRunParams) (r CreateAffiliatePayoutRunRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateAffiliateTerms implements createAffiliateTerms operation.
+//
+// Soạn bản nháp điều khoản CTV.
+//
+// POST /api/v1/affiliate-terms
+func (UnimplementedHandler) CreateAffiliateTerms(ctx context.Context, req *CreateTermsRequest, params CreateAffiliateTermsParams) (r CreateAffiliateTermsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1096,6 +1207,16 @@ func (UnimplementedHandler) EndLiveSessionManually(ctx context.Context, params E
 	return r, ht.ErrNotImplemented
 }
 
+// EraseAffiliatePersonalData implements eraseAffiliatePersonalData operation.
+//
+// Xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (giữ họ tên, mã số thuế,
+// sổ, kỳ chi).
+//
+// POST /api/v1/affiliates/{id}/erase-personal-data
+func (UnimplementedHandler) EraseAffiliatePersonalData(ctx context.Context, req *AffiliateVersionRequest, params EraseAffiliatePersonalDataParams) (r EraseAffiliatePersonalDataRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // EvaluateLaunchCheckpoint implements evaluateLaunchCheckpoint operation.
 //
 // Đánh giá mốc readiness, A (mở sổ), B (năm việc trước khi mở bán); mỗi lần
@@ -1113,6 +1234,25 @@ func (UnimplementedHandler) EvaluateLaunchCheckpoint(ctx context.Context, params
 //
 // POST /api/v1/channels/facebook/oauth/exchange
 func (UnimplementedHandler) ExchangeFacebookOAuth(ctx context.Context, req *ExchangeFacebookOAuthRequest, params ExchangeFacebookOAuthParams) (r ExchangeFacebookOAuthRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ExportAffiliateCommissions implements exportAffiliateCommissions operation.
+//
+// Tệp Excel sổ hoa hồng theo bộ lọc (tối đa 20.000 dòng, mới nhất trước).
+//
+// GET /api/v1/affiliate-commissions/export
+func (UnimplementedHandler) ExportAffiliateCommissions(ctx context.Context, params ExportAffiliateCommissionsParams) (r ExportAffiliateCommissionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ExportAffiliatePayoutRun implements exportAffiliatePayoutRun operation.
+//
+// Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê
+// thuế); ghi nhật ký.
+//
+// GET /api/v1/affiliate-payout-runs/{id}/export
+func (UnimplementedHandler) ExportAffiliatePayoutRun(ctx context.Context, params ExportAffiliatePayoutRunParams) (r ExportAffiliatePayoutRunRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1154,6 +1294,71 @@ func (UnimplementedHandler) FlashSaleLive(ctx context.Context, params FlashSaleL
 //
 // GET /api/v1/shipments/{id}/address-fee-estimates/{estimateId}
 func (UnimplementedHandler) GetAddressFeeEstimate(ctx context.Context, params GetAddressFeeEstimateParams) (r GetAddressFeeEstimateRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetAffiliate implements getAffiliate operation.
+//
+// Hồ sơ CTV kèm số dư, hồ sơ nhận tiền dạng che, link (SĐT, email chỉ người có
+// affiliate.manage thấy).
+//
+// GET /api/v1/affiliates/{id}
+func (UnimplementedHandler) GetAffiliate(ctx context.Context, params GetAffiliateParams) (r GetAffiliateRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetAffiliateCommission implements getAffiliateCommission operation.
+//
+// Một hoa hồng kèm chuỗi truy vết: bút toán, khoản chi, ghi nhận, lượt bấm.
+//
+// GET /api/v1/affiliate-commissions/{id}
+func (UnimplementedHandler) GetAffiliateCommission(ctx context.Context, params GetAffiliateCommissionParams) (r GetAffiliateCommissionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetAffiliateLedger implements getAffiliateLedger operation.
+//
+// Sổ bút toán của CTV, mới nhất trước.
+//
+// GET /api/v1/affiliates/{id}/ledger
+func (UnimplementedHandler) GetAffiliateLedger(ctx context.Context, params GetAffiliateLedgerParams) (r GetAffiliateLedgerRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetAffiliateOrderAttribution implements getAffiliateOrderAttribution operation.
+//
+// Ghi nhận của một đơn (404 khi đơn không gắn CTV).
+//
+// GET /api/v1/affiliate-attributions/by-order/{orderId}
+func (UnimplementedHandler) GetAffiliateOrderAttribution(ctx context.Context, params GetAffiliateOrderAttributionParams) (r GetAffiliateOrderAttributionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetAffiliatePayoutRun implements getAffiliatePayoutRun operation.
+//
+// Kỳ chi và từng khoản (không số tài khoản).
+//
+// GET /api/v1/affiliate-payout-runs/{id}
+func (UnimplementedHandler) GetAffiliatePayoutRun(ctx context.Context, params GetAffiliatePayoutRunParams) (r GetAffiliatePayoutRunRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetAffiliateReport implements getAffiliateReport operation.
+//
+// Báo cáo CTV trong khoảng ngày: lượt bấm, đơn, khách cũ, hủy, doanh thu đã giao,
+// hoa hồng theo trạng thái.
+//
+// GET /api/v1/affiliate-reports/summary
+func (UnimplementedHandler) GetAffiliateReport(ctx context.Context, params GetAffiliateReportParams) (r GetAffiliateReportRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetAffiliateSettings implements getAffiliateSettings operation.
+//
+// Cài đặt chương trình CTV.
+//
+// GET /api/v1/affiliate-settings
+func (UnimplementedHandler) GetAffiliateSettings(ctx context.Context) (r GetAffiliateSettingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1962,6 +2167,70 @@ func (UnimplementedHandler) IncrementStocktakeLine(ctx context.Context, req *Inc
 //
 // GET /api/v1/admin-units
 func (UnimplementedHandler) ListAdminUnits(ctx context.Context, params ListAdminUnitsParams) (r ListAdminUnitsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListAffiliateAttributions implements listAffiliateAttributions operation.
+//
+// Ghi nhận đơn cho CTV (lọc tạm giữ, CTV, đơn).
+//
+// GET /api/v1/affiliate-attributions
+func (UnimplementedHandler) ListAffiliateAttributions(ctx context.Context, params ListAffiliateAttributionsParams) (r ListAffiliateAttributionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListAffiliateCommissionRules implements listAffiliateCommissionRules operation.
+//
+// Quy tắc hoa hồng (nháp trước, rồi mới nhất trước).
+//
+// GET /api/v1/affiliate-commission-rules
+func (UnimplementedHandler) ListAffiliateCommissionRules(ctx context.Context) (r ListAffiliateCommissionRulesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListAffiliateCommissions implements listAffiliateCommissions operation.
+//
+// Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn).
+//
+// GET /api/v1/affiliate-commissions
+func (UnimplementedHandler) ListAffiliateCommissions(ctx context.Context, params ListAffiliateCommissionsParams) (r ListAffiliateCommissionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListAffiliatePayoutRuns implements listAffiliatePayoutRuns operation.
+//
+// Các kỳ chi (thử và thật), mới nhất trước.
+//
+// GET /api/v1/affiliate-payout-runs
+func (UnimplementedHandler) ListAffiliatePayoutRuns(ctx context.Context) (r ListAffiliatePayoutRunsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListAffiliateReconcileRuns implements listAffiliateReconcileRuns operation.
+//
+// Các lần đối soát sổ CTV gần nhất.
+//
+// GET /api/v1/affiliate-reconcile-runs
+func (UnimplementedHandler) ListAffiliateReconcileRuns(ctx context.Context) (r ListAffiliateReconcileRunsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListAffiliateTerms implements listAffiliateTerms operation.
+//
+// Các phiên bản điều khoản CTV.
+//
+// GET /api/v1/affiliate-terms
+func (UnimplementedHandler) ListAffiliateTerms(ctx context.Context) (r ListAffiliateTermsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListAffiliates implements listAffiliates operation.
+//
+// Danh sách CTV, mới nhất trước; lọc trạng thái, tìm theo mã hoặc họ tên (không
+// theo SĐT).
+//
+// GET /api/v1/affiliates
+func (UnimplementedHandler) ListAffiliates(ctx context.Context, params ListAffiliatesParams) (r ListAffiliatesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2787,6 +3056,15 @@ func (UnimplementedHandler) LockStaff(ctx context.Context, params LockStaffParam
 	return r, ht.ErrNotImplemented
 }
 
+// MarkAffiliatePayoutFailed implements markAffiliatePayoutFailed operation.
+//
+// Ghi khoản chuyển không thành; dòng sổ về kỳ sau.
+//
+// POST /api/v1/affiliate-payouts/{id}/failed
+func (UnimplementedHandler) MarkAffiliatePayoutFailed(ctx context.Context, req *FailPayoutRequest, params MarkAffiliatePayoutFailedParams) (r MarkAffiliatePayoutFailedRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // MarkBirthdayMessaged implements markBirthdayMessaged operation.
 //
 // "Đã nhắn" một hay nhiều mã quà sinh nhật: ghi lúc trao; mã đã trao hay không phải
@@ -2877,6 +3155,15 @@ func (UnimplementedHandler) PostStockDocument(ctx context.Context, req *StockDoc
 	return r, ht.ErrNotImplemented
 }
 
+// PreviewAffiliateCommissionRule implements previewAffiliateCommissionRule operation.
+//
+// Quy tắc sẽ áp cho CTV mua biến thể lúc at.
+//
+// GET /api/v1/affiliate-commission-rules/preview
+func (UnimplementedHandler) PreviewAffiliateCommissionRule(ctx context.Context, params PreviewAffiliateCommissionRuleParams) (r PreviewAffiliateCommissionRuleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // PreviewBanners implements previewBanners operation.
 //
 // Xem trước: danh sách gửi lên (chưa lưu) hiện hay ẩn lúc này, lý do ẩn; cùng
@@ -2927,6 +3214,16 @@ func (UnimplementedHandler) PreviewWebCampaign(ctx context.Context, req *WebCamp
 	return r, ht.ErrNotImplemented
 }
 
+// PublishAffiliateTerms implements publishAffiliateTerms operation.
+//
+// Phát hành điều khoản; bản đã phát hành không sửa được, CTV phải chấp nhận
+// bản mới.
+//
+// POST /api/v1/affiliate-terms/{id}/publish
+func (UnimplementedHandler) PublishAffiliateTerms(ctx context.Context, params PublishAffiliateTermsParams) (r PublishAffiliateTermsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // PublishProducts implements publishProducts operation.
 //
 // Gửi productIds (tối đa 500) hoặc allReady = true (mọi sản phẩm nháp đủ điều
@@ -2934,6 +3231,16 @@ func (UnimplementedHandler) PreviewWebCampaign(ctx context.Context, req *WebCamp
 //
 // POST /api/v1/catalog/launch/publish
 func (UnimplementedHandler) PublishProducts(ctx context.Context, req *PublishProductsRequest, params PublishProductsParams) (r PublishProductsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PutAffiliatePayoutProfile implements putAffiliatePayoutProfile operation.
+//
+// Nhân viên nhập hộ hồ sơ nhận tiền (mã hóa; phải duyệt lại sau mỗi lần
+// sửa).
+//
+// PUT /api/v1/affiliates/{id}/payout-profile
+func (UnimplementedHandler) PutAffiliatePayoutProfile(ctx context.Context, req *PayoutProfileInput, params PutAffiliatePayoutProfileParams) (r PutAffiliatePayoutProfileRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2963,6 +3270,15 @@ func (UnimplementedHandler) PutCustomerTagRule(ctx context.Context, req *PutCust
 //
 // POST /api/v1/returns/{returnId}/receive
 func (UnimplementedHandler) ReceiveReturn(ctx context.Context, req *ReceiveReturnRequest, params ReceiveReturnParams) (r ReceiveReturnRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RecordAffiliatePayoutPaid implements recordAffiliatePayoutPaid operation.
+//
+// Ghi khoản đã chuyển khoản tay (mã giao dịch, ngày).
+//
+// POST /api/v1/affiliate-payouts/{id}/paid
+func (UnimplementedHandler) RecordAffiliatePayoutPaid(ctx context.Context, req *RecordPaidRequest, params RecordAffiliatePayoutPaidParams) (r RecordAffiliatePayoutPaidRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3001,6 +3317,15 @@ func (UnimplementedHandler) RecordPayment(ctx context.Context, req *RecordPaymen
 //
 // PUT /api/v1/inventory/stocktakes/{id}/lines/{variantId}
 func (UnimplementedHandler) RecordStocktakeCount(ctx context.Context, req *RecordStocktakeCountRequest, params RecordStocktakeCountParams) (r RecordStocktakeCountRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RefreshAffiliatePayoutRun implements refreshAffiliatePayoutRun operation.
+//
+// Dựng lại khoản của kỳ nháp theo sổ hiện tại.
+//
+// POST /api/v1/affiliate-payout-runs/{id}/refresh
+func (UnimplementedHandler) RefreshAffiliatePayoutRun(ctx context.Context, req *AffiliateVersionRequest, params RefreshAffiliatePayoutRunParams) (r RefreshAffiliatePayoutRunRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3301,6 +3626,15 @@ func (UnimplementedHandler) RestoreSupplier(ctx context.Context, req *SoftDelete
 	return r, ht.ErrNotImplemented
 }
 
+// RetireAffiliateCommissionRule implements retireAffiliateCommissionRule operation.
+//
+// Ngừng quy tắc từ bây giờ (đơn cũ giữ tỷ lệ cũ).
+//
+// POST /api/v1/affiliate-commission-rules/{id}/retire
+func (UnimplementedHandler) RetireAffiliateCommissionRule(ctx context.Context, params RetireAffiliateCommissionRuleParams) (r RetireAffiliateCommissionRuleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RetryJob implements retryJob operation.
 //
 // Đưa việc dead, in_doubt hoặc expired về pending.
@@ -3310,12 +3644,39 @@ func (UnimplementedHandler) RetryJob(ctx context.Context, params RetryJobParams)
 	return r, ht.ErrNotImplemented
 }
 
+// RevealAffiliatePayoutProfile implements revealAffiliatePayoutProfile operation.
+//
+// Xem số định danh, mã số thuế, số tài khoản đầy đủ một lần (ghi nhật ký).
+//
+// POST /api/v1/affiliates/{id}/payout-profile/reveal
+func (UnimplementedHandler) RevealAffiliatePayoutProfile(ctx context.Context, params RevealAffiliatePayoutProfileParams) (r RevealAffiliatePayoutProfileRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ReviewAffiliateAttribution implements reviewAffiliateAttribution operation.
+//
+// Xử lý ghi nhận tạm giữ: cho tính hay không tính (kèm lý do).
+//
+// POST /api/v1/affiliate-attributions/{id}/review
+func (UnimplementedHandler) ReviewAffiliateAttribution(ctx context.Context, req *ReviewAttributionRequest, params ReviewAffiliateAttributionParams) (r ReviewAffiliateAttributionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RevokeServiceKey implements revokeServiceKey operation.
 //
 // Thu hồi khóa dịch vụ (yêu cầu kế tiếp dùng khóa nhận 401 trong vài giây).
 //
 // POST /api/v1/identity/service-keys/{id}/revoke
 func (UnimplementedHandler) RevokeServiceKey(ctx context.Context, req *RevokeServiceKeyRequest, params RevokeServiceKeyParams) (r RevokeServiceKeyRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RunAffiliateReconcile implements runAffiliateReconcile operation.
+//
+// Đối soát ngay.
+//
+// POST /api/v1/affiliate-reconcile-runs
+func (UnimplementedHandler) RunAffiliateReconcile(ctx context.Context, params RunAffiliateReconcileParams) (r RunAffiliateReconcileRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3442,6 +3803,25 @@ func (UnimplementedHandler) SendMessage(ctx context.Context, req *SendMessageReq
 //
 // POST /api/v1/conversations/{id}/private-replies
 func (UnimplementedHandler) SendPrivateReply(ctx context.Context, req *SendPrivateReplyRequest, params SendPrivateReplyParams) (r SendPrivateReplyRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetAffiliateOrderAttribution implements setAffiliateOrderAttribution operation.
+//
+// Gắn, đổi hay bỏ CTV của đơn web; đơn đã giao, hủy, hoàn cần thêm
+// affiliate.attribution.override.
+//
+// PUT /api/v1/affiliate-attributions/by-order/{orderId}
+func (UnimplementedHandler) SetAffiliateOrderAttribution(ctx context.Context, req *SetAttributionRequest, params SetAffiliateOrderAttributionParams) (r SetAffiliateOrderAttributionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetAffiliateStatus implements setAffiliateStatus operation.
+//
+// Từ chối, tạm dừng, kích hoạt lại hay đóng CTV (kèm lý do).
+//
+// POST /api/v1/affiliates/{id}/status
+func (UnimplementedHandler) SetAffiliateStatus(ctx context.Context, req *AffiliateStatusRequest, params SetAffiliateStatusParams) (r SetAffiliateStatusRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3705,6 +4085,15 @@ func (UnimplementedHandler) UnhideComment(ctx context.Context, params UnhideComm
 	return r, ht.ErrNotImplemented
 }
 
+// UnlockAffiliatePayouts implements unlockAffiliatePayouts operation.
+//
+// Mở khóa kỳ chi sau khi đối soát đã khớp lại.
+//
+// POST /api/v1/affiliate-settings/unlock-payouts
+func (UnimplementedHandler) UnlockAffiliatePayouts(ctx context.Context, req *AffiliateVersionRequest, params UnlockAffiliatePayoutsParams) (r UnlockAffiliatePayoutsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // UnlockStaff implements unlockStaff operation.
 //
 // Mở khóa nhân viên.
@@ -3720,6 +4109,25 @@ func (UnimplementedHandler) UnlockStaff(ctx context.Context, params UnlockStaffP
 //
 // POST /api/v1/catalog/launch/unpublish
 func (UnimplementedHandler) UnpublishProducts(ctx context.Context, req *UnpublishProductsRequest, params UnpublishProductsParams) (r UnpublishProductsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateAffiliate implements updateAffiliate operation.
+//
+// Sửa thông tin CTV (đổi tên hay SĐT thì phải xác thực lại).
+//
+// PATCH /api/v1/affiliates/{id}
+func (UnimplementedHandler) UpdateAffiliate(ctx context.Context, req *UpdateAffiliateRequest, params UpdateAffiliateParams) (r UpdateAffiliateRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateAffiliateSettings implements updateAffiliateSettings operation.
+//
+// Lưu cài đặt; mở chương trình cần quy tắc mặc định đã duyệt, điều khoản
+// đã phát hành (mở hẳn thêm kỳ thử xong, thuế xác nhận).
+//
+// PUT /api/v1/affiliate-settings
+func (UnimplementedHandler) UpdateAffiliateSettings(ctx context.Context, req *AffiliateSettings, params UpdateAffiliateSettingsParams) (r UpdateAffiliateSettingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3948,6 +4356,24 @@ func (UnimplementedHandler) UpdateVariant(ctx context.Context, req *UpdateVarian
 	return r, ht.ErrNotImplemented
 }
 
+// VerifyAffiliateIdentity implements verifyAffiliateIdentity operation.
+//
+// Ghi đã xác thực danh tính CTV (cách, ghi chú không chứa số giấy tờ).
+//
+// POST /api/v1/affiliates/{id}/verify-identity
+func (UnimplementedHandler) VerifyAffiliateIdentity(ctx context.Context, req *VerifyIdentityRequest, params VerifyAffiliateIdentityParams) (r VerifyAffiliateIdentityRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// VerifyAffiliatePayoutProfile implements verifyAffiliatePayoutProfile operation.
+//
+// Duyệt hồ sơ nhận tiền (tên chủ tài khoản khác tên CTV cần lý do).
+//
+// POST /api/v1/affiliates/{id}/payout-profile/verify
+func (UnimplementedHandler) VerifyAffiliatePayoutProfile(ctx context.Context, req *VerifyProfileRequest, params VerifyAffiliatePayoutProfileParams) (r VerifyAffiliatePayoutProfileRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // VerifyFiles implements verifyFiles operation.
 //
 // Kiểm lại mọi tệp ready trên kho tệp (lệnh file.verify nền, một lệnh mỗi
@@ -3964,6 +4390,134 @@ func (UnimplementedHandler) VerifyFiles(ctx context.Context, params VerifyFilesP
 //
 // POST /api/v1/refund-obligations/{id}/waive
 func (UnimplementedHandler) WaiveRefundObligation(ctx context.Context, req *WaiveRefundObligationRequest, params WaiveRefundObligationParams) (r WaiveRefundObligationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebAffiliateAcceptTerms implements webAffiliateAcceptTerms operation.
+//
+// CTV chấp nhận bản điều khoản hiện hành.
+//
+// POST /api/v1/web/affiliate/me/terms-acceptances
+func (UnimplementedHandler) WebAffiliateAcceptTerms(ctx context.Context, req *WebAcceptTermsRequest, params WebAffiliateAcceptTermsParams) (r WebAffiliateAcceptTermsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebAffiliateApply implements webAffiliateApply operation.
+//
+// Tài khoản người mua đăng ký CTV (chấp nhận điều khoản hiện hành).
+//
+// POST /api/v1/web/affiliate/applications
+func (UnimplementedHandler) WebAffiliateApply(ctx context.Context, req *WebAffiliateApplyRequest, params WebAffiliateApplyParams) (r WebAffiliateApplyRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebAffiliateArchiveLink implements webAffiliateArchiveLink operation.
+//
+// Cất link.
+//
+// POST /api/v1/web/affiliate/me/links/{id}/archive
+func (UnimplementedHandler) WebAffiliateArchiveLink(ctx context.Context, params WebAffiliateArchiveLinkParams) (r WebAffiliateArchiveLinkRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebAffiliateConfig implements webAffiliateConfig operation.
+//
+// Website đọc cấu hình chương trình CTV (bật chưa, số ngày nhớ link, tên cookie).
+//
+// GET /api/v1/web/affiliate/config
+func (UnimplementedHandler) WebAffiliateConfig(ctx context.Context) (r WebAffiliateConfigRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebAffiliateCreateLink implements webAffiliateCreateLink operation.
+//
+// Tạo link cho một trang của website.
+//
+// POST /api/v1/web/affiliate/me/links
+func (UnimplementedHandler) WebAffiliateCreateLink(ctx context.Context, req *WebCreateLinkRequest, params WebAffiliateCreateLinkParams) (r WebAffiliateCreateLinkRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebAffiliateCurrentTerms implements webAffiliateCurrentTerms operation.
+//
+// Điều khoản CTV hiện hành (404 khi chưa phát hành).
+//
+// GET /api/v1/web/affiliate/terms/current
+func (UnimplementedHandler) WebAffiliateCurrentTerms(ctx context.Context) (r WebAffiliateCurrentTermsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebAffiliateListLinks implements webAffiliateListLinks operation.
+//
+// Link đã lưu của CTV kèm lượt bấm 30 ngày.
+//
+// GET /api/v1/web/affiliate/me/links
+func (UnimplementedHandler) WebAffiliateListLinks(ctx context.Context, params WebAffiliateListLinksParams) (r WebAffiliateListLinksRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebAffiliateMe implements webAffiliateMe operation.
+//
+// Trang CTV của tài khoản người mua: trạng thái, mã, số dư, điều khoản cần
+// chấp nhận, hồ sơ che.
+//
+// GET /api/v1/web/affiliate/me
+func (UnimplementedHandler) WebAffiliateMe(ctx context.Context, params WebAffiliateMeParams) (r WebAffiliateMeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebAffiliateOrders implements webAffiliateOrders operation.
+//
+// Đơn đã ghi nhận cho CTV (mã đơn che, không dữ liệu khách).
+//
+// GET /api/v1/web/affiliate/me/orders
+func (UnimplementedHandler) WebAffiliateOrders(ctx context.Context, params WebAffiliateOrdersParams) (r WebAffiliateOrdersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebAffiliatePayouts implements webAffiliatePayouts operation.
+//
+// Các khoản chi của CTV (kỳ thật).
+//
+// GET /api/v1/web/affiliate/me/payouts
+func (UnimplementedHandler) WebAffiliatePayouts(ctx context.Context, params WebAffiliatePayoutsParams) (r WebAffiliatePayoutsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebAffiliatePutPayoutProfile implements webAffiliatePutPayoutProfile operation.
+//
+// CTV nhập hồ sơ nhận tiền; trả về dạng che.
+//
+// PUT /api/v1/web/affiliate/me/payout-profile
+func (UnimplementedHandler) WebAffiliatePutPayoutProfile(ctx context.Context, req *PayoutProfileInput, params WebAffiliatePutPayoutProfileParams) (r WebAffiliatePutPayoutProfileRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebAffiliateRecordClick implements webAffiliateRecordClick operation.
+//
+// Website ghi lượt bấm link CTV (clickId do website sinh, gửi lại không thành lượt thứ
+// hai).
+//
+// POST /api/v1/web/affiliate/clicks
+func (UnimplementedHandler) WebAffiliateRecordClick(ctx context.Context, req *WebAffiliateClickRequest, params WebAffiliateRecordClickParams) (r WebAffiliateRecordClickRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebAffiliateResolveCode implements webAffiliateResolveCode operation.
+//
+// Mã giới thiệu có hiệu lực không (chỉ trả mã, không tên).
+//
+// GET /api/v1/web/affiliate/codes/{code}
+func (UnimplementedHandler) WebAffiliateResolveCode(ctx context.Context, params WebAffiliateResolveCodeParams) (r WebAffiliateResolveCodeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebAffiliateStats implements webAffiliateStats operation.
+//
+// Lượt bấm, đơn theo ngày của CTV (tối đa 92 ngày).
+//
+// GET /api/v1/web/affiliate/me/stats
+func (UnimplementedHandler) WebAffiliateStats(ctx context.Context, params WebAffiliateStatsParams) (r WebAffiliateStatsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

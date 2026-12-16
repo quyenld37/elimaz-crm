@@ -44,7 +44,8 @@ trị nhân viên, vai trò, nền tảng là loại `toàn shop`.
   `order.return`. Màn Đơn khóa lựa chọn "Đổi hàng" khi nhân viên không có `order.create` ở gán nào. Mã:
   `exchangeWarehouseAllowed` (`internal/httpapi/handlers_order_returns.go`).
 - `GET /api/v1/me` không cần quyền nào: chỉ cần đăng nhập và tài khoản không bị khóa (`x-authenticated`, Task 315).
-- **Vai trò mẫu**: `owner` Chủ, `manager` Quản lý, `sale` Bán hàng, `warehouse` Kho, `accountant` Kế toán. Vai trò
+- **Vai trò mẫu**: `owner` Chủ, `manager` Quản lý, `sale` Bán hàng, `warehouse` Kho, `accountant` Kế toán,
+  `affiliate_manager` Quản lý CTV. Vai trò
   chủ shop đã sửa (`customized`) không được thêm quyền tự động, trừ `owner` luôn đủ mọi quyền. Mỗi lần `migrate` xong,
   CRM đồng bộ vai trò mẫu cho mọi shop (`identity.SyncDefaultRoles`): shop chưa có vai trò mẫu nhận đủ; quyền mới thêm
   vào bảng này vào các vai trò mẫu chưa sửa; vai trò đã sửa và vai trò tự định nghĩa không đổi.
@@ -72,17 +73,17 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 
 | Khóa | Loại phạm vi | Mốc đặt ra | Vai trò mẫu nhận | Việc |
 |---|---|---|---|---|
-| `realtime.subscribe` | none | M0 | owner, manager, sale, warehouse, accountant | Mở luồng tin báo thời gian thực |
+| `realtime.subscribe` | none | M0 | owner, manager, sale, warehouse, accountant, affiliate_manager | Mở luồng tin báo thời gian thực |
 | `audit.read` | toàn shop | M0 | owner, manager | Xem nhật ký thao tác |
 | `platform.jobs.manage` | toàn shop | M0 | owner | Xem, chạy lại, bỏ việc nền lỗi |
 | `platform.health.read` | toàn shop | M0 | owner | Xem tình trạng hệ thống |
 | `identity.users.manage` | toàn shop | M0 | owner | Quản lý nhân viên: tạo, gán vai trò, khóa, mở |
 | `conversation.read` | theo đích: page | M0 | owner, manager, sale | Đọc hội thoại của Page được giao (Bán hàng nhận từ M4) |
-| `catalog.read` | none | M1 | owner, manager, sale, warehouse, accountant | Xem sản phẩm, biến thể, giá |
+| `catalog.read` | none | M1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem sản phẩm, biến thể, giá |
 | `catalog.manage` | none | M1 | owner, manager | Tạo, sửa, ngừng bán sản phẩm; danh mục, thuộc tính, nhãn |
 | `catalog.import` | none | M1 | owner, manager | Nhập sản phẩm bằng tệp Excel |
 | `order.create` | none | M1 | owner, manager, sale | Tạo đơn |
-| `order.read` | none | M1 | owner, manager, sale, warehouse, accountant | Xem đơn (Kho nhận từ M2) |
+| `order.read` | none | M1 | owner, manager, sale, warehouse, accountant, affiliate_manager | Xem đơn (Kho nhận từ M2) |
 | `files.upload` | none | M1 | owner, manager, sale, accountant | Tải ảnh, tệp lên kho tệp (Kế toán nhận từ M3: tải bảng kê COD; Bán hàng nhận từ M4: gửi ảnh cho khách) |
 | `platform.files.manage` | toàn shop | M1 | owner | Quản trị kho tệp (khôi phục, tình trạng bản sao) |
 | `inventory.suppliers.manage` | none | M1 | owner, manager, warehouse | Quản lý danh bạ nhà cung cấp |
@@ -160,6 +161,17 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `reporting.launch.read` | none | M7 | owner, manager, accountant | Xem báo cáo sẵn sàng dữ liệu, lượt chạy đêm mở, theo dõi 14 ngày sau mở bán (Task 260, 269–271) |
 | `reporting.launch.run` | toàn shop | M7 | owner, manager | Bắt đầu, kết thúc các bước của đêm mở, đánh giá mốc đi/dừng (Task 260, 270) |
 | `reporting.launch.decide` | toàn shop | M7 | owner | Tạo lượt chạy đêm mở, quyết đi/dừng, mở bán, đóng theo dõi; chỉ người quyết của lượt chạy (Q25; Task 260, 270, 271) |
+| `affiliate.read` | none | CTV | owner, manager, accountant, affiliate_manager | Xem CTV, hoa hồng, kỳ chi, báo cáo CTV (không thấy SĐT, số tài khoản) |
+| `affiliate.manage` | none | CTV | owner, manager, affiliate_manager | Tạo, sửa, xác thực, duyệt, tạm dừng, đóng CTV; đổi mã; nhập hồ sơ nhận tiền |
+| `affiliate.attribution.manage` | none | CTV | owner, manager, affiliate_manager | Xử lý đơn tạm giữ; gắn, đổi CTV của đơn chưa giao |
+| `affiliate.attribution.override` | toàn shop | CTV | owner | Đổi CTV của đơn đã giao, hủy hay hoàn |
+| `affiliate.rules.manage` | toàn shop | CTV | owner, manager, affiliate_manager | Soạn quy tắc hoa hồng (nháp) |
+| `affiliate.rules.approve` | toàn shop | CTV | owner | Duyệt, ngừng quy tắc hoa hồng |
+| `affiliate.adjust` | toàn shop | CTV | owner | Ghi bút toán điều chỉnh hoa hồng có lý do |
+| `affiliate.payout.prepare` | toàn shop | CTV | owner, manager, affiliate_manager | Lập, làm mới, hủy kỳ chi |
+| `affiliate.payout.approve` | toàn shop | CTV | owner, accountant | Duyệt kỳ chi, xuất bảng chuyển khoản, ghi đã trả hay lỗi, duyệt hồ sơ nhận tiền |
+| `affiliate.payout_profile.read` | toàn shop | CTV | owner, accountant | Xem số định danh, số tài khoản đầy đủ (mỗi lần ghi nhật ký) |
+| `affiliate.settings.manage` | toàn shop | CTV | owner | Cài đặt chương trình, điều khoản, xác nhận thuế, mở khóa kỳ chi, xóa dữ liệu cá nhân |
 | `web.catalog.read` | none | M5 | | Khóa dịch vụ: đọc sản phẩm, giá, tồn cho website |
 | `web.orders.create` | none | M5 | | Khóa dịch vụ: tạo đơn web |
 | `web.orders.read` | none | M5 | | Khóa dịch vụ: tra đơn kênh web theo mã đơn web |
@@ -171,3 +183,5 @@ Task M1-56 (Q35), quyền `identity.roles.manage`; màn "Vai trò" của bàn đ
 | `web.shipping.quote` | none | M5 | | Khóa dịch vụ: báo phí ship cho giỏ hàng |
 | `web.flash.buy` | none | M5 | | Khóa dịch vụ: bấm mua flash sale |
 | `web.catalog.preview` | none | M7 | | Khóa dịch vụ của website thử: đọc thêm sản phẩm nháp kèm `preview: true` (xem trước trước đêm mở; Task 260, 261) |
+| `web.affiliate.track` | none | CTV | | Khóa dịch vụ: đọc cấu hình chương trình CTV, tra mã giới thiệu, ghi lượt bấm link |
+| `web.affiliate.portal` | none | CTV | | Khóa dịch vụ: đăng ký CTV và trang CTV của tài khoản người mua (`X-Web-Account-Id`) |

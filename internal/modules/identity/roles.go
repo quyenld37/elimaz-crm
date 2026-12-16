@@ -44,6 +44,10 @@ func defaultRoles() []RoleDef {
 		"reporting.launch.decide",
 		// Tự gửi hãng (Task 580): bật gửi thật (hết chạy bóng) chỉ Chủ.
 		"fulfillment.auto_dispatch.go_live",
+		// CTV (Task 282): duyệt tiền, duyệt tỷ lệ, sửa sổ, đổi ghi nhận đã khóa, xem số tài khoản, cài đặt: Chủ (và Kế toán
+		// với phần chi trả).
+		"affiliate.attribution.override", "affiliate.rules.approve", "affiliate.adjust", "affiliate.payout.approve",
+		"affiliate.payout_profile.read", "affiliate.settings.manage",
 	}
 	for _, d := range Permissions {
 		all = append(all, d.Key)
@@ -95,6 +99,13 @@ func defaultRoles() []RoleDef {
 			"report.sales.read", "report.export",
 			// M7 (Task 260): sự kiện hãng của đơn ngoài hệ thống, báo cáo sẵn sàng và đêm mở (chỉ xem).
 			"fulfillment.unmatched.read", "reporting.launch.read",
+			// CTV (Task 282): duyệt kỳ chi, ghi đã trả, xem hồ sơ nhận tiền.
+			"affiliate.read", "affiliate.payout.approve", "affiliate.payout_profile.read",
+		}},
+		// CTV (Task 282; ghi chú A9 của kế hoạch M1).
+		{Key: "affiliate_manager", Name: "Quản lý CTV", Permissions: []Permission{
+			"realtime.subscribe", "order.read", "catalog.read", "affiliate.read", "affiliate.manage",
+			"affiliate.attribution.manage", "affiliate.rules.manage", "affiliate.payout.prepare",
 		}},
 	}
 }
@@ -595,9 +606,27 @@ func permissionLabels() map[Permission][3]string {
 	return labels
 }
 
-// launchPermissionLabels là nhãn của quyền phần khởi động M7 (Task 260) và quyền tự gửi hãng (Task 580).
-func launchPermissionLabels() map[Permission][3]string {
+// affiliatePermissionLabels là nhãn của quyền module CTV (Task 282).
+func affiliatePermissionLabels() map[Permission][3]string {
 	return map[Permission][3]string{
+		"affiliate.read":                 {groupPromo, "Xem CTV, hoa hồng, kỳ chi, báo cáo CTV", ""},
+		"affiliate.manage":               {groupPromo, "Tạo, xác thực, duyệt, tạm dừng CTV; nhập hồ sơ nhận tiền", ""},
+		"affiliate.attribution.manage":   {groupPromo, "Xử lý đơn tạm giữ, gắn CTV cho đơn chưa giao", ""},
+		"affiliate.attribution.override": {groupPromo, "Đổi CTV của đơn đã giao, hủy, hoàn", ""},
+		"affiliate.rules.manage":         {groupPromo, "Soạn quy tắc hoa hồng", ""},
+		"affiliate.rules.approve":        {groupPromo, "Duyệt, ngừng quy tắc hoa hồng", ""},
+		"affiliate.adjust":               {groupPromo, "Điều chỉnh sổ hoa hồng có lý do", ""},
+		"affiliate.payout.prepare":       {groupPromo, "Lập, làm mới, hủy kỳ chi hoa hồng", ""},
+		"affiliate.payout.approve":       {groupPromo, "Duyệt kỳ chi, ghi đã trả, duyệt hồ sơ nhận tiền", ""},
+		"affiliate.payout_profile.read":  {groupPromo, "Xem số tài khoản, giấy tờ CTV đầy đủ (có nhật ký)", ""},
+		"affiliate.settings.manage":      {groupPromo, "Cài đặt chương trình CTV, điều khoản, thuế", ""},
+	}
+}
+
+// launchPermissionLabels là nhãn của quyền phần khởi động M7 (Task 260), quyền tự gửi hãng (Task 580) và quyền CTV
+// (Task 282, affiliatePermissionLabels).
+func launchPermissionLabels() map[Permission][3]string {
+	out := map[Permission][3]string{
 		"catalog.launch.publish":         {groupCatalog, "Hiện, ẩn sản phẩm hàng loạt (mở bán)", ""},
 		"inventory.stocktake.opening":    {groupInventory, "Kiểm kho mở sổ", ScopeWarehouse},
 		"inventory.legacy_return.create": {groupInventory, "Nhập hàng hoàn của đơn cũ", ScopeWarehouse},
@@ -612,6 +641,8 @@ func launchPermissionLabels() map[Permission][3]string {
 		"fulfillment.auto_dispatch.manage":  {groupShipping, "Cài đặt tự gửi hãng, xem nhật ký đổi cài đặt", ""},
 		"fulfillment.auto_dispatch.go_live": {groupShipping, "Bật tự gửi hãng thật (hết chạy thử bóng)", ""},
 	}
+	maps.Copy(out, affiliatePermissionLabels())
+	return out
 }
 
 // PermissionCatalog trả mọi quyền của Permissions kèm nhóm, nhãn, loại phạm vi; sắp theo nhóm (thứ tự của màn) rồi theo

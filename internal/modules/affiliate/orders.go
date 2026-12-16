@@ -1,0 +1,705 @@
+package affiliate
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"elimaz.com.vn/crm/internal/modules/affiliate/internal/calc"
+	"elimaz.com.vn/crm/internal/modules/affiliate/internal/store"
+	"elimaz.com.vn/crm/internal/platform/xlsx"
+)
+
+// Ghi nhận đơn và vòng đời hoa hồng. Mọi sự kiện order.* đi qua một đường: khóa tư vấn theo đơn → đọc đơn qua view →
+// ghi nhận nếu chưa có → đưa từng dòng hoa hồng về đúng trạng thái đơn hiện tại (calc.Advance). Sự kiện tới lặp, trễ hay
+// dồn cục cho cùng kết quả.
+
+// Cách đơn được gắn CTV.
+const (
+	SourceLink       = "link"
+	SourceCode       = "code"
+	SourceProxyOrder = "proxy_order"
+	SourceExchange   = "exchange"
+	SourceStaff      = "staff"
+)
+
+// Trạng thái xét duyệt của một ghi nhận.
+const (
+	ReviewOK       = "ok"
+	ReviewHeld     = "held"
+	ReviewRejected = "rejected"
+)
+
+type (
+	// Attribution là ghi nhận đơn cho một CTV.
+	Attribution = store.AffiliateAffiliateAttribution
+	// Commission là hoa hồng của một dòng đơn.
+	Commission = store.AffiliateCommission
+	// AttributionRow là một dòng danh sách ghi nhận.
+	AttributionRow = store.ListAttributionsRow
+	// CommissionRow là một dòng danh sách hoa hồng.
+	CommissionRow = store.ListCommissionsRow
+	// PortalOrder là một đơn trên trang CTV.
+	PortalOrder = store.PortalOrdersRow
+)
+
+// referral là hợp đồng referral_ref bản 1 website gửi kèm đơn (object chuỗi → chuỗi).
+type referral struct {
+	LinkCode, ClickID, TypedCode, PlacedBy string
+}
+
+func parseReferral(raw []byte) referral {
+	var m map[string]string
+	if json.Unmarshal(raw, &m) != nil {
+		return referral{}
+	}
+	return referral{
+		LinkCode: strings.ToUpper(strings.TrimSpace(m["linkCode"])), ClickID: m["clickId"],
+		TypedCode: strings.ToUpper(strings.TrimSpace(m["typedCode"])), PlacedBy: m["placedByWebAccount"],
+	}
+}
+
+// OnOrderEvent xử lý một sự kiện của đơn orderID. Đơn không có, không ghi nhận được → không
+// làm gì. Không bao giờ chạm bảng của module khác.
+func (w Writer) OnOrderEvent(ctx context.Context, tx pgx.Tx, tenant, orderID uuid.UUID, now time.Time) error {
+	q := store.New(tx)
+	if err := q.LockOrder(ctx, orderID); err != nil {
+		return fmt.Errorf("khóa đơn: %w", err)
+	}
+	o, err := q.GetOrder(ctx, orderID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("đọc đơn: %w", err)
+	}
+	att, err := q.GetAttributionByOrder(ctx, orderID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		var ok bool
+		if att, ok, err = w.attribute(ctx, tx, o, now); err != nil || !ok {
+			return err
+		}
+	case err != nil:
+		return fmt.Errorf("đọc ghi nhận: %w", err)
+	}
+	return w.syncOrder(ctx, tx, tenant, o, att, now)
+}
+
+// attribute quyết định đơn o có gắn cho CTV nào không (QĐ4, QĐ8, QĐ23, QĐ35, QĐ36). Trả ok false khi không ghi nhận.
+func (w Writer) attribute(ctx context.Context, tx pgx.Tx, o store.GetOrderRow, now time.Time) (Attribution, bool, error) { //nolint:gocognit // một luật nghiệp vụ đọc liền từ trên xuống; tách hàm chỉ thêm tham số
+	q := store.New(tx)
+	s, _, err := LoadSettings(ctx, tx)
+	if err != nil {
+		return Attribution{}, false, err
+	}
+	// Đơn đổi hàng thừa hưởng ghi nhận của đơn gốc, bất kể kênh và chương trình.
+	if o.OrderType == "exchange" {
+		orig, err := q.OriginalOfExchange(ctx, o.ID)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && orig.AffiliateAffiliateAttribution.ReviewStatus == ReviewRejected) {
+			return Attribution{}, false, nil
+		}
+		if err != nil {
+			return Attribution{}, false, fmt.Errorf("đọc đơn gốc của đơn đổi: %w", err)
+		}
+		a := orig.AffiliateAffiliateAttribution
+		ev, _ := json.Marshal(map[string]string{"fromOrderId": a.OrderID.String()})
+		return w.insertAttribution(ctx, tx, store.InsertAttributionParams{
+			SellerID: o.SellerID, OrderID: o.ID, AffiliateID: a.AffiliateID, SourceType: SourceExchange, Evidence: ev,
+			Model: a.Model, WindowDays: a.WindowDays, ReviewStatus: ReviewOK, AttributedAt: o.CreatedAt, RuleAt: a.RuleAt, Now: now,
+		})
+	}
+	if s.Mode == ModeOff || o.Channel != "web" || len(o.ReferralRef) == 0 {
+		return Attribution{}, false, nil
+	}
+	ref := parseReferral(o.ReferralRef)
+	typed, code, err := w.candidates(ctx, q, ref, o.CreatedAt, s.WindowDays)
+	if err != nil {
+		return Attribution{}, false, err
+	}
+	f, source := code.f, SourceLink
+	if typed.ok && (s.CodeBeatsLink || !code.ok) {
+		f, source = typed.f, SourceCode
+	} else if !code.ok {
+		return Attribution{}, false, nil
+	}
+	ev := map[string]string{"linkCode": ref.LinkCode, "typedCode": ref.TypedCode, "clickId": ref.ClickID}
+	var clickID *uuid.UUID
+	if source == SourceLink {
+		clickID = &code.click
+	}
+	review, reason := ReviewOK, ""
+	kind, err := q.SellerKind(ctx, o.SellerID)
+	if err != nil {
+		return Attribution{}, false, fmt.Errorf("đọc người bán: %w", err)
+	}
+	if kind != "own" {
+		review, reason = ReviewRejected, "seller_not_enrolled"
+	}
+	if ref.PlacedBy != "" && f.WebAccountID.Valid && ref.PlacedBy == f.WebAccountID.String {
+		source, ev["proxy"] = SourceProxyOrder, "true"
+		if !s.ProxyOrders {
+			review, reason = ReviewRejected, "self_purchase"
+		}
+	}
+	if review == ReviewOK {
+		if review, reason, err = fraudCheck(ctx, q, o, f, s); err != nil {
+			return Attribution{}, false, err
+		}
+	}
+	evb, _ := json.Marshal(ev)
+	return w.insertAttribution(ctx, tx, store.InsertAttributionParams{
+		SellerID: o.SellerID, OrderID: o.ID, AffiliateID: f.ID, SourceType: source, ClickID: clickID, Evidence: evb,
+		Model: s.Model, WindowDays: int32(s.WindowDays), ReviewStatus: review, ReviewReason: reason, //nolint:gosec // G115: ≤ 30
+		AttributedAt: o.CreatedAt, RuleAt: o.CreatedAt, Now: now,
+	})
+}
+
+type candidate struct {
+	f     Affiliate
+	click uuid.UUID
+	ok    bool
+}
+
+// candidates: mã khách tự nhập (CTV đang hoạt động giữ mã) và link (lượt bấm có thật trong CRM, không phải bot, đúng mã,
+// mã còn hiệu lực lúc bấm, trong cửa sổ, CTV còn hoạt động).
+func (Writer) candidates(ctx context.Context, q *store.Queries, ref referral, at time.Time, window int) (typed, link candidate, err error) {
+	if ref.TypedCode != "" {
+		f, err := q.ActiveByCode(ctx, ref.TypedCode)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return typed, link, fmt.Errorf("tra mã nhập: %w", err)
+		}
+		typed = candidate{f: f, ok: err == nil}
+	}
+	id, perr := uuid.Parse(ref.ClickID)
+	if perr != nil || ref.LinkCode == "" {
+		return typed, link, nil
+	}
+	c, err := q.GetClick(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return typed, link, nil
+	}
+	if err != nil {
+		return typed, link, fmt.Errorf("đọc lượt bấm: %w", err)
+	}
+	if c.UaClass == UABot || c.CodeUsed != ref.LinkCode || c.ClickedAt.After(at) || c.ClickedAt.Before(at.AddDate(0, 0, -window)) {
+		return typed, link, nil
+	}
+	ok, err := q.CodeActiveAt(ctx, store.CodeActiveAtParams{Code: c.CodeUsed, AffiliateID: c.AffiliateID, At: c.ClickedAt})
+	if err != nil {
+		return typed, link, fmt.Errorf("kiểm mã lúc bấm: %w", err)
+	}
+	if !ok {
+		return typed, link, nil
+	}
+	f, err := q.GetAffiliate(ctx, c.AffiliateID)
+	if err != nil {
+		return typed, link, fmt.Errorf("đọc CTV của lượt bấm: %w", err)
+	}
+	if f.Status != StatusActive {
+		return typed, link, nil
+	}
+	return typed, candidate{f: f, click: c.ID, ok: true}, nil
+}
+
+// fraudCheck (QĐ35): tự mua → rejected; cùng địa chỉ hay nhiều đơn cùng SĐT nhận → held.
+func fraudCheck(ctx context.Context, q *store.Queries, o store.GetOrderRow, f Affiliate, s Settings) (string, string, error) {
+	if o.ShipPhone == f.Phone {
+		return ReviewRejected, "self_purchase", nil
+	}
+	m, err := q.CustomerMatch(ctx, store.CustomerMatchParams{Phone: f.Phone, OrderCustomerID: o.CustomerID, AffiliateCustomerID: f.CustomerID})
+	if err != nil {
+		return "", "", fmt.Errorf("so khách với CTV: %w", err)
+	}
+	if m.SamePhone || m.SameCustomer {
+		return ReviewRejected, "self_purchase", nil
+	}
+	if m.SameAddress {
+		return ReviewHeld, "same_address", nil
+	}
+	if o.ShipPhone != "" {
+		n, err := q.RecentSamePhone(ctx, store.RecentSamePhoneParams{
+			AffiliateID: f.ID, Since: o.CreatedAt.Add(-24 * time.Hour), ShipPhone: o.ShipPhone, OrderID: o.ID,
+		})
+		if err != nil {
+			return "", "", fmt.Errorf("đếm đơn cùng SĐT nhận: %w", err)
+		}
+		if int(n) >= s.BurstThreshold-1 {
+			return ReviewHeld, "burst", nil
+		}
+	}
+	return ReviewOK, "", nil
+}
+
+func (Writer) insertAttribution(ctx context.Context, tx pgx.Tx, p store.InsertAttributionParams) (Attribution, bool, error) {
+	a, err := store.New(tx).InsertAttribution(ctx, p)
+	if err != nil {
+		return Attribution{}, false, fmt.Errorf("ghi nhận đơn: %w", err)
+	}
+	return a, true, nil
+}
+
+// orderWant đọc từ đơn: giao chưa, bao giờ, số chiếc đã trả theo dòng.
+type orderWant struct {
+	deliveredAt *time.Time
+	closeAll    string
+	items       map[uuid.UUID]store.OrderItemsRow
+	returned    map[uuid.UUID]int
+}
+
+func readOrder(ctx context.Context, q *store.Queries, o store.GetOrderRow) (orderWant, error) {
+	w := orderWant{items: map[uuid.UUID]store.OrderItemsRow{}, returned: map[uuid.UUID]int{}}
+	items, err := q.OrderItems(ctx, o.ID)
+	if err != nil {
+		return w, fmt.Errorf("đọc dòng đơn: %w", err)
+	}
+	for _, it := range items {
+		w.items[it.ID] = it
+	}
+	at, err := q.OrderDeliveredAt(ctx, o.ID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+	case err != nil:
+		return w, fmt.Errorf("đọc lúc giao: %w", err)
+	}
+	delivered := err == nil
+	switch o.Status {
+	case "cancelled":
+		w.closeAll = calc.CancelOrder
+	case "returned":
+		if !delivered {
+			w.closeAll = calc.CancelReturned // hãng hoàn trước khi giao
+		}
+	case "delivered":
+	default:
+		delivered = false // confirmed sau khi hãng đảo "đã giao"
+	}
+	if delivered && w.closeAll == "" {
+		w.deliveredAt = &at
+		rows, err := q.ReturnedQuantities(ctx, o.ID)
+		if err != nil {
+			return w, fmt.Errorf("đọc số đã trả: %w", err)
+		}
+		for _, r := range rows {
+			w.returned[r.OrderItemID] = int(r.Qty)
+		}
+	}
+	return w, nil
+}
+
+// syncOrder đưa mọi hoa hồng của đơn về đúng trạng thái đơn và ghi nhận hiện tại; thêm hoa hồng cho dòng mới.
+func (w Writer) syncOrder(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, o store.GetOrderRow, att Attribution, now time.Time) error { //nolint:gocognit,funlen // một luật nghiệp vụ đọc liền từ trên xuống; tách hàm chỉ thêm tham số
+	q := store.New(tx)
+	ids, err := q.OrderAffiliateIDs(ctx, o.ID)
+	if err != nil {
+		return fmt.Errorf("đọc CTV của đơn: %w", err)
+	}
+	if !slices.Contains(ids, att.AffiliateID) {
+		ids = append(ids, att.AffiliateID)
+	}
+	if _, err := q.LockAffiliates(ctx, ids); err != nil {
+		return fmt.Errorf("khóa CTV: %w", err)
+	}
+	s, _, err := LoadSettings(ctx, tx)
+	if err != nil {
+		return err
+	}
+	want, err := readOrder(ctx, q, o)
+	if err != nil {
+		return err
+	}
+	cs, err := q.LockOrderCommissions(ctx, o.ID)
+	if err != nil {
+		return fmt.Errorf("khóa hoa hồng của đơn: %w", err)
+	}
+	sys := Actor{TenantID: tenant}
+	covered := map[uuid.UUID]bool{}
+	for _, c := range cs {
+		it, has := want.items[c.OrderItemID]
+		wt := calc.Want{WaitDays: s.ApproveWaitDays}
+		switch {
+		case want.closeAll != "":
+			wt.Close = want.closeAll
+		case att.ReviewStatus == ReviewRejected:
+			wt.Close = calc.CancelRejected
+		case c.AffiliateID != att.AffiliateID:
+			wt.Close = calc.CancelChanged
+		case !has:
+			wt.Close = calc.CancelLineRemoved
+		default:
+			covered[c.OrderItemID] = true
+			wt.Quantity, wt.Net, wt.DeliveredAt, wt.Returned = int(it.Quantity), it.NetAmount, want.deliveredAt, want.returned[c.OrderItemID]
+		}
+		if err := applyCommission(ctx, tx, c, wt, sys, now); err != nil {
+			return err
+		}
+	}
+	if want.closeAll != "" || att.ReviewStatus == ReviewRejected {
+		return w.signal(ctx, tx, tenant)
+	}
+	// Dòng chưa có hoa hồng của CTV hiện tại (đơn mới, dòng thêm khi sửa, CTV vừa đổi).
+	var rules []calc.Rule
+	f, err := q.GetAffiliate(ctx, att.AffiliateID)
+	if err != nil {
+		return fmt.Errorf("đọc CTV: %w", err)
+	}
+	for _, it := range want.items {
+		if covered[it.ID] {
+			continue
+		}
+		if rules == nil {
+			if rules, err = rulesAt(ctx, q, att.RuleAt); err != nil {
+				return err
+			}
+		}
+		vp, err := q.VariantProducts(ctx, []uuid.UUID{it.VariantID})
+		if err != nil {
+			return fmt.Errorf("đọc sản phẩm của biến thể: %w", err)
+		}
+		p := store.InsertCommissionParams{
+			SellerID: o.SellerID, OrderID: o.ID, OrderItemID: it.ID, AffiliateID: f.ID, AttributionID: att.ID,
+			Quantity: it.Quantity, EligibleAmount: it.NetAmount, Now: now,
+		}
+		if len(vp) == 1 {
+			if r, ok := calc.PickRule(rules, calc.Target{AffiliateID: f.ID, ProductID: vp[0].ProductID, CategoryID: vp[0].CategoryID, Tier: f.Tier, At: att.RuleAt}); ok {
+				amount, err := calc.Commission(it.NetAmount, r.RateBP)
+				if err != nil {
+					return fmt.Errorf("tính hoa hồng: %w", err)
+				}
+				p.RuleID, p.RateBp.Int32, p.RateBp.Valid, p.Amount.Int64, p.Amount.Valid = &r.ID, int32(r.RateBP), true, amount, true //nolint:gosec // G115: ≤ 3000
+			}
+		}
+		c, err := q.InsertCommission(ctx, p)
+		if violates(err, "commissions_item_key") {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("ghi hoa hồng: %w", err)
+		}
+		wt := calc.Want{Quantity: int(it.Quantity), Net: it.NetAmount, DeliveredAt: want.deliveredAt, Returned: want.returned[it.ID], WaitDays: s.ApproveWaitDays}
+		if err := applyCommission(ctx, tx, c, wt, sys, now); err != nil {
+			return err
+		}
+	}
+	return w.signal(ctx, tx, tenant)
+}
+
+func stateOf(c Commission) calc.State {
+	s := calc.State{
+		Quantity: int(c.Quantity), Returned: int(c.ReturnedQty), Seq: int(c.AccrualSeq), Eligible: c.EligibleAmount,
+		Reversed: c.ReversedAmount, Status: c.Status, CancelReason: c.CancelReason, DeliveredAt: c.DeliveredAt,
+		ApproveAfter: c.ApproveAfter, ApprovedAt: c.ApprovedAt, PaidAt: c.PaidAt,
+	}
+	if c.RateBp.Valid {
+		r := int(c.RateBp.Int32)
+		s.RateBP = &r
+	}
+	if c.Amount.Valid {
+		a := c.Amount.Int64
+		s.Amount = &a
+	}
+	return s
+}
+
+// applyCommission đưa c tới điều wt nói, ghi bút toán và lưu trạng thái mới (có điều kiện trên trạng thái cũ).
+func applyCommission(ctx context.Context, tx pgx.Tx, c Commission, wt calc.Want, a Actor, now time.Time) error {
+	before := stateOf(c)
+	after, ps, err := calc.Advance(before, wt)
+	if err != nil {
+		return fmt.Errorf("tính lại hoa hồng %s: %w", c.ID, err)
+	}
+	return saveState(ctx, tx, c, before, after, ps, a, now)
+}
+
+func saveState(ctx context.Context, tx pgx.Tx, c Commission, before, after calc.State, ps []calc.Posting, a Actor, now time.Time) error {
+	if err := postCommission(ctx, tx, c, ps, a, now); err != nil {
+		return err
+	}
+	if before == after {
+		return nil
+	}
+	p := store.SaveCommissionParams{
+		Quantity: int32(after.Quantity), EligibleAmount: after.Eligible, ReversedAmount: after.Reversed, //nolint:gosec // G115: ≤ 10000
+		ReturnedQty: int32(after.Returned), AccrualSeq: int32(after.Seq), Status: after.Status, //nolint:gosec // G115: nhỏ
+		CancelReason: after.CancelReason, DeliveredAt: after.DeliveredAt, ApproveAfter: after.ApproveAfter,
+		ApprovedAt: after.ApprovedAt, PaidAt: after.PaidAt, Now: now, ID: c.ID, OldStatus: before.Status, OldReversed: before.Reversed,
+	}
+	if after.Amount != nil {
+		p.Amount.Int64, p.Amount.Valid = *after.Amount, true
+	}
+	n, err := store.New(tx).SaveCommission(ctx, p)
+	if err != nil {
+		return fmt.Errorf("lưu hoa hồng: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("hoa hồng %s đã đổi dưới tay: %w", c.ID, ErrVersionConflict)
+	}
+	return nil
+}
+
+// ApproveDue duyệt mọi hoa hồng chờ duyệt đã qua hạn của tenant lúc now: ghi nhận không bị giữ, không phiếu trả mở, tiền
+// COD đã về (nếu bật). Trả số đã duyệt và bỏ qua. Chương trình đóng vẫn duyệt (khoản đã hứa).
+func (w Writer) ApproveDue(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, now time.Time) (map[string]int, error) { //nolint:gocognit // một luật nghiệp vụ đọc liền từ trên xuống; tách hàm chỉ thêm tham số
+	q := store.New(tx)
+	s, _, err := LoadSettings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := q.DueAffiliates(ctx, now)
+	if err != nil {
+		return nil, fmt.Errorf("tìm CTV có hoa hồng đến hạn: %w", err)
+	}
+	out := map[string]int{"approved": 0, "skipped": 0}
+	for _, id := range ids {
+		if _, err := q.LockAffiliates(ctx, []uuid.UUID{id}); err != nil {
+			return nil, fmt.Errorf("khóa CTV: %w", err)
+		}
+		cs, err := q.LockDueCommissions(ctx, store.LockDueCommissionsParams{AffiliateID: id, Now: now})
+		if err != nil {
+			return nil, fmt.Errorf("khóa hoa hồng đến hạn: %w", err)
+		}
+		okByOrder := map[uuid.UUID]bool{}
+		for _, c := range cs {
+			ok, seen := okByOrder[c.OrderID]
+			if !seen {
+				r, err := q.OrderApprovable(ctx, c.OrderID)
+				if err != nil {
+					return nil, fmt.Errorf("kiểm điều kiện duyệt: %w", err)
+				}
+				ok = r.ReviewOk && !r.ReturnOpen && (!s.RequireCODSettled || r.CodSettled)
+				okByOrder[c.OrderID] = ok
+			}
+			if !ok {
+				out["skipped"]++
+				continue
+			}
+			before := stateOf(c)
+			after, ps := before.Approve(now)
+			if err := saveState(ctx, tx, c, before, after, ps, Actor{TenantID: tenant}, now); err != nil {
+				return nil, err
+			}
+			out["approved"]++
+		}
+	}
+	if out["approved"] > 0 {
+		return out, w.signal(ctx, tx, tenant)
+	}
+	return out, nil
+}
+
+// ReviewAttribution xử lý ghi nhận đang tạm giữ: release → tính; reject → không tính (hoa hồng đã vào sổ bị đảo, đã chi
+// thì thu hồi).
+func (w Writer) ReviewAttribution(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, release bool, reason string, a Actor,
+	now time.Time,
+) (Attribution, error) {
+	reason = strings.TrimSpace(reason)
+	if !release && utf8.RuneCountInString(reason) < 3 {
+		return Attribution{}, invalid("reason")
+	}
+	q := store.New(tx)
+	att, err := q.GetAttribution(ctx, id)
+	if err := found(err, ErrNotFound, "đọc ghi nhận"); err != nil {
+		return Attribution{}, err
+	}
+	if att.ReviewStatus != ReviewHeld {
+		return Attribution{}, ErrInvalidTransition
+	}
+	status, rr := ReviewOK, ""
+	if !release {
+		status, rr = ReviewRejected, "manual"
+	}
+	return w.changeAttribution(ctx, tx, att, version, att.AffiliateID, att.SourceType, status, rr, a, now)
+}
+
+// SetOrderAttribution gắn hay đổi CTV của đơn orderID (nhân viên). Đơn đã giao, hủy hay hoàn thì ghi nhận đã khóa: cần
+// override (quyền affiliate.attribution.override). affiliateID nil: bỏ ghi nhận.
+func (w Writer) SetOrderAttribution(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, affiliateID *uuid.UUID, version int64,
+	reason string, override bool, a Actor, now time.Time,
+) (Attribution, error) {
+	if utf8.RuneCountInString(strings.TrimSpace(reason)) < 10 {
+		return Attribution{}, invalid("reason")
+	}
+	q := store.New(tx)
+	if err := q.LockOrder(ctx, orderID); err != nil {
+		return Attribution{}, fmt.Errorf("khóa đơn: %w", err)
+	}
+	o, err := q.GetOrder(ctx, orderID)
+	if err := found(err, ErrNotFound, "đọc đơn"); err != nil {
+		return Attribution{}, err
+	}
+	if o.Channel != "web" && o.OrderType != "exchange" {
+		return Attribution{}, ErrInvalidTransition
+	}
+	if slices.Contains([]string{"delivered", "cancelled", "returned"}, o.Status) && !override {
+		return Attribution{}, ErrAttributionLocked
+	}
+	if affiliateID != nil {
+		f, err := q.GetAffiliate(ctx, *affiliateID)
+		if err := found(err, ErrNotFound, "đọc CTV"); err != nil {
+			return Attribution{}, err
+		}
+		if f.Status != StatusActive {
+			return Attribution{}, ErrInvalidTransition
+		}
+	}
+	att, err := q.GetAttributionByOrder(ctx, orderID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		if affiliateID == nil {
+			return Attribution{}, ErrNotFound
+		}
+		s, _, err := LoadSettings(ctx, tx)
+		if err != nil {
+			return Attribution{}, err
+		}
+		ev, _ := json.Marshal(map[string]string{"reason": reason, "by": a.StaffID.String()})
+		att, _, err = w.insertAttribution(ctx, tx, store.InsertAttributionParams{
+			SellerID: o.SellerID, OrderID: o.ID, AffiliateID: *affiliateID, SourceType: SourceStaff, Evidence: ev, Model: s.Model,
+			WindowDays: int32(s.WindowDays), ReviewStatus: ReviewOK, AttributedAt: o.CreatedAt, RuleAt: o.CreatedAt, Now: now, //nolint:gosec // G115: ≤ 30
+		})
+		if err != nil {
+			return Attribution{}, err
+		}
+		return att, w.syncOrder(ctx, tx, a.TenantID, o, att, now)
+	case err != nil:
+		return Attribution{}, fmt.Errorf("đọc ghi nhận: %w", err)
+	}
+	if affiliateID == nil {
+		return w.changeAttribution(ctx, tx, att, version, att.AffiliateID, att.SourceType, ReviewRejected, "manual", a, now)
+	}
+	return w.changeAttribution(ctx, tx, att, version, *affiliateID, SourceStaff, ReviewOK, "", a, now)
+}
+
+func (w Writer) changeAttribution(ctx context.Context, tx pgx.Tx, att Attribution, version int64, affiliateID uuid.UUID,
+	source, review, reason string, a Actor, now time.Time,
+) (Attribution, error) {
+	q := store.New(tx)
+	if err := q.LockOrder(ctx, att.OrderID); err != nil {
+		return Attribution{}, fmt.Errorf("khóa đơn: %w", err)
+	}
+	out, err := q.UpdateAttribution(ctx, store.UpdateAttributionParams{
+		AffiliateID: affiliateID, SourceType: source, ReviewStatus: review, ReviewReason: reason, ReviewedBy: staffID(a),
+		ReviewedAt: &now, Now: now, ID: att.ID, Version: version,
+	})
+	if err := found(err, ErrVersionConflict, "sửa ghi nhận"); err != nil {
+		return Attribution{}, err
+	}
+	o, err := q.GetOrder(ctx, att.OrderID)
+	if err != nil {
+		return Attribution{}, found(err, ErrNotFound, "đọc đơn")
+	}
+	return out, w.syncOrder(ctx, tx, a.TenantID, o, out, now)
+}
+
+// AttributionByID đọc một ghi nhận.
+func AttributionByID(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Attribution, error) {
+	a, err := store.New(tx).GetAttribution(ctx, id)
+	return a, found(err, ErrNotFound, "đọc ghi nhận")
+}
+
+// AttributionByOrder đọc ghi nhận của đơn.
+func AttributionByOrder(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (Attribution, error) {
+	a, err := store.New(tx).GetAttributionByOrder(ctx, orderID)
+	return a, found(err, ErrNotFound, "đọc ghi nhận")
+}
+
+// ListAttributions trả ghi nhận theo trạng thái xét duyệt, CTV, đơn.
+func ListAttributions(ctx context.Context, tx pgx.Tx, review string, affiliateID, orderID, before *uuid.UUID, limit int) ([]AttributionRow, error) {
+	rows, err := store.New(tx).ListAttributions(ctx, store.ListAttributionsParams{
+		ReviewStatus: text(review), AffiliateID: affiliateID, OrderID: orderID, Before: before, Lim: int32(limit), //nolint:gosec // G115: ≤ 201
+	})
+	if err != nil {
+		return nil, fmt.Errorf("danh sách ghi nhận: %w", err)
+	}
+	return rows, nil
+}
+
+// CommissionFilter là bộ lọc danh sách hoa hồng.
+type CommissionFilter struct {
+	Status                           string
+	MissingRule                      bool
+	AffiliateID, OrderID, ID, Before *uuid.UUID
+	Limit                            int
+}
+
+// ListCommissions trả hoa hồng theo bộ lọc, mới nhất trước.
+func ListCommissions(ctx context.Context, tx pgx.Tx, f CommissionFilter) ([]CommissionRow, error) {
+	rows, err := store.New(tx).ListCommissions(ctx, store.ListCommissionsParams{
+		Status: text(f.Status), MissingRule: f.MissingRule, AffiliateID: f.AffiliateID, OrderID: f.OrderID, ID: f.ID,
+		Before: f.Before, Lim: int32(f.Limit), //nolint:gosec // G115: ≤ 201
+	})
+	if err != nil {
+		return nil, fmt.Errorf("danh sách hoa hồng: %w", err)
+	}
+	return rows, nil
+}
+
+// PortalOrders trả đơn của CTV cho trang CTV (không dữ liệu khách).
+func PortalOrders(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, before *uuid.UUID, limit int) ([]PortalOrder, error) {
+	rows, err := store.New(tx).PortalOrders(ctx, store.PortalOrdersParams{AffiliateID: affiliateID, Before: before, Lim: int32(limit)}) //nolint:gosec // G115: ≤ 201
+	if err != nil {
+		return nil, fmt.Errorf("đơn của CTV: %w", err)
+	}
+	return rows, nil
+}
+
+// LedgerSummary là ô số đầu màn Sổ hoa hồng.
+type LedgerSummary = store.CommissionSummaryRow
+
+// CommissionSummaryAt trả tiền, số món ở từng giai đoạn và đã trả trong tháng chứa now (giờ Việt Nam).
+func CommissionSummaryAt(ctx context.Context, tx pgx.Tx, now time.Time) (LedgerSummary, error) {
+	out, err := store.New(tx).CommissionSummary(ctx, monthStart(now, 0))
+	if err != nil {
+		return LedgerSummary{}, fmt.Errorf("tóm tắt sổ hoa hồng: %w", err)
+	}
+	return out, nil
+}
+
+// exportMaxRows là trần số dòng của tệp Excel sổ hoa hồng.
+const exportMaxRows = 20000
+
+var commissionStageLabel = map[string]string{ //nolint:gochecknoglobals // bảng chữ cố định
+	"estimated": "Dự kiến", "pending": "Chờ hết đổi trả", "approved": "Chờ chi", "paid": "Đã trả", "cancelled": "Không tính",
+}
+
+// ExportCommissions dựng tệp Excel sổ hoa hồng theo bộ lọc (mới nhất trước, tối đa exportMaxRows dòng). Không có dữ
+// liệu khách: mã đơn, mã CTV, món, tiền.
+func ExportCommissions(ctx context.Context, tx pgx.Tx, f CommissionFilter, now time.Time) ([]byte, string, error) {
+	f.Limit = exportMaxRows
+	rows, err := ListCommissions(ctx, tx, f)
+	if err != nil {
+		return nil, "", err
+	}
+	sh := xlsx.Sheet{Name: "Sổ hoa hồng", Header: []string{
+		"Ngày đặt", "Mã đơn", "Mã CTV", "Tên CTV", "SKU", "Món", "SL", "Tiền tính", "Tỷ lệ %", "Hoa hồng", "Đã trừ", "Giai đoạn", "Ngày trả",
+	}}
+	for _, r := range rows {
+		c := r.AffiliateCommission
+		var rate any = ""
+		if c.RateBp.Valid {
+			rate = float64(c.RateBp.Int32) / 100
+		}
+		paid := ""
+		if c.PaidAt != nil {
+			paid = c.PaidAt.In(vnZone).Format("02/01/2006")
+		}
+		sh.Rows = append(sh.Rows, []any{
+			c.CreatedAt.In(vnZone).Format("02/01/2006"), r.OrderCode, r.AffiliateCode.String, r.AffiliateName, r.Sku, r.ProductName,
+			int64(c.Quantity), c.EligibleAmount, rate, c.Amount.Int64, -c.ReversedAmount, commissionStageLabel[c.Status], paid,
+		})
+	}
+	var buf bytes.Buffer
+	if err := xlsx.Write(&buf, []xlsx.Sheet{sh}); err != nil {
+		return nil, "", fmt.Errorf("dựng tệp Excel: %w", err)
+	}
+	return buf.Bytes(), "so-hoa-hong-" + now.In(vnZone).Format("2006-01-02") + ".xlsx", nil
+}

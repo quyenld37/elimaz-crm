@@ -30,6 +30,7 @@ import (
 	"elimaz.com.vn/crm/internal/adapters/zalo"
 	"elimaz.com.vn/crm/internal/httpapi"
 	"elimaz.com.vn/crm/internal/imager"
+	"elimaz.com.vn/crm/internal/modules/affiliate"
 	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/channel"
@@ -311,7 +312,7 @@ func runWorker(ctx context.Context, d *db.DB, reg *metrics.Registry, flusher *me
 	if err != nil {
 		return err
 	}
-	for _, fn := range slices.Concat(mods.M3.Cleanups, mods.M7.Cleanups, softDeleteCleanups()) {
+	for _, fn := range slices.Concat(mods.M3.Cleanups, mods.M7.Cleanups, softDeleteCleanups(), []schedules.CleanupFunc{affiliate.CleanupClicks}) {
 		cleanup.RegisterTenantCleanup(fn)
 	}
 	// Lịch platform.data_deletion (Task 179): xóa dữ liệu đăng nhập Facebook theo yêu cầu của Meta, không tenant, 60 s.
@@ -422,6 +423,8 @@ func alertSchedules(plan *schedules.Registry, d *db.DB, cfg config.Config, logge
 		fulfillment.NewCorrectedAlertCommand(alerter, logger),
 		cash.NewRemittedReturnedAlertCommand(alerter),
 		cash.NewReconcileAlertCommand(alerter),
+		// Sổ hoa hồng CTV lệch sau đối soát đêm (Task 301): lệnh do affiliate.Reconcile ghi.
+		affiliate.NewReconcileAlertCommand(alerter),
 		// Cảnh báo theo dõi sát sau mở bán (Task 271): lệnh do việc reporting.watch_day ghi, key "watch:<ngày>".
 		reporting.NewWatchAlertCommand(alerter),
 		// Cảnh báo đơn kẹt mỗi ngày (Task M3-20): lệnh do lịch fulfillment.stuck ghi.

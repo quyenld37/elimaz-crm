@@ -153,6 +153,19 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	// chuyển sang gửi thật (hết chạy bóng) chỉ Chủ.
 	{"fulfillment.auto_dispatch.manage", ScopeShop},
 	{"fulfillment.auto_dispatch.go_live", ScopeShop},
+	// Module CTV (kế hoạch P2-affiliate, Task 282): xem, vận hành ScopeNone; quy tắc, tiền, dữ liệu cá nhân và cài đặt
+	// là chính sách toàn shop: ScopeShop.
+	{"affiliate.read", ScopeNone},
+	{"affiliate.manage", ScopeNone},
+	{"affiliate.attribution.manage", ScopeNone},
+	{"affiliate.attribution.override", ScopeShop},
+	{"affiliate.rules.manage", ScopeShop},
+	{"affiliate.rules.approve", ScopeShop},
+	{"affiliate.adjust", ScopeShop},
+	{"affiliate.payout.prepare", ScopeShop},
+	{"affiliate.payout.approve", ScopeShop},
+	{"affiliate.payout_profile.read", ScopeShop},
+	{"affiliate.settings.manage", ScopeShop},
 }
 
 // Loại phạm vi của một grant (cột user_role_grants.scope_type).

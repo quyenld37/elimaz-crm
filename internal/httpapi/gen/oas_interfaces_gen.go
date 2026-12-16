@@ -61,6 +61,18 @@ type ApplyStocktakeRes interface {
 	applyStocktakeRes()
 }
 
+type ApproveAffiliateCommissionRuleRes interface {
+	approveAffiliateCommissionRuleRes()
+}
+
+type ApproveAffiliatePayoutRunRes interface {
+	approveAffiliatePayoutRunRes()
+}
+
+type ApproveAffiliateRes interface {
+	approveAffiliateRes()
+}
+
 type ApproveOrderDiscountRes interface {
 	approveOrderDiscountRes()
 }
@@ -85,6 +97,10 @@ type AttachProductImageRes interface {
 	attachProductImageRes()
 }
 
+type CancelAffiliatePayoutRunRes interface {
+	cancelAffiliatePayoutRunRes()
+}
+
 type CancelOrderRes interface {
 	cancelOrderRes()
 }
@@ -107,6 +123,10 @@ type CancelStockDocumentRes interface {
 
 type CancelStocktakeRes interface {
 	cancelStocktakeRes()
+}
+
+type ChangeAffiliateCodeRes interface {
+	changeAffiliateCodeRes()
 }
 
 type CheckCarrierAccountRes interface {
@@ -149,12 +169,20 @@ type CloseWatchRes interface {
 	closeWatchRes()
 }
 
+type CompleteAffiliatePayoutTrialRes interface {
+	completeAffiliatePayoutTrialRes()
+}
+
 type CompleteReminderRes interface {
 	completeReminderRes()
 }
 
 type CompleteUploadRes interface {
 	completeUploadRes()
+}
+
+type ConfirmAffiliateTaxPolicyRes interface {
+	confirmAffiliateTaxPolicyRes()
 }
 
 type ConfirmCodStatementRes interface {
@@ -231,6 +259,26 @@ type CountRefundObligationsRes interface {
 
 type CountWebCampaignsRes interface {
 	countWebCampaignsRes()
+}
+
+type CreateAffiliateAdjustmentRes interface {
+	createAffiliateAdjustmentRes()
+}
+
+type CreateAffiliateCommissionRuleRes interface {
+	createAffiliateCommissionRuleRes()
+}
+
+type CreateAffiliatePayoutRunRes interface {
+	createAffiliatePayoutRunRes()
+}
+
+type CreateAffiliateRes interface {
+	createAffiliateRes()
+}
+
+type CreateAffiliateTermsRes interface {
+	createAffiliateTermsRes()
 }
 
 type CreateAttributeRes interface {
@@ -437,12 +485,24 @@ type EndLiveSessionManuallyRes interface {
 	endLiveSessionManuallyRes()
 }
 
+type EraseAffiliatePersonalDataRes interface {
+	eraseAffiliatePersonalDataRes()
+}
+
 type EvaluateLaunchCheckpointRes interface {
 	evaluateLaunchCheckpointRes()
 }
 
 type ExchangeFacebookOAuthRes interface {
 	exchangeFacebookOAuthRes()
+}
+
+type ExportAffiliateCommissionsRes interface {
+	exportAffiliateCommissionsRes()
+}
+
+type ExportAffiliatePayoutRunRes interface {
+	exportAffiliatePayoutRunRes()
 }
 
 type ExportBirthdayCustomersRes interface {
@@ -459,6 +519,34 @@ type FlashSaleLiveRes interface {
 
 type GetAddressFeeEstimateRes interface {
 	getAddressFeeEstimateRes()
+}
+
+type GetAffiliateCommissionRes interface {
+	getAffiliateCommissionRes()
+}
+
+type GetAffiliateLedgerRes interface {
+	getAffiliateLedgerRes()
+}
+
+type GetAffiliateOrderAttributionRes interface {
+	getAffiliateOrderAttributionRes()
+}
+
+type GetAffiliatePayoutRunRes interface {
+	getAffiliatePayoutRunRes()
+}
+
+type GetAffiliateReportRes interface {
+	getAffiliateReportRes()
+}
+
+type GetAffiliateRes interface {
+	getAffiliateRes()
+}
+
+type GetAffiliateSettingsRes interface {
+	getAffiliateSettingsRes()
 }
 
 type GetAttachmentUrlRes interface {
@@ -783,6 +871,34 @@ type IncrementStocktakeLineRes interface {
 
 type ListAdminUnitsRes interface {
 	listAdminUnitsRes()
+}
+
+type ListAffiliateAttributionsRes interface {
+	listAffiliateAttributionsRes()
+}
+
+type ListAffiliateCommissionRulesRes interface {
+	listAffiliateCommissionRulesRes()
+}
+
+type ListAffiliateCommissionsRes interface {
+	listAffiliateCommissionsRes()
+}
+
+type ListAffiliatePayoutRunsRes interface {
+	listAffiliatePayoutRunsRes()
+}
+
+type ListAffiliateReconcileRunsRes interface {
+	listAffiliateReconcileRunsRes()
+}
+
+type ListAffiliateTermsRes interface {
+	listAffiliateTermsRes()
+}
+
+type ListAffiliatesRes interface {
+	listAffiliatesRes()
 }
 
 type ListAgedReservationsRes interface {
@@ -1121,6 +1237,10 @@ type LockStaffRes interface {
 	lockStaffRes()
 }
 
+type MarkAffiliatePayoutFailedRes interface {
+	markAffiliatePayoutFailedRes()
+}
+
 type MarkBirthdayMessagedRes interface {
 	markBirthdayMessagedRes()
 }
@@ -1157,6 +1277,10 @@ type PostStockDocumentRes interface {
 	postStockDocumentRes()
 }
 
+type PreviewAffiliateCommissionRuleRes interface {
+	previewAffiliateCommissionRuleRes()
+}
+
 type PreviewBannersRes interface {
 	previewBannersRes()
 }
@@ -1177,8 +1301,16 @@ type PreviewWebCampaignRes interface {
 	previewWebCampaignRes()
 }
 
+type PublishAffiliateTermsRes interface {
+	publishAffiliateTermsRes()
+}
+
 type PublishProductsRes interface {
 	publishProductsRes()
+}
+
+type PutAffiliatePayoutProfileRes interface {
+	putAffiliatePayoutProfileRes()
 }
 
 type PutCarrierCredentialsRes interface {
@@ -1191,6 +1323,10 @@ type PutCustomerTagRuleRes interface {
 
 type ReceiveReturnRes interface {
 	receiveReturnRes()
+}
+
+type RecordAffiliatePayoutPaidRes interface {
+	recordAffiliatePayoutPaidRes()
 }
 
 type RecordCallbackOutcomeRes interface {
@@ -1207,6 +1343,10 @@ type RecordPaymentRes interface {
 
 type RecordStocktakeCountRes interface {
 	recordStocktakeCountRes()
+}
+
+type RefreshAffiliatePayoutRunRes interface {
+	refreshAffiliatePayoutRunRes()
 }
 
 type RegenerateImagesRes interface {
@@ -1325,12 +1465,28 @@ type RestoreSupplierRes interface {
 	restoreSupplierRes()
 }
 
+type RetireAffiliateCommissionRuleRes interface {
+	retireAffiliateCommissionRuleRes()
+}
+
 type RetryJobRes interface {
 	retryJobRes()
 }
 
+type RevealAffiliatePayoutProfileRes interface {
+	revealAffiliatePayoutProfileRes()
+}
+
+type ReviewAffiliateAttributionRes interface {
+	reviewAffiliateAttributionRes()
+}
+
 type RevokeServiceKeyRes interface {
 	revokeServiceKeyRes()
+}
+
+type RunAffiliateReconcileRes interface {
+	runAffiliateReconcileRes()
 }
 
 type RunBirthdayGiftsRes interface {
@@ -1375,6 +1531,14 @@ type SendMessageRes interface {
 
 type SendPrivateReplyRes interface {
 	sendPrivateReplyRes()
+}
+
+type SetAffiliateOrderAttributionRes interface {
+	setAffiliateOrderAttributionRes()
+}
+
+type SetAffiliateStatusRes interface {
+	setAffiliateStatusRes()
 }
 
 type SetCarrierAccountStatusRes interface {
@@ -1481,12 +1645,24 @@ type UnhideCommentRes interface {
 	unhideCommentRes()
 }
 
+type UnlockAffiliatePayoutsRes interface {
+	unlockAffiliatePayoutsRes()
+}
+
 type UnlockStaffRes interface {
 	unlockStaffRes()
 }
 
 type UnpublishProductsRes interface {
 	unpublishProductsRes()
+}
+
+type UpdateAffiliateRes interface {
+	updateAffiliateRes()
+}
+
+type UpdateAffiliateSettingsRes interface {
+	updateAffiliateSettingsRes()
 }
 
 type UpdateAutoDispatchSettingsRes interface {
@@ -1581,12 +1757,76 @@ type UpdateVariantRes interface {
 	updateVariantRes()
 }
 
+type VerifyAffiliateIdentityRes interface {
+	verifyAffiliateIdentityRes()
+}
+
+type VerifyAffiliatePayoutProfileRes interface {
+	verifyAffiliatePayoutProfileRes()
+}
+
 type VerifyFilesRes interface {
 	verifyFilesRes()
 }
 
 type WaiveRefundObligationRes interface {
 	waiveRefundObligationRes()
+}
+
+type WebAffiliateAcceptTermsRes interface {
+	webAffiliateAcceptTermsRes()
+}
+
+type WebAffiliateApplyRes interface {
+	webAffiliateApplyRes()
+}
+
+type WebAffiliateArchiveLinkRes interface {
+	webAffiliateArchiveLinkRes()
+}
+
+type WebAffiliateConfigRes interface {
+	webAffiliateConfigRes()
+}
+
+type WebAffiliateCreateLinkRes interface {
+	webAffiliateCreateLinkRes()
+}
+
+type WebAffiliateCurrentTermsRes interface {
+	webAffiliateCurrentTermsRes()
+}
+
+type WebAffiliateListLinksRes interface {
+	webAffiliateListLinksRes()
+}
+
+type WebAffiliateMeRes interface {
+	webAffiliateMeRes()
+}
+
+type WebAffiliateOrdersRes interface {
+	webAffiliateOrdersRes()
+}
+
+type WebAffiliatePayoutsRes interface {
+	webAffiliatePayoutsRes()
+}
+
+type WebAffiliatePutPayoutProfileRes interface {
+	webAffiliatePutPayoutProfileRes()
+}
+
+type WebAffiliateRecordClickRes interface {
+	webAffiliateRecordClickRes()
+}
+
+type WebAffiliateResolveCodeRes interface {
+	webAffiliateResolveCodeRes()
+}
+
+type WebAffiliateStatsRes interface {
+	webAffiliateStatsRes()
 }
 
 type WebAvailabilityRes interface {

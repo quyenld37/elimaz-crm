@@ -1,0 +1,196 @@
+package affiliate
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"elimaz.com.vn/crm/internal/modules/affiliate/internal/store"
+	"elimaz.com.vn/crm/internal/platform/fieldcrypt"
+	"elimaz.com.vn/crm/internal/platform/textnorm"
+)
+
+// Hồ sơ nhận tiền (Task 290): số định danh, mã số thuế, số tài khoản mã hóa từng trường bằng fieldcrypt, AAD gắn đúng
+// bảng, cột, dòng. Chỉ Reveal trả số đầy đủ; mọi đường khác trả 4 số cuối.
+
+const profileTable = "affiliate.affiliate_payout_profiles"
+
+var (
+	digits12 = regexp.MustCompile(`^[0-9]{12}$`)
+	taxCode  = regexp.MustCompile(`^([0-9]{10}|[0-9]{13})?$`)
+	bankAcct = regexp.MustCompile(`^[0-9]{6,20}$`)
+	bankBIN  = regexp.MustCompile(`^[0-9]{6}$`)
+)
+
+// ProfileInput là hồ sơ nhận tiền CTV gửi. LogValue che toàn bộ.
+type ProfileInput struct {
+	IDNumber, TaxCode, BankBIN, BankName, BankAccount, AccountHolder string
+	TaxCommitment                                                    bool
+}
+
+// String che giá trị để không lọt vào log hay lỗi.
+func (ProfileInput) String() string { return "[Redacted]" }
+
+// MaskedProfile là hồ sơ dạng che: chỉ 4 số cuối.
+type MaskedProfile struct {
+	Exists, Verified, HolderMatches, TaxCommitment      bool
+	IDLast4, TaxCodeLast4, BankLast4, BankBIN, BankName string
+	AccountHolder                                       string
+	VerifiedAt, UpdatedAt                               *time.Time
+	Version                                             int64
+}
+
+// FullProfile là hồ sơ đầy đủ, chỉ trả qua Reveal (có audit).
+type FullProfile struct {
+	MaskedProfile
+	IDNumber, TaxCode, BankAccount string
+}
+
+func masked(p store.AffiliateAffiliatePayoutProfile) MaskedProfile {
+	return MaskedProfile{
+		Exists: true, Verified: p.VerifiedAt != nil, HolderMatches: p.HolderMatches, TaxCommitment: p.TaxCommitment,
+		IDLast4: p.IDNumberLast4, TaxCodeLast4: p.TaxCodeLast4, BankLast4: p.BankAccountLast4, BankBIN: p.BankBin,
+		BankName: p.BankName, AccountHolder: p.AccountHolder, VerifiedAt: p.VerifiedAt, UpdatedAt: &p.UpdatedAt,
+		Version: p.Version,
+	}
+}
+
+func last4(s string) string {
+	if len(s) < 4 {
+		return ""
+	}
+	return s[len(s)-4:]
+}
+
+// PutProfile lưu hồ sơ của CTV (CTV tự nhập hay nhân viên nhập hộ). Mọi lần sửa phải duyệt lại. Tên chủ tài khoản phải
+// trùng họ tên CTV (bỏ dấu, hoa thường); khác → HolderMatches false (duyệt cần lý do).
+func (w Writer) PutProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, in ProfileInput, a Actor, now time.Time) (MaskedProfile, error) {
+	if w.Keys == nil {
+		return MaskedProfile{}, ErrKeysMissing
+	}
+	in.BankName, in.AccountHolder = strings.Join(strings.Fields(in.BankName), " "), strings.Join(strings.Fields(in.AccountHolder), " ")
+	in.TaxCode = strings.TrimSpace(in.TaxCode)
+	switch {
+	case !digits12.MatchString(in.IDNumber):
+		return MaskedProfile{}, invalid("idNumber")
+	case !taxCode.MatchString(in.TaxCode):
+		return MaskedProfile{}, invalid("taxCode")
+	case !bankBIN.MatchString(in.BankBIN):
+		return MaskedProfile{}, invalid("bankBin")
+	case in.BankName == "" || len(in.BankName) > 120:
+		return MaskedProfile{}, invalid("bankName")
+	case !bankAcct.MatchString(in.BankAccount):
+		return MaskedProfile{}, invalid("bankAccount")
+	case in.AccountHolder == "" || len(in.AccountHolder) > 120:
+		return MaskedProfile{}, invalid("accountHolder")
+	}
+	if in.TaxCode == "" { // cá nhân dùng số định danh làm mã số thuế
+		in.TaxCode = in.IDNumber
+	}
+	f, err := store.New(tx).LockAffiliate(ctx, affiliateID)
+	if err := found(err, ErrNotFound, "khóa CTV"); err != nil {
+		return MaskedProfile{}, err
+	}
+	if f.ErasedAt != nil || f.Status == StatusClosed || f.Status == StatusRejected {
+		return MaskedProfile{}, ErrInvalidTransition
+	}
+	seal := func(col, plain string) ([]byte, string, error) {
+		return w.Keys.Seal([]byte(plain), fieldcrypt.AAD{TenantID: a.TenantID, Table: profileTable, Column: col, RowID: affiliateID})
+	}
+	idEnc, idKid, err := seal("id_number_enc", in.IDNumber)
+	if err != nil {
+		return MaskedProfile{}, fmt.Errorf("mã hóa số định danh: %w", err)
+	}
+	taxEnc, taxKid, err := seal("tax_code_enc", in.TaxCode)
+	if err != nil {
+		return MaskedProfile{}, fmt.Errorf("mã hóa mã số thuế: %w", err)
+	}
+	acctEnc, acctKid, err := seal("bank_account_enc", in.BankAccount)
+	if err != nil {
+		return MaskedProfile{}, fmt.Errorf("mã hóa số tài khoản: %w", err)
+	}
+	p, err := store.New(tx).PutProfile(ctx, store.PutProfileParams{
+		AffiliateID: affiliateID, IDNumberEnc: idEnc, IDNumberKid: idKid, IDNumberLast4: last4(in.IDNumber),
+		TaxCodeEnc: taxEnc, TaxCodeKid: taxKid, TaxCodeLast4: last4(in.TaxCode), TaxCommitment: in.TaxCommitment,
+		BankBin: in.BankBIN, BankName: in.BankName, BankAccountEnc: acctEnc, BankAccountKid: acctKid,
+		BankAccountLast4: last4(in.BankAccount), AccountHolder: in.AccountHolder,
+		HolderMatches: textnorm.Fold(in.AccountHolder) == textnorm.Fold(f.FullName), Now: now,
+	})
+	if err != nil {
+		return MaskedProfile{}, fmt.Errorf("lưu hồ sơ nhận tiền: %w", err)
+	}
+	return masked(p), w.signal(ctx, tx, a.TenantID)
+}
+
+// GetMaskedProfile đọc hồ sơ dạng che; chưa có → Exists false.
+func GetMaskedProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID) (MaskedProfile, error) {
+	p, err := store.New(tx).GetProfile(ctx, affiliateID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return MaskedProfile{}, nil
+	}
+	if err != nil {
+		return MaskedProfile{}, fmt.Errorf("đọc hồ sơ nhận tiền: %w", err)
+	}
+	return masked(p), nil
+}
+
+// Reveal giải mã hồ sơ đầy đủ (bên gọi ghi audit). Khóa đã đổi → mã hóa lại bằng khóa hiện hành.
+func (w Writer) Reveal(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, a Actor) (FullProfile, error) {
+	if w.Keys == nil {
+		return FullProfile{}, ErrKeysMissing
+	}
+	p, err := store.New(tx).GetProfile(ctx, affiliateID)
+	if err := found(err, ErrNotFound, "đọc hồ sơ nhận tiền"); err != nil {
+		return FullProfile{}, err
+	}
+	open := func(col string, ct []byte, kid string) (string, error) {
+		if len(ct) == 0 {
+			return "", nil
+		}
+		b, err := w.Keys.Open(ct, kid, fieldcrypt.AAD{TenantID: a.TenantID, Table: profileTable, Column: col, RowID: affiliateID})
+		if err != nil {
+			return "", fmt.Errorf("giải mã %s: %w", col, err)
+		}
+		return string(b), nil
+	}
+	out := FullProfile{MaskedProfile: masked(p)}
+	if out.IDNumber, err = open("id_number_enc", p.IDNumberEnc, p.IDNumberKid); err != nil {
+		return FullProfile{}, err
+	}
+	if out.TaxCode, err = open("tax_code_enc", p.TaxCodeEnc, p.TaxCodeKid); err != nil {
+		return FullProfile{}, err
+	}
+	if out.BankAccount, err = open("bank_account_enc", p.BankAccountEnc, p.BankAccountKid); err != nil {
+		return FullProfile{}, err
+	}
+	return out, nil
+}
+
+// VerifyProfile ghi nhân viên đã đối chiếu hồ sơ; tên chủ tài khoản khác tên CTV cần lý do ≥ 10 ký tự.
+func (w Writer) VerifyProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, version int64, reason string, a Actor, now time.Time) (MaskedProfile, error) {
+	q := store.New(tx)
+	if _, err := q.LockAffiliate(ctx, affiliateID); err != nil {
+		return MaskedProfile{}, found(err, ErrNotFound, "khóa CTV")
+	}
+	p, err := q.GetProfile(ctx, affiliateID)
+	if err := found(err, ErrNotFound, "đọc hồ sơ nhận tiền"); err != nil {
+		return MaskedProfile{}, err
+	}
+	if p.Version != version {
+		return MaskedProfile{}, ErrVersionConflict
+	}
+	if !p.HolderMatches && len(strings.TrimSpace(reason)) < 10 {
+		return MaskedProfile{}, ErrHolderMismatch
+	}
+	out, err := q.VerifyProfile(ctx, store.VerifyProfileParams{Now: now, By: a.StaffID, AffiliateID: affiliateID, Version: version})
+	if err := found(err, ErrVersionConflict, "duyệt hồ sơ"); err != nil {
+		return MaskedProfile{}, err
+	}
+	return masked(out), w.signal(ctx, tx, a.TenantID)
+}

@@ -24,6 +24,9 @@ func TestDefaultRoles_Content(t *testing.T) {
 	// M3 (Task M3-04): Quản lý không nhập, chốt bảng kê, không điều chỉnh sổ COD, không ghi hay miễn khoản hoàn tiền.
 	cashOnlyOwner := []identity.Permission{
 		"cash.statements.import", "cash.statements.confirm", "cash.adjust", "cash.refunds.record", "cash.refunds.waive",
+		// CTV (Task 282): tiền, tỷ lệ, hồ sơ nhận tiền, cài đặt chỉ Chủ (Kế toán có phần chi trả).
+		"affiliate.attribution.override", "affiliate.rules.approve", "affiliate.adjust", "affiliate.payout.approve",
+		"affiliate.payout_profile.read", "affiliate.settings.manage",
 	}
 	for _, p := range all {
 		// M7 (Task 260): quyết đêm mở chỉ Chủ.
@@ -74,9 +77,19 @@ func TestDefaultRoles_Content(t *testing.T) {
 			"report.sales.read", "report.export",
 			// M7 (Task 260).
 			"fulfillment.unmatched.read", "reporting.launch.read",
+			// CTV (Task 282).
+			"affiliate.read", "affiliate.payout.approve", "affiliate.payout_profile.read",
+		},
+		// CTV (Task 282).
+		"affiliate_manager": {
+			"realtime.subscribe", "order.read", "catalog.read", "affiliate.read", "affiliate.manage",
+			"affiliate.attribution.manage", "affiliate.rules.manage", "affiliate.payout.prepare",
 		},
 	}
-	names := map[string]string{"owner": "Chủ", "manager": "Quản lý", "sale": "Bán hàng", "warehouse": "Kho", "accountant": "Kế toán"}
+	names := map[string]string{
+		"owner": "Chủ", "manager": "Quản lý", "sale": "Bán hàng", "warehouse": "Kho", "accountant": "Kế toán",
+		"affiliate_manager": "Quản lý CTV",
+	}
 	if len(identity.DefaultRoles) != len(want) {
 		t.Fatalf("mong %d vai trò mẫu, có %d", len(want), len(identity.DefaultRoles))
 	}
@@ -277,8 +290,8 @@ func TestEnsureDefaultRoles_M2(t *testing.T) {
 	t.Parallel()
 	s, a := rolesTenant(t)
 	r := rolesByKey(t, s, a)
-	if len(r) != 5 {
-		t.Fatalf("mong 5 vai trò mẫu, có %d", len(r))
+	if len(r) != 6 {
+		t.Fatalf("mong 6 vai trò mẫu, có %d", len(r))
 	}
 	for _, p := range []identity.Permission{"customer.merge", "order.discount.approve", "order.return.receive"} {
 		if slices.Contains(r["sale"].Permissions, p) {

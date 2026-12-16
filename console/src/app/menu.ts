@@ -14,6 +14,7 @@ export type MenuKey =
   | "stock"
   | "customers"
   | "promo"
+  | "affiliate"
   | "website"
   | "cod"
   | "reports"
@@ -47,6 +48,7 @@ const LAYOUT: readonly { title?: string; items: readonly MenuSpec[] }[] = [
     items: [
       { key: "customers", label: "Khách hàng" },
       { key: "promo", label: "Khuyến mãi" },
+      { key: "affiliate", label: "CTV" },
       { key: "website", label: "Website" },
     ],
   },
@@ -67,6 +69,7 @@ const MENU_OF_GROUP: Record<Screen["group"], MenuKey> = {
   Tiền: "cod",
   "Khách hàng": "customers",
   "Khuyến mãi": "promo",
+  CTV: "affiliate",
   Website: "website",
   "Sản phẩm": "products",
   Kho: "stock",

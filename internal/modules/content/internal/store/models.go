@@ -12,6 +12,258 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AffiliateAffiliate struct {
+	ID                 uuid.UUID
+	TenantID           uuid.UUID
+	Code               pgtype.Text
+	WebAccountID       pgtype.Text
+	CustomerID         *uuid.UUID
+	FullName           string
+	Phone              string
+	Email              string
+	Tier               string
+	Status             string
+	StatusReason       string
+	Channels           string
+	AppliedVia         string
+	TermsVersionID     *uuid.UUID
+	TermsAcceptedAt    *time.Time
+	IdentityMethod     pgtype.Text
+	IdentityNote       string
+	IdentityVerifiedAt *time.Time
+	IdentityVerifiedBy *uuid.UUID
+	ApprovedAt         *time.Time
+	ApprovedBy         *uuid.UUID
+	ErasedAt           *time.Time
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	Version            int64
+}
+
+type AffiliateAffiliateAttribution struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	SellerID     uuid.UUID
+	OrderID      uuid.UUID
+	AffiliateID  uuid.UUID
+	SourceType   string
+	ClickID      *uuid.UUID
+	Evidence     []byte
+	Model        string
+	WindowDays   int32
+	ReviewStatus string
+	ReviewReason string
+	ReviewedBy   *uuid.UUID
+	ReviewedAt   *time.Time
+	AttributedAt time.Time
+	RuleAt       time.Time
+	UpdatedAt    time.Time
+	Version      int64
+}
+
+type AffiliateAffiliateClick struct {
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	AffiliateID      uuid.UUID
+	LinkID           *uuid.UUID
+	CodeUsed         string
+	SessionKey       []byte
+	LandingPath      string
+	UaClass          string
+	NotCountedReason string
+	ClickedAt        time.Time
+	ReceivedAt       time.Time
+}
+
+type AffiliateAffiliateCode struct {
+	TenantID    uuid.UUID
+	Code        string
+	AffiliateID uuid.UUID
+	ActiveFrom  time.Time
+	RetiredAt   *time.Time
+}
+
+type AffiliateAffiliateLedgerEntry struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	TransferID  uuid.UUID
+	AffiliateID uuid.UUID
+	Account     string
+	Amount      int64
+	CreatedAt   time.Time
+}
+
+type AffiliateAffiliateLink struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	AffiliateID uuid.UUID
+	LandingPath string
+	Label       string
+	CreatedAt   time.Time
+	ArchivedAt  *time.Time
+}
+
+type AffiliateAffiliatePayoutProfile struct {
+	TenantID         uuid.UUID
+	AffiliateID      uuid.UUID
+	IDNumberEnc      []byte
+	IDNumberKid      string
+	IDNumberLast4    string
+	TaxCodeEnc       []byte
+	TaxCodeKid       string
+	TaxCodeLast4     string
+	TaxCommitment    bool
+	BankBin          string
+	BankName         string
+	BankAccountEnc   []byte
+	BankAccountKid   string
+	BankAccountLast4 string
+	AccountHolder    string
+	HolderMatches    bool
+	VerifiedAt       *time.Time
+	VerifiedBy       *uuid.UUID
+	UpdatedAt        time.Time
+	Version          int64
+}
+
+type AffiliateAffiliateTransfer struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	AffiliateID    uuid.UUID
+	Kind           string
+	CommissionID   *uuid.UUID
+	PayoutID       *uuid.UUID
+	Reason         string
+	ActorType      string
+	ActorID        *uuid.UUID
+	IdempotencyKey string
+	CreatedAt      time.Time
+}
+
+type AffiliateCommission struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	SellerID       uuid.UUID
+	OrderID        uuid.UUID
+	OrderItemID    uuid.UUID
+	AffiliateID    uuid.UUID
+	AttributionID  uuid.UUID
+	RuleID         *uuid.UUID
+	Quantity       int32
+	EligibleAmount int64
+	RateBp         pgtype.Int4
+	Amount         pgtype.Int8
+	ReversedAmount int64
+	ReturnedQty    int32
+	AccrualSeq     int32
+	Status         string
+	CancelReason   string
+	DeliveredAt    *time.Time
+	ApproveAfter   *time.Time
+	ApprovedAt     *time.Time
+	PaidAt         *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type AffiliateCommissionRule struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	RuleKey     uuid.UUID
+	RuleVersion int32
+	Name        string
+	Scope       string
+	AffiliateID *uuid.UUID
+	ProductID   *uuid.UUID
+	CategoryID  *uuid.UUID
+	Tier        pgtype.Text
+	RateBp      int32
+	ValidFrom   *time.Time
+	ValidTo     *time.Time
+	Status      string
+	CreatedBy   uuid.UUID
+	CreatedAt   time.Time
+	ApprovedBy  *uuid.UUID
+	ApprovedAt  *time.Time
+}
+
+type AffiliatePayout struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	RunID          uuid.UUID
+	AffiliateID    uuid.UUID
+	Trial          bool
+	Gross          int64
+	TaxWithheld    int64
+	Net            int64
+	Status         string
+	BlockedReasons []string
+	CarryReason    string
+	BankReference  pgtype.Text
+	PaidAt         *time.Time
+	RecordedBy     *uuid.UUID
+	FailedReason   string
+	Version        int64
+}
+
+type AffiliatePayoutItem struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	PayoutID      uuid.UUID
+	LedgerEntryID uuid.UUID
+	Amount        int64
+	Trial         bool
+	ReleasedAt    *time.Time
+}
+
+type AffiliatePayoutRun struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	Period     string
+	Kind       string
+	Status     string
+	CutoffAt   time.Time
+	Threshold  int64
+	TaxPolicy  []byte
+	PreparedBy uuid.UUID
+	PreparedAt time.Time
+	ApprovedBy *uuid.UUID
+	ApprovedAt *time.Time
+	ExportedAt *time.Time
+	Note       string
+	ClosedAt   *time.Time
+	Version    int64
+}
+
+type AffiliateReconcileRun struct {
+	ID       uuid.UUID
+	TenantID uuid.UUID
+	RanAt    time.Time
+	Ok       bool
+	Findings []byte
+}
+
+type AffiliateTermsAcceptance struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	AffiliateID    uuid.UUID
+	TermsVersionID uuid.UUID
+	Via            string
+	AcceptedAt     time.Time
+}
+
+type AffiliateTermsVersion struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Version     string
+	Title       string
+	Body        string
+	CreatedBy   uuid.UUID
+	CreatedAt   time.Time
+	PublishedBy *uuid.UUID
+	PublishedAt *time.Time
+}
+
 type CashCodBalancesV struct {
 	ShipmentID uuid.UUID
 	Account    string
@@ -2297,6 +2549,7 @@ type OrdOrdersV struct {
 	ShipPhoneReversed   string
 	UpdatedAt           time.Time
 	CancelledViaCarrier bool
+	ReferralRef         []byte
 }
 
 type OrdReturn struct {

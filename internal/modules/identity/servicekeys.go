@@ -64,6 +64,9 @@ var ServiceKeyPermissions = []Permission{ //nolint:gochecknoglobals // danh sác
 	"web.flash.buy",
 	// M7 (Task 260; Task 261 dùng): khóa của website thử đọc thêm sản phẩm nháp kèm preview: true.
 	"web.catalog.preview",
+	// Module CTV (Task 282): ghi lượt bấm, tra mã; trang CTV trong tài khoản người mua.
+	"web.affiliate.track",
+	"web.affiliate.portal",
 }
 
 // IsServiceKeyPermission cho biết p là quyền của khóa dịch vụ (ServiceKeyPermissions).

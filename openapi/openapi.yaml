@@ -10069,8 +10069,1301 @@ paths:
                 $ref: "#/components/schemas/Watch"
         default:
           $ref: "#/components/responses/Error"
+  # ---- Module CTV (affiliate), Task 282–313. Đường nhân viên mang tên module; đường website /api/v1/web/affiliate/*.
+  /api/v1/affiliates:
+    get:
+      operationId: listAffiliates
+      summary: Danh sách CTV, mới nhất trước; lọc trạng thái, tìm theo mã hoặc họ tên (không theo SĐT)
+      x-permission: affiliate.read
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/AffiliateStatus"
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 80
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Một trang CTV kèm số đếm theo trạng thái
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createAffiliate
+      summary: Nhân viên tạo CTV (chờ xác thực, duyệt)
+      x-permission: affiliate.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AffiliateInput"
+      responses:
+        "201":
+          description: CTV vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Affiliate"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliates/{id}:
+    get:
+      operationId: getAffiliate
+      summary: Hồ sơ CTV kèm số dư, hồ sơ nhận tiền dạng che, link (SĐT, email chỉ người có affiliate.manage thấy)
+      x-permission: affiliate.read
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+      responses:
+        "200":
+          description: Hồ sơ CTV
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateDetail"
+        default:
+          $ref: "#/components/responses/Error"
+    patch:
+      operationId: updateAffiliate
+      summary: Sửa thông tin CTV (đổi tên hay SĐT thì phải xác thực lại)
+      x-permission: affiliate.manage
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAffiliateRequest"
+      responses:
+        "200":
+          description: CTV sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Affiliate"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliates/{id}/verify-identity:
+    post:
+      operationId: verifyAffiliateIdentity
+      summary: Ghi đã xác thực danh tính CTV (cách, ghi chú không chứa số giấy tờ)
+      x-permission: affiliate.manage
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyIdentityRequest"
+      responses:
+        "200":
+          description: CTV sau khi xác thực
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Affiliate"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliates/{id}/approve:
+    post:
+      operationId: approveAffiliate
+      summary: Duyệt CTV đang chờ, xếp nhóm, cấp mã (rỗng = tự sinh từ tên); giai đoạn thử có giới hạn số CTV
+      x-permission: affiliate.manage
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveAffiliateRequest"
+      responses:
+        "200":
+          description: CTV đang hoạt động
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Affiliate"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliates/{id}/status:
+    post:
+      operationId: setAffiliateStatus
+      summary: Từ chối, tạm dừng, kích hoạt lại hay đóng CTV (kèm lý do)
+      x-permission: affiliate.manage
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AffiliateStatusRequest"
+      responses:
+        "200":
+          description: CTV sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Affiliate"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliates/{id}/code:
+    post:
+      operationId: changeAffiliateCode
+      summary: Đổi mã CTV (lộ mã); mã cũ hết hiệu lực ngay, không cấp lại cho ai
+      x-permission: affiliate.manage
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeCodeRequest"
+      responses:
+        "200":
+          description: CTV với mã mới
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Affiliate"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliates/{id}/erase-personal-data:
+    post:
+      operationId: eraseAffiliatePersonalData
+      summary: Xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (giữ họ tên, mã số thuế, sổ, kỳ chi)
+      x-permission: affiliate.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AffiliateVersionRequest"
+      responses:
+        "200":
+          description: CTV sau khi xóa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Affiliate"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliates/{id}/payout-profile:
+    put:
+      operationId: putAffiliatePayoutProfile
+      summary: Nhân viên nhập hộ hồ sơ nhận tiền (mã hóa; phải duyệt lại sau mỗi lần sửa)
+      x-permission: affiliate.manage
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayoutProfileInput"
+      responses:
+        "200":
+          description: Hồ sơ dạng che
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaskedPayoutProfile"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliates/{id}/payout-profile/reveal:
+    post:
+      operationId: revealAffiliatePayoutProfile
+      summary: Xem số định danh, mã số thuế, số tài khoản đầy đủ một lần (ghi nhật ký)
+      x-permission: affiliate.payout_profile.read
+      x-idempotency: no-replay
+      x-idempotency-reason: "Trả số giấy tờ và tài khoản đầy đủ một lần, không lưu thân"
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Hồ sơ đầy đủ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FullPayoutProfile"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliates/{id}/payout-profile/verify:
+    post:
+      operationId: verifyAffiliatePayoutProfile
+      summary: Duyệt hồ sơ nhận tiền (tên chủ tài khoản khác tên CTV cần lý do)
+      x-permission: affiliate.payout.approve
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyProfileRequest"
+      responses:
+        "200":
+          description: Hồ sơ dạng che
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaskedPayoutProfile"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliates/{id}/adjustments:
+    post:
+      operationId: createAffiliateAdjustment
+      summary: Bút toán điều chỉnh (±) vào ngăn được duyệt của CTV, có lý do
+      x-permission: affiliate.adjust
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdjustmentRequest"
+      responses:
+        "201":
+          description: Số dư sau điều chỉnh
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateBalances"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliates/{id}/ledger:
+    get:
+      operationId: getAffiliateLedger
+      summary: Sổ bút toán của CTV, mới nhất trước
+      x-permission: affiliate.read
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Một trang bút toán
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateLedger"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-terms:
+    get:
+      operationId: listAffiliateTerms
+      summary: Các phiên bản điều khoản CTV
+      x-permission: affiliate.read
+      responses:
+        "200":
+          description: Điều khoản
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateTermsList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createAffiliateTerms
+      summary: Soạn bản nháp điều khoản CTV
+      x-permission: affiliate.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTermsRequest"
+      responses:
+        "201":
+          description: Bản nháp
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateTerms"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-terms/{id}/publish:
+    post:
+      operationId: publishAffiliateTerms
+      summary: Phát hành điều khoản; bản đã phát hành không sửa được, CTV phải chấp nhận bản mới
+      x-permission: affiliate.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Bản đã phát hành
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateTerms"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-settings:
+    get:
+      operationId: getAffiliateSettings
+      summary: Cài đặt chương trình CTV
+      x-permission: affiliate.read
+      responses:
+        "200":
+          description: Cài đặt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateSettings"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: updateAffiliateSettings
+      summary: Lưu cài đặt; mở chương trình cần quy tắc mặc định đã duyệt, điều khoản đã phát hành (mở hẳn thêm kỳ thử xong, thuế xác nhận)
+      x-permission: affiliate.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AffiliateSettings"
+      responses:
+        "200":
+          description: Cài đặt sau khi lưu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateSettings"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-settings/tax-confirmation:
+    post:
+      operationId: confirmAffiliateTaxPolicy
+      summary: Xác nhận chính sách thuế sau ý kiến kế toán (ghi chú ≥ 10 ký tự)
+      x-permission: affiliate.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaxConfirmRequest"
+      responses:
+        "200":
+          description: Cài đặt sau khi xác nhận
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateSettings"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-settings/unlock-payouts:
+    post:
+      operationId: unlockAffiliatePayouts
+      summary: Mở khóa kỳ chi sau khi đối soát đã khớp lại
+      x-permission: affiliate.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AffiliateVersionRequest"
+      responses:
+        "200":
+          description: Cài đặt sau khi mở khóa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateSettings"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-commission-rules:
+    get:
+      operationId: listAffiliateCommissionRules
+      summary: Quy tắc hoa hồng (nháp trước, rồi mới nhất trước)
+      x-permission: affiliate.read
+      responses:
+        "200":
+          description: Quy tắc
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommissionRuleList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createAffiliateCommissionRule
+      summary: Soạn quy tắc nháp (ruleKey có = phiên bản mới của quy tắc đó)
+      x-permission: affiliate.rules.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommissionRuleRequest"
+      responses:
+        "201":
+          description: Quy tắc nháp
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommissionRule"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-commission-rules/preview:
+    get:
+      operationId: previewAffiliateCommissionRule
+      summary: Quy tắc sẽ áp cho CTV mua biến thể lúc at
+      x-permission: affiliate.read
+      parameters:
+        - name: affiliateId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: variantId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: at
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Quy tắc khớp (rỗng khi không có)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommissionRulePreview"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-commission-rules/{id}/approve:
+    post:
+      operationId: approveAffiliateCommissionRule
+      summary: Duyệt quy tắc nháp (không hồi tố; bản cũ cùng quy tắc hết hiệu lực khi bản mới bắt đầu)
+      x-permission: affiliate.rules.approve
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Quy tắc đã duyệt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommissionRule"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-commission-rules/{id}/retire:
+    post:
+      operationId: retireAffiliateCommissionRule
+      summary: Ngừng quy tắc từ bây giờ (đơn cũ giữ tỷ lệ cũ)
+      x-permission: affiliate.rules.approve
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Quy tắc đã ngừng
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommissionRule"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-attributions:
+    get:
+      operationId: listAffiliateAttributions
+      summary: Ghi nhận đơn cho CTV (lọc tạm giữ, CTV, đơn)
+      x-permission: affiliate.read
+      parameters:
+        - name: reviewStatus
+          in: query
+          schema:
+            $ref: "#/components/schemas/AttributionReviewStatus"
+        - name: affiliateId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: orderId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Một trang ghi nhận
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttributionList"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-attributions/{id}/review:
+    post:
+      operationId: reviewAffiliateAttribution
+      summary: 'Xử lý ghi nhận tạm giữ: cho tính hay không tính (kèm lý do)'
+      x-permission: affiliate.attribution.manage
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewAttributionRequest"
+      responses:
+        "200":
+          description: Ghi nhận sau khi xử lý
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attribution"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-attributions/by-order/{orderId}:
+    get:
+      operationId: getAffiliateOrderAttribution
+      summary: Ghi nhận của một đơn (404 khi đơn không gắn CTV)
+      x-permission: affiliate.read
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Ghi nhận
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attribution"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: setAffiliateOrderAttribution
+      summary: Gắn, đổi hay bỏ CTV của đơn web; đơn đã giao, hủy, hoàn cần thêm affiliate.attribution.override
+      x-permission: affiliate.attribution.manage
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetAttributionRequest"
+      responses:
+        "200":
+          description: Ghi nhận sau khi đổi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attribution"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-commissions:
+    get:
+      operationId: listAffiliateCommissions
+      summary: Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn)
+      x-permission: affiliate.read
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/CommissionStatus"
+        - name: missingRule
+          in: query
+          schema:
+            type: boolean
+        - name: affiliateId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: orderId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Một trang hoa hồng
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommissionList"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-commissions/export:
+    get:
+      operationId: exportAffiliateCommissions
+      summary: Tệp Excel sổ hoa hồng theo bộ lọc (tối đa 20.000 dòng, mới nhất trước)
+      x-permission: affiliate.read
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/CommissionStatus"
+        - name: affiliateId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Tệp .xlsx
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-commissions/{id}:
+    get:
+      operationId: getAffiliateCommission
+      summary: 'Một hoa hồng kèm chuỗi truy vết: bút toán, khoản chi, ghi nhận, lượt bấm'
+      x-permission: affiliate.read
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+      responses:
+        "200":
+          description: Hoa hồng và truy vết
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommissionDetail"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-payout-runs:
+    get:
+      operationId: listAffiliatePayoutRuns
+      summary: Các kỳ chi (thử và thật), mới nhất trước
+      x-permission: affiliate.read
+      responses:
+        "200":
+          description: Kỳ chi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutRunList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createAffiliatePayoutRun
+      summary: Lập kỳ chi tháng (thử hay thật) và dựng ngay các khoản từ sổ
+      x-permission: affiliate.payout.prepare
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePayoutRunRequest"
+      responses:
+        "201":
+          description: Kỳ chi kèm khoản
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutRunDetail"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-payout-runs/{id}:
+    get:
+      operationId: getAffiliatePayoutRun
+      summary: Kỳ chi và từng khoản (không số tài khoản)
+      x-permission: affiliate.read
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+      responses:
+        "200":
+          description: Kỳ chi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutRunDetail"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-payout-runs/{id}/refresh:
+    post:
+      operationId: refreshAffiliatePayoutRun
+      summary: Dựng lại khoản của kỳ nháp theo sổ hiện tại
+      x-permission: affiliate.payout.prepare
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AffiliateVersionRequest"
+      responses:
+        "200":
+          description: Kỳ chi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutRunDetail"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-payout-runs/{id}/cancel:
+    post:
+      operationId: cancelAffiliatePayoutRun
+      summary: Hủy kỳ chưa có khoản nào đã trả
+      x-permission: affiliate.payout.prepare
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AffiliateVersionRequest"
+      responses:
+        "200":
+          description: Kỳ chi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutRunDetail"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-payout-runs/{id}/approve:
+    post:
+      operationId: approveAffiliatePayoutRun
+      summary: Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409 payout_stale, bấm Làm mới)
+      x-permission: affiliate.payout.approve
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AffiliateVersionRequest"
+      responses:
+        "200":
+          description: Kỳ chi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutRunDetail"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-payout-runs/{id}/complete-trial:
+    post:
+      operationId: completeAffiliatePayoutTrial
+      summary: Đóng kỳ thử sau khi kế toán đối soát (ghi chú); từ đó lập được kỳ thật
+      x-permission: affiliate.payout.approve
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteTrialRequest"
+      responses:
+        "200":
+          description: Kỳ chi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutRunDetail"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-payout-runs/{id}/export:
+    get:
+      operationId: exportAffiliatePayoutRun
+      summary: Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê thuế); ghi nhật ký
+      x-permission: affiliate.payout_profile.read
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+      responses:
+        "200":
+          description: Tệp .xlsx
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-payouts/{id}/paid:
+    post:
+      operationId: recordAffiliatePayoutPaid
+      summary: Ghi khoản đã chuyển khoản tay (mã giao dịch, ngày)
+      x-permission: affiliate.payout.approve
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordPaidRequest"
+      responses:
+        "200":
+          description: Khoản
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payout"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-payouts/{id}/failed:
+    post:
+      operationId: markAffiliatePayoutFailed
+      summary: Ghi khoản chuyển không thành; dòng sổ về kỳ sau
+      x-permission: affiliate.payout.approve
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FailPayoutRequest"
+      responses:
+        "200":
+          description: Khoản
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payout"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-reconcile-runs:
+    get:
+      operationId: listAffiliateReconcileRuns
+      summary: Các lần đối soát sổ CTV gần nhất
+      x-permission: affiliate.read
+      responses:
+        "200":
+          description: Lần đối soát
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconcileRunList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: runAffiliateReconcile
+      summary: Đối soát ngay
+      x-permission: affiliate.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "201":
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateReconcileRun"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-reports/summary:
+    get:
+      operationId: getAffiliateReport
+      summary: 'Báo cáo CTV trong khoảng ngày: lượt bấm, đơn, khách cũ, hủy, doanh thu đã giao, hoa hồng theo trạng thái'
+      x-permission: affiliate.read
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: affiliateId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Báo cáo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateReport"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/affiliate/config:
+    get:
+      operationId: webAffiliateConfig
+      summary: Website đọc cấu hình chương trình CTV (bật chưa, số ngày nhớ link, tên cookie)
+      x-auth: service_key
+      x-permission: web.affiliate.track
+      responses:
+        "200":
+          description: Cấu hình
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAffiliateConfig"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/affiliate/codes/{code}:
+    get:
+      operationId: webAffiliateResolveCode
+      summary: Mã giới thiệu có hiệu lực không (chỉ trả mã, không tên)
+      x-auth: service_key
+      x-permission: web.affiliate.track
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 20
+      responses:
+        "200":
+          description: Kết quả tra mã
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAffiliateCode"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/affiliate/clicks:
+    post:
+      operationId: webAffiliateRecordClick
+      summary: Website ghi lượt bấm link CTV (clickId do website sinh, gửi lại không thành lượt thứ hai)
+      x-auth: service_key
+      x-permission: web.affiliate.track
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebAffiliateClickRequest"
+      responses:
+        "201":
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAffiliateClickResult"
+        "503":
+          $ref: "#/components/responses/RetryLater"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/affiliate/terms/current:
+    get:
+      operationId: webAffiliateCurrentTerms
+      summary: Điều khoản CTV hiện hành (404 khi chưa phát hành)
+      x-auth: service_key
+      x-permission: web.affiliate.portal
+      responses:
+        "200":
+          description: Điều khoản
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateTerms"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/affiliate/applications:
+    post:
+      operationId: webAffiliateApply
+      summary: Tài khoản người mua đăng ký CTV (chấp nhận điều khoản hiện hành)
+      x-auth: service_key
+      x-permission: web.affiliate.portal
+      parameters:
+        - $ref: "#/components/parameters/WebAccountID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebAffiliateApplyRequest"
+      responses:
+        "201":
+          description: Trạng thái CTV của tài khoản
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAffiliateMe"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/affiliate/me:
+    get:
+      operationId: webAffiliateMe
+      summary: 'Trang CTV của tài khoản người mua: trạng thái, mã, số dư, điều khoản cần chấp nhận, hồ sơ che'
+      x-auth: service_key
+      x-permission: web.affiliate.portal
+      parameters:
+        - $ref: "#/components/parameters/WebAccountID"
+      responses:
+        "200":
+          description: Trang CTV
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAffiliateMe"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/affiliate/me/terms-acceptances:
+    post:
+      operationId: webAffiliateAcceptTerms
+      summary: CTV chấp nhận bản điều khoản hiện hành
+      x-auth: service_key
+      x-permission: web.affiliate.portal
+      parameters:
+        - $ref: "#/components/parameters/WebAccountID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebAcceptTermsRequest"
+      responses:
+        "200":
+          description: Trang CTV
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAffiliateMe"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/affiliate/me/payout-profile:
+    put:
+      operationId: webAffiliatePutPayoutProfile
+      summary: CTV nhập hồ sơ nhận tiền; trả về dạng che
+      x-auth: service_key
+      x-permission: web.affiliate.portal
+      parameters:
+        - $ref: "#/components/parameters/WebAccountID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayoutProfileInput"
+      responses:
+        "200":
+          description: Hồ sơ dạng che
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaskedPayoutProfile"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/affiliate/me/links:
+    get:
+      operationId: webAffiliateListLinks
+      summary: Link đã lưu của CTV kèm lượt bấm 30 ngày
+      x-auth: service_key
+      x-permission: web.affiliate.portal
+      parameters:
+        - $ref: "#/components/parameters/WebAccountID"
+      responses:
+        "200":
+          description: Link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAffiliateLinkList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: webAffiliateCreateLink
+      summary: Tạo link cho một trang của website
+      x-auth: service_key
+      x-permission: web.affiliate.portal
+      parameters:
+        - $ref: "#/components/parameters/WebAccountID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebCreateLinkRequest"
+      responses:
+        "201":
+          description: Link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAffiliateLink"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/affiliate/me/links/{id}/archive:
+    post:
+      operationId: webAffiliateArchiveLink
+      summary: Cất link
+      x-auth: service_key
+      x-permission: web.affiliate.portal
+      parameters:
+        - $ref: "#/components/parameters/WebAccountID"
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Đã cất
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/affiliate/me/orders:
+    get:
+      operationId: webAffiliateOrders
+      summary: Đơn đã ghi nhận cho CTV (mã đơn che, không dữ liệu khách)
+      x-auth: service_key
+      x-permission: web.affiliate.portal
+      parameters:
+        - $ref: "#/components/parameters/WebAccountID"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Đơn
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAffiliateOrderList"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/affiliate/me/payouts:
+    get:
+      operationId: webAffiliatePayouts
+      summary: Các khoản chi của CTV (kỳ thật)
+      x-auth: service_key
+      x-permission: web.affiliate.portal
+      parameters:
+        - $ref: "#/components/parameters/WebAccountID"
+      responses:
+        "200":
+          description: Khoản chi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAffiliatePayoutList"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/affiliate/me/stats:
+    get:
+      operationId: webAffiliateStats
+      summary: Lượt bấm, đơn theo ngày của CTV (tối đa 92 ngày)
+      x-auth: service_key
+      x-permission: web.affiliate.portal
+      parameters:
+        - $ref: "#/components/parameters/WebAccountID"
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Thống kê
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAffiliateStats"
+        default:
+          $ref: "#/components/responses/Error"
 components:
   parameters:
+    AffiliateID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    WebAccountID:
+      name: X-Web-Account-Id
+      in: header
+      required: true
+      description: Mã tài khoản người mua do website đã xác thực (không bao giờ lấy từ trình duyệt)
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9_-]{1,64}$"
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -10926,6 +12219,32 @@ components:
         - run_closed
         - decider_invalid
         - exit_not_met
+        # Module CTV (affiliate)
+        - not_affiliate
+        - affiliate_phone_taken
+        - already_applied
+        - terms_outdated
+        - terms_exists
+        - program_closed
+        - pilot_full
+        - tier_closed
+        - identity_unverified
+        - retroactive_rule
+        - self_approval
+        - payout_stale
+        - payouts_locked
+        - trial_required
+        - tax_unconfirmed
+        - period_not_ended
+        - run_exists
+        - attribution_locked
+        - balance_open
+        - click_too_old
+        - holder_mismatch
+        - keys_missing
+        - policy_incomplete
+        - default_rule_needed
+        - profile_unverified
       properties:
         error:
           type: string
@@ -24625,3 +25944,1420 @@ components:
           format: uuid
         sku:
           type: string
+    # ---- Module CTV (affiliate). Tiền: Money (≥ 0) hay SignedMoney (số dư được duyệt có thể âm).
+    AffiliateStatus:
+      type: string
+      enum: [pending, active, suspended, closed, rejected]
+    AffiliateTier:
+      type: string
+      enum: [referrer, ctv, koc, strategic]
+    CommissionStatus:
+      type: string
+      enum: [estimated, pending, approved, paid, cancelled]
+    AttributionReviewStatus:
+      type: string
+      enum: [ok, held, rejected]
+    AffiliateBalances:
+      type: object
+      required: [estimated, pending, approved, paid, taxWithheld]
+      properties:
+        estimated:
+          $ref: "#/components/schemas/Money"
+        pending:
+          $ref: "#/components/schemas/Money"
+        approved:
+          $ref: "#/components/schemas/SignedMoney"
+        paid:
+          $ref: "#/components/schemas/Money"
+        taxWithheld:
+          $ref: "#/components/schemas/Money"
+    Affiliate:
+      type: object
+      required: [id, fullName, tier, status, statusReason, appliedVia, identityVerified, termsAccepted, createdAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        fullName:
+          type: string
+        phone:
+          type: string
+          description: Chỉ có khi người xem có affiliate.manage
+        email:
+          type: string
+        tier:
+          $ref: "#/components/schemas/AffiliateTier"
+        status:
+          $ref: "#/components/schemas/AffiliateStatus"
+        statusReason:
+          type: string
+        channels:
+          type: string
+        appliedVia:
+          type: string
+          enum: [web, staff]
+        webAccountLinked:
+          type: boolean
+        identityVerified:
+          type: boolean
+        identityMethod:
+          type: string
+        identityNote:
+          type: string
+        identityVerifiedAt:
+          type: string
+          format: date-time
+        termsAccepted:
+          type: boolean
+          description: Đã chấp nhận bản điều khoản hiện hành
+        approvedAt:
+          type: string
+          format: date-time
+        erasedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+    AffiliateListItem:
+      allOf:
+        - $ref: "#/components/schemas/Affiliate"
+        - type: object
+          required: [hasProfile, profileVerified, pending, approved, ordersRecent, deliveredRecent]
+          properties:
+            hasProfile:
+              type: boolean
+            profileVerified:
+              type: boolean
+            pending:
+              $ref: "#/components/schemas/Money"
+            approved:
+              $ref: "#/components/schemas/SignedMoney"
+            ordersRecent:
+              description: Đơn được ghi nhận 30 ngày qua (không tính đơn bị từ chối).
+              type: integer
+              format: int32
+            deliveredRecent:
+              description: Tiền tính hoa hồng của món đã giao xong trong các đơn đó.
+              $ref: "#/components/schemas/Money"
+    AffiliateList:
+      type: object
+      required: [items, counts]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AffiliateListItem"
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int32
+        nextCursor:
+          type: string
+        summary:
+          $ref: "#/components/schemas/AffiliateListSummary"
+    AffiliateDetail:
+      type: object
+      required: [affiliate, balances, profile, links]
+      properties:
+        affiliate:
+          $ref: "#/components/schemas/Affiliate"
+        balances:
+          $ref: "#/components/schemas/AffiliateBalances"
+        profile:
+          $ref: "#/components/schemas/MaskedPayoutProfile"
+        links:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebAffiliateLink"
+    AffiliateInput:
+      type: object
+      additionalProperties: false
+      required: [fullName, phone]
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        phone:
+          $ref: "#/components/schemas/PhoneInput"
+        email:
+          type: string
+          maxLength: 200
+        tier:
+          $ref: "#/components/schemas/AffiliateTier"
+        channels:
+          type: string
+          maxLength: 1000
+          description: Kênh của CTV (Facebook, TikTok…), mỗi dòng một link
+        webAccountId:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+    UpdateAffiliateRequest:
+      allOf:
+        - $ref: "#/components/schemas/AffiliateInput"
+        - $ref: "#/components/schemas/AffiliateVersionRequest"
+    AffiliateVersionRequest:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+    VerifyIdentityRequest:
+      type: object
+      additionalProperties: false
+      required: [version, method]
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        method:
+          type: string
+          enum: [in_person, video_call, vneid, other]
+        note:
+          type: string
+          maxLength: 200
+          description: Không chứa số giấy tờ
+    ApproveAffiliateRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        tier:
+          $ref: "#/components/schemas/AffiliateTier"
+        code:
+          type: string
+          pattern: "^[A-Za-z0-9]{4,12}$"
+    AffiliateStatusRequest:
+      type: object
+      additionalProperties: false
+      required: [version, status]
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        status:
+          type: string
+          enum: [rejected, suspended, active, closed]
+        reason:
+          type: string
+          maxLength: 500
+    ChangeCodeRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        code:
+          type: string
+          pattern: "^[A-Za-z0-9]{4,12}$"
+    PayoutProfileInput:
+      type: object
+      additionalProperties: false
+      required: [idNumber, bankBin, bankName, bankAccount, accountHolder]
+      properties:
+        idNumber:
+          type: string
+          pattern: "^[0-9]{12}$"
+        taxCode:
+          type: string
+          pattern: "^([0-9]{10}|[0-9]{13})?$"
+        bankBin:
+          type: string
+          pattern: "^[0-9]{6}$"
+        bankName:
+          type: string
+          minLength: 1
+          maxLength: 120
+        bankAccount:
+          type: string
+          pattern: "^[0-9]{6,20}$"
+        accountHolder:
+          type: string
+          minLength: 1
+          maxLength: 120
+        taxCommitment:
+          type: boolean
+    MaskedPayoutProfile:
+      type: object
+      required: [exists, verified, holderMatches, taxCommitment, idLast4, taxCodeLast4, bankLast4, bankBin, bankName, accountHolder, version]
+      properties:
+        exists:
+          type: boolean
+        verified:
+          type: boolean
+        holderMatches:
+          type: boolean
+        taxCommitment:
+          type: boolean
+        idLast4:
+          type: string
+        taxCodeLast4:
+          type: string
+        bankLast4:
+          type: string
+        bankBin:
+          type: string
+        bankName:
+          type: string
+        accountHolder:
+          type: string
+        verifiedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    FullPayoutProfile:
+      allOf:
+        - $ref: "#/components/schemas/MaskedPayoutProfile"
+        - type: object
+          required: [idNumber, taxCode, bankAccount]
+          properties:
+            idNumber:
+              type: string
+            taxCode:
+              type: string
+            bankAccount:
+              type: string
+    VerifyProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        reason:
+          type: string
+          maxLength: 500
+    AdjustmentRequest:
+      type: object
+      additionalProperties: false
+      required: [amount, reason]
+      properties:
+        amount:
+          $ref: "#/components/schemas/SignedMoney"
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 500
+    LedgerEntry:
+      type: object
+      required: [id, kind, reason, actorType, createdAt, orderCode, pending, approved, paid, taxWithheld]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [accrual, approve, reversal, clawback, adjustment, payout]
+        reason:
+          type: string
+        actorType:
+          type: string
+        actorName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        commissionId:
+          type: string
+          format: uuid
+        payoutId:
+          type: string
+          format: uuid
+        orderCode:
+          type: string
+        pending:
+          $ref: "#/components/schemas/SignedMoney"
+        approved:
+          $ref: "#/components/schemas/SignedMoney"
+        paid:
+          $ref: "#/components/schemas/SignedMoney"
+        taxWithheld:
+          $ref: "#/components/schemas/SignedMoney"
+    AffiliateLedger:
+      type: object
+      required: [items, balances]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LedgerEntry"
+        balances:
+          $ref: "#/components/schemas/AffiliateBalances"
+        nextCursor:
+          type: string
+    AffiliateTerms:
+      type: object
+      required: [id, version, title, body, createdAt, published]
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        published:
+          type: boolean
+        publishedAt:
+          type: string
+          format: date-time
+    AffiliateTermsList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AffiliateTerms"
+        currentId:
+          type: string
+          format: uuid
+    CreateTermsRequest:
+      type: object
+      additionalProperties: false
+      required: [version, title, body]
+      properties:
+        version:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}(\\.[0-9]{1,2})?$"
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        body:
+          type: string
+          minLength: 1
+          maxLength: 50000
+    AffiliateTaxPolicy:
+      type: object
+      required: [rateBp, threshold]
+      properties:
+        rateBp:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 3000
+        threshold:
+          $ref: "#/components/schemas/Money"
+        confirmedAt:
+          type: string
+          format: date-time
+    AffiliateSettings:
+      type: object
+      required: [mode, model, windowDays, codeBeatsLink, proxyOrders, approveWaitDays, requireCodSettled, payoutThreshold, twoPersonPayout, twoPersonRules, pilotMaxActive, openTiers, burstThreshold, tax, version]
+      properties:
+        mode:
+          type: string
+          enum: ["off", pilot, "on"]
+        model:
+          type: string
+          enum: [last_click, first_click]
+        windowDays:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 30
+        codeBeatsLink:
+          type: boolean
+        proxyOrders:
+          type: boolean
+        approveWaitDays:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 60
+        requireCodSettled:
+          type: boolean
+        payoutThreshold:
+          $ref: "#/components/schemas/Money"
+        twoPersonPayout:
+          type: boolean
+        twoPersonRules:
+          type: boolean
+        pilotMaxActive:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 500
+        openTiers:
+          type: array
+          items:
+            $ref: "#/components/schemas/AffiliateTier"
+        burstThreshold:
+          type: integer
+          format: int32
+          minimum: 2
+          maximum: 50
+        tax:
+          $ref: "#/components/schemas/AffiliateTaxPolicy"
+        taxNote:
+          type: string
+        payoutsLocked:
+          type: boolean
+        activeCount:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+    TaxConfirmRequest:
+      type: object
+      additionalProperties: false
+      required: [version, note]
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+        note:
+          type: string
+          minLength: 10
+          maxLength: 500
+    CommissionRule:
+      type: object
+      required: [id, ruleKey, ruleVersion, name, scope, rateBp, status, createdAt, affiliateCode, productName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        ruleKey:
+          type: string
+          format: uuid
+        ruleVersion:
+          type: integer
+          format: int32
+        name:
+          type: string
+        scope:
+          type: string
+          enum: [affiliate, product, tier, default]
+        affiliateId:
+          type: string
+          format: uuid
+        affiliateCode:
+          type: string
+        productId:
+          type: string
+          format: uuid
+        productName:
+          type: string
+        categoryId:
+          type: string
+          format: uuid
+        tier:
+          $ref: "#/components/schemas/AffiliateTier"
+        rateBp:
+          type: integer
+          format: int32
+        validFrom:
+          type: string
+          format: date-time
+        validTo:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [draft, approved, retired]
+        createdAt:
+          type: string
+          format: date-time
+        approvedAt:
+          type: string
+          format: date-time
+        ordersRecent:
+          description: Số đơn đã áp quy tắc trong 30 ngày qua (chỉ có ở danh sách).
+          type: integer
+          format: int32
+        approvedByName:
+          type: string
+    CommissionRuleList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommissionRule"
+    CreateCommissionRuleRequest:
+      type: object
+      additionalProperties: false
+      required: [name, scope, rateBp]
+      properties:
+        ruleKey:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        scope:
+          type: string
+          enum: [affiliate, product, tier, default]
+        affiliateId:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        tier:
+          $ref: "#/components/schemas/AffiliateTier"
+        rateBp:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 3000
+        validFrom:
+          type: string
+          format: date-time
+        validTo:
+          type: string
+          format: date-time
+    CommissionRulePreview:
+      type: object
+      required: [found]
+      properties:
+        found:
+          type: boolean
+        rule:
+          $ref: "#/components/schemas/CommissionRule"
+    Attribution:
+      type: object
+      required: [id, orderId, affiliateId, affiliateCode, affiliateName, orderCode, orderStatus, sourceType, model, windowDays, reviewStatus, reviewReason, attributedAt, commission, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderId:
+          type: string
+          format: uuid
+        orderCode:
+          type: string
+        orderStatus:
+          type: string
+        affiliateId:
+          type: string
+          format: uuid
+        affiliateCode:
+          type: string
+        affiliateName:
+          type: string
+        sourceType:
+          type: string
+          enum: [link, code, proxy_order, exchange, staff]
+        model:
+          type: string
+        windowDays:
+          type: integer
+          format: int32
+        reviewStatus:
+          $ref: "#/components/schemas/AttributionReviewStatus"
+        reviewReason:
+          type: string
+        attributedAt:
+          type: string
+          format: date-time
+        grandTotal:
+          $ref: "#/components/schemas/Money"
+        commission:
+          $ref: "#/components/schemas/Money"
+        version:
+          type: integer
+          format: int64
+    AttributionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Attribution"
+        nextCursor:
+          type: string
+    ReviewAttributionRequest:
+      type: object
+      additionalProperties: false
+      required: [version, release]
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        release:
+          type: boolean
+          description: true cho tính, false không tính
+        reason:
+          type: string
+          maxLength: 500
+    SetAttributionRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        affiliateId:
+          type: string
+          format: uuid
+          description: Rỗng là bỏ ghi nhận
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Version của ghi nhận hiện có (bỏ qua khi đơn chưa gắn)
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 500
+    Commission:
+      type: object
+      required: [id, orderId, orderCode, orderItemId, affiliateId, affiliateCode, affiliateName, sku, productName, quantity, eligibleAmount, reversedAmount, returnedQty, status, cancelReason, reviewStatus, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderId:
+          type: string
+          format: uuid
+        orderCode:
+          type: string
+        orderItemId:
+          type: string
+          format: uuid
+        affiliateId:
+          type: string
+          format: uuid
+        affiliateCode:
+          type: string
+        affiliateName:
+          type: string
+        sku:
+          type: string
+        productName:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+        eligibleAmount:
+          $ref: "#/components/schemas/Money"
+        rateBp:
+          type: integer
+          format: int32
+        amount:
+          $ref: "#/components/schemas/Money"
+        reversedAmount:
+          $ref: "#/components/schemas/Money"
+        returnedQty:
+          type: integer
+          format: int32
+        status:
+          $ref: "#/components/schemas/CommissionStatus"
+        cancelReason:
+          type: string
+        reviewStatus:
+          $ref: "#/components/schemas/AttributionReviewStatus"
+        deliveredAt:
+          type: string
+          format: date-time
+        approveAfter:
+          type: string
+          format: date-time
+        approvedAt:
+          type: string
+          format: date-time
+        paidAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    CommissionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Commission"
+        nextCursor:
+          type: string
+        summary:
+          $ref: "#/components/schemas/CommissionSummary"
+    CommissionPayoutRef:
+      type: object
+      required: [payoutId, period, status, referenceLast4]
+      properties:
+        payoutId:
+          type: string
+          format: uuid
+        period:
+          type: string
+        status:
+          type: string
+        paidAt:
+          type: string
+          format: date-time
+        referenceLast4:
+          type: string
+    CommissionDetail:
+      type: object
+      required: [commission, attribution, ledger, payouts]
+      properties:
+        commission:
+          $ref: "#/components/schemas/Commission"
+        attribution:
+          $ref: "#/components/schemas/Attribution"
+        ledger:
+          type: array
+          items:
+            $ref: "#/components/schemas/LedgerEntry"
+        payouts:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommissionPayoutRef"
+    PayoutRun:
+      type: object
+      required: [id, period, kind, status, threshold, tax, preparedAt, payable, netTotal, paidCount, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        period:
+          type: string
+        kind:
+          type: string
+          enum: [trial, real]
+        status:
+          type: string
+          enum: [draft, approved, closed, cancelled]
+        threshold:
+          $ref: "#/components/schemas/Money"
+        tax:
+          $ref: "#/components/schemas/AffiliateTaxPolicy"
+        preparedBy:
+          type: string
+          format: uuid
+        preparedAt:
+          type: string
+          format: date-time
+        approvedBy:
+          type: string
+          format: uuid
+        approvedAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+        closedAt:
+          type: string
+          format: date-time
+        payable:
+          type: integer
+          format: int32
+        netTotal:
+          $ref: "#/components/schemas/Money"
+        paidCount:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+        blockedCount:
+          description: Số khoản bị chặn (chỉ có ở danh sách kỳ).
+          type: integer
+          format: int32
+        preparedByName:
+          type: string
+        approvedByName:
+          type: string
+    PayoutRunList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayoutRun"
+        year:
+          $ref: "#/components/schemas/PayoutYear"
+    Payout:
+      type: object
+      required: [id, runId, affiliateId, affiliateCode, affiliateName, trial, gross, taxWithheld, net, status, blockedReasons, blockedLabels, carryReason, failedReason, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        runId:
+          type: string
+          format: uuid
+        affiliateId:
+          type: string
+          format: uuid
+        affiliateCode:
+          type: string
+        affiliateName:
+          type: string
+        trial:
+          type: boolean
+        gross:
+          $ref: "#/components/schemas/SignedMoney"
+        taxWithheld:
+          $ref: "#/components/schemas/Money"
+        net:
+          $ref: "#/components/schemas/SignedMoney"
+        status:
+          type: string
+          enum: [draft, blocked, carried, approved, paid, failed]
+        blockedReasons:
+          type: array
+          items:
+            type: string
+        blockedLabels:
+          type: array
+          items:
+            type: string
+        carryReason:
+          type: string
+        bankReference:
+          type: string
+        paidAt:
+          type: string
+          format: date-time
+        failedReason:
+          type: string
+        version:
+          type: integer
+          format: int64
+        bankName:
+          type: string
+        accountLast4:
+          description: 4 số cuối tài khoản nhận (chỉ có ở chi tiết kỳ).
+          type: string
+        accountHolder:
+          type: string
+    PayoutRunDetail:
+      type: object
+      required: [run, payouts]
+      properties:
+        run:
+          $ref: "#/components/schemas/PayoutRun"
+        payouts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Payout"
+    CreatePayoutRunRequest:
+      type: object
+      additionalProperties: false
+      required: [period, kind]
+      properties:
+        period:
+          type: string
+          pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+        kind:
+          type: string
+          enum: [trial, real]
+    CompleteTrialRequest:
+      type: object
+      additionalProperties: false
+      required: [version, note]
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        note:
+          type: string
+          minLength: 10
+          maxLength: 1000
+    RecordPaidRequest:
+      type: object
+      additionalProperties: false
+      required: [version, bankReference, paidAt]
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        bankReference:
+          type: string
+          minLength: 1
+          maxLength: 64
+        paidAt:
+          type: string
+          format: date-time
+    FailPayoutRequest:
+      type: object
+      additionalProperties: false
+      required: [version, reason]
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    AffiliateReconcileFinding:
+      type: object
+      required: [check, refId, got, want]
+      properties:
+        check:
+          type: string
+        refId:
+          type: string
+          format: uuid
+        got:
+          $ref: "#/components/schemas/SignedMoney"
+        want:
+          $ref: "#/components/schemas/SignedMoney"
+    AffiliateReconcileRun:
+      type: object
+      required: [id, ranAt, ok, findings]
+      properties:
+        id:
+          type: string
+          format: uuid
+        ranAt:
+          type: string
+          format: date-time
+        ok:
+          type: boolean
+        findings:
+          type: array
+          items:
+            $ref: "#/components/schemas/AffiliateReconcileFinding"
+    ReconcileRunList:
+      type: object
+      required: [items, payoutsLocked]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AffiliateReconcileRun"
+        payoutsLocked:
+          type: boolean
+    AffiliateReportRow:
+      type: object
+      required: [affiliateId, code, fullName, tier, clicks, orders, returningOrders, cancelledOrders, deliveredAmount, estimated, pending, approved, paid, deliveredOrders, keptOrders, commission]
+      properties:
+        affiliateId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        fullName:
+          type: string
+        tier:
+          $ref: "#/components/schemas/AffiliateTier"
+        clicks:
+          type: integer
+          format: int32
+        orders:
+          type: integer
+          format: int32
+        returningOrders:
+          type: integer
+          format: int32
+        cancelledOrders:
+          type: integer
+          format: int32
+        deliveredAmount:
+          $ref: "#/components/schemas/Money"
+        estimated:
+          $ref: "#/components/schemas/Money"
+        pending:
+          $ref: "#/components/schemas/Money"
+        approved:
+          $ref: "#/components/schemas/Money"
+        paid:
+          $ref: "#/components/schemas/Money"
+        deliveredOrders:
+          description: Đơn có món đã giao xong.
+          type: integer
+          format: int32
+        keptOrders:
+          description: Đơn khách giữ hàng (trạng thái đã giao, không hoàn).
+          type: integer
+          format: int32
+        commission:
+          description: Hoa hồng còn hiệu lực (dự kiến tới đã trả).
+          $ref: "#/components/schemas/Money"
+    AffiliateDayRow:
+      type: object
+      required: [day, clicks, orders, commission]
+      properties:
+        day:
+          type: string
+        clicks:
+          type: integer
+          format: int32
+        orders:
+          type: integer
+          format: int32
+        commission:
+          $ref: "#/components/schemas/Money"
+    AffiliateListSummary:
+      type: object
+      required: [approvedTotal, readyCount, activeRecent, monthDelivered, prevMonthDelivered]
+      properties:
+        approvedTotal:
+          description: Tổng hoa hồng chờ chi (số dư được duyệt của mọi CTV).
+          $ref: "#/components/schemas/SignedMoney"
+        readyCount:
+          description: Số CTV có số dư chờ chi từ ngưỡng chi trở lên.
+          type: integer
+          format: int32
+        activeRecent:
+          description: Số CTV có đơn trong 30 ngày qua.
+          type: integer
+          format: int32
+        monthDelivered:
+          $ref: "#/components/schemas/Money"
+        prevMonthDelivered:
+          $ref: "#/components/schemas/Money"
+    CommissionSummary:
+      type: object
+      required: [estimated, estimatedItems, pending, pendingItems, approved, approvedItems, paidMonth, paidMonthAffiliates]
+      properties:
+        estimated:
+          $ref: "#/components/schemas/Money"
+        estimatedItems:
+          type: integer
+          format: int32
+        pending:
+          $ref: "#/components/schemas/Money"
+        pendingItems:
+          type: integer
+          format: int32
+        approved:
+          $ref: "#/components/schemas/Money"
+        approvedItems:
+          type: integer
+          format: int32
+        paidMonth:
+          description: Đã trả trong tháng này (theo ngày trả, giờ Việt Nam).
+          $ref: "#/components/schemas/Money"
+        paidMonthAffiliates:
+          type: integer
+          format: int32
+    PayoutYear:
+      type: object
+      required: [net, tax, runs]
+      properties:
+        net:
+          description: Thực nhận đã chi từ đầu năm.
+          $ref: "#/components/schemas/Money"
+        tax:
+          $ref: "#/components/schemas/Money"
+        runs:
+          type: integer
+          format: int32
+    AffiliateFunnel:
+      type: object
+      required: [orders, notCancelled, delivered, kept, shopOrders, shopKept, shopDelivered]
+      properties:
+        orders:
+          type: integer
+          format: int32
+        notCancelled:
+          type: integer
+          format: int32
+        delivered:
+          type: integer
+          format: int32
+        kept:
+          type: integer
+          format: int32
+        shopOrders:
+          description: Đơn của cả shop tạo trong khoảng.
+          type: integer
+          format: int32
+        shopKept:
+          type: integer
+          format: int32
+        shopDelivered:
+          description: Doanh thu đã giao của cả shop (tiền hàng sau giảm giá, đơn đã giao).
+          $ref: "#/components/schemas/Money"
+    AffiliateReportTotals:
+      type: object
+      required: [clicks, orders, deliveredAmount, commission]
+      properties:
+        clicks:
+          type: integer
+          format: int32
+        orders:
+          type: integer
+          format: int32
+        deliveredAmount:
+          $ref: "#/components/schemas/Money"
+        commission:
+          $ref: "#/components/schemas/Money"
+    AffiliateReport:
+      type: object
+      required: [byAffiliate, byDay]
+      properties:
+        byAffiliate:
+          type: array
+          items:
+            $ref: "#/components/schemas/AffiliateReportRow"
+        byDay:
+          type: array
+          items:
+            $ref: "#/components/schemas/AffiliateDayRow"
+        funnel:
+          $ref: "#/components/schemas/AffiliateFunnel"
+        previous:
+          $ref: "#/components/schemas/AffiliateReportTotals"
+    WebAffiliateConfig:
+      type: object
+      required: [enabled, mode, model, windowDays, cookieName]
+      properties:
+        enabled:
+          type: boolean
+        mode:
+          type: string
+        model:
+          type: string
+        windowDays:
+          type: integer
+          format: int32
+        cookieName:
+          type: string
+    WebAffiliateCode:
+      type: object
+      required: [valid, code]
+      properties:
+        valid:
+          type: boolean
+        code:
+          type: string
+    WebAffiliateClickRequest:
+      type: object
+      additionalProperties: false
+      required: [clickId, code, landingPath, sessionKeyHash, occurredAt]
+      properties:
+        clickId:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 20
+        landingPath:
+          type: string
+          maxLength: 512
+        sessionKeyHash:
+          type: string
+          pattern: "^[0-9a-fA-F]{64}$"
+          description: HMAC-SHA256 của phiên trình duyệt, tính ở website
+        userAgent:
+          type: string
+          maxLength: 256
+          description: Chỉ để phân loại, không lưu
+        occurredAt:
+          type: string
+          format: date-time
+    WebAffiliateClickResult:
+      type: object
+      required: [valid, counted, code, windowDays]
+      properties:
+        valid:
+          type: boolean
+        counted:
+          type: boolean
+        code:
+          type: string
+        windowDays:
+          type: integer
+          format: int32
+    WebAffiliateApplyRequest:
+      type: object
+      additionalProperties: false
+      required: [fullName, phone, termsId]
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        phone:
+          $ref: "#/components/schemas/PhoneInput"
+        email:
+          type: string
+          maxLength: 200
+        channels:
+          type: string
+          maxLength: 1000
+        termsId:
+          type: string
+          format: uuid
+    WebAffiliateMe:
+      type: object
+      required: [status, code, tier, balances, profile, nextPayoutThreshold]
+      properties:
+        status:
+          $ref: "#/components/schemas/AffiliateStatus"
+        code:
+          type: string
+        tier:
+          $ref: "#/components/schemas/AffiliateTier"
+        statusReason:
+          type: string
+        balances:
+          $ref: "#/components/schemas/AffiliateBalances"
+        profile:
+          $ref: "#/components/schemas/MaskedPayoutProfile"
+        termsRequired:
+          $ref: "#/components/schemas/AffiliateTerms"
+        nextPayoutThreshold:
+          $ref: "#/components/schemas/Money"
+    WebAcceptTermsRequest:
+      type: object
+      additionalProperties: false
+      required: [termsId]
+      properties:
+        termsId:
+          type: string
+          format: uuid
+    WebCreateLinkRequest:
+      type: object
+      additionalProperties: false
+      required: [landingPath]
+      properties:
+        landingPath:
+          type: string
+          maxLength: 512
+        label:
+          type: string
+          maxLength: 80
+    WebAffiliateLink:
+      type: object
+      required: [id, landingPath, label, clicks30d, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        landingPath:
+          type: string
+        label:
+          type: string
+        clicks30d:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+    WebAffiliateLinkList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebAffiliateLink"
+    WebAffiliateOrder:
+      type: object
+      required: [id, orderCodeMasked, createdAt, state, reason, eligibleAmount, commission]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderCodeMasked:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        state:
+          type: string
+          enum: [estimated, pending, approved, paid, cancelled, held, not_counted]
+        reason:
+          type: string
+        eligibleAmount:
+          $ref: "#/components/schemas/Money"
+        commission:
+          $ref: "#/components/schemas/Money"
+        approveAfter:
+          type: string
+          format: date-time
+    WebAffiliateOrderList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebAffiliateOrder"
+        nextCursor:
+          type: string
+    WebAffiliatePayout:
+      type: object
+      required: [period, gross, taxWithheld, net, status, referenceLast4]
+      properties:
+        period:
+          type: string
+        gross:
+          $ref: "#/components/schemas/SignedMoney"
+        taxWithheld:
+          $ref: "#/components/schemas/Money"
+        net:
+          $ref: "#/components/schemas/SignedMoney"
+        status:
+          type: string
+        paidAt:
+          type: string
+          format: date-time
+        referenceLast4:
+          type: string
+    WebAffiliatePayoutList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebAffiliatePayout"
+    WebAffiliateStats:
+      type: object
+      required: [clicks, orders, byDay]
+      properties:
+        clicks:
+          type: integer
+          format: int32
+        orders:
+          type: integer
+          format: int32
+        byDay:
+          type: array
+          items:
+            $ref: "#/components/schemas/AffiliateDayRow"

@@ -15,6 +15,8 @@ export const NAV_GROUPS = [
   "Tiền",
   "Khách hàng",
   "Khuyến mãi",
+  // Chương trình cộng tác viên: một mục menu "CTV" sau Khuyến mãi.
+  "CTV",
   // M5 (mục "Xếp module" của kế hoạch M5, HV01 của docs/mockups/m5): nhóm "Website" tạo ở Task 208 (M5-25, Khóa dịch
   // vụ, Hãng trên web); Banner, Bộ phối (Task 459, 460), Nhận đơn web (Task 462) dùng lại nhóm này. Thứ tự mục ghim ở
   // screens.test.tsx. "Nhật ký thao tác" (Task 462) ở nhóm "Quản trị".

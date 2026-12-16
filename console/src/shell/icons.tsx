@@ -12,6 +12,7 @@ const PATHS: Record<MenuKey | "menu" | "search" | "plus", ReactNode> = {
   stock: <path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9" />,
   customers: <path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0" />,
   promo: <path d="M3 12l9-9h8v8l-9 9zM16 8h.01" />,
+  affiliate: <path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 20a6 6 0 0112 0M17 8h4M19 6v4M16 14a5 5 0 015 5" />,
   website: <path d="M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18" />,
   cod: <path d="M3 7h18v11H3zM3 11h18M7 15h3" />,
   reports: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,

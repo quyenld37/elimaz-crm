@@ -8001,6 +8001,681 @@ export type AmbiguousCodeCandidate = {
     sku: string;
 };
 
+export type AffiliateStatus = 'pending' | 'active' | 'suspended' | 'closed' | 'rejected';
+
+export type AffiliateTier = 'referrer' | 'ctv' | 'koc' | 'strategic';
+
+export type CommissionStatus = 'estimated' | 'pending' | 'approved' | 'paid' | 'cancelled';
+
+export type AttributionReviewStatus = 'ok' | 'held' | 'rejected';
+
+export type AffiliateBalances = {
+    estimated: Money;
+    pending: Money;
+    approved: SignedMoney;
+    paid: Money;
+    taxWithheld: Money;
+};
+
+export type Affiliate = {
+    id: string;
+    code?: string;
+    fullName: string;
+    /**
+     * Chỉ có khi người xem có affiliate.manage
+     */
+    phone?: string;
+    email?: string;
+    tier: AffiliateTier;
+    status: AffiliateStatus;
+    statusReason: string;
+    channels?: string;
+    appliedVia: 'web' | 'staff';
+    webAccountLinked?: boolean;
+    identityVerified: boolean;
+    identityMethod?: string;
+    identityNote?: string;
+    identityVerifiedAt?: string;
+    /**
+     * Đã chấp nhận bản điều khoản hiện hành
+     */
+    termsAccepted: boolean;
+    approvedAt?: string;
+    erasedAt?: string;
+    createdAt: string;
+    version: number;
+};
+
+export type AffiliateListItem = Affiliate & {
+    hasProfile: boolean;
+    profileVerified: boolean;
+    pending: Money;
+    approved: SignedMoney;
+    /**
+     * Đơn được ghi nhận 30 ngày qua (không tính đơn bị từ chối).
+     */
+    ordersRecent: number;
+    deliveredRecent: Money;
+};
+
+export type AffiliateList = {
+    items: Array<AffiliateListItem>;
+    counts: {
+        [key: string]: number;
+    };
+    nextCursor?: string;
+    summary?: AffiliateListSummary;
+};
+
+export type AffiliateDetail = {
+    affiliate: Affiliate;
+    balances: AffiliateBalances;
+    profile: MaskedPayoutProfile;
+    links: Array<WebAffiliateLink>;
+};
+
+export type AffiliateInput = {
+    fullName: string;
+    phone: PhoneInput;
+    email?: string;
+    tier?: AffiliateTier;
+    /**
+     * Kênh của CTV (Facebook, TikTok…), mỗi dòng một link
+     */
+    channels?: string;
+    webAccountId?: string;
+};
+
+export type UpdateAffiliateRequest = AffiliateInput & AffiliateVersionRequest;
+
+export type AffiliateVersionRequest = {
+    version: number;
+};
+
+export type VerifyIdentityRequest = {
+    version: number;
+    method: 'in_person' | 'video_call' | 'vneid' | 'other';
+    /**
+     * Không chứa số giấy tờ
+     */
+    note?: string;
+};
+
+export type ApproveAffiliateRequest = {
+    version: number;
+    tier?: AffiliateTier;
+    code?: string;
+};
+
+export type AffiliateStatusRequest = {
+    version: number;
+    status: 'rejected' | 'suspended' | 'active' | 'closed';
+    reason?: string;
+};
+
+export type ChangeCodeRequest = {
+    version: number;
+    code?: string;
+};
+
+export type PayoutProfileInput = {
+    idNumber: string;
+    taxCode?: string;
+    bankBin: string;
+    bankName: string;
+    bankAccount: string;
+    accountHolder: string;
+    taxCommitment?: boolean;
+};
+
+export type MaskedPayoutProfile = {
+    exists: boolean;
+    verified: boolean;
+    holderMatches: boolean;
+    taxCommitment: boolean;
+    idLast4: string;
+    taxCodeLast4: string;
+    bankLast4: string;
+    bankBin: string;
+    bankName: string;
+    accountHolder: string;
+    verifiedAt?: string;
+    updatedAt?: string;
+    version: number;
+};
+
+export type FullPayoutProfile = MaskedPayoutProfile & {
+    idNumber: string;
+    taxCode: string;
+    bankAccount: string;
+};
+
+export type VerifyProfileRequest = {
+    version: number;
+    reason?: string;
+};
+
+export type AdjustmentRequest = {
+    amount: SignedMoney;
+    reason: string;
+};
+
+export type LedgerEntry = {
+    id: string;
+    kind: 'accrual' | 'approve' | 'reversal' | 'clawback' | 'adjustment' | 'payout';
+    reason: string;
+    actorType: string;
+    actorName?: string;
+    createdAt: string;
+    commissionId?: string;
+    payoutId?: string;
+    orderCode: string;
+    pending: SignedMoney;
+    approved: SignedMoney;
+    paid: SignedMoney;
+    taxWithheld: SignedMoney;
+};
+
+export type AffiliateLedger = {
+    items: Array<LedgerEntry>;
+    balances: AffiliateBalances;
+    nextCursor?: string;
+};
+
+export type AffiliateTerms = {
+    id: string;
+    version: string;
+    title: string;
+    body: string;
+    createdAt: string;
+    published: boolean;
+    publishedAt?: string;
+};
+
+export type AffiliateTermsList = {
+    items: Array<AffiliateTerms>;
+    currentId?: string;
+};
+
+export type CreateTermsRequest = {
+    version: string;
+    title: string;
+    body: string;
+};
+
+export type AffiliateTaxPolicy = {
+    rateBp: number;
+    threshold: Money;
+    confirmedAt?: string;
+};
+
+export type AffiliateSettings = {
+    mode: 'off' | 'pilot' | 'on';
+    model: 'last_click' | 'first_click';
+    windowDays: number;
+    codeBeatsLink: boolean;
+    proxyOrders: boolean;
+    approveWaitDays: number;
+    requireCodSettled: boolean;
+    payoutThreshold: Money;
+    twoPersonPayout: boolean;
+    twoPersonRules: boolean;
+    pilotMaxActive: number;
+    openTiers: Array<AffiliateTier>;
+    burstThreshold: number;
+    tax: AffiliateTaxPolicy;
+    taxNote?: string;
+    payoutsLocked?: boolean;
+    activeCount?: number;
+    version: number;
+};
+
+export type TaxConfirmRequest = {
+    version: number;
+    note: string;
+};
+
+export type CommissionRule = {
+    id: string;
+    ruleKey: string;
+    ruleVersion: number;
+    name: string;
+    scope: 'affiliate' | 'product' | 'tier' | 'default';
+    affiliateId?: string;
+    affiliateCode: string;
+    productId?: string;
+    productName: string;
+    categoryId?: string;
+    tier?: AffiliateTier;
+    rateBp: number;
+    validFrom?: string;
+    validTo?: string;
+    status: 'draft' | 'approved' | 'retired';
+    createdAt: string;
+    approvedAt?: string;
+    /**
+     * Số đơn đã áp quy tắc trong 30 ngày qua (chỉ có ở danh sách).
+     */
+    ordersRecent?: number;
+    approvedByName?: string;
+};
+
+export type CommissionRuleList = {
+    items: Array<CommissionRule>;
+};
+
+export type CreateCommissionRuleRequest = {
+    ruleKey?: string;
+    name: string;
+    scope: 'affiliate' | 'product' | 'tier' | 'default';
+    affiliateId?: string;
+    productId?: string;
+    categoryId?: string;
+    tier?: AffiliateTier;
+    rateBp: number;
+    validFrom?: string;
+    validTo?: string;
+};
+
+export type CommissionRulePreview = {
+    found: boolean;
+    rule?: CommissionRule;
+};
+
+export type Attribution = {
+    id: string;
+    orderId: string;
+    orderCode: string;
+    orderStatus: string;
+    affiliateId: string;
+    affiliateCode: string;
+    affiliateName: string;
+    sourceType: 'link' | 'code' | 'proxy_order' | 'exchange' | 'staff';
+    model: string;
+    windowDays: number;
+    reviewStatus: AttributionReviewStatus;
+    reviewReason: string;
+    attributedAt: string;
+    grandTotal?: Money;
+    commission: Money;
+    version: number;
+};
+
+export type AttributionList = {
+    items: Array<Attribution>;
+    nextCursor?: string;
+};
+
+export type ReviewAttributionRequest = {
+    version: number;
+    /**
+     * true cho tính, false không tính
+     */
+    release: boolean;
+    reason?: string;
+};
+
+export type SetAttributionRequest = {
+    /**
+     * Rỗng là bỏ ghi nhận
+     */
+    affiliateId?: string;
+    /**
+     * Version của ghi nhận hiện có (bỏ qua khi đơn chưa gắn)
+     */
+    version?: number;
+    reason: string;
+};
+
+export type Commission = {
+    id: string;
+    orderId: string;
+    orderCode: string;
+    orderItemId: string;
+    affiliateId: string;
+    affiliateCode: string;
+    affiliateName: string;
+    sku: string;
+    productName: string;
+    quantity: number;
+    eligibleAmount: Money;
+    rateBp?: number;
+    amount?: Money;
+    reversedAmount: Money;
+    returnedQty: number;
+    status: CommissionStatus;
+    cancelReason: string;
+    reviewStatus: AttributionReviewStatus;
+    deliveredAt?: string;
+    approveAfter?: string;
+    approvedAt?: string;
+    paidAt?: string;
+    createdAt: string;
+};
+
+export type CommissionList = {
+    items: Array<Commission>;
+    nextCursor?: string;
+    summary?: CommissionSummary;
+};
+
+export type CommissionPayoutRef = {
+    payoutId: string;
+    period: string;
+    status: string;
+    paidAt?: string;
+    referenceLast4: string;
+};
+
+export type CommissionDetail = {
+    commission: Commission;
+    attribution: Attribution;
+    ledger: Array<LedgerEntry>;
+    payouts: Array<CommissionPayoutRef>;
+};
+
+export type PayoutRun = {
+    id: string;
+    period: string;
+    kind: 'trial' | 'real';
+    status: 'draft' | 'approved' | 'closed' | 'cancelled';
+    threshold: Money;
+    tax: AffiliateTaxPolicy;
+    preparedBy?: string;
+    preparedAt: string;
+    approvedBy?: string;
+    approvedAt?: string;
+    note?: string;
+    closedAt?: string;
+    payable: number;
+    netTotal: Money;
+    paidCount: number;
+    version: number;
+    /**
+     * Số khoản bị chặn (chỉ có ở danh sách kỳ).
+     */
+    blockedCount?: number;
+    preparedByName?: string;
+    approvedByName?: string;
+};
+
+export type PayoutRunList = {
+    items: Array<PayoutRun>;
+    year?: PayoutYear;
+};
+
+export type Payout = {
+    id: string;
+    runId: string;
+    affiliateId: string;
+    affiliateCode: string;
+    affiliateName: string;
+    trial: boolean;
+    gross: SignedMoney;
+    taxWithheld: Money;
+    net: SignedMoney;
+    status: 'draft' | 'blocked' | 'carried' | 'approved' | 'paid' | 'failed';
+    blockedReasons: Array<string>;
+    blockedLabels: Array<string>;
+    carryReason: string;
+    bankReference?: string;
+    paidAt?: string;
+    failedReason: string;
+    version: number;
+    bankName?: string;
+    /**
+     * 4 số cuối tài khoản nhận (chỉ có ở chi tiết kỳ).
+     */
+    accountLast4?: string;
+    accountHolder?: string;
+};
+
+export type PayoutRunDetail = {
+    run: PayoutRun;
+    payouts: Array<Payout>;
+};
+
+export type CreatePayoutRunRequest = {
+    period: string;
+    kind: 'trial' | 'real';
+};
+
+export type CompleteTrialRequest = {
+    version: number;
+    note: string;
+};
+
+export type RecordPaidRequest = {
+    version: number;
+    bankReference: string;
+    paidAt: string;
+};
+
+export type FailPayoutRequest = {
+    version: number;
+    reason: string;
+};
+
+export type AffiliateReconcileFinding = {
+    check: string;
+    refId: string;
+    got: SignedMoney;
+    want: SignedMoney;
+};
+
+export type AffiliateReconcileRun = {
+    id: string;
+    ranAt: string;
+    ok: boolean;
+    findings: Array<AffiliateReconcileFinding>;
+};
+
+export type ReconcileRunList = {
+    items: Array<AffiliateReconcileRun>;
+    payoutsLocked: boolean;
+};
+
+export type AffiliateReportRow = {
+    affiliateId: string;
+    code: string;
+    fullName: string;
+    tier: AffiliateTier;
+    clicks: number;
+    orders: number;
+    returningOrders: number;
+    cancelledOrders: number;
+    deliveredAmount: Money;
+    estimated: Money;
+    pending: Money;
+    approved: Money;
+    paid: Money;
+    /**
+     * Đơn có món đã giao xong.
+     */
+    deliveredOrders: number;
+    /**
+     * Đơn khách giữ hàng (trạng thái đã giao, không hoàn).
+     */
+    keptOrders: number;
+    commission: Money;
+};
+
+export type AffiliateDayRow = {
+    day: string;
+    clicks: number;
+    orders: number;
+    commission: Money;
+};
+
+export type AffiliateListSummary = {
+    approvedTotal: SignedMoney;
+    /**
+     * Số CTV có số dư chờ chi từ ngưỡng chi trở lên.
+     */
+    readyCount: number;
+    /**
+     * Số CTV có đơn trong 30 ngày qua.
+     */
+    activeRecent: number;
+    monthDelivered: Money;
+    prevMonthDelivered: Money;
+};
+
+export type CommissionSummary = {
+    estimated: Money;
+    estimatedItems: number;
+    pending: Money;
+    pendingItems: number;
+    approved: Money;
+    approvedItems: number;
+    paidMonth: Money;
+    paidMonthAffiliates: number;
+};
+
+export type PayoutYear = {
+    net: Money;
+    tax: Money;
+    runs: number;
+};
+
+export type AffiliateFunnel = {
+    orders: number;
+    notCancelled: number;
+    delivered: number;
+    kept: number;
+    /**
+     * Đơn của cả shop tạo trong khoảng.
+     */
+    shopOrders: number;
+    shopKept: number;
+    shopDelivered: Money;
+};
+
+export type AffiliateReportTotals = {
+    clicks: number;
+    orders: number;
+    deliveredAmount: Money;
+    commission: Money;
+};
+
+export type AffiliateReport = {
+    byAffiliate: Array<AffiliateReportRow>;
+    byDay: Array<AffiliateDayRow>;
+    funnel?: AffiliateFunnel;
+    previous?: AffiliateReportTotals;
+};
+
+export type WebAffiliateConfig = {
+    enabled: boolean;
+    mode: string;
+    model: string;
+    windowDays: number;
+    cookieName: string;
+};
+
+export type WebAffiliateCode = {
+    valid: boolean;
+    code: string;
+};
+
+export type WebAffiliateClickRequest = {
+    clickId: string;
+    code: string;
+    landingPath: string;
+    /**
+     * HMAC-SHA256 của phiên trình duyệt, tính ở website
+     */
+    sessionKeyHash: string;
+    /**
+     * Chỉ để phân loại, không lưu
+     */
+    userAgent?: string;
+    occurredAt: string;
+};
+
+export type WebAffiliateClickResult = {
+    valid: boolean;
+    counted: boolean;
+    code: string;
+    windowDays: number;
+};
+
+export type WebAffiliateApplyRequest = {
+    fullName: string;
+    phone: PhoneInput;
+    email?: string;
+    channels?: string;
+    termsId: string;
+};
+
+export type WebAffiliateMe = {
+    status: AffiliateStatus;
+    code: string;
+    tier: AffiliateTier;
+    statusReason?: string;
+    balances: AffiliateBalances;
+    profile: MaskedPayoutProfile;
+    termsRequired?: AffiliateTerms;
+    nextPayoutThreshold: Money;
+};
+
+export type WebAcceptTermsRequest = {
+    termsId: string;
+};
+
+export type WebCreateLinkRequest = {
+    landingPath: string;
+    label?: string;
+};
+
+export type WebAffiliateLink = {
+    id: string;
+    landingPath: string;
+    label: string;
+    clicks30d: number;
+    createdAt: string;
+};
+
+export type WebAffiliateLinkList = {
+    items: Array<WebAffiliateLink>;
+};
+
+export type WebAffiliateOrder = {
+    id: string;
+    orderCodeMasked: string;
+    createdAt: string;
+    state: 'estimated' | 'pending' | 'approved' | 'paid' | 'cancelled' | 'held' | 'not_counted';
+    reason: string;
+    eligibleAmount: Money;
+    commission: Money;
+    approveAfter?: string;
+};
+
+export type WebAffiliateOrderList = {
+    items: Array<WebAffiliateOrder>;
+    nextCursor?: string;
+};
+
+export type WebAffiliatePayout = {
+    period: string;
+    gross: SignedMoney;
+    taxWithheld: Money;
+    net: SignedMoney;
+    status: string;
+    paidAt?: string;
+    referenceLast4: string;
+};
+
+export type WebAffiliatePayoutList = {
+    items: Array<WebAffiliatePayout>;
+};
+
+export type WebAffiliateStats = {
+    clicks: number;
+    orders: number;
+    byDay: Array<AffiliateDayRow>;
+};
+
 export type ProductWritable = {
     id: string;
     code: string;
@@ -8028,6 +8703,13 @@ export type ConnectFacebookPageRequestWritable = {
     sessionId?: string;
     systemUserToken?: string;
 };
+
+export type AffiliateId = string;
+
+/**
+ * Mã tài khoản người mua do website đã xác thực (không bao giờ lấy từ trình duyệt)
+ */
+export type WebAccountId = string;
 
 /**
  * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
@@ -21979,3 +22661,1878 @@ export type CloseWatchResponses = {
 };
 
 export type CloseWatchResponse = CloseWatchResponses[keyof CloseWatchResponses];
+
+export type ListAffiliatesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        status?: AffiliateStatus;
+        q?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/affiliates';
+};
+
+export type ListAffiliatesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListAffiliatesError = ListAffiliatesErrors[keyof ListAffiliatesErrors];
+
+export type ListAffiliatesResponses = {
+    /**
+     * Một trang CTV kèm số đếm theo trạng thái
+     */
+    200: AffiliateList;
+};
+
+export type ListAffiliatesResponse = ListAffiliatesResponses[keyof ListAffiliatesResponses];
+
+export type CreateAffiliateData = {
+    body: AffiliateInput;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/affiliates';
+};
+
+export type CreateAffiliateErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateAffiliateError = CreateAffiliateErrors[keyof CreateAffiliateErrors];
+
+export type CreateAffiliateResponses = {
+    /**
+     * CTV vừa tạo
+     */
+    201: Affiliate;
+};
+
+export type CreateAffiliateResponse = CreateAffiliateResponses[keyof CreateAffiliateResponses];
+
+export type GetAffiliateData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliates/{id}';
+};
+
+export type GetAffiliateErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetAffiliateError = GetAffiliateErrors[keyof GetAffiliateErrors];
+
+export type GetAffiliateResponses = {
+    /**
+     * Hồ sơ CTV
+     */
+    200: AffiliateDetail;
+};
+
+export type GetAffiliateResponse = GetAffiliateResponses[keyof GetAffiliateResponses];
+
+export type UpdateAffiliateData = {
+    body: UpdateAffiliateRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliates/{id}';
+};
+
+export type UpdateAffiliateErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateAffiliateError = UpdateAffiliateErrors[keyof UpdateAffiliateErrors];
+
+export type UpdateAffiliateResponses = {
+    /**
+     * CTV sau khi sửa
+     */
+    200: Affiliate;
+};
+
+export type UpdateAffiliateResponse = UpdateAffiliateResponses[keyof UpdateAffiliateResponses];
+
+export type VerifyAffiliateIdentityData = {
+    body: VerifyIdentityRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliates/{id}/verify-identity';
+};
+
+export type VerifyAffiliateIdentityErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type VerifyAffiliateIdentityError = VerifyAffiliateIdentityErrors[keyof VerifyAffiliateIdentityErrors];
+
+export type VerifyAffiliateIdentityResponses = {
+    /**
+     * CTV sau khi xác thực
+     */
+    200: Affiliate;
+};
+
+export type VerifyAffiliateIdentityResponse = VerifyAffiliateIdentityResponses[keyof VerifyAffiliateIdentityResponses];
+
+export type ApproveAffiliateData = {
+    body: ApproveAffiliateRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliates/{id}/approve';
+};
+
+export type ApproveAffiliateErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ApproveAffiliateError = ApproveAffiliateErrors[keyof ApproveAffiliateErrors];
+
+export type ApproveAffiliateResponses = {
+    /**
+     * CTV đang hoạt động
+     */
+    200: Affiliate;
+};
+
+export type ApproveAffiliateResponse = ApproveAffiliateResponses[keyof ApproveAffiliateResponses];
+
+export type SetAffiliateStatusData = {
+    body: AffiliateStatusRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliates/{id}/status';
+};
+
+export type SetAffiliateStatusErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SetAffiliateStatusError = SetAffiliateStatusErrors[keyof SetAffiliateStatusErrors];
+
+export type SetAffiliateStatusResponses = {
+    /**
+     * CTV sau khi đổi
+     */
+    200: Affiliate;
+};
+
+export type SetAffiliateStatusResponse = SetAffiliateStatusResponses[keyof SetAffiliateStatusResponses];
+
+export type ChangeAffiliateCodeData = {
+    body: ChangeCodeRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliates/{id}/code';
+};
+
+export type ChangeAffiliateCodeErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ChangeAffiliateCodeError = ChangeAffiliateCodeErrors[keyof ChangeAffiliateCodeErrors];
+
+export type ChangeAffiliateCodeResponses = {
+    /**
+     * CTV với mã mới
+     */
+    200: Affiliate;
+};
+
+export type ChangeAffiliateCodeResponse = ChangeAffiliateCodeResponses[keyof ChangeAffiliateCodeResponses];
+
+export type EraseAffiliatePersonalDataData = {
+    body: AffiliateVersionRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliates/{id}/erase-personal-data';
+};
+
+export type EraseAffiliatePersonalDataErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type EraseAffiliatePersonalDataError = EraseAffiliatePersonalDataErrors[keyof EraseAffiliatePersonalDataErrors];
+
+export type EraseAffiliatePersonalDataResponses = {
+    /**
+     * CTV sau khi xóa
+     */
+    200: Affiliate;
+};
+
+export type EraseAffiliatePersonalDataResponse = EraseAffiliatePersonalDataResponses[keyof EraseAffiliatePersonalDataResponses];
+
+export type PutAffiliatePayoutProfileData = {
+    body: PayoutProfileInput;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliates/{id}/payout-profile';
+};
+
+export type PutAffiliatePayoutProfileErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutAffiliatePayoutProfileError = PutAffiliatePayoutProfileErrors[keyof PutAffiliatePayoutProfileErrors];
+
+export type PutAffiliatePayoutProfileResponses = {
+    /**
+     * Hồ sơ dạng che
+     */
+    200: MaskedPayoutProfile;
+};
+
+export type PutAffiliatePayoutProfileResponse = PutAffiliatePayoutProfileResponses[keyof PutAffiliatePayoutProfileResponses];
+
+export type RevealAffiliatePayoutProfileData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliates/{id}/payout-profile/reveal';
+};
+
+export type RevealAffiliatePayoutProfileErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RevealAffiliatePayoutProfileError = RevealAffiliatePayoutProfileErrors[keyof RevealAffiliatePayoutProfileErrors];
+
+export type RevealAffiliatePayoutProfileResponses = {
+    /**
+     * Hồ sơ đầy đủ
+     */
+    200: FullPayoutProfile;
+};
+
+export type RevealAffiliatePayoutProfileResponse = RevealAffiliatePayoutProfileResponses[keyof RevealAffiliatePayoutProfileResponses];
+
+export type VerifyAffiliatePayoutProfileData = {
+    body: VerifyProfileRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliates/{id}/payout-profile/verify';
+};
+
+export type VerifyAffiliatePayoutProfileErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type VerifyAffiliatePayoutProfileError = VerifyAffiliatePayoutProfileErrors[keyof VerifyAffiliatePayoutProfileErrors];
+
+export type VerifyAffiliatePayoutProfileResponses = {
+    /**
+     * Hồ sơ dạng che
+     */
+    200: MaskedPayoutProfile;
+};
+
+export type VerifyAffiliatePayoutProfileResponse = VerifyAffiliatePayoutProfileResponses[keyof VerifyAffiliatePayoutProfileResponses];
+
+export type CreateAffiliateAdjustmentData = {
+    body: AdjustmentRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliates/{id}/adjustments';
+};
+
+export type CreateAffiliateAdjustmentErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateAffiliateAdjustmentError = CreateAffiliateAdjustmentErrors[keyof CreateAffiliateAdjustmentErrors];
+
+export type CreateAffiliateAdjustmentResponses = {
+    /**
+     * Số dư sau điều chỉnh
+     */
+    201: AffiliateBalances;
+};
+
+export type CreateAffiliateAdjustmentResponse = CreateAffiliateAdjustmentResponses[keyof CreateAffiliateAdjustmentResponses];
+
+export type GetAffiliateLedgerData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/affiliates/{id}/ledger';
+};
+
+export type GetAffiliateLedgerErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetAffiliateLedgerError = GetAffiliateLedgerErrors[keyof GetAffiliateLedgerErrors];
+
+export type GetAffiliateLedgerResponses = {
+    /**
+     * Một trang bút toán
+     */
+    200: AffiliateLedger;
+};
+
+export type GetAffiliateLedgerResponse = GetAffiliateLedgerResponses[keyof GetAffiliateLedgerResponses];
+
+export type ListAffiliateTermsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/affiliate-terms';
+};
+
+export type ListAffiliateTermsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListAffiliateTermsError = ListAffiliateTermsErrors[keyof ListAffiliateTermsErrors];
+
+export type ListAffiliateTermsResponses = {
+    /**
+     * Điều khoản
+     */
+    200: AffiliateTermsList;
+};
+
+export type ListAffiliateTermsResponse = ListAffiliateTermsResponses[keyof ListAffiliateTermsResponses];
+
+export type CreateAffiliateTermsData = {
+    body: CreateTermsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/affiliate-terms';
+};
+
+export type CreateAffiliateTermsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateAffiliateTermsError = CreateAffiliateTermsErrors[keyof CreateAffiliateTermsErrors];
+
+export type CreateAffiliateTermsResponses = {
+    /**
+     * Bản nháp
+     */
+    201: AffiliateTerms;
+};
+
+export type CreateAffiliateTermsResponse = CreateAffiliateTermsResponses[keyof CreateAffiliateTermsResponses];
+
+export type PublishAffiliateTermsData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-terms/{id}/publish';
+};
+
+export type PublishAffiliateTermsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PublishAffiliateTermsError = PublishAffiliateTermsErrors[keyof PublishAffiliateTermsErrors];
+
+export type PublishAffiliateTermsResponses = {
+    /**
+     * Bản đã phát hành
+     */
+    200: AffiliateTerms;
+};
+
+export type PublishAffiliateTermsResponse = PublishAffiliateTermsResponses[keyof PublishAffiliateTermsResponses];
+
+export type GetAffiliateSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/affiliate-settings';
+};
+
+export type GetAffiliateSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetAffiliateSettingsError = GetAffiliateSettingsErrors[keyof GetAffiliateSettingsErrors];
+
+export type GetAffiliateSettingsResponses = {
+    /**
+     * Cài đặt
+     */
+    200: AffiliateSettings;
+};
+
+export type GetAffiliateSettingsResponse = GetAffiliateSettingsResponses[keyof GetAffiliateSettingsResponses];
+
+export type UpdateAffiliateSettingsData = {
+    body: AffiliateSettings;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/affiliate-settings';
+};
+
+export type UpdateAffiliateSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateAffiliateSettingsError = UpdateAffiliateSettingsErrors[keyof UpdateAffiliateSettingsErrors];
+
+export type UpdateAffiliateSettingsResponses = {
+    /**
+     * Cài đặt sau khi lưu
+     */
+    200: AffiliateSettings;
+};
+
+export type UpdateAffiliateSettingsResponse = UpdateAffiliateSettingsResponses[keyof UpdateAffiliateSettingsResponses];
+
+export type ConfirmAffiliateTaxPolicyData = {
+    body: TaxConfirmRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/affiliate-settings/tax-confirmation';
+};
+
+export type ConfirmAffiliateTaxPolicyErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ConfirmAffiliateTaxPolicyError = ConfirmAffiliateTaxPolicyErrors[keyof ConfirmAffiliateTaxPolicyErrors];
+
+export type ConfirmAffiliateTaxPolicyResponses = {
+    /**
+     * Cài đặt sau khi xác nhận
+     */
+    200: AffiliateSettings;
+};
+
+export type ConfirmAffiliateTaxPolicyResponse = ConfirmAffiliateTaxPolicyResponses[keyof ConfirmAffiliateTaxPolicyResponses];
+
+export type UnlockAffiliatePayoutsData = {
+    body: AffiliateVersionRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/affiliate-settings/unlock-payouts';
+};
+
+export type UnlockAffiliatePayoutsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UnlockAffiliatePayoutsError = UnlockAffiliatePayoutsErrors[keyof UnlockAffiliatePayoutsErrors];
+
+export type UnlockAffiliatePayoutsResponses = {
+    /**
+     * Cài đặt sau khi mở khóa
+     */
+    200: AffiliateSettings;
+};
+
+export type UnlockAffiliatePayoutsResponse = UnlockAffiliatePayoutsResponses[keyof UnlockAffiliatePayoutsResponses];
+
+export type ListAffiliateCommissionRulesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/affiliate-commission-rules';
+};
+
+export type ListAffiliateCommissionRulesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListAffiliateCommissionRulesError = ListAffiliateCommissionRulesErrors[keyof ListAffiliateCommissionRulesErrors];
+
+export type ListAffiliateCommissionRulesResponses = {
+    /**
+     * Quy tắc
+     */
+    200: CommissionRuleList;
+};
+
+export type ListAffiliateCommissionRulesResponse = ListAffiliateCommissionRulesResponses[keyof ListAffiliateCommissionRulesResponses];
+
+export type CreateAffiliateCommissionRuleData = {
+    body: CreateCommissionRuleRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/affiliate-commission-rules';
+};
+
+export type CreateAffiliateCommissionRuleErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateAffiliateCommissionRuleError = CreateAffiliateCommissionRuleErrors[keyof CreateAffiliateCommissionRuleErrors];
+
+export type CreateAffiliateCommissionRuleResponses = {
+    /**
+     * Quy tắc nháp
+     */
+    201: CommissionRule;
+};
+
+export type CreateAffiliateCommissionRuleResponse = CreateAffiliateCommissionRuleResponses[keyof CreateAffiliateCommissionRuleResponses];
+
+export type PreviewAffiliateCommissionRuleData = {
+    body?: never;
+    path?: never;
+    query: {
+        affiliateId: string;
+        variantId: string;
+        at?: string;
+    };
+    url: '/api/v1/affiliate-commission-rules/preview';
+};
+
+export type PreviewAffiliateCommissionRuleErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PreviewAffiliateCommissionRuleError = PreviewAffiliateCommissionRuleErrors[keyof PreviewAffiliateCommissionRuleErrors];
+
+export type PreviewAffiliateCommissionRuleResponses = {
+    /**
+     * Quy tắc khớp (rỗng khi không có)
+     */
+    200: CommissionRulePreview;
+};
+
+export type PreviewAffiliateCommissionRuleResponse = PreviewAffiliateCommissionRuleResponses[keyof PreviewAffiliateCommissionRuleResponses];
+
+export type ApproveAffiliateCommissionRuleData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-commission-rules/{id}/approve';
+};
+
+export type ApproveAffiliateCommissionRuleErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ApproveAffiliateCommissionRuleError = ApproveAffiliateCommissionRuleErrors[keyof ApproveAffiliateCommissionRuleErrors];
+
+export type ApproveAffiliateCommissionRuleResponses = {
+    /**
+     * Quy tắc đã duyệt
+     */
+    200: CommissionRule;
+};
+
+export type ApproveAffiliateCommissionRuleResponse = ApproveAffiliateCommissionRuleResponses[keyof ApproveAffiliateCommissionRuleResponses];
+
+export type RetireAffiliateCommissionRuleData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-commission-rules/{id}/retire';
+};
+
+export type RetireAffiliateCommissionRuleErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RetireAffiliateCommissionRuleError = RetireAffiliateCommissionRuleErrors[keyof RetireAffiliateCommissionRuleErrors];
+
+export type RetireAffiliateCommissionRuleResponses = {
+    /**
+     * Quy tắc đã ngừng
+     */
+    200: CommissionRule;
+};
+
+export type RetireAffiliateCommissionRuleResponse = RetireAffiliateCommissionRuleResponses[keyof RetireAffiliateCommissionRuleResponses];
+
+export type ListAffiliateAttributionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        reviewStatus?: AttributionReviewStatus;
+        affiliateId?: string;
+        orderId?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/affiliate-attributions';
+};
+
+export type ListAffiliateAttributionsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListAffiliateAttributionsError = ListAffiliateAttributionsErrors[keyof ListAffiliateAttributionsErrors];
+
+export type ListAffiliateAttributionsResponses = {
+    /**
+     * Một trang ghi nhận
+     */
+    200: AttributionList;
+};
+
+export type ListAffiliateAttributionsResponse = ListAffiliateAttributionsResponses[keyof ListAffiliateAttributionsResponses];
+
+export type ReviewAffiliateAttributionData = {
+    body: ReviewAttributionRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-attributions/{id}/review';
+};
+
+export type ReviewAffiliateAttributionErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ReviewAffiliateAttributionError = ReviewAffiliateAttributionErrors[keyof ReviewAffiliateAttributionErrors];
+
+export type ReviewAffiliateAttributionResponses = {
+    /**
+     * Ghi nhận sau khi xử lý
+     */
+    200: Attribution;
+};
+
+export type ReviewAffiliateAttributionResponse = ReviewAffiliateAttributionResponses[keyof ReviewAffiliateAttributionResponses];
+
+export type GetAffiliateOrderAttributionData = {
+    body?: never;
+    path: {
+        orderId: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-attributions/by-order/{orderId}';
+};
+
+export type GetAffiliateOrderAttributionErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetAffiliateOrderAttributionError = GetAffiliateOrderAttributionErrors[keyof GetAffiliateOrderAttributionErrors];
+
+export type GetAffiliateOrderAttributionResponses = {
+    /**
+     * Ghi nhận
+     */
+    200: Attribution;
+};
+
+export type GetAffiliateOrderAttributionResponse = GetAffiliateOrderAttributionResponses[keyof GetAffiliateOrderAttributionResponses];
+
+export type SetAffiliateOrderAttributionData = {
+    body: SetAttributionRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        orderId: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-attributions/by-order/{orderId}';
+};
+
+export type SetAffiliateOrderAttributionErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SetAffiliateOrderAttributionError = SetAffiliateOrderAttributionErrors[keyof SetAffiliateOrderAttributionErrors];
+
+export type SetAffiliateOrderAttributionResponses = {
+    /**
+     * Ghi nhận sau khi đổi
+     */
+    200: Attribution;
+};
+
+export type SetAffiliateOrderAttributionResponse = SetAffiliateOrderAttributionResponses[keyof SetAffiliateOrderAttributionResponses];
+
+export type ListAffiliateCommissionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        status?: CommissionStatus;
+        missingRule?: boolean;
+        affiliateId?: string;
+        orderId?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/affiliate-commissions';
+};
+
+export type ListAffiliateCommissionsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListAffiliateCommissionsError = ListAffiliateCommissionsErrors[keyof ListAffiliateCommissionsErrors];
+
+export type ListAffiliateCommissionsResponses = {
+    /**
+     * Một trang hoa hồng
+     */
+    200: CommissionList;
+};
+
+export type ListAffiliateCommissionsResponse = ListAffiliateCommissionsResponses[keyof ListAffiliateCommissionsResponses];
+
+export type ExportAffiliateCommissionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        status?: CommissionStatus;
+        affiliateId?: string;
+    };
+    url: '/api/v1/affiliate-commissions/export';
+};
+
+export type ExportAffiliateCommissionsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ExportAffiliateCommissionsError = ExportAffiliateCommissionsErrors[keyof ExportAffiliateCommissionsErrors];
+
+export type ExportAffiliateCommissionsResponses = {
+    /**
+     * Tệp .xlsx
+     */
+    200: Blob | File;
+};
+
+export type ExportAffiliateCommissionsResponse = ExportAffiliateCommissionsResponses[keyof ExportAffiliateCommissionsResponses];
+
+export type GetAffiliateCommissionData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-commissions/{id}';
+};
+
+export type GetAffiliateCommissionErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetAffiliateCommissionError = GetAffiliateCommissionErrors[keyof GetAffiliateCommissionErrors];
+
+export type GetAffiliateCommissionResponses = {
+    /**
+     * Hoa hồng và truy vết
+     */
+    200: CommissionDetail;
+};
+
+export type GetAffiliateCommissionResponse = GetAffiliateCommissionResponses[keyof GetAffiliateCommissionResponses];
+
+export type ListAffiliatePayoutRunsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/affiliate-payout-runs';
+};
+
+export type ListAffiliatePayoutRunsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListAffiliatePayoutRunsError = ListAffiliatePayoutRunsErrors[keyof ListAffiliatePayoutRunsErrors];
+
+export type ListAffiliatePayoutRunsResponses = {
+    /**
+     * Kỳ chi
+     */
+    200: PayoutRunList;
+};
+
+export type ListAffiliatePayoutRunsResponse = ListAffiliatePayoutRunsResponses[keyof ListAffiliatePayoutRunsResponses];
+
+export type CreateAffiliatePayoutRunData = {
+    body: CreatePayoutRunRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/affiliate-payout-runs';
+};
+
+export type CreateAffiliatePayoutRunErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateAffiliatePayoutRunError = CreateAffiliatePayoutRunErrors[keyof CreateAffiliatePayoutRunErrors];
+
+export type CreateAffiliatePayoutRunResponses = {
+    /**
+     * Kỳ chi kèm khoản
+     */
+    201: PayoutRunDetail;
+};
+
+export type CreateAffiliatePayoutRunResponse = CreateAffiliatePayoutRunResponses[keyof CreateAffiliatePayoutRunResponses];
+
+export type GetAffiliatePayoutRunData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-payout-runs/{id}';
+};
+
+export type GetAffiliatePayoutRunErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetAffiliatePayoutRunError = GetAffiliatePayoutRunErrors[keyof GetAffiliatePayoutRunErrors];
+
+export type GetAffiliatePayoutRunResponses = {
+    /**
+     * Kỳ chi
+     */
+    200: PayoutRunDetail;
+};
+
+export type GetAffiliatePayoutRunResponse = GetAffiliatePayoutRunResponses[keyof GetAffiliatePayoutRunResponses];
+
+export type RefreshAffiliatePayoutRunData = {
+    body: AffiliateVersionRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-payout-runs/{id}/refresh';
+};
+
+export type RefreshAffiliatePayoutRunErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RefreshAffiliatePayoutRunError = RefreshAffiliatePayoutRunErrors[keyof RefreshAffiliatePayoutRunErrors];
+
+export type RefreshAffiliatePayoutRunResponses = {
+    /**
+     * Kỳ chi
+     */
+    200: PayoutRunDetail;
+};
+
+export type RefreshAffiliatePayoutRunResponse = RefreshAffiliatePayoutRunResponses[keyof RefreshAffiliatePayoutRunResponses];
+
+export type CancelAffiliatePayoutRunData = {
+    body: AffiliateVersionRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-payout-runs/{id}/cancel';
+};
+
+export type CancelAffiliatePayoutRunErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CancelAffiliatePayoutRunError = CancelAffiliatePayoutRunErrors[keyof CancelAffiliatePayoutRunErrors];
+
+export type CancelAffiliatePayoutRunResponses = {
+    /**
+     * Kỳ chi
+     */
+    200: PayoutRunDetail;
+};
+
+export type CancelAffiliatePayoutRunResponse = CancelAffiliatePayoutRunResponses[keyof CancelAffiliatePayoutRunResponses];
+
+export type ApproveAffiliatePayoutRunData = {
+    body: AffiliateVersionRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-payout-runs/{id}/approve';
+};
+
+export type ApproveAffiliatePayoutRunErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ApproveAffiliatePayoutRunError = ApproveAffiliatePayoutRunErrors[keyof ApproveAffiliatePayoutRunErrors];
+
+export type ApproveAffiliatePayoutRunResponses = {
+    /**
+     * Kỳ chi
+     */
+    200: PayoutRunDetail;
+};
+
+export type ApproveAffiliatePayoutRunResponse = ApproveAffiliatePayoutRunResponses[keyof ApproveAffiliatePayoutRunResponses];
+
+export type CompleteAffiliatePayoutTrialData = {
+    body: CompleteTrialRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-payout-runs/{id}/complete-trial';
+};
+
+export type CompleteAffiliatePayoutTrialErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CompleteAffiliatePayoutTrialError = CompleteAffiliatePayoutTrialErrors[keyof CompleteAffiliatePayoutTrialErrors];
+
+export type CompleteAffiliatePayoutTrialResponses = {
+    /**
+     * Kỳ chi
+     */
+    200: PayoutRunDetail;
+};
+
+export type CompleteAffiliatePayoutTrialResponse = CompleteAffiliatePayoutTrialResponses[keyof CompleteAffiliatePayoutTrialResponses];
+
+export type ExportAffiliatePayoutRunData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-payout-runs/{id}/export';
+};
+
+export type ExportAffiliatePayoutRunErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ExportAffiliatePayoutRunError = ExportAffiliatePayoutRunErrors[keyof ExportAffiliatePayoutRunErrors];
+
+export type ExportAffiliatePayoutRunResponses = {
+    /**
+     * Tệp .xlsx
+     */
+    200: Blob | File;
+};
+
+export type ExportAffiliatePayoutRunResponse = ExportAffiliatePayoutRunResponses[keyof ExportAffiliatePayoutRunResponses];
+
+export type RecordAffiliatePayoutPaidData = {
+    body: RecordPaidRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-payouts/{id}/paid';
+};
+
+export type RecordAffiliatePayoutPaidErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RecordAffiliatePayoutPaidError = RecordAffiliatePayoutPaidErrors[keyof RecordAffiliatePayoutPaidErrors];
+
+export type RecordAffiliatePayoutPaidResponses = {
+    /**
+     * Khoản
+     */
+    200: Payout;
+};
+
+export type RecordAffiliatePayoutPaidResponse = RecordAffiliatePayoutPaidResponses[keyof RecordAffiliatePayoutPaidResponses];
+
+export type MarkAffiliatePayoutFailedData = {
+    body: FailPayoutRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-payouts/{id}/failed';
+};
+
+export type MarkAffiliatePayoutFailedErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type MarkAffiliatePayoutFailedError = MarkAffiliatePayoutFailedErrors[keyof MarkAffiliatePayoutFailedErrors];
+
+export type MarkAffiliatePayoutFailedResponses = {
+    /**
+     * Khoản
+     */
+    200: Payout;
+};
+
+export type MarkAffiliatePayoutFailedResponse = MarkAffiliatePayoutFailedResponses[keyof MarkAffiliatePayoutFailedResponses];
+
+export type ListAffiliateReconcileRunsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/affiliate-reconcile-runs';
+};
+
+export type ListAffiliateReconcileRunsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListAffiliateReconcileRunsError = ListAffiliateReconcileRunsErrors[keyof ListAffiliateReconcileRunsErrors];
+
+export type ListAffiliateReconcileRunsResponses = {
+    /**
+     * Lần đối soát
+     */
+    200: ReconcileRunList;
+};
+
+export type ListAffiliateReconcileRunsResponse = ListAffiliateReconcileRunsResponses[keyof ListAffiliateReconcileRunsResponses];
+
+export type RunAffiliateReconcileData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/affiliate-reconcile-runs';
+};
+
+export type RunAffiliateReconcileErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RunAffiliateReconcileError = RunAffiliateReconcileErrors[keyof RunAffiliateReconcileErrors];
+
+export type RunAffiliateReconcileResponses = {
+    /**
+     * Kết quả
+     */
+    201: AffiliateReconcileRun;
+};
+
+export type RunAffiliateReconcileResponse = RunAffiliateReconcileResponses[keyof RunAffiliateReconcileResponses];
+
+export type GetAffiliateReportData = {
+    body?: never;
+    path?: never;
+    query: {
+        from: string;
+        to: string;
+        affiliateId?: string;
+    };
+    url: '/api/v1/affiliate-reports/summary';
+};
+
+export type GetAffiliateReportErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetAffiliateReportError = GetAffiliateReportErrors[keyof GetAffiliateReportErrors];
+
+export type GetAffiliateReportResponses = {
+    /**
+     * Báo cáo
+     */
+    200: AffiliateReport;
+};
+
+export type GetAffiliateReportResponse = GetAffiliateReportResponses[keyof GetAffiliateReportResponses];
+
+export type WebAffiliateConfigData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/web/affiliate/config';
+};
+
+export type WebAffiliateConfigErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebAffiliateConfigError = WebAffiliateConfigErrors[keyof WebAffiliateConfigErrors];
+
+export type WebAffiliateConfigResponses = {
+    /**
+     * Cấu hình
+     */
+    200: WebAffiliateConfig;
+};
+
+export type WebAffiliateConfigResponse = WebAffiliateConfigResponses[keyof WebAffiliateConfigResponses];
+
+export type WebAffiliateResolveCodeData = {
+    body?: never;
+    path: {
+        code: string;
+    };
+    query?: never;
+    url: '/api/v1/web/affiliate/codes/{code}';
+};
+
+export type WebAffiliateResolveCodeErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebAffiliateResolveCodeError = WebAffiliateResolveCodeErrors[keyof WebAffiliateResolveCodeErrors];
+
+export type WebAffiliateResolveCodeResponses = {
+    /**
+     * Kết quả tra mã
+     */
+    200: WebAffiliateCode;
+};
+
+export type WebAffiliateResolveCodeResponse = WebAffiliateResolveCodeResponses[keyof WebAffiliateResolveCodeResponses];
+
+export type WebAffiliateRecordClickData = {
+    body: WebAffiliateClickRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/web/affiliate/clicks';
+};
+
+export type WebAffiliateRecordClickErrors = {
+    /**
+     * Tạm bận, thử lại sau
+     */
+    503: Error;
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebAffiliateRecordClickError = WebAffiliateRecordClickErrors[keyof WebAffiliateRecordClickErrors];
+
+export type WebAffiliateRecordClickResponses = {
+    /**
+     * Kết quả
+     */
+    201: WebAffiliateClickResult;
+};
+
+export type WebAffiliateRecordClickResponse = WebAffiliateRecordClickResponses[keyof WebAffiliateRecordClickResponses];
+
+export type WebAffiliateCurrentTermsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/web/affiliate/terms/current';
+};
+
+export type WebAffiliateCurrentTermsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebAffiliateCurrentTermsError = WebAffiliateCurrentTermsErrors[keyof WebAffiliateCurrentTermsErrors];
+
+export type WebAffiliateCurrentTermsResponses = {
+    /**
+     * Điều khoản
+     */
+    200: AffiliateTerms;
+};
+
+export type WebAffiliateCurrentTermsResponse = WebAffiliateCurrentTermsResponses[keyof WebAffiliateCurrentTermsResponses];
+
+export type WebAffiliateApplyData = {
+    body: WebAffiliateApplyRequest;
+    headers: {
+        /**
+         * Mã tài khoản người mua do website đã xác thực (không bao giờ lấy từ trình duyệt)
+         */
+        'X-Web-Account-Id': string;
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/web/affiliate/applications';
+};
+
+export type WebAffiliateApplyErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebAffiliateApplyError = WebAffiliateApplyErrors[keyof WebAffiliateApplyErrors];
+
+export type WebAffiliateApplyResponses = {
+    /**
+     * Trạng thái CTV của tài khoản
+     */
+    201: WebAffiliateMe;
+};
+
+export type WebAffiliateApplyResponse = WebAffiliateApplyResponses[keyof WebAffiliateApplyResponses];
+
+export type WebAffiliateMeData = {
+    body?: never;
+    headers: {
+        /**
+         * Mã tài khoản người mua do website đã xác thực (không bao giờ lấy từ trình duyệt)
+         */
+        'X-Web-Account-Id': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/web/affiliate/me';
+};
+
+export type WebAffiliateMeErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebAffiliateMeError = WebAffiliateMeErrors[keyof WebAffiliateMeErrors];
+
+export type WebAffiliateMeResponses = {
+    /**
+     * Trang CTV
+     */
+    200: WebAffiliateMe;
+};
+
+export type WebAffiliateMeResponse = WebAffiliateMeResponses[keyof WebAffiliateMeResponses];
+
+export type WebAffiliateAcceptTermsData = {
+    body: WebAcceptTermsRequest;
+    headers: {
+        /**
+         * Mã tài khoản người mua do website đã xác thực (không bao giờ lấy từ trình duyệt)
+         */
+        'X-Web-Account-Id': string;
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/web/affiliate/me/terms-acceptances';
+};
+
+export type WebAffiliateAcceptTermsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebAffiliateAcceptTermsError = WebAffiliateAcceptTermsErrors[keyof WebAffiliateAcceptTermsErrors];
+
+export type WebAffiliateAcceptTermsResponses = {
+    /**
+     * Trang CTV
+     */
+    200: WebAffiliateMe;
+};
+
+export type WebAffiliateAcceptTermsResponse = WebAffiliateAcceptTermsResponses[keyof WebAffiliateAcceptTermsResponses];
+
+export type WebAffiliatePutPayoutProfileData = {
+    body: PayoutProfileInput;
+    headers: {
+        /**
+         * Mã tài khoản người mua do website đã xác thực (không bao giờ lấy từ trình duyệt)
+         */
+        'X-Web-Account-Id': string;
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/web/affiliate/me/payout-profile';
+};
+
+export type WebAffiliatePutPayoutProfileErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebAffiliatePutPayoutProfileError = WebAffiliatePutPayoutProfileErrors[keyof WebAffiliatePutPayoutProfileErrors];
+
+export type WebAffiliatePutPayoutProfileResponses = {
+    /**
+     * Hồ sơ dạng che
+     */
+    200: MaskedPayoutProfile;
+};
+
+export type WebAffiliatePutPayoutProfileResponse = WebAffiliatePutPayoutProfileResponses[keyof WebAffiliatePutPayoutProfileResponses];
+
+export type WebAffiliateListLinksData = {
+    body?: never;
+    headers: {
+        /**
+         * Mã tài khoản người mua do website đã xác thực (không bao giờ lấy từ trình duyệt)
+         */
+        'X-Web-Account-Id': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/web/affiliate/me/links';
+};
+
+export type WebAffiliateListLinksErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebAffiliateListLinksError = WebAffiliateListLinksErrors[keyof WebAffiliateListLinksErrors];
+
+export type WebAffiliateListLinksResponses = {
+    /**
+     * Link
+     */
+    200: WebAffiliateLinkList;
+};
+
+export type WebAffiliateListLinksResponse = WebAffiliateListLinksResponses[keyof WebAffiliateListLinksResponses];
+
+export type WebAffiliateCreateLinkData = {
+    body: WebCreateLinkRequest;
+    headers: {
+        /**
+         * Mã tài khoản người mua do website đã xác thực (không bao giờ lấy từ trình duyệt)
+         */
+        'X-Web-Account-Id': string;
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/web/affiliate/me/links';
+};
+
+export type WebAffiliateCreateLinkErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebAffiliateCreateLinkError = WebAffiliateCreateLinkErrors[keyof WebAffiliateCreateLinkErrors];
+
+export type WebAffiliateCreateLinkResponses = {
+    /**
+     * Link
+     */
+    201: WebAffiliateLink;
+};
+
+export type WebAffiliateCreateLinkResponse = WebAffiliateCreateLinkResponses[keyof WebAffiliateCreateLinkResponses];
+
+export type WebAffiliateArchiveLinkData = {
+    body?: never;
+    headers: {
+        /**
+         * Mã tài khoản người mua do website đã xác thực (không bao giờ lấy từ trình duyệt)
+         */
+        'X-Web-Account-Id': string;
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/web/affiliate/me/links/{id}/archive';
+};
+
+export type WebAffiliateArchiveLinkErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebAffiliateArchiveLinkError = WebAffiliateArchiveLinkErrors[keyof WebAffiliateArchiveLinkErrors];
+
+export type WebAffiliateArchiveLinkResponses = {
+    /**
+     * Đã cất
+     */
+    204: void;
+};
+
+export type WebAffiliateArchiveLinkResponse = WebAffiliateArchiveLinkResponses[keyof WebAffiliateArchiveLinkResponses];
+
+export type WebAffiliateOrdersData = {
+    body?: never;
+    headers: {
+        /**
+         * Mã tài khoản người mua do website đã xác thực (không bao giờ lấy từ trình duyệt)
+         */
+        'X-Web-Account-Id': string;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/web/affiliate/me/orders';
+};
+
+export type WebAffiliateOrdersErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebAffiliateOrdersError = WebAffiliateOrdersErrors[keyof WebAffiliateOrdersErrors];
+
+export type WebAffiliateOrdersResponses = {
+    /**
+     * Đơn
+     */
+    200: WebAffiliateOrderList;
+};
+
+export type WebAffiliateOrdersResponse = WebAffiliateOrdersResponses[keyof WebAffiliateOrdersResponses];
+
+export type WebAffiliatePayoutsData = {
+    body?: never;
+    headers: {
+        /**
+         * Mã tài khoản người mua do website đã xác thực (không bao giờ lấy từ trình duyệt)
+         */
+        'X-Web-Account-Id': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/web/affiliate/me/payouts';
+};
+
+export type WebAffiliatePayoutsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebAffiliatePayoutsError = WebAffiliatePayoutsErrors[keyof WebAffiliatePayoutsErrors];
+
+export type WebAffiliatePayoutsResponses = {
+    /**
+     * Khoản chi
+     */
+    200: WebAffiliatePayoutList;
+};
+
+export type WebAffiliatePayoutsResponse = WebAffiliatePayoutsResponses[keyof WebAffiliatePayoutsResponses];
+
+export type WebAffiliateStatsData = {
+    body?: never;
+    headers: {
+        /**
+         * Mã tài khoản người mua do website đã xác thực (không bao giờ lấy từ trình duyệt)
+         */
+        'X-Web-Account-Id': string;
+    };
+    path?: never;
+    query: {
+        from: string;
+        to: string;
+    };
+    url: '/api/v1/web/affiliate/me/stats';
+};
+
+export type WebAffiliateStatsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebAffiliateStatsError = WebAffiliateStatsErrors[keyof WebAffiliateStatsErrors];
+
+export type WebAffiliateStatsResponses = {
+    /**
+     * Thống kê
+     */
+    200: WebAffiliateStats;
+};
+
+export type WebAffiliateStatsResponse = WebAffiliateStatsResponses[keyof WebAffiliateStatsResponses];

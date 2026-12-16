@@ -398,3 +398,35 @@ sql:
             go_type: github.com/google/uuid.UUID
           - db_type: timestamptz
             go_type: time.Time
+  # Module CTV (Task 282).
+  - engine: postgresql
+    schema: migrations
+    queries: queries/affiliate
+    database:
+      uri: ${CRM_SQLC_DATABASE_URL}
+    analyzer:
+      database: false
+    rules:
+      - sqlc/db-prepare
+    gen:
+      go:
+        package: store
+        out: internal/modules/affiliate/internal/store
+        sql_package: pgx/v5
+        emit_empty_slices: true
+        overrides:
+          - db_type: uuid
+            go_type:
+              import: github.com/google/uuid
+              type: UUID
+              pointer: true
+            nullable: true
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+          - db_type: timestamptz
+            go_type:
+              type: time.Time
+              pointer: true
+            nullable: true
+          - db_type: timestamptz
+            go_type: time.Time

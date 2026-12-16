@@ -1,0 +1,153 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"elimaz.com.vn/crm/internal/platform/config"
+	"elimaz.com.vn/crm/internal/platform/fieldcrypt"
+	"elimaz.com.vn/crm/internal/platform/logging"
+)
+
+const (
+	affOwner = "chu-ctv@elimaz.test"
+	affMgr   = "quan-ly-ctv@elimaz.test"
+)
+
+// affEnv: couponEnv cộng một Chủ (đủ quyền CTV) và một Quản lý CTV.
+func newAffEnv(t *testing.T) *couponEnv {
+	t.Helper()
+	e := newCouponEnv(t)
+	keys, err := fieldcrypt.ParseKeyring(logging.Secret("k1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="))
+	if err != nil {
+		t.Fatal(err)
+	}
+	authE := &authEnv{t: t, keys: e.keys}
+	e.srv = NewServer(Deps{
+		Config: config.Config{ConsoleOrigins: []string{testOrigin}}, DB: e.staff.App,
+		Logger: slog.New(slog.DiscardHandler), Access: authE.verifier(), Now: func() time.Time { return e.now }, ChannelKeys: keys,
+	})
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, affOwner, "active"), rolePerms(t, "owner"), "all", "")
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, affMgr, "active"), rolePerms(t, "affiliate_manager"), "all", "")
+	return e
+}
+
+// [Task 282–301] Đường nhân viên của module CTV đi trọn: bán hàng không có quyền; mở chương trình đòi quy tắc mặc định và
+// điều khoản; soạn, phát hành điều khoản; soạn, duyệt quy tắc; đổi chế độ pilot; tạo CTV, chưa xác thực không duyệt
+// được, xác thực rồi duyệt ra mã; danh sách đếm theo trạng thái; Quản lý CTV không duyệt được quy tắc, không xem được hồ
+// sơ đầy đủ; hồ sơ nhập xong chỉ trả 4 số cuối; xem đầy đủ no-replay: gửi lại cùng khóa → already_processed.
+func TestAffiliateAPI_StaffFlow(t *testing.T) { //nolint:gocognit,funlen // một kịch bản đọc liền
+	t.Parallel()
+	e := newAffEnv(t)
+	expect(t, "bán hàng", e.do(http.MethodGet, "/api/v1/affiliates", couponSale, "", ""), http.StatusForbidden, "forbidden")
+	s := e.ok("cài đặt mặc định", e.do(http.MethodGet, "/api/v1/affiliate-settings", affMgr, "", ""), http.StatusOK)
+	if s["mode"] != "off" || s["windowDays"] != float64(7) || s["payoutThreshold"] != float64(200000) {
+		t.Fatalf("mặc định: %v", s)
+	}
+	s["mode"] = "pilot"
+	body := jsonBody(t, s)
+	expect(t, "mở khi thiếu điều kiện", e.do(http.MethodPut, "/api/v1/affiliate-settings", affOwner, "s1", body),
+		http.StatusUnprocessableEntity, "policy_incomplete")
+	expect(t, "quản lý CTV sửa cài đặt", e.do(http.MethodPut, "/api/v1/affiliate-settings", affMgr, "s2", body),
+		http.StatusForbidden, "forbidden")
+
+	terms := e.ok("soạn điều khoản", e.do(http.MethodPost, "/api/v1/affiliate-terms", affOwner, "t1",
+		`{"version":"2027-01-01","title":"Điều khoản CTV","body":"Một tầng."}`), http.StatusCreated)
+	e.ok("phát hành", e.do(http.MethodPost, fmt.Sprintf("/api/v1/affiliate-terms/%s/publish", terms["id"]), affOwner, "t2", ""), http.StatusOK)
+	rule := e.ok("soạn quy tắc", e.do(http.MethodPost, "/api/v1/affiliate-commission-rules", affMgr, "r1",
+		`{"name":"Mặc định","scope":"default","rateBp":300}`), http.StatusCreated)
+	expect(t, "quản lý CTV duyệt quy tắc", e.do(http.MethodPost, fmt.Sprintf("/api/v1/affiliate-commission-rules/%s/approve", rule["id"]), affMgr, "r2", ""),
+		http.StatusForbidden, "forbidden")
+	e.ok("chủ duyệt quy tắc", e.do(http.MethodPost, fmt.Sprintf("/api/v1/affiliate-commission-rules/%s/approve", rule["id"]), affOwner, "r3", ""), http.StatusOK)
+	s = e.ok("mở pilot", e.do(http.MethodPut, "/api/v1/affiliate-settings", affOwner, "s3", body), http.StatusOK)
+	if s["mode"] != "pilot" {
+		t.Fatalf("chế độ: %v", s["mode"])
+	}
+
+	f := e.ok("tạo CTV", e.do(http.MethodPost, "/api/v1/affiliates", affMgr, "a1",
+		`{"fullName":"Nguyễn Văn Nam","phone":"0912 345 678","email":"nam@example.com"}`), http.StatusCreated)
+	id := f["id"].(string) //nolint:forcetypeassert // test
+	if f["phone"] != "+84912345678" || f["status"] != "pending" {
+		t.Fatalf("CTV mới: %v", f)
+	}
+	expect(t, "duyệt khi chưa xác thực", e.do(http.MethodPost, "/api/v1/affiliates/"+id+"/approve", affMgr, "a2", `{"version":1}`),
+		http.StatusUnprocessableEntity, "identity_unverified")
+	expect(t, "ghi chú có số giấy tờ", e.do(http.MethodPost, "/api/v1/affiliates/"+id+"/verify-identity", affMgr, "a3",
+		`{"version":1,"method":"vneid","note":"CCCD 001234567890"}`), http.StatusUnprocessableEntity, "invalid_input")
+	e.ok("xác thực", e.do(http.MethodPost, "/api/v1/affiliates/"+id+"/verify-identity", affMgr, "a4",
+		`{"version":1,"method":"video_call","note":"gọi video khớp ảnh"}`), http.StatusOK)
+	expect(t, "version cũ", e.do(http.MethodPost, "/api/v1/affiliates/"+id+"/approve", affMgr, "a5", `{"version":1}`),
+		http.StatusConflict, "version_conflict")
+	f = e.ok("duyệt", e.do(http.MethodPost, "/api/v1/affiliates/"+id+"/approve", affMgr, "a6", `{"version":2,"tier":"koc"}`), http.StatusOK)
+	if f["code"] != "NAM001" || f["status"] != "active" || f["tier"] != "koc" {
+		t.Fatalf("sau duyệt: %v", f)
+	}
+	list := e.ok("danh sách", e.do(http.MethodGet, "/api/v1/affiliates?q=nam", affMgr, "", ""), http.StatusOK)
+	counts, _ := list["counts"].(map[string]any)
+	if items, _ := list["items"].([]any); len(items) != 1 || counts["active"] != float64(1) {
+		t.Fatalf("danh sách: %v", list)
+	}
+	if m, _ := list["summary"].(map[string]any); m == nil || m["approvedTotal"] != float64(0) || m["readyCount"] != float64(0) {
+		t.Fatalf("ô số danh sách (trang đầu có summary): %v", list["summary"])
+	}
+	if items, _ := list["items"].([]any); len(items) == 1 {
+		if row, _ := items[0].(map[string]any); row["ordersRecent"] != float64(0) || row["deliveredRecent"] != float64(0) {
+			t.Fatalf("số đơn 30 ngày của CTV mới: %v", row)
+		}
+	}
+	if w := e.do(http.MethodGet, "/api/v1/affiliate-commissions/export", affMgr, "", ""); w.Code != http.StatusOK ||
+		!strings.Contains(w.Header().Get("Content-Disposition"), "so-hoa-hong-") || w.Body.Len() == 0 {
+		t.Fatalf("xuất sổ hoa hồng: %d %q", w.Code, w.Header().Get("Content-Disposition"))
+	}
+
+	expect(t, "xem đầy đủ khi chưa có hồ sơ", e.do(http.MethodPost, "/api/v1/affiliates/"+id+"/payout-profile/reveal", affOwner, "p0", ""),
+		http.StatusNotFound, "not_found")
+	expect(t, "quản lý CTV xem đầy đủ", e.do(http.MethodPost, "/api/v1/affiliates/"+id+"/payout-profile/reveal", affMgr, "p1", ""),
+		http.StatusForbidden, "forbidden")
+	p := e.ok("nhập hồ sơ", e.do(http.MethodPut, "/api/v1/affiliates/"+id+"/payout-profile", affMgr, "p2",
+		`{"idNumber":"001090012345","bankBin":"970436","bankName":"Vietcombank","bankAccount":"0123456789012","accountHolder":"NGUYEN VAN NAM"}`), http.StatusOK)
+	if p["bankLast4"] != "9012" || p["holderMatches"] != true || p["verified"] != false {
+		t.Fatalf("hồ sơ che: %v", p)
+	}
+	for k, v := range p {
+		if sv, ok := v.(string); ok && (sv == "0123456789012" || sv == "001090012345") {
+			t.Fatalf("hồ sơ che lộ số đầy đủ ở %s", k)
+		}
+	}
+	full := e.ok("xem đầy đủ", e.do(http.MethodPost, "/api/v1/affiliates/"+id+"/payout-profile/reveal", affOwner, "p3", ""), http.StatusOK)
+	if full["bankAccount"] != "0123456789012" || full["idNumber"] != "001090012345" {
+		t.Fatalf("xem đầy đủ: %v", full)
+	}
+	expect(t, "xem lại cùng khóa", e.do(http.MethodPost, "/api/v1/affiliates/"+id+"/payout-profile/reveal", affOwner, "p3", ""),
+		http.StatusConflict, "already_processed")
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs WHERE action = 'affiliate.payout_profile.revealed'`); n != 1 {
+		t.Fatalf("audit xem đầy đủ: %d dòng", n)
+	}
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs WHERE before::text LIKE '%0912345678%' OR after::text LIKE '%0912345678%'`); n != 0 {
+		t.Fatalf("SĐT lọt vào audit")
+	}
+	d := e.ok("hồ sơ CTV", e.do(http.MethodGet, "/api/v1/affiliates/"+id, affMgr, "", ""), http.StatusOK)
+	if a, _ := d["affiliate"].(map[string]any); a["code"] != "NAM001" {
+		t.Fatalf("chi tiết: %v", d)
+	}
+	runs := e.ok("kỳ chi rỗng", e.do(http.MethodGet, "/api/v1/affiliate-payout-runs", affMgr, "", ""), http.StatusOK)
+	if items, _ := runs["items"].([]any); len(items) != 0 {
+		t.Fatalf("kỳ chi: %v", runs)
+	}
+	expect(t, "lập kỳ tháng chưa hết", e.do(http.MethodPost, "/api/v1/affiliate-payout-runs", affMgr, "k1", `{"period":"2026-12","kind":"trial"}`),
+		http.StatusUnprocessableEntity, "period_not_ended")
+}
+
+func jsonBody(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}

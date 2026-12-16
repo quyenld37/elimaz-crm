@@ -226,6 +226,13 @@ func viewReadExceptions() map[string][]string {
 		// inventory đối chiếu đêm đơn vị suất flash sale với trạng thái đợt và dòng đơn (kế hoạch M5 Task 202) mà không
 		// nhập gói promotion, order (promotion, order đã nhập inventory: nhập ngược sẽ thành vòng).
 		"inventory": {"promotion.flash_sales_v", "promotion.flash_sale_items_v", "ord.order_items_v"},
+		// affiliate chỉ nghe sự kiện order.*, đọc lại số của đơn, khách, COD qua view, không nhập gói nào (Task 282).
+		"affiliate": {
+			"ord.orders_v", "ord.order_items_v", "ord.order_status_history_v", "ord.returns_v", "ord.return_items_v",
+			"catalog.variants_v", "catalog.products_v", "catalog.sellers_v",
+			"customer.customers_v", "customer.customer_identities_v", "customer.customer_addresses_v",
+			"cash.shipment_cod_v", "identity.users_v",
+		},
 		// reporting chỉ đọc view của module bán hàng, kho, khách để dựng báo cáo, không nhập Go (kế hoạch M6, Global
 		// Constraints "Module reporting"; Task 226, G7 sau Task 223). identity.users_v đi theo moduleCalls.
 		"reporting": {

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"elimaz.com.vn/crm/internal/httpapi"
+	"elimaz.com.vn/crm/internal/modules/affiliate"
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/modules/promotion"
@@ -48,7 +49,7 @@ type modules struct {
 func newModules(cfg config.Config, d *db.DB, bus realtime.Bus, reg *metrics.Registry, fs files.FileStore) (modules, error) {
 	evs := events.NewRegistry()
 	deps := background.Deps{DB: d, Queue: queue.NewQueue(), Bus: bus, Events: evs}
-	parts := []background.Parts{customer.Background(deps), order.Background(deps), promotion.Background(deps)}
+	parts := []background.Parts{customer.Background(deps), order.Background(deps), promotion.Background(deps), affiliate.Background(deps)}
 	m3, err := wireM3(cfg.Role, cfg, m3Deps{DB: d, Bus: bus, Events: evs, Metrics: reg, Files: fs})
 	if err != nil {
 		return modules{}, err

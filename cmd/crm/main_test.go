@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"elimaz.com.vn/crm/internal/modules/affiliate"
 	"elimaz.com.vn/crm/internal/platform/config"
 )
 
@@ -26,13 +27,18 @@ func TestNewModulesRegistersCash(t *testing.T) {
 		"event.fulfillment_order_cancel", "event.fulfillment_return_received", "event.cash", "event.cash_statements", "event.cash_refunds",
 		"event.customer_stats",
 		"event.order_duplicates",
+		"event.affiliate",
 	}
 	if !slices.Equal(kinds, want) {
 		t.Fatalf("handler của sổ sự kiện = %v, mong %v", kinds, want)
 	}
 	// Lịch theo tenant, mỗi lịch một handler cùng Kind (worker chạy được việc của lịch): customer.tag_rules_nightly
-	// (Task M2-25), order.expire_drafts (Task M2-21), promotion.birthday_run (Task 468), promotion.flash_tick (Task 200).
-	names := []string{"customer.tag_rules_nightly", "order.expire_drafts", "promotion.birthday_run", "promotion.flash_tick"}
+	// (Task M2-25), order.expire_drafts (Task M2-21), promotion.birthday_run (Task 468), promotion.flash_tick (Task 200),
+	// duyệt hoa hồng tới hạn và đối soát sổ CTV (Task 282).
+	names := []string{
+		"customer.tag_rules_nightly", "order.expire_drafts", "promotion.birthday_run", "promotion.flash_tick",
+		affiliate.ApproveSchedule, affiliate.ReconcileSchedule,
+	}
 	if len(m.Schedules) != len(names) || len(m.Handlers) != len(names) {
 		t.Fatalf("việc nền, lịch của module: %d, %+v", len(m.Handlers), m.Schedules)
 	}
