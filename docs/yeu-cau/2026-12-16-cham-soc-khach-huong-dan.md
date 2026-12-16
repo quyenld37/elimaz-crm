@@ -71,17 +71,23 @@ Nguồn: [Klaviyo CRM bán lẻ](https://www.klaviyo.com/platform/crm-retail) ·
 | K7 | Hàng về đúng size | Khách hỏi size đã hết (ghi trong chat), hàng nhập về | Tin báo có hàng | Đã báo |
 | K8 | Sau đơn hoàn | Đơn hoàn của khách đã mua ≥ 2 đơn | Việc gọi hỏi lý do | Đã gọi |
 
-## Câu hỏi còn lại cho chủ shop
+## Chủ shop trả lời lượt 2 (16/12)
 
-1. **Gửi tự động qua Pancake có rủi ro chính sách:** Facebook chỉ cho nhắn quảng cáo trong 24 giờ sau tin cuối của
-   khách; quá 24 giờ, gửi mã giảm giá có thể bị khóa trang. Zalo OA gửi cho khách chưa nhắn thường phải dùng tin mẫu
-   ZNS có phí mỗi tin (chưa kiểm phí). Đề xuất: kịch bản tự gửi chỉ khi còn trong khung cho phép; ngoài khung thì thành
-   việc cho nhân viên (chép tin, mở chat). Anh/chị đồng ý? (Mình cần OK để gọi thử API gửi tin của Pancake bằng khóa
-   trên máy chủ.)
-2. **Việc chăm sóc giao cho ai:** nhân viên phụ trách khách (đã có trên hồ sơ khách), khách chưa ai phụ trách thì chia
-   đều cho nhân viên đang làm, hay để chủ shop tự chia?
-3. **Mỗi khách tối đa mấy tin chăm sóc một tuần** (đề xuất 2), để khách không thấy phiền?
-4. **Làm theo thứ tự A → B → C → D** được không? (A, B dùng được ngay mà chưa cần Pancake.)
+1. Gửi tự động là chăm sóc, không phải spam liên tục → vẫn muốn gửi tự động. **Agent soát lại chính sách Meta (trang
+   chính sách cập nhật 28/09/2026):** trong 24 giờ sau tin cuối của khách được gửi cả nội dung khuyến mãi; quá 24 giờ chỉ
+   được gửi bằng message tag, và tag **cấm** nội dung khuyến mãi (ưu đãi, mã giảm giá), không phụ thuộc gửi ít hay nhiều;
+   dùng sai có thể bị hạn chế quyền nhắn tin của trang. Các tag sau mua (POST_PURCHASE_UPDATE…) bị bỏ từ 27/04/2026.
+   Ngoài 24 giờ, Meta chỉ cho gửi khuyến mãi qua Sponsored Messages (trả tiền) hoặc One-Time Notification / Marketing
+   Messages (khách bấm đồng ý nhận trước). Nguồn: [chính sách Messenger](https://developers.facebook.com/documentation/business-messaging/messenger-platform/policy),
+   [Send API](https://developers.facebook.com/documentation/business-messaging/messenger-platform/send-messages),
+   [Marketing Messages FAQ](https://developers.facebook.com/documentation/business-messaging/messenger-platform/marketing-messages-on-messenger/faq).
+   → Đề xuất giữ: tin hỏi thăm không có mã (K1, K2) gửi tự động được khi còn khung; tin có mã ngoài 24 giờ chuyển thành
+   việc cho nhân viên, hoặc dùng Marketing Messages khi khách đã đồng ý nhận. Chờ chủ shop chốt.
+2. Việc chăm sóc không giao riêng ai: **ai vào trước thì xử lý** (hàng việc chung; ai bấm nhận thì việc mang tên người đó).
+3. Số tin chăm sóc tối đa mỗi khách mỗi tuần: **cài đặt được** (mặc định 2).
+4. Thứ tự A → B → C → D: **OK**. Gửi tự động "qua nick của chủ shop trước". Cần làm rõ "nick": trang Facebook/Zalo OA
+   nối qua Pancake bằng tài khoản Pancake của chủ shop (làm được qua API Pancake), hay tài khoản cá nhân Facebook/Zalo
+   (không có API chính thức; tự động hóa tài khoản cá nhân có thể trái điều khoản Zalo/Facebook và bị khóa nick).
 
 ## Hướng dẫn sử dụng (mục 5) — chủ shop OK 16/12
 
@@ -108,7 +114,7 @@ Nút "? Hướng dẫn" mở khung bên phải (điện thoại tràn màn), n�
 
 **Không làm:** điểm thưởng tích lũy; app khách hàng; video hướng dẫn.
 
-**Chủ shop duyệt:** chưa (chờ 4 câu hỏi còn lại và OK thứ tự phần)
+**Chủ shop duyệt:** thứ tự A → B → C → D OK 16/12; phần D chờ chốt câu 1 và câu 4 ở mục lượt 2
 
 ## Quyết định
 
