@@ -101,6 +101,29 @@ export function useMeAndWarehouses() {
   return { me, warehouses };
 }
 
+/** Ba bước giải thích ngắn trên đầu màn bắt đầu (mockup ux-1612 chốt 16/12). */
+const HOW_TO = [
+  ["Chọn kho, bắt đầu", "trong lúc kiểm vẫn bán, giao bình thường"],
+  ["Quét hoặc gõ số đếm", "điện thoại quét barcode, hoặc gõ số"],
+  ["Xem chênh lệch, ghi sổ", "thiếu, thừa thành một phiếu kiểm kho"],
+] as const;
+
+function HowTo() {
+  return (
+    <ol className="stk-howto" aria-label="Các bước kiểm kho">
+      {HOW_TO.map(([t, sub], i) => (
+        <li key={t}>
+          <i aria-hidden="true">{i + 1}</i>
+          <span>
+            <b>{t}</b>
+            <span className="small muted">{sub}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** Màn bắt đầu: chọn kho, bắt đầu phiên; phiên đang mở của kho (nếu máy này biết) → Vào phiên. */
 export function StocktakeStart() {
   const { me, warehouses } = useMeAndWarehouses();
@@ -133,8 +156,12 @@ export function StocktakeStart() {
   const failed = me.error ?? warehouses.error;
 
   return (
-    <div className="stk-narrow">
-      <PageHeader guide={STOCKTAKE_GUIDE} title="Kiểm kho" />
+    <div className="stk-wide">
+      <PageHeader
+        guide={STOCKTAKE_GUIDE}
+        title="Kiểm kho"
+        meta="Đếm hàng thật, so với số trên máy, ghi sổ phần chênh"
+      />
       <WarehouseGate
         loading={loading}
         error={failed}
@@ -147,72 +174,77 @@ export function StocktakeStart() {
         emptyText="Nhờ Chủ shop gán vai trò có quyền kiểm kho."
       />
       {wh !== undefined && (
-        <div className="stk-stack">
-          <div className="stk-panel">
-            <h2>Bắt đầu phiên kiểm</h2>
-            <WarehouseField
-              warehouses={options}
-              value={wh.id}
-              onChange={(id) => {
-                setPicked(id);
-                setBusyAt(null);
-                start.reset();
-              }}
-            />
-            <div>
-              <Button
-                variant="primary"
-                aria-label={`Bắt đầu kiểm ${wh.name}`}
-                loading={start.pending}
-                loadingLabel="Đang bắt đầu"
-                onClick={() => {
-                  const id = wh.id;
-                  setBusyAt(null);
-                  void start.run({ warehouseId: id }).then((r) => {
-                    if (r.ok) {
-                      remember(r.data);
-                      qc.setQueryData(stocktakeKey(r.data.id), r.data);
-                      void navigate(`/kho/kiem-kho/${r.data.id}`);
-                    } else if (r.error instanceof ApiError && r.error.code === "stocktake_open") {
-                      start.reset();
-                      setBusyAt(id);
-                    }
-                  });
-                }}
-              >
-                Bắt đầu kiểm
-              </Button>
+        <>
+          <HowTo />
+          <div className="stk-grid stk-start">
+            <div className="stk-stack">
+              <div className="stk-panel">
+                <h2>Bắt đầu phiên kiểm</h2>
+                <WarehouseField
+                  warehouses={options}
+                  value={wh.id}
+                  onChange={(id) => {
+                    setPicked(id);
+                    setBusyAt(null);
+                    start.reset();
+                  }}
+                />
+                <div>
+                  <Button
+                    variant="primary"
+                    aria-label={`Bắt đầu kiểm ${wh.name}`}
+                    loading={start.pending}
+                    loadingLabel="Đang bắt đầu"
+                    onClick={() => {
+                      const id = wh.id;
+                      setBusyAt(null);
+                      void start.run({ warehouseId: id }).then((r) => {
+                        if (r.ok) {
+                          remember(r.data);
+                          qc.setQueryData(stocktakeKey(r.data.id), r.data);
+                          void navigate(`/kho/kiem-kho/${r.data.id}`);
+                        } else if (r.error instanceof ApiError && r.error.code === "stocktake_open") {
+                          start.reset();
+                          setBusyAt(id);
+                        }
+                      });
+                    }}
+                  >
+                    Bắt đầu kiểm
+                  </Button>
+                </div>
+                <p className="small muted">Mỗi kho chỉ một phiên mở.</p>
+                {/* S13: mở sổ là việc làm một lần, chỉ là liên kết nhỏ và chỉ hiện khi có quyền mở sổ kho này (HV01 của M7). */}
+                {canAt(grants ?? [], PERM_OPENING, wh.id) && (
+                  <p className="small">
+                    <span className="muted">Kho mới chưa có tồn? </span>
+                    <Link className="stk-link" to={`/kho/mo-so?kho=${wh.id}`}>
+                      Mở sổ kho này
+                    </Link>
+                  </p>
+                )}
+              </div>
+              {start.message !== null && <Notice tone="err" title={start.message} />}
+              {open !== undefined && (
+                <Notice
+                  tone="info"
+                  title={`${wh.name} đang có phiên ${open.code}`}
+                  action={{
+                    label: `Vào phiên ${open.code}`,
+                    onClick: () => void navigate(`/kho/kiem-kho/${open.id}`),
+                  }}
+                >
+                  {`mở lúc ${shortTime(open.createdAt)}. Mọi người cùng đếm vào một phiên.`}
+                </Notice>
+              )}
+              {open === undefined && busyAt === wh.id && (
+                <Notice tone="info" title={`${wh.name} đang có phiên kiểm chưa xong.`}>
+                  Mọi người cùng đếm vào một phiên: nhờ người mở gửi đường dẫn phiên.
+                </Notice>
+              )}
             </div>
-            <p className="small muted">Mỗi kho chỉ có một phiên mở. Trong lúc kiểm vẫn bán và giao hàng bình thường.</p>
-            {/* S13: mở sổ là việc làm một lần, chỉ là liên kết nhỏ và chỉ hiện khi có quyền mở sổ kho này (HV01 của M7). */}
-            {canAt(grants ?? [], PERM_OPENING, wh.id) && (
-              <p className="small">
-                <span className="muted">Kho mới chưa có tồn? </span>
-                <Link className="stk-link" to={`/kho/mo-so?kho=${wh.id}`}>
-                  Mở sổ kho này
-                </Link>
-              </p>
-            )}
           </div>
-          {start.message !== null && <Notice tone="err" title={start.message} />}
-          {open !== undefined && (
-            <Notice
-              tone="info"
-              title={`${wh.name} đang có phiên ${open.code}`}
-              action={{
-                label: `Vào phiên ${open.code}`,
-                onClick: () => void navigate(`/kho/kiem-kho/${open.id}`),
-              }}
-            >
-              {`mở lúc ${shortTime(open.createdAt)}. Mọi người cùng đếm vào một phiên.`}
-            </Notice>
-          )}
-          {open === undefined && busyAt === wh.id && (
-            <Notice tone="info" title={`${wh.name} đang có phiên kiểm chưa xong.`}>
-              Mọi người cùng đếm vào một phiên: nhờ người mở gửi đường dẫn phiên.
-            </Notice>
-          )}
-        </div>
+        </>
       )}
     </div>
   );
