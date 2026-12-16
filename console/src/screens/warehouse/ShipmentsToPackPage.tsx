@@ -50,6 +50,7 @@ import {
   type BulkAction,
   type DataColumn,
 } from "../../ui";
+import { PACK_GUIDE } from "./packGuide";
 
 const PAGE = 50;
 /** Cột ẩn khi khung làm việc mở (như màn Đơn), để danh sách không chật. */
@@ -229,6 +230,7 @@ export function ShipmentsToPackPage() {
     <div className="pk">
       <Stack gap="lg">
         <PageHeader
+          guide={PACK_GUIDE}
           title="Đóng gói và in nhãn"
           meta="Vận đơn chờ thu gom của kho bạn có quyền. Bấm mã đơn để làm từng đơn; chọn nhiều dòng để in nhãn, đóng gói cả loạt."
         />

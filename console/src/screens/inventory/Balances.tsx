@@ -46,6 +46,7 @@ import { canAt } from "./stocktakeRules";
 import { warehouseSearchHint } from "./WarehouseSelect";
 import { hasPermission } from "../../app/nav";
 import "./inventory.css";
+import { BALANCES_GUIDE } from "./balancesGuide";
 
 export const PAGE_SIZE = 50;
 /** Mẫu mở ra hiện tối đa bấy nhiêu mã, còn lại sau "Xem thêm N mã" (S22). */
@@ -240,6 +241,7 @@ export function Balances() {
     <div className="bal">
       <Stack gap="lg">
         <PageHeader
+          guide={BALANCES_GUIDE}
           title="Tồn kho"
           meta={
             <span className="bal-meta">

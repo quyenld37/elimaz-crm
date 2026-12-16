@@ -21,6 +21,7 @@ import {
 import { ImportDialog, type PutFile } from "./ImportDialog";
 import { PagedTable, usePaged } from "./Paged";
 import "./cod.css";
+import { COD_GUIDE } from "./guide";
 
 /** Ô trạng thái: nhãn theo bảng tông của src/ui; lỗi tệp thêm câu lỗi dưới nhãn. */
 export function StatusCell({ st }: { st: CodStatement }) {
@@ -121,6 +122,7 @@ export function StatementsPage({ put }: { put?: PutFile }) {
     <div className="cod cod-statements">
       <Stack gap="lg">
         <PageHeader
+          guide={COD_GUIDE}
           title="Đối soát COD"
           crumbs={[{ label: "Tiền COD" }, { label: "Đối soát COD" }]}
           meta="Nhập bảng kê tiền thu hộ của hãng; CRM tự khớp từng dòng theo mã vận đơn, kế toán chốt."

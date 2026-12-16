@@ -82,6 +82,7 @@ import { BulkReportView, pickingAction, shipIdsOf, usePackMany, type BulkReport 
 import { noCarrierLabel } from "../warehouse/warehouseRules";
 import { BulkShipDialog } from "./BulkShipDialog";
 import { OrderQuickView } from "./OrderQuickView";
+import { ORDERS_GUIDE } from "./guide";
 
 const PAGE = 50;
 const REFRESH_MS = 20_000;
@@ -715,6 +716,7 @@ export function OrderList() {
     <div className="o-list o-fb">
       <Stack gap="lg">
         <PageHeader
+          guide={ORDERS_GUIDE}
           title="Đơn hàng"
           {...(updated === undefined ? {} : { meta: <span className="num">{updated}</span> })}
           actions={

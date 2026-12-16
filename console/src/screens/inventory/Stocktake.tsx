@@ -59,6 +59,7 @@ import {
 import { WarehouseField } from "./WarehouseSelect";
 import { useBarcodeScan, type SaveStatus, type ScanEntry } from "./useBarcodeScan";
 import "./stocktake.css";
+import { STOCKTAKE_GUIDE } from "./stocktakeGuide";
 
 export const TEXT_NO_COUNT_WAREHOUSE = "Bạn chưa được kiểm kho nào";
 const PERM_COUNT = "inventory.stocktake";
@@ -133,7 +134,7 @@ export function StocktakeStart() {
 
   return (
     <div className="stk-narrow">
-      <PageHeader title="Kiểm kho" />
+      <PageHeader guide={STOCKTAKE_GUIDE} title="Kiểm kho" />
       <WarehouseGate
         loading={loading}
         error={failed}
@@ -453,7 +454,12 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
   if (st.status === "cancelled") {
     return (
       <>
-        <PageHeader title={heading} crumbs={crumbs} status={<StatusChip tone="off">Đã hủy</StatusChip>} />
+        <PageHeader
+          guide={STOCKTAKE_GUIDE}
+          title={heading}
+          crumbs={crumbs}
+          status={<StatusChip tone="off">Đã hủy</StatusChip>}
+        />
         <Notice tone="info" title={`Phiên ${st.code} đã hủy.`}>
           Tồn không đổi.
         </Notice>
@@ -469,7 +475,7 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
   if (st.status === "applied") {
     return (
       <>
-        <PageHeader title={heading} crumbs={crumbs} />
+        <PageHeader guide={STOCKTAKE_GUIDE} title={heading} crumbs={crumbs} />
         <Applied st={st} result={result} nameOf={nameOf} />
       </>
     );
@@ -481,6 +487,7 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
     return (
       <>
         <PageHeader
+          guide={STOCKTAKE_GUIDE}
           title={`Chênh lệch · ${st.code}`}
           crumbs={[{ label: "Kiểm kho", to: "/kho/kiem-kho" }, { label: st.code }, { label: "Chênh lệch" }]}
         />
@@ -617,6 +624,7 @@ function Session({ st, grants, warehouse, reload, setData }: SessionProps) {
   return (
     <>
       <PageHeader
+        guide={STOCKTAKE_GUIDE}
         title={heading}
         crumbs={crumbs}
         status={<StatusChip tone="current">Đang mở</StatusChip>}

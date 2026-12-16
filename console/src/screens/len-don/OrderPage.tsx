@@ -9,6 +9,7 @@ import { queryKey } from "../../app/queryClient";
 import { Notice, PageHeader, Stack } from "../../ui";
 import { CUSTOMER_TOPIC } from "./CustomerPicker";
 import { OrderForm } from "./OrderForm";
+import { NEW_ORDER_GUIDE } from "./guide";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
@@ -39,6 +40,7 @@ export function OrderPage() {
   return (
     <Stack gap="lg">
       <PageHeader
+        guide={NEW_ORDER_GUIDE}
         title="Lên đơn"
         crumbs={[{ label: "Đơn hàng", to: "/don" }, { label: "Lên đơn" }]}
         meta="Đơn nhập tay: khách gọi điện, nhắn Zalo, Messenger."

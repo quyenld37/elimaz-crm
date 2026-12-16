@@ -27,6 +27,7 @@ import "../len-don/len-don.css";
 import "./warehouse.css";
 import { Button, LoadingState, Notice, PageHeader, Stack, StatusChip } from "../../ui";
 import { TrackingScan } from "./TrackingScan";
+import { RETURNS_GUIDE } from "./returnsGuide";
 
 const PAGE = 50;
 const BASE = "/warehouse/returns/receive";
@@ -232,7 +233,11 @@ export function ReturnReceiptPage() {
   return (
     <div className="rcv">
       <Stack gap="lg">
-        <PageHeader title="Nhận hàng hoàn" meta="Đếm từng món của kiện hoàn: Tốt / Hỏng / Thiếu." />
+        <PageHeader
+          guide={RETURNS_GUIDE}
+          title="Nhận hàng hoàn"
+          meta="Đếm từng món của kiện hoàn: Tốt / Hỏng / Thiếu."
+        />
         <div className={returnId === undefined ? "cols rcv-cols" : "cols rcv-cols rcv-open"}>
           <div className="stack">
             <TrackingScan onCode={scan.lookup} pending={scan.pending} error={scan.error} />

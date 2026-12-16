@@ -31,6 +31,7 @@ import { batchKey, COUPON_TOPIC, PAGE, takeHandedBatch, usePerms } from "./coupo
 import { CouponDetail } from "./CouponDetail";
 import { STATE_CHIP, conditionText, couponState, discountText, remainingText } from "./couponRules";
 import "./ma-giam-gia.css";
+import { COUPONS_GUIDE } from "./guide";
 
 const NUM = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
 
@@ -246,6 +247,7 @@ export function CouponList() {
   return (
     <Stack gap="lg">
       <PageHeader
+        guide={COUPONS_GUIDE}
         title="Mã giảm giá"
         actions={actions}
         meta="Mỗi đơn dùng tối đa một mã. Lượt dùng trừ khi tạo đơn, trả lại khi đơn bị hủy trước khi giao."

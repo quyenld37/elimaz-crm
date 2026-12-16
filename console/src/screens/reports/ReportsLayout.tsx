@@ -9,6 +9,7 @@ import { ActionMenu, Button, Notice, PageHeader, Stack, Tabs, type TabItem } fro
 import { EXPORTS_PATH } from "./ExportButton";
 import { useReportAccess } from "./reportAccess";
 import "./reports.css";
+import { REPORTS_GUIDE } from "./guide";
 
 export const REPORTS_HOME = "/bao-cao";
 
@@ -56,6 +57,7 @@ export function ReportsPage({
   const items: TabItem[] = visible.map((t) => ({ key: t.key, label: t.label }));
   const header = (
     <PageHeader
+      guide={REPORTS_GUIDE}
       title={isTab ? "Báo cáo" : title}
       {...(underReports ? { crumbs: [{ label: "Báo cáo", to: REPORTS_HOME }, { label: title }] } : {})}
       {...(!isTab && sub !== undefined ? { meta: sub } : {})}

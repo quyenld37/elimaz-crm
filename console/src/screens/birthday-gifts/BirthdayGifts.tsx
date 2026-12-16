@@ -28,6 +28,7 @@ import { SettingsTab } from "./SettingsTab";
 import { TodoTab } from "./TodoTab";
 import "../don/don.css";
 import "./birthday-gifts.css";
+import { BIRTHDAY_GUIDE } from "./guide";
 
 const TABS = [
   ["can", "Cần nhắn"],
@@ -174,6 +175,7 @@ export function BirthdayGifts() {
     <div className="bg">
       <Stack gap="lg">
         <PageHeader
+          guide={BIRTHDAY_GUIDE}
           title="Quà sinh nhật"
           crumbs={[{ label: "Khuyến mãi" }, { label: "Quà sinh nhật" }]}
           meta="Khách lưu ngày sinh ở trang cảm ơn của website. Trước sinh nhật, CRM tạo mỗi khách một mã chỉ dùng một lần cho đơn giao tới đúng số của khách; website tự gửi qua Zalo, email với khách đồng ý kênh đó."

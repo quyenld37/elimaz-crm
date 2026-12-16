@@ -29,6 +29,7 @@ import {
   statusTone,
   type DataColumn,
 } from "../../ui";
+import { DOCUMENTS_GUIDE } from "./documentsGuide";
 
 export const DOCS_PATH = "/kho/phieu";
 export const NEW_DOC = "moi";
@@ -116,6 +117,7 @@ export function DocumentList() {
     <div className="doc-list">
       <Stack gap="lg">
         <PageHeader
+          guide={DOCUMENTS_GUIDE}
           title="Phiếu kho"
           actions={
             canCreate ? (

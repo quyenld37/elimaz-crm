@@ -4,6 +4,7 @@ import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query
 import type { ReactNode } from "react";
 import { PageHeader, Stack, type DataTableProps } from "../../ui";
 import { errorMessage } from "../../app/errors";
+import { OPS_GUIDE } from "./guide";
 
 /**
  * Khung chung của trang (G1): đường dẫn, tiêu đề, một dòng tóm tắt (meta của PageHeader, cách tiêu đề 8px). Chuyển giữa
@@ -13,7 +14,12 @@ export function OpsFrame(props: { title: string; meta: string; children: ReactNo
   return (
     <div className="ops">
       <Stack gap="lg">
-        <PageHeader title={props.title} crumbs={[{ label: "Giao hàng" }, { label: props.title }]} meta={props.meta} />
+        <PageHeader
+          guide={OPS_GUIDE}
+          title={props.title}
+          crumbs={[{ label: "Giao hàng" }, { label: props.title }]}
+          meta={props.meta}
+        />
         <Stack gap="md">{props.children}</Stack>
       </Stack>
     </div>
