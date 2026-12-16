@@ -2765,6 +2765,11 @@ export type StockDocument = {
     createdBy?: Actor;
     postedAt?: string;
     /**
+     * Chỉ ở danh sách. Tổng số cái các dòng, cộng có dấu (điều chỉnh âm là giảm); phiếu chưa có dòng là 0
+     */
+    totalUnits?: number;
+    totalValue?: Money;
+    /**
      * Rỗng ở danh sách
      */
     lines: Array<StockDocumentLine>;

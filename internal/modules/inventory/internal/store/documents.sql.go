@@ -183,6 +183,54 @@ func (q *Queries) ListDocumentLines(ctx context.Context, documentID uuid.UUID) (
 	return items, nil
 }
 
+const listDocumentTotals = `-- name: ListDocumentTotals :many
+SELECT t.document_id, t.total_units, t.has_value,
+       (CASE WHEN t.has_value THEN t.value ELSE 0 END)::bigint AS total_value
+FROM (
+    SELECT document_id, coalesce(sum(quantity), 0)::int AS total_units, sum(quantity::numeric * unit_cost) AS value,
+           (count(unit_cost) = count(*) AND sum(quantity::numeric * unit_cost) BETWEEN 0 AND 9007199254740991)::bool
+               AS has_value
+    FROM inventory.stock_document_lines
+    WHERE document_id = ANY ($1::uuid[])
+    GROUP BY document_id
+) AS t
+`
+
+type ListDocumentTotalsRow struct {
+	DocumentID uuid.UUID
+	TotalUnits int32
+	HasValue   bool
+	TotalValue int64
+}
+
+// Task 696: tổng mỗi phiếu ids cho danh sách. total_units cộng có dấu (điều chỉnh âm là giảm); has_value chỉ khi mọi
+// dòng có giá nhập và tổng số cái × giá (tính bằng numeric, không tràn) trong 0…9007199254740991; không thì
+// total_value = 0. Phiếu chưa có dòng không có trong kết quả.
+func (q *Queries) ListDocumentTotals(ctx context.Context, ids []uuid.UUID) ([]ListDocumentTotalsRow, error) {
+	rows, err := q.db.Query(ctx, listDocumentTotals, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDocumentTotalsRow{}
+	for rows.Next() {
+		var i ListDocumentTotalsRow
+		if err := rows.Scan(
+			&i.DocumentID,
+			&i.TotalUnits,
+			&i.HasValue,
+			&i.TotalValue,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDocuments = `-- name: ListDocuments :many
 SELECT d.id, d.warehouse_id, d.code, d.kind, d.status, d.supplier_id, coalesce(s.name, '')::text AS supplier_name,
        d.note, d.created_by, d.posted_by, d.posted_at, d.created_at, d.version

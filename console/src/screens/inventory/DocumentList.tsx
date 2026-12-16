@@ -2,6 +2,7 @@
 // Đầu trang: ô loại phiếu (bấm là tạo phiếu loại đó; chỉ các loại API có, không có "Chuyển kho"). Trạng thái là tab, tab
 // Nháp có số phiếu nháp (đọc riêng status=draft, còn trang sau thì "+"). Lọc kho, trạng thái, loại gửi thẳng
 // listStockDocuments; máy chủ chỉ trả phiếu của kho người xem được đọc. Loại phiếu có màu và mũi tên theo hướng hàng.
+// Số cái, Giá trị (Task 696) do máy chủ gộp từ dòng phiếu; Giá trị chỉ có khi mọi dòng có giá nhập.
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -19,7 +20,18 @@ import { KINDS, KIND_LABEL, STATUSES, STATUS_LABEL, formatTime } from "./documen
 import { canAt } from "./stocktakeRules";
 import { warehouseSearchHint } from "./WarehouseSelect";
 import "./inventory.css";
-import { DataTable, PageHeader, Select, Stack, StatusChip, Tabs, statusTone, type DataColumn } from "../../ui";
+import {
+  DataTable,
+  PageHeader,
+  Select,
+  Stack,
+  StatusChip,
+  Tabs,
+  formatMoney,
+  groupDigits,
+  statusTone,
+  type DataColumn,
+} from "../../ui";
 import { DOCUMENTS_GUIDE } from "./documentsGuide";
 
 export const DOCS_PATH = "/kho/phieu";
@@ -124,6 +136,14 @@ export function DocumentList() {
       phone: "hide",
       truncate: true,
       cell: (d) => (d.supplierName === "" ? <span className="muted">—</span> : d.supplierName),
+    },
+    { key: "units", header: "Số cái", kind: "number", cell: (d) => units(d.totalUnits) },
+    {
+      key: "value",
+      header: "Giá trị",
+      kind: "money",
+      phone: "hide",
+      cell: (d) => (d.totalValue === undefined ? <span className="muted">—</span> : formatMoney(d.totalValue)),
     },
     {
       key: "status",
@@ -251,5 +271,9 @@ export function DocumentList() {
     </div>
   );
 }
+
+/** Tổng số cái của phiếu (Task 696): cộng có dấu, âm dùng dấu trừ thật U+2212 như chênh kiểm kho. */
+const units = (n: number | undefined) =>
+  n === undefined ? <span className="muted">—</span> : n < 0 ? `−${groupDigits(-n)}` : groupDigits(n);
 
 const rowClass = (d: StockDocument) => (d.status === "cancelled" ? "is-muted" : undefined);

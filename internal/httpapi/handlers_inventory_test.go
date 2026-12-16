@@ -346,6 +346,60 @@ func TestInventoryAPI_WarehouseScope(t *testing.T) {
 	expect(t, "ghi sổ phiếu đã hủy", e.post(d2, ver2+1, invManager, "a9"), http.StatusConflict, "document_not_draft")
 }
 
+// Task 696 ca 6–8: danh sách phiếu kèm tổng số cái (cộng có dấu) và giá trị (chỉ khi mọi dòng có giá nhập).
+func TestInventoryAPI_ListDocumentTotals(t *testing.T) {
+	t.Parallel()
+	e := newInvAPIEnv(t)
+	v1, v2, v3 := e.variant(e.w1, 0), e.variant(e.w1, 0), e.variant(e.w1, 0)
+	imp, _ := e.draft(invManager, "import", e.w1, "", fmt.Sprintf(
+		`[{"variantId":%q,"quantity":20,"unitCost":180000},{"variantId":%q,"quantity":18,"unitCost":180000},`+
+			`{"variantId":%q,"quantity":10,"unitCost":180000}]`, v1, v2, v3))
+	adj, _ := e.draft(invManager, "adjust", e.w1, "", fmt.Sprintf(
+		`[{"variantId":%q,"quantity":3},{"variantId":%q,"quantity":-5}]`, v1, v2))
+	exp, _ := e.draft(invManager, "export", e.w1, "", fmt.Sprintf(
+		`[{"variantId":%q,"quantity":1},{"variantId":%q,"quantity":1}]`, v1, v2))
+	part, _ := e.draft(invManager, "import", e.w1, "", fmt.Sprintf(
+		`[{"variantId":%q,"quantity":2,"unitCost":50000},{"variantId":%q,"quantity":1}]`, v1, v2))
+	huge, _ := e.draft(invManager, "import", e.w1, "", fmt.Sprintf(
+		`[{"variantId":%q,"quantity":1000000,"unitCost":9007199254740991}]`, v1))
+	empty := mustOK(t, "createStockDocument", e.do(http.MethodPost, "/api/v1/inventory/documents", invManager, "t8",
+		fmt.Sprintf(`{"warehouseId":%q,"kind":"import"}`, e.w1)), http.StatusCreated)["id"]
+
+	lst := mustOK(t, "listStockDocuments", e.do(http.MethodGet, "/api/v1/inventory/documents", invManager, "", ""), http.StatusOK)
+	got := map[any]map[string]any{}
+	for _, it := range lst["items"].([]any) { //nolint:forcetypeassert // test
+		d := it.(map[string]any) //nolint:forcetypeassert // test
+		got[d["id"]] = d
+	}
+	for _, c := range []struct {
+		name, id any
+		units    float64
+		value    any // nil: không có totalValue
+	}{
+		{"ca 6 phiếu nhập", imp, 48, float64(8_640_000)},
+		{"ca 7 điều chỉnh +3 −5", adj, -2, nil},
+		{"ca 7 phiếu xuất không giá", exp, 2, nil},
+		{"thiếu giá một dòng", part, 3, nil},
+		{"giá trị vượt trần tiền", huge, 1_000_000, nil},
+		{"ca 8 nháp chưa có dòng", empty, 0, nil},
+	} {
+		d, ok := got[c.id]
+		if !ok {
+			t.Fatalf("%s: không có trong danh sách", c.name)
+		}
+		if d["totalUnits"] != c.units {
+			t.Errorf("%s: totalUnits %v, mong %v", c.name, d["totalUnits"], c.units)
+		}
+		if v, has := d["totalValue"]; v != c.value || (c.value == nil && has) {
+			t.Errorf("%s: totalValue %v (có: %v), mong %v", c.name, v, has, c.value)
+		}
+	}
+	one := mustOK(t, "getStockDocument", e.do(http.MethodGet, "/api/v1/inventory/documents/"+imp, invManager, "", ""), http.StatusOK)
+	if _, has := one["totalUnits"]; has {
+		t.Errorf("một phiếu không kèm tổng (chỉ ở danh sách): %v", one)
+	}
+}
+
 func (b *lockedBuffer) text() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()

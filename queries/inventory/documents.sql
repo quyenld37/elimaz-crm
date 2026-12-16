@@ -77,3 +77,18 @@ WHERE (@all_warehouses::bool OR d.warehouse_id = ANY (@warehouse_ids::uuid[]))
   AND (sqlc.narg(cursor)::uuid IS NULL OR d.id < sqlc.narg(cursor)::uuid)
 ORDER BY d.id DESC
 LIMIT @lim::int;
+
+-- name: ListDocumentTotals :many
+-- Task 696: tổng mỗi phiếu ids cho danh sách. total_units cộng có dấu (điều chỉnh âm là giảm); has_value chỉ khi mọi
+-- dòng có giá nhập và tổng số cái × giá (tính bằng numeric, không tràn) trong 0…9007199254740991; không thì
+-- total_value = 0. Phiếu chưa có dòng không có trong kết quả.
+SELECT t.document_id, t.total_units, t.has_value,
+       (CASE WHEN t.has_value THEN t.value ELSE 0 END)::bigint AS total_value
+FROM (
+    SELECT document_id, coalesce(sum(quantity), 0)::int AS total_units, sum(quantity::numeric * unit_cost) AS value,
+           (count(unit_cost) = count(*) AND sum(quantity::numeric * unit_cost) BETWEEN 0 AND 9007199254740991)::bool
+               AS has_value
+    FROM inventory.stock_document_lines
+    WHERE document_id = ANY (@ids::uuid[])
+    GROUP BY document_id
+) AS t;

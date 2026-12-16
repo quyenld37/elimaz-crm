@@ -424,6 +424,12 @@ func documentOut(d inventory.Document, names map[uuid.UUID]string) *gen.StockDoc
 	if d.CreatedBy != nil {
 		out.CreatedBy = gen.NewOptActor(gen.Actor{ID: *d.CreatedBy, Name: names[*d.CreatedBy]})
 	}
+	if d.TotalUnits != nil {
+		out.TotalUnits = gen.NewOptInt32(*d.TotalUnits)
+	}
+	if d.TotalValue != nil {
+		out.TotalValue = gen.NewOptMoney(gen.Money(*d.TotalValue))
+	}
 	for _, l := range d.Lines {
 		gl := gen.StockDocumentLine{VariantId: l.VariantID, Quantity: l.Quantity}
 		if l.UnitCost != nil {

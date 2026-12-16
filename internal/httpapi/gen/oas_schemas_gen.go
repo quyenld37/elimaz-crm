@@ -58087,6 +58087,12 @@ type StockDocument struct {
 	CreatedAt    time.Time   `json:"createdAt"`
 	CreatedBy    OptActor    `json:"createdBy"`
 	PostedAt     OptDateTime `json:"postedAt"`
+	// Chỉ ở danh sách. Tổng số cái các dòng, cộng có dấu (điều chỉnh âm là
+	// giảm); phiếu chưa có dòng là 0.
+	TotalUnits OptInt32 `json:"totalUnits"`
+	// Chỉ ở danh sách. Tổng số cái × giá nhập; chỉ có khi phiếu có dòng và mọi
+	// dòng có giá nhập.
+	TotalValue OptMoney `json:"totalValue"`
 	// Rỗng ở danh sách.
 	Lines []StockDocumentLine `json:"lines"`
 }
@@ -58149,6 +58155,16 @@ func (s *StockDocument) GetCreatedBy() OptActor {
 // GetPostedAt returns the value of PostedAt.
 func (s *StockDocument) GetPostedAt() OptDateTime {
 	return s.PostedAt
+}
+
+// GetTotalUnits returns the value of TotalUnits.
+func (s *StockDocument) GetTotalUnits() OptInt32 {
+	return s.TotalUnits
+}
+
+// GetTotalValue returns the value of TotalValue.
+func (s *StockDocument) GetTotalValue() OptMoney {
+	return s.TotalValue
 }
 
 // GetLines returns the value of Lines.
@@ -58214,6 +58230,16 @@ func (s *StockDocument) SetCreatedBy(val OptActor) {
 // SetPostedAt sets the value of PostedAt.
 func (s *StockDocument) SetPostedAt(val OptDateTime) {
 	s.PostedAt = val
+}
+
+// SetTotalUnits sets the value of TotalUnits.
+func (s *StockDocument) SetTotalUnits(val OptInt32) {
+	s.TotalUnits = val
+}
+
+// SetTotalValue sets the value of TotalValue.
+func (s *StockDocument) SetTotalValue(val OptMoney) {
+	s.TotalValue = val
 }
 
 // SetLines sets the value of Lines.

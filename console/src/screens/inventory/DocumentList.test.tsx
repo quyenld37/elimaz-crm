@@ -44,7 +44,7 @@ describe("DocumentList", () => {
     const exp = screen.getByRole("link", { name: "PX-000045" }).closest("tr");
     if (exp === null) throw new Error("không có dòng");
     expect(within(exp).getByText(/Xuất khác/).textContent).toBe("↑ Xuất khác");
-    expect(within(exp).getByText("—")).toBeTruthy();
+    expect(within(exp).getAllByText("—")).toHaveLength(3); // nhà cung cấp; số cái, giá trị (mẫu không kèm tổng)
     expect(within(exp).getByText("Nháp")).toBeTruthy();
     const adj = screen.getByRole("link", { name: "DC-000003" }).closest("tr");
     expect(adj?.className).toContain("is-muted");
@@ -53,6 +53,32 @@ describe("DocumentList", () => {
     );
     // S9: cột Kho (Số dòng chưa có vì danh sách API không kèm dòng).
     expect(within(imp).getByText("Kho chính")).toBeTruthy();
+  });
+
+  it("Task 696: cột Số cái (cộng có dấu) và Giá trị; không có giá trị là —", async () => {
+    fake.docs.set(
+      DOC_IMPORT,
+      doc(DOC_IMPORT, { code: "PN-000128", kind: "import", totalUnits: 48, totalValue: 8_640_000 }),
+    );
+    fake.docs.set(DOC_EXPORT, doc(DOC_EXPORT, { totalUnits: 2 }));
+    fake.docs.set("d-adj", doc("d-adj", { code: "DC-000003", kind: "adjust", totalUnits: -2 }));
+    fake.docs.set("d-new", doc("d-new", { code: "PN-000129", kind: "import", totalUnits: 0 }));
+    renderDocs(grantsOf("inventory.documents.create"), "/kho/phieu", ui);
+    const row = async (code: string) => {
+      const tr = (await screen.findByRole("link", { name: code })).closest("tr");
+      if (tr === null) throw new Error("không có dòng");
+      return within(tr);
+    };
+    const imp = await row("PN-000128");
+    expect(screen.getByRole("columnheader", { name: "Số cái" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Giá trị" })).toBeTruthy();
+    expect(imp.getByText("48")).toBeTruthy();
+    expect(imp.getByText("8.640.000 đ")).toBeTruthy();
+    expect((await row("PX-000045")).getByText("2")).toBeTruthy();
+    const adj = await row("DC-000003");
+    expect(adj.getByText("−2")).toBeTruthy();
+    expect(adj.getAllByText("—")).toHaveLength(2);
+    expect((await row("PN-000129")).getByText("0")).toBeTruthy();
   });
 
   it("ô loại phiếu: đủ 5 loại API có, mỗi ô ghi dùng khi nào, bấm mở phiếu mới loại đó", async () => {

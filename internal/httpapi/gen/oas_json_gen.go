@@ -114697,6 +114697,18 @@ func (s *StockDocument) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.TotalUnits.Set {
+			e.FieldStart("totalUnits")
+			s.TotalUnits.Encode(e)
+		}
+	}
+	{
+		if s.TotalValue.Set {
+			e.FieldStart("totalValue")
+			s.TotalValue.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("lines")
 		e.ArrStart()
 		for _, elem := range s.Lines {
@@ -114706,7 +114718,7 @@ func (s *StockDocument) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfStockDocument = [13]string{
+var jsonFieldsNameOfStockDocument = [15]string{
 	0:  "id",
 	1:  "code",
 	2:  "warehouseId",
@@ -114719,7 +114731,9 @@ var jsonFieldsNameOfStockDocument = [13]string{
 	9:  "createdAt",
 	10: "createdBy",
 	11: "postedAt",
-	12: "lines",
+	12: "totalUnits",
+	13: "totalValue",
+	14: "lines",
 }
 
 // Decode decodes StockDocument from json.
@@ -114865,8 +114879,28 @@ func (s *StockDocument) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"postedAt\"")
 			}
+		case "totalUnits":
+			if err := func() error {
+				s.TotalUnits.Reset()
+				if err := s.TotalUnits.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"totalUnits\"")
+			}
+		case "totalValue":
+			if err := func() error {
+				s.TotalValue.Reset()
+				if err := s.TotalValue.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"totalValue\"")
+			}
 		case "lines":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				s.Lines = make([]StockDocumentLine, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -114894,7 +114928,7 @@ func (s *StockDocument) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11011111,
-		0b00010011,
+		0b01000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

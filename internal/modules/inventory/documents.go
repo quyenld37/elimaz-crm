@@ -59,6 +59,10 @@ type Document struct {
 	CreatedAt           time.Time
 	Version             int64
 	Lines               []DocumentLine
+	// Chỉ ListDocuments điền (Task 696): TotalUnits cộng có dấu, 0 khi chưa có dòng; TotalValue (đồng) chỉ khi phiếu có
+	// dòng và mọi dòng có giá nhập.
+	TotalUnits *int32
+	TotalValue *int64
 }
 
 // DocumentInput là dữ liệu tạo phiếu nháp. SupplierID chỉ cho phiếu nhập.
@@ -339,9 +343,27 @@ func ListDocuments(ctx context.Context, tx pgx.Tx, f DocumentFilter) ([]Document
 		return nil, nil, fmt.Errorf("đọc danh sách phiếu: %w", err)
 	}
 	rows, next := pageOf(rows, f.Limit, func(r store.ListDocumentsRow) uuid.UUID { return r.ID })
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.ID)
+	}
+	totals, err := store.New(tx).ListDocumentTotals(ctx, ids)
+	if err != nil {
+		return nil, nil, fmt.Errorf("đọc tổng phiếu: %w", err)
+	}
+	byID := make(map[uuid.UUID]store.ListDocumentTotalsRow, len(totals))
+	for _, t := range totals {
+		byID[t.DocumentID] = t
+	}
 	out := make([]Document, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, documentOf(r))
+		d := documentOf(r)
+		t := byID[r.ID] // không có: phiếu chưa có dòng → 0 cái, không giá trị
+		d.TotalUnits = &t.TotalUnits
+		if t.HasValue {
+			d.TotalValue = &t.TotalValue
+		}
+		out = append(out, d)
 	}
 	return out, next, nil
 }
