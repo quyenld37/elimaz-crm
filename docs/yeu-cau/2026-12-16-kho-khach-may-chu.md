@@ -53,7 +53,7 @@ thái (tab chỉ đếm Nháp ở màn).
 - Mỗi task: test thất bại trước (database thật, chạy qua `ci-task.sh`), `make gen`, reviewer (695, 696 vùng kho: model
   opus), commit.
 
-**Chủ shop duyệt:** chưa (ghi "OK <ngày>" hoặc sửa)
+**Chủ shop duyệt:** OK 16/12 ("code đi"); hai câu hỏi theo đề xuất của agent (chỉ số mã đã đếm + số mã chênh; giá trị chỉ khi mọi dòng có giá nhập).
 
 ## Quyết định
 

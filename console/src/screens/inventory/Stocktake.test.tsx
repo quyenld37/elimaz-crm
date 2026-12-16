@@ -5,8 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Grant, Me, Warehouse } from "../../api";
-import { StocktakeSession, StocktakeStart, TEXT_NO_COUNT_WAREHOUSE } from "./Stocktake";
+import type { Grant, Me, StocktakeSummary, Warehouse } from "../../api";
+import { StocktakeSession, StocktakeStart, TEXT_NO_COUNT_WAREHOUSE, diffText } from "./Stocktake";
 
 const A = "0195f3b2-0000-7000-8000-00000000a001";
 const B = "0195f3b2-0000-7000-8000-00000000a002";
@@ -18,11 +18,27 @@ const WAREHOUSES: Warehouse[] = [
 ];
 
 let grants: Grant[];
+let recent: StocktakeSummary[];
+
+const sum = (n: number, p: Partial<StocktakeSummary> = {}): StocktakeSummary => ({
+  id: `0195f3b2-0000-7000-8000-0000000d000${String(n)}`,
+  code: `KK-00000${String(n)}`,
+  warehouseId: A,
+  status: "applied",
+  createdAt: "2026-12-14T11:30:00Z",
+  appliedAt: "2026-12-14T12:15:00Z",
+  linesCounted: 212,
+  unitsDelta: -2,
+  linesDiff: 2,
+  startedBy: { id: "u", name: "Mai" },
+  ...p,
+});
 
 const ok = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
 
 beforeEach(() => {
+  recent = [];
   vi.stubGlobal(
     "fetch",
     vi.fn((input: Request) => {
@@ -32,6 +48,7 @@ beforeEach(() => {
         return Promise.resolve(ok(me));
       }
       if (path === "/api/v1/inventory/warehouses") return Promise.resolve(ok(WAREHOUSES));
+      if (path === "/api/v1/inventory/stocktakes") return Promise.resolve(ok({ items: recent }));
       if (path.startsWith("/api/v1/inventory/stocktakes/")) {
         return Promise.resolve(ok({ error: "not_found", request_id: "t" }, 404));
       }
@@ -99,6 +116,37 @@ describe("StocktakeStart", () => {
     renderAt("/kho/kiem-kho");
     expect(await screen.findByText(TEXT_NO_COUNT_WAREHOUSE)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Bắt đầu kiểm/ })).toBeNull();
+  });
+});
+
+describe("Các lần kiểm gần đây (Task 695)", () => {
+  it("mỗi lần kiểm một dòng: mã mở được phiên, ngày ghi sổ, kho, số mã đếm, chênh, người kiểm; trống có câu riêng", async () => {
+    grants = [{ permission: "inventory.stocktake", scope: { type: "all", id: "" } }];
+    recent = [sum(6), sum(5, { status: "cancelled", warehouseId: B, startedBy: undefined })];
+    renderAt("/kho/kiem-kho");
+    const link = await screen.findByRole("link", { name: "KK-000006" });
+    expect(link.getAttribute("href")).toBe("/kho/kiem-kho/0195f3b2-0000-7000-8000-0000000d0006");
+    const row = link.closest("tr");
+    if (row === null) throw new Error("không có dòng");
+    expect(row.textContent).toContain("19:15 14/12");
+    expect(row.textContent).toContain("Kho chính");
+    expect(row.textContent).toContain("212");
+    expect(within(row).getByText("−2 cái · 2 mã chênh")).toBeTruthy();
+    expect(row.textContent).toContain("19:15 14/12 · Mai");
+    const other = screen.getByRole("link", { name: "KK-000005" }).closest("tr");
+    expect(other?.textContent).toContain("Kho phụ");
+    expect(other?.textContent).toContain("đã hủy");
+    cleanup();
+    recent = [];
+    renderAt("/kho/kiem-kho");
+    expect(await screen.findByText("Chưa có lần kiểm nào")).toBeTruthy();
+  });
+
+  it("chữ chênh lệch: đang kiểm, đã hủy, khớp, thừa", () => {
+    expect(diffText(sum(1, { status: "open" })).label).toBe("đang kiểm");
+    expect(diffText(sum(1, { status: "cancelled" })).label).toBe("đã hủy");
+    expect(diffText(sum(1, { linesDiff: 0, unitsDelta: 0 }))).toEqual({ label: "khớp", tone: "success" });
+    expect(diffText(sum(1, { unitsDelta: 3, linesDiff: 1 })).label).toBe("+3 cái · 1 mã chênh");
   });
 });
 

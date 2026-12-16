@@ -216,3 +216,40 @@ func shortOrders(ctx context.Context, tx pgx.Tx, s inventory.Shortage) ([]gen.St
 	}
 	return out, nil
 }
+
+// ListStocktakes (GET /api/v1/inventory/stocktakes, inventory.read; Task 695): không có warehouseId → mọi kho người gọi
+// được xem; có warehouseId mà không có quyền ở kho đó → 403. Kèm tên người mở phiên.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) ListStocktakes(ctx context.Context, params gen.ListStocktakesParams) (gen.ListStocktakesRes, error) {
+	f := inventory.StocktakeFilter{Limit: params.Limit.Or(defaultDocLimit)}
+	if params.Cursor.Set {
+		f.Cursor = &params.Cursor.Value
+	}
+	ss, next, names, err := invListPage(ctx, h, params.WarehouseId,
+		func(tx pgx.Tx, all bool, ids []uuid.UUID) ([]inventory.StocktakeSummary, *uuid.UUID, error) {
+			f.AllWarehouses, f.WarehouseIDs = all, ids
+			return inventory.ListStocktakes(ctx, tx, f)
+		}, func(s inventory.StocktakeSummary) *uuid.UUID { return s.StartedBy })
+	if err != nil {
+		return nil, fmt.Errorf("đọc danh sách lần kiểm: %w", err)
+	}
+	page := &gen.StocktakeSummaryPage{Items: make([]gen.StocktakeSummary, 0, len(ss))}
+	for _, s := range ss {
+		it := gen.StocktakeSummary{
+			ID: s.ID, Code: s.Code, WarehouseId: s.WarehouseID, Status: gen.StocktakeStatus(s.Status),
+			CreatedAt: s.CreatedAt, LinesCounted: s.LinesCounted, UnitsDelta: s.UnitsDelta, LinesDiff: s.LinesDiff,
+		}
+		if s.AppliedAt != nil {
+			it.AppliedAt = gen.NewOptDateTime(*s.AppliedAt)
+		}
+		if s.StartedBy != nil {
+			it.StartedBy = gen.NewOptActor(gen.Actor{ID: *s.StartedBy, Name: names[*s.StartedBy]})
+		}
+		page.Items = append(page.Items, it)
+	}
+	if next != nil {
+		page.NextCursor = gen.NewOptUUID(*next)
+	}
+	return page, nil
+}

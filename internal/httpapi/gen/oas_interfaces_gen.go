@@ -1201,6 +1201,10 @@ type ListStockDocumentsRes interface {
 	listStockDocumentsRes()
 }
 
+type ListStocktakesRes interface {
+	listStocktakesRes()
+}
+
 type ListStuckShipmentsRes interface {
 	listStuckShipmentsRes()
 }

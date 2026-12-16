@@ -431,3 +431,48 @@ func lockOpen(ctx context.Context, q *store.Queries, id uuid.UUID, version *int6
 	}
 	return s, nil
 }
+
+// StocktakeSummary là một lần kiểm ở danh sách (Task 695): số mã đã đếm, tổng chênh (cái, cộng có dấu), số mã chênh.
+type StocktakeSummary struct {
+	ID, WarehouseID                     uuid.UUID
+	Code, Status                        string
+	StartedBy                           *uuid.UUID
+	AppliedAt                           *time.Time
+	CreatedAt                           time.Time
+	LinesCounted, UnitsDelta, LinesDiff int32
+}
+
+// StocktakeFilter lọc ListStocktakes. AllWarehouses = false → chỉ các kho WarehouseIDs (rỗng: không phiên nào).
+// Cursor: id cuối của trang trước. Limit 1–200.
+type StocktakeFilter struct {
+	AllWarehouses bool
+	WarehouseIDs  []uuid.UUID
+	Cursor        *uuid.UUID
+	Limit         int32
+}
+
+// ListStocktakes trả các lần kiểm thường (không gồm mở sổ) theo f, mới nhất trước, và id con trỏ trang sau (nil: hết).
+func ListStocktakes(ctx context.Context, tx pgx.Tx, f StocktakeFilter) ([]StocktakeSummary, *uuid.UUID, error) {
+	if err := checkLimit(f.Limit); err != nil {
+		return nil, nil, err
+	}
+	rows, err := store.New(tx).ListStocktakes(ctx, store.ListStocktakesParams{
+		AllWarehouses: f.AllWarehouses, WarehouseIds: append([]uuid.UUID{}, f.WarehouseIDs...), Cursor: pgUUID(f.Cursor), Lim: f.Limit + 1,
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("đọc danh sách lần kiểm: %w", err)
+	}
+	rows, next := pageOf(rows, f.Limit, func(r store.ListStocktakesRow) uuid.UUID { return r.ID })
+	out := make([]StocktakeSummary, 0, len(rows))
+	for _, r := range rows {
+		s := StocktakeSummary{
+			ID: r.ID, WarehouseID: r.WarehouseID, Code: r.Code, Status: r.Status, StartedBy: fromPgUUID(r.StartedBy),
+			CreatedAt: r.CreatedAt, LinesCounted: r.LinesCounted, UnitsDelta: r.UnitsDelta, LinesDiff: r.LinesDiff,
+		}
+		if r.AppliedAt.Valid {
+			s.AppliedAt = &r.AppliedAt.Time
+		}
+		out = append(out, s)
+	}
+	return out, next, nil
+}

@@ -327,26 +327,18 @@ func GetDocument(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Document, error)
 
 // ListDocuments trả phiếu theo f, mới nhất trước (không kèm dòng), và id con trỏ của trang sau (nil: hết).
 func ListDocuments(ctx context.Context, tx pgx.Tx, f DocumentFilter) ([]Document, *uuid.UUID, error) {
-	if f.Limit < 1 || f.Limit > 200 {
-		return nil, nil, fmt.Errorf("%w: limit", ErrInvalidInput)
-	}
-	ids := f.WarehouseIDs
-	if ids == nil {
-		ids = []uuid.UUID{}
+	if err := checkLimit(f.Limit); err != nil {
+		return nil, nil, err
 	}
 	rows, err := store.New(tx).ListDocuments(ctx, store.ListDocumentsParams{
-		AllWarehouses: f.AllWarehouses, WarehouseIds: ids,
+		AllWarehouses: f.AllWarehouses, WarehouseIds: append([]uuid.UUID{}, f.WarehouseIDs...), // nil → rỗng: ANY ra false, không lộ dòng nào
 		Status: pgtype.Text{String: f.Status, Valid: f.Status != ""}, Kind: pgtype.Text{String: f.Kind, Valid: f.Kind != ""},
 		Cursor: pgUUID(f.Cursor), Lim: f.Limit + 1,
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("đọc danh sách phiếu: %w", err)
 	}
-	var next *uuid.UUID
-	if len(rows) > int(f.Limit) {
-		rows = rows[:f.Limit]
-		next = &rows[len(rows)-1].ID
-	}
+	rows, next := pageOf(rows, f.Limit, func(r store.ListDocumentsRow) uuid.UUID { return r.ID })
 	out := make([]Document, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, documentOf(r))
@@ -411,6 +403,24 @@ func documentOf(r store.ListDocumentsRow) Document {
 		d.PostedAt = &t
 	}
 	return d
+}
+
+// checkLimit: cỡ trang của danh sách theo con trỏ, 1–200.
+func checkLimit(limit int32) error {
+	if limit < 1 || limit > 200 {
+		return fmt.Errorf("%w: limit", ErrInvalidInput)
+	}
+	return nil
+}
+
+// pageOf cắt rows (đã đọc limit + 1 dòng) còn limit dòng; còn dòng thứ limit + 1 thì trả id dòng cuối làm con trỏ.
+func pageOf[T any](rows []T, limit int32, id func(T) uuid.UUID) ([]T, *uuid.UUID) {
+	if len(rows) <= int(limit) {
+		return rows, nil
+	}
+	rows = rows[:limit]
+	next := id(rows[len(rows)-1])
+	return rows, &next
 }
 
 // pgUUID: nil → NULL.

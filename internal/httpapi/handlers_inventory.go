@@ -272,24 +272,12 @@ func (h *handler) ListStockDocuments(ctx context.Context, params gen.ListStockDo
 	if params.Cursor.Set {
 		f.Cursor = &params.Cursor.Value
 	}
-	var ds []inventory.Document
-	var next *uuid.UUID
-	var names map[uuid.UUID]string
-	if err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) (err error) {
-		if params.WarehouseId.Set {
-			if err := canAt(u, params.WarehouseId.Value, permInvRead); err != nil {
-				return err
-			}
-			f.WarehouseIDs = []uuid.UUID{params.WarehouseId.Value}
-		} else {
-			f.AllWarehouses, f.WarehouseIDs = readableWarehouses(u, permInvRead)
-		}
-		if ds, next, err = inventory.ListDocuments(ctx, tx, f); err != nil {
-			return err //nolint:wrapcheck // inventory đã bọc
-		}
-		names, err = actorNamesOf(ctx, tx, ds, func(d inventory.Document) *uuid.UUID { return d.CreatedBy })
-		return err
-	}); err != nil {
+	ds, next, names, err := invListPage(ctx, h, params.WarehouseId,
+		func(tx pgx.Tx, all bool, ids []uuid.UUID) ([]inventory.Document, *uuid.UUID, error) {
+			f.AllWarehouses, f.WarehouseIDs = all, ids
+			return inventory.ListDocuments(ctx, tx, f)
+		}, func(d inventory.Document) *uuid.UUID { return d.CreatedBy })
+	if err != nil {
 		return nil, fmt.Errorf("đọc danh sách phiếu kho: %w", err)
 	}
 	page := &gen.StockDocumentPage{Items: make([]gen.StockDocument, 0, len(ds))}
@@ -300,6 +288,41 @@ func (h *handler) ListStockDocuments(ctx context.Context, params gen.ListStockDo
 		page.NextCursor = gen.NewOptUUID(*next)
 	}
 	return page, nil
+}
+
+// invListPage đọc một trang danh sách inventory.read trong phạm vi kho của người gọi (invListScope), kèm tên người
+// (actor) của từng dòng đọc cùng tx.
+func invListPage[T any](ctx context.Context, h *handler, wh gen.OptUUID,
+	list func(tx pgx.Tx, all bool, ids []uuid.UUID) ([]T, *uuid.UUID, error), actor func(T) *uuid.UUID,
+) ([]T, *uuid.UUID, map[uuid.UUID]string, error) {
+	var items []T
+	var next *uuid.UUID
+	var names map[uuid.UUID]string
+	err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) error {
+		all, ids, err := invListScope(u, wh)
+		if err != nil {
+			return err
+		}
+		if items, next, err = list(tx, all, ids); err != nil {
+			return err
+		}
+		names, err = actorNamesOf(ctx, tx, items, actor)
+		return err
+	})
+	return items, next, names, err
+}
+
+// invListScope là phạm vi kho của một danh sách inventory.read (phiếu kho, lần kiểm): có warehouseId → đúng kho đó (không
+// có quyền → 403); không có → mọi kho người gọi được xem.
+func invListScope(u identity.AuthUser, wh gen.OptUUID) (bool, []uuid.UUID, error) {
+	if !wh.Set {
+		all, ids := readableWarehouses(u, permInvRead)
+		return all, ids, nil
+	}
+	if err := canAt(u, wh.Value, permInvRead); err != nil {
+		return false, nil, err
+	}
+	return false, []uuid.UUID{wh.Value}, nil
 }
 
 // readableWarehouses: kho người gọi có quyền perm (grant all → mọi kho; mã đích không phải uuid bị bỏ).

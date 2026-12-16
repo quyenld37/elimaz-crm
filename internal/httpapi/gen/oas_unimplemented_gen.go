@@ -2971,6 +2971,17 @@ func (UnimplementedHandler) ListStockDocuments(ctx context.Context, params ListS
 	return r, ht.ErrNotImplemented
 }
 
+// ListStocktakes implements listStocktakes operation.
+//
+// Các lần kiểm kho (không gồm phiên mở sổ) mới nhất trước, của các kho người
+// gọi được xem, kèm số mã đã đếm, tổng chênh (cái), số mã chênh; trang theo con
+// trỏ (Task 695).
+//
+// GET /api/v1/inventory/stocktakes
+func (UnimplementedHandler) ListStocktakes(ctx context.Context, params ListStocktakesParams) (r ListStocktakesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListStuckShipments implements listStuckShipments operation.
 //
 // Vận đơn kẹt (lâu không có cập nhật), lâu nhất trước; lọc theo phạm vi kho

@@ -81,3 +81,22 @@ SET status = 'cancelled', cancelled_by = sqlc.narg(cancelled_by)::uuid, cancelle
     updated_at = now()
 WHERE id = @id AND status = 'open' AND version = @version
 RETURNING version;
+
+-- name: ListStocktakes :many
+-- Task 695: lần kiểm thường (không gồm mở sổ), mới nhất trước (id uuidv7 giảm dần), trang sau id con trỏ;
+-- all_warehouses = false → chỉ các kho warehouse_ids. Số gộp từ dòng đếm (phiên chưa đếm: 0).
+SELECT s.id, s.warehouse_id, s.code, s.status, s.started_by, s.applied_at, s.created_at,
+       coalesce(l.lines_counted, 0)::int AS lines_counted, coalesce(l.units_delta, 0)::int AS units_delta,
+       coalesce(l.lines_diff, 0)::int AS lines_diff
+FROM inventory.stocktakes AS s
+LEFT JOIN LATERAL (
+    SELECT count(*) AS lines_counted, sum(x.counted - x.expected_on_shelf) AS units_delta,
+           count(*) FILTER (WHERE x.counted <> x.expected_on_shelf) AS lines_diff
+    FROM inventory.stocktake_lines AS x
+    WHERE x.tenant_id = s.tenant_id AND x.stocktake_id = s.id
+) AS l ON true
+WHERE s.kind = 'regular'
+  AND (@all_warehouses::bool OR s.warehouse_id = ANY (@warehouse_ids::uuid[]))
+  AND (sqlc.narg(cursor)::uuid IS NULL OR s.id < sqlc.narg(cursor)::uuid)
+ORDER BY s.id DESC
+LIMIT @lim::int;

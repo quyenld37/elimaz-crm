@@ -2933,6 +2933,33 @@ export type Stocktake = {
     lines: Array<StocktakeLine>;
 };
 
+export type StocktakeSummary = {
+    id: string;
+    code: string;
+    warehouseId: string;
+    status: StocktakeStatus;
+    createdAt: string;
+    appliedAt?: string;
+    startedBy?: Actor;
+    /**
+     * Số mã đã đếm (dòng đếm của phiên)
+     */
+    linesCounted: number;
+    /**
+     * Tổng chênh (cái), cộng có dấu các dòng (counted − expectedOnShelf)
+     */
+    unitsDelta: number;
+    /**
+     * Số mã có chênh khác 0
+     */
+    linesDiff: number;
+};
+
+export type StocktakeSummaryPage = {
+    items: Array<StocktakeSummary>;
+    nextCursor?: string;
+};
+
 export type StocktakeShortage = {
     variantId: string;
     available: number;
@@ -11689,6 +11716,35 @@ export type GetShipmentResponses = {
 };
 
 export type GetShipmentResponse = GetShipmentResponses[keyof GetShipmentResponses];
+
+export type ListStocktakesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        warehouseId?: string;
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/inventory/stocktakes';
+};
+
+export type ListStocktakesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListStocktakesError = ListStocktakesErrors[keyof ListStocktakesErrors];
+
+export type ListStocktakesResponses = {
+    /**
+     * Một trang lần kiểm
+     */
+    200: StocktakeSummaryPage;
+};
+
+export type ListStocktakesResponse = ListStocktakesResponses[keyof ListStocktakesResponses];
 
 export type StartStocktakeData = {
     body: StartStocktakeRequest;

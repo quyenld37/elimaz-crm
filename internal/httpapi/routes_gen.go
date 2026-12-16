@@ -307,6 +307,7 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/inventory/opening-stocktakes/{id}", OperationID: "getOpeningStocktake", Permission: "inventory.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/inventory/opening-stocktakes/{id}/check", OperationID: "checkOpeningStocktake", Permission: "inventory.stocktake.opening", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/inventory/opening-stocktakes/{id}/post", OperationID: "postOpeningStocktake", Permission: "inventory.stocktake.opening", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/inventory/stocktakes", OperationID: "listStocktakes", Permission: "inventory.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/inventory/stocktakes", OperationID: "startStocktake", Permission: "inventory.stocktake", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/inventory/stocktakes/{id}", OperationID: "getStocktake", Permission: "inventory.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/inventory/stocktakes/{id}/apply", OperationID: "applyStocktake", Permission: "inventory.stocktake.apply", Write: true, IdempotencyMode: "required", Auth: "access"},

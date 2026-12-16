@@ -255,6 +255,82 @@ func (q *Queries) ListStocktakeLines(ctx context.Context, arg ListStocktakeLines
 	return items, nil
 }
 
+const listStocktakes = `-- name: ListStocktakes :many
+SELECT s.id, s.warehouse_id, s.code, s.status, s.started_by, s.applied_at, s.created_at,
+       coalesce(l.lines_counted, 0)::int AS lines_counted, coalesce(l.units_delta, 0)::int AS units_delta,
+       coalesce(l.lines_diff, 0)::int AS lines_diff
+FROM inventory.stocktakes AS s
+LEFT JOIN LATERAL (
+    SELECT count(*) AS lines_counted, sum(x.counted - x.expected_on_shelf) AS units_delta,
+           count(*) FILTER (WHERE x.counted <> x.expected_on_shelf) AS lines_diff
+    FROM inventory.stocktake_lines AS x
+    WHERE x.tenant_id = s.tenant_id AND x.stocktake_id = s.id
+) AS l ON true
+WHERE s.kind = 'regular'
+  AND ($1::bool OR s.warehouse_id = ANY ($2::uuid[]))
+  AND ($3::uuid IS NULL OR s.id < $3::uuid)
+ORDER BY s.id DESC
+LIMIT $4::int
+`
+
+type ListStocktakesParams struct {
+	AllWarehouses bool
+	WarehouseIds  []uuid.UUID
+	Cursor        pgtype.UUID
+	Lim           int32
+}
+
+type ListStocktakesRow struct {
+	ID           uuid.UUID
+	WarehouseID  uuid.UUID
+	Code         string
+	Status       string
+	StartedBy    pgtype.UUID
+	AppliedAt    pgtype.Timestamptz
+	CreatedAt    time.Time
+	LinesCounted int32
+	UnitsDelta   int32
+	LinesDiff    int32
+}
+
+// Task 695: lần kiểm thường (không gồm mở sổ), mới nhất trước (id uuidv7 giảm dần), trang sau id con trỏ;
+// all_warehouses = false → chỉ các kho warehouse_ids. Số gộp từ dòng đếm (phiên chưa đếm: 0).
+func (q *Queries) ListStocktakes(ctx context.Context, arg ListStocktakesParams) ([]ListStocktakesRow, error) {
+	rows, err := q.db.Query(ctx, listStocktakes,
+		arg.AllWarehouses,
+		arg.WarehouseIds,
+		arg.Cursor,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStocktakesRow{}
+	for rows.Next() {
+		var i ListStocktakesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WarehouseID,
+			&i.Code,
+			&i.Status,
+			&i.StartedBy,
+			&i.AppliedAt,
+			&i.CreatedAt,
+			&i.LinesCounted,
+			&i.UnitsDelta,
+			&i.LinesDiff,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockStocktake = `-- name: LockStocktake :one
 SELECT id, warehouse_id, status, version, kind
 FROM inventory.stocktakes

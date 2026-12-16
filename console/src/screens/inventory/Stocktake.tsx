@@ -12,6 +12,7 @@ import {
   getMe,
   getStocktake,
   listBalances,
+  listStocktakes,
   listWarehouses,
   recordStocktakeCount,
   searchVariants,
@@ -20,6 +21,7 @@ import {
   type Grant,
   type Stocktake,
   type StocktakeLine,
+  type StocktakeSummary,
   type Warehouse,
 } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
@@ -121,6 +123,79 @@ function HowTo() {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** Số lần kiểm gần đây hiện ở màn bắt đầu. */
+const RECENT_LIMIT = 10;
+
+/** Chữ cột "Chênh lệch" của một lần kiểm: đang kiểm, đã hủy, khớp, hay ±N cái (N mã chênh). */
+export function diffText(s: StocktakeSummary): { label: string; tone: Tone } {
+  if (s.status === "open") return { label: "đang kiểm", tone: "current" };
+  if (s.status === "cancelled") return { label: "đã hủy", tone: "off" };
+  if (s.linesDiff === 0) return { label: "khớp", tone: "success" };
+  return { label: `${signedDelta(s.unitsDelta)} cái · ${String(s.linesDiff)} mã chênh`, tone: "attention" };
+}
+
+/** Khung "Các lần kiểm gần đây" (mockup ux-1612, Task 695): mới nhất trước, của các kho người xem được đọc. */
+function RecentStocktakes({ warehouses }: { warehouses: readonly Warehouse[] }) {
+  const list = useQuery({
+    queryKey: queryKey(TOPICS.balance, "stocktakes", "recent"),
+    queryFn: () => unwrap(listStocktakes({ query: { limit: RECENT_LIMIT } })),
+  });
+  const whName = (id: string) => warehouses.find((w) => w.id === id)?.name ?? "—";
+  return (
+    <section className="stk-panel" aria-labelledby="stk-recent-h">
+      <h2 id="stk-recent-h">Các lần kiểm gần đây</h2>
+      <DataTable
+        caption="Các lần kiểm gần đây"
+        rows={list.data?.items}
+        rowKey={(s) => s.id}
+        loading={list.isPending}
+        loadingLabel="Đang tải các lần kiểm"
+        error={list.isError ? list.error : undefined}
+        onRetry={() => void list.refetch()}
+        empty={{ title: "Chưa có lần kiểm nào", text: "Lần kiểm đầu tiên sẽ hiện ở đây." }}
+        columns={[
+          {
+            key: "code",
+            header: "Lần kiểm",
+            phone: "title",
+            cell: (s) => (
+              <span className="stk-recent-who">
+                <Link className="bold cell-a" to={`/kho/kiem-kho/${s.id}`}>
+                  {s.code}
+                </Link>
+                <span className="small muted">
+                  <span className="num">{shortTime(s.appliedAt ?? s.createdAt)}</span>
+                  {s.startedBy === undefined ? "" : ` · ${s.startedBy.name}`}
+                </span>
+              </span>
+            ),
+          },
+          { key: "wh", header: "Kho", truncate: true, phone: "meta", cell: (s) => whName(s.warehouseId) },
+          {
+            key: "lines",
+            header: "Mã đã đếm",
+            kind: "number",
+            phone: "value",
+            cell: (s) => <span className="num">{s.linesCounted}</span>,
+          },
+          {
+            key: "diff",
+            header: "Chênh lệch",
+            phone: "badge",
+            cell: (s) => {
+              const d = diffText(s);
+              return <StatusChip tone={d.tone}>{d.label}</StatusChip>;
+            },
+          },
+        ]}
+      />
+      {list.data?.nextCursor !== undefined && (
+        <p className="small muted">{`Đang hiện ${String(RECENT_LIMIT)} lần kiểm mới nhất.`}</p>
+      )}
+    </section>
   );
 }
 
@@ -243,6 +318,7 @@ export function StocktakeStart() {
                 </Notice>
               )}
             </div>
+            <RecentStocktakes warehouses={warehouses.data ?? []} />
           </div>
         </>
       )}

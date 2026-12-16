@@ -27211,6 +27211,100 @@ func (s *Server) handleListStockDocumentsRequest(args [0]string, argsEscaped boo
 	}
 }
 
+// handleListStocktakesRequest handles listStocktakes operation.
+//
+// Các lần kiểm kho (không gồm phiên mở sổ) mới nhất trước, của các kho người
+// gọi được xem, kèm số mã đã đếm, tổng chênh (cái), số mã chênh; trang theo con
+// trỏ (Task 695).
+//
+// GET /api/v1/inventory/stocktakes
+func (s *Server) handleListStocktakesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListStocktakesOperation,
+			ID:   "listStocktakes",
+		}
+	)
+	params, err := decodeListStocktakesParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListStocktakesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListStocktakesOperation,
+			OperationSummary: "Các lần kiểm kho (không gồm phiên mở sổ) mới nhất trước, của các kho người gọi được xem, kèm số mã đã đếm, tổng chênh (cái), số mã chênh; trang theo con trỏ (Task 695)",
+			OperationID:      "listStocktakes",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "warehouseId",
+					In:   "query",
+				}: params.WarehouseId,
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListStocktakesParams
+			Response = ListStocktakesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListStocktakesParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListStocktakes(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListStocktakes(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListStocktakesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListStuckShipmentsRequest handles listStuckShipments operation.
 //
 // Vận đơn kẹt (lâu không có cập nhật), lâu nhất trước; lọc theo phạm vi kho

@@ -2257,6 +2257,41 @@ paths:
         default:
           $ref: "#/components/responses/Error"
   /api/v1/inventory/stocktakes:
+    get:
+      operationId: listStocktakes
+      summary: 'Các lần kiểm kho (không gồm phiên mở sổ) mới nhất trước, của các kho người gọi được xem, kèm số mã đã đếm, tổng chênh (cái), số mã chênh; trang theo con trỏ (Task 695)'
+      x-permission: inventory.read
+      parameters:
+        - name: warehouseId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Một trang lần kiểm
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StocktakeSummaryPage"
+        default:
+          $ref: "#/components/responses/Error"
     post:
       operationId: startStocktake
       summary: Mở phiên kiểm kho ở một kho (một phiên mở mỗi kho; kho đã đóng → invalid_input)
@@ -17096,6 +17131,51 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StocktakeLine"
+    StocktakeSummary:
+      type: object
+      required: [id, code, warehouseId, status, createdAt, linesCounted, unitsDelta, linesDiff]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        warehouseId:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/StocktakeStatus"
+        createdAt:
+          type: string
+          format: date-time
+        appliedAt:
+          type: string
+          format: date-time
+        startedBy:
+          $ref: "#/components/schemas/Actor"
+        linesCounted:
+          type: integer
+          format: int32
+          description: Số mã đã đếm (dòng đếm của phiên)
+        unitsDelta:
+          type: integer
+          format: int32
+          description: Tổng chênh (cái), cộng có dấu các dòng (counted − expectedOnShelf)
+        linesDiff:
+          type: integer
+          format: int32
+          description: Số mã có chênh khác 0
+    StocktakeSummaryPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StocktakeSummary"
+        nextCursor:
+          type: string
+          format: uuid
     StocktakeShortage:
       type: object
       required: [variantId, available, orders]

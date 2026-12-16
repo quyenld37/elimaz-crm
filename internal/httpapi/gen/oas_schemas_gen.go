@@ -22299,6 +22299,7 @@ func (*ErrorStatusCode) listShipmentsForReviewRes()         {}
 func (*ErrorStatusCode) listShippingQuotesRes()             {}
 func (*ErrorStatusCode) listStaffRes()                      {}
 func (*ErrorStatusCode) listStockDocumentsRes()             {}
+func (*ErrorStatusCode) listStocktakesRes()                 {}
 func (*ErrorStatusCode) listStuckShipmentsRes()             {}
 func (*ErrorStatusCode) listSuppliersRes()                  {}
 func (*ErrorStatusCode) listTagsRes()                       {}
@@ -58908,6 +58909,151 @@ func (s *StocktakeStatus) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// Ref: #/components/schemas/StocktakeSummary
+type StocktakeSummary struct {
+	ID          uuid.UUID       `json:"id"`
+	Code        string          `json:"code"`
+	WarehouseId uuid.UUID       `json:"warehouseId"`
+	Status      StocktakeStatus `json:"status"`
+	CreatedAt   time.Time       `json:"createdAt"`
+	AppliedAt   OptDateTime     `json:"appliedAt"`
+	StartedBy   OptActor        `json:"startedBy"`
+	// Số mã đã đếm (dòng đếm của phiên).
+	LinesCounted int32 `json:"linesCounted"`
+	// Tổng chênh (cái), cộng có dấu các dòng (counted − expectedOnShelf).
+	UnitsDelta int32 `json:"unitsDelta"`
+	// Số mã có chênh khác 0.
+	LinesDiff int32 `json:"linesDiff"`
+}
+
+// GetID returns the value of ID.
+func (s *StocktakeSummary) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetCode returns the value of Code.
+func (s *StocktakeSummary) GetCode() string {
+	return s.Code
+}
+
+// GetWarehouseId returns the value of WarehouseId.
+func (s *StocktakeSummary) GetWarehouseId() uuid.UUID {
+	return s.WarehouseId
+}
+
+// GetStatus returns the value of Status.
+func (s *StocktakeSummary) GetStatus() StocktakeStatus {
+	return s.Status
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *StocktakeSummary) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetAppliedAt returns the value of AppliedAt.
+func (s *StocktakeSummary) GetAppliedAt() OptDateTime {
+	return s.AppliedAt
+}
+
+// GetStartedBy returns the value of StartedBy.
+func (s *StocktakeSummary) GetStartedBy() OptActor {
+	return s.StartedBy
+}
+
+// GetLinesCounted returns the value of LinesCounted.
+func (s *StocktakeSummary) GetLinesCounted() int32 {
+	return s.LinesCounted
+}
+
+// GetUnitsDelta returns the value of UnitsDelta.
+func (s *StocktakeSummary) GetUnitsDelta() int32 {
+	return s.UnitsDelta
+}
+
+// GetLinesDiff returns the value of LinesDiff.
+func (s *StocktakeSummary) GetLinesDiff() int32 {
+	return s.LinesDiff
+}
+
+// SetID sets the value of ID.
+func (s *StocktakeSummary) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetCode sets the value of Code.
+func (s *StocktakeSummary) SetCode(val string) {
+	s.Code = val
+}
+
+// SetWarehouseId sets the value of WarehouseId.
+func (s *StocktakeSummary) SetWarehouseId(val uuid.UUID) {
+	s.WarehouseId = val
+}
+
+// SetStatus sets the value of Status.
+func (s *StocktakeSummary) SetStatus(val StocktakeStatus) {
+	s.Status = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *StocktakeSummary) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetAppliedAt sets the value of AppliedAt.
+func (s *StocktakeSummary) SetAppliedAt(val OptDateTime) {
+	s.AppliedAt = val
+}
+
+// SetStartedBy sets the value of StartedBy.
+func (s *StocktakeSummary) SetStartedBy(val OptActor) {
+	s.StartedBy = val
+}
+
+// SetLinesCounted sets the value of LinesCounted.
+func (s *StocktakeSummary) SetLinesCounted(val int32) {
+	s.LinesCounted = val
+}
+
+// SetUnitsDelta sets the value of UnitsDelta.
+func (s *StocktakeSummary) SetUnitsDelta(val int32) {
+	s.UnitsDelta = val
+}
+
+// SetLinesDiff sets the value of LinesDiff.
+func (s *StocktakeSummary) SetLinesDiff(val int32) {
+	s.LinesDiff = val
+}
+
+// Ref: #/components/schemas/StocktakeSummaryPage
+type StocktakeSummaryPage struct {
+	Items      []StocktakeSummary `json:"items"`
+	NextCursor OptUUID            `json:"nextCursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *StocktakeSummaryPage) GetItems() []StocktakeSummary {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *StocktakeSummaryPage) GetNextCursor() OptUUID {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *StocktakeSummaryPage) SetItems(val []StocktakeSummary) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *StocktakeSummaryPage) SetNextCursor(val OptUUID) {
+	s.NextCursor = val
+}
+
+func (*StocktakeSummaryPage) listStocktakesRes() {}
 
 type StreamOK struct {
 	Data io.Reader

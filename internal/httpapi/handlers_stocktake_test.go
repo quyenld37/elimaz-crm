@@ -161,3 +161,110 @@ func oneWinsOneConflict(t *testing.T, conflictCode string, do func(i int) *httpt
 		}
 	}
 }
+
+// Task 695 (ca 1–5 của docs/yeu-cau/2026-12-16-kho-khach-may-chu.md): danh sách lần kiểm mới nhất trước, số gộp từ
+// dòng đếm, không gồm phiên mở sổ, phiên chưa đếm ra 0, chỉ kho người gọi được xem, trang theo con trỏ.
+func TestStocktakeAPI_List(t *testing.T) {
+	t.Parallel()
+	e := newInvAPIEnv(t)
+	e.grantStocktake()
+	e.grantOpening()
+	const onlyW2 = "kk-chi-w2@elimaz.test"
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, onlyW2, "active"), []string{"inventory.read"}, "warehouse", e.w2.String())
+	// Ca 2: phiên mở sổ ở kho w2 (kho trống) không vào danh sách.
+	mustOK(t, "mở sổ w2", e.createOpening(openAll, e.w2, "o1"), http.StatusCreated)
+
+	// Ca 1: A ghi sổ (2 mã đếm: +2 và 0), B hủy, C đang mở chưa đếm (ca 3).
+	v1, v2 := e.variant(e.w1, 5), e.variant(e.w1, 3)
+	a := mustOK(t, "mở A", e.startStk(stkApply, e.w1, "a"), http.StatusCreated)
+	aID := a["id"].(string) //nolint:forcetypeassert // test
+	mustOK(t, "đếm v1", e.countStk(stkApply, aID, v1, `{"counted":7}`, "c1"), http.StatusOK)
+	mustOK(t, "đếm v2", e.countStk(stkApply, aID, v2, `{"counted":3}`, "c2"), http.StatusOK)
+	ga := mustOK(t, "đọc A", e.do(http.MethodGet, "/api/v1/inventory/stocktakes/"+aID, stkApply, "", ""), http.StatusOK)
+	mustOK(t, "ghi sổ A", e.do(http.MethodPost, "/api/v1/inventory/stocktakes/"+aID+"/apply", stkApply, "ap",
+		fmt.Sprintf(`{"version":%d}`, version(t, ga))), http.StatusOK)
+	b := mustOK(t, "mở B", e.startStk(stkApply, e.w1, "b"), http.StatusCreated)
+	mustOK(t, "hủy B", e.do(http.MethodPost, "/api/v1/inventory/stocktakes/"+b["id"].(string)+"/cancel", stkApply, "x", //nolint:forcetypeassert // test
+		fmt.Sprintf(`{"version":%d}`, version(t, b))), http.StatusOK)
+	c := mustOK(t, "mở C", e.startStk(stkCountW1, e.w1, "c"), http.StatusCreated)
+
+	l := mustOK(t, "listStocktakes", e.do(http.MethodGet, "/api/v1/inventory/stocktakes", stkApply, "", ""), http.StatusOK)
+	items := l["items"].([]any) //nolint:forcetypeassert // test
+	if len(items) != 3 || l["nextCursor"] != nil {
+		t.Fatalf("danh sách: %v", l)
+	}
+	got := make([]map[string]any, 0, 3)
+	for _, it := range items {
+		got = append(got, it.(map[string]any)) //nolint:forcetypeassert // test
+	}
+	if got[0]["id"] != c["id"] || got[1]["id"] != b["id"] || got[2]["id"] != aID {
+		t.Fatalf("thứ tự mới nhất trước: %v", items)
+	}
+	if got[0]["status"] != "open" || got[0]["linesCounted"] != float64(0) || got[0]["unitsDelta"] != float64(0) ||
+		got[0]["linesDiff"] != float64(0) || got[0]["appliedAt"] != nil {
+		t.Fatalf("phiên chưa đếm: %v", got[0])
+	}
+	if got[1]["status"] != "cancelled" {
+		t.Fatalf("phiên hủy: %v", got[1])
+	}
+	sa := got[2]
+	by, _ := sa["startedBy"].(map[string]any)
+	if sa["status"] != "applied" || sa["linesCounted"] != float64(2) || sa["unitsDelta"] != float64(2) ||
+		sa["linesDiff"] != float64(1) || sa["appliedAt"] == nil || sa["warehouseId"] != e.w1.String() || by == nil || by["name"] == "" {
+		t.Fatalf("phiên đã ghi sổ: %v", sa)
+	}
+
+	e.assertStkListScope(onlyW2)
+	e.assertStkListPages(aID)
+}
+
+// assertStkListScope (ca 4): chỉ kho được xem; lọc kho không quyền 403; tenant khác rỗng.
+func (e *invAPIEnv) assertStkListScope(onlyW2 string) {
+	t := e.t
+	t.Helper()
+	// Ca 4: chỉ kho được xem. Người chỉ có quyền ở w1 thấy đúng 3 phiên của w1; lọc kho có quyền ra đúng kho đó.
+	for _, q := range []struct{ who, path string }{
+		{stkCountW1, "/api/v1/inventory/stocktakes"},
+		{stkApply, "/api/v1/inventory/stocktakes?warehouseId=" + e.w1.String()},
+	} {
+		r := mustOK(t, "list w1 "+q.who, e.do(http.MethodGet, q.path, q.who, "", ""), http.StatusOK)
+		its := r["items"].([]any) //nolint:forcetypeassert // test
+		if len(its) != 3 {
+			t.Fatalf("%s %s: mong 3 phiên w1, có %v", q.who, q.path, r)
+		}
+		for _, it := range its {
+			if it.(map[string]any)["warehouseId"] != e.w1.String() { //nolint:forcetypeassert // test
+				t.Fatalf("phiên ngoài w1: %v", it)
+			}
+		}
+	}
+	if r := mustOK(t, "lọc w2", e.do(http.MethodGet, "/api/v1/inventory/stocktakes?warehouseId="+e.w2.String(), stkApply, "", ""),
+		http.StatusOK); len(r["items"].([]any)) != 0 { //nolint:forcetypeassert // test
+		t.Fatalf("lọc w2 (chỉ có phiên mở sổ): %v", r)
+	}
+	w2 := mustOK(t, "list chỉ w2", e.do(http.MethodGet, "/api/v1/inventory/stocktakes", onlyW2, "", ""), http.StatusOK)
+	if n := len(w2["items"].([]any)); n != 0 { //nolint:forcetypeassert // test
+		t.Fatalf("người chỉ xem w2 thấy %d phiên của w1", n)
+	}
+	expect(t, "lọc w2 bằng quyền w1", e.do(http.MethodGet, "/api/v1/inventory/stocktakes?warehouseId="+e.w2.String(), stkCountW1, "", ""),
+		http.StatusForbidden, "forbidden")
+	if ob := mustOK(t, "tenant B", e.do(http.MethodGet, "/api/v1/inventory/stocktakes", invOtherB, "", ""), http.StatusOK); len(ob["items"].([]any)) != 0 { //nolint:forcetypeassert // test
+		t.Fatalf("tenant B thấy phiên của A: %v", ob)
+	}
+}
+
+// assertStkListPages (ca 5): 3 phiên, limit 2 → trang 1 có con trỏ, trang 2 còn phiên cũ nhất aID.
+func (e *invAPIEnv) assertStkListPages(aID string) {
+	t := e.t
+	t.Helper()
+	// Ca 5: trang theo con trỏ.
+	p1 := mustOK(t, "trang 1", e.do(http.MethodGet, "/api/v1/inventory/stocktakes?limit=2", stkApply, "", ""), http.StatusOK)
+	cur, _ := p1["nextCursor"].(string)
+	if len(p1["items"].([]any)) != 2 || cur == "" { //nolint:forcetypeassert // test
+		t.Fatalf("trang 1: %v", p1)
+	}
+	p2 := mustOK(t, "trang 2", e.do(http.MethodGet, "/api/v1/inventory/stocktakes?limit=2&cursor="+cur, stkApply, "", ""), http.StatusOK)
+	if it := p2["items"].([]any); len(it) != 1 || it[0].(map[string]any)["id"] != aID || p2["nextCursor"] != nil { //nolint:forcetypeassert // test
+		t.Fatalf("trang 2: %v", p2)
+	}
+}

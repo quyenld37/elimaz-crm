@@ -263,3 +263,10 @@
     padding: var(--space-sm) var(--space-ms);
   }
 }
+/* Các lần kiểm gần đây: mã lần kiểm, dưới là giờ và người kiểm (mockup ux-1612). */
+.stk-recent-who {
+  display: grid;
+  gap: 2px;
+  max-width: 220px;
+  overflow-wrap: anywhere;
+}
