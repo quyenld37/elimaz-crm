@@ -46,11 +46,24 @@ if [ -z "$small" ] && git diff --cached --name-only | grep -E -q "$(code_paths_r
   if ! CLAUDE_PROJECT_DIR=$(pwd) scripts/agent/task-check.sh --commit; then
     echo "Cổng commit: tệp task chưa đủ mục." >&2; exit 1
   fi
-  tree=$(staged_code_hash)
-  if [ ! -f "$(review_dir)/$tree" ]; then
-    echo "Cổng commit: chưa có kết luận ĐẠT của reviewer cho đúng phần đã stage (mã băm $tree). Stage xong rồi chạy agent reviewer; sửa gì sau khi review thì phải review lại." >&2; exit 1
+  if [ -f "$gd/crm-review-bo" ]; then
+    # Chủ shop 16/12/2026: task được bỏ reviewer (tệp ngoài git, phiên điều phối ghi theo lời chủ shop) → thay dấu duyệt
+    # bằng dấu test xanh: mọi tệp mã đã stage phải đúng bản ci-task đã test xanh.
+    green=$(cat "$gd/crm-ci-test-xanh" 2>/dev/null)
+    if [ -z "$green" ] || ! git cat-file -e "$green^{tree}" 2>/dev/null; then
+      echo "Cổng commit (bỏ review): chưa có dấu ci-task xanh. Chạy scripts/agent/ci-task.sh trước." >&2; exit 1
+    fi
+    for f in $(git diff --cached --name-only | grep -E "$(code_paths_regex)"); do
+      [ "$(git rev-parse -q --verify ":$f" || echo deleted)" = "$(git rev-parse -q --verify "$green:$f" || echo deleted)" ] && continue
+      echo "Cổng commit (bỏ review): $f khác bản ci-task đã test xanh. Chạy lại ci-task." >&2; exit 1
+    done
+  else
+    tree=$(staged_code_hash)
+    if [ ! -f "$(review_dir)/$tree" ]; then
+      echo "Cổng commit: chưa có kết luận ĐẠT của reviewer cho đúng phần đã stage (mã băm $tree). Stage xong rồi chạy agent reviewer; sửa gì sau khi review thì phải review lại." >&2; exit 1
+    fi
+    python3 scripts/agent/stamp_check.py "$(review_dir)/$tree" "$tree" || exit 1
   fi
-  python3 scripts/agent/stamp_check.py "$(review_dir)/$tree" "$tree" || exit 1
 fi
 # Quét bí mật trong phần đã stage (mọi commit, kể cả commit chỉ có tài liệu) — đề xuất Task 23.
 export PATH="$HOME/go/bin:$PATH"
