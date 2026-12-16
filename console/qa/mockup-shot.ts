@@ -8,7 +8,7 @@ import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Route } from "@playwright/test";
 import { createServer } from "vite";
-import { QA_HOST, fakeResponse, loadSpec } from "./fakeApi.ts";
+import { QA_HOST, loadSpec, routeFakeApi } from "./fakeApi.ts";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const [srcDir, outDir, ...only] = process.argv.slice(2);
@@ -40,20 +40,7 @@ try {
     else await route.abort("blockedbyclient");
   });
   const page = await context.newPage();
-  await page.route(
-    (u) => /^\/(api|health)\//u.test(u.pathname),
-    async (route: Route) => {
-      const req = route.request();
-      const url = new URL(req.url());
-      if (url.pathname === "/api/v1/stream") return;
-      const r = fakeResponse(spec, req.method(), url.pathname, "thuong");
-      await route.fulfill({
-        status: r.status,
-        contentType: "application/json",
-        body: r.body === null && r.status === 204 ? "" : JSON.stringify(r.body),
-      });
-    },
-  );
+  await routeFakeApi(page, spec, "thuong");
   mkdirSync(outDir, { recursive: true });
   for (const f of files) {
     const html = readFileSync(join(srcDir, f), "utf8");

@@ -3,6 +3,7 @@
 // Đọc schema: $ref, allOf (gộp), oneOf/anyOf (lấy nhánh đầu, đặt đúng giá trị discriminator), enum (xoay theo dòng),
 // format (uuid, date, date-time, uri, ip), mảng (mảng ngoài cùng lấy số dòng của hồ sơ, mảng lồng tối đa 2).
 import { readFileSync } from "node:fs";
+import type { Page, Route } from "@playwright/test";
 import yaml from "js-yaml";
 import { HARD_COUNT, HARD_MONEY, PROFILES, longWord, type HardProfile, type ProfileName } from "./hardData.ts";
 
@@ -292,4 +293,28 @@ export function fakeResponse(spec: Spec, method: string, pathname: string, profi
   if (op.schema === null) return { status: op.status, body: null };
   const ctx: Ctx = { spec, profile, arrays: 0, row: 0, depth: 0, key: "", seen: [], serial: { n: 0 } };
   return { status: op.status, body: gen(ctx, op.schema) };
+}
+
+/** Trả API giả cho mọi yêu cầu /api, /health của trang; luồng realtime mở và im (không trả lời), như e2e/fixtures.ts. */
+export async function routeFakeApi(
+  page: Page,
+  spec: Spec,
+  profileName: ProfileName,
+  onHit?: (method: string, pathname: string, r: FakeResult) => void,
+): Promise<void> {
+  await page.route(
+    (u) => /^\/(api|health)\//u.test(u.pathname),
+    async (route: Route) => {
+      const req = route.request();
+      const url = new URL(req.url());
+      if (url.pathname === "/api/v1/stream") return;
+      const r = fakeResponse(spec, req.method(), url.pathname, profileName);
+      onHit?.(req.method(), url.pathname, r);
+      await route.fulfill({
+        status: r.status,
+        contentType: "application/json",
+        body: r.body === null && r.status === 204 ? "" : JSON.stringify(r.body),
+      });
+    },
+  );
 }

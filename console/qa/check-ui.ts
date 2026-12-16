@@ -18,7 +18,7 @@ import { parseArgs } from "node:util";
 import { chromium, type Browser, type Page, type Route } from "@playwright/test";
 import { createServer, type ViteDevServer } from "vite";
 import { auditDom, collectTokens, type AuditTokens, type Finding } from "./audit.ts";
-import { QA_HOST, fakeResponse, loadSpec } from "./fakeApi.ts";
+import { QA_HOST, loadSpec, routeFakeApi } from "./fakeApi.ts";
 import { DEFAULT_PROFILES, PROFILES, PROFILE_NAMES, isProfileName, type ProfileName } from "./hardData.ts";
 import { listRoutes, selectRoutes, type QaRoute } from "./routes.ts";
 
@@ -221,24 +221,11 @@ async function main() {
       const unknown: string[] = [];
       const jsErrors: string[] = [];
       page.on("pageerror", (e) => jsErrors.push(e.message));
-      await page.route(
-        (u) => /^\/(api|health)\//u.test(u.pathname),
-        async (route: Route) => {
-          const req = route.request();
-          const url = new URL(req.url());
-          // Luồng realtime: mở và im (không trả lời), như e2e/fixtures.ts.
-          if (url.pathname === "/api/v1/stream") return;
-          hits.n++;
-          hits.last = Date.now();
-          const r = fakeResponse(spec, req.method(), url.pathname, profile);
-          if (r.unknown === true) unknown.push(`${req.method()} ${url.pathname}`);
-          await route.fulfill({
-            status: r.status,
-            contentType: "application/json",
-            body: r.body === null && r.status === 204 ? "" : JSON.stringify(r.body),
-          });
-        },
-      );
+      await routeFakeApi(page, spec, profile, (method, pathname, r) => {
+        hits.n++;
+        hits.last = Date.now();
+        if (r.unknown === true) unknown.push(`${method} ${pathname}`);
+      });
       let tokens: AuditTokens | undefined;
       for (const route of chosen) {
         for (const width of args.widths) {
