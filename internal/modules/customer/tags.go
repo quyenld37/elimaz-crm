@@ -34,6 +34,8 @@ type Tag struct {
 	Name    string
 	Color   string
 	Version int64
+	// HasRule chỉ ListTags điền (Task 697): nhãn có quy tắc tự gắn đang bật.
+	HasRule bool
 }
 
 // TagLink là một nhãn đang gắn trên nhóm khách: Source là TagSourceStaff nếu có ít nhất một dòng gắn tay trong nhóm,
@@ -58,6 +60,7 @@ func ListTags(ctx context.Context, tx pgx.Tx) ([]Tag, error) {
 	out := make([]Tag, len(rows))
 	for i, r := range rows {
 		out[i] = tagOf(r.ID, r.Name, r.Color, r.Version)
+		out[i].HasRule = r.HasRule
 	}
 	return out, nil
 }
@@ -107,7 +110,7 @@ func (w Writer) UpdateTag(ctx context.Context, tx pgx.Tx, id uuid.UUID, version 
 	if cur.Version != version {
 		return Tag{}, ErrVersionConflict
 	}
-	next := Tag(cur)
+	next := tagOf(cur.ID, cur.Name, cur.Color, cur.Version)
 	var fields []string
 	if name != nil && *name != next.Name {
 		next.Name = *name

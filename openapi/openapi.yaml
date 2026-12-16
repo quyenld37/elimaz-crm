@@ -17484,6 +17484,9 @@ components:
         version:
           type: integer
           format: int64
+        hasRule:
+          type: boolean
+          description: 'Chỉ ở listCustomerTags (Task 697): nhãn có quy tắc tự gắn đang bật, màn Khách hiện thành tab nhóm'
     CustomerTagLink:
       type: object
       required: [tag, source]

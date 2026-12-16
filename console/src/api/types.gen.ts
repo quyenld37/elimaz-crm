@@ -3154,6 +3154,10 @@ export type CustomerTag = {
     name: string;
     color: string;
     version: number;
+    /**
+     * Chỉ ở listCustomerTags (Task 697): nhãn có quy tắc tự gắn đang bật, màn Khách hiện thành tab nhóm
+     */
+    hasRule?: boolean;
 };
 
 export type CustomerTagLink = {

@@ -252,9 +252,11 @@ func (q *Queries) ListGroupTags(ctx context.Context, ids []uuid.UUID) ([]ListGro
 
 const listTags = `-- name: ListTags :many
 
-SELECT id, name, color, version
-FROM customer.customer_tags
-ORDER BY name, id
+SELECT t.id, t.name, t.color, t.version,
+       EXISTS (SELECT 1 FROM customer.customer_tag_rules AS r
+               WHERE r.tenant_id = t.tenant_id AND r.tag_id = t.id AND r.enabled)::bool AS has_rule
+FROM customer.customer_tags AS t
+ORDER BY t.name, t.id
 `
 
 type ListTagsRow struct {
@@ -262,11 +264,13 @@ type ListTagsRow struct {
 	Name    string
 	Color   string
 	Version int64
+	HasRule bool
 }
 
 // Nhãn khách gắn tay (kế hoạch M2, Task M2-12; nhãn theo quy tắc: Task M2-25). Chạy trong tenancy.WithTenant.
 // Thứ tự khóa (ADR-46 nhóm 5, mục e): gắn/gỡ chỉ chạm customer_tag_links (sau customers); customer_tags chỉ sửa trong
 // transaction riêng, không bị khóa khi gắn nhãn.
+// has_rule (Task 697): nhãn có quy tắc tự gắn đang bật — màn Khách hiện thành tab nhóm.
 func (q *Queries) ListTags(ctx context.Context) ([]ListTagsRow, error) {
 	rows, err := q.db.Query(ctx, listTags)
 	if err != nil {
@@ -281,6 +285,7 @@ func (q *Queries) ListTags(ctx context.Context) ([]ListTagsRow, error) {
 			&i.Name,
 			&i.Color,
 			&i.Version,
+			&i.HasRule,
 		); err != nil {
 			return nil, err
 		}

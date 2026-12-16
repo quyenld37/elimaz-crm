@@ -51,3 +51,29 @@ func TestCustomerTagRuleAPI(t *testing.T) {
 	expect(t, "nhãn lạ", e.send(http.MethodPut, "/api/v1/customer-tags/00000000-0000-7000-8000-000000000001/rule",
 		customerTagManager, body), http.StatusNotFound, "not_found")
 }
+
+// Task 697 (ca 9 của docs/yeu-cau/2026-12-16-kho-khach-may-chu.md): listCustomerTags có hasRule = nhãn có quy tắc đang
+// bật; nhãn không quy tắc hay quy tắc đã tắt → false.
+func TestCustomerTagListHasRule(t *testing.T) {
+	t.Parallel()
+	e := newCustomerTagEnv(t)
+	mk := func(name string) string {
+		return fmt.Sprint(mustOK(t, "createCustomerTag "+name, e.send(http.MethodPost, "/api/v1/customer-tags",
+			customerTagManager, fmt.Sprintf(`{"name":%q,"color":"red"}`, name)), http.StatusCreated)["id"])
+	}
+	vip, size, off := mk("VIP"), mk("Hay hỏi size"), mk("Tắt quy tắc")
+	mustOK(t, "quy tắc VIP", e.send(http.MethodPut, "/api/v1/customer-tags/"+vip+"/rule", customerTagManager,
+		`{"enabled":true,"conditions":[{"field":"total_spent","op":"gte","value":5000000}]}`), http.StatusOK)
+	mustOK(t, "quy tắc tắt", e.send(http.MethodPut, "/api/v1/customer-tags/"+off+"/rule", customerTagManager,
+		`{"enabled":false,"conditions":[{"field":"order_count","op":"gte","value":2}]}`), http.StatusOK)
+
+	l := mustOK(t, "listCustomerTags", e.send(http.MethodGet, "/api/v1/customer-tags", customerReader, ""), http.StatusOK)
+	got := map[string]any{}
+	for _, it := range l["items"].([]any) { //nolint:forcetypeassert // test
+		m := it.(map[string]any) //nolint:forcetypeassert // test
+		got[fmt.Sprint(m["id"])] = m["hasRule"]
+	}
+	if got[vip] != true || got[size] != false || got[off] != false {
+		t.Fatalf("hasRule: VIP %v, Hay hỏi size %v, quy tắc tắt %v", got[vip], got[size], got[off])
+	}
+}

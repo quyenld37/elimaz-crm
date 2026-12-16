@@ -30,7 +30,9 @@ func (h *handler) ListCustomerTags(ctx context.Context) (gen.ListCustomerTagsRes
 	}
 	out := &gen.CustomerTagList{Items: make([]gen.CustomerTag, 0, len(tags))}
 	for _, t := range tags {
-		out.Items = append(out.Items, tagOut(t))
+		g := tagOut(t)
+		g.HasRule = gen.NewOptBool(t.HasRule)
+		out.Items = append(out.Items, g)
 	}
 	return out, nil
 }

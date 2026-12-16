@@ -46442,13 +46442,20 @@ func (s *CustomerTag) encodeFields(e *jx.Encoder) {
 		e.FieldStart("version")
 		e.Int64(s.Version)
 	}
+	{
+		if s.HasRule.Set {
+			e.FieldStart("hasRule")
+			s.HasRule.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfCustomerTag = [4]string{
+var jsonFieldsNameOfCustomerTag = [5]string{
 	0: "id",
 	1: "name",
 	2: "color",
 	3: "version",
+	4: "hasRule",
 }
 
 // Decode decodes CustomerTag from json.
@@ -46507,6 +46514,16 @@ func (s *CustomerTag) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"version\"")
+			}
+		case "hasRule":
+			if err := func() error {
+				s.HasRule.Reset()
+				if err := s.HasRule.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hasRule\"")
 			}
 		default:
 			return d.Skip()

@@ -20454,6 +20454,9 @@ type CustomerTag struct {
 	Name    string    `json:"name"`
 	Color   string    `json:"color"`
 	Version int64     `json:"version"`
+	// Chỉ ở listCustomerTags (Task 697): nhãn có quy tắc tự gắn đang bật, màn Khách
+	// hiện thành tab nhóm.
+	HasRule OptBool `json:"hasRule"`
 }
 
 // GetID returns the value of ID.
@@ -20476,6 +20479,11 @@ func (s *CustomerTag) GetVersion() int64 {
 	return s.Version
 }
 
+// GetHasRule returns the value of HasRule.
+func (s *CustomerTag) GetHasRule() OptBool {
+	return s.HasRule
+}
+
 // SetID sets the value of ID.
 func (s *CustomerTag) SetID(val uuid.UUID) {
 	s.ID = val
@@ -20494,6 +20502,11 @@ func (s *CustomerTag) SetColor(val string) {
 // SetVersion sets the value of Version.
 func (s *CustomerTag) SetVersion(val int64) {
 	s.Version = val
+}
+
+// SetHasRule sets the value of HasRule.
+func (s *CustomerTag) SetHasRule(val OptBool) {
+	s.HasRule = val
 }
 
 func (*CustomerTag) createCustomerTagRes() {}

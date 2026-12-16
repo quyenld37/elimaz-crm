@@ -3,9 +3,12 @@
 -- transaction riêng, không bị khóa khi gắn nhãn.
 
 -- name: ListTags :many
-SELECT id, name, color, version
-FROM customer.customer_tags
-ORDER BY name, id;
+-- has_rule (Task 697): nhãn có quy tắc tự gắn đang bật — màn Khách hiện thành tab nhóm.
+SELECT t.id, t.name, t.color, t.version,
+       EXISTS (SELECT 1 FROM customer.customer_tag_rules AS r
+               WHERE r.tenant_id = t.tenant_id AND r.tag_id = t.id AND r.enabled)::bool AS has_rule
+FROM customer.customer_tags AS t
+ORDER BY t.name, t.id;
 
 -- name: GetTag :one
 SELECT id, name, color, version
