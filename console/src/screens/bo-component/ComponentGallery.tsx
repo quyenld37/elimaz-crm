@@ -158,6 +158,7 @@ export function ComponentGallery() {
           <ProductThumb src="data:," alt="Ảnh hỏng" />
         </div>
         <StatTiles label="Ô tóm tắt mẫu">
+          <StatTile label="Doanh số hôm nay" value="18.450.000 ₫" sub="ô chính: featured" featured />
           <StatTile label="Có thể bán" value="2.418" sub="cái · 1.062 mã" />
           <StatTile label="Hết hàng" value="41" sub="mã" onClick={() => undefined} />
           <StatTile

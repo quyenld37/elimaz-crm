@@ -41,6 +41,9 @@ func (h *handler) UpdateOrderSettings(ctx context.Context, req *gen.UpdateOrderS
 		DiscountApprovalThresholdBP: optInt32(req.DiscountApprovalThresholdBp),
 		ReturnWarningDays:           optInt32(req.ReturnWarningDays),
 	}
+	if v, ok := req.DailyRevenueTarget.Get(); ok {
+		p.DailyRevenueTarget = &v
+	}
 	out, err := h.orderSettingsWrite(ctx, http.StatusOK, func(tx pgx.Tx, w order.Writer, u identity.AuthUser) (any, error) {
 		ch, err := w.UpdateSettings(ctx, tx, req.Version, p, order.Actor{TenantID: u.TenantID, UserID: u.UserID})
 		if err != nil {
@@ -144,7 +147,7 @@ func orderSettingsOut(s order.Settings) *gen.OrderSettings {
 	return &gen.OrderSettings{
 		DraftTtlMinutes: int32(s.DraftTTL / time.Minute), DuplicateWindowMinutes: int32(s.DuplicateWindow / time.Minute),
 		DiscountApprovalThresholdBp: int32(s.DiscountApprovalThresholdBP), ReturnWarningDays: int32(s.ReturnWarningDays),
-		Version: s.Version,
+		DailyRevenueTarget: s.DailyRevenueTarget, Version: s.Version,
 	}
 }
 

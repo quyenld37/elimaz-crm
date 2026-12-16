@@ -14,6 +14,7 @@ import {
   GROUP_KEYS,
   GROUP_TEXT,
   findGroup,
+  groupParam,
   PENDING_REASON_TEXT,
   RETURN_KIND_TEXT,
   RETURN_STATUS_TEXT,
@@ -210,5 +211,14 @@ describe("labels", () => {
     expect(historyReasonText("staff_corrected")).toBe("Nhân viên đổi Thành công sang Đang hoàn");
     expect(historyReasonText("la_qua")).toBeNull();
     expect(historyReasonText(undefined)).toBeNull();
+  });
+});
+
+describe("groupParam (Task 700: ?nhom= của danh sách đơn)", () => {
+  it("nhóm có thật và all giữ nguyên; sai hay không có → Chờ xác nhận", () => {
+    expect(groupParam("pack")).toBe("pack");
+    expect(groupParam("all")).toBe("all");
+    expect(groupParam("la")).toBe("confirm");
+    expect(groupParam(null)).toBe("confirm");
   });
 });

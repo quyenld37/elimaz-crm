@@ -3695,6 +3695,10 @@ export type OrderSettings = {
     duplicateWindowMinutes: number;
     discountApprovalThresholdBp: number;
     returnWarningDays: number;
+    /**
+     * Mục tiêu doanh số mỗi ngày của Tổng quan, đồng; 0 = chưa đặt; máy chủ nhận 0–100 tỷ (Task 700)
+     */
+    dailyRevenueTarget: number;
     version: number;
 };
 
@@ -3707,6 +3711,10 @@ export type UpdateOrderSettingsRequest = {
     duplicateWindowMinutes?: number;
     discountApprovalThresholdBp?: number;
     returnWarningDays?: number;
+    /**
+     * Mục tiêu doanh số mỗi ngày của Tổng quan, đồng; 0 = chưa đặt; máy chủ nhận 0–100 tỷ (Task 700)
+     */
+    dailyRevenueTarget?: number;
 };
 
 export type CouponStatus = 'active' | 'disabled';

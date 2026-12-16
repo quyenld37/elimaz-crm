@@ -13,7 +13,7 @@ import (
 
 // Settings là cài đặt đơn của shop (một dòng mỗi tenant, kế hoạch M2 Task M2-15). Khoảng hợp lệ trùng CHECK của bảng
 // ord.order_settings (migration 0204): hạn đơn nháp 10–10080 phút, cửa sổ nghi trùng 0–10080 phút, ngưỡng duyệt giảm
-// giá 0–10000 điểm cơ bản (1000 = 10% tạm tính), cảnh báo hoàn 0–365 ngày.
+// giá 0–10000 điểm cơ bản (1000 = 10% tạm tính), cảnh báo hoàn 0–365 ngày, mục tiêu doanh số ngày 0–100 tỷ đồng.
 type Settings struct {
 	DraftTTL, DuplicateWindow   time.Duration
 	DiscountApprovalThresholdBP int
@@ -21,12 +21,15 @@ type Settings struct {
 	// ExchangeWindowDays (Task 195): số ngày khách được gửi yêu cầu đổi, trả tính từ lần giao (1–60, mặc định 7). Chỉ
 	// đọc: chưa có trên API cài đặt đơn (đổi bằng SQL, như biến môi trường của website hiện tại).
 	ExchangeWindowDays int
+	// DailyRevenueTarget (Task 700): mục tiêu doanh số mỗi ngày của Tổng quan, đồng; 0 = chưa đặt.
+	DailyRevenueTarget int64
 	Version            int64
 }
 
 // SettingsPatch là phần sửa cài đặt đơn: trường nil giữ nguyên. Thời gian tính bằng phút như hợp đồng API.
 type SettingsPatch struct {
 	DraftTTLMinutes, DuplicateWindowMinutes, DiscountApprovalThresholdBP, ReturnWarningDays *int
+	DailyRevenueTarget                                                                      *int64
 }
 
 // SettingsChange là cài đặt trước và sau một lần sửa (bên gọi ghi audit; order không nhập identity).
@@ -43,7 +46,11 @@ const (
 	FieldDuplicateWindowMinutes      SettingField = "duplicateWindowMinutes"
 	FieldDiscountApprovalThresholdBP SettingField = "discountApprovalThresholdBp"
 	FieldReturnWarningDays           SettingField = "returnWarningDays"
+	FieldDailyRevenueTarget          SettingField = "dailyRevenueTarget"
 )
+
+// MaxDailyRevenueTarget là mục tiêu doanh số ngày lớn nhất (đồng), trùng CHECK của migration 0754.
+const MaxDailyRevenueTarget = 100_000_000_000
 
 // SettingOutOfRangeError là chi tiết của ErrSettingOutOfRange: trường đầu tiên (theo thứ tự hằng Field…) ngoài khoảng.
 type SettingOutOfRangeError struct {
@@ -65,6 +72,7 @@ func (s Settings) AuditFields() map[string]any {
 		string(FieldDuplicateWindowMinutes):      int(s.DuplicateWindow / time.Minute),
 		string(FieldDiscountApprovalThresholdBP): s.DiscountApprovalThresholdBP,
 		string(FieldReturnWarningDays):           s.ReturnWarningDays,
+		string(FieldDailyRevenueTarget):          s.DailyRevenueTarget,
 		"version":                                s.Version,
 	}
 }
@@ -94,7 +102,7 @@ func (Writer) UpdateSettings(ctx context.Context, tx pgx.Tx, version int64, p Se
 	next := store.UpdateOrderSettingsParams{
 		DraftTtlMinutes: cur.DraftTtlMinutes, DuplicateWindowMinutes: cur.DuplicateWindowMinutes,
 		DiscountApprovalThresholdBp: cur.DiscountApprovalThresholdBp, ReturnWarningDays: cur.ReturnWarningDays,
-		UpdatedBy: a.UserID, Version: version,
+		DailyRevenueTarget: cur.DailyRevenueTarget, UpdatedBy: a.UserID, Version: version,
 	}
 	for _, f := range []struct {
 		field    SettingField
@@ -115,6 +123,12 @@ func (Writer) UpdateSettings(ctx context.Context, tx pgx.Tx, version int64, p Se
 		}
 		*f.dst = int32(*f.v) //nolint:gosec // đã kiểm trong khoảng 0–10080
 	}
+	if t := p.DailyRevenueTarget; t != nil {
+		if *t < 0 || *t > MaxDailyRevenueTarget {
+			return SettingsChange{}, &SettingOutOfRangeError{Field: FieldDailyRevenueTarget, Min: 0, Max: MaxDailyRevenueTarget}
+		}
+		next.DailyRevenueTarget = *t
+	}
 	r, err := q.UpdateOrderSettings(ctx, next)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return SettingsChange{}, ErrVersionConflict // không xảy ra khi đã giữ khóa dòng; giữ để an toàn
@@ -132,6 +146,7 @@ func settingsOf(r store.LockOrderSettingsRow) Settings {
 		DiscountApprovalThresholdBP: int(r.DiscountApprovalThresholdBp),
 		ReturnWarningDays:           int(r.ReturnWarningDays),
 		ExchangeWindowDays:          int(r.ExchangeWindowDays),
+		DailyRevenueTarget:          r.DailyRevenueTarget,
 		Version:                     r.Version,
 	}
 }

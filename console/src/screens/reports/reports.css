@@ -169,46 +169,6 @@
   }
 }
 
-/* "Việc cần làm" (HV12): một hàng chip gọn dưới các số chính, số hiện tại không theo kỳ. */
-.rp .todo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm) var(--space-md);
-  min-width: 0;
-}
-.rp .todo-h {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--label);
-}
-.rp .todo-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-.rp .todo-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 13px;
-  text-decoration: none;
-}
-/* Việc quá hạn: chỉ chữ "quá hạn N" màu đỏ (DESIGN.md: không quá hai mảng đỏ một màn), chip giữ nền trắng. */
-.rp .todo-chip:hover {
-  border-color: var(--edge);
-}
-
 /* So kỳ trước trong ô số: tốt đậm, xấu đỏ (chỉ dùng màu đã có). */
 .rp .ui-stat .delta {
   display: inline-flex;
@@ -318,16 +278,6 @@
 .rp .bar.chan-bar > i:nth-child(4) {
   background: var(--kpi-4);
 }
-.rp .chan-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm) var(--space-lg);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  font-size: 13px;
-}
-
 /* Thông báo chạy nền và tệp xuất. */
 .rp .toast {
   display: flex;
@@ -507,64 +457,6 @@
   display: block;
   max-width: 100%;
 }
-.rp .top-product {
-  display: flex;
-  gap: var(--space-sm);
-  align-items: center;
-  min-width: 0;
-}
-.rp .top-name {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.rp .top-name .nm {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 420px;
-}
-@media (max-width: 759px) {
-  .rp .top-name .nm {
-    max-width: 200px;
-  }
-}
-.rp .avail.is-low {
-  color: var(--buy);
-  font-weight: 500;
-}
-
-/* Cột size của Bán chạy hôm nay: mỗi size một chip, hết gạch ngang, sắp hết viền đỏ. */
-.rp .top-sizes {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-  max-width: 100%;
-}
-.rp .top-size {
-  display: inline-block;
-  line-height: 20px;
-  height: 22px;
-  padding: 0 6px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.rp .top-size.is-low {
-  border-color: var(--buy);
-  color: var(--buy);
-}
-.rp .top-size.is-out {
-  color: var(--muted);
-  background: var(--surface);
-  text-decoration: line-through;
-}
-
 /* Cách tính ▾ (B4): mục gập dưới bảng báo cáo. */
 .rp .rp-calc > summary {
   cursor: pointer;
@@ -684,5 +576,257 @@
 @media (max-width: 759px) {
   .rp-flow ol {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Task 700 (mockup ux-1612 Tổng quan). Việc cần làm ngay: lưới ô lớn, mỗi ô biểu tượng, tên, dòng phụ, số; đỏ là việc
+   gấp, vàng là nên làm sớm (DESIGN.md: màu nền chỉ báo trạng thái). */
+.rp .todo-h {
+  margin: 0;
+}
+.rp .todo-grid {
+  grid-auto-rows: 1fr;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+.rp .todo-tile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-ms);
+  min-height: 64px;
+  padding: var(--space-ms) var(--space-md);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-box);
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+}
+.rp .todo-tile:hover {
+  border-color: var(--edge);
+}
+.rp .todo-tile.is-hot {
+  background: var(--danger-soft);
+  border-color: transparent;
+}
+.rp .todo-tile.is-warm {
+  background: var(--warn-soft);
+  border-color: transparent;
+}
+.rp .todo-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r);
+  background: var(--paper);
+  color: var(--accent);
+  border: 1px solid var(--rule);
+}
+.rp .todo-tile.is-hot .todo-ic {
+  color: var(--danger-text);
+  border-color: transparent;
+}
+.rp .todo-tile.is-warm .todo-ic {
+  color: var(--warn-text);
+  border-color: transparent;
+}
+.rp .todo-t {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.rp .todo-l {
+  font-size: 14px;
+  font-weight: 500;
+}
+.rp .todo-n {
+  font: 700 24px/1 var(--font-display);
+  color: var(--title);
+}
+.rp .todo-tile.is-hot .todo-n {
+  color: var(--danger-text);
+}
+.rp .todo-tile.is-warm .todo-n {
+  color: var(--warn-text);
+}
+
+/* Thanh mục tiêu ngày trong ô Doanh số. */
+.rp .bar.dash-target {
+  margin-top: var(--space-sm);
+  height: 6px;
+  background: var(--paper);
+}
+
+/* Biểu đồ giờ cạnh Theo kênh (2:1), ba thẻ dưới; điện thoại một cột. */
+.rp .dash-g21,
+.rp .dash-g3 {
+  display: grid;
+  gap: var(--space-md);
+  align-items: start;
+}
+.rp .dash-g21 {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.rp .dash-g3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 1099px) {
+  .rp .dash-g21,
+  .rp .dash-g3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.rp .hc-legend {
+  display: inline-flex;
+  gap: var(--space-ms);
+}
+.rp .hc-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--kpi-1);
+}
+.rp .hc-dot.is-prev,
+.rp .hc-dot.is-k4 {
+  background: var(--kpi-4);
+}
+.rp .hc-dot.is-k2 {
+  background: var(--kpi-2);
+}
+.rp .hc-dot.is-k3 {
+  background: var(--kpi-3);
+}
+.rp .chan-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-sm);
+  font-size: 14px;
+}
+.rp .chan-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.rp .chan-list b {
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Thẻ danh sách của ba khối dưới: hạng, ảnh, tên một dòng cắt "…", dòng phụ, số hay chip bên phải. */
+.rp .dash-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rp .dash-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-ms);
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--rule);
+  min-width: 0;
+}
+.rp .dash-list li:first-child {
+  border-top: 0;
+}
+.rp .dash-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 600;
+}
+.rp .dash-rank.is-first {
+  background: var(--accent);
+  color: var(--paper);
+}
+.rp .dash-list .ui-thumb {
+  flex: none;
+  width: 32px;
+  height: 40px;
+  border: 1px solid var(--rule);
+}
+.rp .dash-nm {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.rp .dash-nm .nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.rp .dash-amt {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rp .dash-cal {
+  display: grid;
+  flex: none;
+  width: 40px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  overflow: hidden;
+  text-align: center;
+  line-height: 1.2;
+}
+.rp .dash-cal small {
+  background: var(--accent);
+  color: var(--paper);
+  font-size: 10px;
+  font-weight: 600;
+}
+.rp .dash-cal b {
+  font-size: 16px;
+}
+
+/* Hàng ô số: ô Doanh số rộng gấp đôi (1512), rộng hết hàng ở điện thoại; các ô khác hai cột ở điện thoại. */
+.rp .dash-kpis .ui-stats {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.rp .dash-kpis .ui-stat-featured {
+  grid-column: span 2;
+}
+@media (max-width: 1099px) {
+  .rp .dash-kpis .ui-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Ô Doanh số đã chiếm cả hàng nên bốn ô còn lại chẵn: bỏ luật kéo rộng ô lẻ cuối. */
+  .rp .dash-kpis .ui-stats > .ui-stat:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+}
+@media (max-width: 759px) {
+  .rp .todo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Điện thoại (mockup 390): ô gọn, chỉ tên và số. */
+  .rp .todo-tile {
+    padding: var(--space-ms);
+    gap: var(--space-sm);
+  }
+  .rp .todo-ic,
+  .rp .todo-t .xs {
+    display: none;
   }
 }

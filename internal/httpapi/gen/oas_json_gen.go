@@ -81880,17 +81880,22 @@ func (s *OrderSettings) encodeFields(e *jx.Encoder) {
 		e.Int32(s.ReturnWarningDays)
 	}
 	{
+		e.FieldStart("dailyRevenueTarget")
+		e.Int64(s.DailyRevenueTarget)
+	}
+	{
 		e.FieldStart("version")
 		e.Int64(s.Version)
 	}
 }
 
-var jsonFieldsNameOfOrderSettings = [5]string{
+var jsonFieldsNameOfOrderSettings = [6]string{
 	0: "draftTtlMinutes",
 	1: "duplicateWindowMinutes",
 	2: "discountApprovalThresholdBp",
 	3: "returnWarningDays",
-	4: "version",
+	4: "dailyRevenueTarget",
+	5: "version",
 }
 
 // Decode decodes OrderSettings from json.
@@ -81950,8 +81955,20 @@ func (s *OrderSettings) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"returnWarningDays\"")
 			}
-		case "version":
+		case "dailyRevenueTarget":
 			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int64()
+				s.DailyRevenueTarget = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"dailyRevenueTarget\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -81972,7 +81989,7 @@ func (s *OrderSettings) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -123799,14 +123816,21 @@ func (s *UpdateOrderSettingsRequest) encodeFields(e *jx.Encoder) {
 			s.ReturnWarningDays.Encode(e)
 		}
 	}
+	{
+		if s.DailyRevenueTarget.Set {
+			e.FieldStart("dailyRevenueTarget")
+			s.DailyRevenueTarget.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfUpdateOrderSettingsRequest = [5]string{
+var jsonFieldsNameOfUpdateOrderSettingsRequest = [6]string{
 	0: "version",
 	1: "draftTtlMinutes",
 	2: "duplicateWindowMinutes",
 	3: "discountApprovalThresholdBp",
 	4: "returnWarningDays",
+	5: "dailyRevenueTarget",
 }
 
 // Decode decodes UpdateOrderSettingsRequest from json.
@@ -123869,6 +123893,16 @@ func (s *UpdateOrderSettingsRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"returnWarningDays\"")
+			}
+		case "dailyRevenueTarget":
+			if err := func() error {
+				s.DailyRevenueTarget.Reset()
+				if err := s.DailyRevenueTarget.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"dailyRevenueTarget\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)

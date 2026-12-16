@@ -18,7 +18,7 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import {
   cancelShipment,
   countOrders,
@@ -70,6 +70,7 @@ import {
   PACK_STEPS,
   PACK_STEP_TEXT,
   findGroup,
+  groupParam,
   isAttention,
   rowChip,
   LABEL_TEXT,
@@ -317,7 +318,9 @@ export function OrderList() {
   const perms = usePerms();
   const sources = useSources();
   const qc = useQueryClient();
-  const [group, setGroup] = useState<OrderGroupKey | "all">("confirm");
+  // ?nhom=<nhóm> chọn nhóm lúc mở (Task 700: ô Việc cần làm của Tổng quan mở đúng nhóm); sai hay không có → Chờ xác nhận.
+  const [sp] = useSearchParams();
+  const [group, setGroup] = useState<OrderGroupKey | "all">(() => groupParam(sp.get("nhom")));
   const [sub, setSub] = useState<OrderLabel | "">("");
   const [q, setQ] = useState("");
   const [source, setSource] = useState("");

@@ -3,6 +3,10 @@
 // theo kỳ; người không có quyền xem doanh số chỉ thấy khối này, HV13), thanh tỷ lệ theo kênh, bảng theo ngày khi kỳ dài hơn một
 // ngày (thanh ngang bằng CSS, Q15). Mọi số do máy chủ tính (kể cả dòng Tổng); màn chỉ định dạng. Bấm ô số mở danh sách
 // chi tiết (ngăn bên phải; điện thoại: trang riêng). Tự tải lại mỗi 60 s khi tab đang hiện (Q21).
+// Task 700 (mockup docs/mockups/ux-1612/src/tong-quan.html, chủ shop chốt 16/12): Việc cần làm ngay ở đầu thành ô lớn;
+// ô Doanh số là ô chính (featured) so cùng giờ hôm qua (previous.sameHourUntil) và có thanh mục tiêu ngày (Cài đặt đơn,
+// dailyRevenueTarget; 0 = chưa đặt thì không có thanh); biểu đồ giờ dạng cột cạnh Theo kênh; dưới cùng ba thẻ Bán chạy,
+// Sắp hết đang bán chạy, Khách đáng chú ý.
 import { createContext, useContext, type ReactNode } from "react";
 import { Link } from "react-router";
 import {
@@ -12,6 +16,7 @@ import {
   type SalesDashboardReport,
 } from "../../api";
 import { unwrap } from "../../app/errors";
+import { useOrderSettings } from "../don/orderData";
 import {
   Button,
   DataTable,
@@ -23,7 +28,9 @@ import {
   StatTiles,
   type DataColumn,
 } from "../../ui";
+import { AttentionCustomers } from "./AttentionCustomers";
 import { CalcNote } from "./CalcNote";
+import { LowStockSellers } from "./LowStockSellers";
 import { DrilldownPanel } from "./DrilldownPanel";
 import { EXPORTS_PATH } from "./ExportButton";
 import { TodoBlock } from "./TodoBlock";
@@ -34,7 +41,7 @@ import { channelName, parseCell, sameCell, writeCell, type Cell } from "./cells"
 import { CellNumber } from "./CellNumber";
 import { isDashboard } from "./dashboardData";
 import { Delta, PointsDelta, rateText } from "./Delta";
-import { HourChart } from "./HourChart";
+import { HourChart, shortMoney } from "./HourChart";
 import { TopSellers } from "./TopSellers";
 import { clockTime, count, dayLabel, periodText, vnd } from "./format";
 import { vnHour, vnToday, weekday, writePeriod, type Period } from "./period";
@@ -71,14 +78,52 @@ interface KpiProps {
   /** Dòng so kỳ trước (Delta). */
   delta?: ReactNode;
   cell: Cell | null;
+  featured?: boolean;
+  extra?: ReactNode;
+  /** Số đủ khi value là số gọn (chú thích khi rê chuột). */
+  full?: string;
 }
 
 /** Một ô số (StatTile): liên kết mở danh sách chi tiết khi có đơn; ô 0 đơn là khối tĩnh (không có gì để mở). */
-function Kpi({ label, value, money = false, sub, delta, cell }: KpiProps) {
+function Kpi({ label, value, money = false, sub, delta, cell, featured = false, extra, full }: KpiProps) {
   const { open, href } = useContext(CellContext);
-  const v = money ? <span className="money">{value}</span> : value;
-  if (cell === null) return <StatTile label={label} value={v} sub={sub} delta={delta} />;
-  return <StatTile label={label} value={v} sub={sub} delta={delta} to={href(cell)} current={sameCell(cell, open)} />;
+  const v = money ? (
+    <span className="money" title={full}>
+      {value}
+    </span>
+  ) : (
+    value
+  );
+  const common = { label, value: v, sub, delta, featured, extra };
+  if (cell === null) return <StatTile {...common} />;
+  return <StatTile {...common} to={href(cell)} current={sameCell(cell, open)} />;
+}
+
+/** Tiền gọn cho ô số phụ (mockup ux-1612: "7,9tr", "683k"); dưới 1.000 đ, âm giữ dấu. */
+export function compactMoney(v: number): string {
+  if (Math.abs(v) < 1000) return vnd(v);
+  return v < 0 ? `−${shortMoney(-v)}` : shortMoney(v);
+}
+
+/** Phần trăm đã đạt của mục tiêu ngày (làm tròn xuống, có thể quá 100). */
+export function targetPercent(goods: number, target: number): number {
+  return target <= 0 ? 0 : Math.floor((goods * 100) / target);
+}
+
+/** Thanh mục tiêu ngày dưới ô Doanh số (Task 700, ca 4): đầy tới 100%. */
+function TargetBar({ pct }: { pct: number }) {
+  return (
+    <span
+      className="bar dash-target"
+      role="progressbar"
+      aria-label="Mục tiêu doanh số ngày"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.min(100, pct)}
+    >
+      <i style={{ width: `${String(Math.min(100, pct))}%` }} />
+    </span>
+  );
 }
 
 const orNone = (n: number, cell: Cell) => (n > 0 ? cell : null);
@@ -96,6 +141,10 @@ interface BodyProps {
   /** Kỳ một ngày: có khối Bán chạy; canStock: người xem đọc được tồn kho (cột Còn bán được). */
   canTop: boolean;
   canStock: boolean;
+  canBirthday: boolean;
+  canCustomers: boolean;
+  /** Mục tiêu doanh số ngày (đồng); 0 hay chưa đọc được → không có thanh mục tiêu. */
+  target: number;
 }
 
 /** Địa chỉ Báo cáo đơn giữ nguyên kỳ đang xem. */
@@ -135,37 +184,40 @@ function activeColumns<R extends { active: { orders: number; goodsAmount: number
   ];
 }
 
-/** Tỷ lệ doanh số (đơn chưa hủy) theo kênh: một thanh chia đoạn và một dòng chữ mỗi kênh (mockup man-chinh, HV21). */
+/** Tỷ lệ doanh số (đơn chưa hủy) theo kênh (mockup ux-1612 Tổng quan "Theo kênh"): thanh chia đoạn trên cùng, mỗi kênh
+ * một dòng có chấm màu cùng đoạn, tên kênh, số đơn và doanh số (bấm mở danh sách đơn của kênh). */
 function ChannelShare({ d }: { d: SalesDashboardReport }) {
   const total = d.byChannel.reduce((sum, r) => sum + r.active.goodsAmount, 0);
   return (
-    <div className="stack-sm">
+    <section className="card stack-sm" aria-label="Theo kênh">
       <h3>Theo kênh</h3>
-      <ul className="chan-list">
-        {d.byChannel.map((r) => (
-          <li key={r.channel}>
-            <b>{channelName(r.channel)}</b>{" "}
-            <NumCell
-              n={r.active.orders}
-              text={`${count(r.active.orders)} đơn · ${vnd(r.active.goodsAmount)}`}
-              money
-              cell={{ metric: "placed_active", dimension: "channel", key: r.channel }}
-            />
-          </li>
-        ))}
-      </ul>
       <div className="bar chan-bar" role="img" aria-label="Tỷ lệ doanh số theo kênh">
         {total > 0 &&
           d.byChannel.map((r) => (
             <i key={r.channel} style={{ width: `${String((r.active.goodsAmount * 100) / total)}%` }} />
           ))}
       </div>
+      <ul className="chan-list">
+        {d.byChannel.map((r, i) => (
+          <li key={r.channel}>
+            <i className={`hc-dot is-k${String(Math.min(4, i + 1))}`} aria-hidden="true" />
+            <b>{channelName(r.channel)}</b>
+            <span className="xs muted">{`${count(r.active.orders)} đơn`}</span>
+            <NumCell
+              n={r.active.orders}
+              text={vnd(r.active.goodsAmount)}
+              money
+              cell={{ metric: "placed_active", dimension: "channel", key: r.channel }}
+            />
+          </li>
+        ))}
+      </ul>
       {d.byChannel.some((r) => r.channel === "unknown") && (
         <p className="xs muted">
           &quot;Không xác định&quot; là đơn thiếu kênh (dữ liệu cũ, lỗi nhập); không tự gán vào Facebook.
         </p>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -221,18 +273,27 @@ function dayColumns(d: SalesDashboardReport): DataColumn<SalesDashboardDayRow>[]
 }
 
 /** Lợi nhuận gộp ước tính (giá vốn hiện tại của biến thể). Chưa có dòng nào có giá vốn thì nói rõ, không hiện 0 ₫. */
-function ProfitKpi({ profit, previous }: { profit: SalesDashboardProfit; previous: SalesDashboardProfit | undefined }) {
+function ProfitKpi({
+  profit,
+  previous,
+  vs,
+}: {
+  profit: SalesDashboardProfit;
+  previous: SalesDashboardProfit | undefined;
+  vs: string | undefined;
+}) {
   const known = profit.linesWithCost > 0;
   const missing = profit.linesMissingCost > 0 ? ` · ${count(profit.linesMissingCost)} dòng chưa có giá vốn` : "";
   return (
     <Kpi
       label="Lợi nhuận gộp"
-      value={known ? vnd(profit.grossProfit) : "—"}
+      value={known ? compactMoney(profit.grossProfit) : "—"}
+      full={known ? vnd(profit.grossProfit) : undefined}
       money={known}
       sub={known ? `ước tính, giá vốn hiện tại${missing}` : "Chưa có giá vốn · nhập ở Sản phẩm"}
       delta={
         known && previous && previous.linesWithCost > 0 ? (
-          <Delta cur={profit.grossProfit} prev={previous.grossProfit} />
+          <Delta cur={profit.grossProfit} prev={previous.grossProfit} vs={vs} />
         ) : undefined
       }
       cell={null}
@@ -240,10 +301,29 @@ function ProfitKpi({ profit, previous }: { profit: SalesDashboardProfit; previou
   );
 }
 
-function Overview({ d, period, at, canTop, canStock, todo }: BodyProps & { todo: ReactNode }) {
+function Overview({
+  d,
+  period,
+  at,
+  canTop,
+  canStock,
+  canBirthday,
+  canCustomers,
+  target,
+  todo,
+}: BodyProps & { todo: ReactNode }) {
   const completed: Cell["basis"] = "completed";
+  const today = vnToday(at);
+  const oneDay = period.from === period.to;
+  // Kỳ trước chỉ tính tới cùng giờ (Task 636): nói rõ "so cùng giờ hôm qua".
+  const vs = d.previous?.sameHourUntil === undefined ? undefined : "cùng giờ hôm qua";
+  const pct = oneDay && target > 0 ? targetPercent(d.active.goodsAmount, target) : null;
+  const goodsSub =
+    `${count(d.active.orders)} đơn chưa hủy` +
+    (pct === null ? "" : ` · mục tiêu ngày ${shortMoney(target)}: đạt ${String(pct)}%`);
   return (
     <>
+      {todo}
       <div className="meta">
         <span>
           {periodText(period.from, period.to)} · tính theo <b>ngày lên đơn</b> · hủy, hoàn:{" "}
@@ -254,72 +334,88 @@ function Overview({ d, period, at, canTop, canStock, todo }: BodyProps & { todo:
         </span>
       </div>
 
-      <StatTiles label="Số chính của kỳ">
-        <Kpi
-          label="Doanh số"
-          value={vnd(d.active.goodsAmount)}
-          money
-          sub={`${count(d.active.orders)} đơn chưa hủy`}
-          delta={<Delta cur={d.active.goodsAmount} prev={d.previous?.active.goodsAmount} />}
-          cell={orNone(d.active.orders, ACTIVE)}
-        />
-        {d.profit !== undefined && <ProfitKpi profit={d.profit} previous={d.previous?.profit} />}
-        <Kpi
-          label="Đơn lên"
-          value={count(d.placed.orders)}
-          sub={`gồm ${count(d.cancelled.orders)} đơn đã hủy`}
-          delta={<Delta cur={d.placed.orders} prev={d.previous?.placed.orders} />}
-          cell={orNone(d.placed.orders, PLACED)}
-        />
-        <Kpi
-          label="Giá trị TB"
-          value={d.avgGoodsAmount === null ? "—" : vnd(d.avgGoodsAmount)}
-          money
-          sub={d.avgGoodsAmount === null ? undefined : `doanh số ÷ ${count(d.active.orders)} đơn`}
-          delta={
-            d.avgGoodsAmount === null ? undefined : (
-              <Delta cur={d.avgGoodsAmount} prev={d.previous?.avgGoodsAmount ?? undefined} />
-            )
-          }
-          cell={orNone(d.active.orders, ACTIVE)}
-        />
-        {d.returnRate30 === undefined ? (
+      <div className="dash-kpis">
+        <StatTiles label="Số chính của kỳ">
           <Kpi
-            label="Tỷ lệ hoàn"
-            value={returnRate(d)}
-            sub={`${count(d.returned.orders)} hoàn / ${count(d.delivered.orders + d.returned.orders)} đơn đã xong`}
-            cell={orNone(d.returned.orders, { metric: "returned", basis: completed })}
+            label={period.from === today && oneDay ? "Doanh số hôm nay" : "Doanh số"}
+            value={vnd(d.active.goodsAmount)}
+            money
+            featured
+            sub={goodsSub}
+            delta={<Delta cur={d.active.goodsAmount} prev={d.previous?.active.goodsAmount} vs={vs} />}
+            extra={pct === null ? undefined : <TargetBar pct={pct} />}
+            cell={orNone(d.active.orders, ACTIVE)}
           />
-        ) : (
           <Kpi
-            label="Tỷ lệ hoàn 30 ngày"
-            value={rateText(d.returnRate30.returned, d.returnRate30.delivered)}
-            sub={`${count(d.returnRate30.returned)} hoàn / ${count(d.returnRate30.delivered + d.returnRate30.returned)} đơn đã xong`}
-            delta={<PointsDelta rr={d.returnRate30} />}
-            cell={null}
+            label="Đơn lên"
+            value={count(d.placed.orders)}
+            sub={`gồm ${count(d.cancelled.orders)} đơn đã hủy`}
+            delta={<Delta cur={d.placed.orders} prev={d.previous?.placed.orders} vs={vs} />}
+            cell={orNone(d.placed.orders, PLACED)}
           />
-        )}
-      </StatTiles>
-      {todo}
+          {d.profit !== undefined && <ProfitKpi profit={d.profit} previous={d.previous?.profit} vs={vs} />}
+          <Kpi
+            label="Giá trị TB"
+            value={d.avgGoodsAmount === null ? "—" : compactMoney(d.avgGoodsAmount)}
+            full={d.avgGoodsAmount === null ? undefined : vnd(d.avgGoodsAmount)}
+            money
+            sub={d.avgGoodsAmount === null ? undefined : `doanh số ÷ ${count(d.active.orders)} đơn`}
+            delta={
+              d.avgGoodsAmount === null ? undefined : (
+                <Delta cur={d.avgGoodsAmount} prev={d.previous?.avgGoodsAmount ?? undefined} vs={vs} />
+              )
+            }
+            cell={orNone(d.active.orders, ACTIVE)}
+          />
+          {d.returnRate30 === undefined ? (
+            <Kpi
+              label="Tỷ lệ hoàn"
+              value={returnRate(d)}
+              sub={`${count(d.returned.orders)} hoàn / ${count(d.delivered.orders + d.returned.orders)} đơn đã xong`}
+              cell={orNone(d.returned.orders, { metric: "returned", basis: completed })}
+            />
+          ) : (
+            <Kpi
+              label="Tỷ lệ hoàn 30 ngày"
+              value={rateText(d.returnRate30.returned, d.returnRate30.delivered)}
+              sub={`${count(d.returnRate30.returned)} hoàn / ${count(d.returnRate30.delivered + d.returnRate30.returned)} đơn đã xong`}
+              delta={<PointsDelta rr={d.returnRate30} />}
+              cell={null}
+            />
+          )}
+        </StatTiles>
+      </div>
 
       {d.placed.orders === 0 && (
         <EmptyState title={emptyText(period)} text="Đơn nháp chưa chốt không tính. Chọn kỳ khác để xem số cũ." />
       )}
 
-      {d.byHour !== undefined && period.from === period.to && (
-        <HourChart
-          rows={d.byHour}
-          previous={d.previous?.byHour}
-          upTo={period.to === vnToday(at) ? vnHour(at) : 23}
-          labels={
-            period.to === vnToday(at) ? { cur: "hôm nay", prev: "hôm qua" } : { cur: "ngày này", prev: "ngày trước" }
-          }
-        />
+      <div className="dash-g21">
+        {d.byHour !== undefined && oneDay && (
+          <section className="card">
+            <HourChart
+              rows={d.byHour}
+              previous={d.previous?.byHour}
+              upTo={period.to === today ? vnHour(at) : 23}
+              labels={
+                period.to === today ? { cur: "hôm nay", prev: "hôm qua" } : { cur: "ngày này", prev: "ngày trước" }
+              }
+            />
+          </section>
+        )}
+        {d.byChannel.length > 0 && <ChannelShare d={d} />}
+      </div>
+
+      {/* Ba thẻ dưới: Sắp hết và Khách đáng chú ý là số hiện tại, chỉ khi đang xem hôm nay. */}
+      {canTop && (
+        <div className="dash-g3">
+          <TopSellers day={period.from} today={today} />
+          {period.from === today && canStock && <LowStockSellers today={today} />}
+          {period.from === today && (canBirthday || canCustomers) && (
+            <AttentionCustomers canBirthday={canBirthday} canCustomers={canCustomers} at={at} />
+          )}
+        </div>
       )}
-
-      {d.byChannel.length > 0 && <ChannelShare d={d} />}
-
-      {canTop && <TopSellers day={period.from} today={vnToday(at)} canStock={canStock} />}
 
       {d.byDay.length > 0 && (
         <div className="stack-sm">
@@ -366,6 +462,12 @@ export function Dashboard() {
     refreshMs: REFRESH_MS,
     enabled: bad === null && canSales,
   });
+  // Mục tiêu doanh số ngày (Cài đặt đơn, Task 700): đọc được thì dùng, không đọc được (thiếu order.read, lỗi) thì như
+  // chưa đặt.
+  // Cùng bộ nhớ với màn Cài đặt đơn: lưu ở đó thì Tổng quan thấy mục tiêu mới ngay.
+  const settings = useOrderSettings(canSales && access.can("order.read"));
+
+  const target = settings.data?.dailyRevenueTarget ?? 0;
   const exp = useExportRun({ report: "dashboard", params, title: `Tổng quan ${periodText(period.from, period.to)}` });
 
   const withCell = (c: Cell | null) => {
@@ -396,9 +498,11 @@ export function Dashboard() {
       <div className={showPanel ? "dd is-open" : "dd"}>
         <div className="rep-main stack">
           {/* Có quyền doanh số: khối này nằm dưới các số chính (trong Overview); ở đây chỉ khi chưa có số để hiện. */}
-          {(!canSales || rep.phase === "error" || rep.phase === "background" || rep.phase === "failed") && (
-            <TodoBlock />
-          )}
+          {/* Chưa biết quyền (me đang tải) thì chưa vẽ: khối chỉ dựng một lần, ở đúng chỗ (Task 700). */}
+          {access.known &&
+            (!canSales || rep.phase === "error" || rep.phase === "background" || rep.phase === "failed") && (
+              <TodoBlock />
+            )}
           {canSales && (
             <>
               <ReportPeriodPicker rp={rp} disabled={loading} />
@@ -434,6 +538,9 @@ export function Dashboard() {
                     at={rep.updatedAt}
                     canTop={period.from === period.to}
                     canStock={access.can("inventory.read")}
+                    canBirthday={access.can("promotion.read")}
+                    canCustomers={access.can("customer.read")}
+                    target={target}
                     todo={<TodoBlock />}
                   />
                 </CellContext>

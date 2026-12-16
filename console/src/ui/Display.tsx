@@ -61,6 +61,10 @@ export interface StatTileProps {
   /** Ô là liên kết tới `to` (Task 601, Tổng quan); `current`: đang mở danh sách của ô này. */
   to?: string;
   current?: boolean;
+  /** Ô chính của trang (Task 700, mockup ux-1612 Tổng quan "Doanh số hôm nay"): nền chàm nhạt, số to hơn. */
+  featured?: boolean;
+  /** Phần thêm dưới cùng của ô (vd thanh mục tiêu). */
+  extra?: ReactNode;
 }
 
 /** Ô tóm tắt một con số (mockup ux-2911 mục 6: 4 ô trên đầu Tồn kho); đặt nhiều ô trong `StatTiles`. */
@@ -75,14 +79,17 @@ export function StatTile({
   delta,
   to,
   current = false,
+  featured = false,
+  extra,
 }: StatTileProps) {
-  const cls = `ui-stat${alert ? " ui-stat-alert" : attention ? " ui-stat-attention" : ""}${pressed || current ? " ui-stat-on" : ""}`;
+  const cls = `ui-stat${alert ? " ui-stat-alert" : attention ? " ui-stat-attention" : featured ? " ui-stat-featured" : ""}${pressed || current ? " ui-stat-on" : ""}`;
   const body = (
     <>
       <span className="ui-stat-l">{label}</span>
       <span className="ui-stat-v num">{value}</span>
       {sub !== undefined && <span className="xs muted">{sub}</span>}
       {delta}
+      {extra}
     </>
   );
   if (to !== undefined) {

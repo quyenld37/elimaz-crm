@@ -23,6 +23,7 @@ beforeEach(() => {
     duplicateWindowMinutes: 1440,
     discountApprovalThresholdBp: 1000,
     returnWarningDays: 7,
+    dailyRevenueTarget: 0,
     version: 5,
   };
   sources = [
@@ -112,6 +113,7 @@ describe("Bốn cài đặt", () => {
       duplicateWindowMinutes: 1440,
       discountApprovalThresholdBp: 1250,
       returnWarningDays: 7,
+      dailyRevenueTarget: 0,
     });
     expect(await screen.findByText("Đã lưu cài đặt.")).toBeTruthy();
   });

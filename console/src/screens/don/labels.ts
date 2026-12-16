@@ -78,6 +78,12 @@ export const GROUP_KEYS: readonly OrderGroupKey[] = ["confirm", "pack", "ship", 
 
 type CountGroup = OrderCounts["groups"][number];
 
+/** Nhóm mở đầu của danh sách đơn theo ?nhom= (Task 700): một trong GROUP_KEYS hay "all"; khác thì "confirm". */
+export function groupParam(v: string | null): OrderGroupKey | "all" {
+  if (v === "all") return "all";
+  return GROUP_KEYS.find((k) => k === v) ?? "confirm";
+}
+
 /** Một nhóm trong câu trả lời đếm của máy chủ; chưa có số đếm hoặc nhóm lạ → undefined. */
 export const findGroup = (c: Pick<OrderCounts, "groups"> | undefined, k: OrderGroupKey): CountGroup | undefined =>
   c?.groups.find((g) => g.group === k);

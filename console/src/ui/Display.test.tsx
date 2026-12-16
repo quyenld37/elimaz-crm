@@ -181,6 +181,17 @@ describe("StatTile", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("ô chính (featured, Task 700): nền chàm, phần thêm nằm cuối ô; alert thắng featured", () => {
+    const { rerender } = render(
+      <StatTile label="Doanh số hôm nay" value="18.450.000 ₫" featured extra={<i data-testid="muc-tieu" />} />,
+    );
+    const tile = screen.getByText("Doanh số hôm nay").parentElement;
+    expect(tile?.className).toContain("ui-stat-featured");
+    expect(tile?.lastElementChild).toBe(screen.getByTestId("muc-tieu"));
+    rerender(<StatTile label="Doanh số hôm nay" value="0" featured alert />);
+    expect(screen.getByText("Doanh số hôm nay").parentElement?.className).not.toContain("ui-stat-featured");
+  });
+
   it("ô bấm được: nút có aria-pressed, gọi onClick; alert tô đỏ", () => {
     const onClick = vi.fn();
     render(<StatTile label="Thiếu so với phần giữ" value="2" alert pressed onClick={onClick} />);

@@ -44,7 +44,7 @@ func TestSettings_Defaults(t *testing.T) {
 	e := withDefaults(t)
 	s := e.settings()
 	if s.DraftTTL != 1440*time.Minute || s.DuplicateWindow != 1440*time.Minute || s.DiscountApprovalThresholdBP != 1000 ||
-		s.ReturnWarningDays != 7 || s.Version != 1 {
+		s.ReturnWarningDays != 7 || s.DailyRevenueTarget != 0 || s.Version != 1 {
 		t.Fatalf("mặc định: %+v", s)
 	}
 }
@@ -98,6 +98,8 @@ func TestSettings_OutOfRange(t *testing.T) {
 		{"ngưỡng trên 10000", order.SettingsPatch{DiscountApprovalThresholdBP: new(10001)}, order.FieldDiscountApprovalThresholdBP},
 		{"cảnh báo hoàn âm", order.SettingsPatch{ReturnWarningDays: new(-1)}, order.FieldReturnWarningDays},
 		{"cảnh báo hoàn trên 365", order.SettingsPatch{ReturnWarningDays: new(366)}, order.FieldReturnWarningDays},
+		{"mục tiêu ngày âm", order.SettingsPatch{DailyRevenueTarget: new(int64(-1))}, order.FieldDailyRevenueTarget},
+		{"mục tiêu ngày trên 100 tỷ", order.SettingsPatch{DailyRevenueTarget: new(int64(100_000_000_001))}, order.FieldDailyRevenueTarget},
 		{"trường hợp lệ kèm trường sai", order.SettingsPatch{ReturnWarningDays: new(3), DraftTTLMinutes: new(9)}, order.FieldDraftTTLMinutes},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -110,5 +112,31 @@ func TestSettings_OutOfRange(t *testing.T) {
 	}
 	if got := e.settings(); got.Version != 1 || got.DraftTTL != 1440*time.Minute {
 		t.Errorf("ngoài khoảng không được đổi gì: %+v", got)
+	}
+}
+
+// Mục tiêu doanh số ngày (Task 700, ca 4–6 của docs/yeu-cau/2026-12-16-tong-quan-bao-cao-khuyen-mai.md): mặc định 0 (chưa
+// đặt), đặt 25.000.000 đ, biên 0 và 100 tỷ hợp lệ, có trong AuditFields; không gửi thì giữ nguyên.
+func TestSettings_DailyRevenueTarget(t *testing.T) {
+	t.Parallel()
+	e := withDefaults(t)
+	ch, err := e.updateSettings(1, order.SettingsPatch{DailyRevenueTarget: new(int64(25_000_000))})
+	if err != nil || ch.Before.DailyRevenueTarget != 0 || ch.After.DailyRevenueTarget != 25_000_000 {
+		t.Fatalf("đặt mục tiêu: %+v %v", ch, err)
+	}
+	if a := ch.After.AuditFields(); a["dailyRevenueTarget"] != int64(25_000_000) {
+		t.Errorf("AuditFields: %v", a)
+	}
+	ch, err = e.updateSettings(2, order.SettingsPatch{ReturnWarningDays: new(3)})
+	if err != nil || ch.After.DailyRevenueTarget != 25_000_000 {
+		t.Fatalf("không gửi thì giữ: %+v %v", ch, err)
+	}
+	for i, want := range []int64{100_000_000_000, 0} {
+		if ch, err = e.updateSettings(int64(3+i), order.SettingsPatch{DailyRevenueTarget: new(want)}); err != nil || ch.After.DailyRevenueTarget != want {
+			t.Fatalf("biên %d: %+v %v", want, ch, err)
+		}
+	}
+	if got := e.settings(); got.DailyRevenueTarget != 0 || got.Version != 5 {
+		t.Errorf("đọc lại: %+v", got)
 	}
 }

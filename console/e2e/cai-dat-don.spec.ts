@@ -17,6 +17,7 @@ const SETTINGS: OrderSettings = {
   duplicateWindowMinutes: 1440,
   discountApprovalThresholdBp: 1000,
   returnWarningDays: 7,
+  dailyRevenueTarget: 0,
   version: 5,
 };
 const SOURCES: TrafficSource[] = [

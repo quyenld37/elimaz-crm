@@ -271,6 +271,18 @@
 .ui-stat-attention .ui-stat-v {
   color: var(--warn-text);
 }
+/* Ô chính của trang (Task 700): nền chàm nhạt, nhãn và số màu chàm, số lớn hơn một bậc. */
+.ui-stat-featured {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.ui-stat-featured .ui-stat-l,
+.ui-stat-featured .ui-stat-v {
+  color: var(--accent);
+}
+.ui-stat-featured .ui-stat-v {
+  font-size: 28px;
+}
 .ui-stat-alert {
   background: var(--danger-soft);
   border-color: transparent;

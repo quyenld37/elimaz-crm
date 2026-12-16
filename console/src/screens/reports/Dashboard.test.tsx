@@ -11,6 +11,7 @@ import {
   LONG_NAME,
   ONE_PAGE,
   OWNER,
+  FULL_OWNER,
   TODO,
   amounts,
   busySteps,
@@ -53,7 +54,12 @@ describe("Dashboard — số liệu kịch bản chín đơn", () => {
     expect(within(kpi(/^Đơn lên/)).getByText("gồm 1 đơn đã hủy")).toBeTruthy();
     expect(within(kpi(/^Doanh số/)).getByText("1.910.000 ₫")).toBeTruthy();
     expect(within(kpi(/^Doanh số/)).getByText("7 đơn chưa hủy")).toBeTruthy();
-    expect(within(kpi(/^Giá trị TB/)).getByText("272.857 ₫")).toBeTruthy();
+    // Ô phụ dùng số gọn như mockup ux-1612 (Task 700), số đủ ở title.
+    expect(
+      within(kpi(/^Giá trị TB/))
+        .getByText("273k")
+        .getAttribute("title"),
+    ).toBe("272.857 ₫");
     // Hoàn 1 / (thành công 2 + hoàn 1) = 33,3%.
     expect(within(kpi(/^Tỷ lệ hoàn/)).getByText("33,3%")).toBeTruthy();
     expect(within(kpi(/^Tỷ lệ hoàn/)).getByText("1 hoàn / 3 đơn đã xong")).toBeTruthy();
@@ -76,7 +82,7 @@ describe("Dashboard — số liệu kịch bản chín đơn", () => {
     const items = within(list)
       .getAllByRole("listitem")
       .map((li) => li.textContent);
-    expect(items).toEqual(["Facebook 5 đơn · 1.300.000 ₫", "Website 1 đơn · 360.000 ₫", "Nhập tay 1 đơn · 250.000 ₫"]);
+    expect(items).toEqual(["Facebook5 đơn1.300.000 ₫", "Website1 đơn360.000 ₫", "Nhập tay1 đơn250.000 ₫"]);
     const widths = Array.from(within(list).getByRole("img", { name: "Tỷ lệ doanh số theo kênh" }).children).map((i) =>
       Math.round(parseFloat((i as HTMLElement).style.width)),
     );
@@ -382,32 +388,87 @@ describe("Dashboard — dữ liệu khó", () => {
   });
 });
 
-describe("Dashboard — Việc cần làm ngay (HV12)", () => {
-  it("bố cục: bốn số chính hiện trước, Việc cần làm là một hàng chip gọn ngay dưới (không khối to phía trên)", async () => {
+describe("Dashboard — Việc cần làm ngay (HV12; Task 700 ô lớn theo mockup ux-1612)", () => {
+  const tile = (block: HTMLElement, name: RegExp) => within(block).getByRole("link", { name });
+  /** Khối việc của bản đã có số (lúc chưa biết quyền, khối hiện ở chỗ khác rồi dựng lại dưới các ô số). */
+  const ready = async () => {
+    await screen.findByRole("link", { name: /^Đơn lên/ });
+    return screen.findByRole("region", { name: "Việc cần làm ngay" });
+  };
+
+  it("bố cục: Việc cần làm ngay ở đầu, trước các ô số; mỗi việc một ô lớn", async () => {
     renderDashboard(fakeReports());
     await screen.findByRole("link", { name: /^Đơn lên/ });
     const todo = await screen.findByRole("region", { name: "Việc cần làm ngay" });
-    await within(todo).findByRole("link", { name: "Mở Gọi lại khách" });
+    await within(todo).findByRole("link", { name: /^Mở Gọi lại khách/ });
     const tiles = document.querySelector(".ui-stats");
     expect(tiles).not.toBeNull();
-    // DOCUMENT_POSITION_FOLLOWING (4): khối việc đứng sau các ô số.
-    expect((tiles as Node).compareDocumentPosition(todo) & 4).toBe(4);
-    expect(todo.querySelectorAll("a.todo-chip").length).toBeGreaterThan(0);
+    // DOCUMENT_POSITION_PRECEDING (2): khối việc đứng trước các ô số.
+    expect((tiles as Node).compareDocumentPosition(todo) & 2).toBe(2);
+    expect(todo.querySelectorAll("a.todo-tile").length).toBe(4);
   });
 
-  it("mỗi việc có số và nút Mở tới đúng màn; việc số 0 không hiện; quá hạn nói riêng; gọi đúng một GET /todo", async () => {
+  it("mỗi ô mở đúng danh sách, màu theo mức gấp; số 0 không hiện; gọi lại có dòng quá giờ; một GET /todo", async () => {
     const f = fakeReports();
     renderDashboard(f);
-    const block = await screen.findByRole("region", { name: "Việc cần làm ngay" });
-    await within(block).findByRole("link", { name: "Mở Gọi lại khách" });
-    const hrefOf = (name: string) => within(block).getByRole("link", { name }).getAttribute("href");
-    expect(hrefOf("Mở Gọi lại khách")).toBe("/ops/callbacks");
-    expect(hrefOf("Mở Tin nhắn chưa đọc")).toBe("/inbox");
-    expect(hrefOf("Mở Đơn chờ gửi hãng")).toBe("/don");
-    expect(hrefOf("Mở Mẫu sắp hết hàng")).toBe("/kho/ton");
+    const block = await ready();
+    await within(block).findByRole("link", { name: /^Mở Gọi lại khách/ });
+    expect(tile(block, /^Mở Gọi lại khách/).getAttribute("href")).toBe("/ops/callbacks");
+    expect(tile(block, /^Mở Gọi lại khách/).getAttribute("aria-label")).toBe("Mở Gọi lại khách: 5, 2 lịch đã quá giờ");
+    expect(tile(block, /^Mở Tin nhắn chưa trả lời/).getAttribute("href")).toBe("/inbox");
+    expect(tile(block, /^Mở Tin nhắn chưa trả lời/).className).toContain("is-hot");
+    expect(tile(block, /^Mở Đơn chờ gửi hãng/).getAttribute("href")).toBe("/don?nhom=pack");
+    expect(tile(block, /^Mở Mẫu sắp hết hàng/).getAttribute("href")).toBe("/kho/ton");
     expect(within(block).queryByText(/Đơn kẹt ở hãng/)).toBeNull();
-    expect(within(block).getByText(/quá hạn 2/)).toBeTruthy();
+    // Thứ tự theo mockup: tin nhắn, chờ gửi hãng, gọi lại, rồi các việc khác.
+    expect(Array.from(block.querySelectorAll(".todo-l"), (e) => e.textContent)).toEqual([
+      "Tin nhắn chưa trả lời",
+      "Đơn chờ gửi hãng",
+      "Gọi lại khách",
+      "Mẫu sắp hết hàng",
+    ]);
     expect(f.todoCalls).toBe(1);
+  });
+
+  it("ca 1, 7 (Task 700): có order.read → ô Đơn chờ xác nhận = nhãn Mới của countOrders, vàng, mở /don?nhom=confirm", async () => {
+    const f = fakeReports({ grants: FULL_OWNER, newOrders: 8 });
+    renderDashboard(f);
+    const block = await ready();
+    const t = await within(block).findByRole("link", { name: /^Mở Đơn chờ xác nhận: 8/ });
+    expect(t.getAttribute("href")).toBe("/don?nhom=confirm");
+    expect(t.className).toContain("is-warm");
+  });
+
+  it("ca 2 (Task 700): không có order.read → không gọi countOrders, không có ô chờ xác nhận", async () => {
+    const f = fakeReports({ newOrders: 8 });
+    renderDashboard(f);
+    const block = await ready();
+    await within(block).findByRole("link", { name: /^Mở Gọi lại khách/ });
+    expect(within(block).queryByText("Đơn chờ xác nhận")).toBeNull();
+    expect(f.gets).not.toContain("/api/v1/orders/counts");
+  });
+
+  it("ca 3 (Task 700): có promotion.read → ô Sinh nhật cần nhắn = số quà ở tab Cần nhắn, mở Quà sinh nhật", async () => {
+    const f = fakeReports({ grants: FULL_OWNER, birthdays: [gift("SN1", 0), gift("SN2", 2), gift("SN3", 5)] });
+    renderDashboard(f);
+    const block = await ready();
+    const t = await within(block).findByRole("link", { name: /^Mở Sinh nhật cần nhắn: 3, mã chưa gửi tự động được/ });
+    expect(t.getAttribute("href")).toBe("/khuyen-mai/qua-sinh-nhat");
+    // Một lần đọc dùng chung cho ô việc và khối Khách đáng chú ý.
+    expect(f.gets.filter((g) => g.startsWith("/api/v1/birthday-gifts/todo"))).toEqual([
+      "/api/v1/birthday-gifts/todo?limit=500",
+    ]);
+  });
+
+  it("getTodo không có việc mà countOrders lỗi 500: báo lỗi có Thử lại, không nói 'Không có việc nào' (reviewer)", async () => {
+    const f = fakeReports({ grants: FULL_OWNER, todo: { items: [{ kind: "low_stock", count: 0 }] }, newOrders: null });
+    renderDashboard(f);
+    const block = await ready();
+    expect(await within(block).findByText("Không tải được việc cần làm")).toBeTruthy();
+    expect(within(block).queryByText("Không có việc nào cần làm ngay")).toBeNull();
+    f.newOrders = 12;
+    fireEvent.click(within(block).getByRole("button", { name: "Thử lại" }));
+    expect(await within(block).findByRole("link", { name: /^Mở Đơn chờ xác nhận: 12/ })).toBeTruthy();
   });
 
   it("không có việc nào: câu trống; lỗi 500: có nút Thử lại, tải lại được", async () => {
@@ -419,19 +480,83 @@ describe("Dashboard — Việc cần làm ngay (HV12)", () => {
     expect(await screen.findByText("Không tải được việc cần làm")).toBeTruthy();
     f.todo = TODO;
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    expect(await screen.findByRole("link", { name: "Mở Gọi lại khách" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^Mở Gọi lại khách/ })).toBeTruthy();
   });
 
   it("HV13: người không có quyền xem doanh số chỉ thấy khối Việc cần làm, không gọi báo cáo, không có ô số", async () => {
-    const f = fakeReports({ grants: [{ permission: "order.read", scope: { type: "all", id: "" } }] });
+    const f = fakeReports({ grants: [{ permission: "order.read", scope: { type: "all", id: "" } }], newOrders: 2 });
     renderDashboard(f);
-    await screen.findByRole("link", { name: "Mở Gọi lại khách" });
+    await screen.findByRole("link", { name: /^Mở Gọi lại khách/ });
+    expect(await screen.findByRole("link", { name: /^Mở Đơn chờ xác nhận: 2/ })).toBeTruthy();
     expect(screen.queryByRole("link", { name: /^Đơn lên/ })).toBeNull();
     expect(screen.queryByRole("radio", { name: "7 ngày" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Xuất Excel" })).toBeNull();
     expect(f.gets.filter((g) => g.includes("/reports/"))).toEqual([]);
   });
 });
+
+describe("Dashboard — ô Doanh số hôm nay và mục tiêu ngày (Task 700)", () => {
+  it("ô Doanh số là ô chính (featured), tên 'Doanh số hôm nay' khi xem hôm nay", async () => {
+    renderDashboard(fakeReports());
+    const t = await screen.findByRole("link", { name: /^Doanh số hôm nay/ });
+    expect(t.className).toContain("ui-stat-featured");
+  });
+
+  it("ca 4: mục tiêu 2.500.000 đ, doanh số 1.910.000 → 'mục tiêu ngày 2,5tr: đạt 76%' và thanh 76", async () => {
+    renderDashboard(fakeReports({ grants: FULL_OWNER, target: 2_500_000 }));
+    const t = await screen.findByRole("link", { name: /^Doanh số hôm nay/ });
+    await within(t).findByText(/mục tiêu ngày 2,5tr: đạt 76%/);
+    expect(within(t).getByRole("progressbar", { name: "Mục tiêu doanh số ngày" }).getAttribute("aria-valuenow")).toBe(
+      "76",
+    );
+  });
+
+  it("vượt mục tiêu: chữ nói đúng phần trăm, thanh đầy 100", async () => {
+    renderDashboard(fakeReports({ grants: FULL_OWNER, target: 1_000_000 }));
+    const t = await screen.findByRole("link", { name: /^Doanh số hôm nay/ });
+    await within(t).findByText(/đạt 191%/);
+    expect(within(t).getByRole("progressbar").getAttribute("aria-valuenow")).toBe("100");
+  });
+
+  it("ca 5: mục tiêu 0 (chưa đặt) → không thanh, không chữ mục tiêu; kỳ 7 ngày cũng không", async () => {
+    renderDashboard(fakeReports({ grants: FULL_OWNER, target: 0 }));
+    const t = await screen.findByRole("link", { name: /^Doanh số hôm nay/ });
+    expect(within(t).queryByRole("progressbar")).toBeNull();
+    expect(t.textContent).not.toContain("mục tiêu");
+    cleanup();
+    renderDashboard(fakeReports({ grants: FULL_OWNER, target: 2_500_000 }), "/bao-cao/tong-quan?ky=7d");
+    const w = await screen.findByRole("link", { name: /^Doanh số/ });
+    expect(within(w).queryByRole("progressbar")).toBeNull();
+  });
+
+  it("kỳ trước cắt tới cùng giờ (sameHourUntil): dòng so nói 'so cùng giờ hôm qua'", async () => {
+    renderDashboard(
+      fakeReports({
+        dashboard: { ...DASH, previous: { ...PREV, sameHourUntil: "2026-11-26T07:00:00Z" } },
+      }),
+    );
+    const t = await screen.findByRole("link", { name: /^Doanh số hôm nay/ });
+    expect(within(t).getByText("▼ 4% so cùng giờ hôm qua")).toBeTruthy();
+  });
+});
+
+function gift(code: string, birthdayIn: number) {
+  return {
+    customerId: `c-${code}`,
+    code,
+    fullName: `Khách ${code}`,
+    phone: "0912345678",
+    day: 27,
+    month: 11,
+    zalo: false,
+    mail: false,
+    amount: 50000,
+    minOrder: 300000,
+    validFrom: "2026-11-20T00:00:00Z",
+    validTo: "2026-12-04T00:00:00Z",
+    birthdayIn,
+  };
+}
 
 /** Kỳ trước dùng chung cho các ca so sánh (hôm qua 26/11). */
 const PREV = {
@@ -483,7 +608,7 @@ describe("Dashboard — Lợi nhuận gộp (yêu cầu 12/12/2026)", () => {
     );
     await screen.findByRole("link", { name: /^Đơn lên/ });
     const t = tile();
-    expect(within(t).getByText("370.000 ₫")).toBeTruthy();
+    expect(within(t).getByText("370k").getAttribute("title")).toBe("370.000 ₫");
     expect(within(t).getByText("ước tính, giá vốn hiện tại")).toBeTruthy();
     expect(within(t).getByText("▲ 85% so kỳ trước").className).toContain("delta-good");
     expect(t.tagName).toBe("DIV");

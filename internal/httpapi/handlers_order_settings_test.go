@@ -74,8 +74,14 @@ func TestOrderSettingsAPI(t *testing.T) {
 	e := newOrderSettingsEnv(t)
 	got := e.ok("sale đọc cài đặt", e.do(http.MethodGet, "/api/v1/order-settings", settingsSale, "", ""), http.StatusOK)
 	if got["draftTtlMinutes"] != float64(1440) || got["duplicateWindowMinutes"] != float64(1440) ||
-		got["discountApprovalThresholdBp"] != float64(1000) || got["returnWarningDays"] != float64(7) || got["version"] != float64(1) {
+		got["discountApprovalThresholdBp"] != float64(1000) || got["returnWarningDays"] != float64(7) || got["dailyRevenueTarget"] != float64(0) || got["version"] != float64(1) {
 		t.Fatalf("mặc định: %v", got)
+	}
+	// Mục tiêu doanh số ngày âm (Task 700, ca 6): 422 nêu tên trường.
+	if rec := e.do(http.MethodPatch, "/api/v1/order-settings", settingsManager, "t700a", `{"version":1,"dailyRevenueTarget":-1}`); rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("mục tiêu âm: %d", rec.Code)
+	} else if b := decodeJSON(t, rec); b["field"] != "dailyRevenueTarget" {
+		t.Errorf("mục tiêu âm phải nêu trường: %v", b)
 	}
 
 	rec := e.do(http.MethodPatch, "/api/v1/order-settings", settingsManager, "s1", `{"version":1,"draftTtlMinutes":5}`)
@@ -99,6 +105,11 @@ func TestOrderSettingsAPI(t *testing.T) {
 	expect(t, "version cũ", e.do(http.MethodPatch, "/api/v1/order-settings", settingsManager, "s4",
 		`{"version":1,"returnWarningDays":3}`), http.StatusConflict, "version_conflict")
 	// Gửi lại cùng khóa: trả lại đúng câu trả lời đã lưu, không sửa lần hai.
+	got = e.ok("đặt mục tiêu ngày", e.do(http.MethodPatch, "/api/v1/order-settings", settingsManager, "t700b",
+		`{"version":2,"dailyRevenueTarget":25000000}`), http.StatusOK)
+	if got["dailyRevenueTarget"] != float64(25000000) || got["discountApprovalThresholdBp"] != float64(2000) {
+		t.Errorf("đặt mục tiêu ngày (ca 4): %v", got)
+	}
 	again := e.ok("gửi lại s3", e.do(http.MethodPatch, "/api/v1/order-settings", settingsManager, "s3",
 		`{"version":1,"discountApprovalThresholdBp":2000}`), http.StatusOK)
 	if again["version"] != float64(2) {

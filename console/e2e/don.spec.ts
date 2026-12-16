@@ -57,6 +57,7 @@ const SOURCE_NAMES: [string, string][] = [
 const SETTINGS: OrderSettings = {
   version: 1,
   returnWarningDays: 7,
+  dailyRevenueTarget: 0,
   discountApprovalThresholdBp: 1000,
   duplicateWindowMinutes: 1440,
   draftTtlMinutes: 1440,

@@ -43991,7 +43991,10 @@ type OrderSettings struct {
 	DuplicateWindowMinutes      int32 `json:"duplicateWindowMinutes"`
 	DiscountApprovalThresholdBp int32 `json:"discountApprovalThresholdBp"`
 	ReturnWarningDays           int32 `json:"returnWarningDays"`
-	Version                     int64 `json:"version"`
+	// Mục tiêu doanh số mỗi ngày của Tổng quan, đồng; 0 = chưa đặt; máy chủ nhận
+	// 0–100 tỷ (Task 700).
+	DailyRevenueTarget int64 `json:"dailyRevenueTarget"`
+	Version            int64 `json:"version"`
 }
 
 // GetDraftTtlMinutes returns the value of DraftTtlMinutes.
@@ -44012,6 +44015,11 @@ func (s *OrderSettings) GetDiscountApprovalThresholdBp() int32 {
 // GetReturnWarningDays returns the value of ReturnWarningDays.
 func (s *OrderSettings) GetReturnWarningDays() int32 {
 	return s.ReturnWarningDays
+}
+
+// GetDailyRevenueTarget returns the value of DailyRevenueTarget.
+func (s *OrderSettings) GetDailyRevenueTarget() int64 {
+	return s.DailyRevenueTarget
 }
 
 // GetVersion returns the value of Version.
@@ -44037,6 +44045,11 @@ func (s *OrderSettings) SetDiscountApprovalThresholdBp(val int32) {
 // SetReturnWarningDays sets the value of ReturnWarningDays.
 func (s *OrderSettings) SetReturnWarningDays(val int32) {
 	s.ReturnWarningDays = val
+}
+
+// SetDailyRevenueTarget sets the value of DailyRevenueTarget.
+func (s *OrderSettings) SetDailyRevenueTarget(val int64) {
+	s.DailyRevenueTarget = val
 }
 
 // SetVersion sets the value of Version.
@@ -61781,6 +61794,9 @@ type UpdateOrderSettingsRequest struct {
 	DuplicateWindowMinutes      OptInt32 `json:"duplicateWindowMinutes"`
 	DiscountApprovalThresholdBp OptInt32 `json:"discountApprovalThresholdBp"`
 	ReturnWarningDays           OptInt32 `json:"returnWarningDays"`
+	// Mục tiêu doanh số mỗi ngày của Tổng quan, đồng; 0 = chưa đặt; máy chủ nhận
+	// 0–100 tỷ (Task 700).
+	DailyRevenueTarget OptInt64 `json:"dailyRevenueTarget"`
 }
 
 // GetVersion returns the value of Version.
@@ -61808,6 +61824,11 @@ func (s *UpdateOrderSettingsRequest) GetReturnWarningDays() OptInt32 {
 	return s.ReturnWarningDays
 }
 
+// GetDailyRevenueTarget returns the value of DailyRevenueTarget.
+func (s *UpdateOrderSettingsRequest) GetDailyRevenueTarget() OptInt64 {
+	return s.DailyRevenueTarget
+}
+
 // SetVersion sets the value of Version.
 func (s *UpdateOrderSettingsRequest) SetVersion(val int64) {
 	s.Version = val
@@ -61831,6 +61852,11 @@ func (s *UpdateOrderSettingsRequest) SetDiscountApprovalThresholdBp(val OptInt32
 // SetReturnWarningDays sets the value of ReturnWarningDays.
 func (s *UpdateOrderSettingsRequest) SetReturnWarningDays(val OptInt32) {
 	s.ReturnWarningDays = val
+}
+
+// SetDailyRevenueTarget sets the value of DailyRevenueTarget.
+func (s *UpdateOrderSettingsRequest) SetDailyRevenueTarget(val OptInt64) {
+	s.DailyRevenueTarget = val
 }
 
 // Ref: #/components/schemas/UpdatePageSettingsRequest

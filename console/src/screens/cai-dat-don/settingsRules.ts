@@ -2,14 +2,15 @@
 // máy chủ kiểm (order.UpdateSettings, 422 setting_out_of_range nêu tên trường); ở đây chỉ đổi đơn vị ô nhập (giờ, %,
 // ngày) sang đơn vị của API (phút, điểm cơ bản, ngày) và dựng câu theo tên trường. Chữ giới hạn khớp
 // internal/modules/order/settings.go: hạn đơn nháp 10–10080 phút, nghi trùng 0–10080 phút, duyệt giảm 0–10000 điểm
-// cơ bản, cảnh báo hoàn 0–365 ngày.
+// cơ bản, cảnh báo hoàn 0–365 ngày, mục tiêu doanh số ngày 0–100 tỷ đồng (Task 700).
 import type { OrderSettings } from "../../api";
 import { ERROR_MESSAGES } from "../../app/errors";
+import { groupDigits } from "../../ui/fieldFormat";
 import { percentInput, percentOrZero } from "../ma-giam-gia/couponRules";
 
 export type SettingField = Exclude<keyof OrderSettings, "version">;
 export type SettingInputs = Record<SettingField, string>;
-type Unit = "hours" | "percent" | "days";
+type Unit = "hours" | "percent" | "days" | "money";
 
 export interface SettingRow {
   field: SettingField;
@@ -59,13 +60,23 @@ export const SETTING_ROWS: readonly SettingRow[] = [
     example: "7",
     outOfRange: "Cảnh báo đổi trả muộn chỉ từ 0 đến 365 ngày",
   },
+  {
+    field: "dailyRevenueTarget",
+    title: "Mục tiêu doanh số ngày",
+    desc: "Tổng quan hiện thanh đã đạt bao nhiêu phần trăm mục tiêu này mỗi ngày. Để 0 nếu không đặt mục tiêu.",
+    unit: "money",
+    hint: "0 (không đặt) đến 100 tỷ đồng",
+    example: "25.000.000",
+    outOfRange: "Mục tiêu doanh số ngày chỉ từ 0 đến 100 tỷ đồng",
+  },
 ];
 
-export const UNIT_LABEL: Readonly<Record<Unit, string>> = { hours: "giờ", percent: "%", days: "ngày" };
+export const UNIT_LABEL: Readonly<Record<Unit, string>> = { hours: "giờ", percent: "%", days: "ngày", money: "đ" };
 const BAD_INPUT: Readonly<Record<Unit, string>> = {
   hours: "Nhập số giờ, ví dụ 24 hoặc 0,5",
   percent: "Nhập số %, ví dụ 10 hoặc 12,5",
   days: "Nhập số ngày nguyên",
+  money: "Nhập số tiền, ví dụ 25.000.000",
 };
 
 /** Ô giờ ("24", "0,5") → phút, làm tròn tới phút; sai dạng → null. Không kiểm khoảng (máy chủ kiểm). */
@@ -78,6 +89,7 @@ const hoursText = (minutes: number) => String(Number((minutes / 60).toFixed(2)))
 
 function toInput(unit: Unit, v: number): string {
   if (unit === "hours") return hoursText(v);
+  if (unit === "money") return groupDigits(v);
   if (unit === "percent") return percentInput(v);
   return String(v);
 }
@@ -85,10 +97,14 @@ function toInput(unit: Unit, v: number): string {
 function fromInput(unit: Unit, s: string): number | null {
   if (unit === "hours") return parseHours(s);
   if (unit === "percent") return percentOrZero(s);
+  if (unit === "money") {
+    const t = s.trim().replace(/[.\s]/g, "");
+    return /^\d{1,12}$/.test(t) ? Number(t) : null;
+  }
   return /^\d{1,6}$/.test(s.trim()) ? Number(s.trim()) : null;
 }
 
-/** Giá trị hiện hành → chữ của bốn ô. */
+/** Giá trị hiện hành → chữ của các ô. */
 export function settingInputs(s: OrderSettings): SettingInputs {
   const out: Partial<SettingInputs> = {};
   for (const r of SETTING_ROWS) out[r.field] = toInput(r.unit, s[r.field]);
@@ -97,10 +113,11 @@ export function settingInputs(s: OrderSettings): SettingInputs {
     duplicateWindowMinutes: out.duplicateWindowMinutes ?? "",
     discountApprovalThresholdBp: out.discountApprovalThresholdBp ?? "",
     returnWarningDays: out.returnWarningDays ?? "",
+    dailyRevenueTarget: out.dailyRevenueTarget ?? "",
   };
 }
 
-/** Bốn ô → giá trị gửi; ô sai dạng → values null kèm lỗi theo tên trường. */
+/** Các ô → giá trị gửi; ô sai dạng → values null kèm lỗi theo tên trường. */
 export function readSettings(inputs: SettingInputs): {
   values: Record<SettingField, number> | null;
   errors: Partial<Record<SettingField, string>>;
@@ -112,16 +129,29 @@ export function readSettings(inputs: SettingInputs): {
     if (v === null) errors[r.field] = BAD_INPUT[r.unit];
     else values[r.field] = v;
   }
-  const { draftTtlMinutes, duplicateWindowMinutes, discountApprovalThresholdBp, returnWarningDays } = values;
+  const {
+    draftTtlMinutes,
+    duplicateWindowMinutes,
+    discountApprovalThresholdBp,
+    returnWarningDays,
+    dailyRevenueTarget,
+  } = values;
   if (
     draftTtlMinutes === undefined ||
     duplicateWindowMinutes === undefined ||
     discountApprovalThresholdBp === undefined ||
-    returnWarningDays === undefined
+    returnWarningDays === undefined ||
+    dailyRevenueTarget === undefined
   )
     return { values: null, errors };
   return {
-    values: { draftTtlMinutes, duplicateWindowMinutes, discountApprovalThresholdBp, returnWarningDays },
+    values: {
+      draftTtlMinutes,
+      duplicateWindowMinutes,
+      discountApprovalThresholdBp,
+      returnWarningDays,
+      dailyRevenueTarget,
+    },
     errors,
   };
 }

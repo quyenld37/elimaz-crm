@@ -8,6 +8,7 @@ const cur: OrderSettings = {
   duplicateWindowMinutes: 1440,
   discountApprovalThresholdBp: 1000,
   returnWarningDays: 7,
+  dailyRevenueTarget: 25_000_000,
   version: 5,
 };
 
@@ -18,6 +19,7 @@ describe("đổi đơn vị", () => {
       duplicateWindowMinutes: "24",
       discountApprovalThresholdBp: "10",
       returnWarningDays: "7",
+      dailyRevenueTarget: "25.000.000",
     });
     expect(settingInputs({ ...cur, draftTtlMinutes: 10, discountApprovalThresholdBp: 1250 })).toMatchObject({
       draftTtlMinutes: "0,17",
@@ -30,6 +32,7 @@ describe("đổi đơn vị", () => {
       duplicateWindowMinutes: "0",
       discountApprovalThresholdBp: "12,5",
       returnWarningDays: "30",
+      dailyRevenueTarget: "18 450.000",
     });
     expect(r.errors).toEqual({});
     expect(r.values).toEqual({
@@ -37,12 +40,18 @@ describe("đổi đơn vị", () => {
       duplicateWindowMinutes: 0,
       discountApprovalThresholdBp: 1250,
       returnWarningDays: 30,
+      dailyRevenueTarget: 18_450_000,
     });
   });
   it("ô không phải số → lỗi theo tên ô; không kiểm khoảng ở màn (máy chủ kiểm)", () => {
     const r = readSettings({ ...settingInputs(cur), draftTtlMinutes: "200", returnWarningDays: "7,5" });
     expect(r.values).toBeNull();
     expect(Object.keys(r.errors)).toEqual(["returnWarningDays"]);
+    // Mục tiêu ngày (Task 700): số âm, chữ → lỗi ở màn; 0 là "không đặt".
+    expect(readSettings({ ...settingInputs(cur), dailyRevenueTarget: "-1" }).errors).toEqual({
+      dailyRevenueTarget: "Nhập số tiền, ví dụ 25.000.000",
+    });
+    expect(readSettings({ ...settingInputs(cur), dailyRevenueTarget: "0" }).values?.dailyRevenueTarget).toBe(0);
   });
 });
 
@@ -55,5 +64,7 @@ it("câu ngoài khoảng theo tên trường; tên lạ → câu chung", () => {
     "duplicateWindowMinutes",
     "discountApprovalThresholdBp",
     "returnWarningDays",
+    "dailyRevenueTarget",
   ]);
+  expect(outOfRangeText("dailyRevenueTarget")).toBe("Mục tiêu doanh số ngày chỉ từ 0 đến 100 tỷ đồng");
 });

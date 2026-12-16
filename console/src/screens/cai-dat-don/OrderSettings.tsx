@@ -22,7 +22,7 @@ import {
 import { TrafficSources } from "./TrafficSources";
 import "./cai-dat-don.css";
 
-const UNIT_TITLE = { hours: "Giờ", percent: "%", days: "Ngày" } as const;
+const UNIT_TITLE = { hours: "Giờ", percent: "%", days: "Ngày", money: "đ" } as const;
 const settingsKey = queryKey(ORDER_TOPIC, "settings");
 
 function SettingsForm({ s, onSaved }: { s: Settings; onSaved: () => void }) {

@@ -5,9 +5,10 @@ import { act, cleanup, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, vi } from "vitest";
 import type {
+  BirthdayGift,
+  CustomerListItem,
   Grant,
   Me,
-  ProductListItem,
   ReportRun,
   SalesBestSellerRow,
   SalesDashboardHourRow,
@@ -120,29 +121,6 @@ export const BEST_TODAY: SalesBestSellerRow[] = [
     available: -3,
   },
 ];
-const prod = (n: number, name: string, available: number, sizes: ProductListItem["sizes"]): ProductListItem => ({
-  id: pid(n),
-  code: `M${String(n)}`,
-  name,
-  status: "active",
-  categoryPath: [],
-  variantCount: 3,
-  available,
-  sizes,
-  updatedAt: "2026-11-27T01:00:00Z",
-});
-export const PRODUCTS_SIZES: ProductListItem[] = [
-  prod(1, LONG_PRODUCT, 46, [
-    { size: "S", available: 10 },
-    { size: "M", available: 30 },
-    { size: "L", available: 6 },
-  ]),
-  prod(2, "Áo sơ mi lụa cổ đức tay dài", 2, [
-    { size: "S", available: 0 },
-    { size: "M", available: 2 },
-  ]),
-];
-
 export const TODO: Todo = {
   items: [
     { kind: "callbacks", count: 5, overdue: 2 },
@@ -190,6 +168,14 @@ export function orderRow(n: number, p: Partial<SalesOrdersDrilldownItem> = {}): 
 export const OWNER: Grant[] = [
   { permission: "report.sales.read", scope: { type: "all", id: "" } },
   { permission: "report.export", scope: { type: "all", id: "" } },
+];
+/** Task 700: thêm quyền đọc đơn, quà sinh nhật, khách (ô Việc cần làm ghép, khối Khách đáng chú ý). */
+export const FULL_OWNER: Grant[] = [
+  ...OWNER,
+  ...["order.read", "promotion.read", "customer.read", "inventory.read"].map((permission) => ({
+    permission,
+    scope: { type: "all" as const, id: "" },
+  })),
 ];
 /** Chủ shop có thêm quyền đọc kho (để tính "Còn bán được" ở kho). */
 export const INVENTORY_OWNER: Grant[] = [...OWNER, { permission: "inventory.read", scope: { type: "all", id: "" } }];
@@ -261,8 +247,14 @@ export interface ReportsFake {
   warehouses: Warehouse[];
   /** Bán chạy hôm nay (mức mẫu); `null` = lỗi 500. */
   best: SalesBestSellerRow[] | null;
-  /** listProducts có warehouseId (size theo kho). */
-  products: ProductListItem[];
+  /** Task 700: số đơn nhãn Mới của countOrders; mục tiêu doanh số ngày (Cài đặt đơn); quà sinh nhật chờ nhắn; khách
+   * "Lâu không mua" chi nhiều nhất. */
+  /** `null` = countOrders lỗi 500. */
+  newOrders: number | null;
+  target: number;
+  birthdays: BirthdayGift[];
+  /** `null` = lỗi 500. */
+  lapsed: CustomerListItem[] | null;
 }
 
 export function fakeReports(p: Partial<ReportsFake> = {}): ReportsFake {
@@ -284,7 +276,10 @@ export function fakeReports(p: Partial<ReportsFake> = {}): ReportsFake {
     todoCalls: 0,
     warehouses: WAREHOUSES,
     best: BEST_TODAY,
-    products: PRODUCTS_SIZES,
+    newOrders: 0,
+    target: 0,
+    birthdays: [],
+    lapsed: [],
     ...p,
   };
 }
@@ -314,9 +309,28 @@ export function readRoute(f: ReportsFake, path: string, q: URLSearchParams): Res
     return f.todo === null ? reply({ error: "internal", request_id: "t" }, 500) : reply(f.todo);
   }
   if (path === "/api/v1/inventory/warehouses") return reply(f.warehouses);
-  if (path === "/api/v1/catalog/products") {
+  if (path === "/api/v1/orders/counts") {
+    f.gets.push(path);
+    if (f.newOrders === null) return reply({ error: "internal", request_id: "o" }, 500);
+    return reply({ labels: [{ label: "new", count: f.newOrders }], groups: [], total: f.newOrders });
+  }
+  if (path === "/api/v1/order-settings") {
+    return reply({
+      draftTtlMinutes: 1440,
+      duplicateWindowMinutes: 1440,
+      discountApprovalThresholdBp: 1000,
+      returnWarningDays: 7,
+      dailyRevenueTarget: f.target,
+      version: 1,
+    });
+  }
+  if (path === "/api/v1/birthday-gifts/todo") {
     f.gets.push(`${path}?${q.toString()}`);
-    return reply({ items: f.products });
+    return reply({ items: f.birthdays });
+  }
+  if (path === "/api/v1/customers") {
+    f.gets.push(`${path}?${q.toString()}`);
+    return f.lapsed === null ? reply({ error: "internal", request_id: "c" }, 500) : reply({ items: f.lapsed });
   }
   if (path === "/api/v1/reports/sales/best-sellers") {
     f.gets.push(`${path}?${q.toString()}`);

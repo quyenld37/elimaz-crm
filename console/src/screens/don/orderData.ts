@@ -54,8 +54,9 @@ export function useSources() {
   };
 }
 
-export function useOrderSettings() {
-  return useQuery({ queryKey: queryKey(ORDER_TOPIC, "settings"), queryFn: () => unwrap(getOrderSettings()) });
+/** `enabled` = false: chưa đọc (Tổng quan chỉ đọc khi người xem có order.read, Task 700). */
+export function useOrderSettings(enabled = true) {
+  return useQuery({ queryKey: queryKey(ORDER_TOPIC, "settings"), queryFn: () => unwrap(getOrderSettings()), enabled });
 }
 
 /**

@@ -27,7 +27,7 @@ func (q *Queries) EnsureOrderSettings(ctx context.Context, tenantID uuid.UUID) e
 
 const getOrderSettings = `-- name: GetOrderSettings :one
 SELECT draft_ttl_minutes, duplicate_window_minutes, discount_approval_threshold_bp, return_warning_days, version,
-       exchange_window_days
+       exchange_window_days, daily_revenue_target
 FROM ord.order_settings
 `
 
@@ -38,6 +38,7 @@ type GetOrderSettingsRow struct {
 	ReturnWarningDays           int32
 	Version                     int64
 	ExchangeWindowDays          int32
+	DailyRevenueTarget          int64
 }
 
 func (q *Queries) GetOrderSettings(ctx context.Context) (GetOrderSettingsRow, error) {
@@ -50,6 +51,7 @@ func (q *Queries) GetOrderSettings(ctx context.Context) (GetOrderSettingsRow, er
 		&i.ReturnWarningDays,
 		&i.Version,
 		&i.ExchangeWindowDays,
+		&i.DailyRevenueTarget,
 	)
 	return i, err
 }
@@ -80,7 +82,7 @@ func (q *Queries) InsertTrafficSourceIfMissing(ctx context.Context, arg InsertTr
 
 const lockOrderSettings = `-- name: LockOrderSettings :one
 SELECT draft_ttl_minutes, duplicate_window_minutes, discount_approval_threshold_bp, return_warning_days, version,
-       exchange_window_days
+       exchange_window_days, daily_revenue_target
 FROM ord.order_settings
 FOR UPDATE
 `
@@ -92,6 +94,7 @@ type LockOrderSettingsRow struct {
 	ReturnWarningDays           int32
 	Version                     int64
 	ExchangeWindowDays          int32
+	DailyRevenueTarget          int64
 }
 
 // Khóa dòng cài đặt của tenant (nhóm 7 ADR-46, bảng cuối) trước khi so version (order.Writer.UpdateSettings).
@@ -105,6 +108,7 @@ func (q *Queries) LockOrderSettings(ctx context.Context) (LockOrderSettingsRow, 
 		&i.ReturnWarningDays,
 		&i.Version,
 		&i.ExchangeWindowDays,
+		&i.DailyRevenueTarget,
 	)
 	return i, err
 }
@@ -128,12 +132,13 @@ SET draft_ttl_minutes              = $1::int,
     duplicate_window_minutes       = $2::int,
     discount_approval_threshold_bp = $3::int,
     return_warning_days            = $4::int,
+    daily_revenue_target           = $5::bigint,
     version                        = version + 1,
     updated_at                     = now(),
-    updated_by                     = $5::uuid
-WHERE version = $6::bigint
+    updated_by                     = $6::uuid
+WHERE version = $7::bigint
 RETURNING draft_ttl_minutes, duplicate_window_minutes, discount_approval_threshold_bp, return_warning_days, version,
-          exchange_window_days
+          exchange_window_days, daily_revenue_target
 `
 
 type UpdateOrderSettingsParams struct {
@@ -141,6 +146,7 @@ type UpdateOrderSettingsParams struct {
 	DuplicateWindowMinutes      int32
 	DiscountApprovalThresholdBp int32
 	ReturnWarningDays           int32
+	DailyRevenueTarget          int64
 	UpdatedBy                   uuid.UUID
 	Version                     int64
 }
@@ -152,6 +158,7 @@ type UpdateOrderSettingsRow struct {
 	ReturnWarningDays           int32
 	Version                     int64
 	ExchangeWindowDays          int32
+	DailyRevenueTarget          int64
 }
 
 func (q *Queries) UpdateOrderSettings(ctx context.Context, arg UpdateOrderSettingsParams) (UpdateOrderSettingsRow, error) {
@@ -160,6 +167,7 @@ func (q *Queries) UpdateOrderSettings(ctx context.Context, arg UpdateOrderSettin
 		arg.DuplicateWindowMinutes,
 		arg.DiscountApprovalThresholdBp,
 		arg.ReturnWarningDays,
+		arg.DailyRevenueTarget,
 		arg.UpdatedBy,
 		arg.Version,
 	)
@@ -171,6 +179,7 @@ func (q *Queries) UpdateOrderSettings(ctx context.Context, arg UpdateOrderSettin
 		&i.ReturnWarningDays,
 		&i.Version,
 		&i.ExchangeWindowDays,
+		&i.DailyRevenueTarget,
 	)
 	return i, err
 }

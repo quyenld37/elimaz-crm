@@ -2476,6 +2476,7 @@ type OrdOrderSetting struct {
 	UpdatedAt                   time.Time
 	UpdatedBy                   pgtype.UUID
 	ExchangeWindowDays          int32
+	DailyRevenueTarget          int64
 }
 
 type OrdOrderStatusHistory struct {
