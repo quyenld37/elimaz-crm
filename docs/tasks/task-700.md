@@ -8,7 +8,7 @@ Kế hoạch: `docs/giao-viec/2026-12-16-phien-2-tong-quan-bao-cao.md` việc 1;
 - Gói phụ thuộc ngược (go list): 17 gói nhập `internal/modules/order`; ci-task chạy race cho order, httpapi và plain cho các gói phụ thuộc.
 - Operation OpenAPI bị chạm, oasdiff: `getOrderSettings`, `updateOrderSettings` (`OrderSettings` thêm `dailyRevenueTarget` bắt buộc trong câu trả lời, `UpdateOrderSettingsRequest` thêm trường tùy chọn): không phá vỡ. Lần đầu có thêm giá trị enum `pending_confirm` cho `getTodo` → oasdiff báo phá vỡ (response-property-enum-value-added) → bỏ, màn lấy số từ `countOrders` có sẵn (xem Khác kế hoạch).
 - Chỗ dùng trên màn hình: `screens/reports/` (Dashboard, TodoBlock viết lại, TopSellers viết lại thành thẻ, mới LowStockSellers, AttentionCustomers, cover.ts; HourChart từ đường sang cột; Delta thêm `vs`), `screens/cai-dat-don/` (ô Mục tiêu doanh số ngày), `screens/don/OrderList.tsx` + `labels.ts` (`?nhom=` chọn nhóm lúc mở), `ui/Display.tsx` StatTile thêm `featured`, `extra` (mọi chỗ dùng StatTile không đổi khi không truyền), Bộ component. Dữ liệu giả test: `kenhTestkit.tsx`, `e2e/cai-dat-don.spec.ts`, `e2e/don.spec.ts` thêm `dailyRevenueTarget`.
-- Câu sqlc, bảng, pha migration: `queries/ord/settings.sql` (GetOrderSettings, LockOrderSettings, UpdateOrderSettings thêm cột); migration mới `0754_order_settings_daily_target.sql` pha mở rộng: thêm cột `daily_revenue_target bigint NOT NULL DEFAULT 0`, CHECK 0–100 tỷ (NOT VALID rồi VALIDATE như 0504), GRANT UPDATE cột cho crm_app.
+- Câu sqlc, bảng, pha migration: `queries/ord/settings.sql` (GetOrderSettings, LockOrderSettings, UpdateOrderSettings thêm cột); migration mới `0755_order_settings_daily_target.sql` (đổi từ 0754 vì trùng số với nhánh pancake) pha mở rộng: thêm cột `daily_revenue_target bigint NOT NULL DEFAULT 0`, CHECK 0–100 tỷ (NOT VALID rồi VALIDATE như 0504), GRANT UPDATE cột cho crm_app.
 - Test sẽ chạy: `internal/modules/order` (settings_test, schema_test), `internal/httpapi` (handlers_order_settings_test), gói phụ thuộc theo ci-task; console: `reports/*`, `cai-dat-don/*`, `don/labels.test.ts`, `ui/Display.test.tsx`, rồi cả `npx vitest run`, `tsc`, `eslint`, `check-ui`.
 
 ## Tái dùng
@@ -83,7 +83,7 @@ Chỉ khi task chạm `console/src` (ngoài test, mã sinh); không chạm thì 
 
 ## Reviewer
 
-Lần 1 (Opus, OCR ủy quyền, 23/23 tệp): CẦN SỬA. Máy chủ (migration 0754, SQL, UpdateSettings, quyền) không lỗi. Một
+Lần 1 (Opus, OCR ủy quyền, 23/23 tệp): CẦN SỬA. Máy chủ (migration 0755, SQL, UpdateSettings, quyền) không lỗi. Một
 lỗi: TodoBlock nói "Không có việc nào cần làm ngay" khi countOrders hay listBirthdayTodo còn tải hoặc lỗi. Đã sửa:
 khối gom ba lần đọc, lần nào đang tải thì LoadingState, lỗi thì ErrorState có Thử lại; câu trống chỉ khi cả ba xong; test
 "getTodo không có việc mà countOrders lỗi 500…". Ghi chú không bắt buộc cũng đã làm: Tổng quan dùng `useOrderSettings`

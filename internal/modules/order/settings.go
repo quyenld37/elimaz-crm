@@ -49,7 +49,7 @@ const (
 	FieldDailyRevenueTarget          SettingField = "dailyRevenueTarget"
 )
 
-// MaxDailyRevenueTarget là mục tiêu doanh số ngày lớn nhất (đồng), trùng CHECK của migration 0754.
+// MaxDailyRevenueTarget là mục tiêu doanh số ngày lớn nhất (đồng), trùng CHECK của migration 0755.
 const MaxDailyRevenueTarget = 100_000_000_000
 
 // SettingOutOfRangeError là chi tiết của ErrSettingOutOfRange: trường đầu tiên (theo thứ tự hằng Field…) ngoài khoảng.
