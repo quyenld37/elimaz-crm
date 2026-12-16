@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -166,7 +167,7 @@ func seedM1(t *testing.T, owner, app *db.DB, tenant uuid.UUID) m1Seeded {
 }
 
 // Mở rộng bảng của M1: đơn có sẵn trước 0204 giữ mã, vị trí dòng; được điền kho, SĐT, confirmed_at; ràng buộc mới và
-// trigger tổng tiền đạt; orders_v giữ 11 cột đầu; sequence mã đơn không bị đặt lại; CreateManual sau migrate ra mã kế.
+// trigger tổng tiền đạt; orders_v giữ 11 cột đầu; sequence mã đơn không bị đặt lại; CreateManual sau migrate ra mã ngẫu nhiên.
 func TestSchemaExtendsM1Orders(t *testing.T) {
 	t.Parallel()
 	_, ownerURL, appURL := testkit.CreateDatabase(t)
@@ -299,7 +300,7 @@ func countOwner(t *testing.T, owner *db.DB, q string) int {
 	return n
 }
 
-// checkCreateAfter: Writer.CreateManual của M1 chạy sau migrate, ra DH0000003 (cùng sequence), ghi kho giữ hàng, SĐT
+// checkCreateAfter: Writer.CreateManual của M1 chạy sau migrate, ra mã ngẫu nhiên DH + 8 số, ghi kho giữ hàng, SĐT
 // chuẩn hóa, confirmed_at; order.Get đọc đủ trường M2.
 func checkCreateAfter(t *testing.T, app *db.DB, tenant uuid.UUID, s m1Seeded) {
 	t.Helper()
@@ -322,8 +323,9 @@ func checkCreateAfter(t *testing.T, app *db.DB, tenant uuid.UUID, s m1Seeded) {
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		if o.Code != "DH0000003" {
-			t.Errorf("mã đơn sau migrate %q, mong DH0000003", o.Code)
+		// Chủ shop 16/12: mã mới ngẫu nhiên "DH" + 8 số, không trùng mã M1 đã có.
+		if !regexp.MustCompile(`^DH[0-9]{8}$`).MatchString(o.Code) || o.Code == s.code1 || o.Code == s.code2 {
+			t.Errorf("mã đơn sau migrate %q, mong DH + 8 số ngẫu nhiên", o.Code)
 		}
 		got, err := order.Get(ctx, tx, s.shop.Seller, o.ID)
 		if err != nil {
