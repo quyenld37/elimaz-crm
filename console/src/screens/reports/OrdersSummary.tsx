@@ -29,6 +29,8 @@ interface Tile {
   cur: number;
   prev: number | undefined;
   badUp?: boolean;
+  /** Ô tô vàng khi số > 0 (hoàn: cần chú ý, không gấp). */
+  attention?: boolean;
 }
 
 function tiles(t: SalesOrdersRow, p: SalesOrdersRow | undefined): Tile[] {
@@ -57,7 +59,14 @@ function tiles(t: SalesOrdersRow, p: SalesOrdersRow | undefined): Tile[] {
 function outcomeTiles(t: SalesOrdersRow, p: SalesOrdersRow | undefined): Tile[] {
   return [
     { label: "Thành công", value: count(t.delivered), cur: t.delivered, prev: p?.delivered },
-    { label: "Hoàn", value: count(t.returned), cur: t.returned, prev: p?.returned, badUp: true },
+    {
+      label: "Hoàn",
+      value: count(t.returned),
+      cur: t.returned,
+      prev: p?.returned,
+      badUp: true,
+      attention: t.returned > 0,
+    },
   ];
 }
 
@@ -92,6 +101,7 @@ export function OrdersSummary({ d, params }: { d: SalesOrdersReport; params: Par
           <StatTile
             key={t.label}
             label={t.label}
+            attention={t.attention === true}
             value={t.money === true ? <span className="money">{t.value}</span> : t.value}
             delta={
               mergeFlat && isFlat(t) ? undefined : (
@@ -102,7 +112,38 @@ export function OrdersSummary({ d, params }: { d: SalesOrdersReport; params: Par
         ))}
       </StatTiles>
       {mergeFlat && <p className="xs muted">Ô không có mũi tên ▲▼ là bằng kỳ trước.</p>}
+      <OrdersFlow t={d.totals} />
       <BarChart d={d} />
+    </section>
+  );
+}
+
+const pct = (n: number, of: number) => (of <= 0 ? "—" : `${String(Math.round((n * 100) / of))}%`);
+
+/** "Đơn đi tới đâu" (ux-1612, chủ shop chốt 16/12): đơn lên → không hủy → giao xong / hoàn / chưa xong, từ dòng Tổng.
+ * Chỉ cơ sở ngày lên đơn (ngày hoàn tất không có đơn lên, hủy). Bước "đã gửi hãng" chờ máy chủ có số. */
+function OrdersFlow({ t }: { t: SalesOrdersRow }) {
+  if (t.placed === null || t.active === null || t.placed === 0) return null;
+  const open = Math.max(0, t.active - t.delivered - t.returned);
+  const steps: { label: string; n: number; sub: string; tone?: "ok" | "warn" }[] = [
+    { label: "Đơn lên", n: t.placed, sub: "100%" },
+    { label: "Không hủy", n: t.active, sub: `${pct(t.active, t.placed)} · ${count(t.cancelled ?? 0)} hủy` },
+    { label: "Giao thành công", n: t.delivered, sub: `${pct(t.delivered, t.active)} đơn không hủy`, tone: "ok" },
+    { label: "Hoàn về shop", n: t.returned, sub: `${pct(t.returned, t.active)} đơn không hủy`, tone: "warn" },
+    { label: "Chưa xong", n: open, sub: "đang chuyển, chờ gửi" },
+  ];
+  return (
+    <section className="rp-flow" aria-label="Đơn đi tới đâu">
+      <h2 className="rp-flow-h">Đơn đi tới đâu</h2>
+      <ol>
+        {steps.map((x) => (
+          <li key={x.label} className={x.tone === undefined ? undefined : `rp-flow-${x.tone}`}>
+            <span className="small muted">{x.label}</span>
+            <b className="num">{count(x.n)}</b>
+            <span className="xs muted">{x.sub}</span>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
@@ -112,7 +153,7 @@ const Y_TOP = 24;
 const Y_BASE = 148;
 
 /** Cột doanh số mỗi dòng của bảng, từ 2 tới 31 dòng; dòng 0 đồng vẫn có cột mảnh để thấy ngày/nhóm đó có mặt. Cột màu
- * viền (không đậm hơn nút chính, DESIGN.md), số doanh số gọn trên đầu cột khi đủ chỗ, tên dưới chân cột. */
+ * chàm như nút chính (ux-1612 chủ shop chốt thêm màu cho báo cáo), số doanh số gọn trên đầu cột khi đủ chỗ, tên dưới chân cột. */
 function BarChart({ d }: { d: SalesOrdersReport }) {
   if (d.rows.length < 2 || d.rows.length > MAX_BARS) return null;
   return <Bars d={d} />;
@@ -152,7 +193,7 @@ function Bars({ d }: { d: SalesOrdersReport }) {
                 width={w}
                 height={h}
                 rx="2"
-                fill={r.goodsAmount <= 0 ? "var(--rule)" : "var(--edge)"}
+                fill={r.goodsAmount <= 0 ? "var(--rule)" : "var(--accent)"}
               >
                 <title>{`${r.label}: ${vnd(r.goodsAmount)}`}</title>
               </rect>

@@ -44,7 +44,9 @@ const withPrevious = (extra: Partial<SalesTablesFake> = {}) =>
   });
 const summary = async () => screen.findByRole("region", { name: "Tóm tắt kỳ" });
 const tile = (s: HTMLElement, label: string) => {
-  const t = within(s).getByText(label).closest(".ui-stat");
+  const t = within(within(s).getByRole("group", { name: "Số của kỳ" }))
+    .getByText(label)
+    .closest(".ui-stat");
   if (!(t instanceof HTMLElement)) throw new Error(`thiếu ô ${label}`);
   return t;
 };
@@ -62,6 +64,17 @@ describe("OrdersReport — ô tóm tắt so kỳ trước", () => {
     expect(within(tile(s, "Hoàn")).getByText("1")).toBeTruthy();
     expect(within(tile(s, "Hoàn")).queryByText(/so kỳ trước/)).toBeNull();
     expect(within(s).queryByText("Hủy")).toBeNull();
+  });
+
+  it("Đơn đi tới đâu: đơn lên → không hủy → giao xong / hoàn / chưa xong, % trên đơn không hủy; ô Hoàn tô vàng", async () => {
+    renderSales(withPrevious(), PATH);
+    const s = await summary();
+    const flow = within(s).getByRole("region", { name: "Đơn đi tới đâu" });
+    const steps = within(flow)
+      .getAllByRole("listitem")
+      .map((li) => li.querySelector("span")?.textContent);
+    expect(steps).toEqual(["Đơn lên", "Không hủy", "Giao thành công", "Hoàn về shop", "Chưa xong"]);
+    expect(tile(s, "Hoàn").className).toContain("ui-stat-attention");
   });
 
   it("gọi kỳ trước đúng: 7 ngày 21–27/11 → 14–20/11, cùng cơ sở, nhóm theo kênh, sau khi kỳ này xong", async () => {

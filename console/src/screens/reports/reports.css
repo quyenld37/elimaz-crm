@@ -642,3 +642,47 @@
   border-radius: var(--r-box);
   background: var(--surface);
 }
+
+/* "Đơn đi tới đâu" (OrdersSummary, ux-1612): các bước nối nhau, giao xong xanh lá, hoàn vàng; điện thoại hai cột. */
+.rp-flow {
+  display: grid;
+  gap: var(--space-sm);
+}
+.rp-flow-h {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+}
+.rp-flow ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+.rp-flow li {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-ms) var(--space-md);
+  border-radius: var(--r-box);
+  background: var(--accent-soft);
+}
+.rp-flow li b {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 24px;
+  color: var(--title);
+}
+.rp-flow li.rp-flow-ok {
+  background: var(--success-soft);
+}
+.rp-flow li.rp-flow-warn {
+  background: var(--warn-soft);
+}
+@media (max-width: 759px) {
+  .rp-flow ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
