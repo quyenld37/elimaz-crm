@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastHost, clearToasts } from "../../ui";
+import { clickRowAction } from "../../ui/rowActionTestkit";
 import {
   C1,
   C2,
@@ -61,15 +62,23 @@ const openAll = async () => {
   renderAt("/khuyen-mai/chien-dich");
   fireEvent.click(await screen.findByRole("tab", { name: "Tất cả" }));
 };
-/** Mở menu ⋯ của dòng và trả các mục của nó. */
-const menuOf = async (name: string | RegExp) => {
-  fireEvent.click(within(await row(name)).getByRole("button", { name: /^Thao tác/ }));
-  return screen.getByRole("menu");
-};
 const itemNames = (m: HTMLElement) =>
   within(m)
     .getAllByRole("menuitem")
     .map((b) => b.textContent);
+/** Thao tác của dòng: nút icon bấm thẳng (laptop) rồi các mục trong ⋯ (nếu có). */
+const actionNames = async (name: string | RegExp) => {
+  const r = await row(name);
+  const direct = Array.from(r.querySelectorAll(".ui-rowact > button[aria-label]"))
+    .map((b) => b.getAttribute("aria-label") ?? "")
+    .filter((l) => !l.startsWith("Thao tác"));
+  const more = within(r).queryByRole("button", { name: /^Thao tác/ });
+  if (more === null) return { direct, menu: [] as (string | null)[] };
+  fireEvent.click(more);
+  const menu = itemNames(screen.getByRole("menu"));
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  return { direct, menu };
+};
 const type = (el: HTMLElement, v: string) => {
   fireEvent.change(el, { target: { value: v } });
 };
@@ -84,18 +93,17 @@ function seed22(): void {
 }
 
 describe("Danh sách", () => {
-  it("đủ 5 trạng thái; mỗi dòng phạm vi, giảm, giờ VN; thao tác trong menu ⋯ theo trạng thái", async () => {
+  it("đủ 5 trạng thái; mỗi dòng phạm vi, giảm, giờ VN; thao tác theo trạng thái (Sửa, Xóa, Chép là nút icon; còn lại trong ⋯)", async () => {
     await openAll();
     const a = await row(/Xả hàng thu đông/);
     expect(within(a).getByText("Đang áp dụng")).toBeTruthy();
     expect(within(a).getByText("50%")).toBeTruthy();
     expect(within(a).getByText("2 danh mục · Hàng cắt mã")).toBeTruthy();
     expect(within(a).getByText("00:00 15/11 → 23:59 25/11")).toBeTruthy();
-    expect(itemNames(await menuOf(/Xả hàng thu đông/))).toEqual(["Sửa…", "Tạm dừng…", "Chép liên kết"]);
-    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    expect(await actionNames(/Xả hàng thu đông/)).toEqual({ direct: ["Sửa", "Chép liên kết"], menu: ["Tạm dừng…"] });
     const p = await row(/Tri ân khách quen/);
     expect(within(p).getByText("Tạm dừng")).toBeTruthy();
-    expect(itemNames(await menuOf(/Tri ân khách quen/))).toEqual(["Sửa", "Kích hoạt…", "Xóa…"]);
+    expect(await actionNames(/Tri ân khách quen/)).toEqual({ direct: ["Sửa", "Xóa"], menu: ["Kích hoạt…"] });
     expect(within(await row(/Bộ sưu tập Tết/)).getByText("Bản nháp")).toBeTruthy();
     const e = await row(/Sale 11.11/);
     expect(within(e).getByText("Đã hết hạn")).toBeTruthy();
@@ -190,7 +198,7 @@ describe("Danh sách", () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     render(<ToastHost />);
     renderAt("/khuyen-mai/chien-dich");
-    fireEvent.click(within(await menuOf(/Xả hàng thu đông/)).getByRole("menuitem", { name: "Chép liên kết" }));
+    fireEvent.click(within(await row(/Xả hàng thu đông/)).getByRole("button", { name: "Chép liên kết" }));
     expect(writeText).toHaveBeenCalledWith("https://shop.example.vn/uu-dai/xa-hang-thu-dong-0193a7c2");
     expect(await screen.findByText("Đã chép liên kết: shop.example.vn/uu-dai/xa-hang-thu-dong-0193a7c2")).toBeTruthy();
   });
@@ -199,7 +207,7 @@ describe("Danh sách", () => {
     Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
     render(<ToastHost />);
     renderAt("/khuyen-mai/chien-dich");
-    fireEvent.click(within(await menuOf(/Xả hàng thu đông/)).getByRole("menuitem", { name: "Chép liên kết" }));
+    fireEvent.click(within(await row(/Xả hàng thu đông/)).getByRole("button", { name: "Chép liên kết" }));
     expect(
       await screen.findByText("Trình duyệt không cho chép; liên kết: shop.example.vn/uu-dai/xa-hang-thu-dong-0193a7c2"),
     ).toBeTruthy();
@@ -224,8 +232,7 @@ describe("Danh sách", () => {
   it("không có promotion.manage: không nút Tạo, Sửa, Kích hoạt, Tạm dừng, Xóa; vẫn chép liên kết; có câu lý do", async () => {
     fake.grants = grantsOf();
     await openAll();
-    expect(itemNames(await menuOf(/Xả hàng thu đông/))).toEqual(["Chép liên kết"]);
-    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    expect(await actionNames(/Xả hàng thu đông/)).toEqual({ direct: ["Chép liên kết"], menu: [] });
     expect(within(await row(/Tri ân khách quen/)).queryByRole("button", { name: /^Thao tác/ })).toBeNull();
 
     expect(screen.queryByRole("link", { name: "+ Tạo chiến dịch" })).toBeNull();
@@ -249,7 +256,7 @@ describe("Danh sách", () => {
 /** Chọn mục của menu ⋯ ở dòng name (mở nhãn Tất cả để thấy mọi dòng). */
 async function pickItem(name: string | RegExp, item: string) {
   await openAll();
-  fireEvent.click(within(await menuOf(name)).getByRole("menuitem", { name: item }));
+  clickRowAction(await row(name), /^Thao tác/, item);
 }
 
 async function openEnable() {

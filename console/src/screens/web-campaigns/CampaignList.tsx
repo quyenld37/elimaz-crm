@@ -9,7 +9,6 @@ import { listWebCampaigns, type WebCampaign, type WebCampaignPage, type WebCampa
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import {
-  ActionMenu,
   Button,
   DataTable,
   FilterBar,
@@ -20,7 +19,9 @@ import {
   StatusChip,
   Tabs,
   toast,
+  RowActions,
   type ActionMenuItem,
+  type RowIcon,
   type DataColumn,
   type TabItem,
 } from "../../ui";
@@ -54,6 +55,13 @@ const ACTION_TEXT: Readonly<Record<RowAction, string>> = {
   enable: "Kích hoạt…",
   delete: "Xóa…",
   copy: "Chép liên kết",
+};
+// Thao tác hay dùng thành nút icon bấm thẳng trên laptop (RowActions); Tạm dừng, Kích hoạt còn trong ⋯.
+const ACTION_ICON: Partial<Record<RowAction, RowIcon>> = {
+  edit: "edit",
+  pauseEdit: "edit",
+  delete: "delete",
+  copy: "copy",
 };
 
 const asStatus = (v: string): WebCampaignStatus | "" => LIST_TABS.find((s) => s === v) ?? "";
@@ -130,7 +138,7 @@ function columns(now: number, menuOf: (c: WebCampaign) => ActionMenuItem[]): Dat
       align: "right",
       cell: (c) => {
         const items = menuOf(c);
-        return items.length === 0 ? null : <ActionMenu label={`Thao tác: ${c.name}`} items={items} />;
+        return items.length === 0 ? null : <RowActions label={`Thao tác: ${c.name}`} items={items} />;
       },
     },
   ];
@@ -192,6 +200,7 @@ export function CampaignList() {
     rowActions(c, canManage).map((a) => ({
       label: ACTION_TEXT[a],
       danger: a === "delete",
+      ...(ACTION_ICON[a] === undefined ? {} : { icon: ACTION_ICON[a] }),
       onSelect: () => {
         if (a === "edit") void navigate(`/khuyen-mai/chien-dich/${c.id}`);
         else onAction(a, c);
