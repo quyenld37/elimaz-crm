@@ -111,3 +111,5 @@ export {
   vnLocalToIso,
 } from "./fieldFormat";
 export { useIsPhone } from "./useIsPhone";
+export { GuideButton, GuidePanel } from "./Guide";
+export type { GuideContent, GuideTask } from "./Guide";

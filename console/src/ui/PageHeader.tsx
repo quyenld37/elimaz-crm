@@ -5,6 +5,7 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
+import { GuideButton, type GuideContent } from "./Guide";
 
 export interface Crumb {
   label: string;
@@ -39,6 +40,7 @@ export function PageHeader({
   actions,
   status,
   meta,
+  guide,
 }: {
   title: string;
   crumbs?: readonly Crumb[];
@@ -47,6 +49,8 @@ export function PageHeader({
   status?: ReactNode;
   /** Dòng mô tả dưới hàng tiêu đề (người tạo, giờ cập nhật…). */
   meta?: ReactNode;
+  /** Hướng dẫn sử dụng của màn: nút "? Hướng dẫn" đứng trước các nút khác (ux-1612). */
+  guide?: GuideContent;
 }) {
   // Ô cắm nằm trong khung (Layout); lần gắn đầu tiên của cả ứng dụng nó chưa vào DOM, React đọc lại sau khi gắn và vẽ lại.
   const slot = useSyncExternalStore(noSubscribe, findSlot, noSlot);
@@ -63,7 +67,12 @@ export function PageHeader({
           {/* Dòng mô tả nằm ngay dưới tiêu đề, kể cả khi hàng nút xuống dòng trên điện thoại (mockup ux-0312 390). */}
           {meta !== undefined && <div className="ui-ph-meta small muted">{meta}</div>}
         </div>
-        {actions !== undefined && <div className="ui-ph-acts">{actions}</div>}
+        {(actions !== undefined || guide !== undefined) && (
+          <div className="ui-ph-acts">
+            {guide !== undefined && <GuideButton guide={guide} />}
+            {actions}
+          </div>
+        )}
       </div>
     </header>
   );

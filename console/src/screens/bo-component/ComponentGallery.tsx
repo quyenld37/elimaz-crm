@@ -12,6 +12,7 @@ import {
   ErrorState,
   ForbiddenState,
   FormDialog,
+  GuideButton,
   IconButton,
   InfoList,
   LoadingState,
@@ -409,6 +410,29 @@ export function ComponentGallery() {
           text="Có thể đơn đã bị gộp hoặc gõ nhầm mã."
           back={{ label: "Về danh sách đơn", to: "/don" }}
         />
+      </section>
+
+      <section aria-labelledby="g-huong-dan">
+        <h2 id="g-huong-dan">8. Hướng dẫn sử dụng</h2>
+        <p className="small muted">
+          Mỗi màn khó truyền `guide` cho PageHeader; nút mở khung bên phải, không chặn trang.
+        </p>
+        <div>
+          <GuideButton
+            guide={{
+              screen: "Phiếu kho",
+              tasks: [
+                {
+                  label: "Nhập hàng",
+                  steps: ["Bấm **Tạo phiếu nhập**.", "Bấm **Ghi sổ**."],
+                  tip: "Chưa chắc thì lưu nháp.",
+                },
+                { label: "Chuyển kho", steps: ["Chọn kho đi, kho đến."] },
+              ],
+              note: "Phiếu đã ghi sổ không sửa được.",
+            }}
+          />
+        </div>
       </section>
     </div>
   );
