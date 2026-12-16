@@ -42,6 +42,7 @@ describe("bảng trạng thái → tông", () => {
     const domains: StatusDomain[] = ["order", "shipment", "coupon"];
     for (const d of domains) expect(Object.keys(STATUS_TONE[d]).length).toBeGreaterThan(0);
     expect(statusTone("flashSale", "open")).toBe("current");
-    expect(statusTone("webCampaign", "active")).toBe("current"); // ux-0312 bản B: đang chạy bình thường không xanh
+    expect(statusTone("webCampaign", "active")).toBe("success"); // ux-1612: chủ shop chốt thêm màu cho chiến dịch
+    expect(statusTone("webCampaign", "paused")).toBe("attention");
   });
 });

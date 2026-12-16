@@ -2719,3 +2719,41 @@
     border-width: 1px 0 0;
   }
 }
+
+/* Chấm màu trên tab (Tabs tone) và thanh tiến độ theo trạng thái (Progress tone): cùng màu chip trạng thái (ux-1612). */
+.ui-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: 1px;
+  background: var(--edge);
+}
+.ui-dot-success {
+  background: var(--success);
+}
+.ui-dot-attention {
+  background: var(--warn);
+}
+.ui-dot-new {
+  background: var(--accent);
+}
+.ui-dot-current {
+  background: var(--ink);
+}
+.ui-dot-danger {
+  background: var(--buy);
+}
+.ui-progress-success i {
+  background: var(--success);
+}
+.ui-progress-attention i {
+  background: var(--warn);
+}
+.ui-progress-new i {
+  background: var(--accent);
+}
+.ui-progress-off i {
+  background: var(--edge);
+}

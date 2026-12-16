@@ -107,7 +107,13 @@ function columns(now: number, menuOf: (c: WebCampaign) => ActionMenuItem[]): Dat
         </div>
       ),
     },
-    { key: "percent", header: "Giảm", kind: "number", phone: "value", cell: (c) => <b>{`${String(c.percent)}%`}</b> },
+    {
+      key: "percent",
+      header: "Giảm",
+      kind: "number",
+      phone: "value",
+      cell: (c) => <b className="wc-off">{`−${String(c.percent)}%`}</b>,
+    },
     {
       key: "period",
       header: "Thời gian (giờ VN)",
@@ -117,7 +123,7 @@ function columns(now: number, menuOf: (c: WebCampaign) => ActionMenuItem[]): Dat
         return (
           <div className="nm">
             <span className="small num">{periodText(c)}</span>
-            <Progress value={t.value} max={t.max} unit={t.unit} />
+            <Progress value={t.value} max={t.max} unit={t.unit} tone={statusChip(c.status).tone} />
           </div>
         );
       },
@@ -207,7 +213,9 @@ export function CampaignList() {
       },
     }));
   const cols = columns(now, menuOf);
-  const tabs: TabItem[] = LIST_TABS.map((s) => ({ key: s, label: s === "" ? "Tất cả" : statusText(s) }));
+  const tabs: TabItem[] = LIST_TABS.map((s) =>
+    s === "" ? { key: s, label: "Tất cả" } : { key: s, label: statusText(s), tone: statusChip(s).tone },
+  );
 
   return (
     <div className="wc">

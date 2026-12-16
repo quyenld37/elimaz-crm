@@ -97,7 +97,7 @@ describe("Danh sách", () => {
     await openAll();
     const a = await row(/Xả hàng thu đông/);
     expect(within(a).getByText("Đang áp dụng")).toBeTruthy();
-    expect(within(a).getByText("50%")).toBeTruthy();
+    expect(within(a).getByText("−50%")).toBeTruthy();
     expect(within(a).getByText("2 danh mục · Hàng cắt mã")).toBeTruthy();
     expect(within(a).getByText("00:00 15/11 → 23:59 25/11")).toBeTruthy();
     expect(await actionNames(/Xả hàng thu đông/)).toEqual({ direct: ["Sửa", "Chép liên kết"], menu: ["Tạm dừng…"] });
@@ -189,7 +189,7 @@ describe("Danh sách", () => {
     fireEvent.click(within(r).getByRole("button", { name: /^Thao tác/ }));
     expect(screen.queryByRole("heading", { name: "Sửa chiến dịch", level: 1 })).toBeNull();
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    fireEvent.click(within(r).getByText("50%"));
+    fireEvent.click(within(r).getByText("−50%"));
     expect(await screen.findByRole("heading", { name: "Sửa chiến dịch", level: 1 })).toBeTruthy();
   });
 

@@ -2,12 +2,15 @@
 // thẻ (bỏ thẻ khóa, vòng tròn), Home/End về đầu/cuối; chỉ thẻ đang chọn nằm trong thứ tự Tab.
 import { useEffect, useId, useRef } from "react";
 import { Count } from "./Display";
+import type { Tone } from "./statusTone";
 
 export interface TabItem {
   key: string;
   label: string;
   count?: number;
   disabled?: boolean;
+  /** Chấm màu trước chữ, cùng màu chip trạng thái của tab (ux-1612 chiến dịch). */
+  tone?: Tone;
 }
 
 export interface TabsProps {
@@ -67,6 +70,7 @@ export function Tabs({ label, tabs, value, onChange }: TabsProps) {
               onKey(e, t.key);
             }}
           >
+            {t.tone !== undefined && <span className={`ui-dot ui-dot-${t.tone}`} aria-hidden="true" />}
             {t.label}
             {t.count !== undefined && (
               <>

@@ -208,3 +208,17 @@
     box-shadow: none;
   }
 }
+
+/* Mức giảm thành nhãn nổi bật (ux-1612 chiến dịch, chủ shop chốt 16/12): nền chàm nhạt, chữ chàm đậm; đỏ để dành cho
+   việc phải làm ngay (DESIGN.md). */
+.wc-off {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: var(--r);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 16px;
+  white-space: nowrap;
+}

@@ -121,9 +121,10 @@ const messageSend: Readonly<Record<MessageSendStatus, Tone>> = {
 
 const webCampaign: Readonly<Record<WebCampaignStatus, Tone>> = {
   draft: "off",
-  paused: "off",
+  // ux-1612 (chủ shop chốt 16/12, mục 8 "thêm màu cho sinh động"): đang chạy xanh lá, tạm dừng vàng (khách thấy giá gốc).
+  paused: "attention",
   scheduled: "new",
-  active: "current",
+  active: "success",
   ended: "off",
 };
 

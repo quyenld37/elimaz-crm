@@ -200,12 +200,15 @@ export function Progress({
   unit,
   warnAt = 0.9,
   warnText,
+  tone,
 }: {
   value: number;
   max: number;
   unit?: string;
   warnAt?: number;
   warnText?: string;
+  /** Màu thanh theo trạng thái của bản ghi (chip cùng dòng); bỏ trống là màu mực. */
+  tone?: Tone;
 }) {
   const ratio = max <= 0 ? 0 : Math.min(1, Math.max(0, value / max));
   const warn = max > 0 && ratio >= warnAt;
@@ -213,7 +216,9 @@ export function Progress({
   return (
     <span className="ui-progress-row">
       <span
-        className={warn ? "ui-progress ui-progress-red" : "ui-progress"}
+        className={
+          warn ? "ui-progress ui-progress-red" : tone === undefined ? "ui-progress" : `ui-progress ui-progress-${tone}`
+        }
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={max}
