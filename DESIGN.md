@@ -272,6 +272,77 @@ trang: menu thả xuống, hộp thoại, thanh lưu dính đáy. Thẻ dùng vi
   Ô chọn trên thanh lọc dùng `hideLabel` (nhãn chỉ cho trình đọc màn hình). Điện thoại: ô tìm một hàng, bộ lọc nhanh
   là hàng chip cuộn ngang.
 
+## Mẫu màn làm việc (chủ shop chốt 16/12/2026, mockup `docs/mockups/ux-ctv/`)
+
+Chủ shop: "thiết kế rất đẹp rồi, áp dụng cho mọi phiên". Mọi màn mới hay làm lại của CRM theo khung dưới đây; mẫu
+xem ảnh `docs/mockups/ux-ctv/anh/` (8 màn CTV) và `docs/mockups/ux-1612/`. Khác các mục trên thì mục trên thắng.
+
+**Khung một màn, từ trên xuống**
+1. **Đầu trang:** tiêu đề + một dòng nói màn để làm gì. Bên phải: "? Hướng dẫn" (màn có luật khó: tiền, quy tắc, kỳ,
+   kho), rồi tối đa một nút chính ghi rõ động từ và đối tượng ("Lập kỳ tháng 12", không "Tạo"). Việc hiếm, dễ bấm
+   nhầm (hủy, làm mới số, đổi mã) vào nút ⋯.
+2. **Băng việc gấp** (chỉ khi có): một câu "chuyện gì + hậu quả" và nút làm ngay ("Đối soát lệch 1 chỗ… Kỳ chi đang
+   khóa" · Xem chỗ lệch). Đỏ khi phải làm ngay, vàng khi cần làm trước một hạn.
+3. **Hàng 4 ô số (`StatTile`)**: bốn con số người vào màn cần biết nhất, mỗi ô nhãn + số + một dòng phụ nói nghĩa
+   hay so sánh ("▲ 18% so với tháng 11", "23 người đủ ngưỡng"). Ô là việc đang chờ người: vàng và bấm được (lọc bảng
+   hay mở việc đó). Tiền đi qua các giai đoạn: các ô nối bằng "›" theo thứ tự.
+4. **Tab trạng thái có số đếm** thay cho ô đếm từng trạng thái; số đếm vàng khi là việc chờ, đỏ khi gấp.
+5. **Thanh lọc:** ô tìm chiếm phần còn lại, gợi ý nói tìm được gì ("Tìm theo mã, họ tên hoặc 4 số cuối SĐT"); ô chọn
+   dạng "Nhóm · Mọi nhóm ▾". Điện thoại: ô tìm một hàng riêng.
+6. **Bảng (`DataTable`)** rồi chân bảng phân trang chuẩn.
+
+**Màu, mỗi màu một nghĩa trên cả màn:** xám = bình thường hay máy đang tự chạy (Đang hoạt động, Dự kiến, Chờ hết
+đổi trả); vàng = chờ người làm; đỏ = gấp hoặc hỏng (lệch tiền, chuyển lỗi), không quá hai chỗ một màn; xanh lá =
+đã xong (Đã trả, Đã đóng); chàm = nút chính, mục đang chọn, bước đang làm. Nhãn loại, nhóm: chip nền trắng viền
+xám, không tô màu.
+
+**Bảng**
+- Cột đầu: tên đậm, dòng phụ "mã · ngày · người" chữ nhỏ; bản ghi là người thì có ô tròn chữ cái đầu.
+- Cột trạng thái: chip + một dòng phụ nói vì sao và ngày máy tự chuyển ("tự duyệt 19/12", "khách hoàn hàng").
+- Gộp các cột cùng trả lời một câu hỏi thành một cột nói thẳng thiếu gì ("Nhận tiền: Sẵn sàng / Thiếu tài khoản").
+- Tiền căn phải, không xuống dòng; số đã bị trừ: số cũ gạch, dưới là số âm.
+- Cột cuối: nút biểu tượng có `title` — xem (mắt), sửa (bút), tạo bản mới (chép), xóa/ngừng (đỏ, hỏi lại). Bản ghi
+  có lịch sử tiền không có nút xóa.
+- Dữ liệu cá nhân che trong danh sách: SĐT 4 số cuối, tài khoản "•••• 6789"; bấm "Hiện" mới thấy đủ, có ghi nhật ký.
+
+**Phân trang, một kiểu cho cả CRM:** bảng luôn qua `DataTable` với `more` (chân bảng "1–50 / 128 …", số trang, số
+dòng/trang). Danh sách phụ không phải bảng (khung bên, hộp chọn, dòng thời gian, lịch sử) dùng `ui/LoadMore` (đang thêm ở nhánh `affiliate-1612`, chưa về main thì để nguyên chỗ cũ). Không
+tự viết nút "Tải thêm", "Xem thêm" trong màn.
+
+**Chi tiết mở bằng hộp thoại** trên danh sách (điện thoại tràn màn), đóng là về đúng chỗ đang xem. Trong hộp thoại:
+đầu (tên, chip, dòng phụ, nút Sửa, ⋯, đóng) → băng việc cần làm → ô số → tab → nội dung hai cột (thông tin dạng nhãn:
+giá trị bên trái, khung kiểm "Sẵn sàng …" bên phải).
+
+**Khung kiểm điều kiện:** mỗi điều kiện một dòng, ✓ xanh khi đủ, "!" vàng khi thiếu kèm đường tới chỗ sửa; dưới là
+một câu nói thiếu thì sao.
+
+**Việc nhiều bước** (kỳ chi, kiểm kho): thanh `Steps` — bước xong ✓ xanh, bước đang làm chàm, bước sau xám;
+điện thoại chỉ hiện bước đang làm. Tab theo việc còn phải làm ("Chờ chuyển · Chuyển lỗi · Đã trả"), nút làm ngay trên
+dòng, chân bảng ghi tổng còn lại.
+
+**Hướng dẫn ("? Hướng dẫn"):** khung bên phải (điện thoại tràn màn), không rời trang: hàng nút chọn việc, 3–5 bước
+ngắn, một mẹo nền vàng, một câu ngoại lệ, liên kết sang màn liên quan. Chữ nút trong hướng dẫn đúng như trên màn.
+
+**Báo cáo:** chọn kỳ bằng nhóm nút (7 ngày · 30 ngày · Tháng này · Tháng trước · Tự chọn) và ghi "so với kỳ trước";
+4 ô số có ▲▼%; biểu đồ theo ngày (cột Chàm nhạt `--kpi-3`, đường Chàm đậm, có trục và số); khung "đi tới đâu" ra
+tỷ lệ thành công so với cả shop; bảng xếp hạng có hạng, thanh so sánh trong ô số chính, chip vàng cho tỷ lệ xấu;
+khung "Cần để ý" 3 dòng chip + một câu. Bảng chi tiết nhiều cột đưa vào Xuất Excel, không ép lên màn.
+
+**Cài đặt:** mục lục trái (điện thoại: hàng chip), mỗi mục một thẻ; chế độ chính là ô chọn to có câu giải thích; ô
+số có đơn vị, giới hạn và một câu nói tác dụng; bật/tắt bằng công tắc có tiêu đề + câu hệ quả; thanh lưu dính đáy nói
+đã đổi gì, có "Bỏ thay đổi". Đổi chế độ lớn luôn hỏi lại và nói hệ quả.
+
+**Câu chữ:** một từ một nghĩa trong cả module (đã có "CTV chờ duyệt" thì giai đoạn tiền gọi "Chờ hết đổi trả"); nhãn
+nói việc của nhân viên, không thuật ngữ máy; mọi ô nhập có gợi ý "VD: …"; dòng phụ nói lý do và ngày.
+
+**Thao tác:** không lùi được thì hỏi lại; quyết định nhanh trên dòng (Tính / Không tính) có hỏi lý do khi từ chối và
+Hoàn tác vài giây.
+
+**Làm mockup:** HTML trong `docs/mockups/<đợt>/src/` dùng `mock.css` của `ux-ctv` (chỉ biến của `styles.css`), dòng
+đầu `<!-- route: /… -->`; chụp trong khung CRM thật bằng `node console/qa/mockup-shot.ts <src> <anh>` (1512 và 390).
+Một bộ số mẫu thống nhất cho mọi màn của module, có ca khó (tên 60 ký tự, số 9 chữ số, số âm, 0). Trang "Hiện tại /
+Đề xuất" có, cho mỗi màn: ảnh laptop + điện thoại, đổi gì, dòng đổi hành vi cần OK riêng, phần máy chủ cần thêm số.
+
 ## Do's and Don'ts
 
 **Nên**

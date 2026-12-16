@@ -16,7 +16,8 @@ Giao diện CRM đã phải làm lại 3 lần (29/11, 02/12, 03/12). Năm nguy�
 ## Nguồn chuẩn (đọc trước khi làm)
 
 - `DESIGN.md`: màu theo vai, ba mức đậm, thang khoảng cách, đầu trang, bảng, chip, câu chữ. Luôn thắng.
-- Mockup đã chốt: `docs/mockups/ux-0312/` (danh sách đơn, chi tiết đơn, tồn kho, bản B "dịu hơn" `mau-ab.html`).
+- Mockup đã chốt: `docs/mockups/ux-0312/` (danh sách đơn, chi tiết đơn, tồn kho, bản B "dịu hơn" `mau-ab.html`),
+  `docs/mockups/ux-1612/`, `docs/mockups/ux-ctv/` (16/12: khung màn chuẩn, xem mục "Mẫu màn làm việc" của `DESIGN.md`).
 - Thành phần: `console/src/ui/` và trang "Bộ component" (`/bo-component`).
 
 ## Tám bước

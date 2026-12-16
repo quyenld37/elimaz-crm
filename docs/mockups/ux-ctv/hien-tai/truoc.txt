@@ -1,0 +1,110 @@
+== /ctv · 1512px · thuong (dữ liệu thường, 3 dòng) · tiêu đề "Cộng tác viên"
+  ✓ không thấy lỗi
+== /ctv · 390px · thuong (dữ liệu thường, 3 dòng) · tiêu đề "Cộng tác viên"
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-tabs "Mục CTV": khung cuộn ngang: nội dung 494px, khung 358px
+== /ctv/so · 1512px · thuong (dữ liệu thường, 3 dòng) · tiêu đề "Sổ hoa hồng"
+  ✓ không thấy lỗi
+== /ctv/so · 390px · thuong (dữ liệu thường, 3 dòng) · tiêu đề "Sổ hoa hồng"
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-tabs "Mục CTV": khung cuộn ngang: nội dung 494px, khung 358px
+== /ctv/ky-chi · 1512px · thuong (dữ liệu thường, 3 dòng) · tiêu đề "Kỳ chi hoa hồng"
+  ✓ không thấy lỗi
+== /ctv/ky-chi · 390px · thuong (dữ liệu thường, 3 dòng) · tiêu đề "Kỳ chi hoa hồng"
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-tabs "Mục CTV": khung cuộn ngang: nội dung 494px, khung 358px
+== /ctv/quy-tac · 1512px · thuong (dữ liệu thường, 3 dòng) · tiêu đề "Quy tắc hoa hồng"
+  [Ô thiếu chữ gợi ý] 2 chỗ
+    - input#_r_4_: ô "Mã CTV" không có chữ gợi ý (VD: …)
+    - input#_r_5_: ô "Mã biến thể" không có chữ gợi ý (VD: …)
+== /ctv/quy-tac · 390px · thuong (dữ liệu thường, 3 dòng) · tiêu đề "Quy tắc hoa hồng"
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-tabs "Mục CTV": khung cuộn ngang: nội dung 494px, khung 358px
+  [Ô thiếu chữ gợi ý] 2 chỗ
+    - input#_r_4_: ô "Mã CTV" không có chữ gợi ý (VD: …)
+    - input#_r_5_: ô "Mã biến thể" không có chữ gợi ý (VD: …)
+== /ctv/bao-cao · 1512px · thuong (dữ liệu thường, 3 dòng) · tiêu đề "Báo cáo CTV"
+  ✓ không thấy lỗi
+== /ctv/bao-cao · 390px · thuong (dữ liệu thường, 3 dòng) · tiêu đề "Báo cáo CTV"
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-tabs "Mục CTV": khung cuộn ngang: nội dung 494px, khung 358px
+== /ctv/cai-dat · 1512px · thuong (dữ liệu thường, 3 dòng) · tiêu đề "Cài đặt CTV"
+  [Ô thiếu chữ gợi ý] 1 chỗ
+    - input#_r_i_: ô "Tỷ lệ thuế" không có chữ gợi ý (VD: …)
+== /ctv/cai-dat · 390px · thuong (dữ liệu thường, 3 dòng) · tiêu đề "Cài đặt CTV"
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-tabs "Mục CTV": khung cuộn ngang: nội dung 494px, khung 358px
+  [Ô thiếu chữ gợi ý] 1 chỗ
+    - input#_r_i_: ô "Tỷ lệ thuế" không có chữ gợi ý (VD: …)
+== /ctv/ky-chi/:id · 1512px · thuong (dữ liệu thường, 3 dòng) · tiêu đề "Kỳ chi Mẫu 1"
+  ✓ không thấy lỗi
+== /ctv/ky-chi/:id · 390px · thuong (dữ liệu thường, 3 dòng) · tiêu đề "Kỳ chi Mẫu 1"
+  [Chữ tràn khung] 1 chỗ
+    - h1 "Kỳ chi Mẫu 1": chữ rộng 17px, khung 4px
+== /ctv/:id · 1512px · thuong (dữ liệu thường, 3 dòng) · tiêu đề "DAM0001"
+  ✓ không thấy lỗi
+== /ctv/:id · 390px · thuong (dữ liệu thường, 3 dòng) · tiêu đề "DAM0001"
+  ✓ không thấy lỗi
+== /ctv · 1512px · kho (200 dòng, tên 120 ký tự, số lớn) · tiêu đề "Cộng tác viên"
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-dt-scroll: khung cuộn ngang: nội dung 1725px, khung 1190px
+== /ctv · 390px · kho (200 dòng, tên 120 ký tự, số lớn) · tiêu đề "Cộng tác viên"
+  [Tràn mép phải] 1 chỗ
+    - span.ellip "Đầmsuôngcôngsởcổvuôngtaylỡphối…": vượt mép phải 513px
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-tabs "Mục CTV": khung cuộn ngang: nội dung 494px, khung 358px
+== /ctv/so · 1512px · kho (200 dòng, tên 120 ký tự, số lớn) · tiêu đề "Sổ hoa hồng"
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-dt-scroll: khung cuộn ngang: nội dung 1632px, khung 1190px
+== /ctv/so · 390px · kho (200 dòng, tên 120 ký tự, số lớn) · tiêu đề "Sổ hoa hồng"
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-tabs "Mục CTV": khung cuộn ngang: nội dung 494px, khung 358px
+== /ctv/ky-chi · 1512px · kho (200 dòng, tên 120 ký tự, số lớn) · tiêu đề "Kỳ chi hoa hồng"
+  ✓ không thấy lỗi
+== /ctv/ky-chi · 390px · kho (200 dòng, tên 120 ký tự, số lớn) · tiêu đề "Kỳ chi hoa hồng"
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-tabs "Mục CTV": khung cuộn ngang: nội dung 494px, khung 358px
+== /ctv/quy-tac · 1512px · kho (200 dòng, tên 120 ký tự, số lớn) · tiêu đề "Quy tắc hoa hồng"
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-dt-scroll: khung cuộn ngang: nội dung 1567px, khung 1190px
+  [Ô thiếu chữ gợi ý] 2 chỗ
+    - input#_r_4_: ô "Mã CTV" không có chữ gợi ý (VD: …)
+    - input#_r_5_: ô "Mã biến thể" không có chữ gợi ý (VD: …)
+== /ctv/quy-tac · 390px · kho (200 dòng, tên 120 ký tự, số lớn) · tiêu đề "Quy tắc hoa hồng"
+  [Tràn mép phải] 1 chỗ
+    - span.ellip "Đầmsuôngcôngsởcổvuôngtaylỡphối…": vượt mép phải 513px
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-tabs "Mục CTV": khung cuộn ngang: nội dung 494px, khung 358px
+  [Ô thiếu chữ gợi ý] 2 chỗ
+    - input#_r_4_: ô "Mã CTV" không có chữ gợi ý (VD: …)
+    - input#_r_5_: ô "Mã biến thể" không có chữ gợi ý (VD: …)
+== /ctv/bao-cao · 1512px · kho (200 dòng, tên 120 ký tự, số lớn) · tiêu đề "Báo cáo CTV"
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-dt-scroll: khung cuộn ngang: nội dung 1750px, khung 1140px
+== /ctv/bao-cao · 390px · kho (200 dòng, tên 120 ký tự, số lớn) · tiêu đề "Báo cáo CTV"
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-tabs "Mục CTV": khung cuộn ngang: nội dung 494px, khung 358px
+  [Chữ bị cắt, không có …] 1 chỗ
+    - td.ui-dt-fixed "Đầmsuôngcôngsởcổvuôngtaylỡphối…": chữ bị cắt mất, không có "…" (chữ rộng 870px, khung 219px)
+== /ctv/cai-dat · 1512px · kho (200 dòng, tên 120 ký tự, số lớn) · tiêu đề "Cài đặt CTV"
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-dt-scroll: khung cuộn ngang: nội dung 1396px, khung 1140px
+  [Ô thiếu chữ gợi ý] 1 chỗ
+    - input#_r_i_: ô "Tỷ lệ thuế" không có chữ gợi ý (VD: …)
+== /ctv/cai-dat · 390px · kho (200 dòng, tên 120 ký tự, số lớn) · tiêu đề "Cài đặt CTV"
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-tabs "Mục CTV": khung cuộn ngang: nội dung 494px, khung 358px
+  [Ô thiếu chữ gợi ý] 1 chỗ
+    - input#_r_i_: ô "Tỷ lệ thuế" không có chữ gợi ý (VD: …)
+== /ctv/ky-chi/:id · 1512px · kho (200 dòng, tên 120 ký tự, số lớn) · tiêu đề "Kỳ chi ĐầmsuôngcôngsởcổvuôngtaylỡphốinútngọctraidángdàiquagốimàubesữaĐầmsuôngcôngsởcổvuôngtaylỡphốinútngọctraidángdàiquagốimàub"
+  [Khung cuộn ngang bên trong (soát)] 1 chỗ
+    - div.ui-dt-scroll: khung cuộn ngang: nội dung 1966px, khung 1190px
+== /ctv/ky-chi/:id · 390px · kho (200 dòng, tên 120 ký tự, số lớn) · tiêu đề "Kỳ chi ĐầmsuôngcôngsởcổvuôngtaylỡphốinútngọctraidángdàiquagốimàubesữaĐầmsuôngcôngsởcổvuôngtaylỡphốinútngọctraidángdàiquagốimàub"
+  [Chữ tràn khung] 1 chỗ
+    - h1 "Kỳ chi Đầmsuôngcôngsởcổvuôngta…": chữ rộng 18px, khung 4px
+== /ctv/:id · 1512px · kho (200 dòng, tên 120 ký tự, số lớn) · tiêu đề "ĐầmsuôngcôngsởcổvuôngtaylỡphốinútngọctraidángdàiquagốimàubesữaĐầmsuôngcôngsởcổvuôngtaylỡphốinútngọctraidángdàiquagốimàub"
+  ✓ không thấy lỗi
+== /ctv/:id · 390px · kho (200 dòng, tên 120 ký tự, số lớn) · tiêu đề "ĐầmsuôngcôngsởcổvuôngtaylỡphốinútngọctraidángdàiquagốimàubesữaĐầmsuôngcôngsởcổvuôngtaylỡphốinútngọctraidángdàiquagốimàub"
+  ✓ không thấy lỗi
+
+TỔNG: 32 lượt (route × bề ngang × hồ sơ), 22 lượt có lỗi, 35 lỗi
