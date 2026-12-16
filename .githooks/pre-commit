@@ -46,9 +46,14 @@ if [ -z "$small" ] && git diff --cached --name-only | grep -E -q "$(code_paths_r
   if ! CLAUDE_PROJECT_DIR=$(pwd) scripts/agent/task-check.sh --commit; then
     echo "Cổng commit: tệp task chưa đủ mục." >&2; exit 1
   fi
-  if [ -f "$gd/crm-review-bo" ]; then
-    # Chủ shop 16/12/2026: task được bỏ reviewer (tệp ngoài git, phiên điều phối ghi theo lời chủ shop) → thay dấu duyệt
-    # bằng dấu test xanh: mọi tệp mã đã stage phải đúng bản ci-task đã test xanh.
+  bo=$(sed -n 's/^Task: *//p' "$gd/crm-review-bo" 2>/dev/null | head -1)
+  cur=$(sed -n 's/^Task: *//p' "$gd/crm-task-state" 2>/dev/null | head -1)
+  if [ -n "$bo" ] && [ "$bo" = "$cur" ]; then
+    # Chủ shop 16/12/2026: task được bỏ reviewer (tệp ngoài git có dòng "Task: NN", phiên điều phối ghi theo lời chủ
+    # shop; chỉ có hiệu lực cho đúng task đó) → thay dấu duyệt bằng dấu test xanh: mọi tệp mã đã stage phải đúng bản
+    # ci-task đã test xanh.
+    # shortcut: dấu xanh là tệp cục bộ, agent tự ghi được (không đối chiếu lượt chạy GitHub như stamp_check.py); đủ khi
+    # agent làm theo luật, nâng cấp khi thấy dấu giả.
     green=$(cat "$gd/crm-ci-test-xanh" 2>/dev/null)
     if [ -z "$green" ] || ! git cat-file -e "$green^{tree}" 2>/dev/null; then
       echo "Cổng commit (bỏ review): chưa có dấu ci-task xanh. Chạy scripts/agent/ci-task.sh trước." >&2; exit 1
