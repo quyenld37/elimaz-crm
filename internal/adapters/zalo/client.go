@@ -89,9 +89,9 @@ func decodeReply(status int, h http.Header, raw []byte, token logging.Secret, ou
 	code, _ := strconv.Atoi(env.Error.String())
 	switch {
 	case jerr == nil && code != 0:
-		return newAPIError(status, code, redactToken(env.Message, token), retryAfter(h))
+		return newAPIError(status, code, redactToken(env.Message, token), outcall.RetryAfter(h))
 	case status >= http.StatusBadRequest:
-		return &APIError{HTTPStatus: status, Sent: MaybeSent, Message: http.StatusText(status), RetryAfter: retryAfter(h)}
+		return &APIError{HTTPStatus: status, Sent: MaybeSent, Message: http.StatusText(status), RetryAfter: outcall.RetryAfter(h)}
 	case jerr != nil:
 		return &APIError{HTTPStatus: status, Sent: MaybeSent, Message: "đọc trả lời Zalo", err: jerr}
 	}
@@ -116,14 +116,6 @@ func (c *Client) newRequest(ctx context.Context, method, path string, token logg
 		req.Header.Set("access_token", string(token))
 	}
 	return req, nil
-}
-
-// retryAfter đọc Retry-After (giây) khi có.
-func retryAfter(h http.Header) time.Duration {
-	if s, err := strconv.Atoi(h.Get("Retry-After")); err == nil && s > 0 {
-		return time.Duration(s) * time.Second
-	}
-	return 0
 }
 
 // transportError: lỗi mạng. Yêu cầu chưa ghi trọn lên kết nối → chắc chắn chưa gửi; còn lại → có thể đã gửi. Bỏ URL

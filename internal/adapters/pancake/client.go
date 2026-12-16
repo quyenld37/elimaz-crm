@@ -1,0 +1,233 @@
+package pancake
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"mime/multipart"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"elimaz.com.vn/crm/internal/platform/logging"
+	"elimaz.com.vn/crm/internal/platform/outcall"
+)
+
+const (
+	// callTimeout là hạn một lời gọi Pancake (đo 15/12/2026: đọc hội thoại 0,09 s, đọc tin 0,14 s).
+	callTimeout = 15 * time.Second
+	// maxReply là cỡ tối đa thân trả lời được đọc (một trang tin kèm thông tin khách có thể vài trăm KB).
+	maxReply = 8 << 20
+	// DefaultBaseURL là gốc API của Pancake (developer.pancake.biz): /v1 (tài khoản), /public_api/v1, /public_api/v2 (Page).
+	DefaultBaseURL = "https://pages.fm/api"
+)
+
+// Options cấu hình adapter. BaseURL rỗng → DefaultBaseURL (test đặt máy chủ giả). HTTP nil → client riêng hạn 15 s.
+type Options struct {
+	BaseURL string
+	HTTP    *http.Client
+	Now     func() time.Time
+	Logger  *slog.Logger
+	// AllowedIPs là địa chỉ nguồn webhook Pancake được nhận (rỗng → WebhookIPs).
+	AllowedIPs []string
+	// WebhookEnabled bật nhận webhook. Tắt (mặc định): VerifySignature luôn từ chối — Pancake không ký webhook và địa chỉ
+	// nguồn đọc từ header giả được khi ingest bị gọi thẳng không qua proxy. shortcut: bật khi có khóa bí mật theo
+	// tenant trong đường webhook (RoutedSource) làm lớp thứ hai; tới lúc đó tin vào bằng hỏi định kỳ.
+	WebhookEnabled bool
+	// ImageBaseURL là gốc URL ảnh được tải để gửi (FILES_PUBLIC_BASE_URL của CRM); rỗng → không gửi được ảnh.
+	ImageBaseURL string
+}
+
+// Client gọi API Page của Pancake: token Page đi trong query page_access_token (Pancake không nhận header), nên mọi lỗi
+// đều được bỏ token trước khi trả. Không tự gửi lại. Dùng được từ nhiều goroutine.
+type Client struct {
+	base string
+	o    Options
+}
+
+// NewClient tạo client với giá trị mặc định của o (gốc DefaultBaseURL, client HTTP hạn 15 s, đồng hồ, logger).
+func NewClient(o Options) *Client {
+	o = withDefaults(o)
+	return &Client{base: strings.TrimRight(o.BaseURL, "/"), o: o}
+}
+
+func withDefaults(o Options) Options {
+	if o.BaseURL == "" {
+		o.BaseURL = DefaultBaseURL
+	}
+	o.HTTP = outcall.HTTPClient(o.HTTP, callTimeout)
+	o.Now = outcall.Clock(o.Now)
+	o.Logger = outcall.Logger(o.Logger)
+	return o
+}
+
+// SentState cho biết một yêu cầu lỗi đã có thể tới Pancake hay chắc chắn chưa.
+type SentState string
+
+// Trạng thái gửi của yêu cầu lỗi.
+const (
+	NotSent   SentState = "not_sent"
+	MaybeSent SentState = "maybe_sent"
+)
+
+// APIError là lỗi một lời gọi Pancake. Pancake trả HTTP 200 kèm success = false khi từ chối (Code là message_code
+// hay error_code); HTTPStatus khác 200 khi lỗi tầng HTTP. Message đã bỏ token.
+type APIError struct {
+	HTTPStatus int
+	Code       string
+	Message    string
+	Sent       SentState
+	RetryAfter time.Duration
+	build      bool
+	err        error
+}
+
+func (e *APIError) Error() string {
+	if e.HTTPStatus == 0 {
+		return fmt.Sprintf("pancake: lỗi mạng (%s): %s", e.Sent, e.Message)
+	}
+	return fmt.Sprintf("pancake: HTTP %d, mã %q: %s", e.HTTPStatus, e.Code, e.Message)
+}
+
+func (e *APIError) Unwrap() error { return e.err }
+
+func asAPIError(err error) (*APIError, bool) { return errors.AsType[*APIError](err) }
+
+// reply là vỏ trả lời chung: success = false là bị từ chối.
+type reply struct {
+	Success     *bool  `json:"success"`
+	Message     string `json:"message"`
+	MessageCode string `json:"message_code"`
+	ErrorCode   any    `json:"error_code"`
+}
+
+// Do gọi path (tính từ gốc, vd "public_api/v1/pages/1/conversations/1_2/messages") bằng token Page; q thêm vào query;
+// body khác nil gửi JSON; out khác nil nhận cả thân trả lời. Lỗi luôn là *APIError.
+func (c *Client) Do(ctx context.Context, method, path string, token logging.Secret, q url.Values, body, out any) error {
+	build := func(ctx context.Context) (*http.Request, error) {
+		return outcall.JSONRequest(ctx, method, c.url(path, token, q), body)
+	}
+	return c.exchange(ctx, method, path, token, build, out)
+}
+
+// Upload gửi tệp data (tên name) lên upload_contents của Page pageID, trả content_id dùng trong content_ids khi gửi tin.
+func (c *Client) Upload(ctx context.Context, pageID string, token logging.Secret, name string, data []byte) (string, error) {
+	path := "public_api/v1/pages/" + url.PathEscape(pageID) + "/upload_contents"
+	build := func(ctx context.Context) (*http.Request, error) {
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		fw, err := mw.CreateFormFile("file", name)
+		if err != nil {
+			return nil, fmt.Errorf("dựng tệp tải lên: %w", err)
+		}
+		if _, err := fw.Write(data); err != nil {
+			return nil, fmt.Errorf("ghi tệp tải lên: %w", err)
+		}
+		if err := mw.Close(); err != nil {
+			return nil, fmt.Errorf("đóng tệp tải lên: %w", err)
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url(path, token, nil), &buf)
+		if err != nil {
+			return nil, errors.New("dựng yêu cầu tải tệp")
+		}
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		return req, nil
+	}
+	var out struct {
+		ID string `json:"id"`
+	}
+	if err := c.exchange(ctx, http.MethodPost, path, token, build, &out); err != nil {
+		return "", err
+	}
+	if out.ID == "" {
+		return "", &APIError{HTTPStatus: http.StatusOK, Sent: MaybeSent, Message: "Pancake không trả content_id"}
+	}
+	return out.ID, nil
+}
+
+func (c *Client) url(path string, token logging.Secret, q url.Values) string {
+	v := url.Values{}
+	for k, vs := range q {
+		v[k] = vs
+	}
+	if token != "" {
+		v.Set("page_access_token", string(token))
+	}
+	u := c.base + "/" + strings.TrimLeft(path, "/")
+	if len(v) > 0 {
+		u += "?" + v.Encode()
+	}
+	return u
+}
+
+func (c *Client) exchange(ctx context.Context, method, path string, token logging.Secret,
+	build func(context.Context) (*http.Request, error), out any,
+) (err error) {
+	start := c.o.Now()
+	defer func() {
+		c.o.Logger.DebugContext(ctx, "pancake", "call", method+" "+redactIDs(path), "ms", c.o.Now().Sub(start).Milliseconds(),
+			"class", string(Classify(err)))
+	}()
+	r, err := outcall.Exchange(ctx, c.o.HTTP, callTimeout, maxReply, build)
+	if be, ok := errors.AsType[*outcall.BuildError](err); ok {
+		return &APIError{Sent: NotSent, Message: "dựng yêu cầu Pancake", build: true, err: be.Err}
+	}
+	if te, ok := errors.AsType[*outcall.TransportError](err); ok {
+		return &APIError{
+			Sent: outcall.SentFor(te.Wrote, NotSent, MaybeSent), Message: outcall.Redact(te.Err.Error(), string(token)), err: te.Err,
+		}
+	}
+	return decode(r.Status, r.Header, r.Body, token, out)
+}
+
+// decode đọc thân trả lời: HTTP ≥ 400 hay success = false → *APIError; còn lại thân vào out.
+func decode(status int, h http.Header, raw []byte, token logging.Secret, out any) error {
+	var env reply
+	jerr := json.Unmarshal(raw, &env)
+	switch {
+	case status >= http.StatusBadRequest:
+		code := ""
+		if jerr == nil {
+			code = codeOf(env)
+		}
+		return &APIError{HTTPStatus: status, Code: code, Sent: MaybeSent, Message: http.StatusText(status), RetryAfter: outcall.RetryAfter(h)}
+	case jerr != nil:
+		return &APIError{HTTPStatus: status, Sent: MaybeSent, Message: "đọc trả lời Pancake", err: jerr}
+	case env.Success != nil && !*env.Success:
+		return &APIError{
+			HTTPStatus: status, Code: codeOf(env), Sent: MaybeSent,
+			Message: outcall.Redact(env.Message, string(token)),
+		}
+	}
+	if out != nil {
+		if err := json.Unmarshal(raw, out); err != nil {
+			return &APIError{HTTPStatus: status, Sent: MaybeSent, Message: "đọc dữ liệu trả lời Pancake", err: err}
+		}
+	}
+	return nil
+}
+
+func codeOf(env reply) string {
+	if env.MessageCode != "" {
+		return env.MessageCode
+	}
+	if env.ErrorCode != nil {
+		return fmt.Sprint(env.ErrorCode)
+	}
+	return ""
+}
+
+// redactIDs bỏ mã Page, hội thoại khỏi đường dẫn ghi log (mã hội thoại chứa mã khách).
+func redactIDs(path string) string {
+	parts := strings.Split(path, "/")
+	for i := range parts {
+		if i > 0 && (parts[i-1] == "pages" || parts[i-1] == "conversations") {
+			parts[i] = "{id}"
+		}
+	}
+	return strings.Join(parts, "/")
+}

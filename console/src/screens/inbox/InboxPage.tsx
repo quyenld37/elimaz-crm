@@ -34,6 +34,8 @@ import {
   type InboxFilters,
 } from "./inboxRules";
 import { beep, readSavedFilters, readSound, saveFilters, writeSound } from "./prefs";
+import { pagesOf, readDefaultPlatform, writeDefaultPlatform, type PlatformChoice } from "./platform";
+import { PlatformSelect } from "./PlatformSelect";
 import { useConversationList } from "./useConversationList";
 import "./inbox.css";
 import { Button, EmptyState, ErrorState, LoadingState, Notice } from "../../ui";
@@ -95,13 +97,27 @@ export function InboxPage() {
     const mine = (r: ConversationSummary) => r.assignee === undefined || r.assignee.id === s.meId;
     if (s.sound && rows.some((r) => r.unreadCount > 0 && mine(r))) beep();
   };
-  const list = useConversationList(filters, { onFresh });
-
   const counts = useConversationCounts();
   const accounts = useQuery({
     queryKey: queryKey(CHANNEL_TOPIC, "accounts"),
     queryFn: () => unwrap(listChannelAccounts()),
   });
+  // Nền tảng (mockup ux-1612): mở Hộp chat là về nền tảng mặc định của máy; chọn nền tảng có đúng một Page thì lọc
+  // theo Page đó ở máy chủ, nhiều Page thì lọc trong trang đã tải.
+  // shortcut: lọc trong trang đã tải khi một nền tảng có nhiều Page (máy chủ chỉ lọc một pageId); thêm lọc theo danh
+  // sách Page ở API khi shop nối từ hai Page cùng nền tảng.
+  const [defaultPlatform, setDefaultPlatform] = useState<PlatformChoice>(readDefaultPlatform);
+  const [platform, setPlatform] = useState<PlatformChoice>(defaultPlatform);
+  const platformPages = pagesOf(accounts.data?.items ?? [], platform);
+  const onePage =
+    platform !== "all" && filters.page === "" && platformPages.length === 1 ? platformPages[0] : undefined;
+  const list = useConversationList(onePage === undefined ? filters : { ...filters, page: onePage }, { onFresh });
+  const inPlatform = new Set(platformPages);
+  // Hội thoại của tài khoản không có trong danh sách kênh (chưa tải, đã gỡ) vẫn hiện: chỉ ẩn hội thoại của tài khoản đã
+  // biết là thuộc nền tảng khác.
+  const known = new Set((accounts.data?.items ?? []).map((a) => a.id));
+  const rows =
+    platform === "all" ? list.rows : list.rows.filter((r) => !known.has(r.pageId) || inPlatform.has(r.pageId));
   const tags = useQuery({
     queryKey: queryKey("conversation.tags", "list"),
     queryFn: () => unwrap(listConversationTags()),
@@ -126,7 +142,7 @@ export function InboxPage() {
   const chatClass = ["chat", open ? "has-conv" : "is-2", infoOpen ? "info-open" : ""].filter((c) => c !== "").join(" ");
   const listFooter = (
     <div className="more">
-      <span>{`Đang xem ${String(list.rows.length)} hội thoại`}</span>
+      <span>{`Đang xem ${String(rows.length)} hội thoại`}</span>
       {list.hasNextPage && (
         <Button disabled={list.isFetchingNextPage} onClick={list.fetchNextPage}>
           Tải thêm 50
@@ -161,13 +177,27 @@ export function InboxPage() {
       <div className={chatClass}>
         <div className="pane-list col">
           <div className="lh">
+            <PlatformSelect
+              accounts={accountList}
+              counts={counts.data?.byPage}
+              value={platform}
+              defaultValue={defaultPlatform}
+              onChange={(p) => {
+                setPlatform(p);
+                if (filters.page !== "") setFilters({ ...filters, page: "" });
+              }}
+              onMakeDefault={(p) => {
+                writeDefaultPlatform(p);
+                setDefaultPlatform(p);
+              }}
+            />
             <Filters
               value={filters}
               onChange={setFilters}
               tags={tags.data?.items ?? []}
               staff={others}
               unreadTotal={counts.data?.byPage.reduce((n, c) => n + c.unread, 0)}
-              accounts={accountList}
+              accounts={accountList.filter((a) => inPlatform.has(a.id))}
               counts={counts.data}
             />
           </div>
@@ -183,17 +213,17 @@ export function InboxPage() {
                 </div>
               )}
               <LoadingState active={list.isPending} label="Đang tải hội thoại" kind="lines" rows={5} />
-              {!list.isPending && !list.isError && list.rows.length === 0 && (
+              {!list.isPending && !list.isError && rows.length === 0 && (
                 <div className="pane-b">
                   {accounts.isSuccess && accountList.length === 0 ? (
                     <EmptyState
                       title="Chưa nối Page nào"
                       text={
                         canManage
-                          ? "Nối Page Facebook để tin nhắn và comment về đây."
-                          : "Nhờ quản trị nối Page Facebook để tin nhắn và comment về đây."
+                          ? "Nối page trên Pancake để tin nhắn và comment về đây."
+                          : "Nhờ quản trị nối page trên Pancake để tin nhắn và comment về đây."
                       }
-                      {...(canManage ? { action: { label: "Kết nối Page Facebook", to: CHANNELS_PATH } } : {})}
+                      {...(canManage ? { action: { label: "Mở trang kênh", to: CHANNELS_PATH } } : {})}
                     />
                   ) : (
                     <EmptyState
@@ -213,9 +243,9 @@ export function InboxPage() {
                   )}
                 </div>
               )}
-              {list.rows.length > 0 && (
+              {rows.length > 0 && (
                 <ConversationList
-                  rows={list.rows}
+                  rows={rows}
                   flash={list.flash}
                   {...(conversationId === undefined ? {} : { selectedId: conversationId })}
                   search={search}

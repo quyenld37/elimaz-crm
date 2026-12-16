@@ -39,6 +39,7 @@ const (
 	HealthSchedule       = "channel.health"
 	SilenceSchedule      = "channel.silence"
 	BackfillSchedule     = "channel.backfill"
+	PancakePollSchedule  = "channel.pancake_poll"
 	GraphVersionSchedule = "channel.graph_version"
 )
 
@@ -62,9 +63,13 @@ const (
 )
 
 const (
-	healthEvery       = time.Hour
-	silenceEvery      = 5 * time.Minute
-	backfillEvery     = 10 * time.Minute
+	healthEvery   = time.Hour
+	silenceEvery  = 5 * time.Minute
+	backfillEvery = 10 * time.Minute
+	// pancakePollEvery là kỳ hỏi tin mới của page Pancake (chu kỳ ngắn nhất của lịch là 15 s); pancakePollWindow phủ
+	// hai kỳ để một kỳ trễ không rơi tin.
+	pancakePollEvery  = 15 * time.Second
+	pancakePollWindow = 2 * time.Minute
 	graphVersionEvery = 24 * time.Hour
 	commentPollExpiry = 2 * time.Minute
 
@@ -118,6 +123,7 @@ func healthParts(d Deps) parts {
 		{d: d, name: HealthSchedule, every: healthEvery, perTenant: true, run: runHealth},
 		{d: d, name: SilenceSchedule, every: silenceEvery, perTenant: true, run: runSilence},
 		{d: d, name: BackfillSchedule, every: backfillEvery, perTenant: true, run: runBackfill},
+		{d: d, name: PancakePollSchedule, every: pancakePollEvery, perTenant: true, run: runPancakePoll},
 		{d: d, name: GraphVersionSchedule, every: graphVersionEvery, run: runGraphVersion},
 	}
 	p := parts{Commands: []commands.Handler{
@@ -215,7 +221,8 @@ func runSilence(ctx context.Context, d Deps, tx pgx.Tx, now time.Time) (int, err
 	silent := func(a ChannelAccount) bool {
 		// Zalo OA (Task 671): OA vắng tin hàng giờ là thường, và Zalo không có API đăng ký lại webhook hay hỏi bù theo
 		// mốc; không canh im lặng.
-		if a.Status != StatusActive || a.LastWebhookAt == nil || a.Channel == channelZalo {
+		// Pancake: webhook chỉ có khi gói cước có slot; tin vào bằng hỏi định kỳ (pancakePoll), không canh im lặng.
+		if a.Status != StatusActive || a.LastWebhookAt == nil || a.Channel == channelZalo || a.Channel == ChannelPancake {
 			return false
 		}
 		age := now.Sub(*a.LastWebhookAt)
@@ -231,6 +238,18 @@ func runSilence(ctx context.Context, d Deps, tx pgx.Tx, now time.Time) (int, err
 			return err
 		}
 		return enqueueKeyed(ctx, tx, a, BackfillKind, "silence:"+episode, readPayload{AccountID: a.ID, Since: last.Add(-silenceOverlap)})
+	})
+}
+
+// runPancakePoll ghi mỗi page Pancake active một lệnh hỏi bù pancakePollWindow gần nhất, khóa theo kỳ 15 giây: đường vào
+// chính của tin khi gói cước Pancake chưa có slot webhook (chủ shop 15/12/2026), và lưới an toàn khi đã có. Tin trùng
+// với webhook bị bỏ ở tầng chống trùng của conversation (theo mã tin).
+func runPancakePoll(ctx context.Context, d Deps, tx pgx.Tx, now time.Time) (int, error) {
+	period := now.Truncate(pancakePollEvery).Format(time.RFC3339)
+	pancake := func(a ChannelAccount) bool { return isActive(a) && a.Channel == ChannelPancake }
+	return perAccount(ctx, d, tx, pancake, func(a ChannelAccount) error {
+		return enqueueKeyed(ctx, tx, a, BackfillKind, "pancake-poll:"+a.ID.String()+":"+period,
+			readPayload{AccountID: a.ID, Since: now.Add(-pancakePollWindow).UTC()})
 	})
 }
 

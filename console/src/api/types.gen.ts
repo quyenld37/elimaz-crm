@@ -6465,10 +6465,14 @@ export type ChatAttachment = {
      */
     type: string;
     /**
-     * Trạng thái tệp ở CRM (đường dẫn lấy bằng getAttachmentUrl)
+     * Trạng thái tệp ở CRM (đường dẫn lấy bằng getAttachmentUrl); link = CRM không lưu tệp, hiện từ url
      */
     status: string;
     name?: string;
+    /**
+     * Đường dẫn tệp trên máy chủ của kênh (chỉ khi status link; kênh Pancake, có thể hết hạn)
+     */
+    url?: string;
 };
 
 export type ChatPrivateReplyRef = {

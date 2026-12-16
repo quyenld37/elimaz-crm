@@ -19,11 +19,10 @@ const (
 // không có comment ở CRM); khách chưa từng nhắn → window_closed. Trong 48 giờ → standard tới mốc 48 giờ; 48 giờ–7 ngày
 // → standard tới mốc 7 ngày, có tính phí. Mốc hết miễn phí (48 giờ) nằm ở FreeUntil khi còn trong 48 giờ.
 func (*Channel) SendPolicy(c channel.ConversationState, now time.Time) channel.SendPolicy {
+	if p, refused := channel.RefuseBlocked(c); refused {
+		return p
+	}
 	switch {
-	case c.ReadOnly:
-		return channel.Deny(channel.DenyReadOnly)
-	case c.BlockedByUser:
-		return channel.Deny(channel.DenyBlockedByUser)
 	case c.Purpose != channel.PurposeMessage:
 		return channel.Deny(channel.DenyNoPermission)
 	case c.LastCustomerMessageAt == nil:

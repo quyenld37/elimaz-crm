@@ -42,14 +42,14 @@ func credentialAAD(tenantID, id uuid.UUID) fieldcrypt.AAD {
 }
 
 // StoreCredentials mã hóa token (AES-GCM, khóa hiện hành của kr, AAD theo tenant và dòng) rồi ghi vào tài khoản id
-// cùng loại kind (page_user, system_user, zalo_oa), trong tx của bên gọi. Token không bao giờ ra log, audit, view.
+// cùng loại kind (page_user, system_user, zalo_oa, pancake_page), trong tx của bên gọi. Token không bao giờ ra log, audit, view.
 func StoreCredentials(ctx context.Context, tx pgx.Tx, kr *fieldcrypt.Keyring, id uuid.UUID, token logging.Secret, kind string) error {
 	switch {
 	case kr == nil:
 		return ErrNoKeyring
 	case token == "":
 		return ErrInvalidCredentials
-	case kind != TokenPageUser && kind != TokenSystemUser && kind != TokenZaloOA:
+	case kind != TokenPageUser && kind != TokenSystemUser && kind != TokenZaloOA && kind != TokenPancakePage:
 		return ErrInvalidTokenKind
 	}
 	q := store.New(tx)

@@ -246,6 +246,38 @@ func TestInboundAttachment_Refusals(t *testing.T) {
 	}
 }
 
+// Chủ shop 16/12/2026 (kênh Pancake): kênh không có bộ tải → mục giữ link của kênh (status link), lệnh tải xong (không
+// dead), CRM không gọi CDN, không ghi tệp; mục chờ tải không trả url ra ngoài, mục link thì có.
+func TestInboundAttachment_LinkOnly(t *testing.T) {
+	t.Parallel()
+	e := newFileEnvWith(t, func(c *fake.Chat) channel.MessagingAdapter { return noDownloader{c} })
+	u := e.chat.AddFile("/i/a.jpg", jpegWithGPS("link"))
+	sticker := channel.AttachmentRef{Type: "sticker", URL: "https://" + cdnHost() + "/s/116", StickerID: "116"}
+	e.receive(e.tenant, "u1", "m-link", img(u), sticker)
+	its, conv := e.items(e.tenant, "m-link")
+	if len(its) != 2 || its[0].Status != "link" || its[0].URL != u || its[0].FileID != nil ||
+		its[1].Status != "link" || its[1].URL != sticker.URL {
+		t.Fatalf("mục = %+v", its)
+	}
+	if n := e.chat.DownloadCalls(); n != 0 {
+		t.Fatalf("CDN nhận %d yêu cầu, muốn 0", n)
+	}
+	if n := e.jobs("command.fb.fetch_attachment", "done"); n != 2 {
+		t.Fatalf("lệnh done = %d, muốn 2", n)
+	}
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM platform.files`); n != 0 {
+		t.Fatalf("%d dòng tệp, muốn 0", n)
+	}
+	var page conversation.MessagePage
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) (err error) {
+		page, err = conversation.ListMessages(t.Context(), tx, e.reader, conv, nil, nil, 50)
+		return err //nolint:wrapcheck // test
+	})
+	if got := page.Items[len(page.Items)-1].Attachments; len(got) != 2 || got[0].URL != u || got[0].Status != "link" {
+		t.Fatalf("tin đọc ra = %+v", got)
+	}
+}
+
 // Hai tin cùng một ảnh (cùng nội dung) ở tenant A → hai mục, imager được gọi 1 lần, hai tệp ready trỏ cùng khóa biến
 // thể dưới priv/<A>/ (chống trùng của file.process_private); tenant B cùng ảnh → imager gọi thêm, biến thể riêng
 // dưới priv/<B>/.

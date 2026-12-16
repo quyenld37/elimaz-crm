@@ -378,7 +378,7 @@ func isImportWebsiteCommand(args []string) bool {
 func isOneOffCommand(args []string) bool {
 	return isServiceKeyCommand(args) || isSeedFixtureCommand(args) || isImportWebsiteCommand(args) ||
 		isSeedStagingCommand(args) || isVerifyFlashCommand(args) || isNhanhImportProductsCommand(args) ||
-		isNhanhImportCustomersCommand(args)
+		isNhanhImportCustomersCommand(args) || isPancakeConnectCommand(args)
 }
 
 // runOneOffCommand chạy một lệnh chạy một lần rồi thoát: import-website-data, seed-staging, verify-flash (vận hành),
@@ -398,6 +398,9 @@ func runOneOffCommand(ctx context.Context, cfg config.Config, args []string, get
 	}
 	if isVerifyFlashCommand(args) {
 		return runVerifyFlash(ctx, cfg, args[2], stdout, stderr)
+	}
+	if isPancakeConnectCommand(args) {
+		return pancakeConnectExit(runPancakeConnect(ctx, cfg, args[1:], getenv, stdout, logger), stderr)
 	}
 	return runDevCommand(ctx, cfg, args, stdout, stderr, logger)
 }

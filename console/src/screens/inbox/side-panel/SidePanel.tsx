@@ -5,9 +5,11 @@
 // xét theo Page của hội thoại (canOnPage); quyền khách, đơn xét toàn shop như máy chủ. Lúc đang tải, lỗi: không vẽ như
 // khách rỗng. Màn hẹp: khung là tấm trượt từ dưới mở bằng nút ⓘ (C9, InboxPage).
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { getCustomer } from "../../../api";
 import { errorMessage, unwrap } from "../../../app/errors";
 import { queryKey } from "../../../app/queryClient";
+import { Tabs } from "../../../ui/Tabs";
 import { CUSTOMER_TOPIC } from "../../len-don/CustomerPicker";
 import { AssigneeControl } from "./AssigneeControl";
 import { CustomerCard, RecentOrders } from "./CustomerCard";
@@ -21,7 +23,15 @@ export interface SidePanelProps {
   conversationId: string;
 }
 
+// Hai tab theo bố cục Pancake (mockup ux-1612, chủ shop chốt 16/12/2026): Thông tin (khách, người nhận, nhãn, nhắc việc,
+// đơn gần đây) và Tạo đơn. Cả hai luôn được dựng, tab không chọn chỉ ẩn: đổi tab không mất đơn đang soạn.
+export const PANEL_TABS = [
+  { key: "info", label: "Thông tin" },
+  { key: "order", label: "Tạo đơn" },
+] as const;
+
 export default function SidePanel({ conversationId }: SidePanelProps) {
+  const [tab, setTab] = useState<string>("info");
   const me = useMe();
   const detail = useDetail(conversationId);
   const card = useCard(conversationId);
@@ -60,27 +70,32 @@ export default function SidePanel({ conversationId }: SidePanelProps) {
   const p = profile.data;
   return (
     <div className="side">
-      <section aria-label="Khách">
-        <CustomerCard
-          card={c}
-          newLead={d.conversation.newLead === true}
-          profile={p}
-          canWriteCustomer={hasPermission(grants, "customer.write")}
-          canReply={canReply}
+      <Tabs label="Khung thông tin" tabs={PANEL_TABS} value={tab} onChange={setTab} />
+      <div className="side-tab" hidden={tab !== "info"}>
+        <section aria-label="Khách">
+          <CustomerCard
+            card={c}
+            newLead={d.conversation.newLead === true}
+            profile={p}
+            canWriteCustomer={hasPermission(grants, "customer.write")}
+            canReply={canReply}
+            conversationId={conversationId}
+          />
+        </section>
+        <AssigneeControl detail={d} grants={grants} meId={me.data.userId} />
+        <TagPicker conversationId={conversationId} tags={d.conversation.tags} canEdit={canReply} />
+        <ReminderForm conversationId={conversationId} canEdit={canReply} />
+        <RecentOrders card={c} canOpenProfile={p !== undefined} />
+      </div>
+      <div className="side-tab" hidden={tab !== "order"}>
+        <OrderPanel
           conversationId={conversationId}
+          pageId={pageId}
+          customer={{ id: c.customer.id, code: p?.code ?? "", fullName: c.customer.name }}
+          drafts={c.openDrafts}
+          grants={grants}
         />
-      </section>
-      <OrderPanel
-        conversationId={conversationId}
-        pageId={pageId}
-        customer={{ id: c.customer.id, code: p?.code ?? "", fullName: c.customer.name }}
-        drafts={c.openDrafts}
-        grants={grants}
-      />
-      <AssigneeControl detail={d} grants={grants} meId={me.data.userId} />
-      <TagPicker conversationId={conversationId} tags={d.conversation.tags} canEdit={canReply} />
-      <ReminderForm conversationId={conversationId} canEdit={canReply} />
-      <RecentOrders card={c} canOpenProfile={p !== undefined} />
+      </div>
     </div>
   );
 }

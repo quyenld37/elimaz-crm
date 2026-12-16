@@ -101,6 +101,14 @@ func JSONRequest(ctx context.Context, method, rawURL string, body any) (*http.Re
 	return req, nil
 }
 
+// RetryAfter đọc header Retry-After dạng số giây (> 0); thiếu hay sai dạng → 0.
+func RetryAfter(h http.Header) time.Duration {
+	if n, err := strconv.Atoi(h.Get("Retry-After")); err == nil && n > 0 {
+		return time.Duration(n) * time.Second
+	}
+	return 0
+}
+
 // Redact thay mọi lần xuất hiện của secret trong s bằng "[Redacted]"; secret dưới 4 ký tự → giữ nguyên s.
 func Redact(s, secret string) string {
 	if len(secret) < 4 {

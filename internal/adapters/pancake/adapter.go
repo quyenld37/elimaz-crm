@@ -1,0 +1,122 @@
+// Package pancake là adapter kênh Pancake (pages.fm) của CRM (chủ shop 15/12/2026: mọi kênh chat đi qua Pancake, gỡ
+// Facebook và Zalo nối thẳng sau). Một tài khoản kênh là một page trên Pancake (Facebook, TikTok, Zalo OA…), xác thực
+// bằng page_access_token. Vào: webhook (khi gói cước Pancake có slot) và hỏi bù định kỳ qua API đọc hội thoại. Ra: gửi
+// tin, trả lời comment qua API gửi tin của Pancake. Mọi kiểu dữ liệu của Pancake ở lại trong gói này.
+package pancake
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"elimaz.com.vn/crm/internal/modules/channel"
+	"elimaz.com.vn/crm/internal/platform/config"
+)
+
+// Key là khóa kênh (đường /hooks/pancake, cột channel_accounts.channel, việc inbound.pancake).
+const Key = "pancake"
+
+// RouteKind là loại tuyến webhook (platform.tenant_routes.kind) của một page Pancake; khóa tuyến là mã page.
+const RouteKind = "pancake_page"
+
+// Channel là adapter Pancake, hiện thực channel.MessagingAdapter cùng ProfileFetcher. Dùng được từ nhiều goroutine.
+type Channel struct {
+	o      Options
+	client *Client
+}
+
+// New dựng adapter từ o.
+func New(o Options) *Channel {
+	c := NewClient(o)
+	if len(c.o.AllowedIPs) == 0 {
+		c.o.AllowedIPs = WebhookIPs()
+	}
+	return &Channel{o: c.o, client: c}
+}
+
+// Adapter trả adapter Pancake để đăng ký vào channel.Registry. Kênh không cần khóa bí mật của CRM (token là của từng page,
+// lưu mã hóa trong tài khoản kênh) nên luôn bật.
+func Adapter(cfg config.Config) channel.MessagingAdapter { //nolint:ireturn // Registry nhận interface của kênh
+	return New(Options{ImageBaseURL: cfg.FilesPublicBaseURL})
+}
+
+// Key là khóa kênh.
+func (*Channel) Key() string { return Key }
+
+// Features trả tính năng của kênh: có comment và trả lời comment; nhắn riêng, ẩn comment, live, nút trả lời nhanh, thẻ Human Agent chưa làm
+// qua Pancake.
+func (*Channel) Features() channel.Features { return channel.Features{Comments: true} }
+
+// ClassifyError xếp lỗi của adapter vào một lớp của channel.
+func (*Channel) ClassifyError(err error) channel.ErrorClass { return Classify(err) }
+
+// Lookup luôn trả unknown: Pancake không có API tra một tin theo mã của CRM; tin "không rõ" được đối chiếu khi bản sao
+// tin của page về qua hỏi bù hay webhook (conversation ghép theo mã tin).
+func (*Channel) Lookup(context.Context, channel.ChannelAccount, channel.Credentials, channel.LookupQuery) (channel.LookupResult, error) {
+	return channel.LookupResult{Status: channel.OutcomeUnknown}, nil
+}
+
+// HealthCheck đọc một hội thoại của page: được → token còn dùng được. Token hỏng (lớp auth) → mọi mục sai, lỗi nil;
+// lỗi khác → lỗi để bên gọi thử lại. Webhook của Pancake đặt trong trang cài đặt page, không có API đọc: theo token.
+func (c *Channel) HealthCheck(ctx context.Context, acc channel.ChannelAccount, cred channel.Credentials) (channel.Health, error) {
+	if cred.AccessToken == "" {
+		return channel.Health{}, nil
+	}
+	q := url.Values{"fields": {"id"}}
+	err := c.client.Do(ctx, http.MethodGet, convListPath(acc.ExternalID), cred.AccessToken, q, nil, nil)
+	switch {
+	case err == nil:
+		return channel.Health{TokenValid: true, PermissionsOK: true, WebhookSubscribed: true}, nil
+	case Classify(err) == channel.ErrorAuth:
+		return channel.Health{}, nil
+	}
+	return channel.Health{}, err
+}
+
+// Cửa sổ gửi của Facebook (Pancake gửi tiếp qua Graph API nên luật Meta vẫn áp): 24 giờ sau tin cuối của khách.
+// shortcut: luật 24 giờ áp cho mọi nền tảng qua Pancake; khi mở TikTok, Zalo OA thì đặt cửa sổ riêng theo Platform.
+const standardWindow = 24 * time.Hour
+
+// SendPolicy quyết định có gửi được không (không gọi mạng): chỉ xem, khách chặn → từ chối; tin nhắn trong 24 giờ sau
+// tin cuối của khách; trả lời comment khi comment còn; nhắn riêng, ẩn comment chưa có qua Pancake.
+func (*Channel) SendPolicy(c channel.ConversationState, now time.Time) channel.SendPolicy {
+	if p, refused := channel.RefuseBlocked(c); refused {
+		return p
+	}
+	switch c.Purpose {
+	case channel.PurposeMessage:
+		if c.LastCustomerMessageAt == nil || now.Sub(*c.LastCustomerMessageAt) >= standardWindow {
+			return channel.Deny(channel.DenyWindowClosed)
+		}
+		return channel.Allow(channel.SendStandard, c.LastCustomerMessageAt.Add(standardWindow))
+	case channel.PurposeCommentReply:
+		if c.CommentRemoved {
+			return channel.Deny(channel.DenyCommentRemoved)
+		}
+		return channel.SendPolicy{Allowed: true, Mode: channel.SendCommentReply}
+	case channel.PurposePrivateReply, channel.PurposeHide:
+		return channel.Deny(channel.DenyNoPermission)
+	}
+	return channel.Deny(channel.DenyNoPermission)
+}
+
+// Platform là nền tảng gốc của một page Pancake, đọc từ tiền tố mã page. Đã thấy thật 15/12/2026: số thuần = Facebook,
+// "tt_" = TikTok. shortcut: tiền tố Zalo OA, Instagram, Shopee là đoán theo cách Pancake đặt, chưa thấy page thật;
+// kiểm lại khi nối page của nền tảng đó. Trả "facebook", "tiktok", "zalo", "instagram", "shopee" hay "other".
+func Platform(pageID string) string {
+	switch {
+	case pageID != "" && strings.Trim(pageID, "0123456789") == "":
+		return "facebook"
+	case strings.HasPrefix(pageID, "tt_"):
+		return "tiktok"
+	case strings.HasPrefix(pageID, "pzl_"), strings.HasPrefix(pageID, "zl_"):
+		return "zalo"
+	case strings.HasPrefix(pageID, "igo_"), strings.HasPrefix(pageID, "ig_"):
+		return "instagram"
+	case strings.HasPrefix(pageID, "spo_"):
+		return "shopee"
+	}
+	return "other"
+}

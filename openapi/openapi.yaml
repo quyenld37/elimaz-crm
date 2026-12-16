@@ -23145,9 +23145,12 @@ components:
           description: image, video, audio, file, sticker, fallback
         status:
           type: string
-          description: Trạng thái tệp ở CRM (đường dẫn lấy bằng getAttachmentUrl)
+          description: Trạng thái tệp ở CRM (đường dẫn lấy bằng getAttachmentUrl); link = CRM không lưu tệp, hiện từ url
         name:
           type: string
+        url:
+          type: string
+          description: Đường dẫn tệp trên máy chủ của kênh (chỉ khi status link; kênh Pancake, có thể hết hạn)
     ChatPrivateReplyRef:
       type: object
       required: [state]

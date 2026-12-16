@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import type {
   ChatMessage,
   ConversationDetail,
+  ConversationTag,
   FileInfo,
   FollowUpItem,
   Grant,
@@ -97,6 +98,8 @@ export interface ConvFake extends WriteQueue {
   queued: Record<string, { status: number; body: unknown }[]>;
   /** Tham số của mỗi lần gọi GET theo đường. */
   reads: { path: string; q: URLSearchParams }[];
+  /** Nhãn của shop (thanh nhãn nhanh, ux-1612). */
+  tags: ConversationTag[];
 }
 
 export function convFake(p: Partial<ConvFake> = {}): ConvFake {
@@ -113,6 +116,7 @@ export function convFake(p: Partial<ConvFake> = {}): ConvFake {
     followUps: [],
     queued: {},
     reads: [],
+    tags: [],
     ...p,
   };
 }
@@ -132,6 +136,7 @@ function readApi(f: ConvFake, path: string, q: URLSearchParams): Response {
     return reply({ items: f.templates.filter((t) => t.shortcut.startsWith(s)) });
   }
   if (path === "/api/v1/follow-ups") return reply({ items: f.followUps });
+  if (path === "/api/v1/conversation-tags") return reply({ items: f.tags });
   const att = /^\/api\/v1\/conversations\/[^/]+\/attachments\/([^/]+)\/url$/.exec(path);
   if (att !== null) return reply({ url: `https://kho.example/${att[1] ?? ""}`, expiresAt: "2026-11-26T03:05:00Z" });
   const rev = /^\/api\/v1\/messages\/([^/]+)\/revisions$/.exec(path);

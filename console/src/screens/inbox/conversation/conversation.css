@@ -752,3 +752,53 @@ img.att-img {
 .box-act {
   margin-top: 8px;
 }
+
+/* Thanh nhãn nhanh trên ô soạn tin (mockup ux-1612): một hàng, cuộn ngang khi hẹp (không cắt chữ nhãn); nhãn đang gắn
+   viền Chàm đậm, nhãn chưa gắn viền nhạt. */
+.tagbar {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: center;
+  padding: var(--space-sm) var(--space-md);
+  border-top: 1px solid var(--rule);
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: none;
+}
+.tagbar > button {
+  flex: none;
+  min-height: 32px;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.tagbar > .tagbar-off {
+  border-color: var(--rule);
+}
+.tagbar > .tagbar-on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.tagbar > button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.tagbar > .tagbar-more {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Tệp chỉ có link của kênh (ux-1612): nhãn dán nhỏ, khung "đã hết hạn" viền đứt như mockup. */
+.att-sticker {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+}
+.att-gone {
+  display: grid;
+  gap: var(--space-xs);
+  max-width: 240px;
+  padding: var(--space-ms);
+  border: 1px dashed var(--edge);
+  border-radius: var(--r-box);
+  background: var(--paper);
+}

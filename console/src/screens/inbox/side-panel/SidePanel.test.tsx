@@ -53,21 +53,29 @@ describe("khung bên phải đủ phần (trạng thái A)", () => {
     expect(screen.queryByText("Khách tiềm năng mới")).toBeNull();
   });
 
-  it("C6: thẻ khách, lên đơn, người phụ trách, nhãn, nhắc việc, đơn gần đây theo đúng thứ tự mockup; không còn mục Gọi điện rời", async () => {
+  it("ux-1612: hai tab Thông tin (khách, người phụ trách, nhãn, nhắc việc, đơn gần đây theo thứ tự) và Tạo đơn (khung lên đơn); đổi tab không gỡ khung đang soạn", async () => {
     stubSide(
       sideFake({ detail: detail({ tags: [{ id: TAG_SIZE, name: "Hỏi size", color: "soft", sort: 1, version: 1 }] }) }),
     );
     renderSide(<SidePanel conversationId={CONV} />);
     expect(await screen.findByText("Trần Thị Thu Hà", { selector: "b" })).toBeTruthy();
-    const names = ["Khách", "Lên đơn", "Người phụ trách", "Nhãn", "Nhắc việc", "Đơn gần đây"];
+    expect(screen.getByRole("tab", { name: "Thông tin" }).getAttribute("aria-selected")).toBe("true");
+    const names = ["Khách", "Người phụ trách", "Nhãn", "Nhắc việc", "Đơn gần đây"];
     const regions = names.map((name) => section(name));
     regions.forEach((r, i) => {
       const next = regions[i + 1];
       if (next !== undefined) expect(r.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
     expect(screen.queryByRole("region", { name: "Gọi điện" })).toBeNull();
-    expect(within(section("Lên đơn")).getByRole("button", { name: "Lên đơn cho khách này" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Lên đơn" })).toBeNull();
     expect(within(section("Nhãn")).getByText("Hỏi size")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Tạo đơn" }));
+    expect(within(section("Lên đơn")).getByRole("button", { name: "Lên đơn cho khách này" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Nhãn" })).toBeNull();
+    const panel = section("Lên đơn");
+    fireEvent.click(screen.getByRole("tab", { name: "Thông tin" }));
+    expect(panel.isConnected).toBe(true);
+    expect(screen.queryByRole("region", { name: "Lên đơn" })).toBeNull();
   });
 
   it("thẻ khách lỗi → câu lỗi, không vẽ như khách rỗng", async () => {

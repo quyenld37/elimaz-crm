@@ -114,9 +114,18 @@ describe("chữ hiển thị", () => {
 
 // Task 675 (mockup zalo-0412 mục 5): huy hiệu, tên kênh, danh từ tài khoản của Zalo.
 it("Zalo: huy hiệu Z, tên Zalo, tài khoản Zalo OA; Facebook giữ nguyên", () => {
-  expect(channelBadge("zalo")).toBe("Z");
-  expect(channelName({ channel: "zalo" })).toBe("Zalo");
+  expect(channelBadge({ channel: "zalo", externalId: "266922216953909495" })).toBe("Z");
+  expect(channelName({ channel: "zalo", externalId: "266922216953909495" })).toBe("Zalo");
   expect(accountNoun({ channel: "zalo" })).toBe("Zalo OA");
-  expect(channelBadge("facebook")).toBe("FB");
+  expect(channelBadge({ channel: "facebook", externalId: "1" })).toBe("FB");
   expect(accountNoun({ channel: "facebook" })).toBe("Page");
+});
+
+// ux-1612: page Pancake hiện theo nền tảng gốc của page.
+it("Pancake: huy hiệu, tên theo nền tảng gốc; danh từ Page", () => {
+  expect(channelBadge({ channel: "pancake", externalId: "1487628587763358" })).toBe("FB");
+  expect(channelBadge({ channel: "pancake", externalId: "tt_6711731671916708866" })).toBe("TT");
+  expect(channelName({ channel: "pancake", externalId: "tt_6711731671916708866" })).toBe("TikTok");
+  expect(channelName({ channel: "pancake", externalId: "1487628587763358" })).toBe("Facebook");
+  expect(accountNoun({ channel: "pancake" })).toBe("Page");
 });

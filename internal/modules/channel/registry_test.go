@@ -67,12 +67,13 @@ func TestWiringCommands(t *testing.T) {
 	}
 	want := []string{
 		"channel.health task.channel.health 1h0m0s true", "channel.silence task.channel.silence 5m0s true",
-		"channel.backfill task.channel.backfill 10m0s true", "channel.graph_version task.channel.graph_version 24h0m0s false",
+		"channel.backfill task.channel.backfill 10m0s true", "channel.pancake_poll task.channel.pancake_poll 15s true",
+		"channel.graph_version task.channel.graph_version 24h0m0s false",
 		"channel.token_refresh task.channel.token_refresh 30m0s true",
 	}
 	if !slices.Equal(sch, want) || !slices.Equal(jobs, []string{
 		"task.channel.health", "task.channel.silence",
-		"task.channel.backfill", "task.channel.graph_version", "task.channel.token_refresh",
+		"task.channel.backfill", "task.channel.pancake_poll", "task.channel.graph_version", "task.channel.token_refresh",
 	}) {
 		t.Errorf("lịch = %v, việc nền = %v", sch, jobs)
 	}

@@ -3,9 +3,9 @@
 // (addConversationTag). Gắn, gỡ cần conversation.reply trên Page (máy chủ kiểm); người chỉ xem thấy nhãn, không có nút.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { addConversationTag, listConversationTags, removeConversationTag, type ConversationTag } from "../../../api";
+import { listConversationTags, type ConversationTag } from "../../../api";
 import { errorMessage, unwrap } from "../../../app/errors";
-import { useWriteAction } from "../../../app/idempotency";
+import { useTagWrite, type TagChange } from "../tagWrite";
 import { tagClass } from "../inboxRules";
 import { detailKey, tagsKey } from "./sidePanelData";
 import { Button } from "../../../ui";
@@ -16,11 +16,6 @@ export interface TagPickerProps {
   canEdit: boolean;
 }
 
-interface TagChange {
-  tagId: string;
-  on: boolean;
-}
-
 export function TagPicker({ conversationId, tags, canEdit }: TagPickerProps) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -29,10 +24,7 @@ export function TagPicker({ conversationId, tags, canEdit }: TagPickerProps) {
     enabled: canEdit && open,
     queryFn: () => unwrap(listConversationTags()),
   });
-  const write = useWriteAction((key, c: TagChange) => {
-    const opts = { path: { id: conversationId, tagId: c.tagId }, headers: { "Idempotency-Key": key } };
-    return unwrap(c.on ? addConversationTag(opts) : removeConversationTag(opts));
-  });
+  const write = useTagWrite(conversationId);
   const change = async (c: TagChange) => {
     const r = await write.run(c);
     if (!r.ok) return;

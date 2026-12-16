@@ -8,6 +8,7 @@ import type {
   ListConversationsData,
 } from "../../api";
 import { VN_TIME_ZONE } from "../../app/time";
+import { PLATFORM_LABEL, platformOf, type Platform } from "./platform";
 
 export const PAGE_SIZE = 50;
 /** Khóa localStorage: bộ lọc lần trước trên máy này (HV06 đã sửa). */
@@ -207,22 +208,34 @@ export function initial(name: string): string {
   return c === undefined ? "?" : c.toLocaleUpperCase("vi-VN");
 }
 
-/** Biểu tượng chữ của kênh (mockup Kênh kết nối, HV32: mọi kênh cùng một kiểu, không màu thương hiệu). */
-export function channelBadge(channel: string): string {
-  if (channel === "zalo") return "Z";
-  return channel === "facebook" ? "FB" : channel.slice(0, 2).toUpperCase();
+const BADGE: Readonly<Record<Platform, string>> = {
+  facebook: "FB",
+  tiktok: "TT",
+  zalo: "Z",
+  instagram: "IG",
+  shopee: "SP",
+  other: "?",
+};
+
+/**
+ * Biểu tượng chữ của kênh (mockup Kênh kết nối, HV32: mọi kênh cùng một kiểu, không màu thương hiệu); page Pancake theo
+ * nền tảng gốc của page (ux-1612).
+ */
+export function channelBadge(a: Pick<ChannelAccount, "channel" | "externalId">): string {
+  return BADGE[platformOf(a)];
 }
 
-/** Tên loại tài khoản trong câu chữ: Page cho Facebook. */
+/** Tên loại tài khoản trong câu chữ: Page cho Facebook và page Pancake. */
 export function accountNoun(a: Pick<ChannelAccount, "channel">): string {
   if (a.channel === "zalo") return "Zalo OA";
-  return a.channel === "facebook" ? "Page" : "Tài khoản";
+  return a.channel === "facebook" || a.channel === "pancake" ? "Page" : "Tài khoản";
 }
 
-/** Tên nền tảng của kênh trong câu chữ. */
-export function channelName(a: Pick<ChannelAccount, "channel">): string {
+/** Tên nền tảng của kênh trong câu chữ (page Pancake: nền tảng gốc của page). */
+export function channelName(a: Pick<ChannelAccount, "channel" | "externalId">): string {
   if (a.channel === "zalo") return "Zalo";
-  return a.channel === "facebook" ? "Facebook" : a.channel;
+  if (a.channel === "facebook") return "Facebook";
+  return a.channel === "pancake" ? PLATFORM_LABEL[platformOf(a)] : a.channel;
 }
 
 /** Chip trạng thái cạnh tên tài khoản (HV08); null khi bình thường. */

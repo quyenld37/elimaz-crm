@@ -32,16 +32,18 @@ const (
 	attTooLarge    = "too_large"   // quá 25 MiB
 	attFailed      = "failed"      // hết lượt thử, hay kênh không cho tải
 	attExpired     = "expired"     // quá hạn 1 giờ mà chưa tải được
+	// attLink: kênh không cho tải tệp về CRM (Pancake, chủ shop 16/12/2026: chỉ lưu link, không lưu tệp): mục giữ URL
+	// của kênh, màn hình hiện thẳng từ URL đó (hết hạn thì báo đã hết hạn).
+	attLink = "link"
 )
 
 // Mã lý do của kết quả lệnh (last_error; không có URL, nội dung).
 const (
-	reasonDB           = "db"
-	reasonDownload     = "download"
-	reasonStore        = "store"
-	reasonNoDownloader = "no_downloader"
-	reasonNoStore      = "no_file_store"
-	reasonEmptyFile    = "empty_file" // kênh trả tệp 0 byte: mục unavailable
+	reasonDB        = "db"
+	reasonDownload  = "download"
+	reasonStore     = "store"
+	reasonNoStore   = "no_file_store"
+	reasonEmptyFile = "empty_file" // kênh trả tệp 0 byte: mục unavailable
 )
 
 // octetStream là loại ghi trên kho cho tệp không phải ảnh: đường dẫn ký trả đúng loại này, kèm attachment (TP04).
@@ -90,7 +92,7 @@ func (c fetchAttachment) Execute(ctx context.Context, j queue.Job) (commands.Out
 	case src.gone:
 		return nothingToDo(), nil
 	case src.dl == nil:
-		return c.refuse(ctx, tenant, p, attFailed, reasonNoDownloader), nil
+		return c.keepLink(ctx, tenant, p, src.url), nil
 	case c.d.Files == nil:
 		return commands.Outcome{Status: commands.StatusNotSent, Reason: reasonNoStore}, nil
 	}
@@ -207,11 +209,26 @@ func (c fetchAttachment) refuse(ctx context.Context, tenant uuid.UUID, p deps.At
 	return commands.Outcome{Status: commands.StatusRejected, Reason: reason}
 }
 
-// attachmentPatch là phần ghép vào mục đính kèm.
+// keepLink ghi mục là link (giữ URL của kênh) khi kênh không có bộ tải; ghi lỗi (database tạm lỗi) → not_sent để thử lại.
+func (c fetchAttachment) keepLink(ctx context.Context, tenant uuid.UUID, p deps.AttachmentPayload, url string) commands.Outcome {
+	err := tenancy.WithTenant(ctx, c.d.DB, tenant, func(tx pgx.Tx) error {
+		return c.patch(ctx, tx, tenant, p, attachmentPatch{Status: attLink, URL: url})
+	})
+	switch {
+	case errors.Is(err, errNotPending):
+		return nothingToDo()
+	case err != nil:
+		return notSentDB()
+	}
+	return commands.Outcome{Status: commands.StatusDone, Result: json.RawMessage(`{}`)}
+}
+
+// attachmentPatch là phần ghép vào mục đính kèm. URL chỉ có ở mục link (câu ghép bỏ url cũ rồi ghép bản này).
 type attachmentPatch struct {
 	Status       string     `json:"status"`
 	FileID       *uuid.UUID `json:"fileId,omitempty"`
 	DownloadOnly bool       `json:"downloadOnly,omitempty"`
+	URL          string     `json:"url,omitempty"`
 }
 
 // errNotPending: mục không còn pending (hay tin không còn) khi ghép.

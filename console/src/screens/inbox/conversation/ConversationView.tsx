@@ -22,6 +22,7 @@ import type { UploadOptions } from "../../products/useUpload";
 import { useNow } from "../../live/LivePage";
 import { STATUS_OPTIONS } from "../inboxRules";
 import { Composer } from "./Composer";
+import { TagBar } from "./TagBar";
 import { canOnPage } from "./conversationRules";
 import type { ReplyTarget } from "./MessageBubble";
 import { MessageList } from "./MessageList";
@@ -218,6 +219,7 @@ export function ConversationView({ conversationId, backTo, onInfo, uploadOptions
         }}
         unreadCount={c.unreadCount}
       />
+      {canReply && <TagBar conversationId={conversationId} tags={c.tags} />}
       <Composer
         key={conversationId}
         detail={d}

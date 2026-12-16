@@ -7,6 +7,18 @@ func Allow(mode SendMode, until time.Time) SendPolicy {
 	return SendPolicy{Allowed: true, Mode: mode, Until: &until}
 }
 
+// RefuseBlocked là phần chung đầu SendPolicy của mọi adapter: Page chỉ xem → read_only, khách chặn → blocked_by_user;
+// ok = false khi không vướng hai điều này.
+func RefuseBlocked(c ConversationState) (SendPolicy, bool) {
+	if c.ReadOnly {
+		return Deny(DenyReadOnly), true
+	}
+	if c.BlockedByUser {
+		return Deny(DenyBlockedByUser), true
+	}
+	return SendPolicy{}, false
+}
+
 // Deny là chính sách không cho gửi vì r.
 func Deny(r DenyReason) SendPolicy { return SendPolicy{Reason: r} }
 

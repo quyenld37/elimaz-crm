@@ -23922,13 +23922,20 @@ func (s *ChatAttachment) encodeFields(e *jx.Encoder) {
 			s.Name.Encode(e)
 		}
 	}
+	{
+		if s.URL.Set {
+			e.FieldStart("url")
+			s.URL.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfChatAttachment = [4]string{
+var jsonFieldsNameOfChatAttachment = [5]string{
 	0: "fileId",
 	1: "type",
 	2: "status",
 	3: "name",
+	4: "url",
 }
 
 // Decode decodes ChatAttachment from json.
@@ -23983,6 +23990,16 @@ func (s *ChatAttachment) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "url":
+			if err := func() error {
+				s.URL.Reset()
+				if err := s.URL.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"url\"")
 			}
 		default:
 			return d.Skip()

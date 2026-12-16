@@ -29,6 +29,8 @@ type Attachment struct {
 	FileID       *uuid.UUID
 	Type, Status string
 	Name         string
+	// URL là đường dẫn trên máy chủ của kênh, chỉ khi Status là link (CRM không lưu tệp); rỗng ở trạng thái khác.
+	URL string
 }
 
 // PrivateReply là tin riêng của một comment: State là PrivateReplyNone hay send_status của tin riêng đang sống.
@@ -195,6 +197,7 @@ type storedAttachment struct {
 	Status string  `json:"status"`
 	FileID *string `json:"fileId"`
 	Name   string  `json:"name"`
+	URL    string  `json:"url"`
 }
 
 // storedQuickReply là một nút của cột messages.quick_replies (tin tự động, Task 167).
@@ -219,6 +222,9 @@ func messageOf(r store.ListChatMessagesBeforeRow) (Message, error) {
 	}
 	for _, a := range stored {
 		att := Attachment{Type: a.Type, Status: a.Status, Name: a.Name}
+		if a.Status == "link" {
+			att.URL = a.URL // mục chờ tải cũng có url nội bộ: chỉ trả khi là link
+		}
 		if a.FileID != nil {
 			if id, err := uuid.Parse(*a.FileID); err == nil {
 				att.FileID = &id

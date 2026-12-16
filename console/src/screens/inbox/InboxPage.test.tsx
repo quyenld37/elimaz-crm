@@ -281,14 +281,14 @@ it("HV6: chưa nối Page nào → ô trống chỉ đường nối Page (có ch
   stubInbox(inboxFake({ accounts: [], grants: [all("conversation.read"), all("channel.manage")] }));
   renderScreens(screens, "/inbox");
   expect(await screen.findByText("Chưa nối Page nào")).toBeTruthy();
-  const link = screen.getByRole("link", { name: "Kết nối Page Facebook" });
+  const link = screen.getByRole("link", { name: "Mở trang kênh" });
   expect(link.getAttribute("href")).toBe("/settings/channels");
   cleanup();
   stubInbox(inboxFake({ accounts: [], grants: [all("conversation.read")] }));
   renderScreens(screens, "/inbox");
   expect(await screen.findByText("Chưa nối Page nào")).toBeTruthy();
-  expect(screen.queryByRole("link", { name: "Kết nối Page Facebook" })).toBeNull();
-  expect(screen.getByText(/Nhờ quản trị nối Page Facebook/)).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Mở trang kênh" })).toBeNull();
+  expect(screen.getByText(/Nhờ quản trị nối page trên Pancake/)).toBeTruthy();
 });
 
 it("HV6: đã nối Page nhưng chưa có tin → ô trống nói chưa có tin, không bảo nối Page", async () => {

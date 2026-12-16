@@ -30,6 +30,9 @@ import (
 // TokenZaloOA là loại token của OA Zalo (cột token_kind).
 const TokenZaloOA = "zalo_oa"
 
+// TokenPancakePage là page_access_token của Pancake (cột token_kind; không hết hạn tới khi tạo lại trên Pancake).
+const TokenPancakePage = "pancake_page"
+
 // Lịch và lệnh làm mới token.
 const (
 	TokenRefreshSchedule = "channel.token_refresh"

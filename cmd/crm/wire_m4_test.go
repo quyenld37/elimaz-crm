@@ -23,11 +23,12 @@ func TestWireM4_Frame(t *testing.T) {
 		cfg  config.Config
 		keys []string
 	}{
-		{config.Config{Env: "production"}, nil},
-		{config.Config{Env: "dev"}, []string{"fakechat"}},
-		{config.Config{Env: "dev", Meta: config.MetaConfig{Enabled: true}}, []string{"fakechat"}},
-		{config.Config{Env: "dev", Meta: config.MetaConfig{Enabled: true, AppSecret: "s"}}, []string{"facebook", "fakechat"}},
-		{config.Config{Env: "production", Meta: config.MetaConfig{Enabled: true, AppSecret: "s"}}, []string{"facebook"}},
+		// Pancake (15/12/2026) luôn bật: token là của từng page, không cần cấu hình của CRM.
+		{config.Config{Env: "production"}, []string{"pancake"}},
+		{config.Config{Env: "dev"}, []string{"fakechat", "pancake"}},
+		{config.Config{Env: "dev", Meta: config.MetaConfig{Enabled: true}}, []string{"fakechat", "pancake"}},
+		{config.Config{Env: "dev", Meta: config.MetaConfig{Enabled: true, AppSecret: "s"}}, []string{"facebook", "fakechat", "pancake"}},
+		{config.Config{Env: "production", Meta: config.MetaConfig{Enabled: true, AppSecret: "s"}}, []string{"facebook", "pancake"}},
 	} {
 		p, err := wireM4(c.cfg, m4Deps{})
 		if err != nil {
@@ -109,7 +110,8 @@ func m4CommandKinds(p m4Parts) []string {
 func checkM4Schedules(t *testing.T, env string, facebook bool, p m4Parts) {
 	t.Helper()
 	want := []string{
-		channel.HealthSchedule, channel.SilenceSchedule, channel.BackfillSchedule, channel.GraphVersionSchedule,
+		channel.HealthSchedule, channel.SilenceSchedule, channel.BackfillSchedule, channel.PancakePollSchedule,
+		channel.GraphVersionSchedule,
 		channel.TokenRefreshSchedule, // Task 673
 		conversation.SendRevealSchedule, conversation.FollowUpSchedule,
 	}

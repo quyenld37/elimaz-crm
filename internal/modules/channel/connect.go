@@ -37,6 +37,10 @@ var (
 // channelZalo là khóa kênh Zalo OA (cột channel_accounts.channel; Task 671).
 const channelZalo = "zalo"
 
+// ChannelPancake là khóa kênh Pancake (cột channel_accounts.channel; chủ shop 15/12/2026). Page Pancake không đăng ký
+// webhook qua API (đặt trong trang cài đặt page của Pancake) nên không có lệnh đăng ký hay hủy.
+const ChannelPancake = "pancake"
+
 // routeKind: loại tuyến webhook (platform.tenant_routes.kind) của kênh kết nối được.
 func routeKind(channel string) (string, bool) {
 	switch channel {
@@ -44,6 +48,8 @@ func routeKind(channel string) (string, bool) {
 		return "fb_page", true
 	case channelZalo:
 		return "zalo_oa", true
+	case ChannelPancake:
+		return "pancake_page", true
 	}
 	return "", false
 }
@@ -181,7 +187,8 @@ type ConnectInput struct {
 	TokenKind             string
 }
 
-// Connect nối Page in trong tx của bên gọi (ADR-46: tuyến nhóm 1 → tài khoản nhóm 3 → jobs nhóm 13): ghi tuyến
+// Connect nối Page in trong tx của bên gọi (ADR-46: tuyến nhóm 1 → tài khoản nhóm 3 → jobs nhóm 13). Page Pancake
+// (Channel pancake, TokenKind pancake_page) không có lệnh subscribe_page. Ghi tuyến
 // webhook (Page của shop khác → ErrPageConnectedElsewhere; tx hỏng, bên gọi lùi), thêm hoặc cập nhật tài khoản (mới →
 // read_only, active; đã có → giữ send_mode, về active, xóa lý do), lưu token mã hóa, audit channel.connected hay
 // channel.reconnected (không token), báo hiệu channel.status, ghi lệnh subscribe_page. Không tăng version.
@@ -190,7 +197,11 @@ func (w Writer) Connect(ctx context.Context, tx pgx.Tx, kr *fieldcrypt.Keyring, 
 	if err != nil {
 		return ChannelAccount{}, err
 	}
-	if in.TokenKind != TokenPageUser && in.TokenKind != TokenSystemUser {
+	cmd := SubscribePageKind
+	switch {
+	case in.Channel == ChannelPancake && in.TokenKind == TokenPancakePage:
+		cmd = ""
+	case in.Channel == ChannelPancake, in.TokenKind != TokenPageUser && in.TokenKind != TokenSystemUser:
 		return ChannelAccount{}, ErrInvalidTokenKind
 	}
 	if err := putRoute(ctx, tx, kind, in.PageID); err != nil {
@@ -210,7 +221,7 @@ func (w Writer) Connect(ctx context.Context, tx pgx.Tx, kr *fieldcrypt.Keyring, 
 	if r.Inserted {
 		action = "channel.connected"
 	}
-	return w.record(ctx, tx, actor, r.ID, action, SubscribePageKind, func(a ChannelAccount) map[string]any {
+	return w.record(ctx, tx, actor, r.ID, action, cmd, func(a ChannelAccount) map[string]any {
 		return map[string]any{"channel": a.Channel, "external_id": a.ExternalID, "token_kind": a.TokenKind, "status": a.Status}
 	})
 }
@@ -257,8 +268,8 @@ func (w Writer) Disconnect(ctx context.Context, tx pgx.Tx, id uuid.UUID, actor i
 		return ChannelAccount{}, err
 	}
 	kind := UnsubscribePageKind
-	if cur.Channel == channelZalo {
-		// Zalo không có API hủy webhook: xóa cặp token ngay, không lệnh (Task 673).
+	if cur.Channel == channelZalo || cur.Channel == ChannelPancake {
+		// Zalo, Pancake không có API hủy webhook: xóa token ngay, không lệnh (Task 673).
 		if err := ClearCredentials(ctx, tx, id); err != nil {
 			return ChannelAccount{}, err
 		}

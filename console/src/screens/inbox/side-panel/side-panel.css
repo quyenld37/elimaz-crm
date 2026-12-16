@@ -3,6 +3,15 @@
 .side {
   min-width: 0;
 }
+/* Hàng tab Thông tin / Tạo đơn dính đầu khung phải khi cuộn. */
+.side > .ui-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+  padding: 0 var(--space-md);
+  border-bottom: 1px solid var(--rule);
+}
 .side .cust {
   padding: var(--space-md);
   display: grid;

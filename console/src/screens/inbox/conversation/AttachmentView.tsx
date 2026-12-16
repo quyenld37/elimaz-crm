@@ -117,6 +117,66 @@ function FileAttachment({ conversationId, a }: { conversationId: string; a: Chat
   );
 }
 
+/** Chỉ hiện link https của kênh (không javascript:, data:, http:). */
+const safeLink = (u: string | undefined) => (u?.startsWith("https://") === true ? u : undefined);
+
+const GONE_TEXT: Readonly<Record<string, string>> = {
+  image: "Ảnh đã hết hạn",
+  sticker: "Nhãn dán đã hết hạn",
+  video: "Video đã hết hạn",
+};
+
+/**
+ * Tệp CRM không lưu, chỉ giữ link của kênh (status link, kênh Pancake; chủ shop 16/12/2026, mockup ux-1612): ảnh, nhãn
+ * dán, video hiện thẳng từ link; link hết hạn (ảnh lỗi) → "… đã hết hạn · Mở trên Pancake". Tệp khác là một liên kết.
+ */
+function LinkAttachment({ a, outgoing }: { a: ChatAttachment; outgoing: boolean }) {
+  const [gone, setGone] = useState(false);
+  const url = safeLink(a.url);
+  const label = `${a.type === "sticker" ? "Nhãn dán" : a.type === "video" ? "Video" : "Ảnh"} ${outgoing ? "shop gửi" : "khách gửi"}`;
+  if (url === undefined || gone)
+    return (
+      <div className="att-gone" role="note">
+        <b>{GONE_TEXT[a.type] ?? "Tệp đã hết hạn"}</b>
+        <span className="small muted">Kênh không còn giữ tệp này.</span>
+        <Button variant="text" href="https://pancake.vn" target="_blank" rel="noreferrer noopener">
+          Mở trên Pancake
+        </Button>
+      </div>
+    );
+  const onError = () => {
+    setGone(true);
+  };
+  if (a.type === "image" || a.type === "sticker")
+    return (
+      <div className="att-view">
+        <img
+          className={a.type === "sticker" ? "att-sticker" : "att-img"}
+          src={url}
+          alt={label}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={onError}
+        />
+      </div>
+    );
+  if (a.type === "video" || a.type === "audio")
+    return (
+      <div className="att-view">
+        {a.type === "video" ? (
+          <video className="att-img" src={url} controls preload="metadata" aria-label={label} onError={onError} />
+        ) : (
+          <audio src={url} controls preload="metadata" aria-label={label} onError={onError} />
+        )}
+      </div>
+    );
+  return (
+    <Button variant="text" href={url} target="_blank" rel="noreferrer noopener">
+      {a.name ?? "Mở tệp"}
+    </Button>
+  );
+}
+
 export function AttachmentView({
   conversationId,
   attachments,
@@ -129,7 +189,9 @@ export function AttachmentView({
   return (
     <>
       {attachments.map((a, i) =>
-        a.type === "image" ? (
+        a.status === "link" ? (
+          <LinkAttachment key={`l${String(i)}`} a={a} outgoing={outgoing} />
+        ) : a.type === "image" ? (
           <ImageAttachment key={a.fileId ?? i} conversationId={conversationId} a={a} outgoing={outgoing} />
         ) : (
           <FileAttachment key={a.fileId ?? i} conversationId={conversationId} a={a} />

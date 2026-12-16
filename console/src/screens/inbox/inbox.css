@@ -105,18 +105,27 @@
   color: var(--muted);
 }
 
-/* Bố cục: danh sách 330 | hội thoại | khung khách 300. 760–1099: hai cột, khung khách là tấm trượt từ dưới. Dưới 760:
+/* Bố cục (mockup ux-1612, bố cục Pancake): danh sách 340 | hội thoại | khung phải 420 (hai tab Thông tin, Tạo đơn) từ
+   1400 px; 1100–1399: 300 | hội thoại | 320. 760–1099: hai cột, khung khách là tấm trượt từ dưới. Dưới 760:
    mỗi lúc một màn (/inbox chỉ danh sách, /inbox/:id chỉ hội thoại). */
 .chat {
   display: grid;
-  grid-template-columns: 330px minmax(0, 1fr) 300px;
+  grid-template-columns: 340px minmax(0, 1fr) 420px;
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
   background: var(--paper);
 }
 .chat.is-2 {
-  grid-template-columns: 330px minmax(0, 1fr);
+  grid-template-columns: 340px minmax(0, 1fr);
+}
+@media (max-width: 1399px) {
+  .chat {
+    grid-template-columns: 300px minmax(0, 1fr) 320px;
+  }
+  .chat.is-2 {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
 }
 .chat > * {
   min-width: 0;
@@ -729,4 +738,16 @@
 }
 .more-btn .ui-btn:hover:not(:disabled) {
   background: var(--accent-soft);
+}
+
+/* Ô chọn nền tảng đầu danh sách (mockup ux-1612). */
+.platform-sel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.platform-sel > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
 }

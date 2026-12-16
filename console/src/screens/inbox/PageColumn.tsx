@@ -50,7 +50,7 @@ export function PageColumn({ accounts, counts, value, onChange, menuExtra, extra
     ...accounts.map((a) => ({
       id: a.id,
       name: a.name,
-      badge: channelBadge(a.channel),
+      badge: channelBadge(a),
       chip: accountChip(a),
       unread: unreadOf(a.id),
     })),

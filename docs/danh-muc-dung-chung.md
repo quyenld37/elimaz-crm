@@ -1020,6 +1020,7 @@ func HTTPClient(hc *http.Client, timeout time.Duration) *http.Client
 func JSONRequest(ctx context.Context, method, rawURL string, body any) (*http.Request, error)
 func Logger(lg *slog.Logger) *slog.Logger
 func Redact(s, secret string) string
+func RetryAfter(h http.Header) time.Duration
 func SentFor[S ~string](wrote bool, notSent, maybeSent S) S
 type BuildError struct{ Err error }
 func (e *BuildError) Error() string

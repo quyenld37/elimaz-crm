@@ -186,9 +186,12 @@ func chatHistoryOut(m conversation.ChatMessage) gen.ChatMessage {
 	return out
 }
 
-// historyAttachmentOut: tệp đính kèm chỉ có mã tệp, loại, trạng thái, tên (đường dẫn lấy bằng getAttachmentUrl).
+// historyAttachmentOut: tệp đính kèm có mã tệp, loại, trạng thái, tên (đường dẫn lấy bằng getAttachmentUrl); mục link
+// (kênh Pancake, CRM không lưu tệp) có thêm url của kênh.
 func historyAttachmentOut(a conversation.MessageAttachment) gen.ChatAttachment {
-	return gen.ChatAttachment{Type: a.Type, Status: a.Status, FileId: optUUIDOut(a.FileID), Name: nonEmpty(a.Name)}
+	return gen.ChatAttachment{
+		Type: a.Type, Status: a.Status, FileId: optUUIDOut(a.FileID), Name: nonEmpty(a.Name), URL: nonEmpty(a.URL),
+	}
 }
 
 // GetConversationCustomerCard (GET /api/v1/conversations/{id}/customer-card).

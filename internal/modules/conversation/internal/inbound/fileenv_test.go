@@ -92,6 +92,15 @@ const (
 
 func newFileEnv(t *testing.T) *fileEnv {
 	t.Helper()
+	return newFileEnvWith(t, func(c *fake.Chat) channel.MessagingAdapter { return c })
+}
+
+// noDownloader là kênh giả không có channel.AttachmentDownloader (như Pancake: CRM chỉ giữ link của kênh).
+type noDownloader struct{ channel.MessagingAdapter }
+
+// newFileEnvWith như newFileEnv, bộ adapter đăng ký là wrap(kênh giả).
+func newFileEnvWith(t *testing.T, wrap func(*fake.Chat) channel.MessagingAdapter) *fileEnv {
+	t.Helper()
 	conversation.RegisterFilePurposes()
 	s := testkit.OpenStaff(t)
 	e := &fileEnv{
@@ -110,7 +119,7 @@ func newFileEnv(t *testing.T) *fileEnv {
 			return channel.StoreCredentials(t.Context(), tx, kr, p.page, "tok", "page_user")
 		})
 	}
-	reg, err := channel.NewRegistry(e.chat)
+	reg, err := channel.NewRegistry(wrap(e.chat))
 	if err != nil {
 		t.Fatal(err)
 	}

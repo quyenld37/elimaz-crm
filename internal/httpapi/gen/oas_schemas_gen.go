@@ -10679,9 +10679,13 @@ type ChatAttachment struct {
 	FileId OptUUID `json:"fileId"`
 	// Image, video, audio, file, sticker, fallback.
 	Type string `json:"type"`
-	// Trạng thái tệp ở CRM (đường dẫn lấy bằng getAttachmentUrl).
+	// Trạng thái tệp ở CRM (đường dẫn lấy bằng getAttachmentUrl); link = CRM không lưu
+	// tệp, hiện từ url.
 	Status string    `json:"status"`
 	Name   OptString `json:"name"`
+	// Đường dẫn tệp trên máy chủ của kênh (chỉ khi status link; kênh Pancake, có thể
+	// hết hạn).
+	URL OptString `json:"url"`
 }
 
 // GetFileId returns the value of FileId.
@@ -10704,6 +10708,11 @@ func (s *ChatAttachment) GetName() OptString {
 	return s.Name
 }
 
+// GetURL returns the value of URL.
+func (s *ChatAttachment) GetURL() OptString {
+	return s.URL
+}
+
 // SetFileId sets the value of FileId.
 func (s *ChatAttachment) SetFileId(val OptUUID) {
 	s.FileId = val
@@ -10722,6 +10731,11 @@ func (s *ChatAttachment) SetStatus(val string) {
 // SetName sets the value of Name.
 func (s *ChatAttachment) SetName(val OptString) {
 	s.Name = val
+}
+
+// SetURL sets the value of URL.
+func (s *ChatAttachment) SetURL(val OptString) {
+	s.URL = val
 }
 
 // Ref: #/components/schemas/ChatCustomerCardInfo

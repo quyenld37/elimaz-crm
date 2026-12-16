@@ -7,6 +7,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/adapters/facebook"
 	"elimaz.com.vn/crm/internal/adapters/fake"
+	"elimaz.com.vn/crm/internal/adapters/pancake"
 	"elimaz.com.vn/crm/internal/adapters/zalo"
 	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/conversation"
@@ -52,7 +53,7 @@ type m4Parts struct {
 // hiện thực là nil và bị bỏ) và gom phần chạy nền của channel, conversation (kế hoạch M4, Task 143). Task M4 sau chỉ
 // sửa tệp của adapter hay phần của mình, không sửa tệp này. Hai phần trùng tên → lỗi khởi động.
 func wireM4(cfg config.Config, d m4Deps) (m4Parts, error) {
-	reg, err := channel.NewRegistry(facebook.Adapter(cfg), fake.Adapter(cfg), zalo.Adapter(cfg))
+	reg, err := channel.NewRegistry(facebook.Adapter(cfg), fake.Adapter(cfg), zalo.Adapter(cfg), pancake.Adapter(cfg))
 	if err != nil {
 		return m4Parts{}, fmt.Errorf("dựng bộ adapter kênh: %w", err)
 	}
