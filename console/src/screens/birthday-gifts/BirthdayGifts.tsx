@@ -1,11 +1,13 @@
-// Màn Quà sinh nhật /khuyen-mai/qua-sinh-nhat (kế hoạch M5 Task 209 / M5-26, bốn tab theo Task 450; API Task 468;
-// mockup docs/mockups/m5/birthday-gifts.html). Đầu trang: cài đặt đang dùng và lượt chạy cuối, bốn số tổng như mockup
-// (Cần nhắn, Sắp gửi · 7 ngày tới, Mã đã dùng · năm, Khách đã lưu; số của máy chủ, Task 487); "Tạo mã ngay" là nút phụ trong khung trạng thái (W7). Tab giữ trên địa chỉ (?tab=), đợt đang mở (?dot=). Chỉ vẽ hành vi API có; quyền ghi promotion.birthday.manage.
+// Màn Quà sinh nhật /khuyen-mai/qua-sinh-nhat (kế hoạch M5 Task 209 / M5-26; API Task 468; bố cục theo mockup
+// docs/mockups/ux-1612 chủ shop chốt 16/12). Màn chính: dòng cài đặt (Đổi cài đặt, Chạy ngay… có hộp xác nhận số khách
+// đến hạn), bốn số tổng (số của máy chủ, Task 487), khối "Cần nhắn tay" và lịch "7 ngày tới". Tất cả khách (?tab=khach),
+// Cài đặt quà (?tab=cai-dat) và Đợt mã (?tab=dot-ma, đợt đang mở ?dot=) là màn con mở từ nút. Chỉ vẽ hành vi API có;
+// quyền ghi promotion.birthday.manage.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { runBirthdayGifts, type BirthdayRun, type BirthdaySettings } from "../../api";
-import { Button, Notice, PageHeader, Stack, StatTile, StatTiles, StatusChip, Tabs } from "../../ui";
+import { Button, Notice, PageHeader, Stack, StatTile, StatTiles, StatusChip, Tabs, confirm } from "../../ui";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { shortTime } from "../../app/time";
@@ -26,18 +28,19 @@ import {
 import { STATES } from "./birthdayRules";
 import { SettingsTab } from "./SettingsTab";
 import { TodoTab } from "./TodoTab";
+import { WeekCard } from "./WeekCard";
 import "../don/don.css";
 import "./birthday-gifts.css";
 import { BIRTHDAY_GUIDE } from "./guide";
 
-const TABS = [
-  ["can", "Cần nhắn"],
-  ["khach", "Tất cả khách"],
-  ["cai-dat", "Cài đặt quà"],
-  ["dot-ma", "Đợt mã"],
-] as const;
-type Tab = (typeof TABS)[number][0];
-const asTab = (v: string | null): Tab => TABS.find(([t]) => t === v)?.[0] ?? "can";
+const VIEWS = ["can", "khach", "cai-dat", "dot-ma"] as const;
+type View = (typeof VIEWS)[number];
+const asView = (v: string | null): View => VIEWS.find((t) => t === v) ?? "can";
+const SETTING_TABS = [
+  { key: "cai-dat", label: "Cài đặt quà" },
+  { key: "dot-ma", label: "Đợt mã" },
+];
+const PATH = "/khuyen-mai/qua-sinh-nhat";
 
 const TEXT_READ_ONLY =
   'Bạn chỉ xem được: cần quyền "Quản lý quà sinh nhật" để tạo mã, đánh dấu đã nhắn, xuất CSV và đổi cài đặt.';
@@ -61,30 +64,35 @@ function RunBox({
   run: { show: boolean; pending: boolean; onRun: () => void };
 }) {
   return (
-    <div className="box box-info stack-sm bg-run" data-testid="bg-run">
-      <p className="bg-run-row">
-        <StatusChip tone={s.enabled ? "current" : "off"}>{s.enabled ? "Đang bật" : "Đang tắt"}</StatusChip>{" "}
-        {`Giảm ${formatMoney(s.amount)} · gửi trước ${String(s.daysBefore)} ngày · dùng trong ${String(s.validDays)} ngày`}
-        <button type="button" className="linkbtn" onClick={onSettings}>
+    <div className="box box-info bg-run" data-testid="bg-run">
+      <StatusChip tone={s.enabled ? "current" : "off"}>{s.enabled ? "Đang bật" : "Đang tắt"}</StatusChip>
+      <div className="bg-run-text">
+        <p>
+          <b>{`Giảm ${formatMoney(s.amount)}`}</b>
+          {`${s.minOrder > 0 ? ` cho đơn từ ${formatMoney(s.minOrder)}` : ""} · gửi trước ${String(s.daysBefore)} ngày · dùng trong ${String(s.validDays)} ngày`}
+        </p>
+        {!s.enabled && (
+          <p className="small">
+            <b>Quà đang tắt:</b> CRM không tạo mã mới, kể cả cho khách đã đến hạn; mã đã tạo vẫn dùng được tới hạn.
+          </p>
+        )}
+        <p className="small muted">{`${runText(s.lastRun)} Tự chạy mỗi giờ 9:00–21:00.`}</p>
+      </div>
+      <span className="row bg-run-acts">
+        <Button size="sm" onClick={onSettings}>
           Đổi cài đặt
-        </button>
+        </Button>
         {run.show && (
-          <Button size="sm" variant="secondary" loading={run.pending} onClick={run.onRun}>
-            {run.pending ? "Đang tạo mã…" : "Tạo mã ngay"}
+          <Button size="sm" loading={run.pending} loadingLabel="Đang tạo mã…" onClick={run.onRun}>
+            Chạy ngay…
           </Button>
         )}
-      </p>
-      {!s.enabled && (
-        <p>
-          <b>Quà đang tắt:</b> CRM không tạo mã mới, kể cả cho khách đã đến hạn; mã đã tạo vẫn dùng được tới hạn.
-        </p>
-      )}
-      <p className="small">{`${runText(s.lastRun)} Lịch tự chạy mỗi giờ trong 9:00–21:00.`}</p>
+      </span>
     </div>
   );
 }
 
-/** Ô số (ui/StatTile) bọc một khung mang data-testid; "Cần nhắn" tô đỏ khi còn mã phải nhắn tay (việc phải làm ngay). */
+/** Ô số (ui/StatTile) bọc một khung mang data-testid; "Cần nhắn tay" tô đỏ khi còn mã phải nhắn (việc phải làm ngay). */
 function Kpi(o: { id: string; label: string; value: string; note: string; bad?: boolean }) {
   return (
     <div className="bg-kpi" data-testid={o.id}>
@@ -101,12 +109,16 @@ function Kpis({ enabled }: { enabled: boolean }) {
   const n = (v: number | undefined) => (v === undefined ? (totals.isError ? "—" : "…") : NUM.format(v));
   const todoCount = todo.data?.items.length;
   const saved = c === undefined ? undefined : STATES.reduce((sum, s) => sum + c[s], 0);
+  const usedPct =
+    year === undefined || year.issued === 0
+      ? "mã đã tặng"
+      : `${String(Math.round((year.used * 100) / year.issued))}% mã đã tặng`;
   return (
     <div className="bg-kpis" data-testid="bg-kpis">
       <StatTiles label="Số tổng quà sinh nhật">
         <Kpi
           id="kpi-todo"
-          label="Cần nhắn"
+          label="Cần nhắn tay"
           value={
             todoCount === undefined
               ? todo.isError
@@ -119,15 +131,15 @@ function Kpis({ enabled }: { enabled: boolean }) {
         />
         <Kpi
           id="kpi-week"
-          label="Sắp gửi · 7 ngày tới"
+          label="Sắp gửi mã · 7 ngày tới"
           value={n(totals.data?.upcomingWeek)}
-          note={enabled ? "khách đủ điều kiện" : "quà đang tắt, chưa tạo mã"}
+          note={enabled ? "sẽ nhận mã tự động" : "quà đang tắt, chưa tạo mã"}
         />
         <Kpi
           id="kpi-used"
           label={year === undefined ? "Mã đã dùng · năm nay" : `Mã đã dùng · năm ${String(year.year)}`}
           value={year === undefined ? n(undefined) : `${NUM.format(year.used)} / ${NUM.format(year.issued)}`}
-          note="mã đã tặng"
+          note={usedPct}
         />
         <Kpi
           id="kpi-saved"
@@ -142,43 +154,71 @@ function Kpis({ enabled }: { enabled: boolean }) {
 
 export function BirthdayGifts() {
   const [params, setParams] = useSearchParams();
-  const tab = asTab(params.get("tab"));
+  const view = asView(params.get("tab"));
   const perms = usePerms();
   const canManage = perms.can(MANAGE);
   const qc = useQueryClient();
   const settings = useGiftSettings();
   const todo = useTodo();
+  const totals = useTotals();
   const [toast, setToast] = useState<string | null>(null);
   const [busyRun, setBusyRun] = useState(false);
   const runNow = useWriteAction((key: string) => unwrap(runBirthdayGifts({ headers: headers(key) })));
 
-  const go = (t: Tab, extra: Record<string, string> = {}) => {
-    setParams({ tab: t, ...extra });
+  const go = (t: View, extra: Record<string, string> = {}) => {
+    setToast(null);
+    setParams(t === "can" ? {} : { tab: t, ...extra });
   };
-  const onRun = () => {
+  const onRun = async () => {
+    const due = totals.data?.stateCounts.due;
+    const ok = await confirm({
+      title: "Chạy tạo mã ngay?",
+      body:
+        due === undefined
+          ? "CRM tạo mã cho khách đến hạn; website gửi qua Zalo, email với khách đồng ý kênh đó."
+          : `${NUM.format(due)} khách đến hạn sẽ được tạo mã; website gửi qua Zalo, email với khách đồng ý kênh đó. Mã không gửi được hiện ở "Cần nhắn tay".`,
+      confirmLabel: "Chạy ngay",
+    });
+    if (!ok) return;
     setBusyRun(false);
     setToast(null);
-    void runNow.run(undefined).then((r) => {
-      if (r.ok) {
-        setToast(`Đã chạy xong: ${String(r.data.given)} mã mới, ${String(r.data.failed)} lỗi.`);
-        reloadBirthday(qc);
-      } else if (r.error instanceof ApiError && r.error.code === "another_run_in_progress") {
-        runNow.reset();
-        setBusyRun(true);
-      }
-    });
+    const r = await runNow.run(undefined);
+    if (r.ok) {
+      setToast(`Đã chạy xong: ${String(r.data.given)} mã mới, ${String(r.data.failed)} lỗi.`);
+      reloadBirthday(qc);
+    } else if (r.error instanceof ApiError && r.error.code === "another_run_in_progress") {
+      runNow.reset();
+      setBusyRun(true);
+    }
   };
   const enabled = settings.data?.enabled ?? true;
-  const todoCount = todo.data?.items.length;
+  const sub = view === "khach" ? "Tất cả khách" : view === "can" ? undefined : "Cài đặt quà";
 
   return (
     <div className="bg">
       <Stack gap="lg">
         <PageHeader
           guide={BIRTHDAY_GUIDE}
-          title="Quà sinh nhật"
-          crumbs={[{ label: "Khuyến mãi" }, { label: "Quà sinh nhật" }]}
-          meta="Khách lưu ngày sinh ở trang cảm ơn của website. Trước sinh nhật, CRM tạo mỗi khách một mã chỉ dùng một lần cho đơn giao tới đúng số của khách; website tự gửi qua Zalo, email với khách đồng ý kênh đó."
+          title={sub ?? "Quà sinh nhật"}
+          crumbs={
+            sub === undefined
+              ? [{ label: "Khuyến mãi" }, { label: "Quà sinh nhật" }]
+              : [{ label: "Khuyến mãi" }, { label: "Quà sinh nhật", to: PATH }, { label: sub }]
+          }
+          meta={
+            sub === undefined ? "Khách lưu ngày sinh trên website · CRM tự tạo mã và gửi trước sinh nhật" : undefined
+          }
+          actions={
+            sub === undefined ? undefined : (
+              <Button
+                onClick={() => {
+                  go("can");
+                }}
+              >
+                ← Quà sinh nhật
+              </Button>
+            )
+          }
         />
         {perms.loaded && !canManage && <Notice tone="info">{TEXT_READ_ONLY}</Notice>}
         {busyRun && (
@@ -187,37 +227,52 @@ export function BirthdayGifts() {
           </Notice>
         )}
         {runNow.message !== null && <Notice tone="err">{runNow.message}</Notice>}
-        {settings.isError ? (
-          <ErrorBox error={settings.error} />
-        ) : settings.data !== undefined ? (
-          <RunBox
-            s={settings.data}
-            onSettings={() => {
-              go("cai-dat");
-            }}
-            run={{ show: canManage, pending: runNow.pending, onRun }}
-          />
-        ) : null}
-        <Kpis enabled={enabled} />
-
-        <Stack gap="md">
-          <Tabs
-            label="Quà sinh nhật"
-            tabs={TABS.map(([t, label]) => ({
-              key: t,
-              label: t === "can" && todoCount !== undefined ? `${label} (${String(todoCount)})` : label,
-            }))}
-            value={tab}
-            onChange={(k) => {
-              go(asTab(k));
-            }}
-          />
-          <Toast text={toast} />
+        <Toast text={toast} />
+        {view === "can" && (
+          <>
+            {settings.isError ? (
+              <ErrorBox error={settings.error} />
+            ) : settings.data !== undefined ? (
+              <RunBox
+                s={settings.data}
+                onSettings={() => {
+                  go("cai-dat");
+                }}
+                run={{
+                  show: canManage,
+                  pending: runNow.pending,
+                  onRun: () => {
+                    void onRun();
+                  },
+                }}
+              />
+            ) : null}
+            <Kpis enabled={enabled} />
+            <div className="bg-main">
+              <TodoTab todo={todo} canManage={canManage} onToast={setToast} />
+              <WeekCard
+                enabled={enabled}
+                onAll={() => {
+                  go("khach");
+                }}
+              />
+            </div>
+          </>
+        )}
+        {view === "khach" && <CustomersTab enabled={enabled} canManage={canManage} onToast={setToast} />}
+        {(view === "cai-dat" || view === "dot-ma") && (
           <Stack gap="md">
-            {tab === "can" && <TodoTab todo={todo} canManage={canManage} onToast={setToast} />}
-            {tab === "khach" && <CustomersTab enabled={enabled} canManage={canManage} onToast={setToast} />}
-            {tab === "cai-dat" && <SettingsTab settings={settings} canManage={canManage} onToast={setToast} />}
-            {tab === "dot-ma" && (
+            <Tabs
+              label="Cài đặt quà sinh nhật"
+              tabs={SETTING_TABS}
+              value={view}
+              onChange={(k) => {
+                go(asView(k));
+              }}
+            />
+            {view === "cai-dat" ? (
+              <SettingsTab settings={settings} canManage={canManage} onToast={setToast} />
+            ) : (
               <BatchList
                 open={params.get("dot") ?? ""}
                 onOpen={(id) => {
@@ -229,7 +284,7 @@ export function BirthdayGifts() {
               />
             )}
           </Stack>
-        </Stack>
+        )}
       </Stack>
     </div>
   );

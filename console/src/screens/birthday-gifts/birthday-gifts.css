@@ -37,32 +37,6 @@
   gap: 2px;
   min-width: 0;
 }
-.bg .selbar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  flex-wrap: wrap;
-  background: var(--ink);
-  color: var(--paper);
-  border-radius: var(--r-box);
-  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md);
-}
-.bg .selbar .btn {
-  border-color: var(--paper);
-  background: var(--ink);
-  color: var(--paper);
-}
-.bg .selbar .btn-dark {
-  background: var(--paper);
-  color: var(--ink);
-}
-.bg .c-chk {
-  width: 48px;
-}
-.bg .c-chk .check {
-  min-width: var(--tap);
-  justify-content: center;
-}
 .bg .set-g {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -92,13 +66,6 @@
     width: 30%;
   }
 }
-/* W7: dòng trạng thái một hàng, nút phụ "Tạo mã ngay" cuối hàng. */
-.bg .bg-run-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-}
 
 /* Bảng "Cần nhắn" trên laptop: cột Khách rộng tới trần cột chữ, ba nút thao tác một hàng (không xếp hai tầng). */
 @media (min-width: 760px) {
@@ -111,4 +78,157 @@
   .bg .bg-act {
     flex-wrap: nowrap;
   }
+}
+
+/* ux-1612 (chủ shop chốt 16/12): dòng cài đặt một hàng (chip · chữ · hai nút cuối hàng). */
+.bg .bg-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+}
+.bg .bg-run-text {
+  flex: 1 1 320px;
+  display: grid;
+  gap: 2px;
+}
+.bg .bg-run-acts {
+  flex-wrap: nowrap;
+}
+
+/* Hai khối dưới: Cần nhắn tay (2 phần) và 7 ngày tới (1 phần); điện thoại xếp dọc. */
+.bg .bg-main {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: start;
+}
+@media (max-width: 1099px) {
+  .bg .bg-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.bg .bg-card h2 {
+  margin: 0;
+}
+
+/* Cần nhắn tay: mỗi khách một dòng, tờ lịch ngày sinh bên trái. */
+.bg .bg-todo,
+.bg .bg-daylist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.bg .bg-todo-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-ms);
+  padding: var(--space-ms) 0;
+  border-top: 1px solid var(--rule);
+}
+.bg .bg-todo-row:first-child {
+  border-top: 0;
+}
+.bg .bg-todo-who {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.bg .bg-cal {
+  flex: none;
+  width: 48px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  overflow: hidden;
+  text-align: center;
+  background: var(--paper);
+}
+.bg .bg-cal small {
+  display: block;
+  background: var(--band);
+  color: var(--paper);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 0;
+}
+.bg .bg-cal b {
+  display: block;
+  font-size: 16px;
+  padding: 2px 0 4px;
+  color: var(--title);
+}
+.bg .bg-cal-today small {
+  background: var(--accent);
+}
+@media (max-width: 759px) {
+  .bg .bg-todo-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .bg .bg-todo-row .bg-act {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
+}
+
+/* 7 ngày tới: bảy ô ngày; ô có khách tô chàm nhạt, bấm xem khách. */
+.bg .bg-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+.bg .bg-day {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-sm) 2px;
+  border: 0;
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  min-height: var(--tap);
+}
+.bg .bg-day b {
+  font-size: 16px;
+  color: var(--title);
+}
+.bg .bg-day-on {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  cursor: pointer;
+}
+.bg .bg-day[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.bg .bg-daylist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--rule);
+}
+.bg .bg-daylist-r {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex: none;
+}
+/* Cột tên giữ tối thiểu 160px; nút thao tác không co; mã dài (dữ liệu khó) cắt "…" thay vì đẩy tên. */
+.bg .bg-todo-who {
+  min-width: 160px;
+}
+.bg .bg-todo-row > .bg-act {
+  flex: none;
+}
+.bg .bg-act .code {
+  display: inline-block;
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }

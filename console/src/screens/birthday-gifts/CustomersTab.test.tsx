@@ -29,7 +29,8 @@ const open = async () => {
   renderAt(`${PATH}?tab=khach`);
   return screen.findByRole("row", { name: /Khách 0/ });
 };
-const lastCall = () => fake.customerCalls.at(-1);
+/** Lần đọc danh sách gần nhất (bỏ lần đọc số tổng limit=1 của màn chính). */
+const lastCall = () => fake.customerCalls.filter((q) => q.get("limit") !== "1").at(-1);
 
 describe("Tất cả khách", () => {
   it("mỗi trạng thái một dòng, chữ như mockup; lọc tháng mặc định tháng hiện tại", async () => {

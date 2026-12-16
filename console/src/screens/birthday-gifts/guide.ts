@@ -7,17 +7,17 @@ export const BIRTHDAY_GUIDE: GuideContent = {
     {
       label: "Nhắn tay",
       steps: [
-        "Tab **Cần nhắn** là mã chưa gửi tự động được cho khách.",
+        "Khối **Cần nhắn tay** là mã chưa gửi tự động được cho khách.",
         "Bấm **Chép tin**, rồi **Mở Zalo ↗** và dán tin vào cuộc trò chuyện.",
-        "Gửi xong bấm **Đã nhắn**.",
+        "Gửi xong bấm **✓ Đã nhắn**.",
       ],
     },
     {
       label: "Đổi cài đặt",
       steps: [
-        "Mở tab **Cài đặt quà**.",
+        "Bấm **Đổi cài đặt** ở dòng cài đặt đầu màn.",
         "Sửa mức giảm, đơn tối thiểu, gửi trước bao nhiêu ngày, dùng trong bao lâu.",
-        "Bấm **Lưu cài đặt**. Muốn tạo mã ngay thì bấm **Tạo mã ngay**.",
+        "Bấm **Lưu cài đặt**. Muốn tạo mã ngay thì về màn chính bấm **Chạy ngay…**.",
       ],
       tip: "Cài đặt mới chỉ áp cho mã tạo từ lần chạy sau; tắt quà thì mã đã tạo vẫn dùng được.",
     },

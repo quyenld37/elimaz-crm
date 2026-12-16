@@ -1,17 +1,18 @@
-// Tab "Cần nhắn" của màn Quà sinh nhật (mockup trạng thái A): mã chưa gửi tự động (khách không đồng ý Zalo, email, hay
-// gửi lỗi), sinh nhật gần nhất trước. Chép tin (đúng mẫu tin của website), mở Zalo với số đầy đủ, "Đã nhắn" một hay
-// nhiều mã (markBirthdayMessaged). Bảng chỉ hiện số che giữa.
+// Khối "Cần nhắn tay" của màn Quà sinh nhật (mockup ux-1612 chốt 16/12): mã chưa gửi tự động (khách không đồng ý Zalo,
+// email, hay gửi lỗi), sinh nhật gần nhất trước. Mỗi khách một dòng có tờ lịch ngày sinh; bấm mã để chép mã, Chép tin
+// (đúng mẫu tin của website), Mở Zalo với số đầy đủ, "Đã nhắn" (markBirthdayMessaged). Chỉ hiện số che giữa.
 import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { useState } from "react";
 import { markBirthdayMessaged, type BirthdayGift, type BirthdayGiftList } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, DataTable, Notice } from "../../ui";
-import { ErrorBox, Who } from "./BirthdayParts";
+import { Button, Count, Notice } from "../../ui";
+import { ErrorBox } from "./BirthdayParts";
 import { TODO_LIMIT, headers, reloadBirthday } from "./birthdayData";
-import { birthdayInText, giftMessage, lastDay, maskPhone, zaloLink } from "./birthdayRules";
+import { birthdayInText, giftMessage, maskPhone, zaloLink } from "./birthdayRules";
 
-const two = (n: number) => String(n).padStart(2, "0");
+/** Vì sao mã này phải nhắn tay. */
+const whyText = (g: BirthdayGift) =>
+  !g.zalo && !g.mail ? "khách chưa đồng ý nhận Zalo, email" : "chưa gửi tự động được";
 
 export function TodoTab(o: {
   todo: UseQueryResult<BirthdayGiftList>;
@@ -19,142 +20,113 @@ export function TodoTab(o: {
   onToast: (t: string | null) => void;
 }) {
   const qc = useQueryClient();
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const mark = useWriteAction((key: string, codes: string[]) =>
     unwrap(markBirthdayMessaged({ body: { codes }, headers: headers(key) })),
   );
-  if (o.todo.isError) return <ErrorBox error={o.todo.error} />;
   const items = o.todo.data?.items;
-  if (items === undefined) return null;
-  if (items.length === 0)
-    return (
-      <div className="empty">
-        <h2>Không có mã nào cần nhắn tay</h2>
-        <p className="muted">Mã mới đều đã được website gửi tự động.</p>
-      </div>
-    );
-  const shown = new Set(items.map((g) => g.code));
-  const sel = [...picked].filter((c) => shown.has(c));
 
-  const copy = (g: BirthdayGift) => {
-    navigator.clipboard.writeText(giftMessage(g)).then(
+  const toClipboard = (text: string, done: string) => {
+    navigator.clipboard.writeText(text).then(
       () => {
-        o.onToast(`Đã chép tin cho ${g.fullName}. Dán vào Zalo rồi bấm "Đã nhắn".`);
+        o.onToast(done);
       },
       () => {
-        o.onToast("Trình duyệt không cho chép tin. Cho phép trang chép vào bộ nhớ tạm rồi bấm lại.");
+        o.onToast("Trình duyệt không cho chép. Cho phép trang chép vào bộ nhớ tạm rồi bấm lại.");
       },
     );
   };
-  const markCodes = (codes: string[]) => {
+  const markCode = (code: string) => {
     o.onToast(null);
-    void mark.run(codes).then((r) => {
+    void mark.run([code]).then((r) => {
       if (!r.ok) return;
-      const done = r.data.marked.length;
-      const before = codes.length - done;
-      o.onToast(
-        before > 0
-          ? `Đã ghi đã nhắn ${String(done)} mã; ${String(before)} mã đã được ghi trước đó.`
-          : `Đã ghi đã nhắn ${String(done)} mã.`,
-      );
-      setPicked(new Set());
+      o.onToast(r.data.marked.length === 0 ? "Mã này đã được ghi đã nhắn trước đó." : "Đã ghi đã nhắn 1 mã.");
       reloadBirthday(qc);
     });
   };
 
-  return (
-    <>
-      {o.canManage && sel.length > 0 && (
-        <div className="selbar">
-          <span className="grow">{`Đã chọn ${String(sel.length)} khách`}</span>
-          <Button
-            onClick={() => {
-              setPicked(new Set());
-            }}
-          >
-            Bỏ chọn
-          </Button>
-          <Button
-            variant="primary"
-            loading={mark.pending}
-            onClick={() => {
-              markCodes(sel);
-            }}
-          >
-            Đánh dấu đã nhắn
-          </Button>
+  function body() {
+    if (o.todo.isError) return <ErrorBox error={o.todo.error} />;
+    if (items === undefined) return null;
+    if (items.length === 0)
+      return (
+        <div className="empty">
+          <h3>Không có mã nào cần nhắn tay</h3>
+          <p className="muted">Mã mới đều đã được website gửi tự động.</p>
         </div>
-      )}
-      {mark.message !== null && <Notice tone="err">{mark.message}</Notice>}
-      <DataTable
-        caption="Mã cần nhắn tay"
-        rows={items}
-        rowKey={(g) => g.code}
-        selection={
-          o.canManage
-            ? {
-                selected: picked,
-                onChange: (next) => {
-                  setPicked(next);
-                },
-                rowLabel: (g) => `Chọn ${g.fullName}`,
-              }
-            : undefined
-        }
-        columns={[
-          { key: "who", header: "Khách", cell: (g) => <Who name={g.fullName} phone={maskPhone(g.phone)} /> },
-          {
-            key: "bd",
-            header: "Sinh nhật",
-            cell: (g) => (
-              <>
-                <span className="num">{`${two(g.day)}/${two(g.month)}`}</span>
+      );
+    return (
+      <ul className="bg-todo" aria-label="Mã cần nhắn tay">
+        {items.map((g) => (
+          <li key={g.code} className="bg-todo-row" aria-label={g.fullName}>
+            <span className={`bg-cal${g.birthdayIn === 0 ? " bg-cal-today" : ""}`} aria-hidden="true">
+              <small>{`TH${String(g.month)}`}</small>
+              <b className="num">{g.day}</b>
+            </span>
+            <span className="bg-todo-who">
+              <b className="clamp2 wrap-any" title={g.fullName}>
+                {g.fullName}
+              </b>
+              <span className="small muted">
+                <span className="num">{maskPhone(g.phone)}</span>
                 {" · "}
-                <span className={g.birthdayIn === 0 ? "small err-text" : "small muted"}>
-                  {birthdayInText(g.birthdayIn)}
-                </span>
-              </>
-            ),
-          },
-          { key: "code", header: "Mã quà", cell: (g) => <span className="code">{g.code}</span> },
-          { key: "to", header: "Hạn dùng", cell: (g) => <span className="num small">{lastDay(g.validTo)}</span> },
-          {
-            key: "act",
-            header: "Thao tác",
-            cell: (g) => (
-              <div className="row bg-act">
+                <span>{birthdayInText(g.birthdayIn)}</span>
+                {` · ${whyText(g)}`}
+              </span>
+            </span>
+            <span className="row bg-act">
+              <Button
+                size="sm"
+                aria-label={`Chép mã ${g.code}`}
+                onClick={() => {
+                  toClipboard(g.code, `Đã chép mã ${g.code}.`);
+                }}
+              >
+                <span className="code">{g.code}</span> <span aria-hidden="true">⧉</span>
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  toClipboard(giftMessage(g), `Đã chép tin cho ${g.fullName}. Dán vào Zalo rồi bấm "Đã nhắn".`);
+                }}
+              >
+                Chép tin
+              </Button>
+              <Button size="sm" href={zaloLink(g.phone)} target="_blank">
+                Mở Zalo ↗
+              </Button>
+              {o.canManage && (
                 <Button
                   size="sm"
-                  variant="text"
+                  disabled={mark.pending}
                   onClick={() => {
-                    copy(g);
+                    markCode(g.code);
                   }}
                 >
-                  Chép tin
+                  ✓ Đã nhắn
                 </Button>
-                <Button size="sm" variant="text" href={zaloLink(g.phone)} target="_blank">
-                  Mở Zalo ↗
-                </Button>
-                {o.canManage && (
-                  <Button
-                    size="sm"
-                    disabled={mark.pending}
-                    onClick={() => {
-                      markCodes([g.code]);
-                    }}
-                  >
-                    Đã nhắn
-                  </Button>
-                )}
-              </div>
-            ),
-          },
-        ]}
-      />
-      {items.length >= TODO_LIMIT && (
-        <p className="hint">{`Đang hiện ${String(TODO_LIMIT)} mã đầu; đánh dấu xong sẽ hiện tiếp các mã còn lại.`}</p>
-      )}
-      <p className="hint">"Mở Zalo" mở cuộc trò chuyện với số đầy đủ của khách; danh sách chỉ hiện số che giữa.</p>
-    </>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <section className="card bg-card" aria-labelledby="bg-todo-h" data-testid="bg-todo">
+      <div className="row-between">
+        <h2 id="bg-todo-h" className="row">
+          Cần nhắn tay {items !== undefined && <Count n={items.length} />}
+        </h2>
+        <span className="small muted">Zalo, email không gửi được: nhắn tay bằng tin mẫu</span>
+      </div>
+      <div className="stack-sm">
+        {mark.message !== null && <Notice tone="err">{mark.message}</Notice>}
+        {body()}
+        {items !== undefined && items.length >= TODO_LIMIT && (
+          <p className="hint">{`Đang hiện ${String(TODO_LIMIT)} mã đầu; đánh dấu xong sẽ hiện tiếp các mã còn lại.`}</p>
+        )}
+      </div>
+    </section>
   );
 }
