@@ -141,8 +141,9 @@ async function permBox(page: Page, key: string) {
     .getByRole("navigation", { name: "Nhóm quyền" })
     .getByRole("button", { name: new RegExp(`^${group}`) })
     .click();
+  // Ô tích quyền là ui/Checkbox (khung .ui-ck, ô Checkbox shadcn role="checkbox"; Task 704).
   return page
-    .locator("label.perm")
+    .locator(".ui-ck")
     .filter({ has: page.locator("code", { hasText: new RegExp(`^${key.replace(".", "\\.")}$`) }) });
 }
 
@@ -181,7 +182,7 @@ forEachViewport((vp) => {
         .getByRole("navigation", { name: "Nhóm quyền" })
         .getByRole("button", { name: new RegExp(`^${g}`) })
         .click();
-      const boxes = page.locator("label.perm input");
+      const boxes = page.locator(".perm-list").getByRole("checkbox");
       await expect(boxes).toHaveCount(CATALOG.filter((p) => p.group === g).length);
       for (const b of await boxes.all()) {
         await expect(b).toBeChecked();
@@ -205,13 +206,13 @@ forEachViewport((vp) => {
     await page.getByRole("link", { name: "Tạo vai trò" }).click();
     await expect(page.getByRole("heading", { name: "Tạo vai trò" })).toBeVisible();
     const files = await permBox(page, "platform.files.manage");
-    await expect(files.locator("input")).toBeDisabled();
+    await expect(files.getByRole("checkbox")).toBeDisabled();
     await expect(files).toContainText("Bạn không có quyền này nên không cấp được");
     await expect(await permBox(page, "inventory.read")).toContainText("theo kho");
-    await expect((await permBox(page, "conversation.read")).locator("input")).toBeDisabled();
+    await expect((await permBox(page, "conversation.read")).getByRole("checkbox")).toBeDisabled();
     await page.getByLabel("Tên vai trò *").fill("Kho đêm");
-    await (await permBox(page, "catalog.read")).locator("input").check();
-    await (await permBox(page, "inventory.read")).locator("input").check();
+    await (await permBox(page, "catalog.read")).getByRole("checkbox").check();
+    await (await permBox(page, "inventory.read")).getByRole("checkbox").check();
     await expect(page.getByText("Quyền (2 đã chọn)")).toBeVisible();
     await noHorizontalScroll(page);
     await page.getByRole("button", { name: "Lưu", exact: true }).click();
@@ -230,7 +231,7 @@ forEachViewport((vp) => {
     const fake = await rolesApi(api);
     await page.goto(`/vai-tro/${rid(4)}`);
     await expect(page.getByText("Tự tạo · 1 người đang giữ")).toBeVisible();
-    await (await permBox(page, "inventory.stocktake")).locator("input").uncheck();
+    await (await permBox(page, "inventory.stocktake")).getByRole("checkbox").uncheck();
     fake.failNext = { status: 409, code: "role_name_taken" };
     await page.getByRole("button", { name: "Lưu", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText("Đã có vai trò cùng tên. Đặt tên khác.");
@@ -238,8 +239,8 @@ forEachViewport((vp) => {
     await page.getByRole("button", { name: "Lưu", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText("Vai trò vừa được người khác sửa, tải lại.");
     await page.getByRole("button", { name: "Tải lại" }).click();
-    await expect((await permBox(page, "inventory.stocktake")).locator("input")).toBeChecked();
-    await (await permBox(page, "inventory.stocktake")).locator("input").uncheck();
+    await expect((await permBox(page, "inventory.stocktake")).getByRole("checkbox")).toBeChecked();
+    await (await permBox(page, "inventory.stocktake")).getByRole("checkbox").uncheck();
     await page.getByRole("button", { name: "Lưu", exact: true }).click();
     await expect(page).toHaveURL(/\/vai-tro$/);
     const last = fake.writes.at(-1);

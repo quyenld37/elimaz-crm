@@ -100,7 +100,7 @@ forEachViewport((vp) => {
     await looksApi(api);
     await page.goto("/website/bo-phoi");
     await expect(page.getByText("7 bộ · 6/6 bật hiện trên trang chủ · 5 đang hiện")).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: "Trang chủ: bộ 7" })).toBeDisabled();
+    await expect(page.getByRole("switch", { name: "Trang chủ: bộ 7" })).toBeDisabled();
     await expect(page.getByPlaceholder("Đã đủ 3 sản phẩm — bỏ một món để thêm")).toBeVisible();
     await noHorizontalScroll(page);
     await shot(page, "danh-sach", vp.width);
@@ -112,7 +112,8 @@ forEachViewport((vp) => {
     // "Xóa…" nằm trong menu "…" của bộ phối đang chọn.
     await page.getByRole("button", { name: "Thao tác với bộ phối đang chọn" }).click();
     await page.getByRole("menuitem", { name: "Xóa…" }).click();
-    await expect(page.getByRole("dialog")).toContainText("sẽ không mở được nữa");
+    // Hỏi xóa bằng ConfirmPopover (Task 704 đợt 11): role alertdialog cạnh nút vừa bấm.
+    await expect(page.getByRole("alertdialog")).toContainText("sẽ không mở được nữa");
     await noHorizontalScroll(page);
     await shot(page, "xoa", vp.width);
   });

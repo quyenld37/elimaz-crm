@@ -171,6 +171,7 @@ Cập nhật 17/12. Đợt 1 đã commit 18e6eee3 (chưa push); đợt 1b (đưa
 | Ca 8: chức năng như cũ                                               | toàn bộ test console                                                                                                               | `npx vitest run`                                                                                                     | 274 tệp, 3215/3215 xanh (17/12, sau khi dựng lại trên shadcn)                                                          |
 | tsc, eslint, prettier                                                | —                                                                                                                                  | `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .`                                                         | xanh (17/12)                                                                                                           |
 | Cổng task (lint, mã sinh, dò trùng, test)                            | ci-task                                                                                                                            | chạy từ xa trên GitHub                                                                                               | XANH, run 49866995763 (17/12)                                                                                          |
+| Test trình duyệt (Playwright, API giả) không hỏng thêm so với main  | toàn bộ `console/e2e` (Chromium + WebKit)                                                                                          | `CRM_E2E_PORT=5149 npx playwright test`; cùng lệnh trên bản main 180dd524 (Chromium)                                 | 251 qua / 31 hỏng; cả 31 hỏng giống hệt trên main 180dd524 (40 hỏng), không ca mới (17/12)                               |
 | Đợt 1b: mã shadcn đúng bản gốc                                       | chạy lại CLI, so thư mục                                                                                                           | `ls src/components/ui \| sed 's/\.tsx$//' \| xargs npx shadcn@4.24.1 add --overwrite -y` rồi `diff -r` với bản trước | không khác byte nào (17/12)                                                                                            |
 | Đợt 1b: giao diện không đổi                                          | ảnh `/bo-component` 1512, 390, hộp "Hộp có form" mở                                                                                | `node qa/shot.ts --route /bo-component --widths 1512,390`                                                            | soát mắt: giống bản 18e6eee3, trừ ô "chọn một phần" (nay gạch ngang, nền chàm) và nút phân trang về 32px như ui.css cũ |
 
@@ -226,6 +227,13 @@ Cần thêm thư viện đi kèm shadcn (ghi `docs/phu-thuoc.md` khi cài): luci
 vaul (Drawer), tw-animate-css; Tailwind và Radix giữ (shadcn dựng trên hai thứ này).
 
 ## Việc phát hiện thêm
+
+- 17/12, khi gộp: test trình duyệt (`console/e2e`) của **main 180dd524 đã hỏng 40 ca** trước Task 704 (màn Sản phẩm, Tồn
+  kho, Lên đơn, Đóng gói, Kiểm kho; nhiều ca từ màn chi tiết sản phẩm f17c7fbb). Task 704 sửa 31 ca hỏng do giao diện
+  shadcn (menu Sidebar, ô chọn Radix, Checkbox/Switch, menu portal, ConfirmPopover, băng mất kết nối bỏ theo chủ shop)
+  và 9 ca cũ nhờ khai API danh sách kho; còn 31 ca cũ chờ task riêng. Đã sửa luôn một lỗi thật: đầu hội thoại ở 360 px
+  bóp mất dòng "… đang xem" (dòng phụ xuống hàng 3).
+- Test Go `TestWorkerRoleRunsSchedules` (tests/e2e) hết giờ một lần ở run 50015474531; Task 704 không đổi mã Go.
 
 - Tệp bỏ reviewer cho Task 704 đã có (phiên điều phối ghi 16/12 theo lời chủ shop "Bỏ reviewer"): commit được khi
   tệp mã đã stage đúng bản ci-task đã test xanh.

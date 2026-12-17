@@ -5,10 +5,13 @@
 // API dev thật (4197, dữ liệu seed-dev); đường đó còn cần thẻ Cloudflare Access cho máy dev (docs/tasks/task-48.md,
 // "Việc phát hiện thêm").
 // `api`: API giả bằng page.route, đúng kiểu của client sinh (src/api/types.gen.ts).
-import { test as base, expect, type Page, type Route } from "@playwright/test";
+import { test as base, expect, type Locator, type Page, type Route } from "@playwright/test";
 import type { Balance, BalanceCounts, Grant, Me } from "../src/api";
 
 /** Laptop của chủ shop và điện thoại (mockup M1). */
+/** Menu trái (Sidebar shadcn): cột trái ở máy tính, khung trượt (Sheet) ở điện thoại. */
+export const SIDE = '[data-sidebar="sidebar"]';
+
 export const DESKTOP = { width: 1512, height: 767 } as const;
 export const PHONE = { width: 390, height: 844 } as const;
 
@@ -98,6 +101,37 @@ export async function noHorizontalScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 }
+
+/** Danh sách đang mở của ô chọn shadcn (Radix Select, Base UI Combobox): mỗi lúc chỉ mở một. */
+const openList = (page: Page): Locator => page.getByRole("listbox").last();
+
+/**
+ * Chọn mục của ô chọn ui/Select hay ui/Combobox (Task 704: không còn <select> gốc): bấm mở, rồi bấm mục có
+ * `data-value` đúng `value`, hoặc mục tên `label`.
+ */
+export async function pick(trigger: Locator, choice: string | { label: string }): Promise<void> {
+  await trigger.click();
+  const list = openList(trigger.page());
+  const item =
+    typeof choice === "string"
+      ? list.locator(`[role="option"][data-value="${choice}"]`)
+      : list.getByRole("option", { name: choice.label, exact: true });
+  await item.click();
+}
+
+/** Tên các mục của ô chọn (mở, đọc, đóng bằng Esc). */
+export async function optionNames(trigger: Locator): Promise<string[]> {
+  const page = trigger.page();
+  await trigger.click();
+  const options = openList(page).getByRole("option");
+  await options.first().waitFor();
+  const names = await options.allTextContents();
+  await page.keyboard.press("Escape");
+  return names.map((n) => n.trim());
+}
+
+/** Màn sửa mẫu đọc danh sách kho cho ô tồn (inventory.read): khai không kho nào, nên màn không gọi tồn. */
+export const noWarehouses = (api: FakeApi) => api.on("**/api/v1/inventory/warehouses", (r) => json(r, 200, []));
 
 const realApi = process.env.CRM_E2E_REAL_API === "1";
 

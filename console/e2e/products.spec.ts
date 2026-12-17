@@ -14,7 +14,7 @@ import type {
   Tag,
   Warehouse,
 } from "../src/api";
-import { expect, forEachViewport, OWNER_GRANTS, test, type FakeApi } from "./fixtures";
+import { expect, type FakeApi, forEachViewport, OWNER_GRANTS, pick, test } from "./fixtures";
 
 const KHO = "0195f3b2-0000-7000-8000-00000000a001";
 const VAY = "0195f3b2-0000-7000-8000-00000000c001";
@@ -287,7 +287,7 @@ forEachViewport((vp) => {
     // Chờ màn vẽ lại với nhãn đã chọn rồi mới chọn tiếp: bộ lọc kế tiếp dựng từ bộ lọc đang hiện.
     await expect(page.getByRole("tab", { name: /^Đang bán/ })).toHaveAttribute("aria-selected", "true");
     if (vp.width < 600) await page.getByRole("button", { name: "Bộ lọc" }).click();
-    await page.getByRole("combobox", { name: "Danh mục" }).selectOption(VAY);
+    await pick(page.getByRole("combobox", { name: "Danh mục" }), VAY);
     await page.getByRole("searchbox", { name: "Tìm sản phẩm" }).fill("đầm nhung");
     const empty = page.locator(".ui-state");
     await expect(empty.getByRole("heading", { name: "Không có kết quả nào khớp" })).toBeVisible();

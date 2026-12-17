@@ -310,7 +310,8 @@ for (const vp of [
       await expect(card.getByText("Còn thiếu 1 món chưa phân loại (DAM0123-BE-M).")).toBeVisible();
       await expect(card.getByRole("button", { name: "Nhận vào kho" })).toBeDisabled();
       await expect(page.getByRole("link", { name: "DH0001088 · Best Express" })).toBeVisible();
-      await inputsInside(page, 'section[aria-label="Nhận hàng hoàn · TH0000031"]');
+      // Thẻ là Card shadcn (div role="region"), không còn thẻ <section>.
+      await inputsInside(page, '[role="region"][aria-label="Nhận hàng hoàn · TH0000031"]');
       await noHorizontalScroll(page);
       await page.screenshot({ fullPage: true, path: `test-results/kho-nhan-hoan-${String(vp.width)}.png` });
     });

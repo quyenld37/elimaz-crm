@@ -15,14 +15,15 @@ import type {
 } from "../src/api";
 import {
   DESKTOP,
-  PHONE,
   expect,
+  type FakeApi,
   json,
   noHorizontalScroll,
+  PHONE,
+  SIDE,
   test,
-  writeRecorder,
-  type FakeApi,
   type WriteLog,
+  writeRecorder,
 } from "./fixtures";
 
 const KHO_CHINH = "0195f3b2-0000-7000-8000-00000000a001";
@@ -252,7 +253,7 @@ test.describe("điện thoại 390", () => {
     await page.clock.install();
     await page.goto("/kho/kiem-kho");
     await expect(page.getByRole("heading", { name: "Kiểm kho", exact: true })).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Kho" })).toHaveValue(KHO_CHINH);
+    await expect(page.getByRole("combobox", { name: "Kho" })).toHaveAttribute("data-value", KHO_CHINH);
     await shot(page, "a-390");
     await page.getByRole("button", { name: "Bắt đầu kiểm Kho chính" }).tap();
     await expect(page).toHaveURL(new RegExp(`/kho/kiem-kho/${ST_ID}$`));
@@ -459,7 +460,7 @@ test.describe("máy tính 1512", () => {
 
   test("hai cột trên máy tính; mục Kiểm kho trên menu nhóm Kho", async ({ page, api }) => {
     await openSession(page, api, [[SET, 11]]);
-    const link = page.locator("aside.side").getByRole("link", { name: "Kiểm kho" });
+    const link = page.locator(SIDE).getByRole("link", { name: "Kiểm kho" });
     await expect(link).toHaveAttribute("aria-current", "page");
     await scan(page, "2000000000015");
     await expect(page.locator(".stk-last .stk-big")).toHaveText("1");

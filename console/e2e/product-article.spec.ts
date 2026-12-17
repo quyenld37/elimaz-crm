@@ -5,7 +5,17 @@
 // docs/mockups/m1/png/san-pham-sua-{1512,390}.png.
 import type { Page } from "@playwright/test";
 import type { ArticleBlock, Product, ProductClassification, ProductImage, UpdateProductRequest } from "../src/api";
-import { expect, forEachViewport, json, noHorizontalScroll, OWNER_GRANTS, test, type FakeApi } from "./fixtures";
+import {
+  expect,
+  type FakeApi,
+  forEachViewport,
+  json,
+  noHorizontalScroll,
+  noWarehouses,
+  OWNER_GRANTS,
+  pick,
+  test,
+} from "./fixtures";
 
 const PID = "0195f3b2-0000-7000-8000-000000000123";
 const NAME_80 = "Đầm suông công sở cổ vuông tay lỡ phối nút ngọc trai dáng dài qua gối màu be sữa";
@@ -115,6 +125,7 @@ async function open(page: Page, api: FakeApi, article: ArticleBlock[]) {
     dialogs.push(d.message());
     void d.dismiss();
   });
+  await noWarehouses(api);
   await api.live({ grants: GRANTS });
   await serve(api, page, fake);
   await page.goto(`/san-pham/${PID}`);
@@ -154,7 +165,8 @@ forEachViewport((vp) => {
     await expect(page.getByRole("button", { name: "Khối 5–28 (24 khối) đang thu gọn — bấm để mở" })).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Khối 29 · Đoạn văn" })).toHaveValue(XSS);
     await expect(page.getByText("Chữ được giữ nguyên văn, kể cả ký tự < >; không có định dạng HTML.")).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Chọn từ ảnh của mẫu (khối 4)" })).toHaveValue(
+    await expect(page.getByRole("combobox", { name: "Chọn từ ảnh của mẫu (khối 4)" })).toHaveAttribute(
+      "data-value",
       IMAGES[1]?.fileId ?? "",
     );
     await expect(blocks(page).nth(3).locator(".thumb img")).toBeVisible();
@@ -242,7 +254,7 @@ forEachViewport((vp) => {
     await expect(page.locator(".block.is-err")).toHaveCount(1);
     await noHorizontalScroll(page);
     // Chọn ảnh khác rồi lưu → qua.
-    await page.getByRole("combobox", { name: "Chọn từ ảnh của mẫu (khối 30)" }).selectOption(IMAGES[0]?.fileId ?? "");
+    await pick(page.getByRole("combobox", { name: "Chọn từ ảnh của mẫu (khối 30)" }), IMAGES[0]?.fileId ?? "");
     await expect(page.locator(".block.is-err")).toHaveCount(0);
     await closeArticle(page);
     await save(page);

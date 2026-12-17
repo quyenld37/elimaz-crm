@@ -6,15 +6,16 @@
 import type { Route } from "@playwright/test";
 import type { Supplier } from "../src/api";
 import {
-  OWNER_GRANTS,
   expect,
+  type FakeApi,
   forEachViewport,
   json,
   noHorizontalScroll,
+  OWNER_GRANTS,
+  SIDE,
   test,
-  writeRecorder,
-  type FakeApi,
   type WriteLog,
+  writeRecorder,
 } from "./fixtures";
 
 const NAME_200 =
@@ -107,7 +108,7 @@ forEachViewport((vp) => {
     await page.goto("/kho/nha-cung-cap");
     await expect(page.getByRole("heading", { name: "Nhà cung cấp", exact: true })).toBeVisible();
     if (vp.width >= 1000) {
-      const link = page.locator("aside.side").getByRole("link", { name: "Nhà cung cấp" });
+      const link = page.locator(SIDE).getByRole("link", { name: "Nhà cung cấp" });
       await expect(link).toHaveAttribute("aria-current", "page");
     }
     await expect(page.getByText(NAME_200)).toBeVisible();

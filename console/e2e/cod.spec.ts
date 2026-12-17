@@ -11,7 +11,16 @@ import type {
   CodStatement,
   CodStatementLine,
 } from "../src/api";
-import { OWNER_GRANTS, expect, forEachViewport, json, noHorizontalScroll, test, type FakeApi } from "./fixtures";
+import {
+  expect,
+  type FakeApi,
+  forEachViewport,
+  json,
+  noHorizontalScroll,
+  optionNames,
+  OWNER_GRANTS,
+  test,
+} from "./fixtures";
 
 const id = (n: number) => `0195f3b2-0000-7000-8000-0000000c${String(n).padStart(4, "0")}`;
 const KE = { id: id(99), name: "Mai Thị Kế" };
@@ -249,7 +258,9 @@ forEachViewport((vp) => {
     await page.goto("/cod/statements");
     await page.getByRole("button", { name: "Nhập bảng kê" }).click();
     const dlg = page.getByRole("dialog", { name: "Nhập bảng kê COD" });
-    await expect(dlg.getByRole("option", { name: "Viettel Post — Kho chính" })).toBeAttached();
+    expect(await optionNames(dlg.getByRole("combobox", { name: /^Tài khoản hãng/ }))).toContain(
+      "Viettel Post — Kho chính",
+    );
     await dlg
       .getByLabel("Chọn tệp")
       .setInputFiles({ name: "BK_VTP_08-14_11.csv", mimeType: "text/csv", buffer: Buffer.alloc(86_016) });

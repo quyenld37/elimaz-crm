@@ -14,7 +14,15 @@ import type {
   ReorderProductImagesRequest,
   Variant,
 } from "../src/api";
-import { expect, forEachViewport, noHorizontalScroll, OWNER_GRANTS, test, type FakeApi } from "./fixtures";
+import {
+  expect,
+  type FakeApi,
+  forEachViewport,
+  noHorizontalScroll,
+  noWarehouses,
+  OWNER_GRANTS,
+  test,
+} from "./fixtures";
 
 const PID = "0195f3b2-0000-7000-8000-000000000123";
 const NAME_80 = "Đầm suông công sở cổ vuông tay lỡ phối nút ngọc trai dáng dài qua gối màu be sữa";
@@ -225,6 +233,7 @@ function mockupImages(): ProductImage[] {
 async function open(page: Page, api: FakeApi, images: ProductImage[]) {
   const fake = new FakeImages(images);
   await api.live({ grants: GRANTS });
+  await noWarehouses(api);
   await serve(api, page, fake);
   await page.goto(`/san-pham/${PID}`);
   await expect(page.getByRole("heading", { name: NAME_80 })).toBeVisible();
@@ -244,7 +253,7 @@ forEachViewport((vp) => {
     await expect(tiles(page).nth(2).getByText("Ảnh bị mất")).toBeVisible();
     await expect(tiles(page).nth(2).getByText("Kho tệp không còn ảnh này. Tải lại ảnh.")).toBeVisible();
     await expect(tiles(page).nth(2).getByRole("button", { name: "Tải lại" })).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Màu của ảnh 2" })).toHaveValue("Be");
+    await expect(page.getByRole("combobox", { name: "Màu của ảnh 2" })).toHaveAttribute("data-value", "Be");
     for (let i = 0; i < 3; i++) {
       const box = await tiles(page).nth(i).boundingBox();
       expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(vp.width);
@@ -286,14 +295,14 @@ forEachViewport((vp) => {
     await undo.click();
     await expect(tiles(page)).toHaveCount(3);
     expect(fake.product.images[1]?.id).toBe(second);
-    await expect(page.getByRole("combobox", { name: "Màu của ảnh 2" })).toHaveValue("Be");
+    await expect(page.getByRole("combobox", { name: "Màu của ảnh 2" })).toHaveAttribute("data-value", "Be");
   });
 
   test("dời ảnh 2 sang trái → thành ảnh bìa; lưu mẫu sau đó không báo xung đột", async ({ page, api }) => {
     const fake = await open(page, api, mockupImages());
     const second = fake.product.images[1]?.id;
     await page.getByRole("button", { name: "Dời ảnh 2 sang trái" }).click();
-    await expect(page.getByRole("combobox", { name: "Màu của ảnh 1" })).toHaveValue("Be");
+    await expect(page.getByRole("combobox", { name: "Màu của ảnh 1" })).toHaveAttribute("data-value", "Be");
     expect(fake.product.images[0]?.id).toBe(second);
     await expect(page.getByText("Mẫu đã thay đổi, tải lại.")).toHaveCount(0);
   });

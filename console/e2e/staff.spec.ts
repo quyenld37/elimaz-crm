@@ -2,7 +2,17 @@
 // API giả có trạng thái (e2e/fixtures.ts). Luật thật nằm ở API (Task 26, 315); ở đây kiểm màn gửi đúng yêu cầu, hiện
 // đúng câu khi máy chủ chặn, ẩn nút trên dòng của chính mình và làm mờ vai trò vượt quyền người sửa.
 import type { Grant, PermissionInfo, ReplaceGrantsRequest, Role, ScopeWarning, StaffMember } from "../src/api";
-import { DESKTOP, expect, forEachViewport, json, test, writeRecorder, type FakeApi, type WriteLog } from "./fixtures";
+import {
+  DESKTOP,
+  expect,
+  type FakeApi,
+  forEachViewport,
+  json,
+  pick,
+  test,
+  type WriteLog,
+  writeRecorder,
+} from "./fixtures";
 
 const LAN = "0195f3b2-0000-7000-8000-000000000001"; // người đang đăng nhập (Chủ)
 const HUNG = "0195f3b2-0000-7000-8000-000000000002"; // Chủ thứ hai
@@ -273,7 +283,7 @@ forEachViewport(() => {
     await ngoc.getByRole("link", { name: "Gán vai trò" }).click();
     await expect(page.getByRole("heading", { name: "Quyền của Vũ Bảo Ngọc" })).toBeVisible();
     await page.getByRole("radio", { name: /^Kho/ }).check();
-    await page.getByLabel("Phạm vi của vai trò Kho").selectOption({ label: `Kho ${KHO_CHINH}` });
+    await pick(page.getByLabel("Phạm vi của vai trò Kho"), { label: `Kho ${KHO_CHINH}` });
     await addGrant(page).click();
     await expect(page.getByRole("button", { name: "Gỡ vai trò Kho" })).toBeVisible();
     await noHorizontalScroll(page);
@@ -320,7 +330,9 @@ forEachViewport(() => {
     await expect(dlg.getByText("không dùng được CRM từ thao tác kế tiếp")).toBeVisible();
     fake.failNext = { status: 409, code: "last_owner" };
     await dlg.getByRole("button", { name: "Khóa" }).click();
-    await expect(page.getByText("Phải còn ít nhất một Chủ đang hoạt động.")).toBeVisible();
+    await expect(dlg.getByRole("alert")).toContainText("Phải còn ít nhất một Chủ đang hoạt động.");
+    // Hộp vẫn mở kèm câu lỗi; đóng hộp thì dòng của Hùng vẫn "Đang hoạt động".
+    await page.keyboard.press("Escape");
     await expect(rowOf(page, "Trần Văn Hùng").getByText("Đang hoạt động")).toBeVisible();
     await noHorizontalScroll(page);
   });
@@ -351,7 +363,7 @@ forEachViewport(() => {
     await staffApi(api, LAN, OWNER);
     await page.goto(`/nhan-vien/${MINH}/quyen`);
     await page.getByRole("radio", { name: /^Quản lý/ }).check();
-    await page.getByLabel("Phạm vi của vai trò Quản lý").selectOption({ label: `Kho ${KHO_CHINH}` });
+    await pick(page.getByLabel("Phạm vi của vai trò Quản lý"), { label: `Kho ${KHO_CHINH}` });
     await addGrant(page).click();
     await page.getByRole("button", { name: "Lưu quyền" }).click();
     const minh = rowOf(page, "Lê Văn Minh");

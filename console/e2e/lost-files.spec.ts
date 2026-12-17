@@ -4,15 +4,16 @@
 // có khóa chống trùng rồi chuyển sang "Đang kiểm", trạng thái trống, lỗi API, và mục menu theo quyền.
 import type { Grant, LostFile, LostFilePage } from "../src/api";
 import {
-  OWNER_GRANTS,
   expect,
+  type FakeApi,
   forEachViewport,
   json,
   noHorizontalScroll,
+  OWNER_GRANTS,
+  SIDE,
   test,
-  writeRecorder,
-  type FakeApi,
   type WriteLog,
+  writeRecorder,
 } from "./fixtures";
 
 const PATH = "/he-thong/tep-bi-mat";
@@ -152,6 +153,6 @@ test("không có quyền platform.files.manage → không có mục Tệp bị m
   await api.live();
   await api.catalog();
   await page.goto("/");
-  await expect(page.locator("aside.side").getByRole("link").first()).toBeVisible();
-  await expect(page.locator("aside.side").getByRole("link", { name: "Tệp bị mất" })).toHaveCount(0);
+  await expect(page.locator(SIDE).getByRole("link").first()).toBeVisible();
+  await expect(page.locator(SIDE).getByRole("link", { name: "Tệp bị mất" })).toHaveCount(0);
 });
