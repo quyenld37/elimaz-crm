@@ -170,6 +170,8 @@ forEachViewport((vp) => {
       IMAGES[1]?.fileId ?? "",
     );
     await expect(blocks(page).nth(3).locator(".thumb img")).toBeVisible();
+    // Sheet shadcn trượt vào từ mép phải: đo sau khi hiệu ứng xong, đo giữa chừng thì mép phải còn ngoài màn.
+    await drawer(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     const box = await drawer(page).boundingBox();
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(vp.width);
     await noHorizontalScroll(page);
@@ -251,11 +253,11 @@ forEachViewport((vp) => {
     const bad = blocks(page).filter({ hasText: "30 · Ảnh" });
     await expect(bad).toHaveClass(/is-err/);
     await expect(bad.getByText("Ảnh này không còn dùng được, chọn ảnh khác.")).toBeVisible();
-    await expect(page.locator(".block.is-err")).toHaveCount(1);
+    await expect(blocks(page).and(page.locator(".is-err"))).toHaveCount(1);
     await noHorizontalScroll(page);
     // Chọn ảnh khác rồi lưu → qua.
     await pick(page.getByRole("combobox", { name: "Chọn từ ảnh của mẫu (khối 30)" }), IMAGES[0]?.fileId ?? "");
-    await expect(page.locator(".block.is-err")).toHaveCount(0);
+    await expect(blocks(page).and(page.locator(".is-err"))).toHaveCount(0);
     await closeArticle(page);
     await save(page);
     await expect.poll(() => fake.product.version).toBe(13);

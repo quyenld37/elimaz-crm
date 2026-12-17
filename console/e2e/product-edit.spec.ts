@@ -335,18 +335,23 @@ forEachViewport((vp) => {
     }
     await expect(grid(page).locator("tbody tr")).toHaveCount(6);
     await expect(page.getByText("2 màu × 3 size = 6 biến thể")).toBeVisible();
-    for (const name of ["Đen · S", "Đen · M", "Đen · L", "Be · S", "Be · M", "Be · L"])
+    // Giá nhập bắt buộc với biến thể đang bán (nhánh gia-nhap-bat-buoc): thiếu thì nút Lưu mờ.
+    for (const name of ["Đen · S", "Đen · M", "Đen · L", "Be · S", "Be · M", "Be · L"]) {
       await page.getByRole("textbox", { name: `Giá bán của ${name}` }).fill("350.000");
+      await page.getByRole("textbox", { name: `Giá nhập của ${name}` }).fill("180.000");
+    }
     await showPane(page, "Phân loại");
     await page.getByRole("combobox", { name: /^Nhãn/ }).click();
     await page.getByRole("option", { name: "Hàng mới" }).click();
+    // Ô Nhãn chọn nhiều (Combobox shadcn) giữ danh sách mở sau khi chọn; Escape đóng để bấm tiếp ngoài ô.
+    await page.keyboard.press("Escape");
     await showPane(page, "Biến thể");
     await noHorizontalScroll(page);
     await page.getByRole("button", { name: "Lưu mẫu" }).last().click();
     await expect(page).toHaveURL(/\/san-pham\/0195f3b2-/);
     await expect(page.getByRole("heading", { name: NAME_80 })).toBeVisible();
     await expect(grid(page).locator("tbody tr")).toHaveCount(6);
-    await expect(page.getByRole("textbox", { name: "SKU của Be · L" })).toHaveValue("DAM0200-BE-L");
+    await expect(grid(page).locator("tbody tr", { hasText: "Be · L" })).toContainText("DAM0200-BE-L");
     expect(fake.products.size).toBe(1);
     expect(fake.keys.filter((k) => k.op === "POST products").length).toBe(1);
     expect([...fake.classes.values()][0]?.tagIds).toEqual([MOI]);
@@ -367,6 +372,7 @@ forEachViewport((vp) => {
     await page.getByRole("textbox", { name: "Thêm size" }).fill("S");
     await page.getByRole("textbox", { name: "Thêm size" }).press("Enter");
     await page.getByRole("textbox", { name: "Giá bán của Đen · S" }).fill("350000");
+    await page.getByRole("textbox", { name: "Giá nhập của Đen · S" }).fill("180000");
     await page.getByRole("button", { name: "Lưu mẫu" }).last().click();
     await expect(page).toHaveURL(/\/san-pham\/0195f3b2-/);
     const posts = fake.keys.filter((k) => k.op === "POST products");
@@ -407,18 +413,23 @@ forEachViewport((vp) => {
 
   test("SKU trùng khi sửa → Mã hàng đã có ở đúng dòng; sửa lại thì lưu được", async ({ page, api }) => {
     const { fake } = await openMockup(page, api);
-    const sku = page.getByRole("textbox", { name: "SKU của Đen · L" });
-    await sku.fill("AO0456-DEN-L");
+    // SKU sửa trong menu ⋯ của dòng (87794132): Sửa SKU → ô SKU → Xong.
+    const setSku = async (value: string) => {
+      await page.getByRole("button", { name: "Thao tác của Đen · L" }).click();
+      await page.getByRole("menuitem", { name: /^Sửa SKU/ }).click();
+      await page.getByRole("textbox", { name: "SKU" }).fill(value);
+      await page.getByRole("button", { name: "Xong" }).click();
+    };
+    await setSku("AO0456-DEN-L");
     await page.getByRole("button", { name: "Lưu mẫu" }).last().click();
     const row = grid(page).locator("tbody tr", { hasText: "Đen · L" });
     await expect(row.getByText("Mã hàng đã có")).toBeVisible();
     await expect(row).toHaveClass(/is-err/);
-    await expect(sku).toHaveClass(/is-err/);
     await noHorizontalScroll(page);
-    await sku.fill("DAM0123-DEN-L2");
+    await setSku("DAM0123-DEN-L2");
     await page.getByRole("button", { name: "Lưu mẫu" }).last().click();
     await expect(row.getByText("Mã hàng đã có")).toHaveCount(0);
-    await expect(sku).toHaveValue("DAM0123-DEN-L2");
+    await expect(row).toContainText("DAM0123-DEN-L2");
     expect(fake.products.get(PID)?.variants.find((x) => x.color === "Đen" && x.size === "L")?.sku).toBe(
       "DAM0123-DEN-L2",
     );

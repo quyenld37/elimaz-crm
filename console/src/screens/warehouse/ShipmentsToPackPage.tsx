@@ -6,7 +6,7 @@
 // nhặt), đi lần lượt các dòng của tab. Danh sách tải theo con trỏ, tự tải lại khi có báo hiệu order.changed.
 // Một chỗ bấm như màn Đơn (Task 693): tích một dòng mở dòng đó ở khung; từ hai dòng chỉ còn thanh chọn nhiều.
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createLabelBatch, listOrders, listWarehouses, type LabelBatchCreated, type OrderListItem } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
@@ -112,10 +112,12 @@ export function ShipmentsToPackPage() {
     setReport(null);
     work.close();
   };
-  /** Phần đã chọn sau một thay đổi: từ hai dòng thì đóng khung; còn một thì mở dòng đó ở khung; hết thì đóng. */
+  /** Lần chạm/bấm gần nhất trên bảng: chọn bằng chạm (giữ lâu, chạm thêm) không mở khung, kẻo khung phủ kín điện thoại. */
+  const pointer = useRef("mouse");
+  /** Phần đã chọn sau một thay đổi: từ hai dòng thì đóng khung; còn một thì mở dòng đó ở khung (chuột); hết thì đóng. */
   const keep = (n: ReadonlyMap<string, OrderListItem>) => {
     const [only] = n.keys();
-    if (n.size >= 2 || only === undefined) {
+    if (n.size >= 2 || only === undefined || pointer.current !== "mouse") {
       setSelected(n);
       work.close();
       return;
@@ -303,9 +305,14 @@ export function ShipmentsToPackPage() {
               {/* Bấm chỗ trống trên dòng (trừ ô tích, nút, liên kết) mở khung làm việc như màn Đơn; DataTable chưa có
               onRowClick nên bắt ở khung bọc rồi bấm hộ nút mã đơn của dòng đó. */}
               <div
+                onPointerDownCapture={(e) => {
+                  pointer.current = e.pointerType;
+                }}
                 onClick={(e) => {
                   const t = e.target;
                   if (!(t instanceof Element) || t.closest("input, button, a, label, [role='menu']") !== null) return;
+                  // Đang chọn bằng chạm: DataTable đã bật/tắt chọn dòng này, không mở khung.
+                  if (pointer.current !== "mouse" && selected.size > 0) return;
                   t.closest("tbody tr")?.querySelector<HTMLButtonElement>(".pk-code button")?.click();
                 }}
               >

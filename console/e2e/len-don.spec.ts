@@ -219,7 +219,7 @@ async function composeA(page: Page) {
   for (const sku of ["DAM0123-BE-M", "AO0456-TRANG-S", "TUI0090-NAU"]) await addProduct(page, sku);
   await page.getByRole("button", { name: "Thêm 1 DAM0123-BE-M" }).click();
   await page.getByRole("textbox", { name: "Giảm dòng DAM0123-BE-M (đồng)" }).fill("100.000");
-  await page.getByRole("textbox", { name: "Phí ship báo khách" }).fill("30.000");
+  await page.getByRole("textbox", { name: "Phí ship khách trả" }).fill("30.000");
   const code = page.getByRole("textbox", { name: "Mã giảm giá" });
   await code.fill("THU10");
   await code.press("Enter");

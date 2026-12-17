@@ -159,6 +159,8 @@ class FakeStock {
     await api.on(/\/api\/v1\/inventory\/balances\?/, (r) => {
       return json(r, 200, { items: this.balances });
     });
+    // Khung "Các lần kiểm gần đây" (Task 695) đọc danh sách có ?limit=; test này không xem khung đó: trả rỗng.
+    await api.on(/\/api\/v1\/inventory\/stocktakes\?/, (r) => json(r, 200, { items: [] }));
     await api.on("**/api/v1/inventory/stocktakes", (r) => {
       this.record(r);
       if (this.openElsewhere) return json(r, 409, { error: "stocktake_open", request_id: "e2e" });

@@ -160,6 +160,9 @@ Cập nhật 17/12. Đợt 1 đã commit 18e6eee3 (chưa push); đợt 1b (đưa
    đề "Tháng 12, 2026" như lịch cũ.
 7. Menu trái (Sidebar shadcn, chủ shop OK 17/12 "Dùng Sidebar shadcn"): cột menu hiện từ 768px (trước 1000px); dưới
    768px là menu trượt và thanh 4 mục dưới đáy như cũ. Màn 768–999px có nội dung hẹp hơn khoảng 240px.
+8. Kho › Đóng gói (chủ shop OK 17/12 "Sửa đi"): chọn bằng chạm (giữ lâu, rồi chạm thêm) chỉ chọn, không mở khung đơn;
+   trước đó chọn đúng một đơn là khung mở phủ kín điện thoại, không chọn thêm được để in nhãn hàng loạt. Chuột như cũ:
+   tích một ô thì mở đơn đó ở khung (Task 690).
 
 ## Bằng chứng
 
@@ -172,6 +175,8 @@ Cập nhật 17/12. Đợt 1 đã commit 18e6eee3 (chưa push); đợt 1b (đưa
 | tsc, eslint, prettier                                                | —                                                                                                                                  | `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .`                                                         | xanh (17/12)                                                                                                           |
 | Cổng task (lint, mã sinh, dò trùng, test)                            | ci-task                                                                                                                            | chạy từ xa trên GitHub                                                                                               | XANH, run 49866995763 (17/12)                                                                                          |
 | Test trình duyệt (Playwright, API giả) không hỏng thêm so với main  | toàn bộ `console/e2e` (Chromium + WebKit)                                                                                          | `CRM_E2E_PORT=5149 npx playwright test`; cùng lệnh trên bản main 180dd524 (Chromium)                                 | 251 qua / 31 hỏng; cả 31 hỏng giống hệt trên main 180dd524 (40 hỏng), không ca mới (17/12)                               |
+| Đổi hành vi 8: chạm chọn nhiều ở Đóng gói không mở khung; chuột vẫn mở | `ShipmentsToPackPage.test.tsx` "giữ lâu đơn đầu chỉ chọn…"; e2e `warehouse.spec.ts` "Đóng gói: chọn 5 dòng…" 390, 360 | `npx vitest run src/screens/warehouse/`; ci-task kèm e2e trên GitHub | 40/40 qua; e2e xem dòng ci-task |
+| E2E sửa theo màn đã đổi có chủ đích (Tồn kho, Lên đơn, Phiếu kho, Mẫu, Ảnh, Bài viết, Đóng gói, Kiểm kho) | `console/e2e` 282 ca | ci-task với CRM_CI_E2E=1 (GitHub) | run 50076086864: 279/282, 3 ca Đóng gói (đã sửa ở đợt này) |
 | Đợt 1b: mã shadcn đúng bản gốc                                       | chạy lại CLI, so thư mục                                                                                                           | `ls src/components/ui \| sed 's/\.tsx$//' \| xargs npx shadcn@4.24.1 add --overwrite -y` rồi `diff -r` với bản trước | không khác byte nào (17/12)                                                                                            |
 | Đợt 1b: giao diện không đổi                                          | ảnh `/bo-component` 1512, 390, hộp "Hộp có form" mở                                                                                | `node qa/shot.ts --route /bo-component --widths 1512,390`                                                            | soát mắt: giống bản 18e6eee3, trừ ô "chọn một phần" (nay gạch ngang, nền chàm) và nút phân trang về 32px như ui.css cũ |
 

@@ -132,12 +132,11 @@ forEachViewport((vp) => {
     const first = rowOf(page, "DAM0123-DEN-S");
     await expect(first.getByText("DAM0123-DEN-S · 2000000000015")).toBeVisible();
     await expect(first.getByText(`${LONG_NAME} · Đen · S`)).toBeVisible();
+    // Mockup ux-1612 (878a49fe): bảng còn Trong kho − Lỗi − Tạm giữ = Có thể bán; Tồn và Đang giao bỏ khỏi bảng.
     for (const [label, v] of [
-      ["Tồn", "10"],
-      ["Tồn trong kho", "7"],
+      ["Trong kho", "7"],
       ["Lỗi", "1"],
       ["Tạm giữ", "2"],
-      ["Đang giao", "3"],
       ["Có thể bán", "4"],
     ] as const) {
       await expect(first.locator(`td[data-label="${label}"]`)).toHaveText(v);
@@ -171,7 +170,6 @@ forEachViewport((vp) => {
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("tab", { name: /Thiếu so với phần giữ/ })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByText("Các mã dưới đang thiếu so với hàng đã giữ cho đơn.")).toBeVisible();
     await expect(page.locator("tbody tr")).toHaveCount(2);
     expect(fake.calls.at(-1)?.get("onlyShort")).toBe("true");

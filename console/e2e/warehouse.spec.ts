@@ -132,6 +132,8 @@ const RET: Return = {
   version: 3,
 };
 
+const labelRequests: string[][] = [];
+
 async function warehouseApi(api: FakeApi) {
   await api.live({ grants: GRANTS });
   await api.on("**/api/v1/inventory/warehouses", (r) =>
@@ -158,15 +160,13 @@ async function warehouseApi(api: FakeApi) {
       })),
     }),
   );
-  await api.on("**/api/v1/label-batches", (r) =>
-    json(r, 202, {
-      batches: [
-        { id: id(8001), carrierAccountId: ACC_VTP, count: 3 },
-        { id: id(8002), carrierAccountId: ACC_BEST, count: 1 },
-      ],
-      skipped: [{ shipmentId: id(525), reason: "no_carrier_label" }],
-    }),
-  );
+  // Màn chỉ gửi vận đơn in được (Task 693: bỏ tự giao, đã đóng gói); bản giả ghi lại mã đã gửi, gom một lô Viettel Post.
+  await api.on("**/api/v1/label-batches", (r) => {
+    const body: unknown = r.request().postDataJSON();
+    const ids = typeof body === "object" && body !== null && "shipmentIds" in body ? body.shipmentIds : [];
+    labelRequests.push(Array.isArray(ids) ? ids.map(String) : []);
+    return json(r, 202, { batches: [{ id: id(8001), carrierAccountId: ACC_VTP, count: 3 }], skipped: [] });
+  });
   await api.on(/\/api\/v1\/label-batches\/[^/]+$/, (r) => {
     const bid = new URL(r.request().url()).pathname.split("/").pop() ?? "";
     const b: LabelBatch =
@@ -282,13 +282,17 @@ for (const vp of [
         }
         await expect(box).toBeChecked();
       }
-      await expect(page.getByText("Đã chọn 5 vận đơn · Viettel Post 3, Best Express 1, tự giao 1")).toBeVisible();
+      // Thanh chọn nhiều chung (ui/BulkBar, Task 690): đếm số đơn, nút ghi số dòng làm được trên số đã chọn.
+      const bulk = page.getByRole("region", { name: "Thao tác hàng loạt" });
+      await expect(bulk).toContainText("5 đơn đã chọn");
       await noHorizontalScroll(page);
       await page.screenshot({ fullPage: true, path: `test-results/kho-dong-goi-${String(vp.width)}.png` });
-      await page.getByRole("toolbar").getByRole("button", { name: "In nhãn" }).click();
-      const dlg = page.getByRole("dialog", { name: "In nhãn · 5 vận đơn" });
-      await expect(dlg.getByRole("link", { name: "Mở tệp nhãn (PDF)" })).toBeVisible();
-      await expect(dlg.getByText("1 vận đơn tự giao không có nhãn hãng (DH0001225).")).toBeVisible();
+      // Chọn 5, in được 3 (DH0001243 đã đóng gói, DH0001225 tự giao không có nhãn hãng).
+      await expect(bulk.getByRole("button", { name: /^In nhãn/ })).toHaveText("In nhãn 3/5");
+      await bulk.getByRole("button", { name: /^In nhãn/ }).click();
+      const dlg = page.getByRole("dialog", { name: "In nhãn · 3 vận đơn" });
+      await expect(dlg.getByRole("link", { name: "Mở nhãn để in" })).toBeVisible();
+      expect(labelRequests.at(-1)).toEqual([id(540), id(541), id(542)]);
       await noHorizontalScroll(page);
       await page.screenshot({ path: `test-results/kho-in-nhan-${String(vp.width)}.png` });
     });

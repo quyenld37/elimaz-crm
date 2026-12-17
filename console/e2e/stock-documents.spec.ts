@@ -228,8 +228,11 @@ forEachViewport((vp) => {
     await docsApi(api, store);
     await page.goto("/kho/phieu");
     await expect(page.getByRole("heading", { name: "Phiếu kho", exact: true })).toBeVisible();
-    // Nút đầu trang (danh sách trống cũng có "Tạo phiếu nhập" ở ô trống).
-    await page.getByRole("link", { name: "Tạo phiếu nhập" }).first().click();
+    // Nhóm "Tạo phiếu" đầu trang: mỗi loại phiếu một nút, chữ nút là tên loại kèm câu giải thích.
+    await page
+      .getByRole("group", { name: "Tạo phiếu" })
+      .getByRole("link", { name: /^\+ Nhập hàng/ })
+      .click();
     await expect(page.getByRole("heading", { name: "Phiếu nhập mới" })).toBeVisible();
 
     const combo = page.getByRole("combobox", { name: "Nhà cung cấp" });
@@ -272,11 +275,11 @@ forEachViewport((vp) => {
       lines: [{ variantId: V_DAM, quantity: 10, unitCost: 180000 }],
     });
 
-    // Bảng tồn (xem "Theo mã", mỗi dòng một mã): tồn 10.
+    // Bảng tồn (xem "Theo mã", mỗi dòng một mã): trong kho 10 (cột Tồn bỏ theo mockup ux-1612, 878a49fe).
     await page.goto("/kho/ton");
     await page.getByRole("radiogroup", { name: "Cách xem" }).getByRole("radio", { name: "Theo mã" }).click();
     const bal = page.getByRole("row").filter({ hasText: "DAM0123-DEN-S" });
-    await expect(bal.locator('td[data-label="Tồn"]')).toHaveText("10");
+    await expect(bal.locator('td[data-label="Trong kho"]')).toHaveText("10");
     // Danh sách: phiếu đã ghi sổ hiện tên nhà cung cấp.
     await page.goto("/kho/phieu");
     const listed = page.getByRole("row").filter({ hasText: "PN-000124" });

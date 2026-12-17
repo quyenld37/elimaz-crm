@@ -4,7 +4,7 @@
 // "Đóng gói"; đóng gói chỉ đi tới ("đã ở bước sau"); lô lỗi thử lại đúng vận đơn của tài khoản đó. Task 690 (ca 16,
 // mockup docs/mockups/ux-1212 d-kho-dong-goi): thanh chọn nhiều chung (In nhãn k/n, Đã đóng gói k/n, ⋯ In phiếu nhặt,
 // Đang đóng gói), báo kết quả ở BulkResult, bấm mã đơn mở khung làm việc của màn Đơn.
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LabelBatchCreated } from "../../api";
 import { order, spxShipment } from "../don/donTestkit";
@@ -374,6 +374,43 @@ async function openAndPick41And42() {
   await screen.findByRole("row", { name: /DH0001241/ });
   for (const c of ["DH0001241", "DH0001242"]) fireEvent.click(screen.getByRole("checkbox", { name: `Chọn ${c}` }));
 }
+
+describe("Đóng gói — chọn nhiều bằng chạm (điện thoại, chủ shop 17/12)", () => {
+  const touch = (el: Element) => {
+    fireEvent.pointerDown(el, { pointerType: "touch", clientX: 10, clientY: 10 });
+  };
+  const lift = (el: Element) => {
+    fireEvent.pointerUp(el, { pointerType: "touch" });
+    fireEvent.click(el);
+  };
+  const rowOf = (code: string) => screen.getByRole("row", { name: new RegExp(code) });
+
+  it("giữ lâu đơn đầu chỉ chọn, không mở khung; chạm các đơn sau thêm vào chọn; chuột chọn một dòng vẫn mở khung", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderAt("/warehouse/pack");
+    await screen.findByRole("row", { name: /DH0001240/ });
+    touch(rowOf("DH0001240"));
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    lift(rowOf("DH0001240"));
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(within(bulkBar()).getByText("1 đơn đã chọn")).toBeTruthy();
+    for (const code of ["DH0001241", "DH0001242"]) {
+      touch(rowOf(code));
+      lift(rowOf(code));
+    }
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(within(bulkBar()).getByText("3 đơn đã chọn")).toBeTruthy();
+    vi.useRealTimers();
+    // Chuột: bỏ hết rồi tích một ô → mở đơn đó ở khung như cũ (Task 690).
+    fireEvent.click(within(bulkBar()).getByRole("button", { name: "Bỏ chọn" }));
+    const box = screen.getByRole("checkbox", { name: "Chọn DH0001240" });
+    fireEvent.pointerDown(box, { pointerType: "mouse" });
+    fireEvent.click(box);
+    expect(await screen.findByRole("complementary", { name: "DH0001240" })).toBeTruthy();
+  });
+});
 
 describe("Đóng gói — trần chọn", () => {
   const BAR = { name: "Thao tác hàng loạt" };
