@@ -63,24 +63,6 @@ func (q *Queries) CountLinks(ctx context.Context, affiliateID uuid.UUID) (int32,
 	return column_1, err
 }
 
-const deleteOldClicks = `-- name: DeleteOldClicks :execrows
-DELETE FROM affiliate.affiliate_clicks
-WHERE (tenant_id, id) IN (
-    SELECT c.tenant_id, c.id FROM affiliate.affiliate_clicks AS c
-    WHERE c.clicked_at < $1
-    ORDER BY c.clicked_at
-    LIMIT 5000
-    FOR UPDATE SKIP LOCKED)
-`
-
-func (q *Queries) DeleteOldClicks(ctx context.Context, before time.Time) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteOldClicks, before)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const getClick = `-- name: GetClick :one
 SELECT id, tenant_id, affiliate_id, link_id, code_used, session_key, landing_path, ua_class, not_counted_reason, clicked_at, received_at FROM affiliate.affiliate_clicks WHERE id = $1
 `

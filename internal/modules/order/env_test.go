@@ -158,3 +158,6 @@ func (e *orderEnv) stubShipment(o, s uuid.UUID) {
 		return nil
 	})
 }
+
+// exec chạy câu ghi bằng chủ bảng trong tenant A.
+func (e *orderEnv) exec(sql string, args ...any) { e.staff.ExecSQL(e.t, e.tenant, sql, args...) }

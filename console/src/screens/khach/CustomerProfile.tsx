@@ -537,7 +537,7 @@ export function CustomerProfile() {
       body: (
         <>
           <p>{`${c.fullName} và các hồ sơ đã gộp vào "Đã xóa" trong 30 ngày. SĐT của khách được nhả ra, khách khác dùng được ngay.`}</p>
-          <p>Khôi phục được trong 30 ngày; quá hạn thì xóa hẳn.</p>
+          <p>Khôi phục được trong 30 ngày; quá hạn thì không khôi phục được nữa.</p>
         </>
       ),
       confirmLabel: "Xóa khách",
@@ -632,7 +632,7 @@ export function CustomerProfile() {
                 ? null
                 : {
                     title: `Khách này nằm trong Đã xóa từ ${dateText(c.deletedAt)}.`,
-                    text: `Khôi phục được tới khoảng ${restoreByText(c.deletedAt)}, sau đó xóa hẳn. Hồ sơ chỉ xem, chưa sửa được.`,
+                    text: `Khôi phục được tới khoảng ${restoreByText(c.deletedAt)}, sau đó không khôi phục được nữa. Hồ sơ chỉ xem, chưa sửa được.`,
                     action:
                       mayWrite && !restore.pending
                         ? {

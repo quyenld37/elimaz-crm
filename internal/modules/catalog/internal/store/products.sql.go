@@ -7,7 +7,6 @@ package store
 
 import (
 	"context"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -298,40 +297,6 @@ func (q *Queries) LockProduct(ctx context.Context, arg LockProductParams) (LockP
 		&i.HeightMm,
 	)
 	return i, err
-}
-
-const purgeExpiredProducts = `-- name: PurgeExpiredProducts :execrows
-UPDATE catalog.products
-SET purged_at = $1::timestamptz
-WHERE seller_id = ANY($2::uuid[]) AND id IN (
-    SELECT p.id FROM catalog.products AS p
-    WHERE p.seller_id = ANY($2::uuid[]) AND p.deleted_at IS NOT NULL AND p.purged_at IS NULL
-      AND p.deleted_at <= $3::timestamptz
-    ORDER BY p.deleted_at, p.id
-    LIMIT $4::int
-    FOR UPDATE SKIP LOCKED)
-`
-
-type PurgeExpiredProductsParams struct {
-	Now     time.Time
-	Sellers []uuid.UUID
-	Cutoff  time.Time
-	Lim     int32
-}
-
-// Hàm dọn theo tenant: mẫu xóa trước cutoff, chưa dọn, của các người bán sellers, tối đa lim dòng mỗi lần (SKIP LOCKED:
-// không chờ khôi phục đang chạy). Chỉ đặt purged_at; dòng còn cho chứng từ cũ, mã vẫn giữ chỗ (ADR-49 mục 5).
-func (q *Queries) PurgeExpiredProducts(ctx context.Context, arg PurgeExpiredProductsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, purgeExpiredProducts,
-		arg.Now,
-		arg.Sellers,
-		arg.Cutoff,
-		arg.Lim,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const restoreDeletedProduct = `-- name: RestoreDeletedProduct :one

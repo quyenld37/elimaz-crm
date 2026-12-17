@@ -13,38 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const countGroupMembers = `-- name: CountGroupMembers :many
-SELECT root_id, count(*)::int AS n
-FROM customer.customers
-WHERE root_id = ANY ($1::uuid[])
-GROUP BY root_id
-`
-
-type CountGroupMembersRow struct {
-	RootID uuid.UUID
-	N      int32
-}
-
-func (q *Queries) CountGroupMembers(ctx context.Context, roots []uuid.UUID) ([]CountGroupMembersRow, error) {
-	rows, err := q.db.Query(ctx, countGroupMembers, roots)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []CountGroupMembersRow{}
-	for rows.Next() {
-		var i CountGroupMembersRow
-		if err := rows.Scan(&i.RootID, &i.N); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const countParkedIdentities = `-- name: CountParkedIdentities :one
 SELECT count(*)::int AS n
 FROM customer.customer_deleted_identities
@@ -56,16 +24,6 @@ func (q *Queries) CountParkedIdentities(ctx context.Context, ids []uuid.UUID) (i
 	var n int32
 	err := row.Scan(&n)
 	return n, err
-}
-
-const deleteGroupBirthdays = `-- name: DeleteGroupBirthdays :exec
-DELETE FROM customer.birthday_profiles
-WHERE customer_id = ANY ($1::uuid[])
-`
-
-func (q *Queries) DeleteGroupBirthdays(ctx context.Context, ids []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteGroupBirthdays, ids)
-	return err
 }
 
 const deleteParkedIdentities = `-- name: DeleteParkedIdentities :exec
@@ -195,75 +153,6 @@ func (q *Queries) ListDeletedRoots(ctx context.Context, arg ListDeletedRootsPara
 	return items, nil
 }
 
-const listExpiredDeletedRoots = `-- name: ListExpiredDeletedRoots :many
-SELECT id
-FROM customer.customers
-WHERE id = root_id AND deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at <= $1
-ORDER BY deleted_at, id
-LIMIT $2::int
-`
-
-type ListExpiredDeletedRootsParams struct {
-	Cutoff pgtype.Timestamptz
-	Lim    int32
-}
-
-// Hàm dọn: gốc của nhóm xóa trước @cutoff, chưa dọn (không khóa; LockGroupsNoWait khóa sau).
-func (q *Queries) ListExpiredDeletedRoots(ctx context.Context, arg ListExpiredDeletedRootsParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listExpiredDeletedRoots, arg.Cutoff, arg.Lim)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const lockGroupsNoWait = `-- name: LockGroupsNoWait :many
-SELECT id, root_id
-FROM customer.customers
-WHERE root_id = ANY ($1::uuid[])
-ORDER BY id
-FOR UPDATE SKIP LOCKED
-`
-
-type LockGroupsNoWaitRow struct {
-	ID     uuid.UUID
-	RootID uuid.UUID
-}
-
-// Khóa mọi hồ sơ của các nhóm theo id tăng dần, bỏ qua dòng đang bị giữ (SKIP LOCKED: hàm dọn không bao giờ chờ khóa,
-// nên không thể deadlock với khôi phục, gộp; nhóm thiếu dòng thì để kỳ sau).
-func (q *Queries) LockGroupsNoWait(ctx context.Context, roots []uuid.UUID) ([]LockGroupsNoWaitRow, error) {
-	rows, err := q.db.Query(ctx, lockGroupsNoWait, roots)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []LockGroupsNoWaitRow{}
-	for rows.Next() {
-		var i LockGroupsNoWaitRow
-		if err := rows.Scan(&i.ID, &i.RootID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const parkGroupIdentities = `-- name: ParkGroupIdentities :execrows
 WITH moved AS (
     DELETE FROM customer.customer_identities
@@ -282,40 +171,6 @@ func (q *Queries) ParkGroupIdentities(ctx context.Context, ids []uuid.UUID) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const purgeGroupMembers = `-- name: PurgeGroupMembers :many
-UPDATE customer.customers
-SET purged_at = $1, full_name = 'Khách đã xóa', name_search = 'khach da xoa', birthday = NULL, updated_at = $1
-WHERE root_id = ANY ($2::uuid[]) AND deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at <= $3
-RETURNING id
-`
-
-type PurgeGroupMembersParams struct {
-	Now    pgtype.Timestamptz
-	Roots  []uuid.UUID
-	Cutoff pgtype.Timestamptz
-}
-
-// Hồ sơ của các nhóm (gốc roots) đã xóa: tên thành "Khách đã xóa", bỏ ngày sinh, đặt purged_at; trả mã hồ sơ.
-func (q *Queries) PurgeGroupMembers(ctx context.Context, arg PurgeGroupMembersParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, purgeGroupMembers, arg.Now, arg.Roots, arg.Cutoff)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const restoreGroup = `-- name: RestoreGroup :execrows
@@ -403,64 +258,6 @@ ON CONFLICT (tenant_id, kind, scope, value) DO NOTHING
 // Chèn lại danh tính đã cất; (kind, scope, value) đã thuộc hồ sơ khác thì bỏ qua (bên gọi so số dòng → ErrIdentityTaken).
 func (q *Queries) UnparkGroupIdentities(ctx context.Context, ids []uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, unparkGroupIdentities, ids)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const wipeGroupAddresses = `-- name: WipeGroupAddresses :exec
-UPDATE customer.customer_addresses
-SET recipient_name = '', phone = '', street = '', is_default = false, deleted_at = coalesce(deleted_at, $1),
-    updated_at = $1, version = version + 1
-WHERE customer_id = ANY ($2::uuid[])
-`
-
-type WipeGroupAddressesParams struct {
-	Now time.Time
-	Ids []uuid.UUID
-}
-
-func (q *Queries) WipeGroupAddresses(ctx context.Context, arg WipeGroupAddressesParams) error {
-	_, err := q.db.Exec(ctx, wipeGroupAddresses, arg.Now, arg.Ids)
-	return err
-}
-
-const wipeGroupFeedback = `-- name: WipeGroupFeedback :execrows
-UPDATE customer.feedback
-SET body = $1, name = NULL, contact = NULL
-WHERE customer_id = ANY ($2::uuid[]) AND (body <> $1 OR name IS NOT NULL OR contact IS NOT NULL)
-`
-
-type WipeGroupFeedbackParams struct {
-	Text string
-	Ids  []uuid.UUID
-}
-
-// Dọn (Task 607): góp ý gắn các hồ sơ ids mất nội dung, tên, liên hệ; giữ chủ đề, điểm, trạng thái (số liệu).
-func (q *Queries) WipeGroupFeedback(ctx context.Context, arg WipeGroupFeedbackParams) (int64, error) {
-	result, err := q.db.Exec(ctx, wipeGroupFeedback, arg.Text, arg.Ids)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const wipeGroupNotes = `-- name: WipeGroupNotes :execrows
-UPDATE customer.customer_notes
-SET body = $1
-WHERE customer_id = ANY ($2::uuid[]) AND body <> $1
-`
-
-type WipeGroupNotesParams struct {
-	Text string
-	Ids  []uuid.UUID
-}
-
-// Dọn (Task 607): nội dung ghi chú của các hồ sơ ids thay bằng @text (cột bắt buộc ≥ 1 ký tự); giữ người viết, giờ.
-// Chạy dưới cờ app.erasure (trigger chỉ ghi thêm cho UPDATE).
-func (q *Queries) WipeGroupNotes(ctx context.Context, arg WipeGroupNotesParams) (int64, error) {
-	result, err := q.db.Exec(ctx, wipeGroupNotes, arg.Text, arg.Ids)
 	if err != nil {
 		return 0, err
 	}

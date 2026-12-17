@@ -14,14 +14,12 @@ import (
 )
 
 // Xóa mềm 30 ngày của mẫu (Task 570 / S1, HV23; ADR-49): xóa là đặt deleted_at (mọi đường đọc của catalog, website
-// và variants_v.sellable đã bỏ mẫu đã xóa); "Đã xóa" và khôi phục trong RestoreDays ngày; hàm dọn đặt purged_at. Mã mẫu,
-// SKU, barcode vẫn giữ chỗ (tem đã in), kể cả sau dọn.
+// và variants_v.sellable đã bỏ mẫu đã xóa); "Đã xóa" và khôi phục trong RestoreDays ngày; quá hạn chỉ hết đường khôi
+// phục, dòng giữ nguyên (Task 713). Mã mẫu, SKU, barcode vẫn giữ chỗ (tem đã in).
 
 const (
 	// maxDeletedList: số dòng tối đa của "Đã xóa" (mới xóa trước).
 	maxDeletedList = 200
-	// purgeBatch: số mẫu tối đa mỗi lần dọn của một tenant.
-	purgeBatch = 500
 )
 
 // DeletedProduct là một mẫu trong "Đã xóa": RestoreUntil = DeletedAt + RestoreDays ngày; DeletedBy nil khi không rõ.
@@ -121,26 +119,6 @@ func ListDeletedProducts(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID) ([]
 		out = append(out, deletedOf(r.ID, r.Code, r.Name, ProductStatus(r.Status), r.Version, r.DeletedAt.Time, r.DeletedBy))
 	}
 	return out, nil
-}
-
-// PurgeDeleted là hàm dọn theo tenant (schedules.CleanupFunc, lịch platform.cleanup_tenant): đặt purged_at cho tối đa
-// 500 mẫu xóa trước now − RestoreDays ngày (mọi người bán của tenant); trả số mẫu đã dọn. Không xóa dòng, không nhả mã.
-func PurgeDeleted(ctx context.Context, tx pgx.Tx, now time.Time) (int64, error) {
-	q := store.New(tx)
-	sellers, err := q.ListSellerIDs(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("đọc người bán: %w", err)
-	}
-	if len(sellers) == 0 {
-		return 0, nil
-	}
-	n, err := q.PurgeExpiredProducts(ctx, store.PurgeExpiredProductsParams{
-		Now: now.UTC(), Sellers: sellers, Cutoff: now.Add(-RestoreDays * 24 * time.Hour).UTC(), Lim: purgeBatch,
-	})
-	if err != nil {
-		return 0, fmt.Errorf("dọn mẫu đã xóa: %w", err)
-	}
-	return n, nil
 }
 
 func deletedOf(id uuid.UUID, code, name string, status ProductStatus, version int64, at time.Time, by *uuid.UUID,

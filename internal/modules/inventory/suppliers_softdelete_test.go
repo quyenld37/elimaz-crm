@@ -144,7 +144,7 @@ func TestSupplierSoftDelete_InUseByDraft(t *testing.T) {
 	}
 }
 
-func TestSupplierSoftDelete_TenantExpiredPurge(t *testing.T) {
+func TestSupplierSoftDelete_TenantExpired(t *testing.T) {
 	t.Parallel()
 	e := newInvEnv(t)
 	old, err := e.createSupplier(inventory.SupplierInput{Name: "Cũ", Phone: "0911222333", Note: "ghi chú"})
@@ -182,32 +182,11 @@ func TestSupplierSoftDelete_TenantExpiredPurge(t *testing.T) {
 	if _, err := e.restoreSupplier(old.ID, dOld.Version); !errors.Is(err, inventory.ErrRestoreExpired) {
 		t.Fatalf("khôi phục quá hạn: %v", err)
 	}
-	purge := e.purgeSuppliers
-	if n := purge(); n != 1 {
-		t.Fatalf("dọn: %d dòng, muốn 1", n)
-	}
-	if n := purge(); n != 0 {
-		t.Fatalf("dọn lần hai: %d dòng", n)
-	}
-	if n := e.staff.CountIn(t, e.tenant, "SELECT count(*) FROM inventory.suppliers WHERE id = $1 AND purged_at IS NOT NULL AND phone = '' AND note = '' AND name = 'Cũ'", old.ID); n != 1 {
-		t.Fatal("nhà cung cấp đã dọn còn SĐT, ghi chú hay mất tên")
-	}
-	if _, err := e.restoreSupplier(old.ID, dOld.Version); !errors.Is(err, inventory.ErrRestoreExpired) {
-		t.Fatalf("khôi phục đã dọn: %v", err)
+	// Quá hạn chỉ hết đường khôi phục (Task 713, không còn hàm dọn): SĐT, ghi chú giữ nguyên.
+	if n := e.staff.CountIn(t, e.tenant, "SELECT count(*) FROM inventory.suppliers WHERE id = $1 AND purged_at IS NULL AND phone = '0911222333' AND note = 'ghi chú' AND name = 'Cũ'", old.ID); n != 1 {
+		t.Fatal("nhà cung cấp quá hạn bị mất SĐT, ghi chú hay tên")
 	}
 	if _, err := e.restoreSupplier(fresh.ID, dFresh.Version); err != nil {
 		t.Fatalf("khôi phục nhà cung cấp xóa hôm nay: %v", err)
 	}
-}
-
-// purgeSuppliers chạy hàm dọn nhà cung cấp đã xóa lúc này (crm_app), trả số dòng đã dọn.
-func (e *invEnv) purgeSuppliers() (n int64) {
-	e.t.Helper()
-	if err := e.app(func(tx pgx.Tx) (err error) {
-		n, err = inventory.PurgeDeletedSuppliers(e.t.Context(), tx, time.Now())
-		return err //nolint:wrapcheck // test
-	}); err != nil {
-		e.t.Fatal(err)
-	}
-	return n
 }

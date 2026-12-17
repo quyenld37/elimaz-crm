@@ -71,15 +71,3 @@ FROM inventory.suppliers
 WHERE deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at > now() - make_interval(days => @keep_days::int)
 ORDER BY deleted_at DESC, id DESC
 LIMIT @lim::int;
-
--- name: PurgeExpiredSuppliers :execrows
--- Hàm dọn theo tenant: đặt purged_at, xóa SĐT, ghi chú (dữ liệu cá nhân) của tối đa lim nhà cung cấp xóa trước cutoff;
--- giữ tên cho phiếu cũ (ADR-49 mục 5).
-UPDATE inventory.suppliers
-SET purged_at = @now::timestamptz, phone = '', note = ''
-WHERE id IN (
-    SELECT s.id FROM inventory.suppliers AS s
-    WHERE s.deleted_at IS NOT NULL AND s.purged_at IS NULL AND s.deleted_at <= @cutoff::timestamptz
-    ORDER BY s.deleted_at, s.id
-    LIMIT @lim::int
-    FOR UPDATE SKIP LOCKED);

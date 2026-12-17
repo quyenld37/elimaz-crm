@@ -445,7 +445,7 @@ export function CustomerList() {
             <>
               <div className="k-fb">{statusSelect}</div>
               <p className="muted small">
-                Khách đã xóa giữ 30 ngày, khôi phục được trong thời gian đó; quá hạn máy chủ dọn đi.
+                Khách đã xóa khôi phục được trong 30 ngày; quá hạn thì không khôi phục được nữa, hồ sơ vẫn giữ nguyên.
               </p>
               <DeletedCustomers canRestore={canCreate} />
             </>

@@ -7,7 +7,6 @@ package store
 
 import (
 	"context"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -213,33 +212,6 @@ func (q *Queries) LockSupplier(ctx context.Context, id uuid.UUID) (LockSupplierR
 		&i.Version,
 	)
 	return i, err
-}
-
-const purgeExpiredSuppliers = `-- name: PurgeExpiredSuppliers :execrows
-UPDATE inventory.suppliers
-SET purged_at = $1::timestamptz, phone = '', note = ''
-WHERE id IN (
-    SELECT s.id FROM inventory.suppliers AS s
-    WHERE s.deleted_at IS NOT NULL AND s.purged_at IS NULL AND s.deleted_at <= $2::timestamptz
-    ORDER BY s.deleted_at, s.id
-    LIMIT $3::int
-    FOR UPDATE SKIP LOCKED)
-`
-
-type PurgeExpiredSuppliersParams struct {
-	Now    time.Time
-	Cutoff time.Time
-	Lim    int32
-}
-
-// Hàm dọn theo tenant: đặt purged_at, xóa SĐT, ghi chú (dữ liệu cá nhân) của tối đa lim nhà cung cấp xóa trước cutoff;
-// giữ tên cho phiếu cũ (ADR-49 mục 5).
-func (q *Queries) PurgeExpiredSuppliers(ctx context.Context, arg PurgeExpiredSuppliersParams) (int64, error) {
-	result, err := q.db.Exec(ctx, purgeExpiredSuppliers, arg.Now, arg.Cutoff, arg.Lim)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const restoreDeletedSupplier = `-- name: RestoreDeletedSupplier :one

@@ -53,12 +53,3 @@ SELECT EXISTS (
     SELECT 1 FROM affiliate.affiliate_codes
     WHERE code = @code AND affiliate_id = @affiliate_id AND active_from <= @at::timestamptz
       AND (retired_at IS NULL OR retired_at > @at::timestamptz));
-
--- name: DeleteOldClicks :execrows
-DELETE FROM affiliate.affiliate_clicks
-WHERE (tenant_id, id) IN (
-    SELECT c.tenant_id, c.id FROM affiliate.affiliate_clicks AS c
-    WHERE c.clicked_at < @before
-    ORDER BY c.clicked_at
-    LIMIT 5000
-    FOR UPDATE SKIP LOCKED);

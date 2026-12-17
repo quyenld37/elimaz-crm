@@ -1,6 +1,6 @@
 // Thẻ "Đã xóa" của danh sách khách (Task 573 + Task 570, HV23): khách xóa trong 30 ngày gần nhất, mới xóa trước; mỗi dòng
 // có "Khôi phục" (customer.write). Khôi phục lỗi 409 identity_taken (SĐT đã thuộc khách khác) hay 410 restore_expired
-// hiện đúng câu của bảng lỗi. Quá 30 ngày máy chủ dọn đi, không còn trong danh sách.
+// hiện đúng câu của bảng lỗi. Quá 30 ngày không còn trong danh sách (hồ sơ vẫn giữ, Task 713).
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";

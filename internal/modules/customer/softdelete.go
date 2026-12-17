@@ -12,22 +12,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/customer/internal/store"
-	"elimaz.com.vn/crm/internal/modules/identity"
-	"elimaz.com.vn/crm/internal/platform/datadeletion"
 )
 
 // Xóa mềm 30 ngày của khách (Task 570 / S1, HV23; ADR-49). Xóa theo nhóm gộp: mọi hồ sơ cùng gốc nhận cùng mốc
 // deleted_at; danh tính dời sang customer_deleted_identities (SĐT, PSID được nhả: đơn, tin mới tạo khách mới); hồ sơ
 // sinh nhật dừng cùng mốc. Khôi phục trong SoftDeleteDays ngày đưa tất cả về như trước; danh tính đã thuộc khách khác →
-// *IdentityTakenError, không đổi gì. Hàm dọn xóa dữ liệu cá nhân còn lại, giữ dòng cho đơn cũ.
+// *IdentityTakenError, không đổi gì. Quá hạn chỉ hết đường khôi phục: hồ sơ giữ nguyên, không bị
+// xóa hay ẩn danh (Task 713, chủ shop 17/12).
 
 const (
 	// SoftDeleteDays là hạn khôi phục khách đã xóa.
 	SoftDeleteDays = 30
 	// maxDeletedCustomers: số dòng tối đa của "Đã xóa".
 	maxDeletedCustomers = 200
-	// purgeCustomerBatch: số nhóm tối đa mỗi lần dọn của một tenant.
-	purgeCustomerBatch = 500
 )
 
 var (
@@ -208,118 +205,6 @@ func ListDeleted(ctx context.Context, tx pgx.Tx, now time.Time) ([]DeletedCustom
 		out = append(out, deletedCustomerOf(r.ID, r.Code, r.FullName, r.Version, r.DeletedAt.Time, r.DeletedBy))
 	}
 	return out, nil
-}
-
-// PurgeDeleted là hàm dọn theo tenant (schedules.CleanupFunc): tối đa 500 nhóm xóa trước now − SoftDeleteDays ngày
-// (khóa cả nhóm SKIP LOCKED, không chờ khóa) bị xóa hẳn danh tính đã cất, hồ sơ sinh nhật, dữ liệu địa chỉ; tên thành "Khách đã xóa", bỏ
-// ngày sinh, đặt purged_at. Dòng khách còn cho đơn cũ. Trả số nhóm đã dọn.
-func PurgeDeleted(ctx context.Context, tx pgx.Tx, now time.Time) (int64, error) {
-	q := store.New(tx)
-	cutoff := pgtype.Timestamptz{Time: now.Add(-SoftDeleteDays * 24 * time.Hour), Valid: true}
-	roots, err := q.ListExpiredDeletedRoots(ctx, store.ListExpiredDeletedRootsParams{Cutoff: cutoff, Lim: purgeCustomerBatch})
-	if err != nil {
-		return 0, fmt.Errorf("đọc khách đã xóa quá hạn: %w", err)
-	}
-	if len(roots) == 0 {
-		return 0, nil
-	}
-	ready, err := fullyLockedGroups(ctx, q, roots)
-	if err != nil || len(ready) == 0 {
-		return 0, err
-	}
-	members, err := q.PurgeGroupMembers(ctx, store.PurgeGroupMembersParams{
-		Now: pgtype.Timestamptz{Time: now, Valid: true}, Roots: ready, Cutoff: cutoff,
-	})
-	if err != nil {
-		return 0, fmt.Errorf("dọn hồ sơ khách đã xóa: %w", err)
-	}
-	if len(members) == 0 { // khôi phục vừa commit trước khi khóa
-		return 0, nil
-	}
-	if err := q.DeleteParkedIdentities(ctx, members); err != nil {
-		return 0, fmt.Errorf("xóa danh tính đã cất: %w", err)
-	}
-	if err := q.WipeGroupAddresses(ctx, store.WipeGroupAddressesParams{Now: now, Ids: members}); err != nil {
-		return 0, fmt.Errorf("xóa địa chỉ của khách đã xóa: %w", err)
-	}
-	if err := q.DeleteGroupBirthdays(ctx, members); err != nil {
-		return 0, fmt.Errorf("xóa hồ sơ sinh nhật của khách đã xóa: %w", err)
-	}
-	if err := wipeGroupContent(ctx, tx, q, purgedRoots(ready, members), members); err != nil {
-		return 0, err
-	}
-	return int64(len(ready)), nil
-}
-
-// purgedRoots trả các gốc trong ready thật sự vừa dọn (gốc là một hồ sơ của nhóm mình: có trong members); nhóm
-// khôi phục vừa commit trước khi khóa không có trong members nên không nhận audit customer.purge.
-func purgedRoots(ready, members []uuid.UUID) []uuid.UUID {
-	out := make([]uuid.UUID, 0, len(ready))
-	for _, r := range ready {
-		if slices.Contains(members, r) {
-			out = append(out, r)
-		}
-	}
-	return out
-}
-
-// wipeGroupContent (Task 607) xóa nội dung ghi chú, góp ý của các hồ sơ members (dưới cờ app.erasure) và ghi một dòng
-// audit customer.purge (người làm system, chỉ tên phần đã xóa) cho mỗi nhóm của roots. Dữ liệu khách ở module khác do
-// hàm dọn của module đó làm sau (đọc customers_v.purged_at).
-func wipeGroupContent(ctx context.Context, tx pgx.Tx, q *store.Queries, roots, members []uuid.UUID) error {
-	if err := datadeletion.WithErasure(ctx, tx, func() error {
-		if _, err := q.WipeGroupNotes(ctx, store.WipeGroupNotesParams{Text: datadeletion.ErasedText, Ids: members}); err != nil {
-			return fmt.Errorf("xóa ghi chú của khách đã xóa: %w", err)
-		}
-		if _, err := q.WipeGroupFeedback(ctx, store.WipeGroupFeedbackParams{Text: datadeletion.ErasedText, Ids: members}); err != nil {
-			return fmt.Errorf("xóa góp ý của khách đã xóa: %w", err)
-		}
-		return nil
-	}); err != nil {
-		return err //nolint:wrapcheck // đã bọc ở trên hoặc trong datadeletion
-	}
-	tenantID, err := datadeletion.TenantOf(ctx, tx)
-	if err != nil {
-		return err //nolint:wrapcheck // datadeletion đã bọc
-	}
-	after := map[string]any{
-		"name": true, "birthday": true, "identities": true, "addresses": true, "birthdayProfiles": true,
-		"notes": true, "feedback": true,
-	}
-	for _, root := range roots {
-		if err := identity.RecordAudit(ctx, tx, identity.AuditEntry{
-			TenantID: tenantID, ActorType: ActorSystem, Action: "customer.purge", EntityType: "customer",
-			EntityID: root.String(), After: after,
-		}); err != nil {
-			return fmt.Errorf("ghi audit customer.purge: %w", err)
-		}
-	}
-	return nil
-}
-
-// fullyLockedGroups khóa (SKIP LOCKED, id tăng dần) mọi hồ sơ của các nhóm roots và trả các gốc mà mọi hồ sơ của nhóm
-// đều đã khóa được; nhóm có hồ sơ đang bị giữ (khôi phục, gộp đang chạy) để kỳ dọn sau. Nhóm đã xóa không đổi thành
-// viên (gộp, hoàn tác từ chối nhóm đã xóa) nên số đếm không khóa vẫn đúng.
-func fullyLockedGroups(ctx context.Context, q *store.Queries, roots []uuid.UUID) ([]uuid.UUID, error) {
-	counts, err := q.CountGroupMembers(ctx, roots)
-	if err != nil {
-		return nil, fmt.Errorf("đếm hồ sơ của nhóm đã xóa: %w", err)
-	}
-	locked, err := q.LockGroupsNoWait(ctx, roots)
-	if err != nil {
-		return nil, fmt.Errorf("khóa nhóm khách đã xóa: %w", err)
-	}
-	got := make(map[uuid.UUID]int32, len(roots))
-	for _, r := range locked {
-		got[r.RootID]++
-	}
-	ready := make([]uuid.UUID, 0, len(counts))
-	for _, c := range counts {
-		if got[c.RootID] == c.N {
-			ready = append(ready, c.RootID)
-		}
-	}
-	return ready, nil
 }
 
 // liveRootOf trả gốc của hồ sơ id chưa xóa; không có, đã xóa, tenant khác → ErrNotFound.

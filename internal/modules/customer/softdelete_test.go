@@ -234,7 +234,7 @@ func (e *writeEnv) updateDeleted(id uuid.UUID, version int64) (customer.Customer
 
 func second[T any](_ T, err error) error { return err }
 
-func TestDeleteCustomer_TenantExpiredPurge(t *testing.T) {
+func TestDeleteCustomer_TenantExpired(t *testing.T) {
 	t.Parallel()
 	e := newWriteEnv(t)
 	a := e.create(customer.CreateInput{FullName: "Nguyễn Lan", Phone: "0912345678", Address: ptrAddr(addrIn("T01001"))})
@@ -267,28 +267,10 @@ func TestDeleteCustomer_TenantExpiredPurge(t *testing.T) {
 	if _, err := e.restoreCustomer(e.tenant, a.ID, d.Version, expiredAt); !errors.Is(err, customer.ErrRestoreExpired) {
 		t.Fatalf("khôi phục quá hạn: %v", err)
 	}
-	purge := e.purgeAt
-	if n := purge(expiredAt); n != 1 {
-		t.Fatalf("dọn: %d nhóm, muốn 1", n)
-	}
-	if n := purge(expiredAt); n != 0 {
-		t.Fatalf("dọn lần hai: %d", n)
-	}
-	checks := map[string]string{
-		"tên, ngày sinh, mốc dọn": `SELECT count(*) FROM customer.customers WHERE id = $1 AND purged_at IS NOT NULL
-			AND full_name = 'Khách đã xóa' AND birthday IS NULL`,
-		"danh tính đã cất còn": `SELECT 1 - count(*) FROM customer.customer_deleted_identities WHERE customer_id = $1`,
-		"địa chỉ còn dữ liệu": `SELECT 1 - count(*) FROM customer.customer_addresses WHERE customer_id = $1
-			AND (phone <> '' OR street <> '' OR recipient_name <> '' OR deleted_at IS NULL)`,
-		"hồ sơ sinh nhật còn": `SELECT 1 - count(*) FROM customer.birthday_profiles WHERE customer_id = $1`,
-	}
-	for name, q := range checks {
-		if n := e.count(q, a.ID); n != 1 {
-			t.Errorf("sau dọn: %s (%d)", name, n)
-		}
-	}
-	if _, err := e.restoreCustomer(e.tenant, a.ID, d.Version, e.now); !errors.Is(err, customer.ErrRestoreExpired) {
-		t.Fatalf("khôi phục khách đã dọn: %v", err)
+	// Quá hạn chỉ hết đường khôi phục: hồ sơ giữ nguyên (Task 713, không còn hàm dọn).
+	if n := e.count(`SELECT count(*) FROM customer.customers WHERE id = $1 AND full_name = 'Nguyễn Lan'
+		AND purged_at IS NULL`, a.ID); n != 1 {
+		t.Fatalf("khách quá hạn bị đổi: %d", n)
 	}
 	if _, err := e.restoreCustomer(e.tenant, keep.ID, dKeep.Version, expiredAt); err != nil {
 		t.Fatalf("khách còn trong hạn khôi phục được: %v", err)
@@ -324,56 +306,4 @@ func TestDeleteCustomer_ConcurrentOnce(t *testing.T) {
 	}
 }
 
-// purgeAt chạy hàm dọn khách đã xóa lúc now (crm_app, tenant A), trả số nhóm đã dọn.
-func (e *writeEnv) purgeAt(now time.Time) int64 {
-	e.t.Helper()
-	var n int64
-	e.inTx(func(tx pgx.Tx) (err error) {
-		n, err = customer.PurgeDeleted(e.t.Context(), tx, now)
-		return err //nolint:wrapcheck // test
-	})
-	return n
-}
-
 func ptrAddr(a customer.AddressInput) *customer.AddressInput { return &a }
-
-// Hàm dọn không chờ khóa (SKIP LOCKED cả nhóm, ADR-46 nhóm 5): một hồ sơ con đang bị giữ (khôi phục, gộp đang chạy) →
-// nhóm để kỳ sau, không đổi gì; khi nhả khóa thì dọn được.
-func TestPurgeDeleted_SkipsGroupWithLockedMember(t *testing.T) {
-	t.Parallel()
-	e := newWriteEnv(t)
-	a := e.create(customer.CreateInput{FullName: "Gốc", Phone: "0912345678"})
-	b := e.create(customer.CreateInput{FullName: "Con", Phone: "0987654321"})
-	e.mustMerge(a.ID, b.ID)
-	if _, err := e.deleteCustomer(e.tenant, a.ID, e.get(a.ID).Version, e.now); err != nil {
-		t.Fatal(err)
-	}
-	expiredAt := e.now.Add((customer.SoftDeleteDays*24 + 1) * time.Hour)
-	purge := func() int64 { return e.purgeAt(expiredAt) }
-	holder, err := e.staff.App.Pool.Begin(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = holder.Rollback(t.Context()) }()
-	if _, err := holder.Exec(t.Context(), `SELECT set_config('app.tenant_id', $1, true)`, e.tenant.String()); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := holder.Exec(t.Context(), `SELECT 1 FROM customer.customers WHERE id = $1 FOR UPDATE`, b.ID); err != nil {
-		t.Fatal(err)
-	}
-	if n := purge(); n != 0 {
-		t.Fatalf("dọn khi hồ sơ con đang bị giữ: %d nhóm, muốn 0", n)
-	}
-	if n := e.count(`SELECT count(*) FROM customer.customers WHERE root_id = $1 AND purged_at IS NULL`, a.ID); n != 2 {
-		t.Fatalf("nhóm bị dọn dở: %d/2 hồ sơ chưa dọn", n)
-	}
-	if err := holder.Rollback(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if n := purge(); n != 1 {
-		t.Fatalf("dọn sau khi nhả khóa: %d nhóm, muốn 1", n)
-	}
-	if n := e.count(`SELECT count(*) FROM customer.customers WHERE root_id = $1 AND purged_at IS NOT NULL`, a.ID); n != 2 {
-		t.Fatalf("hồ sơ đã dọn: %d/2", n)
-	}
-}

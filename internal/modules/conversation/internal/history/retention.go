@@ -212,3 +212,30 @@ func markFiles(ctx context.Context, tx pgx.Tx, q *store.Queries, ids []uuid.UUID
 	}
 	return n, nil
 }
+
+// attachmentFiles trả mã tệp (không trùng) trong danh sách đính kèm của các tin đã xóa.
+func attachmentFiles(atts [][]byte) []uuid.UUID {
+	var out []uuid.UUID
+	for _, raw := range atts {
+		var items []struct {
+			FileID *uuid.UUID `json:"fileId"`
+		}
+		if err := json.Unmarshal(raw, &items); err != nil {
+			continue // đính kèm không đúng dạng: không có tệp để đánh dấu
+		}
+		for _, it := range items {
+			if it.FileID != nil {
+				out = appendFile(out, *it.FileID, true)
+			}
+		}
+	}
+	return out
+}
+
+// appendFile thêm id (khi valid) vào ids nếu chưa có.
+func appendFile(ids []uuid.UUID, id uuid.UUID, valid bool) []uuid.UUID {
+	if !valid || slices.Contains(ids, id) {
+		return ids
+	}
+	return append(ids, id)
+}

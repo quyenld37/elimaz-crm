@@ -74,46 +74,6 @@ WHERE id = root_id AND deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_
 ORDER BY deleted_at DESC, id DESC
 LIMIT @lim::int;
 
--- name: ListExpiredDeletedRoots :many
--- Hàm dọn: gốc của nhóm xóa trước @cutoff, chưa dọn (không khóa; LockGroupsNoWait khóa sau).
-SELECT id
-FROM customer.customers
-WHERE id = root_id AND deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at <= @cutoff
-ORDER BY deleted_at, id
-LIMIT @lim::int;
-
--- name: CountGroupMembers :many
-SELECT root_id, count(*)::int AS n
-FROM customer.customers
-WHERE root_id = ANY (@roots::uuid[])
-GROUP BY root_id;
-
--- name: LockGroupsNoWait :many
--- Khóa mọi hồ sơ của các nhóm theo id tăng dần, bỏ qua dòng đang bị giữ (SKIP LOCKED: hàm dọn không bao giờ chờ khóa,
--- nên không thể deadlock với khôi phục, gộp; nhóm thiếu dòng thì để kỳ sau).
-SELECT id, root_id
-FROM customer.customers
-WHERE root_id = ANY (@roots::uuid[])
-ORDER BY id
-FOR UPDATE SKIP LOCKED;
-
--- name: PurgeGroupMembers :many
--- Hồ sơ của các nhóm (gốc roots) đã xóa: tên thành "Khách đã xóa", bỏ ngày sinh, đặt purged_at; trả mã hồ sơ.
-UPDATE customer.customers
-SET purged_at = @now, full_name = 'Khách đã xóa', name_search = 'khach da xoa', birthday = NULL, updated_at = @now
-WHERE root_id = ANY (@roots::uuid[]) AND deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at <= @cutoff
-RETURNING id;
-
--- name: WipeGroupAddresses :exec
-UPDATE customer.customer_addresses
-SET recipient_name = '', phone = '', street = '', is_default = false, deleted_at = coalesce(deleted_at, @now),
-    updated_at = @now, version = version + 1
-WHERE customer_id = ANY (@ids::uuid[]);
-
--- name: DeleteGroupBirthdays :exec
-DELETE FROM customer.birthday_profiles
-WHERE customer_id = ANY (@ids::uuid[]);
-
 -- name: FirstTakenParkedIdentity :one
 -- Gốc của hồ sơ khác đang giữ một danh tính đã cất của các hồ sơ ids (khôi phục bị từ chối, ErrIdentityTaken).
 SELECT c.root_id
@@ -124,16 +84,3 @@ JOIN customer.customers AS c ON c.tenant_id = i.tenant_id AND c.id = i.customer_
 WHERE d.customer_id = ANY (@ids::uuid[])
 ORDER BY d.id
 LIMIT 1;
-
--- name: WipeGroupNotes :execrows
--- Dọn (Task 607): nội dung ghi chú của các hồ sơ ids thay bằng @text (cột bắt buộc ≥ 1 ký tự); giữ người viết, giờ.
--- Chạy dưới cờ app.erasure (trigger chỉ ghi thêm cho UPDATE).
-UPDATE customer.customer_notes
-SET body = @text
-WHERE customer_id = ANY (@ids::uuid[]) AND body <> @text;
-
--- name: WipeGroupFeedback :execrows
--- Dọn (Task 607): góp ý gắn các hồ sơ ids mất nội dung, tên, liên hệ; giữ chủ đề, điểm, trạng thái (số liệu).
-UPDATE customer.feedback
-SET body = @text, name = NULL, contact = NULL
-WHERE customer_id = ANY (@ids::uuid[]) AND (body <> @text OR name IS NOT NULL OR contact IS NOT NULL);

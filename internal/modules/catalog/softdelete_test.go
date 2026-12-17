@@ -218,7 +218,7 @@ func TestCreateProduct_CodeHeldByDeleted(t *testing.T) {
 	}
 }
 
-func TestRestoreProduct_ExpiredAndPurge(t *testing.T) {
+func TestRestoreProduct_Expired(t *testing.T) {
 	t.Parallel()
 	e := newCatalogEnv(t)
 	old := e.mustCreate(dam01(e.seller))
@@ -245,32 +245,12 @@ func TestRestoreProduct_ExpiredAndPurge(t *testing.T) {
 		t.Fatalf("khôi phục quá hạn: %v, muốn ErrRestoreExpired", err)
 	}
 
-	purge := func() int64 {
-		var n int64
-		if err := e.app(func(tx pgx.Tx) error {
-			var err error
-			n, err = catalog.PurgeDeleted(t.Context(), tx, time.Now())
-			return err //nolint:wrapcheck // test
-		}); err != nil {
-			t.Fatal(err)
-		}
-		return n
-	}
-	if n := purge(); n != 1 {
-		t.Fatalf("dọn lần đầu: %d dòng, muốn 1", n)
-	}
-	if n := purge(); n != 0 {
-		t.Fatalf("dọn lần hai: %d dòng, muốn 0", n)
-	}
-	if n := e.count("SELECT count(*) FROM catalog.products WHERE purged_at IS NOT NULL"); n != 1 {
-		t.Fatalf("mẫu đã dọn: %d", n)
-	}
-	// Dòng còn (chứng từ cũ), mã vẫn giữ chỗ, vẫn không khôi phục được.
-	if _, err := e.restoreProduct(old.ID, dOld.Version); !errors.Is(err, catalog.ErrRestoreExpired) {
-		t.Fatalf("khôi phục mẫu đã dọn: %v", err)
+	// Quá hạn chỉ hết đường khôi phục (Task 713, không còn hàm dọn): dòng còn nguyên, mã vẫn giữ chỗ.
+	if n := e.count("SELECT count(*) FROM catalog.products WHERE purged_at IS NULL AND name = 'Đầm lụa xòe'"); n != 1 {
+		t.Fatalf("mẫu quá hạn bị đổi: %d", n)
 	}
 	if _, err := e.create(dam01(e.seller)); !errors.Is(err, catalog.ErrCodeDeleted) {
-		t.Fatalf("mã của mẫu đã dọn: %v", err)
+		t.Fatalf("mã của mẫu quá hạn: %v", err)
 	}
 	if _, err := e.restoreProduct(fresh.ID, fresh.Version+1); err != nil {
 		t.Fatalf("mẫu xóa hôm nay vẫn khôi phục được: %v", err)

@@ -21,7 +21,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/affiliate/internal/calc"
-	"elimaz.com.vn/crm/internal/modules/affiliate/internal/store"
 	"elimaz.com.vn/crm/internal/platform/background"
 	"elimaz.com.vn/crm/internal/platform/commands"
 	"elimaz.com.vn/crm/internal/platform/events"
@@ -123,7 +122,6 @@ const (
 	ReconcileSchedule   = "affiliate.reconcile"
 	ReconcileAlertKind  = "affiliate.reconcile_alert"
 	alertTimeout        = 10 * time.Second
-	clickRetentionDays  = 90
 	topicOrderCreated   = "order.created"
 	approveEvery        = time.Hour
 	reconcileEvery      = 24 * time.Hour
@@ -201,15 +199,6 @@ func (c consumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.Tx) e
 		return fmt.Errorf("sự kiện %s: mã đơn sai: %w", e.ID, queue.ErrPermanent)
 	}
 	return c.w.OnOrderEvent(ctx, tx, e.TenantID, id, c.now())
-}
-
-// CleanupClicks xóa lượt bấm quá 90 ngày (04 mục 7).
-func CleanupClicks(ctx context.Context, tx pgx.Tx, now time.Time) (int64, error) {
-	n, err := store.New(tx).DeleteOldClicks(ctx, now.AddDate(0, 0, -clickRetentionDays))
-	if err != nil {
-		return 0, fmt.Errorf("dọn lượt bấm CTV: %w", err)
-	}
-	return n, nil
 }
 
 type alertPayload struct {

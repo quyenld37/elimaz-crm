@@ -40,25 +40,13 @@ hẳn" không thể là `DELETE` dòng.
    (đơn giữ bản chụp tên, địa chỉ); đơn đang giao vẫn cập nhật chỉ số của hồ sơ đã xóa. Xóa khách theo nhóm gộp (id là
    gốc hay hồ sơ con đều xóa cả nhóm). Hồ sơ sinh nhật của nhóm dừng nhận quà cùng mốc xóa; khôi phục bật lại đúng
    những hồ sơ đã dừng vì lần xóa đó.
-5. **Dọn sau 30 ngày** bằng hàm dọn theo tenant của lịch `platform.cleanup_tenant` (mỗi 5 phút, tối đa 500 dòng mỗi
-   loại mỗi lần, `FOR UPDATE SKIP LOCKED`; khách: khóa cả nhóm SKIP LOCKED, nhóm thiếu dòng để kỳ sau): đặt `purged_at` (hết đường khôi phục, không còn trong "Đã xóa"); với khách
-   thì xóa hẳn danh tính đã cất, xóa sạch địa chỉ (tên người nhận, SĐT, số nhà về rỗng), tên khách thành "Khách đã xóa",
-   bỏ ngày sinh; với nhà cung cấp thì SĐT, ghi chú về rỗng. Dòng vẫn còn cho chứng từ cũ. Mã của mẫu đã dọn **không
-   dùng lại** (cùng lý do barcode ở mục 3).
-
-6. **Dọn dữ liệu cá nhân ở module khác** (Task 607; spec 04 dòng Audit log, 09 H11): khách đã dọn (`purged_at`, cột
-   nối cuối `customers_v` ở 0745) là "khách đã yêu cầu xóa" (QĐ-607-1). `customer.PurgeDeleted` còn xóa nội dung ghi
-   chú khách, góp ý gắn hồ sơ và ghi audit `customer.purge`. Sau nó, trong cùng transaction của lịch
-   `platform.cleanup_tenant`, mỗi module có một hàm dọn (`conversation`, `order`, `fulfillment` `.EraseCustomers`)
-   chọn khách có `purged_at` chưa có dấu `<schema>.erased_customers` của mình, khóa dòng của khách bằng `SKIP LOCKED`
-   (thiếu dòng → kỳ sau), xóa dữ liệu cá nhân, ghi dấu và audit `customer.erase` (vùng, số dòng):
-   - chat: xóa hẳn tin, lịch sử sửa, ghi nhận chốt live, tệp đính kèm, ảnh đại diện (như hạn giữ 24 tháng); hội thoại
-     còn hẹn gọi lại hay nhật ký gọi giữ vỏ rỗng; ghi chú hẹn gọi lại, ghi chú cuộc gọi về rỗng;
-   - đơn: giữ tiền, trạng thái, dòng hàng, tỉnh/xã; xóa tên, SĐT, số nhà, ghi chú cho hãng, ghi chú đơn, ghi chú/tin/ảnh
-     yêu cầu; vận đơn: xóa tên, SĐT, số nhà (`ship_to`, yêu cầu đổi địa chỉ), payload thô của hãng, ghi chú gọi lại,
-     nhãn đã in. Khách còn đơn đang mở thì đơn và vận đơn chờ tới khi đơn kết thúc.
-   Bảng chỉ ghi thêm có nội dung của khách cho `UPDATE` đúng cột dữ liệu cá nhân khi transaction bật cờ `app.erasure`
-   (`datadeletion.WithErasure`). Tệp xuất không cần dọn: hạn giữ ≤ 7 ngày, kho tự xóa.
+5. **Quá 30 ngày không dọn** (Task 713, chủ shop chốt 17/12/2026 "Chọn B", thay mục 5, 6 cũ của Task 570, 607):
+   quá hạn chỉ hết đường khôi phục và không còn trong "Đã xóa" (tính theo `deleted_at`); dòng giữ nguyên, không xóa
+   hay ẩn danh dữ liệu nào (tên, SĐT, địa chỉ, ghi chú, chat, đơn, vận đơn, tệp). Mã của mẫu đã xóa **không dùng lại**
+   (cùng lý do barcode ở mục 3). Cột `purged_at`, bảng `<schema>.erased_customers`, cờ `app.erasure` của trigger còn
+   trong database (không migration thu hẹp) nhưng không mã nào ghi nữa.
+6. **Khách yêu cầu xóa dữ liệu cá nhân** (Nghị định 13/2023): không có đường tự động; xóa tay khi có yêu cầu. Chủ shop
+   đã biết và chọn (17/12/2026).
 
 ## Phương án đã bỏ
 
@@ -72,4 +60,4 @@ hẳn" không thể là `DELETE` dòng.
 ## Kiểm ở đâu
 
 Xem tệp task `docs/tasks/task-570.md`, bảng bằng chứng (test của gói catalog, customer, inventory và httpapi: tenant
-khác không thấy, xóa rồi khôi phục, quá hạn, trùng mã/tên/SĐT khi khôi phục, dọn sau 30 ngày).
+khác không thấy, xóa rồi khôi phục, quá hạn, trùng mã/tên/SĐT khi khôi phục); Task 713: `tests/e2e` `TestWorkerRoleRunsSchedules` (lịch dọn không đổi dữ liệu quá hạn).

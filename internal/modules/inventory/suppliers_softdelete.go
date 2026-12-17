@@ -15,15 +15,13 @@ import (
 
 // Xóa mềm 30 ngày của nhà cung cấp (Task 570 / S1, HV23; ADR-49): xóa là đặt deleted_at (không liệt kê, không sửa,
 // không gắn phiếu mới; phiếu cũ vẫn đọc ra tên); "Đã xóa" và khôi phục trong SoftDeleteDays ngày; tên duy nhất chỉ
-// giữa nhà cung cấp chưa xóa; hàm dọn đặt purged_at, xóa SĐT, ghi chú.
+// giữa nhà cung cấp chưa xóa; quá hạn chỉ hết đường khôi phục, SĐT, ghi chú giữ nguyên (Task 713).
 
 const (
 	// SoftDeleteDays là hạn khôi phục nhà cung cấp đã xóa.
 	SoftDeleteDays = 30
 	// maxDeletedSuppliers: số dòng tối đa của "Đã xóa".
 	maxDeletedSuppliers = 200
-	// purgeSupplierBatch: số nhà cung cấp tối đa mỗi lần dọn của một tenant.
-	purgeSupplierBatch = 500
 )
 
 // DeletedSupplier là một nhà cung cấp trong "Đã xóa": RestoreUntil = DeletedAt + SoftDeleteDays ngày; DeletedBy nil
@@ -109,18 +107,6 @@ func ListDeletedSuppliers(ctx context.Context, tx pgx.Tx) ([]DeletedSupplier, er
 		out = append(out, deletedSupplierOf(r.ID, r.Name, r.Status, r.Version, r.DeletedAt.Time, r.DeletedBy))
 	}
 	return out, nil
-}
-
-// PurgeDeletedSuppliers là hàm dọn theo tenant (schedules.CleanupFunc): đặt purged_at, xóa SĐT, ghi chú của tối đa 500
-// nhà cung cấp xóa trước now − SoftDeleteDays ngày; trả số dòng đã dọn. Không xóa dòng (phiếu cũ đọc ra tên).
-func PurgeDeletedSuppliers(ctx context.Context, tx pgx.Tx, now time.Time) (int64, error) {
-	n, err := store.New(tx).PurgeExpiredSuppliers(ctx, store.PurgeExpiredSuppliersParams{
-		Now: now.UTC(), Cutoff: now.Add(-SoftDeleteDays * 24 * time.Hour).UTC(), Lim: purgeSupplierBatch,
-	})
-	if err != nil {
-		return 0, fmt.Errorf("dọn nhà cung cấp đã xóa: %w", err)
-	}
-	return n, nil
 }
 
 func deletedSupplierOf(id uuid.UUID, name, status string, version int64, at time.Time, by pgtype.UUID) DeletedSupplier {

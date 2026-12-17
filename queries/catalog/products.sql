@@ -90,16 +90,3 @@ LIMIT @lim::int;
 -- Mã mẫu đang bị một mẫu đã xóa giữ chỗ (tạo mẫu mới trùng → ErrCodeDeleted thay cho ErrCodeTaken).
 SELECT EXISTS (SELECT 1 FROM catalog.products
                WHERE seller_id = @seller_id AND code = @code AND deleted_at IS NOT NULL)::bool AS held;
-
--- name: PurgeExpiredProducts :execrows
--- Hàm dọn theo tenant: mẫu xóa trước cutoff, chưa dọn, của các người bán sellers, tối đa lim dòng mỗi lần (SKIP LOCKED:
--- không chờ khôi phục đang chạy). Chỉ đặt purged_at; dòng còn cho chứng từ cũ, mã vẫn giữ chỗ (ADR-49 mục 5).
-UPDATE catalog.products
-SET purged_at = @now::timestamptz
-WHERE seller_id = ANY(@sellers::uuid[]) AND id IN (
-    SELECT p.id FROM catalog.products AS p
-    WHERE p.seller_id = ANY(@sellers::uuid[]) AND p.deleted_at IS NOT NULL AND p.purged_at IS NULL
-      AND p.deleted_at <= @cutoff::timestamptz
-    ORDER BY p.deleted_at, p.id
-    LIMIT @lim::int
-    FOR UPDATE SKIP LOCKED);
