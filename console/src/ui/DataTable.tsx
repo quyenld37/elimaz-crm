@@ -22,11 +22,12 @@ import { RowActions, type ActionMenuItem } from "./ActionMenu";
 import { Button } from "./Button";
 import { Checkbox } from "./Choice";
 import { Pager } from "./Pager";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState, ErrorState, type EmptyAction } from "./PageState";
 import { groupDigits } from "./fieldFormat";
 import { useLongPress } from "./useLongPress";
 
-// Kiểu bảng (Task 704, thay mục "Bảng" của ui.css cũ): lớp Tailwind trên khung và trên <table>; luật cho th, td, dòng do
+// Kiểu bảng (Task 704): Table của shadcn/ui, lớp Tailwind trên khung và trên bảng; luật cho th, td, dòng do
 // màn gắn lớp (is-err, is-muted, is-open, ui-dt-flash) viết bằng biến thể con `[&_…]`. Dưới 760px bảng có `phone`
 // thành thẻ: vị trí từng ô theo `data-ph` (title, badge, meta, value, row, hide).
 const WRAP =
@@ -34,11 +35,16 @@ const WRAP =
 const WRAP_WIN = "ui-dt-wrap-win lg:overflow-visible lg:[&_.ui-dt-scroll-win]:overflow-visible lg:[&_th]:top-14";
 const SCROLL_FOOT =
   "md:[.ui-dt-wrap:has(>.ui-dt-foot)>&]:max-h-none md:[.ui-dt-wrap:has(>.ui-dt-foot)>&]:min-h-0 md:[.ui-dt-wrap:has(>.ui-dt-foot)>&]:flex-auto";
-const SCROLL = `ui-dt-scroll max-h-[70vh] overflow-auto ${SCROLL_FOOT}`;
-const SCROLL_WIN = `ui-dt-scroll ui-dt-scroll-win max-h-none overflow-x-auto overflow-y-hidden ${SCROLL_FOOT}`;
+// Table của shadcn bọc <table> trong khung tự cuộn ngang: tắt khung đó để khung cuộn của CRM (dưới) là nơi cuộn, hàng
+// tiêu đề còn dính đầu khi cuộn.
+const TABLE_BOX = "[&>[data-slot=table-container]]:overflow-visible";
+const SCROLL = `ui-dt-scroll max-h-[70vh] overflow-auto ${TABLE_BOX} ${SCROLL_FOOT}`;
+const SCROLL_WIN = `ui-dt-scroll ui-dt-scroll-win max-h-none overflow-x-auto overflow-y-hidden ${TABLE_BOX} ${SCROLL_FOOT}`;
 const TABLE = [
   "ui-dt w-full border-collapse text-small",
   "[&_th]:sticky [&_th]:top-0 [&_th]:z-1 [&_th]:border-b [&_th]:border-rule [&_th]:bg-paper [&_th]:px-2.5 [&_th]:py-2 [&_th]:font-body [&_th]:text-xs [&_th]:leading-[1.4] [&_th]:font-medium [&_th]:whitespace-nowrap [&_th]:text-label [&_th:not(.ui-dt-r)]:text-left",
+  // TableHead/TableCell gốc: cao 40, không xuống dòng; bảng CRM theo DESIGN.md: tiêu đề thấp, chữ ô xuống tối đa 2 dòng.
+  "[&_th]:h-auto [&_tr]:hover:bg-transparent [&_td]:whitespace-normal",
   "[&_td]:border-b [&_td]:border-rule [&_td]:px-2.5 [&_td]:py-2.25 [&_td]:align-middle [&_tbody_tr:last-child_td]:border-b-0",
   "max-[640px]:[&_:is(th,td)]:px-1.5",
   "[&_.ui-dt-r]:text-right [&_.ui-dt-r]:tabular-nums [&_.ui-dt-fixed]:whitespace-nowrap",
@@ -478,16 +484,16 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
       {/* Bảng ảo cuộn theo cửa sổ (useWindowVirtualizer): khung không được tự cuộn dọc, nếu không bộ ảo hóa không thấy
           cuộn và chỉ dựng vài chục dòng đầu (reviewer gộp Task 574). */}
       <div className={win === undefined ? SCROLL : SCROLL_WIN}>
-        <table
+        <Table
           className={cn(TABLE, sel && LONG_PRESS, cards && CARDS)}
           style={tableVars}
           aria-label={p.caption}
           aria-busy={locked ? true : undefined}
         >
-          <thead>
-            <tr>
+          <TableHeader>
+            <TableRow>
               {sel && (
-                <th scope="col" className="ui-dt-ck">
+                <TableHead scope="col" className="ui-dt-ck">
                   <span className="ui-dt-cell-ck">
                     <Checkbox
                       label="Chọn tất cả"
@@ -497,12 +503,12 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                       onChange={toggleAll}
                     />
                   </span>
-                </th>
+                </TableHead>
               )}
               {p.columns.map((c) => {
                 const active = p.sort?.key === c.key ? p.sort : undefined;
                 return (
-                  <th
+                  <TableHead
                     key={c.key}
                     scope="col"
                     className={
@@ -527,21 +533,21 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                     ) : (
                       c.header
                     )}
-                  </th>
+                  </TableHead>
                 );
               })}
               {p.rowActions && (
-                <th scope="col" className="ui-dt-act">
+                <TableHead scope="col" className="ui-dt-act">
                   <span className="sr-only">Thao tác</span>
-                </th>
+                </TableHead>
               )}
-            </tr>
-          </thead>
-          <tbody ref={win?.bodyRef}>
+            </TableRow>
+          </TableHeader>
+          <TableBody ref={win?.bodyRef}>
             {padTop > 0 && (
-              <tr className="ui-dt-pad" aria-hidden="true">
-                <td colSpan={cols} style={{ height: padTop }} />
-              </tr>
+              <TableRow className="ui-dt-pad" aria-hidden="true">
+                <TableCell colSpan={cols} style={{ height: padTop }} />
+              </TableRow>
             )}
             {rows.map((row) => {
               const k = p.rowKey(row);
@@ -552,7 +558,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                   })
                 : undefined;
               return (
-                <tr
+                <TableRow
                   key={k}
                   className={
                     [on ? "ui-dt-sel" : "", clickable ? "ui-dt-click" : "", p.rowClass?.(row) ?? ""]
@@ -588,7 +594,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                   onDrop={p.rowDrag?.(row)?.onDrop}
                 >
                   {sel && (
-                    <td className="ui-dt-ck">
+                    <TableCell className="ui-dt-ck">
                       <span className="ui-dt-cell-ck">
                         <Checkbox
                           label={sel.rowLabel(row)}
@@ -599,7 +605,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                           }}
                         />
                       </span>
-                    </td>
+                    </TableCell>
                   )}
                   {p.columns.map((c) => {
                     const content = c.cell(row);
@@ -610,7 +616,7 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                     const cls = `${rightAligned(c) ? "ui-dt-r " : ""}${fixed ? "ui-dt-fixed" : oneLine && plain ? "ui-dt-trunc" : ""}${c.grow === true ? " ui-dt-grow" : ""}`;
                     const wrapCls = !plain ? TEXT_FREE : oneLine ? TEXT_ONE : TEXT_CLAMP;
                     return (
-                      <td
+                      <TableCell
                         key={c.key}
                         className={cls.trim() || undefined}
                         title={!fixed && oneLine && typeof content === "string" ? content : undefined}
@@ -618,47 +624,47 @@ function DataTableView<T>(p: DataTableProps<T> & { win?: Win; foot?: ReactNode }
                         data-label={typeof c.header === "string" ? c.header : undefined}
                       >
                         {fixed ? content : <div className={wrapCls}>{content}</div>}
-                      </td>
+                      </TableCell>
                     );
                   })}
                   {p.rowActions && (
-                    <td className="ui-dt-act">
+                    <TableCell className="ui-dt-act">
                       <RowActions
                         label={p.actionsLabel?.(row) ?? "Thao tác"}
                         items={p.rowActions(row)}
                         disabled={locked}
                       />
-                    </td>
+                    </TableCell>
                   )}
-                </tr>
+                </TableRow>
               );
             })}
             {padBottom > 0 && (
-              <tr className="ui-dt-pad" aria-hidden="true">
-                <td colSpan={cols} style={{ height: padBottom }} />
-              </tr>
+              <TableRow className="ui-dt-pad" aria-hidden="true">
+                <TableCell colSpan={cols} style={{ height: padBottom }} />
+              </TableRow>
             )}
-          </tbody>
+          </TableBody>
           {hasFooter && (
-            <tfoot>
-              <tr>
-                {sel && <td data-ph="hide" />}
+            <TableFooter>
+              <TableRow>
+                {sel && <TableCell data-ph="hide" />}
                 {/* Điện thoại: dòng tổng thành một thẻ; ô cột tiêu đề (thường "Tổng") đứng đầu, ô khác "nhãn · giá trị". */}
                 {p.columns.map((c) => (
-                  <td
+                  <TableCell
                     key={c.key}
                     className={rightAligned(c) ? "ui-dt-r" : undefined}
                     data-ph={c.footer === undefined ? "hide" : c.key === titleKey ? "title" : "row"}
                     data-label={c.key !== titleKey && typeof c.header === "string" ? c.header : undefined}
                   >
                     {c.footer}
-                  </td>
+                  </TableCell>
                 ))}
-                {p.rowActions && <td data-ph="hide" />}
-              </tr>
-            </tfoot>
+                {p.rowActions && <TableCell data-ph="hide" />}
+              </TableRow>
+            </TableFooter>
           )}
-        </table>
+        </Table>
       </div>
       {p.more && <MoreBar more={p.more} locked={locked} id={`${base}-more`} />}
       {p.foot}

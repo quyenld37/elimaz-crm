@@ -195,7 +195,8 @@ const openWithParagraph = async () => {
 /** Gõ vào ô Nhãn rồi trả lựa chọn tên đó. */
 const openTagOption = async (label: string) => {
   const box = screen.getByRole("combobox", { name: /^Nhãn/ });
-  fireEvent.focus(box);
+  // Combobox của shadcn (Base UI): mở khi bấm vào ô, chọn mục bằng click.
+  fireEvent.click(box);
   changeValue(box, label);
   return screen.findByRole("option", { name: label });
 };
@@ -307,7 +308,8 @@ describe("ProductEdit — sửa mẫu", () => {
     await screen.findByRole("heading", { name: NAME_80 });
     typeIn("Tên mẫu", "Đầm suông");
     changeValue(screen.getByRole("textbox", { name: "Giá bán của Đen · M" }), "390.000");
-    fireEvent.mouseDown(await openTagOption("Công sở"));
+    fireEvent.click(await openTagOption("Công sở"));
+    expect(await screen.findByRole("button", { name: "Bỏ Công sở" })).toBeTruthy();
     addVia("Thêm size", "L");
     changeValue(screen.getByRole("textbox", { name: "Giá bán của Đen · L" }), "420.000");
     changeValue(screen.getByRole("textbox", { name: "Giá nhập của Đen · L" }), "250.000");

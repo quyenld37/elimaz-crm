@@ -5,17 +5,17 @@ chặng trên nhánh `ui/shadcn-1612`.
 
 ## Các ca (chép từ tệp yêu cầu)
 
-| # | Loại | Tình huống | Kết quả mong muốn |
-|---|---|---|---|
-| 1 | Thường | Ô chọn bất kỳ, ví dụ "Tất cả nền tảng / Facebook / Zalo OA" ở Hộp chat | Danh sách mở ra kiểu shadcn theo màu CRM, không còn menu của hệ điều hành; dùng được phím mũi tên, Enter, Esc |
-| 2 | Thường | Nhóm nút kỳ "Hôm nay · Hôm qua · 7 ngày · Tháng này · Tùy chọn" ở Tổng quan, Báo cáo | Ô đang chọn đúng như mockup 16/12: nền chàm nhạt, chữ chàm đậm, **một** viền ngoài, không viền đôi |
-| 3 | Khó | Ô ngày sinh trong popup "Thêm khách", popup đang cuộn | Lịch nổi lên trên popup, không bị cắt, không làm popup cuộn |
-| 4 | Thường | 10 màn mockup 16/12 và các màn CTV (ux-ctv) | Ảnh code 1512 và 390 cạnh ảnh mockup, cùng dữ liệu: khớp bố cục, màu, chữ, góc bo, font, logo |
-| 5 | Khó | Dữ liệu khó (tên 120 ký tự, 0 / 1 / 200 dòng, số tiền lớn), bề ngang 390, 1280, 1512 | Không tràn, không cuộn ngang, không che (check-ui không tăng lỗi so với trước) |
-| 6 | Lỗi / bị chặn | Một lần sửa code làm đổi hình một màn đã chốt | Test so ảnh báo đỏ, không gộp được cho tới khi chủ shop duyệt ảnh mới |
-| 7 | Lỗi / bị chặn | Viết `<select>` gốc, màu, cỡ chữ, góc bo ngoài theme, hoặc tệp CSS riêng trong màn | Lint chặn |
-| 8 | Thường | Mọi chức năng đang chạy | Vẫn chạy như cũ: test giao diện hiện có xanh, e2e chạy lại một lần cuối mỗi chặng |
-| 9 | Thường | Ý tưởng giao diện mới sau task này | Làm thẳng trong code, dữ liệu giả, tự chụp ảnh gửi chủ shop; ảnh chốt thành ảnh chuẩn |
+| #   | Loại          | Tình huống                                                                           | Kết quả mong muốn                                                                                             |
+| --- | ------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| 1   | Thường        | Ô chọn bất kỳ, ví dụ "Tất cả nền tảng / Facebook / Zalo OA" ở Hộp chat               | Danh sách mở ra kiểu shadcn theo màu CRM, không còn menu của hệ điều hành; dùng được phím mũi tên, Enter, Esc |
+| 2   | Thường        | Nhóm nút kỳ "Hôm nay · Hôm qua · 7 ngày · Tháng này · Tùy chọn" ở Tổng quan, Báo cáo | Ô đang chọn đúng như mockup 16/12: nền chàm nhạt, chữ chàm đậm, **một** viền ngoài, không viền đôi            |
+| 3   | Khó           | Ô ngày sinh trong popup "Thêm khách", popup đang cuộn                                | Lịch nổi lên trên popup, không bị cắt, không làm popup cuộn                                                   |
+| 4   | Thường        | 10 màn mockup 16/12 và các màn CTV (ux-ctv)                                          | Ảnh code 1512 và 390 cạnh ảnh mockup, cùng dữ liệu: khớp bố cục, màu, chữ, góc bo, font, logo                 |
+| 5   | Khó           | Dữ liệu khó (tên 120 ký tự, 0 / 1 / 200 dòng, số tiền lớn), bề ngang 390, 1280, 1512 | Không tràn, không cuộn ngang, không che (check-ui không tăng lỗi so với trước)                                |
+| 6   | Lỗi / bị chặn | Một lần sửa code làm đổi hình một màn đã chốt                                        | Test so ảnh báo đỏ, không gộp được cho tới khi chủ shop duyệt ảnh mới                                         |
+| 7   | Lỗi / bị chặn | Viết `<select>` gốc, màu, cỡ chữ, góc bo ngoài theme, hoặc tệp CSS riêng trong màn   | Lint chặn                                                                                                     |
+| 8   | Thường        | Mọi chức năng đang chạy                                                              | Vẫn chạy như cũ: test giao diện hiện có xanh, e2e chạy lại một lần cuối mỗi chặng                             |
+| 9   | Thường        | Ý tưởng giao diện mới sau task này                                                   | Làm thẳng trong code, dữ liệu giả, tự chụp ảnh gửi chủ shop; ảnh chốt thành ảnh chuẩn                         |
 
 ## Ảnh hưởng
 
@@ -89,9 +89,13 @@ Cập nhật 17/12. Đợt 1 đã commit 18e6eee3 (chưa push); đợt 1b (đưa
   RadioGroup/Switch, Tabs, StatusChip/Count/RemovableChip (Badge), StatTile (Card), Avatar, Progress, Notice/Banner
   (Alert), PageState (Empty, Skeleton), Pager (Pagination), PageHeader (Breadcrumb), Dialog/Drawer (Dialog, Sheet),
   Field và các ô nhập (InputGroup).
-- Còn bản Tailwind tự viết, **chuyển ở đợt 2**: Combobox/MultiSelect (Popover + Command), DateInput/DateField/DateRange/
-  Calendar (Calendar + Popover, ca 3), DataTable (Table), toast (Sonner), lý do nút khóa (Tooltip), menu trái
-  shell/Layout (Sidebar), WorkPanel, Guide, BulkBar, FilterBar, SaveBar, Steps, FileDrop (lắp từ component shadcn).
+- Đợt 2 (17/12, chủ shop: bỏ chặng 3–5, làm trọn 2 màn trước để xem: Danh sách đơn, popup Thêm khách): Combobox/
+  MultiSelect = Combobox của shadcn (Base UI; lọc không dấu ở lớp bọc, tô sẵn mục đầu, nút × của thẻ có tên đọc được);
+  DateInput/Calendar = Popover + Calendar của shadcn (react-day-picker, tuần từ T2, nút Xóa/Hôm nay bằng Button);
+  DataTable = Table của shadcn (tắt khung cuộn riêng của Table để tiêu đề còn dính đầu).
+- Còn chưa chuyển: toast (Sonner, 11 tệp test dựa vào cách hiện cũ), menu trái shell/Layout (Sidebar), WorkPanel, Guide,
+  BulkBar, FilterBar, SaveBar, Steps, FileDrop. Lý do nút khóa giữ chữ hiện cạnh nút (luật CRM); đổi sang Tooltip là đổi
+  hành vi, cần chủ shop OK.
 - Test: 3215/3215 xanh (17/12). Môi
   trường test (`src/test-setup.ts`): polyfill jsdom cho Radix; `fireEvent.click` phát đủ pointerdown → mousedown →
   pointerup → mouseup → click như trình duyệt (bỏ qua khi test tự phát chạm trước). Hàm test chung
@@ -100,7 +104,7 @@ Cập nhật 17/12. Đợt 1 đã commit 18e6eee3 (chưa push); đợt 1b (đưa
 - Sửa lỗi thật tìm thấy khi đổi: khung lọc Hộp chat tự đóng khi bấm mục của ô chọn nổi (useCloseOnOutside nay coi lớp
   nổi Radix là trong khung); lớp `.block` của article.css trùng tiện ích `block` của Tailwind (đổi `.art-block`).
 - Lệnh kiểm: `cd console && npx vitest run && npx tsc --noEmit && npx eslint .`; ảnh: `node qa/shot.ts --route
-  /bo-component --widths 1512,390 --out <thư mục>`.
+/bo-component --widths 1512,390 --out <thư mục>`.
 - Sau đợt 2: chụp soát mắt, ci-task, commit, rồi chặng 3.
 
 ## Đổi hành vi cần OK
@@ -111,23 +115,26 @@ Cập nhật 17/12. Đợt 1 đã commit 18e6eee3 (chưa push); đợt 1b (đưa
    ngay); menu nổi ra ngoài khung.
 4. Công tắc bật màu chàm (mockup ux-ctv), trước là màu mực.
 5. Bấm nền hộp thoại: Radix bản này đóng hộp khi cú bấm xong (pointerdown rồi click), trước đóng ngay lúc nhấn xuống.
+6. Lịch chọn ngày (Calendar shadcn): bấm lại ngày đang chọn vẫn là chọn ngày đó (không bỏ chọn); tên thứ T2…CN, tiêu
+   đề "Tháng 12, 2026" như lịch cũ.
 
 ## Bằng chứng
 
-| Tiêu chí | Test | Lệnh | Kết quả |
-|---|---|---|---|
-| Chặng 0: xóa không vỡ | toàn bộ vitest | `npx vitest run` | 274 tệp, 3213 test xanh (16/12) |
-| Ca 1: ô chọn là danh sách CRM, không menu hệ điều hành; ↑↓ Enter Esc | `src/ui/Fields.test.tsx` "ca 1 (Task 704)…", "ô chọn có nhãn…", "chọn lại mục 'chưa chọn'…"; `src/screens/inbox/platform.test.tsx` | `npx vitest run src/ui/Fields.test.tsx src/screens/inbox/platform.test.tsx` | xanh (17/12) |
-| Ca 2: nhóm nút kỳ một viền, đoạn chọn nền chàm nhạt | `src/ui/Choice.test.tsx` "Segmented…"; ảnh `/bo-component` 1512 (ToggleGroup shadcn) | `npx vitest run src/ui/Choice.test.tsx`; `node qa/shot.ts --route /bo-component` | xanh; ảnh soát mắt: một viền ngoài, không viền trong |
-| Ca 8: chức năng như cũ | toàn bộ test console | `npx vitest run` | 274 tệp, 3215/3215 xanh (17/12, sau khi dựng lại trên shadcn) |
-| tsc, eslint, prettier | — | `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .` | xanh (17/12) |
-| Cổng task (lint, mã sinh, dò trùng, test) | ci-task | chạy từ xa trên GitHub | XANH, run 49866995763 (17/12) |
-| Đợt 1b: mã shadcn đúng bản gốc | chạy lại CLI, so thư mục | `ls src/components/ui \| sed 's/\.tsx$//' \| xargs npx shadcn@4.24.1 add --overwrite -y` rồi `diff -r` với bản trước | không khác byte nào (17/12) |
-| Đợt 1b: giao diện không đổi | ảnh `/bo-component` 1512, 390, hộp "Hộp có form" mở | `node qa/shot.ts --route /bo-component --widths 1512,390` | soát mắt: giống bản 18e6eee3, trừ ô "chọn một phần" (nay gạch ngang, nền chàm) và nút phân trang về 32px như ui.css cũ |
+| Tiêu chí                                                             | Test                                                                                                                               | Lệnh                                                                                                                 | Kết quả                                                                                                                |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Chặng 0: xóa không vỡ                                                | toàn bộ vitest                                                                                                                     | `npx vitest run`                                                                                                     | 274 tệp, 3213 test xanh (16/12)                                                                                        |
+| Ca 1: ô chọn là danh sách CRM, không menu hệ điều hành; ↑↓ Enter Esc | `src/ui/Fields.test.tsx` "ca 1 (Task 704)…", "ô chọn có nhãn…", "chọn lại mục 'chưa chọn'…"; `src/screens/inbox/platform.test.tsx` | `npx vitest run src/ui/Fields.test.tsx src/screens/inbox/platform.test.tsx`                                          | xanh (17/12)                                                                                                           |
+| Ca 2: nhóm nút kỳ một viền, đoạn chọn nền chàm nhạt                  | `src/ui/Choice.test.tsx` "Segmented…"; ảnh `/bo-component` 1512 (ToggleGroup shadcn)                                               | `npx vitest run src/ui/Choice.test.tsx`; `node qa/shot.ts --route /bo-component`                                     | xanh; ảnh soát mắt: một viền ngoài, không viền trong                                                                   |
+| Ca 8: chức năng như cũ                                               | toàn bộ test console                                                                                                               | `npx vitest run`                                                                                                     | 274 tệp, 3215/3215 xanh (17/12, sau khi dựng lại trên shadcn)                                                          |
+| tsc, eslint, prettier                                                | —                                                                                                                                  | `npx tsc --noEmit`, `npx eslint .`, `npx prettier --check .`                                                         | xanh (17/12)                                                                                                           |
+| Cổng task (lint, mã sinh, dò trùng, test)                            | ci-task                                                                                                                            | chạy từ xa trên GitHub                                                                                               | XANH, run 49866995763 (17/12)                                                                                          |
+| Đợt 1b: mã shadcn đúng bản gốc                                       | chạy lại CLI, so thư mục                                                                                                           | `ls src/components/ui \| sed 's/\.tsx$//' \| xargs npx shadcn@4.24.1 add --overwrite -y` rồi `diff -r` với bản trước | không khác byte nào (17/12)                                                                                            |
+| Đợt 1b: giao diện không đổi                                          | ảnh `/bo-component` 1512, 390, hộp "Hộp có form" mở                                                                                | `node qa/shot.ts --route /bo-component --widths 1512,390`                                                            | soát mắt: giống bản 18e6eee3, trừ ô "chọn một phần" (nay gạch ngang, nền chàm) và nút phân trang về 32px như ui.css cũ |
 
 ## Test bị xóa hoặc tắt
 
 - `console/src/ui/useFloating.test.ts`: tệp test bị xóa cùng `useFloating.ts` (thay bằng Radix Popover, không còn nơi dùng).
+- `console/src/ui/Calendar.test.tsx` ca "lưới 6 tuần bắt đầu thứ Hai; cộng ngày qua tháng": bỏ cùng hàm `monthGrid`, `addDays` của lịch tự viết (lưới ngày nay do Calendar của shadcn/react-day-picker vẽ); thay bằng ca "tuần bắt đầu thứ Hai, tiêu đề tháng tiếng Việt" kiểm trên lịch thật.
 
 ## Khác kế hoạch
 
@@ -138,32 +145,32 @@ Cập nhật 17/12. Đợt 1 đã commit 18e6eee3 (chưa push); đợt 1b (đưa
 
 ## Kế hoạch shadcn (chủ shop OK 16/12)
 
-| Component CRM (`src/ui`) | Component shadcn |
-|---|---|
-| Button, IconButton, Spinner | Button, Spinner |
-| ActionMenu, RowActions | Dropdown Menu, Button Group |
-| StatusChip, Count, RemovableChip | Badge |
-| StatTile, StatTiles, InfoList | Card, Item |
-| Avatar, ProductThumb | Avatar, Aspect Ratio |
-| Progress, RateBar | Progress |
-| Notice, Banner | Alert |
-| toast | Sonner (Toast) |
-| PageState (rỗng, lỗi, khung xương) | Empty, Skeleton |
-| Dialog, FormDialog, dialogHost | Dialog, Alert Dialog; điện thoại: Drawer |
-| Drawer, WorkPanel, Guide | Sheet |
-| Field, TextField, MoneyField, PhoneField, SearchField | Field, Label, Input, Input Group, Textarea |
-| Select | Select |
-| Combobox, MultiSelect | Combobox (Popover + Command) |
-| Checkbox, RadioGroup, Switch | Checkbox, Radio Group, Switch |
-| Segmented | Toggle Group |
-| DateInput, DateField, DateRange, Calendar | Date Picker, Calendar |
-| DataTable | Data Table (Table) |
-| Pager | Pagination |
-| Tabs | Tabs |
-| PageHeader (đường dẫn) | Breadcrumb |
-| shell/Layout menu trái | Sidebar |
-| Tooltip lý do nút khóa | Tooltip |
-| Tự viết (shadcn không có), lắp từ component shadcn | FilterBar, SaveBar, BulkBar, BulkResult, Steps, FileDrop/ImageUpload (xem Attachment của shadcn trước), Stack |
+| Component CRM (`src/ui`)                              | Component shadcn                                                                                              |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Button, IconButton, Spinner                           | Button, Spinner                                                                                               |
+| ActionMenu, RowActions                                | Dropdown Menu, Button Group                                                                                   |
+| StatusChip, Count, RemovableChip                      | Badge                                                                                                         |
+| StatTile, StatTiles, InfoList                         | Card, Item                                                                                                    |
+| Avatar, ProductThumb                                  | Avatar, Aspect Ratio                                                                                          |
+| Progress, RateBar                                     | Progress                                                                                                      |
+| Notice, Banner                                        | Alert                                                                                                         |
+| toast                                                 | Sonner (Toast)                                                                                                |
+| PageState (rỗng, lỗi, khung xương)                    | Empty, Skeleton                                                                                               |
+| Dialog, FormDialog, dialogHost                        | Dialog, Alert Dialog; điện thoại: Drawer                                                                      |
+| Drawer, WorkPanel, Guide                              | Sheet                                                                                                         |
+| Field, TextField, MoneyField, PhoneField, SearchField | Field, Label, Input, Input Group, Textarea                                                                    |
+| Select                                                | Select                                                                                                        |
+| Combobox, MultiSelect                                 | Combobox (Popover + Command)                                                                                  |
+| Checkbox, RadioGroup, Switch                          | Checkbox, Radio Group, Switch                                                                                 |
+| Segmented                                             | Toggle Group                                                                                                  |
+| DateInput, DateField, DateRange, Calendar             | Date Picker, Calendar                                                                                         |
+| DataTable                                             | Data Table (Table)                                                                                            |
+| Pager                                                 | Pagination                                                                                                    |
+| Tabs                                                  | Tabs                                                                                                          |
+| PageHeader (đường dẫn)                                | Breadcrumb                                                                                                    |
+| shell/Layout menu trái                                | Sidebar                                                                                                       |
+| Tooltip lý do nút khóa                                | Tooltip                                                                                                       |
+| Tự viết (shadcn không có), lắp từ component shadcn    | FilterBar, SaveBar, BulkBar, BulkResult, Steps, FileDrop/ImageUpload (xem Attachment của shadcn trước), Stack |
 
 Cần thêm thư viện đi kèm shadcn (ghi `docs/phu-thuoc.md` khi cài): lucide-react, react-day-picker, sonner, cmdk,
 vaul (Drawer), tw-animate-css; Tailwind và Radix giữ (shadcn dựng trên hai thứ này).

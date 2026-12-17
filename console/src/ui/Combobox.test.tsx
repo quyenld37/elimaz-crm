@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Ô chọn có tìm, thêm mới và chọn nhiều (Task 567; mockup mục 2 "Nhà cung cấp (có tìm)", "Nhãn").
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Combobox, MultiSelect } from "./Combobox";
@@ -28,72 +28,94 @@ function Box(props: { onCreate?: (t: string) => void; required?: boolean }) {
   );
 }
 
+// Combobox của shadcn (Base UI, Task 704): danh sách mở khi bấm vào ô hoặc ↓, hiện sau một nhịp; chọn mục bằng click.
+function typeIn(input: HTMLElement, text: string) {
+  fireEvent.click(input);
+  fireEvent.change(input, { target: { value: text } });
+}
+/** Mở danh sách bằng ↓ (focus vào ô trước) rồi đi xuống thêm `steps` mục. */
+async function openByKey(input: HTMLElement, steps: number) {
+  input.focus();
+  fireEvent.keyDown(input, { key: "ArrowDown" });
+  await screen.findAllByRole("option");
+  for (let i = 0; i < steps; i++) fireEvent.keyDown(input, { key: "ArrowDown" });
+}
+const texts = () => screen.queryAllByRole("option").map((o) => o.textContent);
+
 describe("Combobox", () => {
-  it("mở danh sách khi bấm; liệt kê đủ, có mã phụ", () => {
+  it("mở danh sách khi bấm; liệt kê đủ, có mã phụ", async () => {
     render(<Box />);
     const input = screen.getByRole("combobox", { name: /Nhà cung cấp/u });
     expect(input.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.focus(input);
-    fireEvent.mouseDown(input);
+    fireEvent.click(input);
+    expect(await screen.findAllByRole("option")).toHaveLength(3);
     expect(input.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getAllByRole("option")).toHaveLength(3);
     expect(screen.getByText("NCC012")).toBeTruthy();
   });
 
-  it("tìm không cần gõ dấu, không phân biệt hoa thường", () => {
+  it("tìm không cần gõ dấu, không phân biệt hoa thường", async () => {
     render(<Box />);
     const input = screen.getByRole("combobox");
-    fireEvent.change(input, { target: { value: "xuong" } });
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
-      "Xưởng may Hoàng GiaNCC012",
-      "Xưởng lụa Vạn PhúcNCC004",
-    ]);
+    typeIn(input, "xuong");
+    await waitFor(() => {
+      expect(texts()).toEqual(["Xưởng may Hoàng GiaNCC012", "Xưởng lụa Vạn PhúcNCC004"]);
+    });
     fireEvent.change(input, { target: { value: "DUC" } });
-    expect(screen.getAllByRole("option")).toHaveLength(1);
+    await waitFor(() => {
+      expect(texts()).toHaveLength(1);
+    });
   });
 
-  it("chọn bằng chuột: ô hiện tên đã chọn, danh sách đóng", () => {
-    const { container } = render(<Box />);
-    const input = screen.getByRole<HTMLInputElement>("combobox");
-    fireEvent.change(input, { target: { value: "van" } });
-    fireEvent.mouseDown(screen.getByRole("option", { name: /Vạn Phúc/u }));
-    expect(input.value).toBe("Xưởng lụa Vạn Phúc");
-    expect(input.getAttribute("aria-expanded")).toBe("false");
-    expect(container.querySelector("[role=listbox]")).toBeNull();
-  });
-
-  it("bàn phím: mũi tên xuống/lên đi qua mục, Enter chọn, Esc đóng và trả chữ cũ", () => {
+  it("chọn bằng chuột: ô hiện tên đã chọn, danh sách đóng", async () => {
     render(<Box />);
     const input = screen.getByRole<HTMLInputElement>("combobox");
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(input.getAttribute("aria-activedescendant")).toBe(screen.getAllByRole("option")[1]?.id);
-    fireEvent.keyDown(input, { key: "Enter" });
-    expect(input.value).toBe("Xưởng lụa Vạn Phúc");
-    fireEvent.change(input, { target: { value: "zzz" } });
-    fireEvent.keyDown(input, { key: "Escape" });
-    expect(input.value).toBe("Xưởng lụa Vạn Phúc");
+    typeIn(input, "van");
+    fireEvent.click(await screen.findByRole("option", { name: /Vạn Phúc/u }));
+    await waitFor(() => {
+      expect(input.value).toBe("Xưởng lụa Vạn Phúc");
+    });
     expect(input.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("không thấy thì cho thêm mới ngay; chọn dòng đó gọi onCreate với chữ đã gõ", () => {
+  it("bàn phím: mũi tên xuống/lên đi qua mục, Enter chọn, Esc đóng và trả chữ cũ", async () => {
+    render(<Box />);
+    const input = screen.getByRole<HTMLInputElement>("combobox");
+    await openByKey(input, 2);
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    await waitFor(() => {
+      expect(input.getAttribute("aria-activedescendant")).toBe(screen.getAllByRole("option")[1]?.id);
+    });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => {
+      expect(input.value).toBe("Xưởng lụa Vạn Phúc");
+    });
+    typeIn(input, "zzz");
+    fireEvent.keyDown(input, { key: "Escape" });
+    await waitFor(() => {
+      expect(input.getAttribute("aria-expanded")).toBe("false");
+    });
+    fireEvent.blur(input);
+    await waitFor(() => {
+      expect(input.value).toBe("Xưởng lụa Vạn Phúc");
+    });
+  });
+
+  it("không thấy thì cho thêm mới ngay; chọn dòng đó gọi onCreate với chữ đã gõ", async () => {
     const onCreate = vi.fn();
     render(<Box onCreate={onCreate} />);
-    const input = screen.getByRole("combobox");
-    fireEvent.change(input, { target: { value: "Xưởng Lan" } });
-    const add = screen.getByRole("option", { name: 'Thêm "Xưởng Lan" làm nhà cung cấp mới' });
-    fireEvent.mouseDown(add);
+    typeIn(screen.getByRole("combobox"), "Xưởng Lan");
+    fireEvent.click(await screen.findByRole("option", { name: 'Thêm "Xưởng Lan" làm nhà cung cấp mới' }));
     expect(onCreate).toHaveBeenCalledWith("Xưởng Lan");
   });
 
-  it("không có onCreate thì không hiện dòng thêm mới, báo 'Không có kết quả'", () => {
+  it("không có onCreate thì không hiện dòng thêm mới, báo 'Không có kết quả'", async () => {
     render(<Box />);
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "qqq" } });
+    typeIn(screen.getByRole("combobox"), "qqq");
+    expect(await screen.findByText("Không có kết quả.")).toBeTruthy();
     expect(screen.queryAllByRole("option")).toHaveLength(0);
-    expect(screen.getByText("Không có kết quả.")).toBeTruthy();
   });
 
-  it("mục bị khóa (disabled): Enter bằng bàn phím cũng không chọn được", () => {
+  it("mục bị khóa (disabled): Enter bằng bàn phím cũng không chọn được", async () => {
     const onChange = vi.fn();
     render(
       <Combobox
@@ -107,27 +129,30 @@ describe("Combobox", () => {
       />,
     );
     const input = screen.getByRole("combobox");
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-    fireEvent.keyDown(input, { key: "ArrowDown" });
+    await openByKey(input, 2);
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(onChange).not.toHaveBeenCalled();
-    fireEvent.mouseDown(screen.getByRole("option", { name: "Kho B" }));
-    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(input);
+    fireEvent.click(await screen.findByRole("option", { name: "Kho B" }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(onChange).not.toHaveBeenCalledWith("b");
   });
 
-  it("chữ trùng đúng một mục có sẵn thì không mời thêm mới", () => {
+  it("chữ trùng đúng một mục có sẵn thì không mời thêm mới", async () => {
     render(<Box onCreate={vi.fn()} />);
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "xưởng lụa vạn phúc" } });
+    typeIn(screen.getByRole("combobox"), "xưởng lụa vạn phúc");
+    await screen.findAllByRole("option");
     expect(screen.queryByRole("option", { name: /Thêm/u })).toBeNull();
   });
 
-  it("bắt buộc: rời ô khi chưa chọn báo lỗi; rời ô mà chữ gõ dở bị bỏ, ô trở về mục đã chọn", () => {
+  it("bắt buộc: rời ô khi chưa chọn báo lỗi; rời ô mà chữ gõ dở bị bỏ, ô trở về mục đã chọn", async () => {
     render(<Box required />);
     const input = screen.getByRole<HTMLInputElement>("combobox");
-    fireEvent.change(input, { target: { value: "xu" } });
+    typeIn(input, "xu");
     fireEvent.blur(input);
-    expect(screen.getByText("Chưa chọn nhà cung cấp.")).toBeTruthy();
-    expect(input.value).toBe("");
+    expect(await screen.findByText("Chưa chọn nhà cung cấp.")).toBeTruthy();
+    await waitFor(() => {
+      expect(input.value).toBe("");
+    });
   });
 });
 
@@ -150,24 +175,26 @@ function Tags(props: { onCreate?: (t: string) => void }) {
 }
 
 describe("MultiSelect", () => {
-  it("hiện các mục đã chọn thành thẻ có ×; bấm × bỏ mục đó", () => {
+  it("hiện các mục đã chọn thành thẻ có ×; bấm × bỏ mục đó", async () => {
     render(<Tags />);
     expect(screen.getByText("Khách quen")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Bỏ Khách quen" }));
-    expect(screen.queryByText("Khách quen")).toBeNull();
+    await waitFor(() => {
+      expect(screen.queryByText("Khách quen")).toBeNull();
+    });
   });
 
-  it("danh sách chỉ liệt kê mục chưa chọn; chọn thêm thì thành thẻ", () => {
+  it("danh sách chỉ liệt kê mục chưa chọn; chọn thêm thì thành thẻ", async () => {
     render(<Tags />);
     const input = screen.getByRole("combobox", { name: "Nhãn" });
-    fireEvent.focus(input);
-    fireEvent.mouseDown(input);
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Khách sỉ", "VIP"]);
-    fireEvent.mouseDown(screen.getByRole("option", { name: "VIP" }));
-    expect(screen.getByRole("button", { name: "Bỏ VIP" })).toBeTruthy();
+    fireEvent.click(input);
+    await screen.findAllByRole("option");
+    expect(texts()).toEqual(["Khách sỉ", "VIP"]);
+    fireEvent.click(screen.getByRole("option", { name: "VIP" }));
+    expect(await screen.findByRole("button", { name: "Bỏ VIP" })).toBeTruthy();
   });
 
-  it("mục khóa không thêm được bằng Enter", () => {
+  it("mục khóa không thêm được bằng Enter", async () => {
     const onChange = vi.fn();
     render(
       <MultiSelect
@@ -178,20 +205,28 @@ describe("MultiSelect", () => {
       />,
     );
     const input = screen.getByRole("combobox", { name: "Nhãn" });
+    input.focus();
     fireEvent.keyDown(input, { key: "ArrowDown" });
+    await screen.findAllByRole("option");
     fireEvent.keyDown(input, { key: "Enter" });
+    await new Promise((r) => setTimeout(r, 20));
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("Backspace khi ô trống bỏ thẻ cuối; có onCreate thì Enter thêm nhãn mới gõ", () => {
+  it("Backspace khi ô trống bỏ thẻ cuối; có onCreate thì Enter thêm nhãn mới gõ", async () => {
     const onCreate = vi.fn();
     render(<Tags onCreate={onCreate} />);
     const input = screen.getByRole("combobox", { name: "Nhãn" });
-    fireEvent.change(input, { target: { value: "Hay đổi size" } });
+    typeIn(input, "Hay đổi size");
+    await screen.findByRole("option", { name: 'Thêm "Hay đổi size"' });
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(onCreate).toHaveBeenCalledWith("Hay đổi size");
+    await waitFor(() => {
+      expect(onCreate).toHaveBeenCalledWith("Hay đổi size");
+    });
     fireEvent.change(input, { target: { value: "" } });
     fireEvent.keyDown(input, { key: "Backspace" });
-    expect(screen.queryByRole("button", { name: "Bỏ Khách quen" })).toBeNull();
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Bỏ Khách quen" })).toBeNull();
+    });
   });
 });

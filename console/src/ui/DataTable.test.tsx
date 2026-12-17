@@ -42,7 +42,7 @@ function Harness(p: Partial<DataTableProps<Row>> & { initial?: string[] }) {
 }
 
 describe("DataTable: dòng", () => {
-  it("rowClass nhận is-open / is-err / is-muted (luật nền nằm ở ui.css)", () => {
+  it("rowClass nhận is-open / is-err / is-muted (luật nền nằm ở DataTable)", () => {
     render(
       <Harness
         initial={[]}
@@ -50,9 +50,11 @@ describe("DataTable: dòng", () => {
       />,
     );
     const rows = screen.getAllByRole("row");
-    expect(rows[1]?.className).toBe("is-open");
-    expect(rows[2]?.className).toBe("is-err");
-    expect(rows[3]?.className).toBe("is-muted");
+    // Dòng là TableRow của shadcn (Task 704): có lớp gốc của shadcn, thêm lớp do màn gắn.
+    const marks = (i: number) => Array.from(rows[i]?.classList ?? []).filter((c) => /^(is-|ui-dt-)/u.test(c));
+    expect(marks(1)).toEqual(["is-open"]);
+    expect(marks(2)).toEqual(["is-err"]);
+    expect(marks(3)).toEqual(["is-muted"]);
   });
 
   it("rowClass thêm lớp cho đúng dòng, giữ lớp chọn", () => {
@@ -60,8 +62,9 @@ describe("DataTable: dòng", () => {
     const rows = screen.getAllByRole("row");
     expect(rows[1]?.className).toContain("ui-dt-flash");
     expect(rows[1]?.className).toContain("ui-dt-sel");
-    expect(rows[2]?.className).toBe("ui-dt-flash");
-    expect(rows[3]?.className).toBe("");
+    const marks = (i: number) => Array.from(rows[i]?.classList ?? []).filter((c) => /^(is-|ui-dt-)/u.test(c));
+    expect(marks(2)).toEqual(["ui-dt-flash"]);
+    expect(marks(3)).toEqual([]);
   });
 });
 

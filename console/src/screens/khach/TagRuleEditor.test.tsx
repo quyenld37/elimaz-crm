@@ -113,8 +113,11 @@ describe("Nhãn khách", () => {
     await within(dlg).findByText("theo quy tắc");
     fireEvent.click(within(dlg).getByRole("button", { name: "+ Tạo nhãn" }));
     changeValue(within(dlg).getByRole("textbox", { name: "Tên nhãn" }), "VIP");
-    changeValue(within(dlg).getByRole("combobox", { name: "Màu" }), "tim");
-    fireEvent.mouseDown(await screen.findByRole("option", { name: "Tím" }));
+    // Ô Màu là Combobox của shadcn (Base UI): bấm vào ô để mở, gõ để lọc, click mục để chọn.
+    const color = within(dlg).getByRole("combobox", { name: "Màu" });
+    fireEvent.click(color);
+    fireEvent.change(color, { target: { value: "tim" } });
+    fireEvent.click(await screen.findByRole("option", { name: "Tím" }));
     fireEvent.click(within(dlg).getByRole("button", { name: "Lưu nhãn" }));
     await waitFor(() => {
       expect(fake.writes.at(-1)).toMatchObject({

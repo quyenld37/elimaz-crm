@@ -1,8 +1,10 @@
 // Ô ngày luôn hiện dd/mm/yyyy, không theo ngôn ngữ trình duyệt (<input type="date"> hiện mm/dd/yyyy trên máy tiếng
 // Anh). Ô chữ gõ được (bàn phím số, tự chèn dấu /), nút lịch mở lịch riêng (ui/Calendar, chủ shop 12/12). Giá trị ra/vào vẫn là
 // "YYYY-MM-DD" như ô ngày gốc ("" là trống; chưa gõ đủ hoặc ngày không có thật cũng ra "").
+import { CalendarIcon } from "lucide-react";
 import { useRef, useState } from "react";
-import { Popover } from "radix-ui";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "./Calendar";
 import { cn } from "./cn";
 
@@ -88,13 +90,12 @@ export function DateInput({
     onInvalidChange?.(false);
     onChange(day);
     setOpen(false);
-    btn.current?.focus();
   };
   return (
-    // Lịch nổi bằng Radix Popover (ca 3 Task 704): nằm ở lớp trên cùng, không bị thân hộp thoại đang cuộn cắt mất,
-    // không làm hộp thoại cuộn theo; hết chỗ phía dưới thì lật lên.
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Anchor asChild>
+    // Ô chọn ngày theo cách của shadcn/ui (Popover + Calendar, ca 3 Task 704): lịch nổi ở lớp trên cùng, không bị thân
+    // hộp thoại đang cuộn cắt mất; hết chỗ phía dưới thì lật lên. Ô chữ vẫn gõ được dd/mm/yyyy.
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverAnchor asChild>
         <span className="ui-date relative flex min-w-0 flex-1 items-center">
           <input
             {...rest}
@@ -113,53 +114,33 @@ export function DateInput({
               edit(maskDmy(e.target.value));
             }}
           />
-          <Popover.Trigger asChild>
-            <button
-              type="button"
-              className="ui-date-btn absolute top-1/2 right-0 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center border-0 bg-transparent text-muted-foreground enabled:hover:text-ink"
+          <PopoverTrigger asChild>
+            <Button
               ref={btn}
+              variant="ghost"
+              size="icon-sm"
+              className="ui-date-btn absolute top-1/2 right-0.5 -translate-y-1/2 text-muted-foreground hover:text-ink"
               aria-label="Mở lịch chọn ngày"
-              aria-expanded={open}
               disabled={disabled}
             >
-              <svg
-                viewBox="0 0 16 16"
-                width="16"
-                height="16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                aria-hidden="true"
-              >
-                <rect x="2" y="3" width="12" height="11" rx="2" />
-                <path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" />
-              </svg>
-            </button>
-          </Popover.Trigger>
+              <CalendarIcon />
+            </Button>
+          </PopoverTrigger>
         </span>
-      </Popover.Anchor>{" "}
-      <Popover.Content
-        side="bottom"
+      </PopoverAnchor>
+      <PopoverContent
         align="start"
-        sideOffset={4}
         collisionPadding={8}
-        className="z-70"
-        onOpenAutoFocus={(e) => {
+        aria-label="Chọn ngày"
+        className="w-auto max-w-[calc(100vw-16px)] p-3"
+        onCloseAutoFocus={(e) => {
           e.preventDefault();
+          btn.current?.focus();
         }}
       >
-        <Calendar
-          value={value}
-          min={min}
-          max={max}
-          onPick={pick}
-          onClose={() => {
-            setOpen(false);
-            btn.current?.focus();
-          }}
-        />
-      </Popover.Content>
-    </Popover.Root>
+        <Calendar value={value} min={min} max={max} onPick={pick} />
+      </PopoverContent>
+    </Popover>
   );
 }
 
