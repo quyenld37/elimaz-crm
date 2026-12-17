@@ -64,7 +64,7 @@ describe("Danh sách yêu cầu", () => {
     renderAt("/don/yeu-cau");
     await showAllRequests();
     const r1 = await row("YC0000148");
-    expect(within(r1).getByRole("link", { name: "YC0000148" }).getAttribute("href")).toBe(`/don/yeu-cau/${RQ1}`);
+    expect(within(r1).getByRole("link", { name: "YC0000148" }).getAttribute("href")).toBe(`/don/yeu-cau?yc=${RQ1}`);
     expect(within(r1).getByText("Đổi hàng")).toBeTruthy();
     expect(within(r1).getByRole("link", { name: "DH0001312" }).getAttribute("href")).toBe(`/don/${fake.order.id}`);
     expect(within(r1).getByText("Trần Thị Thu Hà")).toBeTruthy();

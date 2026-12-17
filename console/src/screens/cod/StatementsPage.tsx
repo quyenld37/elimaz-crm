@@ -6,7 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { listCarrierAccounts, listCodStatements, type CodStatement, type CodStatementStatus } from "../../api";
 import { queryKey } from "../../app/queryClient";
 import { unwrap } from "../../app/errors";
-import { Button, PageHeader, Segmented, Select, Stack, StatusChip } from "../../ui";
+import { Button, DetailDialog, PageHeader, Segmented, Select, Stack, StatusChip, useDetailParam } from "../../ui";
+import { StatementDetailPage } from "./StatementDetailPage";
 import { listKey, usePerms } from "./codData";
 import {
   accountTitle,
@@ -42,7 +43,18 @@ interface Reimport {
   problem?: string;
 }
 
-function Action({ st, canImport, onReimport }: { st: CodStatement; canImport: boolean; onReimport: () => void }) {
+function Action({
+  st,
+  canImport,
+  onReimport,
+  href,
+}: {
+  st: CodStatement;
+  canImport: boolean;
+  onReimport: () => void;
+  /** Địa chỉ mở bảng kê trong hộp trên danh sách (Task 714). */
+  href: string;
+}) {
   if (isWorking(st)) {
     return (
       <Button size="sm" disabled>
@@ -57,7 +69,6 @@ function Action({ st, canImport, onReimport }: { st: CodStatement; canImport: bo
       </Button>
     ) : null;
   }
-  const href = `/cod/statements/${st.id}`;
   return st.status === "matched" ? (
     <Button size="sm" to={href}>
       Xem và chốt
@@ -81,6 +92,8 @@ type Filter = (typeof FILTERS)[number]["value"];
 
 export function StatementsPage({ put }: { put?: PutFile }) {
   const perms = usePerms();
+  // Task 714: bảng kê mở trong hộp ngay trên danh sách (?bk=<id>).
+  const detail = useDetailParam("bk");
   const canImport = perms.can("cash.statements.import") && perms.can("files.upload");
   const [dialog, setDialog] = useState<Reimport | "new" | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
@@ -229,6 +242,7 @@ export function StatementsPage({ put }: { put?: PutFile }) {
                 cell: (st) => (
                   <Action
                     st={st}
+                    href={detail.href(st.id)}
                     canImport={canImport}
                     onReimport={() => {
                       setDialog({
@@ -252,6 +266,9 @@ export function StatementsPage({ put }: { put?: PutFile }) {
           }}
         />
       )}
+      <DetailDialog open={detail.id !== null} title="Bảng kê COD" onClose={detail.close}>
+        {detail.id !== null && <StatementDetailPage id={detail.id} inPanel />}
+      </DetailDialog>
     </div>
   );
 }

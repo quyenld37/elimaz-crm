@@ -45,7 +45,7 @@ describe("Danh sách bảng kê", () => {
     expect(within(matched).getByText("Đã khớp · chờ chốt").className).toContain("ui-chip");
     expect(within(matched).getByText("Đã khớp · chờ chốt")).toBeTruthy();
     expect(within(matched).getByRole("link", { name: "Xem và chốt" }).getAttribute("href")).toBe(
-      `/cod/statements/${S_MATCHED}`,
+      `/cod/statements?bk=${S_MATCHED}`,
     );
     expect(within(confirmed).getByText("Đã chốt 18/11")).toBeTruthy();
     expect(within(confirmed).getByRole("link", { name: "Xem" })).toBeTruthy();

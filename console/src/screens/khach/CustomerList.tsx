@@ -28,11 +28,14 @@ import {
   Bar,
   cn,
   Tip,
+  DetailDialog,
+  useDetailParam,
 } from "../../ui";
 import { customerQuery, displayPhone, shortDate } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
 import { usePhone } from "../inventory/m7Parts";
 import { CreateCustomerDialog } from "./CreateCustomerDialog";
+import { CustomerProfile } from "./CustomerProfile";
 import { CUSTOMER_TOPIC, useCustomerCounts, useDeletedCustomers, usePerms, useTags } from "./customerData";
 import {
   RETURNS_TAG,
@@ -92,6 +95,8 @@ export function CustomerList() {
   const [tagId, setTagId] = useState("");
   const [view, setView] = useState<CustomerView>("all");
   const [open, setOpen] = useState<Open>(null);
+  // Task 714: hồ sơ mở ngay trên danh sách, ?khach=<id> (ui/useDetailParam).
+  const detail = useDetailParam("khach");
   const canExport = useCanExportCustomers();
   const deleted = useDeletedCustomers(true);
 
@@ -154,7 +159,7 @@ export function CustomerList() {
           <Avatar name={r.fullName} />
           <div className="c-cus">
             <Tip text={r.fullName}>
-              <Link className="cell-a bold" to={`/khach/${r.id}`}>
+              <Link className="cell-a bold" to={detail.href(r.id)}>
                 {r.fullName}
               </Link>
             </Tip>
@@ -472,6 +477,10 @@ export function CustomerList() {
           onClose={() => {
             setOpen(null);
           }}
+          onCreated={(id) => {
+            setOpen(null);
+            detail.open(id);
+          }}
         />
       )}
       {open === "export" && (
@@ -488,6 +497,23 @@ export function CustomerList() {
           }}
         />
       )}
+      <DetailDialog
+        open={detail.id !== null}
+        title="Hồ sơ khách"
+        onClose={() => {
+          detail.close();
+        }}
+      >
+        {detail.id !== null && (
+          <CustomerProfile
+            id={detail.id}
+            inPanel
+            onClose={() => {
+              detail.close();
+            }}
+          />
+        )}
+      </DetailDialog>
     </div>
   );
 }

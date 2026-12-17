@@ -22,6 +22,7 @@ import {
   DateField,
   InfoList,
   Notice,
+  DetailHead,
   PageHeader,
   PageState,
   Stack,
@@ -173,7 +174,7 @@ function FailedDialog({ p, onClose }: { p: Payout; onClose: () => void }) {
   );
 }
 
-function Body({ d }: { d: PayoutRunDetail }) {
+function Body({ d, inPanel }: { d: PayoutRunDetail; inPanel: boolean }) {
   const perms = usePerms();
   const [dlg, setDlg] = useState<RunAction | null>(null);
   const [row, setRow] = useState<{ p: Payout; kind: "paid" | "failed" } | null>(null);
@@ -282,77 +283,82 @@ function Body({ d }: { d: PayoutRunDetail }) {
     },
   ];
 
+  const header = (
+    <PageHeader
+      title={`Kỳ chi ${run.period}`}
+      {...(inPanel
+        ? {}
+        : { crumbs: [{ label: "CTV" }, { label: "Kỳ chi", to: "/ctv/ky-chi" }, { label: run.period }] })}
+      status={
+        <>
+          <KindChip kind={run.kind} /> <StatusChip tone={RUN_TONE[run.status]}>{RUN_LABEL[run.status]}</StatusChip>
+        </>
+      }
+      meta={`Lập ${day(run.preparedAt)}${run.approvedAt === undefined ? "" : ` · duyệt ${day(run.approvedAt)}`}`}
+      actions={
+        <>
+          {run.status === "draft" && (
+            <Button
+              {...need(prepare, "Cần quyền lập kỳ chi")}
+              onClick={() => {
+                setDlg("refresh");
+              }}
+            >
+              Làm mới
+            </Button>
+          )}
+          {(run.status === "draft" || run.status === "approved") && (
+            <Button
+              variant="danger-line"
+              {...(run.paidCount > 0
+                ? { disabledReason: "Kỳ đã có khoản đã trả, không hủy được" }
+                : need(prepare, "Cần quyền lập kỳ chi"))}
+              onClick={() => {
+                setDlg("cancel");
+              }}
+            >
+              Hủy kỳ
+            </Button>
+          )}
+          {!trial && run.status === "approved" && (
+            <Button
+              loading={exporting}
+              loadingLabel="Đang xuất…"
+              {...need(perms.can("affiliate.payout_profile.read"), "Cần quyền xem hồ sơ nhận tiền")}
+              onClick={() => void download()}
+            >
+              Xuất bảng chuyển khoản
+            </Button>
+          )}
+          {!trial && run.status === "draft" && (
+            <Button
+              variant="primary"
+              {...need(approve, "Cần quyền duyệt chi")}
+              onClick={() => {
+                setDlg("approve");
+              }}
+            >
+              Duyệt
+            </Button>
+          )}
+          {trial && run.status === "draft" && (
+            <Button
+              variant="primary"
+              {...need(approve, "Cần quyền duyệt chi")}
+              onClick={() => {
+                setDlg("trial");
+              }}
+            >
+              Đối soát thử xong
+            </Button>
+          )}
+        </>
+      }
+    />
+  );
   return (
     <Stack gap="lg">
-      <PageHeader
-        title={`Kỳ chi ${run.period}`}
-        crumbs={[{ label: "CTV" }, { label: "Kỳ chi", to: "/ctv/ky-chi" }, { label: run.period }]}
-        status={
-          <>
-            <KindChip kind={run.kind} /> <StatusChip tone={RUN_TONE[run.status]}>{RUN_LABEL[run.status]}</StatusChip>
-          </>
-        }
-        meta={`Lập ${day(run.preparedAt)}${run.approvedAt === undefined ? "" : ` · duyệt ${day(run.approvedAt)}`}`}
-        actions={
-          <>
-            {run.status === "draft" && (
-              <Button
-                {...need(prepare, "Cần quyền lập kỳ chi")}
-                onClick={() => {
-                  setDlg("refresh");
-                }}
-              >
-                Làm mới
-              </Button>
-            )}
-            {(run.status === "draft" || run.status === "approved") && (
-              <Button
-                variant="danger-line"
-                {...(run.paidCount > 0
-                  ? { disabledReason: "Kỳ đã có khoản đã trả, không hủy được" }
-                  : need(prepare, "Cần quyền lập kỳ chi"))}
-                onClick={() => {
-                  setDlg("cancel");
-                }}
-              >
-                Hủy kỳ
-              </Button>
-            )}
-            {!trial && run.status === "approved" && (
-              <Button
-                loading={exporting}
-                loadingLabel="Đang xuất…"
-                {...need(perms.can("affiliate.payout_profile.read"), "Cần quyền xem hồ sơ nhận tiền")}
-                onClick={() => void download()}
-              >
-                Xuất bảng chuyển khoản
-              </Button>
-            )}
-            {!trial && run.status === "draft" && (
-              <Button
-                variant="primary"
-                {...need(approve, "Cần quyền duyệt chi")}
-                onClick={() => {
-                  setDlg("approve");
-                }}
-              >
-                Duyệt
-              </Button>
-            )}
-            {trial && run.status === "draft" && (
-              <Button
-                variant="primary"
-                {...need(approve, "Cần quyền duyệt chi")}
-                onClick={() => {
-                  setDlg("trial");
-                }}
-              >
-                Đối soát thử xong
-              </Button>
-            )}
-          </>
-        }
-      />
+      {inPanel ? <DetailHead>{header}</DetailHead> : header}
       {trial && (
         <Notice tone="warn">
           <span className="ctv-trial">KỲ THỬ</span> Chỉ để kiểm số liệu. Không chuyển tiền, không ghi đã trả.
@@ -402,8 +408,10 @@ function Body({ d }: { d: PayoutRunDetail }) {
   );
 }
 
-export function PayoutRunPage() {
-  const id = useParams().id ?? "";
+/** Một kỳ chi: trang riêng /ctv/ky-chi/:id (link cũ) hoặc trong hộp chi tiết của danh sách kỳ (`inPanel`, Task 714). */
+export function PayoutRunPage({ id: idProp, inPanel = false }: { id?: string; inPanel?: boolean } = {}) {
+  const routeId = useParams().id ?? "";
+  const id = idProp ?? routeId;
   const q = useQuery({ queryKey: ctvKey("run", id), queryFn: () => unwrap(getAffiliatePayoutRun({ path: { id } })) });
   return (
     <PageState
@@ -412,7 +420,7 @@ export function PayoutRunPage() {
       what="xem kỳ chi"
       notFound={{ title: "Không tìm thấy kỳ chi", back: { label: "Về danh sách kỳ chi", to: "/ctv/ky-chi" } }}
     >
-      {(d) => <Body d={d} />}
+      {(d) => <Body d={d} inPanel={inPanel} />}
     </PageState>
   );
 }

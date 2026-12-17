@@ -86,7 +86,7 @@ describe("Danh sách khách", () => {
   it("khách mới nhất: mã, SĐT đủ, số đơn, đã chi, mua gần nhất; khách chưa có SĐT ghi Chưa có", async () => {
     renderAt("/khach");
     const row = await screen.findByRole("row", { name: /KH000231/ });
-    expect(within(row).getByRole("link", { name: "Trần Thị Thu Hà" }).getAttribute("href")).toBe(`/khach/${C1}`);
+    expect(within(row).getByRole("link", { name: "Trần Thị Thu Hà" }).getAttribute("href")).toBe(`/khach?khach=${C1}`);
     expect(within(row).getByText("KH000231")).toBeTruthy();
     expect(within(row).getByText("0912 345 678")).toBeTruthy();
     expect(within(row).getByText("12")).toBeTruthy();

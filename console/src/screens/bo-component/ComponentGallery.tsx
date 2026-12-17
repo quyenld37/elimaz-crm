@@ -10,6 +10,9 @@ import {
   confirm,
   confirmDelete,
   Count,
+  DetailDialog,
+  PageHeader,
+  DetailHead,
   Drawer,
   EmptyState,
   ErrorState,
@@ -64,6 +67,7 @@ export function ComponentGallery() {
   const [form, setForm] = useState(false);
   const [name, setName] = useState("");
   const [drawer, setDrawer] = useState(false);
+  const [detail, setDetail] = useState(false);
   return (
     <div className="ui-gallery grid gap-6 [&>section]:grid [&>section]:gap-4 [&>section]:border-t [&>section]:border-rule [&>section]:pt-4">
       <h1>Bộ component</h1>
@@ -333,6 +337,13 @@ export function ComponentGallery() {
           >
             Khung bên
           </Button>
+          <Button
+            onClick={() => {
+              setDetail(true);
+            }}
+          >
+            Chi tiết trên danh sách
+          </Button>
         </div>
         <FormDialog
           open={form}
@@ -380,6 +391,24 @@ export function ComponentGallery() {
             ]}
           />
         </Drawer>
+        {/* Task 714: chi tiết một bản ghi mở trên danh sách; đầu hộp là PageHeader của nội dung, ✕ đứng cuối. */}
+        <DetailDialog
+          open={detail}
+          onClose={() => {
+            setDetail(false);
+          }}
+          title="Hồ sơ khách"
+        >
+          <DetailHead>
+            <PageHeader title="Trần Thị Thu Hà" meta="KH000231 · tạo 11/2026" actions={<Button>Sửa</Button>} />
+          </DetailHead>
+          <InfoList
+            items={[
+              { label: "Đã chi", value: <Money amount={8450000} /> },
+              { label: "Đơn", value: "12 đơn" },
+            ]}
+          />
+        </DetailDialog>
       </section>
 
       <section aria-labelledby="g-trang">

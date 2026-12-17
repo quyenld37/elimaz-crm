@@ -4,7 +4,7 @@
 // trên trang (mã thuộc đợt) và đợt vừa tạo.
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type MouseEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { countCoupons, getCouponBatch, listCoupons, type Coupon, type CouponBatch, type CouponPage } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
@@ -25,6 +25,7 @@ import {
   type DataColumn,
   type TabItem,
   Tip,
+  useDetailParam,
 } from "../../ui";
 import { BatchProgress, useBatchJob } from "./BatchForm";
 import { copyCode } from "./copyCode";
@@ -118,15 +119,9 @@ function rowMenu(c: Coupon, open: (c: Coupon) => void): readonly ActionMenuItem[
 export function CouponList() {
   const perms = usePerms();
   const navigate = useNavigate();
-  // Chi tiết mã mở ngay trên danh sách (khung bên phải, chủ shop 12/12): ?ma=<id>, quay lại không mất chỗ đang xem.
-  const [params, setParams] = useSearchParams();
-  const openId = params.get("ma");
-  const openCoupon = (id: string | null) => {
-    const next = new URLSearchParams(params);
-    if (id === null) next.delete("ma");
-    else next.set("ma", id);
-    setParams(next, { replace: id === null });
-  };
+  // Chi tiết mã mở ngay trên danh sách (chủ shop 12/12): ?ma=<id>, quay lại không mất chỗ đang xem (ui/useDetailParam).
+  const detail = useDetailParam("ma");
+  const openId = detail.id;
   const job = useBatchJob();
   // Trang "Tạo đợt mã" trao thân đã kiểm sang đây (couponData.handOffBatch): gửi một lần.
   useEffect(() => {
@@ -189,7 +184,7 @@ export function CouponList() {
     if (tr === null || list === undefined) return;
     const i = [...(tr.parentElement?.children ?? [])].indexOf(tr);
     const c = list[i];
-    if (c !== undefined) openCoupon(c.id);
+    if (c !== undefined) detail.open(c.id);
   };
 
   const n = counts.data;
@@ -295,7 +290,7 @@ export function CouponList() {
             columns={columns(now, batchOf)}
             rowActions={(c) =>
               rowMenu(c, (x) => {
-                openCoupon(x.id);
+                detail.open(x.id);
               })
             }
             actionsLabel={(c) => `Thao tác với mã ${c.code}`}
@@ -344,7 +339,7 @@ export function CouponList() {
         open={openId !== null}
         title="Mã giảm giá"
         onClose={() => {
-          openCoupon(null);
+          detail.close();
         }}
       >
         {openId !== null && <CouponDetail id={openId} inPanel />}

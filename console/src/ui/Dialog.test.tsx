@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Dialog, Drawer } from "./Dialog";
+import { DetailDialog, Dialog, DialogCloseX, Drawer } from "./Dialog";
 
 afterEach(cleanup);
 
@@ -154,5 +154,38 @@ describe("Drawer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("DetailDialog (Task 714)", () => {
+  it("không có thanh tiêu đề riêng: tên hộp chỉ cho trình đọc màn hình; DialogCloseX đóng hộp", async () => {
+    const onClose = vi.fn();
+    render(
+      <DetailDialog open title="Hồ sơ khách" onClose={onClose}>
+        <h1>Trần Thị Thu Hà</h1>
+        <DialogCloseX />
+      </DetailDialog>,
+    );
+    await tick();
+    const dlg = screen.getByRole("dialog", { name: "Hồ sơ khách" });
+    expect(screen.getByText("Hồ sơ khách").className).toContain("sr-only");
+    expect(dlg.querySelectorAll("button[aria-label='Đóng hộp']").length).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Đóng hộp" }));
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("đang lưu (busy): DialogCloseX không đóng", async () => {
+    const onClose = vi.fn();
+    render(
+      <DetailDialog open busy title="Hồ sơ khách" onClose={onClose}>
+        <DialogCloseX />
+      </DetailDialog>,
+    );
+    await tick();
+    fireEvent.click(screen.getByRole("button", { name: "Đóng hộp" }));
+    await tick();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

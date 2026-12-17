@@ -6,7 +6,7 @@ import { Link, useParams } from "react-router";
 import type { Order, OrderRequest } from "../../api";
 import { errorMessage } from "../../app/errors";
 import { shortTime } from "../../app/time";
-import { Button, buttonClass, DataTable, Notice, PageHeader, Stack, StatusChip, Card } from "../../ui";
+import { Button, buttonClass, DataTable, DetailHead, Notice, PageHeader, Stack, StatusChip, Card } from "../../ui";
 import { formatMoney } from "../products/productRules";
 import { useRequest, useRequestOrder, usePerms } from "./requestData";
 import {
@@ -219,29 +219,36 @@ function StateBox({ r, o, canOrder }: { r: OrderRequest; o: Order | undefined; c
   );
 }
 
-function Body({ r, perms }: { r: OrderRequest; perms: ReturnType<typeof usePerms> }) {
+function Body({ r, perms, inPanel }: { r: OrderRequest; perms: ReturnType<typeof usePerms>; inPanel: boolean }) {
   const canOrder = perms.can("order.read");
   const canManage = perms.can("order.requests.manage");
   const order = useRequestOrder(r.orderId, canOrder);
   const o = order.data;
   const [busy, setBusy] = useState(false);
   const closed = isClosed(r.status);
+  const header = (
+    <PageHeader
+      title={`${KIND_TITLE[r.kind]} ${r.ref}`}
+      {...(inPanel
+        ? {}
+        : {
+            crumbs: [
+              { label: "Đơn hàng", to: "/don" },
+              { label: "Yêu cầu về đơn hàng", to: "/don/yeu-cau" },
+              { label: r.ref },
+            ],
+          })}
+      status={<StatusChip tone={statusTone(r.status)}>{STATUS_TEXT[r.status]}</StatusChip>}
+      meta={`Gửi từ website lúc ${shortTime(r.createdAt)} · cập nhật ${shortTime(r.updatedAt)}`}
+      {...(canOrder && !shippedCancel(r, o)
+        ? { actions: <Button to={`/don/${r.orderId}`}>{`Mở đơn ${r.orderCode}`}</Button> }
+        : {})}
+    />
+  );
   return (
     <div className="rq-detail">
       <Stack gap="lg">
-        <PageHeader
-          title={`${KIND_TITLE[r.kind]} ${r.ref}`}
-          crumbs={[
-            { label: "Đơn hàng", to: "/don" },
-            { label: "Yêu cầu về đơn hàng", to: "/don/yeu-cau" },
-            { label: r.ref },
-          ]}
-          status={<StatusChip tone={statusTone(r.status)}>{STATUS_TEXT[r.status]}</StatusChip>}
-          meta={`Gửi từ website lúc ${shortTime(r.createdAt)} · cập nhật ${shortTime(r.updatedAt)}`}
-          {...(canOrder && !shippedCancel(r, o)
-            ? { actions: <Button to={`/don/${r.orderId}`}>{`Mở đơn ${r.orderCode}`}</Button> }
-            : {})}
-        />
+        {inPanel ? <DetailHead>{header}</DetailHead> : header}
         <div className="cols">
           {/* Thẻ xử lý đứng đầu trong mã để điện thoại thấy nút ngay màn đầu; máy tính đặt cột phải bằng CSS. */}
           {!closed && canManage && <StatusPanel r={r} busy={busy} onPending={setBusy} />}
@@ -268,8 +275,10 @@ function Body({ r, perms }: { r: OrderRequest; perms: ReturnType<typeof usePerms
   );
 }
 
-export function RequestDetail() {
-  const { id = "" } = useParams();
+/** Một yêu cầu: trang riêng /don/yeu-cau/:id (link cũ) hoặc trong hộp chi tiết của danh sách (`inPanel`, Task 714). */
+export function RequestDetail({ id: idProp, inPanel = false }: { id?: string; inPanel?: boolean } = {}) {
+  const routeId = useParams().id ?? "";
+  const id = idProp ?? routeId;
   const q = useRequest(id);
   const perms = usePerms();
   if (q.isError) {
@@ -281,5 +290,5 @@ export function RequestDetail() {
   }
   // Chờ cả quyền: không vẽ tạm như "chỉ xem" rồi mới hiện thẻ xử lý.
   if (q.data === undefined || !perms.loaded) return <p className="muted">Đang tải yêu cầu…</p>;
-  return <Body r={q.data} perms={perms} />;
+  return <Body r={q.data} perms={perms} inPanel={inPanel} />;
 }

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chi tiết mở trên danh sách · mẫu Khách hàng</title>
+<meta name="claude:search" content="Trang so sánh Hiện tại / Đề xuất cho console CRM: hồ sơ khách mở trong hộp thoại rộng ngay trên danh sách thay vì sang trang riêng. Có ảnh máy tính và điện thoại, danh sách đổi hành vi đánh số và bảng các màn danh sách sẽ áp theo lô. Dạng trang duyệt thiết kế, mockup trước/sau.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1117);--ink:light-dark(#151821,#e8eaf0);--mut:light-dark(#5b6170,#a0a6b4);--rule:light-dark(#e3e5ea,#2a2e38);--zone:light-dark(#f4f5f8,#171a22);--acc:light-dark(#4338ca,#8b85ff);--warn:light-dark(#fdf3dc,#3a2f12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--acc);color:#fff;padding:36px 0 30px}
+header h1{font-size:clamp(28px,4vw,44px);line-height:1.08;margin:0 0 10px;font-weight:700}
+header p{margin:0;max-width:70ch;opacity:.92}
+h2{font-size:26px;line-height:1.15;margin:44px 0 12px}
+h3{font-size:18px;margin:22px 0 8px}
+.ask{background:var(--warn);border-radius:12px;padding:18px 20px;margin-top:24px}
+.ask ol{margin:8px 0 0;padding-left:22px}.ask li{margin:6px 0}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.pair.ph{grid-template-columns:repeat(3,minmax(0,1fr));max-width:900px}
+figure{margin:0}figure img{width:100%;display:block;border:1px solid var(--rule);border-radius:10px}
+figcaption{font-size:14px;color:var(--mut);margin-top:6px}
+figcaption b{color:var(--ink)}
+.note{font-size:14px;color:var(--mut)}
+ol.beh{padding-left:0;list-style:none;counter-reset:b;margin:0}
+ol.beh li{counter-increment:b;display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:8px;padding:12px 0;border-bottom:1px solid var(--rule)}
+ol.beh li::before{content:counter(b);font-weight:700;color:var(--acc)}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;border:1px solid var(--rule);color:var(--mut);margin-left:6px}
+.ok{color:light-dark(#137a3a,#5ad08a);font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:14px;color:var(--mut);font-weight:600}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.opt{background:var(--zone);border-radius:12px;padding:16px 18px;font-size:15px}
+.opt h3{margin-top:0}.opt.pick{outline:2px solid var(--acc)}
+.opt p{margin:6px 0}
+footer{margin:56px 0 40px;color:var(--mut);font-size:14px}
+@media(max-width:760px){.pair,.opts{grid-template-columns:minmax(0,1fr)}.pair.ph{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="w">
+<h1>Bấm một khách: hồ sơ mở ngay trên danh sách, đóng là về đúng chỗ đang xem</h1>
+<p>Task 714 · mẫu làm trên màn Khách hàng bằng chính code console (component Dialog của shadcn, dữ liệu giả của bộ kiểm). Chốt mẫu này thì áp cho 11 màn danh sách còn lại theo 3 lô.</p>
+</div></header>
+
+<main class="w">
+<div class="ask">
+<b>Cần chủ shop trả lời 4 câu:</b>
+<ol>
+<li><b>A.</b> Chốt mẫu "hộp rộng giữa màn" (ảnh Đề xuất) cho Khách hàng?</li>
+<li><b>B.</b> Link cũ <code>/khach/&lt;mã&gt;</code> từ màn khác (Đơn, Hộp chat, Báo cáo…): giữ mở trang hồ sơ riêng như cũ (đề xuất), hay chuyển về danh sách + hộp?</li>
+<li><b>C.</b> Đơn hàng giữ như bây giờ: khung làm việc bên phải + trang "Mở đầy đủ" (đề xuất)?</li>
+<li><b>D.</b> 6 màn giữ trang riêng (mục 4 bên dưới) OK?</li>
+</ol>
+</div>
+
+<h2>1. Máy tính 1512</h2>
+<div class="pair">
+<figure><img src="anh/1-hien-tai-danh-sach-1512.png" alt="Danh sách khách hiện tại"><figcaption><b>Hiện tại, bước 1:</b> danh sách. Bấm tên khách thì rời danh sách…</figcaption></figure>
+<figure><img src="anh/2-hien-tai-ho-so-1512.png" alt="Trang hồ sơ khách hiện tại"><figcaption><b>Hiện tại, bước 2:</b> sang trang hồ sơ riêng. Muốn về phải bấm "Khách hàng" hoặc Quay lại; tab, lọc đã chọn bị mất.</figcaption></figure>
+</div>
+<div class="pair" style="margin-top:20px">
+<figure><img src="anh/3-de-xuat-1512.png" alt="Hồ sơ khách mở trong hộp rộng trên danh sách"><figcaption><b>Đề xuất:</b> hồ sơ mở trong hộp rộng (tối đa 1080px) ngay trên danh sách. Đầu hộp là tên, chip, Sửa, ⋯, Lên đơn, rồi ✕. Nội dung giữ nguyên như trang hồ sơ.</figcaption></figure>
+<figure><img src="anh/4-de-xuat-da-xoa-1512.png" alt="Hồ sơ khách đã xóa trong hộp"><figcaption><b>Đề xuất, khách đã xóa:</b> chỉ xem, băng vàng có nút Khôi phục; không có Sửa, Lên đơn (máy chủ từ chối sửa khách đã xóa).</figcaption></figure>
+</div>
+
+<h2>2. Điện thoại 390</h2>
+<div class="pair ph">
+<figure><img src="anh/1-hien-tai-danh-sach-390.png" alt="Danh sách khách trên điện thoại"><figcaption><b>Hiện tại:</b> danh sách.</figcaption></figure>
+<figure><img src="anh/2-hien-tai-ho-so-390.png" alt="Trang hồ sơ trên điện thoại"><figcaption><b>Hiện tại:</b> trang hồ sơ. Tên bị ép thành 4 dòng vì hàng nút đứng cạnh.</figcaption></figure>
+<figure><img src="anh/3-de-xuat-390.png" alt="Hộp hồ sơ tràn màn trên điện thoại"><figcaption><b>Đề xuất:</b> hộp tràn màn, ✕ góc phải. Hàng nút xuống dưới tên nên tên đủ một dòng.</figcaption></figure>
+</div>
+<p class="note">Ảnh chụp từ code thật với dữ liệu giả của bộ kiểm giao diện (tên dài, trùng SĐT là cố ý).</p>
+
+<h2>3. Đổi hành vi (mỗi điểm cần OK riêng)</h2>
+<ol class="beh">
+<li><div>Bấm tên khách: hồ sơ mở trong hộp trên danh sách, không sang trang. Điện thoại: hộp tràn màn. <span class="ok">đã kiểm</span></div></li>
+<li><div>Đóng bằng ✕, phím Esc hoặc bấm ra ngoài: về đúng danh sách, giữ tab, lọc, chữ đang tìm, trang đang xem. <span class="ok">đã kiểm: tab "Mua thường xuyên" vẫn chọn sau khi đóng</span></div></li>
+<li><div>Nút Quay lại của trình duyệt khi hộp đang mở: chỉ đóng hộp, vẫn ở danh sách. <span class="ok">đã kiểm</span></div></li>
+<li><div>F5 khi đang mở hộp: tải lại vẫn mở đúng khách đó (địa chỉ thành <code>/khach?khach=&lt;mã&gt;</code>). Chép địa chỉ gửi người khác thì họ mở ra đúng hộp. <span class="ok">đã kiểm</span></div></li>
+<li><div>Link cũ <code>/khach/&lt;mã&gt;</code> (11 chỗ dẫn tới: Đơn, Hộp chat, Báo cáo, Góp ý, ô tìm chung…) vẫn mở trang hồ sơ riêng như cũ. <span class="tag">câu B</span> <span class="ok">đã kiểm</span></div></li>
+<li><div>Thêm khách xong: mở hồ sơ khách vừa tạo trong hộp trên danh sách (trước: sang trang hồ sơ).</div></li>
+<li><div>Sửa trong hộp: hộp Sửa mở chồng lên hộp hồ sơ, lưu xong về hồ sơ (như trên trang hiện nay).</div></li>
+<li><div>Xóa khách trong hộp: hộp đóng, danh sách giữ nguyên chỗ, có toast "Hoàn tác" như cũ.</div></li>
+<li><div>"Gộp với khách khác" và "Lên đơn cho khách này" vẫn sang trang riêng (màn so sánh hai cột và màn lên đơn quá lớn cho hộp).</div></li>
+<li><div>Điện thoại, trong hộp: hàng nút (⋯, Lên đơn) xuống dưới tên. Trang hồ sơ riêng vẫn như cũ (tên bị ép); ghi vào việc phát hiện thêm, chưa sửa.</div></li>
+</ol>
+
+<h2>4. Các màn danh sách và cách làm theo lô</h2>
+<table class="stack">
+<thead><tr><th>Lô</th><th>Màn (route)</th><th>Hôm nay mở bằng</th><th>Đề xuất</th></tr></thead>
+<tbody>
+<tr><td>Mẫu</td><td>Khách hàng /khach</td><td>trang /khach/:id</td><td>hộp rộng (ảnh trên)</td></tr>
+<tr><td>1</td><td>Danh sách CTV /ctv</td><td>trang /ctv/:id; Thêm CTV xong sang trang</td><td>hộp rộng, đúng mockup ux-ctv đã chốt 16/12</td></tr>
+<tr><td>1</td><td>Kỳ chi /ctv/ky-chi</td><td>trang /ctv/ky-chi/:id</td><td>hộp rộng</td></tr>
+<tr><td>1</td><td>Yêu cầu về đơn /don/yeu-cau</td><td>trang /don/yeu-cau/:id</td><td>hộp rộng</td></tr>
+<tr><td>1</td><td>Đối soát COD /cod/statements</td><td>trang bảng kê /cod/statements/:id</td><td>hộp rộng</td></tr>
+<tr><td>2</td><td>Vai trò /vai-tro</td><td>trang sửa, trang /vai-tro/moi</td><td>hộp rộng cho xem, sửa, thêm</td></tr>
+<tr><td>2</td><td>Nhân viên /nhan-vien</td><td>trang gán quyền /nhan-vien/:id/quyen</td><td>hộp rộng</td></tr>
+<tr><td>2</td><td>Flash sale /khuyen-mai/flash-sale</td><td>trang sửa /:id; tạo xong sang trang</td><td>hộp rộng</td></tr>
+<tr><td>2</td><td>Kết nối vận chuyển /settings/carriers</td><td>trang tài khoản hãng /:id</td><td>hộp rộng</td></tr>
+<tr><td>3</td><td>Sản phẩm /san-pham</td><td>trang sửa mẫu /:id, trang /moi (có tab, lưới biến thể)</td><td>hộp rộng; nội dung lớn nhất, làm cuối</td></tr>
+<tr><td>3</td><td>Chiến dịch giảm giá /khuyen-mai/chien-dich</td><td>trang sửa /:id, trang /moi</td><td>hộp rộng</td></tr>
+<tr><td>3</td><td>Mã giảm giá /ma-giam-gia</td><td>chi tiết đã là hộp; "Tạo mã chung" là trang /tao</td><td>Tạo mã chung vào hộp</td></tr>
+<tr><td>Giữ</td><td>Đơn hàng /don</td><td>khung làm việc bên phải; "Mở đầy đủ" sang /don/:id (26 chỗ dẫn tới)</td><td>giữ như cũ <span class="tag">câu C</span></td></tr>
+<tr><td>Giữ</td><td>Lên đơn /don/moi · Phiếu kho /kho/phieu/:id · Kiểm kho, Kiểm kho mở sổ · Gộp khách · Tạo mã riêng hàng loạt · Cài đặt Page</td><td>trang riêng</td><td>giữ trang riêng: là màn làm việc dài (soạn đơn, soạn phiếu, quét đếm, so hai cột), mở trong hộp dễ mất việc đang làm <span class="tag">câu D</span></td></tr>
+<tr><td>Đã có</td><td>Mã giảm giá, Đóng gói, Nhận hàng hoàn, Hộp chat, Live, Quà sinh nhật, Kênh, Nhãn, Mẫu trả lời, Nhà cung cấp, Cần gọi lại</td><td>đã mở ngay trên danh sách (hộp, khung bên hoặc chia đôi màn)</td><td>không đổi</td></tr>
+</tbody>
+</table>
+<p class="note">Trang riêng cũ của mọi màn trong lô vẫn mở được bằng link cũ (như Khách, điểm 5), trừ khi chủ shop chọn khác ở câu B.</p>
+
+<h2>5. Vì sao hộp rộng giữa màn</h2>
+<div class="opts">
+<div class="opt pick"><h3>Hộp rộng giữa màn (đề xuất)</h3>
+<p><b>Được:</b> đúng DESIGN.md mục "Chi tiết mở bằng hộp thoại" và mockup CTV đã chốt; Mã giảm giá đã dùng từ 16/12; rộng 1080px đủ hai cột và bảng.</p>
+<p><b>Mất:</b> che danh sách khi đang mở, không xem song song hai khách.</p>
+<p><b>Tốn:</b> khung dùng chung đã làm xong trong mẫu; mỗi màn sau ước 0,5–1 giờ kèm test (ước, chưa đo).</p></div>
+<div class="opt"><h3>Khung hẹp bên phải</h3>
+<p><b>Được:</b> còn thấy một phần danh sách.</p>
+<p><b>Mất:</b> hẹp (~360–480px), hồ sơ có hai cột và bảng phải dồn một cột; Mã giảm giá đã bỏ khung bên (16/12) vì tràn bảng Lượt dùng; trái DESIGN.md.</p>
+<p><b>Tốn:</b> như hộp rộng.</p></div>
+<div class="opt"><h3>Không đổi</h3>
+<p><b>Được:</b> không tốn công, không rủi ro.</p>
+<p><b>Mất:</b> mỗi lần xem một khách là rời danh sách, mất tab và lọc đã chọn.</p></div>
+</div>
+
+<footer>Task 714 · nhánh ui/list-detail-1712 · chưa commit, chưa deploy. Sau khi chốt: sửa test của màn Khách, chạy cổng kiểm, rồi làm lô 1.</footer>
+</main>
+</body>
+</html>

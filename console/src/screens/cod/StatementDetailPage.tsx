@@ -13,7 +13,17 @@ import {
   type CodStatementLine,
 } from "../../api";
 import { unwrap } from "../../app/errors";
-import { DataTable, ErrorState, LoadingState, Notice, PageHeader, Stack, Tabs, type DataColumn } from "../../ui";
+import {
+  DataTable,
+  DetailHead,
+  ErrorState,
+  LoadingState,
+  Notice,
+  PageHeader,
+  Stack,
+  Tabs,
+  type DataColumn,
+} from "../../ui";
 import { detailKey, entityMeta, usePerms } from "./codData";
 import {
   COD_TOPIC,
@@ -119,8 +129,13 @@ const EXTERNAL_COLUMNS: DataColumn<CodStatementLine>[] = [
   },
 ];
 
-export function StatementDetailPage() {
-  const id = useParams().id ?? "";
+/**
+ * Một bảng kê: trang riêng /cod/statements/:id (link cũ, nhóm dòng ở ?nhom=) hoặc trong hộp chi tiết của danh sách
+ * (`inPanel`, Task 714: nhóm dòng giữ trong màn để không đụng tham số ?bk= của danh sách).
+ */
+export function StatementDetailPage({ id: idProp, inPanel = false }: { id?: string; inPanel?: boolean } = {}) {
+  const routeId = useParams().id ?? "";
+  const id = idProp ?? routeId;
   const qc = useQueryClient();
   const perms = usePerms();
   const [params, setParams] = useSearchParams();
@@ -136,7 +151,8 @@ export function StatementDetailPage() {
   });
   const shownHead = frozen?.head ?? head.data;
   const totals = shownHead?.totals ?? [];
-  const picked = params.get("nhom");
+  const [panelGroup, setPanelGroup] = useState<string | null>(null);
+  const picked = inPanel ? panelGroup : params.get("nhom");
   const group: CodMatchStatus = isGroup(picked) ? picked : defaultGroup(totals);
   const lines = useInfiniteQuery({
     queryKey: detailKey(id, group),
@@ -181,28 +197,31 @@ export function StatementDetailPage() {
   };
 
   const crumbs = [{ label: "Tiền COD" }, { label: "Đối soát COD", to: "/cod/statements" }, { label: "Bảng kê" }];
+  const header = (
+    <PageHeader
+      title={period === "—" ? accountTitle(st) : `${accountTitle(st)} · ${period}`}
+      {...(inPanel ? {} : { crumbs })}
+      status={<StatusCell st={st} />}
+      meta={
+        <span>
+          {`${String(st.lineCount)} dòng`}
+          {st.declaredTotal !== undefined && (
+            <>
+              {" · tổng khai trên tệp "}
+              <span className="money">{formatMoney(st.declaredTotal)}</span>
+            </>
+          )}
+          {` · nhập ${timeDay(st.createdAt).replace(" · ", " ")}${
+            st.importedBy === undefined ? "" : ` bởi ${st.importedBy.name}`
+          }`}
+        </span>
+      }
+    />
+  );
   return (
     <div className="cod">
       <Stack gap="lg">
-        <PageHeader
-          title={period === "—" ? accountTitle(st) : `${accountTitle(st)} · ${period}`}
-          crumbs={crumbs}
-          status={<StatusCell st={st} />}
-          meta={
-            <span>
-              {`${String(st.lineCount)} dòng`}
-              {st.declaredTotal !== undefined && (
-                <>
-                  {" · tổng khai trên tệp "}
-                  <span className="money">{formatMoney(st.declaredTotal)}</span>
-                </>
-              )}
-              {` · nhập ${timeDay(st.createdAt).replace(" · ", " ")}${
-                st.importedBy === undefined ? "" : ` bởi ${st.importedBy.name}`
-              }`}
-            </span>
-          }
-        />
+        {inPanel ? <DetailHead>{header}</DetailHead> : header}
         {working && <Notice tone="info">Các nhóm dòng và số tiền hiện ở đây khi phân tích xong.</Notice>}
         {st.status === "parse_failed" && (
           <Notice tone="err" title={`Tệp lỗi: ${parseErrorText(st.parseError)}.`}>
@@ -224,7 +243,9 @@ export function StatementDetailPage() {
                 };
               })}
               onChange={(k) => {
-                if (frozen === null && isGroup(k)) setParams({ nhom: k }, { replace: true });
+                if (frozen !== null || !isGroup(k)) return;
+                if (inPanel) setPanelGroup(k);
+                else setParams({ nhom: k }, { replace: true });
               }}
             />
             {groupOf(group).note !== undefined && <p className="xs muted">{groupOf(group).note}</p>}

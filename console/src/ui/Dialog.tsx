@@ -5,7 +5,7 @@
 import { Button as ShadButton } from "@/components/ui/button";
 import { XIcon } from "lucide-react";
 import { useId, useRef, type SyntheticEvent, type ReactNode } from "react";
-import { Dialog as ShadDialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog as ShadDialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "./cn";
 import { useIsPhone } from "./useIsPhone";
@@ -53,6 +53,8 @@ export interface OverlayProps {
   tone: DialogTone;
   /** Hộp rộng (tới 1080px) cho màn chi tiết có bảng, thay cho khung bên phải hẹp. */
   wide?: boolean;
+  /** Không có thanh tiêu đề riêng: nội dung tự vẽ đầu (PageHeader + DialogCloseX); tiêu đề chỉ cho trình đọc màn hình. */
+  headless?: boolean;
 }
 
 export function Overlay({
@@ -71,6 +73,7 @@ export function Overlay({
   kind,
   tone,
   wide = false,
+  headless = false,
 }: OverlayProps) {
   const titleId = useId();
   const phone = useIsPhone();
@@ -79,45 +82,53 @@ export function Overlay({
   const before = useRef<HTMLElement | null>(null);
 
   const Title = kind === "drawer" ? SheetTitle : DialogTitle;
+  const header = headless ? (
+    <Title id={titleId} className="sr-only">
+      {title}
+    </Title>
+  ) : (
+    <div className="ui-dlg-h flex items-center gap-3 border-b border-rule px-5 py-4">
+      {tone !== "plain" && (
+        <span
+          className={cn(
+            `ui-dlg-ic ui-dlg-ic-${tone}`,
+            "flex size-8 flex-none items-center justify-center rounded-full bg-ink font-body text-md leading-none font-bold text-paper",
+            tone === "danger" && "bg-buy",
+          )}
+          aria-hidden="true"
+        >
+          {ICON[tone]}
+        </span>
+      )}
+      <Title
+        id={titleId}
+        className="ui-dlg-title min-w-0 flex-1 font-display text-xl leading-[1.3] font-bold wrap-anywhere text-title"
+      >
+        {title}
+      </Title>
+      {closeButton && (
+        <ShadButton
+          variant="outline"
+          size="icon-sm"
+          className="ui-dlg-x ml-auto flex-none rounded-r border-rule text-label focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink focus-visible:ring-0 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-100 disabled:text-muted-foreground"
+          aria-label="Đóng"
+          disabled={busy}
+          onClick={onCloseClick ?? onClose}
+        >
+          <XIcon aria-hidden="true" />
+        </ShadButton>
+      )}
+    </div>
+  );
   const inner = (
     <>
-      <div className="ui-dlg-h flex items-center gap-3 border-b border-rule px-5 py-4">
-        {tone !== "plain" && (
-          <span
-            className={cn(
-              `ui-dlg-ic ui-dlg-ic-${tone}`,
-              "flex size-8 flex-none items-center justify-center rounded-full bg-ink font-body text-md leading-none font-bold text-paper",
-              tone === "danger" && "bg-buy",
-            )}
-            aria-hidden="true"
-          >
-            {ICON[tone]}
-          </span>
-        )}
-        <Title
-          id={titleId}
-          className="ui-dlg-title min-w-0 flex-1 font-display text-xl leading-[1.3] font-bold wrap-anywhere text-title"
-        >
-          {title}
-        </Title>
-        {closeButton && (
-          <ShadButton
-            variant="outline"
-            size="icon-sm"
-            className="ui-dlg-x ml-auto flex-none rounded-r border-rule text-label focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink focus-visible:ring-0 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-100 disabled:text-muted-foreground"
-            aria-label="Đóng"
-            disabled={busy}
-            onClick={onCloseClick ?? onClose}
-          >
-            <XIcon aria-hidden="true" />
-          </ShadButton>
-        )}
-      </div>
+      {header}
       <div
         className={cn(
           "ui-dlg-b grid min-h-0 gap-2.5 overflow-y-auto text-small text-label",
           tone === "plain" ? "ui-dlg-b-full px-4.5 py-3" : "pt-1 pr-4.5 pb-3.5 pl-4.5 md:pl-15.5",
           kind === "drawer" && "flex-1 px-4 py-3",
+          headless && "block flex-1 overflow-x-hidden px-4 pt-4 pb-6 md:p-6",
         )}
       >
         {children}
@@ -141,7 +152,7 @@ export function Overlay({
   }
   const body = (
     <>
-      <div className="ui-grab mx-auto mt-2 h-1 w-9 rounded-xs bg-rule md:hidden" aria-hidden="true" />
+      {!headless && <div className="ui-grab mx-auto mt-2 h-1 w-9 rounded-xs bg-rule md:hidden" aria-hidden="true" />}
       {onSubmit !== undefined ? (
         <form className="ui-panel-form flex min-h-0 flex-col" onSubmit={submit} noValidate>
           {inner}
@@ -172,9 +183,12 @@ export function Overlay({
       before.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const box = e.currentTarget;
       const first = box instanceof HTMLElement ? box.querySelector<HTMLElement>("[data-autofocus]") : null;
-      if (first !== null) {
+      // Hộp chi tiết (headless) không có ô nhập đầu: focus vào hộp, không vào nút đầu tiên (vd. "Từ chối"),
+      // để Enter lỡ tay không đổi bản ghi.
+      const target = first ?? (headless && box instanceof HTMLElement ? box : null);
+      if (target !== null) {
         e.preventDefault();
-        first.focus();
+        target.focus();
       }
     },
   } as const;
@@ -208,6 +222,8 @@ export function Overlay({
           "max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0",
           "md:max-h-[calc(100dvh-40px)] md:w-[calc(100%-40px)] md:max-w-110 md:rounded-box",
           wide && "ui-panel-wide md:max-w-270",
+          headless &&
+            "max-md:h-dvh max-md:max-h-none max-md:rounded-none md:top-10 md:max-h-[calc(100dvh-80px)] md:translate-y-0",
         )}
       >
         {body}
@@ -251,4 +267,50 @@ export interface DrawerProps {
 /** Khung bên phải: xem nhanh và làm việc theo danh sách mà không mất chỗ đang xem. Dưới 760px thành tấm trượt. */
 export function Drawer(props: DrawerProps) {
   return <Overlay {...props} kind="drawer" tone="plain" />;
+}
+
+export interface DetailDialogProps {
+  open: boolean;
+  onClose: () => void;
+  /** Tên bản ghi cho trình đọc màn hình; chữ thấy được do nội dung vẽ (PageHeader). */
+  title: string;
+  children: ReactNode;
+  busy?: boolean;
+}
+
+/**
+ * Chi tiết một bản ghi mở ngay trên danh sách (Task 714, DESIGN.md "Chi tiết mở bằng hộp thoại"): hộp rộng tới 1080px,
+ * điện thoại tràn màn. Không có thanh tiêu đề riêng: đầu hộp là PageHeader của nội dung, nút đóng là `DialogCloseX`.
+ */
+export function DetailDialog(props: DetailDialogProps) {
+  return <Overlay {...props} kind="dialog" tone="plain" wide headless />;
+}
+
+/** Nút ✕ của `DetailDialog` (qua `DetailHead`). Tên "Đóng hộp": màn chi tiết có thể có nút "Đóng" riêng (đóng CTV). */
+export function DialogCloseX() {
+  return (
+    <DialogClose asChild>
+      <ShadButton
+        variant="outline"
+        size="icon-sm"
+        className="ui-dlg-x flex-none rounded-r border-rule text-label focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink focus-visible:ring-0"
+        aria-label="Đóng hộp"
+      >
+        <XIcon aria-hidden="true" />
+      </ShadButton>
+    </DialogClose>
+  );
+}
+
+/**
+ * Đầu của nội dung trong `DetailDialog`: PageHeader của màn (truyền làm children) và nút ✕ đứng riêng góc phải. Điện
+ * thoại: hàng nút của PageHeader xuống dưới tên để tên đủ chỗ (chủ shop chốt 17/12, mockup ux-1712-chi-tiet).
+ */
+export function DetailHead({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-3 max-md:[&_.ui-ph-acts]:col-start-1 max-md:[&_.ui-ph-acts]:row-start-3 max-md:[&_.ui-ph-acts]:justify-start max-md:[&_.ui-ph-row]:grid-cols-1">
+      <div className="min-w-0 flex-1">{children}</div>
+      <DialogCloseX />
+    </div>
+  );
 }

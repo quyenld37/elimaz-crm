@@ -26,6 +26,7 @@ import {
   ActionMenu,
   type ActionMenuItem,
   Button,
+  DetailHead,
   FormDialog,
   StatTile,
   StatTiles,
@@ -470,8 +471,17 @@ const restoreByText = (deletedAt: string) =>
 const restoreRequest = (id: string, version: number, key: string) =>
   unwrap(restoreCustomer({ path: { id }, headers: headers(key), body: { version } }));
 
-export function CustomerProfile() {
-  const { id = "" } = useParams();
+/**
+ * Hồ sơ khách: trang riêng /khach/:id (liên kết từ màn khác) hoặc trong hộp chi tiết của danh sách (`inPanel`, Task 714:
+ * không đường dẫn, thêm nút ✕; xóa xong thì đóng hộp, danh sách giữ nguyên chỗ đang xem).
+ */
+export function CustomerProfile({
+  id: idProp,
+  inPanel = false,
+  onClose,
+}: { id?: string; inPanel?: boolean; onClose?: () => void } = {}) {
+  const routeId = useParams().id ?? "";
+  const id = idProp ?? routeId;
   const perms = usePerms();
   const q = useCustomer(id);
   const qc = useQueryClient();
@@ -563,7 +573,8 @@ export function CustomerProfile() {
         },
       },
     });
-    void navigate("/khach");
+    if (onClose !== undefined) onClose();
+    else void navigate("/khach");
   };
   // K4: Gộp và Xóa gom vào ⋯; mục hiện theo quyền (gộp: customer.merge; xóa: customer.write).
   const more: ActionMenuItem[] = [
@@ -596,32 +607,36 @@ export function CustomerProfile() {
   // H3 (chủ shop duyệt 03/12): trên điện thoại nút phụ "Sửa" vào menu "…" cùng Gộp, Xóa.
   const phoneMore: ActionMenuItem[] = [...(canWrite ? [{ label: "Sửa", onSelect: edit }] : []), ...more];
 
+  const header = (
+    <PageHeader
+      title={c.fullName}
+      {...(inPanel ? {} : { crumbs: [{ label: "Khách hàng", to: "/khach" }, { label: c.code }] })}
+      status={lifecycle}
+      meta={sub.join(" · ")}
+      actions={
+        <div className="k-acts">
+          {phone ? (
+            phoneMore.length > 0 && <ActionMenu label="Thêm thao tác" items={phoneMore} disabled={del.pending} />
+          ) : (
+            <>
+              {canWrite && <Button onClick={edit}>Sửa</Button>}
+              {more.length > 0 && <ActionMenu label="Thêm thao tác" items={more} disabled={del.pending} />}
+            </>
+          )}
+          {perms.can("order.create") && !deleted && (
+            <Button variant="primary" to={`/don/moi?khach=${c.rootId}`}>
+              Lên đơn cho khách này
+            </Button>
+          )}
+        </div>
+      }
+    />
+  );
+
   return (
     <div className="k-page">
       <Stack gap="lg">
-        <PageHeader
-          title={c.fullName}
-          crumbs={[{ label: "Khách hàng", to: "/khach" }, { label: c.code }]}
-          status={lifecycle}
-          meta={sub.join(" · ")}
-          actions={
-            <div className="k-acts">
-              {phone ? (
-                phoneMore.length > 0 && <ActionMenu label="Thêm thao tác" items={phoneMore} disabled={del.pending} />
-              ) : (
-                <>
-                  {canWrite && <Button onClick={edit}>Sửa</Button>}
-                  {more.length > 0 && <ActionMenu label="Thêm thao tác" items={more} disabled={del.pending} />}
-                </>
-              )}
-              {perms.can("order.create") && !deleted && (
-                <Button variant="primary" to={`/don/moi?khach=${c.rootId}`}>
-                  Lên đơn cho khách này
-                </Button>
-              )}
-            </div>
-          }
-        />
+        {inPanel ? <DetailHead>{header}</DetailHead> : header}
 
         <div className="k-notices">
           <Candidates

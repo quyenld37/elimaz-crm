@@ -1,11 +1,22 @@
 // /ctv/ky-chi: danh sách kỳ chi và hộp "Lập kỳ".
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useNavigate } from "react-router";
 import { createAffiliatePayoutRun, listAffiliatePayoutRuns, type PayoutRun } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, DataTable, PageHeader, Segmented, Select, Stack, StatusChip, type DataColumn } from "../../ui";
+import {
+  Button,
+  DataTable,
+  DetailDialog,
+  PageHeader,
+  Segmented,
+  Select,
+  Stack,
+  StatusChip,
+  useDetailParam,
+  type DataColumn,
+} from "../../ui";
+import { PayoutRunPage } from "./PayoutRunPage";
 import { ActionDialog } from "./ActionDialog";
 import { CtvNav } from "./CtvNav";
 import { RUN_LABEL, RUN_TONE, ctvKey, headers, num, pick, usePerms, vnd, ymdToday } from "./ctvData";
@@ -22,8 +33,7 @@ export function recentMonths(today: string, n = 6): string[] {
 export const KindChip = ({ kind }: { kind: PayoutRun["kind"] }) =>
   kind === "trial" ? <StatusChip tone="attention">Thử</StatusChip> : <StatusChip tone="current">Thật</StatusChip>;
 
-function CreateRun({ onClose }: { onClose: () => void }) {
-  const navigate = useNavigate();
+function CreateRun({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
   const months = recentMonths(ymdToday());
   const [period, setPeriod] = useState(months[1] ?? months[0] ?? "");
   const [kind, setKind] = useState<PayoutRun["kind"]>("trial");
@@ -38,7 +48,7 @@ function CreateRun({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       run={async () => {
         const r = await act.run({ period, kind });
-        if (r.ok) void navigate(`/ctv/ky-chi/${r.data.run.id}`);
+        if (r.ok) onCreated(r.data.run.id);
         return r;
       }}
     >
@@ -83,7 +93,8 @@ const COLUMNS: readonly DataColumn<PayoutRun>[] = [
 
 export function PayoutRunsPage() {
   const perms = usePerms();
-  const navigate = useNavigate();
+  // Task 714: một kỳ chi mở trong hộp ngay trên danh sách kỳ (?ky=<id>).
+  const detail = useDetailParam("ky");
   const [adding, setAdding] = useState(false);
   const q = useQuery({ queryKey: ctvKey("runs"), queryFn: () => unwrap(listAffiliatePayoutRuns()) });
   return (
@@ -110,7 +121,7 @@ export function PayoutRunsPage() {
         rows={q.data?.items}
         rowKey={(r) => r.id}
         onRowClick={(r) => {
-          void navigate(`/ctv/ky-chi/${r.id}`);
+          detail.open(r.id);
         }}
         loading={q.isPending}
         error={q.isError ? q.error : undefined}
@@ -122,8 +133,12 @@ export function PayoutRunsPage() {
           onClose={() => {
             setAdding(false);
           }}
+          onCreated={detail.open}
         />
       )}
+      <DetailDialog open={detail.id !== null} title="Kỳ chi" onClose={detail.close}>
+        {detail.id !== null && <PayoutRunPage id={detail.id} inPanel />}
+      </DetailDialog>
     </Stack>
   );
 }

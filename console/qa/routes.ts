@@ -44,9 +44,11 @@ export function selectRoutes(all: readonly QaRoute[], sel: Selection): QaRoute[]
   }
   const out: QaRoute[] = [];
   for (const r of sel.routes) {
-    const hit = all.find((x) => x.path === r || x.url === r);
-    if (hit === undefined) throw new Error(`không có route ${r} (xem danh sách: --list)`);
-    out.push(hit);
+    // Phần "?…" (Task 714: hộp chi tiết mở trên danh sách, vd. /khach?khach=:id) đi theo route; :x thay bằng mã giả.
+    const [base = "", query] = r.split("?", 2);
+    const hit = all.find((x) => x.path === base || x.url === base);
+    if (hit === undefined) throw new Error(`không có route ${base} (xem danh sách: --list)`);
+    out.push(query === undefined ? hit : { ...hit, url: `${hit.url}?${query.replace(/:[A-Za-z]+/gu, QA_ID)}` });
   }
   for (const g of sel.groups) {
     const hits = all.filter((x) => x.group === g);

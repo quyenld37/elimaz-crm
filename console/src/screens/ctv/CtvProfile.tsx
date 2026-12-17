@@ -15,6 +15,7 @@ import {
   Button,
   DataTable,
   InfoList,
+  DetailHead,
   PageHeader,
   PageState,
   Stack,
@@ -121,7 +122,7 @@ function Ledger({ id }: { id: string }) {
 
 type Dlg = "verify" | "approve" | "code" | "erase" | "edit" | "adjust" | StatusKind | null;
 
-function Body({ d }: { d: AffiliateDetail }) {
+function Body({ d, inPanel }: { d: AffiliateDetail; inPanel: boolean }) {
   const perms = usePerms();
   const [dlg, setDlg] = useState<Dlg>(null);
   const a = d.affiliate;
@@ -191,15 +192,20 @@ function Body({ d }: { d: AffiliateDetail }) {
     </>
   );
 
+  const header = (
+    <PageHeader
+      title={a.code ?? a.fullName}
+      {...(inPanel
+        ? {}
+        : { crumbs: [{ label: "CTV" }, { label: "Danh sách", to: "/ctv" }, { label: a.code ?? a.fullName }] })}
+      status={<StatusChip tone={STATUS_TONE_OF[a.status]}>{STATUS_LABEL[a.status]}</StatusChip>}
+      meta={`${a.fullName} · ${TIER_LABEL[a.tier]}${a.statusReason === "" ? "" : ` · ${a.statusReason}`}`}
+      actions={actions}
+    />
+  );
   return (
     <Stack gap="lg">
-      <PageHeader
-        title={a.code ?? a.fullName}
-        crumbs={[{ label: "CTV" }, { label: "Danh sách", to: "/ctv" }, { label: a.code ?? a.fullName }]}
-        status={<StatusChip tone={STATUS_TONE_OF[a.status]}>{STATUS_LABEL[a.status]}</StatusChip>}
-        meta={`${a.fullName} · ${TIER_LABEL[a.tier]}${a.statusReason === "" ? "" : ` · ${a.statusReason}`}`}
-        actions={actions}
-      />
+      {inPanel ? <DetailHead>{header}</DetailHead> : header}
       <StatTiles label="Số dư hoa hồng">
         <StatTile label="Dự kiến" value={vnd(d.balances.estimated)} />
         <StatTile label="Chờ duyệt" value={vnd(d.balances.pending)} />
@@ -294,8 +300,10 @@ function Body({ d }: { d: AffiliateDetail }) {
   );
 }
 
-export function CtvProfile() {
-  const id = useParams().id ?? "";
+/** Hồ sơ CTV: trang riêng /ctv/:id (link cũ) hoặc trong hộp chi tiết của danh sách (`inPanel`, Task 714). */
+export function CtvProfile({ id: idProp, inPanel = false }: { id?: string; inPanel?: boolean } = {}) {
+  const routeId = useParams().id ?? "";
+  const id = idProp ?? routeId;
   const q = useQuery({ queryKey: ctvKey("detail", id), queryFn: () => unwrap(getAffiliate({ path: { id } })) });
   return (
     <PageState
@@ -305,7 +313,7 @@ export function CtvProfile() {
       skeleton={{ kind: "lines" }}
       notFound={{ title: "Không tìm thấy CTV", back: { label: "Về danh sách CTV", to: "/ctv" } }}
     >
-      {(d) => <Body d={d} />}
+      {(d) => <Body d={d} inPanel={inPanel} />}
     </PageState>
   );
 }

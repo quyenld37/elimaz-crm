@@ -26,7 +26,10 @@ import {
   Tabs,
   FilterBar,
   type DataColumn,
+  DetailDialog,
+  useDetailParam,
 } from "../../ui";
+import { RequestDetail } from "./RequestDetail";
 import { PAGE, REQUEST_TOPIC, usePerms, useRequestCounts } from "./requestData";
 import { KINDS, KIND_TEXT, OPEN_STATUSES, STATUSES, STATUS_TEXT, isClosed, statusTone } from "./requestRules";
 import "../don/don.css";
@@ -56,6 +59,8 @@ const photos = (r: OrderRequestSummary): string =>
 
 export function RequestList() {
   const perms = usePerms();
+  // Task 714: chi tiết yêu cầu mở trong hộp ngay trên danh sách (?yc=<id>).
+  const detail = useDetailParam("yc");
   const [status, setStatus] = useState<StatusFilter>("open");
   const [kind, setKind] = useState<OrderRequestKind | "">("");
   const [q, setQ] = useState("");
@@ -107,7 +112,7 @@ export function RequestList() {
       phone: "title",
       cell: (r) => (
         <span className="who">
-          <Link className="bold num" to={`/don/yeu-cau/${r.id}`}>
+          <Link className="bold num" to={detail.href(r.id)}>
             {r.ref}
           </Link>
           <span className="small">{KIND_TEXT[r.kind]}</span>
@@ -240,6 +245,9 @@ export function RequestList() {
           />
         </Stack>
       </Stack>
+      <DetailDialog open={detail.id !== null} title="Yêu cầu về đơn" onClose={detail.close}>
+        {detail.id !== null && <RequestDetail id={detail.id} inPanel />}
+      </DetailDialog>
     </div>
   );
 }

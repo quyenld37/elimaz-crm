@@ -5,6 +5,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearDialogs } from "../../ui";
+import { backCloses, closeDetail, expectOnList, openedDetail } from "../../ui/detailDialogTestkit";
 import { onRealtimeChanged } from "../../app/queryClient";
 import {
   EXTERNAL_LINE,
@@ -274,5 +275,48 @@ describe("Chi tiết bảng kê", () => {
     expect(box?.textContent).toContain("Kiểm lại định dạng đã chọn hoặc dùng mẫu chung ELIMAZ.");
     expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.queryByRole("button", { name: "Chốt bảng kê…" })).toBeNull();
+  });
+});
+
+// Task 714 (chủ shop chốt 17/12): bảng kê mở trong hộp ngay trên danh sách (?bk=<id>); ✕, Quay lại về đúng danh sách;
+// vào thẳng địa chỉ mở lại đúng hộp; đổi nhóm dòng trong hộp không đụng ?bk=; link cũ /cod/statements/:id vẫn là trang.
+describe("Bảng kê COD mở trên danh sách (Task 714)", () => {
+  it("bấm Xem và chốt mở hộp ?bk=<id>; ✕ đóng, về danh sách", async () => {
+    const { router } = renderAt("/cod/statements");
+    fireEvent.click(await screen.findByRole("link", { name: "Xem và chốt" }));
+    const dlg = await openedDetail("Bảng kê COD", "Viettel Post — Kho chính · 08/11–14/11");
+    expectOnList(router, dlg, "/cod/statements", `?bk=${S_MATCHED}`);
+    await closeDetail(dlg);
+    expect(router.state.location.search).toBe("");
+  });
+
+  it("Quay lại của trình duyệt khi hộp mở: đóng hộp, vẫn ở danh sách", async () => {
+    const { router } = renderAt("/cod/statements");
+    fireEvent.click(await screen.findByRole("link", { name: "Xem và chốt" }));
+    await screen.findByRole("dialog", { name: "Bảng kê COD" });
+    await backCloses(router);
+    expect(router.state.location.pathname).toBe("/cod/statements");
+  });
+
+  it("vào thẳng ?bk=<id> mở đúng hộp; đổi nhóm dòng trong hộp giữ ?bk=", async () => {
+    const { router } = renderAt(`/cod/statements?bk=${S_MATCHED}`);
+    const dlg = await openedDetail("Bảng kê COD", "Viettel Post — Kho chính · 08/11–14/11");
+    const tabs = within(dlg).getAllByRole("tab");
+    const other = tabs.find((t) => t.getAttribute("aria-selected") !== "true");
+    if (other === undefined) throw new Error("thiếu nhóm dòng thứ hai");
+    fireEvent.click(other);
+    await waitFor(() => {
+      expect(other.getAttribute("aria-selected")).toBe("true");
+    });
+    expect(router.state.location.search).toBe(`?bk=${S_MATCHED}`);
+    expect(screen.getByRole("dialog", { name: "Bảng kê COD" })).toBeTruthy();
+  });
+
+  it("link cũ /cod/statements/:id vẫn là trang riêng, không có hộp", async () => {
+    renderAt(`/cod/statements/${S_MATCHED}`);
+    expect(
+      await screen.findByRole("heading", { name: "Viettel Post — Kho chính · 08/11–14/11", level: 1 }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

@@ -31,6 +31,12 @@ describe("selectRoutes", () => {
     expect(selectRoutes(all, { routes: [], groups: [], all: true })).toHaveLength(all.length);
   });
 
+  it("--route giữ phần ?… của đường (hộp chi tiết trên danh sách, Task 714), :x thay bằng mã giả", () => {
+    expect(selectRoutes(all, { routes: ["/khach?khach=:id"], groups: [], all: false })).toEqual([
+      { path: "/khach", url: `/khach?khach=${QA_ID}`, group: "khach" },
+    ]);
+  });
+
   it("route hay nhóm không có: ném lỗi nêu tên (không lặng lẽ kiểm 0 trang)", () => {
     expect(() => selectRoutes(all, { routes: ["/khong-co"], groups: [], all: false })).toThrow(/\/khong-co/u);
     expect(() => selectRoutes(all, { routes: [], groups: ["khong-co"], all: false })).toThrow(/khong-co/u);

@@ -1,7 +1,6 @@
 // /ctv: danh sách CTV. Thẻ đếm theo trạng thái (bấm để lọc), ô tìm mã/họ tên, bảng, nút "Thêm CTV".
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useNavigate } from "react-router";
 import {
   createAffiliate,
   listAffiliates,
@@ -27,7 +26,10 @@ import {
   phoneError,
   type DataColumn,
   Tip,
+  DetailDialog,
+  useDetailParam,
 } from "../../ui";
+import { CtvProfile } from "./CtvProfile";
 import { useContactFields } from "./ctvFields";
 import { ActionDialog } from "./ActionDialog";
 import { CtvNav } from "./CtvNav";
@@ -103,8 +105,7 @@ function columns(): readonly DataColumn<AffiliateListItem>[] {
   ];
 }
 
-function CreateDialog({ onClose }: { onClose: () => void }) {
-  const navigate = useNavigate();
+function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
   const { fullName, phone, email, fields } = useContactFields({ fullName: "", phone: "", email: "" });
   const [tier, setTier] = useState<AffiliateTier>("ctv");
   const [channels, setChannels] = useState("");
@@ -128,7 +129,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
           ...(email.trim() === "" ? {} : { email: email.trim() }),
           ...(channels.trim() === "" ? {} : { channels: channels.trim() }),
         });
-        if (r.ok) void navigate(`/ctv/${r.data.id}`);
+        if (r.ok) onCreated(r.data.id);
         return r;
       }}
     >
@@ -148,7 +149,8 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
 
 export function CtvList() {
   const perms = usePerms();
-  const navigate = useNavigate();
+  // Task 714: hồ sơ CTV mở trong hộp ngay trên danh sách (?ctv=<id>, mockup ux-ctv 2-ho-so).
+  const detail = useDetailParam("ctv");
   const [status, setStatus] = useState<AffiliateStatus | "">("");
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
@@ -211,7 +213,7 @@ export function CtvList() {
         rows={rows}
         rowKey={(a) => a.id}
         onRowClick={(a) => {
-          void navigate(`/ctv/${a.id}`);
+          detail.open(a.id);
         }}
         loading={list.isPending}
         error={list.isError ? list.error : undefined}
@@ -240,8 +242,14 @@ export function CtvList() {
           onClose={() => {
             setAdding(false);
           }}
+          onCreated={(id) => {
+            detail.open(id);
+          }}
         />
       )}
+      <DetailDialog open={detail.id !== null} title="Hồ sơ CTV" onClose={detail.close}>
+        {detail.id !== null && <CtvProfile id={detail.id} inPanel />}
+      </DetailDialog>
     </Stack>
   );
 }

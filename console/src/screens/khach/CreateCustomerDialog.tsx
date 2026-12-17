@@ -34,7 +34,14 @@ export function NameField({
   );
 }
 
-export function CreateCustomerDialog({ onClose }: { onClose: () => void }) {
+/** `onCreated`: danh sách mở hồ sơ vừa tạo trong hộp chi tiết (Task 714); không có thì sang trang hồ sơ. */
+export function CreateCustomerDialog({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated?: (rootId: string) => void;
+}) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [name, setName] = useState("");
@@ -62,7 +69,8 @@ export function CreateCustomerDialog({ onClose }: { onClose: () => void }) {
     });
     if (!r.ok) return;
     reloadCustomers(qc);
-    void navigate(`/khach/${r.data.rootId}`);
+    if (onCreated !== undefined) onCreated(r.data.rootId);
+    else void navigate(`/khach/${r.data.rootId}`);
   };
 
   return (
