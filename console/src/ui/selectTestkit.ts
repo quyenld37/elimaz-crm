@@ -11,6 +11,14 @@ const native = (el: HTMLElement) =>
   !combo(el) &&
   (el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement);
 
+/** Mục chọn của danh sách: `option` (Select, Combobox) hay `menuitemradio` (menu chọn một, DropdownMenu). */
+const ITEM = '[role="option"], [role="menuitemradio"]';
+const itemsIn = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>(ITEM)];
+const named = (el: HTMLElement, name: string | RegExp) =>
+  typeof name === "string"
+    ? el.textContent === name || el.getAttribute("aria-label") === name
+    : name.test(el.textContent);
+
 function listOf(trigger: HTMLElement): HTMLElement | null {
   const id = trigger.getAttribute("aria-controls");
   return id === null ? null : document.getElementById(id);
@@ -34,7 +42,9 @@ function close(trigger: HTMLElement): void {
 
 /** Chọn mục theo tên hiện trên màn. */
 export function pickOption(trigger: HTMLElement, name: string | RegExp): void {
-  fireEvent.click(within(open(trigger)).getByRole("option", { name }));
+  const list = open(trigger);
+  const hit = itemsIn(list).find((o) => named(o, name));
+  fireEvent.click(hit ?? within(list).getByRole("option", { name }));
 }
 
 /** Đặt giá trị: ô nhập / <select> gốc thì fireEvent.change; ô chọn Radix thì mở và bấm mục có `data-value` đúng. */
@@ -43,7 +53,7 @@ export function changeValue(el: HTMLElement, value: string): void {
     fireEvent.change(el, { target: { value } });
     return;
   }
-  const opt = open(el).querySelector<HTMLElement>(`[role="option"][data-value="${CSS.escape(value)}"]`);
+  const opt = itemsIn(open(el)).find((o) => o.getAttribute("data-value") === value) ?? null;
   if (opt === null) {
     close(el);
     throw new Error(`ô chọn không có mục giá trị "${value}"`);
@@ -54,7 +64,7 @@ export function changeValue(el: HTMLElement, value: string): void {
 /** Các mục đang có (mở rồi đóng). */
 export function optionsOf(trigger: HTMLElement): HTMLElement[] {
   if (trigger instanceof HTMLSelectElement) return [...trigger.querySelectorAll("option")];
-  const items = within(open(trigger)).queryAllByRole("option");
+  const items = itemsIn(open(trigger));
   close(trigger);
   return items;
 }
@@ -75,7 +85,8 @@ export function optionNames(trigger: HTMLElement): string[] {
 function hasOption(t: HTMLElement, name: string | RegExp): boolean {
   if (native(t)) return within(t).queryByRole("option", { name }) !== null;
   if (t.hasAttribute("disabled")) return false;
-  const hit = within(open(t)).queryByRole("option", { name }) !== null;
+  const list = open(t);
+  const hit = within(list).queryByRole("option", { name }) !== null || itemsIn(list).some((o) => named(o, name));
   close(t);
   return hit;
 }
@@ -89,7 +100,9 @@ export async function findOption(el: HTMLElement, name: string | RegExp): Promis
   await waitFor(
     () => {
       const triggers =
-        native(el) || el.getAttribute("role") === "combobox" ? [el] : within(el).queryAllByRole("combobox");
+        native(el) || el.getAttribute("role") === "combobox" || el.hasAttribute("aria-haspopup")
+          ? [el]
+          : within(el).queryAllByRole("combobox");
       if (!triggers.some((t) => hasOption(t, name))) throw new Error(`chưa thấy mục "${String(name)}"`);
     },
     { mutationObserverOptions: { attributes: true, attributeFilter: ["data-select-testkit-never"] } },

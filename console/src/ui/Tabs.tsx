@@ -23,6 +23,8 @@ export interface TabsProps {
   onChange: (key: string) => void;
   /** sm: hàng tab nhỏ trong một khối (khung soạn tin: chữ 12, cao 24, không vạch dưới cả hàng). */
   size?: "md" | "sm";
+  /** Các tab chia đều bề ngang, chữ giữa (khung phải của Hộp chat, mockup ux-1612). */
+  fill?: boolean;
 }
 
 const DOT: Record<string, string> = {
@@ -34,7 +36,7 @@ const DOT: Record<string, string> = {
   off: "bg-edge",
 };
 
-export function Tabs({ label, tabs, value, onChange, size = "md" }: TabsProps) {
+export function Tabs({ label, tabs, value, onChange, size = "md", fill = false }: TabsProps) {
   const base = useId();
   const box = useRef<HTMLDivElement>(null);
   // Hàng tab cuộn ngang (điện thoại): đưa tab đang chọn vào khung, chỉ cuộn hàng tab, không cuộn trang (ux-0312).
@@ -73,6 +75,7 @@ export function Tabs({ label, tabs, value, onChange, size = "md" }: TabsProps) {
         className={cn(
           "ui-tabs h-auto w-full justify-start gap-6 overflow-x-auto rounded-none border-b border-rule p-0 [scrollbar-width:none] max-md:pr-6 max-md:mask-[linear-gradient(to_right,#000_calc(100%-32px),transparent)]",
           size === "sm" && "w-auto gap-3.5 border-b-0 max-md:pr-0 max-md:mask-none",
+          fill && "gap-0 max-md:pr-0 max-md:mask-none",
         )}
       >
         {tabs.map((t) => {
@@ -95,6 +98,7 @@ export function Tabs({ label, tabs, value, onChange, size = "md" }: TabsProps) {
                 "[&_.ui-count]:bg-surface-strong [&_.ui-count]:text-xs",
                 size === "sm" &&
                   "min-h-6 pb-1 text-xs font-medium data-active:font-medium data-active:text-title after:bg-ink",
+                fill && "min-h-12 flex-1",
                 on && "ui-tab-on",
               )}
             >

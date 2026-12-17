@@ -33,7 +33,7 @@ it("nền tảng của tài khoản: Facebook nối thẳng, Zalo, page Pancake 
 /** Mở /inbox, chờ ô nền tảng có đủ lựa chọn (danh sách kênh đã tải) rồi trả ô chọn. */
 async function openInbox() {
   renderScreens(screens, "/inbox");
-  const sel = await screen.findByRole("combobox", { name: "Nền tảng" });
+  const sel = await screen.findByRole("button", { name: "Nền tảng" });
   await findOption(sel, /TikTok/);
   return sel;
 }
@@ -66,11 +66,7 @@ it("mở Hộp chat lần đầu: nền tảng Facebook (mặc định), lọc t
     expect(lastList(f).get("pageId")).toBe(P1);
   });
   const labels = optionNames(sel);
-  expect(labels).toEqual([
-    "Tất cả nền tảng · 99+ chưa đọc",
-    "Facebook · 4 chưa đọc · mặc định",
-    "TikTok · 99+ chưa đọc",
-  ]);
+  expect(labels).toEqual(["Tất cả nền tảng132", "FacebookMặc định4", "TikTok128"]);
   expect(selectedValue(sel)).toBe("facebook");
   expect(screen.queryByRole("button", { name: "Đặt làm mặc định" })).toBeNull();
 });
@@ -88,7 +84,7 @@ it("đổi sang Tất cả: bỏ lọc Page; Đặt làm mặc định lưu trê
   cleanup();
   const g = fake();
   renderScreens(screens, "/inbox");
-  expect(selectedValue(await screen.findByRole("combobox", { name: "Nền tảng" }))).toBe("all");
+  expect(selectedValue(await screen.findByRole("button", { name: "Nền tảng" }))).toBe("all");
   await waitFor(() => {
     expect(g.listCalls.length).toBeGreaterThan(0);
   });

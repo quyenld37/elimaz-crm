@@ -38,11 +38,11 @@ function tomorrowAt(h: number): string {
 }
 
 describe("khung bên phải đủ phần (trạng thái A)", () => {
-  it("Task 501: CH08 newLead → chip 'Khách tiềm năng mới' ở thẻ khách; không còn nút '‹ Hội thoại' (màn hẹp dùng tấm trượt, C9)", async () => {
+  it("Task 501: CH08 newLead → 'Khách tiềm năng mới · <nền tảng>' dưới tên khách (mockup ux-1612); không còn nút '‹ Hội thoại'", async () => {
     stubSide(sideFake({ detail: detail({ newLead: true }) }));
     renderSide(<SidePanel conversationId={CONV} />);
     const khach = within(await screen.findByRole("region", { name: "Khách" }));
-    expect((await khach.findByText("Khách tiềm năng mới")).closest(".ui-chip")).not.toBeNull();
+    expect(await khach.findByText("Khách tiềm năng mới · Facebook")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "‹ Hội thoại" })).toBeNull();
   });
 
@@ -50,17 +50,19 @@ describe("khung bên phải đủ phần (trạng thái A)", () => {
     stubSide(sideFake());
     renderSide(<SidePanel conversationId={CONV} />);
     expect(await screen.findByText("Trần Thị Thu Hà", { selector: "b" })).toBeTruthy();
-    expect(screen.queryByText("Khách tiềm năng mới")).toBeNull();
+    expect(screen.queryByText(/Khách tiềm năng mới/)).toBeNull();
   });
 
-  it("ux-1612: hai tab Thông tin (khách, người phụ trách, nhãn, nhắc việc, đơn gần đây theo thứ tự) và Tạo đơn (khung lên đơn); đổi tab không gỡ khung đang soạn", async () => {
+  it("ux-1612: hai tab Thông tin (khách, liên hệ, mua hàng, nhãn, nhắc việc, đơn gần đây theo thứ tự) và Tạo đơn (khung lên đơn); đổi tab không gỡ khung đang soạn", async () => {
     stubSide(
       sideFake({ detail: detail({ tags: [{ id: TAG_SIZE, name: "Hỏi size", color: "soft", sort: 1, version: 1 }] }) }),
     );
     renderSide(<SidePanel conversationId={CONV} />);
     expect(await screen.findByText("Trần Thị Thu Hà", { selector: "b" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Thông tin" }).getAttribute("aria-selected")).toBe("true");
-    const names = ["Khách", "Người phụ trách", "Nhãn", "Nhắc việc", "Đơn gần đây"];
+    // Người phụ trách: viên ở đầu khung chat (AssigneePill) và một dòng trong mục Liên hệ của thẻ khách.
+    const names = ["Khách", "Liên hệ", "Mua hàng", "Nhãn", "Nhắc việc", "Đơn gần đây"];
+    expect(within(section("Liên hệ")).getByText("Người phụ trách")).toBeTruthy();
     const regions = names.map((name) => section(name));
     regions.forEach((r, i) => {
       const next = regions[i + 1];

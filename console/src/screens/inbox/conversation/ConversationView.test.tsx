@@ -23,6 +23,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Mở viên người phụ trách ở đầu khung rồi chọn "Tôi nhận". */
+async function claimFromPill() {
+  fireEvent.click(await screen.findByRole("button", { name: /^Người phụ trách/ }));
+  fireEvent.click(await screen.findByRole("option", { name: "Tôi nhận" }));
+}
+
 describe("ConversationView", () => {
   it("đầu hội thoại: tên khách 60 ký tự, Page, loại, người phụ trách; nút về danh sách", async () => {
     stubConversation(
@@ -35,14 +41,17 @@ describe("ConversationView", () => {
     renderConversation();
     const name = await screen.findByText(NAME_60);
     expect(name.classList.contains("ellip")).toBe(true);
-    expect(screen.getByText("Messenger · ELIMAZ Official · Trần Minh An phụ trách")).toBeTruthy();
+    expect(screen.getByText("Facebook · ELIMAZ Official")).toBeTruthy();
+    // Người phụ trách là viên ở đầu khung (mockup ux-1612), không ghi lại ở dòng phụ.
+    expect(screen.getByRole("button", { name: "Người phụ trách: Trần Minh An" }).textContent).toContain("TA");
     expect(screen.getByRole("link", { name: "Về danh sách hội thoại" }).getAttribute("href")).toBe("/inbox");
   });
 
-  it("CH06: chưa ai nhận → 'Nhận' gọi claimConversation", async () => {
+  it("CH06: chưa ai nhận → viên người phụ trách, mục 'Tôi nhận' gọi claimConversation; không còn nút 'Nhận xử lý'", async () => {
     const f = stubConversation(convFake());
     renderConversation();
-    fireEvent.click(await screen.findByRole("button", { name: "Nhận xử lý" }));
+    await claimFromPill();
+    expect(screen.queryByRole("button", { name: "Nhận xử lý" })).toBeNull();
     await waitFor(() => {
       expect(writesTo(f, "/claim")).toHaveLength(1);
     });
@@ -53,7 +62,7 @@ describe("ConversationView", () => {
     const f = stubConversation(convFake());
     f.queued["/claim"] = [{ status: 409, body: { error: "already_assigned", request_id: "t" } }];
     renderConversation();
-    fireEvent.click(await screen.findByRole("button", { name: "Nhận xử lý" }));
+    await claimFromPill();
     expect(await screen.findByText(/Hội thoại đã có người khác nhận/)).toBeTruthy();
   });
 
@@ -74,7 +83,7 @@ describe("ConversationView", () => {
     expect(writesTo(f, "/status")[0]?.body).toEqual({ status: "done", expectedVersion: 7 });
   });
 
-  it("C-đầu: một dòng; chưa ai nhận → 'Nhận' một chỗ ở đầu; nút ⓘ (màn hẹp) gọi onInfo; có người xem hiện cùng dòng", async () => {
+  it("C-đầu: một dòng; chưa ai nhận → viên 'Chưa ai nhận' ở đầu; nút ⓘ (màn hẹp) gọi onInfo; có người xem hiện cùng dòng", async () => {
     stubConversation(
       convFake({
         presence: [{ userId: "u9", displayName: "An", state: "viewing" }],
@@ -82,10 +91,11 @@ describe("ConversationView", () => {
     );
     const onInfo = vi.fn();
     renderConversation(undefined, onInfo);
-    const head = (await screen.findByRole("button", { name: "Nhận xử lý" })).closest(".th");
+    const pill = await screen.findByRole("button", { name: "Người phụ trách: chưa ai nhận" });
+    expect(pill.textContent).toContain("Chưa ai nhận");
+    const head = pill.closest(".th");
     expect(head).not.toBeNull();
     expect(await within(head as HTMLElement).findByText("An đang xem")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Nhận xử lý" })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Thông tin khách" }));
     expect(onInfo).toHaveBeenCalledTimes(1);
   });

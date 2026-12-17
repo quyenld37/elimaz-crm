@@ -99,16 +99,16 @@ describe("khách mới", () => {
     );
     expect(tile("Đơn").textContent).toContain("0");
     expect(tile("Mua gần nhất").textContent).toContain("—");
-    expect(screen.getByRole("link", { name: "+ Thêm SĐT" }).getAttribute("href")).toBe(`/khach/${CUST}`);
+    expect(within(tile("SĐT")).getByRole("link", { name: "Thêm" }).getAttribute("href")).toBe(`/khach/${CUST}`);
     expect(screen.getByText("Chưa có đơn.")).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Đơn gần đây" })).toBeNull();
   });
 
-  it("tên 60 ký tự không dấu cách nằm trong ô cắt chữ (không tràn khung)", () => {
+  it("tên 60 ký tự không dấu cách nằm trong ô cắt chữ (truncate, không tràn khung)", () => {
     stubSide(sideFake());
     const name = "NguyễnThịThuHàShopThờiTrangCôngSởXuấtKhẩuHàNộiChiNhánhSố0205";
     renderSide(<CustomerCard card={card({ name })} canWriteCustomer={false} />);
-    expect(screen.getByText(name).className).toContain("ellip");
+    expect(screen.getByText(name).className).toContain("truncate");
   });
 });
 

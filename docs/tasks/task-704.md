@@ -178,6 +178,13 @@ Cập nhật 17/12. Đợt 1 đã commit 18e6eee3 (chưa push); đợt 1b (đưa
 
 - `console/src/ui/useFloating.test.ts`: tệp test bị xóa cùng `useFloating.ts` (thay bằng Radix Popover, không còn nơi dùng).
 - `console/src/ui/Calendar.test.tsx` ca "lưới 6 tuần bắt đầu thứ Hai; cộng ngày qua tháng": bỏ cùng hàm `monthGrid`, `addDays` của lịch tự viết (lưới ngày nay do Calendar của shadcn/react-day-picker vẽ); thay bằng ca "tuần bắt đầu thứ Hai, tiêu đề tháng tiếng Việt" kiểm trên lịch thật.
+- `console/src/screens/inbox/ChannelBanners.test.tsx`: tệp test bị xóa cùng `ChannelBanners.tsx` (chủ shop 17/12: bỏ băng
+  đỏ, kết nối lại ngay trong ô chọn nền tảng). Ca mất kết nối, có/không quyền channel.manage, chỉ xem không báo nay ở
+  `InboxPage.test.tsx` ("Page mất kết nối (HV08…)") trên ô chọn nền tảng.
+- `console/src/screens/inbox/side-panel/AssigneeControl.test.tsx`: tệp test bị xóa cùng `AssigneeControl.tsx` (chủ shop
+  17/12: bỏ nút Nhận, người phụ trách là viên ở đầu khung chat). Đủ các ca cũ (chưa ai nhận, của tôi ghi bạn, quyền
+  theo Page, giao gửi userId + expectedVersion, tìm nhân viên, bỏ nhận gửi null) chuyển sang
+  `conversation/AssigneePill.test.tsx`.
 
 ## Khác kế hoạch
 
@@ -247,3 +254,41 @@ Kết luận: Bỏ qua: chủ shop 16/12 (phiên điều phối ghi dấu bỏ r
   hiện thành Popover cạnh nút vừa bấm (bấm ở menu ⋯ thì cạnh nút ⋯). Focus ở "Không xóa"; Esc, bấm ra ngoài = không xóa.
   Vẫn là hộp thoại: xóa lớn phải gõ chữ (HV22), xóa cần lý do (chiến dịch), và khi không tìm được nút đã bấm.
   Đổi hành vi: vị trí câu hỏi (giữa màn → cạnh nút). Vai `alertdialog` và tên giữ nguyên.
+
+### Đợt 12 (17/12): Hộp chat theo mockup mới (Artifact "Hộp chat mới · mockup ux-1612", chủ shop OK 17/12)
+
+- Biểu tượng nền tảng là biểu tượng gốc (gói `simple-icons` 16.41.0, CC0, đường vẽ và màu thương hiệu chính thức:
+  Facebook #0866FF, TikTok #000000, Zalo #0068FF, Instagram #FF0069, Shopee #EE4D2D), chủ shop 17/12 "không tự bịa".
+  "Tất cả nền tảng" và "Khác" không có thương hiệu: icon lucide. Ghi `docs/phu-thuoc.md`.
+- Ô chọn nền tảng: Select shadcn; nút có icon, tên đậm, "· n chưa đọc"; mục có icon, tên, chip "Mặc định", số chưa
+  đọc bên phải; gạch ngăn sau "Tất cả nền tảng".
+- Hàng lọc: ô tìm "Tìm tên, SĐT, nội dung" + nút phễu (Popover shadcn: Tài khoản kênh, Trạng thái, Người phụ trách,
+  Nhãn, Bỏ lọc; số trên nút = số lọc đang bật). Bỏ menu tự viết `PageColumn`. Chip lọc nhanh: Mọi tin, Chưa đọc n,
+  Của tôi, Tin nhắn, Bình luận, Chưa nhận (Tin nhắn / Bình luận thay ô "Loại").
+- Dòng hội thoại: ảnh chữ 48px (2 chữ đầu, "Lan Phương" → "LP"), icon nền tảng góc dưới phải, nhãn có chấm màu (tối
+  đa 3, "+n"), dòng đang mở vạch chàm trái + nền chàm nhạt. Viết bằng Tailwind, xóa 39 luật CSS cũ.
+- Đầu khung chat: ảnh 40px có icon nền tảng; dòng phụ "<Nền tảng> · [Bình luận ·] <Page> · <người phụ trách>".
+  Thanh nhãn nhanh: chip chấm màu. Ô soạn: "Trả lời từ <Page>", ô gõ nhiều dòng, hàng dưới Ảnh · Tin mẫu · Gửi (icon).
+  Tab Thông tin / Tạo đơn chia đều bề ngang (`Tabs fill`).
+- Đổi hành vi: (1) tài khoản kênh vào nút phễu; (2) ảnh đại diện 2 chữ ở mọi chỗ của Hộp chat; (3) dòng phụ ghi tên
+  nền tảng thay "Messenger"/"Comment".
+- Chủ shop 17/12 (trả lời báo cáo đợt 12): bỏ nút "Nhận"; khung Thông tin theo mockup; kết nối lại ngay trong ô chọn.
+  - Đầu khung chat: viên người phụ trách `conversation/AssigneePill` (Popover + Command shadcn: Tôi nhận, Giao cho
+    nhân viên của Page tìm bỏ dấu, Bỏ nhận; quyền như cũ: reply để nhận, assign để giao/bỏ). Bỏ nút "Nhận xử lý" và
+    mục Người phụ trách ở khung phải (`AssigneeControl` xóa, các ca test chuyển sang `AssigneePill.test.tsx`).
+  - Khung Thông tin: đầu thẻ ảnh 48px, tên, "Khách tiềm năng mới · <nền tảng>"; mục "Liên hệ" (SĐT, Địa chỉ mặc định
+    từ hồ sơ, Mã khách, Người phụ trách; thiếu thì "Chưa có · Thêm" mở hồ sơ) và "Mua hàng" (4 dòng số cũ), hàng
+    nhãn/giá trị hai cột; rồi Nhãn, Nhắc việc, Đơn gần đây.
+  - Ô chọn nền tảng thành DropdownMenu shadcn (chọn một): nút ghi "Mất kết nối" khi nền tảng đang xem có tài khoản lỗi;
+    cuối menu mục "Mất kết nối" từng tài khoản, bấm là đăng nhập Facebook/Zalo lại (cùng hàm của màn Kênh); không có
+    channel.manage thì ghi "Nhờ quản trị kết nối lại.", khóa. Băng đỏ `ChannelBanners` bỏ (test của băng thay bằng ca
+    trong InboxPage.test). `selectTestkit` đọc được menu chọn một (`menuitemradio`).
+- Chủ shop 17/12 (lần 2): bỏ tab "Ghi chú nội bộ" ở ô soạn (màn gọn, ít chữ); ghi chú cũ vẫn hiện trong dòng tin, máy
+  chủ giữ nguyên. Hội thoại comment chưa chọn comment: một câu chỉ cách trả lời dưới từng comment. Ô soạn bị khóa: câu lý
+  do một dòng chữ nhỏ có ổ khóa (bỏ khung xám), ẩn "Trả lời từ …". Test CH07 đổi thành "không còn chỗ viết ghi chú".
+- Sửa lỗi của đợt này: công cụ xóa CSS cũ để lại 5 khối hỏng (chú thích bị cắt thành bộ chọn) ở `inbox.css`,
+  `conversation.css`; đã xóa các khối đó, CI trước đó dừng, chạy lại.
+- Chưa làm, cần task riêng: gửi tệp và video. Máy chủ chỉ nhận chữ hoặc một ảnh `chat_outgoing`
+  (`SendMessageRequest`); cần thêm mục đích tệp, sửa adapter Pancake/Facebook/Zalo, OpenAPI, gọi API thật trước.
+- Ghi chú khách trong khung Thông tin (mockup có ô "Ghi chú"): chưa thêm, máy chủ chưa có ghi chú theo khách; ghi chú
+  nội bộ vẫn là tab ở ô soạn (hiện trong dòng tin).

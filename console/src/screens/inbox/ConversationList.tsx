@@ -5,9 +5,10 @@ import { observeElementRect, useVirtualizer } from "@tanstack/react-virtual";
 import { useRef } from "react";
 import type { ConversationSummary } from "../../api";
 import { ConversationRow } from "./ConversationRow";
+import type { Platform } from "./platform";
 
 /** Chiều cao ước tính một dòng trước khi đo thật (hai dòng chữ; comment có thêm dòng tên bài). */
-const ROW_ESTIMATE = 68;
+const ROW_ESTIMATE = 96;
 /** Khung nhìn giả cho nơi chưa đo được (jsdom, lần vẽ đầu). */
 const INITIAL_RECT = { width: 330, height: 760 };
 
@@ -20,11 +21,19 @@ export interface ConversationListProps {
   now: number;
   /** Nội dung cuối khung cuộn (Đang xem n hội thoại, Tải thêm 50). */
   footer?: React.ReactNode;
-  /** Mã tài khoản kênh là OA Zalo (huy hiệu "Z" trên dòng). */
-  zaloPages?: ReadonlySet<string>;
+  /** Nền tảng của từng tài khoản kênh (dấu nền tảng ở góc ảnh đại diện của dòng). */
+  pagePlatform?: ReadonlyMap<string, Platform>;
 }
 
-export function ConversationList({ rows, flash, selectedId, search, now, footer, zaloPages }: ConversationListProps) {
+export function ConversationList({
+  rows,
+  flash,
+  selectedId,
+  search,
+  now,
+  footer,
+  pagePlatform,
+}: ConversationListProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const v = useVirtualizer({
     count: rows.length,
@@ -65,7 +74,7 @@ export function ConversationList({ rows, flash, selectedId, search, now, footer,
                   selected={r.id === selectedId}
                   fresh={flash.has(r.id)}
                   now={now}
-                  zalo={zaloPages?.has(r.pageId) === true}
+                  platform={pagePlatform?.get(r.pageId) ?? "other"}
                   measure={v.measureElement}
                 />
               </div>

@@ -28,7 +28,7 @@ const box = () => screen.findByRole("textbox", { name: "Nội dung trả lời" 
 const minutes = (n: number) => new Date(Date.now() + n * 60_000 + 20_000).toISOString();
 
 describe("Composer: ô gõ theo chính sách gửi của Facebook", () => {
-  it("CH09: hết 24 giờ → ô gõ khóa, câu lý do; vẫn viết được ghi chú nội bộ", async () => {
+  it("CH09: hết 24 giờ → ô gõ khóa, câu lý do; không còn tab Ghi chú nội bộ (chủ shop 17/12)", async () => {
     stubConversation(convFake({ detail: detail({ sendPolicy: { allowed: false, reason: "window_closed" } }) }));
     renderConversation();
     expect(isDisabled(await box())).toBe(true);
@@ -36,8 +36,8 @@ describe("Composer: ô gõ theo chính sách gửi của Facebook", () => {
       screen.getByText("Đã quá 24 giờ từ tin cuối của khách, Facebook không cho gửi tin thường", { exact: false }),
     ).toBeTruthy();
     expect(isDisabled(screen.getByRole("button", { name: "Gửi" }))).toBe(true);
-    fireEvent.click(screen.getByRole("tab", { name: "Ghi chú nội bộ" }));
-    expect(isDisabled(screen.getByRole("textbox", { name: "Nội dung ghi chú" }))).toBe(false);
+    expect(screen.queryByRole("tab", { name: "Ghi chú nội bộ" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Nội dung ghi chú" })).toBeNull();
   });
 
   it("còn cửa sổ: đồng hồ 'Còn 30 phút để trả lời'", async () => {
@@ -167,19 +167,16 @@ describe("Composer: ô gõ theo chính sách gửi của Facebook", () => {
     expect(valueOf(t)).toBe("/st");
   });
 
-  it("CH07: tab Ghi chú nội bộ → addConversationNote, không gửi cho khách", async () => {
+  it("CH07 (đổi 17/12): ô soạn không còn chỗ viết ghi chú nội bộ; gửi tin không gọi addConversationNote", async () => {
     const f = stubConversation(convFake());
     renderConversation();
-    await box();
-    fireEvent.click(screen.getByRole("tab", { name: "Ghi chú nội bộ" }));
-    const n = screen.getByRole("textbox", { name: "Nội dung ghi chú" });
-    fireEvent.change(n, { target: { value: "Khách quen, hay đổi size" } });
-    fireEvent.click(screen.getByRole("button", { name: "Lưu ghi chú" }));
+    fireEvent.change(await box(), { target: { value: "Dạ shop còn size M ạ" } });
+    expect(screen.queryByRole("button", { name: "Lưu ghi chú" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Gửi" }));
     await waitFor(() => {
-      expect(writesTo(f, "/notes")).toHaveLength(1);
+      expect(writesTo(f, "/messages")).toHaveLength(1);
     });
-    expect(writesTo(f, "/notes")[0]?.body).toEqual({ text: "Khách quen, hay đổi size" });
-    expect(writesTo(f, "/messages")).toHaveLength(0);
+    expect(writesTo(f, "/notes")).toHaveLength(0);
   });
 
   it("CH04: chọn ảnh → tải lên mục đích chat_outgoing, chờ ready, gửi tin attachmentFileId", async () => {

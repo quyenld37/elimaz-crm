@@ -9,52 +9,11 @@
   top: 0;
   z-index: 1;
   background: var(--paper);
-  padding: 0 var(--space-md);
-  border-bottom: 1px solid var(--rule);
-}
-.side .cust {
-  padding: var(--space-md);
-  display: grid;
-  gap: var(--space-ms);
-  border-bottom: 1px solid var(--rule);
-  min-width: 0;
-}
-.side .cust > * {
-  min-width: 0;
-}
-.side .cust-h {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-.side .cust-h .av {
-  width: 36px;
-  height: 36px;
-}
-.side .cust-n {
-  display: grid;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-.side .cust-n b {
-  font: 600 16px/1.25 var(--font-display);
-  color: var(--title);
-}
-.side .kv {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 13px;
-  align-items: center;
 }
 /* Bốn dòng số liệu "nhãn · giá trị" (C-g): không khung, một dòng mỗi thứ, số tiền không xuống dòng. */
 .side .stats {
   display: grid;
   gap: var(--space-sm);
-}
-.side .stats .num {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 /* "Lên đơn" là nút chính dính đáy cột (C5, C-g): cuộn thế nào cũng thấy. */
 .side .sec-order.is-cta {
@@ -64,10 +23,6 @@
   background: var(--paper);
   border-top: 1px solid var(--rule);
   padding-top: var(--space-ms);
-}
-.side .kv.is-bad .num {
-  color: var(--warn-text);
-  font-weight: 600;
 }
 .side .chip-btn {
   border: 0;

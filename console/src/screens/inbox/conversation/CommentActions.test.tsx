@@ -188,12 +188,13 @@ describe("CommentActions", () => {
     expect(c.queryByRole("button", { name: "Ẩn trên Page" })).toBeNull();
   });
 
-  it("hội thoại comment: ô gõ chỉ có Ghi chú nội bộ (máy chủ chỉ nhận gửi tin ở hộp thư)", async () => {
+  it("hội thoại comment chưa chọn comment: không có ô gõ, chỉ câu chỉ cách trả lời dưới từng comment", async () => {
     stubConversation(convFake({ detail: commentConv, messages: [comment(1, { body: "Hỏi size" })] }));
     renderConversation();
     await actsOf("Hỏi size");
     expect(screen.queryByRole("tab", { name: "Trả lời" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Nội dung trả lời" })).toBeNull();
-    expect(screen.getByRole("textbox", { name: "Nội dung ghi chú" })).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Nội dung ghi chú" })).toBeNull();
+    expect(screen.getByText(/dưới từng comment/)).toBeTruthy();
   });
 });
