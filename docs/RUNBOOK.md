@@ -923,7 +923,6 @@ nhập hai lần bị từ chối (sha256). Báo kỹ thuật để thêm địn
 
 ## Deploy, lùi bản
 
-- **Khung giờ không deploy:** 11:30–13:30 và 19:30–21:30 (giờ Việt Nam, giờ bán cao điểm).
 - **Thứ tự:** `migrate` (một lần, giữ khóa) → `worker` → `api`; `ingest` chỉ khi mã của nó đổi (ingest đứng lâu nhất
   để webhook không rơi). Migration theo luật mở rộng rồi thu hẹp: bản mới và bản cũ đều chạy được trên schema sau migrate.
 - **Image:** chỉ chạy image CI dựng (nhãn mã commit, ghim digest trong tệp biến); không dựng trên máy chạy thật.
