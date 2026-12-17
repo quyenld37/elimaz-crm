@@ -21,7 +21,7 @@ import {
 import { moveTo } from "./imageRules";
 import { coverPicture } from "./productRules";
 import "./article.css";
-import { Button, Input, Select, Textarea } from "../../ui";
+import { Button, Input, Select, ShadButton, Textarea } from "../../ui";
 
 const NUM = new Intl.NumberFormat("vi-VN");
 const TEXT_RAW_HINT = "Chữ được giữ nguyên văn, kể cả ký tự < >; không có định dạng HTML.";
@@ -74,9 +74,10 @@ export function ArticleEditor({
     );
 
   const tabBtn = (t: "edit" | "preview", label: string) => (
-    <button
+    <ShadButton
+      variant="ghost"
       type="button"
-      className="tab"
+      className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent tab"
       role="tab"
       id={`${id}-${t}`}
       aria-selected={tab === t}
@@ -86,7 +87,7 @@ export function ArticleEditor({
       }}
     >
       {label}
-    </button>
+    </ShadButton>
   );
 
   return (
@@ -303,9 +304,11 @@ function BlockCard({
         <span className="grow">
           {n} · {BLOCK_LABEL[b.type]}
         </span>
-        <button
+        <ShadButton
+          variant="outline"
+          size="icon"
           type="button"
-          className="ibtn"
+          className="ibtn size-tap rounded-r border-rule bg-paper"
           aria-label={`Đưa khối ${String(n)} lên`}
           disabled={n === 1}
           onClick={() => {
@@ -313,10 +316,12 @@ function BlockCard({
           }}
         >
           ↑
-        </button>
-        <button
+        </ShadButton>
+        <ShadButton
+          variant="outline"
+          size="icon"
           type="button"
-          className="ibtn"
+          className="ibtn size-tap rounded-r border-rule bg-paper"
           aria-label={`Đưa khối ${String(n)} xuống`}
           disabled={last}
           onClick={() => {
@@ -324,10 +329,17 @@ function BlockCard({
           }}
         >
           ↓
-        </button>
-        <button type="button" className="ibtn" aria-label={`Xóa khối ${String(n)}`} onClick={onRemove}>
+        </ShadButton>
+        <ShadButton
+          variant="outline"
+          size="icon"
+          type="button"
+          className="ibtn size-tap rounded-r border-rule bg-paper"
+          aria-label={`Xóa khối ${String(n)}`}
+          onClick={onRemove}
+        >
           ×
-        </button>
+        </ShadButton>
       </div>
       {body}
       {invalid && <span className="field-err">{error}</span>}

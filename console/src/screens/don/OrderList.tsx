@@ -39,12 +39,15 @@ import { useWriteAction } from "../../app/idempotency";
 import { queryKey, subscribeChanged } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
 import {
+  type BulkAction,
   BulkBar,
+  type BulkProblem,
   Button,
   buttonClass,
   Checkbox,
   cn,
   Count,
+  type DataColumn,
   DataTable,
   FilterBar,
   FormDialog,
@@ -53,13 +56,11 @@ import {
   PageHeader,
   ProductThumb,
   Select,
+  ShadButton,
   Stack,
   StatusChip,
   Tabs,
   TextField,
-  type BulkAction,
-  type BulkProblem,
-  type DataColumn,
   usePickQueue,
   useWorkQueue,
   WorkSplit,
@@ -623,15 +624,19 @@ export function OrderList() {
       cell: (o) => (
         <span className="o-code">
           <span className="o-code-top">
-            <button
+            <ShadButton
+              variant="ghost"
               type="button"
-              className={cn(buttonClass("text", "sm"), "num o-code-btn")}
+              className={cn(
+                "inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent",
+                cn(buttonClass("text", "sm"), "num o-code-btn"),
+              )}
               onClick={() => {
                 pick.open(o.id);
               }}
             >
               {o.code}
-            </button>
+            </ShadButton>
             {o.duplicateSuspect && <StatusChip tone="danger">Nghi trùng</StatusChip>}
           </span>
           {sourceLine(o) !== "" && <span className="small muted o-src">{sourceLine(o)}</span>}
@@ -811,10 +816,11 @@ export function OrderList() {
               {PACK_STEPS.map((st) => {
                 const n = stepCount(st);
                 return (
-                  <button
+                  <ShadButton
+                    variant="ghost"
                     key={st}
                     type="button"
-                    className="o-qchip"
+                    className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent o-qchip"
                     aria-pressed={step === st}
                     onClick={() => {
                       pickStep(st);
@@ -827,13 +833,14 @@ export function OrderList() {
                         <Count n={n} />
                       </>
                     )}
-                  </button>
+                  </ShadButton>
                 );
               })}
               {step === "to_pack" && (
-                <button
+                <ShadButton
+                  variant="ghost"
                   type="button"
-                  className="o-qchip o-qchip-end"
+                  className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent o-qchip o-qchip-end"
                   aria-pressed={unprinted}
                   onClick={() => {
                     setUnprinted((v) => !v);
@@ -847,15 +854,16 @@ export function OrderList() {
                       <Count n={counts.data.toPackUnprinted} alert={counts.data.toPackUnprinted > 0} />
                     </>
                   )}
-                </button>
+                </ShadButton>
               )}
             </div>
           )}
           {group !== "all" && !isPack && (
             <div className="o-quick" role="group" aria-label={`Nhãn trong nhóm ${groupText}`}>
-              <button
+              <ShadButton
+                variant="ghost"
                 type="button"
-                className="o-qchip"
+                className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent o-qchip"
                 aria-pressed={sub === ""}
                 onClick={() => {
                   setSub("");
@@ -869,15 +877,16 @@ export function OrderList() {
                     <Count n={groupCount} />
                   </>
                 )}
-              </button>
+              </ShadButton>
               {(groupLabels ?? []).map((l) => {
                 const n = countOf(l);
                 const red = isAttention(l) && (n ?? 0) > 0;
                 return (
-                  <button
+                  <ShadButton
+                    variant="ghost"
                     key={l}
                     type="button"
-                    className="o-qchip"
+                    className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent o-qchip"
                     aria-pressed={sub === l}
                     onClick={() => {
                       setSub(sub === l ? "" : l);
@@ -892,7 +901,7 @@ export function OrderList() {
                       </>
                     )}
                     {red && <span className="sr-only"> cần xử lý</span>}
-                  </button>
+                  </ShadButton>
                 );
               })}
             </div>

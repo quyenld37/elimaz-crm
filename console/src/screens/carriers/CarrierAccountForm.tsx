@@ -2,7 +2,7 @@
 // "Nhập mã vận đơn tay" (chạy được cả khi chưa nối API hãng, Task 448); "Nối API của hãng" có ô khóa (ô mật khẩu).
 // Hãng chưa nối API → máy chủ 422 capability_not_supported, hộp báo rõ. "Lưu và kiểm tra kết nối" tạo tài khoản kèm khóa
 // rồi gửi lệnh kiểm; ô khóa bị xóa khỏi state ngay khi tạo xong; kết quả kiểm về theo báo hiệu (dòng của danh sách).
-import { Button, Checkbox, Dialog, Input, Select } from "../../ui";
+import { Button, Checkbox, Dialog, Input, RadioGroup, Select, ShadToggle } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { createCarrierAccount, type CarrierAccount, type CreateCarrierAccountRequest, type Warehouse } from "../../api";
@@ -236,50 +236,40 @@ export function AddAccountDialog({ warehouses, onClose }: { warehouses: readonly
           </div>
         ) : (
           <>
-            <div className="field">
-              <span id={`${id}-h`}>Hãng *</span>
-              <div className="radios" role="radiogroup" aria-labelledby={`${id}-h`}>
-                {CARRIER_CHOICES.map((c) => (
-                  <label className="check" key={c.key}>
-                    <input
-                      type="radio"
-                      name={`${id}-carrier`}
-                      checked={d.carrierKey === c.key}
-                      onChange={() => {
-                        set({ carrierKey: c.key, ...(c.key === SELF_CARRIER ? { mode: "manual" as const } : {}) });
-                        setCreds({});
-                      }}
-                    />{" "}
-                    {c.label}
-                  </label>
-                ))}
-              </div>
-            </div>
+            <RadioGroup
+              legend="Hãng *"
+              value={d.carrierKey}
+              onChange={(k) => {
+                set({ carrierKey: k, ...(k === SELF_CARRIER ? { mode: "manual" as const } : {}) });
+                setCreds({});
+              }}
+              options={CARRIER_CHOICES.map((c) => ({ value: c.key, label: c.label }))}
+            />
             {!isSelf && (
               <div className="field">
                 <span id={`${id}-m`}>Cách nối *</span>
                 <div className="row" role="group" aria-labelledby={`${id}-m`}>
-                  <button
-                    type="button"
-                    className="toggle"
-                    aria-pressed={d.mode === "api"}
+                  <ShadToggle
+                    variant="outline"
+                    className="toggle h-field min-h-field rounded-full border-rule bg-paper px-3.5 text-sm text-ink data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:font-semibold data-[state=on]:text-primary-deep"
+                    pressed={d.mode === "api"}
                     onClick={() => {
                       set({ mode: "api" });
                     }}
                   >
                     Nối API của hãng
-                  </button>
-                  <button
-                    type="button"
-                    className="toggle"
-                    aria-pressed={d.mode === "manual"}
+                  </ShadToggle>
+                  <ShadToggle
+                    variant="outline"
+                    className="toggle h-field min-h-field rounded-full border-rule bg-paper px-3.5 text-sm text-ink data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:font-semibold data-[state=on]:text-primary-deep"
+                    pressed={d.mode === "manual"}
                     onClick={() => {
                       set({ mode: "manual" });
                       setCreds({});
                     }}
                   >
                     Nhập mã vận đơn tay
-                  </button>
+                  </ShadToggle>
                 </div>
                 <span className="hint">
                   Nhập mã tay: tạo vận đơn trên trang của hãng rồi dán mã vào CRM; trạng thái cập nhật tay.

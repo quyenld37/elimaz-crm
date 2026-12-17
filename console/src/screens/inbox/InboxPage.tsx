@@ -38,7 +38,7 @@ import { pagesOf, readDefaultPlatform, writeDefaultPlatform, type PlatformChoice
 import { PlatformSelect } from "./PlatformSelect";
 import { useConversationList } from "./useConversationList";
 import "./inbox.css";
-import { Button, EmptyState, ErrorState, LoadingState, Notice } from "../../ui";
+import { Button, EmptyState, ErrorState, LoadingState, Notice, ShadButton } from "../../ui";
 
 const ConversationPane = lazy(() => import("./conversation/index"));
 const SidePanel = lazy(() => import("./side-panel/index"));
@@ -276,9 +276,10 @@ export function InboxPage() {
         </div>
         {open && (
           <>
-            <button
+            <ShadButton
+              variant="ghost"
               type="button"
-              className="info-scrim"
+              className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent info-scrim"
               aria-label="Đóng thông tin khách"
               tabIndex={infoOpen ? 0 : -1}
               onClick={() => {

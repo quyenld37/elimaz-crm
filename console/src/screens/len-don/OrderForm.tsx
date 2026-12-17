@@ -5,7 +5,7 @@
 // Chế độ sửa (prop edit, Task 85, HV23): cùng form điền sẵn từ đơn, khách cố định, phần ngoài editScope khóa kèm lý do;
 // gửi updateOrder với version đã đọc và chỉ trường đã đổi (buildUpdate). 409 version_conflict: giữ nguyên phần đang
 // gõ, câu báo và nút "Tải lại đơn" (bên gọi dựng lại form từ bản mới).
-import { ActionBar, ActionMenu, Button, DataTable, Input, Money, Select, Stack, Textarea } from "../../ui";
+import { ActionBar, ActionMenu, Button, DataTable, Input, Money, Select, ShadButton, Stack, Textarea } from "../../ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -701,9 +701,11 @@ export function OrderForm({
                             const q = qtys[i] ?? null;
                             return (
                               <span className="stepper">
-                                <button
+                                <ShadButton
+                                  variant="outline"
+                                  size="icon"
                                   type="button"
-                                  className="ibtn"
+                                  className="ibtn size-tap rounded-r border-rule bg-paper"
                                   aria-label={`Bớt 1 ${l.sku}`}
                                   disabled={q === null || q <= 1}
                                   onClick={() => {
@@ -711,7 +713,7 @@ export function OrderForm({
                                   }}
                                 >
                                   −
-                                </button>
+                                </ShadButton>
                                 <Input
                                   className={q === null ? "input is-err" : "input"}
                                   inputMode="numeric"
@@ -724,9 +726,11 @@ export function OrderForm({
                                   }}
                                   onKeyDown={onNumberKey}
                                 />
-                                <button
+                                <ShadButton
+                                  variant="outline"
+                                  size="icon"
                                   type="button"
-                                  className="ibtn"
+                                  className="ibtn size-tap rounded-r border-rule bg-paper"
                                   aria-label={`Thêm 1 ${l.sku}`}
                                   disabled={q === null || q >= MAX_QTY}
                                   onClick={() => {
@@ -734,7 +738,7 @@ export function OrderForm({
                                   }}
                                 >
                                   +
-                                </button>
+                                </ShadButton>
                               </span>
                             );
                           },
@@ -778,16 +782,18 @@ export function OrderForm({
                           key: "x",
                           header: <span className="sr-only">Bỏ dòng</span>,
                           cell: ({ l, i }) => (
-                            <button
+                            <ShadButton
+                              variant="outline"
+                              size="icon"
                               type="button"
-                              className="ibtn"
+                              className="ibtn size-tap rounded-r border-rule bg-paper"
                               aria-label={`Bỏ dòng ${l.sku}`}
                               onClick={() => {
                                 setLines((ls) => ls.filter((_, j) => j !== i));
                               }}
                             >
                               ×
-                            </button>
+                            </ShadButton>
                           ),
                         },
                       ]}

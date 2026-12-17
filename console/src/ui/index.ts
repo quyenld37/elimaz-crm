@@ -116,3 +116,9 @@ export { Spinner, classesOf as buttonClass } from "./Button";
 export { AFF, CTL, ERR, FLD, HINT, LBL, PRE, inpBox } from "./fieldStyles";
 export { cn } from "./cn";
 export { Input, Textarea } from "./Input";
+// Button gốc của shadcn/ui cho nút riêng của màn (nút biểu tượng, nút chọn ảnh, ô bấm được…): chỉnh qua props
+// variant, size, className; không tự viết lại kiểu (chủ shop 17/12). Nút hành động thường dùng `Button` ở trên.
+export { Button as ShadButton } from "@/components/ui/button";
+export { Toggle as ShadToggle } from "@/components/ui/toggle";
+// Nhóm chọn một dạng thẻ (thẻ Page, dòng báo phí, ô màu): RadioGroup gốc của shadcn, thẻ do màn vẽ quanh mục.
+export { RadioGroup as ShadRadioGroup, RadioGroupItem as ShadRadioGroupItem } from "@/components/ui/radio-group";

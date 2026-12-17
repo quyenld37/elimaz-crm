@@ -28,7 +28,7 @@ import { useWriteAction, type WriteResult } from "../../app/idempotency";
 import { colorChoices, IMAGE_ACCEPT, moveTo, replaceOrder } from "./imageRules";
 import { coverPicture } from "./productRules";
 import type { Replace, UploadItem, Uploads } from "./useUpload";
-import { Button, Notice, Select } from "../../ui";
+import { Button, Notice, Select, ShadButton } from "../../ui";
 
 export const TEXT_IMAGE_CONFLICT = "Mẫu đã thay đổi, tải lại.";
 const TEXT_ALREADY_ATTACHED = "Ảnh này đã có trong mẫu. Tải lại trang để thấy.";
@@ -406,9 +406,10 @@ export function ImageManager(props: ImageManagerProps) {
                 onDropTile(e, i);
               }}
             >
-              <button
+              <ShadButton
+                variant="ghost"
                 type="button"
-                className="img-pick"
+                className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent img-pick"
                 aria-pressed={i === sel}
                 aria-label={`Chọn ảnh ${String(i + 1)}`}
                 onClick={() => {
@@ -419,7 +420,7 @@ export function ImageManager(props: ImageManagerProps) {
                 <span className="img-clr">
                   {colorChoices(img.color, colors).find((c) => c.value === (img.color ?? ""))?.label}
                 </span>
-              </button>
+              </ShadButton>
             </div>
           ))}
         </div>
@@ -461,9 +462,11 @@ export function ImageManager(props: ImageManagerProps) {
                 )
               ) : (
                 <>
-                  <button
+                  <ShadButton
+                    variant="outline"
+                    size="icon"
                     type="button"
-                    className="ibtn"
+                    className="ibtn size-tap rounded-r border-rule bg-paper"
                     aria-label={`Dời ảnh ${String(sel + 1)} sang trái`}
                     disabled={sel === 0}
                     onClick={() => {
@@ -471,10 +474,12 @@ export function ImageManager(props: ImageManagerProps) {
                     }}
                   >
                     ←
-                  </button>
-                  <button
+                  </ShadButton>
+                  <ShadButton
+                    variant="outline"
+                    size="icon"
                     type="button"
-                    className="ibtn"
+                    className="ibtn size-tap rounded-r border-rule bg-paper"
                     aria-label={`Dời ảnh ${String(sel + 1)} sang phải`}
                     disabled={sel === n - 1}
                     onClick={() => {
@@ -482,7 +487,7 @@ export function ImageManager(props: ImageManagerProps) {
                     }}
                   >
                     →
-                  </button>
+                  </ShadButton>
                   {sel > 0 && (
                     <Button
                       variant="secondary"

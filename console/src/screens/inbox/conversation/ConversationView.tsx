@@ -32,7 +32,7 @@ import { PresenceBar } from "./PresenceBar";
 import { usePresenceHeartbeat } from "./usePresenceHeartbeat";
 import "./conversation.css";
 import { initial } from "../inboxRules";
-import { ActionMenu, Button } from "../../../ui";
+import { ActionMenu, Button, ShadButton } from "../../../ui";
 
 /** Thôi gõ bao lâu thì nhịp tim về "đang xem". */
 const TYPING_IDLE_MS = 5_000;
@@ -182,7 +182,14 @@ export function ConversationView({ conversationId, backTo, onInfo, uploadOptions
           />
         )}
         {onInfo !== undefined && (
-          <button type="button" className="ibtn only-narrow" aria-label="Thông tin khách" onClick={onInfo}>
+          <ShadButton
+            variant="outline"
+            size="icon"
+            type="button"
+            className="ibtn only-narrow size-tap rounded-r border-rule bg-paper"
+            aria-label="Thông tin khách"
+            onClick={onInfo}
+          >
             <svg
               viewBox="0 0 24 24"
               width="18"
@@ -196,7 +203,7 @@ export function ConversationView({ conversationId, backTo, onInfo, uploadOptions
               <circle cx="12" cy="12" r="9" />
               <path d="M12 11v5M12 8h.01" />
             </svg>
-          </button>
+          </ShadButton>
         )}
       </div>
       {err !== null && (

@@ -2,7 +2,7 @@
 // bật lại. Thứ tự là thứ tự trong ô chọn khi lên đơn. Nguồn hệ thống (có key, ví dụ website) không có nút Tắt theo
 // mockup; nguồn đã tắt đứng cuối, chỉ có Bật lại. Đổi vị trí: mỗi nguồn đổi chỗ là một PATCH riêng có version (API
 // không có lệnh sắp xếp cả danh sách); lỗi giữa chừng thì dừng, báo và đọc lại danh sách.
-import { Button, Input, Stack } from "../../ui";
+import { Button, Input, ShadButton, Stack } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -173,9 +173,11 @@ export function TrafficSources() {
                     </>
                   )}
                 </span>
-                <button
+                <ShadButton
+                  variant="outline"
+                  size="icon"
                   type="button"
-                  className="ibtn"
+                  className="ibtn size-tap rounded-r border-rule bg-paper"
                   aria-label={`Đưa ${s.name} lên`}
                   disabled={pending || i === 0}
                   onClick={() => {
@@ -183,10 +185,12 @@ export function TrafficSources() {
                   }}
                 >
                   ↑
-                </button>
-                <button
+                </ShadButton>
+                <ShadButton
+                  variant="outline"
+                  size="icon"
                   type="button"
-                  className="ibtn"
+                  className="ibtn size-tap rounded-r border-rule bg-paper"
                   aria-label={`Đưa ${s.name} xuống`}
                   disabled={pending || i === active.length - 1}
                   onClick={() => {
@@ -194,7 +198,7 @@ export function TrafficSources() {
                   }}
                 >
                   ↓
-                </button>
+                </ShadButton>
                 <Button
                   type="button"
                   variant="text"

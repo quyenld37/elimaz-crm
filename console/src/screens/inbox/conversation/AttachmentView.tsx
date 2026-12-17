@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { getAttachmentUrl, type ChatAttachment } from "../../../api";
 import { errorMessage, unwrap } from "../../../app/errors";
-import { Button } from "../../../ui";
+import { Button, ShadButton } from "../../../ui";
 
 type Loaded =
   { state: "idle" } | { state: "loading" } | { state: "ready"; url: string } | { state: "error"; text: string };
@@ -67,15 +67,16 @@ function ImageAttachment({
     );
   return (
     <div className="att-view">
-      <button
+      <ShadButton
+        variant="ghost"
         type="button"
-        className="att-img is-tall att-btn"
+        className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent att-img is-tall att-btn"
         aria-label={`${label}, bấm để xem`}
         disabled={notReady(a) || s.state === "loading"}
         onClick={load}
       >
         {notReady(a) ? brokenText(a) : s.state === "loading" ? "Đang mở ảnh…" : "Bấm để xem ảnh"}
-      </button>
+      </ShadButton>
       {s.state === "error" && <span className="small err-text">{s.text}</span>}
     </div>
   );

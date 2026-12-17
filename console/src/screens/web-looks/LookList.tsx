@@ -3,7 +3,7 @@
 // (≤ 500) một lần vì lưu là lưu cả danh sách.
 import type { Look, LookStatus } from "../../api";
 import { MAX_HOME, canTurnOnHome, hiddenLine, homeCount, lookProblem, matchLook } from "./lookRules";
-import { Input, Switch } from "../../ui";
+import { Input, ShadButton, Switch } from "../../ui";
 
 export interface LookListProps {
   looks: readonly Look[];
@@ -78,9 +78,10 @@ export function LookList(p: LookListProps) {
             <li key={l.id} className={`oitem${l.id === p.selected ? " is-pick" : ""}${p.locked ? " is-off" : ""}`}>
               <span className="ord">{i + 1}</span>
               <span className="thumb">{thumb !== undefined && <img src={thumb} alt="" />}</span>
-              <button
+              <ShadButton
+                variant="ghost"
                 type="button"
-                className="grow wlk-pick"
+                className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent grow wlk-pick"
                 aria-current={l.id === p.selected}
                 onClick={() => {
                   p.onSelect(l.id);
@@ -90,7 +91,7 @@ export function LookList(p: LookListProps) {
                 <br />
                 <span className="small muted">{items === "" ? "Chưa có sản phẩm" : items} · </span>
                 <StatusLine look={l} status={p.statuses.get(l.id)} names={p.names} />
-              </button>
+              </ShadButton>
               <Switch
                 label="Trang chủ"
                 ariaLabel={`Trang chủ: bộ ${n}`}
@@ -101,9 +102,11 @@ export function LookList(p: LookListProps) {
                 }}
               />
               <div className="row">
-                <button
+                <ShadButton
+                  variant="outline"
+                  size="icon"
                   type="button"
-                  className="ibtn"
+                  className="ibtn size-tap rounded-r border-rule bg-paper"
                   aria-label={`Đưa bộ ${n} lên`}
                   disabled={p.locked || searching || i === 0}
                   onClick={() => {
@@ -111,10 +114,12 @@ export function LookList(p: LookListProps) {
                   }}
                 >
                   ↑
-                </button>
-                <button
+                </ShadButton>
+                <ShadButton
+                  variant="outline"
+                  size="icon"
                   type="button"
-                  className="ibtn"
+                  className="ibtn size-tap rounded-r border-rule bg-paper"
                   aria-label={`Đưa bộ ${n} xuống`}
                   disabled={p.locked || searching || i === p.looks.length - 1}
                   onClick={() => {
@@ -122,7 +127,7 @@ export function LookList(p: LookListProps) {
                   }}
                 >
                   ↓
-                </button>
+                </ShadButton>
               </div>
             </li>
           );

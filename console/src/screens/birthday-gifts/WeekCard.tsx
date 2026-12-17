@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { listBirthdayCustomers, type BirthdayCustomer } from "../../api";
 import { unwrap } from "../../app/errors";
-import { Button, StatusChip } from "../../ui";
+import { Button, cn, ShadButton, StatusChip } from "../../ui";
 import { ErrorBox, Who } from "./BirthdayParts";
 import { birthdayKey } from "./birthdayData";
 import { maskPhone, stateChip } from "./birthdayRules";
@@ -82,10 +82,14 @@ export function WeekCard({ enabled, onAll }: { enabled: boolean; onAll: () => vo
               const n = list.data === undefined ? undefined : on(d).length;
               const label = `${d.weekday} ${String(d.day)}/${String(d.month)}: ${n === undefined ? "đang tải" : `${String(n)} khách`}`;
               return (
-                <button
+                <ShadButton
+                  variant="ghost"
                   key={d.offset}
                   type="button"
-                  className={`bg-day${n !== undefined && n > 0 ? " bg-day-on" : ""}`}
+                  className={cn(
+                    "inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent",
+                    `bg-day${n !== undefined && n > 0 ? " bg-day-on" : ""}`,
+                  )}
                   aria-label={label}
                   aria-pressed={open === d.offset}
                   disabled={n === undefined || n === 0}
@@ -96,7 +100,7 @@ export function WeekCard({ enabled, onAll }: { enabled: boolean; onAll: () => vo
                   <span>{d.weekday}</span>
                   <b className="num">{d.day}</b>
                   <span className="num">{n === undefined ? "…" : n === 0 ? "–" : String(n)}</span>
-                </button>
+                </ShadButton>
               );
             })}
           </div>

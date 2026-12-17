@@ -3,7 +3,7 @@
 // (test không dựng khung) thì vẽ ngay trong trang.
 import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Count } from "../../ui";
+import { cn, Count, ShadButton } from "../../ui";
 
 export interface InboxTopBarProps {
   sound: boolean;
@@ -43,9 +43,13 @@ export function InboxTopBar({ sound, onSound, followUp, followUpCount, onFollowU
   );
   const bar: ReactNode = (
     <>
-      <button
+      <ShadButton
+        variant="ghost"
         type="button"
-        className={followUp ? "chip chip-on top-chip" : "chip chip-soft top-chip"}
+        className={cn(
+          "inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent",
+          followUp ? "chip chip-on top-chip" : "chip chip-soft top-chip",
+        )}
         aria-pressed={followUp}
         onClick={onFollowUp}
       >
@@ -58,10 +62,12 @@ export function InboxTopBar({ sound, onSound, followUp, followUpCount, onFollowU
             <Count n={followUpCount} />
           </>
         )}
-      </button>
-      <button
+      </ShadButton>
+      <ShadButton
+        variant="outline"
+        size="icon"
         type="button"
-        className="ibtn top-bell"
+        className="ibtn top-bell size-tap rounded-r border-rule bg-paper"
         aria-label="Âm báo tin mới"
         aria-pressed={sound}
         title={sound ? "Âm báo tin mới: đang bật" : "Âm báo tin mới: đang tắt"}
@@ -70,7 +76,7 @@ export function InboxTopBar({ sound, onSound, followUp, followUpCount, onFollowU
         }}
       >
         <Bell on={sound} />
-      </button>
+      </ShadButton>
     </>
   );
   return slot === null ? <div className="inbox-bar">{bar}</div> : createPortal(bar, slot);

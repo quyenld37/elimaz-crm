@@ -48,6 +48,7 @@ import {
   Notice,
   PageHeader,
   RadioGroup,
+  ShadButton,
   Stack,
   StatusChip,
   Switch,
@@ -163,9 +164,11 @@ function Row({
       )}
       {manage && shown && (
         <div className="row">
-          <button
+          <ShadButton
+            variant="outline"
+            size="icon"
             type="button"
-            className="ibtn"
+            className="ibtn size-tap rounded-r border-rule bg-paper"
             aria-label={`Đưa ${a.name} lên`}
             disabled={first || busy}
             onClick={() => {
@@ -173,10 +176,12 @@ function Row({
             }}
           >
             ↑
-          </button>
-          <button
+          </ShadButton>
+          <ShadButton
+            variant="outline"
+            size="icon"
             type="button"
-            className="ibtn"
+            className="ibtn size-tap rounded-r border-rule bg-paper"
             aria-label={`Đưa ${a.name} xuống`}
             disabled={last || busy}
             onClick={() => {
@@ -184,7 +189,7 @@ function Row({
             }}
           >
             ↓
-          </button>
+          </ShadButton>
         </div>
       )}
     </div>

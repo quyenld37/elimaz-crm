@@ -56,6 +56,7 @@ import {
   Notice,
   PageHeader,
   Select,
+  ShadButton,
   StatusChip,
   Tabs,
 } from "../../ui";
@@ -417,9 +418,11 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
                       setSlot(i, { trafficSourceId });
                     }}
                   />
-                  <button
+                  <ShadButton
+                    variant="outline"
+                    size="icon"
                     type="button"
-                    className="ibtn"
+                    className="ibtn size-tap rounded-r border-rule bg-paper"
                     aria-label={`Xóa khung ${s.from}`}
                     disabled={!p.canEdit}
                     onClick={() => {
@@ -428,7 +431,7 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
                     }}
                   >
                     ×
-                  </button>
+                  </ShadButton>
                 </div>
                 {err !== undefined && <span className="field-err">{err}</span>}
               </div>
@@ -640,10 +643,11 @@ function SectionList(p: { rows: readonly SectionRow[]; value: SectionKey; onPick
   return (
     <nav className="set-list" aria-label="Khối cài đặt">
       {p.rows.map((r) => (
-        <button
+        <ShadButton
+          variant="ghost"
           key={r.key}
           type="button"
-          className="set-item"
+          className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent set-item"
           aria-current={r.key === p.value ? "true" : undefined}
           onClick={() => {
             p.onPick(r.key);
@@ -661,7 +665,7 @@ function SectionList(p: { rows: readonly SectionRow[]; value: SectionKey; onPick
             )}
           </span>
           <span className="xs muted">{r.summary}</span>
-        </button>
+        </ShadButton>
       ))}
     </nav>
   );

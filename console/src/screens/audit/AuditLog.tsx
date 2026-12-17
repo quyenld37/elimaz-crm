@@ -11,6 +11,7 @@ import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
 import {
   Button,
+  type DataColumn,
   DataTable,
   DateInput,
   Drawer,
@@ -18,10 +19,10 @@ import {
   Notice,
   PageHeader,
   Select,
+  ShadButton,
   Stack,
   StatusChip,
   toast,
-  type DataColumn,
 } from "../../ui";
 import { copyText } from "../errors/errorsRules";
 import {
@@ -48,16 +49,17 @@ const columnsFor = (onOpen: (r: AuditLog) => void): readonly DataColumn<AuditLog
     phone: "badge",
     // H18: nút căng ra cả dòng; bấm chỗ nào trên dòng cũng mở khung chi tiết.
     cell: (r) => (
-      <button
+      <ShadButton
+        variant="ghost"
         type="button"
-        className="row-link num small"
+        className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent row-link num small"
         aria-label={`Xem chi tiết: ${actionText(r.action)}`}
         onClick={() => {
           onOpen(r);
         }}
       >
         {shortTime(r.createdAt).replace(" ", " · ")}
-      </button>
+      </ShadButton>
     ),
   },
   {

@@ -18,7 +18,7 @@ import {
 } from "./bannerRules";
 import { Counted, Step, VnTimeInput } from "./listEditor";
 import { ProductPicker, campaignFilter } from "./ProductPicker";
-import { Button, Select } from "../../ui";
+import { Button, Select, ShadButton, ShadRadioGroup, ShadRadioGroupItem } from "../../ui";
 
 const LINK_TEXT: Readonly<Record<HomeBannerLinkKind, string>> = {
   offers: "Trang Ưu đãi",
@@ -176,7 +176,9 @@ function Pins(p: BannerFormProps & { set: (x: Partial<HomeBanner>) => void }) {
             return (
               <span key={id} className="tag">
                 {name}
-                <button
+                <ShadButton
+                  variant="ghost"
+                  className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent"
                   type="button"
                   aria-label={`Bỏ ghim ${name}`}
                   onClick={() => {
@@ -184,7 +186,7 @@ function Pins(p: BannerFormProps & { set: (x: Partial<HomeBanner>) => void }) {
                   }}
                 >
                   ×
-                </button>
+                </ShadButton>
               </span>
             );
           })}
@@ -238,23 +240,23 @@ function TextBanner(p: BannerFormProps & { set: (x: Partial<HomeBanner>) => void
       )}
       <Step label="2. Màu nền">
         {/* Ô màu thay nút tròn (12/12): bấm ô là chọn, ô đang chọn viền Chàm. */}
-        <div className="wbn-swatches" role="radiogroup" aria-label="Màu nền">
+        <ShadRadioGroup
+          className="wbn-swatches w-auto gap-0"
+          aria-label="Màu nền"
+          value={b.theme ?? "auto"}
+          onValueChange={(v) => {
+            const t = THEMES.find((x) => x === v);
+            if (t !== undefined) p.set({ theme: t });
+          }}
+        >
           {THEMES.map((t) => (
             <label key={t} className={`wbn-sw${(b.theme ?? "auto") === t ? " is-on" : ""}`}>
-              <input
-                type="radio"
-                className="sr-only"
-                name={`theme-${b.id}`}
-                checked={(b.theme ?? "auto") === t}
-                onChange={() => {
-                  p.set({ theme: t });
-                }}
-              />
+              <ShadRadioGroupItem value={t} className="sr-only" />
               <span className={`wbn-sw-c wbn-sw-${t}`} aria-hidden="true" />
               {THEME_TEXT[t]}
             </label>
           ))}
-        </div>
+        </ShadRadioGroup>
         <p className="hint">Tự động: đỏ khi giảm giá, đen khi xu hướng, sáng cho loại khác.</p>
       </Step>
       <Step

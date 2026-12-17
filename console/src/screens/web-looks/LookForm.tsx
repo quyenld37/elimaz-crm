@@ -17,7 +17,7 @@ import {
   TITLE_MAX,
   type PhotoOpt,
 } from "./lookRules";
-import { ActionMenu, Button, Input, Select } from "../../ui";
+import { ActionMenu, Button, Input, Select, ShadButton } from "../../ui";
 
 export interface LookFormProps {
   look: Look;
@@ -72,16 +72,18 @@ function Pieces(p: LookFormProps & { set: (x: Partial<Look>) => void }) {
               }}
               options={options.map((c) => ({ value: c, label: c }))}
             />
-            <button
+            <ShadButton
+              variant="outline"
+              size="icon"
               type="button"
-              className="ibtn"
+              className="ibtn size-tap rounded-r border-rule bg-paper"
               aria-label={`Bỏ ${name}`}
               onClick={() => {
                 p.onRemoveProduct(it.productId);
               }}
             >
               ×
-            </button>
+            </ShadButton>
           </div>
         );
       })}
@@ -121,16 +123,18 @@ function Categories(p: LookFormProps & { set: (x: Partial<Look>) => void }) {
           {ids.map((id) => (
             <span className="tag" key={id}>
               {nameOf(id)}{" "}
-              <button
+              <ShadButton
+                variant="outline"
+                size="icon"
                 type="button"
-                className="ibtn"
+                className="ibtn size-tap rounded-r border-rule bg-paper"
                 aria-label={`Bỏ danh mục ${nameOf(id)}`}
                 onClick={() => {
                   p.set({ categoryIds: ids.filter((x) => x !== id) });
                 }}
               >
                 ×
-              </button>
+              </ShadButton>
             </span>
           ))}
         </div>

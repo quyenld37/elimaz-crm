@@ -2,7 +2,7 @@
 // nhãn theo quy tắc ghi "theo quy tắc" và không có nút gỡ (quy tắc tự gắn, tự gỡ); ô "+ Thêm nhãn" có các nhãn chưa gắn tay.
 // Máy chủ trả mỗi nhãn một dòng: nguồn "staff" khi có ít nhất một dòng gắn tay (queries/customer/tags.sql
 // ListGroupTags), nên nhãn đang theo quy tắc vẫn gắn tay thêm được; gỡ tay chỉ gỡ dòng gắn tay. Cần customer.write.
-import { Select, StatusChip } from "../../ui";
+import { Select, ShadButton, StatusChip } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { addCustomerTag, removeCustomerTag, type Customer } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -42,9 +42,10 @@ export function TagsEditor({ customer, canWrite }: { customer: Customer; canWrit
             <StatusChip key={`s-${l.tag.id}`} tone={tagTone(l.tag.color)}>
               {l.tag.name}
               {canWrite && (
-                <button
+                <ShadButton
+                  variant="ghost"
                   type="button"
-                  className="k-tag-x"
+                  className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent k-tag-x"
                   aria-label={`Gỡ nhãn ${l.tag.name}`}
                   disabled={write.pending}
                   onClick={() => {
@@ -52,7 +53,7 @@ export function TagsEditor({ customer, canWrite }: { customer: Customer; canWrit
                   }}
                 >
                   ×
-                </button>
+                </ShadButton>
               )}
             </StatusChip>
           ))}

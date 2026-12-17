@@ -25,7 +25,7 @@ import { composerPolicy, OA_MANAGER_URL, TEXT_NO_REPLY, zaloWindow } from "./con
 import { idem, sendErrorText, useRenderTemplate, useSendMessage } from "./messageWrites";
 import type { ReplyTarget } from "./MessageBubble";
 import { slashQuery, TemplateMenu, useTemplates } from "./TemplateMenu";
-import { Button, Textarea } from "../../../ui";
+import { Button, ShadButton, Textarea } from "../../../ui";
 
 /** Mục đích tệp của ảnh nhân viên gửi khách (máy chủ: conversation.OutgoingImagePurpose, Task 156). */
 export const CHAT_IMAGE_PURPOSE = "chat_outgoing";
@@ -250,9 +250,10 @@ export function Composer({
     <div className={tab === "note" ? "cmp is-note" : "cmp"}>
       <div className="cmp-tabs" role="tablist">
         {(!commentConv || target !== null) && (
-          <button
+          <ShadButton
+            variant="ghost"
             type="button"
-            className="tab"
+            className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent tab"
             role="tab"
             aria-selected={tab === "reply"}
             onClick={() => {
@@ -260,11 +261,12 @@ export function Composer({
             }}
           >
             Trả lời
-          </button>
+          </ShadButton>
         )}
-        <button
+        <ShadButton
+          variant="ghost"
           type="button"
-          className="tab"
+          className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent tab"
           role="tab"
           aria-selected={tab === "note"}
           onClick={() => {
@@ -272,7 +274,7 @@ export function Composer({
           }}
         >
           Ghi chú nội bộ
-        </button>
+        </ShadButton>
         {tab === "reply" && (
           <span className={!policy.locked && policy.humanAgent && !toComment ? "win clock is-low" : "win clock"}>
             {clock}
@@ -285,9 +287,15 @@ export function Composer({
           <span className="ellip">
             {`↳ ${target.mode === "public" ? "Trả lời công khai" : "Nhắn riêng"} cho comment “${snippet(target.m.body ?? "")}”`}
           </span>
-          <button type="button" className="lnk" aria-label="Bỏ trả lời comment này" onClick={onClearTarget}>
+          <ShadButton
+            variant="link"
+            type="button"
+            className="lnk h-auto min-h-tap px-2 text-ink"
+            aria-label="Bỏ trả lời comment này"
+            onClick={onClearTarget}
+          >
             ✕
-          </button>
+          </ShadButton>
         </div>
       )}
 

@@ -16,18 +16,19 @@ import {
 import { ApiError, unwrap } from "../../app/errors";
 import { shortTime } from "../../app/time";
 import {
+  type DataColumn,
+  DataTable,
   Drawer,
   EmptyState,
   ErrorState,
   PageHeader,
   RemovableChip,
   Select,
+  ShadButton,
   Stack,
   StatusChip,
-  Tabs,
-  type DataColumn,
   type TabItem,
-  DataTable,
+  Tabs,
 } from "../../ui";
 import { usePerms } from "../don/orderData";
 import { FeedbackPanel } from "./FeedbackPanel";
@@ -132,16 +133,17 @@ export function FeedbackList() {
       phone: "title",
       // K12: bấm dòng mở khung bên phải; nút phủ cả dòng (ui/DataTable chưa có onRowClick).
       cell: (f) => (
-        <button
+        <ShadButton
+          variant="ghost"
           type="button"
-          className="fb-open clamp2 wrap-any"
+          className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent fb-open clamp2 wrap-any"
           aria-haspopup="dialog"
           onClick={() => {
             setOpen(f.id);
           }}
         >
           {f.body}
-        </button>
+        </ShadButton>
       ),
     },
     { key: "from", header: "Người gửi", phone: "hide", cell: (f) => <Sender f={f} canCustomer={canCustomer} /> },

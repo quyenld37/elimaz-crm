@@ -6,7 +6,7 @@ import { useState } from "react";
 import { recordPayment, type Order, type RecordPaymentRequest } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { DateTimeField, Dialog, Input } from "../../ui";
+import { DateTimeField, Dialog, Input, Segmented } from "../../ui";
 import { parseMoney } from "../products/editRules";
 import { formatMoney } from "../products/productRules";
 import { DialogActions, DialogNotes } from "../shipping/dialogParts";
@@ -70,23 +70,15 @@ export function RecordPaymentDialog({ order: o, onClose, onDone }: RecordPayment
         />
       }
     >
-      <div className="row" role="radiogroup" aria-label="Cách thu">
-        {RECORD_METHODS.map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="radio"
-            className="toggle"
-            aria-checked={method === m}
-            aria-pressed={method === m}
-            onClick={() => {
-              setMethod(m);
-            }}
-          >
-            {METHOD_TEXT[m]}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Cách thu"
+        value={method}
+        onChange={(v) => {
+          const m = RECORD_METHODS.find((x) => x === v);
+          if (m !== undefined) setMethod(m);
+        }}
+        options={RECORD_METHODS.map((m) => ({ value: m, label: METHOD_TEXT[m] }))}
+      />
       <label className="field">
         <span>Số tiền *</span>
         <Input

@@ -17,7 +17,7 @@ import { formatMoney } from "../../products/productRules";
 import { CallResultDialog } from "./CallResultDialog";
 import { floorPercent, outcomeText } from "./labels";
 import { callsKey, cardKey, remindersKey } from "./sidePanelData";
-import { ActionMenu, Button, StatusChip, type ActionMenuItem, type Tone } from "../../../ui";
+import { ActionMenu, type ActionMenuItem, Button, ShadButton, StatusChip, type Tone } from "../../../ui";
 import { initial } from "../inboxRules";
 import { RETURNS_TAG } from "../../khach/customerRules";
 
@@ -244,11 +244,17 @@ function ChipRow({
     items.push({
       key: "dnc",
       node: (
-        <button type="button" className="chip-btn" aria-expanded={dncOpen} onClick={onDnc}>
+        <ShadButton
+          variant="ghost"
+          type="button"
+          className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent chip-btn"
+          aria-expanded={dncOpen}
+          onClick={onDnc}
+        >
           <StatusChip tone="attention">
             <span className="ellip">Không liên hệ</span>
           </StatusChip>
-        </button>
+        </ShadButton>
       ),
     });
   }
@@ -288,9 +294,15 @@ function ChipRow({
         <Fragment key={i.key}>{i.node}</Fragment>
       ))}
       {rest > 0 && (
-        <button type="button" className="chip-btn" aria-label={`Xem thêm ${String(rest)} nhãn`} onClick={onAll}>
+        <ShadButton
+          variant="ghost"
+          type="button"
+          className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent chip-btn"
+          aria-label={`Xem thêm ${String(rest)} nhãn`}
+          onClick={onAll}
+        >
           <StatusChip tone="current">{`+${String(rest)}`}</StatusChip>
-        </button>
+        </ShadButton>
       )}
     </div>
   );

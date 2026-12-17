@@ -7,7 +7,7 @@ import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { formatMoney } from "../products/productRules";
 import { couponReasonText } from "./orderRules";
-import { Input } from "../../ui";
+import { Input, ShadButton } from "../../ui";
 
 export const COUPON_TOPIC = "promotion.coupon";
 
@@ -91,9 +91,15 @@ export function CouponField({ text, onText, onCommit, onClear, check, failed, re
             }}
           />
           {text !== "" && (
-            <button type="button" className="ld-clear-x" aria-label="Xóa mã giảm giá" onClick={onClear}>
+            <ShadButton
+              variant="ghost"
+              type="button"
+              className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent ld-clear-x"
+              aria-label="Xóa mã giảm giá"
+              onClick={onClear}
+            >
               ×
-            </button>
+            </ShadButton>
           )}
         </div>
         <span id={`${id}-m`}>

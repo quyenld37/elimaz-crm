@@ -44,6 +44,7 @@ import {
   Notice,
   PageHeader,
   Select,
+  ShadButton,
   Stack,
   StatusChip,
   statusTone,
@@ -791,16 +792,18 @@ function LinesEditor(p: {
     const err = errOf(l);
     return (
       <span className="stepper">
-        <button
+        <ShadButton
+          variant="outline"
+          size="icon"
           type="button"
-          className="ibtn"
+          className="ibtn size-tap rounded-r border-rule bg-paper"
           aria-label="Bớt 1"
           onClick={() => {
             p.onChange(stepQty(p.lines, l.variantId, -1, p.kind));
           }}
         >
           −
-        </button>
+        </ShadButton>
         <Input
           className={err !== null ? "input is-err" : "input"}
           inputMode="numeric"
@@ -811,16 +814,18 @@ function LinesEditor(p: {
             set(l.variantId, { qty: e.target.value });
           }}
         />
-        <button
+        <ShadButton
+          variant="outline"
+          size="icon"
           type="button"
-          className="ibtn"
+          className="ibtn size-tap rounded-r border-rule bg-paper"
           aria-label="Thêm 1"
           onClick={() => {
             p.onChange(stepQty(p.lines, l.variantId, 1, p.kind));
           }}
         >
           +
-        </button>
+        </ShadButton>
       </span>
     );
   };
@@ -892,16 +897,18 @@ function LinesEditor(p: {
             header: <span className="sr-only">Xóa</span>,
             phone: "badge" as const,
             cell: (l: EditLine) => (
-              <button
+              <ShadButton
+                variant="outline"
+                size="icon"
                 type="button"
-                className="ibtn"
+                className="ibtn size-tap rounded-r border-rule bg-paper"
                 aria-label={`Xóa dòng ${skuOf(l)}`}
                 onClick={() => {
                   p.onChange(p.lines.filter((x) => x.variantId !== l.variantId));
                 }}
               >
                 ×
-              </button>
+              </ShadButton>
             ),
           },
         ]
@@ -1021,10 +1028,11 @@ function ScanField({ full, onPick }: { full: boolean; onPick: (variantId: string
       {options.length > 0 && (
         <div className="combo-list" role="listbox" aria-label="Mã hàng khớp">
           {options.map((h) => (
-            <button
+            <ShadButton
+              variant="ghost"
               key={h.variantId}
               type="button"
-              className="combo-opt"
+              className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent combo-opt"
               role="option"
               aria-selected={false}
               onClick={() => {
@@ -1032,7 +1040,7 @@ function ScanField({ full, onPick }: { full: boolean; onPick: (variantId: string
               }}
             >
               {`${h.sku} · ${h.productName} · ${h.color} · ${h.size}`}
-            </button>
+            </ShadButton>
           ))}
         </div>
       )}

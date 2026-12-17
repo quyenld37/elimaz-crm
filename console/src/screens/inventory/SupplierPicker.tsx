@@ -8,7 +8,7 @@ import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { SEARCH_DELAY_MS, useDebounced } from "./Balances";
 import { NAME_MAX, SUPPLIERS_KEY, TEXT_NAME_TAKEN, canQuickAdd } from "./supplierRules";
-import { Input } from "../../ui";
+import { Input, ShadButton } from "../../ui";
 
 /** Số dòng tối đa trong danh sách gợi ý; gõ thêm để thu hẹp. */
 export const PICKER_LIMIT = 8;
@@ -117,10 +117,11 @@ export function SupplierPicker({ value, onChange, canCreate, label = "Nhà cung 
           }}
         >
           {options.map((s) => (
-            <button
+            <ShadButton
+              variant="ghost"
               key={s.id}
               type="button"
-              className="combo-opt"
+              className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent combo-opt"
               role="option"
               aria-selected={value?.id === s.id}
               onClick={() => {
@@ -128,19 +129,20 @@ export function SupplierPicker({ value, onChange, canCreate, label = "Nhà cung 
               }}
             >
               <span className="wrap-any">{s.name}</span>
-            </button>
+            </ShadButton>
           ))}
           {showAdd && (
-            <button
+            <ShadButton
+              variant="ghost"
               type="button"
-              className="combo-opt is-add"
+              className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent combo-opt is-add"
               role="option"
               aria-selected={false}
               disabled={create.pending}
               onClick={() => void quickAdd()}
             >
               <span className="wrap-any">{`+ Thêm nhà cung cấp "${text.trim()}"`}</span>
-            </button>
+            </ShadButton>
           )}
         </div>
       )}

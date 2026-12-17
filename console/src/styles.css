@@ -45,24 +45,6 @@ p {
 a {
   color: var(--ink);
 }
-.ibtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--tap);
-  height: var(--tap);
-  border: 1px solid var(--rule);
-  border-radius: var(--r);
-  background: var(--paper);
-  color: var(--ink);
-  cursor: pointer;
-  font: 500 14px/1 var(--font-body);
-  padding: 0;
-  flex: none;
-}
-.ibtn:hover {
-  background: var(--surface);
-}
 .wordmark {
   font-family: var(--font-logo);
   font-size: 18px;
@@ -312,29 +294,6 @@ th > .stack-sm {
   padding: 0 var(--space-sm);
   text-decoration: underline;
   min-height: var(--tap);
-}
-.ibtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--tap);
-  height: var(--tap);
-  border: 1px solid var(--rule);
-  border-radius: var(--r);
-  background: var(--paper);
-  color: var(--ink);
-  cursor: pointer;
-  font: 500 14px/1 var(--font-body);
-  padding: 0;
-  flex: none;
-}
-.ibtn:hover {
-  background: var(--surface);
-}
-.ibtn[disabled] {
-  color: var(--muted);
-  background: var(--surface);
-  cursor: not-allowed;
 }
 .reason {
   font-size: 13px;
@@ -719,27 +678,6 @@ dialog.drawer {
 }
 
 /* Nút bật tắt lọc (docs/mockups/m1/m1.css; màn Tồn kho, Task 51). */
-.toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-height: var(--field);
-  padding: 0 14px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: var(--paper);
-  font-weight: 500;
-  cursor: pointer;
-  font-family: var(--font-body);
-  font-size: 14px;
-  color: var(--ink);
-}
-.toggle[aria-pressed="true"] {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent-deep);
-  font-weight: 600;
-}
 
 /* Lớp chung của biểu mẫu hai cột (Task 324, chép từ m1.css): nhãn nhỏ, lưới ô nhập, hai cột, phần chỉ hiện từ 1000 px. */
 .label {

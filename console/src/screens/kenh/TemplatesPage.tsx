@@ -31,7 +31,7 @@ import {
 } from "./kenhRules";
 import { SettingsShell } from "./PageSettingsPage";
 import { Block, Cnt, DeleteDialog, useBlock } from "./settingsKit";
-import { Button, DataTable, Input, Notice, SearchField, Select, Textarea } from "../../ui";
+import { Button, DataTable, Input, Notice, SearchField, Select, ShadButton, Textarea } from "../../ui";
 
 const EMPTY: ReplyTemplate = { id: "", shortcut: "", title: "", body: "", quickReplies: [], version: 0, createdAt: "" };
 
@@ -247,10 +247,11 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
           <span>Bấm để chèn biến vào chỗ con trỏ</span>
           <div className="qrs">
             {TEMPLATE_VARIABLES.map((x) => (
-              <button
+              <ShadButton
+                variant="ghost"
                 key={x.name}
                 type="button"
-                className="qr"
+                className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent qr"
                 title={x.desc}
                 disabled={!canEdit}
                 onClick={() => {
@@ -258,7 +259,7 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
                 }}
               >
                 <code>{`{${x.name}}`}</code>
-              </button>
+              </ShadButton>
             ))}
           </div>
           <span className="hint">{TEMPLATE_VARIABLES.map((x) => `{${x.name}}: ${x.desc}`).join(" · ")}</span>

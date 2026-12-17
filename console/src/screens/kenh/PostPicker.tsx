@@ -8,7 +8,7 @@ import { listPagePosts, type PagePost } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { CONVERSATION_TOPIC } from "./kenhData";
-import { Button } from "../../ui";
+import { Button, ShadButton } from "../../ui";
 
 /** Tối đa bài mỗi danh sách (hợp đồng: maxItems 200). */
 export const POSTS_MAX = 200;
@@ -49,16 +49,18 @@ export function PostPicker({ pageId, label, value, onChange, disabled, error }: 
             <span key={ext} className="lb lb-4" title={nameOf(byExt.get(ext), ext)}>
               <span className="lb-name">{nameOf(byExt.get(ext), ext)}</span>
               {!disabled && (
-                <button
+                <ShadButton
+                  variant="outline"
+                  size="icon"
                   type="button"
-                  className="ibtn"
+                  className="ibtn size-tap rounded-r border-rule bg-paper"
                   aria-label={`Bỏ bài ${nameOf(byExt.get(ext), ext)}`}
                   onClick={() => {
                     onChange(value.filter((x) => x !== ext));
                   }}
                 >
                   ×
-                </button>
+                </ShadButton>
               )}
             </span>
           ))}

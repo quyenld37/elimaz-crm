@@ -38,7 +38,7 @@ import {
 import type { Grant } from "../api";
 import { buildMenu, isSettingsPath, menuItemFor, SETTINGS_PATH, type MenuItem, type MenuKey } from "../app/menu";
 import { currentScreen, isCurrent, type Screen } from "../app/nav";
-import { Avatar, OfflineBanner } from "../ui";
+import { Avatar, OfflineBanner, ShadButton } from "../ui";
 import { ChevronRightIcon } from "lucide-react";
 import { Icon } from "./icons";
 import { NavCountChip, NavCountSink } from "./NavCount";
@@ -338,10 +338,12 @@ function Shell({ screens, grants, email, userId, banner, children }: LayoutProps
       {/* Không dùng SidebarInset: nó là <main>, mà thanh trên (banner) phải nằm ngoài <main>. */}
       <div className="page relative flex w-full min-w-0 flex-1 flex-col">
         <header className="top">
-          <button
+          <ShadButton
+            variant="outline"
+            size="icon"
             type="button"
             ref={menuBtn}
-            className="ibtn top-menu"
+            className="ibtn top-menu size-tap rounded-r border-rule bg-paper"
             aria-label="Mở menu"
             aria-expanded={open}
             onClick={() => {
@@ -349,7 +351,7 @@ function Shell({ screens, grants, email, userId, banner, children }: LayoutProps
             }}
           >
             ☰
-          </button>
+          </ShadButton>
           {/* PageHeader đưa đường dẫn của màn vào đây (createPortal); không có thì hiện "nhóm / màn". */}
           <div className="top-crumb" id="top-crumb">
             {trail.length > 0 && (
@@ -363,9 +365,10 @@ function Shell({ screens, grants, email, userId, banner, children }: LayoutProps
           <span className="wordmark xs top-wm">ELIMAZ</span>
           {/* Ô cắm của màn (Hộp chat: chip "Khách chưa trả lời", chuông âm báo); màn khác để trống. */}
           <span id="top-slot" className="top-slot" />
-          <button
+          <ShadButton
+            variant="ghost"
             type="button"
-            className="top-search"
+            className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent top-search"
             aria-label="Tìm mọi thứ"
             onClick={() => {
               setSearching(true);
@@ -374,18 +377,20 @@ function Shell({ screens, grants, email, userId, banner, children }: LayoutProps
             <Icon name="search" size={16} />
             <span className="top-search-t">Tìm đơn, khách, mã sản phẩm</span>
             <kbd>⌘K</kbd>
-          </button>
+          </ShadButton>
           {email !== "" && (
-            <button
+            <ShadButton
+              variant="outline"
+              size="icon"
               type="button"
-              className="ibtn top-user"
+              className="ibtn top-user size-tap rounded-r border-rule bg-paper"
               aria-label={`Tài khoản ${who === email ? email : `${who} (${email})`}`}
               onClick={() => {
                 setOpen(true);
               }}
             >
               {initial}
-            </button>
+            </ShadButton>
           )}
         </header>
         <main
@@ -412,7 +417,9 @@ function Shell({ screens, grants, email, userId, banner, children }: LayoutProps
               <span>{TAB_LABEL[i.key]}</span>
             </Link>
           ))}
-          <button
+          <ShadButton
+            variant="ghost"
+            className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent"
             type="button"
             onClick={() => {
               setOpen(true);
@@ -420,7 +427,7 @@ function Shell({ screens, grants, email, userId, banner, children }: LayoutProps
           >
             <Icon name="menu" />
             <span>Thêm</span>
-          </button>
+          </ShadButton>
         </nav>
       )}
       <SearchPalette

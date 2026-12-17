@@ -41,7 +41,7 @@ import {
   type Slot,
 } from "./bannerRules";
 import "./web-banners.css";
-import { ActionMenu, Notice, PageHeader, Stack, Switch, toast, useUnsavedGuard } from "../../ui";
+import { ActionMenu, Notice, PageHeader, ShadButton, Stack, Switch, toast, useUnsavedGuard } from "../../ui";
 
 const TEXT_READ_ONLY = 'Bạn chỉ có quyền xem nội dung website (thiếu quyền "Quản lý nội dung website").';
 const isConflict = (e: unknown) => e instanceof ApiError && e.code === "version_conflict";
@@ -305,9 +305,10 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
                   onDrop={onDrop(i)}
                 >
                   <span className="ord">{i + 1}</span>
-                  <button
+                  <ShadButton
+                    variant="ghost"
                     type="button"
-                    className="grow wbn-pick"
+                    className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent grow wbn-pick"
                     aria-current={b.id === selId}
                     onClick={() => {
                       setSelected(b.id);
@@ -321,7 +322,7 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
                       {line === "" ? "" : ` · ${hidden ? "" : line}`}
                     </span>
                     {hidden && <span className="why-hide">{line}</span>}
-                  </button>
+                  </ShadButton>
                   <div className="row">
                     <Switch
                       label="Bật"
@@ -332,9 +333,11 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
                         update({ ...b, enabled: !b.enabled });
                       }}
                     />
-                    <button
+                    <ShadButton
+                      variant="outline"
+                      size="icon"
                       type="button"
-                      className="ibtn"
+                      className="ibtn size-tap rounded-r border-rule bg-paper"
                       aria-label={`Đưa banner ${String(i + 1)} lên`}
                       disabled={locked || i === 0}
                       onClick={() => {
@@ -342,10 +345,12 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
                       }}
                     >
                       ↑
-                    </button>
-                    <button
+                    </ShadButton>
+                    <ShadButton
+                      variant="outline"
+                      size="icon"
                       type="button"
-                      className="ibtn"
+                      className="ibtn size-tap rounded-r border-rule bg-paper"
                       aria-label={`Đưa banner ${String(i + 1)} xuống`}
                       disabled={locked || i === draft.length - 1}
                       onClick={() => {
@@ -353,7 +358,7 @@ function Editor({ server, uploadOptions }: { server: HomeBannerList; uploadOptio
                       }}
                     >
                       ↓
-                    </button>
+                    </ShadButton>
                   </div>
                 </li>
               );

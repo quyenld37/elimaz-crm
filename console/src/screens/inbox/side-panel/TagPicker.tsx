@@ -8,7 +8,7 @@ import { errorMessage, unwrap } from "../../../app/errors";
 import { useTagWrite, type TagChange } from "../tagWrite";
 import { tagClass } from "../inboxRules";
 import { detailKey, tagsKey } from "./sidePanelData";
-import { Button } from "../../../ui";
+import { Button, ShadButton } from "../../../ui";
 
 export interface TagPickerProps {
   conversationId: string;
@@ -58,9 +58,11 @@ export function TagPicker({ conversationId, tags, canEdit }: TagPickerProps) {
             <span key={t.id} className={canEdit ? `${tagClass(t.color)} lb-x` : tagClass(t.color)}>
               {t.name}
               {canEdit && (
-                <button
+                <ShadButton
+                  variant="outline"
+                  size="icon"
                   type="button"
-                  className="ibtn"
+                  className="ibtn size-tap rounded-r border-rule bg-paper"
                   aria-label={`Gỡ nhãn ${t.name}`}
                   disabled={write.pending}
                   onClick={() => {
@@ -68,7 +70,7 @@ export function TagPicker({ conversationId, tags, canEdit }: TagPickerProps) {
                   }}
                 >
                   ×
-                </button>
+                </ShadButton>
               )}
             </span>
           ))}

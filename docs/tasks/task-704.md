@@ -108,6 +108,14 @@ Cập nhật 17/12. Đợt 1 đã commit 18e6eee3 (chưa push); đợt 1b (đưa
   ô chọn một → `ui/RadioGroup` (thêm `hideLegend`, `autoFocusFirst`, nhãn JSX). Đường dẫn đầu trang: bỏ dấu "/" CSS cũ
   chèn thêm, điện thoại hiện đúng "‹ mục cha". Còn: 4 ô chọn một dạng thẻ (chọn Page Facebook, dòng báo phí, màu nền
   banner, hồ sơ giữ lại khi gộp) và 89 nút tự viết.
+- Đợt 6 (17/12): hết `<button>` tự viết trong màn (89 nút): `ShadButton` (Button gốc shadcn xuất qua `src/ui`, chỉnh qua
+  props variant/size/className, chủ shop 17/12): 37 nút biểu tượng `variant="outline" size="icon"`, 4 nút liên kết
+  `variant="link"`, 41 nút có kiểu riêng `variant="ghost"` + lớp đặt lại cỡ (inline-block, giữ lớp cũ làm mốc); 5 nút
+  bật/tắt → `ShadToggle` (Toggle shadcn), 2 nhóm chọn một → `Segmented`. Bỏ luật `.ibtn`, `.toggle` gốc. Ô chọn một dạng
+  thẻ (dòng báo phí, chọn Page, màu nền banner, hồ sơ đại diện, vai trò) → `ShadRadioGroup`/`ShadRadioGroupItem`; chọn hãng
+  → `ui/RadioGroup`. Còn tự viết: 5 ô chọn tệp `<input type="file">` ẩn sau nút (shadcn không có ô chọn tệp).
+- Việc kế tiếp (chủ shop 17/12, phiên mới, chưa làm): chuyển 44 tệp CSS (~12.400 dòng) sang lớp Tailwind; lớp cũ còn giữ
+  làm mốc (`input`, `ibtn`, `toggle`, `lnk`, lớp riêng của nút) sẽ bỏ khi chuyển.
 - Còn chưa chuyển: WorkPanel, Guide, BulkBar, FilterBar, SaveBar, Steps, FileDrop; lý do nút khóa giữ chữ cạnh nút (luật
   CRM; đổi sang Tooltip là đổi hành vi, cần chủ shop OK). Sau đó thay các màn theo lô (chủ shop 17/12: 100% component mới).
 - Test: 3215/3215 xanh (17/12). Môi

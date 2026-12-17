@@ -23,6 +23,7 @@ import {
   Button,
   buttonClass,
   cn,
+  type DataColumn,
   DataTable,
   Dialog,
   EmptyState,
@@ -34,11 +35,11 @@ import {
   SearchField,
   Segmented,
   Select,
+  ShadButton,
   Stack,
   StatTile,
   StatTiles,
   StatusChip,
-  type DataColumn,
 } from "../../ui";
 import { coverUrl } from "../products/productRules";
 import { groupByProduct, inShelf, type ProductGroup } from "./stockRules";
@@ -194,15 +195,19 @@ export function Balances() {
         if (r.kind === "more")
           return (
             <span className="bal-item bal-indent">
-              <button
+              <ShadButton
+                variant="ghost"
                 type="button"
-                className={buttonClass("text", "sm")}
+                className={cn(
+                  "inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent",
+                  buttonClass("text", "sm"),
+                )}
                 onClick={() => {
                   setAll((prev) => new Set(prev).add(r.code));
                 }}
               >
                 {`Xem thêm ${String(r.n)} mã của ${r.code}`}
-              </button>
+              </ShadButton>
             </span>
           );
         return <VariantCell b={r.b} indent={r.indent} />;
@@ -257,15 +262,16 @@ export function Balances() {
                   <span aria-hidden="true">·</span>
                 </>
               )}
-              <button
+              <ShadButton
+                variant="ghost"
                 type="button"
-                className="bal-how"
+                className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent bal-how"
                 onClick={() => {
                   setHow(true);
                 }}
               >
                 Cách tính &ldquo;Có thể bán&rdquo;
-              </button>
+              </ShadButton>
             </span>
           }
           actions={
@@ -513,9 +519,13 @@ function GroupCell({ g, open, onToggle }: { g: ProductGroup; open: boolean; onTo
   const short = g.shortCount > 0 ? ` · ${String(g.shortCount)} mã thiếu` : "";
   return (
     <span className="bal-item">
-      <button
+      <ShadButton
+        variant="ghost"
         type="button"
-        className={cn(buttonClass("text", "sm"), "bal-tog")}
+        className={cn(
+          "inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent",
+          cn(buttonClass("text", "sm"), "bal-tog"),
+        )}
         aria-expanded={open}
         aria-label={`${open ? "Thu gọn" : "Mở"} ${g.code}`}
         onClick={() => {
@@ -523,7 +533,7 @@ function GroupCell({ g, open, onToggle }: { g: ProductGroup; open: boolean; onTo
         }}
       >
         <Chevron open={open} />
-      </button>
+      </ShadButton>
       <ProductThumbOf g={g} />
       <span className="bal-two">
         <span className="bal-name" title={g.name}>

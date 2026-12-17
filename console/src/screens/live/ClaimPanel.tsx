@@ -28,7 +28,7 @@ import { displayPhone } from "../len-don/orderRules";
 import { VariantPicker, optionText } from "../len-don/VariantPicker";
 import { formatMoney } from "../products/productRules";
 import { askAfterClaim, claimProblem, clockTime, itemsText, type ClaimProblem } from "./liveRules";
-import { Button, Checkbox, Input, Notice } from "../../ui";
+import { Button, Checkbox, Input, Notice, ShadButton } from "../../ui";
 
 /** Nhịp tim "đang lên đơn" (hạn 30 s ở máy chủ). */
 export const PRESENCE_EVERY_MS = 10_000;
@@ -445,16 +445,18 @@ export function ClaimPanel({
               <li key={l.hit.variantId}>
                 <span className="ellip">{`${l.hit.sku} · ${lineName(l.hit)}`}</span>
                 <span className="stepper">
-                  <button
+                  <ShadButton
+                    variant="outline"
+                    size="icon"
                     type="button"
-                    className="ibtn"
+                    className="ibtn size-tap rounded-r border-rule bg-paper"
                     aria-label={`Bớt ${l.hit.sku}`}
                     onClick={() => {
                       setQty(l.hit.variantId, l.qty - 1);
                     }}
                   >
                     −
-                  </button>
+                  </ShadButton>
                   <Input
                     className="input"
                     aria-label={`Số lượng ${l.hit.sku}`}
@@ -466,9 +468,11 @@ export function ClaimPanel({
                       if (Number.isFinite(n) && n >= 1) setQty(l.hit.variantId, Math.min(MAX_QTY, n));
                     }}
                   />
-                  <button
+                  <ShadButton
+                    variant="outline"
+                    size="icon"
                     type="button"
-                    className="ibtn"
+                    className="ibtn size-tap rounded-r border-rule bg-paper"
                     aria-label={`Thêm ${l.hit.sku}`}
                     disabled={l.qty >= MAX_QTY}
                     onClick={() => {
@@ -476,7 +480,7 @@ export function ClaimPanel({
                     }}
                   >
                     +
-                  </button>
+                  </ShadButton>
                 </span>
               </li>
             ))}

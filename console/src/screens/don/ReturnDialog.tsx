@@ -21,7 +21,19 @@ import { useWriteAction } from "../../app/idempotency";
 import { VariantPicker, optionText } from "../len-don/VariantPicker";
 import { exchangeMoney } from "../payments/paymentRules";
 import { formatMoney } from "../products/productRules";
-import { Button, Checkbox, type DataColumn, DataTable, Dialog, Input, Money, Notice, TextField } from "../../ui";
+import {
+  Button,
+  Checkbox,
+  type DataColumn,
+  DataTable,
+  Dialog,
+  Input,
+  Money,
+  Notice,
+  Segmented,
+  ShadButton,
+  TextField,
+} from "../../ui";
 import { orderKey, timelineKey, useOrderSettings } from "./orderData";
 import { daysSince, deliveredAt, returnableLines } from "./returnRules";
 
@@ -196,9 +208,11 @@ export function ReturnDialog({
         if (t === undefined) return "—";
         return (
           <span className="stepper">
-            <button
+            <ShadButton
+              variant="outline"
+              size="icon"
               type="button"
-              className="ibtn"
+              className="ibtn size-tap rounded-r border-rule bg-paper"
               aria-label="Bớt 1"
               disabled={n === null || n <= 1}
               onClick={() => {
@@ -206,7 +220,7 @@ export function ReturnDialog({
               }}
             >
               −
-            </button>
+            </ShadButton>
             <Input
               className={ok ? "input" : "input is-err"}
               inputMode="numeric"
@@ -217,9 +231,11 @@ export function ReturnDialog({
                 setQty(l.item.id, e.target.value);
               }}
             />
-            <button
+            <ShadButton
+              variant="outline"
+              size="icon"
               type="button"
-              className="ibtn"
+              className="ibtn size-tap rounded-r border-rule bg-paper"
               aria-label="Thêm 1"
               disabled={n === null || n >= l.remaining}
               onClick={() => {
@@ -227,7 +243,7 @@ export function ReturnDialog({
               }}
             >
               +
-            </button>
+            </ShadButton>
           </span>
         );
       },
@@ -265,24 +281,17 @@ export function ReturnDialog({
         </>
       }
     >
-      <div className="row" role="radiogroup" aria-label="Loại phiếu">
-        {(["customer_return", "exchange"] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            role="radio"
-            className="toggle"
-            aria-checked={kind === k}
-            aria-pressed={kind === k}
-            disabled={k === "exchange" && !canExchange}
-            onClick={() => {
-              setKind(k);
-            }}
-          >
-            {k === "exchange" ? "Đổi hàng" : "Khách trả hàng"}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Loại phiếu"
+        value={kind}
+        onChange={(v) => {
+          if (v === "customer_return" || v === "exchange") setKind(v);
+        }}
+        options={[
+          { value: "customer_return", label: "Khách trả hàng" },
+          { value: "exchange", label: "Đổi hàng", disabled: !canExchange },
+        ]}
+      />
       {!canExchange && <p className="hint">Đổi hàng cần quyền lên đơn ở kho của đơn này.</p>}
       {late && (
         <Notice tone="warn">

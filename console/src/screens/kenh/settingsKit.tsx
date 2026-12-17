@@ -7,7 +7,7 @@ import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { ApiError } from "../../app/errors";
 import type { WriteAction } from "../../app/idempotency";
-import { Button, Dialog, Input } from "../../ui";
+import { Button, Dialog, Input, ShadButton, ShadToggle } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 
 export const TEXT_CONFLICT = "Có người vừa sửa, tải lại trang";
@@ -256,10 +256,10 @@ export function Block(p: BlockProps) {
 /** Công tắc Bật/Tắt ở đầu khối (mockup .toggle). */
 export function OnOff(p: { label: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
   return (
-    <button
-      type="button"
-      className="toggle"
-      aria-pressed={p.on}
+    <ShadToggle
+      variant="outline"
+      className="toggle h-field min-h-field rounded-full border-rule bg-paper px-3.5 text-sm text-ink data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:font-semibold data-[state=on]:text-primary-deep"
+      pressed={p.on}
       aria-label={p.label}
       disabled={p.disabled}
       onClick={() => {
@@ -267,7 +267,7 @@ export function OnOff(p: { label: string; on: boolean; disabled?: boolean; onCha
       }}
     >
       {p.on ? "Bật" : "Tắt"}
-    </button>
+    </ShadToggle>
   );
 }
 
@@ -282,11 +282,12 @@ export function Seg<T extends string>(p: {
   return (
     <div className="seg" role="radiogroup" aria-label={p.label}>
       {p.options.map((o) => (
-        <button
+        <ShadButton
+          variant="ghost"
           key={o.value}
           type="button"
           role="radio"
-          className="tab"
+          className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent tab"
           aria-checked={o.value === p.value}
           disabled={p.disabled}
           onClick={() => {
@@ -294,7 +295,7 @@ export function Seg<T extends string>(p: {
           }}
         >
           {o.label}
-        </button>
+        </ShadButton>
       ))}
     </div>
   );

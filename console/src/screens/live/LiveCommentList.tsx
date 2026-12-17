@@ -5,7 +5,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef, useState } from "react";
 import type { LiveComment } from "../../api";
-import { Button, EmptyState, Notice, StatusChip } from "../../ui";
+import { Button, cn, EmptyState, Notice, ShadButton, ShadToggle, StatusChip } from "../../ui";
 import { clockTime, unseenCount } from "./liveRules";
 import type { LiveFilters } from "./useLiveComments";
 
@@ -28,9 +28,13 @@ export interface LiveCommentListProps {
 function Row({ c, current, onSelect }: { c: LiveComment; current: boolean; onSelect: (c: LiveComment) => void }) {
   const done = c.claim !== undefined || c.privateReply.state !== "none";
   return (
-    <button
+    <ShadButton
+      variant="ghost"
       type="button"
-      className={done ? "lc is-done" : "lc"}
+      className={cn(
+        "inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent",
+        done ? "lc is-done" : "lc",
+      )}
       aria-current={current ? "true" : undefined}
       onClick={() => {
         onSelect(c);
@@ -57,7 +61,7 @@ function Row({ c, current, onSelect }: { c: LiveComment; current: boolean; onSel
         {c.privateReply.state !== "none" && <StatusChip tone="off">Đã nhắn riêng</StatusChip>}
         {current && <span className="xs muted">Đang mở khung chốt</span>}
       </span>
-    </button>
+    </ShadButton>
   );
 }
 
@@ -110,26 +114,26 @@ export function LiveCommentList({
   return (
     <section className="lcpane" aria-label="Comment của phiên">
       <div className="pane-h">
-        <button
-          type="button"
-          className="toggle"
-          aria-pressed={filters.phoneOnly}
+        <ShadToggle
+          variant="outline"
+          className="toggle h-field min-h-field rounded-full border-rule bg-paper px-3.5 text-sm text-ink data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:font-semibold data-[state=on]:text-primary-deep"
+          pressed={filters.phoneOnly}
           onClick={() => {
             onFilters({ ...filters, phoneOnly: !filters.phoneOnly });
           }}
         >
           {filters.phoneOnly ? "✓ Chỉ comment có SĐT" : "Chỉ comment có SĐT"}
-        </button>
-        <button
-          type="button"
-          className="toggle"
-          aria-pressed={filters.unhandledOnly}
+        </ShadToggle>
+        <ShadToggle
+          variant="outline"
+          className="toggle h-field min-h-field rounded-full border-rule bg-paper px-3.5 text-sm text-ink data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:font-semibold data-[state=on]:text-primary-deep"
+          pressed={filters.unhandledOnly}
           onClick={() => {
             onFilters({ ...filters, unhandledOnly: !filters.unhandledOnly });
           }}
         >
           {filters.unhandledOnly ? "✓ Chưa xử lý" : "Chưa xử lý"}
-        </button>
+        </ShadToggle>
         <span className="grow" />
         <span className="small muted num">
           {(filters.phoneOnly || filters.unhandledOnly) && total !== undefined && total >= items.length

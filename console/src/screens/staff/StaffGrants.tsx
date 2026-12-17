@@ -2,12 +2,23 @@
 // trạng thái C, D). Gửi toàn bộ danh sách vai trò · phạm vi kèm version đọc lúc mở (replaceStaffGrants). Vai trò mà
 // người sửa chắc chắn không gán được hiện mờ kèm lý do; máy chủ vẫn là nơi quyết (grant_exceeds_actor, last_owner…).
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { replaceStaffGrants, type Grant, type Role, type StaffGrant, type StaffMember } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { ActionBar, Button, IconButton, Notice, NotFoundState, PageHeader, Select, Stack } from "../../ui";
+import {
+  ActionBar,
+  Button,
+  IconButton,
+  NotFoundState,
+  Notice,
+  PageHeader,
+  Select,
+  ShadRadioGroup,
+  ShadRadioGroupItem,
+  Stack,
+} from "../../ui";
 import { RefusalBox, STAFF_KEY, usePermissionKinds, useStaffData } from "./staffData";
 import {
   canGrant,
@@ -100,7 +111,6 @@ interface EditorProps {
 function GrantsEditor({ member, staff, roles, actorGrants, kinds, actorLine, reload }: EditorProps) {
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const pickName = useId();
   const [base, setBase] = useState<StaffMember>(member);
   const [draft, setDraft] = useState<StaffGrant[]>(member.grants);
   const [pick, setPick] = useState<string | null>(null);
@@ -180,28 +190,27 @@ function GrantsEditor({ member, staff, roles, actorGrants, kinds, actorLine, rel
 
           <Stack gap="sm">
             <h3>Thêm vai trò</h3>
-            <div className="stack-sm" role="radiogroup" aria-label="Vai trò sẽ thêm">
+            <ShadRadioGroup
+              className="stack-sm w-auto gap-2"
+              aria-label="Vai trò sẽ thêm"
+              value={pick ?? ""}
+              onValueChange={(k) => {
+                setPick(k);
+                setPickScope("");
+              }}
+            >
               {active.map((r) => {
                 const off = !canGrantSomewhere(r, scopes, actorGrants, kinds);
                 const on = pick === r.key;
                 return (
                   <label key={r.key} className={off ? "role-opt is-off" : on ? "role-opt is-on" : "role-opt"}>
-                    <input
-                      type="radio"
-                      name={pickName}
-                      disabled={off}
-                      checked={on}
-                      onChange={() => {
-                        setPick(r.key);
-                        setPickScope("");
-                      }}
-                    />
+                    <ShadRadioGroupItem value={r.key} disabled={off} />
                     <b>{roleName(r.key, roles)}</b>
                     {off ? <span className="why">{TEXT_CANNOT_GRANT}</span> : <span className="d">{roleHint(r)}</span>}
                   </label>
                 );
               })}
-            </div>
+            </ShadRadioGroup>
           </Stack>
           {picked !== undefined && (
             <div className="grant-row grant-row-add">

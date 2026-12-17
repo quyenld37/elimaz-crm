@@ -7,6 +7,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import type { ChannelAccount, ConversationCounts } from "../../api";
 import { useCloseOnOutside } from "../../ui/useCloseOnOutside";
 import { accountChip, channelBadge, unreadText } from "./inboxRules";
+import { ShadButton } from "../../ui";
 
 export interface PageColumnProps {
   accounts: readonly ChannelAccount[];
@@ -91,10 +92,11 @@ export function PageColumn({ accounts, counts, value, onChange, menuExtra, extra
 
   return (
     <div className="pagesel-w" ref={root} onKeyDown={onKeyDown}>
-      <button
+      <ShadButton
+        variant="ghost"
         ref={trigger}
         type="button"
-        className="pagesel"
+        className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent pagesel"
         aria-label="Tài khoản kênh"
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -109,7 +111,7 @@ export function PageColumn({ accounts, counts, value, onChange, menuExtra, extra
         <span className="muted" aria-hidden="true">
           ▾
         </span>
-      </button>
+      </ShadButton>
       {open && (
         <div className="pagesel-menu">
           {accounts.length > 0 && (

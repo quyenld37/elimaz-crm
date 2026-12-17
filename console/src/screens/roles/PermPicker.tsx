@@ -3,7 +3,7 @@
 // qua quyền người sửa không có). Dùng cho cả chế độ xem (editable=false: mọi ô mờ).
 import { useState } from "react";
 import type { Grant, PermissionInfo } from "../../api";
-import { Checkbox, SearchField } from "../../ui";
+import { Checkbox, cn, SearchField, ShadButton } from "../../ui";
 import { canChange, groupPermissions, groupState, matchPermissions, scopeChip, toggleGroup } from "./roleRules";
 
 export const TEXT_CANNOT_CHANGE = "Bạn không có quyền này nên không cấp được";
@@ -49,10 +49,14 @@ export function PermPicker({ catalog, selected, actor, editable, onChange }: Pro
           {view.map((g) => {
             const n = g.items.filter((p) => selected.has(p.key)).length;
             return (
-              <button
+              <ShadButton
+                variant="ghost"
                 key={g.group}
                 type="button"
-                className={g.group === current?.group ? "perm-nav-b is-on" : "perm-nav-b"}
+                className={cn(
+                  "inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent",
+                  g.group === current?.group ? "perm-nav-b is-on" : "perm-nav-b",
+                )}
                 aria-current={g.group === current?.group ? "true" : undefined}
                 onClick={() => {
                   setActive(g.group);
@@ -60,7 +64,7 @@ export function PermPicker({ catalog, selected, actor, editable, onChange }: Pro
               >
                 <span className="perm-nav-t">{g.group}</span>
                 <span className="small muted">{`${String(n)}/${String(g.items.length)}`}</span>
-              </button>
+              </ShadButton>
             );
           })}
         </nav>

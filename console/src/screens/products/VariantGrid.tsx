@@ -19,6 +19,7 @@ import {
   Notice,
   type RowDrag,
   Select,
+  ShadButton,
   TextField,
 } from "../../ui";
 import {
@@ -88,16 +89,17 @@ function OptionEditor({
           <span className="ui-chip ui-chip-soft v-tag" key={v} title={v}>
             <span className="tag-t">{v}</span>
             {!readOnly && canRemoveOption(draft, kind, v) && (
-              <button
+              <ShadButton
+                variant="ghost"
                 type="button"
-                className="ui-chip-x"
+                className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent ui-chip-x"
                 aria-label={`Bỏ ${word} ${v}`}
                 onClick={() => {
                   onChange(removeOption(draft, kind, v));
                 }}
               >
                 ×
-              </button>
+              </ShadButton>
             )}
           </span>
         ))}
@@ -185,9 +187,16 @@ function Grip({ name, o }: { name: string; o: RowOrder }) {
     o.onMove(o.index + (e.key === "ArrowUp" ? -1 : 1), true);
   };
   return (
-    <button type="button" className="ibtn v-grip" aria-label={`Kéo để dời ${name}`} onKeyDown={onKey}>
+    <ShadButton
+      variant="outline"
+      size="icon"
+      type="button"
+      className="ibtn v-grip size-tap rounded-r border-rule bg-paper"
+      aria-label={`Kéo để dời ${name}`}
+      onKeyDown={onKey}
+    >
       ⠿
-    </button>
+    </ShadButton>
   );
 }
 

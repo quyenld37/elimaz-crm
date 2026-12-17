@@ -12,7 +12,7 @@ import { parseMoney } from "../products/editRules";
 import { formatMoney } from "../products/productRules";
 import { DialogActions, DialogNotes } from "../shipping/dialogParts";
 import { shipmentKey } from "../shipping/useShipment";
-import { DataTable, Dialog, Input, Stack } from "../../ui";
+import { DataTable, Dialog, Input, ShadButton, Stack } from "../../ui";
 
 export interface PartialDeliveryDialogProps {
   s: Shipment;
@@ -98,9 +98,11 @@ export function PartialDeliveryDialog({ s, order: o, onClose }: PartialDeliveryD
                 const q = qtyOf(i.id, i.qty);
                 return (
                   <span className="stepper">
-                    <button
+                    <ShadButton
+                      variant="outline"
+                      size="icon"
                       type="button"
-                      className="ibtn"
+                      className="ibtn size-tap rounded-r border-rule bg-paper"
                       aria-label="Bớt 1"
                       disabled={q <= 0}
                       onClick={() => {
@@ -108,13 +110,15 @@ export function PartialDeliveryDialog({ s, order: o, onClose }: PartialDeliveryD
                       }}
                     >
                       −
-                    </button>
+                    </ShadButton>
                     <span className="num" aria-label={`Khách nhận ${i.sku}`}>
                       {q}
                     </span>
-                    <button
+                    <ShadButton
+                      variant="outline"
+                      size="icon"
                       type="button"
-                      className="ibtn"
+                      className="ibtn size-tap rounded-r border-rule bg-paper"
                       aria-label="Thêm 1"
                       disabled={q >= i.qty}
                       onClick={() => {
@@ -122,7 +126,7 @@ export function PartialDeliveryDialog({ s, order: o, onClose }: PartialDeliveryD
                       }}
                     >
                       +
-                    </button>
+                    </ShadButton>
                   </span>
                 );
               },

@@ -35,7 +35,7 @@ import {
 } from "./kenhRules";
 import { PostPicker } from "./PostPicker";
 import { Block, Cnt, NumField, OnOff, Seg, useBlock, type BlockState } from "./settingsKit";
-import { Button, Checkbox, Input, RadioGroup, Select, Textarea } from "../../ui";
+import { Button, Checkbox, Input, RadioGroup, Select, ShadButton, Textarea } from "../../ui";
 
 /** uuid rỗng: "chưa chọn mẫu" của nhắn lại chưa cấu hình (Task 165 quyết định 5). */
 export const NIL_UUID = "00000000-0000-0000-0000-000000000000";
@@ -291,9 +291,11 @@ export function AutoReplyForm(p: RuleFormProps) {
                   />
                   {err !== undefined && <span className="field-err">{err}</span>}
                 </div>
-                <button
+                <ShadButton
+                  variant="outline"
+                  size="icon"
                   type="button"
-                  className="ibtn"
+                  className="ibtn size-tap rounded-r border-rule bg-paper"
                   aria-label={`Xóa câu ${String(i + 1)}`}
                   disabled={!p.canEdit}
                   onClick={() => {
@@ -302,7 +304,7 @@ export function AutoReplyForm(p: RuleFormProps) {
                   }}
                 >
                   ×
-                </button>
+                </ShadButton>
               </div>
             );
           })}
@@ -494,9 +496,11 @@ export function GreetingForm(p: RuleFormProps) {
             {v.qrs.map((q, i) => (
               <span key={i} className={quickReplyError(q.title) === null ? "qr" : "qr is-err"}>
                 {q.title}
-                <button
+                <ShadButton
+                  variant="outline"
+                  size="icon"
                   type="button"
-                  className="ibtn"
+                  className="ibtn size-tap rounded-r border-rule bg-paper"
                   aria-label={`Xóa nút ${q.title}`}
                   disabled={!p.canEdit}
                   onClick={() => {
@@ -504,7 +508,7 @@ export function GreetingForm(p: RuleFormProps) {
                   }}
                 >
                   ×
-                </button>
+                </ShadButton>
               </span>
             ))}
           </div>
