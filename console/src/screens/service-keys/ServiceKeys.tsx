@@ -27,6 +27,7 @@ import {
   Label,
   Chip,
   EmptyState,
+  Tip,
 } from "../../ui";
 import {
   KEY_PERMISSIONS,
@@ -53,9 +54,9 @@ const COLUMNS = (onRevoke: (k: ServiceKey) => void): readonly DataColumn<Service
     grow: true,
     cell: (k) => (
       <div className="stack-sm sk-name">
-        <b className="clamp2 wrap-any" title={k.name}>
-          {k.name}
-        </b>
+        <Tip text={k.name}>
+          <b className="clamp2 wrap-any">{k.name}</b>
+        </Tip>
         <span className="small muted">Tạo {fullDate(k.createdAt)}</span>
       </div>
     ),

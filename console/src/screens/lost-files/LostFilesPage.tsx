@@ -10,7 +10,7 @@ import { listLostFiles, verifyFiles, type LostFile } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { TOPICS, queryKey } from "../../app/queryClient";
-import { Button, DataTable, EmptyState, Notice, PageHeader, Stack, type DataColumn } from "../../ui";
+import { Button, DataTable, EmptyState, Notice, PageHeader, Stack, type DataColumn, Tip } from "../../ui";
 import { lostAtText, purposeLabel } from "./lostFilesRules";
 import "./lost-files.css";
 
@@ -98,9 +98,11 @@ const COLUMNS: readonly DataColumn<LostFile>[] = [
       return href === null ? (
         "—"
       ) : (
-        <Link className="lf-link" to={href} title={f.productCode ?? f.productId}>
-          <span>{f.productCode ?? f.productId}</span>
-        </Link>
+        <Tip text={f.productCode ?? f.productId}>
+          <Link className="lf-link" to={href}>
+            <span>{f.productCode ?? f.productId}</span>
+          </Link>
+        </Tip>
       );
     },
   },

@@ -24,6 +24,7 @@ import {
   ShadRadioGroup,
   ShadRadioGroupItem,
   Label,
+  Tip,
 } from "../../ui";
 import { ChannelsPage, useStartFacebookOAuth } from "./ChannelsPage";
 import { ConnectError } from "./connectErrors";
@@ -80,9 +81,9 @@ function PageCard({ p, chosen }: { p: FacebookPageOption; chosen: boolean }) {
       />
       <PageAvatar name={p.name} url={p.pictureUrl} />
       <span className="pg-txt">
-        <b className="pg-name" title={p.name}>
-          {p.name}
-        </b>
+        <Tip text={p.name}>
+          <b className="pg-name">{p.name}</b>
+        </Tip>
         {why === null ? (
           <span className="small muted num">
             {p.category !== undefined && p.category !== "" ? `${p.category} · ` : ""}ID {p.pageId}

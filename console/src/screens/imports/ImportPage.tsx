@@ -42,6 +42,7 @@ import {
   Steps,
   Card,
   Bar,
+  Tip,
 } from "../../ui";
 import { ImportErrors } from "./ImportErrors";
 import {
@@ -437,9 +438,9 @@ function FileRow({
 }) {
   return (
     <div className="imp-file">
-      <b className="imp-name" title={name}>
-        {name}
-      </b>
+      <Tip text={name}>
+        <b className="imp-name">{name}</b>
+      </Tip>
       {chip}
       {meta !== undefined && <span className="small muted num">{meta}</span>}
       {children !== undefined && <span className="imp-acts">{children}</span>}

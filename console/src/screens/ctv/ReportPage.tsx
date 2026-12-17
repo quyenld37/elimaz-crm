@@ -16,6 +16,7 @@ import {
   type DataColumn,
   type DateRangeValue,
   Bar,
+  Tip,
 } from "../../ui";
 import { Card } from "./Card";
 import { CtvNav } from "./CtvNav";
@@ -35,9 +36,9 @@ const COLUMNS: readonly DataColumn<AffiliateReportRow>[] = [
     grow: true,
     phone: "title",
     cell: (r) => (
-      <Link to={`/ctv/${r.affiliateId}`} title={r.fullName}>
-        {`${r.code} · ${r.fullName}`}
-      </Link>
+      <Tip text={r.fullName}>
+        <Link to={`/ctv/${r.affiliateId}`}>{`${r.code} · ${r.fullName}`}</Link>
+      </Tip>
     ),
   },
   { key: "clicks", header: "Lượt bấm", kind: "number", phone: "hide", cell: (r) => num(r.clicks) },

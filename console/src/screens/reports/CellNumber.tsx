@@ -20,10 +20,7 @@ export function CellNumber({ n, text, cell, open, onOpen, money = false }: CellN
     <ShadButton
       variant="ghost"
       type="button"
-      className={cn(
-        "inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent",
-        money ? "cell-n money" : "cell-n",
-      )}
+      className={cn("h-auto p-0 font-normal whitespace-normal", money ? "cell-n money" : "cell-n")}
       aria-pressed={sameCell(cell, open)}
       onClick={() => {
         onOpen(cell);

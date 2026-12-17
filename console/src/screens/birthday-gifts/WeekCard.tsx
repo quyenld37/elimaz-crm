@@ -87,7 +87,7 @@ export function WeekCard({ enabled, onAll }: { enabled: boolean; onAll: () => vo
                   key={d.offset}
                   type="button"
                   className={cn(
-                    "inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent",
+                    "h-auto p-0 font-normal whitespace-normal",
                     `bg-day${n !== undefined && n > 0 ? " bg-day-on" : ""}`,
                   )}
                   aria-label={label}

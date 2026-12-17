@@ -27,6 +27,7 @@ import {
   deletedStatusOptions,
   Bar,
   cn,
+  Tip,
 } from "../../ui";
 import { customerQuery, displayPhone, shortDate } from "../len-don/orderRules";
 import { formatMoney } from "../products/productRules";
@@ -152,9 +153,11 @@ export function CustomerList() {
         <div className="k-cus">
           <Avatar name={r.fullName} />
           <div className="c-cus">
-            <Link className="cell-a bold" to={`/khach/${r.id}`} title={r.fullName}>
-              {r.fullName}
-            </Link>
+            <Tip text={r.fullName}>
+              <Link className="cell-a bold" to={`/khach/${r.id}`}>
+                {r.fullName}
+              </Link>
+            </Tip>
             <span className="small muted num k-sub">
               <span>{r.code}</span>
               <span className="k-sep" aria-hidden="true">

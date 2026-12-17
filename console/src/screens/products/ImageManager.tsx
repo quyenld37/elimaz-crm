@@ -409,7 +409,7 @@ export function ImageManager(props: ImageManagerProps) {
               <ShadButton
                 variant="ghost"
                 type="button"
-                className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent img-pick"
+                className="h-auto p-0 font-normal whitespace-normal img-pick"
                 aria-pressed={i === sel}
                 aria-label={`Chọn ảnh ${String(i + 1)}`}
                 onClick={() => {

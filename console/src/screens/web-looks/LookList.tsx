@@ -3,7 +3,7 @@
 // (≤ 500) một lần vì lưu là lưu cả danh sách.
 import type { Look, LookStatus } from "../../api";
 import { MAX_HOME, canTurnOnHome, hiddenLine, homeCount, lookProblem, matchLook } from "./lookRules";
-import { Input, ShadButton, Switch, Card } from "../../ui";
+import { Input, ShadButton, Switch, Card, Tip } from "../../ui";
 
 export interface LookListProps {
   looks: readonly Look[];
@@ -34,9 +34,9 @@ function StatusLine({
   // Lý do chi tiết nói một lần ở khung Xem trước; ở mục chỉ có chip nhỏ một dòng (rê chuột thấy lý do).
   if (problem !== null)
     return (
-      <span className="why-hide wlk-chip" title={problem}>
-        Chưa đủ để hiện
-      </span>
+      <Tip text={problem}>
+        <span className="why-hide wlk-chip">Chưa đủ để hiện</span>
+      </Tip>
     );
   if (status === undefined) return <span className="small muted">Đang tính trạng thái…</span>;
   const line = hiddenLine(status, status.productId === undefined ? undefined : names.get(status.productId));
@@ -81,7 +81,7 @@ export function LookList(p: LookListProps) {
               <ShadButton
                 variant="ghost"
                 type="button"
-                className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent grow wlk-pick"
+                className="h-auto justify-start p-0 text-left font-normal whitespace-normal grow wlk-pick"
                 aria-current={l.id === p.selected}
                 onClick={() => {
                   p.onSelect(l.id);

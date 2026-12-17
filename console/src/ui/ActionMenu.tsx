@@ -11,6 +11,7 @@ import {
 import { useIsPhone } from "./useIsPhone";
 import { IconButton, classesOf } from "./Button";
 import { cn } from "./cn";
+import { Tip } from "./Tip";
 
 export interface ActionMenuItem {
   label: string;
@@ -109,25 +110,26 @@ export function ActionMenu({
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger
-        ref={trigger}
-        className={cn(
-          classesOf("secondary", "sm"),
-          triggerText === undefined ? "ui-btn-icon w-tap px-0" : "ui-menu-pill px-2.5 font-medium",
-        )}
-        aria-label={label}
-        title={label}
-        disabled={disabled}
-      >
-        {triggerText === undefined ? (
-          <EllipsisIcon aria-hidden="true" />
-        ) : (
-          <span className="inline-flex items-center gap-1">
-            {triggerText}
-            <ChevronDownIcon aria-hidden="true" className="size-3.5" />
-          </span>
-        )}
-      </DropdownMenuTrigger>
+      <Tip text={label}>
+        <DropdownMenuTrigger
+          ref={trigger}
+          className={cn(
+            classesOf("secondary", "sm"),
+            triggerText === undefined ? "ui-btn-icon w-tap px-0" : "ui-menu-pill px-2.5 font-medium",
+          )}
+          aria-label={label}
+          disabled={disabled}
+        >
+          {triggerText === undefined ? (
+            <EllipsisIcon aria-hidden="true" />
+          ) : (
+            <span className="inline-flex items-center gap-1">
+              {triggerText}
+              <ChevronDownIcon aria-hidden="true" className="size-3.5" />
+            </span>
+          )}
+        </DropdownMenuTrigger>
+      </Tip>
       <DropdownMenuContent
         align="end"
         collisionPadding={8}

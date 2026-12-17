@@ -25,6 +25,7 @@ import {
   TextField,
   formatPercentBp,
   type DataColumn,
+  Tip,
 } from "../../ui";
 import { ActionDialog } from "./ActionDialog";
 import { Card } from "./Card";
@@ -289,9 +290,9 @@ export function RulesPage() {
       grow: true,
       phone: "title",
       cell: (r) => (
-        <span className="ellip" title={r.name}>
-          {r.name}
-        </span>
+        <Tip text={r.name}>
+          <span className="ellip">{r.name}</span>
+        </Tip>
       ),
     },
     { key: "scope", header: "Phạm vi", phone: "meta", cell: (r) => SCOPE_LABEL[r.scope] },

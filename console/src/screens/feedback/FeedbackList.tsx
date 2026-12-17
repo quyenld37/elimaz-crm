@@ -29,6 +29,7 @@ import {
   StatusChip,
   type TabItem,
   Tabs,
+  Tip,
 } from "../../ui";
 import { usePerms } from "../don/orderData";
 import { FeedbackPanel } from "./FeedbackPanel";
@@ -49,9 +50,9 @@ function Sender({ f, canCustomer }: { f: Feedback; canCustomer: boolean }) {
   return (
     <div className="fb-who">
       {who !== "" && (
-        <span className="fb-name" title={who}>
-          {who}
-        </span>
+        <Tip text={who}>
+          <span className="fb-name">{who}</span>
+        </Tip>
       )}
       {f.customerId === undefined ? (
         <span className="small muted">Không gắn hồ sơ</span>
@@ -134,9 +135,9 @@ export function FeedbackList() {
       // K12: bấm dòng mở khung bên phải; nút phủ cả dòng (ui/DataTable chưa có onRowClick).
       cell: (f) => (
         <ShadButton
-          variant="ghost"
+          variant="link"
           type="button"
-          className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent fb-open clamp2 wrap-any"
+          className="h-auto p-0 font-normal fb-open clamp2 wrap-any"
           aria-haspopup="dialog"
           onClick={() => {
             setOpen(f.id);

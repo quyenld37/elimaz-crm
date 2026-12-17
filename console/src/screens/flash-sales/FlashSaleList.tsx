@@ -23,6 +23,7 @@ import {
   type ActionMenuItem,
   type DataColumn,
   type TabItem,
+  Tip,
 } from "../../ui";
 import { FLASH_TOPIC, PERM_MANAGE, usePerms } from "./flashData";
 import { SaleFormDialog } from "./FlashDialogs";
@@ -52,9 +53,9 @@ function columns(now: number): DataColumn<FlashSaleSummary>[] {
       phone: "title",
       cell: (s) => (
         <div className="nm">
-          <b className="ellip" title={s.name}>
-            {s.name}
-          </b>
+          <Tip text={s.name}>
+            <b className="ellip">{s.name}</b>
+          </Tip>
           <span className="small muted">{saleSub(s, now)}</span>
         </div>
       ),

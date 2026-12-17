@@ -1,3 +1,4 @@
+import { tipOf } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Bảng biến thể màu × size (kế hoạch M1 Task 324; mockup docs/mockups/m1/san-pham-sua.html, thẻ "Biến thể").
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -71,9 +72,11 @@ function savedDraft(): Draft {
 }
 
 /** Dòng biến thể (mọi nhóm màu) theo thứ tự trên màn, dạng "Màu · Size". */
-const order = () =>
-  Array.from(document.querySelectorAll("tr[data-key]")).map((r) => r.querySelector(".v-name")?.getAttribute("title"));
-const rowOf = (name: string) => document.querySelector(`.v-name[title="${name}"]`)?.closest("tr") ?? null;
+const order = () => Array.from(document.querySelectorAll("tr[data-key]")).map((r) => tipOf(r.querySelector(".v-name")));
+const rowOf = (name: string) =>
+  Array.from(document.querySelectorAll(".v-name"))
+    .find((el) => tipOf(el) === name)
+    ?.closest("tr") ?? null;
 const menuItem = async (row: string, item: string | RegExp) => {
   fireEvent.click(screen.getByRole("button", { name: `Thao tác của ${row}` }));
   return screen.findByRole("menuitem", { name: item });
@@ -85,11 +88,11 @@ describe("VariantGrid", () => {
     const d = savedDraft();
     render(<Harness initial={addOption(d, "color", long)} />);
     expect(screen.getByRole("textbox", { name: "Giá bán của Đen · S" }).getAttribute("placeholder")).toMatch(/^VD: /u);
-    expect(rowOf("Đen · S")?.querySelector(".v-sku-t")?.getAttribute("title")).toBe("DAM0123-DEN-S");
+    expect(tipOf(rowOf("Đen · S")?.querySelector(".v-sku-t"))).toBe("DAM0123-DEN-S");
     expect(screen.getByRole("textbox", { name: `Giá nhập của ${long} · S` }).getAttribute("placeholder")).toBe(
       "Chưa có",
     );
-    expect(screen.getByText(long, { selector: ".tag-t" }).closest(".v-tag")?.getAttribute("title")).toBe(long);
+    expect(tipOf(screen.getByText(long, { selector: ".tag-t" }).closest(".v-tag"))).toBe(long);
   });
 
   it("thêm 2 màu, 3 size bằng Enter → mỗi màu một bảng, 6 dòng, SKU gợi ý, câu đếm", () => {

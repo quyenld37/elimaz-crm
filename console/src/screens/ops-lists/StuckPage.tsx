@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { listStuckShipments, syncShipment, type StuckShipment } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../shared";
-import { Button, DataTable, Notice, StatusChip, statusTone, type DataColumn } from "../../ui";
+import { Button, DataTable, Notice, StatusChip, statusTone, type DataColumn, Tip } from "../../ui";
 import { carrierName } from "../shipping/QuoteTable";
 import { statusText, syncErrorText } from "../shipping/shipmentRules";
 import { clock, dayMonth } from "./opsRules";
@@ -67,9 +67,9 @@ export function StuckPage() {
         <span className="ops-who">
           <StatusChip tone={statusTone("shipment", s.status)}>{statusText({ status: s.status })}</StatusChip>
           {statusText(s) !== statusText({ status: s.status }) && (
-            <span className="xs muted ops-carrier" title={statusText(s)}>
-              {statusText(s)}
-            </span>
+            <Tip text={statusText(s)}>
+              <span className="xs muted ops-carrier">{statusText(s)}</span>
+            </Tip>
           )}
         </span>
       ),

@@ -49,6 +49,7 @@ import {
   StatusChip,
   type Tone,
   Label,
+  Tip,
 } from "../../ui";
 import { usePhone, WarehouseGate } from "./m7Parts";
 import {
@@ -974,9 +975,9 @@ function LineName({ l, nameOf }: { l: StocktakeLine; nameOf: NameOf }) {
   return (
     <div className="stk-cell">
       <span className="stk-sku">{n?.sku ?? ""}</span>
-      <span className="stk-nm stk-clamp" title={n?.title}>
-        {n?.title ?? TEXT_NO_NAME}
-      </span>
+      <Tip text={n?.title}>
+        <span className="stk-nm stk-clamp">{n?.title ?? TEXT_NO_NAME}</span>
+      </Tip>
     </div>
   );
 }

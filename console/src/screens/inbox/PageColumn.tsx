@@ -97,7 +97,7 @@ export function PageColumn({ accounts, counts, value, onChange, menuExtra, extra
         variant="ghost"
         ref={trigger}
         type="button"
-        className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent pagesel"
+        className="h-auto justify-start p-0 text-left font-normal whitespace-normal pagesel"
         aria-label="Tài khoản kênh"
         aria-haspopup="listbox"
         aria-expanded={open}

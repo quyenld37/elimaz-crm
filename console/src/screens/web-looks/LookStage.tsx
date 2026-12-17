@@ -61,7 +61,7 @@ export function LookStage({ look, photos, names, disabled, onPhoto, onDot }: Pro
               variant="ghost"
               key={`${p.productId}:${p.fileId}`}
               type="button"
-              className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent lk-thumb"
+              className="h-auto p-0 font-normal whitespace-normal lk-thumb"
               aria-label={`Ảnh ${String(k + 1)}`}
               aria-pressed={p.fileId === look.photoFileId}
               disabled={disabled}
@@ -98,10 +98,7 @@ export function LookStage({ look, photos, names, disabled, onPhoto, onDot }: Pro
             key={it.productId}
             type="button"
             data-dot={k}
-            className={cn(
-              "inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent",
-              `lk-dot${k === pick ? " is-pick" : ""}`,
-            )}
+            className={cn("h-auto p-0 font-normal whitespace-normal", `lk-dot${k === pick ? " is-pick" : ""}`)}
             style={{ left: `${String(it.x)}%`, top: `${String(it.y)}%` }}
             aria-label={`Chấm ${String(k + 1)}: ${names.get(it.productId) ?? "sản phẩm"}`}
             disabled={disabled}

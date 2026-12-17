@@ -3,7 +3,7 @@
 // tròn xuống), trung bình, tổng do máy chủ trả.
 import { unwrap } from "../../app/errors";
 import { getSalesDiscountsReport, type SalesDiscountRow, type SalesDiscountsReport } from "../../api";
-import { DataTable, type DataColumn } from "../../ui";
+import { DataTable, type DataColumn, Tip } from "../../ui";
 import { CalcNote } from "./CalcNote";
 import { MoneyCell } from "./CellNumber";
 import { PeriodReportFrame, ReportEmpty, ReportMeta } from "./ReportBlocks";
@@ -26,9 +26,9 @@ function SourceCell({ r }: { r: SalesDiscountRow }) {
     return (
       <>
         <span className="bold">{r.key}</span>{" "}
-        <span className="nm muted" title={r.name}>
-          {r.name}
-        </span>
+        <Tip text={r.name}>
+          <span className="nm muted">{r.name}</span>
+        </Tip>
       </>
     );
   }
@@ -36,9 +36,9 @@ function SourceCell({ r }: { r: SalesDiscountRow }) {
     return r.name === "" ? (
       <span className="muted">Chiến dịch đã xóa</span>
     ) : (
-      <span className="nm" title={r.name}>
-        {r.name}
-      </span>
+      <Tip text={r.name}>
+        <span className="nm">{r.name}</span>
+      </Tip>
     );
   }
   return <>Giảm tay và giảm khác</>;

@@ -1,3 +1,4 @@
+import { waitTip } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Danh sách chi tiết của một ô số (Task 239, M6-16; hành vi (a); mockup tong-quan.html trạng thái D, E): đầu bảng "N đơn"
 // bằng `total` của máy chủ, tải thêm theo con trỏ, bấm mã đơn mở chi tiết đơn, chỉ mã (không tên/SĐT/địa chỉ khách).
@@ -91,7 +92,7 @@ describe("DrilldownPanel", () => {
   it("tên nhân viên 120 ký tự cắt bằng dấu ba chấm (class nm), đủ tên ở title", async () => {
     const f = fakeReports({ drill: { placed: [orderRow(5, { careByName: LONG_NAME })] } });
     mount(f, { metric: "placed" });
-    const nm = await screen.findByTitle(LONG_NAME);
+    const nm = await waitTip(LONG_NAME);
     expect(nm.className).toContain("nm");
     expect(nm.textContent).toBe(LONG_NAME);
   });

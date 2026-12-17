@@ -1,5 +1,6 @@
 // Ô mã giảm giá của màn Lên đơn (mockup docs/mockups/m2/len-don.html trạng thái A, F; HV10). Kiểm bằng checkCoupon khi
 // gõ xong (rời ô hoặc Enter): không trừ lượt; lý do từ chối bằng chữ ngay dưới ô. Mỗi đơn tối đa một mã (Q27).
+import { XIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { checkCoupon, type CouponCheck } from "../../api";
@@ -93,12 +94,13 @@ export function CouponField({ text, onText, onCommit, onClear, check, failed, re
           {text !== "" && (
             <ShadButton
               variant="ghost"
+              size="icon-xs"
               type="button"
-              className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent ld-clear-x"
+              className="ld-clear-x"
               aria-label="Xóa mã giảm giá"
               onClick={onClear}
             >
-              ×
+              <XIcon aria-hidden="true" />
             </ShadButton>
           )}
         </div>

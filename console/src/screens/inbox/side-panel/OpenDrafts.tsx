@@ -4,7 +4,7 @@
 import type { ChatOrderRef } from "../../../api";
 import { shortTime } from "../../../app/time";
 import { formatMoney } from "../../products/productRules";
-import { Button } from "../../../ui";
+import { Button, Tip } from "../../../ui";
 
 export interface OpenDraftsProps {
   drafts: readonly ChatOrderRef[];
@@ -21,9 +21,9 @@ export function OpenDrafts({ drafts, canComplete, onComplete }: OpenDraftsProps)
         <div key={d.id} className="draft-row small">
           <div className="draft-info">
             <span className="draft-l1">
-              <b className="ellip" title={`tạo ${shortTime(d.createdAt)}`}>
-                {d.code}
-              </b>
+              <Tip text={`tạo ${shortTime(d.createdAt)}`}>
+                <b className="ellip">{d.code}</b>
+              </Tip>
               <span className="money">{formatMoney(d.grandTotal)}</span>
             </span>
             {d.draftExpiresAt !== undefined && (

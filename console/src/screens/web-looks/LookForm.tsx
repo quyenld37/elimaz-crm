@@ -1,6 +1,7 @@
 // Form sửa một bộ phối (mockup docs/mockups/m5/web-looks.html trạng thái B; HV20, HV21): 1 tên dịp và tên gợi ý,
 // 2 sản phẩm trong ảnh (1–3, màu đang mặc), 3 ảnh người mẫu và chấm, 4 tiêu đề, câu mở đầu, câu chuyện, 5 danh mục thêm,
 // người mẫu, 6 thời gian hiện. Mọi ô khóa bằng fieldset khi đang lưu hay chỉ có quyền xem.
+import { XIcon } from "lucide-react";
 import type { HomeBannerCategory, Look, LookItem, Product } from "../../api";
 import { Counted, Step, VnTimeInput } from "../web-banners/listEditor";
 import { ProductPicker } from "../web-banners/ProductPicker";
@@ -82,7 +83,7 @@ function Pieces(p: LookFormProps & { set: (x: Partial<Look>) => void }) {
                 p.onRemoveProduct(it.productId);
               }}
             >
-              ×
+              <XIcon aria-hidden="true" />
             </ShadButton>
           </div>
         );
@@ -133,7 +134,7 @@ function Categories(p: LookFormProps & { set: (x: Partial<Look>) => void }) {
                   p.set({ categoryIds: ids.filter((x) => x !== id) });
                 }}
               >
-                ×
+                <XIcon aria-hidden="true" />
               </ShadButton>
             </Tag>
           ))}

@@ -2,13 +2,14 @@
 // chọn là nhãn có nút "×"; "+ Chọn bài" mở danh sách bài CRM đã gặp trên Page (listPagePosts, mới gặp trước, "Tải thêm
 // bài"). Giá trị là mã bài trên kênh (externalId: exceptPostIds, postIds của quy tắc). Bài chưa đọc được nội dung hiện
 // bằng mã.
+import { XIcon } from "lucide-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { listPagePosts, type PagePost } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { CONVERSATION_TOPIC } from "./kenhData";
-import { Button, ShadButton } from "../../ui";
+import { Button, ShadButton, Tip } from "../../ui";
 
 /** Tối đa bài mỗi danh sách (hợp đồng: maxItems 200). */
 export const POSTS_MAX = 200;
@@ -46,23 +47,25 @@ export function PostPicker({ pageId, label, value, onChange, disabled, error }: 
       {value.length > 0 && (
         <div className="lbs">
           {value.map((ext) => (
-            <span key={ext} className="lb lb-4" title={nameOf(byExt.get(ext), ext)}>
-              <span className="lb-name">{nameOf(byExt.get(ext), ext)}</span>
-              {!disabled && (
-                <ShadButton
-                  variant="outline"
-                  size="icon"
-                  type="button"
-                  className="ibtn size-tap rounded-r border-rule bg-paper"
-                  aria-label={`Bỏ bài ${nameOf(byExt.get(ext), ext)}`}
-                  onClick={() => {
-                    onChange(value.filter((x) => x !== ext));
-                  }}
-                >
-                  ×
-                </ShadButton>
-              )}
-            </span>
+            <Tip text={nameOf(byExt.get(ext), ext)}>
+              <span key={ext} className="lb lb-4">
+                <span className="lb-name">{nameOf(byExt.get(ext), ext)}</span>
+                {!disabled && (
+                  <ShadButton
+                    variant="outline"
+                    size="icon"
+                    type="button"
+                    className="ibtn size-tap rounded-r border-rule bg-paper"
+                    aria-label={`Bỏ bài ${nameOf(byExt.get(ext), ext)}`}
+                    onClick={() => {
+                      onChange(value.filter((x) => x !== ext));
+                    }}
+                  >
+                    <XIcon aria-hidden="true" />
+                  </ShadButton>
+                )}
+              </span>
+            </Tip>
           ))}
         </div>
       )}

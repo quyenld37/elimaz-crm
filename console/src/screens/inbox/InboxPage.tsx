@@ -279,7 +279,7 @@ export function InboxPage() {
             <ShadButton
               variant="ghost"
               type="button"
-              className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent info-scrim"
+              className="h-auto p-0 font-normal whitespace-normal info-scrim"
               aria-label="Đóng thông tin khách"
               tabIndex={infoOpen ? 0 : -1}
               onClick={() => {

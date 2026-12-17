@@ -12,7 +12,7 @@ import { Link } from "react-router";
 import { listBirthdayTodo, listCustomers } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { EmptyState, ErrorState, LoadingState, Card } from "../../ui";
+import { EmptyState, ErrorState, LoadingState, Card, Tip } from "../../ui";
 import { shortMoney } from "./HourChart";
 import { BIRTHDAY_LIMIT, TODO_REFRESH_MS } from "./TodoBlock";
 import { count } from "./format";
@@ -73,9 +73,11 @@ export function AttentionCustomers({ canBirthday, canCustomers, at }: Props) {
                 <b>{g.day}</b>
               </span>
               <span className="dash-nm">
-                <Link className="nm" to={`/khach/${g.customerId}`} title={g.fullName}>
-                  {g.fullName}
-                </Link>
+                <Tip text={g.fullName}>
+                  <Link className="nm" to={`/khach/${g.customerId}`}>
+                    {g.fullName}
+                  </Link>
+                </Tip>
                 <span className="xs muted">{`sinh nhật hôm nay · mã ${g.code}`}</span>
               </span>
             </li>
@@ -83,9 +85,11 @@ export function AttentionCustomers({ canBirthday, canCustomers, at }: Props) {
           {top !== undefined && (
             <li>
               <span className="dash-nm">
-                <Link className="nm" to={`/khach/${top.id}`} title={top.fullName}>
-                  {top.fullName}
-                </Link>
+                <Tip text={top.fullName}>
+                  <Link className="nm" to={`/khach/${top.id}`}>
+                    {top.fullName}
+                  </Link>
+                </Tip>
                 <span className="xs muted">
                   {[
                     "lâu không mua",

@@ -1,3 +1,4 @@
+import { tipOf } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Màn Kết nối vận chuyển /settings/carriers (Task 132; mockup docs/mockups/m3/ket-noi-van-chuyen.html trạng thái A, B,
 // D, E; HV03, HV04): bảng tài khoản đủ trạng thái, thêm tài khoản (ô khóa xóa sau khi lưu), Thay khóa, chỉ quyền xem,
@@ -68,14 +69,14 @@ describe("danh sách tài khoản (trạng thái A)", () => {
     expect(within(r).getByText("Cần cấp quyền lại").className).toContain("ui-chip-danger");
     const last = within(r).getByText("08:00 · 21/11 · Hãng từ chối khóa");
     expect(last.className).toContain("err-text");
-    expect(last.getAttribute("title")).toBe("08:00 · 21/11 · Hãng từ chối khóa");
+    expect(tipOf(last)).toBe("08:00 · 21/11 · Hãng từ chối khóa");
     // Chủ shop 04/12: "Lần kiểm gần nhất" gộp vào ô Trạng thái (cùng ô với chip), không còn cột riêng.
     expect(last.closest("td")).toBe(within(r).getByText("Cần cấp quyền lại").closest("td"));
     expect(screen.queryByRole("columnheader", { name: "Lần kiểm gần nhất" })).toBeNull();
     expect(within(r).getByRole("button", { name: "Thay khóa" })).toBeTruthy();
     const name = within(r).getByText(LONG_NAME);
     expect(name.className).toContain("ellip");
-    expect(name.getAttribute("title")).toBe(LONG_NAME);
+    expect(tipOf(name)).toBe(LONG_NAME);
   });
 
   it("lọc theo tên, hãng, kho trên trang", async () => {

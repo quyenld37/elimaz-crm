@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { getAttachmentUrl, type ChatAttachment } from "../../../api";
 import { errorMessage, unwrap } from "../../../app/errors";
-import { Button, ShadButton } from "../../../ui";
+import { Button, ShadButton, Tip } from "../../../ui";
 
 type Loaded =
   { state: "idle" } | { state: "loading" } | { state: "ready"; url: string } | { state: "error"; text: string };
@@ -70,7 +70,7 @@ function ImageAttachment({
       <ShadButton
         variant="ghost"
         type="button"
-        className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent att-img is-tall att-btn"
+        className="h-auto p-0 font-normal whitespace-normal att-img is-tall att-btn"
         aria-label={`${label}, bấm để xem`}
         disabled={notReady(a) || s.state === "loading"}
         onClick={load}
@@ -93,9 +93,9 @@ function FileAttachment({ conversationId, a }: { conversationId: string; a: Chat
         {ext}
       </span>
       <div className="grow">
-        <b className="ellip" title={name}>
-          {name}
-        </b>
+        <Tip text={name}>
+          <b className="ellip">{name}</b>
+        </Tip>
         <span className="xs muted ellip">
           {notReady(a)
             ? brokenText(a)

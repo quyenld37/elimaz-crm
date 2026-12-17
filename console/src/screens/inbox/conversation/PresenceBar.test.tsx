@@ -1,3 +1,4 @@
+import { tipOf } from "../../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Ai đang xem, đang trả lời (Task 175; mockup hoi-thoai.html trạng thái A, B; CH10; HV23).
 import { cleanup, act, fireEvent, renderHook, screen, waitFor } from "@testing-library/react";
@@ -64,7 +65,7 @@ describe("PresenceBar", () => {
     );
     renderConversation();
     expect(await screen.findByText("An đang trả lời…")).toBeTruthy();
-    expect(screen.getByText("+2").getAttribute("title")).toBe("Bình đang lên đơn\nChi đang xem");
+    expect(tipOf(screen.getByText("+2"))).toBe("Bình đang lên đơn\nChi đang xem");
     expect(screen.queryByText("Tôi đang xem")).toBeNull();
   });
 

@@ -4,7 +4,7 @@
 // do máy chủ trả. Bấm tên hãng mở Báo cáo đơn nhóm theo Hãng, lọc đúng hãng, cùng kỳ.
 import { Link } from "react-router";
 import { getSalesCarriersReport, type SalesCarrierRow, type SalesCarriersReport } from "../../api";
-import { DataTable, type DataColumn } from "../../ui";
+import { DataTable, type DataColumn, Tip } from "../../ui";
 import { unwrap } from "../../app/errors";
 import { CalcNote } from "./CalcNote";
 import { MoneyCell } from "./CellNumber";
@@ -73,9 +73,9 @@ function CarrierTable({ d, period }: { d: SalesCarriersReport; period: Period })
           {r.accountName !== undefined && r.accountName !== "" && (
             <>
               {" "}
-              <span className="nm muted" title={r.accountName}>
-                {r.accountName}
-              </span>
+              <Tip text={r.accountName}>
+                <span className="nm muted">{r.accountName}</span>
+              </Tip>
             </>
           )}
         </>

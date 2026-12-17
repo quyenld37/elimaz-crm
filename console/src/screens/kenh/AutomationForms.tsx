@@ -2,6 +2,7 @@
 // HV33, HV52 sửa, HV53): Tự ẩn comment, Tự trả lời comment, Tin chào, Nhắn lại khách chưa trả lời. Mỗi khối lưu riêng
 // (updateAutomationRule, kiểm version của quy tắc); giới hạn báo tại ô trước khi gửi (≤ 5 câu, ≤ 13 nút, nút ≤ 20 ký
 // tự); khối mà kênh không hỗ trợ bị ẩn hẳn (features). Quy tắc chưa cấu hình có version 0 (Task 165 quyết định 5).
+import { XIcon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import {
@@ -303,7 +304,7 @@ export function AutoReplyForm(p: RuleFormProps) {
                     setErrs((x) => ({ ...x, lines: undefined }));
                   }}
                 >
-                  ×
+                  <XIcon aria-hidden="true" />
                 </ShadButton>
               </div>
             );
@@ -507,7 +508,7 @@ export function GreetingForm(p: RuleFormProps) {
                     b.setInputs((x) => ({ ...x, qrs: x.qrs.filter((_, k) => k !== i) }));
                   }}
                 >
-                  ×
+                  <XIcon aria-hidden="true" />
                 </ShadButton>
               </span>
             ))}

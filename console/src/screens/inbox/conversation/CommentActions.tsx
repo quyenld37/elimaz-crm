@@ -10,7 +10,7 @@ import { useWriteAction } from "../../../app/idempotency";
 import { privateReplyLock } from "./conversationRules";
 import type { ReplyTarget } from "./MessageBubble";
 import { idem, sendErrorText } from "./messageWrites";
-import { ShadButton } from "../../../ui";
+import { ShadButton, Tip } from "../../../ui";
 
 const LOCK_TEXT = {
   used: "Đã nhắn riêng 1 tin cho comment này. Facebook chỉ cho một tin; khách trả lời thì nhắn tiếp ở hộp thư.",
@@ -73,10 +73,12 @@ export function CommentActions({ m, features, readOnly, nowMs, onChanged, onRepl
             Nhắn riêng
           </ShadButton>
           {lock !== null && (
-            <span className="reason" title={LOCK_TEXT[lock]}>
-              {`(${LOCK_SHORT[lock]})`}
-              <span className="sr-only">{` ${LOCK_TEXT[lock]}`}</span>
-            </span>
+            <Tip text={LOCK_TEXT[lock]}>
+              <span className="reason">
+                {`(${LOCK_SHORT[lock]})`}
+                <span className="sr-only">{` ${LOCK_TEXT[lock]}`}</span>
+              </span>
+            </Tip>
           )}
         </span>
       )}

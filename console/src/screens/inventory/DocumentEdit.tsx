@@ -7,7 +7,7 @@
 //   → câu "Không đủ hàng: còn N" ở hộp lỗi và ở đúng dòng, phiếu vẫn nháp.
 // - Tên mã hàng của dòng: API phiếu chỉ trả variantId, nên lấy từ kết quả tìm khi thêm dòng và từ số dư của kho
 //   (listBalances, cũng cho cột "Có thể bán").
-import { MinusIcon, PlusIcon } from "lucide-react";
+import { MinusIcon, PlusIcon, XIcon } from "lucide-react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
@@ -912,7 +912,7 @@ function LinesEditor(p: {
                   p.onChange(p.lines.filter((x) => x.variantId !== l.variantId));
                 }}
               >
-                ×
+                <XIcon aria-hidden="true" />
               </ShadButton>
             ),
           },

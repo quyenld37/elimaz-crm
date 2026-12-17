@@ -1,3 +1,4 @@
+import { tipOf } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Màn Quà sinh nhật (mockup docs/mockups/ux-1612 chốt 16/12; kế hoạch M5 Task 209 + Task 450): dòng cài đặt (lượt chạy
 // cuối, Đổi cài đặt, Chạy ngay… có hộp xác nhận), số tổng, khối Cần nhắn tay (chép mã, chép tin, mở Zalo, Đã nhắn),
@@ -197,7 +198,7 @@ describe("Cần nhắn tay", () => {
     ).toBe("https://zalo.me/0912345678");
     expect((await row(/Khách số 0/)).textContent).toContain("hôm nay");
     expect((await row(/Khách số -2/)).textContent).toContain("đã qua 2 ngày");
-    expect(screen.getByText(LONG_NAME).getAttribute("title")).toBe(LONG_NAME);
+    expect(tipOf(screen.getByText(LONG_NAME))).toBe(LONG_NAME);
     expect(within(screen.getByTestId("bg-todo")).getByText("4")).toBeTruthy();
     expect(document.body.textContent).not.toContain("0912345678");
   });

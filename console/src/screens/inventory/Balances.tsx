@@ -21,7 +21,6 @@ import { TOPICS, queryKey } from "../../app/queryClient";
 import {
   ActionMenu,
   Button,
-  buttonClass,
   cn,
   type DataColumn,
   DataTable,
@@ -40,6 +39,7 @@ import {
   StatTile,
   StatTiles,
   StatusChip,
+  Tip,
 } from "../../ui";
 import { coverUrl } from "../products/productRules";
 import { groupByProduct, inShelf, type ProductGroup } from "./stockRules";
@@ -196,12 +196,9 @@ export function Balances() {
           return (
             <span className="bal-item bal-indent">
               <ShadButton
-                variant="ghost"
+                variant="link"
                 type="button"
-                className={cn(
-                  "inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent",
-                  buttonClass("text", "sm"),
-                )}
+                className={cn("h-auto min-h-tap px-1.5 text-small text-primary-deep underline underline-offset-3", "")}
                 onClick={() => {
                   setAll((prev) => new Set(prev).add(r.code));
                 }}
@@ -250,9 +247,9 @@ export function Balances() {
             <span className="bal-meta">
               {wh !== undefined && (
                 <>
-                  <span className="bal-ell" title={wh.name}>
-                    {wh.name}
-                  </span>
+                  <Tip text={wh.name}>
+                    <span className="bal-ell">{wh.name}</span>
+                  </Tip>
                   <span aria-hidden="true">·</span>
                 </>
               )}
@@ -263,9 +260,9 @@ export function Balances() {
                 </>
               )}
               <ShadButton
-                variant="ghost"
+                variant="link"
                 type="button"
-                className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent bal-how"
+                className="h-auto p-0 font-normal bal-how"
                 onClick={() => {
                   setHow(true);
                 }}
@@ -520,11 +517,11 @@ function GroupCell({ g, open, onToggle }: { g: ProductGroup; open: boolean; onTo
   return (
     <span className="bal-item">
       <ShadButton
-        variant="ghost"
+        variant="link"
         type="button"
         className={cn(
-          "inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent",
-          cn(buttonClass("text", "sm"), "bal-tog"),
+          "h-auto min-h-tap px-1.5 text-small text-primary-deep underline underline-offset-3",
+          cn("", "bal-tog"),
         )}
         aria-expanded={open}
         aria-label={`${open ? "Thu gọn" : "Mở"} ${g.code}`}
@@ -536,13 +533,15 @@ function GroupCell({ g, open, onToggle }: { g: ProductGroup; open: boolean; onTo
       </ShadButton>
       <ProductThumbOf g={g} />
       <span className="bal-two">
-        <span className="bal-name" title={g.name}>
-          {g.name}
-        </span>
-        <span className="small muted num bal-ell" title={partial ? `${meta} (do bộ lọc hoặc chưa tải hết)` : undefined}>
-          {meta}
-          {short}
-        </span>
+        <Tip text={g.name}>
+          <span className="bal-name">{g.name}</span>
+        </Tip>
+        <Tip text={partial ? `${meta} (do bộ lọc hoặc chưa tải hết)` : undefined}>
+          <span className="small muted num bal-ell">
+            {meta}
+            {short}
+          </span>
+        </Tip>
         <span className="small muted num bal-ph">{`Giữ ${String(g.held)} · Lỗi ${String(g.damaged)}`}</span>
       </span>
     </span>
@@ -554,9 +553,9 @@ function VariantCell({ b, indent }: { b: Balance; indent: boolean }) {
   return (
     <span className={indent ? "bal-item bal-indent" : "bal-item"}>
       <span className="bal-two">
-        <span className="bal-name" title={name}>
-          {name}
-        </span>
+        <Tip text={name}>
+          <span className="bal-name">{name}</span>
+        </Tip>
         <span className="small muted num bal-ell">
           {b.sku} · {b.barcode}
         </span>

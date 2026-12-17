@@ -367,9 +367,9 @@ function Shell({ screens, grants, email, userId, banner, children }: LayoutProps
           {/* Ô cắm của màn (Hộp chat: chip "Khách chưa trả lời", chuông âm báo); màn khác để trống. */}
           <span id="top-slot" className="top-slot" />
           <ShadButton
-            variant="ghost"
+            variant="outline"
             type="button"
-            className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent top-search"
+            className="h-auto justify-start font-normal top-search"
             aria-label="Tìm mọi thứ"
             onClick={() => {
               setSearching(true);
@@ -420,7 +420,7 @@ function Shell({ screens, grants, email, userId, banner, children }: LayoutProps
           ))}
           <ShadButton
             variant="ghost"
-            className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent"
+            className="h-auto p-0 font-normal whitespace-normal"
             type="button"
             onClick={() => {
               setOpen(true);

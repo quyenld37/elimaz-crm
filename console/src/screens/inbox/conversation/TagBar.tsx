@@ -9,7 +9,7 @@ import { useTagWrite } from "../tagWrite";
 import { queryKey } from "../../../app/queryClient";
 import { tagClass } from "../inboxRules";
 import { detailKey } from "./messageWrites";
-import { ShadButton, cn } from "../../../ui";
+import { cn, ToggleChip } from "../../../ui";
 
 export interface TagBarProps {
   conversationId: string;
@@ -36,15 +36,10 @@ export function TagBar({ conversationId, tags }: TagBarProps) {
       {items.map((t) => {
         const on = has.has(t.id);
         return (
-          <ShadButton
-            variant="ghost"
+          <ToggleChip
             key={t.id}
-            type="button"
-            className={cn(
-              "inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent",
-              on ? `${tagClass(t.color)} tagbar-on` : `${tagClass(t.color)} tagbar-off`,
-            )}
-            aria-pressed={on}
+            className={cn(on ? `${tagClass(t.color)} tagbar-on` : `${tagClass(t.color)} tagbar-off`)}
+            pressed={on}
             disabled={write.pending}
             onClick={() => {
               void write.run({ tagId: t.id, on: !on }).then((r) => {
@@ -53,7 +48,7 @@ export function TagBar({ conversationId, tags }: TagBarProps) {
             }}
           >
             {t.name}
-          </ShadButton>
+          </ToggleChip>
         );
       })}
       {more > 0 && <span className="small muted tagbar-more">{`+${String(more)} nhãn ở tab Thông tin`}</span>}

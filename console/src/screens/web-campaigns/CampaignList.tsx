@@ -37,6 +37,7 @@ import {
   type TabItem,
   Tabs,
   toast,
+  Tip,
 } from "../../ui";
 import { CAMPAIGN_TOPIC, reloadCampaigns, storeCampaign, usePerms } from "./campaignData";
 import { DeleteDialog, StateDialog, type StateMode } from "./CampaignDialogs";
@@ -105,12 +106,9 @@ export const RESULT_DAYS = 365;
 function resultCell(r: SalesDiscountRow | undefined) {
   if (r === undefined || r.orders === 0) return <span className="muted">—</span>;
   return (
-    <span
-      className="small num"
-      title={`Tiền hàng trước giảm ${r.goods.toLocaleString("vi-VN")} ₫ (Báo cáo chiết khấu)`}
-    >
-      {`${r.orders.toLocaleString("vi-VN")} đơn · ${shortMoney(r.goods)}`}
-    </span>
+    <Tip text={`Tiền hàng trước giảm ${r.goods.toLocaleString("vi-VN")} ₫ (Báo cáo chiết khấu)`}>
+      <span className="small num">{`${r.orders.toLocaleString("vi-VN")} đơn · ${shortMoney(r.goods)}`}</span>
+    </Tip>
   );
 }
 
@@ -127,9 +125,9 @@ function columns(
       cell: (c) => (
         <div className="nm">
           <Link to={`/khuyen-mai/chien-dich/${c.id}`} className="nm-link">
-            <b className="ellip" title={c.name}>
-              {c.name}
-            </b>
+            <Tip text={c.name}>
+              <b className="ellip">{c.name}</b>
+            </Tip>
           </Link>
           <span className="small muted">{rowSub(c)}</span>
         </div>

@@ -6,7 +6,7 @@ import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { markBirthdayMessaged, type BirthdayGift, type BirthdayGiftList } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { Button, Count, Notice, Card, EmptyState } from "../../ui";
+import { Button, Count, Notice, Card, EmptyState, Tip } from "../../ui";
 import { ErrorBox } from "./BirthdayParts";
 import { TODO_LIMIT, headers, reloadBirthday } from "./birthdayData";
 import { birthdayInText, giftMessage, maskPhone, zaloLink } from "./birthdayRules";
@@ -59,9 +59,9 @@ export function TodoTab(o: {
               <b className="num">{g.day}</b>
             </span>
             <span className="bg-todo-who">
-              <b className="clamp2 wrap-any" title={g.fullName}>
-                {g.fullName}
-              </b>
+              <Tip text={g.fullName}>
+                <b className="clamp2 wrap-any">{g.fullName}</b>
+              </Tip>
               <span className="small muted">
                 <span className="num">{maskPhone(g.phone)}</span>
                 {" · "}

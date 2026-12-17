@@ -29,6 +29,7 @@ import {
   type DataColumn,
   Card,
   Bar,
+  Tip,
 } from "../../ui";
 import { AttentionCustomers } from "./AttentionCustomers";
 import { CalcNote } from "./CalcNote";
@@ -90,9 +91,9 @@ interface KpiProps {
 function Kpi({ label, value, money = false, sub, delta, cell, featured = false, extra, full }: KpiProps) {
   const { open, href } = useContext(CellContext);
   const v = money ? (
-    <span className="money" title={full}>
-      {value}
-    </span>
+    <Tip text={full}>
+      <span className="money">{value}</span>
+    </Tip>
   ) : (
     value
   );

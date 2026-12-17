@@ -1,6 +1,7 @@
 // Nhãn của hội thoại (Task 176; mockup khung-ben-phai.html trạng thái A "nhan"; CH07 phía màn hình): nhãn đang gắn (màu
 // theo tagClass của Inbox) có nút gỡ "×" (removeConversationTag); "+ Thêm" mở danh sách nhãn chưa gắn, chọn → gắn
 // (addConversationTag). Gắn, gỡ cần conversation.reply trên Page (máy chủ kiểm); người chỉ xem thấy nhãn, không có nút.
+import { XIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { listConversationTags, type ConversationTag } from "../../../api";
@@ -69,7 +70,7 @@ export function TagPicker({ conversationId, tags, canEdit }: TagPickerProps) {
                     void change({ tagId: t.id, on: false });
                   }}
                 >
-                  ×
+                  <XIcon aria-hidden="true" />
                 </ShadButton>
               )}
             </span>

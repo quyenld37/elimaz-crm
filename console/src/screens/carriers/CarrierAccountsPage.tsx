@@ -17,6 +17,7 @@ import {
   Stack,
   StatusChip,
   Tabs,
+  Tip,
 } from "../../ui";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -86,9 +87,9 @@ function accountColumns(
         // DESIGN.md mục Bảng: tên một dòng cắt "…" (đủ tên khi rê), chữ phụ một dòng; cột có bề ngang tối thiểu
         // (carriers.css .ten) để không bị các cột khác dồn còn vài ký tự ở 1280.
         <div className="ten">
-          <b className="ellip" title={a.name}>
-            {a.name}
-          </b>
+          <Tip text={a.name}>
+            <b className="ellip">{a.name}</b>
+          </Tip>
           {/* Loại và môi trường là chữ phụ một dòng (không chip giữa dòng chữ). */}
           <span className="small muted ellip">
             {a.mode === "api" ? `${accountKind(a)} · ${ENV_TEXT[a.environment]}` : accountKind(a)}
@@ -132,12 +133,11 @@ function accountColumns(
           <div className="trang-thai">
             <StatusChip tone={chip.tone}>{chip.text}</StatusChip>
             {line !== null && (
-              <span
-                className={["small clamp2", line.muted ? "muted" : "num", line.err ? "err-text" : ""].join(" ")}
-                title={line.text}
-              >
-                {line.text}
-              </span>
+              <Tip text={line.text}>
+                <span className={["small clamp2", line.muted ? "muted" : "num", line.err ? "err-text" : ""].join(" ")}>
+                  {line.text}
+                </span>
+              </Tip>
             )}
           </div>
         );

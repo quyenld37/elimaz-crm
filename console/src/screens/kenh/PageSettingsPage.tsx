@@ -4,6 +4,7 @@
 // Live (mẫu xin địa chỉ, khung giờ → nguồn đơn; hạn đơn nháp ở Cài đặt đơn của M2, Q2), nguồn đơn và nâng cao (đọc
 // comment định kỳ, tuổi tối đa của sự kiện). Ba khối sau cùng ghi một bản cài đặt Page (updatePageSettings): mỗi khối
 // chỉ đổi trường của mình trên bản mới nhất; trường của khối đã bị người khác đổi so với lúc mở → "Có người vừa sửa".
+import { XIcon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router";
@@ -431,7 +432,7 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
                       setErrs([]);
                     }}
                   >
-                    ×
+                    <XIcon aria-hidden="true" />
                   </ShadButton>
                 </div>
                 {err !== undefined && <span className="field-err">{err}</span>}
@@ -648,7 +649,7 @@ function SectionList(p: { rows: readonly SectionRow[]; value: SectionKey; onPick
           variant="ghost"
           key={r.key}
           type="button"
-          className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent set-item"
+          className="h-auto justify-start p-0 text-left font-normal whitespace-normal set-item"
           aria-current={r.key === p.value ? "true" : undefined}
           onClick={() => {
             p.onPick(r.key);

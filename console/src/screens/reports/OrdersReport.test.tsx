@@ -1,3 +1,4 @@
+import { waitTip } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Báo cáo đơn /bao-cao/don (Task 240, M6-17; mockup docs/m6/mockup/don.html trạng thái A–F; BC02): số của kịch bản chín
 // đơn, bấm ô số mở danh sách chi tiết, cơ sở ngày hoàn tất ẩn cột null, bộ lọc nhiều lựa chọn, chạy nền, xuất Excel.
@@ -56,7 +57,7 @@ describe("OrdersReport — số liệu kịch bản chín đơn", () => {
 
   it("tên nhân viên 120 ký tự: cắt bằng dấu ba chấm, có title đủ tên; bảng nằm trong khung cuộn ngang", async () => {
     renderSales(fakeSales(), PATH);
-    const name = await screen.findByTitle(LONG_NAME);
+    const name = await waitTip(LONG_NAME);
     expect(name.className).toContain("nm");
     expect(name.closest(".ui-dt-scroll")).not.toBeNull();
   });

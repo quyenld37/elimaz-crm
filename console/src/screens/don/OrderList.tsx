@@ -43,7 +43,6 @@ import {
   BulkBar,
   type BulkProblem,
   Button,
-  buttonClass,
   Checkbox,
   cn,
   Count,
@@ -64,6 +63,8 @@ import {
   usePickQueue,
   useWorkQueue,
   WorkSplit,
+  Tip,
+  ToggleChip,
 } from "../../ui";
 import { displayPhone } from "../len-don/orderRules";
 import { coverPicture } from "../products/productRules";
@@ -625,11 +626,11 @@ export function OrderList() {
         <span className="o-code">
           <span className="o-code-top">
             <ShadButton
-              variant="ghost"
+              variant="link"
               type="button"
               className={cn(
-                "inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent",
-                cn(buttonClass("text", "sm"), "num o-code-btn"),
+                "h-auto min-h-tap px-1.5 text-small text-primary-deep underline underline-offset-3",
+                cn("", "num o-code-btn"),
               )}
               onClick={() => {
                 pick.open(o.id);
@@ -650,9 +651,9 @@ export function OrderList() {
       cell: (o) => (
         <span className="o-cus">
           <span className="o-name">
-            <span className="ellip" title={o.customerName}>
-              {o.customerName}
-            </span>
+            <Tip text={o.customerName}>
+              <span className="ellip">{o.customerName}</span>
+            </Tip>
             {o.customerOftenReturns === true && <StatusChip tone="attention">Hay hoàn</StatusChip>}
           </span>
           <CustomerSub o={o} />
@@ -688,9 +689,9 @@ export function OrderList() {
         o.careBy === undefined ? (
           <span className="muted">Chưa giao ai</span>
         ) : (
-          <span className="ellip o-care" title={o.careBy.name}>
-            {o.careBy.name}
-          </span>
+          <Tip text={o.careBy.name}>
+            <span className="ellip o-care">{o.careBy.name}</span>
+          </Tip>
         ),
     },
     {
@@ -816,12 +817,10 @@ export function OrderList() {
               {PACK_STEPS.map((st) => {
                 const n = stepCount(st);
                 return (
-                  <ShadButton
-                    variant="ghost"
+                  <ToggleChip
                     key={st}
-                    type="button"
-                    className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent o-qchip"
-                    aria-pressed={step === st}
+
+                    pressed={step === st}
                     onClick={() => {
                       pickStep(st);
                     }}
@@ -833,15 +832,13 @@ export function OrderList() {
                         <Count n={n} />
                       </>
                     )}
-                  </ShadButton>
+                  </ToggleChip>
                 );
               })}
               {step === "to_pack" && (
-                <ShadButton
-                  variant="ghost"
-                  type="button"
-                  className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent o-qchip o-qchip-end"
-                  aria-pressed={unprinted}
+                <ToggleChip
+                  className="o-qchip-end"
+                  pressed={unprinted}
                   onClick={() => {
                     setUnprinted((v) => !v);
                     resetSelection();
@@ -854,17 +851,14 @@ export function OrderList() {
                       <Count n={counts.data.toPackUnprinted} alert={counts.data.toPackUnprinted > 0} />
                     </>
                   )}
-                </ShadButton>
+                </ToggleChip>
               )}
             </div>
           )}
           {group !== "all" && !isPack && (
             <div className="o-quick" role="group" aria-label={`Nhãn trong nhóm ${groupText}`}>
-              <ShadButton
-                variant="ghost"
-                type="button"
-                className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent o-qchip"
-                aria-pressed={sub === ""}
+              <ToggleChip
+                pressed={sub === ""}
                 onClick={() => {
                   setSub("");
                   resetSelection();
@@ -877,17 +871,15 @@ export function OrderList() {
                     <Count n={groupCount} />
                   </>
                 )}
-              </ShadButton>
+              </ToggleChip>
               {(groupLabels ?? []).map((l) => {
                 const n = countOf(l);
                 const red = isAttention(l) && (n ?? 0) > 0;
                 return (
-                  <ShadButton
-                    variant="ghost"
+                  <ToggleChip
                     key={l}
-                    type="button"
-                    className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent o-qchip"
-                    aria-pressed={sub === l}
+
+                    pressed={sub === l}
                     onClick={() => {
                       setSub(sub === l ? "" : l);
                       resetSelection();
@@ -901,7 +893,7 @@ export function OrderList() {
                       </>
                     )}
                     {red && <span className="sr-only"> cần xử lý</span>}
-                  </ShadButton>
+                  </ToggleChip>
                 );
               })}
             </div>

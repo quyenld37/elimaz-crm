@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Băng trạng thái tài khoản kênh trên đầu danh sách (Task 174; mockup inbox.html trạng thái C; HT15 phía màn hình,
 // HV08): Page chỉ xem, Page mất kết nối; Page bình thường, đã ngắt không có băng; nút sang Kênh kết nối chỉ khi có quyền.
+import { findTip } from "../../ui/tipTestkit";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it } from "vitest";
@@ -30,7 +31,7 @@ it("Page read_only và Page degraded → đúng hai câu băng; Page bình thư�
   expect(screen.queryByText(/chế độ chỉ xem/)).toBeNull();
   expect(screen.queryByText(/ELIMAZ Sale/)).toBeNull();
   expect(screen.getByText("Page ELIMAZ Official mất kết nối.")).toBeTruthy();
-  expect(screen.getByTitle(/đổi mật khẩu hoặc gỡ quyền/)).toBeTruthy();
+  expect(findTip(/đổi mật khẩu hoặc gỡ quyền/)).toBeTruthy();
   expect(screen.queryByText(/ELIMAZ Kids/)).toBeNull();
   expect(screen.queryByText(/ELIMAZ Cũ/)).toBeNull();
   expect(screen.getByRole("link", { name: "Kết nối lại" }).getAttribute("href")).toBe("/settings/channels");
@@ -52,7 +53,7 @@ it("Page mất kết nối mà đang chỉ xem: chỉ băng mất kết nối; k
     </MemoryRouter>,
   );
   expect(screen.getByText("Page ELIMAZ Official mất kết nối.")).toBeTruthy();
-  expect(screen.getByTitle(/Meta đang hạn chế Page này/)).toBeTruthy();
+  expect(findTip(/Meta đang hạn chế Page này/)).toBeTruthy();
   expect(screen.queryByText(/chế độ chỉ xem/)).toBeNull();
   expect(screen.queryByRole("link")).toBeNull();
 });

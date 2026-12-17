@@ -227,3 +227,16 @@ vaul (Drawer), tw-animate-css; Tailwind và Radix giữ (shadcn dựng trên hai
 ## Reviewer
 
 Kết luận: Bỏ qua: chủ shop 16/12 (phiên điều phối ghi dấu bỏ reviewer cho Task 704); ci-task xanh, run 49866995763
+
+### Đợt 10 (17/12): chữ rê chuột, nút bị gỡ kiểu
+
+- Thuộc tính `title` (81 chỗ trong màn, cộng Button/IconButton/ActionMenu/Chip/Count) → `ui/Tip` dựng trên Tooltip shadcn.
+  Tip luôn giữ cùng cây phần tử (không chữ thì không mở) để React không dựng lại nút khi lý do khóa lúc có lúc không.
+  Đổi hành vi: chữ hiện sau 300 ms rê chuột hoặc khi focus bàn phím, kiểu Tooltip thay khung vàng của trình duyệt;
+  nút đang khóa không nhận rê chuột nên lý do khóa vẫn đọc ở dòng chữ dưới nút như trước.
+  Test: `ui/tipTestkit` (`tipOf`, `findTip`, `waitTip`) thay `getByTitle`/`getAttribute("title")` ở 22 tệp test.
+- 34 nút ShadButton mang lớp gỡ hết kiểu → biến thể shadcn đúng việc: nút chữ `link`, nút × `ghost` cỡ `icon-xs` có
+  XIcon, ô tìm đầu trang `outline`, vùng bấm (ảnh, dòng chọn) `ghost` chỉ thêm `h-auto p-0`; ô lọc bật/tắt (màn Đơn,
+  "Khách chưa trả lời", nhãn hội thoại) → `ui/ToggleChip` dựng trên Toggle shadcn. Ký tự × còn lại trong 13 tệp → XIcon.
+- Chưa làm (cần chủ shop chọn): component trong `src/ui` còn tên lớp cũ (`card`, `chip-*`, `tag`, `ui-dt-*`, `ui-btn`…)
+  làm móc cho khoảng 450 luật CSS của các màn; gỡ móc là viết lại các luật đó, tức phiên chuyển CSS sang Tailwind.

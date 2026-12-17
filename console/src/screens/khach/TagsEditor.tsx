@@ -2,6 +2,7 @@
 // nhãn theo quy tắc ghi "theo quy tắc" và không có nút gỡ (quy tắc tự gắn, tự gỡ); ô "+ Thêm nhãn" có các nhãn chưa gắn tay.
 // Máy chủ trả mỗi nhãn một dòng: nguồn "staff" khi có ít nhất một dòng gắn tay (queries/customer/tags.sql
 // ListGroupTags), nên nhãn đang theo quy tắc vẫn gắn tay thêm được; gỡ tay chỉ gỡ dòng gắn tay. Cần customer.write.
+import { XIcon } from "lucide-react";
 import { Select, ShadButton, StatusChip, Card } from "../../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { addCustomerTag, removeCustomerTag, type Customer } from "../../api";
@@ -44,15 +45,16 @@ export function TagsEditor({ customer, canWrite }: { customer: Customer; canWrit
               {canWrite && (
                 <ShadButton
                   variant="ghost"
+                  size="icon-xs"
                   type="button"
-                  className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent k-tag-x"
+                  className="k-tag-x"
                   aria-label={`Gỡ nhãn ${l.tag.name}`}
                   disabled={write.pending}
                   onClick={() => {
                     void run(l.tag.id, false);
                   }}
                 >
-                  ×
+                  <XIcon aria-hidden="true" />
                 </ShadButton>
               )}
             </StatusChip>

@@ -24,6 +24,7 @@ import {
   StatusChip,
   toast,
   Label,
+  Tip,
 } from "../../ui";
 import { copyText } from "../errors/errorsRules";
 import {
@@ -51,9 +52,9 @@ const columnsFor = (onOpen: (r: AuditLog) => void): readonly DataColumn<AuditLog
     // H18: nút căng ra cả dòng; bấm chỗ nào trên dòng cũng mở khung chi tiết.
     cell: (r) => (
       <ShadButton
-        variant="ghost"
+        variant="link"
         type="button"
-        className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent row-link num small"
+        className="h-auto p-0 font-normal row-link num small"
         aria-label={`Xem chi tiết: ${actionText(r.action)}`}
         onClick={() => {
           onOpen(r);
@@ -95,13 +96,13 @@ const columnsFor = (onOpen: (r: AuditLog) => void): readonly DataColumn<AuditLog
       const ent = entityText(r);
       return (
         <div className="au-who au-ent">
-          <span className="ellip" title={ent.label}>
-            {ent.label}
-          </span>
+          <Tip text={ent.label}>
+            <span className="ellip">{ent.label}</span>
+          </Tip>
           {ent.id !== undefined && (
-            <span className="small muted num ellip" title={ent.id}>
-              {ent.id}
-            </span>
+            <Tip text={ent.id}>
+              <span className="small muted num ellip">{ent.id}</span>
+            </Tip>
           )}
         </div>
       );

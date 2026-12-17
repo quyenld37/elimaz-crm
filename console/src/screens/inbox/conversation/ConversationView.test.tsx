@@ -1,3 +1,4 @@
+import { tipOf } from "../../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Khung hội thoại (Task 175; mockup hoi-thoai.html; CH01 phía hội thoại, CH06 "Nhận", đổi trạng thái, đã đọc).
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -103,7 +104,7 @@ describe("ConversationView", () => {
     expect(await screen.findByText("An đang xem")).toBeTruthy();
     expect(screen.queryByText("Bình đang xem")).toBeNull();
     const more = screen.getByText("+4");
-    expect(more.getAttribute("title")).toBe("Bình đang xem\nChi đang xem\nDũng đang xem\nEm đang xem");
+    expect(tipOf(more)).toBe("Bình đang xem\nChi đang xem\nDũng đang xem\nEm đang xem");
   });
 
   it("C7: ô soạn là con trực tiếp của khung hội thoại, sau khung tin cuộn riêng (dính đáy)", async () => {

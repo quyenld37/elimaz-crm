@@ -1,3 +1,4 @@
+import { findTip } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Danh sách khách (mockup docs/mockups/m2/khach-danh-sach.html trạng thái A–C; HV26). Kế hoạch M2 Task M2-29, Step 1:
 // tìm "5678" hiện cả hai khách có đuôi đó.
@@ -188,8 +189,8 @@ describe("Nhóm khách (Task 573, HV19; mockup man-chinh mục 7)", () => {
     });
     expect(screen.getByRole("tab", { name: /Tất cả/ }).getAttribute("aria-selected")).toBe("true");
     // Số lớn hiện 99+, số thật ở title (huy hiệu Count).
-    expect(screen.getByTitle("4511")).toBeTruthy();
-    expect(screen.getByTitle("1204")).toBeTruthy();
+    expect(findTip("4511")).toBeTruthy();
+    expect(findTip("1204")).toBeTruthy();
   });
 
   it("bấm một nhóm gửi segment; câu giải thích dùng ngưỡng của shop; Tất cả bỏ segment", async () => {

@@ -6,7 +6,7 @@ import { getSalesBestSellers, type SalesBestSellerRow } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { Link } from "react-router";
-import { EmptyState, ErrorState, LoadingState, ProductThumb, Card } from "../../ui";
+import { EmptyState, ErrorState, LoadingState, ProductThumb, Card, Tip } from "../../ui";
 import { coverPicture } from "../products/productRules";
 import { shortMoney } from "./HourChart";
 import { count, dayLabel, vnd } from "./format";
@@ -80,14 +80,14 @@ function TopRow({ r, rank }: { r: SalesBestSellerRow; rank: number }) {
       </span>
       <ProductThumb {...(pic.kind === "ready" ? { src: pic.src } : {})} alt={r.name} />
       <span className="dash-nm">
-        <span className="nm" title={r.name}>
-          {r.name}
-        </span>
+        <Tip text={r.name}>
+          <span className="nm">{r.name}</span>
+        </Tip>
         <span className="xs muted">{`${count(r.quantity)} cái`}</span>
       </span>
-      <span className="num dash-amt" title={vnd(r.goodsAmount)}>
-        {shortMoney(r.goodsAmount)}
-      </span>
+      <Tip text={vnd(r.goodsAmount)}>
+        <span className="num dash-amt">{shortMoney(r.goodsAmount)}</span>
+      </Tip>
     </li>
   );
 }

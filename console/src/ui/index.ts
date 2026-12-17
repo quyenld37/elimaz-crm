@@ -130,3 +130,5 @@ export { RadioGroup as ShadRadioGroup, RadioGroupItem as ShadRadioGroupItem } fr
 export { Card, type CardProps } from "./Card";
 export { Label } from "./Label";
 export { SuggestList, SuggestOption, type SuggestOptionProps } from "./Suggest";
+export { Tip } from "./Tip";
+export { ToggleChip } from "./ToggleChip";

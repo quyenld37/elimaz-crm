@@ -32,10 +32,7 @@ function Row({ c, current, onSelect }: { c: LiveComment; current: boolean; onSel
     <ShadButton
       variant="ghost"
       type="button"
-      className={cn(
-        "inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent",
-        done ? "lc is-done" : "lc",
-      )}
+      className={cn("h-auto justify-start p-0 text-left font-normal whitespace-normal", done ? "lc is-done" : "lc")}
       aria-current={current ? "true" : undefined}
       onClick={() => {
         onSelect(c);

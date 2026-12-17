@@ -1,3 +1,4 @@
+import { tipOf } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Màn Góp ý /khach/gop-y (kế hoạch M5 Task 461; mockup docs/mockups/m5/feedback.html trạng thái A, C; HV22): lọc trạng
 // thái, chủ đề, khách; dòng hiện chủ đề, mức bằng chữ, nội dung thuần, người gửi, liên kết hồ sơ; dòng mở đổi trạng
@@ -119,7 +120,7 @@ describe("Danh sách góp ý", () => {
     // Tên dài một dòng, cắt "…", đủ chữ ở title.
     const who = within(r4).getByText(`${LONG_NAME} · 0987 654 321`);
     expect(who.className).toContain("fb-name");
-    expect(who.getAttribute("title")).toBe(`${LONG_NAME} · 0987 654 321`);
+    expect(tipOf(who)).toBe(`${LONG_NAME} · 0987 654 321`);
     expect(within(r4).getByText("Đã phản hồi")).toBeTruthy();
 
     const r5 = await row("Đà Nẵng");

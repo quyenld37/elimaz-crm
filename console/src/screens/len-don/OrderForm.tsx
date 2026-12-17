@@ -5,7 +5,7 @@
 // Chế độ sửa (prop edit, Task 85, HV23): cùng form điền sẵn từ đơn, khách cố định, phần ngoài editScope khóa kèm lý do;
 // gửi updateOrder với version đã đọc và chỉ trường đã đổi (buildUpdate). 409 version_conflict: giữ nguyên phần đang
 // gõ, câu báo và nút "Tải lại đơn" (bên gọi dựng lại form từ bản mới).
-import { MinusIcon, PlusIcon } from "lucide-react";
+import { MinusIcon, PlusIcon, XIcon } from "lucide-react";
 import {
   ActionBar,
   ActionMenu,
@@ -805,7 +805,7 @@ export function OrderForm({
                                 setLines((ls) => ls.filter((_, j) => j !== i));
                               }}
                             >
-                              ×
+                              <XIcon aria-hidden="true" />
                             </ShadButton>
                           ),
                         },

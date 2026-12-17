@@ -23,6 +23,7 @@ import {
   Steps,
   type ActionMenuItem,
   Card,
+  Tip,
 } from "../../ui";
 import {
   addOrderNote,
@@ -87,9 +88,9 @@ function itemColumns(items: readonly OrderItem[]): DataColumn<OrderItem>[] {
             <ProductThumb src={pic?.kind === "ready" ? pic.src : undefined} alt={`Ảnh ${it.sku}`} />
             {/* ux-0312 don-chi-tiet: tên một dòng cắt "…", mã SKU ở dòng phụ. */}
             <span className="o-line-txt">
-              <span className="o-line-nm" title={it.name}>
-                {it.name}
-              </span>
+              <Tip text={it.name}>
+                <span className="o-line-nm">{it.name}</span>
+              </Tip>
               <span className="small muted num">{it.sku}</span>
             </span>
           </span>
@@ -505,9 +506,11 @@ function OrderView({ o, refetch }: { o: Order; refetch: () => void }) {
                 </div>
               </div>
               {waitsApproval && settings.data !== undefined && (
-                <p className="small muted" title="Mỗi dòng giữ giá lúc đặt kể cả khi giá sản phẩm đổi sau.">
-                  {`Giảm tay ${bpText(bp)} · vượt mức ${bpText(settings.data.discountApprovalThresholdBp)} của shop (${formatMoney(t.lineDiscountTotal + t.orderDiscount)})`}
-                </p>
+                <Tip text={"Mỗi dòng giữ giá lúc đặt kể cả khi giá sản phẩm đổi sau."}>
+                  <p className="small muted">
+                    {`Giảm tay ${bpText(bp)} · vượt mức ${bpText(settings.data.discountApprovalThresholdBp)} của shop (${formatMoney(t.lineDiscountTotal + t.orderDiscount)})`}
+                  </p>
+                </Tip>
               )}
             </Card>
 

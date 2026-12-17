@@ -1,3 +1,4 @@
+import { tipOf } from "../../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Màn Hàng hoàn đơn cũ (Task 273; mockup docs/mockups/m7/hang-hoan-don-cu.html, trạng thái A–C).
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -104,7 +105,7 @@ describe("A: nhập một kiện", () => {
     renderScreens(screens, "/kho/hang-hoan-cu");
     const btn = await screen.findByRole("button", { name: "Nhập kho" });
     expect((btn as HTMLButtonElement).disabled).toBe(true);
-    expect(btn.getAttribute("title")).toBe("Thêm ít nhất một món và mã tham chiếu thì nút mở.");
+    expect(tipOf(btn)).toBe("Thêm ít nhất một món và mã tham chiếu thì nút mở.");
     expect(screen.getByText("Chưa có món nào")).toBeTruthy();
   });
 

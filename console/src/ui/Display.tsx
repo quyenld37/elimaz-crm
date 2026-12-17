@@ -9,6 +9,7 @@ import { XIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Progress as ShadProgress } from "@/components/ui/progress";
 import { cn } from "./cn";
+import { Tip } from "./Tip";
 import { formatPercentBp } from "./fieldFormat";
 import type { Tone } from "./statusTone";
 
@@ -58,18 +59,19 @@ export function Chip({
   children: ReactNode;
 }) {
   return (
-    <Badge
-      variant="outline"
-      title={title}
-      className={cn(
-        "chip h-auto min-h-6 max-w-full rounded-full px-2.5 text-xs leading-[1.4] font-medium whitespace-normal",
-        look !== "plain" && `chip-${look}`,
-        CHIP_LOOK[look],
-        className,
-      )}
-    >
-      {children}
-    </Badge>
+    <Tip text={title}>
+      <Badge
+        variant="outline"
+        className={cn(
+          "chip h-auto min-h-6 max-w-full rounded-full px-2.5 text-xs leading-[1.4] font-medium whitespace-normal",
+          look !== "plain" && `chip-${look}`,
+          CHIP_LOOK[look],
+          className,
+        )}
+      >
+        {children}
+      </Badge>
+    </Tip>
   );
 }
 
@@ -122,16 +124,17 @@ export function RemovableChip({
 export function Count({ n, alert = false }: { n: number; alert?: boolean }) {
   const text = n > 99 ? "99+" : String(Math.max(0, Math.trunc(n)));
   return (
-    <Badge
-      variant={alert ? "destructive" : "secondary"}
-      className={cn(
-        "ui-count h-5 min-w-5 rounded-full px-1.5 text-2xs leading-none font-semibold",
-        alert ? "ui-count-red bg-buy text-paper" : "bg-transparent text-label",
-      )}
-      title={String(n)}
-    >
-      {text}
-    </Badge>
+    <Tip text={text === String(n) ? undefined : String(n)}>
+      <Badge
+        variant={alert ? "destructive" : "secondary"}
+        className={cn(
+          "ui-count h-5 min-w-5 rounded-full px-1.5 text-2xs leading-none font-semibold",
+          alert ? "ui-count-red bg-buy text-paper" : "bg-transparent text-label",
+        )}
+      >
+        {text}
+      </Badge>
+    </Tip>
   );
 }
 

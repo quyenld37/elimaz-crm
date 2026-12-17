@@ -26,6 +26,7 @@ import {
   normalizePhone,
   phoneError,
   type DataColumn,
+  Tip,
 } from "../../ui";
 import { useContactFields } from "./ctvFields";
 import { ActionDialog } from "./ActionDialog";
@@ -72,9 +73,9 @@ function columns(): readonly DataColumn<AffiliateListItem>[] {
       grow: true,
       phone: "title",
       cell: (a) => (
-        <span className="ellip" title={a.fullName}>
-          {a.fullName}
-        </span>
+        <Tip text={a.fullName}>
+          <span className="ellip">{a.fullName}</span>
+        </Tip>
       ),
     },
     { key: "tier", header: "Nhóm", phone: "hide", cell: (a) => TIER_LABEL[a.tier] },

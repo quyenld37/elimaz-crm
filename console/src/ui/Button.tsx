@@ -1,10 +1,11 @@
 // Nút duy nhất của CRM (Task 562, mockup bộ component mục 1). Mỗi màn tối đa một nút "primary". Nút khóa phải nói lý do
 // (`disabledReason`), không chỉ chuyển xám; nút đang chạy giữ nguyên bề rộng và không bấm lại được.
 import { cn } from "./cn";
-import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useId, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
 import { Button as ShadButton, buttonVariants as shadcnButton } from "@/components/ui/button";
 import { Spinner as ShadSpinner } from "@/components/ui/spinner";
 import { Link } from "react-router";
+import { Tip } from "./Tip";
 
 export type ButtonVariant = "primary" | "secondary" | "danger" | "danger-line" | "text";
 
@@ -100,6 +101,7 @@ export function Button({
   download,
   children,
   type = "button",
+  title,
   ...rest
 }: ButtonProps) {
   const whyId = useId();
@@ -113,30 +115,31 @@ export function Button({
       {loading && loadingLabel !== undefined && <span className="sr-only">{loadingLabel}</span>}
     </>
   );
-  if (to !== undefined && !blocked) {
-    return (
+  const asLink = (child: ReactElement) => (
+    <Tip text={title}>
       <ShadButton asChild variant={VARIANT[variant]} size={shadSize(size)} className={extraClass(variant, size, false)}>
-        <Link to={to} aria-label={rest["aria-label"]}>
-          {body}
-        </Link>
+        {child}
       </ShadButton>
+    </Tip>
+  );
+  if (to !== undefined && !blocked)
+    return asLink(
+      <Link to={to} aria-label={rest["aria-label"]}>
+        {body}
+      </Link>,
     );
-  }
-  if (href !== undefined && !blocked) {
-    return (
-      <ShadButton asChild variant={VARIANT[variant]} size={shadSize(size)} className={extraClass(variant, size, false)}>
-        <a
-          href={href}
-          target={target}
-          rel={target === "_blank" ? "noreferrer noopener" : undefined}
-          download={download}
-          aria-label={rest["aria-label"]}
-        >
-          {body}
-        </a>
-      </ShadButton>
+  if (href !== undefined && !blocked)
+    return asLink(
+      <a
+        href={href}
+        target={target}
+        rel={target === "_blank" ? "noreferrer noopener" : undefined}
+        download={download}
+        aria-label={rest["aria-label"]}
+      >
+        {body}
+      </a>,
     );
-  }
   const button = (
     <ShadButton
       {...rest}
@@ -151,10 +154,10 @@ export function Button({
       {body}
     </ShadButton>
   );
-  if (disabledReason === undefined) return button;
+  if (disabledReason === undefined) return <Tip text={title}>{button}</Tip>;
   return (
     <span className="ui-btn-wrap inline-flex flex-col items-start gap-1">
-      {button}
+      <Tip text={title}>{button}</Tip>
       <span className="ui-btn-why max-w-[28ch] text-xs text-muted-foreground" id={whyId}>
         {disabledReason}
       </span>

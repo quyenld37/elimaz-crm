@@ -33,6 +33,7 @@ import {
   Switch,
   statusTone,
   Card,
+  Tip,
 } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 import { ConfirmDialog } from "./settingsKit";
@@ -331,9 +332,9 @@ function ChannelRow({
       <PageAvatar name={a.name} url={a.pictureUrl} channel={a.channel} />
       <div className="stack-sm">
         <div className="row">
-          <b className="ellip" title={a.name}>
-            {a.name}
-          </b>
+          <Tip text={a.name}>
+            <b className="ellip">{a.name}</b>
+          </Tip>
           {a.status !== "active" && (
             <StatusChip
               tone={

@@ -1,5 +1,6 @@
 // Form của banner đang chọn (mockup trạng thái A: banner ảnh; B: banner giảm giá). Mọi thay đổi chỉ sửa danh sách đang
 // sửa trên màn (onChange); lưu là lưu cả danh sách (BannerEditor). Chữ để trống = website tự điền.
+import { XIcon } from "lucide-react";
 import type { HomeBanner, HomeBannerKind, HomeBannerLinkKind, HomeBannerList } from "../../api";
 import { BannerImage, type BannerImageProps } from "./BannerImage";
 import {
@@ -178,14 +179,15 @@ function Pins(p: BannerFormProps & { set: (x: Partial<HomeBanner>) => void }) {
                 {name}
                 <ShadButton
                   variant="ghost"
-                  className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent"
+                  size="icon-xs"
+
                   type="button"
                   aria-label={`Bỏ ghim ${name}`}
                   onClick={() => {
                     p.set({ productIds: pins.filter((x) => x !== id) });
                   }}
                 >
-                  ×
+                  <XIcon aria-hidden="true" />
                 </ShadButton>
               </Tag>
             );

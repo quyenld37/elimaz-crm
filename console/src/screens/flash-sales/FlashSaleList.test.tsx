@@ -1,3 +1,4 @@
+import { tipOf } from "../../ui/tipTestkit";
 import { clickRowAction } from "../../ui/rowActionTestkit";
 // @vitest-environment jsdom
 // Danh sách đợt flash sale (mockup docs/mockups/m5/flash-sales.html trạng thái A, B, H). Kế hoạch M5 Task 206 Step 1:
@@ -84,7 +85,7 @@ describe("Danh sách", () => {
       expect(within(rowOf(n)).getByRole("button", { name: item })).toBeTruthy();
     }
     const name = screen.getByText(LONG_NAME);
-    expect(name.getAttribute("title")).toBe(LONG_NAME);
+    expect(tipOf(name)).toBe(LONG_NAME);
     expect(name.className).toContain("ellip");
   });
 

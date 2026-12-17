@@ -10,7 +10,7 @@ import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { shortTime } from "../../app/time";
 import { LABEL_TEXT } from "../don/labels";
-import { Button, DataTable, IconButton, LoadingState, Notice, type DataColumn } from "../../ui";
+import { Button, DataTable, IconButton, LoadingState, Notice, type DataColumn, Tip } from "../../ui";
 import { METRIC_TITLE, basisText, cellTitle, channelName, type Cell } from "./cells";
 import { count, periodText, vnd } from "./format";
 
@@ -105,9 +105,9 @@ export function DrilldownPanel({
         r.careByName === undefined || r.careByName === "" ? (
           <span className="nm muted">Chưa phân công</span>
         ) : (
-          <span className="nm" title={r.careByName}>
-            {r.careByName}
-          </span>
+          <Tip text={r.careByName}>
+            <span className="nm">{r.careByName}</span>
+          </Tip>
         ),
     },
     {

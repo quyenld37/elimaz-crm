@@ -1,3 +1,4 @@
+import { findTip } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Tồn kho (Task 241, M6-18; mockup docs/m6/mockup/ton-kho.html trạng thái A, B, D; BC03): hôm nay "Có thể bán 18", ngày
 // trước bản chụp đầu → câu riêng, 1.200 dòng chỉ dựng phần đang thấy, tìm theo đầu mã SKU, quyền một kho, xuất Excel.
@@ -29,7 +30,7 @@ describe("StockReport — tồn hôm nay", () => {
     expect(within(row).getByText("24")).toBeTruthy();
     expect(within(row).getByText("Đen / M")).toBeTruthy();
     expect(within(row).getByText("Kho Hà Nội")).toBeTruthy();
-    expect(within(row).getByTitle(/chất lụa Hàn mềm mát/)).toBeTruthy();
+    expect(findTip(/chất lụa Hàn mềm mát/, row)).toBeTruthy();
     expect(screen.getByText(/Tồn lúc 14:32:05 · 27\/11\/2026 \(số hiện tại\)/)).toBeTruthy();
     expect(screen.getByText("2 mã hàng")).toBeTruthy();
     expect(f.gets.filter((g) => g.includes("/inventory/stock"))).toEqual(["/api/v1/reports/inventory/stock?limit=500"]);

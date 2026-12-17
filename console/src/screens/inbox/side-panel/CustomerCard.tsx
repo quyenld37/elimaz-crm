@@ -17,7 +17,16 @@ import { formatMoney } from "../../products/productRules";
 import { CallResultDialog } from "./CallResultDialog";
 import { floorPercent, outcomeText } from "./labels";
 import { callsKey, cardKey, remindersKey } from "./sidePanelData";
-import { ActionMenu, type ActionMenuItem, Button, ShadButton, StatusChip, type Tone, AvatarMark } from "../../../ui";
+import {
+  ActionMenu,
+  type ActionMenuItem,
+  Button,
+  ShadButton,
+  StatusChip,
+  type Tone,
+  AvatarMark,
+  Tip,
+} from "../../../ui";
 import { initial } from "../inboxRules";
 import { RETURNS_TAG } from "../../khach/customerRules";
 
@@ -245,7 +254,7 @@ function ChipRow({
         <ShadButton
           variant="ghost"
           type="button"
-          className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent chip-btn"
+          className="h-auto p-0 font-normal whitespace-normal chip-btn"
           aria-expanded={dncOpen}
           onClick={onDnc}
         >
@@ -275,9 +284,9 @@ function ChipRow({
       key: t.tag.id,
       node: (
         <StatusChip tone={tagTone(t.tag.name, t.tag.color)}>
-          <span className="ellip" title={t.tag.name}>
-            {t.tag.name}
-          </span>
+          <Tip text={t.tag.name}>
+            <span className="ellip">{t.tag.name}</span>
+          </Tip>
         </StatusChip>
       ),
     });
@@ -295,7 +304,7 @@ function ChipRow({
         <ShadButton
           variant="ghost"
           type="button"
-          className="inline-block h-auto min-h-0 shrink gap-0 rounded-none border-0 p-0 [font:inherit] text-left text-inherit whitespace-normal hover:bg-transparent hover:text-inherit aria-expanded:bg-transparent chip-btn"
+          className="h-auto p-0 font-normal whitespace-normal chip-btn"
           aria-label={`Xem thêm ${String(rest)} nhãn`}
           onClick={onAll}
         >

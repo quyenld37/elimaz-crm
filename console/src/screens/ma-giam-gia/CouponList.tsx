@@ -24,6 +24,7 @@ import {
   type ActionMenuItem,
   type DataColumn,
   type TabItem,
+  Tip,
 } from "../../ui";
 import { BatchProgress, useBatchJob } from "./BatchForm";
 import { copyCode } from "./copyCode";
@@ -55,9 +56,11 @@ function columns(now: number, batchOf: Map<string, CouponBatch>): readonly DataC
       phone: "title",
       cell: (c) => (
         <div className="c-code">
-          <Link className="bold num" title={c.code} to={`/ma-giam-gia?ma=${c.id}`}>
-            {c.code}
-          </Link>
+          <Tip text={c.code}>
+            <Link className="bold num" to={`/ma-giam-gia?ma=${c.id}`}>
+              {c.code}
+            </Link>
+          </Tip>
           <span className="small muted ellip">
             {batchLabel(c.batchId === undefined ? undefined : batchOf.get(c.batchId)) ?? c.name}
           </span>

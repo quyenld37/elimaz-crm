@@ -1,3 +1,4 @@
+import { findTip } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Danh sách phiếu kho (kế hoạch M1 Task 328; mockup docs/mockups/ux-1612 chốt 16/12): ô loại phiếu (chỉ khi có quyền
 // soạn), tab trạng thái có số phiếu nháp, loại có dấu hướng, người tạo, lọc gửi đúng tham số, phiếu hủy mờ.
@@ -115,7 +116,7 @@ describe("DocumentList", () => {
     const row = (await screen.findByRole("link", { name: "PN-000124" })).closest("tr");
     if (row === null) throw new Error("không có dòng");
     expect(row.textContent).toContain(" · Lan");
-    expect(within(row).getByTitle("Lan")).toBeTruthy();
+    expect(findTip("Lan", row)).toBeTruthy();
     fireEvent.click(draftTab);
     await waitFor(() => {
       expect(

@@ -2,7 +2,7 @@
 // đọc (nền nâu, không đỏ). Ảnh chữ cái đầu kèm dấu nhỏ loại tin (tin nhắn / comment); "· mới" cho khách tiềm năng mới
 // (CH08); comment ghi "Bình luận: …". Trạng thái chỉ hiện khi "Chờ khách" (chữ vàng) và không có số chưa đọc.
 // Mọi chữ của khách là văn bản thuần (04 mục 13); ảnh đại diện Facebook (máy chủ ngoài) không nạp.
-import { AvatarMark } from "../../ui";
+import { AvatarMark, Tip } from "../../ui";
 import { Link } from "react-router";
 import type { ConversationSummary } from "../../api";
 import { STATUS_TEXT } from "./inboxRules";
@@ -24,15 +24,17 @@ export interface ConversationRowProps {
 function KindMark({ kind }: { kind: ConversationSummary["kind"] }) {
   const label = kind === "comment" ? "Comment" : "Tin nhắn";
   return (
-    <span className="bd" role="img" aria-label={label} title={label}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        {kind === "comment" ? (
-          <path d="M4 5h16v11H9l-5 4z" />
-        ) : (
-          <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
-        )}
-      </svg>
-    </span>
+    <Tip text={label}>
+      <span className="bd" role="img" aria-label={label}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          {kind === "comment" ? (
+            <path d="M4 5h16v11H9l-5 4z" />
+          ) : (
+            <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+          )}
+        </svg>
+      </span>
+    </Tip>
   );
 }
 
@@ -54,9 +56,11 @@ function lastLine(row: ConversationSummary) {
 /** Huy hiệu kênh Zalo (chữ "Z", cùng chỗ dấu loại tin). */
 function ZaloMark() {
   return (
-    <span className="bd bd-z" role="img" aria-label="Zalo" title="Zalo">
-      Z
-    </span>
+    <Tip text={"Zalo"}>
+      <span className="bd bd-z" role="img" aria-label="Zalo">
+        Z
+      </span>
+    </Tip>
   );
 }
 

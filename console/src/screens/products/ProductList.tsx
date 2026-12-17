@@ -46,6 +46,7 @@ import {
   type TabItem,
   usePaging,
   deletedStatusOptions,
+  Tip,
 } from "../../ui";
 import {
   availableView,
@@ -527,19 +528,21 @@ function productColumns(showAvailable: boolean): DataColumn<ProductListItem>[] {
             <Thumb p={p} />
             <span className="grow">
               <span className="p-name-row">
-                <span className="p-name" title={p.name}>
-                  {p.name}
-                </span>
+                <Tip text={p.name}>
+                  <span className="p-name">{p.name}</span>
+                </Tip>
                 {p.status !== "active" && <StatusChip tone="off">{STATUS_TEXT[p.status]}</StatusChip>}
               </span>
-              <span className="p-sub" title={sub}>
-                {parts.map((x, i) => (
-                  <span key={`${String(i)}:${x}`}>
-                    {i > 0 && " · "}
-                    <span>{x}</span>
-                  </span>
-                ))}
-              </span>
+              <Tip text={sub}>
+                <span className="p-sub">
+                  {parts.map((x, i) => (
+                    <span key={`${String(i)}:${x}`}>
+                      {i > 0 && " · "}
+                      <span>{x}</span>
+                    </span>
+                  ))}
+                </span>
+              </Tip>
             </span>
           </Link>
         );
@@ -594,9 +597,11 @@ function SizeCell({ p }: { p: ProductListItem }) {
   return (
     <span className="pl-sizes">
       {chips.map((c) => (
-        <span key={c.size} className={`pl-size pl-size-${c.tone}`} title={c.text}>
-          {c.text}
-        </span>
+        <Tip text={c.text}>
+          <span key={c.size} className={`pl-size pl-size-${c.tone}`}>
+            {c.text}
+          </span>
+        </Tip>
       ))}
     </span>
   );

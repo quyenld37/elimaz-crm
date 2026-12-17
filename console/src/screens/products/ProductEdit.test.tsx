@@ -1,3 +1,4 @@
+import { tipOf } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Màn Sửa mẫu (kế hoạch M1 Task 324; mockup docs/mockups/m1/san-pham-sua.html, trạng thái A, C): tạo mẫu 2 màu × 3 size,
 // sửa theo version, SKU trùng → "Mã hàng đã có", người khác vừa lưu → "Mẫu đã thay đổi, tải lại.", chỉ đọc.
@@ -356,7 +357,7 @@ describe("ProductEdit — sửa mẫu", () => {
     vi.mocked(api.updateVariant).mockImplementation(() => fail(409, "sku_taken"));
     clickSave();
     const err = await screen.findByText("SKU: Mã hàng đã có");
-    expect(err.closest("tr")?.querySelector(".v-name")?.getAttribute("title")).toBe("Đen · M");
+    expect(tipOf(err.closest("tr")?.querySelector(".v-name"))).toBe("Đen · M");
     // Lưu lại: chỉ còn bước sửa biến thể.
     vi.mocked(api.updateVariant).mockImplementation(() =>
       ok(variant(2, "Đen", "M", { version: 5, sku: "DAM0123-DEN-M" })),

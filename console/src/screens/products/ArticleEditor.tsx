@@ -3,6 +3,7 @@
 // phẩm trên web. Mọi chữ hiện bằng phần tử văn bản của React (không dangerouslySetInnerHTML, không dùng articleHtml):
 // chuỗi như "<img onerror>" hiện nguyên văn, không chạy (R7). Lỗi (trước khi gửi, hay invalid_article của máy chủ) hiện
 // tại đúng khối.
+import { XIcon } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import type { ProductImage } from "../../api";
 import {
@@ -334,7 +335,7 @@ function BlockCard({
           aria-label={`Xóa khối ${String(n)}`}
           onClick={onRemove}
         >
-          ×
+          <XIcon aria-hidden="true" />
         </ShadButton>
       </div>
       {body}

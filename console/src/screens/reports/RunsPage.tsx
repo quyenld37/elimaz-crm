@@ -9,7 +9,7 @@ import { errorMessage, unwrap } from "../../app/errors";
 import { useQuery } from "@tanstack/react-query";
 import { listCustomerTags } from "../../api";
 import { tagsKey } from "../khach/customerData";
-import { Button, DataTable, LoadingState, Notice, StatusChip, type DataColumn, type Tone } from "../../ui";
+import { Button, DataTable, LoadingState, Notice, StatusChip, type DataColumn, type Tone, Tip } from "../../ui";
 import { ReportsPage } from "./ReportsLayout";
 import { markSeen } from "./ExportsNavCount";
 import { count } from "./format";
@@ -82,7 +82,11 @@ function columnsOf(def: FamilyDef, tags: ReadonlyMap<string, string>): readonly 
       header: "Người tạo",
       truncate: true,
       phone: "hide",
-      cell: (run) => <span title={run.requestedByName}>{run.requestedByName}</span>,
+      cell: (run) => (
+        <Tip text={run.requestedByName}>
+          <span>{run.requestedByName}</span>
+        </Tip>
+      ),
     },
     {
       key: "status",

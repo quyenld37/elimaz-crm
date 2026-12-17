@@ -22,6 +22,7 @@ import {
   DataTable,
   type ActionMenuItem,
   type DataColumn,
+  Tip,
 } from "../../ui";
 import { formatMoney } from "../products/productRules";
 import { PERM_MANAGE, reloadFlash, useFlashLive, useFlashSale, usePerms } from "./flashData";
@@ -63,9 +64,9 @@ function DraftTable(o: {
       phone: "title",
       cell: (i) => (
         <div className="sp">
-          <span className="nm ellip" title={i.name}>
-            {i.name}
-          </span>
+          <Tip text={i.name}>
+            <span className="nm ellip">{i.name}</span>
+          </Tip>
           <span className="code">{i.sku}</span>
         </div>
       ),

@@ -8,7 +8,7 @@
 import { useState, type ReactNode } from "react";
 import type { ChannelAccount } from "../../api";
 import { accountNoun, channelName, degradedReason } from "./inboxRules";
-import { Button, Notice } from "../../ui";
+import { Button, Notice, Tip } from "../../ui";
 
 export const CHANNELS_PATH = "/settings/channels";
 
@@ -45,10 +45,12 @@ function Bar({
     <div className="chb">
       <Notice tone="err">
         <div className="chb-row">
-          <span className="chb-t" title={reason}>
-            <b>{title}</b>
-            {text !== undefined && <span className="chb-more">{` ${text}`}</span>}
-          </span>
+          <Tip text={reason}>
+            <span className="chb-t">
+              <b>{title}</b>
+              {text !== undefined && <span className="chb-more">{` ${text}`}</span>}
+            </span>
+          </Tip>
           {(extra !== undefined || action) && (
             <span className="chb-acts">
               {extra}

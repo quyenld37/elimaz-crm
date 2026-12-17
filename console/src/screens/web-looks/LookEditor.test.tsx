@@ -1,3 +1,4 @@
+import { tipOf } from "../../ui/tipTestkit";
 // @vitest-environment jsdom
 // Màn Bộ phối (mockup docs/mockups/m5/web-looks.html trạng thái A–D; HV19–HV21). Kế hoạch M5 Task 460 Step 1: bật bộ
 // thứ 7 → ô khóa, câu "tối đa 6"; kéo chấm ra mép → kẹp; 409 → tải lại. Thêm: chọn 1–3 sản phẩm, chọn ảnh từ ảnh sản
@@ -145,7 +146,7 @@ describe("Danh sách (trạng thái A)", () => {
     ).toBeTruthy();
     fireEvent.click(button("+ Thêm bộ phối"));
     expect(button("Chép liên kết")).toHaveProperty("disabled", true);
-    expect(button("Chép liên kết").title).toBe("Lưu bộ phối trước khi chép liên kết");
+    expect(tipOf(button("Chép liên kết"))).toBe("Lưu bộ phối trước khi chép liên kết");
   });
 
   it("tìm theo tên dịp hoặc tên món; đang tìm thì không đổi thứ tự", async () => {
