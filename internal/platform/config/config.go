@@ -160,8 +160,8 @@ type Config struct {
 	Meta MetaConfig
 	// Zalo là cấu hình kênh Zalo OA (Task 670): ingest đọc mã xác thực tên miền.
 	Zalo ZaloConfig
-	// ConversationRetentionMonths (worker; CONVERSATION_RETENTION_MONTHS, mặc định 24, trong [6, 60]; Q17 của M4): hội
-	// thoại không có tin mới quá bấy nhiêu tháng thì việc dọn hằng đêm xóa.
+	// ConversationRetentionMonths (worker; CONVERSATION_RETENTION_MONTHS, mặc định 24, trong [6, 60]; Q17 của M4): lệnh
+	// đọc lịch sử tin không nhập tin cũ hơn bấy nhiêu tháng. Không còn việc dọn xóa hội thoại theo mốc này (Task 713).
 	ConversationRetentionMonths int
 
 	// Report là cấu hình báo cáo M6 (Task 225): api đọc phần xem tại chỗ và link tải, worker đọc phần chạy nền và tệp

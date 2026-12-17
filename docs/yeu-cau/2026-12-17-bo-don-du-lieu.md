@@ -20,8 +20,10 @@ Sản phẩm, Nhà cung cấp giữ nguyên: khôi phục trong 30 ngày tính t
 | 5 | Thường (rác máy vẫn dọn) | Việc nền xong 31 ngày, bản nhận webhook 31 ngày | Bị xóa (như cũ) |
 | 6 | Lỗi cũ | Worker chạy hai lịch dọn | Cả hai việc `task.platform.cleanup*` thành `done` (không còn hủy vì lỗi phân quyền): `TestWorkerRoleRunsSchedules` xanh |
 | 7 | Giữ hành vi | Khách xóa 31 ngày, bấm Khôi phục | Vẫn bị từ chối (hết hạn khôi phục), như hiện nay; máy chủ tính theo ngày xóa, không theo mốc "đã dọn" |
+| 8 | Thường (đợt 2, chủ shop 17/12: "ko xóa nhé, dữ liệu vận hành mà lại mang đi xóa ko được, xử lý nốt đi") | Hội thoại có tin gửi 25 tháng trước, ảnh đính kèm, ảnh đại diện; worker chạy | Không còn lịch `conversation.retention`: tin, tệp, ảnh đại diện, hội thoại còn nguyên |
+| 9 | Giữ hành vi | Hội thoại mới, đọc 20 tin lịch sử từ Facebook có tin 25 tháng trước | Như cũ: không nhập tin cũ hơn `CONVERSATION_RETENTION_MONTHS` (mặc định 24); chỉ là bộ lọc lúc nhập, không xóa gì |
 
-**Không làm:** không đổi hạn khôi phục 30 ngày; không đụng lịch `platform.data_deletion` (yêu cầu xóa của Meta, Task 179);
+**Không làm:** không đổi hạn khôi phục 30 ngày; không đụng lịch `platform.data_deletion` (yêu cầu xóa của Meta, Task 179, giữ cả ở đợt 2);
 không đụng hàm dọn khóa chống trùng, báo phí ship quá 7 ngày, xem trước phí đổi địa chỉ, tệp Excel nhập đơn dự phòng
 30 ngày, việc nền xong, số đo tải, bản nhận webhook; không sửa migration cũ (cột `purged_at`, bảng `*.erased_customers`,
 cờ `app.erasure` ở lại, chỉ không còn ai ghi).
@@ -46,6 +48,9 @@ màn Khách "quá hạn thì xóa hẳn" / "máy chủ dọn đi" sửa cho đú
 |---|---|---|---|---|---|
 | 17/12 | Bỏ hẳn 5 nhóm hàm dọn dữ liệu kinh doanh (xóa mã, không bọc điều kiện) | Không mất dữ liệu kinh doanh; lịch dọn chạy lại; bớt ~2.000 dòng mã cần giữ | Khách yêu cầu xóa (NĐ 13/2023) phải xóa tay; bảng lượt bấm CTV lớn dần (ước vài trăm byte mỗi lượt) | Dựng: ước 1 phiên / mỗi lần dùng: 0 | A: chỉ sửa quyền cho bước xóa lượt bấm (giữ xóa, ẩn danh tự động) — chủ shop không chọn |
 | 17/12 | Giữ cột `purged_at`, bảng `erased_customers`, trigger cờ `app.erasure` trong database | Không cần migration thu hẹp (vùng rủi ro); câu đọc "Đã xóa" vẫn đúng | Cột, bảng thừa không ai ghi | 0 | Migration DROP: thêm rủi ro, không ai cần |
+| 17/12 | Đợt 2: bỏ hẳn lịch `conversation.retention` (xóa tin chat, tệp, ảnh đại diện, hội thoại quá 24 tháng) | Giữ trọn lịch sử chat | Bảng tin nhắn và kho tệp lớn dần (ước, chưa đo); chính sách quyền riêng tư không còn hứa "giữ tối đa 24 tháng" | Dựng: ước nửa phiên / mỗi lần dùng: 0 | Đổi hạn sang dài hơn (vd 60 tháng): vẫn là xóa, chủ shop không chọn |
+| 17/12 | Đợt 2: giữ `CONVERSATION_RETENTION_MONTHS` làm bộ lọc của lệnh đọc lịch sử tin (không nhập tin quá 24 tháng) | Không đổi hành vi nào khác ngoài việc xóa; không đổi cấu hình máy chủ | Tên biến còn chữ "retention" dù không còn xóa | 0 | Bỏ bộ lọc, nhập cả tin cũ: đổi hành vi không ai yêu cầu |
+| 17/12 | Đợt 2: giữ trigger cờ `app.retention` trong database | Không migration (vùng rủi ro) | Trigger thừa không ai bật cờ | 0 | Migration bỏ trigger |
 
 ## Kết quả
 
@@ -53,3 +58,5 @@ màn Khách "quá hạn thì xóa hẳn" / "máy chủ dọn đi" sửa cho đú
 |---|---|---|
 | 1–6 | `tests/e2e TestWorkerRoleRunsSchedules` | đỏ trước khi sửa (lượt dọn theo tenant không xong), xanh sau (`ok … 7.094s`) |
 | 7 | `TestDeleteCustomer_TenantExpired`, `TestRestoreProduct_Expired`, `TestSupplierSoftDelete_TenantExpired` | xanh (ci-task run 50081920481) |
+| 8 | `internal/modules/conversation` `TestWiring` (không còn lịch `conversation.retention`), `cmd/crm` `TestWireM4_Frame` | đỏ trước khi gỡ, xanh sau (chạy máy, không cần database) |
+| 9 | không đổi mã của bộ lọc (`retentionCutoff`, `insertHistory`); chưa có test riêng từ Task 164, ghi ở "Việc phát hiện thêm" của tệp task | test lệnh đọc lịch sử có sẵn (`TestFetchHistory_*`) vẫn chạy trong ci-task |

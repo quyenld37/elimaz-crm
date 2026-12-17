@@ -64,7 +64,8 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
   thoại vừa chèn chưa đường nào khác chờ được (trừ lần chèn trùng luồng, vốn không giữ `page_settings`) và không đường
   nào giữ `page_settings` rồi chờ `conversations` (lưu cài đặt Page chỉ khóa `page_settings`). Đường mới nào giữ
   `page_settings` rồi khóa hội thoại phải xem lại ngoại lệ này. Gắn nhãn: `tags` (FOR SHARE) → `conversation_tag_links`.
-- **Dọn hội thoại theo hạn giữ (M4, Task 164):** khóa trước mọi hội thoại của lô (`FOR UPDATE`, `id` tăng dần), rồi
+- **Dọn hội thoại theo hạn giữ (M4, Task 164) — đã bỏ ở Task 713** (chủ shop 17/12: không xóa dữ liệu; ghi lại
+  cho lịch sử): khóa trước mọi hội thoại của lô (`FOR UPDATE`, `id` tăng dần), rồi
   xóa `message_revisions`, `messages`, rồi xóa trong một câu các hội thoại đã khóa còn rỗng kèm
   `conversation_tag_links`, `conversation_assignments` (sau `messages` — ngược thứ tự bảng của nhóm 6, được phép vì đó
   chỉ là dòng của hội thoại đang giữ khóa: đường nào thêm nhãn, phân công cũng chờ khóa hội thoại), cuối cùng

@@ -1,5 +1,5 @@
-// Package history là phần của module conversation: lấy 20 tin gần nhất khi có hội thoại mới, giữ hội thoại 24 tháng
-// (Task 164); đọc comment định kỳ khi webhook feed không về (Task 150, backfill.go).
+// Package history là phần của module conversation: lấy 20 tin gần nhất khi có hội thoại mới (Task 164;
+// hội thoại giữ mãi, không dọn theo hạn: Task 713); đọc comment định kỳ khi webhook feed không về (Task 150, backfill.go).
 package history
 
 import (
@@ -59,20 +59,17 @@ const (
 	reasonNoFetcher    = "no_history_fetcher"
 	reasonReadFailed   = "read_failed"
 	reasonEncodeResult = "encode_result"
-	// conversationMissing: hội thoại không còn (đã dọn theo hạn giữ) — lệnh xong, không ghi gì.
+	// conversationMissing: hội thoại không còn — lệnh xong, không ghi gì.
 	conversationMissing = "conversation_missing"
 
-	resultMessagesEmpty          = `{"messages":[]}`
-	fetchHistoryDedupePrefix     = "fetch_history:"
-	retentionContinueDedupPrefix = "conversation.retention:continue:"
+	resultMessagesEmpty      = `{"messages":[]}`
+	fetchHistoryDedupePrefix = "fetch_history:"
 )
 
-// Parts là phần chạy nền của phần history: lịch đọc comment định kỳ (Task 150), lịch và việc dọn theo hạn giữ (luôn
-// có); lệnh đọc lịch sử khi có adapter đọc được lịch sử (Task 164).
+// Parts là phần chạy nền của phần history: lịch đọc comment định kỳ (Task 150); lệnh đọc lịch sử khi có adapter đọc
+// được lịch sử (Task 164). Không còn lịch dọn hội thoại theo hạn giữ (Task 713, chủ shop 17/12: không xóa dữ liệu).
 func Parts(d deps.Deps) deps.Parts {
 	p := pollParts(d)
-	p.Jobs = append(p.Jobs, NewRetentionHandler(d, retentionBatch))
-	p.Schedules = append(p.Schedules, retentionSchedule())
 	if anyFetcher(d.Registry) {
 		p.Commands = []commands.Handler{fetchHistory{d: d, now: d.Clock()}}
 	}
@@ -344,7 +341,8 @@ func (c fetchHistory) insertHistory(ctx context.Context, tx pgx.Tx, q *store.Que
 	return true, nil
 }
 
-// retentionCutoff là mốc hạn giữ lúc now: tin gửi trước mốc này bị dọn (CONVERSATION_RETENTION_MONTHS, mặc định 24).
+// retentionCutoff là mốc nhập lịch sử lúc now: lệnh đọc lịch sử không nhập tin gửi trước mốc này
+// (CONVERSATION_RETENTION_MONTHS, mặc định 24). Không tin nào bị xóa theo mốc này (Task 713).
 func retentionCutoff(d deps.Deps, now time.Time) time.Time {
 	m := d.Config.ConversationRetentionMonths
 	if m <= 0 {

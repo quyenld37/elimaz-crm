@@ -163,6 +163,6 @@ Page thử và tài khoản thử ở mục 4, không dùng Page thật hay khá
 > **Dữ liệu từ Facebook và Messenger.** Khi bạn nhắn tin hoặc bình luận trên Trang Facebook của ELIMAZ, chúng tôi nhận
 > tên, ảnh đại diện công khai, mã người dùng theo Trang và nội dung tin, bình luận để trả lời và xử lý đơn hàng của bạn.
 > Dữ liệu chỉ dùng cho việc chăm sóc khách hàng của ELIMAZ, không bán, không chia sẻ cho bên thứ ba ngoài đơn vị vận
-> chuyển giao hàng cho bạn. Hội thoại được giữ tối đa 24 tháng. Bạn có thể yêu cầu xóa dữ liệu bằng cách nhắn
+> chuyển giao hàng cho bạn. Bạn có thể yêu cầu xóa dữ liệu bằng cách nhắn
 > "xóa dữ liệu" cho Trang hoặc gửi email tới `<email liên hệ>`; nhân viên Facebook của ELIMAZ (người đăng nhập app) có
 > thể gỡ app trong cài đặt Facebook để xóa dữ liệu đăng nhập của mình.
