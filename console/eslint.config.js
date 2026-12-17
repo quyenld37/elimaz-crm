@@ -85,10 +85,14 @@ export default tseslint.config(
     },
   },
   {
-    // Mã component shadcn/ui chép bằng `npx shadcn add` (Task 704): giữ gần bản gốc để lấy bản mới dễ; chỉ nới các luật
-    // kiểu viết mà mã gốc không theo. Màn hình không nhập thẳng từ đây, chỉ qua src/ui.
-    files: ["src/components/ui/**/*.{ts,tsx}"],
+    // Mã shadcn/ui chép bằng `npx shadcn add` (Task 704; component và hook đi kèm như use-mobile): giữ đúng bản gốc
+    // (luật CLAUDE.md), nên nới các luật kiểu viết mà mã gốc không theo. Màn hình không nhập thẳng từ đây, chỉ qua src/ui.
+    files: ["src/components/ui/**/*.{ts,tsx}", "src/hooks/**/*.{ts,tsx}"],
     rules: {
+      "@typescript-eslint/consistent-type-definitions": "off",
+      "@typescript-eslint/no-confusing-void-expression": "off",
+      "@typescript-eslint/no-unnecessary-type-assertion": "off",
+      "react-hooks/set-state-in-effect": "off",
       "@typescript-eslint/consistent-type-assertions": "off",
       "@typescript-eslint/prefer-nullish-coalescing": "off",
       "@typescript-eslint/array-type": "off",

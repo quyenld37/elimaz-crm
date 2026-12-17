@@ -24,6 +24,17 @@ if (typeof window !== "undefined") {
   stub("releasePointerCapture", () => undefined);
   stub("setPointerCapture", () => undefined);
   stub("scrollIntoView", () => undefined);
+  // Sidebar của shadcn (hooks/use-mobile) nghe matchMedia; jsdom không có. Luôn "không khớp": điện thoại hay máy tính
+  // do window.innerWidth quyết (test nào cần điện thoại thì đặt innerWidth hoặc tự giả matchMedia).
+  if (typeof window.matchMedia !== "function")
+    Reflect.set(window, "matchMedia", (query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    }));
   if (!("ResizeObserver" in window))
     Reflect.set(window, "ResizeObserver", function ResizeObserver() {
       return { observe: () => undefined, unobserve: () => undefined, disconnect: () => undefined };

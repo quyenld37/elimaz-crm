@@ -63,82 +63,13 @@ a {
 .ibtn:hover {
   background: var(--surface);
 }
-.app {
-  min-height: 100vh;
-  display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
-}
-.side {
-  border-right: 1px solid var(--rule);
-  padding: var(--space-md) 0;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  overflow-y: auto;
-  /* Kiểu 1 (ux-1212): menu nền xám nhạt, vùng làm việc trắng. */
-  background: var(--surface);
-}
-.brand {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-sm);
-  padding: 0 var(--space-lg) var(--space-md);
-}
 .wordmark {
   font-family: var(--font-logo);
   font-size: 18px;
   letter-spacing: 0.18em;
   color: var(--title);
 }
-.brand .xs {
-  color: var(--label);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-.side nav:focus {
-  outline: none;
-}
-.nav-g {
-  padding: var(--space-sm) 0;
-}
-.nav-g > p {
-  padding: 0 var(--space-lg);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--label);
-  line-height: 2;
-}
-.nav-a {
-  display: flex;
-  align-items: center;
-  min-height: 40px;
-  /* Kiểu 1 (ux-1212): mục menu là viên bo góc thụt vào 12px, đang chọn nền trắng chữ Chàm. */
-  margin: 0 var(--space-ms);
-  border-radius: var(--r);
-  padding: 0 var(--space-ms);
-  color: var(--ink);
-  text-decoration: none;
-  border-left: 2px solid transparent;
-  font-family: var(--font-display);
-  font-size: 14px;
-}
-.nav-a[aria-current="page"] {
-  /* Bản B (03/12): mục đang chọn chỉ nền be + chữ đậm vừa, không vạch đỏ một bên (DESIGN.md: đỏ chỉ cho việc gấp). */
-  border-left-color: transparent;
-  font-weight: 600;
-  background: var(--paper);
-  color: var(--accent-deep);
-}
-.nav-a:hover {
-  background: var(--surface-strong);
-}
 /* Số đếm cạnh mục menu (HV02 M3, docs/mockups/m3/m3.css): quá hạn thì nền đỏ */
-.nav-a .grow {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .nav-n {
   display: inline-flex;
   align-items: center;
@@ -171,22 +102,7 @@ a {
   white-space: nowrap;
   border: 0;
 }
-.side-user {
-  margin: var(--space-md) var(--space-lg) 0;
-  padding-top: var(--space-md);
-  border-top: 1px solid var(--rule);
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-width: 0;
-}
-.side-user-t {
-  display: grid;
-  min-width: 0;
-}
-.top,
-.scrim {
+.top {
   display: none;
 }
 .main {
@@ -227,40 +143,7 @@ a {
   flex-wrap: wrap;
 }
 /* Điện thoại, máy tính bảng: thanh trên 56px; menu trượt từ trái khi bấm ☰ (mockup M1). */
-@media (max-width: 999px) {
-  .app {
-    grid-template-columns: minmax(0, 1fr);
-    /* Thanh trên và nội dung xếp từ trên xuống; khoảng thừa không chia vào hàng thanh trên. */
-    align-content: start;
-  }
-  .side {
-    display: none;
-  }
-  .nav-open .side {
-    display: block;
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: min(300px, 85vw);
-    height: auto;
-    z-index: 20;
-    box-shadow: var(--shadow);
-    animation: side-in 0.16s ease-out;
-  }
-  .nav-open .nav-a {
-    min-height: 44px;
-  }
-  .nav-open .scrim {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 15;
-    border: 0;
-    padding: 0;
-    background: var(--scrim);
-    cursor: pointer;
-  }
+@media (max-width: 767px) {
   .top {
     display: flex;
     align-items: center;
@@ -288,19 +171,6 @@ a {
   }
   .main {
     padding: var(--space-md) var(--space-md) 96px;
-  }
-}
-@keyframes side-in {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .nav-open .side {
-    animation: none;
   }
 }
 
@@ -1083,40 +953,6 @@ button.nav-a {
 button.nav-a[data-active="true"] {
   font-weight: 600;
 }
-.nav-a .chev {
-  margin-left: var(--space-sm);
-  color: var(--label);
-  font-size: 11px;
-}
-.nav-a .nav-n + .chev {
-  margin-left: var(--space-xs, 4px);
-}
-.nav-sub[hidden] {
-  display: none;
-}
-.nav-s {
-  display: flex;
-  align-items: center;
-  min-height: 36px;
-  margin: 0 var(--space-ms);
-  border-radius: var(--r);
-  padding: 0 var(--space-ms) 0 calc(var(--space-ms) + 28px);
-  color: var(--ink);
-  text-decoration: none;
-  font-size: 13px;
-}
-.nav-s:hover {
-  background: var(--surface-strong);
-}
-.nav-s[aria-current="page"] {
-  /* Menu nền xám (ux-1212): mục con đang chọn cùng kiểu mục cha đang chọn. */
-  font-weight: 600;
-  background: var(--paper);
-  color: var(--accent-deep);
-}
-.nav-s .grow {
-  min-width: 0;
-}
 .tabbar {
   display: none;
 }
@@ -1217,6 +1053,21 @@ button.nav-a[data-active="true"] {
   margin: var(--space-sm) 0 0;
 }
 @media (max-width: 999px) {
+  .settings-frame {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-toc {
+    position: static;
+    grid-auto-flow: column;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: visible;
+  }
+  .settings-toc a {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 767px) {
   .top {
     padding: 0 var(--space-sm);
   }
@@ -1280,22 +1131,6 @@ button.nav-a[data-active="true"] {
   }
   .tabbar .nav-ic {
     margin: 0;
-  }
-  .nav-open .tabbar {
-    display: none;
-  }
-  .settings-frame {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .settings-toc {
-    position: static;
-    grid-auto-flow: column;
-    max-height: none;
-    overflow-x: auto;
-    overflow-y: visible;
-  }
-  .settings-toc a {
-    white-space: nowrap;
   }
 }
 /* Điện thoại: thanh trên chỉ còn ☰, tên màn, (chip của màn), tìm, "+" Lên đơn (mockup man-chinh, bản 390); chữ ELIMAZ và

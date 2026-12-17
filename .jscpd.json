@@ -13,6 +13,7 @@
     "**/internal/httpapi/routes_gen.go",
     "**/console/src/api/**",
     "**/console/src/components/ui/**",
+    "**/console/src/hooks/**",
     "**/testdata/**",
     "**/node_modules/**",
     "spikes/**",

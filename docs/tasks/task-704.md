@@ -93,9 +93,13 @@ Cập nhật 17/12. Đợt 1 đã commit 18e6eee3 (chưa push); đợt 1b (đưa
   MultiSelect = Combobox của shadcn (Base UI; lọc không dấu ở lớp bọc, tô sẵn mục đầu, nút × của thẻ có tên đọc được);
   DateInput/Calendar = Popover + Calendar của shadcn (react-day-picker, tuần từ T2, nút Xóa/Hôm nay bằng Button);
   DataTable = Table của shadcn (tắt khung cuộn riêng của Table để tiêu đề còn dính đầu).
-- Còn chưa chuyển: toast (Sonner, 11 tệp test dựa vào cách hiện cũ), menu trái shell/Layout (Sidebar), WorkPanel, Guide,
-  BulkBar, FilterBar, SaveBar, Steps, FileDrop. Lý do nút khóa giữ chữ hiện cạnh nút (luật CRM); đổi sang Tooltip là đổi
-  hành vi, cần chủ shop OK.
+- Thông báo nhanh = Sonner của shadcn (giữ luật 5 giây / Hoàn tác 10 giây / lỗi không tự tắt / tối đa 3; nội dung
+  thông báo vẽ bằng Button shadcn, role status/alert như cũ).
+- Menu trái = Sidebar của shadcn (chủ shop chọn 17/12): cột 240px từ 768px, tấm trượt (Sheet) dưới 768px; mục có màn con
+  = Collapsible; số đếm giữ nguyên. Không dùng SidebarInset (là <main>, thanh trên phải ở ngoài <main>). CSS cũ của menu
+  trong styles.css đã xóa; thanh trên, thanh 4 mục dưới đáy đổi mốc 999px → 767px cho khớp Sidebar.
+- Còn chưa chuyển: WorkPanel, Guide, BulkBar, FilterBar, SaveBar, Steps, FileDrop; lý do nút khóa giữ chữ cạnh nút (luật
+  CRM; đổi sang Tooltip là đổi hành vi, cần chủ shop OK). Sau đó thay các màn theo lô (chủ shop 17/12: 100% component mới).
 - Test: 3215/3215 xanh (17/12). Môi
   trường test (`src/test-setup.ts`): polyfill jsdom cho Radix; `fireEvent.click` phát đủ pointerdown → mousedown →
   pointerup → mouseup → click như trình duyệt (bỏ qua khi test tự phát chạm trước). Hàm test chung
@@ -117,6 +121,8 @@ Cập nhật 17/12. Đợt 1 đã commit 18e6eee3 (chưa push); đợt 1b (đưa
 5. Bấm nền hộp thoại: Radix bản này đóng hộp khi cú bấm xong (pointerdown rồi click), trước đóng ngay lúc nhấn xuống.
 6. Lịch chọn ngày (Calendar shadcn): bấm lại ngày đang chọn vẫn là chọn ngày đó (không bỏ chọn); tên thứ T2…CN, tiêu
    đề "Tháng 12, 2026" như lịch cũ.
+7. Menu trái (Sidebar shadcn, chủ shop OK 17/12 "Dùng Sidebar shadcn"): cột menu hiện từ 768px (trước 1000px); dưới
+   768px là menu trượt và thanh 4 mục dưới đáy như cũ. Màn 768–999px có nội dung hẹp hơn khoảng 240px.
 
 ## Bằng chứng
 

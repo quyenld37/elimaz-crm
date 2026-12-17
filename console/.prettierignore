@@ -6,3 +6,4 @@ test-results
 playwright-report
 # Mã gốc của shadcn/ui (npx shadcn add): giữ đúng như CLI ghi ra, không định dạng lại (Task 704).
 src/components/ui
+src/hooks

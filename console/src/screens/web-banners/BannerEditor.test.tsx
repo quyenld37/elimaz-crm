@@ -483,7 +483,8 @@ describe("Bố cục, thêm, xóa có hoàn tác, rời trang (W9, W10, W11, W14
     fireEvent.click(button("Xóa"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(rows()).toHaveLength(2);
-    expect(screen.getByText("Đã xóa banner 2")).toBeTruthy();
+    // Toast là Sonner (Task 704): hiện sau một nhịp.
+    expect(await screen.findByText("Đã xóa banner 2")).toBeTruthy();
     expect(button("Lưu banner")).toBeTruthy();
     fireEvent.click(button("Hoàn tác"));
     expect(rows()).toHaveLength(3);
