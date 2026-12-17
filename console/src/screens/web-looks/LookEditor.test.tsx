@@ -332,13 +332,13 @@ describe("Sửa một bộ (trạng thái B)", () => {
     expect(isChecked(homeBox(2))).toBe(false);
     fireEvent.click(within(rows()[0] ?? document.body).getByRole("button", { name: /Tiệc cuối năm công ty/ }));
     pickMenu("Xóa…");
-    const dlg = screen.getByRole("dialog", { name: 'Xóa bộ "Tiệc cuối năm công ty"?' });
+    const dlg = screen.getByRole("alertdialog", { name: 'Xóa bộ "Tiệc cuối năm công ty"?' });
     expect(dlg.textContent).toContain("elimaz.com.vn/bo-phoi/tiec-cuoi-nam-cong-ty-0195f3b2");
     expect(dlg.textContent).toContain("sẽ không mở được nữa");
     fireEvent.click(within(dlg).getByRole("button", { name: "Hủy" }));
     expect(rows()).toHaveLength(3);
     pickMenu("Xóa…");
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xóa bộ phối" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Xóa bộ phối" }));
     expect(rows()).toHaveLength(2);
     fireEvent.click(button("Đưa bộ 2 lên"));
     const sent = await save();
@@ -433,7 +433,7 @@ describe("Lưu (trạng thái D)", () => {
   it("409 → hộp người khác vừa lưu; Giữ bản đang sửa giữ bản; Tải bản mới nạp bản máy chủ", async () => {
     await open(list([look(1), look(2)]));
     pickMenu("Xóa…");
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xóa bộ phối" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Xóa bộ phối" }));
     fake.list = list([look(1), look(2), look(9)], { revision: 5 });
     fireEvent.click(within(await saveConflict()).getByRole("button", { name: "Giữ bản đang sửa" }));
     expect(screen.queryByRole("dialog")).toBeNull();

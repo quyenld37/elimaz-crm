@@ -132,3 +132,4 @@ export { Label } from "./Label";
 export { SuggestList, SuggestOption, type SuggestOptionProps } from "./Suggest";
 export { Tip } from "./Tip";
 export { ToggleChip } from "./ToggleChip";
+export { ConfirmPopover } from "./ConfirmPopover";

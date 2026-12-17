@@ -5,6 +5,7 @@ import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, type ButtonVariant } from "./Button";
 import { Dialog, type DialogTone } from "./Dialog";
 import { TextField } from "./Fields";
+import { AnchoredConfirm, anchorOf } from "./ConfirmPopover";
 
 export interface AskAction {
   value: string;
@@ -26,6 +27,8 @@ export interface AskSpec {
 interface Pending {
   id: number;
   spec: AskSpec;
+  /** Nút người dùng vừa bấm (lúc hỏi): hỏi xóa hiện thành Popover cạnh nút này. */
+  anchor: HTMLElement | null;
   resolve: (v: string | null) => void;
 }
 
@@ -42,7 +45,7 @@ function emit(): void {
 export function ask(spec: AskSpec): Promise<string | null> {
   if (hosts === 0) return Promise.resolve(null);
   return new Promise((resolve) => {
-    queue = [...queue, { id: nextId++, spec, resolve }];
+    queue = [...queue, { id: nextId++, spec, anchor: anchorOf(document.activeElement), resolve }];
     emit();
   });
 }
@@ -78,7 +81,43 @@ export function DialogHost() {
     () => queue[0],
   );
   if (current === undefined) return null;
-  return <AskDialog key={current.id} pending={current} />;
+  const pop =
+    current.spec.tone === "danger" && current.spec.typeToConfirm === undefined && current.anchor?.isConnected === true;
+  return pop ? <AskPopover key={current.id} pending={current} /> : <AskDialog key={current.id} pending={current} />;
+}
+
+/**
+ * Hỏi xóa nhỏ (không phải gõ chữ): Popover của shadcn/ui ngay cạnh nút Xóa, focus ở nút đầu ("Không xóa") để Enter lỡ
+ * tay không xóa; Esc hoặc bấm ra ngoài là không xóa.
+ */
+function AskPopover({ pending }: { pending: Pending }) {
+  const { spec } = pending;
+  const last = spec.actions.length - 1;
+  const focus = spec.focusValue ?? spec.actions[0]?.value;
+  return (
+    <AnchoredConfirm
+      anchor={pending.anchor}
+      title={spec.title}
+      onDismiss={() => {
+        settle(pending, null);
+      }}
+      actions={spec.actions.map((a, i) => (
+        <Button
+          key={a.value}
+          size="sm"
+          variant={a.variant ?? (i === last ? "primary" : "secondary")}
+          data-autofocus={a.value === focus ? "" : undefined}
+          onClick={() => {
+            settle(pending, a.value);
+          }}
+        >
+          {a.label}
+        </Button>
+      ))}
+    >
+      {spec.body}
+    </AnchoredConfirm>
+  );
 }
 
 function AskDialog({ pending }: { pending: Pending }) {

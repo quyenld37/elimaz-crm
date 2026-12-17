@@ -240,3 +240,10 @@ Kết luận: Bỏ qua: chủ shop 16/12 (phiên điều phối ghi dấu bỏ r
   "Khách chưa trả lời", nhãn hội thoại) → `ui/ToggleChip` dựng trên Toggle shadcn. Ký tự × còn lại trong 13 tệp → XIcon.
 - Chưa làm (cần chủ shop chọn): component trong `src/ui` còn tên lớp cũ (`card`, `chip-*`, `tag`, `ui-dt-*`, `ui-btn`…)
   làm móc cho khoảng 450 luật CSS của các màn; gỡ móc là viết lại các luật đó, tức phiên chuyển CSS sang Tailwind.
+
+### Đợt 11 (17/12): hỏi xóa bằng Popover (chủ shop yêu cầu 17/12)
+
+- `ui/ConfirmPopover` (Popover shadcn): `confirmDelete()` không phải gõ chữ, và hộp xóa nhãn, mẫu trả lời, bộ phối,
+  hiện thành Popover cạnh nút vừa bấm (bấm ở menu ⋯ thì cạnh nút ⋯). Focus ở "Không xóa"; Esc, bấm ra ngoài = không xóa.
+  Vẫn là hộp thoại: xóa lớn phải gõ chữ (HV22), xóa cần lý do (chiến dịch), và khi không tìm được nút đã bấm.
+  Đổi hành vi: vị trí câu hỏi (giữa màn → cạnh nút). Vai `alertdialog` và tên giữ nguyên.

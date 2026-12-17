@@ -47,7 +47,7 @@ import {
   toRequest,
 } from "./lookRules";
 import "./web-looks.css";
-import { Button, Dialog, Notice, PageHeader, Stack, toast, useUnsavedGuard, EmptyState } from "../../ui";
+import { Button, Notice, PageHeader, Stack, toast, useUnsavedGuard, EmptyState, ConfirmPopover } from "../../ui";
 
 const TEXT_READ_ONLY = 'Bạn chỉ có quyền xem nội dung website (thiếu quyền "Quản lý nội dung website").';
 const isConflict = (e: unknown) => e instanceof ApiError && e.code === "version_conflict";
@@ -351,35 +351,18 @@ function Editor({ server }: { server: LookListData }) {
       />
 
       {removing !== null && (
-        <Dialog
-          open
+        <ConfirmPopover
           title={`Xóa bộ "${removing.name.trim() === "" ? "Bộ mới" : removing.name}"?`}
-          onClose={() => {
+          confirmLabel="Xóa bộ phối"
+          disabled={locked}
+          onCancel={() => {
             setRemoving(null);
           }}
-          footer={
-            <>
-              <Button
-                variant="text"
-                onClick={() => {
-                  setRemoving(null);
-                }}
-              >
-                Hủy
-              </Button>
-              <Button
-                variant="danger"
-                disabled={locked}
-                onClick={() => {
-                  const id = removing.id;
-                  edit((xs) => xs.filter((x) => x.id !== id));
-                  setRemoving(null);
-                }}
-              >
-                Xóa bộ phối
-              </Button>
-            </>
-          }
+          onConfirm={() => {
+            const id = removing.id;
+            edit((xs) => xs.filter((x) => x.id !== id));
+            setRemoving(null);
+          }}
         >
           {removePath === undefined ? (
             <p>Bộ này chưa lưu nên chưa có liên kết. Bấm Lưu bộ phối để áp dụng.</p>
@@ -389,7 +372,7 @@ function Editor({ server }: { server: LookListData }) {
               Bấm Lưu bộ phối để áp dụng.
             </p>
           )}
-        </Dialog>
+        </ConfirmPopover>
       )}
 
       {conflict && (

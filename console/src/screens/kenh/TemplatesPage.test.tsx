@@ -181,7 +181,7 @@ describe("Nhãn", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Sửa nhãn Hỏi size" }));
     const e2 = await tagDialog("Sửa nhãn Hỏi size");
     fireEvent.click(within(e2).getByRole("button", { name: "Xóa nhãn" }));
-    const dlg = screen.getByRole("dialog", { name: "Xóa nhãn Hỏi size?" });
+    const dlg = screen.getByRole("alertdialog", { name: "Xóa nhãn Hỏi size?" });
     fireEvent.click(within(dlg).getByRole("button", { name: "Xóa nhãn" }));
     await waitFor(() => {
       expect(t.fake.writes[1]).toMatchObject({ method: "DELETE", path: "/api/v1/conversation-tags/tag2" });

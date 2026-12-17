@@ -7,7 +7,7 @@ import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { ApiError } from "../../app/errors";
 import type { WriteAction } from "../../app/idempotency";
-import { Button, Dialog, Input, ShadToggle, Card, Segmented } from "../../ui";
+import { Button, Dialog, Input, ShadToggle, Card, Segmented, ConfirmPopover } from "../../ui";
 import { RefusalBox } from "../staff/staffData";
 
 export const TEXT_CONFLICT = "Có người vừa sửa, tải lại trang";
@@ -383,13 +383,11 @@ export function DeleteDialog<T>(p: {
 }) {
   const qc = useQueryClient();
   return (
-    <ConfirmDialog
+    <ConfirmPopover
       title={p.title}
       confirmLabel={p.confirmLabel}
-      danger
+      cancelLabel="Không xóa"
       pending={p.remove.pending}
-      error={p.remove.error}
-      message={p.remove.message}
       onCancel={p.onCancel}
       onConfirm={() => {
         void p.remove.run({ id: p.id }).then((r) => {
@@ -400,6 +398,9 @@ export function DeleteDialog<T>(p: {
       }}
     >
       {p.children}
-    </ConfirmDialog>
+      {p.remove.error !== undefined && p.remove.error !== null && (
+        <RefusalBox error={p.remove.error} message={p.remove.message ?? null} />
+      )}
+    </ConfirmPopover>
   );
 }
