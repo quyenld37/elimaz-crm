@@ -2,11 +2,16 @@
 // tiến độ là của màn (qua `items`). Đổi thứ tự bằng nút (dùng được bằng bàn phím), ảnh đầu là ảnh bìa.
 import { cn } from "./cn";
 import { ERR, FLD, HINT } from "./fieldStyles";
+import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "lucide-react";
 import { useId, useRef, useState, type DragEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 
 const MB = 1024 * 1024;
 
-const MINI = "size-5.5 cursor-pointer rounded-full border-0 bg-paper text-ink shadow-pop max-md:size-7";
+// Nút nhỏ trên ảnh (xóa, đổi chỗ) = Button của shadcn, tròn nền trắng có bóng để nổi trên ảnh.
+const MINI =
+  "size-5.5 rounded-full bg-paper text-ink shadow-pop hover:bg-surface max-md:size-7 [&_svg:not([class*='size-'])]:size-3";
 
 export interface RejectedFile {
   file: File;
@@ -220,54 +225,53 @@ export function ImageUpload(p: ImageUploadProps) {
                 </span>
               )}
               {it.progress !== undefined && it.error === undefined && (
-                <span
-                  className="ui-thumb-prog absolute inset-x-1.5 bottom-6 h-1 rounded-2xs bg-paper"
-                  role="progressbar"
+                <Progress
+                  className="ui-thumb-prog absolute inset-x-1.5 bottom-6 h-1 w-auto rounded-2xs bg-paper *:data-[slot=progress-indicator]:bg-ink"
                   aria-label={`Đang tải ${it.name}`}
+                  value={Math.round(it.progress * 100)}
+                  // Progress gốc không đưa `value` xuống Radix: truyền số cho trình đọc màn hình ở đây.
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.round(it.progress * 100)}
-                >
-                  <span
-                    className="block h-full rounded-2xs bg-ink"
-                    style={{ width: `${String(Math.round(it.progress * 100))}%` }}
-                  />
-                </span>
+                />
               )}
-              <button
-                type="button"
-                className={cn("ui-thumb-x absolute top-0.5 right-0.5 text-2xs", MINI)}
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className={cn("ui-thumb-x absolute top-0.5 right-0.5", MINI)}
                 aria-label={`Xóa ảnh ${it.name}`}
                 onClick={() => {
                   p.onRemove(it.id);
                 }}
               >
-                ✕
-              </button>
+                <XIcon />
+              </Button>
               <span className="ui-thumb-mv absolute top-0.5 left-0.5 grid gap-0.5">
                 {i > 0 && (
-                  <button
-                    type="button"
-                    className={cn("text-2xs", MINI)}
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className={MINI}
                     aria-label={`Đưa ${it.name} lên trước`}
                     onClick={() => {
                       p.onMove(it.id, i - 1);
                     }}
                   >
-                    ◀
-                  </button>
+                    <ChevronLeftIcon />
+                  </Button>
                 )}
                 {i < p.items.length - 1 && (
-                  <button
-                    type="button"
-                    className={cn("text-2xs", MINI)}
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className={MINI}
                     aria-label={`Đưa ${it.name} ra sau`}
                     onClick={() => {
                       p.onMove(it.id, i + 1);
                     }}
                   >
-                    ▶
-                  </button>
+                    <ChevronRightIcon />
+                  </Button>
                 )}
               </span>
             </li>

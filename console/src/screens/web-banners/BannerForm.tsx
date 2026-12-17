@@ -1,6 +1,5 @@
 // Form của banner đang chọn (mockup trạng thái A: banner ảnh; B: banner giảm giá). Mọi thay đổi chỉ sửa danh sách đang
 // sửa trên màn (onChange); lưu là lưu cả danh sách (BannerEditor). Chữ để trống = website tự điền.
-import type { ReactNode } from "react";
 import type { HomeBanner, HomeBannerKind, HomeBannerLinkKind, HomeBannerList } from "../../api";
 import { BannerImage, type BannerImageProps } from "./BannerImage";
 import {
@@ -19,7 +18,7 @@ import {
 } from "./bannerRules";
 import { Counted, Step, VnTimeInput } from "./listEditor";
 import { ProductPicker, campaignFilter } from "./ProductPicker";
-import { Button } from "../../ui";
+import { Button, Select } from "../../ui";
 
 const LINK_TEXT: Readonly<Record<HomeBannerLinkKind, string>> = {
   offers: "Trang Ưu đãi",
@@ -111,29 +110,20 @@ function RefSelect({
   options: readonly { id: string; name: string }[];
   label: string;
   empty: string;
-  hint?: ReactNode;
+  hint?: string;
   onChange: (id: string | undefined) => void;
 }) {
   return (
-    <label className="field">
-      <span>{label}</span>
-      <span className="select-wrap">
-        <select
-          value={value ?? ""}
-          onChange={(e) => {
-            onChange(e.target.value === "" ? undefined : e.target.value);
-          }}
-        >
-          <option value="">{empty}</option>
-          {options.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
-            </option>
-          ))}
-        </select>
-      </span>
-      {hint !== undefined && <span className="hint">{hint}</span>}
-    </label>
+    <Select
+      label={label}
+      hint={hint}
+      placeholder={empty}
+      value={value ?? ""}
+      onChange={(v) => {
+        onChange(v === "" ? undefined : v);
+      }}
+      options={options.map((x) => ({ value: x.id, label: x.name }))}
+    />
   );
 }
 
@@ -319,21 +309,15 @@ function LinkTarget(p: BannerFormProps & { set: (x: Partial<HomeBanner>) => void
   return (
     <Step label="4. Bấm vào banner thì đến">
       <div className="grid-f">
-        <span className="select-wrap">
-          <select
-            aria-label="Loại đích"
-            value={kind}
-            onChange={(e) => {
-              if (isLink(e.target.value)) p.set({ linkKind: e.target.value, linkId: undefined });
-            }}
-          >
-            {LINKS.map((k) => (
-              <option key={k} value={k}>
-                {LINK_TEXT[k]}
-              </option>
-            ))}
-          </select>
-        </span>
+        <Select
+          label="Loại đích"
+          hideLabel
+          value={kind}
+          onChange={(v) => {
+            if (isLink(v)) p.set({ linkKind: v, linkId: undefined });
+          }}
+          options={LINKS.map((k) => ({ value: k, label: LINK_TEXT[k] }))}
+        />
         {kind === "offers" && <span className="hint">Khách đến trang Ưu đãi, nơi có mọi chương trình đang chạy.</span>}
       </div>
       {kind === "campaign" && (
@@ -434,28 +418,21 @@ export function BannerForm(p: BannerFormProps) {
           </Button>
         </div>
       </div>
-      <label className="field">
-        <span>1. Loại banner</span>
-        <span className="select-wrap">
-          <select
-            value={b.kind}
-            onChange={(e) => {
-              if (isKind(e.target.value)) p.onKind(e.target.value);
-            }}
-          >
-            {KINDS.map((k) => (
-              <option key={k} value={k}>
-                {KIND_LONG[k]}
-              </option>
-            ))}
-          </select>
-        </span>
+      <div className="field">
+        <Select
+          label="1. Loại banner"
+          value={b.kind}
+          onChange={(v) => {
+            if (isKind(v)) p.onKind(v);
+          }}
+          options={KINDS.map((k) => ({ value: k, label: KIND_LONG[k] }))}
+        />
         {b.kind === "image" && (
           <span className="hint">
             Tải banner designer đã làm sẵn (chữ, giá, hình đều nằm trong ảnh). Website hiện đúng ảnh đó.
           </span>
         )}
-      </label>
+      </div>
       {b.kind === "image" ? <ImageBanner {...p} set={set} /> : <TextBanner {...p} set={set} />}
     </fieldset>
   );

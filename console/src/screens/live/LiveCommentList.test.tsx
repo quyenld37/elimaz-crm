@@ -21,6 +21,7 @@ import {
   renderLive,
   session,
 } from "./liveTestkit";
+import { changeValue, selectedValue } from "../../ui/selectTestkit";
 
 beforeEach(() => {
   fakeLayout();
@@ -149,11 +150,9 @@ describe("LiveCommentList", () => {
     renderLive("/live");
     await screen.findByText("Chưa có phiên live hôm nay");
     fireEvent.click(await screen.findByRole("button", { name: "Thêm phiên bằng link video" }));
-    fireEvent.change(screen.getByLabelText("Link hoặc mã video *"), {
-      target: { value: "https://www.facebook.com/elimaz/videos/123456789/" },
-    });
+    changeValue(screen.getByLabelText("Link hoặc mã video *"), "https://www.facebook.com/elimaz/videos/123456789/");
     await waitFor(() => {
-      expect(within(screen.getByRole("dialog")).getByRole<HTMLSelectElement>("combobox").value).toBe(PAGE);
+      expect(selectedValue(within(screen.getByRole("dialog")).getByRole("combobox", { name: "Page" }))).toBe(PAGE);
     });
     fireEvent.click(screen.getByRole("button", { name: "Thêm phiên" }));
     await screen.findByRole("button", { name: "Mở phiên" });

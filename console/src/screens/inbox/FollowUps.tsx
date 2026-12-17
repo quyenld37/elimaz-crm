@@ -14,7 +14,7 @@ import { canOnPage } from "./conversation/conversationRules";
 import { sendErrorText, useRenderTemplate, useSendMessage } from "./conversation/messageWrites";
 import { initial } from "./inboxRules";
 import { CONVERSATION_TOPIC } from "./useConversationList";
-import { Button } from "../../ui";
+import { Button, Select } from "../../ui";
 
 const HOURS = [1, 3, 6, 12] as const;
 export const DEFAULT_HOURS = 3;
@@ -90,43 +90,21 @@ export function FollowUps({ pageId, search, now: nowMs, grants }: FollowUpsProps
     <>
       <div className="pane-b fu">
         <div className="fu-row">
-          <label className="field">
-            <span>Im lặng quá</span>
-            <span className="select-wrap">
-              <select
-                aria-label="Im lặng quá"
-                value={hours}
-                onChange={(e) => {
-                  setHours(Number(e.target.value));
-                }}
-              >
-                {HOURS.map((h) => (
-                  <option key={h} value={h}>
-                    {`${String(h)} giờ`}
-                  </option>
-                ))}
-              </select>
-            </span>
-          </label>
+          <Select
+            label="Im lặng quá"
+            value={String(hours)}
+            onChange={(h) => {
+              setHours(Number(h));
+            }}
+            options={HOURS.map((h) => ({ value: String(h), label: `${String(h)} giờ` }))}
+          />
           {tpls.length > 0 && (
-            <label className="field">
-              <span>Mẫu nhắc lại</span>
-              <span className="select-wrap">
-                <select
-                  aria-label="Mẫu nhắc lại"
-                  value={tpl?.id ?? ""}
-                  onChange={(e) => {
-                    setTplId(e.target.value);
-                  }}
-                >
-                  {tpls.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {`/${t.shortcut} — ${t.title}`}
-                    </option>
-                  ))}
-                </select>
-              </span>
-            </label>
+            <Select
+              label="Mẫu nhắc lại"
+              value={tpl?.id ?? ""}
+              onChange={setTplId}
+              options={tpls.map((t) => ({ value: t.id, label: `/${t.shortcut} — ${t.title}` }))}
+            />
           )}
         </div>
         {templates.isSuccess && tpls.length === 0 && (

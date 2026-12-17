@@ -230,3 +230,17 @@ describe("MultiSelect", () => {
     });
   });
 });
+
+describe("selectTestkit với Combobox (Task 704)", () => {
+  it("changeValue chọn theo giá trị, selectedValue đọc giá trị, optionValues liệt kê", async () => {
+    const { changeValue, optionValues, selectedValue } = await import("./selectTestkit");
+    render(<Box />);
+    const input = screen.getByRole<HTMLInputElement>("combobox");
+    expect(optionValues(input)).toEqual(["s12", "s4", "s9"]);
+    changeValue(input, "s9");
+    await waitFor(() => {
+      expect(selectedValue(input)).toBe("s9");
+    });
+    expect(input.value).toBe("Cửa hàng Đức Minh");
+  });
+});

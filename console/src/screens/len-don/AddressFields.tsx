@@ -296,24 +296,15 @@ export function ProvinceField({
     staleTime: Number.POSITIVE_INFINITY,
   });
   return (
-    <label className="field">
-      <span>{label}</span>
-      <span className="select-wrap">
-        <select
-          value={value.provinceCode}
-          onChange={(e) => {
-            onChange({ ...value, provinceCode: e.target.value, wardCode: "", wardName: "" });
-          }}
-        >
-          <option value="">Chọn tỉnh/thành</option>
-          {(provinces.data?.items ?? []).map((p) => (
-            <option key={p.code} value={p.code}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </span>
-    </label>
+    <Select
+      label={label}
+      placeholder="Chọn tỉnh/thành"
+      value={value.provinceCode}
+      onChange={(provinceCode) => {
+        onChange({ ...value, provinceCode, wardCode: "", wardName: "" });
+      }}
+      options={(provinces.data?.items ?? []).map((p) => ({ value: p.code, label: p.name }))}
+    />
   );
 }
 

@@ -28,7 +28,7 @@ import { useWriteAction, type WriteResult } from "../../app/idempotency";
 import { colorChoices, IMAGE_ACCEPT, moveTo, replaceOrder } from "./imageRules";
 import { coverPicture } from "./productRules";
 import type { Replace, UploadItem, Uploads } from "./useUpload";
-import { Button, Notice } from "../../ui";
+import { Button, Notice, Select } from "../../ui";
 
 export const TEXT_IMAGE_CONFLICT = "Mẫu đã thay đổi, tải lại.";
 const TEXT_ALREADY_ATTACHED = "Ảnh này đã có trong mẫu. Tải lại trang để thấy.";
@@ -430,22 +430,16 @@ export function ImageManager(props: ImageManagerProps) {
             Ảnh {String(sel + 1)}
             {sel === 0 ? " · ảnh bìa" : ""}
           </b>
-          <span className="select-wrap">
-            <select
-              aria-label={`Màu của ảnh ${String(sel + 1)}`}
-              value={current.color ?? ""}
-              disabled={!canManage}
-              onChange={(e) => {
-                setColor(current, e.target.value);
-              }}
-            >
-              {colorChoices(current.color, colors).map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </span>
+          <Select
+            label={`Màu của ảnh ${String(sel + 1)}`}
+            hideLabel
+            disabled={!canManage}
+            value={current.color ?? ""}
+            onChange={(c) => {
+              setColor(current, c);
+            }}
+            options={colorChoices(current.color, colors)}
+          />
           {canManage && (
             <div className="img-act">
               {current.status === "lost" ? (

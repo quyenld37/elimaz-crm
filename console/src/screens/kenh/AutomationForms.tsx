@@ -35,7 +35,7 @@ import {
 } from "./kenhRules";
 import { PostPicker } from "./PostPicker";
 import { Block, Cnt, NumField, OnOff, Seg, useBlock, type BlockState } from "./settingsKit";
-import { Button } from "../../ui";
+import { Button, Select } from "../../ui";
 
 /** uuid rỗng: "chưa chọn mẫu" của nhắn lại chưa cấu hình (Task 165 quyết định 5). */
 export const NIL_UUID = "00000000-0000-0000-0000-000000000000";
@@ -320,27 +320,19 @@ export function AutoReplyForm(p: RuleFormProps) {
           {full && <span className="reason">Tối đa {String(REPLIES_MAX)} câu.</span>}
         </div>
       </div>
-      <label className="field">
-        <span>Tin riêng kèm theo</span>
-        <span className="select-wrap">
-          <select
-            value={v.pm}
-            disabled={!p.canEdit || !p.features.privateReply}
-            onChange={(e) => {
-              const pm = e.target.value;
-              set((x) => ({ ...x, pm }));
-            }}
-          >
-            {p.templates.map((t) => (
-              <option key={t.id} value={`t:${t.id}`}>
-                Mẫu "{t.title}"
-              </option>
-            ))}
-            <option value="none">Không gửi tin riêng</option>
-            <option value="text">Nhập nội dung riêng</option>
-          </select>
-        </span>
-      </label>
+      <Select
+        label="Tin riêng kèm theo"
+        disabled={!p.canEdit || !p.features.privateReply}
+        value={v.pm}
+        onChange={(pm) => {
+          set((x) => ({ ...x, pm }));
+        }}
+        options={[
+          ...p.templates.map((t) => ({ value: `t:${t.id}`, label: `Mẫu "${t.title}"` })),
+          { value: "none", label: "Không gửi tin riêng" },
+          { value: "text", label: "Nhập nội dung riêng" },
+        ]}
+      />
       {v.pm === "text" && (
         <label className="field">
           <span>
@@ -611,26 +603,17 @@ export function FollowUpForm(p: RuleFormProps) {
           b.setInputs((x) => ({ ...x, hours }));
         }}
       />
-      <label className="field">
-        <span>Mẫu</span>
-        <span className="select-wrap">
-          <select
-            className={errs.template === undefined ? undefined : "is-err"}
-            aria-label="Mẫu nhắn lại"
-            value={v.templateId}
-            disabled={!p.canEdit}
-            {...invalid(errs.template)}
-            onChange={(e) => {
-              const templateId = e.target.value;
-              b.setInputs((x) => ({ ...x, templateId }));
-            }}
-          >
-            <option value="">Chọn mẫu</option>
-            <TemplateOptions templates={p.templates} />
-          </select>
-        </span>
-        {errs.template !== undefined && <span className="field-err">{errs.template}</span>}
-      </label>
+      <Select
+        label="Mẫu nhắn lại"
+        placeholder="Chọn mẫu"
+        disabled={!p.canEdit}
+        error={errs.template}
+        value={v.templateId}
+        onChange={(templateId) => {
+          b.setInputs((x) => ({ ...x, templateId }));
+        }}
+        options={templateOptions(p.templates)}
+      />
       <p className="hint">
         Mặc định tắt. Bật thì mỗi tin của nhân viên được nhắn lại tự động tối đa một lần, chỉ khi còn trong 24 giờ;
         không gửi cho khách không liên hệ hay đã chặn Page.
@@ -640,12 +623,9 @@ export function FollowUpForm(p: RuleFormProps) {
 }
 
 /** Các mẫu trả lời làm lựa chọn của một ô chọn mẫu (giá trị là mã mẫu). */
-export function TemplateOptions({ templates }: { templates: readonly ReplyTemplate[] }) {
-  return templates.map((t) => (
-    <option key={t.id} value={t.id}>
-      Mẫu "{t.title}"
-    </option>
-  ));
+/** Lựa chọn "Mẫu …" cho ô chọn mẫu trả lời. */
+export function templateOptions(templates: readonly ReplyTemplate[]): { value: string; label: string }[] {
+  return templates.map((t) => ({ value: t.id, label: `Mẫu "${t.title}"` }));
 }
 
 /** Mã khối trong danh sách bên trái của thẻ Page (L10). */

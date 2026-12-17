@@ -304,6 +304,8 @@ export interface SelectProps extends FieldBase {
   onChange: (value: string) => void;
   placeholder?: string;
   name?: string;
+  /** false: luôn là danh sách thường, kể cả khi nhiều lựa chọn (vd 12 tháng trên thanh lọc). */
+  searchable?: boolean;
 }
 
 /** Số lựa chọn từ đó ô chọn có thêm ô tìm. */
@@ -311,7 +313,7 @@ export const SELECT_SEARCH_OVER = 7;
 
 /** Ô chọn một: mũi tên nằm trong ô; trên 7 lựa chọn thì thành ô có tìm. */
 export function Select(p: SelectProps) {
-  if (p.options.length > SELECT_SEARCH_OVER) {
+  if (p.searchable !== false && p.options.length > SELECT_SEARCH_OVER) {
     return (
       <Combobox
         label={p.label}
@@ -321,7 +323,8 @@ export function Select(p: SelectProps) {
         error={p.error}
         disabled={p.disabled}
         placeholder={p.placeholder}
-        options={p.options}
+        // Như ô chọn thường: có chữ gợi ý thì dòng đầu là chính chữ đó, chọn để về "chưa chọn" (bỏ lọc).
+        options={p.placeholder !== undefined ? [{ value: "", label: p.placeholder }, ...p.options] : p.options}
         value={p.value === "" ? null : p.value}
         onChange={(v) => {
           p.onChange(v ?? "");
@@ -344,7 +347,10 @@ function ListSelect(p: SelectProps) {
     empty: p.value === "",
     verb: "chọn",
   });
-  const value = p.value === "" ? (p.placeholder !== undefined ? NONE : undefined) : p.value;
+  // Mục có giá trị "" (vd "Mọi Page") là một lựa chọn thật: Radix không nhận giá trị rỗng nên đổi ngầm sang NONE, như
+  // dòng chữ gợi ý. Có mục "" thì không vẽ thêm dòng chữ gợi ý.
+  const emptyOption = p.options.some((o) => o.value === "");
+  const value = p.value === "" ? (p.placeholder !== undefined || emptyOption ? NONE : undefined) : p.value;
   const bad = f.box.error !== undefined;
   return (
     <FieldShell {...f.box} describedBy={f.box.noteId}>
@@ -378,13 +384,19 @@ function ListSelect(p: SelectProps) {
           sideOffset={4}
           className={cn(SEL_CONTENT, "w-(--radix-select-trigger-width) font-body")}
         >
-          {p.placeholder !== undefined && (
+          {p.placeholder !== undefined && !emptyOption && (
             <SelectItem value={NONE} data-value="" className={cn(SEL_ITEM, "text-muted-foreground")}>
               {p.placeholder}
             </SelectItem>
           )}
           {p.options.map((o) => (
-            <SelectItem key={o.value} value={o.value} data-value={o.value} disabled={o.disabled} className={SEL_ITEM}>
+            <SelectItem
+              key={o.value}
+              value={o.value === "" ? NONE : o.value}
+              data-value={o.value}
+              disabled={o.disabled}
+              className={SEL_ITEM}
+            >
               {o.label}
             </SelectItem>
           ))}

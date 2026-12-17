@@ -196,31 +196,27 @@ function TemplateEditor({ tpl, accounts, grants, onDone }: EditorProps) {
               <span className="field-err">{errs.shortcut}</span>
             )}
           </label>
-          <label className="field">
-            <span>Áp cho Page</span>
-            <span className="select-wrap">
-              <select
-                value={v.pageId}
-                disabled={!canEdit}
-                onChange={(e) => {
-                  const pageId = e.target.value;
-                  b.setInputs((x) => ({ ...x, pageId }));
-                }}
-              >
-                {!scopes.some((s) => s.id === v.pageId) && (
-                  <option value={v.pageId}>
-                    {v.pageId === "" ? "Mọi Page" : (accounts.find((a) => a.id === v.pageId)?.name ?? "Page khác")}
-                  </option>
-                )}
-                {scopes.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </span>
-            {!scopeOk && canEdit && <span className="field-err">Bạn chưa có quyền tạo mẫu ở phạm vi này.</span>}
-          </label>
+          <Select
+            label="Áp cho Page"
+            disabled={!canEdit}
+            {...(!scopeOk && canEdit ? { error: "Bạn chưa có quyền tạo mẫu ở phạm vi này." } : {})}
+            value={v.pageId}
+            onChange={(pageId) => {
+              b.setInputs((x) => ({ ...x, pageId }));
+            }}
+            options={[
+              ...(scopes.some((s) => s.id === v.pageId)
+                ? []
+                : [
+                    {
+                      value: v.pageId,
+                      label:
+                        v.pageId === "" ? "Mọi Page" : (accounts.find((a) => a.id === v.pageId)?.name ?? "Page khác"),
+                    },
+                  ]),
+              ...scopes.map((s) => ({ value: s.id, label: s.name })),
+            ]}
+          />
         </div>
         <label className="field">
           <span>Tên mẫu *</span>

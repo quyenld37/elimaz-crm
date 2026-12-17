@@ -4,8 +4,12 @@
 // (màn có thể có listbox khác, vd danh sách hội thoại).
 import { fireEvent, waitFor, within } from "@testing-library/react";
 
+/** Ô chọn có tìm (Combobox của shadcn, Base UI): ô gõ có role combobox, giá trị đã chọn ở `data-value`. */
+const combo = (el: HTMLElement) =>
+  el instanceof HTMLInputElement && el.getAttribute("role") === "combobox" && el.hasAttribute("data-value");
 const native = (el: HTMLElement) =>
-  el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement;
+  !combo(el) &&
+  (el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement);
 
 function listOf(trigger: HTMLElement): HTMLElement | null {
   const id = trigger.getAttribute("aria-controls");
@@ -13,7 +17,10 @@ function listOf(trigger: HTMLElement): HTMLElement | null {
 }
 
 function open(trigger: HTMLElement): HTMLElement {
-  if (trigger.getAttribute("aria-expanded") !== "true") fireEvent.keyDown(trigger, { key: "Enter" });
+  // Combobox (Base UI) mở khi bấm vào ô; Select (Radix) mở bằng Enter.
+  if (trigger.getAttribute("aria-expanded") !== "true")
+    if (combo(trigger)) fireEvent.click(trigger);
+    else fireEvent.keyDown(trigger, { key: "Enter" });
   const list = listOf(trigger);
   if (list === null) throw new Error(`ô chọn "${trigger.id}" không mở được (đang khóa?)`);
   return list;
@@ -21,7 +28,8 @@ function open(trigger: HTMLElement): HTMLElement {
 
 function close(trigger: HTMLElement): void {
   const list = listOf(trigger);
-  if (list !== null && trigger.getAttribute("aria-expanded") === "true") fireEvent.keyDown(list, { key: "Escape" });
+  if (list !== null && trigger.getAttribute("aria-expanded") === "true")
+    fireEvent.keyDown(combo(trigger) ? trigger : list, { key: "Escape" });
 }
 
 /** Chọn mục theo tên hiện trên màn. */
@@ -46,7 +54,7 @@ export function changeValue(el: HTMLElement, value: string): void {
 /** Các mục đang có (mở rồi đóng). */
 export function optionsOf(trigger: HTMLElement): HTMLElement[] {
   if (trigger instanceof HTMLSelectElement) return [...trigger.querySelectorAll("option")];
-  const items = within(open(trigger)).getAllByRole("option");
+  const items = within(open(trigger)).queryAllByRole("option");
   close(trigger);
   return items;
 }
@@ -90,7 +98,8 @@ export async function findOption(el: HTMLElement, name: string | RegExp): Promis
 
 /** Giá trị đang chọn: `value` của ô gốc, `data-value` của nút ô chọn Radix (ui/Select). */
 export function selectedValue(el: HTMLElement): string {
-  if (native(el)) return el.value;
+  if (el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) return el.value;
+  if (el instanceof HTMLInputElement && !combo(el)) return el.value;
   return el.getAttribute("data-value") ?? "";
 }
 

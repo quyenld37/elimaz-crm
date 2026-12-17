@@ -17,7 +17,7 @@ import {
   TITLE_MAX,
   type PhotoOpt,
 } from "./lookRules";
-import { ActionMenu, Button } from "../../ui";
+import { ActionMenu, Button, Select } from "../../ui";
 
 export interface LookFormProps {
   look: Look;
@@ -61,23 +61,17 @@ function Pieces(p: LookFormProps & { set: (x: Partial<Look>) => void }) {
           <div className="piece" key={it.productId}>
             <span className="ord">{k + 1}</span>
             <b className="wrap-any">{name}</b>
-            <span className="select-wrap">
-              <select
-                aria-label={`Màu trong ảnh của ${name}`}
-                value={color}
-                onChange={(e) => {
-                  const base = { productId: it.productId, x: it.x, y: it.y };
-                  setItem(k, e.target.value === "" ? base : { ...base, color: e.target.value });
-                }}
-              >
-                <option value="">Tự chọn màu còn hàng</option>
-                {options.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </span>
+            <Select
+              label={`Màu trong ảnh của ${name}`}
+              hideLabel
+              placeholder="Tự chọn màu còn hàng"
+              value={color}
+              onChange={(v) => {
+                const base = { productId: it.productId, x: it.x, y: it.y };
+                setItem(k, v === "" ? base : { ...base, color: v });
+              }}
+              options={options.map((c) => ({ value: c, label: c }))}
+            />
             <button
               type="button"
               className="ibtn"
@@ -142,22 +136,16 @@ function Categories(p: LookFormProps & { set: (x: Partial<Look>) => void }) {
         </div>
       )}
       {ids.length < MAX_CATEGORIES && left.length > 0 && (
-        <span className="select-wrap">
-          <select
-            aria-label="Thêm danh mục"
-            value=""
-            onChange={(e) => {
-              if (e.target.value !== "") p.set({ categoryIds: [...ids, e.target.value] });
-            }}
-          >
-            <option value="">Thêm danh mục…</option>
-            {left.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </span>
+        <Select
+          label="Thêm danh mục"
+          hideLabel
+          placeholder="Thêm danh mục…"
+          value=""
+          onChange={(v) => {
+            if (v !== "") p.set({ categoryIds: [...ids, v] });
+          }}
+          options={left.map((c) => ({ value: c.id, label: c.name }))}
+        />
       )}
       <p className="hint">Tối đa 6 danh mục; trống thì dùng danh mục của các món trong ảnh.</p>
     </>

@@ -36,15 +36,16 @@ import { TOPICS, queryKey } from "../../app/queryClient";
 import { formatMoney } from "../products/productRules";
 import {
   Button,
+  type DataColumn,
   DataTable,
   Dialog,
   LoadingState,
   Notice,
   PageHeader,
+  Select,
   Stack,
   StatusChip,
   statusTone,
-  type DataColumn,
 } from "../../ui";
 import { DOCS_PATH, NEW_DOC } from "./DocumentList";
 import { SupplierPicker } from "./SupplierPicker";
@@ -68,7 +69,7 @@ import {
   type EditLine,
 } from "./documentRules";
 import { canAt } from "./stocktakeRules";
-import { WarehouseSelect } from "./WarehouseSelect";
+import { WarehouseField } from "./WarehouseSelect";
 import "./inventory.css";
 
 export const TEXT_NO_POST_RIGHT =
@@ -276,30 +277,15 @@ function NewDocument({ initialKind }: { initialKind: StockDocumentKind }) {
           {warehouses.isError && <Notice tone="err">{errorMessage(warehouses.error)}</Notice>}
           {noAdjustWarehouse && <p className="reason">{TEXT_NO_ADJUST_WAREHOUSE}</p>}
           <div className="grid-f">
-            <label className="field">
-              <span>Loại phiếu</span>
-              <span className="select-wrap">
-                <select
-                  value={kind}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    if (isKind(v)) setKind(v);
-                  }}
-                >
-                  {KINDS.map((k) => (
-                    <option key={k} value={k}>
-                      {KIND_LABEL[k]}
-                    </option>
-                  ))}
-                </select>
-              </span>
-            </label>
-            <label className="field">
-              <span>Kho</span>
-              <span className="select-wrap">
-                <WarehouseSelect warehouses={list} value={wh?.id ?? ""} onChange={setPicked} />
-              </span>
-            </label>
+            <Select
+              label="Loại phiếu"
+              value={kind}
+              onChange={(v) => {
+                if (isKind(v)) setKind(v);
+              }}
+              options={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+            />
+            <WarehouseField warehouses={list} value={wh?.id ?? ""} onChange={setPicked} />
             {hasSupplier(kind) && <SupplierPicker value={supplier} onChange={setSupplier} canCreate={canSupplier} />}
             <label className="field">
               <span>Ghi chú</span>

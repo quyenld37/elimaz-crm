@@ -98,6 +98,10 @@ Cập nhật 17/12. Đợt 1 đã commit 18e6eee3 (chưa push); đợt 1b (đưa
 - Menu trái = Sidebar của shadcn (chủ shop chọn 17/12): cột 240px từ 768px, tấm trượt (Sheet) dưới 768px; mục có màn con
   = Collapsible; số đếm giữ nguyên. Không dùng SidebarInset (là <main>, thanh trên phải ở ngoài <main>). CSS cũ của menu
   trong styles.css đã xóa; thanh trên, thanh 4 mục dưới đáy đổi mốc 999px → 767px cho khớp Sidebar.
+- Đợt 4 (17/12): hết `<select>` gốc trong màn (40 chỗ, 22 tệp) → `ui/Select` (Select shadcn; trên 7 lựa chọn là
+  Combobox). `ui/Select` thêm: `searchable={false}`; mục giá trị "" là lựa chọn thật (vd "Mọi Page"); ô có tìm có dòng
+  chữ gợi ý để bỏ lọc. `WarehouseSelect` (ô gốc) bỏ, Phiếu kho dùng `WarehouseField`. FileDrop: nút trên ảnh = Button,
+  thanh tải = Progress. Hàm test `selectTestkit` hiểu Combobox (Base UI).
 - Còn chưa chuyển: WorkPanel, Guide, BulkBar, FilterBar, SaveBar, Steps, FileDrop; lý do nút khóa giữ chữ cạnh nút (luật
   CRM; đổi sang Tooltip là đổi hành vi, cần chủ shop OK). Sau đó thay các màn theo lô (chủ shop 17/12: 100% component mới).
 - Test: 3215/3215 xanh (17/12). Môi

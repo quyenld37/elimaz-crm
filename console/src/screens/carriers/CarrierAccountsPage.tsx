@@ -6,15 +6,16 @@
 import {
   ActionMenu,
   Button,
+  type DataColumn,
   DataTable,
   EmptyState,
   LoadingState,
   Notice,
   PageHeader,
+  Select,
   Stack,
   StatusChip,
   Tabs,
-  type DataColumn,
 } from "../../ui";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -265,38 +266,22 @@ export function CarrierAccountsPage({ focusWeb = false }: { focusWeb?: boolean }
                       setQ(e.target.value);
                     }}
                   />
-                  <div className="select-wrap">
-                    <select
-                      aria-label="Hãng"
-                      value={carrier}
-                      onChange={(e) => {
-                        setCarrier(e.target.value);
-                      }}
-                    >
-                      <option value="">Mọi hãng</option>
-                      {CARRIER_CHOICES.map((c) => (
-                        <option key={c.key} value={c.key}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="select-wrap">
-                    <select
-                      aria-label="Kho"
-                      value={wh}
-                      onChange={(e) => {
-                        setWh(e.target.value);
-                      }}
-                    >
-                      <option value="">Mọi kho</option>
-                      {warehouses.items.map((w) => (
-                        <option key={w.id} value={w.id}>
-                          {w.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <Select
+                    label="Hãng"
+                    hideLabel
+                    placeholder="Mọi hãng"
+                    value={carrier}
+                    onChange={setCarrier}
+                    options={CARRIER_CHOICES.map((c) => ({ value: c.key, label: c.label }))}
+                  />
+                  <Select
+                    label="Kho"
+                    hideLabel
+                    placeholder="Mọi kho"
+                    value={wh}
+                    onChange={setWh}
+                    options={warehouses.items.map((w) => ({ value: w.id, label: w.name }))}
+                  />
                 </div>
                 <DataTable
                   caption="Tài khoản hãng"

@@ -103,7 +103,7 @@ describe("bàn phím (HV03)", () => {
 
   it("F2 đưa tiêu điểm vào ô khách; F3 (thêm dòng) vào ô tìm sản phẩm", async () => {
     renderForm();
-    await screen.findByRole("option", { name: "Nhập tay" });
+    await findOption(screen.getByLabelText(/^Nguồn đơn/), "Nhập tay");
     fireEvent.keyDown(document.body, { key: "F3" });
     expect(document.activeElement).toBe(productBox());
     fireEvent.keyDown(document.body, { key: "F2" });

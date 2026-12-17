@@ -21,7 +21,7 @@ import {
 import { moveTo } from "./imageRules";
 import { coverPicture } from "./productRules";
 import "./article.css";
-import { Button } from "../../ui";
+import { Button, Select } from "../../ui";
 
 const NUM = new Intl.NumberFormat("vi-VN");
 const TEXT_RAW_HINT = "Chữ được giữ nguyên văn, kể cả ký tự < >; không có định dạng HTML.";
@@ -281,26 +281,18 @@ function BlockCard({
       body = (
         <div className="row">
           <Thumb img={imageOf(images, b.fileId)} />
-          <label className="field grow">
-            <span>Chọn từ ảnh của mẫu</span>
-            <span className="select-wrap">
-              <select
-                className={invalid ? "is-err" : undefined}
-                aria-label={`Chọn từ ảnh của mẫu (khối ${String(n)})`}
-                aria-invalid={invalid || undefined}
-                value={b.fileId}
-                onChange={(e) => {
-                  onChange({ ...b, fileId: e.target.value });
-                }}
-              >
-                {imageChoices(images, b.fileId).map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </span>
-          </label>
+          <div className="field grow">
+            <Select
+              label={`Chọn từ ảnh của mẫu (khối ${String(n)})`}
+              // Câu lỗi hiện ở cuối khối (field-err); ô chỉ cần viền đỏ.
+              {...(invalid ? { error: "" } : {})}
+              value={b.fileId}
+              onChange={(fileId) => {
+                onChange({ ...b, fileId });
+              }}
+              options={imageChoices(images, b.fileId)}
+            />
+          </div>
         </div>
       );
       break;

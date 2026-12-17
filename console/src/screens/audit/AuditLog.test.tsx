@@ -4,6 +4,7 @@
 // ngày; xem thêm theo con trỏ (3 trang không trùng, còn nextCursor thì chưa "hết"); rỗng; 403.
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { changeValue, findOption, optionNames, selectedValue } from "../../ui/selectTestkit";
 import { KEY, LAN, installFake, log, many, renderAt, type Fake } from "./auditTestkit";
 
 let fake: Fake;
@@ -130,26 +131,23 @@ describe("Nhật ký thao tác", () => {
     ];
     renderAt();
     await screen.findByRole("table");
-    fireEvent.change(screen.getByRole("combobox", { name: "Hành động" }), {
-      target: { value: "customer.feedback.submit" },
-    });
+    changeValue(screen.getByRole("combobox", { name: "Hành động" }), "customer.feedback.submit");
     await waitFor(() => {
       expect(lastCall().get("action")).toBe("customer.feedback.submit");
     });
     await waitFor(() => {
       expect(bodyRows()).toHaveLength(1);
     });
-    fireEvent.change(screen.getByRole("combobox", { name: "Hành động" }), { target: { value: "" } });
+    changeValue(screen.getByRole("combobox", { name: "Hành động" }), "");
     await waitFor(() => {
       expect(bodyRows()).toHaveLength(2);
     });
 
     const who = screen.getByRole("combobox", { name: "Người làm" });
-    expect(await within(who).findByRole("option", { name: "Nguyễn Thị Lan" })).toBeTruthy();
-    expect(await within(who).findByRole("option", { name: "Khóa: Website ELIMAZ" })).toBeTruthy();
+    await findOption(who, "Nguyễn Thị Lan");
     // Người chưa có dòng nào trong trang đã tải vẫn có trong ô; đã khóa ghi rõ.
-    expect(within(who).getByRole("option", { name: "Trần Văn Cũ (đã khóa)" })).toBeTruthy();
-    fireEvent.change(who, { target: { value: LAN } });
+    expect(optionNames(who)).toEqual(expect.arrayContaining(["Khóa: Website ELIMAZ", "Trần Văn Cũ (đã khóa)"]));
+    changeValue(who, LAN);
     await waitFor(() => {
       expect(lastCall().get("actorId")).toBe(LAN);
     });
@@ -157,8 +155,8 @@ describe("Nhật ký thao tác", () => {
       expect(bodyRows()).toHaveLength(1);
     });
     // Người đang chọn vẫn còn trong ô dù danh sách chỉ còn dòng của người đó; người khác cũng còn để đổi.
-    expect(within(who).getByRole("option", { name: "Khóa: Website ELIMAZ" })).toBeTruthy();
-    expect(who).toHaveProperty("value", LAN);
+    expect(optionNames(who)).toContain("Khóa: Website ELIMAZ");
+    expect(selectedValue(who)).toBe(LAN);
   });
 
   it("chưa tải được người làm → ô chỉ còn 'Mọi người', nhật ký vẫn hiện", async () => {
@@ -166,11 +164,7 @@ describe("Nhật ký thao tác", () => {
     renderAt();
     await screen.findByRole("table");
     const who = screen.getByRole("combobox", { name: "Người làm" });
-    expect(
-      within(who)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["Mọi người"]);
+    expect(optionNames(who)).toEqual(["Mọi người"]);
   });
 
   it("khoảng ngày → from, to theo giờ VN (lấy trọn ngày cuối); ngày đầu sau ngày cuối → câu lỗi, không gọi API", async () => {
@@ -193,7 +187,7 @@ describe("Nhật ký thao tác", () => {
     fake.rows = [];
     renderAt();
     expect(await screen.findByText("Chưa có thao tác nào")).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox", { name: "Hành động" }), { target: { value: "order.cancel" } });
+    changeValue(screen.getByRole("combobox", { name: "Hành động" }), "order.cancel");
     expect(await screen.findByText("Không có thao tác phù hợp")).toBeTruthy();
     expect(screen.getByText("Đổi hành động, người làm, loại mục hoặc khoảng ngày.")).toBeTruthy();
   });

@@ -27,7 +27,7 @@ import {
   stubDialog,
   type Fake,
 } from "./lookTestkit";
-import { isChecked } from "../../ui/selectTestkit";
+import { changeValue, isChecked, optionNames, selectedValue } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -152,7 +152,7 @@ describe("Danh sách (trạng thái A)", () => {
     await open(
       list([look(1, { name: "Đi làm" }), look(2, { name: "Hẹn hò", items: [{ productId: P4, x: 50, y: 45 }] })]),
     );
-    fireEvent.change(screen.getByLabelText("Tìm bộ phối"), { target: { value: "đầm suông" } });
+    changeValue(screen.getByLabelText("Tìm bộ phối"), "đầm suông");
     expect(rows()).toHaveLength(1);
     expect(rows()[0]?.textContent).toContain("Hẹn hò");
     expect(button("Đưa bộ 2 lên")).toHaveProperty("disabled", true);
@@ -200,23 +200,23 @@ describe("Sửa một bộ (trạng thái B)", () => {
     expect(screen.getByLabelText("Tên dịp")).toHaveProperty("value", "Họp quan trọng");
     expect(screen.getByText("14 / 28")).toBeTruthy();
     const search = () => screen.getByLabelText("Tìm sản phẩm");
-    fireEvent.change(search(), { target: { value: "sơ mi" } });
+    changeValue(search(), "sơ mi");
     fireEvent.click(await screen.findByRole("button", { name: "Chọn Áo sơ mi lụa tay bồng" }));
     await waitFor(() => {
-      expect(screen.getByLabelText("Màu trong ảnh của Áo sơ mi lụa tay bồng")).toHaveProperty("value", "Trắng");
+      expect(selectedValue(screen.getByLabelText("Màu trong ảnh của Áo sơ mi lụa tay bồng"))).toBe("Trắng");
     });
     await waitFor(() => {
       expect(button("Ảnh 1").getAttribute("aria-pressed")).toBe("true");
     });
-    fireEvent.change(search(), { target: { value: "chân" } });
+    changeValue(search(), "chân");
     fireEvent.click(await screen.findByRole("button", { name: "Chọn Chân váy bút chì" }));
-    fireEvent.change(search(), { target: { value: "giày" } });
+    changeValue(search(), "giày");
     fireEvent.click(await screen.findByRole("button", { name: "Chọn Giày mũi nhọn da bò" }));
     expect(await screen.findByPlaceholderText("Đã đủ 3 sản phẩm — bỏ một món để thêm")).toHaveProperty(
       "disabled",
       true,
     );
-    fireEvent.change(screen.getByLabelText("Màu trong ảnh của Áo sơ mi lụa tay bồng"), { target: { value: "Đen" } });
+    changeValue(screen.getByLabelText("Màu trong ảnh của Áo sơ mi lụa tay bồng"), "Đen");
     await waitFor(() => {
       expect(
         within(screen.getByRole("group", { name: "Ảnh của các sản phẩm đã chọn" })).getAllByRole("button"),
@@ -227,10 +227,10 @@ describe("Sửa một bộ (trạng thái B)", () => {
     expect(screen.getByLabelText("Câu mở đầu").getAttribute("placeholder")).toBe("Ví dụ: Mặc gì cho ngày đi làm?");
     expect(screen.getByLabelText("Người mẫu cao (cm)").getAttribute("placeholder")).toBe("Ví dụ: 165");
     expect(screen.getByLabelText("Đang mặc size").getAttribute("placeholder")).toBe("Ví dụ: M");
-    fireEvent.change(screen.getByLabelText("Câu mở đầu"), { target: { value: "Họp sáng thứ Hai mặc gì?" } });
-    fireEvent.change(screen.getByLabelText("Người mẫu cao (cm)"), { target: { value: "162" } });
-    fireEvent.change(screen.getByLabelText("Đang mặc size"), { target: { value: "S" } });
-    fireEvent.change(screen.getByLabelText("Thêm danh mục"), { target: { value: CAT1 } });
+    changeValue(screen.getByLabelText("Câu mở đầu"), "Họp sáng thứ Hai mặc gì?");
+    changeValue(screen.getByLabelText("Người mẫu cao (cm)"), "162");
+    changeValue(screen.getByLabelText("Đang mặc size"), "S");
+    changeValue(screen.getByLabelText("Thêm danh mục"), CAT1);
     typeDateTime(screen.getByLabelText("Hiện từ (giờ Việt Nam)"), "2026-12-01T08:00");
     await waitFor(() => {
       expect(screen.getByLabelText("Dòng tiêu đề").getAttribute("placeholder")).toBe(
@@ -303,7 +303,7 @@ describe("Sửa một bộ (trạng thái B)", () => {
     );
     const { qc } = await open(list([look(1)]));
     fireEvent.click(homeBox(1));
-    fireEvent.change(screen.getByLabelText("Tìm sản phẩm"), { target: { value: "giày" } });
+    changeValue(screen.getByLabelText("Tìm sản phẩm"), "giày");
     fireEvent.click(await screen.findByRole("button", { name: "Chọn Giày mũi nhọn da bò" }));
     fireEvent.click(button("Bỏ thay đổi"));
     releaseProduct();
@@ -504,11 +504,7 @@ describe("Lưu (trạng thái D)", () => {
     fake.grants = grantsOf("content.manage");
     await open(list([look(1)]));
     const sel = screen.getByLabelText("Màu trong ảnh của Áo sơ mi lụa tay bồng");
-    expect([...sel.querySelectorAll("option")].map((o) => o.textContent)).toEqual([
-      "Tự chọn màu còn hàng",
-      "Trắng",
-      "Đen",
-    ]);
+    expect(optionNames(sel)).toEqual(["Tự chọn màu còn hàng", "Trắng", "Đen"]);
   });
 
   it("chỉ content.read → câu chỉ xem, ô và nút sửa khóa, vẫn chép liên kết", async () => {

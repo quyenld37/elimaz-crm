@@ -72,6 +72,7 @@ function useOptions(p: CommonProps) {
       <ComboboxItem
         key={v}
         value={v}
+        data-value={v === CREATE ? undefined : v}
         disabled={o?.disabled === true}
         className={cn(SEL_ITEM, "justify-between", v === CREATE && "ui-opt-new border-t border-rule font-medium")}
       >
@@ -127,6 +128,7 @@ export function Combobox(p: ComboboxProps) {
       >
         <ComboboxInput
           id={f.id}
+          data-value={p.value ?? ""}
           placeholder={p.placeholder}
           disabled={p.disabled}
           className={cn(inpBox({ error: f.error !== undefined, disabled: p.disabled }), "ui-inp-sel w-full")}

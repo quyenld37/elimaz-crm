@@ -5,7 +5,7 @@
 // Chế độ sửa (prop edit, Task 85, HV23): cùng form điền sẵn từ đơn, khách cố định, phần ngoài editScope khóa kèm lý do;
 // gửi updateOrder với version đã đọc và chỉ trường đã đổi (buildUpdate). 409 version_conflict: giữ nguyên phần đang
 // gõ, câu báo và nút "Tải lại đơn" (bên gọi dựng lại form từ bản mới).
-import { ActionBar, ActionMenu, Button, DataTable, Money, Stack } from "../../ui";
+import { ActionBar, ActionMenu, Button, DataTable, Money, Select, Stack } from "../../ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -844,25 +844,15 @@ export function OrderForm({
           <section className="card" aria-labelledby={`${id}-tt`}>
             <h2 id={`${id}-tt`}>Thông tin đơn</h2>
             <div className="stack">
-              <label className="field">
-                <span>Nguồn đơn *</span>
-                <span className="select-wrap">
-                  <select
-                    disabled={!can("trafficSource")}
-                    value={trafficSourceId}
-                    onChange={(e) => {
-                      setSourceId(e.target.value);
-                    }}
-                  >
-                    {eo !== undefined && trafficSourceId === "" && <option value="">Chưa có</option>}
-                    {activeSources.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </span>
-              </label>
+              <Select
+                label="Nguồn đơn"
+                required
+                disabled={!can("trafficSource")}
+                {...(eo !== undefined && trafficSourceId === "" ? { placeholder: "Chưa có" } : {})}
+                value={trafficSourceId}
+                onChange={setSourceId}
+                options={activeSources.map((s) => ({ value: s.id, label: s.name }))}
+              />
               <label className="field">
                 <span>Ghi chú cho hãng vận chuyển</span>
                 <textarea

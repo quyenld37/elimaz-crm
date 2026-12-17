@@ -19,6 +19,7 @@ import {
   shipment,
   type Fake,
 } from "./shippingTestkit";
+import { changeValue, findOption } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -60,14 +61,14 @@ function spxOrder(preview: boolean) {
 async function chooseWard(preview: boolean) {
   renderPanel(spxOrder(preview));
   const d = await openAddressDialog();
-  fireEvent.change(within(d).getByLabelText("Địa chỉ mới *"), { target: { value: "5 Lê Lợi" } });
+  changeValue(within(d).getByLabelText("Địa chỉ mới *"), "5 Lê Lợi");
   const province = within(d).getByLabelText("Tỉnh *");
-  await within(province).findByRole("option", { name: "TP. Hồ Chí Minh" });
-  fireEvent.change(province, { target: { value: "79" } });
+  await findOption(province, "TP. Hồ Chí Minh");
+  changeValue(province, "79");
   expect(feeWrites()).toHaveLength(0); // chưa chọn xã: chưa hỏi
   const ward = within(d).getByLabelText("Xã/phường *");
   fireEvent.focus(ward);
-  fireEvent.change(ward, { target: { value: "Sài" } });
+  changeValue(ward, "Sài");
   fireEvent.click(await within(d).findByRole("option", { name: "Phường Sài Gòn" }));
   return d;
 }

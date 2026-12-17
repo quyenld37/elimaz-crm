@@ -6,9 +6,10 @@ import {
   Button,
   Dialog,
   LoadingState,
-  Notice,
   NotFoundState,
+  Notice,
   PageHeader,
+  Select,
   Stack,
   StatusChip,
   type Tone,
@@ -33,7 +34,17 @@ import { CredentialsDialog } from "./CredentialsDialog";
 import { LocationsPanel } from "./LocationsPanel";
 import { PickupPanel } from "./PickupPanel";
 import { accountsKey, useAccounts, usePendingChecks, useSendCheck, useWarehouses } from "./carrierData";
-import { ENV_TEXT, carrierName, accountChip, isChecking, lastCheckCell, parseWebSort, webText } from "./carrierRules";
+import {
+  accountChip,
+  carrierName,
+  ENV_TEXT,
+  ENVIRONMENT_OPTIONS,
+  HANDOVER_OPTIONS,
+  isChecking,
+  lastCheckCell,
+  parseWebSort,
+  webText,
+} from "./carrierRules";
 import "./carriers.css";
 
 const TEXT_CONFLICT = "Tài khoản vừa được người khác sửa — tải lại";
@@ -138,57 +149,34 @@ function EditCard({ a }: { a: CarrierAccount }) {
           {nameErr && <span className="field-err">Nhập tên tài khoản</span>}
         </label>
         {a.mode === "api" && (
-          <label className="field">
-            <span>Môi trường</span>
-            <span className="select-wrap">
-              <select
-                value={d.environment}
-                onChange={(e) => {
-                  set({ environment: e.target.value === "sandbox" ? "sandbox" : "production" });
-                }}
-              >
-                <option value="production">Thật (production)</option>
-                <option value="sandbox">Thử (sandbox)</option>
-              </select>
-            </span>
-          </label>
+          <Select
+            label="Môi trường"
+            value={d.environment}
+            onChange={(v) => {
+              set({ environment: v === "sandbox" ? "sandbox" : "production" });
+            }}
+            options={ENVIRONMENT_OPTIONS}
+          />
         )}
-        <label className="field">
-          <span>Kho gửi hàng</span>
-          <span className="select-wrap">
-            <select
-              value={d.warehouseId}
-              onChange={(e) => {
-                set({ warehouseId: e.target.value });
-              }}
-            >
-              {warehouses.items.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
-          </span>
-        </label>
+        <Select
+          label="Kho gửi hàng"
+          value={d.warehouseId}
+          onChange={(v) => {
+            set({ warehouseId: v });
+          }}
+          options={warehouses.items.map((w) => ({ value: w.id, label: w.name }))}
+        />
         {a.mode === "api" && (
-          <label className="field">
-            <span>Giao hàng cho hãng</span>
-            <span className="select-wrap">
-              <select
-                aria-label="Giao hàng cho hãng"
-                value={d.handover}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  set({ handover: v === "pickup" || v === "dropoff" ? v : "" });
-                }}
-              >
-                {a.carrierKey !== "spx" && <option value="">Theo mặc định của hãng</option>}
-                <option value="pickup">Hãng tới kho lấy</option>
-                <option value="dropoff">Shop mang ra bưu cục</option>
-              </select>
-            </span>
-            {a.carrierKey === "spx" && <span className="hint">Mặc định của shop.</span>}
-          </label>
+          <Select
+            label="Giao hàng cho hãng"
+            {...(a.carrierKey === "spx" ? { hint: "Mặc định của shop." } : { placeholder: "Theo mặc định của hãng" })}
+            // SPX không có "theo mặc định": chưa chọn thì hãng tới kho lấy, ô hiện đúng như vậy.
+            value={a.carrierKey === "spx" && d.handover === "" ? "pickup" : d.handover}
+            onChange={(v) => {
+              set({ handover: v === "pickup" || v === "dropoff" ? v : "" });
+            }}
+            options={HANDOVER_OPTIONS}
+          />
         )}
         {a.mode === "api" && (
           <label className="field">

@@ -22,7 +22,7 @@ import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { hasPermission } from "../../app/nav";
 import { useOrderSettings } from "../don/orderData";
-import { AutomationForms, NIL_UUID, TemplateOptions, type AutomationSection } from "./AutomationForms";
+import { AutomationForms, NIL_UUID, templateOptions, type AutomationSection } from "./AutomationForms";
 import { LostAccessBar, isLostAccess } from "./ChannelsPage";
 import {
   pageSettingsKey,
@@ -314,24 +314,15 @@ function SourceSelect(p: {
 }) {
   const shown = p.sources.filter((s) => s.active || s.id === p.value);
   return (
-    <span className="select-wrap">
-      <select
-        aria-label={p.label}
-        value={p.value}
-        disabled={p.disabled}
-        onChange={(e) => {
-          p.onChange(e.target.value);
-        }}
-      >
-        {p.allowEmpty && <option value="">Chưa chọn</option>}
-        {!p.allowEmpty && p.value === "" && <option value="">Chọn nguồn đơn</option>}
-        {shown.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.active ? s.name : `${s.name} (đã tắt)`}
-          </option>
-        ))}
-      </select>
-    </span>
+    <Select
+      label={p.label}
+      hideLabel
+      disabled={p.disabled}
+      placeholder={p.allowEmpty ? "Chưa chọn" : "Chọn nguồn đơn"}
+      value={p.value}
+      onChange={p.onChange}
+      options={shown.map((s) => ({ value: s.id, label: s.active ? s.name : `${s.name} (đã tắt)` }))}
+    />
   );
 }
 
@@ -378,22 +369,16 @@ function LiveForm(p: PageBlockProps & { sources: readonly TrafficSource[]; canRe
         void save({ askAddressTemplateId: v.ask === "" ? null : v.ask, liveSlots: v.slots });
       }}
     >
-      <label className="field">
-        <span>Mẫu xin địa chỉ</span>
-        <span className="select-wrap">
-          <select
-            value={v.ask}
-            disabled={!p.canEdit}
-            onChange={(e) => {
-              const ask = e.target.value;
-              b.setInputs((x) => ({ ...x, ask }));
-            }}
-          >
-            <option value="">Chưa chọn</option>
-            <TemplateOptions templates={p.templates} />
-          </select>
-        </span>
-      </label>
+      <Select
+        label="Mẫu xin địa chỉ"
+        placeholder="Chưa chọn"
+        disabled={!p.canEdit}
+        value={v.ask}
+        onChange={(ask) => {
+          b.setInputs((x) => ({ ...x, ask }));
+        }}
+        options={templateOptions(p.templates)}
+      />
       <div className="field">
         <span>Khung giờ → nguồn đơn</span>
         <div className="slots">

@@ -19,6 +19,7 @@ import {
   TWO_WAREHOUSES,
   type Fake,
 } from "./documentsTestkit";
+import { changeValue, optionNames } from "../../ui/selectTestkit";
 
 let fake: Fake;
 const ALL = grantsOf("inventory.documents.create", "inventory.documents.post", "inventory.suppliers.manage");
@@ -54,7 +55,7 @@ const posts = () => fake.writes.filter((w) => w.path.endsWith("/post"));
 
 async function scan(text: string) {
   const input = screen.getByRole("textbox", { name: "Thêm dòng" });
-  fireEvent.change(input, { target: { value: text } });
+  changeValue(input, text);
   fireEvent.keyDown(input, { key: "Enter" });
   await waitFor(() => {
     expect((input as HTMLInputElement).value).toBe("");
@@ -66,7 +67,7 @@ describe("DocumentEdit — phiếu nhập mới", () => {
     renderDocs(ALL, "/kho/phieu/moi?kind=import", ui);
     const combo = await screen.findByRole("combobox", { name: "Nhà cung cấp" });
     fireEvent.focus(combo);
-    fireEvent.change(combo, { target: { value: "Xưởng Hoa" } });
+    changeValue(combo, "Xưởng Hoa");
     const add = await screen.findByRole("option", { name: '+ Thêm nhà cung cấp "Xưởng Hoa"' });
     expect(screen.getByRole("option", { name: "Xưởng may Hoa Sen" })).toBeTruthy();
     fireEvent.click(add);
@@ -82,8 +83,8 @@ describe("DocumentEdit — phiếu nhập mới", () => {
     const row = screen.getByText("QU0789-DEN-M").closest("tr");
     if (row === null) throw new Error("không có dòng");
     expect(within(row).getByRole<HTMLInputElement>("textbox", { name: "Số lượng" }).value).toBe("2");
-    fireEvent.change(within(row).getByRole("textbox", { name: "Số lượng" }), { target: { value: "10" } });
-    fireEvent.change(within(row).getByRole("textbox", { name: "Giá nhập" }), { target: { value: "180.000" } });
+    changeValue(within(row).getByRole("textbox", { name: "Số lượng" }), "10");
+    changeValue(within(row).getByRole("textbox", { name: "Giá nhập" }), "180.000");
     expect(within(row).getByText("1.800.000 ₫")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Ghi sổ…" })).toBeNull();
 
@@ -102,7 +103,7 @@ describe("DocumentEdit — phiếu nhập mới", () => {
   it("đổi loại sang phiếu xuất: không có ô nhà cung cấp", async () => {
     renderDocs(ALL, "/kho/phieu/moi?kind=import", ui);
     await screen.findByRole("combobox", { name: "Nhà cung cấp" });
-    fireEvent.change(screen.getByRole("combobox", { name: "Loại phiếu" }), { target: { value: "export" } });
+    changeValue(screen.getByRole("combobox", { name: "Loại phiếu" }), "export");
     expect(screen.queryByRole("combobox", { name: "Nhà cung cấp" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Phiếu xuất mới" })).toBeTruthy();
   });
@@ -252,11 +253,8 @@ describe("DocumentEdit — phiếu nhập đã ghi sổ", () => {
 describe("DocumentEdit — quyền theo kho (E-01)", () => {
   const atW1 = (...perms: string[]) => [...grantsOf(), ...perms.map((p) => grantAt(p, W1))];
   const warehouseChoices = async () => {
-    const field = (await screen.findByText("Kho", { selector: ".field > span" })).closest("label");
-    if (field === null) throw new Error("không có ô kho");
-    return within(field)
-      .getAllByRole("option")
-      .map((o) => o.textContent);
+    // Đọc lại ô mỗi lần: kho tải xong thì màn vẽ lại ô.
+    return optionNames(await screen.findByRole("combobox", { name: "Kho" }));
   };
 
   beforeEach(() => {

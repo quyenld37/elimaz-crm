@@ -29,7 +29,7 @@ import {
   shipment,
   type Fake,
 } from "./shippingTestkit";
-import { isChecked } from "../../ui/selectTestkit";
+import { changeValue, findOption, isChecked, optionNames } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -213,9 +213,7 @@ describe("Hủy / đổi hãng (VC11, TD03, HV12)", () => {
     expect(isChecked(within(d).getByRole("radio", { name: "Đổi hãng khác (giữ đơn)" }))).toBe(true);
     expect((send as HTMLButtonElement).hasAttribute("disabled")).toBe(true);
     expect(within(d).getByText("Ghi lý do")).toBeTruthy();
-    fireEvent.change(within(d).getByLabelText("Lý do *"), {
-      target: { value: "Viettel Post báo không lấy hàng được hôm nay" },
-    });
+    changeValue(within(d).getByLabelText("Lý do *"), "Viettel Post báo không lấy hàng được hôm nay");
     // Nút chính được dựng lại khi hết khóa (có/không câu lý do): lấy lại nút trước khi bấm.
     fireEvent.click(within(d).getByRole("button", { name: "Gửi yêu cầu hủy" }));
     expect(await cancelBody()).toEqual({ reason: "Viettel Post báo không lấy hàng được hôm nay" });
@@ -229,7 +227,7 @@ describe("Hủy / đổi hãng (VC11, TD03, HV12)", () => {
     fake.replies.push({ status: 200, body: confirmedOrder({ status: "cancel_requested" }) });
     const d = await openDialog();
     fireEvent.click(within(d).getByRole("radio", { name: "Hủy đơn (khách không lấy nữa)" }));
-    fireEvent.change(within(d).getByLabelText("Lý do *"), { target: { value: "Khách đổi ý" } });
+    changeValue(within(d).getByLabelText("Lý do *"), "Khách đổi ý");
     fireEvent.click(within(d).getByRole("button", { name: "Gửi yêu cầu hủy" }));
     await waitFor(() => {
       expect(writesTo(`/orders/${O1}/cancel`)).toHaveLength(1);
@@ -266,7 +264,7 @@ describe("Hủy / đổi hãng (VC11, TD03, HV12)", () => {
 
   it("vận đơn 'Không rõ hãng đã tạo chưa': 'Hủy để đổi hãng' đòi tick đã tra hãng, gửi carrierChecked", async () => {
     const d = await replaceDialog("unknown");
-    fireEvent.change(within(d).getByLabelText("Lý do *"), { target: { value: "Đã tra trang VTP" } });
+    changeValue(within(d).getByLabelText("Lý do *"), "Đã tra trang VTP");
     const send = within(d).getByRole<HTMLButtonElement>("button", { name: "Gửi yêu cầu hủy" });
     expect(send.hasAttribute("disabled")).toBe(true);
     fireEvent.click(within(d).getByRole("checkbox"));
@@ -278,7 +276,7 @@ describe("Hủy / đổi hãng (VC11, TD03, HV12)", () => {
   it("'Chưa gửi được': hộp chỉ có đổi hãng, không tick, gửi cancelShipment {reason}", async () => {
     const d = await replaceDialog("not_sent");
     expect(within(d).queryByRole("checkbox")).toBeNull();
-    fireEvent.change(within(d).getByLabelText("Lý do *"), { target: { value: "Đổi sang GHN" } });
+    changeValue(within(d).getByLabelText("Lý do *"), "Đổi sang GHN");
     fireEvent.click(within(d).getByRole("button", { name: "Gửi yêu cầu hủy" }));
     expect(await cancelBody()).toEqual({ reason: "Đổi sang GHN" });
   });
@@ -353,7 +351,7 @@ describe("SPX khách hủy khi hàng đang đi: nhắn nhóm hãng (Task 630)", 
     const d = screen.getByRole("dialog", { name: "Khách hủy — yêu cầu hoàn SPXVN0123456789" });
     expect(d.textContent).toContain("SPX không nhận yêu cầu hoàn qua API");
     expect(d.textContent).not.toContain("Hãng có thể tính phí hoàn");
-    fireEvent.change(within(d).getByLabelText("Lý do khách hủy"), { target: { value: "  Khách đổi ý  " } });
+    changeValue(within(d).getByLabelText("Lý do khách hủy"), "  Khách đổi ý  ");
     fireEvent.click(within(d).getByRole("button", { name: "Ghi chờ hoàn" }));
     await waitFor(() => {
       expect(writesTo(`/shipments/${SH1}/return-request`)).toHaveLength(1);
@@ -490,13 +488,13 @@ describe("Đổi địa chỉ sau khi gửi (DH15, HV13)", () => {
     renderPanel(sent());
     const d = await openAddressDialog();
     expect(d.textContent).toContain("Đang giao tới: Tầng 3, 45 Lê Lợi, Phường Bến Thành, TP. Hồ Chí Minh");
-    fireEvent.change(within(d).getByLabelText("Địa chỉ mới *"), { target: { value: "Tầng 5, 89 Láng Hạ" } });
+    changeValue(within(d).getByLabelText("Địa chỉ mới *"), "Tầng 5, 89 Láng Hạ");
     const province = within(d).getByLabelText("Tỉnh *");
-    await within(province).findByRole("option", { name: "Hà Nội" });
-    fireEvent.change(province, { target: { value: "01" } });
+    await findOption(province, "Hà Nội");
+    changeValue(province, "01");
     const ward = within(d).getByLabelText("Xã/phường *");
     fireEvent.focus(ward);
-    fireEvent.change(ward, { target: { value: "Láng" } });
+    changeValue(ward, "Láng");
     fireEvent.click(await within(d).findByRole("option", { name: "Phường Láng Hạ" }));
     fake.addressChanges = [manualChange()]; // máy chủ: yêu cầu vừa tạo là yêu cầu đang mở
     fireEvent.click(within(d).getByRole("button", { name: "Gửi yêu cầu cho hãng" }));
@@ -568,14 +566,14 @@ describe("Cập nhật trạng thái tay (VC14, HV16)", () => {
     renderPanel(manual());
     fireEvent.click(await within(panel()).findByRole("button", { name: "Cập nhật trạng thái" }));
     const d = screen.getByRole("dialog", { name: "Cập nhật trạng thái" });
-    const status = within(d).getByLabelText("Trạng thái mới *");
-    expect(within(status).queryByRole("option", { name: "Đã hoàn về kho" })).toBeNull();
-    fireEvent.change(status, { target: { value: "delivered" } });
+    const status = within(d).getByLabelText(/^Trạng thái mới/);
+    expect(optionNames(status)).not.toContain("Đã hoàn về kho");
+    changeValue(status, "delivered");
     typeDateTime(within(d).getByLabelText("Lúc *"), "2026-11-21T16:30");
     expect(within(d).getByLabelText<HTMLInputElement>(/^Tiền hãng đã thu/).value).toBe("1.960.000");
     const save = within(d).getByRole("button", { name: "Lưu" });
     expect((save as HTMLButtonElement).hasAttribute("disabled")).toBe(true);
-    fireEvent.change(within(d).getByLabelText("Lý do *"), { target: { value: "Shipper GHN báo qua Zalo" } });
+    changeValue(within(d).getByLabelText("Lý do *"), "Shipper GHN báo qua Zalo");
     fireEvent.click(within(d).getByRole("button", { name: "Lưu" }));
     await waitFor(() => {
       expect(writesTo(`/shipments/${SH1}/manual-status`)).toHaveLength(1);

@@ -21,21 +21,22 @@ import { useReportAccess } from "../reports/reportAccess";
 import { errorMessage, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import {
+  type ActionMenuItem,
   Button,
+  type DataColumn,
   DataTable,
   FilterBar,
   Notice,
   PageHeader,
   Progress,
+  RowActions,
+  type RowIcon,
+  Select,
   Stack,
   StatusChip,
+  type TabItem,
   Tabs,
   toast,
-  RowActions,
-  type ActionMenuItem,
-  type RowIcon,
-  type DataColumn,
-  type TabItem,
 } from "../../ui";
 import { CAMPAIGN_TOPIC, reloadCampaigns, storeCampaign, usePerms } from "./campaignData";
 import { DeleteDialog, StateDialog, type StateMode } from "./CampaignDialogs";
@@ -79,26 +80,21 @@ const ACTION_ICON: Partial<Record<RowAction, RowIcon>> = {
 const asStatus = (v: string): WebCampaignStatus | "" => LIST_TABS.find((s) => s === v) ?? "";
 
 /**
- * Ô chọn của thanh lọc: options là [giá trị, chữ]. Còn dùng ở birthday-gifts (BatchList, CustomersTab). Giữ <select> gốc:
- * ui/Select đổi thành ô có tìm khi quá 7 lựa chọn (13 tháng) — đổi cách dùng của màn Quà sinh nhật, thuộc task chuyển màn đó.
+ * Ô chọn của thanh lọc: options là [giá trị, chữ]. Còn dùng ở birthday-gifts (BatchList, CustomersTab). Luôn là danh
+ * sách thường (`searchable={false}`), kể cả 13 tháng của Quà sinh nhật.
  */
 export function Pick(o: { label: string; value: string; options: [string, string][]; onPick: (v: string) => void }) {
   return (
-    <div className="select-wrap">
-      <select
-        aria-label={o.label}
-        value={o.value}
-        onChange={(e) => {
-          o.onPick(e.target.value);
-        }}
-      >
-        {o.options.map(([v, t]) => (
-          <option key={v} value={v}>
-            {t}
-          </option>
-        ))}
-      </select>
-    </div>
+    <Select
+      label={o.label}
+      hideLabel
+      searchable={false}
+      // Mục giá trị "" (vd "Mọi trạng thái") là chữ gợi ý của ô: chọn nó là bỏ lọc.
+      placeholder={o.options.find(([v]) => v === "")?.[1]}
+      value={o.value}
+      onChange={o.onPick}
+      options={o.options.filter(([v]) => v !== "").map(([v, t]) => ({ value: v, label: t }))}
+    />
   );
 }
 

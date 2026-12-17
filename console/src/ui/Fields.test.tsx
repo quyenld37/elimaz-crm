@@ -343,3 +343,37 @@ describe("hideLabel (ux-0312, ô trên thanh lọc)", () => {
     expect(screen.getByText("Kỳ").className).toContain("sr-only");
   });
 });
+
+describe("Select: mục có giá trị rỗng (Task 704)", () => {
+  it('mục "" là lựa chọn thật (vd "Mọi Page"): hiện trên ô khi giá trị rỗng, chọn được, không thêm dòng gợi ý', async () => {
+    const { changeValue, optionNames } = await import("./selectTestkit");
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <Select
+        label="Áp cho Page"
+        value="p1"
+        onChange={onChange}
+        options={[
+          { value: "", label: "Mọi Page" },
+          { value: "p1", label: "Page 1" },
+        ]}
+      />,
+    );
+    const el = screen.getByRole("combobox", { name: "Áp cho Page" });
+    expect(optionNames(el)).toEqual(["Mọi Page", "Page 1"]);
+    changeValue(el, "");
+    expect(onChange).toHaveBeenCalledWith("");
+    rerender(
+      <Select
+        label="Áp cho Page"
+        value=""
+        onChange={onChange}
+        options={[
+          { value: "", label: "Mọi Page" },
+          { value: "p1", label: "Page 1" },
+        ]}
+      />,
+    );
+    expect(el.textContent).toContain("Mọi Page");
+  });
+});

@@ -5,6 +5,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { onRealtimeChanged } from "../../app/queryClient";
+import { changeValue, optionNames, selectedValue } from "../../ui/selectTestkit";
 import { MANAGER, WH, account, accId, grantsOf, installFake, renderAt, stubDialog, type Fake } from "./carriersTestkit";
 
 let fake: Fake;
@@ -32,7 +33,7 @@ const saveOnce = async () => {
 
 /** Chọn cách giao hàng cho hãng, lưu và kiểm thân PATCH duy nhất (Task 629). */
 const saveHandover = async (value: string, body: object) => {
-  fireEvent.change(screen.getByLabelText("Giao hàng cho hãng"), { target: { value } });
+  changeValue(screen.getByLabelText("Giao hàng cho hãng"), value);
   await saveOnce();
   expect(fake.writes[0]?.body).toEqual(body);
 };
@@ -57,9 +58,9 @@ describe("sửa tài khoản (trạng thái C)", () => {
   it("SPX chưa chọn gì: ô hiện 'Hãng tới kho lấy', không đổi thì khóa nút Lưu", async () => {
     fake.accounts = [account(1, { carrierKey: "spx", name: "SPX — Kho chính" })];
     await open(1);
-    const sel = screen.getByLabelText<HTMLSelectElement>("Giao hàng cho hãng");
-    expect(sel.value).toBe("pickup");
-    expect(within(sel).queryByRole("option", { name: "Theo mặc định của hãng" })).toBeNull();
+    const sel = screen.getByLabelText("Giao hàng cho hãng");
+    expect(selectedValue(sel)).toBe("pickup");
+    expect(optionNames(sel)).not.toContain("Theo mặc định của hãng");
     expect(screen.getByRole("button", { name: "Lưu thay đổi" }).hasAttribute("disabled")).toBe(true);
   });
 
@@ -73,8 +74,9 @@ describe("sửa tài khoản (trạng thái C)", () => {
 
   it("hãng khác: chưa chọn là 'Theo mặc định của hãng'; chọn 'Hãng tới kho lấy' gửi { pickup: true }", async () => {
     await open(1);
-    const sel = screen.getByLabelText<HTMLSelectElement>("Giao hàng cho hãng");
-    expect(sel.value).toBe("");
+    const sel = screen.getByLabelText("Giao hàng cho hãng");
+    expect(selectedValue(sel)).toBe("");
+    expect(sel.textContent).toContain("Theo mặc định của hãng");
     await saveHandover("pickup", { version: 3, defaultOptions: { pickup: true } });
   });
 

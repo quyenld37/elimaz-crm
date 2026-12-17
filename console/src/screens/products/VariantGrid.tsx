@@ -12,13 +12,13 @@ import type { VariantStatus } from "../../api";
 import {
   ActionMenu,
   Button,
+  type DataColumn,
   DataTable,
   FormDialog,
   Notice,
+  type RowDrag,
   Select,
   TextField,
-  type DataColumn,
-  type RowDrag,
 } from "../../ui";
 import {
   addOption,
@@ -215,23 +215,16 @@ function StatusCell({
 }) {
   if (row.id === undefined) return <span className="small muted">Mới, chưa lưu</span>;
   return (
-    <span className="select-wrap">
-      <select
-        aria-label={`Trạng thái của ${name}`}
-        value={row.status}
-        disabled={readOnly}
-        onChange={(e) => {
-          const v = e.target.value;
-          if (v === "active" || v === "discontinued") onPatch({ status: v });
-        }}
-      >
-        {(["active", "discontinued"] as const).map((s) => (
-          <option key={s} value={s}>
-            {VARIANT_STATUS[s]}
-          </option>
-        ))}
-      </select>
-    </span>
+    <Select
+      label={`Trạng thái của ${name}`}
+      hideLabel
+      disabled={readOnly}
+      value={row.status}
+      onChange={(v) => {
+        if (v === "active" || v === "discontinued") onPatch({ status: v });
+      }}
+      options={(["active", "discontinued"] as const).map((s) => ({ value: s, label: VARIANT_STATUS[s] }))}
+    />
   );
 }
 

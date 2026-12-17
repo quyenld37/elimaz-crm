@@ -4,6 +4,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PATH, batch, code, installAt, renderAt, teardown, type Fake } from "./birthdayTestkit";
+import { changeValue } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -22,7 +23,7 @@ describe("Đợt mã", () => {
     expect(screen.getByText("1–50 · còn nữa")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
     expect(await screen.findByText("51–60 / 60 đợt")).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox", { name: "Loại đợt" }), { target: { value: "imported" } });
+    changeValue(screen.getByRole("combobox", { name: "Loại đợt" }), "imported");
     await waitFor(() => {
       expect(fake.batchCalls.at(-1)?.get("purpose")).toBe("imported");
     });

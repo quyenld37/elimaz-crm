@@ -9,7 +9,7 @@ import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { reloadOrder } from "../don/orderData";
 import { parseMoney } from "../products/editRules";
-import { DateTimeInput, FormDialog } from "../../ui";
+import { DateTimeInput, FormDialog, Select } from "../../ui";
 import { DialogNotes } from "./dialogParts";
 import { MANUAL_TARGETS, STATUS_TEXT, fromVnLocal, toVnLocal, type ManualTarget } from "./shipmentRules";
 import { shipmentKey } from "./useShipment";
@@ -80,24 +80,16 @@ export function ManualStatusDialog({ s, onClose }: { s: Shipment; onClose: () =>
       submitDisabledReason={why ?? undefined}
       busy={write.pending}
     >
-      <label className="field">
-        <span>Trạng thái mới *</span>
-        <span className="select-wrap">
-          <select
-            value={to}
-            onChange={(e) => {
-              const t = targets.find((x) => x === e.target.value);
-              if (t !== undefined) setTo(t);
-            }}
-          >
-            {targets.map((t) => (
-              <option key={t} value={t}>
-                {STATUS_TEXT[t]}
-              </option>
-            ))}
-          </select>
-        </span>
-      </label>
+      <Select
+        label="Trạng thái mới"
+        required
+        value={to}
+        onChange={(v) => {
+          const t = targets.find((x) => x === v);
+          if (t !== undefined) setTo(t);
+        }}
+        options={targets.map((t) => ({ value: t, label: STATUS_TEXT[t] }))}
+      />
       <label className="field">
         <span>Lúc *</span>
         <DateTimeInput className="input num" value={at} onChange={setAt} />

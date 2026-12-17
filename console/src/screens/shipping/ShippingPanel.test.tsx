@@ -30,7 +30,7 @@ import {
   type Fake,
 } from "./shippingTestkit";
 import { TEXT_SKIP_CREDIT, TEXT_WAIT_CREDIT } from "./ShippingPanel";
-import { isChecked } from "../../ui/selectTestkit";
+import { changeValue, isChecked } from "../../ui/selectTestkit";
 
 let fake: Fake;
 beforeEach(() => {
@@ -191,10 +191,11 @@ describe("So phí (VC02, HV07, HV08)", () => {
     expect(within(panel()).queryByText(/không dùng tùy chọn mặc định của tài khoản hãng/)).toBeNull();
     expect(within(panel()).getByText(/Ghi chú hãng của đơn: "Hàng sỉ, kiểm số lượng khi nhận."/)).toBeTruthy();
     // Ba ô chọn có "Theo tài khoản": Cho xem hàng, Giao hàng cho hãng (Task 629), Giao một phần (Task 625).
-    expect(within(panel()).getAllByRole("option", { name: "Theo tài khoản" })).toHaveLength(3);
+    // Ô chọn shadcn: chữ "Theo tài khoản" là chữ gợi ý hiện trên ô khi chưa chọn.
+    expect(within(panel()).getAllByText("Theo tài khoản")).toHaveLength(3);
     fireEvent.change(within(panel()).getByLabelText(/Ghi chú cho hãng/), { target: { value: " Gọi trước " } });
     expect(within(panel()).getByText(/không dùng tùy chọn mặc định của tài khoản hãng/)).toBeTruthy();
-    expect(within(panel()).queryAllByRole("option", { name: "Theo tài khoản" })).toHaveLength(0);
+    expect(within(panel()).queryAllByText("Theo tài khoản")).toHaveLength(0);
     expect(within(panel()).getByPlaceholderText("Không thu")).toBeTruthy();
     fireEvent.click(await sendButton("Báo phí lại"));
     await waitFor(() => {
@@ -210,7 +211,7 @@ describe("So phí (VC02, HV07, HV08)", () => {
     const sel = within(panel()).getByLabelText("Giao một phần");
     expect(within(panel()).getByText(/Chỉ SPX nhận; cần cân nặng từng biến thể/)).toBeTruthy();
     for (const [i, v] of (["allow", "deny"] as const).entries()) {
-      fireEvent.change(sel, { target: { value: v } });
+      changeValue(sel, v);
       expect(within(panel()).getByText(/không dùng tùy chọn mặc định của tài khoản hãng/)).toBeTruthy();
       fireEvent.click(await sendButton("Báo phí lại"));
       await waitFor(() => {

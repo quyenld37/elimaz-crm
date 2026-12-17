@@ -9,6 +9,7 @@ import type { Product, ProductImage } from "../../api";
 import { ImageManager, type ImageManagerProps } from "./ImageManager";
 import { fail, ok } from "./productsTestkit";
 import type { UploadItem, Uploads } from "./useUpload";
+import { changeValue, optionNames, selectedValue } from "../../ui/selectTestkit";
 
 vi.mock("../../api", async (orig) => ({
   ...(await orig<typeof import("../../api")>()),
@@ -109,7 +110,7 @@ describe("ImageManager — hiện ảnh", () => {
     expect(screen.getByRole("button", { name: "Dời ảnh 1 sang trái" }).hasAttribute("disabled")).toBe(true);
     expect(screen.queryByRole("button", { name: "Đặt làm ảnh bìa" })).toBeNull();
     const sel = screen.getByRole("combobox", { name: "Màu của ảnh 1" });
-    expect(sel instanceof HTMLSelectElement && sel.value).toBe("Đen");
+    expect(selectedValue(sel)).toBe("Đen");
     pick(2);
     expect(screen.getByRole("button", { name: "Dời ảnh 2 sang phải" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("button", { name: "Đặt làm ảnh bìa" })).toBeTruthy();
@@ -242,14 +243,14 @@ describe("ImageManager — ghi", () => {
   it("đổi màu ảnh → setProductImageColor; Chưa gắn → không gửi color", async () => {
     vi.mocked(api.setProductImageColor).mockImplementation(() => ok(product(images, 8)));
     const { props } = renderManager();
-    fireEvent.change(screen.getByRole("combobox", { name: "Màu của ảnh 1" }), { target: { value: "Be" } });
+    changeValue(screen.getByRole("combobox", { name: "Màu của ảnh 1" }), "Be");
     await waitFor(() => {
       expect(props.onProduct).toHaveBeenCalledTimes(1);
     });
     expect(vi.mocked(api.setProductImageColor).mock.calls[0]?.[0].body).toEqual({ productVersion: 7, color: "Be" });
     expect(vi.mocked(api.setProductImageColor).mock.calls[0]?.[0].path).toEqual({ id: PID, imageId: id(1) });
     pick(2);
-    fireEvent.change(screen.getByRole("combobox", { name: "Màu của ảnh 2" }), { target: { value: "" } });
+    changeValue(screen.getByRole("combobox", { name: "Màu của ảnh 2" }), "");
     await waitFor(() => {
       expect(props.onProduct).toHaveBeenCalledTimes(2);
     });
@@ -260,8 +261,8 @@ describe("ImageManager — ghi", () => {
     images = [img(1, { color: "Kem" })];
     renderManager();
     const sel = screen.getByRole("combobox", { name: "Màu của ảnh 1" });
-    expect(sel instanceof HTMLSelectElement && sel.value).toBe("Kem");
-    expect(screen.getByRole("option", { name: "Kem (không còn biến thể)" })).toBeTruthy();
+    expect(selectedValue(sel)).toBe("Kem");
+    expect(optionNames(sel)).toContain("Kem (không còn biến thể)");
   });
 
   it("Ảnh gốc → getOriginalImageUrl rồi tải đường dẫn ký sẵn", async () => {
@@ -350,7 +351,7 @@ describe("ImageManager — ghi", () => {
     renderManager({ busy: true });
     fireEvent.click(screen.getByRole("button", { name: "Dời ảnh 1 sang phải" }));
     fireEvent.click(screen.getByRole("button", { name: "Xóa ảnh 1" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Màu của ảnh 1" }), { target: { value: "Be" } });
+    changeValue(screen.getByRole("combobox", { name: "Màu của ảnh 1" }), "Be");
     const [a, b] = tiles();
     expect(a?.getAttribute("draggable")).toBe("false");
     if (a !== undefined && b !== undefined) {

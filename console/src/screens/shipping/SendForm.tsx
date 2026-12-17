@@ -4,6 +4,8 @@
 // phải so phí lại.
 import type { CarrierOptions, Order } from "../../api";
 import { moneyInput, parseMoney } from "../products/editRules";
+import { Select } from "../../ui";
+import { HANDOVER_OPTIONS } from "../carriers/carrierRules";
 
 export interface ParcelForm {
   weight: string;
@@ -135,21 +137,16 @@ export function ParcelFields(props: {
             }}
           />
         </label>
-        <label className="field">
-          <span>Cho xem hàng</span>
-          <span className="select-wrap">
-            <select
-              disabled={disabled}
-              value={f.inspection}
-              onChange={(e) => {
-                set({ inspection: e.target.value === "none" ? "none" : "" });
-              }}
-            >
-              <option value="">{blank}</option>
-              <option value="none">Không cho xem</option>
-            </select>
-          </span>
-        </label>
+        <Select
+          label="Cho xem hàng"
+          disabled={disabled}
+          placeholder={blank}
+          value={f.inspection}
+          onChange={(v) => {
+            set({ inspection: v === "none" ? "none" : "" });
+          }}
+          options={[{ value: "none", label: "Không cho xem" }]}
+        />
         <label className="field">
           <span>Thu phí khi khách từ chối</span>
           <input
@@ -163,44 +160,31 @@ export function ParcelFields(props: {
             }}
           />
         </label>
-        <label className="field">
-          <span>Giao hàng cho hãng</span>
-          <span className="select-wrap">
-            <select
-              aria-label="Giao hàng cho hãng"
-              disabled={disabled}
-              value={f.handover}
-              onChange={(e) => {
-                const v = e.target.value;
-                set({ handover: v === "pickup" || v === "dropoff" ? v : "" });
-              }}
-            >
-              <option value="">{own ? "Hãng tới kho lấy" : "Theo tài khoản"}</option>
-              <option value="pickup">Hãng tới kho lấy</option>
-              <option value="dropoff">Shop mang ra bưu cục</option>
-            </select>
-          </span>
-          <span className="hint">SPX: không chọn thì hãng tới kho lấy.</span>
-        </label>
-        <label className="field">
-          <span>Giao một phần</span>
-          <span className="select-wrap">
-            <select
-              aria-label="Giao một phần"
-              disabled={disabled}
-              value={f.partial}
-              onChange={(e) => {
-                const v = e.target.value;
-                set({ partial: v === "allow" || v === "deny" ? v : "" });
-              }}
-            >
-              <option value="">{blank}</option>
-              <option value="allow">Cho giao một phần</option>
-              <option value="deny">Không giao một phần</option>
-            </select>
-          </span>
-          <span className="hint">Chỉ SPX nhận; cần cân nặng từng biến thể. Hãng khác bỏ qua.</span>
-        </label>
+        <Select
+          label="Giao hàng cho hãng"
+          hint="SPX: không chọn thì hãng tới kho lấy."
+          disabled={disabled}
+          placeholder={own ? "Hãng tới kho lấy" : "Theo tài khoản"}
+          value={f.handover}
+          onChange={(v) => {
+            set({ handover: v === "pickup" || v === "dropoff" ? v : "" });
+          }}
+          options={HANDOVER_OPTIONS}
+        />
+        <Select
+          label="Giao một phần"
+          hint="Chỉ SPX nhận; cần cân nặng từng biến thể. Hãng khác bỏ qua."
+          disabled={disabled}
+          placeholder={blank}
+          value={f.partial}
+          onChange={(v) => {
+            set({ partial: v === "allow" || v === "deny" ? v : "" });
+          }}
+          options={[
+            { value: "allow", label: "Cho giao một phần" },
+            { value: "deny", label: "Không giao một phần" },
+          ]}
+        />
       </div>
       <label className="field">
         <span>Ghi chú cho hãng</span>
